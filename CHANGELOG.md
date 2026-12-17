@@ -11,12 +11,13 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
 - The crate `symcrys`, the first published Rust version: crystallographic symmetry following the
   International Tables for Crystallography on one exact core, generic in the dimension.
   - The 32 crystal classes (`symcrys::crystal_classes`), the 122 magnetic point groups
-    (`symcrys::magnetic_point_groups`), the 10 plane point groups and 17 plane groups
-    (`symcrys::plane_point_groups`, `symcrys::plane_groups`), the 7 frieze groups
-    (`symcrys::frieze_groups`), and the 2 point groups and 2 space groups of one dimension
-    (`symcrys::line_point_groups`, `symcrys::line_groups`), each with the settings, operations,
-    generators and symbols as ITC prints them, and for one dimension as Litvin's tables print
-    them.
+    (`symcrys::magnetic_point_groups`; the 58 black-and-white ones also with a key of their own,
+    `BlackWhitePointGroup`, which `MagneticPointGroup::black_white_group` gives back), the 10
+    plane point groups and 17 plane groups (`symcrys::plane_point_groups`,
+    `symcrys::plane_groups`), the 7 frieze groups (`symcrys::frieze_groups`), and the 2 point
+    groups and 2 space groups of one dimension (`symcrys::line_point_groups`,
+    `symcrys::line_groups`), each with the settings, operations, generators and symbols as ITC
+    prints them, and for one dimension as Litvin's tables print them.
   - Wyckoff positions, site symmetry, orbits and crystal forms of directions, faces and points,
     for point groups and groups with translations alike; the magnetic Wyckoff positions with their
     moments; descriptions of operations and symmetry directions; symmetry elements, asymmetric

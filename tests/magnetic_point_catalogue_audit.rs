@@ -130,3 +130,33 @@ fn the_keys_convert_into_magnetic_point_groups() {
         CrystalClass::_4OverMmm
     );
 }
+
+/// A magnetic point group is black-and-white (type III) where it has as many operations as its
+/// crystal class and reverses time in some of them; white (type I) where it reverses time in none,
+/// and grey (type II) where it has twice the operations of its class (ITA 2016 § 3.6.2.1, p. 852).
+/// ITC Vol. D Table 1.5.2.3 (pp. 111–112) prints 58 of type III beside the 32 classes.
+#[test]
+fn the_black_white_group_is_given_exactly_for_the_groups_of_type_iii() {
+    let mut black_white = Vec::new();
+    let (mut white, mut grey) = (0, 0);
+    for &group in MagneticPointGroup::ALL {
+        let ops = group.default_setting().operations();
+        let reverses = ops.iter().any(PointOp::has_time_reversal);
+        let class_order = group.crystal_class().order();
+        match group.black_white_group() {
+            Some(key) => {
+                assert!(reverses && ops.len() == class_order, "{group:?}");
+                assert_eq!(MagneticPointGroup::from(key), group);
+                assert_eq!(key.crystal_class(), group.crystal_class(), "{group:?}");
+                black_white.push(key);
+            }
+            None if !reverses => white += 1,
+            None => {
+                assert_eq!(ops.len(), 2 * class_order, "{group:?}");
+                grey += 1;
+            }
+        }
+    }
+    assert_eq!((white, grey, black_white.len()), (32, 32, 58));
+    assert_eq!(black_white, BlackWhitePointGroup::ALL);
+}
