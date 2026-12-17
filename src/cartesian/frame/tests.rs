@@ -96,14 +96,14 @@ where
             assert_eq!(generators.len(), s.generators().len(), "{label}");
             assert_eq!(converted.len(), s.generators().len(), "{label}");
             let bits = |op: &CartesianOp<N, T>| op.matrix().rows().map(|r| r.map(f64::to_bits));
-            for ((g, c), alone) in s.generators().iter().zip(&generators).zip(&converted) {
+            for ((g, c), alone) in s.generators().iter().zip(generators).zip(&converted) {
                 let i = operations.iter().position(|op| op == g).unwrap();
                 assert_eq!(bits(c), bits(&cartesian[i]), "{label}");
                 assert_eq!(bits(c), bits(alone), "{label}");
                 assert_eq!(c.time_reversal(), cartesian[i].time_reversal(), "{label}");
                 assert_eq!(c.time_reversal(), alone.time_reversal(), "{label}");
             }
-            let closure = CartesianGroup::new(&generators).unwrap();
+            let closure = CartesianGroup::new(generators).unwrap();
             let generated = closure.exact_operations();
             assert_eq!(generated.len(), cartesian.len(), "{label}");
             for c in cartesian {

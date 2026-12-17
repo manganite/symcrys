@@ -934,7 +934,7 @@ pub fn setting_cartesian_generators(
 ) -> Result<Vec<f64>, JsValue> {
     by_setting!(family, "cartesianGenerators", point, |K, N, OPERATION| {
         let setting = setting_of!(K, key, index, OPERATION);
-        Ok(list(&setting.cartesian_generators(), OPERATION)?)
+        Ok(list(setting.cartesian_generators(), OPERATION)?)
     })
 }
 

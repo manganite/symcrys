@@ -25,7 +25,7 @@ pub use group::{CartesianGroup, CartesianIdentified};
 pub(crate) use operation::is_proper;
 pub use operation::{CartesianOp, CartesianOperationDescription};
 pub use orthogonal::OrthogonalMatrix;
-pub(crate) use sites::CartesianFamily;
+pub(crate) use sites::{CartesianFamily, CartesianSetting};
 
 #[cfg(test)]
 pub(crate) mod tests;

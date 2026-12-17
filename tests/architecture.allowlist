@@ -235,10 +235,10 @@ fixed-dimension catalogue/line.rs the point groups and the line groups, families
     impl affine_group::family::SpaceGroups<1> for NonMagnetic {
 
 fixed-dimension catalogue/line/cartesian.rs the point groups of one dimension, a family of one dimension: what they give the Cartesian frame of their settings, the basis of each, and the cache of their Cartesian groups, which answer the site symmetry and orbits of Cartesian directions
-    static GROUPS: Cache<LinePointGroup, Box<[CartesianGroup<1, NonMagnetic>]>> = Cache::new();
+    static GROUPS: Cache<LinePointGroup, Box<[CartesianSetting<1, NonMagnetic>]>> = Cache::new();
     impl CartesianFamily<1, NonMagnetic> for LinePointGroup {
     fn exact_basis_of(_: Setting<Self>) -> Basis<1> {
-    fn cartesian_groups() -> &'static Cache<Self, Box<[CartesianGroup<1, NonMagnetic>]>> {
+    fn cartesian_groups() -> &'static Cache<Self, Box<[CartesianSetting<1, NonMagnetic>]>> {
 
 fixed-dimension catalogue/magnetic_point.rs the magnetic point groups of three dimensions: their operations and group, the magnetic family of point groups of three dimensions, the identification of their unitary subgroups among the crystal classes, and the Wyckoff positions of their settings, kept with the family
     type Operation = PointOp<3, Magnetic>;
@@ -253,9 +253,9 @@ fixed-dimension catalogue/magnetic_point.rs the orientations of the lattices of 
     let turns: Vec<Matrix<Rational, 3>> = match system {
 
 fixed-dimension catalogue/magnetic_point/cartesian.rs the magnetic point groups, a family of three dimensions: what they give the Cartesian frame of their settings, the basis of each, that of its class, and the cache of their Cartesian groups, which answer the site symmetry and orbits of Cartesian directions
-    static GROUPS: Cache<MagneticPointGroup, Box<[CartesianGroup<3, Magnetic>]>> = Cache::new();
+    static GROUPS: Cache<MagneticPointGroup, Box<[CartesianSetting<3, Magnetic>]>> = Cache::new();
     impl CartesianFamily<3, Magnetic> for MagneticPointGroup {
-    fn cartesian_groups() -> &'static Cache<Self, Box<[CartesianGroup<3, Magnetic>]>> {
+    fn cartesian_groups() -> &'static Cache<Self, Box<[CartesianSetting<3, Magnetic>]>> {
     fn exact_basis_of(setting: Setting<Self>) -> Basis<3> {
     <CrystalClass as CartesianFamily<3, NonMagnetic>>::exact_basis_of(
 
@@ -284,10 +284,10 @@ fixed-dimension catalogue/plane.rs the plane groups and the plane point groups, 
     impl affine_group::family::SpaceGroups<2> for NonMagnetic {
 
 fixed-dimension catalogue/plane/cartesian.rs the plane point groups, a family of two dimensions: what they give the Cartesian frame of their settings, the basis of each, and the cache of their Cartesian groups, which answer the site symmetry and orbits of Cartesian directions
-    static GROUPS: Cache<PlanePointGroup, Box<[CartesianGroup<2, NonMagnetic>]>> = Cache::new();
+    static GROUPS: Cache<PlanePointGroup, Box<[CartesianSetting<2, NonMagnetic>]>> = Cache::new();
     impl CartesianFamily<2, NonMagnetic> for PlanePointGroup {
     fn exact_basis_of(setting: Setting<Self>) -> Basis<2> {
-    fn cartesian_groups() -> &'static Cache<Self, Box<[CartesianGroup<2, NonMagnetic>]>> {
+    fn cartesian_groups() -> &'static Cache<Self, Box<[CartesianSetting<2, NonMagnetic>]>> {
 
 fixed-dimension catalogue/plane/data.rs the selected generators, centrings and asymmetric units of the plane groups and the selected generators of the plane point groups, of two dimensions (data)
     ) -> &'static [&'static [Matrix<i64, 2>]] {
@@ -332,9 +332,9 @@ fixed-dimension catalogue/point.rs the crystal classes, a family of three dimens
     impl point_group::family::PointGroups<3> for NonMagnetic {
 
 fixed-dimension catalogue/point/cartesian.rs the crystal classes, a family of three dimensions: what they give the Cartesian frame of their settings, the basis of each, and the cache of their Cartesian groups, which answer the site symmetry and orbits of Cartesian directions
-    static GROUPS: Cache<CrystalClass, Box<[CartesianGroup<3, NonMagnetic>]>> = Cache::new();
+    static GROUPS: Cache<CrystalClass, Box<[CartesianSetting<3, NonMagnetic>]>> = Cache::new();
     impl CartesianFamily<3, NonMagnetic> for CrystalClass {
-    fn cartesian_groups() -> &'static Cache<Self, Box<[CartesianGroup<3, NonMagnetic>]>> {
+    fn cartesian_groups() -> &'static Cache<Self, Box<[CartesianSetting<3, NonMagnetic>]>> {
     fn exact_basis_of(setting: Setting<Self>) -> Basis<3> {
 
 fixed-dimension catalogue/point/data.rs the selected generators of the crystal classes, matrices of three dimensions (data)

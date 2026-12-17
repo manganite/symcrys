@@ -94,29 +94,6 @@ pub(crate) fn cartesian_operations_in<const N: usize, T: TimeReversal>(
         .collect()
 }
 
-/// The Cartesian operations `cartesian`, in the order of `operations`, at the indices of
-/// `generators` among them.
-///
-/// # Panics
-///
-/// Where a generator is none of the operations, a fault of the library's data.
-fn at_generators<const N: usize, T: TimeReversal>(
-    generators: &[PointOp<N, T>],
-    operations: &[PointOp<N, T>],
-    cartesian: &[CartesianOp<N, T>],
-) -> Vec<CartesianOp<N, T>> {
-    generators
-        .iter()
-        .map(|g| {
-            let i = operations
-                .iter()
-                .position(|op| op == g)
-                .expect("a generator of a setting is one of its operations");
-            cartesian[i]
-        })
-        .collect()
-}
-
 const SMALL: &str = "the operations of a point group have small entries";
 
 impl<K: PointGroupKey> Setting<K> {
@@ -150,8 +127,9 @@ impl<K: PointGroupKey> Setting<K> {
     /// Cartesian operation of [`cartesian_operations`](Self::cartesian_operations) at the index of
     /// its generator in [`operations`](Self::operations), so that they are computed as the
     /// operations are, and they generate the Cartesian operations as the generators generate the
-    /// operations, coset by coset (ITA 2016 § 1.4.3, p. 60). Of the crystal classes, the magnetic
-    /// point groups, the plane point groups and the point groups of one dimension.
+    /// operations, coset by coset (ITA 2016 § 1.4.3, p. 60); made once with the Cartesian group of
+    /// the setting. Of the crystal classes, the magnetic point groups, the plane point groups and
+    /// the point groups of one dimension.
     ///
     /// ```
     /// use symcrys::crystal_classes::CrystalClass;
@@ -166,15 +144,13 @@ impl<K: PointGroupKey> Setting<K> {
     /// );
     /// ```
     #[must_use]
-    pub fn cartesian_generators<const N: usize, T: TimeReversal>(self) -> Vec<CartesianOp<N, T>>
+    pub fn cartesian_generators<const N: usize, T: TimeReversal>(
+        self,
+    ) -> &'static [CartesianOp<N, T>]
     where
         K: family::CartesianFrame<N, T>,
     {
-        at_generators(
-            self.generators(),
-            self.operations(),
-            self.cartesian_operations(),
-        )
+        K::cartesian_generators_of(self)
     }
 
     /// The lattice basis B of the setting in the Cartesian frame of the crate, its columns the

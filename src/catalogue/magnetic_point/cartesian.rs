@@ -2,11 +2,11 @@
 //! their settings, the basis of each, and the cache of their Cartesian groups, which answer the
 //! site symmetry and orbits of Cartesian directions.
 
-use crate::cartesian::{Basis, CartesianFamily, CartesianGroup};
+use crate::cartesian::{Basis, CartesianFamily, CartesianSetting};
 use crate::catalogue::{Cache, CrystalClass, MagneticPointGroup, Setting};
 use crate::op::{Magnetic, NonMagnetic};
 
-static GROUPS: Cache<MagneticPointGroup, Box<[CartesianGroup<3, Magnetic>]>> = Cache::new();
+static GROUPS: Cache<MagneticPointGroup, Box<[CartesianSetting<3, Magnetic>]>> = Cache::new();
 
 impl CartesianFamily<3, Magnetic> for MagneticPointGroup {
     /// The basis of the crystal class in its setting.
@@ -16,7 +16,7 @@ impl CartesianFamily<3, Magnetic> for MagneticPointGroup {
         )
     }
 
-    fn cartesian_groups() -> &'static Cache<Self, Box<[CartesianGroup<3, Magnetic>]>> {
+    fn cartesian_groups() -> &'static Cache<Self, Box<[CartesianSetting<3, Magnetic>]>> {
         &GROUPS
     }
 }
