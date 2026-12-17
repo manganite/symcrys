@@ -1204,14 +1204,17 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
     application sets `build.target: 'es2022'` (the top-level `await`) and
     `optimizeDeps.exclude: ['symcrys']` (so that the `.wasm` file is found next to the module).
     The module is built in the profile `wasm` of the workspace (`opt-level = "s"`, LTO, one
-    codegen unit, `panic = "abort"`), so that the profiles of the crate stay as they are. With the
-    whole API of the crate reachable it measures 1.70 MB, 0.52 MB gzipped, of which the core
-    1.55 MB, 0.48 MB gzipped. The core at level 3 with LTO measures 2.61 MB, 0.75 MB gzipped, so
-    that `wasm` takes 41 % off its bytes and 36 % off it gzipped, and its slowest calls (groups of
-    a caller in floating point) take two thirds of their time in `wasm`. `wasm-opt` would take another 28 % off the bytes and 7 % off
-    the gzipped module, and is not used. Its budget is 2 MiB, the measured size and room for the
-    conversions of the boundary of the whole API, held by the tests of the package; it changes
-    with this decision only.
+    codegen unit, `panic = "abort"`, the names of the functions stripped), so that the profiles of
+    the crate stay as they are. With the whole API of the crate reachable it measures 1.70 MB,
+    0.52 MB gzipped, of which the core 1.55 MB, 0.48 MB gzipped. The core at level 3 with LTO
+    measures 2.61 MB, 0.75 MB gzipped, so that `wasm` takes 41 % off its bytes and 36 % off it
+    gzipped, and its slowest calls (groups of a caller in floating point) take two thirds of their
+    time in `wasm`. `wasm-opt` would take another 28 % off the bytes and 7 % off the gzipped
+    module, and is not used. The section of the names of the functions is no part of the code:
+    with the point groups of every family bound, the module measures 2.50 MB with it and 1.98 MB
+    without, 0.66 MB gzipped, of which 1.87 MB are code. Its budget is 2 MiB, the measured size
+    and room for the conversions of the boundary of the whole API, held by the tests of the
+    package; it changes with this decision only.
 19. **Examples.** Every doc comment has an example that runs and states its results: in Python a
     doctest, in TypeScript a block after `@example` in which a line `expression; // => value`
     states the value of the expression. A test of each binding runs the examples of everything the
