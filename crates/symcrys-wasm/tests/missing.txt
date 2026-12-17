@@ -128,8 +128,6 @@ VoigtFactor::factor
 impl From<TensorSpec> for MagneticTensorSpec
 impl From<crystal_classes::CrystalClass> for magnetic_point_groups::MagneticPointGroup
 impl From<magnetic_point_groups::BlackWhitePointGroup> for magnetic_point_groups::MagneticPointGroup
-impl TryFrom<crystal_classes::CellParameters> for Lattice
-impl TryFrom<plane_point_groups::PlaneCellParameters> for Lattice
 magnetic_point_groups::BlackWhitePointGroup
 magnetic_point_groups::BlackWhitePointGroup::crystal_class
 magnetic_point_groups::MagneticPointGroup

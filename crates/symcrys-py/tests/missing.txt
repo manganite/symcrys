@@ -475,8 +475,6 @@ impl From<TensorProperty> for MagneticTensorProperty
 impl From<TensorSpec> for MagneticTensorSpec
 impl From<crystal_classes::CrystalClass> for magnetic_point_groups::MagneticPointGroup
 impl From<magnetic_point_groups::BlackWhitePointGroup> for magnetic_point_groups::MagneticPointGroup
-impl TryFrom<crystal_classes::CellParameters> for Lattice
-impl TryFrom<plane_point_groups::PlaneCellParameters> for Lattice
 impl TryFrom<u8> for crystal_classes::CellChoice
 line_groups
 line_groups::LineGroup

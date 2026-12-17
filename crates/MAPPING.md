@@ -47,7 +47,8 @@ Each section below holds one table with four columns:
     with the reason.
   - **Folded:** the item is part of another counterpart: a `_with` function of its `fn` (rule O),
     an options type of the keyword arguments it builds, the tolerance type of the number
-    parameter `tolerance`.
+    parameter `tolerance`, a `From` or `TryFrom` whose counterpart is a method of its source,
+    the conversion the crate also names (rule C).
   - **Native:** the counterpart is a value or an operation of the language, nothing the package
     defines (`bool`, `None`; in Python `Fraction` and its operators, the iteration of an enum).
   - **Array:** the counterpart is an array of rule N (`Matrix`, `Vector`).
@@ -119,7 +120,10 @@ Each section below holds one table with four columns:
     signatures of the cell to be those declared and those listed, no more and no fewer. A line of
     a row that is not bound, or whose cell names one signature, is refused (the line of the row
     covers its signatures). The Python package binds no row of several signatures and its test
-    reads no such line.
+    reads no such line. The test of the npm package also requires each receiver that the
+    declarations type (`this: Setting<…>`) to be one that the cell names, of the key types the
+    package binds (a union of the cell without those not bound yet), so that a receiver of
+    several families does not take the calls of a family with an overload of its own.
 
   The members of a bound key or enumeration and the exports have no lines: they are exact once
   bound.
@@ -676,8 +680,8 @@ the note of each row names the families, found by compiling every method for eve
 | `Lattice::angle_between_directions` | `angle_between_directions(u: DirectVector, v: DirectVector) -> float` | `angleBetweenDirections(u: DirectVector, v: DirectVector): number` | Each argument of its own kind, as in the crate. |
 | `Lattice::angle_between_faces` | `angle_between_faces(h1: ReciprocalVector, h2: ReciprocalVector) -> float` | `angleBetweenFaces(h1: ReciprocalVector, h2: ReciprocalVector): number` | As `angle_between_directions`. |
 | `Lattice::parameters` | `parameters() -> CellParameters \| PlaneCellParameters` | `parameters(): CellParameters \| PlaneCellParameters` | Of space (`CellParameters`) and the plane (`PlaneCellParameters`); raises `ValueError` (`RangeError`) for N = 1 (decision 17). |
-| `impl TryFrom<crystal_classes::CellParameters> for Lattice` | `CellParameters.lattice()` | `CellParameters.lattice()` | The same conversion as `CellParameters::lattice`; no second name (rule C). |
-| `impl TryFrom<plane_point_groups::PlaneCellParameters> for Lattice` | `PlaneCellParameters.lattice()` | `PlaneCellParameters.lattice()` | The same conversion as `PlaneCellParameters::lattice`; no second name (rule C). |
+| `impl TryFrom<crystal_classes::CellParameters> for Lattice` | `CellParameters.lattice()` | `CellParameters.lattice()` | **Folded:** into `CellParameters::lattice`, the same conversion; no second name (rule C). |
+| `impl TryFrom<plane_point_groups::PlaneCellParameters> for Lattice` | `PlaneCellParameters.lattice()` | `PlaneCellParameters.lattice()` | **Folded:** into `PlaneCellParameters::lattice`, the same conversion; no second name (rule C). |
 | `CoordinateChange` | `class CoordinateChange` | `class CoordinateChange` | A value of which questions are asked (rule Q). Traits: PartialEq, Default. |
 | `CoordinateChange::new` | `CoordinateChange(linear: FractionArrayLike, shift: FractionArrayLike)` | `new CoordinateChange(linear: Rational[][], shift: Rational[])` |  |
 | `CoordinateChange::from_linear` | `static from_linear(linear: FractionArrayLike) -> CoordinateChange` | `static fromLinear(linear: Rational[][]): CoordinateChange` |  |
@@ -1294,7 +1298,8 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
     of a direction, a field of a description or an element that its kind does not have (a glide
     vector of a rotation, an inversion point of a mirror, a location of a translation), an index
     of a facet or an edge of no inequality or vertex, and edges of an asymmetric unit not of the
-    plane. A method of the crate on such a value whose answer the crate computes from its fields
+    plane. An integer of a JSON form is read as an integer of a caller (rule N): beyond
+    ±(2⁵³ − 1) an overflow, a negative index or a count below 1 a `RangeError`. A method of the crate on such a value whose answer the crate computes from its fields
     (`AffineOperationDescription.lineDirection`, `SymmetryElement.dimension`) passes the fields
     back, which the native module reads as the crate's struct; the edges of an asymmetric unit of
     the plane, which the crate computes of a unit it makes only itself, are data the crate gave
