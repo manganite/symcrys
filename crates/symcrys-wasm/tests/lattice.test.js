@@ -125,20 +125,37 @@ test('the parameters of a cell give a lattice where they give a cell', () => {
   assert.equal(new CellAngles({ alpha: 90, beta: 90, gamma: 120 }).isCell(), true);
   assert.equal(new CellAngles({ alpha: 120, beta: 120, gamma: 120 }).isCell(), false);
   assert.equal(new CellAngles({ alpha: 90, beta: 90, gamma: 180 }).isCell(), false);
-  throwsKind(() => new CellAngles({ alpha: NaN, beta: 90, gamma: 90 }).isCell(), 'NotFinite', {
-    operation: 'CellAngles.isCell',
-  });
   throwsKind(() => new CellParameters({ a: 1, b: 1, c: 1, alpha: 120, beta: 120, gamma: 120 }).lattice(), 'InvalidInput');
   throwsKind(() => new CellParameters({ a: -1, b: 1, c: 1, alpha: 90, beta: 90, gamma: 90 }).lattice(), 'InvalidInput', {
     operation: 'CellParameters.lattice',
     reason: 'an edge length is not above 0: pass positive edge lengths',
   });
   throwsKind(() => new PlaneCellParameters({ a: 1, b: 1, gamma: 180 }).lattice(), 'InvalidInput');
-  throwsKind(() => new PlaneCellParameters({ a: Infinity, b: 1, gamma: 90 }).lattice(), 'NotFinite');
   throwsError(() => new CellParameters({ a: '1' }), TypeError, 'CellParameters: a must be a number, not string');
   throwsError(() => new CellParameters({ a: 1, b: 1, c: 1, alpha: 90, beta: 90 }), TypeError,
     'CellParameters: gamma must be a number, not undefined');
-  throwsError(() => new CellAngles(5), TypeError, 'CellAngles: the parameters must be an object, not number');
+  throwsError(() => new CellAngles(5), TypeError, 'CellAngles: the angles must be an object, not number');
+  throwsError(() => new PlaneCellParameters([1, 1, 90]), TypeError,
+    'PlaneCellParameters: the parameters must be an object, not an array');
+});
+
+test('a parameter that is not finite is refused where a value is made, as JSON cannot hold it', () => {
+  // A value has a JSON form that reads back as the value (GUIDE.md §5, "Bindings").
+  const space = { a: 1, b: 1, c: 1, alpha: 90, beta: 90, gamma: 90 };
+  throwsError(() => new CellParameters({ ...space, a: Infinity }), RangeError,
+    'CellParameters: a is Infinity, and a value has a JSON form, which holds finite numbers only: pass a finite number');
+  throwsError(() => new CellParameters({ ...space, gamma: NaN }), RangeError);
+  throwsError(() => CellParameters.fromJSON({ ...space, beta: -Infinity }), RangeError,
+    'CellParameters.fromJSON: beta is -Infinity, and a value has a JSON form, which holds finite numbers only: pass a finite number');
+  throwsError(() => new PlaneCellParameters({ a: 1, b: NaN, gamma: 90 }), RangeError,
+    'PlaneCellParameters: b is NaN, and a value has a JSON form, which holds finite numbers only: pass a finite number');
+  throwsError(() => PlaneCellParameters.fromJSON({ a: 1, b: 1, gamma: Infinity }), RangeError);
+  throwsError(() => new CellAngles({ alpha: NaN, beta: 90, gamma: 90 }), RangeError,
+    'CellAngles: alpha is NaN, and a value has a JSON form, which holds finite numbers only: pass a finite number');
+  throwsError(() => CellAngles.fromJSON({ alpha: 90, beta: Infinity, gamma: 90 }), RangeError);
+  // What JSON writes of a value is read back as the value.
+  const cell = new CellParameters({ ...space, gamma: 120 });
+  assert.ok(CellParameters.fromJSON(JSON.parse(JSON.stringify(cell))).equals(cell));
 });
 
 test('the JSON forms are the fields and read back as the values', () => {

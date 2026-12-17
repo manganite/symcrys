@@ -188,6 +188,13 @@ test('the symbolic Miller indices are those that ITA prints', () => {
   assert.equal(json, '{"text":"h,h,-2h,l","dimension":3}');
   assert.ok(SymbolicIndices.fromJSON(JSON.parse(json)).equals(prism));
   throwsError(() => SymbolicIndices.fromJSON('h,k,l'), TypeError);
+  // The JSON form is read by the crate: a text it does not read is refused, and the value holds
+  // the crate's text of the indices.
+  throwsKind(() => SymbolicIndices.fromJSON({ text: 'h,k,q', dimension: 3 }), 'Parse');
+  throwsKind(() => SymbolicIndices.fromJSON({ text: 'h,k,l', dimension: 2 }), 'Parse');
+  const read = SymbolicIndices.fromJSON({ text: 'h, k, -h-k, l', dimension: 3 });
+  assert.deepEqual(read.toJSON(), { text: 'h,k,i,l', dimension: 3 });
+  throwsError(() => SymbolicIndices.fromJSON({ text: 'h', dimension: 4 }), RangeError);
   assert.throws(() => new SymbolicIndices('h', 1), TypeError);
 });
 
@@ -228,14 +235,51 @@ test('the coordinates are those that ITA prints', () => {
   const c = Coordinates.parse('3/4,-y');
   assert.deepEqual(c.linear, [[0, 0], [0, -1]]);
   assert.deepEqual(c.constant.map(String), ['3/4', '0']);
-  assert.ok(new Coordinates([[0, 0], [0, -1]], [new Rational(3, 4), Rational.ZERO]).equals(c));
+  assert.ok(new Coordinates({ linear: [[0, 0], [0, -1]], constant: [new Rational(3, 4), Rational.ZERO] }).equals(c));
+  // Made of the object of its fields, its JSON form.
+  assert.ok(new Coordinates(c.toJSON()).equals(c));
   assert.equal(Coordinates.fromLinear([[1, 0, 0], [1, 0, 0], [0, 0, 0]]).toString(), 'x,x,0');
   assert.ok(!Coordinates.parse('x').equals(Coordinates.parse('x,0')));
   assert.ok(Coordinates.fromJSON(JSON.parse(JSON.stringify(c))).equals(c));
   throwsKind(() => Coordinates.parse('x,y,z,w'), 'Parse');
-  throwsError(() => new Coordinates([[1, 0], [0, 1]], [Rational.ZERO, 0]), TypeError,
+  throwsError(() => new Coordinates({ linear: [[1, 0], [0, 1]], constant: [Rational.ZERO, 0] }), TypeError,
     'Coordinates: entry 1 of constant must be a Rational, not number');
-  throwsError(() => new Coordinates([[1, 0], [0, 1]], [Rational.ZERO]), RangeError);
+  throwsError(() => new Coordinates({ linear: [[1, 0], [0, 1]], constant: [Rational.ZERO] }), RangeError);
+  throwsError(() => new Coordinates([[1, 0], [0, 1]], [Rational.ZERO, Rational.ZERO]), TypeError,
+    'Coordinates: the coordinates must be an object, not an array');
+  throwsError(() => new Coordinates({ linear: [[1, 0], {}], constant: [Rational.ZERO, Rational.ZERO] }), TypeError,
+    'Coordinates: row 1 of linear must be an array, not an object');
   throwsError(() => Coordinates.fromLinear([[1, 0.5], [0, 1]]), TypeError);
   assert.ok(Object.isFrozen(c) && Object.isFrozen(c.linear[0]) && Object.isFrozen(c.constant));
+});
+
+test('an integer of a result beyond ±(2⁵³ − 1) is refused as an overflow, never rounded', () => {
+  const big = 2 ** 53 - 1;
+  // Read from text, the integers of the crate are wider than those of JavaScript.
+  throwsKind(() => Hkl.parse('(9007199254740993,0,0)', 3), 'Overflow', { operation: 'Hkl.parse' });
+  throwsKind(() => Uvw.parse('[9007199254740993]', 1), 'Overflow', { operation: 'Uvw.parse' });
+  throwsKind(() => Hkil.parse('(9007199254740993,-9007199254740993,0,1)'), 'Overflow', { operation: 'Hkil.parse' });
+  throwsKind(() => Uvtw.parse('[9007199254740993,-9007199254740993,0,1]'), 'Overflow', { operation: 'Uvtw.parse' });
+  throwsKind(() => IndexForm.parse('9007199254740993h'), 'Overflow', { operation: 'IndexForm.parse' });
+  // i = −(h + k) beyond them.
+  throwsKind(() => new Hkl(big, 1, 0).toHkil(), 'Overflow', { operation: 'Hkl.toHkil' });
+  // The zone axis (3, −3(2⁵² + 1), 2⁵² + 1), its indices coprime.
+  throwsKind(() => new Hkl(2 ** 52 + 1, 1, 0).zoneAxis(new Hkl(0, 1, 3)), 'Overflow', { operation: 'Hkl.zoneAxis' });
+  // [2u − v, 2v − u, −(u + v), 3w] = [2⁵⁴ − 2, …, 3], coprime.
+  throwsKind(() => new Uvw(big, 0, 1).toUvtw(), 'Overflow', { operation: 'Uvw.toUvtw' });
+  // [u − t, v − t, w] = [2⁵³ + 1, 2⁵² + 2, 1].
+  throwsKind(() => new Uvtw(2 ** 52, 1, -(2 ** 52 + 1), 1).toUvw(), 'Overflow', { operation: 'Uvtw.toUvw' });
+  throwsKind(() => SymbolicIndices.parse('2h,k,l', 3).substitute(new Hkl(2 ** 52, 0, 1)), 'Overflow', {
+    operation: 'SymbolicIndices.substitute',
+  });
+  throwsKind(() => SymbolicIndices.parse('9007199254740993h,k,l', 3).forms(), 'Overflow', {
+    operation: 'SymbolicIndices.forms',
+  });
+  throwsKind(() => SymbolicIndices.parse('h,k,-9007199254740993h,l', 3).iForm(), 'Overflow', {
+    operation: 'SymbolicIndices.iForm',
+  });
+  throwsKind(() => Coordinates.parse('9007199254740993x'), 'Overflow', { operation: 'Coordinates.parse' });
+  throwsKind(() => Coordinates.parse('1/9007199254740993'), 'Overflow', { operation: 'Coordinates.parse' });
+  // At the bound the results are exact.
+  assert.deepEqual(new Hkl(big - 1, 1, 0).toHkil().indices(), [big - 1, 1, -big, 0]);
 });

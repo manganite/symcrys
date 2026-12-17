@@ -12,6 +12,7 @@ use wasm_bindgen::prelude::wasm_bindgen;
 
 use crate::arrays::{by_dimension, dimension, numbers, rows, square};
 use crate::boundary::{Refusal, number, to_js};
+use crate::conversion::js_number;
 use crate::vectors::{Coefficients, direct, reciprocal};
 
 #[wasm_bindgen(typescript_custom_section)]
@@ -84,6 +85,43 @@ impl From<CellAngles> for Angles {
     }
 }
 
+/// Refuses a field of a value of `operation` that is not finite, with a `RangeError`: a value of
+/// the package has a JSON form that reads back as the value, and JSON holds finite numbers only
+/// (`GUIDE.md` §5, "Bindings").
+fn finite(fields: &[(&str, f64)], operation: &str) -> Result<(), Refusal> {
+    match fields.iter().find(|(_, x)| !x.is_finite()) {
+        None => Ok(()),
+        Some((name, x)) => Err(Refusal::Range(format!(
+            "{operation}: {name} is {}, and a value has a JSON form, which holds finite numbers \
+             only: pass a finite number",
+            js_number(*x)
+        ))),
+    }
+}
+
+/// Refuses a parameter of a cell of space that is not finite ([`finite`]).
+fn finite_space(p: &CellParameters, operation: &str) -> Result<(), Refusal> {
+    finite(
+        &[
+            ("a", p.a),
+            ("b", p.b),
+            ("c", p.c),
+            ("alpha", p.alpha),
+            ("beta", p.beta),
+            ("gamma", p.gamma),
+        ],
+        operation,
+    )
+}
+
+/// Refuses an angle of a cell that is not finite ([`finite`]).
+fn finite_angles(p: &CellAngles, operation: &str) -> Result<(), Refusal> {
+    finite(
+        &[("alpha", p.alpha), ("beta", p.beta), ("gamma", p.gamma)],
+        operation,
+    )
+}
+
 /// The parameters of a cell of space that the caller passes to `operation`.
 fn space(values: [&JsValue; 6], operation: &'static str) -> Result<CellParameters, Refusal> {
     let [a, b, c, alpha, beta, gamma] = values;
@@ -133,7 +171,7 @@ fn basis_result<const N: usize>(lattice: &Lattice<N>) -> JsValue {
 ///
 /// # Errors
 ///
-/// A `TypeError` for a parameter that is no number.
+/// A `TypeError` for a parameter that is no number, a `RangeError` for one that is not finite.
 #[wasm_bindgen(unchecked_return_type = "SpaceParameters")]
 pub fn cell_parameters_new(
     #[wasm_bindgen(unchecked_param_type = "unknown")] a: &JsValue,
@@ -144,6 +182,7 @@ pub fn cell_parameters_new(
     #[wasm_bindgen(unchecked_param_type = "unknown")] gamma: &JsValue,
 ) -> Result<JsValue, JsValue> {
     let p = space([a, b, c, alpha, beta, gamma], "CellParameters")?;
+    finite_space(&p, "CellParameters")?;
     Ok(to_js(&Space::from(p)))
 }
 
@@ -151,7 +190,7 @@ pub fn cell_parameters_new(
 ///
 /// # Errors
 ///
-/// A `TypeError` for a parameter that is no number.
+/// A `TypeError` for a parameter that is no number, a `RangeError` for one that is not finite.
 #[wasm_bindgen(unchecked_return_type = "SpaceParameters")]
 pub fn cell_parameters_from_json(
     #[wasm_bindgen(unchecked_param_type = "unknown")] a: &JsValue,
@@ -162,6 +201,7 @@ pub fn cell_parameters_from_json(
     #[wasm_bindgen(unchecked_param_type = "unknown")] gamma: &JsValue,
 ) -> Result<JsValue, JsValue> {
     let p = space([a, b, c, alpha, beta, gamma], "CellParameters.fromJSON")?;
+    finite_space(&p, "CellParameters.fromJSON")?;
     Ok(to_js(&Space::from(p)))
 }
 
@@ -232,34 +272,36 @@ pub fn cell_parameters_equals(
 ///
 /// # Errors
 ///
-/// A `TypeError` for a parameter that is no number.
+/// A `TypeError` for a parameter that is no number, a `RangeError` for one that is not finite.
 #[wasm_bindgen(unchecked_return_type = "PlaneParameters")]
 pub fn plane_cell_parameters_new(
     #[wasm_bindgen(unchecked_param_type = "unknown")] a: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] b: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] gamma: &JsValue,
 ) -> Result<JsValue, JsValue> {
-    Ok(to_js(&Plane::from(plane(
-        [a, b, gamma],
+    let p = plane([a, b, gamma], "PlaneCellParameters")?;
+    finite(
+        &[("a", p.a), ("b", p.b), ("gamma", p.gamma)],
         "PlaneCellParameters",
-    )?)))
+    )?;
+    Ok(to_js(&Plane::from(p)))
 }
 
 /// `PlaneCellParameters.fromJSON(json)`: the parameters of the fields of the JSON form.
 ///
 /// # Errors
 ///
-/// A `TypeError` for a parameter that is no number.
+/// A `TypeError` for a parameter that is no number, a `RangeError` for one that is not finite.
 #[wasm_bindgen(unchecked_return_type = "PlaneParameters")]
 pub fn plane_cell_parameters_from_json(
     #[wasm_bindgen(unchecked_param_type = "unknown")] a: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] b: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] gamma: &JsValue,
 ) -> Result<JsValue, JsValue> {
-    Ok(to_js(&Plane::from(plane(
-        [a, b, gamma],
-        "PlaneCellParameters.fromJSON",
-    )?)))
+    const OPERATION: &str = "PlaneCellParameters.fromJSON";
+    let p = plane([a, b, gamma], OPERATION)?;
+    finite(&[("a", p.a), ("b", p.b), ("gamma", p.gamma)], OPERATION)?;
+    Ok(to_js(&Plane::from(p)))
 }
 
 /// `lattice()` of `PlaneCellParameters`: the lattice of the cell of the plane.
@@ -302,34 +344,32 @@ pub fn plane_cell_parameters_equals(
 ///
 /// # Errors
 ///
-/// A `TypeError` for an angle that is no number.
+/// A `TypeError` for an angle that is no number, a `RangeError` for one that is not finite.
 #[wasm_bindgen(unchecked_return_type = "AngleParameters")]
 pub fn cell_angles_new(
     #[wasm_bindgen(unchecked_param_type = "unknown")] alpha: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] beta: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] gamma: &JsValue,
 ) -> Result<JsValue, JsValue> {
-    Ok(to_js(&Angles::from(angles(
-        [alpha, beta, gamma],
-        "CellAngles",
-    )?)))
+    let p = angles([alpha, beta, gamma], "CellAngles")?;
+    finite_angles(&p, "CellAngles")?;
+    Ok(to_js(&Angles::from(p)))
 }
 
 /// `CellAngles.fromJSON(json)`: the angles of the fields of the JSON form.
 ///
 /// # Errors
 ///
-/// A `TypeError` for an angle that is no number.
+/// A `TypeError` for an angle that is no number, a `RangeError` for one that is not finite.
 #[wasm_bindgen(unchecked_return_type = "AngleParameters")]
 pub fn cell_angles_from_json(
     #[wasm_bindgen(unchecked_param_type = "unknown")] alpha: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] beta: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] gamma: &JsValue,
 ) -> Result<JsValue, JsValue> {
-    Ok(to_js(&Angles::from(angles(
-        [alpha, beta, gamma],
-        "CellAngles.fromJSON",
-    )?)))
+    let p = angles([alpha, beta, gamma], "CellAngles.fromJSON")?;
+    finite_angles(&p, "CellAngles.fromJSON")?;
+    Ok(to_js(&Angles::from(p)))
 }
 
 /// `isCell()` of `CellAngles`: whether the angles belong to a cell.

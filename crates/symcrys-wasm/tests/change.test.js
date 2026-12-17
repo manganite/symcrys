@@ -182,3 +182,22 @@ test('a change is immutable', () => {
   assert.ok(Object.isFrozen(c.originShift()) && Object.isFrozen(c.point([1, 0, 0])));
   assert.ok(Object.isFrozen(c.metric([[1, 0, 0], [0, 1, 0], [0, 0, 1]])));
 });
+
+test('an integer of a result beyond ±(2⁵³ − 1) is refused as an overflow, never rounded', () => {
+  // Q of P = [[2⁻²⁷, 1/2], [0, 2⁻²⁷]] has the entry −2⁵³.
+  const p = [[new Rational(1, 2 ** 27), new Rational(1, 2)], [Rational.ZERO, new Rational(1, 2 ** 27)]];
+  const change = CoordinateChange.fromLinear(p);
+  throwsKind(() => change.inverseLinearPart(), 'Overflow', { operation: 'CoordinateChange.inverseLinearPart' });
+  throwsKind(() => change.inverse(), 'Overflow', { operation: 'CoordinateChange.inverse' });
+  // Q·[0, 1] = [−2⁵³, 2²⁷].
+  throwsKind(() => change.direction(new Uvw(0, 1)), 'Overflow', { operation: 'CoordinateChange.direction' });
+  throwsKind(() => change.direction([Rational.ZERO, Rational.ONE]), 'Overflow', { operation: 'CoordinateChange.direction' });
+  // hkl·P with P = [[2⁵²]]: (4)·P = 2⁵⁴.
+  const wide = CoordinateChange.fromLinear([[Rational.integer(2 ** 52)]]);
+  throwsKind(() => wide.face(new Hkl(4)), 'Overflow', { operation: 'CoordinateChange.face' });
+  throwsKind(() => wide.then(CoordinateChange.fromLinear([[Rational.integer(4)]])), 'Overflow', {
+    operation: 'CoordinateChange.then',
+  });
+  throwsKind(() => CoordinateChange.read([[2 ** 60]], [0]), 'Overflow', { operation: 'CoordinateChange.read' });
+  throwsKind(() => CoordinateChange.read([[1]], [2 ** 60]), 'Overflow', { operation: 'CoordinateChange.read' });
+});

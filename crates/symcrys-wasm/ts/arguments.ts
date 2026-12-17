@@ -63,6 +63,15 @@ export function exact(value: unknown, name: string, operation: string): unknown 
   return value;
 }
 
+/** The object of the fields, `name`, of which a constructor of `operation` makes a value: a
+ * `TypeError` for a value that is no object; the native module checks the fields. */
+export function fields<T extends object>(value: unknown, name: string, operation: string): Partial<T> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    throw new TypeError(`${operation}: ${name} must be an object, not ${describe(value)}`);
+  }
+  return value as Partial<T>;
+}
+
 /** The options object of `operation`: a `TypeError` for a value that is no object. */
 export function options<T extends object>(value: T | undefined, operation: string): Partial<T> {
   if (value === undefined) return {};

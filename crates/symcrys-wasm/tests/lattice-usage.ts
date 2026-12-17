@@ -83,7 +83,9 @@ export const three = new Hkil(1, -1, 0);
 export const form: IndexForm = new IndexForm(1, 0, 0, 0);
 // @ts-expect-error: symbolic indices are read, not made from parts.
 export const made = new SymbolicIndices();
-export const coordinates = new Coordinates([[1, 0], [0, 1]], [half, Rational.ZERO]);
+export const coordinates = new Coordinates({ linear: [[1, 0], [0, 1]], constant: [half, Rational.ZERO] });
+// @ts-expect-error: coordinates are made of the object of their fields.
+export const positional = new Coordinates([[1, 0], [0, 1]], [half, Rational.ZERO]);
 // @ts-expect-error: the parameters of a cell are an object of its fields.
 export const cell = new CellParameters(1, 1, 1, 90, 90, 90);
 export const read = CoordinateChange.read([[1]], [0], { tolerance: EPSILON });

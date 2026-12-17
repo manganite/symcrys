@@ -4,7 +4,7 @@
 
 import * as native from '../pkg/symcrys_wasm.js';
 import type { CoordinatesParts } from '../pkg/symcrys_wasm.js';
-import { exact, instance, jsonObject, rationals, rows } from './arguments.js';
+import { exact, fields, instance, jsonObject, rationals, rows } from './arguments.js';
 import { call } from './errors.js';
 import type { Rational } from './rational.js';
 import { GIVEN, given } from './values.js';
@@ -58,24 +58,37 @@ export class Coordinates {
   readonly constant: readonly Rational[];
 
   /**
-   * The coordinates M·(x, y, z) + c of the rows of M and the constant terms c, of one dimension.
+   * The coordinates M·(x, y, z) + c of the object of their fields, the rows of M and the
+   * constant terms c, of one dimension, as their JSON form.
    *
-   * @throws TypeError where an entry of `linear` is no integer or of `constant` no `Rational`; a
-   * `RangeError` for parts of different or no dimension 1, 2 or 3; a {@link SymcrysError} of the
-   * kind `Overflow` for an entry beyond ±(2⁵³ − 1).
+   * @throws TypeError where `coordinates` is no object, an entry of `linear` no integer or of
+   * `constant` no `Rational`; a `RangeError` for parts of different or no dimension 1, 2 or 3; a
+   * {@link SymcrysError} of the kind `Overflow` for an entry beyond ±(2⁵³ − 1).
    * @example
    * ```ts
    * import { Coordinates, Rational } from 'symcrys';
    *
-   * new Coordinates([[1, 0], [-1, 0]], [new Rational(1, 2), Rational.ZERO]).toString(); // => 'x+1/2,-x'
+   * const constant = [new Rational(1, 2), Rational.ZERO];
+   * new Coordinates({ linear: [[1, 0], [-1, 0]], constant }).toString(); // => 'x+1/2,-x'
    * ```
    */
-  constructor(linear: readonly (readonly number[])[], constant: readonly Rational[]);
+  constructor(coordinates: {
+    readonly linear: readonly (readonly number[])[];
+    readonly constant: readonly Rational[];
+  });
   constructor(...args: unknown[]) {
-    const parts =
-      args[0] === GIVEN
-        ? (args[1] as CoordinatesParts)
-        : call(() => native.coordinates_new(args[0], exact(args[1], 'constant', 'Coordinates')));
+    let parts: CoordinatesParts;
+    if (args[0] === GIVEN) {
+      parts = args[1] as CoordinatesParts;
+    } else {
+      const operation = 'Coordinates';
+      const { linear, constant } = fields<{ linear: unknown; constant: unknown }>(
+        args[0],
+        'the coordinates',
+        operation,
+      );
+      parts = call(() => native.coordinates_new(linear, exact(constant, 'constant', operation)));
+    }
     this.linear = rows(parts.linear);
     this.constant = rationals(parts.constant);
     Object.freeze(this);
@@ -116,7 +129,7 @@ export class Coordinates {
 
   /**
    * Reads the JSON form that {@link Coordinates.toJSON} writes, `{ linear, constant }`, the
-   * constant terms in the JSON form of `Rational`.
+   * constant terms in the JSON form of `Rational`, as the constructor reads its fields.
    *
    * @throws TypeError where `json` is no object or an entry of no type it is to have; the errors
    * of the constructor.

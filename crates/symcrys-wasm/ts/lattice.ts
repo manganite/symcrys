@@ -6,11 +6,11 @@
 
 import * as native from '../pkg/symcrys_wasm.js';
 import type { AngleParameters, PlaneParameters, SpaceParameters } from '../pkg/symcrys_wasm.js';
-import { instance, jsonObject, numbers, rows } from './arguments.js';
+import { fields, instance, jsonObject, numbers, rows } from './arguments.js';
 import { call } from './errors.js';
 import type { Hkl, Uvw } from './indices.js';
 import type { Rational } from './rational.js';
-import { GIVEN, describe, given } from './values.js';
+import { GIVEN, given } from './values.js';
 import { directArgument, reciprocalArgument } from './vectors.js';
 
 /**
@@ -401,7 +401,8 @@ export class CellParameters {
    * The parameters of the cell, numbers; whether they give a cell {@link CellParameters.lattice}
    * decides.
    *
-   * @throws TypeError where `parameters` is no object or a parameter no number.
+   * @throws TypeError where `parameters` is no object or a parameter no number; a `RangeError`
+   * for a parameter that is not finite, which a JSON form cannot hold.
    * @example
    * ```ts
    * import { CellParameters } from 'symcrys';
@@ -422,7 +423,7 @@ export class CellParameters {
     if (args[0] === GIVEN) {
       p = args[1] as SpaceParameters;
     } else {
-      const q = fields<SpaceFields>(args[0], 'CellParameters');
+      const q = fields<SpaceFields>(args[0], 'the parameters', 'CellParameters');
       p = call(() => native.cell_parameters_new(q.a, q.b, q.c, q.alpha, q.beta, q.gamma));
     }
     this.a = p.a;
@@ -465,8 +466,8 @@ export class CellParameters {
    * (y > 0), c towards +z, so that z ∥ c* (ITC Vol. B, 3rd ed. (2008), § 1.1.5.2, Eqs.
    * (1.1.5.12)–(1.1.5.14), p. 8, with x = e₁, y = −e₃, z = e₂).
    *
-   * @throws a {@link SymcrysError} of the kind `NotFinite` for a parameter that is not finite,
-   * `InvalidInput` for an edge length that is not positive or angles that give no cell,
+   * @throws a {@link SymcrysError} of the kind `InvalidInput` for an edge length that is not
+   * positive or angles that give no cell,
    * `OutOfRange` for an entry beyond the range of `number`.
    * @example
    * ```ts
@@ -603,7 +604,8 @@ export class PlaneCellParameters {
    * The parameters of the cell of the plane, numbers; whether they give a cell
    * {@link PlaneCellParameters.lattice} decides.
    *
-   * @throws TypeError where `parameters` is no object or a parameter no number.
+   * @throws TypeError where `parameters` is no object or a parameter no number; a `RangeError`
+   * for a parameter that is not finite, which a JSON form cannot hold.
    * @example
    * ```ts
    * import { PlaneCellParameters } from 'symcrys';
@@ -617,7 +619,7 @@ export class PlaneCellParameters {
     if (args[0] === GIVEN) {
       p = args[1] as PlaneParameters;
     } else {
-      const q = fields<PlaneFields>(args[0], 'PlaneCellParameters');
+      const q = fields<PlaneFields>(args[0], 'the parameters', 'PlaneCellParameters');
       p = call(() => native.plane_cell_parameters_new(q.a, q.b, q.gamma));
     }
     this.a = p.a;
@@ -652,8 +654,8 @@ export class PlaneCellParameters {
    * The lattice of the cell of the plane: a along x, b at the angle γ from it with y > 0, the
    * section z = 0 of the frame of a cell of space with α = β = 90°.
    *
-   * @throws a {@link SymcrysError} of the kind `NotFinite` for a parameter that is not finite,
-   * `InvalidInput` for an edge length that is not positive or an angle that gives no cell,
+   * @throws a {@link SymcrysError} of the kind `InvalidInput` for an edge length that is not
+   * positive or an angle that gives no cell,
    * `OutOfRange` for an entry beyond the range of `number`.
    * @example
    * ```ts
@@ -765,7 +767,8 @@ export class CellAngles {
   /**
    * The angles, numbers; whether they belong to a cell {@link CellAngles.isCell} decides.
    *
-   * @throws TypeError where `angles` is no object or an angle no number.
+   * @throws TypeError where `angles` is no object or an angle no number; a `RangeError` for an
+   * angle that is not finite, which a JSON form cannot hold.
    * @example
    * ```ts
    * import { CellAngles } from 'symcrys';
@@ -779,7 +782,7 @@ export class CellAngles {
     if (args[0] === GIVEN) {
       p = args[1] as AngleParameters;
     } else {
-      const q = fields<AngleFields>(args[0], 'CellAngles');
+      const q = fields<AngleFields>(args[0], 'the angles', 'CellAngles');
       p = call(() => native.cell_angles_new(q.alpha, q.beta, q.gamma));
     }
     this.alpha = p.alpha;
@@ -814,7 +817,6 @@ export class CellAngles {
    * Whether the angles belong to a cell: each between 0° and 180°, and the axes not in one plane
    * (V/(abc) above `tolerances.FLAT_CELL_RATIO`).
    *
-   * @throws a {@link SymcrysError} of the kind `NotFinite` for an angle that is not finite.
    * @example
    * ```ts
    * import { CellAngles } from 'symcrys';
@@ -858,13 +860,4 @@ export class CellAngles {
       native.cell_angles_equals([this.alpha, this.beta, this.gamma], [o.alpha, o.beta, o.gamma]),
     );
   }
-}
-
-/** The fields of the object that a constructor of `operation` takes: a `TypeError` for a value
- * that is no object; the native module checks the numbers. */
-function fields<T extends object>(value: unknown, operation: string): Partial<T> {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    throw new TypeError(`${operation}: the parameters must be an object, not ${describe(value)}`);
-  }
-  return value as Partial<T>;
 }

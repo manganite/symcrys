@@ -238,10 +238,17 @@ pub(crate) fn serde_reason(error: &serde_wasm_bindgen::Error) -> String {
     text.strip_prefix("Error: ").unwrap_or(&text).to_owned()
 }
 
-/// The type of a value as JavaScript's `typeof` names it, `null` for `null`.
+/// The type of a value as JavaScript's `typeof` names it, `null` for `null`, and an array or
+/// another object as such.
 pub(crate) fn type_of(value: &JsValue) -> String {
     if value.is_null() {
         return "null".to_owned();
+    }
+    if value.is_array() {
+        return "an array".to_owned();
+    }
+    if value.is_object() {
+        return "an object".to_owned();
     }
     value
         .js_typeof()
