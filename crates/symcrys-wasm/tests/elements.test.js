@@ -128,7 +128,7 @@ test('a box that cannot be counted or is upside down is refused', () => {
   throwsError(
     () => PlanePointGroup.of('2').defaultSetting().symmetryElementsIn([zero, zero], [one, one]),
     TypeError,
-    'Setting.symmetryElementsIn: is asked of the settings of a group with translations; this is a setting of a PlanePointGroup',
+    'Setting.symmetryElementsIn: is asked of the settings of a group with translations; this is a setting of the family PlanePointGroup',
   );
   // A box at 2⁵³ − 2: the twofold points at x = 2⁵³ − 3/2 have a numerator beyond 2⁵³ − 1.
   const far = [Rational.integer(2 ** 53 - 2), Rational.integer(2 ** 53 - 1)];

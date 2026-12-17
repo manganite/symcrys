@@ -12,7 +12,7 @@ import { call, within } from './errors.js';
 import { Flat } from './flat.js';
 import { Hkl, Uvw } from './indices.js';
 import type { CrystalClass, Family, LinePointGroup, PlanePointGroup, PointGroupKey } from './keys.js';
-import { POINT_FAMILIES, familyOf, familyOfType, keyOf } from './keys.js';
+import { DIMENSIONS, POINT_FAMILIES, familyOf, familyOfType, keyOf } from './keys.js';
 import { CartesianOp, cartesianIdentifiedOf, readCartesianOperation } from './cartesian.js';
 import type { AnyCartesianOp } from './cartesian.js';
 import type { CartesianIdentified } from './cartesian.js';
@@ -74,16 +74,6 @@ export type Site = Uvw | Hkl | Point;
  * reversal. The layer's own name: a published declaration writes the type out (`crates/MAPPING.md`,
  * decision 24). */
 type PointOrAffineOp = PointOp<boolean | undefined> | AffineOp<boolean | undefined>;
-
-/** The dimension of the groups of each family of keys. */
-export const DIMENSIONS: Readonly<Record<Family, number>> = Object.freeze({
-  CrystalClass: 3,
-  PlanePointGroup: 2,
-  LinePointGroup: 1,
-  PlaneGroup: 2,
-  FriezeGroup: 2,
-  LineGroup: 1,
-});
 
 /** The name of the class of a site that is a direction, written in the JSON forms. The layer's
  * own name: a published declaration writes the type out (`crates/MAPPING.md`, decision 24). */

@@ -27,6 +27,7 @@ import {
   familyOf,
   familyOfType,
   keyOf,
+  pointFamilyOf,
   positionOf,
 } from './keys.js';
 import { operationsOf } from './operations.js';
@@ -866,9 +867,8 @@ export class Setting<K extends CatalogueKey> {
   pointGroup(this: Setting<LineGroup>): Setting<LinePointGroup>;
   pointGroup(this: Setting<AffineGroupKey>): Setting<PlanePointGroup | LinePointGroup> {
     this.#of(AFFINE_FAMILIES, 'Setting.pointGroup');
-    const family: Family = this.#family() === 'LineGroup' ? 'LinePointGroup' : 'PlanePointGroup';
     return settingOfData(
-      family,
+      pointFamilyOf(this.#family()),
       call(() => native.setting_point_group(this.#family(), this.#ordinal(), this.#index)),
     );
   }
@@ -972,7 +972,7 @@ export class Setting<K extends CatalogueKey> {
     if (!families.includes(own)) {
       const kind = families === POINT_FAMILIES ? 'point group' : 'group with translations';
       throw new TypeError(
-        `${operation}: is asked of the settings of a ${kind}; this is a setting of a ${own}`,
+        `${operation}: is asked of the settings of a ${kind}; this is a setting of the family ${own}`,
       );
     }
   }
@@ -993,7 +993,7 @@ export class Setting<K extends CatalogueKey> {
     const own = this.#family();
     if (own !== family) {
       throw new TypeError(
-        `${operation}: is asked of the settings of a ${family}; this is a setting of a ${own}`,
+        `${operation}: is asked of the settings of the family ${family}; this is a setting of the family ${own}`,
       );
     }
   }

@@ -121,28 +121,9 @@ export type FriezeGroupSymbol = 'p1' | 'p211' | 'p1m1' | 'p11m' | 'p11g' | 'p2mm
  */
 export type LineGroupSymbol = 'p1' | 'pm';
 
-/** The families of the keys, by the names of their classes, as the native module reads them. */
-export type Family =
-  | 'CrystalClass'
-  | 'PlanePointGroup'
-  | 'LinePointGroup'
-  | 'PlaneGroup'
-  | 'FriezeGroup'
-  | 'LineGroup';
-
-/** The families of the point groups. */
-export const POINT_FAMILIES: readonly Family[] = Object.freeze([
-  'CrystalClass',
-  'PlanePointGroup',
-  'LinePointGroup',
-]);
-
-/** The families of the groups with translations. */
-export const AFFINE_FAMILIES: readonly Family[] = Object.freeze([
-  'PlaneGroup',
-  'FriezeGroup',
-  'LineGroup',
-]);
+/** The families of the keys, by the names of their classes, as the native module reads them
+ * ({@link FAMILIES}). */
+export type Family = keyof typeof FAMILIES;
 
 /** The argument `name` of `operation` that is to be a key of the class `type`. */
 function keyArgument<K>(
@@ -2078,28 +2059,77 @@ export function lineGroupOf(position: number): LineGroup {
   return singleton(LineGroup.ALL, position, 'LineGroup');
 }
 
+// The one list of the families in the native module is that of `src/settings.rs`, in the same
+// order (crates/MAPPING.md, decision 23).
+/**
+ * The families of the keys, by the names of their classes as the native module reads them, in its
+ * order: the one list of them in the layer, of which every other is made, each with the class of
+ * its keys, the dimension of its groups and its kind, `point` for the point groups and `affine`
+ * for the groups with translations.
+ */
+const FAMILIES = Object.freeze({
+  CrystalClass: { type: CrystalClass, dimension: 3, kind: 'point' },
+  PlanePointGroup: { type: PlanePointGroup, dimension: 2, kind: 'point' },
+  LinePointGroup: { type: LinePointGroup, dimension: 1, kind: 'point' },
+  PlaneGroup: { type: PlaneGroup, dimension: 2, kind: 'affine' },
+  FriezeGroup: { type: FriezeGroup, dimension: 2, kind: 'affine' },
+  LineGroup: { type: LineGroup, dimension: 1, kind: 'affine' },
+} as const);
+
+/** The key type of the families `F`. */
+type KeyOf<F extends Family> = (typeof FAMILIES)[F]['type']['prototype'];
+
+/** The families of the kind `K`. */
+type FamilyOfKind<K> = { [F in Family]: (typeof FAMILIES)[F]['kind'] extends K ? F : never }[Family];
+
+/** Whether the types `A` and `B` are the same. */
+type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
+
+// The unions of the key types, written out for the declarations (`crates/MAPPING.md`,
+// decision 24), are those of the families.
+[true, true, true] satisfies [
+  Same<CatalogueKey, KeyOf<Family>>,
+  Same<PointGroupKey, KeyOf<FamilyOfKind<'point'>>>,
+  Same<AffineGroupKey, KeyOf<FamilyOfKind<'affine'>>>,
+];
+
+/** The families, in their order. */
+const ALL_FAMILIES = Object.freeze(Object.keys(FAMILIES) as Family[]);
+
+/** The families of the point groups. */
+export const POINT_FAMILIES: readonly Family[] = Object.freeze(
+  ALL_FAMILIES.filter((f) => FAMILIES[f].kind === 'point'),
+);
+
+/** The families of the groups with translations. */
+export const AFFINE_FAMILIES: readonly Family[] = Object.freeze(
+  ALL_FAMILIES.filter((f) => FAMILIES[f].kind === 'affine'),
+);
+
+/** The dimension of the groups of each family. */
+export const DIMENSIONS: Readonly<Record<Family, number>> = Object.freeze(
+  Object.fromEntries(ALL_FAMILIES.map((f) => [f, FAMILIES[f].dimension])) as Record<Family, number>,
+);
+
+/** The family of the point groups of the dimension of the groups of `family`: of a group with
+ * translations, that of its point group. */
+export function pointFamilyOf(family: Family): Family {
+  const found = POINT_FAMILIES.find((f) => DIMENSIONS[f] === DIMENSIONS[family]);
+  if (found === undefined) {
+    // Every dimension of a family has its point groups (crates/MAPPING.md, the families bound).
+    throw new RangeError(`symcrys: the family ${family} has no point groups of its dimension`);
+  }
+  return found;
+}
+
 /** The key of the family of an ordinal the crate gives. */
 export function keyOf(family: Family, position: number): CatalogueKey {
-  switch (family) {
-    case 'CrystalClass':
-      return crystalClassOf(position);
-    case 'PlanePointGroup':
-      return planePointGroupOf(position);
-    case 'LinePointGroup':
-      return linePointGroupOf(position);
-    case 'PlaneGroup':
-      return planeGroupOf(position);
-    case 'FriezeGroup':
-      return friezeGroupOf(position);
-    case 'LineGroup':
-      return lineGroupOf(position);
-  }
+  return singleton<CatalogueKey>(FAMILIES[family].type.ALL, position, family);
 }
 
 /** The ordinals of the keys, their positions in the `ALL` of their classes. */
 const POSITIONS: ReadonlyMap<CatalogueKey, number> = new Map(
-  [CrystalClass.ALL, PlanePointGroup.ALL, LinePointGroup.ALL, PlaneGroup.ALL, FriezeGroup.ALL, LineGroup.ALL]
-    .flatMap((all: readonly CatalogueKey[]) => all.map((k, i) => [k, i] as const)),
+  ALL_FAMILIES.flatMap((f) => (FAMILIES[f].type.ALL as readonly CatalogueKey[]).map((k, i) => [k, i] as const)),
 );
 
 /** The ordinal of a key, by which the native module reads it: a `RangeError` for a value that is
@@ -2113,14 +2143,7 @@ export function positionOf(key: CatalogueKey): number {
 }
 
 /** The classes of the keys by their families. */
-const CLASSES: readonly [Family, Function][] = [
-  ['CrystalClass', CrystalClass],
-  ['PlanePointGroup', PlanePointGroup],
-  ['LinePointGroup', LinePointGroup],
-  ['PlaneGroup', PlaneGroup],
-  ['FriezeGroup', FriezeGroup],
-  ['LineGroup', LineGroup],
-];
+const CLASSES: readonly (readonly [Family, Function])[] = ALL_FAMILIES.map((f) => [f, FAMILIES[f].type] as const);
 
 /** The family of a key: a `RangeError` for a value that is no key of the package, which no caller
  * can make. */
