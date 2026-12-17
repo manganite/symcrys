@@ -38,7 +38,10 @@ import { GIVEN, describe } from './values.js';
  * symbol; // => '4/mmm'
  * ```
  */
-export type CrystalClassSymbol = (typeof members.CrystalClassValues)[number];
+export type CrystalClassSymbol =
+  | '1' | '-1' | '2' | 'm' | '2/m' | '222' | 'mm2' | 'mmm' | '4' | '-4' | '4/m' | '422' | '4mm'
+  | '-42m' | '4/mmm' | '3' | '-3' | '32' | '3m' | '-3m' | '6' | '-6' | '6/m' | '622' | '6mm'
+  | '-6m2' | '6/mmm' | '23' | 'm-3' | '432' | '-43m' | 'm-3m';
 
 /**
  * The symbol of a plane point group, as the crate writes it: `'1'`, `'2'`, `'m'`, `'2mm'`, `'4'`,
@@ -53,7 +56,8 @@ export type CrystalClassSymbol = (typeof members.CrystalClassValues)[number];
  * symbol; // => '3m'
  * ```
  */
-export type PlanePointGroupSymbol = (typeof members.PlanePointGroupValues)[number];
+export type PlanePointGroupSymbol =
+  | '1' | '2' | 'm' | '2mm' | '4' | '4mm' | '3' | '3m' | '6' | '6mm';
 
 /**
  * The symbol of a point group of the line, as the crate writes it: `'1'` or `'m'` (D. B. Litvin,
@@ -68,7 +72,7 @@ export type PlanePointGroupSymbol = (typeof members.PlanePointGroupValues)[numbe
  * symbol; // => 'm'
  * ```
  */
-export type LinePointGroupSymbol = (typeof members.LinePointGroupValues)[number];
+export type LinePointGroupSymbol = '1' | 'm';
 
 /**
  * The symbol of a plane group, as the crate writes it: its short Hermann–Mauguin symbol as ITA 2016
@@ -83,7 +87,9 @@ export type LinePointGroupSymbol = (typeof members.LinePointGroupValues)[number]
  * symbol; // => 'p2mg'
  * ```
  */
-export type PlaneGroupSymbol = (typeof members.PlaneGroupValues)[number];
+export type PlaneGroupSymbol =
+  | 'p1' | 'p2' | 'pm' | 'pg' | 'cm' | 'p2mm' | 'p2mg' | 'p2gg' | 'c2mm' | 'p4' | 'p4mm' | 'p4gm'
+  | 'p3' | 'p3m1' | 'p31m' | 'p6' | 'p6mm';
 
 /**
  * The symbol of a frieze group, as the crate writes it: `'p1'`, `'p211'`, `'p1m1'`, `'p11m'`,
@@ -98,7 +104,7 @@ export type PlaneGroupSymbol = (typeof members.PlaneGroupValues)[number];
  * symbol; // => 'p11m'
  * ```
  */
-export type FriezeGroupSymbol = (typeof members.FriezeGroupValues)[number];
+export type FriezeGroupSymbol = 'p1' | 'p211' | 'p1m1' | 'p11m' | 'p11g' | 'p2mm' | 'p2mg';
 
 /**
  * The symbol of a space group of the line, as the crate writes it: `'p1'` or `'pm'` (D. B. Litvin,
@@ -113,7 +119,7 @@ export type FriezeGroupSymbol = (typeof members.FriezeGroupValues)[number];
  * symbol; // => 'pm'
  * ```
  */
-export type LineGroupSymbol = (typeof members.LineGroupValues)[number];
+export type LineGroupSymbol = 'p1' | 'pm';
 
 /** The families of the keys, by the names of their classes, as the native module reads them. */
 export type Family =
@@ -137,22 +143,6 @@ export const AFFINE_FAMILIES: readonly Family[] = Object.freeze([
   'FriezeGroup',
   'LineGroup',
 ]);
-
-/** The options of `settingWith` of a crystal class, each optional: the criteria of the selection. */
-interface CrystalClassQuery {
-  /** The symbol of the setting, its key or its short or full symbol, without a qualifier. */
-  readonly symbol?: string | undefined;
-  /** The axes of a setting of a trigonal or hexagonal class. */
-  readonly axes?: LatticeAxes | undefined;
-  /** The unique axis of a setting of a monoclinic class. */
-  readonly uniqueAxis?: UniqueAxis | undefined;
-}
-
-/** The options of `settingWith` of a family whose only option is the symbol. */
-interface SymbolQuery {
-  /** The symbol of the setting, its key or its short or full symbol. */
-  readonly symbol?: string | undefined;
-}
 
 /** The argument `name` of `operation` that is to be a key of the class `type`. */
 function keyArgument<K>(
@@ -437,7 +427,10 @@ export class CrystalClass {
   /**
    * The setting a query selects: of the settings its symbol names (all, without one), the only
    * one with the axes and the unique axis it gives, or the default where several have them; the
-   * default setting without a query.
+   * default setting without a query. The options are the criteria of the selection, each
+   * optional: the symbol of the setting, its key or its short or full symbol, without a
+   * qualifier; the axes of a setting of a trigonal or hexagonal class; the unique axis of a
+   * setting of a monoclinic class.
    *
    * @throws TypeError where the query is no object of the options `symbol`, `axes` and
    * `uniqueAxis` or an option is of the wrong type; a {@link SymcrysError} of the kind
@@ -452,7 +445,11 @@ export class CrystalClass {
    * CrystalClass.of('-3m').settingWith({ axes: 'Rhombohedral' }).axes(); // => 'Rhombohedral'
    * ```
    */
-  settingWith(query?: CrystalClassQuery): Setting<CrystalClass> {
+  settingWith(query?: {
+    readonly symbol?: string | undefined;
+    readonly axes?: LatticeAxes | undefined;
+    readonly uniqueAxis?: UniqueAxis | undefined;
+  }): Setting<CrystalClass> {
     const { symbol, axes, uniqueAxis } = options(query, 'CrystalClass.settingWith', [
       'symbol',
       'axes',
@@ -774,7 +771,8 @@ export class PlanePointGroup {
   }
 
   /**
-   * The setting a query selects: the one its symbol names, the default without a query.
+   * The setting a query selects: the one its symbol names, its key or its short or full symbol;
+   * the default without a query.
    *
    * @throws TypeError where the query is no object of the option `symbol` or the symbol no string; a
    * {@link SymcrysError} of the kind `Parse` for a symbol of no setting of the group.
@@ -785,7 +783,7 @@ export class PlanePointGroup {
    * PlanePointGroup.of('3m').settingWith({ symbol: '31m' }).index(); // => 2
    * ```
    */
-  settingWith(query?: SymbolQuery): Setting<PlanePointGroup> {
+  settingWith(query?: { readonly symbol?: string | undefined }): Setting<PlanePointGroup> {
     const { symbol } = options(query, 'PlanePointGroup.settingWith', ['symbol']);
     return settingOf(
       this,
@@ -1087,7 +1085,8 @@ export class LinePointGroup {
   }
 
   /**
-   * The setting a query selects: the one its symbol names, the default without a query.
+   * The setting a query selects: the one its symbol names, its key or its short or full symbol;
+   * the default without a query.
    *
    * @throws TypeError where the query is no object of the option `symbol` or the symbol no string; a
    * {@link SymcrysError} of the kind `Parse` for a symbol of no setting of the group.
@@ -1098,7 +1097,7 @@ export class LinePointGroup {
    * LinePointGroup.of('m').settingWith({ symbol: 'm' }).isDefault(); // => true
    * ```
    */
-  settingWith(query?: SymbolQuery): Setting<LinePointGroup> {
+  settingWith(query?: { readonly symbol?: string | undefined }): Setting<LinePointGroup> {
     const { symbol } = options(query, 'LinePointGroup.settingWith', ['symbol']);
     return settingOf(
       this,
@@ -1378,7 +1377,8 @@ export class PlaneGroup {
   }
 
   /**
-   * The setting a query selects: the one its symbol names, the default without a query.
+   * The setting a query selects: the one its symbol names, its key or its short or full symbol;
+   * the default without a query.
    *
    * @throws TypeError where the query is no object of the option `symbol` or the symbol no string; a
    * {@link SymcrysError} of the kind `Parse` for a symbol of no setting of the group.
@@ -1389,7 +1389,7 @@ export class PlaneGroup {
    * PlaneGroup.of('p2mg').settingWith({ symbol: 'p 2 m g' }).index(); // => 1
    * ```
    */
-  settingWith(query?: SymbolQuery): Setting<PlaneGroup> {
+  settingWith(query?: { readonly symbol?: string | undefined }): Setting<PlaneGroup> {
     const { symbol } = options(query, 'PlaneGroup.settingWith', ['symbol']);
     return settingOf(
       this,
@@ -1674,7 +1674,8 @@ export class FriezeGroup {
   }
 
   /**
-   * The setting a query selects: the one its symbol names, the default without a query.
+   * The setting a query selects: the one its symbol names, its key or its short or full symbol;
+   * the default without a query.
    *
    * @throws TypeError where the query is no object of the option `symbol` or the symbol no string; a
    * {@link SymcrysError} of the kind `Parse` for a symbol of no setting of the group.
@@ -1685,7 +1686,7 @@ export class FriezeGroup {
    * FriezeGroup.of('p2mm').settingWith().index(); // => 1
    * ```
    */
-  settingWith(query?: SymbolQuery): Setting<FriezeGroup> {
+  settingWith(query?: { readonly symbol?: string | undefined }): Setting<FriezeGroup> {
     const { symbol } = options(query, 'FriezeGroup.settingWith', ['symbol']);
     return settingOf(
       this,
@@ -1933,7 +1934,8 @@ export class LineGroup {
   }
 
   /**
-   * The setting a query selects: the one its symbol names, the default without a query.
+   * The setting a query selects: the one its symbol names, its key or its short or full symbol;
+   * the default without a query.
    *
    * @throws TypeError where the query is no object of the option `symbol` or the symbol no string; a
    * {@link SymcrysError} of the kind `Parse` for a symbol of no setting of the group.
@@ -1944,7 +1946,7 @@ export class LineGroup {
    * LineGroup.of('pm').settingWith({ symbol: 'pm' }).isDefault(); // => true
    * ```
    */
-  settingWith(query?: SymbolQuery): Setting<LineGroup> {
+  settingWith(query?: { readonly symbol?: string | undefined }): Setting<LineGroup> {
     const { symbol } = options(query, 'LineGroup.settingWith', ['symbol']);
     return settingOf(this, call(() => native.key_setting_with('LineGroup', this.#position, symbol)));
   }

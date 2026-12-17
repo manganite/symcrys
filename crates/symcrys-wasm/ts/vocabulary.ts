@@ -26,10 +26,11 @@ import { describe } from './values.js';
  * CrystalSystem.family(system); // => 'Hexagonal'
  * ```
  */
-export type CrystalSystem = (typeof members.CrystalSystem)[number];
+export type CrystalSystem =
+  | 'Triclinic' | 'Monoclinic' | 'Orthorhombic' | 'Tetragonal' | 'Trigonal' | 'Hexagonal' | 'Cubic';
 
-/** The functions of {@link CrystalSystem}. */
-interface CrystalSystemFunctions {
+/** The functions of {@link CrystalSystem}, each the crate's. */
+export const CrystalSystem: {
   /**
    * The crystal family of the system (ITA 2016 Table 2.1.1.1, p. 143): the trigonal and the
    * hexagonal systems form the hexagonal family.
@@ -68,10 +69,7 @@ interface CrystalSystemFunctions {
    * ```
    */
   compare(a: CrystalSystem, b: CrystalSystem): -1 | 0 | 1;
-}
-
-/** The functions of {@link CrystalSystem}, each the crate's. */
-export const CrystalSystem: CrystalSystemFunctions = Object.freeze({
+} = Object.freeze({
   family: (x: CrystalSystem) => call(() => native.crystal_system_family(x)) as CrystalFamily,
   latticeSystems: (x: CrystalSystem) =>
     Object.freeze(call(() => native.crystal_system_lattice_systems(x)) as LatticeSystem[]),
@@ -93,10 +91,11 @@ export const CrystalSystem: CrystalSystemFunctions = Object.freeze({
  * CrystalFamily.compare(family, 'Cubic'); // => -1
  * ```
  */
-export type CrystalFamily = (typeof members.CrystalFamily)[number];
+export type CrystalFamily =
+  | 'Triclinic' | 'Monoclinic' | 'Orthorhombic' | 'Tetragonal' | 'Hexagonal' | 'Cubic';
 
-/** The functions of {@link CrystalFamily}. */
-interface CrystalFamilyFunctions {
+/** The functions of {@link CrystalFamily}, each the crate's. */
+export const CrystalFamily: {
   /**
    * Compares two families in the order of Table 2.1.1.1: -1, 0 or 1.
    *
@@ -109,10 +108,7 @@ interface CrystalFamilyFunctions {
    * ```
    */
   compare(a: CrystalFamily, b: CrystalFamily): -1 | 0 | 1;
-}
-
-/** The functions of {@link CrystalFamily}, each the crate's. */
-export const CrystalFamily: CrystalFamilyFunctions = Object.freeze({
+} = Object.freeze({
   compare: (a: CrystalFamily, b: CrystalFamily) => call(() => native.crystal_family_compare(a, b)),
 });
 
@@ -132,7 +128,7 @@ export const CrystalFamily: CrystalFamilyFunctions = Object.freeze({
  * CrystalClass.of('32').settingWith({ axes }).index(); // => 3
  * ```
  */
-export type LatticeAxes = (typeof members.LatticeAxes)[number];
+export type LatticeAxes = 'Hexagonal' | 'Rhombohedral';
 
 /**
  * A crystal system of the plane (ITA 2016 Table 2.1.1.1, p. 143), by the name of its variant.
@@ -148,10 +144,10 @@ export type LatticeAxes = (typeof members.LatticeAxes)[number];
  * system; // => 'Hexagonal'
  * ```
  */
-export type PlaneCrystalSystem = (typeof members.PlaneCrystalSystem)[number];
+export type PlaneCrystalSystem = 'Oblique' | 'Rectangular' | 'Square' | 'Hexagonal';
 
-/** The functions of {@link PlaneCrystalSystem}. */
-interface PlaneCrystalSystemFunctions {
+/** The functions of {@link PlaneCrystalSystem}, each the crate's. */
+export const PlaneCrystalSystem: {
   /**
    * Compares two systems of the plane in the order of Table 2.1.1.1: -1, 0 or 1.
    *
@@ -164,10 +160,7 @@ interface PlaneCrystalSystemFunctions {
    * ```
    */
   compare(a: PlaneCrystalSystem, b: PlaneCrystalSystem): -1 | 0 | 1;
-}
-
-/** The functions of {@link PlaneCrystalSystem}, each the crate's. */
-export const PlaneCrystalSystem: PlaneCrystalSystemFunctions = Object.freeze({
+} = Object.freeze({
   compare: (a: PlaneCrystalSystem, b: PlaneCrystalSystem) =>
     call(() => native.plane_crystal_system_compare(a, b)),
 });
@@ -187,12 +180,12 @@ export const PlaneCrystalSystem: PlaneCrystalSystemFunctions = Object.freeze({
  * HhlCondition.format(condition); // => '|h|<|l|'
  * ```
  */
-export type HhlCondition = (typeof members.HhlCondition)[number];
+export type HhlCondition = 'HSmaller' | 'HLarger';
 
-/** The functions of {@link HhlCondition}. */
-interface HhlConditionFunctions {
+/** The functions of {@link HhlCondition}, each the crate's. */
+export const HhlCondition: {
   /**
-   * The text form, `|h|<|l|` or `|h|>|l|`, which {@link HhlConditionFunctions.parse} reads.
+   * The text form, `|h|<|l|` or `|h|>|l|`, which {@link HhlCondition.parse} reads.
    *
    * @throws TypeError where `x` is no `HhlCondition`.
    * @example
@@ -216,10 +209,7 @@ interface HhlConditionFunctions {
    * ```
    */
   parse(text: string): HhlCondition;
-}
-
-/** The functions of {@link HhlCondition}, each the crate's. */
-export const HhlCondition: HhlConditionFunctions = Object.freeze({
+} = Object.freeze({
   format: (x: HhlCondition) => call(() => native.hhl_condition_format(x)),
   parse: (text: string) => call(() => native.hhl_condition_parse(text)) as HhlCondition,
 });
@@ -276,11 +266,11 @@ function eigensymmetryParts(x: unknown, operation: string): unknown {
   return x;
 }
 
-/** The functions of {@link Eigensymmetry}. */
-interface EigensymmetryFunctions {
+/** The functions of {@link Eigensymmetry}, each the crate's. */
+export const Eigensymmetry: {
   /**
    * The text form, the symbol of the class, or `∞m` and `∞/mm`, which
-   * {@link EigensymmetryFunctions.parse} reads.
+   * {@link Eigensymmetry.parse} reads.
    *
    * @throws TypeError where `x` is no `Eigensymmetry`.
    * @example
@@ -322,10 +312,7 @@ interface EigensymmetryFunctions {
    * ```
    */
   fromJSON(json: unknown): Eigensymmetry;
-}
-
-/** The functions of {@link Eigensymmetry}, each the crate's. */
-export const Eigensymmetry: EigensymmetryFunctions = Object.freeze({
+} = Object.freeze({
   format: (x: Eigensymmetry) =>
     call(() => native.eigensymmetry_format(eigensymmetryParts(x, 'Eigensymmetry.format'))),
   parse: (text: string) =>
@@ -359,10 +346,22 @@ export const Eigensymmetry: EigensymmetryFunctions = Object.freeze({
  * CrystalFormType.faces(kind); // => 4
  * ```
  */
-export type CrystalFormType = (typeof members.CrystalFormType)[number];
+export type CrystalFormType =
+  | 'Pedion' | 'Pinacoid' | 'Sphenoid' | 'RhombicDisphenoid' | 'RhombicPyramid' | 'RhombicPrism'
+  | 'RhombicDipyramid' | 'TetragonalPyramid' | 'TetragonalDisphenoid' | 'TetragonalPrism'
+  | 'TetragonalTrapezohedron' | 'DitetragonalPyramid' | 'TetragonalScalenohedron'
+  | 'TetragonalDipyramid' | 'DitetragonalPrism' | 'DitetragonalDipyramid' | 'TrigonalPyramid'
+  | 'TrigonalPrism' | 'TrigonalTrapezohedron' | 'DitrigonalPyramid' | 'Rhombohedron'
+  | 'DitrigonalPrism' | 'HexagonalPyramid' | 'TrigonalDipyramid' | 'HexagonalPrism'
+  | 'DitrigonalScalenohedron' | 'HexagonalTrapezohedron' | 'DihexagonalPyramid'
+  | 'DitrigonalDipyramid' | 'DihexagonalPrism' | 'HexagonalDipyramid' | 'DihexagonalDipyramid'
+  | 'Tetrahedron' | 'Cube' | 'Octahedron' | 'PentagonTritetrahedron' | 'PentagonDodecahedron'
+  | 'TetragonTritetrahedron' | 'TrigonTritetrahedron' | 'RhombDodecahedron' | 'Didodecahedron'
+  | 'TrigonTrioctahedron' | 'TetragonTrioctahedron' | 'PentagonTrioctahedron' | 'Hexatetrahedron'
+  | 'Tetrahexahedron' | 'Hexaoctahedron';
 
-/** The functions of {@link CrystalFormType}. */
-interface CrystalFormTypeFunctions {
+/** The functions of {@link CrystalFormType}, each the crate's. */
+export const CrystalFormType: {
   /**
    * The 47 kinds, in the order of ITA 2016 Table 3.2.1.3.
    *
@@ -427,7 +426,7 @@ interface CrystalFormTypeFunctions {
    */
   hhlCondition(x: CrystalFormType): HhlCondition | undefined;
   /**
-   * The text form, the key, which {@link CrystalFormTypeFunctions.parse} reads.
+   * The text form, the key, which {@link CrystalFormType.parse} reads.
    *
    * @throws TypeError where `x` is no `CrystalFormType`.
    * @example
@@ -453,7 +452,7 @@ interface CrystalFormTypeFunctions {
    */
   parse(text: string): CrystalFormType;
   /**
-   * Compares two kinds in the order of {@link CrystalFormTypeFunctions.ALL}: -1, 0 or 1.
+   * Compares two kinds in the order of {@link CrystalFormType.ALL}: -1, 0 or 1.
    *
    * @throws TypeError where `a` or `b` is no `CrystalFormType`.
    * @example
@@ -464,10 +463,7 @@ interface CrystalFormTypeFunctions {
    * ```
    */
   compare(a: CrystalFormType, b: CrystalFormType): -1 | 0 | 1;
-}
-
-/** The functions of {@link CrystalFormType}, each the crate's. */
-export const CrystalFormType: CrystalFormTypeFunctions = Object.freeze({
+} = Object.freeze({
   ALL: members.CrystalFormType,
   names: (x: CrystalFormType) => Object.freeze(call(() => native.crystal_form_type_names(x))),
   faces: (x: CrystalFormType) => call(() => native.crystal_form_type_faces(x)),
@@ -495,10 +491,12 @@ export const CrystalFormType: CrystalFormTypeFunctions = Object.freeze({
  * PlaneCrystalFormType.edges(kind); // => 6
  * ```
  */
-export type PlaneCrystalFormType = (typeof members.PlaneCrystalFormType)[number];
+export type PlaneCrystalFormType =
+  | 'SingleEdge' | 'PairOfParallelEdges' | 'PairOfEdges' | 'Rhomb' | 'Square' | 'Ditetragon'
+  | 'Trigon' | 'Ditrigon' | 'Hexagon' | 'Dihexagon';
 
-/** The functions of {@link PlaneCrystalFormType}. */
-interface PlaneCrystalFormTypeFunctions {
+/** The functions of {@link PlaneCrystalFormType}, each the crate's. */
+export const PlaneCrystalFormType: {
   /**
    * The 10 kinds of edge form, in the order of the crate.
    *
@@ -547,7 +545,7 @@ interface PlaneCrystalFormTypeFunctions {
    */
   eigensymmetry(x: PlaneCrystalFormType): PlanePointGroup;
   /**
-   * The text form, the key, which {@link PlaneCrystalFormTypeFunctions.parse} reads.
+   * The text form, the key, which {@link PlaneCrystalFormType.parse} reads.
    *
    * @throws TypeError where `x` is no `PlaneCrystalFormType`.
    * @example
@@ -572,7 +570,7 @@ interface PlaneCrystalFormTypeFunctions {
    */
   parse(text: string): PlaneCrystalFormType;
   /**
-   * Compares two kinds in the order of {@link PlaneCrystalFormTypeFunctions.ALL}: -1, 0 or 1.
+   * Compares two kinds in the order of {@link PlaneCrystalFormType.ALL}: -1, 0 or 1.
    *
    * @throws TypeError where `a` or `b` is no `PlaneCrystalFormType`.
    * @example
@@ -583,10 +581,7 @@ interface PlaneCrystalFormTypeFunctions {
    * ```
    */
   compare(a: PlaneCrystalFormType, b: PlaneCrystalFormType): -1 | 0 | 1;
-}
-
-/** The functions of {@link PlaneCrystalFormType}, each the crate's. */
-export const PlaneCrystalFormType: PlaneCrystalFormTypeFunctions = Object.freeze({
+} = Object.freeze({
   ALL: members.PlaneCrystalFormType,
   names: (x: PlaneCrystalFormType) =>
     Object.freeze(call(() => native.plane_crystal_form_type_names(x))),
@@ -614,10 +609,10 @@ export const PlaneCrystalFormType: PlaneCrystalFormTypeFunctions = Object.freeze
  * LineCrystalFormType.faces(kind); // => 2
  * ```
  */
-export type LineCrystalFormType = (typeof members.LineCrystalFormType)[number];
+export type LineCrystalFormType = 'Pedion' | 'Pinacoid';
 
-/** The functions of {@link LineCrystalFormType}. */
-interface LineCrystalFormTypeFunctions {
+/** The functions of {@link LineCrystalFormType}, each the crate's. */
+export const LineCrystalFormType: {
   /**
    * The 2 kinds, the pedion and the pinacoid.
    *
@@ -666,7 +661,7 @@ interface LineCrystalFormTypeFunctions {
    */
   eigensymmetry(x: LineCrystalFormType): LinePointGroup;
   /**
-   * The text form, the key, which {@link LineCrystalFormTypeFunctions.parse} reads.
+   * The text form, the key, which {@link LineCrystalFormType.parse} reads.
    *
    * @throws TypeError where `x` is no `LineCrystalFormType`.
    * @example
@@ -691,7 +686,7 @@ interface LineCrystalFormTypeFunctions {
    */
   parse(text: string): LineCrystalFormType;
   /**
-   * Compares two kinds in the order of {@link LineCrystalFormTypeFunctions.ALL}: -1, 0 or 1.
+   * Compares two kinds in the order of {@link LineCrystalFormType.ALL}: -1, 0 or 1.
    *
    * @throws TypeError where `a` or `b` is no `LineCrystalFormType`.
    * @example
@@ -702,10 +697,7 @@ interface LineCrystalFormTypeFunctions {
    * ```
    */
   compare(a: LineCrystalFormType, b: LineCrystalFormType): -1 | 0 | 1;
-}
-
-/** The functions of {@link LineCrystalFormType}, each the crate's. */
-export const LineCrystalFormType: LineCrystalFormTypeFunctions = Object.freeze({
+} = Object.freeze({
   ALL: members.LineCrystalFormType,
   names: (x: LineCrystalFormType) =>
     Object.freeze(call(() => native.line_crystal_form_type_names(x))),
@@ -735,10 +727,10 @@ export const LineCrystalFormType: LineCrystalFormTypeFunctions = Object.freeze({
  * TensorProperty.format(property); // => 'gyrotropic'
  * ```
  */
-export type TensorProperty = (typeof members.TensorProperty)[number];
+export type TensorProperty = 'Pyroelectric' | 'Ferroaxial' | 'Gyrotropic' | 'Piezoelectric';
 
-/** The functions of {@link TensorProperty}. */
-interface TensorPropertyFunctions {
+/** The functions of {@link TensorProperty}, each the crate's. */
+export const TensorProperty: {
   /**
    * The 4 properties, in the order of the crate.
    *
@@ -751,7 +743,7 @@ interface TensorPropertyFunctions {
    */
   readonly ALL: readonly TensorProperty[];
   /**
-   * The text form, the name in lower case, which {@link TensorPropertyFunctions.parse} reads.
+   * The text form, the name in lower case, which {@link TensorProperty.parse} reads.
    *
    * @throws TypeError where `x` is no `TensorProperty`.
    * @example
@@ -775,10 +767,7 @@ interface TensorPropertyFunctions {
    * ```
    */
   parse(text: string): TensorProperty;
-}
-
-/** The functions of {@link TensorProperty}, each the crate's. */
-export const TensorProperty: TensorPropertyFunctions = Object.freeze({
+} = Object.freeze({
   ALL: members.TensorProperty,
   format: (x: TensorProperty) => call(() => native.tensor_property_format(x)),
   parse: (text: string) => call(() => native.tensor_property_parse(text)) as TensorProperty,

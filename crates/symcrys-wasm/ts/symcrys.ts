@@ -30,6 +30,7 @@ export type { CartesianOperationDescription } from './cartesian.js';
 export { CoordinateChange } from './change.js';
 export { Coordinates } from './coordinates.js';
 export { ConventionalDefect, GroupDefect, SymcrysError, ToleranceDefect } from './errors.js';
+export type { SymcrysErrorData, SymcrysErrorKind, SymcrysErrorOf } from './errors.js';
 export {
   AffineOperationDescription,
   DirectionElements,

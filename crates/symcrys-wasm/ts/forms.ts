@@ -17,7 +17,8 @@ const FORM_TYPES: Readonly<Record<number, readonly string[]>> = Object.freeze({
   3: members.CrystalFormType,
 });
 
-/** The kind of crystal form of any dimension. */
+/** The kind of crystal form of any dimension. The layer's own name: a published declaration
+ * writes the type out (`crates/MAPPING.md`, decision 24). */
 type AnyFormType = CrystalFormType | PlaneCrystalFormType | LineCrystalFormType;
 
 /** The crystal forms of the parts the crate gave. */
@@ -106,7 +107,9 @@ export class CrystalForm<F> {
    * CrystalForm.fromJSON(JSON.parse(JSON.stringify(form))).equals(form!); // => true
    * ```
    */
-  static fromJSON(json: unknown): CrystalForm<AnyFormType> {
+  static fromJSON(
+    json: unknown,
+  ): CrystalForm<CrystalFormType | PlaneCrystalFormType | LineCrystalFormType> {
     const operation = 'CrystalForm.fromJSON';
     return within(operation, () => {
       const fields = jsonObject(

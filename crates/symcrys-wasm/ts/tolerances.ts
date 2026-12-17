@@ -21,9 +21,22 @@ import { call } from './errors.js';
 // Assigned once, by `initialise`, before the import of the package resolves.
 export let EPSILON: number;
 
-/** The bounds of the crate behind its results and errors, and the bounds of the kinds of
- * tolerance. */
-interface Tolerances {
+/**
+ * The numeric bounds behind the results and errors of the crate, and the bound of each kind of
+ * tolerance (`<KIND>_TOLERANCE_BOUND`): a tolerance of a kind must lie above 0 and below its
+ * bound. Frozen.
+ *
+ * @see {@link https://docs.rs/symcrys/latest/symcrys/tolerances/index.html | tolerances} of the
+ * crate, where each bound gives its derivation or reason.
+ * @example
+ * ```ts
+ * import { tolerances } from 'symcrys';
+ *
+ * tolerances.CRYSTAL_CLASS_ORDER; // => 48
+ * Object.isFrozen(tolerances); // => true
+ * ```
+ */
+export const tolerances: {
   /**
    * The largest order of a group of operations given by a caller: the icosahedral point groups
    * with time reversal have 240 elements.
@@ -251,24 +264,7 @@ interface Tolerances {
    * ```
    */
   readonly INDEX_SYMMETRY_TOLERANCE_BOUND: number;
-}
-
-/**
- * The numeric bounds behind the results and errors of the crate, and the bound of each kind of
- * tolerance (`<KIND>_TOLERANCE_BOUND`): a tolerance of a kind must lie above 0 and below its
- * bound. Frozen.
- *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/tolerances/index.html | tolerances} of the
- * crate, where each bound gives its derivation or reason.
- * @example
- * ```ts
- * import { tolerances } from 'symcrys';
- *
- * tolerances.CRYSTAL_CLASS_ORDER; // => 48
- * Object.isFrozen(tolerances); // => true
- * ```
- */
-export const tolerances: Tolerances = {} as Tolerances;
+} = {} as typeof tolerances;
 
 /** Reads the constants of the crate once the native module is initialised; called by the entries
  * of the package, once or more. */

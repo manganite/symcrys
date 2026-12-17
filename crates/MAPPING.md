@@ -201,9 +201,10 @@ to them.
   "Keys"): the script reads `members.txt`, which the crate's test writes from `ALL` and `Display`
   and holds equal to the crate, and comes with the first key or enumeration a binding binds (in
   TypeScript `crates/symcrys-wasm/scripts/members.mjs`, which the build runs to write the frozen
-  arrays of the names and of the values of the members, `ts/members.ts`, that the unions, the
-  singletons of the keys and `ALL` are made of); the coverage test holds the members of every
-  bound key and enumeration to the same file. A member whose name begins with `_` (`_4Mm`) is one
+  arrays of the names and of the values of the members, `ts/members.ts`, that the singletons of
+  the keys and `ALL` are made of, and the unions, written out where the modules of the layer
+  declare them, decision 24); the coverage test holds the members of every bound key and
+  enumeration to the same file. A member whose name begins with `_` (`_4Mm`) is one
   that Python reads as private and `stubtest` skips: its name in Python is that of the variant
   until the plan of the bindings decides a scheme of Python's own, before the Python package binds
   the keys.
@@ -1137,6 +1138,9 @@ may have. `—`: none in that binding.
 | `symcrys.frieze_groups:FriezeGroupSymbol = Literal[…]` | `type FriezeGroupSymbol = …` | Rule K. |
 | `symcrys.line_point_groups:LinePointGroupSymbol = Literal[…]` | `type LinePointGroupSymbol = …` | Rule K. |
 | `symcrys.line_groups:LineGroupSymbol = Literal[…]` | `type LineGroupSymbol = …` | Rule K. |
+| — | `type SymcrysErrorKind = keyof SymcrysErrorData` | Rule X, decisions 15 and 24: the kinds of `SymcrysError`, the names of the variants of `Error`. Python tells the kinds apart by the exception classes of the variants. |
+| — | `type SymcrysErrorData` | Rule X, decisions 15 and 24: the data of each kind of `SymcrysError`, the fields of the variant by its name. |
+| — | `type SymcrysErrorOf<K extends SymcrysErrorKind>` | Rule X, decisions 15 and 24: the `SymcrysError` of the kind `K`, the member of the union that comparing `kind` narrows to; in Python the exception class of the variant. |
 | `symcrys:IntArray = NDArray[int64]` | — | Rule N: the type of a result, exported for the annotations of a caller. |
 | `symcrys:FloatArray = NDArray[float64]` | — | Rule N. |
 | `symcrys:FractionArray = NDArray[object]` | — | Rule N. |
@@ -1238,9 +1242,9 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
 12. **Enumerations** (rule E). In TypeScript unions of string literals, their methods and text
     form functions of a namespace of the same name. The namespace of an enumeration, with data or
     without, and of a struct of fields only with a `Default` (`MonoclinicCell`), is a frozen
-    constant object of its functions and constants, typed by an interface that documents each,
-    so that `default`, a reserved word, is one of them (`CellChoice.default()`), which a
-    `namespace` of TypeScript cannot declare. A name that is no member of the union, where a
+    constant object of its functions and constants, typed by an object type written out in its
+    declaration (decision 24) that documents each, so that `default`, a reserved word, is one of
+    them (`CellChoice.default()`), which a `namespace` of TypeScript cannot declare. A name that is no member of the union, where a
     member is asked, is a `TypeError`. In Python no method of the crate shadows the
     enum's own `name` and `value`: the text of a `RhombohedralSetting` is its `Display`, the
     number of a `TensorRank` is `number`, and that of a `VoigtFactor` is `factor`.
@@ -1259,7 +1263,8 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
     value; kind; bound } }` and the others), so that no field of the crate is renamed; the `kind`
     of `InvalidTolerance` is a union of the crate's texts of the kinds. The declarations give the
     name `SymcrysError` a type and a value: the type is the union of one interface per kind, each
-    a `RangeError` with its readonly `kind` and `data`; the value is the class of the errors,
+    a `RangeError` with its readonly `kind` and `data` (`SymcrysErrorOf<K>`, of the kinds
+    `SymcrysErrorKind` and the data `SymcrysErrorData`, exported by decision 24); the value is the class of the errors,
     declared as an abstract constructor, so that `instanceof SymcrysError` narrows a caught value
     to the union and a caller makes no error of its own. The coverage test reads the pair as a
     class. `data` is frozen; a field that holds a class of the package holds its instance (the
@@ -1420,3 +1425,24 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
     family, each optional and `undefined` as none; an option the family does not take is a
     `TypeError`, as the types of the declarations forbid it. The unions `CatalogueKey`,
     `PointGroupKey` and `AffineGroupKey` hold the key types the package binds, and grow with them.
+24. **Names in the declarations** (TypeScript). Every name that a published declaration of the
+    package uses is exported by the package or is a type of TypeScript or of its standard library,
+    so that a caller can write every type the declarations give; a test of the declarations holds
+    it. A type has a name of the package where it is an item: the counterpart of a row, or an item
+    of the bindings only that a caller names in its code to tell values apart or to hold them,
+    which the declarations could not write out without repeating a declaration: the unions of the
+    symbols of the keys (rule K) and the kinds, the data and the error of each kind of
+    `SymcrysError` (decision 15). Every other type is written out where it is used, and a name the
+    layer gives it for its own code appears in no published declaration:
+    - the options of a call and the query of `settingWith`, `{ readonly tolerance?: number |
+      undefined }`, as the options types of the crate are folded into them (rule O);
+    - the type of a constant object of functions and constants (decisions 12 and 13), which a
+      caller names `typeof CellChoice`;
+    - a generic type of the package over the forms of one value: an operation of any kind
+      `SymOp<boolean | undefined, readonly Rational[] | undefined>`, the operations of a site
+      symmetry `PointOp<boolean | undefined> | AffineOp<boolean | undefined>`, the crystal forms
+      of any dimension `CrystalForm<CrystalFormType | PlaneCrystalFormType | LineCrystalFormType>`;
+    - a union of string literals (`'Uvw' | 'Hkl'`). The unions of rules E and K, which are items,
+      are declared as such a union of their members, which `scripts/members.mjs` writes from
+      `members.txt` where the modules of the layer declare them (`export type CellAngle = 'Alpha' |
+      'Beta' | 'Gamma';`).
