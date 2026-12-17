@@ -80,7 +80,8 @@ npm run build                              # the module (profile `wasm`) and its
                                            #   then the layer in TypeScript (ts/) compiled by
                                            #   tsc into dist/
 npm test                                   # node --test: the API, the declarations against the
-                                           #   exports, the examples of the docs, the package
+                                           #   exports, the examples of the docs and of the
+                                           #   package's README, the package
                                            #   against crates/MAPPING.md, the size of the module
                                            #   against its budget
 npm run typecheck                          # tsc on a caller of the declarations

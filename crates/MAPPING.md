@@ -1309,37 +1309,41 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
     language-neutral (`GUIDE.md` §5, "Errors"); the binding names the operation as its caller
     called it, in the case of its language, and writes the texts of its own refusals at the
     boundary in the voice of its language.
-18. **Loading** (the npm package). The entry for browsers, bundlers and CDNs initialises the
-    module by a top-level `await`; the entry for Node, chosen by the condition `node` of
-    `exports`, reads the `.wasm` file and initialises it synchronously, without a top-level
-    `await`, so that `require` loads the package as well as `import`. `engines` names Node 22.12,
-    from which `require` loads an ES module; the package sets no `sideEffects`, which would let a
-    bundler drop the initialisation. Vite 8 or later needs no configuration; below 8 an
-    application sets `build.target: 'es2022'` (the top-level `await`) and
-    `optimizeDeps.exclude: ['symcrys']` (so that the `.wasm` file is found next to the module).
-    The module is built in the profile `wasm` of the workspace (`opt-level = "s"`, LTO, one
-    codegen unit, `panic = "abort"`, the names of the functions stripped), so that the profiles of
-    the crate stay as they are. A module that reached the calls the benchmarks time measured
-    1.70 MB, 0.52 MB gzipped, of which the core 1.55 MB, 0.48 MB gzipped; the core at level 3 with
-    LTO measured 2.61 MB, 0.75 MB gzipped, so that `wasm` takes 41 % off its bytes and 36 % off it
-    gzipped, and its slowest calls (groups of a caller in floating point) take two thirds of their
-    time in `wasm`. `wasm-opt` would take another 28 % off the bytes and 7 % off the gzipped
-    module, and is not used. The binding reaches the analyses of the crate in each dimension and
-    family it serves, beyond those calls: with the point groups of every family bound it measured
-    2.50 MB with the section of the names of the functions, which is no part of the code, and
-    1.98 MB without; the unions told apart by `kind` read by one reader of objects, without the
-    tagged enums of `serde`, and the members of the enumerations found by one function for all,
-    it measures 1.81 MB, 0.62 MB gzipped; with the groups with translations bound as well (their
-    Wyckoff positions, site symmetries and orbits of points, distances, symmetry elements and
-    asymmetric units, of which the binding's own functions are about 0.12 MB) 2.55 MB, 0.85 MB
-    gzipped; with the groups of a caller bound as well (the values held in the module, their
-    identification and the Cartesian analyses) 2.97 MB, 1.00 MB gzipped, and at level 3 with LTO
-    5.33 MB, 1.60 MB gzipped; with the results as flat data (decision 20) 2.95 MB, 1.00 MB
-    gzipped; with the tensors and the magnetic point groups bound as well, the whole API,
-    3.24 MB, 1.08 MB gzipped; with the input as flat data as well (decision 20) 3.22 MB, 1.08 MB
-    gzipped. Its budget is 4 MiB of the raw module while the bindings are built, held by the tests
-    of the package; it is measured again and fixed once the npm package binds the whole API, and
-    changes with this decision only.
+18. **Loading** (the npm package). The entry for browsers, bundlers and CDNs initialises the module
+    by a top-level `await`, so that every function is synchronous once the import has resolved. The
+    package keeps it, though it holds the first render of an application that imports the package
+    statically until the module is loaded: an entry without it would make every function
+    asynchronous, or a call before the initialisation an error, where an application that renders
+    first imports the package dynamically. The entry for Node, chosen by the condition `node` of
+    `exports`, reads the `.wasm` file and initialises it synchronously, without a top-level `await`,
+    so that `require` loads the package as well as `import`. `engines` names Node 22.12, from which
+    `require` loads an ES module; the package sets no `sideEffects`, which would let a bundler drop
+    the initialisation. How an application loads the package (in Vite, in a progressive web app,
+    after its first render) is the section "Loading" of [the README of the
+    package](symcrys-wasm/README.md#loading); the limit of the precache it sets for a progressive
+    web app is the budget of the module below, so that it holds for every version of the package.
+    The module is built in the profile `wasm` of the workspace (`opt-level = "s"`, LTO, one codegen
+    unit, `panic = "abort"`, the names of the functions stripped), so that the profiles of the crate
+    stay as they are. A module that reached the calls the benchmarks time measured 1.70 MB, 0.52 MB
+    gzipped, of which the core 1.55 MB, 0.48 MB gzipped; the core at level 3 with LTO measured 2.61
+    MB, 0.75 MB gzipped, so that `wasm` takes 41 % off its bytes and 36 % off it gzipped, and its
+    slowest calls (groups of a caller in floating point) take two thirds of their time in `wasm`.
+    `wasm-opt` would take another 28 % off the bytes and 7 % off the gzipped module, and is not
+    used. The binding reaches the analyses of the crate in each dimension and family it serves,
+    beyond those calls: with the point groups of every family bound it measured 2.50 MB with the
+    section of the names of the functions, which is no part of the code, and 1.98 MB without; the
+    unions told apart by `kind` read by one reader of objects, without the tagged enums of `serde`,
+    and the members of the enumerations found by one function for all, it measures 1.81 MB, 0.62 MB
+    gzipped; with the groups with translations bound as well (their Wyckoff positions, site
+    symmetries and orbits of points, distances, symmetry elements and asymmetric units, of which the
+    binding's own functions are about 0.12 MB) 2.55 MB, 0.85 MB gzipped; with the groups of a caller
+    bound as well (the values held in the module, their identification and the Cartesian analyses)
+    2.97 MB, 1.00 MB gzipped, and at level 3 with LTO 5.33 MB, 1.60 MB gzipped; with the results as
+    flat data (decision 20) 2.95 MB, 1.00 MB gzipped; with the tensors and the magnetic point groups
+    bound as well, the whole API, 3.24 MB, 1.08 MB gzipped; with the input as flat data as well
+    (decision 20) 3.22 MB, 1.08 MB gzipped. Its budget is 4 MiB of the raw module while the bindings
+    are built, held by the tests of the package; it is measured again and fixed once the npm package
+    binds the whole API, and changes with this decision only.
 19. **Examples.** Every doc comment has an example that runs and states its results: in Python a
     doctest, in TypeScript a block after `@example` in which a line `expression; // => value`
     states the value of the expression. A test of each binding runs the examples of everything the
@@ -1347,6 +1351,13 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
     properties and the getters of native classes, which `doctest` does not find; in TypeScript the
     members of classes, namespaces and the constant objects of decisions 12 and 13), checks the
     results, and requires an example on each.
+    The README of the npm package is checked by the same test, by the info strings of its fenced
+    blocks: a block `ts` is an example, run as those of the declarations; a block `sh` is a
+    command; a block fenced with the path of a file after its language (`ts vite.config.ts`,
+    `tsx src/App.tsx`) is a file of an application, which needs the application's dependencies
+    (Vite, its plugins, React) and is not run: the files are compiled together under `strict`
+    against the declarations of the package and declarations of the types they use of those
+    dependencies, which the test declares. Any other info string is refused.
 20. **The boundary of the npm package.** Data cross the boundary as flat data, in both
     directions in one encoding: their numbers in one `Float64Array`, a number as it is, an integer
     as its `number`, a boolean as 0 or 1, a text as its UTF-16 code units, a list after its

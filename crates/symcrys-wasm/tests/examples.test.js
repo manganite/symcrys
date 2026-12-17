@@ -3,10 +3,13 @@
 // `strict` as a caller's module and run, and the results it states are checked: a line
 // `expression; // => value` asserts that the expression equals the value (`deepStrictEqual`).
 // Every item the declarations export, and every public member of an exported class, namespace or
-// constant object, has an example, and every example states a result.
+// constant object, has an example, and every example states a result. The README of the package
+// is checked by its fenced blocks (`crates/MAPPING.md`, decision 19): its examples as those of the
+// declarations, the files of an application in it compiled under `strict` against declarations of
+// what they use of the application's dependencies, which `APPLICATION` declares.
 
 import assert from 'node:assert/strict';
-import { readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
@@ -40,6 +43,96 @@ async function examples() {
   }
   return found;
 }
+
+/** The fenced code blocks of a Markdown text, each with its info string and its code: a fence
+ * opens at a line of three or more backticks or tildes after any indentation, followed by its info
+ * string (one with a backtick after backticks opens none), and closes at a line of as many or more
+ * of the same character and nothing else, or at the end of the text. Lines end in LF or CRLF; the
+ * indentation of the opening fence is taken off the lines of the code. */
+function fences(text) {
+  const blocks = [];
+  let open;
+  const lines = text.split(/\r?\n/);
+  // The line break that ends the text opens no further line.
+  if (lines.at(-1) === '') lines.pop();
+  for (const line of lines) {
+    if (open === undefined) {
+      const m = /^(\s*)(`{3,}|~{3,})(.*)$/.exec(line);
+      if (m === null || (m[2][0] === '`' && m[3].includes('`'))) continue;
+      open = { indent: m[1].length, fence: m[2], info: m[3].trim(), lines: [] };
+      continue;
+    }
+    const m = /^\s*(`{3,}|~{3,})\s*$/.exec(line);
+    if (m !== null && m[1][0] === open.fence[0] && m[1].length >= open.fence.length) {
+      blocks.push({ info: open.info, code: open.lines.join('') });
+      open = undefined;
+    } else {
+      open.lines.push(`${line.replace(new RegExp(`^ {0,${open.indent}}`), '')}\n`);
+    }
+  }
+  if (open !== undefined) blocks.push({ info: open.info, code: open.lines.join('') });
+  return blocks;
+}
+
+/** What a fenced block of the README is, by its info string: `ts` an example, `ts <file>` or
+ * `tsx <file>` a file of an application at that path, `sh` a command; any other info string, the
+ * empty one included, is refused, so that no example is left unchecked by being fenced otherwise. */
+function readmeBlock(info) {
+  if (info === 'ts') return { kind: 'example' };
+  if (info === 'sh') return { kind: 'command' };
+  const file = /^(ts|tsx) (\S+)$/.exec(info);
+  if (file !== null && file[2].endsWith(`.${file[1]}`)) return { kind: 'application', file: file[2] };
+  throw new Error(
+    `a block of the README is fenced \`${info}\`: \`ts\` for an example, \`ts <file>.ts\` or ` +
+      '`tsx <file>.tsx` for a file of an application, `sh` for a command',
+  );
+}
+
+/** The fenced blocks of the README of the package, as it is published, each with what it is. */
+async function readmeBlocks() {
+  const readme = await readFile(new URL('README.md', packageDirectory), 'utf8');
+  return fences(readme).map((block) => ({ ...block, ...readmeBlock(block.info) }));
+}
+
+/** The examples of the README, as `examples` gives those of the declarations. */
+async function readmeExamples() {
+  const found = (await readmeBlocks())
+    .filter((b) => b.kind === 'example')
+    .map(({ code }) => ({ declaration: 'README.md', code }));
+  assert.ok(found.length > 0, 'the README has examples');
+  return found;
+}
+
+/** Declarations of what the files of an application in the README use of its dependencies, which
+ * are no dependencies of the package: Vite, its plugin of progressive web apps, and React with its
+ * runtime of JSX. Only their types, so that the files are compiled, not run. */
+const APPLICATION = `
+declare module 'vite' {
+  export interface UserConfig { readonly plugins?: readonly unknown[] }
+  export function defineConfig(config: UserConfig): UserConfig;
+}
+declare module 'vite-plugin-pwa' {
+  export interface Precache { readonly maximumFileSizeToCacheInBytes?: number }
+  export interface VitePWAOptions { readonly workbox?: Precache; readonly injectManifest?: Precache }
+  export function VitePWA(options?: VitePWAOptions): unknown;
+}
+declare module 'react' {
+  export type ReactNode = unknown;
+  export type ComponentType = () => ReactNode;
+  export function lazy<T extends ComponentType>(load: () => Promise<{ default: T }>): T;
+  export function Suspense(props: { fallback?: ReactNode; children?: ReactNode }): ReactNode;
+}
+declare module 'react/jsx-runtime' {
+  export namespace JSX {
+    type Element = unknown;
+    interface ElementChildrenAttribute { children: {} }
+    interface IntrinsicElements { [name: string]: { children?: unknown } }
+  }
+  export function jsx(type: unknown, props: unknown): unknown;
+  export function jsxs(type: unknown, props: unknown): unknown;
+  export const Fragment: unknown;
+}
+`;
 
 /** Whether an exported symbol is a class: declared as one, or a constructor whose value merges
  * with the type of its instances, a union told apart by `kind` (the error class of rule X). */
@@ -105,8 +198,9 @@ test('every exported item and member has an example', () => {
 });
 
 test('the examples compile, run and give the results they state', async (t) => {
-  const all = await examples();
-  assert.ok(all.length > 0, 'the declarations have examples');
+  const declared = await examples();
+  assert.ok(declared.length > 0, 'the declarations have examples');
+  const all = [...declared, ...(await readmeExamples())];
   // Each example is a module of its own beside this test, so that `symcrys` resolves as it does
   // for this test; all of them are checked by one program, so that the declarations and the
   // libraries are read once.
@@ -160,5 +254,67 @@ test('the examples compile, run and give the results they state', async (t) => {
         rm(new URL(`${base.href}.mjs`), { force: true }),
       ]),
     );
+  }
+});
+
+test('the fences of a Markdown text are read as CommonMark opens and closes them', () => {
+  const read = (text) => fences(text).map(({ info, code }) => [info, code]);
+  assert.deepEqual(read('a\n```ts\nx;\n```\nb\n'), [['ts', 'x;\n']]);
+  assert.deepEqual(read('```ts\r\nx;\r\ny;\r\n```\r\n'), [['ts', 'x;\ny;\n']]);
+  assert.deepEqual(read('~~~sh\nnpm test\n~~~\n'), [['sh', 'npm test\n']]);
+  assert.deepEqual(read('````ts\n```\nx;\n````\n'), [['ts', '```\nx;\n']]);
+  assert.deepEqual(read('~~~ts\n```\n~~~\n'), [['ts', '```\n']]);
+  assert.deepEqual(read('```ts\n~~~\n```\n'), [['ts', '~~~\n']]);
+  assert.deepEqual(read('```ts\n``` x\n```\n'), [['ts', '``` x\n']]);
+  assert.deepEqual(read('  ```tsx src/A.tsx\n  x;\n  ```\n'), [['tsx src/A.tsx', 'x;\n']]);
+  assert.deepEqual(read('- item\n\n      ```js\n      x;\n      ```\n'), [['js', 'x;\n']]);
+  assert.deepEqual(read('```  ts  \nx;\n```\n'), [['ts', 'x;\n']]);
+  assert.deepEqual(read('```\nx;\n```\n'), [['', 'x;\n']]);
+  assert.deepEqual(read('```ts\nx;\n'), [['ts', 'x;\n']]);
+  assert.deepEqual(read('``` a`b\n``\nx\n'), []);
+  assert.deepEqual(read('```ts\na\n```\n~~~sh\nb\n~~~~\n'), [['ts', 'a\n'], ['sh', 'b\n']]);
+});
+
+test('a block of the README is an example, a file of an application or a command', () => {
+  assert.deepEqual(readmeBlock('ts'), { kind: 'example' });
+  assert.deepEqual(readmeBlock('sh'), { kind: 'command' });
+  assert.deepEqual(readmeBlock('ts vite.config.ts'), { kind: 'application', file: 'vite.config.ts' });
+  assert.deepEqual(readmeBlock('tsx src/App.tsx'), { kind: 'application', file: 'src/App.tsx' });
+  for (const info of ['', 'js', 'bash', 'typescript', 'TS', 'ts a b', 'tsx', 'ts src/App.tsx', 'tsx a.ts', 'json']) {
+    assert.throws(() => readmeBlock(info), /a block of the README is fenced/, info);
+  }
+});
+
+test('the files of an application in the README compile under strict', async () => {
+  const files = (await readmeBlocks()).filter((b) => b.kind === 'application');
+  assert.ok(files.length > 0, 'the README has files of an application');
+  // The files lie at their paths in a directory beside this test, so that `symcrys` resolves as it
+  // does for this test, with the declarations of the dependencies of the application.
+  const directory = new URL(`./.readme-${process.pid}/`, import.meta.url);
+  try {
+    const paths = [];
+    for (const { file, code } of [...files, { file: 'dependencies.d.ts', code: APPLICATION }]) {
+      const url = new URL(file, directory);
+      await mkdir(new URL('./', url), { recursive: true });
+      await writeFile(url, code);
+      paths.push(fileURLToPath(url));
+    }
+    const program = ts.createProgram(paths, {
+      strict: true,
+      noEmit: true,
+      types: [],
+      lib: ['lib.es2022.d.ts', 'lib.dom.d.ts'],
+      module: ts.ModuleKind.ESNext,
+      moduleResolution: ts.ModuleResolutionKind.Bundler,
+      target: ts.ScriptTarget.ES2022,
+      jsx: ts.JsxEmit.ReactJSX,
+    });
+    const diagnostics = ts.getPreEmitDiagnostics(program).map((d) => {
+      const where = d.file === undefined ? '' : `${d.file.fileName.slice(fileURLToPath(directory).length)}: `;
+      return where + ts.flattenDiagnosticMessageText(d.messageText, '\n');
+    });
+    assert.deepEqual(diagnostics, [], 'the files of an application compile');
+  } finally {
+    await rm(directory, { recursive: true, force: true });
   }
 });
