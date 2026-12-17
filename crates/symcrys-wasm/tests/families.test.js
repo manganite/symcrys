@@ -41,7 +41,7 @@ function named(node, found = new Set()) {
 }
 
 test('the families of the keys are listed once in the layer', { skip: !existsSync(SOURCES) && 'an installed package has no sources' }, async () => {
-  assert.equal(FAMILIES.length, 6, 'the families the package binds');
+  assert.equal(FAMILIES.length, 8, 'the key types the package binds');
   const lists = [];
   for (const file of (await readdir(SOURCES)).filter((f) => f.endsWith('.ts') && f !== 'members.ts').sort()) {
     const text = await readFile(new URL(file, SOURCES), 'utf8');

@@ -17,6 +17,7 @@ import type {
   CrystalClass,
   Family,
   LinePointGroup,
+  MagneticPointGroup,
   PlanePointGroup,
   PointGroupKey,
 } from './keys.js';
@@ -694,14 +695,14 @@ export class CartesianGroup<
 
   /**
    * The point group of the catalogue the operations generate: a crystal class, a plane point
-   * group or a point group of the line, with its setting where the operations lie in the
-   * Cartesian frame of the crate, the orientation that turns the default setting onto them and
-   * the correspondence of the caller's operations; `undefined` for a finite group that is not
-   * crystallographic (a fivefold rotation).
+   * group or a point group of the line, and of operations of space with time reversal a magnetic
+   * point group, with its setting where the operations lie in the Cartesian frame of the crate,
+   * the orientation that turns the default setting onto them and the correspondence of the
+   * caller's operations; `undefined` for a finite group that is not crystallographic (a fivefold
+   * rotation).
    *
-   * @throws TypeError for a group of space with time reversal, whose magnetic point groups the
-   * package does not bind yet; a `RangeError` for a group of the line or the plane with time
-   * reversal, which no family of magnetic groups holds.
+   * @throws a `RangeError` for a group of the line or the plane with time reversal, of which the
+   * crate has no magnetic family.
    * @example
    * ```ts
    * import { CartesianGroup, CrystalClass } from 'symcrys';
@@ -712,12 +713,27 @@ export class CartesianGroup<
    * found?.key().toString(); // => 'm-3m'
    * found?.setting()?.isDefault(); // => true
    * ```
+   * @example
+   * ```ts
+   * import { CartesianGroup, CartesianOp } from 'symcrys';
+   *
+   * // A twofold rotation about z combined with time reversal: the magnetic point group 2' with
+   * // its axis along z, the setting 1 1 2'.
+   * const found = new CartesianGroup([new CartesianOp([[-1, 0, 0], [0, -1, 0], [0, 0, 1]], { timeReversal: true })]).pointGroup();
+   * [found?.key().toString(), found?.setting()?.toString()]; // => ["2'", "1 1 2'"]
+   * ```
    */
-  pointGroup(): CartesianIdentified<LinePointGroup> | CartesianIdentified<PlanePointGroup> | CartesianIdentified<CrystalClass> | undefined {
+  pointGroup():
+    | CartesianIdentified<LinePointGroup>
+    | CartesianIdentified<PlanePointGroup>
+    | CartesianIdentified<CrystalClass>
+    | CartesianIdentified<MagneticPointGroup>
+    | undefined {
     return cartesianIdentifiedOf(call(() => this.#held.point_group())) as
       | CartesianIdentified<LinePointGroup>
       | CartesianIdentified<PlanePointGroup>
       | CartesianIdentified<CrystalClass>
+      | CartesianIdentified<MagneticPointGroup>
       | undefined;
   }
 

@@ -13,6 +13,7 @@ import {
   Lattice,
   LineGroup,
   LinePointGroup,
+  MagneticPointGroup,
   OrthogonalMatrix,
   PlaneGroup,
   PlanePointGroup,
@@ -58,3 +59,6 @@ Tensor.readVoigt(new TensorSpec('Two', 'Polar', 'TotallySymmetric'), [1, 2, 3, 4
   tolerance: absent,
 });
 tensor.spec();
+const magnetic = MagneticPointGroup.of("2'").settingWith({ symbol: absent, axes: absent, uniqueAxis: absent });
+magnetic.siteSymmetry([0.5, 0, 0], { tolerance: absent });
+magnetic.wyckoffPosition([0.5, 0, 0], { tolerance: absent });

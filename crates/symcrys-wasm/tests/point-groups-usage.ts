@@ -11,6 +11,8 @@ import {
   Identified,
   Lattice,
   LinePointGroup,
+  MagneticPointGroup,
+  MagneticWyckoffPosition,
   OperationDescription,
   PlanePointGroup,
   Rational,
@@ -32,6 +34,7 @@ import type {
   PointGroupKey,
   PointOp,
   Site,
+  WyckoffPosition,
 } from 'symcrys';
 
 /** A key is written as the union of the symbols of its family. */
@@ -77,6 +80,11 @@ export const wrongOrbit: OrbitEntry<Uvw>[] = cubic.orbit(new Hkl(1, 0, 0));
 export const sites: Site[] = [new Uvw(1, 0), new Hkl(1, 0), [new Rational(1, 2)], [0.5]];
 export const directions: Direction[] = [new Uvw(1, 0), new Hkl(1, 0)];
 export const identified: Identified<CrystalClass> | Identified<PlanePointGroup> | Identified<LinePointGroup> = face.pointGroup();
+// The site symmetry of a magnetic point group has a magnetic point group.
+export const magneticSurface: Identified<MagneticPointGroup> = MagneticPointGroup.of("m'm'm")
+  .defaultSetting()
+  .siteSymmetry(new Hkl(0, 0, 1))
+  .pointGroup();
 // @ts-expect-error: the results are readonly.
 face.operations.push(0);
 
@@ -87,20 +95,27 @@ export const readGroup:
   | Identified<CrystalClass>
   | Identified<PlanePointGroup>
   | Identified<LinePointGroup>
+  | Identified<MagneticPointGroup>
   | CartesianIdentified<CrystalClass>
   | CartesianIdentified<PlanePointGroup>
   | CartesianIdentified<LinePointGroup>
+  | CartesianIdentified<MagneticPointGroup>
   | undefined = read.pointGroup();
 export const surfaceForms: CrystalForm<CrystalFormType | PlaneCrystalFormType | LineCrystalFormType>[] | undefined =
   face.pointGroup().setting()?.crystalForms();
 const anyFamily: Setting<PointGroupKey> = parsed;
+// The crystal forms are those of the point groups without time reversal.
+const anyPlain: Setting<CrystalClass | PlanePointGroup | LinePointGroup> = parsed;
 export const anyForms: CrystalForm<CrystalFormType | PlaneCrystalFormType | LineCrystalFormType>[] =
-  anyFamily.crystalForms();
-export const anyOperations: PointOp[] = anyFamily.operations();
-export const anyGenerators: PointOp[] = anyFamily.generators();
+  anyPlain.crystalForms();
+// @ts-expect-error: a magnetic point group, which the union holds, has no crystal forms.
+anyFamily.crystalForms();
+export const anyOperations: SymOp<boolean | undefined, readonly Rational[] | undefined>[] = anyFamily.operations();
+export const anyGenerators: SymOp<boolean | undefined, readonly Rational[] | undefined>[] = anyFamily.generators();
+export const anyPositions: WyckoffPosition[] | MagneticWyckoffPosition[] = anyFamily.wyckoffPositions();
 export const anyDescriptions: OperationDescription[] = anyFamily.describeOperations();
 export const anyOrbit: OrbitEntry<Hkl>[] = anyFamily.orbit(new Hkl(1, 0));
-export const anySite: SiteSymmetry<Uvw, PointOp> = anyFamily.siteSymmetry(new Uvw(1, 0));
+export const anySite: SiteSymmetry<Uvw, PointOp<boolean | undefined>> = anyFamily.siteSymmetry(new Uvw(1, 0));
 export const anyBasis: readonly (readonly number[])[] = anyFamily.latticeBasis();
 export const anyDirections = anyFamily.symmetryDirections();
 export const anyRestrictions = anyFamily.cellRestrictions();

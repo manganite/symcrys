@@ -211,6 +211,6 @@ test('the lattice basis is that of the Cartesian frame of the crate', () => {
 
 test('a method of some families only is refused for another', () => {
   const plane = PlanePointGroup.of('m').defaultSetting();
-  throwsError(() => plane.axes(), TypeError, 'Setting.axes: is asked of the settings of the family CrystalClass; this is a setting of the family PlanePointGroup');
+  throwsError(() => plane.axes(), TypeError, 'Setting.axes: is asked of the settings of a point group of space; this is a setting of the family PlanePointGroup');
   throwsError(() => LinePointGroup.of('m').defaultSetting().uniqueAxis(), TypeError);
 });

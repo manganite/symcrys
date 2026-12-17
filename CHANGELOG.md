@@ -123,6 +123,24 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     group and the point-group map of a setting. A group, an orthogonal matrix and a map are made
     and checked once and held in the WebAssembly module, released by the garbage collector; their
     JSON forms write the data they were made from.
+  - The magnetic point groups: the keys `MagneticPointGroup`, with its variant as `kind` and the
+    constructors `white`, `grey` and `blackWhite`, and `BlackWhitePointGroup`, with their symbols
+    as unions and the union `MagneticGroupKey`; their Schoenflies and Shubnikov symbols, crystal
+    classes, properties and settings, whose operations, site symmetries and Cartesian operations
+    carry time reversal; the magnetic Wyckoff positions with the moments allowed at their
+    coordinates (`MagneticWyckoffPosition`); the map onto the family group (`FamilyGroupMap`,
+    `Setting.familyGroup`) and the unitary subgroup (`Setting.unitarySubgroup`); and the magnetic
+    point group of Cartesian operations with time reversal and of a site symmetry, of a face of
+    a magnetic crystal for instance. A method of a setting whose result depends on the family has
+    an overload for a setting whose family the type does not tell, of the union of the results.
+  - The property tensors: the specifications `TensorSpec` and `MagneticTensorSpec`, the
+    vocabulary (`TensorRank`, `TensorKind`, `IntrinsicSymmetry`, `TimeParity`,
+    `MagneticTensorProperty`, `VoigtFactor`) as unions of names, the forms of a tensor under the
+    settings of the crystal classes and the magnetic point groups and under a Cartesian group of
+    space (`TensorForm`), the properties a Cartesian group allows, and `Tensor`, checked once and
+    held in the WebAssembly module, turned into the frame of an `OrthogonalMatrix` and written and
+    read in Voigt's notation; the dimension of a tensor of rank 0, one component in every
+    dimension, is the option `dimension`.
 
   Each value is immutable and has a JSON form that reads back as the value; every function has
   an example that runs. Every type that the declarations use is one the package exports or one of

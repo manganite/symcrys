@@ -205,13 +205,14 @@ test('a refusal of the crate whose remedy lies in an option or an argument of th
     [() => SymbolicIndices.parse('h,k,l', 2), 'the crate reads it in the dimension 3: pass 3 as the dimension'],
     [() => OperationDescription.parse('3+_111', 2), 'the crate reads it in the dimension 3: pass 3 as the dimension'],
     [() => Setting.parse(CrystalClass, 'p2mm'), 'the crate reads it in the family PlaneGroup or FriezeGroup: pass one of them as the family'],
-    [() => Setting.parse(LineGroup, 'm'), 'the crate reads it in the family CrystalClass, PlanePointGroup or LinePointGroup: pass one of them as the family'],
+    [() => Setting.parse(LineGroup, 'm'), 'the crate reads it in the family CrystalClass, MagneticPointGroup, PlanePointGroup or LinePointGroup: pass one of them as the family'],
     // The readers of the JSON form of a setting and of an identified group take the family as
     // `Setting.parse` does: the key or the setting read in another family.
     [() => Setting.fromJSON(CrystalClass, 'p2mm'), 'the crate reads it in the family PlaneGroup or FriezeGroup: pass one of them as the family'],
     [() => Identified.fromJSON(CrystalClass, { key: 'p2mm' }), 'the crate reads it in the family PlaneGroup or FriezeGroup: pass one of them as the family'],
     [() => AffineIdentified.fromJSON(LineGroup, { key: 'p2mm' }), 'the crate reads it in the family PlaneGroup or FriezeGroup: pass one of them as the family'],
-    [() => CartesianIdentified.fromJSON(PlanePointGroup, { key: 'm-3m' }), 'the crate reads it in the family CrystalClass: pass CrystalClass as the family'],
+    [() => CartesianIdentified.fromJSON(PlanePointGroup, { key: 'm-3m' }), 'the crate reads it in the family CrystalClass or MagneticPointGroup: pass one of them as the family'],
+    [() => Setting.parse(CrystalClass, "4'/m 2/m 2'/m'"), 'the crate reads it in the family MagneticPointGroup: pass MagneticPointGroup as the family'],
     // A hint states how the crate reads the input, also against an option the caller gave.
     [() => SymOp.parse('x,y,z', { magnetic: true }), 'the crate reads it as a point operation without time reversal: pass { magnetic: false }'],
   ];

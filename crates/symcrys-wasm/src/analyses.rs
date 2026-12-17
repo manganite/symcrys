@@ -10,8 +10,8 @@
 use serde::Deserialize;
 use symcrys::{
     AffineGroupKey, AffineIdentified, CrystalForm, Dimension, DirectionElements, FormTypes, Hkl,
-    Identified, NonMagnetic, OperationDescription, OperationKind, OrbitEntry, PointGroupKey,
-    Rational, Sense, Site, SiteSymmetry, SymOp, SymmetryPosition, Uvw, Vector,
+    Identified, Magnetic, NonMagnetic, OperationDescription, OperationKind, OrbitEntry,
+    PointGroupKey, Rational, Sense, Site, SiteSymmetry, SymOp, SymmetryPosition, Uvw, Vector,
 };
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
@@ -25,7 +25,7 @@ use crate::change::ChangeParts;
 use crate::flat::{Encode, Flat, encode_fields};
 use crate::indices::SymbolicParts;
 use crate::names::{Member, Named, named};
-use crate::operations::{self, Given, Translation};
+use crate::operations::{self, Given, Reversal, Translation};
 use crate::settings::{Family, by_setting, setting_of};
 
 named!(OperationKind {
@@ -665,17 +665,17 @@ fn site_kind(kind: &JsValue, operation: &'static str) -> Result<SiteKind, Refusa
 }
 
 /// The fields of a site symmetry that an instance passes, but its site, read in the dimension `N`,
-/// its operations those of the type `SymOp<N, NonMagnetic, W>`, of a point group or of a group
-/// with translations.
-struct GivenSite<const N: usize, W> {
+/// its operations those of the type `SymOp<N, T, W>`, of a point group or of a group with
+/// translations, without or with time reversal.
+struct GivenSite<const N: usize, T, W> {
     operations: Vec<usize>,
-    group: Vec<SymOp<N, NonMagnetic, W>>,
+    group: Vec<SymOp<N, T, W>>,
     translations: Vec<Vector<i64, N>>,
     multiplicity: usize,
     is_general: bool,
 }
 
-impl<const N: usize, W: Translation<N>> GivenSite<N, W> {
+impl<const N: usize, T: Reversal, W: Translation<N>> GivenSite<N, T, W> {
     /// The fields of `operation`, but the site.
     fn read(fields: &SiteFields, operation: &'static str) -> Result<Self, Refusal> {
         let count = |value: &JsValue, name: &str| {
@@ -687,7 +687,7 @@ impl<const N: usize, W: Translation<N>> GivenSite<N, W> {
             .collect::<Result<Vec<_>, _>>()?;
         let group = operations::given_list(&fields.group.0, "the group", operation)?
             .into_iter()
-            .map(|op: Given| op.typed::<N, NonMagnetic, W>("an operation of the group", operation))
+            .map(|op: Given| op.typed::<N, T, W>("an operation of the group", operation))
             .collect::<Result<Vec<_>, _>>()?;
         let translations = rows(
             &fields.translations.0,
@@ -714,10 +714,7 @@ impl<const N: usize, W: Translation<N>> GivenSite<N, W> {
     }
 
     /// The site symmetry of the crate of the site and the fields.
-    fn of<X: Site<Translation = Vector<i64, N>>>(
-        self,
-        site: X,
-    ) -> SiteSymmetry<X, SymOp<N, NonMagnetic, W>> {
+    fn of<X: Site<Translation = Vector<i64, N>>>(self, site: X) -> SiteSymmetry<X, SymOp<N, T, W>> {
         SiteSymmetry {
             site,
             operations: self.operations,
@@ -730,9 +727,9 @@ impl<const N: usize, W: Translation<N>> GivenSite<N, W> {
 }
 
 /// The point group of a site symmetry of the fields `$fields`, of the dimension `$n`: its site of
-/// the kind `$kind`, its operations affine where `$affine`.
+/// the kind `$kind`, its operations of the time reversal `$t`, affine where `$affine`.
 macro_rules! point_group_of {
-    ($fields:expr, $kind:expr, $affine:expr, $n:literal, $op:expr) => {{
+    ($fields:expr, $kind:expr, $affine:expr, $n:literal, $t:ty, $op:expr) => {{
         let fields = &$fields;
         let site = &fields.site.0;
         let indices = || array::<i64, $n>(integers(site, "the site", $op)?, "the site", $op);
@@ -741,14 +738,16 @@ macro_rules! point_group_of {
                 .fixed::<$n>("the site", $op)
         };
         let of_affine = if $affine {
-            Some(GivenSite::<$n, Vector<Rational, $n>>::read(fields, $op)?)
+            Some(GivenSite::<$n, $t, Vector<Rational, $n>>::read(
+                fields, $op,
+            )?)
         } else {
             None
         };
         let of_point = if $affine {
             None
         } else {
-            Some(GivenSite::<$n, ()>::read(fields, $op)?)
+            Some(GivenSite::<$n, $t, ()>::read(fields, $op)?)
         };
         macro_rules! identified {
             ($site:expr) => {
@@ -778,15 +777,20 @@ macro_rules! point_group_of {
 
 /// `pointGroup()` of `SiteSymmetry`: the point group of the site symmetry of a lattice direction
 /// (`uvw`), a face (`hkl`) or a point (`exact`, `float`), of a point group or of a group with
-/// translations (`affine`), identified as a point group of the catalogue of its dimension.
+/// translations (`affine`), its operations without or with time reversal (`magnetic`),
+/// identified as a point group of the catalogue of its dimension, a magnetic point group where
+/// they carry time reversal.
 ///
 /// # Errors
 ///
-/// The refusals of the boundary for the fields of an instance that is none; the crate's refusals.
+/// The refusals of the boundary for the fields of an instance that is none; a `RangeError` for
+/// operations with time reversal of the line or the plane, of which the crate has no magnetic
+/// family; the crate's refusals.
 #[wasm_bindgen]
 pub fn site_symmetry_point_group(
     #[wasm_bindgen(unchecked_param_type = "'uvw' | 'hkl' | 'exact' | 'float'")] kind: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "boolean")] affine: bool,
+    #[wasm_bindgen(unchecked_param_type = "boolean")] magnetic: bool,
     #[wasm_bindgen(unchecked_param_type = "unknown")] site_symmetry: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "SiteSymmetry.pointGroup";
@@ -810,10 +814,18 @@ pub fn site_symmetry_point_group(
         "the site",
         OPERATION,
     )?;
-    let parts = match n {
-        1 => point_group_of!(fields, kind, affine, 1, OPERATION),
-        2 => point_group_of!(fields, kind, affine, 2, OPERATION),
-        _ => point_group_of!(fields, kind, affine, 3, OPERATION),
+    let parts = match (n, magnetic) {
+        (1, false) => point_group_of!(fields, kind, affine, 1, NonMagnetic, OPERATION),
+        (2, false) => point_group_of!(fields, kind, affine, 2, NonMagnetic, OPERATION),
+        (_, false) => point_group_of!(fields, kind, affine, 3, NonMagnetic, OPERATION),
+        (3, true) => point_group_of!(fields, kind, affine, 3, Magnetic, OPERATION),
+        (n, true) => {
+            return Err(Refusal::Range(format!(
+                "{OPERATION}: the magnetic point groups are of space: the crate identifies a \
+                 group with time reversal of dimension 3 only, not {n}"
+            ))
+            .into());
+        }
     };
     Ok(Flat::of(&parts, OPERATION)?)
 }
@@ -886,7 +898,7 @@ pub fn setting_crystal_forms(
     #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
-    by_setting!(family, "crystalForms", point, |K, N, OPERATION| {
+    by_setting!(family, "crystalForms", plain_point, |K, N, OPERATION| {
         let setting = setting_of!(K, key, index, OPERATION);
         let list: &[CrystalForm<N>] = setting.crystal_forms();
         Ok(forms(list, OPERATION)?)

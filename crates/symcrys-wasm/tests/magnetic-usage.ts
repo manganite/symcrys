@@ -1,0 +1,99 @@
+// The declarations of the magnetic point groups as a caller imports them, checked by `tsc` under
+// `strict`: what compiles, and with `@ts-expect-error`, what does not.
+
+import {
+  BlackWhitePointGroup,
+  CartesianGroup,
+  CartesianOp,
+  CrystalClass,
+  FamilyGroupMap,
+  Hkl,
+  MagneticPointGroup,
+  MagneticTensorProperty,
+  MagneticWyckoffPosition,
+  Rational,
+  Setting,
+  TensorProperty,
+  Uvw,
+} from 'symcrys';
+import type {
+  BlackWhitePointGroupSymbol,
+  CartesianIdentified,
+  CatalogueKey,
+  Identified,
+  MagneticGroupKey,
+  MagneticPointGroupSymbol,
+  PointGroupKey,
+  PointOp,
+  SiteSymmetry,
+  TensorForm,
+  WyckoffPosition,
+} from 'symcrys';
+import type { Equal } from './equal.js';
+
+/** The keys: singletons of their symbols, of the unions of the key types. */
+export const group = MagneticPointGroup.of("4'/mmm'");
+export const symbol: MagneticPointGroupSymbol = group.toString();
+export const kind: 'White' | 'Grey' | 'BlackWhite' = group.kind;
+export const white: MagneticPointGroup = MagneticPointGroup.white(CrystalClass.of('4'));
+export const grey: MagneticPointGroup = MagneticPointGroup.grey(CrystalClass.of('4'));
+export const blackWhite: BlackWhitePointGroup = BlackWhitePointGroup.of("4'");
+export const blackWhiteSymbol: BlackWhitePointGroupSymbol = blackWhite.toString();
+export const magnetic: MagneticPointGroup = MagneticPointGroup.blackWhite(blackWhite);
+export const asKey: CatalogueKey = group;
+export const asPointGroup: PointGroupKey = group;
+export const asMagnetic: MagneticGroupKey = group;
+export const subsetKey: CatalogueKey = blackWhite;
+export const crystalClass: CrystalClass = group.crystalClass();
+export const properties: readonly MagneticTensorProperty[] = group.allowedProperties();
+// @ts-expect-error: a black-and-white key is no magnetic point group.
+MagneticPointGroup.white(blackWhite);
+// @ts-expect-error: a magnetic point group allows magnetic properties.
+group.allowsProperty('Elastic');
+
+/** A setting of a magnetic point group: its operations with time reversal, its magnetic results. */
+export const setting = group.settingWith({ symbol: "4'/mmm'", axes: undefined, uniqueAxis: undefined });
+export const settingType: Equal<typeof setting, Setting<MagneticPointGroup>> = true;
+export const parsed: Setting<MagneticPointGroup> = Setting.parse(MagneticPointGroup, "m'm'm");
+export const operations = setting.operations();
+export const operationsType: Equal<typeof operations, PointOp<boolean>[]> = true;
+export const generators: PointOp<boolean>[] = setting.generators();
+export const cartesian = setting.cartesianOperations();
+export const cartesianType: Equal<typeof cartesian, CartesianOp<boolean>[]> = true;
+export const cartesianGroup = setting.cartesianGroup();
+export const cartesianGroupType: Equal<typeof cartesianGroup, CartesianGroup<boolean>> = true;
+export const plainCartesian = CrystalClass.of('4').defaultSetting().cartesianGroup();
+export const plainCartesianType: Equal<typeof plainCartesian, CartesianGroup> = true;
+export const face = setting.siteSymmetry(new Hkl(0, 0, 1));
+export const faceType: Equal<typeof face, SiteSymmetry<Hkl, PointOp<boolean>>> = true;
+export const direction: SiteSymmetry<Uvw, PointOp<boolean>> = setting.siteSymmetry(new Uvw(0, 0, 1));
+export const point: SiteSymmetry<readonly Rational[], PointOp<boolean>> = setting.siteSymmetry([
+  Rational.ZERO,
+  Rational.ZERO,
+  Rational.ONE,
+]);
+export const surface = face.pointGroup();
+export const surfaceType: Equal<typeof surface, Identified<MagneticPointGroup>> = true;
+export const position = setting.wyckoffPosition([0, 0, 1], { tolerance: undefined });
+export const positionType: Equal<typeof position, MagneticWyckoffPosition> = true;
+export const positions = setting.wyckoffPositions();
+export const positionsType: Equal<typeof positions, MagneticWyckoffPosition[]> = true;
+export const moments: readonly (readonly (readonly number[])[])[] = position.moments();
+export const plainPositions: WyckoffPosition[] = CrystalClass.of('4').defaultSetting().wyckoffPositions();
+export const familyGroup = setting.familyGroup();
+export const familyGroupType: Equal<typeof familyGroup, FamilyGroupMap<CrystalClass>> = true;
+export const unitary: Identified<CrystalClass> = setting.unitarySubgroup();
+export const form: TensorForm = setting.tensorForm(MagneticTensorProperty.spec('Ferromagnetic'));
+// @ts-expect-error: a magnetic point group takes a MagneticTensorSpec.
+setting.tensorForm(TensorProperty.spec('Pyroelectric'));
+// @ts-expect-error: a magnetic point group has no crystal forms.
+setting.crystalForms();
+// @ts-expect-error: the family group is of a magnetic point group.
+CrystalClass.of('4').defaultSetting().familyGroup();
+
+/** The magnetic groups a caller's operations give. */
+export const identified = new CartesianGroup(cartesian).pointGroup();
+export const identifiedMagnetic: CartesianIdentified<MagneticPointGroup> | undefined =
+  identified instanceof Object && identified.key() instanceof MagneticPointGroup
+    ? (identified as CartesianIdentified<MagneticPointGroup>)
+    : undefined;

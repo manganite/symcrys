@@ -1,9 +1,11 @@
 // The Wyckoff positions of a setting and the distances of a point to them (`crates/MAPPING.md`,
-// "Site symmetry, orbits and Wyckoff positions"): `WyckoffPosition` and `WyckoffDistance`,
+// "Site symmetry, orbits and Wyckoff positions"): `WyckoffPosition`, `MagneticWyckoffPosition`
+// and `WyckoffDistance`,
 // results that hold the data the crate gave, compared field by field, each field as its own type
 // compares (decision 22).
 
 import { instance, jsonInteger, jsonIntegers, jsonLetter, jsonObject, numbers } from './arguments.js';
+import { sameNumbers } from './sites.js';
 import { Coordinates, readCoordinates } from './coordinates.js';
 import { within } from './errors.js';
 import { Flat } from './flat.js';
@@ -264,6 +266,300 @@ export class WyckoffPosition {
       o.#coordinates.every((c, i) => c.equals(this.#coordinates[i] as Coordinates)) &&
       o.#siteSymmetryOperations.length === this.#siteSymmetryOperations.length &&
       o.#siteSymmetryOperations.every((k, i) => k === this.#siteSymmetryOperations[i])
+    );
+  }
+}
+
+/** The Wyckoff position of a magnetic point group that the crate wrote next: the fields of a
+ * Wyckoff position, then the moment at each coordinate. */
+function readMagneticPosition(r: Flat): MagneticWyckoffPosition {
+  const letter = r.text();
+  const multiplicity = r.number();
+  const siteSymmetrySymbol = r.text();
+  const coordinates = r.frozenList(readCoordinates);
+  const operations = r.numbers();
+  return given(
+    MagneticWyckoffPosition,
+    letter,
+    multiplicity,
+    siteSymmetrySymbol,
+    coordinates,
+    operations,
+    r.frozenList((t) => t.rows()),
+  );
+}
+
+/** The Wyckoff position of a magnetic point group of a result of the crate. */
+export function magneticWyckoffPositionOf(data: Float64Array): MagneticWyckoffPosition {
+  return Flat.read(data, readMagneticPosition);
+}
+
+/** The Wyckoff positions of a magnetic point group of a result of the crate. */
+export function magneticWyckoffPositionsOf(data: Float64Array): MagneticWyckoffPosition[] {
+  return Flat.read(data, (r) => r.list(readMagneticPosition));
+}
+
+/**
+ * A Wyckoff position of a setting of a magnetic point group: that of its family group F, with the
+ * oriented site-symmetry symbol and the operations of the site symmetry of the magnetic group,
+ * and at each coordinate the magnetic moment allowed there, its components along the basis
+ * vectors (ITA 2016 § 3.6.3.9, p. 862). A result that holds the data the crate gave.
+ *
+ * @see {@link https://docs.rs/symcrys/latest/symcrys/struct.MagneticWyckoffPosition.html |
+ * MagneticWyckoffPosition} of the crate.
+ * @example
+ * ```ts
+ * import { MagneticPointGroup, Setting } from 'symcrys';
+ *
+ * // 6'm'm: the mirror m through x,0,z keeps a moment normal to it, [u,2u,0] along the hexagonal
+ * // axes (Litvin 2007, P6'm'm, No. 183.3.1417).
+ * const d = Setting.parse(MagneticPointGroup, "6'm'm").wyckoffPositions().find((p) => String(p.coordinates()[0]) === 'x,0,z');
+ * [d?.siteSymmetrySymbol(), d?.moments()[0]]; // => ['..m', [[1, 0, 0], [2, 0, 0], [0, 0, 0]]]
+ * ```
+ */
+export class MagneticWyckoffPosition {
+  readonly #letter: string;
+  readonly #multiplicity: number;
+  readonly #siteSymmetrySymbol: string;
+  readonly #coordinates: readonly Coordinates[];
+  readonly #siteSymmetryOperations: readonly number[];
+  readonly #moments: readonly (readonly (readonly number[])[])[];
+
+  private constructor(
+    token: typeof GIVEN,
+    letter: string,
+    multiplicity: number,
+    siteSymmetrySymbol: string,
+    coordinates: readonly Coordinates[],
+    siteSymmetryOperations: readonly number[],
+    moments: readonly (readonly (readonly number[])[])[],
+  ) {
+    if (token !== GIVEN) {
+      throw new TypeError(
+        'MagneticWyckoffPosition: the Wyckoff positions are given by wyckoffPositions() and ' +
+          'wyckoffPosition(x) of a setting of a magnetic point group',
+      );
+    }
+    this.#letter = letter;
+    this.#multiplicity = multiplicity;
+    this.#siteSymmetrySymbol = siteSymmetrySymbol;
+    this.#coordinates = coordinates;
+    this.#siteSymmetryOperations = siteSymmetryOperations;
+    this.#moments = moments;
+    Object.freeze(this);
+  }
+
+  /**
+   * Reads the JSON form that {@link MagneticWyckoffPosition.toJSON} writes, `{ letter,
+   * multiplicity, siteSymmetrySymbol, coordinates, siteSymmetryOperations, moments }`, the
+   * coordinates as the JSON forms of `Coordinates`, the moments as integer matrices.
+   *
+   * @throws TypeError where `json` is no object of the fields of their types; a `RangeError` for
+   * a letter of more than one character, a multiplicity below 1, a negative index, and parts that
+   * the crate never gives together (no coordinates, coordinates of different dimensions, no
+   * operations, operations not ascending, another number of moments than of coordinates, a moment
+   * that is no square matrix of the dimension of the coordinates); a {@link SymcrysError} of the
+   * kind `Overflow` for an integer beyond ±(2⁵³ − 1); the errors of {@link Coordinates.fromJSON}.
+   * @example
+   * ```ts
+   * import { MagneticPointGroup, MagneticWyckoffPosition } from 'symcrys';
+   *
+   * const a = MagneticPointGroup.of("4/mm'm'").defaultSetting().wyckoffPositions().at(-1);
+   * MagneticWyckoffPosition.fromJSON(JSON.parse(JSON.stringify(a))).equals(a!); // => true
+   * ```
+   */
+  static fromJSON(json: unknown): MagneticWyckoffPosition {
+    const operation = 'MagneticWyckoffPosition.fromJSON';
+    return within(operation, () => {
+      const fields = jsonObject(
+        json,
+        'MagneticWyckoffPosition',
+        '{ letter, multiplicity, siteSymmetrySymbol, coordinates, siteSymmetryOperations, moments }',
+        operation,
+      );
+      const { siteSymmetrySymbol, coordinates, moments } = fields;
+      const letter = jsonLetter(fields['letter'], 'letter', operation);
+      const multiplicity = jsonInteger(fields['multiplicity'], 'multiplicity', operation, 1);
+      if (typeof siteSymmetrySymbol !== 'string') {
+        throw new TypeError(`${operation}: siteSymmetrySymbol must be a string, not ${describe(siteSymmetrySymbol)}`);
+      }
+      if (!Array.isArray(coordinates)) {
+        throw new TypeError(`${operation}: coordinates must be an array, not ${describe(coordinates)}`);
+      }
+      const read = Object.freeze(coordinates.map((c: unknown) => Coordinates.fromJSON(c)));
+      const dimension = read[0]?.linear.length;
+      if (dimension === undefined || read.some((c) => c.linear.length !== dimension)) {
+        throw new RangeError(`${operation}: the coordinates are at least one, all of one dimension`);
+      }
+      const operations = ascending(fields['siteSymmetryOperations'], 'siteSymmetryOperations', operation);
+      if (operations.length === 0) {
+        throw new RangeError(`${operation}: the site symmetry holds at least one operation`);
+      }
+      if (!Array.isArray(moments) || !moments.every((m: unknown) => Array.isArray(m))) {
+        throw new TypeError(`${operation}: moments must be an array of integer matrices, not ${describe(moments)}`);
+      }
+      const matrices = Object.freeze(
+        moments.map((m: readonly unknown[], k) =>
+          Object.freeze(m.map((row, i) => jsonIntegers(row, `row ${i} of moment ${k}`, operation))),
+        ),
+      );
+      if (
+        matrices.length !== read.length ||
+        matrices.some((m) => m.length !== dimension || m.some((row) => row.length !== dimension))
+      ) {
+        throw new RangeError(
+          `${operation}: there is one moment per coordinate, a square matrix of the dimension ${dimension} of the coordinates`,
+        );
+      }
+      return given(MagneticWyckoffPosition, letter, multiplicity, siteSymmetrySymbol, read, operations, matrices);
+    });
+  }
+
+  /**
+   * The Wyckoff letter, that of the position of the family group F.
+   *
+   * @example
+   * ```ts
+   * import { MagneticPointGroup } from 'symcrys';
+   *
+   * MagneticPointGroup.of("4/mm'm'").defaultSetting().wyckoffPositions().map((p) => p.letter()); // => ['g', 'f', 'e', 'd', 'c', 'b', 'a', 'o']
+   * ```
+   */
+  letter(): string {
+    return this.#letter;
+  }
+
+  /**
+   * The number of equivalent points, that of the position of F.
+   *
+   * @example
+   * ```ts
+   * import { MagneticPointGroup } from 'symcrys';
+   *
+   * MagneticPointGroup.of("4/mm'm'").defaultSetting().wyckoffPositions()[0]?.multiplicity(); // => 16
+   * ```
+   */
+  multiplicity(): number {
+    return this.#multiplicity;
+  }
+
+  /**
+   * The oriented site-symmetry symbol: that of the position of F with a prime on each entry whose
+   * operation carries time reversal; a grey site group written as the symbol of F with `1'`
+   * appended.
+   *
+   * @example
+   * ```ts
+   * import { MagneticPointGroup, Setting } from 'symcrys';
+   *
+   * // 6'm'm: the axis 0,0,z is fixed by the whole group (Litvin 2007, P6'm'm, No. 183.3.1417).
+   * Setting.parse(MagneticPointGroup, "6'm'm").wyckoffPositions().find((p) => String(p.coordinates()[0]) === '0,0,z')?.siteSymmetrySymbol(); // => "6'm'm"
+   * ```
+   */
+  siteSymmetrySymbol(): string {
+    return this.#siteSymmetrySymbol;
+  }
+
+  /**
+   * The coordinates, those of the position of F, the first the representative.
+   *
+   * @example
+   * ```ts
+   * import { MagneticPointGroup } from 'symcrys';
+   *
+   * MagneticPointGroup.of("2'").defaultSetting().wyckoffPositions()[1]?.coordinates().map(String); // => ['0,y,0']
+   * ```
+   */
+  coordinates(): readonly Coordinates[] {
+    return this.#coordinates;
+  }
+
+  /**
+   * The 0-based indices of the operations of the setting that fix the first coordinates for every
+   * value of their parameters, with or without time reversal, ascending.
+   *
+   * @example
+   * ```ts
+   * import { MagneticPointGroup } from 'symcrys';
+   *
+   * // The axis of 2' is fixed by the identity and by 2'.
+   * MagneticPointGroup.of("2'").defaultSetting().wyckoffPositions()[1]?.siteSymmetryOperations(); // => [0, 1]
+   * ```
+   */
+  siteSymmetryOperations(): readonly number[] {
+    return this.#siteSymmetryOperations;
+  }
+
+  /**
+   * The magnetic moments at the coordinates, one per coordinate in their order: the integer
+   * matrix M of the moment M·(u, v, w), its rows the components along the basis vectors of the
+   * setting, its columns the coefficients of the parameters u, v, w (`[u,2u,0]`); the zero matrix
+   * where the moment vanishes.
+   *
+   * @example
+   * ```ts
+   * import { MagneticPointGroup } from 'symcrys';
+   *
+   * // 4/mm'm': the fourfold axis keeps a moment along it, 0,0,w.
+   * MagneticPointGroup.of("4/mm'm'").defaultSetting().wyckoffPosition([0, 0, 1]).moments()[0]; // => [[0, 0, 0], [0, 0, 0], [0, 0, 1]]
+   * ```
+   */
+  moments(): readonly (readonly (readonly number[])[])[] {
+    return this.#moments;
+  }
+
+  /**
+   * The JSON form: the fields, the coordinates as the JSON forms of `Coordinates`, which
+   * {@link MagneticWyckoffPosition.fromJSON} reads.
+   *
+   * @example
+   * ```ts
+   * import { MagneticPointGroup } from 'symcrys';
+   *
+   * JSON.parse(JSON.stringify(MagneticPointGroup.of("2'").defaultSetting().wyckoffPositions()[1])).moments; // => [[[1, 0, 0], [0, 0, 0], [0, 0, 1]]]
+   * ```
+   */
+  toJSON(): {
+    letter: string;
+    multiplicity: number;
+    siteSymmetrySymbol: string;
+    coordinates: readonly Coordinates[];
+    siteSymmetryOperations: readonly number[];
+    moments: readonly (readonly (readonly number[])[])[];
+  } {
+    return {
+      letter: this.#letter,
+      multiplicity: this.#multiplicity,
+      siteSymmetrySymbol: this.#siteSymmetrySymbol,
+      coordinates: this.#coordinates,
+      siteSymmetryOperations: this.#siteSymmetryOperations,
+      moments: this.#moments,
+    };
+  }
+
+  /**
+   * Whether the two are the same position, field by field.
+   *
+   * @throws TypeError where `other` is no `MagneticWyckoffPosition`.
+   * @example
+   * ```ts
+   * import { MagneticPointGroup } from 'symcrys';
+   *
+   * const [b, a] = MagneticPointGroup.of("2'").defaultSetting().wyckoffPositions().slice(-2);
+   * b?.equals(b); // => true
+   * b?.equals(a!); // => false
+   * ```
+   */
+  equals(other: MagneticWyckoffPosition): boolean {
+    const o = instance(other, MagneticWyckoffPosition, 'other', 'MagneticWyckoffPosition.equals');
+    return (
+      o.#letter === this.#letter &&
+      o.#multiplicity === this.#multiplicity &&
+      o.#siteSymmetrySymbol === this.#siteSymmetrySymbol &&
+      o.#coordinates.length === this.#coordinates.length &&
+      o.#coordinates.every((c, i) => c.equals(this.#coordinates[i] as Coordinates)) &&
+      sameNumbers(o.#siteSymmetryOperations, this.#siteSymmetryOperations) &&
+      sameNumbers(o.#moments, this.#moments)
     );
   }
 }

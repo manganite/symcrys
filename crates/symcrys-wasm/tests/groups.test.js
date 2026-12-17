@@ -293,9 +293,14 @@ test('the point group of a group with translations is the setting of its linear 
 test('a method of the point groups is refused for a group with translations, and conversely', () => {
   const p2mm = PlaneGroup.of('p2mm').defaultSetting();
   const operation = (name) => `Setting.${name}: is asked of the settings of a point group; this is a setting of the family PlaneGroup`;
-  for (const name of ['latticeBasis', 'cellRestrictions', 'symmetryDirections', 'crystalForms']) {
+  for (const name of ['latticeBasis', 'cellRestrictions', 'symmetryDirections']) {
     throwsError(() => p2mm[name](), TypeError, operation(name));
   }
+  throwsError(
+    () => p2mm.crystalForms(),
+    TypeError,
+    'Setting.crystalForms: is asked of the settings of a point group without time reversal; this is a setting of the family PlaneGroup',
+  );
   throwsError(() => p2mm.siteSymmetry(new Uvw(1, 0)), TypeError, operation('siteSymmetry'));
   throwsError(() => p2mm.orbit(new Uvw(1, 0)), TypeError, operation('orbit'));
   throwsError(() => CrystalClass.of('m').defaultSetting().pointGroup(), TypeError);

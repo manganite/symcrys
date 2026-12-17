@@ -14,7 +14,13 @@
 // - ITA 2016 Table 3.2.2.1, the tensor properties of the 21 noncentrosymmetric crystal classes,
 //   p. 738 (`references/itc/vol-a-table-3.2.2.1.md`), and ITC Vol. D (2013) § 1.1.4.10.6, the
 //   numbers of independent components of the fourth-rank tensors, pp. 27–29
-//   (`references/itc/vol-d-table-1.1.4.10.6-rank-4-counts.md`).
+//   (`references/itc/vol-d-table-1.1.4.10.6-rank-4-counts.md`);
+// - ITC Vol. D (2013) Table 1.5.2.3, the 90 magnetic point groups of types 2 and 3, pp. 111–112
+//   (`references/itc/vol-d-table-1.5.2.3.md`), Table 1.5.2.4, the groups that admit
+//   ferromagnetism, p. 113 (`references/itc/vol-d-table-1.5.2.4.md`), and Table 1.5.8.1, the forms
+//   of the magnetoelectric tensor, p. 139 (`references/itc/vol-d-table-1.5.8.1.md`);
+// - D. B. Litvin, _Magnetic Space Groups_ (2007), the positions of P6'm'm (No. 183.3.1417) with
+//   their magnetic moments (`references/litvin/magnetic-space-groups-2007-positions.md`).
 //
 // A line is `number|symbol|point group|system|Patterson symmetry|symmetry operations|generators
 // selected|asymmetric unit|positions`, the positions `multiplicity letter site-symmetry
@@ -254,3 +260,246 @@ mmm 2mm 222|12|9
 export function lines(table) {
   return table.trim().split('\n').map((line) => line.split('|'));
 }
+
+/** The 90 magnetic point groups of types 2 and 3 of ITC Vol. D Table 1.5.2.3 (pp. 111–112), the
+ * groups without time reversal and the black-and-white ones, one per line,
+ * `Schoenflies|Shubnikov|short|full|operators`, as `references/itc/vol-d-table-1.5.2.3.md`
+ * transcribes them: in the Shubnikov symbol an underlined element written with a leading `_`, a
+ * leading `-` an overbar, `.` the centred dot; `n(op)` n operations, `±` two. */
+export const MAGNETIC_GROUPS = `
+C1|1|1|1|1
+Ci|-2|-1|-1|1, -1
+Ci(C1)|_-2|-1'|-1'|1, -1'
+C2|2|2|1 2 1|1, 2_y
+C2(C1)|_2|2'|1 2' 1|1, 2'_y
+Cs|m|m|1 m 1|1, m_y
+Cs(C1)|_m|m'|1 m' 1|1, m'_y
+C2h|2:m|2/m|1 2/m 1|1, -1, 2_y, m_y
+C2h(Ci)|_2:_m|2'/m'|1 2'/m' 1|1, -1, 2'_y, m'_y
+C2h(C2)|2:_m|2/m'|1 2/m' 1|1, 2_y, -1', m'_y
+C2h(Cs)|_2:m|2'/m|1 2'/m 1|1, m_y, -1', 2'_y
+D2|2:2|222|2 2 2|1, 2_x, 2_y, 2_z
+D2(C2)|2:_2|2'2'2|2' 2' 2|1, 2_z, 2'_x, 2'_y
+C2v|2.m|mm2|m m 2|1, 2_z, m_x, m_y
+C2v(C2)|2._m|m'm'2|m' m' 2|1, 2_z, m'_x, m'_y
+C2v(Cs)|_2.m|2'm'm|2' m' m|1, m_z, 2'_x, m'_y
+D2h|m.2:m|mmm|2/m 2/m 2/m|1, -1, 2_x, 2_y, 2_z, m_x, m_y, m_z
+D2h(C2h)|_m.2:m|mm'm'|2/m 2'/m' 2'/m'|1, -1, 2_x, m_x, 2'_y, 2'_z, m'_y, m'_z
+D2h(D2)|_m.2:_m|m'm'm'|2/m' 2/m' 2/m'|1, 2_x, 2_y, 2_z, -1', m'_x, m'_y, m'_z
+D2h(C2v)|m.2:_m|mmm'|2'/m 2'/m 2/m'|1, 2_z, m_x, m_y, -1', 2'_x, 2'_y, m'_z
+C4|4|4|4|1, 2_z, ±4_z
+C4(C2)|_4|4'|4'|1, 2_z, ±4'_z
+S4|-4|-4|-4|1, 2_z, ±-4_z
+S4(C2)|_-4|-4'|-4'|1, 2_z, ±-4'_z
+C4h|4:m|4/m|4/m|1, -1, 2_z, m_z, ±4_z, ±-4_z
+C4h(C2h)|_4:m|4'/m|4'/m|1, -1, 2_z, m_z, ±4'_z, ±-4'_z
+C4h(C4)|4:_m|4/m'|4/m'|1, 2_z, ±4_z, -1', m'_z, ±-4'_z
+C4h(S4)|_4:_m|4'/m'|4'/m'|1, 2_z, ±-4_z, -1', m'_z, ±4'_z
+D4|4:2|422|4 2 2|1, 2_x, 2_y, 2_z, 2_xy, 2_-xy, ±4_z
+D4(D2)|_4:2|4'22'|4' 2 2'|1, 2_x, 2_y, 2_z, 2'_xy, 2'_-xy, ±4'_z
+D4(C4)|4:_2|42'2'|4 2' 2'|1, 2_z, ±4_z, 2'_x, 2'_y, 2'_xy, 2'_-xy
+C4v|4.m|4mm|4 m m|1, 2_z, m_x, m_y, m_xy, m_-xy, ±4_z
+C4v(C2v)|_4.m|4'mm'|4' m m'|1, 2_z, m_x, m_y, m'_xy, m'_-xy, ±4'_z
+C4v(C4)|4._m|4m'm'|4 m' m'|1, 2_z, ±4_z, m'_x, m'_y, m'_xy, m'_-xy
+D2d|-4.m|-42m|-4 2 m|1, 2_x, 2_y, 2_z, m_xy, m_-xy, ±-4_z
+D2d(D2)|_-4._m|-4'2m'|-4' 2 m'|1, 2_x, 2_y, 2_z, m'_xy, m'_-xy, ±-4'_z
+D2d(C2v)|_-4.m|-4'm2'|-4' m 2'|1, 2_z, m_x, m_y, 2'_xy, 2'_-xy, ±-4'_z
+D2d(S4)|-4._m|-42'm'|-4 2' m'|1, 2_z, ±-4_z, 2'_x, 2'_y, m'_xy, m'_-xy
+D4h|m.4:m|4/mmm|4/m 2/m 2/m|1, -1, 2_x, 2_y, 2_z, 2_xy, 2_-xy, m_x, m_y, m_z, m_xy, m_-xy, ±4_z, ±-4_z
+D4h(D2h)|m._4:m|4'/mmm'|4'/m 2/m 2'/m'|1, -1, 2_x, 2_y, 2_z, m_x, m_y, m_z, 2'_xy, 2'_-xy, m'_xy, m'_-xy, ±4'_z, ±-4'_z
+D4h(C4h)|_m.4:m|4/mm'm'|4/m 2'/m' 2'/m'|1, -1, 2_z, m_z, ±4_z, ±-4_z, 2'_x, 2'_y, 2'_xy, 2'_-xy, m'_x, m'_y, m'_xy, m'_-xy
+D4h(D4)|_m.4:_m|4/m'm'm'|4/m' 2/m' 2/m'|1, 2_x, 2_y, 2_z, 2_xy, 2_-xy, ±4_z, -1', m'_x, m'_y, m'_z, m'_xy, m'_-xy, ±-4'_z
+D4h(C4v)|m.4:_m|4/m'mm|4/m' 2'/m 2'/m|1, 2_z, m_x, m_y, m_xy, m_-xy, ±4_z, -1', 2'_x, 2'_y, 2'_xy, 2'_-xy, m'_z, ±-4'_z
+D4h(D2d)|m._4:_m|4'/m'm'm|4'/m' 2/m' 2'/m|1, 2_x, 2_y, 2_z, m_xy, m_-xy, ±-4_z, -1', 2'_xy, 2'_-xy, m'_x, m'_y, m'_z, ±4'_z
+C3|3|3|3|1, ±3_z
+S6|-6|-3|-3|1, -1, ±3_z, ±-3_z
+S6(C3)|_-6|-3'|-3'|1, ±3_z, -1', ±-3'_z
+D3|3:2|32|3 2 1|1, 3(2_⊥), ±3_z
+D3(C3)|3:_2|32'|3 2' 1|1, ±3_z, 3(2'_⊥)
+C3v|3.m|3m|3 m 1|1, 3(m_⊥), ±3_z
+C3v(C3)|3._m|3m'|3 m' 1|1, ±3_z, 3(m'_⊥)
+D3d|-6.m|-3m|-3 2/m 1|1, -1, 3(2_⊥), 3(m_⊥), ±3_z, ±-3_z
+D3d(S6)|-6._m|-3m'|-3 2'/m' 1|1, -1, ±3_z, ±-3_z, 3(2'_⊥), 3(m'_⊥)
+D3d(D3)|_-6._m|-3'm'|-3' 2/m' 1|1, 3(2_⊥), ±3_z, -1', 3(m'_⊥), ±-3'_z
+D3d(C3v)|_-6.m|-3'm|-3' 2'/m 1|1, 3(m_⊥), ±3_z, -1', 3(2'_⊥), ±-3'_z
+C6|6|6|6|1, 2_z, ±3_z, ±6_z
+C6(C3)|_6|6'|6'|1, ±3_z, 2'_z, ±6'_z
+C3h|3:m|-6|-6|1, m_z, ±3_z, ±-6_z
+C3h(C3)|3:_m|-6'|-6'|1, ±3_z, m'_z, ±-6'_z
+C6h|6:m|6/m|6/m|1, -1, 2_z, m_z, ±3_z, ±-3_z, ±6_z, ±-6_z
+C6h(S6)|_6:_m|6'/m'|6'/m'|1, -1, ±3_z, ±-3_z, 2'_z, m'_z, ±6'_z, ±-6'_z
+C6h(C6)|6:_m|6/m'|6/m'|1, 2_z, ±3_z, ±6_z, -1', m'_z, ±-3'_z, ±-6'_z
+C6h(C3h)|_6:m|6'/m|6'/m|1, m_z, ±3_z, ±-6_z, -1', 2'_z, ±-3'_z, ±6'_z
+D6|6:2|622|6 2 2|1, 6(2_⊥), 2_z, ±3_z, ±6_z
+D6(D3)|_6:2|6'22'|6' 2 2'|1, 3(2_⊥), ±3_z, 3(2'_⊥), 2'_z, ±6'_z
+D6(C6)|6:_2|62'2'|6 2' 2'|1, 2_z, ±3_z, ±6_z, 6(2'_⊥)
+C6v|6.m|6mm|6 m m|1, 2_z, 6(m_⊥), ±3_z, ±6_z
+C6v(C3v)|_6.m|6'mm'|6' m m'|1, 3(m_⊥), ±3_z, 2'_z, 3(m'_⊥), ±6'_z
+C6v(C6)|6._m|6m'm'|6 m' m'|1, 2_z, ±3_z, ±6_z, 6(m'_⊥)
+D3h|m.3:m|-6m2|-6 m 2|1, 3(2_⊥), 3(m_⊥), m_z, ±3_z, ±-6_z
+D3h(D3)|_m.3:_m|-6'2m'|-6' 2 m'|1, 3(2_⊥), ±3_z, 3(m'_⊥), m'_z, ±-6'_z
+D3h(C3v)|m.3:_m|-6'm2'|-6' m 2'|1, 3(m_⊥), ±3_z, 3(2'_⊥), m'_z, ±-6'_z
+D3h(C3h)|_m.3:m|-6m'2'|-6 m' 2'|1, m_z, ±3_z, ±-6_z, 3(2'_⊥), 3(m'_⊥)
+D6h|m.6:m|6/mmm|6/m 2/m 2/m|1, -1, 6(2_⊥), 2_z, 6(m_⊥), m_z, ±3_z, ±-3_z, ±6_z, ±-6_z
+D6h(D3d)|m._6:_m|6'/m'mm'|6'/m' 2/m 2'/m'|1, -1, 3(2_⊥), 3(m_⊥), ±3_z, ±-3_z, 3(2'_⊥), 2'_z, 3(m'_⊥), m'_z, ±6'_z, ±-6'_z
+D6h(C6h)|_m.6:m|6/mm'm'|6/m 2'/m' 2'/m'|1, -1, 2_z, m_z, ±3_z, ±-3_z, ±6_z, ±-6_z, 6(2'_⊥), 6(m'_⊥)
+D6h(D6)|_m.6:_m|6/m'm'm'|6/m' 2/m' 2/m'|1, 6(2_⊥), 2_z, ±3_z, ±6_z, -1', 6(m'_⊥), m'_z, ±-3'_z, ±-6'_z
+D6h(C6v)|m.6:_m|6/m'mm|6/m' 2'/m 2'/m|1, 2_z, 6(m_⊥), ±3_z, ±6_z, -1', 6(2'_⊥), m'_z, ±-3'_z, ±-6'_z
+D6h(D3h)|m._6:m|6'/mmm'|6'/m 2'/m 2/m'|1, 3(2_⊥), 3(m_⊥), m_z, ±3_z, ±-6_z, -1', 3(2'_⊥), 2'_z, 3(m'_⊥), ±-3'_z, ±6'_z
+T|3/2|23|2 3|1, 3(2), 4(±3)
+Th|-6/2|m-3|2/m -3|1, -1, 3(2), 3(m), 4(±3), 4(±-3)
+Th(T)|_-6/2|m'-3'|2/m' -3'|1, 3(2), 4(±3), -1', 3(m'), 4(±-3')
+O|3/4|432|4 3 2|1, 9(2), 4(±3), 3(±4)
+O(T)|3/_4|4'32'|4' 3 2'|1, 3(2), 4(±3), 6(2'), 3(±4')
+Td|3/-4|-43m|-4 3 m|1, 3(2), 6(m), 4(±3), 3(±-4)
+Td(T)|3/_-4|-4'3m'|-4' 3 m'|1, 3(2), 4(±3), 6(m'), 3(±-4')
+Oh|-6/4|m-3m|4/m -3 2/m|1, -1, 9(2), 9(m), 4(±3), 4(±-3), 3(±4), 3(±-4)
+Oh(Th)|-6/_4|m-3m'|4'/m -3 2'/m'|1, -1, 3(2), 3(m), 4(±3), 4(±-3), 6(2'), 6(m'), 3(±4'), 3(±-4')
+Oh(O)|_-6/4|m'-3'm'|4/m' -3' 2/m'|1, 9(2), 4(±3), 3(±4), -1', 9(m'), 4(±-3'), 3(±-4')
+Oh(Td)|_-6/_4|m'-3'm|4'/m' -3' 2'/m|1, 3(2), 6(m), 4(±3), 3(±-4), -1', 6(2'), 3(m'), 4(±-3'), 3(±4')
+`;
+
+/** The 31 magnetic point groups that admit ferromagnetism (ITC Vol. D Table 1.5.2.4, p. 113), by
+ * their Hermann–Mauguin symbols, one per line, `symbol|direction of M_s`. */
+export const FERROMAGNETIC_GROUPS = `
+1|Any
+-1|Any
+2|∥ 2
+2'|⊥ 2'
+m|⊥ m
+m'|∥ m'
+2/m|∥ 2
+2'/m'|∥ m'
+22'2'|∥ 2
+m'm'2|∥ 2
+m'm2'|⊥ m
+mm'm'|⊥ m
+4|∥ 4
+-4|∥ -4
+4/m|∥ 4
+42'2'|∥ 4
+4m'm'|∥ 4
+-42'm'|∥ -4
+4/mm'm'|∥ 4
+3|∥ 3
+-3|∥ 3
+32'|∥ 3
+3m'|∥ 3
+-3m'|∥ 3
+6|∥ 6
+-6|∥ -6
+6/m|∥ 6
+62'2'|∥ 6
+6m'm'|∥ 6
+-6m'2'|∥ -6
+6/mm'm'|∥ 6
+`;
+
+/** The 58 magnetic point groups that admit the linear magnetoelectric effect (ITC Vol. D Table
+ * 1.5.8.1, p. 139), one per line, `block|symbol`, the symbol as printed with the further
+ * orientations in brackets; and the matrix of α_ij of each block, `block|row 1|row 2|row 3`. */
+export const MAGNETOELECTRIC_GROUPS = `
+1|1
+1|-1'
+2|2 (= 121)
+2|m' (= 1m'1)
+2|2/m' (= 1 2/m' 1)
+3|m (= 1m1)
+3|2' (= 12'1)
+3|2'/m (= 1 2'/m 1)
+4|222
+4|m'm'2 [2m'm', m'2m']
+4|m'm'm'
+5|mm2
+5|2'2'2
+5|2'mm' [m2'm']
+5|mmm'
+6|4
+6|-4'
+6|4/m'
+6|3
+6|-3'
+6|6
+6|-6'
+6|6/m'
+7|-4
+7|4'
+7|4'/m'
+8|422
+8|4m'm'
+8|-4'2m' [-4'm'2]
+8|4/m'm'm'
+8|32
+8|3m'
+8|-3'm'
+8|622
+8|6m'm'
+8|-6'm'2 [-6'2m']
+8|6/m'm'm'
+9|4mm
+9|42'2'
+9|-4'2'm [-4'm2']
+9|4/m'mm
+9|3m
+9|32'
+9|-3'm
+9|6mm
+9|62'2'
+9|-6'm2' [-6'2'm]
+9|6/m'mm
+10|-42m
+10|-4m'2'
+10|4'22'
+10|4'm'm
+10|4'/m'm'm
+11|23
+11|m'-3'
+11|432
+11|-4'3m'
+11|m'-3'm'
+`;
+
+export const MAGNETOELECTRIC_MATRICES = `
+1|a11 a12 a13|a21 a22 a23|a31 a32 a33
+2|a11 0 a13|0 a22 0|a31 0 a33
+3|0 a12 0|a21 0 a23|0 a32 0
+4|a11 0 0|0 a22 0|0 0 a33
+5|0 a12 0|a21 0 0|0 0 0
+6|a11 a12 0|-a12 a11 0|0 0 a33
+7|a11 a12 0|a12 -a11 0|0 0 0
+8|a11 0 0|0 a11 0|0 0 a33
+9|0 a12 0|-a12 0 0|0 0 0
+10|a11 0 0|0 -a11 0|0 0 0
+11|a11 0 0|0 a11 0|0 0 a11
+`;
+
+/** The positions of P6'm'm (Litvin 2007, No. 183.3.1417) whose coordinates have no constant term,
+ * those of the magnetic point group 6'm'm with the same coordinates, site symmetry and moments, one
+ * coordinate per line, `position|site symmetry|coordinates|moment`, the moment along a, b, c. */
+export const LITVIN_6PMPM = `
+12 f|1|x,y,z|[u,v,w]
+12 f|1|-y,x-y,z|[-v,u-v,w]
+12 f|1|-x+y,-x,z|[-u+v,-u,w]
+12 f|1|-x,-y,z|[u,v,-w]
+12 f|1|y,-x+y,z|[-v,u-v,-w]
+12 f|1|x-y,x,z|[-u+v,-u,-w]
+12 f|1|-y,-x,z|[-v,-u,w]
+12 f|1|-x+y,y,z|[-u+v,v,w]
+12 f|1|x,x-y,z|[u,u-v,w]
+12 f|1|y,x,z|[-v,-u,-w]
+12 f|1|x-y,-y,z|[-u+v,v,-w]
+12 f|1|-x,-x+y,z|[u,u-v,-w]
+6 e|.m'.|x,-x,z|[u,-u,w]
+6 e|.m'.|x,2x,z|[u,2u,w]
+6 e|.m'.|-2x,-x,z|[-2u,-u,w]
+6 e|.m'.|-x,x,z|[u,-u,-w]
+6 e|.m'.|-x,-2x,z|[u,2u,-w]
+6 e|.m'.|2x,x,z|[-2u,-u,-w]
+6 d|..m|x,0,z|[u,2u,0]
+6 d|..m|0,x,z|[-2u,-u,0]
+6 d|..m|-x,-x,z|[u,-u,0]
+6 d|..m|-x,0,z|[u,2u,0]
+6 d|..m|0,-x,z|[-2u,-u,0]
+6 d|..m|x,x,z|[u,-u,0]
+1 a|6'm'm|0,0,z|[0,0,0]
+`;

@@ -11,6 +11,7 @@ import {
   Hkl,
   LineGroup,
   LinePointGroup,
+  MagneticPointGroup,
   OrthogonalMatrix,
   PlaneGroup,
   PlanePointGroup,
@@ -94,6 +95,7 @@ export const found:
   | CartesianIdentified<LinePointGroup>
   | CartesianIdentified<PlanePointGroup>
   | CartesianIdentified<CrystalClass>
+  | CartesianIdentified<MagneticPointGroup>
   | undefined = group.pointGroup();
 export const orientation: readonly (readonly number[])[] | undefined = found?.orientation();
 export const site: SiteSymmetry<readonly number[], CartesianOp> = group.siteSymmetry([1, 0], { tolerance: 1e-3 });
@@ -101,6 +103,7 @@ export const siteGroup:
   | CartesianIdentified<LinePointGroup>
   | CartesianIdentified<PlanePointGroup>
   | CartesianIdentified<CrystalClass>
+  | CartesianIdentified<MagneticPointGroup>
   | undefined = site.pointGroup();
 export const orbit: OrbitEntry<readonly number[]>[] = group.orbit([1, 0]);
 export const groupBack = CartesianGroup.fromJSON(JSON.parse(JSON.stringify(group)));

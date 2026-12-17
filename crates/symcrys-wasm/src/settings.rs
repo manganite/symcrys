@@ -3,8 +3,7 @@
 //! 1-based index, which pass the boundary with each question and by which the native module asks
 //! the crate for the setting (`setting(index)` of the key); every answer is the crate's.
 
-use symcrys::crystal_classes::CrystalClass;
-use symcrys::{CellAngle, CellParameter, CellRestrictions, Matrix, Setting};
+use symcrys::{CellAngle, CellParameter, CellRestrictions, FamilyGroupMap, Matrix, Setting};
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
 
@@ -14,20 +13,26 @@ use crate::names::{Member, Named};
 use crate::operations;
 
 /// The families the package binds, each as `Name => Type, dimension, kind, query`: the kind
-/// `point` for the point groups and `affine` for the groups with translations, the query the
-/// criteria of the selection of a setting (`SettingQuery`), the `symbol` only or the symbol, the
-/// `axes` and the unique axis of the crystal classes. The one list of them, of which every
-/// dispatch over the families of the native module and every list of them is made, passed as the
-/// first argument to the macro `$m` of this module, before `$args`.
+/// `point` for the point groups without time reversal, `magnetic` for the magnetic point groups
+/// and `affine` for the groups with translations, the query the criteria of the selection of a
+/// setting (`SettingQuery`), the `symbol` only or the symbol, the `axes` and the unique axis of
+/// the groups of space; and the key of the black-and-white point groups, the kind `subset`, a
+/// subset of the magnetic point groups that ITC names, with a key type of its own that converts
+/// into the family's (GUIDE.md §4, "No duplicates") and no settings, the query `none`. The one
+/// list of them, of which every dispatch over the families of the native module and every list
+/// of them is made, passed as the first argument to the macro `$m` of this module, before
+/// `$args`.
 macro_rules! every_family {
     ($m:ident $(, $($args:tt)*)?) => {
         $crate::settings::$m! {[
             CrystalClass => symcrys::crystal_classes::CrystalClass, 3, point, axes;
+            MagneticPointGroup => symcrys::magnetic_point_groups::MagneticPointGroup, 3, magnetic, axes;
             PlanePointGroup => symcrys::plane_point_groups::PlanePointGroup, 2, point, symbol;
             LinePointGroup => symcrys::line_point_groups::LinePointGroup, 1, point, symbol;
             PlaneGroup => symcrys::plane_groups::PlaneGroup, 2, affine, symbol;
             FriezeGroup => symcrys::frieze_groups::FriezeGroup, 2, affine, symbol;
             LineGroup => symcrys::line_groups::LineGroup, 1, affine, symbol;
+            BlackWhitePointGroup => symcrys::magnetic_point_groups::BlackWhitePointGroup, 3, subset, none;
         ] $(, $($args)*)?}
     };
 }
@@ -52,26 +57,68 @@ pub(crate) use family_names;
 every_family!(family_names);
 
 /// `$yes` where a family of the kind `$kind`, the dimension `$n` and the query `$query` is among
-/// the families that a call serves, `$families`, else `$no`: `every` family, the `point` groups,
-/// the `affine` groups (with translations), the families of the `plane`, the point groups of
-/// `space`, or those whose query is the symbol only (`symbol_query`).
+/// the families that a call serves, `$families`, else `$no`: the `keys` of every entry of the
+/// list; `every` family with settings; the `point` groups, magnetic or not, or those without time
+/// reversal (`plain_point`); the families without time reversal (`plain`); the `magnetic` point
+/// groups, or their keys and those of the black-and-white groups (`magnetic_keys`); the `affine`
+/// groups (with translations); the families of the `plane`; the point groups of `space`; those
+/// whose query is the symbol only (`symbol_query`) or the axes (`axes_query`).
 macro_rules! served {
-    (every, $kind:ident, $n:tt, $query:ident, $yes:expr, $no:expr) => {
+    (keys, $kind:ident, $n:tt, $query:ident, $yes:expr, $no:expr) => {
+        $yes
+    };
+    (every, point, $n:tt, $query:ident, $yes:expr, $no:expr) => {
+        $yes
+    };
+    (every, magnetic, $n:tt, $query:ident, $yes:expr, $no:expr) => {
+        $yes
+    };
+    (every, affine, $n:tt, $query:ident, $yes:expr, $no:expr) => {
         $yes
     };
     (point, point, $n:tt, $query:ident, $yes:expr, $no:expr) => {
         $yes
     };
+    (point, magnetic, $n:tt, $query:ident, $yes:expr, $no:expr) => {
+        $yes
+    };
+    (plain_point, point, $n:tt, $query:ident, $yes:expr, $no:expr) => {
+        $yes
+    };
+    (plain, point, $n:tt, $query:ident, $yes:expr, $no:expr) => {
+        $yes
+    };
+    (plain, affine, $n:tt, $query:ident, $yes:expr, $no:expr) => {
+        $yes
+    };
+    (magnetic, magnetic, $n:tt, $query:ident, $yes:expr, $no:expr) => {
+        $yes
+    };
+    (magnetic_keys, magnetic, $n:tt, $query:ident, $yes:expr, $no:expr) => {
+        $yes
+    };
+    (magnetic_keys, subset, $n:tt, $query:ident, $yes:expr, $no:expr) => {
+        $yes
+    };
     (affine, affine, $n:tt, $query:ident, $yes:expr, $no:expr) => {
         $yes
     };
-    (plane, $kind:ident, 2, $query:ident, $yes:expr, $no:expr) => {
+    (plane, point, 2, $query:ident, $yes:expr, $no:expr) => {
+        $yes
+    };
+    (plane, affine, 2, $query:ident, $yes:expr, $no:expr) => {
         $yes
     };
     (space, point, 3, $query:ident, $yes:expr, $no:expr) => {
         $yes
     };
+    (space, magnetic, 3, $query:ident, $yes:expr, $no:expr) => {
+        $yes
+    };
     (symbol_query, $kind:ident, $n:tt, symbol, $yes:expr, $no:expr) => {
+        $yes
+    };
+    (axes_query, $kind:ident, $n:tt, axes, $yes:expr, $no:expr) => {
         $yes
     };
     ($families:ident, $kind:ident, $n:tt, $query:ident, $yes:expr, $no:expr) => {
@@ -133,17 +180,19 @@ macro_rules! by_setting {
 }
 pub(crate) use by_setting;
 
-/// The names of the families of the list in which `$reads` holds of their key type `$K`: for the
-/// sentence on the argument `family` of a refusal, each asked of the crate.
+/// The names of the families of the list that `$families` serves ([`served!`]) in which `$reads`
+/// holds of their key type `$K`: for the sentence on the argument `family` of a refusal, each
+/// asked of the crate.
 macro_rules! families_where {
-    ([$($name:ident => $T:ty, $n:tt, $kind:ident, $query:ident;)+], |$K:ident| $reads:expr) => {{
+    ([$($name:ident => $T:ty, $n:tt, $kind:ident, $query:ident;)+], $families:ident,
+     |$K:ident| $reads:expr) => {{
         let mut found: Vec<String> = Vec::new();
-        $({
+        $($crate::settings::served!($families, $kind, $n, $query, {
             type $K = $T;
             if $reads {
                 found.push(stringify!($name).to_owned());
             }
-        })+
+        }, ());)+
         found
     }};
 }
@@ -235,7 +284,9 @@ where
         refusal.remedied(|| {
             remedy_of_argument(
                 "the family",
-                &every_family!(families_where, |F| text.parse::<Setting<F>>().is_ok()),
+                &every_family!(families_where, every, |F| text
+                    .parse::<Setting<F>>()
+                    .is_ok()),
             )
         })
     })
@@ -466,36 +517,107 @@ pub fn setting_cell_restrictions(
     ))
 }
 
-/// `axes()` of a setting of a crystal class, by the name of the variant; none outside the
-/// trigonal and hexagonal classes.
+/// `axes()` of a setting of a crystal class or a magnetic point group, by the name of the
+/// variant; none outside the trigonal and hexagonal groups.
 ///
 /// # Errors
 ///
 /// The refusals of the boundary for the key and the index of an instance that is none.
 #[wasm_bindgen]
 pub fn setting_axes(
+    #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
 ) -> Result<Option<String>, JsValue> {
-    const OPERATION: &str = "Setting.axes";
-    let setting = setting_of!(CrystalClass, key, index, OPERATION);
-    Ok(setting.axes().map(|a| a.name().to_owned()))
+    by_setting!(family, "axes", axes_query, |K, _N, OPERATION| {
+        let setting = setting_of!(K, key, index, OPERATION);
+        Ok(setting.axes().map(|a| a.name().to_owned()))
+    })
 }
 
-/// `uniqueAxis()` of a setting of a crystal class, by the name of the variant; none outside the
-/// monoclinic classes.
+/// `uniqueAxis()` of a setting of a crystal class or a magnetic point group, by the name of the
+/// variant; none outside the monoclinic groups.
 ///
 /// # Errors
 ///
 /// The refusals of the boundary for the key and the index of an instance that is none.
 #[wasm_bindgen]
 pub fn setting_unique_axis(
+    #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
 ) -> Result<Option<String>, JsValue> {
-    const OPERATION: &str = "Setting.uniqueAxis";
-    let setting = setting_of!(CrystalClass, key, index, OPERATION);
-    Ok(setting.unique_axis().map(|a| a.name().to_owned()))
+    by_setting!(family, "uniqueAxis", axes_query, |K, _N, OPERATION| {
+        let setting = setting_of!(K, key, index, OPERATION);
+        Ok(setting.unique_axis().map(|a| a.name().to_owned()))
+    })
+}
+
+/// `familyGroup()` of a setting of a magnetic point group: the family of its family group F, the
+/// key and the index of the setting of F and the correspondence of the operations.
+///
+/// # Errors
+///
+/// The refusals of the boundary for the key and the index of an instance that is none.
+#[wasm_bindgen]
+pub fn setting_family_group(
+    #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
+) -> Result<Vec<f64>, JsValue> {
+    by_setting!(family, "familyGroup", magnetic, |K, _N, OPERATION| {
+        let map = setting_of!(K, key, index, OPERATION).family_group();
+        Ok(Flat::of(&FamilyGroupParts::of(map, OPERATION)?, OPERATION)?)
+    })
+}
+
+/// [`FamilyGroupMap`] as the fields of a flat result, in their order: the family of F, the
+/// setting of F and the correspondence.
+struct FamilyGroupParts {
+    family: &'static str,
+    setting: SettingParts,
+    correspondence: Vec<f64>,
+}
+
+encode_fields!(FamilyGroupParts {
+    family,
+    setting,
+    correspondence
+});
+
+impl FamilyGroupParts {
+    /// The parts of `map`, a result of `operation`.
+    fn of<F: symbol::Symbol + Family>(
+        map: &FamilyGroupMap<F>,
+        operation: &'static str,
+    ) -> Result<Self, Refusal> {
+        Ok(Self {
+            family: F::NAME,
+            setting: SettingParts::of(map.setting(), operation)?,
+            correspondence: crate::analyses::indices_result(map.correspondence(), operation)?,
+        })
+    }
+}
+
+/// `unitarySubgroup()` of a setting of a magnetic point group: its unitary subgroup D identified
+/// as a group of the family of F.
+///
+/// # Errors
+///
+/// The refusals of the boundary for the key and the index of an instance that is none.
+#[wasm_bindgen]
+pub fn setting_unitary_subgroup(
+    #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
+) -> Result<Vec<f64>, JsValue> {
+    by_setting!(family, "unitarySubgroup", magnetic, |K, _N, OPERATION| {
+        let d = setting_of!(K, key, index, OPERATION).unitary_subgroup();
+        Ok(Flat::of(
+            &crate::analyses::IdentifiedParts::of(d, OPERATION)?,
+            OPERATION,
+        )?)
+    })
 }
 
 #[cfg(test)]
@@ -505,7 +627,8 @@ mod tests {
 
     /// The names of the families of [`every_family!`].
     fn families() -> Vec<String> {
-        every_family!(families_where, |F| !std::any::type_name::<F>().is_empty())
+        every_family!(families_where, keys, |F| !std::any::type_name::<F>()
+            .is_empty())
     }
 
     /// The text of `source` without its comments.
@@ -547,7 +670,7 @@ mod tests {
     #[test]
     fn the_families_are_listed_once_in_the_native_module() {
         let families = families();
-        assert_eq!(families.len(), 6, "the families the package binds");
+        assert_eq!(families.len(), 8, "the key types the package binds");
         let directory = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
         let mut lists = Vec::new();
         for entry in fs::read_dir(&directory).expect("the sources of the native module") {
