@@ -51,9 +51,7 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
   bundlers and Node: it computes nothing of its own, and every result is the crate's.
   - Loading: in browsers, bundlers and from a CDN the module initialises itself before its import
     resolves, and in Node it is read synchronously, for `import` and `require` alike; every
-    function is synchronous. Node 22.12 or later. The README of the package shows the loading in
-    Vite, the precache limit of a progressive web app whose service worker Workbox generates, and
-    the dynamic import that lets an application render its interface before the module is loaded.
+    function is synchronous. Node 22.12 or later.
   - Errors: a value the crate refuses is a `SymcrysError`, a `RangeError` whose `kind` is the
     variant of the crate's error and whose `data` holds its fields, the message the crate's with
     the operation named as the caller called it, followed, where the crate reads the input with
