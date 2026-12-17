@@ -1374,16 +1374,24 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
       `Rational` where a caller passes exact numbers (in a JSON form a `Rational` or an object of a
       numerator and a denominator, which the crate reduces), a boolean or a text where a field is
       one; it names the entry as the caller passed it (`entry 1 of row 0 of the linear part of the
-      operation`). An integer that is none it passes to the native module's check of a caller's
-      integer, which refuses it with a `TypeError` or as an `Overflow`, so that every integer of a
-      caller is refused by one function in one text. The native module checks the single numbers
+      operation`). It reads every list of a caller by index, so that a hole, an index at which the
+      caller wrote no entry, is refused as `undefined` is (the iterating methods of arrays skip
+      holes), and an optional field is absent where it is `undefined` only: `null` is refused as a
+      value of the wrong type, in a JSON form as in the arguments of a constructor. An integer that
+      is none it passes to the native module's check of a caller's integer (`checked_integer`),
+      which refuses it with a `TypeError` or as an `Overflow`, so that every integer of a caller
+      is refused by one function in one text, and also checks the integers of the JSON forms that
+      the layer reads. The native module checks the single numbers
       and texts a caller passes (a dimension, an index, a tolerance, a symbol, the parameters of a
       cell), what the types of the crate decide of an array (its length against the dimension, the
       rows of a square matrix, n of a description from 0 to 255, a member by its name), and
       converts the results; the crate checks the values. The layer also checks that an argument
       that is to be an object of the package is one (`instanceof`), and throws each refusal of the
       native module as the error of the language. Each function of the native module serves one
-      function of the layer and names it in its errors. An integer in the data of an error beyond
+      function of the layer and names it in its errors, but for `checked_integer`, which serves
+      every function of the layer that reads an integer of a caller in an array or a JSON form:
+      its errors name it `Input.integer`, which the function of the layer that calls it replaces
+      by its own name. An integer in the data of an error beyond
       ±(2⁵³ − 1) makes the error an `Overflow` of the operation (rule N), and a count or index
       that is negative, or beyond the counts of the crate, is a `RangeError`.
     - **Plain data.** The refusals, the results that are irregular objects told apart by `kind`
