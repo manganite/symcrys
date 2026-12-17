@@ -919,6 +919,87 @@ mod tests {
     }
 
     #[test]
+    fn a_cell_of_edges_at_the_largest_number_is_refused_where_an_edge_of_its_basis_overflows() {
+        // Edges of length f64::MAX: the length of an edge computed from the rounded entries of
+        // the basis can lie above f64::MAX, where the cell is refused as `Lattice::new` refuses
+        // its basis; every other cell gives a lattice that its basis rebuilds, whose parameters
+        // have finite lengths, each within the rounding of the entries below f64::MAX. Which
+        // angles overflow depends on the `sin` and `cos` of the platform: in space a grid of
+        // α, β and γ meets both. In the plane, b cos γ and b sin γ with b = f64::MAX round below
+        // their exact values, so that the edge overflows only where cos²γ + sin²γ, rounded,
+        // exceeds 1 by more than the rounding of f64::MAX; the plane is held to the same law
+        // without a count.
+        let max = f64::MAX;
+        let near_max = |x: f64| x <= max && max - x <= 8.0 * f64::EPSILON * max;
+        let angles = (0..20).map(|k| 40.0 + 4.6 * f64::from(k));
+        let (mut refused, mut accepted) = (0, 0);
+        for alpha in angles.clone() {
+            for beta in angles.clone() {
+                for gamma in angles.clone() {
+                    let cell = CellParameters {
+                        a: max,
+                        b: max,
+                        c: max,
+                        alpha,
+                        beta,
+                        gamma,
+                    };
+                    let case = format!("α = {alpha:?}, β = {beta:?}, γ = {gamma:?}");
+                    match cell.lattice() {
+                        Err(Error::InvalidInput { .. }) => {
+                            assert_eq!(cell.angles().is_cell(), Ok(false), "{case}");
+                        }
+                        Err(e) => {
+                            refused += 1;
+                            assert_eq!(
+                                e,
+                                Error::OutOfRange {
+                                    operation: "CellParameters::lattice"
+                                },
+                                "{case}"
+                            );
+                        }
+                        Ok(l) => {
+                            accepted += 1;
+                            assert_eq!(Lattice::new(*l.basis()), Ok(l), "{case}");
+                            let p = l.parameters();
+                            assert_eq!(p.a, max, "{case}");
+                            assert!(near_max(p.b) && near_max(p.c), "{case}: {p:?}");
+                        }
+                    }
+                }
+            }
+        }
+        assert!(
+            refused > 0 && accepted > 0,
+            "{refused} refused, {accepted} accepted"
+        );
+        for k in 1..1800 {
+            let gamma = f64::from(k) / 10.0 + 0.003;
+            let cell = PlaneCellParameters {
+                a: max,
+                b: max,
+                gamma,
+            };
+            match cell.lattice() {
+                Err(e) => assert_eq!(
+                    e,
+                    Error::OutOfRange {
+                        operation: "PlaneCellParameters::lattice"
+                    },
+                    "γ = {gamma:?}"
+                ),
+                Ok(l) => {
+                    assert_eq!(Lattice::new(*l.basis()), Ok(l), "γ = {gamma:?}");
+                    let p = l.parameters();
+                    assert_eq!(p.a, max, "γ = {gamma:?}");
+                    assert!(near_max(p.b), "γ = {gamma:?}: {}", p.b);
+                }
+            }
+        }
+    }
+
+    #[test]
     fn cells_are_refused_where_the_angles_give_none() {
         let angles = |alpha, beta, gamma| CellAngles { alpha, beta, gamma };
         assert_eq!(angles(90.0, 90.0, 120.0).is_cell(), Ok(true));
