@@ -75,8 +75,7 @@ function readDescription(r: Flat): OperationDescription {
   } satisfies DescriptionParts);
 }
 
-/** The descriptions of a result of the crate, a list of descriptions (`DescriptionParts[]`), so
- * that the declarations name no type of the native module. */
+/** The descriptions of a result of the crate, a list of descriptions. */
 export function descriptionsOf(data: Float64Array): OperationDescription[] {
   return Flat.read(data, (r) => r.list(readDescription));
 }
@@ -420,7 +419,7 @@ export class DirectionElements {
         return n;
       };
       return given(DirectionElements, {
-        direction: [...direction.indices],
+        direction: direction.indices,
         hasMirror,
         rotation: order('rotation', [2, 3, 4, 6]),
         rotoinversion: order('rotoinversion', [3, 4, 6]),

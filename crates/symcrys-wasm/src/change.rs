@@ -3,7 +3,6 @@
 //! rationals, which pass the boundary with each question and which the crate reads again as a
 //! change; every value is made, read and answered by the crate.
 
-use serde::Serialize;
 use symcrys::{CoordinateChange, Matrix, Operations, Rational, Tolerance};
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
@@ -16,15 +15,7 @@ use crate::conversion::Parts;
 use crate::flat::{Flat, encode_fields};
 use crate::vectors::{Coefficients, Fixed, Image, direct, reciprocal};
 
-#[wasm_bindgen(typescript_custom_section)]
-const CHANGE_PARTS: &str = r"
-/** The linear part P and the origin shift p of a change of coordinates, as the parts of their
- * rationals. */
-export interface ChangeParts { linear: RationalParts[][]; shift: RationalParts[] }
-";
-
-/// P and p of a change, the parts of their rationals (`ChangeParts` in TypeScript).
-#[derive(Serialize)]
+/// P and p of a change as the fields of a flat result, the rationals in their order.
 pub(crate) struct ChangeParts {
     linear: Vec<Vec<Parts>>,
     shift: Vec<Parts>,
@@ -45,12 +36,12 @@ impl ChangeParts {
     }
 }
 
-/// The parts of `change` as JavaScript reads them, a result of `operation`.
+/// The change as a flat result of `operation`.
 fn result<const N: usize>(
     change: &CoordinateChange<N>,
     operation: &'static str,
 ) -> Result<Vec<f64>, Refusal> {
-    Ok(Flat::of(&ChangeParts::of(change, operation)?))
+    Flat::of(&ChangeParts::of(change, operation)?, operation)
 }
 
 /// The parts of the entries of a rational matrix, a result of `operation`, by rows.
@@ -281,10 +272,10 @@ fn inverse_linear_part<const N: usize>(
     operation: &'static str,
 ) -> Result<Vec<f64>, Refusal> {
     let change = this.change::<N>(operation)?;
-    Ok(Flat::of(&matrix_parts(
-        change.inverse_linear_part(),
+    Flat::of(
+        &matrix_parts(change.inverse_linear_part(), operation)?,
         operation,
-    )?))
+    )
 }
 
 /// `inverseLinearPart()`: Q = P⁻¹.
@@ -555,9 +546,10 @@ fn metric<const N: usize>(
     let change = this.change::<N>(operation)?;
     let g = square::<f64, N>(g, "the metric", operation)?;
     let m = change.metric(&g).map_err(Refusal::of(operation))?;
-    Ok(Flat::of(
+    Flat::of(
         &m.rows().iter().map(|r| r.to_vec()).collect::<Vec<_>>(),
-    ))
+        operation,
+    )
 }
 
 /// `metric(g)`: the metric tensor G′ = `PᵀGP` in the new basis.

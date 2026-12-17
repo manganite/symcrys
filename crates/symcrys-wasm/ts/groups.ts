@@ -573,7 +573,8 @@ function directionKind(direction: unknown, operation: string): ['uvw', 'Uvw'] | 
   throw new TypeError(`${operation}: the direction must be a Uvw or an Hkl, not ${describe(direction)}`);
 }
 
-/** The group identified of the parts the crate gave (`IdentifiedParts`). */
+/** The group identified of a result of the crate: its family, the ordinal of its key, the index
+ * of its setting where it has one, the change and the correspondence. */
 export function affineIdentifiedOf(data: Float64Array): AffineIdentified<AffineGroupKey> {
   return Flat.read(data, (r) => {
     const key = keyOf(r.text() as Family, r.number()) as AffineGroupKey;

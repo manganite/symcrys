@@ -6,7 +6,7 @@
 //! `NonMagnetic` or `Magnetic` by the time reversal. Every value is made, read, written, compared
 //! and answered by the crate.
 
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use symcrys::{
     CoordinateChange, Hkl, Magnetic, NonMagnetic, Rational, SymOp, TimeReversal, TranslationPart,
     Uvw, Vector,
@@ -15,43 +15,23 @@ use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
 
 use crate::arrays::{
-    Item, array, dimension, dimension_given, integers, integers_result, rationals,
-    rationals_result, rows, square, vector,
+    Item, array, dimension, dimension_given, integers, integers_result, rationals, rows, square,
+    vector,
 };
 use crate::boundary::{Refusal, index_of, number, serde_reason, text, type_of};
 use crate::change::change_given;
-use crate::conversion::Parts;
-use crate::flat::{Flat, encode_fields};
+use crate::flat::{Encode, Flat};
 use crate::vectors::{Coefficients, Fixed, Image};
 
-#[wasm_bindgen(typescript_custom_section)]
-const OPERATION_PARTS: &str = r"
-/** An operation as its parts: the rows of its linear part W, the translation part w of an
- * affine operation as the parts of its rationals, the time reversal of an operation of a magnetic
- * group. */
-export interface OperationParts {
-  linear: number[][];
-  translation?: RationalParts[];
-  timeReversal?: boolean;
+/// An operation as a result: the rows of its linear part W, the translation part w of an affine
+/// operation (an option), the time reversal of an operation of a magnetic group (an option).
+impl<const N: usize, T: Reversal, W: Translation<N>> Encode for SymOp<N, T, W> {
+    fn encode(&self, out: &mut Flat) {
+        self.linear_part().encode(out);
+        self.translation_part().encode_part(out);
+        self.time_reversal().given().encode(out);
+    }
 }
-";
-
-/// An operation as JavaScript reads it (`OperationParts`).
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct OperationParts {
-    linear: Vec<Vec<f64>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    translation: Option<Vec<Parts>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    time_reversal: Option<bool>,
-}
-
-encode_fields!(OperationParts {
-    linear,
-    translation,
-    time_reversal
-});
 
 /// The time-reversal part of an operation as the boundary gives it: none, or whether the
 /// operation reverses time.
@@ -89,8 +69,8 @@ pub(crate) trait Translation<const N: usize>: TranslationPart<N> + Copy {
         name: &str,
         operation: &'static str,
     ) -> Result<Self, Refusal>;
-    /// The part as the boundary gives it, a result of `operation`.
-    fn parts(&self, operation: &'static str) -> Result<Option<Vec<Parts>>, Refusal>;
+    /// Writes the part as a result gives it: none, or the rationals.
+    fn encode_part(&self, out: &mut Flat);
     /// The operation in the coordinates of `change` (`transformed`).
     fn transformed<T: TimeReversal>(
         op: &SymOp<N, T, Self>,
@@ -102,8 +82,9 @@ impl<const N: usize> Translation<N> for () {
     fn of(_: Option<Vec<Rational>>, _: &str, _: &'static str) -> Result<Self, Refusal> {
         Ok(())
     }
-    fn parts(&self, _: &'static str) -> Result<Option<Vec<Parts>>, Refusal> {
-        Ok(None)
+    fn encode_part(&self, out: &mut Flat) {
+        // None.
+        out.number(0.0);
     }
     fn transformed<T: TimeReversal>(
         op: &SymOp<N, T, Self>,
@@ -125,8 +106,8 @@ impl<const N: usize> Translation<N> for Vector<Rational, N> {
             operation,
         )
     }
-    fn parts(&self, operation: &'static str) -> Result<Option<Vec<Parts>>, Refusal> {
-        rationals_result(*self.components(), operation).map(Some)
+    fn encode_part(&self, out: &mut Flat) {
+        Some(self).encode(out);
     }
     fn transformed<T: TimeReversal>(
         op: &SymOp<N, T, Self>,
@@ -136,33 +117,12 @@ impl<const N: usize> Translation<N> for Vector<Rational, N> {
     }
 }
 
-/// The parts of an operation, a result of `operation`.
-pub(crate) fn parts<const N: usize, T: Reversal, W: Translation<N>>(
-    op: &SymOp<N, T, W>,
-    operation: &'static str,
-) -> Result<OperationParts, Refusal> {
-    Ok(OperationParts {
-        linear: op
-            .linear_part()
-            .rows()
-            .iter()
-            .map(|row| integers_result(*row, operation))
-            .collect::<Result<_, _>>()?,
-        translation: op.translation_part().parts(operation)?,
-        time_reversal: op.time_reversal().given(),
-    })
-}
-
-/// The parts of the operations of a list, a result of `operation`.
+/// The operations of a list, a result of `operation`.
 pub(crate) fn list<const N: usize, T: Reversal, W: Translation<N>>(
     ops: &[SymOp<N, T, W>],
     operation: &'static str,
 ) -> Result<Vec<f64>, Refusal> {
-    let parts = ops
-        .iter()
-        .map(|op| parts(op, operation))
-        .collect::<Result<Vec<_>, _>>()?;
-    Ok(Flat::of(&parts))
+    Flat::of(ops, operation)
 }
 
 /// The fields of an operation that a caller or an instance passes: those of a `SymOp` of the
@@ -314,10 +274,10 @@ fn made<const N: usize, T: Reversal, W: Translation<N>>(
     given: Given,
     operation: &'static str,
 ) -> Result<Vec<f64>, Refusal> {
-    Ok(Flat::of(&parts(
+    Flat::of(
         &given.typed::<N, T, W>("the operation", operation)?,
         operation,
-    )?))
+    )
 }
 
 /// `new SymOp(linear, translation, { timeReversal })`: the parts of the operation (W, w) the
@@ -366,7 +326,7 @@ pub fn sym_op_from_json(
 fn identity<const N: usize, T: Reversal, W: Translation<N>>(
     operation: &'static str,
 ) -> Result<Vec<f64>, Refusal> {
-    Ok(Flat::of(&parts(&SymOp::<N, T, W>::identity(), operation)?))
+    Flat::of(&SymOp::<N, T, W>::identity(), operation)
 }
 
 /// `SymOp.identity(dimension, { translation, timeReversal })`: the identity of the type the
@@ -426,14 +386,14 @@ fn parsed<const N: usize, T: Reversal, W: Translation<N>>(
     text.parse()
 }
 
-/// The parts of the operation of the text read as `SymOp<N, T, W>`, `None` where the crate does
+/// The operation of the text read as `SymOp<N, T, W>`, as a result, `None` where the crate does
 /// not read it so.
 fn read_as<const N: usize, T: Reversal, W: Translation<N>>(
     text: &str,
     operation: &'static str,
-) -> Result<Option<OperationParts>, Refusal> {
+) -> Result<Option<Vec<f64>>, Refusal> {
     match parsed::<N, T, W>(text) {
-        Ok(op) => parts(&op, operation).map(Some),
+        Ok(op) => Flat::of(&op, operation).map(Some),
         Err(_) => Ok(None),
     }
 }
@@ -446,7 +406,7 @@ fn unread<const N: usize, T: Reversal, W: Translation<N>>(
     operation: &'static str,
 ) -> Result<Vec<f64>, Refusal> {
     match parsed::<N, T, W>(text) {
-        Ok(op) => Ok(Flat::of(&parts(&op, operation)?)),
+        Ok(op) => Flat::of(&op, operation),
         Err(e) => Err(Refusal::of(operation)(e)),
     }
 }
@@ -479,7 +439,7 @@ pub fn sym_op_parse(
     for n in 1..=3 {
         for magnetic in [false, true] {
             if let Some(op) = by_kind!(n, (magnetic, affine), read_as(&input, OPERATION))? {
-                return Ok(Flat::of(&op));
+                return Ok(op);
             }
         }
     }
@@ -592,7 +552,7 @@ fn composed<const N: usize, T: Reversal, W: Translation<N>>(
     let a = a.typed::<N, T, W>("the operation", operation)?;
     let b = b.typed::<N, T, W>("the other operation", operation)?;
     let product = a.compose(&b).map_err(Refusal::of(operation))?;
-    Ok(Flat::of(&parts(&product, operation)?))
+    Flat::of(&product, operation)
 }
 
 /// `compose(other)` of `SymOp`: the parts of the operation `this` after `other`.
@@ -620,7 +580,7 @@ fn inverted<const N: usize, T: Reversal, W: Translation<N>>(
 ) -> Result<Vec<f64>, Refusal> {
     let op = given.typed::<N, T, W>("the operation", operation)?;
     let inverse = op.inverse().map_err(Refusal::of(operation))?;
-    Ok(Flat::of(&parts(&inverse, operation)?))
+    Flat::of(&inverse, operation)
 }
 
 /// `inverse()` of `SymOp`: the parts of the inverse operation.
@@ -693,7 +653,7 @@ fn image_of_indices<const N: usize, T: Reversal, W: Translation<N>>(
             .map_err(Refusal::of(operation))?
             .0
     };
-    Ok(Flat::of(&integers_result(image, operation)?))
+    Flat::of(&integers_result(image, operation)?, operation)
 }
 
 /// `direction(uvw)` of `SymOp`: the indices of the image W·`[uvw]` of a lattice direction.
@@ -748,7 +708,7 @@ fn changed<const N: usize, T: Reversal, W: Translation<N>>(
     let op = given.typed::<N, T, W>("the operation", operation)?;
     let change = change_given::<N>(linear, shift, operation)?;
     let transformed = W::transformed(&op, &change).map_err(Refusal::of(operation))?;
-    Ok(Flat::of(&parts(&transformed, operation)?))
+    Flat::of(&transformed, operation)
 }
 
 /// `transformed(change)` of `SymOp`: the parts of the operation in the coordinates of the change

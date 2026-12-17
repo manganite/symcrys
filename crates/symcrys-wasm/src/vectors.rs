@@ -77,8 +77,8 @@ impl<const N: usize> Image<N> {
     /// the numbers.
     pub(crate) fn flat(&self, operation: &'static str) -> Result<Vec<f64>, Refusal> {
         Ok(match self {
-            Self::Exact(v) => Flat::of(&rationals_result(*v.components(), operation)?),
-            Self::Float(v) => Flat::of(v.components().as_slice()),
+            Self::Exact(v) => Flat::of(&rationals_result(*v.components(), operation)?, operation)?,
+            Self::Float(v) => Flat::of(v.components().as_slice(), operation)?,
         })
     }
 }

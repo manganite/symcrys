@@ -18,7 +18,7 @@ use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
 
 use crate::affine::AffineDescriptionParts;
-use crate::analyses::{IdentifiedParts, SiteParts, entries, indices_result, is_face};
+use crate::analyses::{IdentifiedParts, entries, indices_result, is_face};
 use crate::arrays::{array, integers};
 use crate::boundary::{Refusal, index_of, number};
 use crate::flat::Flat;
@@ -138,20 +138,19 @@ fn site_of<const N: usize>(
     options_tolerance: &JsValue,
     operation: &'static str,
 ) -> Result<Vec<f64>, Refusal> {
-    let parts = match point::<N>(kind, x, options_tolerance, operation)? {
-        (Fixed::Exact(v), _) => SiteParts::of(
+    match point::<N>(kind, x, options_tolerance, operation)? {
+        (Fixed::Exact(v), _) => Flat::of(
             &group.site_symmetry(v).map_err(Refusal::of(operation))?,
             operation,
-        )?,
-        (Fixed::Float(v), t) => SiteParts::of(
+        ),
+        (Fixed::Float(v), t) => Flat::of(
             &group
                 .site_symmetry_with(v, points_tolerance(t, operation)?)
                 .map_err(Refusal::of(operation))?,
             operation,
-        )?,
+        ),
         (Fixed::Indices(_), _) => unreachable!("a point is no indices"),
-    };
-    Ok(Flat::of(&parts))
+    }
 }
 
 /// `orbit(point, { tolerance })` of a group.
@@ -227,7 +226,7 @@ impl HeldAffineGroup {
                 .iter()
                 .map(|d| AffineDescriptionParts::of(d, OPERATION))
                 .collect::<Result<Vec<_>, _>>()?;
-            Flat::of(&parts)
+            Flat::of(&parts, OPERATION)?
         }))
     }
 
@@ -257,7 +256,7 @@ impl HeldAffineGroup {
                 OPERATION,
             )?,
         };
-        Ok(Flat::of(&parts))
+        Ok(Flat::of(&parts, OPERATION)?)
     }
 
     /// `spaceGroup()`: the group of the catalogue with the lattice of full rank, of the line or
@@ -288,7 +287,7 @@ impl HeldAffineGroup {
                 .into());
             }
         };
-        Ok(Flat::of(&parts))
+        Ok(Flat::of(&parts, OPERATION)?)
     }
 
     /// `siteSymmetry(point, { tolerance })`: the site symmetry of an exact point or of a point
@@ -431,16 +430,16 @@ fn direction_of<const N: usize>(
         operation,
     )?;
     match (face, site) {
-        (true, true) => Ok(Flat::of(&SiteParts::of(
+        (true, true) => Flat::of(
             &map.site_symmetry(Hkl(indices))
                 .map_err(Refusal::of(operation))?,
             operation,
-        )?)),
-        (false, true) => Ok(Flat::of(&SiteParts::of(
+        ),
+        (false, true) => Flat::of(
             &map.site_symmetry(Uvw(indices))
                 .map_err(Refusal::of(operation))?,
             operation,
-        )?)),
+        ),
         (true, false) => entries(
             &map.orbit(Hkl(indices)).map_err(Refusal::of(operation))?,
             operation,
@@ -513,10 +512,10 @@ impl HeldPointGroupMap {
     #[wasm_bindgen]
     pub fn correspondence(&self) -> Result<Vec<f64>, JsValue> {
         const OPERATION: &str = "PointGroupMap.correspondence";
-        Ok(with_map!(&self.map, |m, _N| Flat::of(&indices_result(
-            m.correspondence(),
+        Ok(with_map!(&self.map, |m, _N| Flat::of(
+            &indices_result(m.correspondence(), OPERATION)?,
             OPERATION
-        )?)))
+        )?))
     }
 
     /// `coset(index)`: the operations of the group with the linear part `index`; none for an
@@ -537,10 +536,10 @@ impl HeldPointGroupMap {
             "the index",
             OPERATION,
         )?;
-        Ok(with_map!(&self.map, |m, _N| Flat::of(&indices_result(
-            &m.coset(i).collect::<Vec<_>>(),
+        Ok(with_map!(&self.map, |m, _N| Flat::of(
+            &indices_result(&m.coset(i).collect::<Vec<_>>(), OPERATION)?,
             OPERATION
-        )?)))
+        )?))
     }
 
     /// `equals(other)`: the crate's equality; maps of different dimensions are never equal.

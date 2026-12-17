@@ -3,11 +3,11 @@
 //! positions", "Symmetry elements and asymmetric units", "Crystal forms and indices"): the
 //! descriptions of the operations, the symmetry directions, the site symmetry and the orbit of a
 //! lattice direction or a face, the point group of a site symmetry, and the crystal forms. Each
-//! result passes the boundary as the plain data of its fields; a value of the layer that the crate
+//! result passes the boundary as flat data (`crate::flat`); a value of the layer that the crate
 //! made of public fields (`OperationDescription`, `SiteSymmetry`) passes them back, and the crate
 //! reads them again. Every answer is the crate's.
 
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use symcrys::crystal_classes::CrystalClass;
 use symcrys::line_point_groups::LinePointGroup;
 use symcrys::plane_point_groups::PlanePointGroup;
@@ -19,16 +19,15 @@ use symcrys::{
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
 
-use crate::arrays::{Item, array, dimension, integers, integers_result, rationals_result, rows};
+use crate::arrays::{Item, array, dimension, integers, integers_result, rows};
 use crate::boundary::{
     Refusal, count_result, index_of, integer, number, serde_reason, text, type_of,
 };
 use crate::change::ChangeParts;
-use crate::conversion::Parts;
 use crate::flat::{Encode, Flat, encode_fields};
 use crate::indices::SymbolicParts;
 use crate::names::{Member, Named, named};
-use crate::operations::{self, Given, OperationParts, Reversal, Translation};
+use crate::operations::{self, Given, Translation};
 use crate::settings::{by_point_setting, setting_of};
 
 named!(OperationKind {
@@ -40,58 +39,6 @@ named!(OperationKind {
 });
 named!(Sense { Plus, Minus });
 
-#[wasm_bindgen(typescript_custom_section)]
-const ANALYSIS_PARTS: &str = r"
-/** The fields of a description of an operation, its axis by its indices, and its dimension. */
-export interface DescriptionParts {
-  kind: string;
-  n: number;
-  axis?: number[];
-  sense?: string;
-  hasTimeReversal: boolean;
-  dimension: number;
-}
-/** The elements along a symmetry direction: the direction by its indices; the rotations in
- * space only. */
-export interface ElementsParts {
-  direction: number[];
-  hasMirror: boolean;
-  rotation?: number;
-  rotoinversion?: number;
-}
-/** A position of the symmetry directions of a setting. */
-export interface PositionParts { position: number; symbol?: string; directions: ElementsParts[] }
-/** The fields of a site symmetry, the site by its indices or its coordinates. */
-export interface SiteParts {
-  site: number[] | RationalParts[];
-  operations: number[];
-  group: OperationParts[];
-  translations: number[][];
-  multiplicity: number;
-  isGeneral: boolean;
-}
-/** An entry of an orbit, the image by its indices or its coordinates. */
-export interface EntryParts { image: number[] | RationalParts[]; operations: number[] }
-/** A point group identified: its family, its key by its ordinal, the index of its setting where
- * it has one, the change and the correspondence. */
-export interface IdentifiedParts {
-  family: string;
-  key: number;
-  setting?: number;
-  change: ChangeParts;
-  correspondence: number[];
-}
-/** The fields of a crystal form, its kind by the name of its variant. */
-export interface FormParts3 {
-  letter: string;
-  multiplicity: number;
-  siteSymmetrySymbol: string;
-  isBasic: boolean;
-  formType: string;
-  millerIndices: SymbolicParts;
-}
-";
-
 /// The indices of a list of 0-based indices of the crate, a result of `operation`.
 pub(crate) fn indices_result(
     values: &[usize],
@@ -100,15 +47,11 @@ pub(crate) fn indices_result(
     values.iter().map(|&i| count_result(i, operation)).collect()
 }
 
-/// [`OperationDescription`] at the boundary (`DescriptionParts`).
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
+/// [`OperationDescription`] as the fields of a flat result, in their order.
 pub(crate) struct DescriptionParts {
     kind: Member<OperationKind>,
     n: f64,
-    #[serde(skip_serializing_if = "Option::is_none")]
     axis: Option<Vec<f64>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     sense: Option<Member<Sense>>,
     has_time_reversal: bool,
     dimension: f64,
@@ -244,7 +187,7 @@ fn description_read<const N: usize>(
     operation: &'static str,
 ) -> Result<Vec<f64>, Refusal> {
     let d: OperationDescription<N> = text.parse().map_err(Refusal::of(operation))?;
-    Ok(Flat::of(&DescriptionParts::of(&d, operation)?))
+    Flat::of(&DescriptionParts::of(&d, operation)?, operation)
 }
 
 /// `OperationDescription.parse(text, dimension)`: the fields of the description the crate reads
@@ -274,10 +217,10 @@ fn description_made<const N: usize>(
     given: GivenDescription,
     operation: &'static str,
 ) -> Result<Vec<f64>, Refusal> {
-    Ok(Flat::of(&DescriptionParts::of(
-        &given.typed::<N>(operation)?,
+    Flat::of(
+        &DescriptionParts::of(&given.typed::<N>(operation)?, operation)?,
         operation,
-    )?))
+    )
 }
 
 /// `OperationDescription.fromJSON(json)`: the fields of the description of the JSON form, made by
@@ -377,7 +320,7 @@ fn descriptions<const N: usize>(
         .iter()
         .map(|d| DescriptionParts::of(d, operation))
         .collect::<Result<Vec<_>, _>>()?;
-    Ok(Flat::of(&parts))
+    Flat::of(&parts, operation)
 }
 
 /// `describeOperations()` of `Setting`: the descriptions of the operations of a point group, in
@@ -423,15 +366,11 @@ impl Rotations for DirectionElements<1> {
     }
 }
 
-/// [`DirectionElements`] at the boundary (`ElementsParts`).
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
+/// [`DirectionElements`] as the fields of a flat result, in their order.
 struct ElementsParts {
     direction: Vec<f64>,
     has_mirror: bool,
-    #[serde(skip_serializing_if = "Option::is_none")]
     rotation: Option<f64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     rotoinversion: Option<f64>,
 }
 
@@ -442,11 +381,9 @@ encode_fields!(ElementsParts {
     rotoinversion
 });
 
-/// [`SymmetryPosition`] at the boundary (`PositionParts`).
-#[derive(Serialize)]
+/// [`SymmetryPosition`] as the fields of a flat result, in their order.
 struct PositionParts {
     position: f64,
-    #[serde(skip_serializing_if = "Option::is_none")]
     symbol: Option<String>,
     directions: Vec<ElementsParts>,
 }
@@ -487,7 +424,7 @@ where
             })
         })
         .collect::<Result<Vec<_>, Refusal>>()?;
-    Ok(Flat::of(&parts))
+    Flat::of(&parts, operation)
 }
 
 /// `symmetryDirections()` of `Setting`: the positions of the symmetry directions of a point
@@ -509,130 +446,38 @@ pub fn setting_symmetry_directions(
     })
 }
 
-/// A site or an image at the boundary: the indices of a lattice direction or a face and the
-/// coordinates of a point in floating point as numbers, those of an exact point as the parts of
-/// their rationals.
-#[derive(Serialize)]
-#[serde(untagged)]
-pub(crate) enum SiteValue {
-    /// Indices, or coordinates in floating point.
-    Numbers(Vec<f64>),
-    /// Exact coordinates.
-    Rationals(Vec<Parts>),
-}
-
-impl Encode for SiteValue {
+/// A site symmetry as a result: the site, the indices of the operations that fix it, the
+/// site-symmetry group, the lattice translations, the multiplicity and whether it is general.
+impl<X, O> Encode for SiteSymmetry<X, O>
+where
+    X: Site + Encode,
+    X::Translation: Encode,
+    O: Encode,
+{
     fn encode(&self, out: &mut Flat) {
-        match self {
-            Self::Numbers(v) => v.encode(out),
-            Self::Rationals(v) => v.encode(out),
-        }
+        self.site.encode(out);
+        self.operations.encode(out);
+        self.group.encode(out);
+        self.translations.encode(out);
+        self.multiplicity.encode(out);
+        self.is_general.encode(out);
     }
 }
 
-/// A kind of site of the crate as the boundary gives it.
-pub(crate) trait Value {
-    /// The value at the boundary, a result of `operation`.
-    fn value(&self, operation: &'static str) -> Result<SiteValue, Refusal>;
-}
-
-impl<const N: usize> Value for Uvw<N> {
-    fn value(&self, operation: &'static str) -> Result<SiteValue, Refusal> {
-        integers_result(self.0, operation).map(SiteValue::Numbers)
+/// An entry of an orbit as a result: the image and the indices of the operations.
+impl<X: Encode> Encode for OrbitEntry<X> {
+    fn encode(&self, out: &mut Flat) {
+        self.image.encode(out);
+        self.operations.encode(out);
     }
 }
-
-impl<const N: usize> Value for Hkl<N> {
-    fn value(&self, operation: &'static str) -> Result<SiteValue, Refusal> {
-        integers_result(self.0, operation).map(SiteValue::Numbers)
-    }
-}
-
-impl<const N: usize> Value for Vector<Rational, N> {
-    fn value(&self, operation: &'static str) -> Result<SiteValue, Refusal> {
-        rationals_result(*self.components(), operation).map(SiteValue::Rationals)
-    }
-}
-
-impl<const N: usize> Value for Vector<f64, N> {
-    fn value(&self, _: &'static str) -> Result<SiteValue, Refusal> {
-        Ok(SiteValue::Numbers(self.components().to_vec()))
-    }
-}
-
-/// [`SiteSymmetry`] at the boundary (`SiteParts`).
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct SiteParts {
-    site: SiteValue,
-    operations: Vec<f64>,
-    group: Vec<OperationParts>,
-    translations: Vec<Vec<f64>>,
-    multiplicity: f64,
-    is_general: bool,
-}
-
-encode_fields!(SiteParts {
-    site,
-    operations,
-    group,
-    translations,
-    multiplicity,
-    is_general
-});
-
-impl SiteParts {
-    /// The parts of `s`, a result of `operation`.
-    pub(crate) fn of<X, const N: usize, T: Reversal, W: Translation<N>>(
-        s: &SiteSymmetry<X, SymOp<N, T, W>>,
-        operation: &'static str,
-    ) -> Result<Self, Refusal>
-    where
-        X: Site<Translation = Vector<i64, N>> + Value,
-    {
-        Ok(Self {
-            site: s.site.value(operation)?,
-            operations: indices_result(&s.operations, operation)?,
-            group: s
-                .group
-                .iter()
-                .map(|op| operations::parts(op, operation))
-                .collect::<Result<_, _>>()?,
-            translations: s
-                .translations
-                .iter()
-                .map(|t| integers_result(*t.components(), operation))
-                .collect::<Result<_, _>>()?,
-            multiplicity: count_result(s.multiplicity, operation)?,
-            is_general: s.is_general,
-        })
-    }
-}
-
-/// [`OrbitEntry`] at the boundary (`EntryParts`).
-#[derive(Serialize)]
-struct EntryParts {
-    image: SiteValue,
-    operations: Vec<f64>,
-}
-
-encode_fields!(EntryParts { image, operations });
 
 /// The entries of an orbit, a result of `operation`.
-pub(crate) fn entries<X: Value>(
+pub(crate) fn entries<X: Encode>(
     orbit: &[OrbitEntry<X>],
     operation: &'static str,
 ) -> Result<Vec<f64>, Refusal> {
-    let parts = orbit
-        .iter()
-        .map(|e| {
-            Ok(EntryParts {
-                image: e.image.value(operation)?,
-                operations: indices_result(&e.operations, operation)?,
-            })
-        })
-        .collect::<Result<Vec<_>, Refusal>>()?;
-    Ok(Flat::of(&parts))
+    Flat::of(orbit, operation)
 }
 
 /// Whether the site a caller passes is a face (`hkl`) or a lattice direction (`uvw`).
@@ -669,22 +514,17 @@ pub fn setting_site_symmetry(
             "the indices of the site",
             OPERATION,
         )?;
-        let parts = if face {
-            SiteParts::of(
-                &setting
-                    .site_symmetry(Hkl(indices))
-                    .map_err(Refusal::of(OPERATION))?,
-                OPERATION,
-            )?
+        if face {
+            let site = setting
+                .site_symmetry(Hkl(indices))
+                .map_err(Refusal::of(OPERATION))?;
+            Ok(Flat::of(&site, OPERATION)?)
         } else {
-            SiteParts::of(
-                &setting
-                    .site_symmetry(Uvw(indices))
-                    .map_err(Refusal::of(OPERATION))?,
-                OPERATION,
-            )?
-        };
-        Ok(Flat::of(&parts))
+            let site = setting
+                .site_symmetry(Uvw(indices))
+                .map_err(Refusal::of(OPERATION))?;
+            Ok(Flat::of(&site, OPERATION)?)
+        }
     })
 }
 
@@ -725,12 +565,10 @@ pub fn setting_orbit(
     })
 }
 
-/// [`Identified`] at the boundary (`IdentifiedParts`).
-#[derive(Serialize)]
+/// [`Identified`] as the fields of a flat result, in their order.
 pub(crate) struct IdentifiedParts {
     family: &'static str,
     key: f64,
-    #[serde(skip_serializing_if = "Option::is_none")]
     setting: Option<f64>,
     change: ChangeParts,
     correspondence: Vec<f64>,
@@ -997,7 +835,7 @@ pub fn site_symmetry_point_group(
             OPERATION
         ),
     };
-    Ok(Flat::of(&parts))
+    Ok(Flat::of(&parts, OPERATION)?)
 }
 
 /// The kinds of crystal form of the dimension `N`, by the names of their variants.
@@ -1012,9 +850,7 @@ impl<T: Named> FormTypeName for T {
     }
 }
 
-/// [`CrystalForm`] at the boundary (`FormParts3`).
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
+/// [`CrystalForm`] as the fields of a flat result, in their order.
 struct FormParts {
     letter: String,
     multiplicity: f64,
@@ -1055,7 +891,7 @@ where
             })
         })
         .collect::<Result<Vec<_>, Refusal>>()?;
-    Ok(Flat::of(&parts))
+    Flat::of(&parts, operation)
 }
 
 /// `crystalForms()` of `Setting`: the crystal forms of a crystal class, a plane point group or a

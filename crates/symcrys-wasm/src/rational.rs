@@ -29,7 +29,7 @@ fn read(
 
 /// The parts of `r`, a result of `operation`.
 fn result(r: Rational, operation: &'static str) -> Result<Vec<f64>, JsValue> {
-    Ok(Flat::of(&parts(r, operation)?))
+    Ok(Flat::of(&parts(r, operation)?, operation)?)
 }
 
 /// `new Rational(numerator, denominator)`: the fraction in lowest terms.

@@ -1,10 +1,10 @@
 //! The symmetry elements and the asymmetric units of the settings for the classes of the layer in
 //! TypeScript (`crates/MAPPING.md`, "Symmetry elements and asymmetric units"): the elements of a
-//! setting and those that meet a box, and the asymmetric unit of a group with translations, as the
-//! plain data of their fields. An element that an instance passes back (`dimension()`) is read as
+//! setting and those that meet a box, and the asymmetric unit of a group with translations, as flat
+//! data (`crate::flat`). An element that an instance passes back (`dimension()`) is read as
 //! the crate's struct again; every answer is the crate's.
 
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use symcrys::{AsymmetricUnit, Rational, SymmetryElement, SymmetryElementKind, Uvw, Vector};
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
@@ -34,45 +34,13 @@ compare_function!(
     "SymmetryElementKind.compare"
 );
 
-#[wasm_bindgen(typescript_custom_section)]
-const ELEMENT_PARTS: &str = r"
-/** The fields of a symmetry element, its location as the parts of `Coordinates`, its axis by its
- * indices. */
-export interface ElementParts {
-  kind: string;
-  n: number;
-  location: CoordinatesParts;
-  axis?: number[];
-  intrinsicTranslation?: RationalParts[];
-  inversionPoint?: RationalParts[];
-  hasTimeReversal: boolean;
-}
-/** An inequality of an asymmetric unit. */
-export interface InequalityParts { coefficients: number[]; bound: number }
-/** A facet of an asymmetric unit. */
-export interface FacetParts { inequality: number; vertices: number[] }
-/** The data of an asymmetric unit, its edges in the plane only. */
-export interface UnitParts {
-  inequalities: InequalityParts[];
-  vertices: RationalParts[][];
-  facets: FacetParts[];
-  directions: number[][];
-  edges?: number[];
-}
-";
-
-/// [`SymmetryElement`] at the boundary (`ElementParts`).
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
+/// [`SymmetryElement`] as the fields of a flat result, in their order.
 struct ElementParts {
     kind: Member<SymmetryElementKind>,
     n: f64,
     location: CoordinatesParts,
-    #[serde(skip_serializing_if = "Option::is_none")]
     axis: Option<Vec<f64>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     intrinsic_translation: Option<Vec<Parts>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     inversion_point: Option<Vec<Parts>>,
     has_time_reversal: bool,
 }
@@ -113,7 +81,7 @@ fn elements<const N: usize>(
             })
         })
         .collect::<Result<Vec<_>, Refusal>>()?;
-    Ok(Flat::of(&parts))
+    Flat::of(&parts, operation)
 }
 
 /// `symmetryElements()` of `Setting`: the symmetry elements of the setting.
@@ -287,8 +255,7 @@ pub fn symmetry_element_dimension(
     )?)
 }
 
-/// An inequality of an asymmetric unit at the boundary (`InequalityParts`).
-#[derive(Serialize)]
+/// An inequality of an asymmetric unit as the fields of a flat result, in their order.
 struct InequalityParts {
     coefficients: Vec<f64>,
     bound: f64,
@@ -299,8 +266,7 @@ encode_fields!(InequalityParts {
     bound
 });
 
-/// A facet of an asymmetric unit at the boundary (`FacetParts`).
-#[derive(Serialize)]
+/// A facet of an asymmetric unit as the fields of a flat result, in their order.
 struct FacetParts {
     inequality: f64,
     vertices: Vec<f64>,
@@ -311,14 +277,12 @@ encode_fields!(FacetParts {
     vertices
 });
 
-/// [`AsymmetricUnit`] at the boundary (`UnitParts`).
-#[derive(Serialize)]
+/// [`AsymmetricUnit`] as the fields of a flat result, in their order.
 struct UnitParts {
     inequalities: Vec<InequalityParts>,
     vertices: Vec<Vec<Parts>>,
     facets: Vec<FacetParts>,
     directions: Vec<Vec<f64>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     edges: Option<Vec<f64>>,
 }
 
@@ -410,6 +374,6 @@ pub fn setting_asymmetric_unit(
     by_affine_setting!(family, "asymmetricUnit", |K, N, OPERATION| {
         let setting = setting_of!(K, key, index, OPERATION);
         let unit: &AsymmetricUnit<N> = setting.asymmetric_unit();
-        Ok(Flat::of(&UnitParts::of(unit, OPERATION)?))
+        Ok(Flat::of(&UnitParts::of(unit, OPERATION)?, OPERATION)?)
     })
 }

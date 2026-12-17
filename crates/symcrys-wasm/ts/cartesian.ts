@@ -240,7 +240,7 @@ export class CartesianOp {
   }
 }
 
-/** The description of the parts the crate gave (`CartesianDescriptionParts`), frozen. */
+/** The description of a Cartesian operation that the crate wrote next, frozen. */
 function readCartesianDescription(r: Flat): CartesianOperationDescription {
   const kind = r.text() as OperationKind;
   const n = r.number();
@@ -364,7 +364,7 @@ export class OrthogonalMatrix {
    * ```
    */
   matrix(): readonly (readonly number[])[] {
-    return Flat.read(this.#held.matrix(), (r) => r.rows());
+    return Flat.read(call(() => this.#held.matrix()), (r) => r.rows());
   }
 
   /**
@@ -527,7 +527,7 @@ export class CartesianGroup {
    * ```
    */
   operations(): CartesianOp[] {
-    return cartesianOperationsOf(this.#held.operations());
+    return cartesianOperationsOf(call(() => this.#held.operations()));
   }
 
   /**
@@ -543,7 +543,7 @@ export class CartesianGroup {
    * ```
    */
   exactOperations(): CartesianOp[] {
-    return cartesianOperationsOf(this.#held.exact_operations());
+    return cartesianOperationsOf(call(() => this.#held.exact_operations()));
   }
 
   /**

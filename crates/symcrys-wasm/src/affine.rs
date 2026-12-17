@@ -1,10 +1,10 @@
 //! The descriptions of the operations of the groups with translations for the classes of the
 //! layer in TypeScript (`crates/MAPPING.md`, "Descriptions of operations"): the description of an
 //! affine operation (`SymOp::describe`) and of the operations of a setting of a group with
-//! translations, as the plain data of their fields. A description that an instance passes back
+//! translations, as flat data (`crate::flat`). A description that an instance passes back
 //! (`lineDirection()`) is read as the crate's struct again; every answer is the crate's.
 
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use symcrys::{AffineOperationDescription, AffineOperationKind, NonMagnetic, Rational, Vector};
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
@@ -30,33 +30,13 @@ named!(AffineOperationKind {
     GlideReflection
 });
 
-#[wasm_bindgen(typescript_custom_section)]
-const AFFINE_PARTS: &str = r"
-/** The fields of a description of an affine operation, its linear part as the parts of a
- * description of a point operation. */
-export interface AffineDescriptionParts {
-  kind: string;
-  linear: DescriptionParts;
-  translation?: RationalParts[];
-  location?: CoordinatesParts;
-  intrinsicTranslation?: RationalParts[];
-  inversionPoint?: RationalParts[];
-}
-";
-
-/// [`AffineOperationDescription`] at the boundary (`AffineDescriptionParts`).
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
+/// [`AffineOperationDescription`] as the fields of a flat result, in their order.
 pub(crate) struct AffineDescriptionParts {
     kind: Member<AffineOperationKind>,
     linear: DescriptionParts,
-    #[serde(skip_serializing_if = "Option::is_none")]
     translation: Option<Vec<Parts>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     location: Option<CoordinatesParts>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     intrinsic_translation: Option<Vec<Parts>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     inversion_point: Option<Vec<Parts>>,
 }
 
@@ -112,7 +92,7 @@ pub fn setting_describe_affine_operations(
             .iter()
             .map(|d| AffineDescriptionParts::of(d, OPERATION))
             .collect::<Result<Vec<_>, _>>()?;
-        Ok(Flat::of(&parts))
+        Ok(Flat::of(&parts, OPERATION)?)
     })
 }
 
@@ -120,7 +100,7 @@ pub fn setting_describe_affine_operations(
 fn described<const N: usize>(given: Given, operation: &'static str) -> Result<Vec<f64>, Refusal> {
     let op = given.typed::<N, NonMagnetic, Vector<Rational, N>>("the operation", operation)?;
     let d = op.describe().map_err(Refusal::of(operation))?;
-    Ok(Flat::of(&AffineDescriptionParts::of(&d, operation)?))
+    Flat::of(&AffineDescriptionParts::of(&d, operation)?, operation)
 }
 
 /// `describe()` of `SymOp`: the description of an affine operation without time reversal, as ITA
@@ -233,7 +213,7 @@ fn line_direction<const N: usize>(
         .line_direction()
         .map(|u| integers_result(u.0, operation))
         .transpose()?;
-    Ok(Flat::of(&direction))
+    Flat::of(&direction, operation)
 }
 
 /// `lineDirection()` of `AffineOperationDescription`: the indices of the direction of the line of

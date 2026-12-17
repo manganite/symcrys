@@ -7,7 +7,6 @@
 use std::fmt::Display;
 use std::str::FromStr;
 
-use serde::Serialize;
 use symcrys::{Coordinates, Error, Hkil, Hkl, IndexForm, Rational, SymbolicIndices, Uvtw, Uvw};
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
@@ -18,7 +17,7 @@ use crate::arrays::{
 };
 use crate::boundary::{Refusal, index_of, integer, number, order, text};
 use crate::conversion::Parts;
-use crate::flat::{Flat, encode_fields};
+use crate::flat::{Encode, Flat, encode_fields};
 
 /// The indices of a direction or a face of the crate, in the dimension `N`.
 trait Indices<const N: usize>: Copy + Ord + Display + FromStr<Err = Error> {
@@ -59,7 +58,7 @@ fn indices_result<I: Indices<N>, const N: usize>(
     value: I,
     operation: &'static str,
 ) -> Result<Vec<f64>, Refusal> {
-    Ok(Flat::of(&integers_result(value.indices(), operation)?))
+    Flat::of(&integers_result(value.indices(), operation)?, operation)
 }
 
 /// The value of the indices `v`, the argument `name` of `operation`.
@@ -304,7 +303,10 @@ pub fn hkl_to_hkil(
     let hkil = Hkl(of_space(indices, "the indices", OPERATION)?)
         .to_hkil()
         .map_err(Refusal::of(OPERATION))?;
-    Ok(Flat::of(&integers_result(hkil.indices(), OPERATION)?))
+    Ok(Flat::of(
+        &integers_result(hkil.indices(), OPERATION)?,
+        OPERATION,
+    )?)
 }
 
 /// `zoneAxis(other)` of `Hkl`: the zone axis of two planes, `undefined` for parallel planes.
@@ -324,7 +326,8 @@ pub fn hkl_zone_axis(
     let axis = this.zone_axis(other).map_err(Refusal::of(OPERATION))?;
     Ok(Flat::of(
         &axis.map(|a| integers_result(a.0, OPERATION)).transpose()?,
-    ))
+        OPERATION,
+    )?)
 }
 
 /// `toUvtw()` of `Uvw`: the direction `[uvw]` of hexagonal axes as `[uvtw]`, reduced.
@@ -341,7 +344,10 @@ pub fn uvw_to_uvtw(
     let uvtw = Uvw(of_space(indices, "the indices", OPERATION)?)
         .to_uvtw()
         .map_err(Refusal::of(OPERATION))?;
-    Ok(Flat::of(&integers_result(uvtw.indices(), OPERATION)?))
+    Ok(Flat::of(
+        &integers_result(uvtw.indices(), OPERATION)?,
+        OPERATION,
+    )?)
 }
 
 /// The four Miller–Bravais indices a caller passes, separately or as an array.
@@ -389,7 +395,10 @@ macro_rules! four_index_functions {
             const OPERATION: &str = $class;
             let value = $t::new(four([first, second, third, fourth], OPERATION)?)
                 .map_err(Refusal::of(OPERATION))?;
-            Ok(Flat::of(&integers_result(value.indices(), OPERATION)?))
+            Ok(Flat::of(
+                &integers_result(value.indices(), OPERATION)?,
+                OPERATION,
+            )?)
         }
 
         #[doc = concat!("`", $class, ".fromJSON(json)`: the four indices of the JSON form.")]
@@ -404,7 +413,10 @@ macro_rules! four_index_functions {
             const OPERATION: &str = concat!($class, ".fromJSON");
             let value = $t::new(four_of(indices, "the indices", OPERATION)?)
                 .map_err(Refusal::of(OPERATION))?;
-            Ok(Flat::of(&integers_result(value.indices(), OPERATION)?))
+            Ok(Flat::of(
+                &integers_result(value.indices(), OPERATION)?,
+                OPERATION,
+            )?)
         }
 
         #[doc = concat!("`", $class, ".parse(text)`: the value the crate reads.")]
@@ -420,7 +432,10 @@ macro_rules! four_index_functions {
             let value: $t = text(input, "the text", OPERATION)?
                 .parse()
                 .map_err(Refusal::of(OPERATION))?;
-            Ok(Flat::of(&integers_result(value.indices(), OPERATION)?))
+            Ok(Flat::of(
+                &integers_result(value.indices(), OPERATION)?,
+                OPERATION,
+            )?)
         }
 
         #[doc = concat!("`toString()` of `", $class, "`: the crate's text.")]
@@ -507,7 +522,10 @@ pub fn hkil_to_hkl(
     const OPERATION: &str = "Hkil.toHkl";
     let hkil =
         Hkil::new(four_of(indices, "the indices", OPERATION)?).map_err(Refusal::of(OPERATION))?;
-    Ok(Flat::of(&integers_result(hkil.to_hkl().0, OPERATION)?))
+    Ok(Flat::of(
+        &integers_result(hkil.to_hkl().0, OPERATION)?,
+        OPERATION,
+    )?)
 }
 
 /// `toUvw()` of `Uvtw`: the direction as `[uvw]`, reduced.
@@ -523,21 +541,10 @@ pub fn uvtw_to_uvw(
     let uvtw =
         Uvtw::new(four_of(indices, "the indices", OPERATION)?).map_err(Refusal::of(OPERATION))?;
     let uvw = uvtw.to_uvw().map_err(Refusal::of(OPERATION))?;
-    Ok(Flat::of(&integers_result(uvw.0, OPERATION)?))
+    Ok(Flat::of(&integers_result(uvw.0, OPERATION)?, OPERATION)?)
 }
 
-#[wasm_bindgen(typescript_custom_section)]
-const FORM_PARTS: &str = r"
-/** The coefficients of h, k and l and the constant of a symbolic Miller index. */
-export interface FormParts { h: number; k: number; l: number; constant: number }
-/** The text of symbolic Miller indices as the crate writes it, and their dimension. */
-export interface SymbolicParts { text: string; dimension: number }
-/** The linear part and the constant terms of coordinates. */
-export interface CoordinatesParts { linear: number[][]; constant: RationalParts[] }
-";
-
-/// The coefficients of an [`IndexForm`] as JavaScript reads them (`FormParts`).
-#[derive(Serialize)]
+/// The coefficients of an [`IndexForm`] as the fields of a flat result, in their order.
 struct FormParts {
     h: f64,
     k: f64,
@@ -586,9 +593,9 @@ fn form_of(value: &JsValue, name: &str, operation: &'static str) -> Result<Index
     IndexForm::new(h, k, l, constant).map_err(Refusal::of(operation))
 }
 
-/// The coefficients of a form, a result of `operation`, as JavaScript reads them.
+/// The coefficients of a form, a flat result of `operation`.
 fn form_result(form: &IndexForm, operation: &'static str) -> Result<Vec<f64>, Refusal> {
-    Ok(Flat::of(&FormParts::of(form, operation)?))
+    Flat::of(&FormParts::of(form, operation)?, operation)
 }
 
 /// `new IndexForm(h, k, l, constant)`: the form h·H + k·K + l·L + constant.
@@ -715,9 +722,7 @@ pub fn index_form_value(
     )?)
 }
 
-/// The text and the dimension of symbolic Miller indices as JavaScript reads them
-/// (`SymbolicParts`).
-#[derive(Serialize)]
+/// The text and the dimension of symbolic Miller indices as the fields of a flat result.
 pub(crate) struct SymbolicParts {
     text: String,
     dimension: f64,
@@ -749,7 +754,7 @@ fn symbolic<const N: usize>(
 /// `SymbolicIndices.parse(text, dimension)` and `fromJSON`.
 fn symbolic_made<const N: usize>(text: &str, operation: &'static str) -> Result<Vec<f64>, Refusal> {
     let indices = symbolic::<N>(text, operation)?;
-    Ok(Flat::of(&SymbolicParts::of(&indices)))
+    Flat::of(&SymbolicParts::of(&indices), operation)
 }
 
 /// The text and the dimension of symbolic indices that a caller or an instance passes.
@@ -842,7 +847,7 @@ fn symbolic_forms<const N: usize>(
         .iter()
         .map(|f| FormParts::of(f, operation))
         .collect::<Result<Vec<_>, _>>()?;
-    Ok(Flat::of(&forms))
+    Flat::of(&forms, operation)
 }
 
 /// `forms()` of `SymbolicIndices`: the forms of h, k, l.
@@ -897,9 +902,10 @@ fn symbolic_i_form<const N: usize>(
 ) -> Result<Vec<f64>, Refusal> {
     let indices = symbolic::<N>(text, operation)?;
     let form = indices.i_form();
-    Ok(Flat::of(
+    Flat::of(
         &form.map(|f| FormParts::of(f, operation)).transpose()?,
-    ))
+        operation,
+    )
 }
 
 /// `iForm()` of `SymbolicIndices`: the index i of hexagonal axes, `undefined` without it.
@@ -931,7 +937,7 @@ fn symbolic_substitute<const N: usize>(
     let indices = symbolic::<N>(text, operation)?;
     let values = Hkl(array::<i64, N>(values, "the values", operation)?);
     let hkl = indices.substitute(values).map_err(Refusal::of(operation))?;
-    Ok(Flat::of(&integers_result(hkl.0, operation)?))
+    Flat::of(&integers_result(hkl.0, operation)?, operation)
 }
 
 /// `substitute(values)` of `SymbolicIndices`: the face for the values h, k, l of an `Hkl`.
@@ -994,12 +1000,18 @@ pub fn symbolic_indices_equals(
     )?)
 }
 
-/// The linear part and the constant terms of [`Coordinates`] as JavaScript reads them
-/// (`CoordinatesParts`).
-#[derive(Serialize)]
+/// The linear part and the constant terms of [`Coordinates`] as the fields of a flat result.
 pub(crate) struct CoordinatesParts {
     linear: Vec<Vec<f64>>,
     constant: Vec<Parts>,
+}
+
+/// Coordinates as a result: the rows of the linear part and the constant terms.
+impl<const N: usize> Encode for Coordinates<N> {
+    fn encode(&self, out: &mut Flat) {
+        self.linear.encode(out);
+        self.constant.encode(out);
+    }
 }
 
 encode_fields!(CoordinatesParts { linear, constant });
@@ -1026,7 +1038,7 @@ fn coordinates_result<const N: usize>(
     coordinates: &Coordinates<N>,
     operation: &'static str,
 ) -> Result<Vec<f64>, Refusal> {
-    Ok(Flat::of(&CoordinatesParts::of(coordinates, operation)?))
+    Flat::of(coordinates, operation)
 }
 
 /// The linear part and the constant terms of coordinates as a caller or an instance passes them.

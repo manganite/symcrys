@@ -6,7 +6,7 @@
 // `TypeError` before the native module is called (decision 23).
 
 import * as native from '../pkg/symcrys_wasm.js';
-import type { CellRestrictions, UniqueAxis } from './cells.js';
+import type { CellAngle, CellParameter, CellRestrictions, UniqueAxis } from './cells.js';
 import { call } from './errors.js';
 import { Flat } from './flat.js';
 import type {
@@ -53,7 +53,7 @@ import type { CartesianGroup, CartesianOp } from './cartesian.js';
 import { pointGroupMapOf } from './groups.js';
 import type { PointGroupMap } from './groups.js';
 import type { OrbitEntry, Point, Site, SiteSymmetry } from './sites.js';
-import { GIVEN, describe, frozen, given } from './values.js';
+import { GIVEN, describe, given } from './values.js';
 import type {
   CrystalFormType,
   LatticeAxes,
@@ -382,10 +382,18 @@ export class Setting<K extends CatalogueKey> {
    */
   cellRestrictions(this: Setting<PointGroupKey>): CellRestrictions {
     this.#of(POINT_FAMILIES, 'Setting.cellRestrictions');
-    return frozen(
-      call(() =>
-        native.setting_cell_restrictions(this.#family(), this.#ordinal(), this.#index),
-      ) as CellRestrictions,
+    return Flat.read(
+      call(() => native.setting_cell_restrictions(this.#family(), this.#ordinal(), this.#index)),
+      (r) => {
+        const parameters = r.frozenList((t) => t.text() as CellParameter);
+        const equal = r.frozenList((t) => t.frozenList((u) => u.text() as CellParameter));
+        const fixedAngles = r.frozenList((t) => {
+          const angle = t.text() as CellAngle;
+          return Object.freeze([angle, t.number()] as const);
+        });
+        const nonAcute = r.frozenList((t) => t.text() as CellAngle);
+        return Object.freeze({ parameters, equal, fixedAngles, nonAcute });
+      },
     );
   }
 

@@ -3,7 +3,6 @@
 //! 1-based index, which pass the boundary with each question and by which the native module asks
 //! the crate for the setting (`setting(index)` of the key); every answer is the crate's.
 
-use serde::Serialize;
 use symcrys::crystal_classes::CrystalClass;
 use symcrys::frieze_groups::FriezeGroup;
 use symcrys::line_groups::LineGroup;
@@ -14,7 +13,7 @@ use symcrys::{CellAngle, CellParameter, CellRestrictions, Matrix, Setting};
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
 
-use crate::boundary::{Refusal, count_result, text, to_js};
+use crate::boundary::{Refusal, count_result, text};
 use crate::flat::{Flat, encode_fields};
 use crate::names::{Member, Named};
 use crate::operations;
@@ -108,14 +107,7 @@ macro_rules! setting_of {
 }
 pub(crate) use setting_of;
 
-#[wasm_bindgen(typescript_custom_section)]
-const SETTING_PARTS: &str = r"
-/** A setting as its key, by its ordinal, and its 1-based index. */
-export interface SettingParts { key: number; index: number }
-";
-
-/// A setting as JavaScript reads it (`SettingParts`).
-#[derive(Serialize)]
+/// A setting as the fields of a flat result, in their order.
 pub(crate) struct SettingParts {
     key: f64,
     index: f64,
@@ -155,7 +147,7 @@ where
     Setting<K>: std::str::FromStr<Err = symcrys::Error>,
 {
     let setting: Setting<K> = text.parse().map_err(Refusal::of(operation))?;
-    Ok(Flat::of(&SettingParts::of(setting, operation)?))
+    Flat::of(&SettingParts::of(setting, operation)?, operation)
 }
 
 /// `Setting.parse(K, text)`: the key and the index of the setting the crate reads from its text.
@@ -390,10 +382,10 @@ pub fn setting_point_group(
 ) -> Result<Vec<f64>, JsValue> {
     by_affine_setting!(family, "pointGroup", |K, _N, OPERATION| {
         let setting = setting_of!(K, key, index, OPERATION);
-        Ok(Flat::of(&SettingParts::of(
-            setting.point_group(),
+        Ok(Flat::of(
+            &SettingParts::of(setting.point_group(), OPERATION)?,
             OPERATION,
-        )?))
+        )?)
     })
 }
 
@@ -418,22 +410,28 @@ pub fn setting_lattice_basis(
         family,
         "latticeBasis",
         [CrystalClass, PlanePointGroup, LinePointGroup],
-        |K, OPERATION| Ok(Flat::of(&float_rows(
-            &setting_of!(K, key, index, OPERATION).lattice_basis()
-        )))
+        |K, OPERATION| Ok(Flat::of(
+            &float_rows(&setting_of!(K, key, index, OPERATION).lattice_basis()),
+            OPERATION
+        )?)
     )
 }
 
 /// [`CellRestrictions`] at the boundary, its parameters and angles by the names of their
 /// variants (`CellRestrictions` in TypeScript).
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
 struct Restrictions {
     parameters: Vec<Member<CellParameter>>,
     equal: Vec<Vec<Member<CellParameter>>>,
     fixed_angles: Vec<(Member<CellAngle>, f64)>,
     non_acute: Vec<Member<CellAngle>>,
 }
+
+encode_fields!(Restrictions {
+    parameters,
+    equal,
+    fixed_angles,
+    non_acute
+});
 
 impl From<CellRestrictions> for Restrictions {
     fn from(r: CellRestrictions) -> Self {
@@ -460,19 +458,20 @@ impl From<CellRestrictions> for Restrictions {
 /// # Errors
 ///
 /// The refusals of the boundary for the key and the index of an instance that is none.
-#[wasm_bindgen(unchecked_return_type = "unknown")]
+#[wasm_bindgen]
 pub fn setting_cell_restrictions(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
-) -> Result<JsValue, JsValue> {
+) -> Result<Vec<f64>, JsValue> {
     by_setting!(
         family,
         "cellRestrictions",
         [CrystalClass, PlanePointGroup, LinePointGroup],
-        |K, OPERATION| Ok(to_js(&Restrictions::from(
-            setting_of!(K, key, index, OPERATION).cell_restrictions()
-        )))
+        |K, OPERATION| Ok(Flat::of(
+            &Restrictions::from(setting_of!(K, key, index, OPERATION).cell_restrictions()),
+            OPERATION
+        )?)
     )
 }
 

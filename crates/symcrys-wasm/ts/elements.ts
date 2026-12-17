@@ -92,8 +92,7 @@ function readElement(r: Flat): SymmetryElement {
   } satisfies ElementFields);
 }
 
-/** The symmetry elements of a result of the crate, a list of elements (`ElementParts[]`), so
- * that the declarations name no type of the native module. */
+/** The symmetry elements of a result of the crate, a list of elements. */
 export function elementsOf(data: Float64Array): SymmetryElement[] {
   return Flat.read(data, (r) => r.list(readElement));
 }

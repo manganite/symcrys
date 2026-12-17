@@ -3,7 +3,6 @@
 //! rule Q): a lattice holds its basis as plain values, which pass the boundary with each question
 //! and which the crate reads again as a lattice; the parameters of a cell are their numbers.
 
-use serde::Serialize;
 use symcrys::crystal_classes::{CellAngles, CellParameters};
 use symcrys::plane_point_groups::PlaneCellParameters;
 use symcrys::{Lattice, Magnetic, Metric, NonMagnetic, PointOp, TimeReversal, Tolerance};
@@ -17,18 +16,7 @@ use crate::flat::{Flat, encode_fields};
 use crate::operations::{Given, Reversal, given_list};
 use crate::vectors::{Coefficients, direct, reciprocal};
 
-#[wasm_bindgen(typescript_custom_section)]
-const PARAMETERS: &str = r"
-/** The parameters of a cell of space, edge lengths and angles in degrees. */
-export interface SpaceParameters { a: number; b: number; c: number; alpha: number; beta: number; gamma: number }
-/** The parameters of a cell of the plane, edge lengths and the angle in degrees. */
-export interface PlaneParameters { a: number; b: number; gamma: number }
-/** The angles of a cell in degrees. */
-export interface AngleParameters { alpha: number; beta: number; gamma: number }
-";
-
-/// The parameters of a cell of space as JavaScript reads them (`SpaceParameters`).
-#[derive(Serialize)]
+/// The parameters of a cell of space as the fields of a flat result, in their order.
 struct Space {
     a: f64,
     b: f64,
@@ -38,16 +26,14 @@ struct Space {
     gamma: f64,
 }
 
-/// The parameters of a cell of the plane as JavaScript reads them (`PlaneParameters`).
-#[derive(Serialize)]
+/// The parameters of a cell of the plane as the fields of a flat result, in their order.
 struct Plane {
     a: f64,
     b: f64,
     gamma: f64,
 }
 
-/// The angles of a cell as JavaScript reads them (`AngleParameters`).
-#[derive(Serialize)]
+/// The angles of a cell as the fields of a flat result, in their order.
 struct Angles {
     alpha: f64,
     beta: f64,
@@ -168,16 +154,12 @@ fn angles(values: [&JsValue; 3], operation: &'static str) -> Result<CellAngles, 
     })
 }
 
-/// The basis of a lattice as JavaScript reads it, its rows.
-fn basis_result<const N: usize>(lattice: &Lattice<N>) -> Vec<f64> {
-    Flat::of(
-        &lattice
-            .basis()
-            .rows()
-            .iter()
-            .map(|r| r.to_vec())
-            .collect::<Vec<_>>(),
-    )
+/// The basis of a lattice as a flat result of `operation`, its rows.
+fn basis_result<const N: usize>(
+    lattice: &Lattice<N>,
+    operation: &'static str,
+) -> Result<Vec<f64>, Refusal> {
+    Flat::of(lattice.basis(), operation)
 }
 
 /// `new CellParameters({ a, b, c, alpha, beta, gamma })`: the parameters, numbers.
@@ -196,7 +178,7 @@ pub fn cell_parameters_new(
 ) -> Result<Vec<f64>, JsValue> {
     let p = space([a, b, c, alpha, beta, gamma], "CellParameters")?;
     finite_space(&p, "CellParameters")?;
-    Ok(Flat::of(&Space::from(p)))
+    Ok(Flat::of(&Space::from(p), "CellParameters")?)
 }
 
 /// `CellParameters.fromJSON(json)`: the parameters of the fields of the JSON form.
@@ -215,7 +197,7 @@ pub fn cell_parameters_from_json(
 ) -> Result<Vec<f64>, JsValue> {
     let p = space([a, b, c, alpha, beta, gamma], "CellParameters.fromJSON")?;
     finite_space(&p, "CellParameters.fromJSON")?;
-    Ok(Flat::of(&Space::from(p)))
+    Ok(Flat::of(&Space::from(p), "CellParameters.fromJSON")?)
 }
 
 /// `lattice()` of `CellParameters`: the lattice of the cell in the Cartesian frame of the crate.
@@ -234,7 +216,10 @@ pub fn cell_parameters_lattice(
 ) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "CellParameters.lattice";
     let p = space([a, b, c, alpha, beta, gamma], OPERATION)?;
-    Ok(basis_result(&p.lattice().map_err(Refusal::of(OPERATION))?))
+    Ok(basis_result(
+        &p.lattice().map_err(Refusal::of(OPERATION))?,
+        OPERATION,
+    )?)
 }
 
 /// `angles()` of `CellParameters`: the angles of the cell.
@@ -252,7 +237,10 @@ pub fn cell_parameters_angles(
     #[wasm_bindgen(unchecked_param_type = "number")] gamma: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
     let p = space([a, b, c, alpha, beta, gamma], "CellParameters.angles")?;
-    Ok(Flat::of(&Angles::from(p.angles())))
+    Ok(Flat::of(
+        &Angles::from(p.angles()),
+        "CellParameters.angles",
+    )?)
 }
 
 /// `equals(other)` of `CellParameters` (`PartialEq` of the crate).
@@ -297,7 +285,7 @@ pub fn plane_cell_parameters_new(
         &[("a", p.a), ("b", p.b), ("gamma", p.gamma)],
         "PlaneCellParameters",
     )?;
-    Ok(Flat::of(&Plane::from(p)))
+    Ok(Flat::of(&Plane::from(p), "PlaneCellParameters")?)
 }
 
 /// `PlaneCellParameters.fromJSON(json)`: the parameters of the fields of the JSON form.
@@ -314,7 +302,7 @@ pub fn plane_cell_parameters_from_json(
     const OPERATION: &str = "PlaneCellParameters.fromJSON";
     let p = plane([a, b, gamma], OPERATION)?;
     finite(&[("a", p.a), ("b", p.b), ("gamma", p.gamma)], OPERATION)?;
-    Ok(Flat::of(&Plane::from(p)))
+    Ok(Flat::of(&Plane::from(p), OPERATION)?)
 }
 
 /// `lattice()` of `PlaneCellParameters`: the lattice of the cell of the plane.
@@ -331,7 +319,10 @@ pub fn plane_cell_parameters_lattice(
 ) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "PlaneCellParameters.lattice";
     let p = plane([a, b, gamma], OPERATION)?;
-    Ok(basis_result(&p.lattice().map_err(Refusal::of(OPERATION))?))
+    Ok(basis_result(
+        &p.lattice().map_err(Refusal::of(OPERATION))?,
+        OPERATION,
+    )?)
 }
 
 /// `equals(other)` of `PlaneCellParameters` (`PartialEq` of the crate).
@@ -366,7 +357,7 @@ pub fn cell_angles_new(
 ) -> Result<Vec<f64>, JsValue> {
     let p = angles([alpha, beta, gamma], "CellAngles")?;
     finite_angles(&p, "CellAngles")?;
-    Ok(Flat::of(&Angles::from(p)))
+    Ok(Flat::of(&Angles::from(p), "CellAngles")?)
 }
 
 /// `CellAngles.fromJSON(json)`: the angles of the fields of the JSON form.
@@ -382,7 +373,7 @@ pub fn cell_angles_from_json(
 ) -> Result<Vec<f64>, JsValue> {
     let p = angles([alpha, beta, gamma], "CellAngles.fromJSON")?;
     finite_angles(&p, "CellAngles.fromJSON")?;
-    Ok(Flat::of(&Angles::from(p)))
+    Ok(Flat::of(&Angles::from(p), "CellAngles.fromJSON")?)
 }
 
 /// `isCell()` of `CellAngles`: whether the angles belong to a cell.
@@ -451,7 +442,7 @@ pub(crate) fn lattice_of<const N: usize>(
 
 /// `new Lattice(basis)` and `Lattice.fromJSON(json)`.
 fn made<const N: usize>(rows: Vec<Vec<f64>>, operation: &'static str) -> Result<Vec<f64>, Refusal> {
-    Ok(basis_result(&lattice::<N>(rows, "basis", operation)?))
+    basis_result(&lattice::<N>(rows, "basis", operation)?, operation)
 }
 
 /// `new Lattice(basis)`: the lattice of the basis whose columns are the edge vectors.
@@ -500,9 +491,10 @@ fn metric<const N: usize>(
     let m = lattice::<N>(rows, "the basis", operation)?
         .metric()
         .map_err(Refusal::of(operation))?;
-    Ok(Flat::of(
+    Flat::of(
         &m.rows().iter().map(|r| r.to_vec()).collect::<Vec<_>>(),
-    ))
+        operation,
+    )
 }
 
 /// `metric()`: the metric tensor G = `AᵀA`.
@@ -532,9 +524,10 @@ fn reciprocal_basis<const N: usize>(
     let m = lattice::<N>(rows, "the basis", operation)?
         .reciprocal()
         .map_err(Refusal::of(operation))?;
-    Ok(Flat::of(
+    Flat::of(
         &m.rows().iter().map(|r| r.to_vec()).collect::<Vec<_>>(),
-    ))
+        operation,
+    )
 }
 
 /// `reciprocal()`: the reciprocal basis A⁻ᵀ.
@@ -565,7 +558,7 @@ fn direction<const N: usize>(
     let lattice = lattice::<N>(rows, "the basis", operation)?;
     let fixed = uvw.fixed::<N>("the direction", operation)?;
     let v = direct!(fixed, |v| lattice.direction(v)).map_err(Refusal::of(operation))?;
-    Ok(Flat::of(&v.components().to_vec()))
+    Flat::of(&v.components().to_vec(), operation)
 }
 
 /// `direction(uvw)`: the Cartesian unit vector of a direction.
@@ -600,7 +593,7 @@ fn face_normal<const N: usize>(
     let lattice = lattice::<N>(rows, "the basis", operation)?;
     let fixed = hkl.fixed::<N>("the face", operation)?;
     let v = reciprocal!(fixed, |h| lattice.face_normal(h)).map_err(Refusal::of(operation))?;
-    Ok(Flat::of(&v.components().to_vec()))
+    Flat::of(&v.components().to_vec(), operation)
 }
 
 /// `faceNormal(hkl)`: the Cartesian unit normal of a face.
@@ -721,12 +714,14 @@ pub fn lattice_parameters(
     const OPERATION: &str = "Lattice.parameters";
     let rows = basis_rows(basis, "the basis", OPERATION)?;
     match dimension(rows.len(), "the basis", OPERATION)? {
-        3 => Ok(Flat::of(&Space::from(
-            lattice::<3>(rows, "the basis", OPERATION)?.parameters(),
-        ))),
-        2 => Ok(Flat::of(&Plane::from(
-            lattice::<2>(rows, "the basis", OPERATION)?.parameters(),
-        ))),
+        3 => Ok(Flat::of(
+            &Space::from(lattice::<3>(rows, "the basis", OPERATION)?.parameters()),
+            OPERATION,
+        )?),
+        2 => Ok(Flat::of(
+            &Plane::from(lattice::<2>(rows, "the basis", OPERATION)?.parameters()),
+            OPERATION,
+        )?),
         _ => Err(Refusal::Range(format!(
             "{OPERATION}: the lattice is of the line, and the crate gives the parameters of a \
              cell of space and of the plane: ask a lattice of 2 or 3 dimensions"
@@ -822,7 +817,7 @@ fn in_bravais_group<const N: usize>(
         .into_iter()
         .map(|i| count_result(i, operation))
         .collect::<Result<Vec<_>, _>>()?;
-    Ok(Flat::of(&indices))
+    Flat::of(&indices, operation)
 }
 
 /// `operationsInBravaisGroup(operations, { tolerance })`: the 0-based indices of the point

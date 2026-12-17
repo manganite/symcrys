@@ -335,7 +335,7 @@ pub fn orthorhombic_setting_basis(
         .iter()
         .map(|row| integers_result(*row, OPERATION))
         .collect::<Result<Vec<_>, _>>()?;
-    Ok(Flat::of(&rows))
+    Ok(Flat::of(&rows, OPERATION)?)
 }
 
 /// `OrthorhombicSetting.symbol(x)`: the symbol of the setting.
@@ -650,7 +650,7 @@ pub fn lattice_cell_basis(
         .iter()
         .map(|row| rationals_result(*row, OPERATION))
         .collect::<Result<Vec<_>, _>>()?;
-    Ok(Flat::of(&rows))
+    Ok(Flat::of(&rows, OPERATION)?)
 }
 
 /// `LatticeCell.changeTo(x, to)`: the change of basis from the cell `x` to the cell `to`.
@@ -667,5 +667,5 @@ pub fn lattice_cell_change_to(
     let from = cell(x, "x", OPERATION)?;
     let to = cell(to, "to", OPERATION)?;
     let change = from.change_to(to).map_err(Refusal::of(OPERATION))?;
-    Ok(Flat::of(&ChangeParts::of(&change, OPERATION)?))
+    Ok(Flat::of(&ChangeParts::of(&change, OPERATION)?, OPERATION)?)
 }

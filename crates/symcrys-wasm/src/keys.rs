@@ -301,7 +301,7 @@ pub fn key_settings(
                 .iter()
                 .map(|s| index_result(*s, OPERATION))
                 .collect::<Result<Vec<_>, _>>()?;
-            Ok(Flat::of(&indices))
+            Ok(Flat::of(&indices, OPERATION)?)
         }
     )
 }
@@ -688,5 +688,5 @@ pub fn plane_group_centring_translations(
         .iter()
         .map(|t| rationals_result(*t.components(), OPERATION))
         .collect::<Result<Vec<_>, _>>()?;
-    Ok(Flat::of(&translations))
+    Ok(Flat::of(&translations, OPERATION)?)
 }

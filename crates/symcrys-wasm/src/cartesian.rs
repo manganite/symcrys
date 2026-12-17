@@ -8,7 +8,7 @@
 
 use std::ops::Deref;
 
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use symcrys::crystal_classes::CrystalClass;
 use symcrys::line_point_groups::LinePointGroup;
 use symcrys::plane_point_groups::PlanePointGroup;
@@ -20,76 +20,31 @@ use symcrys::{
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
 
-use crate::analyses::{SiteValue, Value, entries, indices_result};
+use crate::analyses::{entries, indices_result};
 use crate::arrays::{
     Item, array, dimension, entries as items, integers, numbers, rows, square, vector,
 };
 use crate::boundary::{Refusal, count_result, index_of, number, serde_reason, tolerance, type_of};
-use crate::flat::{Flat, encode_fields};
+use crate::flat::{Encode, Flat, encode_fields};
 use crate::names::Member;
 use crate::operations::Reversal;
 use crate::settings::{by_point_setting, float_rows, setting_of};
 
-#[wasm_bindgen(typescript_custom_section)]
-const CARTESIAN_PARTS: &str = r"
-/** A Cartesian operation as its parts: the rows of its matrix and the time reversal of an
- * operation of a magnetic group. */
-export interface CartesianParts { matrix: number[][]; timeReversal?: boolean }
-/** The fields of a description of a Cartesian operation, its axis a unit vector. */
-export interface CartesianDescriptionParts {
-  kind: string;
-  n: number;
-  axis?: number[];
-  sense?: string;
-  hasTimeReversal: boolean;
-}
-/** The fields of the site symmetry of a Cartesian direction. */
-export interface CartesianSiteParts {
-  site: number[];
-  operations: number[];
-  group: CartesianParts[];
-  translations: number[][];
-  multiplicity: number;
-  isGeneral: boolean;
-}
-/** A point group identified from Cartesian operations: its family, its key by its ordinal, the
- * index of its setting where it has one, the orientation and the correspondence. */
-export interface CartesianIdentifiedParts {
-  family: string;
-  key: number;
-  setting?: number;
-  orientation: number[][];
-  correspondence: number[];
-}
-";
-
-/// A Cartesian operation as JavaScript reads it (`CartesianParts`).
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct CartesianParts {
-    matrix: Vec<Vec<f64>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    time_reversal: Option<bool>,
-}
-
-encode_fields!(CartesianParts {
-    matrix,
-    time_reversal
-});
-
-impl CartesianParts {
-    /// The parts of `op`.
-    fn of<const N: usize, T: Reversal>(op: &CartesianOp<N, T>) -> Self {
-        Self {
-            matrix: float_rows(op.matrix()),
-            time_reversal: op.time_reversal().given(),
-        }
+/// A Cartesian operation as a result: the rows of its matrix and the time reversal of an
+/// operation of a magnetic group (an option).
+impl<const N: usize, T: Reversal> Encode for CartesianOp<N, T> {
+    fn encode(&self, out: &mut Flat) {
+        self.matrix().encode(out);
+        self.time_reversal().given().encode(out);
     }
 }
 
-/// The parts of the operations of a list.
-fn list<const N: usize, T: Reversal>(ops: &[CartesianOp<N, T>]) -> Vec<f64> {
-    Flat::of(&ops.iter().map(CartesianParts::of).collect::<Vec<_>>())
+/// The operations of a list, a result of `operation`.
+fn list<const N: usize, T: Reversal>(
+    ops: &[CartesianOp<N, T>],
+    operation: &'static str,
+) -> Result<Vec<f64>, Refusal> {
+    Flat::of(ops, operation)
 }
 
 /// The time reversal `value`, named `name`, of `operation`: `None` for `undefined`, a `TypeError`
@@ -242,7 +197,7 @@ fn op_made<const N: usize, T: Reversal>(
     operation: &'static str,
 ) -> Result<Vec<f64>, Refusal> {
     let op = given.typed::<N, T>("the operation", operation)?;
-    Ok(Flat::of(&CartesianParts::of(&op)))
+    Flat::of(&op, operation)
 }
 
 /// `new CartesianOp(matrix, { timeReversal })`: the parts of the operation of the matrix, with
@@ -336,15 +291,11 @@ pub fn cartesian_op_equals(
     Ok(by_op_kind!(n, magnetic, op_equal(a, b, OPERATION))?)
 }
 
-/// [`CartesianOperationDescription`] at the boundary (`CartesianDescriptionParts`).
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
+/// [`CartesianOperationDescription`] as the fields of a flat result, in their order.
 struct DescriptionParts {
     kind: Member<OperationKind>,
     n: f64,
-    #[serde(skip_serializing_if = "Option::is_none")]
     axis: Option<Vec<f64>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     sense: Option<Member<Sense>>,
     has_time_reversal: bool,
 }
@@ -394,7 +345,7 @@ fn described<const N: usize, T: Reversal>(
     let op = given.typed::<N, T>("the operation", operation)?;
     let (t, _) = operations_tolerance(options_tolerance, operation)?;
     let d = op.describe_with(t).map_err(Refusal::of(operation))?;
-    Ok(Flat::of(&DescriptionParts::of(&d)))
+    Flat::of(&DescriptionParts::of(&d), operation)
 }
 
 /// `describe({ tolerance })` of `CartesianOp`: the operation described as ITA names it, the axis
@@ -480,12 +431,13 @@ pub fn orthogonal_matrix_new(
 impl HeldOrthogonalMatrix {
     /// `matrix()`: the rows of the matrix.
     #[wasm_bindgen]
-    pub fn matrix(&self) -> Vec<f64> {
-        match &self.matrix {
-            Orthogonal::Line(m) => Flat::of(&float_rows(m.matrix())),
-            Orthogonal::Plane(m) => Flat::of(&float_rows(m.matrix())),
-            Orthogonal::Space(m) => Flat::of(&float_rows(m.matrix())),
-        }
+    pub fn matrix(&self) -> Result<Vec<f64>, JsValue> {
+        const OPERATION: &str = "OrthogonalMatrix.matrix";
+        Ok(match &self.matrix {
+            Orthogonal::Line(m) => Flat::of(m.matrix(), OPERATION),
+            Orthogonal::Plane(m) => Flat::of(m.matrix(), OPERATION),
+            Orthogonal::Space(m) => Flat::of(m.matrix(), OPERATION),
+        }?)
     }
 
     /// `isProper()`: whether the determinant is +1.
@@ -642,48 +594,6 @@ pub fn cartesian_group_new(
     })
 }
 
-/// [`SiteSymmetry`] of a Cartesian direction at the boundary (`CartesianSiteParts`).
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct SiteParts {
-    site: SiteValue,
-    operations: Vec<f64>,
-    group: Vec<CartesianParts>,
-    translations: Vec<Vec<f64>>,
-    multiplicity: f64,
-    is_general: bool,
-}
-
-encode_fields!(SiteParts {
-    site,
-    operations,
-    group,
-    translations,
-    multiplicity,
-    is_general
-});
-
-impl SiteParts {
-    /// The parts of `s`, a result of `operation`.
-    fn of<const N: usize, T: Reversal>(
-        s: &SiteSymmetry<Vector<f64, N>, CartesianOp<N, T>>,
-        operation: &'static str,
-    ) -> Result<Self, Refusal> {
-        Ok(Self {
-            site: s.site.value(operation)?,
-            operations: indices_result(&s.operations, operation)?,
-            group: s.group.iter().map(CartesianParts::of).collect(),
-            translations: s
-                .translations
-                .iter()
-                .map(|t| crate::arrays::integers_result(*t.components(), operation))
-                .collect::<Result<_, _>>()?,
-            multiplicity: count_result(s.multiplicity, operation)?,
-            is_general: s.is_general,
-        })
-    }
-}
-
 /// The tolerance of directions that a caller passes to `operation`, the crate's default for none.
 fn directions_tolerance(
     value: &JsValue,
@@ -718,7 +628,7 @@ fn site_of<const N: usize, T: Reversal>(
     let site = group
         .site_symmetry_with(v, t)
         .map_err(Refusal::of(operation))?;
-    Ok(Flat::of(&SiteParts::of(&site, operation)?))
+    Flat::of(&site, operation)
 }
 
 /// `orbit(direction, { tolerance })` of a group.
@@ -734,12 +644,10 @@ fn orbit_of<const N: usize, T: Reversal>(
     entries(&orbit, operation)
 }
 
-/// [`CartesianIdentified`] at the boundary (`CartesianIdentifiedParts`).
-#[derive(Serialize)]
+/// [`CartesianIdentified`] as the fields of a flat result, in their order.
 struct IdentifiedParts {
     family: &'static str,
     key: f64,
-    #[serde(skip_serializing_if = "Option::is_none")]
     setting: Option<f64>,
     orientation: Vec<Vec<f64>>,
     correspondence: Vec<f64>,
@@ -779,11 +687,12 @@ fn identified<K: PointGroupKey + std::fmt::Display, const N: usize>(
     family: &'static str,
     operation: &'static str,
 ) -> Result<Vec<f64>, Refusal> {
-    Ok(Flat::of(
+    Flat::of(
         &found
             .map(|found| IdentifiedParts::of(&found, family, operation))
             .transpose()?,
-    ))
+        operation,
+    )
 }
 
 /// The refusal of the point group of a group with time reversal: the magnetic point groups are
@@ -805,15 +714,29 @@ fn magnetic_refused(n: usize, operation: &'static str) -> Refusal {
 #[wasm_bindgen]
 impl HeldCartesianGroup {
     /// `operations()`: the operations as the caller gave them.
+    ///
+    /// # Errors
+    ///
+    /// None: the entries of the matrices are numbers.
     #[wasm_bindgen]
-    pub fn operations(&self) -> Vec<f64> {
-        with_group!(&self.group, |g| list(g.operations()))
+    pub fn operations(&self) -> Result<Vec<f64>, JsValue> {
+        Ok(with_group!(&self.group, |g| list(
+            g.operations(),
+            "CartesianGroup.operations"
+        ))?)
     }
 
     /// `exactOperations()`: the group made exact.
+    ///
+    /// # Errors
+    ///
+    /// None: the entries of the matrices are numbers.
     #[wasm_bindgen]
-    pub fn exact_operations(&self) -> Vec<f64> {
-        with_group!(&self.group, |g| list(g.exact_operations()))
+    pub fn exact_operations(&self) -> Result<Vec<f64>, JsValue> {
+        Ok(with_group!(&self.group, |g| list(
+            g.exact_operations(),
+            "CartesianGroup.exactOperations"
+        ))?)
     }
 
     /// `deviation()`.
@@ -862,7 +785,10 @@ impl HeldCartesianGroup {
         const OPERATION: &str = "CartesianGroup.describeOperations";
         Ok(with_group!(&self.group, |g| {
             let list = g.describe_operations().map_err(Refusal::of(OPERATION))?;
-            Flat::of(&list.iter().map(DescriptionParts::of).collect::<Vec<_>>())
+            Flat::of(
+                &list.iter().map(DescriptionParts::of).collect::<Vec<_>>(),
+                OPERATION,
+            )?
         }))
     }
 
@@ -942,7 +868,7 @@ pub fn setting_cartesian_operations(
     by_point_setting!(family, "cartesianOperations", |K, N, OPERATION| {
         let setting = setting_of!(K, key, index, OPERATION);
         let ops: &[CartesianOp<N, NonMagnetic>] = setting.cartesian_operations();
-        Ok(list(ops))
+        Ok(list(ops, OPERATION)?)
     })
 }
 

@@ -68,7 +68,7 @@ export class Hkl {
   constructor(...args: unknown[]) {
     const indices =
       args[0] === GIVEN ? (args[1] as readonly number[]) : numbersOf(call(() => native.hkl_new(args)));
-    this.indices = numbers(indices);
+    this.indices = indices;
     Object.freeze(this);
   }
 
@@ -274,7 +274,7 @@ export class Uvw {
   constructor(...args: unknown[]) {
     const indices =
       args[0] === GIVEN ? (args[1] as readonly number[]) : numbersOf(call(() => native.uvw_new(args)));
-    this.indices = numbers(indices);
+    this.indices = indices;
     Object.freeze(this);
   }
 
@@ -443,7 +443,7 @@ export class Hkil {
       args[0] === GIVEN
         ? (args[1] as readonly number[])
         : numbersOf(call(() => native.hkil_new(args[0], args[1], args[2], args[3])));
-    this.#indices = numbers(indices);
+    this.#indices = indices;
     Object.freeze(this);
   }
 
@@ -606,7 +606,7 @@ export class Uvtw {
       args[0] === GIVEN
         ? (args[1] as readonly number[])
         : numbersOf(call(() => native.uvtw_new(args[0], args[1], args[2], args[3])));
-    this.#indices = numbers(indices);
+    this.#indices = indices;
     Object.freeze(this);
   }
 
