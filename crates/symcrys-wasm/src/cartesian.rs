@@ -28,6 +28,7 @@ use crate::flat::{Encode, Flat, encode_fields};
 use crate::names::Member;
 use crate::operations::Reversal;
 use crate::settings::{Family, by_setting, float_rows, setting_of};
+use crate::tensors::{TakesSpec, form_result, properties_result, property};
 
 /// A Cartesian operation as a result: the rows of its matrix and the time reversal of an
 /// operation of a magnetic group (an option).
@@ -356,7 +357,7 @@ pub fn cartesian_op_describe(
 }
 
 /// The orthogonal matrix of a dimension.
-enum Orthogonal {
+pub(crate) enum Orthogonal {
     Line(OrthogonalMatrix<1>),
     Plane(OrthogonalMatrix<2>),
     Space(OrthogonalMatrix<3>),
@@ -366,7 +367,7 @@ enum Orthogonal {
 /// `OrthogonalMatrix` of the layer (rule Q), with the tolerance a caller gave.
 #[wasm_bindgen]
 pub struct HeldOrthogonalMatrix {
-    matrix: Orthogonal,
+    pub(crate) matrix: Orthogonal,
     tolerance: Option<f64>,
 }
 
@@ -678,20 +679,22 @@ fn identified<K: PointGroupKey + Family + std::fmt::Display, const N: usize>(
     )
 }
 
-/// The refusal of the point group of a group with time reversal: the magnetic point groups are
-/// those of space, which the package does not bind yet.
+/// The refusal of a question of tensors of a group of the line or the plane, of dimension `n`:
+/// the tensor forms are those of space (decision 17).
+fn of_space(n: usize, operation: &'static str) -> Refusal {
+    Refusal::Range(format!(
+        "{operation}: the tensor forms are those of space: the crate asks them of a group of \
+         dimension 3 only, not {n}"
+    ))
+}
+
+/// The refusal of the point group of a group of the line or the plane with time reversal: the
+/// magnetic point groups are those of space (decision 17).
 fn magnetic_refused(n: usize, operation: &'static str) -> Refusal {
-    if n == 3 {
-        Refusal::Type(format!(
-            "{operation}: the package identifies groups without time reversal, until it binds the \
-             magnetic point groups"
-        ))
-    } else {
-        Refusal::Range(format!(
-            "{operation}: the magnetic point groups are of space: the crate identifies a group \
-             with time reversal of dimension 3 only, not {n}"
-        ))
-    }
+    Refusal::Range(format!(
+        "{operation}: the magnetic point groups are of space: the crate identifies a group with \
+         time reversal of dimension 3 only, not {n}"
+    ))
 }
 
 #[wasm_bindgen]
@@ -775,12 +778,12 @@ impl HeldCartesianGroup {
         }))
     }
 
-    /// `pointGroup()`: the point group of the catalogue the operations generate, or `undefined`
-    /// for a group that is not crystallographic.
+    /// `pointGroup()`: the point group of the catalogue the operations generate, magnetic where
+    /// they carry time reversal, or `undefined` for a group that is not crystallographic.
     ///
     /// # Errors
     ///
-    /// The refusal of a group with time reversal (`magnetic_refused`).
+    /// The refusal of a group of the line or the plane with time reversal (`magnetic_refused`).
     #[wasm_bindgen]
     pub fn point_group(&self) -> Result<Vec<f64>, JsValue> {
         const OPERATION: &str = "CartesianGroup.pointGroup";
@@ -790,8 +793,90 @@ impl HeldCartesianGroup {
             Groups::Space(g) => identified(g.point_group(), OPERATION)?,
             Groups::MagneticLine(_) => return Err(magnetic_refused(1, OPERATION).into()),
             Groups::MagneticPlane(_) => return Err(magnetic_refused(2, OPERATION).into()),
-            Groups::MagneticSpace(_) => return Err(magnetic_refused(3, OPERATION).into()),
+            Groups::MagneticSpace(g) => identified(g.point_group(), OPERATION)?,
         })
+    }
+
+    /// `tensorForm(spec)`: the form of a tensor under a group of space, of a `TensorSpec` without
+    /// time reversal and of a `MagneticTensorSpec` with it, whose time parity the layer passes.
+    ///
+    /// # Errors
+    ///
+    /// A `TypeError` for a field that is no member or a specification of the other kind; a
+    /// `RangeError` for a group of the line or the plane; the crate's refusals.
+    #[wasm_bindgen]
+    pub fn tensor_form(
+        &self,
+        #[wasm_bindgen(unchecked_param_type = "string")] rank: &JsValue,
+        #[wasm_bindgen(unchecked_param_type = "string")] kind: &JsValue,
+        #[wasm_bindgen(unchecked_param_type = "string")] intrinsic: &JsValue,
+        #[wasm_bindgen(unchecked_param_type = "string | undefined")] time_parity: &JsValue,
+    ) -> Result<Vec<f64>, JsValue> {
+        const OPERATION: &str = "CartesianGroup.tensorForm";
+        let form = match &self.group {
+            Groups::Space(g) => g.tensor_form(NonMagnetic::spec_of(
+                rank,
+                kind,
+                intrinsic,
+                time_parity,
+                OPERATION,
+            )?),
+            Groups::MagneticSpace(g) => g.tensor_form(Magnetic::spec_of(
+                rank,
+                kind,
+                intrinsic,
+                time_parity,
+                OPERATION,
+            )?),
+            _ => return Err(of_space(self.dimension(), OPERATION).into()),
+        }
+        .map_err(Refusal::of(OPERATION))?;
+        Ok(form_result(form, OPERATION)?)
+    }
+
+    /// `allowsProperty(property)`: whether a group of space allows the property, a
+    /// `TensorProperty` without time reversal and a `MagneticTensorProperty` with it.
+    ///
+    /// # Errors
+    ///
+    /// A `TypeError` for a name of no property of the kind of the group; a `RangeError` for a
+    /// group of the line or the plane.
+    #[wasm_bindgen]
+    pub fn allows_property(
+        &self,
+        #[wasm_bindgen(unchecked_param_type = "string")] value: &JsValue,
+    ) -> Result<bool, JsValue> {
+        const OPERATION: &str = "CartesianGroup.allowsProperty";
+        Ok(match &self.group {
+            Groups::Space(g) => g.allows_property(property(value, OPERATION)?),
+            Groups::MagneticSpace(g) => g.allows_property(property(value, OPERATION)?),
+            _ => return Err(of_space(self.dimension(), OPERATION).into()),
+        })
+    }
+
+    /// `allowedProperties()`: the properties a group of space allows, by the names of their
+    /// variants.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` for a group of the line or the plane.
+    #[wasm_bindgen]
+    pub fn allowed_properties(&self) -> Result<Vec<String>, JsValue> {
+        const OPERATION: &str = "CartesianGroup.allowedProperties";
+        Ok(match &self.group {
+            Groups::Space(g) => properties_result(g.allowed_properties()),
+            Groups::MagneticSpace(g) => properties_result(g.allowed_properties()),
+            _ => return Err(of_space(self.dimension(), OPERATION).into()),
+        })
+    }
+
+    /// The dimension of the group.
+    fn dimension(&self) -> usize {
+        match &self.group {
+            Groups::Line(_) | Groups::MagneticLine(_) => 1,
+            Groups::Plane(_) | Groups::MagneticPlane(_) => 2,
+            Groups::Space(_) | Groups::MagneticSpace(_) => 3,
+        }
     }
 
     /// `siteSymmetry(direction, { tolerance })`: the site symmetry of a Cartesian direction.
@@ -850,8 +935,7 @@ pub fn setting_cartesian_operations(
 ) -> Result<Vec<f64>, JsValue> {
     by_setting!(family, "cartesianOperations", point, |K, N, OPERATION| {
         let setting = setting_of!(K, key, index, OPERATION);
-        let ops: &[CartesianOp<N, NonMagnetic>] = setting.cartesian_operations();
-        Ok(list(ops, OPERATION)?)
+        Ok(list(setting.cartesian_operations(), OPERATION)?)
     })
 }
 
@@ -869,9 +953,8 @@ pub fn setting_cartesian_group(
 ) -> Result<HeldCartesianGroup, JsValue> {
     by_setting!(family, "cartesianGroup", point, |K, N, OPERATION| {
         let setting = setting_of!(K, key, index, OPERATION);
-        let group: &'static CartesianGroup<N, NonMagnetic> = setting.cartesian_group();
         Ok(HeldCartesianGroup {
-            group: Wrap::wrap(Held::Static(group)),
+            group: Wrap::wrap(Held::Static(setting.cartesian_group())),
             tolerance: None,
         })
     })
@@ -932,13 +1015,13 @@ fn site_given<const N: usize, T: Reversal>(
 }
 
 /// `pointGroup()` of the site symmetry of a Cartesian direction: the point group of its
-/// operations, identified as their Cartesian group identifies it, or `undefined` for a group that
-/// is not crystallographic.
+/// operations, magnetic where they carry time reversal, identified as their Cartesian group
+/// identifies it, or `undefined` for a group that is not crystallographic.
 ///
 /// # Errors
 ///
 /// The refusals of the boundary for the fields of an instance that is none; the refusal of a
-/// group with time reversal (`magnetic_refused`); the crate's refusals.
+/// group of the line or the plane with time reversal (`magnetic_refused`); the crate's refusals.
 #[wasm_bindgen]
 pub fn site_symmetry_cartesian_point_group(
     #[wasm_bindgen(unchecked_param_type = "unknown")] site_symmetry: &JsValue,
@@ -960,28 +1043,32 @@ pub fn site_symmetry_cartesian_point_group(
         })?;
     let group = GivenOp::list(&fields.group.0, "the group", OPERATION)?;
     let (n, magnetic) = kind_of_list(&group, OPERATION)?;
-    if magnetic {
-        return Err(magnetic_refused(n, OPERATION).into());
-    }
-    let found = match n {
-        1 => identified(
+    let found = match (n, magnetic) {
+        (1, false) => identified(
             site_given::<1, NonMagnetic>(&fields, group, OPERATION)?
                 .point_group()
                 .map_err(Refusal::of(OPERATION))?,
             OPERATION,
         )?,
-        2 => identified(
+        (2, false) => identified(
             site_given::<2, NonMagnetic>(&fields, group, OPERATION)?
                 .point_group()
                 .map_err(Refusal::of(OPERATION))?,
             OPERATION,
         )?,
-        _ => identified(
+        (_, false) => identified(
             site_given::<3, NonMagnetic>(&fields, group, OPERATION)?
                 .point_group()
                 .map_err(Refusal::of(OPERATION))?,
             OPERATION,
         )?,
+        (3, true) => identified(
+            site_given::<3, Magnetic>(&fields, group, OPERATION)?
+                .point_group()
+                .map_err(Refusal::of(OPERATION))?,
+            OPERATION,
+        )?,
+        (n, true) => return Err(magnetic_refused(n, OPERATION).into()),
     };
     Ok(found)
 }

@@ -20,6 +20,7 @@ import {
   Hkl,
   LineGroup,
   LinePointGroup,
+  MagneticPointGroup,
   OrbitEntry,
   OrthogonalMatrix,
   PlaneGroup,
@@ -259,12 +260,20 @@ test('the time reversal of a Cartesian operation is its own', () => {
   assert.deepEqual(group.describeOperations().map((d) => d.hasTimeReversal), [true]);
   // Time reversal does not move a direction: the twofold axis keeps both operations.
   assert.deepEqual(group.siteSymmetry([0, 0, 1]).operations, [0, 1]);
-  // A group with time reversal in space is refused until the package binds the magnetic point
-  // groups; these two lines are then replaced by the test of its magnetic point group, 2'. On the
-  // line and in the plane, of which the crate has no magnetic family, it is a RangeError.
-  throwsError(() => group.pointGroup(), TypeError, 'CartesianGroup.pointGroup');
-  throwsError(() => group.siteSymmetry([0, 0, 1]).pointGroup(), TypeError, 'SiteSymmetry.pointGroup');
+  // A group with time reversal in space is a magnetic point group: 2' = C2(C1), its axis along z
+  // the setting 1 1 2' (ITC Vol. D Table 1.5.2.3, p. 111), and so is the site symmetry of its
+  // axis. On the line and in the plane, of which the crate has no magnetic family, it is a
+  // RangeError.
+  const found = group.pointGroup();
+  assert.equal(found?.key(), MagneticPointGroup.of("2'"));
+  assert.equal(found?.setting()?.toString(), "1 1 2'");
+  assert.equal(found?.key().schoenflies(), 'C2(C1)');
+  const axis = group.siteSymmetry([0, 0, 1]).pointGroup();
+  assert.equal(axis?.key(), MagneticPointGroup.of("2'"));
+  assert.ok(CartesianIdentified.fromJSON(MagneticPointGroup, JSON.parse(JSON.stringify(axis))).equals(axis));
   throwsError(() => new CartesianGroup([new CartesianOp([[-1]], { timeReversal: true })]).pointGroup(), RangeError, 'CartesianGroup.pointGroup');
+  const plane = new CartesianGroup([new CartesianOp([[-1, 0], [0, -1]], { timeReversal: true })]);
+  throwsError(() => plane.siteSymmetry([1, 0]).pointGroup(), RangeError, 'SiteSymmetry.pointGroup');
 });
 
 test('an orthogonal matrix is checked once, within the tolerance', () => {

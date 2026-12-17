@@ -1,7 +1,7 @@
 // The keys of the families of the catalogue (`crates/MAPPING.md`, rule K, decision 11): of the
-// point groups `CrystalClass`, `PlanePointGroup` and `LinePointGroup`, of the groups with
-// translations `PlaneGroup`, `FriezeGroup` and `LineGroup`; classes whose instances are module-level
-// singletons made
+// point groups `CrystalClass`, `MagneticPointGroup` (and of its subset `BlackWhitePointGroup`),
+// `PlanePointGroup` and `LinePointGroup`, of the groups with translations `PlaneGroup`,
+// `FriezeGroup` and `LineGroup`; classes whose instances are module-level singletons made
 // from the symbols of the crate (`crates/members.txt`, written into `members.ts` by
 // `scripts/members.mjs`, in the order of `ALL`), so that `===` holds for equal keys. A key holds its
 // symbol, as the crate writes it, and its ordinal, its position in `ALL`, which it passes to the
@@ -15,6 +15,7 @@ import { call } from './errors.js';
 import { Flat } from './flat.js';
 import * as members from './members.js';
 import type { Rational } from './rational.js';
+import type { MagneticTensorProperty } from './tensors.js';
 import type { Setting } from './setting.js';
 import { settingOf } from './setting.js';
 import type {
@@ -304,7 +305,7 @@ export class CrystalClass {
    * ```
    */
   schoenflies(): string {
-    return call(() => native.crystal_class_schoenflies(this.#position));
+    return call(() => native.space_schoenflies('CrystalClass', this.#position));
   }
 
   /**
@@ -319,7 +320,7 @@ export class CrystalClass {
    * ```
    */
   shubnikov(): string {
-    return call(() => native.crystal_class_shubnikov(this.#position));
+    return call(() => native.space_shubnikov('CrystalClass', this.#position));
   }
 
   /**
@@ -336,7 +337,7 @@ export class CrystalClass {
    * ```
    */
   allowsProperty(property: TensorProperty): boolean {
-    return call(() => native.crystal_class_allows_property(this.#position, property));
+    return call(() => native.space_allows_property('CrystalClass', this.#position, property));
   }
 
   /**
@@ -351,7 +352,7 @@ export class CrystalClass {
    */
   allowedProperties(): readonly TensorProperty[] {
     return Object.freeze(
-      call(() => native.crystal_class_allowed_properties(this.#position)) as TensorProperty[],
+      call(() => native.space_allowed_properties('CrystalClass', this.#position)) as TensorProperty[],
     );
   }
 
@@ -438,7 +439,7 @@ export class CrystalClass {
     ]);
     return settingOf(
       this,
-      call(() => native.crystal_class_setting_with(this.#position, symbol, axes, uniqueAxis)),
+      call(() => native.key_setting_with_axes('CrystalClass', this.#position, symbol, axes, uniqueAxis)),
     );
   }
 
@@ -467,7 +468,7 @@ export class CrystalClass {
    * ```
    */
   crystalSystem(): CrystalSystem {
-    return call(() => native.crystal_class_crystal_system(this.#position)) as CrystalSystem;
+    return call(() => native.space_crystal_system('CrystalClass', this.#position)) as CrystalSystem;
   }
 
   /**
@@ -483,7 +484,7 @@ export class CrystalClass {
    */
   latticeSystems(): readonly LatticeSystem[] {
     return Object.freeze(
-      call(() => native.crystal_class_lattice_systems(this.#position)) as LatticeSystem[],
+      call(() => native.space_lattice_systems('CrystalClass', this.#position)) as LatticeSystem[],
     );
   }
 
@@ -543,6 +544,725 @@ export class CrystalClass {
    */
   laueClass(): CrystalClass {
     return crystalClassOf(call(() => native.key_laue_class('CrystalClass', this.#position)));
+  }
+}
+
+/**
+ * The symbol of a magnetic point group, as the crate writes it: the symbol of the crystal class for
+ * a white group, the class followed by `1'` for a grey group (`4221'`), the short symbol of ITC
+ * Vol. D Table 1.5.2.3 (pp. 111–112) for a black-and-white group (`4'/mmm'`).
+ *
+ * @example
+ * ```ts
+ * import { MagneticPointGroup } from 'symcrys';
+ * import type { MagneticPointGroupSymbol } from 'symcrys';
+ *
+ * const symbol: MagneticPointGroupSymbol = MagneticPointGroup.of("4'/m 2/m 2'/m'").toString();
+ * symbol; // => "4'/mmm'"
+ * ```
+ */
+export type MagneticPointGroupSymbol =
+  | '1' | '-1' | '2' | 'm' | '2/m' | '222' | 'mm2' | 'mmm' | '4' | '-4' | '4/m' | '422' | '4mm'
+  | '-42m' | '4/mmm' | '3' | '-3' | '32' | '3m' | '-3m' | '6' | '-6' | '6/m' | '622' | '6mm'
+  | '-6m2' | '6/mmm' | '23' | 'm-3' | '432' | '-43m' | 'm-3m' | '11\'' | '-11\'' | '21\'' | 'm1\''
+  | '2/m1\'' | '2221\'' | 'mm21\'' | 'mmm1\'' | '41\'' | '-41\'' | '4/m1\'' | '4221\'' | '4mm1\''
+  | '-42m1\'' | '4/mmm1\'' | '31\'' | '-31\'' | '321\'' | '3m1\'' | '-3m1\'' | '61\'' | '-61\''
+  | '6/m1\'' | '6221\'' | '6mm1\'' | '-6m21\'' | '6/mmm1\'' | '231\'' | 'm-31\'' | '4321\''
+  | '-43m1\'' | 'm-3m1\'' | '-1\'' | '2\'' | 'm\'' | '2\'/m\'' | '2/m\'' | '2\'/m' | '2\'2\'2'
+  | 'm\'m\'2' | '2\'m\'m' | 'mm\'m\'' | 'm\'m\'m\'' | 'mmm\'' | '4\'' | '-4\'' | '4\'/m' | '4/m\''
+  | '4\'/m\'' | '4\'22\'' | '42\'2\'' | '4\'mm\'' | '4m\'m\'' | '-4\'2m\'' | '-4\'m2\''
+  | '-42\'m\'' | '4\'/mmm\'' | '4/mm\'m\'' | '4/m\'m\'m\'' | '4/m\'mm' | '4\'/m\'m\'m' | '-3\''
+  | '32\'' | '3m\'' | '-3m\'' | '-3\'m\'' | '-3\'m' | '6\'' | '-6\'' | '6\'/m\'' | '6/m\''
+  | '6\'/m' | '6\'22\'' | '62\'2\'' | '6\'mm\'' | '6m\'m\'' | '-6\'2m\'' | '-6\'m2\'' | '-6m\'2\''
+  | '6\'/m\'mm\'' | '6/mm\'m\'' | '6/m\'m\'m\'' | '6/m\'mm' | '6\'/mmm\'' | 'm\'-3\'' | '4\'32\''
+  | '-4\'3m\'' | 'm-3m\'' | 'm\'-3\'m\'' | 'm\'-3\'m';
+
+/**
+ * A magnetic point group (ITC Vol. D Table 1.2.6.12, p. 66), one of 122 singletons: the 32 white
+ * groups, which are the crystal classes, the 32 grey groups, which hold time reversal itself, and
+ * the 58 black-and-white groups, in which it is combined with half of the operations, in that
+ * order. A key: made by {@link MagneticPointGroup.of} from its symbol, compared by `===`, written
+ * as its symbol; the variant it is of is its {@link MagneticPointGroup.kind}.
+ *
+ * @see {@link https://docs.rs/symcrys/latest/symcrys/magnetic_point_groups/enum.MagneticPointGroup.html |
+ * MagneticPointGroup} of the crate.
+ * @example
+ * ```ts
+ * import { MagneticPointGroup } from 'symcrys';
+ *
+ * // 4'/mmm' = 4'/m 2/m 2'/m', D4h(D2h) (ITC Vol. D Table 1.5.2.3, p. 111).
+ * const group = MagneticPointGroup.of("4'/m 2/m 2'/m'");
+ * [group.kind, group.order(), group.schoenflies()]; // => ['BlackWhite', 16, 'D4h(D2h)']
+ * ```
+ */
+export class MagneticPointGroup {
+  readonly #symbol: MagneticPointGroupSymbol;
+  /** The ordinal, the position in {@link MagneticPointGroup.ALL}, by which the native module reads
+   * the key. */
+  readonly #position: number;
+
+  private constructor(token: typeof GIVEN, symbol: MagneticPointGroupSymbol, position: number) {
+    if (token !== GIVEN) {
+      throw new TypeError('MagneticPointGroup: the keys are the singletons of MagneticPointGroup.of(symbol)');
+    }
+    this.#symbol = symbol;
+    this.#position = position;
+    Object.freeze(this);
+  }
+
+  /**
+   * The 122 magnetic point groups: the white groups, the grey groups and the black-and-white
+   * groups, each in the order of its key.
+   *
+   * @example
+   * ```ts
+   * import { MagneticPointGroup } from 'symcrys';
+   *
+   * MagneticPointGroup.ALL.length; // => 122
+   * MagneticPointGroup.ALL.filter((g) => g.kind === 'BlackWhite').length; // => 58
+   * ```
+   */
+  static readonly ALL: readonly MagneticPointGroup[] = Object.freeze(
+    members.MagneticPointGroupValues.map((symbol, position) => new MagneticPointGroup(GIVEN, symbol, position)),
+  );
+
+  /**
+   * The magnetic point group that a symbol names, as the crate reads it: the symbol of a white,
+   * grey or black-and-white group, short or full, in any orientation ITC prints, with spaces and
+   * the spellings of the overbar and the prime; a crystal class is its white group.
+   *
+   * @throws TypeError where `symbol` is no string; a {@link SymcrysError} of the kind `Parse` for
+   * a text that names no magnetic point group.
+   * @example
+   * ```ts
+   * import { MagneticPointGroup } from 'symcrys';
+   *
+   * MagneticPointGroup.of("4'/m 2/m 2'/m'").toString(); // => "4'/mmm'"
+   * MagneticPointGroup.of('32').kind; // => 'White'
+   * ```
+   */
+  static of(symbol: string): MagneticPointGroup {
+    return magneticPointGroupOf(call(() => native.key_of('MagneticPointGroup', symbol)));
+  }
+
+  /**
+   * The white group of a crystal class, its operations none combined with time reversal.
+   *
+   * @throws TypeError where `crystalClass` is no `CrystalClass`.
+   * @example
+   * ```ts
+   * import { CrystalClass, MagneticPointGroup } from 'symcrys';
+   *
+   * MagneticPointGroup.white(CrystalClass.of('422')) === MagneticPointGroup.of('422'); // => true
+   * ```
+   */
+  static white(crystalClass: CrystalClass): MagneticPointGroup {
+    const c = keyArgument(crystalClass, CrystalClass, 'the crystal class', 'MagneticPointGroup.white');
+    return magneticPointGroupOf(call(() => native.magnetic_point_group_of_class(positionOf(c), false)));
+  }
+
+  /**
+   * The grey group of a crystal class, every operation with and without time reversal: the
+   * symmetry of a crystal without magnetic order (ITC Vol. D eq. (1.5.2.1), p. 110).
+   *
+   * @throws TypeError where `crystalClass` is no `CrystalClass`.
+   * @example
+   * ```ts
+   * import { CrystalClass, MagneticPointGroup } from 'symcrys';
+   *
+   * // 4221', D4R (ITC Vol. D Table 1.5.2.1, p. 110).
+   * const grey = MagneticPointGroup.grey(CrystalClass.of('422'));
+   * [grey.toString(), grey.schoenflies()]; // => ["4221'", 'D4R']
+   * ```
+   */
+  static grey(crystalClass: CrystalClass): MagneticPointGroup {
+    const c = keyArgument(crystalClass, CrystalClass, 'the crystal class', 'MagneticPointGroup.grey');
+    return magneticPointGroupOf(call(() => native.magnetic_point_group_of_class(positionOf(c), true)));
+  }
+
+  /**
+   * The magnetic point group of a black-and-white group.
+   *
+   * @throws TypeError where `group` is no `BlackWhitePointGroup`.
+   * @example
+   * ```ts
+   * import { BlackWhitePointGroup, MagneticPointGroup } from 'symcrys';
+   *
+   * MagneticPointGroup.blackWhite(BlackWhitePointGroup.of("4'22'")).kind; // => 'BlackWhite'
+   * ```
+   */
+  static blackWhite(group: BlackWhitePointGroup): MagneticPointGroup {
+    const g = keyArgument(group, BlackWhitePointGroup, 'the black-and-white group', 'MagneticPointGroup.blackWhite');
+    return magneticPointGroupOf(call(() => native.magnetic_point_group_black_white(positionOf(g))));
+  }
+
+  /**
+   * Compares two groups in the order of {@link MagneticPointGroup.ALL}: -1, 0 or 1.
+   *
+   * @throws TypeError where `a` or `b` is no `MagneticPointGroup`.
+   * @example
+   * ```ts
+   * import { MagneticPointGroup } from 'symcrys';
+   *
+   * MagneticPointGroup.compare(MagneticPointGroup.of("21'"), MagneticPointGroup.of('m-3m')); // => 1
+   * ```
+   */
+  static compare(a: MagneticPointGroup, b: MagneticPointGroup): -1 | 0 | 1 {
+    const x = keyArgument(a, MagneticPointGroup, 'a', 'MagneticPointGroup.compare');
+    const y = keyArgument(b, MagneticPointGroup, 'b', 'MagneticPointGroup.compare');
+    return call(() => native.key_compare('MagneticPointGroup', x.#position, y.#position));
+  }
+
+  /**
+   * Reads the JSON form, the symbol, back as the singleton, as {@link MagneticPointGroup.of}
+   * reads it.
+   *
+   * @throws TypeError where `json` is no string; a {@link SymcrysError} of the kind `Parse` for a
+   * text that names no magnetic point group.
+   * @example
+   * ```ts
+   * import { MagneticPointGroup } from 'symcrys';
+   *
+   * MagneticPointGroup.fromJSON(JSON.parse('"m\'m\'m"')) === MagneticPointGroup.of("m'm'm"); // => true
+   * ```
+   */
+  static fromJSON(json: unknown): MagneticPointGroup {
+    return magneticPointGroupOf(call(() => native.key_from_json('MagneticPointGroup', json)));
+  }
+
+  /**
+   * The variant of the group, which a `switch` reads: `White` (type I), `Grey` (type II) or
+   * `BlackWhite` (type III).
+   *
+   * @example
+   * ```ts
+   * import { MagneticPointGroup } from 'symcrys';
+   *
+   * ['4', "41'", "4'"].map((s) => MagneticPointGroup.of(s).kind); // => ['White', 'Grey', 'BlackWhite']
+   * ```
+   */
+  get kind(): 'White' | 'Grey' | 'BlackWhite' {
+    return call(() => native.magnetic_point_group_kind(this.#position)) as 'White' | 'Grey' | 'BlackWhite';
+  }
+
+  /**
+   * The JSON form, the symbol, which {@link MagneticPointGroup.fromJSON} reads.
+   *
+   * @example
+   * ```ts
+   * import { MagneticPointGroup } from 'symcrys';
+   *
+   * // The setting m'm'm of the group mm'm'.
+   * JSON.stringify([MagneticPointGroup.of("m'm'm")]); // => '["mm\'m\'"]'
+   * ```
+   */
+  toJSON(): MagneticPointGroupSymbol {
+    return this.#symbol;
+  }
+
+  /**
+   * The symbol, which {@link MagneticPointGroup.of} reads.
+   *
+   * @example
+   * ```ts
+   * import { MagneticPointGroup } from 'symcrys';
+   *
+   * // The full symbol of the setting m'm'm of the group mm'm'.
+   * MagneticPointGroup.of("2'/m' 2'/m' 2/m").toString(); // => "mm'm'"
+   * ```
+   */
+  toString(): MagneticPointGroupSymbol {
+    return this.#symbol;
+  }
+
+  /**
+   * Whether the two are the same group, which `===` tells as well.
+   *
+   * @throws TypeError where `other` is no `MagneticPointGroup`.
+   * @example
+   * ```ts
+   * import { MagneticPointGroup } from 'symcrys';
+   *
+   * MagneticPointGroup.of("m'm2'").equals(MagneticPointGroup.of("2'mm'")); // => true
+   * ```
+   */
+  equals(other: MagneticPointGroup): boolean {
+    return keyArgument(other, MagneticPointGroup, 'other', 'MagneticPointGroup.equals') === this;
+  }
+
+  /**
+   * The 0-based position in {@link MagneticPointGroup.ALL}.
+   *
+   * @example
+   * ```ts
+   * import { MagneticPointGroup } from 'symcrys';
+   *
+   * MagneticPointGroup.of("11'").ordinal(); // => 32
+   * ```
+   */
+  ordinal(): number {
+    return call(() => native.key_ordinal('MagneticPointGroup', this.#position));
+  }
+
+  /**
+   * The crystal class, the group with time reversal dropped from every operation.
+   *
+   * @example
+   * ```ts
+   * import { MagneticPointGroup } from 'symcrys';
+   *
+   * MagneticPointGroup.of("4'/mmm'").crystalClass().toString(); // => '4/mmm'
+   * ```
+   */
+  crystalClass(): CrystalClass {
+    return crystalClassOf(call(() => native.key_crystal_class('MagneticPointGroup', this.#position)));
+  }
+
+  /**
+   * The Schoenflies symbol, subscripts inline, as ITC Vol. D writes it: that of the class for a
+   * white group, `GR` for a grey group (`D4R`), `G(H)` for a black-and-white group, H the class
+   * of the operations without time reversal (`D4(C4)`; Table 1.5.2.1, p. 110).
+   *
+   * @example
+   * ```ts
+   * import { MagneticPointGroup } from 'symcrys';
+   *
+   * MagneticPointGroup.of("42'2'").schoenflies(); // => 'D4(C4)'
+   * ```
+   */
+  schoenflies(): string {
+    return call(() => native.space_schoenflies('MagneticPointGroup', this.#position));
+  }
+
+  /**
+   * The Shubnikov symbol of ITC Vol. D Table 1.5.2.3 (pp. 111–112), as print shows it: an element
+   * combined with time reversal underlined, by the combining low line U+0332 after its character,
+   * the overbar of a rotoreflection as the combining overline U+0305, `·` for the centred dot; a
+   * grey group its class, a centred dot and an underlined 1.
+   *
+   * @example
+   * ```ts
+   * import { MagneticPointGroup } from 'symcrys';
+   *
+   * // 4'22', 4̲:2 (ITC Vol. D Table 1.5.2.1, p. 110).
+   * MagneticPointGroup.of("4'22'").shubnikov(); // => '4\u0332:2'
+   * ```
+   */
+  shubnikov(): string {
+    return call(() => native.space_shubnikov('MagneticPointGroup', this.#position));
+  }
+
+  /**
+   * Whether the group allows a tensor property, time-even or time-odd: the tensor form of the
+   * property has a non-zero component.
+   *
+   * @throws TypeError where `property` is no `MagneticTensorProperty`.
+   * @example
+   * ```ts
+   * import { MagneticPointGroup } from 'symcrys';
+   *
+   * // 4/mm'm' admits ferromagnetism along the fourfold axis (ITC Vol. D Table 1.5.2.4, p. 113).
+   * MagneticPointGroup.of("4/mm'm'").allowsProperty('Ferromagnetic'); // => true
+   * MagneticPointGroup.of("41'").allowsProperty('Ferromagnetic'); // => false
+   * ```
+   */
+  allowsProperty(property: MagneticTensorProperty): boolean {
+    return call(() => native.space_allows_property('MagneticPointGroup', this.#position, property));
+  }
+
+  /**
+   * The tensor properties the group allows, in the order of `MagneticTensorProperty.ALL`.
+   *
+   * @example
+   * ```ts
+   * import { MagneticPointGroup } from 'symcrys';
+   *
+   * // m'-3'm' admits the magnetoelectric effect (ITC Vol. D Table 1.5.8.1, p. 139).
+   * MagneticPointGroup.of("m'-3'm'").allowedProperties(); // => ['Magnetoelectric']
+   * ```
+   */
+  allowedProperties(): readonly MagneticTensorProperty[] {
+    return Object.freeze(
+      call(() => native.space_allowed_properties('MagneticPointGroup', this.#position)) as MagneticTensorProperty[],
+    );
+  }
+
+  /**
+   * The settings of the group, in their order: those of its crystal class with the time reversal
+   * of the black-and-white group placed on the operations of each orientation.
+   *
+   * @example
+   * ```ts
+   * import { MagneticPointGroup } from 'symcrys';
+   *
+   * // The six orientations of 2'm'm, the twofold axis along each basis vector.
+   * MagneticPointGroup.of("m'm2'").settings().map(String); // => ["2' m' m", "m' 2' m", "m 2' m'", "m m' 2'", "m' m 2'", "2' m m'"]
+   * ```
+   */
+  settings(): Setting<MagneticPointGroup>[] {
+    return Flat.read(call(() => native.key_settings('MagneticPointGroup', this.#position)), (r) =>
+      r.numbers(),
+    ).map((index) => settingOf(this, index));
+  }
+
+  /**
+   * The default setting, setting 1.
+   *
+   * @example
+   * ```ts
+   * import { MagneticPointGroup } from 'symcrys';
+   *
+   * // 4'/m 2/m 2'/m' (ITC Vol. D Table 1.5.2.3, p. 111).
+   * MagneticPointGroup.of("4'/mmm'").defaultSetting().fullSymbol(); // => "4'/m 2/m 2'/m'"
+   * ```
+   */
+  defaultSetting(): Setting<MagneticPointGroup> {
+    return settingOf(this, call(() => native.key_default_setting('MagneticPointGroup', this.#position)));
+  }
+
+  /**
+   * The setting with the 1-based index.
+   *
+   * @throws TypeError where `index` is no integer; a `RangeError` for a negative index; a
+   * {@link SymcrysError} of the kind `UnknownSetting` for an index of no setting.
+   * @example
+   * ```ts
+   * import { MagneticPointGroup } from 'symcrys';
+   *
+   * MagneticPointGroup.of("m'm2'").setting(2).symbol(); // => "m'2'm"
+   * ```
+   */
+  setting(index: number): Setting<MagneticPointGroup> {
+    return settingOf(this, call(() => native.key_setting('MagneticPointGroup', this.#position, index)));
+  }
+
+  /**
+   * The setting a query selects, as {@link CrystalClass.settingWith} selects it: of the settings
+   * its symbol names (all, without one), the only one with the axes and the unique axis it gives,
+   * or the default where several have them; the default setting without a query.
+   *
+   * @throws TypeError where the query is no object of the options `symbol`, `axes` and
+   * `uniqueAxis` or an option is of the wrong type; a {@link SymcrysError} of the kind
+   * `InvalidInput` for an option that does not apply to the group, `Parse` for a symbol of no
+   * setting of it, `Ambiguous` for one of several settings without the default.
+   * @example
+   * ```ts
+   * import { MagneticPointGroup } from 'symcrys';
+   *
+   * MagneticPointGroup.of("2'/m").settingWith({ uniqueAxis: 'C' }).fullSymbol(); // => "1 1 2'/m"
+   * MagneticPointGroup.of("-3'm").settingWith({ axes: 'Rhombohedral' }).axes(); // => 'Rhombohedral'
+   * ```
+   */
+  settingWith(query?: {
+    readonly symbol?: string | undefined;
+    readonly axes?: LatticeAxes | undefined;
+    readonly uniqueAxis?: UniqueAxis | undefined;
+  }): Setting<MagneticPointGroup> {
+    const { symbol, axes, uniqueAxis } = options(query, 'MagneticPointGroup.settingWith', [
+      'symbol',
+      'axes',
+      'uniqueAxis',
+    ]);
+    return settingOf(
+      this,
+      call(() =>
+        native.key_setting_with_axes('MagneticPointGroup', this.#position, symbol, axes, uniqueAxis),
+      ),
+    );
+  }
+
+  /**
+   * The order, the number of operations, with and without time reversal.
+   *
+   * @example
+   * ```ts
+   * import { MagneticPointGroup } from 'symcrys';
+   *
+   * [MagneticPointGroup.of('4/mmm').order(), MagneticPointGroup.of("4/mmm1'").order()]; // => [16, 32]
+   * ```
+   */
+  order(): number {
+    return call(() => native.key_order('MagneticPointGroup', this.#position));
+  }
+
+  /**
+   * The crystal system, that of the crystal class.
+   *
+   * @example
+   * ```ts
+   * import { MagneticPointGroup } from 'symcrys';
+   *
+   * MagneticPointGroup.of("-3'm").crystalSystem(); // => 'Trigonal'
+   * ```
+   */
+  crystalSystem(): CrystalSystem {
+    return call(() => native.space_crystal_system('MagneticPointGroup', this.#position)) as CrystalSystem;
+  }
+
+  /**
+   * The lattice systems the group belongs to, those of the crystal class.
+   *
+   * @example
+   * ```ts
+   * import { MagneticPointGroup } from 'symcrys';
+   *
+   * MagneticPointGroup.of("3m'").latticeSystems(); // => ['Hexagonal', 'Rhombohedral']
+   * ```
+   */
+  latticeSystems(): readonly LatticeSystem[] {
+    return Object.freeze(
+      call(() => native.space_lattice_systems('MagneticPointGroup', this.#position)) as LatticeSystem[],
+    );
+  }
+
+  /**
+   * Whether the group holds the inversion without time reversal.
+   *
+   * @example
+   * ```ts
+   * import { MagneticPointGroup } from 'symcrys';
+   *
+   * [MagneticPointGroup.of("m'm'm").isCentrosymmetric(), MagneticPointGroup.of("m'm'm'").isCentrosymmetric()]; // => [true, false]
+   * ```
+   */
+  isCentrosymmetric(): boolean {
+    return call(() => native.key_is_centrosymmetric('MagneticPointGroup', this.#position));
+  }
+
+  /**
+   * Whether the group is polar: a direction is fixed by every operation, time reversal aside.
+   *
+   * @example
+   * ```ts
+   * import { MagneticPointGroup } from 'symcrys';
+   *
+   * MagneticPointGroup.of("m'm2'").isPolar(); // => true
+   * ```
+   */
+  isPolar(): boolean {
+    return call(() => native.key_is_polar('MagneticPointGroup', this.#position));
+  }
+
+  /**
+   * Whether the group is enantiomorphic: it holds rotations only, with or without time reversal.
+   *
+   * @example
+   * ```ts
+   * import { MagneticPointGroup } from 'symcrys';
+   *
+   * MagneticPointGroup.of("4'22'").isEnantiomorphic(); // => true
+   * ```
+   */
+  isEnantiomorphic(): boolean {
+    return call(() => native.key_is_enantiomorphic('MagneticPointGroup', this.#position));
+  }
+
+  /**
+   * The Laue class of the crystal class, a crystal class.
+   *
+   * @example
+   * ```ts
+   * import { MagneticPointGroup } from 'symcrys';
+   *
+   * MagneticPointGroup.of("-4'2m'").laueClass().toString(); // => '4/mmm'
+   * ```
+   */
+  laueClass(): CrystalClass {
+    return crystalClassOf(call(() => native.key_laue_class('MagneticPointGroup', this.#position)));
+  }
+}
+
+/**
+ * The symbol of a black-and-white point group, as the crate writes it: the short symbol of ITC
+ * Vol. D Table 1.5.2.3 (pp. 111–112).
+ *
+ * @example
+ * ```ts
+ * import { BlackWhitePointGroup } from 'symcrys';
+ * import type { BlackWhitePointGroupSymbol } from 'symcrys';
+ *
+ * const symbol: BlackWhitePointGroupSymbol = BlackWhitePointGroup.of("4'/m 2/m 2'/m'").toString();
+ * symbol; // => "4'/mmm'"
+ * ```
+ */
+export type BlackWhitePointGroupSymbol =
+  | '-1\'' | '2\'' | 'm\'' | '2\'/m\'' | '2/m\'' | '2\'/m' | '2\'2\'2' | 'm\'m\'2' | '2\'m\'m'
+  | 'mm\'m\'' | 'm\'m\'m\'' | 'mmm\'' | '4\'' | '-4\'' | '4\'/m' | '4/m\'' | '4\'/m\'' | '4\'22\''
+  | '42\'2\'' | '4\'mm\'' | '4m\'m\'' | '-4\'2m\'' | '-4\'m2\'' | '-42\'m\'' | '4\'/mmm\''
+  | '4/mm\'m\'' | '4/m\'m\'m\'' | '4/m\'mm' | '4\'/m\'m\'m' | '-3\'' | '32\'' | '3m\'' | '-3m\''
+  | '-3\'m\'' | '-3\'m' | '6\'' | '-6\'' | '6\'/m\'' | '6/m\'' | '6\'/m' | '6\'22\'' | '62\'2\''
+  | '6\'mm\'' | '6m\'m\'' | '-6\'2m\'' | '-6\'m2\'' | '-6m\'2\'' | '6\'/m\'mm\'' | '6/mm\'m\''
+  | '6/m\'m\'m\'' | '6/m\'mm' | '6\'/mmm\'' | 'm\'-3\'' | '4\'32\'' | '-4\'3m\'' | 'm-3m\''
+  | 'm\'-3\'m\'' | 'm\'-3\'m';
+
+/**
+ * A black-and-white point group (ITC Vol. D Table 1.5.2.3, pp. 111–112), one of 58 singletons:
+ * the magnetic point groups of type III, in which time reversal is combined with half of the
+ * operations, with a key of their own that {@link MagneticPointGroup.blackWhite} makes a magnetic
+ * point group. A key: made by {@link BlackWhitePointGroup.of} from its symbol, compared by `===`;
+ * its settings and properties are those of its magnetic point group.
+ *
+ * @see {@link https://docs.rs/symcrys/latest/symcrys/magnetic_point_groups/enum.BlackWhitePointGroup.html |
+ * BlackWhitePointGroup} of the crate.
+ * @example
+ * ```ts
+ * import { BlackWhitePointGroup, MagneticPointGroup } from 'symcrys';
+ *
+ * const group = BlackWhitePointGroup.of("m'm2'");
+ * MagneticPointGroup.blackWhite(group).settings().length; // => 6
+ * ```
+ */
+export class BlackWhitePointGroup {
+  readonly #symbol: BlackWhitePointGroupSymbol;
+  /** The ordinal, the position in {@link BlackWhitePointGroup.ALL}, by which the native module
+   * reads the key. */
+  readonly #position: number;
+
+  private constructor(token: typeof GIVEN, symbol: BlackWhitePointGroupSymbol, position: number) {
+    if (token !== GIVEN) {
+      throw new TypeError('BlackWhitePointGroup: the keys are the singletons of BlackWhitePointGroup.of(symbol)');
+    }
+    this.#symbol = symbol;
+    this.#position = position;
+    Object.freeze(this);
+  }
+
+  /**
+   * The 58 black-and-white point groups, in the order of the crate.
+   *
+   * @example
+   * ```ts
+   * import { BlackWhitePointGroup } from 'symcrys';
+   *
+   * BlackWhitePointGroup.ALL.length; // => 58
+   * BlackWhitePointGroup.ALL.slice(0, 3).map(String); // => ["-1'", "2'", "m'"]
+   * ```
+   */
+  static readonly ALL: readonly BlackWhitePointGroup[] = Object.freeze(
+    members.BlackWhitePointGroupValues.map((symbol, position) => new BlackWhitePointGroup(GIVEN, symbol, position)),
+  );
+
+  /**
+   * The black-and-white point group that a symbol names, as {@link MagneticPointGroup.of} reads
+   * it.
+   *
+   * @throws TypeError where `symbol` is no string; a {@link SymcrysError} of the kind `Parse` for
+   * a text that names no black-and-white point group.
+   * @example
+   * ```ts
+   * import { BlackWhitePointGroup } from 'symcrys';
+   *
+   * // The full symbol of the setting m'm'm of the group mm'm'.
+   * BlackWhitePointGroup.of("2'/m' 2'/m' 2/m").toString(); // => "mm'm'"
+   * ```
+   */
+  static of(symbol: string): BlackWhitePointGroup {
+    return blackWhitePointGroupOf(call(() => native.key_of('BlackWhitePointGroup', symbol)));
+  }
+
+  /**
+   * Compares two groups in the order of {@link BlackWhitePointGroup.ALL}: -1, 0 or 1.
+   *
+   * @throws TypeError where `a` or `b` is no `BlackWhitePointGroup`.
+   * @example
+   * ```ts
+   * import { BlackWhitePointGroup } from 'symcrys';
+   *
+   * BlackWhitePointGroup.compare(BlackWhitePointGroup.of("-1'"), BlackWhitePointGroup.of("2'")); // => -1
+   * ```
+   */
+  static compare(a: BlackWhitePointGroup, b: BlackWhitePointGroup): -1 | 0 | 1 {
+    const x = keyArgument(a, BlackWhitePointGroup, 'a', 'BlackWhitePointGroup.compare');
+    const y = keyArgument(b, BlackWhitePointGroup, 'b', 'BlackWhitePointGroup.compare');
+    return call(() => native.key_compare('BlackWhitePointGroup', x.#position, y.#position));
+  }
+
+  /**
+   * Reads the JSON form, the symbol, back as the singleton, as {@link BlackWhitePointGroup.of}
+   * reads it.
+   *
+   * @throws TypeError where `json` is no string; a {@link SymcrysError} of the kind `Parse` for a
+   * text that names no black-and-white point group.
+   * @example
+   * ```ts
+   * import { BlackWhitePointGroup } from 'symcrys';
+   *
+   * BlackWhitePointGroup.fromJSON(JSON.parse('"2\'"')) === BlackWhitePointGroup.of("2'"); // => true
+   * ```
+   */
+  static fromJSON(json: unknown): BlackWhitePointGroup {
+    return blackWhitePointGroupOf(call(() => native.key_from_json('BlackWhitePointGroup', json)));
+  }
+
+  /**
+   * The JSON form, the symbol, which {@link BlackWhitePointGroup.fromJSON} reads.
+   *
+   * @example
+   * ```ts
+   * import { BlackWhitePointGroup } from 'symcrys';
+   *
+   * JSON.stringify(BlackWhitePointGroup.of("4'")); // => '"4\'"'
+   * ```
+   */
+  toJSON(): BlackWhitePointGroupSymbol {
+    return this.#symbol;
+  }
+
+  /**
+   * The symbol, which {@link BlackWhitePointGroup.of} reads.
+   *
+   * @example
+   * ```ts
+   * import { BlackWhitePointGroup } from 'symcrys';
+   *
+   * BlackWhitePointGroup.of("4'/m 2/m 2'/m'").toString(); // => "4'/mmm'"
+   * ```
+   */
+  toString(): BlackWhitePointGroupSymbol {
+    return this.#symbol;
+  }
+
+  /**
+   * Whether the two are the same group, which `===` tells as well.
+   *
+   * @throws TypeError where `other` is no `BlackWhitePointGroup`.
+   * @example
+   * ```ts
+   * import { BlackWhitePointGroup } from 'symcrys';
+   *
+   * BlackWhitePointGroup.of("m'm2'").equals(BlackWhitePointGroup.of("2'mm'")); // => true
+   * ```
+   */
+  equals(other: BlackWhitePointGroup): boolean {
+    return keyArgument(other, BlackWhitePointGroup, 'other', 'BlackWhitePointGroup.equals') === this;
+  }
+
+  /**
+   * The 0-based position in {@link BlackWhitePointGroup.ALL}.
+   *
+   * @example
+   * ```ts
+   * import { BlackWhitePointGroup } from 'symcrys';
+   *
+   * BlackWhitePointGroup.of("2'").ordinal(); // => 1
+   * ```
+   */
+  ordinal(): number {
+    return call(() => native.key_ordinal('BlackWhitePointGroup', this.#position));
+  }
+
+  /**
+   * The crystal class, the group with time reversal dropped from every operation.
+   *
+   * @example
+   * ```ts
+   * import { BlackWhitePointGroup } from 'symcrys';
+   *
+   * BlackWhitePointGroup.of("m'-3'm").crystalClass().toString(); // => 'm-3m'
+   * ```
+   */
+  crystalClass(): CrystalClass {
+    return crystalClassOf(call(() => native.key_crystal_class('BlackWhitePointGroup', this.#position)));
   }
 }
 
@@ -1979,11 +2699,13 @@ export class LineGroup {
  */
 export type CatalogueKey =
   | CrystalClass
+  | MagneticPointGroup
   | PlanePointGroup
   | LinePointGroup
   | PlaneGroup
   | FriezeGroup
-  | LineGroup;
+  | LineGroup
+  | BlackWhitePointGroup;
 
 /**
  * The key of a point group of the catalogue, of a family of groups without translations.
@@ -1999,7 +2721,7 @@ export type CatalogueKey =
  * key.defaultSetting().operations().length; // => 2
  * ```
  */
-export type PointGroupKey = CrystalClass | PlanePointGroup | LinePointGroup;
+export type PointGroupKey = CrystalClass | MagneticPointGroup | PlanePointGroup | LinePointGroup;
 
 /**
  * The key of a group with translations of the catalogue: a plane group, a frieze group or a space
@@ -2018,6 +2740,25 @@ export type PointGroupKey = CrystalClass | PlanePointGroup | LinePointGroup;
  */
 export type AffineGroupKey = PlaneGroup | FriezeGroup | LineGroup;
 
+/**
+ * The key of a magnetic group of the catalogue: a group of the magnetic superfamily of a group F
+ * of another family, its family group (ITA 2016 § 3.6.2.1, p. 852), the magnetic point groups of
+ * the crystal classes. A setting of the family is mapped onto F ({@link Setting.familyGroup}) and
+ * onto its unitary subgroup D ({@link Setting.unitarySubgroup}).
+ *
+ * @see {@link https://docs.rs/symcrys/latest/symcrys/trait.MagneticGroupKey.html |
+ * MagneticGroupKey} of the crate.
+ * @example
+ * ```ts
+ * import { MagneticPointGroup } from 'symcrys';
+ * import type { MagneticGroupKey } from 'symcrys';
+ *
+ * const key: MagneticGroupKey = MagneticPointGroup.of("41'");
+ * key.defaultSetting().familyGroup().correspondence(); // => [0, 1, 2, 3, 0, 1, 2, 3]
+ * ```
+ */
+export type MagneticGroupKey = MagneticPointGroup;
+
 /** The singleton at the position the crate gave, the ordinal of a key of `family`. */
 function singleton<K>(keys: readonly K[], position: number, family: Family): K {
   const key = keys[position];
@@ -2032,6 +2773,16 @@ function singleton<K>(keys: readonly K[], position: number, family: Family): K {
 /** The crystal class of an ordinal the crate gives. */
 export function crystalClassOf(position: number): CrystalClass {
   return singleton(CrystalClass.ALL, position, 'CrystalClass');
+}
+
+/** The magnetic point group of an ordinal the crate gives. */
+export function magneticPointGroupOf(position: number): MagneticPointGroup {
+  return singleton(MagneticPointGroup.ALL, position, 'MagneticPointGroup');
+}
+
+/** The black-and-white point group of an ordinal the crate gives. */
+export function blackWhitePointGroupOf(position: number): BlackWhitePointGroup {
+  return singleton(BlackWhitePointGroup.ALL, position, 'BlackWhitePointGroup');
 }
 
 /** The plane point group of an ordinal the crate gives. */
@@ -2064,16 +2815,20 @@ export function lineGroupOf(position: number): LineGroup {
 /**
  * The families of the keys, by the names of their classes as the native module reads them, in its
  * order: the one list of them in the layer, of which every other is made, each with the class of
- * its keys, the dimension of its groups and its kind, `point` for the point groups and `affine`
- * for the groups with translations.
+ * its keys, the dimension of its groups and its kind, `point` for the point groups without time
+ * reversal, `magnetic` for the magnetic point groups and `affine` for the groups with
+ * translations; and the key of the black-and-white point groups, of the kind `subset`, a subset of
+ * the magnetic point groups with a key of its own and no settings.
  */
 const FAMILIES = Object.freeze({
   CrystalClass: { type: CrystalClass, dimension: 3, kind: 'point' },
+  MagneticPointGroup: { type: MagneticPointGroup, dimension: 3, kind: 'magnetic' },
   PlanePointGroup: { type: PlanePointGroup, dimension: 2, kind: 'point' },
   LinePointGroup: { type: LinePointGroup, dimension: 1, kind: 'point' },
   PlaneGroup: { type: PlaneGroup, dimension: 2, kind: 'affine' },
   FriezeGroup: { type: FriezeGroup, dimension: 2, kind: 'affine' },
   LineGroup: { type: LineGroup, dimension: 1, kind: 'affine' },
+  BlackWhitePointGroup: { type: BlackWhitePointGroup, dimension: 3, kind: 'subset' },
 } as const);
 
 /** The key type of the families `F`. */
@@ -2087,24 +2842,51 @@ type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
 
 // The unions of the key types, written out for the declarations (`crates/MAPPING.md`,
 // decision 24), are those of the families.
-[true, true, true] satisfies [
+[true, true, true, true] satisfies [
   Same<CatalogueKey, KeyOf<Family>>,
-  Same<PointGroupKey, KeyOf<FamilyOfKind<'point'>>>,
+  Same<PointGroupKey, KeyOf<FamilyOfKind<'point' | 'magnetic'>>>,
   Same<AffineGroupKey, KeyOf<FamilyOfKind<'affine'>>>,
+  Same<MagneticGroupKey, KeyOf<FamilyOfKind<'magnetic'>>>,
 ];
 
 /** The families, in their order. */
 const ALL_FAMILIES = Object.freeze(Object.keys(FAMILIES) as Family[]);
 
-/** The families of the point groups. */
-export const POINT_FAMILIES: readonly Family[] = Object.freeze(
-  ALL_FAMILIES.filter((f) => FAMILIES[f].kind === 'point'),
-);
+/** The families of the kinds `kinds`. */
+function ofKinds(...kinds: string[]): readonly Family[] {
+  return Object.freeze(ALL_FAMILIES.filter((f) => kinds.includes(FAMILIES[f].kind)));
+}
+
+/** The families of the point groups, magnetic or not. */
+export const POINT_FAMILIES: readonly Family[] = ofKinds('point', 'magnetic');
+
+/** The families of the point groups without time reversal. */
+export const PLAIN_POINT_FAMILIES: readonly Family[] = ofKinds('point');
+
+/** The families of the groups without time reversal. */
+export const PLAIN_FAMILIES: readonly Family[] = ofKinds('point', 'affine');
+
+/** The families of the magnetic point groups. */
+export const MAGNETIC_FAMILIES: readonly Family[] = ofKinds('magnetic');
 
 /** The families of the groups with translations. */
-export const AFFINE_FAMILIES: readonly Family[] = Object.freeze(
-  ALL_FAMILIES.filter((f) => FAMILIES[f].kind === 'affine'),
+export const AFFINE_FAMILIES: readonly Family[] = ofKinds('affine');
+
+/** The families of the point groups of space, whose settings have tensor forms and axes. */
+export const SPACE_FAMILIES: readonly Family[] = Object.freeze(
+  POINT_FAMILIES.filter((f) => FAMILIES[f].dimension === 3),
 );
+
+/** What the groups of each list of families above are, as a refusal of a call for a family of
+ * none of them names them. */
+export const GROUPS_OF: ReadonlyMap<readonly Family[], string> = new Map([
+  [POINT_FAMILIES, 'a point group'],
+  [PLAIN_POINT_FAMILIES, 'a point group without time reversal'],
+  [PLAIN_FAMILIES, 'a group without time reversal'],
+  [MAGNETIC_FAMILIES, 'a magnetic point group'],
+  [AFFINE_FAMILIES, 'a group with translations'],
+  [SPACE_FAMILIES, 'a point group of space'],
+]);
 
 /** The dimension of the groups of each family. */
 export const DIMENSIONS: Readonly<Record<Family, number>> = Object.freeze(
@@ -2114,7 +2896,7 @@ export const DIMENSIONS: Readonly<Record<Family, number>> = Object.freeze(
 /** The family of the point groups of the dimension of the groups of `family`: of a group with
  * translations, that of its point group. */
 export function pointFamilyOf(family: Family): Family {
-  const found = POINT_FAMILIES.find((f) => DIMENSIONS[f] === DIMENSIONS[family]);
+  const found = PLAIN_POINT_FAMILIES.find((f) => DIMENSIONS[f] === DIMENSIONS[family]);
   if (found === undefined) {
     // Every dimension of a family has its point groups (crates/MAPPING.md, the families bound).
     throw new RangeError(`symcrys: the family ${family} has no point groups of its dimension`);

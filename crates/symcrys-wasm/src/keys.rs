@@ -1,6 +1,7 @@
 //! The keys of the families of the catalogue for the classes of the layer in TypeScript
-//! (`crates/MAPPING.md`, rule K): `CrystalClass`, `PlanePointGroup` and `LinePointGroup`, and of
-//! the groups with translations `PlaneGroup`, `FriezeGroup` and `LineGroup`. The key of an
+//! (`crates/MAPPING.md`, rule K): `CrystalClass`, `MagneticPointGroup` (and the key of its subset
+//! `BlackWhitePointGroup`), `PlanePointGroup` and `LinePointGroup`, and of the groups with
+//! translations `PlaneGroup`, `FriezeGroup` and `LineGroup`. The key of an
 //! instance and a key in a result cross the boundary as its ordinal, its 0-based position in `ALL`
 //! (decision 23): the layer makes the singletons of the symbols that `crates/members.txt` holds,
 //! in the order of `ALL`, and gives each the questions of the crate. The crate reads and writes
@@ -9,6 +10,7 @@
 //! Every answer is the crate's.
 
 use symcrys::crystal_classes::{CrystalClass, LatticeAxes, UniqueAxis};
+use symcrys::magnetic_point_groups::MagneticPointGroup;
 use symcrys::plane_groups::PlaneGroup;
 use symcrys::{CatalogueKey, Setting, SettingQuery};
 use wasm_bindgen::JsValue;
@@ -114,7 +116,7 @@ pub fn key_of(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "string")] symbol: &JsValue,
 ) -> Result<f64, JsValue> {
-    by_key!(family, "of", every, |K, OPERATION| {
+    by_key!(family, "of", keys, |K, OPERATION| {
         let read: K = text(symbol, "the symbol", OPERATION)?
             .parse()
             .map_err(Refusal::of(OPERATION))?;
@@ -133,7 +135,7 @@ pub fn key_compare(
     #[wasm_bindgen(unchecked_param_type = "number")] a: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] b: &JsValue,
 ) -> Result<i32, JsValue> {
-    by_key!(family, "compare", every, |K, OPERATION| {
+    by_key!(family, "compare", keys, |K, OPERATION| {
         let a: K = key(a, "a", OPERATION)?;
         let b: K = key(b, "b", OPERATION)?;
         Ok(order(&a, &b))
@@ -150,7 +152,7 @@ pub fn key_ordinal(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] ordinal: &JsValue,
 ) -> Result<f64, JsValue> {
-    by_key!(family, "ordinal", every, |K, OPERATION| {
+    by_key!(family, "ordinal", keys, |K, OPERATION| {
         let k: K = key(ordinal, "the key", OPERATION)?;
         Ok(count_result(k.ordinal(), OPERATION)?)
     })
@@ -297,40 +299,42 @@ fn member_option<T: Named>(
     member(value, &format!("the option {name}"), operation).map(Some)
 }
 
-/// `settingWith({ symbol, axes, uniqueAxis })` of a crystal class: the index of the setting the
-/// crate selects. The layer reads the options object (`options()` of `ts/arguments.ts`) and passes
-/// each option.
+/// `settingWith({ symbol, axes, uniqueAxis })` of a crystal class or a magnetic point group: the
+/// index of the setting the crate selects. The layer reads the options object (`options()` of
+/// `ts/arguments.ts`) and passes each option.
 ///
 /// # Errors
 ///
 /// A `TypeError` for an ordinal that is no integer or an option of the wrong type; a
 /// `RangeError` for an ordinal of no key; the crate's refusals of the selection.
 #[wasm_bindgen]
-pub fn crystal_class_setting_with(
+pub fn key_setting_with_axes(
+    #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] ordinal: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "string | undefined")] symbol: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "string | undefined")] axes: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "string | undefined")] unique_axis: &JsValue,
 ) -> Result<f64, JsValue> {
-    const OPERATION: &str = "CrystalClass.settingWith";
-    let k: CrystalClass = key(ordinal, "the key", OPERATION)?;
-    let mut selection = SettingQuery::new();
-    let symbol = symbol_option(symbol, OPERATION)?;
-    if let Some(symbol) = symbol.as_deref() {
-        selection = selection.symbol(symbol);
-    }
-    if let Some(axes) = member_option::<LatticeAxes>(axes, "axes", OPERATION)? {
-        selection = selection.axes(axes);
-    }
-    if let Some(axis) = member_option::<UniqueAxis>(unique_axis, "uniqueAxis", OPERATION)? {
-        selection = selection.unique_axis(axis);
-    }
-    let setting = k.setting_with(selection).map_err(Refusal::of(OPERATION))?;
-    Ok(index_result(setting, OPERATION)?)
+    by_key!(family, "settingWith", axes_query, |K, OPERATION| {
+        let k: K = key(ordinal, "the key", OPERATION)?;
+        let mut selection = SettingQuery::new();
+        let symbol = symbol_option(symbol, OPERATION)?;
+        if let Some(symbol) = symbol.as_deref() {
+            selection = selection.symbol(symbol);
+        }
+        if let Some(axes) = member_option::<LatticeAxes>(axes, "axes", OPERATION)? {
+            selection = selection.axes(axes);
+        }
+        if let Some(axis) = member_option::<UniqueAxis>(unique_axis, "uniqueAxis", OPERATION)? {
+            selection = selection.unique_axis(axis);
+        }
+        let setting = k.setting_with(selection).map_err(Refusal::of(OPERATION))?;
+        Ok(index_result(setting, OPERATION)?)
+    })
 }
 
-/// `settingWith({ symbol })` of a key whose only option is the symbol (every family but the
-/// crystal classes, [`crystal_class_setting_with`]): the index of the setting the crate selects.
+/// `settingWith({ symbol })` of a key whose only option is the symbol (every family but those of
+/// space, [`key_setting_with_axes`]): the index of the setting the crate selects.
 /// The layer reads the options object and passes the symbol.
 ///
 /// # Errors
@@ -355,92 +359,218 @@ pub fn key_setting_with(
     })
 }
 
-/// `schoenflies()` of a crystal class.
-///
-/// # Errors
-///
-/// A `TypeError` for an ordinal that is no integer, a `RangeError` for one of no crystal class.
-#[wasm_bindgen]
-pub fn crystal_class_schoenflies(
-    #[wasm_bindgen(unchecked_param_type = "number")] ordinal: &JsValue,
-) -> Result<String, JsValue> {
-    let k: CrystalClass = key(ordinal, "the key", "CrystalClass.schoenflies")?;
-    Ok(k.schoenflies().to_owned())
+/// The tensor properties of the groups of a family of space, of the type of its time reversal:
+/// [`TensorProperty`](symcrys::TensorProperty) of the crystal classes,
+/// [`MagneticTensorProperty`](symcrys::MagneticTensorProperty) of the magnetic point groups.
+trait Properties: Copy {
+    /// The property.
+    type Property: Named;
+    /// Whether the group allows the property.
+    fn allows(self, property: Self::Property) -> bool;
+    /// The properties the group allows.
+    fn allowed(self) -> &'static [Self::Property];
 }
 
-/// `shubnikov()` of a crystal class.
-///
-/// # Errors
-///
-/// A `TypeError` for an ordinal that is no integer, a `RangeError` for one of no crystal class.
-#[wasm_bindgen]
-pub fn crystal_class_shubnikov(
-    #[wasm_bindgen(unchecked_param_type = "number")] ordinal: &JsValue,
-) -> Result<String, JsValue> {
-    let k: CrystalClass = key(ordinal, "the key", "CrystalClass.shubnikov")?;
-    Ok(k.shubnikov().to_owned())
+impl Properties for CrystalClass {
+    type Property = symcrys::TensorProperty;
+    fn allows(self, property: Self::Property) -> bool {
+        self.allows_property(property)
+    }
+    fn allowed(self) -> &'static [Self::Property] {
+        self.allowed_properties()
+    }
 }
 
-/// `allowsProperty(property)` of a crystal class.
+impl Properties for MagneticPointGroup {
+    type Property = symcrys::MagneticTensorProperty;
+    fn allows(self, property: Self::Property) -> bool {
+        self.allows_property(property)
+    }
+    fn allowed(self) -> &'static [Self::Property] {
+        self.allowed_properties()
+    }
+}
+
+/// `schoenflies()` of a crystal class or a magnetic point group.
 ///
 /// # Errors
 ///
-/// A `TypeError` for an ordinal that is no integer or a property that is no `TensorProperty`; a
-/// `RangeError` for an ordinal of no crystal class.
+/// A `TypeError` for an ordinal that is no integer, a `RangeError` for one of no key.
 #[wasm_bindgen]
-pub fn crystal_class_allows_property(
+pub fn space_schoenflies(
+    #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] ordinal: &JsValue,
+) -> Result<String, JsValue> {
+    by_key!(family, "schoenflies", space, |K, OPERATION| {
+        let k: K = key(ordinal, "the key", OPERATION)?;
+        Ok(k.schoenflies().to_owned())
+    })
+}
+
+/// `shubnikov()` of a crystal class or a magnetic point group.
+///
+/// # Errors
+///
+/// A `TypeError` for an ordinal that is no integer, a `RangeError` for one of no key.
+#[wasm_bindgen]
+pub fn space_shubnikov(
+    #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] ordinal: &JsValue,
+) -> Result<String, JsValue> {
+    by_key!(family, "shubnikov", space, |K, OPERATION| {
+        let k: K = key(ordinal, "the key", OPERATION)?;
+        Ok(k.shubnikov().to_owned())
+    })
+}
+
+/// `allowsProperty(property)` of a crystal class or a magnetic point group, of a property of the
+/// type of the family.
+///
+/// # Errors
+///
+/// A `TypeError` for an ordinal that is no integer or a property of no member of the type of the
+/// family; a `RangeError` for an ordinal of no key.
+#[wasm_bindgen]
+pub fn space_allows_property(
+    #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] ordinal: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "string")] property: &JsValue,
 ) -> Result<bool, JsValue> {
-    const OPERATION: &str = "CrystalClass.allowsProperty";
-    let k: CrystalClass = key(ordinal, "the key", OPERATION)?;
-    let property = member(property, "the property", OPERATION)?;
-    Ok(k.allows_property(property))
+    by_key!(family, "allowsProperty", space, |K, OPERATION| {
+        let k: K = key(ordinal, "the key", OPERATION)?;
+        Ok(k.allows(member(property, "the property", OPERATION)?))
+    })
 }
 
-/// `allowedProperties()` of a crystal class, by the names of the variants.
+/// `allowedProperties()` of a crystal class or a magnetic point group, by the names of the
+/// variants.
 ///
 /// # Errors
 ///
-/// A `TypeError` for an ordinal that is no integer, a `RangeError` for one of no crystal class.
+/// A `TypeError` for an ordinal that is no integer, a `RangeError` for one of no key.
 #[wasm_bindgen]
-pub fn crystal_class_allowed_properties(
+pub fn space_allowed_properties(
+    #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] ordinal: &JsValue,
 ) -> Result<Vec<String>, JsValue> {
-    let k: CrystalClass = key(ordinal, "the key", "CrystalClass.allowedProperties")?;
-    Ok(k.allowed_properties()
-        .iter()
-        .map(|p| p.name().to_owned())
-        .collect())
+    by_key!(family, "allowedProperties", space, |K, OPERATION| {
+        let k: K = key(ordinal, "the key", OPERATION)?;
+        Ok(k.allowed().iter().map(|p| p.name().to_owned()).collect())
+    })
 }
 
-/// `crystalSystem()` of a crystal class, by the name of its variant.
+/// `crystalSystem()` of a crystal class or a magnetic point group, by the name of its variant.
 ///
 /// # Errors
 ///
-/// A `TypeError` for an ordinal that is no integer, a `RangeError` for one of no crystal class.
+/// A `TypeError` for an ordinal that is no integer, a `RangeError` for one of no key.
 #[wasm_bindgen]
-pub fn crystal_class_crystal_system(
+pub fn space_crystal_system(
+    #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] ordinal: &JsValue,
 ) -> Result<String, JsValue> {
-    let k: CrystalClass = key(ordinal, "the key", "CrystalClass.crystalSystem")?;
-    Ok(k.crystal_system().name().to_owned())
+    by_key!(family, "crystalSystem", space, |K, OPERATION| {
+        let k: K = key(ordinal, "the key", OPERATION)?;
+        Ok(k.crystal_system().name().to_owned())
+    })
 }
 
-/// `latticeSystems()` of a crystal class, by the names of the variants.
+/// `latticeSystems()` of a crystal class or a magnetic point group, by the names of the variants.
+///
+/// # Errors
+///
+/// A `TypeError` for an ordinal that is no integer, a `RangeError` for one of no key.
+#[wasm_bindgen]
+pub fn space_lattice_systems(
+    #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] ordinal: &JsValue,
+) -> Result<Vec<String>, JsValue> {
+    by_key!(family, "latticeSystems", space, |K, OPERATION| {
+        let k: K = key(ordinal, "the key", OPERATION)?;
+        Ok(k.lattice_systems()
+            .iter()
+            .map(|s| s.name().to_owned())
+            .collect())
+    })
+}
+
+/// `crystalClass()` of a magnetic point group or a black-and-white point group: the ordinal of
+/// its crystal class, the group with time reversal dropped.
+///
+/// # Errors
+///
+/// A `TypeError` for an ordinal that is no integer, a `RangeError` for one of no key.
+#[wasm_bindgen]
+pub fn key_crystal_class(
+    #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] ordinal: &JsValue,
+) -> Result<f64, JsValue> {
+    by_key!(family, "crystalClass", magnetic_keys, |K, OPERATION| {
+        let k: K = key(ordinal, "the key", OPERATION)?;
+        Ok(key_result(k.crystal_class(), OPERATION)?)
+    })
+}
+
+/// `kind` of a magnetic point group: the name of its variant, `White`, `Grey` or `BlackWhite`.
+///
+/// # Errors
+///
+/// A `TypeError` for an ordinal that is no integer, a `RangeError` for one of no key.
+#[wasm_bindgen]
+pub fn magnetic_point_group_kind(
+    #[wasm_bindgen(unchecked_param_type = "number")] ordinal: &JsValue,
+) -> Result<String, JsValue> {
+    let k: MagneticPointGroup = key(ordinal, "the key", "MagneticPointGroup.kind")?;
+    Ok(match k {
+        MagneticPointGroup::White(_) => "White",
+        MagneticPointGroup::Grey(_) => "Grey",
+        MagneticPointGroup::BlackWhite(_) => "BlackWhite",
+    }
+    .to_owned())
+}
+
+/// `MagneticPointGroup.white(crystalClass)` and `MagneticPointGroup.grey(crystalClass)`
+/// (`grey`): the ordinal of the white or the grey group of a crystal class, the variants of the
+/// crate.
 ///
 /// # Errors
 ///
 /// A `TypeError` for an ordinal that is no integer, a `RangeError` for one of no crystal class.
 #[wasm_bindgen]
-pub fn crystal_class_lattice_systems(
-    #[wasm_bindgen(unchecked_param_type = "number")] ordinal: &JsValue,
-) -> Result<Vec<String>, JsValue> {
-    let k: CrystalClass = key(ordinal, "the key", "CrystalClass.latticeSystems")?;
-    Ok(k.lattice_systems()
-        .iter()
-        .map(|s| s.name().to_owned())
-        .collect())
+pub fn magnetic_point_group_of_class(
+    #[wasm_bindgen(unchecked_param_type = "number")] crystal_class: &JsValue,
+    grey: bool,
+) -> Result<f64, JsValue> {
+    let operation = if grey {
+        "MagneticPointGroup.grey"
+    } else {
+        "MagneticPointGroup.white"
+    };
+    // The key type is that of the variant, the crystal classes.
+    let class = key(crystal_class, "the crystal class", operation)?;
+    let group = if grey {
+        MagneticPointGroup::Grey(class)
+    } else {
+        MagneticPointGroup::White(class)
+    };
+    Ok(key_result(group, operation)?)
+}
+
+/// `MagneticPointGroup.blackWhite(group)`: the ordinal of the black-and-white group, the variant
+/// of the crate.
+///
+/// # Errors
+///
+/// A `TypeError` for an ordinal that is no integer, a `RangeError` for one of no
+/// black-and-white group.
+#[wasm_bindgen]
+pub fn magnetic_point_group_black_white(
+    #[wasm_bindgen(unchecked_param_type = "number")] group: &JsValue,
+) -> Result<f64, JsValue> {
+    const OPERATION: &str = "MagneticPointGroup.blackWhite";
+    // The key type is that of the variant, the black-and-white point groups.
+    let group = MagneticPointGroup::BlackWhite(key(group, "the black-and-white group", OPERATION)?);
+    Ok(key_result(group, OPERATION)?)
 }
 
 /// `K.fromJSON(json)`: the ordinal of the key that the crate reads from the JSON form, the symbol.
@@ -453,7 +583,7 @@ pub fn key_from_json(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] json: &JsValue,
 ) -> Result<f64, JsValue> {
-    by_key!(family, "fromJSON", every, |K, OPERATION| {
+    by_key!(family, "fromJSON", keys, |K, OPERATION| {
         let read: K = text(json, "the JSON form, the symbol,", OPERATION)?
             .parse()
             .map_err(Refusal::of(OPERATION))?;
@@ -480,7 +610,7 @@ pub fn key_of_result_from_json(
             Refusal::of(OPERATION)(e).remedied(|| {
                 remedy_of_argument(
                     "the family",
-                    &every_family!(families_where, |F| input.parse::<F>().is_ok()),
+                    &every_family!(families_where, every, |F| input.parse::<F>().is_ok()),
                 )
             })
         })?;

@@ -11,7 +11,14 @@ import { CoordinateChange, readChange } from './change.js';
 import { call, within } from './errors.js';
 import { Flat } from './flat.js';
 import { Hkl, Uvw } from './indices.js';
-import type { CrystalClass, Family, LinePointGroup, PlanePointGroup, PointGroupKey } from './keys.js';
+import type {
+  CrystalClass,
+  Family,
+  LinePointGroup,
+  MagneticPointGroup,
+  PlanePointGroup,
+  PointGroupKey,
+} from './keys.js';
 import { DIMENSIONS, POINT_FAMILIES, familyOf, familyOfType, keyOf } from './keys.js';
 import { CartesianOp, cartesianIdentifiedOf, readCartesianOperation } from './cartesian.js';
 import type { AnyCartesianOp } from './cartesian.js';
@@ -483,11 +490,15 @@ export class SiteSymmetry<X extends Site, O> {
    * orientation that turns the default setting onto them; `undefined` for a group that is not
    * crystallographic.
    *
+   * Operations with time reversal give a magnetic point group, white, grey or black-and-white, the
+   * time reversal of each operation kept: the magnetic point group of a face (hkl) of a magnetic
+   * crystal, whose tensor forms are those of the surface.
+   *
    * @throws a {@link SymcrysError} of the kind `NotAGroup` or `OrderExceeded` for a site
    * symmetry, read from a JSON form, whose linear parts are no group, and the errors of the
    * constructor of {@link CartesianGroup} for Cartesian operations that are none; a `TypeError`
-   * for operations of space with time reversal, whose magnetic point groups the package does not
-   * bind yet, and a `RangeError` for those of the line or the plane.
+   * for operations without and with time reversal in one group, and a `RangeError` for operations
+   * of the line or the plane with time reversal, of which the crate has no magnetic family.
    * @example
    * ```ts
    * import { CrystalClass, Hkl } from 'symcrys';
@@ -512,13 +523,26 @@ export class SiteSymmetry<X extends Site, O> {
    * const site = CrystalClass.of('m-3m').defaultSetting().cartesianGroup().siteSymmetry([1, 1, 0]);
    * site.pointGroup()?.key().toString(); // => 'mm2'
    * ```
+   * @example
+   * ```ts
+   * import { Hkl, MagneticPointGroup, Setting } from 'symcrys';
+   *
+   * // m'm'm holds the inversion, its surface (001) keeps 2 along z and the primed mirrors: m'm'2.
+   * const surface = Setting.parse(MagneticPointGroup, "m'm'm").siteSymmetry(new Hkl(0, 0, 1)).pointGroup();
+   * [surface.key().toString(), surface.key().allowsProperty('Piezoelectric')]; // => ["m'm'2", true]
+   * ```
    */
   pointGroup(
     this: SiteSymmetry<Site, PointOp | AffineOp>,
   ): Identified<CrystalClass> | Identified<PlanePointGroup> | Identified<LinePointGroup>;
+  pointGroup(this: SiteSymmetry<Site, PointOp<boolean>>): Identified<MagneticPointGroup>;
   pointGroup(
     this: SiteSymmetry<Site, PointOp<boolean | undefined> | AffineOp<boolean | undefined>>,
-  ): Identified<CrystalClass> | Identified<PlanePointGroup> | Identified<LinePointGroup>;
+  ):
+    | Identified<CrystalClass>
+    | Identified<PlanePointGroup>
+    | Identified<LinePointGroup>
+    | Identified<MagneticPointGroup>;
   pointGroup(
     this: SiteSymmetry<readonly number[], CartesianOp>,
   ):
@@ -527,6 +551,9 @@ export class SiteSymmetry<X extends Site, O> {
     | CartesianIdentified<CrystalClass>
     | undefined;
   pointGroup(
+    this: SiteSymmetry<readonly number[], CartesianOp<boolean>>,
+  ): CartesianIdentified<MagneticPointGroup> | undefined;
+  pointGroup(
     this:
       | SiteSymmetry<Site, PointOp<boolean | undefined> | AffineOp<boolean | undefined>>
       | SiteSymmetry<readonly number[], CartesianOp<boolean | undefined>>,
@@ -534,9 +561,11 @@ export class SiteSymmetry<X extends Site, O> {
     | Identified<CrystalClass>
     | Identified<PlanePointGroup>
     | Identified<LinePointGroup>
+    | Identified<MagneticPointGroup>
     | CartesianIdentified<LinePointGroup>
     | CartesianIdentified<PlanePointGroup>
     | CartesianIdentified<CrystalClass>
+    | CartesianIdentified<MagneticPointGroup>
     | undefined;
   pointGroup(
     this: SiteSymmetry<Site, PointOrAffineOp> | SiteSymmetry<readonly number[], AnyCartesianOp>,
@@ -560,6 +589,7 @@ export class SiteSymmetry<X extends Site, O> {
     const type = siteType(this.site);
     const kind = type === 'Uvw' ? 'uvw' : type === 'Hkl' ? 'hkl' : type;
     const affine = ops.some((op) => op.translationPart() !== undefined);
+    const magnetic = ops.some((op) => op.timeReversal() !== undefined);
     const fields = {
       site: siteData(this.site),
       operations: this.operations,
@@ -568,7 +598,7 @@ export class SiteSymmetry<X extends Site, O> {
       multiplicity: this.multiplicity,
       isGeneral: this.isGeneral,
     };
-    return identifiedOf(call(() => native.site_symmetry_point_group(kind, affine, fields)));
+    return identifiedOf(call(() => native.site_symmetry_point_group(kind, affine, magnetic, fields)));
   }
 
   /**

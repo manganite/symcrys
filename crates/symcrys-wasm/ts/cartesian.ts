@@ -17,6 +17,7 @@ import type {
   CrystalClass,
   Family,
   LinePointGroup,
+  MagneticPointGroup,
   PlanePointGroup,
   PointGroupKey,
 } from './keys.js';
@@ -24,7 +25,10 @@ import { DIMENSIONS, POINT_FAMILIES, familyOf, familyOfType, keyOf } from './key
 import { Setting, settingOf } from './setting.js';
 import { cartesianSiteSymmetryOf, indicesOf, orbitOf, sameNumbers } from './sites.js';
 import type { OrbitEntry, SiteSymmetry } from './sites.js';
+import { specArgument, tensorFormOf } from './tensors.js';
+import type { MagneticTensorProperty, MagneticTensorSpec, TensorForm, TensorSpec } from './tensors.js';
 import { GIVEN, describe, given } from './values.js';
+import type { TensorProperty } from './vocabulary.js';
 
 /** The fields of a Cartesian operation as the crate gave them: the rows of its matrix and its
  * time reversal, frozen. */
@@ -310,6 +314,16 @@ export interface CartesianOperationDescription {
   readonly hasTimeReversal: boolean;
 }
 
+/** The matrix the native module holds of an `OrthogonalMatrix` (`OrthogonalMatrix` sets it). */
+let heldMatrix: (m: OrthogonalMatrix) => HeldOrthogonalMatrix;
+
+/** The matrix the native module holds of the `OrthogonalMatrix` that a caller passes as `name`
+ * to `operation` (`Tensor.rotated`), taken as `unknown`, so that the declarations name no type of
+ * the native module: a `TypeError` for a value that is no `OrthogonalMatrix`. */
+export function heldMatrixOf(value: unknown, name: string, operation: string): unknown {
+  return heldMatrix(instance(value, OrthogonalMatrix, name, operation));
+}
+
 /**
  * An orthogonal matrix of one, two or three dimensions, proper or improper, checked once when
  * it is made: the change of a right-handed orthonormal frame, for instance to the frame of a
@@ -329,6 +343,10 @@ export interface CartesianOperationDescription {
  */
 export class OrthogonalMatrix {
   readonly #held: HeldOrthogonalMatrix;
+
+  static {
+    heldMatrix = (m) => m.#held;
+  }
 
   /**
    * The matrix, if it is orthogonal within the tolerance, per entry of MᵀM − 1.
@@ -677,14 +695,14 @@ export class CartesianGroup<
 
   /**
    * The point group of the catalogue the operations generate: a crystal class, a plane point
-   * group or a point group of the line, with its setting where the operations lie in the
-   * Cartesian frame of the crate, the orientation that turns the default setting onto them and
-   * the correspondence of the caller's operations; `undefined` for a finite group that is not
-   * crystallographic (a fivefold rotation).
+   * group or a point group of the line, and of operations of space with time reversal a magnetic
+   * point group, with its setting where the operations lie in the Cartesian frame of the crate,
+   * the orientation that turns the default setting onto them and the correspondence of the
+   * caller's operations; `undefined` for a finite group that is not crystallographic (a fivefold
+   * rotation).
    *
-   * @throws TypeError for a group of space with time reversal, whose magnetic point groups the
-   * package does not bind yet; a `RangeError` for a group of the line or the plane with time
-   * reversal, which no family of magnetic groups holds.
+   * @throws a `RangeError` for a group of the line or the plane with time reversal, of which the
+   * crate has no magnetic family.
    * @example
    * ```ts
    * import { CartesianGroup, CrystalClass } from 'symcrys';
@@ -695,13 +713,104 @@ export class CartesianGroup<
    * found?.key().toString(); // => 'm-3m'
    * found?.setting()?.isDefault(); // => true
    * ```
+   * @example
+   * ```ts
+   * import { CartesianGroup, CartesianOp } from 'symcrys';
+   *
+   * // A twofold rotation about z combined with time reversal: the magnetic point group 2' with
+   * // its axis along z, the setting 1 1 2'.
+   * const found = new CartesianGroup([new CartesianOp([[-1, 0, 0], [0, -1, 0], [0, 0, 1]], { timeReversal: true })]).pointGroup();
+   * [found?.key().toString(), found?.setting()?.toString()]; // => ["2'", "1 1 2'"]
+   * ```
    */
-  pointGroup(): CartesianIdentified<LinePointGroup> | CartesianIdentified<PlanePointGroup> | CartesianIdentified<CrystalClass> | undefined {
+  pointGroup(
+    this: CartesianGroup<undefined>,
+  ): CartesianIdentified<LinePointGroup> | CartesianIdentified<PlanePointGroup> | CartesianIdentified<CrystalClass> | undefined;
+  pointGroup(this: CartesianGroup<boolean>): CartesianIdentified<MagneticPointGroup> | undefined;
+  pointGroup(
+    this: CartesianGroup<boolean | undefined>,
+  ):
+    | CartesianIdentified<LinePointGroup>
+    | CartesianIdentified<PlanePointGroup>
+    | CartesianIdentified<CrystalClass>
+    | CartesianIdentified<MagneticPointGroup>
+    | undefined;
+  pointGroup():
+    | CartesianIdentified<LinePointGroup>
+    | CartesianIdentified<PlanePointGroup>
+    | CartesianIdentified<CrystalClass>
+    | CartesianIdentified<MagneticPointGroup>
+    | undefined {
     return cartesianIdentifiedOf(call(() => this.#held.point_group())) as
       | CartesianIdentified<LinePointGroup>
       | CartesianIdentified<PlanePointGroup>
       | CartesianIdentified<CrystalClass>
+      | CartesianIdentified<MagneticPointGroup>
       | undefined;
+  }
+
+  /**
+   * The form of a tensor under a group of space, in the frame of its operations: of a
+   * {@link TensorSpec} under a group without time reversal, of a {@link MagneticTensorSpec} under
+   * one with it, whose time-odd tensor changes sign under an operation with time reversal.
+   *
+   * @throws TypeError where `spec` is no specification of the kind the group takes; a
+   * `RangeError` for a group of the line or the plane, as the tensor forms are those of space; a
+   * {@link SymcrysError} of the kind `FormUnresolved` where the form does not resolve within the
+   * deviation of the group.
+   * @example
+   * ```ts
+   * import { CartesianGroup, CartesianOp, CrystalClass, TensorProperty } from 'symcrys';
+   *
+   * // The operations of -43m written to six decimals: d14 = d25 = d36 alone (Yariv 1975, Table
+   * // 16.1, pp. 410–411).
+   * const ops = CrystalClass.of('-43m').defaultSetting().cartesianOperations();
+   * const group = new CartesianGroup(ops.map((op) => new CartesianOp(op.matrix().map((r) => r.map((x) => Math.round(x * 1e6) / 1e6)))), { tolerance: 1e-5 });
+   * group.tensorForm(TensorProperty.spec('Piezoelectric')).parameters(); // => [[0, 1, 2]]
+   * ```
+   */
+  tensorForm(this: CartesianGroup<undefined>, spec: TensorSpec): TensorForm;
+  tensorForm(this: CartesianGroup<boolean>, spec: MagneticTensorSpec): TensorForm;
+  tensorForm(spec: TensorSpec | MagneticTensorSpec): TensorForm {
+    const [rank, kind, intrinsic, parity] = specArgument(spec, 'the specification', 'CartesianGroup.tensorForm');
+    return tensorFormOf(call(() => this.#held.tensor_form(rank, kind, intrinsic, parity)));
+  }
+
+  /**
+   * Whether a group of space allows a tensor property: the tensor form of the property has a
+   * non-zero component. A {@link TensorProperty} of a group without time reversal, a
+   * {@link MagneticTensorProperty} of one with it.
+   *
+   * @throws TypeError where `property` is no property of the kind the group takes; a `RangeError`
+   * for a group of the line or the plane.
+   * @example
+   * ```ts
+   * import { CrystalClass } from 'symcrys';
+   *
+   * CrystalClass.of('4mm').defaultSetting().cartesianGroup().allowsProperty('Pyroelectric'); // => true
+   * ```
+   */
+  allowsProperty(this: CartesianGroup<undefined>, property: TensorProperty): boolean;
+  allowsProperty(this: CartesianGroup<boolean>, property: MagneticTensorProperty): boolean;
+  allowsProperty(property: TensorProperty | MagneticTensorProperty): boolean {
+    return call(() => this.#held.allows_property(property));
+  }
+
+  /**
+   * The tensor properties a group of space allows, in the order of the properties of its kind.
+   *
+   * @throws a `RangeError` for a group of the line or the plane.
+   * @example
+   * ```ts
+   * import { CrystalClass } from 'symcrys';
+   *
+   * CrystalClass.of('6mm').defaultSetting().cartesianGroup().allowedProperties(); // => ['Pyroelectric', 'Piezoelectric']
+   * ```
+   */
+  allowedProperties(this: CartesianGroup<undefined>): readonly TensorProperty[];
+  allowedProperties(this: CartesianGroup<boolean>): readonly MagneticTensorProperty[];
+  allowedProperties(): readonly (TensorProperty | MagneticTensorProperty)[] {
+    return Object.freeze(call(() => this.#held.allowed_properties()) as (TensorProperty | MagneticTensorProperty)[]);
   }
 
   /**

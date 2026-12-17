@@ -5,7 +5,9 @@
 //! exact, as the parts of its rationals, or in floating point, as the layer names it (`kind`);
 //! every answer is the crate's.
 
-use symcrys::{Metric, Points, Tolerance, WyckoffDistanceOptions, WyckoffPosition};
+use symcrys::{
+    MagneticWyckoffPosition, Metric, Points, Tolerance, WyckoffDistanceOptions, WyckoffPosition,
+};
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
 
@@ -130,6 +132,19 @@ impl<const N: usize> Encode for WyckoffPosition<N> {
     }
 }
 
+/// A Wyckoff position of a magnetic point group as a result: the fields of a Wyckoff position,
+/// then the moments, one integer matrix per coordinate.
+impl<const N: usize> Encode for MagneticWyckoffPosition<N> {
+    fn encode(&self, out: &mut Flat) {
+        self.letter().encode_utf8(&mut [0; 4]).encode(out);
+        self.multiplicity().encode(out);
+        self.site_symmetry_symbol().encode(out);
+        self.coordinates().encode(out);
+        self.site_symmetry_operations().encode(out);
+        self.moments().encode(out);
+    }
+}
+
 /// `wyckoffPosition(x, { tolerance })` of `Setting`: the Wyckoff position of an exact point, or
 /// the one a point in floating point lies on within the tolerance.
 ///
@@ -148,8 +163,7 @@ pub fn setting_wyckoff_position(
 ) -> Result<Vec<f64>, JsValue> {
     by_setting!(family, "wyckoffPosition", every, |K, N, OPERATION| {
         let setting = setting_of!(K, key, index, OPERATION);
-        let position: &WyckoffPosition<N> = match point::<N>(kind, x, options_tolerance, OPERATION)?
-        {
+        let position = match point::<N>(kind, x, options_tolerance, OPERATION)? {
             (Fixed::Exact(v), _) => setting
                 .wyckoff_position(v)
                 .map_err(Refusal::of(OPERATION))?,
@@ -175,8 +189,7 @@ pub fn setting_wyckoff_positions(
 ) -> Result<Vec<f64>, JsValue> {
     by_setting!(family, "wyckoffPositions", every, |K, N, OPERATION| {
         let setting = setting_of!(K, key, index, OPERATION);
-        let positions: &[WyckoffPosition<N>] = setting.wyckoff_positions();
-        Ok(Flat::of(positions, OPERATION)?)
+        Ok(Flat::of(setting.wyckoff_positions(), OPERATION)?)
     })
 }
 
@@ -238,7 +251,7 @@ pub fn setting_wyckoff_distances(
     #[wasm_bindgen(unchecked_param_type = "unknown")] options_basis: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] options_tolerance: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
-    by_setting!(family, "wyckoffDistances", every, |K, N, OPERATION| {
+    by_setting!(family, "wyckoffDistances", plain, |K, N, OPERATION| {
         let setting = setting_of!(K, key, index, OPERATION);
         Ok(match point::<N>(kind, x, options_tolerance, OPERATION)? {
             (Fixed::Exact(v), _) => {
