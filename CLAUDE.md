@@ -139,7 +139,9 @@ without a stated technical reason (`GUIDE.md` §4, "One scheme for every case of
 4. **Bindings** (`crates/`). Does each binding compute nothing, give the whole API of the crate
    as its mapping says, and read natively in its language as `GUIDE.md` §5, "Bindings",
    states? Figures: places where a binding computes, items of the crate without a counterpart or an
-   exclusion (from the coverage test of the bindings), departures from the rules of the bindings.
+   exclusion (from the coverage test of the bindings), departures from the rules of the bindings,
+   and messages, doc comments or comments that a user of the language would not understand or
+   would misread.
    Counted by reading the Rust and the Python or TypeScript source of each binding and its stubs or
    declarations, per binding; a place is a function, a type or a conversion of a binding.
 

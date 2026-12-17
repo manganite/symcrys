@@ -514,7 +514,10 @@ say how the API is carried over.
   for the users of its language, with an example in that language that runs and states its
   results, which a test of the binding checks, for the members of classes as well; it names the
   concept as the crate's rustdoc does and links the guide of the documentation site for the
-  concept and the crate's rustdoc for its print sources.
+  concept and the crate's rustdoc for its print sources. A doc comment, a message and a comment a
+  user reads speak the terms of the binding's language: no item, type or spelling of Rust
+  (`SymOp::parse`, `Option`, `i64`, `Vec`), which a test of each binding looks for in its
+  declarations or stubs and in its messages.
 - **Tests.** Each binding is tested in its language: every public function at least once, on input
   whose result the crate's tests anchor in print, with the printed values as expected values, and
   the boundary on each of its failures and every kind of error.
