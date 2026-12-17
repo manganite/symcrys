@@ -468,7 +468,10 @@ export class CellParameters {
    *
    * @throws a {@link SymcrysError} of the kind `InvalidInput` for an edge length that is not
    * positive or angles that give no cell,
-   * `OutOfRange` for an entry beyond the range of `number`.
+   * `OutOfRange` for an entry or an edge length of the basis beyond the range of `number`,
+   * `Singular` for a basis that `new Lattice` refuses as degenerate, which angles can give near
+   * the bound, or farther inside it where an entry of the basis is subnormal, wherever the
+   * rounding of the entries makes the basis flatter than the angles.
    * @example
    * ```ts
    * import { CellParameters } from 'symcrys';
@@ -656,7 +659,10 @@ export class PlaneCellParameters {
    *
    * @throws a {@link SymcrysError} of the kind `InvalidInput` for an edge length that is not
    * positive or an angle that gives no cell,
-   * `OutOfRange` for an entry beyond the range of `number`.
+   * `OutOfRange` for an entry or an edge length of the basis beyond the range of `number`,
+   * `Singular` for a basis that `new Lattice` refuses as degenerate, which an angle can give
+   * near the bound, or farther inside it where an entry of the basis is subnormal, wherever the
+   * rounding of the entries makes the basis flatter than the angle.
    * @example
    * ```ts
    * import { PlaneCellParameters } from 'symcrys';
@@ -815,7 +821,10 @@ export class CellAngles {
 
   /**
    * Whether the angles belong to a cell: each between 0° and 180°, and the axes not in one plane
-   * (V/(abc) above `tolerances.FLAT_CELL_RATIO`).
+   * (V/(abc) above `tolerances.FLAT_CELL_RATIO`). The angles alone decide it: a cell whose angles
+   * lie near the bound, or farther inside it where an entry of the basis is subnormal, can still
+   * be refused by {@link CellParameters.lattice}, where the rounding of the entries of the basis
+   * makes it flatter than the angles and `new Lattice` refuses it.
    *
    * @example
    * ```ts
