@@ -8,6 +8,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   AffineGroup,
+  AffineIdentified,
+  CartesianIdentified,
+  Identified,
+  PlanePointGroup,
   CartesianGroup,
   CartesianOp,
   ConventionalDefect,
@@ -183,6 +187,14 @@ test('a refusal of the crate whose remedy lies in an option or an argument of th
     [() => OperationDescription.parse('3+_111', 2), 'the crate reads it in the dimension 3: pass 3 as the dimension'],
     [() => Setting.parse(CrystalClass, 'p2mm'), 'the crate reads it in the family PlaneGroup or FriezeGroup: pass one of them as the family'],
     [() => Setting.parse(LineGroup, 'm'), 'the crate reads it in the family CrystalClass, PlanePointGroup or LinePointGroup: pass one of them as the family'],
+    // The readers of the JSON form of a setting and of an identified group take the family as
+    // `Setting.parse` does: the key or the setting read in another family.
+    [() => Setting.fromJSON(CrystalClass, 'p2mm'), 'the crate reads it in the family PlaneGroup or FriezeGroup: pass one of them as the family'],
+    [() => Identified.fromJSON(CrystalClass, { key: 'p2mm' }), 'the crate reads it in the family PlaneGroup or FriezeGroup: pass one of them as the family'],
+    [() => AffineIdentified.fromJSON(LineGroup, { key: 'p2mm' }), 'the crate reads it in the family PlaneGroup or FriezeGroup: pass one of them as the family'],
+    [() => CartesianIdentified.fromJSON(PlanePointGroup, { key: 'm-3m' }), 'the crate reads it in the family CrystalClass: pass CrystalClass as the family'],
+    // A hint states how the crate reads the input, also against an option the caller gave.
+    [() => SymOp.parse('x,y,z', { magnetic: true }), 'the crate reads it as a point operation without time reversal: pass { magnetic: false }'],
   ];
   for (const [f, sentence] of cases) {
     const e = caught(f);
@@ -197,6 +209,9 @@ test('a refusal of the crate whose remedy lies in an option or an argument of th
     () => SymOp.parse('2x,y [u,v]', { magnetic: true }),
     () => Hkl.parse('(1q)', 2),
     () => Setting.parse(CrystalClass, 'q'),
+    () => Identified.fromJSON(CrystalClass, { key: 'q' }),
+    // A key read by its own class has no family argument: its class is the family.
+    () => CrystalClass.fromJSON('p2mm'),
   ]) {
     const e = caught(f);
     assert.ok(e instanceof SymcrysError, String(e));
@@ -236,4 +251,26 @@ test('an option of a name the function does not take is refused, with the option
   }
   // An option named, given as undefined, is the default.
   assert.equal(String(SymOp.parse('-x', { affine: undefined, magnetic: undefined })), '-x');
+  // The options are a plain object of their own properties: no Map, no instance of a class, no
+  // object that would give its options through its prototype; an object without a prototype is
+  // plain.
+  const orbit = (options) => m.orbit([0.5, 0, 0], options);
+  class Options {
+    constructor() {
+      this.tolerance = -1;
+    }
+  }
+  for (const [options, what] of [
+    [new Map([['tolerance', -1]]), 'a Map'],
+    [new Options(), 'a Options'],
+    [Object.create({ tolerance: -1 }), 'an object with a prototype of its own'],
+  ]) {
+    const e = caught(() => orbit(options));
+    assert.equal(e.constructor, TypeError, String(e));
+    assert.equal(e.message, `Setting.orbit: the options must be a plain object of their own properties, not ${what}`);
+  }
+  const bare = Object.create(null);
+  bare.tolerance = 1e-6;
+  assert.equal(orbit(bare).length, orbit({ tolerance: 1e-6 }).length);
+  assert.equal(caught(() => orbit(Object.assign(Object.create(null), { tolerance: -1 }))).kind, 'InvalidTolerance');
 });

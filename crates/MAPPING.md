@@ -281,8 +281,12 @@ to them.
   (`WyckoffDistanceOptions`, `SettingQuery`) is folded into the keywords it builds. An option of
   a name the function does not take is a `TypeError` that names it and the options the function
   takes (in Python the language's own, of a keyword argument; in TypeScript one function of the
-  layer reads every options object); in TypeScript every option is declared `?: T | undefined`,
-  so that a caller whose types read `exactOptionalPropertyTypes` may write one `undefined`.
+  layer reads every options object, the query of `settingWith` included, whose criteria are its
+  options: `the options have no option axes: the options are symbol`, `the option symbol must be
+  a string`); in TypeScript the options are a plain object of its own properties, and a `Map`, an
+  instance of a class or an object that would give its options through its prototype is a
+  `TypeError`; every option is declared `?: T | undefined`, so that a caller whose types read
+  `exactOptionalPropertyTypes` may write one `undefined`.
 - **Rule S, one method for several kinds of argument.** A method generic over a sealed trait
   (`Site`, `Point`, `Direction`, `DirectVector`, `ReciprocalVector`) or over `T: Real` is one
   method with overloads: in the Python stubs `@overload` per kind of argument, in the
@@ -341,7 +345,21 @@ to them.
   an affine operation without time reversal: pass { affine: true }`, Python `pass affine=True`;
   `; the crate reads it in
   the dimension 1 or 2: pass one of them as the dimension`); kind and data stay the crate's. One
-  function of each binding appends the sentence, and every such sentence passes through it. In
+  function of each binding appends the sentence, and every such sentence passes through it. A
+  sentence states how the crate reads the input, also against an option the caller gave
+  (`SymOp.parse('x,y,z', { magnetic: true })`: `…; the crate reads it as a point operation
+  without time reversal: pass { magnetic: false }`), after the crate's own description of the text
+  it expects. The cases are: the kind of `SymOp.parse` (`affine`, `magnetic`); the dimension of
+  `parse(text, dimension)` of `Hkl`, `Uvw`, `SymbolicIndices` and `OperationDescription`; the
+  family of `Setting.parse` and `Setting.fromJSON`, and of the key and the setting that
+  `Identified.fromJSON`, `AffineIdentified.fromJSON` and `CartesianIdentified.fromJSON` read in
+  the family their caller names. The others have none: `SymOp.identity` is refused only at the
+  boundary; a key read by its own class (`CrystalClass.of`, `CrystalClass.fromJSON`) has its
+  family in its class, as in the crate, no argument; a refusal of a tolerance names the option
+  `tolerance` in the crate's text already, and one of a fraction (`CoordinateChange.read`) the
+  fractions, the package's `Rational`; `Coordinates.parse`, `Hkil.parse` and `Uvtw.parse` take no
+  dimension; exact and floating-point input is told by its type, of which no refusal has a
+  remedy. In
   Python `OverflowError` is no name of
   `__all__`, so that `from symcrys import *` does not hide Python's own (`symcrys.OverflowError`
   names it); no name of `__all__` is that of a builtin.
@@ -474,7 +492,7 @@ to them.
 | --- | --- | --- | --- |
 | `SymOp` | `class SymOp(Generic[T, W])` | `class SymOp<T, W>` | One generic type (rule G): `T` the time reversal, `None` (`undefined`) or `bool`; `W` the translation part, `None` (`undefined`) for a point operation or `FractionArray` (`Rational[]`) (decision 4). A value class. Text form (`x,-y,z+1/2`; with the moment of an operation of a magnetic group, `-x,y,-z [u,-v,w]`): `str(op)` and the static `SymOp.parse(text: str, *, affine: bool = False, magnetic: bool = False) -> SymOp`, not the constructor, whose `translation` is the translation part itself; TypeScript `toString()` and `SymOp.parse(text: string, options?: { affine?: boolean; magnetic?: boolean }): SymOp`. The text gives `N`, the options the kind, as in `SymOp.identity`: `affine` an array as `W`, `magnetic` `T` = `bool`, absent `None` (`undefined`); a text of another kind is refused (decision 4). Traits: Display, FromStr, Eq, Hash, Default. |
 | `SymOp::describe` | `describe(self: AffineOp) -> AffineOperationDescription` | `describe(this: AffineOp): AffineOperationDescription` | Of an `AffineOp` without time reversal (the impl block `SymOp<N, NonMagnetic, Vector<Rational, N>>`). |
-| `SymOp::new` | `SymOp(linear: IntArrayLike, translation: FractionArrayLike \| None = None, *, time_reversal: bool \| None = None)` | `new SymOp(linear: number[][], translation?: Rational[], options?: { timeReversal?: boolean })` | `translation` absent: a point operation; `time_reversal` absent: `NonMagnetic`, present: `Magnetic` (decision 4). |
+| `SymOp::new` | `SymOp(linear: IntArrayLike, translation: FractionArrayLike \| None = None, *, time_reversal: bool) -> SymOp[bool, W]; SymOp(linear: IntArrayLike, translation: FractionArrayLike \| None = None, *, time_reversal: None = None) -> SymOp[None, W]; SymOp(linear: IntArrayLike, translation: FractionArrayLike \| None = None, *, time_reversal: bool \| None = None) -> SymOp[bool \| None, W]` | `new SymOp(linear: number[][], translation: W \| undefined, options: { timeReversal: T }): SymOp<T, W>; new SymOp(linear: number[][], translation?: W, options?: { timeReversal?: undefined }): SymOp<undefined, W>; new SymOp(linear: number[][], translation: W \| undefined, options?: { timeReversal?: boolean \| undefined }): SymOp<boolean \| undefined, W>` | `translation` absent: a point operation, `W` = `None` (`undefined`); `time_reversal` absent: `NonMagnetic`, `T` = `None` (`undefined`); present: `Magnetic`, `T` the type of the value given, `bool`, or `bool \| None` of a value of that type or of an options value whose time reversal is optional (decision 4). TypeScript: the first signature takes a time reversal of a boolean type, the others type the options value as written here, with `{}` in the last, so that TypeScript keeps its `undefined` (rule G). |
 | `SymOp::identity` | `static identity(dimension: int, *, affine: bool = False, magnetic: bool = False) -> SymOp` | `static identity(dimension: number, options?: { affine?: boolean; magnetic?: boolean }): SymOp` | `dimension`: N is not given by input (decision 2). `affine` gives the affine identity, `magnetic` that of a magnetic group, which does not reverse time, as the crate's `identity()` of each type; overloads type the result (`PointOp`, `AffineOp`, `PointOp[bool]`, …; decision 4). |
 | `SymOp::linear_part` | `linear_part() -> IntArray` | `linearPart(): number[][]` |  |
 | `SymOp::translation_part` | `translation_part() -> W` | `translationPart(): W` |  |
@@ -786,7 +804,7 @@ the note of each row names the families, found by compiling every method for eve
 | `CartesianGroup::allows_property` | `allows_property(self: CartesianGroup[None], property: TensorProperty) -> bool; allows_property(self: CartesianGroup[bool], property: MagneticTensorProperty) -> bool` | `allowsProperty(this: CartesianGroup<undefined>, property: TensorProperty): boolean; allowsProperty(this: CartesianGroup<boolean>, property: MagneticTensorProperty): boolean` | Of space only, `ValueError` (`RangeError`) for N ≠ 3 (decision 17); the property type by time reversal (two impl blocks), typed on the receiver (rule G); `TypeError` otherwise. |
 | `CartesianGroup::allowed_properties` | `allowed_properties(self: CartesianGroup[None]) -> list[TensorProperty]; allowed_properties(self: CartesianGroup[bool]) -> list[MagneticTensorProperty]` | `allowedProperties(this: CartesianGroup<undefined>): TensorProperty[]; allowedProperties(this: CartesianGroup<boolean>): MagneticTensorProperty[]` | Of space only, `ValueError` (`RangeError`) for N ≠ 3 (decision 17); the property type by time reversal (two impl blocks), typed on the receiver (rule G). |
 | `CartesianOp` | `class CartesianOp(Generic[T])` | `class CartesianOp<T>` | One generic type (rule G): `T` the time reversal, `None` (`undefined`) or `bool` (decision 4). A value class: an operation of a caller. Traits: PartialEq. |
-| `CartesianOp::new` | `CartesianOp(matrix: FloatArrayLike, *, time_reversal: bool \| None = None)` | `new CartesianOp(matrix: number[][], options?: { timeReversal?: boolean })` | `time_reversal` absent: `NonMagnetic`, `T` = `None` (`undefined`); present: `Magnetic`, `T` = `bool`, the type of the value given (decision 4). |
+| `CartesianOp::new` | `CartesianOp(matrix: FloatArrayLike, *, time_reversal: bool) -> CartesianOp[bool]; CartesianOp(matrix: FloatArrayLike, *, time_reversal: None = None) -> CartesianOp[None]; CartesianOp(matrix: FloatArrayLike, *, time_reversal: bool \| None = None) -> CartesianOp[bool \| None]` | `new CartesianOp(matrix: number[][], options: { timeReversal: T }): CartesianOp<T>; new CartesianOp(matrix: number[][], options?: { timeReversal?: undefined }): CartesianOp<undefined>; new CartesianOp(matrix: number[][], options?: { timeReversal?: boolean \| undefined }): CartesianOp<boolean \| undefined>` | `time_reversal` absent: `NonMagnetic`, `T` = `None` (`undefined`); present: `Magnetic`, `T` the type of the value given, `bool`, or `bool \| None` of a value of that type or of an options value whose time reversal is optional (decision 4); TypeScript as `SymOp::new`. |
 | `CartesianOp::matrix` | `matrix() -> FloatArray` | `matrix(): number[][]` |  |
 | `CartesianOp::time_reversal` | `time_reversal() -> T` | `timeReversal(): T` | `None` (`undefined`) for an operation without time-reversal part, else `bool` (decision 4). |
 | `CartesianOp::has_time_reversal` | `has_time_reversal() -> bool` | `hasTimeReversal(): boolean` |  |
@@ -1397,7 +1415,8 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
     passes with each question; the native module asks the key for `setting(index)`, and `equals`
     compares the key by `===` and the index, the crate's equality of a setting. The family of a key
     is told by its class, so that a method that some families lack is refused with a `TypeError`
-    before the native module is called (decision 3). The query of `settingWith` is an object of the
-    criteria of the family, each optional and `undefined` as none; a criterion the family does not
-    know is a `TypeError`, as the types of the declarations forbid it. The unions `CatalogueKey`,
+    before the native module is called (decision 3). The query of `settingWith` is the options
+    object of the call, read as every options object (rule O), its options the criteria of the
+    family, each optional and `undefined` as none; an option the family does not take is a
+    `TypeError`, as the types of the declarations forbid it. The unions `CatalogueKey`,
     `PointGroupKey` and `AffineGroupKey` hold the key types the package binds, and grow with them.

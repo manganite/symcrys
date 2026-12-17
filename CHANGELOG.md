@@ -55,14 +55,15 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     variant of the crate's error and whose `data` holds its fields, the message the crate's with
     the operation named as the caller called it, followed, where the crate reads the input with
     another value of an option or argument of the package (the kind of `SymOp.parse`, the
-    dimension of `parse(text, dimension)`, the family of `Setting.parse`), by a sentence that
-    names it; a value of the wrong type is a `TypeError`, one of the wrong shape or dimension a
+    dimension of `parse(text, dimension)`, the family of `Setting.parse`, `Setting.fromJSON` and
+    the readers of an identified group), by a sentence that names it; a value of the wrong type is a `TypeError`, one of the wrong shape or dimension a
     `RangeError`.
   - Numbers: integers within ±(2⁵³ − 1), any beyond refused as an overflow, never rounded; exact
     numbers as the immutable class `Rational`.
-  - Options: an object of the options a function names, each declared `?: T | undefined`, so
-    that a caller under `exactOptionalPropertyTypes` may write one `undefined`; an option of
-    another name is a `TypeError` that lists the options the function takes.
+  - Options: a plain object of the options a function names, the query of `settingWith`
+    included, each declared `?: T | undefined`, so that a caller under
+    `exactOptionalPropertyTypes` may write one `undefined`; an option of another name, and a
+    `Map`, an instance of a class or options inherited through a prototype, is a `TypeError`.
   - Lattices and cells: `Lattice` with its metric, reciprocal basis, directions, face normals and
     angles; the parameters of a cell of space and of the plane; the Bravais lattices, lattice
     systems and the cells of the Bravais lattices with the changes between them, and their

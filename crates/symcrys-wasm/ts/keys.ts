@@ -9,7 +9,7 @@
 // gives (decision 23); every answer is the crate's.
 
 import * as native from '../pkg/symcrys_wasm.js';
-import { instance } from './arguments.js';
+import { instance, options } from './arguments.js';
 import type { LatticeSystem, PlaneBravaisLattice, UniqueAxis } from './cells.js';
 import { call } from './errors.js';
 import { Flat } from './flat.js';
@@ -138,7 +138,7 @@ export const AFFINE_FAMILIES: readonly Family[] = Object.freeze([
   'LineGroup',
 ]);
 
-/** The options of `settingWith` of a crystal class: its criteria, each optional. */
+/** The options of `settingWith` of a crystal class, each optional: the criteria of the selection. */
 interface CrystalClassQuery {
   /** The symbol of the setting, its key or its short or full symbol, without a qualifier. */
   readonly symbol?: string | undefined;
@@ -148,7 +148,7 @@ interface CrystalClassQuery {
   readonly uniqueAxis?: UniqueAxis | undefined;
 }
 
-/** The options of `settingWith` of a family whose only criterion is the symbol. */
+/** The options of `settingWith` of a family whose only option is the symbol. */
 interface SymbolQuery {
   /** The symbol of the setting, its key or its short or full symbol. */
   readonly symbol?: string | undefined;
@@ -439,9 +439,9 @@ export class CrystalClass {
    * one with the axes and the unique axis it gives, or the default where several have them; the
    * default setting without a query.
    *
-   * @throws TypeError where the query is no object of the criteria `symbol`, `axes` and
-   * `uniqueAxis`; a {@link SymcrysError} of the kind `InvalidInput` for a criterion that does
-   * not apply to the class, `Parse` for a symbol of no setting of it, `Ambiguous` for one of
+   * @throws TypeError where the query is no object of the options `symbol`, `axes` and
+   * `uniqueAxis` or an option is of the wrong type; a {@link SymcrysError} of the kind
+   * `InvalidInput` for an option that does not apply to the class, `Parse` for a symbol of no setting of it, `Ambiguous` for one of
    * several settings without the default.
    * @example
    * ```ts
@@ -453,9 +453,14 @@ export class CrystalClass {
    * ```
    */
   settingWith(query?: CrystalClassQuery): Setting<CrystalClass> {
+    const { symbol, axes, uniqueAxis } = options(query, 'CrystalClass.settingWith', [
+      'symbol',
+      'axes',
+      'uniqueAxis',
+    ]);
     return settingOf(
       this,
-      call(() => native.crystal_class_setting_with(this.#position, query)),
+      call(() => native.crystal_class_setting_with(this.#position, symbol, axes, uniqueAxis)),
     );
   }
 
@@ -771,7 +776,7 @@ export class PlanePointGroup {
   /**
    * The setting a query selects: the one its symbol names, the default without a query.
    *
-   * @throws TypeError where the query is no object of the criterion `symbol`; a
+   * @throws TypeError where the query is no object of the option `symbol` or the symbol no string; a
    * {@link SymcrysError} of the kind `Parse` for a symbol of no setting of the group.
    * @example
    * ```ts
@@ -781,9 +786,10 @@ export class PlanePointGroup {
    * ```
    */
   settingWith(query?: SymbolQuery): Setting<PlanePointGroup> {
+    const { symbol } = options(query, 'PlanePointGroup.settingWith', ['symbol']);
     return settingOf(
       this,
-      call(() => native.key_setting_with('PlanePointGroup', this.#position, query)),
+      call(() => native.key_setting_with('PlanePointGroup', this.#position, symbol)),
     );
   }
 
@@ -1083,7 +1089,7 @@ export class LinePointGroup {
   /**
    * The setting a query selects: the one its symbol names, the default without a query.
    *
-   * @throws TypeError where the query is no object of the criterion `symbol`; a
+   * @throws TypeError where the query is no object of the option `symbol` or the symbol no string; a
    * {@link SymcrysError} of the kind `Parse` for a symbol of no setting of the group.
    * @example
    * ```ts
@@ -1093,9 +1099,10 @@ export class LinePointGroup {
    * ```
    */
   settingWith(query?: SymbolQuery): Setting<LinePointGroup> {
+    const { symbol } = options(query, 'LinePointGroup.settingWith', ['symbol']);
     return settingOf(
       this,
-      call(() => native.key_setting_with('LinePointGroup', this.#position, query)),
+      call(() => native.key_setting_with('LinePointGroup', this.#position, symbol)),
     );
   }
 
@@ -1373,7 +1380,7 @@ export class PlaneGroup {
   /**
    * The setting a query selects: the one its symbol names, the default without a query.
    *
-   * @throws TypeError where the query is no object of the criterion `symbol`; a
+   * @throws TypeError where the query is no object of the option `symbol` or the symbol no string; a
    * {@link SymcrysError} of the kind `Parse` for a symbol of no setting of the group.
    * @example
    * ```ts
@@ -1383,9 +1390,10 @@ export class PlaneGroup {
    * ```
    */
   settingWith(query?: SymbolQuery): Setting<PlaneGroup> {
+    const { symbol } = options(query, 'PlaneGroup.settingWith', ['symbol']);
     return settingOf(
       this,
-      call(() => native.key_setting_with('PlaneGroup', this.#position, query)),
+      call(() => native.key_setting_with('PlaneGroup', this.#position, symbol)),
     );
   }
 
@@ -1668,7 +1676,7 @@ export class FriezeGroup {
   /**
    * The setting a query selects: the one its symbol names, the default without a query.
    *
-   * @throws TypeError where the query is no object of the criterion `symbol`; a
+   * @throws TypeError where the query is no object of the option `symbol` or the symbol no string; a
    * {@link SymcrysError} of the kind `Parse` for a symbol of no setting of the group.
    * @example
    * ```ts
@@ -1678,9 +1686,10 @@ export class FriezeGroup {
    * ```
    */
   settingWith(query?: SymbolQuery): Setting<FriezeGroup> {
+    const { symbol } = options(query, 'FriezeGroup.settingWith', ['symbol']);
     return settingOf(
       this,
-      call(() => native.key_setting_with('FriezeGroup', this.#position, query)),
+      call(() => native.key_setting_with('FriezeGroup', this.#position, symbol)),
     );
   }
 
@@ -1926,7 +1935,7 @@ export class LineGroup {
   /**
    * The setting a query selects: the one its symbol names, the default without a query.
    *
-   * @throws TypeError where the query is no object of the criterion `symbol`; a
+   * @throws TypeError where the query is no object of the option `symbol` or the symbol no string; a
    * {@link SymcrysError} of the kind `Parse` for a symbol of no setting of the group.
    * @example
    * ```ts
@@ -1936,7 +1945,8 @@ export class LineGroup {
    * ```
    */
   settingWith(query?: SymbolQuery): Setting<LineGroup> {
-    return settingOf(this, call(() => native.key_setting_with('LineGroup', this.#position, query)));
+    const { symbol } = options(query, 'LineGroup.settingWith', ['symbol']);
+    return settingOf(this, call(() => native.key_setting_with('LineGroup', this.#position, symbol)));
   }
 
   /**

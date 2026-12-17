@@ -8,7 +8,6 @@
 //! crystal class of an `Eigensymmetry`) is its symbol, read back exactly ([`key_of_symbol`]).
 //! Every answer is the crate's.
 
-use std::collections::BTreeMap;
 use symcrys::crystal_classes::{CrystalClass, LatticeAxes, UniqueAxis};
 use symcrys::frieze_groups::FriezeGroup;
 use symcrys::line_groups::LineGroup;
@@ -19,12 +18,11 @@ use symcrys::{CatalogueKey, Setting, SettingQuery};
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
 
-use crate::arrays::{Item, rationals_result};
-use crate::boundary::{
-    Refusal, count_result, index_of, number, order, serde_reason, text, type_of,
-};
+use crate::arrays::rationals_result;
+use crate::boundary::{Refusal, count_result, index_of, number, order, remedy_of_argument, text};
 use crate::flat::Flat;
 use crate::names::{Named, member};
+use crate::settings::every_family;
 
 /// Calls `$body` with the key type `$K` of the family that `$family` names, one of `[$name, …]`,
 /// and `$op` the operation of the class of that key, `Class.method`; a family not among them is
@@ -369,94 +367,73 @@ pub fn key_setting(
     )
 }
 
-/// The criteria of a query of a setting, as the options object of `settingWith` names them.
-#[derive(Default)]
-struct Criteria {
-    symbol: Option<String>,
-    axes: Option<LatticeAxes>,
-    unique_axis: Option<UniqueAxis>,
-}
-
-/// The criteria of the query `value` of `operation`, of those named `known` (the criteria of the
-/// family): none where the caller passes none (`undefined`), a criterion `undefined` as none; a
-/// `TypeError` for a value that is no object, a criterion the family does not know and a value of
-/// a criterion of the wrong type.
-fn criteria(value: &JsValue, known: &[&str], operation: &'static str) -> Result<Criteria, Refusal> {
-    let mut found = Criteria::default();
+/// The symbol `value` of the options of `settingWith`, as the layer passes it: `None` for
+/// `undefined`, a `TypeError` for a value that is no string.
+fn symbol_option(value: &JsValue, operation: &'static str) -> Result<Option<String>, Refusal> {
     if value.is_undefined() {
-        return Ok(found);
+        return Ok(None);
     }
-    if !value.is_object() || value.is_array() {
-        return Err(Refusal::Type(format!(
-            "{operation}: the query must be an object, not {}",
-            type_of(value)
-        )));
-    }
-    let entries: BTreeMap<String, Item> = serde_wasm_bindgen::from_value(value.clone())
-        .map_err(|e| Refusal::Type(format!("{operation}: the query: {}", serde_reason(&e))))?;
-    for (name, item) in &entries {
-        if !known.contains(&name.as_str()) {
-            return Err(Refusal::Type(format!(
-                "{operation}: the query has no criterion {name}: the criteria of the family are {}",
-                known.join(", ")
-            )));
-        }
-        if item.0.is_undefined() {
-            continue;
-        }
-        match name.as_str() {
-            "symbol" => found.symbol = Some(text(&item.0, "the symbol of the query", operation)?),
-            "axes" => found.axes = Some(member(&item.0, "the axes of the query", operation)?),
-            _ => {
-                found.unique_axis =
-                    Some(member(&item.0, "the unique axis of the query", operation)?);
-            }
-        }
-    }
-    Ok(found)
+    text(value, "the option symbol", operation).map(Some)
 }
 
-/// `settingWith(query)` of a crystal class: the index of the setting the crate selects.
+/// The member `value`, the option `name` of `settingWith`, as the layer passes it: `None` for
+/// `undefined`, a `TypeError` for a value that is no name of a member.
+fn member_option<T: Named>(
+    value: &JsValue,
+    name: &str,
+    operation: &'static str,
+) -> Result<Option<T>, Refusal> {
+    if value.is_undefined() {
+        return Ok(None);
+    }
+    member(value, &format!("the option {name}"), operation).map(Some)
+}
+
+/// `settingWith({ symbol, axes, uniqueAxis })` of a crystal class: the index of the setting the
+/// crate selects. The layer reads the options object (`options()` of `ts/arguments.ts`) and passes
+/// each option.
 ///
 /// # Errors
 ///
-/// A `TypeError` for an ordinal that is no integer or a query that is no object of the criteria
-/// `symbol`, `axes` and `uniqueAxis`; a `RangeError` for an ordinal of no key; the crate's
-/// refusals of the query.
+/// A `TypeError` for an ordinal that is no integer or an option of the wrong type; a
+/// `RangeError` for an ordinal of no key; the crate's refusals of the selection.
 #[wasm_bindgen]
 pub fn crystal_class_setting_with(
     #[wasm_bindgen(unchecked_param_type = "number")] ordinal: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "unknown")] query: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "string | undefined")] symbol: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "string | undefined")] axes: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "string | undefined")] unique_axis: &JsValue,
 ) -> Result<f64, JsValue> {
     const OPERATION: &str = "CrystalClass.settingWith";
     let k: CrystalClass = key(ordinal, "the key", OPERATION)?;
-    let q = criteria(query, &["symbol", "axes", "uniqueAxis"], OPERATION)?;
     let mut selection = SettingQuery::new();
-    if let Some(symbol) = q.symbol.as_deref() {
+    let symbol = symbol_option(symbol, OPERATION)?;
+    if let Some(symbol) = symbol.as_deref() {
         selection = selection.symbol(symbol);
     }
-    if let Some(axes) = q.axes {
+    if let Some(axes) = member_option::<LatticeAxes>(axes, "axes", OPERATION)? {
         selection = selection.axes(axes);
     }
-    if let Some(axis) = q.unique_axis {
+    if let Some(axis) = member_option::<UniqueAxis>(unique_axis, "uniqueAxis", OPERATION)? {
         selection = selection.unique_axis(axis);
     }
     let setting = k.setting_with(selection).map_err(Refusal::of(OPERATION))?;
     Ok(index_result(setting, OPERATION)?)
 }
 
-/// `settingWith(query)` of a key whose only criterion is the symbol (every family but the crystal
-/// classes): the index of the setting the crate selects.
+/// `settingWith({ symbol })` of a key whose only option is the symbol (every family but the
+/// crystal classes): the index of the setting the crate selects. The layer reads the options
+/// object and passes the symbol.
 ///
 /// # Errors
 ///
-/// A `TypeError` for an ordinal that is no integer or a query that is no object of the criterion
-/// `symbol`; a `RangeError` for an ordinal of no key; the crate's refusals of the query.
+/// A `TypeError` for an ordinal that is no integer or a symbol that is no string; a `RangeError`
+/// for an ordinal of no key; the crate's refusals of the selection.
 #[wasm_bindgen]
 pub fn key_setting_with(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] ordinal: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "unknown")] query: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "string | undefined")] symbol: &JsValue,
 ) -> Result<f64, JsValue> {
     by_key!(
         family,
@@ -470,9 +447,9 @@ pub fn key_setting_with(
         ],
         |K, OPERATION| {
             let k: K = key(ordinal, "the key", OPERATION)?;
-            let q = criteria(query, &["symbol"], OPERATION)?;
             let mut selection = SettingQuery::new();
-            if let Some(symbol) = q.symbol.as_deref() {
+            let symbol = symbol_option(symbol, OPERATION)?;
+            if let Some(symbol) = symbol.as_deref() {
                 selection = selection.symbol(symbol);
             }
             let setting = k.setting_with(selection).map_err(Refusal::of(OPERATION))?;
@@ -594,6 +571,45 @@ pub fn key_from_json(
             let read: K = text(json, "the JSON form, the symbol,", OPERATION)?
                 .parse()
                 .map_err(Refusal::of(OPERATION))?;
+            Ok(key_result(read, OPERATION)?)
+        }
+    )
+}
+
+/// The ordinal of the key of the JSON form of a result that a reader of the family the caller
+/// names reads (`Identified.fromJSON(K, json)` and its kin, whose errors name the outer reader):
+/// the crate's refusal of the symbol, with the families in which the crate reads it where it reads
+/// it in others.
+///
+/// # Errors
+///
+/// A `TypeError` for a JSON form that is no string; the crate's refusal of the text.
+#[wasm_bindgen]
+pub fn key_of_result_from_json(
+    #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "unknown")] json: &JsValue,
+) -> Result<f64, JsValue> {
+    by_key!(
+        family,
+        "fromJSON",
+        [
+            CrystalClass,
+            PlanePointGroup,
+            LinePointGroup,
+            PlaneGroup,
+            FriezeGroup,
+            LineGroup
+        ],
+        |K, OPERATION| {
+            let input = text(json, "the JSON form, the symbol,", OPERATION)?;
+            let read: K = input.parse().map_err(|e| {
+                Refusal::of(OPERATION)(e).remedied(|| {
+                    remedy_of_argument(
+                        "the family",
+                        &every_family!(families_where, |F| input.parse::<F>().is_ok()),
+                    )
+                })
+            })?;
             Ok(key_result(read, OPERATION)?)
         }
     )

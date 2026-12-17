@@ -864,7 +864,7 @@ export class Identified<K extends PointGroupKey> {
           throw new TypeError(`${operation}: ${name} must be a string, not ${describe(value)}`);
         }
       }
-      const key = keyOf(family, call(() => native.key_from_json(family, fields['key']))) as K;
+      const key = keyOf(family, call(() => native.key_of_result_from_json(family, fields['key']))) as K;
       const setting =
         fields['setting'] === undefined ? undefined : Setting.fromJSON(type, fields['setting']);
       if (setting !== undefined && setting.key() !== key) {

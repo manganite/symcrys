@@ -80,17 +80,50 @@ macro_rules! by_affine_setting {
 }
 pub(crate) use by_affine_setting;
 
-/// Calls `$body` as [`by_family!`] for every family the package binds.
-macro_rules! by_any_setting {
-    ($family:expr, $method:literal, |$K:ident, $N:ident, $op:ident| $body:expr) => {
-        $crate::settings::by_family!($family, $method, [
+/// The families the package binds, each as `"Name" => Type, dimension`: the one list of them,
+/// passed as the first argument to the macro `$m` of this module, before `$args`.
+macro_rules! every_family {
+    ($m:ident, $($args:tt)*) => {
+        $crate::settings::$m!([
             "CrystalClass" => symcrys::crystal_classes::CrystalClass, 3;
             "PlanePointGroup" => symcrys::plane_point_groups::PlanePointGroup, 2;
             "LinePointGroup" => symcrys::line_point_groups::LinePointGroup, 1;
             "PlaneGroup" => symcrys::plane_groups::PlaneGroup, 2;
             "FriezeGroup" => symcrys::frieze_groups::FriezeGroup, 2;
             "LineGroup" => symcrys::line_groups::LineGroup, 1;
-        ], |$K, $N, $op| $body)
+        ], $($args)*)
+    };
+}
+pub(crate) use every_family;
+
+/// [`by_family!`] with the list of families first, for [`every_family!`].
+macro_rules! by_family_in {
+    ([$($list:tt)*], $family:expr, $method:literal, |$K:ident, $N:ident, $op:ident| $body:expr) => {
+        $crate::settings::by_family!($family, $method, [$($list)*], |$K, $N, $op| $body)
+    };
+}
+pub(crate) use by_family_in;
+
+/// The names of the families of the list in which `$reads` holds of their key type `$K`: for the
+/// sentence on the argument `family` of a refusal, each asked of the crate.
+macro_rules! families_where {
+    ([$($name:literal => $T:ty, $n:literal);+ $(;)?], |$K:ident| $reads:expr) => {{
+        let mut found: Vec<String> = Vec::new();
+        $({
+            type $K = $T;
+            if $reads {
+                found.push($name.to_owned());
+            }
+        })+
+        found
+    }};
+}
+pub(crate) use families_where;
+
+/// Calls `$body` as [`by_family!`] for every family the package binds ([`every_family!`]).
+macro_rules! by_any_setting {
+    ($family:expr, $method:literal, |$K:ident, $N:ident, $op:ident| $body:expr) => {
+        $crate::settings::every_family!(by_family_in, $family, $method, |$K, $N, $op| $body)
     };
 }
 pub(crate) use by_any_setting;
@@ -161,50 +194,30 @@ pub fn setting_parse(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "string")] input: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
-    by_setting!(
-        family,
-        "parse",
-        [
-            CrystalClass,
-            PlanePointGroup,
-            LinePointGroup,
-            PlaneGroup,
-            FriezeGroup,
-            LineGroup
-        ],
-        |K, OPERATION| {
-            let input = text(input, "the text", OPERATION)?;
-            Ok(read::<K>(&input, OPERATION).map_err(|refusal| {
-                refusal.remedied(|| remedy_of_argument("the family", &families_reading(&input)))
-            })?)
-        }
-    )
+    by_any_setting!(family, "parse", |K, _N, OPERATION| {
+        let input = text(input, "the text", OPERATION)?;
+        Ok(read_in_family::<K>(&input, OPERATION)?)
+    })
 }
 
-/// The families of the package in which the crate reads `text` as a setting, each asked of the
-/// crate, for the sentence on the argument `family` of a refusal.
-fn families_reading(text: &str) -> Vec<String> {
-    [
-        (
-            "CrystalClass",
-            text.parse::<Setting<CrystalClass>>().is_ok(),
-        ),
-        (
-            "PlanePointGroup",
-            text.parse::<Setting<PlanePointGroup>>().is_ok(),
-        ),
-        (
-            "LinePointGroup",
-            text.parse::<Setting<LinePointGroup>>().is_ok(),
-        ),
-        ("PlaneGroup", text.parse::<Setting<PlaneGroup>>().is_ok()),
-        ("FriezeGroup", text.parse::<Setting<FriezeGroup>>().is_ok()),
-        ("LineGroup", text.parse::<Setting<LineGroup>>().is_ok()),
-    ]
-    .into_iter()
-    .filter(|&(_, reads)| reads)
-    .map(|(family, _)| family.to_owned())
-    .collect()
+/// The setting the crate reads from `text` in the family `K` that the caller names, with the
+/// families in which the crate reads it where it reads it in others (`Setting.parse` and
+/// `Setting.fromJSON`).
+fn read_in_family<K: symbol::Symbol>(
+    text: &str,
+    operation: &'static str,
+) -> Result<Vec<f64>, Refusal>
+where
+    Setting<K>: std::str::FromStr<Err = symcrys::Error>,
+{
+    read::<K>(text, operation).map_err(|refusal| {
+        refusal.remedied(|| {
+            remedy_of_argument(
+                "the family",
+                &every_family!(families_where, |F| text.parse::<Setting<F>>().is_ok()),
+            )
+        })
+    })
 }
 
 /// `Setting.fromJSON(K, json)`: the key and the index of the setting the crate reads from the
@@ -212,28 +225,17 @@ fn families_reading(text: &str) -> Vec<String> {
 ///
 /// # Errors
 ///
-/// A `TypeError` for a JSON form that is no string; the crate's refusal of the text.
+/// A `TypeError` for a JSON form that is no string; the crate's refusal of the text, with the
+/// families in which the crate reads it where it reads it in others.
 #[wasm_bindgen]
 pub fn setting_from_json(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] json: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
-    by_setting!(
-        family,
-        "fromJSON",
-        [
-            CrystalClass,
-            PlanePointGroup,
-            LinePointGroup,
-            PlaneGroup,
-            FriezeGroup,
-            LineGroup
-        ],
-        |K, OPERATION| Ok(read::<K>(
-            &text(json, "the JSON form, the text of a setting,", OPERATION)?,
-            OPERATION
-        )?)
-    )
+    by_any_setting!(family, "fromJSON", |K, _N, OPERATION| {
+        let input = text(json, "the JSON form, the text of a setting,", OPERATION)?;
+        Ok(read_in_family::<K>(&input, OPERATION)?)
+    })
 }
 
 /// `toString()` of `Setting`: the crate's text of the setting.
