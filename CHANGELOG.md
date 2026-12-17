@@ -85,6 +85,17 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     crystal forms of a point group (`CrystalForm`), with the vocabulary of crystal systems,
     families, axes, kinds of crystal form, eigensymmetries and tensor properties as unions of
     names, and the holohedry of a lattice system.
+  - The groups with translations: the keys `PlaneGroup`, `FriezeGroup` and `LineGroup` with their
+    symbols as unions, numbers, crystal systems, Bravais lattices, centrings and Patterson
+    symmetries, and their settings, whose operations and generators are affine and whose point
+    group is the setting of a point group (`pointGroup()`); the descriptions of affine operations
+    (`SymOp.describe`, `AffineOperationDescription`); the Wyckoff positions of every family
+    (`WyckoffPosition`), the site symmetry, the orbit and the Wyckoff position of exact points and
+    of points in floating point within a tolerance, under point groups and groups with
+    translations alike, with the point group of the site, and the Wyckoff distances of a point
+    (`WyckoffDistance`), per coordinate or in the metric of a basis; the symmetry elements of
+    every family and those that meet a box (`SymmetryElement`), and the asymmetric units
+    (`AsymmetricUnit`).
 
   Each value is immutable and has a JSON form that reads back as the value; every function has
   an example that runs.
