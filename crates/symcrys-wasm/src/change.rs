@@ -11,8 +11,9 @@ use wasm_bindgen::prelude::wasm_bindgen;
 use crate::arrays::{
     by_dimension, dimension_given, numbers, rationals, rationals_result, rows, square, vector,
 };
-use crate::boundary::{Refusal, index_of, number, to_js, tolerance};
+use crate::boundary::{Refusal, index_of, number, tolerance};
 use crate::conversion::Parts;
+use crate::flat::{Flat, encode_fields};
 use crate::vectors::{Coefficients, Fixed, Image, direct, reciprocal};
 
 #[wasm_bindgen(typescript_custom_section)]
@@ -28,6 +29,8 @@ pub(crate) struct ChangeParts {
     linear: Vec<Vec<Parts>>,
     shift: Vec<Parts>,
 }
+
+encode_fields!(ChangeParts { linear, shift });
 
 impl ChangeParts {
     /// The parts of `change`, a result of `operation`.
@@ -46,8 +49,8 @@ impl ChangeParts {
 fn result<const N: usize>(
     change: &CoordinateChange<N>,
     operation: &'static str,
-) -> Result<JsValue, Refusal> {
-    Ok(to_js(&ChangeParts::of(change, operation)?))
+) -> Result<Vec<f64>, Refusal> {
+    Ok(Flat::of(&ChangeParts::of(change, operation)?))
 }
 
 /// The parts of the entries of a rational matrix, a result of `operation`, by rows.
@@ -128,7 +131,7 @@ pub(crate) fn change_given<const N: usize>(
 }
 
 /// `new CoordinateChange(linear, shift)` and `CoordinateChange.fromJSON(json)`.
-fn made<const N: usize>(given: Given, operation: &'static str) -> Result<JsValue, Refusal> {
+fn made<const N: usize>(given: Given, operation: &'static str) -> Result<Vec<f64>, Refusal> {
     result(&given.change::<N>(operation)?, operation)
 }
 
@@ -137,11 +140,11 @@ fn made<const N: usize>(given: Given, operation: &'static str) -> Result<JsValue
 /// # Errors
 ///
 /// The refusals of the boundary and of [`CoordinateChange::new`].
-#[wasm_bindgen(unchecked_return_type = "ChangeParts")]
+#[wasm_bindgen]
 pub fn coordinate_change_new(
     #[wasm_bindgen(unchecked_param_type = "unknown")] linear: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] shift: &JsValue,
-) -> Result<JsValue, JsValue> {
+) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "CoordinateChange";
     let given = Given::read(linear, shift, ["linear", "shift"], OPERATION)?;
     Ok(by_dimension!(
@@ -157,11 +160,11 @@ pub fn coordinate_change_new(
 /// # Errors
 ///
 /// The refusals of the boundary and of [`CoordinateChange::new`].
-#[wasm_bindgen(unchecked_return_type = "ChangeParts")]
+#[wasm_bindgen]
 pub fn coordinate_change_from_json(
     #[wasm_bindgen(unchecked_param_type = "unknown")] linear: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] shift: &JsValue,
-) -> Result<JsValue, JsValue> {
+) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "CoordinateChange.fromJSON";
     let given = Given::read(linear, shift, ["linear", "shift"], OPERATION)?;
     Ok(by_dimension!(
@@ -176,7 +179,7 @@ pub fn coordinate_change_from_json(
 fn from_linear<const N: usize>(
     linear: Vec<Vec<Rational>>,
     operation: &'static str,
-) -> Result<JsValue, Refusal> {
+) -> Result<Vec<f64>, Refusal> {
     let linear = square::<Rational, N>(linear, "linear", operation)?;
     result(
         &CoordinateChange::from_linear(linear).map_err(Refusal::of(operation))?,
@@ -189,10 +192,10 @@ fn from_linear<const N: usize>(
 /// # Errors
 ///
 /// The refusals of the boundary and of [`CoordinateChange::from_linear`].
-#[wasm_bindgen(unchecked_return_type = "ChangeParts")]
+#[wasm_bindgen]
 pub fn coordinate_change_from_linear(
     #[wasm_bindgen(unchecked_param_type = "unknown")] linear: &JsValue,
-) -> Result<JsValue, JsValue> {
+) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "CoordinateChange.fromLinear";
     let linear = rows(linear, "linear", OPERATION, rationals)?;
     Ok(by_dimension!(
@@ -209,7 +212,7 @@ fn read<const N: usize>(
     shift: Vec<f64>,
     tolerance: Option<f64>,
     operation: &'static str,
-) -> Result<JsValue, Refusal> {
+) -> Result<Vec<f64>, Refusal> {
     let linear = square::<f64, N>(linear, "linear", operation)?;
     let shift = vector::<f64, N>(shift, "shift", operation)?;
     let change = match tolerance {
@@ -227,12 +230,12 @@ fn read<const N: usize>(
 /// # Errors
 ///
 /// The refusals of the boundary and of [`CoordinateChange::read_with`].
-#[wasm_bindgen(unchecked_return_type = "ChangeParts")]
+#[wasm_bindgen]
 pub fn coordinate_change_read(
     #[wasm_bindgen(unchecked_param_type = "unknown")] linear: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] shift: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] options_tolerance: &JsValue,
-) -> Result<JsValue, JsValue> {
+) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "CoordinateChange.read";
     let linear = rows(linear, "linear", OPERATION, numbers)?;
     let shift = numbers(shift, "shift", OPERATION)?;
@@ -246,7 +249,7 @@ pub fn coordinate_change_read(
 }
 
 /// `CoordinateChange.identity(dimension)`.
-fn identity<const N: usize>(operation: &'static str) -> Result<JsValue, Refusal> {
+fn identity<const N: usize>(operation: &'static str) -> Result<Vec<f64>, Refusal> {
     result(&CoordinateChange::<N>::identity(), operation)
 }
 
@@ -255,10 +258,10 @@ fn identity<const N: usize>(operation: &'static str) -> Result<JsValue, Refusal>
 /// # Errors
 ///
 /// The refusals of the boundary for the dimension.
-#[wasm_bindgen(unchecked_return_type = "ChangeParts")]
+#[wasm_bindgen]
 pub fn coordinate_change_identity(
     #[wasm_bindgen(unchecked_param_type = "number")] dimension: &JsValue,
-) -> Result<JsValue, JsValue> {
+) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "CoordinateChange.identity";
     let n = index_of(
         number(dimension, "the dimension", OPERATION)?,
@@ -276,9 +279,9 @@ pub fn coordinate_change_identity(
 fn inverse_linear_part<const N: usize>(
     this: Given,
     operation: &'static str,
-) -> Result<JsValue, Refusal> {
+) -> Result<Vec<f64>, Refusal> {
     let change = this.change::<N>(operation)?;
-    Ok(to_js(&matrix_parts(
+    Ok(Flat::of(&matrix_parts(
         change.inverse_linear_part(),
         operation,
     )?))
@@ -289,11 +292,11 @@ fn inverse_linear_part<const N: usize>(
 /// # Errors
 ///
 /// The refusals of the boundary and of [`CoordinateChange::new`] for an instance that is none.
-#[wasm_bindgen(unchecked_return_type = "RationalParts[][]")]
+#[wasm_bindgen]
 pub fn coordinate_change_inverse_linear_part(
     #[wasm_bindgen(unchecked_param_type = "unknown")] linear: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] shift: &JsValue,
-) -> Result<JsValue, JsValue> {
+) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "CoordinateChange.inverseLinearPart";
     let this = Given::this(linear, shift, OPERATION)?;
     Ok(by_dimension!(
@@ -305,7 +308,7 @@ pub fn coordinate_change_inverse_linear_part(
 }
 
 /// `inverse()`.
-fn inverse<const N: usize>(this: Given, operation: &'static str) -> Result<JsValue, Refusal> {
+fn inverse<const N: usize>(this: Given, operation: &'static str) -> Result<Vec<f64>, Refusal> {
     let change = this.change::<N>(operation)?;
     result(
         &change.inverse().map_err(Refusal::of(operation))?,
@@ -318,11 +321,11 @@ fn inverse<const N: usize>(this: Given, operation: &'static str) -> Result<JsVal
 /// # Errors
 ///
 /// The refusals of the boundary and of [`CoordinateChange::inverse`].
-#[wasm_bindgen(unchecked_return_type = "ChangeParts")]
+#[wasm_bindgen]
 pub fn coordinate_change_inverse(
     #[wasm_bindgen(unchecked_param_type = "unknown")] linear: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] shift: &JsValue,
-) -> Result<JsValue, JsValue> {
+) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "CoordinateChange.inverse";
     let this = Given::this(linear, shift, OPERATION)?;
     Ok(by_dimension!(
@@ -355,7 +358,7 @@ fn then<const N: usize>(
     this: Given,
     next: Given,
     operation: &'static str,
-) -> Result<JsValue, Refusal> {
+) -> Result<Vec<f64>, Refusal> {
     let first = this.change::<N>(operation)?;
     let next = other::<N>(next, "the next change", operation)?;
     result(
@@ -370,13 +373,13 @@ fn then<const N: usize>(
 ///
 /// The refusals of the boundary, a `RangeError` for changes of different dimensions, and the
 /// refusals of [`CoordinateChange::then`].
-#[wasm_bindgen(unchecked_return_type = "ChangeParts")]
+#[wasm_bindgen]
 pub fn coordinate_change_then(
     #[wasm_bindgen(unchecked_param_type = "unknown")] linear: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] shift: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] next_linear: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] next_shift: &JsValue,
-) -> Result<JsValue, JsValue> {
+) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "CoordinateChange.then";
     let this = Given::this(linear, shift, OPERATION)?;
     let next = Given::this(next_linear, next_shift, OPERATION)?;
@@ -430,7 +433,7 @@ fn point<const N: usize>(
     this: Given,
     x: Coefficients,
     operation: &'static str,
-) -> Result<JsValue, Refusal> {
+) -> Result<Vec<f64>, Refusal> {
     let change = this.change::<N>(operation)?;
     let image: Image<N> = match x.fixed::<N>("the point", operation)? {
         Fixed::Exact(x) => change.point(x).map(Image::from),
@@ -442,7 +445,7 @@ fn point<const N: usize>(
         }
     }
     .map_err(Refusal::of(operation))?;
-    image.to_js(operation)
+    image.flat(operation)
 }
 
 /// `point(x)`: the coordinates x′ = Q(x − p) of a point, exact or in floating point.
@@ -451,13 +454,13 @@ fn point<const N: usize>(
 ///
 /// The refusals of the boundary, a `RangeError` for a point of another dimension, and the
 /// refusals of [`CoordinateChange::point`].
-#[wasm_bindgen(unchecked_return_type = "RationalParts[] | number[]")]
+#[wasm_bindgen]
 pub fn coordinate_change_point(
     #[wasm_bindgen(unchecked_param_type = "unknown")] linear: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] shift: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "'exact' | 'float'")] kind: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] x: &JsValue,
-) -> Result<JsValue, JsValue> {
+) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "CoordinateChange.point";
     let this = Given::this(linear, shift, OPERATION)?;
     let x = Coefficients::read(kind, x, "the point", OPERATION)?;
@@ -474,12 +477,12 @@ fn direction<const N: usize>(
     this: Given,
     uvw: Coefficients,
     operation: &'static str,
-) -> Result<JsValue, Refusal> {
+) -> Result<Vec<f64>, Refusal> {
     let change = this.change::<N>(operation)?;
     let fixed = uvw.fixed::<N>("the direction", operation)?;
     let image: Image<N> =
         direct!(fixed, |v| change.direction(v).map(Image::from)).map_err(Refusal::of(operation))?;
-    image.to_js(operation)
+    image.flat(operation)
 }
 
 /// `direction(uvw)`: the coefficients Q·uvw of a vector of direct space in the new basis.
@@ -488,13 +491,13 @@ fn direction<const N: usize>(
 ///
 /// The refusals of the boundary, a `RangeError` for a vector of another dimension, and the
 /// refusals of [`CoordinateChange::direction`].
-#[wasm_bindgen(unchecked_return_type = "RationalParts[] | number[]")]
+#[wasm_bindgen]
 pub fn coordinate_change_direction(
     #[wasm_bindgen(unchecked_param_type = "unknown")] linear: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] shift: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "'indices' | 'exact' | 'float'")] kind: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] uvw: &JsValue,
-) -> Result<JsValue, JsValue> {
+) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "CoordinateChange.direction";
     let this = Given::this(linear, shift, OPERATION)?;
     let uvw = Coefficients::read(kind, uvw, "the direction", OPERATION)?;
@@ -511,12 +514,12 @@ fn face<const N: usize>(
     this: Given,
     hkl: Coefficients,
     operation: &'static str,
-) -> Result<JsValue, Refusal> {
+) -> Result<Vec<f64>, Refusal> {
     let change = this.change::<N>(operation)?;
     let fixed = hkl.fixed::<N>("the face", operation)?;
     let image: Image<N> =
         reciprocal!(fixed, |h| change.face(h).map(Image::from)).map_err(Refusal::of(operation))?;
-    image.to_js(operation)
+    image.flat(operation)
 }
 
 /// `face(hkl)`: the coefficients hkl·P of a vector of reciprocal space in the new basis.
@@ -525,13 +528,13 @@ fn face<const N: usize>(
 ///
 /// The refusals of the boundary, a `RangeError` for a vector of another dimension, and the
 /// refusals of [`CoordinateChange::face`].
-#[wasm_bindgen(unchecked_return_type = "RationalParts[] | number[]")]
+#[wasm_bindgen]
 pub fn coordinate_change_face(
     #[wasm_bindgen(unchecked_param_type = "unknown")] linear: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] shift: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "'indices' | 'exact' | 'float'")] kind: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] hkl: &JsValue,
-) -> Result<JsValue, JsValue> {
+) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "CoordinateChange.face";
     let this = Given::this(linear, shift, OPERATION)?;
     let hkl = Coefficients::read(kind, hkl, "the face", OPERATION)?;
@@ -548,11 +551,11 @@ fn metric<const N: usize>(
     this: Given,
     g: Vec<Vec<f64>>,
     operation: &'static str,
-) -> Result<JsValue, Refusal> {
+) -> Result<Vec<f64>, Refusal> {
     let change = this.change::<N>(operation)?;
     let g = square::<f64, N>(g, "the metric", operation)?;
     let m = change.metric(&g).map_err(Refusal::of(operation))?;
-    Ok(to_js(
+    Ok(Flat::of(
         &m.rows().iter().map(|r| r.to_vec()).collect::<Vec<_>>(),
     ))
 }
@@ -563,12 +566,12 @@ fn metric<const N: usize>(
 ///
 /// The refusals of the boundary, a `RangeError` for a metric of another dimension, and the
 /// refusals of [`CoordinateChange::metric`].
-#[wasm_bindgen(unchecked_return_type = "number[][]")]
+#[wasm_bindgen]
 pub fn coordinate_change_metric(
     #[wasm_bindgen(unchecked_param_type = "unknown")] linear: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] shift: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] g: &JsValue,
-) -> Result<JsValue, JsValue> {
+) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "CoordinateChange.metric";
     let this = Given::this(linear, shift, OPERATION)?;
     let g = rows(g, "the metric", OPERATION, numbers)?;

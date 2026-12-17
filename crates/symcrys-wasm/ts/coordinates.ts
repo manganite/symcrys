@@ -6,12 +6,35 @@ import * as native from '../pkg/symcrys_wasm.js';
 import type { CoordinatesParts } from '../pkg/symcrys_wasm.js';
 import { exact, fields, instance, jsonObject, rationals, rows } from './arguments.js';
 import { call } from './errors.js';
+import { Flat } from './flat.js';
 import type { Rational } from './rational.js';
 import { GIVEN, given } from './values.js';
 
 /** The coordinates of the parts the crate gave. */
-function coordinatesOf(parts: CoordinatesParts): Coordinates {
-  return given(Coordinates, parts);
+function coordinatesOf(data: Float64Array): Coordinates {
+  return Flat.read(data, readCoordinates);
+}
+
+/** The fields of coordinates as the crate gave them: the rows of the linear part and the
+ * constant terms, frozen. */
+type CoordinatesFields = readonly [readonly (readonly number[])[], readonly Rational[]];
+
+/** The fields of the coordinates that the crate wrote next. */
+function coordinatesFields(r: Flat): CoordinatesFields {
+  const linear = r.rows();
+  return [linear, r.rationals()];
+}
+
+/** The coordinates that the crate wrote next. */
+export function readCoordinates(r: Flat): Coordinates {
+  return given(Coordinates, coordinatesFields(r));
+}
+
+/** The coordinates of the parts the crate gave as an object (`CoordinatesParts`), within the
+ * results that cross the boundary as objects. */
+export function coordinatesOfParts(parts: unknown): Coordinates {
+  const { linear, constant } = parts as CoordinatesParts;
+  return given(Coordinates, [rows(linear), rationals(constant)] satisfies CoordinatesFields);
 }
 
 /**
@@ -77,9 +100,9 @@ export class Coordinates {
     readonly constant: readonly Rational[];
   });
   constructor(...args: unknown[]) {
-    let parts: CoordinatesParts;
+    let parts: CoordinatesFields;
     if (args[0] === GIVEN) {
-      parts = args[1] as CoordinatesParts;
+      parts = args[1] as CoordinatesFields;
     } else {
       const operation = 'Coordinates';
       const { linear, constant } = fields<{ linear: unknown; constant: unknown }>(
@@ -87,10 +110,12 @@ export class Coordinates {
         'the coordinates',
         operation,
       );
-      parts = call(() => native.coordinates_new(linear, exact(constant, 'constant', operation)));
+      parts = Flat.read(
+        call(() => native.coordinates_new(linear, exact(constant, 'constant', operation))),
+        coordinatesFields,
+      );
     }
-    this.linear = rows(parts.linear);
-    this.constant = rationals(parts.constant);
+    [this.linear, this.constant] = parts;
     Object.freeze(this);
   }
 

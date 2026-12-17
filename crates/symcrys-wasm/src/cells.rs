@@ -18,6 +18,7 @@ use wasm_bindgen::prelude::wasm_bindgen;
 use crate::arrays::{integers_result, rationals_result};
 use crate::boundary::{Refusal, integer, to_js};
 use crate::change::ChangeParts;
+use crate::flat::Flat;
 use crate::names::{
     Member, Named, compare_function, default_function, format_function, member, named,
     parse_function,
@@ -217,7 +218,7 @@ pub fn bravais_lattice_symbol(
 /// # Errors
 ///
 /// A `TypeError` for a value that is no member.
-#[wasm_bindgen(unchecked_return_type = "unknown")]
+#[wasm_bindgen]
 pub fn bravais_lattice_conventional_cell(
     #[wasm_bindgen(unchecked_param_type = "string")] x: &JsValue,
 ) -> Result<JsValue, JsValue> {
@@ -322,10 +323,10 @@ pub fn unique_axis_letter(
 /// # Errors
 ///
 /// A `TypeError` for a value that is no member.
-#[wasm_bindgen(unchecked_return_type = "number[][]")]
+#[wasm_bindgen]
 pub fn orthorhombic_setting_basis(
     #[wasm_bindgen(unchecked_param_type = "string")] x: &JsValue,
-) -> Result<JsValue, JsValue> {
+) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "OrthorhombicSetting.basis";
     let setting = member::<OrthorhombicSetting>(x, "x", OPERATION)?;
     let rows = setting
@@ -334,7 +335,7 @@ pub fn orthorhombic_setting_basis(
         .iter()
         .map(|row| integers_result(*row, OPERATION))
         .collect::<Result<Vec<_>, _>>()?;
-    Ok(to_js(&rows))
+    Ok(Flat::of(&rows))
 }
 
 /// `OrthorhombicSetting.symbol(x)`: the symbol of the setting.
@@ -597,21 +598,21 @@ fn cell(value: &JsValue, name: &str, operation: &'static str) -> Result<LatticeC
 }
 
 /// `CentredOrthorhombicCell.default()`: the crate's default cell.
-#[wasm_bindgen(unchecked_return_type = "unknown")]
+#[wasm_bindgen]
 #[must_use]
 pub fn centred_orthorhombic_cell_default() -> JsValue {
     to_js(&Centred::from(CentredOrthorhombicCell::default()))
 }
 
 /// `RhombohedralCell.default()`: the crate's default cell.
-#[wasm_bindgen(unchecked_return_type = "unknown")]
+#[wasm_bindgen]
 #[must_use]
 pub fn rhombohedral_cell_default() -> JsValue {
     to_js(&Rhombohedral::from(RhombohedralCell::default()))
 }
 
 /// `MonoclinicCell.default()`: the crate's default cell.
-#[wasm_bindgen(unchecked_return_type = "unknown")]
+#[wasm_bindgen]
 #[must_use]
 pub fn monoclinic_cell_default() -> JsValue {
     to_js(&Monoclinic::from(MonoclinicCell::default()))
@@ -638,10 +639,10 @@ pub fn lattice_cell_lattice(
 /// # Errors
 ///
 /// A `TypeError` for a value that is no `LatticeCell`; an overflow of the parts of the result.
-#[wasm_bindgen(unchecked_return_type = "RationalParts[][]")]
+#[wasm_bindgen]
 pub fn lattice_cell_basis(
     #[wasm_bindgen(unchecked_param_type = "unknown")] x: &JsValue,
-) -> Result<JsValue, JsValue> {
+) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "LatticeCell.basis";
     let basis = cell(x, "x", OPERATION)?.basis();
     let rows = basis
@@ -649,7 +650,7 @@ pub fn lattice_cell_basis(
         .iter()
         .map(|row| rationals_result(*row, OPERATION))
         .collect::<Result<Vec<_>, _>>()?;
-    Ok(to_js(&rows))
+    Ok(Flat::of(&rows))
 }
 
 /// `LatticeCell.changeTo(x, to)`: the change of basis from the cell `x` to the cell `to`.
@@ -657,14 +658,14 @@ pub fn lattice_cell_basis(
 /// # Errors
 ///
 /// A `TypeError` for a value that is no `LatticeCell`; the crate's refusals.
-#[wasm_bindgen(unchecked_return_type = "ChangeParts")]
+#[wasm_bindgen]
 pub fn lattice_cell_change_to(
     #[wasm_bindgen(unchecked_param_type = "unknown")] x: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] to: &JsValue,
-) -> Result<JsValue, JsValue> {
+) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "LatticeCell.changeTo";
     let from = cell(x, "x", OPERATION)?;
     let to = cell(to, "to", OPERATION)?;
     let change = from.change_to(to).map_err(Refusal::of(OPERATION))?;
-    Ok(to_js(&ChangeParts::of(&change, OPERATION)?))
+    Ok(Flat::of(&ChangeParts::of(&change, OPERATION)?))
 }

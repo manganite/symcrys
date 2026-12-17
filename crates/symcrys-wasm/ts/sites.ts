@@ -8,7 +8,7 @@
 import * as native from '../pkg/symcrys_wasm.js';
 import type { EntryParts, IdentifiedParts, SiteParts } from '../pkg/symcrys_wasm.js';
 import { instance, jsonInteger, jsonIntegers, jsonObject, numbers, rationals, rows } from './arguments.js';
-import { CoordinateChange } from './change.js';
+import { CoordinateChange, changeOfParts } from './change.js';
 import { call, within } from './errors.js';
 import { Hkl, Uvw } from './indices.js';
 import type { CrystalClass, Family, LinePointGroup, PlanePointGroup, PointGroupKey } from './keys.js';
@@ -775,7 +775,7 @@ export function identifiedOf(value: unknown): Identified<PointGroupKey> {
     Identified,
     key,
     parts.setting === undefined ? undefined : settingOf(key, parts.setting),
-    given(CoordinateChange, parts.change),
+    changeOfParts(parts.change),
     numbers(parts.correspondence),
   ) as Identified<PointGroupKey>;
 }

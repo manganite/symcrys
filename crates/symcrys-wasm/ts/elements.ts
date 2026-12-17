@@ -17,7 +17,7 @@ import {
   rationals,
   rows,
 } from './arguments.js';
-import { Coordinates } from './coordinates.js';
+import { Coordinates, coordinatesOfParts } from './coordinates.js';
 import { call, within } from './errors.js';
 import { Uvw } from './indices.js';
 import * as members from './members.js';
@@ -208,7 +208,7 @@ export class SymmetryElement {
     }
     this.kind = parts.kind as SymmetryElementKind;
     this.n = parts.n;
-    this.location = given(Coordinates, parts.location);
+    this.location = coordinatesOfParts(parts.location);
     this.axis = parts.axis === undefined ? undefined : given(Uvw, parts.axis);
     this.intrinsicTranslation =
       parts.intrinsicTranslation === undefined ? undefined : rationals(parts.intrinsicTranslation);

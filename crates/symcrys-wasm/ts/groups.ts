@@ -9,7 +9,7 @@ import * as native from '../pkg/symcrys_wasm.js';
 import type { HeldAffineGroup, HeldPointGroupMap, IdentifiedParts } from '../pkg/symcrys_wasm.js';
 import { exactness, instance, jsonObject, numbers, options as optionsOf } from './arguments.js';
 import { keyAndSetting } from './cartesian.js';
-import { CoordinateChange } from './change.js';
+import { CoordinateChange, changeOfParts } from './change.js';
 import { affineDescriptionsOf } from './descriptions.js';
 import type { AffineOperationDescription } from './descriptions.js';
 import { call, within } from './errors.js';
@@ -580,7 +580,7 @@ export function affineIdentifiedOf(value: unknown): AffineIdentified<AffineGroup
     AffineIdentified,
     key,
     parts.setting === undefined ? undefined : settingOf(key, parts.setting),
-    given(CoordinateChange, parts.change),
+    changeOfParts(parts.change),
     numbers(parts.correspondence),
   ) as AffineIdentified<AffineGroupKey>;
 }

@@ -14,7 +14,7 @@ import type {
   RationalParts,
 } from '../pkg/symcrys_wasm.js';
 import { instance, jsonInteger, jsonObject, rationals } from './arguments.js';
-import { Coordinates } from './coordinates.js';
+import { Coordinates, coordinatesOfParts } from './coordinates.js';
 import { call, within } from './errors.js';
 import { Uvw } from './indices.js';
 import * as members from './members.js';
@@ -704,7 +704,7 @@ export function affineDescriptionOf(parts: unknown): AffineOperationDescription 
     p.kind,
     given(OperationDescription, p.linear),
     vector(p.translation),
-    p.location === undefined ? undefined : given(Coordinates, p.location),
+    p.location === undefined ? undefined : coordinatesOfParts(p.location),
     vector(p.intrinsicTranslation),
     vector(p.inversionPoint),
   );

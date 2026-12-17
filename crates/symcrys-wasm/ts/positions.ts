@@ -5,7 +5,7 @@
 
 import type { DistanceParts, PositionParts } from '../pkg/symcrys_wasm.js';
 import { instance, jsonInteger, jsonIntegers, jsonLetter, jsonObject, numbers, rationals } from './arguments.js';
-import { Coordinates } from './coordinates.js';
+import { Coordinates, coordinatesOfParts } from './coordinates.js';
 import { within } from './errors.js';
 import { Rational, rationalOf } from './rational.js';
 import { GIVEN, describe, given } from './values.js';
@@ -19,7 +19,7 @@ export function wyckoffPositionOf(parts: unknown): WyckoffPosition {
     p.letter,
     p.multiplicity,
     p.siteSymmetrySymbol,
-    Object.freeze(p.coordinates.map((c) => given(Coordinates, c))),
+    Object.freeze(p.coordinates.map((c) => coordinatesOfParts(c))),
     numbers(p.siteSymmetryOperations),
   );
 }

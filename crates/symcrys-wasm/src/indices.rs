@@ -16,8 +16,9 @@ use crate::arrays::{
     array, by_dimension, entries_in, integers, integers_result, rationals, rationals_result, rows,
     square, vector,
 };
-use crate::boundary::{Refusal, index_of, integer, number, order, text, to_js};
+use crate::boundary::{Refusal, index_of, integer, number, order, text};
 use crate::conversion::Parts;
+use crate::flat::{Flat, encode_fields};
 
 /// The indices of a direction or a face of the crate, in the dimension `N`.
 trait Indices<const N: usize>: Copy + Ord + Display + FromStr<Err = Error> {
@@ -57,8 +58,8 @@ impl<const N: usize> Indices<N> for Uvw<N> {
 fn indices_result<I: Indices<N>, const N: usize>(
     value: I,
     operation: &'static str,
-) -> Result<JsValue, Refusal> {
-    Ok(to_js(&integers_result(value.indices(), operation)?))
+) -> Result<Vec<f64>, Refusal> {
+    Ok(Flat::of(&integers_result(value.indices(), operation)?))
 }
 
 /// The value of the indices `v`, the argument `name` of `operation`.
@@ -74,7 +75,7 @@ fn value<I: Indices<N>, const N: usize>(
 fn made<I: Indices<N>, const N: usize>(
     v: Vec<i64>,
     operation: &'static str,
-) -> Result<JsValue, Refusal> {
+) -> Result<Vec<f64>, Refusal> {
     indices_result(value::<I, N>(v, "the indices", operation)?, operation)
 }
 
@@ -82,7 +83,7 @@ fn made<I: Indices<N>, const N: usize>(
 fn parsed<I: Indices<N>, const N: usize>(
     text: &str,
     operation: &'static str,
-) -> Result<JsValue, Refusal> {
+) -> Result<Vec<f64>, Refusal> {
     let value: I = text.parse().map_err(Refusal::of(operation))?;
     indices_result(value, operation)
 }
@@ -123,7 +124,7 @@ fn ordered<I: Indices<N>, const N: usize>(
 fn reduced<I: Indices<N>, const N: usize>(
     v: Vec<i64>,
     operation: &'static str,
-) -> Result<JsValue, Refusal> {
+) -> Result<Vec<f64>, Refusal> {
     let reduced = value::<I, N>(v, "the indices", operation)?
         .reduced()
         .map_err(Refusal::of(operation))?;
@@ -152,10 +153,10 @@ macro_rules! indices_functions {
         /// # Errors
         ///
         /// The refusals of the boundary for the indices and their number.
-        #[wasm_bindgen(unchecked_return_type = "number[]")]
+        #[wasm_bindgen]
         pub fn $new(
             #[wasm_bindgen(unchecked_param_type = "unknown")] indices: &JsValue,
-        ) -> Result<JsValue, JsValue> {
+        ) -> Result<Vec<f64>, JsValue> {
             const OPERATION: &str = $class;
             let v = integers(indices, "the indices", OPERATION)?;
             Ok(by_dimension!(v.len(), "the indices", OPERATION, made<$t>(v, OPERATION))?)
@@ -166,10 +167,10 @@ macro_rules! indices_functions {
         /// # Errors
         ///
         /// The refusals of the boundary for the indices and their number.
-        #[wasm_bindgen(unchecked_return_type = "number[]")]
+        #[wasm_bindgen]
         pub fn $from_json(
             #[wasm_bindgen(unchecked_param_type = "unknown")] indices: &JsValue,
-        ) -> Result<JsValue, JsValue> {
+        ) -> Result<Vec<f64>, JsValue> {
             const OPERATION: &str = concat!($class, ".fromJSON");
             let v = integers(indices, "the indices", OPERATION)?;
             Ok(by_dimension!(v.len(), "the indices", OPERATION, made<$t>(v, OPERATION))?)
@@ -180,11 +181,11 @@ macro_rules! indices_functions {
         /// # Errors
         ///
         /// The refusals of the boundary and of the crate's `FromStr`.
-        #[wasm_bindgen(unchecked_return_type = "number[]")]
+        #[wasm_bindgen]
         pub fn $parse(
             #[wasm_bindgen(unchecked_param_type = "string")] input: &JsValue,
             #[wasm_bindgen(unchecked_param_type = "number")] dimension: &JsValue,
-        ) -> Result<JsValue, JsValue> {
+        ) -> Result<Vec<f64>, JsValue> {
             const OPERATION: &str = concat!($class, ".parse");
             let input = text(input, "the text", OPERATION)?;
             let n = dimension_given(dimension, OPERATION)?;
@@ -242,10 +243,10 @@ macro_rules! indices_functions {
         /// # Errors
         ///
         /// The refusals of the boundary and of the crate's `reduced`.
-        #[wasm_bindgen(unchecked_return_type = "number[]")]
+        #[wasm_bindgen]
         pub fn $reduced(
             #[wasm_bindgen(unchecked_param_type = "readonly number[]")] indices: &JsValue,
-        ) -> Result<JsValue, JsValue> {
+        ) -> Result<Vec<f64>, JsValue> {
             const OPERATION: &str = concat!($class, ".reduced");
             let v = integers(indices, "the indices", OPERATION)?;
             Ok(by_dimension!(v.len(), "the indices", OPERATION, reduced<$t>(v, OPERATION))?)
@@ -295,15 +296,15 @@ fn of_space(value: &JsValue, name: &str, operation: &'static str) -> Result<[i64
 ///
 /// The refusals of the boundary, a `RangeError` for indices not of space, and the refusals of
 /// [`Hkl::to_hkil`].
-#[wasm_bindgen(unchecked_return_type = "number[]")]
+#[wasm_bindgen]
 pub fn hkl_to_hkil(
     #[wasm_bindgen(unchecked_param_type = "readonly number[]")] indices: &JsValue,
-) -> Result<JsValue, JsValue> {
+) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "Hkl.toHkil";
     let hkil = Hkl(of_space(indices, "the indices", OPERATION)?)
         .to_hkil()
         .map_err(Refusal::of(OPERATION))?;
-    Ok(to_js(&integers_result(hkil.indices(), OPERATION)?))
+    Ok(Flat::of(&integers_result(hkil.indices(), OPERATION)?))
 }
 
 /// `zoneAxis(other)` of `Hkl`: the zone axis of two planes, `undefined` for parallel planes.
@@ -312,18 +313,18 @@ pub fn hkl_to_hkil(
 ///
 /// The refusals of the boundary, a `RangeError` for indices not of space, and the refusals of
 /// [`Hkl::zone_axis`].
-#[wasm_bindgen(unchecked_return_type = "number[] | undefined")]
+#[wasm_bindgen]
 pub fn hkl_zone_axis(
     #[wasm_bindgen(unchecked_param_type = "readonly number[]")] indices: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "readonly number[]")] other: &JsValue,
-) -> Result<JsValue, JsValue> {
+) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "Hkl.zoneAxis";
     let this = Hkl(of_space(indices, "the indices", OPERATION)?);
     let other = Hkl(of_space(other, "the other indices", OPERATION)?);
-    match this.zone_axis(other).map_err(Refusal::of(OPERATION))? {
-        Some(axis) => Ok(to_js(&integers_result(axis.0, OPERATION)?)),
-        None => Ok(JsValue::UNDEFINED),
-    }
+    let axis = this.zone_axis(other).map_err(Refusal::of(OPERATION))?;
+    Ok(Flat::of(
+        &axis.map(|a| integers_result(a.0, OPERATION)).transpose()?,
+    ))
 }
 
 /// `toUvtw()` of `Uvw`: the direction `[uvw]` of hexagonal axes as `[uvtw]`, reduced.
@@ -332,15 +333,15 @@ pub fn hkl_zone_axis(
 ///
 /// The refusals of the boundary, a `RangeError` for indices not of space, and the refusals of
 /// [`Uvw::to_uvtw`].
-#[wasm_bindgen(unchecked_return_type = "number[]")]
+#[wasm_bindgen]
 pub fn uvw_to_uvtw(
     #[wasm_bindgen(unchecked_param_type = "readonly number[]")] indices: &JsValue,
-) -> Result<JsValue, JsValue> {
+) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "Uvw.toUvtw";
     let uvtw = Uvw(of_space(indices, "the indices", OPERATION)?)
         .to_uvtw()
         .map_err(Refusal::of(OPERATION))?;
-    Ok(to_js(&integers_result(uvtw.indices(), OPERATION)?))
+    Ok(Flat::of(&integers_result(uvtw.indices(), OPERATION)?))
 }
 
 /// The four Miller–Bravais indices a caller passes, separately or as an array.
@@ -378,17 +379,17 @@ macro_rules! four_index_functions {
         /// # Errors
         ///
         /// The refusals of the boundary and of the crate's `new`.
-        #[wasm_bindgen(unchecked_return_type = "number[]")]
+        #[wasm_bindgen]
         pub fn $new(
             #[wasm_bindgen(unchecked_param_type = "unknown")] first: &JsValue,
             #[wasm_bindgen(unchecked_param_type = "unknown")] second: &JsValue,
             #[wasm_bindgen(unchecked_param_type = "unknown")] third: &JsValue,
             #[wasm_bindgen(unchecked_param_type = "unknown")] fourth: &JsValue,
-        ) -> Result<JsValue, JsValue> {
+        ) -> Result<Vec<f64>, JsValue> {
             const OPERATION: &str = $class;
             let value = $t::new(four([first, second, third, fourth], OPERATION)?)
                 .map_err(Refusal::of(OPERATION))?;
-            Ok(to_js(&integers_result(value.indices(), OPERATION)?))
+            Ok(Flat::of(&integers_result(value.indices(), OPERATION)?))
         }
 
         #[doc = concat!("`", $class, ".fromJSON(json)`: the four indices of the JSON form.")]
@@ -396,14 +397,14 @@ macro_rules! four_index_functions {
         /// # Errors
         ///
         /// The refusals of the boundary and of the crate's `new`.
-        #[wasm_bindgen(unchecked_return_type = "number[]")]
+        #[wasm_bindgen]
         pub fn $from_json(
             #[wasm_bindgen(unchecked_param_type = "unknown")] indices: &JsValue,
-        ) -> Result<JsValue, JsValue> {
+        ) -> Result<Vec<f64>, JsValue> {
             const OPERATION: &str = concat!($class, ".fromJSON");
             let value = $t::new(four_of(indices, "the indices", OPERATION)?)
                 .map_err(Refusal::of(OPERATION))?;
-            Ok(to_js(&integers_result(value.indices(), OPERATION)?))
+            Ok(Flat::of(&integers_result(value.indices(), OPERATION)?))
         }
 
         #[doc = concat!("`", $class, ".parse(text)`: the value the crate reads.")]
@@ -411,15 +412,15 @@ macro_rules! four_index_functions {
         /// # Errors
         ///
         /// The refusals of the boundary and of the crate's `FromStr`.
-        #[wasm_bindgen(unchecked_return_type = "number[]")]
+        #[wasm_bindgen]
         pub fn $parse(
             #[wasm_bindgen(unchecked_param_type = "string")] input: &JsValue,
-        ) -> Result<JsValue, JsValue> {
+        ) -> Result<Vec<f64>, JsValue> {
             const OPERATION: &str = concat!($class, ".parse");
             let value: $t = text(input, "the text", OPERATION)?
                 .parse()
                 .map_err(Refusal::of(OPERATION))?;
-            Ok(to_js(&integers_result(value.indices(), OPERATION)?))
+            Ok(Flat::of(&integers_result(value.indices(), OPERATION)?))
         }
 
         #[doc = concat!("`toString()` of `", $class, "`: the crate's text.")]
@@ -499,14 +500,14 @@ four_index_functions!(
 /// # Errors
 ///
 /// The refusals of the boundary and of [`Hkil::new`] for an instance that is none.
-#[wasm_bindgen(unchecked_return_type = "number[]")]
+#[wasm_bindgen]
 pub fn hkil_to_hkl(
     #[wasm_bindgen(unchecked_param_type = "readonly number[]")] indices: &JsValue,
-) -> Result<JsValue, JsValue> {
+) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "Hkil.toHkl";
     let hkil =
         Hkil::new(four_of(indices, "the indices", OPERATION)?).map_err(Refusal::of(OPERATION))?;
-    Ok(to_js(&integers_result(hkil.to_hkl().0, OPERATION)?))
+    Ok(Flat::of(&integers_result(hkil.to_hkl().0, OPERATION)?))
 }
 
 /// `toUvw()` of `Uvtw`: the direction as `[uvw]`, reduced.
@@ -514,15 +515,15 @@ pub fn hkil_to_hkl(
 /// # Errors
 ///
 /// The refusals of the boundary and of [`Uvtw::new`] and [`Uvtw::to_uvw`].
-#[wasm_bindgen(unchecked_return_type = "number[]")]
+#[wasm_bindgen]
 pub fn uvtw_to_uvw(
     #[wasm_bindgen(unchecked_param_type = "readonly number[]")] indices: &JsValue,
-) -> Result<JsValue, JsValue> {
+) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "Uvtw.toUvw";
     let uvtw =
         Uvtw::new(four_of(indices, "the indices", OPERATION)?).map_err(Refusal::of(OPERATION))?;
     let uvw = uvtw.to_uvw().map_err(Refusal::of(OPERATION))?;
-    Ok(to_js(&integers_result(uvw.0, OPERATION)?))
+    Ok(Flat::of(&integers_result(uvw.0, OPERATION)?))
 }
 
 #[wasm_bindgen(typescript_custom_section)]
@@ -543,6 +544,8 @@ struct FormParts {
     l: f64,
     constant: f64,
 }
+
+encode_fields!(FormParts { h, k, l, constant });
 
 impl FormParts {
     /// The coefficients of `form`, a result of `operation`.
@@ -584,8 +587,8 @@ fn form_of(value: &JsValue, name: &str, operation: &'static str) -> Result<Index
 }
 
 /// The coefficients of a form, a result of `operation`, as JavaScript reads them.
-fn form_result(form: &IndexForm, operation: &'static str) -> Result<JsValue, Refusal> {
-    Ok(to_js(&FormParts::of(form, operation)?))
+fn form_result(form: &IndexForm, operation: &'static str) -> Result<Vec<f64>, Refusal> {
+    Ok(Flat::of(&FormParts::of(form, operation)?))
 }
 
 /// `new IndexForm(h, k, l, constant)`: the form h·H + k·K + l·L + constant.
@@ -593,13 +596,13 @@ fn form_result(form: &IndexForm, operation: &'static str) -> Result<JsValue, Ref
 /// # Errors
 ///
 /// The refusals of the boundary and of [`IndexForm::new`].
-#[wasm_bindgen(unchecked_return_type = "FormParts")]
+#[wasm_bindgen]
 pub fn index_form_new(
     #[wasm_bindgen(unchecked_param_type = "unknown")] h: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] k: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] l: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] constant: &JsValue,
-) -> Result<JsValue, JsValue> {
+) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "IndexForm";
     Ok(form_result(
         &form([h, k, l, constant], OPERATION)?,
@@ -612,13 +615,13 @@ pub fn index_form_new(
 /// # Errors
 ///
 /// The refusals of the boundary and of [`IndexForm::new`].
-#[wasm_bindgen(unchecked_return_type = "FormParts")]
+#[wasm_bindgen]
 pub fn index_form_from_json(
     #[wasm_bindgen(unchecked_param_type = "unknown")] h: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] k: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] l: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] constant: &JsValue,
-) -> Result<JsValue, JsValue> {
+) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "IndexForm.fromJSON";
     Ok(form_result(
         &form([h, k, l, constant], OPERATION)?,
@@ -631,10 +634,10 @@ pub fn index_form_from_json(
 /// # Errors
 ///
 /// The refusals of the boundary and of the crate's `FromStr`.
-#[wasm_bindgen(unchecked_return_type = "FormParts")]
+#[wasm_bindgen]
 pub fn index_form_parse(
     #[wasm_bindgen(unchecked_param_type = "string")] input: &JsValue,
-) -> Result<JsValue, JsValue> {
+) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "IndexForm.parse";
     let form: IndexForm = text(input, "the text", OPERATION)?
         .parse()
@@ -647,8 +650,8 @@ pub fn index_form_parse(
 /// # Errors
 ///
 /// None: the coefficients are 0.
-#[wasm_bindgen(unchecked_return_type = "FormParts")]
-pub fn index_form_default() -> Result<JsValue, JsValue> {
+#[wasm_bindgen]
+pub fn index_form_default() -> Result<Vec<f64>, JsValue> {
     Ok(form_result(&IndexForm::default(), "IndexForm.default")?)
 }
 
@@ -720,6 +723,8 @@ pub(crate) struct SymbolicParts {
     dimension: f64,
 }
 
+encode_fields!(SymbolicParts { text, dimension });
+
 impl SymbolicParts {
     /// The text and the dimension of `indices`.
     pub(crate) fn of<const N: usize>(indices: &SymbolicIndices<N>) -> Self {
@@ -742,9 +747,9 @@ fn symbolic<const N: usize>(
 }
 
 /// `SymbolicIndices.parse(text, dimension)` and `fromJSON`.
-fn symbolic_made<const N: usize>(text: &str, operation: &'static str) -> Result<JsValue, Refusal> {
+fn symbolic_made<const N: usize>(text: &str, operation: &'static str) -> Result<Vec<f64>, Refusal> {
     let indices = symbolic::<N>(text, operation)?;
-    Ok(to_js(&SymbolicParts::of(&indices)))
+    Ok(Flat::of(&SymbolicParts::of(&indices)))
 }
 
 /// The text and the dimension of symbolic indices that a caller or an instance passes.
@@ -764,11 +769,11 @@ fn symbolic_given(
 /// # Errors
 ///
 /// The refusals of the boundary and of the crate's `FromStr`.
-#[wasm_bindgen(unchecked_return_type = "SymbolicParts")]
+#[wasm_bindgen]
 pub fn symbolic_indices_parse(
     #[wasm_bindgen(unchecked_param_type = "string")] input: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] dimension: &JsValue,
-) -> Result<JsValue, JsValue> {
+) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "SymbolicIndices.parse";
     let (input, n) = symbolic_given(input, dimension, OPERATION)?;
     Ok(by_dimension!(
@@ -784,11 +789,11 @@ pub fn symbolic_indices_parse(
 /// # Errors
 ///
 /// The refusals of the boundary and of the crate's `FromStr`.
-#[wasm_bindgen(unchecked_return_type = "SymbolicParts")]
+#[wasm_bindgen]
 pub fn symbolic_indices_from_json(
     #[wasm_bindgen(unchecked_param_type = "unknown")] input: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] dimension: &JsValue,
-) -> Result<JsValue, JsValue> {
+) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "SymbolicIndices.fromJSON";
     let (input, n) = symbolic_given(input, dimension, OPERATION)?;
     Ok(by_dimension!(
@@ -828,13 +833,16 @@ pub fn symbolic_indices_to_string(
 }
 
 /// `forms()` of `SymbolicIndices`.
-fn symbolic_forms<const N: usize>(text: &str, operation: &'static str) -> Result<JsValue, Refusal> {
+fn symbolic_forms<const N: usize>(
+    text: &str,
+    operation: &'static str,
+) -> Result<Vec<f64>, Refusal> {
     let forms = symbolic::<N>(text, operation)?
         .forms()
         .iter()
         .map(|f| FormParts::of(f, operation))
         .collect::<Result<Vec<_>, _>>()?;
-    Ok(to_js(&forms))
+    Ok(Flat::of(&forms))
 }
 
 /// `forms()` of `SymbolicIndices`: the forms of h, k, l.
@@ -842,11 +850,11 @@ fn symbolic_forms<const N: usize>(text: &str, operation: &'static str) -> Result
 /// # Errors
 ///
 /// The refusals of the boundary and of the crate's `FromStr` for an instance that is none.
-#[wasm_bindgen(unchecked_return_type = "FormParts[]")]
+#[wasm_bindgen]
 pub fn symbolic_indices_forms(
     #[wasm_bindgen(unchecked_param_type = "string")] input: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] dimension: &JsValue,
-) -> Result<JsValue, JsValue> {
+) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "SymbolicIndices.forms";
     let (input, n) = symbolic_given(input, dimension, OPERATION)?;
     Ok(by_dimension!(
@@ -886,11 +894,12 @@ pub fn symbolic_indices_has_i(
 fn symbolic_i_form<const N: usize>(
     text: &str,
     operation: &'static str,
-) -> Result<JsValue, Refusal> {
-    match symbolic::<N>(text, operation)?.i_form() {
-        Some(form) => form_result(form, operation),
-        None => Ok(JsValue::UNDEFINED),
-    }
+) -> Result<Vec<f64>, Refusal> {
+    let indices = symbolic::<N>(text, operation)?;
+    let form = indices.i_form();
+    Ok(Flat::of(
+        &form.map(|f| FormParts::of(f, operation)).transpose()?,
+    ))
 }
 
 /// `iForm()` of `SymbolicIndices`: the index i of hexagonal axes, `undefined` without it.
@@ -898,11 +907,11 @@ fn symbolic_i_form<const N: usize>(
 /// # Errors
 ///
 /// The refusals of the boundary and of the crate's `FromStr` for an instance that is none.
-#[wasm_bindgen(unchecked_return_type = "FormParts | undefined")]
+#[wasm_bindgen]
 pub fn symbolic_indices_i_form(
     #[wasm_bindgen(unchecked_param_type = "string")] input: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] dimension: &JsValue,
-) -> Result<JsValue, JsValue> {
+) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "SymbolicIndices.iForm";
     let (input, n) = symbolic_given(input, dimension, OPERATION)?;
     Ok(by_dimension!(
@@ -918,11 +927,11 @@ fn symbolic_substitute<const N: usize>(
     text: &str,
     values: Vec<i64>,
     operation: &'static str,
-) -> Result<JsValue, Refusal> {
+) -> Result<Vec<f64>, Refusal> {
     let indices = symbolic::<N>(text, operation)?;
     let values = Hkl(array::<i64, N>(values, "the values", operation)?);
     let hkl = indices.substitute(values).map_err(Refusal::of(operation))?;
-    Ok(to_js(&integers_result(hkl.0, operation)?))
+    Ok(Flat::of(&integers_result(hkl.0, operation)?))
 }
 
 /// `substitute(values)` of `SymbolicIndices`: the face for the values h, k, l of an `Hkl`.
@@ -931,12 +940,12 @@ fn symbolic_substitute<const N: usize>(
 ///
 /// The refusals of the boundary, a `RangeError` for values of another dimension, and the
 /// refusals of [`SymbolicIndices::substitute`].
-#[wasm_bindgen(unchecked_return_type = "number[]")]
+#[wasm_bindgen]
 pub fn symbolic_indices_substitute(
     #[wasm_bindgen(unchecked_param_type = "string")] input: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] dimension: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "readonly number[]")] values: &JsValue,
-) -> Result<JsValue, JsValue> {
+) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "SymbolicIndices.substitute";
     let (input, n) = symbolic_given(input, dimension, OPERATION)?;
     let values = integers(values, "the values", OPERATION)?;
@@ -993,6 +1002,8 @@ pub(crate) struct CoordinatesParts {
     constant: Vec<Parts>,
 }
 
+encode_fields!(CoordinatesParts { linear, constant });
+
 impl CoordinatesParts {
     /// The parts of `coordinates`, a result of `operation`.
     pub(crate) fn of<const N: usize>(
@@ -1014,8 +1025,8 @@ impl CoordinatesParts {
 fn coordinates_result<const N: usize>(
     coordinates: &Coordinates<N>,
     operation: &'static str,
-) -> Result<JsValue, Refusal> {
-    Ok(to_js(&CoordinatesParts::of(coordinates, operation)?))
+) -> Result<Vec<f64>, Refusal> {
+    Ok(Flat::of(&CoordinatesParts::of(coordinates, operation)?))
 }
 
 /// The linear part and the constant terms of coordinates as a caller or an instance passes them.
@@ -1054,7 +1065,7 @@ impl GivenCoordinates {
 fn coordinates_made<const N: usize>(
     given: GivenCoordinates,
     operation: &'static str,
-) -> Result<JsValue, Refusal> {
+) -> Result<Vec<f64>, Refusal> {
     coordinates_result(&given.coordinates::<N>(operation)?, operation)
 }
 
@@ -1063,11 +1074,11 @@ fn coordinates_made<const N: usize>(
 /// # Errors
 ///
 /// The refusals of the boundary for the parts and their shapes.
-#[wasm_bindgen(unchecked_return_type = "CoordinatesParts")]
+#[wasm_bindgen]
 pub fn coordinates_new(
     #[wasm_bindgen(unchecked_param_type = "unknown")] linear: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] constant: &JsValue,
-) -> Result<JsValue, JsValue> {
+) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "Coordinates";
     let given = GivenCoordinates::read(linear, constant, ["linear", "constant"], OPERATION)?;
     Ok(by_dimension!(
@@ -1083,11 +1094,11 @@ pub fn coordinates_new(
 /// # Errors
 ///
 /// The refusals of the boundary for the parts and their shapes.
-#[wasm_bindgen(unchecked_return_type = "CoordinatesParts")]
+#[wasm_bindgen]
 pub fn coordinates_from_json(
     #[wasm_bindgen(unchecked_param_type = "unknown")] linear: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] constant: &JsValue,
-) -> Result<JsValue, JsValue> {
+) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "Coordinates.fromJSON";
     let given = GivenCoordinates::read(linear, constant, ["linear", "constant"], OPERATION)?;
     Ok(by_dimension!(
@@ -1102,7 +1113,7 @@ pub fn coordinates_from_json(
 fn coordinates_from_linear_n<const N: usize>(
     linear: Vec<Vec<i64>>,
     operation: &'static str,
-) -> Result<JsValue, Refusal> {
+) -> Result<Vec<f64>, Refusal> {
     let linear = square::<i64, N>(linear, "linear", operation)?;
     coordinates_result(&Coordinates::from_linear(linear), operation)
 }
@@ -1112,10 +1123,10 @@ fn coordinates_from_linear_n<const N: usize>(
 /// # Errors
 ///
 /// The refusals of the boundary for the matrix and its shape.
-#[wasm_bindgen(unchecked_return_type = "CoordinatesParts")]
+#[wasm_bindgen]
 pub fn coordinates_from_linear(
     #[wasm_bindgen(unchecked_param_type = "unknown")] linear: &JsValue,
-) -> Result<JsValue, JsValue> {
+) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "Coordinates.fromLinear";
     let linear = rows(linear, "linear", OPERATION, integers)?;
     Ok(by_dimension!(
@@ -1130,7 +1141,7 @@ pub fn coordinates_from_linear(
 fn coordinates_parsed<const N: usize>(
     text: &str,
     operation: &'static str,
-) -> Result<JsValue, Refusal> {
+) -> Result<Vec<f64>, Refusal> {
     let coordinates: Coordinates<N> = text.parse().map_err(Refusal::of(operation))?;
     coordinates_result(&coordinates, operation)
 }
@@ -1142,10 +1153,10 @@ fn coordinates_parsed<const N: usize>(
 ///
 /// The refusals of the boundary and of the crate's `FromStr`; a text of no 1, 2 or 3 coordinates
 /// is read as one of 3, which the crate refuses.
-#[wasm_bindgen(unchecked_return_type = "CoordinatesParts")]
+#[wasm_bindgen]
 pub fn coordinates_parse(
     #[wasm_bindgen(unchecked_param_type = "string")] input: &JsValue,
-) -> Result<JsValue, JsValue> {
+) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "Coordinates.parse";
     let input = text(input, "the text", OPERATION)?;
     Ok(match input.split(',').count() {
