@@ -1,5 +1,6 @@
 // The build of the layer in TypeScript: `ts/` compiled to `dist/` with its declarations, typed
-// against the declarations that wasm-bindgen generates in `pkg/` (scripts/build.sh). The types of
+// against the declarations that wasm-bindgen generates in `pkg/` (scripts/build.sh), whose classes
+// of the values held in the module declare `Symbol.dispose` (`esnext.disposable`). The types of
 // Node serve the entry for Node; `tsconfig.web.json` checks the other modules without them.
 {
   "compilerOptions": {
@@ -7,7 +8,7 @@
     "module": "nodenext",
     "moduleResolution": "nodenext",
     "target": "es2022",
-    "lib": ["es2022", "dom"],
+    "lib": ["es2022", "dom", "esnext.disposable"],
     "types": ["node"],
     "skipLibCheck": false,
     "rootDir": "ts",

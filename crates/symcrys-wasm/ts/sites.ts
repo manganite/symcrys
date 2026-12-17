@@ -13,6 +13,8 @@ import { call, within } from './errors.js';
 import { Hkl, Uvw } from './indices.js';
 import type { CrystalClass, Family, LinePointGroup, PlanePointGroup, PointGroupKey } from './keys.js';
 import { POINT_FAMILIES, familyOf, familyOfType, keyOf } from './keys.js';
+import { CartesianOp, cartesianIdentifiedOf, cartesianOperationsOf } from './cartesian.js';
+import type { CartesianIdentified } from './cartesian.js';
 import type { AffineOp, PointOp } from './operations.js';
 import { SymOp, operationsOf, partsOf } from './operations.js';
 import { Rational } from './rational.js';
@@ -71,7 +73,7 @@ export type Site = Uvw | Hkl | Point;
 type AnyOp = PointOp<boolean | undefined> | AffineOp<boolean | undefined>;
 
 /** The dimension of the groups of each family of keys. */
-const DIMENSIONS: Readonly<Record<Family, number>> = Object.freeze({
+export const DIMENSIONS: Readonly<Record<Family, number>> = Object.freeze({
   CrystalClass: 3,
   PlanePointGroup: 2,
   LinePointGroup: 1,
@@ -168,12 +170,12 @@ function sameSite(a: Site, b: Site): boolean {
 }
 
 /** The array `name` of `operation` of indices, integers from 0 (`jsonIntegers`). */
-function indicesOf(value: unknown, name: string, operation: string): readonly number[] {
+export function indicesOf(value: unknown, name: string, operation: string): readonly number[] {
   return jsonIntegers(value, name, operation, 0);
 }
 
 /** Whether two arrays of numbers, or of arrays of them, hold the same numbers. */
-function sameNumbers(a: readonly unknown[], b: readonly unknown[]): boolean {
+export function sameNumbers(a: readonly unknown[], b: readonly unknown[]): boolean {
   return (
     a.length === b.length &&
     a.every((x, i) => {
@@ -196,6 +198,40 @@ export function siteSymmetryOf(type: SiteType, value: unknown): SiteSymmetry<Sit
     parts.multiplicity,
     parts.isGeneral,
   ) as SiteSymmetry<Site, AnyOp>;
+}
+
+/** The site symmetry of a Cartesian direction of the parts the crate gave
+ * (`CartesianSiteParts`). */
+export function cartesianSiteSymmetryOf(value: unknown): SiteSymmetry<readonly number[], CartesianOp> {
+  const parts = value as SiteParts;
+  return given(
+    SiteSymmetry,
+    numbers(parts.site as readonly number[]),
+    numbers(parts.operations),
+    cartesianOperationsOf(parts.group),
+    rows(parts.translations),
+    parts.multiplicity,
+    parts.isGeneral,
+  ) as SiteSymmetry<readonly number[], CartesianOp>;
+}
+
+/** Whether two operations of site-symmetry groups are equal: of one class, by its `equals`. */
+function sameOperation(a: unknown, b: unknown): boolean {
+  if (a instanceof CartesianOp) return b instanceof CartesianOp && a.equals(b);
+  return a instanceof SymOp && b instanceof SymOp && a.equals(b);
+}
+
+/** The operations of the JSON form of the group of a site symmetry, which `operation` reads: all
+ * the JSON forms of `CartesianOp`s, which hold a matrix, or all those of `SymOp`s. */
+function groupFromJSON(group: readonly unknown[], operation: string): readonly (AnyOp | CartesianOp)[] {
+  const cartesian = (op: unknown) => typeof op === 'object' && op !== null && 'matrix' in op;
+  const first = group.length > 0 && cartesian(group[0]);
+  if (group.some((op) => cartesian(op) !== first)) {
+    throw new TypeError(
+      `${operation}: the group holds operations of one kind: all Cartesian operations or all SymOps`,
+    );
+  }
+  return group.map((op: unknown) => (first ? CartesianOp.fromJSON(op) : (SymOp.fromJSON(op) as AnyOp)));
 }
 
 /**
@@ -325,15 +361,17 @@ export class SiteSymmetry<X extends Site, O> {
   /**
    * Reads the JSON form that {@link SiteSymmetry.toJSON} writes: the fields, the site as the
    * JSON form of its class, which `siteType` names, or of a point, its coordinates as numbers or
-   * as JSON forms of `Rational`s; the operations of the group as the JSON forms of `SymOp`.
+   * as JSON forms of `Rational`s; the operations of the group as the JSON forms of `SymOp`, or of
+   * `CartesianOp` for the site symmetry of a Cartesian direction.
    *
    * @throws TypeError where `json` is no object of the fields of their types; a `RangeError` for
    * parts that the crate never gives together (operations of another dimension than the site,
    * affine operations in the group of a direction, a translation not zero under a point group,
-   * lists of different lengths), a negative index and a multiplicity below 1; a
+   * Cartesian operations of a site that is no Cartesian direction, lists of different lengths), a
+   * negative index and a multiplicity below 1; a
    * {@link SymcrysError} of the kind `Overflow` for an integer beyond ±(2⁵³ − 1); the errors of
-   * {@link Uvw.fromJSON}, {@link Hkl.fromJSON}, {@link Rational.fromJSON} and
-   * {@link SymOp.fromJSON}.
+   * {@link Uvw.fromJSON}, {@link Hkl.fromJSON}, {@link Rational.fromJSON}, {@link SymOp.fromJSON}
+   * and {@link CartesianOp.fromJSON}.
    * @example
    * ```ts
    * import { CrystalClass, Hkl, PlaneGroup, Rational, SiteSymmetry } from 'symcrys';
@@ -344,7 +382,9 @@ export class SiteSymmetry<X extends Site, O> {
    * SiteSymmetry.fromJSON(JSON.parse(JSON.stringify(point))).equals(point); // => true
    * ```
    */
-  static fromJSON(json: unknown): SiteSymmetry<Site, AnyOp> {
+  static fromJSON(
+    json: unknown,
+  ): SiteSymmetry<Site, AnyOp> | SiteSymmetry<readonly number[], CartesianOp> {
     const operation = 'SiteSymmetry.fromJSON';
     return within(operation, () => {
       const fields = jsonObject(
@@ -359,25 +399,27 @@ export class SiteSymmetry<X extends Site, O> {
       if (!Array.isArray(group)) {
         throw new TypeError(`${operation}: group must be an array, not ${describe(group)}`);
       }
-      const operations = group.map((op: unknown) => SymOp.fromJSON(op));
+      const operations = groupFromJSON(group, operation);
       // The site-symmetry group holds operations of one kind, of the dimension of the site: point
-      // operations under a point group, affine ones of a point under a group with translations.
+      // operations under a point group, affine ones of a point under a group with translations,
+      // Cartesian ones of a Cartesian direction, a point in floating point, under a Cartesian
+      // group.
+      const cartesian = operations[0] instanceof CartesianOp;
       const magnetic = operations[0]?.timeReversal() !== undefined;
-      const affine = operations[0]?.translationPart() !== undefined;
+      const affine = operations[0] instanceof SymOp && operations[0].translationPart() !== undefined;
       const direction = site instanceof Uvw || site instanceof Hkl;
       for (const op of operations) {
-        if (
-          (op.translationPart() !== undefined) !== affine ||
-          (op.timeReversal() !== undefined) !== magnetic
-        ) {
+        const opAffine = op instanceof SymOp && op.translationPart() !== undefined;
+        if (opAffine !== affine || (op.timeReversal() !== undefined) !== magnetic) {
           throw new TypeError(
             `${operation}: the group holds operations of one kind: all point operations or all ` +
               'affine, all without or all with time reversal',
           );
         }
-        if (op.linearPart().length !== n) {
+        const dimension = op instanceof SymOp ? op.linearPart().length : op.matrix().length;
+        if (dimension !== n) {
           throw new RangeError(
-            `${operation}: an operation of the group is of dimension ${op.linearPart().length}, ` +
+            `${operation}: an operation of the group is of dimension ${dimension}, ` +
               `the site of dimension ${n}`,
           );
         }
@@ -385,6 +427,12 @@ export class SiteSymmetry<X extends Site, O> {
       if (direction && affine) {
         throw new RangeError(
           `${operation}: the group of a lattice direction or a face holds point operations`,
+        );
+      }
+      if (cartesian && siteType(site) !== 'float') {
+        throw new RangeError(
+          `${operation}: the site of a group of Cartesian operations is a Cartesian direction, ` +
+            'an array of numbers',
         );
       }
       const listed = fields['translations'];
@@ -397,7 +445,8 @@ export class SiteSymmetry<X extends Site, O> {
       }
       if (!affine && translations.some((t) => t.some((x) => x !== 0))) {
         throw new RangeError(
-          `${operation}: the translations of the site symmetry under a point group are zero`,
+          `${operation}: the translations of the site symmetry under a point group or a Cartesian ` +
+            'group are zero',
         );
       }
       const indices = indicesOf(fields['operations'], 'operations', operation);
@@ -420,7 +469,7 @@ export class SiteSymmetry<X extends Site, O> {
         rows(translations),
         multiplicity,
         isGeneral,
-      ) as SiteSymmetry<Site, AnyOp>;
+      ) as SiteSymmetry<Site, AnyOp> | SiteSymmetry<readonly number[], CartesianOp>;
     });
   }
 
@@ -432,8 +481,16 @@ export class SiteSymmetry<X extends Site, O> {
    * about the point (ITA 2016 § 1.3.3.1, p. 28); that of a site of a frieze group is a plane point
    * group.
    *
+   * Of a Cartesian direction under a Cartesian group, the operations of the site-symmetry group
+   * as their {@link CartesianGroup} identifies them ({@link CartesianGroup.pointGroup}), with the
+   * orientation that turns the default setting onto them; `undefined` for a group that is not
+   * crystallographic.
+   *
    * @throws a {@link SymcrysError} of the kind `NotAGroup` or `OrderExceeded` for a site
-   * symmetry, read from a JSON form, whose linear parts are no group.
+   * symmetry, read from a JSON form, whose linear parts are no group, and the errors of the
+   * constructor of {@link CartesianGroup} for Cartesian operations that are none; a `TypeError`
+   * for operations of space with time reversal, whose magnetic point groups the package does not
+   * bind yet, and a `RangeError` for those of the line or the plane.
    * @example
    * ```ts
    * import { CrystalClass, Hkl } from 'symcrys';
@@ -446,9 +503,17 @@ export class SiteSymmetry<X extends Site, O> {
    * ```ts
    * import { PlaneGroup, Rational } from 'symcrys';
    *
-   * // The point 1/2,0 of p4mm, the position b of site symmetry 2mm. (ITA 2016, p. 186.)
+   * // The point 1/2,0 of p4mm, the position c of site symmetry 2mm. (ITA 2016, p. 186.)
    * const half = new Rational(1, 2);
    * PlaneGroup.of('p4mm').defaultSetting().siteSymmetry([half, Rational.ZERO]).pointGroup().key().toString(); // => '2mm'
+   * ```
+   * @example
+   * ```ts
+   * import { CrystalClass } from 'symcrys';
+   *
+   * // The direction [110] of m-3m has the site symmetry mm2 (ITA 2016 Table 3.2.3.2, p. 769).
+   * const site = CrystalClass.of('m-3m').defaultSetting().cartesianGroup().siteSymmetry([1, 1, 0]);
+   * site.pointGroup()?.key().toString(); // => 'mm2'
    * ```
    */
   pointGroup(
@@ -458,22 +523,56 @@ export class SiteSymmetry<X extends Site, O> {
     this: SiteSymmetry<Site, PointOp<boolean | undefined> | AffineOp<boolean | undefined>>,
   ): Identified<CrystalClass> | Identified<PlanePointGroup> | Identified<LinePointGroup>;
   pointGroup(
-    this: SiteSymmetry<Site, AnyOp>,
-  ): Identified<CrystalClass> | Identified<PlanePointGroup> | Identified<LinePointGroup> {
+    this: SiteSymmetry<readonly number[], CartesianOp>,
+  ):
+    | CartesianIdentified<LinePointGroup>
+    | CartesianIdentified<PlanePointGroup>
+    | CartesianIdentified<CrystalClass>
+    | undefined;
+  pointGroup(
+    this:
+      | SiteSymmetry<Site, PointOp<boolean | undefined> | AffineOp<boolean | undefined>>
+      | SiteSymmetry<readonly number[], CartesianOp>,
+  ):
+    | Identified<CrystalClass>
+    | Identified<PlanePointGroup>
+    | Identified<LinePointGroup>
+    | CartesianIdentified<LinePointGroup>
+    | CartesianIdentified<PlanePointGroup>
+    | CartesianIdentified<CrystalClass>
+    | undefined;
+  pointGroup(
+    this: SiteSymmetry<Site, AnyOp> | SiteSymmetry<readonly number[], CartesianOp>,
+  ):
+    | Identified<PointGroupKey>
+    | CartesianIdentified<PointGroupKey>
+    | undefined {
+    const group: readonly (AnyOp | CartesianOp)[] = this.group;
+    if (group[0] instanceof CartesianOp) {
+      const fields = {
+        site: this.site,
+        operations: this.operations,
+        group: group.map((op) => (op as CartesianOp).toJSON()),
+        translations: this.translations,
+        multiplicity: this.multiplicity,
+        isGeneral: this.isGeneral,
+      };
+      const parts = call(() => native.site_symmetry_cartesian_point_group(fields));
+      return parts === undefined ? undefined : cartesianIdentifiedOf(parts);
+    }
+    const ops = group as readonly AnyOp[];
     const type = siteType(this.site);
     const kind = type === 'Uvw' ? 'uvw' : type === 'Hkl' ? 'hkl' : type;
-    const affine = this.group.some((op) => op.translationPart() !== undefined);
+    const affine = ops.some((op) => op.translationPart() !== undefined);
     const fields = {
       site: siteData(this.site),
       operations: this.operations,
-      group: this.group.map((op) => partsOf(op)),
+      group: ops.map((op) => partsOf(op)),
       translations: this.translations,
       multiplicity: this.multiplicity,
       isGeneral: this.isGeneral,
     };
-    return identifiedOf(
-      call(() => native.site_symmetry_point_group(kind, affine, fields)),
-    ) as Identified<CrystalClass> | Identified<PlanePointGroup> | Identified<LinePointGroup>;
+    return identifiedOf(call(() => native.site_symmetry_point_group(kind, affine, fields)));
   }
 
   /**
@@ -530,7 +629,7 @@ export class SiteSymmetry<X extends Site, O> {
       sameSite(this.site, o.site) &&
       sameNumbers(this.operations, o.operations) &&
       this.group.length === o.group.length &&
-      this.group.every((op, i) => (op as SymOp).equals(o.group[i] as SymOp)) &&
+      this.group.every((op, i) => sameOperation(op, o.group[i])) &&
       sameNumbers(this.translations, o.translations) &&
       this.multiplicity === o.multiplicity &&
       this.isGeneral === o.isGeneral

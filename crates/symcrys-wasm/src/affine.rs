@@ -46,7 +46,7 @@ export interface AffineDescriptionParts {
 /// [`AffineOperationDescription`] at the boundary (`AffineDescriptionParts`).
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct AffineDescriptionParts {
+pub(crate) struct AffineDescriptionParts {
     kind: Member<AffineOperationKind>,
     linear: DescriptionParts,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -61,7 +61,7 @@ struct AffineDescriptionParts {
 
 impl AffineDescriptionParts {
     /// The parts of `d`, a result of `operation`.
-    fn of<const N: usize>(
+    pub(crate) fn of<const N: usize>(
         d: &AffineOperationDescription<N>,
         operation: &'static str,
     ) -> Result<Self, Refusal> {

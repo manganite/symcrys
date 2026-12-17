@@ -1,52 +1,6 @@
-AffineGroup
-AffineGroup::describe_operations
-AffineGroup::is_complete
-AffineGroup::new
-AffineGroup::operations
-AffineGroup::orbit
-AffineGroup::point_group
-AffineGroup::point_group_map
-AffineGroup::reduced_operations
-AffineGroup::site_symmetry
-AffineGroup::space_group
-AffineIdentified
-AffineIdentified::change
-AffineIdentified::correspondence
-AffineIdentified::key
-AffineIdentified::setting
-CartesianGroup
 CartesianGroup::allowed_properties
 CartesianGroup::allows_property
-CartesianGroup::describe_operations
-CartesianGroup::deviation
-CartesianGroup::exact_operations
-CartesianGroup::is_centrosymmetric
-CartesianGroup::is_enantiomorphic
-CartesianGroup::is_polar
-CartesianGroup::new
-CartesianGroup::operations
-CartesianGroup::operator_deviation
-CartesianGroup::orbit
-CartesianGroup::point_group
-CartesianGroup::site_symmetry
 CartesianGroup::tensor_form
-CartesianIdentified
-CartesianIdentified::correspondence
-CartesianIdentified::key
-CartesianIdentified::orientation
-CartesianIdentified::setting
-CartesianOp
-CartesianOp::describe
-CartesianOp::has_time_reversal
-CartesianOp::matrix
-CartesianOp::new
-CartesianOp::time_reversal
-CartesianOperationDescription
-CartesianOperationDescription::axis
-CartesianOperationDescription::has_time_reversal
-CartesianOperationDescription::kind
-CartesianOperationDescription::n
-CartesianOperationDescription::sense
 FamilyGroupMap
 FamilyGroupMap::correspondence
 FamilyGroupMap::setting
@@ -69,22 +23,9 @@ MagneticWyckoffPosition::moments
 MagneticWyckoffPosition::multiplicity
 MagneticWyckoffPosition::site_symmetry_operations
 MagneticWyckoffPosition::site_symmetry_symbol
-OrthogonalMatrix
-OrthogonalMatrix::is_proper
-OrthogonalMatrix::matrix
-OrthogonalMatrix::new
-PointGroupMap
-PointGroupMap::correspondence
-PointGroupMap::coset
-PointGroupMap::operations
-PointGroupMap::orbit
-PointGroupMap::site_symmetry
-Setting::cartesian_group
-Setting::cartesian_operations
 Setting::family_group
 Setting::generators (overload: magnetic)
 Setting::operations (overload: magnetic)
-Setting::point_group_map
 Setting::site_symmetry (overload: magnetic, Hkl)
 Setting::site_symmetry (overload: magnetic, Uvw)
 Setting::site_symmetry (overload: magnetic, exact point)
@@ -94,7 +35,6 @@ Setting::unitary_subgroup
 Setting::wyckoff_position (overload: magnetic, exact point)
 Setting::wyckoff_position (overload: magnetic, point in floating point)
 Setting::wyckoff_positions (overload: magnetic)
-SiteSymmetry::point_group (overload: Cartesian)
 SiteSymmetry::point_group (overload: magnetic)
 Tensor
 Tensor::components
