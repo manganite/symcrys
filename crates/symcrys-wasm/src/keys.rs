@@ -329,10 +329,9 @@ pub fn crystal_class_setting_with(
     Ok(index_result(setting, OPERATION)?)
 }
 
-/// `settingWith({ symbol })` of a key whose only option is the symbol: the index of the setting the
-/// crate selects. The layer reads the options object and passes the symbol; it calls this for
-/// every family but the crystal classes, whose query has more criteria
-/// ([`crystal_class_setting_with`]), and the crate selects by the symbol alone in every family.
+/// `settingWith({ symbol })` of a key whose only option is the symbol (every family but the
+/// crystal classes, [`crystal_class_setting_with`]): the index of the setting the crate selects.
+/// The layer reads the options object and passes the symbol.
 ///
 /// # Errors
 ///
@@ -344,7 +343,7 @@ pub fn key_setting_with(
     #[wasm_bindgen(unchecked_param_type = "number")] ordinal: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "string | undefined")] symbol: &JsValue,
 ) -> Result<f64, JsValue> {
-    by_key!(family, "settingWith", every, |K, OPERATION| {
+    by_key!(family, "settingWith", symbol_query, |K, OPERATION| {
         let k: K = key(ordinal, "the key", OPERATION)?;
         let mut selection = SettingQuery::new();
         let symbol = symbol_option(symbol, OPERATION)?;

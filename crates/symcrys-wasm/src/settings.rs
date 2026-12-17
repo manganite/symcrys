@@ -13,19 +13,21 @@ use crate::flat::{Flat, encode_fields};
 use crate::names::{Member, Named};
 use crate::operations;
 
-/// The families the package binds, each as `Name => Type, dimension, kind`, the kind `point` for
-/// the point groups and `affine` for the groups with translations: the one list of them, of which
-/// every dispatch over the families of the native module and every list of them is made, passed
-/// as the first argument to the macro `$m` of this module, before `$args`.
+/// The families the package binds, each as `Name => Type, dimension, kind, query`: the kind
+/// `point` for the point groups and `affine` for the groups with translations, the query the
+/// criteria of the selection of a setting (`SettingQuery`), the `symbol` only or the symbol, the
+/// `axes` and the unique axis of the crystal classes. The one list of them, of which every
+/// dispatch over the families of the native module and every list of them is made, passed as the
+/// first argument to the macro `$m` of this module, before `$args`.
 macro_rules! every_family {
     ($m:ident $(, $($args:tt)*)?) => {
         $crate::settings::$m! {[
-            CrystalClass => symcrys::crystal_classes::CrystalClass, 3, point;
-            PlanePointGroup => symcrys::plane_point_groups::PlanePointGroup, 2, point;
-            LinePointGroup => symcrys::line_point_groups::LinePointGroup, 1, point;
-            PlaneGroup => symcrys::plane_groups::PlaneGroup, 2, affine;
-            FriezeGroup => symcrys::frieze_groups::FriezeGroup, 2, affine;
-            LineGroup => symcrys::line_groups::LineGroup, 1, affine;
+            CrystalClass => symcrys::crystal_classes::CrystalClass, 3, point, axes;
+            PlanePointGroup => symcrys::plane_point_groups::PlanePointGroup, 2, point, symbol;
+            LinePointGroup => symcrys::line_point_groups::LinePointGroup, 1, point, symbol;
+            PlaneGroup => symcrys::plane_groups::PlaneGroup, 2, affine, symbol;
+            FriezeGroup => symcrys::frieze_groups::FriezeGroup, 2, affine, symbol;
+            LineGroup => symcrys::line_groups::LineGroup, 1, affine, symbol;
         ] $(, $($args)*)?}
     };
 }
@@ -39,7 +41,7 @@ pub(crate) trait Family {
 
 /// [`Family`] for the key type of each family of the list.
 macro_rules! family_names {
-    ([$($name:ident => $T:ty, $n:tt, $kind:ident;)+]) => {
+    ([$($name:ident => $T:ty, $n:tt, $kind:ident, $query:ident;)+]) => {
         $(impl Family for $T {
             const NAME: &'static str = stringify!($name);
         })+
@@ -49,23 +51,27 @@ pub(crate) use family_names;
 
 every_family!(family_names);
 
-/// `$yes` where a family of the kind `$kind` and the dimension `$n` is among the families that a
-/// call serves, `$families`, else `$no`: `every` family, the `point` groups, the `affine` groups
-/// (with translations), or the families of the `plane`.
+/// `$yes` where a family of the kind `$kind`, the dimension `$n` and the query `$query` is among
+/// the families that a call serves, `$families`, else `$no`: `every` family, the `point` groups,
+/// the `affine` groups (with translations), the families of the `plane`, or those whose query is
+/// the symbol only (`symbol_query`).
 macro_rules! served {
-    (every, $kind:ident, $n:tt, $yes:expr, $no:expr) => {
+    (every, $kind:ident, $n:tt, $query:ident, $yes:expr, $no:expr) => {
         $yes
     };
-    (point, point, $n:tt, $yes:expr, $no:expr) => {
+    (point, point, $n:tt, $query:ident, $yes:expr, $no:expr) => {
         $yes
     };
-    (affine, affine, $n:tt, $yes:expr, $no:expr) => {
+    (affine, affine, $n:tt, $query:ident, $yes:expr, $no:expr) => {
         $yes
     };
-    (plane, $kind:ident, 2, $yes:expr, $no:expr) => {
+    (plane, $kind:ident, 2, $query:ident, $yes:expr, $no:expr) => {
         $yes
     };
-    ($families:ident, $kind:ident, $n:tt, $yes:expr, $no:expr) => {
+    (symbol_query, $kind:ident, $n:tt, symbol, $yes:expr, $no:expr) => {
+        $yes
+    };
+    ($families:ident, $kind:ident, $n:tt, $query:ident, $yes:expr, $no:expr) => {
         $no
     };
 }
@@ -91,12 +97,12 @@ pub(crate) use operation;
 /// [`operation!`]), for the families of the list that the call serves (`$families`,
 /// [`served!`]); another family is a `TypeError`.
 macro_rules! by_family {
-    ([$($name:ident => $T:ty, $n:tt, $kind:ident;)+], $of:ident, $method:literal,
+    ([$($name:ident => $T:ty, $n:tt, $kind:ident, $query:ident;)+], $of:ident, $method:literal,
      $families:ident, $family:expr, |$K:ident, $N:ident, $op:ident| $body:expr) => {{
         let any: &'static str = $crate::settings::operation!($of, any, $method);
         let family = $crate::boundary::text($family, "the family", any)?;
         match family.as_str() {
-            $(stringify!($name) => $crate::settings::served!($families, $kind, $n, {
+            $(stringify!($name) => $crate::settings::served!($families, $kind, $n, $query, {
                 type $K = $T;
                 const $N: usize = $n;
                 const $op: &str = $crate::settings::operation!($of, $name, $method);
@@ -127,7 +133,7 @@ pub(crate) use by_setting;
 /// The names of the families of the list in which `$reads` holds of their key type `$K`: for the
 /// sentence on the argument `family` of a refusal, each asked of the crate.
 macro_rules! families_where {
-    ([$($name:ident => $T:ty, $n:tt, $kind:ident;)+], |$K:ident| $reads:expr) => {{
+    ([$($name:ident => $T:ty, $n:tt, $kind:ident, $query:ident;)+], |$K:ident| $reads:expr) => {{
         let mut found: Vec<String> = Vec::new();
         $({
             type $K = $T;
