@@ -295,7 +295,7 @@ to them.
   | Trait | Python | TypeScript |
   | --- | --- | --- |
   | `Display` | `str(x)` | `x.toString()`; no class: `X.format(x)` |
-  | `FromStr` | `X(text)`, with `dimension` where the text does not give it; `X.parse(text)` where the constructor takes the parts (`SymOp`) | `X.parse(text)`; keys `X.of(symbol)`; no class: `X.parse(text)` |
+  | `FromStr` | `X(text)`, with `dimension` where the text does not give it; `X.parse(text)` where the constructor takes the parts (`SymOp`, with the options of its kind, decision 4) | `X.parse(text)`; keys `X.of(symbol)`; no class: `X.parse(text)` |
   | `Error` | an exception class | `SymcrysError` |
   | `Eq`, `PartialEq` | `==` | `equals(other)` of a class; keys also `===`; no class: none |
   | `Hash` | `hash(x)` | — (no protocol) |
@@ -451,10 +451,10 @@ to them.
 
 | Rust | Python | TypeScript | Note |
 | --- | --- | --- | --- |
-| `SymOp` | `class SymOp(Generic[T, W])` | `class SymOp<T, W>` | One generic type (rule G): `T` the time reversal, `None` (`undefined`) or `bool`; `W` the translation part, `None` (`undefined`) for a point operation or `FractionArray` (`Rational[]`) (decision 4). A value class. Text form (`x,-y,z+1/2`; with the moment of an operation of a magnetic group, `-x,y,-z [u,-v,w]`): `str(op)` and the static `SymOp.parse(text: str, *, translation: bool = False) -> SymOp`, not the constructor, whose `translation` is the translation part itself; TypeScript `toString()` and `SymOp.parse(text: string, options?: { translation?: boolean }): SymOp`. The text gives `N`, and `T` = `bool` where it has a moment or a last entry ±1, else `None` (`undefined`); `translation` gives an array as `W`, as in `SymOp.identity` (decision 4). Traits: Display, FromStr, Eq, Hash, Default. |
+| `SymOp` | `class SymOp(Generic[T, W])` | `class SymOp<T, W>` | One generic type (rule G): `T` the time reversal, `None` (`undefined`) or `bool`; `W` the translation part, `None` (`undefined`) for a point operation or `FractionArray` (`Rational[]`) (decision 4). A value class. Text form (`x,-y,z+1/2`; with the moment of an operation of a magnetic group, `-x,y,-z [u,-v,w]`): `str(op)` and the static `SymOp.parse(text: str, *, translation: bool = False, magnetic: bool = False) -> SymOp`, not the constructor, whose `translation` is the translation part itself; TypeScript `toString()` and `SymOp.parse(text: string, options?: { translation?: boolean; magnetic?: boolean }): SymOp`. The text gives `N`, the options the kind, as in `SymOp.identity`: `translation` an array as `W`, `magnetic` `T` = `bool`, absent `None` (`undefined`); a text of another kind is refused (decision 4). Traits: Display, FromStr, Eq, Hash, Default. |
 | `SymOp::describe` | `describe(self: AffineOp) -> AffineOperationDescription` | `describe(this: AffineOp): AffineOperationDescription` | Of an `AffineOp` without time reversal (the impl block `SymOp<N, NonMagnetic, Vector<Rational, N>>`). |
 | `SymOp::new` | `SymOp(linear: IntArrayLike, translation: FractionArrayLike \| None = None, *, time_reversal: bool \| None = None)` | `new SymOp(linear: number[][], translation?: Rational[], options?: { timeReversal?: boolean })` | `translation` absent: a point operation; `time_reversal` absent: `NonMagnetic`, present: `Magnetic` (decision 4). |
-| `SymOp::identity` | `static identity(dimension: int, *, translation: bool = False, time_reversal: bool \| None = None) -> SymOp` | `static identity(dimension: number, options?: { translation?: boolean; timeReversal?: boolean }): SymOp` | `dimension`: N is not given by input (decision 2). `translation` gives the affine identity, `time_reversal` the magnetic one, as the crate's `identity()` of each type; overloads type the result (`PointOp`, `AffineOp`, `PointOp[bool]`, …). |
+| `SymOp::identity` | `static identity(dimension: int, *, translation: bool = False, magnetic: bool = False) -> SymOp` | `static identity(dimension: number, options?: { translation?: boolean; magnetic?: boolean }): SymOp` | `dimension`: N is not given by input (decision 2). `translation` gives the affine identity, `magnetic` that of a magnetic group, which does not reverse time, as the crate's `identity()` of each type; overloads type the result (`PointOp`, `AffineOp`, `PointOp[bool]`, …; decision 4). |
 | `SymOp::linear_part` | `linear_part() -> IntArray` | `linearPart(): number[][]` |  |
 | `SymOp::translation_part` | `translation_part() -> W` | `translationPart(): W` |  |
 | `SymOp::time_reversal` | `time_reversal() -> T` | `timeReversal(): T` | `None` (`undefined`) for an operation without time-reversal part, else `bool` (decision 4). |
@@ -1131,19 +1131,35 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
    raises `TypeError`.
 4. **Time reversal and translation parts.** `time_reversal` is `None` (`undefined`) for an
    operation without a time-reversal part and a `bool` for a magnetic one; the translation part
-   is `None` or an array: `SymOp(linear, translation=None, *, time_reversal=None)`,
-   `SymOp.identity(dimension, *, translation=False, time_reversal=None)`,
-   `CartesianOp(matrix, *, time_reversal=None)`. A `CartesianGroup` of operations with a
-   time-reversal part is magnetic; a list that mixes the two kinds is a `TypeError`. The
-   identity of a magnetic group does not reverse time: `SymOp.identity` takes the time reversal
-   `false` (Python `False`), and refuses `true` with a `RangeError` (`ValueError`), which no
-   identity has. `SymOp.parse` reads the operation in the first of the dimensions 1, 2 and 3,
-   without and with time reversal, in which the crate reads the text (no text is read in two);
-   a text read in none is refused with the crate's error of reading it in the dimension and the
-   kind its text shows: the number of the entries separated by commas before a `[`, 1 to 3, with
-   time reversal where the text holds a `[`; four entries are three coordinates and a last entry
-   ±1, with time reversal; any other number, three dimensions without time reversal. Two operations of different dimensions or kinds are never equal; their product
-   is a `TypeError` for different kinds and a `RangeError` for different dimensions.
+   is `None` or an array. The kind of an operation follows `GUIDE.md` §5, "Kinds of a generic
+   type". Where a caller gives the parts, their values are the arguments whose types the crate
+   reads, and state the kind: `SymOp(linear, translation=None, *, time_reversal=None)` and
+   `CartesianOp(matrix, *, time_reversal=None)` make an affine operation of a translation part
+   given and an operation of a magnetic group of a time reversal given, `False` included; a group
+   of a caller (`AffineGroup`, `CartesianGroup`) has the kind of the operations given, and a list
+   that mixes two kinds is a `TypeError`; a `CartesianGroup` of operations with a time-reversal
+   part is magnetic. Every `fromJSON` that reads an operation (`SymOp.fromJSON`,
+   `CartesianOp.fromJSON`, and those of the results that hold operations) reads the package's
+   own form back, whose fields are the parts and so name the kind: it reads the values of the
+   parts, as the constructor does, and infers no kind from a caller's input. Where a caller of
+   the crate states the type of the result, the options `translation` and `magnetic` state it,
+   absent (`False`) the plain kind, without a translation and without time reversal:
+   `SymOp.identity(dimension, *, translation=False, magnetic=False)` and
+   `SymOp.parse(text, *, translation=False, magnetic=False)`, typed by overloads per combination,
+   with a union where an option is a boolean known at run time only. The option is `magnetic`,
+   not `time_reversal` (`timeReversal`): it states the kind, an operation of a magnetic group,
+   while `time_reversal` is the value of the time reversal of one, and the identity of a magnetic
+   group, which `magnetic` makes, does not reverse time. `SymOp.parse` reads the text as the type
+   the options state, in the first of the dimensions 1, 2 and 3 in which the crate reads it (no
+   text is read in two); the kind is never read from the text, and a text of another kind (a
+   moment or a last entry ±1 without `magnetic`, neither with it, a constant term without
+   `translation`) is refused with the crate's error. A text read in no dimension is refused with
+   the crate's error of reading it as that type in the dimension of its coordinates: the number
+   of the entries separated by commas before a `[`, less a last entry ±1 where there is no `[`,
+   which the crate reads as a time reversal in either kind (and refuses in an operation without
+   time reversal), 1 to 3; any other number, three dimensions. The count decides the dimension of
+   the refusal only. Two operations of different dimensions or kinds are never equal; their
+   product is a `TypeError` for different kinds and a `RangeError` for different dimensions.
 5. **`MagneticPointGroup`.** 122 members named by the rule of `GUIDE.md` §5 applied to the short
    symbol of each group (`_32` for `32`, `_321P` for the grey `321'`, `_32P` for `32'`, as the
    variant of `BlackWhitePointGroup`), defined in the order of `ALL`. The variants are the

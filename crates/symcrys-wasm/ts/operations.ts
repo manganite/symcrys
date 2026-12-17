@@ -142,71 +142,132 @@ export class SymOp<
   }
 
   /**
-   * The identity of the dimension given: a point operation, or with `translation` the affine
-   * identity; with `timeReversal: false` the identity of a magnetic group, which does not
-   * reverse time.
+   * The identity of the dimension given, of the kind the options state: a point operation, with
+   * `translation` the affine identity, with `magnetic` the identity of a magnetic group, which
+   * does not reverse time.
    *
    * @throws TypeError where `dimension` is no integer or an option no boolean; a `RangeError`
-   * for a dimension other than 1, 2 or 3, or `timeReversal: true`, which the identity has not.
+   * for a dimension other than 1, 2 or 3.
    * @example
    * ```ts
    * import { SymOp } from 'symcrys';
    *
    * SymOp.identity(3).toString(); // => 'x,y,z'
    * SymOp.identity(2, { translation: true }).translationPart().map(String); // => ['0', '0']
-   * SymOp.identity(1, { timeReversal: false }).toString(); // => 'x [u]'
+   * SymOp.identity(1, { magnetic: true }).toString(); // => 'x [u]'
+   * SymOp.identity(1, { magnetic: true }).timeReversal(); // => false
    * ```
    */
   static identity(
     dimension: number,
-    options: { readonly translation: true; readonly timeReversal: false },
+    options: { readonly translation: true; readonly magnetic: true },
   ): AffineOp<boolean>;
   static identity(
     dimension: number,
-    options: { readonly translation?: false; readonly timeReversal: false },
-  ): PointOp<boolean>;
-  static identity(dimension: number, options: { readonly translation: true }): AffineOp;
-  static identity(dimension: number, options?: { readonly translation?: false }): PointOp;
+    options: { readonly translation: true; readonly magnetic?: false },
+  ): AffineOp;
   static identity(
     dimension: number,
-    options?: { readonly translation?: boolean; readonly timeReversal?: boolean },
+    options: { readonly translation: true; readonly magnetic?: boolean },
+  ): AffineOp<boolean | undefined>;
+  static identity(
+    dimension: number,
+    options: { readonly translation?: false; readonly magnetic: true },
+  ): PointOp<boolean>;
+  static identity(
+    dimension: number,
+    options?: { readonly translation?: false; readonly magnetic?: false },
+  ): PointOp;
+  static identity(
+    dimension: number,
+    options: { readonly translation?: false; readonly magnetic?: boolean },
+  ): PointOp<boolean | undefined>;
+  static identity(
+    dimension: number,
+    options: { readonly translation?: boolean; readonly magnetic: true },
+  ): SymOp<boolean, readonly Rational[] | undefined>;
+  static identity(
+    dimension: number,
+    options: { readonly translation?: boolean; readonly magnetic?: false },
+  ): SymOp<undefined, readonly Rational[] | undefined>;
+  static identity(
+    dimension: number,
+    options?: { readonly translation?: boolean; readonly magnetic?: boolean },
   ): AnyOp;
   static identity(
     dimension: number,
-    options?: { readonly translation?: boolean; readonly timeReversal?: boolean },
+    options?: { readonly translation?: boolean; readonly magnetic?: boolean },
   ): AnyOp {
-    const { translation, timeReversal } = optionsOf(options, 'SymOp.identity');
-    return operationOf(call(() => native.sym_op_identity(dimension, translation, timeReversal)));
+    const { translation, magnetic } = optionsOf(options, 'SymOp.identity');
+    return operationOf(call(() => native.sym_op_identity(dimension, translation, magnetic)));
   }
 
   /**
-   * The operation a text writes, as the crate reads it: the coordinates of the image of a point,
-   * as ITA writes a general position, of 1, 2 or 3 dimensions, which the text gives; for an
-   * operation of a magnetic group followed by the image of the moment, `-x,y,-z [u,-v,w]`, or a
-   * last entry `+1` or `-1`. An overbar for a minus sign (`x̄,y,z̄`) and spaces are read. With
-   * `translation` the operation is affine, and its coordinates may have constant terms.
+   * The operation a text writes, as the crate reads it, of the kind the options state: the
+   * coordinates of the image of a point, as ITA writes a general position, of 1, 2 or 3
+   * dimensions, which the text gives; with `translation` an affine operation, whose coordinates
+   * may have constant terms; with `magnetic` an operation of a magnetic group, its coordinates
+   * followed by the image of the moment, `-x,y,-z [u,-v,w]`, or by a last entry `+1` or `-1`. An
+   * overbar for a minus sign (`x̄,y,z̄`) and spaces are read. A text of another kind is refused,
+   * as the crate refuses it: one with a moment or a last entry ±1 without `magnetic`, one without
+   * them with `magnetic`, one with constant terms without `translation`.
    *
-   * @throws TypeError where `text` is no string or the option no boolean; a {@link SymcrysError}
-   * of the kind `Parse` for a text of no operation (for a point operation, one with a constant
-   * term), `NotUnimodular` for a linear part that does not have determinant ±1.
+   * @throws TypeError where `text` is no string or an option no boolean; a {@link SymcrysError}
+   * of the kind `Parse` for a text of no operation of the kind, `NotUnimodular` for a linear
+   * part that does not have determinant ±1.
    * @example
    * ```ts
    * import { SymOp } from 'symcrys';
    *
    * SymOp.parse('-y,x,z').linearPart(); // => [[0, -1, 0], [1, 0, 0], [0, 0, 1]]
-   * SymOp.parse('x̄, y, z̄ [u, v̄, w]').timeReversal(); // => true
+   * SymOp.parse('x̄, y, z̄ [u, v̄, w]', { magnetic: true }).timeReversal(); // => true
+   * SymOp.parse('-x,y,-z,-1', { magnetic: true }).toString(); // => '-x,y,-z [u,-v,w]'
    * SymOp.parse('x+1/2,-y', { translation: true }).toString(); // => 'x+1/2,-y'
+   * SymOp.parse('-x,y+1/2', { translation: true }).describe().kind; // => 'GlideReflection'
    * ```
    */
-  static parse(text: string, options: { readonly translation: true }): AffineOp<boolean | undefined>;
   static parse(
     text: string,
-    options?: { readonly translation?: false },
+    options: { readonly translation: true; readonly magnetic: true },
+  ): AffineOp<boolean>;
+  static parse(
+    text: string,
+    options: { readonly translation: true; readonly magnetic?: false },
+  ): AffineOp;
+  static parse(
+    text: string,
+    options: { readonly translation: true; readonly magnetic?: boolean },
+  ): AffineOp<boolean | undefined>;
+  static parse(
+    text: string,
+    options: { readonly translation?: false; readonly magnetic: true },
+  ): PointOp<boolean>;
+  static parse(
+    text: string,
+    options?: { readonly translation?: false; readonly magnetic?: false },
+  ): PointOp;
+  static parse(
+    text: string,
+    options: { readonly translation?: false; readonly magnetic?: boolean },
   ): PointOp<boolean | undefined>;
-  static parse(text: string, options?: { readonly translation?: boolean }): AnyOp;
-  static parse(text: string, options?: { readonly translation?: boolean }): AnyOp {
-    const { translation } = optionsOf(options, 'SymOp.parse');
-    return operationOf(call(() => native.sym_op_parse(text, translation)));
+  static parse(
+    text: string,
+    options: { readonly translation?: boolean; readonly magnetic: true },
+  ): SymOp<boolean, readonly Rational[] | undefined>;
+  static parse(
+    text: string,
+    options: { readonly translation?: boolean; readonly magnetic?: false },
+  ): SymOp<undefined, readonly Rational[] | undefined>;
+  static parse(
+    text: string,
+    options?: { readonly translation?: boolean; readonly magnetic?: boolean },
+  ): AnyOp;
+  static parse(
+    text: string,
+    options?: { readonly translation?: boolean; readonly magnetic?: boolean },
+  ): AnyOp {
+    const { translation, magnetic } = optionsOf(options, 'SymOp.parse');
+    return operationOf(call(() => native.sym_op_parse(text, translation, magnetic)));
   }
 
   /**
@@ -269,7 +330,7 @@ export class SymOp<
    * ```ts
    * import { SymOp } from 'symcrys';
    *
-   * SymOp.parse('-x,-y,z,-1').timeReversal(); // => true
+   * SymOp.parse('-x,-y,z,-1', { magnetic: true }).timeReversal(); // => true
    * SymOp.parse('-x,-y,z').timeReversal(); // => undefined
    * ```
    */
@@ -284,8 +345,8 @@ export class SymOp<
    * ```ts
    * import { SymOp } from 'symcrys';
    *
-   * SymOp.parse('x,y,-z [-u,-v,w]').hasTimeReversal(); // => false
-   * SymOp.parse('x,y,-z [u,v,-w]').hasTimeReversal(); // => true
+   * SymOp.parse('x,y,-z [-u,-v,w]', { magnetic: true }).hasTimeReversal(); // => false
+   * SymOp.parse('x,y,-z [u,v,-w]', { magnetic: true }).hasTimeReversal(); // => true
    * ```
    */
   hasTimeReversal(): boolean {
@@ -448,13 +509,14 @@ export class SymOp<
 
   /**
    * The text form, as ITA writes a general position, the image of the moment after the
-   * coordinates for an operation of a magnetic group, which {@link SymOp.parse} reads.
+   * coordinates for an operation of a magnetic group, which {@link SymOp.parse} reads with the
+   * options of the kind of the operation.
    *
    * @example
    * ```ts
    * import { SymOp } from 'symcrys';
    *
-   * SymOp.parse('-x , y , -z , -1').toString(); // => '-x,y,-z [u,-v,w]'
+   * SymOp.parse('-x , y , -z , -1', { magnetic: true }).toString(); // => '-x,y,-z [u,-v,w]'
    * ```
    */
   toString(): string {

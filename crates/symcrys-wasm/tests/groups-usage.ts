@@ -87,7 +87,40 @@ export const glide: AffineOperationDescription = new SymOp([[-1, 0], [0, 1]], [R
 // @ts-expect-error: a point operation has no affine description.
 SymOp.identity(2).describe();
 // @ts-expect-error: an operation with time reversal has no affine description.
-SymOp.identity(2, { translation: true, timeReversal: false }).describe();
+SymOp.identity(2, { translation: true, magnetic: true }).describe();
+
+/** The options `translation` and `magnetic` of `SymOp.parse` and `SymOp.identity` state the kind
+ * of the operation made, absent the plain one; a boolean known at run time only types the result
+ * for either kind. */
+export const parsedGlide: AffineOperationDescription = SymOp.parse('-x,y+1/2', { translation: true }).describe();
+export const parsedGlideStated: AffineOperationDescription = SymOp.parse('-x,y+1/2', { translation: true, magnetic: false }).describe();
+export const parsedAffineMagnetic: AffineOp<boolean> = SymOp.parse('-x,y+1/2,-1', { translation: true, magnetic: true });
+export const parsedPoint: PointOp = SymOp.parse('-x,y');
+export const parsedPointStated: PointOp = SymOp.parse('-x,y', { translation: false, magnetic: false });
+export const parsedPointMagnetic: PointOp<boolean> = SymOp.parse('-x,y [u,-v]', { magnetic: true });
+export const identityAffine: AffineOp = SymOp.identity(2, { translation: true });
+export const identityAffineMagnetic: AffineOp<boolean> = SymOp.identity(2, { translation: true, magnetic: true });
+export const identityPointMagnetic: PointOp<boolean> = SymOp.identity(2, { magnetic: true });
+declare const chosen: boolean;
+export const parsedChosenKind: AffineOp<boolean | undefined> = SymOp.parse('-x,y+1/2', { translation: true, magnetic: chosen });
+export const parsedChosenPoint: PointOp<boolean | undefined> = SymOp.parse('-x,y', { magnetic: chosen });
+export const parsedChosenPart: SymOp<boolean, readonly Rational[] | undefined> = SymOp.parse('-x,y,-1', { translation: chosen, magnetic: true });
+export const parsedChosenBoth: SymOp<boolean | undefined, readonly Rational[] | undefined> = SymOp.parse('-x,y', { translation: chosen, magnetic: chosen });
+export const identityChosen: PointOp<boolean | undefined> = SymOp.identity(2, { magnetic: chosen });
+// @ts-expect-error: an operation of a magnetic group has no affine description.
+SymOp.parse('-x,y+1/2,-1', { translation: true, magnetic: true }).describe();
+// @ts-expect-error: a point operation has no affine description.
+SymOp.parse('-x,y').describe();
+// @ts-expect-error: an option known at run time only types the result for either kind.
+SymOp.parse('-x,y+1/2', { translation: true, magnetic: chosen }).describe();
+// @ts-expect-error: without the option the operation is no operation of a magnetic group.
+export const notMagnetic: PointOp<boolean> = SymOp.parse('-x,y');
+// @ts-expect-error: without the option the identity is no operation of a magnetic group.
+export const notMagneticIdentity: PointOp<boolean> = SymOp.identity(2);
+// @ts-expect-error: the option is a boolean.
+SymOp.parse('-x,y', { magnetic: 'yes' });
+// @ts-expect-error: the kind is stated by `magnetic`; the time reversal is a value of the constructor.
+SymOp.identity(2, { timeReversal: false });
 
 /** The site symmetry and the orbit of a point, typed by the kind of the point and of the group. */
 const exact: readonly Rational[] = [half, Rational.ZERO];

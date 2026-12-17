@@ -75,11 +75,14 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     operations, generators, cell restrictions and lattice basis, written and read back as its
     text.
   - Operations: `SymOp` of one, two and three dimensions, point and affine, with and without time
-    reversal, written and read as ITA writes a general position, with their products, inverses
-    and images of points, directions and faces, and their change of coordinates; the descriptions
-    of the operations of a setting as the data of their Seitz symbols (`OperationDescription`) and
-    the symmetry directions of a setting (`SymmetryPosition`, `DirectionElements`); the operations
-    of a list in the Bravais group of a lattice (`Lattice.operationsInBravaisGroup`).
+    reversal, written and read as ITA writes a general position, of the kind that the options
+    `translation` and `magnetic` of `SymOp.parse` and `SymOp.identity` state (absent, a point
+    operation without time reversal; a text of another kind is refused), with their products,
+    inverses and images of points, directions and faces, and their change of coordinates; the
+    descriptions of the operations of a setting as the data of their Seitz symbols
+    (`OperationDescription`) and the symmetry directions of a setting (`SymmetryPosition`,
+    `DirectionElements`); the operations of a list in the Bravais group of a lattice
+    (`Lattice.operationsInBravaisGroup`).
   - The site symmetry and the orbit of a lattice direction or a face under a point group
     (`SiteSymmetry`, `OrbitEntry`), the point group of the site identified (`Identified`), and the
     crystal forms of a point group (`CrystalForm`), with the vocabulary of crystal systems,

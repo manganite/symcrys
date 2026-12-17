@@ -261,7 +261,7 @@ test('a JSON form of parts the crate never gives together is refused', () => {
 test('describe is asked of an affine operation without time reversal', () => {
   throwsError(() => SymOp.parse('-x,y').describe(), TypeError, 'SymOp.describe: is asked of an affine operation without time reversal; this one is a point operation');
   throwsError(
-    () => SymOp.parse('-x,y [u,-v]', { translation: true }).describe(),
+    () => SymOp.parse('-x,y [u,-v]', { translation: true, magnetic: true }).describe(),
     TypeError,
     'SymOp.describe: is asked of an affine operation without time reversal; this one has a time reversal',
   );

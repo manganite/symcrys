@@ -489,7 +489,7 @@ test('the refusals of a group with translations name the operation called', () =
   throwsError(() => new AffineGroup([]), RangeError, 'AffineGroup');
   throwsError(() => new AffineGroup([SymOp.identity(1, { translation: true }), SymOp.identity(2, { translation: true })]), RangeError, 'AffineGroup');
   throwsError(() => new AffineGroup([SymOp.identity(2)]), TypeError, 'AffineGroup');
-  throwsError(() => new AffineGroup([SymOp.identity(2, { translation: true, timeReversal: false })]), TypeError, 'AffineGroup');
+  throwsError(() => new AffineGroup([SymOp.identity(2, { translation: true, magnetic: true })]), TypeError, 'AffineGroup');
   throwsError(() => new AffineGroup([new CartesianOp([[1]])]), TypeError, 'AffineGroup');
   throwsError(() => new AffineGroup('p2'), TypeError, 'AffineGroup');
   // A shear generates an infinite group, a translation of a large denominator too many.
