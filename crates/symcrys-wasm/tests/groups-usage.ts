@@ -167,6 +167,11 @@ export const constructorTypes: [
   Equal<ReturnType<typeof primed.compose>, PointOp<boolean>>,
 ] = [true, true, true, true, true];
 export const composed: PointOp<boolean> = primed.compose(unprimed);
+declare const declared: { readonly timeReversal?: boolean | undefined };
+const fromDeclared = new SymOp([[1]], undefined, declared);
+export const fromDeclaredType: Equal<typeof fromDeclared, PointOp<boolean | undefined>> = true;
+declare const optional: { timeReversal?: boolean };
+export const fromOptional: PointOp<boolean | undefined> = new SymOp([[1]], undefined, optional);
 // @ts-expect-error: an operation of a magnetic group has no affine description.
 SymOp.parse('-x,y+1/2,-1', { affine: true, magnetic: true }).describe();
 // @ts-expect-error: a point operation has no affine description.

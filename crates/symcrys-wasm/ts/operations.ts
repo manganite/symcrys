@@ -14,7 +14,6 @@ import { Flat } from './flat.js';
 import { Hkl, Uvw } from './indices.js';
 import type { Rational } from './rational.js';
 import { GIVEN, describe, given } from './values.js';
-import type { TimeReversalOptions } from './values.js';
 
 /** Any operation: of any kind of time reversal and translation part. */
 type AnyOp = SymOp<boolean | undefined, readonly Rational[] | undefined>;
@@ -92,7 +91,11 @@ function timeReversalOption(value: unknown, operation: string): unknown {
  */
 export class SymOp<
   // `T` is `undefined` or `boolean`; it has no bound, so that the constructor makes the kind
-  // `boolean` of a value `true` or `false` (`TimeReversalOptions`).
+  // `boolean` of a value `true` or `false`. The constructor's signatures: a time reversal given
+  // makes `T` its type (`boolean`, or `boolean | undefined` of a value of that type); none, or
+  // `undefined`, makes `undefined`; an options value whose time reversal is optional makes
+  // `boolean | undefined` (the union with `{}`, so that TypeScript infers `T` from the property
+  // with its `undefined`). A type other than a boolean is refused by the last part of each.
   T = undefined,
   W extends readonly Rational[] | undefined = undefined,
 > {
@@ -123,12 +126,17 @@ export class SymOp<
   constructor(
     linear: readonly (readonly number[])[],
     translation: W | undefined,
-    options: TimeReversalOptions<T>,
+    options: { readonly timeReversal: T } & ([T] extends [boolean | undefined] ? unknown : { readonly timeReversal: never }),
   );
   constructor(
     linear: readonly (readonly number[])[],
     translation?: W,
     options?: { readonly timeReversal?: undefined },
+  );
+  constructor(
+    linear: readonly (readonly number[])[],
+    translation: W | undefined,
+    options?: ({ readonly timeReversal: T } | {}) & ([T] extends [boolean | undefined] ? unknown : { readonly timeReversal: never }),
   );
   constructor(...args: unknown[]) {
     const [linear, translation, timeReversal] =

@@ -25,7 +25,6 @@ import { Setting, settingOf } from './setting.js';
 import { DIMENSIONS, cartesianSiteSymmetryOf, indicesOf, orbitOf, sameNumbers } from './sites.js';
 import type { OrbitEntry, SiteSymmetry } from './sites.js';
 import { GIVEN, describe, given } from './values.js';
-import type { TimeReversalOptions } from './values.js';
 
 /** The fields of a Cartesian operation as the crate gave them: the rows of its matrix and its
  * time reversal, frozen. */
@@ -88,7 +87,11 @@ function operationsArgument(value: unknown, name: string, operation: string): un
  */
 export class CartesianOp<
   // `T` is `undefined` or `boolean`; it has no bound, so that the constructor makes the kind
-  // `boolean` of a value `true` or `false` (`TimeReversalOptions`).
+  // `boolean` of a value `true` or `false`. The constructor's signatures: a time reversal given
+  // makes `T` its type (`boolean`, or `boolean | undefined` of a value of that type); none, or
+  // `undefined`, makes `undefined`; an options value whose time reversal is optional makes
+  // `boolean | undefined` (the union with `{}`, so that TypeScript infers `T` from the property
+  // with its `undefined`). A type other than a boolean is refused by the last part of each.
   T = undefined,
 > {
   readonly #matrix: readonly (readonly number[])[];
@@ -109,8 +112,15 @@ export class CartesianOp<
    * new CartesianOp([[-1]], { timeReversal: false }).timeReversal(); // => false
    * ```
    */
-  constructor(matrix: readonly (readonly number[])[], options: TimeReversalOptions<T>);
+  constructor(
+    matrix: readonly (readonly number[])[],
+    options: { readonly timeReversal: T } & ([T] extends [boolean | undefined] ? unknown : { readonly timeReversal: never }),
+  );
   constructor(matrix: readonly (readonly number[])[], options?: { readonly timeReversal?: undefined });
+  constructor(
+    matrix: readonly (readonly number[])[],
+    options?: ({ readonly timeReversal: T } | {}) & ([T] extends [boolean | undefined] ? unknown : { readonly timeReversal: never }),
+  );
   constructor(...args: unknown[]) {
     const [matrix, timeReversal] =
       args[0] === GIVEN
@@ -1022,7 +1032,7 @@ export function keyAndSetting<K extends PointGroupKey | AffineGroupKey>(
       throw new TypeError(`${operation}: ${name} must be a string, not ${describe(value)}`);
     }
   }
-  const key = keyOf(family, call(() => native.key_from_json(family, fields['key']))) as K;
+  const key = keyOf(family, call(() => native.key_of_result_from_json(family, fields['key']))) as K;
   const setting = fields['setting'] === undefined ? undefined : Setting.fromJSON(type, fields['setting']);
   if (setting !== undefined && setting.key() !== key) {
     throw new RangeError(

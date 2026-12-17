@@ -47,6 +47,15 @@ export const reversal: Equal<ReturnType<typeof op.timeReversal>, undefined> = tr
 declare const chosen: boolean | undefined;
 export const either = new CartesianOp([[1]], { timeReversal: chosen });
 export const eitherType: Equal<typeof either, CartesianOp<boolean | undefined>> = true;
+// An options value of the declared type, whose time reversal is optional, makes either kind.
+declare const declared: { readonly timeReversal?: boolean | undefined };
+export const fromDeclared = new CartesianOp([[1]], declared);
+export const fromDeclaredType: Equal<typeof fromDeclared, CartesianOp<boolean | undefined>> = true;
+declare const optional: { timeReversal?: boolean };
+export const fromOptional: CartesianOp<boolean | undefined> = new CartesianOp([[1]], optional);
+declare const wrong: { timeReversal?: number };
+// @ts-expect-error: a time reversal is a boolean, also in an options value.
+new CartesianOp([[1]], wrong);
 // An operation of either kind is compared with any other.
 export const compared: boolean = op.equals(magnetic);
 export const description: CartesianOperationDescription = op.describe({ tolerance: 1e-6 });
