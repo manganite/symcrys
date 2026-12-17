@@ -13,7 +13,7 @@ use wasm_bindgen::prelude::wasm_bindgen;
 
 use crate::analyses::entries;
 use crate::boundary::{Refusal, tolerance};
-use crate::flat::{Encode, Flat};
+use crate::flat::{Encode, Flat, Input};
 use crate::settings::{by_setting, setting_of};
 use crate::vectors::{Coefficients, Fixed};
 
@@ -23,7 +23,7 @@ use crate::vectors::{Coefficients, Fixed};
 /// point only.
 pub(crate) fn point<const N: usize>(
     kind: &JsValue,
-    x: &JsValue,
+    x: &[f64],
     options_tolerance: &JsValue,
     operation: &'static str,
 ) -> Result<(Fixed<N>, Option<f64>), Refusal> {
@@ -65,7 +65,7 @@ pub fn setting_site_symmetry_point(
     #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "'exact' | 'float'")] kind: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "unknown")] x: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "Float64Array")] x: &[f64],
     #[wasm_bindgen(unchecked_param_type = "unknown")] options_tolerance: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
     by_setting!(family, "siteSymmetry", every, |K, N, OPERATION| {
@@ -99,7 +99,7 @@ pub fn setting_orbit_point(
     #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "'exact' | 'float'")] kind: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "unknown")] x: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "Float64Array")] x: &[f64],
     #[wasm_bindgen(unchecked_param_type = "unknown")] options_tolerance: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
     by_setting!(family, "orbit", every, |K, N, OPERATION| {
@@ -158,7 +158,7 @@ pub fn setting_wyckoff_position(
     #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "'exact' | 'float'")] kind: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "unknown")] x: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "Float64Array")] x: &[f64],
     #[wasm_bindgen(unchecked_param_type = "unknown")] options_tolerance: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
     by_setting!(family, "wyckoffPosition", every, |K, N, OPERATION| {
@@ -213,17 +213,13 @@ fn distances<const N: usize, P: Encode, D: Encode>(
 /// The options of the distances of a point in floating point: the basis, a `Lattice` of the
 /// package whose rows the layer passes, and the tolerance of the metric.
 fn distance_options<const N: usize>(
-    basis: &JsValue,
+    basis: Option<Vec<Vec<f64>>>,
     tolerance: Option<f64>,
     operation: &'static str,
 ) -> Result<WyckoffDistanceOptions<N>, Refusal> {
     let mut options = WyckoffDistanceOptions::default();
-    if !basis.is_undefined() {
-        options = options.basis(crate::lattice::lattice_of::<N>(
-            basis,
-            "the basis",
-            operation,
-        )?);
+    if let Some(rows) = basis {
+        options = options.basis(crate::lattice::lattice::<N>(rows, "the basis", operation)?);
     }
     if let Some(t) = tolerance {
         options =
@@ -247,15 +243,19 @@ pub fn setting_wyckoff_distances(
     #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "'exact' | 'float'")] kind: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "unknown")] x: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "unknown")] options_basis: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "Float64Array")] x: &[f64],
+    #[wasm_bindgen(unchecked_param_type = "Float64Array")] options_basis: &[f64],
     #[wasm_bindgen(unchecked_param_type = "unknown")] options_tolerance: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
     by_setting!(family, "wyckoffDistances", plain, |K, N, OPERATION| {
         let setting = setting_of!(K, key, index, OPERATION);
+        // The basis of the options, an option of the rows of the basis of a `Lattice`.
+        let basis = Input::read(options_basis, OPERATION, |r| {
+            r.option(|r| r.list(|r| Ok(r.numbers())))
+        })?;
         Ok(match point::<N>(kind, x, options_tolerance, OPERATION)? {
             (Fixed::Exact(v), _) => {
-                if !options_basis.is_undefined() {
+                if basis.is_some() {
                     return Err(Refusal::Type(format!(
                         "{OPERATION}: an exact point is measured per coordinate: pass a basis \
                          with a point in floating point only"
@@ -271,7 +271,7 @@ pub fn setting_wyckoff_distances(
             }
             (Fixed::Float(v), t) => distances(
                 &setting
-                    .wyckoff_distances_with(v, distance_options::<N>(options_basis, t, OPERATION)?)
+                    .wyckoff_distances_with(v, distance_options::<N>(basis, t, OPERATION)?)
                     .map_err(Refusal::of(OPERATION))?,
                 OPERATION,
             )?,

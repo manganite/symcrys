@@ -5,15 +5,16 @@
 // answered by the crate.
 
 import * as native from '../pkg/symcrys_wasm.js';
-import { exact, exactness, instance, options as optionsOf } from './arguments.js';
-import { CoordinateChange } from './change.js';
+import { exactness, instance, options as optionsOf } from './arguments.js';
+import { CoordinateChange, changeInput } from './change.js';
 import { affineDescriptionOf } from './descriptions.js';
 import type { AffineOperationDescription } from './descriptions.js';
 import { call } from './errors.js';
-import { Flat } from './flat.js';
+import { Flat, Input } from './flat.js';
 import { Hkl, Uvw } from './indices.js';
 import type { Rational } from './rational.js';
 import { GIVEN, describe, given } from './values.js';
+import { vectorInput } from './vectors.js';
 
 /** Any operation: of any kind of time reversal and translation part. The layer's own name: a
  * published declaration writes the type out (`crates/MAPPING.md`, decision 24). */
@@ -52,13 +53,38 @@ export function operationOf(data: Float64Array): AnyOp {
   return Flat.read(data, readOperation);
 }
 
-/** The parts of an operation, as the native module reads them. */
-export function partsOf(op: AnyOp): {
-  linear: readonly (readonly number[])[];
-  translation: readonly Rational[] | undefined;
-  timeReversal: boolean | undefined;
-} {
-  return { linear: op.linearPart(), translation: op.translationPart(), timeReversal: op.timeReversal() };
+/**
+ * Writes an operation of its parts, named `name`, as the native module reads it (`Given` of
+ * `src/operations.rs`): the rows of its linear part, its translation part and its time reversal,
+ * each an option; the translation part of `Rational`s that a caller passes, or of the rationals
+ * of a JSON form (`rationalForms`).
+ */
+function writeOperation(
+  w: Input,
+  linear: unknown,
+  translation: unknown,
+  timeReversal: unknown,
+  name: string,
+  rationals: 'rationals' | 'rationalForms',
+): void {
+  w.rows(linear, `the linear part of ${name}`, 'integers');
+  w.option(translation, (w, t) => w.entries(t, `the translation part of ${name}`, rationals));
+  w.option(timeReversal, (w, t) => w.boolean(t, `the time reversal of ${name}`));
+}
+
+/** Writes the operation `op`, named `name`. */
+export function writeOp(w: Input, op: AnyOp, name: string): void {
+  writeOperation(w, op.linearPart(), op.translationPart(), op.timeReversal(), name, 'rationals');
+}
+
+/** The input of the operation `op`, named `name`, an argument of `operation`. */
+function operationInput(op: AnyOp, name: string, operation: string): Float64Array {
+  return Input.of(operation, (w) => writeOp(w, op, name));
+}
+
+/** The input of the operations `ops`, named `name`, an argument of `operation`: their list. */
+export function operationsInput(ops: readonly AnyOp[], name: string, operation: string): Float64Array {
+  return Input.of(operation, (w) => w.list(ops, name, writeOp, 'operation'));
 }
 
 /** The argument `name` of `operation` that is to be a `SymOp`. */
@@ -144,13 +170,14 @@ export class SymOp<
       args[0] === GIVEN
         ? (args[1] as OperationFields)
         : Flat.read(
-            call(() =>
-              native.sym_op_new(
-                args[0],
-                args[1] === undefined ? undefined : exact(args[1], 'the translation part', 'SymOp'),
-                timeReversalOption(args[2], 'SymOp'),
-              ),
-            ),
+            call(() => {
+              const reversal = timeReversalOption(args[2], 'SymOp');
+              return native.sym_op_new(
+                Input.of('SymOp', (w) =>
+                  writeOperation(w, args[0], args[1], reversal, 'the operation', 'rationals'),
+                ),
+              );
+            }),
             operationFields,
           );
     this.#linear = linear;
@@ -308,7 +335,11 @@ export class SymOp<
           `timeReversal? }, not ${describe(json)}`,
       );
     }
-    return operationOf(call(() => native.sym_op_from_json(json)));
+    const fields = json as { readonly linear?: unknown; readonly translation?: unknown; readonly timeReversal?: unknown };
+    const input = Input.of('SymOp.fromJSON', (w) =>
+      writeOperation(w, fields.linear, fields.translation, fields.timeReversal, 'the JSON form', 'rationalForms'),
+    );
+    return operationOf(call(() => native.sym_op_from_json(input)));
   }
 
   /**
@@ -368,7 +399,7 @@ export class SymOp<
    * ```
    */
   hasTimeReversal(): boolean {
-    return call(() => native.sym_op_has_time_reversal(this.#parts()));
+    return call(() => native.sym_op_has_time_reversal(this.#input('SymOp.hasTimeReversal')));
   }
 
   /**
@@ -387,8 +418,11 @@ export class SymOp<
    * ```
    */
   compose(other: SymOp<T, W>): SymOp<T, W> {
-    const o = operationArgument(other, 'other', 'SymOp.compose');
-    return operationOf(call(() => native.sym_op_compose(this.#parts(), partsOf(o)))) as SymOp<T, W>;
+    const operation = 'SymOp.compose';
+    const o = operationArgument(other, 'other', operation);
+    return operationOf(
+      call(() => native.sym_op_compose(this.#input(operation), operationInput(o, 'the other operation', operation))),
+    ) as SymOp<T, W>;
   }
 
   /**
@@ -403,7 +437,7 @@ export class SymOp<
    * ```
    */
   inverse(): SymOp<T, W> {
-    return operationOf(call(() => native.sym_op_inverse(this.#parts()))) as SymOp<T, W>;
+    return operationOf(call(() => native.sym_op_inverse(this.#input('SymOp.inverse')))) as SymOp<T, W>;
   }
 
   /**
@@ -431,8 +465,10 @@ export class SymOp<
         `SymOp.point: the point must be an array of numbers or Rationals, not ${describe(x)}`,
       );
     }
-    const kind = exactness(x, 'the point', 'SymOp.point');
-    const image = call(() => native.sym_op_point(this.#parts(), kind, x));
+    const operation = 'SymOp.point';
+    const kind = exactness(x, 'the point', operation);
+    const point = vectorInput(kind, x, 'the point', operation);
+    const image = call(() => native.sym_op_point(this.#input(operation), kind, point));
     return kind === 'float' ? Flat.read(image, (r) => r.numbers()) : Flat.read(image, (r) => r.rationals());
   }
 
@@ -449,8 +485,13 @@ export class SymOp<
    * ```
    */
   direction(uvw: Uvw): Uvw {
-    const d = instance(uvw, Uvw, 'uvw', 'SymOp.direction');
-    return given(Uvw, Flat.read(call(() => native.sym_op_direction(this.#parts(), d.indices)), (r) => r.numbers()));
+    const operation = 'SymOp.direction';
+    const d = instance(uvw, Uvw, 'uvw', operation);
+    const indices = vectorInput('indices', d.indices, 'the indices of the direction', operation);
+    return given(
+      Uvw,
+      Flat.read(call(() => native.sym_op_direction(this.#input(operation), indices)), (r) => r.numbers()),
+    );
   }
 
   /**
@@ -466,8 +507,13 @@ export class SymOp<
    * ```
    */
   face(hkl: Hkl): Hkl {
-    const f = instance(hkl, Hkl, 'hkl', 'SymOp.face');
-    return given(Hkl, Flat.read(call(() => native.sym_op_face(this.#parts(), f.indices)), (r) => r.numbers()));
+    const operation = 'SymOp.face';
+    const f = instance(hkl, Hkl, 'hkl', operation);
+    const indices = vectorInput('indices', f.indices, 'the indices of the face', operation);
+    return given(
+      Hkl,
+      Flat.read(call(() => native.sym_op_face(this.#input(operation), indices)), (r) => r.numbers()),
+    );
   }
 
   /**
@@ -489,10 +535,10 @@ export class SymOp<
    * ```
    */
   transformed(change: CoordinateChange): SymOp<T, W> {
-    const c = instance(change, CoordinateChange, 'change', 'SymOp.transformed');
-    const { linear, shift } = c.toJSON();
+    const operation = 'SymOp.transformed';
+    const c = instance(change, CoordinateChange, 'change', operation);
     return operationOf(
-      call(() => native.sym_op_transformed(this.#parts(), linear, shift)),
+      call(() => native.sym_op_transformed(this.#input(operation), changeInput(c, operation))),
     ) as SymOp<T, W>;
   }
 
@@ -522,7 +568,7 @@ export class SymOp<
         `SymOp.describe: is asked of an affine operation without time reversal; this one ${which}`,
       );
     }
-    return affineDescriptionOf(call(() => native.sym_op_describe(this.#parts())));
+    return affineDescriptionOf(call(() => native.sym_op_describe(this.#input('SymOp.describe'))));
   }
 
   /**
@@ -538,7 +584,7 @@ export class SymOp<
    * ```
    */
   toString(): string {
-    return call(() => native.sym_op_to_string(this.#parts()));
+    return call(() => native.sym_op_to_string(this.#input('SymOp.toString')));
   }
 
   /**
@@ -578,13 +624,14 @@ export class SymOp<
    * ```
    */
   equals(other: SymOp<boolean | undefined, readonly Rational[] | undefined>): boolean {
-    const o = operationArgument(other, 'other', 'SymOp.equals');
-    return call(() => native.sym_op_equals(this.#parts(), partsOf(o)));
+    const operation = 'SymOp.equals';
+    const o = operationArgument(other, 'other', operation);
+    return call(() => native.sym_op_equals(this.#input(operation), operationInput(o, 'the other operation', operation)));
   }
 
-  /** The parts, as the native module reads them. */
-  #parts(): ReturnType<typeof partsOf> {
-    return { linear: this.#linear, translation: this.#translation, timeReversal: this.#timeReversal };
+  /** The input of the operation, an argument of `operation`. */
+  #input(operation: string): Float64Array {
+    return operationInput(this as AnyOp, 'the operation', operation);
   }
 }
 

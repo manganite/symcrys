@@ -7,13 +7,23 @@
 import * as native from '../pkg/symcrys_wasm.js';
 import { fields, instance, jsonObject, options as optionsOf, rows } from './arguments.js';
 import { call } from './errors.js';
-import { Flat } from './flat.js';
+import { Flat, Input } from './flat.js';
 import type { Hkl, Uvw } from './indices.js';
-import { SymOp, partsOf } from './operations.js';
+import { SymOp, operationsInput } from './operations.js';
 import type { PointOp } from './operations.js';
 import type { Rational } from './rational.js';
 import { GIVEN, given } from './values.js';
-import { directArgument, reciprocalArgument } from './vectors.js';
+
+/** The input of the rows `basis` of a basis, named `name`, an argument of `operation`. */
+export function basisInput(basis: unknown, name: string, operation: string): Float64Array {
+  return Input.of(operation, (w) => w.rows(basis, name, 'numbers'));
+}
+
+/** The input of the numbers `values`, named `name`, an argument of `operation`. */
+function numbersInput(values: readonly number[], name: string, operation: string): Float64Array {
+  return Input.of(operation, (w) => w.numbers(values, name));
+}
+import { directArgument, reciprocalArgument, vectorInput } from './vectors.js';
 
 /** The parameters of a cell of space as the native module gives them. */
 interface SpaceParameters {
@@ -150,7 +160,7 @@ export class Lattice {
     const basis =
       args[0] === GIVEN
         ? (args[1] as readonly (readonly number[])[])
-        : rowsOf(call(() => native.lattice_new(args[0])));
+        : rowsOf(call(() => native.lattice_new(basisInput(args[0], 'basis', 'Lattice'))));
     this.#basis = rows(basis);
     Object.freeze(this);
   }
@@ -168,8 +178,9 @@ export class Lattice {
    * ```
    */
   static fromJSON(json: unknown): Lattice {
-    const { basis } = jsonObject(json, 'Lattice', '{ basis }', 'Lattice.fromJSON');
-    return given(Lattice, rowsOf(call(() => native.lattice_from_json(basis))));
+    const operation = 'Lattice.fromJSON';
+    const { basis } = jsonObject(json, 'Lattice', '{ basis }', operation);
+    return given(Lattice, rowsOf(call(() => native.lattice_from_json(basisInput(basis, 'basis', operation)))));
   }
 
   /**
@@ -199,7 +210,7 @@ export class Lattice {
    * ```
    */
   metric(): readonly (readonly number[])[] {
-    return rowsOf(call(() => native.lattice_metric(this.#basis)));
+    return rowsOf(call(() => native.lattice_metric(this.#input('Lattice.metric'))));
   }
 
   /**
@@ -216,7 +227,7 @@ export class Lattice {
    * ```
    */
   reciprocal(): readonly (readonly number[])[] {
-    return rowsOf(call(() => native.lattice_reciprocal(this.#basis)));
+    return rowsOf(call(() => native.lattice_reciprocal(this.#input('Lattice.reciprocal'))));
   }
 
   /**
@@ -234,8 +245,10 @@ export class Lattice {
    * ```
    */
   direction(uvw: DirectVector): readonly number[] {
-    const [kind, value] = directArgument(uvw, 'uvw', 'Lattice.direction');
-    return numbersOf(call(() => native.lattice_direction(this.#basis, kind, value)));
+    const operation = 'Lattice.direction';
+    const [kind, value] = directArgument(uvw, 'uvw', operation);
+    const direction = vectorInput(kind, value, 'the direction', operation);
+    return numbersOf(call(() => native.lattice_direction(this.#input(operation), kind, direction)));
   }
 
   /**
@@ -253,8 +266,10 @@ export class Lattice {
    * ```
    */
   faceNormal(hkl: ReciprocalVector): readonly number[] {
-    const [kind, value] = reciprocalArgument(hkl, 'hkl', 'Lattice.faceNormal');
-    return numbersOf(call(() => native.lattice_face_normal(this.#basis, kind, value)));
+    const operation = 'Lattice.faceNormal';
+    const [kind, value] = reciprocalArgument(hkl, 'hkl', operation);
+    const face = vectorInput(kind, value, 'the face', operation);
+    return numbersOf(call(() => native.lattice_face_normal(this.#input(operation), kind, face)));
   }
 
   /**
@@ -278,8 +293,10 @@ export class Lattice {
     const operation = 'Lattice.angleBetweenDirections';
     const [uKind, uValue] = directArgument(u, 'u', operation);
     const [vKind, vValue] = directArgument(v, 'v', operation);
+    const uInput = vectorInput(uKind, uValue, 'u', operation);
+    const vInput = vectorInput(vKind, vValue, 'v', operation);
     return call(() =>
-      native.lattice_angle_between_directions(this.#basis, uKind, uValue, vKind, vValue),
+      native.lattice_angle_between_directions(this.#input(operation), uKind, uInput, vKind, vInput),
     );
   }
 
@@ -302,8 +319,10 @@ export class Lattice {
     const operation = 'Lattice.angleBetweenFaces';
     const [kind1, value1] = reciprocalArgument(h1, 'h1', operation);
     const [kind2, value2] = reciprocalArgument(h2, 'h2', operation);
+    const input1 = vectorInput(kind1, value1, 'h1', operation);
+    const input2 = vectorInput(kind2, value2, 'h2', operation);
     return call(() =>
-      native.lattice_angle_between_faces(this.#basis, kind1, value1, kind2, value2),
+      native.lattice_angle_between_faces(this.#input(operation), kind1, input1, kind2, input2),
     );
   }
 
@@ -335,12 +354,11 @@ export class Lattice {
     if (!Array.isArray(operations)) {
       throw new TypeError(`${operation}: the operations must be an array of SymOp, not ${typeof operations}`);
     }
-    const parts = (operations as readonly unknown[]).map((op, i) =>
-      partsOf(instance(op, SymOp, `operation ${i}`, operation)),
-    );
+    const ops = (operations as readonly unknown[]).map((op, i) => instance(op, SymOp, `operation ${i}`, operation));
     const { tolerance } = optionsOf(options, operation, ['tolerance']);
+    const input = operationsInput(ops, 'the operations', operation);
     return numbersOf(
-      call(() => native.lattice_operations_in_bravais_group(this.#basis, parts, tolerance)),
+      call(() => native.lattice_operations_in_bravais_group(this.#input(operation), input, tolerance)),
     );
   }
 
@@ -360,7 +378,7 @@ export class Lattice {
    */
   parameters(): CellParameters | PlaneCellParameters {
     // The crate gives the parameters of space for a basis of three rows, of the plane for two.
-    const parameters = call(() => native.lattice_parameters(this.#basis));
+    const parameters = call(() => native.lattice_parameters(this.#input('Lattice.parameters')));
     return this.#basis.length === 3
       ? given(CellParameters, spaceOf(parameters))
       : given(PlaneCellParameters, planeOf(parameters));
@@ -393,8 +411,16 @@ export class Lattice {
    * ```
    */
   equals(other: Lattice): boolean {
-    const o = instance(other, Lattice, 'other', 'Lattice.equals');
-    return call(() => native.lattice_equals(this.#basis, o.#basis));
+    const operation = 'Lattice.equals';
+    const o = instance(other, Lattice, 'other', operation);
+    return call(() =>
+      native.lattice_equals(this.#input(operation), basisInput(o.#basis, 'the other basis', operation)),
+    );
+  }
+
+  /** The input of the basis, an argument of `operation`. */
+  #input(operation: string): Float64Array {
+    return basisInput(this.#basis, 'the basis', operation);
   }
 }
 
@@ -638,11 +664,12 @@ export class CellParameters {
    * ```
    */
   equals(other: CellParameters): boolean {
-    const o = instance(other, CellParameters, 'other', 'CellParameters.equals');
+    const operation = 'CellParameters.equals';
+    const o = instance(other, CellParameters, 'other', operation);
     return call(() =>
       native.cell_parameters_equals(
-        [this.a, this.b, this.c, this.alpha, this.beta, this.gamma],
-        [o.a, o.b, o.c, o.alpha, o.beta, o.gamma],
+        numbersInput([this.a, this.b, this.c, this.alpha, this.beta, this.gamma], 'the parameters', operation),
+        numbersInput([o.a, o.b, o.c, o.alpha, o.beta, o.gamma], 'the other parameters', operation),
       ),
     );
   }
@@ -807,9 +834,13 @@ export class PlaneCellParameters {
    * ```
    */
   equals(other: PlaneCellParameters): boolean {
-    const o = instance(other, PlaneCellParameters, 'other', 'PlaneCellParameters.equals');
+    const operation = 'PlaneCellParameters.equals';
+    const o = instance(other, PlaneCellParameters, 'other', operation);
     return call(() =>
-      native.plane_cell_parameters_equals([this.a, this.b, this.gamma], [o.a, o.b, o.gamma]),
+      native.plane_cell_parameters_equals(
+        numbersInput([this.a, this.b, this.gamma], 'the parameters', operation),
+        numbersInput([o.a, o.b, o.gamma], 'the other parameters', operation),
+      ),
     );
   }
 }
@@ -966,9 +997,13 @@ export class CellAngles {
    * ```
    */
   equals(other: CellAngles): boolean {
-    const o = instance(other, CellAngles, 'other', 'CellAngles.equals');
+    const operation = 'CellAngles.equals';
+    const o = instance(other, CellAngles, 'other', operation);
     return call(() =>
-      native.cell_angles_equals([this.alpha, this.beta, this.gamma], [o.alpha, o.beta, o.gamma]),
+      native.cell_angles_equals(
+        numbersInput([this.alpha, this.beta, this.gamma], 'the angles', operation),
+        numbersInput([o.alpha, o.beta, o.gamma], 'the other angles', operation),
+      ),
     );
   }
 }

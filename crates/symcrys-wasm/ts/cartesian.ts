@@ -11,7 +11,7 @@ import type { HeldCartesianGroup, HeldOrthogonalMatrix } from '../pkg/symcrys_wa
 import { instance, jsonObject, options as optionsOf, rows } from './arguments.js';
 import type { OperationKind, Sense } from './descriptions.js';
 import { call, within } from './errors.js';
-import { Flat } from './flat.js';
+import { Flat, Input } from './flat.js';
 import type {
   AffineGroupKey,
   CrystalClass,
@@ -53,19 +53,37 @@ export function cartesianOperationsOf(data: Float64Array): AnyCartesianOp[] {
   return Flat.read(data, (r) => r.list(readCartesianOperation));
 }
 
-/** The parts of a Cartesian operation, as the native module reads them. */
-function partsOf(op: AnyCartesianOp): { matrix: readonly (readonly number[])[]; timeReversal: boolean | undefined } {
-  return { matrix: op.matrix(), timeReversal: op.timeReversal() };
+/**
+ * Writes a Cartesian operation of its parts, named `name`, as the native module reads it
+ * (`GivenOp` of `src/cartesian.rs`): the rows of its matrix and its time reversal, an option.
+ */
+function writeCartesianOperation(w: Input, matrix: unknown, timeReversal: unknown, name: string): void {
+  w.rows(matrix, `the matrix of ${name}`, 'numbers');
+  w.option(timeReversal, (w, t) => w.boolean(t, `the time reversal of ${name}`));
 }
 
-/** The operations a caller passes as `name` to `operation`: an array of `CartesianOp`s, as the
- * native module reads them. */
-function operationsArgument(value: unknown, name: string, operation: string): unknown[] {
+/** Writes the Cartesian operation `op`, named `name`. */
+export function writeCartesianOp(w: Input, op: AnyCartesianOp, name: string): void {
+  writeCartesianOperation(w, op.matrix(), op.timeReversal(), name);
+}
+
+/** The input of the Cartesian operation `op`, named `name`, of `operation`. */
+function operationInput(op: AnyCartesianOp, name: string, operation: string): Float64Array {
+  return Input.of(operation, (w) => writeCartesianOp(w, op, name));
+}
+
+/** The input of the operations `ops`, named `name`, of `operation`: their list. */
+function operationsInput(ops: readonly AnyCartesianOp[], name: string, operation: string): Float64Array {
+  return Input.of(operation, (w) => w.list(ops, name, writeCartesianOp, 'operation'));
+}
+
+/** The operations a caller passes as `name` to `operation`: an array of `CartesianOp`s. */
+function operationsArgument(value: unknown, name: string, operation: string): AnyCartesianOp[] {
   if (!Array.isArray(value)) {
     throw new TypeError(`${operation}: ${name} must be an array of CartesianOps, not ${describe(value)}`);
   }
-  return value.map((op: unknown, i) =>
-    partsOf(instance(op, CartesianOp, `operation ${i} of ${name}`, operation) as AnyCartesianOp),
+  return value.map(
+    (op: unknown, i) => instance(op, CartesianOp, `operation ${i} of ${name}`, operation) as AnyCartesianOp,
   );
 }
 
@@ -130,13 +148,14 @@ export class CartesianOp<
       args[0] === GIVEN
         ? (args[1] as CartesianFields)
         : Flat.read(
-            call(() =>
-              native.cartesian_op_new(
-                args[0],
-                optionsOf(args[1] as { timeReversal?: unknown } | undefined, 'CartesianOp', ['timeReversal'])
-                  .timeReversal,
-              ),
-            ),
+            call(() => {
+              const reversal = optionsOf(args[1] as { timeReversal?: unknown } | undefined, 'CartesianOp', [
+                'timeReversal',
+              ]).timeReversal;
+              return native.cartesian_op_new(
+                Input.of('CartesianOp', (w) => writeCartesianOperation(w, args[0], reversal, 'the operation')),
+              );
+            }),
             cartesianFields,
           );
     this.#matrix = matrix;
@@ -158,8 +177,12 @@ export class CartesianOp<
    * ```
    */
   static fromJSON(json: unknown): CartesianOp<boolean | undefined> {
-    jsonObject(json, 'CartesianOp', '{ matrix, timeReversal? }', 'CartesianOp.fromJSON');
-    return Flat.read(call(() => native.cartesian_op_from_json(json)), readCartesianOperation);
+    const operation = 'CartesianOp.fromJSON';
+    const fields = jsonObject(json, 'CartesianOp', '{ matrix, timeReversal? }', operation);
+    const input = Input.of(operation, (w) =>
+      writeCartesianOperation(w, fields['matrix'], fields['timeReversal'], 'the JSON form'),
+    );
+    return Flat.read(call(() => native.cartesian_op_from_json(input)), readCartesianOperation);
   }
 
   /**
@@ -205,7 +228,7 @@ export class CartesianOp<
    * ```
    */
   hasTimeReversal(): boolean {
-    return call(() => native.cartesian_op_has_time_reversal(this.#parts()));
+    return call(() => native.cartesian_op_has_time_reversal(this.#input('CartesianOp.hasTimeReversal')));
   }
 
   /**
@@ -229,7 +252,10 @@ export class CartesianOp<
    */
   describe(options?: { readonly tolerance?: number | undefined }): CartesianOperationDescription {
     const { tolerance } = optionsOf(options, 'CartesianOp.describe', ['tolerance']);
-    return Flat.read(call(() => native.cartesian_op_describe(this.#parts(), tolerance)), readCartesianDescription);
+    return Flat.read(
+      call(() => native.cartesian_op_describe(this.#input('CartesianOp.describe'), tolerance)),
+      readCartesianDescription,
+    );
   }
 
   /**
@@ -264,12 +290,15 @@ export class CartesianOp<
    */
   equals(other: CartesianOp<boolean | undefined>): boolean {
     const o = instance(other, CartesianOp, 'other', 'CartesianOp.equals') as AnyCartesianOp;
-    return call(() => native.cartesian_op_equals(this.#parts(), partsOf(o)));
+    const operation = 'CartesianOp.equals';
+    return call(() =>
+      native.cartesian_op_equals(this.#input(operation), operationInput(o, 'the other operation', operation)),
+    );
   }
 
-  /** The parts, as the native module reads them. */
-  #parts(): ReturnType<typeof partsOf> {
-    return { matrix: this.#matrix, timeReversal: this.#timeReversal };
+  /** The input of the operation, of `operation`. */
+  #input(operation: string): Float64Array {
+    return operationInput(this as AnyCartesianOp, 'the operation', operation);
   }
 }
 
@@ -368,14 +397,12 @@ export class OrthogonalMatrix {
     this.#held =
       args[0] === GIVEN
         ? (args[1] as HeldOrthogonalMatrix)
-        : call(() =>
-            native.orthogonal_matrix_new(
-              args[0],
-              optionsOf(args[1] as { tolerance?: unknown } | undefined, 'OrthogonalMatrix', ['tolerance'])
-                .tolerance,
-              false,
-            ),
-          );
+        : call(() => {
+            const operation = 'OrthogonalMatrix';
+            const { tolerance } = optionsOf(args[1] as { tolerance?: unknown } | undefined, operation, ['tolerance']);
+            const matrix = Input.of(operation, (w) => w.rows(args[0], 'the matrix', 'numbers'));
+            return native.orthogonal_matrix_new(matrix, tolerance, false);
+          });
     Object.freeze(this);
   }
 
@@ -394,10 +421,12 @@ export class OrthogonalMatrix {
    * ```
    */
   static fromJSON(json: unknown): OrthogonalMatrix {
-    const fields = jsonObject(json, 'OrthogonalMatrix', '{ matrix, tolerance? }', 'OrthogonalMatrix.fromJSON');
+    const operation = 'OrthogonalMatrix.fromJSON';
+    const fields = jsonObject(json, 'OrthogonalMatrix', '{ matrix, tolerance? }', operation);
+    const matrix = Input.of(operation, (w) => w.rows(fields['matrix'], 'the matrix', 'numbers'));
     return given(
       OrthogonalMatrix,
-      call(() => native.orthogonal_matrix_new(fields['matrix'], fields['tolerance'], true)),
+      call(() => native.orthogonal_matrix_new(matrix, fields['tolerance'], true)),
     );
   }
 
@@ -531,11 +560,11 @@ export class CartesianGroup<
     if (args[0] === GIVEN) {
       this.#held = args[1] as HeldCartesianGroup;
     } else {
-      const ops = operationsArgument(args[0], 'the operations', 'CartesianGroup');
-      const { tolerance } = optionsOf(args[1] as { tolerance?: unknown } | undefined, 'CartesianGroup', [
-        'tolerance',
-      ]);
-      this.#held = call(() => native.cartesian_group_new(ops, tolerance, false));
+      const operation = 'CartesianGroup';
+      const ops = operationsArgument(args[0], 'the operations', operation);
+      const { tolerance } = optionsOf(args[1] as { tolerance?: unknown } | undefined, operation, ['tolerance']);
+      const input = operationsInput(ops, 'the operations', operation);
+      this.#held = call(() => native.cartesian_group_new(input, tolerance, false));
     }
     Object.freeze(this);
   }
@@ -562,7 +591,11 @@ export class CartesianGroup<
       if (!Array.isArray(listed)) {
         throw new TypeError(`${operation}: operations must be an array, not ${describe(listed)}`);
       }
-      const ops = listed.map((op: unknown) => partsOf(CartesianOp.fromJSON(op)));
+      const ops = operationsInput(
+        listed.map((op: unknown) => CartesianOp.fromJSON(op)),
+        'the operations',
+        operation,
+      );
       return given(
         CartesianGroup,
         call(() => native.cartesian_group_new(ops, fields['tolerance'], true)),
@@ -837,9 +870,11 @@ export class CartesianGroup<
     direction: readonly number[],
     options?: { readonly tolerance?: number | undefined },
   ): SiteSymmetry<readonly number[], CartesianOp<T>> {
-    const { tolerance } = optionsOf(options, 'CartesianGroup.siteSymmetry', ['tolerance']);
+    const operation = 'CartesianGroup.siteSymmetry';
+    const { tolerance } = optionsOf(options, operation, ['tolerance']);
+    const input = Input.of(operation, (w) => w.numbers(direction, 'the direction'));
     return cartesianSiteSymmetryOf(
-      call(() => this.#held.site_symmetry(direction, tolerance)),
+      call(() => this.#held.site_symmetry(input, tolerance)),
     ) as SiteSymmetry<readonly number[], CartesianOp<T>>;
   }
 
@@ -858,8 +893,10 @@ export class CartesianGroup<
    * ```
    */
   orbit(direction: readonly number[], options?: { readonly tolerance?: number | undefined }): OrbitEntry<readonly number[]>[] {
-    const { tolerance } = optionsOf(options, 'CartesianGroup.orbit', ['tolerance']);
-    return orbitOf('float', call(() => this.#held.orbit(direction, tolerance))) as OrbitEntry<readonly number[]>[];
+    const operation = 'CartesianGroup.orbit';
+    const { tolerance } = optionsOf(options, operation, ['tolerance']);
+    const input = Input.of(operation, (w) => w.numbers(direction, 'the direction'));
+    return orbitOf('float', call(() => this.#held.orbit(input, tolerance))) as OrbitEntry<readonly number[]>[];
   }
 
   /**

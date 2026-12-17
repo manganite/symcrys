@@ -1,9 +1,10 @@
 // The checks of the layer in TypeScript (`crates/MAPPING.md`, decision 20): that an argument that
 // is to be an object of the package is one, and the kind of an argument that a method takes in
 // several kinds (rule S, decision 8: exact where every entry is a `Rational`, floating point
-// otherwise, a mix refused); the native module checks the numbers and texts. And the arrays of
-// numbers that the values of the package hold, frozen; the results of the native module are read
-// by `flat.ts`.
+// otherwise, a mix refused); the arrays of numbers a caller passes are checked as `Input` of
+// `flat.ts` writes them, and the native module checks the single numbers and texts. And the
+// arrays of numbers that the values of the package hold, frozen; the results of the native module
+// are read by `flat.ts`.
 
 import * as native from '../pkg/symcrys_wasm.js';
 import { call, within } from './errors.js';
@@ -39,8 +40,8 @@ function allRational(value: readonly unknown[]): boolean {
 
 /**
  * The kind of the array `name` of `operation` where the crate takes exact or floating-point
- * entries: `exact` where it holds only `Rational`s, `float` where it holds none, for the native
- * module to check its numbers; a `TypeError` for a mix.
+ * entries: `exact` where it holds only `Rational`s, `float` where it holds none, for `Input` of
+ * `flat.ts` to check its entries as it writes them; a `TypeError` for a mix.
  */
 export function exactness(value: unknown, name: string, operation: string): 'exact' | 'float' {
   if (!Array.isArray(value) || !holdsRational(value)) return 'float';
@@ -51,22 +52,8 @@ export function exactness(value: unknown, name: string, operation: string): 'exa
   );
 }
 
-/**
- * The array `name` of `operation` whose entries, at every depth, are to be `Rational`s: a
- * `TypeError` for an entry that is none; a value that is no array the native module refuses.
- */
-export function exact(value: unknown, name: string, operation: string): unknown {
-  if (Array.isArray(value)) {
-    value.forEach((x, i) => {
-      if (!Array.isArray(x)) instance(x, Rational, `entry ${i} of ${name}`, operation);
-      else exact(x, `entry ${i} of ${name}`, operation);
-    });
-  }
-  return value;
-}
-
 /** The object of the fields, `name`, of which a constructor of `operation` makes a value: a
- * `TypeError` for a value that is no object; the native module checks the fields. */
+ * `TypeError` for a value that is no object; its fields are checked where they are read. */
 export function fields<T extends object>(value: unknown, name: string, operation: string): Partial<T> {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     throw new TypeError(`${operation}: ${name} must be an object, not ${describe(value)}`);
@@ -138,7 +125,7 @@ export function rows(values: readonly (readonly number[])[]): readonly (readonly
  * `SymcrysError` of the kind `Overflow` beyond ±(2⁵³ − 1); and a `RangeError` below `least`.
  */
 export function jsonInteger(value: unknown, name: string, operation: string, least?: number): number {
-  const n = within(operation, () => call(() => native.json_integer(value, name)));
+  const n = within(operation, () => call(() => native.checked_integer(value, name)));
   if (least !== undefined && n < least) {
     throw new RangeError(`${operation}: ${name} is ${n}, and is ${least} or more`);
   }

@@ -4,20 +4,17 @@
 //! data (`crate::flat`). An element that an instance passes back (`dimension()`) is read as
 //! the crate's struct again; every answer is the crate's.
 
-use serde::Deserialize;
 use symcrys::{AsymmetricUnit, Rational, SymmetryElement, SymmetryElementKind, Uvw, Vector};
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
 
 use crate::analyses::{dimension_of, indices_result};
-use crate::arrays::{
-    Item, array, by_dimension, integers, integers_result, rationals, rationals_result, vector,
-};
-use crate::boundary::{Refusal, count_result, integer, serde_reason, type_of};
+use crate::arrays::{array, by_dimension, integers_result, rationals, rationals_result, vector};
+use crate::boundary::{Refusal, count_result};
 use crate::conversion::Parts;
-use crate::flat::{Flat, encode_fields};
+use crate::flat::{Flat, Input, encode_fields};
 use crate::indices::{CoordinatesParts, GivenCoordinates};
-use crate::names::{Member, compare_function, member, named};
+use crate::names::{Member, compare_function, member_named, named};
 use crate::settings::{by_setting, setting_of};
 
 named!(SymmetryElementKind {
@@ -114,13 +111,13 @@ pub fn setting_symmetry_elements_in(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "unknown")] lower: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "unknown")] upper: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "Float64Array")] lower: &[f64],
+    #[wasm_bindgen(unchecked_param_type = "Float64Array")] upper: &[f64],
 ) -> Result<Vec<f64>, JsValue> {
     by_setting!(family, "symmetryElementsIn", affine, |K, N, OPERATION| {
         let setting = setting_of!(K, key, index, OPERATION);
-        let corner = |value: &JsValue, name: &str| {
-            vector::<Rational, N>(rationals(value, name, OPERATION)?, name, OPERATION)
+        let corner = |value: &[f64], name: &str| {
+            vector::<Rational, N>(rationals(value, OPERATION)?, name, OPERATION)
         };
         let lower = corner(lower, "lower")?;
         let upper = corner(upper, "upper")?;
@@ -131,93 +128,65 @@ pub fn setting_symmetry_elements_in(
     })
 }
 
-/// The fields of a symmetry element that an instance passes.
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
+/// A symmetry element that an instance passes, as the layer wrote it (`writeElement` of
+/// `ts/elements.ts`): its kind as the name of its member, n, its location, its axis, its intrinsic
+/// translation, its inversion point and its time reversal.
 struct ElementFields {
-    kind: Item,
-    n: Item,
-    location: Item,
-    #[serde(default)]
-    axis: Option<Item>,
-    #[serde(default)]
-    intrinsic_translation: Option<Item>,
-    #[serde(default)]
-    inversion_point: Option<Item>,
-    has_time_reversal: Item,
+    kind: SymmetryElementKind,
+    n: i64,
+    location: GivenCoordinates,
+    axis: Option<Vec<i64>>,
+    intrinsic_translation: Option<Vec<Rational>>,
+    inversion_point: Option<Vec<Rational>>,
+    has_time_reversal: bool,
 }
 
-/// The fields of a location that an instance passes.
-#[derive(Deserialize)]
-struct LocationFields {
-    linear: Item,
-    constant: Item,
-}
-
-/// The value of an optional field where it is present and not `undefined`.
-fn present(item: Option<&Item>) -> Option<&JsValue> {
-    item.filter(|i| !i.0.is_undefined()).map(|i| &i.0)
+impl ElementFields {
+    /// The fields of the input `data` of `operation`.
+    fn read(data: &[f64], operation: &'static str) -> Result<Self, Refusal> {
+        Input::read(data, operation, |r| {
+            Ok(Self {
+                kind: member_named(&r.text(), "the kind", operation)?,
+                n: r.integer(),
+                location: GivenCoordinates::read_from(r)?,
+                axis: r.option(|r| Ok(r.integers()))?,
+                intrinsic_translation: r.option(Input::rationals)?,
+                inversion_point: r.option(Input::rationals)?,
+                has_time_reversal: r.boolean(),
+            })
+        })
+    }
 }
 
 /// `dimension()`: the element of the crate of the fields, in the dimension `N`.
 fn element_dimension<const N: usize>(
-    fields: &ElementFields,
+    fields: ElementFields,
     operation: &'static str,
 ) -> Result<f64, Refusal> {
-    let refused = |name: &str, e: &serde_wasm_bindgen::Error| {
-        Refusal::Type(format!(
-            "{operation}: {name} is no object of its fields: {}",
-            serde_reason(e)
-        ))
-    };
-    let location: LocationFields = serde_wasm_bindgen::from_value(fields.location.0.clone())
-        .map_err(|e| refused("the location", &e))?;
-    let n = integer(&fields.n.0, "n", operation)?;
+    let n = fields.n;
+    let vector_of = |v: Vec<Rational>, name: &str| vector::<Rational, N>(v, name, operation);
     let element = SymmetryElement {
-        kind: member(&fields.kind.0, "the kind", operation)?,
+        kind: fields.kind,
         n: u8::try_from(n).map_err(|_| {
             Refusal::Range(format!(
                 "{operation}: n must be an integer from 0 to 255, not {n}"
             ))
         })?,
-        location: GivenCoordinates::read(
-            &location.linear.0,
-            &location.constant.0,
-            [
-                "the linear part of the location",
-                "the constant terms of the location",
-            ],
-            operation,
-        )?
-        .coordinates::<N>(operation)?,
-        axis: present(fields.axis.as_ref())
-            .map(|a| array::<i64, N>(integers(a, "the axis", operation)?, "the axis", operation))
+        location: fields.location.coordinates::<N>(operation)?,
+        axis: fields
+            .axis
+            .map(|a| array::<i64, N>(a, "the axis", operation))
             .transpose()?
             .map(Uvw),
-        intrinsic_translation: present(fields.intrinsic_translation.as_ref())
-            .map(|v| {
-                vector(
-                    rationals(v, "the intrinsic translation", operation)?,
-                    "the intrinsic translation",
-                    operation,
-                )
-            })
+        intrinsic_translation: fields
+            .intrinsic_translation
+            .map(|v| vector_of(v, "the intrinsic translation"))
             .transpose()?,
-        inversion_point: present(fields.inversion_point.as_ref())
-            .map(|v| {
-                vector(
-                    rationals(v, "the inversion point", operation)?,
-                    "the inversion point",
-                    operation,
-                )
-            })
+        inversion_point: fields
+            .inversion_point
+            .map(|v| vector_of(v, "the inversion point"))
             .transpose()?,
-        has_time_reversal: fields.has_time_reversal.0.as_bool().ok_or_else(|| {
-            Refusal::Type(format!(
-                "{operation}: hasTimeReversal must be a boolean, not {}",
-                type_of(&fields.has_time_reversal.0)
-            ))
-        })?,
+        has_time_reversal: fields.has_time_reversal,
     };
     count_result(element.dimension(), operation)
 }
@@ -229,29 +198,17 @@ fn element_dimension<const N: usize>(
 /// The refusals of the boundary for the fields of an instance that is none.
 #[wasm_bindgen]
 pub fn symmetry_element_dimension(
-    #[wasm_bindgen(unchecked_param_type = "unknown")] element: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "Float64Array")] element: &[f64],
     #[wasm_bindgen(unchecked_param_type = "number")] n: &JsValue,
 ) -> Result<f64, JsValue> {
     const OPERATION: &str = "SymmetryElement.dimension";
-    if !element.is_object() || element.is_array() {
-        return Err(Refusal::Type(format!(
-            "{OPERATION}: the element must be an object of its fields, not {}",
-            type_of(element)
-        ))
-        .into());
-    }
-    let fields: ElementFields = serde_wasm_bindgen::from_value(element.clone()).map_err(|e| {
-        Refusal::Type(format!(
-            "{OPERATION}: the element is no object of its fields: {}",
-            serde_reason(&e)
-        ))
-    })?;
+    let fields = ElementFields::read(element, OPERATION)?;
     let n = dimension_of(n, OPERATION)?;
     Ok(by_dimension!(
         n,
         "the dimension",
         OPERATION,
-        element_dimension(&fields, OPERATION)
+        element_dimension(fields, OPERATION)
     )?)
 }
 

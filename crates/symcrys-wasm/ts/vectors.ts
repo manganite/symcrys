@@ -4,6 +4,7 @@
 
 import { exactness } from './arguments.js';
 import type { Kind } from './arguments.js';
+import { Input } from './flat.js';
 import { Hkl, Uvw } from './indices.js';
 import { describe } from './values.js';
 
@@ -31,3 +32,13 @@ function vectorKind(value: unknown, must: string, operation: string): Kind {
   }
   return exactness(value, 'the vector', operation);
 }
+
+/** The input of a vector `value` of the kind `kind`, the argument `name` of `operation`, as the
+ * native module reads it (`Coefficients` of `src/vectors.rs`): integer indices, `Rational`s or
+ * numbers. */
+export function vectorInput(kind: Kind, value: unknown, name: string, operation: string): Float64Array {
+  return Input.of(operation, (w) => w.entries(value, name, ENTRIES[kind]));
+}
+
+/** The entries of each kind of vector. */
+const ENTRIES = { indices: 'integers', exact: 'rationals', float: 'numbers' } as const;

@@ -31,21 +31,31 @@ pub(crate) enum Fixed<const N: usize> {
 }
 
 impl Coefficients {
-    /// The coefficients `value`, the argument `name` of `operation`, of the kind `kind` that the
-    /// layer gives: `indices`, `exact` or `float`.
+    /// The coefficients of the input `data`, the argument `name` of `operation`, of the kind
+    /// `kind` that the layer gives and wrote them as (`vectorInput` of `ts/vectors.ts`):
+    /// `indices`, `exact` or `float`.
     pub(crate) fn read(
         kind: &JsValue,
-        value: &JsValue,
+        data: &[f64],
         name: &str,
         operation: &'static str,
     ) -> Result<Self, Refusal> {
         match text(kind, "the kind of the argument", operation)?.as_str() {
-            "indices" => integers(value, name, operation).map(Self::Indices),
-            "exact" => rationals(value, name, operation).map(Self::Exact),
-            "float" => numbers(value, name, operation).map(Self::Float),
+            "indices" => integers(data, operation).map(Self::Indices),
+            "exact" => rationals(data, operation).map(Self::Exact),
+            "float" => numbers(data, operation).map(Self::Float),
             other => Err(Refusal::Type(format!(
                 "{operation}: the kind of {name} is indices, exact or float, not {other}"
             ))),
+        }
+    }
+
+    /// The number of the coefficients.
+    pub(crate) fn len(&self) -> usize {
+        match self {
+            Self::Indices(v) => v.len(),
+            Self::Exact(v) => v.len(),
+            Self::Float(v) => v.len(),
         }
     }
 

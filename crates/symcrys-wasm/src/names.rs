@@ -71,7 +71,19 @@ fn member_index(
     names: &[&str],
 ) -> Result<usize, Refusal> {
     let given = text(value, name, operation)?;
-    index_of_name(&given, names).ok_or_else(|| {
+    index_named(&given, name, operation, type_name, names)
+}
+
+/// The index of the member named `given` among `names`, the members of `type_name`: a
+/// `TypeError` for a name of no member.
+fn index_named(
+    given: &str,
+    name: &str,
+    operation: &'static str,
+    type_name: &str,
+    names: &[&str],
+) -> Result<usize, Refusal> {
+    index_of_name(given, names).ok_or_else(|| {
         Refusal::Type(format!(
             "{operation}: {name} must be {}, not '{given}'",
             expected(type_name, names)
@@ -87,6 +99,16 @@ pub(crate) fn member<T: Named>(
     operation: &'static str,
 ) -> Result<T, Refusal> {
     member_index(value, name, operation, T::TYPE, T::NAMES).map(|i| T::VALUES[i])
+}
+
+/// The member of `T` named `given`, a text of an input that the layer wrote (`flat::Input`), the
+/// argument `name` of `operation`: a `TypeError` for a name of no member.
+pub(crate) fn member_named<T: Named>(
+    given: &str,
+    name: &str,
+    operation: &'static str,
+) -> Result<T, Refusal> {
+    index_named(given, name, operation, T::TYPE, T::NAMES).map(|i| T::VALUES[i])
 }
 
 /// A member in the plain data of the boundary, written and read as the name of its variant.

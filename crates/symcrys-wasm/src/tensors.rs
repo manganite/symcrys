@@ -16,10 +16,10 @@ use symcrys::{
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
 
-use crate::arrays::{dimension_given, entries, numbers, rows};
+use crate::arrays::{dimension_given, entries, numbers};
 use crate::boundary::{Refusal, count_result, index_of, number, tolerance};
 use crate::cartesian::{HeldOrthogonalMatrix, Orthogonal};
-use crate::flat::{Encode, Flat, encode_fields};
+use crate::flat::{Encode, Flat, Input, encode_fields};
 use crate::names::{
     Member, Named, compare_function, format_function, member, named, parse_function,
 };
@@ -576,15 +576,15 @@ fn tensor_made<const N: usize>(
 ///
 /// # Errors
 ///
-/// A `TypeError` for a field of the specification that is no member, a component that is no
-/// number or a dimension or tolerance of the wrong type; a `RangeError` for a dimension that is
+/// A `TypeError` for a field of the specification that is no member, or a dimension or tolerance
+/// of the wrong type; a `RangeError` for a dimension that is
 /// not 1, 2 or 3 or a number of components of no dimension; the crate's refusals.
 #[wasm_bindgen]
 pub fn tensor_new(
     #[wasm_bindgen(unchecked_param_type = "unknown")] rank: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] kind: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] intrinsic: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "unknown")] components: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "Float64Array")] components: &[f64],
     #[wasm_bindgen(unchecked_param_type = "unknown")] options_dimension: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] options_tolerance: &JsValue,
     from_json: bool,
@@ -595,7 +595,7 @@ pub fn tensor_new(
         "Tensor"
     };
     let spec = spec_given(rank, kind, intrinsic, operation)?;
-    let components = numbers(components, "the components", operation)?;
+    let components = numbers(components, operation)?;
     let n = tensor_dimension(
         spec.rank().number(),
         components.len(),
@@ -644,21 +644,27 @@ impl Encode for Voigt {
     }
 }
 
-/// The array in Voigt's notation that a caller passes to `operation`: 6 numbers, or the rows of a
-/// matrix of 3 × 6, 6 × 3 or 6 × 6, the shapes of the notation; a `RangeError` for another shape.
-fn voigt_given(value: &JsValue, operation: &'static str) -> Result<Voigt, Refusal> {
+/// The array in Voigt's notation that a caller passes to `operation`, as the layer wrote it: 0 and
+/// a list of numbers, or 1 and the rows of a matrix; 6 numbers, or the rows of a matrix of 3 × 6,
+/// 6 × 3 or 6 × 6, the shapes of the notation; a `RangeError` for another shape.
+fn voigt_given(data: &[f64], operation: &'static str) -> Result<Voigt, Refusal> {
     let shape = || {
         Refusal::Range(format!(
             "{operation}: an array in Voigt's notation has 6 numbers, or rows of a matrix of 3 × 6, \
              6 × 3 or 6 × 6"
         ))
     };
-    let items = entries(value, "the array in Voigt's notation", operation)?;
-    if !items.first().is_some_and(JsValue::is_array) {
-        let v = numbers(value, "the array in Voigt's notation", operation)?;
-        return v.try_into().map(Voigt::Vector).map_err(|_| shape());
-    }
-    let m = rows(value, "the array in Voigt's notation", operation, numbers)?;
+    let given = Input::read(data, operation, |r| {
+        Ok(if r.boolean() {
+            Err(r.list(|r| Ok(r.numbers()))?)
+        } else {
+            Ok(r.numbers())
+        })
+    })?;
+    let m = match given {
+        Ok(v) => return v.try_into().map(Voigt::Vector).map_err(|_| shape()),
+        Err(m) => m,
+    };
     let fixed = |m: &[Vec<f64>]| -> Option<Vec<[f64; 6]>> {
         m.iter()
             .map(|r| <[f64; 6]>::try_from(&r[..]).ok())
@@ -689,14 +695,13 @@ fn voigt_given(value: &JsValue, operation: &'static str) -> Result<Voigt, Refusa
 ///
 /// # Errors
 ///
-/// A `TypeError` for a field of the specification or a factor that is no member, or an entry that
-/// is no number; a `RangeError` for an array of no shape of the notation; the crate's refusals.
+/// A `TypeError` for a field of the specification or a factor that is no member; a `RangeError` for an array of no shape of the notation; the crate's refusals.
 #[wasm_bindgen]
 pub fn tensor_read_voigt(
     #[wasm_bindgen(unchecked_param_type = "string")] rank: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "string")] kind: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "string")] intrinsic: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "unknown")] voigt: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "Float64Array")] voigt: &[f64],
     #[wasm_bindgen(unchecked_param_type = "unknown")] factors: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] options_tolerance: &JsValue,
 ) -> Result<HeldTensor, JsValue> {

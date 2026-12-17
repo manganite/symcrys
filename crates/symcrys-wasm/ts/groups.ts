@@ -25,7 +25,7 @@ import type {
   PlanePointGroup,
 } from './keys.js';
 import { AFFINE_FAMILIES, DIMENSIONS, familyOf, familyOfType, keyOf } from './keys.js';
-import { SymOp, operationsOf, partsOf } from './operations.js';
+import { SymOp, operationsInput, operationsOf } from './operations.js';
 import type { AffineOp, PointOp } from './operations.js';
 import type { Rational } from './rational.js';
 import { settingOf } from './setting.js';
@@ -33,16 +33,16 @@ import type { Setting } from './setting.js';
 import { identifiedOf, indicesOf, orbitOf, sameNumbers, siteSymmetryOf } from './sites.js';
 import type { Identified, OrbitEntry, Point, SiteSymmetry } from './sites.js';
 import { GIVEN, describe, given } from './values.js';
+import { vectorInput } from './vectors.js';
 
 /** The operations a caller passes as `name` to `operation`: an array of `SymOp`s, as the native
  * module reads them. */
-function operationsArgument(value: unknown, name: string, operation: string): unknown[] {
+function operationsArgument(value: unknown, name: string, operation: string): Float64Array {
   if (!Array.isArray(value)) {
     throw new TypeError(`${operation}: ${name} must be an array of SymOps, not ${describe(value)}`);
   }
-  return value.map((op: unknown, i) =>
-    partsOf(instance(op, SymOp, `operation ${i} of ${name}`, operation) as AffineOp),
-  );
+  const ops = value.map((op: unknown, i) => instance(op, SymOp, `operation ${i} of ${name}`, operation) as AffineOp);
+  return operationsInput(ops, name, operation);
 }
 
 /** The kind of a point a caller passes to `operation`, as the native module reads it. */
@@ -140,7 +140,11 @@ export class AffineGroup {
       if (!Array.isArray(listed)) {
         throw new TypeError(`${operation}: operations must be an array, not ${describe(listed)}`);
       }
-      const ops = listed.map((op: unknown) => partsOf(SymOp.fromJSON(op)));
+      const ops = operationsInput(
+        listed.map((op: unknown) => SymOp.fromJSON(op)),
+        'the operations',
+        operation,
+      );
       return given(AffineGroup, call(() => native.affine_group_new(ops, true)));
     });
   }
@@ -285,7 +289,8 @@ export class AffineGroup {
     const operation = 'AffineGroup.siteSymmetry';
     const kind = pointKind(x, operation);
     const { tolerance } = optionsOf(options, operation, ['tolerance']);
-    return siteSymmetryOf(kind, call(() => this.#held.site_symmetry(kind, x, tolerance))) as SiteSymmetry<
+    const point = vectorInput(kind, x, 'the point', operation);
+    return siteSymmetryOf(kind, call(() => this.#held.site_symmetry(kind, point, tolerance))) as SiteSymmetry<
       Point,
       AffineOp
     >;
@@ -313,7 +318,8 @@ export class AffineGroup {
     const operation = 'AffineGroup.orbit';
     const kind = pointKind(x, operation);
     const { tolerance } = optionsOf(options, operation, ['tolerance']);
-    return orbitOf(kind, call(() => this.#held.orbit(kind, x, tolerance))) as OrbitEntry<Point>[];
+    const point = vectorInput(kind, x, 'the point', operation);
+    return orbitOf(kind, call(() => this.#held.orbit(kind, point, tolerance))) as OrbitEntry<Point>[];
   }
 
   /**
@@ -431,7 +437,11 @@ export class PointGroupMap {
       if (!Array.isArray(listed)) {
         throw new TypeError(`${operation}: group must be an array, not ${describe(listed)}`);
       }
-      const ops = listed.map((op: unknown) => partsOf(SymOp.fromJSON(op)));
+      const ops = operationsInput(
+        listed.map((op: unknown) => SymOp.fromJSON(op)),
+        'the group',
+        operation,
+      );
       return given(AffineGroup, call(() => native.affine_group_new(ops, true))).pointGroupMap();
     });
   }
@@ -454,8 +464,10 @@ export class PointGroupMap {
   siteSymmetry(direction: Uvw): SiteSymmetry<Uvw, PointOp>;
   siteSymmetry(direction: Hkl): SiteSymmetry<Hkl, PointOp>;
   siteSymmetry(direction: Uvw | Hkl): SiteSymmetry<Uvw | Hkl, PointOp> {
-    const [kind, type] = directionKind(direction, 'PointGroupMap.siteSymmetry');
-    return siteSymmetryOf(type, call(() => this.#held.site_symmetry(kind, direction.indices))) as SiteSymmetry<
+    const operation = 'PointGroupMap.siteSymmetry';
+    const [kind, type] = directionKind(direction, operation);
+    const indices = vectorInput('indices', direction.indices, 'the indices of the direction', operation);
+    return siteSymmetryOf(type, call(() => this.#held.site_symmetry(kind, indices))) as SiteSymmetry<
       Uvw | Hkl,
       PointOp
     >;
@@ -478,8 +490,10 @@ export class PointGroupMap {
   orbit(direction: Uvw): OrbitEntry<Uvw>[];
   orbit(direction: Hkl): OrbitEntry<Hkl>[];
   orbit(direction: Uvw | Hkl): OrbitEntry<Uvw | Hkl>[] {
-    const [kind, type] = directionKind(direction, 'PointGroupMap.orbit');
-    return orbitOf(type, call(() => this.#held.orbit(kind, direction.indices))) as OrbitEntry<Uvw | Hkl>[];
+    const operation = 'PointGroupMap.orbit';
+    const [kind, type] = directionKind(direction, operation);
+    const indices = vectorInput('indices', direction.indices, 'the indices of the direction', operation);
+    return orbitOf(type, call(() => this.#held.orbit(kind, indices))) as OrbitEntry<Uvw | Hkl>[];
   }
 
   /**

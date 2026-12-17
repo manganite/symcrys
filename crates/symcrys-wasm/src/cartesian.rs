@@ -8,7 +8,6 @@
 
 use std::ops::Deref;
 
-use serde::Deserialize;
 use symcrys::{
     CartesianGroup, CartesianIdentified, CartesianOp, CartesianOperationDescription, Directions,
     Magnetic, Matrix, NonMagnetic, OperationKind, Operations, OrthogonalMatrix, PointGroupKey,
@@ -18,13 +17,9 @@ use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
 
 use crate::analyses::{entries, indices_result};
-use crate::arrays::{
-    Item, array, dimension, entries as items, integers, numbers, rows, square, vector,
-};
-use crate::boundary::{
-    Refusal, count_result, flag, index_of, number, serde_reason, tolerance, type_of,
-};
-use crate::flat::{Encode, Flat, encode_fields};
+use crate::arrays::{array, dimension, number_rows, numbers, square, vector};
+use crate::boundary::{Refusal, count_given, count_result, tolerance};
+use crate::flat::{Encode, Flat, Input, encode_fields};
 use crate::names::Member;
 use crate::operations::Reversal;
 use crate::settings::{Family, by_setting, float_rows, setting_of};
@@ -47,16 +42,6 @@ fn list<const N: usize, T: Reversal>(
     Flat::of(ops, operation)
 }
 
-/// The fields of a Cartesian operation that a caller or an instance passes: those of a
-/// `CartesianOp` of the package or of its JSON form.
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct OpFields {
-    matrix: Item,
-    #[serde(default)]
-    time_reversal: Option<Item>,
-}
-
 /// A Cartesian operation as a caller or an instance passes it, of any dimension and kind.
 struct GivenOp {
     matrix: Vec<Vec<f64>>,
@@ -64,53 +49,55 @@ struct GivenOp {
 }
 
 impl GivenOp {
-    /// The parts `matrix` and `time_reversal`, the arguments of `operation` named `name`.
-    fn read_parts(
-        matrix: &JsValue,
-        time_reversal: &JsValue,
-        name: &str,
-        operation: &'static str,
-    ) -> Result<Self, Refusal> {
-        let matrix = rows(matrix, &format!("the matrix of {name}"), operation, numbers)?;
-        dimension(matrix.len(), &format!("the matrix of {name}"), operation)?;
+    /// The operation that the layer wrote (`writeCartesianOperation` of `ts/cartesian.ts`): the
+    /// rows of its matrix and its time reversal, an option.
+    fn read_from(r: &mut Input) -> Result<Self, Refusal> {
         Ok(Self {
-            matrix,
-            time_reversal: flag(
-                time_reversal,
-                &format!("the time reversal of {name}"),
-                operation,
-            )?,
+            matrix: r.list(|r| Ok(r.numbers()))?,
+            time_reversal: r.option(|r| Ok(r.boolean()))?,
         })
     }
 
-    /// The operation `value`, an object of its parts, the argument `name` of `operation`.
-    fn read(value: &JsValue, name: &str, operation: &'static str) -> Result<Self, Refusal> {
-        let refused = |reason: String| {
-            Refusal::Type(format!(
-                "{operation}: {name} must be a Cartesian operation, an object of its matrix and \
-                 its time reversal: {reason}"
-            ))
-        };
-        if !value.is_object() || value.is_array() {
-            return Err(refused(type_of(value)));
+    /// The operation, named `name`, with a matrix of 1, 2 or 3 rows: a `RangeError` for another
+    /// number.
+    fn checked(
+        self,
+        name: impl FnOnce() -> String,
+        operation: &'static str,
+    ) -> Result<Self, Refusal> {
+        if !(1..=3).contains(&self.matrix.len()) {
+            dimension(
+                self.matrix.len(),
+                &format!("the matrix of {}", name()),
+                operation,
+            )?;
         }
-        let fields: OpFields =
-            serde_wasm_bindgen::from_value(value.clone()).map_err(|e| refused(serde_reason(&e)))?;
-        let absent = JsValue::UNDEFINED;
-        Self::read_parts(
-            &fields.matrix.0,
-            fields.time_reversal.as_ref().map_or(&absent, |t| &t.0),
+        Ok(self)
+    }
+
+    /// The operation of the input `data` of `operation`, named `name`.
+    fn read(data: &[f64], name: &str, operation: &'static str) -> Result<Self, Refusal> {
+        Input::read(data, operation, Self::read_from)?.checked(|| name.to_owned(), operation)
+    }
+
+    /// The operations of the list of the input `data` of `operation`, named `name`.
+    fn list(data: &[f64], name: &str, operation: &'static str) -> Result<Vec<Self>, Refusal> {
+        Self::checked_list(
+            Input::read(data, operation, |r| r.list(Self::read_from))?,
             name,
             operation,
         )
     }
 
-    /// The operations of the list `value` that a caller passes as `name`.
-    fn list(value: &JsValue, name: &str, operation: &'static str) -> Result<Vec<Self>, Refusal> {
-        items(value, name, operation)?
-            .iter()
+    /// The operations of a list named `name`, each checked.
+    fn checked_list(
+        ops: Vec<Self>,
+        name: &str,
+        operation: &'static str,
+    ) -> Result<Vec<Self>, Refusal> {
+        ops.into_iter()
             .enumerate()
-            .map(|(i, op)| Self::read(op, &format!("operation {i} of {name}"), operation))
+            .map(|(i, op)| op.checked(|| format!("operation {i} of {name}"), operation))
             .collect()
     }
 
@@ -191,16 +178,15 @@ fn op_made<const N: usize, T: Reversal>(
 ///
 /// # Errors
 ///
-/// A `TypeError` for an entry that is no number or a time reversal that is no boolean; a
-/// `RangeError` for a matrix that is not square of 1, 2 or 3 rows; the crate's refusal of an
-/// entry that is not finite.
+/// A `RangeError` for a matrix that is not square of 1, 2 or 3 rows; the crate's refusal of an
+/// entry that is not finite. The layer refuses an entry that is no number and a time reversal
+/// that is no boolean as it writes the operation.
 #[wasm_bindgen]
 pub fn cartesian_op_new(
-    #[wasm_bindgen(unchecked_param_type = "unknown")] matrix: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "unknown")] time_reversal: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "Float64Array")] op: &[f64],
 ) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "CartesianOp";
-    let given = GivenOp::read_parts(matrix, time_reversal, "the operation", OPERATION)?;
+    let given = GivenOp::read(op, "the operation", OPERATION)?;
     let (n, magnetic) = (given.dimension(), given.is_magnetic());
     Ok(by_op_kind!(n, magnetic, op_made(given, OPERATION))?)
 }
@@ -210,10 +196,10 @@ pub fn cartesian_op_new(
 ///
 /// # Errors
 ///
-/// A `TypeError` for a form that is no object of the parts; the refusals of the constructor.
+/// The refusals of the constructor.
 #[wasm_bindgen]
 pub fn cartesian_op_from_json(
-    #[wasm_bindgen(unchecked_param_type = "unknown")] json: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "Float64Array")] json: &[f64],
 ) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "CartesianOp.fromJSON";
     let given = GivenOp::read(json, "the JSON form", OPERATION)?;
@@ -238,7 +224,7 @@ fn reverses<const N: usize, T: Reversal>(
 /// The refusals of the boundary for the parts of an instance that is none.
 #[wasm_bindgen]
 pub fn cartesian_op_has_time_reversal(
-    #[wasm_bindgen(unchecked_param_type = "unknown")] op: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "Float64Array")] op: &[f64],
 ) -> Result<bool, JsValue> {
     const OPERATION: &str = "CartesianOp.hasTimeReversal";
     let given = GivenOp::read(op, "the operation", OPERATION)?;
@@ -264,8 +250,8 @@ fn op_equal<const N: usize, T: Reversal>(
 /// The refusals of the boundary for the parts of instances that are none.
 #[wasm_bindgen]
 pub fn cartesian_op_equals(
-    #[wasm_bindgen(unchecked_param_type = "unknown")] a: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "unknown")] b: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "Float64Array")] a: &[f64],
+    #[wasm_bindgen(unchecked_param_type = "Float64Array")] b: &[f64],
 ) -> Result<bool, JsValue> {
     const OPERATION: &str = "CartesianOp.equals";
     let a = GivenOp::read(a, "the operation", OPERATION)?;
@@ -343,7 +329,7 @@ fn described<const N: usize, T: Reversal>(
 /// crate's refusals.
 #[wasm_bindgen]
 pub fn cartesian_op_describe(
-    #[wasm_bindgen(unchecked_param_type = "unknown")] op: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "Float64Array")] op: &[f64],
     #[wasm_bindgen(unchecked_param_type = "unknown")] options_tolerance: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "CartesianOp.describe";
@@ -386,11 +372,11 @@ fn orthogonal<const N: usize>(
 ///
 /// # Errors
 ///
-/// A `TypeError` for an entry that is no number; a `RangeError` for a matrix that is not square
-/// of 1, 2 or 3 rows; the crate's refusals of the tolerance and of the matrix.
+/// A `RangeError` for a matrix that is not square of 1, 2 or 3 rows; the crate's refusals of the
+/// tolerance and of the matrix.
 #[wasm_bindgen]
 pub fn orthogonal_matrix_new(
-    #[wasm_bindgen(unchecked_param_type = "unknown")] matrix: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "Float64Array")] matrix: &[f64],
     #[wasm_bindgen(unchecked_param_type = "unknown")] options_tolerance: &JsValue,
     from_json: bool,
 ) -> Result<HeldOrthogonalMatrix, JsValue> {
@@ -399,7 +385,7 @@ pub fn orthogonal_matrix_new(
     } else {
         "OrthogonalMatrix"
     };
-    let rows = rows(matrix, "the matrix", operation, numbers)?;
+    let rows = number_rows(matrix, operation)?;
     let n = dimension(rows.len(), "the matrix", operation)?;
     let (t, given) = operations_tolerance(options_tolerance, operation)?;
     let matrix = match n {
@@ -556,12 +542,11 @@ where
 ///
 /// # Errors
 ///
-/// A `TypeError` for a list that is no array of operations or mixes operations without and with
-/// time reversal; a `RangeError` for an empty list or operations of different dimensions; the
+/// A `TypeError` for a list that mixes operations without and with time reversal; a `RangeError` for an empty list or operations of different dimensions; the
 /// crate's refusals of the tolerance and of the operations.
 #[wasm_bindgen]
 pub fn cartesian_group_new(
-    #[wasm_bindgen(unchecked_param_type = "unknown")] operations: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "Float64Array")] operations: &[f64],
     #[wasm_bindgen(unchecked_param_type = "unknown")] options_tolerance: &JsValue,
     from_json: bool,
 ) -> Result<HeldCartesianGroup, JsValue> {
@@ -592,20 +577,16 @@ fn directions_tolerance(
 
 /// The Cartesian direction of `N` entries a caller passes to `operation`.
 fn direction<const N: usize>(
-    value: &JsValue,
+    value: &[f64],
     operation: &'static str,
 ) -> Result<Vector<f64, N>, Refusal> {
-    vector(
-        numbers(value, "the direction", operation)?,
-        "the direction",
-        operation,
-    )
+    vector(numbers(value, operation)?, "the direction", operation)
 }
 
 /// `siteSymmetry(direction, { tolerance })` of a group.
 fn site_of<const N: usize, T: Reversal>(
     group: &CartesianGroup<N, T>,
-    value: &JsValue,
+    value: &[f64],
     options_tolerance: &JsValue,
     operation: &'static str,
 ) -> Result<Vec<f64>, Refusal> {
@@ -620,7 +601,7 @@ fn site_of<const N: usize, T: Reversal>(
 /// `orbit(direction, { tolerance })` of a group.
 fn orbit_of<const N: usize, T: Reversal>(
     group: &CartesianGroup<N, T>,
-    value: &JsValue,
+    value: &[f64],
     options_tolerance: &JsValue,
     operation: &'static str,
 ) -> Result<Vec<f64>, Refusal> {
@@ -888,7 +869,7 @@ impl HeldCartesianGroup {
     #[wasm_bindgen]
     pub fn site_symmetry(
         &self,
-        #[wasm_bindgen(unchecked_param_type = "unknown")] direction: &JsValue,
+        #[wasm_bindgen(unchecked_param_type = "Float64Array")] direction: &[f64],
         #[wasm_bindgen(unchecked_param_type = "unknown")] options_tolerance: &JsValue,
     ) -> Result<Vec<f64>, JsValue> {
         const OPERATION: &str = "CartesianGroup.siteSymmetry";
@@ -908,7 +889,7 @@ impl HeldCartesianGroup {
     #[wasm_bindgen]
     pub fn orbit(
         &self,
-        #[wasm_bindgen(unchecked_param_type = "unknown")] direction: &JsValue,
+        #[wasm_bindgen(unchecked_param_type = "Float64Array")] direction: &[f64],
         #[wasm_bindgen(unchecked_param_type = "unknown")] options_tolerance: &JsValue,
     ) -> Result<Vec<f64>, JsValue> {
         const OPERATION: &str = "CartesianGroup.orbit";
@@ -960,57 +941,62 @@ pub fn setting_cartesian_group(
     })
 }
 
-/// The fields of the site symmetry of a Cartesian direction that an instance passes.
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
+/// The site symmetry of a Cartesian direction that an instance passes, as the layer wrote it
+/// (`writeSite` of `ts/sites.ts`): its site, the indices of its operations, its group, the
+/// lattice translations, its multiplicity and whether it is general.
 struct SiteFields {
-    site: Item,
-    operations: Item,
-    group: Item,
-    translations: Item,
-    multiplicity: Item,
-    is_general: Item,
+    site: Vec<f64>,
+    operations: Vec<i64>,
+    group: Vec<GivenOp>,
+    translations: Vec<Vec<i64>>,
+    multiplicity: i64,
+    is_general: bool,
+}
+
+impl SiteFields {
+    /// The fields of the input `data` of `operation`.
+    fn read(data: &[f64], operation: &'static str) -> Result<Self, Refusal> {
+        Input::read(data, operation, |r| {
+            Ok(Self {
+                site: r.numbers(),
+                operations: r.integers(),
+                group: r.list(GivenOp::read_from)?,
+                translations: r.list(|r| Ok(r.integers()))?,
+                multiplicity: r.integer(),
+                is_general: r.boolean(),
+            })
+        })
+    }
 }
 
 /// The site symmetry of the crate of the fields of `operation`, in the dimension `N`, its
 /// operations of the kind `T`.
 fn site_given<const N: usize, T: Reversal>(
-    fields: &SiteFields,
+    fields: SiteFields,
     group: Vec<GivenOp>,
     operation: &'static str,
 ) -> Result<SiteSymmetry<Vector<f64, N>, CartesianOp<N, T>>, Refusal> {
-    let count =
-        |value: &JsValue, name: &str| index_of(number(value, name, operation)?, name, operation);
-    let operations = items(&fields.operations.0, "the operations", operation)?
-        .iter()
-        .map(|i| count(i, "an index of the operations"))
+    let operations = fields
+        .operations
+        .into_iter()
+        .map(|i| count_given(i, "an index of the operations", operation))
         .collect::<Result<Vec<_>, _>>()?;
     let group = group
         .into_iter()
         .map(|op| op.typed::<N, T>("an operation of the group", operation))
         .collect::<Result<Vec<_>, _>>()?;
-    let translations = rows(
-        &fields.translations.0,
-        "the translations",
-        operation,
-        integers,
-    )?
-    .into_iter()
-    .map(|t| array::<i64, N>(t, "a translation", operation).map(Vector::from))
-    .collect::<Result<Vec<_>, _>>()?;
-    let is_general = fields.is_general.0.as_bool().ok_or_else(|| {
-        Refusal::Type(format!(
-            "{operation}: isGeneral must be a boolean, not {}",
-            type_of(&fields.is_general.0)
-        ))
-    })?;
+    let translations = fields
+        .translations
+        .into_iter()
+        .map(|t| array::<i64, N>(t, "a translation", operation).map(Vector::from))
+        .collect::<Result<Vec<_>, _>>()?;
     Ok(SiteSymmetry {
-        site: direction::<N>(&fields.site.0, operation)?,
+        site: vector(fields.site, "the direction", operation)?,
         operations,
         group,
         translations,
-        multiplicity: count(&fields.multiplicity.0, "the multiplicity")?,
-        is_general,
+        multiplicity: count_given(fields.multiplicity, "the multiplicity", operation)?,
+        is_general: fields.is_general,
     })
 }
 
@@ -1024,46 +1010,33 @@ fn site_given<const N: usize, T: Reversal>(
 /// group of the line or the plane with time reversal (`magnetic_refused`); the crate's refusals.
 #[wasm_bindgen]
 pub fn site_symmetry_cartesian_point_group(
-    #[wasm_bindgen(unchecked_param_type = "unknown")] site_symmetry: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "Float64Array")] site_symmetry: &[f64],
 ) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "SiteSymmetry.pointGroup";
-    if !site_symmetry.is_object() || site_symmetry.is_array() {
-        return Err(Refusal::Type(format!(
-            "{OPERATION}: the site symmetry must be an object of its fields, not {}",
-            type_of(site_symmetry)
-        ))
-        .into());
-    }
-    let fields: SiteFields =
-        serde_wasm_bindgen::from_value(site_symmetry.clone()).map_err(|e| {
-            Refusal::Type(format!(
-                "{OPERATION}: the site symmetry is no object of its fields: {}",
-                serde_reason(&e)
-            ))
-        })?;
-    let group = GivenOp::list(&fields.group.0, "the group", OPERATION)?;
+    let mut fields = SiteFields::read(site_symmetry, OPERATION)?;
+    let group = GivenOp::checked_list(std::mem::take(&mut fields.group), "the group", OPERATION)?;
     let (n, magnetic) = kind_of_list(&group, OPERATION)?;
     let found = match (n, magnetic) {
         (1, false) => identified(
-            site_given::<1, NonMagnetic>(&fields, group, OPERATION)?
+            site_given::<1, NonMagnetic>(fields, group, OPERATION)?
                 .point_group()
                 .map_err(Refusal::of(OPERATION))?,
             OPERATION,
         )?,
         (2, false) => identified(
-            site_given::<2, NonMagnetic>(&fields, group, OPERATION)?
+            site_given::<2, NonMagnetic>(fields, group, OPERATION)?
                 .point_group()
                 .map_err(Refusal::of(OPERATION))?,
             OPERATION,
         )?,
         (_, false) => identified(
-            site_given::<3, NonMagnetic>(&fields, group, OPERATION)?
+            site_given::<3, NonMagnetic>(fields, group, OPERATION)?
                 .point_group()
                 .map_err(Refusal::of(OPERATION))?,
             OPERATION,
         )?,
         (3, true) => identified(
-            site_given::<3, Magnetic>(&fields, group, OPERATION)?
+            site_given::<3, Magnetic>(fields, group, OPERATION)?
                 .point_group()
                 .map_err(Refusal::of(OPERATION))?,
             OPERATION,

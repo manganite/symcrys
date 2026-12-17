@@ -463,6 +463,8 @@ function errorOf(thrown: unknown): unknown {
   if (typeof thrown !== 'object' || thrown === null || !('error' in thrown)) return thrown;
   const refusal = thrown as Refusal;
   switch (refusal.error) {
+    case 'Error':
+      return new Error(refusal.message);
     case 'TypeError':
       return new TypeError(refusal.message);
     case 'RangeError':
