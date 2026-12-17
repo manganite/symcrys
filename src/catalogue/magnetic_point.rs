@@ -420,7 +420,7 @@ impl MagneticPointGroup {
 
     /// The black-and-white point group (type III, ITA 2016 § 3.6.2.1, p. 852; one of the 58 of
     /// ITC Vol. D Table 1.5.2.3, pp. 111–112) that the group is, or `None` for a white group
-    /// (type I) and a grey group (type II): the inverse of
+    /// (type I) and a grey group (type II): on the black-and-white groups, the inverse of
     /// `MagneticPointGroup::from(BlackWhitePointGroup)`.
     ///
     /// ```
