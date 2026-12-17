@@ -63,7 +63,8 @@ version of its format that the test reads: `<nightly>` is the toolchain pinned i
 (`CARGO_TARGET_DIR`, or `target`), or from the path in `SYMCRYS_RUSTDOC_JSON`. After a change of
 the keys or enumerations of the crate, `SYMCRYS_WRITE_MEMBERS=1 cargo test --test
 api_mapping_audit` writes `crates/members.txt`, their members, which the tests of the bindings
-read.
+read, and `npm run members` in `crates/symcrys-wasm` writes their unions into the layer in
+TypeScript, which the build checks.
 
 The gates `wasm` and `python` build and test the bindings, each from the root of the checkout. The
 npm package, `wasm`, needs the Rust target `wasm32-unknown-unknown`, Node, and the wasm-bindgen CLI
@@ -75,6 +76,7 @@ cd crates/symcrys-wasm
 npm ci                                     # the tools (TypeScript, the types of Node)
 cargo clippy -p symcrys-wasm --target wasm32-unknown-unknown --all-targets --locked -- -D warnings
 npm run build                              # the module (profile `wasm`) and its glue in pkg/,
+                                           #   the unions of ts/ checked against members.txt,
                                            #   then the layer in TypeScript (ts/) compiled by
                                            #   tsc into dist/
 npm test                                   # node --test: the API, the declarations against the
