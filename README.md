@@ -83,6 +83,8 @@ npm test                                   # node --test: the API, the declarati
                                            #   against its budget
 npm run typecheck                          # tsc on a caller of the declarations
 npm run test:package                       # tsc and node --test on the packed tarball, installed
+npm run benchmark -- --runs 3              # not a gate: the calls of the groups of a caller timed,
+                                           #   each case in fresh processes (scripts/benchmark.mjs)
 ```
 
 The Python package, `python`, in a virtual environment of Python 3.10 (CI runs the latest Python
