@@ -2,6 +2,7 @@
 // `strict`: what compiles, and with `@ts-expect-error`, what does not.
 
 import {
+  CartesianIdentified,
   CrystalClass,
   CrystalForm,
   CrystalFormType,
@@ -79,10 +80,17 @@ export const identified: Identified<CrystalClass> | Identified<PlanePointGroup> 
 // @ts-expect-error: the results are readonly.
 face.operations.push(0);
 
-/** A value whose family or kind of operation the type does not tell has the methods of all. */
+/** A value whose family or kind of operation the type does not tell has the methods of all: a
+ * site symmetry read from JSON may be one of a Cartesian group. */
 const read = SiteSymmetry.fromJSON(JSON.parse(JSON.stringify(face)));
-export const readGroup: Identified<CrystalClass> | Identified<PlanePointGroup> | Identified<LinePointGroup> =
-  read.pointGroup();
+export const readGroup:
+  | Identified<CrystalClass>
+  | Identified<PlanePointGroup>
+  | Identified<LinePointGroup>
+  | CartesianIdentified<CrystalClass>
+  | CartesianIdentified<PlanePointGroup>
+  | CartesianIdentified<LinePointGroup>
+  | undefined = read.pointGroup();
 export const surfaceForms: CrystalForm<CrystalFormType | PlaneCrystalFormType | LineCrystalFormType>[] | undefined =
   face.pointGroup().setting()?.crystalForms();
 const anyFamily: Setting<PointGroupKey> = parsed;

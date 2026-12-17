@@ -193,9 +193,34 @@ function receiversOf(cell) {
         depth -= 1;
       } else if (c === ',' && depth === 0) break;
     }
-    found.push(text.slice(start + 'this: '.length, end).replaceAll(' ', ''));
+    found.push(normalised(text.slice(start + 'this: '.length, end)));
   }
   return found;
+}
+
+/** The types of the language that a receiver names beside the types of the package. */
+const LANGUAGE_TYPES = new Set(['boolean', 'number', 'string', 'undefined']);
+
+/** A type of a receiver as cells and declarations are compared: without spaces, and an array
+ * without `readonly`, as rule N writes the arrays of the mapping. */
+function normalised(type) {
+  return type.replace(/\breadonly\s+/g, '').replace(/\s+/g, '');
+}
+
+/** The parts of `text` separated by `separator` outside angle brackets. */
+function splitOutside(text, separator) {
+  const parts = [];
+  let depth = 0;
+  let start = 0;
+  for (const [i, c] of [...text].entries()) {
+    if (c === '<') depth += 1;
+    else if (c === '>') depth -= 1;
+    else if (c === separator && depth === 0) {
+      parts.push(text.slice(start, i));
+      start = i + 1;
+    }
+  }
+  return [...parts, text.slice(start)];
 }
 
 /** The counterparts of the traits of rule T: of a class, members of the class or of its instances
@@ -423,26 +448,21 @@ class Package {
    * (`Setting<CrystalClass|MagneticPointGroup>` before the magnetic point groups are bound); none
    * where an argument keeps no member. */
   bound(receiver) {
-    const m = /^(\w+)<(.*)>$/.exec(receiver);
-    if (m === null) return [receiver];
-    const split = (text, separator) => {
-      const parts = [];
-      let depth = 0;
-      let start = 0;
-      for (const [i, c] of [...text].entries()) {
-        if (c === '<') depth += 1;
-        else if (c === '>') depth -= 1;
-        else if (c === separator && depth === 0) {
-          parts.push(text.slice(start, i));
-          start = i + 1;
-        }
-      }
-      return [...parts, text.slice(start)];
-    };
-    const args = split(m[2], ',').map((arg) =>
-      split(arg, '|').filter((part) => this.symbols.has(/^\w+/.exec(part)?.[0] ?? '')).join('|'),
-    );
-    return args.some((arg) => arg === '') ? [] : [`${m[1]}<${args.join(',')}>`];
+    // A union of receivers (`SiteSymmetry<…> | SiteSymmetry<…>`) keeps those the package declares.
+    const alternatives = splitOutside(receiver, '|').flatMap((alternative) => {
+      const m = /^(\w+)<(.*)>$/.exec(alternative);
+      if (m === null) return [alternative];
+      const args = splitOutside(m[2], ',').map((arg) =>
+        splitOutside(arg, '|')
+          .filter((part) => {
+            const name = /^\w+/.exec(part)?.[0] ?? '';
+            return this.symbols.has(name) || LANGUAGE_TYPES.has(name);
+          })
+          .join('|'),
+      );
+      return args.some((arg) => arg === '') ? [] : [`${m[1]}<${args.join(',')}>`];
+    });
+    return alternatives.length === 0 ? [] : [alternatives.join('|')];
   }
 
   /** The types of the receivers of the signatures that the declarations give the member that the
@@ -452,7 +472,7 @@ class Package {
       const declaration = signature.getDeclaration();
       const [first] = declaration?.parameters ?? [];
       return first !== undefined && first.name.getText() === 'this' && first.type !== undefined
-        ? [first.type.getText().replace(/\s+/g, '')]
+        ? [normalised(first.type.getText())]
         : [];
     });
   }

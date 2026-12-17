@@ -1,0 +1,991 @@
+// The Cartesian operations and groups of a caller (`crates/MAPPING.md`, "Groups of a caller and
+// their identification", rule Q, decision 16): `CartesianOp`, an immutable value of its matrix
+// and time reversal, which it passes to the native module with each question; the values the
+// crate checks within a tolerance when they are made, `OrthogonalMatrix` and `CartesianGroup`,
+// which hold the crate's value in the WebAssembly module, made and checked once and released by
+// the garbage collector, and write the data they were made from as their JSON form; and the
+// point group identified, `CartesianIdentified`, a result that holds the data the crate gave.
+
+import * as native from '../pkg/symcrys_wasm.js';
+import type {
+  CartesianDescriptionParts,
+  CartesianIdentifiedParts,
+  CartesianParts,
+  HeldCartesianGroup,
+  HeldOrthogonalMatrix,
+} from '../pkg/symcrys_wasm.js';
+import { instance, jsonObject, numbers, options as optionsOf, rows } from './arguments.js';
+import type { OperationKind, Sense } from './descriptions.js';
+import { call, within } from './errors.js';
+import type {
+  AffineGroupKey,
+  CrystalClass,
+  Family,
+  LinePointGroup,
+  PlanePointGroup,
+  PointGroupKey,
+} from './keys.js';
+import { POINT_FAMILIES, familyOf, familyOfType, keyOf } from './keys.js';
+import { Setting, settingOf } from './setting.js';
+import { DIMENSIONS, cartesianSiteSymmetryOf, indicesOf, orbitOf, sameNumbers } from './sites.js';
+import type { OrbitEntry, SiteSymmetry } from './sites.js';
+import { GIVEN, describe, frozen, given } from './values.js';
+
+/** The operations of the parts the crate gave (`CartesianParts[]`), taken as `unknown`, so that
+ * the declarations of the package name no type of the native module. */
+export function cartesianOperationsOf(parts: unknown): CartesianOp[] {
+  return (parts as readonly CartesianParts[]).map((p) => given(CartesianOp, p));
+}
+
+/** The parts of a Cartesian operation, as the native module reads them. */
+function partsOf(op: CartesianOp): { matrix: readonly (readonly number[])[]; timeReversal: boolean | undefined } {
+  return { matrix: op.matrix(), timeReversal: op.timeReversal() };
+}
+
+/** The operations a caller passes as `name` to `operation`: an array of `CartesianOp`s, as the
+ * native module reads them. */
+function operationsArgument(value: unknown, name: string, operation: string): unknown[] {
+  if (!Array.isArray(value)) {
+    throw new TypeError(`${operation}: ${name} must be an array of CartesianOps, not ${describe(value)}`);
+  }
+  return value.map((op: unknown, i) => partsOf(instance(op, CartesianOp, `operation ${i} of ${name}`, operation)));
+}
+
+/**
+ * A point operation of one, two or three dimensions as an orthogonal matrix in a right-handed
+ * orthonormal frame, acting on column vectors, with the time reversal of an operation of a
+ * magnetic group (`undefined` for an operation without time reversal): as a caller gives the
+ * operations of a crystal, with rounding errors. Immutable; whether the matrix is orthogonal is
+ * checked where it is used, within the tolerance given there.
+ *
+ * @see {@link https://docs.rs/symcrys/latest/symcrys/struct.CartesianOp.html | CartesianOp} of
+ * the crate.
+ * @example
+ * ```ts
+ * import { CartesianOp } from 'symcrys';
+ *
+ * // The fourfold rotation about z.
+ * const four = new CartesianOp([[0, -1, 0], [1, 0, 0], [0, 0, 1]]);
+ * four.describe().n; // => 4
+ * new CartesianOp([[1, 0], [0, -1]], { timeReversal: true }).hasTimeReversal(); // => true
+ * ```
+ */
+export class CartesianOp {
+  readonly #matrix: readonly (readonly number[])[];
+  readonly #timeReversal: boolean | undefined;
+
+  /**
+   * The operation of a matrix, with the option `timeReversal` an operation of a magnetic group.
+   *
+   * @throws TypeError where an entry is no number or the time reversal no boolean; a
+   * `RangeError` for a matrix that is not square of 1, 2 or 3 rows; a {@link SymcrysError} of
+   * the kind `NotFinite` for an entry that is not finite.
+   * @example
+   * ```ts
+   * import { CartesianOp } from 'symcrys';
+   *
+   * new CartesianOp([[-1, 0], [0, 1]]).matrix(); // => [[-1, 0], [0, 1]]
+   * new CartesianOp([[-1]], { timeReversal: false }).timeReversal(); // => false
+   * ```
+   */
+  constructor(matrix: readonly (readonly number[])[], options?: { readonly timeReversal?: boolean });
+  constructor(...args: unknown[]) {
+    const parts: CartesianParts =
+      args[0] === GIVEN
+        ? (args[1] as CartesianParts)
+        : call(() =>
+            native.cartesian_op_new(
+              args[0],
+              optionsOf(args[1] as { timeReversal?: unknown } | undefined, 'CartesianOp').timeReversal,
+            ),
+          );
+    this.#matrix = rows(parts.matrix);
+    this.#timeReversal = parts.timeReversal;
+    Object.freeze(this);
+  }
+
+  /**
+   * Reads the JSON form that {@link CartesianOp.toJSON} writes, `{ matrix, timeReversal? }`, as
+   * the constructor reads its arguments.
+   *
+   * @throws TypeError where `json` is no object of the parts of an operation; the errors of the
+   * constructor.
+   * @example
+   * ```ts
+   * import { CartesianOp } from 'symcrys';
+   *
+   * CartesianOp.fromJSON(JSON.parse('{"matrix":[[0,1],[1,0]]}')).describe().kind; // => 'Reflection'
+   * ```
+   */
+  static fromJSON(json: unknown): CartesianOp {
+    jsonObject(json, 'CartesianOp', '{ matrix, timeReversal? }', 'CartesianOp.fromJSON');
+    return given(CartesianOp, call(() => native.cartesian_op_from_json(json)));
+  }
+
+  /**
+   * The matrix, its rows.
+   *
+   * @example
+   * ```ts
+   * import { CrystalClass } from 'symcrys';
+   *
+   * // The threefold rotation 3+ about [111] of m-3m.
+   * CrystalClass.of('m-3m').defaultSetting().cartesianOperations()[4]?.matrix(); // => [[0, 0, 1], [1, 0, 0], [0, 1, 0]]
+   * ```
+   */
+  matrix(): readonly (readonly number[])[] {
+    return this.#matrix;
+  }
+
+  /**
+   * The time reversal of an operation of a magnetic group, whether it reverses time; `undefined`
+   * for an operation without a time-reversal part.
+   *
+   * @example
+   * ```ts
+   * import { CartesianOp } from 'symcrys';
+   *
+   * new CartesianOp([[1]], { timeReversal: true }).timeReversal(); // => true
+   * new CartesianOp([[1]]).timeReversal(); // => undefined
+   * ```
+   */
+  timeReversal(): boolean | undefined {
+    return this.#timeReversal;
+  }
+
+  /**
+   * Whether the operation is combined with time reversal.
+   *
+   * @example
+   * ```ts
+   * import { CartesianOp } from 'symcrys';
+   *
+   * new CartesianOp([[-1]], { timeReversal: false }).hasTimeReversal(); // => false
+   * new CartesianOp([[-1]], { timeReversal: true }).hasTimeReversal(); // => true
+   * ```
+   */
+  hasTimeReversal(): boolean {
+    return call(() => native.cartesian_op_has_time_reversal(partsOf(this)));
+  }
+
+  /**
+   * The operation described as ITA names it (ITA 2016 § 1.2.2, pp. 12–13): its kind, n, the
+   * axis of a rotation or rotoinversion or the normal of a reflection as a Cartesian unit vector,
+   * its first component of magnitude at least the tolerance positive, and the sense for n ≥ 3; in
+   * the plane, where a rotation has no axis, the sense that turns x towards y.
+   *
+   * @throws TypeError where the tolerance is no number; a {@link SymcrysError} of the kind
+   * `InvalidTolerance` for a tolerance that cannot hold, `NotOrthogonal` for a matrix that is not
+   * orthogonal within it, `NotCrystallographic` for one that is no crystallographic operation.
+   * @example
+   * ```ts
+   * import { CartesianOp } from 'symcrys';
+   *
+   * // A threefold rotation about [111], its axis the unit vector.
+   * const d = new CartesianOp([[0, 0, 1], [1, 0, 0], [0, 1, 0]]).describe();
+   * [d.kind, d.n, d.sense]; // => ['Rotation', 3, 'Plus']
+   * d.axis?.map((x) => Math.round(x * 1e6) / 1e6); // => [0.57735, 0.57735, 0.57735]
+   * ```
+   */
+  describe(options?: { readonly tolerance?: number }): CartesianOperationDescription {
+    const { tolerance } = optionsOf(options, 'CartesianOp.describe');
+    return descriptionOf(call(() => native.cartesian_op_describe(partsOf(this), tolerance)));
+  }
+
+  /**
+   * The JSON form: the matrix, and the time reversal of an operation of a magnetic group, which
+   * {@link CartesianOp.fromJSON} reads.
+   *
+   * @example
+   * ```ts
+   * import { CartesianOp } from 'symcrys';
+   *
+   * JSON.stringify(new CartesianOp([[-1, 0], [0, 1]], { timeReversal: true })); // => '{"matrix":[[-1,0],[0,1]],"timeReversal":true}'
+   * ```
+   */
+  toJSON(): { matrix: readonly (readonly number[])[]; timeReversal?: boolean } {
+    return this.#timeReversal === undefined
+      ? { matrix: this.#matrix }
+      : { matrix: this.#matrix, timeReversal: this.#timeReversal };
+  }
+
+  /**
+   * Whether the two are the same operation: the same matrix and the same time reversal;
+   * operations of different dimensions or kinds never are.
+   *
+   * @throws TypeError where `other` is no `CartesianOp`.
+   * @example
+   * ```ts
+   * import { CartesianOp } from 'symcrys';
+   *
+   * new CartesianOp([[-1]]).equals(new CartesianOp([[-1]])); // => true
+   * new CartesianOp([[-1]]).equals(new CartesianOp([[-1]], { timeReversal: false })); // => false
+   * ```
+   */
+  equals(other: CartesianOp): boolean {
+    const o = instance(other, CartesianOp, 'other', 'CartesianOp.equals');
+    return call(() => native.cartesian_op_equals(partsOf(this), partsOf(o)));
+  }
+}
+
+/** The description of the parts the crate gave (`CartesianDescriptionParts`), frozen. */
+function descriptionOf(parts: unknown): CartesianOperationDescription {
+  const p = parts as CartesianDescriptionParts;
+  return frozen({
+    kind: p.kind as OperationKind,
+    n: p.n,
+    axis: p.axis === undefined ? undefined : numbers(p.axis),
+    sense: p.sense as Sense | undefined,
+    hasTimeReversal: p.hasTimeReversal,
+  });
+}
+
+/**
+ * A Cartesian operation described as ITA names it: its kind, n of n or n̄ (1 for the identity
+ * and the inversion, 2 for a reflection), the axis of a rotation or rotoinversion or the normal
+ * of a reflection as a Cartesian unit vector (`undefined` for the identity, the inversion and a
+ * rotation of the plane), the sense for n ≥ 3, and whether it is combined with time reversal.
+ *
+ * @see {@link https://docs.rs/symcrys/latest/symcrys/struct.CartesianOperationDescription.html |
+ * CartesianOperationDescription} of the crate.
+ * @example
+ * ```ts
+ * import { CartesianOp } from 'symcrys';
+ * import type { CartesianOperationDescription } from 'symcrys';
+ *
+ * // The reflection across the plane normal to y.
+ * const d: CartesianOperationDescription = new CartesianOp([[1, 0, 0], [0, -1, 0], [0, 0, 1]]).describe();
+ * d; // => { kind: 'Reflection', n: 2, axis: [0, 1, 0], sense: undefined, hasTimeReversal: false }
+ * ```
+ */
+export interface CartesianOperationDescription {
+  /** The kind. */
+  readonly kind: OperationKind;
+  /** The n of n or n̄: 1 for the identity and the inversion, 2 for a reflection. */
+  readonly n: number;
+  /** The axis of a rotation or rotoinversion, the normal of a reflection, as a unit vector;
+   * `undefined` for the identity, the inversion and a rotation of the plane. */
+  readonly axis: readonly number[] | undefined;
+  /** The sense for n ≥ 3, about the axis, or in the plane. */
+  readonly sense: Sense | undefined;
+  /** Whether the operation is combined with time reversal. */
+  readonly hasTimeReversal: boolean;
+}
+
+/**
+ * An orthogonal matrix of one, two or three dimensions, proper or improper, checked once when
+ * it is made: the change of a right-handed orthonormal frame, for instance to the frame of a
+ * surface, whose rows are the new axes in the old frame. It holds the crate's value in the
+ * WebAssembly module, which the garbage collector releases.
+ *
+ * @see {@link https://docs.rs/symcrys/latest/symcrys/struct.OrthogonalMatrix.html |
+ * OrthogonalMatrix} of the crate.
+ * @example
+ * ```ts
+ * import { OrthogonalMatrix } from 'symcrys';
+ *
+ * // The quarter turn about z.
+ * const turn = new OrthogonalMatrix([[0, -1, 0], [1, 0, 0], [0, 0, 1]]);
+ * turn.isProper(); // => true
+ * ```
+ */
+export class OrthogonalMatrix {
+  readonly #held: HeldOrthogonalMatrix;
+
+  /**
+   * The matrix, if it is orthogonal within the tolerance, per entry of MᵀM − 1.
+   *
+   * @throws TypeError where an entry or the tolerance is no number; a `RangeError` for a matrix
+   * that is not square of 1, 2 or 3 rows; a {@link SymcrysError} of the kind `NotFinite` for an
+   * entry that is not finite, `InvalidTolerance` for a tolerance that cannot hold,
+   * `NotOrthogonal` for a matrix that is not orthogonal within it.
+   * @example
+   * ```ts
+   * import { OrthogonalMatrix } from 'symcrys';
+   *
+   * // A rotation by 60° about z, written to six decimals.
+   * new OrthogonalMatrix([[0.5, -0.866025, 0], [0.866025, 0.5, 0], [0, 0, 1]], { tolerance: 1e-5 }).isProper(); // => true
+   * ```
+   */
+  constructor(matrix: readonly (readonly number[])[], options?: { readonly tolerance?: number });
+  constructor(...args: unknown[]) {
+    this.#held =
+      args[0] === GIVEN
+        ? (args[1] as HeldOrthogonalMatrix)
+        : call(() =>
+            native.orthogonal_matrix_new(
+              args[0],
+              optionsOf(args[1] as { tolerance?: unknown } | undefined, 'OrthogonalMatrix').tolerance,
+              false,
+            ),
+          );
+    Object.freeze(this);
+  }
+
+  /**
+   * Reads the JSON form that {@link OrthogonalMatrix.toJSON} writes, `{ matrix, tolerance? }`,
+   * the data the matrix was made from, and checks it again, as the constructor does.
+   *
+   * @throws TypeError where `json` is no object of the matrix and the tolerance; the errors of
+   * the constructor.
+   * @example
+   * ```ts
+   * import { OrthogonalMatrix } from 'symcrys';
+   *
+   * const m = new OrthogonalMatrix([[0, 1], [1, 0]]);
+   * OrthogonalMatrix.fromJSON(JSON.parse(JSON.stringify(m))).equals(m); // => true
+   * ```
+   */
+  static fromJSON(json: unknown): OrthogonalMatrix {
+    const fields = jsonObject(json, 'OrthogonalMatrix', '{ matrix, tolerance? }', 'OrthogonalMatrix.fromJSON');
+    return given(
+      OrthogonalMatrix,
+      call(() => native.orthogonal_matrix_new(fields['matrix'], fields['tolerance'], true)),
+    );
+  }
+
+  /**
+   * The matrix, its rows.
+   *
+   * @example
+   * ```ts
+   * import { OrthogonalMatrix } from 'symcrys';
+   *
+   * new OrthogonalMatrix([[0, 1], [1, 0]]).matrix(); // => [[0, 1], [1, 0]]
+   * ```
+   */
+  matrix(): readonly (readonly number[])[] {
+    return rows(this.#held.matrix());
+  }
+
+  /**
+   * Whether the determinant is +1, a rotation, not −1.
+   *
+   * @example
+   * ```ts
+   * import { OrthogonalMatrix } from 'symcrys';
+   *
+   * new OrthogonalMatrix([[0, 1], [1, 0]]).isProper(); // => false
+   * ```
+   */
+  isProper(): boolean {
+    return this.#held.is_proper();
+  }
+
+  /**
+   * The JSON form: the matrix and the tolerance it was checked with, where one was given, which
+   * {@link OrthogonalMatrix.fromJSON} reads.
+   *
+   * @example
+   * ```ts
+   * import { OrthogonalMatrix } from 'symcrys';
+   *
+   * JSON.stringify(new OrthogonalMatrix([[-1]])); // => '{"matrix":[[-1]]}'
+   * JSON.stringify(new OrthogonalMatrix([[-1]], { tolerance: 1e-6 })); // => '{"matrix":[[-1]],"tolerance":0.000001}'
+   * ```
+   */
+  toJSON(): { matrix: readonly (readonly number[])[]; tolerance?: number } {
+    const tolerance = this.#held.tolerance();
+    return tolerance === undefined ? { matrix: this.matrix() } : { matrix: this.matrix(), tolerance };
+  }
+
+  /**
+   * Whether the two are the same matrix; matrices of different dimensions never are.
+   *
+   * @throws TypeError where `other` is no `OrthogonalMatrix`.
+   * @example
+   * ```ts
+   * import { OrthogonalMatrix } from 'symcrys';
+   *
+   * new OrthogonalMatrix([[1, 0], [0, 1]]).equals(new OrthogonalMatrix([[1, 0], [0, 1]])); // => true
+   * new OrthogonalMatrix([[1]]).equals(new OrthogonalMatrix([[-1]])); // => false
+   * ```
+   */
+  equals(other: OrthogonalMatrix): boolean {
+    const o = instance(other, OrthogonalMatrix, 'other', 'OrthogonalMatrix.equals');
+    return this.#held.equals(o.#held);
+  }
+}
+
+/**
+ * The Cartesian operations of a caller as a group, of one, two or three dimensions, magnetic where
+ * they carry time reversal: checked for orthogonality, closed within the tolerance and made exact
+ * once when it is made, then asked for its point group, the site symmetry and the orbit of a
+ * Cartesian direction and the descriptions of its operations. It holds the crate's group in the
+ * WebAssembly module, which the garbage collector releases; the group of a setting
+ * ({@link Setting.cartesianGroup}) is static data of the crate. It has no equality, as the crate
+ * has none.
+ *
+ * @see {@link https://docs.rs/symcrys/latest/symcrys/struct.CartesianGroup.html | CartesianGroup}
+ * of the crate.
+ * @example
+ * ```ts
+ * import { CartesianGroup, CartesianOp } from 'symcrys';
+ *
+ * // A fourfold rotation and a reflection across the line at 30° from x generate 4mm.
+ * const c = Math.cos(Math.PI / 3);
+ * const s = Math.sin(Math.PI / 3);
+ * const group = new CartesianGroup([
+ *   new CartesianOp([[0, -1], [1, 0]]),
+ *   new CartesianOp([[c, s], [s, -c]]),
+ * ]);
+ * group.exactOperations().length; // => 8
+ * group.pointGroup()?.key().toString(); // => '4mm'
+ * ```
+ */
+export class CartesianGroup {
+  readonly #held: HeldCartesianGroup;
+
+  /**
+   * The group the operations generate, two matrices equal where no entry differs by the
+   * tolerance or more, made exact: the identity first, then the operations of the list that are
+   * new, then products in the order they are found; where the list is the whole group already,
+   * each operation once, it keeps its order. The operations are of one dimension, all without or
+   * all with time reversal. The list gives the dimension, so that an empty list is refused: the
+   * group 1, whose generators are none, is made of the identity, `new CartesianOp([[1, 0], [0, 1]])`
+   * in the plane, or of the Cartesian operations of its setting,
+   * `PlanePointGroup.of('1').defaultSetting().cartesianOperations()`.
+   *
+   * @throws TypeError where the operations are no array of `CartesianOp`s, mix operations without
+   * and with time reversal, or the tolerance is no number; a `RangeError` for an empty list,
+   * which gives no dimension, or operations of different dimensions; a {@link SymcrysError} of
+   * the kind `InvalidTolerance` for a tolerance that cannot hold, `NotOrthogonal` for a matrix
+   * that is not orthogonal within it, `RotationOrder` for an operation of an order no
+   * crystallographic or icosahedral group has, `OrderExceeded` beyond 240 elements,
+   * `NoGroupWithin` where the closure does not settle into a group near the operations.
+   * @example
+   * ```ts
+   * import { CartesianGroup, CartesianOp } from 'symcrys';
+   *
+   * // The twofold rotation about z and the inversion, written to six decimals: 2/m.
+   * const group = new CartesianGroup(
+   *   [new CartesianOp([[-1, 0, 0], [0, -1, 0], [0, 0, 1]]), new CartesianOp([[-1, 0, 0], [0, -1, 0], [0, 0, -1]])],
+   *   { tolerance: 1e-6 },
+   * );
+   * group.exactOperations().length; // => 4
+   * ```
+   */
+  constructor(operations: readonly CartesianOp[], options?: { readonly tolerance?: number });
+  constructor(...args: unknown[]) {
+    if (args[0] === GIVEN) {
+      this.#held = args[1] as HeldCartesianGroup;
+    } else {
+      const ops = operationsArgument(args[0], 'the operations', 'CartesianGroup');
+      const { tolerance } = optionsOf(args[1] as { tolerance?: unknown } | undefined, 'CartesianGroup');
+      this.#held = call(() => native.cartesian_group_new(ops, tolerance, false));
+    }
+    Object.freeze(this);
+  }
+
+  /**
+   * Reads the JSON form that {@link CartesianGroup.toJSON} writes, `{ operations, tolerance? }`,
+   * the data the group was made from, and makes the group again, as the constructor does.
+   *
+   * @throws TypeError where `json` is no object of the operations and the tolerance; the errors
+   * of {@link CartesianOp.fromJSON} and of the constructor.
+   * @example
+   * ```ts
+   * import { CartesianGroup, CrystalClass } from 'symcrys';
+   *
+   * const group = CrystalClass.of('6mm').defaultSetting().cartesianGroup();
+   * CartesianGroup.fromJSON(JSON.parse(JSON.stringify(group))).pointGroup()?.key().toString(); // => '6mm'
+   * ```
+   */
+  static fromJSON(json: unknown): CartesianGroup {
+    const operation = 'CartesianGroup.fromJSON';
+    return within(operation, () => {
+      const fields = jsonObject(json, 'CartesianGroup', '{ operations, tolerance? }', operation);
+      const listed = fields['operations'];
+      if (!Array.isArray(listed)) {
+        throw new TypeError(`${operation}: operations must be an array, not ${describe(listed)}`);
+      }
+      const ops = listed.map((op: unknown) => partsOf(CartesianOp.fromJSON(op)));
+      return given(
+        CartesianGroup,
+        call(() => native.cartesian_group_new(ops, fields['tolerance'], true)),
+      );
+    });
+  }
+
+  /**
+   * The operations as the caller gave them.
+   *
+   * @example
+   * ```ts
+   * import { CartesianGroup, CartesianOp } from 'symcrys';
+   *
+   * new CartesianGroup([new CartesianOp([[-1]])]).operations().map((op) => op.matrix()); // => [[[-1]]]
+   * ```
+   */
+  operations(): CartesianOp[] {
+    return cartesianOperationsOf(this.#held.operations());
+  }
+
+  /**
+   * The elements of the group made exact: in the order of the caller's list where it is the
+   * whole group, each operation once, otherwise in the order of the closure.
+   *
+   * @example
+   * ```ts
+   * import { CartesianGroup, CartesianOp } from 'symcrys';
+   *
+   * // The reflection of the line, written with an error of 10⁻⁹, made exact.
+   * new CartesianGroup([new CartesianOp([[-1 + 1e-9]])]).exactOperations().map((op) => op.matrix()); // => [[[1]], [[-1]]]
+   * ```
+   */
+  exactOperations(): CartesianOp[] {
+    return cartesianOperationsOf(this.#held.exact_operations());
+  }
+
+  /**
+   * The largest difference of an entry of an operation of the caller from its counterpart in
+   * the group made exact.
+   *
+   * @example
+   * ```ts
+   * import { CartesianGroup, CartesianOp } from 'symcrys';
+   *
+   * new CartesianGroup([new CartesianOp([[-1 + 1e-9]])]).deviation() < 2e-9; // => true
+   * ```
+   */
+  deviation(): number {
+    return this.#held.deviation();
+  }
+
+  /**
+   * The largest distance by which an operation of the caller moves a unit vector from where its
+   * counterpart in the group made exact moves it (the operator norm of the difference), the
+   * least tolerance of directions the group accepts.
+   *
+   * @example
+   * ```ts
+   * import { CrystalClass } from 'symcrys';
+   *
+   * CrystalClass.of('m-3m').defaultSetting().cartesianGroup().operatorDeviation(); // => 0
+   * ```
+   */
+  operatorDeviation(): number {
+    return this.#held.operator_deviation();
+  }
+
+  /**
+   * Each operation of the caller, in its order, described by its counterpart in the group made
+   * exact, as {@link CartesianOp.describe} describes it: its kind, order and axis are those of
+   * the exact element, whatever the tolerance of the group.
+   *
+   * @throws a {@link SymcrysError} of the kind `NotCrystallographic` for an operation whose exact
+   * counterpart is no crystallographic point operation (a fivefold rotation).
+   * @example
+   * ```ts
+   * import { PlanePointGroup } from 'symcrys';
+   *
+   * PlanePointGroup.of('3').defaultSetting().cartesianGroup().describeOperations().map((d) => [d.n, d.sense]); // => [[1, undefined], [3, 'Plus'], [3, 'Minus']]
+   * ```
+   */
+  describeOperations(): CartesianOperationDescription[] {
+    return (call(() => this.#held.describe_operations()) as readonly unknown[]).map(descriptionOf);
+  }
+
+  /**
+   * Whether the group holds the inversion, of the space or of the plane, without time reversal.
+   *
+   * @example
+   * ```ts
+   * import { CrystalClass } from 'symcrys';
+   *
+   * CrystalClass.of('m-3m').defaultSetting().cartesianGroup().isCentrosymmetric(); // => true
+   * ```
+   */
+  isCentrosymmetric(): boolean {
+    return this.#held.is_centrosymmetric();
+  }
+
+  /**
+   * Whether the group leaves a direction fixed, so that it allows a polar vector (ITA 2016
+   * § 3.2.2.1.3, p. 738).
+   *
+   * @example
+   * ```ts
+   * import { CrystalClass } from 'symcrys';
+   *
+   * CrystalClass.of('6mm').defaultSetting().cartesianGroup().isPolar(); // => true
+   * ```
+   */
+  isPolar(): boolean {
+    return this.#held.is_polar();
+  }
+
+  /**
+   * Whether every operation of the group is proper, a rotation, so that its crystals can occur in
+   * two enantiomorphic forms (ITA 2016 § 3.2.2.1.3, p. 738).
+   *
+   * @example
+   * ```ts
+   * import { CrystalClass } from 'symcrys';
+   *
+   * CrystalClass.of('432').defaultSetting().cartesianGroup().isEnantiomorphic(); // => true
+   * ```
+   */
+  isEnantiomorphic(): boolean {
+    return this.#held.is_enantiomorphic();
+  }
+
+  /**
+   * The point group of the catalogue the operations generate: a crystal class, a plane point
+   * group or a point group of the line, with its setting where the operations lie in the
+   * Cartesian frame of the crate, the orientation that turns the default setting onto them and
+   * the correspondence of the caller's operations; `undefined` for a finite group that is not
+   * crystallographic (a fivefold rotation).
+   *
+   * @throws TypeError for a group of space with time reversal, whose magnetic point groups the
+   * package does not bind yet; a `RangeError` for a group of the line or the plane with time
+   * reversal, which no family of magnetic groups holds.
+   * @example
+   * ```ts
+   * import { CartesianGroup, CrystalClass } from 'symcrys';
+   *
+   * // The Cartesian operations of m-3m as a caller's list.
+   * const ops = CrystalClass.of('m-3m').defaultSetting().cartesianOperations();
+   * const found = new CartesianGroup(ops).pointGroup();
+   * found?.key().toString(); // => 'm-3m'
+   * found?.setting()?.isDefault(); // => true
+   * ```
+   */
+  pointGroup(): CartesianIdentified<LinePointGroup> | CartesianIdentified<PlanePointGroup> | CartesianIdentified<CrystalClass> | undefined {
+    const parts = call(() => this.#held.point_group());
+    return parts === undefined
+      ? undefined
+      : (cartesianIdentifiedOf(parts) as
+          | CartesianIdentified<LinePointGroup>
+          | CartesianIdentified<PlanePointGroup>
+          | CartesianIdentified<CrystalClass>);
+  }
+
+  /**
+   * The site symmetry of a Cartesian direction (any non-zero vector, a face normal): of the
+   * symmetry elements of the group made exact whose distance to the unit vector is below the
+   * tolerance, the one fixed by the most elements, the direction set onto it. Time reversal does
+   * not move a direction.
+   *
+   * @throws TypeError where the direction is no array of numbers or the tolerance no number; a
+   * `RangeError` for a direction of another dimension; a {@link SymcrysError} of the kind
+   * `ZeroVector` for the zero vector, `NotFinite` for a component that is not finite,
+   * `InvalidTolerance` for a tolerance that cannot hold, `ToleranceBelowDeviation` for a
+   * tolerance below the deviation of the caller's operations.
+   * @example
+   * ```ts
+   * import { CrystalClass } from 'symcrys';
+   *
+   * // 10⁻⁶ from the twofold axis along z of mmm.
+   * const site = CrystalClass.of('mmm').defaultSetting().cartesianGroup().siteSymmetry([1e-6, 0, 1]);
+   * [site.operations.length, site.multiplicity, site.site]; // => [4, 2, [0, 0, 1]]
+   * ```
+   */
+  siteSymmetry(
+    direction: readonly number[],
+    options?: { readonly tolerance?: number },
+  ): SiteSymmetry<readonly number[], CartesianOp> {
+    const { tolerance } = optionsOf(options, 'CartesianGroup.siteSymmetry');
+    return cartesianSiteSymmetryOf(call(() => this.#held.site_symmetry(direction, tolerance)));
+  }
+
+  /**
+   * The orbit of a Cartesian direction: one entry per image, the given direction, set onto its
+   * symmetry element within the tolerance and made a unit vector, first, each with the operations
+   * of the group made exact that map it onto the entry.
+   *
+   * @throws The errors of {@link CartesianGroup.siteSymmetry}.
+   * @example
+   * ```ts
+   * import { CrystalClass } from 'symcrys';
+   *
+   * // The six directions of the cube faces of m-3m.
+   * CrystalClass.of('m-3m').defaultSetting().cartesianGroup().orbit([0, 0, 2]).map((e) => e.image); // => [[0, 0, 1], [0, 0, -1], [1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0]]
+   * ```
+   */
+  orbit(direction: readonly number[], options?: { readonly tolerance?: number }): OrbitEntry<readonly number[]>[] {
+    const { tolerance } = optionsOf(options, 'CartesianGroup.orbit');
+    return orbitOf('float', call(() => this.#held.orbit(direction, tolerance))) as OrbitEntry<readonly number[]>[];
+  }
+
+  /**
+   * The JSON form: the operations as the caller gave them, and the tolerance the group was made
+   * with, where one was given, which {@link CartesianGroup.fromJSON} reads.
+   *
+   * @example
+   * ```ts
+   * import { CartesianGroup, CartesianOp } from 'symcrys';
+   *
+   * JSON.stringify(new CartesianGroup([new CartesianOp([[-1]])], { tolerance: 0.001 })); // => '{"operations":[{"matrix":[[-1]]}],"tolerance":0.001}'
+   * ```
+   */
+  toJSON(): { operations: readonly CartesianOp[]; tolerance?: number } {
+    const tolerance = this.#held.tolerance();
+    return tolerance === undefined
+      ? { operations: this.operations() }
+      : { operations: this.operations(), tolerance };
+  }
+}
+
+/** The Cartesian group the native module holds (`HeldCartesianGroup`), the result of a call of
+ * the crate, taken as `unknown`, so that the declarations name no type of the native module. */
+export function cartesianGroupOf(held: unknown): CartesianGroup {
+  return given(CartesianGroup, held as HeldCartesianGroup);
+}
+
+/** The point group identified of the parts the crate gave (`CartesianIdentifiedParts`). */
+export function cartesianIdentifiedOf(value: unknown): CartesianIdentified<PointGroupKey> {
+  const parts = value as CartesianIdentifiedParts;
+  const key = keyOf(parts.family as Family, parts.key) as PointGroupKey;
+  return given(
+    CartesianIdentified,
+    key,
+    parts.setting === undefined ? undefined : settingOf(key, parts.setting),
+    rows(parts.orientation),
+    numbers(parts.correspondence),
+  ) as CartesianIdentified<PointGroupKey>;
+}
+
+/**
+ * A point group of the catalogue identified from Cartesian operations: its key, the setting whose
+ * operations the operations equal in the Cartesian frame of the crate, the orientation that
+ * turns the default setting onto them, and the correspondence of the operations. `K` is the type
+ * of the key. A result that holds the data the crate gave.
+ *
+ * @see {@link https://docs.rs/symcrys/latest/symcrys/struct.CartesianIdentified.html |
+ * CartesianIdentified} of the crate.
+ * @example
+ * ```ts
+ * import { CrystalClass } from 'symcrys';
+ *
+ * // The direction [111] of m-3m has the site symmetry 3m (ITA 2016 Table 3.2.3.2, p. 769).
+ * const site = CrystalClass.of('m-3m').defaultSetting().cartesianGroup().siteSymmetry([1, 1, 1]);
+ * site.pointGroup()?.key().toString(); // => '3m'
+ * ```
+ */
+export class CartesianIdentified<K extends PointGroupKey> {
+  readonly #key: K;
+  readonly #setting: Setting<K> | undefined;
+  readonly #orientation: readonly (readonly number[])[];
+  readonly #correspondence: readonly number[];
+
+  private constructor(
+    token: typeof GIVEN,
+    key: K,
+    setting: Setting<K> | undefined,
+    orientation: readonly (readonly number[])[],
+    correspondence: readonly number[],
+  ) {
+    if (token !== GIVEN) {
+      throw new TypeError('CartesianIdentified: a group is identified by the crate, as pointGroup() of a CartesianGroup');
+    }
+    this.#key = key;
+    this.#setting = setting;
+    this.#orientation = orientation;
+    this.#correspondence = correspondence;
+    Object.freeze(this);
+  }
+
+  /**
+   * Reads the JSON form that {@link CartesianIdentified.toJSON} writes, `{ key, setting?,
+   * orientation, correspondence }`, in the family `type`: the key and the setting as their JSON
+   * forms, the orientation as its rows.
+   *
+   * @throws TypeError where `type` is no class of keys of point groups or `json` no object of the
+   * fields of their types; a `RangeError` for an orientation that is not square of the dimension
+   * of the family or has an entry that is not finite, a setting of another key, a correspondence
+   * that is no list of operations of the default setting; a {@link SymcrysError} of the kind
+   * `Overflow` for an index beyond 2⁵³ − 1; the errors of the `fromJSON` of the key and of
+   * {@link Setting.fromJSON}.
+   * @example
+   * ```ts
+   * import { CartesianIdentified, CrystalClass } from 'symcrys';
+   *
+   * const found = CrystalClass.of('4mm').defaultSetting().cartesianGroup().pointGroup();
+   * CartesianIdentified.fromJSON(CrystalClass, JSON.parse(JSON.stringify(found))).equals(found!); // => true
+   * ```
+   */
+  static fromJSON<K extends PointGroupKey>(type: { readonly prototype: K }, json: unknown): CartesianIdentified<K> {
+    const operation = 'CartesianIdentified.fromJSON';
+    return within(operation, () => {
+      const family = familyOfType(type, 'the class of keys', operation);
+      if (!POINT_FAMILIES.includes(family)) {
+        throw new TypeError(`${operation}: the class of keys is one of point groups, not ${family}`);
+      }
+      const fields = jsonObject(
+        json,
+        'CartesianIdentified',
+        '{ key, setting?, orientation, correspondence }',
+        operation,
+      );
+      const { key, setting } = keyAndSetting<K>(type, family, fields, operation);
+      const dimension = DIMENSIONS[family];
+      const orientation = fields['orientation'];
+      if (
+        !Array.isArray(orientation) ||
+        !orientation.every((row: unknown) => Array.isArray(row) && row.every((x: unknown) => typeof x === 'number'))
+      ) {
+        throw new TypeError(`${operation}: orientation must be an array of rows of numbers, not ${describe(orientation)}`);
+      }
+      if (orientation.length !== dimension || orientation.some((row: readonly number[]) => row.length !== dimension)) {
+        throw new RangeError(
+          `${operation}: the orientation is a square matrix of the dimension ${dimension} of the family`,
+        );
+      }
+      if (!orientation.every((row: readonly number[]) => row.every((x) => Number.isFinite(x)))) {
+        throw new RangeError(`${operation}: an entry of the orientation is not finite`);
+      }
+      const correspondence = indicesOf(fields['correspondence'], 'correspondence', operation);
+      const order = key.order();
+      if (correspondence.length === 0 || correspondence.some((i) => i >= order)) {
+        throw new RangeError(
+          `${operation}: the correspondence holds, for each operation identified, the index of an ` +
+            `operation of the default setting of ${String(key)}, from 0 to ${order - 1}`,
+        );
+      }
+      return given(CartesianIdentified, key, setting, rows(orientation), correspondence) as CartesianIdentified<K>;
+    });
+  }
+
+  /**
+   * The point group of the catalogue.
+   *
+   * @example
+   * ```ts
+   * import { LinePointGroup } from 'symcrys';
+   *
+   * LinePointGroup.of('m').defaultSetting().cartesianGroup().pointGroup()?.key().toString(); // => 'm'
+   * ```
+   */
+  key(): K {
+    return this.#key;
+  }
+
+  /**
+   * The setting whose operations the operations identified equal in the Cartesian frame of the
+   * crate; `undefined` for the group in another orientation.
+   *
+   * @example
+   * ```ts
+   * import { CartesianGroup, CartesianOp } from 'symcrys';
+   *
+   * // The reflection across the line at 30° from x: m, in no orientation of a setting.
+   * const c = Math.cos(Math.PI / 3);
+   * const s = Math.sin(Math.PI / 3);
+   * new CartesianGroup([new CartesianOp([[c, s], [s, -c]])]).pointGroup()?.setting(); // => undefined
+   * ```
+   */
+  setting(): Setting<K> | undefined {
+    return this.#setting;
+  }
+
+  /**
+   * An orthogonal matrix R, of determinant 1, that turns the default setting onto the caller's
+   * frame: each operation of the group made exact is R·C·Rᵀ for an operation C of the default
+   * setting's Cartesian operations; unique only up to an element of the normaliser of the group.
+   *
+   * @example
+   * ```ts
+   * import { CrystalClass } from 'symcrys';
+   *
+   * CrystalClass.of('2/m').defaultSetting().cartesianGroup().pointGroup()?.orientation(); // => [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
+   * ```
+   */
+  orientation(): readonly (readonly number[])[] {
+    return this.#orientation;
+  }
+
+  /**
+   * For each operation of the caller, in its order, the 0-based index of the operation of the
+   * default setting that the orientation turns onto it.
+   *
+   * @example
+   * ```ts
+   * import { CrystalClass } from 'symcrys';
+   *
+   * CrystalClass.of('2/m').defaultSetting().cartesianGroup().pointGroup()?.correspondence(); // => [0, 1, 2, 3]
+   * ```
+   */
+  correspondence(): readonly number[] {
+    return this.#correspondence;
+  }
+
+  /**
+   * The JSON form: the key and the setting as their JSON forms, the orientation and the
+   * correspondence, which {@link CartesianIdentified.fromJSON} reads in the family of the key.
+   *
+   * @example
+   * ```ts
+   * import { LinePointGroup } from 'symcrys';
+   *
+   * JSON.stringify(LinePointGroup.of('m').defaultSetting().cartesianGroup().pointGroup()); // => '{"key":"m","setting":"m","orientation":[[1]],"correspondence":[0,1]}'
+   * ```
+   */
+  toJSON(): {
+    key: K;
+    setting?: Setting<K>;
+    orientation: readonly (readonly number[])[];
+    correspondence: readonly number[];
+  } {
+    return {
+      key: this.#key,
+      ...(this.#setting === undefined ? {} : { setting: this.#setting }),
+      orientation: this.#orientation,
+      correspondence: this.#correspondence,
+    };
+  }
+
+  /**
+   * Whether the two are the same identification, field by field; groups of different families
+   * never are.
+   *
+   * @throws TypeError where `other` is no `CartesianIdentified`.
+   * @example
+   * ```ts
+   * import { CrystalClass } from 'symcrys';
+   *
+   * const a = CrystalClass.of('m-3m').defaultSetting().cartesianGroup().pointGroup();
+   * const b = CrystalClass.of('432').defaultSetting().cartesianGroup().pointGroup();
+   * a?.equals(a); // => true
+   * a?.equals(b!); // => false
+   * ```
+   */
+  equals(other: CartesianIdentified<PointGroupKey>): boolean {
+    const o = instance(other, CartesianIdentified, 'other', 'CartesianIdentified.equals') as CartesianIdentified<PointGroupKey>;
+    const sameSetting =
+      this.#setting === undefined
+        ? o.#setting === undefined
+        : o.#setting !== undefined && this.#setting.equals(o.#setting);
+    return (
+      familyOf(o.#key) === familyOf(this.#key) &&
+      o.#key === this.#key &&
+      sameSetting &&
+      sameNumbers(this.#orientation, o.#orientation) &&
+      sameNumbers(this.#correspondence, o.#correspondence)
+    );
+  }
+}
+
+/** The key and the setting of the JSON form of an identification in the family of `type`, which
+ * `operation` reads: a `RangeError` for a setting of another key. */
+export function keyAndSetting<K extends PointGroupKey | AffineGroupKey>(
+  type: { readonly prototype: K },
+  family: Family,
+  fields: Record<string, unknown>,
+  operation: string,
+): { key: K; setting: Setting<K> | undefined } {
+  for (const name of ['key', 'setting']) {
+    const value = fields[name];
+    if (typeof value !== 'string' && (name === 'key' || value !== undefined)) {
+      throw new TypeError(`${operation}: ${name} must be a string, not ${describe(value)}`);
+    }
+  }
+  const key = keyOf(family, call(() => native.key_from_json(family, fields['key']))) as K;
+  const setting = fields['setting'] === undefined ? undefined : Setting.fromJSON(type, fields['setting']);
+  if (setting !== undefined && setting.key() !== key) {
+    throw new RangeError(
+      `${operation}: the setting ${String(setting)} is one of ${String(setting.key())}, not of the key ${String(key)}`,
+    );
+  }
+  return { key, setting };
+}

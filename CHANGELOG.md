@@ -96,6 +96,20 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     (`WyckoffDistance`), per coordinate or in the metric of a basis; the symmetry elements of
     every family and those that meet a box (`SymmetryElement`), and the asymmetric units
     (`AsymmetricUnit`).
+  - The groups of a caller: `CartesianOp`, an operation as a Cartesian matrix with its time
+    reversal, described as ITA names it; `CartesianGroup`, the operations of a caller closed and
+    made exact within a tolerance, with its point group (a crystal class, a plane point group or
+    a point group of the line) identified with its orientation (`CartesianIdentified`), the site
+    symmetry and the orbit of a Cartesian direction, the point
+    group of that site, and its polarity, centrosymmetry and enantiomorphism; `OrthogonalMatrix`,
+    checked once; `AffineGroup`, exact operations with translations closed modulo the lattice,
+    with its point group and its plane or line group identified with the change of coordinates
+    (`AffineIdentified`), the site symmetry and the orbit of points and the descriptions of its
+    operations; `PointGroupMap`, the map of a group with translations onto its point group, which
+    answers the questions of directions and faces; and the Cartesian operations, the Cartesian
+    group and the point-group map of a setting. A group, an orthogonal matrix and a map are made
+    and checked once and held in the WebAssembly module, released by the garbage collector; their
+    JSON forms write the data they were made from.
 
   Each value is immutable and has a JSON form that reads back as the value; every function has
   an example that runs.

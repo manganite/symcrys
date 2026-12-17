@@ -12,9 +12,9 @@ use symcrys::crystal_classes::CrystalClass;
 use symcrys::line_point_groups::LinePointGroup;
 use symcrys::plane_point_groups::PlanePointGroup;
 use symcrys::{
-    CrystalForm, Dimension, DirectionElements, FormTypes, Hkl, Identified, NonMagnetic,
-    OperationDescription, OperationKind, OrbitEntry, PointGroupKey, Rational, Sense, Site,
-    SiteSymmetry, SymOp, SymmetryPosition, Uvw, Vector,
+    AffineGroupKey, AffineIdentified, CrystalForm, Dimension, DirectionElements, FormTypes, Hkl,
+    Identified, NonMagnetic, OperationDescription, OperationKind, OrbitEntry, PointGroupKey,
+    Rational, Sense, Site, SiteSymmetry, SymOp, SymmetryPosition, Uvw, Vector,
 };
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
@@ -593,7 +593,7 @@ pub(crate) fn entries<X: Value>(
 }
 
 /// Whether the site a caller passes is a face (`hkl`) or a lattice direction (`uvw`).
-fn is_face(kind: &JsValue, operation: &'static str) -> Result<bool, Refusal> {
+pub(crate) fn is_face(kind: &JsValue, operation: &'static str) -> Result<bool, Refusal> {
     match text(kind, "the kind of the site", operation)?.as_str() {
         "uvw" => Ok(false),
         "hkl" => Ok(true),
@@ -684,7 +684,7 @@ pub fn setting_orbit(
 
 /// [`Identified`] at the boundary (`IdentifiedParts`).
 #[derive(Serialize)]
-struct IdentifiedParts {
+pub(crate) struct IdentifiedParts {
     family: &'static str,
     key: String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -695,8 +695,27 @@ struct IdentifiedParts {
 
 impl IdentifiedParts {
     /// The parts of `identified`, of a key of `family`, a result of `operation`.
-    fn of<K: PointGroupKey + std::fmt::Display, const N: usize>(
+    pub(crate) fn of<K: PointGroupKey + std::fmt::Display, const N: usize>(
         identified: &Identified<K, N>,
+        family: &'static str,
+        operation: &'static str,
+    ) -> Result<Self, Refusal> {
+        Ok(Self {
+            family,
+            key: identified.key().to_string(),
+            setting: identified
+                .setting()
+                .map(|s| count_result(s.index(), operation))
+                .transpose()?,
+            change: ChangeParts::of(identified.change(), operation)?,
+            correspondence: indices_result(identified.correspondence(), operation)?,
+        })
+    }
+
+    /// The parts of a group with translations identified, of a key of `family`, a result of
+    /// `operation`: the same fields as those of a point group.
+    pub(crate) fn of_affine<K: AffineGroupKey + std::fmt::Display, const N: usize>(
+        identified: &AffineIdentified<K, N>,
         family: &'static str,
         operation: &'static str,
     ) -> Result<Self, Refusal> {

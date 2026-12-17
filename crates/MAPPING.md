@@ -563,7 +563,7 @@ the note of each row names the families, found by compiling every method for eve
 | `SiteSymmetry::translations` | `translations: list[IntArray]` | `readonly translations: number[][]` |  |
 | `SiteSymmetry::multiplicity` | `multiplicity: int` | `readonly multiplicity: number` |  |
 | `SiteSymmetry::is_general` | `is_general: bool` | `readonly isGeneral: boolean` |  |
-| `SiteSymmetry::point_group` | `point_group(self: SiteSymmetry[Site, PointOp \| AffineOp]) -> Identified[CrystalClass] \| Identified[PlanePointGroup] \| Identified[LinePointGroup]; point_group(self: SiteSymmetry[Site, PointOp[bool]]) -> Identified[MagneticPointGroup]; point_group(self: SiteSymmetry[Site, SymOp[bool \| None, FractionArray \| None]]) -> Identified[CrystalClass] \| Identified[PlanePointGroup] \| Identified[LinePointGroup] \| Identified[MagneticPointGroup]; point_group(self: SiteSymmetry[FloatArray, CartesianOp]) -> CartesianIdentified[LinePointGroup] \| CartesianIdentified[PlanePointGroup] \| CartesianIdentified[CrystalClass] \| CartesianIdentified[MagneticPointGroup] \| None` | `pointGroup(this: SiteSymmetry<Site, PointOp \| AffineOp>): Identified<CrystalClass> \| Identified<PlanePointGroup> \| Identified<LinePointGroup>; pointGroup(this: SiteSymmetry<Site, PointOp<boolean>>): Identified<MagneticPointGroup>; pointGroup(this: SiteSymmetry<Site, PointOp<boolean \| undefined> \| AffineOp<boolean \| undefined>>): Identified<CrystalClass> \| Identified<PlanePointGroup> \| Identified<LinePointGroup> \| Identified<MagneticPointGroup>; pointGroup(this: SiteSymmetry<number[], CartesianOp>): CartesianIdentified<LinePointGroup> \| CartesianIdentified<PlanePointGroup> \| CartesianIdentified<CrystalClass> \| CartesianIdentified<MagneticPointGroup> \| undefined` | Overloads per operation (two impl blocks: `SymOp`, `CartesianOp`); the key type by N and the time reversal (decision 2), and one for a site symmetry whose kind of operation the type does not tell (`SiteSymmetry.fromJSON`). The site of a frieze group has a plane point group. |
+| `SiteSymmetry::point_group` | `point_group(self: SiteSymmetry[Site, PointOp \| AffineOp]) -> Identified[CrystalClass] \| Identified[PlanePointGroup] \| Identified[LinePointGroup]; point_group(self: SiteSymmetry[Site, PointOp[bool]]) -> Identified[MagneticPointGroup]; point_group(self: SiteSymmetry[Site, SymOp[bool \| None, FractionArray \| None]]) -> Identified[CrystalClass] \| Identified[PlanePointGroup] \| Identified[LinePointGroup] \| Identified[MagneticPointGroup]; point_group(self: SiteSymmetry[FloatArray, CartesianOp]) -> CartesianIdentified[LinePointGroup] \| CartesianIdentified[PlanePointGroup] \| CartesianIdentified[CrystalClass] \| CartesianIdentified[MagneticPointGroup] \| None` | `pointGroup(this: SiteSymmetry<Site, PointOp \| AffineOp>): Identified<CrystalClass> \| Identified<PlanePointGroup> \| Identified<LinePointGroup>; pointGroup(this: SiteSymmetry<Site, PointOp<boolean>>): Identified<MagneticPointGroup>; pointGroup(this: SiteSymmetry<Site, PointOp<boolean \| undefined> \| AffineOp<boolean \| undefined>>): Identified<CrystalClass> \| Identified<PlanePointGroup> \| Identified<LinePointGroup> \| Identified<MagneticPointGroup>; pointGroup(this: SiteSymmetry<number[], CartesianOp>): CartesianIdentified<LinePointGroup> \| CartesianIdentified<PlanePointGroup> \| CartesianIdentified<CrystalClass> \| CartesianIdentified<MagneticPointGroup> \| undefined; pointGroup(this: SiteSymmetry<Site, PointOp<boolean \| undefined> \| AffineOp<boolean \| undefined>> \| SiteSymmetry<number[], CartesianOp>): Identified<CrystalClass> \| Identified<PlanePointGroup> \| Identified<LinePointGroup> \| Identified<MagneticPointGroup> \| CartesianIdentified<LinePointGroup> \| CartesianIdentified<PlanePointGroup> \| CartesianIdentified<CrystalClass> \| CartesianIdentified<MagneticPointGroup> \| undefined` | Overloads per operation (two impl blocks: `SymOp`, `CartesianOp`); the key type by N and the time reversal (decision 2), and one for a site symmetry whose kind of operation the type does not tell (`SiteSymmetry.fromJSON`), in TypeScript one for the operations of either impl block, as `SiteSymmetry.fromJSON` reads either (decision 22). The site of a frieze group has a plane point group. Cartesian operations with time reversal, as those of `CartesianGroup::point_group`: of space only, `ValueError` (`RangeError`, decision 17) on the line and in the plane; TypeScript: in space refused with a `TypeError` until the package binds the magnetic point groups, the declared results naming no `CartesianIdentified<MagneticPointGroup>` until then. |
 | `OrbitEntry` | `class OrbitEntry(Generic[X])` | `class OrbitEntry<X>` | Fields only, a class as its image may be a class (rule R). Traits: Eq. |
 | `OrbitEntry::image` | `image: X` | `readonly image: X` |  |
 | `OrbitEntry::operations` | `operations: list[int]` | `readonly operations: number[]` |  |
@@ -760,7 +760,7 @@ the note of each row names the families, found by compiling every method for eve
 | `CartesianGroup::is_centrosymmetric` | `is_centrosymmetric() -> bool` | `isCentrosymmetric(): boolean` |  |
 | `CartesianGroup::is_polar` | `is_polar() -> bool` | `isPolar(): boolean` |  |
 | `CartesianGroup::is_enantiomorphic` | `is_enantiomorphic() -> bool` | `isEnantiomorphic(): boolean` |  |
-| `CartesianGroup::point_group` | `point_group() -> CartesianIdentified[LinePointGroup] \| CartesianIdentified[PlanePointGroup] \| CartesianIdentified[CrystalClass] \| CartesianIdentified[MagneticPointGroup] \| None` | `pointGroup(): CartesianIdentified<LinePointGroup> \| CartesianIdentified<PlanePointGroup> \| CartesianIdentified<CrystalClass> \| CartesianIdentified<MagneticPointGroup> \| undefined` | The key type by N and the time reversal. |
+| `CartesianGroup::point_group` | `point_group() -> CartesianIdentified[LinePointGroup] \| CartesianIdentified[PlanePointGroup] \| CartesianIdentified[CrystalClass] \| CartesianIdentified[MagneticPointGroup] \| None` | `pointGroup(): CartesianIdentified<LinePointGroup> \| CartesianIdentified<PlanePointGroup> \| CartesianIdentified<CrystalClass> \| CartesianIdentified<MagneticPointGroup> \| undefined` | The key type by N and the time reversal. Operations with time reversal identify a magnetic point group, of space only (`CartesianGroup<3, Magnetic>`): on the line and in the plane, of which the crate has no magnetic family, `ValueError` (`RangeError`, decision 17). TypeScript: a group with time reversal in space is refused with a `TypeError` until the package binds the magnetic point groups, and the declared result names no `CartesianIdentified<MagneticPointGroup>` until then. |
 | `CartesianGroup::tensor_form` | `tensor_form(spec: TensorSpec \| MagneticTensorSpec) -> TensorForm` | `tensorForm(spec: TensorSpec \| MagneticTensorSpec): TensorForm` | `TensorSpec` of a group without, `MagneticTensorSpec` of one with time reversal (two impl blocks); the other kind is a `TypeError`. Of space only (`CartesianGroup<3>`), as `Setting::tensor_form`: raises `ValueError` (`RangeError`) for N ≠ 3 (decision 17). |
 | `CartesianGroup::allows_property` | `allows_property(property: TensorProperty \| MagneticTensorProperty) -> bool` | `allowsProperty(property: TensorProperty \| MagneticTensorProperty): boolean` | Of space only, `ValueError` (`RangeError`) for N ≠ 3 (decision 17); the property type by time reversal (two impl blocks); `TypeError` otherwise. |
 | `CartesianGroup::allowed_properties` | `allowed_properties() -> list[TensorProperty] \| list[MagneticTensorProperty]` | `allowedProperties(): TensorProperty[] \| MagneticTensorProperty[]` | Of space only, `ValueError` (`RangeError`) for N ≠ 3 (decision 17); the property type by time reversal (two impl blocks). |
@@ -1121,7 +1121,10 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
    `list[CrystalForm[CrystalFormType]]`, `CrystalForm` generic over its form type). A wrong
    dimension is an error of decision 17. Values of different dimensions are values of different
    types of the crate: they are never equal (`==`, `equals()` false), and an order or an operation
-   between them (`Hkl.compare`, `CoordinateChange.then`) is an error of decision 17.
+   between them (`Hkl.compare`, `CoordinateChange.then`) is an error of decision 17. A group of a
+   caller (`AffineGroup`, `CartesianGroup`) has the dimension of its operations, all of one: an
+   empty list, which the crate makes the group 1, gives none and is refused with a `ValueError`
+   (`RangeError`), the identity alone giving the group 1.
 3. **Methods of `Setting` that some families lack.** One generic `Setting[K]` whose methods are
    typed on their receiver (`self: Setting[AffineGroupKey]`, `this: Setting<AffineGroupKey>`),
    with one overload per family where the result type depends on it; a call for another family
@@ -1209,7 +1212,14 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
     class holds plain values and has `toJSON()` and `fromJSON()`, except the values the crate
     prepares or checks when they are made (`AffineGroup`, `CartesianGroup`, `PointGroupMap`,
     `Tensor`, `OrthogonalMatrix`), which hold the crate's value in the module, released by the
-    garbage collector, and write the data they were made from.
+    garbage collector, and write the data they were made from: an `AffineGroup` the operations of
+    the caller, `{ operations }`; a `CartesianGroup` the operations of the caller and the
+    tolerance where the caller gave one, `{ operations, tolerance? }`; an `OrthogonalMatrix` its
+    matrix and the tolerance likewise, `{ matrix, tolerance? }`; a `PointGroupMap`, which the
+    crate makes of a group only, the elements of that group, `{ group }`, of whose `AffineGroup`
+    `fromJSON` asks the map. The Cartesian group and the map of a setting, handles to static data
+    of the crate, write the Cartesian operations of the setting without a tolerance and the
+    operations of the setting, and read back as the groups of a caller made of them.
 17. **Errors** (rule X). A wrong type is a `TypeError`; a wrong shape, length or dimension a
     `ValueError` (Python) or `RangeError` (TypeScript) with the binding's text; a value refused by
     the crate or as an overflow at the boundary is `SymcrysError` of the crate's variant (Python:
@@ -1240,7 +1250,9 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
     it measures 1.81 MB, 0.62 MB gzipped; with the groups with translations bound as well (their
     Wyckoff positions, site symmetries and orbits of points, distances, symmetry elements and
     asymmetric units, of which the binding's own functions are about 0.12 MB) 2.55 MB, 0.85 MB
-    gzipped. Its budget is 4 MiB of the raw module while the bindings are built, held by the tests
+    gzipped; with the groups of a caller bound as well (the values held in the module, their
+    identification and the Cartesian analyses) 2.97 MB, 1.00 MB gzipped, and at level 3 with LTO
+    5.33 MB, 1.60 MB gzipped. Its budget is 4 MiB of the raw module while the bindings are built, held by the tests
     of the package; it is measured again and fixed once the npm package binds the whole API, and
     changes with this decision only.
 19. **Examples.** Every doc comment has an example that runs and states its results: in Python a
@@ -1264,7 +1276,11 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
     given, a mix of `Rational`s and numbers a `TypeError`, and passes the kind with the value. A
     value of the package holds the data the crate gave it and passes them back with each
     question, which the crate reads again (`Lattice`, `CoordinateChange`); a value the crate makes
-    only from a text holds that text (`SymbolicIndices`).
+    only from a text holds that text (`SymbolicIndices`). A value held in the module (rule Q) is an
+    object of a class of the native module, which the class of the layer holds in a private field:
+    its `free()` and `[Symbol.dispose]` are no members of the layer, and the finalization registry
+    that wasm-bindgen generates for the class releases the crate's value once the garbage
+    collector has taken the object; the map of an `AffineGroup` shares its group in the module.
 21. **Values of fields and values of text** (TypeScript). A struct of the crate whose fields are
     public (`CellParameters`, `PlaneCellParameters`, `CellAngles`, `Coordinates`) is made by its
     constructor from the object of its fields, named as in the crate in `camelCase`, the same
@@ -1276,8 +1292,8 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
     writes and what reading it needs besides (`{ text, dimension }`), read back by the crate.
 22. **Results the crate makes only itself** (TypeScript). A result of the crate without a
     constructor of its parts (`SymmetryPosition`, `DirectionElements`, `SiteSymmetry`,
-    `OrbitEntry`, `Identified`, `CrystalForm`, `WyckoffPosition`, `WyckoffDistance`,
-    `AsymmetricUnit`), and a struct of public fields of which the package makes no value of a
+    `OrbitEntry`, `Identified`, `AffineIdentified`, `CartesianIdentified`, `CrystalForm`,
+    `WyckoffPosition`, `WyckoffDistance`, `AsymmetricUnit`), and a struct of public fields of which the package makes no value of a
     caller (`AffineOperationDescription`, `SymmetryElement`), holds the data the crate gave it. Its `equals`
     compares them field by field, each as its own type compares (a number, a string, a boolean or
     a key by `===`, a value of the package by its `equals`, which asks the crate): the crate's
@@ -1297,8 +1313,14 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
     with a translation part or a lattice translation that is not zero, affine operations in that
     of a direction, a field of a description or an element that its kind does not have (a glide
     vector of a rotation, an inversion point of a mirror, a location of a translation), an index
-    of a facet or an edge of no inequality or vertex, and edges of an asymmetric unit not of the
-    plane. An integer of a JSON form is read as an integer of a caller (rule N): beyond
+    of a facet or an edge of no inequality or vertex, edges of an asymmetric unit not of the
+    plane, an orientation of a `CartesianIdentified` that is no square matrix of finite numbers of
+    the dimension of the family, and Cartesian operations in the site-symmetry group of a site that
+    is no Cartesian direction, a point in floating point. The operations of a site-symmetry group
+    are `SymOp`s or, of a Cartesian direction under a `CartesianGroup`, `CartesianOp`s, which
+    their JSON forms tell apart (a `CartesianOp` writes a `matrix`), all of one kind:
+    `SiteSymmetry.fromJSON` gives the union of the two, whose `pointGroup` has a signature of its
+    own. An integer of a JSON form is read as an integer of a caller (rule N): beyond
     ±(2⁵³ − 1) an overflow, a negative index or a count below 1 a `RangeError`. A method of the crate on such a value whose answer the crate computes from its fields
     (`AffineOperationDescription.lineDirection`, `SymmetryElement.dimension`) passes the fields
     back, which the native module reads as the crate's struct; the edges of an asymmetric unit of

@@ -392,7 +392,7 @@ pub fn setting_point_group(
 }
 
 /// The rows of a matrix in floating point.
-fn float_rows<const N: usize>(m: &Matrix<f64, N>) -> Vec<Vec<f64>> {
+pub(crate) fn float_rows<const N: usize>(m: &Matrix<f64, N>) -> Vec<Vec<f64>> {
     m.rows().iter().map(|row| row.to_vec()).collect()
 }
 

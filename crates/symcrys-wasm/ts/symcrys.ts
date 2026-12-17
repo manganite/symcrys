@@ -25,6 +25,8 @@ export {
   UniqueAxis,
 } from './cells.js';
 export type { CellRestrictions } from './cells.js';
+export { CartesianGroup, CartesianIdentified, CartesianOp, OrthogonalMatrix } from './cartesian.js';
+export type { CartesianOperationDescription } from './cartesian.js';
 export { CoordinateChange } from './change.js';
 export { Coordinates } from './coordinates.js';
 export { ConventionalDefect, GroupDefect, SymcrysError, ToleranceDefect } from './errors.js';
@@ -38,6 +40,7 @@ export type { AffineOperationKind, OperationKind, Sense } from './descriptions.j
 export { AsymmetricUnit, SymmetryElement, SymmetryElementKind } from './elements.js';
 export type { Facet, Inequality } from './elements.js';
 export { CrystalForm } from './forms.js';
+export { AffineGroup, AffineIdentified, PointGroupMap } from './groups.js';
 export { Hkil, Hkl, IndexForm, SymbolicIndices, Uvtw, Uvw } from './indices.js';
 export {
   CrystalClass,

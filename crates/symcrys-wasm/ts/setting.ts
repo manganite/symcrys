@@ -46,6 +46,10 @@ import { distancesOf, wyckoffPositionOf, wyckoffPositionsOf } from './positions.
 import type { WyckoffDistance, WyckoffPosition } from './positions.js';
 import type { Rational } from './rational.js';
 import { orbitOf, siteSymmetryOf } from './sites.js';
+import { cartesianGroupOf, cartesianOperationsOf } from './cartesian.js';
+import type { CartesianGroup, CartesianOp } from './cartesian.js';
+import { pointGroupMapOf } from './groups.js';
+import type { PointGroupMap } from './groups.js';
 import type { OrbitEntry, Point, Site, SiteSymmetry } from './sites.js';
 import { GIVEN, describe, frozen, given } from './values.js';
 import type {
@@ -289,6 +293,75 @@ export class Setting<K extends CatalogueKey> {
     this.#of(POINT_FAMILIES, 'Setting.latticeBasis');
     return rows(
       call(() => native.setting_lattice_basis(this.#family(), this.#symbol(), this.#index)),
+    );
+  }
+
+  /**
+   * The operations as Cartesian matrices R = B·W·B⁻¹ in the Cartesian frame of the crate, in the
+   * order of {@link Setting.operations}: x ∥ a, y ∥ b, z ∥ c, but for hexagonal axes b at 120°
+   * from a in the plane of x and y, and rhombohedral axes the obverse ones of that hexagonal cell.
+   * Computed exactly and correctly rounded.
+   *
+   * @throws TypeError for a setting of a group with translations.
+   * @example
+   * ```ts
+   * import { PlanePointGroup } from 'symcrys';
+   *
+   * // The threefold rotation of the plane, by +120°.
+   * const three = PlanePointGroup.of('3').defaultSetting().cartesianOperations()[1];
+   * three?.matrix(); // => [[-0.5, -Math.sqrt(3) / 2], [Math.sqrt(3) / 2, -0.5]]
+   * ```
+   */
+  cartesianOperations(this: Setting<PointGroupKey>): CartesianOp[] {
+    this.#of(POINT_FAMILIES, 'Setting.cartesianOperations');
+    return cartesianOperationsOf(
+      call(() => native.setting_cartesian_operations(this.#family(), this.#symbol(), this.#index)),
+    );
+  }
+
+  /**
+   * The Cartesian operations of the setting ({@link Setting.cartesianOperations}) as a Cartesian
+   * group, in their order, so that its indices are those of the setting: it answers the
+   * questions of a Cartesian direction within a tolerance. A handle to static data of the crate.
+   *
+   * @throws TypeError for a setting of a group with translations.
+   * @example
+   * ```ts
+   * import { CrystalClass } from 'symcrys';
+   *
+   * // 10⁻⁶ from the twofold axis along z of mmm.
+   * const site = CrystalClass.of('mmm').defaultSetting().cartesianGroup().siteSymmetry([1e-6, 0, 1]);
+   * [site.operations.length, site.multiplicity]; // => [4, 2]
+   * ```
+   */
+  cartesianGroup(this: Setting<PointGroupKey>): CartesianGroup {
+    this.#of(POINT_FAMILIES, 'Setting.cartesianGroup');
+    return cartesianGroupOf(
+      call(() => native.setting_cartesian_group(this.#family(), this.#symbol(), this.#index)),
+    );
+  }
+
+  /**
+   * The point group of a group with translations and the map of its operations onto it,
+   * (W, w) ↦ W, whose operations are those of the setting of its point group
+   * ({@link Setting.pointGroup}): the questions of lattice directions and faces of the group are
+   * asked of it. A handle to static data of the crate.
+   *
+   * @throws TypeError for a setting of a point group.
+   * @example
+   * ```ts
+   * import { PlaneGroup } from 'symcrys';
+   *
+   * // c2mm: four linear parts, each the part of two operations modulo ℤ².
+   * const map = PlaneGroup.of('c2mm').defaultSetting().pointGroupMap();
+   * [map.operations().length, map.coset(2)]; // => [4, [2, 6]]
+   * ```
+   */
+  pointGroupMap(this: Setting<AffineGroupKey>): PointGroupMap {
+    this.#of(AFFINE_FAMILIES, 'Setting.pointGroupMap');
+    return pointGroupMapOf(
+      call(() => native.setting_point_group_map(this.#family(), this.#symbol(), this.#index)),
+      () => this.operations(),
     );
   }
 
