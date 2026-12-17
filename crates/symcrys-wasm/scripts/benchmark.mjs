@@ -2,11 +2,16 @@
 // `npm run benchmark`. Each case runs in a process of its own, so that "first" is the first call
 // after the import, with no result of the crate computed before; "later" is the mean of the
 // further calls of the case. The input is that of the cases of the crate (`benches/timings.rs`,
-// "Groups of a caller"): the Cartesian operations of m-3m, exact or each entry written to six
-// decimals as a caller gives them, and the operations of p6mm. A case compares like with like:
-// where symcrys makes the group of a list on its first call, so does the case. The last cases
-// repeat small calls of a setting many times, so that "later" is the time with the JIT warm, where
-// the conversion of the result at the boundary weighs most beside what the crate computes.
+// "Groups of a caller" and "Tensors"): the Cartesian operations of m-3m and m-3m1', exact or each
+// entry written to six decimals as a caller gives them, and the operations of p6mm; and of the
+// tensors those of the benchmark of symcrys (`scripts/benchmark.mjs` there): the tensor forms of
+// m-3m, the properties of m-3m1' and the rotation of tensors of rank 1 to 4. A case compares like
+// with like: where symcrys makes the group of a list on its first call, so does the case, and
+// where it checks a tensor and a rotation given as arrays, the case makes a `Tensor` and an
+// `OrthogonalMatrix` of them; a rotation the case applies to many tensors it makes once, as a
+// caller of the package does. The cases of small calls of a setting repeat them many times, so
+// that "later" is the time with the JIT warm, where the conversion of the result at the boundary
+// weighs most beside what the crate computes.
 //
 //   --case N     runs the case N alone, in this process, and writes its times as JSON;
 //   --runs R     runs each case R times, each in a fresh process, and writes the mean and the
@@ -21,6 +26,52 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 /** A Cartesian matrix with each entry written to six decimals. */
 const sixDecimals = (rows) => rows.map((row) => row.map((x) => Math.round(x * 1e6) / 1e6));
+
+/** The Cartesian operations of the default setting of a group of the package, each entry written
+ * to six decimals, with their time reversal. */
+const rounded = (CartesianOp, key) =>
+  key
+    .defaultSetting()
+    .cartesianOperations()
+    .map((op) => {
+      const reversal = op.timeReversal();
+      return reversal === undefined
+        ? new CartesianOp(sixDecimals(op.matrix()))
+        : new CartesianOp(sixDecimals(op.matrix()), { timeReversal: reversal });
+    });
+
+/** The operations of symcrys, each entry written to six decimals, with their time reversal. */
+const roundedSymcrys = (ops) =>
+  ops.map((op) => ({ cartesian: sixDecimals(op.cartesian), timeReversal: op.timeReversal ?? false }));
+
+/** A list of operations the group of which neither library has seen: on each call one entry is
+ * moved by a different amount far below the tolerance, so that the closure and the projection run
+ * each time (symcrys keeps the group of a list it has seen). */
+function freshLists(move) {
+  let shift = 0;
+  return (ops) => {
+    shift += 1;
+    return ops.map((op, i) => (i === 1 ? move(op, shift * 1e-12) : op));
+  };
+}
+
+/** The matrix of an operation of symcrys with its diagonal moved by `d`. */
+const movedSymcrys = (op, d) => ({
+  ...op,
+  cartesian: op.cartesian.map((row, r) => row.map((x, c) => (r === c ? x + d : x))),
+});
+
+/** The rotation of the benchmark of symcrys, and a tensor of rank 4 without index symmetry. */
+const TURN = [
+  [0.36, 0.48, -0.8],
+  [-0.8, 0.6, 0],
+  [0.48, 0.64, 0.6],
+];
+const TENSOR_4 = Array.from({ length: 81 }, (_, i) => Math.sin(i + 1));
+
+/** The tensors of rank `rank` of the cases of 1000 tensors, as symcrys has them. */
+const tensorsOfRank = (rank) =>
+  Array.from({ length: 1000 }, (_, i) => Array.from({ length: 3 ** rank }, (_, j) => Math.sin(i + j)));
 
 /** The case's calls in the package (`npm`) and in symcrys (`symcrys`, where it has them): each a
  * setup that returns the call; `n` the number of later calls. */
@@ -164,6 +215,161 @@ const CASES = [
       return () => group.orbit([1, 1, 0]);
     },
   },
+  // The tensors, the cases of the benchmark of symcrys.
+  {
+    label: 'tensorForm of a setting, m-3m, rank 4 (elastic)',
+    n: 20,
+    npm: ({ CrystalClass, TensorSpec }) => {
+      const spec = new TensorSpec('Four', 'Polar', 'SymmetricPairsExchangeable');
+      return () => CrystalClass.of('m-3m').defaultSetting().tensorForm(spec);
+    },
+    symcrys: ({ classes }) => () =>
+      classes.tensorForm('m-3m', { rank: 4, kind: 'polar', intrinsic: 'symmetric-pairs-exchangeable' }),
+  },
+  {
+    label: 'tensorForm of m-3m to six decimals, piezoelectric, the group made on the first call',
+    n: 20,
+    npm: ({ CartesianGroup, CartesianOp, CrystalClass, TensorProperty }) => {
+      const ops = rounded(CartesianOp, CrystalClass.of('m-3m'));
+      const spec = TensorProperty.spec('Piezoelectric');
+      let group;
+      return () => {
+        group ??= new CartesianGroup(ops);
+        return group.tensorForm(spec);
+      };
+    },
+    symcrys: ({ classes }) => {
+      const ops = roundedSymcrys(classes.operations('m-3m'));
+      return () => classes.tensorFormOf(ops, 'piezoelectric');
+    },
+  },
+  {
+    label: 'tensorForm of m-3m to six decimals, rank 4, the group made on the first call',
+    n: 20,
+    npm: ({ CartesianGroup, CartesianOp, CrystalClass, TensorSpec }) => {
+      const ops = rounded(CartesianOp, CrystalClass.of('m-3m'));
+      const spec = new TensorSpec('Four', 'Polar', 'SymmetricPairsExchangeable');
+      let group;
+      return () => {
+        group ??= new CartesianGroup(ops);
+        return group.tensorForm(spec);
+      };
+    },
+    symcrys: ({ classes }) => {
+      const ops = roundedSymcrys(classes.operations('m-3m'));
+      return () =>
+        classes.tensorFormOf(ops, { rank: 4, kind: 'polar', intrinsic: 'symmetric-pairs-exchangeable' });
+    },
+  },
+  {
+    label: 'CartesianGroup + tensorForm, m-3m to six decimals, piezoelectric, a new list each call',
+    n: 5,
+    npm: ({ CartesianGroup, CartesianOp, CrystalClass, TensorProperty }) => {
+      const ops = rounded(CartesianOp, CrystalClass.of('m-3m'));
+      const spec = TensorProperty.spec('Piezoelectric');
+      const fresh = freshLists(
+        (op, d) => new CartesianOp(op.matrix().map((row, r) => row.map((x, c) => (r === c ? x + d : x)))),
+      );
+      return () => new CartesianGroup(fresh(ops)).tensorForm(spec);
+    },
+    symcrys: ({ classes }) => {
+      const ops = roundedSymcrys(classes.operations('m-3m'));
+      const fresh = freshLists(movedSymcrys);
+      return () => classes.tensorFormOf(fresh(ops), 'piezoelectric');
+    },
+  },
+  {
+    label: "CartesianGroup + allowedProperties, m-3m1' to six decimals, a new list each call",
+    n: 5,
+    npm: ({ CartesianGroup, CartesianOp, MagneticPointGroup }) => {
+      const ops = rounded(CartesianOp, MagneticPointGroup.of("m-3m1'"));
+      const fresh = freshLists(
+        (op, d) =>
+          new CartesianOp(op.matrix().map((row, r) => row.map((x, c) => (r === c ? x + d : x))), {
+            timeReversal: op.timeReversal(),
+          }),
+      );
+      return () => new CartesianGroup(fresh(ops)).allowedProperties();
+    },
+    symcrys: ({ magnetic }) => {
+      const ops = roundedSymcrys(magnetic.operations("m-3m1'"));
+      const fresh = freshLists(movedSymcrys);
+      return () => magnetic.allowedPropertiesOf(fresh(ops));
+    },
+  },
+  {
+    label: "allowedProperties of m-3m1' to six decimals, the group made on the first call",
+    n: 20,
+    npm: ({ CartesianGroup, CartesianOp, MagneticPointGroup }) => {
+      const ops = rounded(CartesianOp, MagneticPointGroup.of("m-3m1'"));
+      let group;
+      return () => {
+        group ??= new CartesianGroup(ops);
+        return group.allowedProperties();
+      };
+    },
+    symcrys: ({ magnetic }) => {
+      const ops = roundedSymcrys(magnetic.operations("m-3m1'"));
+      return () => magnetic.allowedPropertiesOf(ops);
+    },
+  },
+  {
+    // A tensor and a rotation given as arrays, each checked on every call.
+    label: 'Tensor + OrthogonalMatrix + rotated, rank 4, JIT warm',
+    n: 2000,
+    npm: ({ OrthogonalMatrix, Tensor, TensorSpec }) => {
+      const spec = new TensorSpec('Four', 'Polar', 'General');
+      return () => new Tensor(spec, TENSOR_4).rotated(new OrthogonalMatrix(TURN)).components();
+    },
+    symcrys: ({ classes }) => () =>
+      classes.rotateTensor(TENSOR_4, TURN, { rank: 4, kind: 'polar', intrinsic: 'none' }),
+  },
+  {
+    label: 'Tensor + rotated, rank 1, a loop over 1000 tensors, one rotation',
+    n: 20,
+    npm: ({ OrthogonalMatrix, Tensor, TensorProperty }) => {
+      const spec = TensorProperty.spec('Pyroelectric');
+      const turn = new OrthogonalMatrix(TURN);
+      const vectors = Array.from({ length: 1000 }, (_, i) => [Math.sin(i), Math.cos(i), 1]);
+      return () => vectors.map((v) => new Tensor(spec, v).rotated(turn).components());
+    },
+    symcrys: ({ classes }) => {
+      const vectors = Array.from({ length: 1000 }, (_, i) => [Math.sin(i), Math.cos(i), 1]);
+      return () => vectors.map((v) => classes.rotateTensor(v, TURN, 'pyroelectric'));
+    },
+  },
+  ...[1, 2, 3, 4].flatMap((rank) => [
+    {
+      label: `Tensor + rotated, rank ${rank}, 1000 tensors, one rotation`,
+      n: 5,
+      npm: ({ OrthogonalMatrix, Tensor, TensorRank, TensorSpec }) => {
+        const spec = new TensorSpec(TensorRank.from(rank), 'Polar', 'General');
+        const turn = new OrthogonalMatrix(TURN);
+        const list = tensorsOfRank(rank);
+        return () => list.map((t) => new Tensor(spec, t).rotated(turn).components());
+      },
+      symcrys: ({ classes }) => {
+        const list = tensorsOfRank(rank);
+        return () => classes.rotateTensors(list, TURN, { rank, kind: 'polar', intrinsic: 'none' });
+      },
+    },
+    {
+      label: `Tensor + rotated, rank ${rank}, 1000 tensors, 1000 rotations`,
+      n: 5,
+      npm: ({ CrystalClass, OrthogonalMatrix, Tensor, TensorRank, TensorSpec }) => {
+        const spec = new TensorSpec(TensorRank.from(rank), 'Polar', 'General');
+        const ops = CrystalClass.of('m-3m').defaultSetting().cartesianOperations();
+        const turns = Array.from({ length: 1000 }, (_, i) => new OrthogonalMatrix(ops[i % 48].matrix()));
+        const list = tensorsOfRank(rank);
+        return () => list.map((t, i) => new Tensor(spec, t).rotated(turns[i]).components());
+      },
+      symcrys: ({ classes }) => {
+        const turns = Array.from({ length: 1000 }, (_, i) => classes.operations('m-3m')[i % 48].cartesian);
+        const list = tensorsOfRank(rank);
+        return () => classes.rotateTensors(list, turns, { rank, kind: 'polar', intrinsic: 'none' });
+      },
+    },
+  ]),
   // Small calls repeated until the JIT is warm, where the conversion at the boundary weighs most
   // beside what the crate computes.
   {
@@ -207,6 +413,7 @@ async function library(directory) {
   const dist = pathToFileURL(`${directory.replace(/\/$/, '')}/`);
   return {
     classes: await import(new URL('index.js', dist).href),
+    magnetic: await import(new URL('magnetic.js', dist).href),
     plane: await import(new URL('plane.js', dist).href),
   };
 }
