@@ -8,10 +8,11 @@
 // m-3m, the properties of m-3m1' and the rotation of tensors of rank 1 to 4. A case compares like
 // with like: where symcrys makes the group of a list on its first call, so does the case, and
 // where it checks a tensor and a rotation given as arrays, the case makes a `Tensor` and an
-// `OrthogonalMatrix` of them; a rotation the case applies to many tensors it makes once, as a
-// caller of the package does. The cases of small calls of a setting repeat them many times, so
-// that "later" is the time with the JIT warm, where the conversion of the result at the boundary
-// weighs most beside what the crate computes.
+// `OrthogonalMatrix` of them in the call: a rotation that symcrys checks once for many tensors
+// (`rotateTensors`) once, one it checks for each tensor (`rotateTensor`, a rotation per tensor)
+// for each. The cases of small calls of a setting repeat them many times, so that "later" is the
+// time with the JIT warm, where the conversion of the result at the boundary weighs most beside
+// what the crate computes.
 //
 //   --case N     runs the case N alone, in this process, and writes its times as JSON;
 //   --runs R     runs each case R times, each in a fresh process, and writes the mean and the
@@ -325,13 +326,12 @@ const CASES = [
       classes.rotateTensor(TENSOR_4, TURN, { rank: 4, kind: 'polar', intrinsic: 'none' }),
   },
   {
-    label: 'Tensor + rotated, rank 1, a loop over 1000 tensors, one rotation',
+    label: 'Tensor + OrthogonalMatrix + rotated, rank 1, a loop over 1000 tensors',
     n: 20,
     npm: ({ OrthogonalMatrix, Tensor, TensorProperty }) => {
       const spec = TensorProperty.spec('Pyroelectric');
-      const turn = new OrthogonalMatrix(TURN);
       const vectors = Array.from({ length: 1000 }, (_, i) => [Math.sin(i), Math.cos(i), 1]);
-      return () => vectors.map((v) => new Tensor(spec, v).rotated(turn).components());
+      return () => vectors.map((v) => new Tensor(spec, v).rotated(new OrthogonalMatrix(TURN)).components());
     },
     symcrys: ({ classes }) => {
       const vectors = Array.from({ length: 1000 }, (_, i) => [Math.sin(i), Math.cos(i), 1]);
@@ -344,9 +344,11 @@ const CASES = [
       n: 5,
       npm: ({ OrthogonalMatrix, Tensor, TensorRank, TensorSpec }) => {
         const spec = new TensorSpec(TensorRank.from(rank), 'Polar', 'General');
-        const turn = new OrthogonalMatrix(TURN);
         const list = tensorsOfRank(rank);
-        return () => list.map((t) => new Tensor(spec, t).rotated(turn).components());
+        return () => {
+          const turn = new OrthogonalMatrix(TURN);
+          return list.map((t) => new Tensor(spec, t).rotated(turn).components());
+        };
       },
       symcrys: ({ classes }) => {
         const list = tensorsOfRank(rank);
@@ -358,10 +360,11 @@ const CASES = [
       n: 5,
       npm: ({ CrystalClass, OrthogonalMatrix, Tensor, TensorRank, TensorSpec }) => {
         const spec = new TensorSpec(TensorRank.from(rank), 'Polar', 'General');
+        // Each rotation given as an array and checked in the call, as symcrys checks it.
         const ops = CrystalClass.of('m-3m').defaultSetting().cartesianOperations();
-        const turns = Array.from({ length: 1000 }, (_, i) => new OrthogonalMatrix(ops[i % 48].matrix()));
+        const turns = Array.from({ length: 1000 }, (_, i) => ops[i % 48].matrix());
         const list = tensorsOfRank(rank);
-        return () => list.map((t, i) => new Tensor(spec, t).rotated(turns[i]).components());
+        return () => list.map((t, i) => new Tensor(spec, t).rotated(new OrthogonalMatrix(turns[i])).components());
       },
       symcrys: ({ classes }) => {
         const turns = Array.from({ length: 1000 }, (_, i) => classes.operations('m-3m')[i % 48].cartesian);
