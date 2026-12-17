@@ -359,8 +359,10 @@ pub(crate) fn type_of(value: &JsValue) -> String {
         return "an array".to_owned();
     }
     if value.is_object() {
-        return class_name(value)
-            .map_or_else(|| "an object".to_owned(), |name| format!("an instance of {name}"));
+        return class_name(value).map_or_else(
+            || "an object".to_owned(),
+            |name| format!("an instance of {name}"),
+        );
     }
     value
         .js_typeof()
