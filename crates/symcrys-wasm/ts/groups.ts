@@ -81,7 +81,10 @@ export class AffineGroup {
    * The group the operations generate modulo ℤᴺ: where the list is the whole group already, each
    * element once modulo ℤᴺ, the elements keep its order; otherwise the identity, the operations
    * of the list that are new, then products in the order they are found. The operations are
-   * affine, of one dimension, without time reversal.
+   * affine, of one dimension, without time reversal. The list gives the dimension, so that an
+   * empty list is refused: the group 1, whose generators are none (p1, `generators()` of its
+   * setting), is made of the identity, `SymOp.identity(n, { translation: true })`, or of the
+   * operations of its setting, `operations()`.
    *
    * @throws TypeError where the operations are no array of affine `SymOp`s without time
    * reversal; a `RangeError` for an empty list, which gives no dimension, or operations of
@@ -95,6 +98,14 @@ export class AffineGroup {
    * // The operations of p4mm (ITA 2016, p. 187), the whole group.
    * const group = new AffineGroup(PlaneGroup.of('p4mm').defaultSetting().operations());
    * [group.isComplete(), group.reducedOperations().length]; // => [true, 8]
+   * ```
+   * @example
+   * ```ts
+   * import { AffineGroup, PlaneGroup, SymOp } from 'symcrys';
+   *
+   * // p1 has no generators: its group is made of the identity.
+   * PlaneGroup.of('p1').defaultSetting().generators().length; // => 0
+   * new AffineGroup([SymOp.identity(2, { translation: true })]).spaceGroup().key().toString(); // => 'p1'
    * ```
    */
   constructor(operations: readonly AffineOp[]);

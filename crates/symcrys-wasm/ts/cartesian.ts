@@ -441,7 +441,10 @@ export class CartesianGroup {
    * tolerance or more, made exact: the identity first, then the operations of the list that are
    * new, then products in the order they are found; where the list is the whole group already,
    * each operation once, it keeps its order. The operations are of one dimension, all without or
-   * all with time reversal.
+   * all with time reversal. The list gives the dimension, so that an empty list is refused: the
+   * group 1, whose generators are none, is made of the identity, `new CartesianOp([[1, 0], [0, 1]])`
+   * in the plane, or of the Cartesian operations of its setting,
+   * `PlanePointGroup.of('1').defaultSetting().cartesianOperations()`.
    *
    * @throws TypeError where the operations are no array of `CartesianOp`s, mix operations without
    * and with time reversal, or the tolerance is no number; a `RangeError` for an empty list,
