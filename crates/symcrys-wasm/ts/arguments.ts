@@ -28,24 +28,30 @@ export function instance<T>(
   return value as T;
 }
 
-/** Whether an array holds a `Rational` at some depth. */
-function holdsRational(value: readonly unknown[]): boolean {
-  return value.some((x) => x instanceof Rational || (Array.isArray(x) && holdsRational(x)));
+/**
+ * The entries of the array `value` of a caller, read by index: a hole, an index at which the caller
+ * wrote no entry, is `undefined`, and is refused wherever that entry is checked, as `undefined`
+ * is. The iterating methods of arrays (`map`, `every`, `some`, `forEach`) skip holes, so that the
+ * layer checks every list of a caller through here or by index (`Input` of `flat.ts`).
+ */
+export function entriesOf(value: readonly unknown[]): unknown[] {
+  return Array.from({ length: value.length }, (_, i) => value[i]);
 }
 
-/** Whether every entry of an array, at every depth, is a `Rational`. */
-function allRational(value: readonly unknown[]): boolean {
-  return value.every((x) => x instanceof Rational || (Array.isArray(x) && allRational(x)));
+/** Whether an array holds an entry that `test` holds of, at some depth. */
+function holds(value: readonly unknown[], test: (x: unknown) => boolean): boolean {
+  return entriesOf(value).some((x) => test(x) || (Array.isArray(x) && holds(x, test)));
 }
 
 /**
  * The kind of the array `name` of `operation` where the crate takes exact or floating-point
- * entries: `exact` where it holds only `Rational`s, `float` where it holds none, for `Input` of
- * `flat.ts` to check its entries as it writes them; a `TypeError` for a mix.
+ * entries: `exact` where it holds a `Rational` and no number, `float` where it holds no
+ * `Rational`, for `Input` of `flat.ts` to check its entries as it writes them, an entry of
+ * another type or a hole refused there; a `TypeError` for a mix of `Rational`s and numbers.
  */
 export function exactness(value: unknown, name: string, operation: string): 'exact' | 'float' {
-  if (!Array.isArray(value) || !holdsRational(value)) return 'float';
-  if (allRational(value)) return 'exact';
+  if (!Array.isArray(value) || !holds(value, (x) => x instanceof Rational)) return 'float';
+  if (!holds(value, (x) => typeof x === 'number')) return 'exact';
   throw new TypeError(
     `${operation}: ${name} is exact where every entry is a Rational and in floating point where ` +
       'every entry is a number, not a mix of both',
@@ -138,7 +144,7 @@ export function jsonIntegers(value: unknown, name: string, operation: string, le
   if (!Array.isArray(value)) {
     throw new TypeError(`${operation}: ${name} must be an array of integers, not ${describe(value)}`);
   }
-  return Object.freeze(value.map((x: unknown, i) => jsonInteger(x, `entry ${i} of ${name}`, operation, least)));
+  return Object.freeze(entriesOf(value).map((x, i) => jsonInteger(x, `entry ${i} of ${name}`, operation, least)));
 }
 
 /** The 0-based index `name` of a JSON form into a list of `count` entries: a `RangeError` for one

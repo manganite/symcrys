@@ -294,3 +294,26 @@ test('an option of a name the function does not take is refused, with the option
   assert.equal(orbit(bare).length, orbit({ tolerance: 1e-6 }).length);
   assert.equal(caught(() => orbit(Object.assign(Object.create(null), { tolerance: -1 }))).kind, 'InvalidTolerance');
 });
+
+test('a hole in a list of a caller is refused as undefined, naming the operation', () => {
+  // The iterating methods of arrays skip holes: every list is read by index.
+  const op = SymOp.parse('x,y', { affine: true });
+  const p1m = LineGroup.of('pm').defaultSetting();
+  const cases = [
+    [() => new AffineGroup([, op]), 'AffineGroup: operation 0 of the operations must be an instance of SymOp, not undefined'],
+    [() => new CartesianGroup([, new CartesianOp([[1]])]), 'CartesianGroup: operation 0 of the operations must be an instance of CartesianOp, not undefined'],
+    [() => new Lattice([[1]]).operationsInBravaisGroup([, SymOp.parse('x')]), 'Lattice.operationsInBravaisGroup: operation 0 must be an instance of SymOp, not undefined'],
+    [() => p1m.siteSymmetry([,]), 'Setting.siteSymmetry: entry 0 of the point must be a number, not undefined'],
+    [() => new SymOp([[1, 0], [0, 1]]).point([, new Rational(1, 2)]), 'SymOp.point: entry 0 of the point must be an instance of Rational, not undefined'],
+    [() => new SymOp([[1, 0], [0, 1]]).point([, 0.5]), 'SymOp.point: entry 0 of the point must be a number, not undefined'],
+    [() => new SymOp([, [0, 1]]), 'SymOp: row 0 of the linear part of the operation must be an array, not undefined'],
+    [() => new CoordinateChange([[Rational.ONE]], [,]), 'CoordinateChange: entry 0 of shift must be an instance of Rational, not undefined'],
+    [() => new OrthogonalMatrix([[1, 0], [0, , ]]), 'OrthogonalMatrix: entry 1 of row 1 of the matrix must be a number, not undefined'],
+    [() => new Hkl(1, undefined, 0), 'Hkl: entry 1 of the indices must be a number, not undefined'],
+  ];
+  for (const [f, message] of cases) {
+    const e = caught(f);
+    assert.ok(e instanceof TypeError || e instanceof RangeError, String(e));
+    assert.equal(e.message, message);
+  }
+});

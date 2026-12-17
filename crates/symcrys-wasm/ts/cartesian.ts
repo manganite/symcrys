@@ -8,7 +8,7 @@
 
 import * as native from '../pkg/symcrys_wasm.js';
 import type { HeldCartesianGroup, HeldOrthogonalMatrix } from '../pkg/symcrys_wasm.js';
-import { instance, jsonObject, options as optionsOf, rows } from './arguments.js';
+import { entriesOf, instance, jsonObject, options as optionsOf, rows } from './arguments.js';
 import type { OperationKind, Sense } from './descriptions.js';
 import { call, within } from './errors.js';
 import { Flat, Input } from './flat.js';
@@ -82,8 +82,8 @@ function operationsArgument(value: unknown, name: string, operation: string): An
   if (!Array.isArray(value)) {
     throw new TypeError(`${operation}: ${name} must be an array of CartesianOps, not ${describe(value)}`);
   }
-  return value.map(
-    (op: unknown, i) => instance(op, CartesianOp, `operation ${i} of ${name}`, operation) as AnyCartesianOp,
+  return entriesOf(value).map(
+    (op, i) => instance(op, CartesianOp, `operation ${i} of ${name}`, operation) as AnyCartesianOp,
   );
 }
 
@@ -592,7 +592,7 @@ export class CartesianGroup<
         throw new TypeError(`${operation}: operations must be an array, not ${describe(listed)}`);
       }
       const ops = operationsInput(
-        listed.map((op: unknown) => CartesianOp.fromJSON(op)),
+        entriesOf(listed).map((op) => CartesianOp.fromJSON(op)),
         'the operations',
         operation,
       );
@@ -1021,7 +1021,7 @@ export class CartesianIdentified<K extends PointGroupKey> {
       const orientation = fields['orientation'];
       if (
         !Array.isArray(orientation) ||
-        !orientation.every((row: unknown) => Array.isArray(row) && row.every((x: unknown) => typeof x === 'number'))
+        !entriesOf(orientation).every((row) => Array.isArray(row) && entriesOf(row).every((x) => typeof x === 'number'))
       ) {
         throw new TypeError(`${operation}: orientation must be an array of rows of numbers, not ${describe(orientation)}`);
       }

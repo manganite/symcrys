@@ -7,7 +7,7 @@
 
 import * as native from '../pkg/symcrys_wasm.js';
 import type { HeldAffineGroup, HeldPointGroupMap } from '../pkg/symcrys_wasm.js';
-import { exactness, instance, jsonObject, options as optionsOf } from './arguments.js';
+import { entriesOf, exactness, instance, jsonObject, options as optionsOf } from './arguments.js';
 import { keyAndSetting } from './cartesian.js';
 import { CoordinateChange, readChange } from './change.js';
 import { affineDescriptionsOf } from './descriptions.js';
@@ -41,7 +41,7 @@ function operationsArgument(value: unknown, name: string, operation: string): Fl
   if (!Array.isArray(value)) {
     throw new TypeError(`${operation}: ${name} must be an array of SymOps, not ${describe(value)}`);
   }
-  const ops = value.map((op: unknown, i) => instance(op, SymOp, `operation ${i} of ${name}`, operation) as AffineOp);
+  const ops = entriesOf(value).map((op, i) => instance(op, SymOp, `operation ${i} of ${name}`, operation) as AffineOp);
   return operationsInput(ops, name, operation);
 }
 
@@ -141,7 +141,7 @@ export class AffineGroup {
         throw new TypeError(`${operation}: operations must be an array, not ${describe(listed)}`);
       }
       const ops = operationsInput(
-        listed.map((op: unknown) => SymOp.fromJSON(op)),
+        entriesOf(listed).map((op) => SymOp.fromJSON(op)),
         'the operations',
         operation,
       );
@@ -438,7 +438,7 @@ export class PointGroupMap {
         throw new TypeError(`${operation}: group must be an array, not ${describe(listed)}`);
       }
       const ops = operationsInput(
-        listed.map((op: unknown) => SymOp.fromJSON(op)),
+        entriesOf(listed).map((op) => SymOp.fromJSON(op)),
         'the group',
         operation,
       );

@@ -8,7 +8,7 @@
 
 import * as native from '../pkg/symcrys_wasm.js';
 import type { HeldOrthogonalMatrix, HeldTensor } from '../pkg/symcrys_wasm.js';
-import { instance, jsonInteger, jsonObject, options as optionsOf, rows } from './arguments.js';
+import { entriesOf, instance, jsonInteger, jsonObject, options as optionsOf, rows } from './arguments.js';
 import { heldMatrixOf } from './cartesian.js';
 import type { OrthogonalMatrix } from './cartesian.js';
 import { call, within } from './errors.js';
@@ -747,7 +747,7 @@ export function tensorFormOf(data: Float64Array): TensorForm {
 function jsonRows(value: unknown, name: string, length: number, operation: string): readonly (readonly number[])[] {
   if (
     !Array.isArray(value) ||
-    !value.every((row: unknown) => Array.isArray(row) && row.every((x: unknown) => typeof x === 'number'))
+    !entriesOf(value).every((row) => Array.isArray(row) && entriesOf(row).every((x) => typeof x === 'number'))
   ) {
     throw new TypeError(`${operation}: ${name} must be an array of rows of numbers, not ${describe(value)}`);
   }
@@ -834,11 +834,11 @@ export class TensorForm {
         throw new TypeError(`${operation}: parameters must be an array of lists of indices, not ${describe(listed)}`);
       }
       const parameters = Object.freeze(
-        listed.map((p: unknown, k) => {
+        entriesOf(listed).map((p, k) => {
           if (!Array.isArray(p)) {
             throw new TypeError(`${operation}: parameter ${k} must be an array of indices, not ${describe(p)}`);
           }
-          const indices = p.map((x: unknown, i) => jsonInteger(x, `index ${i} of parameter ${k}`, operation, 0));
+          const indices = entriesOf(p).map((x, i) => jsonInteger(x, `index ${i} of parameter ${k}`, operation, 0));
           if (indices.length !== n || indices.some((i) => i > 2)) {
             throw new RangeError(`${operation}: parameter ${k} has ${n} indices, each 0, 1 or 2`);
           }

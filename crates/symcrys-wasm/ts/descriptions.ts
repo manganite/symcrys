@@ -6,7 +6,7 @@
 // own type compares (decision 22).
 
 import * as native from '../pkg/symcrys_wasm.js';
-import { instance, jsonInteger, jsonObject } from './arguments.js';
+import { entriesOf, instance, jsonInteger, jsonObject } from './arguments.js';
 import { Coordinates, readCoordinates, writeCoordinates } from './coordinates.js';
 import { call, within } from './errors.js';
 import { Flat, Input } from './flat.js';
@@ -675,7 +675,7 @@ export class SymmetryPosition {
           `${operation}: directions must be an array, not ${describe(directions)}`,
         );
       }
-      const elements = directions.map((d: unknown) => DirectionElements.fromJSON(d));
+      const elements = entriesOf(directions).map((d) => DirectionElements.fromJSON(d));
       const dimensions = new Set(elements.map((e) => e.direction().indices.length));
       if (dimensions.size > 1) {
         throw new RangeError(`${operation}: the directions are of different dimensions`);
@@ -967,7 +967,7 @@ export class AffineOperationDescription {
         if (value.length !== dimension) {
           throw new RangeError(`${operation}: ${name} is not of the dimension ${dimension} of the linear part`);
         }
-        return Object.freeze(value.map((x: unknown) => Rational.fromJSON(x)));
+        return Object.freeze(entriesOf(value).map((x) => Rational.fromJSON(x)));
       };
       const translation = vector('translation');
       const intrinsicTranslation = vector('intrinsicTranslation');

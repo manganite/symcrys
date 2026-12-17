@@ -6,6 +6,7 @@
 
 import * as native from '../pkg/symcrys_wasm.js';
 import {
+  entriesOf,
   instance,
   jsonIndex,
   jsonInteger,
@@ -293,7 +294,7 @@ export class SymmetryElement {
         if (!Array.isArray(value)) {
           throw new TypeError(`${operation}: ${name} must be an array, not ${describe(value)}`);
         }
-        return Object.freeze(value.map((x: unknown) => Rational.fromJSON(x)));
+        return Object.freeze(entriesOf(value).map((x) => Rational.fromJSON(x)));
       };
       const intrinsicTranslation = vector('intrinsicTranslation');
       const inversionPoint = vector('inversionPoint');
@@ -549,7 +550,7 @@ export class AsymmetricUnit {
         if (!Array.isArray(value)) {
           throw new TypeError(`${operation}: ${name} must be an array, not ${describe(value)}`);
         }
-        return value;
+        return entriesOf(value);
       };
       const integers = (value: unknown, name: string): number[] => [...jsonIntegers(value, name, operation)];
       const index = (value: unknown, name: string, count: number): number =>
@@ -569,7 +570,7 @@ export class AsymmetricUnit {
         if (!Array.isArray(v)) {
           throw new TypeError(`${operation}: a vertex must be an array, not ${describe(v)}`);
         }
-        return Object.freeze(v.map((x: unknown) => Rational.fromJSON(x)));
+        return Object.freeze(entriesOf(v).map((x) => Rational.fromJSON(x)));
       });
       const directions = array('directions').map((d) => integers(d, 'a direction'));
       if (

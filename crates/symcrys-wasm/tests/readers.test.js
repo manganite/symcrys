@@ -8,19 +8,35 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  AffineGroup,
+  AffineOperationDescription,
+  AsymmetricUnit,
+  CartesianGroup,
+  CartesianIdentified,
+  CartesianOp,
   CrystalClass,
   CrystalForm,
   DirectionElements,
   Hkl,
   Identified,
   LinePointGroup,
+  MagneticPointGroup,
   OperationDescription,
   OrbitEntry,
+  PlaneGroup,
   PlanePointGroup,
+  PointGroupMap,
+  Rational,
   SiteSymmetry,
   SymcrysError,
+  SymmetryElement,
   SymmetryPosition,
+  SymOp,
+  TensorForm,
+  TensorProperty,
   Uvw,
+  WyckoffDistance,
+  WyckoffPosition,
 } from 'symcrys';
 
 /** A copy of the JSON form of a value, to change. */
@@ -238,4 +254,68 @@ test('an integer of a JSON form beyond ±(2⁵³ − 1) is an overflow, a negati
     name: 'RangeError',
     message: "CrystalForm.fromJSON: letter is 'ab', of 2 characters: it is one",
   });
+});
+
+/** A copy of the JSON form `json` with a hole, an index at which nothing is written, before the
+ * entries of the array at `path`. */
+function withHole(json, path) {
+  const copy = form(json);
+  let array = copy;
+  for (const key of path) array = array[key];
+  array.unshift(undefined);
+  delete array[0];
+  assert.ok(!(0 in array));
+  return copy;
+}
+
+test('a hole in a list of a JSON form is refused as undefined, naming the reader', () => {
+  // The iterating methods of arrays skip holes: every list is read by index.
+  const p2mg = PlaneGroup.of('p2mg').defaultSetting();
+  const point = [new Rational(1, 4), new Rational(1, 3)];
+  const op = SymOp.parse('x,y', { affine: true });
+  const cases = [
+    [() => AffineGroup.fromJSON({ operations: [, op.toJSON()] }), 'AffineGroup.fromJSON: the JSON form of SymOp is an object { linear, translation?, timeReversal? }, not undefined'],
+    [() => PointGroupMap.fromJSON({ group: [, op.toJSON()] }), 'PointGroupMap.fromJSON: the JSON form of SymOp is an object { linear, translation?, timeReversal? }, not undefined'],
+    [() => CartesianGroup.fromJSON({ operations: [, { matrix: [[1]] }] }), 'CartesianGroup.fromJSON: the JSON form of CartesianOp is an object { matrix, timeReversal? }, not undefined'],
+    [() => SiteSymmetry.fromJSON(withHole(p2mg.siteSymmetry(point), ['group'])), 'SiteSymmetry.fromJSON: the JSON form of SymOp is an object { linear, translation?, timeReversal? }, not undefined'],
+    [() => SiteSymmetry.fromJSON(withHole(p2mg.siteSymmetry(point), ['operations'])), 'SiteSymmetry.fromJSON: entry 0 of operations must be a number, not undefined'],
+    [() => SiteSymmetry.fromJSON(withHole(p2mg.siteSymmetry(point), ['translations'])), 'SiteSymmetry.fromJSON: translation 0 must be an array of integers, not undefined'],
+    [() => SiteSymmetry.fromJSON(withHole(p2mg.siteSymmetry(point), ['site'])), 'SiteSymmetry.fromJSON: the coordinates of the site are all numbers or all JSON forms of Rationals'],
+    [() => OrbitEntry.fromJSON(withHole(p2mg.orbit(point)[0], ['operations'])), 'OrbitEntry.fromJSON: entry 0 of operations must be a number, not undefined'],
+    [() => OrbitEntry.fromJSON(withHole(p2mg.orbit(point)[0], ['image'])), 'OrbitEntry.fromJSON: the coordinates of the image are all numbers or all JSON forms of Rationals'],
+    [() => WyckoffPosition.fromJSON(withHole(p2mg.wyckoffPositions()[2], ['coordinates'])), 'WyckoffPosition.fromJSON: the JSON form of Coordinates is an object { linear, constant }, not undefined'],
+    [() => WyckoffPosition.fromJSON(withHole(p2mg.wyckoffPositions()[2], ['siteSymmetryOperations'])), 'WyckoffPosition.fromJSON: entry 0 of siteSymmetryOperations must be a number, not undefined'],
+    [() => WyckoffDistance.fromJSON({ ...form(p2mg.wyckoffDistances([0.26, 0.3])[0]), point: [, 0.3] }), 'WyckoffDistance.fromJSON: the JSON form of Rational is an object { numerator, denominator }, not undefined'],
+    [() => SymmetryElement.fromJSON(withHole(p2mg.symmetryElements()[0], ['location', 'constant'])), 'SymmetryElement.fromJSON: entry 0 of constant must be a Rational, an object of a numerator and a denominator, not undefined'],
+    [() => AsymmetricUnit.fromJSON(withHole(p2mg.asymmetricUnit(), ['inequalities'])), 'AsymmetricUnit.fromJSON: the JSON form of Inequality is an object { coefficients, bound }, not undefined'],
+    [() => AsymmetricUnit.fromJSON(withHole(p2mg.asymmetricUnit(), ['vertices'])), 'AsymmetricUnit.fromJSON: a vertex must be an array, not undefined'],
+    [() => AsymmetricUnit.fromJSON(withHole(p2mg.asymmetricUnit(), ['directions'])), 'AsymmetricUnit.fromJSON: a direction must be an array of integers, not undefined'],
+    [() => AsymmetricUnit.fromJSON(withHole(p2mg.asymmetricUnit(), ['facets'])), 'AsymmetricUnit.fromJSON: the JSON form of Facet is an object { inequality, vertices }, not undefined'],
+    [() => TensorForm.fromJSON(withHole(cubic.tensorForm(TensorProperty.spec('Piezoelectric')), ['parameters'])), 'TensorForm.fromJSON: parameter 0 must be an array of indices, not undefined'],
+    [() => TensorForm.fromJSON(withHole(cubic.tensorForm(TensorProperty.spec('Piezoelectric')), ['basis'])), 'TensorForm.fromJSON: basis must be an array of rows of numbers, not an array'],
+    [() => CartesianIdentified.fromJSON(CrystalClass, withHole(cubic.cartesianGroup().pointGroup(), ['orientation'])), 'CartesianIdentified.fromJSON: orientation must be an array of rows of numbers, not an array'],
+    [() => CartesianIdentified.fromJSON(CrystalClass, withHole(cubic.cartesianGroup().pointGroup(), ['correspondence'])), 'CartesianIdentified.fromJSON: entry 0 of correspondence must be a number, not undefined'],
+  ];
+  for (const [f, message] of cases) assert.throws(f, (e) => e instanceof TypeError && e.message === message, message);
+  assert.throws(
+    () => AffineOperationDescription.fromJSON({ ...form(p2mg.describeOperations()[3]), intrinsicTranslation: [, { numerator: 1, denominator: 2 }] }),
+    (e) => e instanceof TypeError && e.message === 'AffineOperationDescription.fromJSON: the JSON form of Rational is an object { numerator, denominator }, not undefined',
+  );
+});
+
+test('null for an optional field of a JSON form is refused, as the constructors refuse it', () => {
+  const cases = [
+    [() => SymOp.fromJSON({ linear: [[1]], translation: null }), 'SymOp.fromJSON: the translation part of the JSON form must be an array, not null'],
+    [() => SymOp.fromJSON({ linear: [[1]], timeReversal: null }), 'SymOp.fromJSON: the time reversal of the JSON form must be a boolean, not null'],
+    [() => new SymOp([[1]], null), 'SymOp: the translation part of the operation must be an array, not null'],
+    [() => CartesianOp.fromJSON({ matrix: [[1]], timeReversal: null }), 'CartesianOp.fromJSON: the time reversal of the JSON form must be a boolean, not null'],
+    [() => new CartesianOp([[1]], { timeReversal: null }), 'CartesianOp: the time reversal of the operation must be a boolean, not null'],
+    [() => OperationDescription.fromJSON({ kind: 'Rotation', n: 2, sense: null, hasTimeReversal: false, dimension: 2 }), 'OperationDescription.fromJSON: the sense must be a string, not null'],
+    [() => OperationDescription.fromJSON({ kind: 'Rotation', n: 2, axis: null, hasTimeReversal: false, dimension: 3 }), 'OperationDescription.fromJSON: the JSON form of Uvw is an object { indices }, not null'],
+  ];
+  // Nested: the time reversal of an operation of the group of a site symmetry.
+  const site = form(MagneticPointGroup.of("2'").defaultSetting().siteSymmetry(new Uvw(0, 0, 1)));
+  site.group[0].timeReversal = null;
+  cases.push([() => SiteSymmetry.fromJSON(site), 'SiteSymmetry.fromJSON: the time reversal of the JSON form must be a boolean, not null']);
+  for (const [f, message] of cases) assert.throws(f, (e) => e instanceof TypeError && e.message === message, message);
 });

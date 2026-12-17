@@ -5,7 +5,7 @@
 // Every value is made, read and answered by the crate.
 
 import * as native from '../pkg/symcrys_wasm.js';
-import { fields, instance, jsonObject, options as optionsOf, rows } from './arguments.js';
+import { entriesOf, fields, instance, jsonObject, options as optionsOf, rows } from './arguments.js';
 import { call } from './errors.js';
 import { Flat, Input } from './flat.js';
 import type { Hkl, Uvw } from './indices.js';
@@ -354,7 +354,7 @@ export class Lattice {
     if (!Array.isArray(operations)) {
       throw new TypeError(`${operation}: the operations must be an array of SymOp, not ${typeof operations}`);
     }
-    const ops = (operations as readonly unknown[]).map((op, i) => instance(op, SymOp, `operation ${i}`, operation));
+    const ops = entriesOf(operations as readonly unknown[]).map((op, i) => instance(op, SymOp, `operation ${i}`, operation));
     const { tolerance } = optionsOf(options, operation, ['tolerance']);
     const input = operationsInput(ops, 'the operations', operation);
     return numbersOf(

@@ -4,7 +4,7 @@
 // results that hold the data the crate gave, compared field by field, each field as its own type
 // compares (decision 22).
 
-import { instance, jsonInteger, jsonIntegers, jsonLetter, jsonObject, numbers } from './arguments.js';
+import { entriesOf, instance, jsonInteger, jsonIntegers, jsonLetter, jsonObject, numbers } from './arguments.js';
 import { sameNumbers } from './sites.js';
 import { Coordinates, readCoordinates } from './coordinates.js';
 import { within } from './errors.js';
@@ -125,7 +125,7 @@ export class WyckoffPosition {
       if (!Array.isArray(coordinates)) {
         throw new TypeError(`${operation}: coordinates must be an array, not ${describe(coordinates)}`);
       }
-      const read = Object.freeze(coordinates.map((c: unknown) => Coordinates.fromJSON(c)));
+      const read = Object.freeze(entriesOf(coordinates).map((c) => Coordinates.fromJSON(c)));
       const dimension = read[0]?.linear.length;
       if (dimension === undefined || read.some((c) => c.linear.length !== dimension)) {
         throw new RangeError(`${operation}: the coordinates are at least one, all of one dimension`);
@@ -386,7 +386,7 @@ export class MagneticWyckoffPosition {
       if (!Array.isArray(coordinates)) {
         throw new TypeError(`${operation}: coordinates must be an array, not ${describe(coordinates)}`);
       }
-      const read = Object.freeze(coordinates.map((c: unknown) => Coordinates.fromJSON(c)));
+      const read = Object.freeze(entriesOf(coordinates).map((c) => Coordinates.fromJSON(c)));
       const dimension = read[0]?.linear.length;
       if (dimension === undefined || read.some((c) => c.linear.length !== dimension)) {
         throw new RangeError(`${operation}: the coordinates are at least one, all of one dimension`);
@@ -395,12 +395,14 @@ export class MagneticWyckoffPosition {
       if (operations.length === 0) {
         throw new RangeError(`${operation}: the site symmetry holds at least one operation`);
       }
-      if (!Array.isArray(moments) || !moments.every((m: unknown) => Array.isArray(m))) {
+      if (!Array.isArray(moments) || !entriesOf(moments).every((m) => Array.isArray(m))) {
         throw new TypeError(`${operation}: moments must be an array of integer matrices, not ${describe(moments)}`);
       }
       const matrices = Object.freeze(
-        moments.map((m: readonly unknown[], k) =>
-          Object.freeze(m.map((row, i) => jsonIntegers(row, `row ${i} of moment ${k}`, operation))),
+        entriesOf(moments).map((m, k) =>
+          Object.freeze(
+            entriesOf(m as readonly unknown[]).map((row, i) => jsonIntegers(row, `row ${i} of moment ${k}`, operation)),
+          ),
         ),
       );
       if (
@@ -680,11 +682,12 @@ export class WyckoffDistance<P> {
     return within(operation, () => {
       const fields = jsonObject(json, 'WyckoffDistance', '{ position, point, distance }', operation);
       const position = WyckoffPosition.fromJSON(fields['position']);
-      const point = fields['point'];
+      const listed = fields['point'];
       const dimension = position.coordinates()[0]?.linear.length;
-      if (!Array.isArray(point)) {
-        throw new TypeError(`${operation}: point must be an array of coordinates, not ${describe(point)}`);
+      if (!Array.isArray(listed)) {
+        throw new TypeError(`${operation}: point must be an array of coordinates, not ${describe(listed)}`);
       }
+      const point = entriesOf(listed);
       if (point.length !== dimension) {
         throw new RangeError(
           `${operation}: point has ${point.length} coordinates, the position ${String(dimension)}`,
@@ -697,14 +700,14 @@ export class WyckoffDistance<P> {
             `${operation}: the distance of a point in floating point is a number, not ${describe(distance)}`,
           );
         }
-        if (!Number.isFinite(distance) || distance < 0 || !point.every((x: number) => Number.isFinite(x))) {
+        if (!Number.isFinite(distance) || distance < 0 || !point.every((x) => Number.isFinite(x))) {
           throw new RangeError(`${operation}: a distance is a finite number from 0, the point finite`);
         }
         return given(WyckoffDistance, position, numbers(point as number[]), distance) as WyckoffDistance<
           readonly number[]
         >;
       }
-      const exact = Object.freeze(point.map((x: unknown) => Rational.fromJSON(x)));
+      const exact = Object.freeze(point.map((x) => Rational.fromJSON(x)));
       const d = Rational.fromJSON(distance);
       if (d.numerator < 0) {
         throw new RangeError(`${operation}: a distance is a number from 0`);
