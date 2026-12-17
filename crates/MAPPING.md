@@ -111,7 +111,15 @@ Each section below holds one table with four columns:
     traits;
   - `path: Trait`: a trait that the row of a bound type lists, without its counterpart
     (`crystal_classes::CrystalClass: Ord`);
-  - `[only] name`: an item of the bindings only, by its name as the test reads it.
+  - `[only] name`: an item of the bindings only, by its name as the test reads it;
+  - `path (overload: label)`: a signature of a bound row that the binding does not declare yet,
+    one line per signature, the label saying which (`Setting::site_symmetry (overload: exact
+    point)`). The cell of the row names its signatures separated by `;`; the test of the npm
+    package counts the signatures that the declarations give the member and requires the
+    signatures of the cell to be those declared and those listed, no more and no fewer. A line of
+    a row that is not bound, or whose cell names one signature, is refused (the line of the row
+    covers its signatures). The Python package binds no row of several signatures and its test
+    reads no such line.
 
   The members of a bound key or enumeration and the exports have no lines: they are exact once
   bound.
@@ -189,11 +197,12 @@ to them.
   "Keys"): the script reads `members.txt`, which the crate's test writes from `ALL` and `Display`
   and holds equal to the crate, and comes with the first key or enumeration a binding binds (in
   TypeScript `crates/symcrys-wasm/scripts/members.mjs`, which the build runs to write the frozen
-  arrays of the names of the members, `ts/members.ts`, that the unions and `ALL` are made of); the
-  coverage test holds the members of every bound key and enumeration to the same file. A member
-  whose name begins with `_` (`_4Mm`) is one that Python reads as private and `stubtest` skips:
-  its name in Python is that of the variant until the plan of the bindings decides a scheme of
-  Python's own, before the Python package binds the keys.
+  arrays of the names and of the values of the members, `ts/members.ts`, that the unions, the
+  singletons of the keys and `ALL` are made of); the coverage test holds the members of every
+  bound key and enumeration to the same file. A member whose name begins with `_` (`_4Mm`) is one
+  that Python reads as private and `stubtest` skips: its name in Python is that of the variant
+  until the plan of the bindings decides a scheme of Python's own, before the Python package binds
+  the keys.
 - **Rule E, enumerations.** An enum without data that is no key is an `enum.Enum` in Python,
   members named as the variants, defined in the order of its `ALL` where it has one; the value of
   a member is the text of `Display` where the type has one, else the name of the variant. In
@@ -478,7 +487,7 @@ the note of each row names the families, found by compiling every method for eve
 | `Setting::symmetry_directions` | `symmetry_directions(self: Setting[PointGroupKey]) -> list[SymmetryPosition]` | `symmetryDirections(this: Setting<PointGroupKey>): SymmetryPosition[]` | CC, MPG, PPG, LPG. |
 | `Setting::wyckoff_distances` | `wyckoff_distances(self: Setting[CrystalClass \| PlanePointGroup \| LinePointGroup \| AffineGroupKey], point: FractionArrayLike) -> list[WyckoffDistance[FractionArray]]; wyckoff_distances(self: Setting[CrystalClass \| PlanePointGroup \| LinePointGroup \| AffineGroupKey], point: FloatArrayLike, *, basis: Lattice \| None = None, tolerance: float = EPSILON) -> list[WyckoffDistance[FloatArray]]` | `wyckoffDistances(this: Setting<CrystalClass \| PlanePointGroup \| LinePointGroup \| AffineGroupKey>, point: Rational[]): WyckoffDistance<Rational[]>[]; wyckoffDistances(this: Setting<CrystalClass \| PlanePointGroup \| LinePointGroup \| AffineGroupKey>, point: number[], options?: { basis?: Lattice; tolerance?: number }): WyckoffDistance<number[]>[]` | All families but MPG. Overloads by the kind of point; the options only with a floating-point point (rule S). |
 | `Setting::wyckoff_distances_with` | `wyckoff_distances(point, *, basis, tolerance)` | `wyckoffDistances(point, { basis, tolerance })` | **Folded:** into `wyckoff_distances` (rule O). |
-| `Setting::crystal_forms` | `crystal_forms(self: Setting[CrystalClass]) -> list[CrystalForm[CrystalFormType]]; crystal_forms(self: Setting[PlanePointGroup]) -> list[CrystalForm[PlaneCrystalFormType]]; crystal_forms(self: Setting[LinePointGroup]) -> list[CrystalForm[LineCrystalFormType]]` | `crystalForms(this: Setting<CrystalClass>): CrystalForm<CrystalFormType>[]; crystalForms(this: Setting<PlanePointGroup>): CrystalForm<PlaneCrystalFormType>[]; crystalForms(this: Setting<LinePointGroup>): CrystalForm<LineCrystalFormType>[]` | CC, PPG, LPG; overloads per family (decision 2). |
+| `Setting::crystal_forms` | `crystal_forms(self: Setting[CrystalClass]) -> list[CrystalForm[CrystalFormType]]; crystal_forms(self: Setting[PlanePointGroup]) -> list[CrystalForm[PlaneCrystalFormType]]; crystal_forms(self: Setting[LinePointGroup]) -> list[CrystalForm[LineCrystalFormType]]; crystal_forms(self: Setting[CrystalClass \| PlanePointGroup \| LinePointGroup]) -> list[CrystalForm[CrystalFormType \| PlaneCrystalFormType \| LineCrystalFormType]]` | `crystalForms(this: Setting<CrystalClass>): CrystalForm<CrystalFormType>[]; crystalForms(this: Setting<PlanePointGroup>): CrystalForm<PlaneCrystalFormType>[]; crystalForms(this: Setting<LinePointGroup>): CrystalForm<LineCrystalFormType>[]; crystalForms(this: Setting<CrystalClass \| PlanePointGroup \| LinePointGroup>): CrystalForm<CrystalFormType \| PlaneCrystalFormType \| LineCrystalFormType>[]` | CC, PPG, LPG; overloads per family (decision 2), and one for a setting whose family the type does not tell (a key of a union, as the setting of an `Identified`). |
 | `Setting::site_symmetry` | `site_symmetry(self: Setting[CrystalClass \| PlanePointGroup \| LinePointGroup], x: Uvw) -> SiteSymmetry[Uvw, PointOp]; site_symmetry(self: Setting[CrystalClass \| PlanePointGroup \| LinePointGroup], x: Hkl) -> SiteSymmetry[Hkl, PointOp]; site_symmetry(self: Setting[CrystalClass \| PlanePointGroup \| LinePointGroup], x: FractionArrayLike) -> SiteSymmetry[FractionArray, PointOp]; site_symmetry(self: Setting[CrystalClass \| PlanePointGroup \| LinePointGroup], x: FloatArrayLike, *, tolerance: float = EPSILON) -> SiteSymmetry[FloatArray, PointOp]; site_symmetry(self: Setting[MagneticPointGroup], x: Uvw) -> SiteSymmetry[Uvw, PointOp[bool]]; site_symmetry(self: Setting[MagneticPointGroup], x: Hkl) -> SiteSymmetry[Hkl, PointOp[bool]]; site_symmetry(self: Setting[MagneticPointGroup], x: FractionArrayLike) -> SiteSymmetry[FractionArray, PointOp[bool]]; site_symmetry(self: Setting[MagneticPointGroup], x: FloatArrayLike, *, tolerance: float = EPSILON) -> SiteSymmetry[FloatArray, PointOp[bool]]; site_symmetry(self: Setting[AffineGroupKey], x: FractionArrayLike) -> SiteSymmetry[FractionArray, AffineOp]; site_symmetry(self: Setting[AffineGroupKey], x: FloatArrayLike, *, tolerance: float = EPSILON) -> SiteSymmetry[FloatArray, AffineOp]` | `siteSymmetry(this: Setting<CrystalClass \| PlanePointGroup \| LinePointGroup>, x: Uvw): SiteSymmetry<Uvw, PointOp>; siteSymmetry(this: Setting<CrystalClass \| PlanePointGroup \| LinePointGroup>, x: Hkl): SiteSymmetry<Hkl, PointOp>; siteSymmetry(this: Setting<CrystalClass \| PlanePointGroup \| LinePointGroup>, x: Rational[]): SiteSymmetry<Rational[], PointOp>; siteSymmetry(this: Setting<CrystalClass \| PlanePointGroup \| LinePointGroup>, x: number[], options?: { tolerance?: number }): SiteSymmetry<number[], PointOp>; siteSymmetry(this: Setting<MagneticPointGroup>, x: Uvw): SiteSymmetry<Uvw, PointOp<boolean>>; siteSymmetry(this: Setting<MagneticPointGroup>, x: Hkl): SiteSymmetry<Hkl, PointOp<boolean>>; siteSymmetry(this: Setting<MagneticPointGroup>, x: Rational[]): SiteSymmetry<Rational[], PointOp<boolean>>; siteSymmetry(this: Setting<MagneticPointGroup>, x: number[], options?: { tolerance?: number }): SiteSymmetry<number[], PointOp<boolean>>; siteSymmetry(this: Setting<AffineGroupKey>, x: Rational[]): SiteSymmetry<Rational[], AffineOp>; siteSymmetry(this: Setting<AffineGroupKey>, x: number[], options?: { tolerance?: number }): SiteSymmetry<number[], AffineOp>` | Overloads per family, as `operations`, and per argument (rule S): `Uvw`, `Hkl` (CC, MPG, PPG, LPG); an exact point, a floating-point point with the tolerance (all families). |
 | `Setting::orbit` | `orbit(self: Setting[PointGroupKey], x: Uvw) -> list[OrbitEntry[Uvw]]; orbit(self: Setting[PointGroupKey], x: Hkl) -> list[OrbitEntry[Hkl]]; orbit(x: FractionArrayLike) -> list[OrbitEntry[FractionArray]]; orbit(x: FloatArrayLike, *, tolerance: float = EPSILON) -> list[OrbitEntry[FloatArray]]` | `orbit(this: Setting<PointGroupKey>, x: Uvw): OrbitEntry<Uvw>[]; orbit(this: Setting<PointGroupKey>, x: Hkl): OrbitEntry<Hkl>[]; orbit(x: Rational[]): OrbitEntry<Rational[]>[]; orbit(x: number[], options?: { tolerance?: number }): OrbitEntry<number[]>[]` | Overloads as `site_symmetry`. |
 | `Setting::site_symmetry_with` | `site_symmetry(x, *, tolerance)` | `siteSymmetry(x, { tolerance })` | **Folded:** into `site_symmetry` (rule O). |
@@ -550,7 +559,7 @@ the note of each row names the families, found by compiling every method for eve
 | `SiteSymmetry::translations` | `translations: list[IntArray]` | `readonly translations: number[][]` |  |
 | `SiteSymmetry::multiplicity` | `multiplicity: int` | `readonly multiplicity: number` |  |
 | `SiteSymmetry::is_general` | `is_general: bool` | `readonly isGeneral: boolean` |  |
-| `SiteSymmetry::point_group` | `point_group(self: SiteSymmetry[Site, PointOp \| AffineOp]) -> Identified[CrystalClass] \| Identified[PlanePointGroup] \| Identified[LinePointGroup]; point_group(self: SiteSymmetry[Site, PointOp[bool]]) -> Identified[MagneticPointGroup]; point_group(self: SiteSymmetry[FloatArray, CartesianOp]) -> CartesianIdentified[LinePointGroup] \| CartesianIdentified[PlanePointGroup] \| CartesianIdentified[CrystalClass] \| CartesianIdentified[MagneticPointGroup] \| None` | `pointGroup(this: SiteSymmetry<Site, PointOp \| AffineOp>): Identified<CrystalClass> \| Identified<PlanePointGroup> \| Identified<LinePointGroup>; pointGroup(this: SiteSymmetry<Site, PointOp<boolean>>): Identified<MagneticPointGroup>; pointGroup(this: SiteSymmetry<number[], CartesianOp>): CartesianIdentified<LinePointGroup> \| CartesianIdentified<PlanePointGroup> \| CartesianIdentified<CrystalClass> \| CartesianIdentified<MagneticPointGroup> \| undefined` | Overloads per operation (two impl blocks: `SymOp`, `CartesianOp`); the key type by N and the time reversal (decision 2). The site of a frieze group has a plane point group. |
+| `SiteSymmetry::point_group` | `point_group(self: SiteSymmetry[Site, PointOp \| AffineOp]) -> Identified[CrystalClass] \| Identified[PlanePointGroup] \| Identified[LinePointGroup]; point_group(self: SiteSymmetry[Site, PointOp[bool]]) -> Identified[MagneticPointGroup]; point_group(self: SiteSymmetry[Site, SymOp[bool \| None, FractionArray \| None]]) -> Identified[CrystalClass] \| Identified[PlanePointGroup] \| Identified[LinePointGroup] \| Identified[MagneticPointGroup]; point_group(self: SiteSymmetry[FloatArray, CartesianOp]) -> CartesianIdentified[LinePointGroup] \| CartesianIdentified[PlanePointGroup] \| CartesianIdentified[CrystalClass] \| CartesianIdentified[MagneticPointGroup] \| None` | `pointGroup(this: SiteSymmetry<Site, PointOp \| AffineOp>): Identified<CrystalClass> \| Identified<PlanePointGroup> \| Identified<LinePointGroup>; pointGroup(this: SiteSymmetry<Site, PointOp<boolean>>): Identified<MagneticPointGroup>; pointGroup(this: SiteSymmetry<Site, PointOp<boolean \| undefined> \| AffineOp<boolean \| undefined>>): Identified<CrystalClass> \| Identified<PlanePointGroup> \| Identified<LinePointGroup> \| Identified<MagneticPointGroup>; pointGroup(this: SiteSymmetry<number[], CartesianOp>): CartesianIdentified<LinePointGroup> \| CartesianIdentified<PlanePointGroup> \| CartesianIdentified<CrystalClass> \| CartesianIdentified<MagneticPointGroup> \| undefined` | Overloads per operation (two impl blocks: `SymOp`, `CartesianOp`); the key type by N and the time reversal (decision 2), and one for a site symmetry whose kind of operation the type does not tell (`SiteSymmetry.fromJSON`). The site of a frieze group has a plane point group. |
 | `OrbitEntry` | `class OrbitEntry(Generic[X])` | `class OrbitEntry<X>` | Fields only, a class as its image may be a class (rule R). Traits: Eq. |
 | `OrbitEntry::image` | `image: X` | `readonly image: X` |  |
 | `OrbitEntry::operations` | `operations: list[int]` | `readonly operations: number[]` |  |
@@ -1118,7 +1127,16 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
    is `None` or an array: `SymOp(linear, translation=None, *, time_reversal=None)`,
    `SymOp.identity(dimension, *, translation=False, time_reversal=None)`,
    `CartesianOp(matrix, *, time_reversal=None)`. A `CartesianGroup` of operations with a
-   time-reversal part is magnetic; a list that mixes the two kinds is a `TypeError`.
+   time-reversal part is magnetic; a list that mixes the two kinds is a `TypeError`. The
+   identity of a magnetic group does not reverse time: `SymOp.identity` takes the time reversal
+   `false` (Python `False`), and refuses `true` with a `RangeError` (`ValueError`), which no
+   identity has. `SymOp.parse` reads the operation in the first of the dimensions 1, 2 and 3,
+   without and with time reversal, in which the crate reads the text (no text is read in two);
+   a text read in none is refused with the crate's error of reading it in the dimension and the
+   kind its text shows: the number of the entries separated by commas before a `[`, 1 to 3, with
+   time reversal where the text holds a `[`; four entries are three coordinates and a last entry
+   ±1, with time reversal; any other number, three dimensions without time reversal. Two operations of different dimensions or kinds are never equal; their product
+   is a `TypeError` for different kinds and a `RangeError` for different dimensions.
 5. **`MagneticPointGroup`.** 122 members named by the rule of `GUIDE.md` §5 applied to the short
    symbol of each group (`_32` for `32`, `_321P` for the grey `321'`, `_32P` for `32'`, as the
    variant of `BlackWhitePointGroup`), defined in the order of `ALL`. The variants are the
@@ -1204,14 +1222,20 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
     application sets `build.target: 'es2022'` (the top-level `await`) and
     `optimizeDeps.exclude: ['symcrys']` (so that the `.wasm` file is found next to the module).
     The module is built in the profile `wasm` of the workspace (`opt-level = "s"`, LTO, one
-    codegen unit, `panic = "abort"`), so that the profiles of the crate stay as they are. With the
-    whole API of the crate reachable it measures 1.70 MB, 0.52 MB gzipped, of which the core
-    1.55 MB, 0.48 MB gzipped. The core at level 3 with LTO measures 2.61 MB, 0.75 MB gzipped, so
-    that `wasm` takes 41 % off its bytes and 36 % off it gzipped, and its slowest calls (groups of
-    a caller in floating point) take two thirds of their time in `wasm`. `wasm-opt` would take another 28 % off the bytes and 7 % off
-    the gzipped module, and is not used. Its budget is 2 MiB, the measured size and room for the
-    conversions of the boundary of the whole API, held by the tests of the package; it changes
-    with this decision only.
+    codegen unit, `panic = "abort"`, the names of the functions stripped), so that the profiles of
+    the crate stay as they are. A module that reached the calls the benchmarks time measured
+    1.70 MB, 0.52 MB gzipped, of which the core 1.55 MB, 0.48 MB gzipped; the core at level 3 with
+    LTO measured 2.61 MB, 0.75 MB gzipped, so that `wasm` takes 41 % off its bytes and 36 % off it
+    gzipped, and its slowest calls (groups of a caller in floating point) take two thirds of their
+    time in `wasm`. `wasm-opt` would take another 28 % off the bytes and 7 % off the gzipped
+    module, and is not used. The binding reaches the analyses of the crate in each dimension and
+    family it serves, beyond those calls: with the point groups of every family bound it measured
+    2.50 MB with the section of the names of the functions, which is no part of the code, and
+    1.98 MB without; the unions told apart by `kind` read by one reader of objects, without the
+    tagged enums of `serde`, and the members of the enumerations found by one function for all,
+    it measures 1.81 MB, 0.62 MB gzipped. Its budget is 4 MiB of the raw module while the
+    bindings are built, held by the tests of the package; it is measured again and fixed once the
+    npm package binds the whole API, and changes with this decision only.
 19. **Examples.** Every doc comment has an example that runs and states its results: in Python a
     doctest, in TypeScript a block after `@example` in which a line `expression; // => value`
     states the value of the expression. A test of each binding runs the examples of everything the
@@ -1243,3 +1267,34 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
     binding's text. A value that the crate makes from its text only, without a constructor of its
     parts (`SymbolicIndices`), has no public constructor; its JSON form is the text that the crate
     writes and what reading it needs besides (`{ text, dimension }`), read back by the crate.
+22. **Results the crate makes only itself** (TypeScript). A result of the crate without a
+    constructor of its parts (`SymmetryPosition`, `DirectionElements`, `SiteSymmetry`,
+    `OrbitEntry`, `Identified`, `CrystalForm`) holds the data the crate gave it. Its `equals`
+    compares them field by field, each as its own type compares (a number, a string, a boolean or
+    a key by `===`, a value of the package by its `equals`, which asks the crate): the crate's
+    equality of the fields, derived in the crate; a value of another class or dimension is never
+    equal. Its `fromJSON` checks the shape and the types of the fields, refuses with a
+    `RangeError` what the crate never gives (a zero direction, an order of a rotation that no
+    rotation has, parts of different dimensions or counts, a setting of another group than the
+    key, a correspondence that is no list of operations of the group), and makes the value of
+    them, a field that is a value of the package read by its own `fromJSON`, whose errors name
+    the outer reader (GUIDE.md §5, "Errors"); a field whose class
+    the JSON form cannot tell is written with the name of its class beside it (`siteType` of a
+    `SiteSymmetry`, `imageType` of an `OrbitEntry`: `'Uvw'` or `'Hkl'`), and a value of a key of a
+    family (`Identified`) is read in the family its caller names, as a `Setting` is
+    (`Identified.fromJSON(K, json)`). The JSON form of an `OperationDescription`, which the
+    crate's struct makes of its fields in a dimension that the identity and the inversion do not
+    show, holds the fields and the dimension. A method of space only (`DirectionElements.rotation`)
+    is refused for another dimension by the layer, which knows the dimension of the data it
+    holds (decision 17).
+23. **Keys and settings at the boundary** (TypeScript). A key holds its symbol as the crate writes
+    it, its singleton made from `crates/members.txt` (rule K); the native module reads the symbol
+    back as the key whose `Display` it is, exactly, and `of(symbol)` and `fromJSON(json)` are the
+    crate's `FromStr`. A setting holds its key and its 1-based index, which it passes with each
+    question; the native module asks the key for `setting(index)`, and `equals` compares the key
+    by `===` and the index, the crate's equality of a setting. The family of a key is told by
+    its class, so that a method that some families lack is refused with a `TypeError` before the
+    native module is called (decision 3). The query of `settingWith` is an object of the criteria
+    of the family, each optional and `undefined` as none; a criterion the family does not know is
+    a `TypeError`, as the types of the declarations forbid it. The unions `CatalogueKey` and
+    `PointGroupKey` hold the key types the package binds, and grow with them.

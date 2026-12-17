@@ -1,0 +1,125 @@
+// The declarations of the point groups as a caller imports them, checked by `tsc` under
+// `strict`: what compiles, and with `@ts-expect-error`, what does not.
+
+import {
+  CrystalClass,
+  CrystalForm,
+  CrystalFormType,
+  Eigensymmetry,
+  Hkl,
+  Identified,
+  Lattice,
+  LinePointGroup,
+  OperationDescription,
+  PlanePointGroup,
+  Rational,
+  Setting,
+  SiteSymmetry,
+  SymOp,
+  Uvw,
+} from 'symcrys';
+import type {
+  AffineOp,
+  CatalogueKey,
+  CrystalClassSymbol,
+  Direction,
+  LatticeAxes,
+  LineCrystalFormType,
+  OrbitEntry,
+  PlaneCrystalFormType,
+  PlanePointGroupSymbol,
+  PointGroupKey,
+  PointOp,
+  Site,
+} from 'symcrys';
+
+/** A key is written as the union of the symbols of its family. */
+export const symbol: CrystalClassSymbol = CrystalClass.of('4/m 2/m 2/m').toString();
+// @ts-expect-error: '4/m 2/m 2/m' is read by `of`, but is no symbol the crate writes.
+export const full: CrystalClassSymbol = '4/m 2/m 2/m';
+// @ts-expect-error: a symbol of a crystal class is no symbol of a plane point group.
+export const plane: PlanePointGroupSymbol = 'm-3m';
+// @ts-expect-error: the keys are the singletons of `of`, made by no constructor.
+new CrystalClass();
+// @ts-expect-error: a key of one family is no key of another.
+export const wrongFamily: CrystalClass = PlanePointGroup.of('m');
+export const keys: CatalogueKey[] = [CrystalClass.of('m'), PlanePointGroup.of('m'), LinePointGroup.of('m')];
+export const all: readonly PlanePointGroup[] = PlanePointGroup.ALL;
+
+/** A setting is generic in its key, its methods typed on their receiver. */
+const cubic: Setting<CrystalClass> = CrystalClass.of('m-3m').defaultSetting();
+export const general: Setting<PointGroupKey> = cubic;
+export const parsed: Setting<PlanePointGroup> = Setting.parse(PlanePointGroup, '3 1 m');
+export const axes: LatticeAxes | undefined = cubic.axes();
+// @ts-expect-error: the axes are a choice of the crystal classes, not of the plane point groups.
+parsed.axes();
+// @ts-expect-error: the query of a plane point group has no criterion axes.
+PlanePointGroup.of('3m').settingWith({ axes: 'Hexagonal' });
+// @ts-expect-error: the axes are a member of LatticeAxes.
+CrystalClass.of('3').settingWith({ axes: 'hexagonal' });
+// @ts-expect-error: a setting is parsed in a family of keys.
+Setting.parse(Lattice, 'm');
+
+/** The overloads of the families give the type of a crystal form. */
+export const forms: CrystalForm<CrystalFormType>[] = cubic.crystalForms();
+export const edges: CrystalForm<PlaneCrystalFormType>[] = parsed.crystalForms();
+export const line: CrystalForm<LineCrystalFormType>[] = LinePointGroup.of('m').defaultSetting().crystalForms();
+// @ts-expect-error: the forms of a crystal class are of the kinds of space.
+export const wrongForms: CrystalForm<PlaneCrystalFormType>[] = cubic.crystalForms();
+
+/** The overloads of the kinds of site give the type of the site symmetry and the orbit. */
+export const face: SiteSymmetry<Hkl, PointOp> = cubic.siteSymmetry(new Hkl(1, 1, 1));
+export const direction: SiteSymmetry<Uvw, PointOp> = cubic.siteSymmetry(new Uvw(0, 0, 1));
+export const orbit: OrbitEntry<Uvw>[] = cubic.orbit(new Uvw(1, 0, 0));
+// @ts-expect-error: the orbit of a face holds faces.
+export const wrongOrbit: OrbitEntry<Uvw>[] = cubic.orbit(new Hkl(1, 0, 0));
+export const sites: Site[] = [new Uvw(1, 0), new Hkl(1, 0), [new Rational(1, 2)], [0.5]];
+export const directions: Direction[] = [new Uvw(1, 0), new Hkl(1, 0)];
+export const identified: Identified<CrystalClass> | Identified<PlanePointGroup> | Identified<LinePointGroup> = face.pointGroup();
+// @ts-expect-error: the results are readonly.
+face.operations.push(0);
+
+/** A value whose family or kind of operation the type does not tell has the methods of all. */
+const read = SiteSymmetry.fromJSON(JSON.parse(JSON.stringify(face)));
+export const readGroup: Identified<CrystalClass> | Identified<PlanePointGroup> | Identified<LinePointGroup> =
+  read.pointGroup();
+export const surfaceForms: CrystalForm<CrystalFormType | PlaneCrystalFormType | LineCrystalFormType>[] | undefined =
+  face.pointGroup().setting()?.crystalForms();
+const anyFamily: Setting<PointGroupKey> = parsed;
+export const anyForms: CrystalForm<CrystalFormType | PlaneCrystalFormType | LineCrystalFormType>[] =
+  anyFamily.crystalForms();
+export const anyOperations: PointOp[] = anyFamily.operations();
+export const anyGenerators: PointOp[] = anyFamily.generators();
+export const anyDescriptions: OperationDescription[] = anyFamily.describeOperations();
+export const anyOrbit: OrbitEntry<Hkl>[] = anyFamily.orbit(new Hkl(1, 0));
+export const anySite: SiteSymmetry<Uvw, PointOp> = anyFamily.siteSymmetry(new Uvw(1, 0));
+export const anyBasis: readonly (readonly number[])[] = anyFamily.latticeBasis();
+export const anyDirections = anyFamily.symmetryDirections();
+export const anyRestrictions = anyFamily.cellRestrictions();
+// @ts-expect-error: the axes are a choice of the crystal classes, which the union does not tell.
+anyFamily.axes();
+
+/** An operation is generic in its time reversal and translation part. */
+export const op: PointOp = new SymOp([[0, -1], [1, 0]]);
+export const affine: AffineOp = new SymOp([[1, 0], [0, 1]], [new Rational(1, 2), Rational.ZERO]);
+export const magnetic: PointOp<boolean> = SymOp.identity(3, { timeReversal: false });
+export const affineIdentity: AffineOp = SymOp.identity(2, { translation: true });
+export const parsedAffine: AffineOp<boolean | undefined> = SymOp.parse('x+1/2,y', { translation: true });
+export const exact: readonly Rational[] = op.point([Rational.ZERO, Rational.ONE]);
+export const float: readonly number[] = op.point([0.5, 0.5]);
+// @ts-expect-error: a point in floating point gives numbers.
+export const wrongPoint: readonly Rational[] = op.point([0.5, 0.5]);
+// @ts-expect-error: a point operation has no translation part.
+export const noTranslation: readonly Rational[] = op.translationPart();
+// @ts-expect-error: a translation part is of rationals.
+new SymOp([[1]], [0.5]);
+// @ts-expect-error: an operation composes with one of its kind.
+op.compose(affine);
+export const ops: readonly PointOp[] = cubic.operations();
+export const kept: readonly number[] = new Lattice([[1, 0], [0, 1]]).operationsInBravaisGroup(PlanePointGroup.of('4mm').defaultSetting().operations());
+
+/** The descriptions and the vocabulary. */
+export const description: OperationDescription = OperationDescription.parse('3+_111', 3);
+export const eigensymmetry: Eigensymmetry = CrystalFormType.eigensymmetry('Cube');
+// @ts-expect-error: the name of a kind of form is no member of the union.
+CrystalFormType.faces('cube');

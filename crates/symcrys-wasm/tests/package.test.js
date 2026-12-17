@@ -26,10 +26,11 @@ test('bundlers keep the initialisation of the module', () => {
 });
 
 test('the module stays within its budget of size', async () => {
-  // `crates/MAPPING.md`, decision 18: the module with the whole API of the crate reachable measures
-  // 1.70 MB in the profile `wasm`, and the budget of 2 MiB leaves room for the conversions of the
-  // boundary of the whole API. It changes with that decision only.
-  const budget = 2 * 1024 * 1024;
+  // `crates/MAPPING.md`, decision 18: the module with the point groups of every family bound
+  // measures 1.81 MB in the profile `wasm`; the budget of 4 MiB holds while the bindings are built,
+  // and is measured again and fixed once the package binds the whole API. It changes with that
+  // decision only.
+  const budget = 4 * 1024 * 1024;
   const module = new URL('pkg/symcrys_wasm_bg.wasm', import.meta.resolve('symcrys/package.json'));
   const { size } = await stat(module);
   assert.ok(size <= budget, `the module has ${size} bytes, beyond its budget of ${budget}`);

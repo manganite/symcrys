@@ -28,11 +28,39 @@ export type { CellRestrictions } from './cells.js';
 export { CoordinateChange } from './change.js';
 export { Coordinates } from './coordinates.js';
 export { ConventionalDefect, GroupDefect, SymcrysError, ToleranceDefect } from './errors.js';
+export { DirectionElements, OperationDescription, SymmetryPosition } from './descriptions.js';
+export type { OperationKind, Sense } from './descriptions.js';
+export { CrystalForm } from './forms.js';
 export { Hkil, Hkl, IndexForm, SymbolicIndices, Uvtw, Uvw } from './indices.js';
+export { CrystalClass, LinePointGroup, PlanePointGroup } from './keys.js';
+export type {
+  CatalogueKey,
+  CrystalClassSymbol,
+  LinePointGroupSymbol,
+  PlanePointGroupSymbol,
+  PointGroupKey,
+} from './keys.js';
 export { CellAngles, CellParameters, Lattice, PlaneCellParameters } from './lattice.js';
 export type { DirectVector, ReciprocalVector } from './lattice.js';
+export { SymOp } from './operations.js';
+export type { AffineOp, PointOp } from './operations.js';
 export { Rational } from './rational.js';
+export { Setting } from './setting.js';
+export { Identified, OrbitEntry, SiteSymmetry } from './sites.js';
+export type { Direction, Point, Site } from './sites.js';
 export { EPSILON, tolerances } from './tolerances.js';
+export {
+  CrystalFamily,
+  CrystalFormType,
+  CrystalSystem,
+  Eigensymmetry,
+  HhlCondition,
+  LineCrystalFormType,
+  PlaneCrystalFormType,
+  PlaneCrystalSystem,
+  TensorProperty,
+} from './vocabulary.js';
+export type { LatticeAxes } from './vocabulary.js';
 
 /**
  * The version of the package, which is that of the crate `symcrys`.

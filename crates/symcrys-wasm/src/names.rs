@@ -18,6 +18,8 @@ pub(crate) trait Named: Sized + Copy + 'static {
     const TYPE: &'static str;
     /// The names of the variants.
     const NAMES: &'static [&'static str];
+    /// The variants, in the order of [`NAMES`](Self::NAMES).
+    const VALUES: &'static [Self];
     /// The name of the variant.
     fn name(self) -> &'static str;
     /// The variant of a name.
@@ -30,6 +32,7 @@ macro_rules! named {
         impl $crate::names::Named for $ty {
             const TYPE: &'static str = stringify!($ty);
             const NAMES: &'static [&'static str] = &[$(stringify!($variant)),+];
+            const VALUES: &'static [Self] = &[$($ty::$variant),+];
             fn name(self) -> &'static str {
                 match self {
                     $($ty::$variant => stringify!($variant)),+
@@ -46,9 +49,34 @@ macro_rules! named {
 }
 pub(crate) use named;
 
-/// What a refusal of a name that is no member says the member must be.
-fn expected<T: Named>() -> String {
-    format!("a {}, one of {}", T::TYPE, T::NAMES.join(", "))
+/// What a refusal of a name that is no member of the type `type_name`, of the variants `names`,
+/// says the member must be.
+pub(crate) fn expected(type_name: &str, names: &[&str]) -> String {
+    format!("a {type_name}, one of {}", names.join(", "))
+}
+
+/// The position of `given` among `names`.
+pub(crate) fn index_of_name(given: &str, names: &[&str]) -> Option<usize> {
+    names.iter().position(|&n| n == given)
+}
+
+/// The position among `names`, the variants of `type_name`, of the member that the caller names
+/// as the argument `name` of `operation`: a `TypeError` where it is no string or names no
+/// member. One function for every enumeration, which [`member`] calls with the names of each.
+fn member_index(
+    value: &JsValue,
+    name: &str,
+    operation: &'static str,
+    type_name: &str,
+    names: &[&str],
+) -> Result<usize, Refusal> {
+    let given = text(value, name, operation)?;
+    index_of_name(&given, names).ok_or_else(|| {
+        Refusal::Type(format!(
+            "{operation}: {name} must be {}, not '{given}'",
+            expected(type_name, names)
+        ))
+    })
 }
 
 /// The member that the caller names as the argument `name` of `operation`: a `TypeError` where it
@@ -58,13 +86,7 @@ pub(crate) fn member<T: Named>(
     name: &str,
     operation: &'static str,
 ) -> Result<T, Refusal> {
-    let given = text(value, name, operation)?;
-    T::from_name(&given).ok_or_else(|| {
-        Refusal::Type(format!(
-            "{operation}: {name} must be {}, not '{given}'",
-            expected::<T>()
-        ))
-    })
+    member_index(value, name, operation, T::TYPE, T::NAMES).map(|i| T::VALUES[i])
 }
 
 /// A member in the plain data of the boundary, written and read as the name of its variant.
@@ -83,7 +105,7 @@ impl<'de, T: Named> Deserialize<'de> for Member<T> {
         impl<T: Named> Visitor<'_> for Name<T> {
             type Value = Member<T>;
             fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-                f.write_str(&expected::<T>())
+                f.write_str(&expected(T::TYPE, T::NAMES))
             }
             fn visit_str<E: de::Error>(self, v: &str) -> Result<Self::Value, E> {
                 T::from_name(v)

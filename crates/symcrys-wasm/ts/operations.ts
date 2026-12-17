@@ -1,0 +1,489 @@
+// The class `SymOp` (`crates/MAPPING.md`, "Operations", rule G, decision 4): a symmetry operation
+// (W, w) in a lattice basis, an immutable value of its linear part, its translation part (of an
+// affine operation) and its time reversal (of an operation of a magnetic group), which it passes
+// to the native module with each question. Every value is made, read, written, compared and
+// answered by the crate.
+
+import * as native from '../pkg/symcrys_wasm.js';
+import type { OperationParts } from '../pkg/symcrys_wasm.js';
+import { exact, exactness, instance, numbers, options as optionsOf, rationals, rows } from './arguments.js';
+import { CoordinateChange } from './change.js';
+import { call } from './errors.js';
+import { Hkl, Uvw } from './indices.js';
+import type { Rational } from './rational.js';
+import { GIVEN, describe, given } from './values.js';
+
+/** Any operation: of any kind of time reversal and translation part. */
+type AnyOp = SymOp<boolean | undefined, readonly Rational[] | undefined>;
+
+// The functions that make the values of the parts the crate gave take them as `unknown`, so that
+// the declarations of the package name no type of the native module.
+
+/** The operations of the parts the crate gave (`OperationParts[]`). */
+export function operationsOf(parts: unknown): AnyOp[] {
+  return (parts as readonly OperationParts[]).map((p) => given(SymOp, p) as AnyOp);
+}
+
+/** The operation of the parts the crate gave (`OperationParts`). */
+export function operationOf(parts: unknown): AnyOp {
+  return given(SymOp, parts as OperationParts) as AnyOp;
+}
+
+/** The parts of an operation, as the native module reads them. */
+export function partsOf(op: AnyOp): {
+  linear: readonly (readonly number[])[];
+  translation: readonly Rational[] | undefined;
+  timeReversal: boolean | undefined;
+} {
+  return { linear: op.linearPart(), translation: op.translationPart(), timeReversal: op.timeReversal() };
+}
+
+/** The argument `name` of `operation` that is to be a `SymOp`. */
+function operationArgument(value: unknown, name: string, operation: string): AnyOp {
+  return instance(value, SymOp, name, operation) as AnyOp;
+}
+
+/** The time reversal of the options of the constructor of `operation`: `undefined` for none. */
+function timeReversalOption(value: unknown, operation: string): unknown {
+  return optionsOf(value as { timeReversal?: unknown } | undefined, operation).timeReversal;
+}
+
+/**
+ * A symmetry operation (W, w) of one, two or three dimensions in a lattice basis: W an integer
+ * matrix of determinant ±1, w the translation part of an affine operation (`undefined` for a
+ * point operation), with the time reversal of an operation of a magnetic group (`undefined` for
+ * an operation without time reversal). `T` is the type of the time reversal, `W` that of the
+ * translation part. Immutable; written as ITA writes a general position, `-x,-y,z+1/2`, with the
+ * image of the magnetic moment of an operation of a magnetic group, `-x,y,-z [u,-v,w]`.
+ *
+ * @see {@link https://docs.rs/symcrys/latest/symcrys/struct.SymOp.html | SymOp} of the crate.
+ * @example
+ * ```ts
+ * import { SymOp } from 'symcrys';
+ *
+ * const screw = SymOp.parse('-x,-y,z+1/2', { translation: true });
+ * screw.linearPart(); // => [[-1, 0, 0], [0, -1, 0], [0, 0, 1]]
+ * screw.translationPart().map(String); // => ['0', '0', '1/2']
+ * screw.compose(screw).toString(); // => 'x,y,z+1'
+ * ```
+ */
+export class SymOp<
+  T extends boolean | undefined = undefined,
+  W extends readonly Rational[] | undefined = undefined,
+> {
+  readonly #linear: readonly (readonly number[])[];
+  readonly #translation: W;
+  readonly #timeReversal: T;
+
+  /**
+   * The operation (W, w), with its time reversal: a point operation without `translation`, an
+   * operation of a magnetic group with the option `timeReversal`.
+   *
+   * @throws TypeError where an entry is no integer, the translation part not of `Rational`s or
+   * the time reversal no boolean; a `RangeError` for a matrix that is not square of 1, 2 or 3
+   * rows or a translation part of another length; a {@link SymcrysError} of the kind
+   * `NotUnimodular` where W does not have determinant ±1, `Overflow` for an entry beyond
+   * ±(2⁵³ − 1).
+   * @example
+   * ```ts
+   * import { Rational, SymOp } from 'symcrys';
+   *
+   * const half = new Rational(1, 2);
+   * new SymOp([[0, -1], [1, 0]]).toString(); // => '-y,x'
+   * new SymOp([[-1, 0], [0, 1]], [half, Rational.ZERO]).toString(); // => '-x+1/2,y'
+   * new SymOp([[1, 0], [0, -1]], undefined, { timeReversal: true }).toString(); // => 'x,-y [u,-v]'
+   * ```
+   */
+  constructor(
+    linear: readonly (readonly number[])[],
+    translation?: W,
+    options?: { readonly timeReversal?: T },
+  );
+  constructor(...args: unknown[]) {
+    const parts: OperationParts =
+      args[0] === GIVEN
+        ? (args[1] as OperationParts)
+        : call(() =>
+            native.sym_op_new(
+              args[0],
+              args[1] === undefined ? undefined : exact(args[1], 'the translation part', 'SymOp'),
+              timeReversalOption(args[2], 'SymOp'),
+            ),
+          );
+    this.#linear = rows(parts.linear);
+    this.#translation = (
+      parts.translation === undefined ? undefined : rationals(parts.translation)
+    ) as W;
+    this.#timeReversal = parts.timeReversal as T;
+    Object.freeze(this);
+  }
+
+  /**
+   * The identity of the dimension given: a point operation, or with `translation` the affine
+   * identity; with `timeReversal: false` the identity of a magnetic group, which does not
+   * reverse time.
+   *
+   * @throws TypeError where `dimension` is no integer or an option no boolean; a `RangeError`
+   * for a dimension other than 1, 2 or 3, or `timeReversal: true`, which the identity has not.
+   * @example
+   * ```ts
+   * import { SymOp } from 'symcrys';
+   *
+   * SymOp.identity(3).toString(); // => 'x,y,z'
+   * SymOp.identity(2, { translation: true }).translationPart().map(String); // => ['0', '0']
+   * SymOp.identity(1, { timeReversal: false }).toString(); // => 'x [u]'
+   * ```
+   */
+  static identity(
+    dimension: number,
+    options: { readonly translation: true; readonly timeReversal: false },
+  ): AffineOp<boolean>;
+  static identity(
+    dimension: number,
+    options: { readonly translation?: false; readonly timeReversal: false },
+  ): PointOp<boolean>;
+  static identity(dimension: number, options: { readonly translation: true }): AffineOp;
+  static identity(dimension: number, options?: { readonly translation?: false }): PointOp;
+  static identity(
+    dimension: number,
+    options?: { readonly translation?: boolean; readonly timeReversal?: boolean },
+  ): AnyOp;
+  static identity(
+    dimension: number,
+    options?: { readonly translation?: boolean; readonly timeReversal?: boolean },
+  ): AnyOp {
+    const { translation, timeReversal } = optionsOf(options, 'SymOp.identity');
+    return operationOf(call(() => native.sym_op_identity(dimension, translation, timeReversal)));
+  }
+
+  /**
+   * The operation a text writes, as the crate reads it: the coordinates of the image of a point,
+   * as ITA writes a general position, of 1, 2 or 3 dimensions, which the text gives; for an
+   * operation of a magnetic group followed by the image of the moment, `-x,y,-z [u,-v,w]`, or a
+   * last entry `+1` or `-1`. An overbar for a minus sign (`x̄,y,z̄`) and spaces are read. With
+   * `translation` the operation is affine, and its coordinates may have constant terms.
+   *
+   * @throws TypeError where `text` is no string or the option no boolean; a {@link SymcrysError}
+   * of the kind `Parse` for a text of no operation (for a point operation, one with a constant
+   * term), `NotUnimodular` for a linear part that does not have determinant ±1.
+   * @example
+   * ```ts
+   * import { SymOp } from 'symcrys';
+   *
+   * SymOp.parse('-y,x,z').linearPart(); // => [[0, -1, 0], [1, 0, 0], [0, 0, 1]]
+   * SymOp.parse('x̄, y, z̄ [u, v̄, w]').timeReversal(); // => true
+   * SymOp.parse('x+1/2,-y', { translation: true }).toString(); // => 'x+1/2,-y'
+   * ```
+   */
+  static parse(text: string, options: { readonly translation: true }): AffineOp<boolean | undefined>;
+  static parse(
+    text: string,
+    options?: { readonly translation?: false },
+  ): PointOp<boolean | undefined>;
+  static parse(text: string, options?: { readonly translation?: boolean }): AnyOp;
+  static parse(text: string, options?: { readonly translation?: boolean }): AnyOp {
+    const { translation } = optionsOf(options, 'SymOp.parse');
+    return operationOf(call(() => native.sym_op_parse(text, translation)));
+  }
+
+  /**
+   * Reads the JSON form that {@link SymOp.toJSON} writes, `{ linear, translation?,
+   * timeReversal? }`, as the constructor reads its arguments.
+   *
+   * @throws TypeError where `json` is no object of the parts of an operation; the errors of the
+   * constructor.
+   * @example
+   * ```ts
+   * import { SymOp } from 'symcrys';
+   *
+   * SymOp.fromJSON(JSON.parse('{"linear":[[0,1],[1,0]]}')).toString(); // => 'y,x'
+   * ```
+   */
+  static fromJSON(json: unknown): AnyOp {
+    if (typeof json !== 'object' || json === null || Array.isArray(json)) {
+      throw new TypeError(
+        'SymOp.fromJSON: the JSON form of a SymOp is an object { linear, translation?, ' +
+          `timeReversal? }, not ${describe(json)}`,
+      );
+    }
+    return operationOf(call(() => native.sym_op_from_json(json)));
+  }
+
+  /**
+   * The linear part W, its rows.
+   *
+   * @example
+   * ```ts
+   * import { SymOp } from 'symcrys';
+   *
+   * SymOp.parse('-x').linearPart(); // => [[-1]]
+   * ```
+   */
+  linearPart(): readonly (readonly number[])[] {
+    return this.#linear;
+  }
+
+  /**
+   * The translation part w of an affine operation; `undefined` for a point operation.
+   *
+   * @example
+   * ```ts
+   * import { SymOp } from 'symcrys';
+   *
+   * SymOp.parse('-x+1/2', { translation: true }).translationPart().map(String); // => ['1/2']
+   * SymOp.parse('-x').translationPart(); // => undefined
+   * ```
+   */
+  translationPart(): W {
+    return this.#translation;
+  }
+
+  /**
+   * The time reversal of an operation of a magnetic group, whether it reverses time; `undefined`
+   * for an operation without a time-reversal part.
+   *
+   * @example
+   * ```ts
+   * import { SymOp } from 'symcrys';
+   *
+   * SymOp.parse('-x,-y,z,-1').timeReversal(); // => true
+   * SymOp.parse('-x,-y,z').timeReversal(); // => undefined
+   * ```
+   */
+  timeReversal(): T {
+    return this.#timeReversal;
+  }
+
+  /**
+   * Whether the operation is combined with time reversal.
+   *
+   * @example
+   * ```ts
+   * import { SymOp } from 'symcrys';
+   *
+   * SymOp.parse('x,y,-z [-u,-v,w]').hasTimeReversal(); // => false
+   * SymOp.parse('x,y,-z [u,v,-w]').hasTimeReversal(); // => true
+   * ```
+   */
+  hasTimeReversal(): boolean {
+    return call(() => native.sym_op_has_time_reversal(this.#parts()));
+  }
+
+  /**
+   * The product: this operation after `other`, (W₁, w₁)(W₂, w₂) = (W₁W₂, W₁w₂ + w₁), with the
+   * product of their time reversals.
+   *
+   * @throws TypeError where `other` is no `SymOp` or one of another kind; a `RangeError` for one
+   * of another dimension; a {@link SymcrysError} of the kind `Overflow` where an entry does not
+   * fit.
+   * @example
+   * ```ts
+   * import { SymOp } from 'symcrys';
+   *
+   * const four = SymOp.parse('-y,x,z');
+   * four.compose(four).toString(); // => '-x,-y,z'
+   * ```
+   */
+  compose(other: SymOp<T, W>): SymOp<T, W> {
+    const o = operationArgument(other, 'other', 'SymOp.compose');
+    return operationOf(call(() => native.sym_op_compose(this.#parts(), partsOf(o)))) as SymOp<T, W>;
+  }
+
+  /**
+   * The inverse (W⁻¹, −W⁻¹w), with the same time reversal.
+   *
+   * @throws a {@link SymcrysError} of the kind `Overflow` where an entry does not fit.
+   * @example
+   * ```ts
+   * import { SymOp } from 'symcrys';
+   *
+   * SymOp.parse('-y,x,z').inverse().toString(); // => 'y,-x,z'
+   * ```
+   */
+  inverse(): SymOp<T, W> {
+    return operationOf(call(() => native.sym_op_inverse(this.#parts()))) as SymOp<T, W>;
+  }
+
+  /**
+   * The image Wx + w of a point: exact for an array of `Rational`s, in floating point for an
+   * array of numbers.
+   *
+   * @throws TypeError where the point is no array of `Rational`s or of numbers, or a mix; a
+   * `RangeError` for a point of another dimension; a {@link SymcrysError} of the kind `Overflow`
+   * where an exact coordinate does not fit, `NotFinite` for a coordinate that is not finite,
+   * `OutOfRange` where one in floating point exceeds the range of a number.
+   * @example
+   * ```ts
+   * import { Rational, SymOp } from 'symcrys';
+   *
+   * const op = SymOp.parse('-y,x-y,z');
+   * op.point([new Rational(1, 3), new Rational(2, 3), Rational.ZERO]).map(String); // => ['-2/3', '-1/3', '0']
+   * op.point([0.5, 0.25, 1]); // => [-0.25, 0.25, 1]
+   * ```
+   */
+  point(x: readonly Rational[]): readonly Rational[];
+  point(x: readonly number[]): readonly number[];
+  point(x: readonly Rational[] | readonly number[]): readonly Rational[] | readonly number[] {
+    if (!Array.isArray(x)) {
+      throw new TypeError(
+        `SymOp.point: the point must be an array of numbers or Rationals, not ${describe(x)}`,
+      );
+    }
+    const kind = exactness(x, 'the point', 'SymOp.point');
+    const image = call(() => native.sym_op_point(this.#parts(), kind, x));
+    return kind === 'float' ? numbers(image as number[]) : rationals(image as never);
+  }
+
+  /**
+   * The image W·[uvw] of a lattice direction.
+   *
+   * @throws TypeError where `uvw` is no `Uvw`; a `RangeError` for a direction of another
+   * dimension; a {@link SymcrysError} of the kind `Overflow` where an index does not fit.
+   * @example
+   * ```ts
+   * import { SymOp, Uvw } from 'symcrys';
+   *
+   * SymOp.parse('-y,x,z').direction(new Uvw(1, 1, 0)).toString(); // => '[-110]'
+   * ```
+   */
+  direction(uvw: Uvw): Uvw {
+    const d = instance(uvw, Uvw, 'uvw', 'SymOp.direction');
+    return given(Uvw, call(() => native.sym_op_direction(this.#parts(), d.indices)));
+  }
+
+  /**
+   * The image of a face (hkl), whose normal transforms with W⁻ᵀ.
+   *
+   * @throws TypeError where `hkl` is no `Hkl`; a `RangeError` for a face of another dimension;
+   * a {@link SymcrysError} of the kind `Overflow` where an index does not fit.
+   * @example
+   * ```ts
+   * import { Hkl, SymOp } from 'symcrys';
+   *
+   * SymOp.parse('-y,x-y,z').face(new Hkl(1, 0, 0)).toString(); // => '(-110)'
+   * ```
+   */
+  face(hkl: Hkl): Hkl {
+    const f = instance(hkl, Hkl, 'hkl', 'SymOp.face');
+    return given(Hkl, call(() => native.sym_op_face(this.#parts(), f.indices)));
+  }
+
+  /**
+   * The operation in the coordinates of a change (P, p) (ITA 2016 § 1.5.2.3, p. 84): W′ =
+   * P⁻¹WP, of an affine operation w′ = P⁻¹(w + (W − I)p); a point operation only under a change
+   * of basis, without a shift of origin.
+   *
+   * @throws TypeError where `change` is no `CoordinateChange`; a `RangeError` for a change of
+   * another dimension; a {@link SymcrysError} of the kind `NotChangeOfBasis` for a point
+   * operation and a change with a shift, `InvalidInput` where W′ is no integer matrix,
+   * `Overflow` where an entry does not fit.
+   * @example
+   * ```ts
+   * import { CoordinateChange, Rational, SymOp } from 'symcrys';
+   *
+   * const [zero, one] = [Rational.ZERO, Rational.ONE];
+   * const swap = CoordinateChange.fromLinear([[zero, one], [one, zero]]);
+   * SymOp.parse('-x,y').transformed(swap).toString(); // => 'x,-y'
+   * ```
+   */
+  transformed(change: CoordinateChange): SymOp<T, W> {
+    const c = instance(change, CoordinateChange, 'change', 'SymOp.transformed');
+    const { linear, shift } = c.toJSON();
+    return operationOf(
+      call(() => native.sym_op_transformed(this.#parts(), linear, shift)),
+    ) as SymOp<T, W>;
+  }
+
+  /**
+   * The text form, as ITA writes a general position, the image of the moment after the
+   * coordinates for an operation of a magnetic group, which {@link SymOp.parse} reads.
+   *
+   * @example
+   * ```ts
+   * import { SymOp } from 'symcrys';
+   *
+   * SymOp.parse('-x , y , -z , -1').toString(); // => '-x,y,-z [u,-v,w]'
+   * ```
+   */
+  toString(): string {
+    return call(() => native.sym_op_to_string(this.#parts()));
+  }
+
+  /**
+   * The JSON form, the linear part, and the translation part and the time reversal where the
+   * operation has them, which {@link SymOp.fromJSON} reads.
+   *
+   * @example
+   * ```ts
+   * import { SymOp } from 'symcrys';
+   *
+   * JSON.stringify(SymOp.parse('-x,y,z+1/2', { translation: true })); // => '{"linear":[[-1,0,0],[0,1,0],[0,0,1]],"translation":[{"numerator":0,"denominator":1},{"numerator":0,"denominator":1},{"numerator":1,"denominator":2}]}'
+   * ```
+   */
+  toJSON(): {
+    linear: readonly (readonly number[])[];
+    translation?: readonly Rational[];
+    timeReversal?: boolean;
+  } {
+    return {
+      linear: this.#linear,
+      ...(this.#translation === undefined ? {} : { translation: this.#translation }),
+      ...(this.#timeReversal === undefined ? {} : { timeReversal: this.#timeReversal }),
+    };
+  }
+
+  /**
+   * Whether the two are the same operation; operations of different dimensions or kinds never
+   * are.
+   *
+   * @throws TypeError where `other` is no `SymOp`.
+   * @example
+   * ```ts
+   * import { SymOp } from 'symcrys';
+   *
+   * SymOp.parse('-y,x').equals(SymOp.parse('x,y').compose(SymOp.parse('-y,x'))); // => true
+   * SymOp.parse('x').equals(SymOp.parse('x', { translation: true })); // => false
+   * ```
+   */
+  equals(other: SymOp<boolean | undefined, readonly Rational[] | undefined>): boolean {
+    const o = operationArgument(other, 'other', 'SymOp.equals');
+    return call(() => native.sym_op_equals(this.#parts(), partsOf(o)));
+  }
+
+  /** The parts, as the native module reads them. */
+  #parts(): ReturnType<typeof partsOf> {
+    return { linear: this.#linear, translation: this.#translation, timeReversal: this.#timeReversal };
+  }
+}
+
+/**
+ * A point operation: a linear part, without a translation part, with the time reversal `T`,
+ * `undefined` for an operation without time reversal, `boolean` for one of a magnetic group.
+ *
+ * @see {@link https://docs.rs/symcrys/latest/symcrys/type.PointOp.html | PointOp} of the crate.
+ * @example
+ * ```ts
+ * import { CrystalClass } from 'symcrys';
+ * import type { PointOp } from 'symcrys';
+ *
+ * const ops: PointOp[] = CrystalClass.of('2/m').defaultSetting().operations();
+ * ops.map(String); // => ['x,y,z', '-x,y,-z', '-x,-y,-z', 'x,-y,z']
+ * ```
+ */
+export type PointOp<T extends boolean | undefined = undefined> = SymOp<T, undefined>;
+
+/**
+ * An affine operation: a linear part and a rational translation part, with the time reversal
+ * `T`, `undefined` for an operation without time reversal, `boolean` for one of a magnetic group.
+ *
+ * @see {@link https://docs.rs/symcrys/latest/symcrys/type.AffineOp.html | AffineOp} of the crate.
+ * @example
+ * ```ts
+ * import { SymOp } from 'symcrys';
+ * import type { AffineOp } from 'symcrys';
+ *
+ * const glide: AffineOp = SymOp.identity(2, { translation: true });
+ * glide.toString(); // => 'x,y'
+ * ```
+ */
+export type AffineOp<T extends boolean | undefined = undefined> = SymOp<T, readonly Rational[]>;

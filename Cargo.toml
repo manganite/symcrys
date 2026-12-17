@@ -75,10 +75,13 @@ opt-level = 1
 # its own so that the release builds and benchmarks of the crate keep theirs. Optimised for size:
 # the core with its whole API reachable has 41 % fewer bytes (36 % fewer gzipped) than at level 3
 # with LTO, and its slowest calls take 1.5 times as long (`crates/MAPPING.md`, decision 18). A
-# panic aborts, as on wasm32 it does anyway, without the code of unwinding.
+# panic aborts, as on wasm32 it does anyway, without the code of unwinding. The names of the
+# functions are stripped: the section that holds them is no part of the module's code, and takes a
+# fifth of its bytes.
 [profile.wasm]
 inherits = "release"
 opt-level = "s"
 lto = true
 codegen-units = 1
 panic = "abort"
+strip = true

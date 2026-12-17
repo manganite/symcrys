@@ -6,9 +6,11 @@
 
 import * as native from '../pkg/symcrys_wasm.js';
 import type { AngleParameters, PlaneParameters, SpaceParameters } from '../pkg/symcrys_wasm.js';
-import { fields, instance, jsonObject, numbers, rows } from './arguments.js';
+import { fields, instance, jsonObject, numbers, options as optionsOf, rows } from './arguments.js';
 import { call } from './errors.js';
 import type { Hkl, Uvw } from './indices.js';
+import { SymOp, partsOf } from './operations.js';
+import type { PointOp } from './operations.js';
 import type { Rational } from './rational.js';
 import { GIVEN, given } from './values.js';
 import { directArgument, reciprocalArgument } from './vectors.js';
@@ -244,6 +246,43 @@ export class Lattice {
     const [kind2, value2] = reciprocalArgument(h2, 'h2', operation);
     return call(() =>
       native.lattice_angle_between_faces(this.#basis, kind1, value1, kind2, value2),
+    );
+  }
+
+  /**
+   * The 0-based indices of the point operations of a list in the Bravais group of the lattice,
+   * Aut(L) = {W ∈ GL(ℤ) | WᵀGW = G} (ITA 2016 § 1.3.3.1, p. 29), within the tolerance, ascending:
+   * the largest entry of |RᵀR − 1| for R = B·W·B⁻¹ below it, decided exactly for the numbers of
+   * the basis. Each operation is asked by its linear part, with or without time reversal.
+   *
+   * @throws TypeError where an operation is no `SymOp` or the list mixes operations with and
+   * without time reversal or holds an affine one; a `RangeError` for an operation of another
+   * dimension; a {@link SymcrysError} of the kind `InvalidTolerance` for a tolerance that cannot
+   * hold, `NotClosed` where two operations within the tolerance have a product of the list that
+   * is not.
+   * @example
+   * ```ts
+   * import { CrystalClass, Lattice } from 'symcrys';
+   *
+   * // A tetragonal lattice keeps the 16 operations of 4/mmm of the 48 of m-3m.
+   * const tetragonal = new Lattice([[1, 0, 0], [0, 1, 0], [0, 0, 2]]);
+   * tetragonal.operationsInBravaisGroup(CrystalClass.of('m-3m').defaultSetting().operations()).length; // => 16
+   * ```
+   */
+  operationsInBravaisGroup(
+    operations: readonly PointOp[] | readonly PointOp<boolean>[],
+    options?: { readonly tolerance?: number },
+  ): readonly number[] {
+    const operation = 'Lattice.operationsInBravaisGroup';
+    if (!Array.isArray(operations)) {
+      throw new TypeError(`${operation}: the operations must be an array of SymOp, not ${typeof operations}`);
+    }
+    const parts = (operations as readonly unknown[]).map((op, i) =>
+      partsOf(instance(op, SymOp, `operation ${i}`, operation)),
+    );
+    const { tolerance } = optionsOf(options, operation);
+    return numbers(
+      call(() => native.lattice_operations_in_bravais_group(this.#basis, parts, tolerance)),
     );
   }
 

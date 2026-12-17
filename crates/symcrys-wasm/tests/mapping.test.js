@@ -3,7 +3,8 @@
 // Every row that the package is to bind has its counterpart in the exports of the package and in
 // its declarations, every standard trait that a bound type lists has the counterpart of rule T,
 // and every item of the bindings only is in the package, or the line of each is in
-// `tests/missing.txt`, and only then. Every enumeration that is bound has the members of the crate
+// `tests/missing.txt`, and only then; every signature that the cell of a bound row names is
+// declared or listed as a missing overload. Every enumeration that is bound has the members of the crate
 // (`crates/members.txt`), and every export of the package, and every public member of an exported
 // class or namespace, is a counterpart of a row or an item of the bindings only. The head of the
 // mapping says how a row is read: which rows a binding is to bind ("How to read it": the marks),
@@ -28,6 +29,8 @@ const TRAITS = /Traits: ([\w, ]+?)(?: \(([\w, ]+): no ([\w, ]+) — [^()]+\))?\.
 const KEY = /\bA key \(rule K\)/;
 /** The line of an item of the bindings only in `tests/missing.txt`. */
 const ONLY = '[only] ';
+/** The line of a signature of a bound row that is not declared: `path (overload: label)`. */
+const OVERLOAD = /^(.+) \(overload: ([^()]+)\)$/;
 /** What a class or a function has of its own at run time that is no member of the API. */
 const OWN_OF_A_FUNCTION = new Set(['length', 'name', 'prototype']);
 const OWN_OF_A_PROTOTYPE = new Set(['constructor']);
@@ -157,6 +160,20 @@ function readCell(cell) {
     ];
   }
   throw new Unreadable(cell);
+}
+
+/** The number of the signatures that a cell names: its text in backticks, split at each `;`
+ * outside brackets (overloads, rule S and decision 3); 1 for a cell of one signature. */
+function signaturesOf(cell) {
+  const text = cell.slice(1, -1);
+  let depth = 0;
+  let count = 1;
+  for (const [i, c] of [...text].entries()) {
+    if ('([{<'.includes(c)) depth += 1;
+    else if (')]}'.includes(c) || (c === '>' && text[i - 1] !== '=')) depth -= 1;
+    else if (c === ';' && depth === 0) count += 1;
+  }
+  return count;
 }
 
 /** The counterparts of the traits of rule T: of a class, members of the class or of its instances
@@ -373,6 +390,34 @@ class Package {
     return trait === 'FromStr' && row.isKey ? ['.of'] : found;
   }
 
+  /** The number of the signatures the declarations give the member or function that the cell of
+   * the row names; `undefined` for a cell of no one member or function. */
+  signatureCount(row) {
+    const specs = readCell(row.cell);
+    if (specs.length !== 1 || specs[0].kind !== 'member') return undefined;
+    const [spec] = specs;
+    const { checker } = this;
+    let ownerName = spec.owner;
+    let isStatic = spec.isStatic || spec.owner !== undefined;
+    if (ownerName === undefined) {
+      const owner = this.owner(row);
+      if (owner.kind === 'package') {
+        const symbol = this.symbols.get(spec.name);
+        return symbol === undefined ? undefined : checker.getTypeOfSymbol(symbol).getCallSignatures().length;
+      }
+      ownerName = owner.name;
+    }
+    // A union of classes (a sealed trait): its first class, each having the member.
+    const [className] = this.classesOf(ownerName);
+    const symbol = this.symbols.get(className);
+    if (symbol === undefined) return undefined;
+    const isValue = (symbol.flags & ts.SymbolFlags.Value) !== 0;
+    if (isValue && !isClassSymbol(checker, symbol)) isStatic = true;
+    const type = isValue && isStatic ? checker.getTypeOfSymbol(symbol) : checker.getDeclaredTypeOfSymbol(symbol);
+    const property = checker.getPropertyOfType(type, spec.name);
+    return property === undefined ? undefined : checker.getTypeOfSymbol(property).getCallSignatures().length;
+  }
+
   /** Whether the exported class is an error class, a subclass of `Error`. */
   isErrorClass(name) {
     const value = this.exports[name];
@@ -493,6 +538,8 @@ test('every counterpart is bound or listed as missing', async () => {
   const errors = [];
   const missing = new Set();
   const boundTraits = new Set();
+  /** The bound rows whose cells name several signatures: the number named and declared. */
+  const overloaded = new Map();
   for (const row of rows.values()) {
     if (!isToBind(row, rows)) continue;
     try {
@@ -500,6 +547,9 @@ test('every counterpart is bound or listed as missing', async () => {
         missing.add(row.rust);
         continue;
       }
+      const named = signaturesOf(row.cell);
+      const declared = named > 1 ? pkg.signatureCount(row) : undefined;
+      if (declared !== undefined) overloaded.set(row.rust, { named, declared });
       if (row.traits.length === 0) continue;
       const [spec] = readCell(row.cell);
       if (!['value', 'type'].includes(spec.kind)) {
@@ -528,7 +578,29 @@ test('every counterpart is bound or listed as missing', async () => {
   const sorted = [...new Set(listed)].sort();
   if (listed.join('\n') !== sorted.join('\n')) errors.push('tests/missing.txt is sorted and holds each line once');
   const onlyLines = new Set(only.map((item) => item.line));
-  for (const line of sorted.filter((l) => !missing.has(l))) {
+  // The signatures of a bound row that the package does not declare: one line each, as many as
+  // the cell names beyond those declared.
+  const listedOverloads = new Map();
+  for (const line of sorted) {
+    const m = OVERLOAD.exec(line);
+    if (m === null) continue;
+    if (!overloaded.has(m[1])) {
+      errors.push(`\`${line}\` names a signature of no bound row whose cell names several: remove it from tests/missing.txt`);
+    }
+    listedOverloads.set(m[1], (listedOverloads.get(m[1]) ?? 0) + 1);
+  }
+  for (const [path, { named, declared }] of overloaded) {
+    const listedCount = listedOverloads.get(path) ?? 0;
+    if (declared > named) {
+      errors.push(`\`${path}\`: the package declares ${declared} signatures, the mapping names ${named}: name each in the mapping`);
+    } else if (declared + listedCount !== named) {
+      errors.push(
+        `\`${path}\`: the mapping names ${named} signatures, the package declares ${declared}, and tests/missing.txt lists ${listedCount}: ` +
+          'list each signature that is not declared as `path (overload: …)`, and only those',
+      );
+    }
+  }
+  for (const line of sorted.filter((l) => !missing.has(l) && !OVERLOAD.test(l))) {
     const [path, trait] = line.split(': ');
     const row = rows.get(path);
     let reason;

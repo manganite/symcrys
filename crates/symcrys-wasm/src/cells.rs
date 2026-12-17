@@ -3,7 +3,7 @@
 //! rule E by the names of their variants, the cells of the Bravais lattices of rule D as objects
 //! told apart by `kind`, and their functions, each the crate's.
 
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use symcrys::crystal_classes::{
     BodyCentredTetragonalCell, BravaisLattice, CellChoice, CentredCubicCell,
     CentredOrthorhombicCell, HexagonalCell, LatticeCell, LatticeSystem, MonoclinicCell,
@@ -16,12 +16,13 @@ use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
 
 use crate::arrays::{integers_result, rationals_result};
-use crate::boundary::{Refusal, integer, serde_reason, to_js};
+use crate::boundary::{Refusal, integer, to_js};
 use crate::change::ChangeParts;
 use crate::names::{
     Member, Named, compare_function, default_function, format_function, member, named,
     parse_function,
 };
+use crate::objects::Object;
 
 named!(CellAngle { Alpha, Beta, Gamma });
 named!(CellParameter {
@@ -353,7 +354,7 @@ pub fn orthorhombic_setting_symbol(
 }
 
 /// [`MonoclinicCell`] at the boundary: its fields by name.
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Monoclinic {
     unique_axis: Member<UniqueAxis>,
@@ -361,7 +362,7 @@ struct Monoclinic {
 }
 
 /// [`CentredOrthorhombicCell`] at the boundary, told apart by `kind`.
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize)]
 #[serde(tag = "kind", rename_all_fields = "camelCase")]
 enum Centred {
     Setting {
@@ -371,7 +372,7 @@ enum Centred {
 }
 
 /// [`RhombohedralCell`] at the boundary, told apart by `kind`; its variants are those of the crate.
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize)]
 #[allow(clippy::enum_variant_names)]
 #[serde(tag = "kind", rename_all_fields = "camelCase")]
 enum Rhombohedral {
@@ -390,7 +391,7 @@ enum Rhombohedral {
 
 /// [`LatticeCell`] at the boundary, told apart by `kind`, the field of a variant named after its
 /// type (rule D).
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize)]
 #[serde(tag = "kind", rename_all_fields = "camelCase")]
 enum Cell {
     AP,
@@ -442,15 +443,6 @@ impl From<MonoclinicCell> for Monoclinic {
     }
 }
 
-impl From<Monoclinic> for MonoclinicCell {
-    fn from(cell: Monoclinic) -> Self {
-        Self {
-            unique_axis: cell.unique_axis.0,
-            cell_choice: cell.cell_choice.0,
-        }
-    }
-}
-
 impl From<CentredOrthorhombicCell> for Centred {
     fn from(cell: CentredOrthorhombicCell) -> Self {
         match cell {
@@ -458,17 +450,6 @@ impl From<CentredOrthorhombicCell> for Centred {
                 orthorhombic_setting: Member(s),
             },
             CentredOrthorhombicCell::Primitive => Self::Primitive,
-        }
-    }
-}
-
-impl From<Centred> for CentredOrthorhombicCell {
-    fn from(cell: Centred) -> Self {
-        match cell {
-            Centred::Setting {
-                orthorhombic_setting,
-            } => Self::Setting(orthorhombic_setting.0),
-            Centred::Primitive => Self::Primitive,
         }
     }
 }
@@ -487,24 +468,6 @@ impl From<RhombohedralCell> for Rhombohedral {
             RhombohedralCell::A1 => Self::A1,
             RhombohedralCell::A2 => Self::A2,
             RhombohedralCell::A3 => Self::A3,
-        }
-    }
-}
-
-impl From<Rhombohedral> for RhombohedralCell {
-    fn from(cell: Rhombohedral) -> Self {
-        match cell {
-            Rhombohedral::Rhombohedral => Self::Rhombohedral,
-            Rhombohedral::Hexagonal {
-                triple_hexagonal_cell,
-                rhombohedral_setting,
-            } => Self::Hexagonal(triple_hexagonal_cell.0, rhombohedral_setting.0),
-            Rhombohedral::C1 => Self::C1,
-            Rhombohedral::C2 => Self::C2,
-            Rhombohedral::C3 => Self::C3,
-            Rhombohedral::A1 => Self::A1,
-            Rhombohedral::A2 => Self::A2,
-            Rhombohedral::A3 => Self::A3,
         }
     }
 }
@@ -554,51 +517,83 @@ impl From<LatticeCell> for Cell {
     }
 }
 
-impl From<Cell> for LatticeCell {
-    fn from(cell: Cell) -> Self {
-        match cell {
-            Cell::AP => Self::AP,
-            Cell::MP { monoclinic_cell } => Self::MP(monoclinic_cell.into()),
-            Cell::MS { monoclinic_cell } => Self::MS(monoclinic_cell.into()),
-            Cell::OP {
-                orthorhombic_setting,
-            } => Self::OP(orthorhombic_setting.0),
-            Cell::OS {
-                orthorhombic_setting,
-            } => Self::OS(orthorhombic_setting.0),
-            Cell::OI {
-                centred_orthorhombic_cell,
-            } => Self::OI(centred_orthorhombic_cell.into()),
-            Cell::OF {
-                centred_orthorhombic_cell,
-            } => Self::OF(centred_orthorhombic_cell.into()),
-            Cell::TP {
-                primitive_tetragonal_cell,
-            } => Self::TP(primitive_tetragonal_cell.0),
-            Cell::TI {
-                body_centred_tetragonal_cell,
-            } => Self::TI(body_centred_tetragonal_cell.0),
-            Cell::HP { hexagonal_cell } => Self::HP(hexagonal_cell.0),
-            Cell::HR { rhombohedral_cell } => Self::HR(rhombohedral_cell.into()),
-            Cell::CP => Self::CP,
-            Cell::CI { centred_cubic_cell } => Self::CI(centred_cubic_cell.0),
-            Cell::CF { centred_cubic_cell } => Self::CF(centred_cubic_cell.0),
-        }
-    }
+/// The monoclinic cell of the object `value`: its unique axis and its cell choice.
+fn monoclinic(value: &JsValue) -> Result<MonoclinicCell, String> {
+    let o = Object::read(value)?;
+    Ok(MonoclinicCell {
+        unique_axis: o.member("uniqueAxis")?,
+        cell_choice: o.member("cellChoice")?,
+    })
+}
+
+/// The centred orthorhombic cell of the object `value`, told apart by `kind`.
+fn centred(value: &JsValue) -> Result<CentredOrthorhombicCell, String> {
+    let o = Object::read(value)?;
+    Ok(match o.kind(&["Setting", "Primitive"])? {
+        "Setting" => CentredOrthorhombicCell::Setting(o.member("orthorhombicSetting")?),
+        _ => CentredOrthorhombicCell::Primitive,
+    })
+}
+
+/// The cell of the rhombohedral lattice of the object `value`, told apart by `kind`.
+fn rhombohedral(value: &JsValue) -> Result<RhombohedralCell, String> {
+    let o = Object::read(value)?;
+    let variants = [
+        "Rhombohedral",
+        "Hexagonal",
+        "C1",
+        "C2",
+        "C3",
+        "A1",
+        "A2",
+        "A3",
+    ];
+    Ok(match o.kind(&variants)? {
+        "Rhombohedral" => RhombohedralCell::Rhombohedral,
+        "Hexagonal" => RhombohedralCell::Hexagonal(
+            o.member("tripleHexagonalCell")?,
+            o.member("rhombohedralSetting")?,
+        ),
+        "C1" => RhombohedralCell::C1,
+        "C2" => RhombohedralCell::C2,
+        "C3" => RhombohedralCell::C3,
+        "A1" => RhombohedralCell::A1,
+        "A2" => RhombohedralCell::A2,
+        _ => RhombohedralCell::A3,
+    })
+}
+
+/// The cell of the object `value`, told apart by `kind`, the field of a variant named after its
+/// type (rule D).
+fn lattice_cell(value: &JsValue) -> Result<LatticeCell, String> {
+    let o = Object::read(value)?;
+    Ok(match o.kind(BravaisLattice::NAMES)? {
+        "AP" => LatticeCell::AP,
+        "MP" => LatticeCell::MP(monoclinic(o.field("monoclinicCell")?)?),
+        "MS" => LatticeCell::MS(monoclinic(o.field("monoclinicCell")?)?),
+        "OP" => LatticeCell::OP(o.member("orthorhombicSetting")?),
+        "OS" => LatticeCell::OS(o.member("orthorhombicSetting")?),
+        "OI" => LatticeCell::OI(centred(o.field("centredOrthorhombicCell")?)?),
+        "OF" => LatticeCell::OF(centred(o.field("centredOrthorhombicCell")?)?),
+        "TP" => LatticeCell::TP(o.member("primitiveTetragonalCell")?),
+        "TI" => LatticeCell::TI(o.member("bodyCentredTetragonalCell")?),
+        "HP" => LatticeCell::HP(o.member("hexagonalCell")?),
+        "HR" => LatticeCell::HR(rhombohedral(o.field("rhombohedralCell")?)?),
+        "CP" => LatticeCell::CP,
+        "CI" => LatticeCell::CI(o.member("centredCubicCell")?),
+        _ => LatticeCell::CF(o.member("centredCubicCell")?),
+    })
 }
 
 /// The cell the caller passes as `name`: a `TypeError` where it is no `LatticeCell`, an object
 /// of a variant named by `kind` with its fields.
 fn cell(value: &JsValue, name: &str, operation: &'static str) -> Result<LatticeCell, Refusal> {
-    serde_wasm_bindgen::from_value::<Cell>(value.clone())
-        .map(LatticeCell::from)
-        .map_err(|e| {
-            Refusal::Type(format!(
-                "{operation}: {name} is no LatticeCell, an object of a variant named by `kind` \
-                 with its fields: {}",
-                serde_reason(&e)
-            ))
-        })
+    lattice_cell(value).map_err(|reason| {
+        Refusal::Type(format!(
+            "{operation}: {name} is no LatticeCell, an object of a variant named by `kind` with \
+             its fields: {reason}"
+        ))
+    })
 }
 
 /// `CentredOrthorhombicCell.default()`: the crate's default cell.

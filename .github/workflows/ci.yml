@@ -185,8 +185,8 @@ jobs:
       - name: package (Node 22.12)
         run: npm run test:package
       - name: Size of the module
-        # Reported, in bytes and gzipped; `npm test` holds it to its budget (crates/MAPPING.md,
-        # decision 18).
+        # Reported, in bytes and gzipped; `npm test` holds it to its budget of 4 MiB
+        # (crates/MAPPING.md, decision 18).
         run: |
           echo "$(wc -c < pkg/symcrys_wasm_bg.wasm) bytes, $(gzip -9 -c pkg/symcrys_wasm_bg.wasm | wc -c) gzipped"
 

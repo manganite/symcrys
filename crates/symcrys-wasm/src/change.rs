@@ -108,6 +108,25 @@ impl Given {
     }
 }
 
+/// The change (P, p) of a `CoordinateChange` that a caller passes to `operation`, which holds P
+/// and p as the crate gave them, as the crate makes it in the dimension `N`.
+pub(crate) fn change_given<const N: usize>(
+    linear: &JsValue,
+    shift: &JsValue,
+    operation: &'static str,
+) -> Result<CoordinateChange<N>, Refusal> {
+    Given::read(
+        linear,
+        shift,
+        [
+            "the linear part of the change",
+            "the origin shift of the change",
+        ],
+        operation,
+    )?
+    .change::<N>(operation)
+}
+
 /// `new CoordinateChange(linear, shift)` and `CoordinateChange.fromJSON(json)`.
 fn made<const N: usize>(given: Given, operation: &'static str) -> Result<JsValue, Refusal> {
     result(&given.change::<N>(operation)?, operation)

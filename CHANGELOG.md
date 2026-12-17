@@ -66,6 +66,25 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
   - Changes of coordinates: `CoordinateChange`, exact in `Rational`s, on points, directions,
     faces and metrics, read from floating point within a tolerance.
   - Tolerances: `EPSILON` and the bounds of the crate in `tolerances`.
+  - The point groups of every family without magnetic order: the keys `CrystalClass`,
+    `PlanePointGroup` and `LinePointGroup`, singletons compared by `===` and made from their
+    symbols by `of`, with their symbols as unions (`CrystalClassSymbol`, …), their orders,
+    systems, Laue classes, polarity, centrosymmetry, enantiomorphism and the tensor properties a
+    crystal class allows; their settings (`settings()`, `defaultSetting()`, `setting(index)`,
+    `settingWith({ … })` with the criteria of the family) as `Setting`, with its symbols,
+    operations, generators, cell restrictions and lattice basis, written and read back as its
+    text.
+  - Operations: `SymOp` of one, two and three dimensions, point and affine, with and without time
+    reversal, written and read as ITA writes a general position, with their products, inverses
+    and images of points, directions and faces, and their change of coordinates; the descriptions
+    of the operations of a setting as the data of their Seitz symbols (`OperationDescription`) and
+    the symmetry directions of a setting (`SymmetryPosition`, `DirectionElements`); the operations
+    of a list in the Bravais group of a lattice (`Lattice.operationsInBravaisGroup`).
+  - The site symmetry and the orbit of a lattice direction or a face under a point group
+    (`SiteSymmetry`, `OrbitEntry`), the point group of the site identified (`Identified`), and the
+    crystal forms of a point group (`CrystalForm`), with the vocabulary of crystal systems,
+    families, axes, kinds of crystal form, eigensymmetries and tensor properties as unions of
+    names, and the holohedry of a lattice system.
 
   Each value is immutable and has a JSON form that reads back as the value; every function has
   an example that runs.

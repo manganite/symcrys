@@ -1,0 +1,784 @@
+// The vocabulary of the point groups (`crates/MAPPING.md`, the modules `crystal_classes`,
+// `plane_point_groups` and `line_point_groups`, and `TensorProperty`): the enumerations of rule
+// E, unions of the names of the variants of the crate, generated from it (`scripts/members.mjs`),
+// with their functions; the eigensymmetry of rule D, a union told apart by `kind`. Every function
+// is the crate's.
+
+import * as native from '../pkg/symcrys_wasm.js';
+import type { LatticeSystem } from './cells.js';
+import { call } from './errors.js';
+import type { CrystalClass, LinePointGroup, PlanePointGroup } from './keys.js';
+import { CrystalClass as CrystalClassType, crystalClassOf, linePointGroupOf, planePointGroupOf } from './keys.js';
+import * as members from './members.js';
+import { describe } from './values.js';
+
+/**
+ * A crystal system of three dimensions (ITA 2016 Table 3.2.2.1, p. 738), by the name of its
+ * variant.
+ *
+ * @see {@link https://docs.rs/symcrys/latest/symcrys/crystal_classes/enum.CrystalSystem.html |
+ * CrystalSystem} of the crate.
+ * @example
+ * ```ts
+ * import { CrystalSystem } from 'symcrys';
+ *
+ * const system: CrystalSystem = 'Trigonal';
+ * CrystalSystem.family(system); // => 'Hexagonal'
+ * ```
+ */
+export type CrystalSystem = (typeof members.CrystalSystem)[number];
+
+/** The functions of {@link CrystalSystem}. */
+interface CrystalSystemFunctions {
+  /**
+   * The crystal family of the system (ITA 2016 Table 2.1.1.1, p. 143): the trigonal and the
+   * hexagonal systems form the hexagonal family.
+   *
+   * @throws TypeError where `x` is no `CrystalSystem`.
+   * @example
+   * ```ts
+   * import { CrystalSystem } from 'symcrys';
+   *
+   * CrystalSystem.family('Cubic'); // => 'Cubic'
+   * ```
+   */
+  family(x: CrystalSystem): CrystalFamily;
+  /**
+   * The lattice systems the classes of the system belong to (ITA 2016 § 1.3.4.4.2): a trigonal
+   * class to the hexagonal or the rhombohedral one, as its basis is.
+   *
+   * @throws TypeError where `x` is no `CrystalSystem`.
+   * @example
+   * ```ts
+   * import { CrystalSystem } from 'symcrys';
+   *
+   * CrystalSystem.latticeSystems('Trigonal'); // => ['Hexagonal', 'Rhombohedral']
+   * ```
+   */
+  latticeSystems(x: CrystalSystem): readonly LatticeSystem[];
+  /**
+   * Compares two systems in the order of Table 3.2.2.1: -1, 0 or 1.
+   *
+   * @throws TypeError where `a` or `b` is no `CrystalSystem`.
+   * @example
+   * ```ts
+   * import { CrystalSystem } from 'symcrys';
+   *
+   * CrystalSystem.compare('Trigonal', 'Hexagonal'); // => -1
+   * ```
+   */
+  compare(a: CrystalSystem, b: CrystalSystem): -1 | 0 | 1;
+}
+
+/** The functions of {@link CrystalSystem}, each the crate's. */
+export const CrystalSystem: CrystalSystemFunctions = Object.freeze({
+  family: (x: CrystalSystem) => call(() => native.crystal_system_family(x)) as CrystalFamily,
+  latticeSystems: (x: CrystalSystem) =>
+    Object.freeze(call(() => native.crystal_system_lattice_systems(x)) as LatticeSystem[]),
+  compare: (a: CrystalSystem, b: CrystalSystem) => call(() => native.crystal_system_compare(a, b)),
+});
+
+/**
+ * A crystal family of three dimensions (ITA 2016 Table 2.1.1.1, p. 143), by the name of its
+ * variant: one per crystal system, but the hexagonal family, which holds the trigonal and the
+ * hexagonal system.
+ *
+ * @see {@link https://docs.rs/symcrys/latest/symcrys/crystal_classes/enum.CrystalFamily.html |
+ * CrystalFamily} of the crate.
+ * @example
+ * ```ts
+ * import { CrystalFamily } from 'symcrys';
+ *
+ * const family: CrystalFamily = 'Hexagonal';
+ * CrystalFamily.compare(family, 'Cubic'); // => -1
+ * ```
+ */
+export type CrystalFamily = (typeof members.CrystalFamily)[number];
+
+/** The functions of {@link CrystalFamily}. */
+interface CrystalFamilyFunctions {
+  /**
+   * Compares two families in the order of Table 2.1.1.1: -1, 0 or 1.
+   *
+   * @throws TypeError where `a` or `b` is no `CrystalFamily`.
+   * @example
+   * ```ts
+   * import { CrystalFamily } from 'symcrys';
+   *
+   * CrystalFamily.compare('Triclinic', 'Triclinic'); // => 0
+   * ```
+   */
+  compare(a: CrystalFamily, b: CrystalFamily): -1 | 0 | 1;
+}
+
+/** The functions of {@link CrystalFamily}, each the crate's. */
+export const CrystalFamily: CrystalFamilyFunctions = Object.freeze({
+  compare: (a: CrystalFamily, b: CrystalFamily) => call(() => native.crystal_family_compare(a, b)),
+});
+
+/**
+ * The axes of a setting of a trigonal or hexagonal class, by the name of its variant: hexagonal
+ * where c is the threefold or sixfold axis, as in every setting of a hexagonal class,
+ * rhombohedral otherwise (ITA 2016 Table 3.2.3.2, pp. 752–764).
+ *
+ * @see {@link https://docs.rs/symcrys/latest/symcrys/crystal_classes/enum.LatticeAxes.html |
+ * LatticeAxes} of the crate.
+ * @example
+ * ```ts
+ * import { CrystalClass } from 'symcrys';
+ * import type { LatticeAxes } from 'symcrys';
+ *
+ * const axes: LatticeAxes = 'Rhombohedral';
+ * CrystalClass.of('32').settingWith({ axes }).index(); // => 3
+ * ```
+ */
+export type LatticeAxes = (typeof members.LatticeAxes)[number];
+
+/**
+ * A crystal system of the plane (ITA 2016 Table 2.1.1.1, p. 143), by the name of its variant.
+ *
+ * @see {@link https://docs.rs/symcrys/latest/symcrys/plane_point_groups/enum.PlaneCrystalSystem.html |
+ * PlaneCrystalSystem} of the crate.
+ * @example
+ * ```ts
+ * import { PlanePointGroup } from 'symcrys';
+ * import type { PlaneCrystalSystem } from 'symcrys';
+ *
+ * const system: PlaneCrystalSystem = PlanePointGroup.of('3m').crystalSystem();
+ * system; // => 'Hexagonal'
+ * ```
+ */
+export type PlaneCrystalSystem = (typeof members.PlaneCrystalSystem)[number];
+
+/** The functions of {@link PlaneCrystalSystem}. */
+interface PlaneCrystalSystemFunctions {
+  /**
+   * Compares two systems of the plane in the order of Table 2.1.1.1: -1, 0 or 1.
+   *
+   * @throws TypeError where `a` or `b` is no `PlaneCrystalSystem`.
+   * @example
+   * ```ts
+   * import { PlaneCrystalSystem } from 'symcrys';
+   *
+   * PlaneCrystalSystem.compare('Square', 'Oblique'); // => 1
+   * ```
+   */
+  compare(a: PlaneCrystalSystem, b: PlaneCrystalSystem): -1 | 0 | 1;
+}
+
+/** The functions of {@link PlaneCrystalSystem}, each the crate's. */
+export const PlaneCrystalSystem: PlaneCrystalSystemFunctions = Object.freeze({
+  compare: (a: PlaneCrystalSystem, b: PlaneCrystalSystem) =>
+    call(() => native.plane_crystal_system_compare(a, b)),
+});
+
+/**
+ * The condition on the indices of (hhl) that tells apart two kinds of cubic form of equal faces
+ * and eigensymmetry (ITA 2016 Table 3.2.3.2, pp. 762–769), by the name of its variant: |h| < |l|
+ * or |h| > |l|.
+ *
+ * @see {@link https://docs.rs/symcrys/latest/symcrys/crystal_classes/enum.HhlCondition.html |
+ * HhlCondition} of the crate.
+ * @example
+ * ```ts
+ * import { HhlCondition } from 'symcrys';
+ *
+ * const condition: HhlCondition = 'HSmaller';
+ * HhlCondition.format(condition); // => '|h|<|l|'
+ * ```
+ */
+export type HhlCondition = (typeof members.HhlCondition)[number];
+
+/** The functions of {@link HhlCondition}. */
+interface HhlConditionFunctions {
+  /**
+   * The text form, `|h|<|l|` or `|h|>|l|`, which {@link HhlConditionFunctions.parse} reads.
+   *
+   * @throws TypeError where `x` is no `HhlCondition`.
+   * @example
+   * ```ts
+   * import { HhlCondition } from 'symcrys';
+   *
+   * HhlCondition.format('HLarger'); // => '|h|>|l|'
+   * ```
+   */
+  format(x: HhlCondition): string;
+  /**
+   * The condition of `|h|<|l|` or `|h|>|l|`, spaces allowed.
+   *
+   * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
+   * any other text.
+   * @example
+   * ```ts
+   * import { HhlCondition } from 'symcrys';
+   *
+   * HhlCondition.parse('|h| < |l|'); // => 'HSmaller'
+   * ```
+   */
+  parse(text: string): HhlCondition;
+}
+
+/** The functions of {@link HhlCondition}, each the crate's. */
+export const HhlCondition: HhlConditionFunctions = Object.freeze({
+  format: (x: HhlCondition) => call(() => native.hhl_condition_format(x)),
+  parse: (text: string) => call(() => native.hhl_condition_parse(text)) as HhlCondition,
+});
+
+/**
+ * The eigensymmetry of a kind of crystal form, the point group of the form as a figure of its own
+ * (ITA 2016 § 3.2.1.2.4, p. 723), told apart by `kind`: that of a crystal class, or of a cone
+ * (`∞m`, the pedion) or a cylinder (`∞/mm`, the pinacoid).
+ *
+ * @see {@link https://docs.rs/symcrys/latest/symcrys/crystal_classes/enum.Eigensymmetry.html |
+ * Eigensymmetry} of the crate.
+ * @example
+ * ```ts
+ * import { CrystalFormType } from 'symcrys';
+ *
+ * const symmetry = CrystalFormType.eigensymmetry('Cube');
+ * symmetry.kind === 'Class' && symmetry.crystalClass.toString(); // => 'm-3m'
+ * ```
+ */
+export type Eigensymmetry =
+  | { readonly kind: 'Class'; readonly crystalClass: CrystalClass }
+  | { readonly kind: 'Cone' }
+  | { readonly kind: 'Cylinder' };
+
+/** An eigensymmetry as the native module reads and writes it, the class by its symbol. */
+type EigensymmetryParts =
+  | { readonly kind: 'Class'; readonly crystalClass: string }
+  | { readonly kind: 'Cone' }
+  | { readonly kind: 'Cylinder' };
+
+/** The eigensymmetry of the parts the crate gave, frozen. */
+function eigensymmetryOf(parts: EigensymmetryParts): Eigensymmetry {
+  return Object.freeze(
+    parts.kind === 'Class'
+      ? { kind: 'Class', crystalClass: crystalClassOf(parts.crystalClass) }
+      : { kind: parts.kind },
+  );
+}
+
+/** The parts of an eigensymmetry that a caller passes to `operation`, the class by its symbol: a
+ * `TypeError` for a class that is no `CrystalClass`; any other value as it is, for the native
+ * module to refuse. */
+function eigensymmetryParts(x: unknown, operation: string): unknown {
+  if (typeof x === 'object' && x !== null && 'crystalClass' in x) {
+    const { crystalClass } = x as { crystalClass: unknown };
+    if (!(crystalClass instanceof CrystalClassType)) {
+      throw new TypeError(
+        `${operation}: the crystal class must be a CrystalClass, not ${describe(crystalClass)}`,
+      );
+    }
+    return { ...x, crystalClass: String(crystalClass) };
+  }
+  return x;
+}
+
+/** The functions of {@link Eigensymmetry}. */
+interface EigensymmetryFunctions {
+  /**
+   * The text form, the symbol of the class, or `∞m` and `∞/mm`, which
+   * {@link EigensymmetryFunctions.parse} reads.
+   *
+   * @throws TypeError where `x` is no `Eigensymmetry`.
+   * @example
+   * ```ts
+   * import { Eigensymmetry } from 'symcrys';
+   *
+   * Eigensymmetry.format({ kind: 'Cylinder' }); // => '∞/mm'
+   * ```
+   */
+  format(x: Eigensymmetry): string;
+  /**
+   * The eigensymmetry of `∞m`, `∞/mm` or the symbol of a crystal class in any orientation
+   * (`-62m` is the class `-6m2`).
+   *
+   * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
+   * any other text.
+   * @example
+   * ```ts
+   * import { Eigensymmetry } from 'symcrys';
+   *
+   * const symmetry = Eigensymmetry.parse('-62m');
+   * symmetry.kind === 'Class' && String(symmetry.crystalClass); // => '-6m2'
+   * Eigensymmetry.parse('∞m'); // => { kind: 'Cone' }
+   * ```
+   */
+  parse(text: string): Eigensymmetry;
+  /**
+   * Reads the JSON form, the object of its variant with the class by its symbol, back as the
+   * eigensymmetry, the class as its singleton.
+   *
+   * @throws TypeError where `json` is no object of a variant named by `kind` with its fields.
+   * @example
+   * ```ts
+   * import { CrystalClass, Eigensymmetry } from 'symcrys';
+   *
+   * const json = JSON.stringify({ kind: 'Class', crystalClass: CrystalClass.of('m-3m') });
+   * const symmetry = Eigensymmetry.fromJSON(JSON.parse(json));
+   * symmetry.kind === 'Class' && symmetry.crystalClass === CrystalClass.of('m-3m'); // => true
+   * ```
+   */
+  fromJSON(json: unknown): Eigensymmetry;
+}
+
+/** The functions of {@link Eigensymmetry}, each the crate's. */
+export const Eigensymmetry: EigensymmetryFunctions = Object.freeze({
+  format: (x: Eigensymmetry) =>
+    call(() => native.eigensymmetry_format(eigensymmetryParts(x, 'Eigensymmetry.format'))),
+  parse: (text: string) =>
+    eigensymmetryOf(call(() => native.eigensymmetry_parse(text)) as EigensymmetryParts),
+  fromJSON: (json: unknown) => {
+    if (typeof json !== 'object' || json === null || Array.isArray(json)) {
+      throw new TypeError(
+        'Eigensymmetry.fromJSON: the JSON form of an Eigensymmetry is an object of a variant ' +
+          `named by kind, not ${describe(json)}`,
+      );
+    }
+    return eigensymmetryOf(
+      call(() => native.eigensymmetry_from_json(json)) as EigensymmetryParts,
+    );
+  },
+});
+
+/**
+ * One of the 47 kinds of crystal form of three dimensions (ITA 2016 Table 3.2.1.3, pp. 724–726),
+ * by the name of its variant; its text form is its key, the first name with its words joined by
+ * `-`.
+ *
+ * @see {@link https://docs.rs/symcrys/latest/symcrys/crystal_classes/enum.CrystalFormType.html |
+ * CrystalFormType} of the crate.
+ * @example
+ * ```ts
+ * import { CrystalFormType } from 'symcrys';
+ *
+ * const kind: CrystalFormType = 'TetragonalPrism';
+ * CrystalFormType.format(kind); // => 'tetragonal-prism'
+ * CrystalFormType.faces(kind); // => 4
+ * ```
+ */
+export type CrystalFormType = (typeof members.CrystalFormType)[number];
+
+/** The functions of {@link CrystalFormType}. */
+interface CrystalFormTypeFunctions {
+  /**
+   * The 47 kinds, in the order of ITA 2016 Table 3.2.1.3.
+   *
+   * @example
+   * ```ts
+   * import { CrystalFormType } from 'symcrys';
+   *
+   * CrystalFormType.ALL.length; // => 47
+   * CrystalFormType.ALL[0]; // => 'Pedion'
+   * ```
+   */
+  readonly ALL: readonly CrystalFormType[];
+  /**
+   * The usual English names, in lower case, in ITA's order, the first the one the kind is named
+   * after.
+   *
+   * @throws TypeError where `x` is no `CrystalFormType`.
+   * @example
+   * ```ts
+   * import { CrystalFormType } from 'symcrys';
+   *
+   * CrystalFormType.names('Cube'); // => ['cube', 'hexahedron']
+   * ```
+   */
+  names(x: CrystalFormType): readonly string[];
+  /**
+   * The number of faces.
+   *
+   * @throws TypeError where `x` is no `CrystalFormType`.
+   * @example
+   * ```ts
+   * import { CrystalFormType } from 'symcrys';
+   *
+   * CrystalFormType.faces('Hexaoctahedron'); // => 48
+   * ```
+   */
+  faces(x: CrystalFormType): number;
+  /**
+   * The eigensymmetry of the kind (ITA 2016 Table 3.2.1.3).
+   *
+   * @throws TypeError where `x` is no `CrystalFormType`.
+   * @example
+   * ```ts
+   * import { CrystalFormType } from 'symcrys';
+   *
+   * CrystalFormType.eigensymmetry('Pinacoid'); // => { kind: 'Cylinder' }
+   * ```
+   */
+  eigensymmetry(x: CrystalFormType): Eigensymmetry;
+  /**
+   * The condition on (hhl) that tells the kind apart from another of equal faces and
+   * eigensymmetry; `undefined` for most kinds.
+   *
+   * @throws TypeError where `x` is no `CrystalFormType`.
+   * @example
+   * ```ts
+   * import { CrystalFormType } from 'symcrys';
+   *
+   * CrystalFormType.hhlCondition('TrigonTrioctahedron'); // => 'HLarger'
+   * CrystalFormType.hhlCondition('Cube'); // => undefined
+   * ```
+   */
+  hhlCondition(x: CrystalFormType): HhlCondition | undefined;
+  /**
+   * The text form, the key, which {@link CrystalFormTypeFunctions.parse} reads.
+   *
+   * @throws TypeError where `x` is no `CrystalFormType`.
+   * @example
+   * ```ts
+   * import { CrystalFormType } from 'symcrys';
+   *
+   * CrystalFormType.format('RhombDodecahedron'); // => 'rhomb-dodecahedron'
+   * ```
+   */
+  format(x: CrystalFormType): string;
+  /**
+   * The kind of its key, in any case and with spaces for the `-`; the further names of a kind
+   * (`hexahedron`) are no keys.
+   *
+   * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
+   * any other text.
+   * @example
+   * ```ts
+   * import { CrystalFormType } from 'symcrys';
+   *
+   * CrystalFormType.parse('Tetragonal prism'); // => 'TetragonalPrism'
+   * ```
+   */
+  parse(text: string): CrystalFormType;
+  /**
+   * Compares two kinds in the order of {@link CrystalFormTypeFunctions.ALL}: -1, 0 or 1.
+   *
+   * @throws TypeError where `a` or `b` is no `CrystalFormType`.
+   * @example
+   * ```ts
+   * import { CrystalFormType } from 'symcrys';
+   *
+   * CrystalFormType.compare('Cube', 'Pedion'); // => 1
+   * ```
+   */
+  compare(a: CrystalFormType, b: CrystalFormType): -1 | 0 | 1;
+}
+
+/** The functions of {@link CrystalFormType}, each the crate's. */
+export const CrystalFormType: CrystalFormTypeFunctions = Object.freeze({
+  ALL: members.CrystalFormType,
+  names: (x: CrystalFormType) => Object.freeze(call(() => native.crystal_form_type_names(x))),
+  faces: (x: CrystalFormType) => call(() => native.crystal_form_type_faces(x)),
+  eigensymmetry: (x: CrystalFormType) =>
+    eigensymmetryOf(call(() => native.crystal_form_type_eigensymmetry(x)) as EigensymmetryParts),
+  hhlCondition: (x: CrystalFormType) =>
+    call(() => native.crystal_form_type_hhl_condition(x)) as HhlCondition | undefined,
+  format: (x: CrystalFormType) => call(() => native.crystal_form_type_format(x)),
+  parse: (text: string) => call(() => native.crystal_form_type_parse(text)) as CrystalFormType,
+  compare: (a: CrystalFormType, b: CrystalFormType) =>
+    call(() => native.crystal_form_type_compare(a, b)),
+});
+
+/**
+ * One of the 10 kinds of edge form of the plane (ITA 2016 Table 3.2.3.1, pp. 742–744), by the
+ * name of its variant; its text form is its key, the name with its words joined by `-`.
+ *
+ * @see {@link https://docs.rs/symcrys/latest/symcrys/plane_point_groups/enum.PlaneCrystalFormType.html |
+ * PlaneCrystalFormType} of the crate.
+ * @example
+ * ```ts
+ * import { PlaneCrystalFormType } from 'symcrys';
+ *
+ * const kind: PlaneCrystalFormType = 'Ditrigon';
+ * PlaneCrystalFormType.edges(kind); // => 6
+ * ```
+ */
+export type PlaneCrystalFormType = (typeof members.PlaneCrystalFormType)[number];
+
+/** The functions of {@link PlaneCrystalFormType}. */
+interface PlaneCrystalFormTypeFunctions {
+  /**
+   * The 10 kinds of edge form, in the order of the crate.
+   *
+   * @example
+   * ```ts
+   * import { PlaneCrystalFormType } from 'symcrys';
+   *
+   * PlaneCrystalFormType.ALL.length; // => 10
+   * ```
+   */
+  readonly ALL: readonly PlaneCrystalFormType[];
+  /**
+   * The usual English names, in lower case, one per kind.
+   *
+   * @throws TypeError where `x` is no `PlaneCrystalFormType`.
+   * @example
+   * ```ts
+   * import { PlaneCrystalFormType } from 'symcrys';
+   *
+   * PlaneCrystalFormType.names('PairOfParallelEdges'); // => ['pair of parallel edges']
+   * ```
+   */
+  names(x: PlaneCrystalFormType): readonly string[];
+  /**
+   * The number of edges.
+   *
+   * @throws TypeError where `x` is no `PlaneCrystalFormType`.
+   * @example
+   * ```ts
+   * import { PlaneCrystalFormType } from 'symcrys';
+   *
+   * PlaneCrystalFormType.edges('Dihexagon'); // => 12
+   * ```
+   */
+  edges(x: PlaneCrystalFormType): number;
+  /**
+   * The eigensymmetry of the kind, a plane point group.
+   *
+   * @throws TypeError where `x` is no `PlaneCrystalFormType`.
+   * @example
+   * ```ts
+   * import { PlaneCrystalFormType } from 'symcrys';
+   *
+   * PlaneCrystalFormType.eigensymmetry('Square').toString(); // => '4mm'
+   * ```
+   */
+  eigensymmetry(x: PlaneCrystalFormType): PlanePointGroup;
+  /**
+   * The text form, the key, which {@link PlaneCrystalFormTypeFunctions.parse} reads.
+   *
+   * @throws TypeError where `x` is no `PlaneCrystalFormType`.
+   * @example
+   * ```ts
+   * import { PlaneCrystalFormType } from 'symcrys';
+   *
+   * PlaneCrystalFormType.format('SingleEdge'); // => 'single-edge'
+   * ```
+   */
+  format(x: PlaneCrystalFormType): string;
+  /**
+   * The kind of its key, in any case and with spaces for the `-`.
+   *
+   * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
+   * any other text.
+   * @example
+   * ```ts
+   * import { PlaneCrystalFormType } from 'symcrys';
+   *
+   * PlaneCrystalFormType.parse('Pair of parallel edges'); // => 'PairOfParallelEdges'
+   * ```
+   */
+  parse(text: string): PlaneCrystalFormType;
+  /**
+   * Compares two kinds in the order of {@link PlaneCrystalFormTypeFunctions.ALL}: -1, 0 or 1.
+   *
+   * @throws TypeError where `a` or `b` is no `PlaneCrystalFormType`.
+   * @example
+   * ```ts
+   * import { PlaneCrystalFormType } from 'symcrys';
+   *
+   * PlaneCrystalFormType.compare('Square', 'Rhomb'); // => 1
+   * ```
+   */
+  compare(a: PlaneCrystalFormType, b: PlaneCrystalFormType): -1 | 0 | 1;
+}
+
+/** The functions of {@link PlaneCrystalFormType}, each the crate's. */
+export const PlaneCrystalFormType: PlaneCrystalFormTypeFunctions = Object.freeze({
+  ALL: members.PlaneCrystalFormType,
+  names: (x: PlaneCrystalFormType) =>
+    Object.freeze(call(() => native.plane_crystal_form_type_names(x))),
+  edges: (x: PlaneCrystalFormType) => call(() => native.plane_crystal_form_type_edges(x)),
+  eigensymmetry: (x: PlaneCrystalFormType) =>
+    planePointGroupOf(call(() => native.plane_crystal_form_type_eigensymmetry(x))),
+  format: (x: PlaneCrystalFormType) => call(() => native.plane_crystal_form_type_format(x)),
+  parse: (text: string) =>
+    call(() => native.plane_crystal_form_type_parse(text)) as PlaneCrystalFormType,
+  compare: (a: PlaneCrystalFormType, b: PlaneCrystalFormType) =>
+    call(() => native.plane_crystal_form_type_compare(a, b)),
+});
+
+/**
+ * A kind of crystal form of the line, by the name of its variant: the pedion, one point, or the
+ * pinacoid, two; its text form is its key, the name.
+ *
+ * @see {@link https://docs.rs/symcrys/latest/symcrys/line_point_groups/enum.LineCrystalFormType.html |
+ * LineCrystalFormType} of the crate.
+ * @example
+ * ```ts
+ * import { LineCrystalFormType } from 'symcrys';
+ *
+ * const kind: LineCrystalFormType = 'Pinacoid';
+ * LineCrystalFormType.faces(kind); // => 2
+ * ```
+ */
+export type LineCrystalFormType = (typeof members.LineCrystalFormType)[number];
+
+/** The functions of {@link LineCrystalFormType}. */
+interface LineCrystalFormTypeFunctions {
+  /**
+   * The 2 kinds, the pedion and the pinacoid.
+   *
+   * @example
+   * ```ts
+   * import { LineCrystalFormType } from 'symcrys';
+   *
+   * LineCrystalFormType.ALL; // => ['Pedion', 'Pinacoid']
+   * ```
+   */
+  readonly ALL: readonly LineCrystalFormType[];
+  /**
+   * The names, in lower case, one per kind.
+   *
+   * @throws TypeError where `x` is no `LineCrystalFormType`.
+   * @example
+   * ```ts
+   * import { LineCrystalFormType } from 'symcrys';
+   *
+   * LineCrystalFormType.names('Pedion'); // => ['pedion']
+   * ```
+   */
+  names(x: LineCrystalFormType): readonly string[];
+  /**
+   * The number of faces, points of the line.
+   *
+   * @throws TypeError where `x` is no `LineCrystalFormType`.
+   * @example
+   * ```ts
+   * import { LineCrystalFormType } from 'symcrys';
+   *
+   * LineCrystalFormType.faces('Pedion'); // => 1
+   * ```
+   */
+  faces(x: LineCrystalFormType): number;
+  /**
+   * The eigensymmetry of the kind, a point group of the line.
+   *
+   * @throws TypeError where `x` is no `LineCrystalFormType`.
+   * @example
+   * ```ts
+   * import { LineCrystalFormType } from 'symcrys';
+   *
+   * LineCrystalFormType.eigensymmetry('Pinacoid').toString(); // => 'm'
+   * ```
+   */
+  eigensymmetry(x: LineCrystalFormType): LinePointGroup;
+  /**
+   * The text form, the key, which {@link LineCrystalFormTypeFunctions.parse} reads.
+   *
+   * @throws TypeError where `x` is no `LineCrystalFormType`.
+   * @example
+   * ```ts
+   * import { LineCrystalFormType } from 'symcrys';
+   *
+   * LineCrystalFormType.format('Pinacoid'); // => 'pinacoid'
+   * ```
+   */
+  format(x: LineCrystalFormType): string;
+  /**
+   * The kind of its key, in any case.
+   *
+   * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
+   * any other text.
+   * @example
+   * ```ts
+   * import { LineCrystalFormType } from 'symcrys';
+   *
+   * LineCrystalFormType.parse('Pedion'); // => 'Pedion'
+   * ```
+   */
+  parse(text: string): LineCrystalFormType;
+  /**
+   * Compares two kinds in the order of {@link LineCrystalFormTypeFunctions.ALL}: -1, 0 or 1.
+   *
+   * @throws TypeError where `a` or `b` is no `LineCrystalFormType`.
+   * @example
+   * ```ts
+   * import { LineCrystalFormType } from 'symcrys';
+   *
+   * LineCrystalFormType.compare('Pedion', 'Pinacoid'); // => -1
+   * ```
+   */
+  compare(a: LineCrystalFormType, b: LineCrystalFormType): -1 | 0 | 1;
+}
+
+/** The functions of {@link LineCrystalFormType}, each the crate's. */
+export const LineCrystalFormType: LineCrystalFormTypeFunctions = Object.freeze({
+  ALL: members.LineCrystalFormType,
+  names: (x: LineCrystalFormType) =>
+    Object.freeze(call(() => native.line_crystal_form_type_names(x))),
+  faces: (x: LineCrystalFormType) => call(() => native.line_crystal_form_type_faces(x)),
+  eigensymmetry: (x: LineCrystalFormType) =>
+    linePointGroupOf(call(() => native.line_crystal_form_type_eigensymmetry(x))),
+  format: (x: LineCrystalFormType) => call(() => native.line_crystal_form_type_format(x)),
+  parse: (text: string) =>
+    call(() => native.line_crystal_form_type_parse(text)) as LineCrystalFormType,
+  compare: (a: LineCrystalFormType, b: LineCrystalFormType) =>
+    call(() => native.line_crystal_form_type_compare(a, b)),
+});
+
+/**
+ * A property of a crystal class that is the question whether a time-even tensor is allowed, by
+ * the name of its variant: pyroelectricity, the ferroaxial order, gyrotropy and piezoelectricity
+ * (the classes that allow them: ITA 2016 Table 3.2.2.1, p. 738).
+ *
+ * @see {@link https://docs.rs/symcrys/latest/symcrys/enum.TensorProperty.html | TensorProperty}
+ * of the crate.
+ * @example
+ * ```ts
+ * import { CrystalClass, TensorProperty } from 'symcrys';
+ *
+ * const property: TensorProperty = 'Gyrotropic';
+ * CrystalClass.of('432').allowsProperty(property); // => true
+ * TensorProperty.format(property); // => 'gyrotropic'
+ * ```
+ */
+export type TensorProperty = (typeof members.TensorProperty)[number];
+
+/** The functions of {@link TensorProperty}. */
+interface TensorPropertyFunctions {
+  /**
+   * The 4 properties, in the order of the crate.
+   *
+   * @example
+   * ```ts
+   * import { TensorProperty } from 'symcrys';
+   *
+   * TensorProperty.ALL; // => ['Pyroelectric', 'Ferroaxial', 'Gyrotropic', 'Piezoelectric']
+   * ```
+   */
+  readonly ALL: readonly TensorProperty[];
+  /**
+   * The text form, the name in lower case, which {@link TensorPropertyFunctions.parse} reads.
+   *
+   * @throws TypeError where `x` is no `TensorProperty`.
+   * @example
+   * ```ts
+   * import { TensorProperty } from 'symcrys';
+   *
+   * TensorProperty.format('Piezoelectric'); // => 'piezoelectric'
+   * ```
+   */
+  format(x: TensorProperty): string;
+  /**
+   * The property of its name.
+   *
+   * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
+   * any other text.
+   * @example
+   * ```ts
+   * import { TensorProperty } from 'symcrys';
+   *
+   * TensorProperty.parse('ferroaxial'); // => 'Ferroaxial'
+   * ```
+   */
+  parse(text: string): TensorProperty;
+}
+
+/** The functions of {@link TensorProperty}, each the crate's. */
+export const TensorProperty: TensorPropertyFunctions = Object.freeze({
+  ALL: members.TensorProperty,
+  format: (x: TensorProperty) => call(() => native.tensor_property_format(x)),
+  parse: (text: string) => call(() => native.tensor_property_parse(text)) as TensorProperty,
+});
