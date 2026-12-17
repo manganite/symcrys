@@ -67,15 +67,6 @@ CartesianOperationDescription::sense
 CatalogueKey
 CatalogueKey::ALL
 CatalogueKey::ordinal
-CellAngle
-CellAngle::symbol
-CellParameter
-CellParameter::symbol
-CellRestrictions
-CellRestrictions::equal
-CellRestrictions::fixed_angles
-CellRestrictions::non_acute
-CellRestrictions::parameters
 CrystalForm
 CrystalForm::form_type
 CrystalForm::is_basic
@@ -262,17 +253,6 @@ WyckoffPosition::site_symmetry_symbol
 [only] MagneticPointGroupSymbol
 [only] PlaneGroupSymbol
 [only] PlanePointGroupSymbol
-crystal_classes::BodyCentredTetragonalCell
-crystal_classes::BravaisLattice
-crystal_classes::BravaisLattice::ALL
-crystal_classes::BravaisLattice::conventional_cell
-crystal_classes::BravaisLattice::symbol
-crystal_classes::CellChoice
-crystal_classes::CellChoice::number
-crystal_classes::CentredCubicCell
-crystal_classes::CentredOrthorhombicCell
-crystal_classes::CentredOrthorhombicCell::Primitive
-crystal_classes::CentredOrthorhombicCell::Setting
 crystal_classes::CrystalClass
 crystal_classes::CrystalClass::allowed_properties
 crystal_classes::CrystalClass::allows_property
@@ -303,52 +283,9 @@ crystal_classes::Eigensymmetry
 crystal_classes::Eigensymmetry::Class
 crystal_classes::Eigensymmetry::Cone
 crystal_classes::Eigensymmetry::Cylinder
-crystal_classes::HexagonalCell
 crystal_classes::HhlCondition
 crystal_classes::LatticeAxes
-crystal_classes::LatticeCell
-crystal_classes::LatticeCell::AP
-crystal_classes::LatticeCell::CF
-crystal_classes::LatticeCell::CI
-crystal_classes::LatticeCell::CP
-crystal_classes::LatticeCell::HP
-crystal_classes::LatticeCell::HR
-crystal_classes::LatticeCell::MP
-crystal_classes::LatticeCell::MS
-crystal_classes::LatticeCell::OF
-crystal_classes::LatticeCell::OI
-crystal_classes::LatticeCell::OP
-crystal_classes::LatticeCell::OS
-crystal_classes::LatticeCell::TI
-crystal_classes::LatticeCell::TP
-crystal_classes::LatticeCell::basis
-crystal_classes::LatticeCell::change_to
-crystal_classes::LatticeCell::lattice
-crystal_classes::LatticeSystem
-crystal_classes::LatticeSystem::ALL
-crystal_classes::LatticeSystem::bravais_lattices
 crystal_classes::LatticeSystem::holohedry
-crystal_classes::MonoclinicCell
-crystal_classes::MonoclinicCell::cell_choice
-crystal_classes::MonoclinicCell::unique_axis
-crystal_classes::OrthorhombicSetting
-crystal_classes::OrthorhombicSetting::ALL
-crystal_classes::OrthorhombicSetting::basis
-crystal_classes::OrthorhombicSetting::symbol
-crystal_classes::PrimitiveTetragonalCell
-crystal_classes::RhombohedralCell
-crystal_classes::RhombohedralCell::A1
-crystal_classes::RhombohedralCell::A2
-crystal_classes::RhombohedralCell::A3
-crystal_classes::RhombohedralCell::C1
-crystal_classes::RhombohedralCell::C2
-crystal_classes::RhombohedralCell::C3
-crystal_classes::RhombohedralCell::Hexagonal
-crystal_classes::RhombohedralCell::Rhombohedral
-crystal_classes::RhombohedralSetting
-crystal_classes::TripleHexagonalCell
-crystal_classes::UniqueAxis
-crystal_classes::UniqueAxis::letter
 frieze_groups::FriezeGroup
 frieze_groups::FriezeGroup::crystal_system
 frieze_groups::FriezeGroup::default_setting
@@ -362,7 +299,6 @@ impl From<crystal_classes::CrystalClass> for magnetic_point_groups::MagneticPoin
 impl From<magnetic_point_groups::BlackWhitePointGroup> for magnetic_point_groups::MagneticPointGroup
 impl TryFrom<crystal_classes::CellParameters> for Lattice
 impl TryFrom<plane_point_groups::PlaneCellParameters> for Lattice
-impl TryFrom<u8> for crystal_classes::CellChoice
 line_groups::LineGroup
 line_groups::LineGroup::default_setting
 line_groups::LineGroup::number
@@ -417,10 +353,6 @@ plane_groups::PlaneGroup::patterson_symmetry
 plane_groups::PlaneGroup::setting
 plane_groups::PlaneGroup::setting_with
 plane_groups::PlaneGroup::settings
-plane_point_groups::PlaneBravaisLattice
-plane_point_groups::PlaneBravaisLattice::ALL
-plane_point_groups::PlaneBravaisLattice::is_centred
-plane_point_groups::PlaneBravaisLattice::symbol
 plane_point_groups::PlaneCrystalFormType
 plane_point_groups::PlaneCrystalFormType::ALL
 plane_point_groups::PlaneCrystalFormType::edges

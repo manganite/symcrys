@@ -141,7 +141,9 @@ A name `X` of a class, alias or module that a row of this file names is looked u
 that row. A member in Python is an attribute of the class (a method, a property, a slot, a
 constant) or a field the class annotates. In TypeScript, what exists only as a type (an interface,
 a type alias, a property of instances) is checked in the declarations, everything else also in
-the exports at run time. A cell that these forms do not read fails the test of its binding.
+the exports at run time; a member of a type that is no class but has a namespace of its name (the
+fields of `MonoclinicCell`, decision 12) is a property of the type or a member of the namespace.
+A cell that these forms do not read fails the test of its binding.
 
 The families are abbreviated in the notes: CC crystal classes, MPG magnetic point groups, PPG plane
 point groups, PG plane groups, FG frieze groups, LPG point groups of the line, LG line groups.
@@ -184,7 +186,9 @@ to them.
   The members, the symbols and the unions of symbols of the keys in a binding are generated from
   the crate by a script, and a test holds them equal to the crate (`GUIDE.md` §5, "Bindings",
   "Keys"): the script reads `members.txt`, which the crate's test writes from `ALL` and `Display`
-  and holds equal to the crate, and comes with the first key or enumeration a binding binds; the
+  and holds equal to the crate, and comes with the first key or enumeration a binding binds (in
+  TypeScript `crates/symcrys-wasm/scripts/members.mjs`, which the build runs to write the frozen
+  arrays of the names of the members, `ts/members.ts`, that the unions and `ALL` are made of); the
   coverage test holds the members of every bound key and enumeration to the same file. A member
   whose name begins with `_` (`_4Mm`) is one that Python reads as private and `stubtest` skips:
   its name in Python is that of the variant until the plan of the bindings decides a scheme of
@@ -1149,7 +1153,12 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
     would be a cache of results of the crate. `X.compare(a, b)` is the counterpart of `Ord`;
     `Hash` has none in TypeScript. `CartesianGroup` has no equality, as in the crate.
 12. **Enumerations** (rule E). In TypeScript unions of string literals, their methods and text
-    form functions of a namespace of the same name. In Python no method of the crate shadows the
+    form functions of a namespace of the same name. The namespace of an enumeration, with data or
+    without, and of a struct of fields only with a `Default` (`MonoclinicCell`), is a frozen
+    constant object of its functions and constants, typed by an interface that documents each,
+    so that `default`, a reserved word, is one of them (`CellChoice.default()`), which a
+    `namespace` of TypeScript cannot declare. A name that is no member of the union, where a
+    member is asked, is a `TypeError`. In Python no method of the crate shadows the
     enum's own `name` and `value`: the text of a `RhombohedralSetting` is its `Display`, the
     number of a `TensorRank` is `number`, and that of a `VoigtFactor` is `factor`.
 13. **The bounds of the kinds of tolerance** (`ToleranceKind::BOUND`) are constants
@@ -1207,8 +1216,8 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
     states the value of the expression. A test of each binding runs the examples of everything the
     package exports and of every public member of its exported classes (in Python the methods,
     properties and the getters of native classes, which `doctest` does not find; in TypeScript the
-    members of classes, namespaces and the constant object of decision 13), checks the results,
-    and requires an example on each.
+    members of classes, namespaces and the constant objects of decisions 12 and 13), checks the
+    results, and requires an example on each.
 20. **The boundary of the npm package.** The native module checks the numbers and texts a caller
     passes and converts its results (the `number` of an integer, the parts of a rational); the
     layer in TypeScript checks that an argument that is to be an object of the package is one

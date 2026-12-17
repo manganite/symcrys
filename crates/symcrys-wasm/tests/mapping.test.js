@@ -301,8 +301,13 @@ class Package {
     const isValue = (symbol.flags & ts.SymbolFlags.Value) !== 0;
     if (isValue && !(owner in this.exports)) return false;
     if (isValue && !isClassSymbol(checker, symbol)) {
-      // A namespace: a property of the object, a function or constant of the namespace.
-      return name in this.exports[owner] && this.isDeclared(checker.getPropertyOfType(checker.getTypeOfSymbol(symbol), name));
+      // A namespace: a property of the object, a function or constant of the namespace; or, of a
+      // type that is no class and has a namespace of its name (an interface with `default`), a
+      // property of the type.
+      const ofNamespace =
+        name in this.exports[owner] && this.isDeclared(checker.getPropertyOfType(checker.getTypeOfSymbol(symbol), name));
+      const isType = (symbol.flags & ts.SymbolFlags.Type) !== 0;
+      return ofNamespace || (isType && !isStatic && this.isDeclared(checker.getPropertyOfType(checker.getDeclaredTypeOfSymbol(symbol), name)));
     }
     if (isValue) {
       // A class: a static member, or a member of its instances, a method on its prototype.

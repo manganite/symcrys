@@ -6,11 +6,13 @@
 
 mod arrays;
 mod boundary;
+mod cells;
 mod change;
 mod conversion;
 mod defects;
 mod indices;
 mod lattice;
+mod names;
 mod rational;
 mod tolerances;
 mod vectors;

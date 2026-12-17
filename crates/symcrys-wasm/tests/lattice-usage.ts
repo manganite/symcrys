@@ -2,6 +2,7 @@
 // them, checked by `tsc` under `strict`: what compiles, and with `@ts-expect-error`, what does not.
 
 import {
+  BravaisLattice,
   CellParameters,
   CoordinateChange,
   Coordinates,
@@ -10,13 +11,22 @@ import {
   Hkl,
   IndexForm,
   Lattice,
+  LatticeCell,
+  MonoclinicCell,
   PlaneCellParameters,
   Rational,
   SymbolicIndices,
+  UniqueAxis,
   Uvw,
   tolerances,
 } from 'symcrys';
-import type { DirectVector, ReciprocalVector } from 'symcrys';
+import type {
+  CellAngle,
+  CellParameter,
+  CellRestrictions,
+  DirectVector,
+  ReciprocalVector,
+} from 'symcrys';
 
 const half = new Rational(1, 2);
 const change = CoordinateChange.fromLinear([[half, Rational.ZERO], [Rational.ZERO, Rational.ONE]]);
@@ -41,6 +51,30 @@ lattice.direction(new Hkl(1, 0));
 // @ts-expect-error: the results are readonly.
 lattice.metric()[0]?.push(1);
 export const parameters: CellParameters | PlaneCellParameters = lattice.parameters();
+
+/** The enumerations are unions of the names of the variants of the crate. */
+export const bravais: BravaisLattice = 'HR';
+// @ts-expect-error: a symbol is no name of a variant.
+export const symbol: BravaisLattice = 'hR';
+export const all: readonly BravaisLattice[] = BravaisLattice.ALL;
+export const axis: UniqueAxis = UniqueAxis.default();
+export const parameter: CellParameter = 'Alpha' satisfies CellAngle;
+
+/** A cell is a union told apart by `kind`. */
+export function cellOf(cell: LatticeCell): UniqueAxis | undefined {
+  switch (cell.kind) {
+    case 'MP':
+    case 'MS':
+      return cell.monoclinicCell.uniqueAxis;
+    case 'AP':
+      // @ts-expect-error: aP has no cell of its own.
+      return cell.monoclinicCell.uniqueAxis;
+    default:
+      return undefined;
+  }
+}
+export const monoclinic: MonoclinicCell = MonoclinicCell.default();
+export const restrictions: CellRestrictions = { parameters: ['A'], equal: [], fixedAngles: [['Gamma', 90]], nonAcute: [] };
 
 /** The constructors take what the crate's constructors take. */
 export const hkil = new Hkil(1, -1, 0, 0);
