@@ -9,11 +9,7 @@
 //! Every answer is the crate's.
 
 use symcrys::crystal_classes::{CrystalClass, LatticeAxes, UniqueAxis};
-use symcrys::frieze_groups::FriezeGroup;
-use symcrys::line_groups::LineGroup;
-use symcrys::line_point_groups::LinePointGroup;
 use symcrys::plane_groups::PlaneGroup;
-use symcrys::plane_point_groups::PlanePointGroup;
 use symcrys::{CatalogueKey, Setting, SettingQuery};
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
@@ -24,21 +20,20 @@ use crate::flat::Flat;
 use crate::names::{Named, member};
 use crate::settings::every_family;
 
-/// Calls `$body` with the key type `$K` of the family that `$family` names, one of `[$name, …]`,
-/// and `$op` the operation of the class of that key, `Class.method`; a family not among them is
-/// a `TypeError`.
+/// Calls `$body` as [`by_family!`](crate::settings::by_family) with the key type `$K` of a family
+/// that the call serves (`$families`, [`served!`](crate::settings::served)), `$op` the operation
+/// of the class of that key, `Class.method`.
 macro_rules! by_key {
-    ($family:expr, $method:literal, [$($name:ident),+ $(,)?], |$K:ident, $op:ident| $body:expr) => {{
-        let family = $crate::boundary::text($family, "the family", concat!("key.", $method))?;
-        match family.as_str() {
-            $(stringify!($name) => {
-                type $K = $name;
-                const $op: &str = concat!(stringify!($name), ".", $method);
-                $body
-            })+
-            other => Err($crate::keys::not_of(other, concat!("key.", $method)).into()),
-        }
-    }};
+    ($family:expr, $method:literal, $families:ident, |$K:ident, $op:ident| $body:expr) => {
+        $crate::settings::every_family!(
+            by_family,
+            key,
+            $method,
+            $families,
+            $family,
+            |$K, _N, $op| $body
+        )
+    };
 }
 
 /// A family that the call does not serve: the layer passes the family of the key it holds, so
@@ -119,24 +114,12 @@ pub fn key_of(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "string")] symbol: &JsValue,
 ) -> Result<f64, JsValue> {
-    by_key!(
-        family,
-        "of",
-        [
-            CrystalClass,
-            PlanePointGroup,
-            LinePointGroup,
-            PlaneGroup,
-            FriezeGroup,
-            LineGroup
-        ],
-        |K, OPERATION| {
-            let read: K = text(symbol, "the symbol", OPERATION)?
-                .parse()
-                .map_err(Refusal::of(OPERATION))?;
-            Ok(key_result(read, OPERATION)?)
-        }
-    )
+    by_key!(family, "of", every, |K, OPERATION| {
+        let read: K = text(symbol, "the symbol", OPERATION)?
+            .parse()
+            .map_err(Refusal::of(OPERATION))?;
+        Ok(key_result(read, OPERATION)?)
+    })
 }
 
 /// `K.compare(a, b)`: -1, 0 or 1 by the crate's order of the keys.
@@ -150,23 +133,11 @@ pub fn key_compare(
     #[wasm_bindgen(unchecked_param_type = "number")] a: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] b: &JsValue,
 ) -> Result<i32, JsValue> {
-    by_key!(
-        family,
-        "compare",
-        [
-            CrystalClass,
-            PlanePointGroup,
-            LinePointGroup,
-            PlaneGroup,
-            FriezeGroup,
-            LineGroup
-        ],
-        |K, OPERATION| {
-            let a: K = key(a, "a", OPERATION)?;
-            let b: K = key(b, "b", OPERATION)?;
-            Ok(order(&a, &b))
-        }
-    )
+    by_key!(family, "compare", every, |K, OPERATION| {
+        let a: K = key(a, "a", OPERATION)?;
+        let b: K = key(b, "b", OPERATION)?;
+        Ok(order(&a, &b))
+    })
 }
 
 /// `ordinal()`: the 0-based position of the key in the order of its family.
@@ -179,22 +150,10 @@ pub fn key_ordinal(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] ordinal: &JsValue,
 ) -> Result<f64, JsValue> {
-    by_key!(
-        family,
-        "ordinal",
-        [
-            CrystalClass,
-            PlanePointGroup,
-            LinePointGroup,
-            PlaneGroup,
-            FriezeGroup,
-            LineGroup
-        ],
-        |K, OPERATION| {
-            let k: K = key(ordinal, "the key", OPERATION)?;
-            Ok(count_result(k.ordinal(), OPERATION)?)
-        }
-    )
+    by_key!(family, "ordinal", every, |K, OPERATION| {
+        let k: K = key(ordinal, "the key", OPERATION)?;
+        Ok(count_result(k.ordinal(), OPERATION)?)
+    })
 }
 
 /// `order()`: the order of the group.
@@ -207,15 +166,10 @@ pub fn key_order(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] ordinal: &JsValue,
 ) -> Result<f64, JsValue> {
-    by_key!(
-        family,
-        "order",
-        [CrystalClass, PlanePointGroup, LinePointGroup],
-        |K, OPERATION| {
-            let k: K = key(ordinal, "the key", OPERATION)?;
-            Ok(count_result(k.order(), OPERATION)?)
-        }
-    )
+    by_key!(family, "order", point, |K, OPERATION| {
+        let k: K = key(ordinal, "the key", OPERATION)?;
+        Ok(count_result(k.order(), OPERATION)?)
+    })
 }
 
 /// The predicate `$method` of the key, `$name` in TypeScript.
@@ -231,15 +185,10 @@ macro_rules! predicate {
             #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
             #[wasm_bindgen(unchecked_param_type = "number")] ordinal: &JsValue,
         ) -> Result<bool, JsValue> {
-            by_key!(
-                family,
-                $name,
-                [CrystalClass, PlanePointGroup, LinePointGroup],
-                |K, OPERATION| {
-                    let k: K = key(ordinal, "the key", OPERATION)?;
-                    Ok(k.$method())
-                }
-            )
+            by_key!(family, $name, point, |K, OPERATION| {
+                let k: K = key(ordinal, "the key", OPERATION)?;
+                Ok(k.$method())
+            })
         }
     };
 }
@@ -262,15 +211,10 @@ pub fn key_laue_class(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] ordinal: &JsValue,
 ) -> Result<f64, JsValue> {
-    by_key!(
-        family,
-        "laueClass",
-        [CrystalClass, PlanePointGroup, LinePointGroup],
-        |K, OPERATION| {
-            let k: K = key(ordinal, "the key", OPERATION)?;
-            Ok(key_result(k.laue_class(), OPERATION)?)
-        }
-    )
+    by_key!(family, "laueClass", point, |K, OPERATION| {
+        let k: K = key(ordinal, "the key", OPERATION)?;
+        Ok(key_result(k.laue_class(), OPERATION)?)
+    })
 }
 
 /// `settings()`: the 1-based indices of the settings of the group, in their order.
@@ -283,27 +227,15 @@ pub fn key_settings(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] ordinal: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
-    by_key!(
-        family,
-        "settings",
-        [
-            CrystalClass,
-            PlanePointGroup,
-            LinePointGroup,
-            PlaneGroup,
-            FriezeGroup,
-            LineGroup
-        ],
-        |K, OPERATION| {
-            let k: K = key(ordinal, "the key", OPERATION)?;
-            let indices = k
-                .settings()
-                .iter()
-                .map(|s| index_result(*s, OPERATION))
-                .collect::<Result<Vec<_>, _>>()?;
-            Ok(Flat::of(&indices, OPERATION)?)
-        }
-    )
+    by_key!(family, "settings", every, |K, OPERATION| {
+        let k: K = key(ordinal, "the key", OPERATION)?;
+        let indices = k
+            .settings()
+            .iter()
+            .map(|s| index_result(*s, OPERATION))
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(Flat::of(&indices, OPERATION)?)
+    })
 }
 
 /// `defaultSetting()`: the index of the default setting, 1.
@@ -316,22 +248,10 @@ pub fn key_default_setting(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] ordinal: &JsValue,
 ) -> Result<f64, JsValue> {
-    by_key!(
-        family,
-        "defaultSetting",
-        [
-            CrystalClass,
-            PlanePointGroup,
-            LinePointGroup,
-            PlaneGroup,
-            FriezeGroup,
-            LineGroup
-        ],
-        |K, OPERATION| {
-            let k: K = key(ordinal, "the key", OPERATION)?;
-            Ok(index_result(k.default_setting(), OPERATION)?)
-        }
-    )
+    by_key!(family, "defaultSetting", every, |K, OPERATION| {
+        let k: K = key(ordinal, "the key", OPERATION)?;
+        Ok(index_result(k.default_setting(), OPERATION)?)
+    })
 }
 
 /// `setting(index)`: the index of the setting with the 1-based index given, which the crate
@@ -347,24 +267,12 @@ pub fn key_setting(
     #[wasm_bindgen(unchecked_param_type = "number")] ordinal: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
 ) -> Result<f64, JsValue> {
-    by_key!(
-        family,
-        "setting",
-        [
-            CrystalClass,
-            PlanePointGroup,
-            LinePointGroup,
-            PlaneGroup,
-            FriezeGroup,
-            LineGroup
-        ],
-        |K, OPERATION| {
-            let k: K = key(ordinal, "the key", OPERATION)?;
-            let index = index_given(index, OPERATION)?;
-            let setting = k.setting(index).map_err(Refusal::of(OPERATION))?;
-            Ok(index_result(setting, OPERATION)?)
-        }
-    )
+    by_key!(family, "setting", every, |K, OPERATION| {
+        let k: K = key(ordinal, "the key", OPERATION)?;
+        let index = index_given(index, OPERATION)?;
+        let setting = k.setting(index).map_err(Refusal::of(OPERATION))?;
+        Ok(index_result(setting, OPERATION)?)
+    })
 }
 
 /// The symbol `value` of the options of `settingWith`, as the layer passes it: `None` for
@@ -421,9 +329,10 @@ pub fn crystal_class_setting_with(
     Ok(index_result(setting, OPERATION)?)
 }
 
-/// `settingWith({ symbol })` of a key whose only option is the symbol (every family but the
-/// crystal classes): the index of the setting the crate selects. The layer reads the options
-/// object and passes the symbol.
+/// `settingWith({ symbol })` of a key whose only option is the symbol: the index of the setting the
+/// crate selects. The layer reads the options object and passes the symbol; it calls this for
+/// every family but the crystal classes, whose query has more criteria
+/// ([`crystal_class_setting_with`]), and the crate selects by the symbol alone in every family.
 ///
 /// # Errors
 ///
@@ -435,27 +344,16 @@ pub fn key_setting_with(
     #[wasm_bindgen(unchecked_param_type = "number")] ordinal: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "string | undefined")] symbol: &JsValue,
 ) -> Result<f64, JsValue> {
-    by_key!(
-        family,
-        "settingWith",
-        [
-            PlanePointGroup,
-            LinePointGroup,
-            PlaneGroup,
-            FriezeGroup,
-            LineGroup
-        ],
-        |K, OPERATION| {
-            let k: K = key(ordinal, "the key", OPERATION)?;
-            let mut selection = SettingQuery::new();
-            let symbol = symbol_option(symbol, OPERATION)?;
-            if let Some(symbol) = symbol.as_deref() {
-                selection = selection.symbol(symbol);
-            }
-            let setting = k.setting_with(selection).map_err(Refusal::of(OPERATION))?;
-            Ok(index_result(setting, OPERATION)?)
+    by_key!(family, "settingWith", every, |K, OPERATION| {
+        let k: K = key(ordinal, "the key", OPERATION)?;
+        let mut selection = SettingQuery::new();
+        let symbol = symbol_option(symbol, OPERATION)?;
+        if let Some(symbol) = symbol.as_deref() {
+            selection = selection.symbol(symbol);
         }
-    )
+        let setting = k.setting_with(selection).map_err(Refusal::of(OPERATION))?;
+        Ok(index_result(setting, OPERATION)?)
+    })
 }
 
 /// `schoenflies()` of a crystal class.
@@ -556,24 +454,12 @@ pub fn key_from_json(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] json: &JsValue,
 ) -> Result<f64, JsValue> {
-    by_key!(
-        family,
-        "fromJSON",
-        [
-            CrystalClass,
-            PlanePointGroup,
-            LinePointGroup,
-            PlaneGroup,
-            FriezeGroup,
-            LineGroup
-        ],
-        |K, OPERATION| {
-            let read: K = text(json, "the JSON form, the symbol,", OPERATION)?
-                .parse()
-                .map_err(Refusal::of(OPERATION))?;
-            Ok(key_result(read, OPERATION)?)
-        }
-    )
+    by_key!(family, "fromJSON", every, |K, OPERATION| {
+        let read: K = text(json, "the JSON form, the symbol,", OPERATION)?
+            .parse()
+            .map_err(Refusal::of(OPERATION))?;
+        Ok(key_result(read, OPERATION)?)
+    })
 }
 
 /// The ordinal of the key of the JSON form of a result that a reader of the family the caller
@@ -589,30 +475,18 @@ pub fn key_of_result_from_json(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] json: &JsValue,
 ) -> Result<f64, JsValue> {
-    by_key!(
-        family,
-        "fromJSON",
-        [
-            CrystalClass,
-            PlanePointGroup,
-            LinePointGroup,
-            PlaneGroup,
-            FriezeGroup,
-            LineGroup
-        ],
-        |K, OPERATION| {
-            let input = text(json, "the JSON form, the symbol,", OPERATION)?;
-            let read: K = input.parse().map_err(|e| {
-                Refusal::of(OPERATION)(e).remedied(|| {
-                    remedy_of_argument(
-                        "the family",
-                        &every_family!(families_where, |F| input.parse::<F>().is_ok()),
-                    )
-                })
-            })?;
-            Ok(key_result(read, OPERATION)?)
-        }
-    )
+    by_key!(family, "fromJSON", every, |K, OPERATION| {
+        let input = text(json, "the JSON form, the symbol,", OPERATION)?;
+        let read: K = input.parse().map_err(|e| {
+            Refusal::of(OPERATION)(e).remedied(|| {
+                remedy_of_argument(
+                    "the family",
+                    &every_family!(families_where, |F| input.parse::<F>().is_ok()),
+                )
+            })
+        })?;
+        Ok(key_result(read, OPERATION)?)
+    })
 }
 
 /// `crystalSystem()` of a plane point group, a plane group or a frieze group, by the name of its
@@ -626,15 +500,10 @@ pub fn plane_crystal_system(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] ordinal: &JsValue,
 ) -> Result<String, JsValue> {
-    by_key!(
-        family,
-        "crystalSystem",
-        [PlanePointGroup, PlaneGroup, FriezeGroup],
-        |K, OPERATION| {
-            let k: K = key(ordinal, "the key", OPERATION)?;
-            Ok(k.crystal_system().name().to_owned())
-        }
-    )
+    by_key!(family, "crystalSystem", plane, |K, OPERATION| {
+        let k: K = key(ordinal, "the key", OPERATION)?;
+        Ok(k.crystal_system().name().to_owned())
+    })
 }
 
 /// `number()` of a group with translations: its number in its family.
@@ -647,15 +516,10 @@ pub fn key_number(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] ordinal: &JsValue,
 ) -> Result<u8, JsValue> {
-    by_key!(
-        family,
-        "number",
-        [PlaneGroup, FriezeGroup, LineGroup],
-        |K, OPERATION| {
-            let k: K = key(ordinal, "the key", OPERATION)?;
-            Ok(k.number())
-        }
-    )
+    by_key!(family, "number", affine, |K, OPERATION| {
+        let k: K = key(ordinal, "the key", OPERATION)?;
+        Ok(k.number())
+    })
 }
 
 /// `pattersonSymmetry()` of a group with translations: the ordinal of its Patterson symmetry.
@@ -668,15 +532,10 @@ pub fn key_patterson_symmetry(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] ordinal: &JsValue,
 ) -> Result<f64, JsValue> {
-    by_key!(
-        family,
-        "pattersonSymmetry",
-        [PlaneGroup, FriezeGroup, LineGroup],
-        |K, OPERATION| {
-            let k: K = key(ordinal, "the key", OPERATION)?;
-            Ok(key_result(k.patterson_symmetry(), OPERATION)?)
-        }
-    )
+    by_key!(family, "pattersonSymmetry", affine, |K, OPERATION| {
+        let k: K = key(ordinal, "the key", OPERATION)?;
+        Ok(key_result(k.patterson_symmetry(), OPERATION)?)
+    })
 }
 
 /// `bravaisLattice()` of a plane group, by the name of its variant.

@@ -9,9 +9,6 @@
 use std::ops::Deref;
 
 use serde::Deserialize;
-use symcrys::crystal_classes::CrystalClass;
-use symcrys::line_point_groups::LinePointGroup;
-use symcrys::plane_point_groups::PlanePointGroup;
 use symcrys::{
     CartesianGroup, CartesianIdentified, CartesianOp, CartesianOperationDescription, Directions,
     Magnetic, Matrix, NonMagnetic, OperationKind, Operations, OrthogonalMatrix, PointGroupKey,
@@ -30,7 +27,7 @@ use crate::boundary::{
 use crate::flat::{Encode, Flat, encode_fields};
 use crate::names::Member;
 use crate::operations::Reversal;
-use crate::settings::{by_point_setting, float_rows, setting_of};
+use crate::settings::{Family, by_setting, float_rows, setting_of};
 
 /// A Cartesian operation as a result: the rows of its matrix and the time reversal of an
 /// operation of a magnetic group (an option).
@@ -650,14 +647,13 @@ encode_fields!(IdentifiedParts {
 });
 
 impl IdentifiedParts {
-    /// The parts of `identified`, of a key of `family`, a result of `operation`.
-    fn of<K: PointGroupKey + std::fmt::Display, const N: usize>(
+    /// The parts of `identified`, a result of `operation`.
+    fn of<K: PointGroupKey + Family + std::fmt::Display, const N: usize>(
         identified: &CartesianIdentified<K, N>,
-        family: &'static str,
         operation: &'static str,
     ) -> Result<Self, Refusal> {
         Ok(Self {
-            family,
+            family: K::NAME,
             key: crate::keys::key_result(identified.key(), operation)?,
             setting: identified
                 .setting()
@@ -670,14 +666,13 @@ impl IdentifiedParts {
 }
 
 /// The parts of a point group identified, or none, a result of `operation`.
-fn identified<K: PointGroupKey + std::fmt::Display, const N: usize>(
+fn identified<K: PointGroupKey + Family + std::fmt::Display, const N: usize>(
     found: Option<CartesianIdentified<K, N>>,
-    family: &'static str,
     operation: &'static str,
 ) -> Result<Vec<f64>, Refusal> {
     Flat::of(
         &found
-            .map(|found| IdentifiedParts::of(&found, family, operation))
+            .map(|found| IdentifiedParts::of(&found, operation))
             .transpose()?,
         operation,
     )
@@ -790,9 +785,9 @@ impl HeldCartesianGroup {
     pub fn point_group(&self) -> Result<Vec<f64>, JsValue> {
         const OPERATION: &str = "CartesianGroup.pointGroup";
         Ok(match &self.group {
-            Groups::Line(g) => identified(g.point_group(), "LinePointGroup", OPERATION)?,
-            Groups::Plane(g) => identified(g.point_group(), "PlanePointGroup", OPERATION)?,
-            Groups::Space(g) => identified(g.point_group(), "CrystalClass", OPERATION)?,
+            Groups::Line(g) => identified(g.point_group(), OPERATION)?,
+            Groups::Plane(g) => identified(g.point_group(), OPERATION)?,
+            Groups::Space(g) => identified(g.point_group(), OPERATION)?,
             Groups::MagneticLine(_) => return Err(magnetic_refused(1, OPERATION).into()),
             Groups::MagneticPlane(_) => return Err(magnetic_refused(2, OPERATION).into()),
             Groups::MagneticSpace(_) => return Err(magnetic_refused(3, OPERATION).into()),
@@ -853,7 +848,7 @@ pub fn setting_cartesian_operations(
     #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
-    by_point_setting!(family, "cartesianOperations", |K, N, OPERATION| {
+    by_setting!(family, "cartesianOperations", point, |K, N, OPERATION| {
         let setting = setting_of!(K, key, index, OPERATION);
         let ops: &[CartesianOp<N, NonMagnetic>] = setting.cartesian_operations();
         Ok(list(ops, OPERATION)?)
@@ -872,7 +867,7 @@ pub fn setting_cartesian_group(
     #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
 ) -> Result<HeldCartesianGroup, JsValue> {
-    by_point_setting!(family, "cartesianGroup", |K, N, OPERATION| {
+    by_setting!(family, "cartesianGroup", point, |K, N, OPERATION| {
         let setting = setting_of!(K, key, index, OPERATION);
         let group: &'static CartesianGroup<N, NonMagnetic> = setting.cartesian_group();
         Ok(HeldCartesianGroup {
@@ -969,25 +964,22 @@ pub fn site_symmetry_cartesian_point_group(
         return Err(magnetic_refused(n, OPERATION).into());
     }
     let found = match n {
-        1 => identified::<LinePointGroup, 1>(
+        1 => identified(
             site_given::<1, NonMagnetic>(&fields, group, OPERATION)?
                 .point_group()
                 .map_err(Refusal::of(OPERATION))?,
-            "LinePointGroup",
             OPERATION,
         )?,
-        2 => identified::<PlanePointGroup, 2>(
+        2 => identified(
             site_given::<2, NonMagnetic>(&fields, group, OPERATION)?
                 .point_group()
                 .map_err(Refusal::of(OPERATION))?,
-            "PlanePointGroup",
             OPERATION,
         )?,
-        _ => identified::<CrystalClass, 3>(
+        _ => identified(
             site_given::<3, NonMagnetic>(&fields, group, OPERATION)?
                 .point_group()
                 .map_err(Refusal::of(OPERATION))?,
-            "CrystalClass",
             OPERATION,
         )?,
     };

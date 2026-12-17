@@ -4,11 +4,6 @@
 //! the crate for the setting (`setting(index)` of the key); every answer is the crate's.
 
 use symcrys::crystal_classes::CrystalClass;
-use symcrys::frieze_groups::FriezeGroup;
-use symcrys::line_groups::LineGroup;
-use symcrys::line_point_groups::LinePointGroup;
-use symcrys::plane_groups::PlaneGroup;
-use symcrys::plane_point_groups::PlanePointGroup;
 use symcrys::{CellAngle, CellParameter, CellRestrictions, Matrix, Setting};
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
@@ -18,115 +13,132 @@ use crate::flat::{Flat, encode_fields};
 use crate::names::{Member, Named};
 use crate::operations;
 
-/// Calls `$body` with the key type `$K` of the family that `$family` names, one of `[$name, …]`,
-/// and `$op` the operation `Setting.method`; a family not among them is a `TypeError`.
-macro_rules! by_setting {
-    ($family:expr, $method:literal, [$($name:ident),+ $(,)?], |$K:ident, $op:ident| $body:expr) => {{
-        const $op: &str = concat!("Setting.", $method);
-        let family = $crate::boundary::text($family, "the family", $op)?;
-        match family.as_str() {
-            $(stringify!($name) => {
-                type $K = $name;
-                $body
-            })+
-            other => Err($crate::keys::not_of(other, $op).into()),
-        }
-    }};
+/// The families the package binds, each as `Name => Type, dimension, kind`, the kind `point` for
+/// the point groups and `affine` for the groups with translations: the one list of them, of which
+/// every dispatch over the families of the native module and every list of them is made, passed
+/// as the first argument to the macro `$m` of this module, before `$args`.
+macro_rules! every_family {
+    ($m:ident $(, $($args:tt)*)?) => {
+        $crate::settings::$m! {[
+            CrystalClass => symcrys::crystal_classes::CrystalClass, 3, point;
+            PlanePointGroup => symcrys::plane_point_groups::PlanePointGroup, 2, point;
+            LinePointGroup => symcrys::line_point_groups::LinePointGroup, 1, point;
+            PlaneGroup => symcrys::plane_groups::PlaneGroup, 2, affine;
+            FriezeGroup => symcrys::frieze_groups::FriezeGroup, 2, affine;
+            LineGroup => symcrys::line_groups::LineGroup, 1, affine;
+        ] $(, $($args)*)?}
+    };
+}
+pub(crate) use every_family;
+
+/// The name of the family of a key type, as the layer names the class of its keys.
+pub(crate) trait Family {
+    /// The name of the family.
+    const NAME: &'static str;
 }
 
-/// Calls `$body` with the key type `$K` of the family that `$family` names, one of those listed as
-/// `"Name" => Type, dimension`, `$N` the dimension of its groups and `$op` the operation
-/// `Setting.method`; another family is a `TypeError`.
+/// [`Family`] for the key type of each family of the list.
+macro_rules! family_names {
+    ([$($name:ident => $T:ty, $n:tt, $kind:ident;)+]) => {
+        $(impl Family for $T {
+            const NAME: &'static str = stringify!($name);
+        })+
+    };
+}
+pub(crate) use family_names;
+
+every_family!(family_names);
+
+/// `$yes` where a family of the kind `$kind` and the dimension `$n` is among the families that a
+/// call serves, `$families`, else `$no`: `every` family, the `point` groups, the `affine` groups
+/// (with translations), or the families of the `plane`.
+macro_rules! served {
+    (every, $kind:ident, $n:tt, $yes:expr, $no:expr) => {
+        $yes
+    };
+    (point, point, $n:tt, $yes:expr, $no:expr) => {
+        $yes
+    };
+    (affine, affine, $n:tt, $yes:expr, $no:expr) => {
+        $yes
+    };
+    (plane, $kind:ident, 2, $yes:expr, $no:expr) => {
+        $yes
+    };
+    ($families:ident, $kind:ident, $n:tt, $yes:expr, $no:expr) => {
+        $no
+    };
+}
+pub(crate) use served;
+
+/// The operation of the call `$method` of a family: `Setting.method` of a `setting`, and
+/// `Class.method` of the class of a `key`, `key.method` where the family is `any`.
+macro_rules! operation {
+    (setting, $name:ident, $method:literal) => {
+        concat!("Setting.", $method)
+    };
+    (key, any, $method:literal) => {
+        concat!("key.", $method)
+    };
+    (key, $name:ident, $method:literal) => {
+        concat!(stringify!($name), ".", $method)
+    };
+}
+pub(crate) use operation;
+
+/// Calls `$body` with the key type `$K` of the family that `$family` names, `$N` the dimension of
+/// its groups and `$op` the operation of the call `$method` of a `setting` or a `key` (`$of`,
+/// [`operation!`]), for the families of the list that the call serves (`$families`,
+/// [`served!`]); another family is a `TypeError`.
 macro_rules! by_family {
-    ($family:expr, $method:literal, [$($name:literal => $T:ty, $n:literal);+ $(;)?],
-     |$K:ident, $N:ident, $op:ident| $body:expr) => {{
-        const $op: &str = concat!("Setting.", $method);
-        let family = $crate::boundary::text($family, "the family", $op)?;
+    ([$($name:ident => $T:ty, $n:tt, $kind:ident;)+], $of:ident, $method:literal,
+     $families:ident, $family:expr, |$K:ident, $N:ident, $op:ident| $body:expr) => {{
+        let any: &'static str = $crate::settings::operation!($of, any, $method);
+        let family = $crate::boundary::text($family, "the family", any)?;
         match family.as_str() {
-            $($name => {
+            $(stringify!($name) => $crate::settings::served!($families, $kind, $n, {
                 type $K = $T;
                 const $N: usize = $n;
+                const $op: &str = $crate::settings::operation!($of, $name, $method);
                 $body
-            })+
-            other => Err($crate::keys::not_of(other, $op).into()),
+            }, Err($crate::keys::not_of(stringify!($name), any).into())),)+
+            other => Err($crate::keys::not_of(other, any).into()),
         }
     }};
 }
 pub(crate) use by_family;
 
-/// Calls `$body` as [`by_family!`] for the families of the point groups: the crystal classes, the
-/// plane point groups and the point groups of the line.
-macro_rules! by_point_setting {
-    ($family:expr, $method:literal, |$K:ident, $N:ident, $op:ident| $body:expr) => {
-        $crate::settings::by_family!($family, $method, [
-            "CrystalClass" => symcrys::crystal_classes::CrystalClass, 3;
-            "PlanePointGroup" => symcrys::plane_point_groups::PlanePointGroup, 2;
-            "LinePointGroup" => symcrys::line_point_groups::LinePointGroup, 1;
-        ], |$K, $N, $op| $body)
+/// Calls `$body` as [`by_family!`] with the setting of a family that the call serves
+/// (`$families`, [`served!`]), `$op` the operation `Setting.method`.
+macro_rules! by_setting {
+    ($family:expr, $method:literal, $families:ident, |$K:ident, $N:ident, $op:ident| $body:expr) => {
+        $crate::settings::every_family!(
+            by_family,
+            setting,
+            $method,
+            $families,
+            $family,
+            |$K, $N, $op| $body
+        )
     };
 }
-pub(crate) use by_point_setting;
-
-/// Calls `$body` as [`by_family!`] for the families of the groups with translations: the plane
-/// groups, the frieze groups and the line groups.
-macro_rules! by_affine_setting {
-    ($family:expr, $method:literal, |$K:ident, $N:ident, $op:ident| $body:expr) => {
-        $crate::settings::by_family!($family, $method, [
-            "PlaneGroup" => symcrys::plane_groups::PlaneGroup, 2;
-            "FriezeGroup" => symcrys::frieze_groups::FriezeGroup, 2;
-            "LineGroup" => symcrys::line_groups::LineGroup, 1;
-        ], |$K, $N, $op| $body)
-    };
-}
-pub(crate) use by_affine_setting;
-
-/// The families the package binds, each as `"Name" => Type, dimension`: the one list of them,
-/// passed as the first argument to the macro `$m` of this module, before `$args`.
-macro_rules! every_family {
-    ($m:ident, $($args:tt)*) => {
-        $crate::settings::$m!([
-            "CrystalClass" => symcrys::crystal_classes::CrystalClass, 3;
-            "PlanePointGroup" => symcrys::plane_point_groups::PlanePointGroup, 2;
-            "LinePointGroup" => symcrys::line_point_groups::LinePointGroup, 1;
-            "PlaneGroup" => symcrys::plane_groups::PlaneGroup, 2;
-            "FriezeGroup" => symcrys::frieze_groups::FriezeGroup, 2;
-            "LineGroup" => symcrys::line_groups::LineGroup, 1;
-        ], $($args)*)
-    };
-}
-pub(crate) use every_family;
-
-/// [`by_family!`] with the list of families first, for [`every_family!`].
-macro_rules! by_family_in {
-    ([$($list:tt)*], $family:expr, $method:literal, |$K:ident, $N:ident, $op:ident| $body:expr) => {
-        $crate::settings::by_family!($family, $method, [$($list)*], |$K, $N, $op| $body)
-    };
-}
-pub(crate) use by_family_in;
+pub(crate) use by_setting;
 
 /// The names of the families of the list in which `$reads` holds of their key type `$K`: for the
 /// sentence on the argument `family` of a refusal, each asked of the crate.
 macro_rules! families_where {
-    ([$($name:literal => $T:ty, $n:literal);+ $(;)?], |$K:ident| $reads:expr) => {{
+    ([$($name:ident => $T:ty, $n:tt, $kind:ident;)+], |$K:ident| $reads:expr) => {{
         let mut found: Vec<String> = Vec::new();
         $({
             type $K = $T;
             if $reads {
-                found.push($name.to_owned());
+                found.push(stringify!($name).to_owned());
             }
         })+
         found
     }};
 }
 pub(crate) use families_where;
-
-/// Calls `$body` as [`by_family!`] for every family the package binds ([`every_family!`]).
-macro_rules! by_any_setting {
-    ($family:expr, $method:literal, |$K:ident, $N:ident, $op:ident| $body:expr) => {
-        $crate::settings::every_family!(by_family_in, $family, $method, |$K, $N, $op| $body)
-    };
-}
-pub(crate) use by_any_setting;
 
 /// The setting of the key `$key` of the type `$K` with the index `$index`, which an instance of
 /// `Setting` passes to `$op`.
@@ -194,7 +206,7 @@ pub fn setting_parse(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "string")] input: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
-    by_any_setting!(family, "parse", |K, _N, OPERATION| {
+    by_setting!(family, "parse", every, |K, _N, OPERATION| {
         let input = text(input, "the text", OPERATION)?;
         Ok(read_in_family::<K>(&input, OPERATION)?)
     })
@@ -232,7 +244,7 @@ pub fn setting_from_json(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] json: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
-    by_any_setting!(family, "fromJSON", |K, _N, OPERATION| {
+    by_setting!(family, "fromJSON", every, |K, _N, OPERATION| {
         let input = text(json, "the JSON form, the text of a setting,", OPERATION)?;
         Ok(read_in_family::<K>(&input, OPERATION)?)
     })
@@ -249,19 +261,9 @@ pub fn setting_to_string(
     #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
 ) -> Result<String, JsValue> {
-    by_setting!(
-        family,
-        "toString",
-        [
-            CrystalClass,
-            PlanePointGroup,
-            LinePointGroup,
-            PlaneGroup,
-            FriezeGroup,
-            LineGroup
-        ],
-        |K, OPERATION| Ok(setting_of!(K, key, index, OPERATION).to_string())
-    )
+    by_setting!(family, "toString", every, |K, _N, OPERATION| Ok(
+        setting_of!(K, key, index, OPERATION).to_string()
+    ))
 }
 
 /// `isDefault()` of `Setting`.
@@ -275,19 +277,9 @@ pub fn setting_is_default(
     #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
 ) -> Result<bool, JsValue> {
-    by_setting!(
-        family,
-        "isDefault",
-        [
-            CrystalClass,
-            PlanePointGroup,
-            LinePointGroup,
-            PlaneGroup,
-            FriezeGroup,
-            LineGroup
-        ],
-        |K, OPERATION| Ok(setting_of!(K, key, index, OPERATION).is_default())
-    )
+    by_setting!(family, "isDefault", every, |K, _N, OPERATION| Ok(
+        setting_of!(K, key, index, OPERATION).is_default()
+    ))
 }
 
 /// `symbol()` of `Setting`: the symbol of the setting.
@@ -301,19 +293,11 @@ pub fn setting_symbol(
     #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
 ) -> Result<String, JsValue> {
-    by_setting!(
-        family,
-        "symbol",
-        [
-            CrystalClass,
-            PlanePointGroup,
-            LinePointGroup,
-            PlaneGroup,
-            FriezeGroup,
-            LineGroup
-        ],
-        |K, OPERATION| Ok(setting_of!(K, key, index, OPERATION).symbol().to_owned())
+    by_setting!(family, "symbol", every, |K, _N, OPERATION| Ok(setting_of!(
+        K, key, index, OPERATION
     )
+    .symbol()
+    .to_owned()))
 }
 
 /// `fullSymbol()` of `Setting`: the full symbol of the setting.
@@ -327,21 +311,11 @@ pub fn setting_full_symbol(
     #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
 ) -> Result<String, JsValue> {
-    by_setting!(
-        family,
-        "fullSymbol",
-        [
-            CrystalClass,
-            PlanePointGroup,
-            LinePointGroup,
-            PlaneGroup,
-            FriezeGroup,
-            LineGroup
-        ],
-        |K, OPERATION| Ok(setting_of!(K, key, index, OPERATION)
+    by_setting!(family, "fullSymbol", every, |K, _N, OPERATION| Ok(
+        setting_of!(K, key, index, OPERATION)
             .full_symbol()
-            .to_owned())
-    )
+            .to_owned()
+    ))
 }
 
 /// `operations()` of `Setting`: the parts of the operations of the setting.
@@ -355,22 +329,12 @@ pub fn setting_operations(
     #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
-    by_setting!(
-        family,
-        "operations",
-        [
-            CrystalClass,
-            PlanePointGroup,
-            LinePointGroup,
-            PlaneGroup,
-            FriezeGroup,
-            LineGroup
-        ],
-        |K, OPERATION| Ok(operations::list(
+    by_setting!(family, "operations", every, |K, _N, OPERATION| Ok(
+        operations::list(
             setting_of!(K, key, index, OPERATION).operations(),
             OPERATION
-        )?)
-    )
+        )?
+    ))
 }
 
 /// `generators()` of `Setting`: the parts of the generators of the setting.
@@ -384,22 +348,12 @@ pub fn setting_generators(
     #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
-    by_setting!(
-        family,
-        "generators",
-        [
-            CrystalClass,
-            PlanePointGroup,
-            LinePointGroup,
-            PlaneGroup,
-            FriezeGroup,
-            LineGroup
-        ],
-        |K, OPERATION| Ok(operations::list(
+    by_setting!(family, "generators", every, |K, _N, OPERATION| Ok(
+        operations::list(
             setting_of!(K, key, index, OPERATION).generators(),
             OPERATION
-        )?)
-    )
+        )?
+    ))
 }
 
 /// `pointGroup()` of a setting of a group with translations: the key and the index of the setting
@@ -414,7 +368,7 @@ pub fn setting_point_group(
     #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
-    by_affine_setting!(family, "pointGroup", |K, _N, OPERATION| {
+    by_setting!(family, "pointGroup", affine, |K, _N, OPERATION| {
         let setting = setting_of!(K, key, index, OPERATION);
         Ok(Flat::of(
             &SettingParts::of(setting.point_group(), OPERATION)?,
@@ -440,15 +394,12 @@ pub fn setting_lattice_basis(
     #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
-    by_setting!(
-        family,
-        "latticeBasis",
-        [CrystalClass, PlanePointGroup, LinePointGroup],
-        |K, OPERATION| Ok(Flat::of(
+    by_setting!(family, "latticeBasis", point, |K, _N, OPERATION| Ok(
+        Flat::of(
             &float_rows(&setting_of!(K, key, index, OPERATION).lattice_basis()),
             OPERATION
-        )?)
-    )
+        )?
+    ))
 }
 
 /// [`CellRestrictions`] at the boundary, its parameters and angles by the names of their
@@ -498,15 +449,12 @@ pub fn setting_cell_restrictions(
     #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
-    by_setting!(
-        family,
-        "cellRestrictions",
-        [CrystalClass, PlanePointGroup, LinePointGroup],
-        |K, OPERATION| Ok(Flat::of(
+    by_setting!(family, "cellRestrictions", point, |K, _N, OPERATION| Ok(
+        Flat::of(
             &Restrictions::from(setting_of!(K, key, index, OPERATION).cell_restrictions()),
             OPERATION
-        )?)
-    )
+        )?
+    ))
 }
 
 /// `axes()` of a setting of a crystal class, by the name of the variant; none outside the
@@ -539,4 +487,78 @@ pub fn setting_unique_axis(
     const OPERATION: &str = "Setting.uniqueAxis";
     let setting = setting_of!(CrystalClass, key, index, OPERATION);
     Ok(setting.unique_axis().map(|a| a.name().to_owned()))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+    use std::path::Path;
+
+    /// The names of the families of [`every_family!`].
+    fn families() -> Vec<String> {
+        every_family!(families_where, |F| !std::any::type_name::<F>().is_empty())
+    }
+
+    /// The text of `source` without its comments.
+    fn code(source: &str) -> String {
+        source
+            .lines()
+            .map(|line| line.split_once("//").map_or(line, |(code, _)| code))
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
+    /// The items of the module `code` at its top level, each up to its `;` or `}`.
+    fn items(code: &str) -> Vec<&str> {
+        let (mut found, mut start, mut depth) = (Vec::new(), 0, 0_i32);
+        for (i, c) in code.char_indices() {
+            match c {
+                '{' | '(' | '[' => depth += 1,
+                '}' | ')' | ']' => depth -= 1,
+                _ => {}
+            }
+            if depth == 0 && (c == ';' || c == '}') {
+                found.push(&code[start..=i]);
+                start = i + 1;
+            }
+        }
+        found
+    }
+
+    /// Whether `word` occurs in `text` as a word of its own.
+    fn names(text: &str, word: &str) -> bool {
+        text.match_indices(word).any(|(i, _)| {
+            let before = text[..i].chars().next_back();
+            let after = text[i + word.len()..].chars().next();
+            !before.is_some_and(|c| c.is_alphanumeric() || c == '_')
+                && !after.is_some_and(|c| c.is_alphanumeric() || c == '_')
+        })
+    }
+
+    #[test]
+    fn the_families_are_listed_once_in_the_native_module() {
+        let families = families();
+        assert_eq!(families.len(), 6, "the families the package binds");
+        let directory = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let mut lists = Vec::new();
+        for entry in fs::read_dir(&directory).expect("the sources of the native module") {
+            let path = entry.expect("a file of the sources").path();
+            let source = fs::read_to_string(&path).expect("a source file in UTF-8");
+            for item in items(&code(&source)) {
+                if families.iter().filter(|f| names(item, f)).count() > 1 {
+                    let head = item.trim().lines().next().unwrap_or_default().to_owned();
+                    lists.push(format!("{}: {head}", path.display()));
+                }
+            }
+        }
+        assert_eq!(
+            lists.len(),
+            1,
+            "the items that name several families: {lists:#?}"
+        );
+        assert!(
+            lists[0].ends_with("macro_rules! every_family {"),
+            "the one list of the families is every_family!: {lists:#?}"
+        );
+    }
 }
