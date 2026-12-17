@@ -53,8 +53,8 @@ every_family!(family_names);
 
 /// `$yes` where a family of the kind `$kind`, the dimension `$n` and the query `$query` is among
 /// the families that a call serves, `$families`, else `$no`: `every` family, the `point` groups,
-/// the `affine` groups (with translations), the families of the `plane`, or those whose query is
-/// the symbol only (`symbol_query`).
+/// the `affine` groups (with translations), the families of the `plane`, the point groups of
+/// `space`, or those whose query is the symbol only (`symbol_query`).
 macro_rules! served {
     (every, $kind:ident, $n:tt, $query:ident, $yes:expr, $no:expr) => {
         $yes
@@ -66,6 +66,9 @@ macro_rules! served {
         $yes
     };
     (plane, $kind:ident, 2, $query:ident, $yes:expr, $no:expr) => {
+        $yes
+    };
+    (space, point, 3, $query:ident, $yes:expr, $no:expr) => {
         $yes
     };
     (symbol_query, $kind:ident, $n:tt, symbol, $yes:expr, $no:expr) => {

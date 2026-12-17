@@ -834,7 +834,7 @@ the note of each row names the families, found by compiling every method for eve
 | Rust | Python | TypeScript | Note |
 | --- | --- | --- | --- |
 | `Tensor` | `class Tensor` | `class Tensor` | Checked within a tolerance when it is made: in TypeScript it holds the crate's value in the WebAssembly module, released by the garbage collector (rule Q). Traits: PartialEq. |
-| `Tensor::new` | `Tensor(spec: TensorSpec, components: FloatArrayLike, *, tolerance: float = EPSILON)` | `new Tensor(spec: TensorSpec, components: number[], options?: { tolerance?: number })` |  |
+| `Tensor::new` | `Tensor(spec: TensorSpec, components: FloatArrayLike, *, dimension: int \| None = None, tolerance: float = EPSILON)` | `new Tensor(spec: TensorSpec, components: number[], options?: { dimension?: number; tolerance?: number })` | `N` the dimension whose Nⁿ the number of components is; `dimension` where the components do not give it, a tensor of rank 0 having one component in every dimension (decision 2). |
 | `Tensor::new_with` | `Tensor(spec, components, *, tolerance)` | `new Tensor(spec, components, { tolerance })` | **Folded:** into `new` (rule O). |
 | `Tensor::spec` | `spec() -> TensorSpec` | `spec(): TensorSpec` |  |
 | `Tensor::components` | `components() -> list[float]` | `components(): number[]` |  |
@@ -1168,7 +1168,11 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
    between them (`Hkl.compare`, `CoordinateChange.then`) is an error of decision 17. A group of a
    caller (`AffineGroup`, `CartesianGroup`) has the dimension of its operations, all of one: an
    empty list, which the crate makes the group 1, gives none and is refused with a `ValueError`
-   (`RangeError`), the identity alone giving the group 1.
+   (`RangeError`), the identity alone giving the group 1. A `Tensor` has the dimension N whose
+   Nⁿ is the number of its components, n its rank; a tensor of rank 0, one component in every
+   dimension, takes it as the option `dimension`, which a tensor of another rank may give as well
+   and the crate then holds to the number of components; a number of components that is no Nⁿ is
+   a `ValueError` (`RangeError`).
 3. **Methods of `Setting` that some families lack.** One generic `Setting[K]` whose methods are
    typed on their receiver (`self: Setting[AffineGroupKey]`, `this: Setting<AffineGroupKey>`),
    with one overload per family where the result type depends on it; a call for another family
@@ -1277,7 +1281,10 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
     prepares or checks when they are made (`AffineGroup`, `CartesianGroup`, `PointGroupMap`,
     `Tensor`, `OrthogonalMatrix`), which hold the crate's value in the module, released by the
     garbage collector, and write the data they were made from: an `AffineGroup` the operations of
-    the caller, `{ operations }`; a `CartesianGroup` the operations of the caller and the
+    the caller, `{ operations }`; a `Tensor` its specification, its components, its dimension and
+    the tolerance where the caller gave one, `{ spec, components, dimension, tolerance? }` (a
+    tensor read from Voigt's notation its components and the tolerance it was read with, a rotated
+    tensor the tolerance of the tensor it was rotated from); a `CartesianGroup` the operations of the caller and the
     tolerance where the caller gave one, `{ operations, tolerance? }`; an `OrthogonalMatrix` its
     matrix and the tolerance likewise, `{ matrix, tolerance? }`; a `PointGroupMap`, which the
     crate makes of a group only, the elements of that group, `{ group }`, of whose `AffineGroup`

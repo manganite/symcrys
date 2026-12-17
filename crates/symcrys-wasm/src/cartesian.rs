@@ -28,6 +28,7 @@ use crate::flat::{Encode, Flat, encode_fields};
 use crate::names::Member;
 use crate::operations::Reversal;
 use crate::settings::{Family, by_setting, float_rows, setting_of};
+use crate::tensors::{TakesSpec, form_result, properties_result, property};
 
 /// A Cartesian operation as a result: the rows of its matrix and the time reversal of an
 /// operation of a magnetic group (an option).
@@ -356,7 +357,7 @@ pub fn cartesian_op_describe(
 }
 
 /// The orthogonal matrix of a dimension.
-enum Orthogonal {
+pub(crate) enum Orthogonal {
     Line(OrthogonalMatrix<1>),
     Plane(OrthogonalMatrix<2>),
     Space(OrthogonalMatrix<3>),
@@ -366,7 +367,7 @@ enum Orthogonal {
 /// `OrthogonalMatrix` of the layer (rule Q), with the tolerance a caller gave.
 #[wasm_bindgen]
 pub struct HeldOrthogonalMatrix {
-    matrix: Orthogonal,
+    pub(crate) matrix: Orthogonal,
     tolerance: Option<f64>,
 }
 
@@ -678,6 +679,15 @@ fn identified<K: PointGroupKey + Family + std::fmt::Display, const N: usize>(
     )
 }
 
+/// The refusal of a question of tensors of a group of the line or the plane, of dimension `n`:
+/// the tensor forms are those of space (decision 17).
+fn of_space(n: usize, operation: &'static str) -> Refusal {
+    Refusal::Range(format!(
+        "{operation}: the tensor forms are those of space: the crate asks them of a group of \
+         dimension 3 only, not {n}"
+    ))
+}
+
 /// The refusal of the point group of a group with time reversal: the magnetic point groups are
 /// those of space, which the package does not bind yet.
 fn magnetic_refused(n: usize, operation: &'static str) -> Refusal {
@@ -792,6 +802,88 @@ impl HeldCartesianGroup {
             Groups::MagneticPlane(_) => return Err(magnetic_refused(2, OPERATION).into()),
             Groups::MagneticSpace(_) => return Err(magnetic_refused(3, OPERATION).into()),
         })
+    }
+
+    /// `tensorForm(spec)`: the form of a tensor under a group of space, of a `TensorSpec` without
+    /// time reversal and of a `MagneticTensorSpec` with it, whose time parity the layer passes.
+    ///
+    /// # Errors
+    ///
+    /// A `TypeError` for a field that is no member or a specification of the other kind; a
+    /// `RangeError` for a group of the line or the plane; the crate's refusals.
+    #[wasm_bindgen]
+    pub fn tensor_form(
+        &self,
+        #[wasm_bindgen(unchecked_param_type = "string")] rank: &JsValue,
+        #[wasm_bindgen(unchecked_param_type = "string")] kind: &JsValue,
+        #[wasm_bindgen(unchecked_param_type = "string")] intrinsic: &JsValue,
+        #[wasm_bindgen(unchecked_param_type = "string | undefined")] time_parity: &JsValue,
+    ) -> Result<Vec<f64>, JsValue> {
+        const OPERATION: &str = "CartesianGroup.tensorForm";
+        let form = match &self.group {
+            Groups::Space(g) => g.tensor_form(NonMagnetic::spec_of(
+                rank,
+                kind,
+                intrinsic,
+                time_parity,
+                OPERATION,
+            )?),
+            Groups::MagneticSpace(g) => g.tensor_form(Magnetic::spec_of(
+                rank,
+                kind,
+                intrinsic,
+                time_parity,
+                OPERATION,
+            )?),
+            _ => return Err(of_space(self.dimension(), OPERATION).into()),
+        }
+        .map_err(Refusal::of(OPERATION))?;
+        Ok(form_result(form, OPERATION)?)
+    }
+
+    /// `allowsProperty(property)`: whether a group of space allows the property, a
+    /// `TensorProperty` without time reversal and a `MagneticTensorProperty` with it.
+    ///
+    /// # Errors
+    ///
+    /// A `TypeError` for a name of no property of the kind of the group; a `RangeError` for a
+    /// group of the line or the plane.
+    #[wasm_bindgen]
+    pub fn allows_property(
+        &self,
+        #[wasm_bindgen(unchecked_param_type = "string")] value: &JsValue,
+    ) -> Result<bool, JsValue> {
+        const OPERATION: &str = "CartesianGroup.allowsProperty";
+        Ok(match &self.group {
+            Groups::Space(g) => g.allows_property(property(value, OPERATION)?),
+            Groups::MagneticSpace(g) => g.allows_property(property(value, OPERATION)?),
+            _ => return Err(of_space(self.dimension(), OPERATION).into()),
+        })
+    }
+
+    /// `allowedProperties()`: the properties a group of space allows, by the names of their
+    /// variants.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` for a group of the line or the plane.
+    #[wasm_bindgen]
+    pub fn allowed_properties(&self) -> Result<Vec<String>, JsValue> {
+        const OPERATION: &str = "CartesianGroup.allowedProperties";
+        Ok(match &self.group {
+            Groups::Space(g) => properties_result(g.allowed_properties()),
+            Groups::MagneticSpace(g) => properties_result(g.allowed_properties()),
+            _ => return Err(of_space(self.dimension(), OPERATION).into()),
+        })
+    }
+
+    /// The dimension of the group.
+    fn dimension(&self) -> usize {
+        match &self.group {
+            Groups::Line(_) | Groups::MagneticLine(_) => 1,
+            Groups::Plane(_) | Groups::MagneticPlane(_) => 2,
+            Groups::Space(_) | Groups::MagneticSpace(_) => 3,
+        }
     }
 
     /// `siteSymmetry(direction, { tolerance })`: the site symmetry of a Cartesian direction.

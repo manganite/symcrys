@@ -10,6 +10,8 @@ import { call } from './errors.js';
 import type { CrystalClass, LinePointGroup, PlanePointGroup } from './keys.js';
 import { CrystalClass as CrystalClassType, crystalClassOf, linePointGroupOf, planePointGroupOf } from './keys.js';
 import * as members from './members.js';
+import { specOf } from './tensors.js';
+import type { TensorSpec } from './tensors.js';
 import { describe } from './values.js';
 
 /**
@@ -767,8 +769,24 @@ export const TensorProperty: {
    * ```
    */
   parse(text: string): TensorProperty;
+  /**
+   * The specification of the tensor of the property.
+   *
+   * @throws TypeError where `x` is no `TensorProperty`.
+   * @example
+   * ```ts
+   * import { TensorProperty } from 'symcrys';
+   *
+   * // The piezoelectric d_ijk: polar, of rank 3, symmetric in j and k (ITC Vol. D § 1.1.4.10.3,
+   * // p. 24).
+   * const spec = TensorProperty.spec('Piezoelectric');
+   * [spec.rank(), spec.kind(), spec.intrinsic()]; // => ['Three', 'Polar', 'SymmetricLastPair']
+   * ```
+   */
+  spec(x: TensorProperty): TensorSpec;
 } = Object.freeze({
   ALL: members.TensorProperty,
+  spec: (x: TensorProperty) => specOf(call(() => native.tensor_property_spec(x))),
   format: (x: TensorProperty) => call(() => native.tensor_property_format(x)),
   parse: (text: string) => call(() => native.tensor_property_parse(text)) as TensorProperty,
 });

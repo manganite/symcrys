@@ -23,7 +23,9 @@ import type {
 import {
   AFFINE_FAMILIES,
   CrystalClass,
+  GROUPS_OF,
   POINT_FAMILIES,
+  TENSOR_FAMILIES,
   familyOf,
   familyOfType,
   keyOf,
@@ -54,6 +56,8 @@ import type { CartesianGroup, CartesianOp } from './cartesian.js';
 import { pointGroupMapOf } from './groups.js';
 import type { PointGroupMap } from './groups.js';
 import type { OrbitEntry, Point, Site, SiteSymmetry } from './sites.js';
+import { specArgument, tensorFormOf } from './tensors.js';
+import type { TensorForm, TensorSpec } from './tensors.js';
 import { GIVEN, describe, given } from './values.js';
 import type {
   CrystalFormType,
@@ -902,6 +906,40 @@ export class Setting<K extends CatalogueKey> {
   }
 
   /**
+   * The form of a tensor under the group in this setting, in the Cartesian frame of
+   * {@link Setting.cartesianOperations}; computed once by the crate. A crystal class takes a
+   * {@link TensorSpec}, time-even.
+   *
+   * @throws TypeError for a setting of a family without tensor forms, or a specification of
+   * another kind than the family takes.
+   * @example
+   * ```ts
+   * import { CrystalClass, TensorSpec } from 'symcrys';
+   *
+   * // The photoelastic p_ijkl of m-3 has 4 independent components, p11, p12, p13 and p44 (ITC
+   * // Vol. D § 1.1.4.10.6.7, p. 29).
+   * const p = new TensorSpec('Four', 'Polar', 'SymmetricPairs');
+   * CrystalClass.of('m-3').defaultSetting().tensorForm(p).parameters().length; // => 4
+   * ```
+   */
+  tensorForm(this: Setting<CrystalClass>, spec: TensorSpec): TensorForm;
+  tensorForm(this: Setting<CrystalClass>, spec: TensorSpec): TensorForm {
+    const operation = 'Setting.tensorForm';
+    this.#of(TENSOR_FAMILIES, operation);
+    const [rank, kind, intrinsic, parity] = specArgument(spec, 'the specification', operation);
+    if (parity !== undefined) {
+      throw new TypeError(
+        `${operation}: the settings of the family ${this.#family()} take a TensorSpec, not ${describe(spec)}`,
+      );
+    }
+    return tensorFormOf(
+      call(() =>
+        native.setting_tensor_form(this.#family(), this.#ordinal(), this.#index, rank, kind, intrinsic, parity),
+      ),
+    );
+  }
+
+  /**
    * The text form: the full symbol, followed after a comma by a qualifier exactly where the full
    * symbol alone names another setting, which {@link Setting.parse} reads back as the same
    * setting.
@@ -970,9 +1008,9 @@ export class Setting<K extends CatalogueKey> {
   #of(families: readonly Family[], operation: string): void {
     const own = this.#family();
     if (!families.includes(own)) {
-      const kind = families === POINT_FAMILIES ? 'point group' : 'group with translations';
       throw new TypeError(
-        `${operation}: is asked of the settings of a ${kind}; this is a setting of the family ${own}`,
+        `${operation}: is asked of the settings of ${GROUPS_OF.get(families) ?? 'other groups'}; ` +
+          `this is a setting of the family ${own}`,
       );
     }
   }

@@ -2106,6 +2106,19 @@ export const AFFINE_FAMILIES: readonly Family[] = Object.freeze(
   ALL_FAMILIES.filter((f) => FAMILIES[f].kind === 'affine'),
 );
 
+/** The families whose settings have tensor forms: those of the point groups of space. */
+export const TENSOR_FAMILIES: readonly Family[] = Object.freeze(
+  ALL_FAMILIES.filter((f) => FAMILIES[f].kind === 'point' && FAMILIES[f].dimension === 3),
+);
+
+/** What the groups of each list of families above are, as a refusal of a call for a family of
+ * none of them names them. */
+export const GROUPS_OF: ReadonlyMap<readonly Family[], string> = new Map([
+  [POINT_FAMILIES, 'a point group'],
+  [AFFINE_FAMILIES, 'a group with translations'],
+  [TENSOR_FAMILIES, 'a point group of space'],
+]);
+
 /** The dimension of the groups of each family. */
 export const DIMENSIONS: Readonly<Record<Family, number>> = Object.freeze(
   Object.fromEntries(ALL_FAMILIES.map((f) => [f, FAMILIES[f].dimension])) as Record<Family, number>,

@@ -25,6 +25,7 @@ mod operations;
 mod points;
 mod rational;
 mod settings;
+mod tensors;
 mod tolerances;
 mod vectors;
 mod vocabulary;

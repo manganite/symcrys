@@ -69,6 +69,18 @@ export type { AffineOp, PointOp } from './operations.js';
 export { WyckoffDistance, WyckoffPosition } from './positions.js';
 export { Rational } from './rational.js';
 export { Setting } from './setting.js';
+export {
+  IntrinsicSymmetry,
+  MagneticTensorProperty,
+  MagneticTensorSpec,
+  Tensor,
+  TensorForm,
+  TensorKind,
+  TensorRank,
+  TensorSpec,
+  TimeParity,
+  VoigtFactor,
+} from './tensors.js';
 export { Identified, OrbitEntry, SiteSymmetry } from './sites.js';
 export type { Direction, Point, Site } from './sites.js';
 export { EPSILON, tolerances } from './tolerances.js';

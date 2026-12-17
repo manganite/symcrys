@@ -18,6 +18,8 @@ import {
   PlanePointGroup,
   Rational,
   SymOp,
+  Tensor,
+  TensorSpec,
 } from 'symcrys';
 
 const absent = undefined;
@@ -48,3 +50,11 @@ setting.orbit([0.5, 0, 0], { tolerance: absent });
 setting.wyckoffPosition([0.5, 0, 0], { tolerance: absent });
 setting.wyckoffDistances([0.5, 0, 0], { basis: absent, tolerance: absent });
 pm.wyckoffPosition([new Rational(1, 2)]);
+const tensor = new Tensor(new TensorSpec('One', 'Polar', 'General'), [0, 0, 1], {
+  dimension: absent,
+  tolerance: absent,
+});
+Tensor.readVoigt(new TensorSpec('Two', 'Polar', 'TotallySymmetric'), [1, 2, 3, 4, 5, 6], ['Two'], {
+  tolerance: absent,
+});
+tensor.spec();

@@ -10,7 +10,11 @@
 //   4mm, -42m and m-3m, pp. 750, 751 and 769, with the face forms of 4mm and m-3m
 //   (`references/itc/vol-a-table-3.2.3.2-wyckoff-positions.md`);
 // - D. B. Litvin, _Magnetic Space Groups_ (2007), Table 3-1D, the line groups `p1` (1.1.1) and `pm`
-//   (2.1.4) (`references/litvin/magnetic-space-groups-2007-line-groups.md`).
+//   (2.1.4) (`references/litvin/magnetic-space-groups-2007-line-groups.md`);
+// - ITA 2016 Table 3.2.2.1, the tensor properties of the 21 noncentrosymmetric crystal classes,
+//   p. 738 (`references/itc/vol-a-table-3.2.2.1.md`), and ITC Vol. D (2013) § 1.1.4.10.6, the
+//   numbers of independent components of the fourth-rank tensors, pp. 27–29
+//   (`references/itc/vol-d-table-1.1.4.10.6-rank-4-counts.md`).
 //
 // A line is `number|symbol|point group|system|Patterson symmetry|symmetry operations|generators
 // selected|asymmetric unit|positions`, the positions `multiplicity letter site-symmetry
@@ -197,4 +201,56 @@ export function pointPositions(table) {
     found.get(setting).push({ multiplicity: Number(multiplicity), letter, site, coordinates: coordinates.split(';') });
   }
   return found;
+}
+
+/** The tensor properties of the noncentrosymmetric crystal classes (ITA 2016 Table 3.2.2.1,
+ * p. 738), one per line, `class|pyroelectricity|piezoelectricity|optical activity`: the number of
+ * independent components printed in parentheses, `-` where the property is forbidden. The classes
+ * as printed, `-62m` the class -6m2 in the orientation the table names. */
+export const ACENTRIC_CLASSES = `
+1|3|18|6
+2|1|8|4
+m|2|10|2
+222|-|3|3
+mm2|1|5|1
+4|1|4|2
+-4|-|4|2
+422|-|1|2
+4mm|1|3|-
+-42m|-|2|1
+3|1|6|2
+32|-|2|2
+3m|1|4|-
+6|1|4|2
+-6|-|2|-
+622|-|1|2
+6mm|1|3|-
+-62m|-|1|-
+23|-|1|1
+432|-|-|1
+-43m|-|1|-
+`;
+
+/** The numbers of independent components of the fourth-rank tensors of the crystal classes (ITC
+ * Vol. D § 1.1.4.10.6, pp. 27–29), one per line, `classes|p|c`: p of a tensor with both index
+ * pairs symmetric (p_αβ, π_αβ, Q_αβ), c of one whose pairs are also interchangeable (c_αβ, s_αβ).
+ * The classes as printed, `2mm` the class mm2, `4/mm` 4/mmm, `-62m` -6m2, `6/mm` 6/mmm; the
+ * section 1.1.4.10.6.7 (i) prints "3m" in the cubic system, a misprint for m-3, written so here. */
+export const RANK_4_COUNTS = `
+-1 1|36|21
+2/m 2 m|20|13
+mmm 2mm 222|12|9
+3 -3|12|7
+32 3m -3m|8|6
+4 -4 4/m|10|7
+422 4mm -42m 4/mm|7|6
+6 -6 6/m|8|5
+622 6mm -62m 6/mm|6|5
+23 m-3|4|3
+432 -43m m-3m|3|3
+`;
+
+/** The lines of a table of `|`-separated fields. */
+export function lines(table) {
+  return table.trim().split('\n').map((line) => line.split('|'));
 }
