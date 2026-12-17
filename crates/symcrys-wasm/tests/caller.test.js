@@ -196,6 +196,20 @@ test('the groups of a caller in any orientation are identified, without a settin
   assert.equal(found.key(), PlanePointGroup.of('4mm'));
   assert.equal(found.setting(), undefined);
   assert.equal(found.correspondence().length, 2);
+  // The orientation R turns the default setting onto the caller's frame: each operation of the
+  // caller is R·C·Rᵀ of the operation C of the default setting that the correspondence names, and
+  // each operation of the group made exact is R·C·Rᵀ of one of them.
+  const r = found.orientation();
+  assert.ok(distance(product(r, transpose(r)), identity(2)) < 1e-12);
+  assert.ok(Math.abs(r[0][0] * r[1][1] - r[0][1] * r[1][0] - 1) < 1e-12);
+  const defaults = PlanePointGroup.of('4mm').defaultSetting().cartesianOperations();
+  const turned = defaults.map((c) => product(product(r, c.matrix()), transpose(r)));
+  for (const [i, j] of found.correspondence().entries()) {
+    assert.ok(distance(turned[j], plane.operations()[i].matrix()) < 1e-12, `operation ${i}`);
+  }
+  for (const op of plane.exactOperations()) {
+    assert.ok(turned.some((m) => distance(m, op.matrix()) < 1e-12));
+  }
   // The line: the reflection, m, in the one orientation of the line.
   const line = new CartesianGroup([new CartesianOp([[-1]])]).pointGroup();
   assert.equal(line.key(), LinePointGroup.of('m'));
@@ -245,7 +259,9 @@ test('the time reversal of a Cartesian operation is its own', () => {
   assert.deepEqual(group.describeOperations().map((d) => d.hasTimeReversal), [true]);
   // Time reversal does not move a direction: the twofold axis keeps both operations.
   assert.deepEqual(group.siteSymmetry([0, 0, 1]).operations, [0, 1]);
-  // The magnetic point groups are of space, and not bound yet.
+  // A group with time reversal in space is refused until the package binds the magnetic point
+  // groups; these two lines are then replaced by the test of its magnetic point group, 2'. On the
+  // line and in the plane, of which the crate has no magnetic family, it is a RangeError.
   throwsError(() => group.pointGroup(), TypeError, 'CartesianGroup.pointGroup');
   throwsError(() => group.siteSymmetry([0, 0, 1]).pointGroup(), TypeError, 'SiteSymmetry.pointGroup');
   throwsError(() => new CartesianGroup([new CartesianOp([[-1]], { timeReversal: true })]).pointGroup(), RangeError, 'CartesianGroup.pointGroup');
