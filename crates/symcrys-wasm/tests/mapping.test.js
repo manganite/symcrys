@@ -199,7 +199,7 @@ function receiversOf(cell) {
 }
 
 /** The types of the language that a receiver names beside the types of the package. */
-const LANGUAGE_TYPES = new Set(['boolean', 'number', 'string', 'undefined']);
+const LANGUAGE_TYPES = new Set(['boolean', 'number', 'string', 'undefined', 'Exclude']);
 
 /** A type of a receiver as cells and declarations are compared: without spaces, and an array
  * without `readonly`, as rule N writes the arrays of the mapping. */

@@ -8,6 +8,8 @@ import {
   CrystalClass,
   FamilyGroupMap,
   Hkl,
+  LinePointGroup,
+  PlanePointGroup,
   MagneticPointGroup,
   MagneticTensorProperty,
   MagneticWyckoffPosition,
@@ -91,9 +93,33 @@ setting.crystalForms();
 // @ts-expect-error: the family group is of a magnetic point group.
 CrystalClass.of('4').defaultSetting().familyGroup();
 
-/** The magnetic groups a caller's operations give. */
+/** The magnetic groups a caller's operations give, narrowed by the time reversal of the group. */
 export const identified = new CartesianGroup(cartesian).pointGroup();
-export const identifiedMagnetic: CartesianIdentified<MagneticPointGroup> | undefined =
-  identified instanceof Object && identified.key() instanceof MagneticPointGroup
-    ? (identified as CartesianIdentified<MagneticPointGroup>)
-    : undefined;
+export const identifiedType: Equal<typeof identified, CartesianIdentified<MagneticPointGroup> | undefined> = true;
+export const plainIdentified = plainCartesian.pointGroup();
+export const plainIdentifiedType: Equal<
+  typeof plainIdentified,
+  | CartesianIdentified<LinePointGroup>
+  | CartesianIdentified<PlanePointGroup>
+  | CartesianIdentified<CrystalClass>
+  | undefined
+> = true;
+export const anyIdentified = CartesianGroup.fromJSON(JSON.parse('{}')).pointGroup();
+export const anyIdentifiedType: Equal<
+  typeof anyIdentified,
+  | CartesianIdentified<LinePointGroup>
+  | CartesianIdentified<PlanePointGroup>
+  | CartesianIdentified<CrystalClass>
+  | CartesianIdentified<MagneticPointGroup>
+  | undefined
+> = true;
+export const magneticSite = cartesianGroup.siteSymmetry([0, 0, 1]).pointGroup();
+export const magneticSiteType: Equal<typeof magneticSite, CartesianIdentified<MagneticPointGroup> | undefined> = true;
+export const plainSite = plainCartesian.siteSymmetry([0, 0, 1]).pointGroup();
+export const plainSiteType: Equal<
+  typeof plainSite,
+  | CartesianIdentified<LinePointGroup>
+  | CartesianIdentified<PlanePointGroup>
+  | CartesianIdentified<CrystalClass>
+  | undefined
+> = true;

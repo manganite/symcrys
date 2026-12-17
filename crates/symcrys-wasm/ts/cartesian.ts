@@ -723,6 +723,18 @@ export class CartesianGroup<
    * [found?.key().toString(), found?.setting()?.toString()]; // => ["2'", "1 1 2'"]
    * ```
    */
+  pointGroup(
+    this: CartesianGroup<undefined>,
+  ): CartesianIdentified<LinePointGroup> | CartesianIdentified<PlanePointGroup> | CartesianIdentified<CrystalClass> | undefined;
+  pointGroup(this: CartesianGroup<boolean>): CartesianIdentified<MagneticPointGroup> | undefined;
+  pointGroup(
+    this: CartesianGroup<boolean | undefined>,
+  ):
+    | CartesianIdentified<LinePointGroup>
+    | CartesianIdentified<PlanePointGroup>
+    | CartesianIdentified<CrystalClass>
+    | CartesianIdentified<MagneticPointGroup>
+    | undefined;
   pointGroup():
     | CartesianIdentified<LinePointGroup>
     | CartesianIdentified<PlanePointGroup>

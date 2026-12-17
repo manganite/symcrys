@@ -311,6 +311,11 @@ test('a tensor is checked within the tolerance and turned into another frame', (
     tolerance: 1e-3,
   });
   assert.ok(Tensor.fromJSON(json).equals(held));
+  // A rotated tensor keeps the tolerance of its source, within which its JSON form reads back.
+  const quarter = new OrthogonalMatrix([[0, 1], [-1, 0]]);
+  const rotated = held.rotated(quarter);
+  assert.equal(JSON.parse(JSON.stringify(rotated)).tolerance, 1e-3);
+  assert.ok(Tensor.fromJSON(JSON.parse(JSON.stringify(rotated))).equals(rotated));
   throwsKind(() => Tensor.fromJSON({ ...json, tolerance: undefined }), 'NotIndexSymmetric', {
     component: 1,
     partner: 2,

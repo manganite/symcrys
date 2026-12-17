@@ -11,6 +11,7 @@ import { call, within } from './errors.js';
 import { Flat } from './flat.js';
 import type {
   AffineGroupKey,
+  BlackWhitePointGroup,
   CatalogueKey,
   Family,
   FriezeGroup,
@@ -77,13 +78,13 @@ import type {
 } from './vocabulary.js';
 
 /** The setting of a key and a 1-based index that the crate gave. */
-export function settingOf<K extends CatalogueKey>(key: K, index: number): Setting<K> {
+export function settingOf<K extends Exclude<CatalogueKey, BlackWhitePointGroup>>(key: K, index: number): Setting<K> {
   return given(Setting, key, index) as Setting<K>;
 }
 
 /** The setting of a result of the crate, the ordinal of its key and its index, of the family
  * named. */
-function settingOfData<K extends CatalogueKey>(family: Family, data: Float64Array): Setting<K> {
+function settingOfData<K extends Exclude<CatalogueKey, BlackWhitePointGroup>>(family: Family, data: Float64Array): Setting<K> {
   return Flat.read(data, (r) => {
     const key = keyOf(family, r.number()) as K;
     return settingOf(key, r.number());
@@ -108,7 +109,7 @@ function settingOfData<K extends CatalogueKey>(family: Family, data: Float64Arra
  * String(setting); // => '-4 m 2'
  * ```
  */
-export class Setting<K extends CatalogueKey> {
+export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
   readonly #key: K;
   readonly #index: number;
   /** The family of the key, by which the native module chooses its type. */
@@ -148,7 +149,7 @@ export class Setting<K extends CatalogueKey> {
    * setting.key() === CrystalClass.of('32'); // => true
    * ```
    */
-  static parse<K extends CatalogueKey>(type: { readonly prototype: K }, text: string): Setting<K> {
+  static parse<K extends Exclude<CatalogueKey, BlackWhitePointGroup>>(type: { readonly prototype: K }, text: string): Setting<K> {
     const family = familyOfType(type, 'the class of keys', 'Setting.parse');
     return settingOfData(family, call(() => native.setting_parse(family, text)));
   }
@@ -166,7 +167,7 @@ export class Setting<K extends CatalogueKey> {
    * Setting.fromJSON(PlanePointGroup, JSON.parse('"3 1 m"')).symbol(); // => '31m'
    * ```
    */
-  static fromJSON<K extends CatalogueKey>(type: { readonly prototype: K }, json: unknown): Setting<K> {
+  static fromJSON<K extends Exclude<CatalogueKey, BlackWhitePointGroup>>(type: { readonly prototype: K }, json: unknown): Setting<K> {
     const family = familyOfType(type, 'the class of keys', 'Setting.fromJSON');
     return settingOfData(family, call(() => native.setting_from_json(family, json)));
   }
@@ -275,8 +276,8 @@ export class Setting<K extends CatalogueKey> {
   operations(this: Setting<CrystalClass | PlanePointGroup | LinePointGroup>): PointOp[];
   operations(this: Setting<MagneticPointGroup>): PointOp<boolean>[];
   operations(this: Setting<AffineGroupKey>): AffineOp[];
-  operations(this: Setting<CatalogueKey>): SymOp<boolean | undefined, readonly Rational[] | undefined>[];
-  operations(this: Setting<CatalogueKey>): SymOp<boolean | undefined, readonly Rational[] | undefined>[] {
+  operations(this: Setting<Exclude<CatalogueKey, BlackWhitePointGroup>>): SymOp<boolean | undefined, readonly Rational[] | undefined>[];
+  operations(this: Setting<Exclude<CatalogueKey, BlackWhitePointGroup>>): SymOp<boolean | undefined, readonly Rational[] | undefined>[] {
     return operationsOf(
       call(() => native.setting_operations(this.#family(), this.#ordinal(), this.#index)),
     );
@@ -305,8 +306,8 @@ export class Setting<K extends CatalogueKey> {
   generators(this: Setting<CrystalClass | PlanePointGroup | LinePointGroup>): PointOp[];
   generators(this: Setting<MagneticPointGroup>): PointOp<boolean>[];
   generators(this: Setting<AffineGroupKey>): AffineOp[];
-  generators(this: Setting<CatalogueKey>): SymOp<boolean | undefined, readonly Rational[] | undefined>[];
-  generators(this: Setting<CatalogueKey>): SymOp<boolean | undefined, readonly Rational[] | undefined>[] {
+  generators(this: Setting<Exclude<CatalogueKey, BlackWhitePointGroup>>): SymOp<boolean | undefined, readonly Rational[] | undefined>[];
+  generators(this: Setting<Exclude<CatalogueKey, BlackWhitePointGroup>>): SymOp<boolean | undefined, readonly Rational[] | undefined>[] {
     return operationsOf(
       call(() => native.setting_generators(this.#family(), this.#ordinal(), this.#index)),
     );
@@ -503,8 +504,9 @@ export class Setting<K extends CatalogueKey> {
    */
   describeOperations(this: Setting<PointGroupKey>): OperationDescription[];
   describeOperations(this: Setting<AffineGroupKey>): AffineOperationDescription[];
+  describeOperations(this: Setting<Exclude<CatalogueKey, BlackWhitePointGroup>>): OperationDescription[] | AffineOperationDescription[];
   describeOperations(
-    this: Setting<CatalogueKey>,
+    this: Setting<Exclude<CatalogueKey, BlackWhitePointGroup>>,
   ): OperationDescription[] | AffineOperationDescription[] {
     if (this.#isAffine()) {
       return affineDescriptionsOf(
@@ -615,16 +617,16 @@ export class Setting<K extends CatalogueKey> {
   siteSymmetry(this: Setting<PointGroupKey>, x: Uvw): SiteSymmetry<Uvw, PointOp<boolean | undefined>>;
   siteSymmetry(this: Setting<PointGroupKey>, x: Hkl): SiteSymmetry<Hkl, PointOp<boolean | undefined>>;
   siteSymmetry(
-    this: Setting<CatalogueKey>,
+    this: Setting<Exclude<CatalogueKey, BlackWhitePointGroup>>,
     x: readonly Rational[],
   ): SiteSymmetry<readonly Rational[], PointOp<boolean | undefined> | AffineOp>;
   siteSymmetry(
-    this: Setting<CatalogueKey>,
+    this: Setting<Exclude<CatalogueKey, BlackWhitePointGroup>>,
     x: readonly number[],
     options?: { readonly tolerance?: number | undefined },
   ): SiteSymmetry<readonly number[], PointOp<boolean | undefined> | AffineOp>;
   siteSymmetry(
-    this: Setting<CatalogueKey>,
+    this: Setting<Exclude<CatalogueKey, BlackWhitePointGroup>>,
     x: Site,
     options?: { readonly tolerance?: number | undefined },
   ): SiteSymmetry<Site, PointOp<boolean | undefined> | AffineOp> {
@@ -688,7 +690,7 @@ export class Setting<K extends CatalogueKey> {
   orbit(x: readonly Rational[]): OrbitEntry<readonly Rational[]>[];
   orbit(x: readonly number[], options?: { readonly tolerance?: number | undefined }): OrbitEntry<readonly number[]>[];
   orbit(
-    this: Setting<CatalogueKey>,
+    this: Setting<Exclude<CatalogueKey, BlackWhitePointGroup>>,
     x: Site,
     options?: { readonly tolerance?: number | undefined },
   ): OrbitEntry<Site>[] {
@@ -754,16 +756,16 @@ export class Setting<K extends CatalogueKey> {
     options?: { readonly tolerance?: number | undefined },
   ): WyckoffPosition;
   wyckoffPosition(
-    this: Setting<CatalogueKey>,
+    this: Setting<Exclude<CatalogueKey, BlackWhitePointGroup>>,
     x: readonly Rational[],
   ): WyckoffPosition | MagneticWyckoffPosition;
   wyckoffPosition(
-    this: Setting<CatalogueKey>,
+    this: Setting<Exclude<CatalogueKey, BlackWhitePointGroup>>,
     x: readonly number[],
     options?: { readonly tolerance?: number | undefined },
   ): WyckoffPosition | MagneticWyckoffPosition;
   wyckoffPosition(
-    this: Setting<CatalogueKey>,
+    this: Setting<Exclude<CatalogueKey, BlackWhitePointGroup>>,
     x: Point,
     options?: { readonly tolerance?: number | undefined },
   ): WyckoffPosition | MagneticWyckoffPosition {
@@ -808,8 +810,8 @@ export class Setting<K extends CatalogueKey> {
    */
   wyckoffPositions(this: Setting<MagneticPointGroup>): MagneticWyckoffPosition[];
   wyckoffPositions(this: Setting<CrystalClass | PlanePointGroup | LinePointGroup | AffineGroupKey>): WyckoffPosition[];
-  wyckoffPositions(this: Setting<CatalogueKey>): WyckoffPosition[] | MagneticWyckoffPosition[];
-  wyckoffPositions(this: Setting<CatalogueKey>): WyckoffPosition[] | MagneticWyckoffPosition[] {
+  wyckoffPositions(this: Setting<Exclude<CatalogueKey, BlackWhitePointGroup>>): WyckoffPosition[] | MagneticWyckoffPosition[];
+  wyckoffPositions(this: Setting<Exclude<CatalogueKey, BlackWhitePointGroup>>): WyckoffPosition[] | MagneticWyckoffPosition[] {
     return (this.#isMagnetic() ? magneticWyckoffPositionsOf : wyckoffPositionsOf)(
       call(() => native.setting_wyckoff_positions(this.#family(), this.#ordinal(), this.#index)),
     );
@@ -851,7 +853,7 @@ export class Setting<K extends CatalogueKey> {
     options?: { readonly basis?: Lattice | undefined; readonly tolerance?: number | undefined },
   ): WyckoffDistance<readonly number[]>[];
   wyckoffDistances(
-    this: Setting<CatalogueKey>,
+    this: Setting<Exclude<CatalogueKey, BlackWhitePointGroup>>,
     x: Point,
     options?: { readonly basis?: Lattice | undefined; readonly tolerance?: number | undefined },
   ): WyckoffDistance<readonly Rational[] | readonly number[]>[] {
@@ -981,12 +983,13 @@ export class Setting<K extends CatalogueKey> {
    */
   pointGroup(this: Setting<PlaneGroup | FriezeGroup>): Setting<PlanePointGroup>;
   pointGroup(this: Setting<LineGroup>): Setting<LinePointGroup>;
-  pointGroup(this: Setting<AffineGroupKey>): Setting<PlanePointGroup | LinePointGroup> {
+  pointGroup(this: Setting<AffineGroupKey>): Setting<PlanePointGroup> | Setting<LinePointGroup>;
+  pointGroup(this: Setting<AffineGroupKey>): Setting<PlanePointGroup> | Setting<LinePointGroup> {
     this.#of(AFFINE_FAMILIES, 'Setting.pointGroup');
-    return settingOfData(
+    return settingOfData<PlanePointGroup | LinePointGroup>(
       pointFamilyOf(this.#family()),
       call(() => native.setting_point_group(this.#family(), this.#ordinal(), this.#index)),
-    );
+    ) as Setting<PlanePointGroup> | Setting<LinePointGroup>;
   }
 
   /**
@@ -1024,7 +1027,7 @@ export class Setting<K extends CatalogueKey> {
    * time-odd tensor changes sign under an operation with time reversal.
    *
    * @throws TypeError for a setting of a family without tensor forms, or a specification of
-   * another kind than the family takes.
+   * another kind than the group takes.
    * @example
    * ```ts
    * import { CrystalClass, TensorSpec } from 'symcrys';
@@ -1048,14 +1051,9 @@ export class Setting<K extends CatalogueKey> {
   tensorForm(this: Setting<CrystalClass | MagneticPointGroup>, spec: TensorSpec | MagneticTensorSpec): TensorForm {
     const operation = 'Setting.tensorForm';
     this.#of(SPACE_FAMILIES, operation);
+    // A specification of the other kind than the group takes is refused by the native module, as
+    // that of a Cartesian group (`TakesSpec` of `src/tensors.rs`).
     const [rank, kind, intrinsic, parity] = specArgument(spec, 'the specification', operation);
-    if ((parity !== undefined) !== this.#isMagnetic()) {
-      const taken = this.#isMagnetic() ? 'MagneticTensorSpec' : 'TensorSpec';
-      throw new TypeError(
-        `${operation}: the settings of the family ${this.#family()} take a ${taken}, not ${describe(spec)}` +
-          (this.#isMagnetic() ? ': pass MagneticTensorSpec.from(spec) for a time-even tensor' : ''),
-      );
-    }
     return tensorFormOf(
       call(() =>
         native.setting_tensor_form(this.#family(), this.#ordinal(), this.#index, rank, kind, intrinsic, parity),
@@ -1151,7 +1149,7 @@ export class Setting<K extends CatalogueKey> {
    * Setting.parse(CrystalClass, '-4 m 2').equals(CrystalClass.of('-42m').setting(2)); // => true
    * ```
    */
-  equals(other: Setting<CatalogueKey>): boolean {
+  equals(other: Setting<Exclude<CatalogueKey, BlackWhitePointGroup>>): boolean {
     if (!(other instanceof Setting)) {
       throw new TypeError(`Setting.equals: other must be an instance of Setting, not ${describe(other)}`);
     }
@@ -1217,11 +1215,11 @@ function pointOf(x: unknown, operation: string): ['exact' | 'float', unknown] {
 
 /** The map onto a family group of a result of the crate: the family of the group, the ordinal of
  * its key and the index of its setting, and the correspondence. */
-function familyGroupMapOf(data: Float64Array): FamilyGroupMap<CatalogueKey> {
+function familyGroupMapOf(data: Float64Array): FamilyGroupMap<Exclude<CatalogueKey, BlackWhitePointGroup>> {
   return Flat.read(data, (r) => {
     const family = r.text() as Family;
-    const setting = settingOf(keyOf(family, r.number()), r.number());
-    return given(FamilyGroupMap, setting, r.numbers()) as FamilyGroupMap<CatalogueKey>;
+    const setting = settingOf(keyOf(family, r.number()) as Exclude<CatalogueKey, BlackWhitePointGroup>, r.number());
+    return given(FamilyGroupMap, setting, r.numbers()) as FamilyGroupMap<Exclude<CatalogueKey, BlackWhitePointGroup>>;
   });
 }
 
@@ -1242,7 +1240,7 @@ function familyGroupMapOf(data: Float64Array): FamilyGroupMap<CatalogueKey> {
  * map.setting().fullSymbol(); // => '4/m 2/m 2/m'
  * ```
  */
-export class FamilyGroupMap<F extends CatalogueKey> {
+export class FamilyGroupMap<F extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
   readonly #setting: Setting<F>;
   readonly #correspondence: readonly number[];
 
@@ -1259,9 +1257,10 @@ export class FamilyGroupMap<F extends CatalogueKey> {
    * Reads the JSON form that {@link FamilyGroupMap.toJSON} writes, `{ setting, correspondence }`,
    * in the family `type` of F: the setting as its JSON form.
    *
-   * @throws TypeError where `type` is no class of keys or `json` no object of the fields of their
-   * types; a `RangeError` for a correspondence that does not map onto every operation of the
-   * setting, or an index of no operation of it; a {@link SymcrysError} of the kind `Overflow` for
+   * @throws TypeError where `type` is no class of keys of a family group of a magnetic family or
+   * `json` no object of the fields of their types; a `RangeError` for an index of no operation of
+   * the setting, or a correspondence that the crate never gives, other than the operations of the
+   * setting in their order, once, or twice for a grey group; a {@link SymcrysError} of the kind `Overflow` for
    * an index beyond 2⁵³ − 1; the errors of {@link Setting.fromJSON}.
    * @example
    * ```ts
@@ -1271,21 +1270,41 @@ export class FamilyGroupMap<F extends CatalogueKey> {
    * FamilyGroupMap.fromJSON(CrystalClass, JSON.parse(JSON.stringify(map))).equals(map); // => true
    * ```
    */
-  static fromJSON<F extends CatalogueKey>(type: { readonly prototype: F }, json: unknown): FamilyGroupMap<F> {
+  static fromJSON<F extends Exclude<CatalogueKey, BlackWhitePointGroup>>(type: { readonly prototype: F }, json: unknown): FamilyGroupMap<F> {
     const operation = 'FamilyGroupMap.fromJSON';
     return within(operation, () => {
+      const family = familyOfType(type, 'the class of keys', operation);
+      // The families of the family groups, each asked of the default setting of the first key of
+      // a magnetic family.
+      const groups = MAGNETIC_FAMILIES.map((f) =>
+        familyOf((keyOf(f, 0) as MagneticPointGroup).defaultSetting().familyGroup().setting().key()),
+      );
+      if (!groups.includes(family)) {
+        throw new TypeError(
+          `${operation}: the class of keys is one of the family groups of the magnetic families, ` +
+            `${groups.join(', ')}, not ${family}`,
+        );
+      }
       const fields = jsonObject(json, 'FamilyGroupMap', '{ setting, correspondence }', operation);
       const setting = Setting.fromJSON(type, fields['setting']);
       const correspondence = jsonIntegerList(fields['correspondence'], 'correspondence', operation);
       // The operations of the setting, which the overloads of `operations` type per family.
       const order = (setting as unknown as Setting<CrystalClass>).operations().length;
-      if (
-        correspondence.some((i) => i >= order) ||
-        Array.from({ length: order }, (_, i) => i).some((i) => !correspondence.includes(i))
-      ) {
+      const bad = correspondence.find((i) => i >= order);
+      if (bad !== undefined) {
         throw new RangeError(
-          `${operation}: the correspondence maps onto each of the ${order} operations of the setting ` +
-            `${String(setting)}, by their indices from 0 to ${order - 1}`,
+          `${operation}: the correspondence holds ${bad}, the index of no operation of the setting ` +
+            `${String(setting)}, which has ${order}`,
+        );
+      }
+      // The operations of a magnetic group in the order of those of F, each once, or for a grey
+      // group twice, without and with time reversal.
+      const once = correspondence.length === order;
+      const twice = correspondence.length === 2 * order;
+      if ((!once && !twice) || correspondence.some((i, k) => i !== k % order)) {
+        throw new RangeError(
+          `${operation}: the correspondence maps the operations of a magnetic group onto the ${order} ` +
+            `operations of the setting ${String(setting)} in their order, once, or twice for a grey group`,
         );
       }
       return given(FamilyGroupMap, setting, correspondence) as FamilyGroupMap<F>;
@@ -1351,8 +1370,8 @@ export class FamilyGroupMap<F extends CatalogueKey> {
    * grey.equals(MagneticPointGroup.of("2'").defaultSetting().familyGroup()); // => false
    * ```
    */
-  equals(other: FamilyGroupMap<CatalogueKey>): boolean {
-    const o = instance(other, FamilyGroupMap, 'other', 'FamilyGroupMap.equals') as FamilyGroupMap<CatalogueKey>;
+  equals(other: FamilyGroupMap<Exclude<CatalogueKey, BlackWhitePointGroup>>): boolean {
+    const o = instance(other, FamilyGroupMap, 'other', 'FamilyGroupMap.equals') as FamilyGroupMap<Exclude<CatalogueKey, BlackWhitePointGroup>>;
     return o.#setting.equals(this.#setting) && sameNumbers(o.#correspondence, this.#correspondence);
   }
 }

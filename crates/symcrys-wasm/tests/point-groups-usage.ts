@@ -2,7 +2,13 @@
 // `strict`: what compiles, and with `@ts-expect-error`, what does not.
 
 import {
+  BlackWhitePointGroup,
+  CartesianGroup,
   CartesianIdentified,
+  CartesianOp,
+  FamilyGroupMap,
+  PlaneGroup,
+  TensorProperty,
   CrystalClass,
   CrystalForm,
   CrystalFormType,
@@ -23,6 +29,8 @@ import {
 } from 'symcrys';
 import type {
   AffineOp,
+  AffineOperationDescription,
+  AffineGroupKey,
   CatalogueKey,
   CrystalClassSymbol,
   Direction,
@@ -36,6 +44,7 @@ import type {
   Site,
   WyckoffPosition,
 } from 'symcrys';
+import type { Equal } from './equal.js';
 
 /** A key is written as the union of the symbols of its family. */
 export const symbol: CrystalClassSymbol = CrystalClass.of('4/m 2/m 2/m').toString();
@@ -110,12 +119,70 @@ export const anyForms: CrystalForm<CrystalFormType | PlaneCrystalFormType | Line
   anyPlain.crystalForms();
 // @ts-expect-error: a magnetic point group, which the union holds, has no crystal forms.
 anyFamily.crystalForms();
-export const anyOperations: SymOp<boolean | undefined, readonly Rational[] | undefined>[] = anyFamily.operations();
-export const anyGenerators: SymOp<boolean | undefined, readonly Rational[] | undefined>[] = anyFamily.generators();
-export const anyPositions: WyckoffPosition[] | MagneticWyckoffPosition[] = anyFamily.wyckoffPositions();
-export const anyDescriptions: OperationDescription[] = anyFamily.describeOperations();
+// The overloads for a setting whose family the type does not tell give the union of the results
+// of its families, checked by `Equal`, so that a narrower overload ahead of them fails.
+type AnyOp = SymOp<boolean | undefined, readonly Rational[] | undefined>;
+export const anyOperations = anyFamily.operations();
+export const anyOperationsType: Equal<typeof anyOperations, AnyOp[]> = true;
+export const anyGenerators = anyFamily.generators();
+export const anyGeneratorsType: Equal<typeof anyGenerators, AnyOp[]> = true;
+export const anyPositions = anyFamily.wyckoffPositions();
+export const anyPositionsType: Equal<typeof anyPositions, WyckoffPosition[] | MagneticWyckoffPosition[]> = true;
+export const anyPosition = anyFamily.wyckoffPosition([0.5, 0, 0]);
+export const anyPositionType: Equal<typeof anyPosition, WyckoffPosition | MagneticWyckoffPosition> = true;
+export const anyExactPosition = anyFamily.wyckoffPosition([Rational.ZERO, Rational.ZERO]);
+export const anyExactPositionType: Equal<typeof anyExactPosition, WyckoffPosition | MagneticWyckoffPosition> = true;
+export const anyDescriptions = anyFamily.describeOperations();
+export const anyDescriptionsType: Equal<typeof anyDescriptions, OperationDescription[]> = true;
 export const anyOrbit: OrbitEntry<Hkl>[] = anyFamily.orbit(new Hkl(1, 0));
-export const anySite: SiteSymmetry<Uvw, PointOp<boolean | undefined>> = anyFamily.siteSymmetry(new Uvw(1, 0));
+export const anySite = anyFamily.siteSymmetry(new Uvw(1, 0));
+export const anySiteType: Equal<typeof anySite, SiteSymmetry<Uvw, PointOp<boolean | undefined>>> = true;
+export const anyFace = anyFamily.siteSymmetry(new Hkl(1, 0));
+export const anyFaceType: Equal<typeof anyFace, SiteSymmetry<Hkl, PointOp<boolean | undefined>>> = true;
+export const anyCartesian = anyFamily.cartesianOperations();
+export const anyCartesianType: Equal<typeof anyCartesian, CartesianOp<boolean | undefined>[]> = true;
+export const anyCartesianGroup = anyFamily.cartesianGroup();
+export const anyCartesianGroupType: Equal<typeof anyCartesianGroup, CartesianGroup<boolean | undefined>> = true;
+/** Of any family, with and without translations. */
+const anyKey: Setting<Exclude<CatalogueKey, BlackWhitePointGroup>> = parsed;
+export const everyOperations = anyKey.operations();
+export const everyOperationsType: Equal<typeof everyOperations, AnyOp[]> = true;
+export const everyDescriptions = anyKey.describeOperations();
+export const everyDescriptionsType: Equal<
+  typeof everyDescriptions,
+  OperationDescription[] | AffineOperationDescription[]
+> = true;
+export const everyPoint = anyKey.siteSymmetry([Rational.ZERO, Rational.ZERO]);
+export const everyPointType: Equal<
+  typeof everyPoint,
+  SiteSymmetry<readonly Rational[], PointOp<boolean | undefined> | AffineOp>
+> = true;
+export const everyFloatPoint = anyKey.siteSymmetry([0.5, 0.5], { tolerance: 1e-6 });
+export const everyFloatPointType: Equal<
+  typeof everyFloatPoint,
+  SiteSymmetry<readonly number[], PointOp<boolean | undefined> | AffineOp>
+> = true;
+/** Of a group with translations whose family the type does not tell: the union of the settings
+ * of the point groups. */
+const anyAffine: Setting<AffineGroupKey> = PlaneGroup.of('p2').defaultSetting();
+export const anyAffinePointGroup = anyAffine.pointGroup();
+export const anyAffinePointGroupType: Equal<
+  typeof anyAffinePointGroup,
+  Setting<PlanePointGroup> | Setting<LinePointGroup>
+> = true;
+/** Of a group of space whose family the type does not tell no tensor form: its argument depends on
+ * the family. */
+const anySpace: Setting<CrystalClass | MagneticPointGroup> = CrystalClass.of('m').defaultSetting();
+// @ts-expect-error: the specification of a crystal class or of a magnetic point group.
+anySpace.tensorForm(TensorProperty.spec('Pyroelectric'));
+// @ts-expect-error: the black-and-white point groups, a subset of a family, have no settings.
+export const noSettings: Setting<BlackWhitePointGroup> | undefined = undefined;
+// @ts-expect-error: no setting is read in the black-and-white point groups.
+Setting.parse(BlackWhitePointGroup, "4'");
+// @ts-expect-error: nor from JSON.
+Setting.fromJSON(BlackWhitePointGroup, "4'");
+// @ts-expect-error: nor is a map onto a family group.
+FamilyGroupMap.fromJSON(BlackWhitePointGroup, { setting: "4'", correspondence: [0] });
 export const anyBasis: readonly (readonly number[])[] = anyFamily.latticeBasis();
 export const anyDirections = anyFamily.symmetryDirections();
 export const anyRestrictions = anyFamily.cellRestrictions();

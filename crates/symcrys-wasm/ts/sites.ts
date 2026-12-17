@@ -549,8 +549,10 @@ export class SiteSymmetry<X extends Site, O> {
     | CartesianIdentified<LinePointGroup>
     | CartesianIdentified<PlanePointGroup>
     | CartesianIdentified<CrystalClass>
-    | CartesianIdentified<MagneticPointGroup>
     | undefined;
+  pointGroup(
+    this: SiteSymmetry<readonly number[], CartesianOp<boolean>>,
+  ): CartesianIdentified<MagneticPointGroup> | undefined;
   pointGroup(
     this:
       | SiteSymmetry<Site, PointOp<boolean | undefined> | AffineOp<boolean | undefined>>

@@ -245,6 +245,23 @@ test('the tensor forms of a magnetic point group take a magnetic specification',
   assert.deepEqual(setting.tensorForm(MagneticTensorProperty.spec('Ferromagnetic')).parameters(), [[2]]);
   throwsError(() => setting.tensorForm(TensorProperty.spec('Piezoelectric')), TypeError, 'Setting.tensorForm');
   throwsError(() => CrystalClass.of('m').defaultSetting().tensorForm(even), TypeError, 'Setting.tensorForm');
+  // One refusal of a specification of the other kind, of a setting and of a Cartesian group.
+  const after = (f) => {
+    try {
+      f();
+    } catch (e) {
+      return e.message.slice(e.message.indexOf(': ') + 2);
+    }
+    assert.fail('no refusal');
+  };
+  const piezo = TensorProperty.spec('Piezoelectric');
+  assert.equal(after(() => setting.tensorForm(piezo)), after(() => setting.cartesianGroup().tensorForm(piezo)));
+  assert.equal(
+    after(() => setting.tensorForm(piezo)),
+    'a group with time reversal takes a MagneticTensorSpec, with a time parity: pass MagneticTensorSpec.from(spec) for a time-even tensor',
+  );
+  const plain = CrystalClass.of('m').defaultSetting();
+  assert.equal(after(() => plain.tensorForm(even)), after(() => plain.cartesianGroup().tensorForm(even)));
   // The tensor forms of the Cartesian group of a setting are those of the setting.
   assert.ok(setting.cartesianGroup().tensorForm(even).equals(setting.tensorForm(even)));
   assert.deepEqual(setting.cartesianGroup().allowedProperties(), setting.key().allowedProperties());
@@ -307,8 +324,24 @@ test('the family group and the unitary subgroup are the maps of ITA', () => {
   assert.deepEqual(bw.correspondence(), [0, 1, 2, 3]);
   assert.ok(!bw.equals(grey));
   assert.ok(FamilyGroupMap.fromJSON(CrystalClass, JSON.parse(JSON.stringify(grey))).equals(grey));
-  throwsError(() => FamilyGroupMap.fromJSON(CrystalClass, { setting: '4', correspondence: [0, 1, 2, 4] }), RangeError, 'FamilyGroupMap.fromJSON');
-  throwsError(() => FamilyGroupMap.fromJSON(CrystalClass, { setting: '4', correspondence: [0, 1, 2, 2] }), RangeError, 'FamilyGroupMap.fromJSON');
+  // Every map of every setting reads back; a map the crate never gives is refused: an index of no
+  // operation, a correspondence other than the operations of F in their order, once or twice, a
+  // family of no family group.
+  for (const g of MagneticPointGroup.ALL) {
+    for (const st of g.settings()) {
+      const map = st.familyGroup();
+      assert.ok(FamilyGroupMap.fromJSON(CrystalClass, JSON.parse(JSON.stringify(map))).equals(map), String(st));
+    }
+  }
+  assert.throws(
+    () => FamilyGroupMap.fromJSON(CrystalClass, { setting: '4', correspondence: [0, 1, 2, 4] }),
+    (e) => e instanceof RangeError && e.message === 'FamilyGroupMap.fromJSON: the correspondence holds 4, the index of no operation of the setting 4, which has 4',
+  );
+  for (const correspondence of [[0, 1, 2, 2], [1, 0, 2, 3], [0, 1, 2], [0, 1, 2, 3, 0, 1, 2], [0, 1, 2, 3, 0, 1, 3, 2]]) {
+    throwsError(() => FamilyGroupMap.fromJSON(CrystalClass, { setting: '4', correspondence }), RangeError, 'FamilyGroupMap.fromJSON');
+  }
+  throwsError(() => FamilyGroupMap.fromJSON(PlanePointGroup, { setting: '4', correspondence: [0, 1, 2, 3] }), TypeError, 'FamilyGroupMap.fromJSON');
+  throwsError(() => FamilyGroupMap.fromJSON(MagneticPointGroup, { setting: "4'", correspondence: [0, 1, 2, 3] }), TypeError, 'FamilyGroupMap.fromJSON');
   throwsError(() => FamilyGroupMap.fromJSON(CrystalClass, { setting: 4, correspondence: [0] }), TypeError, 'FamilyGroupMap.fromJSON');
   throwsKind(() => FamilyGroupMap.fromJSON(CrystalClass, { setting: '4', correspondence: [0, 2 ** 53] }), 'Overflow');
   throwsError(() => grey.equals({}), TypeError, 'FamilyGroupMap.equals');

@@ -554,8 +554,8 @@ fn tensor_dimension(
         .find(|n| u32::try_from(rank).is_ok_and(|r| n.checked_pow(r) == Some(count)))
         .ok_or_else(|| {
             Refusal::Range(format!(
-                "{operation}: a tensor of rank {rank} has Nⁿ components in N dimensions, 1, 2^{rank} \
-                 or 3^{rank}, not {count}: pass all of them, the first index the slowest"
+                "{operation}: a tensor of rank n = {rank} has Nⁿ components in N dimensions, 1, 2ⁿ \
+                 or 3ⁿ, not {count}: pass all of them, the first index the slowest"
             ))
         })
 }
