@@ -15,6 +15,7 @@ mod indices;
 mod keys;
 mod lattice;
 mod names;
+mod objects;
 mod operations;
 mod rational;
 mod settings;

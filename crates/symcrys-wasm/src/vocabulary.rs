@@ -4,7 +4,7 @@
 //! `kind`, and their functions, each the crate's. A key in a result is its symbol, which the layer
 //! makes its singleton.
 
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use symcrys::TensorProperty;
 use symcrys::crystal_classes::{
     CrystalClass, CrystalFamily, CrystalFormType, CrystalSystem, Eigensymmetry, HhlCondition,
@@ -15,9 +15,10 @@ use symcrys::plane_point_groups::{PlaneCrystalFormType, PlaneCrystalSystem};
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
 
-use crate::boundary::{Refusal, count_result, serde_reason, text, to_js};
+use crate::boundary::{Refusal, count_result, text, to_js};
 use crate::keys::key;
 use crate::names::{Named, compare_function, format_function, member, named, parse_function};
+use crate::objects::Object;
 
 named!(CrystalSystem {
     Triclinic,
@@ -289,7 +290,7 @@ pub fn crystal_form_type_hhl_condition(
 }
 
 /// [`Eigensymmetry`] at the boundary, told apart by `kind`, the class by its symbol.
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize)]
 #[serde(tag = "kind", rename_all_fields = "camelCase")]
 enum Eigen {
     Class { crystal_class: String },
@@ -317,25 +318,23 @@ fn eigensymmetry(
     name: &str,
     operation: &'static str,
 ) -> Result<Eigensymmetry, Refusal> {
-    let given: Eigen = serde_wasm_bindgen::from_value(value.clone()).map_err(|e| {
+    let refused = |reason: String| {
         Refusal::Type(format!(
             "{operation}: {name} is no Eigensymmetry, an object of a variant named by `kind` with \
-             its fields: {}",
-            serde_reason(&e)
+             its fields: {reason}"
         ))
-    })?;
-    Ok(match given {
-        Eigen::Class { crystal_class } => {
-            let symbol = JsValue::from_str(&crystal_class);
-            Eigensymmetry::Class(key::<CrystalClass>(
-                &symbol,
-                "the crystal class",
-                operation,
-            )?)
-        }
-        Eigen::Cone => Eigensymmetry::Cone,
-        Eigen::Cylinder => Eigensymmetry::Cylinder,
-    })
+    };
+    let o = Object::read(value).map_err(refused)?;
+    Ok(
+        match o.kind(&["Class", "Cone", "Cylinder"]).map_err(refused)? {
+            "Class" => {
+                let symbol = o.field("crystalClass").map_err(refused)?;
+                Eigensymmetry::Class(key::<CrystalClass>(symbol, "the crystal class", operation)?)
+            }
+            "Cone" => Eigensymmetry::Cone,
+            _ => Eigensymmetry::Cylinder,
+        },
+    )
 }
 
 /// `CrystalFormType.eigensymmetry(x)`: the eigensymmetry of the kind of form.

@@ -2,37 +2,32 @@
 //! `format` of their namespaces in TypeScript (rules D and T): the defect, an object told apart by
 //! `kind`, is read into the crate's and written by its `Display`.
 
-use serde::Deserialize;
-use serde::de::DeserializeOwned;
 use symcrys::{ConventionalDefect, GroupDefect, ToleranceDefect};
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
 
-use crate::boundary::{Refusal, index_of, serde_reason};
+use crate::boundary::{Refusal, index_of};
+use crate::objects::Object;
 
-/// A defect of the caller as the type `T` of the boundary reads it: a `TypeError` where it is no
-/// object of a variant of `kind` with its fields.
-fn read<T: DeserializeOwned>(
-    defect: JsValue,
+/// The defect of the caller, an object of a variant named by `kind` with its fields, read by
+/// `read`: a `TypeError` where it is none.
+fn defect<T>(
+    value: &JsValue,
     family: &str,
     operation: &'static str,
+    read: impl FnOnce(&Object) -> Result<T, String>,
 ) -> Result<T, Refusal> {
-    serde_wasm_bindgen::from_value(defect).map_err(|e| {
+    Object::read(value).and_then(|o| read(&o)).map_err(|reason| {
         Refusal::Type(format!(
             "{operation}: the defect is no {family}, an object of a variant named by `kind` with \
-             its fields: {}",
-            serde_reason(&e)
+             its fields: {reason}"
         ))
     })
 }
 
-/// [`GroupDefect`] as the caller passes it.
-#[derive(Deserialize)]
-#[serde(tag = "kind")]
-enum GroupDefectInput {
-    MissingIdentity,
-    Duplicate { first: f64, second: f64 },
-    ProductMissing { left: f64, right: f64 },
+/// An index of a defect, the field `name` of `o`.
+fn index(o: &Object, name: &str) -> Result<f64, String> {
+    o.number(name)
 }
 
 /// `GroupDefect.format(defect)`: the crate's text of the defect.
@@ -43,31 +38,29 @@ enum GroupDefectInput {
 /// indices.
 #[wasm_bindgen]
 pub fn group_defect_format(
-    #[wasm_bindgen(unchecked_param_type = "unknown")] defect: JsValue,
+    #[wasm_bindgen(unchecked_param_type = "unknown")] value: &JsValue,
 ) -> Result<String, JsValue> {
     const OPERATION: &str = "GroupDefect.format";
-    let defect = match read(defect, "GroupDefect", OPERATION)? {
-        GroupDefectInput::MissingIdentity => GroupDefect::MissingIdentity,
-        GroupDefectInput::Duplicate { first, second } => GroupDefect::Duplicate {
-            first: index_of(first, "first", OPERATION)?,
-            second: index_of(second, "second", OPERATION)?,
+    let variants = ["MissingIdentity", "Duplicate", "ProductMissing"];
+    let (kind, a, b) = defect(value, "GroupDefect", OPERATION, |o| {
+        Ok(match o.kind(&variants)? {
+            "MissingIdentity" => (0, 0.0, 0.0),
+            "Duplicate" => (1, index(o, "first")?, index(o, "second")?),
+            _ => (2, index(o, "left")?, index(o, "right")?),
+        })
+    })?;
+    let defect = match kind {
+        0 => GroupDefect::MissingIdentity,
+        1 => GroupDefect::Duplicate {
+            first: index_of(a, "first", OPERATION)?,
+            second: index_of(b, "second", OPERATION)?,
         },
-        GroupDefectInput::ProductMissing { left, right } => GroupDefect::ProductMissing {
-            left: index_of(left, "left", OPERATION)?,
-            right: index_of(right, "right", OPERATION)?,
+        _ => GroupDefect::ProductMissing {
+            left: index_of(a, "left", OPERATION)?,
+            right: index_of(b, "right", OPERATION)?,
         },
     };
     Ok(defect.to_string())
-}
-
-/// [`ToleranceDefect`] as the caller passes it.
-#[derive(Deserialize)]
-#[serde(tag = "kind")]
-enum ToleranceDefectInput {
-    NearCopies { first: f64, second: f64 },
-    Unsettled,
-    Residual { orthogonality: f64, closure: f64 },
-    FarFrom { index: f64, deviation: f64 },
 }
 
 /// `ToleranceDefect.format(defect)`: the crate's text of the defect.
@@ -78,36 +71,34 @@ enum ToleranceDefectInput {
 /// indices.
 #[wasm_bindgen]
 pub fn tolerance_defect_format(
-    #[wasm_bindgen(unchecked_param_type = "unknown")] defect: JsValue,
+    #[wasm_bindgen(unchecked_param_type = "unknown")] value: &JsValue,
 ) -> Result<String, JsValue> {
     const OPERATION: &str = "ToleranceDefect.format";
-    let defect = match read(defect, "ToleranceDefect", OPERATION)? {
-        ToleranceDefectInput::NearCopies { first, second } => ToleranceDefect::NearCopies {
-            first: index_of(first, "first", OPERATION)?,
-            second: index_of(second, "second", OPERATION)?,
+    let variants = ["NearCopies", "Unsettled", "Residual", "FarFrom"];
+    let (kind, a, b) = defect(value, "ToleranceDefect", OPERATION, |o| {
+        Ok(match o.kind(&variants)? {
+            "NearCopies" => (0, index(o, "first")?, index(o, "second")?),
+            "Unsettled" => (1, 0.0, 0.0),
+            "Residual" => (2, o.number("orthogonality")?, o.number("closure")?),
+            _ => (3, index(o, "index")?, o.number("deviation")?),
+        })
+    })?;
+    let defect = match kind {
+        0 => ToleranceDefect::NearCopies {
+            first: index_of(a, "first", OPERATION)?,
+            second: index_of(b, "second", OPERATION)?,
         },
-        ToleranceDefectInput::Unsettled => ToleranceDefect::Unsettled,
-        ToleranceDefectInput::Residual {
-            orthogonality,
-            closure,
-        } => ToleranceDefect::Residual {
-            orthogonality,
-            closure,
+        1 => ToleranceDefect::Unsettled,
+        2 => ToleranceDefect::Residual {
+            orthogonality: a,
+            closure: b,
         },
-        ToleranceDefectInput::FarFrom { index, deviation } => ToleranceDefect::FarFrom {
-            index: index_of(index, "index", OPERATION)?,
-            deviation,
+        _ => ToleranceDefect::FarFrom {
+            index: index_of(a, "index", OPERATION)?,
+            deviation: b,
         },
     };
     Ok(defect.to_string())
-}
-
-/// [`ConventionalDefect`] as the caller passes it.
-#[derive(Deserialize)]
-#[serde(tag = "kind")]
-enum ConventionalDefectInput {
-    Translation { index: f64 },
-    LinearParts,
 }
 
 /// `ConventionalDefect.format(defect)`: the crate's text of the defect.
@@ -118,14 +109,21 @@ enum ConventionalDefectInput {
 /// its index.
 #[wasm_bindgen]
 pub fn conventional_defect_format(
-    #[wasm_bindgen(unchecked_param_type = "unknown")] defect: JsValue,
+    #[wasm_bindgen(unchecked_param_type = "unknown")] value: &JsValue,
 ) -> Result<String, JsValue> {
     const OPERATION: &str = "ConventionalDefect.format";
-    let defect = match read(defect, "ConventionalDefect", OPERATION)? {
-        ConventionalDefectInput::Translation { index } => ConventionalDefect::Translation {
-            index: index_of(index, "index", OPERATION)?,
+    let variants = ["Translation", "LinearParts"];
+    let translation = defect(value, "ConventionalDefect", OPERATION, |o| {
+        Ok(match o.kind(&variants)? {
+            "Translation" => Some(index(o, "index")?),
+            _ => None,
+        })
+    })?;
+    let defect = match translation {
+        Some(i) => ConventionalDefect::Translation {
+            index: index_of(i, "index", OPERATION)?,
         },
-        ConventionalDefectInput::LinearParts => ConventionalDefect::LinearParts,
+        None => ConventionalDefect::LinearParts,
     };
     Ok(defect.to_string())
 }
