@@ -271,3 +271,22 @@ pub(crate) fn order<T: Ord>(a: &T, b: &T) -> i32 {
         Ordering::Greater => 1,
     }
 }
+
+/// The operation that [`json_integer`] names, which the reader of the layer that calls it, within
+/// its own name, replaces by that name (`within` of the layer).
+const READER: &str = "JSON.integer";
+
+/// An integer of a JSON form that a reader of the layer checks as the integers of a caller are
+/// checked (rule N). The errors name [`READER`], which the reader renames.
+///
+/// # Errors
+///
+/// A `TypeError` for a value that is no integer; an overflow beyond ±(2⁵³ − 1).
+#[wasm_bindgen]
+pub fn json_integer(
+    #[wasm_bindgen(unchecked_param_type = "unknown")] value: &JsValue,
+    name: &str,
+) -> Result<f64, JsValue> {
+    let n = integer(value, name, READER)?;
+    Ok(integer_result(n, READER)?)
+}

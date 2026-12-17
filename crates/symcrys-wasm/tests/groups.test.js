@@ -259,8 +259,16 @@ test('a JSON form of parts the crate never gives together is refused', () => {
 });
 
 test('describe is asked of an affine operation without time reversal', () => {
-  throwsError(() => SymOp.parse('-x,y').describe(), TypeError, 'SymOp.describe: is asked of an affine operation without time reversal');
-  throwsError(() => SymOp.parse('-x,y [u,-v]', { translation: true }).describe(), TypeError);
+  throwsError(() => SymOp.parse('-x,y').describe(), TypeError, 'SymOp.describe: is asked of an affine operation without time reversal; this one is a point operation');
+  throwsError(
+    () => SymOp.parse('-x,y [u,-v]', { translation: true }).describe(),
+    TypeError,
+    'SymOp.describe: is asked of an affine operation without time reversal; this one has a time reversal',
+  );
+  // A part of the description that does not fit: the location x = w/2 of a reflection whose
+  // translation is (2⁵³ − 1)/(2⁵³ − 2), of a denominator beyond 2⁵³ − 1.
+  const w = new Rational(2 ** 53 - 1, 2 ** 53 - 2);
+  throwsKind(() => new SymOp([[-1, 0], [0, 1]], [w, Rational.ZERO]).describe(), 'Overflow', { operation: 'SymOp.describe' });
   // A matrix of no crystallographic point group.
   throwsKind(() => new SymOp([[1, 1], [0, 1]], [Rational.ZERO, Rational.ZERO]).describe(), 'InvalidInput');
   assert.throws(() => new SymOp([[1, 1], [0, 1]], [Rational.ZERO, Rational.ZERO]).describe(), (e) => e.data.operation === 'SymOp.describe');

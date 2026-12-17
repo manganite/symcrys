@@ -4,7 +4,9 @@
 // otherwise, a mix refused); the native module checks the numbers and texts. And the results of
 // the native module as the values of the package: the parts of rationals as `Rational`s.
 
+import * as native from '../pkg/symcrys_wasm.js';
 import type { RationalParts } from '../pkg/symcrys_wasm.js';
+import { call, within } from './errors.js';
 import { Rational, rationalOf } from './rational.js';
 import { describe } from './values.js';
 
@@ -115,4 +117,49 @@ export function numbers(values: readonly number[]): readonly number[] {
 /** The rows of numbers the crate gave, frozen. */
 export function rows(values: readonly (readonly number[])[]): readonly (readonly number[])[] {
   return Object.freeze(values.map(numbers));
+}
+
+/**
+ * The integer `name` of a JSON form that the reader `operation` reads, checked by the native module
+ * as the integers of a caller are (rule N): a `TypeError` for a value that is no integer, a
+ * `SymcrysError` of the kind `Overflow` beyond ±(2⁵³ − 1); and a `RangeError` below `least`.
+ */
+export function jsonInteger(value: unknown, name: string, operation: string, least?: number): number {
+  const n = within(operation, () => call(() => native.json_integer(value, name)));
+  if (least !== undefined && n < least) {
+    throw new RangeError(`${operation}: ${name} is ${n}, and is ${least} or more`);
+  }
+  return n;
+}
+
+/** The array `name` of integers of a JSON form, each read by {@link jsonInteger}: a `TypeError`
+ * for a value that is no array. */
+export function jsonIntegers(value: unknown, name: string, operation: string, least?: number): readonly number[] {
+  if (!Array.isArray(value)) {
+    throw new TypeError(`${operation}: ${name} must be an array of integers, not ${describe(value)}`);
+  }
+  return Object.freeze(value.map((x: unknown, i) => jsonInteger(x, `entry ${i} of ${name}`, operation, least)));
+}
+
+/** The 0-based index `name` of a JSON form into a list of `count` entries: a `RangeError` for one
+ * not below it. */
+export function jsonIndex(value: unknown, name: string, count: number, operation: string): number {
+  const n = jsonInteger(value, name, operation, 0);
+  if (n >= count) {
+    throw new RangeError(`${operation}: ${name} is ${n}, and indexes ${count} entries: it is below ${count}`);
+  }
+  return n;
+}
+
+/** The string of one character `name` of a JSON form: a `TypeError` for a value that is no string,
+ * a `RangeError` for a string of another length. */
+export function jsonLetter(value: unknown, name: string, operation: string): string {
+  if (typeof value !== 'string') {
+    throw new TypeError(`${operation}: ${name} must be a string, not ${describe(value)}`);
+  }
+  const length = [...value].length;
+  if (length !== 1) {
+    throw new RangeError(`${operation}: ${name} is '${value}', of ${length} characters: it is one`);
+  }
+  return value;
 }

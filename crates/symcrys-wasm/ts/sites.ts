@@ -7,7 +7,7 @@
 
 import * as native from '../pkg/symcrys_wasm.js';
 import type { EntryParts, IdentifiedParts, SiteParts } from '../pkg/symcrys_wasm.js';
-import { instance, jsonObject, numbers, rationals, rows } from './arguments.js';
+import { instance, jsonInteger, jsonIntegers, jsonObject, numbers, rationals, rows } from './arguments.js';
 import { CoordinateChange } from './change.js';
 import { call, within } from './errors.js';
 import { Hkl, Uvw } from './indices.js';
@@ -167,12 +167,9 @@ function sameSite(a: Site, b: Site): boolean {
   );
 }
 
-/** The array `name` of `operation` of non-negative integers: a `TypeError` for any other. */
+/** The array `name` of `operation` of indices, integers from 0 (`jsonIntegers`). */
 function indicesOf(value: unknown, name: string, operation: string): readonly number[] {
-  if (!Array.isArray(value) || !value.every((i) => Number.isSafeInteger(i) && i >= 0)) {
-    throw new TypeError(`${operation}: ${name} must be an array of indices, not ${describe(value)}`);
-  }
-  return numbers(value as number[]);
+  return jsonIntegers(value, name, operation, 0);
 }
 
 /** Whether two arrays of numbers, or of arrays of them, hold the same numbers. */
@@ -333,8 +330,10 @@ export class SiteSymmetry<X extends Site, O> {
    * @throws TypeError where `json` is no object of the fields of their types; a `RangeError` for
    * parts that the crate never gives together (operations of another dimension than the site,
    * affine operations in the group of a direction, a translation not zero under a point group,
-   * lists of different lengths); the errors of {@link Uvw.fromJSON}, {@link Hkl.fromJSON},
-   * {@link Rational.fromJSON} and {@link SymOp.fromJSON}.
+   * lists of different lengths), a negative index and a multiplicity below 1; a
+   * {@link SymcrysError} of the kind `Overflow` for an integer beyond ±(2⁵³ − 1); the errors of
+   * {@link Uvw.fromJSON}, {@link Hkl.fromJSON}, {@link Rational.fromJSON} and
+   * {@link SymOp.fromJSON}.
    * @example
    * ```ts
    * import { CrystalClass, Hkl, PlaneGroup, Rational, SiteSymmetry } from 'symcrys';
@@ -388,20 +387,15 @@ export class SiteSymmetry<X extends Site, O> {
           `${operation}: the group of a lattice direction or a face holds point operations`,
         );
       }
-      const translations = fields['translations'];
-      if (
-        !Array.isArray(translations) ||
-        !translations.every((t) => Array.isArray(t) && t.every((x: unknown) => Number.isSafeInteger(x)))
-      ) {
-        throw new TypeError(
-          `${operation}: translations must be an array of arrays of integers, not ` +
-            describe(translations),
-        );
+      const listed = fields['translations'];
+      if (!Array.isArray(listed)) {
+        throw new TypeError(`${operation}: translations must be an array, not ${describe(listed)}`);
       }
-      if (translations.some((t: unknown[]) => t.length !== n)) {
+      const translations = listed.map((t: unknown, i) => jsonIntegers(t, `translation ${i}`, operation));
+      if (translations.some((t) => t.length !== n)) {
         throw new RangeError(`${operation}: a translation is not of the dimension ${n} of the site`);
       }
-      if (!affine && translations.some((t: number[]) => t.some((x) => x !== 0))) {
+      if (!affine && translations.some((t) => t.some((x) => x !== 0))) {
         throw new RangeError(
           `${operation}: the translations of the site symmetry under a point group are zero`,
         );
@@ -413,12 +407,7 @@ export class SiteSymmetry<X extends Site, O> {
             `site symmetry: ${indices.length}, ${operations.length} and ${translations.length}`,
         );
       }
-      const multiplicity = fields['multiplicity'];
-      if (!Number.isSafeInteger(multiplicity) || (multiplicity as number) < 1) {
-        throw new TypeError(
-          `${operation}: multiplicity must be a positive integer, not ${describe(multiplicity)}`,
-        );
-      }
+      const multiplicity = jsonInteger(fields['multiplicity'], 'multiplicity', operation, 1);
       const isGeneral = fields['isGeneral'];
       if (typeof isGeneral !== 'boolean') {
         throw new TypeError(`${operation}: isGeneral must be a boolean, not ${describe(isGeneral)}`);
@@ -428,7 +417,7 @@ export class SiteSymmetry<X extends Site, O> {
         site,
         indices,
         operations,
-        rows(translations as number[][]),
+        rows(translations),
         multiplicity,
         isGeneral,
       ) as SiteSymmetry<Site, AnyOp>;
@@ -466,7 +455,7 @@ export class SiteSymmetry<X extends Site, O> {
     this: SiteSymmetry<Site, PointOp | AffineOp>,
   ): Identified<CrystalClass> | Identified<PlanePointGroup> | Identified<LinePointGroup>;
   pointGroup(
-    this: SiteSymmetry<Site, AnyOp>,
+    this: SiteSymmetry<Site, PointOp<boolean | undefined> | AffineOp<boolean | undefined>>,
   ): Identified<CrystalClass> | Identified<PlanePointGroup> | Identified<LinePointGroup>;
   pointGroup(
     this: SiteSymmetry<Site, AnyOp>,
@@ -613,7 +602,8 @@ export class OrbitEntry<X> {
    * `Rational`s; and the operations.
    *
    * @throws TypeError where `json` is no object of the fields of their types; a `RangeError` for
-   * an image that the crate never gives (the zero vector) or no operations.
+   * an image that the crate never gives (the zero vector), no operations or a negative index; a
+   * {@link SymcrysError} of the kind `Overflow` for an index beyond 2⁵³ − 1.
    * @example
    * ```ts
    * import { OrbitEntry } from 'symcrys';
@@ -737,8 +727,9 @@ export class Identified<K extends PointGroupKey> {
    * change as that of a `CoordinateChange`.
    *
    * @throws TypeError where `type` is no class of keys or `json` no object of the fields of their
-   * types; the errors of the `fromJSON` of the key, {@link Setting.fromJSON} and
-   * {@link CoordinateChange.fromJSON}.
+   * types; a `RangeError` for a correspondence that is no list of operations of the group; a
+   * {@link SymcrysError} of the kind `Overflow` for an index beyond 2⁵³ − 1; the errors of the
+   * `fromJSON` of the key, {@link Setting.fromJSON} and {@link CoordinateChange.fromJSON}.
    * @example
    * ```ts
    * import { CrystalClass, Hkl, Identified } from 'symcrys';

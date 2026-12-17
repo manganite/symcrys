@@ -236,7 +236,7 @@ export class Setting<K extends CatalogueKey> {
    * PlaneGroup.of('p2mg').defaultSetting().operations().map(String); // => ['x,y', '-x,-y', '-x+1/2,y', 'x+1/2,-y']
    * ```
    */
-  operations(this: Setting<PointGroupKey>): PointOp[];
+  operations(this: Setting<CrystalClass | PlanePointGroup | LinePointGroup>): PointOp[];
   operations(this: Setting<AffineGroupKey>): AffineOp[];
   operations(this: Setting<CatalogueKey>): (PointOp | AffineOp)[] {
     return operationsOf(
@@ -264,7 +264,7 @@ export class Setting<K extends CatalogueKey> {
    * PlaneGroup.of('c2mm').defaultSetting().generators().map(String); // => ['x+1/2,y+1/2', '-x,-y', '-x,y']
    * ```
    */
-  generators(this: Setting<PointGroupKey>): PointOp[];
+  generators(this: Setting<CrystalClass | PlanePointGroup | LinePointGroup>): PointOp[];
   generators(this: Setting<AffineGroupKey>): AffineOp[];
   generators(this: Setting<CatalogueKey>): (PointOp | AffineOp)[] {
     return operationsOf(
@@ -441,14 +441,14 @@ export class Setting<K extends CatalogueKey> {
    * s.siteSymmetry([0.3, 1e-9], { tolerance: 1e-12 }).isGeneral; // => true
    * ```
    */
-  siteSymmetry(this: Setting<PointGroupKey>, x: Uvw): SiteSymmetry<Uvw, PointOp>;
-  siteSymmetry(this: Setting<PointGroupKey>, x: Hkl): SiteSymmetry<Hkl, PointOp>;
+  siteSymmetry(this: Setting<CrystalClass | PlanePointGroup | LinePointGroup>, x: Uvw): SiteSymmetry<Uvw, PointOp>;
+  siteSymmetry(this: Setting<CrystalClass | PlanePointGroup | LinePointGroup>, x: Hkl): SiteSymmetry<Hkl, PointOp>;
   siteSymmetry(
-    this: Setting<PointGroupKey>,
+    this: Setting<CrystalClass | PlanePointGroup | LinePointGroup>,
     x: readonly Rational[],
   ): SiteSymmetry<readonly Rational[], PointOp>;
   siteSymmetry(
-    this: Setting<PointGroupKey>,
+    this: Setting<CrystalClass | PlanePointGroup | LinePointGroup>,
     x: readonly number[],
     options?: { readonly tolerance?: number },
   ): SiteSymmetry<readonly number[], PointOp>;
@@ -799,7 +799,7 @@ export class Setting<K extends CatalogueKey> {
   crystalForms(this: Setting<PlanePointGroup>): CrystalForm<PlaneCrystalFormType>[];
   crystalForms(this: Setting<LinePointGroup>): CrystalForm<LineCrystalFormType>[];
   crystalForms(
-    this: Setting<PointGroupKey>,
+    this: Setting<CrystalClass | PlanePointGroup | LinePointGroup>,
   ): CrystalForm<CrystalFormType | PlaneCrystalFormType | LineCrystalFormType>[];
   crystalForms(
     this: Setting<PointGroupKey>,
@@ -886,10 +886,10 @@ export class Setting<K extends CatalogueKey> {
     }
   }
 
-  /** Refuses options of `operation` with a lattice direction or a face, which the crate decides
-   * exactly. */
-  #noOptions(options: unknown, operation: string): void {
-    if (options !== undefined) {
+  /** Refuses a tolerance of `operation` with a lattice direction or a face, which the crate
+   * decides exactly: as with an exact point, only an option given that does not apply. */
+  #noOptions(options: { readonly tolerance?: number } | undefined, operation: string): void {
+    if (optionsOf(options, operation).tolerance !== undefined) {
       throw new TypeError(
         `${operation}: a lattice direction or a face is decided exactly: pass a tolerance with a ` +
           'point in floating point only',

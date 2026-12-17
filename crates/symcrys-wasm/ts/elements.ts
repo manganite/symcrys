@@ -6,7 +6,17 @@
 
 import * as native from '../pkg/symcrys_wasm.js';
 import type { ElementParts, UnitParts } from '../pkg/symcrys_wasm.js';
-import { instance, jsonObject, numbers, rationalRows, rationals, rows } from './arguments.js';
+import {
+  instance,
+  jsonIndex,
+  jsonInteger,
+  jsonIntegers,
+  jsonObject,
+  numbers,
+  rationalRows,
+  rationals,
+  rows,
+} from './arguments.js';
 import { Coordinates } from './coordinates.js';
 import { call, within } from './errors.js';
 import { Uvw } from './indices.js';
@@ -72,16 +82,6 @@ function fieldsOf(e: SymmetryElement): object {
     hasTimeReversal: e.hasTimeReversal,
   };
 }
-
-/** The values of n that an element of each kind has (ITA 2016 Table 1.2.3.1, pp. 20–21). */
-const ORDERS: Readonly<Record<SymmetryElementKind, readonly number[]>> = Object.freeze({
-  Mirror: [2],
-  Glide: [2],
-  Rotation: [2, 3, 4, 6],
-  Screw: [2, 3, 4, 6],
-  Rotoinversion: [3, 4, 6],
-  Centre: [1],
-});
 
 /** Whether two optional arrays of rationals are equal. */
 function sameRationals(a: readonly Rational[] | undefined, b: readonly Rational[] | undefined): boolean {
@@ -225,10 +225,10 @@ export class SymmetryElement {
    * `Coordinates`, the axis as that of a `Uvw`, the vectors as those of `Rational`s.
    *
    * @throws TypeError where `json` is no object of the fields of their types; a `RangeError` for
-   * parts that the crate never gives together (an n that no element of the kind has, an
-   * intrinsic translation of no glide or screw axis, an inversion point of no rotoinversion, an
-   * axis of a centre, parts of different dimensions); the errors of the `fromJSON` of
-   * `Coordinates`, `Uvw` and `Rational`.
+   * a negative n and parts that the crate never gives together (an intrinsic translation of no
+   * glide or screw axis, an inversion point of no rotoinversion, an axis of a centre, parts of
+   * different dimensions); a {@link SymcrysError} of the kind `Overflow` for an n beyond
+   * 2⁵³ − 1; the errors of the `fromJSON` of `Coordinates`, `Uvw` and `Rational`.
    * @example
    * ```ts
    * import { PlaneGroup, SymmetryElement } from 'symcrys';
@@ -246,7 +246,7 @@ export class SymmetryElement {
         '{ kind, n, location, axis?, intrinsicTranslation?, inversionPoint?, hasTimeReversal }',
         operation,
       );
-      const { kind, n, hasTimeReversal } = fields;
+      const { kind, hasTimeReversal } = fields;
       if (typeof kind !== 'string' || !members.SymmetryElementKind.includes(kind as SymmetryElementKind)) {
         throw new TypeError(
           `${operation}: kind must be a SymmetryElementKind, one of ` +
@@ -254,12 +254,7 @@ export class SymmetryElement {
         );
       }
       const k = kind as SymmetryElementKind;
-      if (!Number.isSafeInteger(n)) {
-        throw new TypeError(`${operation}: n must be an integer, not ${describe(n)}`);
-      }
-      if (!ORDERS[k].includes(n as number)) {
-        throw new RangeError(`${operation}: n of a ${k} is ${ORDERS[k].join(', ')}, not ${n}`);
-      }
+      const n = jsonInteger(fields['n'], 'n', operation, 0);
       if (typeof hasTimeReversal !== 'boolean') {
         throw new TypeError(
           `${operation}: hasTimeReversal must be a boolean, not ${describe(hasTimeReversal)}`,
@@ -293,7 +288,7 @@ export class SymmetryElement {
       }
       return given(SymmetryElement, {
         kind: k,
-        n: n as number,
+        n,
         location: location.toJSON(),
         ...(axis === undefined ? {} : { axis: [...axis.indices] }),
         ...(intrinsicTranslation === undefined ? {} : { intrinsicTranslation }),
@@ -497,8 +492,9 @@ export class AsymmetricUnit {
    * plane only.
    *
    * @throws TypeError where `json` is no object of the fields of their types; a `RangeError` for
-   * parts that the crate never gives together (parts of different dimensions, an index of no
-   * inequality or vertex, edges of a unit not of the plane); the errors of
+   * a negative index and parts that the crate never gives together (parts of different
+   * dimensions, an index of no inequality or vertex, edges of a unit not of the plane); a
+   * {@link SymcrysError} of the kind `Overflow` for an integer beyond ±(2⁵³ − 1); the errors of
    * {@link Rational.fromJSON}.
    * @example
    * ```ts
@@ -524,28 +520,15 @@ export class AsymmetricUnit {
         }
         return value;
       };
-      const integers = (value: unknown, name: string): number[] => {
-        if (!Array.isArray(value) || !value.every((x) => Number.isSafeInteger(x))) {
-          throw new TypeError(`${operation}: ${name} must be an array of integers, not ${describe(value)}`);
-        }
-        return [...(value as number[])];
-      };
-      const index = (value: unknown, name: string, count: number): number => {
-        if (!Number.isSafeInteger(value) || (value as number) < 0) {
-          throw new TypeError(`${operation}: ${name} must be an index, not ${describe(value)}`);
-        }
-        if ((value as number) >= count) {
-          throw new RangeError(`${operation}: ${name} is ${value}, beyond the ${count} given`);
-        }
-        return value as number;
-      };
-      const inequalities = array('inequalities').map((e) => {
+      const integers = (value: unknown, name: string): number[] => [...jsonIntegers(value, name, operation)];
+      const index = (value: unknown, name: string, count: number): number =>
+        jsonIndex(value, name, count, operation);
+      const inequalities = array('inequalities').map((e, i) => {
         const f = jsonObject(e, 'Inequality', '{ coefficients, bound }', operation);
-        const bound = f['bound'];
-        if (!Number.isSafeInteger(bound)) {
-          throw new TypeError(`${operation}: bound must be an integer, not ${describe(bound)}`);
-        }
-        return { coefficients: integers(f['coefficients'], 'coefficients'), bound: bound as number };
+        return {
+          coefficients: integers(f['coefficients'], `the coefficients of inequality ${i}`),
+          bound: jsonInteger(f['bound'], `the bound of inequality ${i}`, operation),
+        };
       });
       const dimension = inequalities[0]?.coefficients.length;
       if (dimension === undefined || dimension < 1 || dimension > 3) {

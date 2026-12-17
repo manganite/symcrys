@@ -23,6 +23,7 @@ import {
   SiteSymmetry,
   SymcrysError,
   SymOp,
+  Uvw,
   WyckoffDistance,
   WyckoffPosition,
 } from 'symcrys';
@@ -305,6 +306,26 @@ test('a point is refused where its kind, dimension or numbers are wrong', () => 
   );
   throwsError(() => PlanePointGroup.of('2').defaultSetting().siteSymmetry(new Hkl(1, 0), { tolerance: 0.1 }), TypeError);
   throwsError(() => s.siteSymmetry([0, 0], 0.1), TypeError);
+  // An option given that does not apply is refused, an option not given is none.
+  const p2 = PlanePointGroup.of('2').defaultSetting();
+  for (const options of [undefined, {}, { tolerance: undefined }]) {
+    assert.equal(p2.siteSymmetry(new Hkl(1, 0), options).multiplicity, 2);
+    assert.equal(p2.orbit(new Uvw(1, 0), options).length, 2);
+    assert.equal(s.siteSymmetry([Rational.ZERO, Rational.ZERO], options).multiplicity, 1);
+    assert.equal(s.orbit([Rational.ZERO, Rational.ZERO], options).length, 1);
+    assert.equal(s.wyckoffPosition([Rational.ZERO, Rational.ZERO], options).letter(), 'a');
+    assert.equal(s.wyckoffDistances([Rational.ZERO, Rational.ZERO], options).length, 5);
+  }
+  for (const f of [
+    () => p2.siteSymmetry(new Hkl(1, 0), { tolerance: 0.1 }),
+    () => p2.orbit(new Uvw(1, 0), { tolerance: 0.1 }),
+    () => s.orbit([Rational.ZERO, Rational.ZERO], { tolerance: 0.1 }),
+    () => s.wyckoffPosition([Rational.ZERO, Rational.ZERO], { tolerance: 0.1 }),
+    () => s.wyckoffDistances([Rational.ZERO, Rational.ZERO], { tolerance: 0.1 }),
+  ]) {
+    throwsError(f, TypeError);
+  }
+  throwsError(() => p2.orbit(new Uvw(1, 0), 'tight'), TypeError);
   throwsError(() => s.siteSymmetry([0, '0']), TypeError);
   throwsKind(() => s.siteSymmetry([Number.NaN, 0]), 'NotFinite', { operation: op });
   throwsKind(() => s.orbit([Infinity, 0]), 'NotFinite', { operation: 'Setting.orbit' });
@@ -323,6 +344,13 @@ test('an integer of a result beyond ±(2⁵³ − 1) is refused as an overflow',
   // The distance to the origin, the position o of 3, is the largest coordinate, which fits.
   assert.equal(String(PlanePointGroup.of('3').defaultSetting().wyckoffDistances([n, m])[1].distance), String(2 ** 53 - 1));
   const half = new Rational(2 ** 52 + 1, 2);
+  // A number beyond the range of numbers: an image x − y of 3, a distance in the metric of a
+  // basis of edges 10¹⁰ to a point 10³⁰⁰ along the b of a frieze, which has no translation there.
+  throwsKind(() => PlanePointGroup.of('3').defaultSetting().orbit([1e308, -1e308]), 'OutOfRange', { operation: 'Setting.orbit' });
+  const wide = new Lattice([[1e10, 0], [0, 1e10]]);
+  throwsKind(() => FriezeGroup.of('p211').defaultSetting().wyckoffDistances([0.1, 1e300], { basis: wide }), 'OutOfRange', {
+    operation: 'Setting.wyckoffDistances',
+  });
   // A frieze keeps y: the distance to a twofold point of p2mg is |y|, 2⁵² + 1/2.
   assert.equal(String(FriezeGroup.of('p2mg').defaultSetting().wyckoffDistances([Rational.ZERO, half])[2].distance), `${2 ** 52 + 1}/2`);
 });
@@ -382,6 +410,9 @@ test('a JSON form of a site symmetry of parts the crate never gives together is 
   // A translation under a point group; a point of another dimension than the operations.
   throwsError(read({ ...linear, translations: [[0, 0], [1, 0]] }), RangeError);
   throwsError(read({ ...affine, site: [0] }), RangeError);
+  // An integer beyond ±(2⁵³ − 1) is an overflow, a negative index out of range.
+  throwsKind(read({ ...affine, translations: [[2 ** 53, 0], [0, 0]] }), 'Overflow', { operation: 'SiteSymmetry.fromJSON' });
+  throwsError(read({ ...affine, operations: [0, -1] }), RangeError);
   // Coordinates that mix the kinds, or a type of a point.
   throwsError(read({ ...affine, site: [0, { numerator: 0, denominator: 1 }] }), TypeError);
   throwsError(read({ ...affine, siteType: 'Point' }), TypeError);
@@ -431,18 +462,26 @@ test('a Wyckoff position and a distance read back from their JSON forms, compare
 test('a JSON form of a position or a distance that the crate never gives is refused', () => {
   const p = JSON.parse(JSON.stringify(PlaneGroup.of('p2').defaultSetting().wyckoffPositions()[0]));
   const read = (json) => () => WyckoffPosition.fromJSON(json);
-  throwsError(read({ ...p, letter: 'ab' }), TypeError);
-  throwsError(read({ ...p, multiplicity: 0 }), TypeError);
+  throwsError(read({ ...p, letter: 'ab' }), RangeError);
+  throwsError(read({ ...p, multiplicity: 0 }), RangeError);
   throwsError(read({ ...p, coordinates: [] }), RangeError);
   throwsError(read({ ...p, coordinates: [p.coordinates[0], JSON.parse(JSON.stringify(Coordinates.parse('x')))] }), RangeError);
   throwsError(read({ ...p, siteSymmetryOperations: [1, 0] }), RangeError);
   throwsError(read({ ...p, siteSymmetryOperations: [] }), RangeError);
   throwsError(read({ ...p, coordinates: [{ linear: [[1, 0], [0, 1]], constant: [0, 0] }] }), TypeError);
   assert.throws(read({ ...p, coordinates: [{ linear: [[1, 0], [0, 1]], constant: [0, 0] }] }), /^TypeError: WyckoffPosition\.fromJSON: /);
+  throwsKind(read({ ...p, multiplicity: 2 ** 53 }), 'Overflow', { operation: 'WyckoffPosition.fromJSON' });
+  throwsKind(read({ ...p, siteSymmetryOperations: [0, 2 ** 53] }), 'Overflow', { operation: 'WyckoffPosition.fromJSON' });
+  throwsError(read({ ...p, siteSymmetryOperations: [-1] }), RangeError);
+  throwsError(read({ ...p, letter: 'xx' }), RangeError, "WyckoffPosition.fromJSON: letter is 'xx', of 2 characters: it is one");
+  throwsError(read({ ...p, letter: 1 }), TypeError, 'WyckoffPosition.fromJSON: letter must be a string, not number');
   const d = JSON.parse(JSON.stringify(PlaneGroup.of('pm').defaultSetting().wyckoffDistances([0.1, 0.3])[1]));
   const distance = (json) => () => WyckoffDistance.fromJSON(json);
-  throwsError(distance({ ...d, point: [0.5] }), TypeError);
+  throwsError(distance({ ...d, point: [0.5] }), RangeError);
+  throwsError(distance({ ...d, point: 0.5 }), TypeError);
   throwsError(distance({ ...d, distance: -0.1 }), RangeError);
+  throwsError(distance({ ...d, distance: Infinity }), RangeError);
+  throwsError(distance({ ...d, point: [Infinity, 0.3] }), RangeError);
   throwsError(distance({ ...d, distance: { numerator: 1, denominator: 2 } }), TypeError);
   throwsError(distance({ ...d, point: [{ numerator: 1, denominator: 2 }, { numerator: 3, denominator: 10 }], distance: { numerator: -1, denominator: 2 } }), RangeError);
 });

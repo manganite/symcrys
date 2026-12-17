@@ -13,7 +13,7 @@ import type {
   PositionParts,
   RationalParts,
 } from '../pkg/symcrys_wasm.js';
-import { instance, jsonObject, rationals } from './arguments.js';
+import { instance, jsonInteger, jsonObject, rationals } from './arguments.js';
 import { Coordinates } from './coordinates.js';
 import { call, within } from './errors.js';
 import { Uvw } from './indices.js';
@@ -339,7 +339,8 @@ export class DirectionElements {
    * space only.
    *
    * @throws TypeError where `json` is no object of the fields of their types; a `RangeError` for
-   * a rotation of a direction not of space.
+   * a rotation of a direction not of space or an order no rotation has; a {@link SymcrysError} of
+   * the kind `Overflow` for an order beyond ±(2⁵³ − 1).
    * @example
    * ```ts
    * import { DirectionElements } from 'symcrys';
@@ -370,19 +371,17 @@ export class DirectionElements {
       const order = (name: string, orders: readonly number[]): number | undefined => {
         const value = fields[name];
         if (value === undefined) return undefined;
-        if (!Number.isSafeInteger(value)) {
-          throw new TypeError(`${operation}: ${name} must be an integer, not ${describe(value)}`);
-        }
+        const n = jsonInteger(value, name, operation);
         if (direction.indices.length !== 3) {
           throw new RangeError(
             `${operation}: ${name} is given in space only, not of a direction of dimension ` +
               `${direction.indices.length}`,
           );
         }
-        if (!orders.includes(value as number)) {
-          throw new RangeError(`${operation}: ${name} is ${orders.join(', ')}, not ${value}`);
+        if (!orders.includes(n)) {
+          throw new RangeError(`${operation}: ${name} is ${orders.join(', ')}, not ${n}`);
         }
-        return value as number;
+        return n;
       };
       return elementsOf({
         direction: [...direction.indices],
@@ -587,8 +586,9 @@ export class SymmetryPosition {
    * Reads the JSON form that {@link SymmetryPosition.toJSON} writes, `{ position, symbol?,
    * directions }`, each direction as the JSON form of its `DirectionElements`.
    *
-   * @throws TypeError where `json` is no object of the fields of their types; the errors of
-   * {@link DirectionElements.fromJSON}.
+   * @throws TypeError where `json` is no object of the fields of their types; a `RangeError` for
+   * a position below 1; a {@link SymcrysError} of the kind `Overflow` for one beyond 2⁵³ − 1; the
+   * errors of {@link DirectionElements.fromJSON}.
    * @example
    * ```ts
    * import { CrystalClass, SymmetryPosition } from 'symcrys';
@@ -606,12 +606,8 @@ export class SymmetryPosition {
         '{ position, symbol?, directions }',
         operation,
       );
-      const { position, symbol, directions } = fields;
-      if (!Number.isSafeInteger(position) || (position as number) < 1) {
-        throw new TypeError(
-          `${operation}: position must be an integer from 1, not ${describe(position)}`,
-        );
-      }
+      const { symbol, directions } = fields;
+      const position = jsonInteger(fields['position'], 'position', operation, 1);
       if (symbol !== undefined && typeof symbol !== 'string') {
         throw new TypeError(`${operation}: symbol must be a string, not ${describe(symbol)}`);
       }

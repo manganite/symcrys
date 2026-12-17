@@ -165,7 +165,7 @@ test('the positions and elements compare field by field and read back from JSON'
   assert.equal(a.directions[0].equals(b.directions[0]), false);
   throwsError(() => DirectionElements.fromJSON({ direction: { indices: [1, 0] }, hasMirror: true, rotation: 2 }), RangeError);
   throwsError(() => DirectionElements.fromJSON({ direction: { indices: [1, 0, 0] }, hasMirror: 'yes' }), TypeError);
-  throwsError(() => SymmetryPosition.fromJSON({ position: 0, directions: [] }), TypeError);
+  throwsError(() => SymmetryPosition.fromJSON({ position: 0, directions: [] }), RangeError);
   throwsError(() => SymmetryPosition.fromJSON({ position: 1, directions: 'none' }), TypeError);
   throwsError(() => a.equals({}), TypeError);
 });
@@ -216,7 +216,7 @@ test('the orbit of a face is its form, the images in the order of the operations
   assert.equal(prism[0].equals(prism[1]), false);
   assert.equal(axis[0].equals(OrbitEntry.fromJSON({ image: { indices: [0, 0, 1] }, imageType: 'Hkl', operations: [0, 1, 6, 7] })), false);
   throwsError(() => OrbitEntry.fromJSON({ image: { indices: [1] }, imageType: 'Point', operations: [] }), TypeError);
-  throwsError(() => OrbitEntry.fromJSON({ image: { indices: [1] }, imageType: 'Uvw', operations: [-1] }), TypeError);
+  throwsError(() => OrbitEntry.fromJSON({ image: { indices: [1] }, imageType: 'Uvw', operations: [-1] }), RangeError);
 });
 
 test('the point group of the site symmetry of a face is identified', () => {
@@ -257,7 +257,7 @@ test('a site symmetry reads back from its JSON form and compares field by field'
   json.translations = [[0, 0, 0]];
   throwsKind(() => SiteSymmetry.fromJSON(json).pointGroup(), 'NotAGroup');
   throwsError(() => SiteSymmetry.fromJSON({ ...json, siteType: 'Point' }), TypeError);
-  throwsError(() => SiteSymmetry.fromJSON({ ...json, multiplicity: 0 }), TypeError);
+  throwsError(() => SiteSymmetry.fromJSON({ ...json, multiplicity: 0 }), RangeError);
   throwsError(() => SiteSymmetry.fromJSON({ ...json, isGeneral: 1 }), TypeError);
   throwsError(() => SiteSymmetry.fromJSON({ ...json, translations: [[0.5, 0, 0]] }), TypeError);
   throwsError(() => face.equals([]), TypeError);
@@ -309,8 +309,8 @@ test('a crystal form reads back from its JSON form and compares field by field',
   assert.equal(a.equals(b), false);
   const json = JSON.parse(JSON.stringify(a));
   throwsError(() => CrystalForm.fromJSON({ ...json, formType: 'Square' }), TypeError);
-  throwsError(() => CrystalForm.fromJSON({ ...json, letter: 'ab' }), TypeError);
-  throwsError(() => CrystalForm.fromJSON({ ...json, multiplicity: 0 }), TypeError);
+  throwsError(() => CrystalForm.fromJSON({ ...json, letter: 'ab' }), RangeError);
+  throwsError(() => CrystalForm.fromJSON({ ...json, multiplicity: 0 }), RangeError);
   throwsError(() => CrystalForm.fromJSON({ ...json, isBasic: 'yes' }), TypeError);
   throwsKind(() => CrystalForm.fromJSON({ ...json, millerIndices: { text: 'q', dimension: 3 } }), 'Parse');
   throwsError(() => a.equals(null), TypeError);

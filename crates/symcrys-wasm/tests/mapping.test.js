@@ -4,7 +4,8 @@
 // its declarations, every standard trait that a bound type lists has the counterpart of rule T,
 // and every item of the bindings only is in the package, or the line of each is in
 // `tests/missing.txt`, and only then; every signature that the cell of a bound row names is
-// declared or listed as a missing overload. Every enumeration that is bound has the members of the crate
+// declared or listed as a missing overload, and every receiver that the declarations type is one
+// that the cell names. Every enumeration that is bound has the members of the crate
 // (`crates/members.txt`), and every export of the package, and every public member of an exported
 // class or namespace, is a counterpart of a row or an item of the bindings only. The head of the
 // mapping says how a row is read: which rows a binding is to bind ("How to read it": the marks),
@@ -174,6 +175,27 @@ function signaturesOf(cell) {
     else if (c === ';' && depth === 0) count += 1;
   }
   return count;
+}
+
+/** The types of the receivers that a cell names, `this: T` (rule G, decision 3), without spaces,
+ * one per signature that types its receiver. */
+function receiversOf(cell) {
+  const text = cell.slice(1, -1);
+  const found = [];
+  for (let start = text.indexOf('this: '); start >= 0; start = text.indexOf('this: ', start + 1)) {
+    let depth = 0;
+    let end = start + 'this: '.length;
+    for (; end < text.length; end += 1) {
+      const c = text[end];
+      if ('([{<'.includes(c)) depth += 1;
+      else if (')]}'.includes(c) || (c === '>' && text[end - 1] !== '=')) {
+        if (depth === 0) break;
+        depth -= 1;
+      } else if (c === ',' && depth === 0) break;
+    }
+    found.push(text.slice(start + 'this: '.length, end).replaceAll(' ', ''));
+  }
+  return found;
 }
 
 /** The counterparts of the traits of rule T: of a class, members of the class or of its instances
@@ -393,6 +415,51 @@ class Package {
   /** The number of the signatures the declarations give the member or function that the cell of
    * the row names; `undefined` for a cell of no one member or function. */
   signatureCount(row) {
+    return this.signatures(row)?.length;
+  }
+
+  /** A type of a receiver a cell names, of the types the package declares: of each argument of
+   * its generic, the members of a union that the package does not declare yet left out
+   * (`Setting<CrystalClass|MagneticPointGroup>` before the magnetic point groups are bound); none
+   * where an argument keeps no member. */
+  bound(receiver) {
+    const m = /^(\w+)<(.*)>$/.exec(receiver);
+    if (m === null) return [receiver];
+    const split = (text, separator) => {
+      const parts = [];
+      let depth = 0;
+      let start = 0;
+      for (const [i, c] of [...text].entries()) {
+        if (c === '<') depth += 1;
+        else if (c === '>') depth -= 1;
+        else if (c === separator && depth === 0) {
+          parts.push(text.slice(start, i));
+          start = i + 1;
+        }
+      }
+      return [...parts, text.slice(start)];
+    };
+    const args = split(m[2], ',').map((arg) =>
+      split(arg, '|').filter((part) => this.symbols.has(/^\w+/.exec(part)?.[0] ?? '')).join('|'),
+    );
+    return args.some((arg) => arg === '') ? [] : [`${m[1]}<${args.join(',')}>`];
+  }
+
+  /** The types of the receivers of the signatures that the declarations give the member that the
+   * cell of the row names, without spaces, one per signature that types its receiver. */
+  receivers(row) {
+    return (this.signatures(row) ?? []).flatMap((signature) => {
+      const declaration = signature.getDeclaration();
+      const [first] = declaration?.parameters ?? [];
+      return first !== undefined && first.name.getText() === 'this' && first.type !== undefined
+        ? [first.type.getText().replace(/\s+/g, '')]
+        : [];
+    });
+  }
+
+  /** The signatures the declarations give the member or function that the cell of the row names;
+   * `undefined` for a cell of no one member or function. */
+  signatures(row) {
     const specs = readCell(row.cell);
     if (specs.length !== 1 || specs[0].kind !== 'member') return undefined;
     const [spec] = specs;
@@ -403,7 +470,7 @@ class Package {
       const owner = this.owner(row);
       if (owner.kind === 'package') {
         const symbol = this.symbols.get(spec.name);
-        return symbol === undefined ? undefined : checker.getTypeOfSymbol(symbol).getCallSignatures().length;
+        return symbol === undefined ? undefined : checker.getTypeOfSymbol(symbol).getCallSignatures();
       }
       ownerName = owner.name;
     }
@@ -415,7 +482,7 @@ class Package {
     if (isValue && !isClassSymbol(checker, symbol)) isStatic = true;
     const type = isValue && isStatic ? checker.getTypeOfSymbol(symbol) : checker.getDeclaredTypeOfSymbol(symbol);
     const property = checker.getPropertyOfType(type, spec.name);
-    return property === undefined ? undefined : checker.getTypeOfSymbol(property).getCallSignatures().length;
+    return property === undefined ? undefined : checker.getTypeOfSymbol(property).getCallSignatures();
   }
 
   /** Whether the exported class is an error class, a subclass of `Error`. */
@@ -550,6 +617,14 @@ test('every counterpart is bound or listed as missing', async () => {
       const named = signaturesOf(row.cell);
       const declared = named > 1 ? pkg.signatureCount(row) : undefined;
       if (declared !== undefined) overloaded.set(row.rust, { named, declared });
+      // Each receiver the package types is one the cell names, so that a receiver of a union of
+      // families does not take the calls of a family that has an overload of its own.
+      const receivers = receiversOf(row.cell).flatMap((r) => pkg.bound(r));
+      for (const receiver of pkg.receivers(row)) {
+        if (!receivers.includes(receiver)) {
+          errors.push(`\`${row.rust}\`: the package types a receiver ${receiver}, which the cell does not name: ${receivers.join(', ') || 'none'}`);
+        }
+      }
       if (row.traits.length === 0) continue;
       const [spec] = readCell(row.cell);
       if (!['value', 'type'].includes(spec.kind)) {

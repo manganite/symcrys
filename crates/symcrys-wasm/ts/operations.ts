@@ -417,7 +417,10 @@ export class SymOp<
    */
   describe(this: AffineOp): AffineOperationDescription {
     if (this.#translation === undefined || this.#timeReversal !== undefined) {
-      throw new TypeError('SymOp.describe: is asked of an affine operation without time reversal');
+      const which = this.#translation === undefined ? 'is a point operation' : 'has a time reversal';
+      throw new TypeError(
+        `SymOp.describe: is asked of an affine operation without time reversal; this one ${which}`,
+      );
     }
     return affineDescriptionOf(call(() => native.sym_op_describe(this.#parts())));
   }

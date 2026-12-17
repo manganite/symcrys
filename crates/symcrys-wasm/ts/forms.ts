@@ -3,7 +3,7 @@
 // as its own type compares (decision 22).
 
 import type { FormParts3 } from '../pkg/symcrys_wasm.js';
-import { instance, jsonObject } from './arguments.js';
+import { instance, jsonInteger, jsonLetter, jsonObject } from './arguments.js';
 import { within } from './errors.js';
 import { SymbolicIndices } from './indices.js';
 import * as members from './members.js';
@@ -90,7 +90,9 @@ export class CrystalForm<F> {
    * of `SymbolicIndices`, whose dimension tells the type of the kind.
    *
    * @throws TypeError where `json` is no object of the fields of their types, or the kind is none
-   * of the dimension of the indices; the errors of {@link SymbolicIndices.fromJSON}.
+   * of the dimension of the indices; a `RangeError` for a letter of more than one character or a
+   * multiplicity below 1; a {@link SymcrysError} of the kind `Overflow` for a multiplicity beyond
+   * 2⁵³ − 1; the errors of {@link SymbolicIndices.fromJSON}.
    * @example
    * ```ts
    * import { CrystalForm, PlanePointGroup } from 'symcrys';
@@ -108,13 +110,9 @@ export class CrystalForm<F> {
         '{ letter, multiplicity, siteSymmetrySymbol, isBasic, formType, millerIndices }',
         operation,
       );
-      const { letter, multiplicity, siteSymmetrySymbol, isBasic, formType } = fields;
-      if (typeof letter !== 'string' || [...letter].length !== 1) {
-        throw new TypeError(`${operation}: letter must be a string of one character, not ${describe(letter)}`);
-      }
-      if (!Number.isSafeInteger(multiplicity) || (multiplicity as number) < 1) {
-        throw new TypeError(`${operation}: multiplicity must be a positive integer, not ${describe(multiplicity)}`);
-      }
+      const { siteSymmetrySymbol, isBasic, formType } = fields;
+      const letter = jsonLetter(fields['letter'], 'letter', operation);
+      const multiplicity = jsonInteger(fields['multiplicity'], 'multiplicity', operation, 1);
       if (typeof siteSymmetrySymbol !== 'string') {
         throw new TypeError(`${operation}: siteSymmetrySymbol must be a string, not ${describe(siteSymmetrySymbol)}`);
       }

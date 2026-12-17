@@ -124,7 +124,16 @@ test('a box that cannot be counted or is upside down is refused', () => {
     assert.ok(Number.isSafeInteger(e.data.count) && e.data.count > e.data.bound);
     return true;
   });
-  throwsError(() => s.symmetryElementsIn([0, 0], [1, 1]), TypeError);
+  throwsError(() => s.symmetryElementsIn([0, 0], [1, 1]), TypeError, 'Setting.symmetryElementsIn: entry 0 of lower must be a Rational, not number');
+  throwsError(
+    () => PlanePointGroup.of('2').defaultSetting().symmetryElementsIn([zero, zero], [one, one]),
+    TypeError,
+    'Setting.symmetryElementsIn: is asked of the settings of a group with translations; this is a setting of a PlanePointGroup',
+  );
+  // A box at 2⁵³ − 2: the twofold points at x = 2⁵³ − 3/2 have a numerator beyond 2⁵³ − 1.
+  const far = [Rational.integer(2 ** 53 - 2), Rational.integer(2 ** 53 - 1)];
+  throwsKind(() => s.symmetryElementsIn([far[0], zero], [far[1], one]), 'Overflow', { operation: 'Setting.symmetryElementsIn' });
+  throwsKind(() => LineGroup.of('pm').defaultSetting().symmetryElementsIn([far[0]], [far[1]]), 'Overflow');
   throwsError(() => s.symmetryElementsIn([zero], [one]), RangeError);
   throwsError(() => s.symmetryElementsIn('0,0', [one, one]), TypeError);
 });
@@ -173,7 +182,8 @@ test('a JSON form of an element that the crate never gives is refused', () => {
   const json = (e) => JSON.parse(JSON.stringify(e));
   const read = (value) => () => SymmetryElement.fromJSON(value);
   const r = (n, d = 1) => ({ numerator: n, denominator: d });
-  throwsError(read({ ...json(mirror), n: 3 }), RangeError);
+  throwsError(read({ ...json(mirror), n: -1 }), RangeError);
+  throwsKind(read({ ...json(mirror), n: 2 ** 53 }), 'Overflow');
   throwsError(read({ ...json(mirror), intrinsicTranslation: [r(0), r(1, 2)] }), RangeError);
   throwsError(read({ ...json(glide), intrinsicTranslation: undefined }), RangeError);
   throwsError(read({ ...json(mirror), inversionPoint: [r(0), r(0)] }), RangeError);
@@ -290,4 +300,29 @@ test('a JSON form of an asymmetric unit that the crate never gives is refused', 
 test('no element or asymmetric unit is made by a caller', () => {
   throwsError(() => new SymmetryElement(), TypeError);
   throwsError(() => new AsymmetricUnit(), TypeError);
+});
+
+test('an integer of the JSON form of a unit or an element beyond ±(2⁵³ − 1) is an overflow', () => {
+  const big = 2 ** 53;
+  const unit = JSON.parse(JSON.stringify(PlaneGroup.of('p4mm').defaultSetting().asymmetricUnit()));
+  const strip = JSON.parse(JSON.stringify(FriezeGroup.of('p2mm').defaultSetting().asymmetricUnit()));
+  const changes = [
+    [unit, { inequalities: [{ coefficients: [-1, 0], bound: big }, ...unit.inequalities.slice(1)] }],
+    [unit, { inequalities: [{ coefficients: [-big, 0], bound: 0 }, ...unit.inequalities.slice(1)] }],
+    [unit, { facets: [{ inequality: big, vertices: [0, 2] }, ...unit.facets.slice(1)] }],
+    [unit, { facets: [{ inequality: 0, vertices: [0, big] }, ...unit.facets.slice(1)] }],
+    [unit, { edges: [big, 3, 0] }],
+    [strip, { directions: [[0, big]] }],
+  ];
+  for (const [json, change] of changes) {
+    assert.throws(() => AsymmetricUnit.fromJSON({ ...json, ...change }), (e) => {
+      assert.ok(e instanceof SymcrysError && e.kind === 'Overflow', `${JSON.stringify(change)}: ${e}`);
+      assert.equal(e.data.operation, 'AsymmetricUnit.fromJSON');
+      return true;
+    });
+  }
+  throwsError(() => AsymmetricUnit.fromJSON({ ...unit, edges: [-1, 3, 0] }), RangeError);
+  const element = JSON.parse(JSON.stringify(PlaneGroup.of('p4').defaultSetting().symmetryElements()[0]));
+  throwsKind(() => SymmetryElement.fromJSON({ ...element, n: big }), 'Overflow', { operation: 'SymmetryElement.fromJSON' });
+  throwsError(() => SymmetryElement.fromJSON({ ...element, n: 4.5 }), TypeError);
 });
