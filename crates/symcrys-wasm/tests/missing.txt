@@ -76,9 +76,6 @@ CellRestrictions::equal
 CellRestrictions::fixed_angles
 CellRestrictions::non_acute
 CellRestrictions::parameters
-ConventionalDefect
-ConventionalDefect::LinearParts
-ConventionalDefect::Translation
 CoordinateChange
 CoordinateChange::direction
 CoordinateChange::face
@@ -112,46 +109,12 @@ DirectionElements::has_mirror
 DirectionElements::rotation
 DirectionElements::rotoinversion
 EPSILON
-Error
-Error::Ambiguous
-Error::DivisionByZero
-Error::ElementsExceeded
-Error::FormUnresolved
-Error::InvalidInput
-Error::InvalidTolerance
-Error::MetricNotKept
-Error::NoGroupWithin
-Error::NotAGroup
-Error::NotChangeOfBasis
-Error::NotClosed
-Error::NotConventional
-Error::NotCrystallographic
-Error::NotFinite
-Error::NotIndexSymmetric
-Error::NotInteger
-Error::NotOrthogonal
-Error::NotRational
-Error::NotUnimodular
-Error::NotWrittenFraction
-Error::OrderExceeded
-Error::OutOfRange
-Error::Overflow
-Error::Parse
-Error::RotationOrder
-Error::Singular
-Error::ToleranceBelowDeviation
-Error::UnknownSetting
-Error::ZeroVector
 Facet
 Facet::inequality
 Facet::vertices
 FamilyGroupMap
 FamilyGroupMap::correspondence
 FamilyGroupMap::setting
-GroupDefect
-GroupDefect::Duplicate
-GroupDefect::MissingIdentity
-GroupDefect::ProductMissing
 Hkil
 Hkil::indices
 Hkil::new
@@ -226,19 +189,6 @@ PointGroupMap::operations
 PointGroupMap::orbit
 PointGroupMap::site_symmetry
 PointOp
-Rational
-Rational::ONE
-Rational::ZERO
-Rational::ceil
-Rational::denom
-Rational::floor
-Rational::from_f64
-Rational::integer
-Rational::is_integer
-Rational::is_zero
-Rational::new
-Rational::numer
-Rational::to_f64
 ReciprocalVector
 Sense
 Setting
@@ -339,11 +289,6 @@ TensorSpec::kind
 TensorSpec::new
 TensorSpec::rank
 TimeParity
-ToleranceDefect
-ToleranceDefect::FarFrom
-ToleranceDefect::NearCopies
-ToleranceDefect::Residual
-ToleranceDefect::Unsettled
 ToleranceKind
 ToleranceKind::BOUND
 Uvtw
@@ -487,15 +432,8 @@ frieze_groups::FriezeGroup::setting_with
 frieze_groups::FriezeGroup::settings
 impl From<TensorSpec> for MagneticTensorSpec
 impl From<crystal_classes::CrystalClass> for magnetic_point_groups::MagneticPointGroup
-impl From<i16> for Rational
-impl From<i32> for Rational
-impl From<i8> for Rational
 impl From<magnetic_point_groups::BlackWhitePointGroup> for magnetic_point_groups::MagneticPointGroup
-impl From<u16> for Rational
-impl From<u32> for Rational
-impl From<u8> for Rational
 impl TryFrom<crystal_classes::CellParameters> for Lattice
-impl TryFrom<i64> for Rational
 impl TryFrom<plane_point_groups::PlaneCellParameters> for Lattice
 impl TryFrom<u8> for crystal_classes::CellChoice
 line_groups::LineGroup

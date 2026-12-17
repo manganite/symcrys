@@ -4,6 +4,9 @@
 
 import * as native from '../pkg/symcrys_wasm.js';
 
+export { ConventionalDefect, GroupDefect, SymcrysError, ToleranceDefect } from './errors.js';
+export { Rational } from './rational.js';
+
 /**
  * The version of the package, which is that of the crate `symcrys`.
  *

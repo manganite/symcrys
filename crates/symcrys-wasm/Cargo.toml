@@ -11,13 +11,21 @@ publish = false
 
 [lib]
 crate-type = ["cdylib"]
-# Tested in its language, through the package (`tests/`; GUIDE.md §5, "Bindings").
-test = false
+# Tested in its language, through the package (`tests/`; GUIDE.md §5, "Bindings"); the
+# conversions that need no JavaScript also by unit tests on the host (`src/conversion.rs`).
 doctest = false
 
 [dependencies]
+# Without its feature `serde`: the binding converts into types of its own (GUIDE.md §5, "Bindings").
+symcrys = { path = "../.." }
+# The plain data of the boundary (the refusals, the parts of a rational), on those types.
+serde = { version = "1", features = ["derive"] }
+serde-wasm-bindgen = "0.6.5"
 # Exact: the build installs the `wasm-bindgen-cli` of the version that `Cargo.lock` holds.
 wasm-bindgen = "=0.2.130"
+
+[dev-dependencies]
+serde_json.workspace = true
 
 [lints]
 workspace = true

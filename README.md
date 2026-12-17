@@ -50,7 +50,8 @@ cargo test --test api_mapping_audit -- --ignored  # mapping: the public API, rea
                                            #   rustdoc, against crates/MAPPING.md
 cargo +<rust-version> test --workspace --all-features --locked       # msrv
 cargo +<rust-version> check -p symcrys-py -p symcrys-wasm --all-features --locked
-                                           #   and the bindings, which have no Rust tests
+                                           #   and the bindings, tested in their languages
+                                           #   (symcrys-wasm's conversions by the line above)
 cargo bench                                # timings of the heavy calls (benches/), each case in
                                            #   a fresh process; not a gate
 ```
@@ -73,11 +74,13 @@ of the version that `Cargo.lock` holds for `wasm-bindgen`
 cd crates/symcrys-wasm
 npm ci                                     # the tools (TypeScript, the types of Node)
 cargo clippy -p symcrys-wasm --target wasm32-unknown-unknown --all-targets --locked -- -D warnings
-npm run build                              # the module and its glue in pkg/, then the layer in
-                                           #   TypeScript (ts/) compiled by tsc into dist/
-npm test                                   # node --test: the declarations against the exports,
-                                           #   the examples of the docs, the package against
-                                           #   crates/MAPPING.md
+npm run build                              # the module (profile `wasm`) and its glue in pkg/,
+                                           #   then the layer in TypeScript (ts/) compiled by
+                                           #   tsc into dist/
+npm test                                   # node --test: the API, the declarations against the
+                                           #   exports, the examples of the docs, the package
+                                           #   against crates/MAPPING.md, the size of the module
+                                           #   against its budget
 npm run typecheck                          # tsc on a caller of the declarations
 npm run test:package                       # tsc and node --test on the packed tarball, installed
 ```

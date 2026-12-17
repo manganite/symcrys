@@ -184,6 +184,17 @@ const NAMESPACE_TRAITS = {
   Error: [],
 };
 
+/** Whether an exported symbol is a class: declared as one, or a constructor whose value merges
+ * with the type of its instances, a union told apart by `kind` (the error class of rule X). */
+function isClassSymbol(checker, symbol) {
+  if ((symbol.flags & ts.SymbolFlags.Class) !== 0) return true;
+  return (
+    (symbol.flags & ts.SymbolFlags.Variable) !== 0 &&
+    (symbol.flags & ts.SymbolFlags.TypeAlias) !== 0 &&
+    checker.getTypeOfSymbol(symbol).getConstructSignatures().length > 0
+  );
+}
+
 /** The declarations of the package: its exported symbols, the checker of their types, and the
  * directory of the files the package declares its API in. */
 async function declarations() {
@@ -243,7 +254,7 @@ class Package {
   /** Whether `name` is an exported class. */
   isClass(name) {
     const symbol = this.symbols.get(name);
-    return this.hasValue(name) && (symbol.flags & ts.SymbolFlags.Class) !== 0;
+    return this.hasValue(name) && isClassSymbol(this.checker, symbol);
   }
 
   /** The declared type of an exported type, class or interface. */
@@ -289,7 +300,7 @@ class Package {
     if (symbol === undefined) return false;
     const isValue = (symbol.flags & ts.SymbolFlags.Value) !== 0;
     if (isValue && !(owner in this.exports)) return false;
-    if (isValue && (symbol.flags & ts.SymbolFlags.Class) === 0) {
+    if (isValue && !isClassSymbol(checker, symbol)) {
       // A namespace: a property of the object, a function or constant of the namespace.
       return name in this.exports[owner] && this.isDeclared(checker.getPropertyOfType(checker.getTypeOfSymbol(symbol), name));
     }
@@ -442,7 +453,7 @@ class Package {
       if (!ownStatic.has(key) && !staticHidden.has(key)) found.add(`.${key}`);
     }
     declared(staticType, '.', OWN_OF_A_FUNCTION);
-    if (typeof value === 'function' && (symbol.flags & ts.SymbolFlags.Class) !== 0) {
+    if (typeof value === 'function' && isClassSymbol(checker, symbol)) {
       // An error class sets the members of `Error` (its `name` above all) as the language has them.
       const own = this.isErrorClass(name) ? new Set([...OWN_OF_A_PROTOTYPE, ...OWN_OF_AN_ERROR]) : OWN_OF_A_PROTOTYPE;
       const instanceType = checker.getDeclaredTypeOfSymbol(symbol);

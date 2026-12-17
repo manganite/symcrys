@@ -203,7 +203,8 @@ The rules are in `GUIDE.md`; here the commands and the places in the code.
   installed from its tarball (there also on the oldest Node that `engines` names), its layer in
   TypeScript compiled by `tsc` under `strict` against the declarations that wasm-bindgen
   generates, its declarations checked with a caller of them, compared with the exports of the
-  module and their examples run, and both against `crates/MAPPING.md`; job `python`: the wheel
+  module and their examples run, both against `crates/MAPPING.md`, and the module against its
+  budget of size; job `python`: the wheel
   built and installed into Python 3.10 and the latest Python, each checked by `pytest` (the
   package against `crates/MAPPING.md` and the examples of its documentation included),
   `mypy --strict` and `stubtest`. A report names all ten with their result, a skipped one as

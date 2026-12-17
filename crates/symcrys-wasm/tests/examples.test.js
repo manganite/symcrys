@@ -41,6 +41,17 @@ async function examples() {
   return found;
 }
 
+/** Whether an exported symbol is a class: declared as one, or a constructor whose value merges
+ * with the type of its instances, a union told apart by `kind` (the error class of rule X). */
+function isClassSymbol(checker, symbol) {
+  if ((symbol.flags & ts.SymbolFlags.Class) !== 0) return true;
+  return (
+    (symbol.flags & ts.SymbolFlags.Variable) !== 0 &&
+    (symbol.flags & ts.SymbolFlags.TypeAlias) !== 0 &&
+    checker.getTypeOfSymbol(symbol).getConstructSignatures().length > 0
+  );
+}
+
 /** Whether a symbol is declared in the declarations of the package. */
 function isDeclared(symbol) {
   const directory = fileURLToPath(declarations).replaceAll('\\', '/');
@@ -72,10 +83,11 @@ test('every exported item and member has an example', () => {
     const symbol = exported.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(exported) : exported;
     const name = exported.getName();
     if (!hasExample(symbol)) undocumented.push(name);
-    if ((symbol.flags & (ts.SymbolFlags.Class | ts.SymbolFlags.NamespaceModule | ts.SymbolFlags.ValueModule)) === 0) continue;
+    const isClass = isClassSymbol(checker, symbol);
+    if (!isClass && (symbol.flags & (ts.SymbolFlags.NamespaceModule | ts.SymbolFlags.ValueModule)) === 0) continue;
     const members = [
       ...checker.getPropertiesOfType(checker.getTypeOfSymbol(symbol)).map((p) => [`${name}.${p.getName()}`, p]),
-      ...((symbol.flags & ts.SymbolFlags.Class) !== 0
+      ...(isClass
         ? checker.getPropertiesOfType(checker.getDeclaredTypeOfSymbol(symbol)).map((p) => [`${name}#${p.getName()}`, p])
         : []),
     ];

@@ -2,6 +2,7 @@
 // packed tarball installed into an empty project (`scripts/test-package.sh`).
 
 import assert from 'node:assert/strict';
+import { stat } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
 import * as symcrys from 'symcrys';
@@ -22,4 +23,14 @@ test('bundlers keep the initialisation of the module', () => {
   // The web entry initialises the module as a side effect of its import; a bundler told that the
   // package, or that entry, has none would drop it.
   assert.ok([undefined, true].includes(manifest.sideEffects), 'no `sideEffects` in package.json');
+});
+
+test('the module stays within its budget of size', async () => {
+  // `crates/MAPPING.md`, decision 18: the module with the whole API of the crate reachable measures
+  // 1.70 MB in the profile `wasm`, and the budget of 2 MiB leaves room for the conversions of the
+  // boundary of the whole API. It changes with that decision only.
+  const budget = 2 * 1024 * 1024;
+  const module = new URL('pkg/symcrys_wasm_bg.wasm', import.meta.resolve('symcrys/package.json'));
+  const { size } = await stat(module);
+  assert.ok(size <= budget, `the module has ${size} bytes, beyond its budget of ${budget}`);
 });

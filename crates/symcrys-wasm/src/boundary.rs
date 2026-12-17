@@ -1,0 +1,233 @@
+//! The boundary of the native module: the checks of the numbers and texts a caller passes, the
+//! conversion of results into numbers of JavaScript, and the refusals, which the layer in
+//! TypeScript throws as the errors of the language (`crates/MAPPING.md`, rules N and X; the
+//! conversions that need no JavaScript are in [`crate::conversion`]).
+//!
+//! Every function of the native module is called by one function of the layer in TypeScript and
+//! names it, as its caller called it (`Rational.parse`; the class for a constructor), in the
+//! errors that leave it.
+
+use std::borrow::Cow;
+
+use serde::Serialize;
+use symcrys::{Error, Rational};
+use wasm_bindgen::JsValue;
+use wasm_bindgen::prelude::wasm_bindgen;
+
+use crate::conversion::{
+    Data, LARGEST_SAFE_INTEGER, Parts, exact, fields, js_number, named, variant,
+};
+
+#[wasm_bindgen(typescript_custom_section)]
+const REFUSAL: &str = r#"
+/** A refusal of the native module, which the layer in TypeScript throws as an error of the
+ * language: a `TypeError`, a `RangeError` or a `SymcrysError` of the kind and data given. */
+export type Refusal =
+  | { error: 'TypeError'; message: string }
+  | { error: 'RangeError'; message: string }
+  | { error: 'SymcrysError'; kind: string; data: Record<string, unknown>; message: string };
+"#;
+
+/// What the integers of JavaScript are, in the texts of the overflows of the boundary.
+const SAFE_INTEGERS: &str =
+    "beyond ±(2⁵³ − 1) = ±9007199254740991, the integers that a number of JavaScript holds exactly";
+
+/// A value refused at the boundary or by the crate.
+pub(crate) enum Refusal {
+    /// A value of the wrong type: a `TypeError`, with the text of the binding.
+    Type(String),
+    /// A value of the wrong shape, length, dimension or range: a `RangeError`, with the text of
+    /// the binding.
+    Range(String),
+    /// A value the crate refuses: a `SymcrysError` of the variant, with the operation named as
+    /// the caller called it and the crate's text.
+    Crate(Error, &'static str),
+    /// An integer beyond ±(2⁵³ − 1) in the input, a result or an error of `operation`: a
+    /// `SymcrysError` of the kind `Overflow`, as the crate's variant, with the text of the binding.
+    Overflow {
+        /// The operation, as the caller called it.
+        operation: &'static str,
+        /// The text of the binding.
+        message: String,
+    },
+}
+
+impl Refusal {
+    /// The refusal of an error of the crate in `operation`, for `map_err`.
+    pub(crate) fn of(operation: &'static str) -> impl FnOnce(Error) -> Self {
+        move |error| Self::Crate(error, operation)
+    }
+
+    /// An integer of a result of `operation` beyond ±(2⁵³ − 1).
+    fn result_overflow(operation: &'static str) -> Self {
+        Self::Overflow {
+            operation,
+            message: format!(
+                "{operation}: an integer of the result lies {SAFE_INTEGERS}, and is not rounded: \
+                 pass input whose result lies within them"
+            ),
+        }
+    }
+}
+
+impl From<Refusal> for JsValue {
+    fn from(refusal: Refusal) -> Self {
+        let thrown = match refusal {
+            Refusal::Type(message) => Thrown::TypeError { message },
+            Refusal::Range(message) => Thrown::RangeError { message },
+            Refusal::Crate(error, operation) => thrown(error, operation),
+            Refusal::Overflow { operation, message } => Thrown::SymcrysError {
+                kind: "Overflow".into(),
+                data: Data::Operation { operation },
+                message,
+            },
+        };
+        to_js(&thrown)
+    }
+}
+
+/// A value of the boundary as plain data of JavaScript: objects, arrays, numbers and strings.
+pub(crate) fn to_js<T: Serialize>(value: &T) -> JsValue {
+    // The types of the boundary hold numbers that a `number` holds (`f64`), strings, booleans,
+    // options and lists, which serialise without failure; the error of the serialiser, which
+    // would name the value it cannot write, is thrown as it is otherwise.
+    serde_wasm_bindgen::to_value(value).unwrap_or_else(Into::into)
+}
+
+/// A refusal as the layer in TypeScript reads it (`Refusal` of the declarations above).
+// The variants are named after the error classes of JavaScript they become.
+#[allow(clippy::enum_variant_names)]
+#[derive(Serialize)]
+#[serde(tag = "error")]
+enum Thrown {
+    TypeError {
+        message: String,
+    },
+    RangeError {
+        message: String,
+    },
+    SymcrysError {
+        kind: Cow<'static, str>,
+        data: Data,
+        message: String,
+    },
+}
+
+/// The error of the crate as the caller in TypeScript reads it: its variant, its fields and the
+/// crate's text, with the operation named as the caller called it. An error whose fields hold an
+/// integer beyond ±(2⁵³ − 1) is refused as an overflow of the operation (rule N), whose text
+/// quotes the crate's.
+fn thrown(error: Error, operation: &'static str) -> Thrown {
+    let error = named(error, operation);
+    match fields(&error) {
+        Ok(Some((kind, data))) => Thrown::SymcrysError {
+            kind: kind.into(),
+            data,
+            message: error.to_string(),
+        },
+        Ok(None) => Thrown::SymcrysError {
+            kind: variant(&error).into(),
+            data: Data::None {},
+            message: error.to_string(),
+        },
+        Err(_) => Thrown::SymcrysError {
+            kind: "Overflow".into(),
+            data: Data::Operation { operation },
+            message: format!(
+                "{operation}: the crate refuses the input as {} (\"{error}\"), and an integer of \
+                 that error lies {SAFE_INTEGERS}",
+                variant(&error)
+            ),
+        },
+    }
+}
+
+/// The parts of a rational result of `operation` (rule N).
+pub(crate) fn parts(r: Rational, operation: &'static str) -> Result<Parts, Refusal> {
+    Parts::of(r).map_err(|_| Refusal::result_overflow(operation))
+}
+
+/// An integer result of `operation` as a `number` (rule N).
+pub(crate) fn integer_result(n: i64, operation: &'static str) -> Result<f64, Refusal> {
+    exact(n).map_err(|_| Refusal::result_overflow(operation))
+}
+
+/// A number the caller passes as the argument `name` of `operation`.
+pub(crate) fn number(value: &JsValue, name: &str, operation: &str) -> Result<f64, Refusal> {
+    value.as_f64().ok_or_else(|| {
+        Refusal::Type(format!(
+            "{operation}: {name} must be a number, not {}",
+            type_of(value)
+        ))
+    })
+}
+
+/// A text the caller passes as the argument `name` of `operation`.
+pub(crate) fn text(value: &JsValue, name: &str, operation: &str) -> Result<String, Refusal> {
+    value.as_string().ok_or_else(|| {
+        Refusal::Type(format!(
+            "{operation}: {name} must be a string, not {}",
+            type_of(value)
+        ))
+    })
+}
+
+/// An integer the caller passes as the argument `name` of `operation`: a `TypeError` where it is
+/// no number or no integer (`NaN` and the infinities included), an overflow beyond ±(2⁵³ − 1),
+/// where a `number` no longer holds every integer (rule N).
+pub(crate) fn integer(
+    value: &JsValue,
+    name: &str,
+    operation: &'static str,
+) -> Result<i64, Refusal> {
+    integer_of(number(value, name, operation)?, name, operation)
+}
+
+/// The integer `x`, the argument `name` of `operation`, as [`integer`] reads it.
+fn integer_of(x: f64, name: &str, operation: &'static str) -> Result<i64, Refusal> {
+    if !x.is_finite() || x.fract() != 0.0 {
+        return Err(Refusal::Type(format!(
+            "{operation}: {name} must be an integer, not {}",
+            js_number(x)
+        )));
+    }
+    // 2⁵³ − 1 is exact in an `f64`.
+    #[allow(clippy::cast_precision_loss)]
+    let largest = LARGEST_SAFE_INTEGER as f64;
+    if x.abs() > largest {
+        return Err(Refusal::Overflow {
+            operation,
+            message: format!(
+                "{operation}: {name} is {}, {SAFE_INTEGERS}: pass an integer within them",
+                js_number(x)
+            ),
+        });
+    }
+    // Exact: an integer of magnitude at most 2⁵³ − 1.
+    #[allow(clippy::cast_possible_truncation)]
+    Ok(x as i64)
+}
+
+/// A count or an index the caller passes as the argument `name` of `operation`: an integer as
+/// [`integer`] reads it, and a `RangeError` where it is negative or beyond the counts of the
+/// crate (`usize`).
+pub(crate) fn index_of(x: f64, name: &str, operation: &'static str) -> Result<usize, Refusal> {
+    let n = integer_of(x, name, operation)?;
+    usize::try_from(n).map_err(|_| {
+        Refusal::Range(format!(
+            "{operation}: {name} must be an integer from 0 to {}, not {n}",
+            usize::MAX
+        ))
+    })
+}
+
+/// The type of a value as JavaScript's `typeof` names it, `null` for `null`.
+fn type_of(value: &JsValue) -> String {
+    if value.is_null() {
+        return "null".to_owned();
+    }
+    value
+        .js_typeof()
+        .as_string()
+        .unwrap_or_else(|| "a value of no type of JavaScript".to_owned())
+}
