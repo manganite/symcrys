@@ -136,7 +136,7 @@ function readCell(cell) {
   const text = cell.slice(1, -1);
   let m;
   if (text === 'symcrys') return [{ kind: 'package' }];
-  if ((m = /^namespace (\w+)$/.exec(text))) return [{ kind: 'value', name: m[1] }];
+  if ((m = /^(?:namespace|const) (\w+)$/.exec(text))) return [{ kind: 'value', name: m[1] }];
   if ((m = /^class (\w+)\b/.exec(text))) return [{ kind: 'value', name: m[1] }];
   if ((m = /^(?:interface|type) (\w+)\b/.exec(text))) return [{ kind: 'type', name: m[1] }];
   if ((m = /^new (\w+)\(/.exec(text))) return [{ kind: 'value', name: m[1] }];
