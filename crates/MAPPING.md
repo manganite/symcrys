@@ -202,8 +202,9 @@ to them.
   and holds equal to the crate, and comes with the first key or enumeration a binding binds (in
   TypeScript `crates/symcrys-wasm/scripts/members.mjs`, which the build runs to write the frozen
   arrays of the names and of the values of the members, `ts/members.ts`, that the singletons of
-  the keys and `ALL` are made of, and the unions, written out where the modules of the layer
-  declare them, decision 24); the coverage test holds the members of every bound key and
+  the keys and `ALL` are made of, and to check the unions, written out where the modules of the
+  layer declare them (decision 24), which it writes when run alone; a union that is stale or of
+  another form fails the build); the coverage test holds the members of every bound key and
   enumeration to the same file. A member whose name begins with `_` (`_4Mm`) is one
   that Python reads as private and `stubtest` skips: its name in Python is that of the variant
   until the plan of the bindings decides a scheme of Python's own, before the Python package binds
@@ -1244,10 +1245,11 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
     without, and of a struct of fields only with a `Default` (`MonoclinicCell`), is a frozen
     constant object of its functions and constants, typed by an object type written out in its
     declaration (decision 24) that documents each, so that `default`, a reserved word, is one of
-    them (`CellChoice.default()`), which a `namespace` of TypeScript cannot declare. A name that is no member of the union, where a
-    member is asked, is a `TypeError`. In Python no method of the crate shadows the
-    enum's own `name` and `value`: the text of a `RhombohedralSetting` is its `Display`, the
-    number of a `TensorRank` is `number`, and that of a `VoigtFactor` is `factor`.
+    them (`CellChoice.default()`), which a `namespace` of TypeScript cannot declare. A name that
+    is no member of the union, where a member is asked, is a `TypeError`. In Python no method of
+    the crate shadows the enum's own `name` and `value`: the text of a `RhombohedralSetting` is
+    its `Display`, the number of a `TensorRank` is `number`, and that of a `VoigtFactor` is
+    `factor`.
 13. **The bounds of the kinds of tolerance** (`ToleranceKind::BOUND`) are constants
     `<KIND>_TOLERANCE_BOUND`: module-level constants of `symcrys.tolerances` in Python, constants
     of the namespace `tolerances` in TypeScript. In TypeScript the entry of the package reads the
@@ -1264,11 +1266,11 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
     of `InvalidTolerance` is a union of the crate's texts of the kinds. The declarations give the
     name `SymcrysError` a type and a value: the type is the union of one interface per kind, each
     a `RangeError` with its readonly `kind` and `data` (`SymcrysErrorOf<K>`, of the kinds
-    `SymcrysErrorKind` and the data `SymcrysErrorData`, exported by decision 24); the value is the class of the errors,
-    declared as an abstract constructor, so that `instanceof SymcrysError` narrows a caught value
-    to the union and a caller makes no error of its own. The coverage test reads the pair as a
-    class. `data` is frozen; a field that holds a class of the package holds its instance (the
-    `Rational` of `NotInteger`).
+    `SymcrysErrorKind` and the data `SymcrysErrorData`, exported by decision 24); the value is the
+    class of the errors, declared as an abstract constructor, so that `instanceof SymcrysError`
+    narrows a caught value to the union and a caller makes no error of its own. The coverage test
+    reads the pair as a class. `data` is frozen; a field that holds a class of the package holds
+    its instance (the `Rational` of `NotInteger`).
 16. **Results and handles.** A result with methods or a text form is an immutable class; a result
     with fields only is a readonly plain object, unless a field holds a class. In TypeScript a
     class holds plain values and has `toJSON()` and `fromJSON()`, except the values the crate
@@ -1425,6 +1427,12 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
     family, each optional and `undefined` as none; an option the family does not take is a
     `TypeError`, as the types of the declarations forbid it. The unions `CatalogueKey`,
     `PointGroupKey` and `AffineGroupKey` hold the key types the package binds, and grow with them.
+    The families are listed once in the native module (`every_family!`, with the dimension, the
+    kind and the criteria of the query of each) and once in the layer (`FAMILIES` of
+    `ts/keys.ts`, with the class, the dimension and the kind of each), and every other list of
+    them and every dispatch over them is made of these, which a test of each holds; the unions,
+    which the declarations write out (decision 24), are checked against `FAMILIES` when the layer
+    is compiled.
 24. **Names in the declarations** (TypeScript). Every name that a published declaration of the
     package uses is exported by the package or is a type of TypeScript or of its standard library,
     so that a caller can write every type the declarations give; a test of the declarations holds
@@ -1444,5 +1452,5 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
       of any dimension `CrystalForm<CrystalFormType | PlaneCrystalFormType | LineCrystalFormType>`;
     - a union of string literals (`'Uvw' | 'Hkl'`). The unions of rules E and K, which are items,
       are declared as such a union of their members, which `scripts/members.mjs` writes from
-      `members.txt` where the modules of the layer declare them (`export type CellAngle = 'Alpha' |
-      'Beta' | 'Gamma';`).
+      `members.txt` where the modules of the layer declare them and the build checks (rule K;
+      `export type CellAngle = 'Alpha' | 'Beta' | 'Gamma';`).
