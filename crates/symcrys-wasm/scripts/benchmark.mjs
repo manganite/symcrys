@@ -1,10 +1,12 @@
-// Times the calls of the groups of a caller of the built package (`npm run build` first) in Node:
+// Times calls of the built package (`npm run build` first) in Node, the groups of a caller first:
 // `npm run benchmark`. Each case runs in a process of its own, so that "first" is the first call
 // after the import, with no result of the crate computed before; "later" is the mean of the
 // further calls of the case. The input is that of the cases of the crate (`benches/timings.rs`,
 // "Groups of a caller"): the Cartesian operations of m-3m, exact or each entry written to six
 // decimals as a caller gives them, and the operations of p6mm. A case compares like with like:
-// where symcrys makes the group of a list on its first call, so does the case.
+// where symcrys makes the group of a list on its first call, so does the case. The last cases
+// repeat small calls of a setting many times, so that "later" is the time with the JIT warm, where
+// the conversion of the result at the boundary weighs most beside what the crate computes.
 //
 //   --case N     runs the case N alone, in this process, and writes its times as JSON;
 //   --runs R     runs each case R times, each in a fresh process, and writes the mean and the

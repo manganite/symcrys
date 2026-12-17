@@ -83,7 +83,8 @@ npm test                                   # node --test: the API, the declarati
                                            #   against its budget
 npm run typecheck                          # tsc on a caller of the declarations
 npm run test:package                       # tsc and node --test on the packed tarball, installed
-npm run benchmark -- --runs 3              # not a gate: the calls of the groups of a caller timed,
+npm run benchmark -- --runs 3              # not a gate: the calls of the groups of a caller and
+                                           #   small calls of a setting with the JIT warm timed,
                                            #   each case in fresh processes (scripts/benchmark.mjs)
 ```
 

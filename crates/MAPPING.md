@@ -1252,7 +1252,8 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
     asymmetric units, of which the binding's own functions are about 0.12 MB) 2.55 MB, 0.85 MB
     gzipped; with the groups of a caller bound as well (the values held in the module, their
     identification and the Cartesian analyses) 2.97 MB, 1.00 MB gzipped, and at level 3 with LTO
-    5.33 MB, 1.60 MB gzipped. Its budget is 4 MiB of the raw module while the bindings are built, held by the tests
+    5.33 MB, 1.60 MB gzipped; with the results as flat data (decision 20) 2.95 MB, 1.00 MB
+    gzipped. Its budget is 4 MiB of the raw module while the bindings are built, held by the tests
     of the package; it is measured again and fixed once the npm package binds the whole API, and
     changes with this decision only.
 19. **Examples.** Every doc comment has an example that runs and states its results: in Python a
@@ -1269,8 +1270,23 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
     Each function of the native module serves one function of the layer and names it in its
     errors. An integer in the data of an error beyond ±(2⁵³ − 1) makes the error an `Overflow`
     of the operation (rule N), and a count or index that is negative, or beyond the counts of
-    the crate, is a `RangeError`. The plain data of the boundary are types of the binding,
-    converted by `serde-wasm-bindgen`. An array of the caller is read by the native module, entry
+    the crate, is a `RangeError`. A result crosses the boundary as flat data: its numbers in one
+    `Float64Array`, written from the values of the crate by one encoder of the native module, in
+    the order in which one reader of the layer reads them back into the values of the package (a
+    number as it is, an integer as its `number`, a boolean as 0 or 1, a text as its UTF-16 code
+    units, a list after its length, an option after a tag 0 or 1, a rational as its numerator and
+    denominator, a struct as its fields in order, a key as its ordinal, decision 23); reading
+    reshapes, derives nothing, and checks that it reads every number written. An integer beyond
+    ±(2⁵³ − 1) makes the result an `Overflow` of the operation (rule N). A `Float64Array` holds
+    every `number` exactly, so that the integers need no array of their own (an `Int32Array` holds
+    none beyond 2³¹, a `BigInt64Array` gives `bigint`s the layer would convert and check), and it
+    crosses as one copy, where an object per entry cost a call of the boundary per field (the site
+    symmetry of [111] in m-3m, repeated: 13.2 µs as objects, of which 5 µs the conversion, and
+    8.3 µs as flat data). The
+    refusals, the results that are irregular objects told apart by `kind` (the cells of the
+    Bravais lattices, an `Eigensymmetry`), the constants of the tolerances, read once, and the
+    objects a caller passes are plain data of types of the binding, converted by
+    `serde-wasm-bindgen`. An array of the caller is read by the native module, entry
     by entry; where a method takes exact or floating-point input, or a lattice direction or face
     beside them (rule S), the layer tells the kinds apart by the `Rational`s, `Uvw` or `Hkl` it is
     given, a mix of `Rational`s and numbers a `TypeError`, and passes the kind with the value. A
