@@ -228,6 +228,7 @@ Sense
 Setting
 Setting::asymmetric_unit
 Setting::axes
+Setting::cartesian_generators
 Setting::cartesian_group
 Setting::cartesian_operations
 Setting::cell_restrictions

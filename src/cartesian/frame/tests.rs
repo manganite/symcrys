@@ -1,4 +1,5 @@
-use super::{Basis, CartesianFamily, hexagonal, orthonormal};
+use super::{Basis, CartesianFamily, cartesian_operations_in, hexagonal, orthonormal};
+use crate::cartesian::{CartesianGroup, CartesianOp};
 use crate::catalogue::{
     CatalogueKey, CrystalClass, CrystalSystem, LatticeAxes, LinePointGroup, MagneticPointGroup,
     PlanePointGroup, Setting,
@@ -73,6 +74,63 @@ fn the_operations_of_every_setting_are_orthogonal_in_the_frame_and_correctly_rou
     assert_eq!(check_family::<_, 2, _>(PlanePointGroup::ALL), plane);
     assert_eq!(check_family::<_, 3, _>(CrystalClass::ALL), 50);
     assert_eq!(check_family::<_, 3, _>(MagneticPointGroup::ALL), 206);
+}
+
+/// For every setting of a family: each Cartesian generator is, bit for bit and with its time
+/// reversal, the Cartesian operation at the index of its generator among the operations and the
+/// generator converted R = B·W·B⁻¹ on its own, and the group the Cartesian generators generate is
+/// that of the Cartesian operations, as a set. The number of settings checked.
+fn check_generators<K, const N: usize, T>(keys: &[K]) -> usize
+where
+    K: CartesianFamily<N, T>,
+    T: TimeReversal,
+{
+    let mut settings = 0;
+    for &key in keys {
+        for &s in K::settings_of(key) {
+            let label = format!("{key:?} {}", s.index());
+            let operations = s.operations();
+            let cartesian = s.cartesian_operations::<N, T>();
+            let generators = s.cartesian_generators::<N, T>();
+            let converted = cartesian_operations_in(s.generators(), &K::exact_basis_of(s));
+            assert_eq!(generators.len(), s.generators().len(), "{label}");
+            assert_eq!(converted.len(), s.generators().len(), "{label}");
+            let bits = |op: &CartesianOp<N, T>| op.matrix().rows().map(|r| r.map(f64::to_bits));
+            for ((g, c), alone) in s.generators().iter().zip(&generators).zip(&converted) {
+                let i = operations.iter().position(|op| op == g).unwrap();
+                assert_eq!(bits(c), bits(&cartesian[i]), "{label}");
+                assert_eq!(bits(c), bits(alone), "{label}");
+                assert_eq!(c.time_reversal(), cartesian[i].time_reversal(), "{label}");
+                assert_eq!(c.time_reversal(), alone.time_reversal(), "{label}");
+            }
+            let closure = CartesianGroup::new(&generators).unwrap();
+            let generated = closure.exact_operations();
+            assert_eq!(generated.len(), cartesian.len(), "{label}");
+            for c in cartesian {
+                assert!(
+                    generated
+                        .iter()
+                        .any(|g| g.time_reversal() == c.time_reversal()
+                            && g.matrix().max_deviation(c.matrix()) < 1e-15),
+                    "{label}"
+                );
+            }
+            settings += 1;
+        }
+    }
+    settings
+}
+
+#[test]
+fn the_cartesian_generators_of_every_setting_are_its_cartesian_operations_and_generate_them() {
+    assert_eq!(check_generators::<_, 1, _>(LinePointGroup::ALL), 2);
+    let plane: usize = PlanePointGroup::ALL
+        .iter()
+        .map(|k| k.settings().len())
+        .sum();
+    assert_eq!(check_generators::<_, 2, _>(PlanePointGroup::ALL), plane);
+    assert_eq!(check_generators::<_, 3, _>(CrystalClass::ALL), 50);
+    assert_eq!(check_generators::<_, 3, _>(MagneticPointGroup::ALL), 206);
 }
 
 /// The hexagonal basis has edges of length 1 at 120° (ITA 2016 Table 2.1.1.1, p. 143): its
