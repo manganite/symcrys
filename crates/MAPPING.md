@@ -1266,37 +1266,35 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
 20. **The boundary of the npm package.** The native module checks the numbers and texts a caller
     passes and converts its results (the `number` of an integer, the parts of a rational); the
     layer in TypeScript checks that an argument that is to be an object of the package is one
-    (`instanceof`) and throws each refusal of the native module as the error of the language.
-    Each function of the native module serves one function of the layer and names it in its
-    errors. An integer in the data of an error beyond ±(2⁵³ − 1) makes the error an `Overflow`
-    of the operation (rule N), and a count or index that is negative, or beyond the counts of
-    the crate, is a `RangeError`. A result crosses the boundary as flat data: its numbers in one
-    `Float64Array`, written from the values of the crate by one encoder of the native module, in
-    the order in which one reader of the layer reads them back into the values of the package (a
-    number as it is, an integer as its `number`, a boolean as 0 or 1, a text as its UTF-16 code
-    units, a list after its length, an option after a tag 0 or 1, a rational as its numerator and
-    denominator, a struct as its fields in order, a key as its ordinal, decision 23); reading
-    reshapes, derives nothing, and checks that it reads every number written. An integer beyond
-    ±(2⁵³ − 1) makes the result an `Overflow` of the operation (rule N). A `Float64Array` holds
-    every `number` exactly, so that the integers need no array of their own (an `Int32Array` holds
-    none beyond 2³¹, a `BigInt64Array` gives `bigint`s the layer would convert and check), and it
-    crosses as one copy, where an object per entry cost a call of the boundary per field (the site
-    symmetry of [111] in m-3m, repeated: 13.2 µs as objects, of which 5 µs the conversion, and
-    8.3 µs as flat data). The
-    refusals, the results that are irregular objects told apart by `kind` (the cells of the
-    Bravais lattices, an `Eigensymmetry`), the constants of the tolerances, read once, and the
-    objects a caller passes are plain data of types of the binding, converted by
-    `serde-wasm-bindgen`. An array of the caller is read by the native module, entry
-    by entry; where a method takes exact or floating-point input, or a lattice direction or face
-    beside them (rule S), the layer tells the kinds apart by the `Rational`s, `Uvw` or `Hkl` it is
-    given, a mix of `Rational`s and numbers a `TypeError`, and passes the kind with the value. A
-    value of the package holds the data the crate gave it and passes them back with each
-    question, which the crate reads again (`Lattice`, `CoordinateChange`); a value the crate makes
-    only from a text holds that text (`SymbolicIndices`). A value held in the module (rule Q) is an
-    object of a class of the native module, which the class of the layer holds in a private field:
-    its `free()` and `[Symbol.dispose]` are no members of the layer, and the finalization registry
-    that wasm-bindgen generates for the class releases the crate's value once the garbage
-    collector has taken the object; the map of an `AffineGroup` shares its group in the module.
+    (`instanceof`) and throws each refusal of the native module as the error of the language. Each
+    function of the native module serves one function of the layer and names it in its errors. An
+    integer in the data of an error beyond ±(2⁵³ − 1) makes the error an `Overflow` of the
+    operation (rule N), and a count or index that is negative, or beyond the counts of the crate,
+    is a `RangeError`. A structured result (a value of the package, a list, an option) crosses the
+    boundary as flat data: its numbers in one `Float64Array`, written from the values of the crate
+    by one encoder of the native module, in the order in which one reader of the layer reads them
+    back into the values of the package (a number as it is, an integer as its `number`, a boolean
+    as 0 or 1, a text as its UTF-16 code units, a list after its length, an option after a tag 0 or
+    1, a rational as its numerator and denominator, a struct as its fields in order, a key as its
+    ordinal, decision 23); reading reshapes, derives nothing, and checks that it reads every number
+    written. An integer beyond ±(2⁵³ − 1) makes the result an `Overflow` of the operation (rule N).
+    A `Float64Array` holds every `number` exactly and crosses as one copy, where an object per
+    entry costs a call of the boundary per field. A plain number, boolean or string, an optional
+    string and a list of strings cross as the values wasm-bindgen makes of them. The refusals, the
+    results that are irregular objects told apart by `kind` (the cells of the Bravais lattices, an
+    `Eigensymmetry`), the constants of the tolerances, read once, and the objects a caller passes
+    are plain data of types of the binding, converted by `serde-wasm-bindgen`. An array of the
+    caller is read by the native module, entry by entry; where a method takes exact or
+    floating-point input, or a lattice direction or face beside them (rule S), the layer tells the
+    kinds apart by the `Rational`s, `Uvw` or `Hkl` it is given, a mix of `Rational`s and numbers a
+    `TypeError`, and passes the kind with the value. A value of the package holds the data the
+    crate gave it and passes them back with each question, which the crate reads again (`Lattice`,
+    `CoordinateChange`); a value the crate makes only from a text holds that text
+    (`SymbolicIndices`). A value held in the module (rule Q) is an object of a class of the native
+    module, which the class of the layer holds in a private field: its `free()` and
+    `[Symbol.dispose]` are no members of the layer, and the finalization registry that wasm-bindgen
+    generates for the class releases the crate's value once the garbage collector has taken the
+    object; the map of an `AffineGroup` shares its group in the module.
 21. **Values of fields and values of text** (TypeScript). A struct of the crate whose fields are
     public (`CellParameters`, `PlaneCellParameters`, `CellAngles`, `Coordinates`) is made by its
     constructor from the object of its fields, named as in the crate in `camelCase`, the same
@@ -1347,20 +1345,20 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
     is refused for another dimension by the layer, which knows the dimension of the data it
     holds (decision 17).
 23. **Keys and settings at the boundary** (TypeScript). A key holds its symbol as the crate writes
-    it and its ordinal, its 0-based position in `ALL` (`CatalogueKey::ordinal`), its singleton
-    made from `crates/members.txt` in the order of `ALL` (rule K), which the test of the mapping
-    holds equal to the crate. A key crosses the boundary as its ordinal, in both directions: the
-    native module takes the key at that position of `ALL`, and a key in a result is the
-    singleton at the ordinal the crate gives, so that no text crosses and no key is found by
-    writing the others (a search by the symbol wrote each key of the family, about 0.6 µs of a
-    call of 13 µs). `of(symbol)` and `fromJSON(json)` are the crate's `FromStr`, `toString()`
-    its `Display`; a key within the JSON form of a value of fields (the crystal class of an
-    `Eigensymmetry`) is its symbol, read back as the key whose `Display` it is, exactly. A
-    setting holds its key and its 1-based index, which it passes with each
-    question; the native module asks the key for `setting(index)`, and `equals` compares the key
-    by `===` and the index, the crate's equality of a setting. The family of a key is told by
-    its class, so that a method that some families lack is refused with a `TypeError` before the
-    native module is called (decision 3). The query of `settingWith` is an object of the criteria
-    of the family, each optional and `undefined` as none; a criterion the family does not know is
-    a `TypeError`, as the types of the declarations forbid it. The unions `CatalogueKey`,
+    it and its ordinal, its 0-based position in `ALL` (`CatalogueKey::ordinal`), its singleton made
+    from `crates/members.txt` in the order of `ALL` (rule K), which the test of the mapping holds
+    equal to the crate. The key of an instance crosses the boundary as its ordinal, which the
+    native module takes as the key at that position of `ALL`, and a key in a result as the ordinal
+    the crate gives, which the layer reads as the singleton at that position, so that no key is
+    found by writing the others. `of(symbol)` and `fromJSON(json)` are the crate's `FromStr`,
+    `toString()` its `Display`. The crystal class of an `Eigensymmetry` that a caller passes (to
+    `Eigensymmetry.format`, or in the JSON form that `Eigensymmetry.fromJSON` reads) crosses as its
+    symbol, which the native module reads back as the key whose `Display` it is, exactly, refusing
+    any other text with a `TypeError`. A setting holds its key and its 1-based index, which it
+    passes with each question; the native module asks the key for `setting(index)`, and `equals`
+    compares the key by `===` and the index, the crate's equality of a setting. The family of a key
+    is told by its class, so that a method that some families lack is refused with a `TypeError`
+    before the native module is called (decision 3). The query of `settingWith` is an object of the
+    criteria of the family, each optional and `undefined` as none; a criterion the family does not
+    know is a `TypeError`, as the types of the declarations forbid it. The unions `CatalogueKey`,
     `PointGroupKey` and `AffineGroupKey` hold the key types the package binds, and grow with them.
