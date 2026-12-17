@@ -4,7 +4,9 @@
 
 import { readFileSync } from 'node:fs';
 import { initSync } from '../pkg/symcrys_wasm.js';
+import { initialise } from './tolerances.js';
 
 initSync({ module: readFileSync(new URL('../pkg/symcrys_wasm_bg.wasm', import.meta.url)) });
+initialise();
 
 export * from './symcrys.js';

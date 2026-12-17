@@ -567,7 +567,7 @@ the note of each row names the families, found by compiling every method for eve
 | `WyckoffDistance::point` | `point: P` | `readonly point: P` |  |
 | `WyckoffDistance::distance` | `distance: Fraction \| float` | `readonly distance: Rational \| number` | By `P`, as above. |
 | `WyckoffDistanceOptions` | — | — | **Folded:** into the keyword arguments (options) of `wyckoff_distances` (rule O). |
-| `Coordinates` | `class Coordinates` | `class Coordinates` | Fields with a text form (`x,-x,z`): a value class (rule R); the text gives `N`. Traits: Display, FromStr, Eq, Hash. |
+| `Coordinates` | `class Coordinates` | `class Coordinates` | Fields with a text form (`x,-x,z`): a value class (rule R); the text gives `N`. Made of its fields, as the crate's struct: TypeScript `new Coordinates(linear, constant)`. Traits: Display, FromStr, Eq, Hash. |
 | `Coordinates::linear` | `linear: IntArray` | `readonly linear: number[][]` |  |
 | `Coordinates::constant` | `constant: FractionArray` | `readonly constant: Rational[]` |  |
 | `Coordinates::from_linear` | `static from_linear(linear: IntArrayLike) -> Coordinates` | `static fromLinear(linear: number[][]): Coordinates` |  |
@@ -619,7 +619,7 @@ the note of each row names the families, found by compiling every method for eve
 | `CrystalForm::is_basic` | `is_basic() -> bool` | `isBasic(): boolean` |  |
 | `CrystalForm::form_type` | `form_type() -> F` | `formType(): F` |  |
 | `CrystalForm::miller_indices` | `miller_indices() -> SymbolicIndices` | `millerIndices(): SymbolicIndices` |  |
-| `SymbolicIndices` | `class SymbolicIndices` | `class SymbolicIndices` | A value class with a text form; `FromStr` needs the dimension (decision 2). Traits: Display, FromStr, Eq, Hash. |
+| `SymbolicIndices` | `class SymbolicIndices` | `class SymbolicIndices` | A value class with a text form; `FromStr` needs the dimension (decision 2). The crate makes it from its text only: TypeScript has no public constructor, and its JSON form is the text that the crate writes and the dimension, `{ text, dimension }`, which `fromJSON` reads as `parse` does (decision 16). Traits: Display, FromStr, Eq, Hash. |
 | `SymbolicIndices::forms` | `forms() -> list[IndexForm]` | `forms(): IndexForm[]` |  |
 | `SymbolicIndices::has_i` | `has_i() -> bool` | `hasI(): boolean` |  |
 | `SymbolicIndices::i_form` | `i_form() -> IndexForm \| None` | `iForm(): IndexForm \| undefined` |  |
@@ -830,7 +830,7 @@ the note of each row names the families, found by compiling every method for eve
 | `crystal_classes::BravaisLattice::ALL` | `list(BravaisLattice)` | `BravaisLattice.ALL: BravaisLattice[]` | **Native:** Python: the iteration of the enum, defined in the order of `ALL`. |
 | `crystal_classes::BravaisLattice::symbol` | `symbol() -> str` | `BravaisLattice.symbol(x: BravaisLattice): string` | TypeScript: a function of the namespace of the union (rule E). |
 | `crystal_classes::BravaisLattice::conventional_cell` | `conventional_cell() -> LatticeCell` | `BravaisLattice.conventionalCell(x: BravaisLattice): LatticeCell` | TypeScript: a function of the namespace of the union (rule E). |
-| `crystal_classes::CellAngles` | `class CellAngles` | `class CellAngles` | Fields and a method. Traits: PartialEq. |
+| `crystal_classes::CellAngles` | `class CellAngles` | `class CellAngles` | Fields and a method. Made of its fields, as the crate's struct: TypeScript `new CellAngles({ alpha, beta, gamma })`, the object of its JSON form. Traits: PartialEq. |
 | `crystal_classes::CellAngles::alpha` | `alpha: float` | `readonly alpha: number` |  |
 | `crystal_classes::CellAngles::beta` | `beta: float` | `readonly beta: number` |  |
 | `crystal_classes::CellAngles::gamma` | `gamma: float` | `readonly gamma: number` |  |
@@ -838,7 +838,7 @@ the note of each row names the families, found by compiling every method for eve
 | `crystal_classes::CellChoice` | `class CellChoice(enum.Enum)` | `type CellChoice = 'One' \| 'Two' \| 'Three'` | Rule E. Traits: Display, FromStr, Eq, Hash, Default. |
 | `crystal_classes::CellChoice::number` | `number() -> int` | `CellChoice.number(x: CellChoice): number` | TypeScript: a function of the namespace of the union (rule E). |
 | `impl TryFrom<u8> for crystal_classes::CellChoice` | `CellChoice(number: int)` | `CellChoice.from(n: number): CellChoice` | Rule C. |
-| `crystal_classes::CellParameters` | `class CellParameters` | `class CellParameters` | Fields and methods. Traits: PartialEq. |
+| `crystal_classes::CellParameters` | `class CellParameters` | `class CellParameters` | Fields and methods. Made of its fields, as the crate's struct: TypeScript `new CellParameters({ a, b, c, alpha, beta, gamma })`, the object of its JSON form. Traits: PartialEq. |
 | `crystal_classes::CellParameters::a` | `a: float` | `readonly a: number` |  |
 | `crystal_classes::CellParameters::b` | `b: float` | `readonly b: number` |  |
 | `crystal_classes::CellParameters::c` | `c: float` | `readonly c: number` |  |
@@ -967,7 +967,7 @@ the note of each row names the families, found by compiling every method for eve
 | `plane_point_groups::PlaneBravaisLattice::ALL` | `list(PlaneBravaisLattice)` | `PlaneBravaisLattice.ALL: PlaneBravaisLattice[]` | **Native:** Python: the iteration of the enum, defined in the order of `ALL`. |
 | `plane_point_groups::PlaneBravaisLattice::symbol` | `symbol() -> str` | `PlaneBravaisLattice.symbol(x: PlaneBravaisLattice): string` | TypeScript: a function of the namespace of the union (rule E). |
 | `plane_point_groups::PlaneBravaisLattice::is_centred` | `is_centred() -> bool` | `PlaneBravaisLattice.isCentred(x: PlaneBravaisLattice): boolean` | TypeScript: a function of the namespace of the union (rule E). |
-| `plane_point_groups::PlaneCellParameters` | `class PlaneCellParameters` | `class PlaneCellParameters` | Fields and a method. Traits: PartialEq. |
+| `plane_point_groups::PlaneCellParameters` | `class PlaneCellParameters` | `class PlaneCellParameters` | Fields and a method. Made of its fields, as the crate's struct: TypeScript `new PlaneCellParameters({ a, b, gamma })`, the object of its JSON form. Traits: PartialEq. |
 | `plane_point_groups::PlaneCellParameters::a` | `a: float` | `readonly a: number` |  |
 | `plane_point_groups::PlaneCellParameters::b` | `b: float` | `readonly b: number` |  |
 | `plane_point_groups::PlaneCellParameters::gamma` | `gamma: float` | `readonly gamma: number` |  |
@@ -1101,7 +1101,9 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
    A result whose type depends on `N` is a union in the stubs and declarations, narrowed by
    overloads where the family is known (`Setting[CrystalClass].crystal_forms()` gives
    `list[CrystalForm[CrystalFormType]]`, `CrystalForm` generic over its form type). A wrong
-   dimension is an error of decision 17.
+   dimension is an error of decision 17. Values of different dimensions are values of different
+   types of the crate: they are never equal (`==`, `equals()` false), and an order or an operation
+   between them (`Hkl.compare`, `CoordinateChange.then`) is an error of decision 17.
 3. **Methods of `Setting` that some families lack.** One generic `Setting[K]` whose methods are
    typed on their receiver (`self: Setting[AffineGroupKey]`, `this: Setting<AffineGroupKey>`),
    with one overload per family where the result type depends on it; a call for another family
@@ -1152,7 +1154,11 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
     number of a `TensorRank` is `number`, and that of a `VoigtFactor` is `factor`.
 13. **The bounds of the kinds of tolerance** (`ToleranceKind::BOUND`) are constants
     `<KIND>_TOLERANCE_BOUND`: module-level constants of `symcrys.tolerances` in Python, constants
-    of the namespace `tolerances` in TypeScript.
+    of the namespace `tolerances` in TypeScript. In TypeScript the entry of the package reads the
+    constants from the crate once it has initialised the native module, before its import
+    resolves: `tolerances` is a frozen object of them, and `EPSILON` a binding of the module that
+    is set then (`let` in the declarations), as no module of the package calls the native module
+    while it is evaluated.
 14. **`ElementsExceeded.count`** is `int` and `number`: the crate saturates it at
     `LARGEST_EXACT_COUNT`, 2⁵³ − 1, an integer that a `number` holds exactly; where the count
     equals it, the box meets at least that many elements.
@@ -1201,7 +1207,8 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
     states the value of the expression. A test of each binding runs the examples of everything the
     package exports and of every public member of its exported classes (in Python the methods,
     properties and the getters of native classes, which `doctest` does not find; in TypeScript the
-    members of classes and namespaces), checks the results, and requires an example on each.
+    members of classes, namespaces and the constant object of decision 13), checks the results,
+    and requires an example on each.
 20. **The boundary of the npm package.** The native module checks the numbers and texts a caller
     passes and converts its results (the `number` of an integer, the parts of a rational); the
     layer in TypeScript checks that an argument that is to be an object of the package is one
@@ -1210,4 +1217,10 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
     errors. An integer in the data of an error beyond ±(2⁵³ − 1) makes the error an `Overflow`
     of the operation (rule N), and a count or index that is negative, or beyond the counts of
     the crate, is a `RangeError`. The plain data of the boundary are types of the binding,
-    converted by `serde-wasm-bindgen`.
+    converted by `serde-wasm-bindgen`. An array of the caller is read by the native module, entry
+    by entry; where a method takes exact or floating-point input, or a lattice direction or face
+    beside them (rule S), the layer tells the kinds apart by the `Rational`s, `Uvw` or `Hkl` it is
+    given, a mix of `Rational`s and numbers a `TypeError`, and passes the kind with the value. A
+    value of the package holds the data the crate gave it and passes them back with each
+    question, which the crate reads again (`Lattice`, `CoordinateChange`); a value the crate makes
+    only from a text holds that text (`SymbolicIndices`).

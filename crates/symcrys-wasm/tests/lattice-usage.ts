@@ -1,0 +1,64 @@
+// The declarations of lattices, cells, indices and changes of coordinates as a caller imports
+// them, checked by `tsc` under `strict`: what compiles, and with `@ts-expect-error`, what does not.
+
+import {
+  CellParameters,
+  CoordinateChange,
+  Coordinates,
+  EPSILON,
+  Hkil,
+  Hkl,
+  IndexForm,
+  Lattice,
+  PlaneCellParameters,
+  Rational,
+  SymbolicIndices,
+  Uvw,
+  tolerances,
+} from 'symcrys';
+import type { DirectVector, ReciprocalVector } from 'symcrys';
+
+const half = new Rational(1, 2);
+const change = CoordinateChange.fromLinear([[half, Rational.ZERO], [Rational.ZERO, Rational.ONE]]);
+
+/** The overloads of rule S give the result type of each kind of argument. */
+export const exactPoint: readonly Rational[] = change.point([half, half]);
+export const floatPoint: readonly number[] = change.point([0.5, 0.5]);
+export const exactDirection: readonly Rational[] = change.direction(new Uvw(1, 0));
+export const floatFace: readonly number[] = change.face([1, 0]);
+// @ts-expect-error: a point in floating point gives numbers, not rationals.
+export const wrongPoint: readonly Rational[] = change.point([0.5, 0.5]);
+// @ts-expect-error: a point is no lattice direction.
+change.point(new Uvw(1, 0));
+
+/** The arguments of a lattice are the unions of the kinds of vector. */
+export const kinds: DirectVector[] = [new Uvw(1, 0, 0), [half, half, half], [1, 0, 0]];
+export const faces: ReciprocalVector[] = [new Hkl(1, 0, 0), [1, 0, 0]];
+const lattice = new Lattice([[1, 0], [0, 1]]);
+export const angle: number = lattice.angleBetweenDirections(new Uvw(1, 0), [0, 1]);
+// @ts-expect-error: a face is no direction.
+lattice.direction(new Hkl(1, 0));
+// @ts-expect-error: the results are readonly.
+lattice.metric()[0]?.push(1);
+export const parameters: CellParameters | PlaneCellParameters = lattice.parameters();
+
+/** The constructors take what the crate's constructors take. */
+export const hkil = new Hkil(1, -1, 0, 0);
+// @ts-expect-error: four indices.
+export const three = new Hkil(1, -1, 0);
+export const form: IndexForm = new IndexForm(1, 0, 0, 0);
+// @ts-expect-error: symbolic indices are read, not made from parts.
+export const made = new SymbolicIndices();
+export const coordinates = new Coordinates([[1, 0], [0, 1]], [half, Rational.ZERO]);
+// @ts-expect-error: the parameters of a cell are an object of its fields.
+export const cell = new CellParameters(1, 1, 1, 90, 90, 90);
+export const read = CoordinateChange.read([[1]], [0], { tolerance: EPSILON });
+// @ts-expect-error: the tolerance is a number.
+CoordinateChange.read([[1]], [0], { tolerance: '1e-5' });
+
+/** The constants are readonly numbers. */
+export const order: number = tolerances.CRYSTAL_CLASS_ORDER;
+// @ts-expect-error: the constants are readonly.
+tolerances.CRYSTAL_CLASS_ORDER = 1;
+// @ts-expect-error: the indices of a value are readonly.
+new Hkl(1, 0, 0).indices[0] = 2;

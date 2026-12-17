@@ -8,7 +8,7 @@ use symcrys::{ConventionalDefect, GroupDefect, ToleranceDefect};
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
 
-use crate::boundary::{Refusal, index_of};
+use crate::boundary::{Refusal, index_of, serde_reason};
 
 /// A defect of the caller as the type `T` of the boundary reads it: a `TypeError` where it is no
 /// object of a variant of `kind` with its fields.
@@ -20,7 +20,8 @@ fn read<T: DeserializeOwned>(
     serde_wasm_bindgen::from_value(defect).map_err(|e| {
         Refusal::Type(format!(
             "{operation}: the defect is no {family}, an object of a variant named by `kind` with \
-             its fields: {e}"
+             its fields: {}",
+            serde_reason(&e)
         ))
     })
 }

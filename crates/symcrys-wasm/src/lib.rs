@@ -4,10 +4,16 @@
 //! modules in TypeScript (`ts/`, compiled to `dist/`) initialise it and are the API of the package.
 //! Each function here serves one function of that layer and names it in its errors (`boundary`).
 
+mod arrays;
 mod boundary;
+mod change;
 mod conversion;
 mod defects;
+mod indices;
+mod lattice;
 mod rational;
+mod tolerances;
+mod vectors;
 
 use wasm_bindgen::prelude::wasm_bindgen;
 
