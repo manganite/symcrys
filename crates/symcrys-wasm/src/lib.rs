@@ -4,6 +4,7 @@
 //! modules in TypeScript (`ts/`, compiled to `dist/`) initialise it and are the API of the package.
 //! Each function here serves one function of that layer and names it in its errors (`boundary`).
 
+mod affine;
 mod analyses;
 mod arrays;
 mod boundary;
@@ -11,12 +12,14 @@ mod cells;
 mod change;
 mod conversion;
 mod defects;
+mod elements;
 mod indices;
 mod keys;
 mod lattice;
 mod names;
 mod objects;
 mod operations;
+mod points;
 mod rational;
 mod settings;
 mod tolerances;

@@ -988,9 +988,26 @@ pub fn symbolic_indices_equals(
 /// The linear part and the constant terms of [`Coordinates`] as JavaScript reads them
 /// (`CoordinatesParts`).
 #[derive(Serialize)]
-struct CoordinatesParts {
+pub(crate) struct CoordinatesParts {
     linear: Vec<Vec<f64>>,
     constant: Vec<Parts>,
+}
+
+impl CoordinatesParts {
+    /// The parts of `coordinates`, a result of `operation`.
+    pub(crate) fn of<const N: usize>(
+        coordinates: &Coordinates<N>,
+        operation: &'static str,
+    ) -> Result<Self, Refusal> {
+        let linear = coordinates
+            .linear
+            .rows()
+            .iter()
+            .map(|row| integers_result(*row, operation))
+            .collect::<Result<Vec<_>, _>>()?;
+        let constant = rationals_result(*coordinates.constant.components(), operation)?;
+        Ok(Self { linear, constant })
+    }
 }
 
 /// The parts of `coordinates`, a result of `operation`.
@@ -998,25 +1015,18 @@ fn coordinates_result<const N: usize>(
     coordinates: &Coordinates<N>,
     operation: &'static str,
 ) -> Result<JsValue, Refusal> {
-    let linear = coordinates
-        .linear
-        .rows()
-        .iter()
-        .map(|row| integers_result(*row, operation))
-        .collect::<Result<Vec<_>, _>>()?;
-    let constant = rationals_result(*coordinates.constant.components(), operation)?;
-    Ok(to_js(&CoordinatesParts { linear, constant }))
+    Ok(to_js(&CoordinatesParts::of(coordinates, operation)?))
 }
 
 /// The linear part and the constant terms of coordinates as a caller or an instance passes them.
-struct GivenCoordinates {
+pub(crate) struct GivenCoordinates {
     linear: Vec<Vec<i64>>,
     constant: Vec<Rational>,
 }
 
 impl GivenCoordinates {
     /// The parts `linear` and `constant` of `operation`, named `names` in its refusals.
-    fn read(
+    pub(crate) fn read(
         linear: &JsValue,
         constant: &JsValue,
         names: [&str; 2],
@@ -1029,7 +1039,7 @@ impl GivenCoordinates {
     }
 
     /// The coordinates in the dimension `N`.
-    fn coordinates<const N: usize>(
+    pub(crate) fn coordinates<const N: usize>(
         self,
         operation: &'static str,
     ) -> Result<Coordinates<N>, Refusal> {

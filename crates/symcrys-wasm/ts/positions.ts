@@ -1,0 +1,463 @@
+// The Wyckoff positions of a setting and the distances of a point to them (`crates/MAPPING.md`,
+// "Site symmetry, orbits and Wyckoff positions"): `WyckoffPosition` and `WyckoffDistance`,
+// results that hold the data the crate gave, compared field by field, each field as its own type
+// compares (decision 22).
+
+import type { DistanceParts, PositionParts } from '../pkg/symcrys_wasm.js';
+import { instance, jsonObject, numbers, rationals } from './arguments.js';
+import { Coordinates } from './coordinates.js';
+import { within } from './errors.js';
+import { Rational, rationalOf } from './rational.js';
+import { GIVEN, describe, given } from './values.js';
+
+/** The Wyckoff position of the parts the crate gave (`PositionParts`), taken as `unknown`, so that
+ * the declarations name no type of the native module. */
+export function wyckoffPositionOf(parts: unknown): WyckoffPosition {
+  const p = parts as PositionParts;
+  return given(
+    WyckoffPosition,
+    p.letter,
+    p.multiplicity,
+    p.siteSymmetrySymbol,
+    Object.freeze(p.coordinates.map((c) => given(Coordinates, c))),
+    numbers(p.siteSymmetryOperations),
+  );
+}
+
+/** The Wyckoff positions of the parts the crate gave (`PositionParts[]`). */
+export function wyckoffPositionsOf(parts: unknown): WyckoffPosition[] {
+  return (parts as readonly unknown[]).map(wyckoffPositionOf);
+}
+
+/** The array `name` of `operation` of non-negative integers, ascending and distinct: a
+ * `TypeError` for any other array, a `RangeError` for one not ascending. */
+function ascending(value: unknown, name: string, operation: string): readonly number[] {
+  if (!Array.isArray(value) || !value.every((i) => Number.isSafeInteger(i) && i >= 0)) {
+    throw new TypeError(`${operation}: ${name} must be an array of indices, not ${describe(value)}`);
+  }
+  if (value.some((i: number, k) => k > 0 && i <= (value[k - 1] as number))) {
+    throw new RangeError(`${operation}: ${name} are ascending, each once`);
+  }
+  return numbers(value as number[]);
+}
+
+/**
+ * A Wyckoff position of a setting: its letter, its multiplicity, its oriented site-symmetry
+ * symbol, its coordinates as ITA writes them (of a group with translations those of the
+ * (0,…,0)+ set) and the operations that fix its first coordinates (ITA 2016 § 2.1.3.11,
+ * pp. 162–163). A result that holds the data the crate gave.
+ *
+ * @see {@link https://docs.rs/symcrys/latest/symcrys/struct.WyckoffPosition.html |
+ * WyckoffPosition} of the crate.
+ * @example
+ * ```ts
+ * import { PlaneGroup } from 'symcrys';
+ *
+ * // The position c of p4gm (ITA 2016, p. 187).
+ * const c = PlaneGroup.of('p4gm').defaultSetting().wyckoffPositions()[1];
+ * [c?.letter(), c?.multiplicity(), c?.siteSymmetrySymbol()]; // => ['c', 4, '..m']
+ * c?.coordinates().map(String); // => ['x,x+1/2', '-x,-x+1/2', '-x+1/2,x', 'x+1/2,-x']
+ * ```
+ */
+export class WyckoffPosition {
+  readonly #letter: string;
+  readonly #multiplicity: number;
+  readonly #siteSymmetrySymbol: string;
+  readonly #coordinates: readonly Coordinates[];
+  readonly #siteSymmetryOperations: readonly number[];
+
+  private constructor(
+    token: typeof GIVEN,
+    letter: string,
+    multiplicity: number,
+    siteSymmetrySymbol: string,
+    coordinates: readonly Coordinates[],
+    siteSymmetryOperations: readonly number[],
+  ) {
+    if (token !== GIVEN) {
+      throw new TypeError(
+        'WyckoffPosition: the Wyckoff positions are given by wyckoffPositions() and ' +
+          'wyckoffPosition(x) of a setting',
+      );
+    }
+    this.#letter = letter;
+    this.#multiplicity = multiplicity;
+    this.#siteSymmetrySymbol = siteSymmetrySymbol;
+    this.#coordinates = coordinates;
+    this.#siteSymmetryOperations = siteSymmetryOperations;
+    Object.freeze(this);
+  }
+
+  /**
+   * Reads the JSON form that {@link WyckoffPosition.toJSON} writes, `{ letter, multiplicity,
+   * siteSymmetrySymbol, coordinates, siteSymmetryOperations }`, the coordinates as the JSON forms
+   * of `Coordinates`.
+   *
+   * @throws TypeError where `json` is no object of the fields of their types; a `RangeError` for
+   * parts that the crate never gives together (no coordinates, coordinates of different
+   * dimensions, operations not ascending); the errors of {@link Coordinates.fromJSON}.
+   * @example
+   * ```ts
+   * import { FriezeGroup, WyckoffPosition } from 'symcrys';
+   *
+   * const b = FriezeGroup.of('p2mg').defaultSetting().wyckoffPositions()[1];
+   * WyckoffPosition.fromJSON(JSON.parse(JSON.stringify(b))).equals(b!); // => true
+   * ```
+   */
+  static fromJSON(json: unknown): WyckoffPosition {
+    const operation = 'WyckoffPosition.fromJSON';
+    return within(operation, () => {
+      const fields = jsonObject(
+        json,
+        'WyckoffPosition',
+        '{ letter, multiplicity, siteSymmetrySymbol, coordinates, siteSymmetryOperations }',
+        operation,
+      );
+      const { letter, multiplicity, siteSymmetrySymbol, coordinates } = fields;
+      if (typeof letter !== 'string' || [...letter].length !== 1) {
+        throw new TypeError(`${operation}: letter must be a string of one character, not ${describe(letter)}`);
+      }
+      if (!Number.isSafeInteger(multiplicity) || (multiplicity as number) < 1) {
+        throw new TypeError(`${operation}: multiplicity must be a positive integer, not ${describe(multiplicity)}`);
+      }
+      if (typeof siteSymmetrySymbol !== 'string') {
+        throw new TypeError(`${operation}: siteSymmetrySymbol must be a string, not ${describe(siteSymmetrySymbol)}`);
+      }
+      if (!Array.isArray(coordinates)) {
+        throw new TypeError(`${operation}: coordinates must be an array, not ${describe(coordinates)}`);
+      }
+      const read = Object.freeze(coordinates.map((c: unknown) => Coordinates.fromJSON(c)));
+      const dimension = read[0]?.linear.length;
+      if (dimension === undefined || read.some((c) => c.linear.length !== dimension)) {
+        throw new RangeError(`${operation}: the coordinates are at least one, all of one dimension`);
+      }
+      const operations = ascending(fields['siteSymmetryOperations'], 'siteSymmetryOperations', operation);
+      if (operations.length === 0) {
+        throw new RangeError(`${operation}: the site symmetry holds the identity, at least one operation`);
+      }
+      return given(WyckoffPosition, letter, multiplicity, siteSymmetrySymbol, read, operations);
+    });
+  }
+
+  /**
+   * ITA's Wyckoff letter: `a`, `b`, … from the most special position; `o` for the origin of a
+   * point group where it is a position of its own.
+   *
+   * @example
+   * ```ts
+   * import { LineGroup } from 'symcrys';
+   *
+   * LineGroup.of('pm').defaultSetting().wyckoffPositions().map((p) => p.letter()); // => ['c', 'b', 'a']
+   * ```
+   */
+  letter(): string {
+    return this.#letter;
+  }
+
+  /**
+   * The number of equivalent points: of a point group the points of the orbit; of a group with
+   * translations those in the conventional cell, the centring included, for a frieze group per
+   * period a.
+   *
+   * @example
+   * ```ts
+   * import { PlaneGroup } from 'symcrys';
+   *
+   * // The general position of c2mm, with the centring (1/2,1/2)+ (ITA 2016, p. 184).
+   * PlaneGroup.of('c2mm').defaultSetting().wyckoffPositions()[0]?.multiplicity(); // => 8
+   * ```
+   */
+  multiplicity(): number {
+    return this.#multiplicity;
+  }
+
+  /**
+   * The oriented site-symmetry symbol (ITA 2016 § 2.1.3.12, p. 163): `1` for the general
+   * position.
+   *
+   * @example
+   * ```ts
+   * import { FriezeGroup } from 'symcrys';
+   *
+   * // p2mm (ITC Vol. E, p. 37).
+   * FriezeGroup.of('p2mm').defaultSetting().wyckoffPositions().map((p) => p.siteSymmetrySymbol()); // => ['1', '.m.', '.m.', '..m', '2mm', '2mm']
+   * ```
+   */
+  siteSymmetrySymbol(): string {
+    return this.#siteSymmetrySymbol;
+  }
+
+  /**
+   * The coordinates as ITA writes them, the first the representative.
+   *
+   * @example
+   * ```ts
+   * import { PlaneGroup } from 'symcrys';
+   *
+   * PlaneGroup.of('p2').defaultSetting().wyckoffPositions()[0]?.coordinates().map(String); // => ['x,y', '-x,-y']
+   * ```
+   */
+  coordinates(): readonly Coordinates[] {
+    return this.#coordinates;
+  }
+
+  /**
+   * The 0-based indices of the operations of the setting that fix the first coordinates for every
+   * value of their parameters, modulo the lattice, ascending: the site symmetry of the position.
+   *
+   * @example
+   * ```ts
+   * import { PlaneGroup } from 'symcrys';
+   *
+   * // 1/2,1/2 of p2 is fixed by 1 and by 2 with the translation (1, 1).
+   * PlaneGroup.of('p2').defaultSetting().wyckoffPositions()[1]?.siteSymmetryOperations(); // => [0, 1]
+   * ```
+   */
+  siteSymmetryOperations(): readonly number[] {
+    return this.#siteSymmetryOperations;
+  }
+
+  /**
+   * The JSON form: the fields, the coordinates as the JSON forms of `Coordinates`, which
+   * {@link WyckoffPosition.fromJSON} reads.
+   *
+   * @example
+   * ```ts
+   * import { LineGroup } from 'symcrys';
+   *
+   * JSON.stringify(LineGroup.of('pm').defaultSetting().wyckoffPositions()[2]); // => '{"letter":"a","multiplicity":1,"siteSymmetrySymbol":"m","coordinates":[{"linear":[[0]],"constant":[{"numerator":0,"denominator":1}]}],"siteSymmetryOperations":[0,1]}'
+   * ```
+   */
+  toJSON(): {
+    letter: string;
+    multiplicity: number;
+    siteSymmetrySymbol: string;
+    coordinates: readonly Coordinates[];
+    siteSymmetryOperations: readonly number[];
+  } {
+    return {
+      letter: this.#letter,
+      multiplicity: this.#multiplicity,
+      siteSymmetrySymbol: this.#siteSymmetrySymbol,
+      coordinates: this.#coordinates,
+      siteSymmetryOperations: this.#siteSymmetryOperations,
+    };
+  }
+
+  /**
+   * Whether the two are the same position, field by field.
+   *
+   * @throws TypeError where `other` is no `WyckoffPosition`.
+   * @example
+   * ```ts
+   * import { PlaneGroup } from 'symcrys';
+   *
+   * const [d, c] = PlaneGroup.of('p2mm').defaultSetting().wyckoffPositions().slice(-2);
+   * c?.equals(c); // => true
+   * c?.equals(d!); // => false
+   * ```
+   */
+  equals(other: WyckoffPosition): boolean {
+    const o = instance(other, WyckoffPosition, 'other', 'WyckoffPosition.equals');
+    return (
+      o.#letter === this.#letter &&
+      o.#multiplicity === this.#multiplicity &&
+      o.#siteSymmetrySymbol === this.#siteSymmetrySymbol &&
+      o.#coordinates.length === this.#coordinates.length &&
+      o.#coordinates.every((c, i) => c.equals(this.#coordinates[i] as Coordinates)) &&
+      o.#siteSymmetryOperations.length === this.#siteSymmetryOperations.length &&
+      o.#siteSymmetryOperations.every((k, i) => k === this.#siteSymmetryOperations[i])
+    );
+  }
+}
+
+/** The distances of the parts the crate gave (`DistanceParts[]`), of a point exact or in floating
+ * point. */
+export function distancesOf(exact: boolean, parts: unknown): WyckoffDistance<readonly Rational[] | readonly number[]>[] {
+  return (parts as readonly DistanceParts[]).map(
+    (d) =>
+      given(
+        WyckoffDistance,
+        wyckoffPositionOf(d.position),
+        exact ? rationals(d.point as never) : numbers(d.point as number[]),
+        exact ? rationalOf(d.distance as never) : d.distance,
+      ) as WyckoffDistance<readonly Rational[] | readonly number[]>,
+  );
+}
+
+/**
+ * The distance of a point to one Wyckoff position of a setting, with the point of the position
+ * nearest to it, measured per coordinate modulo the lattice or, with a basis, in its metric. `P`
+ * is the kind of point, `readonly Rational[]` or `readonly number[]`; the distance is a
+ * `Rational` for an exact point and a number for one in floating point. A result that holds the
+ * data the crate gave.
+ *
+ * @see {@link https://docs.rs/symcrys/latest/symcrys/struct.WyckoffDistance.html |
+ * WyckoffDistance} of the crate.
+ * @example
+ * ```ts
+ * import { PlaneGroup, Rational } from 'symcrys';
+ *
+ * // pm: the point 1/10,1/3 lies 1/10 from the mirror line 0,y, the position a.
+ * const distances = PlaneGroup.of('pm').defaultSetting().wyckoffDistances([new Rational(1, 10), new Rational(1, 3)]);
+ * const a = distances[2];
+ * [a?.position.letter(), String(a?.distance)]; // => ['a', '1/10']
+ * a?.point.map(String); // => ['0', '1/3']
+ * ```
+ */
+export class WyckoffDistance<P> {
+  /**
+   * The position, as {@link Setting.wyckoffPositions} gives it.
+   *
+   * @example
+   * ```ts
+   * import { LineGroup } from 'symcrys';
+   *
+   * LineGroup.of('pm').defaultSetting().wyckoffDistances([0.3]).map((d) => d.position.letter()); // => ['c', 'b', 'a']
+   * ```
+   */
+  readonly position: WyckoffPosition;
+
+  /**
+   * The point of the position nearest to the given one, modulo the lattice: its periodic
+   * coordinates in [0, 1), the others as they are (all of them for a point group).
+   *
+   * @example
+   * ```ts
+   * import { LineGroup } from 'symcrys';
+   *
+   * LineGroup.of('pm').defaultSetting().wyckoffDistances([0.375])[1]?.point; // => [0.5]
+   * ```
+   */
+  readonly point: P;
+
+  /**
+   * The distance of the given point to the position: a `Rational` for an exact point, a number
+   * for one in floating point.
+   *
+   * @example
+   * ```ts
+   * import { LineGroup } from 'symcrys';
+   *
+   * LineGroup.of('pm').defaultSetting().wyckoffDistances([0.375]).map((d) => d.distance); // => [0, 0.125, 0.375]
+   * ```
+   */
+  readonly distance: P extends readonly number[] ? number : Rational;
+
+  private constructor(
+    token: typeof GIVEN,
+    position: WyckoffPosition,
+    point: P,
+    distance: P extends readonly number[] ? number : Rational,
+  ) {
+    if (token !== GIVEN) {
+      throw new TypeError(
+        'WyckoffDistance: the distances are given by wyckoffDistances(point) of a setting',
+      );
+    }
+    this.position = position;
+    this.point = point;
+    this.distance = distance;
+    Object.freeze(this);
+  }
+
+  /**
+   * Reads the JSON form that {@link WyckoffDistance.toJSON} writes, `{ position, point, distance
+   * }`: the position as the JSON form of a `WyckoffPosition`; the point and the distance exact as
+   * JSON forms of `Rational`s, or in floating point as numbers.
+   *
+   * @throws TypeError where `json` is no object of the fields of their types; a `RangeError` for
+   * parts that the crate never gives together (a point of another dimension than the position, a
+   * negative distance, an exact point with a distance in floating point); the errors of
+   * {@link WyckoffPosition.fromJSON} and {@link Rational.fromJSON}.
+   * @example
+   * ```ts
+   * import { FriezeGroup, WyckoffDistance } from 'symcrys';
+   *
+   * const [d] = FriezeGroup.of('p11m').defaultSetting().wyckoffDistances([0.25, 0.5]);
+   * WyckoffDistance.fromJSON(JSON.parse(JSON.stringify(d))).equals(d!); // => true
+   * ```
+   */
+  static fromJSON(json: unknown): WyckoffDistance<readonly Rational[] | readonly number[]> {
+    const operation = 'WyckoffDistance.fromJSON';
+    return within(operation, () => {
+      const fields = jsonObject(json, 'WyckoffDistance', '{ position, point, distance }', operation);
+      const position = WyckoffPosition.fromJSON(fields['position']);
+      const point = fields['point'];
+      const dimension = position.coordinates()[0]?.linear.length;
+      if (!Array.isArray(point) || point.length !== dimension) {
+        throw new TypeError(
+          `${operation}: point must be an array of the ${String(dimension)} coordinates of the ` +
+            `position, not ${describe(point)}`,
+        );
+      }
+      const distance = fields['distance'];
+      if (point.every((x: unknown) => typeof x === 'number')) {
+        if (typeof distance !== 'number') {
+          throw new TypeError(
+            `${operation}: the distance of a point in floating point is a number, not ${describe(distance)}`,
+          );
+        }
+        if (!(distance >= 0) || !point.every((x: number) => Number.isFinite(x))) {
+          throw new RangeError(`${operation}: a distance is a number from 0, the point finite`);
+        }
+        return given(WyckoffDistance, position, numbers(point as number[]), distance) as WyckoffDistance<
+          readonly number[]
+        >;
+      }
+      const exact = Object.freeze(point.map((x: unknown) => Rational.fromJSON(x)));
+      const d = Rational.fromJSON(distance);
+      if (d.numerator < 0) {
+        throw new RangeError(`${operation}: a distance is a number from 0`);
+      }
+      return given(WyckoffDistance, position, exact, d) as WyckoffDistance<readonly Rational[]>;
+    });
+  }
+
+  /**
+   * The JSON form: the position as the JSON form of a `WyckoffPosition`, the point and the
+   * distance, which {@link WyckoffDistance.fromJSON} reads.
+   *
+   * @example
+   * ```ts
+   * import { LineGroup } from 'symcrys';
+   *
+   * JSON.stringify(LineGroup.of('p1').defaultSetting().wyckoffDistances([0.25])[0]); // => '{"position":{"letter":"a","multiplicity":1,"siteSymmetrySymbol":"1","coordinates":[{"linear":[[1]],"constant":[{"numerator":0,"denominator":1}]}],"siteSymmetryOperations":[0]},"point":[0.25],"distance":0}'
+   * ```
+   */
+  toJSON(): {
+    position: WyckoffPosition;
+    point: P;
+    distance: P extends readonly number[] ? number : Rational;
+  } {
+    return { position: this.position, point: this.point, distance: this.distance };
+  }
+
+  /**
+   * Whether the two are the same distance, field by field; distances of points of different kinds
+   * never are.
+   *
+   * @throws TypeError where `other` is no `WyckoffDistance`.
+   * @example
+   * ```ts
+   * import { LineGroup, Rational } from 'symcrys';
+   *
+   * const s = LineGroup.of('pm').defaultSetting();
+   * s.wyckoffDistances([0.5])[1]?.equals(s.wyckoffDistances([0.5])[1]!); // => true
+   * s.wyckoffDistances([0.5])[1]?.equals(s.wyckoffDistances([new Rational(1, 2)])[1]!); // => false
+   * ```
+   */
+  equals(other: WyckoffDistance<unknown>): boolean {
+    const o = instance(other, WyckoffDistance, 'other', 'WyckoffDistance.equals') as WyckoffDistance<unknown>;
+    const a = this.point as readonly unknown[];
+    const b = o.point as readonly unknown[];
+    const same = (x: unknown, y: unknown): boolean =>
+      x instanceof Rational ? y instanceof Rational && x.equals(y) : typeof y === 'number' && x === y;
+    return (
+      this.position.equals(o.position) &&
+      a.length === b.length &&
+      a.every((x, i) => same(x, b[i])) &&
+      same(this.distance, o.distance)
+    );
+  }
+}

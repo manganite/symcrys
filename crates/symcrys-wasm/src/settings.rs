@@ -1,11 +1,14 @@
-//! The settings of the point groups for the class `Setting` of the layer in TypeScript
+//! The settings of the families of the catalogue for the class `Setting` of the layer in TypeScript
 //! (`crates/MAPPING.md`, "Keys and settings", rule K, decision 3): a setting holds its key and its
 //! 1-based index, which pass the boundary with each question and by which the native module asks
 //! the crate for the setting (`setting(index)` of the key); every answer is the crate's.
 
 use serde::Serialize;
 use symcrys::crystal_classes::CrystalClass;
+use symcrys::frieze_groups::FriezeGroup;
+use symcrys::line_groups::LineGroup;
 use symcrys::line_point_groups::LinePointGroup;
+use symcrys::plane_groups::PlaneGroup;
 use symcrys::plane_point_groups::PlanePointGroup;
 use symcrys::{CellAngle, CellParameter, CellRestrictions, Matrix, Setting};
 use wasm_bindgen::JsValue;
@@ -31,34 +34,66 @@ macro_rules! by_setting {
     }};
 }
 
-/// Calls `$body` with the key type `$K` of the point groups of the family that `$family` names
-/// (the crystal classes, the plane point groups and the point groups of the line), `$N` its
-/// dimension and `$op` the operation `Setting.method`; another family is a `TypeError`.
-macro_rules! by_point_setting {
-    ($family:expr, $method:literal, |$K:ident, $N:ident, $op:ident| $body:expr) => {{
+/// Calls `$body` with the key type `$K` of the family that `$family` names, one of those listed as
+/// `"Name" => Type, dimension`, `$N` the dimension of its groups and `$op` the operation
+/// `Setting.method`; another family is a `TypeError`.
+macro_rules! by_family {
+    ($family:expr, $method:literal, [$($name:literal => $T:ty, $n:literal);+ $(;)?],
+     |$K:ident, $N:ident, $op:ident| $body:expr) => {{
         const $op: &str = concat!("Setting.", $method);
         let family = $crate::boundary::text($family, "the family", $op)?;
         match family.as_str() {
-            "CrystalClass" => {
-                type $K = symcrys::crystal_classes::CrystalClass;
-                const $N: usize = 3;
+            $($name => {
+                type $K = $T;
+                const $N: usize = $n;
                 $body
-            }
-            "PlanePointGroup" => {
-                type $K = symcrys::plane_point_groups::PlanePointGroup;
-                const $N: usize = 2;
-                $body
-            }
-            "LinePointGroup" => {
-                type $K = symcrys::line_point_groups::LinePointGroup;
-                const $N: usize = 1;
-                $body
-            }
+            })+
             other => Err($crate::keys::not_of(other, $op).into()),
         }
     }};
 }
+pub(crate) use by_family;
+
+/// Calls `$body` as [`by_family!`] for the families of the point groups: the crystal classes, the
+/// plane point groups and the point groups of the line.
+macro_rules! by_point_setting {
+    ($family:expr, $method:literal, |$K:ident, $N:ident, $op:ident| $body:expr) => {
+        $crate::settings::by_family!($family, $method, [
+            "CrystalClass" => symcrys::crystal_classes::CrystalClass, 3;
+            "PlanePointGroup" => symcrys::plane_point_groups::PlanePointGroup, 2;
+            "LinePointGroup" => symcrys::line_point_groups::LinePointGroup, 1;
+        ], |$K, $N, $op| $body)
+    };
+}
 pub(crate) use by_point_setting;
+
+/// Calls `$body` as [`by_family!`] for the families of the groups with translations: the plane
+/// groups, the frieze groups and the line groups.
+macro_rules! by_affine_setting {
+    ($family:expr, $method:literal, |$K:ident, $N:ident, $op:ident| $body:expr) => {
+        $crate::settings::by_family!($family, $method, [
+            "PlaneGroup" => symcrys::plane_groups::PlaneGroup, 2;
+            "FriezeGroup" => symcrys::frieze_groups::FriezeGroup, 2;
+            "LineGroup" => symcrys::line_groups::LineGroup, 1;
+        ], |$K, $N, $op| $body)
+    };
+}
+pub(crate) use by_affine_setting;
+
+/// Calls `$body` as [`by_family!`] for every family the package binds.
+macro_rules! by_any_setting {
+    ($family:expr, $method:literal, |$K:ident, $N:ident, $op:ident| $body:expr) => {
+        $crate::settings::by_family!($family, $method, [
+            "CrystalClass" => symcrys::crystal_classes::CrystalClass, 3;
+            "PlanePointGroup" => symcrys::plane_point_groups::PlanePointGroup, 2;
+            "LinePointGroup" => symcrys::line_point_groups::LinePointGroup, 1;
+            "PlaneGroup" => symcrys::plane_groups::PlaneGroup, 2;
+            "FriezeGroup" => symcrys::frieze_groups::FriezeGroup, 2;
+            "LineGroup" => symcrys::line_groups::LineGroup, 1;
+        ], |$K, $N, $op| $body)
+    };
+}
+pub(crate) use by_any_setting;
 
 /// The setting of the key `$key` of the type `$K` with the index `$index`, which an instance of
 /// `Setting` passes to `$op`.
@@ -133,7 +168,14 @@ pub fn setting_parse(
     by_setting!(
         family,
         "parse",
-        [CrystalClass, PlanePointGroup, LinePointGroup],
+        [
+            CrystalClass,
+            PlanePointGroup,
+            LinePointGroup,
+            PlaneGroup,
+            FriezeGroup,
+            LineGroup
+        ],
         |K, OPERATION| Ok(read::<K>(&text(input, "the text", OPERATION)?, OPERATION)?)
     )
 }
@@ -152,7 +194,14 @@ pub fn setting_from_json(
     by_setting!(
         family,
         "fromJSON",
-        [CrystalClass, PlanePointGroup, LinePointGroup],
+        [
+            CrystalClass,
+            PlanePointGroup,
+            LinePointGroup,
+            PlaneGroup,
+            FriezeGroup,
+            LineGroup
+        ],
         |K, OPERATION| Ok(read::<K>(
             &text(json, "the JSON form, the text of a setting,", OPERATION)?,
             OPERATION
@@ -174,7 +223,14 @@ pub fn setting_to_string(
     by_setting!(
         family,
         "toString",
-        [CrystalClass, PlanePointGroup, LinePointGroup],
+        [
+            CrystalClass,
+            PlanePointGroup,
+            LinePointGroup,
+            PlaneGroup,
+            FriezeGroup,
+            LineGroup
+        ],
         |K, OPERATION| Ok(setting_of!(K, symbol, index, OPERATION).to_string())
     )
 }
@@ -193,7 +249,14 @@ pub fn setting_is_default(
     by_setting!(
         family,
         "isDefault",
-        [CrystalClass, PlanePointGroup, LinePointGroup],
+        [
+            CrystalClass,
+            PlanePointGroup,
+            LinePointGroup,
+            PlaneGroup,
+            FriezeGroup,
+            LineGroup
+        ],
         |K, OPERATION| Ok(setting_of!(K, symbol, index, OPERATION).is_default())
     )
 }
@@ -212,7 +275,14 @@ pub fn setting_symbol(
     by_setting!(
         family,
         "symbol",
-        [CrystalClass, PlanePointGroup, LinePointGroup],
+        [
+            CrystalClass,
+            PlanePointGroup,
+            LinePointGroup,
+            PlaneGroup,
+            FriezeGroup,
+            LineGroup
+        ],
         |K, OPERATION| Ok(setting_of!(K, symbol, index, OPERATION).symbol().to_owned())
     )
 }
@@ -231,7 +301,14 @@ pub fn setting_full_symbol(
     by_setting!(
         family,
         "fullSymbol",
-        [CrystalClass, PlanePointGroup, LinePointGroup],
+        [
+            CrystalClass,
+            PlanePointGroup,
+            LinePointGroup,
+            PlaneGroup,
+            FriezeGroup,
+            LineGroup
+        ],
         |K, OPERATION| Ok(setting_of!(K, symbol, index, OPERATION)
             .full_symbol()
             .to_owned())
@@ -252,7 +329,14 @@ pub fn setting_operations(
     by_setting!(
         family,
         "operations",
-        [CrystalClass, PlanePointGroup, LinePointGroup],
+        [
+            CrystalClass,
+            PlanePointGroup,
+            LinePointGroup,
+            PlaneGroup,
+            FriezeGroup,
+            LineGroup
+        ],
         |K, OPERATION| Ok(operations::list(
             setting_of!(K, symbol, index, OPERATION).operations(),
             OPERATION
@@ -274,12 +358,37 @@ pub fn setting_generators(
     by_setting!(
         family,
         "generators",
-        [CrystalClass, PlanePointGroup, LinePointGroup],
+        [
+            CrystalClass,
+            PlanePointGroup,
+            LinePointGroup,
+            PlaneGroup,
+            FriezeGroup,
+            LineGroup
+        ],
         |K, OPERATION| Ok(operations::list(
             setting_of!(K, symbol, index, OPERATION).generators(),
             OPERATION
         )?)
     )
+}
+
+/// `pointGroup()` of a setting of a group with translations: the key and the index of the setting
+/// of its point group.
+///
+/// # Errors
+///
+/// The refusals of the boundary for the key and the index of an instance that is none.
+#[wasm_bindgen(unchecked_return_type = "SettingParts")]
+pub fn setting_point_group(
+    #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "string")] symbol: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
+) -> Result<JsValue, JsValue> {
+    by_affine_setting!(family, "pointGroup", |K, _N, OPERATION| {
+        let setting = setting_of!(K, symbol, index, OPERATION);
+        Ok(to_js(&SettingParts::of(setting.point_group(), OPERATION)?))
+    })
 }
 
 /// The rows of a matrix in floating point.

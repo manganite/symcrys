@@ -1,5 +1,6 @@
-//! The keys of the point groups for the classes of the layer in TypeScript (`crates/MAPPING.md`,
-//! rule K): `CrystalClass`, `PlanePointGroup` and `LinePointGroup`. A key passes the boundary as
+//! The keys of the families of the catalogue for the classes of the layer in TypeScript
+//! (`crates/MAPPING.md`, rule K): `CrystalClass`, `PlanePointGroup` and `LinePointGroup`, and of the
+//! groups with translations `PlaneGroup`, `FriezeGroup` and `LineGroup`. A key passes the boundary as
 //! its symbol, as the crate writes it, which the native module reads back exactly; the layer makes
 //! the singletons of the symbols, which `crates/members.txt` holds, and gives each the questions
 //! of the crate. Every answer is the crate's.
@@ -8,13 +9,16 @@ use std::fmt::Display;
 
 use std::collections::BTreeMap;
 use symcrys::crystal_classes::{CrystalClass, LatticeAxes, UniqueAxis};
+use symcrys::frieze_groups::FriezeGroup;
+use symcrys::line_groups::LineGroup;
 use symcrys::line_point_groups::LinePointGroup;
+use symcrys::plane_groups::PlaneGroup;
 use symcrys::plane_point_groups::PlanePointGroup;
 use symcrys::{CatalogueKey, Setting, SettingQuery};
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
 
-use crate::arrays::Item;
+use crate::arrays::{Item, rationals_result};
 use crate::boundary::{
     Refusal, count_result, index_of, number, order, serde_reason, text, to_js, type_of,
 };
@@ -94,7 +98,14 @@ pub fn key_of(
     by_key!(
         family,
         "of",
-        [CrystalClass, PlanePointGroup, LinePointGroup],
+        [
+            CrystalClass,
+            PlanePointGroup,
+            LinePointGroup,
+            PlaneGroup,
+            FriezeGroup,
+            LineGroup
+        ],
         |K, OPERATION| {
             let read: K = text(symbol, "the symbol", OPERATION)?
                 .parse()
@@ -118,7 +129,14 @@ pub fn key_compare(
     by_key!(
         family,
         "compare",
-        [CrystalClass, PlanePointGroup, LinePointGroup],
+        [
+            CrystalClass,
+            PlanePointGroup,
+            LinePointGroup,
+            PlaneGroup,
+            FriezeGroup,
+            LineGroup
+        ],
         |K, OPERATION| {
             let a: K = key(a, "a", OPERATION)?;
             let b: K = key(b, "b", OPERATION)?;
@@ -140,7 +158,14 @@ pub fn key_ordinal(
     by_key!(
         family,
         "ordinal",
-        [CrystalClass, PlanePointGroup, LinePointGroup],
+        [
+            CrystalClass,
+            PlanePointGroup,
+            LinePointGroup,
+            PlaneGroup,
+            FriezeGroup,
+            LineGroup
+        ],
         |K, OPERATION| {
             let k: K = key(symbol, "the key", OPERATION)?;
             Ok(count_result(k.ordinal(), OPERATION)?)
@@ -237,7 +262,14 @@ pub fn key_settings(
     by_key!(
         family,
         "settings",
-        [CrystalClass, PlanePointGroup, LinePointGroup],
+        [
+            CrystalClass,
+            PlanePointGroup,
+            LinePointGroup,
+            PlaneGroup,
+            FriezeGroup,
+            LineGroup
+        ],
         |K, OPERATION| {
             let k: K = key(symbol, "the key", OPERATION)?;
             let indices = k
@@ -263,7 +295,14 @@ pub fn key_default_setting(
     by_key!(
         family,
         "defaultSetting",
-        [CrystalClass, PlanePointGroup, LinePointGroup],
+        [
+            CrystalClass,
+            PlanePointGroup,
+            LinePointGroup,
+            PlaneGroup,
+            FriezeGroup,
+            LineGroup
+        ],
         |K, OPERATION| {
             let k: K = key(symbol, "the key", OPERATION)?;
             Ok(index_result(k.default_setting(), OPERATION)?)
@@ -287,7 +326,14 @@ pub fn key_setting(
     by_key!(
         family,
         "setting",
-        [CrystalClass, PlanePointGroup, LinePointGroup],
+        [
+            CrystalClass,
+            PlanePointGroup,
+            LinePointGroup,
+            PlaneGroup,
+            FriezeGroup,
+            LineGroup
+        ],
         |K, OPERATION| {
             let k: K = key(symbol, "the key", OPERATION)?;
             let index = index_given(index, OPERATION)?;
@@ -372,8 +418,8 @@ pub fn crystal_class_setting_with(
     Ok(index_result(setting, OPERATION)?)
 }
 
-/// `settingWith(query)` of a plane point group or a point group of the line: the index of the
-/// setting the crate selects.
+/// `settingWith(query)` of a key whose only criterion is the symbol (every family but the crystal
+/// classes): the index of the setting the crate selects.
 ///
 /// # Errors
 ///
@@ -388,7 +434,13 @@ pub fn key_setting_with(
     by_key!(
         family,
         "settingWith",
-        [PlanePointGroup, LinePointGroup],
+        [
+            PlanePointGroup,
+            LinePointGroup,
+            PlaneGroup,
+            FriezeGroup,
+            LineGroup
+        ],
         |K, OPERATION| {
             let k: K = key(symbol, "the key", OPERATION)?;
             let q = criteria(query, &["symbol"], OPERATION)?;
@@ -503,7 +555,14 @@ pub fn key_from_json(
     by_key!(
         family,
         "fromJSON",
-        [CrystalClass, PlanePointGroup, LinePointGroup],
+        [
+            CrystalClass,
+            PlanePointGroup,
+            LinePointGroup,
+            PlaneGroup,
+            FriezeGroup,
+            LineGroup
+        ],
         |K, OPERATION| {
             let read: K = text(json, "the JSON form, the symbol,", OPERATION)?
                 .parse()
@@ -513,15 +572,98 @@ pub fn key_from_json(
     )
 }
 
-/// `crystalSystem()` of a plane point group, by the name of its variant.
+/// `crystalSystem()` of a plane point group, a plane group or a frieze group, by the name of its
+/// variant.
 ///
 /// # Errors
 ///
-/// A `TypeError` for a symbol of no plane point group.
+/// A `TypeError` for a symbol of no key.
 #[wasm_bindgen]
-pub fn plane_point_group_crystal_system(
+pub fn plane_crystal_system(
+    #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "string")] symbol: &JsValue,
 ) -> Result<String, JsValue> {
-    let k: PlanePointGroup = key(symbol, "the key", "PlanePointGroup.crystalSystem")?;
-    Ok(k.crystal_system().name().to_owned())
+    by_key!(
+        family,
+        "crystalSystem",
+        [PlanePointGroup, PlaneGroup, FriezeGroup],
+        |K, OPERATION| {
+            let k: K = key(symbol, "the key", OPERATION)?;
+            Ok(k.crystal_system().name().to_owned())
+        }
+    )
+}
+
+/// `number()` of a group with translations: its number in its family.
+///
+/// # Errors
+///
+/// A `TypeError` for a symbol of no key.
+#[wasm_bindgen]
+pub fn key_number(
+    #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "string")] symbol: &JsValue,
+) -> Result<u8, JsValue> {
+    by_key!(
+        family,
+        "number",
+        [PlaneGroup, FriezeGroup, LineGroup],
+        |K, OPERATION| {
+            let k: K = key(symbol, "the key", OPERATION)?;
+            Ok(k.number())
+        }
+    )
+}
+
+/// `pattersonSymmetry()` of a group with translations: the symbol of its Patterson symmetry.
+///
+/// # Errors
+///
+/// A `TypeError` for a symbol of no key.
+#[wasm_bindgen]
+pub fn key_patterson_symmetry(
+    #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "string")] symbol: &JsValue,
+) -> Result<String, JsValue> {
+    by_key!(
+        family,
+        "pattersonSymmetry",
+        [PlaneGroup, FriezeGroup, LineGroup],
+        |K, OPERATION| {
+            let k: K = key(symbol, "the key", OPERATION)?;
+            Ok(k.patterson_symmetry().to_string())
+        }
+    )
+}
+
+/// `bravaisLattice()` of a plane group, by the name of its variant.
+///
+/// # Errors
+///
+/// A `TypeError` for a symbol of no plane group.
+#[wasm_bindgen]
+pub fn plane_group_bravais_lattice(
+    #[wasm_bindgen(unchecked_param_type = "string")] symbol: &JsValue,
+) -> Result<String, JsValue> {
+    let k: PlaneGroup = key(symbol, "the key", "PlaneGroup.bravaisLattice")?;
+    Ok(k.bravais_lattice().name().to_owned())
+}
+
+/// `centringTranslations()` of a plane group: the parts of the rationals of each translation.
+///
+/// # Errors
+///
+/// A `TypeError` for a symbol of no plane group.
+#[wasm_bindgen(unchecked_return_type = "RationalParts[][]")]
+pub fn plane_group_centring_translations(
+    #[wasm_bindgen(unchecked_param_type = "string")] symbol: &JsValue,
+) -> Result<JsValue, JsValue> {
+    const OPERATION: &str = "PlaneGroup.centringTranslations";
+    let k: PlaneGroup = key(symbol, "the key", OPERATION)?;
+    let translations = k
+        .centring_translations()
+        .iter()
+        .map(|t| rationals_result(*t.components(), OPERATION))
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(to_js(&translations))
 }

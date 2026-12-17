@@ -19,7 +19,7 @@ tarball=$(cd "$package" && npm pack --silent --pack-destination "$project")
 cd "$project"
 printf '{ "private": true, "type": "module" }\n' > package.json
 npm install --silent --no-audit --no-fund "./$tarball" "typescript@$typescript"
-cp "$package"/tests/*.test.js "$package"/tests/*.ts "$package/tests/tsconfig.json" \
+cp "$package"/tests/*.js "$package"/tests/*.ts "$package/tests/tsconfig.json" \
   "$package/tests/missing.txt" tests/
 npx --no-install tsc -p tests/tsconfig.json
 node --test "tests/*.test.js"

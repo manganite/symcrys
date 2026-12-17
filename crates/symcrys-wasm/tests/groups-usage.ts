@@ -1,0 +1,133 @@
+// The declarations of the groups with translations and of the questions of points as a caller
+// imports them, checked by `tsc` under `strict`: what compiles, and with `@ts-expect-error`, what
+// does not.
+
+import {
+  AffineOperationDescription,
+  AsymmetricUnit,
+  CrystalClass,
+  FriezeGroup,
+  Hkl,
+  Lattice,
+  LineGroup,
+  LinePointGroup,
+  PlaneGroup,
+  PlanePointGroup,
+  Rational,
+  Setting,
+  SymmetryElement,
+  SymmetryElementKind,
+  SymOp,
+  Uvw,
+  WyckoffDistance,
+  WyckoffPosition,
+} from 'symcrys';
+import type {
+  AffineGroupKey,
+  AffineOp,
+  AffineOperationKind,
+  CatalogueKey,
+  Facet,
+  FriezeGroupSymbol,
+  Inequality,
+  LineGroupSymbol,
+  OrbitEntry,
+  PlaneGroupSymbol,
+  PointOp,
+  SiteSymmetry,
+} from 'symcrys';
+
+/** The keys of the groups with translations, written as the unions of their symbols. */
+export const plane: PlaneGroupSymbol = PlaneGroup.of('pmg').toString();
+export const frieze: FriezeGroupSymbol = FriezeGroup.of('p 1 1 g').toString();
+export const line: LineGroupSymbol = LineGroup.of('pm').toString();
+// @ts-expect-error: p211 is a symbol of a frieze group, not of a plane group.
+export const notPlane: PlaneGroupSymbol = 'p211';
+// @ts-expect-error: a key of one family is no key of another, though both write p1.
+export const wrongFamily: FriezeGroup = LineGroup.of('p1');
+export const keys: AffineGroupKey[] = [PlaneGroup.of('p2'), FriezeGroup.of('p211'), LineGroup.of('pm')];
+export const catalogue: CatalogueKey[] = keys;
+// @ts-expect-error: a point group is no group with translations.
+export const notAffine: AffineGroupKey = PlanePointGroup.of('2');
+// @ts-expect-error: the keys are the singletons of `of`, made by no constructor.
+new PlaneGroup();
+// @ts-expect-error: the query of a plane group has the criterion symbol only.
+PlaneGroup.of('p2').settingWith({ axes: 'Hexagonal' });
+
+/** A setting of a group with translations has the affine operations and descriptions. */
+const p2mg: Setting<PlaneGroup> = PlaneGroup.of('p2mg').defaultSetting();
+export const operations: AffineOp[] = p2mg.operations();
+export const generators: AffineOp[] = p2mg.generators();
+export const described: AffineOperationDescription[] = p2mg.describeOperations();
+export const kind: AffineOperationKind | undefined = described[0]?.kind;
+// @ts-expect-error: the operations of a group with translations are affine, not point operations.
+export const notPoint: PointOp[] = p2mg.operations();
+export const pointOperations: PointOp[] = PlanePointGroup.of('2mm').defaultSetting().operations();
+export const pointGroup: Setting<PlanePointGroup> = p2mg.pointGroup();
+export const linePointGroup: Setting<LinePointGroup> = LineGroup.of('pm').defaultSetting().pointGroup();
+// @ts-expect-error: the point group of a line group is a point group of the line.
+export const wrongPointGroup: Setting<PlanePointGroup> = LineGroup.of('pm').defaultSetting().pointGroup();
+// @ts-expect-error: a point group has no point group of a group with translations.
+PlanePointGroup.of('2mm').defaultSetting().pointGroup();
+// @ts-expect-error: a point group has no asymmetric unit.
+CrystalClass.of('m').defaultSetting().asymmetricUnit();
+// @ts-expect-error: a group with translations has no lattice basis of the Cartesian frame.
+p2mg.latticeBasis();
+// @ts-expect-error: a group with translations has no crystal forms.
+p2mg.crystalForms();
+export const unit: AsymmetricUnit = FriezeGroup.of('p2mm').defaultSetting().asymmetricUnit();
+export const inequalities: readonly Inequality[] = unit.inequalities();
+export const facets: readonly Facet[] = unit.facets();
+// @ts-expect-error: the fields of an inequality are read only.
+inequalities[0]!.bound = 2;
+
+/** An affine operation is described; a point operation is not. */
+const half = new Rational(1, 2);
+export const glide: AffineOperationDescription = new SymOp([[-1, 0], [0, 1]], [Rational.ZERO, half]).describe();
+// @ts-expect-error: a point operation has no affine description.
+SymOp.identity(2).describe();
+// @ts-expect-error: an operation with time reversal has no affine description.
+SymOp.identity(2, { translation: true, timeReversal: false }).describe();
+
+/** The site symmetry and the orbit of a point, typed by the kind of the point and of the group. */
+const exact: readonly Rational[] = [half, Rational.ZERO];
+export const affineSite: SiteSymmetry<readonly Rational[], AffineOp> = p2mg.siteSymmetry(exact);
+export const floatSite: SiteSymmetry<readonly number[], AffineOp> = p2mg.siteSymmetry([0.5, 1e-9], { tolerance: 1e-6 });
+export const pointSite: SiteSymmetry<readonly Rational[], PointOp> = PlanePointGroup.of('2mm').defaultSetting().siteSymmetry(exact);
+// @ts-expect-error: the site symmetry of a point of a group with translations holds affine operations.
+export const wrongSite: SiteSymmetry<readonly Rational[], PointOp> = p2mg.siteSymmetry(exact);
+// @ts-expect-error: a group with translations answers directions through its point group.
+p2mg.siteSymmetry(new Uvw(1, 0));
+// @ts-expect-error: an exact point takes no tolerance.
+p2mg.siteSymmetry(exact, { tolerance: 1e-6 });
+// @ts-expect-error: a face takes no tolerance.
+PlanePointGroup.of('2mm').defaultSetting().siteSymmetry(new Hkl(1, 0), { tolerance: 1e-6 });
+export const orbit: OrbitEntry<readonly number[]>[] = p2mg.orbit([0.1, 0.2]);
+export const exactOrbit: OrbitEntry<readonly Rational[]>[] = p2mg.orbit(exact);
+export const identified = affineSite.pointGroup();
+
+/** The Wyckoff positions and distances. */
+export const positions: WyckoffPosition[] = p2mg.wyckoffPositions();
+export const position: WyckoffPosition = p2mg.wyckoffPosition([0.25, 0.3], { tolerance: 0.01 });
+export const exactDistances: WyckoffDistance<readonly Rational[]>[] = p2mg.wyckoffDistances(exact);
+export const distance: Rational = exactDistances[0]!.distance;
+export const floatDistances: WyckoffDistance<readonly number[]>[] = p2mg.wyckoffDistances([0.1, 0.2], {
+  basis: new Lattice([[1, 0], [0, 2]]),
+});
+export const floatDistance: number = floatDistances[0]!.distance;
+// @ts-expect-error: an exact point is measured per coordinate, without a basis.
+p2mg.wyckoffDistances(exact, { basis: new Lattice([[1, 0], [0, 2]]) });
+// @ts-expect-error: the basis is a Lattice.
+p2mg.wyckoffDistances([0.1, 0.2], { basis: [[1, 0], [0, 2]] });
+
+/** The symmetry elements, and those of a box of a group with translations. */
+export const elements: SymmetryElement[] = CrystalClass.of('mmm').defaultSetting().symmetryElements();
+export const elementKind: SymmetryElementKind | undefined = elements[0]?.kind;
+export const order: -1 | 0 | 1 = SymmetryElementKind.compare('Mirror', 'Glide');
+export const inBox: SymmetryElement[] = p2mg.symmetryElementsIn(exact, exact);
+// @ts-expect-error: a point group has no translates of its elements.
+PlanePointGroup.of('2mm').defaultSetting().symmetryElementsIn(exact, exact);
+// @ts-expect-error: the corners of a box are exact.
+p2mg.symmetryElementsIn([0, 0], [1, 1]);
+// @ts-expect-error: the fields of an element are read only.
+elements[0]!.n = 3;

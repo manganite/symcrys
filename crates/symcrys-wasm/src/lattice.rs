@@ -427,6 +427,16 @@ fn lattice<const N: usize>(
     Lattice::new(square::<f64, N>(rows, name, operation)?).map_err(Refusal::of(operation))
 }
 
+/// The lattice of the basis that an instance of `Lattice` passes as the argument `name` of
+/// `operation`, in the dimension `N` of what it is passed to.
+pub(crate) fn lattice_of<const N: usize>(
+    basis: &JsValue,
+    name: &str,
+    operation: &'static str,
+) -> Result<Lattice<N>, Refusal> {
+    lattice::<N>(basis_rows(basis, name, operation)?, name, operation)
+}
+
 /// `new Lattice(basis)` and `Lattice.fromJSON(json)`.
 fn made<const N: usize>(rows: Vec<Vec<f64>>, operation: &'static str) -> Result<JsValue, Refusal> {
     Ok(basis_result(&lattice::<N>(rows, "basis", operation)?))

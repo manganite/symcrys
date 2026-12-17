@@ -268,7 +268,7 @@ test('a site that is no direction or face, or of another dimension, is refused',
   throwsKind(() => s.siteSymmetry(new Uvw(0, 0, 0)), 'ZeroVector', { operation: 'Setting.siteSymmetry' });
   throwsKind(() => s.orbit(new Hkl(0, 0, 0)), 'ZeroVector', { operation: 'Setting.orbit' });
   throwsError(() => s.siteSymmetry(new Uvw(1, 0)), RangeError);
-  throwsError(() => s.orbit([1, 0, 0]), TypeError, 'Setting.orbit: x must be a Uvw or a Hkl, not an array');
+  throwsError(() => s.orbit('[100]'), TypeError, 'Setting.orbit: the point must be an array of numbers or Rationals, not string');
   // An image beyond the safe integers is refused as an overflow.
   throwsKind(() => CrystalClass.of('6mm').defaultSetting().orbit(new Uvw(2 ** 53 - 1, -1, 0)), 'Overflow', { operation: 'Setting.orbit' });
 });

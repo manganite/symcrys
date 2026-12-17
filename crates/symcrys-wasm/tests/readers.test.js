@@ -98,8 +98,7 @@ test('a site symmetry is unequal to one that differs in one field', () => {
   const x = { linear: [[1, 0, 0], [0, 1, 0], [0, 0, 1]] };
   const changes = [
     { site: { indices: [0, 0, 2] } }, { siteType: 'Uvw' }, { operations: [0, ...json.operations.slice(1, -1), 47] },
-    { group: [x, ...json.group.slice(1, -1), x] }, { translations: [[1, 0, 0], ...json.translations.slice(1)] },
-    { multiplicity: 3 }, { isGeneral: true },
+    { group: [x, ...json.group.slice(1, -1), x] }, { multiplicity: 3 }, { isGeneral: true },
   ];
   for (const change of changes) {
     assert.equal(SiteSymmetry.fromJSON({ ...json, ...change }).equals(s), false, JSON.stringify(change));

@@ -28,15 +28,33 @@ export type { CellRestrictions } from './cells.js';
 export { CoordinateChange } from './change.js';
 export { Coordinates } from './coordinates.js';
 export { ConventionalDefect, GroupDefect, SymcrysError, ToleranceDefect } from './errors.js';
-export { DirectionElements, OperationDescription, SymmetryPosition } from './descriptions.js';
-export type { OperationKind, Sense } from './descriptions.js';
+export {
+  AffineOperationDescription,
+  DirectionElements,
+  OperationDescription,
+  SymmetryPosition,
+} from './descriptions.js';
+export type { AffineOperationKind, OperationKind, Sense } from './descriptions.js';
+export { AsymmetricUnit, SymmetryElement, SymmetryElementKind } from './elements.js';
+export type { Facet, Inequality } from './elements.js';
 export { CrystalForm } from './forms.js';
 export { Hkil, Hkl, IndexForm, SymbolicIndices, Uvtw, Uvw } from './indices.js';
-export { CrystalClass, LinePointGroup, PlanePointGroup } from './keys.js';
+export {
+  CrystalClass,
+  FriezeGroup,
+  LineGroup,
+  LinePointGroup,
+  PlaneGroup,
+  PlanePointGroup,
+} from './keys.js';
 export type {
+  AffineGroupKey,
   CatalogueKey,
   CrystalClassSymbol,
+  FriezeGroupSymbol,
+  LineGroupSymbol,
   LinePointGroupSymbol,
+  PlaneGroupSymbol,
   PlanePointGroupSymbol,
   PointGroupKey,
 } from './keys.js';
@@ -44,6 +62,7 @@ export { CellAngles, CellParameters, Lattice, PlaneCellParameters } from './latt
 export type { DirectVector, ReciprocalVector } from './lattice.js';
 export { SymOp } from './operations.js';
 export type { AffineOp, PointOp } from './operations.js';
+export { WyckoffDistance, WyckoffPosition } from './positions.js';
 export { Rational } from './rational.js';
 export { Setting } from './setting.js';
 export { Identified, OrbitEntry, SiteSymmetry } from './sites.js';
