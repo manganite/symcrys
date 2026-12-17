@@ -8,11 +8,11 @@
 
 import * as native from '../pkg/symcrys_wasm.js';
 import type { HeldOrthogonalMatrix, HeldTensor } from '../pkg/symcrys_wasm.js';
-import { instance, jsonInteger, jsonObject, options as optionsOf, rows } from './arguments.js';
+import { entriesOf, instance, jsonInteger, jsonObject, options as optionsOf, rows } from './arguments.js';
 import { heldMatrixOf } from './cartesian.js';
 import type { OrthogonalMatrix } from './cartesian.js';
 import { call, within } from './errors.js';
-import { Flat } from './flat.js';
+import { Flat, Input } from './flat.js';
 import * as members from './members.js';
 import { sameNumbers } from './sites.js';
 import { GIVEN, describe, given } from './values.js';
@@ -747,7 +747,7 @@ export function tensorFormOf(data: Float64Array): TensorForm {
 function jsonRows(value: unknown, name: string, length: number, operation: string): readonly (readonly number[])[] {
   if (
     !Array.isArray(value) ||
-    !value.every((row: unknown) => Array.isArray(row) && row.every((x: unknown) => typeof x === 'number'))
+    !entriesOf(value).every((row) => Array.isArray(row) && entriesOf(row).every((x) => typeof x === 'number'))
   ) {
     throw new TypeError(`${operation}: ${name} must be an array of rows of numbers, not ${describe(value)}`);
   }
@@ -834,11 +834,11 @@ export class TensorForm {
         throw new TypeError(`${operation}: parameters must be an array of lists of indices, not ${describe(listed)}`);
       }
       const parameters = Object.freeze(
-        listed.map((p: unknown, k) => {
+        entriesOf(listed).map((p, k) => {
           if (!Array.isArray(p)) {
             throw new TypeError(`${operation}: parameter ${k} must be an array of indices, not ${describe(p)}`);
           }
-          const indices = p.map((x: unknown, i) => jsonInteger(x, `index ${i} of parameter ${k}`, operation, 0));
+          const indices = entriesOf(p).map((x, i) => jsonInteger(x, `index ${i} of parameter ${k}`, operation, 0));
           if (indices.length !== n || indices.some((i) => i > 2)) {
             throw new RangeError(`${operation}: parameter ${k} has ${n} indices, each 0, 1 or 2`);
           }
@@ -1031,8 +1031,9 @@ export class Tensor {
         'dimension',
         'tolerance',
       ]);
+      const components = Input.of(operation, (w) => w.numbers(args[1], 'the components'));
       this.#held = call(() =>
-        native.tensor_new(spec.rank(), spec.kind(), spec.intrinsic(), args[1], dimension, tolerance, false),
+        native.tensor_new(spec.rank(), spec.kind(), spec.intrinsic(), components, dimension, tolerance, false),
       );
     }
     Object.freeze(this);
@@ -1057,13 +1058,14 @@ export class Tensor {
     return within(operation, () => {
       const fields = jsonObject(json, 'Tensor', '{ spec, components, dimension, tolerance? }', operation);
       const spec = TensorSpec.fromJSON(fields['spec']);
+      const components = Input.of(operation, (w) => w.numbers(fields['components'], 'the components'));
       return tensorOf(
         call(() =>
           native.tensor_new(
             spec.rank(),
             spec.kind(),
             spec.intrinsic(),
-            fields['components'],
+            components,
             fields['dimension'],
             fields['tolerance'],
             true,
@@ -1105,8 +1107,15 @@ export class Tensor {
     const operation = 'Tensor.readVoigt';
     const s = instance(spec, TensorSpec, 'the specification', operation);
     const { tolerance } = optionsOf(options, operation, ['tolerance']);
+    const array = Input.of(operation, (w) => {
+      // The shape of the notation: 6 numbers, or the rows of a matrix.
+      const rows = Array.isArray(voigt) && Array.isArray(voigt[0]);
+      w.boolean(rows, 'the shape of the array');
+      if (rows) w.rows(voigt, "the array in Voigt's notation", 'numbers');
+      else w.numbers(voigt, "the array in Voigt's notation");
+    });
     return tensorOf(
-      call(() => native.tensor_read_voigt(s.rank(), s.kind(), s.intrinsic(), voigt, factors, tolerance)),
+      call(() => native.tensor_read_voigt(s.rank(), s.kind(), s.intrinsic(), array, factors, tolerance)),
     );
   }
 

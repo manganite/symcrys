@@ -6,10 +6,10 @@
 // (decision 22).
 
 import * as native from '../pkg/symcrys_wasm.js';
-import { instance, jsonInteger, jsonIntegers, jsonObject, numbers, rows } from './arguments.js';
+import { entriesOf, instance, jsonInteger, jsonIntegers, jsonObject, numbers, rows } from './arguments.js';
 import { CoordinateChange, readChange } from './change.js';
 import { call, within } from './errors.js';
-import { Flat } from './flat.js';
+import { Flat, Input } from './flat.js';
 import { Hkl, Uvw } from './indices.js';
 import type {
   CrystalClass,
@@ -20,11 +20,11 @@ import type {
   PointGroupKey,
 } from './keys.js';
 import { DIMENSIONS, POINT_FAMILIES, familyOf, familyOfType, keyOf } from './keys.js';
-import { CartesianOp, cartesianIdentifiedOf, readCartesianOperation } from './cartesian.js';
+import { CartesianOp, cartesianIdentifiedOf, readCartesianOperation, writeCartesianOp } from './cartesian.js';
 import type { AnyCartesianOp } from './cartesian.js';
 import type { CartesianIdentified } from './cartesian.js';
 import type { AffineOp, PointOp } from './operations.js';
-import { SymOp, partsOf, readOperation } from './operations.js';
+import { SymOp, readOperation, writeOp } from './operations.js';
 import { Rational } from './rational.js';
 import { Setting, settingOf } from './setting.js';
 import { GIVEN, describe, given } from './values.js';
@@ -141,14 +141,15 @@ function siteFromJSON(type: unknown, json: unknown, name: string, operation: str
         `forms of Rationals, not ${describe(json)}`,
     );
   }
-  if (json.every((x: unknown) => typeof x === 'number')) {
-    if (!json.every((x: number) => Number.isFinite(x))) {
+  const coordinates = entriesOf(json);
+  if (coordinates.every((x) => typeof x === 'number')) {
+    if (!coordinates.every((x) => Number.isFinite(x))) {
       throw new RangeError(`${operation}: a coordinate of the ${name} is not finite`);
     }
-    return numbers(json as number[]);
+    return numbers(coordinates as number[]);
   }
-  if (json.every((x: unknown) => typeof x === 'object' && x !== null && !Array.isArray(x))) {
-    return Object.freeze(json.map((x: unknown) => Rational.fromJSON(x)));
+  if (coordinates.every((x) => typeof x === 'object' && x !== null && !Array.isArray(x))) {
+    return Object.freeze(coordinates.map((x) => Rational.fromJSON(x)));
   }
   throw new TypeError(
     `${operation}: the coordinates of the ${name} are all numbers or all JSON forms of Rationals`,
@@ -222,7 +223,8 @@ function sameOperation(a: unknown, b: unknown): boolean {
 
 /** The operations of the JSON form of the group of a site symmetry, which `operation` reads: all
  * the JSON forms of `CartesianOp`s, which hold a matrix, or all those of `SymOp`s. */
-function groupFromJSON(group: readonly unknown[], operation: string): readonly (PointOrAffineOp | AnyCartesianOp)[] {
+function groupFromJSON(listed: readonly unknown[], operation: string): readonly (PointOrAffineOp | AnyCartesianOp)[] {
+  const group = entriesOf(listed);
   const cartesian = (op: unknown) => typeof op === 'object' && op !== null && 'matrix' in op;
   const first = group.length > 0 && cartesian(group[0]);
   if (group.some((op) => cartesian(op) !== first)) {
@@ -230,7 +232,7 @@ function groupFromJSON(group: readonly unknown[], operation: string): readonly (
       `${operation}: the group holds operations of one kind: all Cartesian operations or all SymOps`,
     );
   }
-  return group.map((op: unknown) => (first ? CartesianOp.fromJSON(op) : (SymOp.fromJSON(op) as PointOrAffineOp)));
+  return group.map((op) => (first ? CartesianOp.fromJSON(op) : (SymOp.fromJSON(op) as PointOrAffineOp)));
 }
 
 /**
@@ -443,7 +445,7 @@ export class SiteSymmetry<X extends Site, O> {
       if (!Array.isArray(listed)) {
         throw new TypeError(`${operation}: translations must be an array, not ${describe(listed)}`);
       }
-      const translations = listed.map((t: unknown, i) => jsonIntegers(t, `translation ${i}`, operation));
+      const translations = entriesOf(listed).map((t, i) => jsonIntegers(t, `translation ${i}`, operation));
       if (translations.some((t) => t.length !== n)) {
         throw new RangeError(`${operation}: a translation is not of the dimension ${n} of the site`);
       }
@@ -573,16 +575,22 @@ export class SiteSymmetry<X extends Site, O> {
     | Identified<PointGroupKey>
     | CartesianIdentified<PointGroupKey>
     | undefined {
+    const operation = 'SiteSymmetry.pointGroup';
     const group: readonly (PointOrAffineOp | AnyCartesianOp)[] = this.group;
+    // The fields after the site, as the native module reads them (`SiteRest` of
+    // `src/analyses.rs`, `SiteFields` of `src/cartesian.rs`).
+    const rest = (w: Input, writeGroup: (w: Input) => void): void => {
+      w.integers(this.operations, 'the operations');
+      writeGroup(w);
+      w.rows(this.translations, 'the translations', 'integers');
+      w.integer(this.multiplicity, 'the multiplicity');
+      w.boolean(this.isGeneral, 'isGeneral');
+    };
     if (group[0] instanceof CartesianOp) {
-      const fields = {
-        site: this.site,
-        operations: this.operations,
-        group: group.map((op) => (op as AnyCartesianOp).toJSON()),
-        translations: this.translations,
-        multiplicity: this.multiplicity,
-        isGeneral: this.isGeneral,
-      };
+      const fields = Input.of(operation, (w) => {
+        w.numbers(this.site, 'the site');
+        rest(w, (w) => w.list(group as readonly AnyCartesianOp[], 'the group', writeCartesianOp, 'operation'));
+      });
       return cartesianIdentifiedOf(call(() => native.site_symmetry_cartesian_point_group(fields)));
     }
     const ops = group as readonly PointOrAffineOp[];
@@ -590,14 +598,11 @@ export class SiteSymmetry<X extends Site, O> {
     const kind = type === 'Uvw' ? 'uvw' : type === 'Hkl' ? 'hkl' : type;
     const affine = ops.some((op) => op.translationPart() !== undefined);
     const magnetic = ops.some((op) => op.timeReversal() !== undefined);
-    const fields = {
-      site: siteData(this.site),
-      operations: this.operations,
-      group: ops.map((op) => partsOf(op)),
-      translations: this.translations,
-      multiplicity: this.multiplicity,
-      isGeneral: this.isGeneral,
-    };
+    const entries = type === 'exact' ? 'rationals' : type === 'float' ? 'numbers' : 'integers';
+    const fields = Input.of(operation, (w) => {
+      w.entries(siteData(this.site), 'the site', entries);
+      rest(w, (w) => w.list(ops, 'the group', writeOp, 'operation'));
+    });
     return identifiedOf(call(() => native.site_symmetry_point_group(kind, affine, magnetic, fields)));
   }
 

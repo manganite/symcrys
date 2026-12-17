@@ -3,13 +3,33 @@
 // and p as plain values (rule Q). Every value is made, read and answered by the crate.
 
 import * as native from '../pkg/symcrys_wasm.js';
-import { exact, exactness, instance, jsonObject, options as optionsOf } from './arguments.js';
+import { exactness, instance, jsonObject, options as optionsOf } from './arguments.js';
 import { call } from './errors.js';
-import { Flat } from './flat.js';
+import { Flat, Input } from './flat.js';
 import type { Hkl, Uvw } from './indices.js';
-import { directArgument, reciprocalArgument } from './vectors.js';
+import { directArgument, reciprocalArgument, vectorInput } from './vectors.js';
 import type { Rational } from './rational.js';
 import { GIVEN, given } from './values.js';
+
+/** Writes the change (P, p) of its parts as the native module reads it (`Given` of
+ * `src/change.rs`): the rows of P and the components of p, rationals of the kind `entries`. */
+function writeChange(
+  w: Input,
+  linear: unknown,
+  shift: unknown,
+  names: readonly [string, string],
+  entries: 'rationals' | 'rationalForms',
+): void {
+  w.rows(linear, names[0], entries);
+  w.entries(shift, names[1], entries);
+}
+
+/** The input of the change `change`, an argument of `operation`. */
+export function changeInput(change: CoordinateChange, operation: string): Float64Array {
+  return Input.of(operation, (w) =>
+    writeChange(w, change.linearPart(), change.originShift(), ['the linear part', 'the origin shift'], 'rationals'),
+  );
+}
 
 /** The change of the parts the crate gave. */
 function changeOf(data: Float64Array): CoordinateChange {
@@ -83,8 +103,7 @@ export class CoordinateChange {
         : Flat.read(
             call(() =>
               native.coordinate_change_new(
-                exact(args[0], 'linear', operation),
-                exact(args[1], 'shift', operation),
+                Input.of(operation, (w) => writeChange(w, args[0], args[1], ['linear', 'shift'], 'rationals')),
               ),
             ),
             changeFields,
@@ -112,7 +131,9 @@ export class CoordinateChange {
   static fromLinear(linear: readonly (readonly Rational[])[]): CoordinateChange {
     const operation = 'CoordinateChange.fromLinear';
     return changeOf(
-      call(() => native.coordinate_change_from_linear(exact(linear, 'linear', operation))),
+      call(() =>
+        native.coordinate_change_from_linear(Input.of(operation, (w) => w.rows(linear, 'linear', 'rationals'))),
+      ),
     );
   }
 
@@ -141,8 +162,13 @@ export class CoordinateChange {
     shift: readonly number[],
     options?: { readonly tolerance?: number | undefined },
   ): CoordinateChange {
-    const { tolerance } = optionsOf(options, 'CoordinateChange.read', ['tolerance']);
-    return changeOf(call(() => native.coordinate_change_read(linear, shift, tolerance)));
+    const operation = 'CoordinateChange.read';
+    const { tolerance } = optionsOf(options, operation, ['tolerance']);
+    const change = Input.of(operation, (w) => {
+      w.rows(linear, 'linear', 'numbers');
+      w.numbers(shift, 'shift');
+    });
+    return changeOf(call(() => native.coordinate_change_read(change, tolerance)));
   }
 
   /**
@@ -175,13 +201,10 @@ export class CoordinateChange {
    * ```
    */
   static fromJSON(json: unknown): CoordinateChange {
-    const { linear, shift } = jsonObject(
-      json,
-      'CoordinateChange',
-      '{ linear, shift }',
-      'CoordinateChange.fromJSON',
-    );
-    return changeOf(call(() => native.coordinate_change_from_json(linear, shift)));
+    const operation = 'CoordinateChange.fromJSON';
+    const { linear, shift } = jsonObject(json, 'CoordinateChange', '{ linear, shift }', operation);
+    const change = Input.of(operation, (w) => writeChange(w, linear, shift, ['linear', 'shift'], 'rationalForms'));
+    return changeOf(call(() => native.coordinate_change_from_json(change)));
   }
 
   /**
@@ -211,7 +234,7 @@ export class CoordinateChange {
    */
   inverseLinearPart(): readonly (readonly Rational[])[] {
     return Flat.read(
-      call(() => native.coordinate_change_inverse_linear_part(this.#linear, this.#shift)),
+      call(() => native.coordinate_change_inverse_linear_part(changeInput(this, 'CoordinateChange.inverseLinearPart'))),
       (r) => r.rationalRows(),
     );
   }
@@ -246,7 +269,7 @@ export class CoordinateChange {
    * ```
    */
   inverse(): CoordinateChange {
-    return changeOf(call(() => native.coordinate_change_inverse(this.#linear, this.#shift)));
+    return changeOf(call(() => native.coordinate_change_inverse(changeInput(this, 'CoordinateChange.inverse'))));
   }
 
   /**
@@ -268,10 +291,9 @@ export class CoordinateChange {
    * ```
    */
   then(next: CoordinateChange): CoordinateChange {
-    const n = instance(next, CoordinateChange, 'next', 'CoordinateChange.then');
-    return changeOf(
-      call(() => native.coordinate_change_then(this.#linear, this.#shift, n.#linear, n.#shift)),
-    );
+    const operation = 'CoordinateChange.then';
+    const n = instance(next, CoordinateChange, 'next', operation);
+    return changeOf(call(() => native.coordinate_change_then(changeInput(this, operation), changeInput(n, operation))));
   }
 
   /**
@@ -295,11 +317,10 @@ export class CoordinateChange {
   point(x: readonly Rational[]): readonly Rational[];
   point(x: readonly number[]): readonly number[];
   point(x: readonly Rational[] | readonly number[]): readonly Rational[] | readonly number[] {
-    const kind = exactness(x, 'the point', 'CoordinateChange.point');
-    return vectorOf(
-      kind,
-      call(() => native.coordinate_change_point(this.#linear, this.#shift, kind, x)),
-    );
+    const operation = 'CoordinateChange.point';
+    const kind = exactness(x, 'the point', operation);
+    const point = vectorInput(kind, x, 'the point', operation);
+    return vectorOf(kind, call(() => native.coordinate_change_point(changeInput(this, operation), kind, point)));
   }
 
   /**
@@ -323,11 +344,10 @@ export class CoordinateChange {
   direction(uvw: readonly Rational[]): readonly Rational[];
   direction(uvw: readonly number[]): readonly number[];
   direction(uvw: Uvw | readonly Rational[] | readonly number[]): readonly Rational[] | readonly number[] {
-    const [kind, value] = directArgument(uvw, 'uvw', 'CoordinateChange.direction');
-    return vectorOf(
-      kind,
-      call(() => native.coordinate_change_direction(this.#linear, this.#shift, kind, value)),
-    );
+    const operation = 'CoordinateChange.direction';
+    const [kind, value] = directArgument(uvw, 'uvw', operation);
+    const direction = vectorInput(kind, value, 'the direction', operation);
+    return vectorOf(kind, call(() => native.coordinate_change_direction(changeInput(this, operation), kind, direction)));
   }
 
   /**
@@ -353,11 +373,10 @@ export class CoordinateChange {
   face(hkl: readonly Rational[]): readonly Rational[];
   face(hkl: readonly number[]): readonly number[];
   face(hkl: Hkl | readonly Rational[] | readonly number[]): readonly Rational[] | readonly number[] {
-    const [kind, value] = reciprocalArgument(hkl, 'hkl', 'CoordinateChange.face');
-    return vectorOf(
-      kind,
-      call(() => native.coordinate_change_face(this.#linear, this.#shift, kind, value)),
-    );
+    const operation = 'CoordinateChange.face';
+    const [kind, value] = reciprocalArgument(hkl, 'hkl', operation);
+    const face = vectorInput(kind, value, 'the face', operation);
+    return vectorOf(kind, call(() => native.coordinate_change_face(changeInput(this, operation), kind, face)));
   }
 
   /**
@@ -377,7 +396,9 @@ export class CoordinateChange {
    * ```
    */
   metric(g: readonly (readonly number[])[]): readonly (readonly number[])[] {
-    return Flat.read(call(() => native.coordinate_change_metric(this.#linear, this.#shift, g)), (r) =>
+    const operation = 'CoordinateChange.metric';
+    const metric = Input.of(operation, (w) => w.rows(g, 'the metric', 'numbers'));
+    return Flat.read(call(() => native.coordinate_change_metric(changeInput(this, operation), metric)), (r) =>
       r.rows(),
     );
   }
@@ -408,9 +429,8 @@ export class CoordinateChange {
    * ```
    */
   equals(other: CoordinateChange): boolean {
-    const o = instance(other, CoordinateChange, 'other', 'CoordinateChange.equals');
-    return call(() =>
-      native.coordinate_change_equals(this.#linear, this.#shift, o.#linear, o.#shift),
-    );
+    const operation = 'CoordinateChange.equals';
+    const o = instance(other, CoordinateChange, 'other', operation);
+    return call(() => native.coordinate_change_equals(changeInput(this, operation), changeInput(o, operation)));
   }
 }

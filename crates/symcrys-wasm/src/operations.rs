@@ -6,7 +6,6 @@
 //! `NonMagnetic` or `Magnetic` by the time reversal. Every value is made, read, written, compared
 //! and answered by the crate.
 
-use serde::Deserialize;
 use symcrys::{
     CoordinateChange, Hkl, Magnetic, NonMagnetic, Rational, SymOp, TimeReversal, TranslationPart,
     Uvw, Vector,
@@ -14,13 +13,10 @@ use symcrys::{
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
 
-use crate::arrays::{
-    Item, array, dimension, dimension_given, integers, integers_result, rationals, rows, square,
-    vector,
-};
-use crate::boundary::{Refusal, flag, index_of, number, remedy, serde_reason, text, type_of};
+use crate::arrays::{array, dimension, dimension_given, integers, integers_result, square, vector};
+use crate::boundary::{Refusal, flag, index_of, number, remedy, text};
 use crate::change::change_given;
-use crate::flat::{Encode, Flat};
+use crate::flat::{Encode, Flat, Input};
 use crate::vectors::{Coefficients, Fixed, Image};
 
 /// An operation as a result: the rows of its linear part W, the translation part w of an affine
@@ -125,18 +121,6 @@ pub(crate) fn list<const N: usize, T: Reversal, W: Translation<N>>(
     Flat::of(ops, operation)
 }
 
-/// The fields of an operation that a caller or an instance passes: those of a `SymOp` of the
-/// package or of its JSON form.
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Fields {
-    linear: Item,
-    #[serde(default)]
-    translation: Option<Item>,
-    #[serde(default)]
-    time_reversal: Option<Item>,
-}
-
 /// An operation as a caller or an instance passes it, of any dimension and kind.
 pub(crate) struct Given {
     linear: Vec<Vec<i64>>,
@@ -145,67 +129,24 @@ pub(crate) struct Given {
 }
 
 impl Given {
-    /// The parts `linear`, `translation` and `time_reversal`, the arguments of `operation` named
-    /// `name`, each `undefined` where it is absent.
-    fn read_parts(
-        linear: &JsValue,
-        translation: &JsValue,
-        time_reversal: &JsValue,
-        name: &str,
-        operation: &'static str,
-    ) -> Result<Self, Refusal> {
-        let linear = rows(
-            linear,
-            &format!("the linear part of {name}"),
-            operation,
-            integers,
-        )?;
-        let translation = if translation.is_undefined() {
-            None
-        } else {
-            Some(rationals(
-                translation,
-                &format!("the translation part of {name}"),
-                operation,
-            )?)
-        };
-        let time_reversal = flag(
-            time_reversal,
-            &format!("the time reversal of {name}"),
-            operation,
-        )?;
+    /// The operation that the layer wrote (`writeOperation` of `ts/operations.ts`): the rows of
+    /// its linear part, its translation part and its time reversal, each an option.
+    pub(crate) fn read_from(r: &mut Input) -> Result<Self, Refusal> {
         Ok(Self {
-            linear,
-            translation,
-            time_reversal,
+            linear: r.list(|r| Ok(r.integers()))?,
+            translation: r.option(Input::rationals)?,
+            time_reversal: r.option(|r| Ok(r.boolean()))?,
         })
     }
 
-    /// The operation `value`, an object of its parts, the argument `name` of `operation`.
-    pub(crate) fn read(
-        value: &JsValue,
-        name: &str,
-        operation: &'static str,
-    ) -> Result<Self, Refusal> {
-        let refused = |reason: String| {
-            Refusal::Type(format!(
-                "{operation}: {name} must be an operation, an object of its linear part, its \
-                 translation part and its time reversal: {reason}"
-            ))
-        };
-        if !value.is_object() || value.is_array() {
-            return Err(refused(type_of(value)));
-        }
-        let fields: Fields =
-            serde_wasm_bindgen::from_value(value.clone()).map_err(|e| refused(serde_reason(&e)))?;
-        let absent = JsValue::UNDEFINED;
-        Self::read_parts(
-            &fields.linear.0,
-            fields.translation.as_ref().map_or(&absent, |t| &t.0),
-            fields.time_reversal.as_ref().map_or(&absent, |t| &t.0),
-            name,
-            operation,
-        )
+    /// The operation of the input `data` of `operation`.
+    pub(crate) fn read(data: &[f64], operation: &'static str) -> Result<Self, Refusal> {
+        Input::read(data, operation, Self::read_from)
+    }
+
+    /// The operations of the list of the input `data` of `operation`.
+    pub(crate) fn list(data: &[f64], operation: &'static str) -> Result<Vec<Self>, Refusal> {
+        Input::read(data, operation, |r| r.list(Self::read_from))
     }
 
     /// The number of rows of the linear part, the dimension.
@@ -258,8 +199,8 @@ macro_rules! by_kind {
 
 /// The operation `value` that an instance passes to `operation`, read in the type its kind gives,
 /// and the dimension, checked.
-fn this(value: &JsValue, operation: &'static str) -> Result<(Given, usize), Refusal> {
-    let given = Given::read(value, "the operation", operation)?;
+fn this(value: &[f64], operation: &'static str) -> Result<(Given, usize), Refusal> {
+    let given = Given::read(value, operation)?;
     let n = dimension(given.dimension(), "the linear part", operation)?;
     Ok((given, n))
 }
@@ -284,18 +225,10 @@ fn made<const N: usize, T: Reversal, W: Translation<N>>(
 /// The refusals of the boundary and of `SymOp::new`.
 #[wasm_bindgen]
 pub fn sym_op_new(
-    #[wasm_bindgen(unchecked_param_type = "unknown")] linear: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "unknown")] translation: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "unknown")] time_reversal: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "Float64Array")] op: &[f64],
 ) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "SymOp";
-    let given = Given::read_parts(
-        linear,
-        translation,
-        time_reversal,
-        "the operation",
-        OPERATION,
-    )?;
+    let given = Given::read(op, OPERATION)?;
     let n = dimension(given.dimension(), "the linear part", OPERATION)?;
     let kind = given.kind();
     Ok(by_kind!(n, kind, made(given, OPERATION))?)
@@ -308,10 +241,10 @@ pub fn sym_op_new(
 /// The refusals of the boundary and of `SymOp::new`.
 #[wasm_bindgen]
 pub fn sym_op_from_json(
-    #[wasm_bindgen(unchecked_param_type = "unknown")] json: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "Float64Array")] json: &[f64],
 ) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "SymOp.fromJSON";
-    let given = Given::read(json, "the JSON form", OPERATION)?;
+    let given = Given::read(json, OPERATION)?;
     let n = dimension(given.dimension(), "the linear part", OPERATION)?;
     let kind = given.kind();
     Ok(by_kind!(n, kind, made(given, OPERATION))?)
@@ -494,7 +427,7 @@ fn written<const N: usize, T: Reversal, W: Translation<N>>(
 /// The refusals of the boundary for the parts of an instance that is none.
 #[wasm_bindgen]
 pub fn sym_op_to_string(
-    #[wasm_bindgen(unchecked_param_type = "unknown")] op: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "Float64Array")] op: &[f64],
 ) -> Result<String, JsValue> {
     const OPERATION: &str = "SymOp.toString";
     let (given, n) = this(op, OPERATION)?;
@@ -519,7 +452,7 @@ fn reverses<const N: usize, T: Reversal, W: Translation<N>>(
 /// The refusals of the boundary for the parts of an instance that is none.
 #[wasm_bindgen]
 pub fn sym_op_has_time_reversal(
-    #[wasm_bindgen(unchecked_param_type = "unknown")] op: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "Float64Array")] op: &[f64],
 ) -> Result<bool, JsValue> {
     const OPERATION: &str = "SymOp.hasTimeReversal";
     let (given, n) = this(op, OPERATION)?;
@@ -549,12 +482,12 @@ fn equal<const N: usize, T: Reversal, W: Translation<N>>(
 /// The refusals of the boundary for the parts of an instance that is none.
 #[wasm_bindgen]
 pub fn sym_op_equals(
-    #[wasm_bindgen(unchecked_param_type = "unknown")] a: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "unknown")] b: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "Float64Array")] a: &[f64],
+    #[wasm_bindgen(unchecked_param_type = "Float64Array")] b: &[f64],
 ) -> Result<bool, JsValue> {
     const OPERATION: &str = "SymOp.equals";
     let (a, n) = this(a, OPERATION)?;
-    let b = Given::read(b, "the other operation", OPERATION)?;
+    let b = Given::read(b, OPERATION)?;
     let kind = a.kind();
     Ok(by_kind!(n, kind, equal(a, b, OPERATION))?)
 }
@@ -585,12 +518,12 @@ fn composed<const N: usize, T: Reversal, W: Translation<N>>(
 /// the crate's refusals.
 #[wasm_bindgen]
 pub fn sym_op_compose(
-    #[wasm_bindgen(unchecked_param_type = "unknown")] a: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "unknown")] b: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "Float64Array")] a: &[f64],
+    #[wasm_bindgen(unchecked_param_type = "Float64Array")] b: &[f64],
 ) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "SymOp.compose";
     let (a, n) = this(a, OPERATION)?;
-    let b = Given::read(b, "the other operation", OPERATION)?;
+    let b = Given::read(b, OPERATION)?;
     let kind = a.kind();
     Ok(by_kind!(n, kind, composed(a, b, OPERATION))?)
 }
@@ -612,7 +545,7 @@ fn inverted<const N: usize, T: Reversal, W: Translation<N>>(
 /// The crate's refusals.
 #[wasm_bindgen]
 pub fn sym_op_inverse(
-    #[wasm_bindgen(unchecked_param_type = "unknown")] op: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "Float64Array")] op: &[f64],
 ) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "SymOp.inverse";
     let (given, n) = this(op, OPERATION)?;
@@ -647,9 +580,9 @@ fn image_of_point<const N: usize, T: Reversal, W: Translation<N>>(
 /// The refusals of the boundary for the point and its length; the crate's refusals.
 #[wasm_bindgen]
 pub fn sym_op_point(
-    #[wasm_bindgen(unchecked_param_type = "unknown")] op: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "Float64Array")] op: &[f64],
     #[wasm_bindgen(unchecked_param_type = "'exact' | 'float'")] kind: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "unknown")] x: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "Float64Array")] x: &[f64],
 ) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "SymOp.point";
     let (given, n) = this(op, OPERATION)?;
@@ -685,12 +618,12 @@ fn image_of_indices<const N: usize, T: Reversal, W: Translation<N>>(
 /// The refusals of the boundary for the indices and their number; the crate's refusals.
 #[wasm_bindgen]
 pub fn sym_op_direction(
-    #[wasm_bindgen(unchecked_param_type = "unknown")] op: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "readonly number[]")] indices: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "Float64Array")] op: &[f64],
+    #[wasm_bindgen(unchecked_param_type = "Float64Array")] indices: &[f64],
 ) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "SymOp.direction";
     let (given, n) = this(op, OPERATION)?;
-    let indices = integers(indices, "the indices of the direction", OPERATION)?;
+    let indices = integers(indices, OPERATION)?;
     let kind = given.kind();
     Ok(by_kind!(
         n,
@@ -706,12 +639,12 @@ pub fn sym_op_direction(
 /// The refusals of the boundary for the indices and their number; the crate's refusals.
 #[wasm_bindgen]
 pub fn sym_op_face(
-    #[wasm_bindgen(unchecked_param_type = "unknown")] op: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "readonly number[]")] indices: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "Float64Array")] op: &[f64],
+    #[wasm_bindgen(unchecked_param_type = "Float64Array")] indices: &[f64],
 ) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "SymOp.face";
     let (given, n) = this(op, OPERATION)?;
-    let indices = integers(indices, "the indices of the face", OPERATION)?;
+    let indices = integers(indices, OPERATION)?;
     let kind = given.kind();
     Ok(by_kind!(
         n,
@@ -723,12 +656,11 @@ pub fn sym_op_face(
 /// `transformed(change)`.
 fn changed<const N: usize, T: Reversal, W: Translation<N>>(
     given: Given,
-    linear: &JsValue,
-    shift: &JsValue,
+    change: &[f64],
     operation: &'static str,
 ) -> Result<Vec<f64>, Refusal> {
     let op = given.typed::<N, T, W>("the operation", operation)?;
-    let change = change_given::<N>(linear, shift, operation)?;
+    let change = change_given::<N>(change, operation)?;
     let transformed = W::transformed(&op, &change).map_err(Refusal::of(operation))?;
     Flat::of(&transformed, operation)
 }
@@ -741,27 +673,13 @@ fn changed<const N: usize, T: Reversal, W: Translation<N>>(
 /// A `RangeError` for a change of another dimension; the crate's refusals.
 #[wasm_bindgen]
 pub fn sym_op_transformed(
-    #[wasm_bindgen(unchecked_param_type = "unknown")] op: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "unknown")] linear: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "unknown")] shift: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "Float64Array")] op: &[f64],
+    #[wasm_bindgen(unchecked_param_type = "Float64Array")] change: &[f64],
 ) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "SymOp.transformed";
     let (given, n) = this(op, OPERATION)?;
     let kind = given.kind();
-    Ok(by_kind!(n, kind, changed(given, linear, shift, OPERATION))?)
-}
-
-/// The operations of a list that a caller passes as `name`, each read as `Given`.
-pub(crate) fn given_list(
-    value: &JsValue,
-    name: &str,
-    operation: &'static str,
-) -> Result<Vec<Given>, Refusal> {
-    crate::arrays::entries(value, name, operation)?
-        .iter()
-        .enumerate()
-        .map(|(i, op)| Given::read(op, &format!("operation {i} of {name}"), operation))
-        .collect()
+    Ok(by_kind!(n, kind, changed(given, change, OPERATION))?)
 }
 
 #[cfg(test)]

@@ -124,16 +124,18 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     group and the point-group map of a setting. A group, an orthogonal matrix and a map are made
     and checked once and held in the WebAssembly module, released by the garbage collector; their
     JSON forms write the data they were made from.
-  - The magnetic point groups: the keys `MagneticPointGroup`, with its variant as `kind` and the
-    constructors `white`, `grey` and `blackWhite`, and `BlackWhitePointGroup`, with their symbols
-    as unions and the union `MagneticGroupKey`; their Schoenflies and Shubnikov symbols, crystal
-    classes, properties and settings, whose operations, site symmetries and Cartesian operations
-    carry time reversal; the magnetic Wyckoff positions with the moments allowed at their
-    coordinates (`MagneticWyckoffPosition`); the map onto the family group (`FamilyGroupMap`,
-    `Setting.familyGroup`) and the unitary subgroup (`Setting.unitarySubgroup`); and the magnetic
-    point group of Cartesian operations with time reversal and of a site symmetry, of a face of
-    a magnetic crystal for instance. A method of a setting whose result depends on the family has
-    an overload for a setting whose family the type does not tell, of the union of the results.
+  - The magnetic point groups: the keys `MagneticPointGroup`, with its variant as `kind`, the
+    constructors `white`, `grey` and `blackWhite` and the black-and-white group of a group
+    (`blackWhiteGroup()`, `undefined` for a white or a grey group), and `BlackWhitePointGroup`,
+    with their symbols as unions and the union `MagneticGroupKey`; their Schoenflies and
+    Shubnikov symbols, crystal classes, properties and settings, whose operations, site
+    symmetries and Cartesian operations carry time reversal; the magnetic Wyckoff positions with
+    the moments allowed at their coordinates (`MagneticWyckoffPosition`); the map onto the
+    family group (`FamilyGroupMap`, `Setting.familyGroup`) and the unitary subgroup
+    (`Setting.unitarySubgroup`); and the magnetic point group of Cartesian operations with time
+    reversal and of a site symmetry, of a face of a magnetic crystal for instance. A method of a
+    setting whose result depends on the family has an overload for a setting whose family the
+    type does not tell, of the union of the results.
   - The property tensors: the specifications `TensorSpec` and `MagneticTensorSpec`, the
     vocabulary (`TensorRank`, `TensorKind`, `IntrinsicSymmetry`, `TimeParity`,
     `MagneticTensorProperty`, `VoigtFactor`) as unions of names, the forms of a tensor under the

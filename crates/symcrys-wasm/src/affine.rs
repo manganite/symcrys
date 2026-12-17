@@ -4,18 +4,17 @@
 //! translations, as flat data (`crate::flat`). A description that an instance passes back
 //! (`lineDirection()`) is read as the crate's struct again; every answer is the crate's.
 
-use serde::Deserialize;
 use symcrys::{AffineOperationDescription, AffineOperationKind, NonMagnetic, Rational, Vector};
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
 
 use crate::analyses::{DescriptionParts, GivenDescription, dimension_of};
-use crate::arrays::{Item, by_dimension, integers_result, rationals, rationals_result, vector};
-use crate::boundary::{Refusal, serde_reason, type_of};
+use crate::arrays::{by_dimension, integers_result, rationals_result, vector};
+use crate::boundary::Refusal;
 use crate::conversion::Parts;
-use crate::flat::{Flat, encode_fields};
+use crate::flat::{Flat, Input, encode_fields};
 use crate::indices::{CoordinatesParts, GivenCoordinates};
-use crate::names::{Member, member, named};
+use crate::names::{Member, member_named, named};
 use crate::operations::Given;
 use crate::settings::{by_setting, setting_of};
 
@@ -111,10 +110,10 @@ fn described<const N: usize>(given: Given, operation: &'static str) -> Result<Ve
 /// A `TypeError` for a point operation or one with time reversal; the crate's refusals.
 #[wasm_bindgen]
 pub fn sym_op_describe(
-    #[wasm_bindgen(unchecked_param_type = "unknown")] op: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "Float64Array")] op: &[f64],
 ) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "SymOp.describe";
-    let given = Given::read(op, "the operation", OPERATION)?;
+    let given = Given::read(op, OPERATION)?;
     if given.kind() != (false, true) {
         return Err(Refusal::Type(format!(
             "{OPERATION}: is asked of an affine operation without time reversal"
@@ -129,85 +128,63 @@ pub fn sym_op_describe(
     )?)
 }
 
-/// The fields of a description of an affine operation that an instance passes.
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
+/// A description of an affine operation that an instance passes, as the layer wrote it
+/// (`writeAffineDescription` of `ts/descriptions.ts`): its kind as the name of its member, the
+/// description of its linear part, its translation part, the location of its element, its
+/// intrinsic translation and its inversion point, each but the kind and the linear part an option.
 struct Fields {
-    kind: Item,
-    linear: Item,
-    #[serde(default)]
-    translation: Option<Item>,
-    #[serde(default)]
-    location: Option<Item>,
-    #[serde(default)]
-    intrinsic_translation: Option<Item>,
-    #[serde(default)]
-    inversion_point: Option<Item>,
+    kind: AffineOperationKind,
+    linear: GivenDescription,
+    translation: Option<Vec<Rational>>,
+    location: Option<GivenCoordinates>,
+    intrinsic_translation: Option<Vec<Rational>>,
+    inversion_point: Option<Vec<Rational>>,
 }
 
-/// The fields of a location that an instance passes.
-#[derive(Deserialize)]
-struct LocationFields {
-    linear: Item,
-    constant: Item,
+impl Fields {
+    /// The fields of the input `data` of `operation`.
+    fn read(data: &[f64], operation: &'static str) -> Result<Self, Refusal> {
+        Input::read(data, operation, |r| {
+            Ok(Self {
+                kind: member_named(&r.text(), "the kind", operation)?,
+                linear: GivenDescription::read_from(r)?,
+                translation: r.option(Input::rationals)?,
+                location: r.option(GivenCoordinates::read_from)?,
+                intrinsic_translation: r.option(Input::rationals)?,
+                inversion_point: r.option(Input::rationals)?,
+            })
+        })
+    }
 }
 
-/// The vector `item` of `operation`, named `name`, where it is present.
+/// The vector `given` of `operation`, named `name`, where it is present.
 fn present<const N: usize>(
-    item: Option<&Item>,
+    given: Option<Vec<Rational>>,
     name: &str,
     operation: &'static str,
 ) -> Result<Option<Vector<Rational, N>>, Refusal> {
-    item.filter(|i| !i.0.is_undefined())
-        .map(|i| vector(rationals(&i.0, name, operation)?, name, operation))
-        .transpose()
+    given.map(|v| vector(v, name, operation)).transpose()
 }
 
 /// `lineDirection()`: the description of the crate of the fields, in the dimension `N`.
 fn line_direction<const N: usize>(
-    fields: &Fields,
+    fields: Fields,
     operation: &'static str,
 ) -> Result<Vec<f64>, Refusal> {
-    let location = match fields.location.as_ref().filter(|l| !l.0.is_undefined()) {
-        None => None,
-        Some(l) => {
-            let parts: LocationFields =
-                serde_wasm_bindgen::from_value(l.0.clone()).map_err(|e| {
-                    Refusal::Type(format!(
-                        "{operation}: the location is no object of its fields: {}",
-                        serde_reason(&e)
-                    ))
-                })?;
-            Some(
-                GivenCoordinates::read(
-                    &parts.linear.0,
-                    &parts.constant.0,
-                    [
-                        "the linear part of the location",
-                        "the constant terms of the location",
-                    ],
-                    operation,
-                )?
-                .coordinates::<N>(operation)?,
-            )
-        }
-    };
     let d = AffineOperationDescription {
-        kind: member(&fields.kind.0, "the kind", operation)?,
-        linear: GivenDescription::read(&fields.linear.0, "the linear part", operation)?
-            .typed::<N>(operation)?,
-        translation: present(fields.translation.as_ref(), "the translation", operation)?,
-        location,
+        kind: fields.kind,
+        linear: fields.linear.typed::<N>(operation)?,
+        translation: present(fields.translation, "the translation", operation)?,
+        location: fields
+            .location
+            .map(|l| l.coordinates::<N>(operation))
+            .transpose()?,
         intrinsic_translation: present(
-            fields.intrinsic_translation.as_ref(),
+            fields.intrinsic_translation,
             "the intrinsic translation",
             operation,
         )?,
-        inversion_point: present(
-            fields.inversion_point.as_ref(),
-            "the inversion point",
-            operation,
-        )?,
+        inversion_point: present(fields.inversion_point, "the inversion point", operation)?,
     };
     let direction = d
         .line_direction()
@@ -224,28 +201,16 @@ fn line_direction<const N: usize>(
 /// The refusals of the boundary for the fields of an instance that is none.
 #[wasm_bindgen]
 pub fn affine_operation_description_line_direction(
-    #[wasm_bindgen(unchecked_param_type = "unknown")] description: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "Float64Array")] description: &[f64],
     #[wasm_bindgen(unchecked_param_type = "number")] n: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "AffineOperationDescription.lineDirection";
-    if !description.is_object() || description.is_array() {
-        return Err(Refusal::Type(format!(
-            "{OPERATION}: the description must be an object of its fields, not {}",
-            type_of(description)
-        ))
-        .into());
-    }
-    let fields: Fields = serde_wasm_bindgen::from_value(description.clone()).map_err(|e| {
-        Refusal::Type(format!(
-            "{OPERATION}: the description is no object of its fields: {}",
-            serde_reason(&e)
-        ))
-    })?;
+    let fields = Fields::read(description, OPERATION)?;
     let n = dimension_of(n, OPERATION)?;
     Ok(by_dimension!(
         n,
         "the dimension",
         OPERATION,
-        line_direction(&fields, OPERATION)
+        line_direction(fields, OPERATION)
     )?)
 }

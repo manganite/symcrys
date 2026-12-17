@@ -80,12 +80,12 @@ fn affine_made<const N: usize>(
 ///
 /// # Errors
 ///
-/// A `TypeError` for a list that is no array of affine operations without time reversal; a
+/// A `TypeError` for an operation that is no affine operation without time reversal; a
 /// `RangeError` for an empty list, which gives no dimension, and operations of different
 /// dimensions; the crate's refusals.
 #[wasm_bindgen]
 pub fn affine_group_new(
-    #[wasm_bindgen(unchecked_param_type = "unknown")] operations: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "Float64Array")] operations: &[f64],
     from_json: bool,
 ) -> Result<HeldAffineGroup, JsValue> {
     let operation = if from_json {
@@ -93,7 +93,7 @@ pub fn affine_group_new(
     } else {
         "AffineGroup"
     };
-    let ops = operations::given_list(operations, "the operations", operation)?;
+    let ops = Given::list(operations, operation)?;
     let Some(first) = ops.first() else {
         return Err(Refusal::Range(format!(
             "{operation}: the list of operations is empty, and the dimension is that of the \
@@ -129,7 +129,7 @@ pub fn affine_group_new(
 fn site_of<const N: usize>(
     group: &AffineGroup<N>,
     kind: &JsValue,
-    x: &JsValue,
+    x: &[f64],
     options_tolerance: &JsValue,
     operation: &'static str,
 ) -> Result<Vec<f64>, Refusal> {
@@ -152,7 +152,7 @@ fn site_of<const N: usize>(
 fn orbit_of<const N: usize>(
     group: &AffineGroup<N>,
     kind: &JsValue,
-    x: &JsValue,
+    x: &[f64],
     options_tolerance: &JsValue,
     operation: &'static str,
 ) -> Result<Vec<f64>, Refusal> {
@@ -288,7 +288,7 @@ impl HeldAffineGroup {
     pub fn site_symmetry(
         &self,
         #[wasm_bindgen(unchecked_param_type = "'exact' | 'float'")] kind: &JsValue,
-        #[wasm_bindgen(unchecked_param_type = "unknown")] x: &JsValue,
+        #[wasm_bindgen(unchecked_param_type = "Float64Array")] x: &[f64],
         #[wasm_bindgen(unchecked_param_type = "unknown")] options_tolerance: &JsValue,
     ) -> Result<Vec<f64>, JsValue> {
         const OPERATION: &str = "AffineGroup.siteSymmetry";
@@ -311,7 +311,7 @@ impl HeldAffineGroup {
     pub fn orbit(
         &self,
         #[wasm_bindgen(unchecked_param_type = "'exact' | 'float'")] kind: &JsValue,
-        #[wasm_bindgen(unchecked_param_type = "unknown")] x: &JsValue,
+        #[wasm_bindgen(unchecked_param_type = "Float64Array")] x: &[f64],
         #[wasm_bindgen(unchecked_param_type = "unknown")] options_tolerance: &JsValue,
     ) -> Result<Vec<f64>, JsValue> {
         const OPERATION: &str = "AffineGroup.orbit";
@@ -406,13 +406,13 @@ pub struct HeldPointGroupMap {
 fn direction_of<const N: usize>(
     map: &PointGroupMap<N>,
     kind: &JsValue,
-    indices: &JsValue,
+    indices: &[f64],
     site: bool,
     operation: &'static str,
 ) -> Result<Vec<f64>, Refusal> {
     let face = is_face(kind, operation)?;
     let indices = array::<i64, N>(
-        integers(indices, "the indices of the direction", operation)?,
+        integers(indices, operation)?,
         "the indices of the direction",
         operation,
     )?;
@@ -451,7 +451,7 @@ impl HeldPointGroupMap {
     pub fn site_symmetry(
         &self,
         #[wasm_bindgen(unchecked_param_type = "'uvw' | 'hkl'")] kind: &JsValue,
-        #[wasm_bindgen(unchecked_param_type = "readonly number[]")] indices: &JsValue,
+        #[wasm_bindgen(unchecked_param_type = "Float64Array")] indices: &[f64],
     ) -> Result<Vec<f64>, JsValue> {
         const OPERATION: &str = "PointGroupMap.siteSymmetry";
         Ok(with_map!(&self.map, |m, N| direction_of::<N>(
@@ -469,7 +469,7 @@ impl HeldPointGroupMap {
     pub fn orbit(
         &self,
         #[wasm_bindgen(unchecked_param_type = "'uvw' | 'hkl'")] kind: &JsValue,
-        #[wasm_bindgen(unchecked_param_type = "readonly number[]")] indices: &JsValue,
+        #[wasm_bindgen(unchecked_param_type = "Float64Array")] indices: &[f64],
     ) -> Result<Vec<f64>, JsValue> {
         const OPERATION: &str = "PointGroupMap.orbit";
         Ok(with_map!(&self.map, |m, N| direction_of::<N>(

@@ -8,7 +8,7 @@
 import * as native from '../pkg/symcrys_wasm.js';
 import type { CellAngle, CellParameter, CellRestrictions, UniqueAxis } from './cells.js';
 import { call, within } from './errors.js';
-import { Flat } from './flat.js';
+import { Flat, Input } from './flat.js';
 import type {
   AffineGroupKey,
   BlackWhitePointGroup,
@@ -39,7 +39,7 @@ import {
 } from './keys.js';
 import { operationsOf } from './operations.js';
 import type { AffineOp, PointOp, SymOp } from './operations.js';
-import { exact, exactness, instance, jsonIntegers as jsonIntegerList, jsonObject, options as optionsOf } from './arguments.js';
+import { exactness, instance, jsonIntegers as jsonIntegerList, jsonObject, options as optionsOf } from './arguments.js';
 import { affineDescriptionsOf, descriptionsOf, positionsOf } from './descriptions.js';
 import type {
   AffineOperationDescription,
@@ -70,6 +70,7 @@ import type { Identified, OrbitEntry, Point, Site, SiteSymmetry } from './sites.
 import { specArgument, tensorFormOf } from './tensors.js';
 import type { MagneticTensorSpec, TensorForm, TensorSpec } from './tensors.js';
 import { GIVEN, describe, given } from './values.js';
+import { vectorInput } from './vectors.js';
 import type {
   CrystalFormType,
   LatticeAxes,
@@ -638,7 +639,13 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
       return siteSymmetryOf(
         type,
         call(() =>
-          native.setting_site_symmetry(this.#family(), this.#ordinal(), this.#index, kind, x.indices),
+          native.setting_site_symmetry(
+            this.#family(),
+            this.#ordinal(),
+            this.#index,
+            kind,
+            vectorInput('indices', x.indices, 'the indices of the site', operation),
+          ),
         ),
       ) as SiteSymmetry<Site, PointOp<boolean | undefined> | AffineOp>;
     }
@@ -701,7 +708,15 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
       const [kind, type] = x instanceof Uvw ? (['uvw', 'Uvw'] as const) : (['hkl', 'Hkl'] as const);
       return orbitOf(
         type,
-        call(() => native.setting_orbit(this.#family(), this.#ordinal(), this.#index, kind, x.indices)),
+        call(() =>
+          native.setting_orbit(
+            this.#family(),
+            this.#ordinal(),
+            this.#index,
+            kind,
+            vectorInput('indices', x.indices, 'the indices of the site', operation),
+          ),
+        ),
       );
     }
     const [kind, point] = pointOf(x, operation);
@@ -873,7 +888,7 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
           this.#index,
           kind,
           point,
-          basis?.basis(),
+          Input.of(operation, (w) => w.option(basis?.basis(), (w, b) => w.rows(b, 'the basis', 'numbers'))),
           tolerance,
         ),
       ),
@@ -936,8 +951,8 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
           this.#family(),
           this.#ordinal(),
           this.#index,
-          exact(lower, 'lower', operation),
-          exact(upper, 'upper', operation),
+          Input.of(operation, (w) => w.rationals(lower, 'lower')),
+          Input.of(operation, (w) => w.rationals(upper, 'upper')),
         ),
       ),
     );
@@ -1203,14 +1218,14 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
 /** The kind of a point that a caller passes to `operation`, exact where its coordinates are
  * `Rational`s, in floating point where they are numbers (decision 8), and the point as the native
  * module reads it: a `TypeError` for a value that is no array, or a mix. */
-function pointOf(x: unknown, operation: string): ['exact' | 'float', unknown] {
+function pointOf(x: unknown, operation: string): ['exact' | 'float', Float64Array] {
   if (!Array.isArray(x)) {
     throw new TypeError(
       `${operation}: the point must be an array of numbers or Rationals, not ${describe(x)}`,
     );
   }
   const kind = exactness(x, 'the point', operation);
-  return [kind, kind === 'exact' ? exact(x, 'the point', operation) : x];
+  return [kind, vectorInput(kind, x, 'the point', operation)];
 }
 
 /** The map onto a family group of a result of the crate: the family of the group, the ordinal of

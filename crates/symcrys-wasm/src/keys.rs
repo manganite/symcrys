@@ -573,6 +573,25 @@ pub fn magnetic_point_group_black_white(
     Ok(key_result(group, OPERATION)?)
 }
 
+/// `blackWhiteGroup()` of a magnetic point group: the ordinal of the black-and-white point group
+/// the group is, an option, none for a white or a grey group.
+///
+/// # Errors
+///
+/// A `TypeError` for an ordinal that is no integer, a `RangeError` for one of no key.
+#[wasm_bindgen]
+pub fn magnetic_point_group_black_white_group(
+    #[wasm_bindgen(unchecked_param_type = "number")] ordinal: &JsValue,
+) -> Result<Vec<f64>, JsValue> {
+    const OPERATION: &str = "MagneticPointGroup.blackWhiteGroup";
+    let k: MagneticPointGroup = key(ordinal, "the key", OPERATION)?;
+    let group = k
+        .black_white_group()
+        .map(|g| key_result(g, OPERATION))
+        .transpose()?;
+    Ok(Flat::of(&group, OPERATION)?)
+}
+
 /// `K.fromJSON(json)`: the ordinal of the key that the crate reads from the JSON form, the symbol.
 ///
 /// # Errors

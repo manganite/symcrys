@@ -22,8 +22,10 @@ use crate::conversion::{
 #[wasm_bindgen(typescript_custom_section)]
 const REFUSAL: &str = r#"
 /** A refusal of the native module, which the layer in TypeScript throws as an error of the
- * language: a `TypeError`, a `RangeError` or a `SymcrysError` of the kind and data given. */
+ * language: a `TypeError`, a `RangeError` or a `SymcrysError` of the kind and data given; an
+ * `Error` where an input that the layer wrote is not read as written, which no caller causes. */
 export type Refusal =
+  | { error: 'Error'; message: string }
   | { error: 'TypeError'; message: string }
   | { error: 'RangeError'; message: string }
   | { error: 'SymcrysError'; kind: string; data: Record<string, unknown>; message: string };
@@ -59,6 +61,9 @@ pub(crate) enum Refusal {
         /// The text of the binding.
         message: String,
     },
+    /// An input that the layer wrote and that is not read as written (`flat::Input`), which no
+    /// input of a caller causes: an `Error`, with the text of the binding.
+    Mismatch(String),
 }
 
 impl Refusal {
@@ -106,6 +111,7 @@ impl Refusal {
 impl From<Refusal> for JsValue {
     fn from(refusal: Refusal) -> Self {
         let thrown = match refusal {
+            Refusal::Mismatch(message) => Thrown::Error { message },
             Refusal::Type(message) => Thrown::TypeError { message },
             Refusal::Range(message) => Thrown::RangeError { message },
             Refusal::Crate {
@@ -140,6 +146,9 @@ pub(crate) fn to_js<T: Serialize>(value: &T) -> JsValue {
 #[derive(Serialize)]
 #[serde(tag = "error")]
 enum Thrown {
+    Error {
+        message: String,
+    },
     TypeError {
         message: String,
     },
@@ -311,7 +320,13 @@ fn integer_of(x: f64, name: &str, operation: &'static str) -> Result<i64, Refusa
 /// [`integer`] reads it, and a `RangeError` where it is negative or beyond the counts of the
 /// crate (`usize`).
 pub(crate) fn index_of(x: f64, name: &str, operation: &'static str) -> Result<usize, Refusal> {
-    let n = integer_of(x, name, operation)?;
+    count_given(integer_of(x, name, operation)?, name, operation)
+}
+
+/// A count or an index, the integer `n` that a caller passes as `name` to `operation`, checked as
+/// an integer (by [`index_of`], or by the layer in an input of flat data): a `RangeError` where it
+/// is negative or beyond the counts of the crate (`usize`).
+pub(crate) fn count_given(n: i64, name: &str, operation: &'static str) -> Result<usize, Refusal> {
     usize::try_from(n).map_err(|_| {
         Refusal::Range(format!(
             "{operation}: {name} must be an integer from 0 to {}, not {n}",
@@ -379,21 +394,24 @@ pub(crate) fn order<T: Ord>(a: &T, b: &T) -> i32 {
     }
 }
 
-/// The operation that [`json_integer`] names, which the reader of the layer that calls it, within
-/// its own name, replaces by that name (`within` of the layer).
-const READER: &str = "JSON.integer";
+/// The operation that [`checked_integer`] names, which the function of the layer that calls it,
+/// within its own name, replaces by that name (`within` of the layer).
+const CHECKER: &str = "Input.integer";
 
-/// An integer of a JSON form that a reader of the layer checks as the integers of a caller are
-/// checked (rule N). The errors name [`READER`], which the reader renames.
+/// An integer that the layer checks as the integers of a caller are checked (rule N): an integer
+/// of a JSON form, and an entry of an array of integers that is no integer within ±(2⁵³ − 1),
+/// which the writer of the input (`Input` of `ts/flat.ts`) passes here to be refused, so that
+/// every integer of a caller is refused by [`integer`]. The errors name [`CHECKER`], which the
+/// layer renames.
 ///
 /// # Errors
 ///
 /// A `TypeError` for a value that is no integer; an overflow beyond ±(2⁵³ − 1).
 #[wasm_bindgen]
-pub fn json_integer(
+pub fn checked_integer(
     #[wasm_bindgen(unchecked_param_type = "unknown")] value: &JsValue,
     name: &str,
 ) -> Result<f64, JsValue> {
-    let n = integer(value, name, READER)?;
-    Ok(integer_result(n, READER)?)
+    let n = integer(value, name, CHECKER)?;
+    Ok(integer_result(n, CHECKER)?)
 }

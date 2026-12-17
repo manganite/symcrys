@@ -5,8 +5,13 @@
 import * as native from '../pkg/symcrys_wasm.js';
 import { instance, jsonObject, numbers } from './arguments.js';
 import { call } from './errors.js';
-import { Flat } from './flat.js';
+import { Flat, Input } from './flat.js';
 import { GIVEN, given } from './values.js';
+
+/** The input of the integers `values`, named `name`, an argument of `operation`. */
+function indicesInput(values: unknown, name: string, operation: string): Float64Array {
+  return Input.of(operation, (w) => w.integers(values, name));
+}
 
 
 /** The coefficients of a symbolic Miller index, as the native module gives them. */
@@ -67,7 +72,7 @@ export class Hkl {
   constructor(...indices: number[]);
   constructor(...args: unknown[]) {
     const indices =
-      args[0] === GIVEN ? (args[1] as readonly number[]) : numbersOf(call(() => native.hkl_new(args)));
+      args[0] === GIVEN ? (args[1] as readonly number[]) : numbersOf(call(() => native.hkl_new(indicesInput(args, 'the indices', 'Hkl'))));
     this.indices = indices;
     Object.freeze(this);
   }
@@ -108,7 +113,7 @@ export class Hkl {
   static compare(a: Hkl, b: Hkl): -1 | 0 | 1 {
     const x = instance(a, Hkl, 'a', 'Hkl.compare');
     const y = instance(b, Hkl, 'b', 'Hkl.compare');
-    return call(() => native.hkl_compare(x.indices, y.indices));
+    return call(() => native.hkl_compare(indicesInput(x.indices, 'a', 'Hkl.compare'), indicesInput(y.indices, 'b', 'Hkl.compare')));
   }
 
   /**
@@ -125,7 +130,7 @@ export class Hkl {
    */
   static fromJSON(json: unknown): Hkl {
     const { indices } = jsonObject(json, 'Hkl', '{ indices }', 'Hkl.fromJSON');
-    return given(Hkl, numbersOf(call(() => native.hkl_from_json(indices))));
+    return given(Hkl, numbersOf(call(() => native.hkl_from_json(indicesInput(indices, 'the indices', 'Hkl.fromJSON')))));
   }
 
   /**
@@ -154,7 +159,7 @@ export class Hkl {
    * ```
    */
   toString(): string {
-    return call(() => native.hkl_to_string(this.indices));
+    return call(() => native.hkl_to_string(indicesInput(this.indices, 'the indices', 'Hkl.toString')));
   }
 
   /**
@@ -171,7 +176,7 @@ export class Hkl {
    */
   equals(other: Hkl): boolean {
     const o = instance(other, Hkl, 'other', 'Hkl.equals');
-    return call(() => native.hkl_equals(this.indices, o.indices));
+    return call(() => native.hkl_equals(indicesInput(this.indices, 'the indices', 'Hkl.equals'), indicesInput(o.indices, 'the other indices', 'Hkl.equals')));
   }
 
   /**
@@ -186,7 +191,7 @@ export class Hkl {
    * ```
    */
   reduced(): Hkl {
-    return given(Hkl, numbersOf(call(() => native.hkl_reduced(this.indices))));
+    return given(Hkl, numbersOf(call(() => native.hkl_reduced(indicesInput(this.indices, 'the indices', 'Hkl.reduced')))));
   }
 
   /**
@@ -203,7 +208,7 @@ export class Hkl {
    * ```
    */
   toHkil(): Hkil {
-    return given(Hkil, numbersOf(call(() => native.hkl_to_hkil(this.indices))));
+    return given(Hkil, numbersOf(call(() => native.hkl_to_hkil(indicesInput(this.indices, 'the indices', 'Hkl.toHkil')))));
   }
 
   /**
@@ -223,7 +228,7 @@ export class Hkl {
    */
   zoneAxis(other: Hkl): Uvw | undefined {
     const o = instance(other, Hkl, 'other', 'Hkl.zoneAxis');
-    const axis = Flat.read(call(() => native.hkl_zone_axis(this.indices, o.indices)), (r) =>
+    const axis = Flat.read(call(() => native.hkl_zone_axis(indicesInput(this.indices, 'the indices', 'Hkl.zoneAxis'), indicesInput(o.indices, 'the other indices', 'Hkl.zoneAxis'))), (r) =>
       r.option((t) => t.numbers()),
     );
     return axis === undefined ? undefined : given(Uvw, axis);
@@ -273,7 +278,7 @@ export class Uvw {
   constructor(...indices: number[]);
   constructor(...args: unknown[]) {
     const indices =
-      args[0] === GIVEN ? (args[1] as readonly number[]) : numbersOf(call(() => native.uvw_new(args)));
+      args[0] === GIVEN ? (args[1] as readonly number[]) : numbersOf(call(() => native.uvw_new(indicesInput(args, 'the indices', 'Uvw'))));
     this.indices = indices;
     Object.freeze(this);
   }
@@ -311,7 +316,7 @@ export class Uvw {
   static compare(a: Uvw, b: Uvw): -1 | 0 | 1 {
     const x = instance(a, Uvw, 'a', 'Uvw.compare');
     const y = instance(b, Uvw, 'b', 'Uvw.compare');
-    return call(() => native.uvw_compare(x.indices, y.indices));
+    return call(() => native.uvw_compare(indicesInput(x.indices, 'a', 'Uvw.compare'), indicesInput(y.indices, 'b', 'Uvw.compare')));
   }
 
   /**
@@ -328,7 +333,7 @@ export class Uvw {
    */
   static fromJSON(json: unknown): Uvw {
     const { indices } = jsonObject(json, 'Uvw', '{ indices }', 'Uvw.fromJSON');
-    return given(Uvw, numbersOf(call(() => native.uvw_from_json(indices))));
+    return given(Uvw, numbersOf(call(() => native.uvw_from_json(indicesInput(indices, 'the indices', 'Uvw.fromJSON')))));
   }
 
   /**
@@ -356,7 +361,7 @@ export class Uvw {
    * ```
    */
   toString(): string {
-    return call(() => native.uvw_to_string(this.indices));
+    return call(() => native.uvw_to_string(indicesInput(this.indices, 'the indices', 'Uvw.toString')));
   }
 
   /**
@@ -372,7 +377,7 @@ export class Uvw {
    */
   equals(other: Uvw): boolean {
     const o = instance(other, Uvw, 'other', 'Uvw.equals');
-    return call(() => native.uvw_equals(this.indices, o.indices));
+    return call(() => native.uvw_equals(indicesInput(this.indices, 'the indices', 'Uvw.equals'), indicesInput(o.indices, 'the other indices', 'Uvw.equals')));
   }
 
   /**
@@ -387,7 +392,7 @@ export class Uvw {
    * ```
    */
   reduced(): Uvw {
-    return given(Uvw, numbersOf(call(() => native.uvw_reduced(this.indices))));
+    return given(Uvw, numbersOf(call(() => native.uvw_reduced(indicesInput(this.indices, 'the indices', 'Uvw.reduced')))));
   }
 
   /**
@@ -404,7 +409,7 @@ export class Uvw {
    * ```
    */
   toUvtw(): Uvtw {
-    return given(Uvtw, numbersOf(call(() => native.uvw_to_uvtw(this.indices))));
+    return given(Uvtw, numbersOf(call(() => native.uvw_to_uvtw(indicesInput(this.indices, 'the indices', 'Uvw.toUvtw')))));
   }
 }
 
@@ -477,7 +482,7 @@ export class Hkil {
   static compare(a: Hkil, b: Hkil): -1 | 0 | 1 {
     const x = instance(a, Hkil, 'a', 'Hkil.compare');
     const y = instance(b, Hkil, 'b', 'Hkil.compare');
-    return call(() => native.hkil_compare(x.#indices, y.#indices));
+    return call(() => native.hkil_compare(indicesInput(x.#indices, 'a', 'Hkil.compare'), indicesInput(y.#indices, 'b', 'Hkil.compare')));
   }
 
   /**
@@ -494,7 +499,7 @@ export class Hkil {
    */
   static fromJSON(json: unknown): Hkil {
     const { indices } = jsonObject(json, 'Hkil', '{ indices }', 'Hkil.fromJSON');
-    return given(Hkil, numbersOf(call(() => native.hkil_from_json(indices))));
+    return given(Hkil, numbersOf(call(() => native.hkil_from_json(indicesInput(indices, 'the indices', 'Hkil.fromJSON')))));
   }
 
   /**
@@ -536,7 +541,7 @@ export class Hkil {
    * ```
    */
   toString(): string {
-    return call(() => native.hkil_to_string(this.#indices));
+    return call(() => native.hkil_to_string(indicesInput(this.#indices, 'the indices', 'Hkil.toString')));
   }
 
   /**
@@ -552,7 +557,7 @@ export class Hkil {
    */
   equals(other: Hkil): boolean {
     const o = instance(other, Hkil, 'other', 'Hkil.equals');
-    return call(() => native.hkil_equals(this.#indices, o.#indices));
+    return call(() => native.hkil_equals(indicesInput(this.#indices, 'the indices', 'Hkil.equals'), indicesInput(o.#indices, 'the other indices', 'Hkil.equals')));
   }
 
   /**
@@ -566,7 +571,7 @@ export class Hkil {
    * ```
    */
   toHkl(): Hkl {
-    return given(Hkl, numbersOf(call(() => native.hkil_to_hkl(this.#indices))));
+    return given(Hkl, numbersOf(call(() => native.hkil_to_hkl(indicesInput(this.#indices, 'the indices', 'Hkil.toHkl')))));
   }
 }
 
@@ -640,7 +645,7 @@ export class Uvtw {
   static compare(a: Uvtw, b: Uvtw): -1 | 0 | 1 {
     const x = instance(a, Uvtw, 'a', 'Uvtw.compare');
     const y = instance(b, Uvtw, 'b', 'Uvtw.compare');
-    return call(() => native.uvtw_compare(x.#indices, y.#indices));
+    return call(() => native.uvtw_compare(indicesInput(x.#indices, 'a', 'Uvtw.compare'), indicesInput(y.#indices, 'b', 'Uvtw.compare')));
   }
 
   /**
@@ -657,7 +662,7 @@ export class Uvtw {
    */
   static fromJSON(json: unknown): Uvtw {
     const { indices } = jsonObject(json, 'Uvtw', '{ indices }', 'Uvtw.fromJSON');
-    return given(Uvtw, numbersOf(call(() => native.uvtw_from_json(indices))));
+    return given(Uvtw, numbersOf(call(() => native.uvtw_from_json(indicesInput(indices, 'the indices', 'Uvtw.fromJSON')))));
   }
 
   /**
@@ -699,7 +704,7 @@ export class Uvtw {
    * ```
    */
   toString(): string {
-    return call(() => native.uvtw_to_string(this.#indices));
+    return call(() => native.uvtw_to_string(indicesInput(this.#indices, 'the indices', 'Uvtw.toString')));
   }
 
   /**
@@ -715,7 +720,7 @@ export class Uvtw {
    */
   equals(other: Uvtw): boolean {
     const o = instance(other, Uvtw, 'other', 'Uvtw.equals');
-    return call(() => native.uvtw_equals(this.#indices, o.#indices));
+    return call(() => native.uvtw_equals(indicesInput(this.#indices, 'the indices', 'Uvtw.equals'), indicesInput(o.#indices, 'the other indices', 'Uvtw.equals')));
   }
 
   /**
@@ -730,7 +735,7 @@ export class Uvtw {
    * ```
    */
   toUvw(): Uvw {
-    return given(Uvw, numbersOf(call(() => native.uvtw_to_uvw(this.#indices))));
+    return given(Uvw, numbersOf(call(() => native.uvtw_to_uvw(indicesInput(this.#indices, 'the indices', 'Uvtw.toUvw')))));
   }
 }
 
@@ -888,7 +893,7 @@ export class IndexForm {
    */
   value(values: Hkl): number {
     const v = instance(values, Hkl, 'values', 'IndexForm.value');
-    return call(() => native.index_form_value(this.#coefficients, v.indices));
+    return call(() => native.index_form_value(indicesInput(this.#coefficients, 'the coefficients', 'IndexForm.value'), indicesInput(v.indices, 'the values', 'IndexForm.value')));
   }
 
   /**
@@ -918,7 +923,7 @@ export class IndexForm {
    * ```
    */
   toString(): string {
-    return call(() => native.index_form_to_string(this.#coefficients));
+    return call(() => native.index_form_to_string(indicesInput(this.#coefficients, 'the coefficients', 'IndexForm.toString')));
   }
 
   /**
@@ -934,7 +939,7 @@ export class IndexForm {
    */
   equals(other: IndexForm): boolean {
     const o = instance(other, IndexForm, 'other', 'IndexForm.equals');
-    return call(() => native.index_form_equals(this.#coefficients, o.#coefficients));
+    return call(() => native.index_form_equals(indicesInput(this.#coefficients, 'the coefficients', 'IndexForm.equals'), indicesInput(o.#coefficients, 'the other coefficients', 'IndexForm.equals')));
   }
 }
 
@@ -1074,7 +1079,7 @@ export class SymbolicIndices {
     const v = instance(values, Hkl, 'values', 'SymbolicIndices.substitute');
     return given(
       Hkl,
-      numbersOf(call(() => native.symbolic_indices_substitute(this.#text, this.#dimension, v.indices))),
+      numbersOf(call(() => native.symbolic_indices_substitute(this.#text, this.#dimension, indicesInput(v.indices, 'the values', 'SymbolicIndices.substitute')))),
     );
   }
 

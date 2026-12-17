@@ -3,9 +3,9 @@
 // value is made, read, written and compared by the crate.
 
 import * as native from '../pkg/symcrys_wasm.js';
-import { exact, fields, instance, jsonObject } from './arguments.js';
+import { fields, instance, jsonObject } from './arguments.js';
 import { call } from './errors.js';
-import { Flat } from './flat.js';
+import { Flat, Input } from './flat.js';
 import type { Rational } from './rational.js';
 import { GIVEN, given } from './values.js';
 
@@ -27,6 +27,25 @@ function coordinatesFields(r: Flat): CoordinatesFields {
 /** The coordinates that the crate wrote next. */
 export function readCoordinates(r: Flat): Coordinates {
   return given(Coordinates, coordinatesFields(r));
+}
+
+/** Writes coordinates of their parts as the native module reads them (`GivenCoordinates` of
+ * `src/indices.rs`): the rows of the integer linear part and the constant terms, rationals of the
+ * kind `entries`, named `names`. */
+function writeParts(
+  w: Input,
+  linear: unknown,
+  constant: unknown,
+  names: readonly [string, string],
+  entries: 'rationals' | 'rationalForms',
+): void {
+  w.rows(linear, names[0], 'integers');
+  w.entries(constant, names[1], entries);
+}
+
+/** Writes the coordinates `c`. */
+export function writeCoordinates(w: Input, c: Coordinates): void {
+  writeParts(w, c.linear, c.constant, ['the linear part', 'the constant terms'], 'rationals');
 }
 
 /**
@@ -103,7 +122,11 @@ export class Coordinates {
         operation,
       );
       parts = Flat.read(
-        call(() => native.coordinates_new(linear, exact(constant, 'constant', operation))),
+        call(() =>
+          native.coordinates_new(
+            Input.of(operation, (w) => writeParts(w, linear, constant, ['linear', 'constant'], 'rationals')),
+          ),
+        ),
         coordinatesFields,
       );
     }
@@ -124,7 +147,10 @@ export class Coordinates {
    * ```
    */
   static fromLinear(linear: readonly (readonly number[])[]): Coordinates {
-    return coordinatesOf(call(() => native.coordinates_from_linear(linear)));
+    const operation = 'Coordinates.fromLinear';
+    return coordinatesOf(
+      call(() => native.coordinates_from_linear(Input.of(operation, (w) => w.rows(linear, 'linear', 'integers')))),
+    );
   }
 
   /**
@@ -159,13 +185,10 @@ export class Coordinates {
    * ```
    */
   static fromJSON(json: unknown): Coordinates {
-    const { linear, constant } = jsonObject(
-      json,
-      'Coordinates',
-      '{ linear, constant }',
-      'Coordinates.fromJSON',
-    );
-    return coordinatesOf(call(() => native.coordinates_from_json(linear, constant)));
+    const operation = 'Coordinates.fromJSON';
+    const { linear, constant } = jsonObject(json, 'Coordinates', '{ linear, constant }', operation);
+    const input = Input.of(operation, (w) => writeParts(w, linear, constant, ['linear', 'constant'], 'rationalForms'));
+    return coordinatesOf(call(() => native.coordinates_from_json(input)));
   }
 
   /**
@@ -194,7 +217,9 @@ export class Coordinates {
    * ```
    */
   toString(): string {
-    return call(() => native.coordinates_to_string(this.linear, this.constant));
+    return call(() =>
+      native.coordinates_to_string(Input.of('Coordinates.toString', (w) => writeCoordinates(w, this))),
+    );
   }
 
   /**
@@ -209,7 +234,13 @@ export class Coordinates {
    * ```
    */
   equals(other: Coordinates): boolean {
-    const o = instance(other, Coordinates, 'other', 'Coordinates.equals');
-    return call(() => native.coordinates_equals(this.linear, this.constant, o.linear, o.constant));
+    const operation = 'Coordinates.equals';
+    const o = instance(other, Coordinates, 'other', operation);
+    return call(() =>
+      native.coordinates_equals(
+        Input.of(operation, (w) => writeCoordinates(w, this)),
+        Input.of(operation, (w) => writeCoordinates(w, o)),
+      ),
+    );
   }
 }

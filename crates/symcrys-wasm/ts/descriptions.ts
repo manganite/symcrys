@@ -6,10 +6,10 @@
 // own type compares (decision 22).
 
 import * as native from '../pkg/symcrys_wasm.js';
-import { instance, jsonInteger, jsonObject } from './arguments.js';
-import { Coordinates, readCoordinates } from './coordinates.js';
+import { entriesOf, instance, jsonInteger, jsonObject } from './arguments.js';
+import { Coordinates, readCoordinates, writeCoordinates } from './coordinates.js';
 import { call, within } from './errors.js';
-import { Flat } from './flat.js';
+import { Flat, Input } from './flat.js';
 import { Uvw } from './indices.js';
 import * as members from './members.js';
 import { Rational } from './rational.js';
@@ -80,8 +80,8 @@ export function descriptionsOf(data: Float64Array): OperationDescription[] {
   return Flat.read(data, (r) => r.list(readDescription));
 }
 
-/** The fields of a description, its axis by its indices, as the native module reads them. */
-function fieldsOf(d: OperationDescription): object {
+/** The fields of a description, its axis by its indices. */
+function fieldsOf(d: OperationDescription): Readonly<Record<string, unknown>> {
   return {
     kind: d.kind,
     n: d.n,
@@ -89,6 +89,22 @@ function fieldsOf(d: OperationDescription): object {
     sense: d.sense,
     hasTimeReversal: d.hasTimeReversal,
   };
+}
+
+/** Writes the fields of a description of a point operation as the native module reads them
+ * (`GivenDescription` of `src/analyses.rs`): its kind, n, its axis, its sense and its time
+ * reversal, the axis and the sense options. */
+function writeDescription(w: Input, d: Readonly<Record<string, unknown>>): void {
+  w.text(d['kind'], 'the kind');
+  w.integer(d['n'], 'n');
+  w.option(d['axis'], (w, a) => w.integers(a, 'the axis'));
+  w.option(d['sense'], (w, s) => w.text(s, 'the sense'));
+  w.boolean(d['hasTimeReversal'], 'hasTimeReversal');
+}
+
+/** The input of the description `d`, an argument of `operation`. */
+function descriptionInput(d: OperationDescription, operation: string): Float64Array {
+  return Input.of(operation, (w) => writeDescription(w, fieldsOf(d)));
 }
 
 /**
@@ -237,7 +253,12 @@ export class OperationDescription {
       );
       const axis = fields['axis'] === undefined ? undefined : Uvw.fromJSON(fields['axis']).indices;
       return Flat.read(
-        call(() => native.operation_description_from_json({ ...fields, axis }, fields['dimension'])),
+        call(() =>
+          native.operation_description_from_json(
+            Input.of(operation, (w) => writeDescription(w, { ...fields, axis })),
+            fields['dimension'],
+          ),
+        ),
         readDescription,
       );
     });
@@ -284,7 +305,9 @@ export class OperationDescription {
    * ```
    */
   toString(): string {
-    return call(() => native.operation_description_to_string(fieldsOf(this), this.#dimension));
+    return call(() =>
+      native.operation_description_to_string(descriptionInput(this, 'OperationDescription.toString'), this.#dimension),
+    );
   }
 
   /**
@@ -300,12 +323,13 @@ export class OperationDescription {
    * ```
    */
   equals(other: OperationDescription): boolean {
-    const o = instance(other, OperationDescription, 'other', 'OperationDescription.equals');
+    const operation = 'OperationDescription.equals';
+    const o = instance(other, OperationDescription, 'other', operation);
     return call(() =>
       native.operation_description_equals(
-        fieldsOf(this),
+        descriptionInput(this, operation),
         this.#dimension,
-        fieldsOf(o),
+        descriptionInput(o, operation),
         o.#dimension,
       ),
     );
@@ -651,7 +675,7 @@ export class SymmetryPosition {
           `${operation}: directions must be an array, not ${describe(directions)}`,
         );
       }
-      const elements = directions.map((d: unknown) => DirectionElements.fromJSON(d));
+      const elements = entriesOf(directions).map((d) => DirectionElements.fromJSON(d));
       const dimensions = new Set(elements.map((e) => e.direction().indices.length));
       if (dimensions.size > 1) {
         throw new RangeError(`${operation}: the directions are of different dimensions`);
@@ -943,7 +967,7 @@ export class AffineOperationDescription {
         if (value.length !== dimension) {
           throw new RangeError(`${operation}: ${name} is not of the dimension ${dimension} of the linear part`);
         }
-        return Object.freeze(value.map((x: unknown) => Rational.fromJSON(x)));
+        return Object.freeze(entriesOf(value).map((x) => Rational.fromJSON(x)));
       };
       const translation = vector('translation');
       const intrinsicTranslation = vector('intrinsicTranslation');
@@ -991,18 +1015,16 @@ export class AffineOperationDescription {
    * ```
    */
   lineDirection(): Uvw | undefined {
+    const description = Input.of('AffineOperationDescription.lineDirection', (w) => {
+      w.text(this.kind, 'the kind');
+      writeDescription(w, fieldsOf(this.linear));
+      w.option(this.translation, (w, t) => w.rationals(t, 'the translation'));
+      w.option(this.location, writeCoordinates);
+      w.option(this.intrinsicTranslation, (w, t) => w.rationals(t, 'the intrinsic translation'));
+      w.option(this.inversionPoint, (w, t) => w.rationals(t, 'the inversion point'));
+    });
     const data = call(() =>
-      native.affine_operation_description_line_direction(
-        {
-          kind: this.kind,
-          linear: fieldsOf(this.linear),
-          translation: this.translation,
-          location: this.location,
-          intrinsicTranslation: this.intrinsicTranslation,
-          inversionPoint: this.inversionPoint,
-        },
-        this.linear.toJSON().dimension,
-      ),
+      native.affine_operation_description_line_direction(description, this.linear.toJSON().dimension),
     );
     const indices = Flat.read(data, (r) => r.option((t) => t.numbers()));
     return indices === undefined ? undefined : given(Uvw, indices);

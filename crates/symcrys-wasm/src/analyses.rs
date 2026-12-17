@@ -7,7 +7,6 @@
 //! made of public fields (`OperationDescription`, `SiteSymmetry`) passes them back, and the crate
 //! reads them again. Every answer is the crate's.
 
-use serde::Deserialize;
 use symcrys::{
     AffineGroupKey, AffineIdentified, CrystalForm, Dimension, DirectionElements, FormTypes, Hkl,
     Identified, Magnetic, NonMagnetic, OperationDescription, OperationKind, OrbitEntry,
@@ -16,17 +15,17 @@ use symcrys::{
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
 
-use crate::arrays::{Item, array, dimension, dimensions_reading, integers, integers_result, rows};
+use crate::arrays::{array, dimension, dimensions_reading, integers, integers_result};
 use crate::boundary::{
-    Refusal, count_result, index_of, integer, number, remedy_of_argument, serde_reason, text,
-    type_of,
+    Refusal, count_given, count_result, index_of, number, remedy_of_argument, text,
 };
 use crate::change::ChangeParts;
-use crate::flat::{Encode, Flat, encode_fields};
+use crate::flat::{Encode, Flat, Input, encode_fields};
 use crate::indices::SymbolicParts;
-use crate::names::{Member, Named, named};
-use crate::operations::{self, Given, Reversal, Translation};
+use crate::names::{Member, Named, member_named, named};
+use crate::operations::{Given, Reversal, Translation};
 use crate::settings::{Family, by_setting, setting_of};
+use crate::vectors::{Coefficients, Fixed};
 
 named!(OperationKind {
     Identity,
@@ -84,19 +83,6 @@ impl DescriptionParts {
     }
 }
 
-/// The fields of a description that a caller or an instance passes.
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct DescriptionFields {
-    kind: Item,
-    n: Item,
-    #[serde(default)]
-    axis: Option<Item>,
-    #[serde(default)]
-    sense: Option<Item>,
-    has_time_reversal: Item,
-}
-
 /// A description as a caller or an instance passes it, of any dimension.
 pub(crate) struct GivenDescription {
     kind: OperationKind,
@@ -107,46 +93,32 @@ pub(crate) struct GivenDescription {
 }
 
 impl GivenDescription {
-    /// The description `value`, an object of its fields, the argument `name` of `operation`.
-    pub(crate) fn read(
-        value: &JsValue,
-        name: &str,
-        operation: &'static str,
-    ) -> Result<Self, Refusal> {
-        let refused = |reason: String| {
-            Refusal::Type(format!(
-                "{operation}: {name} must be a description of an operation, an object of its \
-                 kind, n, axis, sense and time reversal: {reason}"
-            ))
-        };
-        if !value.is_object() || value.is_array() {
-            return Err(refused(type_of(value)));
-        }
-        let fields: DescriptionFields =
-            serde_wasm_bindgen::from_value(value.clone()).map_err(|e| refused(serde_reason(&e)))?;
-        let n = integer(&fields.n.0, "n", operation)?;
+    /// The description that the layer wrote (`writeDescription` of `ts/descriptions.ts`): its
+    /// kind and its sense as the names of their members, n, the axis and the time reversal.
+    pub(crate) fn read_from(r: &mut Input) -> Result<Self, Refusal> {
+        let operation = r.operation();
+        let kind = member_named(&r.text(), "the kind", operation)?;
+        let n = r.integer();
         let n = u8::try_from(n).map_err(|_| {
             Refusal::Range(format!(
                 "{operation}: n must be an integer from 0 to 255, not {n}"
             ))
         })?;
-        let present = |item: Option<Item>| item.filter(|i| !i.0.is_undefined()).map(|i| i.0);
         Ok(Self {
-            kind: crate::names::member(&fields.kind.0, "the kind", operation)?,
+            kind,
             n,
-            axis: present(fields.axis)
-                .map(|a| integers(&a, "the axis", operation))
+            axis: r.option(|r| Ok(r.integers()))?,
+            sense: r
+                .option(|r| Ok(r.text()))?
+                .map(|s| member_named(&s, "the sense", operation))
                 .transpose()?,
-            sense: present(fields.sense)
-                .map(|s| crate::names::member(&s, "the sense", operation))
-                .transpose()?,
-            has_time_reversal: fields.has_time_reversal.0.as_bool().ok_or_else(|| {
-                Refusal::Type(format!(
-                    "{operation}: hasTimeReversal must be a boolean, not {}",
-                    type_of(&fields.has_time_reversal.0)
-                ))
-            })?,
+            has_time_reversal: r.boolean(),
         })
+    }
+
+    /// The description of the input `data` of `operation`.
+    pub(crate) fn read(data: &[f64], operation: &'static str) -> Result<Self, Refusal> {
+        Input::read(data, operation, Self::read_from)
     }
 
     /// The description of the crate in the dimension `N`.
@@ -238,11 +210,11 @@ fn description_made<const N: usize>(
 /// The refusals of the boundary for the fields, their types and the dimension.
 #[wasm_bindgen]
 pub fn operation_description_from_json(
-    #[wasm_bindgen(unchecked_param_type = "unknown")] json: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "Float64Array")] json: &[f64],
     #[wasm_bindgen(unchecked_param_type = "unknown")] n: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "OperationDescription.fromJSON";
-    let given = GivenDescription::read(json, "the JSON form", OPERATION)?;
+    let given = GivenDescription::read(json, OPERATION)?;
     let n = dimension_of(n, OPERATION)?;
     Ok(crate::arrays::by_dimension!(
         n,
@@ -267,11 +239,11 @@ fn description_written<const N: usize>(
 /// The refusals of the boundary for the fields of an instance that is none.
 #[wasm_bindgen]
 pub fn operation_description_to_string(
-    #[wasm_bindgen(unchecked_param_type = "unknown")] description: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "Float64Array")] description: &[f64],
     #[wasm_bindgen(unchecked_param_type = "number")] n: &JsValue,
 ) -> Result<String, JsValue> {
     const OPERATION: &str = "OperationDescription.toString";
-    let given = GivenDescription::read(description, "the description", OPERATION)?;
+    let given = GivenDescription::read(description, OPERATION)?;
     let n = dimension_of(n, OPERATION)?;
     Ok(crate::arrays::by_dimension!(
         n,
@@ -298,14 +270,14 @@ fn description_equal<const N: usize>(
 /// The refusals of the boundary for the fields of an instance that is none.
 #[wasm_bindgen]
 pub fn operation_description_equals(
-    #[wasm_bindgen(unchecked_param_type = "unknown")] a: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "Float64Array")] a: &[f64],
     #[wasm_bindgen(unchecked_param_type = "number")] a_dimension: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "unknown")] b: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "Float64Array")] b: &[f64],
     #[wasm_bindgen(unchecked_param_type = "number")] b_dimension: &JsValue,
 ) -> Result<bool, JsValue> {
     const OPERATION: &str = "OperationDescription.equals";
-    let a = GivenDescription::read(a, "the description", OPERATION)?;
-    let b = GivenDescription::read(b, "the other description", OPERATION)?;
+    let a = GivenDescription::read(a, OPERATION)?;
+    let b = GivenDescription::read(b, OPERATION)?;
     let n = dimension_of(a_dimension, OPERATION)?;
     if dimension_of(b_dimension, OPERATION)? != n {
         return Ok(false);
@@ -511,13 +483,13 @@ pub fn setting_site_symmetry(
     #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "'uvw' | 'hkl'")] kind: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "readonly number[]")] site: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "Float64Array")] site: &[f64],
 ) -> Result<Vec<f64>, JsValue> {
     by_setting!(family, "siteSymmetry", point, |K, N, OPERATION| {
         let setting = setting_of!(K, key, index, OPERATION);
         let face = is_face(kind, OPERATION)?;
         let indices = array::<i64, N>(
-            integers(site, "the indices of the site", OPERATION)?,
+            integers(site, OPERATION)?,
             "the indices of the site",
             OPERATION,
         )?;
@@ -548,13 +520,13 @@ pub fn setting_orbit(
     #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "'uvw' | 'hkl'")] kind: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "readonly number[]")] site: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "Float64Array")] site: &[f64],
 ) -> Result<Vec<f64>, JsValue> {
     by_setting!(family, "orbit", point, |K, N, OPERATION| {
         let setting = setting_of!(K, key, index, OPERATION);
         let face = is_face(kind, OPERATION)?;
         let indices = array::<i64, N>(
-            integers(site, "the indices of the site", OPERATION)?,
+            integers(site, OPERATION)?,
             "the indices of the site",
             OPERATION,
         )?;
@@ -626,16 +598,44 @@ impl IdentifiedParts {
     }
 }
 
-/// The fields of a site symmetry that an instance passes.
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
+/// The site symmetry that an instance passes, as the layer wrote it (`writeSite` of
+/// `ts/sites.ts`): its site, of the kind given, and the rest of its fields.
 struct SiteFields {
-    site: Item,
-    operations: Item,
-    group: Item,
-    translations: Item,
-    multiplicity: Item,
-    is_general: Item,
+    site: Coefficients,
+    rest: SiteRest,
+}
+
+/// The fields of a site symmetry after its site: the indices of its operations, its group, the
+/// lattice translations, its multiplicity and whether it is general.
+struct SiteRest {
+    operations: Vec<i64>,
+    group: Vec<Given>,
+    translations: Vec<Vec<i64>>,
+    multiplicity: i64,
+    is_general: bool,
+}
+
+impl SiteFields {
+    /// The fields of the input `data` of `operation`, the site of the kind `kind`.
+    fn read(data: &[f64], kind: SiteKind, operation: &'static str) -> Result<Self, Refusal> {
+        Input::read(data, operation, |r| {
+            let site = match kind {
+                SiteKind::Uvw | SiteKind::Hkl => Coefficients::Indices(r.integers()),
+                SiteKind::Exact => Coefficients::Exact(r.rationals()?),
+                SiteKind::Float => Coefficients::Float(r.numbers()),
+            };
+            Ok(Self {
+                site,
+                rest: SiteRest {
+                    operations: r.integers(),
+                    group: r.list(Given::read_from)?,
+                    translations: r.list(|r| Ok(r.integers()))?,
+                    multiplicity: r.integer(),
+                    is_general: r.boolean(),
+                },
+            })
+        })
+    }
 }
 
 /// The kinds of site a site symmetry holds, as the layer names them.
@@ -676,40 +676,29 @@ struct GivenSite<const N: usize, T, W> {
 }
 
 impl<const N: usize, T: Reversal, W: Translation<N>> GivenSite<N, T, W> {
-    /// The fields of `operation`, but the site.
-    fn read(fields: &SiteFields, operation: &'static str) -> Result<Self, Refusal> {
-        let count = |value: &JsValue, name: &str| {
-            index_of(number(value, name, operation)?, name, operation)
-        };
-        let operations = crate::arrays::entries(&fields.operations.0, "the operations", operation)?
-            .iter()
-            .map(|i| count(i, "an index of the operations"))
+    /// The fields of `operation`, but the site, as the crate's types of the dimension and kind.
+    fn read(rest: SiteRest, operation: &'static str) -> Result<Self, Refusal> {
+        let operations = rest
+            .operations
+            .into_iter()
+            .map(|i| count_given(i, "an index of the operations", operation))
             .collect::<Result<Vec<_>, _>>()?;
-        let group = operations::given_list(&fields.group.0, "the group", operation)?
+        let group = rest
+            .group
             .into_iter()
             .map(|op: Given| op.typed::<N, T, W>("an operation of the group", operation))
             .collect::<Result<Vec<_>, _>>()?;
-        let translations = rows(
-            &fields.translations.0,
-            "the translations",
-            operation,
-            integers,
-        )?
-        .into_iter()
-        .map(|t| array::<i64, N>(t, "a translation", operation).map(Vector::from))
-        .collect::<Result<Vec<_>, _>>()?;
-        let is_general = fields.is_general.0.as_bool().ok_or_else(|| {
-            Refusal::Type(format!(
-                "{operation}: isGeneral must be a boolean, not {}",
-                type_of(&fields.is_general.0)
-            ))
-        })?;
+        let translations = rest
+            .translations
+            .into_iter()
+            .map(|t| array::<i64, N>(t, "a translation", operation).map(Vector::from))
+            .collect::<Result<Vec<_>, _>>()?;
         Ok(Self {
             operations,
             group,
             translations,
-            multiplicity: count(&fields.multiplicity.0, "the multiplicity")?,
-            is_general,
+            multiplicity: count_given(rest.multiplicity, "the multiplicity", operation)?,
+            is_general: rest.is_general,
         })
     }
 
@@ -730,24 +719,15 @@ impl<const N: usize, T: Reversal, W: Translation<N>> GivenSite<N, T, W> {
 /// the kind `$kind`, its operations of the time reversal `$t`, affine where `$affine`.
 macro_rules! point_group_of {
     ($fields:expr, $kind:expr, $affine:expr, $n:literal, $t:ty, $op:expr) => {{
-        let fields = &$fields;
-        let site = &fields.site.0;
-        let indices = || array::<i64, $n>(integers(site, "the site", $op)?, "the site", $op);
-        let point = |name| {
-            crate::vectors::Coefficients::read(&JsValue::from_str(name), site, "the site", $op)?
-                .fixed::<$n>("the site", $op)
-        };
-        let of_affine = if $affine {
-            Some(GivenSite::<$n, $t, Vector<Rational, $n>>::read(
-                fields, $op,
-            )?)
+        let SiteFields { site, rest } = $fields;
+        let site = site.fixed::<$n>("the site", $op)?;
+        let (of_affine, of_point) = if $affine {
+            (
+                Some(GivenSite::<$n, $t, Vector<Rational, $n>>::read(rest, $op)?),
+                None,
+            )
         } else {
-            None
-        };
-        let of_point = if $affine {
-            None
-        } else {
-            Some(GivenSite::<$n, $t, ()>::read(fields, $op)?)
+            (None, Some(GivenSite::<$n, $t, ()>::read(rest, $op)?))
         };
         macro_rules! identified {
             ($site:expr) => {
@@ -758,17 +738,11 @@ macro_rules! point_group_of {
                 }
             };
         }
-        let identified: Identified<_, $n> = match $kind {
-            SiteKind::Uvw => identified!(Uvw(indices()?)),
-            SiteKind::Hkl => identified!(Hkl(indices()?)),
-            SiteKind::Exact => match point("exact")? {
-                crate::vectors::Fixed::Exact(v) => identified!(v),
-                _ => unreachable!("an exact point is read as one"),
-            },
-            SiteKind::Float => match point("float")? {
-                crate::vectors::Fixed::Float(v) => identified!(v),
-                _ => unreachable!("a point in floating point is read as one"),
-            },
+        let identified: Identified<_, $n> = match (site, $kind) {
+            (Fixed::Indices(i), SiteKind::Hkl) => identified!(Hkl(i)),
+            (Fixed::Indices(i), _) => identified!(Uvw(i)),
+            (Fixed::Exact(v), _) => identified!(v),
+            (Fixed::Float(v), _) => identified!(v),
         }
         .map_err(Refusal::of($op))?;
         IdentifiedParts::of(&identified, $op)?
@@ -791,29 +765,12 @@ pub fn site_symmetry_point_group(
     #[wasm_bindgen(unchecked_param_type = "'uvw' | 'hkl' | 'exact' | 'float'")] kind: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "boolean")] affine: bool,
     #[wasm_bindgen(unchecked_param_type = "boolean")] magnetic: bool,
-    #[wasm_bindgen(unchecked_param_type = "unknown")] site_symmetry: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "Float64Array")] site_symmetry: &[f64],
 ) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "SiteSymmetry.pointGroup";
     let kind = site_kind(kind, OPERATION)?;
-    if !site_symmetry.is_object() || site_symmetry.is_array() {
-        return Err(Refusal::Type(format!(
-            "{OPERATION}: the site symmetry must be an object of its fields, not {}",
-            type_of(site_symmetry)
-        ))
-        .into());
-    }
-    let fields: SiteFields =
-        serde_wasm_bindgen::from_value(site_symmetry.clone()).map_err(|e| {
-            Refusal::Type(format!(
-                "{OPERATION}: the site symmetry is no object of its fields: {}",
-                serde_reason(&e)
-            ))
-        })?;
-    let n = dimension(
-        crate::arrays::entries(&fields.site.0, "the site", OPERATION)?.len(),
-        "the site",
-        OPERATION,
-    )?;
+    let fields = SiteFields::read(site_symmetry, kind, OPERATION)?;
+    let n = dimension(fields.site.len(), "the site", OPERATION)?;
     let parts = match (n, magnetic) {
         (1, false) => point_group_of!(fields, kind, affine, 1, NonMagnetic, OPERATION),
         (2, false) => point_group_of!(fields, kind, affine, 2, NonMagnetic, OPERATION),

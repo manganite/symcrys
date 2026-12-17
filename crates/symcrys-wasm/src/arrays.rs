@@ -1,14 +1,16 @@
 //! The arrays of the boundary (`crates/MAPPING.md`, rule N): the arrays of numbers, of rationals
-//! and of arrays that a caller passes, read entry by entry with the checks of [`crate::boundary`],
-//! their length the dimension of the data (decision 2); and the arrays of a result, as numbers
-//! and as the parts of rationals.
+//! and of arrays that a caller passes, which the layer wrote as flat data, checked
+//! (`crate::flat::Input`), their length the dimension of the data (decision 2), checked here; the
+//! arrays of other values that a caller passes, read entry by entry; and the arrays of a result,
+//! as numbers and as the parts of rationals.
 
 use serde::Deserialize;
 use symcrys::{Matrix, Rational, Vector};
 use wasm_bindgen::JsValue;
 
-use crate::boundary::{Refusal, integer, integer_result, number, parts, serde_reason, type_of};
+use crate::boundary::{Refusal, integer_result, parts, serde_reason, type_of};
 use crate::conversion::Parts;
+use crate::flat::Input;
 
 /// The dimension of a matrix, vector or list of indices whose length is not 1, 2 or 3.
 const DIMENSIONS: &str = "the crate computes in 1, 2 and 3 dimensions";
@@ -17,7 +19,8 @@ const DIMENSIONS: &str = "the crate computes in 1, 2 and 3 dimensions";
 #[derive(Deserialize)]
 pub(crate) struct Item(#[serde(with = "serde_wasm_bindgen::preserve")] pub(crate) JsValue);
 
-/// The entries of the array that the caller passes as `name`: a `TypeError` where it is no array.
+/// The entries of the array of values other than numbers that the caller passes as `name` (the
+/// names of members, objects): a `TypeError` where it is no array.
 pub(crate) fn entries(
     value: &JsValue,
     name: &str,
@@ -39,96 +42,41 @@ pub(crate) fn entries(
         })
 }
 
-/// The integers of the array `name` (rule N).
-pub(crate) fn integers(
-    value: &JsValue,
-    name: &str,
-    operation: &'static str,
-) -> Result<Vec<i64>, Refusal> {
-    entries(value, name, operation)?
-        .iter()
-        .enumerate()
-        .map(|(j, x)| integer(x, &format!("entry {j} of {name}"), operation))
-        .collect()
+/// The integers of the list that the layer wrote, an argument of `operation`.
+pub(crate) fn integers(data: &[f64], operation: &'static str) -> Result<Vec<i64>, Refusal> {
+    Input::read(data, operation, |r| Ok(r.integers()))
 }
 
-/// The numbers of the array `name`, finite or not: the crate refuses what it cannot take.
-pub(crate) fn numbers(
-    value: &JsValue,
-    name: &str,
-    operation: &'static str,
-) -> Result<Vec<f64>, Refusal> {
-    entries(value, name, operation)?
-        .iter()
-        .enumerate()
-        .map(|(j, x)| number(x, &format!("entry {j} of {name}"), operation))
-        .collect()
+/// The numbers of the list that the layer wrote, an argument of `operation`, finite or not: the
+/// crate refuses what it cannot take.
+pub(crate) fn numbers(data: &[f64], operation: &'static str) -> Result<Vec<f64>, Refusal> {
+    Input::read(data, operation, |r| Ok(r.numbers()))
 }
 
-/// The fields of a rational: those of a `Rational` of the package or of its JSON form.
-#[derive(Deserialize)]
-struct RationalFields {
-    numerator: Item,
-    denominator: Item,
+/// The rationals of the list that the layer wrote, an argument of `operation`.
+pub(crate) fn rationals(data: &[f64], operation: &'static str) -> Result<Vec<Rational>, Refusal> {
+    Input::read(data, operation, Input::rationals)
 }
 
-/// The rational `name`: an object with the integers `numerator` and `denominator`, a `Rational`
-/// of the package or its JSON form, read by the crate.
-pub(crate) fn rational(
-    value: &JsValue,
-    name: &str,
+/// The rows of integers of the matrix that the layer wrote, an argument of `operation`.
+pub(crate) fn integer_rows(
+    data: &[f64],
     operation: &'static str,
-) -> Result<Rational, Refusal> {
-    let refused = || {
-        Refusal::Type(format!(
-            "{operation}: {name} must be a Rational, an object of a numerator and a denominator, \
-             not {}",
-            type_of(value)
-        ))
-    };
-    if !value.is_object() || value.is_array() {
-        return Err(refused());
-    }
-    let fields: RationalFields =
-        serde_wasm_bindgen::from_value(value.clone()).map_err(|_| refused())?;
-    let n = integer(
-        &fields.numerator.0,
-        &format!("the numerator of {name}"),
-        operation,
-    )?;
-    let d = integer(
-        &fields.denominator.0,
-        &format!("the denominator of {name}"),
-        operation,
-    )?;
-    Rational::new(n, d).map_err(Refusal::of(operation))
+) -> Result<Vec<Vec<i64>>, Refusal> {
+    Input::read(data, operation, |r| r.list(|r| Ok(r.integers())))
 }
 
-/// The rationals of the array `name`.
-pub(crate) fn rationals(
-    value: &JsValue,
-    name: &str,
-    operation: &'static str,
-) -> Result<Vec<Rational>, Refusal> {
-    entries(value, name, operation)?
-        .iter()
-        .enumerate()
-        .map(|(j, x)| rational(x, &format!("entry {j} of {name}"), operation))
-        .collect()
+/// The rows of numbers of the matrix that the layer wrote, an argument of `operation`.
+pub(crate) fn number_rows(data: &[f64], operation: &'static str) -> Result<Vec<Vec<f64>>, Refusal> {
+    Input::read(data, operation, |r| r.list(|r| Ok(r.numbers())))
 }
 
-/// The rows of the matrix `name`, each read by `row`.
-pub(crate) fn rows<T>(
-    value: &JsValue,
-    name: &str,
+/// The rows of rationals of the matrix that the layer wrote, an argument of `operation`.
+pub(crate) fn rational_rows(
+    data: &[f64],
     operation: &'static str,
-    row: impl Fn(&JsValue, &str, &'static str) -> Result<Vec<T>, Refusal>,
-) -> Result<Vec<Vec<T>>, Refusal> {
-    entries(value, name, operation)?
-        .iter()
-        .enumerate()
-        .map(|(i, x)| row(x, &format!("row {i} of {name}"), operation))
-        .collect()
+) -> Result<Vec<Vec<Rational>>, Refusal> {
+    Input::read(data, operation, |r| r.list(Input::rationals))
 }
 
 /// How many entries `name` holds, as a refusal says it: "there are 2 entries in the indices".

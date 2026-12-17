@@ -819,6 +819,27 @@ export class MagneticPointGroup {
   }
 
   /**
+   * The black-and-white point group that the group is (type III, ITA 2016 § 3.6.2.1, p. 852; one
+   * of the 58 of ITC Vol. D Table 1.5.2.3, pp. 111–112), or `undefined` for a white group (type
+   * I) and a grey group (type II): on the black-and-white groups, the inverse of
+   * {@link MagneticPointGroup.blackWhite}.
+   *
+   * @example
+   * ```ts
+   * import { BlackWhitePointGroup, MagneticPointGroup } from 'symcrys';
+   *
+   * MagneticPointGroup.of("4'/mmm'").blackWhiteGroup() === BlackWhitePointGroup.of("4'/mmm'"); // => true
+   * MagneticPointGroup.of("4/mmm1'").blackWhiteGroup(); // => undefined
+   * MagneticPointGroup.of('4/mmm').blackWhiteGroup(); // => undefined
+   * ```
+   */
+  blackWhiteGroup(): BlackWhitePointGroup | undefined {
+    return Flat.read(call(() => native.magnetic_point_group_black_white_group(this.#position)), (r) =>
+      r.option((t) => blackWhitePointGroupOf(t.number())),
+    );
+  }
+
+  /**
    * The Schoenflies symbol, subscripts inline, as ITC Vol. D writes it: that of the class for a
    * white group, `GR` for a grey group (`D4R`), `G(H)` for a black-and-white group, H the class
    * of the operations without time reversal (`D4(C4)`; Table 1.5.2.1, p. 110).

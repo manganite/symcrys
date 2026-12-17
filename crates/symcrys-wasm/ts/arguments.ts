@@ -1,9 +1,10 @@
 // The checks of the layer in TypeScript (`crates/MAPPING.md`, decision 20): that an argument that
 // is to be an object of the package is one, and the kind of an argument that a method takes in
 // several kinds (rule S, decision 8: exact where every entry is a `Rational`, floating point
-// otherwise, a mix refused); the native module checks the numbers and texts. And the arrays of
-// numbers that the values of the package hold, frozen; the results of the native module are read
-// by `flat.ts`.
+// otherwise, a mix refused); the arrays of numbers a caller passes are checked as `Input` of
+// `flat.ts` writes them, and the native module checks the single numbers and texts. And the
+// arrays of numbers that the values of the package hold, frozen; the results of the native module
+// are read by `flat.ts`.
 
 import * as native from '../pkg/symcrys_wasm.js';
 import { call, within } from './errors.js';
@@ -27,46 +28,38 @@ export function instance<T>(
   return value as T;
 }
 
-/** Whether an array holds a `Rational` at some depth. */
-function holdsRational(value: readonly unknown[]): boolean {
-  return value.some((x) => x instanceof Rational || (Array.isArray(x) && holdsRational(x)));
+/**
+ * The entries of the array `value` of a caller, read by index: a hole, an index at which the caller
+ * wrote no entry, is `undefined`, and is refused wherever that entry is checked, as `undefined`
+ * is. The iterating methods of arrays (`map`, `every`, `some`, `forEach`) skip holes, so that the
+ * layer checks every list of a caller through here or by index (`Input` of `flat.ts`).
+ */
+export function entriesOf(value: readonly unknown[]): unknown[] {
+  return Array.from({ length: value.length }, (_, i) => value[i]);
 }
 
-/** Whether every entry of an array, at every depth, is a `Rational`. */
-function allRational(value: readonly unknown[]): boolean {
-  return value.every((x) => x instanceof Rational || (Array.isArray(x) && allRational(x)));
+/** Whether an array holds an entry that `test` holds of, at some depth. */
+function holds(value: readonly unknown[], test: (x: unknown) => boolean): boolean {
+  return entriesOf(value).some((x) => test(x) || (Array.isArray(x) && holds(x, test)));
 }
 
 /**
  * The kind of the array `name` of `operation` where the crate takes exact or floating-point
- * entries: `exact` where it holds only `Rational`s, `float` where it holds none, for the native
- * module to check its numbers; a `TypeError` for a mix.
+ * entries: `exact` where it holds a `Rational` and no number, `float` where it holds no
+ * `Rational`, for `Input` of `flat.ts` to check its entries as it writes them, an entry of
+ * another type or a hole refused there; a `TypeError` for a mix of `Rational`s and numbers.
  */
 export function exactness(value: unknown, name: string, operation: string): 'exact' | 'float' {
-  if (!Array.isArray(value) || !holdsRational(value)) return 'float';
-  if (allRational(value)) return 'exact';
+  if (!Array.isArray(value) || !holds(value, (x) => x instanceof Rational)) return 'float';
+  if (!holds(value, (x) => typeof x === 'number')) return 'exact';
   throw new TypeError(
     `${operation}: ${name} is exact where every entry is a Rational and in floating point where ` +
       'every entry is a number, not a mix of both',
   );
 }
 
-/**
- * The array `name` of `operation` whose entries, at every depth, are to be `Rational`s: a
- * `TypeError` for an entry that is none; a value that is no array the native module refuses.
- */
-export function exact(value: unknown, name: string, operation: string): unknown {
-  if (Array.isArray(value)) {
-    value.forEach((x, i) => {
-      if (!Array.isArray(x)) instance(x, Rational, `entry ${i} of ${name}`, operation);
-      else exact(x, `entry ${i} of ${name}`, operation);
-    });
-  }
-  return value;
-}
-
 /** The object of the fields, `name`, of which a constructor of `operation` makes a value: a
- * `TypeError` for a value that is no object; the native module checks the fields. */
+ * `TypeError` for a value that is no object; its fields are checked where they are read. */
 export function fields<T extends object>(value: unknown, name: string, operation: string): Partial<T> {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     throw new TypeError(`${operation}: ${name} must be an object, not ${describe(value)}`);
@@ -138,7 +131,7 @@ export function rows(values: readonly (readonly number[])[]): readonly (readonly
  * `SymcrysError` of the kind `Overflow` beyond ±(2⁵³ − 1); and a `RangeError` below `least`.
  */
 export function jsonInteger(value: unknown, name: string, operation: string, least?: number): number {
-  const n = within(operation, () => call(() => native.json_integer(value, name)));
+  const n = within(operation, () => call(() => native.checked_integer(value, name)));
   if (least !== undefined && n < least) {
     throw new RangeError(`${operation}: ${name} is ${n}, and is ${least} or more`);
   }
@@ -151,7 +144,7 @@ export function jsonIntegers(value: unknown, name: string, operation: string, le
   if (!Array.isArray(value)) {
     throw new TypeError(`${operation}: ${name} must be an array of integers, not ${describe(value)}`);
   }
-  return Object.freeze(value.map((x: unknown, i) => jsonInteger(x, `entry ${i} of ${name}`, operation, least)));
+  return Object.freeze(entriesOf(value).map((x, i) => jsonInteger(x, `entry ${i} of ${name}`, operation, least)));
 }
 
 /** The 0-based index `name` of a JSON form into a list of `count` entries: a `RangeError` for one

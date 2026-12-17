@@ -6,6 +6,7 @@
 
 import * as native from '../pkg/symcrys_wasm.js';
 import {
+  entriesOf,
   instance,
   jsonIndex,
   jsonInteger,
@@ -14,9 +15,9 @@ import {
   numbers,
   rows,
 } from './arguments.js';
-import { Coordinates, readCoordinates } from './coordinates.js';
+import { Coordinates, readCoordinates, writeCoordinates } from './coordinates.js';
 import { call, within } from './errors.js';
-import { Flat } from './flat.js';
+import { Flat, Input } from './flat.js';
 import { Uvw } from './indices.js';
 import * as members from './members.js';
 import { Rational } from './rational.js';
@@ -95,17 +96,18 @@ export function elementsOf(data: Float64Array): SymmetryElement[] {
   return Flat.read(data, (r) => r.list(readElement));
 }
 
-/** The fields of an element as the native module reads them. */
-function fieldsOf(e: SymmetryElement): object {
-  return {
-    kind: e.kind,
-    n: e.n,
-    location: e.location,
-    axis: e.axis?.indices,
-    intrinsicTranslation: e.intrinsicTranslation,
-    inversionPoint: e.inversionPoint,
-    hasTimeReversal: e.hasTimeReversal,
-  };
+/** The input of the element `e`, an argument of `operation`, its fields as the native module
+ * reads them (`ElementFields` of `src/elements.rs`). */
+function elementInput(e: SymmetryElement, operation: string): Float64Array {
+  return Input.of(operation, (w) => {
+    w.text(e.kind, 'the kind');
+    w.integer(e.n, 'n');
+    writeCoordinates(w, e.location);
+    w.option(e.axis?.indices, (w, a) => w.integers(a, 'the axis'));
+    w.option(e.intrinsicTranslation, (w, t) => w.rationals(t, 'the intrinsic translation'));
+    w.option(e.inversionPoint, (w, t) => w.rationals(t, 'the inversion point'));
+    w.boolean(e.hasTimeReversal, 'hasTimeReversal');
+  });
 }
 
 /** Whether two optional arrays of rationals are equal. */
@@ -292,7 +294,7 @@ export class SymmetryElement {
         if (!Array.isArray(value)) {
           throw new TypeError(`${operation}: ${name} must be an array, not ${describe(value)}`);
         }
-        return Object.freeze(value.map((x: unknown) => Rational.fromJSON(x)));
+        return Object.freeze(entriesOf(value).map((x) => Rational.fromJSON(x)));
       };
       const intrinsicTranslation = vector('intrinsicTranslation');
       const inversionPoint = vector('inversionPoint');
@@ -333,7 +335,9 @@ export class SymmetryElement {
    * ```
    */
   dimension(): number {
-    return call(() => native.symmetry_element_dimension(fieldsOf(this), this.#dimension));
+    return call(() =>
+      native.symmetry_element_dimension(elementInput(this, 'SymmetryElement.dimension'), this.#dimension),
+    );
   }
 
   /**
@@ -546,7 +550,7 @@ export class AsymmetricUnit {
         if (!Array.isArray(value)) {
           throw new TypeError(`${operation}: ${name} must be an array, not ${describe(value)}`);
         }
-        return value;
+        return entriesOf(value);
       };
       const integers = (value: unknown, name: string): number[] => [...jsonIntegers(value, name, operation)];
       const index = (value: unknown, name: string, count: number): number =>
@@ -566,7 +570,7 @@ export class AsymmetricUnit {
         if (!Array.isArray(v)) {
           throw new TypeError(`${operation}: a vertex must be an array, not ${describe(v)}`);
         }
-        return Object.freeze(v.map((x: unknown) => Rational.fromJSON(x)));
+        return Object.freeze(entriesOf(v).map((x) => Rational.fromJSON(x)));
       });
       const directions = array('directions').map((d) => integers(d, 'a direction'));
       if (
