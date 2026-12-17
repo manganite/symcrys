@@ -3,11 +3,11 @@
 //! positions", "Symmetry elements and asymmetric units", "Crystal forms and indices"): the
 //! descriptions of the operations, the symmetry directions, the site symmetry and the orbit of a
 //! lattice direction or a face, the point group of a site symmetry, and the crystal forms. Each
-//! result passes the boundary as the plain data of its fields; a value of the layer that the crate
+//! result passes the boundary as flat data (`crate::flat`); a value of the layer that the crate
 //! made of public fields (`OperationDescription`, `SiteSymmetry`) passes them back, and the crate
 //! reads them again. Every answer is the crate's.
 
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use symcrys::crystal_classes::CrystalClass;
 use symcrys::line_point_groups::LinePointGroup;
 use symcrys::plane_point_groups::PlanePointGroup;
@@ -19,15 +19,15 @@ use symcrys::{
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
 
-use crate::arrays::{Item, array, dimension, integers, integers_result, rationals_result, rows};
+use crate::arrays::{Item, array, dimension, integers, integers_result, rows};
 use crate::boundary::{
-    Refusal, count_result, index_of, integer, number, serde_reason, text, to_js, type_of,
+    Refusal, count_result, index_of, integer, number, serde_reason, text, type_of,
 };
 use crate::change::ChangeParts;
-use crate::conversion::Parts;
+use crate::flat::{Encode, Flat, encode_fields};
 use crate::indices::SymbolicParts;
 use crate::names::{Member, Named, named};
-use crate::operations::{self, Given, OperationParts, Reversal, Translation};
+use crate::operations::{self, Given, Translation};
 use crate::settings::{by_point_setting, setting_of};
 
 named!(OperationKind {
@@ -39,58 +39,6 @@ named!(OperationKind {
 });
 named!(Sense { Plus, Minus });
 
-#[wasm_bindgen(typescript_custom_section)]
-const ANALYSIS_PARTS: &str = r"
-/** The fields of a description of an operation, its axis by its indices, and its dimension. */
-export interface DescriptionParts {
-  kind: string;
-  n: number;
-  axis?: number[];
-  sense?: string;
-  hasTimeReversal: boolean;
-  dimension: number;
-}
-/** The elements along a symmetry direction: the direction by its indices; the rotations in
- * space only. */
-export interface ElementsParts {
-  direction: number[];
-  hasMirror: boolean;
-  rotation?: number;
-  rotoinversion?: number;
-}
-/** A position of the symmetry directions of a setting. */
-export interface PositionParts { position: number; symbol?: string; directions: ElementsParts[] }
-/** The fields of a site symmetry, the site by its indices or its coordinates. */
-export interface SiteParts {
-  site: number[] | RationalParts[];
-  operations: number[];
-  group: OperationParts[];
-  translations: number[][];
-  multiplicity: number;
-  isGeneral: boolean;
-}
-/** An entry of an orbit, the image by its indices or its coordinates. */
-export interface EntryParts { image: number[] | RationalParts[]; operations: number[] }
-/** A point group identified: its family, its key by its symbol, the index of its setting where
- * it has one, the change and the correspondence. */
-export interface IdentifiedParts {
-  family: string;
-  key: string;
-  setting?: number;
-  change: ChangeParts;
-  correspondence: number[];
-}
-/** The fields of a crystal form, its kind by the name of its variant. */
-export interface FormParts3 {
-  letter: string;
-  multiplicity: number;
-  siteSymmetrySymbol: string;
-  isBasic: boolean;
-  formType: string;
-  millerIndices: SymbolicParts;
-}
-";
-
 /// The indices of a list of 0-based indices of the crate, a result of `operation`.
 pub(crate) fn indices_result(
     values: &[usize],
@@ -99,19 +47,24 @@ pub(crate) fn indices_result(
     values.iter().map(|&i| count_result(i, operation)).collect()
 }
 
-/// [`OperationDescription`] at the boundary (`DescriptionParts`).
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
+/// [`OperationDescription`] as the fields of a flat result, in their order.
 pub(crate) struct DescriptionParts {
     kind: Member<OperationKind>,
     n: f64,
-    #[serde(skip_serializing_if = "Option::is_none")]
     axis: Option<Vec<f64>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     sense: Option<Member<Sense>>,
     has_time_reversal: bool,
     dimension: f64,
 }
+
+encode_fields!(DescriptionParts {
+    kind,
+    n,
+    axis,
+    sense,
+    has_time_reversal,
+    dimension
+});
 
 impl DescriptionParts {
     /// The parts of `d`, a result of `operation`.
@@ -232,9 +185,9 @@ pub(crate) fn dimension_of(value: &JsValue, operation: &'static str) -> Result<u
 fn description_read<const N: usize>(
     text: &str,
     operation: &'static str,
-) -> Result<JsValue, Refusal> {
+) -> Result<Vec<f64>, Refusal> {
     let d: OperationDescription<N> = text.parse().map_err(Refusal::of(operation))?;
-    Ok(to_js(&DescriptionParts::of(&d, operation)?))
+    Flat::of(&DescriptionParts::of(&d, operation)?, operation)
 }
 
 /// `OperationDescription.parse(text, dimension)`: the fields of the description the crate reads
@@ -243,11 +196,11 @@ fn description_read<const N: usize>(
 /// # Errors
 ///
 /// The refusals of the boundary and of the crate's `FromStr`.
-#[wasm_bindgen(unchecked_return_type = "DescriptionParts")]
+#[wasm_bindgen]
 pub fn operation_description_parse(
     #[wasm_bindgen(unchecked_param_type = "string")] input: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] n: &JsValue,
-) -> Result<JsValue, JsValue> {
+) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "OperationDescription.parse";
     let input = text(input, "the text", OPERATION)?;
     let n = dimension_of(n, OPERATION)?;
@@ -263,11 +216,11 @@ pub fn operation_description_parse(
 fn description_made<const N: usize>(
     given: GivenDescription,
     operation: &'static str,
-) -> Result<JsValue, Refusal> {
-    Ok(to_js(&DescriptionParts::of(
-        &given.typed::<N>(operation)?,
+) -> Result<Vec<f64>, Refusal> {
+    Flat::of(
+        &DescriptionParts::of(&given.typed::<N>(operation)?, operation)?,
         operation,
-    )?))
+    )
 }
 
 /// `OperationDescription.fromJSON(json)`: the fields of the description of the JSON form, made by
@@ -276,11 +229,11 @@ fn description_made<const N: usize>(
 /// # Errors
 ///
 /// The refusals of the boundary for the fields, their types and the dimension.
-#[wasm_bindgen(unchecked_return_type = "DescriptionParts")]
+#[wasm_bindgen]
 pub fn operation_description_from_json(
     #[wasm_bindgen(unchecked_param_type = "unknown")] json: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] n: &JsValue,
-) -> Result<JsValue, JsValue> {
+) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "OperationDescription.fromJSON";
     let given = GivenDescription::read(json, "the JSON form", OPERATION)?;
     let n = dimension_of(n, OPERATION)?;
@@ -362,12 +315,12 @@ pub fn operation_description_equals(
 fn descriptions<const N: usize>(
     list: &[OperationDescription<N>],
     operation: &'static str,
-) -> Result<JsValue, Refusal> {
+) -> Result<Vec<f64>, Refusal> {
     let parts = list
         .iter()
         .map(|d| DescriptionParts::of(d, operation))
         .collect::<Result<Vec<_>, _>>()?;
-    Ok(to_js(&parts))
+    Flat::of(&parts, operation)
 }
 
 /// `describeOperations()` of `Setting`: the descriptions of the operations of a point group, in
@@ -376,14 +329,14 @@ fn descriptions<const N: usize>(
 /// # Errors
 ///
 /// The refusals of the boundary for the key and the index of an instance that is none.
-#[wasm_bindgen(unchecked_return_type = "DescriptionParts[]")]
+#[wasm_bindgen]
 pub fn setting_describe_operations(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "string")] symbol: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
-) -> Result<JsValue, JsValue> {
+) -> Result<Vec<f64>, JsValue> {
     by_point_setting!(family, "describeOperations", |K, N, OPERATION| {
-        let setting = setting_of!(K, symbol, index, OPERATION);
+        let setting = setting_of!(K, key, index, OPERATION);
         let list: &[OperationDescription<N>] = setting.describe_operations();
         Ok(descriptions(list, OPERATION)?)
     })
@@ -413,32 +366,39 @@ impl Rotations for DirectionElements<1> {
     }
 }
 
-/// [`DirectionElements`] at the boundary (`ElementsParts`).
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
+/// [`DirectionElements`] as the fields of a flat result, in their order.
 struct ElementsParts {
     direction: Vec<f64>,
     has_mirror: bool,
-    #[serde(skip_serializing_if = "Option::is_none")]
     rotation: Option<f64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     rotoinversion: Option<f64>,
 }
 
-/// [`SymmetryPosition`] at the boundary (`PositionParts`).
-#[derive(Serialize)]
+encode_fields!(ElementsParts {
+    direction,
+    has_mirror,
+    rotation,
+    rotoinversion
+});
+
+/// [`SymmetryPosition`] as the fields of a flat result, in their order.
 struct PositionParts {
     position: f64,
-    #[serde(skip_serializing_if = "Option::is_none")]
     symbol: Option<String>,
     directions: Vec<ElementsParts>,
 }
+
+encode_fields!(PositionParts {
+    position,
+    symbol,
+    directions
+});
 
 /// The positions of the symmetry directions, a result of `operation`.
 fn positions<const N: usize>(
     list: &[SymmetryPosition<N>],
     operation: &'static str,
-) -> Result<JsValue, Refusal>
+) -> Result<Vec<f64>, Refusal>
 where
     DirectionElements<N>: Rotations,
 {
@@ -464,7 +424,7 @@ where
             })
         })
         .collect::<Result<Vec<_>, Refusal>>()?;
-    Ok(to_js(&parts))
+    Flat::of(&parts, operation)
 }
 
 /// `symmetryDirections()` of `Setting`: the positions of the symmetry directions of a point
@@ -473,123 +433,51 @@ where
 /// # Errors
 ///
 /// The refusals of the boundary for the key and the index of an instance that is none.
-#[wasm_bindgen(unchecked_return_type = "PositionParts[]")]
+#[wasm_bindgen]
 pub fn setting_symmetry_directions(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "string")] symbol: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
-) -> Result<JsValue, JsValue> {
+) -> Result<Vec<f64>, JsValue> {
     by_point_setting!(family, "symmetryDirections", |K, N, OPERATION| {
-        let setting = setting_of!(K, symbol, index, OPERATION);
+        let setting = setting_of!(K, key, index, OPERATION);
         let list: &[SymmetryPosition<N>] = setting.symmetry_directions();
         Ok(positions(list, OPERATION)?)
     })
 }
 
-/// A site or an image at the boundary: the indices of a lattice direction or a face and the
-/// coordinates of a point in floating point as numbers, those of an exact point as the parts of
-/// their rationals.
-#[derive(Serialize)]
-#[serde(untagged)]
-pub(crate) enum SiteValue {
-    /// Indices, or coordinates in floating point.
-    Numbers(Vec<f64>),
-    /// Exact coordinates.
-    Rationals(Vec<Parts>),
-}
-
-/// A kind of site of the crate as the boundary gives it.
-pub(crate) trait Value {
-    /// The value at the boundary, a result of `operation`.
-    fn value(&self, operation: &'static str) -> Result<SiteValue, Refusal>;
-}
-
-impl<const N: usize> Value for Uvw<N> {
-    fn value(&self, operation: &'static str) -> Result<SiteValue, Refusal> {
-        integers_result(self.0, operation).map(SiteValue::Numbers)
+/// A site symmetry as a result: the site, the indices of the operations that fix it, the
+/// site-symmetry group, the lattice translations, the multiplicity and whether it is general.
+impl<X, O> Encode for SiteSymmetry<X, O>
+where
+    X: Site + Encode,
+    X::Translation: Encode,
+    O: Encode,
+{
+    fn encode(&self, out: &mut Flat) {
+        self.site.encode(out);
+        self.operations.encode(out);
+        self.group.encode(out);
+        self.translations.encode(out);
+        self.multiplicity.encode(out);
+        self.is_general.encode(out);
     }
 }
 
-impl<const N: usize> Value for Hkl<N> {
-    fn value(&self, operation: &'static str) -> Result<SiteValue, Refusal> {
-        integers_result(self.0, operation).map(SiteValue::Numbers)
+/// An entry of an orbit as a result: the image and the indices of the operations.
+impl<X: Encode> Encode for OrbitEntry<X> {
+    fn encode(&self, out: &mut Flat) {
+        self.image.encode(out);
+        self.operations.encode(out);
     }
-}
-
-impl<const N: usize> Value for Vector<Rational, N> {
-    fn value(&self, operation: &'static str) -> Result<SiteValue, Refusal> {
-        rationals_result(*self.components(), operation).map(SiteValue::Rationals)
-    }
-}
-
-impl<const N: usize> Value for Vector<f64, N> {
-    fn value(&self, _: &'static str) -> Result<SiteValue, Refusal> {
-        Ok(SiteValue::Numbers(self.components().to_vec()))
-    }
-}
-
-/// [`SiteSymmetry`] at the boundary (`SiteParts`).
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct SiteParts {
-    site: SiteValue,
-    operations: Vec<f64>,
-    group: Vec<OperationParts>,
-    translations: Vec<Vec<f64>>,
-    multiplicity: f64,
-    is_general: bool,
-}
-
-impl SiteParts {
-    /// The parts of `s`, a result of `operation`.
-    pub(crate) fn of<X, const N: usize, T: Reversal, W: Translation<N>>(
-        s: &SiteSymmetry<X, SymOp<N, T, W>>,
-        operation: &'static str,
-    ) -> Result<Self, Refusal>
-    where
-        X: Site<Translation = Vector<i64, N>> + Value,
-    {
-        Ok(Self {
-            site: s.site.value(operation)?,
-            operations: indices_result(&s.operations, operation)?,
-            group: s
-                .group
-                .iter()
-                .map(|op| operations::parts(op, operation))
-                .collect::<Result<_, _>>()?,
-            translations: s
-                .translations
-                .iter()
-                .map(|t| integers_result(*t.components(), operation))
-                .collect::<Result<_, _>>()?,
-            multiplicity: count_result(s.multiplicity, operation)?,
-            is_general: s.is_general,
-        })
-    }
-}
-
-/// [`OrbitEntry`] at the boundary (`EntryParts`).
-#[derive(Serialize)]
-struct EntryParts {
-    image: SiteValue,
-    operations: Vec<f64>,
 }
 
 /// The entries of an orbit, a result of `operation`.
-pub(crate) fn entries<X: Value>(
+pub(crate) fn entries<X: Encode>(
     orbit: &[OrbitEntry<X>],
     operation: &'static str,
-) -> Result<JsValue, Refusal> {
-    let parts = orbit
-        .iter()
-        .map(|e| {
-            Ok(EntryParts {
-                image: e.image.value(operation)?,
-                operations: indices_result(&e.operations, operation)?,
-            })
-        })
-        .collect::<Result<Vec<_>, Refusal>>()?;
-    Ok(to_js(&parts))
+) -> Result<Vec<f64>, Refusal> {
+    Flat::of(orbit, operation)
 }
 
 /// Whether the site a caller passes is a face (`hkl`) or a lattice direction (`uvw`).
@@ -610,38 +498,33 @@ pub(crate) fn is_face(kind: &JsValue, operation: &'static str) -> Result<bool, R
 ///
 /// The refusals of the boundary for the key, the index and the indices; a `RangeError` for a
 /// site of another dimension; the crate's refusals.
-#[wasm_bindgen(unchecked_return_type = "SiteParts")]
+#[wasm_bindgen]
 pub fn setting_site_symmetry(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "string")] symbol: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "'uvw' | 'hkl'")] kind: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "readonly number[]")] site: &JsValue,
-) -> Result<JsValue, JsValue> {
+) -> Result<Vec<f64>, JsValue> {
     by_point_setting!(family, "siteSymmetry", |K, N, OPERATION| {
-        let setting = setting_of!(K, symbol, index, OPERATION);
+        let setting = setting_of!(K, key, index, OPERATION);
         let face = is_face(kind, OPERATION)?;
         let indices = array::<i64, N>(
             integers(site, "the indices of the site", OPERATION)?,
             "the indices of the site",
             OPERATION,
         )?;
-        let parts = if face {
-            SiteParts::of(
-                &setting
-                    .site_symmetry(Hkl(indices))
-                    .map_err(Refusal::of(OPERATION))?,
-                OPERATION,
-            )?
+        if face {
+            let site = setting
+                .site_symmetry(Hkl(indices))
+                .map_err(Refusal::of(OPERATION))?;
+            Ok(Flat::of(&site, OPERATION)?)
         } else {
-            SiteParts::of(
-                &setting
-                    .site_symmetry(Uvw(indices))
-                    .map_err(Refusal::of(OPERATION))?,
-                OPERATION,
-            )?
-        };
-        Ok(to_js(&parts))
+            let site = setting
+                .site_symmetry(Uvw(indices))
+                .map_err(Refusal::of(OPERATION))?;
+            Ok(Flat::of(&site, OPERATION)?)
+        }
     })
 }
 
@@ -652,16 +535,16 @@ pub fn setting_site_symmetry(
 ///
 /// The refusals of the boundary for the key, the index and the indices; a `RangeError` for a
 /// site of another dimension; the crate's refusals.
-#[wasm_bindgen(unchecked_return_type = "EntryParts[]")]
+#[wasm_bindgen]
 pub fn setting_orbit(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "string")] symbol: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "'uvw' | 'hkl'")] kind: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "readonly number[]")] site: &JsValue,
-) -> Result<JsValue, JsValue> {
+) -> Result<Vec<f64>, JsValue> {
     by_point_setting!(family, "orbit", |K, N, OPERATION| {
-        let setting = setting_of!(K, symbol, index, OPERATION);
+        let setting = setting_of!(K, key, index, OPERATION);
         let face = is_face(kind, OPERATION)?;
         let indices = array::<i64, N>(
             integers(site, "the indices of the site", OPERATION)?,
@@ -682,16 +565,22 @@ pub fn setting_orbit(
     })
 }
 
-/// [`Identified`] at the boundary (`IdentifiedParts`).
-#[derive(Serialize)]
+/// [`Identified`] as the fields of a flat result, in their order.
 pub(crate) struct IdentifiedParts {
     family: &'static str,
-    key: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    key: f64,
     setting: Option<f64>,
     change: ChangeParts,
     correspondence: Vec<f64>,
 }
+
+encode_fields!(IdentifiedParts {
+    family,
+    key,
+    setting,
+    change,
+    correspondence
+});
 
 impl IdentifiedParts {
     /// The parts of `identified`, of a key of `family`, a result of `operation`.
@@ -702,7 +591,7 @@ impl IdentifiedParts {
     ) -> Result<Self, Refusal> {
         Ok(Self {
             family,
-            key: identified.key().to_string(),
+            key: crate::keys::key_result(identified.key(), operation)?,
             setting: identified
                 .setting()
                 .map(|s| count_result(s.index(), operation))
@@ -721,7 +610,7 @@ impl IdentifiedParts {
     ) -> Result<Self, Refusal> {
         Ok(Self {
             family,
-            key: identified.key().to_string(),
+            key: crate::keys::key_result(identified.key(), operation)?,
             setting: identified
                 .setting()
                 .map(|s| count_result(s.index(), operation))
@@ -890,12 +779,12 @@ macro_rules! point_group_of {
 /// # Errors
 ///
 /// The refusals of the boundary for the fields of an instance that is none; the crate's refusals.
-#[wasm_bindgen(unchecked_return_type = "IdentifiedParts")]
+#[wasm_bindgen]
 pub fn site_symmetry_point_group(
     #[wasm_bindgen(unchecked_param_type = "'uvw' | 'hkl' | 'exact' | 'float'")] kind: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "boolean")] affine: bool,
     #[wasm_bindgen(unchecked_param_type = "unknown")] site_symmetry: &JsValue,
-) -> Result<JsValue, JsValue> {
+) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "SiteSymmetry.pointGroup";
     let kind = site_kind(kind, OPERATION)?;
     if !site_symmetry.is_object() || site_symmetry.is_array() {
@@ -946,7 +835,7 @@ pub fn site_symmetry_point_group(
             OPERATION
         ),
     };
-    Ok(to_js(&parts))
+    Ok(Flat::of(&parts, OPERATION)?)
 }
 
 /// The kinds of crystal form of the dimension `N`, by the names of their variants.
@@ -961,9 +850,7 @@ impl<T: Named> FormTypeName for T {
     }
 }
 
-/// [`CrystalForm`] at the boundary (`FormParts3`).
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
+/// [`CrystalForm`] as the fields of a flat result, in their order.
 struct FormParts {
     letter: String,
     multiplicity: f64,
@@ -973,11 +860,20 @@ struct FormParts {
     miller_indices: SymbolicParts,
 }
 
+encode_fields!(FormParts {
+    letter,
+    multiplicity,
+    site_symmetry_symbol,
+    is_basic,
+    form_type,
+    miller_indices
+});
+
 /// The crystal forms of a setting, a result of `operation`.
 fn forms<const N: usize>(
     list: &[CrystalForm<N>],
     operation: &'static str,
-) -> Result<JsValue, Refusal>
+) -> Result<Vec<f64>, Refusal>
 where
     Dimension<N>: FormTypes,
     <Dimension<N> as FormTypes>::FormType: FormTypeName,
@@ -995,7 +891,7 @@ where
             })
         })
         .collect::<Result<Vec<_>, Refusal>>()?;
-    Ok(to_js(&parts))
+    Flat::of(&parts, operation)
 }
 
 /// `crystalForms()` of `Setting`: the crystal forms of a crystal class, a plane point group or a
@@ -1004,14 +900,14 @@ where
 /// # Errors
 ///
 /// The refusals of the boundary for the key and the index of an instance that is none.
-#[wasm_bindgen(unchecked_return_type = "FormParts3[]")]
+#[wasm_bindgen]
 pub fn setting_crystal_forms(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "string")] symbol: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
-) -> Result<JsValue, JsValue> {
+) -> Result<Vec<f64>, JsValue> {
     by_point_setting!(family, "crystalForms", |K, N, OPERATION| {
-        let setting = setting_of!(K, symbol, index, OPERATION);
+        let setting = setting_of!(K, key, index, OPERATION);
         let list: &[CrystalForm<N>] = setting.crystal_forms();
         Ok(forms(list, OPERATION)?)
     })

@@ -2,10 +2,10 @@
 // `CrystalForm`, a result that holds the data the crate gave, compared field by field, each field
 // as its own type compares (decision 22).
 
-import type { FormParts3 } from '../pkg/symcrys_wasm.js';
 import { instance, jsonInteger, jsonLetter, jsonObject } from './arguments.js';
 import { within } from './errors.js';
-import { SymbolicIndices } from './indices.js';
+import { Flat } from './flat.js';
+import { SymbolicIndices, readSymbolic } from './indices.js';
 import * as members from './members.js';
 import { GIVEN, describe, given } from './values.js';
 import type { CrystalFormType, LineCrystalFormType, PlaneCrystalFormType } from './vocabulary.js';
@@ -21,19 +21,24 @@ const FORM_TYPES: Readonly<Record<number, readonly string[]>> = Object.freeze({
 type AnyFormType = CrystalFormType | PlaneCrystalFormType | LineCrystalFormType;
 
 /** The crystal forms of the parts the crate gave. */
-export function formsOf(parts: unknown): CrystalForm<AnyFormType>[] {
-  // Taken as `unknown`, so that the declarations name no type of the native module.
-  return (parts as readonly FormParts3[]).map(
-    (p) =>
-      given(
+export function formsOf(data: Float64Array): CrystalForm<AnyFormType>[] {
+  return Flat.read(data, (r) =>
+    r.list((t) => {
+      const letter = t.text();
+      const multiplicity = t.number();
+      const siteSymmetrySymbol = t.text();
+      const isBasic = t.boolean();
+      const formType = t.text();
+      return given(
         CrystalForm,
-        p.letter,
-        p.multiplicity,
-        p.siteSymmetrySymbol,
-        p.isBasic,
-        p.formType,
-        given(SymbolicIndices, p.millerIndices),
-      ) as CrystalForm<AnyFormType>,
+        letter,
+        multiplicity,
+        siteSymmetrySymbol,
+        isBasic,
+        formType,
+        given(SymbolicIndices, readSymbolic(t)),
+      ) as CrystalForm<AnyFormType>;
+    }),
   );
 }
 

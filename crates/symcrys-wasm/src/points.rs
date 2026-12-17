@@ -5,36 +5,15 @@
 //! exact, as the parts of its rationals, or in floating point, as the layer names it (`kind`);
 //! every answer is the crate's.
 
-use serde::Serialize;
-use symcrys::{Metric, Points, Rational, Tolerance, WyckoffDistanceOptions, WyckoffPosition};
+use symcrys::{Metric, Points, Tolerance, WyckoffDistanceOptions, WyckoffPosition};
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
 
-use crate::analyses::{SiteParts, SiteValue, Value, entries, indices_result};
-use crate::boundary::{Refusal, count_result, parts, to_js, tolerance};
-use crate::conversion::Parts;
-use crate::indices::CoordinatesParts;
+use crate::analyses::entries;
+use crate::boundary::{Refusal, tolerance};
+use crate::flat::{Encode, Flat};
 use crate::settings::{by_any_setting, setting_of};
 use crate::vectors::{Coefficients, Fixed};
-
-#[wasm_bindgen(typescript_custom_section)]
-const POINT_PARTS: &str = r"
-/** The fields of a Wyckoff position, its coordinates as the parts of `Coordinates`. */
-export interface PositionParts {
-  letter: string;
-  multiplicity: number;
-  siteSymmetrySymbol: string;
-  coordinates: CoordinatesParts[];
-  siteSymmetryOperations: number[];
-}
-/** The distance of a point to a Wyckoff position, with the point of the position nearest to it,
- * exact or in floating point. */
-export interface DistanceParts {
-  position: PositionParts;
-  point: number[] | RationalParts[];
-  distance: number | RationalParts;
-}
-";
 
 /// The point that a caller passes to `operation` as the coordinates `x` of the kind `kind`
 /// (`exact` or `float`), in the dimension `N`, with the tolerance of its options: refused with a
@@ -78,31 +57,30 @@ pub(crate) fn points_tolerance(
 ///
 /// The refusals of the boundary for the key, the index and the point; a `RangeError` for a point
 /// of another dimension; the crate's refusals.
-#[wasm_bindgen(unchecked_return_type = "SiteParts")]
+#[wasm_bindgen]
 pub fn setting_site_symmetry_point(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "string")] symbol: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "'exact' | 'float'")] kind: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] x: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] options_tolerance: &JsValue,
-) -> Result<JsValue, JsValue> {
+) -> Result<Vec<f64>, JsValue> {
     by_any_setting!(family, "siteSymmetry", |K, N, OPERATION| {
-        let setting = setting_of!(K, symbol, index, OPERATION);
-        let parts = match point::<N>(kind, x, options_tolerance, OPERATION)? {
-            (Fixed::Exact(v), _) => SiteParts::of(
+        let setting = setting_of!(K, key, index, OPERATION);
+        Ok(match point::<N>(kind, x, options_tolerance, OPERATION)? {
+            (Fixed::Exact(v), _) => Flat::of(
                 &setting.site_symmetry(v).map_err(Refusal::of(OPERATION))?,
                 OPERATION,
             )?,
-            (Fixed::Float(v), t) => SiteParts::of(
+            (Fixed::Float(v), t) => Flat::of(
                 &setting
                     .site_symmetry_with(v, points_tolerance(t, OPERATION)?)
                     .map_err(Refusal::of(OPERATION))?,
                 OPERATION,
             )?,
             (Fixed::Indices(_), _) => unreachable!("a point is no indices"),
-        };
-        Ok(to_js(&parts))
+        })
     })
 }
 
@@ -113,17 +91,17 @@ pub fn setting_site_symmetry_point(
 ///
 /// The refusals of the boundary for the key, the index and the point; a `RangeError` for a point
 /// of another dimension; the crate's refusals.
-#[wasm_bindgen(unchecked_return_type = "EntryParts[]")]
+#[wasm_bindgen]
 pub fn setting_orbit_point(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "string")] symbol: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "'exact' | 'float'")] kind: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] x: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] options_tolerance: &JsValue,
-) -> Result<JsValue, JsValue> {
+) -> Result<Vec<f64>, JsValue> {
     by_any_setting!(family, "orbit", |K, N, OPERATION| {
-        let setting = setting_of!(K, symbol, index, OPERATION);
+        let setting = setting_of!(K, key, index, OPERATION);
         Ok(match point::<N>(kind, x, options_tolerance, OPERATION)? {
             (Fixed::Exact(v), _) => entries(
                 &setting.orbit(v).map_err(Refusal::of(OPERATION))?,
@@ -140,34 +118,15 @@ pub fn setting_orbit_point(
     })
 }
 
-/// [`WyckoffPosition`] at the boundary (`PositionParts`).
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct PositionParts {
-    letter: String,
-    multiplicity: f64,
-    site_symmetry_symbol: String,
-    coordinates: Vec<CoordinatesParts>,
-    site_symmetry_operations: Vec<f64>,
-}
-
-impl PositionParts {
-    /// The parts of `p`, a result of `operation`.
-    fn of<const N: usize>(
-        p: &WyckoffPosition<N>,
-        operation: &'static str,
-    ) -> Result<Self, Refusal> {
-        Ok(Self {
-            letter: p.letter().to_string(),
-            multiplicity: count_result(p.multiplicity(), operation)?,
-            site_symmetry_symbol: p.site_symmetry_symbol().to_owned(),
-            coordinates: p
-                .coordinates()
-                .iter()
-                .map(|c| CoordinatesParts::of(c, operation))
-                .collect::<Result<_, _>>()?,
-            site_symmetry_operations: indices_result(p.site_symmetry_operations(), operation)?,
-        })
+/// A Wyckoff position as a result: its letter, its multiplicity, the oriented symbol of its site
+/// symmetry, its coordinates and the operations of the site symmetry of its first coordinates.
+impl<const N: usize> Encode for WyckoffPosition<N> {
+    fn encode(&self, out: &mut Flat) {
+        self.letter().encode_utf8(&mut [0; 4]).encode(out);
+        self.multiplicity().encode(out);
+        self.site_symmetry_symbol().encode(out);
+        self.coordinates().encode(out);
+        self.site_symmetry_operations().encode(out);
     }
 }
 
@@ -178,17 +137,17 @@ impl PositionParts {
 ///
 /// The refusals of the boundary for the key, the index and the point; a `RangeError` for a point
 /// of another dimension; the crate's refusals.
-#[wasm_bindgen(unchecked_return_type = "PositionParts")]
+#[wasm_bindgen]
 pub fn setting_wyckoff_position(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "string")] symbol: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "'exact' | 'float'")] kind: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] x: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] options_tolerance: &JsValue,
-) -> Result<JsValue, JsValue> {
+) -> Result<Vec<f64>, JsValue> {
     by_any_setting!(family, "wyckoffPosition", |K, N, OPERATION| {
-        let setting = setting_of!(K, symbol, index, OPERATION);
+        let setting = setting_of!(K, key, index, OPERATION);
         let position: &WyckoffPosition<N> = match point::<N>(kind, x, options_tolerance, OPERATION)?
         {
             (Fixed::Exact(v), _) => setting
@@ -199,7 +158,7 @@ pub fn setting_wyckoff_position(
                 .map_err(Refusal::of(OPERATION))?,
             (Fixed::Indices(_), _) => unreachable!("a point is no indices"),
         };
-        Ok(to_js(&PositionParts::of(position, OPERATION)?))
+        Ok(Flat::of(position, OPERATION)?)
     })
 }
 
@@ -208,75 +167,34 @@ pub fn setting_wyckoff_position(
 /// # Errors
 ///
 /// The refusals of the boundary for the key and the index of an instance that is none.
-#[wasm_bindgen(unchecked_return_type = "PositionParts[]")]
+#[wasm_bindgen]
 pub fn setting_wyckoff_positions(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "string")] symbol: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
-) -> Result<JsValue, JsValue> {
+) -> Result<Vec<f64>, JsValue> {
     by_any_setting!(family, "wyckoffPositions", |K, N, OPERATION| {
-        let setting = setting_of!(K, symbol, index, OPERATION);
+        let setting = setting_of!(K, key, index, OPERATION);
         let positions: &[WyckoffPosition<N>] = setting.wyckoff_positions();
-        let parts = positions
-            .iter()
-            .map(|p| PositionParts::of(p, OPERATION))
-            .collect::<Result<Vec<_>, _>>()?;
-        Ok(to_js(&parts))
+        Ok(Flat::of(positions, OPERATION)?)
     })
 }
 
-/// A distance at the boundary: the parts of a rational, or a number.
-#[derive(Serialize)]
-#[serde(untagged)]
-enum Distance {
-    /// Exact.
-    Exact(Parts),
-    /// In floating point.
-    Float(f64),
-}
-
-/// A kind of distance of the crate as the boundary gives it.
-trait Measure {
-    /// The distance at the boundary, a result of `operation`.
-    fn measure(self, operation: &'static str) -> Result<Distance, Refusal>;
-}
-
-impl Measure for Rational {
-    fn measure(self, operation: &'static str) -> Result<Distance, Refusal> {
-        parts(self, operation).map(Distance::Exact)
-    }
-}
-
-impl Measure for f64 {
-    fn measure(self, _: &'static str) -> Result<Distance, Refusal> {
-        Ok(Distance::Float(self))
-    }
-}
-
-/// The distance of a point to a Wyckoff position at the boundary (`DistanceParts`).
-#[derive(Serialize)]
-struct DistanceParts {
-    position: PositionParts,
-    point: SiteValue,
-    distance: Distance,
-}
-
-/// The distances of a list, a result of `operation`.
-fn distances<const N: usize, P: Value + Copy, D: Measure + Copy>(
+/// The distance of a point to a Wyckoff position as a result: the position, the point of it
+/// nearest to the point given, and the distance, a rational or a number.
+fn distances<const N: usize, P: Encode, D: Encode>(
     list: &[symcrys::WyckoffDistance<N, P, D>],
     operation: &'static str,
-) -> Result<JsValue, Refusal> {
-    let parts = list
-        .iter()
-        .map(|d| {
-            Ok(DistanceParts {
-                position: PositionParts::of(d.position, operation)?,
-                point: d.point.value(operation)?,
-                distance: d.distance.measure(operation)?,
-            })
-        })
-        .collect::<Result<Vec<_>, Refusal>>()?;
-    Ok(to_js(&parts))
+) -> Result<Vec<f64>, Refusal> {
+    struct Entry<'a, const N: usize, P, D>(&'a symcrys::WyckoffDistance<N, P, D>);
+    impl<const N: usize, P: Encode, D: Encode> Encode for Entry<'_, N, P, D> {
+        fn encode(&self, out: &mut Flat) {
+            self.0.position.encode(out);
+            self.0.point.encode(out);
+            self.0.distance.encode(out);
+        }
+    }
+    Flat::of(&list.iter().map(Entry).collect::<Vec<_>>(), operation)
 }
 
 /// The options of the distances of a point in floating point: the basis, a `Lattice` of the
@@ -310,18 +228,18 @@ fn distance_options<const N: usize>(
 /// The refusals of the boundary for the key, the index, the point and the basis; a `TypeError` for
 /// an exact point with options; a `RangeError` for a point or basis of another dimension; the
 /// crate's refusals.
-#[wasm_bindgen(unchecked_return_type = "DistanceParts[]")]
+#[wasm_bindgen]
 pub fn setting_wyckoff_distances(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "string")] symbol: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "'exact' | 'float'")] kind: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] x: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] options_basis: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] options_tolerance: &JsValue,
-) -> Result<JsValue, JsValue> {
+) -> Result<Vec<f64>, JsValue> {
     by_any_setting!(family, "wyckoffDistances", |K, N, OPERATION| {
-        let setting = setting_of!(K, symbol, index, OPERATION);
+        let setting = setting_of!(K, key, index, OPERATION);
         Ok(match point::<N>(kind, x, options_tolerance, OPERATION)? {
             (Fixed::Exact(v), _) => {
                 if !options_basis.is_undefined() {

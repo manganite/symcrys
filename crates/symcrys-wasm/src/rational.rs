@@ -7,7 +7,8 @@ use symcrys::Rational;
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
 
-use crate::boundary::{Refusal, integer, integer_result, number, order, parts, text, to_js};
+use crate::boundary::{Refusal, integer, integer_result, number, order, parts, text};
+use crate::flat::Flat;
 
 #[wasm_bindgen(typescript_custom_section)]
 const PARTS: &str = r"
@@ -27,8 +28,8 @@ fn read(
 }
 
 /// The parts of `r`, a result of `operation`.
-fn result(r: Rational, operation: &'static str) -> Result<JsValue, JsValue> {
-    Ok(to_js(&parts(r, operation)?))
+fn result(r: Rational, operation: &'static str) -> Result<Vec<f64>, JsValue> {
+    Ok(Flat::of(&parts(r, operation)?, operation)?)
 }
 
 /// `new Rational(numerator, denominator)`: the fraction in lowest terms.
@@ -36,11 +37,11 @@ fn result(r: Rational, operation: &'static str) -> Result<JsValue, JsValue> {
 /// # Errors
 ///
 /// The refusals of the boundary and of [`Rational::new`].
-#[wasm_bindgen(unchecked_return_type = "RationalParts")]
+#[wasm_bindgen]
 pub fn rational_new(
     #[wasm_bindgen(unchecked_param_type = "number")] numerator: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] denominator: &JsValue,
-) -> Result<JsValue, JsValue> {
+) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "Rational";
     result(read(numerator, denominator, OPERATION)?, OPERATION)
 }
@@ -50,11 +51,11 @@ pub fn rational_new(
 /// # Errors
 ///
 /// The refusals of the boundary and of [`Rational::new`].
-#[wasm_bindgen(unchecked_return_type = "RationalParts")]
+#[wasm_bindgen]
 pub fn rational_from_json(
     #[wasm_bindgen(unchecked_param_type = "unknown")] numerator: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] denominator: &JsValue,
-) -> Result<JsValue, JsValue> {
+) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "Rational.fromJSON";
     result(read(numerator, denominator, OPERATION)?, OPERATION)
 }
@@ -64,10 +65,10 @@ pub fn rational_from_json(
 /// # Errors
 ///
 /// The refusals of the boundary and of [`Rational::integer`].
-#[wasm_bindgen(unchecked_return_type = "RationalParts")]
+#[wasm_bindgen]
 pub fn rational_integer(
     #[wasm_bindgen(unchecked_param_type = "number")] n: &JsValue,
-) -> Result<JsValue, JsValue> {
+) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "Rational.integer";
     let n = integer(n, "n", OPERATION)?;
     result(
@@ -81,10 +82,10 @@ pub fn rational_integer(
 /// # Errors
 ///
 /// The refusals of the boundary and of [`Rational::from_f64`].
-#[wasm_bindgen(unchecked_return_type = "RationalParts")]
+#[wasm_bindgen]
 pub fn rational_from_number(
     #[wasm_bindgen(unchecked_param_type = "number")] x: &JsValue,
-) -> Result<JsValue, JsValue> {
+) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "Rational.fromNumber";
     let x = number(x, "x", OPERATION)?;
     result(
@@ -98,10 +99,10 @@ pub fn rational_from_number(
 /// # Errors
 ///
 /// The refusals of the boundary and of the crate's `FromStr`.
-#[wasm_bindgen(unchecked_return_type = "RationalParts")]
+#[wasm_bindgen]
 pub fn rational_parse(
     #[wasm_bindgen(unchecked_param_type = "string")] input: &JsValue,
-) -> Result<JsValue, JsValue> {
+) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "Rational.parse";
     result(
         text(input, "the text", OPERATION)?
@@ -116,8 +117,8 @@ pub fn rational_parse(
 /// # Errors
 ///
 /// None: zero is a number of JavaScript.
-#[wasm_bindgen(unchecked_return_type = "RationalParts")]
-pub fn rational_zero() -> Result<JsValue, JsValue> {
+#[wasm_bindgen]
+pub fn rational_zero() -> Result<Vec<f64>, JsValue> {
     result(Rational::ZERO, "Rational.ZERO")
 }
 
@@ -126,8 +127,8 @@ pub fn rational_zero() -> Result<JsValue, JsValue> {
 /// # Errors
 ///
 /// None: one is a number of JavaScript.
-#[wasm_bindgen(unchecked_return_type = "RationalParts")]
-pub fn rational_one() -> Result<JsValue, JsValue> {
+#[wasm_bindgen]
+pub fn rational_one() -> Result<Vec<f64>, JsValue> {
     result(Rational::ONE, "Rational.ONE")
 }
 

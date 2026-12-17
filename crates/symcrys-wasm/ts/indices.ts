@@ -3,11 +3,25 @@
 // plain values (rule Q). Every value is made, read, written, compared and answered by the crate.
 
 import * as native from '../pkg/symcrys_wasm.js';
-import type { FormParts, SymbolicParts } from '../pkg/symcrys_wasm.js';
 import { instance, jsonObject, numbers } from './arguments.js';
 import { call } from './errors.js';
+import { Flat } from './flat.js';
 import { GIVEN, given } from './values.js';
 
+
+/** The coefficients of a symbolic Miller index, as the native module gives them. */
+interface FormParts {
+  readonly h: number;
+  readonly k: number;
+  readonly l: number;
+  readonly constant: number;
+}
+
+/** The text of symbolic Miller indices as the crate writes it, and their dimension. */
+export interface SymbolicParts {
+  readonly text: string;
+  readonly dimension: number;
+}
 /**
  * A face (hkl): Miller indices, the coordinates of its normal in the reciprocal basis a*, b*, c*
  * of a setting, three for hexagonal axes too (without i = −(h + k)); in the plane an edge (hk),
@@ -53,8 +67,8 @@ export class Hkl {
   constructor(...indices: number[]);
   constructor(...args: unknown[]) {
     const indices =
-      args[0] === GIVEN ? (args[1] as readonly number[]) : call(() => native.hkl_new(args));
-    this.indices = numbers(indices);
+      args[0] === GIVEN ? (args[1] as readonly number[]) : numbersOf(call(() => native.hkl_new(args)));
+    this.indices = indices;
     Object.freeze(this);
   }
 
@@ -75,7 +89,7 @@ export class Hkl {
    * ```
    */
   static parse(text: string, dimension: number): Hkl {
-    return given(Hkl, call(() => native.hkl_parse(text, dimension)));
+    return given(Hkl, numbersOf(call(() => native.hkl_parse(text, dimension))));
   }
 
   /**
@@ -111,7 +125,7 @@ export class Hkl {
    */
   static fromJSON(json: unknown): Hkl {
     const { indices } = jsonObject(json, 'Hkl', '{ indices }', 'Hkl.fromJSON');
-    return given(Hkl, call(() => native.hkl_from_json(indices)));
+    return given(Hkl, numbersOf(call(() => native.hkl_from_json(indices))));
   }
 
   /**
@@ -172,7 +186,7 @@ export class Hkl {
    * ```
    */
   reduced(): Hkl {
-    return given(Hkl, call(() => native.hkl_reduced(this.indices)));
+    return given(Hkl, numbersOf(call(() => native.hkl_reduced(this.indices))));
   }
 
   /**
@@ -189,7 +203,7 @@ export class Hkl {
    * ```
    */
   toHkil(): Hkil {
-    return given(Hkil, call(() => native.hkl_to_hkil(this.indices)));
+    return given(Hkil, numbersOf(call(() => native.hkl_to_hkil(this.indices))));
   }
 
   /**
@@ -209,7 +223,9 @@ export class Hkl {
    */
   zoneAxis(other: Hkl): Uvw | undefined {
     const o = instance(other, Hkl, 'other', 'Hkl.zoneAxis');
-    const axis = call(() => native.hkl_zone_axis(this.indices, o.indices));
+    const axis = Flat.read(call(() => native.hkl_zone_axis(this.indices, o.indices)), (r) =>
+      r.option((t) => t.numbers()),
+    );
     return axis === undefined ? undefined : given(Uvw, axis);
   }
 }
@@ -257,8 +273,8 @@ export class Uvw {
   constructor(...indices: number[]);
   constructor(...args: unknown[]) {
     const indices =
-      args[0] === GIVEN ? (args[1] as readonly number[]) : call(() => native.uvw_new(args));
-    this.indices = numbers(indices);
+      args[0] === GIVEN ? (args[1] as readonly number[]) : numbersOf(call(() => native.uvw_new(args)));
+    this.indices = indices;
     Object.freeze(this);
   }
 
@@ -277,7 +293,7 @@ export class Uvw {
    * ```
    */
   static parse(text: string, dimension: number): Uvw {
-    return given(Uvw, call(() => native.uvw_parse(text, dimension)));
+    return given(Uvw, numbersOf(call(() => native.uvw_parse(text, dimension))));
   }
 
   /**
@@ -312,7 +328,7 @@ export class Uvw {
    */
   static fromJSON(json: unknown): Uvw {
     const { indices } = jsonObject(json, 'Uvw', '{ indices }', 'Uvw.fromJSON');
-    return given(Uvw, call(() => native.uvw_from_json(indices)));
+    return given(Uvw, numbersOf(call(() => native.uvw_from_json(indices))));
   }
 
   /**
@@ -371,7 +387,7 @@ export class Uvw {
    * ```
    */
   reduced(): Uvw {
-    return given(Uvw, call(() => native.uvw_reduced(this.indices)));
+    return given(Uvw, numbersOf(call(() => native.uvw_reduced(this.indices))));
   }
 
   /**
@@ -388,7 +404,7 @@ export class Uvw {
    * ```
    */
   toUvtw(): Uvtw {
-    return given(Uvtw, call(() => native.uvw_to_uvtw(this.indices)));
+    return given(Uvtw, numbersOf(call(() => native.uvw_to_uvtw(this.indices))));
   }
 }
 
@@ -426,8 +442,8 @@ export class Hkil {
     const indices =
       args[0] === GIVEN
         ? (args[1] as readonly number[])
-        : call(() => native.hkil_new(args[0], args[1], args[2], args[3]));
-    this.#indices = numbers(indices);
+        : numbersOf(call(() => native.hkil_new(args[0], args[1], args[2], args[3])));
+    this.#indices = indices;
     Object.freeze(this);
   }
 
@@ -444,7 +460,7 @@ export class Hkil {
    * ```
    */
   static parse(text: string): Hkil {
-    return given(Hkil, call(() => native.hkil_parse(text)));
+    return given(Hkil, numbersOf(call(() => native.hkil_parse(text))));
   }
 
   /**
@@ -478,7 +494,7 @@ export class Hkil {
    */
   static fromJSON(json: unknown): Hkil {
     const { indices } = jsonObject(json, 'Hkil', '{ indices }', 'Hkil.fromJSON');
-    return given(Hkil, call(() => native.hkil_from_json(indices)));
+    return given(Hkil, numbersOf(call(() => native.hkil_from_json(indices))));
   }
 
   /**
@@ -550,7 +566,7 @@ export class Hkil {
    * ```
    */
   toHkl(): Hkl {
-    return given(Hkl, call(() => native.hkil_to_hkl(this.#indices)));
+    return given(Hkl, numbersOf(call(() => native.hkil_to_hkl(this.#indices))));
   }
 }
 
@@ -589,8 +605,8 @@ export class Uvtw {
     const indices =
       args[0] === GIVEN
         ? (args[1] as readonly number[])
-        : call(() => native.uvtw_new(args[0], args[1], args[2], args[3]));
-    this.#indices = numbers(indices);
+        : numbersOf(call(() => native.uvtw_new(args[0], args[1], args[2], args[3])));
+    this.#indices = indices;
     Object.freeze(this);
   }
 
@@ -607,7 +623,7 @@ export class Uvtw {
    * ```
    */
   static parse(text: string): Uvtw {
-    return given(Uvtw, call(() => native.uvtw_parse(text)));
+    return given(Uvtw, numbersOf(call(() => native.uvtw_parse(text))));
   }
 
   /**
@@ -641,7 +657,7 @@ export class Uvtw {
    */
   static fromJSON(json: unknown): Uvtw {
     const { indices } = jsonObject(json, 'Uvtw', '{ indices }', 'Uvtw.fromJSON');
-    return given(Uvtw, call(() => native.uvtw_from_json(indices)));
+    return given(Uvtw, numbersOf(call(() => native.uvtw_from_json(indices))));
   }
 
   /**
@@ -714,13 +730,42 @@ export class Uvtw {
    * ```
    */
   toUvw(): Uvw {
-    return given(Uvw, call(() => native.uvtw_to_uvw(this.#indices)));
+    return given(Uvw, numbersOf(call(() => native.uvtw_to_uvw(this.#indices))));
   }
 }
 
 /** The form of the coefficients the crate gave. */
 function formOf(parts: FormParts): IndexForm {
   return given(IndexForm, parts);
+}
+
+/** The fields of the form that the crate wrote next. */
+function readForm(r: Flat): FormParts {
+  const h = r.number();
+  const k = r.number();
+  const l = r.number();
+  return { h, k, l, constant: r.number() };
+}
+
+/** The form of a result of the crate. */
+function formOfData(data: Float64Array): IndexForm {
+  return Flat.read(data, (r) => formOf(readForm(r)));
+}
+
+/** The indices of a result of the crate, a list of integers. */
+function numbersOf(data: Float64Array): readonly number[] {
+  return Flat.read(data, (r) => r.numbers());
+}
+
+/** The text and the dimension of symbolic Miller indices the crate wrote next. */
+export function readSymbolic(r: Flat): SymbolicParts {
+  const text = r.text();
+  return { text, dimension: r.number() };
+}
+
+/** The symbolic Miller indices of a result of the crate. */
+function symbolicOf(data: Float64Array): SymbolicIndices {
+  return given(SymbolicIndices, Flat.read(data, readSymbolic));
 }
 
 /**
@@ -760,7 +805,7 @@ export class IndexForm {
     const parts: FormParts =
       args[0] === GIVEN
         ? (args[1] as FormParts)
-        : call(() => native.index_form_new(args[0], args[1], args[2], args[3]));
+        : Flat.read(call(() => native.index_form_new(args[0], args[1], args[2], args[3])), readForm);
     this.#coefficients = numbers([parts.h, parts.k, parts.l, parts.constant]);
     Object.freeze(this);
   }
@@ -779,7 +824,7 @@ export class IndexForm {
    * ```
    */
   static parse(text: string): IndexForm {
-    return formOf(call(() => native.index_form_parse(text)));
+    return formOfData(call(() => native.index_form_parse(text)));
   }
 
   /**
@@ -793,7 +838,7 @@ export class IndexForm {
    * ```
    */
   static default(): IndexForm {
-    return formOf(call(() => native.index_form_default()));
+    return formOfData(call(() => native.index_form_default()));
   }
 
   /**
@@ -810,7 +855,7 @@ export class IndexForm {
    */
   static fromJSON(json: unknown): IndexForm {
     const { h, k, l, constant } = jsonObject(json, 'IndexForm', '{ h, k, l, constant }', 'IndexForm.fromJSON');
-    return formOf(call(() => native.index_form_from_json(h, k, l, constant)));
+    return formOfData(call(() => native.index_form_from_json(h, k, l, constant)));
   }
 
   /**
@@ -938,7 +983,7 @@ export class SymbolicIndices {
    * ```
    */
   static parse(text: string, dimension: number): SymbolicIndices {
-    return given(SymbolicIndices, call(() => native.symbolic_indices_parse(text, dimension)));
+    return symbolicOf(call(() => native.symbolic_indices_parse(text, dimension)));
   }
 
   /**
@@ -960,7 +1005,7 @@ export class SymbolicIndices {
       '{ text, dimension }',
       'SymbolicIndices.fromJSON',
     );
-    return given(SymbolicIndices, call(() => native.symbolic_indices_from_json(text, dimension)));
+    return symbolicOf(call(() => native.symbolic_indices_from_json(text, dimension)));
   }
 
   /**
@@ -975,7 +1020,9 @@ export class SymbolicIndices {
    * ```
    */
   forms(): IndexForm[] {
-    return call(() => native.symbolic_indices_forms(this.#text, this.#dimension)).map(formOf);
+    return Flat.read(call(() => native.symbolic_indices_forms(this.#text, this.#dimension)), (r) =>
+      r.list((t) => formOf(readForm(t))),
+    );
   }
 
   /**
@@ -1004,8 +1051,9 @@ export class SymbolicIndices {
    * ```
    */
   iForm(): IndexForm | undefined {
-    const form = call(() => native.symbolic_indices_i_form(this.#text, this.#dimension));
-    return form === undefined ? undefined : formOf(form);
+    return Flat.read(call(() => native.symbolic_indices_i_form(this.#text, this.#dimension)), (r) =>
+      r.option((t) => formOf(readForm(t))),
+    );
   }
 
   /**
@@ -1026,7 +1074,7 @@ export class SymbolicIndices {
     const v = instance(values, Hkl, 'values', 'SymbolicIndices.substitute');
     return given(
       Hkl,
-      call(() => native.symbolic_indices_substitute(this.#text, this.#dimension, v.indices)),
+      numbersOf(call(() => native.symbolic_indices_substitute(this.#text, this.#dimension, v.indices))),
     );
   }
 

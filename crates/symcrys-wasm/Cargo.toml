@@ -18,7 +18,8 @@ doctest = false
 [dependencies]
 # Without its feature `serde`: the binding converts into types of its own (GUIDE.md §5, "Bindings").
 symcrys = { path = "../.." }
-# The plain data of the boundary (the refusals, the parts of a rational), on those types.
+# The plain data of the boundary, on those types: the refusals, the objects a caller passes and
+# the results that are irregular objects; the other results are flat data (`src/flat.rs`).
 serde = { version = "1", features = ["derive"] }
 serde-wasm-bindgen = "0.6.5"
 # Exact: the build installs the `wasm-bindgen-cli` of the version that `Cargo.lock` holds.

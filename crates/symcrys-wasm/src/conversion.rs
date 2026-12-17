@@ -161,8 +161,8 @@ pub(crate) enum Defect {
 /// The numerator and the denominator of a [`Rational`], `RationalParts` in TypeScript.
 #[derive(Debug, Serialize)]
 pub(crate) struct Parts {
-    numerator: f64,
-    denominator: f64,
+    pub(crate) numerator: f64,
+    pub(crate) denominator: f64,
 }
 
 impl Parts {

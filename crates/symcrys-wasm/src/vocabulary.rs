@@ -1,22 +1,22 @@
 //! The vocabulary of the point groups (`crates/MAPPING.md`, the modules `crystal_classes`,
 //! `plane_point_groups` and `line_point_groups`, and `TensorProperty`): the enumerations of rule
 //! E by the names of their variants, the eigensymmetry of rule D as an object told apart by
-//! `kind`, and their functions, each the crate's. A key in a result is its symbol, which the layer
+//! `kind`, and their functions, each the crate's. A key in a result is its ordinal, which the layer
 //! makes its singleton.
 
 use serde::Serialize;
-use symcrys::TensorProperty;
 use symcrys::crystal_classes::{
     CrystalClass, CrystalFamily, CrystalFormType, CrystalSystem, Eigensymmetry, HhlCondition,
     LatticeAxes, LatticeSystem,
 };
 use symcrys::line_point_groups::LineCrystalFormType;
 use symcrys::plane_point_groups::{PlaneCrystalFormType, PlaneCrystalSystem};
+use symcrys::{CatalogueKey, TensorProperty};
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
 
 use crate::boundary::{Refusal, count_result, text, to_js};
-use crate::keys::key;
+use crate::keys::{key_of_symbol, key_result};
 use crate::names::{Named, compare_function, format_function, member, named, parse_function};
 use crate::objects::Object;
 
@@ -223,7 +223,7 @@ pub fn crystal_system_lattice_systems(
     )
 }
 
-/// `LatticeSystem.holohedry(x)`: the symbol of the holohedry of the lattice system.
+/// `LatticeSystem.holohedry(x)`: the ordinal of the holohedry of the lattice system.
 ///
 /// # Errors
 ///
@@ -231,10 +231,10 @@ pub fn crystal_system_lattice_systems(
 #[wasm_bindgen]
 pub fn lattice_system_holohedry(
     #[wasm_bindgen(unchecked_param_type = "string")] x: &JsValue,
-) -> Result<String, JsValue> {
-    Ok(member::<LatticeSystem>(x, "x", "LatticeSystem.holohedry")?
-        .holohedry()
-        .to_string())
+) -> Result<f64, JsValue> {
+    const OPERATION: &str = "LatticeSystem.holohedry";
+    let holohedry = member::<LatticeSystem>(x, "x", OPERATION)?.holohedry();
+    Ok(key_result(holohedry, OPERATION)?)
 }
 
 /// The names of a kind of crystal form, as the crate gives them.
@@ -289,11 +289,11 @@ pub fn crystal_form_type_hhl_condition(
     )
 }
 
-/// [`Eigensymmetry`] at the boundary, told apart by `kind`, the class by its symbol.
+/// [`Eigensymmetry`] at the boundary, told apart by `kind`, the class by its ordinal.
 #[derive(Serialize)]
 #[serde(tag = "kind", rename_all_fields = "camelCase")]
 enum Eigen {
-    Class { crystal_class: String },
+    Class { crystal_class: f64 },
     Cone,
     Cylinder,
 }
@@ -302,7 +302,9 @@ impl From<Eigensymmetry> for Eigen {
     fn from(e: Eigensymmetry) -> Self {
         match e {
             Eigensymmetry::Class(c) => Self::Class {
-                crystal_class: c.to_string(),
+                // Exact: an ordinal below 32.
+                #[allow(clippy::cast_precision_loss)]
+                crystal_class: c.ordinal() as f64,
             },
             Eigensymmetry::Cone => Self::Cone,
             Eigensymmetry::Cylinder => Self::Cylinder,
@@ -329,7 +331,11 @@ fn eigensymmetry(
         match o.kind(&["Class", "Cone", "Cylinder"]).map_err(refused)? {
             "Class" => {
                 let symbol = o.field("crystalClass").map_err(refused)?;
-                Eigensymmetry::Class(key::<CrystalClass>(symbol, "the crystal class", operation)?)
+                Eigensymmetry::Class(key_of_symbol::<CrystalClass>(
+                    symbol,
+                    "the crystal class",
+                    operation,
+                )?)
             }
             "Cone" => Eigensymmetry::Cone,
             _ => Eigensymmetry::Cylinder,
@@ -422,7 +428,7 @@ pub fn plane_crystal_form_type_edges(
     )?)
 }
 
-/// `PlaneCrystalFormType.eigensymmetry(x)`: the symbol of the plane point group of the kind of
+/// `PlaneCrystalFormType.eigensymmetry(x)`: the ordinal of the plane point group of the kind of
 /// form.
 ///
 /// # Errors
@@ -431,12 +437,10 @@ pub fn plane_crystal_form_type_edges(
 #[wasm_bindgen]
 pub fn plane_crystal_form_type_eigensymmetry(
     #[wasm_bindgen(unchecked_param_type = "string")] x: &JsValue,
-) -> Result<String, JsValue> {
-    Ok(
-        member::<PlaneCrystalFormType>(x, "x", "PlaneCrystalFormType.eigensymmetry")?
-            .eigensymmetry()
-            .to_string(),
-    )
+) -> Result<f64, JsValue> {
+    const OPERATION: &str = "PlaneCrystalFormType.eigensymmetry";
+    let group = member::<PlaneCrystalFormType>(x, "x", OPERATION)?.eigensymmetry();
+    Ok(key_result(group, OPERATION)?)
 }
 
 /// `LineCrystalFormType.names(x)`: the names of the kind of form.
@@ -469,8 +473,8 @@ pub fn line_crystal_form_type_faces(
     )?)
 }
 
-/// `LineCrystalFormType.eigensymmetry(x)`: the symbol of the point group of the line of the kind
-/// of form.
+/// `LineCrystalFormType.eigensymmetry(x)`: the ordinal of the point group of the line of the
+/// kind of form.
 ///
 /// # Errors
 ///
@@ -478,10 +482,8 @@ pub fn line_crystal_form_type_faces(
 #[wasm_bindgen]
 pub fn line_crystal_form_type_eigensymmetry(
     #[wasm_bindgen(unchecked_param_type = "string")] x: &JsValue,
-) -> Result<String, JsValue> {
-    Ok(
-        member::<LineCrystalFormType>(x, "x", "LineCrystalFormType.eigensymmetry")?
-            .eigensymmetry()
-            .to_string(),
-    )
+) -> Result<f64, JsValue> {
+    const OPERATION: &str = "LineCrystalFormType.eigensymmetry";
+    let group = member::<LineCrystalFormType>(x, "x", OPERATION)?.eigensymmetry();
+    Ok(key_result(group, OPERATION)?)
 }

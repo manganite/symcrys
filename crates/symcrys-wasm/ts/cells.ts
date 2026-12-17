@@ -5,14 +5,14 @@
 // `kind`; and the restrictions on the parameters of a cell. Every function is the crate's.
 
 import * as native from '../pkg/symcrys_wasm.js';
-import { rationalRows, rows } from './arguments.js';
-import { CoordinateChange } from './change.js';
+import { CoordinateChange, readChange } from './change.js';
 import { call } from './errors.js';
+import { Flat } from './flat.js';
 import type { CrystalClass } from './keys.js';
 import { crystalClassOf } from './keys.js';
 import * as members from './members.js';
 import type { Rational } from './rational.js';
-import { frozen, given } from './values.js';
+import { frozen } from './values.js';
 
 /**
  * A parameter of a cell, an edge length or an angle, in the order of ITA 2016 Table 2.1.1.1
@@ -729,7 +729,8 @@ interface OrthorhombicSettingFunctions {
 /** The functions of {@link OrthorhombicSetting}, each the crate's. */
 export const OrthorhombicSetting: OrthorhombicSettingFunctions = Object.freeze({
   ALL: members.OrthorhombicSetting,
-  basis: (x: OrthorhombicSetting) => rows(call(() => native.orthorhombic_setting_basis(x))),
+  basis: (x: OrthorhombicSetting) =>
+    Flat.read(call(() => native.orthorhombic_setting_basis(x)), (r) => r.rows()),
   symbol: (x: OrthorhombicSetting) => call(() => native.orthorhombic_setting_symbol(x)),
   format: (x: OrthorhombicSetting) => call(() => native.orthorhombic_setting_format(x)),
   parse: (text: string) =>
@@ -1297,7 +1298,7 @@ interface LatticeCellFunctions {
 /** The functions of {@link LatticeCell}, each the crate's. */
 export const LatticeCell: LatticeCellFunctions = Object.freeze({
   lattice: (x: LatticeCell) => call(() => native.lattice_cell_lattice(x)) as BravaisLattice,
-  basis: (x: LatticeCell) => rationalRows(call(() => native.lattice_cell_basis(x))),
+  basis: (x: LatticeCell) => Flat.read(call(() => native.lattice_cell_basis(x)), (r) => r.rationalRows()),
   changeTo: (x: LatticeCell, to: LatticeCell) =>
-    given(CoordinateChange, call(() => native.lattice_cell_change_to(x, to))),
+    Flat.read(call(() => native.lattice_cell_change_to(x, to)), readChange),
 });

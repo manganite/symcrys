@@ -3,35 +3,36 @@
 // and p as plain values (rule Q). Every value is made, read and answered by the crate.
 
 import * as native from '../pkg/symcrys_wasm.js';
-import type { ChangeParts, RationalParts } from '../pkg/symcrys_wasm.js';
-import {
-  exact,
-  exactness,
-  instance,
-  jsonObject,
-  numbers,
-  options as optionsOf,
-  rationalRows,
-  rationals,
-  rows,
-} from './arguments.js';
+import { exact, exactness, instance, jsonObject, options as optionsOf } from './arguments.js';
 import { call } from './errors.js';
+import { Flat } from './flat.js';
 import type { Hkl, Uvw } from './indices.js';
 import { directArgument, reciprocalArgument } from './vectors.js';
 import type { Rational } from './rational.js';
 import { GIVEN, given } from './values.js';
 
 /** The change of the parts the crate gave. */
-function changeOf(parts: ChangeParts): CoordinateChange {
-  return given(CoordinateChange, parts);
+function changeOf(data: Float64Array): CoordinateChange {
+  return Flat.read(data, readChange);
+}
+
+/** The fields of a change as the crate gave them: the rows of P and p, frozen. */
+type ChangeFields = readonly [readonly (readonly Rational[])[], readonly Rational[]];
+
+/** The fields of the change that the crate wrote next. */
+function changeFields(r: Flat): ChangeFields {
+  const linear = r.rationalRows();
+  return [linear, r.rationals()];
+}
+
+/** The change that the crate wrote next. */
+export function readChange(r: Flat): CoordinateChange {
+  return given(CoordinateChange, changeFields(r));
 }
 
 /** A vector the crate gave, as `Rational`s where it is exact and numbers otherwise. */
-function vectorOf(
-  kind: string,
-  parts: RationalParts[] | number[],
-): readonly Rational[] | readonly number[] {
-  return kind === 'float' ? numbers(parts as number[]) : rationals(parts as RationalParts[]);
+function vectorOf(kind: string, data: Float64Array): readonly Rational[] | readonly number[] {
+  return kind === 'float' ? Flat.read(data, (r) => r.numbers()) : Flat.read(data, (r) => r.rationals());
 }
 
 /**
@@ -76,17 +77,20 @@ export class CoordinateChange {
   constructor(linear: readonly (readonly Rational[])[], shift: readonly Rational[]);
   constructor(...args: unknown[]) {
     const operation = 'CoordinateChange';
-    const parts =
+    const [linear, shift] =
       args[0] === GIVEN
-        ? (args[1] as ChangeParts)
-        : call(() =>
-            native.coordinate_change_new(
-              exact(args[0], 'linear', operation),
-              exact(args[1], 'shift', operation),
+        ? (args[1] as ChangeFields)
+        : Flat.read(
+            call(() =>
+              native.coordinate_change_new(
+                exact(args[0], 'linear', operation),
+                exact(args[1], 'shift', operation),
+              ),
             ),
+            changeFields,
           );
-    this.#linear = rationalRows(parts.linear);
-    this.#shift = rationals(parts.shift);
+    this.#linear = linear;
+    this.#shift = shift;
     Object.freeze(this);
   }
 
@@ -206,8 +210,9 @@ export class CoordinateChange {
    * ```
    */
   inverseLinearPart(): readonly (readonly Rational[])[] {
-    return rationalRows(
+    return Flat.read(
       call(() => native.coordinate_change_inverse_linear_part(this.#linear, this.#shift)),
+      (r) => r.rationalRows(),
     );
   }
 
@@ -372,7 +377,9 @@ export class CoordinateChange {
    * ```
    */
   metric(g: readonly (readonly number[])[]): readonly (readonly number[])[] {
-    return rows(call(() => native.coordinate_change_metric(this.#linear, this.#shift, g)));
+    return Flat.read(call(() => native.coordinate_change_metric(this.#linear, this.#shift, g)), (r) =>
+      r.rows(),
+    );
   }
 
   /**

@@ -7,16 +7,11 @@
 // point group identified, `CartesianIdentified`, a result that holds the data the crate gave.
 
 import * as native from '../pkg/symcrys_wasm.js';
-import type {
-  CartesianDescriptionParts,
-  CartesianIdentifiedParts,
-  CartesianParts,
-  HeldCartesianGroup,
-  HeldOrthogonalMatrix,
-} from '../pkg/symcrys_wasm.js';
-import { instance, jsonObject, numbers, options as optionsOf, rows } from './arguments.js';
+import type { HeldCartesianGroup, HeldOrthogonalMatrix } from '../pkg/symcrys_wasm.js';
+import { instance, jsonObject, options as optionsOf, rows } from './arguments.js';
 import type { OperationKind, Sense } from './descriptions.js';
 import { call, within } from './errors.js';
+import { Flat } from './flat.js';
 import type {
   AffineGroupKey,
   CrystalClass,
@@ -29,12 +24,26 @@ import { POINT_FAMILIES, familyOf, familyOfType, keyOf } from './keys.js';
 import { Setting, settingOf } from './setting.js';
 import { DIMENSIONS, cartesianSiteSymmetryOf, indicesOf, orbitOf, sameNumbers } from './sites.js';
 import type { OrbitEntry, SiteSymmetry } from './sites.js';
-import { GIVEN, describe, frozen, given } from './values.js';
+import { GIVEN, describe, given } from './values.js';
 
-/** The operations of the parts the crate gave (`CartesianParts[]`), taken as `unknown`, so that
- * the declarations of the package name no type of the native module. */
-export function cartesianOperationsOf(parts: unknown): CartesianOp[] {
-  return (parts as readonly CartesianParts[]).map((p) => given(CartesianOp, p));
+/** The fields of a Cartesian operation as the crate gave them: the rows of its matrix and its
+ * time reversal, frozen. */
+type CartesianFields = readonly [readonly (readonly number[])[], boolean | undefined];
+
+/** The fields of the Cartesian operation that the crate wrote next. */
+function cartesianFields(r: Flat): CartesianFields {
+  const matrix = r.rows();
+  return [matrix, r.option((t) => t.boolean())];
+}
+
+/** The Cartesian operation that the crate wrote next. */
+export function readCartesianOperation(r: Flat): CartesianOp {
+  return given(CartesianOp, cartesianFields(r));
+}
+
+/** The Cartesian operations of a result of the crate, a list of operations. */
+export function cartesianOperationsOf(data: Float64Array): CartesianOp[] {
+  return Flat.read(data, (r) => r.list(readCartesianOperation));
 }
 
 /** The parts of a Cartesian operation, as the native module reads them. */
@@ -90,17 +99,20 @@ export class CartesianOp {
    */
   constructor(matrix: readonly (readonly number[])[], options?: { readonly timeReversal?: boolean });
   constructor(...args: unknown[]) {
-    const parts: CartesianParts =
+    const [matrix, timeReversal] =
       args[0] === GIVEN
-        ? (args[1] as CartesianParts)
-        : call(() =>
-            native.cartesian_op_new(
-              args[0],
-              optionsOf(args[1] as { timeReversal?: unknown } | undefined, 'CartesianOp').timeReversal,
+        ? (args[1] as CartesianFields)
+        : Flat.read(
+            call(() =>
+              native.cartesian_op_new(
+                args[0],
+                optionsOf(args[1] as { timeReversal?: unknown } | undefined, 'CartesianOp').timeReversal,
+              ),
             ),
+            cartesianFields,
           );
-    this.#matrix = rows(parts.matrix);
-    this.#timeReversal = parts.timeReversal;
+    this.#matrix = matrix;
+    this.#timeReversal = timeReversal;
     Object.freeze(this);
   }
 
@@ -119,7 +131,7 @@ export class CartesianOp {
    */
   static fromJSON(json: unknown): CartesianOp {
     jsonObject(json, 'CartesianOp', '{ matrix, timeReversal? }', 'CartesianOp.fromJSON');
-    return given(CartesianOp, call(() => native.cartesian_op_from_json(json)));
+    return Flat.read(call(() => native.cartesian_op_from_json(json)), readCartesianOperation);
   }
 
   /**
@@ -189,7 +201,7 @@ export class CartesianOp {
    */
   describe(options?: { readonly tolerance?: number }): CartesianOperationDescription {
     const { tolerance } = optionsOf(options, 'CartesianOp.describe');
-    return descriptionOf(call(() => native.cartesian_op_describe(partsOf(this), tolerance)));
+    return Flat.read(call(() => native.cartesian_op_describe(partsOf(this), tolerance)), readCartesianDescription);
   }
 
   /**
@@ -228,16 +240,13 @@ export class CartesianOp {
   }
 }
 
-/** The description of the parts the crate gave (`CartesianDescriptionParts`), frozen. */
-function descriptionOf(parts: unknown): CartesianOperationDescription {
-  const p = parts as CartesianDescriptionParts;
-  return frozen({
-    kind: p.kind as OperationKind,
-    n: p.n,
-    axis: p.axis === undefined ? undefined : numbers(p.axis),
-    sense: p.sense as Sense | undefined,
-    hasTimeReversal: p.hasTimeReversal,
-  });
+/** The description of a Cartesian operation that the crate wrote next, frozen. */
+function readCartesianDescription(r: Flat): CartesianOperationDescription {
+  const kind = r.text() as OperationKind;
+  const n = r.number();
+  const axis = r.option((t) => t.numbers());
+  const sense = r.option((t) => t.text()) as Sense | undefined;
+  return Object.freeze({ kind, n, axis, sense, hasTimeReversal: r.boolean() });
 }
 
 /**
@@ -355,7 +364,7 @@ export class OrthogonalMatrix {
    * ```
    */
   matrix(): readonly (readonly number[])[] {
-    return rows(this.#held.matrix());
+    return Flat.read(call(() => this.#held.matrix()), (r) => r.rows());
   }
 
   /**
@@ -518,7 +527,7 @@ export class CartesianGroup {
    * ```
    */
   operations(): CartesianOp[] {
-    return cartesianOperationsOf(this.#held.operations());
+    return cartesianOperationsOf(call(() => this.#held.operations()));
   }
 
   /**
@@ -534,7 +543,7 @@ export class CartesianGroup {
    * ```
    */
   exactOperations(): CartesianOp[] {
-    return cartesianOperationsOf(this.#held.exact_operations());
+    return cartesianOperationsOf(call(() => this.#held.exact_operations()));
   }
 
   /**
@@ -583,7 +592,7 @@ export class CartesianGroup {
    * ```
    */
   describeOperations(): CartesianOperationDescription[] {
-    return (call(() => this.#held.describe_operations()) as readonly unknown[]).map(descriptionOf);
+    return Flat.read(call(() => this.#held.describe_operations()), (r) => r.list(readCartesianDescription));
   }
 
   /**
@@ -652,13 +661,11 @@ export class CartesianGroup {
    * ```
    */
   pointGroup(): CartesianIdentified<LinePointGroup> | CartesianIdentified<PlanePointGroup> | CartesianIdentified<CrystalClass> | undefined {
-    const parts = call(() => this.#held.point_group());
-    return parts === undefined
-      ? undefined
-      : (cartesianIdentifiedOf(parts) as
-          | CartesianIdentified<LinePointGroup>
-          | CartesianIdentified<PlanePointGroup>
-          | CartesianIdentified<CrystalClass>);
+    return cartesianIdentifiedOf(call(() => this.#held.point_group())) as
+      | CartesianIdentified<LinePointGroup>
+      | CartesianIdentified<PlanePointGroup>
+      | CartesianIdentified<CrystalClass>
+      | undefined;
   }
 
   /**
@@ -733,17 +740,24 @@ export function cartesianGroupOf(held: unknown): CartesianGroup {
   return given(CartesianGroup, held as HeldCartesianGroup);
 }
 
-/** The point group identified of the parts the crate gave (`CartesianIdentifiedParts`). */
-export function cartesianIdentifiedOf(value: unknown): CartesianIdentified<PointGroupKey> {
-  const parts = value as CartesianIdentifiedParts;
-  const key = keyOf(parts.family as Family, parts.key) as PointGroupKey;
-  return given(
-    CartesianIdentified,
-    key,
-    parts.setting === undefined ? undefined : settingOf(key, parts.setting),
-    rows(parts.orientation),
-    numbers(parts.correspondence),
-  ) as CartesianIdentified<PointGroupKey>;
+/** The point group identified of a result of the crate, or `undefined` for none: its family, the
+ * ordinal of its key, the index of its setting where it has one, the orientation and the
+ * correspondence. */
+export function cartesianIdentifiedOf(data: Float64Array): CartesianIdentified<PointGroupKey> | undefined {
+  return Flat.read(data, (r) =>
+    r.option((t) => {
+      const key = keyOf(t.text() as Family, t.number()) as PointGroupKey;
+      const setting = t.option((u) => u.number());
+      const orientation = t.rows();
+      return given(
+        CartesianIdentified,
+        key,
+        setting === undefined ? undefined : settingOf(key, setting),
+        orientation,
+        t.numbers(),
+      ) as CartesianIdentified<PointGroupKey>;
+    }),
+  );
 }
 
 /**

@@ -6,17 +6,17 @@
 // (decision 22).
 
 import * as native from '../pkg/symcrys_wasm.js';
-import type { EntryParts, IdentifiedParts, SiteParts } from '../pkg/symcrys_wasm.js';
-import { instance, jsonInteger, jsonIntegers, jsonObject, numbers, rationals, rows } from './arguments.js';
-import { CoordinateChange } from './change.js';
+import { instance, jsonInteger, jsonIntegers, jsonObject, numbers, rows } from './arguments.js';
+import { CoordinateChange, readChange } from './change.js';
 import { call, within } from './errors.js';
+import { Flat } from './flat.js';
 import { Hkl, Uvw } from './indices.js';
 import type { CrystalClass, Family, LinePointGroup, PlanePointGroup, PointGroupKey } from './keys.js';
 import { POINT_FAMILIES, familyOf, familyOfType, keyOf } from './keys.js';
-import { CartesianOp, cartesianIdentifiedOf, cartesianOperationsOf } from './cartesian.js';
+import { CartesianOp, cartesianIdentifiedOf, readCartesianOperation } from './cartesian.js';
 import type { CartesianIdentified } from './cartesian.js';
 import type { AffineOp, PointOp } from './operations.js';
-import { SymOp, operationsOf, partsOf } from './operations.js';
+import { SymOp, partsOf, readOperation } from './operations.js';
 import { Rational } from './rational.js';
 import { Setting, settingOf } from './setting.js';
 import { GIVEN, describe, given } from './values.js';
@@ -89,17 +89,18 @@ type DirectionType = 'Uvw' | 'Hkl';
  * floating point. */
 export type SiteType = DirectionType | 'exact' | 'float';
 
-/** The site of the value the crate gave (`number[]` or `RationalParts[]`), of the kind named. */
-function siteOf(type: SiteType, value: unknown): Site {
+/** The site of the kind named that the crate wrote next: the indices of a direction, the
+ * coordinates of a point. */
+function readSite(r: Flat, type: SiteType): Site {
   switch (type) {
     case 'Uvw':
-      return given(Uvw, value);
+      return given(Uvw, r.numbers());
     case 'Hkl':
-      return given(Hkl, value);
+      return given(Hkl, r.numbers());
     case 'exact':
-      return rationals(value as never);
+      return r.rationals();
     case 'float':
-      return numbers(value as readonly number[]);
+      return r.numbers();
   }
 }
 
@@ -185,34 +186,31 @@ export function sameNumbers(a: readonly unknown[], b: readonly unknown[]): boole
   );
 }
 
-/** The site symmetry of a site of the kind `type` of the parts the crate gave. */
-export function siteSymmetryOf(type: SiteType, value: unknown): SiteSymmetry<Site, AnyOp> {
-  // Taken as `unknown`, so that the declarations name no type of the native module.
-  const parts = value as SiteParts;
-  return given(
-    SiteSymmetry,
-    siteOf(type, parts.site),
-    numbers(parts.operations),
-    operationsOf(parts.group),
-    rows(parts.translations),
-    parts.multiplicity,
-    parts.isGeneral,
-  ) as SiteSymmetry<Site, AnyOp>;
+/** The site symmetry that the crate wrote next, of a site of the kind `type`, its group of the
+ * operations that `operation` reads. */
+function readSiteSymmetry<O>(r: Flat, type: SiteType, operation: (r: Flat) => O): SiteSymmetry<Site, O> {
+  const site = readSite(r, type);
+  const operations = r.numbers();
+  const group = r.list(operation);
+  const translations = r.rows();
+  const multiplicity = r.number();
+  return given(SiteSymmetry, site, operations, group, translations, multiplicity, r.boolean()) as SiteSymmetry<
+    Site,
+    O
+  >;
 }
 
-/** The site symmetry of a Cartesian direction of the parts the crate gave
- * (`CartesianSiteParts`). */
-export function cartesianSiteSymmetryOf(value: unknown): SiteSymmetry<readonly number[], CartesianOp> {
-  const parts = value as SiteParts;
-  return given(
-    SiteSymmetry,
-    numbers(parts.site as readonly number[]),
-    numbers(parts.operations),
-    cartesianOperationsOf(parts.group),
-    rows(parts.translations),
-    parts.multiplicity,
-    parts.isGeneral,
-  ) as SiteSymmetry<readonly number[], CartesianOp>;
+/** The site symmetry of a site of the kind `type` of a result of the crate. */
+export function siteSymmetryOf(type: SiteType, data: Float64Array): SiteSymmetry<Site, AnyOp> {
+  return Flat.read(data, (r) => readSiteSymmetry(r, type, readOperation)) as SiteSymmetry<Site, AnyOp>;
+}
+
+/** The site symmetry of a Cartesian direction of a result of the crate. */
+export function cartesianSiteSymmetryOf(data: Float64Array): SiteSymmetry<readonly number[], CartesianOp> {
+  return Flat.read(data, (r) => readSiteSymmetry(r, 'float', readCartesianOperation)) as SiteSymmetry<
+    readonly number[],
+    CartesianOp
+  >;
 }
 
 /** Whether two operations of site-symmetry groups are equal: of one class, by its `equals`. */
@@ -557,8 +555,7 @@ export class SiteSymmetry<X extends Site, O> {
         multiplicity: this.multiplicity,
         isGeneral: this.isGeneral,
       };
-      const parts = call(() => native.site_symmetry_cartesian_point_group(fields));
-      return parts === undefined ? undefined : cartesianIdentifiedOf(parts);
+      return cartesianIdentifiedOf(call(() => native.site_symmetry_cartesian_point_group(fields)));
     }
     const ops = group as readonly AnyOp[];
     const type = siteType(this.site);
@@ -637,10 +634,13 @@ export class SiteSymmetry<X extends Site, O> {
   }
 }
 
-/** The orbit of a site of the kind `type` of the parts the crate gave. */
-export function orbitOf(type: SiteType, parts: unknown): OrbitEntry<Site>[] {
-  return (parts as readonly EntryParts[]).map(
-    (p) => given(OrbitEntry, siteOf(type, p.image), numbers(p.operations)) as OrbitEntry<Site>,
+/** The orbit of a site of the kind `type` of a result of the crate, a list of its entries. */
+export function orbitOf(type: SiteType, data: Float64Array): OrbitEntry<Site>[] {
+  return Flat.read(data, (r) =>
+    r.list((t) => {
+      const image = readSite(t, type);
+      return given(OrbitEntry, image, t.numbers()) as OrbitEntry<Site>;
+    }),
   );
 }
 
@@ -767,17 +767,21 @@ export class OrbitEntry<X> {
   }
 }
 
-/** The point group identified of the parts the crate gave. */
-export function identifiedOf(value: unknown): Identified<PointGroupKey> {
-  const parts = value as IdentifiedParts;
-  const key = keyOf(parts.family as Family, parts.key) as PointGroupKey;
-  return given(
-    Identified,
-    key,
-    parts.setting === undefined ? undefined : settingOf(key, parts.setting),
-    given(CoordinateChange, parts.change),
-    numbers(parts.correspondence),
-  ) as Identified<PointGroupKey>;
+/** The point group identified of a result of the crate: its family, the ordinal of its key, the
+ * index of its setting where it has one, the change and the correspondence. */
+export function identifiedOf(data: Float64Array): Identified<PointGroupKey> {
+  return Flat.read(data, (r) => {
+    const key = keyOf(r.text() as Family, r.number()) as PointGroupKey;
+    const setting = r.option((t) => t.number());
+    const change = readChange(r);
+    return given(
+      Identified,
+      key,
+      setting === undefined ? undefined : settingOf(key, setting),
+      change,
+      r.numbers(),
+    ) as Identified<PointGroupKey>;
+  });
 }
 
 /**

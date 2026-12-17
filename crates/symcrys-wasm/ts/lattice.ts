@@ -5,15 +5,73 @@
 // Every value is made, read and answered by the crate.
 
 import * as native from '../pkg/symcrys_wasm.js';
-import type { AngleParameters, PlaneParameters, SpaceParameters } from '../pkg/symcrys_wasm.js';
-import { fields, instance, jsonObject, numbers, options as optionsOf, rows } from './arguments.js';
+import { fields, instance, jsonObject, options as optionsOf, rows } from './arguments.js';
 import { call } from './errors.js';
+import { Flat } from './flat.js';
 import type { Hkl, Uvw } from './indices.js';
 import { SymOp, partsOf } from './operations.js';
 import type { PointOp } from './operations.js';
 import type { Rational } from './rational.js';
 import { GIVEN, given } from './values.js';
 import { directArgument, reciprocalArgument } from './vectors.js';
+
+/** The parameters of a cell of space as the native module gives them. */
+interface SpaceParameters {
+  readonly a: number;
+  readonly b: number;
+  readonly c: number;
+  readonly alpha: number;
+  readonly beta: number;
+  readonly gamma: number;
+}
+
+/** The parameters of a cell of the plane as the native module gives them. */
+interface PlaneParameters {
+  readonly a: number;
+  readonly b: number;
+  readonly gamma: number;
+}
+
+/** The angles of a cell as the native module gives them. */
+interface AngleParameters {
+  readonly alpha: number;
+  readonly beta: number;
+  readonly gamma: number;
+}
+
+/** The rows of a result of the crate, a matrix of numbers. */
+function rowsOf(data: Float64Array): readonly (readonly number[])[] {
+  return Flat.read(data, (r) => r.rows());
+}
+
+/** The numbers of a result of the crate, a list of numbers. */
+function numbersOf(data: Float64Array): readonly number[] {
+  return Flat.read(data, (r) => r.numbers());
+}
+
+/** The parameters of a cell of space of a result of the crate. */
+function spaceOf(data: Float64Array): SpaceParameters {
+  return Flat.read(data, (r) => {
+    const [a, b, c, alpha, beta] = [r.number(), r.number(), r.number(), r.number(), r.number()];
+    return { a, b, c, alpha, beta, gamma: r.number() };
+  });
+}
+
+/** The parameters of a cell of the plane of a result of the crate. */
+function planeOf(data: Float64Array): PlaneParameters {
+  return Flat.read(data, (r) => {
+    const [a, b] = [r.number(), r.number()];
+    return { a, b, gamma: r.number() };
+  });
+}
+
+/** The angles of a cell of a result of the crate. */
+function anglesOf(data: Float64Array): AngleParameters {
+  return Flat.read(data, (r) => {
+    const [alpha, beta] = [r.number(), r.number()];
+    return { alpha, beta, gamma: r.number() };
+  });
+}
 
 /**
  * A vector of direct space by its coefficients in the basis a, b, c of a lattice (in the plane a,
@@ -92,7 +150,7 @@ export class Lattice {
     const basis =
       args[0] === GIVEN
         ? (args[1] as readonly (readonly number[])[])
-        : call(() => native.lattice_new(args[0]));
+        : rowsOf(call(() => native.lattice_new(args[0])));
     this.#basis = rows(basis);
     Object.freeze(this);
   }
@@ -111,7 +169,7 @@ export class Lattice {
    */
   static fromJSON(json: unknown): Lattice {
     const { basis } = jsonObject(json, 'Lattice', '{ basis }', 'Lattice.fromJSON');
-    return given(Lattice, call(() => native.lattice_from_json(basis)));
+    return given(Lattice, rowsOf(call(() => native.lattice_from_json(basis))));
   }
 
   /**
@@ -141,7 +199,7 @@ export class Lattice {
    * ```
    */
   metric(): readonly (readonly number[])[] {
-    return rows(call(() => native.lattice_metric(this.#basis)));
+    return rowsOf(call(() => native.lattice_metric(this.#basis)));
   }
 
   /**
@@ -158,7 +216,7 @@ export class Lattice {
    * ```
    */
   reciprocal(): readonly (readonly number[])[] {
-    return rows(call(() => native.lattice_reciprocal(this.#basis)));
+    return rowsOf(call(() => native.lattice_reciprocal(this.#basis)));
   }
 
   /**
@@ -177,7 +235,7 @@ export class Lattice {
    */
   direction(uvw: DirectVector): readonly number[] {
     const [kind, value] = directArgument(uvw, 'uvw', 'Lattice.direction');
-    return numbers(call(() => native.lattice_direction(this.#basis, kind, value)));
+    return numbersOf(call(() => native.lattice_direction(this.#basis, kind, value)));
   }
 
   /**
@@ -196,7 +254,7 @@ export class Lattice {
    */
   faceNormal(hkl: ReciprocalVector): readonly number[] {
     const [kind, value] = reciprocalArgument(hkl, 'hkl', 'Lattice.faceNormal');
-    return numbers(call(() => native.lattice_face_normal(this.#basis, kind, value)));
+    return numbersOf(call(() => native.lattice_face_normal(this.#basis, kind, value)));
   }
 
   /**
@@ -281,7 +339,7 @@ export class Lattice {
       partsOf(instance(op, SymOp, `operation ${i}`, operation)),
     );
     const { tolerance } = optionsOf(options, operation);
-    return numbers(
+    return numbersOf(
       call(() => native.lattice_operations_in_bravais_group(this.#basis, parts, tolerance)),
     );
   }
@@ -301,10 +359,11 @@ export class Lattice {
    * ```
    */
   parameters(): CellParameters | PlaneCellParameters {
+    // The crate gives the parameters of space for a basis of three rows, of the plane for two.
     const parameters = call(() => native.lattice_parameters(this.#basis));
-    return 'c' in parameters
-      ? given(CellParameters, parameters)
-      : given(PlaneCellParameters, parameters);
+    return this.#basis.length === 3
+      ? given(CellParameters, spaceOf(parameters))
+      : given(PlaneCellParameters, planeOf(parameters));
   }
 
   /**
@@ -463,7 +522,7 @@ export class CellParameters {
       p = args[1] as SpaceParameters;
     } else {
       const q = fields<SpaceFields>(args[0], 'the parameters', 'CellParameters');
-      p = call(() => native.cell_parameters_new(q.a, q.b, q.c, q.alpha, q.beta, q.gamma));
+      p = spaceOf(call(() => native.cell_parameters_new(q.a, q.b, q.c, q.alpha, q.beta, q.gamma)));
     }
     this.a = p.a;
     this.b = p.b;
@@ -496,7 +555,7 @@ export class CellParameters {
     );
     return given(
       CellParameters,
-      call(() => native.cell_parameters_from_json(a, b, c, alpha, beta, gamma)),
+      spaceOf(call(() => native.cell_parameters_from_json(a, b, c, alpha, beta, gamma))),
     );
   }
 
@@ -522,8 +581,10 @@ export class CellParameters {
   lattice(): Lattice {
     return given(
       Lattice,
-      call(() =>
-        native.cell_parameters_lattice(this.a, this.b, this.c, this.alpha, this.beta, this.gamma),
+      rowsOf(
+        call(() =>
+          native.cell_parameters_lattice(this.a, this.b, this.c, this.alpha, this.beta, this.gamma),
+        ),
       ),
     );
   }
@@ -541,8 +602,10 @@ export class CellParameters {
   angles(): CellAngles {
     return given(
       CellAngles,
-      call(() =>
-        native.cell_parameters_angles(this.a, this.b, this.c, this.alpha, this.beta, this.gamma),
+      anglesOf(
+        call(() =>
+          native.cell_parameters_angles(this.a, this.b, this.c, this.alpha, this.beta, this.gamma),
+        ),
       ),
     );
   }
@@ -662,7 +725,7 @@ export class PlaneCellParameters {
       p = args[1] as PlaneParameters;
     } else {
       const q = fields<PlaneFields>(args[0], 'the parameters', 'PlaneCellParameters');
-      p = call(() => native.plane_cell_parameters_new(q.a, q.b, q.gamma));
+      p = planeOf(call(() => native.plane_cell_parameters_new(q.a, q.b, q.gamma)));
     }
     this.a = p.a;
     this.b = p.b;
@@ -689,7 +752,7 @@ export class PlaneCellParameters {
       '{ a, b, gamma }',
       'PlaneCellParameters.fromJSON',
     );
-    return given(PlaneCellParameters, call(() => native.plane_cell_parameters_from_json(a, b, gamma)));
+    return given(PlaneCellParameters, planeOf(call(() => native.plane_cell_parameters_from_json(a, b, gamma))));
   }
 
   /**
@@ -712,7 +775,7 @@ export class PlaneCellParameters {
   lattice(): Lattice {
     return given(
       Lattice,
-      call(() => native.plane_cell_parameters_lattice(this.a, this.b, this.gamma)),
+      rowsOf(call(() => native.plane_cell_parameters_lattice(this.a, this.b, this.gamma))),
     );
   }
 
@@ -828,7 +891,7 @@ export class CellAngles {
       p = args[1] as AngleParameters;
     } else {
       const q = fields<AngleFields>(args[0], 'the angles', 'CellAngles');
-      p = call(() => native.cell_angles_new(q.alpha, q.beta, q.gamma));
+      p = anglesOf(call(() => native.cell_angles_new(q.alpha, q.beta, q.gamma)));
     }
     this.alpha = p.alpha;
     this.beta = p.beta;
@@ -855,7 +918,7 @@ export class CellAngles {
       '{ alpha, beta, gamma }',
       'CellAngles.fromJSON',
     );
-    return given(CellAngles, call(() => native.cell_angles_from_json(alpha, beta, gamma)));
+    return given(CellAngles, anglesOf(call(() => native.cell_angles_from_json(alpha, beta, gamma))));
   }
 
   /**

@@ -1,13 +1,14 @@
 // The class `Setting` (`crates/MAPPING.md`, "Keys and settings", rule G, decisions 3, 6 and 11):
 // a setting of a group of the catalogue, an immutable value of its key and its 1-based index,
-// which it passes to the native module with each question; the native module asks the crate for
+// which it passes to the native module with each question, the key by its ordinal; the native module asks the crate for
 // the setting of the key and the index, and every answer is the crate's. A method that the crate
 // gives some families only is typed on its receiver, and refused for another family with a
 // `TypeError` before the native module is called (decision 23).
 
 import * as native from '../pkg/symcrys_wasm.js';
-import type { CellRestrictions, UniqueAxis } from './cells.js';
+import type { CellAngle, CellParameter, CellRestrictions, UniqueAxis } from './cells.js';
 import { call } from './errors.js';
+import { Flat } from './flat.js';
 import type {
   AffineGroupKey,
   CatalogueKey,
@@ -26,10 +27,11 @@ import {
   familyOf,
   familyOfType,
   keyOf,
+  positionOf,
 } from './keys.js';
 import { operationsOf } from './operations.js';
 import type { AffineOp, PointOp } from './operations.js';
-import { exact, exactness, options as optionsOf, rows } from './arguments.js';
+import { exact, exactness, options as optionsOf } from './arguments.js';
 import { affineDescriptionsOf, descriptionsOf, positionsOf } from './descriptions.js';
 import type {
   AffineOperationDescription,
@@ -51,7 +53,7 @@ import type { CartesianGroup, CartesianOp } from './cartesian.js';
 import { pointGroupMapOf } from './groups.js';
 import type { PointGroupMap } from './groups.js';
 import type { OrbitEntry, Point, Site, SiteSymmetry } from './sites.js';
-import { GIVEN, describe, frozen, given } from './values.js';
+import { GIVEN, describe, given } from './values.js';
 import type {
   CrystalFormType,
   LatticeAxes,
@@ -64,12 +66,13 @@ export function settingOf<K extends CatalogueKey>(key: K, index: number): Settin
   return given(Setting, key, index) as Setting<K>;
 }
 
-/** The setting of the key and the index the crate gave, of the family the caller named. */
-function settingOfParts<K extends CatalogueKey>(
-  family: Family,
-  parts: { key: string; index: number },
-): Setting<K> {
-  return settingOf(keyOf(family, parts.key) as K, parts.index);
+/** The setting of a result of the crate, the ordinal of its key and its index, of the family
+ * named. */
+function settingOfData<K extends CatalogueKey>(family: Family, data: Float64Array): Setting<K> {
+  return Flat.read(data, (r) => {
+    const key = keyOf(family, r.number()) as K;
+    return settingOf(key, r.number());
+  });
 }
 
 /**
@@ -93,6 +96,10 @@ function settingOfParts<K extends CatalogueKey>(
 export class Setting<K extends CatalogueKey> {
   readonly #key: K;
   readonly #index: number;
+  /** The family of the key, by which the native module chooses its type. */
+  readonly #keyFamily: Family;
+  /** The ordinal of the key, by which the native module reads it. */
+  readonly #keyOrdinal: number;
 
   private constructor(token: typeof GIVEN, key: K, index: number) {
     if (token !== GIVEN) {
@@ -103,6 +110,8 @@ export class Setting<K extends CatalogueKey> {
     }
     this.#key = key;
     this.#index = index;
+    this.#keyFamily = familyOf(key);
+    this.#keyOrdinal = positionOf(key);
     Object.freeze(this);
   }
 
@@ -126,7 +135,7 @@ export class Setting<K extends CatalogueKey> {
    */
   static parse<K extends CatalogueKey>(type: { readonly prototype: K }, text: string): Setting<K> {
     const family = familyOfType(type, 'the class of keys', 'Setting.parse');
-    return settingOfParts(family, call(() => native.setting_parse(family, text)));
+    return settingOfData(family, call(() => native.setting_parse(family, text)));
   }
 
   /**
@@ -144,7 +153,7 @@ export class Setting<K extends CatalogueKey> {
    */
   static fromJSON<K extends CatalogueKey>(type: { readonly prototype: K }, json: unknown): Setting<K> {
     const family = familyOfType(type, 'the class of keys', 'Setting.fromJSON');
-    return settingOfParts(family, call(() => native.setting_from_json(family, json)));
+    return settingOfData(family, call(() => native.setting_from_json(family, json)));
   }
 
   /**
@@ -186,7 +195,7 @@ export class Setting<K extends CatalogueKey> {
    * ```
    */
   isDefault(): boolean {
-    return call(() => native.setting_is_default(this.#family(), this.#symbol(), this.#index));
+    return call(() => native.setting_is_default(this.#family(), this.#ordinal(), this.#index));
   }
 
   /**
@@ -201,7 +210,7 @@ export class Setting<K extends CatalogueKey> {
    * ```
    */
   symbol(): string {
-    return call(() => native.setting_symbol(this.#family(), this.#symbol(), this.#index));
+    return call(() => native.setting_symbol(this.#family(), this.#ordinal(), this.#index));
   }
 
   /**
@@ -216,7 +225,7 @@ export class Setting<K extends CatalogueKey> {
    * ```
    */
   fullSymbol(): string {
-    return call(() => native.setting_full_symbol(this.#family(), this.#symbol(), this.#index));
+    return call(() => native.setting_full_symbol(this.#family(), this.#ordinal(), this.#index));
   }
 
   /**
@@ -244,7 +253,7 @@ export class Setting<K extends CatalogueKey> {
   operations(this: Setting<AffineGroupKey>): AffineOp[];
   operations(this: Setting<CatalogueKey>): (PointOp | AffineOp)[] {
     return operationsOf(
-      call(() => native.setting_operations(this.#family(), this.#symbol(), this.#index)),
+      call(() => native.setting_operations(this.#family(), this.#ordinal(), this.#index)),
     ) as (PointOp | AffineOp)[];
   }
 
@@ -272,7 +281,7 @@ export class Setting<K extends CatalogueKey> {
   generators(this: Setting<AffineGroupKey>): AffineOp[];
   generators(this: Setting<CatalogueKey>): (PointOp | AffineOp)[] {
     return operationsOf(
-      call(() => native.setting_generators(this.#family(), this.#symbol(), this.#index)),
+      call(() => native.setting_generators(this.#family(), this.#ordinal(), this.#index)),
     ) as (PointOp | AffineOp)[];
   }
 
@@ -291,8 +300,9 @@ export class Setting<K extends CatalogueKey> {
    */
   latticeBasis(this: Setting<PointGroupKey>): readonly (readonly number[])[] {
     this.#of(POINT_FAMILIES, 'Setting.latticeBasis');
-    return rows(
-      call(() => native.setting_lattice_basis(this.#family(), this.#symbol(), this.#index)),
+    return Flat.read(
+      call(() => native.setting_lattice_basis(this.#family(), this.#ordinal(), this.#index)),
+      (r) => r.rows(),
     );
   }
 
@@ -315,7 +325,7 @@ export class Setting<K extends CatalogueKey> {
   cartesianOperations(this: Setting<PointGroupKey>): CartesianOp[] {
     this.#of(POINT_FAMILIES, 'Setting.cartesianOperations');
     return cartesianOperationsOf(
-      call(() => native.setting_cartesian_operations(this.#family(), this.#symbol(), this.#index)),
+      call(() => native.setting_cartesian_operations(this.#family(), this.#ordinal(), this.#index)),
     );
   }
 
@@ -337,7 +347,7 @@ export class Setting<K extends CatalogueKey> {
   cartesianGroup(this: Setting<PointGroupKey>): CartesianGroup {
     this.#of(POINT_FAMILIES, 'Setting.cartesianGroup');
     return cartesianGroupOf(
-      call(() => native.setting_cartesian_group(this.#family(), this.#symbol(), this.#index)),
+      call(() => native.setting_cartesian_group(this.#family(), this.#ordinal(), this.#index)),
     );
   }
 
@@ -360,7 +370,7 @@ export class Setting<K extends CatalogueKey> {
   pointGroupMap(this: Setting<AffineGroupKey>): PointGroupMap {
     this.#of(AFFINE_FAMILIES, 'Setting.pointGroupMap');
     return pointGroupMapOf(
-      call(() => native.setting_point_group_map(this.#family(), this.#symbol(), this.#index)),
+      call(() => native.setting_point_group_map(this.#family(), this.#ordinal(), this.#index)),
       () => this.operations(),
     );
   }
@@ -378,10 +388,18 @@ export class Setting<K extends CatalogueKey> {
    */
   cellRestrictions(this: Setting<PointGroupKey>): CellRestrictions {
     this.#of(POINT_FAMILIES, 'Setting.cellRestrictions');
-    return frozen(
-      call(() =>
-        native.setting_cell_restrictions(this.#family(), this.#symbol(), this.#index),
-      ) as CellRestrictions,
+    return Flat.read(
+      call(() => native.setting_cell_restrictions(this.#family(), this.#ordinal(), this.#index)),
+      (r) => {
+        const parameters = r.frozenList((t) => t.text() as CellParameter);
+        const equal = r.frozenList((t) => t.frozenList((u) => u.text() as CellParameter));
+        const fixedAngles = r.frozenList((t) => {
+          const angle = t.text() as CellAngle;
+          return Object.freeze([angle, t.number()] as const);
+        });
+        const nonAcute = r.frozenList((t) => t.text() as CellAngle);
+        return Object.freeze({ parameters, equal, fixedAngles, nonAcute });
+      },
     );
   }
 
@@ -400,7 +418,7 @@ export class Setting<K extends CatalogueKey> {
    */
   axes(this: Setting<CrystalClass>): LatticeAxes | undefined {
     this.#only('CrystalClass', 'Setting.axes');
-    return call(() => native.setting_axes(this.#symbol(), this.#index)) as LatticeAxes | undefined;
+    return call(() => native.setting_axes(this.#ordinal(), this.#index)) as LatticeAxes | undefined;
   }
 
   /**
@@ -417,7 +435,7 @@ export class Setting<K extends CatalogueKey> {
    */
   uniqueAxis(this: Setting<CrystalClass>): UniqueAxis | undefined {
     this.#only('CrystalClass', 'Setting.uniqueAxis');
-    return call(() => native.setting_unique_axis(this.#symbol(), this.#index)) as
+    return call(() => native.setting_unique_axis(this.#ordinal(), this.#index)) as
       | UniqueAxis
       | undefined;
   }
@@ -451,12 +469,12 @@ export class Setting<K extends CatalogueKey> {
     if (this.#isAffine()) {
       return affineDescriptionsOf(
         call(() =>
-          native.setting_describe_affine_operations(this.#family(), this.#symbol(), this.#index),
+          native.setting_describe_affine_operations(this.#family(), this.#ordinal(), this.#index),
         ),
       );
     }
     return descriptionsOf(
-      call(() => native.setting_describe_operations(this.#family(), this.#symbol(), this.#index)),
+      call(() => native.setting_describe_operations(this.#family(), this.#ordinal(), this.#index)),
     );
   }
 
@@ -475,7 +493,7 @@ export class Setting<K extends CatalogueKey> {
   symmetryDirections(this: Setting<PointGroupKey>): SymmetryPosition[] {
     this.#of(POINT_FAMILIES, 'Setting.symmetryDirections');
     return positionsOf(
-      call(() => native.setting_symmetry_directions(this.#family(), this.#symbol(), this.#index)),
+      call(() => native.setting_symmetry_directions(this.#family(), this.#ordinal(), this.#index)),
     );
   }
 
@@ -547,7 +565,7 @@ export class Setting<K extends CatalogueKey> {
       return siteSymmetryOf(
         type,
         call(() =>
-          native.setting_site_symmetry(this.#family(), this.#symbol(), this.#index, kind, x.indices),
+          native.setting_site_symmetry(this.#family(), this.#ordinal(), this.#index, kind, x.indices),
         ),
       ) as SiteSymmetry<Site, PointOp | AffineOp>;
     }
@@ -558,7 +576,7 @@ export class Setting<K extends CatalogueKey> {
       call(() =>
         native.setting_site_symmetry_point(
           this.#family(),
-          this.#symbol(),
+          this.#ordinal(),
           this.#index,
           kind,
           point,
@@ -610,7 +628,7 @@ export class Setting<K extends CatalogueKey> {
       const [kind, type] = x instanceof Uvw ? (['uvw', 'Uvw'] as const) : (['hkl', 'Hkl'] as const);
       return orbitOf(
         type,
-        call(() => native.setting_orbit(this.#family(), this.#symbol(), this.#index, kind, x.indices)),
+        call(() => native.setting_orbit(this.#family(), this.#ordinal(), this.#index, kind, x.indices)),
       );
     }
     const [kind, point] = pointOf(x, operation);
@@ -618,7 +636,7 @@ export class Setting<K extends CatalogueKey> {
     return orbitOf(
       kind,
       call(() =>
-        native.setting_orbit_point(this.#family(), this.#symbol(), this.#index, kind, point, tolerance),
+        native.setting_orbit_point(this.#family(), this.#ordinal(), this.#index, kind, point, tolerance),
       ),
     );
   }
@@ -650,7 +668,7 @@ export class Setting<K extends CatalogueKey> {
       call(() =>
         native.setting_wyckoff_position(
           this.#family(),
-          this.#symbol(),
+          this.#ordinal(),
           this.#index,
           kind,
           point,
@@ -677,7 +695,7 @@ export class Setting<K extends CatalogueKey> {
    */
   wyckoffPositions(): WyckoffPosition[] {
     return wyckoffPositionsOf(
-      call(() => native.setting_wyckoff_positions(this.#family(), this.#symbol(), this.#index)),
+      call(() => native.setting_wyckoff_positions(this.#family(), this.#ordinal(), this.#index)),
     );
   }
 
@@ -732,7 +750,7 @@ export class Setting<K extends CatalogueKey> {
       call(() =>
         native.setting_wyckoff_distances(
           this.#family(),
-          this.#symbol(),
+          this.#ordinal(),
           this.#index,
           kind,
           point,
@@ -761,7 +779,7 @@ export class Setting<K extends CatalogueKey> {
    */
   symmetryElements(): SymmetryElement[] {
     return elementsOf(
-      call(() => native.setting_symmetry_elements(this.#family(), this.#symbol(), this.#index)),
+      call(() => native.setting_symmetry_elements(this.#family(), this.#ordinal(), this.#index)),
     );
   }
 
@@ -797,7 +815,7 @@ export class Setting<K extends CatalogueKey> {
       call(() =>
         native.setting_symmetry_elements_in(
           this.#family(),
-          this.#symbol(),
+          this.#ordinal(),
           this.#index,
           exact(lower, 'lower', operation),
           exact(upper, 'upper', operation),
@@ -823,7 +841,7 @@ export class Setting<K extends CatalogueKey> {
   asymmetricUnit(this: Setting<AffineGroupKey>): AsymmetricUnit {
     this.#of(AFFINE_FAMILIES, 'Setting.asymmetricUnit');
     return unitOf(
-      call(() => native.setting_asymmetric_unit(this.#family(), this.#symbol(), this.#index)),
+      call(() => native.setting_asymmetric_unit(this.#family(), this.#ordinal(), this.#index)),
     );
   }
 
@@ -849,9 +867,9 @@ export class Setting<K extends CatalogueKey> {
   pointGroup(this: Setting<AffineGroupKey>): Setting<PlanePointGroup | LinePointGroup> {
     this.#of(AFFINE_FAMILIES, 'Setting.pointGroup');
     const family: Family = this.#family() === 'LineGroup' ? 'LinePointGroup' : 'PlanePointGroup';
-    return settingOfParts(
+    return settingOfData(
       family,
-      call(() => native.setting_point_group(this.#family(), this.#symbol(), this.#index)),
+      call(() => native.setting_point_group(this.#family(), this.#ordinal(), this.#index)),
     );
   }
 
@@ -879,7 +897,7 @@ export class Setting<K extends CatalogueKey> {
   ): CrystalForm<CrystalFormType | PlaneCrystalFormType | LineCrystalFormType>[] {
     this.#of(POINT_FAMILIES, 'Setting.crystalForms');
     return formsOf(
-      call(() => native.setting_crystal_forms(this.#family(), this.#symbol(), this.#index)),
+      call(() => native.setting_crystal_forms(this.#family(), this.#ordinal(), this.#index)),
     );
   }
 
@@ -896,7 +914,7 @@ export class Setting<K extends CatalogueKey> {
    * ```
    */
   toString(): string {
-    return call(() => native.setting_to_string(this.#family(), this.#symbol(), this.#index));
+    return call(() => native.setting_to_string(this.#family(), this.#ordinal(), this.#index));
   }
 
   /**
@@ -935,12 +953,12 @@ export class Setting<K extends CatalogueKey> {
 
   /** The family of the key. */
   #family(): Family {
-    return familyOf(this.#key);
+    return this.#keyFamily;
   }
 
-  /** The symbol of the key. */
-  #symbol(): string {
-    return this.#key.toString();
+  /** The ordinal of the key, by which the native module reads it. */
+  #ordinal(): number {
+    return this.#keyOrdinal;
   }
 
   /** Whether the key is one of a group with translations. */

@@ -14,6 +14,7 @@ mod change;
 mod conversion;
 mod defects;
 mod elements;
+mod flat;
 mod groups;
 mod indices;
 mod keys;

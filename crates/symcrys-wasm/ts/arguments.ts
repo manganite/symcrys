@@ -1,13 +1,13 @@
 // The checks of the layer in TypeScript (`crates/MAPPING.md`, decision 20): that an argument that
 // is to be an object of the package is one, and the kind of an argument that a method takes in
 // several kinds (rule S, decision 8: exact where every entry is a `Rational`, floating point
-// otherwise, a mix refused); the native module checks the numbers and texts. And the results of
-// the native module as the values of the package: the parts of rationals as `Rational`s.
+// otherwise, a mix refused); the native module checks the numbers and texts. And the arrays of
+// numbers that the values of the package hold, frozen; the results of the native module are read
+// by `flat.ts`.
 
 import * as native from '../pkg/symcrys_wasm.js';
-import type { RationalParts } from '../pkg/symcrys_wasm.js';
 import { call, within } from './errors.js';
-import { Rational, rationalOf } from './rational.js';
+import { Rational } from './rational.js';
 import { describe } from './values.js';
 
 /** The kinds of the coefficients of a vector, as the native module reads them. */
@@ -99,22 +99,12 @@ export function jsonObject(
   return json as Record<string, unknown>;
 }
 
-/** The rationals of the parts the crate gave, frozen. */
-export function rationals(parts: readonly RationalParts[]): readonly Rational[] {
-  return Object.freeze(parts.map(rationalOf));
-}
-
-/** The rows of rationals of the parts the crate gave, frozen. */
-export function rationalRows(parts: readonly (readonly RationalParts[])[]): readonly (readonly Rational[])[] {
-  return Object.freeze(parts.map(rationals));
-}
-
-/** A row of numbers the crate gave, frozen. */
+/** A row of numbers, frozen. */
 export function numbers(values: readonly number[]): readonly number[] {
   return Object.freeze([...values]);
 }
 
-/** The rows of numbers the crate gave, frozen. */
+/** The rows of numbers, frozen. */
 export function rows(values: readonly (readonly number[])[]): readonly (readonly number[])[] {
   return Object.freeze(values.map(numbers));
 }

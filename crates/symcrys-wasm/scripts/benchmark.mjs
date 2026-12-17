@@ -1,10 +1,12 @@
-// Times the calls of the groups of a caller of the built package (`npm run build` first) in Node:
+// Times calls of the built package (`npm run build` first) in Node, the groups of a caller first:
 // `npm run benchmark`. Each case runs in a process of its own, so that "first" is the first call
 // after the import, with no result of the crate computed before; "later" is the mean of the
 // further calls of the case. The input is that of the cases of the crate (`benches/timings.rs`,
 // "Groups of a caller"): the Cartesian operations of m-3m, exact or each entry written to six
 // decimals as a caller gives them, and the operations of p6mm. A case compares like with like:
-// where symcrys makes the group of a list on its first call, so does the case.
+// where symcrys makes the group of a list on its first call, so does the case. The last cases
+// repeat small calls of a setting many times, so that "later" is the time with the JIT warm, where
+// the conversion of the result at the boundary weighs most beside what the crate computes.
 //
 //   --case N     runs the case N alone, in this process, and writes its times as JSON;
 //   --runs R     runs each case R times, each in a fresh process, and writes the mean and the
@@ -162,6 +164,35 @@ const CASES = [
       return () => group.orbit([1, 1, 0]);
     },
   },
+  // Small calls repeated until the JIT is warm, where the conversion at the boundary weighs most
+  // beside what the crate computes.
+  {
+    label: 'siteSymmetry of a setting, m-3m, [111], JIT warm',
+    n: 20000,
+    npm: ({ CrystalClass, Uvw }) => () => CrystalClass.of('m-3m').defaultSetting().siteSymmetry(new Uvw(1, 1, 1)),
+    symcrys: ({ classes }) => () => classes.siteSymmetry('m-3m', { uvw: [1, 1, 1] }),
+  },
+  {
+    label: 'operations of a setting, m-3m, JIT warm',
+    n: 5000,
+    npm: ({ CrystalClass }) => () => CrystalClass.of('m-3m').defaultSetting().operations(),
+    symcrys: ({ classes }) => () => classes.operations('m-3m'),
+  },
+  {
+    label: 'orbit of a setting, m-3m, (123), JIT warm',
+    n: 5000,
+    npm: ({ CrystalClass, Hkl }) => () => CrystalClass.of('m-3m').defaultSetting().orbit(new Hkl(1, 2, 3)),
+  },
+  {
+    label: 'crystalForms of a setting, m-3m, JIT warm',
+    n: 2000,
+    npm: ({ CrystalClass }) => () => CrystalClass.of('m-3m').defaultSetting().crystalForms(),
+  },
+  {
+    label: 'wyckoffPositions of a setting, p6mm, JIT warm',
+    n: 5000,
+    npm: ({ PlaneGroup }) => () => PlaneGroup.of('p6mm').defaultSetting().wyckoffPositions(),
+  },
 ];
 
 /** The value of the option `name`, or `undefined`. */
@@ -195,13 +226,14 @@ async function timed(index, directory) {
   return { first, later: (performance.now() - t) / c.n };
 }
 
-/** The mean and the range of numbers, as text of milliseconds. */
+/** The mean and the range of times in milliseconds, as text of milliseconds, or of microseconds
+ * below 0.1 ms. */
 function summary(values) {
   const mean = values.reduce((a, b) => a + b, 0) / values.length;
-  const digits = mean < 1 ? 3 : 2;
-  const range =
-    values.length > 1 ? ` (${Math.min(...values).toFixed(digits)}–${Math.max(...values).toFixed(digits)})` : '';
-  return `${mean.toFixed(digits)} ms${range}`;
+  const [scale, unit, digits] = mean < 0.1 ? [1000, 'µs', 2] : [1, 'ms', mean < 1 ? 3 : 2];
+  const text = (x) => (x * scale).toFixed(digits);
+  const range = values.length > 1 ? ` (${text(Math.min(...values))}–${text(Math.max(...values))})` : '';
+  return `${text(mean)} ${unit}${range}`;
 }
 
 const directory = option('--symcrys');

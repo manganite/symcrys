@@ -6,13 +6,14 @@
 // data the crate gave.
 
 import * as native from '../pkg/symcrys_wasm.js';
-import type { HeldAffineGroup, HeldPointGroupMap, IdentifiedParts } from '../pkg/symcrys_wasm.js';
-import { exactness, instance, jsonObject, numbers, options as optionsOf } from './arguments.js';
+import type { HeldAffineGroup, HeldPointGroupMap } from '../pkg/symcrys_wasm.js';
+import { exactness, instance, jsonObject, options as optionsOf } from './arguments.js';
 import { keyAndSetting } from './cartesian.js';
-import { CoordinateChange } from './change.js';
+import { CoordinateChange, readChange } from './change.js';
 import { affineDescriptionsOf } from './descriptions.js';
 import type { AffineOperationDescription } from './descriptions.js';
 import { call, within } from './errors.js';
+import { Flat } from './flat.js';
 import { Hkl, Uvw } from './indices.js';
 import type {
   AffineGroupKey,
@@ -509,7 +510,7 @@ export class PointGroupMap {
    * ```
    */
   correspondence(): readonly number[] {
-    return numbers(call(() => this.#held.correspondence()));
+    return Flat.read(call(() => this.#held.correspondence()), (r) => r.numbers());
   }
 
   /**
@@ -527,7 +528,7 @@ export class PointGroupMap {
    * ```
    */
   coset(index: number): readonly number[] {
-    return numbers(call(() => this.#held.coset(index)));
+    return Flat.read(call(() => this.#held.coset(index)), (r) => r.numbers());
   }
 
   /**
@@ -572,17 +573,21 @@ function directionKind(direction: unknown, operation: string): ['uvw', 'Uvw'] | 
   throw new TypeError(`${operation}: the direction must be a Uvw or an Hkl, not ${describe(direction)}`);
 }
 
-/** The group identified of the parts the crate gave (`IdentifiedParts`). */
-export function affineIdentifiedOf(value: unknown): AffineIdentified<AffineGroupKey> {
-  const parts = value as IdentifiedParts;
-  const key = keyOf(parts.family as Family, parts.key) as AffineGroupKey;
-  return given(
-    AffineIdentified,
-    key,
-    parts.setting === undefined ? undefined : settingOf(key, parts.setting),
-    given(CoordinateChange, parts.change),
-    numbers(parts.correspondence),
-  ) as AffineIdentified<AffineGroupKey>;
+/** The group identified of a result of the crate: its family, the ordinal of its key, the index
+ * of its setting where it has one, the change and the correspondence. */
+export function affineIdentifiedOf(data: Float64Array): AffineIdentified<AffineGroupKey> {
+  return Flat.read(data, (r) => {
+    const key = keyOf(r.text() as Family, r.number()) as AffineGroupKey;
+    const setting = r.option((t) => t.number());
+    const change = readChange(r);
+    return given(
+      AffineIdentified,
+      key,
+      setting === undefined ? undefined : settingOf(key, setting),
+      change,
+      r.numbers(),
+    ) as AffineIdentified<AffineGroupKey>;
+  });
 }
 
 /**

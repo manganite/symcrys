@@ -5,12 +5,12 @@
 // answered by the crate.
 
 import * as native from '../pkg/symcrys_wasm.js';
-import type { OperationParts } from '../pkg/symcrys_wasm.js';
-import { exact, exactness, instance, numbers, options as optionsOf, rationals, rows } from './arguments.js';
+import { exact, exactness, instance, options as optionsOf } from './arguments.js';
 import { CoordinateChange } from './change.js';
 import { affineDescriptionOf } from './descriptions.js';
 import type { AffineOperationDescription } from './descriptions.js';
 import { call } from './errors.js';
+import { Flat } from './flat.js';
 import { Hkl, Uvw } from './indices.js';
 import type { Rational } from './rational.js';
 import { GIVEN, describe, given } from './values.js';
@@ -21,14 +21,34 @@ type AnyOp = SymOp<boolean | undefined, readonly Rational[] | undefined>;
 // The functions that make the values of the parts the crate gave take them as `unknown`, so that
 // the declarations of the package name no type of the native module.
 
-/** The operations of the parts the crate gave (`OperationParts[]`). */
-export function operationsOf(parts: unknown): AnyOp[] {
-  return (parts as readonly OperationParts[]).map((p) => given(SymOp, p) as AnyOp);
+/** The fields of an operation as the crate gave them: the rows of its linear part, its
+ * translation part and its time reversal, frozen. */
+type OperationFields = readonly [
+  readonly (readonly number[])[],
+  readonly Rational[] | undefined,
+  boolean | undefined,
+];
+
+/** The fields of the operation that the crate wrote next. */
+function operationFields(r: Flat): OperationFields {
+  const linear = r.rows();
+  const translation = r.option((t) => t.rationals());
+  return [linear, translation, r.option((t) => t.boolean())];
 }
 
-/** The operation of the parts the crate gave (`OperationParts`). */
-export function operationOf(parts: unknown): AnyOp {
-  return given(SymOp, parts as OperationParts) as AnyOp;
+/** The operation that the crate wrote next. */
+export function readOperation(r: Flat): AnyOp {
+  return given(SymOp, operationFields(r)) as AnyOp;
+}
+
+/** The operations of a result of the crate, a list of operations. */
+export function operationsOf(data: Float64Array): AnyOp[] {
+  return Flat.read(data, (r) => r.list(readOperation));
+}
+
+/** The operation of a result of the crate. */
+export function operationOf(data: Float64Array): AnyOp {
+  return Flat.read(data, readOperation);
 }
 
 /** The parts of an operation, as the native module reads them. */
@@ -102,21 +122,22 @@ export class SymOp<
     options?: { readonly timeReversal?: T },
   );
   constructor(...args: unknown[]) {
-    const parts: OperationParts =
+    const [linear, translation, timeReversal] =
       args[0] === GIVEN
-        ? (args[1] as OperationParts)
-        : call(() =>
-            native.sym_op_new(
-              args[0],
-              args[1] === undefined ? undefined : exact(args[1], 'the translation part', 'SymOp'),
-              timeReversalOption(args[2], 'SymOp'),
+        ? (args[1] as OperationFields)
+        : Flat.read(
+            call(() =>
+              native.sym_op_new(
+                args[0],
+                args[1] === undefined ? undefined : exact(args[1], 'the translation part', 'SymOp'),
+                timeReversalOption(args[2], 'SymOp'),
+              ),
             ),
+            operationFields,
           );
-    this.#linear = rows(parts.linear);
-    this.#translation = (
-      parts.translation === undefined ? undefined : rationals(parts.translation)
-    ) as W;
-    this.#timeReversal = parts.timeReversal as T;
+    this.#linear = linear;
+    this.#translation = translation as W;
+    this.#timeReversal = timeReversal as T;
     Object.freeze(this);
   }
 
@@ -333,7 +354,7 @@ export class SymOp<
     }
     const kind = exactness(x, 'the point', 'SymOp.point');
     const image = call(() => native.sym_op_point(this.#parts(), kind, x));
-    return kind === 'float' ? numbers(image as number[]) : rationals(image as never);
+    return kind === 'float' ? Flat.read(image, (r) => r.numbers()) : Flat.read(image, (r) => r.rationals());
   }
 
   /**
@@ -350,7 +371,7 @@ export class SymOp<
    */
   direction(uvw: Uvw): Uvw {
     const d = instance(uvw, Uvw, 'uvw', 'SymOp.direction');
-    return given(Uvw, call(() => native.sym_op_direction(this.#parts(), d.indices)));
+    return given(Uvw, Flat.read(call(() => native.sym_op_direction(this.#parts(), d.indices)), (r) => r.numbers()));
   }
 
   /**
@@ -367,7 +388,7 @@ export class SymOp<
    */
   face(hkl: Hkl): Hkl {
     const f = instance(hkl, Hkl, 'hkl', 'SymOp.face');
-    return given(Hkl, call(() => native.sym_op_face(this.#parts(), f.indices)));
+    return given(Hkl, Flat.read(call(() => native.sym_op_face(this.#parts(), f.indices)), (r) => r.numbers()));
   }
 
   /**

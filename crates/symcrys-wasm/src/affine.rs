@@ -1,18 +1,19 @@
 //! The descriptions of the operations of the groups with translations for the classes of the
 //! layer in TypeScript (`crates/MAPPING.md`, "Descriptions of operations"): the description of an
 //! affine operation (`SymOp::describe`) and of the operations of a setting of a group with
-//! translations, as the plain data of their fields. A description that an instance passes back
+//! translations, as flat data (`crate::flat`). A description that an instance passes back
 //! (`lineDirection()`) is read as the crate's struct again; every answer is the crate's.
 
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use symcrys::{AffineOperationDescription, AffineOperationKind, NonMagnetic, Rational, Vector};
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
 
 use crate::analyses::{DescriptionParts, GivenDescription, dimension_of};
 use crate::arrays::{Item, by_dimension, integers_result, rationals, rationals_result, vector};
-use crate::boundary::{Refusal, serde_reason, to_js, type_of};
+use crate::boundary::{Refusal, serde_reason, type_of};
 use crate::conversion::Parts;
+use crate::flat::{Flat, encode_fields};
 use crate::indices::{CoordinatesParts, GivenCoordinates};
 use crate::names::{Member, member, named};
 use crate::operations::Given;
@@ -29,35 +30,24 @@ named!(AffineOperationKind {
     GlideReflection
 });
 
-#[wasm_bindgen(typescript_custom_section)]
-const AFFINE_PARTS: &str = r"
-/** The fields of a description of an affine operation, its linear part as the parts of a
- * description of a point operation. */
-export interface AffineDescriptionParts {
-  kind: string;
-  linear: DescriptionParts;
-  translation?: RationalParts[];
-  location?: CoordinatesParts;
-  intrinsicTranslation?: RationalParts[];
-  inversionPoint?: RationalParts[];
-}
-";
-
-/// [`AffineOperationDescription`] at the boundary (`AffineDescriptionParts`).
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
+/// [`AffineOperationDescription`] as the fields of a flat result, in their order.
 pub(crate) struct AffineDescriptionParts {
     kind: Member<AffineOperationKind>,
     linear: DescriptionParts,
-    #[serde(skip_serializing_if = "Option::is_none")]
     translation: Option<Vec<Parts>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     location: Option<CoordinatesParts>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     intrinsic_translation: Option<Vec<Parts>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     inversion_point: Option<Vec<Parts>>,
 }
+
+encode_fields!(AffineDescriptionParts {
+    kind,
+    linear,
+    translation,
+    location,
+    intrinsic_translation,
+    inversion_point
+});
 
 impl AffineDescriptionParts {
     /// The parts of `d`, a result of `operation`.
@@ -89,28 +79,28 @@ impl AffineDescriptionParts {
 /// # Errors
 ///
 /// The refusals of the boundary for the key and the index of an instance that is none.
-#[wasm_bindgen(unchecked_return_type = "AffineDescriptionParts[]")]
+#[wasm_bindgen]
 pub fn setting_describe_affine_operations(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "string")] symbol: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
-) -> Result<JsValue, JsValue> {
+) -> Result<Vec<f64>, JsValue> {
     by_affine_setting!(family, "describeOperations", |K, N, OPERATION| {
-        let setting = setting_of!(K, symbol, index, OPERATION);
+        let setting = setting_of!(K, key, index, OPERATION);
         let list: &[AffineOperationDescription<N>] = setting.describe_operations();
         let parts = list
             .iter()
             .map(|d| AffineDescriptionParts::of(d, OPERATION))
             .collect::<Result<Vec<_>, _>>()?;
-        Ok(to_js(&parts))
+        Ok(Flat::of(&parts, OPERATION)?)
     })
 }
 
 /// `describe()` of an affine operation without time reversal.
-fn described<const N: usize>(given: Given, operation: &'static str) -> Result<JsValue, Refusal> {
+fn described<const N: usize>(given: Given, operation: &'static str) -> Result<Vec<f64>, Refusal> {
     let op = given.typed::<N, NonMagnetic, Vector<Rational, N>>("the operation", operation)?;
     let d = op.describe().map_err(Refusal::of(operation))?;
-    Ok(to_js(&AffineDescriptionParts::of(&d, operation)?))
+    Flat::of(&AffineDescriptionParts::of(&d, operation)?, operation)
 }
 
 /// `describe()` of `SymOp`: the description of an affine operation without time reversal, as ITA
@@ -119,10 +109,10 @@ fn described<const N: usize>(given: Given, operation: &'static str) -> Result<Js
 /// # Errors
 ///
 /// A `TypeError` for a point operation or one with time reversal; the crate's refusals.
-#[wasm_bindgen(unchecked_return_type = "AffineDescriptionParts")]
+#[wasm_bindgen]
 pub fn sym_op_describe(
     #[wasm_bindgen(unchecked_param_type = "unknown")] op: &JsValue,
-) -> Result<JsValue, JsValue> {
+) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "SymOp.describe";
     let given = Given::read(op, "the operation", OPERATION)?;
     if given.kind() != (false, true) {
@@ -177,7 +167,7 @@ fn present<const N: usize>(
 fn line_direction<const N: usize>(
     fields: &Fields,
     operation: &'static str,
-) -> Result<JsValue, Refusal> {
+) -> Result<Vec<f64>, Refusal> {
     let location = match fields.location.as_ref().filter(|l| !l.0.is_undefined()) {
         None => None,
         Some(l) => {
@@ -223,7 +213,7 @@ fn line_direction<const N: usize>(
         .line_direction()
         .map(|u| integers_result(u.0, operation))
         .transpose()?;
-    Ok(to_js(&direction))
+    Flat::of(&direction, operation)
 }
 
 /// `lineDirection()` of `AffineOperationDescription`: the indices of the direction of the line of
@@ -232,11 +222,11 @@ fn line_direction<const N: usize>(
 /// # Errors
 ///
 /// The refusals of the boundary for the fields of an instance that is none.
-#[wasm_bindgen(unchecked_return_type = "number[] | undefined")]
+#[wasm_bindgen]
 pub fn affine_operation_description_line_direction(
     #[wasm_bindgen(unchecked_param_type = "unknown")] description: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] n: &JsValue,
-) -> Result<JsValue, JsValue> {
+) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "AffineOperationDescription.lineDirection";
     if !description.is_object() || description.is_array() {
         return Err(Refusal::Type(format!(

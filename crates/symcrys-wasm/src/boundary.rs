@@ -60,7 +60,7 @@ impl Refusal {
     }
 
     /// An integer of a result of `operation` beyond ±(2⁵³ − 1).
-    fn result_overflow(operation: &'static str) -> Self {
+    pub(crate) fn result_overflow(operation: &'static str) -> Self {
         Self::Overflow {
             operation,
             message: format!(
@@ -87,7 +87,10 @@ impl From<Refusal> for JsValue {
     }
 }
 
-/// A value of the boundary as plain data of JavaScript: objects, arrays, numbers and strings.
+/// A value of the boundary as plain data of JavaScript, objects, arrays, numbers and strings,
+/// through `serde-wasm-bindgen`: the refusals, and the results that are irregular objects (the
+/// tagged unions of the cells, the eigensymmetry, the constants of the tolerances); every other
+/// result is flat data (`crate::flat`).
 pub(crate) fn to_js<T: Serialize>(value: &T) -> JsValue {
     // The types of the boundary hold numbers that a `number` holds (`f64`), strings, booleans,
     // options and lists, which serialise without failure; the error of the serialiser, which

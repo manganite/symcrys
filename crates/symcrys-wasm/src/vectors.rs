@@ -7,7 +7,8 @@ use symcrys::{Rational, Vector};
 use wasm_bindgen::JsValue;
 
 use crate::arrays::{array, integers, numbers, rationals, rationals_result, vector};
-use crate::boundary::{Refusal, text, to_js};
+use crate::boundary::{Refusal, text};
+use crate::flat::Flat;
 
 /// The coefficients of a vector as a caller passes them, of any length.
 pub(crate) enum Coefficients {
@@ -62,8 +63,8 @@ impl Coefficients {
     }
 }
 
-/// A result vector exact or in floating point, as the plain data of JavaScript: the parts of the
-/// rationals, or the numbers.
+/// A result vector exact or in floating point, as a flat result: the parts of the rationals, or
+/// the numbers.
 pub(crate) enum Image<const N: usize> {
     /// Exact.
     Exact(Vector<Rational, N>),
@@ -72,11 +73,12 @@ pub(crate) enum Image<const N: usize> {
 }
 
 impl<const N: usize> Image<N> {
-    /// The vector as JavaScript reads it, a result of `operation`.
-    pub(crate) fn to_js(&self, operation: &'static str) -> Result<JsValue, Refusal> {
+    /// The vector as a flat result of `operation`: the list of the parts of the rationals, or of
+    /// the numbers.
+    pub(crate) fn flat(&self, operation: &'static str) -> Result<Vec<f64>, Refusal> {
         Ok(match self {
-            Self::Exact(v) => to_js(&rationals_result(*v.components(), operation)?),
-            Self::Float(v) => to_js(&v.components().to_vec()),
+            Self::Exact(v) => Flat::of(&rationals_result(*v.components(), operation)?, operation)?,
+            Self::Float(v) => Flat::of(v.components().as_slice(), operation)?,
         })
     }
 }

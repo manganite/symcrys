@@ -18,9 +18,10 @@ use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
 
 use crate::affine::AffineDescriptionParts;
-use crate::analyses::{IdentifiedParts, SiteParts, entries, indices_result, is_face};
+use crate::analyses::{IdentifiedParts, entries, indices_result, is_face};
 use crate::arrays::{array, integers};
-use crate::boundary::{Refusal, index_of, number, to_js};
+use crate::boundary::{Refusal, index_of, number};
+use crate::flat::Flat;
 use crate::operations::{self, Given};
 use crate::points::{point, points_tolerance};
 use crate::settings::{by_affine_setting, setting_of};
@@ -136,21 +137,20 @@ fn site_of<const N: usize>(
     x: &JsValue,
     options_tolerance: &JsValue,
     operation: &'static str,
-) -> Result<JsValue, Refusal> {
-    let parts = match point::<N>(kind, x, options_tolerance, operation)? {
-        (Fixed::Exact(v), _) => SiteParts::of(
+) -> Result<Vec<f64>, Refusal> {
+    match point::<N>(kind, x, options_tolerance, operation)? {
+        (Fixed::Exact(v), _) => Flat::of(
             &group.site_symmetry(v).map_err(Refusal::of(operation))?,
             operation,
-        )?,
-        (Fixed::Float(v), t) => SiteParts::of(
+        ),
+        (Fixed::Float(v), t) => Flat::of(
             &group
                 .site_symmetry_with(v, points_tolerance(t, operation)?)
                 .map_err(Refusal::of(operation))?,
             operation,
-        )?,
+        ),
         (Fixed::Indices(_), _) => unreachable!("a point is no indices"),
-    };
-    Ok(to_js(&parts))
+    }
 }
 
 /// `orbit(point, { tolerance })` of a group.
@@ -160,7 +160,7 @@ fn orbit_of<const N: usize>(
     x: &JsValue,
     options_tolerance: &JsValue,
     operation: &'static str,
-) -> Result<JsValue, Refusal> {
+) -> Result<Vec<f64>, Refusal> {
     match point::<N>(kind, x, options_tolerance, operation)? {
         (Fixed::Exact(v), _) => {
             entries(&group.orbit(v).map_err(Refusal::of(operation))?, operation)
@@ -182,8 +182,8 @@ impl HeldAffineGroup {
     /// # Errors
     ///
     /// An overflow of an entry beyond ±(2⁵³ − 1).
-    #[wasm_bindgen(unchecked_return_type = "OperationParts[]")]
-    pub fn operations(&self) -> Result<JsValue, JsValue> {
+    #[wasm_bindgen]
+    pub fn operations(&self) -> Result<Vec<f64>, JsValue> {
         const OPERATION: &str = "AffineGroup.operations";
         Ok(with_affine!(&self.group, |g, _N| operations::list(
             g.operations(),
@@ -197,8 +197,8 @@ impl HeldAffineGroup {
     /// # Errors
     ///
     /// An overflow of an entry beyond ±(2⁵³ − 1).
-    #[wasm_bindgen(unchecked_return_type = "OperationParts[]")]
-    pub fn reduced_operations(&self) -> Result<JsValue, JsValue> {
+    #[wasm_bindgen]
+    pub fn reduced_operations(&self) -> Result<Vec<f64>, JsValue> {
         const OPERATION: &str = "AffineGroup.reducedOperations";
         Ok(with_affine!(&self.group, |g, _N| operations::list(
             g.reduced_operations(),
@@ -217,8 +217,8 @@ impl HeldAffineGroup {
     /// # Errors
     ///
     /// The crate's refusals.
-    #[wasm_bindgen(unchecked_return_type = "AffineDescriptionParts[]")]
-    pub fn describe_operations(&self) -> Result<JsValue, JsValue> {
+    #[wasm_bindgen]
+    pub fn describe_operations(&self) -> Result<Vec<f64>, JsValue> {
         const OPERATION: &str = "AffineGroup.describeOperations";
         Ok(with_affine!(&self.group, |g, _N| {
             let list = g.describe_operations().map_err(Refusal::of(OPERATION))?;
@@ -226,7 +226,7 @@ impl HeldAffineGroup {
                 .iter()
                 .map(|d| AffineDescriptionParts::of(d, OPERATION))
                 .collect::<Result<Vec<_>, _>>()?;
-            to_js(&parts)
+            Flat::of(&parts, OPERATION)?
         }))
     }
 
@@ -236,8 +236,8 @@ impl HeldAffineGroup {
     /// # Errors
     ///
     /// The crate's refusals.
-    #[wasm_bindgen(unchecked_return_type = "IdentifiedParts")]
-    pub fn point_group(&self) -> Result<JsValue, JsValue> {
+    #[wasm_bindgen]
+    pub fn point_group(&self) -> Result<Vec<f64>, JsValue> {
         const OPERATION: &str = "AffineGroup.pointGroup";
         let parts = match &self.group {
             Affine::Line(g) => IdentifiedParts::of::<LinePointGroup, 1>(
@@ -256,7 +256,7 @@ impl HeldAffineGroup {
                 OPERATION,
             )?,
         };
-        Ok(to_js(&parts))
+        Ok(Flat::of(&parts, OPERATION)?)
     }
 
     /// `spaceGroup()`: the group of the catalogue with the lattice of full rank, of the line or
@@ -265,8 +265,8 @@ impl HeldAffineGroup {
     /// # Errors
     ///
     /// A `RangeError` for a group of space; the crate's refusals.
-    #[wasm_bindgen(unchecked_return_type = "IdentifiedParts")]
-    pub fn space_group(&self) -> Result<JsValue, JsValue> {
+    #[wasm_bindgen]
+    pub fn space_group(&self) -> Result<Vec<f64>, JsValue> {
         const OPERATION: &str = "AffineGroup.spaceGroup";
         let parts = match &self.group {
             Affine::Line(g) => IdentifiedParts::of_affine::<LineGroup, 1>(
@@ -287,7 +287,7 @@ impl HeldAffineGroup {
                 .into());
             }
         };
-        Ok(to_js(&parts))
+        Ok(Flat::of(&parts, OPERATION)?)
     }
 
     /// `siteSymmetry(point, { tolerance })`: the site symmetry of an exact point or of a point
@@ -297,13 +297,13 @@ impl HeldAffineGroup {
     ///
     /// The refusals of the boundary for the point; a `RangeError` for a point of another
     /// dimension; the crate's refusals.
-    #[wasm_bindgen(unchecked_return_type = "SiteParts")]
+    #[wasm_bindgen]
     pub fn site_symmetry(
         &self,
         #[wasm_bindgen(unchecked_param_type = "'exact' | 'float'")] kind: &JsValue,
         #[wasm_bindgen(unchecked_param_type = "unknown")] x: &JsValue,
         #[wasm_bindgen(unchecked_param_type = "unknown")] options_tolerance: &JsValue,
-    ) -> Result<JsValue, JsValue> {
+    ) -> Result<Vec<f64>, JsValue> {
         const OPERATION: &str = "AffineGroup.siteSymmetry";
         Ok(with_affine!(&self.group, |g, N| site_of::<N>(
             g,
@@ -320,13 +320,13 @@ impl HeldAffineGroup {
     /// # Errors
     ///
     /// As [`site_symmetry`](Self::site_symmetry).
-    #[wasm_bindgen(unchecked_return_type = "EntryParts[]")]
+    #[wasm_bindgen]
     pub fn orbit(
         &self,
         #[wasm_bindgen(unchecked_param_type = "'exact' | 'float'")] kind: &JsValue,
         #[wasm_bindgen(unchecked_param_type = "unknown")] x: &JsValue,
         #[wasm_bindgen(unchecked_param_type = "unknown")] options_tolerance: &JsValue,
-    ) -> Result<JsValue, JsValue> {
+    ) -> Result<Vec<f64>, JsValue> {
         const OPERATION: &str = "AffineGroup.orbit";
         Ok(with_affine!(&self.group, |g, N| orbit_of::<N>(
             g,
@@ -422,7 +422,7 @@ fn direction_of<const N: usize>(
     indices: &JsValue,
     site: bool,
     operation: &'static str,
-) -> Result<JsValue, Refusal> {
+) -> Result<Vec<f64>, Refusal> {
     let face = is_face(kind, operation)?;
     let indices = array::<i64, N>(
         integers(indices, "the indices of the direction", operation)?,
@@ -430,16 +430,16 @@ fn direction_of<const N: usize>(
         operation,
     )?;
     match (face, site) {
-        (true, true) => Ok(to_js(&SiteParts::of(
+        (true, true) => Flat::of(
             &map.site_symmetry(Hkl(indices))
                 .map_err(Refusal::of(operation))?,
             operation,
-        )?)),
-        (false, true) => Ok(to_js(&SiteParts::of(
+        ),
+        (false, true) => Flat::of(
             &map.site_symmetry(Uvw(indices))
                 .map_err(Refusal::of(operation))?,
             operation,
-        )?)),
+        ),
         (true, false) => entries(
             &map.orbit(Hkl(indices)).map_err(Refusal::of(operation))?,
             operation,
@@ -460,12 +460,12 @@ impl HeldPointGroupMap {
     ///
     /// The refusals of the boundary for the indices; a `RangeError` for a direction of another
     /// dimension; the crate's refusals.
-    #[wasm_bindgen(unchecked_return_type = "SiteParts")]
+    #[wasm_bindgen]
     pub fn site_symmetry(
         &self,
         #[wasm_bindgen(unchecked_param_type = "'uvw' | 'hkl'")] kind: &JsValue,
         #[wasm_bindgen(unchecked_param_type = "readonly number[]")] indices: &JsValue,
-    ) -> Result<JsValue, JsValue> {
+    ) -> Result<Vec<f64>, JsValue> {
         const OPERATION: &str = "PointGroupMap.siteSymmetry";
         Ok(with_map!(&self.map, |m, N| direction_of::<N>(
             m, kind, indices, true, OPERATION
@@ -478,12 +478,12 @@ impl HeldPointGroupMap {
     /// # Errors
     ///
     /// As [`site_symmetry`](Self::site_symmetry).
-    #[wasm_bindgen(unchecked_return_type = "EntryParts[]")]
+    #[wasm_bindgen]
     pub fn orbit(
         &self,
         #[wasm_bindgen(unchecked_param_type = "'uvw' | 'hkl'")] kind: &JsValue,
         #[wasm_bindgen(unchecked_param_type = "readonly number[]")] indices: &JsValue,
-    ) -> Result<JsValue, JsValue> {
+    ) -> Result<Vec<f64>, JsValue> {
         const OPERATION: &str = "PointGroupMap.orbit";
         Ok(with_map!(&self.map, |m, N| direction_of::<N>(
             m, kind, indices, false, OPERATION
@@ -495,8 +495,8 @@ impl HeldPointGroupMap {
     /// # Errors
     ///
     /// An overflow of an entry beyond ±(2⁵³ − 1).
-    #[wasm_bindgen(unchecked_return_type = "OperationParts[]")]
-    pub fn operations(&self) -> Result<JsValue, JsValue> {
+    #[wasm_bindgen]
+    pub fn operations(&self) -> Result<Vec<f64>, JsValue> {
         const OPERATION: &str = "PointGroupMap.operations";
         Ok(with_map!(&self.map, |m, _N| operations::list(
             m.operations(),
@@ -509,13 +509,13 @@ impl HeldPointGroupMap {
     /// # Errors
     ///
     /// An overflow of an index beyond 2⁵³ − 1.
-    #[wasm_bindgen(unchecked_return_type = "number[]")]
-    pub fn correspondence(&self) -> Result<JsValue, JsValue> {
+    #[wasm_bindgen]
+    pub fn correspondence(&self) -> Result<Vec<f64>, JsValue> {
         const OPERATION: &str = "PointGroupMap.correspondence";
-        Ok(with_map!(&self.map, |m, _N| to_js(&indices_result(
-            m.correspondence(),
+        Ok(with_map!(&self.map, |m, _N| Flat::of(
+            &indices_result(m.correspondence(), OPERATION)?,
             OPERATION
-        )?)))
+        )?))
     }
 
     /// `coset(index)`: the operations of the group with the linear part `index`; none for an
@@ -525,21 +525,21 @@ impl HeldPointGroupMap {
     ///
     /// A `TypeError` for an index that is no integer, a `RangeError` for a negative one, an
     /// overflow beyond ±(2⁵³ − 1).
-    #[wasm_bindgen(unchecked_return_type = "number[]")]
+    #[wasm_bindgen]
     pub fn coset(
         &self,
         #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
-    ) -> Result<JsValue, JsValue> {
+    ) -> Result<Vec<f64>, JsValue> {
         const OPERATION: &str = "PointGroupMap.coset";
         let i = index_of(
             number(index, "the index", OPERATION)?,
             "the index",
             OPERATION,
         )?;
-        Ok(with_map!(&self.map, |m, _N| to_js(&indices_result(
-            &m.coset(i).collect::<Vec<_>>(),
+        Ok(with_map!(&self.map, |m, _N| Flat::of(
+            &indices_result(&m.coset(i).collect::<Vec<_>>(), OPERATION)?,
             OPERATION
-        )?)))
+        )?))
     }
 
     /// `equals(other)`: the crate's equality; maps of different dimensions are never equal.
@@ -563,11 +563,11 @@ impl HeldPointGroupMap {
 #[wasm_bindgen]
 pub fn setting_point_group_map(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "string")] symbol: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
 ) -> Result<HeldPointGroupMap, JsValue> {
     by_affine_setting!(family, "pointGroupMap", |K, N, OPERATION| {
-        let setting = setting_of!(K, symbol, index, OPERATION);
+        let setting = setting_of!(K, key, index, OPERATION);
         let map: &'static PointGroupMap<N> = setting.point_group_map();
         Ok(HeldPointGroupMap {
             map: Maps::from(Map::Static(map)),

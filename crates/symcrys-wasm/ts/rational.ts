@@ -4,14 +4,25 @@
 
 import * as native from '../pkg/symcrys_wasm.js';
 import { call } from './errors.js';
+import { Flat } from './flat.js';
 import { describe } from './values.js';
 
 /** The instance of the parts the crate gives, frozen, without a further call of the crate. */
 export function rationalOf(parts: { numerator: number; denominator: number }): Rational {
+  return rationalOfParts(parts.numerator, parts.denominator);
+}
+
+/** The instance of the numerator and the denominator the crate gives, as {@link rationalOf}. */
+export function rationalOfParts(numerator: number, denominator: number): Rational {
   const r: { numerator: number; denominator: number } = Object.create(Rational.prototype);
-  r.numerator = parts.numerator;
-  r.denominator = parts.denominator;
+  r.numerator = numerator;
+  r.denominator = denominator;
   return Object.freeze(r) as Rational;
+}
+
+/** The rational of a result of the crate, its numerator and its denominator. */
+function rationalOfData(data: Float64Array): Rational {
+  return Flat.read(data, (r) => r.rational());
 }
 
 /** The rational argument `name` of `operation`: a `TypeError` where it is no `Rational`. */
@@ -77,9 +88,12 @@ export class Rational {
    * ```
    */
   constructor(numerator: number, denominator: number) {
-    const parts = call(() => native.rational_new(numerator, denominator));
-    this.numerator = parts.numerator;
-    this.denominator = parts.denominator;
+    const [n, d] = Flat.read(call(() => native.rational_new(numerator, denominator)), (r) => [
+      r.number(),
+      r.number(),
+    ]);
+    this.numerator = n as number;
+    this.denominator = d as number;
     Object.freeze(this);
   }
 
@@ -94,7 +108,7 @@ export class Rational {
    * ```
    */
   static get ZERO(): Rational {
-    return rationalOf(call(() => native.rational_zero()));
+    return rationalOfData(call(() => native.rational_zero()));
   }
 
   /**
@@ -108,7 +122,7 @@ export class Rational {
    * ```
    */
   static get ONE(): Rational {
-    return rationalOf(call(() => native.rational_one()));
+    return rationalOfData(call(() => native.rational_one()));
   }
 
   /**
@@ -124,7 +138,7 @@ export class Rational {
    * ```
    */
   static integer(n: number): Rational {
-    return rationalOf(call(() => native.rational_integer(n)));
+    return rationalOfData(call(() => native.rational_integer(n)));
   }
 
   /**
@@ -142,7 +156,7 @@ export class Rational {
    * ```
    */
   static fromNumber(x: number): Rational {
-    return rationalOf(call(() => native.rational_from_number(x)));
+    return rationalOfData(call(() => native.rational_from_number(x)));
   }
 
   /**
@@ -162,7 +176,7 @@ export class Rational {
    * ```
    */
   static parse(text: string): Rational {
-    return rationalOf(call(() => native.rational_parse(text)));
+    return rationalOfData(call(() => native.rational_parse(text)));
   }
 
   /**
@@ -207,7 +221,7 @@ export class Rational {
       );
     }
     const { numerator, denominator } = json as { numerator?: unknown; denominator?: unknown };
-    return rationalOf(call(() => native.rational_from_json(numerator, denominator)));
+    return rationalOfData(call(() => native.rational_from_json(numerator, denominator)));
   }
 
   /**
