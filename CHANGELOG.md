@@ -46,4 +46,28 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
   b). Read also with the overbars of print (`x̄, y, z̄ [u, v̄, w]`) and with the time reversal as a
   last entry ±1 (`-x,y,-z,-1`); a moment that is not the image of `[u,v,w]` is refused.
 
+- The npm package `symcrys`, the crate in WebAssembly with an API in TypeScript, for browsers,
+  bundlers and Node: it computes nothing of its own, and every result is the crate's.
+  - Loading: in browsers, bundlers and from a CDN the module initialises itself before its import
+    resolves, and in Node it is read synchronously, for `import` and `require` alike; every
+    function is synchronous. Node 22.12 or later.
+  - Errors: a value the crate refuses is a `SymcrysError`, a `RangeError` whose `kind` is the
+    variant of the crate's error and whose `data` holds its fields, the message the crate's with
+    the operation named as the caller called it; a value of the wrong type is a `TypeError`, one
+    of the wrong shape or dimension a `RangeError`.
+  - Numbers: integers within ±(2⁵³ − 1), any beyond refused as an overflow, never rounded; exact
+    numbers as the immutable class `Rational`.
+  - Lattices and cells: `Lattice` with its metric, reciprocal basis, directions, face normals and
+    angles; the parameters of a cell of space and of the plane; the Bravais lattices, lattice
+    systems and the cells of the Bravais lattices with the changes between them, and their
+    vocabulary as unions of names.
+  - Indices: `Hkl`, `Uvw`, `Hkil`, `Uvtw`, symbolic Miller indices and their forms, and the
+    coordinates of ITA (`Coordinates`).
+  - Changes of coordinates: `CoordinateChange`, exact in `Rational`s, on points, directions,
+    faces and metrics, read from floating point within a tolerance.
+  - Tolerances: `EPSILON` and the bounds of the crate in `tolerances`.
+
+  Each value is immutable and has a JSON form that reads back as the value; every function has
+  an example that runs.
+
 [Unreleased]: https://github.com/manganite/symcrys_rust/commits/main
