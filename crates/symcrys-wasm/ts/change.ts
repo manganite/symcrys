@@ -1,0 +1,409 @@
+// The class `CoordinateChange` (`crates/MAPPING.md`, "Lattices, cells and changes of
+// coordinates"): an exact change of the coordinate system (P, p), an immutable value that holds P
+// and p as plain values (rule Q). Every value is made, read and answered by the crate.
+
+import * as native from '../pkg/symcrys_wasm.js';
+import type { ChangeParts, RationalParts } from '../pkg/symcrys_wasm.js';
+import {
+  exact,
+  exactness,
+  instance,
+  jsonObject,
+  numbers,
+  options as optionsOf,
+  rationalRows,
+  rationals,
+  rows,
+} from './arguments.js';
+import { call } from './errors.js';
+import type { Hkl, Uvw } from './indices.js';
+import { directArgument, reciprocalArgument } from './vectors.js';
+import type { Rational } from './rational.js';
+import { GIVEN, given } from './values.js';
+
+/** The change of the parts the crate gave. */
+function changeOf(parts: ChangeParts): CoordinateChange {
+  return given(CoordinateChange, parts);
+}
+
+/** A vector the crate gave, as `Rational`s where it is exact and numbers otherwise. */
+function vectorOf(
+  kind: string,
+  parts: RationalParts[] | number[],
+): readonly Rational[] | readonly number[] {
+  return kind === 'float' ? numbers(parts as number[]) : rationals(parts as RationalParts[]);
+}
+
+/**
+ * A change of the coordinate system (P, p): the new basis is (a′, b′, c′) = (a, b, c)·P, the
+ * columns of P the new basis vectors in the old basis, and p the new origin in the old
+ * coordinate system (ITA 2016 eq. (1.5.1.4), p. 76, § 1.5.1.3, p. 83). P, its inverse Q and p are
+ * exact, P not singular. Immutable; the dimension is the number of rows of P.
+ *
+ * @see {@link https://docs.rs/symcrys/latest/symcrys/struct.CoordinateChange.html |
+ * CoordinateChange} of the crate.
+ * @example
+ * ```ts
+ * import { CoordinateChange, Rational } from 'symcrys';
+ *
+ * // F → P, ITA 2016 § 1.5.1.2, p. 76: P and Q = P⁻¹.
+ * const [o, h] = [Rational.ZERO, new Rational(1, 2)];
+ * const fToP = CoordinateChange.fromLinear([[o, h, h], [h, o, h], [h, h, o]]);
+ * fToP.inverseLinearPart().map((row) => row.map(String)); // => [['-1', '1', '1'], ['1', '-1', '1'], ['1', '1', '-1']]
+ * ```
+ */
+export class CoordinateChange {
+  readonly #linear: readonly (readonly Rational[])[];
+  readonly #shift: readonly Rational[];
+
+  /**
+   * The change (P, p), exact: P by its rows and p, `Rational`s, of one dimension.
+   *
+   * @throws TypeError where an entry is no `Rational`; a `RangeError` for parts of different or
+   * no dimension 1, 2 or 3; a {@link SymcrysError} of the kind `Singular` where det P = 0,
+   * `Overflow` where an entry of Q = P⁻¹ does not fit.
+   * @example
+   * ```ts
+   * import { CoordinateChange, Rational } from 'symcrys';
+   *
+   * // The origin shift of zircon, ITA 2016 § 1.5.1.1, p. 76.
+   * const [o, i] = [Rational.ZERO, Rational.ONE];
+   * const shift = [o, new Rational(-1, 4), new Rational(1, 8)];
+   * const change = new CoordinateChange([[i, o, o], [o, i, o], [o, o, i]], shift);
+   * change.point([o, o, o]).map(String); // => ['0', '1/4', '-1/8']
+   * ```
+   */
+  constructor(linear: readonly (readonly Rational[])[], shift: readonly Rational[]);
+  constructor(...args: unknown[]) {
+    const operation = 'CoordinateChange';
+    const parts =
+      args[0] === GIVEN
+        ? (args[1] as ChangeParts)
+        : call(() =>
+            native.coordinate_change_new(
+              exact(args[0], 'linear', operation),
+              exact(args[1], 'shift', operation),
+            ),
+          );
+    this.#linear = rationalRows(parts.linear);
+    this.#shift = rationals(parts.shift);
+    Object.freeze(this);
+  }
+
+  /**
+   * The change of basis (P, 0), the origin kept.
+   *
+   * @throws TypeError where an entry is no `Rational`; a `RangeError` for a matrix that is not
+   * square of 1, 2 or 3 rows; a {@link SymcrysError} of the kind `Singular` where det P = 0.
+   * @example
+   * ```ts
+   * import { CoordinateChange, Rational } from 'symcrys';
+   *
+   * // P2₁/c, unique axis b → unique axis c, ITA 2016 § 1.5.3.2.1, p. 89: (h k l) becomes (l h k).
+   * const [o, i] = [Rational.ZERO, Rational.ONE];
+   * const change = CoordinateChange.fromLinear([[o, i, o], [o, o, i], [i, o, o]]);
+   * change.originShift().map(String); // => ['0', '0', '0']
+   * ```
+   */
+  static fromLinear(linear: readonly (readonly Rational[])[]): CoordinateChange {
+    const operation = 'CoordinateChange.fromLinear';
+    return changeOf(
+      call(() => native.coordinate_change_from_linear(exact(linear, 'linear', operation))),
+    );
+  }
+
+  /**
+   * The change (P, p) read from floating point: an entry of P is the fraction it is written to
+   * rounding (within `tolerances.EXACT_FRACTION_EPSILON`, 2/3 as 0.6666666667), else the simplest
+   * fraction within the tolerance, of a denominator of at most tolerance^(−1/3); each component
+   * of p is the fraction it is written to rounding. The tolerance is that of operations, by
+   * default {@link EPSILON}.
+   *
+   * @throws TypeError where an entry is no number or the options no object; a `RangeError` for
+   * parts of different or no dimension 1, 2 or 3; a {@link SymcrysError} of the kind
+   * `InvalidTolerance`, `NotFinite`, `NotRational` for an entry of P without such a fraction,
+   * `NotWrittenFraction` for a component of p without one, `Singular` where det P = 0.
+   * @example
+   * ```ts
+   * import { CoordinateChange } from 'symcrys';
+   *
+   * const change = CoordinateChange.read([[0, 0.5, 0.5], [0.5, 0, 0.5], [0.5, 0.5, 0]], [0, 0, 0]);
+   * change.linearPart()[0]?.map(String); // => ['0', '1/2', '1/2']
+   * CoordinateChange.read([[0.3333333, 0], [0, 1]], [0, 0]).linearPart()[0]?.map(String); // => ['1/3', '0']
+   * ```
+   */
+  static read(
+    linear: readonly (readonly number[])[],
+    shift: readonly number[],
+    options?: { readonly tolerance?: number },
+  ): CoordinateChange {
+    const { tolerance } = optionsOf(options, 'CoordinateChange.read');
+    return changeOf(call(() => native.coordinate_change_read(linear, shift, tolerance)));
+  }
+
+  /**
+   * The identity (I, 0) of the dimension, 1, 2 or 3.
+   *
+   * @throws TypeError where `dimension` is no integer; a `RangeError` for another dimension.
+   * @example
+   * ```ts
+   * import { CoordinateChange } from 'symcrys';
+   *
+   * CoordinateChange.identity(2).linearPart().map((row) => row.map(String)); // => [['1', '0'], ['0', '1']]
+   * ```
+   */
+  static identity(dimension: number): CoordinateChange {
+    return changeOf(call(() => native.coordinate_change_identity(dimension)));
+  }
+
+  /**
+   * Reads the JSON form that {@link CoordinateChange.toJSON} writes, `{ linear, shift }`, the
+   * entries in the JSON form of `Rational`, as the constructor reads its arguments.
+   *
+   * @throws TypeError where `json` is no object or an entry no rational; the errors of the
+   * constructor.
+   * @example
+   * ```ts
+   * import { CoordinateChange } from 'symcrys';
+   *
+   * const json = JSON.stringify(CoordinateChange.identity(1));
+   * CoordinateChange.fromJSON(JSON.parse(json)).equals(CoordinateChange.identity(1)); // => true
+   * ```
+   */
+  static fromJSON(json: unknown): CoordinateChange {
+    const { linear, shift } = jsonObject(
+      json,
+      'CoordinateChange',
+      '{ linear, shift }',
+      'CoordinateChange.fromJSON',
+    );
+    return changeOf(call(() => native.coordinate_change_from_json(linear, shift)));
+  }
+
+  /**
+   * P, the new basis vectors in the old basis as columns.
+   *
+   * @example
+   * ```ts
+   * import { CoordinateChange } from 'symcrys';
+   *
+   * CoordinateChange.identity(1).linearPart().map((row) => row.map(String)); // => [['1']]
+   * ```
+   */
+  linearPart(): readonly (readonly Rational[])[] {
+    return this.#linear;
+  }
+
+  /**
+   * Q = P⁻¹, the old basis vectors in the new basis as columns.
+   *
+   * @example
+   * ```ts
+   * import { CoordinateChange, Rational } from 'symcrys';
+   *
+   * const change = CoordinateChange.fromLinear([[Rational.integer(2)]]);
+   * change.inverseLinearPart().map((row) => row.map(String)); // => [['1/2']]
+   * ```
+   */
+  inverseLinearPart(): readonly (readonly Rational[])[] {
+    return rationalRows(
+      call(() => native.coordinate_change_inverse_linear_part(this.#linear, this.#shift)),
+    );
+  }
+
+  /**
+   * p, the new origin in the old coordinate system.
+   *
+   * @example
+   * ```ts
+   * import { CoordinateChange, Rational } from 'symcrys';
+   *
+   * new CoordinateChange([[Rational.ONE]], [new Rational(1, 4)]).originShift().map(String); // => ['1/4']
+   * ```
+   */
+  originShift(): readonly Rational[] {
+    return this.#shift;
+  }
+
+  /**
+   * The change back, (Q, q) = (P⁻¹, −P⁻¹p) (ITA 2016 § 1.5.1.3, p. 83).
+   *
+   * @throws a {@link SymcrysError} of the kind `Overflow` where a component of q does not fit.
+   * @example
+   * ```ts
+   * import { CoordinateChange, Rational } from 'symcrys';
+   *
+   * // GeTe, ITA 2016 § 1.5.2.5, pp. 86–87: q = (0, 0, 1/4).
+   * const r = (n: number, d = 1) => new Rational(n, d);
+   * const p = [[r(-1, 2), r(0), r(1)], [r(1, 2), r(-1, 2), r(1)], [r(0), r(1, 2), r(1)]];
+   * const change = new CoordinateChange(p, [r(-1, 4), r(-1, 4), r(-1, 4)]);
+   * change.inverse().originShift().map(String); // => ['0', '0', '1/4']
+   * ```
+   */
+  inverse(): CoordinateChange {
+    return changeOf(call(() => native.coordinate_change_inverse(this.#linear, this.#shift)));
+  }
+
+  /**
+   * This change followed by `next`, given in the coordinates this one leads to: (P, p) then
+   * (P′, p′) is (P·P′, p + P·p′).
+   *
+   * @throws TypeError where `next` is no `CoordinateChange`; a `RangeError` for changes of
+   * different dimensions; a {@link SymcrysError} of the kind `Overflow` where an entry does not
+   * fit.
+   * @example
+   * ```ts
+   * import { CoordinateChange, Rational } from 'symcrys';
+   *
+   * // P = P₁P₂, ITA 2016 § 1.5.3.2.1 (B), p. 90.
+   * const r = (n: number) => Rational.integer(n);
+   * const p1 = CoordinateChange.fromLinear([[r(0), r(-1), r(0)], [r(1), r(-1), r(0)], [r(0), r(0), r(1)]]);
+   * const p2 = CoordinateChange.fromLinear([[r(0), r(0), r(1)], [r(1), r(0), r(0)], [r(0), r(1), r(0)]]);
+   * p1.then(p2).linearPart().map((row) => row.map(String)); // => [['-1', '0', '0'], ['-1', '0', '1'], ['0', '1', '0']]
+   * ```
+   */
+  then(next: CoordinateChange): CoordinateChange {
+    const n = instance(next, CoordinateChange, 'next', 'CoordinateChange.then');
+    return changeOf(
+      call(() => native.coordinate_change_then(this.#linear, this.#shift, n.#linear, n.#shift)),
+    );
+  }
+
+  /**
+   * The coordinates x′ = Q(x − p) of a point x (ITA 2016 eq. (1.5.1.7), p. 83): exact for a point
+   * of `Rational`s, in floating point for one of numbers.
+   *
+   * @throws TypeError where `x` is no array of numbers or of `Rational`s; a `RangeError` for a
+   * point of another dimension; a {@link SymcrysError} of the kind `Overflow` where an exact
+   * component does not fit, `NotFinite` or `OutOfRange` in floating point.
+   * @example
+   * ```ts
+   * import { CoordinateChange, Rational } from 'symcrys';
+   *
+   * // F → P, ITA 2016 § 1.5.1.2, p. 83: the centring point (1/2 1/2 0) becomes (0 0 1).
+   * const [o, h] = [Rational.ZERO, new Rational(1, 2)];
+   * const fToP = CoordinateChange.fromLinear([[o, h, h], [h, o, h], [h, h, o]]);
+   * fToP.point([h, h, o]).map(String); // => ['0', '0', '1']
+   * fToP.point([1, 0, 0]); // => [-1, 1, 1]
+   * ```
+   */
+  point(x: readonly Rational[]): readonly Rational[];
+  point(x: readonly number[]): readonly number[];
+  point(x: readonly Rational[] | readonly number[]): readonly Rational[] | readonly number[] {
+    const kind = exactness(x, 'the point', 'CoordinateChange.point');
+    return vectorOf(
+      kind,
+      call(() => native.coordinate_change_point(this.#linear, this.#shift, kind, x)),
+    );
+  }
+
+  /**
+   * The coefficients Q·uvw of a vector of direct space in the new basis: of a lattice direction
+   * or an exact vector, exact, in general fractions; of a vector in floating point, in floating
+   * point. The origin shift does not change them (ITA 2016 eq. (1.5.2.3), p. 83).
+   *
+   * @throws TypeError where `uvw` is no {@link DirectVector}; a `RangeError` for a vector of
+   * another dimension; a {@link SymcrysError} of the kind `Overflow`, `NotFinite` or
+   * `OutOfRange`.
+   * @example
+   * ```ts
+   * import { CoordinateChange, Rational, Uvw } from 'symcrys';
+   *
+   * const [o, h] = [Rational.ZERO, new Rational(1, 2)];
+   * const fToP = CoordinateChange.fromLinear([[o, h, h], [h, o, h], [h, h, o]]);
+   * fToP.direction(new Uvw(1, 0, 0)).map(String); // => ['-1', '1', '1']
+   * ```
+   */
+  direction(uvw: Uvw): readonly Rational[];
+  direction(uvw: readonly Rational[]): readonly Rational[];
+  direction(uvw: readonly number[]): readonly number[];
+  direction(uvw: Uvw | readonly Rational[] | readonly number[]): readonly Rational[] | readonly number[] {
+    const [kind, value] = directArgument(uvw, 'uvw', 'CoordinateChange.direction');
+    return vectorOf(
+      kind,
+      call(() => native.coordinate_change_direction(this.#linear, this.#shift, kind, value)),
+    );
+  }
+
+  /**
+   * The coefficients hkl·P of a vector of reciprocal space in the new basis: of the Miller indices
+   * of a face or an exact vector, exact, in general fractions; of a vector in floating point, in
+   * floating point (ITA 2016 eq. (1.5.2.2), p. 83).
+   *
+   * @throws TypeError where `hkl` is no {@link ReciprocalVector}; a `RangeError` for a vector of
+   * another dimension; a {@link SymcrysError} of the kind `Overflow`, `NotFinite` or
+   * `OutOfRange`.
+   * @example
+   * ```ts
+   * import { CoordinateChange, Hkl, Rational } from 'symcrys';
+   *
+   * // P2₁/c, unique axis b → unique axis c, ITA 2016 § 1.5.3.2.1, p. 89: (h k l) becomes (l h k).
+   * const [o, i] = [Rational.ZERO, Rational.ONE];
+   * const change = CoordinateChange.fromLinear([[o, i, o], [o, o, i], [i, o, o]]);
+   * change.face(new Hkl(1, 2, 3)).map(String); // => ['3', '1', '2']
+   * change.face([1, 2, 3]); // => [3, 1, 2]
+   * ```
+   */
+  face(hkl: Hkl): readonly Rational[];
+  face(hkl: readonly Rational[]): readonly Rational[];
+  face(hkl: readonly number[]): readonly number[];
+  face(hkl: Hkl | readonly Rational[] | readonly number[]): readonly Rational[] | readonly number[] {
+    const [kind, value] = reciprocalArgument(hkl, 'hkl', 'CoordinateChange.face');
+    return vectorOf(
+      kind,
+      call(() => native.coordinate_change_face(this.#linear, this.#shift, kind, value)),
+    );
+  }
+
+  /**
+   * The metric tensor G′ = PᵀGP in the new basis (ITA 2016 eq. (1.5.2.8), p. 84).
+   *
+   * @throws TypeError where an entry of `g` is no number; a `RangeError` for a metric of another
+   * dimension; a {@link SymcrysError} of the kind `NotFinite` or `OutOfRange`.
+   * @example
+   * ```ts
+   * import { CoordinateChange, Rational } from 'symcrys';
+   *
+   * // GeTe, ITA 2016 eq. (1.5.2.21), p. 87: the cubic metric, a_c = 1, on hexagonal axes.
+   * const r = (n: number, d = 1) => new Rational(n, d);
+   * const p = [[r(-1, 2), r(0), r(1)], [r(1, 2), r(-1, 2), r(1)], [r(0), r(1, 2), r(1)]];
+   * const change = CoordinateChange.fromLinear(p);
+   * change.metric([[1, 0, 0], [0, 1, 0], [0, 0, 1]]); // => [[0.5, -0.25, 0], [-0.25, 0.5, 0], [0, 0, 3]]
+   * ```
+   */
+  metric(g: readonly (readonly number[])[]): readonly (readonly number[])[] {
+    return rows(call(() => native.coordinate_change_metric(this.#linear, this.#shift, g)));
+  }
+
+  /**
+   * The JSON form, P and p, which {@link CoordinateChange.fromJSON} reads.
+   *
+   * @example
+   * ```ts
+   * import { CoordinateChange } from 'symcrys';
+   *
+   * JSON.stringify(CoordinateChange.identity(1)); // => '{"linear":[[{"numerator":1,"denominator":1}]],"shift":[{"numerator":0,"denominator":1}]}'
+   * ```
+   */
+  toJSON(): { linear: readonly (readonly Rational[])[]; shift: readonly Rational[] } {
+    return { linear: this.#linear, shift: this.#shift };
+  }
+
+  /**
+   * Whether the two are the same change; changes of different dimensions never are.
+   *
+   * @throws TypeError where `other` is no `CoordinateChange`.
+   * @example
+   * ```ts
+   * import { CoordinateChange, Rational } from 'symcrys';
+   *
+   * CoordinateChange.fromLinear([[Rational.ONE]]).equals(CoordinateChange.identity(1)); // => true
+   * ```
+   */
+  equals(other: CoordinateChange): boolean {
+    const o = instance(other, CoordinateChange, 'other', 'CoordinateChange.equals');
+    return call(() =>
+      native.coordinate_change_equals(this.#linear, this.#shift, o.#linear, o.#shift),
+    );
+  }
+}

@@ -3,7 +3,9 @@
 // synchronous once the import has resolved.
 
 import init from '../pkg/symcrys_wasm.js';
+import { initialise } from './tolerances.js';
 
 await init();
+initialise();
 
 export * from './symcrys.js';

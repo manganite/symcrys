@@ -4,6 +4,7 @@
 
 import * as native from '../pkg/symcrys_wasm.js';
 import { call } from './errors.js';
+import { describe } from './values.js';
 
 /** The instance of the parts the crate gives, frozen, without a further call of the crate. */
 export function rationalOf(parts: { numerator: number; denominator: number }): Rational {
@@ -19,14 +20,6 @@ function argument(value: unknown, name: string, operation: string): Rational {
     throw new TypeError(`${operation}: ${name} must be a Rational, not ${describe(value)}`);
   }
   return value;
-}
-
-/** A value of a caller as a refusal names it: its `typeof`, `null`, or its class. */
-function describe(value: unknown): string {
-  if (value === null) return 'null';
-  if (typeof value !== 'object') return typeof value;
-  const name: unknown = Object.getPrototypeOf(value)?.constructor?.name;
-  return typeof name === 'string' && name !== '' && name !== 'Object' ? `a ${name}` : 'an object';
 }
 
 /**

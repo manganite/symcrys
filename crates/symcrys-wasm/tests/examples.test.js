@@ -2,8 +2,8 @@
 // that runs): each `@example` of the declarations of the package is checked by `tsc` under
 // `strict` as a caller's module and run, and the results it states are checked: a line
 // `expression; // => value` asserts that the expression equals the value (`deepStrictEqual`).
-// Every item the declarations export, and every public member of an exported class or namespace,
-// has an example, and every example states a result.
+// Every item the declarations export, and every public member of an exported class, namespace or
+// constant object, has an example, and every example states a result.
 
 import assert from 'node:assert/strict';
 import { readdir, readFile, rm, writeFile } from 'node:fs/promises';
@@ -84,7 +84,11 @@ test('every exported item and member has an example', () => {
     const name = exported.getName();
     if (!hasExample(symbol)) undocumented.push(name);
     const isClass = isClassSymbol(checker, symbol);
-    if (!isClass && (symbol.flags & (ts.SymbolFlags.NamespaceModule | ts.SymbolFlags.ValueModule)) === 0) continue;
+    // A class, a namespace, or a constant object of functions or constants of a type's name (the
+    // functions of a union of rule E or D, `tolerances`): their members declared in the package.
+    const isNamespace = (symbol.flags & (ts.SymbolFlags.NamespaceModule | ts.SymbolFlags.ValueModule)) !== 0;
+    const isConstant = (symbol.flags & ts.SymbolFlags.Variable) !== 0;
+    if (!isClass && !isNamespace && !isConstant) continue;
     const members = [
       ...checker.getPropertiesOfType(checker.getTypeOfSymbol(symbol)).map((p) => [`${name}.${p.getName()}`, p]),
       ...(isClass

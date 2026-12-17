@@ -1,0 +1,198 @@
+// The class `Coordinates` (`crates/MAPPING.md`, "Site symmetry, orbits and Wyckoff positions"):
+// the coordinates of ITA, an immutable value of its linear part and its constant terms. Every
+// value is made, read, written and compared by the crate.
+
+import * as native from '../pkg/symcrys_wasm.js';
+import type { CoordinatesParts } from '../pkg/symcrys_wasm.js';
+import { exact, fields, instance, jsonObject, rationals, rows } from './arguments.js';
+import { call } from './errors.js';
+import type { Rational } from './rational.js';
+import { GIVEN, given } from './values.js';
+
+/** The coordinates of the parts the crate gave. */
+function coordinatesOf(parts: CoordinatesParts): Coordinates {
+  return given(Coordinates, parts);
+}
+
+/**
+ * The coordinates of ITA in one, two or three dimensions, such as `x,-x,z`, `-x+y,-x,0` or, in the
+ * plane, `x+1/2,-x` and `1/4,1/4`: each coordinate a linear form in the parameters x, y, z with
+ * integer coefficients plus a rational constant term, the point M·(x, y, z) + c, the rows of M
+ * the coefficients and c the constant terms. Immutable; the dimension is the number of
+ * coordinates.
+ *
+ * @see {@link https://docs.rs/symcrys/latest/symcrys/struct.Coordinates.html | Coordinates} of
+ * the crate.
+ * @example
+ * ```ts
+ * import { Coordinates } from 'symcrys';
+ *
+ * const position = Coordinates.parse('x,-x,z');
+ * position.linear; // => [[1, 0, 0], [-1, 0, 0], [0, 0, 1]]
+ * position.toString(); // => 'x,-x,z'
+ * ```
+ */
+export class Coordinates {
+  /**
+   * The coefficients of the parameters, one row per coordinate.
+   *
+   * @example
+   * ```ts
+   * import { Coordinates } from 'symcrys';
+   *
+   * Coordinates.parse('x+1/2,-x').linear; // => [[1, 0], [-1, 0]]
+   * ```
+   */
+  readonly linear: readonly (readonly number[])[];
+
+  /**
+   * The constant terms.
+   *
+   * @example
+   * ```ts
+   * import { Coordinates } from 'symcrys';
+   *
+   * Coordinates.parse('x+1/2,-x').constant.map(String); // => ['1/2', '0']
+   * ```
+   */
+  readonly constant: readonly Rational[];
+
+  /**
+   * The coordinates M·(x, y, z) + c of the object of their fields, the rows of M and the
+   * constant terms c, of one dimension, as their JSON form.
+   *
+   * @throws TypeError where `coordinates` is no object, an entry of `linear` no integer or of
+   * `constant` no `Rational`; a `RangeError` for parts of different or no dimension 1, 2 or 3; a
+   * {@link SymcrysError} of the kind `Overflow` for an entry beyond ±(2⁵³ − 1).
+   * @example
+   * ```ts
+   * import { Coordinates, Rational } from 'symcrys';
+   *
+   * const constant = [new Rational(1, 2), Rational.ZERO];
+   * new Coordinates({ linear: [[1, 0], [-1, 0]], constant }).toString(); // => 'x+1/2,-x'
+   * ```
+   */
+  constructor(coordinates: {
+    readonly linear: readonly (readonly number[])[];
+    readonly constant: readonly Rational[];
+  });
+  constructor(...args: unknown[]) {
+    let parts: CoordinatesParts;
+    if (args[0] === GIVEN) {
+      parts = args[1] as CoordinatesParts;
+    } else {
+      const operation = 'Coordinates';
+      const { linear, constant } = fields<{ linear: unknown; constant: unknown }>(
+        args[0],
+        'the coordinates',
+        operation,
+      );
+      parts = call(() => native.coordinates_new(linear, exact(constant, 'constant', operation)));
+    }
+    this.linear = rows(parts.linear);
+    this.constant = rationals(parts.constant);
+    Object.freeze(this);
+  }
+
+  /**
+   * The coordinates M·(x, y, z) without constant terms.
+   *
+   * @throws TypeError where an entry is no integer; a `RangeError` for a matrix that is not
+   * square of 1, 2 or 3 rows.
+   * @example
+   * ```ts
+   * import { Coordinates } from 'symcrys';
+   *
+   * Coordinates.fromLinear([[1, 0, 0], [1, 0, 0], [0, 0, 0]]).toString(); // => 'x,x,0'
+   * ```
+   */
+  static fromLinear(linear: readonly (readonly number[])[]): Coordinates {
+    return coordinatesOf(call(() => native.coordinates_from_linear(linear)));
+  }
+
+  /**
+   * The coordinates a text writes, as ITA writes them: `x,-x,z`, `-x+y,-x,0`, `x+1/2,-x`,
+   * `1/4,y`; the dimension is the number of coordinates, separated by commas.
+   *
+   * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for a
+   * text of another form.
+   * @example
+   * ```ts
+   * import { Coordinates } from 'symcrys';
+   *
+   * Coordinates.parse('-x+y, -x, 0').toString(); // => '-x+y,-x,0'
+   * ```
+   */
+  static parse(text: string): Coordinates {
+    return coordinatesOf(call(() => native.coordinates_parse(text)));
+  }
+
+  /**
+   * Reads the JSON form that {@link Coordinates.toJSON} writes, `{ linear, constant }`, the
+   * constant terms in the JSON form of `Rational`, as the constructor reads its fields.
+   *
+   * @throws TypeError where `json` is no object or an entry of no type it is to have; the errors
+   * of the constructor.
+   * @example
+   * ```ts
+   * import { Coordinates } from 'symcrys';
+   *
+   * const json = JSON.stringify(Coordinates.parse('1/4,y'));
+   * Coordinates.fromJSON(JSON.parse(json)).toString(); // => '1/4,y'
+   * ```
+   */
+  static fromJSON(json: unknown): Coordinates {
+    const { linear, constant } = jsonObject(
+      json,
+      'Coordinates',
+      '{ linear, constant }',
+      'Coordinates.fromJSON',
+    );
+    return coordinatesOf(call(() => native.coordinates_from_json(linear, constant)));
+  }
+
+  /**
+   * The JSON form, the linear part and the constant terms, which {@link Coordinates.fromJSON}
+   * reads.
+   *
+   * @example
+   * ```ts
+   * import { Coordinates } from 'symcrys';
+   *
+   * JSON.stringify(Coordinates.parse('x+1/2')); // => '{"linear":[[1]],"constant":[{"numerator":1,"denominator":2}]}'
+   * ```
+   */
+  toJSON(): { linear: readonly (readonly number[])[]; constant: readonly Rational[] } {
+    return { linear: this.linear, constant: this.constant };
+  }
+
+  /**
+   * The text form, as ITA writes the coordinates, which {@link Coordinates.parse} reads.
+   *
+   * @example
+   * ```ts
+   * import { Coordinates } from 'symcrys';
+   *
+   * Coordinates.fromLinear([[0, 0, 0], [0, 1, 0], [0, 0, 0]]).toString(); // => '0,y,0'
+   * ```
+   */
+  toString(): string {
+    return call(() => native.coordinates_to_string(this.linear, this.constant));
+  }
+
+  /**
+   * Whether the two are the same coordinates; coordinates of different dimensions never are.
+   *
+   * @throws TypeError where `other` is no `Coordinates`.
+   * @example
+   * ```ts
+   * import { Coordinates } from 'symcrys';
+   *
+   * Coordinates.parse('x, -x, z').equals(Coordinates.parse('x,-x,z')); // => true
+   * ```
+   */
+  equals(other: Coordinates): boolean {
+    const o = instance(other, Coordinates, 'other', 'Coordinates.equals');
+    return call(() => native.coordinates_equals(this.linear, this.constant, o.linear, o.constant));
+  }
+}
