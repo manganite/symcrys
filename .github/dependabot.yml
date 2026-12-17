@@ -27,6 +27,10 @@ updates:
       # The types of the oldest Node the package supports (`engines` of package.json).
       - dependency-name: '@types/node'
         update-types: ['version-update:semver-major']
+      # TypeScript 7 has no JavaScript API of its compiler yet, which the coverage and examples
+      # tests and TypeDoc read the declarations with.
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
   - package-ecosystem: pip
     directory: /crates/symcrys-py
     schedule:
