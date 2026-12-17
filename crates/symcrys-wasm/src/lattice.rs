@@ -4,15 +4,16 @@
 //! and which the crate reads again as a lattice; the parameters of a cell are their numbers.
 
 use serde::Serialize;
-use symcrys::Lattice;
 use symcrys::crystal_classes::{CellAngles, CellParameters};
 use symcrys::plane_point_groups::PlaneCellParameters;
+use symcrys::{Lattice, Magnetic, Metric, NonMagnetic, PointOp, TimeReversal, Tolerance};
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
 
 use crate::arrays::{by_dimension, dimension, numbers, rows, square};
-use crate::boundary::{Refusal, number, to_js};
+use crate::boundary::{Refusal, count_result, number, to_js, tolerance};
 use crate::conversion::js_number;
+use crate::operations::{Given, Reversal, given_list};
 use crate::vectors::{Coefficients, direct, reciprocal};
 
 #[wasm_bindgen(typescript_custom_section)]
@@ -744,5 +745,87 @@ pub fn lattice_equals(
         "the basis",
         OPERATION,
         equals(rows, other, OPERATION)
+    )?)
+}
+
+/// The indices of the operations of a list of one kind in the Bravais group of the lattice.
+fn bravais_indices<const N: usize, T: TimeReversal>(
+    lattice: &Lattice<N>,
+    operations: &[PointOp<N, T>],
+    tolerance: Option<f64>,
+) -> symcrys::Result<Vec<usize>> {
+    match tolerance {
+        None => lattice.operations_in_bravais_group(operations),
+        Some(t) => Tolerance::<Metric>::try_from(t)
+            .and_then(|t| lattice.operations_in_bravais_group_with(operations, t)),
+    }
+}
+
+/// The point operations of a list, of the type `PointOp<N, T>`.
+fn point_operations<const N: usize, T: Reversal>(
+    operations: Vec<Given>,
+    operation: &'static str,
+) -> Result<Vec<PointOp<N, T>>, Refusal> {
+    operations
+        .into_iter()
+        .enumerate()
+        .map(|(i, op)| op.typed::<N, T, ()>(&format!("operation {i}"), operation))
+        .collect()
+}
+
+/// `operationsInBravaisGroup(operations, { tolerance })`.
+fn in_bravais_group<const N: usize>(
+    rows: Vec<Vec<f64>>,
+    operations: Vec<Given>,
+    tolerance: Option<f64>,
+    operation: &'static str,
+) -> Result<JsValue, Refusal> {
+    let lattice = lattice::<N>(rows, "the basis", operation)?;
+    let magnetic = operations.first().is_some_and(|op| op.kind().0);
+    if operations.iter().any(|op| op.kind() != (magnetic, false)) {
+        return Err(Refusal::Type(format!(
+            "{operation}: the operations are point operations, all without or all with time \
+             reversal"
+        )));
+    }
+    let indices = if magnetic {
+        let ops = point_operations::<N, Magnetic>(operations, operation)?;
+        bravais_indices(&lattice, &ops, tolerance)
+    } else {
+        let ops = point_operations::<N, NonMagnetic>(operations, operation)?;
+        bravais_indices(&lattice, &ops, tolerance)
+    }
+    .map_err(Refusal::of(operation))?;
+    let indices = indices
+        .into_iter()
+        .map(|i| count_result(i, operation))
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(to_js(&indices))
+}
+
+/// `operationsInBravaisGroup(operations, { tolerance })`: the 0-based indices of the point
+/// operations of a list in the Bravais group of the lattice, within the tolerance, or the
+/// crate's default where none is given.
+///
+/// # Errors
+///
+/// The refusals of the boundary; a `TypeError` for a list of affine operations or of both kinds
+/// of time reversal; a `RangeError` for an operation of another dimension; the refusals of
+/// [`Lattice::operations_in_bravais_group_with`].
+#[wasm_bindgen(unchecked_return_type = "number[]")]
+pub fn lattice_operations_in_bravais_group(
+    #[wasm_bindgen(unchecked_param_type = "unknown")] basis: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "unknown")] operations: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "unknown")] options_tolerance: &JsValue,
+) -> Result<JsValue, JsValue> {
+    const OPERATION: &str = "Lattice.operationsInBravaisGroup";
+    let rows = basis_rows(basis, "the basis", OPERATION)?;
+    let operations = given_list(operations, "the operations", OPERATION)?;
+    let tolerance = tolerance(options_tolerance, OPERATION)?;
+    Ok(by_dimension!(
+        rows.len(),
+        "the basis",
+        OPERATION,
+        in_bravais_group(rows, operations, tolerance, OPERATION)
     )?)
 }

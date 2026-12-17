@@ -153,6 +153,13 @@ pub(crate) fn integer_result(n: i64, operation: &'static str) -> Result<f64, Ref
     exact(n).map_err(|_| Refusal::result_overflow(operation))
 }
 
+/// A count or an index of a result of `operation` as a `number` (rule N).
+pub(crate) fn count_result(n: usize, operation: &'static str) -> Result<f64, Refusal> {
+    i64::try_from(n)
+        .map_err(|_| Refusal::result_overflow(operation))
+        .and_then(|n| integer_result(n, operation))
+}
+
 /// A number the caller passes as the argument `name` of `operation`.
 pub(crate) fn number(value: &JsValue, name: &str, operation: &str) -> Result<f64, Refusal> {
     value.as_f64().ok_or_else(|| {

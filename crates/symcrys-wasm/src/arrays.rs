@@ -15,7 +15,7 @@ const DIMENSIONS: &str = "the crate computes in 1, 2 and 3 dimensions";
 
 /// A value of JavaScript as it is, an entry of an array.
 #[derive(Deserialize)]
-struct Item(#[serde(with = "serde_wasm_bindgen::preserve")] JsValue);
+pub(crate) struct Item(#[serde(with = "serde_wasm_bindgen::preserve")] pub(crate) JsValue);
 
 /// The entries of the array that the caller passes as `name`: a `TypeError` where it is no array.
 pub(crate) fn entries(

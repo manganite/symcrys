@@ -8,6 +8,8 @@ import * as native from '../pkg/symcrys_wasm.js';
 import { rationalRows, rows } from './arguments.js';
 import { CoordinateChange } from './change.js';
 import { call } from './errors.js';
+import type { CrystalClass } from './keys.js';
+import { crystalClassOf } from './keys.js';
 import * as members from './members.js';
 import type { Rational } from './rational.js';
 import { frozen, given } from './values.js';
@@ -441,6 +443,21 @@ interface LatticeSystemFunctions {
    * ```
    */
   compare(a: LatticeSystem, b: LatticeSystem): -1 | 0 | 1;
+  /**
+   * The holohedry, the point symmetry of the lattices of the system (ITA 2016 § 1.3.4.4.2 and
+   * Table 1.3.4.1, p. 39): of the classes that belong to the system, the one of the highest
+   * order.
+   *
+   * @throws TypeError where `x` is no `LatticeSystem`.
+   * @example
+   * ```ts
+   * import { LatticeSystem } from 'symcrys';
+   *
+   * LatticeSystem.holohedry('Rhombohedral').toString(); // => '-3m'
+   * LatticeSystem.ALL.map((s) => String(LatticeSystem.holohedry(s))); // => ['-1', '2/m', 'mmm', '4/mmm', '6/mmm', '-3m', 'm-3m']
+   * ```
+   */
+  holohedry(x: LatticeSystem): CrystalClass;
 }
 
 /** The functions of {@link LatticeSystem}, each the crate's. */
@@ -449,6 +466,7 @@ export const LatticeSystem: LatticeSystemFunctions = Object.freeze({
   bravaisLattices: (x: LatticeSystem) =>
     Object.freeze(call(() => native.lattice_system_bravais_lattices(x)) as BravaisLattice[]),
   compare: (a: LatticeSystem, b: LatticeSystem) => call(() => native.lattice_system_compare(a, b)),
+  holohedry: (x: LatticeSystem) => crystalClassOf(call(() => native.lattice_system_holohedry(x))),
 });
 
 /**

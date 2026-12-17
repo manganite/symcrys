@@ -1,0 +1,202 @@
+// The settings of the point groups (`crates/MAPPING.md`, "Keys and settings"): the four functions
+// of the settings of a key, `Setting` with its symbols, operations, generators, cell
+// restrictions, lattice basis, axes and unique axis, with the values that the crate's tests anchor
+// in print (ITA 2016 Tables 2.1.1.1, 3.2.3.1 and 3.2.3.2; ITA 2006 Part 7), its text form, which
+// reads back as the same setting, its JSON form, and the refusals of the boundary and of the crate.
+
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { CrystalClass, LinePointGroup, PlanePointGroup, Setting, SymcrysError } from 'symcrys';
+
+/** Asserts that `f` throws a `SymcrysError` of the kind, with the data given. */
+function throwsKind(f, kind, data) {
+  assert.throws(f, (e) => {
+    assert.ok(e instanceof SymcrysError, String(e));
+    assert.equal(e.kind, kind, e.message);
+    if (data !== undefined) assert.deepEqual({ ...e.data }, data);
+    return true;
+  });
+}
+
+/** Asserts that `f` throws an error of the language of the class, with the message given. */
+function throwsError(f, type, message) {
+  assert.throws(f, (e) => {
+    assert.equal(e.constructor, type, String(e));
+    if (message !== undefined) assert.equal(e.message, message);
+    return true;
+  });
+}
+
+// ITA 2016 Table 3.2.3.2 (pp. 745–769): the general positions of some entries, in printed order,
+// by the symbol of the setting; the trigonal entries of rhombohedral axes on pp. 753 and 759.
+const GENERAL_POSITIONS = [
+  ['2', 1, 'x,y,z -x,y,-z'],
+  ['2', 2, 'x,y,z -x,-y,z'],
+  ['4/mmm', 1, 'x,y,z -x,-y,z -y,x,z y,-x,z -x,y,-z x,-y,-z y,x,-z -y,-x,-z -x,-y,-z x,y,-z y,-x,-z -y,x,-z x,-y,z -x,y,z -y,-x,z y,x,z'],
+  ['-42m', 1, 'x,y,z -x,-y,z y,-x,-z -y,x,-z -x,y,-z x,-y,-z -y,-x,z y,x,z'],
+  ['-42m', 2, 'x,y,z -x,-y,z y,-x,-z -y,x,-z x,-y,z -x,y,z y,x,-z -y,-x,-z'],
+  ['3', 1, 'x,y,z -y,x-y,z -x+y,-x,z'],
+  ['3', 2, 'x,y,z z,x,y y,z,x'],
+  ['-3m', 3, 'x,y,z z,x,y y,z,x -z,-y,-x -y,-x,-z -x,-z,-y -x,-y,-z -z,-x,-y -y,-z,-x z,y,x y,x,z x,z,y'],
+];
+
+test('the operations of a setting are the general position ITA prints', () => {
+  for (const [symbol, index, printed] of GENERAL_POSITIONS) {
+    const setting = CrystalClass.of(symbol).setting(index);
+    assert.deepEqual(setting.operations().map(String), printed.split(' '), `${setting}`);
+  }
+  assert.equal(CrystalClass.of('m-3m').defaultSetting().operations().length, 48);
+  // ITA 2016 Table 3.2.3.1 (pp. 743–744): the plane point groups 4mm, 3m1 and 31m.
+  const plane = [
+    ['4mm', 1, 'x,y -x,-y -y,x y,-x -x,y x,-y y,x -y,-x'],
+    ['3m', 1, 'x,y -y,x-y -x+y,-x -y,-x -x+y,y x,x-y'],
+    ['3m', 2, 'x,y -y,x-y -x+y,-x y,x x-y,-y -x,-x+y'],
+  ];
+  for (const [symbol, index, printed] of plane) {
+    assert.deepEqual(PlanePointGroup.of(symbol).setting(index).operations().map(String), printed.split(' '));
+  }
+  // Litvin, Magnetic Space Groups (2007), Table 3-1D: the point group m of the line pm.
+  assert.deepEqual(LinePointGroup.of('m').defaultSetting().operations().map(String), ['x', '-x']);
+});
+
+test('the generators of a crystal class are those ITA selects', () => {
+  // ITA 2006 Part 7: the generators selected of P4mm (p. 383), (2); (3); (5), of P4/mmm (p. 431),
+  // (2); (3); (5); (9), and of Pm-3m (p. 673), (2); (3); (5); (13); (25), the operations of the
+  // general position of those numbers.
+  const cases = [
+    ['4mm', [2, 3, 5]],
+    ['4/mmm', [2, 3, 5, 9]],
+    ['m-3m', [2, 3, 5, 13, 25]],
+  ];
+  for (const [symbol, numbers] of cases) {
+    const setting = CrystalClass.of(symbol).defaultSetting();
+    const operations = setting.operations().map(String);
+    assert.deepEqual(setting.generators().map(String), numbers.map((n) => operations[n - 1]));
+  }
+});
+
+test('the settings and their symbols are those of the headlines of ITA', () => {
+  // ITA 2016 Table 3.2.3.2: 32 with hexagonal axes in the orientations 321 and 312, and with
+  // rhombohedral axes; -42m and -4m2; the monoclinic groups with unique axis b and c.
+  assert.deepEqual(CrystalClass.of('32').settings().map((s) => s.symbol()), ['321', '312', '32']);
+  assert.deepEqual(CrystalClass.of('32').settings().map((s) => s.axes()), ['Hexagonal', 'Hexagonal', 'Rhombohedral']);
+  assert.deepEqual(CrystalClass.of('-42m').settings().slice(0, 2).map((s) => s.symbol()), ['-42m', '-4m2']);
+  const two = CrystalClass.of('2/m');
+  assert.deepEqual(two.settings().slice(0, 2).map((s) => s.uniqueAxis()), ['B', 'C']);
+  assert.equal(two.defaultSetting().axes(), undefined);
+  assert.equal(CrystalClass.of('mmm').defaultSetting().uniqueAxis(), undefined);
+  // The full symbols printed below the short ones.
+  const full = [['4/mmm', '4/m 2/m 2/m'], ['m-3m', '4/m -3 2/m'], ['-3m', '-3 2/m 1'], ['mmm', '2/m 2/m 2/m']];
+  for (const [symbol, printed] of full) {
+    assert.equal(CrystalClass.of(symbol).defaultSetting().fullSymbol(), printed);
+  }
+  assert.equal(CrystalClass.of('-3m').setting(3).fullSymbol(), '-3 2/m');
+  assert.deepEqual(PlanePointGroup.of('3m').settings().map((s) => s.symbol()), ['3m1', '31m']);
+});
+
+test('the text of every setting reads back as the same setting', () => {
+  for (const type of [CrystalClass, PlanePointGroup, LinePointGroup]) {
+    for (const key of type.ALL) {
+      for (const [i, setting] of key.settings().entries()) {
+        assert.equal(setting.key(), key);
+        assert.equal(setting.index(), i + 1);
+        assert.equal(setting.isDefault(), i === 0);
+        assert.ok(Object.isFrozen(setting));
+        const text = String(setting);
+        assert.ok(Setting.parse(type, text).equals(setting), text);
+        assert.ok(Setting.fromJSON(type, JSON.parse(JSON.stringify(setting))).equals(setting), text);
+        assert.ok(key.setting(i + 1).equals(setting));
+      }
+      assert.ok(key.defaultSetting().equals(key.setting(1)));
+      assert.ok(key.settingWith().equals(key.defaultSetting()));
+    }
+  }
+});
+
+test('a query selects a setting by its symbol and the choices of the family', () => {
+  const m = CrystalClass.of('m');
+  assert.equal(m.settingWith({ uniqueAxis: 'C' }).fullSymbol(), '1 1 m');
+  assert.equal(m.settingWith({ symbol: 'm11' }).index(), 3);
+  const trigonal = CrystalClass.of('-3m');
+  assert.equal(trigonal.settingWith({ axes: 'Rhombohedral' }).index(), 3);
+  assert.equal(trigonal.settingWith({ symbol: '-31m' }).index(), 2);
+  assert.equal(trigonal.settingWith({ symbol: '-3m', axes: 'Hexagonal' }).index(), 1);
+  assert.equal(PlanePointGroup.of('3m').settingWith({ symbol: '31m' }).index(), 2);
+  assert.equal(LinePointGroup.of('m').settingWith({ symbol: 'm' }).index(), 1);
+  // A choice that does not apply to the group is refused with the crate's reason.
+  throwsKind(() => CrystalClass.of('m-3m').settingWith({ axes: 'Hexagonal' }), 'InvalidInput');
+  throwsKind(() => CrystalClass.of('mmm').settingWith({ uniqueAxis: 'A' }), 'InvalidInput');
+  throwsKind(() => CrystalClass.of('mm2').settingWith({ symbol: '4mm' }), 'Parse');
+  // A criterion the family does not know, or of the wrong type, is refused by the boundary.
+  throwsError(
+    () => PlanePointGroup.of('m').settingWith({ axes: 'Hexagonal' }),
+    TypeError,
+    'PlanePointGroup.settingWith: the query has no criterion axes: the criteria of the family are symbol',
+  );
+  throwsError(() => CrystalClass.of('m').settingWith({ uniqueAxis: 'D' }), TypeError);
+  throwsError(() => CrystalClass.of('m').settingWith({ symbol: 2 }), TypeError);
+  throwsError(() => CrystalClass.of('m').settingWith('m11'), TypeError, 'CrystalClass.settingWith: the query must be an object, not string');
+});
+
+test('an index of no setting is refused', () => {
+  const m = CrystalClass.of('m');
+  throwsKind(() => m.setting(4), 'UnknownSetting', { index: 4, count: 3 });
+  throwsKind(() => m.setting(0), 'UnknownSetting', { index: 0, count: 3 });
+  throwsError(() => m.setting(-1), RangeError);
+  throwsError(() => m.setting(1.5), TypeError, 'CrystalClass.setting: the index must be an integer, not 1.5');
+  throwsError(() => m.setting('1'), TypeError);
+  throwsKind(() => m.setting(2 ** 53), 'Overflow');
+});
+
+test('a text of no setting is refused by the crate', () => {
+  throwsKind(() => Setting.parse(CrystalClass, '4/m 2/m 2/m 2/m'), 'Parse');
+  throwsKind(() => Setting.parse(PlanePointGroup, '4/mmm'), 'Parse');
+  throwsError(() => Setting.parse(Setting, 'm'), TypeError, 'Setting.parse: the class of keys must be a class of keys, such as CrystalClass, not function');
+  throwsError(() => Setting.parse(CrystalClass, 3), TypeError);
+  throwsError(() => Setting.fromJSON(CrystalClass, { text: 'm' }), TypeError);
+  throwsError(() => Reflect.construct(Setting, [CrystalClass.of('m'), 1]), TypeError);
+});
+
+test('settings compare by key and index; those of other families never are equal', () => {
+  const a = CrystalClass.of('m').defaultSetting();
+  assert.ok(a.equals(CrystalClass.of('m').setting(1)));
+  assert.equal(a.equals(CrystalClass.of('m').setting(2)), false);
+  assert.equal(a.equals(PlanePointGroup.of('m').defaultSetting()), false);
+  throwsError(() => a.equals('1 m 1'), TypeError, 'Setting.equals: other must be a Setting, not string');
+});
+
+test('the cell restrictions are those of ITA', () => {
+  // ITA 2016 Table 2.1.1.1 (p. 143).
+  assert.deepEqual(CrystalClass.of('4/mmm').defaultSetting().cellRestrictions(), {
+    parameters: ['A', 'C'],
+    equal: [['A', 'B']],
+    fixedAngles: [['Alpha', 90], ['Beta', 90], ['Gamma', 90]],
+    nonAcute: [],
+  });
+  assert.deepEqual(CrystalClass.of('-3m').setting(3).cellRestrictions(), {
+    parameters: ['A', 'Alpha'],
+    equal: [['A', 'B', 'C'], ['Alpha', 'Beta', 'Gamma']],
+    fixedAngles: [],
+    nonAcute: [],
+  });
+  const monoclinic = CrystalClass.of('2').setting(2).cellRestrictions();
+  assert.deepEqual(monoclinic.parameters, ['A', 'B', 'C', 'Gamma']);
+  assert.deepEqual(monoclinic.nonAcute, ['Gamma']);
+  assert.deepEqual(PlanePointGroup.of('6mm').defaultSetting().cellRestrictions().fixedAngles, [['Gamma', 120]]);
+  assert.ok(Object.isFrozen(monoclinic.parameters));
+});
+
+test('the lattice basis is that of the Cartesian frame of the crate', () => {
+  // docs/conventions.md, "Cartesian frame": the identity, but the hexagonal basis of edges 1.
+  assert.deepEqual(CrystalClass.of('mmm').defaultSetting().latticeBasis(), [[1, 0, 0], [0, 1, 0], [0, 0, 1]]);
+  const hexagonal = CrystalClass.of('6/mmm').defaultSetting().latticeBasis();
+  assert.deepEqual(hexagonal[0], [1, -0.5, 0]);
+  assert.equal(hexagonal[1]?.[1], Math.sqrt(3) / 2);
+  assert.deepEqual(LinePointGroup.of('m').defaultSetting().latticeBasis(), [[1]]);
+});
+
+test('a method of some families only is refused for another', () => {
+  const plane = PlanePointGroup.of('m').defaultSetting();
+  throwsError(() => plane.axes(), TypeError, 'Setting.axes: asked of a setting of a CrystalClass, not of a PlanePointGroup');
+  throwsError(() => LinePointGroup.of('m').defaultSetting().uniqueAxis(), TypeError);
+});

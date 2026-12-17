@@ -715,9 +715,22 @@ pub fn index_form_value(
 /// The text and the dimension of symbolic Miller indices as JavaScript reads them
 /// (`SymbolicParts`).
 #[derive(Serialize)]
-struct SymbolicParts {
+pub(crate) struct SymbolicParts {
     text: String,
     dimension: f64,
+}
+
+impl SymbolicParts {
+    /// The text and the dimension of `indices`.
+    pub(crate) fn of<const N: usize>(indices: &SymbolicIndices<N>) -> Self {
+        // N is 1, 2 or 3.
+        #[allow(clippy::cast_precision_loss)]
+        let dimension = N as f64;
+        Self {
+            text: indices.to_string(),
+            dimension,
+        }
+    }
 }
 
 /// The symbolic indices of the text in the dimension `N`.
@@ -731,13 +744,7 @@ fn symbolic<const N: usize>(
 /// `SymbolicIndices.parse(text, dimension)` and `fromJSON`.
 fn symbolic_made<const N: usize>(text: &str, operation: &'static str) -> Result<JsValue, Refusal> {
     let indices = symbolic::<N>(text, operation)?;
-    // N is 1, 2 or 3.
-    #[allow(clippy::cast_precision_loss)]
-    let dimension = N as f64;
-    Ok(to_js(&SymbolicParts {
-        text: indices.to_string(),
-        dimension,
-    }))
+    Ok(to_js(&SymbolicParts::of(&indices)))
 }
 
 /// The text and the dimension of symbolic indices that a caller or an instance passes.
