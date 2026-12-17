@@ -189,11 +189,12 @@ to them.
   "Keys"): the script reads `members.txt`, which the crate's test writes from `ALL` and `Display`
   and holds equal to the crate, and comes with the first key or enumeration a binding binds (in
   TypeScript `crates/symcrys-wasm/scripts/members.mjs`, which the build runs to write the frozen
-  arrays of the names of the members, `ts/members.ts`, that the unions and `ALL` are made of); the
-  coverage test holds the members of every bound key and enumeration to the same file. A member
-  whose name begins with `_` (`_4Mm`) is one that Python reads as private and `stubtest` skips:
-  its name in Python is that of the variant until the plan of the bindings decides a scheme of
-  Python's own, before the Python package binds the keys.
+  arrays of the names and of the values of the members, `ts/members.ts`, that the unions, the
+  singletons of the keys and `ALL` are made of); the coverage test holds the members of every
+  bound key and enumeration to the same file. A member whose name begins with `_` (`_4Mm`) is one
+  that Python reads as private and `stubtest` skips: its name in Python is that of the variant
+  until the plan of the bindings decides a scheme of Python's own, before the Python package binds
+  the keys.
 - **Rule E, enumerations.** An enum without data that is no key is an `enum.Enum` in Python,
   members named as the variants, defined in the order of its `ALL` where it has one; the value of
   a member is the text of `Display` where the type has one, else the name of the variant. In
@@ -1118,7 +1119,14 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
    is `None` or an array: `SymOp(linear, translation=None, *, time_reversal=None)`,
    `SymOp.identity(dimension, *, translation=False, time_reversal=None)`,
    `CartesianOp(matrix, *, time_reversal=None)`. A `CartesianGroup` of operations with a
-   time-reversal part is magnetic; a list that mixes the two kinds is a `TypeError`.
+   time-reversal part is magnetic; a list that mixes the two kinds is a `TypeError`. The
+   identity of a magnetic group does not reverse time: `SymOp.identity` takes the time reversal
+   `false` (Python `False`), and refuses `true` with a `RangeError` (`ValueError`), which no
+   identity has. `SymOp.parse` reads the operation in the first of the dimensions 1, 2 and 3,
+   without and with time reversal, in which the crate reads the text (no text is read in two);
+   a text read in none is refused with the crate's error of reading it in the dimension of its
+   coordinates. Two operations of different dimensions or kinds are never equal; their product
+   is a `TypeError` for different kinds and a `RangeError` for different dimensions.
 5. **`MagneticPointGroup`.** 122 members named by the rule of `GUIDE.md` §5 applied to the short
    symbol of each group (`_32` for `32`, `_321P` for the grey `321'`, `_32P` for `32'`, as the
    variant of `BlackWhitePointGroup`), defined in the order of `ALL`. The variants are the
@@ -1246,3 +1254,30 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
     binding's text. A value that the crate makes from its text only, without a constructor of its
     parts (`SymbolicIndices`), has no public constructor; its JSON form is the text that the crate
     writes and what reading it needs besides (`{ text, dimension }`), read back by the crate.
+22. **Results the crate makes only itself** (TypeScript). A result of the crate without a
+    constructor of its parts (`SymmetryPosition`, `DirectionElements`, `SiteSymmetry`,
+    `OrbitEntry`, `Identified`, `CrystalForm`) holds the data the crate gave it. Its `equals`
+    compares them field by field, each as its own type compares (a number, a string, a boolean or
+    a key by `===`, a value of the package by its `equals`, which asks the crate): the crate's
+    equality of the fields, derived in the crate; a value of another class or dimension is never
+    equal. Its `fromJSON` checks the shape and the types of the fields and makes the value of
+    them, a field that is a value of the package read by its own `fromJSON`; a field whose class
+    the JSON form cannot tell is written with the name of its class beside it (`siteType` of a
+    `SiteSymmetry`, `imageType` of an `OrbitEntry`: `'Uvw'` or `'Hkl'`), and a value of a key of a
+    family (`Identified`) is read in the family its caller names, as a `Setting` is
+    (`Identified.fromJSON(K, json)`). The JSON form of an `OperationDescription`, which the
+    crate's struct makes of its fields in a dimension that the identity and the inversion do not
+    show, holds the fields and the dimension. A method of space only (`DirectionElements.rotation`)
+    is refused for another dimension by the layer, which knows the dimension of the data it
+    holds (decision 17).
+23. **Keys and settings at the boundary** (TypeScript). A key holds its symbol as the crate writes
+    it, its singleton made from `crates/members.txt` (rule K); the native module reads the symbol
+    back as the key whose `Display` it is, exactly, and `of(symbol)` and `fromJSON(json)` are the
+    crate's `FromStr`. A setting holds its key and its 1-based index, which it passes with each
+    question; the native module asks the key for `setting(index)`, and `equals` compares the key
+    by `===` and the index, the crate's equality of a setting. The family of a key is told by
+    its class, so that a method that some families lack is refused with a `TypeError` before the
+    native module is called (decision 3). The query of `settingWith` is an object of the criteria
+    of the family, each optional and `undefined` as none; a criterion the family does not know is
+    a `TypeError`, as the types of the declarations forbid it. The unions `CatalogueKey` and
+    `PointGroupKey` hold the key types the package binds, and grow with them.
