@@ -3,11 +3,11 @@
 //! site symmetry and orbits of Cartesian directions.
 
 use super::LinePointGroup;
-use crate::cartesian::{Basis, CartesianFamily, CartesianGroup, orthonormal};
+use crate::cartesian::{Basis, CartesianFamily, CartesianSetting, orthonormal};
 use crate::catalogue::{Cache, Setting};
 use crate::op::NonMagnetic;
 
-static GROUPS: Cache<LinePointGroup, Box<[CartesianGroup<1, NonMagnetic>]>> = Cache::new();
+static GROUPS: Cache<LinePointGroup, Box<[CartesianSetting<1, NonMagnetic>]>> = Cache::new();
 
 impl CartesianFamily<1, NonMagnetic> for LinePointGroup {
     /// The orthonormal basis.
@@ -15,7 +15,7 @@ impl CartesianFamily<1, NonMagnetic> for LinePointGroup {
         orthonormal()
     }
 
-    fn cartesian_groups() -> &'static Cache<Self, Box<[CartesianGroup<1, NonMagnetic>]>> {
+    fn cartesian_groups() -> &'static Cache<Self, Box<[CartesianSetting<1, NonMagnetic>]>> {
         &GROUPS
     }
 }

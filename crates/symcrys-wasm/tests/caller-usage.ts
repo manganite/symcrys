@@ -120,14 +120,18 @@ group.siteSymmetry(new Uvw(1, 0));
 // @ts-expect-error: the identification is made by the crate.
 new CartesianIdentified();
 
-/** The Cartesian operations and group of a setting of a point group. */
+/** The Cartesian operations, generators and group of a setting of a point group. */
 const cubic = CrystalClass.of('m-3m').defaultSetting();
 export const cubicOps: CartesianOp[] = cubic.cartesianOperations();
+export const cubicGenerators = cubic.cartesianGenerators();
+export const cubicGeneratorsType: Equal<typeof cubicGenerators, CartesianOp[]> = true;
 export const cubicGroup: CartesianGroup = cubic.cartesianGroup();
 // @ts-expect-error: the Cartesian group is one of a point group.
 PlaneGroup.of('p2').defaultSetting().cartesianGroup();
 // @ts-expect-error: as are its Cartesian operations.
 LineGroup.of('pm').defaultSetting().cartesianOperations();
+// @ts-expect-error: and its Cartesian generators.
+PlaneGroup.of('p2').defaultSetting().cartesianGenerators();
 
 /** An orthogonal matrix, checked once. */
 export const turn: OrthogonalMatrix = new OrthogonalMatrix([[0, -1], [1, 0]], { tolerance: 1e-9 });

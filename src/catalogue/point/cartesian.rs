@@ -2,12 +2,12 @@
 //! settings, the basis of each, and the cache of their Cartesian groups, which answer the site
 //! symmetry and orbits of Cartesian directions.
 
-use crate::cartesian::{Basis, CartesianFamily, CartesianGroup, changed, hexagonal, orthonormal};
+use crate::cartesian::{Basis, CartesianFamily, CartesianSetting, changed, hexagonal, orthonormal};
 use crate::catalogue::{Cache, CrystalClass, CrystalSystem, LatticeAxes, Setting};
 use crate::lattice::{LatticeCell, RhombohedralCell};
 use crate::op::NonMagnetic;
 
-static GROUPS: Cache<CrystalClass, Box<[CartesianGroup<3, NonMagnetic>]>> = Cache::new();
+static GROUPS: Cache<CrystalClass, Box<[CartesianSetting<3, NonMagnetic>]>> = Cache::new();
 
 impl CartesianFamily<3, NonMagnetic> for CrystalClass {
     /// The orthonormal basis, but the hexagonal one for the hexagonal family and, with
@@ -27,7 +27,7 @@ impl CartesianFamily<3, NonMagnetic> for CrystalClass {
         changed(&hexagonal(), rhombohedral.linear_part())
     }
 
-    fn cartesian_groups() -> &'static Cache<Self, Box<[CartesianGroup<3, NonMagnetic>]>> {
+    fn cartesian_groups() -> &'static Cache<Self, Box<[CartesianSetting<3, NonMagnetic>]>> {
         &GROUPS
     }
 }

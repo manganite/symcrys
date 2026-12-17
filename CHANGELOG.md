@@ -29,6 +29,9 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     families of point groups, which bound it, are public in `tolerances`.
   - Lattices, cells and their parameters, Miller indices and four-index notation, cell
     transformations and changes of coordinates, exact in rationals wherever the input is.
+  - The Cartesian frame of the point groups of every family: the operations and the generators
+    of each setting as Cartesian matrices (`Setting::cartesian_operations`,
+    `Setting::cartesian_generators`), its lattice basis and its Cartesian group.
   - Groups of affine and Cartesian operations given by a caller: identification, site symmetry,
     orbits, and the operations of the Bravais group of a lattice.
   - The forms of property tensors of rank 0 to 4, with a time parity for the magnetic point groups,
@@ -120,10 +123,10 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     with its point group and its plane or line group identified with the change of coordinates
     (`AffineIdentified`), the site symmetry and the orbit of points and the descriptions of its
     operations; `PointGroupMap`, the map of a group with translations onto its point group, which
-    answers the questions of directions and faces; and the Cartesian operations, the Cartesian
-    group and the point-group map of a setting. A group, an orthogonal matrix and a map are made
-    and checked once and held in the WebAssembly module, released by the garbage collector; their
-    JSON forms write the data they were made from.
+    answers the questions of directions and faces; and the Cartesian operations and generators,
+    the Cartesian group and the point-group map of a setting. A group, an orthogonal matrix and a
+    map are made and checked once and held in the WebAssembly module, released by the garbage
+    collector; their JSON forms write the data they were made from.
   - The magnetic point groups: the keys `MagneticPointGroup`, with its variant as `kind`, the
     constructors `white`, `grey` and `blackWhite` and the black-and-white group of a group
     (`blackWhiteGroup()`, `undefined` for a white or a grey group), and `BlackWhitePointGroup`,
