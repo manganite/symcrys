@@ -187,6 +187,44 @@ test('the Cartesian group of every setting of the point groups is identified as 
   }
 });
 
+test('the Cartesian generators of every setting are its Cartesian operations at the indices of its generators', () => {
+  for (const type of [CrystalClass, MagneticPointGroup, PlanePointGroup, LinePointGroup]) {
+    for (const key of type.ALL) {
+      for (const setting of key.settings()) {
+        const operations = setting.operations();
+        const cartesian = setting.cartesianOperations();
+        const generators = setting.cartesianGenerators();
+        const expected = setting.generators().map((g) => cartesian[operations.findIndex((op) => op.equals(g))]);
+        assert.deepEqual(
+          generators.map((op) => [op.matrix(), op.timeReversal()]),
+          expected.map((op) => [op.matrix(), op.timeReversal()]),
+          String(setting),
+        );
+        // They generate the group of the Cartesian operations; none generate the group 1, of
+        // which a group of a caller needs the identity.
+        const generated = generators.length === 0 ? 1 : new CartesianGroup(generators).exactOperations().length;
+        assert.equal(generated, cartesian.length, String(setting));
+      }
+    }
+  }
+  // P4/mmm: (2) −x,−y,z; (3) −y,x,z; (5) −x,y,−z; (9) −x,−y,−z, in the orthonormal frame the
+  // matrices W themselves.
+  assert.deepEqual(
+    CrystalClass.of('4/mmm').defaultSetting().cartesianGenerators().map((op) => op.matrix()),
+    [
+      [[-1, 0, 0], [0, -1, 0], [0, 0, 1]],
+      [[0, -1, 0], [1, 0, 0], [0, 0, 1]],
+      [[-1, 0, 0], [0, 1, 0], [0, 0, -1]],
+      [[-1, 0, 0], [0, -1, 0], [0, 0, -1]],
+    ],
+  );
+  // A grey group: the generators of its class, then time reversal 1′.
+  const grey = MagneticPointGroup.of("4/mmm1'").defaultSetting().cartesianGenerators();
+  assert.deepEqual(grey.map((op) => op.timeReversal()), [false, false, false, false, true]);
+  assert.deepEqual(grey[4].matrix(), [[1, 0, 0], [0, 1, 0], [0, 0, 1]]);
+  throwsError(() => PlaneGroup.of('p2').defaultSetting().cartesianGenerators(), TypeError, 'Setting.cartesianGenerators');
+});
+
 test('the groups of a caller in any orientation are identified, without a setting', () => {
   // A fourfold rotation and a reflection across the line at 30° from x generate 4mm.
   const c = Math.cos(Math.PI / 3);

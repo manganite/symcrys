@@ -141,6 +141,8 @@ export const anyFace = anyFamily.siteSymmetry(new Hkl(1, 0));
 export const anyFaceType: Equal<typeof anyFace, SiteSymmetry<Hkl, PointOp<boolean | undefined>>> = true;
 export const anyCartesian = anyFamily.cartesianOperations();
 export const anyCartesianType: Equal<typeof anyCartesian, CartesianOp<boolean | undefined>[]> = true;
+export const anyCartesianGenerators = anyFamily.cartesianGenerators();
+export const anyCartesianGeneratorsType: Equal<typeof anyCartesianGenerators, CartesianOp<boolean | undefined>[]> = true;
 export const anyCartesianGroup = anyFamily.cartesianGroup();
 export const anyCartesianGroupType: Equal<typeof anyCartesianGroup, CartesianGroup<boolean | undefined>> = true;
 /** Of any family, with and without translations. */

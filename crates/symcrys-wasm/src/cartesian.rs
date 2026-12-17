@@ -920,6 +920,24 @@ pub fn setting_cartesian_operations(
     })
 }
 
+/// `cartesianGenerators()` of `Setting`: the parts of the generators of the setting as Cartesian
+/// matrices in the frame of the crate.
+///
+/// # Errors
+///
+/// The refusals of the boundary for the key and the index of an instance that is none.
+#[wasm_bindgen]
+pub fn setting_cartesian_generators(
+    #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
+) -> Result<Vec<f64>, JsValue> {
+    by_setting!(family, "cartesianGenerators", point, |K, N, OPERATION| {
+        let setting = setting_of!(K, key, index, OPERATION);
+        Ok(list(&setting.cartesian_generators(), OPERATION)?)
+    })
+}
+
 /// `cartesianGroup()` of `Setting`: the Cartesian group of the setting, a handle to static data
 /// of the crate.
 ///

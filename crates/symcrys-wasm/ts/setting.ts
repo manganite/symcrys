@@ -362,6 +362,33 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
   }
 
   /**
+   * The generators ({@link Setting.generators}) as Cartesian matrices R = B·W·B⁻¹ in the Cartesian
+   * frame of the crate, in their order: each is the Cartesian operation
+   * ({@link Setting.cartesianOperations}) at the index of its generator in
+   * {@link Setting.operations}, and they generate the Cartesian operations. Of a magnetic point
+   * group with their time reversal.
+   *
+   * @throws TypeError for a setting of a group with translations.
+   * @example
+   * ```ts
+   * import { CrystalClass } from 'symcrys';
+   *
+   * // 3 with hexagonal axes: its one generator, 3⁺ along c (-y,x-y,z), the rotation by +120° about z.
+   * const three = CrystalClass.of('3').defaultSetting().cartesianGenerators();
+   * three.map((op) => op.matrix()); // => [[[-0.5, -Math.sqrt(3) / 2, 0], [Math.sqrt(3) / 2, -0.5, 0], [0, 0, 1]]]
+   * ```
+   */
+  cartesianGenerators(this: Setting<CrystalClass | PlanePointGroup | LinePointGroup>): CartesianOp[];
+  cartesianGenerators(this: Setting<MagneticPointGroup>): CartesianOp<boolean>[];
+  cartesianGenerators(this: Setting<PointGroupKey>): CartesianOp<boolean | undefined>[];
+  cartesianGenerators(this: Setting<PointGroupKey>): CartesianOp<boolean | undefined>[] {
+    this.#of(POINT_FAMILIES, 'Setting.cartesianGenerators');
+    return cartesianOperationsOf(
+      call(() => native.setting_cartesian_generators(this.#family(), this.#ordinal(), this.#index)),
+    );
+  }
+
+  /**
    * The Cartesian operations of the setting ({@link Setting.cartesianOperations}) as a Cartesian
    * group, in their order, so that its indices are those of the setting: it answers the
    * questions of a Cartesian direction within a tolerance, magnetic for a magnetic point group. A
