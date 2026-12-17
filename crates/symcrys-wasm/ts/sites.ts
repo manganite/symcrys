@@ -9,7 +9,7 @@ import * as native from '../pkg/symcrys_wasm.js';
 import type { EntryParts, IdentifiedParts, SiteParts } from '../pkg/symcrys_wasm.js';
 import { instance, jsonObject, numbers, rows } from './arguments.js';
 import { CoordinateChange } from './change.js';
-import { call } from './errors.js';
+import { call, within } from './errors.js';
 import { Hkl, Uvw } from './indices.js';
 import type { CrystalClass, Family, LinePointGroup, PlanePointGroup, PointGroupKey } from './keys.js';
 import { familyOf, familyOfType, keyOf } from './keys.js';
@@ -66,6 +66,16 @@ export type Direction = Uvw | Hkl;
  * ```
  */
 export type Site = Uvw | Hkl | Point;
+
+/** Any operation: of any kind of time reversal and translation part. */
+type AnyOp = PointOp<boolean | undefined> | AffineOp<boolean | undefined>;
+
+/** The dimension of the groups of each family of keys. */
+const DIMENSIONS: Readonly<Record<Family, number>> = Object.freeze({
+  CrystalClass: 3,
+  PlanePointGroup: 2,
+  LinePointGroup: 1,
+});
 
 /** The name of the class of a site that is a direction, written in the JSON forms. */
 type DirectionType = 'Uvw' | 'Hkl';
@@ -255,45 +265,82 @@ export class SiteSymmetry<X extends Site, O> {
    * SiteSymmetry.fromJSON(JSON.parse(JSON.stringify(site))).equals(site); // => true
    * ```
    */
-  static fromJSON(json: unknown): SiteSymmetry<Site, PointOp<boolean | undefined> | AffineOp<boolean | undefined>> {
+  static fromJSON(json: unknown): SiteSymmetry<Site, AnyOp> {
     const operation = 'SiteSymmetry.fromJSON';
-    const fields = jsonObject(
-      json,
-      'SiteSymmetry',
-      '{ site, siteType, operations, group, translations, multiplicity, isGeneral }',
-      operation,
-    );
-    const site = directionFromJSON(fields['siteType'], fields['site'], operation);
-    const group = fields['group'];
-    if (!Array.isArray(group)) {
-      throw new TypeError(`${operation}: group must be an array, not ${describe(group)}`);
-    }
-    const translations = fields['translations'];
-    if (
-      !Array.isArray(translations) ||
-      !translations.every((t) => Array.isArray(t) && t.every((x: unknown) => Number.isSafeInteger(x)))
-    ) {
-      throw new TypeError(
-        `${operation}: translations must be an array of arrays of integers, not ${describe(translations)}`,
+    return within(operation, () => {
+      const fields = jsonObject(
+        json,
+        'SiteSymmetry',
+        '{ site, siteType, operations, group, translations, multiplicity, isGeneral }',
+        operation,
       );
-    }
-    const multiplicity = fields['multiplicity'];
-    if (!Number.isSafeInteger(multiplicity) || (multiplicity as number) < 1) {
-      throw new TypeError(`${operation}: multiplicity must be a positive integer, not ${describe(multiplicity)}`);
-    }
-    const isGeneral = fields['isGeneral'];
-    if (typeof isGeneral !== 'boolean') {
-      throw new TypeError(`${operation}: isGeneral must be a boolean, not ${describe(isGeneral)}`);
-    }
-    return given(
-      SiteSymmetry,
-      site,
-      indicesOf(fields['operations'], 'operations', operation),
-      group.map((op: unknown) => SymOp.fromJSON(op)),
-      rows(translations as number[][]),
-      multiplicity,
-      isGeneral,
-    ) as SiteSymmetry<Site, PointOp<boolean | undefined> | AffineOp<boolean | undefined>>;
+      const site = directionFromJSON(fields['siteType'], fields['site'], operation);
+      const n = site.indices.length;
+      if (site.indices.every((x) => x === 0)) {
+        throw new RangeError(`${operation}: the site is the zero vector, which is no direction`);
+      }
+      const group = fields['group'];
+      if (!Array.isArray(group)) {
+        throw new TypeError(`${operation}: group must be an array, not ${describe(group)}`);
+      }
+      const operations = group.map((op: unknown) => SymOp.fromJSON(op));
+      // The site-symmetry group of a direction holds point operations, all with or all without
+      // time reversal, of the dimension of the site.
+      const magnetic = operations[0]?.timeReversal() !== undefined;
+      for (const op of operations) {
+        if (op.translationPart() !== undefined || (op.timeReversal() !== undefined) !== magnetic) {
+          throw new TypeError(
+            `${operation}: the group of a direction holds point operations, all without or all ` +
+              'with time reversal',
+          );
+        }
+        if (op.linearPart().length !== n) {
+          throw new RangeError(
+            `${operation}: an operation of the group is of dimension ${op.linearPart().length}, ` +
+              `the site of dimension ${n}`,
+          );
+        }
+      }
+      const translations = fields['translations'];
+      if (
+        !Array.isArray(translations) ||
+        !translations.every((t) => Array.isArray(t) && t.every((x: unknown) => Number.isSafeInteger(x)))
+      ) {
+        throw new TypeError(
+          `${operation}: translations must be an array of arrays of integers, not ` +
+            describe(translations),
+        );
+      }
+      if (translations.some((t: unknown[]) => t.length !== n)) {
+        throw new RangeError(`${operation}: a translation is not of the dimension ${n} of the site`);
+      }
+      const indices = indicesOf(fields['operations'], 'operations', operation);
+      if (indices.length !== operations.length || translations.length !== operations.length) {
+        throw new RangeError(
+          `${operation}: operations, group and translations hold one entry per operation of the ` +
+            `site symmetry: ${indices.length}, ${operations.length} and ${translations.length}`,
+        );
+      }
+      const multiplicity = fields['multiplicity'];
+      if (!Number.isSafeInteger(multiplicity) || (multiplicity as number) < 1) {
+        throw new TypeError(
+          `${operation}: multiplicity must be a positive integer, not ${describe(multiplicity)}`,
+        );
+      }
+      const isGeneral = fields['isGeneral'];
+      if (typeof isGeneral !== 'boolean') {
+        throw new TypeError(`${operation}: isGeneral must be a boolean, not ${describe(isGeneral)}`);
+      }
+      return given(
+        SiteSymmetry,
+        site,
+        indices,
+        operations,
+        rows(translations as number[][]),
+        multiplicity,
+        isGeneral,
+      ) as SiteSymmetry<Site, AnyOp>;
+    });
   }
 
   /**
@@ -315,6 +362,12 @@ export class SiteSymmetry<X extends Site, O> {
    */
   pointGroup(
     this: SiteSymmetry<Site, PointOp | AffineOp>,
+  ): Identified<CrystalClass> | Identified<PlanePointGroup> | Identified<LinePointGroup>;
+  pointGroup(
+    this: SiteSymmetry<Site, AnyOp>,
+  ): Identified<CrystalClass> | Identified<PlanePointGroup> | Identified<LinePointGroup>;
+  pointGroup(
+    this: SiteSymmetry<Site, AnyOp>,
   ): Identified<CrystalClass> | Identified<PlanePointGroup> | Identified<LinePointGroup> {
     const type = directionType(this.site, 'the site', 'SiteSymmetry.pointGroup');
     const fields = {
@@ -463,9 +516,18 @@ export class OrbitEntry<X> {
    */
   static fromJSON(json: unknown): OrbitEntry<Site> {
     const operation = 'OrbitEntry.fromJSON';
-    const fields = jsonObject(json, 'OrbitEntry', '{ image, imageType, operations }', operation);
-    const image = directionFromJSON(fields['imageType'], fields['image'], operation);
-    return given(OrbitEntry, image, indicesOf(fields['operations'], 'operations', operation)) as OrbitEntry<Site>;
+    return within(operation, () => {
+      const fields = jsonObject(json, 'OrbitEntry', '{ image, imageType, operations }', operation);
+      const image = directionFromJSON(fields['imageType'], fields['image'], operation);
+      if (image.indices.every((x) => x === 0)) {
+        throw new RangeError(`${operation}: the image is the zero vector, which is no direction`);
+      }
+      const operations = indicesOf(fields['operations'], 'operations', operation);
+      if (operations.length === 0) {
+        throw new RangeError(`${operation}: the operations of an entry are at least one`);
+      }
+      return given(OrbitEntry, image, operations) as OrbitEntry<Site>;
+    });
   }
 
   /**
@@ -580,24 +642,47 @@ export class Identified<K extends PointGroupKey> {
    */
   static fromJSON<K extends PointGroupKey>(type: { readonly prototype: K }, json: unknown): Identified<K> {
     const operation = 'Identified.fromJSON';
-    const family = familyOfType(type, 'the class of keys', operation);
-    const fields = jsonObject(json, 'Identified', '{ key, setting?, change, correspondence }', operation);
-    for (const name of ['key', 'setting']) {
-      const value = fields[name];
-      if (typeof value !== 'string' && (name === 'key' || value !== undefined)) {
-        throw new TypeError(`${operation}: ${name} must be a string, not ${describe(value)}`);
+    return within(operation, () => {
+      const family = familyOfType(type, 'the class of keys', operation);
+      const fields = jsonObject(
+        json,
+        'Identified',
+        '{ key, setting?, change, correspondence }',
+        operation,
+      );
+      for (const name of ['key', 'setting']) {
+        const value = fields[name];
+        if (typeof value !== 'string' && (name === 'key' || value !== undefined)) {
+          throw new TypeError(`${operation}: ${name} must be a string, not ${describe(value)}`);
+        }
       }
-    }
-    const key = keyOf(family, call(() => native.key_from_json(family, fields['key']))) as K;
-    const setting =
-      fields['setting'] === undefined ? undefined : Setting.fromJSON(type, fields['setting']);
-    return given(
-      Identified,
-      key,
-      setting,
-      CoordinateChange.fromJSON(fields['change']),
-      indicesOf(fields['correspondence'], 'correspondence', operation),
-    ) as Identified<K>;
+      const key = keyOf(family, call(() => native.key_from_json(family, fields['key']))) as K;
+      const setting =
+        fields['setting'] === undefined ? undefined : Setting.fromJSON(type, fields['setting']);
+      if (setting !== undefined && setting.key() !== key) {
+        throw new RangeError(
+          `${operation}: the setting ${String(setting)} is one of ${String(setting.key())}, ` +
+            `not of the key ${String(key)}`,
+        );
+      }
+      const change = CoordinateChange.fromJSON(fields['change']);
+      const dimension = DIMENSIONS[family];
+      if (change.linearPart().length !== dimension) {
+        throw new RangeError(
+          `${operation}: the change is of dimension ${change.linearPart().length}, the groups of ` +
+            `the family of dimension ${dimension}`,
+        );
+      }
+      const correspondence = indicesOf(fields['correspondence'], 'correspondence', operation);
+      const order = key.order();
+      if (correspondence.length !== order || correspondence.some((i) => i >= order)) {
+        throw new RangeError(
+          `${operation}: the correspondence holds, for each of the ${order} operations of ` +
+            `${String(key)}, the index of an operation of its default setting, from 0 to ${order - 1}`,
+        );
+      }
+      return given(Identified, key, setting, change, correspondence) as Identified<K>;
+    });
   }
 
   /**

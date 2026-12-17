@@ -158,6 +158,37 @@ test('a result beyond the safe integers is refused as an overflow', () => {
   throwsKind(() => shear.point([0, Infinity]), 'NotFinite', { operation: 'SymOp.point' });
 });
 
+test('a text of no operation is refused as the crate reads it in the dimension of its coordinates', () => {
+  // crates/MAPPING.md, decision 4: the dimension is the number of coordinates before a `[`, 1 to
+  // 3, with time reversal where the text holds a `[`; four entries are three coordinates and a
+  // last entry ±1; any other number is read in three dimensions without time reversal.
+  const expected = (text, options) => {
+    try {
+      SymOp.parse(text, options);
+    } catch (e) {
+      assert.ok(e instanceof SymcrysError && e.kind === 'Parse', String(e));
+      return e.data.expected;
+    }
+    assert.fail(`${text} is read`);
+  };
+  const point = (letters) => `an operation: the coordinates, without constant terms, of the image of the point ${letters}, separated by commas where there are several`;
+  const magnetic = (letters) => `an operation of a magnetic group: the coordinates, without constant terms, of the image of the point ${letters}, separated by commas where there are several, then in brackets`;
+  const cases = [
+    ['q', point('x')],
+    ['x,q', point('x, y')],
+    ['x,y,q', point('x, y, z')],
+    ['q [u]', magnetic('x')],
+    ['x,q [u,v]', magnetic('x, y')],
+    ['x,y,q [u,v,w]', magnetic('x, y, z')],
+    ['x,y,z,q', magnetic('x, y, z')],
+    ['x,y,z,w,v', point('x, y, z')],
+  ];
+  for (const [text, start] of cases) assert.ok(expected(text).startsWith(start), `${text}: ${expected(text)}`);
+  // With the option translation, the affine operation of the same dimension and kind.
+  assert.ok(expected('x,q', { translation: true }).startsWith('an operation: the coordinates of the image of the point x, y,'));
+  assert.ok(expected('x,q [u,v]', { translation: true }).startsWith('an operation of a magnetic group: the coordinates of the image of the point x, y,'));
+});
+
 test('operations of different kinds or dimensions are told apart', () => {
   const point = SymOp.parse('-x,y');
   const affine = SymOp.parse('-x,y', { translation: true });

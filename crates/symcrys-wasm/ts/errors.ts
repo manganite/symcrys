@@ -445,3 +445,44 @@ export function call<T>(f: () => T): T {
     throw errorOf(thrown);
   }
 }
+
+/** The prefix of a message that names its operation, `Class.method: `. */
+const NAMED = /^([A-Z]\w*(?:\.\w+)?): /;
+
+/** The error with `operation` as the name of the operation it names, where it names one: the
+ * operation of a `SymcrysError` and the prefix of its message, or the prefix of the message of a
+ * refusal of the boundary; any other value as it is. */
+function renamed(thrown: unknown, operation: string): unknown {
+  if (thrown instanceof SymcrysErrorClass) {
+    const data = thrown.data as Readonly<Record<string, unknown>>;
+    const inner = data['operation'];
+    if (typeof inner !== 'string') return thrown;
+    const message = thrown.message.startsWith(`${inner}: `)
+      ? `${operation}: ${thrown.message.slice(inner.length + 2)}`
+      : thrown.message;
+    const fields = Object.freeze({ ...data, operation }) as SymcrysErrorData[SymcrysErrorKind];
+    return new SymcrysErrorClass(thrown.kind, fields, message);
+  }
+  if (thrown instanceof TypeError || thrown instanceof RangeError) {
+    const prefix = NAMED.exec(thrown.message);
+    if (prefix === null) return thrown;
+    const rest = thrown.message.slice(prefix[0].length);
+    return thrown instanceof TypeError
+      ? new TypeError(`${operation}: ${rest}`)
+      : new RangeError(`${operation}: ${rest}`);
+  }
+  return thrown;
+}
+
+/**
+ * The result of `f`, a reading that calls other readers of the package (the `fromJSON` of a value
+ * that holds values of the package), whose errors name `operation`, the reader the caller called
+ * (GUIDE.md §5, "Errors").
+ */
+export function within<T>(operation: string, f: () => T): T {
+  try {
+    return f();
+  } catch (thrown) {
+    throw renamed(thrown, operation);
+  }
+}

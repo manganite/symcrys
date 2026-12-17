@@ -4,6 +4,7 @@
 
 import type { FormParts3 } from '../pkg/symcrys_wasm.js';
 import { instance, jsonObject } from './arguments.js';
+import { within } from './errors.js';
 import { SymbolicIndices } from './indices.js';
 import * as members from './members.js';
 import { GIVEN, describe, given } from './values.js';
@@ -100,43 +101,45 @@ export class CrystalForm<F> {
    */
   static fromJSON(json: unknown): CrystalForm<AnyFormType> {
     const operation = 'CrystalForm.fromJSON';
-    const fields = jsonObject(
-      json,
-      'CrystalForm',
-      '{ letter, multiplicity, siteSymmetrySymbol, isBasic, formType, millerIndices }',
-      operation,
-    );
-    const { letter, multiplicity, siteSymmetrySymbol, isBasic, formType } = fields;
-    if (typeof letter !== 'string' || [...letter].length !== 1) {
-      throw new TypeError(`${operation}: letter must be a string of one character, not ${describe(letter)}`);
-    }
-    if (!Number.isSafeInteger(multiplicity) || (multiplicity as number) < 1) {
-      throw new TypeError(`${operation}: multiplicity must be a positive integer, not ${describe(multiplicity)}`);
-    }
-    if (typeof siteSymmetrySymbol !== 'string') {
-      throw new TypeError(`${operation}: siteSymmetrySymbol must be a string, not ${describe(siteSymmetrySymbol)}`);
-    }
-    if (typeof isBasic !== 'boolean') {
-      throw new TypeError(`${operation}: isBasic must be a boolean, not ${describe(isBasic)}`);
-    }
-    const millerIndices = SymbolicIndices.fromJSON(fields['millerIndices']);
-    const { dimension } = millerIndices.toJSON();
-    const kinds = FORM_TYPES[dimension] ?? [];
-    if (typeof formType !== 'string' || !kinds.includes(formType)) {
-      throw new TypeError(
-        `${operation}: formType must be a kind of crystal form of dimension ${dimension}, ` +
-          `one of ${kinds.join(', ')}, not ${describe(formType)}`,
+    return within(operation, () => {
+      const fields = jsonObject(
+        json,
+        'CrystalForm',
+        '{ letter, multiplicity, siteSymmetrySymbol, isBasic, formType, millerIndices }',
+        operation,
       );
-    }
-    return given(
-      CrystalForm,
-      letter,
-      multiplicity,
-      siteSymmetrySymbol,
-      isBasic,
-      formType,
-      millerIndices,
-    ) as CrystalForm<AnyFormType>;
+      const { letter, multiplicity, siteSymmetrySymbol, isBasic, formType } = fields;
+      if (typeof letter !== 'string' || [...letter].length !== 1) {
+        throw new TypeError(`${operation}: letter must be a string of one character, not ${describe(letter)}`);
+      }
+      if (!Number.isSafeInteger(multiplicity) || (multiplicity as number) < 1) {
+        throw new TypeError(`${operation}: multiplicity must be a positive integer, not ${describe(multiplicity)}`);
+      }
+      if (typeof siteSymmetrySymbol !== 'string') {
+        throw new TypeError(`${operation}: siteSymmetrySymbol must be a string, not ${describe(siteSymmetrySymbol)}`);
+      }
+      if (typeof isBasic !== 'boolean') {
+        throw new TypeError(`${operation}: isBasic must be a boolean, not ${describe(isBasic)}`);
+      }
+      const millerIndices = SymbolicIndices.fromJSON(fields['millerIndices']);
+      const { dimension } = millerIndices.toJSON();
+      const kinds = FORM_TYPES[dimension] ?? [];
+      if (typeof formType !== 'string' || !kinds.includes(formType)) {
+        throw new TypeError(
+          `${operation}: formType must be a kind of crystal form of dimension ${dimension}, ` +
+            `one of ${kinds.join(', ')}, not ${describe(formType)}`,
+        );
+      }
+      return given(
+        CrystalForm,
+        letter,
+        multiplicity,
+        siteSymmetrySymbol,
+        isBasic,
+        formType,
+        millerIndices,
+      ) as CrystalForm<AnyFormType>;
+    });
   }
 
   /**

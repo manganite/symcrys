@@ -8,7 +8,7 @@
 import * as native from '../pkg/symcrys_wasm.js';
 import type { DescriptionParts, ElementsParts, PositionParts } from '../pkg/symcrys_wasm.js';
 import { instance, jsonObject } from './arguments.js';
-import { call } from './errors.js';
+import { call, within } from './errors.js';
 import { Uvw } from './indices.js';
 import * as members from './members.js';
 import { GIVEN, describe, given } from './values.js';
@@ -199,19 +199,22 @@ export class OperationDescription {
    * ```
    */
   static fromJSON(json: unknown): OperationDescription {
-    const fields = jsonObject(
-      json,
-      'OperationDescription',
-      '{ kind, n, axis?, sense?, hasTimeReversal, dimension }',
-      'OperationDescription.fromJSON',
-    );
-    const axis = fields['axis'] === undefined ? undefined : Uvw.fromJSON(fields['axis']).indices;
-    return given(
-      OperationDescription,
-      call(() =>
-        native.operation_description_from_json({ ...fields, axis }, fields['dimension']),
-      ),
-    );
+    const operation = 'OperationDescription.fromJSON';
+    return within(operation, () => {
+      const fields = jsonObject(
+        json,
+        'OperationDescription',
+        '{ kind, n, axis?, sense?, hasTimeReversal, dimension }',
+        operation,
+      );
+      const axis = fields['axis'] === undefined ? undefined : Uvw.fromJSON(fields['axis']).indices;
+      return given(
+        OperationDescription,
+        call(() =>
+          native.operation_description_from_json({ ...fields, axis }, fields['dimension']),
+        ),
+      );
+    });
   }
 
   /**
@@ -339,33 +342,46 @@ export class DirectionElements {
    */
   static fromJSON(json: unknown): DirectionElements {
     const operation = 'DirectionElements.fromJSON';
-    const fields = jsonObject(
-      json,
-      'DirectionElements',
-      '{ direction, hasMirror, rotation?, rotoinversion? }',
-      operation,
-    );
-    const direction = Uvw.fromJSON(fields['direction']);
-    const hasMirror = fields['hasMirror'];
-    if (typeof hasMirror !== 'boolean') {
-      throw new TypeError(`${operation}: hasMirror must be a boolean, not ${describe(hasMirror)}`);
-    }
-    const order = (name: string): number | undefined => {
-      const value = fields[name];
-      if (value === undefined) return undefined;
-      if (!Number.isSafeInteger(value)) {
-        throw new TypeError(`${operation}: ${name} must be an integer, not ${describe(value)}`);
+    return within(operation, () => {
+      const fields = jsonObject(
+        json,
+        'DirectionElements',
+        '{ direction, hasMirror, rotation?, rotoinversion? }',
+        operation,
+      );
+      const direction = Uvw.fromJSON(fields['direction']);
+      if (direction.indices.every((u) => u === 0)) {
+        throw new RangeError(`${operation}: the direction is the zero vector, which is no direction`);
       }
-      if (direction.indices.length !== 3) {
-        throw new RangeError(`${operation}: ${name} is given in space only, not of [${direction.indices}]`);
+      const hasMirror = fields['hasMirror'];
+      if (typeof hasMirror !== 'boolean') {
+        throw new TypeError(`${operation}: hasMirror must be a boolean, not ${describe(hasMirror)}`);
       }
-      return value as number;
-    };
-    return elementsOf({
-      direction: [...direction.indices],
-      hasMirror,
-      ...optional('rotation', order('rotation')),
-      ...optional('rotoinversion', order('rotoinversion')),
+      // The orders the crate gives: of a rotation n = 2, 3, 4, 6, of a rotoinversion n = 3, 4, 6
+      // (the rotoinversion 2̄ is the mirror).
+      const order = (name: string, orders: readonly number[]): number | undefined => {
+        const value = fields[name];
+        if (value === undefined) return undefined;
+        if (!Number.isSafeInteger(value)) {
+          throw new TypeError(`${operation}: ${name} must be an integer, not ${describe(value)}`);
+        }
+        if (direction.indices.length !== 3) {
+          throw new RangeError(
+            `${operation}: ${name} is given in space only, not of a direction of dimension ` +
+              `${direction.indices.length}`,
+          );
+        }
+        if (!orders.includes(value as number)) {
+          throw new RangeError(`${operation}: ${name} is ${orders.join(', ')}, not ${value}`);
+        }
+        return value as number;
+      };
+      return elementsOf({
+        direction: [...direction.indices],
+        hasMirror,
+        ...optional('rotation', order('rotation', [2, 3, 4, 6])),
+        ...optional('rotoinversion', order('rotoinversion', [3, 4, 6])),
+      });
     });
   }
 
@@ -575,19 +591,34 @@ export class SymmetryPosition {
    */
   static fromJSON(json: unknown): SymmetryPosition {
     const operation = 'SymmetryPosition.fromJSON';
-    const fields = jsonObject(json, 'SymmetryPosition', '{ position, symbol?, directions }', operation);
-    const { position, symbol, directions } = fields;
-    if (!Number.isSafeInteger(position) || (position as number) < 1) {
-      throw new TypeError(`${operation}: position must be an integer from 1, not ${describe(position)}`);
-    }
-    if (symbol !== undefined && typeof symbol !== 'string') {
-      throw new TypeError(`${operation}: symbol must be a string, not ${describe(symbol)}`);
-    }
-    if (!Array.isArray(directions)) {
-      throw new TypeError(`${operation}: directions must be an array, not ${describe(directions)}`);
-    }
-    const elements = directions.map((d: unknown) => DirectionElements.fromJSON(d));
-    return given(SymmetryPosition, position, symbol, elements);
+    return within(operation, () => {
+      const fields = jsonObject(
+        json,
+        'SymmetryPosition',
+        '{ position, symbol?, directions }',
+        operation,
+      );
+      const { position, symbol, directions } = fields;
+      if (!Number.isSafeInteger(position) || (position as number) < 1) {
+        throw new TypeError(
+          `${operation}: position must be an integer from 1, not ${describe(position)}`,
+        );
+      }
+      if (symbol !== undefined && typeof symbol !== 'string') {
+        throw new TypeError(`${operation}: symbol must be a string, not ${describe(symbol)}`);
+      }
+      if (!Array.isArray(directions)) {
+        throw new TypeError(
+          `${operation}: directions must be an array, not ${describe(directions)}`,
+        );
+      }
+      const elements = directions.map((d: unknown) => DirectionElements.fromJSON(d));
+      const dimensions = new Set(elements.map((e) => e.direction().indices.length));
+      if (dimensions.size > 1) {
+        throw new RangeError(`${operation}: the directions are of different dimensions`);
+      }
+      return given(SymmetryPosition, position, symbol, elements);
+    });
   }
 
   /**

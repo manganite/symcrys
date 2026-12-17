@@ -79,6 +79,26 @@ export const identified: Identified<CrystalClass> | Identified<PlanePointGroup> 
 // @ts-expect-error: the results are readonly.
 face.operations.push(0);
 
+/** A value whose family or kind of operation the type does not tell has the methods of all. */
+const read = SiteSymmetry.fromJSON(JSON.parse(JSON.stringify(face)));
+export const readGroup: Identified<CrystalClass> | Identified<PlanePointGroup> | Identified<LinePointGroup> =
+  read.pointGroup();
+export const surfaceForms: CrystalForm<CrystalFormType | PlaneCrystalFormType | LineCrystalFormType>[] | undefined =
+  face.pointGroup().setting()?.crystalForms();
+const anyFamily: Setting<PointGroupKey> = parsed;
+export const anyForms: CrystalForm<CrystalFormType | PlaneCrystalFormType | LineCrystalFormType>[] =
+  anyFamily.crystalForms();
+export const anyOperations: PointOp[] = anyFamily.operations();
+export const anyGenerators: PointOp[] = anyFamily.generators();
+export const anyDescriptions: OperationDescription[] = anyFamily.describeOperations();
+export const anyOrbit: OrbitEntry<Hkl>[] = anyFamily.orbit(new Hkl(1, 0));
+export const anySite: SiteSymmetry<Uvw, PointOp> = anyFamily.siteSymmetry(new Uvw(1, 0));
+export const anyBasis: readonly (readonly number[])[] = anyFamily.latticeBasis();
+export const anyDirections = anyFamily.symmetryDirections();
+export const anyRestrictions = anyFamily.cellRestrictions();
+// @ts-expect-error: the axes are a choice of the crystal classes, which the union does not tell.
+anyFamily.axes();
+
 /** An operation is generic in its time reversal and translation part. */
 export const op: PointOp = new SymOp([[0, -1], [1, 0]]);
 export const affine: AffineOp = new SymOp([[1, 0], [0, 1]], [new Rational(1, 2), Rational.ZERO]);

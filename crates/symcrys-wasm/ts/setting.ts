@@ -405,6 +405,9 @@ export class Setting<K extends CatalogueKey> {
   crystalForms(this: Setting<LinePointGroup>): CrystalForm<LineCrystalFormType>[];
   crystalForms(
     this: Setting<PointGroupKey>,
+  ): CrystalForm<CrystalFormType | PlaneCrystalFormType | LineCrystalFormType>[];
+  crystalForms(
+    this: Setting<PointGroupKey>,
   ): CrystalForm<CrystalFormType | PlaneCrystalFormType | LineCrystalFormType>[] {
     return formsOf(
       call(() => native.setting_crystal_forms(this.#family(), this.#symbol(), this.#index)),
@@ -475,7 +478,9 @@ export class Setting<K extends CatalogueKey> {
   #only(family: Family, operation: string): void {
     const own = this.#family();
     if (own !== family) {
-      throw new TypeError(`${operation}: asked of a setting of a ${family}, not of a ${own}`);
+      throw new TypeError(
+        `${operation}: is asked of the settings of a ${family}; this is a setting of a ${own}`,
+      );
     }
   }
 }
