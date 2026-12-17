@@ -207,16 +207,25 @@ export namespace ConventionalDefect {
   }
 }
 
-/** The texts of the crate for the kinds of tolerance, `kind` of the data of `InvalidTolerance`. */
-type ToleranceKindName =
-  | 'operations'
-  | 'directions'
-  | 'points'
-  | 'metric tensors'
-  | 'index symmetries of tensors';
-
-/** The data of each kind of {@link SymcrysError}: the fields of the variant of the crate. */
-interface SymcrysErrorData {
+/**
+ * The data of each kind of {@link SymcrysError}: the fields of the variant of the crate, by the
+ * name of the variant, named in `camelCase`.
+ *
+ * @example
+ * ```ts
+ * import { Rational, SymcrysError } from 'symcrys';
+ * import type { SymcrysErrorData } from 'symcrys';
+ *
+ * let data: SymcrysErrorData['Parse'] | undefined;
+ * try {
+ *   Rational.parse('one half');
+ * } catch (e) {
+ *   if (e instanceof SymcrysError && e.kind === 'Parse') data = e.data;
+ * }
+ * data?.input; // => 'one half'
+ * ```
+ */
+export interface SymcrysErrorData {
   /** An exact result, or a value on the way to it, does not fit the integers of the crate, or an
    * integer beyond ±(2⁵³ − 1), where a `number` no longer holds every integer. */
   readonly Overflow: { readonly operation: string };
@@ -247,7 +256,12 @@ interface SymcrysErrorData {
   /** A tolerance that is not finite, not above 0 or not below the bound of its kind. */
   readonly InvalidTolerance: {
     readonly value: number;
-    readonly kind: ToleranceKindName;
+    readonly kind:
+      | 'operations'
+      | 'directions'
+      | 'points'
+      | 'metric tensors'
+      | 'index symmetries of tensors';
     readonly bound: number;
   };
   /** A division by zero. */
@@ -291,11 +305,44 @@ interface SymcrysErrorData {
   };
 }
 
-/** The kinds of {@link SymcrysError}, the names of the variants of the crate's error. */
-type SymcrysErrorKind = keyof SymcrysErrorData;
+/**
+ * The kinds of {@link SymcrysError}, the names of the variants of the crate's error.
+ *
+ * @example
+ * ```ts
+ * import { Rational, SymcrysError } from 'symcrys';
+ * import type { SymcrysErrorKind } from 'symcrys';
+ *
+ * let kind: SymcrysErrorKind | undefined;
+ * try {
+ *   new Rational(1, 0);
+ * } catch (e) {
+ *   if (e instanceof SymcrysError) kind = e.kind;
+ * }
+ * kind; // => 'DivisionByZero'
+ * ```
+ */
+export type SymcrysErrorKind = keyof SymcrysErrorData;
 
-/** A {@link SymcrysError} of the kind `K`. */
-interface SymcrysErrorOf<K extends SymcrysErrorKind> extends RangeError {
+/**
+ * A {@link SymcrysError} of the kind `K`, the member of the union {@link SymcrysError} that
+ * comparing its `kind` narrows to.
+ *
+ * @example
+ * ```ts
+ * import { Rational, SymcrysError } from 'symcrys';
+ * import type { SymcrysErrorOf } from 'symcrys';
+ *
+ * let overflow: SymcrysErrorOf<'Overflow'> | undefined;
+ * try {
+ *   Rational.integer(2 ** 53);
+ * } catch (e) {
+ *   if (e instanceof SymcrysError && e.kind === 'Overflow') overflow = e;
+ * }
+ * overflow?.data.operation; // => 'Rational.integer'
+ * ```
+ */
+export interface SymcrysErrorOf<K extends SymcrysErrorKind> extends RangeError {
   /**
    * The kind of the error, the name of the variant of the crate's error. Comparing it narrows
    * `data` to the fields of the variant.

@@ -56,8 +56,10 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     the operation named as the caller called it, followed, where the crate reads the input with
     another value of an option or argument of the package (the kind of `SymOp.parse`, the
     dimension of `parse(text, dimension)`, the family of `Setting.parse`, `Setting.fromJSON` and
-    the readers of an identified group), by a sentence that names it; a value of the wrong type is a `TypeError`, one of the wrong shape or dimension a
-    `RangeError`.
+    the readers of an identified group), by a sentence that names it; the types
+    `SymcrysErrorKind`, `SymcrysErrorData` and `SymcrysErrorOf<K>` name its kinds, the data of
+    each kind and the error of a kind. A value of the wrong type is a `TypeError`, one of the
+    wrong shape or dimension a `RangeError`.
   - Numbers: integers within ±(2⁵³ − 1), any beyond refused as an overflow, never rounded; exact
     numbers as the immutable class `Rational`.
   - Options: a plain object of the options a function names, the query of `settingWith`
@@ -123,6 +125,7 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     JSON forms write the data they were made from.
 
   Each value is immutable and has a JSON form that reads back as the value; every function has
-  an example that runs.
+  an example that runs. Every type that the declarations use is one the package exports or one of
+  TypeScript.
 
 [Unreleased]: https://github.com/manganite/symcrys_rust/commits/main

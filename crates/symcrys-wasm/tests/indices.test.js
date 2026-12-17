@@ -109,7 +109,7 @@ test('equality and order are those of the crate', () => {
   assert.equal(Uvtw.compare(new Uvtw(2, -1, -1, 0), new Uvtw(2, -1, -1, 0)), 0);
   throwsError(() => Hkl.compare(new Hkl(1, 0), new Hkl(1, 0, 0)), RangeError,
     'Hkl.compare: there are 3 entries in b, and the dimension is 2: pass 2 entries');
-  throwsError(() => new Hkl(1, 0, 0).equals(new Uvw(1, 0, 0)), TypeError, 'Hkl.equals: other must be a Hkl, not a Uvw');
+  throwsError(() => new Hkl(1, 0, 0).equals(new Uvw(1, 0, 0)), TypeError, 'Hkl.equals: other must be an instance of Hkl, not an instance of Uvw');
 });
 
 test('the boundary refuses indices of another type, number or range', () => {
@@ -141,7 +141,7 @@ test('the JSON forms are the fields and read back as the values', () => {
   }
   assert.equal(JSON.stringify(new Hkl(1, -1, 0)), '{"indices":[1,-1,0]}');
   assert.equal(JSON.stringify(new Hkil(1, -1, 0, 0)), '{"indices":[1,-1,0,0]}');
-  throwsError(() => Hkl.fromJSON(5), TypeError, 'Hkl.fromJSON: the JSON form of a Hkl is an object { indices }, not number');
+  throwsError(() => Hkl.fromJSON(5), TypeError, 'Hkl.fromJSON: the JSON form of Hkl is an object { indices }, not number');
   throwsError(() => Uvw.fromJSON({ indices: 'x' }), TypeError, 'Uvw.fromJSON: the indices must be an array, not string');
   throwsError(() => Hkil.fromJSON({ indices: [1, -1, 0] }), RangeError);
   throwsKind(() => Uvtw.fromJSON({ indices: [1, 1, 0, 0] }), 'InvalidInput', {
@@ -217,7 +217,7 @@ test('an index form is its coefficients', () => {
   });
   throwsKind(() => new IndexForm(2 ** 52, 0, 0, 0).value(new Hkl(4, 0, 0)), 'Overflow', { operation: 'IndexForm.value' });
   throwsKind(() => IndexForm.parse('hk'), 'Parse');
-  throwsError(() => form.value([1, 2, 3]), TypeError, 'IndexForm.value: values must be a Hkl, not an array');
+  throwsError(() => form.value([1, 2, 3]), TypeError, 'IndexForm.value: values must be an instance of Hkl, not an array');
   throwsError(() => new IndexForm(1, 0, 0), TypeError, 'IndexForm: the constant must be a number, not undefined');
 });
 
@@ -243,7 +243,7 @@ test('the coordinates are those that ITA prints', () => {
   assert.ok(Coordinates.fromJSON(JSON.parse(JSON.stringify(c))).equals(c));
   throwsKind(() => Coordinates.parse('x,y,z,w'), 'Parse');
   throwsError(() => new Coordinates({ linear: [[1, 0], [0, 1]], constant: [Rational.ZERO, 0] }), TypeError,
-    'Coordinates: entry 1 of constant must be a Rational, not number');
+    'Coordinates: entry 1 of constant must be an instance of Rational, not number');
   throwsError(() => new Coordinates({ linear: [[1, 0], [0, 1]], constant: [Rational.ZERO] }), RangeError);
   throwsError(() => new Coordinates([[1, 0], [0, 1]], [Rational.ZERO, Rational.ZERO]), TypeError,
     'Coordinates: the coordinates must be an object, not an array');

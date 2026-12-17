@@ -15,7 +15,8 @@ import { Hkl, Uvw } from './indices.js';
 import type { Rational } from './rational.js';
 import { GIVEN, describe, given } from './values.js';
 
-/** Any operation: of any kind of time reversal and translation part. */
+/** Any operation: of any kind of time reversal and translation part. The layer's own name: a
+ * published declaration writes the type out (`crates/MAPPING.md`, decision 24). */
 type AnyOp = SymOp<boolean | undefined, readonly Rational[] | undefined>;
 
 // The functions that make the values of the parts the crate gave take them as `unknown`, so that
@@ -210,11 +211,11 @@ export class SymOp<
   static identity(
     dimension: number,
     options?: { readonly affine?: boolean | undefined; readonly magnetic?: boolean | undefined },
-  ): AnyOp;
+  ): SymOp<boolean | undefined, readonly Rational[] | undefined>;
   static identity(
     dimension: number,
     options?: { readonly affine?: boolean | undefined; readonly magnetic?: boolean | undefined },
-  ): AnyOp {
+  ): SymOp<boolean | undefined, readonly Rational[] | undefined> {
     const { affine, magnetic } = optionsOf(options, 'SymOp.identity', ['affine', 'magnetic']);
     return operationOf(call(() => native.sym_op_identity(dimension, affine, magnetic)));
   }
@@ -278,11 +279,11 @@ export class SymOp<
   static parse(
     text: string,
     options?: { readonly affine?: boolean | undefined; readonly magnetic?: boolean | undefined },
-  ): AnyOp;
+  ): SymOp<boolean | undefined, readonly Rational[] | undefined>;
   static parse(
     text: string,
     options?: { readonly affine?: boolean | undefined; readonly magnetic?: boolean | undefined },
-  ): AnyOp {
+  ): SymOp<boolean | undefined, readonly Rational[] | undefined> {
     const { affine, magnetic } = optionsOf(options, 'SymOp.parse', ['affine', 'magnetic']);
     return operationOf(call(() => native.sym_op_parse(text, affine, magnetic)));
   }
@@ -300,10 +301,10 @@ export class SymOp<
    * SymOp.fromJSON(JSON.parse('{"linear":[[0,1],[1,0]]}')).toString(); // => 'y,x'
    * ```
    */
-  static fromJSON(json: unknown): AnyOp {
+  static fromJSON(json: unknown): SymOp<boolean | undefined, readonly Rational[] | undefined> {
     if (typeof json !== 'object' || json === null || Array.isArray(json)) {
       throw new TypeError(
-        'SymOp.fromJSON: the JSON form of a SymOp is an object { linear, translation?, ' +
+        'SymOp.fromJSON: the JSON form of SymOp is an object { linear, translation?, ' +
           `timeReversal? }, not ${describe(json)}`,
       );
     }

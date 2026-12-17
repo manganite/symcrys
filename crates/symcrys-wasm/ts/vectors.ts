@@ -10,7 +10,7 @@ import { describe } from './values.js';
 /** The kind and the coefficients of a vector of direct space that a caller passes. */
 export function directArgument(value: unknown, name: string, operation: string): [Kind, unknown] {
   if (value instanceof Uvw) return ['indices', value.indices];
-  return [vectorKind(value, `${name} must be a Uvw or an array`, operation), value];
+  return [vectorKind(value, `${name} must be an instance of Uvw or an array`, operation), value];
 }
 
 /** The kind and the coefficients of a vector of reciprocal space that a caller passes. */
@@ -20,7 +20,7 @@ export function reciprocalArgument(
   operation: string,
 ): [Kind, unknown] {
   if (value instanceof Hkl) return ['indices', value.indices];
-  return [vectorKind(value, `${name} must be a Hkl or an array`, operation), value];
+  return [vectorKind(value, `${name} must be an instance of Hkl or an array`, operation), value];
 }
 
 /** The kind of a vector given as an array; a `TypeError`, saying what it must be, for any other

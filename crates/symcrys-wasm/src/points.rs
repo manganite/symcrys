@@ -12,7 +12,7 @@ use wasm_bindgen::prelude::wasm_bindgen;
 use crate::analyses::entries;
 use crate::boundary::{Refusal, tolerance};
 use crate::flat::{Encode, Flat};
-use crate::settings::{by_any_setting, setting_of};
+use crate::settings::{by_setting, setting_of};
 use crate::vectors::{Coefficients, Fixed};
 
 /// The point that a caller passes to `operation` as the coordinates `x` of the kind `kind`
@@ -66,7 +66,7 @@ pub fn setting_site_symmetry_point(
     #[wasm_bindgen(unchecked_param_type = "unknown")] x: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] options_tolerance: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
-    by_any_setting!(family, "siteSymmetry", |K, N, OPERATION| {
+    by_setting!(family, "siteSymmetry", every, |K, N, OPERATION| {
         let setting = setting_of!(K, key, index, OPERATION);
         Ok(match point::<N>(kind, x, options_tolerance, OPERATION)? {
             (Fixed::Exact(v), _) => Flat::of(
@@ -100,7 +100,7 @@ pub fn setting_orbit_point(
     #[wasm_bindgen(unchecked_param_type = "unknown")] x: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] options_tolerance: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
-    by_any_setting!(family, "orbit", |K, N, OPERATION| {
+    by_setting!(family, "orbit", every, |K, N, OPERATION| {
         let setting = setting_of!(K, key, index, OPERATION);
         Ok(match point::<N>(kind, x, options_tolerance, OPERATION)? {
             (Fixed::Exact(v), _) => entries(
@@ -146,7 +146,7 @@ pub fn setting_wyckoff_position(
     #[wasm_bindgen(unchecked_param_type = "unknown")] x: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] options_tolerance: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
-    by_any_setting!(family, "wyckoffPosition", |K, N, OPERATION| {
+    by_setting!(family, "wyckoffPosition", every, |K, N, OPERATION| {
         let setting = setting_of!(K, key, index, OPERATION);
         let position: &WyckoffPosition<N> = match point::<N>(kind, x, options_tolerance, OPERATION)?
         {
@@ -173,7 +173,7 @@ pub fn setting_wyckoff_positions(
     #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
-    by_any_setting!(family, "wyckoffPositions", |K, N, OPERATION| {
+    by_setting!(family, "wyckoffPositions", every, |K, N, OPERATION| {
         let setting = setting_of!(K, key, index, OPERATION);
         let positions: &[WyckoffPosition<N>] = setting.wyckoff_positions();
         Ok(Flat::of(positions, OPERATION)?)
@@ -238,7 +238,7 @@ pub fn setting_wyckoff_distances(
     #[wasm_bindgen(unchecked_param_type = "unknown")] options_basis: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] options_tolerance: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
-    by_any_setting!(family, "wyckoffDistances", |K, N, OPERATION| {
+    by_setting!(family, "wyckoffDistances", every, |K, N, OPERATION| {
         let setting = setting_of!(K, key, index, OPERATION);
         Ok(match point::<N>(kind, x, options_tolerance, OPERATION)? {
             (Fixed::Exact(v), _) => {

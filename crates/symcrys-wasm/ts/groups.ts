@@ -24,13 +24,13 @@ import type {
   PlaneGroup,
   PlanePointGroup,
 } from './keys.js';
-import { AFFINE_FAMILIES, familyOf, familyOfType, keyOf } from './keys.js';
+import { AFFINE_FAMILIES, DIMENSIONS, familyOf, familyOfType, keyOf } from './keys.js';
 import { SymOp, operationsOf, partsOf } from './operations.js';
 import type { AffineOp, PointOp } from './operations.js';
 import type { Rational } from './rational.js';
 import { settingOf } from './setting.js';
 import type { Setting } from './setting.js';
-import { DIMENSIONS, identifiedOf, indicesOf, orbitOf, sameNumbers, siteSymmetryOf } from './sites.js';
+import { identifiedOf, indicesOf, orbitOf, sameNumbers, siteSymmetryOf } from './sites.js';
 import type { Identified, OrbitEntry, Point, SiteSymmetry } from './sites.js';
 import { GIVEN, describe, given } from './values.js';
 
@@ -570,7 +570,7 @@ export class PointGroupMap {
 function directionKind(direction: unknown, operation: string): ['uvw', 'Uvw'] | ['hkl', 'Hkl'] {
   if (direction instanceof Uvw) return ['uvw', 'Uvw'];
   if (direction instanceof Hkl) return ['hkl', 'Hkl'];
-  throw new TypeError(`${operation}: the direction must be a Uvw or an Hkl, not ${describe(direction)}`);
+  throw new TypeError(`${operation}: the direction must be an instance of Uvw or of Hkl, not ${describe(direction)}`);
 }
 
 /** The group identified of a result of the crate: its family, the ordinal of its key, the index

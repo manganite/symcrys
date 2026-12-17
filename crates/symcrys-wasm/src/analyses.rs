@@ -8,9 +8,6 @@
 //! reads them again. Every answer is the crate's.
 
 use serde::Deserialize;
-use symcrys::crystal_classes::CrystalClass;
-use symcrys::line_point_groups::LinePointGroup;
-use symcrys::plane_point_groups::PlanePointGroup;
 use symcrys::{
     AffineGroupKey, AffineIdentified, CrystalForm, Dimension, DirectionElements, FormTypes, Hkl,
     Identified, NonMagnetic, OperationDescription, OperationKind, OrbitEntry, PointGroupKey,
@@ -29,7 +26,7 @@ use crate::flat::{Encode, Flat, encode_fields};
 use crate::indices::SymbolicParts;
 use crate::names::{Member, Named, named};
 use crate::operations::{self, Given, Translation};
-use crate::settings::{by_point_setting, setting_of};
+use crate::settings::{Family, by_setting, setting_of};
 
 named!(OperationKind {
     Identity,
@@ -345,7 +342,7 @@ pub fn setting_describe_operations(
     #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
-    by_point_setting!(family, "describeOperations", |K, N, OPERATION| {
+    by_setting!(family, "describeOperations", point, |K, N, OPERATION| {
         let setting = setting_of!(K, key, index, OPERATION);
         let list: &[OperationDescription<N>] = setting.describe_operations();
         Ok(descriptions(list, OPERATION)?)
@@ -449,7 +446,7 @@ pub fn setting_symmetry_directions(
     #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
-    by_point_setting!(family, "symmetryDirections", |K, N, OPERATION| {
+    by_setting!(family, "symmetryDirections", point, |K, N, OPERATION| {
         let setting = setting_of!(K, key, index, OPERATION);
         let list: &[SymmetryPosition<N>] = setting.symmetry_directions();
         Ok(positions(list, OPERATION)?)
@@ -516,7 +513,7 @@ pub fn setting_site_symmetry(
     #[wasm_bindgen(unchecked_param_type = "'uvw' | 'hkl'")] kind: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "readonly number[]")] site: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
-    by_point_setting!(family, "siteSymmetry", |K, N, OPERATION| {
+    by_setting!(family, "siteSymmetry", point, |K, N, OPERATION| {
         let setting = setting_of!(K, key, index, OPERATION);
         let face = is_face(kind, OPERATION)?;
         let indices = array::<i64, N>(
@@ -553,7 +550,7 @@ pub fn setting_orbit(
     #[wasm_bindgen(unchecked_param_type = "'uvw' | 'hkl'")] kind: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "readonly number[]")] site: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
-    by_point_setting!(family, "orbit", |K, N, OPERATION| {
+    by_setting!(family, "orbit", point, |K, N, OPERATION| {
         let setting = setting_of!(K, key, index, OPERATION);
         let face = is_face(kind, OPERATION)?;
         let indices = array::<i64, N>(
@@ -593,14 +590,13 @@ encode_fields!(IdentifiedParts {
 });
 
 impl IdentifiedParts {
-    /// The parts of `identified`, of a key of `family`, a result of `operation`.
-    pub(crate) fn of<K: PointGroupKey + std::fmt::Display, const N: usize>(
+    /// The parts of `identified`, a result of `operation`.
+    pub(crate) fn of<K: PointGroupKey + Family + std::fmt::Display, const N: usize>(
         identified: &Identified<K, N>,
-        family: &'static str,
         operation: &'static str,
     ) -> Result<Self, Refusal> {
         Ok(Self {
-            family,
+            family: K::NAME,
             key: crate::keys::key_result(identified.key(), operation)?,
             setting: identified
                 .setting()
@@ -611,15 +607,14 @@ impl IdentifiedParts {
         })
     }
 
-    /// The parts of a group with translations identified, of a key of `family`, a result of
-    /// `operation`: the same fields as those of a point group.
-    pub(crate) fn of_affine<K: AffineGroupKey + std::fmt::Display, const N: usize>(
+    /// The parts of a group with translations identified, a result of `operation`: the same
+    /// fields as those of a point group.
+    pub(crate) fn of_affine<K: AffineGroupKey + Family + std::fmt::Display, const N: usize>(
         identified: &AffineIdentified<K, N>,
-        family: &'static str,
         operation: &'static str,
     ) -> Result<Self, Refusal> {
         Ok(Self {
-            family,
+            family: K::NAME,
             key: crate::keys::key_result(identified.key(), operation)?,
             setting: identified
                 .setting()
@@ -734,11 +729,10 @@ impl<const N: usize, W: Translation<N>> GivenSite<N, W> {
     }
 }
 
-/// The point group of a site symmetry of the fields `$fields`, of the dimension `$n`, whose key is
-/// `$K` of the family `$family`: its site of the kind `$kind`, its operations affine where
-/// `$affine`.
+/// The point group of a site symmetry of the fields `$fields`, of the dimension `$n`: its site of
+/// the kind `$kind`, its operations affine where `$affine`.
 macro_rules! point_group_of {
-    ($fields:expr, $kind:expr, $affine:expr, $n:literal, $K:ty, $family:literal, $op:expr) => {{
+    ($fields:expr, $kind:expr, $affine:expr, $n:literal, $op:expr) => {{
         let fields = &$fields;
         let site = &fields.site.0;
         let indices = || array::<i64, $n>(integers(site, "the site", $op)?, "the site", $op);
@@ -765,7 +759,7 @@ macro_rules! point_group_of {
                 }
             };
         }
-        let identified: Identified<$K, $n> = match $kind {
+        let identified: Identified<_, $n> = match $kind {
             SiteKind::Uvw => identified!(Uvw(indices()?)),
             SiteKind::Hkl => identified!(Hkl(indices()?)),
             SiteKind::Exact => match point("exact")? {
@@ -778,7 +772,7 @@ macro_rules! point_group_of {
             },
         }
         .map_err(Refusal::of($op))?;
-        IdentifiedParts::of(&identified, $family, $op)?
+        IdentifiedParts::of(&identified, $op)?
     }};
 }
 
@@ -817,33 +811,9 @@ pub fn site_symmetry_point_group(
         OPERATION,
     )?;
     let parts = match n {
-        1 => point_group_of!(
-            fields,
-            kind,
-            affine,
-            1,
-            LinePointGroup,
-            "LinePointGroup",
-            OPERATION
-        ),
-        2 => point_group_of!(
-            fields,
-            kind,
-            affine,
-            2,
-            PlanePointGroup,
-            "PlanePointGroup",
-            OPERATION
-        ),
-        _ => point_group_of!(
-            fields,
-            kind,
-            affine,
-            3,
-            CrystalClass,
-            "CrystalClass",
-            OPERATION
-        ),
+        1 => point_group_of!(fields, kind, affine, 1, OPERATION),
+        2 => point_group_of!(fields, kind, affine, 2, OPERATION),
+        _ => point_group_of!(fields, kind, affine, 3, OPERATION),
     };
     Ok(Flat::of(&parts, OPERATION)?)
 }
@@ -916,7 +886,7 @@ pub fn setting_crystal_forms(
     #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
-    by_point_setting!(family, "crystalForms", |K, N, OPERATION| {
+    by_setting!(family, "crystalForms", point, |K, N, OPERATION| {
         let setting = setting_of!(K, key, index, OPERATION);
         let list: &[CrystalForm<N>] = setting.crystal_forms();
         Ok(forms(list, OPERATION)?)

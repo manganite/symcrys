@@ -29,10 +29,10 @@ import { frozen } from './values.js';
  * CellParameter.symbol(parameter); // => 'γ'
  * ```
  */
-export type CellParameter = (typeof members.CellParameter)[number];
+export type CellParameter = 'A' | 'B' | 'C' | 'Alpha' | 'Beta' | 'Gamma';
 
-/** The functions of {@link CellParameter}. */
-interface CellParameterFunctions {
+/** The functions of {@link CellParameter}, each the crate's. */
+export const CellParameter: {
   /**
    * ITA's symbol of the parameter.
    *
@@ -46,7 +46,7 @@ interface CellParameterFunctions {
    */
   symbol(x: CellParameter): string;
   /**
-   * The text form, ITA's symbol, which {@link CellParameterFunctions.parse} reads.
+   * The text form, ITA's symbol, which {@link CellParameter.parse} reads.
    *
    * @throws TypeError where `x` is no `CellParameter`.
    * @example
@@ -83,10 +83,7 @@ interface CellParameterFunctions {
    * ```
    */
   compare(a: CellParameter, b: CellParameter): -1 | 0 | 1;
-}
-
-/** The functions of {@link CellParameter}, each the crate's. */
-export const CellParameter: CellParameterFunctions = Object.freeze({
+} = Object.freeze({
   symbol: (x: CellParameter) => call(() => native.cell_parameter_symbol(x)),
   format: (x: CellParameter) => call(() => native.cell_parameter_format(x)),
   parse: (text: string) => call(() => native.cell_parameter_parse(text)) as CellParameter,
@@ -111,10 +108,10 @@ export const CellParameter: CellParameterFunctions = Object.freeze({
  * CellAngle.symbol(angle); // => 'β'
  * ```
  */
-export type CellAngle = (typeof members.CellAngle)[number];
+export type CellAngle = 'Alpha' | 'Beta' | 'Gamma';
 
-/** The functions of {@link CellAngle}. */
-interface CellAngleFunctions {
+/** The functions of {@link CellAngle}, each the crate's. */
+export const CellAngle: {
   /**
    * ITA's symbol of the angle.
    *
@@ -128,7 +125,7 @@ interface CellAngleFunctions {
    */
   symbol(x: CellAngle): string;
   /**
-   * The text form, ITA's symbol, which {@link CellAngleFunctions.parse} reads.
+   * The text form, ITA's symbol, which {@link CellAngle.parse} reads.
    *
    * @throws TypeError where `x` is no `CellAngle`.
    * @example
@@ -165,10 +162,7 @@ interface CellAngleFunctions {
    * ```
    */
   compare(a: CellAngle, b: CellAngle): -1 | 0 | 1;
-}
-
-/** The functions of {@link CellAngle}, each the crate's. */
-export const CellAngle: CellAngleFunctions = Object.freeze({
+} = Object.freeze({
   symbol: (x: CellAngle) => call(() => native.cell_angle_symbol(x)),
   format: (x: CellAngle) => call(() => native.cell_angle_format(x)),
   parse: (text: string) => call(() => native.cell_angle_parse(text)) as CellAngle,
@@ -210,7 +204,7 @@ export interface CellRestrictions {
 /**
  * The 14 Bravais lattices of three dimensions, by the names of their variants, `'AP'` to `'CF'`
  * (ITA 2016 Table 1.3.4.1, p. 39); the symbol, `aP` to `cF`, is
- * {@link BravaisLatticeFunctions.symbol}.
+ * {@link BravaisLattice.symbol}.
  *
  * @see {@link https://docs.rs/symcrys/latest/symcrys/crystal_classes/enum.BravaisLattice.html |
  * BravaisLattice} of the crate.
@@ -222,10 +216,11 @@ export interface CellRestrictions {
  * BravaisLattice.symbol(lattice); // => 'hR'
  * ```
  */
-export type BravaisLattice = (typeof members.BravaisLattice)[number];
+export type BravaisLattice =
+  | 'AP' | 'MP' | 'MS' | 'OP' | 'OS' | 'OI' | 'OF' | 'TP' | 'TI' | 'HP' | 'HR' | 'CP' | 'CI' | 'CF';
 
-/** The functions of {@link BravaisLattice}. */
-interface BravaisLatticeFunctions {
+/** The functions of {@link BravaisLattice}, each the crate's. */
+export const BravaisLattice: {
   /**
    * The 14 Bravais lattices, in the order of ITA 2016 Table 1.3.4.1 (p. 39).
    *
@@ -262,7 +257,7 @@ interface BravaisLatticeFunctions {
    */
   conventionalCell(x: BravaisLattice): LatticeCell;
   /**
-   * The text form, the symbol, which {@link BravaisLatticeFunctions.parse} reads.
+   * The text form, the symbol, which {@link BravaisLattice.parse} reads.
    *
    * @throws TypeError where `x` is no `BravaisLattice`.
    * @example
@@ -286,10 +281,7 @@ interface BravaisLatticeFunctions {
    * ```
    */
   parse(text: string): BravaisLattice;
-}
-
-/** The functions of {@link BravaisLattice}, each the crate's. */
-export const BravaisLattice: BravaisLatticeFunctions = Object.freeze({
+} = Object.freeze({
   ALL: members.BravaisLattice,
   symbol: (x: BravaisLattice) => call(() => native.bravais_lattice_symbol(x)),
   conventionalCell: (x: BravaisLattice) =>
@@ -313,10 +305,10 @@ export const BravaisLattice: BravaisLatticeFunctions = Object.freeze({
  * PlaneBravaisLattice.isCentred(lattice); // => true
  * ```
  */
-export type PlaneBravaisLattice = (typeof members.PlaneBravaisLattice)[number];
+export type PlaneBravaisLattice = 'Mp' | 'Op' | 'Oc' | 'Tp' | 'Hp';
 
-/** The functions of {@link PlaneBravaisLattice}. */
-interface PlaneBravaisLatticeFunctions {
+/** The functions of {@link PlaneBravaisLattice}, each the crate's. */
+export const PlaneBravaisLattice: {
   /**
    * The 5 Bravais lattices of the plane, in the order of ITA 2016 Table 2.1.1.1 (p. 143).
    *
@@ -353,7 +345,7 @@ interface PlaneBravaisLatticeFunctions {
    */
   isCentred(x: PlaneBravaisLattice): boolean;
   /**
-   * The text form, the symbol, which {@link PlaneBravaisLatticeFunctions.parse} reads.
+   * The text form, the symbol, which {@link PlaneBravaisLattice.parse} reads.
    *
    * @throws TypeError where `x` is no `PlaneBravaisLattice`.
    * @example
@@ -377,10 +369,7 @@ interface PlaneBravaisLatticeFunctions {
    * ```
    */
   parse(text: string): PlaneBravaisLattice;
-}
-
-/** The functions of {@link PlaneBravaisLattice}, each the crate's. */
-export const PlaneBravaisLattice: PlaneBravaisLatticeFunctions = Object.freeze({
+} = Object.freeze({
   ALL: members.PlaneBravaisLattice,
   symbol: (x: PlaneBravaisLattice) => call(() => native.plane_bravais_lattice_symbol(x)),
   isCentred: (x: PlaneBravaisLattice) => call(() => native.plane_bravais_lattice_is_centred(x)),
@@ -403,10 +392,12 @@ export const PlaneBravaisLattice: PlaneBravaisLatticeFunctions = Object.freeze({
  * LatticeSystem.bravaisLattices(system); // => ['HR']
  * ```
  */
-export type LatticeSystem = (typeof members.LatticeSystem)[number];
+export type LatticeSystem =
+  | 'Triclinic' | 'Monoclinic' | 'Orthorhombic' | 'Tetragonal' | 'Hexagonal' | 'Rhombohedral'
+  | 'Cubic';
 
-/** The functions of {@link LatticeSystem}. */
-interface LatticeSystemFunctions {
+/** The functions of {@link LatticeSystem}, each the crate's. */
+export const LatticeSystem: {
   /**
    * The 7 lattice systems, in the order of ITA 2016 Table 1.3.4.1 (p. 39).
    *
@@ -420,7 +411,7 @@ interface LatticeSystemFunctions {
   readonly ALL: readonly LatticeSystem[];
   /**
    * The Bravais lattices of the lattice system, in the order of
-   * {@link BravaisLatticeFunctions.ALL}.
+   * {@link BravaisLattice.ALL}.
    *
    * @throws TypeError where `x` is no `LatticeSystem`.
    * @example
@@ -458,10 +449,7 @@ interface LatticeSystemFunctions {
    * ```
    */
   holohedry(x: LatticeSystem): CrystalClass;
-}
-
-/** The functions of {@link LatticeSystem}, each the crate's. */
-export const LatticeSystem: LatticeSystemFunctions = Object.freeze({
+} = Object.freeze({
   ALL: members.LatticeSystem,
   bravaisLattices: (x: LatticeSystem) =>
     Object.freeze(call(() => native.lattice_system_bravais_lattices(x)) as BravaisLattice[]),
@@ -483,10 +471,10 @@ export const LatticeSystem: LatticeSystemFunctions = Object.freeze({
  * CellChoice.number(choice); // => 2
  * ```
  */
-export type CellChoice = (typeof members.CellChoice)[number];
+export type CellChoice = 'One' | 'Two' | 'Three';
 
-/** The functions of {@link CellChoice}. */
-interface CellChoiceFunctions {
+/** The functions of {@link CellChoice}, each the crate's. */
+export const CellChoice: {
   /**
    * The number of the cell choice, 1, 2 or 3.
    *
@@ -513,7 +501,7 @@ interface CellChoiceFunctions {
    */
   from(n: number): CellChoice;
   /**
-   * The text form, the number, which {@link CellChoiceFunctions.parse} reads.
+   * The text form, the number, which {@link CellChoice.parse} reads.
    *
    * @throws TypeError where `x` is no `CellChoice`.
    * @example
@@ -548,10 +536,7 @@ interface CellChoiceFunctions {
    * ```
    */
   default(): CellChoice;
-}
-
-/** The functions of {@link CellChoice}, each the crate's. */
-export const CellChoice: CellChoiceFunctions = Object.freeze({
+} = Object.freeze({
   number: (x: CellChoice) => call(() => native.cell_choice_number(x)),
   from: (n: number) => call(() => native.cell_choice_from(n)) as CellChoice,
   format: (x: CellChoice) => call(() => native.cell_choice_format(x)),
@@ -572,10 +557,10 @@ export const CellChoice: CellChoiceFunctions = Object.freeze({
  * UniqueAxis.letter(axis); // => 'c'
  * ```
  */
-export type UniqueAxis = (typeof members.UniqueAxis)[number];
+export type UniqueAxis = 'A' | 'B' | 'C';
 
-/** The functions of {@link UniqueAxis}. */
-interface UniqueAxisFunctions {
+/** The functions of {@link UniqueAxis}, each the crate's. */
+export const UniqueAxis: {
   /**
    * The letter of the axis, `a`, `b` or `c`.
    *
@@ -589,7 +574,7 @@ interface UniqueAxisFunctions {
    */
   letter(x: UniqueAxis): string;
   /**
-   * The text form, the letter, which {@link UniqueAxisFunctions.parse} reads.
+   * The text form, the letter, which {@link UniqueAxis.parse} reads.
    *
    * @throws TypeError where `x` is no `UniqueAxis`.
    * @example
@@ -624,10 +609,7 @@ interface UniqueAxisFunctions {
    * ```
    */
   default(): UniqueAxis;
-}
-
-/** The functions of {@link UniqueAxis}, each the crate's. */
-export const UniqueAxis: UniqueAxisFunctions = Object.freeze({
+} = Object.freeze({
   letter: (x: UniqueAxis) => call(() => native.unique_axis_letter(x)),
   format: (x: UniqueAxis) => call(() => native.unique_axis_format(x)),
   parse: (text: string) => call(() => native.unique_axis_parse(text)) as UniqueAxis,
@@ -648,10 +630,10 @@ export const UniqueAxis: UniqueAxisFunctions = Object.freeze({
  * OrthorhombicSetting.symbol(setting); // => 'ba-c'
  * ```
  */
-export type OrthorhombicSetting = (typeof members.OrthorhombicSetting)[number];
+export type OrthorhombicSetting = 'Abc' | 'BaMinusC' | 'Cab' | 'MinusCba' | 'Bca' | 'AMinusCb';
 
-/** The functions of {@link OrthorhombicSetting}. */
-interface OrthorhombicSettingFunctions {
+/** The functions of {@link OrthorhombicSetting}, each the crate's. */
+export const OrthorhombicSetting: {
   /**
    * The six settings, in the order of ITA.
    *
@@ -689,7 +671,7 @@ interface OrthorhombicSettingFunctions {
    */
   symbol(x: OrthorhombicSetting): string;
   /**
-   * The text form, the symbol, which {@link OrthorhombicSettingFunctions.parse} reads.
+   * The text form, the symbol, which {@link OrthorhombicSetting.parse} reads.
    *
    * @throws TypeError where `x` is no `OrthorhombicSetting`.
    * @example
@@ -724,10 +706,7 @@ interface OrthorhombicSettingFunctions {
    * ```
    */
   default(): OrthorhombicSetting;
-}
-
-/** The functions of {@link OrthorhombicSetting}, each the crate's. */
-export const OrthorhombicSetting: OrthorhombicSettingFunctions = Object.freeze({
+} = Object.freeze({
   ALL: members.OrthorhombicSetting,
   basis: (x: OrthorhombicSetting) =>
     Flat.read(call(() => native.orthorhombic_setting_basis(x)), (r) => r.rows()),
@@ -752,12 +731,12 @@ export const OrthorhombicSetting: OrthorhombicSettingFunctions = Object.freeze({
  * RhombohedralSetting.format(setting); // => 'reverse'
  * ```
  */
-export type RhombohedralSetting = (typeof members.RhombohedralSetting)[number];
+export type RhombohedralSetting = 'Obverse' | 'Reverse';
 
-/** The functions of {@link RhombohedralSetting}. */
-interface RhombohedralSettingFunctions {
+/** The functions of {@link RhombohedralSetting}, each the crate's. */
+export const RhombohedralSetting: {
   /**
-   * The text form, `obverse` or `reverse`, which {@link RhombohedralSettingFunctions.parse}
+   * The text form, `obverse` or `reverse`, which {@link RhombohedralSetting.parse}
    * reads.
    *
    * @throws TypeError where `x` is no `RhombohedralSetting`.
@@ -793,10 +772,7 @@ interface RhombohedralSettingFunctions {
    * ```
    */
   default(): RhombohedralSetting;
-}
-
-/** The functions of {@link RhombohedralSetting}, each the crate's. */
-export const RhombohedralSetting: RhombohedralSettingFunctions = Object.freeze({
+} = Object.freeze({
   format: (x: RhombohedralSetting) => call(() => native.rhombohedral_setting_format(x)),
   parse: (text: string) =>
     call(() => native.rhombohedral_setting_parse(text)) as RhombohedralSetting,
@@ -817,10 +793,10 @@ export const RhombohedralSetting: RhombohedralSettingFunctions = Object.freeze({
  * cell === TripleHexagonalCell.default(); // => false
  * ```
  */
-export type TripleHexagonalCell = (typeof members.TripleHexagonalCell)[number];
+export type TripleHexagonalCell = 'R1' | 'R2' | 'R3';
 
-/** The functions of {@link TripleHexagonalCell}. */
-interface TripleHexagonalCellFunctions {
+/** The functions of {@link TripleHexagonalCell}, each the crate's. */
+export const TripleHexagonalCell: {
   /**
    * The standard cell, R₁.
    *
@@ -832,10 +808,7 @@ interface TripleHexagonalCellFunctions {
    * ```
    */
   default(): TripleHexagonalCell;
-}
-
-/** The functions of {@link TripleHexagonalCell}, each the crate's. */
-export const TripleHexagonalCell: TripleHexagonalCellFunctions = Object.freeze({
+} = Object.freeze({
   default: () => call(() => native.triple_hexagonal_cell_default()) as TripleHexagonalCell,
 });
 
@@ -853,10 +826,10 @@ export const TripleHexagonalCell: TripleHexagonalCellFunctions = Object.freeze({
  * cell === PrimitiveTetragonalCell.default(); // => false
  * ```
  */
-export type PrimitiveTetragonalCell = (typeof members.PrimitiveTetragonalCell)[number];
+export type PrimitiveTetragonalCell = 'Conventional' | 'C1' | 'C2';
 
-/** The functions of {@link PrimitiveTetragonalCell}. */
-interface PrimitiveTetragonalCellFunctions {
+/** The functions of {@link PrimitiveTetragonalCell}, each the crate's. */
+export const PrimitiveTetragonalCell: {
   /**
    * The standard cell, the conventional one.
    *
@@ -868,10 +841,7 @@ interface PrimitiveTetragonalCellFunctions {
    * ```
    */
   default(): PrimitiveTetragonalCell;
-}
-
-/** The functions of {@link PrimitiveTetragonalCell}, each the crate's. */
-export const PrimitiveTetragonalCell: PrimitiveTetragonalCellFunctions = Object.freeze({
+} = Object.freeze({
   default: () =>
     call(() => native.primitive_tetragonal_cell_default()) as PrimitiveTetragonalCell,
 });
@@ -890,10 +860,10 @@ export const PrimitiveTetragonalCell: PrimitiveTetragonalCellFunctions = Object.
  * cell === BodyCentredTetragonalCell.default(); // => false
  * ```
  */
-export type BodyCentredTetragonalCell = (typeof members.BodyCentredTetragonalCell)[number];
+export type BodyCentredTetragonalCell = 'Conventional' | 'F1' | 'F2' | 'Primitive';
 
-/** The functions of {@link BodyCentredTetragonalCell}. */
-interface BodyCentredTetragonalCellFunctions {
+/** The functions of {@link BodyCentredTetragonalCell}, each the crate's. */
+export const BodyCentredTetragonalCell: {
   /**
    * The standard cell, the conventional one.
    *
@@ -905,10 +875,7 @@ interface BodyCentredTetragonalCellFunctions {
    * ```
    */
   default(): BodyCentredTetragonalCell;
-}
-
-/** The functions of {@link BodyCentredTetragonalCell}, each the crate's. */
-export const BodyCentredTetragonalCell: BodyCentredTetragonalCellFunctions = Object.freeze({
+} = Object.freeze({
   default: () =>
     call(() => native.body_centred_tetragonal_cell_default()) as BodyCentredTetragonalCell,
 });
@@ -928,10 +895,10 @@ export const BodyCentredTetragonalCell: BodyCentredTetragonalCellFunctions = Obj
  * cell === HexagonalCell.default(); // => false
  * ```
  */
-export type HexagonalCell = (typeof members.HexagonalCell)[number];
+export type HexagonalCell = 'Conventional' | 'C1' | 'C2' | 'C3' | 'H1' | 'H2' | 'H3' | 'D1' | 'D2';
 
-/** The functions of {@link HexagonalCell}. */
-interface HexagonalCellFunctions {
+/** The functions of {@link HexagonalCell}, each the crate's. */
+export const HexagonalCell: {
   /**
    * The standard cell, the conventional one.
    *
@@ -943,10 +910,7 @@ interface HexagonalCellFunctions {
    * ```
    */
   default(): HexagonalCell;
-}
-
-/** The functions of {@link HexagonalCell}, each the crate's. */
-export const HexagonalCell: HexagonalCellFunctions = Object.freeze({
+} = Object.freeze({
   default: () => call(() => native.hexagonal_cell_default()) as HexagonalCell,
 });
 
@@ -964,10 +928,10 @@ export const HexagonalCell: HexagonalCellFunctions = Object.freeze({
  * cell === CentredCubicCell.default(); // => false
  * ```
  */
-export type CentredCubicCell = (typeof members.CentredCubicCell)[number];
+export type CentredCubicCell = 'Conventional' | 'Primitive';
 
-/** The functions of {@link CentredCubicCell}. */
-interface CentredCubicCellFunctions {
+/** The functions of {@link CentredCubicCell}, each the crate's. */
+export const CentredCubicCell: {
   /**
    * The standard cell, the conventional one.
    *
@@ -979,10 +943,7 @@ interface CentredCubicCellFunctions {
    * ```
    */
   default(): CentredCubicCell;
-}
-
-/** The functions of {@link CentredCubicCell}, each the crate's. */
-export const CentredCubicCell: CentredCubicCellFunctions = Object.freeze({
+} = Object.freeze({
   default: () => call(() => native.centred_cubic_cell_default()) as CentredCubicCell,
 });
 
@@ -1006,8 +967,8 @@ export interface MonoclinicCell {
   readonly cellChoice: CellChoice;
 }
 
-/** The functions of {@link MonoclinicCell}. */
-interface MonoclinicCellFunctions {
+/** The functions of {@link MonoclinicCell}, each the crate's. */
+export const MonoclinicCell: {
   /**
    * The standard cell, unique axis b and cell choice 1.
    *
@@ -1019,10 +980,7 @@ interface MonoclinicCellFunctions {
    * ```
    */
   default(): MonoclinicCell;
-}
-
-/** The functions of {@link MonoclinicCell}, each the crate's. */
-export const MonoclinicCell: MonoclinicCellFunctions = Object.freeze({
+} = Object.freeze({
   default: () => frozen(call(() => native.monoclinic_cell_default()) as MonoclinicCell),
 });
 
@@ -1052,8 +1010,8 @@ export type CentredOrthorhombicCell =
       readonly kind: 'Primitive';
     };
 
-/** The functions of {@link CentredOrthorhombicCell}. */
-interface CentredOrthorhombicCellFunctions {
+/** The functions of {@link CentredOrthorhombicCell}, each the crate's. */
+export const CentredOrthorhombicCell: {
   /**
    * The standard cell, the conventional one in the setting `abc`.
    *
@@ -1065,10 +1023,7 @@ interface CentredOrthorhombicCellFunctions {
    * ```
    */
   default(): CentredOrthorhombicCell;
-}
-
-/** The functions of {@link CentredOrthorhombicCell}, each the crate's. */
-export const CentredOrthorhombicCell: CentredOrthorhombicCellFunctions = Object.freeze({
+} = Object.freeze({
   default: () =>
     frozen(call(() => native.centred_orthorhombic_cell_default()) as CentredOrthorhombicCell),
 });
@@ -1126,8 +1081,8 @@ export type RhombohedralCell =
       readonly kind: 'A3';
     };
 
-/** The functions of {@link RhombohedralCell}. */
-interface RhombohedralCellFunctions {
+/** The functions of {@link RhombohedralCell}, each the crate's. */
+export const RhombohedralCell: {
   /**
    * The standard cell, the triple hexagonal cell R₁ in the obverse setting.
    *
@@ -1139,10 +1094,7 @@ interface RhombohedralCellFunctions {
    * ```
    */
   default(): RhombohedralCell;
-}
-
-/** The functions of {@link RhombohedralCell}, each the crate's. */
-export const RhombohedralCell: RhombohedralCellFunctions = Object.freeze({
+} = Object.freeze({
   default: () => frozen(call(() => native.rhombohedral_cell_default()) as RhombohedralCell),
 });
 
@@ -1244,8 +1196,8 @@ export type LatticeCell =
       readonly centredCubicCell: CentredCubicCell;
     };
 
-/** The functions of {@link LatticeCell}. */
-interface LatticeCellFunctions {
+/** The functions of {@link LatticeCell}, each the crate's. */
+export const LatticeCell: {
   /**
    * The Bravais lattice of the cell.
    *
@@ -1293,10 +1245,7 @@ interface LatticeCellFunctions {
    * ```
    */
   changeTo(x: LatticeCell, to: LatticeCell): CoordinateChange;
-}
-
-/** The functions of {@link LatticeCell}, each the crate's. */
-export const LatticeCell: LatticeCellFunctions = Object.freeze({
+} = Object.freeze({
   lattice: (x: LatticeCell) => call(() => native.lattice_cell_lattice(x)) as BravaisLattice,
   basis: (x: LatticeCell) => Flat.read(call(() => native.lattice_cell_basis(x)), (r) => r.rationalRows()),
   changeTo: (x: LatticeCell, to: LatticeCell) =>

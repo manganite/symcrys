@@ -327,8 +327,30 @@ pub(crate) fn serde_reason(error: &serde_wasm_bindgen::Error) -> String {
     text.strip_prefix("Error: ").unwrap_or(&text).to_owned()
 }
 
-/// The type of a value as JavaScript's `typeof` names it, `null` for `null`, and an array or
-/// another object as such.
+#[wasm_bindgen]
+extern "C" {
+    /// `Object.getPrototypeOf(value)`, which throws for a proxy whose trap throws.
+    #[wasm_bindgen(js_namespace = Object, js_name = getPrototypeOf, catch)]
+    fn prototype_of(value: &JsValue) -> Result<JsValue, JsValue>;
+    /// `Reflect.get(target, key)`, which throws for a target that is no object or a getter that
+    /// throws.
+    #[wasm_bindgen(js_namespace = Reflect, js_name = get, catch)]
+    fn property(target: &JsValue, key: &JsValue) -> Result<JsValue, JsValue>;
+}
+
+/// The name of the class of an object, the name of the constructor of its prototype, where it has
+/// one other than `Object`.
+fn class_name(value: &JsValue) -> Option<String> {
+    let prototype = prototype_of(value).ok()?;
+    let constructor = property(&prototype, &JsValue::from_str("constructor")).ok()?;
+    let name = property(&constructor, &JsValue::from_str("name"))
+        .ok()?
+        .as_string()?;
+    (!name.is_empty() && name != "Object").then_some(name)
+}
+
+/// A value of a caller as a refusal names it, as the layer in TypeScript does (`describe` of
+/// `ts/values.ts`): its `typeof`, `null`, an array, an instance of its class, or an object.
 pub(crate) fn type_of(value: &JsValue) -> String {
     if value.is_null() {
         return "null".to_owned();
@@ -337,7 +359,10 @@ pub(crate) fn type_of(value: &JsValue) -> String {
         return "an array".to_owned();
     }
     if value.is_object() {
-        return "an object".to_owned();
+        return class_name(value).map_or_else(
+            || "an object".to_owned(),
+            |name| format!("an instance of {name}"),
+        );
     }
     value
         .js_typeof()

@@ -147,7 +147,7 @@ test('a query selects a setting by its symbol and the choices of the family', ()
   );
   throwsError(() => LineGroup.of('pm').settingWith({ symbol: 2 }), TypeError, 'LineGroup.settingWith: the option symbol must be a string, not number');
   throwsError(() => CrystalClass.of('m').settingWith('m11'), TypeError, 'CrystalClass.settingWith: the options must be an object, not string');
-  throwsError(() => CrystalClass.of('m').settingWith(new Map([['symbol', 'm11']])), TypeError, 'CrystalClass.settingWith: the options must be a plain object of their own properties, not a Map');
+  throwsError(() => CrystalClass.of('m').settingWith(new Map([['symbol', 'm11']])), TypeError, 'CrystalClass.settingWith: the options must be a plain object of their own properties, not an instance of Map');
   // An option given as undefined is the default.
   assert.equal(CrystalClass.of('m').settingWith({ symbol: undefined, uniqueAxis: undefined }).isDefault(), true);
 });
@@ -176,7 +176,7 @@ test('settings compare by key and index; those of other families never are equal
   assert.ok(a.equals(CrystalClass.of('m').setting(1)));
   assert.equal(a.equals(CrystalClass.of('m').setting(2)), false);
   assert.equal(a.equals(PlanePointGroup.of('m').defaultSetting()), false);
-  throwsError(() => a.equals('1 m 1'), TypeError, 'Setting.equals: other must be a Setting, not string');
+  throwsError(() => a.equals('1 m 1'), TypeError, 'Setting.equals: other must be an instance of Setting, not string');
 });
 
 test('the cell restrictions are those of ITA', () => {
@@ -211,6 +211,6 @@ test('the lattice basis is that of the Cartesian frame of the crate', () => {
 
 test('a method of some families only is refused for another', () => {
   const plane = PlanePointGroup.of('m').defaultSetting();
-  throwsError(() => plane.axes(), TypeError, 'Setting.axes: is asked of the settings of a CrystalClass; this is a setting of a PlanePointGroup');
+  throwsError(() => plane.axes(), TypeError, 'Setting.axes: is asked of the settings of the family CrystalClass; this is a setting of the family PlanePointGroup');
   throwsError(() => LinePointGroup.of('m').defaultSetting().uniqueAxis(), TypeError);
 });

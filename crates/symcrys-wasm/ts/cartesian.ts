@@ -20,9 +20,9 @@ import type {
   PlanePointGroup,
   PointGroupKey,
 } from './keys.js';
-import { POINT_FAMILIES, familyOf, familyOfType, keyOf } from './keys.js';
+import { DIMENSIONS, POINT_FAMILIES, familyOf, familyOfType, keyOf } from './keys.js';
 import { Setting, settingOf } from './setting.js';
-import { DIMENSIONS, cartesianSiteSymmetryOf, indicesOf, orbitOf, sameNumbers } from './sites.js';
+import { cartesianSiteSymmetryOf, indicesOf, orbitOf, sameNumbers } from './sites.js';
 import type { OrbitEntry, SiteSymmetry } from './sites.js';
 import { GIVEN, describe, given } from './values.js';
 

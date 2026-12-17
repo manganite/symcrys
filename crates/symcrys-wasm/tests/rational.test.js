@@ -149,11 +149,11 @@ test('the denominator 0 is refused as the crate refuses it', () => {
 });
 
 test('an argument that is no Rational is a TypeError', () => {
-  throwsType(() => new Rational(1, 2).equals(0.5), 'Rational.equals: other must be a Rational, not number');
+  throwsType(() => new Rational(1, 2).equals(0.5), 'Rational.equals: other must be an instance of Rational, not number');
   throwsType(() => new Rational(1, 2).equals({ numerator: 1, denominator: 2 }),
-    'Rational.equals: other must be a Rational, not an object');
-  throwsType(() => Rational.compare(Rational.ONE, null), 'Rational.compare: b must be a Rational, not null');
-  throwsType(() => Rational.compare(new Date(0), Rational.ONE), 'Rational.compare: a must be a Rational, not a Date');
+    'Rational.equals: other must be an instance of Rational, not an object');
+  throwsType(() => Rational.compare(Rational.ONE, null), 'Rational.compare: b must be an instance of Rational, not null');
+  throwsType(() => Rational.compare(new Date(0), Rational.ONE), 'Rational.compare: a must be an instance of Rational, not an instance of Date');
 });
 
 test('an instance not made by the package is read again by the crate', () => {
@@ -227,9 +227,9 @@ test('the JSON form is the fields and reads back as the value', () => {
 
 test('a JSON form of another shape is refused', () => {
   throwsType(() => Rational.fromJSON(null),
-    'Rational.fromJSON: the JSON form of a Rational is an object { numerator, denominator }, not null');
+    'Rational.fromJSON: the JSON form of Rational is an object { numerator, denominator }, not null');
   throwsType(() => Rational.fromJSON('1/2'),
-    'Rational.fromJSON: the JSON form of a Rational is an object { numerator, denominator }, not string');
+    'Rational.fromJSON: the JSON form of Rational is an object { numerator, denominator }, not string');
   throwsType(() => Rational.fromJSON({ numerator: 1 }),
     'Rational.fromJSON: the denominator must be a number, not undefined');
   throwsType(() => Rational.fromJSON({ numerator: '1', denominator: 2 }),

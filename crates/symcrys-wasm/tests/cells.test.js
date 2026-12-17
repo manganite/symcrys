@@ -215,7 +215,7 @@ test('the defaults are the standard cells and settings of the crate', () => {
 
 test('a member or a cell of no type of the crate is refused', () => {
   throwsError(() => BravaisLattice.symbol('XX'), TypeError,
-    'BravaisLattice.symbol: x must be a BravaisLattice, one of AP, MP, MS, OP, OS, OI, OF, TP, TI, HP, HR, CP, CI, CF, not \'XX\'');
+    'BravaisLattice.symbol: x must be a member of BravaisLattice, one of AP, MP, MS, OP, OS, OI, OF, TP, TI, HP, HR, CP, CI, CF, not \'XX\'');
   throwsError(() => UniqueAxis.letter(1), TypeError, 'UniqueAxis.letter: x must be a string, not number');
   throwsError(() => CellAngle.compare('Alpha', 'A'), TypeError);
   throwsError(() => LatticeCell.lattice({ kind: 'XX' }), TypeError);

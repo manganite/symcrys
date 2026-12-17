@@ -38,10 +38,11 @@ import { GIVEN, describe, frozen, given } from './values.js';
  * kinds; // => ['Rotation', 'Rotation', 'Rotation', 'Rotation', 'Mirror', 'Mirror', 'Glide', 'Glide']
  * ```
  */
-export type SymmetryElementKind = (typeof members.SymmetryElementKind)[number];
+export type SymmetryElementKind =
+  | 'Mirror' | 'Glide' | 'Rotation' | 'Screw' | 'Rotoinversion' | 'Centre';
 
-/** The functions of {@link SymmetryElementKind}. */
-interface SymmetryElementKindFunctions {
+/** The functions of {@link SymmetryElementKind}, each the crate's. */
+export const SymmetryElementKind: {
   /**
    * Compares two kinds in the order of the crate, that of their variants: -1, 0 or 1.
    *
@@ -54,10 +55,7 @@ interface SymmetryElementKindFunctions {
    * ```
    */
   compare(a: SymmetryElementKind, b: SymmetryElementKind): -1 | 0 | 1;
-}
-
-/** The functions of {@link SymmetryElementKind}, each the crate's. */
-export const SymmetryElementKind: SymmetryElementKindFunctions = Object.freeze({
+} = Object.freeze({
   compare: (a: SymmetryElementKind, b: SymmetryElementKind) =>
     call(() => native.symmetry_element_kind_compare(a, b)),
 });
@@ -274,7 +272,7 @@ export class SymmetryElement {
       const { kind, hasTimeReversal } = fields;
       if (typeof kind !== 'string' || !members.SymmetryElementKind.includes(kind as SymmetryElementKind)) {
         throw new TypeError(
-          `${operation}: kind must be a SymmetryElementKind, one of ` +
+          `${operation}: kind must be a member of SymmetryElementKind, one of ` +
             `${members.SymmetryElementKind.join(', ')}, not ${describe(kind)}`,
         );
       }

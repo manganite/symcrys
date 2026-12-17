@@ -27,6 +27,7 @@ import {
   familyOf,
   familyOfType,
   keyOf,
+  pointFamilyOf,
   positionOf,
 } from './keys.js';
 import { operationsOf } from './operations.js';
@@ -743,7 +744,7 @@ export class Setting<K extends CatalogueKey> {
     const [kind, point] = pointOf(x, operation);
     const { basis, tolerance } = optionsOf(options, operation, ['basis', 'tolerance']);
     if (basis !== undefined && !(basis instanceof Lattice)) {
-      throw new TypeError(`${operation}: the basis must be a Lattice, not ${describe(basis)}`);
+      throw new TypeError(`${operation}: the basis must be an instance of Lattice, not ${describe(basis)}`);
     }
     return distancesOf(
       kind === 'exact',
@@ -866,9 +867,8 @@ export class Setting<K extends CatalogueKey> {
   pointGroup(this: Setting<LineGroup>): Setting<LinePointGroup>;
   pointGroup(this: Setting<AffineGroupKey>): Setting<PlanePointGroup | LinePointGroup> {
     this.#of(AFFINE_FAMILIES, 'Setting.pointGroup');
-    const family: Family = this.#family() === 'LineGroup' ? 'LinePointGroup' : 'PlanePointGroup';
     return settingOfData(
-      family,
+      pointFamilyOf(this.#family()),
       call(() => native.setting_point_group(this.#family(), this.#ordinal(), this.#index)),
     );
   }
@@ -946,7 +946,7 @@ export class Setting<K extends CatalogueKey> {
    */
   equals(other: Setting<CatalogueKey>): boolean {
     if (!(other instanceof Setting)) {
-      throw new TypeError(`Setting.equals: other must be a Setting, not ${describe(other)}`);
+      throw new TypeError(`Setting.equals: other must be an instance of Setting, not ${describe(other)}`);
     }
     return other.#key === this.#key && other.#index === this.#index;
   }
@@ -972,7 +972,7 @@ export class Setting<K extends CatalogueKey> {
     if (!families.includes(own)) {
       const kind = families === POINT_FAMILIES ? 'point group' : 'group with translations';
       throw new TypeError(
-        `${operation}: is asked of the settings of a ${kind}; this is a setting of a ${own}`,
+        `${operation}: is asked of the settings of a ${kind}; this is a setting of the family ${own}`,
       );
     }
   }
@@ -993,7 +993,7 @@ export class Setting<K extends CatalogueKey> {
     const own = this.#family();
     if (own !== family) {
       throw new TypeError(
-        `${operation}: is asked of the settings of a ${family}; this is a setting of a ${own}`,
+        `${operation}: is asked of the settings of the family ${family}; this is a setting of the family ${own}`,
       );
     }
   }

@@ -8,11 +8,6 @@
 use std::ops::Deref;
 use std::rc::Rc;
 
-use symcrys::crystal_classes::CrystalClass;
-use symcrys::line_groups::LineGroup;
-use symcrys::line_point_groups::LinePointGroup;
-use symcrys::plane_groups::PlaneGroup;
-use symcrys::plane_point_groups::PlanePointGroup;
 use symcrys::{AffineGroup, AffineOp, Hkl, NonMagnetic, PointGroupMap, Rational, Uvw, Vector};
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
@@ -24,7 +19,7 @@ use crate::boundary::{Refusal, index_of, number};
 use crate::flat::Flat;
 use crate::operations::{self, Given};
 use crate::points::{point, points_tolerance};
-use crate::settings::{by_affine_setting, setting_of};
+use crate::settings::{by_setting, setting_of};
 use crate::vectors::Fixed;
 
 /// The group of a caller of a dimension, shared with its point-group map.
@@ -240,21 +235,15 @@ impl HeldAffineGroup {
     pub fn point_group(&self) -> Result<Vec<f64>, JsValue> {
         const OPERATION: &str = "AffineGroup.pointGroup";
         let parts = match &self.group {
-            Affine::Line(g) => IdentifiedParts::of::<LinePointGroup, 1>(
-                &g.point_group().map_err(Refusal::of(OPERATION))?,
-                "LinePointGroup",
-                OPERATION,
-            )?,
-            Affine::Plane(g) => IdentifiedParts::of::<PlanePointGroup, 2>(
-                &g.point_group().map_err(Refusal::of(OPERATION))?,
-                "PlanePointGroup",
-                OPERATION,
-            )?,
-            Affine::Space(g) => IdentifiedParts::of::<CrystalClass, 3>(
-                &g.point_group().map_err(Refusal::of(OPERATION))?,
-                "CrystalClass",
-                OPERATION,
-            )?,
+            Affine::Line(g) => {
+                IdentifiedParts::of(&g.point_group().map_err(Refusal::of(OPERATION))?, OPERATION)?
+            }
+            Affine::Plane(g) => {
+                IdentifiedParts::of(&g.point_group().map_err(Refusal::of(OPERATION))?, OPERATION)?
+            }
+            Affine::Space(g) => {
+                IdentifiedParts::of(&g.point_group().map_err(Refusal::of(OPERATION))?, OPERATION)?
+            }
         };
         Ok(Flat::of(&parts, OPERATION)?)
     }
@@ -269,14 +258,12 @@ impl HeldAffineGroup {
     pub fn space_group(&self) -> Result<Vec<f64>, JsValue> {
         const OPERATION: &str = "AffineGroup.spaceGroup";
         let parts = match &self.group {
-            Affine::Line(g) => IdentifiedParts::of_affine::<LineGroup, 1>(
+            Affine::Line(g) => IdentifiedParts::of_affine(
                 &g.space_group().map_err(Refusal::of(OPERATION))?,
-                "LineGroup",
                 OPERATION,
             )?,
-            Affine::Plane(g) => IdentifiedParts::of_affine::<PlaneGroup, 2>(
+            Affine::Plane(g) => IdentifiedParts::of_affine(
                 &g.space_group().map_err(Refusal::of(OPERATION))?,
-                "PlaneGroup",
                 OPERATION,
             )?,
             Affine::Space(_) => {
@@ -566,7 +553,7 @@ pub fn setting_point_group_map(
     #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
 ) -> Result<HeldPointGroupMap, JsValue> {
-    by_affine_setting!(family, "pointGroupMap", |K, N, OPERATION| {
+    by_setting!(family, "pointGroupMap", affine, |K, N, OPERATION| {
         let setting = setting_of!(K, key, index, OPERATION);
         let map: &'static PointGroupMap<N> = setting.point_group_map();
         Ok(HeldPointGroupMap {

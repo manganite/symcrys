@@ -30,7 +30,7 @@ import { GIVEN, describe, given } from './values.js';
  * kind; // => 'Rotoinversion'
  * ```
  */
-export type OperationKind = (typeof members.OperationKind)[number];
+export type OperationKind = 'Identity' | 'Inversion' | 'Rotation' | 'Rotoinversion' | 'Reflection';
 
 /**
  * The sense of a rotation or rotoinversion of order 3, 4 or 6 about its axis, by the name of its
@@ -46,7 +46,7 @@ export type OperationKind = (typeof members.OperationKind)[number];
  * sense; // => 'Minus'
  * ```
  */
-export type Sense = (typeof members.Sense)[number];
+export type Sense = 'Plus' | 'Minus';
 
 /** The fields of a description of an operation as the native module gives them. */
 interface DescriptionParts {
@@ -731,7 +731,9 @@ export function positionsOf(data: Float64Array): SymmetryPosition[] {
  * kind; // => 'GlideReflection'
  * ```
  */
-export type AffineOperationKind = (typeof members.AffineOperationKind)[number];
+export type AffineOperationKind =
+  | 'Identity' | 'Translation' | 'Rotation' | 'ScrewRotation' | 'Inversion' | 'Rotoinversion'
+  | 'Reflection' | 'GlideReflection';
 
 /** The description of an affine operation that the crate wrote next. */
 function readAffineDescription(r: Flat): AffineOperationDescription {
@@ -925,7 +927,7 @@ export class AffineOperationDescription {
       const kind = fields['kind'];
       if (typeof kind !== 'string' || !members.AffineOperationKind.includes(kind as AffineOperationKind)) {
         throw new TypeError(
-          `${operation}: kind must be an AffineOperationKind, one of ` +
+          `${operation}: kind must be a member of AffineOperationKind, one of ` +
             `${members.AffineOperationKind.join(', ')}, not ${describe(kind)}`,
         );
       }

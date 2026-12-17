@@ -292,7 +292,7 @@ test('the point group of a group with translations is the setting of its linear 
 
 test('a method of the point groups is refused for a group with translations, and conversely', () => {
   const p2mm = PlaneGroup.of('p2mm').defaultSetting();
-  const operation = (name) => `Setting.${name}: is asked of the settings of a point group; this is a setting of a PlaneGroup`;
+  const operation = (name) => `Setting.${name}: is asked of the settings of a point group; this is a setting of the family PlaneGroup`;
   for (const name of ['latticeBasis', 'cellRestrictions', 'symmetryDirections', 'crystalForms']) {
     throwsError(() => p2mm[name](), TypeError, operation(name));
   }

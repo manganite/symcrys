@@ -193,7 +193,7 @@ test('a text of no key is refused by the crate, any other value by the boundary'
   throwsKind(() => LinePointGroup.of('2'), 'Parse');
   throwsError(() => CrystalClass.of(4), TypeError, 'CrystalClass.of: the symbol must be a string, not number');
   throwsError(() => CrystalClass.of(undefined), TypeError);
-  throwsError(() => CrystalClass.compare(CrystalClass.of('1'), PlanePointGroup.of('1')), TypeError, 'CrystalClass.compare: b must be a CrystalClass, not a PlanePointGroup');
+  throwsError(() => CrystalClass.compare(CrystalClass.of('1'), PlanePointGroup.of('1')), TypeError, 'CrystalClass.compare: b must be an instance of CrystalClass, not an instance of PlanePointGroup');
   throwsError(() => PlanePointGroup.of('1').equals('1'), TypeError);
   throwsError(() => CrystalClass.of('1').allowsProperty('Ferromagnetic'), TypeError);
 });

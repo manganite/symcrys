@@ -28,7 +28,7 @@ function rationalOfData(data: Float64Array): Rational {
 /** The rational argument `name` of `operation`: a `TypeError` where it is no `Rational`. */
 function argument(value: unknown, name: string, operation: string): Rational {
   if (!(value instanceof Rational)) {
-    throw new TypeError(`${operation}: ${name} must be a Rational, not ${describe(value)}`);
+    throw new TypeError(`${operation}: ${name} must be an instance of Rational, not ${describe(value)}`);
   }
   return value;
 }
@@ -216,7 +216,7 @@ export class Rational {
   static fromJSON(json: unknown): Rational {
     if (typeof json !== 'object' || json === null) {
       throw new TypeError(
-        `Rational.fromJSON: the JSON form of a Rational is an object { numerator, denominator }, ` +
+        `Rational.fromJSON: the JSON form of Rational is an object { numerator, denominator }, ` +
           `not ${describe(json)}`,
       );
     }

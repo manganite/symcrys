@@ -12,7 +12,7 @@ import { call, within } from './errors.js';
 import { Flat } from './flat.js';
 import { Hkl, Uvw } from './indices.js';
 import type { CrystalClass, Family, LinePointGroup, PlanePointGroup, PointGroupKey } from './keys.js';
-import { POINT_FAMILIES, familyOf, familyOfType, keyOf } from './keys.js';
+import { DIMENSIONS, POINT_FAMILIES, familyOf, familyOfType, keyOf } from './keys.js';
 import { CartesianOp, cartesianIdentifiedOf, readCartesianOperation } from './cartesian.js';
 import type { AnyCartesianOp } from './cartesian.js';
 import type { CartesianIdentified } from './cartesian.js';
@@ -70,20 +70,13 @@ export type Direction = Uvw | Hkl;
  */
 export type Site = Uvw | Hkl | Point;
 
-/** Any operation: of any kind of time reversal and translation part. */
-type AnyOp = PointOp<boolean | undefined> | AffineOp<boolean | undefined>;
+/** An operation of the group of a site, a point operation or an affine one, of any kind of time
+ * reversal. The layer's own name: a published declaration writes the type out (`crates/MAPPING.md`,
+ * decision 24). */
+type PointOrAffineOp = PointOp<boolean | undefined> | AffineOp<boolean | undefined>;
 
-/** The dimension of the groups of each family of keys. */
-export const DIMENSIONS: Readonly<Record<Family, number>> = Object.freeze({
-  CrystalClass: 3,
-  PlanePointGroup: 2,
-  LinePointGroup: 1,
-  PlaneGroup: 2,
-  FriezeGroup: 2,
-  LineGroup: 1,
-});
-
-/** The name of the class of a site that is a direction, written in the JSON forms. */
+/** The name of the class of a site that is a direction, written in the JSON forms. The layer's
+ * own name: a published declaration writes the type out (`crates/MAPPING.md`, decision 24). */
 type DirectionType = 'Uvw' | 'Hkl';
 
 /** The kind of a site the crate gave: a direction of its class, or an exact point or one in
@@ -202,8 +195,8 @@ function readSiteSymmetry<O>(r: Flat, type: SiteType, operation: (r: Flat) => O)
 }
 
 /** The site symmetry of a site of the kind `type` of a result of the crate. */
-export function siteSymmetryOf(type: SiteType, data: Float64Array): SiteSymmetry<Site, AnyOp> {
-  return Flat.read(data, (r) => readSiteSymmetry(r, type, readOperation)) as SiteSymmetry<Site, AnyOp>;
+export function siteSymmetryOf(type: SiteType, data: Float64Array): SiteSymmetry<Site, PointOrAffineOp> {
+  return Flat.read(data, (r) => readSiteSymmetry(r, type, readOperation)) as SiteSymmetry<Site, PointOrAffineOp>;
 }
 
 /** The site symmetry of a Cartesian direction of a result of the crate. */
@@ -222,7 +215,7 @@ function sameOperation(a: unknown, b: unknown): boolean {
 
 /** The operations of the JSON form of the group of a site symmetry, which `operation` reads: all
  * the JSON forms of `CartesianOp`s, which hold a matrix, or all those of `SymOp`s. */
-function groupFromJSON(group: readonly unknown[], operation: string): readonly (AnyOp | AnyCartesianOp)[] {
+function groupFromJSON(group: readonly unknown[], operation: string): readonly (PointOrAffineOp | AnyCartesianOp)[] {
   const cartesian = (op: unknown) => typeof op === 'object' && op !== null && 'matrix' in op;
   const first = group.length > 0 && cartesian(group[0]);
   if (group.some((op) => cartesian(op) !== first)) {
@@ -230,7 +223,7 @@ function groupFromJSON(group: readonly unknown[], operation: string): readonly (
       `${operation}: the group holds operations of one kind: all Cartesian operations or all SymOps`,
     );
   }
-  return group.map((op: unknown) => (first ? CartesianOp.fromJSON(op) : (SymOp.fromJSON(op) as AnyOp)));
+  return group.map((op: unknown) => (first ? CartesianOp.fromJSON(op) : (SymOp.fromJSON(op) as PointOrAffineOp)));
 }
 
 /**
@@ -383,7 +376,9 @@ export class SiteSymmetry<X extends Site, O> {
    */
   static fromJSON(
     json: unknown,
-  ): SiteSymmetry<Site, AnyOp> | SiteSymmetry<readonly number[], CartesianOp<boolean | undefined>> {
+  ):
+    | SiteSymmetry<Site, PointOp<boolean | undefined> | AffineOp<boolean | undefined>>
+    | SiteSymmetry<readonly number[], CartesianOp<boolean | undefined>> {
     const operation = 'SiteSymmetry.fromJSON';
     return within(operation, () => {
       const fields = jsonObject(
@@ -471,7 +466,7 @@ export class SiteSymmetry<X extends Site, O> {
         rows(translations),
         multiplicity,
         isGeneral,
-      ) as SiteSymmetry<Site, AnyOp> | SiteSymmetry<readonly number[], AnyCartesianOp>;
+      ) as SiteSymmetry<Site, PointOrAffineOp> | SiteSymmetry<readonly number[], AnyCartesianOp>;
     });
   }
 
@@ -544,12 +539,12 @@ export class SiteSymmetry<X extends Site, O> {
     | CartesianIdentified<CrystalClass>
     | undefined;
   pointGroup(
-    this: SiteSymmetry<Site, AnyOp> | SiteSymmetry<readonly number[], AnyCartesianOp>,
+    this: SiteSymmetry<Site, PointOrAffineOp> | SiteSymmetry<readonly number[], AnyCartesianOp>,
   ):
     | Identified<PointGroupKey>
     | CartesianIdentified<PointGroupKey>
     | undefined {
-    const group: readonly (AnyOp | AnyCartesianOp)[] = this.group;
+    const group: readonly (PointOrAffineOp | AnyCartesianOp)[] = this.group;
     if (group[0] instanceof CartesianOp) {
       const fields = {
         site: this.site,
@@ -561,7 +556,7 @@ export class SiteSymmetry<X extends Site, O> {
       };
       return cartesianIdentifiedOf(call(() => native.site_symmetry_cartesian_point_group(fields)));
     }
-    const ops = group as readonly AnyOp[];
+    const ops = group as readonly PointOrAffineOp[];
     const type = siteType(this.site);
     const kind = type === 'Uvw' ? 'uvw' : type === 'Hkl' ? 'hkl' : type;
     const affine = ops.some((op) => op.translationPart() !== undefined);
@@ -591,7 +586,7 @@ export class SiteSymmetry<X extends Site, O> {
    */
   toJSON(): {
     site: X;
-    siteType?: DirectionType;
+    siteType?: 'Uvw' | 'Hkl';
     operations: readonly number[];
     group: readonly O[];
     translations: readonly (readonly number[])[];
@@ -742,7 +737,7 @@ export class OrbitEntry<X> {
    * JSON.stringify(LinePointGroup.of('m').defaultSetting().orbit([0.5])[1]); // => '{"image":[-0.5],"operations":[1]}'
    * ```
    */
-  toJSON(): { image: X; imageType?: DirectionType; operations: readonly number[] } {
+  toJSON(): { image: X; imageType?: 'Uvw' | 'Hkl'; operations: readonly number[] } {
     const type = siteType(this.image as Site);
     return {
       image: this.image,

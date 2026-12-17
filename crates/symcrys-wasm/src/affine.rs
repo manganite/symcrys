@@ -17,7 +17,7 @@ use crate::flat::{Flat, encode_fields};
 use crate::indices::{CoordinatesParts, GivenCoordinates};
 use crate::names::{Member, member, named};
 use crate::operations::Given;
-use crate::settings::{by_affine_setting, setting_of};
+use crate::settings::{by_setting, setting_of};
 
 named!(AffineOperationKind {
     Identity,
@@ -85,7 +85,7 @@ pub fn setting_describe_affine_operations(
     #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
-    by_affine_setting!(family, "describeOperations", |K, N, OPERATION| {
+    by_setting!(family, "describeOperations", affine, |K, N, OPERATION| {
         let setting = setting_of!(K, key, index, OPERATION);
         let list: &[AffineOperationDescription<N>] = setting.describe_operations();
         let parts = list
