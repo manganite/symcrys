@@ -170,6 +170,12 @@ bug, which an issue or the epic of a plan lists.
 
 ### Rules of the code
 
+- **One scheme for every case of a kind**, in the crate and in each binding. Cases of one kind
+  (the options of a call, the kinds of a generic type, the refusals of input, the shape of a
+  result) are treated in the same way everywhere. A special case, code or API that treats one case
+  otherwise than the others of its kind, exists only with a technical reason that holds for that
+  case, stated where it is: a comment in the code, a decision of `crates/MAPPING.md` for a binding.
+  A convenience, a precedent or an earlier implementation is no such reason.
 - **No I/O, no `unsafe`** (`#![forbid(unsafe_code)]`).
 - **No required runtime dependencies.** `serde` (`Serialize`/`Deserialize`) is behind the optional
   feature `serde`; `serde_json` and other tools of the tests are dev-dependencies only. A new
@@ -455,6 +461,15 @@ say how the API is carried over.
   keyword-only arguments in Python (`orbit(x, *, tolerance=…)`) and an options object in
   TypeScript (`orbit(x, { tolerance })`), each with the default of the crate. A tolerance is a
   number, its kind given by the parameter and validated by the crate.
+- **Kinds of a generic type.** What the crate decides by the type of an argument, a binding decides
+  by the type of the argument at run time (`Rational` or a number, `Uvw` or `Hkl`). What a caller
+  of the crate states as the type of a result (with or without a translation, with or without
+  time reversal) is an option named for the concept (`translation`, `magnetic`), the same in every
+  function that makes such a value and typed by overloads; absent, it is the plain kind, without a
+  translation and without time reversal. The kind is never inferred from the input: input of
+  another kind is refused with the crate's error. What has no plain kind (the family of a key, the
+  dimension) is an argument where the input does not fix it, and is read from the input where it
+  does.
 - **Results** are values: in Python immutable objects with attributes, `repr`, equality and, where
   the crate's type is `Hash`, a hash; in TypeScript a result with methods or a text form is an
   immutable class, and a result with fields only a readonly plain object; unions are told apart by
