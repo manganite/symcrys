@@ -134,6 +134,28 @@ test('the magnetic point groups are the 122 of ITC Vol. D, white, grey and black
   assert.equal(MagneticPointGroup.of("4221'"), grey);
 });
 
+test('a black-and-white group gives back its key, a white or a grey group none', () => {
+  // ITC Vol. D Table 1.5.2.3 (pp. 111–112): the 58 groups with primed operations are the
+  // black-and-white groups, the others of the table white; Table 1.5.2.1 (p. 110): 4/mmm1' is
+  // the grey group of 4/mmm.
+  let blackWhite = 0;
+  for (const [, , short, full, operators] of lines(MAGNETIC_GROUPS)) {
+    const group = MagneticPointGroup.of(full);
+    const primed = operators.split(', ').some((op) => op.includes("'"));
+    if (primed) {
+      blackWhite += 1;
+      assert.equal(group.blackWhiteGroup(), BlackWhitePointGroup.of(short), short);
+      assert.equal(MagneticPointGroup.blackWhite(BlackWhitePointGroup.of(short)), group, short);
+    } else {
+      assert.equal(group.blackWhiteGroup(), undefined, short);
+      assert.equal(MagneticPointGroup.grey(group.crystalClass()).blackWhiteGroup(), undefined, short);
+    }
+  }
+  assert.equal(blackWhite, 58);
+  assert.equal(MagneticPointGroup.of("4'/mmm'").blackWhiteGroup()?.toString(), "4'/mmm'");
+  assert.equal(MagneticPointGroup.of("4/mmm1'").blackWhiteGroup(), undefined);
+});
+
 test('the groups of types 2 and 3 have the printed symbols and operations', () => {
   // ITC Vol. D Table 1.5.2.3 (pp. 111–112): the Schoenflies, Shubnikov, short and full symbols of
   // the 90 groups, the full one that of the default setting, and the operations.
