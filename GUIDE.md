@@ -412,9 +412,12 @@ say how the API is carried over.
   input, checks what the conversion needs (a type, a shape, a range), calls the crate for what it is
   asked and for what it needs to reach it (the setting of a key and an index), and converts the
   result; it does not sort, filter, combine or cache results, takes its defaults from the crate, and
-  writes no text but the crate's (`Display`), a listing of fields (`repr`) and the texts of its own
-  refusals at the boundary (a type, a shape, a dimension, a range). A question that the crate does
-  not answer is not answered by a binding.
+  writes no text but the crate's (`Display`), a listing of fields (`repr`), the texts of its own
+  refusals at the boundary (a type, a shape, a dimension, a range) and, after a message of the
+  crate, a sentence on what is its own (an option, a type of its language) where the caller's
+  remedy lies there. It never changes or replaces a text of the crate, so that the texts the
+  versions share stay the same. A question that the crate does not answer is not answered by a
+  binding.
 - **Each binding has a layer in its language.** Over the native module that PyO3 or wasm-bindgen
   builds, each package has modules of its own language for what the generated code cannot be: in
   Python the enumerations, the generic classes and the exception classes (`OverflowError` has two
@@ -503,7 +506,8 @@ say how the API is carried over.
   name of the variant and whose `data`, a readonly plain object of the variant's fields, is typed
   as a union told apart by `kind`. The message is the crate's, with the operation named as the
   caller called it in its language (`CrystalClass.setting_with`, `CrystalClass.settingWith`; the
-  class for a constructor).
+  class for a constructor), followed, where the remedy lies in the binding's own API, by its
+  sentence on it (`pass magnetic=True`, `pass { magnetic: true }`).
 - **Types.** Python ships complete stubs and `py.typed`, checked by `mypy --strict` and `stubtest`;
   TypeScript ships declarations under `strict`, without `any`.
 - **Documentation.** The doc comment of an item of a binding is written in the binding's source,
