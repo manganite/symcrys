@@ -280,11 +280,11 @@ export class AffineGroup {
    * ```
    */
   siteSymmetry(x: readonly Rational[]): SiteSymmetry<readonly Rational[], AffineOp>;
-  siteSymmetry(x: readonly number[], options?: { readonly tolerance?: number }): SiteSymmetry<readonly number[], AffineOp>;
-  siteSymmetry(x: Point, options?: { readonly tolerance?: number }): SiteSymmetry<Point, AffineOp> {
+  siteSymmetry(x: readonly number[], options?: { readonly tolerance?: number | undefined }): SiteSymmetry<readonly number[], AffineOp>;
+  siteSymmetry(x: Point, options?: { readonly tolerance?: number | undefined }): SiteSymmetry<Point, AffineOp> {
     const operation = 'AffineGroup.siteSymmetry';
     const kind = pointKind(x, operation);
-    const { tolerance } = optionsOf(options, operation);
+    const { tolerance } = optionsOf(options, operation, ['tolerance']);
     return siteSymmetryOf(kind, call(() => this.#held.site_symmetry(kind, x, tolerance))) as SiteSymmetry<
       Point,
       AffineOp
@@ -308,11 +308,11 @@ export class AffineGroup {
    * ```
    */
   orbit(x: readonly Rational[]): OrbitEntry<readonly Rational[]>[];
-  orbit(x: readonly number[], options?: { readonly tolerance?: number }): OrbitEntry<readonly number[]>[];
-  orbit(x: Point, options?: { readonly tolerance?: number }): OrbitEntry<Point>[] {
+  orbit(x: readonly number[], options?: { readonly tolerance?: number | undefined }): OrbitEntry<readonly number[]>[];
+  orbit(x: Point, options?: { readonly tolerance?: number | undefined }): OrbitEntry<Point>[] {
     const operation = 'AffineGroup.orbit';
     const kind = pointKind(x, operation);
-    const { tolerance } = optionsOf(options, operation);
+    const { tolerance } = optionsOf(options, operation, ['tolerance']);
     return orbitOf(kind, call(() => this.#held.orbit(kind, x, tolerance))) as OrbitEntry<Point>[];
   }
 

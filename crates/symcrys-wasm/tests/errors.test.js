@@ -1,17 +1,24 @@
 // The errors of the package (`crates/MAPPING.md`, "Errors", rule X): the class `SymcrysError`, a
 // `RangeError` with the crate's variant as `kind` and its fields as frozen `data`, the message of
-// the crate with the operation named as the caller called it; and the text forms of the defects,
-// with the texts of the crate's tests of `Error`.
+// the crate with the operation named as the caller called it, followed by the package's sentence
+// on a remedy in its own API; the refusal of an option of no name a function takes; and the text
+// forms of the defects, with the texts of the crate's tests of `Error`.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  AffineGroup,
+  CartesianGroup,
+  CartesianOp,
   ConventionalDefect,
+  CoordinateChange,
   CrystalClass,
   GroupDefect,
   Hkl,
+  Lattice,
   LineGroup,
   OperationDescription,
+  OrthogonalMatrix,
   Rational,
   Setting,
   SymbolicIndices,
@@ -195,4 +202,36 @@ test('a refusal of the crate whose remedy lies in an option or an argument of th
     assert.ok(e instanceof SymcrysError, String(e));
     assert.ok(!e.message.includes('; the crate reads it'), e.message);
   }
+});
+
+test('an option of a name the function does not take is refused, with the options it takes', () => {
+  const m = CrystalClass.of('m').defaultSetting();
+  const cartesian = new CartesianGroup([new CartesianOp([[-1]])]);
+  const affine = new AffineGroup([SymOp.identity(1, { translation: true })]);
+  const cases = [
+    [() => SymOp.parse('x', { magnetc: true }), 'SymOp.parse', 'magnetc', 'translation, magnetic'],
+    [() => SymOp.identity(1, { timeReversal: false }), 'SymOp.identity', 'timeReversal', 'translation, magnetic'],
+    [() => new SymOp([[1]], undefined, { magnetic: true }), 'SymOp', 'magnetic', 'timeReversal'],
+    [() => new CartesianOp([[1]], { magnetic: true }), 'CartesianOp', 'magnetic', 'timeReversal'],
+    [() => new CartesianOp([[1]]).describe({ tol: 1 }), 'CartesianOp.describe', 'tol', 'tolerance'],
+    [() => new OrthogonalMatrix([[1]], { tol: 1 }), 'OrthogonalMatrix', 'tol', 'tolerance'],
+    [() => new CartesianGroup([new CartesianOp([[1]])], { tol: 1 }), 'CartesianGroup', 'tol', 'tolerance'],
+    [() => cartesian.siteSymmetry([1], { tol: 1 }), 'CartesianGroup.siteSymmetry', 'tol', 'tolerance'],
+    [() => cartesian.orbit([1], { tol: 1 }), 'CartesianGroup.orbit', 'tol', 'tolerance'],
+    [() => CoordinateChange.read([[1]], [0], { tol: 1 }), 'CoordinateChange.read', 'tol', 'tolerance'],
+    [() => new Lattice([[1]]).operationsInBravaisGroup([SymOp.identity(1)], { tol: 1 }), 'Lattice.operationsInBravaisGroup', 'tol', 'tolerance'],
+    [() => affine.siteSymmetry([0.5], { tol: 1 }), 'AffineGroup.siteSymmetry', 'tol', 'tolerance'],
+    [() => affine.orbit([0.5], { tol: 1 }), 'AffineGroup.orbit', 'tol', 'tolerance'],
+    [() => m.siteSymmetry([0.5, 0, 0], { tol: 1 }), 'Setting.siteSymmetry', 'tol', 'tolerance'],
+    [() => m.orbit([0.5, 0, 0], { tol: 1 }), 'Setting.orbit', 'tol', 'tolerance'],
+    [() => m.wyckoffPosition([0.5, 0, 0], { tol: 1 }), 'Setting.wyckoffPosition', 'tol', 'tolerance'],
+    [() => m.wyckoffDistances([0.5, 0, 0], { metric: 1 }), 'Setting.wyckoffDistances', 'metric', 'basis, tolerance'],
+  ];
+  for (const [f, operation, name, names] of cases) {
+    const e = caught(f);
+    assert.equal(e.constructor, TypeError, String(e));
+    assert.equal(e.message, `${operation}: the options have no option ${name}: the options are ${names}`);
+  }
+  // An option named, given as undefined, is the default.
+  assert.equal(String(SymOp.parse('-x', { translation: undefined, magnetic: undefined })), '-x');
 });

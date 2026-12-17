@@ -326,7 +326,7 @@ export class Setting<K extends CatalogueKey> {
     this.#of(POINT_FAMILIES, 'Setting.cartesianOperations');
     return cartesianOperationsOf(
       call(() => native.setting_cartesian_operations(this.#family(), this.#ordinal(), this.#index)),
-    );
+    ) as CartesianOp[];
   }
 
   /**
@@ -541,7 +541,7 @@ export class Setting<K extends CatalogueKey> {
   siteSymmetry(
     this: Setting<CrystalClass | PlanePointGroup | LinePointGroup>,
     x: readonly number[],
-    options?: { readonly tolerance?: number },
+    options?: { readonly tolerance?: number | undefined },
   ): SiteSymmetry<readonly number[], PointOp>;
   siteSymmetry(
     this: Setting<AffineGroupKey>,
@@ -550,12 +550,12 @@ export class Setting<K extends CatalogueKey> {
   siteSymmetry(
     this: Setting<AffineGroupKey>,
     x: readonly number[],
-    options?: { readonly tolerance?: number },
+    options?: { readonly tolerance?: number | undefined },
   ): SiteSymmetry<readonly number[], AffineOp>;
   siteSymmetry(
     this: Setting<CatalogueKey>,
     x: Site,
-    options?: { readonly tolerance?: number },
+    options?: { readonly tolerance?: number | undefined },
   ): SiteSymmetry<Site, PointOp | AffineOp> {
     const operation = 'Setting.siteSymmetry';
     if (x instanceof Uvw || x instanceof Hkl) {
@@ -570,7 +570,7 @@ export class Setting<K extends CatalogueKey> {
       ) as SiteSymmetry<Site, PointOp | AffineOp>;
     }
     const [kind, point] = pointOf(x, operation);
-    const { tolerance } = optionsOf(options, operation);
+    const { tolerance } = optionsOf(options, operation, ['tolerance']);
     return siteSymmetryOf(
       kind,
       call(() =>
@@ -615,11 +615,11 @@ export class Setting<K extends CatalogueKey> {
   orbit(this: Setting<PointGroupKey>, x: Uvw): OrbitEntry<Uvw>[];
   orbit(this: Setting<PointGroupKey>, x: Hkl): OrbitEntry<Hkl>[];
   orbit(x: readonly Rational[]): OrbitEntry<readonly Rational[]>[];
-  orbit(x: readonly number[], options?: { readonly tolerance?: number }): OrbitEntry<readonly number[]>[];
+  orbit(x: readonly number[], options?: { readonly tolerance?: number | undefined }): OrbitEntry<readonly number[]>[];
   orbit(
     this: Setting<CatalogueKey>,
     x: Site,
-    options?: { readonly tolerance?: number },
+    options?: { readonly tolerance?: number | undefined },
   ): OrbitEntry<Site>[] {
     const operation = 'Setting.orbit';
     if (x instanceof Uvw || x instanceof Hkl) {
@@ -632,7 +632,7 @@ export class Setting<K extends CatalogueKey> {
       );
     }
     const [kind, point] = pointOf(x, operation);
-    const { tolerance } = optionsOf(options, operation);
+    const { tolerance } = optionsOf(options, operation, ['tolerance']);
     return orbitOf(
       kind,
       call(() =>
@@ -659,11 +659,11 @@ export class Setting<K extends CatalogueKey> {
    * ```
    */
   wyckoffPosition(x: readonly Rational[]): WyckoffPosition;
-  wyckoffPosition(x: readonly number[], options?: { readonly tolerance?: number }): WyckoffPosition;
-  wyckoffPosition(x: Point, options?: { readonly tolerance?: number }): WyckoffPosition {
+  wyckoffPosition(x: readonly number[], options?: { readonly tolerance?: number | undefined }): WyckoffPosition;
+  wyckoffPosition(x: Point, options?: { readonly tolerance?: number | undefined }): WyckoffPosition {
     const operation = 'Setting.wyckoffPosition';
     const [kind, point] = pointOf(x, operation);
-    const { tolerance } = optionsOf(options, operation);
+    const { tolerance } = optionsOf(options, operation, ['tolerance']);
     return wyckoffPositionOf(
       call(() =>
         native.setting_wyckoff_position(
@@ -732,16 +732,16 @@ export class Setting<K extends CatalogueKey> {
   wyckoffDistances(
     this: Setting<CrystalClass | PlanePointGroup | LinePointGroup | AffineGroupKey>,
     point: readonly number[],
-    options?: { readonly basis?: Lattice; readonly tolerance?: number },
+    options?: { readonly basis?: Lattice | undefined; readonly tolerance?: number | undefined },
   ): WyckoffDistance<readonly number[]>[];
   wyckoffDistances(
     this: Setting<CatalogueKey>,
     x: Point,
-    options?: { readonly basis?: Lattice; readonly tolerance?: number },
+    options?: { readonly basis?: Lattice | undefined; readonly tolerance?: number | undefined },
   ): WyckoffDistance<readonly Rational[] | readonly number[]>[] {
     const operation = 'Setting.wyckoffDistances';
     const [kind, point] = pointOf(x, operation);
-    const { basis, tolerance } = optionsOf(options, operation);
+    const { basis, tolerance } = optionsOf(options, operation, ['basis', 'tolerance']);
     if (basis !== undefined && !(basis instanceof Lattice)) {
       throw new TypeError(`${operation}: the basis must be a Lattice, not ${describe(basis)}`);
     }
@@ -979,8 +979,8 @@ export class Setting<K extends CatalogueKey> {
 
   /** Refuses a tolerance of `operation` with a lattice direction or a face, which the crate
    * decides exactly: as with an exact point, only an option given that does not apply. */
-  #noOptions(options: { readonly tolerance?: number } | undefined, operation: string): void {
-    if (optionsOf(options, operation).tolerance !== undefined) {
+  #noOptions(options: { readonly tolerance?: number | undefined } | undefined, operation: string): void {
+    if (optionsOf(options, operation, ['tolerance']).tolerance !== undefined) {
       throw new TypeError(
         `${operation}: a lattice direction or a face is decided exactly: pass a tolerance with a ` +
           'point in floating point only',

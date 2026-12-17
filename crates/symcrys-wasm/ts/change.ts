@@ -139,9 +139,9 @@ export class CoordinateChange {
   static read(
     linear: readonly (readonly number[])[],
     shift: readonly number[],
-    options?: { readonly tolerance?: number },
+    options?: { readonly tolerance?: number | undefined },
   ): CoordinateChange {
-    const { tolerance } = optionsOf(options, 'CoordinateChange.read');
+    const { tolerance } = optionsOf(options, 'CoordinateChange.read', ['tolerance']);
     return changeOf(call(() => native.coordinate_change_read(linear, shift, tolerance)));
   }
 

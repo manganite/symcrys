@@ -74,11 +74,24 @@ export function fields<T extends object>(value: unknown, name: string, operation
   return value as Partial<T>;
 }
 
-/** The options object of `operation`: a `TypeError` for a value that is no object. */
-export function options<T extends object>(value: T | undefined, operation: string): Partial<T> {
+/** The options object of `operation`, whose options are `names`: a `TypeError` for a value that
+ * is no object and for an option of another name, which `operation` does not take. Every
+ * function of the package with options reads them here. */
+export function options<T extends object>(
+  value: T | undefined,
+  operation: string,
+  names: readonly (keyof T & string)[],
+): Partial<T> {
   if (value === undefined) return {};
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     throw new TypeError(`${operation}: the options must be an object, not ${describe(value)}`);
+  }
+  for (const name of Object.keys(value)) {
+    if (!(names as readonly string[]).includes(name)) {
+      throw new TypeError(
+        `${operation}: the options have no option ${name}: the options are ${names.join(', ')}`,
+      );
+    }
   }
   return value;
 }

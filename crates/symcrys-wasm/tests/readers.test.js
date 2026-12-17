@@ -162,6 +162,9 @@ test('the readers refuse forms of different dimensions and values the crate neve
   refused(() => SiteSymmetry.fromJSON({ ...s, translations: [[0, 0], ...s.translations.slice(1)] }), RangeError, 'SiteSymmetry.fromJSON');
   refused(() => SiteSymmetry.fromJSON({ ...s, operations: s.operations.slice(1) }), RangeError, 'SiteSymmetry.fromJSON');
   refused(() => SiteSymmetry.fromJSON({ ...s, site: { indices: [0, 0, 0] } }), RangeError, 'SiteSymmetry.fromJSON');
+  // A group without operations, with lists of one length: a site-symmetry group holds the
+  // identity at least.
+  refused(() => SiteSymmetry.fromJSON({ ...s, operations: [], group: [], translations: [] }), RangeError, 'SiteSymmetry.fromJSON');
   const affine = { linear: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], translation: [{ numerator: 0, denominator: 1 }, { numerator: 0, denominator: 1 }, { numerator: 0, denominator: 1 }] };
   refused(() => SiteSymmetry.fromJSON({ ...s, group: [affine, ...s.group.slice(1)] }), TypeError, 'SiteSymmetry.fromJSON');
   refused(() => SiteSymmetry.fromJSON({ ...s, group: [{ ...s.group[0], timeReversal: false }, ...s.group.slice(1)] }), TypeError, 'SiteSymmetry.fromJSON');

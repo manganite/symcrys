@@ -25,6 +25,7 @@ import { Setting, settingOf } from './setting.js';
 import { DIMENSIONS, cartesianSiteSymmetryOf, indicesOf, orbitOf, sameNumbers } from './sites.js';
 import type { OrbitEntry, SiteSymmetry } from './sites.js';
 import { GIVEN, describe, given } from './values.js';
+import type { TimeReversalOptions } from './values.js';
 
 /** The fields of a Cartesian operation as the crate gave them: the rows of its matrix and its
  * time reversal, frozen. */
@@ -36,18 +37,21 @@ function cartesianFields(r: Flat): CartesianFields {
   return [matrix, r.option((t) => t.boolean())];
 }
 
+/** Any Cartesian operation: without or with time reversal. */
+export type AnyCartesianOp = CartesianOp<boolean | undefined>;
+
 /** The Cartesian operation that the crate wrote next. */
-export function readCartesianOperation(r: Flat): CartesianOp {
-  return given(CartesianOp, cartesianFields(r));
+export function readCartesianOperation(r: Flat): AnyCartesianOp {
+  return given(CartesianOp, cartesianFields(r)) as AnyCartesianOp;
 }
 
 /** The Cartesian operations of a result of the crate, a list of operations. */
-export function cartesianOperationsOf(data: Float64Array): CartesianOp[] {
+export function cartesianOperationsOf(data: Float64Array): AnyCartesianOp[] {
   return Flat.read(data, (r) => r.list(readCartesianOperation));
 }
 
 /** The parts of a Cartesian operation, as the native module reads them. */
-function partsOf(op: CartesianOp): { matrix: readonly (readonly number[])[]; timeReversal: boolean | undefined } {
+function partsOf(op: AnyCartesianOp): { matrix: readonly (readonly number[])[]; timeReversal: boolean | undefined } {
   return { matrix: op.matrix(), timeReversal: op.timeReversal() };
 }
 
@@ -57,15 +61,18 @@ function operationsArgument(value: unknown, name: string, operation: string): un
   if (!Array.isArray(value)) {
     throw new TypeError(`${operation}: ${name} must be an array of CartesianOps, not ${describe(value)}`);
   }
-  return value.map((op: unknown, i) => partsOf(instance(op, CartesianOp, `operation ${i} of ${name}`, operation)));
+  return value.map((op: unknown, i) =>
+    partsOf(instance(op, CartesianOp, `operation ${i} of ${name}`, operation) as AnyCartesianOp),
+  );
 }
 
 /**
  * A point operation of one, two or three dimensions as an orthogonal matrix in a right-handed
  * orthonormal frame, acting on column vectors, with the time reversal of an operation of a
  * magnetic group (`undefined` for an operation without time reversal): as a caller gives the
- * operations of a crystal, with rounding errors. Immutable; whether the matrix is orthogonal is
- * checked where it is used, within the tolerance given there.
+ * operations of a crystal, with rounding errors. `T` is the type of the time reversal,
+ * `undefined` or `boolean`. Immutable; whether the matrix is orthogonal is checked where it is
+ * used, within the tolerance given there.
  *
  * @see {@link https://docs.rs/symcrys/latest/symcrys/struct.CartesianOp.html | CartesianOp} of
  * the crate.
@@ -79,12 +86,17 @@ function operationsArgument(value: unknown, name: string, operation: string): un
  * new CartesianOp([[1, 0], [0, -1]], { timeReversal: true }).hasTimeReversal(); // => true
  * ```
  */
-export class CartesianOp {
+export class CartesianOp<
+  // `T` is `undefined` or `boolean`; it has no bound, so that the constructor makes the kind
+  // `boolean` of a value `true` or `false` (`TimeReversalOptions`).
+  T = undefined,
+> {
   readonly #matrix: readonly (readonly number[])[];
   readonly #timeReversal: boolean | undefined;
 
   /**
-   * The operation of a matrix, with the option `timeReversal` an operation of a magnetic group.
+   * The operation of a matrix, with the option `timeReversal` an operation of a magnetic group:
+   * the value given makes the type `T`, `boolean` for `true` or `false`.
    *
    * @throws TypeError where an entry is no number or the time reversal no boolean; a
    * `RangeError` for a matrix that is not square of 1, 2 or 3 rows; a {@link SymcrysError} of
@@ -97,7 +109,8 @@ export class CartesianOp {
    * new CartesianOp([[-1]], { timeReversal: false }).timeReversal(); // => false
    * ```
    */
-  constructor(matrix: readonly (readonly number[])[], options?: { readonly timeReversal?: boolean });
+  constructor(matrix: readonly (readonly number[])[], options: TimeReversalOptions<T>);
+  constructor(matrix: readonly (readonly number[])[], options?: { readonly timeReversal?: undefined });
   constructor(...args: unknown[]) {
     const [matrix, timeReversal] =
       args[0] === GIVEN
@@ -106,7 +119,8 @@ export class CartesianOp {
             call(() =>
               native.cartesian_op_new(
                 args[0],
-                optionsOf(args[1] as { timeReversal?: unknown } | undefined, 'CartesianOp').timeReversal,
+                optionsOf(args[1] as { timeReversal?: unknown } | undefined, 'CartesianOp', ['timeReversal'])
+                  .timeReversal,
               ),
             ),
             cartesianFields,
@@ -129,7 +143,7 @@ export class CartesianOp {
    * CartesianOp.fromJSON(JSON.parse('{"matrix":[[0,1],[1,0]]}')).describe().kind; // => 'Reflection'
    * ```
    */
-  static fromJSON(json: unknown): CartesianOp {
+  static fromJSON(json: unknown): CartesianOp<boolean | undefined> {
     jsonObject(json, 'CartesianOp', '{ matrix, timeReversal? }', 'CartesianOp.fromJSON');
     return Flat.read(call(() => native.cartesian_op_from_json(json)), readCartesianOperation);
   }
@@ -161,8 +175,8 @@ export class CartesianOp {
    * new CartesianOp([[1]]).timeReversal(); // => undefined
    * ```
    */
-  timeReversal(): boolean | undefined {
-    return this.#timeReversal;
+  timeReversal(): T {
+    return this.#timeReversal as T;
   }
 
   /**
@@ -177,7 +191,7 @@ export class CartesianOp {
    * ```
    */
   hasTimeReversal(): boolean {
-    return call(() => native.cartesian_op_has_time_reversal(partsOf(this)));
+    return call(() => native.cartesian_op_has_time_reversal(this.#parts()));
   }
 
   /**
@@ -199,9 +213,9 @@ export class CartesianOp {
    * d.axis?.map((x) => Math.round(x * 1e6) / 1e6); // => [0.57735, 0.57735, 0.57735]
    * ```
    */
-  describe(options?: { readonly tolerance?: number }): CartesianOperationDescription {
-    const { tolerance } = optionsOf(options, 'CartesianOp.describe');
-    return Flat.read(call(() => native.cartesian_op_describe(partsOf(this), tolerance)), readCartesianDescription);
+  describe(options?: { readonly tolerance?: number | undefined }): CartesianOperationDescription {
+    const { tolerance } = optionsOf(options, 'CartesianOp.describe', ['tolerance']);
+    return Flat.read(call(() => native.cartesian_op_describe(this.#parts(), tolerance)), readCartesianDescription);
   }
 
   /**
@@ -234,9 +248,14 @@ export class CartesianOp {
    * new CartesianOp([[-1]]).equals(new CartesianOp([[-1]], { timeReversal: false })); // => false
    * ```
    */
-  equals(other: CartesianOp): boolean {
-    const o = instance(other, CartesianOp, 'other', 'CartesianOp.equals');
-    return call(() => native.cartesian_op_equals(partsOf(this), partsOf(o)));
+  equals(other: CartesianOp<boolean | undefined>): boolean {
+    const o = instance(other, CartesianOp, 'other', 'CartesianOp.equals') as AnyCartesianOp;
+    return call(() => native.cartesian_op_equals(this.#parts(), partsOf(o)));
+  }
+
+  /** The parts, as the native module reads them. */
+  #parts(): ReturnType<typeof partsOf> {
+    return { matrix: this.#matrix, timeReversal: this.#timeReversal };
   }
 }
 
@@ -316,7 +335,7 @@ export class OrthogonalMatrix {
    * new OrthogonalMatrix([[0.5, -0.866025, 0], [0.866025, 0.5, 0], [0, 0, 1]], { tolerance: 1e-5 }).isProper(); // => true
    * ```
    */
-  constructor(matrix: readonly (readonly number[])[], options?: { readonly tolerance?: number });
+  constructor(matrix: readonly (readonly number[])[], options?: { readonly tolerance?: number | undefined });
   constructor(...args: unknown[]) {
     this.#held =
       args[0] === GIVEN
@@ -324,7 +343,8 @@ export class OrthogonalMatrix {
         : call(() =>
             native.orthogonal_matrix_new(
               args[0],
-              optionsOf(args[1] as { tolerance?: unknown } | undefined, 'OrthogonalMatrix').tolerance,
+              optionsOf(args[1] as { tolerance?: unknown } | undefined, 'OrthogonalMatrix', ['tolerance'])
+                .tolerance,
               false,
             ),
           );
@@ -422,8 +442,9 @@ export class OrthogonalMatrix {
  * once when it is made, then asked for its point group, the site symmetry and the orbit of a
  * Cartesian direction and the descriptions of its operations. It holds the crate's group in the
  * WebAssembly module, which the garbage collector releases; the group of a setting
- * ({@link Setting.cartesianGroup}) is static data of the crate. It has no equality, as the crate
- * has none.
+ * ({@link Setting.cartesianGroup}) is static data of the crate. `T` is the type of the time
+ * reversal of its operations, `undefined` or `boolean`, as of {@link CartesianOp}. It has no
+ * equality, as the crate has none.
  *
  * @see {@link https://docs.rs/symcrys/latest/symcrys/struct.CartesianGroup.html | CartesianGroup}
  * of the crate.
@@ -442,7 +463,10 @@ export class OrthogonalMatrix {
  * group.pointGroup()?.key().toString(); // => '4mm'
  * ```
  */
-export class CartesianGroup {
+export class CartesianGroup<
+  // `T` is `undefined` or `boolean`, the kind of the operations given (`CartesianOp`).
+  T = undefined,
+> {
   readonly #held: HeldCartesianGroup;
 
   /**
@@ -474,13 +498,15 @@ export class CartesianGroup {
    * group.exactOperations().length; // => 4
    * ```
    */
-  constructor(operations: readonly CartesianOp[], options?: { readonly tolerance?: number });
+  constructor(operations: readonly CartesianOp<T>[], options?: { readonly tolerance?: number | undefined });
   constructor(...args: unknown[]) {
     if (args[0] === GIVEN) {
       this.#held = args[1] as HeldCartesianGroup;
     } else {
       const ops = operationsArgument(args[0], 'the operations', 'CartesianGroup');
-      const { tolerance } = optionsOf(args[1] as { tolerance?: unknown } | undefined, 'CartesianGroup');
+      const { tolerance } = optionsOf(args[1] as { tolerance?: unknown } | undefined, 'CartesianGroup', [
+        'tolerance',
+      ]);
       this.#held = call(() => native.cartesian_group_new(ops, tolerance, false));
     }
     Object.freeze(this);
@@ -500,7 +526,7 @@ export class CartesianGroup {
    * CartesianGroup.fromJSON(JSON.parse(JSON.stringify(group))).pointGroup()?.key().toString(); // => '6mm'
    * ```
    */
-  static fromJSON(json: unknown): CartesianGroup {
+  static fromJSON(json: unknown): CartesianGroup<boolean | undefined> {
     const operation = 'CartesianGroup.fromJSON';
     return within(operation, () => {
       const fields = jsonObject(json, 'CartesianGroup', '{ operations, tolerance? }', operation);
@@ -512,7 +538,7 @@ export class CartesianGroup {
       return given(
         CartesianGroup,
         call(() => native.cartesian_group_new(ops, fields['tolerance'], true)),
-      );
+      ) as CartesianGroup<boolean | undefined>;
     });
   }
 
@@ -526,8 +552,8 @@ export class CartesianGroup {
    * new CartesianGroup([new CartesianOp([[-1]])]).operations().map((op) => op.matrix()); // => [[[-1]]]
    * ```
    */
-  operations(): CartesianOp[] {
-    return cartesianOperationsOf(call(() => this.#held.operations()));
+  operations(): CartesianOp<T>[] {
+    return cartesianOperationsOf(call(() => this.#held.operations())) as CartesianOp<T>[];
   }
 
   /**
@@ -542,8 +568,8 @@ export class CartesianGroup {
    * new CartesianGroup([new CartesianOp([[-1 + 1e-9]])]).exactOperations().map((op) => op.matrix()); // => [[[1]], [[-1]]]
    * ```
    */
-  exactOperations(): CartesianOp[] {
-    return cartesianOperationsOf(call(() => this.#held.exact_operations()));
+  exactOperations(): CartesianOp<T>[] {
+    return cartesianOperationsOf(call(() => this.#held.exact_operations())) as CartesianOp<T>[];
   }
 
   /**
@@ -690,10 +716,12 @@ export class CartesianGroup {
    */
   siteSymmetry(
     direction: readonly number[],
-    options?: { readonly tolerance?: number },
-  ): SiteSymmetry<readonly number[], CartesianOp> {
-    const { tolerance } = optionsOf(options, 'CartesianGroup.siteSymmetry');
-    return cartesianSiteSymmetryOf(call(() => this.#held.site_symmetry(direction, tolerance)));
+    options?: { readonly tolerance?: number | undefined },
+  ): SiteSymmetry<readonly number[], CartesianOp<T>> {
+    const { tolerance } = optionsOf(options, 'CartesianGroup.siteSymmetry', ['tolerance']);
+    return cartesianSiteSymmetryOf(
+      call(() => this.#held.site_symmetry(direction, tolerance)),
+    ) as SiteSymmetry<readonly number[], CartesianOp<T>>;
   }
 
   /**
@@ -710,8 +738,8 @@ export class CartesianGroup {
    * CrystalClass.of('m-3m').defaultSetting().cartesianGroup().orbit([0, 0, 2]).map((e) => e.image); // => [[0, 0, 1], [0, 0, -1], [1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0]]
    * ```
    */
-  orbit(direction: readonly number[], options?: { readonly tolerance?: number }): OrbitEntry<readonly number[]>[] {
-    const { tolerance } = optionsOf(options, 'CartesianGroup.orbit');
+  orbit(direction: readonly number[], options?: { readonly tolerance?: number | undefined }): OrbitEntry<readonly number[]>[] {
+    const { tolerance } = optionsOf(options, 'CartesianGroup.orbit', ['tolerance']);
     return orbitOf('float', call(() => this.#held.orbit(direction, tolerance))) as OrbitEntry<readonly number[]>[];
   }
 
@@ -726,7 +754,7 @@ export class CartesianGroup {
    * JSON.stringify(new CartesianGroup([new CartesianOp([[-1]])], { tolerance: 0.001 })); // => '{"operations":[{"matrix":[[-1]]}],"tolerance":0.001}'
    * ```
    */
-  toJSON(): { operations: readonly CartesianOp[]; tolerance?: number } {
+  toJSON(): { operations: readonly CartesianOp<T>[]; tolerance?: number } {
     const tolerance = this.#held.tolerance();
     return tolerance === undefined
       ? { operations: this.operations() }

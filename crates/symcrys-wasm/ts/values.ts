@@ -12,6 +12,22 @@ export function describe(value: unknown): string {
 }
 
 /**
+ * The options of a constructor that takes the time reversal of an operation (`SymOp`,
+ * `CartesianOp`) where they give one: `T`, the type of the value given, is the kind of the
+ * operation made, `boolean` for a value and `undefined` for `undefined`; without the option the
+ * constructor's other signature makes the kind `undefined`. `T` has no bound, so that a value
+ * `true` or `false` makes the kind `boolean` and not the literal type; a type other than a
+ * boolean is refused by the second part. The option is required here, so that a value
+ * `undefined` stays in `T` (`boolean | undefined` of a value of that type) and is not taken for
+ * an absent option.
+ */
+export type TimeReversalOptions<T> = { readonly timeReversal: T } & ([T] extends [
+  boolean | undefined,
+]
+  ? unknown
+  : { readonly timeReversal: never });
+
+/**
  * The token of the layer: a constructor called with it first takes the data that follow as the
  * crate gave them, without a further call of the crate. No caller has it.
  */

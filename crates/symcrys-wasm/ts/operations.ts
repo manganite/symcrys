@@ -14,6 +14,7 @@ import { Flat } from './flat.js';
 import { Hkl, Uvw } from './indices.js';
 import type { Rational } from './rational.js';
 import { GIVEN, describe, given } from './values.js';
+import type { TimeReversalOptions } from './values.js';
 
 /** Any operation: of any kind of time reversal and translation part. */
 type AnyOp = SymOp<boolean | undefined, readonly Rational[] | undefined>;
@@ -67,7 +68,7 @@ function operationArgument(value: unknown, name: string, operation: string): Any
 
 /** The time reversal of the options of the constructor of `operation`: `undefined` for none. */
 function timeReversalOption(value: unknown, operation: string): unknown {
-  return optionsOf(value as { timeReversal?: unknown } | undefined, operation).timeReversal;
+  return optionsOf(value as { timeReversal?: unknown } | undefined, operation, ['timeReversal']).timeReversal;
 }
 
 /**
@@ -90,16 +91,19 @@ function timeReversalOption(value: unknown, operation: string): unknown {
  * ```
  */
 export class SymOp<
-  T extends boolean | undefined = undefined,
+  // `T` is `undefined` or `boolean`; it has no bound, so that the constructor makes the kind
+  // `boolean` of a value `true` or `false` (`TimeReversalOptions`).
+  T = undefined,
   W extends readonly Rational[] | undefined = undefined,
 > {
   readonly #linear: readonly (readonly number[])[];
   readonly #translation: W;
-  readonly #timeReversal: T;
+  readonly #timeReversal: boolean | undefined;
 
   /**
    * The operation (W, w), with its time reversal: a point operation without `translation`, an
-   * operation of a magnetic group with the option `timeReversal`.
+   * operation of a magnetic group with the option `timeReversal`: the values given make the types
+   * `W` and `T`, `T` `boolean` for `true` or `false`.
    *
    * @throws TypeError where an entry is no integer, the translation part not of `Rational`s or
    * the time reversal no boolean; a `RangeError` for a matrix that is not square of 1, 2 or 3
@@ -118,8 +122,13 @@ export class SymOp<
    */
   constructor(
     linear: readonly (readonly number[])[],
+    translation: W | undefined,
+    options: TimeReversalOptions<T>,
+  );
+  constructor(
+    linear: readonly (readonly number[])[],
     translation?: W,
-    options?: { readonly timeReversal?: T },
+    options?: { readonly timeReversal?: undefined },
   );
   constructor(...args: unknown[]) {
     const [linear, translation, timeReversal] =
@@ -137,7 +146,7 @@ export class SymOp<
           );
     this.#linear = linear;
     this.#translation = translation as W;
-    this.#timeReversal = timeReversal as T;
+    this.#timeReversal = timeReversal;
     Object.freeze(this);
   }
 
@@ -164,41 +173,41 @@ export class SymOp<
   ): AffineOp<boolean>;
   static identity(
     dimension: number,
-    options: { readonly translation: true; readonly magnetic?: false },
+    options: { readonly translation: true; readonly magnetic?: false | undefined },
   ): AffineOp;
   static identity(
     dimension: number,
-    options: { readonly translation: true; readonly magnetic?: boolean },
+    options: { readonly translation: true; readonly magnetic?: boolean | undefined },
   ): AffineOp<boolean | undefined>;
   static identity(
     dimension: number,
-    options: { readonly translation?: false; readonly magnetic: true },
+    options: { readonly translation?: false | undefined; readonly magnetic: true },
   ): PointOp<boolean>;
   static identity(
     dimension: number,
-    options?: { readonly translation?: false; readonly magnetic?: false },
+    options?: { readonly translation?: false | undefined; readonly magnetic?: false | undefined },
   ): PointOp;
   static identity(
     dimension: number,
-    options: { readonly translation?: false; readonly magnetic?: boolean },
+    options: { readonly translation?: false | undefined; readonly magnetic?: boolean | undefined },
   ): PointOp<boolean | undefined>;
   static identity(
     dimension: number,
-    options: { readonly translation?: boolean; readonly magnetic: true },
+    options: { readonly translation?: boolean | undefined; readonly magnetic: true },
   ): SymOp<boolean, readonly Rational[] | undefined>;
   static identity(
     dimension: number,
-    options: { readonly translation?: boolean; readonly magnetic?: false },
+    options: { readonly translation?: boolean | undefined; readonly magnetic?: false | undefined },
   ): SymOp<undefined, readonly Rational[] | undefined>;
   static identity(
     dimension: number,
-    options?: { readonly translation?: boolean; readonly magnetic?: boolean },
+    options?: { readonly translation?: boolean | undefined; readonly magnetic?: boolean | undefined },
   ): AnyOp;
   static identity(
     dimension: number,
-    options?: { readonly translation?: boolean; readonly magnetic?: boolean },
+    options?: { readonly translation?: boolean | undefined; readonly magnetic?: boolean | undefined },
   ): AnyOp {
-    const { translation, magnetic } = optionsOf(options, 'SymOp.identity');
+    const { translation, magnetic } = optionsOf(options, 'SymOp.identity', ['translation', 'magnetic']);
     return operationOf(call(() => native.sym_op_identity(dimension, translation, magnetic)));
   }
 
@@ -232,41 +241,41 @@ export class SymOp<
   ): AffineOp<boolean>;
   static parse(
     text: string,
-    options: { readonly translation: true; readonly magnetic?: false },
+    options: { readonly translation: true; readonly magnetic?: false | undefined },
   ): AffineOp;
   static parse(
     text: string,
-    options: { readonly translation: true; readonly magnetic?: boolean },
+    options: { readonly translation: true; readonly magnetic?: boolean | undefined },
   ): AffineOp<boolean | undefined>;
   static parse(
     text: string,
-    options: { readonly translation?: false; readonly magnetic: true },
+    options: { readonly translation?: false | undefined; readonly magnetic: true },
   ): PointOp<boolean>;
   static parse(
     text: string,
-    options?: { readonly translation?: false; readonly magnetic?: false },
+    options?: { readonly translation?: false | undefined; readonly magnetic?: false | undefined },
   ): PointOp;
   static parse(
     text: string,
-    options: { readonly translation?: false; readonly magnetic?: boolean },
+    options: { readonly translation?: false | undefined; readonly magnetic?: boolean | undefined },
   ): PointOp<boolean | undefined>;
   static parse(
     text: string,
-    options: { readonly translation?: boolean; readonly magnetic: true },
+    options: { readonly translation?: boolean | undefined; readonly magnetic: true },
   ): SymOp<boolean, readonly Rational[] | undefined>;
   static parse(
     text: string,
-    options: { readonly translation?: boolean; readonly magnetic?: false },
+    options: { readonly translation?: boolean | undefined; readonly magnetic?: false | undefined },
   ): SymOp<undefined, readonly Rational[] | undefined>;
   static parse(
     text: string,
-    options?: { readonly translation?: boolean; readonly magnetic?: boolean },
+    options?: { readonly translation?: boolean | undefined; readonly magnetic?: boolean | undefined },
   ): AnyOp;
   static parse(
     text: string,
-    options?: { readonly translation?: boolean; readonly magnetic?: boolean },
+    options?: { readonly translation?: boolean | undefined; readonly magnetic?: boolean | undefined },
   ): AnyOp {
-    const { translation, magnetic } = optionsOf(options, 'SymOp.parse');
+    const { translation, magnetic } = optionsOf(options, 'SymOp.parse', ['translation', 'magnetic']);
     return operationOf(call(() => native.sym_op_parse(text, translation, magnetic)));
   }
 
@@ -335,7 +344,7 @@ export class SymOp<
    * ```
    */
   timeReversal(): T {
-    return this.#timeReversal;
+    return this.#timeReversal as T;
   }
 
   /**

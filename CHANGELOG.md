@@ -60,6 +60,9 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     `RangeError`.
   - Numbers: integers within ±(2⁵³ − 1), any beyond refused as an overflow, never rounded; exact
     numbers as the immutable class `Rational`.
+  - Options: an object of the options a function names, each declared `?: T | undefined`, so
+    that a caller under `exactOptionalPropertyTypes` may write one `undefined`; an option of
+    another name is a `TypeError` that lists the options the function takes.
   - Lattices and cells: `Lattice` with its metric, reciprocal basis, directions, face normals and
     angles; the parameters of a cell of space and of the plane; the Bravais lattices, lattice
     systems and the cells of the Bravais lattices with the changes between them, and their
@@ -102,8 +105,9 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     (`WyckoffDistance`), per coordinate or in the metric of a basis; the symmetry elements of
     every family and those that meet a box (`SymmetryElement`), and the asymmetric units
     (`AsymmetricUnit`).
-  - The groups of a caller: `CartesianOp`, an operation as a Cartesian matrix with its time
-    reversal, described as ITA names it; `CartesianGroup`, the operations of a caller closed and
+  - The groups of a caller: `CartesianOp<T>`, an operation as a Cartesian matrix with its time
+    reversal, `T` its type as the value given makes it, described as ITA names it;
+    `CartesianGroup<T>`, of the kind of its operations, the operations of a caller closed and
     made exact within a tolerance, with its point group (a crystal class, a plane point group or
     a point group of the line) identified with its orientation (`CartesianIdentified`), the site
     symmetry and the orbit of a Cartesian direction, the point

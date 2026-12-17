@@ -30,28 +30,55 @@ import type {
   PointOp,
   Sense,
 } from 'symcrys';
+import type { Equal } from './equal.js';
 
-/** Cartesian operations: a value of its matrix and time reversal. */
-export const op: CartesianOp = new CartesianOp([[0, -1], [1, 0]]);
-export const magnetic: CartesianOp = new CartesianOp([[-1]], { timeReversal: true });
+/** Cartesian operations: a value of its matrix and time reversal, generic in the kind of the
+ * time reversal, which the constructor types from the value given. */
+export const op = new CartesianOp([[0, -1], [1, 0]]);
+export const opType: Equal<typeof op, CartesianOp> = true;
+export const opKind: Equal<typeof op, CartesianOp<undefined>> = true;
+export const magnetic = new CartesianOp([[-1]], { timeReversal: true });
+export const magneticType: Equal<typeof magnetic, CartesianOp<boolean>> = true;
+export const unreversed = new CartesianOp([[-1]], { timeReversal: false });
+export const unreversedType: Equal<typeof unreversed, CartesianOp<boolean>> = true;
+export const magneticReversal: Equal<ReturnType<typeof magnetic.timeReversal>, boolean> = true;
 export const matrix: readonly (readonly number[])[] = op.matrix();
-export const reversal: boolean | undefined = op.timeReversal();
+export const reversal: Equal<ReturnType<typeof op.timeReversal>, undefined> = true;
+declare const chosen: boolean | undefined;
+export const either = new CartesianOp([[1]], { timeReversal: chosen });
+export const eitherType: Equal<typeof either, CartesianOp<boolean | undefined>> = true;
+// An operation of either kind is compared with any other.
+export const compared: boolean = op.equals(magnetic);
 export const description: CartesianOperationDescription = op.describe({ tolerance: 1e-6 });
 export const kind: OperationKind = description.kind;
 export const axis: readonly number[] | undefined = description.axis;
 export const sense: Sense | undefined = description.sense;
 export const opJSON: { matrix: readonly (readonly number[])[]; timeReversal?: boolean } = op.toJSON();
-export const opBack: CartesianOp = CartesianOp.fromJSON(JSON.parse(JSON.stringify(op)));
+export const opBack = CartesianOp.fromJSON(JSON.parse(JSON.stringify(op)));
+export const opBackType: Equal<typeof opBack, CartesianOp<boolean | undefined>> = true;
 // @ts-expect-error: a description is readonly.
 description.n = 2;
 // @ts-expect-error: the matrix is readonly.
 matrix[0] = [1, 0];
 // @ts-expect-error: the time reversal is a boolean.
 new CartesianOp([[1]], { timeReversal: 1 });
+// @ts-expect-error: an operation without time reversal is no operation of a magnetic group.
+export const notMagnetic: CartesianOp<boolean> = op;
+// @ts-expect-error: nor one of a magnetic group an operation without time reversal.
+export const notPlain: CartesianOp = magnetic;
 
-/** A Cartesian group: made once, of operations of a caller. */
-export const group: CartesianGroup = new CartesianGroup([op], { tolerance: 1e-6 });
-export const ops: CartesianOp[] = group.exactOperations();
+/** A Cartesian group: made once, of operations of a caller, of their kind. */
+export const group = new CartesianGroup([op], { tolerance: 1e-6 });
+export const groupType: Equal<typeof group, CartesianGroup<undefined>> = true;
+export const ops = group.exactOperations();
+export const opsType: Equal<typeof ops, CartesianOp[]> = true;
+export const magneticGroup = new CartesianGroup([magnetic, unreversed]);
+export const magneticGroupType: Equal<typeof magneticGroup, CartesianGroup<boolean>> = true;
+export const magneticOps: Equal<ReturnType<typeof magneticGroup.operations>, CartesianOp<boolean>[]> = true;
+export const magneticSite: Equal<
+  ReturnType<typeof magneticGroup.siteSymmetry>,
+  SiteSymmetry<readonly number[], CartesianOp<boolean>>
+> = true;
 export const deviation: number = group.deviation() + group.operatorDeviation();
 export const descriptions: CartesianOperationDescription[] = group.describeOperations();
 export const found:
@@ -67,7 +94,8 @@ export const siteGroup:
   | CartesianIdentified<CrystalClass>
   | undefined = site.pointGroup();
 export const orbit: OrbitEntry<readonly number[]>[] = group.orbit([1, 0]);
-export const groupBack: CartesianGroup = CartesianGroup.fromJSON(JSON.parse(JSON.stringify(group)));
+export const groupBack = CartesianGroup.fromJSON(JSON.parse(JSON.stringify(group)));
+export const groupBackType: Equal<typeof groupBack, CartesianGroup<boolean | undefined>> = true;
 export const read: CartesianIdentified<CrystalClass> = CartesianIdentified.fromJSON(CrystalClass, {});
 // @ts-expect-error: a Cartesian group has no equality, as the crate has none.
 group.equals(group);

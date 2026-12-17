@@ -141,17 +141,17 @@ export const AFFINE_FAMILIES: readonly Family[] = Object.freeze([
 /** The options of `settingWith` of a crystal class: its criteria, each optional. */
 interface CrystalClassQuery {
   /** The symbol of the setting, its key or its short or full symbol, without a qualifier. */
-  readonly symbol?: string;
+  readonly symbol?: string | undefined;
   /** The axes of a setting of a trigonal or hexagonal class. */
-  readonly axes?: LatticeAxes;
+  readonly axes?: LatticeAxes | undefined;
   /** The unique axis of a setting of a monoclinic class. */
-  readonly uniqueAxis?: UniqueAxis;
+  readonly uniqueAxis?: UniqueAxis | undefined;
 }
 
 /** The options of `settingWith` of a family whose only criterion is the symbol. */
 interface SymbolQuery {
   /** The symbol of the setting, its key or its short or full symbol. */
-  readonly symbol?: string;
+  readonly symbol?: string | undefined;
 }
 
 /** The argument `name` of `operation` that is to be a key of the class `type`. */
