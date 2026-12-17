@@ -304,7 +304,7 @@ export class SymOp<
   static fromJSON(json: unknown): SymOp<boolean | undefined, readonly Rational[] | undefined> {
     if (typeof json !== 'object' || json === null || Array.isArray(json)) {
       throw new TypeError(
-        'SymOp.fromJSON: the JSON form of a SymOp is an object { linear, translation?, ' +
+        'SymOp.fromJSON: the JSON form of SymOp is an object { linear, translation?, ' +
           `timeReversal? }, not ${describe(json)}`,
       );
     }

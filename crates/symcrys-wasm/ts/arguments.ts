@@ -116,7 +116,7 @@ export function jsonObject(
 ): Record<string, unknown> {
   if (typeof json !== 'object' || json === null || Array.isArray(json)) {
     throw new TypeError(
-      `${operation}: the JSON form of a ${type} is an object ${form}, not ${describe(json)}`,
+      `${operation}: the JSON form of ${type} is an object ${form}, not ${describe(json)}`,
     );
   }
   return json as Record<string, unknown>;

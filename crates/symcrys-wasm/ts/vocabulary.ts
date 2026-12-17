@@ -320,7 +320,7 @@ export const Eigensymmetry: {
   fromJSON: (json: unknown) => {
     if (typeof json !== 'object' || json === null || Array.isArray(json)) {
       throw new TypeError(
-        'Eigensymmetry.fromJSON: the JSON form of an Eigensymmetry is an object of a variant ' +
+        'Eigensymmetry.fromJSON: the JSON form of Eigensymmetry is an object of a variant ' +
           `named by kind, not ${describe(json)}`,
       );
     }

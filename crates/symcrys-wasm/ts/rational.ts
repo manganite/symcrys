@@ -216,7 +216,7 @@ export class Rational {
   static fromJSON(json: unknown): Rational {
     if (typeof json !== 'object' || json === null) {
       throw new TypeError(
-        `Rational.fromJSON: the JSON form of a Rational is an object { numerator, denominator }, ` +
+        `Rational.fromJSON: the JSON form of Rational is an object { numerator, denominator }, ` +
           `not ${describe(json)}`,
       );
     }

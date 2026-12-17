@@ -52,7 +52,7 @@ pub(crate) use named;
 /// What a refusal of a name that is no member of the type `type_name`, of the variants `names`,
 /// says the member must be.
 pub(crate) fn expected(type_name: &str, names: &[&str]) -> String {
-    format!("a {type_name}, one of {}", names.join(", "))
+    format!("a member of {type_name}, one of {}", names.join(", "))
 }
 
 /// The position of `given` among `names`.

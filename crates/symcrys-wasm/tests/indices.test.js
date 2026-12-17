@@ -141,7 +141,7 @@ test('the JSON forms are the fields and read back as the values', () => {
   }
   assert.equal(JSON.stringify(new Hkl(1, -1, 0)), '{"indices":[1,-1,0]}');
   assert.equal(JSON.stringify(new Hkil(1, -1, 0, 0)), '{"indices":[1,-1,0,0]}');
-  throwsError(() => Hkl.fromJSON(5), TypeError, 'Hkl.fromJSON: the JSON form of a Hkl is an object { indices }, not number');
+  throwsError(() => Hkl.fromJSON(5), TypeError, 'Hkl.fromJSON: the JSON form of Hkl is an object { indices }, not number');
   throwsError(() => Uvw.fromJSON({ indices: 'x' }), TypeError, 'Uvw.fromJSON: the indices must be an array, not string');
   throwsError(() => Hkil.fromJSON({ indices: [1, -1, 0] }), RangeError);
   throwsKind(() => Uvtw.fromJSON({ indices: [1, 1, 0, 0] }), 'InvalidInput', {

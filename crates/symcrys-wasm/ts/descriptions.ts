@@ -927,7 +927,7 @@ export class AffineOperationDescription {
       const kind = fields['kind'];
       if (typeof kind !== 'string' || !members.AffineOperationKind.includes(kind as AffineOperationKind)) {
         throw new TypeError(
-          `${operation}: kind must be an AffineOperationKind, one of ` +
+          `${operation}: kind must be a member of AffineOperationKind, one of ` +
             `${members.AffineOperationKind.join(', ')}, not ${describe(kind)}`,
         );
       }

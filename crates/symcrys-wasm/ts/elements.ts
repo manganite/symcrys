@@ -272,7 +272,7 @@ export class SymmetryElement {
       const { kind, hasTimeReversal } = fields;
       if (typeof kind !== 'string' || !members.SymmetryElementKind.includes(kind as SymmetryElementKind)) {
         throw new TypeError(
-          `${operation}: kind must be a SymmetryElementKind, one of ` +
+          `${operation}: kind must be a member of SymmetryElementKind, one of ` +
             `${members.SymmetryElementKind.join(', ')}, not ${describe(kind)}`,
         );
       }

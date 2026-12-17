@@ -100,6 +100,25 @@ test('a refusal of the boundary is an error of the language, not of the crate', 
   assert.equal(range.message, 'GroupDefect.format: first must be an integer from 0 to 4294967295, not -1');
 });
 
+test('the layer and the native module name a value of a caller alike', () => {
+  // The layer refuses a value that is no Rational, the native module a symbol that is no string:
+  // an instance of a class by its class, a plain object and one without a prototype as objects.
+  const bare = Object.create(null);
+  for (const [value, what] of [
+    [new Map(), 'an instance of Map'],
+    [new Date(0), 'an instance of Date'],
+    [new Hkl(1, 0, 0), 'an instance of Hkl'],
+    [{}, 'an object'],
+    [bare, 'an object'],
+    [[], 'an array'],
+    [null, 'null'],
+    [1, 'number'],
+  ]) {
+    assert.equal(caught(() => Rational.compare(value, Rational.ONE)).message, `Rational.compare: a must be an instance of Rational, not ${what}`);
+    assert.equal(caught(() => CrystalClass.of(value)).message, `CrystalClass.of: the symbol must be a string, not ${what}`);
+  }
+});
+
 test('the class of the errors is a subclass of RangeError', () => {
   // Declared without a constructor that a caller may call (tests/usage.ts): the package makes its
   // instances.
