@@ -1187,7 +1187,8 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
    `describe_operations`, `site_symmetry`, `wyckoff_position(s)`, `crystal_forms`,
    `cartesian_operations`, `cartesian_generators`, `cartesian_group` and `point_group`;
    `tensor_form`, whose result is one type and whose argument depends on the family, has none, as
-   an argument of either kind would take the wrong one of a known family too. A call for another family raises `TypeError`.
+   an argument of either kind would take the wrong one of a known family too. A call for another
+   family raises `TypeError`.
 4. **Time reversal and translation parts.** `time_reversal` is `None` (`undefined`) for an
    operation without a time-reversal part and a `bool` for a magnetic one; the translation part
    is `None` or an array. The kind of an operation follows `GUIDE.md` §5, "Kinds of a generic
