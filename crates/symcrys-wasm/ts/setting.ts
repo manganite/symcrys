@@ -96,6 +96,10 @@ function settingOfData<K extends CatalogueKey>(family: Family, data: Float64Arra
 export class Setting<K extends CatalogueKey> {
   readonly #key: K;
   readonly #index: number;
+  /** The family of the key, by which the native module chooses its type. */
+  readonly #keyFamily: Family;
+  /** The ordinal of the key, by which the native module reads it. */
+  readonly #keyOrdinal: number;
 
   private constructor(token: typeof GIVEN, key: K, index: number) {
     if (token !== GIVEN) {
@@ -106,6 +110,8 @@ export class Setting<K extends CatalogueKey> {
     }
     this.#key = key;
     this.#index = index;
+    this.#keyFamily = familyOf(key);
+    this.#keyOrdinal = positionOf(key);
     Object.freeze(this);
   }
 
@@ -947,12 +953,12 @@ export class Setting<K extends CatalogueKey> {
 
   /** The family of the key. */
   #family(): Family {
-    return familyOf(this.#key);
+    return this.#keyFamily;
   }
 
   /** The ordinal of the key, by which the native module reads it. */
   #ordinal(): number {
-    return positionOf(this.#key);
+    return this.#keyOrdinal;
   }
 
   /** Whether the key is one of a group with translations. */

@@ -2090,10 +2090,14 @@ const POSITIONS: ReadonlyMap<CatalogueKey, number> = new Map(
     .flatMap((all: readonly CatalogueKey[]) => all.map((k, i) => [k, i] as const)),
 );
 
-/** The ordinal of a key, by which the native module reads it. */
+/** The ordinal of a key, by which the native module reads it: a `RangeError` for a value that is
+ * no singleton of the package, which no caller can make. */
 export function positionOf(key: CatalogueKey): number {
-  // Every key is a singleton of one of the lists.
-  return POSITIONS.get(key) ?? 0;
+  const position = POSITIONS.get(key);
+  if (position === undefined) {
+    throw new RangeError(`symcrys: ${describe(key)} is no singleton of the keys of the package`);
+  }
+  return position;
 }
 
 /** The classes of the keys by their families. */
@@ -2106,11 +2110,14 @@ const CLASSES: readonly [Family, Function][] = [
   ['LineGroup', LineGroup],
 ];
 
-/** The family of a key. */
+/** The family of a key: a `RangeError` for a value that is no key of the package, which no caller
+ * can make. */
 export function familyOf(key: CatalogueKey): Family {
   const found = CLASSES.find(([, type]) => key instanceof type);
-  // Every key is an instance of a class of the list.
-  return found === undefined ? 'CrystalClass' : found[0];
+  if (found === undefined) {
+    throw new RangeError(`symcrys: ${describe(key)} is no key of a class of keys of the package`);
+  }
+  return found[0];
 }
 
 /** The family of the class of keys that a caller passes as `name` to `operation`: a `TypeError`
