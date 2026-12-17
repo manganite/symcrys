@@ -183,6 +183,20 @@ pub(crate) fn text(value: &JsValue, name: &str, operation: &str) -> Result<Strin
     })
 }
 
+/// A boolean the caller passes as the argument or option `name` of `operation`: `None` where it
+/// passes none (`undefined`), a `TypeError` for a value that is no boolean.
+pub(crate) fn flag(value: &JsValue, name: &str, operation: &str) -> Result<Option<bool>, Refusal> {
+    if value.is_undefined() {
+        return Ok(None);
+    }
+    value.as_bool().map(Some).ok_or_else(|| {
+        Refusal::Type(format!(
+            "{operation}: {name} must be a boolean, not {}",
+            type_of(value)
+        ))
+    })
+}
+
 /// The tolerance a caller passes in the options of `operation`: `None` where it passes none
 /// (`undefined`), so that the crate takes its default; the crate validates the number.
 pub(crate) fn tolerance(value: &JsValue, operation: &str) -> Result<Option<f64>, Refusal> {

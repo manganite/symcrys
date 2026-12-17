@@ -24,7 +24,9 @@ use crate::analyses::{entries, indices_result};
 use crate::arrays::{
     Item, array, dimension, entries as items, integers, numbers, rows, square, vector,
 };
-use crate::boundary::{Refusal, count_result, index_of, number, serde_reason, tolerance, type_of};
+use crate::boundary::{
+    Refusal, count_result, flag, index_of, number, serde_reason, tolerance, type_of,
+};
 use crate::flat::{Encode, Flat, encode_fields};
 use crate::names::Member;
 use crate::operations::Reversal;
@@ -45,20 +47,6 @@ fn list<const N: usize, T: Reversal>(
     operation: &'static str,
 ) -> Result<Vec<f64>, Refusal> {
     Flat::of(ops, operation)
-}
-
-/// The time reversal `value`, named `name`, of `operation`: `None` for `undefined`, a `TypeError`
-/// for a value that is no boolean.
-fn flag(value: &JsValue, name: &str, operation: &str) -> Result<Option<bool>, Refusal> {
-    if value.is_undefined() {
-        return Ok(None);
-    }
-    value.as_bool().map(Some).ok_or_else(|| {
-        Refusal::Type(format!(
-            "{operation}: {name} must be a boolean, not {}",
-            type_of(value)
-        ))
-    })
 }
 
 /// The fields of a Cartesian operation that a caller or an instance passes: those of a
