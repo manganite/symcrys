@@ -111,7 +111,15 @@ Each section below holds one table with four columns:
     traits;
   - `path: Trait`: a trait that the row of a bound type lists, without its counterpart
     (`crystal_classes::CrystalClass: Ord`);
-  - `[only] name`: an item of the bindings only, by its name as the test reads it.
+  - `[only] name`: an item of the bindings only, by its name as the test reads it;
+  - `path (overload: label)`: a signature of a bound row that the binding does not declare yet,
+    one line per signature, the label saying which (`Setting::site_symmetry (overload: exact
+    point)`). The cell of the row names its signatures separated by `;`; the test of the npm
+    package counts the signatures that the declarations give the member and requires the
+    signatures of the cell to be those declared and those listed, no more and no fewer. A line of
+    a row that is not bound, or whose cell names one signature, is refused (the line of the row
+    covers its signatures). The Python package binds no row of several signatures and its test
+    reads no such line.
 
   The members of a bound key or enumeration and the exports have no lines: they are exact once
   bound.

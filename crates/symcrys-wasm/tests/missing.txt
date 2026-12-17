@@ -104,9 +104,24 @@ PointGroupMap::site_symmetry
 Setting::asymmetric_unit
 Setting::cartesian_group
 Setting::cartesian_operations
+Setting::describe_operations (overload: affine)
 Setting::family_group
+Setting::generators (overload: affine)
+Setting::generators (overload: magnetic)
+Setting::operations (overload: affine)
+Setting::operations (overload: magnetic)
+Setting::orbit (overload: exact point)
+Setting::orbit (overload: point in floating point)
 Setting::point_group
 Setting::point_group_map
+Setting::site_symmetry (overload: affine, exact point)
+Setting::site_symmetry (overload: affine, point in floating point)
+Setting::site_symmetry (overload: exact point)
+Setting::site_symmetry (overload: magnetic, Hkl)
+Setting::site_symmetry (overload: magnetic, Uvw)
+Setting::site_symmetry (overload: magnetic, exact point)
+Setting::site_symmetry (overload: magnetic, point in floating point)
+Setting::site_symmetry (overload: point in floating point)
 Setting::symmetry_elements
 Setting::symmetry_elements_in
 Setting::tensor_form
@@ -114,6 +129,8 @@ Setting::unitary_subgroup
 Setting::wyckoff_distances
 Setting::wyckoff_position
 Setting::wyckoff_positions
+SiteSymmetry::point_group (overload: Cartesian)
+SiteSymmetry::point_group (overload: magnetic)
 SymOp::describe
 SymmetryElement
 SymmetryElement::axis
