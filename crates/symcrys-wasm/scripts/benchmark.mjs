@@ -2,8 +2,9 @@
 // `npm run benchmark`. Each case runs in a process of its own, so that "first" is the first call
 // after the import, with no result of the crate computed before; "later" is the mean of the
 // further calls of the case. The input is that of the cases of the crate (`benches/timings.rs`,
-// "Groups of a caller"): the Cartesian operations of m-3m, each entry written to six decimals as
-// a caller gives them, and the operations of p6mm.
+// "Groups of a caller"): the Cartesian operations of m-3m, exact or each entry written to six
+// decimals as a caller gives them, and the operations of p6mm. A case compares like with like:
+// where symcrys makes the group of a list on its first call, so does the case.
 //
 //   --case N     runs the case N alone, in this process, and writes its times as JSON;
 //   --runs R     runs each case R times, each in a fresh process, and writes the mean and the
@@ -90,11 +91,17 @@ const CASES = [
     },
   },
   {
-    label: 'siteSymmetry of a CartesianGroup held, m-3m, [110]',
+    // The group of the caller's list is made on the first call and held, as symcrys makes the
+    // group of a list on its first call and keeps it; the later calls ask of the same direction.
+    label: 'siteSymmetry of m-3m, [110], the group made on the first call',
     n: 200,
-    npm: ({ CrystalClass }) => {
-      const group = CrystalClass.of('m-3m').defaultSetting().cartesianGroup();
-      return () => group.siteSymmetry([1, 1, 0]);
+    npm: ({ CartesianGroup, CrystalClass }) => {
+      const ops = CrystalClass.of('m-3m').defaultSetting().cartesianOperations();
+      let group;
+      return () => {
+        group ??= new CartesianGroup(ops);
+        return group.siteSymmetry([1, 1, 0]);
+      };
     },
     symcrys: ({ classes }) => {
       const ops = classes.operations('m-3m');
@@ -102,11 +109,15 @@ const CASES = [
     },
   },
   {
-    label: 'orbit of a CartesianGroup held, m-3m, [110]',
+    label: 'orbit of m-3m, [110], the group made on the first call',
     n: 200,
-    npm: ({ CrystalClass }) => {
-      const group = CrystalClass.of('m-3m').defaultSetting().cartesianGroup();
-      return () => group.orbit([1, 1, 0]);
+    npm: ({ CartesianGroup, CrystalClass }) => {
+      const ops = CrystalClass.of('m-3m').defaultSetting().cartesianOperations();
+      let group;
+      return () => {
+        group ??= new CartesianGroup(ops);
+        return group.orbit([1, 1, 0]);
+      };
     },
     symcrys: ({ classes }) => {
       const ops = classes.operations('m-3m');
@@ -126,10 +137,30 @@ const CASES = [
     },
   },
   {
+    // The package returns more than symcrys here: the site symmetry of a setting holds the
+    // site-symmetry group and the lattice translations of its operations besides their indices.
     label: 'siteSymmetry of a setting, m-3m, [111]',
     n: 200,
     npm: ({ CrystalClass, Uvw }) => () => CrystalClass.of('m-3m').defaultSetting().siteSymmetry(new Uvw(1, 1, 1)),
     symcrys: ({ classes }) => () => classes.siteSymmetry('m-3m', { uvw: [1, 1, 1] }),
+  },
+  {
+    // The Cartesian group of a setting, a handle to static data of the crate made before the
+    // clock starts: the questions alone.
+    label: 'siteSymmetry of the Cartesian group of a setting, m-3m, [110]',
+    n: 200,
+    npm: ({ CrystalClass }) => {
+      const group = CrystalClass.of('m-3m').defaultSetting().cartesianGroup();
+      return () => group.siteSymmetry([1, 1, 0]);
+    },
+  },
+  {
+    label: 'orbit of the Cartesian group of a setting, m-3m, [110]',
+    n: 200,
+    npm: ({ CrystalClass }) => {
+      const group = CrystalClass.of('m-3m').defaultSetting().cartesianGroup();
+      return () => group.orbit([1, 1, 0]);
+    },
   },
 ];
 
@@ -189,7 +220,7 @@ if (index !== undefined) {
       const result = JSON.parse(child.stdout);
       if (result !== null) times.push(result);
     }
-    const label = `${i} ${c.label}`.padEnd(58);
+    const label = `${i} ${c.label}`.padEnd(66);
     if (times.length === 0) {
       console.log(`${label} —`);
     } else {
