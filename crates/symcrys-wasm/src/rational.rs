@@ -3,13 +3,11 @@
 //! the boundary as its parts, `RationalParts`; the instance methods receive the parts of their
 //! instance, which the crate reads again as a fraction in lowest terms.
 
-use std::cmp::Ordering;
-
 use symcrys::Rational;
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
 
-use crate::boundary::{Refusal, integer, integer_result, number, parts, text, to_js};
+use crate::boundary::{Refusal, integer, integer_result, number, order, parts, text, to_js};
 
 #[wasm_bindgen(typescript_custom_section)]
 const PARTS: &str = r"
@@ -253,9 +251,5 @@ pub fn rational_compare(
     const OPERATION: &str = "Rational.compare";
     let a = read(a_numerator, a_denominator, OPERATION)?;
     let b = read(b_numerator, b_denominator, OPERATION)?;
-    Ok(match a.cmp(&b) {
-        Ordering::Less => -1,
-        Ordering::Equal => 0,
-        Ordering::Greater => 1,
-    })
+    Ok(order(&a, &b))
 }

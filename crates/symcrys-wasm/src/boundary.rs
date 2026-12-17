@@ -8,6 +8,7 @@
 //! errors that leave it.
 
 use std::borrow::Cow;
+use std::cmp::Ordering;
 
 use serde::Serialize;
 use symcrys::{Error, Rational};
@@ -172,6 +173,15 @@ pub(crate) fn text(value: &JsValue, name: &str, operation: &str) -> Result<Strin
     })
 }
 
+/// The tolerance a caller passes in the options of `operation`: `None` where it passes none
+/// (`undefined`), so that the crate takes its default; the crate validates the number.
+pub(crate) fn tolerance(value: &JsValue, operation: &str) -> Result<Option<f64>, Refusal> {
+    if value.is_undefined() {
+        return Ok(None);
+    }
+    number(value, "the tolerance", operation).map(Some)
+}
+
 /// An integer the caller passes as the argument `name` of `operation`: a `TypeError` where it is
 /// no number or no integer (`NaN` and the infinities included), an overflow beyond ±(2⁵³ − 1),
 /// where a `number` no longer holds every integer (rule N).
@@ -221,13 +231,36 @@ pub(crate) fn index_of(x: f64, name: &str, operation: &'static str) -> Result<us
     })
 }
 
-/// The type of a value as JavaScript's `typeof` names it, `null` for `null`.
-fn type_of(value: &JsValue) -> String {
+/// The reason that `serde-wasm-bindgen` gives for a value it does not read, without the name of
+/// the class of its error.
+pub(crate) fn serde_reason(error: &serde_wasm_bindgen::Error) -> String {
+    let text = error.to_string();
+    text.strip_prefix("Error: ").unwrap_or(&text).to_owned()
+}
+
+/// The type of a value as JavaScript's `typeof` names it, `null` for `null`, and an array or
+/// another object as such.
+pub(crate) fn type_of(value: &JsValue) -> String {
     if value.is_null() {
         return "null".to_owned();
+    }
+    if value.is_array() {
+        return "an array".to_owned();
+    }
+    if value.is_object() {
+        return "an object".to_owned();
     }
     value
         .js_typeof()
         .as_string()
         .unwrap_or_else(|| "a value of no type of JavaScript".to_owned())
+}
+
+/// -1, 0 or 1 as `a` is below, equal to or above `b`, the order of `Array.prototype.sort`.
+pub(crate) fn order<T: Ord>(a: &T, b: &T) -> i32 {
+    match a.cmp(b) {
+        Ordering::Less => -1,
+        Ordering::Equal => 0,
+        Ordering::Greater => 1,
+    }
 }
