@@ -13,10 +13,10 @@ import { call, within } from './errors.js';
 import { Hkl, Uvw } from './indices.js';
 import type { CrystalClass, Family, LinePointGroup, PlanePointGroup, PointGroupKey } from './keys.js';
 import { POINT_FAMILIES, familyOf, familyOfType, keyOf } from './keys.js';
-import { CartesianOp, cartesianIdentifiedOf, cartesianOperationsOf } from './cartesian.js';
+import { CartesianOp, cartesianIdentifiedOf, cartesianOperationsOfParts } from './cartesian.js';
 import type { CartesianIdentified } from './cartesian.js';
 import type { AffineOp, PointOp } from './operations.js';
-import { SymOp, operationsOf, partsOf } from './operations.js';
+import { SymOp, operationsOfParts, partsOf } from './operations.js';
 import { Rational } from './rational.js';
 import { Setting, settingOf } from './setting.js';
 import { GIVEN, describe, given } from './values.js';
@@ -193,7 +193,7 @@ export function siteSymmetryOf(type: SiteType, value: unknown): SiteSymmetry<Sit
     SiteSymmetry,
     siteOf(type, parts.site),
     numbers(parts.operations),
-    operationsOf(parts.group),
+    operationsOfParts(parts.group),
     rows(parts.translations),
     parts.multiplicity,
     parts.isGeneral,
@@ -208,7 +208,7 @@ export function cartesianSiteSymmetryOf(value: unknown): SiteSymmetry<readonly n
     SiteSymmetry,
     numbers(parts.site as readonly number[]),
     numbers(parts.operations),
-    cartesianOperationsOf(parts.group),
+    cartesianOperationsOfParts(parts.group),
     rows(parts.translations),
     parts.multiplicity,
     parts.isGeneral,

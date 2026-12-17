@@ -15,6 +15,7 @@ use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
 
 use crate::boundary::{Refusal, count_result, text, to_js};
+use crate::flat::{Flat, encode_fields};
 use crate::names::{Member, Named};
 use crate::operations;
 
@@ -120,6 +121,8 @@ pub(crate) struct SettingParts {
     index: f64,
 }
 
+encode_fields!(SettingParts { key, index });
+
 impl SettingParts {
     /// The parts of `setting`, a result of `operation`.
     pub(crate) fn of<K: symbol::Symbol>(
@@ -147,12 +150,12 @@ pub(crate) mod symbol {
 
 /// `Setting.parse(K, text)` and `Setting.fromJSON(K, json)`: the parts of the setting the crate
 /// reads.
-fn read<K: symbol::Symbol>(text: &str, operation: &'static str) -> Result<JsValue, Refusal>
+fn read<K: symbol::Symbol>(text: &str, operation: &'static str) -> Result<Vec<f64>, Refusal>
 where
     Setting<K>: std::str::FromStr<Err = symcrys::Error>,
 {
     let setting: Setting<K> = text.parse().map_err(Refusal::of(operation))?;
-    Ok(to_js(&SettingParts::of(setting, operation)?))
+    Ok(Flat::of(&SettingParts::of(setting, operation)?))
 }
 
 /// `Setting.parse(K, text)`: the key and the index of the setting the crate reads from its text.
@@ -160,11 +163,11 @@ where
 /// # Errors
 ///
 /// A `TypeError` for a text that is no string; the crate's refusal of the text.
-#[wasm_bindgen(unchecked_return_type = "SettingParts")]
+#[wasm_bindgen]
 pub fn setting_parse(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "string")] input: &JsValue,
-) -> Result<JsValue, JsValue> {
+) -> Result<Vec<f64>, JsValue> {
     by_setting!(
         family,
         "parse",
@@ -186,11 +189,11 @@ pub fn setting_parse(
 /// # Errors
 ///
 /// A `TypeError` for a JSON form that is no string; the crate's refusal of the text.
-#[wasm_bindgen(unchecked_return_type = "SettingParts")]
+#[wasm_bindgen]
 pub fn setting_from_json(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] json: &JsValue,
-) -> Result<JsValue, JsValue> {
+) -> Result<Vec<f64>, JsValue> {
     by_setting!(
         family,
         "fromJSON",
@@ -320,12 +323,12 @@ pub fn setting_full_symbol(
 /// # Errors
 ///
 /// The refusals of the boundary for the key and the index of an instance that is none.
-#[wasm_bindgen(unchecked_return_type = "OperationParts[]")]
+#[wasm_bindgen]
 pub fn setting_operations(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
-) -> Result<JsValue, JsValue> {
+) -> Result<Vec<f64>, JsValue> {
     by_setting!(
         family,
         "operations",
@@ -349,12 +352,12 @@ pub fn setting_operations(
 /// # Errors
 ///
 /// The refusals of the boundary for the key and the index of an instance that is none.
-#[wasm_bindgen(unchecked_return_type = "OperationParts[]")]
+#[wasm_bindgen]
 pub fn setting_generators(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
-) -> Result<JsValue, JsValue> {
+) -> Result<Vec<f64>, JsValue> {
     by_setting!(
         family,
         "generators",
@@ -379,15 +382,18 @@ pub fn setting_generators(
 /// # Errors
 ///
 /// The refusals of the boundary for the key and the index of an instance that is none.
-#[wasm_bindgen(unchecked_return_type = "SettingParts")]
+#[wasm_bindgen]
 pub fn setting_point_group(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
-) -> Result<JsValue, JsValue> {
+) -> Result<Vec<f64>, JsValue> {
     by_affine_setting!(family, "pointGroup", |K, _N, OPERATION| {
         let setting = setting_of!(K, key, index, OPERATION);
-        Ok(to_js(&SettingParts::of(setting.point_group(), OPERATION)?))
+        Ok(Flat::of(&SettingParts::of(
+            setting.point_group(),
+            OPERATION,
+        )?))
     })
 }
 
@@ -402,17 +408,17 @@ pub(crate) fn float_rows<const N: usize>(m: &Matrix<f64, N>) -> Vec<Vec<f64>> {
 /// # Errors
 ///
 /// The refusals of the boundary for the key and the index of an instance that is none.
-#[wasm_bindgen(unchecked_return_type = "number[][]")]
+#[wasm_bindgen]
 pub fn setting_lattice_basis(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
-) -> Result<JsValue, JsValue> {
+) -> Result<Vec<f64>, JsValue> {
     by_setting!(
         family,
         "latticeBasis",
         [CrystalClass, PlanePointGroup, LinePointGroup],
-        |K, OPERATION| Ok(to_js(&float_rows(
+        |K, OPERATION| Ok(Flat::of(&float_rows(
             &setting_of!(K, key, index, OPERATION).lattice_basis()
         )))
     )

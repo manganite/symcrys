@@ -182,8 +182,8 @@ impl HeldAffineGroup {
     /// # Errors
     ///
     /// An overflow of an entry beyond ±(2⁵³ − 1).
-    #[wasm_bindgen(unchecked_return_type = "OperationParts[]")]
-    pub fn operations(&self) -> Result<JsValue, JsValue> {
+    #[wasm_bindgen]
+    pub fn operations(&self) -> Result<Vec<f64>, JsValue> {
         const OPERATION: &str = "AffineGroup.operations";
         Ok(with_affine!(&self.group, |g, _N| operations::list(
             g.operations(),
@@ -197,8 +197,8 @@ impl HeldAffineGroup {
     /// # Errors
     ///
     /// An overflow of an entry beyond ±(2⁵³ − 1).
-    #[wasm_bindgen(unchecked_return_type = "OperationParts[]")]
-    pub fn reduced_operations(&self) -> Result<JsValue, JsValue> {
+    #[wasm_bindgen]
+    pub fn reduced_operations(&self) -> Result<Vec<f64>, JsValue> {
         const OPERATION: &str = "AffineGroup.reducedOperations";
         Ok(with_affine!(&self.group, |g, _N| operations::list(
             g.reduced_operations(),
@@ -495,8 +495,8 @@ impl HeldPointGroupMap {
     /// # Errors
     ///
     /// An overflow of an entry beyond ±(2⁵³ − 1).
-    #[wasm_bindgen(unchecked_return_type = "OperationParts[]")]
-    pub fn operations(&self) -> Result<JsValue, JsValue> {
+    #[wasm_bindgen]
+    pub fn operations(&self) -> Result<Vec<f64>, JsValue> {
         const OPERATION: &str = "PointGroupMap.operations";
         Ok(with_map!(&self.map, |m, _N| operations::list(
             m.operations(),

@@ -19,8 +19,9 @@ use wasm_bindgen::prelude::wasm_bindgen;
 
 use crate::arrays::{Item, rationals_result};
 use crate::boundary::{
-    Refusal, count_result, index_of, number, order, serde_reason, text, to_js, type_of,
+    Refusal, count_result, index_of, number, order, serde_reason, text, type_of,
 };
+use crate::flat::Flat;
 use crate::names::{Named, member};
 
 /// Calls `$body` with the key type `$K` of the family that `$family` names, one of `[$name, …]`,
@@ -277,11 +278,11 @@ pub fn key_laue_class(
 /// # Errors
 ///
 /// A `TypeError` for a position of no key.
-#[wasm_bindgen(unchecked_return_type = "number[]")]
+#[wasm_bindgen]
 pub fn key_settings(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] ordinal: &JsValue,
-) -> Result<JsValue, JsValue> {
+) -> Result<Vec<f64>, JsValue> {
     by_key!(
         family,
         "settings",
@@ -300,7 +301,7 @@ pub fn key_settings(
                 .iter()
                 .map(|s| index_result(*s, OPERATION))
                 .collect::<Result<Vec<_>, _>>()?;
-            Ok(to_js(&indices))
+            Ok(Flat::of(&indices))
         }
     )
 }
@@ -676,10 +677,10 @@ pub fn plane_group_bravais_lattice(
 /// # Errors
 ///
 /// A `TypeError` for a position of no plane group.
-#[wasm_bindgen(unchecked_return_type = "RationalParts[][]")]
+#[wasm_bindgen]
 pub fn plane_group_centring_translations(
     #[wasm_bindgen(unchecked_param_type = "number")] ordinal: &JsValue,
-) -> Result<JsValue, JsValue> {
+) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "PlaneGroup.centringTranslations";
     let k: PlaneGroup = key(ordinal, "the key", OPERATION)?;
     let translations = k
@@ -687,5 +688,5 @@ pub fn plane_group_centring_translations(
         .iter()
         .map(|t| rationals_result(*t.components(), OPERATION))
         .collect::<Result<Vec<_>, _>>()?;
-    Ok(to_js(&translations))
+    Ok(Flat::of(&translations))
 }

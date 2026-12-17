@@ -17,6 +17,7 @@ import type {
 import { instance, jsonObject, numbers, options as optionsOf, rows } from './arguments.js';
 import type { OperationKind, Sense } from './descriptions.js';
 import { call, within } from './errors.js';
+import { Flat } from './flat.js';
 import type {
   AffineGroupKey,
   CrystalClass,
@@ -31,10 +32,33 @@ import { DIMENSIONS, cartesianSiteSymmetryOf, indicesOf, orbitOf, sameNumbers } 
 import type { OrbitEntry, SiteSymmetry } from './sites.js';
 import { GIVEN, describe, frozen, given } from './values.js';
 
-/** The operations of the parts the crate gave (`CartesianParts[]`), taken as `unknown`, so that
- * the declarations of the package name no type of the native module. */
-export function cartesianOperationsOf(parts: unknown): CartesianOp[] {
-  return (parts as readonly CartesianParts[]).map((p) => given(CartesianOp, p));
+/** The fields of a Cartesian operation as the crate gave them: the rows of its matrix and its
+ * time reversal, frozen. */
+type CartesianFields = readonly [readonly (readonly number[])[], boolean | undefined];
+
+/** The fields of the Cartesian operation that the crate wrote next. */
+function cartesianFields(r: Flat): CartesianFields {
+  const matrix = r.rows();
+  return [matrix, r.option((t) => t.boolean())];
+}
+
+/** The Cartesian operation that the crate wrote next. */
+export function readCartesianOperation(r: Flat): CartesianOp {
+  return given(CartesianOp, cartesianFields(r));
+}
+
+/** The Cartesian operations of a result of the crate, a list of operations. */
+export function cartesianOperationsOf(data: Float64Array): CartesianOp[] {
+  return Flat.read(data, (r) => r.list(readCartesianOperation));
+}
+
+/** The operations of the parts the crate gave as objects (`CartesianParts[]`), within the results
+ * that cross the boundary as objects, taken as `unknown`, so that the declarations of the package
+ * name no type of the native module. */
+export function cartesianOperationsOfParts(parts: unknown): CartesianOp[] {
+  return (parts as readonly CartesianParts[]).map((p) =>
+    given(CartesianOp, [rows(p.matrix), p.timeReversal] satisfies CartesianFields),
+  );
 }
 
 /** The parts of a Cartesian operation, as the native module reads them. */
@@ -90,17 +114,20 @@ export class CartesianOp {
    */
   constructor(matrix: readonly (readonly number[])[], options?: { readonly timeReversal?: boolean });
   constructor(...args: unknown[]) {
-    const parts: CartesianParts =
+    const [matrix, timeReversal] =
       args[0] === GIVEN
-        ? (args[1] as CartesianParts)
-        : call(() =>
-            native.cartesian_op_new(
-              args[0],
-              optionsOf(args[1] as { timeReversal?: unknown } | undefined, 'CartesianOp').timeReversal,
+        ? (args[1] as CartesianFields)
+        : Flat.read(
+            call(() =>
+              native.cartesian_op_new(
+                args[0],
+                optionsOf(args[1] as { timeReversal?: unknown } | undefined, 'CartesianOp').timeReversal,
+              ),
             ),
+            cartesianFields,
           );
-    this.#matrix = rows(parts.matrix);
-    this.#timeReversal = parts.timeReversal;
+    this.#matrix = matrix;
+    this.#timeReversal = timeReversal;
     Object.freeze(this);
   }
 
@@ -119,7 +146,7 @@ export class CartesianOp {
    */
   static fromJSON(json: unknown): CartesianOp {
     jsonObject(json, 'CartesianOp', '{ matrix, timeReversal? }', 'CartesianOp.fromJSON');
-    return given(CartesianOp, call(() => native.cartesian_op_from_json(json)));
+    return Flat.read(call(() => native.cartesian_op_from_json(json)), readCartesianOperation);
   }
 
   /**
@@ -355,7 +382,7 @@ export class OrthogonalMatrix {
    * ```
    */
   matrix(): readonly (readonly number[])[] {
-    return rows(this.#held.matrix());
+    return Flat.read(this.#held.matrix(), (r) => r.rows());
   }
 
   /**

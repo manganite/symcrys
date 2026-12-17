@@ -9,9 +9,10 @@
 // gives (decision 23); every answer is the crate's.
 
 import * as native from '../pkg/symcrys_wasm.js';
-import { instance, rationalRows } from './arguments.js';
+import { instance } from './arguments.js';
 import type { LatticeSystem, PlaneBravaisLattice, UniqueAxis } from './cells.js';
 import { call } from './errors.js';
+import { Flat } from './flat.js';
 import * as members from './members.js';
 import type { Rational } from './rational.js';
 import type { Setting } from './setting.js';
@@ -395,7 +396,7 @@ export class CrystalClass {
    * ```
    */
   settings(): Setting<CrystalClass>[] {
-    return call(() => native.key_settings('CrystalClass', this.#position)).map((index) =>
+    return Flat.read(call(() => native.key_settings('CrystalClass', this.#position)), (r) => r.numbers()).map((index) =>
       settingOf(this, index),
     );
   }
@@ -726,7 +727,7 @@ export class PlanePointGroup {
    * ```
    */
   settings(): Setting<PlanePointGroup>[] {
-    return call(() => native.key_settings('PlanePointGroup', this.#position)).map((index) =>
+    return Flat.read(call(() => native.key_settings('PlanePointGroup', this.#position)), (r) => r.numbers()).map((index) =>
       settingOf(this, index),
     );
   }
@@ -1038,7 +1039,7 @@ export class LinePointGroup {
    * ```
    */
   settings(): Setting<LinePointGroup>[] {
-    return call(() => native.key_settings('LinePointGroup', this.#position)).map((index) =>
+    return Flat.read(call(() => native.key_settings('LinePointGroup', this.#position)), (r) => r.numbers()).map((index) =>
       settingOf(this, index),
     );
   }
@@ -1334,7 +1335,7 @@ export class PlaneGroup {
    * ```
    */
   settings(): Setting<PlaneGroup>[] {
-    return call(() => native.key_settings('PlaneGroup', this.#position)).map((index) =>
+    return Flat.read(call(() => native.key_settings('PlaneGroup', this.#position)), (r) => r.numbers()).map((index) =>
       settingOf(this, index),
     );
   }
@@ -1461,7 +1462,9 @@ export class PlaneGroup {
    * ```
    */
   centringTranslations(): readonly (readonly Rational[])[] {
-    return rationalRows(call(() => native.plane_group_centring_translations(this.#position)));
+    return Flat.read(call(() => native.plane_group_centring_translations(this.#position)), (r) =>
+      r.rationalRows(),
+    );
   }
 }
 
@@ -1627,7 +1630,7 @@ export class FriezeGroup {
    * ```
    */
   settings(): Setting<FriezeGroup>[] {
-    return call(() => native.key_settings('FriezeGroup', this.#position)).map((index) =>
+    return Flat.read(call(() => native.key_settings('FriezeGroup', this.#position)), (r) => r.numbers()).map((index) =>
       settingOf(this, index),
     );
   }
@@ -1885,7 +1888,7 @@ export class LineGroup {
    * ```
    */
   settings(): Setting<LineGroup>[] {
-    return call(() => native.key_settings('LineGroup', this.#position)).map((index) =>
+    return Flat.read(call(() => native.key_settings('LineGroup', this.#position)), (r) => r.numbers()).map((index) =>
       settingOf(this, index),
     );
   }

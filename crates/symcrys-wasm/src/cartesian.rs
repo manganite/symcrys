@@ -27,6 +27,7 @@ use crate::arrays::{
 use crate::boundary::{
     Refusal, count_result, index_of, number, serde_reason, to_js, tolerance, type_of,
 };
+use crate::flat::{Flat, encode_fields};
 use crate::names::Member;
 use crate::operations::Reversal;
 use crate::settings::{by_point_setting, float_rows, setting_of};
@@ -73,6 +74,11 @@ pub(crate) struct CartesianParts {
     time_reversal: Option<bool>,
 }
 
+encode_fields!(CartesianParts {
+    matrix,
+    time_reversal
+});
+
 impl CartesianParts {
     /// The parts of `op`.
     fn of<const N: usize, T: Reversal>(op: &CartesianOp<N, T>) -> Self {
@@ -84,8 +90,8 @@ impl CartesianParts {
 }
 
 /// The parts of the operations of a list.
-fn list<const N: usize, T: Reversal>(ops: &[CartesianOp<N, T>]) -> JsValue {
-    to_js(&ops.iter().map(CartesianParts::of).collect::<Vec<_>>())
+fn list<const N: usize, T: Reversal>(ops: &[CartesianOp<N, T>]) -> Vec<f64> {
+    Flat::of(&ops.iter().map(CartesianParts::of).collect::<Vec<_>>())
 }
 
 /// The time reversal `value`, named `name`, of `operation`: `None` for `undefined`, a `TypeError`
@@ -236,9 +242,9 @@ macro_rules! by_op_kind {
 fn op_made<const N: usize, T: Reversal>(
     given: GivenOp,
     operation: &'static str,
-) -> Result<JsValue, Refusal> {
+) -> Result<Vec<f64>, Refusal> {
     let op = given.typed::<N, T>("the operation", operation)?;
-    Ok(to_js(&CartesianParts::of(&op)))
+    Ok(Flat::of(&CartesianParts::of(&op)))
 }
 
 /// `new CartesianOp(matrix, { timeReversal })`: the parts of the operation of the matrix, with
@@ -249,11 +255,11 @@ fn op_made<const N: usize, T: Reversal>(
 /// A `TypeError` for an entry that is no number or a time reversal that is no boolean; a
 /// `RangeError` for a matrix that is not square of 1, 2 or 3 rows; the crate's refusal of an
 /// entry that is not finite.
-#[wasm_bindgen(unchecked_return_type = "CartesianParts")]
+#[wasm_bindgen]
 pub fn cartesian_op_new(
     #[wasm_bindgen(unchecked_param_type = "unknown")] matrix: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] time_reversal: &JsValue,
-) -> Result<JsValue, JsValue> {
+) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "CartesianOp";
     let given = GivenOp::read_parts(matrix, time_reversal, "the operation", OPERATION)?;
     let (n, magnetic) = (given.dimension(), given.is_magnetic());
@@ -266,10 +272,10 @@ pub fn cartesian_op_new(
 /// # Errors
 ///
 /// A `TypeError` for a form that is no object of the parts; the refusals of the constructor.
-#[wasm_bindgen(unchecked_return_type = "CartesianParts")]
+#[wasm_bindgen]
 pub fn cartesian_op_from_json(
     #[wasm_bindgen(unchecked_param_type = "unknown")] json: &JsValue,
-) -> Result<JsValue, JsValue> {
+) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "CartesianOp.fromJSON";
     let given = GivenOp::read(json, "the JSON form", OPERATION)?;
     let (n, magnetic) = (given.dimension(), given.is_magnetic());
@@ -467,12 +473,12 @@ pub fn orthogonal_matrix_new(
 #[wasm_bindgen]
 impl HeldOrthogonalMatrix {
     /// `matrix()`: the rows of the matrix.
-    #[wasm_bindgen(unchecked_return_type = "number[][]")]
-    pub fn matrix(&self) -> JsValue {
+    #[wasm_bindgen]
+    pub fn matrix(&self) -> Vec<f64> {
         match &self.matrix {
-            Orthogonal::Line(m) => to_js(&float_rows(m.matrix())),
-            Orthogonal::Plane(m) => to_js(&float_rows(m.matrix())),
-            Orthogonal::Space(m) => to_js(&float_rows(m.matrix())),
+            Orthogonal::Line(m) => Flat::of(&float_rows(m.matrix())),
+            Orthogonal::Plane(m) => Flat::of(&float_rows(m.matrix())),
+            Orthogonal::Space(m) => Flat::of(&float_rows(m.matrix())),
         }
     }
 
@@ -775,14 +781,14 @@ fn magnetic_refused(n: usize, operation: &'static str) -> Refusal {
 #[wasm_bindgen]
 impl HeldCartesianGroup {
     /// `operations()`: the operations as the caller gave them.
-    #[wasm_bindgen(unchecked_return_type = "CartesianParts[]")]
-    pub fn operations(&self) -> JsValue {
+    #[wasm_bindgen]
+    pub fn operations(&self) -> Vec<f64> {
         with_group!(&self.group, |g| list(g.operations()))
     }
 
     /// `exactOperations()`: the group made exact.
-    #[wasm_bindgen(unchecked_return_type = "CartesianParts[]")]
-    pub fn exact_operations(&self) -> JsValue {
+    #[wasm_bindgen]
+    pub fn exact_operations(&self) -> Vec<f64> {
         with_group!(&self.group, |g| list(g.exact_operations()))
     }
 
@@ -903,12 +909,12 @@ impl HeldCartesianGroup {
 /// # Errors
 ///
 /// The refusals of the boundary for the key and the index of an instance that is none.
-#[wasm_bindgen(unchecked_return_type = "CartesianParts[]")]
+#[wasm_bindgen]
 pub fn setting_cartesian_operations(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
-) -> Result<JsValue, JsValue> {
+) -> Result<Vec<f64>, JsValue> {
     by_point_setting!(family, "cartesianOperations", |K, N, OPERATION| {
         let setting = setting_of!(K, key, index, OPERATION);
         let ops: &[CartesianOp<N, NonMagnetic>] = setting.cartesian_operations();

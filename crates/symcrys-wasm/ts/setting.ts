@@ -8,6 +8,7 @@
 import * as native from '../pkg/symcrys_wasm.js';
 import type { CellRestrictions, UniqueAxis } from './cells.js';
 import { call } from './errors.js';
+import { Flat } from './flat.js';
 import type {
   AffineGroupKey,
   CatalogueKey,
@@ -30,7 +31,7 @@ import {
 } from './keys.js';
 import { operationsOf } from './operations.js';
 import type { AffineOp, PointOp } from './operations.js';
-import { exact, exactness, options as optionsOf, rows } from './arguments.js';
+import { exact, exactness, options as optionsOf } from './arguments.js';
 import { affineDescriptionsOf, descriptionsOf, positionsOf } from './descriptions.js';
 import type {
   AffineOperationDescription,
@@ -65,12 +66,13 @@ export function settingOf<K extends CatalogueKey>(key: K, index: number): Settin
   return given(Setting, key, index) as Setting<K>;
 }
 
-/** The setting of the key and the index the crate gave, of the family the caller named. */
-function settingOfParts<K extends CatalogueKey>(
-  family: Family,
-  parts: { key: number; index: number },
-): Setting<K> {
-  return settingOf(keyOf(family, parts.key) as K, parts.index);
+/** The setting of a result of the crate, the ordinal of its key and its index, of the family
+ * named. */
+function settingOfData<K extends CatalogueKey>(family: Family, data: Float64Array): Setting<K> {
+  return Flat.read(data, (r) => {
+    const key = keyOf(family, r.number()) as K;
+    return settingOf(key, r.number());
+  });
 }
 
 /**
@@ -127,7 +129,7 @@ export class Setting<K extends CatalogueKey> {
    */
   static parse<K extends CatalogueKey>(type: { readonly prototype: K }, text: string): Setting<K> {
     const family = familyOfType(type, 'the class of keys', 'Setting.parse');
-    return settingOfParts(family, call(() => native.setting_parse(family, text)));
+    return settingOfData(family, call(() => native.setting_parse(family, text)));
   }
 
   /**
@@ -145,7 +147,7 @@ export class Setting<K extends CatalogueKey> {
    */
   static fromJSON<K extends CatalogueKey>(type: { readonly prototype: K }, json: unknown): Setting<K> {
     const family = familyOfType(type, 'the class of keys', 'Setting.fromJSON');
-    return settingOfParts(family, call(() => native.setting_from_json(family, json)));
+    return settingOfData(family, call(() => native.setting_from_json(family, json)));
   }
 
   /**
@@ -292,8 +294,9 @@ export class Setting<K extends CatalogueKey> {
    */
   latticeBasis(this: Setting<PointGroupKey>): readonly (readonly number[])[] {
     this.#of(POINT_FAMILIES, 'Setting.latticeBasis');
-    return rows(
+    return Flat.read(
       call(() => native.setting_lattice_basis(this.#family(), this.#ordinal(), this.#index)),
+      (r) => r.rows(),
     );
   }
 
@@ -850,7 +853,7 @@ export class Setting<K extends CatalogueKey> {
   pointGroup(this: Setting<AffineGroupKey>): Setting<PlanePointGroup | LinePointGroup> {
     this.#of(AFFINE_FAMILIES, 'Setting.pointGroup');
     const family: Family = this.#family() === 'LineGroup' ? 'LinePointGroup' : 'PlanePointGroup';
-    return settingOfParts(
+    return settingOfData(
       family,
       call(() => native.setting_point_group(this.#family(), this.#ordinal(), this.#index)),
     );

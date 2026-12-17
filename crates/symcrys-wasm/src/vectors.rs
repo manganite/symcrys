@@ -8,6 +8,7 @@ use wasm_bindgen::JsValue;
 
 use crate::arrays::{array, integers, numbers, rationals, rationals_result, vector};
 use crate::boundary::{Refusal, text, to_js};
+use crate::flat::Flat;
 
 /// The coefficients of a vector as a caller passes them, of any length.
 pub(crate) enum Coefficients {
@@ -77,6 +78,17 @@ impl<const N: usize> Image<N> {
         Ok(match self {
             Self::Exact(v) => to_js(&rationals_result(*v.components(), operation)?),
             Self::Float(v) => to_js(&v.components().to_vec()),
+        })
+    }
+}
+
+impl<const N: usize> Image<N> {
+    /// The vector as a flat result of `operation`: the list of the parts of the rationals, or of
+    /// the numbers.
+    pub(crate) fn flat(&self, operation: &'static str) -> Result<Vec<f64>, Refusal> {
+        Ok(match self {
+            Self::Exact(v) => Flat::of(&rationals_result(*v.components(), operation)?),
+            Self::Float(v) => Flat::of(v.components().as_slice()),
         })
     }
 }
