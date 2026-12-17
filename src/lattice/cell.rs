@@ -772,6 +772,153 @@ mod tests {
         }
     }
 
+    /// The cells of γ in steps of one unit in the last place, `WIDTH` steps on each side of a γ at
+    /// which `lattice` turns from accepting the cell (at `accepted`) to refusing it (at
+    /// `refused`), found by bisection. Each `lattice(γ)` is refused or gives a lattice that
+    /// [`Lattice::new`] rebuilds from its basis, the same basis, and that, with the feature
+    /// `serde`, is read back from its JSON as the same lattice. The refusals of the sweep, each
+    /// with its γ, and the number of lattices.
+    fn sweep_across_the_bound<const N: usize>(
+        accepted: f64,
+        refused: f64,
+        lattice: impl Fn(f64) -> Result<Lattice<N>>,
+    ) -> (Vec<(f64, Error)>, usize) {
+        const WIDTH: usize = 2048;
+        let step = |x: f64| {
+            if accepted < refused {
+                x.next_up()
+            } else {
+                x.next_down()
+            }
+        };
+        let back = |x: f64| {
+            if accepted < refused {
+                x.next_down()
+            } else {
+                x.next_up()
+            }
+        };
+        let (mut inside, mut outside) = (accepted, refused);
+        assert!(lattice(inside).is_ok() && lattice(outside).is_err());
+        loop {
+            let mid = inside + (outside - inside) / 2.0;
+            if mid == inside || mid == outside {
+                break;
+            }
+            if lattice(mid).is_ok() {
+                inside = mid;
+            } else {
+                outside = mid;
+            }
+        }
+        let mut gamma = inside;
+        for _ in 0..WIDTH {
+            gamma = back(gamma);
+        }
+        let (mut refusals, mut lattices) = (Vec::new(), 0);
+        for _ in 0..=2 * WIDTH {
+            match lattice(gamma) {
+                Err(e) => refusals.push((gamma, e)),
+                Ok(l) => {
+                    lattices += 1;
+                    assert_eq!(Lattice::new(*l.basis()), Ok(l), "γ = {gamma:?}");
+                    #[cfg(feature = "serde")]
+                    {
+                        let json = serde_json::to_string(&l).expect("a lattice is written");
+                        let read: Lattice<N> = serde_json::from_str(&json)
+                            .unwrap_or_else(|e| panic!("γ = {gamma:?}: {json} is not read: {e}"));
+                        assert_eq!(read, l, "γ = {gamma:?}");
+                    }
+                }
+            }
+            gamma = step(gamma);
+        }
+        (refusals, lattices)
+    }
+
+    #[test]
+    #[should_panic(expected = "left: Err(Singular { operation: \"Lattice::new\" })")]
+    fn a_cell_at_the_degenerate_bound_is_refused_or_rebuilt_from_its_basis() {
+        // (#242) a = 1, b = 2, c = 3, α = 1°, β = 60°: the cell is flat at γ = 61°, and degenerate
+        // where V/(abc) is at most 10⁻⁶, near γ = 61° − 2.2·10⁻⁹°. The angles and the basis
+        // computed from them decide the bound each with its own rounding, which in the radicand
+        // cancels to a relative error of about 10⁻⁴: within a few dozen units in the last place
+        // of γ the two disagree, and where the basis is the flatter one, the cell is refused as
+        // `Lattice::new` refuses its basis. Which γ these are depends on the `sin` and `cos` of
+        // the platform.
+        let parameters = |gamma| CellParameters {
+            a: 1.0,
+            b: 2.0,
+            c: 3.0,
+            alpha: 1.0,
+            beta: 60.0,
+            gamma,
+        };
+        let (refusals, lattices) =
+            sweep_across_the_bound(61.0 - 1e-8, 61.0, |gamma| parameters(gamma).lattice());
+        assert!(lattices > 0 && !refusals.is_empty());
+        let mut by_the_basis = 0;
+        for (gamma, e) in &refusals {
+            if parameters(*gamma).angles().is_cell() == Ok(true) {
+                by_the_basis += 1;
+                assert_eq!(
+                    *e,
+                    Error::Singular {
+                        operation: "CellParameters::lattice"
+                    },
+                    "γ = {gamma:?}"
+                );
+            } else {
+                assert!(
+                    matches!(
+                        e,
+                        Error::InvalidInput {
+                            operation: "CellParameters::lattice",
+                            ..
+                        }
+                    ),
+                    "γ = {gamma:?}: {e:?}"
+                );
+            }
+        }
+        assert!(
+            by_the_basis > 0,
+            "no cell of the sweep is refused by its basis"
+        );
+    }
+
+    #[test]
+    fn a_cell_of_the_plane_at_the_degenerate_bound_is_refused_or_rebuilt_from_its_basis() {
+        // a = 1, b = 2: degenerate where sin γ is at most 10⁻⁶, near γ = 5.7·10⁻⁵° and
+        // 180° − 5.7·10⁻⁵°.
+        let lattice = |gamma| {
+            PlaneCellParameters {
+                a: 1.0,
+                b: 2.0,
+                gamma,
+            }
+            .lattice()
+        };
+        for (accepted, refused) in [(1e-4, 1e-5), (180.0 - 1e-4, 180.0 - 1e-5)] {
+            let (refusals, lattices) = sweep_across_the_bound(accepted, refused, lattice);
+            assert!(lattices > 0 && !refusals.is_empty());
+            for (gamma, e) in refusals {
+                assert!(
+                    matches!(
+                        e,
+                        Error::InvalidInput {
+                            operation: "PlaneCellParameters::lattice",
+                            ..
+                        } | Error::Singular {
+                            operation: "PlaneCellParameters::lattice"
+                        }
+                    ),
+                    "γ = {gamma:?}: {e:?}"
+                );
+            }
+        }
+    }
+
     #[test]
     fn cells_are_refused_where_the_angles_give_none() {
         let angles = |alpha, beta, gamma| CellAngles { alpha, beta, gamma };
