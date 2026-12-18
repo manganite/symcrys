@@ -156,10 +156,15 @@ bug, which an issue or the epic of a plan lists.
   family is a setting, not a key of its own (the point groups of the frieze groups are settings of
   the plane point groups). One algorithm per question. A fast path is no second algorithm where
   it is the same algorithm in a cheaper number type that falls back to the exact one wherever the
-  cheaper type cannot decide (an overflow, a rounding), or a specialisation of the one algorithm
-  chosen within it by its data, never by the dimension or the family; either is tested equal to
-  the general path on input on both sides of the switch (where the fast path decides and where it
-  falls back or does not apply).
+  cheaper type cannot decide (an overflow, a rounding); a specialisation of the one algorithm
+  chosen within it by its data, never by the dimension or the family; or a lookup that answers
+  from the settings of the catalogue what the general algorithm computes, used only where its
+  input is itself of the catalogue, never chosen by the dimension or the family (the point group
+  of a setting of a group with translations searched among the settings of the point groups,
+  beside the key that the signature of its linear parts gives). The first two are tested equal
+  to the general path on input on both sides of the switch (where the fast path decides and where
+  it falls back or does not apply), a lookup by a test over that whole domain, every input of the
+  catalogue it answers.
 - **Architecture tests** (`tests/architecture.rs`, part of the gate `test`) enforce what the text of
   the code shows: no analysis written for one dimension or one family, no matrix or vector of
   fixed size outside `math` and the boundary of the API, no conversion of a point operation into

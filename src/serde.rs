@@ -12,9 +12,9 @@ use serde::{Deserialize, Serialize};
 use crate::cartesian::{CartesianGroup, CartesianOp, OrthogonalMatrix};
 use crate::catalogue::HhlCondition;
 use crate::catalogue::{
-    BlackWhitePointGroup, CrystalClass, CrystalFormType, Eigensymmetry, FriezeGroup,
+    BlackWhitePointGroup, CatalogueKey, CrystalClass, CrystalFormType, Eigensymmetry, FriezeGroup,
     LineCrystalFormType, LineGroup, LinePointGroup, MagneticPointGroup, PlaneCrystalFormType,
-    PlaneGroup, PlanePointGroup, Setting,
+    PlaneGroup, PlanePointGroup, Setting, sealed, select,
 };
 use crate::group::AffineGroup;
 use crate::lattice::{
@@ -50,7 +50,8 @@ where
     }
 }
 
-/// The text form of a type, written by `Display` and read by `FromStr`.
+/// The text form of a type, written by `Display` and read by `FromStr`. Each type is named, as
+/// Rust admits no impl of a trait of another crate for every type of a bound (E0210).
 macro_rules! text {
     ($($t:ty),* $(,)?) => {$(
         impl Serialize for $t {
@@ -100,7 +101,7 @@ text!(
     MagneticTensorProperty,
 );
 
-/// The text form of a type generic in the dimension.
+/// The text form of a type generic in the dimension, each named as in [`text!`].
 macro_rules! text_n {
     ($($t:ident),* $(,)?) => {$(
         impl<const N: usize> Serialize for $t<N>
@@ -238,42 +239,33 @@ impl<'de, T: Deserialize<'de> + Copy, const N: usize> Deserialize<'de> for Matri
 
 // --- settings, ranks and tolerances --------------------------------------------------------------
 
-/// A setting: its key and its 1-based index.
-macro_rules! setting {
-    ($($k:ty),* $(,)?) => {$(
-        impl Serialize for Setting<$k> {
-            fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-                let mut s = serializer.serialize_struct("Setting", 2)?;
-                s.serialize_field("key", &self.key())?;
-                s.serialize_field("setting", &self.index())?;
-                s.end()
-            }
-        }
-
-        impl<'de> Deserialize<'de> for Setting<$k> {
-            fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-                #[derive(Deserialize)]
-                #[serde(deny_unknown_fields)]
-                struct Raw {
-                    key: $k,
-                    setting: usize,
-                }
-                let raw = Raw::deserialize(deserializer)?;
-                raw.key.setting(raw.setting).map_err(de::Error::custom)
-            }
-        }
-    )*};
+/// A setting of every family with settings (only such a family has a value of `Setting<K>`): its
+/// key and its 1-based index. Writing it needs the key and the index only; reading it needs the
+/// settings of the family too, to refuse an index of no setting.
+impl<K: CatalogueKey + Serialize> Serialize for Setting<K> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut s = serializer.serialize_struct("Setting", 2)?;
+        s.serialize_field("key", &self.key())?;
+        s.serialize_field("setting", &self.index())?;
+        s.end()
+    }
 }
 
-setting!(
-    CrystalClass,
-    MagneticPointGroup,
-    PlaneGroup,
-    PlanePointGroup,
-    FriezeGroup,
-    LinePointGroup,
-    LineGroup
-);
+impl<'de, K> Deserialize<'de> for Setting<K>
+where
+    K: CatalogueKey + sealed::Operations + Deserialize<'de>,
+{
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct Raw<K> {
+            key: K,
+            setting: usize,
+        }
+        let raw = Raw::<K>::deserialize(deserializer)?;
+        select(K::settings_of(raw.key), raw.setting).map_err(de::Error::custom)
+    }
+}
 
 impl Serialize for TensorRank {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {

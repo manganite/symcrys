@@ -297,19 +297,27 @@ fn check_text(path: &str, text: &str) -> Vec<String> {
     findings
 }
 
-#[test]
-fn files_under_version_control_state_what_holds_without_persons_dates_or_issue_numbers() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+/// The paths of the files under version control in the checkout at `root`, those of its index:
+/// not an untracked file, such as a build directory inside the checkout.
+fn files_under_version_control(root: &Path) -> Vec<String> {
     let output = Command::new("git")
-        .args(["ls-files", "--cached", "--others", "--exclude-standard"])
+        .args(["ls-files", "--cached"])
         .current_dir(root)
         .output()
         .expect("git runs in the checkout");
     assert!(output.status.success(), "git ls-files fails");
     let listing = String::from_utf8(output.stdout).expect("paths are UTF-8");
+    listing.lines().map(str::to_string).collect()
+}
 
+#[test]
+fn files_under_version_control_state_what_holds_without_persons_dates_or_issue_numbers() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut findings = Vec::new();
-    for path in listing.lines().filter(|p| !skipped(p)) {
+    for path in files_under_version_control(root)
+        .iter()
+        .filter(|p| !skipped(p))
+    {
         let Ok(bytes) = std::fs::read(root.join(path)) else {
             continue; // deleted in the working tree
         };
@@ -324,6 +332,28 @@ fn files_under_version_control_state_what_holds_without_persons_dates_or_issue_n
         findings.join("\n"),
         findings.len()
     );
+}
+
+#[test]
+fn the_files_under_version_control_are_those_of_the_index_not_untracked_ones() {
+    let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join("wording-scope");
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).expect("a directory of the tests can be made");
+    let git = |args: &[&str]| {
+        let status = Command::new("git")
+            .args(args)
+            .current_dir(&root)
+            .output()
+            .expect("git runs")
+            .status;
+        assert!(status.success(), "git {args:?} fails");
+    };
+    git(&["init", "--quiet"]);
+    std::fs::write(root.join("tracked.md"), "tracked").expect("a file can be written");
+    git(&["add", "tracked.md"]);
+    std::fs::write(root.join("untracked.md"), "as of 2026-11-29").expect("a file can be written");
+    assert_eq!(files_under_version_control(&root), ["tracked.md"]);
+    std::fs::remove_dir_all(&root).expect("the directory of the test can be removed");
 }
 
 #[test]

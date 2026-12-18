@@ -1,13 +1,13 @@
 //! The crystal classes, a family of three dimensions: what they give the Cartesian frame of their
-//! settings, the basis of each, and the cache of their Cartesian groups, which answer the site
-//! symmetry and orbits of Cartesian directions.
+//! settings, the basis of each, and the cache of the Cartesian group and generators of each
+//! setting, the group answering the site symmetry and orbits of Cartesian directions.
 
 use crate::cartesian::{Basis, CartesianFamily, CartesianSetting, changed, hexagonal, orthonormal};
 use crate::catalogue::{Cache, CrystalClass, CrystalSystem, LatticeAxes, Setting};
 use crate::lattice::{LatticeCell, RhombohedralCell};
 use crate::op::NonMagnetic;
 
-static GROUPS: Cache<CrystalClass, Box<[CartesianSetting<3, NonMagnetic>]>> = Cache::new();
+static SETTINGS: Cache<CrystalClass, Box<[CartesianSetting<3, NonMagnetic>]>> = Cache::new();
 
 impl CartesianFamily<3, NonMagnetic> for CrystalClass {
     /// The orthonormal basis, but the hexagonal one for the hexagonal family and, with
@@ -27,7 +27,7 @@ impl CartesianFamily<3, NonMagnetic> for CrystalClass {
         changed(&hexagonal(), rhombohedral.linear_part())
     }
 
-    fn cartesian_groups() -> &'static Cache<Self, Box<[CartesianSetting<3, NonMagnetic>]>> {
-        &GROUPS
+    fn cartesian_settings() -> &'static Cache<Self, Box<[CartesianSetting<3, NonMagnetic>]>> {
+        &SETTINGS
     }
 }
