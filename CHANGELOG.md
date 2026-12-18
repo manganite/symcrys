@@ -29,6 +29,10 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     families of point groups, which bound it, are public in `tolerances`.
   - Lattices, cells and their parameters, Miller indices and four-index notation, cell
     transformations and changes of coordinates, exact in rationals wherever the input is.
+  - Symbolic Miller indices of faces and edges (`SymbolicIndices<N>`), as ITA writes them, with
+    i = −(h + k) of hexagonal axes: linear forms (`IndexForm<N>`) in the letters of their
+    dimension, h, k, l in space, h, k in the plane and h on the line, each its coefficients and a
+    constant.
   - The Cartesian frame of the point groups of every family: the operations and the generators
     of each setting as Cartesian matrices (`Setting::cartesian_operations`,
     `Setting::cartesian_generators`), its lattice basis and its Cartesian group.
@@ -74,7 +78,8 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     angles; the parameters of a cell of space and of the plane; the Bravais lattices, lattice
     systems and the cells of the Bravais lattices with the changes between them, and their
     vocabulary as unions of names.
-  - Indices: `Hkl`, `Uvw`, `Hkil`, `Uvtw`, symbolic Miller indices and their forms, and the
+  - Indices: `Hkl`, `Uvw`, `Hkil`, `Uvtw`, symbolic Miller indices and their forms
+    (`IndexForm`, of the dimension of its coefficients, read in the dimension given), and the
     coordinates of ITA (`Coordinates`).
   - Changes of coordinates: `CoordinateChange`, exact in `Rational`s, on points, directions,
     faces and metrics, read from floating point within a tolerance.

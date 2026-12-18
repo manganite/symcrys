@@ -23,17 +23,17 @@ pub(crate) fn format_face<const N: usize>(
 ) -> SymbolicIndices<N> {
     let (rows, pivots) = primitive_echelon(basis);
     let single = rows.len() == 1;
-    let forms: [IndexForm; N] = std::array::from_fn(|j| {
-        let mut coefficients = [0; 4];
+    let forms: [IndexForm<N>; N] = std::array::from_fn(|j| {
+        let mut coefficients = [0; N];
+        let mut constant = 0;
         if single {
-            coefficients[3] = rows[0][j];
+            constant = rows[0][j];
         } else {
             for (row, &pivot) in rows.iter().zip(&pivots) {
                 coefficients[pivot] = row[j];
             }
         }
-        let [h, k, l, constant] = coefficients;
-        IndexForm::new(h, k, l, constant).expect(SMALL)
+        IndexForm::new(coefficients, constant).expect(SMALL)
     });
     SymbolicIndices::from_forms(forms, bravais_miller).expect(SMALL)
 }

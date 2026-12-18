@@ -14,11 +14,10 @@ function indicesInput(values: unknown, name: string, operation: string): Float64
 }
 
 
-/** The coefficients of a symbolic Miller index, as the native module gives them. */
+/** The coefficients and the constant of a symbolic Miller index, as the native module gives
+ * them. */
 interface FormParts {
-  readonly h: number;
-  readonly k: number;
-  readonly l: number;
+  readonly coefficients: readonly number[];
   readonly constant: number;
 }
 
@@ -744,17 +743,23 @@ function formOf(parts: FormParts): IndexForm {
   return given(IndexForm, parts);
 }
 
-/** The fields of the form that the crate wrote next. */
+/** The coefficients and the constant of the form that the crate wrote next. */
 function readForm(r: Flat): FormParts {
-  const h = r.number();
-  const k = r.number();
-  const l = r.number();
-  return { h, k, l, constant: r.number() };
+  const coefficients = r.numbers();
+  return { coefficients, constant: r.number() };
 }
 
 /** The form of a result of the crate. */
 function formOfData(data: Float64Array): IndexForm {
   return Flat.read(data, (r) => formOf(readForm(r)));
+}
+
+/** The input of a form, its coefficients and its constant, named as `operation` takes them. */
+function formInput(coefficients: unknown, constant: unknown, operation: string): Float64Array {
+  return Input.of(operation, (w) => {
+    w.integers(coefficients, 'the coefficients');
+    w.integer(constant, 'the constant');
+  });
 }
 
 /** The indices of a result of the crate, a list of integers. */
@@ -774,9 +779,10 @@ function symbolicOf(data: Float64Array): SymbolicIndices {
 }
 
 /**
- * One symbolic Miller index: the linear form a·h + b·k + c·l + d of the values h, k, l, with
- * integer coefficients. A form is its coefficients: `h-h` is `0`. Immutable; written as ITA
- * writes an index, `h`, `-2h`, `2k-h`, `-h-k`.
+ * One symbolic Miller index: a linear form in the values of the letters h, k, l of its dimension
+ * (h, k of an edge, h on a line) with integer coefficients and an integer constant. The dimension
+ * is the number of coefficients, 1, 2 or 3. A form is its coefficients: `h-h` is `0`. Immutable;
+ * written as ITA writes an index, `h`, `-2h`, `2k-h`, `-h-k`.
  *
  * @see {@link https://docs.rs/symcrys/latest/symcrys/struct.IndexForm.html | IndexForm} of the
  * crate.
@@ -784,93 +790,112 @@ function symbolicOf(data: Float64Array): SymbolicIndices {
  * ```ts
  * import { Hkl, IndexForm } from 'symcrys';
  *
- * const form = IndexForm.parse('2k-h');
- * form.coefficients(); // => [-1, 2, 0, 0]
+ * const form = IndexForm.parse('2k-h', 3);
+ * form.coefficients(); // => [-1, 2, 0]
+ * form.constant(); // => 0
  * form.value(new Hkl(1, 2, 3)); // => 3
  * ```
  */
 export class IndexForm {
   readonly #coefficients: readonly number[];
+  readonly #constant: number;
 
   /**
-   * The form h·H + k·K + l·L + constant, of the coefficients of h, k, l and the constant.
+   * The form of the coefficients of h, k, l, one per axis of its dimension, and the constant.
    *
-   * @throws TypeError where a coefficient is no integer; a {@link SymcrysError} of the kind
-   * `Overflow` for a coefficient beyond ±(2⁵³ − 1).
+   * @throws TypeError where `coefficients` is no array or a coefficient or the constant no
+   * integer; a `RangeError` for no coefficient or more than three; a {@link SymcrysError} of the
+   * kind `Overflow` for a coefficient or the constant beyond ±(2⁵³ − 1).
    * @example
    * ```ts
    * import { IndexForm } from 'symcrys';
    *
-   * new IndexForm(-1, -1, 0, 0).toString(); // => '-h-k'
-   * new IndexForm(0, 0, 0, 1).toString(); // => '1'
+   * new IndexForm([-1, -1, 0], 0).toString(); // => '-h-k'
+   * new IndexForm([0, 0], 1).toString(); // => '1'
+   * new IndexForm([-2], 1).toString(); // => '1-2h'
    * ```
    */
-  constructor(h: number, k: number, l: number, constant: number);
+  constructor(coefficients: readonly number[], constant: number);
   constructor(...args: unknown[]) {
     const parts: FormParts =
       args[0] === GIVEN
         ? (args[1] as FormParts)
-        : Flat.read(call(() => native.index_form_new(args[0], args[1], args[2], args[3])), readForm);
-    this.#coefficients = numbers([parts.h, parts.k, parts.l, parts.constant]);
+        : Flat.read(call(() => native.index_form_new(formInput(args[0], args[1], 'IndexForm'))), readForm);
+    this.#coefficients = numbers(parts.coefficients);
+    this.#constant = parts.constant;
     Object.freeze(this);
   }
 
   /**
-   * The form a text writes: a term (`h`, `-2h`, `0`, `1`) or a sum of terms (`-h-k`, `2k-h`);
-   * `i` is −(h + k). No spaces.
+   * The form that a text writes in the dimension given, in its letters (h, k, l in space, h, k
+   * in the plane, h on the line): a term (`h`, `-2h`, `0`, `1`) or a sum of terms (`-h-k`,
+   * `2k-h`); `i` is −(h + k), where there are h and k. No spaces.
    *
-   * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for a
-   * text of another form.
+   * @throws TypeError where `text` is no string or `dimension` no integer; a `RangeError` for a
+   * dimension other than 1, 2 or 3; a {@link SymcrysError} of the kind `Parse` for a text of
+   * another form, a letter beyond the dimension included.
    * @example
    * ```ts
    * import { IndexForm } from 'symcrys';
    *
-   * IndexForm.parse('i').toString(); // => '-h-k'
+   * IndexForm.parse('i', 3).toString(); // => '-h-k'
+   * IndexForm.parse('i', 2).coefficients(); // => [-1, -1]
+   * IndexForm.parse('-2h', 1).coefficients(); // => [-2]
    * ```
    */
-  static parse(text: string): IndexForm {
-    return formOfData(call(() => native.index_form_parse(text)));
+  static parse(text: string, dimension: number): IndexForm {
+    return formOfData(call(() => native.index_form_parse(text, dimension)));
   }
 
   /**
-   * The form 0, the default of the crate.
+   * The form 0 of the dimension given, the default of the crate.
    *
+   * @throws TypeError where `dimension` is no integer; a `RangeError` for a dimension other than
+   * 1, 2 or 3.
    * @example
    * ```ts
    * import { IndexForm } from 'symcrys';
    *
-   * IndexForm.default().toString(); // => '0'
+   * IndexForm.default(3).toString(); // => '0'
+   * IndexForm.default(2).coefficients(); // => [0, 0]
    * ```
    */
-  static default(): IndexForm {
-    return formOfData(call(() => native.index_form_default()));
+  static default(dimension: number): IndexForm {
+    return formOfData(call(() => native.index_form_default(dimension)));
   }
 
   /**
-   * Reads the JSON form that {@link IndexForm.toJSON} writes, `{ h, k, l, constant }`.
+   * Reads the JSON form that {@link IndexForm.toJSON} writes, `{ coefficients, constant }`, the
+   * dimension the number of coefficients.
    *
-   * @throws TypeError where `json` is no object or a coefficient no integer; the errors of the
-   * constructor.
+   * @throws TypeError where `json` is no object, `coefficients` no array or a coefficient or the
+   * constant no integer; the errors of the constructor.
    * @example
    * ```ts
    * import { IndexForm } from 'symcrys';
    *
-   * IndexForm.fromJSON({ h: 2, k: 0, l: 0, constant: 0 }).toString(); // => '2h'
+   * IndexForm.fromJSON({ coefficients: [2, 0, 0], constant: 0 }).toString(); // => '2h'
+   * IndexForm.fromJSON({ coefficients: [1], constant: -1 }).toString(); // => 'h-1'
    * ```
    */
   static fromJSON(json: unknown): IndexForm {
-    const { h, k, l, constant } = jsonObject(json, 'IndexForm', '{ h, k, l, constant }', 'IndexForm.fromJSON');
-    return formOfData(call(() => native.index_form_from_json(h, k, l, constant)));
+    const { coefficients, constant } = jsonObject(
+      json,
+      'IndexForm',
+      '{ coefficients, constant }',
+      'IndexForm.fromJSON',
+    );
+    return formOfData(call(() => native.index_form_from_json(formInput(coefficients, constant, 'IndexForm.fromJSON'))));
   }
 
   /**
-   * The coefficients of h, k, l and the constant.
+   * The coefficients of h, k, l, one per axis of the dimension.
    *
    * @example
    * ```ts
    * import { IndexForm } from 'symcrys';
    *
-   * IndexForm.parse('-2h+1').coefficients(); // => [-2, 0, 0, 1]
+   * IndexForm.parse('-2h+1', 3).coefficients(); // => [-2, 0, 0]
    * ```
    */
   coefficients(): readonly number[] {
@@ -878,37 +903,50 @@ export class IndexForm {
   }
 
   /**
-   * The value for the values h, k, l of an `Hkl`, the first of them in its dimension (h, k of an
-   * edge); a letter the form does not use is ignored.
-   *
-   * @throws TypeError where `values` is no `Hkl`; a {@link SymcrysError} of the kind
-   * `InvalidInput` for a form that uses a letter beyond the dimension of the values, `Overflow`
-   * where the value does not fit.
-   * @example
-   * ```ts
-   * import { Hkl, IndexForm } from 'symcrys';
-   *
-   * IndexForm.parse('-h-k').value(new Hkl(1, 2, 3)); // => -3
-   * ```
-   */
-  value(values: Hkl): number {
-    const v = instance(values, Hkl, 'values', 'IndexForm.value');
-    return call(() => native.index_form_value(indicesInput(this.#coefficients, 'the coefficients', 'IndexForm.value'), indicesInput(v.indices, 'the values', 'IndexForm.value')));
-  }
-
-  /**
-   * The JSON form, the coefficients, which {@link IndexForm.fromJSON} reads.
+   * The constant.
    *
    * @example
    * ```ts
    * import { IndexForm } from 'symcrys';
    *
-   * JSON.stringify(IndexForm.parse('2k-h')); // => '{"h":-1,"k":2,"l":0,"constant":0}'
+   * IndexForm.parse('-2h+1', 3).constant(); // => 1
    * ```
    */
-  toJSON(): { h: number; k: number; l: number; constant: number } {
-    const [h = 0, k = 0, l = 0, constant = 0] = this.#coefficients;
-    return { h, k, l, constant };
+  constant(): number {
+    return this.#constant;
+  }
+
+  /**
+   * The value for the values h, k, l of an `Hkl` of the dimension of the form (h, k of an edge,
+   * h on the line); a letter the form does not use is ignored.
+   *
+   * @throws TypeError where `values` is no `Hkl`; a `RangeError` for values of another
+   * dimension; a {@link SymcrysError} of the kind `Overflow` where the value does not fit.
+   * @example
+   * ```ts
+   * import { Hkl, IndexForm } from 'symcrys';
+   *
+   * IndexForm.parse('-h-k', 3).value(new Hkl(1, 2, 3)); // => -3
+   * IndexForm.parse('i', 2).value(new Hkl(5, 2)); // => -7
+   * ```
+   */
+  value(values: Hkl): number {
+    const v = instance(values, Hkl, 'values', 'IndexForm.value');
+    return call(() => native.index_form_value(this.#input('IndexForm.value'), indicesInput(v.indices, 'the values', 'IndexForm.value')));
+  }
+
+  /**
+   * The JSON form, the coefficients and the constant, which {@link IndexForm.fromJSON} reads.
+   *
+   * @example
+   * ```ts
+   * import { IndexForm } from 'symcrys';
+   *
+   * JSON.stringify(IndexForm.parse('2k-h', 3)); // => '{"coefficients":[-1,2,0],"constant":0}'
+   * ```
+   */
+  toJSON(): { coefficients: readonly number[]; constant: number } {
+    return { coefficients: this.#coefficients, constant: this.#constant };
   }
 
   /**
@@ -919,27 +957,34 @@ export class IndexForm {
    * ```ts
    * import { IndexForm } from 'symcrys';
    *
-   * new IndexForm(-1, 2, 0, 0).toString(); // => '2k-h'
+   * new IndexForm([-1, 2, 0], 0).toString(); // => '2k-h'
    * ```
    */
   toString(): string {
-    return call(() => native.index_form_to_string(indicesInput(this.#coefficients, 'the coefficients', 'IndexForm.toString')));
+    return call(() => native.index_form_to_string(this.#input('IndexForm.toString')));
   }
 
   /**
-   * Whether the two are the same form, the same coefficients.
+   * Whether the two are the same form, the same coefficients and constant; forms of different
+   * dimensions never are.
    *
    * @throws TypeError where `other` is no `IndexForm`.
    * @example
    * ```ts
    * import { IndexForm } from 'symcrys';
    *
-   * IndexForm.parse('i').equals(IndexForm.parse('-h-k')); // => true
+   * IndexForm.parse('i', 3).equals(IndexForm.parse('-h-k', 3)); // => true
+   * IndexForm.parse('h', 2).equals(IndexForm.parse('h', 3)); // => false
    * ```
    */
   equals(other: IndexForm): boolean {
     const o = instance(other, IndexForm, 'other', 'IndexForm.equals');
-    return call(() => native.index_form_equals(indicesInput(this.#coefficients, 'the coefficients', 'IndexForm.equals'), indicesInput(o.#coefficients, 'the other coefficients', 'IndexForm.equals')));
+    return call(() => native.index_form_equals(this.#input('IndexForm.equals'), o.#input('IndexForm.equals')));
+  }
+
+  /** The input of the form, an argument of `operation`. */
+  #input(operation: string): Float64Array {
+    return formInput(this.#coefficients, this.#constant, operation);
   }
 }
 
