@@ -161,11 +161,15 @@ test('a crystal form is unequal to one that differs in one field', () => {
 });
 
 test('the readers refuse forms of different dimensions and values the crate never gives', () => {
-  // A rotation of an order no rotation has, a zero direction.
+  // An order beyond the crate's type, a zero direction; an order of the type is read, as no value
+  // of the domain is checked.
   const e = form(cubic.symmetryDirections()[0].directions[0]);
-  refused(() => DirectionElements.fromJSON({ ...e, rotation: 5 }), RangeError, 'DirectionElements.fromJSON');
-  refused(() => DirectionElements.fromJSON({ ...e, rotation: 256 }), RangeError, 'DirectionElements.fromJSON');
-  refused(() => DirectionElements.fromJSON({ ...e, rotoinversion: 2 }), RangeError, 'DirectionElements.fromJSON');
+  assert.throws(
+    () => DirectionElements.fromJSON({ ...e, rotation: 256 }),
+    new RangeError('DirectionElements.fromJSON: rotation must be an integer from 0 to 255, not 256'),
+  );
+  refused(() => DirectionElements.fromJSON({ ...e, rotoinversion: -1 }), RangeError, 'DirectionElements.fromJSON');
+  assert.equal(DirectionElements.fromJSON({ ...e, rotation: 5 }).rotation(), 5);
   refused(() => DirectionElements.fromJSON({ ...e, direction: { indices: [0, 0, 0] } }), RangeError, 'DirectionElements.fromJSON');
   // A position of directions of two dimensions.
   const p = form(cubic.symmetryDirections()[0]);
@@ -320,18 +324,18 @@ test('null for an optional field of a JSON form is refused, as the constructors 
   for (const [f, message] of cases) assert.throws(f, (e) => e instanceof TypeError && e.message === message, message);
 });
 
-test('the readers refuse an n that no element of its kind has and indices not ascending', () => {
+test('the readers check the range of the type of n, no value of the domain, and indices ascending', () => {
   const p4mm = PlaneGroup.of('p4mm').defaultSetting();
   const element = form(p4mm.symmetryElements().find((e) => e.kind === 'Rotation' && e.n === 4));
   assert.ok(SymmetryElement.fromJSON(element).equals(SymmetryElement.fromJSON(element)));
+  assert.equal(SymmetryElement.fromJSON({ ...element, n: 5 }).n, 5);
   assert.throws(
-    () => SymmetryElement.fromJSON({ ...element, n: 5 }),
-    new RangeError('SymmetryElement.fromJSON: n of an element of the kind Rotation is 2, 3, 4, 6, not 5'),
+    () => SymmetryElement.fromJSON({ ...element, n: 256 }),
+    new RangeError('SymmetryElement.fromJSON: n must be an integer from 0 to 255, not 256'),
   );
-  const mirror = form(p4mm.symmetryElements().find((e) => e.kind === 'Mirror'));
   assert.throws(
-    () => SymmetryElement.fromJSON({ ...mirror, n: 1 }),
-    new RangeError('SymmetryElement.fromJSON: n of an element of the kind Mirror is 2, not 1'),
+    () => SymmetryElement.fromJSON({ ...element, n: -1 }),
+    new RangeError('SymmetryElement.fromJSON: n must be an integer from 0 to 255, not -1'),
   );
   // The crate gives the indices of the operations of a site symmetry and of an entry of an orbit,
   // and the vertices of a facet, ascending.

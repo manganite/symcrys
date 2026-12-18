@@ -6,7 +6,7 @@
 // own type compares (decision 22).
 
 import * as native from '../pkg/symcrys_wasm.js';
-import { entriesOf, instance, jsonInteger, jsonObject } from './arguments.js';
+import { entriesOf, instance, jsonByte, jsonInteger, jsonObject } from './arguments.js';
 import { Coordinates, readCoordinates, writeCoordinates } from './coordinates.js';
 import { call, within } from './errors.js';
 import { Flat, Input } from './flat.js';
@@ -398,7 +398,7 @@ export class DirectionElements {
    * space only.
    *
    * @throws TypeError where `json` is no object of the fields of their types; a `RangeError` for
-   * the zero direction, a rotation of a direction not of space or an order no rotation has; a
+   * the zero direction, a rotation of a direction not of space or an order beyond 0 to 255; a
    * {@link SymcrysError} of the kind `Overflow` for an order beyond ±(2⁵³ − 1); the errors of
    * {@link Uvw.fromJSON}.
    * @example
@@ -426,28 +426,24 @@ export class DirectionElements {
       if (typeof hasMirror !== 'boolean') {
         throw new TypeError(`${operation}: hasMirror must be a boolean, not ${describe(hasMirror)}`);
       }
-      // The orders the crate gives: of a rotation n = 2, 3, 4, 6, of a rotoinversion n = 3, 4, 6
-      // (the rotoinversion 2̄ is the mirror).
-      const order = (name: string, orders: readonly number[]): number | undefined => {
+      // An order of the crate's type, of 8 bits, of space only; no value of the domain is checked.
+      const order = (name: string): number | undefined => {
         const value = fields[name];
         if (value === undefined) return undefined;
-        const n = jsonInteger(value, name, operation);
+        const n = jsonByte(value, name, operation);
         if (direction.indices.length !== 3) {
           throw new RangeError(
             `${operation}: ${name} is given in space only, not of a direction of dimension ` +
               `${direction.indices.length}`,
           );
         }
-        if (!orders.includes(n)) {
-          throw new RangeError(`${operation}: ${name} is ${orders.join(', ')}, not ${n}`);
-        }
         return n;
       };
       return given(DirectionElements, {
         direction: direction.indices,
         hasMirror,
-        rotation: order('rotation', [2, 3, 4, 6]),
-        rotoinversion: order('rotoinversion', [3, 4, 6]),
+        rotation: order('rotation'),
+        rotoinversion: order('rotoinversion'),
       } satisfies ElementsParts);
     });
   }

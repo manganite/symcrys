@@ -9,6 +9,7 @@ import {
   entriesOf,
   instance,
   jsonAscending,
+  jsonByte,
   jsonIndex,
   jsonInteger,
   jsonIntegers,
@@ -110,18 +111,6 @@ function elementInput(e: SymmetryElement, operation: string): Float64Array {
     w.boolean(e.hasTimeReversal, 'hasTimeReversal');
   });
 }
-
-/** The n that the crate gives an element of each kind: of a rotation or a screw axis the order of
- * its rotation, 2, 3, 4 or 6; of a rotoinversion axis the n of n̄, 3, 4 or 6 (2̄ is a mirror); 2 of
- * a mirror or a glide, 1 of a centre. */
-const ORDERS: Readonly<Record<SymmetryElementKind, readonly number[]>> = Object.freeze({
-  Mirror: [2],
-  Glide: [2],
-  Rotation: [2, 3, 4, 6],
-  Screw: [2, 3, 4, 6],
-  Rotoinversion: [3, 4, 6],
-  Centre: [1],
-});
 
 /**
  * A symmetry element of a setting (ITA 2016 § 1.2.3, Table 1.2.3.1, pp. 20–21): its kind and n,
@@ -285,10 +274,7 @@ export class SymmetryElement {
         );
       }
       const k = kind as SymmetryElementKind;
-      const n = jsonInteger(fields['n'], 'n', operation);
-      if (!ORDERS[k].includes(n)) {
-        throw new RangeError(`${operation}: n of an element of the kind ${k} is ${ORDERS[k].join(', ')}, not ${n}`);
-      }
+      const n = jsonByte(fields['n'], 'n', operation);
       if (typeof hasTimeReversal !== 'boolean') {
         throw new TypeError(
           `${operation}: hasTimeReversal must be a boolean, not ${describe(hasTimeReversal)}`,

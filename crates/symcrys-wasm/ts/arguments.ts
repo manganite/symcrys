@@ -110,6 +110,18 @@ export function jsonInteger(value: unknown, name: string, operation: string, lea
   return n;
 }
 
+/** The integer `name` of a JSON form of a field that the crate holds as an unsigned integer of 8
+ * bits (the n of a symmetry element, the order of a rotation): from 0 to 255, the range of the
+ * type, refused beyond it in the text of the native module; a reader checks the type of a field, never values of the domain
+ * (`crates/MAPPING.md`, decision 22). */
+export function jsonByte(value: unknown, name: string, operation: string): number {
+  const n = jsonInteger(value, name, operation);
+  if (n < 0 || n > 255) {
+    throw new RangeError(`${operation}: ${name} must be an integer from 0 to 255, not ${n}`);
+  }
+  return n;
+}
+
 /** The array `name` of integers of a JSON form, each read by {@link jsonInteger}: a `TypeError`
  * for a value that is no array. */
 export function jsonIntegers(value: unknown, name: string, operation: string, least?: number): readonly number[] {
