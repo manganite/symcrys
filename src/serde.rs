@@ -233,8 +233,10 @@ impl<'de, T: Deserialize<'de> + Copy, const N: usize> Deserialize<'de> for Matri
 
 // --- settings, ranks and tolerances --------------------------------------------------------------
 
-/// A setting of any family: its key and its 1-based index.
-impl<K: CatalogueKey + sealed::Operations + Serialize> Serialize for Setting<K> {
+/// A setting of every family with settings (only such a family has a value of `Setting<K>`): its
+/// key and its 1-based index. Writing it needs the key and the index only; reading it needs the
+/// settings of the family too, to refuse an index of no setting.
+impl<K: CatalogueKey + Serialize> Serialize for Setting<K> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let mut s = serializer.serialize_struct("Setting", 2)?;
         s.serialize_field("key", &self.key())?;
