@@ -26,9 +26,9 @@ pub(crate) trait CartesianFamily<const N: usize, T: TimeReversal>:
     /// frame").
     fn exact_basis_of(setting: Setting<Self>) -> Basis<N>;
 
-    /// The cache of the Cartesian groups of the settings of the family, each with its Cartesian
-    /// generators.
-    fn cartesian_groups() -> &'static Cache<Self, Box<[CartesianSetting<N, T>]>>;
+    /// The cache of the Cartesian settings of the family: of each setting its Cartesian group and
+    /// its Cartesian generators.
+    fn cartesian_settings() -> &'static Cache<Self, Box<[CartesianSetting<N, T>]>>;
 
     /// The Cartesian operations of a setting, in the order of its operations.
     fn cartesian_operations_of(setting: Setting<Self>) -> &'static [CartesianOp<N, T>] {
@@ -49,7 +49,7 @@ pub(crate) struct CartesianSetting<const N: usize, T: TimeReversal> {
 fn setting_of<K: CartesianFamily<N, T>, const N: usize, T: TimeReversal>(
     setting: Setting<K>,
 ) -> &'static CartesianSetting<N, T> {
-    let all = K::cartesian_groups().get(setting.key(), |key| {
+    let all = K::cartesian_settings().get(setting.key(), |key| {
         K::settings_of(key)
             .iter()
             .map(|&s| {
