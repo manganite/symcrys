@@ -61,8 +61,9 @@ every_family!(family_names);
 /// list; `every` family with settings; the `point` groups, magnetic or not, or those without time
 /// reversal (`plain_point`); the families without time reversal (`plain`); the `magnetic` point
 /// groups, or their keys and those of the black-and-white groups (`magnetic_keys`); the `affine`
-/// groups (with translations); the families of the `plane`; the point groups of `space`; those
-/// whose query is the symbol only (`symbol_query`) or the axes (`axes_query`).
+/// groups (with translations); the families of the `plane`, or its point groups (`plane_point`);
+/// the point groups of `space`; those whose query is the symbol only (`symbol_query`) or the axes
+/// (`axes_query`).
 macro_rules! served {
     (keys, $kind:ident, $n:tt, $query:ident, $yes:expr, $no:expr) => {
         $yes
@@ -107,6 +108,9 @@ macro_rules! served {
         $yes
     };
     (plane, affine, 2, $query:ident, $yes:expr, $no:expr) => {
+        $yes
+    };
+    (plane_point, point, 2, $query:ident, $yes:expr, $no:expr) => {
         $yes
     };
     (space, point, 3, $query:ident, $yes:expr, $no:expr) => {

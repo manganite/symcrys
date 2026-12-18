@@ -4,6 +4,8 @@
 //! whether it holds −I, whether every operation is a rotation, whether it fixes a vector, its Laue
 //! class).
 
+use std::fmt::Debug;
+
 use super::{CatalogueKey, Setting, sealed};
 use crate::analysis::classification::classify;
 use crate::analysis::descriptions::Sense;
@@ -365,6 +367,58 @@ where
         .find_map(|&k| setting_in(k, &laue))
         .expect("a family holds the Laue class of each of its groups")
         .key()
+}
+
+/// A family of point groups without time reversal, whose groups act on the lattices of the
+/// lattice systems of their dimension: the crystal classes, the plane point groups and the point
+/// groups of one dimension.
+pub(crate) trait Holohedries: PointGroupKey {
+    /// The type that names the lattice systems of the family, four in the plane and seven in
+    /// space (ITA 2016 § 1.3.4.4.2, p. 39): in three dimensions
+    /// [`LatticeSystem`](crate::crystal_classes::LatticeSystem); in the plane
+    /// [`PlaneLatticeSystem`](crate::plane_point_groups::PlaneLatticeSystem); on the line `()`,
+    /// as one dimension has one crystal family, one crystal system and one Bravais lattice, which
+    /// need no name (ITA 2016 § 2.1.3.16, p. 172), and so one lattice system.
+    type System: Copy + PartialEq + Debug + 'static;
+
+    /// The lattice systems on whose lattices the group acts, those of its crystal system.
+    fn lattice_systems_of(key: Self) -> &'static [Self::System];
+}
+
+/// The holohedry of lattice systems: of the groups of the family that act on the lattices of one
+/// of `systems`, the one of the highest order. The holohedry of a lattice is the point symmetry
+/// of the lattice, the geometric crystal class of its Bravais group (ITA 2016 § 1.3.4.3, p. 37;
+/// § 3.1.1.4, p. 698), which holds every point group that acts on the lattice. For one lattice
+/// system it is the holohedry of the system, one for each system (ITA 2016 § 1.3.4.4.2 and Table
+/// 1.3.4.1, p. 39); for the lattice systems of a group it is the holohedry of its crystal family,
+/// the highest of the family: `6/mmm` for a trigonal class, which acts on hexagonal and on
+/// rhombohedral lattices, the holohedry on whose symmetry elements the limiting forms lie ("for
+/// the trigonal point groups, the hexagonal holohedry", ITA 2016 § 3.2.1.2.2, p. 723).
+///
+/// # Panics
+///
+/// Where no group or more than one of the highest order acts on the lattices of the systems, a
+/// fault of the crate's data.
+pub(crate) fn holohedry<K: Holohedries>(systems: &[K::System]) -> K {
+    let order = |k: K| K::operations_of(K::settings_of(k)[0]).len();
+    let acting: Vec<K> = K::ALL
+        .iter()
+        .copied()
+        .filter(|&k| K::lattice_systems_of(k).iter().any(|l| systems.contains(l)))
+        .collect();
+    let highest = acting
+        .iter()
+        .map(|&k| order(k))
+        .max()
+        .expect("groups of the family act on the lattices of every lattice system");
+    match acting
+        .iter()
+        .filter(|&&k| order(k) == highest)
+        .collect::<Vec<_>>()[..]
+    {
+        [&k] => k,
+        _ => unreachable!("one group of the highest order acts on the lattices of {systems:?}"),
+    }
 }
 
 /// The setting of a group of the family whose operations are `operations`, each with its time

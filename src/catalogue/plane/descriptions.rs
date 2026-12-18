@@ -10,7 +10,7 @@ static DESCRIPTIONS: Cache<PlanePointGroup, Box<[SettingDescriptions<2>]>> = Cac
 
 impl DescriptionFamily<2> for PlanePointGroup {
     fn symmetry_directions_of(setting: Setting<Self>) -> &'static [&'static [Uvw<2>]] {
-        setting.key().crystal_system().symmetry_directions()
+        setting.lattice_system().symmetry_directions()
     }
 
     fn descriptions() -> &'static Cache<Self, Box<[SettingDescriptions<2>]>> {

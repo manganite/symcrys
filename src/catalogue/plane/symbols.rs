@@ -64,12 +64,14 @@ impl SymbolFamily for PlaneGroup {
     }
 
     fn compute(key: Self) -> Symbols {
-        let system = key.crystal_system();
         affine_symbols(
             key.default_setting().operations(),
             key.default_setting().point_group_map(),
-            system.symmetry_directions(),
-            system.symbol_conventions(),
+            key.default_setting()
+                .point_group()
+                .lattice_system()
+                .symmetry_directions(),
+            key.crystal_system().symbol_conventions(),
             AffineStyle {
                 letter: if key.centring_translations().is_empty() {
                     'p'

@@ -295,3 +295,90 @@ fn the_search_over_the_settings_and_the_signature_find_the_same_setting() {
     both_routes_find_every_laue_class::<2>();
     both_routes_find_every_laue_class::<1>();
 }
+
+const TABLE_2_1_1_1: &str = include_str!("../../../references/itc/vol-a-table-2.1.1.1.md");
+
+/// The rows of a block of ITA 2016 Table 2.1.1.1 (p. 143): the crystal family of each, carried
+/// into the rows that continue it, and its point groups, each with whether it is in a full box, a
+/// holohedry.
+fn printed_groups(block: &str) -> Vec<(String, Vec<(String, bool)>)> {
+    let mut family = String::new();
+    let mut rows = Vec::new();
+    for line in block.lines() {
+        if !line.starts_with("| ") || line.starts_with("| Crystal family") {
+            continue;
+        }
+        let cells: Vec<&str> = line.split('|').map(str::trim).collect();
+        if !cells[1].is_empty() {
+            family = cells[1].to_string();
+        }
+        let groups = cells[4]
+            .split(", ")
+            .filter(|g| !g.is_empty())
+            .map(|g| match g.strip_suffix(" (H)") {
+                Some(name) => (name.to_string(), true),
+                None => (g.trim_end_matches(" (L)").to_string(), false),
+            })
+            .collect();
+        rows.push((family.clone(), groups));
+    }
+    rows
+}
+
+/// The holohedries of the lattice systems of a family are the groups of a block of Table 2.1.1.1
+/// in full boxes; the holohedry of the lattice systems of a group is the one of the highest order
+/// in a full box of the rows of its crystal family.
+fn holohedries_are_the_groups_in_full_boxes<K>(block: &str)
+where
+    K: Holohedries + std::str::FromStr + std::fmt::Display,
+{
+    let rows = printed_groups(block);
+    let parse = |g: &str| g.parse::<K>().unwrap_or_else(|_| panic!("a group {g}"));
+    let order = |k: K| K::operations_of(K::settings_of(k)[0]).len();
+    let boxed: Vec<K> = rows
+        .iter()
+        .flat_map(|r| &r.1)
+        .filter(|g| g.1)
+        .map(|g| parse(&g.0))
+        .collect();
+    let mut systems: Vec<K::System> = Vec::new();
+    for &k in K::ALL {
+        for &l in K::lattice_systems_of(k) {
+            if !systems.contains(&l) {
+                systems.push(l);
+            }
+        }
+    }
+    let of_systems: Vec<K> = systems.iter().map(|&l| holohedry(&[l])).collect();
+    assert_eq!(of_systems.len(), boxed.len(), "{of_systems:?}");
+    assert!(
+        of_systems.iter().all(|h| boxed.contains(h)),
+        "{of_systems:?}"
+    );
+    for &k in K::ALL {
+        let family = &rows
+            .iter()
+            .find(|r| r.1.iter().any(|g| parse(&g.0) == k))
+            .unwrap_or_else(|| panic!("{k} in a row"))
+            .0;
+        let expected = rows
+            .iter()
+            .filter(|r| &r.0 == family)
+            .flat_map(|r| &r.1)
+            .filter(|g| g.1)
+            .map(|g| parse(&g.0))
+            .max_by_key(|&g| order(g))
+            .unwrap();
+        assert_eq!(holohedry::<K>(K::lattice_systems_of(k)), expected, "{k}");
+    }
+}
+
+#[test]
+fn the_holohedries_are_the_groups_in_full_boxes_of_table_2_1_1_1_in_every_dimension() {
+    let blocks: Vec<&str> = TABLE_2_1_1_1.split("\n## ").collect();
+    let block = |name: &str| *blocks.iter().find(|b| b.starts_with(name)).unwrap();
+    // The first block is that of three dimensions.
+    holohedries_are_the_groups_in_full_boxes::<CrystalClass>(blocks[0]);
+    holohedries_are_the_groups_in_full_boxes::<PlanePointGroup>(block("Two dimensions"));
+    holohedries_are_the_groups_in_full_boxes::<LinePointGroup>(block("One dimension"));
+}

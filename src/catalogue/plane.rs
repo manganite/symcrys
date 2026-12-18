@@ -1,7 +1,8 @@
 //! The 17 plane groups and the 10 plane point groups: their settings, their operations from ITA's
 //! selected generators, and the properties those operations decide; the asymmetric unit of each
-//! plane group as convention data; and the four crystal systems of the plane with the
-//! restrictions on their cells, from their holohedries.
+//! plane group as convention data; the four crystal systems of the plane; and the four lattice
+//! systems of the plane with their Bravais lattices and holohedries, whose metrics give the
+//! restrictions on the cells.
 //!
 //! A plane group is a group modulo the lattice ℤ² of the integer translations: one operation per
 //! coset, its translation in [0, 1). A plane point group in a setting is generated from the linear
@@ -116,7 +117,7 @@ impl affine_group::sealed::Affine for PlaneGroup {
         Conventions {
             symbol: Symbol::Oriented {
                 rotation_point: true,
-                directions: setting.key().crystal_system().symmetry_directions(),
+                directions: setting.point_group().lattice_system().symmetry_directions(),
                 set_order: SetOrder::Kind,
             },
             first: positions::FIRST_POINTS
@@ -230,6 +231,14 @@ impl sealed::Operations for PlanePointGroup {
 
 impl PointGroupKey for PlanePointGroup {}
 
+impl point_group::Holohedries for PlanePointGroup {
+    type System = PlaneLatticeSystem;
+
+    fn lattice_systems_of(key: Self) -> &'static [PlaneLatticeSystem] {
+        key.lattice_systems()
+    }
+}
+
 /// A crystal system of the plane (ITA 2016 Table 2.1.1.1, p. 143).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -247,16 +256,93 @@ pub enum PlaneCrystalSystem {
 }
 
 impl PlaneCrystalSystem {
-    /// The holohedry: the point group of the lattices of the system, of its plane point groups the
-    /// one of the highest order (`2`, `2mm`, `4mm`, `6mm`; ITA 2016 Table 2.1.1.1, p. 143, the
-    /// groups in full boxes).
-    pub(crate) fn holohedry(self) -> PlanePointGroup {
-        PlanePointGroup::ALL
-            .iter()
-            .copied()
-            .filter(|g| g.crystal_system() == self)
-            .max_by_key(|g| g.order())
-            .expect("every crystal system of the plane has a plane point group")
+    /// The lattice systems the groups of the system belong to (ITA 2016 § 1.3.4.4.2, p. 39): that
+    /// of the Bravais lattices of the crystal system in ITA 2016 Table 2.1.1.1 (p. 143), the
+    /// lattice system of the name of the crystal system. Convention data: lattice systems classify
+    /// lattices, not point groups.
+    #[must_use]
+    pub const fn lattice_systems(self) -> &'static [PlaneLatticeSystem] {
+        match self {
+            Self::Oblique => &[PlaneLatticeSystem::Oblique],
+            Self::Rectangular => &[PlaneLatticeSystem::Rectangular],
+            Self::Square => &[PlaneLatticeSystem::Square],
+            Self::Hexagonal => &[PlaneLatticeSystem::Hexagonal],
+        }
+    }
+}
+
+/// A lattice system of the plane: the Bravais lattices of one holohedry, four in two dimensions
+/// (ITA 2016 § 1.3.4.4.2, p. 39), which ITA names in no table of their own; in the plane the
+/// crystal families coincide with the crystal systems (ITA 2016 § 1.3.4.4.4, p. 40). The names are
+/// those under which ITA 2016 Table 1.3.3.1 (p. 29, column "Lattice") classifies the lattices of
+/// the plane by their Bravais groups, and ITC Vol. E (2010) Table 1.2.1.1 (p. 6, column
+/// "Two-dimensional Bravais system", the former name of the lattice systems) the lattices of the
+/// layer groups; ITA 2016 Table 3.1.1.1 (a) (p. 699) gives the crystal family of each holohedry.
+/// The counterpart of [`LatticeSystem`](crate::crystal_classes::LatticeSystem) in space.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
+#[must_use]
+pub enum PlaneLatticeSystem {
+    /// Oblique: mp.
+    Oblique,
+    /// Rectangular: op, oc.
+    Rectangular,
+    /// Square: tp.
+    Square,
+    /// Hexagonal: hp.
+    Hexagonal,
+}
+
+impl PlaneLatticeSystem {
+    /// The four lattice systems of the plane, in the order of their holohedries in ITA 2016 Table
+    /// 3.1.1.1 (a) (p. 699).
+    pub const ALL: [Self; 4] = [
+        Self::Oblique,
+        Self::Rectangular,
+        Self::Square,
+        Self::Hexagonal,
+    ];
+
+    /// The Bravais lattices of the system (ITA 2016 Table 2.1.1.1, p. 143), in the order of
+    /// [`PlaneBravaisLattice::ALL`]. Convention data: the classification of that table.
+    #[must_use]
+    pub const fn bravais_lattices(self) -> &'static [PlaneBravaisLattice] {
+        use PlaneBravaisLattice as B;
+        match self {
+            Self::Oblique => &[B::Mp],
+            Self::Rectangular => &[B::Op, B::Oc],
+            Self::Square => &[B::Tp],
+            Self::Hexagonal => &[B::Hp],
+        }
+    }
+
+    /// The holohedry, the point symmetry of the lattices of the system (ITA 2016 § 1.3.4.4.2,
+    /// p. 39; Table 3.1.1.1 (a), p. 699): of the plane point groups that belong to the system
+    /// ([`PlanePointGroup::lattice_systems`]), the one of the highest order: `2`, `2mm`, `4mm`,
+    /// `6mm`, the groups in full boxes of ITA 2016 Table 2.1.1.1 (p. 143).
+    ///
+    /// ```
+    /// use symcrys::plane_point_groups::{PlaneLatticeSystem, PlanePointGroup};
+    ///
+    /// assert_eq!(PlaneLatticeSystem::Oblique.holohedry(), PlanePointGroup::_2);
+    /// assert_eq!(PlaneLatticeSystem::Hexagonal.holohedry(), PlanePointGroup::_6Mm);
+    /// ```
+    ///
+    /// A crystal system has no holohedry of its own, in the plane as in space, so the call does
+    /// not compile:
+    ///
+    /// ```compile_fail
+    /// use symcrys::plane_point_groups::PlaneCrystalSystem;
+    /// let _ = PlaneCrystalSystem::Square.holohedry();
+    /// ```
+    ///
+    /// # Panics
+    ///
+    /// Where no plane point group or more than one of the highest order acts on the lattices of
+    /// the system, a fault of the crate's data.
+    pub fn holohedry(self) -> PlanePointGroup {
+        point_group::holohedry(&[self])
     }
 }
 
@@ -352,22 +438,24 @@ impl PlaneGroup {
         self.default_setting().point_group().key().crystal_system()
     }
 
-    /// The Bravais lattice: the crystal family of the crystal system, centred where the group has
-    /// a centring translation (`oc` for `cm` and `c2mm`).
+    /// The Bravais lattice: of the Bravais lattices of the lattice system of its point group
+    /// ([`PlaneLatticeSystem::bravais_lattices`]), the centred one where the group has a centring
+    /// translation (`oc` for `cm` and `c2mm`), the primitive one otherwise.
     ///
     /// # Panics
     ///
-    /// Where a centred group is not rectangular, a fault of the crate's data.
+    /// Where the lattice system has no Bravais lattice of that centring, a fault of the crate's
+    /// data: only the rectangular lattice system has a centred one.
     pub fn bravais_lattice(self) -> PlaneBravaisLattice {
         let centred = !self.centring_translations().is_empty();
-        match (self.crystal_system(), centred) {
-            (PlaneCrystalSystem::Oblique, false) => PlaneBravaisLattice::Mp,
-            (PlaneCrystalSystem::Rectangular, false) => PlaneBravaisLattice::Op,
-            (PlaneCrystalSystem::Rectangular, true) => PlaneBravaisLattice::Oc,
-            (PlaneCrystalSystem::Square, false) => PlaneBravaisLattice::Tp,
-            (PlaneCrystalSystem::Hexagonal, false) => PlaneBravaisLattice::Hp,
-            (system, true) => unreachable!("a centred plane group is rectangular, not {system:?}"),
-        }
+        *self
+            .default_setting()
+            .point_group()
+            .lattice_system()
+            .bravais_lattices()
+            .iter()
+            .find(|b| b.is_centred() == centred)
+            .expect("the lattice system of a plane group has a Bravais lattice of its centring")
     }
 
     /// The Patterson symmetry: the symmorphic plane group of the lattice of the group whose point
@@ -469,6 +557,13 @@ impl PlanePointGroup {
         self.entry().properties.system
     }
 
+    /// The lattice systems the group belongs to, those of its crystal system
+    /// ([`PlaneCrystalSystem::lattice_systems`]): one for every group of the plane.
+    #[must_use]
+    pub fn lattice_systems(self) -> &'static [PlaneLatticeSystem] {
+        self.crystal_system().lattice_systems()
+    }
+
     /// Whether the group contains −I, the twofold rotation, which is the symmetry centre of the
     /// plane: `2`, `2mm`, `4`, `4mm`, `6` and `6mm`, the Laue classes of the plane (ITA 2016 Table
     /// 2.1.1.1, p. 143).
@@ -511,6 +606,20 @@ impl Setting<PlanePointGroup> {
     /// The operations of the setting as a group, for the analyses.
     pub(crate) fn group(self) -> &'static Group<PointLaw<2, NonMagnetic>> {
         &self.entry().group
+    }
+
+    /// The lattice system of the setting, whose lattice symmetry directions its symbols read
+    /// along and whose metric its basis has: the one lattice system of its group.
+    ///
+    /// # Panics
+    ///
+    /// Where the group belongs to no lattice system or to more than one, a fault of the crate's
+    /// data.
+    pub(crate) fn lattice_system(self) -> PlaneLatticeSystem {
+        match self.key.lattice_systems() {
+            [system] => *system,
+            _ => unreachable!("a plane point group belongs to one lattice system"),
+        }
     }
 }
 

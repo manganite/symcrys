@@ -5,7 +5,7 @@
 // is the crate's.
 
 import * as native from '../pkg/symcrys_wasm.js';
-import type { LatticeSystem } from './cells.js';
+import type { LatticeSystem, PlaneLatticeSystem } from './cells.js';
 import { call } from './errors.js';
 import type { CrystalClass, LinePointGroup, PlanePointGroup } from './keys.js';
 import { CrystalClass as CrystalClassType, crystalClassOf, linePointGroupOf, planePointGroupOf } from './keys.js';
@@ -162,9 +162,26 @@ export const PlaneCrystalSystem: {
    * ```
    */
   compare(a: PlaneCrystalSystem, b: PlaneCrystalSystem): -1 | 0 | 1;
+  /**
+   * The lattice systems the groups of the system belong to (ITA 2016 § 1.3.4.4.2): the one of the
+   * name of the system.
+   *
+   * @throws TypeError where `x` is no `PlaneCrystalSystem`.
+   * @example
+   * ```ts
+   * import { PlaneCrystalSystem } from 'symcrys';
+   *
+   * PlaneCrystalSystem.latticeSystems('Square'); // => ['Square']
+   * ```
+   */
+  latticeSystems(x: PlaneCrystalSystem): readonly PlaneLatticeSystem[];
 } = Object.freeze({
   compare: (a: PlaneCrystalSystem, b: PlaneCrystalSystem) =>
     call(() => native.plane_crystal_system_compare(a, b)),
+  latticeSystems: (x: PlaneCrystalSystem) =>
+    Object.freeze(
+      call(() => native.plane_crystal_system_lattice_systems(x)) as PlaneLatticeSystem[],
+    ),
 });
 
 /**
