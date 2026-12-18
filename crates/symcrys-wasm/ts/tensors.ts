@@ -8,13 +8,13 @@
 
 import * as native from '../pkg/symcrys_wasm.js';
 import type { HeldOrthogonalMatrix, HeldTensor } from '../pkg/symcrys_wasm.js';
-import { entriesOf, instance, jsonInteger, jsonObject, jsonRows, options as optionsOf } from './arguments.js';
+import { entriesOf, jsonInteger, jsonRows, options as optionsOf } from './arguments.js';
 import { heldMatrixOf } from './cartesian.js';
 import type { OrthogonalMatrix } from './cartesian.js';
 import { call, within } from './errors.js';
 import { Flat, Input } from './flat.js';
 import * as members from './members.js';
-import { GIVEN, describe, given, sameNumbers } from './values.js';
+import { GIVEN, describe, given, instance, jsonObject, sameNumbers } from './values.js';
 
 /**
  * The behaviour of a tensor under an improper operation, by the name of its variant: a polar

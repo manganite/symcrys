@@ -5,7 +5,7 @@
 // answered by the crate.
 
 import * as native from '../pkg/symcrys_wasm.js';
-import { entriesOf, instance, options as optionsOf } from './arguments.js';
+import { entriesOf, options as optionsOf } from './arguments.js';
 import { CoordinateChange, changeInput } from './change.js';
 import { affineDescriptionOf } from './descriptions.js';
 import type { AffineOperationDescription } from './descriptions.js';
@@ -13,7 +13,7 @@ import { call } from './errors.js';
 import { Flat, Input } from './flat.js';
 import { Hkl, Uvw } from './indices.js';
 import type { Rational } from './rational.js';
-import { GIVEN, describe, given } from './values.js';
+import { GIVEN, describe, given, instance } from './values.js';
 import { pointInput, vectorInput } from './vectors.js';
 
 /** Any operation: of any kind of time reversal and translation part. The layer's own name: a

@@ -7,7 +7,7 @@
 
 import * as native from '../pkg/symcrys_wasm.js';
 import type { HeldAffineGroup, HeldPointGroupMap } from '../pkg/symcrys_wasm.js';
-import { entriesOf, instance, jsonObject, options as optionsOf } from './arguments.js';
+import { entriesOf, options as optionsOf } from './arguments.js';
 import { keyAndSetting } from './cartesian.js';
 import { CoordinateChange, readChange } from './change.js';
 import { affineDescriptionsOf } from './descriptions.js';
@@ -32,7 +32,7 @@ import { settingOf } from './setting.js';
 import type { Setting } from './setting.js';
 import { identifiedOf, indicesOf, orbitOf, siteSymmetryOf } from './sites.js';
 import type { Identified, OrbitEntry, Point, SiteSymmetry } from './sites.js';
-import { GIVEN, describe, given, sameNumbers } from './values.js';
+import { GIVEN, describe, given, instance, jsonObject, sameNumbers } from './values.js';
 import { pointInput, vectorInput } from './vectors.js';
 
 /**

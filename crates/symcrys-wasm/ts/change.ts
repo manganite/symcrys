@@ -3,13 +3,13 @@
 // and p as plain values (rule Q). Every value is made, read and answered by the crate.
 
 import * as native from '../pkg/symcrys_wasm.js';
-import { instance, jsonObject, options as optionsOf } from './arguments.js';
+import { options as optionsOf } from './arguments.js';
 import { call } from './errors.js';
 import { Flat, Input } from './flat.js';
 import type { Hkl, Uvw } from './indices.js';
 import { directInput, pointInput, reciprocalInput } from './vectors.js';
 import type { Rational } from './rational.js';
-import { GIVEN, given } from './values.js';
+import { GIVEN, given, instance, jsonObject } from './values.js';
 
 /** Writes the change (P, p) of its parts as the native module reads it (`Given` of
  * `src/change.rs`): the rows of P and the components of p, rationals of the kind `entries`. */

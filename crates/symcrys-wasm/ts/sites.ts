@@ -8,11 +8,9 @@
 import * as native from '../pkg/symcrys_wasm.js';
 import {
   entriesOf,
-  instance,
   jsonAscending,
   jsonInteger,
   jsonIntegers,
-  jsonObject,
   jsonPoint,
   rows,
 } from './arguments.js';
@@ -36,7 +34,7 @@ import type { AffineOp, PointOp } from './operations.js';
 import { SymOp, readOperation, writeOp } from './operations.js';
 import { Rational } from './rational.js';
 import { Setting, settingOf } from './setting.js';
-import { GIVEN, describe, given, sameNumbers } from './values.js';
+import { GIVEN, describe, given, instance, jsonObject, sameNumbers } from './values.js';
 
 /**
  * A point given by its coordinates: exact where every coordinate is a `Rational`, in floating

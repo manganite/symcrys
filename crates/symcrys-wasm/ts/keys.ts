@@ -9,7 +9,7 @@
 // gives (decision 23); every answer is the crate's.
 
 import * as native from '../pkg/symcrys_wasm.js';
-import { instance, options } from './arguments.js';
+import { options } from './arguments.js';
 import type { LatticeSystem, PlaneBravaisLattice, UniqueAxis } from './cells.js';
 import { call } from './errors.js';
 import { Flat } from './flat.js';
@@ -24,7 +24,7 @@ import type {
   PlaneCrystalSystem,
   TensorProperty,
 } from './vocabulary.js';
-import { GIVEN, describe } from './values.js';
+import { GIVEN, describe, instance } from './values.js';
 
 /**
  * The symbol of a crystal class, as the crate writes it: `'1'`, `'-1'`, … `'m-3m'`, the short

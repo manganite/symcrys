@@ -7,13 +7,11 @@
 import * as native from '../pkg/symcrys_wasm.js';
 import {
   entriesOf,
-  instance,
   jsonAscending,
   jsonByte,
   jsonIndex,
   jsonInteger,
   jsonIntegers,
-  jsonObject,
   numbers,
   rows,
 } from './arguments.js';
@@ -23,7 +21,7 @@ import { Flat, Input } from './flat.js';
 import { Uvw } from './indices.js';
 import * as members from './members.js';
 import { Rational } from './rational.js';
-import { GIVEN, describe, frozen, given, sameNumbers, sameRationals } from './values.js';
+import { GIVEN, describe, frozen, given, instance, jsonObject, sameNumbers, sameRationals } from './values.js';
 
 /**
  * The kind of a symmetry element, named after its defining operation (ITA 2016 Table 1.2.3.1,

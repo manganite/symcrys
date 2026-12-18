@@ -2,12 +2,12 @@
 // `CrystalForm`, a result that holds the data the crate gave, compared field by field, each field
 // as its own type compares (decision 22).
 
-import { instance, jsonInteger, jsonLetter, jsonObject } from './arguments.js';
+import { jsonInteger, jsonLetter } from './arguments.js';
 import { within } from './errors.js';
 import { Flat } from './flat.js';
 import { SymbolicIndices, readSymbolic } from './indices.js';
 import * as members from './members.js';
-import { GIVEN, describe, given } from './values.js';
+import { GIVEN, describe, given, instance, jsonObject } from './values.js';
 import type { CrystalFormType, LineCrystalFormType, PlaneCrystalFormType } from './vocabulary.js';
 
 /** The kinds of crystal form of each dimension, by the names of their variants. */

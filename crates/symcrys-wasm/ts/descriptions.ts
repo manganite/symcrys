@@ -6,14 +6,14 @@
 // own type compares (decision 22).
 
 import * as native from '../pkg/symcrys_wasm.js';
-import { entriesOf, instance, jsonByte, jsonInteger, jsonObject } from './arguments.js';
+import { entriesOf, jsonByte, jsonInteger } from './arguments.js';
 import { Coordinates, readCoordinates, writeCoordinates } from './coordinates.js';
 import { call, within } from './errors.js';
 import { Flat, Input } from './flat.js';
 import { Uvw } from './indices.js';
 import * as members from './members.js';
 import { Rational } from './rational.js';
-import { GIVEN, describe, given, sameRationals } from './values.js';
+import { GIVEN, describe, given, instance, jsonObject, sameRationals } from './values.js';
 
 /**
  * The kind of a point operation, by the name of its variant: the identity 1, the inversion 1̄, a

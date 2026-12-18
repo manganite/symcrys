@@ -2,7 +2,8 @@
 // refusal, the refusal of an argument that is no instance of its class and of a JSON form that is
 // no object, the token by which the layer makes an instance of the data the crate gave, the
 // freezing of the data an instance holds, and the equality of the arrays it holds. The module
-// imports nothing, so that every module, `Rational` included, reads its arguments here.
+// imports nothing at run time (the type `Rational` only), so that every module, `Rational`
+// included, imports these from here without a cycle.
 
 import type { Rational } from './rational.js';
 

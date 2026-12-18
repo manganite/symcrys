@@ -6,19 +6,17 @@
 
 import {
   entriesOf,
-  instance,
   jsonAscending,
   jsonInteger,
   jsonIntegers,
   jsonLetter,
-  jsonObject,
   jsonPoint,
 } from './arguments.js';
 import { Coordinates, readCoordinates } from './coordinates.js';
 import { within } from './errors.js';
 import { Flat } from './flat.js';
 import { Rational } from './rational.js';
-import { GIVEN, describe, given, sameNumbers } from './values.js';
+import { GIVEN, describe, given, instance, jsonObject, sameNumbers } from './values.js';
 
 /** The Wyckoff position that the crate wrote next: its letter, multiplicity, oriented symbol,
  * coordinates and the operations of the site symmetry of its first coordinates. */

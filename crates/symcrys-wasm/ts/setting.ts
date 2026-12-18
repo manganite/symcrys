@@ -38,7 +38,7 @@ import {
 } from './keys.js';
 import { operationsOf } from './operations.js';
 import type { AffineOp, PointOp, SymOp } from './operations.js';
-import { instance, jsonIntegers as jsonIntegerList, jsonObject, options as optionsOf } from './arguments.js';
+import { jsonIntegers as jsonIntegerList, options as optionsOf } from './arguments.js';
 import { affineDescriptionsOf, descriptionsOf, positionsOf } from './descriptions.js';
 import type {
   AffineOperationDescription,
@@ -68,7 +68,7 @@ import type { PointGroupMap } from './groups.js';
 import type { Identified, OrbitEntry, Point, Site, SiteSymmetry } from './sites.js';
 import { specArgument, tensorFormOf } from './tensors.js';
 import type { MagneticTensorSpec, TensorForm, TensorSpec } from './tensors.js';
-import { GIVEN, describe, given, sameNumbers } from './values.js';
+import { GIVEN, describe, given, instance, jsonObject, sameNumbers } from './values.js';
 import { pointInput, vectorInput } from './vectors.js';
 import type {
   CrystalFormType,

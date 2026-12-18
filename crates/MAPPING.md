@@ -1404,9 +1404,12 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
       that is to be an object of the package is one (`instanceof`), and throws each refusal of the
       native module as the error of the language. Each function of the native module serves one
       function of the layer and names it in its errors, but for `checked_integer`, which serves
-      every function of the layer that reads an integer of a caller in an array or a JSON form:
-      its errors name it `Input.integer`, which the function of the layer that calls it replaces
-      by its own name. An integer in the data of an error beyond
+      every function of the layer that reads an integer of a caller in an array or a JSON form,
+      and `checked_byte`, which serves every reader of a JSON form of a field that the crate holds
+      as an unsigned integer of 8 bits (the n of a symmetry element, the orders of the rotations
+      of `DirectionElements`), from 0 to 255 in the one text of the native module for such a
+      field: their errors name them `Input.integer`, which the function of the layer that calls
+      them replaces by its own name. An integer in the data of an error beyond
       ±(2⁵³ − 1) makes the error an `Overflow` of the operation (rule N), and a count or index
       that is negative, or beyond the counts of the crate, is a `RangeError`.
     - **Plain data.** The refusals, the results that are irregular objects told apart by `kind`

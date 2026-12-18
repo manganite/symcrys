@@ -337,6 +337,12 @@ test('the readers check the range of the type of n, no value of the domain, and 
     () => SymmetryElement.fromJSON({ ...element, n: -1 }),
     new RangeError('SymmetryElement.fromJSON: n must be an integer from 0 to 255, not -1'),
   );
+  // The one check of an integer of 8 bits, in the native module: its type and its overflow too;
+  // the native module reads the n of an element that it checked as the layer wrote it.
+  assert.throws(() => SymmetryElement.fromJSON({ ...element, n: 0.5 }), new TypeError('SymmetryElement.fromJSON: n must be an integer, not 0.5'));
+  refused(() => SymmetryElement.fromJSON({ ...element, n: 2 ** 60 }), SymcrysError, 'SymmetryElement.fromJSON', 'Overflow');
+  assert.equal(SymmetryElement.fromJSON({ ...element, n: 255 }).dimension(), 0);
+  assert.equal(SymmetryElement.fromJSON(element).dimension(), 0);
   // The crate gives the indices of the operations of a site symmetry and of an entry of an orbit,
   // and the vertices of a facet, ascending.
   const site = form(CrystalClass.of('mm2').defaultSetting().siteSymmetry(new Uvw(0, 0, 1)));

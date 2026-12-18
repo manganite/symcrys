@@ -3,10 +3,10 @@
 // plain values (rule Q). Every value is made, read, written, compared and answered by the crate.
 
 import * as native from '../pkg/symcrys_wasm.js';
-import { instance, jsonObject, numbers } from './arguments.js';
+import { numbers } from './arguments.js';
 import { call } from './errors.js';
 import { Flat, Input } from './flat.js';
-import { GIVEN, given } from './values.js';
+import { GIVEN, given, instance, jsonObject } from './values.js';
 
 /** The input of the integers `values`, named `name`, an argument of `operation`. */
 function indicesInput(values: unknown, name: string, operation: string): Float64Array {

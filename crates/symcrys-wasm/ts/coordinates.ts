@@ -3,11 +3,11 @@
 // value is made, read, written and compared by the crate.
 
 import * as native from '../pkg/symcrys_wasm.js';
-import { fields, instance, jsonObject } from './arguments.js';
+import { fields } from './arguments.js';
 import { call } from './errors.js';
 import { Flat, Input } from './flat.js';
 import type { Rational } from './rational.js';
-import { GIVEN, given } from './values.js';
+import { GIVEN, given, instance, jsonObject } from './values.js';
 
 /** The coordinates of the parts the crate gave. */
 function coordinatesOf(data: Float64Array): Coordinates {

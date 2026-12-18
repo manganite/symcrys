@@ -8,7 +8,7 @@
 
 import * as native from '../pkg/symcrys_wasm.js';
 import type { HeldCartesianGroup, HeldOrthogonalMatrix } from '../pkg/symcrys_wasm.js';
-import { entriesOf, instance, jsonObject, jsonRows, options as optionsOf } from './arguments.js';
+import { entriesOf, jsonRows, options as optionsOf } from './arguments.js';
 import type { OperationKind, Sense } from './descriptions.js';
 import { call, within } from './errors.js';
 import { Flat, Input } from './flat.js';
@@ -27,7 +27,7 @@ import { cartesianSiteSymmetryOf, indicesOf, orbitOf } from './sites.js';
 import type { OrbitEntry, SiteSymmetry } from './sites.js';
 import { specArgument, tensorFormOf } from './tensors.js';
 import type { MagneticTensorProperty, MagneticTensorSpec, TensorForm, TensorSpec } from './tensors.js';
-import { GIVEN, describe, given, sameNumbers } from './values.js';
+import { GIVEN, describe, given, instance, jsonObject, sameNumbers } from './values.js';
 import type { TensorProperty } from './vocabulary.js';
 
 /** The fields of a Cartesian operation as the crate gave them: the rows of its matrix and its

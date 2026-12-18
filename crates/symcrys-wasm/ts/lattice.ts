@@ -5,14 +5,14 @@
 // Every value is made, read and answered by the crate.
 
 import * as native from '../pkg/symcrys_wasm.js';
-import { fields, instance, jsonObject, options as optionsOf, rows } from './arguments.js';
+import { fields, options as optionsOf, rows } from './arguments.js';
 import { call } from './errors.js';
 import { Flat, Input } from './flat.js';
 import type { Hkl, Uvw } from './indices.js';
 import { operationsArgument } from './operations.js';
 import type { PointOp } from './operations.js';
 import type { Rational } from './rational.js';
-import { GIVEN, given } from './values.js';
+import { GIVEN, given, instance, jsonObject } from './values.js';
 
 /** The input of the rows `basis` of a basis, named `name`, an argument of `operation`. */
 export function basisInput(basis: unknown, name: string, operation: string): Float64Array {
