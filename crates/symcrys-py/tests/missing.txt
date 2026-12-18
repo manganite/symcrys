@@ -167,6 +167,7 @@ Identified::key
 Identified::setting
 IndexForm
 IndexForm::coefficients
+IndexForm::constant
 IndexForm::new
 IndexForm::value
 Inequality

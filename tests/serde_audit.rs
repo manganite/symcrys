@@ -20,9 +20,9 @@ use symcrys::plane_point_groups::{
 };
 use symcrys::{
     AffineGroup, AffineOp, CartesianGroup, CartesianOp, CatalogueKey, CoordinateChange, Hkil, Hkl,
-    IntrinsicSymmetry, Lattice, Magnetic, MagneticTensorProperty, MagneticTensorSpec, Matrix,
-    OrthogonalMatrix, PointOp, Rational, Tensor, TensorKind, TensorProperty, TensorRank,
-    TensorSpec, Tolerance, Uvtw, Uvw, Vector, WyckoffDistanceOptions,
+    IndexForm, IntrinsicSymmetry, Lattice, Magnetic, MagneticTensorProperty, MagneticTensorSpec,
+    Matrix, OrthogonalMatrix, PointOp, Rational, SymbolicIndices, Tensor, TensorKind,
+    TensorProperty, TensorRank, TensorSpec, Tolerance, Uvtw, Uvw, Vector, WyckoffDistanceOptions,
 };
 
 /// The value written and read back, equal to itself; its JSON.
@@ -338,6 +338,46 @@ fn indices_are_written_in_their_text_form_and_read_back_or_refused() {
     refused::<Hkil>("the third index i is not −(h + k)", json!("(1000)"));
     refused::<Uvtw>("the third index t is not −(u + v)", json!("[1000]"));
     refused::<Hkil>("four Miller–Bravais indices of a face", json!("(100)"));
+}
+
+/// The forms `text` read in the dimension `N`, written in their text form and read back.
+fn forms<const N: usize>(texts: &[(&str, &str)]) {
+    for &(text, written) in texts {
+        let form: IndexForm<N> = text.parse().expect("a form");
+        assert_eq!(round_trip(&form), json!(written), "{text}");
+    }
+}
+
+/// The indices `text` read in the dimension `N`, written in their text form and read back.
+fn symbolic<const N: usize>(texts: &[(&str, &str)]) {
+    for &(text, written) in texts {
+        let indices: SymbolicIndices<N> = text.parse().expect("indices");
+        assert_eq!(round_trip(&indices), json!(written), "{text}");
+    }
+}
+
+#[test]
+fn symbolic_indices_and_their_forms_are_read_back_in_every_dimension() {
+    forms::<3>(&[
+        ("2k-h", "2k-h"),
+        ("i", "-h-k"),
+        ("-l+1", "1-l"),
+        ("h-h", "0"),
+    ]);
+    forms::<2>(&[("i", "-h-k"), ("k-2h", "k-2h"), ("0", "0")]);
+    forms::<1>(&[("-2h+1", "1-2h"), ("h", "h")]);
+    symbolic::<3>(&[
+        ("h,k,i,l", "h,k,i,l"),
+        ("h, h, -2h, l", "h,h,-2h,l"),
+        ("0,k,l", "0,k,l"),
+    ]);
+    symbolic::<2>(&[("h,k,i", "h,k,i"), ("1,1,-2", "1,1,-2"), ("h,0", "h,0")]);
+    symbolic::<1>(&[("h", "h"), ("-2h", "-2h")]);
+    // A letter beyond the dimension is refused, as `FromStr` refuses it.
+    refused::<IndexForm<2>>("a Miller index in the letters hk", json!("l"));
+    refused::<IndexForm<1>>("a Miller index in the letter h", json!("k"));
+    refused::<SymbolicIndices<2>>("for each of the letters hk", json!("h,k,l"));
+    refused::<SymbolicIndices<1>>("for each of the letters h", json!("h,k"));
 }
 
 #[test]

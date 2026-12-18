@@ -168,11 +168,17 @@ fn every_plane_point_group_has_the_edge_forms_ita_prints() {
             let edges: Vec<[i64; 2]> = row[5].split("; ").map(edge).collect();
             assert_eq!(form.multiplicity(), edges.len(), "{label}");
             // The first printed edge, with letters or numbers as ITA writes it.
-            assert_eq!(
-                form.miller_indices().to_string(),
-                row[5].split("; ").next().unwrap(),
-                "{label}"
-            );
+            let first = row[5].split("; ").next().unwrap();
+            let indices = form.miller_indices();
+            assert_eq!(indices.to_string(), first, "{label}");
+            // Its forms in h and k give the printed edge at the values above, and i, where ITA
+            // prints three indices, the printed third.
+            assert_eq!(indices.has_i(), first.split(',').count() == 3, "{label}");
+            let [h, k] = edge(first);
+            assert_eq!(indices.substitute(Hkl([H, K])), Ok(Hkl([h, k])), "{label}");
+            if let Some(i) = indices.i_form() {
+                assert_eq!(i.value(Hkl([H, K])), Ok(-(h + k)), "{label}");
+            }
             // The printed edges are the orbit of the first under the group.
             let orbit: BTreeSet<[i64; 2]> = s
                 .orbit(Hkl(edges[0]))

@@ -200,7 +200,10 @@ fn generators(key: LinePointGroup) -> &'static [[[i64; 1]; 1]] {
     }
 }
 
-/// The point group of the symbol of a line group, whose generators it is built from.
+/// The point group of the symbol of a line group, whose generators it is built from with the
+/// translation 0: both line groups are symmorphic with the origin on the reflection point (the
+/// convention data above), so that the group with translations is built from its point group,
+/// where `GUIDE.md` §4 ("Point groups first") lets a point operation become an affine one.
 fn point_group_of_symbol(key: LineGroup) -> LinePointGroup {
     match key {
         LineGroup::P1 => LinePointGroup::_1,
@@ -262,6 +265,8 @@ impl PointEntry {
 
 impl GroupEntry {
     fn new(key: LineGroup) -> Self {
+        // (W, 0) of each generator W of the point group of the symbol: a group with translations
+        // built from its point group, both line groups being symmorphic (above).
         let selected: Box<[_]> = generators(point_group_of_symbol(key))
             .iter()
             .map(|&w| AffineOp::new(Matrix::new(w), Vector::zero(), NonMagnetic).expect(DATA))

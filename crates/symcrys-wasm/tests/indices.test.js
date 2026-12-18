@@ -157,7 +157,8 @@ test('the indices are immutable', () => {
     face.indices[0] = 2;
   }, TypeError);
   assert.ok(Object.isFrozen(new Hkil(1, -1, 0, 0).indices()));
-  assert.ok(Object.isFrozen(new IndexForm(1, 0, 0, 0)));
+  const form = new IndexForm([1, 0, 0], 0);
+  assert.ok(Object.isFrozen(form) && Object.isFrozen(form.coefficients()));
 });
 
 test('the symbolic Miller indices are those that ITA prints', () => {
@@ -198,27 +199,45 @@ test('the symbolic Miller indices are those that ITA prints', () => {
   assert.throws(() => new SymbolicIndices('h', 1), TypeError);
 });
 
-test('an index form is its coefficients', () => {
+test('an index form is its coefficients, of the letters of its dimension', () => {
   // ITA 2016 Table 3.2.3.2 writes the index i as an expression, (hk(2k−h)) as h,k,2k-h.
-  const form = IndexForm.parse('2k-h');
-  assert.deepEqual(form.coefficients(), [-1, 2, 0, 0]);
+  const form = IndexForm.parse('2k-h', 3);
+  assert.deepEqual(form.coefficients(), [-1, 2, 0]);
+  assert.equal(form.constant(), 0);
   assert.equal(form.toString(), '2k-h');
   assert.equal(form.value(new Hkl(1, 2, 3)), 3);
-  assert.equal(form.value(new Hkl(1, 2)), 3);
-  assert.ok(IndexForm.parse('i').equals(new IndexForm(-1, -1, 0, 0)));
-  assert.equal(new IndexForm(1, -1, 0, 0).toString(), 'h-k');
-  assert.equal(IndexForm.parse('h-h').toString(), '0');
-  assert.ok(IndexForm.default().equals(new IndexForm(0, 0, 0, 0)));
-  assert.equal(JSON.stringify(form), '{"h":-1,"k":2,"l":0,"constant":0}');
+  assert.ok(IndexForm.parse('i', 3).equals(new IndexForm([-1, -1, 0], 0)));
+  assert.equal(new IndexForm([1, -1, 0], 0).toString(), 'h-k');
+  assert.equal(IndexForm.parse('h-h', 3).toString(), '0');
+  assert.ok(IndexForm.default(3).equals(new IndexForm([0, 0, 0], 0)));
+  assert.equal(JSON.stringify(form), '{"coefficients":[-1,2,0],"constant":0}');
   assert.ok(IndexForm.fromJSON(JSON.parse(JSON.stringify(form))).equals(form));
-  throwsKind(() => IndexForm.parse('l').value(new Hkl(1, 2)), 'InvalidInput', {
-    operation: 'IndexForm.value',
-    reason: 'the form uses a letter for which the values give no index: pass a value for each of its letters',
-  });
-  throwsKind(() => new IndexForm(2 ** 52, 0, 0, 0).value(new Hkl(4, 0, 0)), 'Overflow', { operation: 'IndexForm.value' });
-  throwsKind(() => IndexForm.parse('hk'), 'Parse');
+  // ITA 2016 Table 3.2.3.1, 3m1, p. 744: the edge (h k i) with i = −(h + k), of h and k only.
+  const i = IndexForm.parse('i', 2);
+  assert.deepEqual(i.coefficients(), [-1, -1]);
+  assert.equal(i.toString(), '-h-k');
+  assert.equal(i.value(new Hkl(5, 2)), -7);
+  assert.ok(IndexForm.default(2).equals(IndexForm.parse('h-h', 2)));
+  assert.ok(!IndexForm.parse('h', 2).equals(IndexForm.parse('h', 3)));
+  assert.deepEqual(IndexForm.fromJSON({ coefficients: [1, 1], constant: 0 }).toJSON(), { coefficients: [1, 1], constant: 0 });
+  // On the line one letter, h; no i, which needs h and k.
+  const line = IndexForm.parse('-2h+1', 1);
+  assert.deepEqual([line.coefficients(), line.constant()], [[-2], 1]);
+  assert.equal(line.toString(), '1-2h');
+  assert.equal(line.value(new Hkl(3)), -5);
+  throwsKind(() => IndexForm.parse('l', 2), 'Parse');
+  throwsKind(() => IndexForm.parse('i', 1), 'Parse');
+  throwsError(() => IndexForm.parse('h', 4), RangeError);
+  throwsError(() => IndexForm.default(0), RangeError);
+  throwsError(() => form.value(new Hkl(1, 2)), RangeError);
+  throwsError(() => new IndexForm([1, 0, 0, 0], 0), RangeError);
+  throwsError(() => new IndexForm([], 0), RangeError);
+  throwsKind(() => new IndexForm([2 ** 52, 0, 0], 0).value(new Hkl(4, 0, 0)), 'Overflow', { operation: 'IndexForm.value' });
+  throwsKind(() => IndexForm.parse('hk', 3), 'Parse');
   throwsError(() => form.value([1, 2, 3]), TypeError, 'IndexForm.value: values must be an instance of Hkl, not an array');
-  throwsError(() => new IndexForm(1, 0, 0), TypeError, 'IndexForm: the constant must be a number, not undefined');
+  throwsError(() => new IndexForm([1, 0, 0]), TypeError, 'IndexForm: the constant must be a number, not undefined');
+  throwsError(() => new IndexForm(1, 0, 0, 0), TypeError, 'IndexForm: the coefficients must be an array, not number');
+  throwsError(() => IndexForm.fromJSON({ h: 1, k: 0, l: 0, constant: 0 }), TypeError);
 });
 
 test('the coordinates are those that ITA prints', () => {
@@ -260,7 +279,7 @@ test('an integer of a result beyond ±(2⁵³ − 1) is refused as an overflow, 
   throwsKind(() => Uvw.parse('[9007199254740993]', 1), 'Overflow', { operation: 'Uvw.parse' });
   throwsKind(() => Hkil.parse('(9007199254740993,-9007199254740993,0,1)'), 'Overflow', { operation: 'Hkil.parse' });
   throwsKind(() => Uvtw.parse('[9007199254740993,-9007199254740993,0,1]'), 'Overflow', { operation: 'Uvtw.parse' });
-  throwsKind(() => IndexForm.parse('9007199254740993h'), 'Overflow', { operation: 'IndexForm.parse' });
+  throwsKind(() => IndexForm.parse('9007199254740993h', 3), 'Overflow', { operation: 'IndexForm.parse' });
   // i = −(h + k) beyond them.
   throwsKind(() => new Hkl(big, 1, 0).toHkil(), 'Overflow', { operation: 'Hkl.toHkil' });
   // The zone axis (3, −3(2⁵² + 1), 2⁵² + 1), its indices coprime.

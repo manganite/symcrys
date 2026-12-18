@@ -218,11 +218,6 @@ fn the_texts_of_indices_say_what_is_wrong_and_how_to_pass_it() {
             "Uvtw::new: the third index t is not −(u + v): pass t = −(u + v)",
         ),
         (
-            text("h".parse::<IndexForm>().unwrap().value(Hkl([]))),
-            "IndexForm::value: the form uses a letter for which the values give no index: pass a \
-             value for each of its letters",
-        ),
-        (
             text(
                 "h,k,h,l"
                     .parse::<SymbolicIndices<3>>()
@@ -281,8 +276,13 @@ fn the_texts_of_indices_say_what_is_wrong_and_how_to_pass_it() {
              or [20,-10,-10,0]",
         ),
         (
-            read::<IndexForm>("x"),
-            "\"x\" is not a Miller index such as h, -2h, 0 or 2k-h",
+            read::<IndexForm<3>>("x"),
+            "\"x\" is not a Miller index in the letters hkl and i = −(h + k), such as h, -2h, 0 \
+             or 2k-h",
+        ),
+        (
+            read::<IndexForm<1>>("k"),
+            "\"k\" is not a Miller index in the letter h, such as h, -2h or 0",
         ),
         (
             read::<SymbolicIndices<3>>("hk"),
