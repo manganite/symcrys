@@ -356,7 +356,7 @@ export const MagneticTensorProperty: {
   ALL: members.MagneticTensorProperty,
   voigtFactors: (x: MagneticTensorProperty) =>
     Flat.read(call(() => native.magnetic_tensor_property_voigt_factors(x)), (r) =>
-      r.option((t) => t.frozenList((u) => u.text() as VoigtFactor)),
+      r.option((t) => t.list((u) => u.text() as VoigtFactor)),
     ),
   spec: (x: MagneticTensorProperty) => magneticSpecOf(call(() => native.magnetic_tensor_property_spec(x))),
   format: (x: MagneticTensorProperty) => call(() => native.magnetic_tensor_property_format(x)),
@@ -815,11 +815,9 @@ export class TensorForm {
     const operation = 'TensorForm.fromJSON';
     return within(operation, () => {
       const fields = jsonObject(json, 'TensorForm', '{ rank, basis, parameters, relations }', operation);
-      const rank = fields['rank'];
-      if (typeof rank !== 'string' || !(members.TensorRank as readonly string[]).includes(rank)) {
-        throw new TypeError(`${operation}: rank must be a TensorRank, not ${describe(rank)}`);
-      }
-      const n = TensorRank.number(rank as TensorRank);
+      // The rank, read by its name in the native module, as every member is.
+      const rank = call(() => native.tensor_rank_from_json(fields['rank'])) as TensorRank;
+      const n = TensorRank.number(rank);
       const count = 3 ** n;
       const basis = componentRows(fields['basis'], 'basis', count, operation);
       const listed = fields['parameters'];
@@ -1137,7 +1135,7 @@ export class Tensor {
    * ```
    */
   components(): readonly number[] {
-    return Object.freeze(Array.from(this.#held.components()));
+    return Flat.read(call(() => this.#held.components()), (r) => r.numbers());
   }
 
   /**

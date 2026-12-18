@@ -139,8 +139,8 @@ export class AffineGroup {
    * new AffineGroup([new SymOp([[-1]], [new Rational(1, 2)])]).operations().map(String); // => ['-x+1/2']
    * ```
    */
-  operations(): AffineOp[] {
-    return operationsOf(call(() => this.#held.operations())) as AffineOp[];
+  operations(): readonly AffineOp[] {
+    return operationsOf(call(() => this.#held.operations())) as readonly AffineOp[];
   }
 
   /**
@@ -155,8 +155,8 @@ export class AffineGroup {
    * new AffineGroup([new SymOp([[-1]], [new Rational(3, 2)])]).reducedOperations().map(String); // => ['x', '-x+1/2']
    * ```
    */
-  reducedOperations(): AffineOp[] {
-    return operationsOf(call(() => this.#held.reduced_operations())) as AffineOp[];
+  reducedOperations(): readonly AffineOp[] {
+    return operationsOf(call(() => this.#held.reduced_operations())) as readonly AffineOp[];
   }
 
   /**
@@ -188,7 +188,7 @@ export class AffineGroup {
    * group.describeOperations().map((d) => [d.kind, String(d.location)]); // => [['Identity', 'undefined'], ['Rotation', '0,0'], ['Reflection', '1/4,y'], ['GlideReflection', 'x,0']]
    * ```
    */
-  describeOperations(): AffineOperationDescription[] {
+  describeOperations(): readonly AffineOperationDescription[] {
     return affineDescriptionsOf(call(() => this.#held.describe_operations()));
   }
 
@@ -291,13 +291,13 @@ export class AffineGroup {
    * group.orbit([new Rational(1, 4), new Rational(1, 3)]).map((e) => e.image.map(String).join(',')); // => ['1/4,1/3', '3/4,2/3']
    * ```
    */
-  orbit(x: readonly Rational[]): OrbitEntry<readonly Rational[]>[];
-  orbit(x: readonly number[], options?: { readonly tolerance?: number | undefined }): OrbitEntry<readonly number[]>[];
-  orbit(x: Point, options?: { readonly tolerance?: number | undefined }): OrbitEntry<Point>[] {
+  orbit(x: readonly Rational[]): readonly OrbitEntry<readonly Rational[]>[];
+  orbit(x: readonly number[], options?: { readonly tolerance?: number | undefined }): readonly OrbitEntry<readonly number[]>[];
+  orbit(x: Point, options?: { readonly tolerance?: number | undefined }): readonly OrbitEntry<Point>[] {
     const operation = 'AffineGroup.orbit';
     const [kind, point] = pointInput(x, operation);
     const { tolerance } = optionsOf(options, operation, ['tolerance']);
-    return orbitOf(kind, call(() => this.#held.orbit(kind, point, tolerance))) as OrbitEntry<Point>[];
+    return orbitOf(kind, call(() => this.#held.orbit(kind, point, tolerance))) as readonly OrbitEntry<Point>[];
   }
 
   /**
@@ -465,13 +465,13 @@ export class PointGroupMap {
    * LineGroup.of('pm').defaultSetting().pointGroupMap().orbit(new Uvw(1)).map((e) => String(e.image)); // => ['[1]', '[-1]']
    * ```
    */
-  orbit(direction: Uvw): OrbitEntry<Uvw>[];
-  orbit(direction: Hkl): OrbitEntry<Hkl>[];
-  orbit(direction: Uvw | Hkl): OrbitEntry<Uvw | Hkl>[] {
+  orbit(direction: Uvw): readonly OrbitEntry<Uvw>[];
+  orbit(direction: Hkl): readonly OrbitEntry<Hkl>[];
+  orbit(direction: Uvw | Hkl): readonly OrbitEntry<Uvw | Hkl>[] {
     const operation = 'PointGroupMap.orbit';
     const [kind, type] = directionKind(direction, operation);
     const indices = vectorInput('indices', direction.indices, 'the indices of the direction', operation);
-    return orbitOf(type, call(() => this.#held.orbit(kind, indices))) as OrbitEntry<Uvw | Hkl>[];
+    return orbitOf(type, call(() => this.#held.orbit(kind, indices))) as readonly OrbitEntry<Uvw | Hkl>[];
   }
 
   /**
@@ -486,8 +486,8 @@ export class PointGroupMap {
    * PlaneGroup.of('p2mg').defaultSetting().pointGroupMap().operations().map(String); // => ['x,y', '-x,-y', '-x,y', 'x,-y']
    * ```
    */
-  operations(): PointOp[] {
-    return operationsOf(call(() => this.#held.operations())) as PointOp[];
+  operations(): readonly PointOp[] {
+    return operationsOf(call(() => this.#held.operations())) as readonly PointOp[];
   }
 
   /**

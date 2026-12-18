@@ -19,7 +19,6 @@ import { Coordinates, readCoordinates, writeCoordinates } from './coordinates.js
 import { call, within } from './errors.js';
 import { Flat, Input } from './flat.js';
 import { Uvw } from './indices.js';
-import * as members from './members.js';
 import { Rational } from './rational.js';
 import { GIVEN, describe, frozen, given, instance, jsonObject, sameNumbers, sameRationals } from './values.js';
 
@@ -92,7 +91,7 @@ function readElement(r: Flat): SymmetryElement {
 }
 
 /** The symmetry elements of a result of the crate, a list of elements. */
-export function elementsOf(data: Float64Array): SymmetryElement[] {
+export function elementsOf(data: Float64Array): readonly SymmetryElement[] {
   return Flat.read(data, (r) => r.list(readElement));
 }
 
@@ -100,7 +99,7 @@ export function elementsOf(data: Float64Array): SymmetryElement[] {
  * reads them (`ElementFields` of `src/elements.rs`). */
 function elementInput(e: SymmetryElement, operation: string): Float64Array {
   return Input.of(operation, (w) => {
-    w.text(e.kind, 'the kind');
+    w.text(e.kind, 'kind');
     w.integer(e.n, 'n');
     writeCoordinates(w, e.location);
     w.option(e.axis?.indices, (w, a) => w.integers(a, 'the axis'));
@@ -264,14 +263,8 @@ export class SymmetryElement {
         '{ kind, n, location, axis?, intrinsicTranslation?, inversionPoint?, hasTimeReversal }',
         operation,
       );
-      const { kind, hasTimeReversal } = fields;
-      if (typeof kind !== 'string' || !members.SymmetryElementKind.includes(kind as SymmetryElementKind)) {
-        throw new TypeError(
-          `${operation}: kind must be a member of SymmetryElementKind, one of ` +
-            `${members.SymmetryElementKind.join(', ')}, not ${describe(kind)}`,
-        );
-      }
-      const k = kind as SymmetryElementKind;
+      const { hasTimeReversal } = fields;
+      const k = call(() => native.symmetry_element_kind_from_json(fields['kind'])) as SymmetryElementKind;
       const n = jsonByte(fields['n'], 'n', operation);
       if (typeof hasTimeReversal !== 'boolean') {
         throw new TypeError(
@@ -444,12 +437,12 @@ export interface Facet {
  * and, in the plane, edges. */
 export function unitOf(data: Float64Array): AsymmetricUnit {
   return Flat.read(data, (r) => {
-    const inequalities = r.frozenList((t) => {
+    const inequalities = r.list((t) => {
       const coefficients = t.numbers();
       return Object.freeze({ coefficients, bound: t.number() });
     });
     const vertices = r.rationalRows();
-    const facets = r.frozenList((t) => {
+    const facets = r.list((t) => {
       const inequality = t.number();
       return Object.freeze({ inequality, vertices: t.numbers() });
     });

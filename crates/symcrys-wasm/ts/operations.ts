@@ -44,7 +44,7 @@ export function readOperation(r: Flat): AnyOp {
 }
 
 /** The operations of a result of the crate, a list of operations. */
-export function operationsOf(data: Float64Array): AnyOp[] {
+export function operationsOf(data: Float64Array): readonly AnyOp[] {
   return Flat.read(data, (r) => r.list(readOperation));
 }
 
@@ -644,7 +644,7 @@ export class SymOp<
  * import { CrystalClass } from 'symcrys';
  * import type { PointOp } from 'symcrys';
  *
- * const ops: PointOp[] = CrystalClass.of('2/m').defaultSetting().operations();
+ * const ops: readonly PointOp[] = CrystalClass.of('2/m').defaultSetting().operations();
  * ops.map(String); // => ['x,y,z', '-x,y,-z', '-x,-y,-z', 'x,-y,z']
  * ```
  */

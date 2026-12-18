@@ -49,7 +49,7 @@ export function readCartesianOperation(r: Flat): AnyCartesianOp {
 }
 
 /** The Cartesian operations of a result of the crate, a list of operations. */
-export function cartesianOperationsOf(data: Float64Array): AnyCartesianOp[] {
+export function cartesianOperationsOf(data: Float64Array): readonly AnyCartesianOp[] {
   return Flat.read(data, (r) => r.list(readCartesianOperation));
 }
 
@@ -78,7 +78,7 @@ function operationsInput(ops: readonly AnyCartesianOp[], name: string, operation
 }
 
 /** The operations a caller passes as `name` to `operation`: an array of `CartesianOp`s. */
-function operationsArgument(value: unknown, name: string, operation: string): AnyCartesianOp[] {
+function operationsArgument(value: unknown, name: string, operation: string): readonly AnyCartesianOp[] {
   if (!Array.isArray(value)) {
     throw new TypeError(`${operation}: ${name} must be an array of CartesianOps, not ${describe(value)}`);
   }
@@ -613,8 +613,8 @@ export class CartesianGroup<
    * new CartesianGroup([new CartesianOp([[-1]])]).operations().map((op) => op.matrix()); // => [[[-1]]]
    * ```
    */
-  operations(): CartesianOp<T>[] {
-    return cartesianOperationsOf(call(() => this.#held.operations())) as CartesianOp<T>[];
+  operations(): readonly CartesianOp<T>[] {
+    return cartesianOperationsOf(call(() => this.#held.operations())) as readonly CartesianOp<T>[];
   }
 
   /**
@@ -629,8 +629,8 @@ export class CartesianGroup<
    * new CartesianGroup([new CartesianOp([[-1 + 1e-9]])]).exactOperations().map((op) => op.matrix()); // => [[[1]], [[-1]]]
    * ```
    */
-  exactOperations(): CartesianOp<T>[] {
-    return cartesianOperationsOf(call(() => this.#held.exact_operations())) as CartesianOp<T>[];
+  exactOperations(): readonly CartesianOp<T>[] {
+    return cartesianOperationsOf(call(() => this.#held.exact_operations())) as readonly CartesianOp<T>[];
   }
 
   /**
@@ -678,7 +678,7 @@ export class CartesianGroup<
    * PlanePointGroup.of('3').defaultSetting().cartesianGroup().describeOperations().map((d) => [d.n, d.sense]); // => [[1, undefined], [3, 'Plus'], [3, 'Minus']]
    * ```
    */
-  describeOperations(): CartesianOperationDescription[] {
+  describeOperations(): readonly CartesianOperationDescription[] {
     return Flat.read(call(() => this.#held.describe_operations()), (r) => r.list(readCartesianDescription));
   }
 
@@ -842,6 +842,7 @@ export class CartesianGroup<
    */
   allowedProperties(this: CartesianGroup<undefined>): readonly TensorProperty[];
   allowedProperties(this: CartesianGroup<boolean>): readonly MagneticTensorProperty[];
+  allowedProperties(this: CartesianGroup<boolean | undefined>): readonly TensorProperty[] | readonly MagneticTensorProperty[];
   allowedProperties(): readonly (TensorProperty | MagneticTensorProperty)[] {
     return Object.freeze(call(() => this.#held.allowed_properties()) as (TensorProperty | MagneticTensorProperty)[]);
   }
@@ -892,11 +893,11 @@ export class CartesianGroup<
    * CrystalClass.of('m-3m').defaultSetting().cartesianGroup().orbit([0, 0, 2]).map((e) => e.image); // => [[0, 0, 1], [0, 0, -1], [1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0]]
    * ```
    */
-  orbit(direction: readonly number[], options?: { readonly tolerance?: number | undefined }): OrbitEntry<readonly number[]>[] {
+  orbit(direction: readonly number[], options?: { readonly tolerance?: number | undefined }): readonly OrbitEntry<readonly number[]>[] {
     const operation = 'CartesianGroup.orbit';
     const { tolerance } = optionsOf(options, operation, ['tolerance']);
     const input = Input.of(operation, (w) => w.numbers(direction, 'the direction'));
-    return orbitOf('float', call(() => this.#held.orbit(input, tolerance))) as OrbitEntry<readonly number[]>[];
+    return orbitOf('float', call(() => this.#held.orbit(input, tolerance))) as readonly OrbitEntry<readonly number[]>[];
   }
 
   /**

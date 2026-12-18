@@ -3,26 +3,19 @@
 // as its own type compares (decision 22).
 
 import { jsonInteger, jsonLetter } from './arguments.js';
-import { within } from './errors.js';
+import * as native from '../pkg/symcrys_wasm.js';
+import { call, within } from './errors.js';
 import { Flat } from './flat.js';
 import { SymbolicIndices, readSymbolic } from './indices.js';
-import * as members from './members.js';
 import { GIVEN, describe, given, instance, jsonObject } from './values.js';
 import type { CrystalFormType, LineCrystalFormType, PlaneCrystalFormType } from './vocabulary.js';
-
-/** The kinds of crystal form of each dimension, by the names of their variants. */
-const FORM_TYPES: Readonly<Record<number, readonly string[]>> = Object.freeze({
-  1: members.LineCrystalFormType,
-  2: members.PlaneCrystalFormType,
-  3: members.CrystalFormType,
-});
 
 /** The kind of crystal form of any dimension. The layer's own name: a published declaration
  * writes the type out (`crates/MAPPING.md`, decision 24). */
 type AnyFormType = CrystalFormType | PlaneCrystalFormType | LineCrystalFormType;
 
 /** The crystal forms of the parts the crate gave. */
-export function formsOf(data: Float64Array): CrystalForm<AnyFormType>[] {
+export function formsOf(data: Float64Array): readonly CrystalForm<AnyFormType>[] {
   return Flat.read(data, (r) =>
     r.list((t) => {
       const letter = t.text();
@@ -118,7 +111,7 @@ export class CrystalForm<F> {
         '{ letter, multiplicity, siteSymmetrySymbol, isBasic, formType, millerIndices }',
         operation,
       );
-      const { siteSymmetrySymbol, isBasic, formType } = fields;
+      const { siteSymmetrySymbol, isBasic } = fields;
       const letter = jsonLetter(fields['letter'], 'letter', operation);
       const multiplicity = jsonInteger(fields['multiplicity'], 'multiplicity', operation, 1);
       if (typeof siteSymmetrySymbol !== 'string') {
@@ -129,13 +122,8 @@ export class CrystalForm<F> {
       }
       const millerIndices = SymbolicIndices.fromJSON(fields['millerIndices']);
       const { dimension } = millerIndices.toJSON();
-      const kinds = FORM_TYPES[dimension] ?? [];
-      if (typeof formType !== 'string' || !kinds.includes(formType)) {
-        throw new TypeError(
-          `${operation}: formType must be a kind of crystal form of dimension ${dimension}, ` +
-            `one of ${kinds.join(', ')}, not ${describe(formType)}`,
-        );
-      }
+      // The kind of crystal form of the dimension, read by its name in the native module.
+      const formType = call(() => native.crystal_form_type_from_json(fields['formType'], dimension)) as AnyFormType;
       return given(
         CrystalForm,
         letter,

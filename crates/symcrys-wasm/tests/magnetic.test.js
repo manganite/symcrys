@@ -347,8 +347,8 @@ test('the family group and the unitary subgroup are the maps of ITA', () => {
   assert.ok(!bw.equals(grey));
   assert.ok(FamilyGroupMap.fromJSON(CrystalClass, JSON.parse(JSON.stringify(grey))).equals(grey));
   // Every map of every setting reads back; a map the crate never gives is refused: an index of no
-  // operation, a correspondence other than the operations of F in their order, once or twice, a
-  // family of no family group.
+  // operation, a correspondence that does not map onto each operation of F, a family of no family
+  // group. The crate documents no order of the correspondence, which is not checked.
   for (const g of MagneticPointGroup.ALL) {
     for (const st of g.settings()) {
       const map = st.familyGroup();
@@ -359,8 +359,15 @@ test('the family group and the unitary subgroup are the maps of ITA', () => {
     () => FamilyGroupMap.fromJSON(CrystalClass, { setting: '4', correspondence: [0, 1, 2, 4] }),
     (e) => e instanceof RangeError && e.message === 'FamilyGroupMap.fromJSON: the correspondence holds 4, the index of no operation of the setting 4, which has 4',
   );
-  for (const correspondence of [[0, 1, 2, 2], [1, 0, 2, 3], [0, 1, 2], [0, 1, 2, 3, 0, 1, 2], [0, 1, 2, 3, 0, 1, 3, 2]]) {
+  for (const correspondence of [[0, 1, 2, 2], [0, 1, 2], [], [3, 3, 3, 3, 3, 3, 3, 3], [-1, 1, 2, 3], [-1, 0, 1, 2]]) {
     throwsError(() => FamilyGroupMap.fromJSON(CrystalClass, { setting: '4', correspondence }), RangeError, 'FamilyGroupMap.fromJSON');
+  }
+  assert.throws(
+    () => FamilyGroupMap.fromJSON(CrystalClass, { setting: '4', correspondence: [0, 1, 2, 2] }),
+    new RangeError('FamilyGroupMap.fromJSON: the correspondence maps onto each of the 4 operations of the setting 4, not onto operation 3'),
+  );
+  for (const correspondence of [[1, 0, 2, 3], [0, 1, 2, 3, 0, 1, 2], [0, 1, 2, 3, 0, 1, 3, 2]]) {
+    assert.deepEqual(FamilyGroupMap.fromJSON(CrystalClass, { setting: '4', correspondence }).correspondence(), correspondence);
   }
   throwsError(() => FamilyGroupMap.fromJSON(PlanePointGroup, { setting: '4', correspondence: [0, 1, 2, 3] }), TypeError, 'FamilyGroupMap.fromJSON');
   throwsError(() => FamilyGroupMap.fromJSON(MagneticPointGroup, { setting: "4'", correspondence: [0, 1, 2, 3] }), TypeError, 'FamilyGroupMap.fromJSON');

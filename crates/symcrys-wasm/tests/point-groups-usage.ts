@@ -59,7 +59,7 @@ export const plane: PlanePointGroupSymbol = 'm-3m';
 new CrystalClass();
 // @ts-expect-error: a key of one family is no key of another.
 export const wrongFamily: CrystalClass = PlanePointGroup.of('m');
-export const keys: CatalogueKey[] = [CrystalClass.of('m'), PlanePointGroup.of('m'), LinePointGroup.of('m')];
+export const keys: readonly CatalogueKey[] = [CrystalClass.of('m'), PlanePointGroup.of('m'), LinePointGroup.of('m')];
 export const all: readonly PlanePointGroup[] = PlanePointGroup.ALL;
 
 /** A setting is generic in its key, its methods typed on their receiver. */
@@ -77,20 +77,20 @@ CrystalClass.of('3').settingWith({ axes: 'hexagonal' });
 Setting.parse(Lattice, 'm');
 
 /** The overloads of the families give the type of a crystal form. */
-export const forms: CrystalForm<CrystalFormType>[] = cubic.crystalForms();
-export const edges: CrystalForm<PlaneCrystalFormType>[] = parsed.crystalForms();
-export const line: CrystalForm<LineCrystalFormType>[] = LinePointGroup.of('m').defaultSetting().crystalForms();
+export const forms: readonly CrystalForm<CrystalFormType>[] = cubic.crystalForms();
+export const edges: readonly CrystalForm<PlaneCrystalFormType>[] = parsed.crystalForms();
+export const line: readonly CrystalForm<LineCrystalFormType>[] = LinePointGroup.of('m').defaultSetting().crystalForms();
 // @ts-expect-error: the forms of a crystal class are of the kinds of space.
-export const wrongForms: CrystalForm<PlaneCrystalFormType>[] = cubic.crystalForms();
+export const wrongForms: readonly CrystalForm<PlaneCrystalFormType>[] = cubic.crystalForms();
 
 /** The overloads of the kinds of site give the type of the site symmetry and the orbit. */
 export const face: SiteSymmetry<Hkl, PointOp> = cubic.siteSymmetry(new Hkl(1, 1, 1));
 export const direction: SiteSymmetry<Uvw, PointOp> = cubic.siteSymmetry(new Uvw(0, 0, 1));
-export const orbit: OrbitEntry<Uvw>[] = cubic.orbit(new Uvw(1, 0, 0));
+export const orbit: readonly OrbitEntry<Uvw>[] = cubic.orbit(new Uvw(1, 0, 0));
 // @ts-expect-error: the orbit of a face holds faces.
-export const wrongOrbit: OrbitEntry<Uvw>[] = cubic.orbit(new Hkl(1, 0, 0));
-export const sites: Site[] = [new Uvw(1, 0), new Hkl(1, 0), [new Rational(1, 2)], [0.5]];
-export const directions: Direction[] = [new Uvw(1, 0), new Hkl(1, 0)];
+export const wrongOrbit: readonly OrbitEntry<Uvw>[] = cubic.orbit(new Hkl(1, 0, 0));
+export const sites: readonly Site[] = [new Uvw(1, 0), new Hkl(1, 0), [new Rational(1, 2)], [0.5]];
+export const directions: readonly Direction[] = [new Uvw(1, 0), new Hkl(1, 0)];
 export const identified: Identified<CrystalClass> | Identified<PlanePointGroup> | Identified<LinePointGroup> = face.pointGroup();
 // The site symmetry of a magnetic point group has a magnetic point group.
 export const magneticSurface: Identified<MagneticPointGroup> = MagneticPointGroup.of("m'm'm")
@@ -99,6 +99,10 @@ export const magneticSurface: Identified<MagneticPointGroup> = MagneticPointGrou
   .pointGroup();
 // @ts-expect-error: the results are readonly.
 face.operations.push(0);
+// @ts-expect-error: a list of objects of a result is readonly as well.
+cubic.crystalForms().pop();
+// @ts-expect-error: and so is a list of settings.
+CrystalClass.of('2').settings().reverse();
 
 /** A value whose family or kind of operation the type does not tell has the methods of all: a
  * site symmetry read from JSON may be one of a Cartesian group. */
@@ -113,12 +117,12 @@ export const readGroup:
   | CartesianIdentified<LinePointGroup>
   | CartesianIdentified<MagneticPointGroup>
   | undefined = read.pointGroup();
-export const surfaceForms: CrystalForm<CrystalFormType | PlaneCrystalFormType | LineCrystalFormType>[] | undefined =
+export const surfaceForms: readonly CrystalForm<CrystalFormType | PlaneCrystalFormType | LineCrystalFormType>[] | undefined =
   face.pointGroup().setting()?.crystalForms();
 const anyFamily: Setting<PointGroupKey> = parsed;
 // The crystal forms are those of the point groups without time reversal.
 const anyPlain: Setting<CrystalClass | PlanePointGroup | LinePointGroup> = parsed;
-export const anyForms: CrystalForm<CrystalFormType | PlaneCrystalFormType | LineCrystalFormType>[] =
+export const anyForms: readonly CrystalForm<CrystalFormType | PlaneCrystalFormType | LineCrystalFormType>[] =
   anyPlain.crystalForms();
 // @ts-expect-error: a magnetic point group, which the union holds, has no crystal forms.
 anyFamily.crystalForms();
@@ -126,36 +130,36 @@ anyFamily.crystalForms();
 // of its families, checked by `Equal`, so that a narrower overload ahead of them fails.
 type AnyOp = SymOp<boolean | undefined, readonly Rational[] | undefined>;
 export const anyOperations = anyFamily.operations();
-export const anyOperationsType: Equal<typeof anyOperations, AnyOp[]> = true;
+export const anyOperationsType: Equal<typeof anyOperations, readonly AnyOp[]> = true;
 export const anyGenerators = anyFamily.generators();
-export const anyGeneratorsType: Equal<typeof anyGenerators, AnyOp[]> = true;
+export const anyGeneratorsType: Equal<typeof anyGenerators, readonly AnyOp[]> = true;
 export const anyPositions = anyFamily.wyckoffPositions();
-export const anyPositionsType: Equal<typeof anyPositions, WyckoffPosition[] | MagneticWyckoffPosition[]> = true;
+export const anyPositionsType: Equal<typeof anyPositions, readonly WyckoffPosition[] | readonly MagneticWyckoffPosition[]> = true;
 export const anyPosition = anyFamily.wyckoffPosition([0.5, 0, 0]);
 export const anyPositionType: Equal<typeof anyPosition, WyckoffPosition | MagneticWyckoffPosition> = true;
 export const anyExactPosition = anyFamily.wyckoffPosition([Rational.ZERO, Rational.ZERO]);
 export const anyExactPositionType: Equal<typeof anyExactPosition, WyckoffPosition | MagneticWyckoffPosition> = true;
 export const anyDescriptions = anyFamily.describeOperations();
-export const anyDescriptionsType: Equal<typeof anyDescriptions, OperationDescription[]> = true;
-export const anyOrbit: OrbitEntry<Hkl>[] = anyFamily.orbit(new Hkl(1, 0));
+export const anyDescriptionsType: Equal<typeof anyDescriptions, readonly OperationDescription[]> = true;
+export const anyOrbit: readonly OrbitEntry<Hkl>[] = anyFamily.orbit(new Hkl(1, 0));
 export const anySite = anyFamily.siteSymmetry(new Uvw(1, 0));
 export const anySiteType: Equal<typeof anySite, SiteSymmetry<Uvw, PointOp<boolean | undefined>>> = true;
 export const anyFace = anyFamily.siteSymmetry(new Hkl(1, 0));
 export const anyFaceType: Equal<typeof anyFace, SiteSymmetry<Hkl, PointOp<boolean | undefined>>> = true;
 export const anyCartesian = anyFamily.cartesianOperations();
-export const anyCartesianType: Equal<typeof anyCartesian, CartesianOp<boolean | undefined>[]> = true;
+export const anyCartesianType: Equal<typeof anyCartesian, readonly CartesianOp<boolean | undefined>[]> = true;
 export const anyCartesianGenerators = anyFamily.cartesianGenerators();
-export const anyCartesianGeneratorsType: Equal<typeof anyCartesianGenerators, CartesianOp<boolean | undefined>[]> = true;
+export const anyCartesianGeneratorsType: Equal<typeof anyCartesianGenerators, readonly CartesianOp<boolean | undefined>[]> = true;
 export const anyCartesianGroup = anyFamily.cartesianGroup();
 export const anyCartesianGroupType: Equal<typeof anyCartesianGroup, CartesianGroup<boolean | undefined>> = true;
 /** Of any family, with and without translations. */
 const anyKey: Setting<Exclude<CatalogueKey, BlackWhitePointGroup>> = parsed;
 export const everyOperations = anyKey.operations();
-export const everyOperationsType: Equal<typeof everyOperations, AnyOp[]> = true;
+export const everyOperationsType: Equal<typeof everyOperations, readonly AnyOp[]> = true;
 export const everyDescriptions = anyKey.describeOperations();
 export const everyDescriptionsType: Equal<
   typeof everyDescriptions,
-  OperationDescription[] | AffineOperationDescription[]
+  readonly OperationDescription[] | readonly AffineOperationDescription[]
 > = true;
 export const everyPoint = anyKey.siteSymmetry([Rational.ZERO, Rational.ZERO]);
 export const everyPointType: Equal<

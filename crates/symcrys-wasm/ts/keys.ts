@@ -352,7 +352,7 @@ export class CrystalClass {
    */
   allowedProperties(): readonly TensorProperty[] {
     return Object.freeze(
-      call(() => native.space_allowed_properties('CrystalClass', this.#position)) as TensorProperty[],
+      call(() => native.space_allowed_properties('CrystalClass', this.#position)) as readonly TensorProperty[],
     );
   }
 
@@ -367,9 +367,9 @@ export class CrystalClass {
    * CrystalClass.of('32').settings().map(String); // => ['3 2 1', '3 1 2', '3 2, rhombohedral axes']
    * ```
    */
-  settings(): Setting<CrystalClass>[] {
-    return Flat.read(call(() => native.key_settings('CrystalClass', this.#position)), (r) => r.numbers()).map((index) =>
-      settingOf(this, index),
+  settings(): readonly Setting<CrystalClass>[] {
+    return Flat.read(call(() => native.key_settings('CrystalClass', this.#position)), (r) =>
+      r.list((t) => settingOf(this, t.number())),
     );
   }
 
@@ -484,7 +484,7 @@ export class CrystalClass {
    */
   latticeSystems(): readonly LatticeSystem[] {
     return Object.freeze(
-      call(() => native.space_lattice_systems('CrystalClass', this.#position)) as LatticeSystem[],
+      call(() => native.space_lattice_systems('CrystalClass', this.#position)) as readonly LatticeSystem[],
     );
   }
 
@@ -904,7 +904,7 @@ export class MagneticPointGroup {
    */
   allowedProperties(): readonly MagneticTensorProperty[] {
     return Object.freeze(
-      call(() => native.space_allowed_properties('MagneticPointGroup', this.#position)) as MagneticTensorProperty[],
+      call(() => native.space_allowed_properties('MagneticPointGroup', this.#position)) as readonly MagneticTensorProperty[],
     );
   }
 
@@ -920,10 +920,10 @@ export class MagneticPointGroup {
    * MagneticPointGroup.of("m'm2'").settings().map(String); // => ["2' m' m", "m' 2' m", "m 2' m'", "m m' 2'", "m' m 2'", "2' m m'"]
    * ```
    */
-  settings(): Setting<MagneticPointGroup>[] {
+  settings(): readonly Setting<MagneticPointGroup>[] {
     return Flat.read(call(() => native.key_settings('MagneticPointGroup', this.#position)), (r) =>
-      r.numbers(),
-    ).map((index) => settingOf(this, index));
+      r.list((t) => settingOf(this, t.number())),
+    );
   }
 
   /**
@@ -1032,7 +1032,7 @@ export class MagneticPointGroup {
    */
   latticeSystems(): readonly LatticeSystem[] {
     return Object.freeze(
-      call(() => native.space_lattice_systems('MagneticPointGroup', this.#position)) as LatticeSystem[],
+      call(() => native.space_lattice_systems('MagneticPointGroup', this.#position)) as readonly LatticeSystem[],
     );
   }
 
@@ -1450,9 +1450,9 @@ export class PlanePointGroup {
    * PlanePointGroup.of('3m').settings().map((s) => s.symbol()); // => ['3m1', '31m']
    * ```
    */
-  settings(): Setting<PlanePointGroup>[] {
-    return Flat.read(call(() => native.key_settings('PlanePointGroup', this.#position)), (r) => r.numbers()).map((index) =>
-      settingOf(this, index),
+  settings(): readonly Setting<PlanePointGroup>[] {
+    return Flat.read(call(() => native.key_settings('PlanePointGroup', this.#position)), (r) =>
+      r.list((t) => settingOf(this, t.number())),
     );
   }
 
@@ -1783,9 +1783,9 @@ export class LinePointGroup {
    * LinePointGroup.of('m').settings().length; // => 1
    * ```
    */
-  settings(): Setting<LinePointGroup>[] {
-    return Flat.read(call(() => native.key_settings('LinePointGroup', this.#position)), (r) => r.numbers()).map((index) =>
-      settingOf(this, index),
+  settings(): readonly Setting<LinePointGroup>[] {
+    return Flat.read(call(() => native.key_settings('LinePointGroup', this.#position)), (r) =>
+      r.list((t) => settingOf(this, t.number())),
     );
   }
 
@@ -2081,9 +2081,9 @@ export class PlaneGroup {
    * PlaneGroup.of('p4mm').settings().map(String); // => ['p 4 m m']
    * ```
    */
-  settings(): Setting<PlaneGroup>[] {
-    return Flat.read(call(() => native.key_settings('PlaneGroup', this.#position)), (r) => r.numbers()).map((index) =>
-      settingOf(this, index),
+  settings(): readonly Setting<PlaneGroup>[] {
+    return Flat.read(call(() => native.key_settings('PlaneGroup', this.#position)), (r) =>
+      r.list((t) => settingOf(this, t.number())),
     );
   }
 
@@ -2378,9 +2378,9 @@ export class FriezeGroup {
    * FriezeGroup.of('p2mg').settings().length; // => 1
    * ```
    */
-  settings(): Setting<FriezeGroup>[] {
-    return Flat.read(call(() => native.key_settings('FriezeGroup', this.#position)), (r) => r.numbers()).map((index) =>
-      settingOf(this, index),
+  settings(): readonly Setting<FriezeGroup>[] {
+    return Flat.read(call(() => native.key_settings('FriezeGroup', this.#position)), (r) =>
+      r.list((t) => settingOf(this, t.number())),
     );
   }
 
@@ -2638,9 +2638,9 @@ export class LineGroup {
    * LineGroup.of('pm').settings().length; // => 1
    * ```
    */
-  settings(): Setting<LineGroup>[] {
-    return Flat.read(call(() => native.key_settings('LineGroup', this.#position)), (r) => r.numbers()).map((index) =>
-      settingOf(this, index),
+  settings(): readonly Setting<LineGroup>[] {
+    return Flat.read(call(() => native.key_settings('LineGroup', this.#position)), (r) =>
+      r.list((t) => settingOf(this, t.number())),
     );
   }
 
@@ -2890,7 +2890,7 @@ type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
 ];
 
 /** The families, in their order. */
-const ALL_FAMILIES = Object.freeze(Object.keys(FAMILIES) as Family[]);
+const ALL_FAMILIES = Object.freeze(Object.keys(FAMILIES) as readonly Family[]);
 
 /** The families of the kinds `kinds`. */
 function ofKinds(...kinds: string[]): readonly Family[] {

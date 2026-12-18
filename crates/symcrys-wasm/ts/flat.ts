@@ -85,17 +85,13 @@ export class Flat {
     return rationalOfParts(numerator, denominator);
   }
 
-  /** The next list, each entry read by `entry`, not frozen. */
-  list<T>(entry: (r: Flat) => T): T[] {
+  /** The next list, each entry read by `entry`, frozen, as every list of a result is
+   * (`crates/MAPPING.md`, rule N). */
+  list<T>(entry: (r: Flat) => T): readonly T[] {
     const n = this.#length();
     const out: T[] = [];
     for (let i = 0; i < n; i++) out.push(entry(this));
-    return out;
-  }
-
-  /** The next list, each entry read by `entry`, frozen. */
-  frozenList<T>(entry: (r: Flat) => T): readonly T[] {
-    return Object.freeze(this.list(entry));
+    return Object.freeze(out);
   }
 
   /** The next option: `undefined` for none, else the value read by `value`. */
@@ -115,17 +111,17 @@ export class Flat {
 
   /** The next list of lists of numbers, frozen. */
   rows(): readonly (readonly number[])[] {
-    return this.frozenList((r) => r.numbers());
+    return this.list((r) => r.numbers());
   }
 
   /** The next list of rationals, frozen. */
   rationals(): readonly Rational[] {
-    return this.frozenList((r) => r.rational());
+    return this.list((r) => r.rational());
   }
 
   /** The next list of lists of rationals, frozen. */
   rationalRows(): readonly (readonly Rational[])[] {
-    return this.frozenList((r) => r.rationals());
+    return this.list((r) => r.rationals());
   }
 
   /** The value of the whole result read by `value`: an `Error` of the package where the numbers

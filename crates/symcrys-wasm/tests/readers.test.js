@@ -314,7 +314,7 @@ test('null for an optional field of a JSON form is refused, as the constructors 
     [() => new SymOp([[1]], null), 'SymOp: the translation part of the operation must be an array, not null'],
     [() => CartesianOp.fromJSON({ matrix: [[1]], timeReversal: null }), 'CartesianOp.fromJSON: the time reversal of the JSON form must be a boolean, not null'],
     [() => new CartesianOp([[1]], { timeReversal: null }), 'CartesianOp: the time reversal of the operation must be a boolean, not null'],
-    [() => OperationDescription.fromJSON({ kind: 'Rotation', n: 2, sense: null, hasTimeReversal: false, dimension: 2 }), 'OperationDescription.fromJSON: the sense must be a string, not null'],
+    [() => OperationDescription.fromJSON({ kind: 'Rotation', n: 2, sense: null, hasTimeReversal: false, dimension: 2 }), 'OperationDescription.fromJSON: sense must be a string, not null'],
     [() => OperationDescription.fromJSON({ kind: 'Rotation', n: 2, axis: null, hasTimeReversal: false, dimension: 3 }), 'OperationDescription.fromJSON: the JSON form of Uvw is an object { indices }, not null'],
   ];
   // Nested: the time reversal of an operation of the group of a site symmetry.
@@ -435,5 +435,45 @@ test('the rows of a JSON form are read by one reader', () => {
   assert.throws(
     () => TensorForm.fromJSON({ ...tensorForm, basis: [[1, 0]] }),
     new RangeError('TensorForm.fromJSON: each row of basis has 3 numbers, one per component'),
+  );
+});
+
+test('a member in a JSON form is read by its name in the native module, in one text', () => {
+  const p2mg = PlaneGroup.of('p2mg').defaultSetting();
+  const element = form(p2mg.symmetryElements()[0]);
+  assert.throws(
+    () => SymmetryElement.fromJSON({ ...element, kind: 'Axis' }),
+    new TypeError(
+      "SymmetryElement.fromJSON: kind must be a member of SymmetryElementKind, one of Mirror, Glide, Rotation, Screw, Rotoinversion, Centre, not 'Axis'",
+    ),
+  );
+  assert.throws(() => SymmetryElement.fromJSON({ ...element, kind: 1 }), new TypeError('SymmetryElement.fromJSON: kind must be a string, not number'));
+  const description = form(p2mg.describeOperations()[1]);
+  assert.throws(
+    () => AffineOperationDescription.fromJSON({ ...description, kind: 'Turn' }),
+    (e) => e instanceof TypeError && e.message.startsWith("AffineOperationDescription.fromJSON: kind must be a member of AffineOperationKind, one of Identity, ") && e.message.endsWith(", not 'Turn'"),
+  );
+  // The kind of a crystal form by the type of its dimension.
+  const face = form(cubic.crystalForms()[0]);
+  assert.throws(
+    () => CrystalForm.fromJSON({ ...face, formType: 'Edge' }),
+    (e) => e instanceof TypeError && e.message.startsWith('CrystalForm.fromJSON: formType must be a member of CrystalFormType, one of ') && e.message.endsWith(", not 'Edge'"),
+  );
+  const pedion = form(LinePointGroup.of('m').defaultSetting().crystalForms()[0]);
+  assert.equal(CrystalForm.fromJSON(pedion).formType(), pedion.formType);
+  assert.throws(
+    () => CrystalForm.fromJSON({ ...pedion, formType: 'Cube' }),
+    new TypeError("CrystalForm.fromJSON: formType must be a member of LineCrystalFormType, one of Pedion, Pinacoid, not 'Cube'"),
+  );
+  const tensorForm = form(cubic.tensorForm(TensorProperty.spec('Gyrotropic')));
+  assert.throws(
+    () => TensorForm.fromJSON({ ...tensorForm, rank: 'Five' }),
+    new TypeError("TensorForm.fromJSON: rank must be a member of TensorRank, one of Zero, One, Two, Three, Four, not 'Five'"),
+  );
+  // The class of a direction in a JSON form names a class of the package, no member of the crate.
+  const site = form(cubic.siteSymmetry(new Hkl(1, 0, 0)));
+  assert.throws(
+    () => SiteSymmetry.fromJSON({ ...site, siteType: 'Point' }),
+    new TypeError("SiteSymmetry.fromJSON: siteType must be 'Uvw' or 'Hkl', or absent for a point, not 'Point'"),
   );
 });

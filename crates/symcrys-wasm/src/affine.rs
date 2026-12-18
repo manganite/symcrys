@@ -17,7 +17,7 @@ use crate::boundary::Refusal;
 use crate::conversion::Parts;
 use crate::flat::{Flat, Input, encode_fields};
 use crate::indices::GivenCoordinates;
-use crate::names::{Member, member_named, named};
+use crate::names::{Member, Named, member, member_named, named};
 use crate::operations::Given;
 use crate::settings::{by_setting, setting_of};
 
@@ -31,6 +31,22 @@ named!(AffineOperationKind {
     Reflection,
     GlideReflection
 });
+
+/// `AffineOperationDescription.fromJSON(json)`: the kind of the operation, read by its name as
+/// every member (`crate::names`).
+///
+/// # Errors
+///
+/// A `TypeError` for a value that is no string or names no member.
+#[wasm_bindgen]
+pub fn affine_operation_kind_from_json(
+    #[wasm_bindgen(unchecked_param_type = "unknown")] kind: &JsValue,
+) -> Result<String, JsValue> {
+    const OPERATION: &str = "AffineOperationDescription.fromJSON";
+    Ok(member::<AffineOperationKind>(kind, "kind", OPERATION)?
+        .name()
+        .to_owned())
+}
 
 /// [`AffineOperationDescription`] as the fields of a flat result, in their order.
 pub(crate) struct AffineDescriptionParts<const N: usize> {
@@ -153,7 +169,7 @@ impl Fields {
     fn read(data: &[f64], operation: &'static str) -> Result<Self, Refusal> {
         Input::read(data, operation, |r| {
             Ok(Self {
-                kind: member_named(&r.text(), "the kind", operation)?,
+                kind: member_named(&r.text(), "kind", operation)?,
                 linear: GivenDescription::read_from(r)?,
                 translation: r.option(Input::rationals)?,
                 location: r.option(GivenCoordinates::read_from)?,

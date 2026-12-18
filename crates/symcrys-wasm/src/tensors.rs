@@ -131,7 +131,7 @@ pub fn intrinsic_symmetry_applies_at(
 ) -> Result<bool, JsValue> {
     const OPERATION: &str = "IntrinsicSymmetry.appliesAt";
     let x = member::<IntrinsicSymmetry>(x, "x", OPERATION)?;
-    Ok(x.applies_at(member(rank, "the rank", OPERATION)?))
+    Ok(x.applies_at(member(rank, "rank", OPERATION)?))
 }
 
 /// The fields of a specification as a result, the names of the variants of its rank, kind and
@@ -152,6 +152,22 @@ fn magnetic_spec_result(spec: MagneticTensorSpec) -> Vec<String> {
     fields
 }
 
+/// `TensorForm.fromJSON(json)`: the rank of the form, read by its name as every member
+/// (`crate::names`).
+///
+/// # Errors
+///
+/// A `TypeError` for a value that is no string or names no member.
+#[wasm_bindgen]
+pub fn tensor_rank_from_json(
+    #[wasm_bindgen(unchecked_param_type = "unknown")] rank: &JsValue,
+) -> Result<String, JsValue> {
+    const OPERATION: &str = "TensorForm.fromJSON";
+    Ok(member::<TensorRank>(rank, "rank", OPERATION)?
+        .name()
+        .to_owned())
+}
+
 /// The specification of the fields that an instance of `TensorSpec` or a caller passes to
 /// `operation`, made and checked by the crate.
 pub(crate) fn spec_given(
@@ -161,9 +177,9 @@ pub(crate) fn spec_given(
     operation: &'static str,
 ) -> Result<TensorSpec, Refusal> {
     TensorSpec::new(
-        member(rank, "the rank", operation)?,
-        member(kind, "the kind", operation)?,
-        member(intrinsic, "the index symmetry", operation)?,
+        member(rank, "rank", operation)?,
+        member(kind, "kind", operation)?,
+        member(intrinsic, "intrinsic", operation)?,
     )
     .map_err(Refusal::of(operation))
 }
@@ -179,7 +195,7 @@ pub(crate) fn magnetic_spec_given(
 ) -> Result<MagneticTensorSpec, Refusal> {
     Ok(MagneticTensorSpec::new(
         spec_given(rank, kind, intrinsic, operation)?,
-        member(time_parity, "the time parity", operation)?,
+        member(time_parity, "timeParity", operation)?,
     ))
 }
 
@@ -721,10 +737,17 @@ impl HeldTensor {
         spec_result(with_tensor!(&self.tensor, |t| t.spec()))
     }
 
-    /// `components()`: the components, flat, the first index the slowest.
-    #[must_use]
-    pub fn components(&self) -> Vec<f64> {
-        with_tensor!(&self.tensor, |t| t.components().to_vec())
+    /// `components()`: the components, the first index the slowest, as a list of a flat result.
+    ///
+    /// # Errors
+    ///
+    /// None: the components are numbers.
+    pub fn components(&self) -> Result<Vec<f64>, JsValue> {
+        const OPERATION: &str = "Tensor.components";
+        Ok(with_tensor!(&self.tensor, |t| Flat::of(
+            t.components(),
+            OPERATION
+        ))?)
     }
 
     /// The dimension, which the JSON form writes.
@@ -815,7 +838,7 @@ impl HeldTensor {
 /// The property of the name that a caller passes to `operation`: a `TypeError` for a name of no
 /// member of the properties of the kind of the group.
 pub(crate) fn property<P: Named>(value: &JsValue, operation: &'static str) -> Result<P, Refusal> {
-    member(value, "the property", operation)
+    member(value, "property", operation)
 }
 
 /// The names of the properties of a list, a result.

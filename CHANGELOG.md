@@ -160,8 +160,8 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     read in Voigt's notation; the dimension of a tensor of rank 0, one component in every
     dimension, is the option `dimension`.
 
-  Each value is immutable and has a JSON form that reads back as the value; every function has
-  an example that runs. Every type that the declarations use is one the package exports or one of
-  TypeScript.
+  Each value is immutable, every list of a result frozen and typed `readonly`, and each value has
+  a JSON form that reads back as the value; every function has an example that runs. Every type
+  that the declarations use is one the package exports or one of TypeScript.
 
 [Unreleased]: https://github.com/manganite/symcrys_rust/commits/main
