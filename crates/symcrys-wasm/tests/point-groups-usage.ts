@@ -9,6 +9,7 @@ import {
   FamilyGroupMap,
   PlaneCrystalSystem,
   PlaneGroup,
+  PlaneLatticeSystem,
   TensorProperty,
   CrystalClass,
   CrystalForm,
@@ -36,6 +37,7 @@ import type {
   CrystalClassSymbol,
   Direction,
   LatticeAxes,
+  LatticeSystem,
   LineCrystalFormType,
   OrbitEntry,
   PlaneCrystalFormType,
@@ -216,9 +218,13 @@ export const description: OperationDescription = OperationDescription.parse('3+_
 export const eigensymmetry: Eigensymmetry = CrystalFormType.eigensymmetry('Cube');
 // @ts-expect-error: the name of a kind of form is no member of the union.
 CrystalFormType.faces('cube');
-/** The holohedry of a crystal system of the plane is a plane point group, of no other family. */
-export const holohedry: PlanePointGroup = PlaneCrystalSystem.holohedry('Square');
+/** The holohedry of a lattice system of the plane is a plane point group, of no other family. */
+export const holohedry: PlanePointGroup = PlaneLatticeSystem.holohedry('Square');
 // @ts-expect-error: the holohedry of the plane is no crystal class.
-export const notAClass: CrystalClass = PlaneCrystalSystem.holohedry('Square');
-// @ts-expect-error: a crystal system of space is no crystal system of the plane.
-PlaneCrystalSystem.holohedry('Cubic');
+export const notAClass: CrystalClass = PlaneLatticeSystem.holohedry('Square');
+// @ts-expect-error: a lattice system of space is no lattice system of the plane.
+PlaneLatticeSystem.holohedry('Rhombohedral');
+export const planeLattices: readonly PlaneLatticeSystem[] = PlaneCrystalSystem.latticeSystems('Square');
+export const groupLattices: readonly PlaneLatticeSystem[] = PlanePointGroup.of('4mm').latticeSystems();
+// @ts-expect-error: the lattice systems of a plane point group are no lattice systems of space.
+export const spaceLattices: readonly LatticeSystem[] = PlanePointGroup.of('4mm').latticeSystems();

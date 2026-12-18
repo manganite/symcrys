@@ -373,10 +373,9 @@ pub(crate) trait Holohedries: PointGroupKey {
     /// The type that names the lattice systems of the family, four in the plane and seven in
     /// space (ITA 2016 § 1.3.4.4.2, p. 39): in three dimensions
     /// [`LatticeSystem`](crate::crystal_classes::LatticeSystem); in the plane
-    /// [`PlaneCrystalSystem`](crate::plane_point_groups::PlaneCrystalSystem), as each crystal
-    /// system of the plane holds the lattices of one holohedry (ITA 2016 Table 2.1.1.1, p. 143;
-    /// Table 3.1.1.1, p. 699); on the line `()`, its one system, which holds its one lattice and
-    /// needs no name (ITA 2016 § 2.1.3.16, p. 172).
+    /// [`PlaneLatticeSystem`](crate::plane_point_groups::PlaneLatticeSystem); on the line `()`,
+    /// as one dimension has one crystal family, one crystal system and one Bravais lattice, which
+    /// need no name (ITA 2016 § 2.1.3.16, p. 172), and so one lattice system.
     type System: Copy + PartialEq + Debug + 'static;
 
     /// The lattice systems on whose lattices the group acts, those of its crystal system.

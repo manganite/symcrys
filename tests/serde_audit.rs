@@ -871,6 +871,10 @@ fn every_derived_enum_writes_its_variants_in_kebab_case() {
         json!("rectangular")
     );
     assert_eq!(
+        round_trip(&symcrys::plane_point_groups::PlaneLatticeSystem::Square),
+        json!("square")
+    );
+    assert_eq!(
         round_trip(&OperationKind::Rotoinversion),
         json!("rotoinversion")
     );

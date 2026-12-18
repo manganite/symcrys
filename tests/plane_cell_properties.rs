@@ -1,23 +1,17 @@
-//! The restrictions on the cell of a crystal system of the plane are those its holohedry imposes: a
-//! cell that meets them, with any values of the parameters to be determined, has a metric that
+//! The restrictions on the cell of a lattice system of the plane are those its holohedry imposes:
+//! a cell that meets them, with any values of the parameters to be determined, has a metric that
 //! every operation of the holohedry keeps, and a cell that breaks one of them has a metric that an
-//! operation of the holohedry changes. The holohedry is that of the crystal system, its plane point
-//! group of the highest order.
+//! operation of the holohedry changes.
 
 use proptest::prelude::*;
-use symcrys::plane_point_groups::{PlaneCellParameters, PlaneCrystalSystem};
+use symcrys::plane_point_groups::{PlaneCellParameters, PlaneLatticeSystem};
 use symcrys::{CellAngle, CellParameter, CellRestrictions};
 
-const SYSTEMS: [PlaneCrystalSystem; 4] = [
-    PlaneCrystalSystem::Oblique,
-    PlaneCrystalSystem::Rectangular,
-    PlaneCrystalSystem::Square,
-    PlaneCrystalSystem::Hexagonal,
-];
+const SYSTEMS: [PlaneLatticeSystem; 4] = PlaneLatticeSystem::ALL;
 
 /// Whether every operation W of the holohedry keeps the metric G of the cell, `WᵀGW = G`, to a few
 /// units of rounding.
-fn kept(system: PlaneCrystalSystem, cell: &PlaneCellParameters) -> bool {
+fn kept(system: PlaneLatticeSystem, cell: &PlaneCellParameters) -> bool {
     let g = cell.lattice().unwrap().metric().unwrap();
     let g = g.rows();
     let scale = g.iter().flatten().fold(0.0_f64, |m, v| m.max(v.abs()));

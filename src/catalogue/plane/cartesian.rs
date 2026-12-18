@@ -3,15 +3,15 @@
 //! symmetry and orbits of Cartesian directions.
 
 use crate::cartesian::{Basis, CartesianFamily, CartesianSetting, hexagonal, orthonormal};
-use crate::catalogue::{Cache, PlaneCrystalSystem, PlanePointGroup, Setting};
+use crate::catalogue::{Cache, PlaneLatticeSystem, PlanePointGroup, Setting};
 use crate::op::NonMagnetic;
 
 static GROUPS: Cache<PlanePointGroup, Box<[CartesianSetting<2, NonMagnetic>]>> = Cache::new();
 
 impl CartesianFamily<2, NonMagnetic> for PlanePointGroup {
-    /// The orthonormal basis, but the hexagonal one for the hexagonal system.
+    /// The orthonormal basis, but the hexagonal one for the hexagonal lattice system.
     fn exact_basis_of(setting: Setting<Self>) -> Basis<2> {
-        if setting.key().crystal_system() == PlaneCrystalSystem::Hexagonal {
+        if setting.lattice_system() == PlaneLatticeSystem::Hexagonal {
             hexagonal()
         } else {
             orthonormal()

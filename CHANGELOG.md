@@ -50,10 +50,12 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
   b). Read also with the overbars of print (`x̄, y, z̄ [u, v̄, w]`) and with the time reversal as a
   last entry ±1 (`-x,y,-z,-1`); a moment that is not the image of `[u,v,w]` is refused.
 
-- The holohedry of a crystal system of the plane, `PlaneCrystalSystem::holohedry`, as
-  `LatticeSystem::holohedry` gives that of a lattice system in space: in the plane each crystal
-  system holds the lattices of one lattice system. One computation gives the holohedries of every
-  dimension, those of the crystal forms included, with the same results.
+- The lattice systems of the plane, `PlaneLatticeSystem`, the counterpart of `LatticeSystem`: the
+  four systems with their Bravais lattices (`bravais_lattices`) and holohedries (`holohedry`), and
+  the lattice systems of a crystal system and of a plane point group
+  (`PlaneCrystalSystem::lattice_systems`, `PlanePointGroup::lattice_systems`). One computation
+  gives the holohedries of every dimension, those of the crystal forms included, with the same
+  results.
 
 - The npm package `symcrys`, the crate in WebAssembly with an API in TypeScript, for browsers,
   bundlers and Node: it computes nothing of its own, and every result is the crate's.
@@ -105,7 +107,7 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     (`SiteSymmetry`, `OrbitEntry`), the point group of the site identified (`Identified`), and the
     crystal forms of a point group (`CrystalForm`), with the vocabulary of crystal systems,
     families, axes, kinds of crystal form, eigensymmetries and tensor properties as unions of
-    names, and the holohedries of a lattice system and of a crystal system of the plane.
+    names, and the lattice systems of space and of the plane with their holohedries.
   - The groups with translations: the keys `PlaneGroup`, `FriezeGroup` and `LineGroup` with their
     symbols as unions, numbers, crystal systems, Bravais lattices, centrings and Patterson
     symmetries, and their settings, whose operations and generators are affine and whose point

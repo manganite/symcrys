@@ -10,7 +10,7 @@ use symcrys::crystal_classes::{
     LatticeAxes, LatticeSystem,
 };
 use symcrys::line_point_groups::LineCrystalFormType;
-use symcrys::plane_point_groups::{PlaneCrystalFormType, PlaneCrystalSystem};
+use symcrys::plane_point_groups::{PlaneCrystalFormType, PlaneCrystalSystem, PlaneLatticeSystem};
 use symcrys::{CatalogueKey, TensorProperty};
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
@@ -237,18 +237,37 @@ pub fn lattice_system_holohedry(
     Ok(key_result(holohedry, OPERATION)?)
 }
 
-/// `PlaneCrystalSystem.holohedry(x)`: the ordinal of the holohedry of the crystal system of the
+/// `PlaneCrystalSystem.latticeSystems(x)`: the lattice systems of the groups of the system of
+/// the plane.
+///
+/// # Errors
+///
+/// A `TypeError` for a value that is no member.
+#[wasm_bindgen]
+pub fn plane_crystal_system_lattice_systems(
+    #[wasm_bindgen(unchecked_param_type = "string")] x: &JsValue,
+) -> Result<Vec<String>, JsValue> {
+    Ok(
+        member::<PlaneCrystalSystem>(x, "x", "PlaneCrystalSystem.latticeSystems")?
+            .lattice_systems()
+            .iter()
+            .map(|s| s.name().to_owned())
+            .collect(),
+    )
+}
+
+/// `PlaneLatticeSystem.holohedry(x)`: the ordinal of the holohedry of the lattice system of the
 /// plane.
 ///
 /// # Errors
 ///
 /// A `TypeError` for a value that is no member.
 #[wasm_bindgen]
-pub fn plane_crystal_system_holohedry(
+pub fn plane_lattice_system_holohedry(
     #[wasm_bindgen(unchecked_param_type = "string")] x: &JsValue,
 ) -> Result<f64, JsValue> {
-    const OPERATION: &str = "PlaneCrystalSystem.holohedry";
-    let holohedry = member::<PlaneCrystalSystem>(x, "x", OPERATION)?.holohedry();
+    const OPERATION: &str = "PlaneLatticeSystem.holohedry";
+    let holohedry = member::<PlaneLatticeSystem>(x, "x", OPERATION)?.holohedry();
     Ok(key_result(holohedry, OPERATION)?)
 }
 

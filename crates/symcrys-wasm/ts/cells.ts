@@ -8,8 +8,8 @@ import * as native from '../pkg/symcrys_wasm.js';
 import { CoordinateChange, readChange } from './change.js';
 import { call } from './errors.js';
 import { Flat } from './flat.js';
-import type { CrystalClass } from './keys.js';
-import { crystalClassOf } from './keys.js';
+import type { CrystalClass, PlanePointGroup } from './keys.js';
+import { crystalClassOf, planePointGroupOf } from './keys.js';
 import * as members from './members.js';
 import type { Rational } from './rational.js';
 import { frozen } from './values.js';
@@ -455,6 +455,88 @@ export const LatticeSystem: {
     Object.freeze(call(() => native.lattice_system_bravais_lattices(x)) as BravaisLattice[]),
   compare: (a: LatticeSystem, b: LatticeSystem) => call(() => native.lattice_system_compare(a, b)),
   holohedry: (x: LatticeSystem) => crystalClassOf(call(() => native.lattice_system_holohedry(x))),
+});
+
+/**
+ * The 4 lattice systems of the plane, by the names of their variants (ITA 2016 § 1.3.4.4.2,
+ * p. 39), each named after the crystal family whose lattices it holds (ITA 2016 Table 3.1.1.1,
+ * p. 699).
+ *
+ * @see {@link https://docs.rs/symcrys/latest/symcrys/plane_point_groups/enum.PlaneLatticeSystem.html |
+ * PlaneLatticeSystem} of the crate.
+ * @example
+ * ```ts
+ * import { PlaneLatticeSystem } from 'symcrys';
+ *
+ * const system: PlaneLatticeSystem = 'Rectangular';
+ * PlaneLatticeSystem.bravaisLattices(system); // => ['Op', 'Oc']
+ * ```
+ */
+export type PlaneLatticeSystem = 'Oblique' | 'Rectangular' | 'Square' | 'Hexagonal';
+
+/** The functions of {@link PlaneLatticeSystem}, each the crate's. */
+export const PlaneLatticeSystem: {
+  /**
+   * The 4 lattice systems of the plane, in the order of their holohedries in ITA 2016 Table
+   * 3.1.1.1 (p. 699).
+   *
+   * @example
+   * ```ts
+   * import { PlaneLatticeSystem } from 'symcrys';
+   *
+   * PlaneLatticeSystem.ALL.length; // => 4
+   * ```
+   */
+  readonly ALL: readonly PlaneLatticeSystem[];
+  /**
+   * The Bravais lattices of the lattice system, in the order of {@link PlaneBravaisLattice.ALL}.
+   *
+   * @throws TypeError where `x` is no `PlaneLatticeSystem`.
+   * @example
+   * ```ts
+   * import { PlaneLatticeSystem } from 'symcrys';
+   *
+   * PlaneLatticeSystem.bravaisLattices('Square'); // => ['Tp']
+   * ```
+   */
+  bravaisLattices(x: PlaneLatticeSystem): readonly PlaneBravaisLattice[];
+  /**
+   * Compares two lattice systems of the plane in the order of `ALL`: -1, 0 or 1.
+   *
+   * @throws TypeError where `a` or `b` is no `PlaneLatticeSystem`.
+   * @example
+   * ```ts
+   * import { PlaneLatticeSystem } from 'symcrys';
+   *
+   * PlaneLatticeSystem.compare('Hexagonal', 'Oblique'); // => 1
+   * ```
+   */
+  compare(a: PlaneLatticeSystem, b: PlaneLatticeSystem): -1 | 0 | 1;
+  /**
+   * The holohedry, the point symmetry of the lattices of the system (ITA 2016 § 1.3.4.4.2,
+   * p. 39; Table 3.1.1.1, p. 699): of the plane point groups that belong to the system, the one
+   * of the highest order.
+   *
+   * @throws TypeError where `x` is no `PlaneLatticeSystem`.
+   * @example
+   * ```ts
+   * import { PlaneLatticeSystem, PlanePointGroup } from 'symcrys';
+   *
+   * PlaneLatticeSystem.holohedry('Hexagonal') === PlanePointGroup.of('6mm'); // => true
+   * PlaneLatticeSystem.ALL.map((s) => String(PlaneLatticeSystem.holohedry(s))); // => ['2', '2mm', '4mm', '6mm']
+   * ```
+   */
+  holohedry(x: PlaneLatticeSystem): PlanePointGroup;
+} = Object.freeze({
+  ALL: members.PlaneLatticeSystem,
+  bravaisLattices: (x: PlaneLatticeSystem) =>
+    Object.freeze(
+      call(() => native.plane_lattice_system_bravais_lattices(x)) as PlaneBravaisLattice[],
+    ),
+  compare: (a: PlaneLatticeSystem, b: PlaneLatticeSystem) =>
+    call(() => native.plane_lattice_system_compare(a, b)),
+  holohedry: (x: PlaneLatticeSystem) =>
+    planePointGroupOf(call(() => native.plane_lattice_system_holohedry(x))),
 });
 
 /**

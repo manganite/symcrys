@@ -84,7 +84,7 @@ impl affine_group::sealed::Affine for FriezeGroup {
         Conventions {
             symbol: Symbol::Oriented {
                 rotation_point: true,
-                directions: setting.key().crystal_system().symmetry_directions(),
+                directions: setting.point_group().lattice_system().symmetry_directions(),
                 set_order: SetOrder::Kind,
             },
             letters: Letters::Rule,

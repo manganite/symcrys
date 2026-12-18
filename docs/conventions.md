@@ -46,6 +46,13 @@ ITA means Vol. A, 6th edition (2016), unless the 5th edition (2006) is named.
   space groups of one dimension) by `p1` and `pm`, as ITA § 2.1.3.16 (p. 172) names them, in that
   order. A line group has the number of its family in Litvin (2007), Table 3-1D (1.1.1 and
   2.1.4): 1 and 2.
+- **Lattice systems of the plane.** ITA counts four (§ 1.3.4.4.2, p. 39) and names them in no
+  table of their own: they are named after the crystal families whose lattices they hold, oblique,
+  rectangular, square and hexagonal, as ITA Table 3.1.1.1 (a) (p. 699) prints the lattice point
+  groups of the plane by crystal family and as the lattice systems of space carry the names of
+  Table 1.3.4.1 (p. 39); each crystal system of the plane belongs to the lattice system of its
+  name. One dimension has one crystal family, one crystal system and one Bravais lattice, which
+  need no name (ITA § 2.1.3.16, p. 172), and so one lattice system, which has no type.
 - **Names of the variants** of a key type: `GUIDE.md` §5.
 
 ## Symbols

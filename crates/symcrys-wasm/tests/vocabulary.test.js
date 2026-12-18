@@ -1,9 +1,9 @@
 // The vocabulary of the point groups (`crates/MAPPING.md`, the modules `crystal_classes`,
 // `plane_point_groups` and `line_point_groups`): the crystal systems and families, the kinds of
 // crystal form with their eigensymmetries, the condition on (hhl), the tensor properties and the
-// holohedries of the lattice systems, with the values that the crate's tests anchor in print (ITA
-// 2016 Tables 1.3.4.1, 2.1.1.1, 3.2.1.3 and 3.2.3.1), and the refusals of the boundary and of the
-// crate.
+// holohedries of the lattice systems of space and of the plane, with the values that the crate's
+// tests anchor in print (ITA 2016 Tables 1.3.4.1, 2.1.1.1, 3.1.1.1, 3.2.1.3 and 3.2.3.1), and the
+// refusals of the boundary and of the crate.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -19,6 +19,7 @@ import {
   LinePointGroup,
   PlaneCrystalFormType,
   PlaneCrystalSystem,
+  PlaneLatticeSystem,
   PlanePointGroup,
   SymcrysError,
   TensorProperty,
@@ -67,15 +68,21 @@ test('the holohedries of the lattice systems are those of ITA', () => {
   throwsError(() => LatticeSystem.holohedry('Trigonal'), TypeError);
 });
 
-test('the holohedries of the crystal systems of the plane are those of ITA', () => {
-  // ITA 2016 Table 2.1.1.1 (p. 143, two dimensions): the groups in full boxes.
-  assert.deepEqual(
-    ['Oblique', 'Rectangular', 'Square', 'Hexagonal'].map((s) => String(PlaneCrystalSystem.holohedry(s))),
-    ['2', '2mm', '4mm', '6mm'],
-  );
-  assert.equal(PlaneCrystalSystem.holohedry('Square'), PlanePointGroup.of('4mm'));
-  throwsError(() => PlaneCrystalSystem.holohedry('Cubic'), TypeError);
-  throwsError(() => PlaneCrystalSystem.holohedry(4), TypeError);
+test('the holohedries of the lattice systems of the plane are those of ITA', () => {
+  // ITA 2016 Table 3.1.1.1 (a) (p. 699), the groups in full boxes of Table 2.1.1.1 (p. 143).
+  assert.deepEqual(PlaneLatticeSystem.ALL.map((s) => String(PlaneLatticeSystem.holohedry(s))), ['2', '2mm', '4mm', '6mm']);
+  assert.equal(PlaneLatticeSystem.holohedry('Square'), PlanePointGroup.of('4mm'));
+  throwsError(() => PlaneLatticeSystem.holohedry('Cubic'), TypeError);
+  throwsError(() => PlaneLatticeSystem.holohedry(4), TypeError);
+  // Each crystal system of the plane belongs to the lattice system of its name, and so its groups.
+  for (const system of PlaneLatticeSystem.ALL) {
+    assert.deepEqual(PlaneCrystalSystem.latticeSystems(system), [system]);
+  }
+  assert.ok(Object.isFrozen(PlaneCrystalSystem.latticeSystems('Oblique')));
+  assert.deepEqual(PlanePointGroup.of('3').latticeSystems(), ['Hexagonal']);
+  assert.deepEqual(PlanePointGroup.of('m').latticeSystems(), ['Rectangular']);
+  assert.ok(Object.isFrozen(PlanePointGroup.of('m').latticeSystems()));
+  throwsError(() => PlaneCrystalSystem.latticeSystems('Trigonal'), TypeError);
 });
 
 // ITA 2016 Table 3.2.1.3 (pp. 724–726): the faces and the eigensymmetries of the 47 kinds, in

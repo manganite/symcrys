@@ -12,5 +12,7 @@
 //! # Ok::<(), symcrys::Error>(())
 //! ```
 
-pub use crate::catalogue::{PlaneCrystalFormType, PlaneCrystalSystem, PlanePointGroup};
+pub use crate::catalogue::{
+    PlaneCrystalFormType, PlaneCrystalSystem, PlaneLatticeSystem, PlanePointGroup,
+};
 pub use crate::lattice::{PlaneBravaisLattice, PlaneCellParameters};

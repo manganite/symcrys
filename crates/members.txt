@@ -445,6 +445,10 @@ plane_point_groups::PlaneCrystalSystem	Oblique	Oblique
 plane_point_groups::PlaneCrystalSystem	Rectangular	Rectangular
 plane_point_groups::PlaneCrystalSystem	Square	Square
 plane_point_groups::PlaneCrystalSystem	Hexagonal	Hexagonal
+plane_point_groups::PlaneLatticeSystem	Oblique	Oblique
+plane_point_groups::PlaneLatticeSystem	Rectangular	Rectangular
+plane_point_groups::PlaneLatticeSystem	Square	Square
+plane_point_groups::PlaneLatticeSystem	Hexagonal	Hexagonal
 plane_point_groups::PlanePointGroup	_1	1
 plane_point_groups::PlanePointGroup	_2	2
 plane_point_groups::PlanePointGroup	M	m

@@ -1266,6 +1266,11 @@ fn member_table() -> Vec<Listed> {
             ]),
         ),
         listed(
+            "plane_point_groups::PlaneLatticeSystem",
+            Order::All,
+            named(&symcrys::plane_point_groups::PlaneLatticeSystem::ALL),
+        ),
+        listed(
             "plane_point_groups::PlanePointGroup",
             Order::All,
             shown(<symcrys::plane_point_groups::PlanePointGroup as CatalogueKey>::ALL),

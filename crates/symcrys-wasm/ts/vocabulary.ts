@@ -5,7 +5,7 @@
 // is the crate's.
 
 import * as native from '../pkg/symcrys_wasm.js';
-import type { LatticeSystem } from './cells.js';
+import type { LatticeSystem, PlaneLatticeSystem } from './cells.js';
 import { call } from './errors.js';
 import type { CrystalClass, LinePointGroup, PlanePointGroup } from './keys.js';
 import { CrystalClass as CrystalClassType, crystalClassOf, linePointGroupOf, planePointGroupOf } from './keys.js';
@@ -163,26 +163,25 @@ export const PlaneCrystalSystem: {
    */
   compare(a: PlaneCrystalSystem, b: PlaneCrystalSystem): -1 | 0 | 1;
   /**
-   * The holohedry, the point symmetry of the lattices of the system: of the plane point groups
-   * of the system, the one of the highest order (ITA 2016 Table 2.1.1.1, p. 143, the groups in
-   * full boxes). In the plane each crystal system holds the lattices of one lattice system, so
-   * that the holohedry is one of the crystal system.
+   * The lattice systems the groups of the system belong to (ITA 2016 § 1.3.4.4.2): the one of the
+   * name of the system.
    *
    * @throws TypeError where `x` is no `PlaneCrystalSystem`.
    * @example
    * ```ts
-   * import { PlaneCrystalSystem, PlanePointGroup } from 'symcrys';
+   * import { PlaneCrystalSystem } from 'symcrys';
    *
-   * PlaneCrystalSystem.holohedry('Hexagonal') === PlanePointGroup.of('6mm'); // => true
-   * PlaneCrystalSystem.holohedry('Rectangular').toString(); // => '2mm'
+   * PlaneCrystalSystem.latticeSystems('Square'); // => ['Square']
    * ```
    */
-  holohedry(x: PlaneCrystalSystem): PlanePointGroup;
+  latticeSystems(x: PlaneCrystalSystem): readonly PlaneLatticeSystem[];
 } = Object.freeze({
   compare: (a: PlaneCrystalSystem, b: PlaneCrystalSystem) =>
     call(() => native.plane_crystal_system_compare(a, b)),
-  holohedry: (x: PlaneCrystalSystem) =>
-    planePointGroupOf(call(() => native.plane_crystal_system_holohedry(x))),
+  latticeSystems: (x: PlaneCrystalSystem) =>
+    Object.freeze(
+      call(() => native.plane_crystal_system_lattice_systems(x)) as PlaneLatticeSystem[],
+    ),
 });
 
 /**
