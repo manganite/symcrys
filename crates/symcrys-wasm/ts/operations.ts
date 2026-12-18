@@ -5,7 +5,7 @@
 // answered by the crate.
 
 import * as native from '../pkg/symcrys_wasm.js';
-import { exactness, instance, options as optionsOf } from './arguments.js';
+import { entriesOf, options as optionsOf } from './arguments.js';
 import { CoordinateChange, changeInput } from './change.js';
 import { affineDescriptionOf } from './descriptions.js';
 import type { AffineOperationDescription } from './descriptions.js';
@@ -13,8 +13,8 @@ import { call } from './errors.js';
 import { Flat, Input } from './flat.js';
 import { Hkl, Uvw } from './indices.js';
 import type { Rational } from './rational.js';
-import { GIVEN, describe, given } from './values.js';
-import { vectorInput } from './vectors.js';
+import { GIVEN, describe, given, instance } from './values.js';
+import { pointInput, vectorInput } from './vectors.js';
 
 /** Any operation: of any kind of time reversal and translation part. The layer's own name: a
  * published declaration writes the type out (`crates/MAPPING.md`, decision 24). */
@@ -85,6 +85,16 @@ function operationInput(op: AnyOp, name: string, operation: string): Float64Arra
 /** The input of the operations `ops`, named `name`, an argument of `operation`: their list. */
 export function operationsInput(ops: readonly AnyOp[], name: string, operation: string): Float64Array {
   return Input.of(operation, (w) => w.list(ops, name, writeOp, 'operation'));
+}
+
+/** The list of operations `name` that a caller passes to `operation`, as the native module reads
+ * it: a `TypeError` for a value that is no array or an entry that is no `SymOp`. */
+export function operationsArgument(value: unknown, name: string, operation: string): Float64Array {
+  if (!Array.isArray(value)) {
+    throw new TypeError(`${operation}: ${name} must be an array of SymOps, not ${describe(value)}`);
+  }
+  const ops = entriesOf(value).map((op, i) => instance(op, SymOp, `operation ${i} of ${name}`, operation) as AnyOp);
+  return operationsInput(ops, name, operation);
 }
 
 /** The argument `name` of `operation` that is to be a `SymOp`. */
@@ -460,14 +470,8 @@ export class SymOp<
   point(x: readonly Rational[]): readonly Rational[];
   point(x: readonly number[]): readonly number[];
   point(x: readonly Rational[] | readonly number[]): readonly Rational[] | readonly number[] {
-    if (!Array.isArray(x)) {
-      throw new TypeError(
-        `SymOp.point: the point must be an array of numbers or Rationals, not ${describe(x)}`,
-      );
-    }
     const operation = 'SymOp.point';
-    const kind = exactness(x, 'the point', operation);
-    const point = vectorInput(kind, x, 'the point', operation);
+    const [kind, point] = pointInput(x, operation);
     const image = call(() => native.sym_op_point(this.#input(operation), kind, point));
     return kind === 'float' ? Flat.read(image, (r) => r.numbers()) : Flat.read(image, (r) => r.rationals());
   }
@@ -562,12 +566,7 @@ export class SymOp<
    * ```
    */
   describe(this: AffineOp): AffineOperationDescription {
-    if (this.#translation === undefined || this.#timeReversal !== undefined) {
-      const which = this.#translation === undefined ? 'is a point operation' : 'has a time reversal';
-      throw new TypeError(
-        `SymOp.describe: is asked of an affine operation without time reversal; this one ${which}`,
-      );
-    }
+    // The native module refuses an operation of another kind, as it knows the kind of the parts.
     return affineDescriptionOf(call(() => native.sym_op_describe(this.#input('SymOp.describe'))));
   }
 
@@ -661,8 +660,8 @@ export type PointOp<T extends boolean | undefined = undefined> = SymOp<T, undefi
  * import { SymOp } from 'symcrys';
  * import type { AffineOp } from 'symcrys';
  *
- * const glide: AffineOp = SymOp.identity(2, { affine: true });
- * glide.toString(); // => 'x,y'
+ * const identity: AffineOp = SymOp.identity(2, { affine: true });
+ * identity.toString(); // => 'x,y'
  * ```
  */
 export type AffineOp<T extends boolean | undefined = undefined> = SymOp<T, readonly Rational[]>;

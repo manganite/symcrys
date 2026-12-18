@@ -3,36 +3,20 @@
 //! rationals, which pass the boundary with each question and which the crate reads again as a
 //! change; every value is made, read and answered by the crate.
 
-use symcrys::{CoordinateChange, Matrix, Operations, Rational, Tolerance};
+use symcrys::{CoordinateChange, Operations, Rational, Tolerance};
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
 
-use crate::arrays::{
-    by_dimension, dimension_given, number_rows, rational_rows, rationals_result, square, vector,
-};
-use crate::boundary::{Refusal, index_of, number, tolerance};
-use crate::conversion::Parts;
-use crate::flat::{Flat, Input, encode_fields};
+use crate::arrays::{by_dimension, dimension_given, number_rows, rational_rows, square, vector};
+use crate::boundary::{Refusal, tolerance};
+use crate::flat::{Encode, Flat, Input};
 use crate::vectors::{Coefficients, Fixed, Image, direct, reciprocal};
 
-/// P and p of a change as the fields of a flat result, the rationals in their order.
-pub(crate) struct ChangeParts {
-    linear: Vec<Vec<Parts>>,
-    shift: Vec<Parts>,
-}
-
-encode_fields!(ChangeParts { linear, shift });
-
-impl ChangeParts {
-    /// The parts of `change`, a result of `operation`.
-    pub(crate) fn of<const N: usize>(
-        change: &CoordinateChange<N>,
-        operation: &'static str,
-    ) -> Result<Self, Refusal> {
-        Ok(Self {
-            linear: matrix_parts(change.linear_part(), operation)?,
-            shift: rationals_result(*change.origin_shift().components(), operation)?,
-        })
+/// A change as a result: the rows of P and the components of p, rationals.
+impl<const N: usize> Encode for CoordinateChange<N> {
+    fn encode(&self, out: &mut Flat) {
+        self.linear_part().encode(out);
+        self.origin_shift().encode(out);
     }
 }
 
@@ -41,18 +25,7 @@ fn result<const N: usize>(
     change: &CoordinateChange<N>,
     operation: &'static str,
 ) -> Result<Vec<f64>, Refusal> {
-    Flat::of(&ChangeParts::of(change, operation)?, operation)
-}
-
-/// The parts of the entries of a rational matrix, a result of `operation`, by rows.
-fn matrix_parts<const N: usize>(
-    m: &Matrix<Rational, N>,
-    operation: &'static str,
-) -> Result<Vec<Vec<Parts>>, Refusal> {
-    m.rows()
-        .iter()
-        .map(|row| rationals_result(*row, operation))
-        .collect()
+    Flat::of(change, operation)
 }
 
 /// P and p of a change as the caller or an instance passes them: the rows of P and the
@@ -234,12 +207,7 @@ pub fn coordinate_change_identity(
     #[wasm_bindgen(unchecked_param_type = "number")] dimension: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "CoordinateChange.identity";
-    let n = index_of(
-        number(dimension, "the dimension", OPERATION)?,
-        "the dimension",
-        OPERATION,
-    )?;
-    Ok(match dimension_given(n, OPERATION)? {
+    Ok(match dimension_given(dimension, OPERATION)? {
         1 => identity::<1>(OPERATION),
         2 => identity::<2>(OPERATION),
         _ => identity::<3>(OPERATION),
@@ -252,10 +220,7 @@ fn inverse_linear_part<const N: usize>(
     operation: &'static str,
 ) -> Result<Vec<f64>, Refusal> {
     let change = this.change::<N>(operation)?;
-    Flat::of(
-        &matrix_parts(change.inverse_linear_part(), operation)?,
-        operation,
-    )
+    Flat::of(change.inverse_linear_part(), operation)
 }
 
 /// `inverseLinearPart()`: Q = P⁻¹.

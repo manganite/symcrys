@@ -537,12 +537,7 @@ fn tensor_dimension(
     operation: &'static str,
 ) -> Result<usize, Refusal> {
     if !given.is_undefined() {
-        let n = index_of(
-            number(given, "the dimension", operation)?,
-            "the dimension",
-            operation,
-        )?;
-        return dimension_given(n, operation);
+        return dimension_given(given, operation);
     }
     if rank == 0 {
         return Err(Refusal::Range(format!(

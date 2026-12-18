@@ -12,11 +12,10 @@ use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
 
 use crate::arrays::{
-    array, by_dimension, dimensions_reading, entries_in, integer_rows, integers, integers_result,
-    rationals_result, square, vector,
+    array, by_dimension, dimension_given, dimensions_reading, entries_in, integer_rows, integers,
+    integers_result, square, vector,
 };
-use crate::boundary::{Refusal, index_of, integer, number, order, remedy_of_argument, text};
-use crate::conversion::Parts;
+use crate::boundary::{Refusal, integer, order, remedy_of_argument, text};
 use crate::flat::{Encode, Flat, Input, encode_fields};
 
 /// The indices of a direction or a face of the crate, in the dimension `N`.
@@ -128,16 +127,6 @@ fn reduced<I: Indices<N>, const N: usize>(
         .reduced()
         .map_err(Refusal::of(operation))?;
     indices_result(reduced, operation)
-}
-
-/// The dimension a caller passes to `parse`: 1, 2 or 3.
-fn dimension_given(dimension: &JsValue, operation: &'static str) -> Result<usize, Refusal> {
-    let n = index_of(
-        number(dimension, "the dimension", operation)?,
-        "the dimension",
-        operation,
-    )?;
-    crate::arrays::dimension_given(n, operation)
 }
 
 /// The functions of the native module for the class of `Hkl` or `Uvw`, `$t`.
@@ -362,13 +351,18 @@ pub fn uvw_to_uvtw(
 }
 
 /// The four Miller–Bravais indices a caller passes, separately or as an array.
-fn four(values: [&JsValue; 4], operation: &'static str) -> Result<[i64; 4], Refusal> {
+fn four(
+    values: [&JsValue; 4],
+    names: [&str; 4],
+    operation: &'static str,
+) -> Result<[i64; 4], Refusal> {
     let [a, b, c, d] = values;
+    let [p, q, r, s] = names;
     Ok([
-        integer(a, "the first index", operation)?,
-        integer(b, "the second index", operation)?,
-        integer(c, "the third index", operation)?,
-        integer(d, "the fourth index", operation)?,
+        integer(a, p, operation)?,
+        integer(b, q, operation)?,
+        integer(c, r, operation)?,
+        integer(d, s, operation)?,
     ])
 }
 
@@ -387,7 +381,7 @@ fn four_of(value: &[f64], name: &str, operation: &'static str) -> Result<[i64; 4
 /// The functions of the native module for the class of `Hkil` or `Uvtw`, `$t`.
 macro_rules! four_index_functions {
     (
-        $t:ident, $class:literal,
+        $t:ident, $class:literal, $names:expr,
         $new:ident, $from_json:ident, $parse:ident, $to_string:ident, $equals:ident,
         $compare:ident
     ) => {
@@ -404,7 +398,7 @@ macro_rules! four_index_functions {
             #[wasm_bindgen(unchecked_param_type = "unknown")] fourth: &JsValue,
         ) -> Result<Vec<f64>, JsValue> {
             const OPERATION: &str = $class;
-            let value = $t::new(four([first, second, third, fourth], OPERATION)?)
+            let value = $t::new(four([first, second, third, fourth], $names, OPERATION)?)
                 .map_err(Refusal::of(OPERATION))?;
             Ok(Flat::of(
                 &integers_result(value.indices(), OPERATION)?,
@@ -503,6 +497,7 @@ macro_rules! four_index_functions {
 four_index_functions!(
     Hkil,
     "Hkil",
+    ["h", "k", "i", "l"],
     hkil_new,
     hkil_from_json,
     hkil_parse,
@@ -513,6 +508,7 @@ four_index_functions!(
 four_index_functions!(
     Uvtw,
     "Uvtw",
+    ["u", "v", "t", "w"],
     uvtw_new,
     uvtw_from_json,
     uvtw_parse,
@@ -1066,36 +1062,11 @@ pub fn symbolic_indices_equals(
     )?)
 }
 
-/// The linear part and the constant terms of [`Coordinates`] as the fields of a flat result.
-pub(crate) struct CoordinatesParts {
-    linear: Vec<Vec<f64>>,
-    constant: Vec<Parts>,
-}
-
 /// Coordinates as a result: the rows of the linear part and the constant terms.
 impl<const N: usize> Encode for Coordinates<N> {
     fn encode(&self, out: &mut Flat) {
         self.linear.encode(out);
         self.constant.encode(out);
-    }
-}
-
-encode_fields!(CoordinatesParts { linear, constant });
-
-impl CoordinatesParts {
-    /// The parts of `coordinates`, a result of `operation`.
-    pub(crate) fn of<const N: usize>(
-        coordinates: &Coordinates<N>,
-        operation: &'static str,
-    ) -> Result<Self, Refusal> {
-        let linear = coordinates
-            .linear
-            .rows()
-            .iter()
-            .map(|row| integers_result(*row, operation))
-            .collect::<Result<Vec<_>, _>>()?;
-        let constant = rationals_result(*coordinates.constant.components(), operation)?;
-        Ok(Self { linear, constant })
     }
 }
 
@@ -1223,24 +1194,35 @@ fn coordinates_parsed<const N: usize>(
     coordinates_result(&coordinates, operation)
 }
 
-/// `Coordinates.parse(text)`: the coordinates the crate reads, of the dimension of the number of
-/// coordinates the text separates by commas.
+/// `Coordinates.parse(text)`: the coordinates the crate reads, in the first of the dimensions 1,
+/// 2 and 3 in which it reads the text, as `SymOp.parse` reads an operation (no text is read in
+/// two).
 ///
 /// # Errors
 ///
-/// The refusals of the boundary and of the crate's `FromStr`; a text of no 1, 2 or 3 coordinates
-/// is read as one of 3, which the crate refuses.
+/// The refusals of the boundary; for a text read in no dimension, the crate's refusal of it in
+/// the dimension of the number of coordinates it separates by commas, 1 to 3, and of any other
+/// number in three dimensions.
 #[wasm_bindgen]
 pub fn coordinates_parse(
     #[wasm_bindgen(unchecked_param_type = "string")] input: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "Coordinates.parse";
     let input = text(input, "the text", OPERATION)?;
-    Ok(match input.split(',').count() {
-        1 => coordinates_parsed::<1>(&input, OPERATION),
-        2 => coordinates_parsed::<2>(&input, OPERATION),
-        _ => coordinates_parsed::<3>(&input, OPERATION),
-    }?)
+    let read = [
+        coordinates_parsed::<1>,
+        coordinates_parsed::<2>,
+        coordinates_parsed::<3>,
+    ];
+    if let Some(coordinates) = read.iter().find_map(|f| f(&input, OPERATION).ok()) {
+        return Ok(coordinates);
+    }
+    // The count decides the dimension of the refusal only.
+    let n = match input.split(',').count() {
+        n @ 1..=3 => n,
+        _ => 3,
+    };
+    Ok(read[n - 1](&input, OPERATION)?)
 }
 
 /// `toString()` of `Coordinates`.

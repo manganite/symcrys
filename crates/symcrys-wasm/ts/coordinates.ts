@@ -3,11 +3,11 @@
 // value is made, read, written and compared by the crate.
 
 import * as native from '../pkg/symcrys_wasm.js';
-import { fields, instance, jsonObject } from './arguments.js';
+import { fields } from './arguments.js';
 import { call } from './errors.js';
 import { Flat, Input } from './flat.js';
 import type { Rational } from './rational.js';
-import { GIVEN, given } from './values.js';
+import { GIVEN, given, instance, jsonObject } from './values.js';
 
 /** The coordinates of the parts the crate gave. */
 function coordinatesOf(data: Float64Array): Coordinates {
@@ -137,8 +137,9 @@ export class Coordinates {
   /**
    * The coordinates M·(x, y, z) without constant terms.
    *
-   * @throws TypeError where an entry is no integer; a `RangeError` for a matrix that is not
-   * square of 1, 2 or 3 rows.
+   * @throws TypeError where `linear` is no array of rows or an entry no integer; a `RangeError`
+   * for a matrix that is not square of 1, 2 or 3 rows; a {@link SymcrysError} of the kind
+   * `Overflow` for an entry beyond ±(2⁵³ − 1).
    * @example
    * ```ts
    * import { Coordinates } from 'symcrys';

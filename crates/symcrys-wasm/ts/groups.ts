@@ -7,7 +7,7 @@
 
 import * as native from '../pkg/symcrys_wasm.js';
 import type { HeldAffineGroup, HeldPointGroupMap } from '../pkg/symcrys_wasm.js';
-import { entriesOf, exactness, instance, jsonObject, options as optionsOf } from './arguments.js';
+import { entriesOf, options as optionsOf } from './arguments.js';
 import { keyAndSetting } from './cartesian.js';
 import { CoordinateChange, readChange } from './change.js';
 import { affineDescriptionsOf } from './descriptions.js';
@@ -25,35 +25,15 @@ import type {
   PlanePointGroup,
 } from './keys.js';
 import { AFFINE_FAMILIES, DIMENSIONS, familyOf, familyOfType, keyOf } from './keys.js';
-import { SymOp, operationsInput, operationsOf } from './operations.js';
+import { SymOp, operationsArgument, operationsInput, operationsOf } from './operations.js';
 import type { AffineOp, PointOp } from './operations.js';
 import type { Rational } from './rational.js';
 import { settingOf } from './setting.js';
 import type { Setting } from './setting.js';
-import { identifiedOf, indicesOf, orbitOf, sameNumbers, siteSymmetryOf } from './sites.js';
+import { identifiedOf, indicesOf, orbitOf, siteSymmetryOf } from './sites.js';
 import type { Identified, OrbitEntry, Point, SiteSymmetry } from './sites.js';
-import { GIVEN, describe, given } from './values.js';
-import { vectorInput } from './vectors.js';
-
-/** The operations a caller passes as `name` to `operation`: an array of `SymOp`s, as the native
- * module reads them. */
-function operationsArgument(value: unknown, name: string, operation: string): Float64Array {
-  if (!Array.isArray(value)) {
-    throw new TypeError(`${operation}: ${name} must be an array of SymOps, not ${describe(value)}`);
-  }
-  const ops = entriesOf(value).map((op, i) => instance(op, SymOp, `operation ${i} of ${name}`, operation) as AffineOp);
-  return operationsInput(ops, name, operation);
-}
-
-/** The kind of a point a caller passes to `operation`, as the native module reads it. */
-function pointKind(x: unknown, operation: string): 'exact' | 'float' {
-  if (!Array.isArray(x)) {
-    throw new TypeError(
-      `${operation}: the point must be an array of Rationals or of numbers, not ${describe(x)}`,
-    );
-  }
-  return exactness(x, 'the point', operation);
-}
+import { GIVEN, describe, given, instance, jsonObject, sameNumbers } from './values.js';
+import { pointInput, vectorInput } from './vectors.js';
 
 /**
  * The exact operations of a caller in the basis of a lattice whose translations are ℤᴺ, as a
@@ -287,9 +267,8 @@ export class AffineGroup {
   siteSymmetry(x: readonly number[], options?: { readonly tolerance?: number | undefined }): SiteSymmetry<readonly number[], AffineOp>;
   siteSymmetry(x: Point, options?: { readonly tolerance?: number | undefined }): SiteSymmetry<Point, AffineOp> {
     const operation = 'AffineGroup.siteSymmetry';
-    const kind = pointKind(x, operation);
+    const [kind, point] = pointInput(x, operation);
     const { tolerance } = optionsOf(options, operation, ['tolerance']);
-    const point = vectorInput(kind, x, 'the point', operation);
     return siteSymmetryOf(kind, call(() => this.#held.site_symmetry(kind, point, tolerance))) as SiteSymmetry<
       Point,
       AffineOp
@@ -316,9 +295,8 @@ export class AffineGroup {
   orbit(x: readonly number[], options?: { readonly tolerance?: number | undefined }): OrbitEntry<readonly number[]>[];
   orbit(x: Point, options?: { readonly tolerance?: number | undefined }): OrbitEntry<Point>[] {
     const operation = 'AffineGroup.orbit';
-    const kind = pointKind(x, operation);
+    const [kind, point] = pointInput(x, operation);
     const { tolerance } = optionsOf(options, operation, ['tolerance']);
-    const point = vectorInput(kind, x, 'the point', operation);
     return orbitOf(kind, call(() => this.#held.orbit(kind, point, tolerance))) as OrbitEntry<Point>[];
   }
 
@@ -529,8 +507,8 @@ export class PointGroupMap {
 
   /**
    * The coset of the translations that the operation `index` of the point group corresponds to:
-   * the 0-based indices of the operations of the group with that linear part, in their order;
-   * none for an index that is no operation of the point group.
+   * the 0-based indices of the operations of the group with that linear part, in their order; an
+   * empty list for an index that is no operation of the point group.
    *
    * @throws TypeError where `index` is no integer; a `RangeError` for a negative one; a
    * {@link SymcrysError} of the kind `Overflow` beyond 2⁵³ − 1.

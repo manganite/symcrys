@@ -1410,9 +1410,12 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
       that is to be an object of the package is one (`instanceof`), and throws each refusal of the
       native module as the error of the language. Each function of the native module serves one
       function of the layer and names it in its errors, but for `checked_integer`, which serves
-      every function of the layer that reads an integer of a caller in an array or a JSON form:
-      its errors name it `Input.integer`, which the function of the layer that calls it replaces
-      by its own name. An integer in the data of an error beyond
+      every function of the layer that reads an integer of a caller in an array or a JSON form,
+      and `checked_byte`, which serves every reader of a JSON form of a field that the crate holds
+      as an unsigned integer of 8 bits (the n of a symmetry element, the orders of the rotations
+      of `DirectionElements`), from 0 to 255 in the one text of the native module for such a
+      field: their errors name them `Input.integer`, which the function of the layer that calls
+      them replaces by its own name. An integer in the data of an error beyond
       ±(2⁵³ − 1) makes the error an `Overflow` of the operation (rule N), and a count or index
       that is negative, or beyond the counts of the crate, is a `RangeError`.
     - **Plain data.** The refusals, the results that are irregular objects told apart by `kind`
@@ -1449,9 +1452,13 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
     compares them field by field, each as its own type compares (a number, a string, a boolean or
     a key by `===`, a value of the package by its `equals`, which asks the crate): the crate's
     equality of the fields, derived in the crate; a value of another class or dimension is never
-    equal. Its `fromJSON` checks the shape and the types of the fields, refuses with a
-    `RangeError` what the crate never gives (a zero direction, an order of a rotation that no
-    rotation has, parts of different dimensions or counts, a setting of another group than the
+    equal. Its `fromJSON` checks the shape and the types of the fields (an n or an order of a
+    rotation an integer from 0 to 255, the crate's `u8`), never values of the domain such as the
+    orders of rotations, which would be a table of the domain in the binding, and refuses with
+    a `RangeError` what the crate never gives (a zero direction, indices that the crate gives
+    ascending, each once, in another order (the operations of a site symmetry, of an entry of an
+    orbit and of a Wyckoff position, the vertices of a facet), parts of different dimensions or
+    counts, a setting of another group than the
     key, a correspondence that is no list of operations of the group), and makes the value of
     them, a field that is a value of the package read by its own `fromJSON`, whose errors name
     the outer reader (GUIDE.md §5, "Errors"); a field whose class

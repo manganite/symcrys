@@ -9,7 +9,7 @@
 // gives (decision 23); every answer is the crate's.
 
 import * as native from '../pkg/symcrys_wasm.js';
-import { instance, options } from './arguments.js';
+import { options } from './arguments.js';
 import type { LatticeSystem, PlaneBravaisLattice, PlaneLatticeSystem, UniqueAxis } from './cells.js';
 import { call } from './errors.js';
 import { Flat } from './flat.js';
@@ -24,7 +24,7 @@ import type {
   PlaneCrystalSystem,
   TensorProperty,
 } from './vocabulary.js';
-import { GIVEN, describe } from './values.js';
+import { GIVEN, describe, instance } from './values.js';
 
 /**
  * The symbol of a crystal class, as the crate writes it: `'1'`, `'-1'`, … `'m-3m'`, the short
@@ -2932,17 +2932,6 @@ export const GROUPS_OF: ReadonlyMap<readonly Family[], string> = new Map([
 export const DIMENSIONS: Readonly<Record<Family, number>> = Object.freeze(
   Object.fromEntries(ALL_FAMILIES.map((f) => [f, FAMILIES[f].dimension])) as Record<Family, number>,
 );
-
-/** The family of the point groups of the dimension of the groups of `family`: of a group with
- * translations, that of its point group. */
-export function pointFamilyOf(family: Family): Family {
-  const found = PLAIN_POINT_FAMILIES.find((f) => DIMENSIONS[f] === DIMENSIONS[family]);
-  if (found === undefined) {
-    // Every dimension of a family has its point groups (crates/MAPPING.md, the families bound).
-    throw new RangeError(`symcrys: the family ${family} has no point groups of its dimension`);
-  }
-  return found;
-}
 
 /** The key of the family of an ordinal the crate gives. */
 export function keyOf(family: Family, position: number): CatalogueKey {

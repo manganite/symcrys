@@ -361,3 +361,14 @@ test("Voigt's notation is that of print", () => {
   throwsError(() => new Tensor(symmetric, [1, 2, 2, 3]).toVoigt(['Two']), RangeError, 'Tensor.toVoigt');
   throwsError(() => strain.toVoigt('Two'), TypeError, 'Tensor.toVoigt');
 });
+
+test('the specification of a magnetic one is read by its own reader, named as the outer', () => {
+  assert.throws(
+    () => MagneticTensorSpec.fromJSON({ spec: 3, timeParity: 'Odd' }),
+    new TypeError('MagneticTensorSpec.fromJSON: the JSON form of TensorSpec is an object { rank, kind, intrinsic }, not number'),
+  );
+  assert.throws(
+    () => MagneticTensorSpec.fromJSON({ spec: { rank: 'One', kind: 'Polar', intrinsic: 'Antisymmetric' }, timeParity: 'Odd' }),
+    (e) => e instanceof SymcrysError && e.kind === 'InvalidInput' && e.data.operation === 'MagneticTensorSpec.fromJSON',
+  );
+});

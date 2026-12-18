@@ -8,18 +8,18 @@
 //! reads them again. Every answer is the crate's.
 
 use symcrys::{
-    AffineGroupKey, AffineIdentified, CrystalForm, Dimension, DirectionElements, FormTypes, Hkl,
-    Identified, Magnetic, NonMagnetic, OperationDescription, OperationKind, OrbitEntry,
-    PointGroupKey, Rational, Sense, Site, SiteSymmetry, SymOp, SymmetryPosition, Uvw, Vector,
+    AffineGroupKey, AffineIdentified, CoordinateChange, CrystalForm, Dimension, DirectionElements,
+    FormTypes, Hkl, Identified, Magnetic, NonMagnetic, OperationDescription, OperationKind,
+    OrbitEntry, PointGroupKey, Rational, Sense, Site, SiteSymmetry, SymOp, SymmetryPosition, Uvw,
+    Vector,
 };
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
 
-use crate::arrays::{array, dimension, dimensions_reading, integers, integers_result};
-use crate::boundary::{
-    Refusal, count_given, count_result, index_of, number, remedy_of_argument, text,
+use crate::arrays::{
+    array, dimension, dimension_given, dimensions_reading, integers, integers_result,
 };
-use crate::change::ChangeParts;
+use crate::boundary::{Refusal, byte_of, count_given, count_result, remedy_of_argument, text};
 use crate::flat::{Encode, Flat, Input, encode_fields};
 use crate::indices::SymbolicParts;
 use crate::names::{Member, Named, member_named, named};
@@ -98,12 +98,7 @@ impl GivenDescription {
     pub(crate) fn read_from(r: &mut Input) -> Result<Self, Refusal> {
         let operation = r.operation();
         let kind = member_named(&r.text(), "the kind", operation)?;
-        let n = r.integer();
-        let n = u8::try_from(n).map_err(|_| {
-            Refusal::Range(format!(
-                "{operation}: n must be an integer from 0 to 255, not {n}"
-            ))
-        })?;
+        let n = byte_of(r.integer(), "n", operation)?;
         Ok(Self {
             kind,
             n,
@@ -139,18 +134,6 @@ impl GivenDescription {
     }
 }
 
-/// The dimension 1, 2 or 3 that an instance or a caller passes to `operation`.
-pub(crate) fn dimension_of(value: &JsValue, operation: &'static str) -> Result<usize, Refusal> {
-    crate::arrays::dimension_given(
-        index_of(
-            number(value, "the dimension", operation)?,
-            "the dimension",
-            operation,
-        )?,
-        operation,
-    )
-}
-
 /// `OperationDescription.parse(text, dimension)`.
 fn description_read<const N: usize>(
     text: &str,
@@ -174,7 +157,7 @@ pub fn operation_description_parse(
 ) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "OperationDescription.parse";
     let input = text(input, "the text", OPERATION)?;
-    let n = dimension_of(n, OPERATION)?;
+    let n = dimension_given(n, OPERATION)?;
     Ok(crate::arrays::by_dimension!(
         n,
         "the dimension",
@@ -215,7 +198,7 @@ pub fn operation_description_from_json(
 ) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "OperationDescription.fromJSON";
     let given = GivenDescription::read(json, OPERATION)?;
-    let n = dimension_of(n, OPERATION)?;
+    let n = dimension_given(n, OPERATION)?;
     Ok(crate::arrays::by_dimension!(
         n,
         "the dimension",
@@ -244,7 +227,7 @@ pub fn operation_description_to_string(
 ) -> Result<String, JsValue> {
     const OPERATION: &str = "OperationDescription.toString";
     let given = GivenDescription::read(description, OPERATION)?;
-    let n = dimension_of(n, OPERATION)?;
+    let n = dimension_given(n, OPERATION)?;
     Ok(crate::arrays::by_dimension!(
         n,
         "the dimension",
@@ -278,8 +261,8 @@ pub fn operation_description_equals(
     const OPERATION: &str = "OperationDescription.equals";
     let a = GivenDescription::read(a, OPERATION)?;
     let b = GivenDescription::read(b, OPERATION)?;
-    let n = dimension_of(a_dimension, OPERATION)?;
-    if dimension_of(b_dimension, OPERATION)? != n {
+    let n = dimension_given(a_dimension, OPERATION)?;
+    if dimension_given(b_dimension, OPERATION)? != n {
         return Ok(false);
     }
     Ok(crate::arrays::by_dimension!(
@@ -545,15 +528,15 @@ pub fn setting_orbit(
 }
 
 /// [`Identified`] as the fields of a flat result, in their order.
-pub(crate) struct IdentifiedParts {
+pub(crate) struct IdentifiedParts<const N: usize> {
     family: &'static str,
     key: f64,
     setting: Option<f64>,
-    change: ChangeParts,
+    change: CoordinateChange<N>,
     correspondence: Vec<f64>,
 }
 
-encode_fields!(IdentifiedParts {
+encode_fields!(IdentifiedParts<const N> {
     family,
     key,
     setting,
@@ -561,9 +544,9 @@ encode_fields!(IdentifiedParts {
     correspondence
 });
 
-impl IdentifiedParts {
+impl<const N: usize> IdentifiedParts<N> {
     /// The parts of `identified`, a result of `operation`.
-    pub(crate) fn of<K: PointGroupKey + Family + std::fmt::Display, const N: usize>(
+    pub(crate) fn of<K: PointGroupKey + Family + std::fmt::Display>(
         identified: &Identified<K, N>,
         operation: &'static str,
     ) -> Result<Self, Refusal> {
@@ -574,14 +557,14 @@ impl IdentifiedParts {
                 .setting()
                 .map(|s| count_result(s.index(), operation))
                 .transpose()?,
-            change: ChangeParts::of(identified.change(), operation)?,
+            change: *identified.change(),
             correspondence: indices_result(identified.correspondence(), operation)?,
         })
     }
 
     /// The parts of a group with translations identified, a result of `operation`: the same
     /// fields as those of a point group.
-    pub(crate) fn of_affine<K: AffineGroupKey + Family + std::fmt::Display, const N: usize>(
+    pub(crate) fn of_affine<K: AffineGroupKey + Family + std::fmt::Display>(
         identified: &AffineIdentified<K, N>,
         operation: &'static str,
     ) -> Result<Self, Refusal> {
@@ -592,13 +575,13 @@ impl IdentifiedParts {
                 .setting()
                 .map(|s| count_result(s.index(), operation))
                 .transpose()?,
-            change: ChangeParts::of(identified.change(), operation)?,
+            change: *identified.change(),
             correspondence: indices_result(identified.correspondence(), operation)?,
         })
     }
 }
 
-/// The site symmetry that an instance passes, as the layer wrote it (`writeSite` of
+/// The site symmetry that an instance passes, as the layer wrote it (`SiteSymmetry.pointGroup` of
 /// `ts/sites.ts`): its site, of the kind given, and the rest of its fields.
 struct SiteFields {
     site: Coefficients,
@@ -745,7 +728,7 @@ macro_rules! point_group_of {
             (Fixed::Float(v), _) => identified!(v),
         }
         .map_err(Refusal::of($op))?;
-        IdentifiedParts::of(&identified, $op)?
+        Flat::of(&IdentifiedParts::of(&identified, $op)?, $op)?
     }};
 }
 
@@ -784,7 +767,7 @@ pub fn site_symmetry_point_group(
             .into());
         }
     };
-    Ok(Flat::of(&parts, OPERATION)?)
+    Ok(parts)
 }
 
 /// The kinds of crystal form of the dimension `N`, by the names of their variants.

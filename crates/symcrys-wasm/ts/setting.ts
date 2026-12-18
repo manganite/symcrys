@@ -34,12 +34,11 @@ import {
   familyOf,
   familyOfType,
   keyOf,
-  pointFamilyOf,
   positionOf,
 } from './keys.js';
 import { operationsOf } from './operations.js';
 import type { AffineOp, PointOp, SymOp } from './operations.js';
-import { exactness, instance, jsonIntegers as jsonIntegerList, jsonObject, options as optionsOf } from './arguments.js';
+import { jsonIntegers as jsonIntegerList, options as optionsOf } from './arguments.js';
 import { affineDescriptionsOf, descriptionsOf, positionsOf } from './descriptions.js';
 import type {
   AffineOperationDescription,
@@ -61,7 +60,7 @@ import {
 } from './positions.js';
 import type { MagneticWyckoffPosition, WyckoffDistance, WyckoffPosition } from './positions.js';
 import type { Rational } from './rational.js';
-import { identifiedOf, orbitOf, sameNumbers, siteSymmetryOf } from './sites.js';
+import { identifiedOf, orbitOf, siteSymmetryOf } from './sites.js';
 import { cartesianGroupOf, cartesianOperationsOf } from './cartesian.js';
 import type { CartesianGroup, CartesianOp } from './cartesian.js';
 import { pointGroupMapOf } from './groups.js';
@@ -69,8 +68,8 @@ import type { PointGroupMap } from './groups.js';
 import type { Identified, OrbitEntry, Point, Site, SiteSymmetry } from './sites.js';
 import { specArgument, tensorFormOf } from './tensors.js';
 import type { MagneticTensorSpec, TensorForm, TensorSpec } from './tensors.js';
-import { GIVEN, describe, given } from './values.js';
-import { vectorInput } from './vectors.js';
+import { GIVEN, describe, given, instance, jsonObject, sameNumbers } from './values.js';
+import { pointInput, vectorInput } from './vectors.js';
 import type {
   CrystalFormType,
   LatticeAxes,
@@ -83,13 +82,17 @@ export function settingOf<K extends Exclude<CatalogueKey, BlackWhitePointGroup>>
   return given(Setting, key, index) as Setting<K>;
 }
 
-/** The setting of a result of the crate, the ordinal of its key and its index, of the family
- * named. */
-function settingOfData<K extends Exclude<CatalogueKey, BlackWhitePointGroup>>(family: Family, data: Float64Array): Setting<K> {
-  return Flat.read(data, (r) => {
-    const key = keyOf(family, r.number()) as K;
-    return settingOf(key, r.number());
-  });
+/** The setting that the crate wrote next: the family of its key, the ordinal of the key and the
+ * index. */
+function readSetting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>>(r: Flat): Setting<K> {
+  const family = r.text() as Family;
+  const key = keyOf(family, r.number()) as K;
+  return settingOf(key, r.number());
+}
+
+/** The setting of a result of the crate. */
+function settingOfData<K extends Exclude<CatalogueKey, BlackWhitePointGroup>>(data: Float64Array): Setting<K> {
+  return Flat.read(data, (r) => readSetting<K>(r));
 }
 
 /**
@@ -152,7 +155,7 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
    */
   static parse<K extends Exclude<CatalogueKey, BlackWhitePointGroup>>(type: { readonly prototype: K }, text: string): Setting<K> {
     const family = familyOfType(type, 'the class of keys', 'Setting.parse');
-    return settingOfData(family, call(() => native.setting_parse(family, text)));
+    return settingOfData(call(() => native.setting_parse(family, text)));
   }
 
   /**
@@ -170,7 +173,7 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
    */
   static fromJSON<K extends Exclude<CatalogueKey, BlackWhitePointGroup>>(type: { readonly prototype: K }, json: unknown): Setting<K> {
     const family = familyOfType(type, 'the class of keys', 'Setting.fromJSON');
-    return settingOfData(family, call(() => native.setting_from_json(family, json)));
+    return settingOfData(call(() => native.setting_from_json(family, json)));
   }
 
   /**
@@ -676,7 +679,7 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
         ),
       ) as SiteSymmetry<Site, PointOp<boolean | undefined> | AffineOp>;
     }
-    const [kind, point] = pointOf(x, operation);
+    const [kind, point] = pointInput(x, operation);
     const { tolerance } = optionsOf(options, operation, ['tolerance']);
     return siteSymmetryOf(
       kind,
@@ -746,7 +749,7 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
         ),
       );
     }
-    const [kind, point] = pointOf(x, operation);
+    const [kind, point] = pointInput(x, operation);
     const { tolerance } = optionsOf(options, operation, ['tolerance']);
     return orbitOf(
       kind,
@@ -812,7 +815,7 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
     options?: { readonly tolerance?: number | undefined },
   ): WyckoffPosition | MagneticWyckoffPosition {
     const operation = 'Setting.wyckoffPosition';
-    const [kind, point] = pointOf(x, operation);
+    const [kind, point] = pointInput(x, operation);
     const { tolerance } = optionsOf(options, operation, ['tolerance']);
     return (this.#isMagnetic() ? magneticWyckoffPositionOf : wyckoffPositionOf)(
       call(() =>
@@ -901,7 +904,7 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
   ): WyckoffDistance<readonly Rational[] | readonly number[]>[] {
     const operation = 'Setting.wyckoffDistances';
     this.#of(PLAIN_FAMILIES, operation);
-    const [kind, point] = pointOf(x, operation);
+    const [kind, point] = pointInput(x, operation);
     const { basis, tolerance } = optionsOf(options, operation, ['basis', 'tolerance']);
     if (basis !== undefined && !(basis instanceof Lattice)) {
       throw new TypeError(`${operation}: the basis must be an instance of Lattice, not ${describe(basis)}`);
@@ -1029,7 +1032,6 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
   pointGroup(this: Setting<AffineGroupKey>): Setting<PlanePointGroup> | Setting<LinePointGroup> {
     this.#of(AFFINE_FAMILIES, 'Setting.pointGroup');
     return settingOfData<PlanePointGroup | LinePointGroup>(
-      pointFamilyOf(this.#family()),
       call(() => native.setting_point_group(this.#family(), this.#ordinal(), this.#index)),
     ) as Setting<PlanePointGroup> | Setting<LinePointGroup>;
   }
@@ -1242,25 +1244,13 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
 
 }
 
-/** The kind of a point that a caller passes to `operation`, exact where its coordinates are
- * `Rational`s, in floating point where they are numbers (decision 8), and the point as the native
- * module reads it: a `TypeError` for a value that is no array, or a mix. */
-function pointOf(x: unknown, operation: string): ['exact' | 'float', Float64Array] {
-  if (!Array.isArray(x)) {
-    throw new TypeError(
-      `${operation}: the point must be an array of numbers or Rationals, not ${describe(x)}`,
-    );
-  }
-  const kind = exactness(x, 'the point', operation);
-  return [kind, vectorInput(kind, x, 'the point', operation)];
-}
 
-/** The map onto a family group of a result of the crate: the family of the group, the ordinal of
- * its key and the index of its setting, and the correspondence. */
+
+/** The map onto a family group of a result of the crate: the setting of the group, with its
+ * family, and the correspondence. */
 function familyGroupMapOf(data: Float64Array): FamilyGroupMap<Exclude<CatalogueKey, BlackWhitePointGroup>> {
   return Flat.read(data, (r) => {
-    const family = r.text() as Family;
-    const setting = settingOf(keyOf(family, r.number()) as Exclude<CatalogueKey, BlackWhitePointGroup>, r.number());
+    const setting = readSetting(r);
     return given(FamilyGroupMap, setting, r.numbers()) as FamilyGroupMap<Exclude<CatalogueKey, BlackWhitePointGroup>>;
   });
 }

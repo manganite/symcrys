@@ -14,7 +14,7 @@ use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
 
 use crate::arrays::{array, dimension, dimension_given, integers, integers_result, square, vector};
-use crate::boundary::{Refusal, flag, index_of, number, remedy, text};
+use crate::boundary::{Refusal, flag, remedy, text};
 use crate::change::change_given;
 use crate::flat::{Encode, Flat, Input};
 use crate::vectors::{Coefficients, Fixed, Image};
@@ -272,14 +272,7 @@ pub fn sym_op_identity(
     #[wasm_bindgen(unchecked_param_type = "boolean | undefined")] magnetic: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "SymOp.identity";
-    let n = dimension_given(
-        index_of(
-            number(n, "the dimension", OPERATION)?,
-            "the dimension",
-            OPERATION,
-        )?,
-        OPERATION,
-    )?;
+    let n = dimension_given(n, OPERATION)?;
     let affine = flag(affine, "the option affine", OPERATION)?.unwrap_or(false);
     let magnetic = flag(magnetic, "the option magnetic", OPERATION)?.unwrap_or(false);
     Ok(by_kind!(n, (magnetic, affine), identity(OPERATION))?)

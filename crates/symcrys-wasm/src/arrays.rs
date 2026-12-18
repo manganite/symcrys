@@ -8,7 +8,7 @@ use serde::Deserialize;
 use symcrys::{Matrix, Rational, Vector};
 use wasm_bindgen::JsValue;
 
-use crate::boundary::{Refusal, integer_result, parts, serde_reason, type_of};
+use crate::boundary::{Refusal, integer, integer_result, parts, serde_reason, type_of};
 use crate::conversion::Parts;
 use crate::flat::Input;
 
@@ -100,14 +100,16 @@ pub(crate) fn dimension(n: usize, name: &str, operation: &str) -> Result<usize, 
     }
 }
 
-/// The dimension a caller passes as a number to `operation`: 1, 2 or 3, else a `RangeError`.
-pub(crate) fn dimension_given(n: usize, operation: &str) -> Result<usize, Refusal> {
-    if (1..=3).contains(&n) {
-        Ok(n)
-    } else {
-        Err(Refusal::Range(format!(
+/// The dimension that a caller, or an instance, passes as a number to `operation`: an integer as
+/// [`integer`] reads it, and a `RangeError` for any but 1, 2 and 3, negative ones included, in
+/// one text.
+pub(crate) fn dimension_given(value: &JsValue, operation: &'static str) -> Result<usize, Refusal> {
+    let n = integer(value, "the dimension", operation)?;
+    match usize::try_from(n) {
+        Ok(d @ 1..=3) => Ok(d),
+        _ => Err(Refusal::Range(format!(
             "{operation}: the dimension is {n}, and {DIMENSIONS}: pass 1, 2 or 3"
-        )))
+        ))),
     }
 }
 

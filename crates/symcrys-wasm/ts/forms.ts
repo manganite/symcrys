@@ -2,12 +2,12 @@
 // `CrystalForm`, a result that holds the data the crate gave, compared field by field, each field
 // as its own type compares (decision 22).
 
-import { instance, jsonInteger, jsonLetter, jsonObject } from './arguments.js';
+import { jsonInteger, jsonLetter } from './arguments.js';
 import { within } from './errors.js';
 import { Flat } from './flat.js';
 import { SymbolicIndices, readSymbolic } from './indices.js';
 import * as members from './members.js';
-import { GIVEN, describe, given } from './values.js';
+import { GIVEN, describe, given, instance, jsonObject } from './values.js';
 import type { CrystalFormType, LineCrystalFormType, PlaneCrystalFormType } from './vocabulary.js';
 
 /** The kinds of crystal form of each dimension, by the names of their variants. */
@@ -96,7 +96,7 @@ export class CrystalForm<F> {
    * of `SymbolicIndices`, whose dimension tells the type of the kind.
    *
    * @throws TypeError where `json` is no object of the fields of their types, or the kind is none
-   * of the dimension of the indices; a `RangeError` for a letter of more than one character or a
+   * of the dimension of the indices; a `RangeError` for a letter that is not one character or a
    * multiplicity below 1; a {@link SymcrysError} of the kind `Overflow` for a multiplicity beyond
    * 2⁵³ − 1; the errors of {@link SymbolicIndices.fromJSON}.
    * @example

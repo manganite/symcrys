@@ -161,11 +161,15 @@ test('a crystal form is unequal to one that differs in one field', () => {
 });
 
 test('the readers refuse forms of different dimensions and values the crate never gives', () => {
-  // A rotation of an order no rotation has, a zero direction.
+  // An order beyond the crate's type, a zero direction; an order of the type is read, as no value
+  // of the domain is checked.
   const e = form(cubic.symmetryDirections()[0].directions[0]);
-  refused(() => DirectionElements.fromJSON({ ...e, rotation: 5 }), RangeError, 'DirectionElements.fromJSON');
-  refused(() => DirectionElements.fromJSON({ ...e, rotation: 256 }), RangeError, 'DirectionElements.fromJSON');
-  refused(() => DirectionElements.fromJSON({ ...e, rotoinversion: 2 }), RangeError, 'DirectionElements.fromJSON');
+  assert.throws(
+    () => DirectionElements.fromJSON({ ...e, rotation: 256 }),
+    new RangeError('DirectionElements.fromJSON: rotation must be an integer from 0 to 255, not 256'),
+  );
+  refused(() => DirectionElements.fromJSON({ ...e, rotoinversion: -1 }), RangeError, 'DirectionElements.fromJSON');
+  assert.equal(DirectionElements.fromJSON({ ...e, rotation: 5 }).rotation(), 5);
   refused(() => DirectionElements.fromJSON({ ...e, direction: { indices: [0, 0, 0] } }), RangeError, 'DirectionElements.fromJSON');
   // A position of directions of two dimensions.
   const p = form(cubic.symmetryDirections()[0]);
@@ -252,7 +256,7 @@ test('an integer of a JSON form beyond ±(2⁵³ − 1) is an overflow, a negati
   refused(() => SiteSymmetry.fromJSON({ ...site, multiplicity: 1.5 }), TypeError, 'SiteSymmetry.fromJSON');
   assert.throws(() => CrystalForm.fromJSON({ ...crystal, letter: 'ab' }), {
     name: 'RangeError',
-    message: "CrystalForm.fromJSON: letter is 'ab', of 2 characters: it is one",
+    message: "CrystalForm.fromJSON: letter must be one character, not 'ab' of 2",
   });
 });
 
@@ -280,12 +284,12 @@ test('a hole in a list of a JSON form is refused as undefined, naming the reader
     [() => SiteSymmetry.fromJSON(withHole(p2mg.siteSymmetry(point), ['group'])), 'SiteSymmetry.fromJSON: the JSON form of SymOp is an object { linear, translation?, timeReversal? }, not undefined'],
     [() => SiteSymmetry.fromJSON(withHole(p2mg.siteSymmetry(point), ['operations'])), 'SiteSymmetry.fromJSON: entry 0 of operations must be a number, not undefined'],
     [() => SiteSymmetry.fromJSON(withHole(p2mg.siteSymmetry(point), ['translations'])), 'SiteSymmetry.fromJSON: translation 0 must be an array of integers, not undefined'],
-    [() => SiteSymmetry.fromJSON(withHole(p2mg.siteSymmetry(point), ['site'])), 'SiteSymmetry.fromJSON: the coordinates of the site are all numbers or all JSON forms of Rationals'],
+    [() => SiteSymmetry.fromJSON(withHole(p2mg.siteSymmetry(point), ['site'])), 'SiteSymmetry.fromJSON: the coordinates of the site must be all numbers or all JSON forms of Rationals'],
     [() => OrbitEntry.fromJSON(withHole(p2mg.orbit(point)[0], ['operations'])), 'OrbitEntry.fromJSON: entry 0 of operations must be a number, not undefined'],
-    [() => OrbitEntry.fromJSON(withHole(p2mg.orbit(point)[0], ['image'])), 'OrbitEntry.fromJSON: the coordinates of the image are all numbers or all JSON forms of Rationals'],
+    [() => OrbitEntry.fromJSON(withHole(p2mg.orbit(point)[0], ['image'])), 'OrbitEntry.fromJSON: the coordinates of the image must be all numbers or all JSON forms of Rationals'],
     [() => WyckoffPosition.fromJSON(withHole(p2mg.wyckoffPositions()[2], ['coordinates'])), 'WyckoffPosition.fromJSON: the JSON form of Coordinates is an object { linear, constant }, not undefined'],
     [() => WyckoffPosition.fromJSON(withHole(p2mg.wyckoffPositions()[2], ['siteSymmetryOperations'])), 'WyckoffPosition.fromJSON: entry 0 of siteSymmetryOperations must be a number, not undefined'],
-    [() => WyckoffDistance.fromJSON({ ...form(p2mg.wyckoffDistances([0.26, 0.3])[0]), point: [, 0.3] }), 'WyckoffDistance.fromJSON: the JSON form of Rational is an object { numerator, denominator }, not undefined'],
+    [() => WyckoffDistance.fromJSON({ ...form(p2mg.wyckoffDistances([0.26, 0.3])[0]), point: [, 0.3] }), 'WyckoffDistance.fromJSON: the coordinates of point must be all numbers or all JSON forms of Rationals'],
     [() => SymmetryElement.fromJSON(withHole(p2mg.symmetryElements()[0], ['location', 'constant'])), 'SymmetryElement.fromJSON: entry 0 of constant must be a Rational, an object of a numerator and a denominator, not undefined'],
     [() => AsymmetricUnit.fromJSON(withHole(p2mg.asymmetricUnit(), ['inequalities'])), 'AsymmetricUnit.fromJSON: the JSON form of Inequality is an object { coefficients, bound }, not undefined'],
     [() => AsymmetricUnit.fromJSON(withHole(p2mg.asymmetricUnit(), ['vertices'])), 'AsymmetricUnit.fromJSON: a vertex must be an array, not undefined'],
@@ -318,4 +322,118 @@ test('null for an optional field of a JSON form is refused, as the constructors 
   site.group[0].timeReversal = null;
   cases.push([() => SiteSymmetry.fromJSON(site), 'SiteSymmetry.fromJSON: the time reversal of the JSON form must be a boolean, not null']);
   for (const [f, message] of cases) assert.throws(f, (e) => e instanceof TypeError && e.message === message, message);
+});
+
+test('the readers check the range of the type of n, no value of the domain, and indices ascending', () => {
+  const p4mm = PlaneGroup.of('p4mm').defaultSetting();
+  const element = form(p4mm.symmetryElements().find((e) => e.kind === 'Rotation' && e.n === 4));
+  assert.ok(SymmetryElement.fromJSON(element).equals(SymmetryElement.fromJSON(element)));
+  assert.equal(SymmetryElement.fromJSON({ ...element, n: 5 }).n, 5);
+  assert.throws(
+    () => SymmetryElement.fromJSON({ ...element, n: 256 }),
+    new RangeError('SymmetryElement.fromJSON: n must be an integer from 0 to 255, not 256'),
+  );
+  assert.throws(
+    () => SymmetryElement.fromJSON({ ...element, n: -1 }),
+    new RangeError('SymmetryElement.fromJSON: n must be an integer from 0 to 255, not -1'),
+  );
+  // The one check of an integer of 8 bits, in the native module: its type and its overflow too;
+  // the native module reads the n of an element that it checked as the layer wrote it.
+  assert.throws(() => SymmetryElement.fromJSON({ ...element, n: 0.5 }), new TypeError('SymmetryElement.fromJSON: n must be an integer, not 0.5'));
+  refused(() => SymmetryElement.fromJSON({ ...element, n: 2 ** 60 }), SymcrysError, 'SymmetryElement.fromJSON', 'Overflow');
+  assert.equal(SymmetryElement.fromJSON({ ...element, n: 255 }).dimension(), 0);
+  assert.equal(SymmetryElement.fromJSON(element).dimension(), 0);
+  // The crate gives the indices of the operations of a site symmetry and of an entry of an orbit,
+  // and the vertices of a facet, ascending.
+  const site = form(CrystalClass.of('mm2').defaultSetting().siteSymmetry(new Uvw(0, 0, 1)));
+  const reversed = { ...site, operations: [...site.operations].reverse(), group: [...site.group].reverse() };
+  assert.throws(
+    () => SiteSymmetry.fromJSON(reversed),
+    new RangeError('SiteSymmetry.fromJSON: operations must be ascending, each index once'),
+  );
+  const entry = form(CrystalClass.of('mm2').defaultSetting().orbit(new Uvw(1, 0, 0))[0]);
+  assert.deepEqual(entry.operations, [0, 2]);
+  assert.throws(
+    () => OrbitEntry.fromJSON({ ...entry, operations: [2, 0] }),
+    new RangeError('OrbitEntry.fromJSON: operations must be ascending, each index once'),
+  );
+  const unit = form(PlaneGroup.of('p2mm').defaultSetting().asymmetricUnit());
+  const facets = unit.facets.map((f, i) => (i === 0 ? { ...f, vertices: [...f.vertices].reverse() } : f));
+  assert.throws(
+    () => AsymmetricUnit.fromJSON({ ...unit, facets }),
+    new RangeError('AsymmetricUnit.fromJSON: the vertices of a facet must be ascending, each index once'),
+  );
+});
+
+test('a field that its kind has or has not is refused as the fault is', () => {
+  const rotation = form(PlaneGroup.of('p2mm').defaultSetting().describeOperations()[1]);
+  assert.equal(rotation.kind, 'Rotation');
+  assert.throws(
+    () => AffineOperationDescription.fromJSON({ ...rotation, location: undefined }),
+    new RangeError('AffineOperationDescription.fromJSON: location is missing: an operation of the kind Rotation has one'),
+  );
+  const zero = { numerator: 0, denominator: 1 };
+  assert.throws(
+    () => AffineOperationDescription.fromJSON({ ...rotation, translation: [zero, zero] }),
+    new RangeError('AffineOperationDescription.fromJSON: translation is given, but an operation of the kind Rotation has none'),
+  );
+});
+
+test('the integers, indices and letters of a JSON form are refused in the voice of the language', () => {
+  const position = form(PlaneGroup.of('p2mm').defaultSetting().wyckoffPositions()[0]);
+  assert.throws(
+    () => WyckoffPosition.fromJSON({ ...position, multiplicity: 0 }),
+    new RangeError('WyckoffPosition.fromJSON: multiplicity must be 1 or more, not 0'),
+  );
+  assert.throws(
+    () => WyckoffPosition.fromJSON({ ...position, letter: 'ab' }),
+    new RangeError("WyckoffPosition.fromJSON: letter must be one character, not 'ab' of 2"),
+  );
+  assert.throws(
+    () => WyckoffPosition.fromJSON({ ...position, letter: '' }),
+    new RangeError("WyckoffPosition.fromJSON: letter must be one character, not '' of 0"),
+  );
+  const unit = form(PlaneGroup.of('p2mm').defaultSetting().asymmetricUnit());
+  assert.throws(
+    () => AsymmetricUnit.fromJSON({ ...unit, facets: [{ inequality: 99, vertices: [0] }] }),
+    new RangeError('AsymmetricUnit.fromJSON: the inequality of a facet must be below 4, the number of the entries it indexes, not 99'),
+  );
+});
+
+test('a point of a JSON form is read by one reader, in every reader of a point', () => {
+  const p2mg = PlaneGroup.of('p2mg').defaultSetting();
+  const site = form(p2mg.siteSymmetry([0.25, 0.3]));
+  const distance = form(p2mg.wyckoffDistances([0.26, 0.3])[0]);
+  const half = { numerator: 1, denominator: 2 };
+  for (const [reader, name, json] of [
+    [(p) => SiteSymmetry.fromJSON({ ...site, site: p }), 'the site', site],
+    [(p) => WyckoffDistance.fromJSON({ ...distance, point: p }), 'point', distance],
+  ]) {
+    const operation = json === site ? 'SiteSymmetry.fromJSON' : 'WyckoffDistance.fromJSON';
+    assert.throws(() => reader(0.5), new TypeError(`${operation}: ${name} must be an array of coordinates, numbers or JSON forms of Rationals, not number`));
+    assert.throws(() => reader([0.5, half]), new TypeError(`${operation}: the coordinates of ${name} must be all numbers or all JSON forms of Rationals`));
+    assert.throws(() => reader([0.5, Infinity]), new RangeError(`${operation}: a coordinate of ${name} is not finite`));
+    assert.throws(() => reader([0, 0, 0, 0]), new RangeError(`${operation}: ${name} has 4 coordinates, and a point has 1, 2 or 3`));
+  }
+});
+
+test('the rows of a JSON form are read by one reader', () => {
+  const identified = form(new CartesianGroup([new CartesianOp([[1, 0], [0, -1]])]).pointGroup());
+  assert.throws(
+    () => CartesianIdentified.fromJSON(PlanePointGroup, { ...identified, orientation: [[1, 0], [0, NaN]] }),
+    new RangeError('CartesianIdentified.fromJSON: an entry of orientation is not finite'),
+  );
+  assert.throws(
+    () => CartesianIdentified.fromJSON(PlanePointGroup, { ...identified, orientation: [[1, 0], 'x'] }),
+    new TypeError('CartesianIdentified.fromJSON: orientation must be an array of rows of numbers, not an array'),
+  );
+  const tensorForm = form(cubic.tensorForm(TensorProperty.spec('Pyroelectric')));
+  assert.throws(
+    () => TensorForm.fromJSON({ ...tensorForm, basis: [[Infinity, 0, 0]] }),
+    new RangeError('TensorForm.fromJSON: an entry of basis is not finite'),
+  );
+  assert.throws(
+    () => TensorForm.fromJSON({ ...tensorForm, basis: [[1, 0]] }),
+    new RangeError('TensorForm.fromJSON: each row of basis has 3 numbers, one per component'),
+  );
 });

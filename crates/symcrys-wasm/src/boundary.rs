@@ -316,6 +316,17 @@ fn integer_of(x: f64, name: &str, operation: &'static str) -> Result<i64, Refusa
     Ok(x as i64)
 }
 
+/// The integer `n`, the argument `name` of `operation`, as a value of a field that the crate holds
+/// as a `u8` (an n of a description or of a symmetry element, a number of a cell choice): a
+/// `RangeError` beyond 0 to 255, in one text for every such field.
+pub(crate) fn byte_of(n: i64, name: &str, operation: &str) -> Result<u8, Refusal> {
+    u8::try_from(n).map_err(|_| {
+        Refusal::Range(format!(
+            "{operation}: {name} must be an integer from 0 to 255, not {n}"
+        ))
+    })
+}
+
 /// A count or an index the caller passes as the argument `name` of `operation`: an integer as
 /// [`integer`] reads it, and a `RangeError` where it is negative or beyond the counts of the
 /// crate (`usize`).
@@ -414,4 +425,22 @@ pub fn checked_integer(
 ) -> Result<f64, JsValue> {
     let n = integer(value, name, CHECKER)?;
     Ok(integer_result(n, CHECKER)?)
+}
+
+/// An integer of a JSON form that the layer reads as a field that the crate holds as a `u8` (the
+/// n of a symmetry element, the orders of `DirectionElements`), as [`checked_integer`] and then
+/// [`byte_of`] read it: one function for every such field, whose errors name [`CHECKER`], which the
+/// layer renames.
+///
+/// # Errors
+///
+/// A `TypeError` for a value that is no integer; an overflow beyond ±(2⁵³ − 1); a `RangeError`
+/// beyond 0 to 255.
+#[wasm_bindgen]
+pub fn checked_byte(
+    #[wasm_bindgen(unchecked_param_type = "unknown")] value: &JsValue,
+    name: &str,
+) -> Result<f64, JsValue> {
+    let n = integer(value, name, CHECKER)?;
+    Ok(f64::from(byte_of(n, name, CHECKER)?))
 }

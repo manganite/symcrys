@@ -8,14 +8,13 @@
 
 import * as native from '../pkg/symcrys_wasm.js';
 import type { HeldOrthogonalMatrix, HeldTensor } from '../pkg/symcrys_wasm.js';
-import { entriesOf, instance, jsonInteger, jsonObject, options as optionsOf, rows } from './arguments.js';
+import { entriesOf, jsonInteger, jsonRows, options as optionsOf } from './arguments.js';
 import { heldMatrixOf } from './cartesian.js';
 import type { OrthogonalMatrix } from './cartesian.js';
 import { call, within } from './errors.js';
 import { Flat, Input } from './flat.js';
 import * as members from './members.js';
-import { sameNumbers } from './sites.js';
-import { GIVEN, describe, given } from './values.js';
+import { GIVEN, describe, given, instance, jsonObject, sameNumbers } from './values.js';
 
 /**
  * The behaviour of a tensor under an improper operation, by the name of its variant: a polar
@@ -642,8 +641,8 @@ export class MagneticTensorSpec {
    * Reads the JSON form that {@link MagneticTensorSpec.toJSON} writes, `{ spec, timeParity }`,
    * the specification as its JSON form, and makes it through the crate.
    *
-   * @throws TypeError where `json` is no object of the fields or a field no member of its type;
-   * the errors of {@link TensorSpec.fromJSON}.
+   * @throws TypeError where `json` is no object of the fields or the time parity no member of
+   * `TimeParity`; the errors of {@link TensorSpec.fromJSON} for the specification.
    * @example
    * ```ts
    * import { MagneticTensorProperty, MagneticTensorSpec } from 'symcrys';
@@ -656,10 +655,11 @@ export class MagneticTensorSpec {
     const operation = 'MagneticTensorSpec.fromJSON';
     return within(operation, () => {
       const fields = jsonObject(json, 'MagneticTensorSpec', '{ spec, timeParity }', operation);
-      const spec = jsonObject(fields['spec'], 'TensorSpec', '{ rank, kind, intrinsic }', operation);
+      // The specification by its own reader, whose errors name this one (`within`).
+      const spec = TensorSpec.fromJSON(fields['spec']);
       return magneticSpecOf(
         call(() =>
-          native.magnetic_tensor_spec_new(spec['rank'], spec['kind'], spec['intrinsic'], fields['timeParity'], true),
+          native.magnetic_tensor_spec_new(spec.rank(), spec.kind(), spec.intrinsic(), fields['timeParity'], true),
         ),
       );
     });
@@ -741,21 +741,14 @@ export function tensorFormOf(data: Float64Array): TensorForm {
   });
 }
 
-/** The rows `name` of a JSON form that `operation` reads: rows of finite numbers, each of
- * `length` entries; a `TypeError` for another type, a `RangeError` for another length or an
- * entry that is not finite. */
-function jsonRows(value: unknown, name: string, length: number, operation: string): readonly (readonly number[])[] {
-  if (
-    !Array.isArray(value) ||
-    !entriesOf(value).every((row) => Array.isArray(row) && entriesOf(row).every((x) => typeof x === 'number'))
-  ) {
-    throw new TypeError(`${operation}: ${name} must be an array of rows of numbers, not ${describe(value)}`);
+/** The rows `name` of finite numbers of a JSON form that `operation` reads (`jsonRows`), each
+ * of `length` entries, one per component: a `RangeError` for another length. */
+function componentRows(value: unknown, name: string, length: number, operation: string): readonly (readonly number[])[] {
+  const all = jsonRows(value, name, operation);
+  if (all.some((row) => row.length !== length)) {
+    throw new RangeError(`${operation}: each row of ${name} has ${length} numbers, one per component`);
   }
-  const all = value as readonly (readonly number[])[];
-  if (all.some((row) => row.length !== length || !row.every((x) => Number.isFinite(x)))) {
-    throw new RangeError(`${operation}: each row of ${name} has ${length} finite numbers, one per component`);
-  }
-  return rows(all);
+  return all;
 }
 
 /**
@@ -828,7 +821,7 @@ export class TensorForm {
       }
       const n = TensorRank.number(rank as TensorRank);
       const count = 3 ** n;
-      const basis = jsonRows(fields['basis'], 'basis', count, operation);
+      const basis = componentRows(fields['basis'], 'basis', count, operation);
       const listed = fields['parameters'];
       if (!Array.isArray(listed)) {
         throw new TypeError(`${operation}: parameters must be an array of lists of indices, not ${describe(listed)}`);
@@ -848,7 +841,7 @@ export class TensorForm {
       if (parameters.length !== basis.length) {
         throw new RangeError(`${operation}: the basis has one row per parameter`);
       }
-      const relations = jsonRows(fields['relations'], 'relations', count, operation);
+      const relations = componentRows(fields['relations'], 'relations', count, operation);
       if (relations.length !== count - parameters.length) {
         throw new RangeError(`${operation}: there is one relation per component that is no parameter`);
       }
@@ -1082,8 +1075,8 @@ export class Tensor {
    * pair, one factor per contracted pair (ITC Vol. D § 1.1.4.10, pp. 24–27). The tensor has the
    * index symmetry of the specification within the tolerance.
    *
-   * @throws TypeError where `spec` is no `TensorSpec`, an entry no number or a factor no
-   * `VoigtFactor`; a `RangeError` for an array of no shape of the notation; a
+   * @throws TypeError where `spec` is no `TensorSpec`, an entry no number, `factors` no array or
+   * a factor no `VoigtFactor`; a `RangeError` for an array of no shape of the notation; a
    * {@link SymcrysError} of the kind `InvalidInput` for a specification the notation does not
    * contract, another number of factors or another shape than the specification gives,
    * `NotFinite` for an entry that is not finite, `InvalidTolerance` for a tolerance that cannot
@@ -1160,7 +1153,7 @@ export class Tensor {
    * ```ts
    * import { OrthogonalMatrix, Tensor, TensorProperty } from 'symcrys';
    *
-   * // An axial vector along z changes sign under the mirror normal to z, as a polar one does not.
+   * // A polar vector along z changes sign under the mirror normal to z, as an axial one does not.
    * const mirror = new OrthogonalMatrix([[1, 0, 0], [0, 1, 0], [0, 0, -1]]);
    * new Tensor(TensorProperty.spec('Ferroaxial'), [0, 0, 1]).rotated(mirror).components(); // => [0, 0, 1]
    * new Tensor(TensorProperty.spec('Pyroelectric'), [0, 0, 1]).rotated(mirror).components(); // => [0, 0, -1]

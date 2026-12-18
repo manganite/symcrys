@@ -6,6 +6,7 @@
 import * as native from '../pkg/symcrys_wasm.js';
 import type { RationalParts, Refusal } from '../pkg/symcrys_wasm.js';
 import { rationalOf, type Rational } from './rational.js';
+import { frozen } from './values.js';
 
 /**
  * Why a list of operations is not a group; indices are 0-based positions in the list. Its
@@ -449,15 +450,6 @@ export const SymcrysError = SymcrysErrorClass as unknown as abstract new (
   ...args: never
 ) => SymcrysError;
 
-/** Freezes a plain object or array and everything in it; instances of the package are frozen. */
-function deepFreeze<T>(value: T): T {
-  if (typeof value === 'object' && value !== null && !Object.isFrozen(value)) {
-    for (const inner of Object.values(value)) deepFreeze(inner);
-    Object.freeze(value);
-  }
-  return value;
-}
-
 /** The error of a refusal of the native module; any other thrown value as it is. */
 function errorOf(thrown: unknown): unknown {
   if (typeof thrown !== 'object' || thrown === null || !('error' in thrown)) return thrown;
@@ -475,7 +467,7 @@ function errorOf(thrown: unknown): unknown {
         kind === 'NotInteger'
           ? { ...refusal.data, entry: rationalOf(refusal.data['entry'] as RationalParts) }
           : refusal.data;
-      const fields = deepFreeze(data) as SymcrysErrorData[SymcrysErrorKind];
+      const fields = frozen(data) as SymcrysErrorData[SymcrysErrorKind];
       return new SymcrysErrorClass(kind, fields, refusal.message);
     }
     default:

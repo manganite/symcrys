@@ -7,11 +7,11 @@
 import * as native from '../pkg/symcrys_wasm.js';
 import {
   entriesOf,
-  instance,
+  jsonAscending,
+  jsonByte,
   jsonIndex,
   jsonInteger,
   jsonIntegers,
-  jsonObject,
   numbers,
   rows,
 } from './arguments.js';
@@ -21,7 +21,7 @@ import { Flat, Input } from './flat.js';
 import { Uvw } from './indices.js';
 import * as members from './members.js';
 import { Rational } from './rational.js';
-import { GIVEN, describe, frozen, given } from './values.js';
+import { GIVEN, describe, frozen, given, instance, jsonObject, sameNumbers, sameRationals } from './values.js';
 
 /**
  * The kind of a symmetry element, named after its defining operation (ITA 2016 Table 1.2.3.1,
@@ -108,13 +108,6 @@ function elementInput(e: SymmetryElement, operation: string): Float64Array {
     w.option(e.inversionPoint, (w, t) => w.rationals(t, 'the inversion point'));
     w.boolean(e.hasTimeReversal, 'hasTimeReversal');
   });
-}
-
-/** Whether two optional arrays of rationals are equal. */
-function sameRationals(a: readonly Rational[] | undefined, b: readonly Rational[] | undefined): boolean {
-  return a === undefined || b === undefined
-    ? a === b
-    : a.length === b.length && a.every((x, i) => x.equals(b[i] as Rational));
 }
 
 /**
@@ -279,7 +272,7 @@ export class SymmetryElement {
         );
       }
       const k = kind as SymmetryElementKind;
-      const n = jsonInteger(fields['n'], 'n', operation, 0);
+      const n = jsonByte(fields['n'], 'n', operation);
       if (typeof hasTimeReversal !== 'boolean') {
         throw new TypeError(
           `${operation}: hasTimeReversal must be a boolean, not ${describe(hasTimeReversal)}`,
@@ -465,17 +458,6 @@ export function unitOf(data: Float64Array): AsymmetricUnit {
   });
 }
 
-/** Whether two arrays of numbers, or of arrays of them, hold the same numbers. */
-function sameNumbers(a: readonly unknown[], b: readonly unknown[]): boolean {
-  return (
-    a.length === b.length &&
-    a.every((x, i) => {
-      const y = b[i];
-      return Array.isArray(x) && Array.isArray(y) ? sameNumbers(x, y) : x === y;
-    })
-  );
-}
-
 /**
  * The asymmetric unit of a group with translations as its family prints it: its inequalities,
  * and the convex region they bound, given by its vertices, its facets and the directions in which
@@ -584,7 +566,7 @@ export class AsymmetricUnit {
         const f = jsonObject(x, 'Facet', '{ inequality, vertices }', operation);
         return {
           inequality: index(f['inequality'], 'the inequality of a facet', inequalities.length),
-          vertices: integers(f['vertices'], 'the vertices of a facet').map((v) =>
+          vertices: jsonAscending(f['vertices'], 'the vertices of a facet', operation).map((v) =>
             index(v, 'a vertex of a facet', vertices.length),
           ),
         };

@@ -241,3 +241,14 @@ test('a JSON form of another shape is refused', () => {
     operation: 'Rational.fromJSON',
   });
 });
+
+test('the JSON form of a rational is an object, as that of every class', () => {
+  throwsType(
+    () => Rational.fromJSON([1, 2]),
+    'Rational.fromJSON: the JSON form of Rational is an object { numerator, denominator }, not an array',
+  );
+  throwsType(
+    () => Rational.compare([1, 2], Rational.ONE),
+    'Rational.compare: a must be an instance of Rational, not an array',
+  );
+});

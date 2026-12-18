@@ -8,7 +8,7 @@
 
 import * as native from '../pkg/symcrys_wasm.js';
 import type { HeldCartesianGroup, HeldOrthogonalMatrix } from '../pkg/symcrys_wasm.js';
-import { entriesOf, instance, jsonObject, options as optionsOf, rows } from './arguments.js';
+import { entriesOf, jsonRows, options as optionsOf } from './arguments.js';
 import type { OperationKind, Sense } from './descriptions.js';
 import { call, within } from './errors.js';
 import { Flat, Input } from './flat.js';
@@ -23,11 +23,11 @@ import type {
 } from './keys.js';
 import { DIMENSIONS, POINT_FAMILIES, familyOf, familyOfType, keyOf } from './keys.js';
 import { Setting, settingOf } from './setting.js';
-import { cartesianSiteSymmetryOf, indicesOf, orbitOf, sameNumbers } from './sites.js';
+import { cartesianSiteSymmetryOf, indicesOf, orbitOf } from './sites.js';
 import type { OrbitEntry, SiteSymmetry } from './sites.js';
 import { specArgument, tensorFormOf } from './tensors.js';
 import type { MagneticTensorProperty, MagneticTensorSpec, TensorForm, TensorSpec } from './tensors.js';
-import { GIVEN, describe, given } from './values.js';
+import { GIVEN, describe, given, instance, jsonObject, sameNumbers } from './values.js';
 import type { TensorProperty } from './vocabulary.js';
 
 /** The fields of a Cartesian operation as the crate gave them: the rows of its matrix and its
@@ -547,7 +547,7 @@ export class CartesianGroup<
    * ```ts
    * import { CartesianGroup, CartesianOp } from 'symcrys';
    *
-   * // The twofold rotation about z and the inversion, written to six decimals: 2/m.
+   * // The twofold rotation about z and the inversion generate 2/m.
    * const group = new CartesianGroup(
    *   [new CartesianOp([[-1, 0, 0], [0, -1, 0], [0, 0, 1]]), new CartesianOp([[-1, 0, 0], [0, -1, 0], [0, 0, -1]])],
    *   { tolerance: 1e-6 },
@@ -975,7 +975,10 @@ export class CartesianIdentified<K extends PointGroupKey> {
     correspondence: readonly number[],
   ) {
     if (token !== GIVEN) {
-      throw new TypeError('CartesianIdentified: a group is identified by the crate, as pointGroup() of a CartesianGroup');
+      throw new TypeError(
+        'CartesianIdentified: a group is identified by the crate, as pointGroup() of a CartesianGroup ' +
+          'or of the site symmetry of a Cartesian direction',
+      );
     }
     this.#key = key;
     this.#setting = setting;
@@ -1018,20 +1021,11 @@ export class CartesianIdentified<K extends PointGroupKey> {
       );
       const { key, setting } = keyAndSetting<K>(type, family, fields, operation);
       const dimension = DIMENSIONS[family];
-      const orientation = fields['orientation'];
-      if (
-        !Array.isArray(orientation) ||
-        !entriesOf(orientation).every((row) => Array.isArray(row) && entriesOf(row).every((x) => typeof x === 'number'))
-      ) {
-        throw new TypeError(`${operation}: orientation must be an array of rows of numbers, not ${describe(orientation)}`);
-      }
-      if (orientation.length !== dimension || orientation.some((row: readonly number[]) => row.length !== dimension)) {
+      const orientation = jsonRows(fields['orientation'], 'orientation', operation);
+      if (orientation.length !== dimension || orientation.some((row) => row.length !== dimension)) {
         throw new RangeError(
           `${operation}: the orientation is a square matrix of the dimension ${dimension} of the family`,
         );
-      }
-      if (!orientation.every((row: readonly number[]) => row.every((x) => Number.isFinite(x)))) {
-        throw new RangeError(`${operation}: an entry of the orientation is not finite`);
       }
       const correspondence = indicesOf(fields['correspondence'], 'correspondence', operation);
       const order = key.order();
@@ -1041,7 +1035,7 @@ export class CartesianIdentified<K extends PointGroupKey> {
             `operation of the default setting of ${String(key)}, from 0 to ${order - 1}`,
         );
       }
-      return given(CartesianIdentified, key, setting, rows(orientation), correspondence) as CartesianIdentified<K>;
+      return given(CartesianIdentified, key, setting, orientation, correspondence) as CartesianIdentified<K>;
     });
   }
 

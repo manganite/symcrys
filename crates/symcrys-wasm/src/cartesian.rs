@@ -960,8 +960,8 @@ pub fn setting_cartesian_group(
 }
 
 /// The site symmetry of a Cartesian direction that an instance passes, as the layer wrote it
-/// (`writeSite` of `ts/sites.ts`): its site, the indices of its operations, its group, the
-/// lattice translations, its multiplicity and whether it is general.
+/// (`SiteSymmetry.pointGroup` of `ts/sites.ts`): its site, the indices of its operations, its
+/// group, the lattice translations, its multiplicity and whether it is general.
 struct SiteFields {
     site: Vec<f64>,
     operations: Vec<i64>,

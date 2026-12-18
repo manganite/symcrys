@@ -416,7 +416,11 @@ test('a JSON form of a site symmetry of parts the crate never gives together is 
   // Coordinates that mix the kinds, or a type of a point.
   throwsError(read({ ...affine, site: [0, { numerator: 0, denominator: 1 }] }), TypeError);
   throwsError(read({ ...affine, siteType: 'Point' }), TypeError);
-  throwsError(read({ ...affine, site: [0, 1, 2, 3] }), TypeError);
+  throwsError(
+    read({ ...affine, site: [0, 1, 2, 3] }),
+    RangeError,
+    'SiteSymmetry.fromJSON: the site has 4 coordinates, and a point has 1, 2 or 3',
+  );
   // The error of a reader of a field names the outer reader.
   assert.throws(read({ ...affine, site: [{ numerator: 1, denominator: 0 }, { numerator: 0, denominator: 1 }] }), (e) => {
     assert.ok(e instanceof SymcrysError && e.kind === 'DivisionByZero', String(e));
@@ -473,7 +477,7 @@ test('a JSON form of a position or a distance that the crate never gives is refu
   throwsKind(read({ ...p, multiplicity: 2 ** 53 }), 'Overflow', { operation: 'WyckoffPosition.fromJSON' });
   throwsKind(read({ ...p, siteSymmetryOperations: [0, 2 ** 53] }), 'Overflow', { operation: 'WyckoffPosition.fromJSON' });
   throwsError(read({ ...p, siteSymmetryOperations: [-1] }), RangeError);
-  throwsError(read({ ...p, letter: 'xx' }), RangeError, "WyckoffPosition.fromJSON: letter is 'xx', of 2 characters: it is one");
+  throwsError(read({ ...p, letter: 'xx' }), RangeError, "WyckoffPosition.fromJSON: letter must be one character, not 'xx' of 2");
   throwsError(read({ ...p, letter: 1 }), TypeError, 'WyckoffPosition.fromJSON: letter must be a string, not number');
   const d = JSON.parse(JSON.stringify(PlaneGroup.of('pm').defaultSetting().wyckoffDistances([0.1, 0.3])[1]));
   const distance = (json) => () => WyckoffDistance.fromJSON(json);
