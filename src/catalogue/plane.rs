@@ -1,7 +1,8 @@
 //! The 17 plane groups and the 10 plane point groups: their settings, their operations from ITA's
 //! selected generators, and the properties those operations decide; the asymmetric unit of each
-//! plane group as convention data; and the four crystal systems of the plane with the
-//! restrictions on their cells, from their holohedries.
+//! plane group as convention data; the four crystal systems of the plane; and the four lattice
+//! systems of the plane with their Bravais lattices and holohedries, whose metrics give the
+//! restrictions on the cells.
 //!
 //! A plane group is a group modulo the lattice ℤ² of the integer translations: one operation per
 //! coset, its translation in [0, 1). A plane point group in a setting is generated from the linear
@@ -256,9 +257,9 @@ pub enum PlaneCrystalSystem {
 
 impl PlaneCrystalSystem {
     /// The lattice systems the groups of the system belong to (ITA 2016 § 1.3.4.4.2, p. 39): that
-    /// of the Bravais lattices of the crystal system in ITA 2016 Table 2.1.1.1 (p. 143), the lattice
-    /// system of the name of the crystal system. Convention data: lattice systems classify lattices,
-    /// not point groups.
+    /// of the Bravais lattices of the crystal system in ITA 2016 Table 2.1.1.1 (p. 143), the
+    /// lattice system of the name of the crystal system. Convention data: lattice systems classify
+    /// lattices, not point groups.
     #[must_use]
     pub const fn lattice_systems(self) -> &'static [PlaneLatticeSystem] {
         match self {
@@ -271,10 +272,13 @@ impl PlaneCrystalSystem {
 }
 
 /// A lattice system of the plane: the Bravais lattices of one holohedry, four in two dimensions
-/// (ITA 2016 § 1.3.4.4.2, p. 39). ITA prints no table of them; each is named after the crystal
-/// family whose lattices it holds, as ITA 2016 Table 3.1.1.1 (a) (p. 699) prints the lattice
-/// point groups of the plane by their crystal families, and as the lattice systems of space
-/// ([`LatticeSystem`](crate::crystal_classes::LatticeSystem)) are named.
+/// (ITA 2016 § 1.3.4.4.2, p. 39), which ITA names in no table of their own; in the plane the
+/// crystal families coincide with the crystal systems (ITA 2016 § 1.3.4.4.4, p. 40). The names are
+/// those under which ITA 2016 Table 1.3.3.1 (p. 29, column "Lattice") classifies the lattices of
+/// the plane by their Bravais groups, and ITC Vol. E (2010) Table 1.2.1.1 (p. 6, column
+/// "Two-dimensional Bravais system", the former name of the lattice systems) the lattices of the
+/// layer groups; ITA 2016 Table 3.1.1.1 (a) (p. 699) gives the crystal family of each holohedry.
+/// The counterpart of [`LatticeSystem`](crate::crystal_classes::LatticeSystem) in space.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
@@ -323,6 +327,14 @@ impl PlaneLatticeSystem {
     ///
     /// assert_eq!(PlaneLatticeSystem::Oblique.holohedry(), PlanePointGroup::_2);
     /// assert_eq!(PlaneLatticeSystem::Hexagonal.holohedry(), PlanePointGroup::_6Mm);
+    /// ```
+    ///
+    /// A crystal system has no holohedry of its own, in the plane as in space, so the call does
+    /// not compile:
+    ///
+    /// ```compile_fail
+    /// use symcrys::plane_point_groups::PlaneCrystalSystem;
+    /// let _ = PlaneCrystalSystem::Square.holohedry();
     /// ```
     ///
     /// # Panics

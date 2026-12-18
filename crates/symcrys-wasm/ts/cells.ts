@@ -459,8 +459,9 @@ export const LatticeSystem: {
 
 /**
  * The 4 lattice systems of the plane, by the names of their variants (ITA 2016 § 1.3.4.4.2,
- * p. 39), each named after the crystal family whose lattices it holds (ITA 2016 Table 3.1.1.1,
- * p. 699).
+ * p. 39): the names under which ITA 2016 Table 1.3.3.1 (p. 29, column "Lattice") classifies the
+ * lattices of the plane, and ITC Vol. E (2010) Table 1.2.1.1 (p. 6, column "Two-dimensional
+ * Bravais system", the former name of the lattice systems) the lattices of the layer groups.
  *
  * @see {@link https://docs.rs/symcrys/latest/symcrys/plane_point_groups/enum.PlaneLatticeSystem.html |
  * PlaneLatticeSystem} of the crate.

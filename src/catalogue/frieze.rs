@@ -84,6 +84,10 @@ impl affine_group::sealed::Affine for FriezeGroup {
         Conventions {
             symbol: Symbol::Oriented {
                 rotation_point: true,
+                // ITC Vol. E (2010) Table 1.2.1.3 (p. 6) classifies the frieze groups by the
+                // crystal system of the plane of their point group; their symbols read along the
+                // lattice symmetry directions of the lattice system of the plane of that point
+                // group.
                 directions: setting.point_group().lattice_system().symmetry_directions(),
                 set_order: SetOrder::Kind,
             },

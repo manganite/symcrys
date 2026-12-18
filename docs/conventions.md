@@ -47,12 +47,16 @@ ITA means Vol. A, 6th edition (2016), unless the 5th edition (2006) is named.
   order. A line group has the number of its family in Litvin (2007), Table 3-1D (1.1.1 and
   2.1.4): 1 and 2.
 - **Lattice systems of the plane.** ITA counts four (§ 1.3.4.4.2, p. 39) and names them in no
-  table of their own: they are named after the crystal families whose lattices they hold, oblique,
-  rectangular, square and hexagonal, as ITA Table 3.1.1.1 (a) (p. 699) prints the lattice point
-  groups of the plane by crystal family and as the lattice systems of space carry the names of
-  Table 1.3.4.1 (p. 39); each crystal system of the plane belongs to the lattice system of its
-  name. One dimension has one crystal family, one crystal system and one Bravais lattice, which
-  need no name (ITA § 2.1.3.16, p. 172), and so one lattice system, which has no type.
+  table of their own; in the plane the crystal families coincide with the crystal systems (ITA
+  § 1.3.4.4.4, p. 40). They are oblique, rectangular, square and hexagonal, the names under which
+  ITA Table 1.3.3.1 (p. 29, column "Lattice") classifies the lattices of the plane by their
+  Bravais groups 2, 2mm, 4mm and 6mm, and ITC Vol. E (2010) Table 1.2.1.1 (p. 6, column
+  "Two-dimensional Bravais system", Bravais systems being the former name of lattice systems, ITA
+  p. 39) the two-dimensional lattices of the layer groups. ITA Table 3.1.1.1 (a) (p. 699) gives
+  the crystal family of each lattice point group of the plane. Each crystal system of the plane
+  belongs to the lattice system of its name. One dimension has one crystal family, one crystal
+  system and one Bravais lattice, which need no name (ITA § 2.1.3.16, p. 172), and so one lattice
+  system, which has no type.
 - **Names of the variants** of a key type: `GUIDE.md` §5.
 
 ## Symbols
@@ -251,9 +255,9 @@ qualifier, names the default, and the order of the further settings, are the cra
   plane normal to it, whatever the angle between the two other axes, and those of `1` and `-1`
   are ±I.
 - **The plane and the line.** The settings of the plane point groups take the section z = 0 of
-  this frame, a rule of the crate: x ∥ a, y ∥ b, but for the hexagonal system b at 120° from a
-  (a = b, γ = 120°, ITA Table 2.1.1.1, p. 143), the columns of B (1, 0) and (−1/2, √3/2); those
-  of the point groups of one dimension take x ∥ a, a rule of the crate. B and R are computed
+  this frame, a rule of the crate: x ∥ a, y ∥ b, but for the hexagonal lattice system b at 120°
+  from a (a = b, γ = 120°, ITA Table 2.1.1.1, p. 143), the columns of B (1, 0) and (−1/2, √3/2);
+  those of the point groups of one dimension take x ∥ a, a rule of the crate. B and R are computed
   exactly in ℚ(√3), where every entry of them is rational or a rational multiple of √3, and each
   entry is then rounded correctly to `f64`.
 - **The cell of a crystal** from its parameters: a along x, b in the xy plane with y > 0, c
