@@ -1291,7 +1291,7 @@ export class FamilyGroupMap<F extends Exclude<CatalogueKey, BlackWhitePointGroup
    *
    * @throws TypeError where `type` is no class of keys of a family group of a magnetic family or
    * `json` no object of the fields of their types; a `RangeError` for an index of no operation of
-   * the setting, or a correspondence that does not map onto each operation of the setting; a
+   * the setting, a negative index, or a correspondence that does not map onto each operation of the setting; a
    * {@link SymcrysError} of the kind `Overflow` for an index beyond 2⁵³ − 1; the errors of
    * {@link Setting.fromJSON}.
    * @example
@@ -1319,7 +1319,7 @@ export class FamilyGroupMap<F extends Exclude<CatalogueKey, BlackWhitePointGroup
       }
       const fields = jsonObject(json, 'FamilyGroupMap', '{ setting, correspondence }', operation);
       const setting = Setting.fromJSON(type, fields['setting']);
-      const correspondence = jsonIntegerList(fields['correspondence'], 'correspondence', operation);
+      const correspondence = jsonIntegerList(fields['correspondence'], 'correspondence', operation, 0);
       // The operations of the setting, which the overloads of `operations` type per family.
       const order = (setting as unknown as Setting<CrystalClass>).operations().length;
       const bad = correspondence.find((i) => i >= order);
@@ -1331,11 +1331,11 @@ export class FamilyGroupMap<F extends Exclude<CatalogueKey, BlackWhitePointGroup
       }
       // A map onto F maps onto each of its operations (decision 22); the crate documents no order
       // of the operations of the magnetic group, which is not checked.
-      const images = new Set(correspondence).size;
-      if (images !== order) {
+      const missed = Array.from({ length: order }, (_, i) => i).find((i) => !correspondence.includes(i));
+      if (missed !== undefined) {
         throw new RangeError(
           `${operation}: the correspondence maps onto each of the ${order} operations of the setting ` +
-            `${String(setting)}, not onto ${images} of them`,
+            `${String(setting)}, not onto operation ${missed}`,
         );
       }
       return given(FamilyGroupMap, setting, correspondence) as FamilyGroupMap<F>;

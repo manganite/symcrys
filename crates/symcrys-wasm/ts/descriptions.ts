@@ -94,10 +94,10 @@ function fieldsOf(d: OperationDescription): Readonly<Record<string, unknown>> {
  * (`GivenDescription` of `src/analyses.rs`): its kind, n, its axis, its sense and its time
  * reversal, the axis and the sense options. */
 function writeDescription(w: Input, d: Readonly<Record<string, unknown>>): void {
-  w.text(d['kind'], 'the kind');
+  w.text(d['kind'], 'kind');
   w.integer(d['n'], 'n');
-  w.option(d['axis'], (w, a) => w.integers(a, 'the axis'));
-  w.option(d['sense'], (w, s) => w.text(s, 'the sense'));
+  w.option(d['axis'], (w, a) => w.integers(a, 'axis'));
+  w.option(d['sense'], (w, s) => w.text(s, 'sense'));
   w.boolean(d['hasTimeReversal'], 'hasTimeReversal');
 }
 
@@ -1000,7 +1000,7 @@ export class AffineOperationDescription {
    */
   lineDirection(): Uvw | undefined {
     const description = Input.of('AffineOperationDescription.lineDirection', (w) => {
-      w.text(this.kind, 'the kind');
+      w.text(this.kind, 'kind');
       writeDescription(w, fieldsOf(this.linear));
       w.option(this.translation, (w, t) => w.rationals(t, 'the translation'));
       w.option(this.location, writeCoordinates);

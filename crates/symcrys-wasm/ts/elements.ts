@@ -99,7 +99,7 @@ export function elementsOf(data: Float64Array): readonly SymmetryElement[] {
  * reads them (`ElementFields` of `src/elements.rs`). */
 function elementInput(e: SymmetryElement, operation: string): Float64Array {
   return Input.of(operation, (w) => {
-    w.text(e.kind, 'the kind');
+    w.text(e.kind, 'kind');
     w.integer(e.n, 'n');
     writeCoordinates(w, e.location);
     w.option(e.axis?.indices, (w, a) => w.integers(a, 'the axis'));

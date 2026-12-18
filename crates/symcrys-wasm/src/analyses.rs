@@ -100,7 +100,7 @@ impl GivenDescription {
     /// kind and its sense as the names of their members, n, the axis and the time reversal.
     pub(crate) fn read_from(r: &mut Input) -> Result<Self, Refusal> {
         let operation = r.operation();
-        let kind = member_named(&r.text(), "the kind", operation)?;
+        let kind = member_named(&r.text(), "kind", operation)?;
         let n = byte_of(r.integer(), "n", operation)?;
         Ok(Self {
             kind,
@@ -108,7 +108,7 @@ impl GivenDescription {
             axis: r.option(|r| Ok(r.integers()))?,
             sense: r
                 .option(|r| Ok(r.text()))?
-                .map(|s| member_named(&s, "the sense", operation))
+                .map(|s| member_named(&s, "sense", operation))
                 .transpose()?,
             has_time_reversal: r.boolean(),
         })

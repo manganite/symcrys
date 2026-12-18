@@ -165,7 +165,7 @@ impl ElementFields {
     fn read(data: &[f64], operation: &'static str) -> Result<Self, Refusal> {
         Input::read(data, operation, |r| {
             Ok(Self {
-                kind: member_named(&r.text(), "the kind", operation)?,
+                kind: member_named(&r.text(), "kind", operation)?,
                 n: r.byte(),
                 location: GivenCoordinates::read_from(r)?,
                 axis: r.option(|r| Ok(r.integers()))?,

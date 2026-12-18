@@ -169,7 +169,7 @@ impl Fields {
     fn read(data: &[f64], operation: &'static str) -> Result<Self, Refusal> {
         Input::read(data, operation, |r| {
             Ok(Self {
-                kind: member_named(&r.text(), "the kind", operation)?,
+                kind: member_named(&r.text(), "kind", operation)?,
                 linear: GivenDescription::read_from(r)?,
                 translation: r.option(Input::rationals)?,
                 location: r.option(GivenCoordinates::read_from)?,

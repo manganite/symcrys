@@ -110,8 +110,16 @@ export const siteGroup:
 export const orbit: readonly OrbitEntry<readonly number[]>[] = group.orbit([1, 0]);
 export const groupBack = CartesianGroup.fromJSON(JSON.parse(JSON.stringify(group)));
 export const groupBackType: Equal<typeof groupBack, CartesianGroup<boolean | undefined>> = true;
-// The properties of a group whose kind the type does not tell: of either kind (decision 3).
-export const eitherProperties: readonly TensorProperty[] | readonly MagneticTensorProperty[] = groupBack.allowedProperties();
+// The properties of each kind of group, and of a group whose kind the type does not tell: of
+// either kind (decision 3).
+const plainProperties = group.allowedProperties();
+const magneticProperties = magneticGroup.allowedProperties();
+const eitherProperties = groupBack.allowedProperties();
+export const allowedPropertiesTypes: [
+  Equal<typeof plainProperties, readonly TensorProperty[]>,
+  Equal<typeof magneticProperties, readonly MagneticTensorProperty[]>,
+  Equal<typeof eitherProperties, readonly TensorProperty[] | readonly MagneticTensorProperty[]>,
+] = [true, true, true];
 export const read: CartesianIdentified<CrystalClass> = CartesianIdentified.fromJSON(CrystalClass, {});
 // @ts-expect-error: a Cartesian group has no equality, as the crate has none.
 group.equals(group);

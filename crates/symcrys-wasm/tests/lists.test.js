@@ -9,8 +9,10 @@ import {
   AffineGroup,
   CartesianGroup,
   CrystalClass,
+  FriezeGroup,
   Hkl,
   LineGroup,
+  LinePointGroup,
   MagneticPointGroup,
   PlaneGroup,
   PlanePointGroup,
@@ -21,7 +23,9 @@ import {
 } from 'symcrys';
 
 /** Asserts that every array and plain object reachable from `value`, through arrays, plain
- * objects and the own properties of instances, is frozen. */
+ * objects and the own enumerable properties of instances, is frozen. It does not see the
+ * `#private` fields of a class: the lists those hold are reached through their public accessors,
+ * which the results below call (`coordinates()`, `moments()`, `facets()`, …). */
 function deeplyFrozen(value, path, seen = new Set()) {
   if (typeof value !== 'object' || value === null || seen.has(value)) return;
   seen.add(value);
@@ -84,6 +88,18 @@ test('every list of a result is frozen, lists of objects included', () => {
     facets: p4mm.asymmetricUnit().facets(),
     inequalities: p4mm.asymmetricUnit().inequalities(),
   };
+  // The settings of every family, each read by the code of its own class.
+  for (const type of [
+    CrystalClass,
+    MagneticPointGroup,
+    PlanePointGroup,
+    LinePointGroup,
+    PlaneGroup,
+    FriezeGroup,
+    LineGroup,
+  ]) {
+    for (const key of type.ALL) results[`settings of ${String(key)}`] = key.settings();
+  }
   for (const [name, result] of Object.entries(results)) {
     assert.ok(result !== undefined, name);
     if (Array.isArray(result)) assert.ok(Object.isFrozen(result), `${name} is not frozen`);

@@ -314,7 +314,7 @@ test('null for an optional field of a JSON form is refused, as the constructors 
     [() => new SymOp([[1]], null), 'SymOp: the translation part of the operation must be an array, not null'],
     [() => CartesianOp.fromJSON({ matrix: [[1]], timeReversal: null }), 'CartesianOp.fromJSON: the time reversal of the JSON form must be a boolean, not null'],
     [() => new CartesianOp([[1]], { timeReversal: null }), 'CartesianOp: the time reversal of the operation must be a boolean, not null'],
-    [() => OperationDescription.fromJSON({ kind: 'Rotation', n: 2, sense: null, hasTimeReversal: false, dimension: 2 }), 'OperationDescription.fromJSON: the sense must be a string, not null'],
+    [() => OperationDescription.fromJSON({ kind: 'Rotation', n: 2, sense: null, hasTimeReversal: false, dimension: 2 }), 'OperationDescription.fromJSON: sense must be a string, not null'],
     [() => OperationDescription.fromJSON({ kind: 'Rotation', n: 2, axis: null, hasTimeReversal: false, dimension: 3 }), 'OperationDescription.fromJSON: the JSON form of Uvw is an object { indices }, not null'],
   ];
   // Nested: the time reversal of an operation of the group of a site symmetry.
@@ -464,6 +464,11 @@ test('a member in a JSON form is read by its name in the native module, in one t
   assert.throws(
     () => CrystalForm.fromJSON({ ...pedion, formType: 'Cube' }),
     new TypeError("CrystalForm.fromJSON: formType must be a member of LineCrystalFormType, one of Pedion, Pinacoid, not 'Cube'"),
+  );
+  const tensorForm = form(cubic.tensorForm(TensorProperty.spec('Gyrotropic')));
+  assert.throws(
+    () => TensorForm.fromJSON({ ...tensorForm, rank: 'Five' }),
+    new TypeError("TensorForm.fromJSON: rank must be a member of TensorRank, one of Zero, One, Two, Three, Four, not 'Five'"),
   );
   // The class of a direction in a JSON form names a class of the package, no member of the crate.
   const site = form(cubic.siteSymmetry(new Hkl(1, 0, 0)));

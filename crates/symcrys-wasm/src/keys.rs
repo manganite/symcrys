@@ -438,7 +438,7 @@ pub fn space_allows_property(
 ) -> Result<bool, JsValue> {
     by_key!(family, "allowsProperty", space, |K, OPERATION| {
         let k: K = key(ordinal, "the key", OPERATION)?;
-        Ok(k.allows(member(property, "the property", OPERATION)?))
+        Ok(k.allows(member(property, "property", OPERATION)?))
     })
 }
 
