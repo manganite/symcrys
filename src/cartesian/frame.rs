@@ -61,7 +61,11 @@ pub(crate) fn cartesian_operations_in<const N: usize, T: TimeReversal>(
     basis: &Basis<N>,
 ) -> Box<[CartesianOp<N, T>]> {
     // In the basis of the frame itself B = I, so that R = B·W·B⁻¹ = W, whose entries are small
-    // integers.
+    // integers: a fast path of the kind `GUIDE.md` §4 ("No duplicates") calls a specialisation
+    // chosen by its data, the basis. The test
+    // `the_operations_of_every_setting_are_orthogonal_in_the_frame_and_correctly_rounded` holds it
+    // equal, bit for bit, to R = B·W·B⁻¹ computed exactly and rounded, for every setting of every
+    // family, B = I or not.
     let in_frame = basis
         .iter()
         .flatten()

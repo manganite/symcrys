@@ -334,9 +334,11 @@ pub(crate) fn fixes_a_vector<const N: usize>(
 /// § 3.2.1.1, p. 720). The matrices are a group of one type, so that one group of the family has
 /// a setting of them; the search begins at `key`, which is its own Laue class where it holds −I,
 /// so that the groups before it are built only where it needs them. This search is a fast path
-/// beside the route by the signature, [`setting_in`] of the key with the signature of the
-/// operations, which `GUIDE.md` §4 ("No duplicates") allows as it gives the same group: a test
-/// holds the two equal for every group of every family.
+/// of the kind `GUIDE.md` §4 ("No duplicates") calls a lookup: it answers from the settings of
+/// the catalogue what the general algorithm computes, the key by the signature of the operations
+/// and [`setting_in`] of that key, and a test over all the data,
+/// `the_search_over_the_settings_and_the_signature_find_the_same_setting`, holds the two equal for
+/// every group of every family.
 ///
 /// # Panics
 ///
@@ -366,10 +368,12 @@ where
 
 /// The setting of a group of the family whose operations are `operations`, each with its time
 /// reversal, distinct and in any order; `None` where no setting has them. The search over the
-/// settings of the family is a fast path beside the route by the signature, [`setting_in`] of the
-/// key with the signature of the operations, which `GUIDE.md` §4 ("No duplicates") allows as it
-/// gives the same setting: a test holds the two equal for every setting of every family of point
-/// groups and for the point groups of the settings of the groups with translations.
+/// settings of the family is a fast path of the kind `GUIDE.md` §4 ("No duplicates") calls a
+/// lookup: it answers from the settings of the catalogue what the general algorithm computes, the
+/// key by the signature of the operations and [`setting_in`] of that key, and a test over all the
+/// data, `the_search_over_the_settings_and_the_signature_find_the_same_setting`, holds the two
+/// equal for every setting of every family of point groups and for the point groups of the
+/// settings of the groups with translations.
 pub(crate) fn setting_of_operations<const N: usize, T, K>(
     operations: &[PointOp<N, T>],
 ) -> Option<Setting<K>>
