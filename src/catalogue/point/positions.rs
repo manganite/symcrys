@@ -48,6 +48,10 @@ impl Family<3> for CrystalClass {
     fn frame(setting: Setting<Self>) -> Frame<Self, 3> {
         let system = setting.key().crystal_system();
         Frame {
+            // Print writes the site-symmetry symbols of the monoclinic classes without
+            // orientation, `2`, `m` and `2/m` for either unique axis (ITA 2016 Table 3.2.3.2,
+            // pp. 745–747), where the three symmetry directions of their lattice would orient
+            // them (`.2.`, `..2`).
             symbol: if system == CrystalSystem::Monoclinic {
                 Symbol::Unoriented
             } else {

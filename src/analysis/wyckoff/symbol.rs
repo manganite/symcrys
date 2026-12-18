@@ -22,7 +22,9 @@ pub(crate) enum Symbol<const N: usize> {
         directions: &'static [&'static [Uvw<N>]],
         set_order: SetOrder,
     },
-    /// `2` or `m`, not oriented: a monoclinic group.
+    /// The entry along the axis of the site group alone (`2`, `m`, `2/m`), not oriented: a
+    /// monoclinic group, whose site-symmetry symbols print writes so for either unique axis (ITA
+    /// 2016 Table 3.2.3.2, pp. 745–747).
     Unoriented,
 }
 
@@ -138,6 +140,7 @@ fn oriented<const N: usize>(symbol: Symbol<N>, site: &[([[i64; N]; N], bool)]) -
     let matrices: Vec<[[i64; N]; N]> = site.iter().map(|&(w, _)| w).collect();
     let site = &matrices[..];
     let (rotation_point, directions, set_order) = match symbol {
+        // Not oriented, as print writes the symbols of the monoclinic groups (`Symbol::Unoriented`).
         Symbol::Unoriented => return unoriented(&elements),
         Symbol::Oriented {
             rotation_point,

@@ -212,6 +212,10 @@ impl<K: AffineGroupKey> Setting<K> {
         K: AffineGroupKey<Operation = AffineOp<N>>,
     {
         let affine = <K as sealed::Affine>::affine_of(self);
+        // Each linear part W of the point group map is made affine as (W, 0) only to ask whether
+        // the group holds it, which is the definition of a symmorphic group in this setting: the
+        // operations made are looked up in the group and stand in for nothing of it (`GUIDE.md`
+        // §4, "Point groups first").
         affine.point_group_map.operations().iter().all(|w| {
             let at_origin =
                 AffineOp::new(*w.linear_part(), Vector::zero(), NonMagnetic).expect(DATA);
