@@ -89,6 +89,11 @@ IndexForm.parse('h');
 // @ts-expect-error: the default form is of the dimension given.
 IndexForm.default();
 export const edgeForm = IndexForm.parse('i', 2);
+export const parsedType: Equal<typeof edgeForm, IndexForm> = true;
+export const zero = IndexForm.default(3);
+export const defaultType: Equal<typeof zero, IndexForm> = true;
+export const readForm = IndexForm.fromJSON({ coefficients: [1, 0], constant: 0 });
+export const fromJsonType: Equal<typeof readForm, IndexForm> = true;
 export const coefficients = edgeForm.coefficients();
 export const coefficientsType: Equal<typeof coefficients, readonly number[]> = true;
 export const constantType: Equal<ReturnType<IndexForm['constant']>, number> = true;

@@ -17,6 +17,10 @@ use crate::math::integer::{cross_i128, fit_i64, reduce_i128};
 /// The letters of the Miller indices, in their order: those of a dimension N are the first N.
 const INDEX_LETTERS: &str = "hkl";
 
+/// The letter of the third Miller–Bravais index of hexagonal axes, i = −(h + k), where there are
+/// h and k (Frank, _Acta Cryst._ **18**, 862 (1965), Eq. (22), p. 864).
+const MILLER_BRAVAIS_LETTER: char = 'i';
+
 /// A lattice direction `[uvw]`: integer coordinates in the basis a, b, c of a setting, three for
 /// hexagonal axes too; in the plane (`N` = 2) a direction `[uv]` in the basis a, b. A point
 /// operation W carries it onto W·`[uvw]`.
@@ -468,13 +472,13 @@ fn index_letters<const N: usize>() -> &'static str {
 /// `N` is 1, 2 or 3; making, reading and writing a form of another dimension are refused at
 /// compile time:
 ///
-/// ```compile_fail
+/// ```compile_fail,E0080
 /// use symcrys::IndexForm;
 ///
 /// let four: IndexForm<4> = "h".parse().unwrap();
 /// ```
 ///
-/// ```compile_fail
+/// ```compile_fail,E0080
 /// use symcrys::IndexForm;
 ///
 /// let none = IndexForm::<0>::new([], 1);
@@ -652,8 +656,9 @@ impl<const N: usize> fmt::Display for IndexForm<N> {
 /// `hexagonal`.
 fn expected_form(letters: &str, hexagonal: bool) -> String {
     if hexagonal {
+        let i = MILLER_BRAVAIS_LETTER;
         format!(
-            "a Miller index in the letters {letters} and i = −(h + k), such as h, -2h, 0 or 2k-h"
+            "a Miller index in the letters {letters} and {i} = −(h + k), such as h, -2h, 0 or 2k-h"
         )
     } else {
         format!("a Miller index in the letter {letters}, such as h, -2h or 0")
@@ -724,7 +729,9 @@ impl<const N: usize> FromStr for IndexForm<N> {
                         constant += factor;
                         continue;
                     }
-                    Some(b'i') => i.ok_or_else(parse_error)?.coefficients,
+                    Some(b) if char::from(b) == MILLER_BRAVAIS_LETTER => {
+                        i.ok_or_else(parse_error)?.coefficients
+                    }
                     Some(b) => {
                         let j = letters.find(char::from(b)).ok_or_else(parse_error)?;
                         let mut unit = [0; N];
@@ -827,9 +834,9 @@ impl<const N: usize> fmt::Display for SymbolicIndices<N> {
                 && let Some(i) = self.i
             {
                 if Some(i) == letter_i {
-                    f.write_str(",i")?;
+                    write!(f, ",{MILLER_BRAVAIS_LETTER}")?;
                 } else if Some(i.negated()) == letter_i {
-                    f.write_str(",-i")?;
+                    write!(f, ",-{MILLER_BRAVAIS_LETTER}")?;
                 } else {
                     write!(f, ",{i}")?;
                 }
@@ -845,10 +852,11 @@ fn expected_indices(letters: &str, hexagonal: bool) -> String {
     let plain: Vec<String> = letters.chars().map(String::from).collect();
     if hexagonal {
         let mut with_i = plain.clone();
-        with_i.insert(2, "i".to_string());
+        let i = MILLER_BRAVAIS_LETTER;
+        with_i.insert(2, i.to_string());
         format!(
             "one Miller index for each of the letters {letters}, separated by commas, or with \
-             hexagonal axes i = −(h + k) third, such as {} or {}",
+             hexagonal axes {i} = −(h + k) third, such as {} or {}",
             plain.join(","),
             with_i.join(",")
         )
@@ -872,7 +880,7 @@ impl<const N: usize> FromStr for SymbolicIndices<N> {
     /// the dimension (`l` of an edge) is refused. `N` is 1, 2 or 3; reading indices of another
     /// dimension is refused at compile time:
     ///
-    /// ```compile_fail
+    /// ```compile_fail,E0080
     /// use symcrys::SymbolicIndices;
     ///
     /// let four: SymbolicIndices<4> = "h,k,l,0".parse().unwrap();
@@ -900,7 +908,7 @@ impl<const N: usize> FromStr for SymbolicIndices<N> {
                 let mut rest = forms;
                 let i = rest.remove(2);
                 (rest, Some(i))
-            } else if forms.len() == N && !parts.iter().any(|p| p.contains('i')) {
+            } else if forms.len() == N && !parts.iter().any(|p| p.contains(MILLER_BRAVAIS_LETTER)) {
                 (forms, None)
             } else {
                 return Err(parse_error());

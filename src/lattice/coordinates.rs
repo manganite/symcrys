@@ -19,19 +19,19 @@ use crate::math::{Matrix, Rational, Vector};
 /// coordinates of another dimension can be built,
 /// but reading, writing and [`from_linear`](Self::from_linear) refuse them at compile time:
 ///
-/// ```compile_fail
+/// ```compile_fail,E0080
 /// use symcrys::Coordinates;
 ///
 /// let four: Coordinates<4> = "x,y,z,0".parse().unwrap();
 /// ```
 ///
-/// ```compile_fail
+/// ```compile_fail,E0080
 /// use symcrys::{Coordinates, Matrix};
 ///
 /// let four = Coordinates::<4>::from_linear(Matrix::identity());
 /// ```
 ///
-/// ```compile_fail
+/// ```compile_fail,E0080
 /// use symcrys::{Coordinates, Matrix, Rational, Vector};
 ///
 /// let four = Coordinates::<4> {

@@ -315,7 +315,7 @@ to them.
   | `Eq`, `PartialEq` | `==` | `equals(other)` of a class; keys also `===`; no class: none |
   | `Hash` | `hash(x)` | — (no protocol) |
   | `Ord` | `<`, `<=`, `>`, `>=` | `X.compare(a, b)` |
-  | `Default` | `X.default()`, or `identity(…)` where the type has one | `X.default()`, or `identity(…)` |
+  | `Default` | `X.default()`, with `dimension` where the type does not give it, or `identity(…)` where the type has one | `X.default()`, with `dimension` where the type does not give it, or `identity(…)` |
   | `Neg` | `-x` | `x.negate()`; no class: `X.negate(x)` |
 
   "No class" is a type of TypeScript that is no class (a union of rule E or D, an interface of
