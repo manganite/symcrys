@@ -302,3 +302,18 @@ test('an integer of a result beyond ±(2⁵³ − 1) is refused as an overflow, 
   // At the bound the results are exact.
   assert.deepEqual(new Hkl(big - 1, 1, 0).toHkil().indices(), [big - 1, 1, -big, 0]);
 });
+
+test('the coordinates of a text are read in the first dimension in which the crate reads them', () => {
+  for (const [text, dimension] of [['1/4', 1], ['x,1/2', 2], ['x,1/2,-z', 3]]) {
+    assert.equal(Coordinates.parse(text).linear.length, dimension, text);
+  }
+  // A text read in no dimension: the crate's refusal in the dimension of its coordinates, of
+  // any other number in three dimensions.
+  for (const [text, parameters] of [['x,q', 'x, y'], ['x,y,z,w', 'x, y, z']]) {
+    assert.throws(() => Coordinates.parse(text), (e) => {
+      assert.equal(e.kind, 'Parse');
+      assert.ok(e.message.includes(`one coordinate for each of the parameters ${parameters},`), e.message);
+      return true;
+    });
+  }
+});

@@ -17,7 +17,6 @@ use wasm_bindgen::prelude::wasm_bindgen;
 
 use crate::arrays::{integers_result, rationals_result};
 use crate::boundary::{Refusal, integer, to_js};
-use crate::change::ChangeParts;
 use crate::flat::Flat;
 use crate::names::{
     Member, Named, compare_function, default_function, format_function, member, named,
@@ -667,5 +666,5 @@ pub fn lattice_cell_change_to(
     let from = cell(x, "x", OPERATION)?;
     let to = cell(to, "to", OPERATION)?;
     let change = from.change_to(to).map_err(Refusal::of(OPERATION))?;
-    Ok(Flat::of(&ChangeParts::of(&change, OPERATION)?, OPERATION)?)
+    Ok(Flat::of(&change, OPERATION)?)
 }

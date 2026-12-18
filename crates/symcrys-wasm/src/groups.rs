@@ -234,18 +234,10 @@ impl HeldAffineGroup {
     #[wasm_bindgen]
     pub fn point_group(&self) -> Result<Vec<f64>, JsValue> {
         const OPERATION: &str = "AffineGroup.pointGroup";
-        let parts = match &self.group {
-            Affine::Line(g) => {
-                IdentifiedParts::of(&g.point_group().map_err(Refusal::of(OPERATION))?, OPERATION)?
-            }
-            Affine::Plane(g) => {
-                IdentifiedParts::of(&g.point_group().map_err(Refusal::of(OPERATION))?, OPERATION)?
-            }
-            Affine::Space(g) => {
-                IdentifiedParts::of(&g.point_group().map_err(Refusal::of(OPERATION))?, OPERATION)?
-            }
-        };
-        Ok(Flat::of(&parts, OPERATION)?)
+        Ok(with_affine!(&self.group, |g, _N| {
+            let identified = g.point_group().map_err(Refusal::of(OPERATION))?;
+            Flat::of(&IdentifiedParts::of(&identified, OPERATION)?, OPERATION)?
+        }))
     }
 
     /// `spaceGroup()`: the group of the catalogue with the lattice of full rank, of the line or
@@ -258,12 +250,18 @@ impl HeldAffineGroup {
     pub fn space_group(&self) -> Result<Vec<f64>, JsValue> {
         const OPERATION: &str = "AffineGroup.spaceGroup";
         let parts = match &self.group {
-            Affine::Line(g) => IdentifiedParts::of_affine(
-                &g.space_group().map_err(Refusal::of(OPERATION))?,
+            Affine::Line(g) => Flat::of(
+                &IdentifiedParts::of_affine(
+                    &g.space_group().map_err(Refusal::of(OPERATION))?,
+                    OPERATION,
+                )?,
                 OPERATION,
             )?,
-            Affine::Plane(g) => IdentifiedParts::of_affine(
-                &g.space_group().map_err(Refusal::of(OPERATION))?,
+            Affine::Plane(g) => Flat::of(
+                &IdentifiedParts::of_affine(
+                    &g.space_group().map_err(Refusal::of(OPERATION))?,
+                    OPERATION,
+                )?,
                 OPERATION,
             )?,
             Affine::Space(_) => {
@@ -274,7 +272,7 @@ impl HeldAffineGroup {
                 .into());
             }
         };
-        Ok(Flat::of(&parts, OPERATION)?)
+        Ok(parts)
     }
 
     /// `siteSymmetry(point, { tolerance })`: the site symmetry of an exact point or of a point

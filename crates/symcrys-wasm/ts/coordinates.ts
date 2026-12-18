@@ -137,8 +137,9 @@ export class Coordinates {
   /**
    * The coordinates M·(x, y, z) without constant terms.
    *
-   * @throws TypeError where an entry is no integer; a `RangeError` for a matrix that is not
-   * square of 1, 2 or 3 rows.
+   * @throws TypeError where `linear` is no array of rows or an entry no integer; a `RangeError`
+   * for a matrix that is not square of 1, 2 or 3 rows; a {@link SymcrysError} of the kind
+   * `Overflow` for an entry beyond ±(2⁵³ − 1).
    * @example
    * ```ts
    * import { Coordinates } from 'symcrys';

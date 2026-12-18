@@ -96,7 +96,7 @@ export class CrystalForm<F> {
    * of `SymbolicIndices`, whose dimension tells the type of the kind.
    *
    * @throws TypeError where `json` is no object of the fields of their types, or the kind is none
-   * of the dimension of the indices; a `RangeError` for a letter of more than one character or a
+   * of the dimension of the indices; a `RangeError` for a letter that is not one character or a
    * multiplicity below 1; a {@link SymcrysError} of the kind `Overflow` for a multiplicity beyond
    * 2⁵³ − 1; the errors of {@link SymbolicIndices.fromJSON}.
    * @example

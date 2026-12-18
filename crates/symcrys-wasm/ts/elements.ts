@@ -8,6 +8,7 @@ import * as native from '../pkg/symcrys_wasm.js';
 import {
   entriesOf,
   instance,
+  jsonAscending,
   jsonIndex,
   jsonInteger,
   jsonIntegers,
@@ -21,7 +22,7 @@ import { Flat, Input } from './flat.js';
 import { Uvw } from './indices.js';
 import * as members from './members.js';
 import { Rational } from './rational.js';
-import { GIVEN, describe, frozen, given } from './values.js';
+import { GIVEN, describe, frozen, given, sameNumbers, sameRationals } from './values.js';
 
 /**
  * The kind of a symmetry element, named after its defining operation (ITA 2016 Table 1.2.3.1,
@@ -110,12 +111,17 @@ function elementInput(e: SymmetryElement, operation: string): Float64Array {
   });
 }
 
-/** Whether two optional arrays of rationals are equal. */
-function sameRationals(a: readonly Rational[] | undefined, b: readonly Rational[] | undefined): boolean {
-  return a === undefined || b === undefined
-    ? a === b
-    : a.length === b.length && a.every((x, i) => x.equals(b[i] as Rational));
-}
+/** The n that the crate gives an element of each kind: of a rotation or a screw axis the order of
+ * its rotation, 2, 3, 4 or 6; of a rotoinversion axis the n of n̄, 3, 4 or 6 (2̄ is a mirror); 2 of
+ * a mirror or a glide, 1 of a centre. */
+const ORDERS: Readonly<Record<SymmetryElementKind, readonly number[]>> = Object.freeze({
+  Mirror: [2],
+  Glide: [2],
+  Rotation: [2, 3, 4, 6],
+  Screw: [2, 3, 4, 6],
+  Rotoinversion: [3, 4, 6],
+  Centre: [1],
+});
 
 /**
  * A symmetry element of a setting (ITA 2016 § 1.2.3, Table 1.2.3.1, pp. 20–21): its kind and n,
@@ -279,7 +285,10 @@ export class SymmetryElement {
         );
       }
       const k = kind as SymmetryElementKind;
-      const n = jsonInteger(fields['n'], 'n', operation, 0);
+      const n = jsonInteger(fields['n'], 'n', operation);
+      if (!ORDERS[k].includes(n)) {
+        throw new RangeError(`${operation}: n of an element of the kind ${k} is ${ORDERS[k].join(', ')}, not ${n}`);
+      }
       if (typeof hasTimeReversal !== 'boolean') {
         throw new TypeError(
           `${operation}: hasTimeReversal must be a boolean, not ${describe(hasTimeReversal)}`,
@@ -465,17 +474,6 @@ export function unitOf(data: Float64Array): AsymmetricUnit {
   });
 }
 
-/** Whether two arrays of numbers, or of arrays of them, hold the same numbers. */
-function sameNumbers(a: readonly unknown[], b: readonly unknown[]): boolean {
-  return (
-    a.length === b.length &&
-    a.every((x, i) => {
-      const y = b[i];
-      return Array.isArray(x) && Array.isArray(y) ? sameNumbers(x, y) : x === y;
-    })
-  );
-}
-
 /**
  * The asymmetric unit of a group with translations as its family prints it: its inequalities,
  * and the convex region they bound, given by its vertices, its facets and the directions in which
@@ -584,7 +582,7 @@ export class AsymmetricUnit {
         const f = jsonObject(x, 'Facet', '{ inequality, vertices }', operation);
         return {
           inequality: index(f['inequality'], 'the inequality of a facet', inequalities.length),
-          vertices: integers(f['vertices'], 'the vertices of a facet').map((v) =>
+          vertices: jsonAscending(f['vertices'], 'the vertices of a facet', operation).map((v) =>
             index(v, 'a vertex of a facet', vertices.length),
           ),
         };

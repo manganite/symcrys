@@ -18,6 +18,7 @@ import {
   CoordinateChange,
   CrystalClass,
   GroupDefect,
+  Hkil,
   Hkl,
   IndexForm,
   Lattice,
@@ -29,7 +30,9 @@ import {
   SymbolicIndices,
   SymcrysError,
   SymOp,
+  TensorProperty,
   ToleranceDefect,
+  Uvtw,
   Uvw,
 } from 'symcrys';
 
@@ -305,7 +308,7 @@ test('a hole in a list of a caller is refused as undefined, naming the operation
   const cases = [
     [() => new AffineGroup([, op]), 'AffineGroup: operation 0 of the operations must be an instance of SymOp, not undefined'],
     [() => new CartesianGroup([, new CartesianOp([[1]])]), 'CartesianGroup: operation 0 of the operations must be an instance of CartesianOp, not undefined'],
-    [() => new Lattice([[1]]).operationsInBravaisGroup([, SymOp.parse('x')]), 'Lattice.operationsInBravaisGroup: operation 0 must be an instance of SymOp, not undefined'],
+    [() => new Lattice([[1]]).operationsInBravaisGroup([, SymOp.parse('x')]), 'Lattice.operationsInBravaisGroup: operation 0 of the operations must be an instance of SymOp, not undefined'],
     [() => p1m.siteSymmetry([,]), 'Setting.siteSymmetry: entry 0 of the point must be a number, not undefined'],
     [() => new SymOp([[1, 0], [0, 1]]).point([, new Rational(1, 2)]), 'SymOp.point: entry 0 of the point must be an instance of Rational, not undefined'],
     [() => new SymOp([[1, 0], [0, 1]]).point([, 0.5]), 'SymOp.point: entry 0 of the point must be a number, not undefined'],
@@ -319,4 +322,123 @@ test('a hole in a list of a caller is refused as undefined, naming the operation
     assert.ok(e instanceof TypeError || e instanceof RangeError, String(e));
     assert.equal(e.message, message);
   }
+});
+
+test('the kinds of error that only groups and tensors far from the crate give are raised', () => {
+  // NoGroupWithin: m-3m turned and rounded to three decimals, near copies at a tolerance of 0.002,
+  // the class at 0.01.
+  const turn = (axis, angle) => {
+    const n = Math.hypot(...axis);
+    const [x, y, z] = axis.map((v) => v / n);
+    const [c, s] = [Math.cos(angle), Math.sin(angle)];
+    const k = 1 - c;
+    return [
+      [c + x * x * k, x * y * k - z * s, x * z * k + y * s],
+      [y * x * k + z * s, c + y * y * k, y * z * k - x * s],
+      [z * x * k - y * s, z * y * k + x * s, c + z * z * k],
+    ];
+  };
+  const product = (a, b) => a.map((row) => b[0].map((_, j) => row.reduce((sum, x, k) => sum + x * b[k][j], 0)));
+  const r = turn([1, 2, 3], 0.7);
+  const rt = r[0].map((_, j) => r.map((row) => row[j]));
+  const rough = CrystalClass.of('m-3m')
+    .defaultSetting()
+    .cartesianOperations()
+    .map((op) => new CartesianOp(product(product(r, op.matrix()), rt).map((row) => row.map((x) => Math.round(x * 1000) / 1000))));
+  const near = caught(() => new CartesianGroup(rough, { tolerance: 0.002 }));
+  assert.ok(near instanceof SymcrysError);
+  assert.equal(near.kind, 'NoGroupWithin');
+  assert.equal(near.data.toleranceDefect.kind, 'NearCopies');
+  assert.ok(Object.isFrozen(near.data.toleranceDefect));
+  assert.equal(new CartesianGroup(rough, { tolerance: 0.01 }).pointGroup()?.key(), CrystalClass.of('m-3m'));
+  // NotConventional: p2 with the translation (1/2, 0), a supercell, its element 2 at fault; a
+  // reflection that interchanges the basis vectors, whose linear parts no change tried carries.
+  const half = new Rational(1, 2);
+  const supercell = new AffineGroup([
+    new SymOp([[-1, 0], [0, -1]], [Rational.ZERO, Rational.ZERO]),
+    new SymOp([[1, 0], [0, 1]], [half, Rational.ZERO]),
+  ]);
+  const translation = caught(() => supercell.spaceGroup());
+  assert.equal(translation.kind, 'NotConventional');
+  assert.deepEqual({ ...translation.data.conventionalDefect }, { kind: 'Translation', index: 2 });
+  assert.equal(String(supercell.reducedOperations()[2]), 'x+1/2,y');
+  const swap = new AffineGroup([new SymOp([[0, 1], [1, 0]], [Rational.ZERO, Rational.ZERO])]);
+  assert.deepEqual({ ...caught(() => swap.spaceGroup()).data.conventionalDefect }, { kind: 'LinearParts' });
+  // NotClosed: a, b, c in the ratio 1 : 1 + 3·10⁻⁶ : 1 + 6·10⁻⁶, between two distortions of m-3m.
+  const ops = CrystalClass.of('m-3m').defaultSetting().operations();
+  const cell = new Lattice([[1, 0, 0], [0, 1.000003, 0], [0, 0, 1.000006]]);
+  const open = caught(() => cell.operationsInBravaisGroup(ops, { tolerance: 1e-5 }));
+  assert.equal(open.kind, 'NotClosed');
+  const { left, right, product: p } = open.data;
+  assert.ok(ops[left].compose(ops[right]).equals(ops[p]));
+  assert.ok(open.message.includes('which distorts the cell beyond the tolerance while they do not'));
+  // FormUnresolved: the identity turned by 0.2 rad about z, within the tolerance 0.23: the group 1
+  // made exact, its deviation of about 0.2 per entry above the remainders of the components.
+  const [c, s] = [Math.cos(0.2), Math.sin(0.2)];
+  const turned = new CartesianGroup([new CartesianOp([[c, -s, 0], [s, c, 0], [0, 0, 1]])], { tolerance: 0.23 });
+  assert.equal(turned.pointGroup()?.key(), CrystalClass.of('1'));
+  const unresolved = caught(() => turned.tensorForm(TensorProperty.spec('Gyrotropic')));
+  assert.equal(unresolved.kind, 'FormUnresolved');
+  assert.deepEqual({ ...unresolved.data }, { dimension: 6, pivots: 0 });
+  // `NotInteger` is the refusal of `Matrix::to_integer` alone, a method of the crate's matrices,
+  // which are arrays in the package (rule N); `Ambiguous` that of a symbol of several groups or
+  // of several settings without the default, which no symbol of the crate is (the crate's test of
+  // its readings): no function of the package raises either.
+});
+
+test('a refusal of one kind of argument has one text in every function that takes it', () => {
+  // A point that is no array.
+  const p1m = LineGroup.of('pm').defaultSetting();
+  for (const [f, operation] of [
+    [(x) => SymOp.parse('-x').point(x), 'SymOp.point'],
+    [(x) => CoordinateChange.identity(1).point(x), 'CoordinateChange.point'],
+    [(x) => new AffineGroup([SymOp.parse('-x', { affine: true })]).siteSymmetry(x), 'AffineGroup.siteSymmetry'],
+    [(x) => new AffineGroup([SymOp.parse('-x', { affine: true })]).orbit(x), 'AffineGroup.orbit'],
+    [(x) => p1m.wyckoffPosition(x), 'Setting.wyckoffPosition'],
+  ]) {
+    assert.equal(caught(() => f(0.5)).message, `${operation}: the point must be an array of numbers or Rationals, not number`);
+  }
+  // A list of operations that is no array.
+  for (const [f, operation] of [
+    [(ops) => new AffineGroup(ops), 'AffineGroup'],
+    [(ops) => new Lattice([[1]]).operationsInBravaisGroup(ops), 'Lattice.operationsInBravaisGroup'],
+  ]) {
+    const e = caught(() => f(SymOp.parse('x')));
+    assert.equal(Object.getPrototypeOf(e), TypeError.prototype);
+    assert.equal(e.message, `${operation}: the operations must be an array of SymOps, not an instance of SymOp`);
+  }
+  // A dimension that is no 1, 2 or 3, negative ones included.
+  for (const [f, operation] of [
+    [(n) => SymOp.identity(n), 'SymOp.identity'],
+    [(n) => CoordinateChange.identity(n), 'CoordinateChange.identity'],
+    [(n) => Hkl.parse('(1)', n), 'Hkl.parse'],
+    [(n) => OperationDescription.parse('1', n), 'OperationDescription.parse'],
+  ]) {
+    for (const n of [-1, 0, 4]) {
+      const e = caught(() => f(n));
+      assert.equal(Object.getPrototypeOf(e), RangeError.prototype);
+      assert.equal(e.message, `${operation}: the dimension is ${n}, and the crate computes in 1, 2 and 3 dimensions: pass 1, 2 or 3`);
+    }
+  }
+  // Each argument of a call by one name: the second of two directions.
+  const mix = caught(() => new Lattice([[1, 0], [0, 1]]).angleBetweenDirections([1, 0], [Rational.ONE, 0]));
+  assert.equal(
+    mix.message,
+    'Lattice.angleBetweenDirections: v is exact where every entry is a Rational and in floating point where every entry is a number, not a mix of both',
+  );
+  // The parts of the four indices by their letters.
+  assert.equal(caught(() => new Hkil(1, 0.5, -1, 0)).message, 'Hkil: k must be an integer, not 0.5');
+  assert.equal(caught(() => new Uvtw(1, 1, -2, '0')).message, 'Uvtw: w must be a number, not string');
+});
+
+test('a value that the crate makes only itself says where it comes from', () => {
+  const message = (type) => caught(() => Reflect.construct(type, [])).message;
+  assert.equal(
+    message(SymbolicIndices),
+    'SymbolicIndices: the indices are read by SymbolicIndices.parse(text, dimension) or given by millerIndices() of a crystal form',
+  );
+  assert.equal(
+    message(CartesianIdentified),
+    'CartesianIdentified: a group is identified by the crate, as pointGroup() of a CartesianGroup or of the site symmetry of a Cartesian direction',
+  );
 });

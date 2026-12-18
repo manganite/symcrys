@@ -4,16 +4,19 @@
 //! data (`crate::flat`). An element that an instance passes back (`dimension()`) is read as
 //! the crate's struct again; every answer is the crate's.
 
-use symcrys::{AsymmetricUnit, Rational, SymmetryElement, SymmetryElementKind, Uvw, Vector};
+use symcrys::{
+    AsymmetricUnit, Coordinates, Rational, SymmetryElement, SymmetryElementKind, Uvw, Vector,
+};
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
 
-use crate::analyses::{dimension_of, indices_result};
+use crate::analyses::indices_result;
+use crate::arrays::dimension_given;
 use crate::arrays::{array, by_dimension, integers_result, rationals, rationals_result, vector};
 use crate::boundary::{Refusal, count_result};
 use crate::conversion::Parts;
 use crate::flat::{Flat, Input, encode_fields};
-use crate::indices::{CoordinatesParts, GivenCoordinates};
+use crate::indices::GivenCoordinates;
 use crate::names::{Member, compare_function, member_named, named};
 use crate::settings::{by_setting, setting_of};
 
@@ -32,17 +35,17 @@ compare_function!(
 );
 
 /// [`SymmetryElement`] as the fields of a flat result, in their order.
-struct ElementParts {
+struct ElementParts<const N: usize> {
     kind: Member<SymmetryElementKind>,
     n: f64,
-    location: CoordinatesParts,
+    location: Coordinates<N>,
     axis: Option<Vec<f64>>,
     intrinsic_translation: Option<Vec<Parts>>,
     inversion_point: Option<Vec<Parts>>,
     has_time_reversal: bool,
 }
 
-encode_fields!(ElementParts {
+encode_fields!(ElementParts<const N> {
     kind,
     n,
     location,
@@ -67,7 +70,7 @@ fn elements<const N: usize>(
             Ok(ElementParts {
                 kind: Member(e.kind),
                 n: f64::from(e.n),
-                location: CoordinatesParts::of(&e.location, operation)?,
+                location: e.location,
                 axis: e
                     .axis
                     .map(|a| integers_result(a.0, operation))
@@ -128,7 +131,7 @@ pub fn setting_symmetry_elements_in(
     })
 }
 
-/// A symmetry element that an instance passes, as the layer wrote it (`writeElement` of
+/// A symmetry element that an instance passes, as the layer wrote it (`elementInput` of
 /// `ts/elements.ts`): its kind as the name of its member, n, its location, its axis, its intrinsic
 /// translation, its inversion point and its time reversal.
 struct ElementFields {
@@ -203,7 +206,7 @@ pub fn symmetry_element_dimension(
 ) -> Result<f64, JsValue> {
     const OPERATION: &str = "SymmetryElement.dimension";
     let fields = ElementFields::read(element, OPERATION)?;
-    let n = dimension_of(n, OPERATION)?;
+    let n = dimension_given(n, OPERATION)?;
     Ok(by_dimension!(
         n,
         "the dimension",

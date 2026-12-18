@@ -210,21 +210,24 @@ macro_rules! setting_of {
 }
 pub(crate) use setting_of;
 
-/// A setting as the fields of a flat result, in their order.
+/// A setting as the fields of a flat result, in their order: the family of its key, as every
+/// result that holds a key gives it, the ordinal of the key and the index.
 pub(crate) struct SettingParts {
+    family: &'static str,
     key: f64,
     index: f64,
 }
 
-encode_fields!(SettingParts { key, index });
+encode_fields!(SettingParts { family, key, index });
 
 impl SettingParts {
     /// The parts of `setting`, a result of `operation`.
-    pub(crate) fn of<K: symbol::Symbol>(
+    pub(crate) fn of<K: symbol::Symbol + Family>(
         setting: Setting<K>,
         operation: &'static str,
     ) -> Result<Self, Refusal> {
         Ok(Self {
+            family: K::NAME,
             key: crate::keys::key_result(setting.key(), operation)?,
             index: count_result(setting.index(), operation)?,
         })
@@ -245,7 +248,10 @@ pub(crate) mod symbol {
 
 /// `Setting.parse(K, text)` and `Setting.fromJSON(K, json)`: the parts of the setting the crate
 /// reads.
-fn read<K: symbol::Symbol>(text: &str, operation: &'static str) -> Result<Vec<f64>, Refusal>
+fn read<K: symbol::Symbol + Family>(
+    text: &str,
+    operation: &'static str,
+) -> Result<Vec<f64>, Refusal>
 where
     Setting<K>: std::str::FromStr<Err = symcrys::Error>,
 {
@@ -273,7 +279,7 @@ pub fn setting_parse(
 /// The setting the crate reads from `text` in the family `K` that the caller names, with the
 /// families in which the crate reads it where it reads it in others (`Setting.parse` and
 /// `Setting.fromJSON`).
-fn read_in_family<K: symbol::Symbol>(
+fn read_in_family<K: symbol::Symbol + Family>(
     text: &str,
     operation: &'static str,
 ) -> Result<Vec<f64>, Refusal>
@@ -571,16 +577,14 @@ pub fn setting_family_group(
     })
 }
 
-/// [`FamilyGroupMap`] as the fields of a flat result, in their order: the family of F, the
-/// setting of F and the correspondence.
+/// [`FamilyGroupMap`] as the fields of a flat result, in their order: the setting of F, with
+/// its family, and the correspondence.
 struct FamilyGroupParts {
-    family: &'static str,
     setting: SettingParts,
     correspondence: Vec<f64>,
 }
 
 encode_fields!(FamilyGroupParts {
-    family,
     setting,
     correspondence
 });
@@ -592,7 +596,6 @@ impl FamilyGroupParts {
         operation: &'static str,
     ) -> Result<Self, Refusal> {
         Ok(Self {
-            family: F::NAME,
             setting: SettingParts::of(map.setting(), operation)?,
             correspondence: crate::analyses::indices_result(map.correspondence(), operation)?,
         })

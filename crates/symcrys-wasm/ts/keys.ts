@@ -2914,17 +2914,6 @@ export const DIMENSIONS: Readonly<Record<Family, number>> = Object.freeze(
   Object.fromEntries(ALL_FAMILIES.map((f) => [f, FAMILIES[f].dimension])) as Record<Family, number>,
 );
 
-/** The family of the point groups of the dimension of the groups of `family`: of a group with
- * translations, that of its point group. */
-export function pointFamilyOf(family: Family): Family {
-  const found = PLAIN_POINT_FAMILIES.find((f) => DIMENSIONS[f] === DIMENSIONS[family]);
-  if (found === undefined) {
-    // Every dimension of a family has its point groups (crates/MAPPING.md, the families bound).
-    throw new RangeError(`symcrys: the family ${family} has no point groups of its dimension`);
-  }
-  return found;
-}
-
 /** The key of the family of an ordinal the crate gives. */
 export function keyOf(family: Family, position: number): CatalogueKey {
   return singleton<CatalogueKey>(FAMILIES[family].type.ALL, position, family);

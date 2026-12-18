@@ -6,7 +6,16 @@
 // (decision 22).
 
 import * as native from '../pkg/symcrys_wasm.js';
-import { entriesOf, instance, jsonInteger, jsonIntegers, jsonObject, numbers, rows } from './arguments.js';
+import {
+  entriesOf,
+  instance,
+  jsonAscending,
+  jsonInteger,
+  jsonIntegers,
+  jsonObject,
+  jsonPoint,
+  rows,
+} from './arguments.js';
 import { CoordinateChange, readChange } from './change.js';
 import { call, within } from './errors.js';
 import { Flat, Input } from './flat.js';
@@ -20,14 +29,14 @@ import type {
   PointGroupKey,
 } from './keys.js';
 import { DIMENSIONS, POINT_FAMILIES, familyOf, familyOfType, keyOf } from './keys.js';
-import { CartesianOp, cartesianIdentifiedOf, readCartesianOperation, writeCartesianOp } from './cartesian.js';
+import { CartesianOp, cartesianIdentifiedOf, keyAndSetting, readCartesianOperation, writeCartesianOp } from './cartesian.js';
 import type { AnyCartesianOp } from './cartesian.js';
 import type { CartesianIdentified } from './cartesian.js';
 import type { AffineOp, PointOp } from './operations.js';
 import { SymOp, readOperation, writeOp } from './operations.js';
 import { Rational } from './rational.js';
 import { Setting, settingOf } from './setting.js';
-import { GIVEN, describe, given } from './values.js';
+import { GIVEN, describe, given, sameNumbers } from './values.js';
 
 /**
  * A point given by its coordinates: exact where every coordinate is a `Rational`, in floating
@@ -135,25 +144,7 @@ function siteFromJSON(type: unknown, json: unknown, name: string, operation: str
       `${operation}: the type of the ${name} is 'Uvw' or 'Hkl', for a point none, not ${describe(type)}`,
     );
   }
-  if (!Array.isArray(json) || json.length < 1 || json.length > 3) {
-    throw new TypeError(
-      `${operation}: the ${name} of a point is an array of 1 to 3 coordinates, numbers or JSON ` +
-        `forms of Rationals, not ${describe(json)}`,
-    );
-  }
-  const coordinates = entriesOf(json);
-  if (coordinates.every((x) => typeof x === 'number')) {
-    if (!coordinates.every((x) => Number.isFinite(x))) {
-      throw new RangeError(`${operation}: a coordinate of the ${name} is not finite`);
-    }
-    return numbers(coordinates as number[]);
-  }
-  if (coordinates.every((x) => typeof x === 'object' && x !== null && !Array.isArray(x))) {
-    return Object.freeze(coordinates.map((x) => Rational.fromJSON(x)));
-  }
-  throw new TypeError(
-    `${operation}: the coordinates of the ${name} are all numbers or all JSON forms of Rationals`,
-  );
+  return jsonPoint(json, `the ${name}`, operation);
 }
 
 /** Whether two sites are equal: directions of one class by their `equals`, points of one kind
@@ -175,17 +166,6 @@ function sameSite(a: Site, b: Site): boolean {
 /** The array `name` of `operation` of indices, integers from 0 (`jsonIntegers`). */
 export function indicesOf(value: unknown, name: string, operation: string): readonly number[] {
   return jsonIntegers(value, name, operation, 0);
-}
-
-/** Whether two arrays of numbers, or of arrays of them, hold the same numbers. */
-export function sameNumbers(a: readonly unknown[], b: readonly unknown[]): boolean {
-  return (
-    a.length === b.length &&
-    a.every((x, i) => {
-      const y = b[i];
-      return Array.isArray(x) && Array.isArray(y) ? sameNumbers(x, y) : x === y;
-    })
-  );
 }
 
 /** The site symmetry that the crate wrote next, of a site of the kind `type`, its group of the
@@ -455,7 +435,7 @@ export class SiteSymmetry<X extends Site, O> {
             'group are zero',
         );
       }
-      const indices = indicesOf(fields['operations'], 'operations', operation);
+      const indices = jsonAscending(fields['operations'], 'operations', operation);
       if (indices.length !== operations.length || translations.length !== operations.length) {
         throw new RangeError(
           `${operation}: operations, group and translations hold one entry per operation of the ` +
@@ -498,9 +478,9 @@ export class SiteSymmetry<X extends Site, O> {
    *
    * @throws a {@link SymcrysError} of the kind `NotAGroup` or `OrderExceeded` for a site
    * symmetry, read from a JSON form, whose linear parts are no group, and the errors of the
-   * constructor of {@link CartesianGroup} for Cartesian operations that are none; a `TypeError`
-   * for operations without and with time reversal in one group, and a `RangeError` for operations
-   * of the line or the plane with time reversal, of which the crate has no magnetic family.
+   * constructor of {@link CartesianGroup} for Cartesian operations that are none; a `RangeError`
+   * for operations of the line or the plane with time reversal, of which the crate has no
+   * magnetic family.
    * @example
    * ```ts
    * import { CrystalClass, Hkl } from 'symcrys';
@@ -751,7 +731,7 @@ export class OrbitEntry<X> {
     return within(operation, () => {
       const fields = jsonObject(json, 'OrbitEntry', '{ image, imageType?, operations }', operation);
       const image = siteFromJSON(fields['imageType'], fields['image'], 'image', operation);
-      const operations = indicesOf(fields['operations'], 'operations', operation);
+      const operations = jsonAscending(fields['operations'], 'operations', operation);
       if (operations.length === 0) {
         throw new RangeError(`${operation}: the operations of an entry are at least one`);
       }
@@ -863,10 +843,12 @@ export class Identified<K extends PointGroupKey> {
    * correspondence }`, in the family `type`: the key and the setting as their JSON forms, the
    * change as that of a `CoordinateChange`.
    *
-   * @throws TypeError where `type` is no class of keys or `json` no object of the fields of their
-   * types; a `RangeError` for a correspondence that is no list of operations of the group; a
-   * {@link SymcrysError} of the kind `Overflow` for an index beyond 2⁵³ − 1; the errors of the
-   * `fromJSON` of the key, {@link Setting.fromJSON} and {@link CoordinateChange.fromJSON}.
+   * @throws TypeError where `type` is no class of keys of a point group or `json` no object of
+   * the fields of their types; a `RangeError` for a setting of another group than the key, a
+   * change of another dimension than the family's or a correspondence that is no list of
+   * operations of the group; a {@link SymcrysError} of the kind `Overflow` for an index beyond
+   * 2⁵³ − 1; the errors of the `fromJSON` of the key, {@link Setting.fromJSON} and
+   * {@link CoordinateChange.fromJSON}.
    * @example
    * ```ts
    * import { CrystalClass, Hkl, Identified } from 'symcrys';
@@ -888,21 +870,7 @@ export class Identified<K extends PointGroupKey> {
         '{ key, setting?, change, correspondence }',
         operation,
       );
-      for (const name of ['key', 'setting']) {
-        const value = fields[name];
-        if (typeof value !== 'string' && (name === 'key' || value !== undefined)) {
-          throw new TypeError(`${operation}: ${name} must be a string, not ${describe(value)}`);
-        }
-      }
-      const key = keyOf(family, call(() => native.key_of_result_from_json(family, fields['key']))) as K;
-      const setting =
-        fields['setting'] === undefined ? undefined : Setting.fromJSON(type, fields['setting']);
-      if (setting !== undefined && setting.key() !== key) {
-        throw new RangeError(
-          `${operation}: the setting ${String(setting)} is one of ${String(setting.key())}, ` +
-            `not of the key ${String(key)}`,
-        );
-      }
+      const { key, setting } = keyAndSetting<K>(type, family, fields, operation);
       const change = CoordinateChange.fromJSON(fields['change']);
       const dimension = DIMENSIONS[family];
       if (change.linearPart().length !== dimension) {

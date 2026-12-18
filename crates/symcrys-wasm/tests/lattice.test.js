@@ -107,7 +107,7 @@ test('directions, faces and their angles are those of the crate, for every kind 
   throwsError(() => cubic.direction([1, 0]), RangeError,
     'Lattice.direction: there are 2 entries in the direction, and the dimension is 3: pass 3 entries');
   throwsError(() => cubic.direction([Rational.ONE, 0, 0]), TypeError,
-    'Lattice.direction: the vector is exact where every entry is a Rational and in floating point where every entry is a number, not a mix of both');
+    'Lattice.direction: uvw is exact where every entry is a Rational and in floating point where every entry is a number, not a mix of both');
   throwsError(() => cubic.angleBetweenFaces(new Hkl(1, 0, 0), 'x'), TypeError);
 });
 

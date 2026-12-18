@@ -5,7 +5,7 @@
 import * as native from '../pkg/symcrys_wasm.js';
 import { call } from './errors.js';
 import { Flat } from './flat.js';
-import { describe } from './values.js';
+import { instance, jsonObject } from './values.js';
 
 /** The instance of the parts the crate gives, frozen, without a further call of the crate. */
 export function rationalOf(parts: { numerator: number; denominator: number }): Rational {
@@ -27,10 +27,7 @@ function rationalOfData(data: Float64Array): Rational {
 
 /** The rational argument `name` of `operation`: a `TypeError` where it is no `Rational`. */
 function argument(value: unknown, name: string, operation: string): Rational {
-  if (!(value instanceof Rational)) {
-    throw new TypeError(`${operation}: ${name} must be an instance of Rational, not ${describe(value)}`);
-  }
-  return value;
+  return instance(value, Rational, name, operation);
 }
 
 /**
@@ -214,13 +211,7 @@ export class Rational {
    * ```
    */
   static fromJSON(json: unknown): Rational {
-    if (typeof json !== 'object' || json === null) {
-      throw new TypeError(
-        `Rational.fromJSON: the JSON form of Rational is an object { numerator, denominator }, ` +
-          `not ${describe(json)}`,
-      );
-    }
-    const { numerator, denominator } = json as { numerator?: unknown; denominator?: unknown };
+    const { numerator, denominator } = jsonObject(json, 'Rational', '{ numerator, denominator }', 'Rational.fromJSON');
     return rationalOfData(call(() => native.rational_from_json(numerator, denominator)));
   }
 

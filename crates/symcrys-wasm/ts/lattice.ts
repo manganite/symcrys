@@ -5,11 +5,11 @@
 // Every value is made, read and answered by the crate.
 
 import * as native from '../pkg/symcrys_wasm.js';
-import { entriesOf, fields, instance, jsonObject, options as optionsOf, rows } from './arguments.js';
+import { fields, instance, jsonObject, options as optionsOf, rows } from './arguments.js';
 import { call } from './errors.js';
 import { Flat, Input } from './flat.js';
 import type { Hkl, Uvw } from './indices.js';
-import { SymOp, operationsInput } from './operations.js';
+import { operationsArgument } from './operations.js';
 import type { PointOp } from './operations.js';
 import type { Rational } from './rational.js';
 import { GIVEN, given } from './values.js';
@@ -23,7 +23,7 @@ export function basisInput(basis: unknown, name: string, operation: string): Flo
 function numbersInput(values: readonly number[], name: string, operation: string): Float64Array {
   return Input.of(operation, (w) => w.numbers(values, name));
 }
-import { directArgument, reciprocalArgument, vectorInput } from './vectors.js';
+import { directInput, reciprocalInput } from './vectors.js';
 
 /** The parameters of a cell of space as the native module gives them. */
 interface SpaceParameters {
@@ -145,9 +145,9 @@ export class Lattice {
   /**
    * The lattice of the basis whose columns are the edge vectors.
    *
-   * @throws TypeError where an entry is no number; a `RangeError` for a matrix that is not square
-   * of 1, 2 or 3 rows; a {@link SymcrysError} of the kind `NotFinite` for an entry that is not
-   * finite, `Singular` for a degenerate basis.
+   * @throws TypeError where `basis` is no array of rows or an entry no number; a `RangeError` for
+   * a matrix that is not square of 1, 2 or 3 rows; a {@link SymcrysError} of the kind `NotFinite`
+   * for an entry that is not finite, `Singular` for a degenerate basis.
    * @example
    * ```ts
    * import { Lattice } from 'symcrys';
@@ -246,8 +246,7 @@ export class Lattice {
    */
   direction(uvw: DirectVector): readonly number[] {
     const operation = 'Lattice.direction';
-    const [kind, value] = directArgument(uvw, 'uvw', operation);
-    const direction = vectorInput(kind, value, 'the direction', operation);
+    const [kind, direction] = directInput(uvw, 'uvw', operation);
     return numbersOf(call(() => native.lattice_direction(this.#input(operation), kind, direction)));
   }
 
@@ -267,8 +266,7 @@ export class Lattice {
    */
   faceNormal(hkl: ReciprocalVector): readonly number[] {
     const operation = 'Lattice.faceNormal';
-    const [kind, value] = reciprocalArgument(hkl, 'hkl', operation);
-    const face = vectorInput(kind, value, 'the face', operation);
+    const [kind, face] = reciprocalInput(hkl, 'hkl', operation);
     return numbersOf(call(() => native.lattice_face_normal(this.#input(operation), kind, face)));
   }
 
@@ -291,10 +289,8 @@ export class Lattice {
    */
   angleBetweenDirections(u: DirectVector, v: DirectVector): number {
     const operation = 'Lattice.angleBetweenDirections';
-    const [uKind, uValue] = directArgument(u, 'u', operation);
-    const [vKind, vValue] = directArgument(v, 'v', operation);
-    const uInput = vectorInput(uKind, uValue, 'u', operation);
-    const vInput = vectorInput(vKind, vValue, 'v', operation);
+    const [uKind, uInput] = directInput(u, 'u', operation);
+    const [vKind, vInput] = directInput(v, 'v', operation);
     return call(() =>
       native.lattice_angle_between_directions(this.#input(operation), uKind, uInput, vKind, vInput),
     );
@@ -317,10 +313,8 @@ export class Lattice {
    */
   angleBetweenFaces(h1: ReciprocalVector, h2: ReciprocalVector): number {
     const operation = 'Lattice.angleBetweenFaces';
-    const [kind1, value1] = reciprocalArgument(h1, 'h1', operation);
-    const [kind2, value2] = reciprocalArgument(h2, 'h2', operation);
-    const input1 = vectorInput(kind1, value1, 'h1', operation);
-    const input2 = vectorInput(kind2, value2, 'h2', operation);
+    const [kind1, input1] = reciprocalInput(h1, 'h1', operation);
+    const [kind2, input2] = reciprocalInput(h2, 'h2', operation);
     return call(() =>
       native.lattice_angle_between_faces(this.#input(operation), kind1, input1, kind2, input2),
     );
@@ -351,12 +345,8 @@ export class Lattice {
     options?: { readonly tolerance?: number | undefined },
   ): readonly number[] {
     const operation = 'Lattice.operationsInBravaisGroup';
-    if (!Array.isArray(operations)) {
-      throw new TypeError(`${operation}: the operations must be an array of SymOp, not ${typeof operations}`);
-    }
-    const ops = entriesOf(operations as readonly unknown[]).map((op, i) => instance(op, SymOp, `operation ${i}`, operation));
+    const input = operationsArgument(operations, 'the operations', operation);
     const { tolerance } = optionsOf(options, operation, ['tolerance']);
-    const input = operationsInput(ops, 'the operations', operation);
     return numbersOf(
       call(() => native.lattice_operations_in_bravais_group(this.#input(operation), input, tolerance)),
     );
@@ -563,7 +553,8 @@ export class CellParameters {
    * Reads the JSON form that {@link CellParameters.toJSON} writes, `{ a, b, c, alpha, beta,
    * gamma }`, as the constructor reads its argument.
    *
-   * @throws TypeError where `json` is no object or a parameter no number.
+   * @throws TypeError where `json` is no object or a parameter no number; a `RangeError` for a
+   * parameter that is not finite.
    * @example
    * ```ts
    * import { CellParameters } from 'symcrys';
@@ -764,7 +755,8 @@ export class PlaneCellParameters {
    * Reads the JSON form that {@link PlaneCellParameters.toJSON} writes, `{ a, b, gamma }`, as
    * the constructor reads its argument.
    *
-   * @throws TypeError where `json` is no object or a parameter no number.
+   * @throws TypeError where `json` is no object or a parameter no number; a `RangeError` for a
+   * parameter that is not finite.
    * @example
    * ```ts
    * import { PlaneCellParameters } from 'symcrys';
@@ -934,7 +926,8 @@ export class CellAngles {
    * Reads the JSON form that {@link CellAngles.toJSON} writes, `{ alpha, beta, gamma }`, as the
    * constructor reads its argument.
    *
-   * @throws TypeError where `json` is no object or an angle no number.
+   * @throws TypeError where `json` is no object or an angle no number; a `RangeError` for an
+   * angle that is not finite.
    * @example
    * ```ts
    * import { CellAngles } from 'symcrys';

@@ -11,22 +11,10 @@ import { call, within } from './errors.js';
 import { Rational } from './rational.js';
 import { describe } from './values.js';
 
+export { instance, jsonObject } from './values.js';
+
 /** The kinds of the coefficients of a vector, as the native module reads them. */
 export type Kind = 'indices' | 'exact' | 'float';
-
-/** The argument `name` of `operation` that is to be an instance of `type`: a `TypeError` where it
- * is none. */
-export function instance<T>(
-  value: unknown,
-  type: Function & { readonly prototype: T },
-  name: string,
-  operation: string,
-): T {
-  if (!(value instanceof type)) {
-    throw new TypeError(`${operation}: ${name} must be an instance of ${type.name}, not ${describe(value)}`);
-  }
-  return value as T;
-}
 
 /**
  * The entries of the array `value` of a caller, read by index: a hole, an index at which the caller
@@ -99,22 +87,6 @@ export function options<T extends object>(
   return value;
 }
 
-/** The object of the JSON form of a `type`, `form`, that `operation` reads: a `TypeError` for a
- * value that is no object. */
-export function jsonObject(
-  json: unknown,
-  type: string,
-  form: string,
-  operation: string,
-): Record<string, unknown> {
-  if (typeof json !== 'object' || json === null || Array.isArray(json)) {
-    throw new TypeError(
-      `${operation}: the JSON form of ${type} is an object ${form}, not ${describe(json)}`,
-    );
-  }
-  return json as Record<string, unknown>;
-}
-
 /** A row of numbers, frozen. */
 export function numbers(values: readonly number[]): readonly number[] {
   return Object.freeze([...values]);
@@ -133,7 +105,7 @@ export function rows(values: readonly (readonly number[])[]): readonly (readonly
 export function jsonInteger(value: unknown, name: string, operation: string, least?: number): number {
   const n = within(operation, () => call(() => native.checked_integer(value, name)));
   if (least !== undefined && n < least) {
-    throw new RangeError(`${operation}: ${name} is ${n}, and is ${least} or more`);
+    throw new RangeError(`${operation}: ${name} must be ${least} or more, not ${n}`);
   }
   return n;
 }
@@ -152,9 +124,69 @@ export function jsonIntegers(value: unknown, name: string, operation: string, le
 export function jsonIndex(value: unknown, name: string, count: number, operation: string): number {
   const n = jsonInteger(value, name, operation, 0);
   if (n >= count) {
-    throw new RangeError(`${operation}: ${name} is ${n}, and indexes ${count} entries: it is below ${count}`);
+    throw new RangeError(`${operation}: ${name} must be below ${count}, the number of the entries it indexes, not ${n}`);
   }
   return n;
+}
+
+/** The array `name` of 0-based indices of a JSON form where the crate gives them ascending, each
+ * once (the operations of a site symmetry, of an entry of an orbit and of a Wyckoff position, the
+ * vertices of a facet): a `RangeError` for indices not ascending. Every reader of such a list
+ * reads it here. */
+export function jsonAscending(value: unknown, name: string, operation: string): readonly number[] {
+  const indices = jsonIntegers(value, name, operation, 0);
+  if (indices.some((i, k) => k > 0 && i <= (indices[k - 1] as number))) {
+    throw new RangeError(`${operation}: ${name} must be ascending, each index once`);
+  }
+  return indices;
+}
+
+/**
+ * The point `name` of a JSON form that `operation` reads: exact where its coordinates are JSON
+ * forms of `Rational`s, in floating point where they are numbers (decision 8). A `TypeError` for a
+ * value that is no array or a mix of both, a `RangeError` for another number of coordinates than
+ * 1, 2 or 3 or a number that is not finite. Every reader of a point in a JSON form reads it here.
+ */
+export function jsonPoint(value: unknown, name: string, operation: string): readonly Rational[] | readonly number[] {
+  if (!Array.isArray(value)) {
+    throw new TypeError(
+      `${operation}: ${name} must be an array of coordinates, numbers or JSON forms of Rationals, ` +
+        `not ${describe(value)}`,
+    );
+  }
+  if (value.length < 1 || value.length > 3) {
+    throw new RangeError(`${operation}: ${name} has ${value.length} coordinates, and a point has 1, 2 or 3`);
+  }
+  const coordinates = entriesOf(value);
+  if (coordinates.every((x) => typeof x === 'number')) {
+    if (!coordinates.every((x) => Number.isFinite(x))) {
+      throw new RangeError(`${operation}: a coordinate of ${name} is not finite`);
+    }
+    return numbers(coordinates as number[]);
+  }
+  if (coordinates.every((x) => typeof x === 'object' && x !== null && !Array.isArray(x))) {
+    return Object.freeze(coordinates.map((x) => Rational.fromJSON(x)));
+  }
+  throw new TypeError(
+    `${operation}: the coordinates of ${name} must be all numbers or all JSON forms of Rationals`,
+  );
+}
+
+/** The rows `name` of finite numbers of a JSON form that `operation` reads, frozen: a `TypeError`
+ * for a value that is no array of arrays of numbers, a `RangeError` for a number that is not
+ * finite; the reader checks the lengths that its value asks. */
+export function jsonRows(value: unknown, name: string, operation: string): readonly (readonly number[])[] {
+  if (
+    !Array.isArray(value) ||
+    !entriesOf(value).every((row) => Array.isArray(row) && entriesOf(row).every((x) => typeof x === 'number'))
+  ) {
+    throw new TypeError(`${operation}: ${name} must be an array of rows of numbers, not ${describe(value)}`);
+  }
+  const all = value as readonly (readonly number[])[];
+  if (!all.every((row) => row.every((x) => Number.isFinite(x)))) {
+    throw new RangeError(`${operation}: an entry of ${name} is not finite`);
+  }
+  return rows(all);
 }
 
 /** The string of one character `name` of a JSON form: a `TypeError` for a value that is no string,
@@ -165,7 +197,7 @@ export function jsonLetter(value: unknown, name: string, operation: string): str
   }
   const length = [...value].length;
   if (length !== 1) {
-    throw new RangeError(`${operation}: ${name} is '${value}', of ${length} characters: it is one`);
+    throw new RangeError(`${operation}: ${name} must be one character, not '${value}' of ${length}`);
   }
   return value;
 }

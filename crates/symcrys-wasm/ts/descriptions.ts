@@ -13,7 +13,7 @@ import { Flat, Input } from './flat.js';
 import { Uvw } from './indices.js';
 import * as members from './members.js';
 import { Rational } from './rational.js';
-import { GIVEN, describe, given } from './values.js';
+import { GIVEN, describe, given, sameRationals } from './values.js';
 
 /**
  * The kind of a point operation, by the name of its variant: the identity 1, the inversion 1̄, a
@@ -398,8 +398,9 @@ export class DirectionElements {
    * space only.
    *
    * @throws TypeError where `json` is no object of the fields of their types; a `RangeError` for
-   * a rotation of a direction not of space or an order no rotation has; a {@link SymcrysError} of
-   * the kind `Overflow` for an order beyond ±(2⁵³ − 1).
+   * the zero direction, a rotation of a direction not of space or an order no rotation has; a
+   * {@link SymcrysError} of the kind `Overflow` for an order beyond ±(2⁵³ − 1); the errors of
+   * {@link Uvw.fromJSON}.
    * @example
    * ```ts
    * import { DirectionElements } from 'symcrys';
@@ -787,13 +788,6 @@ export function affineDescriptionsOf(data: Float64Array): AffineOperationDescrip
   return Flat.read(data, (r) => r.list(readAffineDescription));
 }
 
-/** Whether two optional arrays of rationals are equal. */
-function sameVector(a: readonly Rational[] | undefined, b: readonly Rational[] | undefined): boolean {
-  return a === undefined || b === undefined
-    ? a === b
-    : a.length === b.length && a.every((x, i) => x.equals(b[i] as Rational));
-}
-
 /**
  * An operation (W, w) described as ITA describes it under "Symmetry operations" (ITA 2016
  * § 2.1.3.9, pp. 160–161): its kind, the description of its linear part, the translation of a
@@ -985,7 +979,9 @@ export class AffineOperationDescription {
       for (const [name, value, expected] of present) {
         if ((value !== undefined) !== expected) {
           throw new RangeError(
-            `${operation}: ${name} is ${expected ? 'given' : 'not given'} for an operation of the kind ${k}`,
+            expected
+              ? `${operation}: ${name} is missing: an operation of the kind ${k} has one`
+              : `${operation}: ${name} is given, but an operation of the kind ${k} has none`,
           );
         }
       }
@@ -1083,10 +1079,10 @@ export class AffineOperationDescription {
     return (
       o.kind === this.kind &&
       o.linear.equals(this.linear) &&
-      sameVector(o.translation, this.translation) &&
+      sameRationals(o.translation, this.translation) &&
       sameLocation &&
-      sameVector(o.intrinsicTranslation, this.intrinsicTranslation) &&
-      sameVector(o.inversionPoint, this.inversionPoint)
+      sameRationals(o.intrinsicTranslation, this.intrinsicTranslation) &&
+      sameRationals(o.inversionPoint, this.inversionPoint)
     );
   }
 }

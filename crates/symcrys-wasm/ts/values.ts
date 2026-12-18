@@ -1,6 +1,10 @@
 // What the classes of the layer share and no caller sees: the description of a value in a
-// refusal, the token by which the layer makes an instance of the data the crate gave, and the
-// freezing of the data an instance holds.
+// refusal, the refusal of an argument that is no instance of its class and of a JSON form that is
+// no object, the token by which the layer makes an instance of the data the crate gave, the
+// freezing of the data an instance holds, and the equality of the arrays it holds. The module
+// imports nothing, so that every module, `Rational` included, reads its arguments here.
+
+import type { Rational } from './rational.js';
 
 /** A value of a caller as a refusal names it: its `typeof`, `null`, an array, an instance of its
  * class, or an object. */
@@ -10,6 +14,36 @@ export function describe(value: unknown): string {
   if (typeof value !== 'object') return typeof value;
   const name: unknown = Object.getPrototypeOf(value)?.constructor?.name;
   return typeof name === 'string' && name !== '' && name !== 'Object' ? `an instance of ${name}` : 'an object';
+}
+
+/** The argument `name` of `operation` that is to be an instance of `type`: a `TypeError` where it
+ * is none. */
+export function instance<T>(
+  value: unknown,
+  type: Function & { readonly prototype: T },
+  name: string,
+  operation: string,
+): T {
+  if (!(value instanceof type)) {
+    throw new TypeError(`${operation}: ${name} must be an instance of ${type.name}, not ${describe(value)}`);
+  }
+  return value as T;
+}
+
+/** The object of the JSON form of a `type`, `form`, that `operation` reads: a `TypeError` for a
+ * value that is no object. */
+export function jsonObject(
+  json: unknown,
+  type: string,
+  form: string,
+  operation: string,
+): Record<string, unknown> {
+  if (typeof json !== 'object' || json === null || Array.isArray(json)) {
+    throw new TypeError(
+      `${operation}: the JSON form of ${type} is an object ${form}, not ${describe(json)}`,
+    );
+  }
+  return json as Record<string, unknown>;
 }
 
 /**
@@ -23,12 +57,30 @@ export function given<T>(type: Function & { readonly prototype: T }, ...data: un
   return Reflect.construct(type, [GIVEN, ...data]) as T;
 }
 
-/** Freezes arrays and plain objects and everything in them; instances of the package are
- * frozen already. */
+/** Freezes arrays and plain objects and everything in them (the data of an instance, the data of
+ * an error); instances of the package are frozen already. */
 export function frozen<T>(value: T): T {
   if (typeof value === 'object' && value !== null && !Object.isFrozen(value)) {
     for (const inner of Object.values(value)) frozen(inner);
     Object.freeze(value);
   }
   return value;
+}
+
+/** Whether two arrays of numbers, or of arrays of them, hold the same numbers. */
+export function sameNumbers(a: readonly unknown[], b: readonly unknown[]): boolean {
+  return (
+    a.length === b.length &&
+    a.every((x, i) => {
+      const y = b[i];
+      return Array.isArray(x) && Array.isArray(y) ? sameNumbers(x, y) : x === y;
+    })
+  );
+}
+
+/** Whether two optional arrays of rationals are equal, each rational by its `equals`. */
+export function sameRationals(a: readonly Rational[] | undefined, b: readonly Rational[] | undefined): boolean {
+  return a === undefined || b === undefined
+    ? a === b
+    : a.length === b.length && a.every((x, i) => x.equals(b[i] as Rational));
 }

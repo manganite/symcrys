@@ -1445,7 +1445,10 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
     equality of the fields, derived in the crate; a value of another class or dimension is never
     equal. Its `fromJSON` checks the shape and the types of the fields, refuses with a
     `RangeError` what the crate never gives (a zero direction, an order of a rotation that no
-    rotation has, parts of different dimensions or counts, a setting of another group than the
+    rotation has, an n that no symmetry element of its kind has, indices that the crate gives
+    ascending, each once, in another order (the operations of a site symmetry, of an entry of an
+    orbit and of a Wyckoff position, the vertices of a facet), parts of different dimensions or
+    counts, a setting of another group than the
     key, a correspondence that is no list of operations of the group), and makes the value of
     them, a field that is a value of the package read by its own `fromJSON`, whose errors name
     the outer reader (GUIDE.md §5, "Errors"); a field whose class

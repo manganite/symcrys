@@ -3,11 +3,11 @@
 // and p as plain values (rule Q). Every value is made, read and answered by the crate.
 
 import * as native from '../pkg/symcrys_wasm.js';
-import { exactness, instance, jsonObject, options as optionsOf } from './arguments.js';
+import { instance, jsonObject, options as optionsOf } from './arguments.js';
 import { call } from './errors.js';
 import { Flat, Input } from './flat.js';
 import type { Hkl, Uvw } from './indices.js';
-import { directArgument, reciprocalArgument, vectorInput } from './vectors.js';
+import { directInput, pointInput, reciprocalInput } from './vectors.js';
 import type { Rational } from './rational.js';
 import { GIVEN, given } from './values.js';
 
@@ -144,10 +144,11 @@ export class CoordinateChange {
    * of p is the fraction it is written to rounding. The tolerance is that of operations, by
    * default {@link EPSILON}.
    *
-   * @throws TypeError where an entry is no number or the options no object; a `RangeError` for
-   * parts of different or no dimension 1, 2 or 3; a {@link SymcrysError} of the kind
-   * `InvalidTolerance`, `NotFinite`, `NotRational` for an entry of P without such a fraction,
-   * `NotWrittenFraction` for a component of p without one, `Singular` where det P = 0.
+   * @throws TypeError where a part is no array, an entry no number or the options no object; a
+   * `RangeError` for parts of different or no dimension 1, 2 or 3; a {@link SymcrysError} of the
+   * kind `InvalidTolerance`, `NotFinite`, `NotRational` for an entry of P without such a fraction,
+   * `NotWrittenFraction` for a component of p without one, `Singular` where det P = 0,
+   * `Overflow` for a fraction whose numerator or denominator does not fit.
    * @example
    * ```ts
    * import { CoordinateChange } from 'symcrys';
@@ -318,8 +319,7 @@ export class CoordinateChange {
   point(x: readonly number[]): readonly number[];
   point(x: readonly Rational[] | readonly number[]): readonly Rational[] | readonly number[] {
     const operation = 'CoordinateChange.point';
-    const kind = exactness(x, 'the point', operation);
-    const point = vectorInput(kind, x, 'the point', operation);
+    const [kind, point] = pointInput(x, operation);
     return vectorOf(kind, call(() => native.coordinate_change_point(changeInput(this, operation), kind, point)));
   }
 
@@ -345,8 +345,7 @@ export class CoordinateChange {
   direction(uvw: readonly number[]): readonly number[];
   direction(uvw: Uvw | readonly Rational[] | readonly number[]): readonly Rational[] | readonly number[] {
     const operation = 'CoordinateChange.direction';
-    const [kind, value] = directArgument(uvw, 'uvw', operation);
-    const direction = vectorInput(kind, value, 'the direction', operation);
+    const [kind, direction] = directInput(uvw, 'uvw', operation);
     return vectorOf(kind, call(() => native.coordinate_change_direction(changeInput(this, operation), kind, direction)));
   }
 
@@ -374,8 +373,7 @@ export class CoordinateChange {
   face(hkl: readonly number[]): readonly number[];
   face(hkl: Hkl | readonly Rational[] | readonly number[]): readonly Rational[] | readonly number[] {
     const operation = 'CoordinateChange.face';
-    const [kind, value] = reciprocalArgument(hkl, 'hkl', operation);
-    const face = vectorInput(kind, value, 'the face', operation);
+    const [kind, face] = reciprocalInput(hkl, 'hkl', operation);
     return vectorOf(kind, call(() => native.coordinate_change_face(changeInput(this, operation), kind, face)));
   }
 

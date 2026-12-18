@@ -405,8 +405,8 @@ impl<'a> Input<'a> {
 
 /// Encodes a struct as its fields, in the order listed, which is the order its reader reads.
 macro_rules! encode_fields {
-    ($ty:ty { $($field:ident),+ $(,)? }) => {
-        impl $crate::flat::Encode for $ty {
+    ($ty:ident $(<const $n:ident>)? { $($field:ident),+ $(,)? }) => {
+        impl$(<const $n: usize>)? $crate::flat::Encode for $ty$(<$n>)? {
             fn encode(&self, out: &mut $crate::flat::Flat) {
                 $($crate::flat::Encode::encode(&self.$field, out);)+
             }

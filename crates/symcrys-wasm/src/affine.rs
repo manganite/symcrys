@@ -4,16 +4,19 @@
 //! translations, as flat data (`crate::flat`). A description that an instance passes back
 //! (`lineDirection()`) is read as the crate's struct again; every answer is the crate's.
 
-use symcrys::{AffineOperationDescription, AffineOperationKind, NonMagnetic, Rational, Vector};
+use symcrys::{
+    AffineOperationDescription, AffineOperationKind, Coordinates, NonMagnetic, Rational, Vector,
+};
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
 
-use crate::analyses::{DescriptionParts, GivenDescription, dimension_of};
+use crate::analyses::{DescriptionParts, GivenDescription};
+use crate::arrays::dimension_given;
 use crate::arrays::{by_dimension, integers_result, rationals_result, vector};
 use crate::boundary::Refusal;
 use crate::conversion::Parts;
 use crate::flat::{Flat, Input, encode_fields};
-use crate::indices::{CoordinatesParts, GivenCoordinates};
+use crate::indices::GivenCoordinates;
 use crate::names::{Member, member_named, named};
 use crate::operations::Given;
 use crate::settings::{by_setting, setting_of};
@@ -30,16 +33,16 @@ named!(AffineOperationKind {
 });
 
 /// [`AffineOperationDescription`] as the fields of a flat result, in their order.
-pub(crate) struct AffineDescriptionParts {
+pub(crate) struct AffineDescriptionParts<const N: usize> {
     kind: Member<AffineOperationKind>,
     linear: DescriptionParts,
     translation: Option<Vec<Parts>>,
-    location: Option<CoordinatesParts>,
+    location: Option<Coordinates<N>>,
     intrinsic_translation: Option<Vec<Parts>>,
     inversion_point: Option<Vec<Parts>>,
 }
 
-encode_fields!(AffineDescriptionParts {
+encode_fields!(AffineDescriptionParts<const N> {
     kind,
     linear,
     translation,
@@ -48,9 +51,9 @@ encode_fields!(AffineDescriptionParts {
     inversion_point
 });
 
-impl AffineDescriptionParts {
+impl<const N: usize> AffineDescriptionParts<N> {
     /// The parts of `d`, a result of `operation`.
-    pub(crate) fn of<const N: usize>(
+    pub(crate) fn of(
         d: &AffineOperationDescription<N>,
         operation: &'static str,
     ) -> Result<Self, Refusal> {
@@ -62,10 +65,7 @@ impl AffineDescriptionParts {
             kind: Member(d.kind),
             linear: DescriptionParts::of(&d.linear, operation)?,
             translation: vector(d.translation)?,
-            location: d
-                .location
-                .map(|l| CoordinatesParts::of(&l, operation))
-                .transpose()?,
+            location: d.location,
             intrinsic_translation: vector(d.intrinsic_translation)?,
             inversion_point: vector(d.inversion_point)?,
         })
@@ -107,16 +107,23 @@ fn described<const N: usize>(given: Given, operation: &'static str) -> Result<Ve
 ///
 /// # Errors
 ///
-/// A `TypeError` for a point operation or one with time reversal; the crate's refusals.
+/// A `TypeError` for a point operation or one with time reversal, which says which it is; the
+/// crate's refusals.
 #[wasm_bindgen]
 pub fn sym_op_describe(
     #[wasm_bindgen(unchecked_param_type = "Float64Array")] op: &[f64],
 ) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "SymOp.describe";
     let given = Given::read(op, OPERATION)?;
-    if given.kind() != (false, true) {
+    let (time_reversal, translation) = given.kind();
+    if !translation || time_reversal {
+        let which = if translation {
+            "has a time reversal"
+        } else {
+            "is a point operation"
+        };
         return Err(Refusal::Type(format!(
-            "{OPERATION}: is asked of an affine operation without time reversal"
+            "{OPERATION}: is asked of an affine operation without time reversal; this one {which}"
         ))
         .into());
     }
@@ -129,7 +136,7 @@ pub fn sym_op_describe(
 }
 
 /// A description of an affine operation that an instance passes, as the layer wrote it
-/// (`writeAffineDescription` of `ts/descriptions.ts`): its kind as the name of its member, the
+/// (`lineDirection` of `ts/descriptions.ts`): its kind as the name of its member, the
 /// description of its linear part, its translation part, the location of its element, its
 /// intrinsic translation and its inversion point, each but the kind and the linear part an option.
 struct Fields {
@@ -206,7 +213,7 @@ pub fn affine_operation_description_line_direction(
 ) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "AffineOperationDescription.lineDirection";
     let fields = Fields::read(description, OPERATION)?;
-    let n = dimension_of(n, OPERATION)?;
+    let n = dimension_given(n, OPERATION)?;
     Ok(by_dimension!(
         n,
         "the dimension",

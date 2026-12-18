@@ -12,74 +12,33 @@ use wasm_bindgen::prelude::wasm_bindgen;
 use crate::arrays::{by_dimension, dimension, number_rows, numbers, square};
 use crate::boundary::{Refusal, count_result, number, tolerance};
 use crate::conversion::js_number;
-use crate::flat::{Flat, encode_fields};
+use crate::flat::{Encode, Flat};
 use crate::operations::{Given, Reversal};
 use crate::vectors::{Coefficients, direct, reciprocal};
 
-/// The parameters of a cell of space as the fields of a flat result, in their order.
-struct Space {
-    a: f64,
-    b: f64,
-    c: f64,
-    alpha: f64,
-    beta: f64,
-    gamma: f64,
-}
-
-/// The parameters of a cell of the plane as the fields of a flat result, in their order.
-struct Plane {
-    a: f64,
-    b: f64,
-    gamma: f64,
-}
-
-/// The angles of a cell as the fields of a flat result, in their order.
-struct Angles {
-    alpha: f64,
-    beta: f64,
-    gamma: f64,
-}
-
-encode_fields!(Space {
-    a,
-    b,
-    c,
-    alpha,
-    beta,
-    gamma
-});
-encode_fields!(Plane { a, b, gamma });
-encode_fields!(Angles { alpha, beta, gamma });
-
-impl From<CellParameters> for Space {
-    fn from(p: CellParameters) -> Self {
-        Self {
-            a: p.a,
-            b: p.b,
-            c: p.c,
-            alpha: p.alpha,
-            beta: p.beta,
-            gamma: p.gamma,
+/// The parameters of a cell of space as a result: its fields in their order.
+impl Encode for CellParameters {
+    fn encode(&self, out: &mut Flat) {
+        for x in [self.a, self.b, self.c, self.alpha, self.beta, self.gamma] {
+            x.encode(out);
         }
     }
 }
 
-impl From<PlaneCellParameters> for Plane {
-    fn from(p: PlaneCellParameters) -> Self {
-        Self {
-            a: p.a,
-            b: p.b,
-            gamma: p.gamma,
+/// The parameters of a cell of the plane as a result: its fields in their order.
+impl Encode for PlaneCellParameters {
+    fn encode(&self, out: &mut Flat) {
+        for x in [self.a, self.b, self.gamma] {
+            x.encode(out);
         }
     }
 }
 
-impl From<CellAngles> for Angles {
-    fn from(p: CellAngles) -> Self {
-        Self {
-            alpha: p.alpha,
-            beta: p.beta,
-            gamma: p.gamma,
+/// The angles of a cell as a result: its fields in their order.
+impl Encode for CellAngles {
+    fn encode(&self, out: &mut Flat) {
+        for x in [self.alpha, self.beta, self.gamma] {
+            x.encode(out);
         }
     }
 }
@@ -178,7 +137,7 @@ pub fn cell_parameters_new(
 ) -> Result<Vec<f64>, JsValue> {
     let p = space([a, b, c, alpha, beta, gamma], "CellParameters")?;
     finite_space(&p, "CellParameters")?;
-    Ok(Flat::of(&Space::from(p), "CellParameters")?)
+    Ok(Flat::of(&p, "CellParameters")?)
 }
 
 /// `CellParameters.fromJSON(json)`: the parameters of the fields of the JSON form.
@@ -197,7 +156,7 @@ pub fn cell_parameters_from_json(
 ) -> Result<Vec<f64>, JsValue> {
     let p = space([a, b, c, alpha, beta, gamma], "CellParameters.fromJSON")?;
     finite_space(&p, "CellParameters.fromJSON")?;
-    Ok(Flat::of(&Space::from(p), "CellParameters.fromJSON")?)
+    Ok(Flat::of(&p, "CellParameters.fromJSON")?)
 }
 
 /// `lattice()` of `CellParameters`: the lattice of the cell in the Cartesian frame of the crate.
@@ -237,10 +196,7 @@ pub fn cell_parameters_angles(
     #[wasm_bindgen(unchecked_param_type = "number")] gamma: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
     let p = space([a, b, c, alpha, beta, gamma], "CellParameters.angles")?;
-    Ok(Flat::of(
-        &Angles::from(p.angles()),
-        "CellParameters.angles",
-    )?)
+    Ok(Flat::of(&p.angles(), "CellParameters.angles")?)
 }
 
 /// `equals(other)` of `CellParameters` (`PartialEq` of the crate).
@@ -285,7 +241,7 @@ pub fn plane_cell_parameters_new(
         &[("a", p.a), ("b", p.b), ("gamma", p.gamma)],
         "PlaneCellParameters",
     )?;
-    Ok(Flat::of(&Plane::from(p), "PlaneCellParameters")?)
+    Ok(Flat::of(&p, "PlaneCellParameters")?)
 }
 
 /// `PlaneCellParameters.fromJSON(json)`: the parameters of the fields of the JSON form.
@@ -302,7 +258,7 @@ pub fn plane_cell_parameters_from_json(
     const OPERATION: &str = "PlaneCellParameters.fromJSON";
     let p = plane([a, b, gamma], OPERATION)?;
     finite(&[("a", p.a), ("b", p.b), ("gamma", p.gamma)], OPERATION)?;
-    Ok(Flat::of(&Plane::from(p), OPERATION)?)
+    Ok(Flat::of(&p, OPERATION)?)
 }
 
 /// `lattice()` of `PlaneCellParameters`: the lattice of the cell of the plane.
@@ -357,7 +313,7 @@ pub fn cell_angles_new(
 ) -> Result<Vec<f64>, JsValue> {
     let p = angles([alpha, beta, gamma], "CellAngles")?;
     finite_angles(&p, "CellAngles")?;
-    Ok(Flat::of(&Angles::from(p), "CellAngles")?)
+    Ok(Flat::of(&p, "CellAngles")?)
 }
 
 /// `CellAngles.fromJSON(json)`: the angles of the fields of the JSON form.
@@ -373,7 +329,7 @@ pub fn cell_angles_from_json(
 ) -> Result<Vec<f64>, JsValue> {
     let p = angles([alpha, beta, gamma], "CellAngles.fromJSON")?;
     finite_angles(&p, "CellAngles.fromJSON")?;
-    Ok(Flat::of(&Angles::from(p), "CellAngles.fromJSON")?)
+    Ok(Flat::of(&p, "CellAngles.fromJSON")?)
 }
 
 /// `isCell()` of `CellAngles`: whether the angles belong to a cell.
@@ -702,11 +658,11 @@ pub fn lattice_parameters(
     let rows = basis_rows(basis, OPERATION)?;
     match dimension(rows.len(), "the basis", OPERATION)? {
         3 => Ok(Flat::of(
-            &Space::from(lattice::<3>(rows, "the basis", OPERATION)?.parameters()),
+            &lattice::<3>(rows, "the basis", OPERATION)?.parameters(),
             OPERATION,
         )?),
         2 => Ok(Flat::of(
-            &Plane::from(lattice::<2>(rows, "the basis", OPERATION)?.parameters()),
+            &lattice::<2>(rows, "the basis", OPERATION)?.parameters(),
             OPERATION,
         )?),
         _ => Err(Refusal::Range(format!(

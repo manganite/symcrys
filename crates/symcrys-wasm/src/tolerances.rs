@@ -13,7 +13,7 @@ use symcrys::{Directions, EPSILON, IndexSymmetry, Metric, Operations, Points, To
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
 
-use crate::boundary::{Refusal, integer_result, to_js};
+use crate::boundary::{Refusal, count_result, integer_result, to_js};
 
 /// The constants, each a `number`, by the names of the crate (`ToleranceConstants` in TypeScript).
 #[derive(Serialize)]
@@ -56,12 +56,6 @@ export type ToleranceConstants = Record<
 >;
 ";
 
-/// A count of the crate as a `number`.
-fn count(n: usize, operation: &'static str) -> Result<f64, Refusal> {
-    let n = i64::try_from(n).map_err(|_| Refusal::Range(format!("{operation}: {n}")))?;
-    integer_result(n, operation)
-}
-
 /// The constants of the crate, read by the initialisation of the layer in TypeScript.
 ///
 /// # Errors
@@ -70,25 +64,27 @@ fn count(n: usize, operation: &'static str) -> Result<f64, Refusal> {
 #[wasm_bindgen(unchecked_return_type = "ToleranceConstants")]
 pub fn tolerance_constants() -> Result<JsValue, JsValue> {
     const OPERATION: &str = "tolerances";
-    let largest = i64::try_from(LARGEST_EXACT_COUNT)
-        .map_err(|_| Refusal::Range(format!("{OPERATION}: {LARGEST_EXACT_COUNT}")))?;
     Ok(to_js(&Constants {
         EPSILON,
-        CALLER_GROUP_ORDER: count(CALLER_GROUP_ORDER, OPERATION)?,
-        CRYSTAL_CLASS_ORDER: count(CRYSTAL_CLASS_ORDER, OPERATION)?,
+        CALLER_GROUP_ORDER: count_result(CALLER_GROUP_ORDER, OPERATION)?,
+        CRYSTAL_CLASS_ORDER: count_result(CRYSTAL_CLASS_ORDER, OPERATION)?,
         EXACT_DENOMINATOR: integer_result(EXACT_DENOMINATOR, OPERATION)?,
         EXACT_FRACTION_EPSILON,
         EXACT_GROUP_MATCH,
         FLAT_CELL_RATIO,
         HALF_LEAST_DISTANCE,
-        IDEAL_PASSES: count(IDEAL_PASSES, OPERATION)?,
+        IDEAL_PASSES: count_result(IDEAL_PASSES, OPERATION)?,
         IDEAL_RESIDUAL,
-        LARGEST_EXACT_COUNT: integer_result(largest, OPERATION)?,
-        LINE_POINT_GROUP_ORDER: count(LINE_POINT_GROUP_ORDER, OPERATION)?,
-        MAGNETIC_POINT_GROUP_ORDER: count(MAGNETIC_POINT_GROUP_ORDER, OPERATION)?,
+        // 2⁵³ − 1, which an `i64` holds, beyond the counts of 32 bits (`usize` in WebAssembly).
+        LARGEST_EXACT_COUNT: integer_result(
+            i64::try_from(LARGEST_EXACT_COUNT).map_err(|_| Refusal::result_overflow(OPERATION))?,
+            OPERATION,
+        )?,
+        LINE_POINT_GROUP_ORDER: count_result(LINE_POINT_GROUP_ORDER, OPERATION)?,
+        MAGNETIC_POINT_GROUP_ORDER: count_result(MAGNETIC_POINT_GROUP_ORDER, OPERATION)?,
         NEAR_COPIES_FACTOR,
-        PLANE_POINT_GROUP_ORDER: count(PLANE_POINT_GROUP_ORDER, OPERATION)?,
-        SYMMETRY_ELEMENTS: count(SYMMETRY_ELEMENTS, OPERATION)?,
+        PLANE_POINT_GROUP_ORDER: count_result(PLANE_POINT_GROUP_ORDER, OPERATION)?,
+        SYMMETRY_ELEMENTS: count_result(SYMMETRY_ELEMENTS, OPERATION)?,
         OPERATIONS_TOLERANCE_BOUND: Operations::BOUND,
         DIRECTIONS_TOLERANCE_BOUND: Directions::BOUND,
         POINTS_TOLERANCE_BOUND: Points::BOUND,
