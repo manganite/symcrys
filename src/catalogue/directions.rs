@@ -1,7 +1,8 @@
-//! The lattice symmetry directions of the crystal systems of space and of the plane, data of their
-//! families: the directions an oriented Hermann–Mauguin or site-symmetry symbol reads along.
+//! The lattice symmetry directions of the crystal systems of space, with their axes, and of the
+//! lattice systems of the plane, data of their families: the directions an oriented
+//! Hermann–Mauguin or site-symmetry symbol reads along.
 
-use super::{CrystalSystem, PlaneCrystalSystem};
+use super::{CrystalSystem, PlaneLatticeSystem};
 use crate::lattice::Uvw;
 
 // Convention data (GUIDE.md §3): the lattice symmetry directions of ITA 2016 Table 2.1.3.1
@@ -69,9 +70,9 @@ const HEXAGONAL_PLANE: [&[Uvw<2>]; 2] = [
     &[Uvw([1, -1]), Uvw([1, 2]), Uvw([-2, -1])],
 ];
 
-impl PlaneCrystalSystem {
+impl PlaneLatticeSystem {
     /// The lattice symmetry directions of ITA 2016 Table 2.1.3.1 (p. 151, "Two dimensions") for
-    /// the lattice of the system, by position of the full Hermann–Mauguin symbol after the
+    /// the lattices of the system, by position of the full Hermann–Mauguin symbol after the
     /// rotation point (secondary, tertiary), each position a set of equivalent directions \[uv\]
     /// in printed order and with printed signs, the printed representative first; none for the
     /// oblique system.

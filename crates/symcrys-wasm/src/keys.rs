@@ -654,6 +654,25 @@ pub fn plane_crystal_system(
     })
 }
 
+/// `latticeSystems()` of a plane point group, by the names of the variants.
+///
+/// # Errors
+///
+/// A `TypeError` for an ordinal that is no integer, a `RangeError` for one of no key.
+#[wasm_bindgen]
+pub fn plane_lattice_systems(
+    #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] ordinal: &JsValue,
+) -> Result<Vec<String>, JsValue> {
+    by_key!(family, "latticeSystems", plane_point, |K, OPERATION| {
+        let k: K = key(ordinal, "the key", OPERATION)?;
+        Ok(k.lattice_systems()
+            .iter()
+            .map(|s| s.name().to_owned())
+            .collect())
+    })
+}
+
 /// `number()` of a group with translations: its number in its family.
 ///
 /// # Errors

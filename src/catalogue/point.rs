@@ -161,6 +161,14 @@ impl sealed::Operations for CrystalClass {
 
 impl PointGroupKey for CrystalClass {}
 
+impl point_group::Holohedries for CrystalClass {
+    type System = LatticeSystem;
+
+    fn lattice_systems_of(key: Self) -> &'static [LatticeSystem] {
+        key.lattice_systems()
+    }
+}
+
 /// A crystal system (ITA 2016 Table 3.2.2.1, p. 738).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -315,24 +323,7 @@ impl LatticeSystem {
     /// Where no class or more than one of the highest order acts on the lattices of the system, a
     /// fault of the crate's data.
     pub fn holohedry(self) -> CrystalClass {
-        let acting: Vec<CrystalClass> = CrystalClass::ALL
-            .iter()
-            .copied()
-            .filter(|c| c.lattice_systems().contains(&self))
-            .collect();
-        let order = acting
-            .iter()
-            .map(|c| c.order())
-            .max()
-            .expect("classes act on the lattices of every lattice system");
-        match acting
-            .iter()
-            .filter(|c| c.order() == order)
-            .collect::<Vec<_>>()[..]
-        {
-            [&c] => c,
-            _ => unreachable!("one class of the highest order acts on the lattices of {self:?}"),
-        }
+        point_group::holohedry(&[self])
     }
 }
 

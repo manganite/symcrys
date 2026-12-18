@@ -14,11 +14,10 @@ static POSITIONS: Cache<PlanePointGroup, Box<[Box<[WyckoffPosition<2>]>]>> = Cac
 
 impl Family<2> for PlanePointGroup {
     fn frame(setting: Setting<Self>) -> Frame<Self, 2> {
-        let system = setting.key().crystal_system();
         Frame {
             symbol: Symbol::Oriented {
                 rotation_point: true,
-                directions: system.symmetry_directions(),
+                directions: setting.lattice_system().symmetry_directions(),
                 set_order: SetOrder::Directions,
             },
             derivation: None,

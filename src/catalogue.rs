@@ -28,7 +28,7 @@ pub use frieze::FriezeGroup;
 pub use line::{LineGroup, LinePointGroup};
 pub use magnetic::{FamilyGroupMap, MagneticGroupKey};
 pub use magnetic_point::{BlackWhitePointGroup, MagneticPointGroup};
-pub use plane::{PlaneCrystalSystem, PlaneGroup, PlanePointGroup};
+pub use plane::{PlaneCrystalSystem, PlaneGroup, PlaneLatticeSystem, PlanePointGroup};
 pub use point::{
     AxesChoice, CrystalClass, CrystalFamily, CrystalSystem, LatticeAxes, LatticeSystem,
 };

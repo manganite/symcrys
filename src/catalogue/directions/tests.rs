@@ -83,10 +83,10 @@ fn the_symmetry_directions_of_the_plane_lattices_are_those_of_table_2_1_3_1() {
     assert_eq!(rows.len(), 6);
     for row in &rows[2..] {
         let system = match row[0] {
-            "Oblique" => PlaneCrystalSystem::Oblique,
-            "Rectangular" => PlaneCrystalSystem::Rectangular,
-            "Square" => PlaneCrystalSystem::Square,
-            "Hexagonal" => PlaneCrystalSystem::Hexagonal,
+            "Oblique" => PlaneLatticeSystem::Oblique,
+            "Rectangular" => PlaneLatticeSystem::Rectangular,
+            "Square" => PlaneLatticeSystem::Square,
+            "Hexagonal" => PlaneLatticeSystem::Hexagonal,
             other => panic!("no lattice of the plane {other}"),
         };
         assert_eq!(row[1], "Rotation point in plane");

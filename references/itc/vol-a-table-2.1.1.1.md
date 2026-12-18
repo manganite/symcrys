@@ -8,7 +8,9 @@ Transcription conventions: a leading minus sign is an overbar (`-3`). The point-
 the printed box markers as suffixes: `(L)` dashed box, a Laue group; `(H)` full box, a Laue group
 that is also a lattice point symmetry (holohedry). "deg" means degrees. The three-dimensional block
 is the first table; the two-dimensional block, transcribed on 2026-11-24, is the section "Two
-dimensions" below the footnotes. The one-dimensional row is not transcribed.
+dimensions" below the footnotes; the one-dimensional row, transcribed on 2026-12-18, is the last
+section, "One dimension", where a dash is the printed dash of a cell that needs no name and `p` the
+printed script p.
 
 | Crystal family | Symbol | Crystal system | Crystallographic point groups | No. of space groups | Restrictions on cell parameters | Parameters to be determined | Bravais lattices |
 |----------------|--------|----------------|-------------------------------|---------------------|---------------------------------|-----------------------------|------------------|
@@ -46,3 +48,12 @@ to the printed footnotes above ((c) = section mark, here on γ of the oblique fa
 | Rectangular (orthorhombic) | o | Rectangular | m, 2mm (H) | 7 | gamma = 90 deg | a, b | op, oc |
 | Square (tetragonal) | t | Square | 4 (L), 4mm (H) | 3 | a = b; gamma = 90 deg | a | tp |
 | Hexagonal | h | Hexagonal | 3, 6 (L), 3m, 6mm (H) | 5 | a = b; gamma = 120 deg | a | hp |
+
+## One dimension
+
+The block "One dimension" of the same table, p. 143, in the same columns: the one row, whose
+crystal family, symbol and crystal system are printed as dashes.
+
+| Crystal family | Symbol | Crystal system | Crystallographic point groups | No. of space groups | Restrictions on cell parameters | Parameters to be determined | Bravais lattices |
+|----------------|--------|----------------|-------------------------------|---------------------|---------------------------------|-----------------------------|------------------|
+| – | – | – | 1, m (H) | 2 | None | a | p |

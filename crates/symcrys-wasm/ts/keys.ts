@@ -10,7 +10,7 @@
 
 import * as native from '../pkg/symcrys_wasm.js';
 import { options } from './arguments.js';
-import type { LatticeSystem, PlaneBravaisLattice, UniqueAxis } from './cells.js';
+import type { LatticeSystem, PlaneBravaisLattice, PlaneLatticeSystem, UniqueAxis } from './cells.js';
 import { call } from './errors.js';
 import { Flat } from './flat.js';
 import * as members from './members.js';
@@ -1541,6 +1541,25 @@ export class PlanePointGroup {
     return call(() =>
       native.plane_crystal_system('PlanePointGroup', this.#position),
     ) as PlaneCrystalSystem;
+  }
+
+  /**
+   * The lattice systems the group belongs to (ITA 2016 § 1.3.4.4.2): the one of its crystal
+   * system.
+   *
+   * @example
+   * ```ts
+   * import { PlanePointGroup } from 'symcrys';
+   *
+   * PlanePointGroup.of('3m').latticeSystems(); // => ['Hexagonal']
+   * ```
+   */
+  latticeSystems(): readonly PlaneLatticeSystem[] {
+    return Object.freeze(
+      call(() =>
+        native.plane_lattice_systems('PlanePointGroup', this.#position),
+      ) as PlaneLatticeSystem[],
+    );
   }
 
   /**

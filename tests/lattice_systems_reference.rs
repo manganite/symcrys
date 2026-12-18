@@ -2,16 +2,23 @@
 //! every crystal system and the holohedries marked (H) of Table 2.1.1.1 (p. 143); the lattice
 //! systems with their Bravais types and holohedries of Table 1.3.4.1 (p. 39); and the lattice
 //! systems of a class, those whose Bravais types Table 1.3.4.1 gives for a Bravais lattice that
-//! Table 2.1.1.1 prints for the crystal system of the class.
+//! Table 2.1.1.1 prints for the crystal system of the class. In the plane, which Table 1.3.4.1
+//! leaves out: the four lattice systems with the lattice point groups of Table 3.1.1.1 (a)
+//! (p. 699), the holohedries marked (H) and the Bravais lattices of the block "Two dimensions" of
+//! Table 2.1.1.1, and the lattice system of each plane point group, that of the Bravais lattices of
+//! its crystal system.
 
 mod common;
 
 use std::collections::BTreeSet;
 
-use common::keys::class;
+use common::keys::{class, plane_point_group};
 use common::markdown::{Document, Table};
 use symcrys::crystal_classes::{
     BravaisLattice, CrystalClass, CrystalFamily, CrystalSystem, LatticeAxes, LatticeSystem,
+};
+use symcrys::plane_point_groups::{
+    PlaneBravaisLattice, PlaneCrystalSystem, PlaneLatticeSystem, PlanePointGroup,
 };
 use symcrys::{CatalogueKey, Rational, SettingQuery};
 
@@ -244,4 +251,118 @@ fn the_rhombohedral_lattice_basis_is_the_obverse_cell_of_table_1_5_1_1() {
         compared += 1;
     }
     assert_eq!(compared, 5);
+}
+
+/// The first table of a section of a transcription.
+fn section_table(path: &str, section: &str) -> Table {
+    Document::parse(&common::read(path))
+        .section(section)
+        .unwrap()
+        .tables()
+        .unwrap()
+        .remove(0)
+}
+
+fn plane_system(name: &str) -> PlaneCrystalSystem {
+    match name {
+        "Oblique" => PlaneCrystalSystem::Oblique,
+        "Rectangular" => PlaneCrystalSystem::Rectangular,
+        "Square" => PlaneCrystalSystem::Square,
+        "Hexagonal" => PlaneCrystalSystem::Hexagonal,
+        _ => panic!("no crystal system of the plane {name}"),
+    }
+}
+
+/// The lattice system of the plane named after a crystal family of Table 3.1.1.1 (a), by the name
+/// of the plane in brackets where the family has one: "orthorhombic (rectangular)".
+fn plane_lattice_system(family: &str) -> PlaneLatticeSystem {
+    let name = family
+        .split_once(" (")
+        .map_or(family, |(_, plane)| plane.trim_end_matches(')'));
+    match name {
+        "oblique" => PlaneLatticeSystem::Oblique,
+        "rectangular" => PlaneLatticeSystem::Rectangular,
+        "square" => PlaneLatticeSystem::Square,
+        "hexagonal" => PlaneLatticeSystem::Hexagonal,
+        _ => panic!("no lattice system of the plane {family}"),
+    }
+}
+
+#[test]
+fn the_lattice_systems_have_the_lattice_point_groups_of_table_3_1_1_1() {
+    // Two dimensions: one lattice system for each printed column, in its order.
+    let t = section_table(
+        "references/itc/vol-a-2016-table-3.1.1.1.md",
+        "Two dimensions",
+    );
+    let printed: Vec<(PlaneLatticeSystem, PlanePointGroup)> = t
+        .rows
+        .iter()
+        .map(|row| {
+            (
+                plane_lattice_system(&row[2]),
+                plane_point_group(&row[0]).unwrap(),
+            )
+        })
+        .collect();
+    let ours: Vec<(PlaneLatticeSystem, PlanePointGroup)> = PlaneLatticeSystem::ALL
+        .iter()
+        .map(|&l| (l, l.holohedry()))
+        .collect();
+    assert_eq!(ours, printed);
+    // Three dimensions: the seven holohedries of Table 1.3.4.1, the hexagonal family with two.
+    let t = section_table(
+        "references/itc/vol-a-2016-table-3.1.1.1.md",
+        "Three dimensions",
+    );
+    let printed: BTreeSet<CrystalClass> =
+        t.rows.iter().map(|row| class(&row[0]).unwrap()).collect();
+    let ours: BTreeSet<CrystalClass> = LatticeSystem::ALL.iter().map(|l| l.holohedry()).collect();
+    assert_eq!(ours, printed);
+    assert_eq!(printed.len(), 7);
+}
+
+#[test]
+fn the_lattice_systems_of_the_plane_are_those_of_the_bravais_lattices_of_table_2_1_1_1() {
+    let t = section_table("references/itc/vol-a-table-2.1.1.1.md", "Two dimensions");
+    let (s, p, b) = (
+        t.column("Crystal system").unwrap(),
+        t.column("Crystallographic point groups").unwrap(),
+        t.column("Bravais lattices").unwrap(),
+    );
+    assert_eq!(t.rows.len(), 4);
+    let mut holohedries = BTreeSet::new();
+    for row in &t.rows {
+        let system = plane_system(&row[s]);
+        // The Bravais lattices of the row are those of the one lattice system of its crystal
+        // system, in the order of `PlaneBravaisLattice::ALL`.
+        let [lattice] = system.lattice_systems() else {
+            panic!("{system:?} belongs to one lattice system");
+        };
+        let printed: Vec<PlaneBravaisLattice> =
+            row[b].split(", ").map(|x| x.parse().unwrap()).collect();
+        assert_eq!(lattice.bravais_lattices(), printed, "{system:?}");
+        // Its holohedry is the group of the row in a full box.
+        let boxed: Vec<PlanePointGroup> = row[p]
+            .split(", ")
+            .filter_map(|g| g.strip_suffix(" (H)"))
+            .map(|g| plane_point_group(g).unwrap())
+            .collect();
+        assert_eq!(boxed, [lattice.holohedry()], "{system:?}");
+        holohedries.insert(lattice.holohedry());
+        // Every group of the crystal system belongs to that lattice system.
+        for name in row[p].split(", ") {
+            let name = name.trim_end_matches(" (H)").trim_end_matches(" (L)");
+            let g = plane_point_group(name).unwrap();
+            assert_eq!(g.crystal_system(), system, "{g:?}");
+            assert_eq!(g.lattice_systems(), [*lattice], "{g:?}");
+        }
+    }
+    // Each lattice system once, each Bravais lattice in one of them.
+    assert_eq!(holohedries.len(), 4);
+    let all: usize = PlaneLatticeSystem::ALL
+        .iter()
+        .map(|l| l.bravais_lattices().len())
+        .sum();
+    assert_eq!(all, PlaneBravaisLattice::ALL.len());
 }
