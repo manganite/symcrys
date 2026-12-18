@@ -24,7 +24,7 @@ pub(crate) enum Symbol<const N: usize> {
     },
     /// The entry along the axis of the site group alone (`2`, `m`, `2/m`), not oriented: a
     /// monoclinic group, whose site-symmetry symbols print writes so for either unique axis (ITA
-    /// 2016 Table 3.2.3.2, pp. 745–747).
+    /// 2016 Table 3.2.3.2, pp. 745–747), not along the three positions of its full symbol.
     Unoriented,
 }
 
