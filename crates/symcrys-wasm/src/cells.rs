@@ -16,7 +16,7 @@ use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
 
 use crate::arrays::{integers_result, rationals_result};
-use crate::boundary::{Refusal, integer, to_js};
+use crate::boundary::{Refusal, byte_of, integer, to_js};
 use crate::flat::Flat;
 use crate::names::{
     Member, Named, compare_function, default_function, format_function, member, named,
@@ -294,11 +294,7 @@ pub fn cell_choice_from(
 ) -> Result<String, JsValue> {
     const OPERATION: &str = "CellChoice.from";
     let n = integer(n, "n", OPERATION)?;
-    let byte = u8::try_from(n).map_err(|_| {
-        Refusal::Range(format!(
-            "{OPERATION}: n must be an integer from 0 to 255, not {n}"
-        ))
-    })?;
+    let byte = byte_of(n, "n", OPERATION)?;
     let choice = CellChoice::try_from(byte).map_err(Refusal::of(OPERATION))?;
     Ok(choice.name().to_owned())
 }

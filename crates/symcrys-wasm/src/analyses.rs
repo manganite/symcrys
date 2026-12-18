@@ -19,7 +19,7 @@ use wasm_bindgen::prelude::wasm_bindgen;
 use crate::arrays::{
     array, dimension, dimension_given, dimensions_reading, integers, integers_result,
 };
-use crate::boundary::{Refusal, count_given, count_result, remedy_of_argument, text};
+use crate::boundary::{Refusal, byte_of, count_given, count_result, remedy_of_argument, text};
 use crate::flat::{Encode, Flat, Input, encode_fields};
 use crate::indices::SymbolicParts;
 use crate::names::{Member, Named, member_named, named};
@@ -98,12 +98,7 @@ impl GivenDescription {
     pub(crate) fn read_from(r: &mut Input) -> Result<Self, Refusal> {
         let operation = r.operation();
         let kind = member_named(&r.text(), "the kind", operation)?;
-        let n = r.integer();
-        let n = u8::try_from(n).map_err(|_| {
-            Refusal::Range(format!(
-                "{operation}: n must be an integer from 0 to 255, not {n}"
-            ))
-        })?;
+        let n = byte_of(r.integer(), "n", operation)?;
         Ok(Self {
             kind,
             n,

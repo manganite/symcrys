@@ -3,12 +3,12 @@
 //! 1-based index, which pass the boundary with each question and by which the native module asks
 //! the crate for the setting (`setting(index)` of the key); every answer is the crate's.
 
-use symcrys::{CellAngle, CellParameter, CellRestrictions, FamilyGroupMap, Matrix, Setting};
+use symcrys::{CellParameter, CellRestrictions, FamilyGroupMap, Matrix, Setting};
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
 
 use crate::boundary::{Refusal, count_result, remedy_of_argument, text};
-use crate::flat::{Flat, encode_fields};
+use crate::flat::{Encode, Flat, encode_fields};
 use crate::names::{Member, Named};
 use crate::operations;
 
@@ -468,38 +468,27 @@ pub fn setting_lattice_basis(
     ))
 }
 
-/// [`CellRestrictions`] at the boundary, its parameters and angles by the names of their
-/// variants (`CellRestrictions` in TypeScript).
-struct Restrictions {
-    parameters: Vec<Member<CellParameter>>,
-    equal: Vec<Vec<Member<CellParameter>>>,
-    fixed_angles: Vec<(Member<CellAngle>, f64)>,
-    non_acute: Vec<Member<CellAngle>>,
-}
-
-encode_fields!(Restrictions {
-    parameters,
-    equal,
-    fixed_angles,
-    non_acute
-});
-
-impl From<CellRestrictions> for Restrictions {
-    fn from(r: CellRestrictions) -> Self {
-        Self {
-            parameters: r.parameters.into_iter().map(Member).collect(),
-            equal: r
-                .equal
-                .into_iter()
-                .map(|set| set.into_iter().map(Member).collect())
-                .collect(),
-            fixed_angles: r
-                .fixed_angles
-                .into_iter()
-                .map(|(angle, value)| (Member(angle), value))
-                .collect(),
-            non_acute: r.non_acute.into_iter().map(Member).collect(),
-        }
+/// [`CellRestrictions`] as a result, its parameters and angles by the names of their variants
+/// (`CellRestrictions` in TypeScript): its fields in their order.
+impl Encode for CellRestrictions {
+    fn encode(&self, out: &mut Flat) {
+        let members = |list: &[CellParameter]| list.iter().map(|&p| Member(p)).collect::<Vec<_>>();
+        members(&self.parameters).encode(out);
+        self.equal
+            .iter()
+            .map(|set| members(set))
+            .collect::<Vec<_>>()
+            .encode(out);
+        self.fixed_angles
+            .iter()
+            .map(|&(angle, value)| (Member(angle), value))
+            .collect::<Vec<_>>()
+            .encode(out);
+        self.non_acute
+            .iter()
+            .map(|&angle| Member(angle))
+            .collect::<Vec<_>>()
+            .encode(out);
     }
 }
 
@@ -517,7 +506,7 @@ pub fn setting_cell_restrictions(
 ) -> Result<Vec<f64>, JsValue> {
     by_setting!(family, "cellRestrictions", point, |K, _N, OPERATION| Ok(
         Flat::of(
-            &Restrictions::from(setting_of!(K, key, index, OPERATION).cell_restrictions()),
+            &setting_of!(K, key, index, OPERATION).cell_restrictions(),
             OPERATION
         )?
     ))

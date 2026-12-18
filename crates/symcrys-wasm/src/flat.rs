@@ -6,14 +6,16 @@
 //!
 //! The results of the native module: the numbers of a result in one `Float64Array`, in the order
 //! in which the reader of the layer in TypeScript (`Flat` of `ts/flat.ts`) reads them back and
-//! reshapes them into the values of the package. The values of the crate
-//! that make up the long results (operations, site symmetries, orbits, Wyckoff positions and their
-//! coordinates, matrices, vectors, indices, rationals) are written as they are, by their encoders
-//! here and beside their modules; a result of a few fields (a description, a symmetry element, an
-//! asymmetric unit, a group identified, a change of coordinates, a setting, the parameters of a
-//! cell) is gathered into a struct of its fields first, whose numbers are checked as it is made,
-//! and written in the order of its fields (`encode_fields!`). An integer beyond ±(2⁵³ − 1) makes
-//! the result an overflow of the operation (rule N). The encoding writes the values the crate gave
+//! reshapes them into the values of the package. The values of the crate are written as they are,
+//! by their encoders here and beside their modules ([`Encode`]): operations, site symmetries,
+//! orbits, Wyckoff positions and their coordinates, changes of coordinates, the parameters of a
+//! cell, asymmetric units, cell restrictions, matrices, vectors, indices and rationals. A result
+//! that holds what the crate's value does not (a setting or a key by its ordinal and its family, a
+//! member by its name, an identified group, a description, a symmetry element, a crystal form) is
+//! gathered into a struct of its fields first and written in the order of its fields
+//! (`encode_fields!`). The numbers are checked as they are written ([`Flat::integer`]), or where
+//! such a struct is made: an integer beyond ±(2⁵³ − 1) makes the result an overflow of the
+//! operation (rule N). The encoding writes the values the crate gave
 //! and nothing else: no field is derived, and the reader reads exactly what is written.
 //!
 //! The input of the native module: an array of numbers that a caller passes or that a value of
@@ -279,6 +281,13 @@ impl<'a> Input<'a> {
             }
             None => self.drift(0.0),
         }
+    }
+
+    /// The next integer of a field that the crate holds as a `u8`, which the layer checked
+    /// (`jsonByte`): from 0 to 255; any other number marks the input not read as written.
+    pub(crate) fn byte(&mut self) -> u8 {
+        let n = self.integer();
+        u8::try_from(n).unwrap_or_else(|_| self.drift(0))
     }
 
     /// The next integer, which the layer checked: an integer within ±(2⁵³ − 1); any other number

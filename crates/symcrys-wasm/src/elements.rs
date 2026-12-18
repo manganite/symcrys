@@ -5,17 +5,17 @@
 //! the crate's struct again; every answer is the crate's.
 
 use symcrys::{
-    AsymmetricUnit, Coordinates, Rational, SymmetryElement, SymmetryElementKind, Uvw, Vector,
+    AsymmetricUnit, Coordinates, Facet, Inequality, Rational, SymmetryElement, SymmetryElementKind,
+    Uvw, Vector,
 };
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
 
-use crate::analyses::indices_result;
 use crate::arrays::dimension_given;
 use crate::arrays::{array, by_dimension, integers_result, rationals, rationals_result, vector};
 use crate::boundary::{Refusal, count_result};
 use crate::conversion::Parts;
-use crate::flat::{Flat, Input, encode_fields};
+use crate::flat::{Encode, Flat, Input, encode_fields};
 use crate::indices::GivenCoordinates;
 use crate::names::{Member, compare_function, member_named, named};
 use crate::settings::{by_setting, setting_of};
@@ -136,7 +136,7 @@ pub fn setting_symmetry_elements_in(
 /// translation, its inversion point and its time reversal.
 struct ElementFields {
     kind: SymmetryElementKind,
-    n: i64,
+    n: u8,
     location: GivenCoordinates,
     axis: Option<Vec<i64>>,
     intrinsic_translation: Option<Vec<Rational>>,
@@ -150,7 +150,7 @@ impl ElementFields {
         Input::read(data, operation, |r| {
             Ok(Self {
                 kind: member_named(&r.text(), "the kind", operation)?,
-                n: r.integer(),
+                n: r.byte(),
                 location: GivenCoordinates::read_from(r)?,
                 axis: r.option(|r| Ok(r.integers()))?,
                 intrinsic_translation: r.option(Input::rationals)?,
@@ -166,15 +166,10 @@ fn element_dimension<const N: usize>(
     fields: ElementFields,
     operation: &'static str,
 ) -> Result<f64, Refusal> {
-    let n = fields.n;
     let vector_of = |v: Vec<Rational>, name: &str| vector::<Rational, N>(v, name, operation);
     let element = SymmetryElement {
         kind: fields.kind,
-        n: u8::try_from(n).map_err(|_| {
-            Refusal::Range(format!(
-                "{operation}: n must be an integer from 0 to 255, not {n}"
-            ))
-        })?,
+        n: fields.n,
         location: fields.location.coordinates::<N>(operation)?,
         axis: fields
             .axis
@@ -215,44 +210,36 @@ pub fn symmetry_element_dimension(
     )?)
 }
 
-/// An inequality of an asymmetric unit as the fields of a flat result, in their order.
-struct InequalityParts {
-    coefficients: Vec<f64>,
-    bound: f64,
+/// An inequality of an asymmetric unit as a result: its coefficients and its bound.
+impl<const N: usize> Encode for Inequality<N> {
+    fn encode(&self, out: &mut Flat) {
+        self.coefficients.encode(out);
+        self.bound.encode(out);
+    }
 }
 
-encode_fields!(InequalityParts {
-    coefficients,
-    bound
-});
-
-/// A facet of an asymmetric unit as the fields of a flat result, in their order.
-struct FacetParts {
-    inequality: f64,
-    vertices: Vec<f64>,
+/// A facet of an asymmetric unit as a result: its inequality and its vertices.
+impl Encode for Facet {
+    fn encode(&self, out: &mut Flat) {
+        self.inequality.encode(out);
+        self.vertices.encode(out);
+    }
 }
 
-encode_fields!(FacetParts {
-    inequality,
-    vertices
-});
-
-/// [`AsymmetricUnit`] as the fields of a flat result, in their order.
-struct UnitParts {
-    inequalities: Vec<InequalityParts>,
-    vertices: Vec<Vec<Parts>>,
-    facets: Vec<FacetParts>,
-    directions: Vec<Vec<f64>>,
-    edges: Option<Vec<f64>>,
+/// An asymmetric unit as a result: its inequalities, vertices, facets and directions, and its
+/// edges, of the plane only.
+impl<const N: usize> Encode for AsymmetricUnit<N>
+where
+    AsymmetricUnit<N>: Edges,
+{
+    fn encode(&self, out: &mut Flat) {
+        self.inequalities().encode(out);
+        self.vertices().encode(out);
+        self.facets().encode(out);
+        self.directions().encode(out);
+        self.edges_of().encode(out);
+    }
 }
-
-encode_fields!(UnitParts {
-    inequalities,
-    vertices,
-    facets,
-    directions,
-    edges
-});
 
 /// The edges of an asymmetric unit, which the crate gives in the plane only.
 trait Edges {
@@ -272,54 +259,6 @@ impl Edges for AsymmetricUnit<1> {
     }
 }
 
-impl UnitParts {
-    /// The parts of `unit`, a result of `operation`.
-    fn of<const N: usize>(
-        unit: &AsymmetricUnit<N>,
-        operation: &'static str,
-    ) -> Result<Self, Refusal>
-    where
-        AsymmetricUnit<N>: Edges,
-    {
-        Ok(Self {
-            inequalities: unit
-                .inequalities()
-                .iter()
-                .map(|e| {
-                    Ok(InequalityParts {
-                        coefficients: integers_result(e.coefficients, operation)?,
-                        bound: crate::boundary::integer_result(e.bound, operation)?,
-                    })
-                })
-                .collect::<Result<_, Refusal>>()?,
-            vertices: unit
-                .vertices()
-                .iter()
-                .map(|v| rationals_result(*v.components(), operation))
-                .collect::<Result<_, _>>()?,
-            facets: unit
-                .facets()
-                .iter()
-                .map(|f| {
-                    Ok(FacetParts {
-                        inequality: count_result(f.inequality, operation)?,
-                        vertices: indices_result(&f.vertices, operation)?,
-                    })
-                })
-                .collect::<Result<_, Refusal>>()?,
-            directions: unit
-                .directions()
-                .iter()
-                .map(|d| integers_result(*d.components(), operation))
-                .collect::<Result<_, _>>()?,
-            edges: unit
-                .edges_of()
-                .map(|e| indices_result(&e, operation))
-                .transpose()?,
-        })
-    }
-}
-
 /// `asymmetricUnit()` of `Setting`: the asymmetric unit of a group with translations.
 ///
 /// # Errors
@@ -334,6 +273,6 @@ pub fn setting_asymmetric_unit(
     by_setting!(family, "asymmetricUnit", affine, |K, N, OPERATION| {
         let setting = setting_of!(K, key, index, OPERATION);
         let unit: &AsymmetricUnit<N> = setting.asymmetric_unit();
-        Ok(Flat::of(&UnitParts::of(unit, OPERATION)?, OPERATION)?)
+        Ok(Flat::of(unit, OPERATION)?)
     })
 }
