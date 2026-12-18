@@ -162,7 +162,7 @@ impl sealed::Operations for CrystalClass {
 impl PointGroupKey for CrystalClass {}
 
 impl point_group::Holohedries for CrystalClass {
-    type LatticeSystem = LatticeSystem;
+    type System = LatticeSystem;
 
     fn lattice_systems_of(key: Self) -> &'static [LatticeSystem] {
         key.lattice_systems()

@@ -231,7 +231,7 @@ impl sealed::Operations for PlanePointGroup {
 impl PointGroupKey for PlanePointGroup {}
 
 impl point_group::Holohedries for PlanePointGroup {
-    type LatticeSystem = PlaneCrystalSystem;
+    type System = PlaneCrystalSystem;
 
     fn lattice_systems_of(key: Self) -> &'static [PlaneCrystalSystem] {
         std::slice::from_ref(&key.entry().properties.system)

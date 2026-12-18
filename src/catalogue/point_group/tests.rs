@@ -341,7 +341,7 @@ where
         .filter(|g| g.1)
         .map(|g| parse(&g.0))
         .collect();
-    let mut systems: Vec<K::LatticeSystem> = Vec::new();
+    let mut systems: Vec<K::System> = Vec::new();
     for &k in K::ALL {
         for &l in K::lattice_systems_of(k) {
             if !systems.contains(&l) {

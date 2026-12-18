@@ -101,7 +101,7 @@ impl sealed::Operations for LinePointGroup {
 impl PointGroupKey for LinePointGroup {}
 
 impl point_group::Holohedries for LinePointGroup {
-    type LatticeSystem = ();
+    type System = ();
 
     fn lattice_systems_of(key: Self) -> &'static [()] {
         std::slice::from_ref(&key.entry().properties.system)

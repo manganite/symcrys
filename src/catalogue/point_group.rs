@@ -370,16 +370,17 @@ where
 /// lattice systems of their dimension: the crystal classes, the plane point groups and the point
 /// groups of one dimension.
 pub(crate) trait Holohedries: PointGroupKey {
-    /// The lattice systems of the dimension, four in the plane and seven in space (ITA 2016
-    /// § 1.3.4.4.2, p. 39): in three dimensions
-    /// [`LatticeSystem`](crate::crystal_classes::LatticeSystem); in the plane the crystal
-    /// systems, each of which holds the lattices of one holohedry (ITA 2016 Table 2.1.1.1, p. 143;
-    /// Table 3.1.1.1, p. 699); on the line `()`, its one crystal system, which holds its one
-    /// lattice and needs no name (ITA 2016 § 2.1.3.16, p. 172).
-    type LatticeSystem: Copy + PartialEq + Debug + 'static;
+    /// The type that names the lattice systems of the family, four in the plane and seven in
+    /// space (ITA 2016 § 1.3.4.4.2, p. 39): in three dimensions
+    /// [`LatticeSystem`](crate::crystal_classes::LatticeSystem); in the plane
+    /// [`PlaneCrystalSystem`](crate::plane_point_groups::PlaneCrystalSystem), as each crystal
+    /// system of the plane holds the lattices of one holohedry (ITA 2016 Table 2.1.1.1, p. 143;
+    /// Table 3.1.1.1, p. 699); on the line `()`, its one system, which holds its one lattice and
+    /// needs no name (ITA 2016 § 2.1.3.16, p. 172).
+    type System: Copy + PartialEq + Debug + 'static;
 
     /// The lattice systems on whose lattices the group acts, those of its crystal system.
-    fn lattice_systems_of(key: Self) -> &'static [Self::LatticeSystem];
+    fn lattice_systems_of(key: Self) -> &'static [Self::System];
 }
 
 /// The holohedry of lattice systems: of the groups of the family that act on the lattices of one
@@ -389,13 +390,14 @@ pub(crate) trait Holohedries: PointGroupKey {
 /// system it is the holohedry of the system, one for each system (ITA 2016 § 1.3.4.4.2 and Table
 /// 1.3.4.1, p. 39); for the lattice systems of a group it is the holohedry of its crystal family,
 /// the highest of the family: `6/mmm` for a trigonal class, which acts on hexagonal and on
-/// rhombohedral lattices (ITA 2016 Table 2.1.1.1, p. 143, the groups in full boxes).
+/// rhombohedral lattices, the holohedry on whose symmetry elements the limiting forms lie ("for
+/// the trigonal point groups, the hexagonal holohedry", ITA 2016 § 3.2.1.2.2, p. 723).
 ///
 /// # Panics
 ///
 /// Where no group or more than one of the highest order acts on the lattices of the systems, a
 /// fault of the crate's data.
-pub(crate) fn holohedry<K: Holohedries>(systems: &[K::LatticeSystem]) -> K {
+pub(crate) fn holohedry<K: Holohedries>(systems: &[K::System]) -> K {
     let order = |k: K| K::operations_of(K::settings_of(k)[0]).len();
     let acting: Vec<K> = K::ALL
         .iter()

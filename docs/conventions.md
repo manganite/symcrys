@@ -513,8 +513,9 @@ faces of a form are an orbit of the point group. The crystal classes, the plane 
 the point groups of one dimension have crystal forms; what a family decides (the setting of its
 holohedry, the basis it is given in, the order of its faces and the convention data) its catalogue
 binding gives. The holohedry is that of the crystal family, computed alike in every dimension: of
-the holohedries of the lattice systems of the group, the one of the highest order (`6/mmm` for a
-trigonal class; ITA § 1.3.4.4.2, p. 39, and Table 2.1.1.1, p. 143).
+the holohedries of the lattice systems of the group, the one of the highest order (ITA § 1.3.4.4.2,
+p. 39): for a trigonal class `6/mmm`, "for the trigonal point groups, the hexagonal holohedry" (ITA
+§ 3.2.1.2.2, p. 723).
 
 - **Kinds.** The kinds of each dimension are vocabulary: a key of the crate, the first of the usual
   English names in lower case with its words joined by `-` (`pedion`, `tetragonal-prism`,
