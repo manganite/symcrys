@@ -549,6 +549,7 @@ plane_point_groups::PlaneCrystalFormType::edges
 plane_point_groups::PlaneCrystalFormType::eigensymmetry
 plane_point_groups::PlaneCrystalFormType::names
 plane_point_groups::PlaneCrystalSystem
+plane_point_groups::PlaneCrystalSystem::holohedry
 plane_point_groups::PlanePointGroup
 plane_point_groups::PlanePointGroup::crystal_system
 plane_point_groups::PlanePointGroup::default_setting

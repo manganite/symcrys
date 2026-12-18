@@ -21,7 +21,7 @@ mod cartesian;
 mod symbols;
 
 use super::affine_group::{self, AffineGroupKey, AffineSetting};
-use super::point_group::{self, PointGroupKey, PointSetting, Properties, Requirement};
+use super::point_group::{self, Holohedries, PointGroupKey, PointSetting, Properties, Requirement};
 use super::{Cache, CatalogueKey, Setting, SettingQuery, sealed, select};
 use crate::analysis::descriptions::{DescriptionFamily, SettingDescriptions};
 use crate::analysis::forms::{FaceOrder, FormConventions, FormFamily, FormFrame};
@@ -99,6 +99,14 @@ impl sealed::Operations for LinePointGroup {
 }
 
 impl PointGroupKey for LinePointGroup {}
+
+impl point_group::Holohedries for LinePointGroup {
+    type LatticeSystem = ();
+
+    fn lattice_systems_of(key: Self) -> &'static [()] {
+        std::slice::from_ref(&key.entry().properties.system)
+    }
+}
 
 impl sealed::Key for LineGroup {}
 
@@ -441,13 +449,14 @@ impl Family<1> for LinePointGroup {
 static FORMS: Cache<LinePointGroup, Box<[Box<[CrystalForm<1>]>]>> = Cache::new();
 
 /// What the point groups of one dimension give the computation of their crystal forms: the
-/// holohedry `m`; no convention data.
+/// holohedry of their one lattice system, `m`; no convention data.
 impl FormFamily<1> for LinePointGroup {
     type Kind = LineCrystalFormType;
 
-    fn form_frame(_setting: Setting<Self>) -> FormFrame<Self, 1> {
+    fn form_frame(setting: Setting<Self>) -> FormFrame<Self, 1> {
         FormFrame {
-            holohedry: Self::M.default_setting(),
+            holohedry: point_group::holohedry::<Self>(Self::lattice_systems_of(setting.key()))
+                .default_setting(),
             change: None,
             order: FaceOrder::EarliestPivots,
             bravais_miller: false,

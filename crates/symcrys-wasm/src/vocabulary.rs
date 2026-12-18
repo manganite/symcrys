@@ -237,6 +237,21 @@ pub fn lattice_system_holohedry(
     Ok(key_result(holohedry, OPERATION)?)
 }
 
+/// `PlaneCrystalSystem.holohedry(x)`: the ordinal of the holohedry of the crystal system of the
+/// plane.
+///
+/// # Errors
+///
+/// A `TypeError` for a value that is no member.
+#[wasm_bindgen]
+pub fn plane_crystal_system_holohedry(
+    #[wasm_bindgen(unchecked_param_type = "string")] x: &JsValue,
+) -> Result<f64, JsValue> {
+    const OPERATION: &str = "PlaneCrystalSystem.holohedry";
+    let holohedry = member::<PlaneCrystalSystem>(x, "x", OPERATION)?.holohedry();
+    Ok(key_result(holohedry, OPERATION)?)
+}
+
 /// The names of a kind of crystal form, as the crate gives them.
 fn names(names: &[&str]) -> Vec<String> {
     names.iter().map(|&n| n.to_owned()).collect()

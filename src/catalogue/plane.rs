@@ -230,6 +230,14 @@ impl sealed::Operations for PlanePointGroup {
 
 impl PointGroupKey for PlanePointGroup {}
 
+impl point_group::Holohedries for PlanePointGroup {
+    type LatticeSystem = PlaneCrystalSystem;
+
+    fn lattice_systems_of(key: Self) -> &'static [PlaneCrystalSystem] {
+        std::slice::from_ref(&key.entry().properties.system)
+    }
+}
+
 /// A crystal system of the plane (ITA 2016 Table 2.1.1.1, p. 143).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -247,16 +255,27 @@ pub enum PlaneCrystalSystem {
 }
 
 impl PlaneCrystalSystem {
-    /// The holohedry: the point group of the lattices of the system, of its plane point groups the
-    /// one of the highest order (`2`, `2mm`, `4mm`, `6mm`; ITA 2016 Table 2.1.1.1, p. 143, the
-    /// groups in full boxes).
-    pub(crate) fn holohedry(self) -> PlanePointGroup {
-        PlanePointGroup::ALL
-            .iter()
-            .copied()
-            .filter(|g| g.crystal_system() == self)
-            .max_by_key(|g| g.order())
-            .expect("every crystal system of the plane has a plane point group")
+    /// The holohedry, the point symmetry of the lattices of the system: of the plane point groups
+    /// of the system, the one of the highest order: `2`, `2mm`, `4mm`, `6mm` (ITA 2016 Table
+    /// 2.1.1.1, p. 143, the groups in full boxes). A holohedry is that of a lattice system (ITA 2016
+    /// § 1.3.4.4.2, p. 39); in the plane each crystal system holds the lattices of one lattice
+    /// system, the four of the plane (ITA 2016 Table 3.1.1.1, p. 699), so that the holohedry is
+    /// one of the crystal system, as
+    /// [`LatticeSystem::holohedry`](crate::crystal_classes::LatticeSystem::holohedry) is in space.
+    ///
+    /// ```
+    /// use symcrys::plane_point_groups::{PlaneCrystalSystem, PlanePointGroup};
+    ///
+    /// assert_eq!(PlaneCrystalSystem::Oblique.holohedry(), PlanePointGroup::_2);
+    /// assert_eq!(PlaneCrystalSystem::Hexagonal.holohedry(), PlanePointGroup::_6Mm);
+    /// ```
+    ///
+    /// # Panics
+    ///
+    /// Where no plane point group or more than one of the highest order belongs to the system, a
+    /// fault of the crate's data.
+    pub fn holohedry(self) -> PlanePointGroup {
+        point_group::holohedry(&[self])
     }
 }
 

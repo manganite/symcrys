@@ -510,8 +510,11 @@ Bravais group of its lattice in this measure.
 One computation in every dimension (ITA § 3.2.1.2.2, p. 723): a face of N dimensions is a row h
 acted on as h·W, a face (hkl) in space, an edge (hk) in the plane, a point (h) on the line; the
 faces of a form are an orbit of the point group. The crystal classes, the plane point groups and
-the point groups of one dimension have crystal forms; what a family decides (its holohedry, the
-basis it is given in, the order of its faces and the convention data) its catalogue binding gives.
+the point groups of one dimension have crystal forms; what a family decides (the setting of its
+holohedry, the basis it is given in, the order of its faces and the convention data) its catalogue
+binding gives. The holohedry is that of the crystal family, computed alike in every dimension: of
+the holohedries of the lattice systems of the group, the one of the highest order (`6/mmm` for a
+trigonal class; ITA § 1.3.4.4.2, p. 39, and Table 2.1.1.1, p. 143).
 
 - **Kinds.** The kinds of each dimension are vocabulary: a key of the crate, the first of the usual
   English names in lower case with its words joined by `-` (`pedion`, `tetragonal-prism`,

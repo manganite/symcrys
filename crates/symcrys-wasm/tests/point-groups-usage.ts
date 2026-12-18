@@ -7,6 +7,7 @@ import {
   CartesianIdentified,
   CartesianOp,
   FamilyGroupMap,
+  PlaneCrystalSystem,
   PlaneGroup,
   TensorProperty,
   CrystalClass,
@@ -215,3 +216,9 @@ export const description: OperationDescription = OperationDescription.parse('3+_
 export const eigensymmetry: Eigensymmetry = CrystalFormType.eigensymmetry('Cube');
 // @ts-expect-error: the name of a kind of form is no member of the union.
 CrystalFormType.faces('cube');
+/** The holohedry of a crystal system of the plane is a plane point group, of no other family. */
+export const holohedry: PlanePointGroup = PlaneCrystalSystem.holohedry('Square');
+// @ts-expect-error: the holohedry of the plane is no crystal class.
+export const notAClass: CrystalClass = PlaneCrystalSystem.holohedry('Square');
+// @ts-expect-error: a crystal system of space is no crystal system of the plane.
+PlaneCrystalSystem.holohedry('Cubic');

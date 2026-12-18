@@ -162,9 +162,27 @@ export const PlaneCrystalSystem: {
    * ```
    */
   compare(a: PlaneCrystalSystem, b: PlaneCrystalSystem): -1 | 0 | 1;
+  /**
+   * The holohedry, the point symmetry of the lattices of the system: of the plane point groups
+   * of the system, the one of the highest order (ITA 2016 Table 2.1.1.1, p. 143, the groups in
+   * full boxes). In the plane each crystal system holds the lattices of one lattice system, so
+   * that the holohedry is one of the crystal system.
+   *
+   * @throws TypeError where `x` is no `PlaneCrystalSystem`.
+   * @example
+   * ```ts
+   * import { PlaneCrystalSystem, PlanePointGroup } from 'symcrys';
+   *
+   * PlaneCrystalSystem.holohedry('Hexagonal') === PlanePointGroup.of('6mm'); // => true
+   * PlaneCrystalSystem.holohedry('Rectangular').toString(); // => '2mm'
+   * ```
+   */
+  holohedry(x: PlaneCrystalSystem): PlanePointGroup;
 } = Object.freeze({
   compare: (a: PlaneCrystalSystem, b: PlaneCrystalSystem) =>
     call(() => native.plane_crystal_system_compare(a, b)),
+  holohedry: (x: PlaneCrystalSystem) =>
+    planePointGroupOf(call(() => native.plane_crystal_system_holohedry(x))),
 });
 
 /**

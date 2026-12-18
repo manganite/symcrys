@@ -7,7 +7,8 @@
 use super::{CrystalClass, CrystalSystem, LatticeAxes};
 use crate::analysis::CrystalForm;
 use crate::analysis::forms::{BasisChange, FaceOrder, FormConventions, FormFamily, FormFrame};
-use crate::catalogue::{Cache, CatalogueKey, CrystalFormType, HhlCondition, Setting};
+use crate::catalogue::point_group::{self, Holohedries};
+use crate::catalogue::{Cache, CrystalFormType, HhlCondition, Setting};
 use crate::lattice::{LatticeCell, RhombohedralCell};
 
 /// The order of the limiting forms of a position where ITA departs from the rule: the kinds in
@@ -49,18 +50,12 @@ const FIRST_LIMITING_FACES: &[(CrystalClass, usize, &[&str])] = &[
     (CrystalClass::Bar3M, 3, &["h,k,2k-h"]),
 ];
 
-/// The holohedry of the crystal family of a setting: that of the lattice system of the highest
-/// holohedry among those of its crystal system and of the systems of its family, `6/mmm` for the
-/// hexagonal family also with rhombohedral axes, with the unique axis of a monoclinic setting.
+/// The holohedry of the crystal family of a setting, that of the lattice systems of its class
+/// ([`point_group::holohedry`]): `6/mmm` for the hexagonal family also with rhombohedral axes, with
+/// the unique axis of a monoclinic setting.
 fn holohedry(setting: Setting<CrystalClass>) -> Setting<CrystalClass> {
-    let family = setting.key().crystal_system().family();
-    let class = CrystalClass::ALL
-        .iter()
-        .filter(|c| c.crystal_system().family() == family)
-        .flat_map(|c| c.lattice_systems())
-        .map(|l| l.holohedry())
-        .max_by_key(|h| h.order())
-        .expect("every crystal family has a lattice system");
+    let class =
+        point_group::holohedry::<CrystalClass>(CrystalClass::lattice_systems_of(setting.key()));
     match setting.unique_axis() {
         Some(axis) => class
             .setting_with(crate::SettingQuery::new().unique_axis(axis))

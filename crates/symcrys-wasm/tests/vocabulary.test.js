@@ -67,6 +67,17 @@ test('the holohedries of the lattice systems are those of ITA', () => {
   throwsError(() => LatticeSystem.holohedry('Trigonal'), TypeError);
 });
 
+test('the holohedries of the crystal systems of the plane are those of ITA', () => {
+  // ITA 2016 Table 2.1.1.1 (p. 143, two dimensions): the groups in full boxes.
+  assert.deepEqual(
+    ['Oblique', 'Rectangular', 'Square', 'Hexagonal'].map((s) => String(PlaneCrystalSystem.holohedry(s))),
+    ['2', '2mm', '4mm', '6mm'],
+  );
+  assert.equal(PlaneCrystalSystem.holohedry('Square'), PlanePointGroup.of('4mm'));
+  throwsError(() => PlaneCrystalSystem.holohedry('Cubic'), TypeError);
+  throwsError(() => PlaneCrystalSystem.holohedry(4), TypeError);
+});
+
 // ITA 2016 Table 3.2.1.3 (pp. 724–726): the faces and the eigensymmetries of the 47 kinds, in
 // printed order.
 const FORMS = `1:∞m 2:∞/mm 2:mm2 4:222 4:mm2 4:mmm 8:mmm 4:4mm 4:-42m 4:4/mmm 8:422 8:4mm 8:-42m 8:4/mmm

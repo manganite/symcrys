@@ -5,6 +5,7 @@
 use super::{PlaneCrystalSystem, PlanePointGroup};
 use crate::analysis::CrystalForm;
 use crate::analysis::forms::{FaceOrder, FormConventions, FormFamily, FormFrame};
+use crate::catalogue::point_group::{self, Holohedries};
 use crate::catalogue::{Cache, PlaneCrystalFormType, Setting};
 
 static FORMS: Cache<PlanePointGroup, Box<[Box<[CrystalForm<2>]>]>> = Cache::new();
@@ -16,7 +17,8 @@ impl FormFamily<2> for PlanePointGroup {
         let system = setting.key().crystal_system();
         let hexagonal = system == PlaneCrystalSystem::Hexagonal;
         FormFrame {
-            holohedry: system.holohedry().default_setting(),
+            holohedry: point_group::holohedry::<Self>(Self::lattice_systems_of(setting.key()))
+                .default_setting(),
             change: None,
             order: if hexagonal {
                 FaceOrder::Coefficients

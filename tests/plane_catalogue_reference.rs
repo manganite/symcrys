@@ -2,8 +2,9 @@
 //! group, crystal system, Patterson symmetry, centring, symmetry operations and selected generators
 //! of every plane group as its page of Chapter 2.2 (pp. 176–192) prints them; the symbols of
 //! International Tables (1952) of Table 2.1.3.2 (p. 152); the crystal systems, their point groups,
-//! Laue classes and Bravais lattices of Table 2.1.1.1 (p. 143, two dimensions); and the settings of
-//! the plane point groups with their general positions of Table 3.2.3.1 (pp. 742–744).
+//! Laue classes, holohedries and Bravais lattices of Table 2.1.1.1 (p. 143, two dimensions); and
+//! the settings of the plane point groups with their general positions of Table 3.2.3.1
+//! (pp. 742–744).
 
 mod common;
 
@@ -328,6 +329,31 @@ fn the_crystal_systems_of_the_plane_are_as_table_2_1_1_1_prints_them() {
         for g in plane {
             assert_eq!(g.default_setting().point_group().key().crystal_system(), s);
         }
+    }
+}
+
+#[test]
+fn the_holohedry_of_each_crystal_system_is_its_group_in_a_full_box_of_table_2_1_1_1() {
+    // A full box marks a Laue group that is a holohedry, one in each system of the plane.
+    let text = common::read("references/itc/vol-a-table-2.1.1.1.md");
+    let document = Document::parse(&text);
+    let table = document
+        .section("Two dimensions")
+        .unwrap()
+        .tables()
+        .unwrap()
+        .remove(0);
+    let column = |name: &str| table.column(name).unwrap();
+    assert_eq!(table.rows.len(), 4);
+    for row in &table.rows {
+        let s = system(&row[column("Crystal system")]);
+        let boxed: Vec<PlanePointGroup> = row[column("Crystallographic point groups")]
+            .split(", ")
+            .filter_map(|g| g.strip_suffix(" (H)"))
+            .map(|g| plane_point_group(g).expect("a plane point group"))
+            .collect();
+        assert_eq!(boxed, [s.holohedry()], "{s:?}");
+        assert_eq!(s.holohedry().laue_class(), s.holohedry(), "{s:?}");
     }
 }
 
