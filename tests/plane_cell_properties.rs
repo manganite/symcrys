@@ -1,36 +1,22 @@
-//! The restrictions on the cell of a crystal system of the plane are those its holohedry imposes: a
-//! cell that meets them, with any values of the parameters to be determined, has a metric that
+//! The restrictions on the cell of a lattice system of the plane are those its holohedry imposes:
+//! a cell that meets them, with any values of the parameters to be determined, has a metric that
 //! every operation of the holohedry keeps, and a cell that breaks one of them has a metric that an
-//! operation of the holohedry changes. The holohedry is the plane point group of the system of the
-//! highest order.
+//! operation of the holohedry changes.
 
 use proptest::prelude::*;
-use symcrys::plane_point_groups::{PlaneCellParameters, PlaneCrystalSystem, PlanePointGroup};
-use symcrys::{CatalogueKey, CellAngle, CellParameter, CellRestrictions};
+use symcrys::plane_point_groups::{PlaneCellParameters, PlaneLatticeSystem};
+use symcrys::{CellAngle, CellParameter, CellRestrictions};
 
-const SYSTEMS: [PlaneCrystalSystem; 4] = [
-    PlaneCrystalSystem::Oblique,
-    PlaneCrystalSystem::Rectangular,
-    PlaneCrystalSystem::Square,
-    PlaneCrystalSystem::Hexagonal,
-];
-
-fn holohedry(system: PlaneCrystalSystem) -> PlanePointGroup {
-    PlanePointGroup::ALL
-        .iter()
-        .copied()
-        .filter(|g| g.crystal_system() == system)
-        .max_by_key(|g| g.order())
-        .unwrap()
-}
+const SYSTEMS: [PlaneLatticeSystem; 4] = PlaneLatticeSystem::ALL;
 
 /// Whether every operation W of the holohedry keeps the metric G of the cell, `WᵀGW = G`, to a few
 /// units of rounding.
-fn kept(system: PlaneCrystalSystem, cell: &PlaneCellParameters) -> bool {
+fn kept(system: PlaneLatticeSystem, cell: &PlaneCellParameters) -> bool {
     let g = cell.lattice().unwrap().metric().unwrap();
     let g = g.rows();
     let scale = g.iter().flatten().fold(0.0_f64, |m, v| m.max(v.abs()));
-    holohedry(system)
+    system
+        .holohedry()
         .default_setting()
         .operations()
         .iter()
@@ -73,7 +59,7 @@ fn cell(r: &CellRestrictions, a: f64, b: f64, gamma: f64) -> PlaneCellParameters
 fn the_parameters_to_be_determined_are_those_no_restriction_gives() {
     use CellParameter::{A, B, Gamma};
     for s in SYSTEMS {
-        let r = holohedry(s).default_setting().cell_restrictions();
+        let r = s.holohedry().default_setting().cell_restrictions();
         let mut given: Vec<CellParameter> =
             r.equal.iter().flat_map(|set| set[1..].to_vec()).collect();
         given.extend(r.fixed_angles.iter().map(|&(p, _)| CellParameter::from(p)));
@@ -98,7 +84,7 @@ proptest! {
         gamma in 90.0_f64..150.0,
     ) {
         for s in SYSTEMS {
-            let r = holohedry(s).default_setting().cell_restrictions();
+            let r = s.holohedry().default_setting().cell_restrictions();
             prop_assert!(kept(s, &cell(&r, a, b, gamma)), "{s:?}");
         }
     }
@@ -110,7 +96,7 @@ proptest! {
         shift in 2.0_f64..20.0,
     ) {
         for s in SYSTEMS {
-            let r = holohedry(s).default_setting().cell_restrictions();
+            let r = s.holohedry().default_setting().cell_restrictions();
             let base = cell(&r, a, a * ratio, 100.0);
             if !r.equal.is_empty() {
                 let broken = PlaneCellParameters { b: a * ratio, ..base };

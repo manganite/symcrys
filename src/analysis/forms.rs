@@ -8,9 +8,9 @@
 //! crystal family without special lengths or angles. The basic form of a position lies on its
 //! first face, which its site symmetry fixes. A limiting form of a position is a form on a
 //! subspace of its faces whose faces have the same site symmetry, on an element of the holohedry
-//! of the crystal family, of another kind than the basic form. What a family decides, its
-//! holohedry, the order of its faces and the choices of ITA that follow no rule, the family gives
-//! as data ([`FormFamily`]; `docs/conventions.md`, "Crystal forms").
+//! of the crystal family, of another kind than the basic form. What a family decides, the setting
+//! of its holohedry, the order of its faces and the choices of ITA that follow no rule, the family
+//! gives as data ([`FormFamily`]; `docs/conventions.md`, "Crystal forms").
 
 use std::cmp::Reverse;
 

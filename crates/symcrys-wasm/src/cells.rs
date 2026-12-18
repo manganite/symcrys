@@ -10,7 +10,7 @@ use symcrys::crystal_classes::{
     OrthorhombicSetting, PrimitiveTetragonalCell, RhombohedralCell, RhombohedralSetting,
     TripleHexagonalCell, UniqueAxis,
 };
-use symcrys::plane_point_groups::PlaneBravaisLattice;
+use symcrys::plane_point_groups::{PlaneBravaisLattice, PlaneLatticeSystem};
 use symcrys::{CellAngle, CellParameter};
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
@@ -59,6 +59,12 @@ named!(LatticeSystem {
     Hexagonal,
     Rhombohedral,
     Cubic
+});
+named!(PlaneLatticeSystem {
+    Oblique,
+    Rectangular,
+    Square,
+    Hexagonal
 });
 named!(CellChoice { One, Two, Three });
 named!(UniqueAxis { A, B, C });
@@ -133,6 +139,11 @@ compare_function!(
     lattice_system_compare,
     LatticeSystem,
     "LatticeSystem.compare"
+);
+compare_function!(
+    plane_lattice_system_compare,
+    PlaneLatticeSystem,
+    "PlaneLatticeSystem.compare"
 );
 format_function!(cell_choice_format, CellChoice, "CellChoice.format");
 parse_function!(cell_choice_parse, CellChoice, "CellChoice.parse");
@@ -264,6 +275,24 @@ pub fn lattice_system_bravais_lattices(
     #[wasm_bindgen(unchecked_param_type = "string")] x: &JsValue,
 ) -> Result<Vec<String>, JsValue> {
     let system = member::<LatticeSystem>(x, "x", "LatticeSystem.bravaisLattices")?;
+    Ok(system
+        .bravais_lattices()
+        .iter()
+        .map(|l| l.name().to_owned())
+        .collect())
+}
+
+/// `PlaneLatticeSystem.bravaisLattices(x)`: the Bravais lattices of the lattice system of the
+/// plane, by their names.
+///
+/// # Errors
+///
+/// A `TypeError` for a value that is no member.
+#[wasm_bindgen]
+pub fn plane_lattice_system_bravais_lattices(
+    #[wasm_bindgen(unchecked_param_type = "string")] x: &JsValue,
+) -> Result<Vec<String>, JsValue> {
+    let system = member::<PlaneLatticeSystem>(x, "x", "PlaneLatticeSystem.bravaisLattices")?;
     Ok(system
         .bravais_lattices()
         .iter()

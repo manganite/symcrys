@@ -21,6 +21,7 @@ import {
   MonoclinicCell,
   OrthorhombicSetting,
   PlaneBravaisLattice,
+  PlaneLatticeSystem,
   PrimitiveTetragonalCell,
   RhombohedralCell,
   RhombohedralSetting,
@@ -134,6 +135,20 @@ test('the changes of cell are those of ITA 2016 Table 1.5.1.1', () => {
     operation: 'LatticeCell.changeTo',
     reason: 'the two cells are cells of different Bravais lattices, and a change between cells is defined only for cells of one lattice: pass two cells of one Bravais lattice',
   });
+});
+
+test('the lattice systems of the plane hold the Bravais lattices of ITA 2016 Table 2.1.1.1', () => {
+  // ITA 2016 Table 2.1.1.1, p. 143, two dimensions, as tests/lattice_systems_reference.rs compares
+  // it: the lattices of each crystal system, those of the lattice system of its name.
+  const printed = { Oblique: ['mp'], Rectangular: ['op', 'oc'], Square: ['tp'], Hexagonal: ['hp'] };
+  assert.deepEqual(PlaneLatticeSystem.ALL, Object.keys(printed));
+  for (const system of PlaneLatticeSystem.ALL) {
+    assert.deepEqual(PlaneLatticeSystem.bravaisLattices(system).map(PlaneBravaisLattice.symbol), printed[system], system);
+  }
+  assert.ok(Object.isFrozen(PlaneLatticeSystem.bravaisLattices('Rectangular')));
+  assert.deepEqual([...PlaneLatticeSystem.ALL].reverse().sort(PlaneLatticeSystem.compare), PlaneLatticeSystem.ALL);
+  throwsError(() => PlaneLatticeSystem.bravaisLattices('Cubic'), TypeError);
+  throwsError(() => PlaneLatticeSystem.compare('Oblique', 'Rhombohedral'), TypeError);
 });
 
 test('the lattice systems hold the Bravais lattices of ITA 2016 Table 1.3.4.1', () => {

@@ -6,7 +6,7 @@ use std::str::FromStr;
 use std::sync::OnceLock;
 
 use super::FriezeGroup;
-use crate::catalogue::{Cache, PlaneCrystalSystem};
+use crate::catalogue::{Cache, PlaneLatticeSystem};
 use crate::error::{Error, Result};
 use crate::notation::reading::{Index, ReadingFamily, read_group};
 use crate::notation::symbols::{
@@ -38,7 +38,7 @@ impl SymbolFamily for FriezeGroup {
         affine_symbols(
             key.default_setting().operations(),
             key.default_setting().point_group_map(),
-            PlaneCrystalSystem::Rectangular.symmetry_directions(),
+            PlaneLatticeSystem::Rectangular.symmetry_directions(),
             CONVENTIONS,
             AffineStyle {
                 letter: 'p',

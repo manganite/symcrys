@@ -229,7 +229,7 @@ fixed-dimension catalogue/line.rs the point groups and the line groups, families
     fn asymmetric_unit_of(setting: Setting<Self>) -> AsymmetricUnit<1> {
     static FORMS: Cache<LinePointGroup, Box<[Box<[CrystalForm<1>]>]>> = Cache::new();
     impl FormFamily<1> for LinePointGroup {
-    fn form_frame(_setting: Setting<Self>) -> FormFrame<Self, 1> {
+    fn form_frame(setting: Setting<Self>) -> FormFrame<Self, 1> {
     fn forms_cache() -> &'static Cache<Self, Box<[Box<[CrystalForm<1>]>]>> {
     impl point_group::family::PointGroups<1> for NonMagnetic {
     impl affine_group::family::SpaceGroups<1> for NonMagnetic {
