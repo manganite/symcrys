@@ -20,6 +20,7 @@ import {
   Uvw,
   tolerances,
 } from 'symcrys';
+import type { Equal } from './equal.js';
 import type {
   CellAngle,
   CellParameter,
@@ -80,7 +81,20 @@ export const restrictions: CellRestrictions = { parameters: ['A'], equal: [], fi
 export const hkil = new Hkil(1, -1, 0, 0);
 // @ts-expect-error: four indices.
 export const three = new Hkil(1, -1, 0);
-export const form: IndexForm = new IndexForm(1, 0, 0, 0);
+export const form: IndexForm = new IndexForm([1, 0, 0], 0);
+// @ts-expect-error: the coefficients are an array, one per axis, and the constant apart.
+export const spread = new IndexForm(1, 0, 0, 0);
+// @ts-expect-error: a form is read in the dimension given.
+IndexForm.parse('h');
+// @ts-expect-error: the default form is of the dimension given.
+IndexForm.default();
+export const edgeForm = IndexForm.parse('i', 2);
+export const coefficients = edgeForm.coefficients();
+export const coefficientsType: Equal<typeof coefficients, readonly number[]> = true;
+export const constantType: Equal<ReturnType<IndexForm['constant']>, number> = true;
+export const formJson = edgeForm.toJSON();
+export const formJsonType: Equal<typeof formJson, { coefficients: readonly number[]; constant: number }> = true;
+export const formValueType: Equal<ReturnType<IndexForm['value']>, number> = true;
 // @ts-expect-error: symbolic indices are read, not made from parts.
 export const made = new SymbolicIndices();
 export const coordinates = new Coordinates({ linear: [[1, 0], [0, 1]], constant: [half, Rational.ZERO] });

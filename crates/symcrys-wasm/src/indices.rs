@@ -555,76 +555,64 @@ pub fn uvtw_to_uvw(
     Ok(Flat::of(&integers_result(uvw.0, OPERATION)?, OPERATION)?)
 }
 
-/// The coefficients of an [`IndexForm`] as the fields of a flat result, in their order.
-struct FormParts {
-    h: f64,
-    k: f64,
-    l: f64,
-    constant: f64,
-}
-
-encode_fields!(FormParts { h, k, l, constant });
-
-impl FormParts {
-    /// The coefficients of `form`, a result of `operation`.
-    fn of(form: &IndexForm, operation: &'static str) -> Result<Self, Refusal> {
-        let [h, k, l, constant] = form.coefficients();
-        let c = |x| crate::boundary::integer_result(x, operation);
-        Ok(Self {
-            h: c(h)?,
-            k: c(k)?,
-            l: c(l)?,
-            constant: c(constant)?,
-        })
+/// A form as a result: the list of its coefficients and its constant.
+impl<const N: usize> Encode for IndexForm<N> {
+    fn encode(&self, out: &mut Flat) {
+        self.coefficients().encode(out);
+        self.constant().encode(out);
     }
 }
 
-/// The form of the coefficients a caller passes to `operation`.
-fn form(values: [&JsValue; 4], operation: &'static str) -> Result<IndexForm, Refusal> {
-    let [h, k, l, constant] = values;
-    IndexForm::new(
-        integer(h, "h", operation)?,
-        integer(k, "k", operation)?,
-        integer(l, "l", operation)?,
-        integer(constant, "the constant", operation)?,
-    )
-    .map_err(Refusal::of(operation))
+/// The coefficients and the constant of a form as a caller or an instance passes them.
+struct GivenForm {
+    coefficients: Vec<i64>,
+    constant: i64,
 }
 
-/// The form of an instance, its coefficients as an array.
-fn form_of(value: &[f64], name: &str, operation: &'static str) -> Result<IndexForm, Refusal> {
-    let v = integers(value, operation)?;
-    let n = v.len();
-    let [h, k, l, constant]: [i64; 4] = v.try_into().map_err(|_| {
-        Refusal::Range(format!(
-            "{operation}: {}, and a form has four coefficients: pass 4 entries",
-            entries_in(n, name)
-        ))
-    })?;
-    IndexForm::new(h, k, l, constant).map_err(Refusal::of(operation))
+impl GivenForm {
+    /// The form that the layer wrote (`formInput` of `ts/indices.ts`), the input `data` of
+    /// `operation`: the list of the coefficients and the constant.
+    fn read(data: &[f64], operation: &'static str) -> Result<Self, Refusal> {
+        Input::read(data, operation, |r| {
+            Ok(Self {
+                coefficients: r.integers(),
+                constant: r.integer(),
+            })
+        })
+    }
+
+    /// The form in the dimension `N`, the number of its coefficients.
+    fn form<const N: usize>(self, operation: &'static str) -> Result<IndexForm<N>, Refusal> {
+        let coefficients = array::<i64, N>(self.coefficients, "the coefficients", operation)?;
+        IndexForm::new(coefficients, self.constant).map_err(Refusal::of(operation))
+    }
 }
 
-/// The coefficients of a form, a flat result of `operation`.
-fn form_result(form: &IndexForm, operation: &'static str) -> Result<Vec<f64>, Refusal> {
-    Flat::of(&FormParts::of(form, operation)?, operation)
+/// The constructor and `fromJSON` of `IndexForm`.
+fn form_made<const N: usize>(
+    given: GivenForm,
+    operation: &'static str,
+) -> Result<Vec<f64>, Refusal> {
+    Flat::of(&given.form::<N>(operation)?, operation)
 }
 
-/// `new IndexForm(h, k, l, constant)`: the form h·H + k·K + l·L + constant.
+/// `new IndexForm(coefficients, constant)`: the form of the coefficients of h, k, l and the
+/// constant.
 ///
 /// # Errors
 ///
 /// The refusals of the boundary and of [`IndexForm::new`].
 #[wasm_bindgen]
 pub fn index_form_new(
-    #[wasm_bindgen(unchecked_param_type = "unknown")] h: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "unknown")] k: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "unknown")] l: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "unknown")] constant: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "Float64Array")] form: &[f64],
 ) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "IndexForm";
-    Ok(form_result(
-        &form([h, k, l, constant], OPERATION)?,
+    let given = GivenForm::read(form, OPERATION)?;
+    Ok(by_dimension!(
+        given.coefficients.len(),
+        "the coefficients",
         OPERATION,
+        form_made(given, OPERATION)
     )?)
 }
 
@@ -635,42 +623,81 @@ pub fn index_form_new(
 /// The refusals of the boundary and of [`IndexForm::new`].
 #[wasm_bindgen]
 pub fn index_form_from_json(
-    #[wasm_bindgen(unchecked_param_type = "unknown")] h: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "unknown")] k: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "unknown")] l: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "unknown")] constant: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "Float64Array")] form: &[f64],
 ) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "IndexForm.fromJSON";
-    Ok(form_result(
-        &form([h, k, l, constant], OPERATION)?,
+    let given = GivenForm::read(form, OPERATION)?;
+    Ok(by_dimension!(
+        given.coefficients.len(),
+        "the coefficients",
         OPERATION,
+        form_made(given, OPERATION)
     )?)
 }
 
-/// `IndexForm.parse(text)`: the form the crate reads.
+/// `IndexForm.parse(text, dimension)`.
+fn form_parsed<const N: usize>(text: &str, operation: &'static str) -> Result<Vec<f64>, Refusal> {
+    let form: IndexForm<N> = text.parse().map_err(Refusal::of(operation))?;
+    Flat::of(&form, operation)
+}
+
+/// `IndexForm.parse(text, dimension)`: the form the crate reads in the dimension given.
 ///
 /// # Errors
 ///
-/// The refusals of the boundary and of the crate's `FromStr`.
+/// The refusals of the boundary and of the crate's `FromStr`, with the dimensions in which the
+/// crate reads the text where it reads it in others.
 #[wasm_bindgen]
 pub fn index_form_parse(
     #[wasm_bindgen(unchecked_param_type = "string")] input: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] dimension: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "IndexForm.parse";
-    let form: IndexForm = text(input, "the text", OPERATION)?
-        .parse()
-        .map_err(Refusal::of(OPERATION))?;
-    Ok(form_result(&form, OPERATION)?)
+    let input = text(input, "the text", OPERATION)?;
+    let n = dimension_given(dimension, OPERATION)?;
+    Ok(by_dimension!(
+        n,
+        "the dimension",
+        OPERATION,
+        form_parsed(&input, OPERATION)
+    )
+    .map_err(|refusal| {
+        refusal.remedied(|| {
+            remedy_of_argument("the dimension", &dimensions_reading!(n, IndexForm, &input))
+        })
+    })?)
 }
 
-/// `IndexForm.default()`: the crate's default form, 0.
+/// `IndexForm.default(dimension)`.
+fn form_default<const N: usize>(operation: &'static str) -> Result<Vec<f64>, Refusal> {
+    Flat::of(&IndexForm::<N>::default(), operation)
+}
+
+/// `IndexForm.default(dimension)`: the crate's default form of the dimension, 0.
 ///
 /// # Errors
 ///
-/// None: the coefficients are 0.
+/// The refusals of the boundary for the dimension.
 #[wasm_bindgen]
-pub fn index_form_default() -> Result<Vec<f64>, JsValue> {
-    Ok(form_result(&IndexForm::default(), "IndexForm.default")?)
+pub fn index_form_default(
+    #[wasm_bindgen(unchecked_param_type = "number")] dimension: &JsValue,
+) -> Result<Vec<f64>, JsValue> {
+    const OPERATION: &str = "IndexForm.default";
+    let n = dimension_given(dimension, OPERATION)?;
+    Ok(by_dimension!(
+        n,
+        "the dimension",
+        OPERATION,
+        form_default(OPERATION)
+    )?)
+}
+
+/// `toString()` of `IndexForm`.
+fn form_written<const N: usize>(
+    given: GivenForm,
+    operation: &'static str,
+) -> Result<String, Refusal> {
+    Ok(given.form::<N>(operation)?.to_string())
 }
 
 /// `toString()` of `IndexForm`: the crate's text.
@@ -680,9 +707,30 @@ pub fn index_form_default() -> Result<Vec<f64>, JsValue> {
 /// The refusals of the boundary for an instance that is none.
 #[wasm_bindgen]
 pub fn index_form_to_string(
-    #[wasm_bindgen(unchecked_param_type = "Float64Array")] coefficients: &[f64],
+    #[wasm_bindgen(unchecked_param_type = "Float64Array")] form: &[f64],
 ) -> Result<String, JsValue> {
-    Ok(form_of(coefficients, "the coefficients", "IndexForm.toString")?.to_string())
+    const OPERATION: &str = "IndexForm.toString";
+    let given = GivenForm::read(form, OPERATION)?;
+    Ok(by_dimension!(
+        given.coefficients.len(),
+        "the coefficients",
+        OPERATION,
+        form_written(given, OPERATION)
+    )?)
+}
+
+/// `equals(other)` of `IndexForm`: forms of different dimensions are values of different types,
+/// never equal.
+fn form_equal<const N: usize>(
+    given: GivenForm,
+    other: GivenForm,
+    operation: &'static str,
+) -> Result<bool, Refusal> {
+    let this = given.form::<N>(operation)?;
+    if other.coefficients.len() != N {
+        return Ok(false);
+    }
+    Ok(this == other.form::<N>(operation)?)
 }
 
 /// `equals(other)` of `IndexForm` (`Eq` of the crate).
@@ -692,44 +740,52 @@ pub fn index_form_to_string(
 /// The refusals of the boundary for an instance that is none.
 #[wasm_bindgen]
 pub fn index_form_equals(
-    #[wasm_bindgen(unchecked_param_type = "Float64Array")] coefficients: &[f64],
+    #[wasm_bindgen(unchecked_param_type = "Float64Array")] form: &[f64],
     #[wasm_bindgen(unchecked_param_type = "Float64Array")] other: &[f64],
 ) -> Result<bool, JsValue> {
     const OPERATION: &str = "IndexForm.equals";
-    let a = form_of(coefficients, "the coefficients", OPERATION)?;
-    let b = form_of(other, "the other coefficients", OPERATION)?;
-    Ok(a == b)
+    let given = GivenForm::read(form, OPERATION)?;
+    let other = GivenForm::read(other, OPERATION)?;
+    Ok(by_dimension!(
+        given.coefficients.len(),
+        "the coefficients",
+        OPERATION,
+        form_equal(given, other, OPERATION)
+    )?)
 }
 
 /// `value(values)` of `IndexForm`.
 fn form_value<const N: usize>(
-    form: IndexForm,
+    given: GivenForm,
     values: Vec<i64>,
     operation: &'static str,
 ) -> Result<f64, Refusal> {
+    let form = given.form::<N>(operation)?;
     let values = Hkl(array::<i64, N>(values, "the values", operation)?);
     let v = form.value(values).map_err(Refusal::of(operation))?;
     crate::boundary::integer_result(v, operation)
 }
 
-/// `value(values)` of `IndexForm`: the value of the form for the values h, k, l of an `Hkl`.
+/// `value(values)` of `IndexForm`: the value of the form for the values h, k, l of an `Hkl` of
+/// its dimension.
 ///
 /// # Errors
 ///
-/// The refusals of the boundary and of [`IndexForm::value`].
+/// The refusals of the boundary, a `RangeError` for values of another dimension, and the
+/// refusals of [`IndexForm::value`].
 #[wasm_bindgen]
 pub fn index_form_value(
-    #[wasm_bindgen(unchecked_param_type = "Float64Array")] coefficients: &[f64],
+    #[wasm_bindgen(unchecked_param_type = "Float64Array")] form: &[f64],
     #[wasm_bindgen(unchecked_param_type = "Float64Array")] values: &[f64],
 ) -> Result<f64, JsValue> {
     const OPERATION: &str = "IndexForm.value";
-    let form = form_of(coefficients, "the coefficients", OPERATION)?;
+    let given = GivenForm::read(form, OPERATION)?;
     let values = integers(values, OPERATION)?;
     Ok(by_dimension!(
-        values.len(),
-        "the values",
+        given.coefficients.len(),
+        "the coefficients",
         OPERATION,
-        form_value(form, values, OPERATION)
+        form_value(given, values, OPERATION)
     )?)
 }
 
@@ -862,12 +918,7 @@ fn symbolic_forms<const N: usize>(
     text: &str,
     operation: &'static str,
 ) -> Result<Vec<f64>, Refusal> {
-    let forms = symbolic::<N>(text, operation)?
-        .forms()
-        .iter()
-        .map(|f| FormParts::of(f, operation))
-        .collect::<Result<Vec<_>, _>>()?;
-    Flat::of(&forms, operation)
+    Flat::of(symbolic::<N>(text, operation)?.forms(), operation)
 }
 
 /// `forms()` of `SymbolicIndices`: the forms of h, k, l.
@@ -920,12 +971,7 @@ fn symbolic_i_form<const N: usize>(
     text: &str,
     operation: &'static str,
 ) -> Result<Vec<f64>, Refusal> {
-    let indices = symbolic::<N>(text, operation)?;
-    let form = indices.i_form();
-    Flat::of(
-        &form.map(|f| FormParts::of(f, operation)).transpose()?,
-        operation,
-    )
+    Flat::of(&symbolic::<N>(text, operation)?.i_form(), operation)
 }
 
 /// `iForm()` of `SymbolicIndices`: the index i of hexagonal axes, `undefined` without it.

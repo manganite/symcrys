@@ -87,7 +87,6 @@ text!(
     CellChoice,
     CellParameter,
     HhlCondition,
-    IndexForm,
     Hkil,
     Uvtw,
     OrthorhombicSetting,
@@ -126,7 +125,14 @@ macro_rules! text_n {
     )*};
 }
 
-text_n!(Uvw, Hkl, Coordinates, SymbolicIndices, OperationDescription);
+text_n!(
+    Uvw,
+    Hkl,
+    Coordinates,
+    IndexForm,
+    SymbolicIndices,
+    OperationDescription
+);
 
 // --- matrices and vectors ------------------------------------------------------------------------
 

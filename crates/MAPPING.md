@@ -352,12 +352,13 @@ to them.
   (`SymOp.parse('x,y,z', { magnetic: true })`: `…; the crate reads it as a point operation
   without time reversal: pass { magnetic: false }`), after the crate's own description of the text
   it expects. The cases are: the kind of `SymOp.parse` (`affine`, `magnetic`); the dimension of
-  `parse(text, dimension)` of `Hkl`, `Uvw`, `SymbolicIndices` and `OperationDescription`; the
-  family of `Setting.parse` and `Setting.fromJSON`, and of the key and the setting that
-  `Identified.fromJSON`, `AffineIdentified.fromJSON` and `CartesianIdentified.fromJSON` read in
-  the family their caller names. The others have none: `SymOp.identity` is refused only at the
-  boundary; a key read by its own class (`CrystalClass.of`, `CrystalClass.fromJSON`) has its
-  family in its class, as in the crate, no argument; a refusal of a tolerance names the option
+  `parse(text, dimension)` of `Hkl`, `Uvw`, `IndexForm`, `SymbolicIndices` and
+  `OperationDescription`; the family of `Setting.parse` and `Setting.fromJSON`, and of the key
+  and the setting that `Identified.fromJSON`, `AffineIdentified.fromJSON` and
+  `CartesianIdentified.fromJSON` read in the family their caller names. The others have none:
+  `SymOp.identity` is refused only at the boundary; a key read by its own class
+  (`CrystalClass.of`, `CrystalClass.fromJSON`) has its family in its class, as in the crate, no
+  argument; a refusal of a tolerance names the option
   `tolerance` in the crate's text already, and one of a fraction (`CoordinateChange.read`) the
   fractions, the package's `Rational`; `Coordinates.parse`, `Hkil.parse` and `Uvtw.parse` take no
   dimension; exact and floating-point input is told by its type, of which no refusal has a
@@ -684,10 +685,11 @@ the note of each row names the families, found by compiling every method for eve
 | `SymbolicIndices::has_i` | `has_i() -> bool` | `hasI(): boolean` |  |
 | `SymbolicIndices::i_form` | `i_form() -> IndexForm \| None` | `iForm(): IndexForm \| undefined` |  |
 | `SymbolicIndices::substitute` | `substitute(values: Hkl) -> Hkl` | `substitute(values: Hkl): Hkl` |  |
-| `IndexForm` | `class IndexForm` | `class IndexForm` | A value class with a text form. Traits: Display, FromStr, Eq, Hash, Default. |
-| `IndexForm::new` | `IndexForm(h: int, k: int, l: int, constant: int)` | `new IndexForm(h: number, k: number, l: number, constant: number)` |  |
+| `IndexForm` | `class IndexForm` | `class IndexForm` | A value class: `IndexForm([-1, 2, 0], 0)` or `IndexForm("2k-h", dimension=3)`; TypeScript `new IndexForm([-1, 2, 0], 0)`, `IndexForm.parse('2k-h', 3)` (decision 2). `N` is the number of coefficients; the text and `Default` take the dimension, `IndexForm.default(dimension)` (decision 2). Its JSON form is its coefficients and constant, `{ coefficients, constant }`. Traits: Display, FromStr, Eq, Hash, Default. |
+| `IndexForm::new` | `IndexForm(coefficients: IntArrayLike, constant: int)` | `new IndexForm(coefficients: number[], constant: number)` |  |
 | `IndexForm::coefficients` | `coefficients() -> IntArray` | `coefficients(): number[]` |  |
-| `IndexForm::value` | `value(values: Hkl) -> int` | `value(values: Hkl): number` |  |
+| `IndexForm::constant` | `constant() -> int` | `constant(): number` |  |
+| `IndexForm::value` | `value(values: Hkl) -> int` | `value(values: Hkl): number` | `values` of the dimension of the form; another is an error of decision 17. |
 | `Hkl` | `class Hkl` | `class Hkl` | A value class: `Hkl(1, 0, 0)` or `Hkl("(100)", dimension=3)`; TypeScript `new Hkl(1, 0, 0)`, `Hkl.parse('(100)', 3)` (decision 2). The indices as arguments in place of the crate's array. Traits: Display, FromStr, Eq, Hash, Ord. |
 | `Hkl::0` | `indices: IntArray` | `readonly indices: number[]` | The tuple field, named as `Hkil::indices` (the crate keeps the tuple field). |
 | `Hkl::reduced` | `reduced() -> Hkl` | `reduced(): Hkl` |  |
