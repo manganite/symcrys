@@ -17,7 +17,7 @@ use crate::boundary::{Refusal, count_result};
 use crate::conversion::Parts;
 use crate::flat::{Encode, Flat, Input, encode_fields};
 use crate::indices::GivenCoordinates;
-use crate::names::{Member, compare_function, member_named, named};
+use crate::names::{Member, Named, compare_function, member, member_named, named};
 use crate::settings::{by_setting, setting_of};
 
 named!(SymmetryElementKind {
@@ -33,6 +33,22 @@ compare_function!(
     SymmetryElementKind,
     "SymmetryElementKind.compare"
 );
+
+/// `SymmetryElement.fromJSON(json)`: the kind of the element, read by its name as every member
+/// (`crate::names`).
+///
+/// # Errors
+///
+/// A `TypeError` for a value that is no string or names no member.
+#[wasm_bindgen]
+pub fn symmetry_element_kind_from_json(
+    #[wasm_bindgen(unchecked_param_type = "unknown")] kind: &JsValue,
+) -> Result<String, JsValue> {
+    const OPERATION: &str = "SymmetryElement.fromJSON";
+    Ok(member::<SymmetryElementKind>(kind, "kind", OPERATION)?
+        .name()
+        .to_owned())
+}
 
 /// [`SymmetryElement`] as the fields of a flat result, in their order.
 struct ElementParts<const N: usize> {

@@ -437,3 +437,38 @@ test('the rows of a JSON form are read by one reader', () => {
     new RangeError('TensorForm.fromJSON: each row of basis has 3 numbers, one per component'),
   );
 });
+
+test('a member in a JSON form is read by its name in the native module, in one text', () => {
+  const p2mg = PlaneGroup.of('p2mg').defaultSetting();
+  const element = form(p2mg.symmetryElements()[0]);
+  assert.throws(
+    () => SymmetryElement.fromJSON({ ...element, kind: 'Axis' }),
+    new TypeError(
+      "SymmetryElement.fromJSON: kind must be a member of SymmetryElementKind, one of Mirror, Glide, Rotation, Screw, Rotoinversion, Centre, not 'Axis'",
+    ),
+  );
+  assert.throws(() => SymmetryElement.fromJSON({ ...element, kind: 1 }), new TypeError('SymmetryElement.fromJSON: kind must be a string, not number'));
+  const description = form(p2mg.describeOperations()[1]);
+  assert.throws(
+    () => AffineOperationDescription.fromJSON({ ...description, kind: 'Turn' }),
+    (e) => e instanceof TypeError && e.message.startsWith("AffineOperationDescription.fromJSON: kind must be a member of AffineOperationKind, one of Identity, ") && e.message.endsWith(", not 'Turn'"),
+  );
+  // The kind of a crystal form by the type of its dimension.
+  const face = form(cubic.crystalForms()[0]);
+  assert.throws(
+    () => CrystalForm.fromJSON({ ...face, formType: 'Edge' }),
+    (e) => e instanceof TypeError && e.message.startsWith('CrystalForm.fromJSON: formType must be a member of CrystalFormType, one of ') && e.message.endsWith(", not 'Edge'"),
+  );
+  const pedion = form(LinePointGroup.of('m').defaultSetting().crystalForms()[0]);
+  assert.equal(CrystalForm.fromJSON(pedion).formType(), pedion.formType);
+  assert.throws(
+    () => CrystalForm.fromJSON({ ...pedion, formType: 'Cube' }),
+    new TypeError("CrystalForm.fromJSON: formType must be a member of LineCrystalFormType, one of Pedion, Pinacoid, not 'Cube'"),
+  );
+  // The class of a direction in a JSON form names a class of the package, no member of the crate.
+  const site = form(cubic.siteSymmetry(new Hkl(1, 0, 0)));
+  assert.throws(
+    () => SiteSymmetry.fromJSON({ ...site, siteType: 'Point' }),
+    new TypeError("SiteSymmetry.fromJSON: siteType must be 'Uvw' or 'Hkl', or absent for a point, not 'Point'"),
+  );
+});

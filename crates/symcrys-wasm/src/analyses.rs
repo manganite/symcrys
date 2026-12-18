@@ -7,6 +7,9 @@
 //! made of public fields (`OperationDescription`, `SiteSymmetry`) passes them back, and the crate
 //! reads them again. Every answer is the crate's.
 
+use symcrys::crystal_classes::CrystalFormType;
+use symcrys::line_point_groups::LineCrystalFormType;
+use symcrys::plane_point_groups::PlaneCrystalFormType;
 use symcrys::{
     AffineGroupKey, AffineIdentified, CoordinateChange, CrystalForm, Dimension, DirectionElements,
     FormTypes, Hkl, Identified, Magnetic, NonMagnetic, OperationDescription, OperationKind,
@@ -22,7 +25,7 @@ use crate::arrays::{
 use crate::boundary::{Refusal, byte_of, count_given, count_result, remedy_of_argument, text};
 use crate::flat::{Encode, Flat, Input, encode_fields};
 use crate::indices::SymbolicParts;
-use crate::names::{Member, Named, member_named, named};
+use crate::names::{Member, Named, member, member_named, named};
 use crate::operations::{Given, Reversal, Translation};
 use crate::settings::{Family, by_setting, setting_of};
 use crate::vectors::{Coefficients, Fixed};
@@ -780,6 +783,29 @@ impl<T: Named> FormTypeName for T {
     fn type_name(self) -> &'static str {
         self.name()
     }
+}
+
+/// `CrystalForm.fromJSON(json)`: the kind of crystal form of the dimension of the form, read by
+/// its name as every member (`crate::names`): of space, of the plane or of the line.
+///
+/// # Errors
+///
+/// A `TypeError` for a value that is no string or names no kind of form of the dimension; a
+/// `RangeError` for a dimension other than 1, 2 or 3, which no instance passes.
+#[wasm_bindgen]
+pub fn crystal_form_type_from_json(
+    #[wasm_bindgen(unchecked_param_type = "unknown")] form_type: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] dimension: &JsValue,
+) -> Result<String, JsValue> {
+    const OPERATION: &str = "CrystalForm.fromJSON";
+    let name = |n: usize| -> Result<&'static str, Refusal> {
+        Ok(match n {
+            1 => member::<LineCrystalFormType>(form_type, "formType", OPERATION)?.name(),
+            2 => member::<PlaneCrystalFormType>(form_type, "formType", OPERATION)?.name(),
+            _ => member::<CrystalFormType>(form_type, "formType", OPERATION)?.name(),
+        })
+    };
+    Ok(name(dimension_given(dimension, OPERATION)?)?.to_owned())
 }
 
 /// [`CrystalForm`] as the fields of a flat result, in their order.

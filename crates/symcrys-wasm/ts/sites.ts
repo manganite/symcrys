@@ -137,9 +137,11 @@ function siteFromJSON(type: unknown, json: unknown, name: string, operation: str
     }
     return direction;
   }
+  // The class of a direction in the package's JSON form (decision 22), no member of an
+  // enumeration of the crate: read here, where the classes are.
   if (type !== undefined) {
     throw new TypeError(
-      `${operation}: the type of the ${name} is 'Uvw' or 'Hkl', for a point none, not ${describe(type)}`,
+      `${operation}: ${name}Type must be 'Uvw' or 'Hkl', or absent for a point, not ${typeof type === 'string' ? `'${type}'` : describe(type)}`,
     );
   }
   return jsonPoint(json, `the ${name}`, operation);
@@ -647,7 +649,7 @@ export class SiteSymmetry<X extends Site, O> {
 }
 
 /** The orbit of a site of the kind `type` of a result of the crate, a list of its entries. */
-export function orbitOf(type: SiteType, data: Float64Array): OrbitEntry<Site>[] {
+export function orbitOf(type: SiteType, data: Float64Array): readonly OrbitEntry<Site>[] {
   return Flat.read(data, (r) =>
     r.list((t) => {
       const image = readSite(t, type);

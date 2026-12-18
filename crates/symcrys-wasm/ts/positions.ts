@@ -24,7 +24,7 @@ function readPosition(r: Flat): WyckoffPosition {
   const letter = r.text();
   const multiplicity = r.number();
   const siteSymmetrySymbol = r.text();
-  const coordinates = r.frozenList(readCoordinates);
+  const coordinates = r.list(readCoordinates);
   return given(WyckoffPosition, letter, multiplicity, siteSymmetrySymbol, coordinates, r.numbers());
 }
 
@@ -34,7 +34,7 @@ export function wyckoffPositionOf(data: Float64Array): WyckoffPosition {
 }
 
 /** The Wyckoff positions of a result of the crate, a list of positions. */
-export function wyckoffPositionsOf(data: Float64Array): WyckoffPosition[] {
+export function wyckoffPositionsOf(data: Float64Array): readonly WyckoffPosition[] {
   return Flat.read(data, (r) => r.list(readPosition));
 }
 
@@ -273,7 +273,7 @@ function readMagneticPosition(r: Flat): MagneticWyckoffPosition {
   const letter = r.text();
   const multiplicity = r.number();
   const siteSymmetrySymbol = r.text();
-  const coordinates = r.frozenList(readCoordinates);
+  const coordinates = r.list(readCoordinates);
   const operations = r.numbers();
   return given(
     MagneticWyckoffPosition,
@@ -282,7 +282,7 @@ function readMagneticPosition(r: Flat): MagneticWyckoffPosition {
     siteSymmetrySymbol,
     coordinates,
     operations,
-    r.frozenList((t) => t.rows()),
+    r.list((t) => t.rows()),
   );
 }
 
@@ -292,7 +292,7 @@ export function magneticWyckoffPositionOf(data: Float64Array): MagneticWyckoffPo
 }
 
 /** The Wyckoff positions of a magnetic point group of a result of the crate. */
-export function magneticWyckoffPositionsOf(data: Float64Array): MagneticWyckoffPosition[] {
+export function magneticWyckoffPositionsOf(data: Float64Array): readonly MagneticWyckoffPosition[] {
   return Flat.read(data, (r) => r.list(readMagneticPosition));
 }
 
@@ -568,7 +568,7 @@ export class MagneticWyckoffPosition {
 export function distancesOf(
   exact: boolean,
   data: Float64Array,
-): WyckoffDistance<readonly Rational[] | readonly number[]>[] {
+): readonly WyckoffDistance<readonly Rational[] | readonly number[]>[] {
   return Flat.read(data, (r) =>
     r.list((t) => {
       const position = readPosition(t);

@@ -74,6 +74,6 @@ export const parts: readonly [number, number] = [half.numerator, half.denominato
 half.numerator = 3;
 // @ts-expect-error: `Rational` has no arithmetic.
 export const sum = half.add(half);
-export const sorted: Rational[] = [half, Rational.ZERO].sort(Rational.compare);
+export const sorted: readonly Rational[] = [half, Rational.ZERO].sort(Rational.compare);
 export const json: { numerator: number; denominator: number } = half.toJSON();
 export const back: Rational = Rational.fromJSON(json);

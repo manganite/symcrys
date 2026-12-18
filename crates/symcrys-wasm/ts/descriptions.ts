@@ -11,7 +11,6 @@ import { Coordinates, readCoordinates, writeCoordinates } from './coordinates.js
 import { call, within } from './errors.js';
 import { Flat, Input } from './flat.js';
 import { Uvw } from './indices.js';
-import * as members from './members.js';
 import { Rational } from './rational.js';
 import { GIVEN, describe, given, instance, jsonObject, sameRationals } from './values.js';
 
@@ -76,7 +75,7 @@ function readDescription(r: Flat): OperationDescription {
 }
 
 /** The descriptions of a result of the crate, a list of descriptions. */
-export function descriptionsOf(data: Float64Array): OperationDescription[] {
+export function descriptionsOf(data: Float64Array): readonly OperationDescription[] {
   return Flat.read(data, (r) => r.list(readDescription));
 }
 
@@ -723,7 +722,7 @@ export class SymmetryPosition {
 }
 
 /** The positions of a result of the crate, a list of the positions of the symmetry directions. */
-export function positionsOf(data: Float64Array): SymmetryPosition[] {
+export function positionsOf(data: Float64Array): readonly SymmetryPosition[] {
   return Flat.read(data, (r) =>
     r.list((t) => {
       const position = t.number();
@@ -780,7 +779,7 @@ export function affineDescriptionOf(data: Float64Array): AffineOperationDescript
 }
 
 /** The descriptions of affine operations of a result of the crate, a list of descriptions. */
-export function affineDescriptionsOf(data: Float64Array): AffineOperationDescription[] {
+export function affineDescriptionsOf(data: Float64Array): readonly AffineOperationDescription[] {
   return Flat.read(data, (r) => r.list(readAffineDescription));
 }
 
@@ -938,14 +937,7 @@ export class AffineOperationDescription {
         '{ kind, linear, translation?, location?, intrinsicTranslation?, inversionPoint? }',
         operation,
       );
-      const kind = fields['kind'];
-      if (typeof kind !== 'string' || !members.AffineOperationKind.includes(kind as AffineOperationKind)) {
-        throw new TypeError(
-          `${operation}: kind must be a member of AffineOperationKind, one of ` +
-            `${members.AffineOperationKind.join(', ')}, not ${describe(kind)}`,
-        );
-      }
-      const k = kind as AffineOperationKind;
+      const k = call(() => native.affine_operation_kind_from_json(fields['kind'])) as AffineOperationKind;
       const linear = OperationDescription.fromJSON(fields['linear']);
       const dimension = linear.toJSON().dimension;
       const vector = (name: string): readonly Rational[] | undefined => {

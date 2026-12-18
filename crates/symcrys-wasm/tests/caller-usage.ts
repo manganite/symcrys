@@ -26,10 +26,12 @@ import type {
   AffineOperationDescription,
   CartesianOperationDescription,
   Identified,
+  MagneticTensorProperty,
   OperationKind,
   OrbitEntry,
   PointOp,
   Sense,
+  TensorProperty,
 } from 'symcrys';
 import type { Equal } from './equal.js';
 
@@ -81,16 +83,16 @@ export const notPlain: CartesianOp = magnetic;
 export const group = new CartesianGroup([op], { tolerance: 1e-6 });
 export const groupType: Equal<typeof group, CartesianGroup<undefined>> = true;
 export const ops = group.exactOperations();
-export const opsType: Equal<typeof ops, CartesianOp[]> = true;
+export const opsType: Equal<typeof ops, readonly CartesianOp[]> = true;
 export const magneticGroup = new CartesianGroup([magnetic, unreversed]);
 export const magneticGroupType: Equal<typeof magneticGroup, CartesianGroup<boolean>> = true;
-export const magneticOps: Equal<ReturnType<typeof magneticGroup.operations>, CartesianOp<boolean>[]> = true;
+export const magneticOps: Equal<ReturnType<typeof magneticGroup.operations>, readonly CartesianOp<boolean>[]> = true;
 export const magneticSite: Equal<
   ReturnType<typeof magneticGroup.siteSymmetry>,
   SiteSymmetry<readonly number[], CartesianOp<boolean>>
 > = true;
 export const deviation: number = group.deviation() + group.operatorDeviation();
-export const descriptions: CartesianOperationDescription[] = group.describeOperations();
+export const descriptions: readonly CartesianOperationDescription[] = group.describeOperations();
 export const found:
   | CartesianIdentified<LinePointGroup>
   | CartesianIdentified<PlanePointGroup>
@@ -105,9 +107,11 @@ export const siteGroup:
   | CartesianIdentified<CrystalClass>
   | CartesianIdentified<MagneticPointGroup>
   | undefined = site.pointGroup();
-export const orbit: OrbitEntry<readonly number[]>[] = group.orbit([1, 0]);
+export const orbit: readonly OrbitEntry<readonly number[]>[] = group.orbit([1, 0]);
 export const groupBack = CartesianGroup.fromJSON(JSON.parse(JSON.stringify(group)));
 export const groupBackType: Equal<typeof groupBack, CartesianGroup<boolean | undefined>> = true;
+// The properties of a group whose kind the type does not tell: of either kind (decision 3).
+export const eitherProperties: readonly TensorProperty[] | readonly MagneticTensorProperty[] = groupBack.allowedProperties();
 export const read: CartesianIdentified<CrystalClass> = CartesianIdentified.fromJSON(CrystalClass, {});
 // @ts-expect-error: a Cartesian group has no equality, as the crate has none.
 group.equals(group);
@@ -122,9 +126,9 @@ new CartesianIdentified();
 
 /** The Cartesian operations, generators and group of a setting of a point group. */
 const cubic = CrystalClass.of('m-3m').defaultSetting();
-export const cubicOps: CartesianOp[] = cubic.cartesianOperations();
+export const cubicOps: readonly CartesianOp[] = cubic.cartesianOperations();
 export const cubicGenerators = cubic.cartesianGenerators();
-export const cubicGeneratorsType: Equal<typeof cubicGenerators, CartesianOp[]> = true;
+export const cubicGeneratorsType: Equal<typeof cubicGenerators, readonly CartesianOp[]> = true;
 export const cubicGroup: CartesianGroup = cubic.cartesianGroup();
 // @ts-expect-error: the Cartesian group is one of a point group.
 PlaneGroup.of('p2').defaultSetting().cartesianGroup();
@@ -140,15 +144,15 @@ export const proper: boolean = turn.isProper() && turn.equals(OrthogonalMatrix.f
 /** A group with translations of a caller. */
 const p4mm = PlaneGroup.of('p4mm').defaultSetting();
 export const affine: AffineGroup = new AffineGroup(p4mm.operations());
-export const reduced: AffineOp[] = affine.reducedOperations();
+export const reduced: readonly AffineOp[] = affine.reducedOperations();
 export const complete: boolean = affine.isComplete() && affine.equals(AffineGroup.fromJSON(affine.toJSON()));
-export const affineDescriptions: AffineOperationDescription[] = affine.describeOperations();
+export const affineDescriptions: readonly AffineOperationDescription[] = affine.describeOperations();
 export const pointGroup: Identified<CrystalClass> | Identified<PlanePointGroup> | Identified<LinePointGroup> =
   affine.pointGroup();
 export const spaceGroup: AffineIdentified<PlaneGroup> | AffineIdentified<LineGroup> = affine.spaceGroup();
 export const exact: SiteSymmetry<readonly Rational[], AffineOp> = affine.siteSymmetry([Rational.ZERO, Rational.ZERO]);
 export const float: SiteSymmetry<readonly number[], AffineOp> = affine.siteSymmetry([0, 0], { tolerance: 1e-6 });
-export const exactOrbit: OrbitEntry<readonly Rational[]>[] = affine.orbit([Rational.ZERO, Rational.ZERO]);
+export const exactOrbit: readonly OrbitEntry<readonly Rational[]>[] = affine.orbit([Rational.ZERO, Rational.ZERO]);
 export const readAffine: AffineIdentified<PlaneGroup> = AffineIdentified.fromJSON(PlaneGroup, {});
 // @ts-expect-error: an exact point is decided exactly, without a tolerance.
 affine.siteSymmetry([Rational.ZERO, Rational.ZERO], { tolerance: 1e-6 });
@@ -161,8 +165,8 @@ AffineIdentified.fromJSON(CrystalClass, {});
 export const map: PointGroupMap = p4mm.pointGroupMap();
 export const mapped: PointGroupMap = affine.pointGroupMap();
 export const mapSite: SiteSymmetry<Hkl, PointOp> = map.siteSymmetry(new Hkl(1, 0));
-export const mapOrbit: OrbitEntry<Uvw>[] = map.orbit(new Uvw(1, 1));
-export const pointOps: PointOp[] = map.operations();
+export const mapOrbit: readonly OrbitEntry<Uvw>[] = map.orbit(new Uvw(1, 1));
+export const pointOps: readonly PointOp[] = map.operations();
 export const coset: readonly number[] = map.coset(0);
 export const same: boolean = map.equals(PointGroupMap.fromJSON(map.toJSON())) && map.correspondence().length > 0;
 // @ts-expect-error: the map is one of a group with translations.

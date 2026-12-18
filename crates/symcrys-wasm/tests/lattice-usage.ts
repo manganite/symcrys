@@ -43,8 +43,8 @@ export const wrongPoint: readonly Rational[] = change.point([0.5, 0.5]);
 change.point(new Uvw(1, 0));
 
 /** The arguments of a lattice are the unions of the kinds of vector. */
-export const kinds: DirectVector[] = [new Uvw(1, 0, 0), [half, half, half], [1, 0, 0]];
-export const faces: ReciprocalVector[] = [new Hkl(1, 0, 0), [1, 0, 0]];
+export const kinds: readonly DirectVector[] = [new Uvw(1, 0, 0), [half, half, half], [1, 0, 0]];
+export const faces: readonly ReciprocalVector[] = [new Hkl(1, 0, 0), [1, 0, 0]];
 const lattice = new Lattice([[1, 0], [0, 1]]);
 export const angle: number = lattice.angleBetweenDirections(new Uvw(1, 0), [0, 1]);
 // @ts-expect-error: a face is no direction.

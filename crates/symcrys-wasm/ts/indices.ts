@@ -1074,7 +1074,7 @@ export class SymbolicIndices {
    * SymbolicIndices.parse('h,0,l', 3).forms().map(String); // => ['h', '0', 'l']
    * ```
    */
-  forms(): IndexForm[] {
+  forms(): readonly IndexForm[] {
     return Flat.read(call(() => native.symbolic_indices_forms(this.#text, this.#dimension)), (r) =>
       r.list((t) => formOf(readForm(t))),
     );

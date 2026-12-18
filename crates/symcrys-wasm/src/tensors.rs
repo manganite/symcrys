@@ -721,10 +721,17 @@ impl HeldTensor {
         spec_result(with_tensor!(&self.tensor, |t| t.spec()))
     }
 
-    /// `components()`: the components, flat, the first index the slowest.
-    #[must_use]
-    pub fn components(&self) -> Vec<f64> {
-        with_tensor!(&self.tensor, |t| t.components().to_vec())
+    /// `components()`: the components, the first index the slowest, as a list of a flat result.
+    ///
+    /// # Errors
+    ///
+    /// None: the components are numbers.
+    pub fn components(&self) -> Result<Vec<f64>, JsValue> {
+        const OPERATION: &str = "Tensor.components";
+        Ok(with_tensor!(&self.tensor, |t| Flat::of(
+            t.components(),
+            OPERATION
+        ))?)
     }
 
     /// The dimension, which the JSON form writes.
