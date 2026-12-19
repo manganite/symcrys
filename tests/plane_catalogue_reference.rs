@@ -11,7 +11,7 @@ use std::collections::BTreeSet;
 
 use common::keys::{plane_group, plane_point_group};
 use common::markdown::{Document, Section, Table};
-use symcrys::lattice::PlaneBravaisLattice;
+use symcrys::lattices::PlaneBravaisLattice;
 use symcrys::plane_groups::PlaneGroup;
 use symcrys::plane_point_groups::{PlaneCrystalSystem, PlanePointGroup};
 use symcrys::{AffineOp, CatalogueKey, Matrix, NonMagnetic, Rational, Setting, Vector};

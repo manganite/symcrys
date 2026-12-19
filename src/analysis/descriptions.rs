@@ -68,7 +68,7 @@ pub struct OperationDescription<const N: usize> {
     pub n: u8,
     /// The axis of a rotation or rotoinversion, the normal of a reflection: the lattice symmetry
     /// direction along it (ITA 2016 Table 2.1.3.1, p. 151; for a monoclinic setting a, b or c, as
-    /// [`Setting::symmetry_directions`] gives them), reversed where none of
+    /// [`Setting::symbol_positions`] gives them), reversed where none of
     /// its components is positive, which gives the subscript of every printed Seitz symbol (Tables
     /// 1.4.2.1–1.4.2.3, p. 52); none for the identity and the inversion. An operation described
     /// without a setting ([`AffineOp::describe`](crate::AffineOp::describe)) has no symmetry
@@ -422,32 +422,32 @@ impl<K: CatalogueKey + crate::catalogue::sealed::Operations> Setting<K> {
 }
 
 impl<K: PointGroupKey> Setting<K> {
-    /// Every position of the symmetry directions of the setting (ITA 2016 Table 2.1.3.1, p. 151),
-    /// with the entry of the full symbol at it and the elements along each of its directions:
-    /// whether a mirror is normal to it and, in space, the highest rotation n and the highest
-    /// rotoinversion n̄ (n = 3, 4, 6) about it ([`DirectionElements`]). A triclinic class and an
-    /// oblique plane point group have none. The entry of a magnetic point group carries the primes
-    /// of time reversal (`4'/m`), and a grey group has the entries of its class, without its `1'`,
-    /// which is no position; the elements count the operations with and without time reversal
-    /// alike. In the plane the positions are those after the rotation point. On the line both
-    /// groups have the one position, the direction `[1]` of the line (a rule of the crate, as print
-    /// names none): `1` with no element, `m` with its reflection. Asked of the point groups of the
-    /// catalogue: the crystal classes, the magnetic point groups, the plane point groups and the
-    /// point groups of one dimension.
+    /// Every position of the Hermann–Mauguin symbol of the setting along its symmetry directions
+    /// (ITA 2016 Table 2.1.3.1, p. 151), with the entry of the full symbol at it and the elements
+    /// along each of its directions: whether a mirror is normal to it and, in space, the highest
+    /// rotation n and the highest rotoinversion n̄ (n = 3, 4, 6) about it ([`DirectionElements`]).
+    /// A triclinic class and an oblique plane point group have none. The entry of a magnetic point
+    /// group carries the primes of time reversal (`4'/m`), and a grey group has the entries of its
+    /// class, without its `1'`, which is no position; the elements count the operations with and
+    /// without time reversal alike. In the plane the positions are those after the rotation point.
+    /// On the line both groups have the one position, the direction `[1]` of the line (a rule of
+    /// the crate, as print names none): `1` with no element, `m` with its reflection. Asked of the
+    /// point groups of the catalogue: the crystal classes, the magnetic point groups, the plane
+    /// point groups and the point groups of one dimension.
     ///
     /// ```
     /// use symcrys::crystal_classes::CrystalClass;
     /// use symcrys::plane_point_groups::PlanePointGroup;
     ///
-    /// let positions = CrystalClass::_4OverMmm.default_setting().symmetry_directions();
+    /// let positions = CrystalClass::_4OverMmm.default_setting().symbol_positions();
     /// assert_eq!(positions[0].symbol, Some("4/m"));
     /// assert_eq!(positions[0].directions[0].rotation(), Some(4));
-    /// let positions = PlanePointGroup::_3M.default_setting().symmetry_directions();
+    /// let positions = PlanePointGroup::_3M.default_setting().symbol_positions();
     /// assert_eq!(positions[0].symbol, Some("m"));
     /// assert!(positions[0].directions[0].has_mirror());
     /// ```
     #[must_use]
-    pub fn symmetry_directions<const N: usize>(self) -> &'static [SymbolPosition<N>]
+    pub fn symbol_positions<const N: usize>(self) -> &'static [SymbolPosition<N>]
     where
         K: family::Described<N>,
     {

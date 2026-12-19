@@ -1,4 +1,4 @@
-// Lattice bases and the parameters of cells (`crates/MAPPING.md`, the module `lattice`, and
+// Lattice bases and the parameters of cells (`crates/MAPPING.md`, the module `lattices`, and
 // "Changes of coordinates"): `LatticeBasis`, `CellParameters`, `PlaneCellParameters` and
 // `CellAngles`, with the values that the crate's tests anchor in print, the kinds of argument of
 // the questions of directions and faces, the refusals of the boundary and of the crate, the JSON

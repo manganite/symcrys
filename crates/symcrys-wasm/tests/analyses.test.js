@@ -133,19 +133,19 @@ test('the symmetry directions are those of ITA', () => {
   // ITA 2016 Table 2.1.3.1 (p. 151): the tetragonal lattice, [001]; [100], [010]; [1-10], [110];
   // the cubic one, [001], [100], [010]; [111], …; [1-10], …; the plane, Table 2.1.3.1 (two
   // dimensions), the hexagonal lattice [10], [01], [-1-1]; [1-1], [12], [-2-1].
-  const tetragonal = CrystalClass.of('4/mmm').defaultSetting().symmetryDirections();
+  const tetragonal = CrystalClass.of('4/mmm').defaultSetting().symbolPositions();
   assert.deepEqual(tetragonal.map((p) => p.directions.map((e) => String(e.direction()))), [['[001]'], ['[100]', '[010]'], ['[1-10]', '[110]']]);
   assert.deepEqual(tetragonal.map((p) => p.symbol), ['4/m', '2/m', '2/m']);
   assert.deepEqual(tetragonal.map((p) => p.position), [1, 2, 3]);
   assert.deepEqual([tetragonal[0].directions[0].rotation(), tetragonal[0].directions[0].rotoinversion(), tetragonal[0].directions[0].hasMirror()], [4, 4, true]);
-  const cubic = CrystalClass.of('m-3m').defaultSetting().symmetryDirections();
+  const cubic = CrystalClass.of('m-3m').defaultSetting().symbolPositions();
   assert.deepEqual(cubic.map((p) => p.directions.length), [3, 4, 6]);
   assert.equal(String(cubic[1].directions[0].direction()), '[111]');
-  const hexagonal = PlanePointGroup.of('6mm').defaultSetting().symmetryDirections();
+  const hexagonal = PlanePointGroup.of('6mm').defaultSetting().symbolPositions();
   assert.deepEqual(hexagonal.map((p) => p.directions.map((e) => String(e.direction()))), [['[10]', '[01]', '[-1-1]'], ['[1-1]', '[12]', '[-2-1]']]);
   // A triclinic class has none; the class 4 leaves positions 2 and 3 out of its symbol.
-  assert.deepEqual(CrystalClass.of('-1').defaultSetting().symmetryDirections(), []);
-  assert.deepEqual(CrystalClass.of('4').defaultSetting().symmetryDirections().map((p) => p.symbol), ['4', undefined, undefined]);
+  assert.deepEqual(CrystalClass.of('-1').defaultSetting().symbolPositions(), []);
+  assert.deepEqual(CrystalClass.of('4').defaultSetting().symbolPositions().map((p) => p.symbol), ['4', undefined, undefined]);
   // The rotations are of space only.
   throwsError(() => hexagonal[0].directions[0].rotation(), RangeError, 'DirectionElements.rotation: asked of a direction of space, not of one of dimension 2');
   throwsError(() => hexagonal[0].directions[0].rotoinversion(), RangeError);
@@ -153,14 +153,14 @@ test('the symmetry directions are those of ITA', () => {
 
 test('the positions and elements compare field by field and read back from JSON', () => {
   for (const setting of [CrystalClass.of('m-3m').defaultSetting(), PlanePointGroup.of('3m').setting(2), LinePointGroup.of('m').defaultSetting()]) {
-    const positions = setting.symmetryDirections();
+    const positions = setting.symbolPositions();
     for (const p of positions) {
       assert.ok(SymbolPosition.fromJSON(JSON.parse(JSON.stringify(p))).equals(p));
       assert.ok(Object.isFrozen(p) && Object.isFrozen(p.directions));
       for (const e of p.directions) assert.ok(DirectionElements.fromJSON(JSON.parse(JSON.stringify(e))).equals(e));
     }
   }
-  const [a, b] = CrystalClass.of('mmm').defaultSetting().symmetryDirections();
+  const [a, b] = CrystalClass.of('mmm').defaultSetting().symbolPositions();
   assert.equal(a.equals(b), false);
   assert.equal(a.directions[0].equals(b.directions[0]), false);
   throwsError(() => DirectionElements.fromJSON({ direction: { indices: [1, 0] }, hasMirror: true, rotation: 2 }), RangeError);

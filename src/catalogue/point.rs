@@ -308,7 +308,7 @@ impl LatticeSystem {
     ///
     /// ```
     /// use symcrys::crystal_classes::CrystalClass;
-    /// use symcrys::lattice::LatticeSystem;
+    /// use symcrys::lattices::LatticeSystem;
     ///
     /// assert_eq!(LatticeSystem::Rhombohedral.holohedry(), CrystalClass::Bar3M);
     /// assert_eq!(LatticeSystem::Hexagonal.holohedry(), CrystalClass::_6OverMmm);

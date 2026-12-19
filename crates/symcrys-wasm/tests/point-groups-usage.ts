@@ -193,7 +193,7 @@ Setting.fromJSON(BlackWhitePointGroup, "4'");
 // @ts-expect-error: nor is a map onto a family group.
 FamilyGroupMap.fromJSON(BlackWhitePointGroup, { setting: "4'", correspondence: [0] });
 export const anyBasis: LatticeBasis = anyFamily.latticeBasis();
-export const anyDirections = anyFamily.symmetryDirections();
+export const anyDirections = anyFamily.symbolPositions();
 export const anyRestrictions = anyFamily.cellRestrictions();
 // @ts-expect-error: the axes are a choice of the crystal classes, which the union does not tell.
 anyFamily.axes();

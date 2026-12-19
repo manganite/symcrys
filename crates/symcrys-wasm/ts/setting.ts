@@ -561,21 +561,21 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
   }
 
   /**
-   * Every position of the symmetry directions of the setting (ITA 2016 Table 2.1.3.1, p. 151),
-   * with the entry of the full symbol at it and the elements along each of its directions. A
-   * triclinic class and an oblique plane point group have none.
+   * Every position of the Hermann–Mauguin symbol of the setting along its symmetry directions
+   * (ITA 2016 Table 2.1.3.1, p. 151), with the entry of the full symbol at it and the elements
+   * along each of its directions. A triclinic class and an oblique plane point group have none.
    *
    * @example
    * ```ts
    * import { PlanePointGroup } from 'symcrys';
    *
-   * PlanePointGroup.of('3m').defaultSetting().symmetryDirections().map((p) => p.symbol); // => ['m', '1']
+   * PlanePointGroup.of('3m').defaultSetting().symbolPositions().map((p) => p.symbol); // => ['m', '1']
    * ```
    */
-  symmetryDirections(this: Setting<PointGroupKey>): readonly SymbolPosition[] {
-    this.#of(POINT_FAMILIES, 'Setting.symmetryDirections');
+  symbolPositions(this: Setting<PointGroupKey>): readonly SymbolPosition[] {
+    this.#of(POINT_FAMILIES, 'Setting.symbolPositions');
     return positionsOf(
-      call(() => native.setting_symmetry_directions(this.#family(), this.#ordinal(), this.#index)),
+      call(() => native.setting_symbol_positions(this.#family(), this.#ordinal(), this.#index)),
     );
   }
 
@@ -872,16 +872,17 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
   }
 
   /**
-   * The distance of a point to every Wyckoff position, in the order of
-   * {@link Setting.wyckoffPositions}, each with the nearest point of the position: per
-   * coordinate modulo the lattice, the largest amount by which a coordinate moves onto the
-   * position; with a basis, the Cartesian vectors of the cell as the columns of a `LatticeBasis`, for
-   * a point in floating point Euclidean in its metric, which the operations of the group keep
-   * within the tolerance. Decided exactly: an exact point gives exact distances.
+   * The distance of a point to every Wyckoff position, in the order of {@link
+   * Setting.wyckoffPositions}, each with the nearest point of the position: per coordinate modulo
+   * the lattice, the largest amount by which a coordinate moves onto the position; with the option
+   * `latticeBasis`, the Cartesian vectors of the cell as the columns of a `LatticeBasis`, for a
+   * point in floating point Euclidean in its metric, which the operations of the group keep within
+   * the tolerance. Decided exactly: an exact point gives exact distances.
    *
-   * @throws The errors of {@link Setting.siteSymmetry} for a point; a `TypeError` for a basis that
-   * is no `LatticeBasis` or options with an exact point; a `RangeError` for a basis of another
-   * dimension; a {@link SymcrysError} of the kind `MetricNotKept` for a basis whose metric an
+   * @throws The errors of {@link Setting.siteSymmetry} for a point; a `TypeError` for a lattice
+   * basis that is no `LatticeBasis` or options with an exact point; a `RangeError` for a lattice
+   * basis of another dimension; a {@link SymcrysError} of the kind `MetricNotKept` for a lattice
+   * basis whose metric an
    * operation does not keep within the tolerance, `Overflow` where an exact distance or point
    * does not fit, `OutOfRange` for one beyond the range of numbers.
    * @example
@@ -893,8 +894,8 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
    * const s = FriezeGroup.of('p2mg').defaultSetting();
    * s.wyckoffDistances([new Rational(1, 10), new Rational(7, 3)]).map((d) => String(d.distance)); // => ['0', '3/20', '7/3']
    * // p2mm with a = 2 and b = 3: 0.2,0.5 lies 0.4 from the mirror line 0,y (d).
-   * const basis = new LatticeBasis([[2, 0], [0, 3]]);
-   * FriezeGroup.of('p2mm').defaultSetting().wyckoffDistances([0.2, 0.5], { basis }).find((d) => d.position.letter() === 'd')?.distance; // => 0.4
+   * const latticeBasis = new LatticeBasis([[2, 0], [0, 3]]);
+   * FriezeGroup.of('p2mm').defaultSetting().wyckoffDistances([0.2, 0.5], { latticeBasis }).find((d) => d.position.letter() === 'd')?.distance; // => 0.4
    * ```
    */
   wyckoffDistances(
@@ -904,19 +905,21 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
   wyckoffDistances(
     this: Setting<CrystalClass | PlanePointGroup | LinePointGroup | AffineGroupKey>,
     point: readonly number[],
-    options?: { readonly basis?: LatticeBasis | undefined; readonly tolerance?: number | undefined },
+    options?: { readonly latticeBasis?: LatticeBasis | undefined; readonly tolerance?: number | undefined },
   ): readonly WyckoffDistance<readonly number[]>[];
   wyckoffDistances(
     this: Setting<Exclude<CatalogueKey, BlackWhitePointGroup>>,
     x: Point,
-    options?: { readonly basis?: LatticeBasis | undefined; readonly tolerance?: number | undefined },
+    options?: { readonly latticeBasis?: LatticeBasis | undefined; readonly tolerance?: number | undefined },
   ): readonly WyckoffDistance<readonly Rational[] | readonly number[]>[] {
     const operation = 'Setting.wyckoffDistances';
     this.#of(PLAIN_FAMILIES, operation);
     const [kind, point] = pointInput(x, operation);
-    const { basis, tolerance } = optionsOf(options, operation, ['basis', 'tolerance']);
-    if (basis !== undefined && !(basis instanceof LatticeBasis)) {
-      throw new TypeError(`${operation}: the basis must be an instance of LatticeBasis, not ${describe(basis)}`);
+    const { latticeBasis, tolerance } = optionsOf(options, operation, ['latticeBasis', 'tolerance']);
+    if (latticeBasis !== undefined && !(latticeBasis instanceof LatticeBasis)) {
+      throw new TypeError(
+        `${operation}: the lattice basis must be an instance of LatticeBasis, not ${describe(latticeBasis)}`,
+      );
     }
     return distancesOf(
       kind === 'exact',
@@ -927,7 +930,7 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
           this.#index,
           kind,
           point,
-          Input.of(operation, (w) => w.option(basis?.basis(), (w, b) => w.rows(b, 'the basis', 'numbers'))),
+          Input.of(operation, (w) => w.option(latticeBasis?.basis(), (w, b) => w.rows(b, 'the lattice basis', 'numbers'))),
           tolerance,
         ),
       ),

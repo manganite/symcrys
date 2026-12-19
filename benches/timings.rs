@@ -9,7 +9,7 @@ use std::process::Command;
 use std::time::{Duration, Instant};
 
 use symcrys::crystal_classes::CrystalClass;
-use symcrys::lattice::{LatticeBasis, LatticeCell, RhombohedralCell};
+use symcrys::lattices::{LatticeBasis, LatticeCell, RhombohedralCell};
 use symcrys::magnetic_point_groups::{BlackWhitePointGroup, MagneticPointGroup};
 use symcrys::plane_groups::PlaneGroup;
 use symcrys::{
@@ -319,7 +319,7 @@ fn cases() -> Vec<Case> {
             group: "Analysis",
             label: "LatticeBasis::operations_in_bravais_group(m-3m, tetragonal cell)",
             setup: || {
-                let lattice = symcrys::lattice::LatticeBasis::new(symcrys::Matrix::new([
+                let lattice = symcrys::lattices::LatticeBasis::new(symcrys::Matrix::new([
                     [2.0, 0.0, 0.0],
                     [0.0, 2.0, 0.0],
                     [0.0, 0.0, 3.0],
@@ -636,7 +636,7 @@ fn cases() -> Vec<Case> {
                 let s = PlaneGroup::P6mm.default_setting();
                 let basis = LatticeBasis::new(Matrix::new([[1.0, -0.5], [0.0, 3f64.sqrt() / 2.0]]))
                     .expect("a basis");
-                let options = WyckoffDistanceOptions::default().basis(basis);
+                let options = WyckoffDistanceOptions::default().lattice_basis(basis);
                 call(move || {
                     s.wyckoff_distances_with(Vector::new([1e-310, 3e-310]), options)
                         .expect("distances")

@@ -7,7 +7,7 @@
 mod common;
 
 use symcrys::crystal_classes::{CrystalClass, CrystalSystem};
-use symcrys::lattice::{AxialSystem, UniqueAxis};
+use symcrys::lattices::{AxialSystem, UniqueAxis};
 use symcrys::{CatalogueKey, Matrix};
 
 /// The class of a short symbol, which must be the key of one.

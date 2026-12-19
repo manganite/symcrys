@@ -79,7 +79,7 @@ test('a description is unequal to one that differs in one field, the dimension i
 });
 
 test('elements along a direction are unequal to those that differ in one field', () => {
-  const e = cubic.symmetryDirections()[0].directions[0];
+  const e = cubic.symbolPositions()[0].directions[0];
   const json = form(e);
   assert.deepEqual(json, { direction: { indices: [1, 0, 0] }, hasMirror: true, rotation: 4, rotoinversion: 4 });
   assert.ok(DirectionElements.fromJSON(json).equals(e));
@@ -92,7 +92,7 @@ test('elements along a direction are unequal to those that differ in one field',
 });
 
 test('a position is unequal to one that differs in one field', () => {
-  const p = cubic.symmetryDirections()[1];
+  const p = cubic.symbolPositions()[1];
   const json = form(p);
   assert.ok(SymbolPosition.fromJSON(json).equals(p));
   const changes = [
@@ -163,7 +163,7 @@ test('a crystal form is unequal to one that differs in one field', () => {
 test('the readers refuse forms of different dimensions and values the crate never gives', () => {
   // An order beyond the crate's type, a zero direction; an order of the type is read, as no value
   // of the domain is checked.
-  const e = form(cubic.symmetryDirections()[0].directions[0]);
+  const e = form(cubic.symbolPositions()[0].directions[0]);
   assert.throws(
     () => DirectionElements.fromJSON({ ...e, rotation: 256 }),
     new RangeError('DirectionElements.fromJSON: rotation must be an integer from 0 to 255, not 256'),
@@ -172,8 +172,8 @@ test('the readers refuse forms of different dimensions and values the crate neve
   assert.equal(DirectionElements.fromJSON({ ...e, rotation: 5 }).rotation(), 5);
   refused(() => DirectionElements.fromJSON({ ...e, direction: { indices: [0, 0, 0] } }), RangeError, 'DirectionElements.fromJSON');
   // A position of directions of two dimensions.
-  const p = form(cubic.symmetryDirections()[0]);
-  const plane = form(PlanePointGroup.of('4mm').defaultSetting().symmetryDirections()[0].directions[0]);
+  const p = form(cubic.symbolPositions()[0]);
+  const plane = form(PlanePointGroup.of('4mm').defaultSetting().symbolPositions()[0].directions[0]);
   refused(() => SymbolPosition.fromJSON({ ...p, directions: [...p.directions, plane] }), RangeError, 'SymbolPosition.fromJSON');
   // A site symmetry whose parts are of different dimensions or counts, or whose group is of
   // operations of other kinds.
@@ -220,10 +220,10 @@ test('every reader names itself in the errors of the values it holds', () => {
   const f = form(cubic.crystalForms()[0]);
   refused(() => CrystalForm.fromJSON({ ...f, millerIndices: { text: 'h,k,l', dimension: 4 } }), RangeError, 'CrystalForm.fromJSON');
   refused(() => CrystalForm.fromJSON({ ...f, millerIndices: 'h,k,l' }), TypeError, 'CrystalForm.fromJSON');
-  const e = form(cubic.symmetryDirections()[0].directions[0]);
+  const e = form(cubic.symbolPositions()[0].directions[0]);
   refused(() => DirectionElements.fromJSON({ ...e, direction: { indices: [2 ** 53, 0, 0] } }), SymcrysError, 'DirectionElements.fromJSON', 'Overflow');
   refused(() => DirectionElements.fromJSON({ ...e, direction: [1, 0, 0] }), TypeError, 'DirectionElements.fromJSON');
-  const p = form(cubic.symmetryDirections()[0]);
+  const p = form(cubic.symbolPositions()[0]);
   refused(() => SymbolPosition.fromJSON({ ...p, directions: [{ ...e, hasMirror: 1 }] }), TypeError, 'SymbolPosition.fromJSON');
   const d = form(OperationDescription.parse('4+_001', 3));
   refused(() => OperationDescription.fromJSON({ ...d, axis: [0, 0, 1] }), TypeError, 'OperationDescription.fromJSON');
@@ -236,8 +236,8 @@ test('an integer of a JSON form beyond ±(2⁵³ − 1) is an overflow, a negati
   const entry = form(cubic.orbit(new Uvw(0, 0, 1))[0]);
   const identified = form(cubic.siteSymmetry(new Hkl(0, 0, 1)).pointGroup());
   const crystal = form(cubic.crystalForms()[0]);
-  const position = form(cubic.symmetryDirections()[0]);
-  const elements = form(cubic.symmetryDirections()[0].directions[0]);
+  const position = form(cubic.symbolPositions()[0]);
+  const elements = form(cubic.symbolPositions()[0].directions[0]);
   const overflows = [
     [() => SiteSymmetry.fromJSON({ ...site, multiplicity: big }), 'SiteSymmetry.fromJSON'],
     [() => SiteSymmetry.fromJSON({ ...site, operations: [big, ...site.operations.slice(1)] }), 'SiteSymmetry.fromJSON'],

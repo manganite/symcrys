@@ -268,7 +268,7 @@ bug, which an issue or the epic of a plan lists.
 - **The public surface is organised by family.** The generic types and analyses (operations, groups,
   changes of coordinates, settings, site symmetry, orbits, Wyckoff positions, forms, tensors,
   tolerances, errors) have one path at the crate root. The lattices, the second building block
-  beside the point groups (§4, "Point groups first"), have the module `lattice`, for every
+  beside the point groups (§4, "Point groups first"), have the module `lattices`, for every
   dimension: what describes a basis, a cell or a lattice (the basis of a lattice, the parameters of
   a cell and their restrictions, the Bravais lattices and their cells, the lattice systems with
   their holohedries, the axial systems). Each family has a module with its key type, its data and

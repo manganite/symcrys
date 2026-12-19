@@ -4,7 +4,7 @@
 // and the tensor properties, enumerations of rule E, unions of the names of the variants of the
 // crate, generated from it (`scripts/members.mjs`), with their functions; the eigensymmetry of
 // rule D, a union told apart by `kind`. Every function is the crate's. The vocabulary of the
-// lattices (`crates/MAPPING.md`, the module `lattice`) is that of `cells.ts`.
+// lattices (`crates/MAPPING.md`, the module `lattices`) is that of `cells.ts`.
 
 import * as native from '../pkg/symcrys_wasm.js';
 import type { LatticeSystem, PlaneLatticeSystem } from './cells.js';

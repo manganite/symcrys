@@ -4,7 +4,7 @@
 //! `symcrys`.
 
 use serde_json::{Map, Value, json};
-use symcrys::lattice::{CellAngle, CellParameter, LatticeBasis, PlaneCellParameters};
+use symcrys::lattices::{CellAngle, CellParameter, LatticeBasis, PlaneCellParameters};
 use symcrys::plane_groups::PlaneGroup;
 use symcrys::plane_point_groups::{PlaneCrystalSystem, PlanePointGroup};
 use symcrys::{
@@ -609,7 +609,7 @@ fn wyckoff_distances(k: &Value, input: &Value, options: &Value) -> Reply {
     let s = g.default_setting();
     let mut with = WyckoffDistanceOptions::default().tolerance(t);
     if let Some(b) = options.get("basis") {
-        with = with.basis(basis(b)?);
+        with = with.lattice_basis(basis(b)?);
     }
     let point = match input.as_object() {
         Some(o) if o.len() == 1 && o.contains_key("point") => &o["point"],

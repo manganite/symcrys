@@ -3,7 +3,7 @@
 
 use serde_json::{Map, Value, json};
 use symcrys::crystal_classes::{CrystalClass, CrystalSystem};
-use symcrys::lattice::{
+use symcrys::lattices::{
     BodyCentredTetragonalCell, BravaisLattice, CellAngles, CellChoice, CellParameters,
     CentredCubicCell, CentredOrthorhombicCell, HexagonalCell, LatticeBasis, LatticeCell,
     MonoclinicCell, OrthorhombicSetting, PrimitiveTetragonalCell, RhombohedralCell,
@@ -263,7 +263,7 @@ fn lattice_symmetry_directions_by_family() -> Reply {
             .expect("a system has classes");
         let directions: Value = class
             .default_setting()
-            .symmetry_directions()
+            .symbol_positions()
             .iter()
             .map(|p| {
                 p.directions
@@ -360,7 +360,7 @@ pub(super) fn symmetry_position(
 fn symmetry_directions(k: &Value, options: &Value) -> Reply {
     let s = class_setting(k, options)?;
     let l = setting_lattice(s);
-    s.symmetry_directions()
+    s.symbol_positions()
         .iter()
         .map(|p| symmetry_position(p, &l))
         .collect()

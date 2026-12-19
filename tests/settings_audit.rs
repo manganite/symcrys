@@ -6,7 +6,7 @@
 
 use symcrys::crystal_classes::{CrystalClass, CrystalSystem};
 use symcrys::frieze_groups::FriezeGroup;
-use symcrys::lattice::{AxialSystem, UniqueAxis};
+use symcrys::lattices::{AxialSystem, UniqueAxis};
 use symcrys::line_groups::LineGroup;
 use symcrys::line_point_groups::LinePointGroup;
 use symcrys::magnetic_point_groups::MagneticPointGroup;

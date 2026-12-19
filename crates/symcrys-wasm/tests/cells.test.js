@@ -1,4 +1,4 @@
-// The vocabulary of lattices and cells (`crates/MAPPING.md`, the module `lattice`): the cells of
+// The vocabulary of lattices and cells (`crates/MAPPING.md`, the module `lattices`): the cells of
 // the Bravais lattices and the changes between them as ITA 2016 Table 1.5.1.1 prints them, the
 // lattice systems of Table 1.3.4.1, the functions and text forms of the enumerations for every
 // member of the crate (`crates/members.txt`), and the refusals.

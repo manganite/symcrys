@@ -14,7 +14,7 @@
 //! fixed dimension until they are generic, the symmetry elements of the plane and the symmetry
 //! directions of the crystal systems of space. The lattices, the second building block of the
 //! groups with translations beside the point groups (ITA 2016 § 1.3.4.3, p. 36), have the module
-//! [`lattice`]: the basis of a lattice ([`LatticeBasis`](lattice::LatticeBasis)), cells and their
+//! [`lattices`]: the basis of a lattice ([`LatticeBasis`](lattices::LatticeBasis)), cells and their
 //! parameters and restrictions, the Bravais lattices and lattice systems of every dimension, the
 //! cells of the Bravais lattices of space, and the axial systems. Each family of groups has a
 //! module with its key and what classifies its groups, with the same names wherever the notion is
@@ -47,7 +47,7 @@
 //!   number; a tolerance is its value; a matrix is the list of its rows, a vector the list of its
 //!   components, an array of a length `N` a list of exactly `N`. The variants of other enums are
 //!   written in kebab-case (`"triclinic"`); those of
-//!   [`LatticeCell`](lattice::LatticeCell) by their Bravais symbol (`"hR"`).
+//!   [`LatticeCell`](lattices::LatticeCell) by their Bravais symbol (`"hR"`).
 //! - An operation ([`SymOp`], [`CartesianOp`]) has the fields `linear_part` (or `matrix`),
 //!   `translation_part` where it is affine and `time_reversal`, a flag, where it is magnetic; a
 //!   field the kind of operation does not have, `null` included, is refused, and so is one it
@@ -99,7 +99,7 @@ pub mod tolerances;
 
 pub mod crystal_classes;
 pub mod frieze_groups;
-pub mod lattice;
+pub mod lattices;
 pub mod line_groups;
 pub mod line_point_groups;
 pub mod magnetic_point_groups;

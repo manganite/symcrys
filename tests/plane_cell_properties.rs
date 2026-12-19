@@ -4,7 +4,7 @@
 //! operation of the holohedry changes.
 
 use proptest::prelude::*;
-use symcrys::lattice::{
+use symcrys::lattices::{
     CellAngle, CellParameter, CellRestrictions, PlaneCellParameters, PlaneLatticeSystem,
 };
 

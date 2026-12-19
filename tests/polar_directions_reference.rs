@@ -12,7 +12,7 @@ use std::collections::BTreeSet;
 
 use common::markdown::Document;
 use symcrys::crystal_classes::CrystalClass;
-use symcrys::lattice::{AxialSystem, UniqueAxis};
+use symcrys::lattices::{AxialSystem, UniqueAxis};
 use symcrys::{CatalogueKey, OperationKind, Setting, SettingQuery, Uvw};
 
 /// The setting of a row: its class with the system and axes the row names.

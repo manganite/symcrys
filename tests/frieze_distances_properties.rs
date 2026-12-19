@@ -8,7 +8,7 @@
 
 use proptest::prelude::*;
 use symcrys::frieze_groups::FriezeGroup;
-use symcrys::lattice::LatticeBasis;
+use symcrys::lattices::LatticeBasis;
 use symcrys::plane_point_groups::PlaneCrystalSystem;
 use symcrys::{CatalogueKey, Matrix, Rational, Vector, WyckoffDistanceOptions};
 
@@ -181,7 +181,7 @@ fn least_over_the_translates(
 ) -> Result<(), TestCaseError> {
     let m = basis(g.crystal_system(), a, b, gamma);
     let options =
-        WyckoffDistanceOptions::default().basis(LatticeBasis::new(Matrix::new(m)).unwrap());
+        WyckoffDistanceOptions::default().lattice_basis(LatticeBasis::new(Matrix::new(m)).unwrap());
     let found = g
         .default_setting()
         .wyckoff_distances_with(Vector::new(q), options)
@@ -224,7 +224,7 @@ fn euclidean_invariant_under_the_operations(
 ) -> Result<(), TestCaseError> {
     let m = basis(g.crystal_system(), a, b, gamma);
     let options =
-        WyckoffDistanceOptions::default().basis(LatticeBasis::new(Matrix::new(m)).unwrap());
+        WyckoffDistanceOptions::default().lattice_basis(LatticeBasis::new(Matrix::new(m)).unwrap());
     let s = g.default_setting();
     let found = s.wyckoff_distances_with(Vector::new(q), options).unwrap();
     let scale = a.max(b) * (1.0 + q[1].abs());
@@ -341,7 +341,7 @@ fn of_two_points_of_a_position_equally_near_the_least_is_named() {
     }
     // In a rectangular cell the same ties, measured Euclidean.
     let cell = LatticeBasis::new(Matrix::new([[2.0, 0.0], [0.0, 3.0]])).unwrap();
-    let options = WyckoffDistanceOptions::default().basis(cell);
+    let options = WyckoffDistanceOptions::default().lattice_basis(cell);
     for (q, letter, point, distance) in [
         ([0.5, 0.375], 'b', [0.25, 0.375], 0.5),
         ([0.25, 0.0], 'a', [0.0, 0.0], 0.5),

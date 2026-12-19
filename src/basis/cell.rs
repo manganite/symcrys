@@ -22,7 +22,7 @@ use crate::tolerances::{FLAT_CELL_RADICAND, FLAT_CELL_RATIO};
 ///
 /// ```compile_fail
 /// use symcrys::Matrix;
-/// use symcrys::lattice::LatticeBasis;
+/// use symcrys::lattices::LatticeBasis;
 /// let _ = LatticeBasis::new(Matrix::<f64, 4>::identity());
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq)]

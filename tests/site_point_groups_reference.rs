@@ -14,7 +14,7 @@ use common::frieze::{FRIEZE_GROUPS, pages};
 use common::keys::{class, group, plane_group, plane_point_group};
 use common::markdown::Document;
 use symcrys::crystal_classes::CrystalClass;
-use symcrys::lattice::{AxialSystem, UniqueAxis};
+use symcrys::lattices::{AxialSystem, UniqueAxis};
 use symcrys::magnetic_point_groups::MagneticPointGroup;
 use symcrys::plane_point_groups::PlanePointGroup;
 use symcrys::{

@@ -25,7 +25,7 @@ use common::forms::has_diagonal_operation;
 use common::keys;
 use common::markdown::{Document, Table};
 use symcrys::crystal_classes::CrystalClass;
-use symcrys::lattice::{AxialSystem, UniqueAxis};
+use symcrys::lattices::{AxialSystem, UniqueAxis};
 use symcrys::{
     CatalogueKey, IntrinsicSymmetry, OrthogonalMatrix, Setting, Tensor, TensorKind, TensorProperty,
     TensorRank, TensorSpec, Voigt, VoigtFactor,

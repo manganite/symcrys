@@ -17,7 +17,7 @@ mod common;
 use common::keys::{group, key_name};
 use common::markdown::Document;
 use symcrys::crystal_classes::{CrystalClass, CrystalSystem};
-use symcrys::lattice::AxialSystem;
+use symcrys::lattices::AxialSystem;
 use symcrys::magnetic_point_groups::{BlackWhitePointGroup, MagneticPointGroup};
 use symcrys::{CatalogueKey, Magnetic, MagneticTensorProperty, Matrix, PointOp, Setting};
 

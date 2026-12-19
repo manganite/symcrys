@@ -14,7 +14,7 @@ mod common;
 use common::frieze::{FRIEZE_GROUPS, coordinates, pages};
 use common::markdown::Document;
 use symcrys::frieze_groups::FriezeGroup;
-use symcrys::lattice::LatticeBasis;
+use symcrys::lattices::LatticeBasis;
 use symcrys::{CatalogueKey, Error, Matrix, Rational, Vector, WyckoffDistanceOptions};
 
 fn r(n: i64, d: i64) -> Rational {
@@ -291,7 +291,7 @@ fn a_euclidean_distance_is_the_least_over_the_printed_coordinates_and_their_tran
         let printed = positions(&section);
         let unrestricted = restriction(&document, section.field("System").unwrap()) == "None";
         for m in bases(unrestricted) {
-            let options = WyckoffDistanceOptions::default().basis(lattice(&m));
+            let options = WyckoffDistanceOptions::default().lattice_basis(lattice(&m));
             for &x in &xs {
                 for &y in &ys {
                     let q = [x, y];
@@ -335,7 +335,10 @@ fn a_basis_is_taken_as_table_1_2_1_3_restricts_the_coordinate_system() {
         let printed = restriction(&document, section.field("System").unwrap());
         let point = Vector::new([0.1, 0.2]);
         let at = |basis| {
-            setting.wyckoff_distances_with(point, WyckoffDistanceOptions::default().basis(basis))
+            setting.wyckoff_distances_with(
+                point,
+                WyckoffDistanceOptions::default().lattice_basis(basis),
+            )
         };
         assert!(at(rectangular).is_ok(), "{group}");
         match printed.as_str() {

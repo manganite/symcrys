@@ -11,7 +11,7 @@ use std::str::FromStr;
 
 use symcrys::crystal_classes::{CrystalClass, CrystalFormType, Eigensymmetry, HhlCondition};
 use symcrys::frieze_groups::FriezeGroup;
-use symcrys::lattice::{
+use symcrys::lattices::{
     AxialSystem, BravaisLattice, CellAngle, CellChoice, CellParameter, CellParameters, LatticeCell,
     OrthorhombicSetting, PlaneBravaisLattice, PlaneCellParameters, RhombohedralSetting, UniqueAxis,
 };
@@ -761,7 +761,7 @@ fn an_error_names_the_method_the_caller_called_not_one_it_calls_inside() {
         gamma: 90.0,
     };
     assert_eq!(
-        operation(symcrys::lattice::LatticeBasis::try_from(flat)),
+        operation(symcrys::lattices::LatticeBasis::try_from(flat)),
         "LatticeBasis::try_from"
     );
     // The change of basis is built with `CoordinateChange::new`, which inverts P.

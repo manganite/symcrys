@@ -15,7 +15,7 @@ use std::collections::BTreeSet;
 use common::keys::{class, plane_point_group};
 use common::markdown::{Document, Table};
 use symcrys::crystal_classes::{CrystalClass, CrystalFamily, CrystalSystem};
-use symcrys::lattice::{
+use symcrys::lattices::{
     AxialSystem, BravaisLattice, LatticeSystem, PlaneBravaisLattice, PlaneLatticeSystem,
 };
 use symcrys::plane_point_groups::{PlaneCrystalFamily, PlaneCrystalSystem, PlanePointGroup};

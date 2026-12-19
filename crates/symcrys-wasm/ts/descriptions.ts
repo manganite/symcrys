@@ -368,7 +368,7 @@ function readElements(r: Flat): DirectionElements {
  * ```ts
  * import { CrystalClass } from 'symcrys';
  *
- * const [first] = CrystalClass.of('4/mmm').defaultSetting().symmetryDirections();
+ * const [first] = CrystalClass.of('4/mmm').defaultSetting().symbolPositions();
  * const along = first?.directions[0];
  * along?.direction().toString(); // => '[001]'
  * [along?.rotation(), along?.hasMirror()]; // => [4, true]
@@ -382,7 +382,7 @@ export class DirectionElements {
 
   private constructor(token: typeof GIVEN, parts: ElementsParts) {
     if (token !== GIVEN) {
-      throw new TypeError('DirectionElements: the elements are given by symmetryDirections()');
+      throw new TypeError('DirectionElements: the elements are given by symbolPositions()');
     }
     this.#direction = given(Uvw, parts.direction);
     this.#hasMirror = parts.hasMirror;
@@ -454,7 +454,7 @@ export class DirectionElements {
    * ```ts
    * import { PlanePointGroup } from 'symcrys';
    *
-   * PlanePointGroup.of('3m').defaultSetting().symmetryDirections()[0]?.directions.map((e) => String(e.direction())); // => ['[10]', '[01]', '[-1-1]']
+   * PlanePointGroup.of('3m').defaultSetting().symbolPositions()[0]?.directions.map((e) => String(e.direction())); // => ['[10]', '[01]', '[-1-1]']
    * ```
    */
   direction(): Uvw {
@@ -468,7 +468,7 @@ export class DirectionElements {
    * ```ts
    * import { LinePointGroup } from 'symcrys';
    *
-   * LinePointGroup.of('m').defaultSetting().symmetryDirections()[0]?.directions[0]?.hasMirror(); // => true
+   * LinePointGroup.of('m').defaultSetting().symbolPositions()[0]?.directions[0]?.hasMirror(); // => true
    * ```
    */
   hasMirror(): boolean {
@@ -484,7 +484,7 @@ export class DirectionElements {
    * ```ts
    * import { CrystalClass } from 'symcrys';
    *
-   * CrystalClass.of('-3m').defaultSetting().symmetryDirections()[0]?.directions[0]?.rotation(); // => 3
+   * CrystalClass.of('-3m').defaultSetting().symbolPositions()[0]?.directions[0]?.rotation(); // => 3
    * ```
    */
   rotation(): number | undefined {
@@ -501,7 +501,7 @@ export class DirectionElements {
    * ```ts
    * import { CrystalClass } from 'symcrys';
    *
-   * CrystalClass.of('-3m').defaultSetting().symmetryDirections()[0]?.directions[0]?.rotoinversion(); // => 3
+   * CrystalClass.of('-3m').defaultSetting().symbolPositions()[0]?.directions[0]?.rotoinversion(); // => 3
    * ```
    */
   rotoinversion(): number | undefined {
@@ -516,7 +516,7 @@ export class DirectionElements {
    * ```ts
    * import { LinePointGroup } from 'symcrys';
    *
-   * JSON.stringify(LinePointGroup.of('m').defaultSetting().symmetryDirections()[0]?.directions[0]); // => '{"direction":{"indices":[1]},"hasMirror":true}'
+   * JSON.stringify(LinePointGroup.of('m').defaultSetting().symbolPositions()[0]?.directions[0]); // => '{"direction":{"indices":[1]},"hasMirror":true}'
    * ```
    */
   toJSON(): { direction: Uvw; hasMirror: boolean; rotation?: number; rotoinversion?: number } {
@@ -536,7 +536,7 @@ export class DirectionElements {
    * ```ts
    * import { CrystalClass } from 'symcrys';
    *
-   * const [a, b] = CrystalClass.of('mmm').defaultSetting().symmetryDirections();
+   * const [a, b] = CrystalClass.of('mmm').defaultSetting().symbolPositions();
    * a?.directions[0]?.equals(a.directions[0]); // => true
    * a?.directions[0]?.equals(b!.directions[0]!); // => false
    * ```
@@ -578,7 +578,7 @@ function optional<K extends string, V>(name: K, value: V | undefined): { [P in K
  * ```ts
  * import { CrystalClass } from 'symcrys';
  *
- * const positions = CrystalClass.of('4/mmm').defaultSetting().symmetryDirections();
+ * const positions = CrystalClass.of('4/mmm').defaultSetting().symbolPositions();
  * positions.map((p) => p.symbol); // => ['4/m', '2/m', '2/m']
  * ```
  */
@@ -591,7 +591,7 @@ export class SymbolPosition {
    * ```ts
    * import { CrystalClass } from 'symcrys';
    *
-   * CrystalClass.of('m-3m').defaultSetting().symmetryDirections().map((p) => p.position); // => [1, 2, 3]
+   * CrystalClass.of('m-3m').defaultSetting().symbolPositions().map((p) => p.position); // => [1, 2, 3]
    * ```
    */
   readonly position: number;
@@ -604,7 +604,7 @@ export class SymbolPosition {
    * ```ts
    * import { CrystalClass } from 'symcrys';
    *
-   * CrystalClass.of('4').defaultSetting().symmetryDirections().map((p) => p.symbol); // => ['4', undefined, undefined]
+   * CrystalClass.of('4').defaultSetting().symbolPositions().map((p) => p.symbol); // => ['4', undefined, undefined]
    * ```
    */
   readonly symbol: string | undefined;
@@ -617,7 +617,7 @@ export class SymbolPosition {
    * ```ts
    * import { CrystalClass } from 'symcrys';
    *
-   * CrystalClass.of('m-3m').defaultSetting().symmetryDirections()[1]?.directions.length; // => 4
+   * CrystalClass.of('m-3m').defaultSetting().symbolPositions()[1]?.directions.length; // => 4
    * ```
    */
   readonly directions: readonly DirectionElements[];
@@ -629,7 +629,7 @@ export class SymbolPosition {
     directions: readonly DirectionElements[],
   ) {
     if (token !== GIVEN) {
-      throw new TypeError('SymbolPosition: the positions are given by symmetryDirections()');
+      throw new TypeError('SymbolPosition: the positions are given by symbolPositions()');
     }
     this.position = position;
     this.symbol = symbol;
@@ -648,7 +648,7 @@ export class SymbolPosition {
    * ```ts
    * import { CrystalClass, SymbolPosition } from 'symcrys';
    *
-   * const [p] = CrystalClass.of('6/mmm').defaultSetting().symmetryDirections();
+   * const [p] = CrystalClass.of('6/mmm').defaultSetting().symbolPositions();
    * SymbolPosition.fromJSON(JSON.parse(JSON.stringify(p))).equals(p!); // => true
    * ```
    */
@@ -687,7 +687,7 @@ export class SymbolPosition {
    * ```ts
    * import { LinePointGroup } from 'symcrys';
    *
-   * JSON.stringify(LinePointGroup.of('1').defaultSetting().symmetryDirections()); // => '[{"position":1,"symbol":"1","directions":[{"direction":{"indices":[1]},"hasMirror":false}]}]'
+   * JSON.stringify(LinePointGroup.of('1').defaultSetting().symbolPositions()); // => '[{"position":1,"symbol":"1","directions":[{"direction":{"indices":[1]},"hasMirror":false}]}]'
    * ```
    */
   toJSON(): { position: number; symbol?: string; directions: readonly DirectionElements[] } {
@@ -706,7 +706,7 @@ export class SymbolPosition {
    * ```ts
    * import { CrystalClass } from 'symcrys';
    *
-   * const [a, b] = CrystalClass.of('mmm').defaultSetting().symmetryDirections();
+   * const [a, b] = CrystalClass.of('mmm').defaultSetting().symbolPositions();
    * a?.equals(b!); // => false
    * ```
    */

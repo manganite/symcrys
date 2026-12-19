@@ -27,7 +27,7 @@
 //! coordinates are at the crate root.
 //!
 //! ```
-//! use symcrys::lattice::{CellParameters, LatticeSystem};
+//! use symcrys::lattices::{CellParameters, LatticeSystem};
 //! use symcrys::crystal_classes::CrystalClass;
 //!
 //! let cell = CellParameters { a: 4.0, b: 4.0, c: 6.0, alpha: 90.0, beta: 90.0, gamma: 120.0 };

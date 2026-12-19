@@ -3,7 +3,7 @@
 //! crystal families of space and of the plane, the kinds of crystal forms, the condition on (hhl)
 //! and the tensor properties, enumerations of rule E by the names of their variants; the
 //! eigensymmetry of rule D as an object told apart by `kind`; and their functions, each the
-//! crate's. The vocabulary of the lattices (`crates/MAPPING.md`, the module `lattice`) is that of
+//! crate's. The vocabulary of the lattices (`crates/MAPPING.md`, the module `lattices`) is that of
 //! `cells.rs`. A key in a result is its ordinal, which the layer
 //! makes its singleton.
 
@@ -11,7 +11,7 @@ use serde::Serialize;
 use symcrys::crystal_classes::{
     CrystalClass, CrystalFamily, CrystalFormType, CrystalSystem, Eigensymmetry, HhlCondition,
 };
-use symcrys::lattice::{LatticeSystem, PlaneLatticeSystem};
+use symcrys::lattices::{LatticeSystem, PlaneLatticeSystem};
 use symcrys::line_point_groups::LineCrystalFormType;
 use symcrys::plane_point_groups::{PlaneCrystalFamily, PlaneCrystalFormType, PlaneCrystalSystem};
 use symcrys::{CatalogueKey, TensorProperty};

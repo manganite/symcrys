@@ -177,7 +177,7 @@ fn the_symbols_are_written_and_read_with_the_printed_spellings() {
 #[test]
 fn the_one_symmetry_direction_is_the_line_and_m_is_its_reflection() {
     let one = LinePointGroup::_1.default_setting();
-    let positions = one.symmetry_directions();
+    let positions = one.symbol_positions();
     assert_eq!(positions.len(), 1);
     assert_eq!(positions[0].position, 1);
     assert_eq!(positions[0].symbol, Some("1"));
@@ -185,7 +185,7 @@ fn the_one_symmetry_direction_is_the_line_and_m_is_its_reflection() {
     assert_eq!(positions[0].directions[0].direction(), Uvw([1]));
     assert!(!positions[0].directions[0].has_mirror());
     let m = LinePointGroup::M.default_setting();
-    let positions = m.symmetry_directions();
+    let positions = m.symbol_positions();
     assert_eq!(positions[0].symbol, Some("m"));
     assert!(positions[0].directions[0].has_mirror());
 }
@@ -249,12 +249,12 @@ fn a_cell_of_one_dimension_has_its_length_alone() {
         let restrictions = p.default_setting().cell_restrictions();
         assert_eq!(
             restrictions.parameters,
-            [crate::lattice::CellParameter::A],
+            [crate::lattices::CellParameter::A],
             "{p}"
         );
         assert_eq!(
             restrictions.equal,
-            Vec::<Vec<crate::lattice::CellParameter>>::new()
+            Vec::<Vec<crate::lattices::CellParameter>>::new()
         );
         assert_eq!(restrictions.fixed_angles, []);
         assert_eq!(restrictions.non_acute, []);

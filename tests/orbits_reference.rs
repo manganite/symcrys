@@ -9,7 +9,7 @@ mod common;
 
 use common::markdown::Document;
 use symcrys::crystal_classes::CrystalClass;
-use symcrys::lattice::AxialSystem;
+use symcrys::lattices::AxialSystem;
 use symcrys::{Hkl, Setting, SettingQuery};
 
 /// General values of h, k, l: no face of the form lies on a symmetry element.

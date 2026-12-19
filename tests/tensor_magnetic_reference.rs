@@ -21,7 +21,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use common::forms::{matrix_rank, same_space};
 use common::markdown::{Document, Table};
 use symcrys::crystal_classes::CrystalSystem;
-use symcrys::lattice::AxialSystem;
+use symcrys::lattices::AxialSystem;
 use symcrys::magnetic_point_groups::MagneticPointGroup;
 use symcrys::{
     CatalogueKey, IntrinsicSymmetry, MagneticTensorProperty, MagneticTensorSpec, Setting, Tensor,

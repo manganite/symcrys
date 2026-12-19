@@ -49,7 +49,7 @@ const setting = m.defaultSetting();
 setting.siteSymmetry([0.5, 0, 0], { tolerance: absent });
 setting.orbit([0.5, 0, 0], { tolerance: absent });
 setting.wyckoffPosition([0.5, 0, 0], { tolerance: absent });
-setting.wyckoffDistances([0.5, 0, 0], { basis: absent, tolerance: absent });
+setting.wyckoffDistances([0.5, 0, 0], { latticeBasis: absent, tolerance: absent });
 pm.wyckoffPosition([new Rational(1, 2)]);
 const tensor = new Tensor(new TensorSpec('One', 'Polar', 'General'), [0, 0, 1], {
   dimension: absent,

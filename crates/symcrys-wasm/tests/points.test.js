@@ -265,8 +265,8 @@ test('the Wyckoff distances are measured as the positions lie', () => {
   assert.deepEqual(far.map((d) => String(d.distance)), ['0', '3/20', '7/3']);
   assert.equal(written(far[1].point), '1/4,7/3');
   // p2mm with a = 2 and b = 3: Euclidean in the metric of the basis.
-  const basis = new LatticeBasis([[2, 0], [0, 3]]);
-  const metric = FriezeGroup.of('p2mm').defaultSetting().wyckoffDistances([0.2, 0.5], { basis });
+  const latticeBasis = new LatticeBasis([[2, 0], [0, 3]]);
+  const metric = FriezeGroup.of('p2mm').defaultSetting().wyckoffDistances([0.2, 0.5], { latticeBasis });
   const by = (letter) => metric.find((d) => d.position.letter() === letter);
   assert.equal(by('d').distance, 0.4);
   assert.deepEqual(by('d').point, [0, 0.5]);
@@ -278,15 +278,15 @@ test('the Wyckoff distances are measured as the positions lie', () => {
 
 test('a basis whose metric the group does not keep is refused', () => {
   const oblique = new LatticeBasis([[1, 0.5], [0, 1]]);
-  throwsKind(() => FriezeGroup.of('p2mm').defaultSetting().wyckoffDistances([0.2, 0.5], { basis: oblique }), 'MetricNotKept');
+  throwsKind(() => FriezeGroup.of('p2mm').defaultSetting().wyckoffDistances([0.2, 0.5], { latticeBasis: oblique }), 'MetricNotKept');
   // Within a tolerance as wide, the metric is kept.
-  assert.equal(FriezeGroup.of('p211').defaultSetting().wyckoffDistances([0.2, 0.5], { basis: oblique }).length, 3);
-  throwsError(() => FriezeGroup.of('p2mm').defaultSetting().wyckoffDistances([0.2, 0.5], { basis: [[1, 0], [0, 1]] }), TypeError);
-  throwsError(() => FriezeGroup.of('p2mm').defaultSetting().wyckoffDistances([0.2, 0.5], { basis: new LatticeBasis([[1]]) }), RangeError);
+  assert.equal(FriezeGroup.of('p211').defaultSetting().wyckoffDistances([0.2, 0.5], { latticeBasis: oblique }).length, 3);
+  throwsError(() => FriezeGroup.of('p2mm').defaultSetting().wyckoffDistances([0.2, 0.5], { latticeBasis: [[1, 0], [0, 1]] }), TypeError);
+  throwsError(() => FriezeGroup.of('p2mm').defaultSetting().wyckoffDistances([0.2, 0.5], { latticeBasis: new LatticeBasis([[1]]) }), RangeError);
   throwsError(
-    () => PlaneGroup.of('pm').defaultSetting().wyckoffDistances([Rational.ZERO, Rational.ZERO], { basis: new LatticeBasis([[1, 0], [0, 1]]) }),
+    () => PlaneGroup.of('pm').defaultSetting().wyckoffDistances([Rational.ZERO, Rational.ZERO], { latticeBasis: new LatticeBasis([[1, 0], [0, 1]]) }),
     TypeError,
-    'Setting.wyckoffDistances: an exact point is measured per coordinate: pass a basis with a point in floating point only',
+    'Setting.wyckoffDistances: an exact point is measured per coordinate: pass a lattice basis with a point in floating point only',
   );
   throwsKind(() => FriezeGroup.of('p2mm').defaultSetting().wyckoffDistances([0.2, 0.5], { tolerance: -1 }), 'InvalidTolerance');
 });
@@ -348,7 +348,7 @@ test('an integer of a result beyond ±(2⁵³ − 1) is refused as an overflow',
   // basis of edges 10¹⁰ to a point 10³⁰⁰ along the b of a frieze, which has no translation there.
   throwsKind(() => PlanePointGroup.of('3').defaultSetting().orbit([1e308, -1e308]), 'OutOfRange', { operation: 'Setting.orbit' });
   const wide = new LatticeBasis([[1e10, 0], [0, 1e10]]);
-  throwsKind(() => FriezeGroup.of('p211').defaultSetting().wyckoffDistances([0.1, 1e300], { basis: wide }), 'OutOfRange', {
+  throwsKind(() => FriezeGroup.of('p211').defaultSetting().wyckoffDistances([0.1, 1e300], { latticeBasis: wide }), 'OutOfRange', {
     operation: 'Setting.wyckoffDistances',
   });
   // A frieze keeps y: the distance to a twofold point of p2mg is |y|, 2⁵² + 1/2.

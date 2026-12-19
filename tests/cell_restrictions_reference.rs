@@ -10,7 +10,7 @@ use common::keys::{class, plane_point_group};
 use common::markdown::{Document, Table};
 use symcrys::CatalogueKey;
 use symcrys::crystal_classes::CrystalClass;
-use symcrys::lattice::{AxialSystem, CellAngle, CellParameter, CellRestrictions, UniqueAxis};
+use symcrys::lattices::{AxialSystem, CellAngle, CellParameter, CellRestrictions, UniqueAxis};
 use symcrys::plane_point_groups::PlanePointGroup;
 
 fn parameter(name: &str) -> CellParameter {

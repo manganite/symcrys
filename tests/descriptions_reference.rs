@@ -8,7 +8,7 @@ mod common;
 
 use common::markdown::Document;
 use symcrys::crystal_classes::CrystalClass;
-use symcrys::lattice::AxialSystem;
+use symcrys::lattices::AxialSystem;
 use symcrys::{OperationDescription, Setting, SettingQuery};
 
 /// A coordinate triplet such as `-x+y,-x,z` as the rows of its matrix.

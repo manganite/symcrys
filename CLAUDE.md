@@ -28,7 +28,7 @@ document disagrees on process, this file wins.
 
 | Path                  | What                                                                                               |
 | --------------------- | -------------------------------------------------------------------------------------------------- |
-| `src/`                | the crate `symcrys`: private generic layers, public `lattice` and family modules (`GUIDE.md` §5)   |
+| `src/`                | the crate `symcrys`: private generic layers, public `lattices` and family modules (`GUIDE.md` §5)  |
 | `tests/`              | integration tests; `tests/pins/` the pins and fixtures of symcrys, with `SOURCE.md`                |
 | `benches/`            | dependency-free benchmarks of the heavy calls, each case in a fresh process (`cargo bench`)        |
 | `references/`         | print transcriptions, made here or copied from symcrys, read by the tests                          |

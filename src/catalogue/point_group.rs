@@ -40,7 +40,7 @@ impl<K: PointGroupKey> Setting<K> {
     ///
     /// ```
     /// use symcrys::crystal_classes::CrystalClass;
-    /// use symcrys::lattice::{AxialSystem, CellAngle, CellParameter};
+    /// use symcrys::lattices::{AxialSystem, CellAngle, CellParameter};
     /// use symcrys::plane_point_groups::PlanePointGroup;
     /// use CellParameter::{A, Alpha, B, C, Gamma};
     ///
@@ -375,8 +375,8 @@ where
 pub(crate) trait Holohedries: PointGroupKey {
     /// The type that names the lattice systems of the family, four in the plane and seven in
     /// space (ITA 2016 § 1.3.4.4.2, p. 39): in three dimensions
-    /// [`LatticeSystem`](crate::lattice::LatticeSystem); in the plane
-    /// [`PlaneLatticeSystem`](crate::lattice::PlaneLatticeSystem); on the line `()`,
+    /// [`LatticeSystem`](crate::lattices::LatticeSystem); in the plane
+    /// [`PlaneLatticeSystem`](crate::lattices::PlaneLatticeSystem); on the line `()`,
     /// as one dimension has one crystal family, one crystal system and one Bravais lattice, which
     /// need no name (ITA 2016 § 2.1.3.16, p. 172), and so one lattice system.
     type System: Copy + PartialEq + Debug + 'static;

@@ -10,7 +10,7 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use symcrys::crystal_classes::{CrystalClass, CrystalFormType};
 use symcrys::frieze_groups::FriezeGroup;
-use symcrys::lattice::{
+use symcrys::lattices::{
     BravaisLattice, CellParameters, LatticeBasis, PlaneBravaisLattice, PlaneCellParameters,
 };
 use symcrys::line_groups::LineGroup;
@@ -535,7 +535,7 @@ fn the_results_of_the_catalogue_are_written() {
                 written_symbol(&json, "face_symmetry_symbol", form.face_symmetry_symbol());
                 round_trip(form.miller_indices());
             }
-            serde_json::to_value(setting.symmetry_directions()).expect("written");
+            serde_json::to_value(setting.symbol_positions()).expect("written");
         }
     }
     for &group in MagneticPointGroup::ALL {
@@ -606,7 +606,7 @@ fn the_results_of_the_catalogue_are_written() {
     }
     round_trip(&WyckoffDistanceOptions::<2>::default());
     round_trip(
-        &WyckoffDistanceOptions::default().basis(
+        &WyckoffDistanceOptions::default().lattice_basis(
             PlaneCellParameters {
                 a: 1.0,
                 b: 2.0,
@@ -719,7 +719,7 @@ fn the_results_of_the_groups_of_one_dimension_are_written() {
     for &group in LinePointGroup::ALL {
         for setting in group.settings() {
             serde_json::to_value(setting.wyckoff_positions()).expect("written");
-            serde_json::to_value(setting.symmetry_directions()).expect("written");
+            serde_json::to_value(setting.symbol_positions()).expect("written");
             for form in setting.crystal_forms() {
                 let json = serde_json::to_value(form).expect("written");
                 assert_eq!(json["form_type"], json!(form.form_type().to_string()));
@@ -868,7 +868,7 @@ fn a_value_whose_text_form_reads_back_as_another_is_not_written() {
 fn enums_are_written_in_kebab_case_and_lattice_cells_by_their_symbol() {
     use symcrys::Voigt;
     use symcrys::crystal_classes::CrystalSystem;
-    use symcrys::lattice::LatticeCell;
+    use symcrys::lattices::LatticeCell;
     assert_eq!(round_trip(&CrystalSystem::Triclinic), json!("triclinic"));
     assert_eq!(round_trip(&LatticeCell::AP), json!("aP"));
     let json = round_trip(&BravaisLattice::HR.conventional_cell());
@@ -900,7 +900,7 @@ fn options_read_from_what_is_given_and_default_the_rest() {
 fn every_derived_enum_writes_its_variants_in_kebab_case() {
     use symcrys::SymmetryElementKind;
     use symcrys::crystal_classes::{CrystalFamily, CrystalSystem};
-    use symcrys::lattice::{
+    use symcrys::lattices::{
         AxialSystem, BodyCentredTetragonalCell, CentredCubicCell, CentredOrthorhombicCell,
         HexagonalCell, LatticeSystem, PrimitiveTetragonalCell, RhombohedralCell,
         TripleHexagonalCell,
@@ -921,7 +921,7 @@ fn every_derived_enum_writes_its_variants_in_kebab_case() {
         json!("rectangular")
     );
     assert_eq!(
-        round_trip(&symcrys::lattice::PlaneLatticeSystem::Square),
+        round_trip(&symcrys::lattices::PlaneLatticeSystem::Square),
         json!("square")
     );
     assert_eq!(
@@ -969,9 +969,8 @@ fn a_field_a_struct_does_not_have_is_refused() {
 fn the_elements_along_a_direction_are_written_with_the_axis_only_in_space() {
     let along = |json: Value| json[0]["directions"][0].clone();
     // 3̄m1 along [001]: the rotation 3 and the rotoinversion 3̄; along [1-10] nothing.
-    let positions =
-        serde_json::to_value(CrystalClass::Bar3M.default_setting().symmetry_directions())
-            .expect("written");
+    let positions = serde_json::to_value(CrystalClass::Bar3M.default_setting().symbol_positions())
+        .expect("written");
     assert_eq!(
         along(positions.clone()),
         json!({ "direction": "[001]", "rotation": 3, "rotoinversion": 3, "has_mirror": false })
@@ -981,17 +980,13 @@ fn the_elements_along_a_direction_are_written_with_the_axis_only_in_space() {
         json!({ "direction": "[1-10]", "has_mirror": false })
     );
     // In the plane and on the line a direction has its mirror only.
-    let plane = serde_json::to_value(
-        PlanePointGroup::_4Mm
-            .default_setting()
-            .symmetry_directions(),
-    )
-    .expect("written");
+    let plane = serde_json::to_value(PlanePointGroup::_4Mm.default_setting().symbol_positions())
+        .expect("written");
     assert_eq!(
         along(plane),
         json!({ "direction": "[10]", "has_mirror": true })
     );
-    let line = serde_json::to_value(LinePointGroup::M.default_setting().symmetry_directions())
+    let line = serde_json::to_value(LinePointGroup::M.default_setting().symbol_positions())
         .expect("written");
     assert_eq!(
         along(line),

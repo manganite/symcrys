@@ -268,7 +268,7 @@ test('an option of a name the function does not take is refused, with the option
     [() => m.siteSymmetry([0.5, 0, 0], { tol: 1 }), 'Setting.siteSymmetry', 'tol', 'tolerance'],
     [() => m.orbit([0.5, 0, 0], { tol: 1 }), 'Setting.orbit', 'tol', 'tolerance'],
     [() => m.wyckoffPosition([0.5, 0, 0], { tol: 1 }), 'Setting.wyckoffPosition', 'tol', 'tolerance'],
-    [() => m.wyckoffDistances([0.5, 0, 0], { metric: 1 }), 'Setting.wyckoffDistances', 'metric', 'basis, tolerance'],
+    [() => m.wyckoffDistances([0.5, 0, 0], { metric: 1 }), 'Setting.wyckoffDistances', 'metric', 'latticeBasis, tolerance'],
   ];
   for (const [f, operation, name, names] of cases) {
     const e = caught(f);

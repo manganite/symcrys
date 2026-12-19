@@ -7,7 +7,7 @@ mod common;
 
 use common::markdown::Document;
 use symcrys::crystal_classes::CrystalClass;
-use symcrys::lattice::{AxialSystem, UniqueAxis};
+use symcrys::lattices::{AxialSystem, UniqueAxis};
 use symcrys::{Setting, SettingQuery};
 
 /// An entry of the table: the short symbol and the axes.

@@ -20,20 +20,23 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     prints them, and for one dimension as Litvin's tables print them.
   - Wyckoff positions, site symmetry, orbits and crystal forms of directions, faces and points,
     for point groups and groups with translations alike; the magnetic Wyckoff positions with their
-    moments; descriptions of operations and symmetry directions; symmetry elements, asymmetric
-    units, cell restrictions and Wyckoff distances.
+    moments; descriptions of operations and the positions of the Hermann–Mauguin symbol along
+    the symmetry directions (`Setting::symbol_positions`); symmetry elements, asymmetric units,
+    cell restrictions and Wyckoff distances, per coordinate or in the metric of a lattice basis
+    (`WyckoffDistanceOptions::lattice_basis`).
   - The group of a site symmetry: `SiteSymmetry` holds the operations of its site-symmetry group
     (`group`), and `SiteSymmetry::point_group` identifies it as a point group of the catalogue,
     magnetic included, with the change of basis from its default setting: the magnetic point
     group of a face (hkl), whose tensor forms are those of the surface. The largest orders of the
     families of point groups, which bound it, are public in `tolerances`.
   - The lattices, the second building block of the groups with translations beside the point groups,
-    in the module `symcrys::lattice` for every dimension: the basis of a lattice (`LatticeBasis<N>`,
-    also of a cell, `CellParameters::lattice_basis`, and of a setting, `Setting::lattice_basis`)
-    with its metric, reciprocal basis, directions, face normals, angles and Bravais group; the
-    parameters of a cell and the restrictions a setting puts on them; the Bravais lattices with the
-    cells of those of space and the changes between them; the lattice systems with their
-    holohedries; and the axial systems of the trigonal and hexagonal settings (`AxialSystem`).
+    in the module `symcrys::lattices` for every dimension: the basis of a lattice
+    (`LatticeBasis<N>`, also of a cell, `CellParameters::lattice_basis`, and of a setting,
+    `Setting::lattice_basis`) with its metric, reciprocal basis, directions, face normals, angles
+    and Bravais group; the parameters of a cell and the restrictions a setting puts on them; the
+    Bravais lattices with the cells of those of space and the changes between them; the lattice
+    systems with their holohedries; and the axial systems of the trigonal and hexagonal settings
+    (`AxialSystem`).
   - Miller indices and four-index notation, cell transformations and changes of coordinates,
     exact in rationals wherever the input is.
   - Symbolic Miller indices of faces and edges (`SymbolicIndices<N>`), as ITA writes them, with
@@ -114,13 +117,13 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     text.
   - Operations: `SymOp` of one, two and three dimensions, point and affine, with and without time
     reversal, written and read as ITA writes a general position, of the kind that the options
-    `affine` and `magnetic` of `SymOp.parse` and `SymOp.identity` state (absent, a point
-    operation without time reversal; a text of another kind is refused), with their products,
-    inverses and images of points, directions and faces, and their change of coordinates; the
-    descriptions of the operations of a setting as the data of their Seitz symbols
-    (`OperationDescription`) and the symmetry directions of a setting (`SymbolPosition`,
-    `DirectionElements`); the operations of a list in the Bravais group of a lattice
-    (`LatticeBasis.operationsInBravaisGroup`).
+    `affine` and `magnetic` of `SymOp.parse` and `SymOp.identity` state (absent, a point operation
+    without time reversal; a text of another kind is refused), with their products, inverses and
+    images of points, directions and faces, and their change of coordinates; the descriptions of the
+    operations of a setting as the data of their Seitz symbols (`OperationDescription`) and the
+    positions of its symbol along the symmetry directions of a setting (`symbolPositions()`,
+    `SymbolPosition`, `DirectionElements`); the operations of a list in the Bravais group of a
+    lattice (`LatticeBasis.operationsInBravaisGroup`).
   - The site symmetry and the orbit of a lattice direction or a face under a point group
     (`SiteSymmetry`, `OrbitEntry`), the point group of the site identified (`Identified`), and the
     crystal forms of a point group (`CrystalForm`), with the vocabulary of crystal systems and
@@ -129,15 +132,15 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     holohedries.
   - The groups with translations: the keys `PlaneGroup`, `FriezeGroup` and `LineGroup` with their
     symbols as unions, numbers, crystal systems, Bravais lattices, centrings and Patterson
-    symmetries, and their settings, whose operations and generators are affine and whose point
-    group is the setting of a point group (`pointGroup()`); the descriptions of affine operations
+    symmetries, and their settings, whose operations and generators are affine and whose point group
+    is the setting of a point group (`pointGroup()`); the descriptions of affine operations
     (`SymOp.describe`, `AffineOperationDescription`); the Wyckoff positions of every family
     (`WyckoffPosition`), the site symmetry, the orbit and the Wyckoff position of exact points and
-    of points in floating point within a tolerance, under point groups and groups with
-    translations alike, with the point group of the site, and the Wyckoff distances of a point
-    (`WyckoffDistance`), per coordinate or in the metric of a basis; the symmetry elements of
-    every family and those that meet a box (`SymmetryElement`), and the asymmetric units
-    (`AsymmetricUnit`).
+    of points in floating point within a tolerance, under point groups and groups with translations
+    alike, with the point group of the site, and the Wyckoff distances of a point
+    (`WyckoffDistance`), per coordinate or in the metric of a lattice basis (`latticeBasis`); the
+    symmetry elements of every family and those that meet a box (`SymmetryElement`), and the
+    asymmetric units (`AsymmetricUnit`).
   - The groups of a caller: `CartesianOp<T>`, an operation as a Cartesian matrix with its time
     reversal, `T` its type as the value given makes it, described as ITA names it;
     `CartesianGroup<T>`, of the kind of its operations, the operations of a caller closed and

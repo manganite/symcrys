@@ -261,7 +261,7 @@ pub(crate) fn select<K: CatalogueKey>(settings: &[Setting<K>], index: usize) -> 
 ///
 /// ```compile_fail
 /// use symcrys::SettingQuery;
-/// use symcrys::lattice::AxialSystem;
+/// use symcrys::lattices::AxialSystem;
 /// use symcrys::plane_point_groups::PlanePointGroup;
 ///
 /// let query = SettingQuery::<PlanePointGroup>::new().axes(AxialSystem::Hexagonal);
@@ -270,7 +270,7 @@ pub(crate) fn select<K: CatalogueKey>(settings: &[Setting<K>], index: usize) -> 
 /// ```
 /// use symcrys::SettingQuery;
 /// use symcrys::crystal_classes::CrystalClass;
-/// use symcrys::lattice::AxialSystem;
+/// use symcrys::lattices::AxialSystem;
 ///
 /// let m = CrystalClass::Bar3M;
 /// assert!(m.setting_with(SettingQuery::new().symbol("-3m"))?.is_default());

@@ -10,7 +10,7 @@
 //! Every answer is the crate's.
 
 use symcrys::crystal_classes::CrystalClass;
-use symcrys::lattice::{AxialSystem, UniqueAxis};
+use symcrys::lattices::{AxialSystem, UniqueAxis};
 use symcrys::magnetic_point_groups::MagneticPointGroup;
 use symcrys::plane_groups::PlaneGroup;
 use symcrys::{CatalogueKey, Setting, SettingQuery};

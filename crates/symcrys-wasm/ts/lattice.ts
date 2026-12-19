@@ -1,4 +1,4 @@
-// Lattice bases and the parameters of cells (`crates/MAPPING.md`, the module `lattice`, and
+// Lattice bases and the parameters of cells (`crates/MAPPING.md`, the module `lattices`, and
 // "Changes of coordinates"): `LatticeBasis`,
 // `CellParameters`, `PlaneCellParameters` and `CellAngles`, immutable values that hold their data
 // as plain values (rule Q), and the kinds of argument of the questions of directions and faces.
@@ -129,7 +129,8 @@ export type ReciprocalVector = Hkl | readonly Rational[] | readonly number[];
  * finite entries and not degenerate (the ratio of the determinant to the product of the edge
  * lengths above `tolerances.FLAT_CELL_RATIO`). Immutable; the dimension is the number of rows.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/lattice/struct.LatticeBasis.html | LatticeBasis} of the crate.
+ * @see {@link https://docs.rs/symcrys/latest/symcrys/lattices/struct.LatticeBasis.html |
+ * LatticeBasis} of the crate.
  * @example
  * ```ts
  * import { LatticeBasis, Uvw } from 'symcrys';
@@ -433,7 +434,7 @@ interface SpaceFields {
 /**
  * The parameters of a cell of space: edge lengths and angles in degrees. Immutable.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/lattice/struct.CellParameters.html |
+ * @see {@link https://docs.rs/symcrys/latest/symcrys/lattices/struct.CellParameters.html |
  * CellParameters} of the crate.
  * @example
  * ```ts
@@ -679,7 +680,7 @@ interface PlaneFields {
 /**
  * The parameters of a cell of the plane: edge lengths and the angle in degrees. Immutable.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/lattice/struct.PlaneCellParameters.html |
+ * @see {@link https://docs.rs/symcrys/latest/symcrys/lattices/struct.PlaneCellParameters.html |
  * PlaneCellParameters} of the crate.
  * @example
  * ```ts
@@ -850,7 +851,7 @@ interface AngleFields {
 /**
  * The angles of a cell in degrees. Immutable.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/lattice/struct.CellAngles.html |
+ * @see {@link https://docs.rs/symcrys/latest/symcrys/lattices/struct.CellAngles.html |
  * CellAngles} of the crate.
  * @example
  * ```ts

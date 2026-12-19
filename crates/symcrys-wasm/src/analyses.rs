@@ -392,21 +392,21 @@ where
     Flat::of(&parts, operation)
 }
 
-/// `symmetryDirections()` of `Setting`: the positions of the symmetry directions of a point
-/// group, with the elements along each direction.
+/// `symbolPositions()` of `Setting`: the positions of the Hermann–Mauguin symbol of a setting of
+/// a point group along its symmetry directions, with the elements along each direction.
 ///
 /// # Errors
 ///
 /// The refusals of the boundary for the key and the index of an instance that is none.
 #[wasm_bindgen]
-pub fn setting_symmetry_directions(
+pub fn setting_symbol_positions(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
-    by_setting!(family, "symmetryDirections", point, |K, N, OPERATION| {
+    by_setting!(family, "symbolPositions", point, |K, N, OPERATION| {
         let setting = setting_of!(K, key, index, OPERATION);
-        let list: &[SymbolPosition<N>] = setting.symmetry_directions();
+        let list: &[SymbolPosition<N>] = setting.symbol_positions();
         Ok(positions(list, OPERATION)?)
     })
 }

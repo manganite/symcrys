@@ -17,7 +17,7 @@ use std::str::FromStr;
 
 use serde_json::{Value, json};
 use symcrys::crystal_classes::{CrystalClass, CrystalFamily, CrystalSystem};
-use symcrys::lattice::{AxialSystem, LatticeSystem, UniqueAxis};
+use symcrys::lattices::{AxialSystem, LatticeSystem, UniqueAxis};
 use symcrys::magnetic_point_groups::MagneticPointGroup;
 use symcrys::{
     AffineOp, CartesianGroup, CartesianOp, CatalogueKey, CoordinateChange, Error, Matrix,

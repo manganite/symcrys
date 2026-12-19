@@ -11,7 +11,7 @@
 mod common;
 
 use common::markdown::Document;
-use symcrys::lattice::{CellParameters, PlaneCellParameters};
+use symcrys::lattices::{CellParameters, PlaneCellParameters};
 
 const REFERENCE: &str = "references/itc/vol-b-2008-1.1.5.2-cartesian-frame.md";
 

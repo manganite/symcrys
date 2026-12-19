@@ -4,7 +4,7 @@
 
 use serde_json::{Value, json};
 use symcrys::crystal_classes::{CrystalClass, CrystalSystem};
-use symcrys::lattice::LatticeBasis;
+use symcrys::lattices::LatticeBasis;
 use symcrys::magnetic_point_groups::{BlackWhitePointGroup, MagneticPointGroup};
 use symcrys::{
     CartesianGroup, CartesianOp, CatalogueKey, IntrinsicSymmetry, Magnetic, MagneticTensorProperty,
@@ -250,7 +250,7 @@ fn describe_operations(k: &Value, options: &Value) -> Reply {
 fn symmetry_directions(k: &Value, options: &Value) -> Reply {
     let s = group_setting(k, options)?;
     let l = setting_lattice(s);
-    s.symmetry_directions()
+    s.symbol_positions()
         .iter()
         .map(|p| symmetry_position(p, &l))
         .collect()

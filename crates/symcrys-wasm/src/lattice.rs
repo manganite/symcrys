@@ -4,7 +4,7 @@
 //! each question and which the crate reads again as a lattice basis; the parameters of a cell are
 //! their numbers.
 
-use symcrys::lattice::{CellAngles, CellParameters, LatticeBasis, PlaneCellParameters};
+use symcrys::lattices::{CellAngles, CellParameters, LatticeBasis, PlaneCellParameters};
 use symcrys::{Magnetic, Metric, NonMagnetic, PointOp, TimeReversal, Tolerance};
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;

@@ -7,7 +7,7 @@
 mod common;
 
 use proptest::prelude::*;
-use symcrys::lattice::{CellParameters, LatticeBasis};
+use symcrys::lattices::{CellParameters, LatticeBasis};
 use symcrys::{Error, Hkl, Matrix, Uvw, Vector};
 
 /// Angles come from the platform's `atan2` (GUIDE.md §4): two computations of one angle agree
@@ -33,7 +33,7 @@ fn flatness(p: &CellParameters) -> f64 {
 /// cross products over the volume; and angles as `atan2` of the cross and the dot product of
 /// Cartesian vectors.
 mod plain {
-    use symcrys::lattice::CellParameters;
+    use symcrys::lattices::CellParameters;
 
     pub fn basis(p: &CellParameters) -> [[f64; 3]; 3] {
         let [ca, cb, cg] = [p.alpha, p.beta, p.gamma].map(|x| x.to_radians().cos());

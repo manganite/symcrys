@@ -1,9 +1,9 @@
-//! The vocabulary of lattices and cells (`crates/MAPPING.md`, the module `lattice`): the
+//! The vocabulary of lattices and cells (`crates/MAPPING.md`, the module `lattices`): the
 //! enumerations of rule E by the names of their variants, the cells of the Bravais lattices of rule
 //! D as objects told apart by `kind`, and their functions, each the crate's.
 
 use serde::Serialize;
-use symcrys::lattice::{
+use symcrys::lattices::{
     AxialSystem, BodyCentredTetragonalCell, BravaisLattice, CellAngle, CellChoice, CellParameter,
     CentredCubicCell, CentredOrthorhombicCell, HexagonalCell, LatticeCell, LatticeSystem,
     MonoclinicCell, OrthorhombicSetting, PlaneBravaisLattice, PlaneLatticeSystem,

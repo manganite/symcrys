@@ -9,7 +9,7 @@ use proptest::prelude::*;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use symcrys::crystal_classes::CrystalClass;
-use symcrys::lattice::LatticeBasis;
+use symcrys::lattices::LatticeBasis;
 use symcrys::{AffineOp, CartesianOp, CatalogueKey, CoordinateChange, Matrix, Rational, Vector};
 
 fn read_back<T: Serialize + DeserializeOwned + PartialEq + Debug>(value: &T) -> T {

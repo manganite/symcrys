@@ -311,7 +311,7 @@ pub enum PlaneCrystalFamily {
 /// the plane by their Bravais groups, and ITC Vol. E (2010) Table 1.2.1.1 (p. 6, column
 /// "Two-dimensional Bravais system", the former name of the lattice systems) the lattices of the
 /// layer groups; ITA 2016 Table 3.1.1.1 (a) (p. 699) gives the crystal family of each holohedry.
-/// The counterpart of [`LatticeSystem`](crate::lattice::LatticeSystem) in space.
+/// The counterpart of [`LatticeSystem`](crate::lattices::LatticeSystem) in space.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
@@ -357,7 +357,7 @@ impl PlaneLatticeSystem {
     ///
     /// ```
     /// use symcrys::plane_point_groups::PlanePointGroup;
-    /// use symcrys::lattice::PlaneLatticeSystem;
+    /// use symcrys::lattices::PlaneLatticeSystem;
     ///
     /// assert_eq!(PlaneLatticeSystem::Oblique.holohedry(), PlanePointGroup::_2);
     /// assert_eq!(PlaneLatticeSystem::Hexagonal.holohedry(), PlanePointGroup::_6Mm);

@@ -11,7 +11,7 @@ use std::collections::BTreeSet;
 
 use common::markdown::Document;
 use symcrys::crystal_classes::{CrystalClass, CrystalFormType, Eigensymmetry};
-use symcrys::lattice::{AxialSystem, UniqueAxis};
+use symcrys::lattices::{AxialSystem, UniqueAxis};
 use symcrys::{Setting, SettingQuery};
 
 /// An entry of Table 3.2.3.2: the short symbol and the axes.
