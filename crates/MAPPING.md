@@ -172,7 +172,12 @@ to them.
   (`Matrix<T, N>`, `[[T; N]; N]`), not writeable. Inputs are `IntArrayLike`, `FloatArrayLike` and
   `FractionArrayLike`: an array or nested sequences of the right shape, of `int`; of `float`
   (`int` entries allowed, a sequence that mixes `int` and `float` being floating point, as NumPy
-  promotes it); of `int` and `Fraction`, or an array of `int64` or of `object` (exact). A list of
+  promotes it); of `int` and `Fraction`, or an array of `int64` or of `object` (exact). An array is
+  any object that NumPy reads as one (`__array__`: an array of NumPy, a series of pandas), read as
+  its entries; an entry is read by its type, NumPy's integers as `int` and its floating-point
+  scalars of every precision as `float`, and `bool`, also NumPy's, is no number; a number where a
+  vector or a matrix is asked, a sequence where a number is asked and an array of another number
+  of dimensions are a wrong shape (`ValueError`), any other value a wrong type. A list of
   the crate in an input is a `Sequence`. In TypeScript every array of this file is `readonly`, in
   inputs and results alike, so that a result can be passed back: `number[]` stands for
   `readonly number[]`, `number[][]` for `readonly (readonly number[])[]`, `Rational[]` likewise,
@@ -186,8 +191,10 @@ to them.
   integer, or `NaN`, where an integer is asked is a `TypeError`. Where the crate takes exact or
   floating-point input in one method (`Point`, `T: Real`), the type of the entries decides
   (decision 8). The exact and the floating-point overloads of the stubs overlap for sequences of
-  `int`: the exact overload comes first, so that `int` input is exact, and the floating-point one
-  carries `# type: ignore[overload-overlap]`.
+  `int`: the exact overload comes first, so that `int` input is exact, and carries, as mypy reports
+  the overlap at the first of the two, `# type: ignore[overload-overlap]`. The nested sequences of
+  an input type are one `Sequence` of entries or rows (`Sequence[int | Fraction | Sequence[int |
+  Fraction]]`), so that mypy reads a literal list of an `int` and a `Fraction` as the input it is.
 - **Rule K, keys.** A key type (`CrystalClass`, …) is an `enum.Enum` in Python whose members are
   named as the variants and whose values are the symbols as the crate writes them (`Display`),
   made by `CrystalClass("4/mmm")` from any text the crate reads (`FromStr`, through `_missing_`),
@@ -208,10 +215,15 @@ to them.
   the keys and `ALL` are made of, and to check the unions, written out where the modules of the
   layer declare them (decision 24), which it writes when run alone; a union that is stale or of
   another form fails the build); the coverage test holds the members of every bound key and
-  enumeration to the same file. A member whose name begins with `_` (`_4Mm`) is one
-  that Python reads as private and `stubtest` skips: its name in Python is that of the variant
-  until the plan of the bindings decides a scheme of Python's own, before the Python package binds
-  the keys.
+  enumeration to the same file. In Python a variant that begins with `_` because its symbol begins
+  with a digit, a name that Python reads as private and `stubtest` skips, writes that digit as an
+  English word and keeps the rest of its name (`GUIDE.md` §5, "Bindings", "Keys"): `One` (`1`),
+  `Two22` (`222`), `FourMm` (`4mm`), `SixOverMmm` (`6/mmm`), `Three21P` (`321'`); every other
+  member is named as its variant. In Python the script is `crates/symcrys-py/scripts/members.py`,
+  which writes the members of each key and enumeration that a module of the package declares, and
+  the union of the symbols of each key, `CrystalClassSymbol = Literal["1"] | Literal["-1"] | …`,
+  one `Literal` per symbol, so that it is a union at run time as `stubtest` asks of a union, where
+  the module declares them; the coverage test holds both to `members.txt` by that scheme.
 - **Rule E, enumerations.** An enum without data that is no key is an `enum.Enum` in Python,
   members named as the variants, defined in the order of its `ALL` where it has one; the value of
   a member is the text of `Display` where the type has one, else the name of the variant. In
@@ -282,7 +294,11 @@ to them.
 - **Rule O, options.** A `fn` and its `fn_with` are one function: the tolerance or the options are
   keyword-only arguments with the crate's default (`EPSILON`) in Python and an options object in
   TypeScript; a constructor `new` and `new_with` likewise. A tolerance is a number; its kind is
-  that of the parameter and the crate validates it. An options type of the crate
+  that of the parameter and the crate validates it. In Python a tolerance is a keyword argument
+  whose absence the crate fills with its default: the stubs (`tolerance: float = ...`) and the
+  docstrings name `EPSILON`, the binding copies no value of the crate, and the signature at run
+  time shows `tolerance=...`, as PyO3 writes a default that is no literal; this holds for every
+  tolerance. An options type of the crate
   (`WyckoffDistanceOptions`, `SettingQuery`) is folded into the keywords it builds. An option of
   a name the function does not take is a `TypeError` that names it and the options the function
   takes (in Python the language's own, of a keyword argument; in TypeScript one function of the
@@ -1020,7 +1036,7 @@ the note of each row names the families, found by compiling every method for eve
 | `magnetic_point_groups::BlackWhitePointGroup` | `class BlackWhitePointGroup(enum.Enum)` | `class BlackWhitePointGroup` | A key (rule K): 58 members named as the variants, made from the symbol; TypeScript `BlackWhitePointGroup.of(symbol: string)`, `toString(): BlackWhitePointGroupSymbol`. Traits: Display, FromStr, Eq, Hash, Ord. |
 | `magnetic_point_groups::BlackWhitePointGroup::symbol` | `symbol() -> str` | `symbol(): BlackWhitePointGroupSymbol` | The text that `Display` writes, the value of the member in Python. |
 | `magnetic_point_groups::BlackWhitePointGroup::crystal_class` | `crystal_class() -> CrystalClass` | `crystalClass(): CrystalClass` |  |
-| `magnetic_point_groups::MagneticPointGroup` | `class MagneticPointGroup(enum.Enum)` | `class MagneticPointGroup` | A key (rule K) whose variants carry data: 122 members named by the rule of the variant names applied to their symbols (`_32`, `_321P`, `_32P`), and the variants as below (decision 5). TypeScript `of(symbol: string)`, `toString(): MagneticPointGroupSymbol`. Traits: Display, FromStr, Eq, Hash, Ord. |
+| `magnetic_point_groups::MagneticPointGroup` | `class MagneticPointGroup(enum.Enum)` | `class MagneticPointGroup` | A key (rule K) whose variants carry data: 122 members named by the rule of the variant names applied to their symbols (`_32`, `_321P`, `_32P`; in Python `Three2`, `Three21P`, `Three2P` by rule K), and the variants as below (decision 5). TypeScript `of(symbol: string)`, `toString(): MagneticPointGroupSymbol`. Traits: Display, FromStr, Eq, Hash, Ord. |
 | `magnetic_point_groups::MagneticPointGroup::symbol` | `symbol() -> str` | `symbol(): MagneticPointGroupSymbol` | The text that `Display` writes, the value of the member in Python. |
 | `magnetic_point_groups::MagneticPointGroup::schoenflies_symbol` | `schoenflies_symbol() -> str` | `schoenfliesSymbol(): string` |  |
 | `magnetic_point_groups::MagneticPointGroup::shubnikov_symbol` | `shubnikov_symbol() -> str` | `shubnikovSymbol(): string` |  |
@@ -1258,7 +1274,8 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
    `TypeError` for different kinds and a `RangeError` for different dimensions.
 5. **`MagneticPointGroup`.** 122 members named by the rule of `GUIDE.md` §5 applied to the short
    symbol of each group (`_32` for `32`, `_321P` for the grey `321'`, `_32P` for `32'`, as the
-   variant of `BlackWhitePointGroup`), defined in the order of `ALL`. The variants are the
+   variant of `BlackWhitePointGroup`; in Python `Three2`, `Three21P` and `Three2P` by rule K),
+   defined in the order of `ALL`. The variants are the
    class-level constructors `white`, `grey` and `black_white` (TypeScript `blackWhite`), which are
    also the counterparts of the two `From` impls; what a `match` reads is the attribute `kind`
    (`'White'`, `'Grey'`, `'BlackWhite'`), the crate's `crystal_class()` and the accessor
@@ -1522,14 +1539,20 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
     show, holds the fields and the dimension. A method of space only (`DirectionElements.rotation`)
     is refused for another dimension by the layer, which knows the dimension of the data it
     holds (decision 17).
-23. **Keys and settings at the boundary** (TypeScript). A key holds its symbol as the crate writes
-    it and its ordinal, its 0-based position in `ALL` (`CatalogueKey::ordinal`), its singleton made
-    from `crates/members.txt` in the order of `ALL` (rule K), which the test of the mapping holds
-    equal to the crate. The key of an instance crosses the boundary as its ordinal, which the
-    native module takes as the key at that position of `ALL`, and a key in a result as the ordinal
-    the crate gives, which the layer reads as the singleton at that position, so that no key is
-    found by writing the others. `of(symbol)` and `fromJSON(json)` are the crate's `FromStr`,
-    `toString()` its `Display`. The crystal class of an `Eigensymmetry` that a caller passes (to
+23. **Keys and settings at the boundary.** In both bindings a key crosses the boundary as its
+    ordinal, its 0-based position in `ALL` (`CatalogueKey::ordinal`): the members of a key are
+    made from `crates/members.txt` in the order of `ALL` (rule K), which the test of the mapping
+    holds equal to the crate; the key of a caller crosses as its position, which the native module
+    takes as the key at that position of `ALL`, and a key in a result as the ordinal the crate
+    gives, which the layer reads as the member at that position, so that no key is found by
+    writing the others. Reading a text is the crate's `FromStr`, writing it its `Display`, the
+    order its `Ord`. In Python the member of the `enum.Enum` is the key, its position that of the
+    member in its class (`_position`, and `_at` for a position the native module gives), read
+    from a text by the constructor (`CrystalClass("4/mmm")`, through `_missing_`), written by
+    `str()`, ordered by `<`, `<=`, `>` and `>=`. In TypeScript a key holds its symbol as the crate
+    writes it and its ordinal, its singleton made from `crates/members.txt`; `of(symbol)` and
+    `fromJSON(json)` are the crate's `FromStr`, `toString()` its `Display`, `compare` its `Ord`.
+    The rest of this decision is of TypeScript. The crystal class of an `Eigensymmetry` that a caller passes (to
     `Eigensymmetry.format`, or in the JSON form that `Eigensymmetry.fromJSON` reads) crosses as its
     symbol, which the native module reads back as the key whose `Display` it is, exactly, refusing
     any other text with a `TypeError`. A setting holds its key and its number, which it

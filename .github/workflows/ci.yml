@@ -242,6 +242,6 @@ jobs:
       - name: pytest
         run: for venv in $(cat "$RUNNER_TEMP/venvs"); do "$venv/bin/python" -m pytest; done
       - name: mypy
-        run: for venv in $(cat "$RUNNER_TEMP/venvs"); do "$venv/bin/python" -m mypy --strict python tests; done
+        run: for venv in $(cat "$RUNNER_TEMP/venvs"); do "$venv/bin/python" -m mypy --strict python tests scripts; done
       - name: stubtest
         run: for venv in $(cat "$RUNNER_TEMP/venvs"); do "$venv/bin/python" -m mypy.stubtest symcrys; done

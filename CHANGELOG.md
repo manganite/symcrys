@@ -194,4 +194,36 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
   not have or lacks), never a value of the domain; every function has an example that runs.
   Every type that the declarations use is one the package exports or one of TypeScript.
 
+- The Python package `symcrys`, the crate with an API in Python, for Python 3.10 and later, one
+  wheel per platform, with complete type stubs: it computes nothing of its own, and every result
+  is the crate's. Its boundary and first values:
+  - Errors: a value the crate refuses raises the exception of the variant of the crate's error,
+    `<Variant>Error`, a subclass of `SymcrysError`, itself a subclass of `ValueError`, with the
+    fields of the variant as attributes and the crate's message, the function named as the caller
+    called it; `symcrys.OverflowError` is also a subclass of Python's own, which
+    `from symcrys import *` does not hide. The reasons of a list that is no group, of operations
+    that settle into no group and of operations in no conventional basis are classes with one
+    immutable class per reason nested in them (`GroupDefect.Duplicate(0, 2)`), matched with
+    `match` and written as the crate writes them. A value of the wrong type is a `TypeError`, one
+    of the wrong shape, length or dimension a `ValueError`, each with a text that names the
+    argument and the entry as the caller passed them.
+  - Numbers: integers are `int`, refused beyond −2⁶³ to 2⁶³ − 1 as an `OverflowError`, never
+    rounded; exact numbers are `fractions.Fraction`, refused where a part reaches 2⁶³ in
+    magnitude; matrices and vectors are NumPy arrays that are not writeable, of `int64`, `float64`
+    or `object` holding `Fraction`s (`IntArray`, `FloatArray`, `FractionArray`), read from any
+    object that NumPy reads as an array (a series of pandas included) or nested sequences of the
+    right shape (`IntArrayLike`, `FloatArrayLike`, `FractionArrayLike`), exact or in floating
+    point by the types of their entries, NumPy's scalars of every precision included.
+  - Keys: `CrystalClass`, `MagneticPointGroup`, `BlackWhitePointGroup`, `PlanePointGroup`,
+    `PlaneGroup`, `FriezeGroup`, `LinePointGroup` and `LineGroup` in the modules of their families,
+    each an `enum.Enum` whose values are the symbols the crate writes, typed by the union of the
+    symbols (`CrystalClassSymbol`, …), made from any text the crate reads (`CrystalClass("4/m 2/m
+    2/m")`), written by `str()` and ordered by `<`, `<=`, `>` and `>=` as the crate orders them.
+    A member whose symbol begins with a digit writes the digit as a word (`CrystalClass.Two22`,
+    `MagneticPointGroup.Three21P`).
+  - Changes of coordinates: `CoordinateChange`, exact in `Fraction`s, on points, exact or in
+    floating point, and metrics, read from floating point within a tolerance, the keyword
+    argument `tolerance`; pickled and copied as its fields.
+  - Tolerances: `EPSILON` and the bounds of the crate in `symcrys.tolerances`.
+
 [Unreleased]: https://github.com/manganite/symcrys_rust/commits/main

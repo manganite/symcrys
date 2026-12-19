@@ -63,7 +63,9 @@ def documented() -> list[tuple[str, object, types.ModuleType]]:
         found.append((module.__name__, module, module))
         for name in getattr(module, "__all__", []):
             item = getattr(module, name)
-            if not (isinstance(item, type) or inspect.isroutine(item)):
+            # An alias of a generic type (`NDArray[int64]`) is no class, though Python 3.10 says so.
+            is_class = isinstance(item, type) and not isinstance(item, types.GenericAlias)
+            if not (is_class or inspect.isroutine(item)):
                 continue  # a constant or an alias has no docstring of its own
             found.append((f"{module.__name__}.{name}", item, module))
             if not isinstance(item, type):
@@ -73,6 +75,9 @@ def documented() -> list[tuple[str, object, types.ModuleType]]:
                     continue
                 for member, value in vars(base).items():
                     if not member.startswith("_") and is_documented_member(value):
+                        # A static or class method documents its function.
+                        if isinstance(value, (staticmethod, classmethod)):
+                            value = value.__func__
                         found.append((f"{module.__name__}.{name}.{member}", value, module))
     return found
 
