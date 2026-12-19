@@ -237,7 +237,7 @@ fixed-dimension catalogue/line.rs the point groups and the line groups, families
 fixed-dimension catalogue/line/cartesian.rs the point groups of one dimension, a family of one dimension: what they give the Cartesian frame of their settings, the basis of each, and the cache of the Cartesian group and generators of each setting, the group answering the site symmetry and orbits of Cartesian directions
     static SETTINGS: Cache<LinePointGroup, Box<[CartesianSetting<1, NonMagnetic>]>> = Cache::new();
     impl CartesianFamily<1, NonMagnetic> for LinePointGroup {
-    fn exact_basis_of(_: Setting<Self>) -> Basis<1> {
+    fn exact_basis_of(setting: Setting<Self>) -> Basis<1> {
     fn cartesian_settings() -> &'static Cache<Self, Box<[CartesianSetting<1, NonMagnetic>]>> {
 
 fixed-dimension catalogue/magnetic_point.rs the magnetic point groups of three dimensions: their operations and group, the magnetic family of point groups of three dimensions, the identification of their unitary subgroups among the crystal classes, and the Wyckoff positions of their settings, kept with the family

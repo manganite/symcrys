@@ -225,7 +225,8 @@ fn point_group_of_symbol(key: LineGroup) -> LinePointGroup {
 /// [`CoordinateSystem`](super::point::CoordinateSystem) in space and of
 /// [`PlaneCoordinateSystem`](super::plane::PlaneCoordinateSystem) in the plane, of one kind. It is
 /// a type where the crystal system and the lattice system of the line are `()`, as it carries the
-/// method `symmetry_directions` of the other kinds, by which every family reads its directions.
+/// method `symmetry_directions` of the other kinds, by which every family reads its directions,
+/// and the Cartesian basis of a setting is chosen by it as by the other kinds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct LineCoordinateSystem;
 
