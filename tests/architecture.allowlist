@@ -191,14 +191,14 @@ fixed-dimension catalogue/forms.rs the names of the crystal forms of one, two an
     impl FormTypeData<1> for LineCrystalFormType {
 
 fixed-dimension catalogue/frieze.rs the frieze groups, a family of two dimensions: their data, operations and group
-    type Generator = ([[i64; 2]; 2], i64);
+    type Generator = (Matrix<i64, 2>, i64);
     generators: &'static [Generator],
     asymmetric_unit: &'static [[i64; 3]],
-    const TWOFOLD: Generator = ([[-1, 0], [0, -1]], 0);
-    const MIRROR_X: Generator = ([[-1, 0], [0, 1]], 0);
-    const MIRROR_QUARTER: Generator = ([[-1, 0], [0, 1]], 1);
-    const MIRROR_Y: Generator = ([[1, 0], [0, -1]], 0);
-    const GLIDE_Y: Generator = ([[1, 0], [0, -1]], 1);
+    const TWOFOLD: Generator = (plane_data::TWOFOLD, 0);
+    const MIRROR_X: Generator = (plane_data::MIRROR_X, 0);
+    const MIRROR_QUARTER: Generator = (plane_data::MIRROR_X, 1);
+    const MIRROR_Y: Generator = (plane_data::MIRROR_Y, 0);
+    const GLIDE_Y: Generator = (plane_data::MIRROR_Y, 1);
     const X_TO_ONE: [[i64; 3]; 2] = [[-1, 0, 0], [1, 0, 1]];
     let (generators, asymmetric_unit): (&'static [Generator], &'static [[i64; 3]]) = match key {
     settings: [Setting<FriezeGroup>; 1],
@@ -298,13 +298,13 @@ fixed-dimension catalogue/plane/data.rs the selected generators, centrings and a
     pub(super) centring: &'static [[Fraction; 2]],
     pub(super) asymmetric_unit: &'static [Bound],
     const fn generator(linear: Matrix<i64, 2>, translation: [Fraction; 2]) -> Generator {
-    const TWOFOLD: Matrix<i64, 2> = Matrix::new([[-1, 0], [0, -1]]);
-    const MIRROR_X: Matrix<i64, 2> = Matrix::new([[-1, 0], [0, 1]]);
-    const FOURFOLD: Matrix<i64, 2> = Matrix::new([[0, -1], [1, 0]]);
-    const THREEFOLD: Matrix<i64, 2> = Matrix::new([[0, -1], [1, -1]]);
-    const MIRROR_X_BAR_X: Matrix<i64, 2> = Matrix::new([[0, -1], [-1, 0]]);
-    const MIRROR_X_X: Matrix<i64, 2> = Matrix::new([[0, 1], [1, 0]]);
-    const MIRROR_Y: Matrix<i64, 2> = Matrix::new([[1, 0], [0, -1]]);
+    pub(crate) const TWOFOLD: Matrix<i64, 2> = Matrix::new([[-1, 0], [0, -1]]);
+    pub(crate) const MIRROR_X: Matrix<i64, 2> = Matrix::new([[-1, 0], [0, 1]]);
+    pub(crate) const FOURFOLD: Matrix<i64, 2> = Matrix::new([[0, -1], [1, 0]]);
+    pub(crate) const THREEFOLD: Matrix<i64, 2> = Matrix::new([[0, -1], [1, -1]]);
+    pub(crate) const MIRROR_X_BAR_X: Matrix<i64, 2> = Matrix::new([[0, -1], [-1, 0]]);
+    pub(crate) const MIRROR_X_X: Matrix<i64, 2> = Matrix::new([[0, 1], [1, 0]]);
+    pub(crate) const MIRROR_Y: Matrix<i64, 2> = Matrix::new([[1, 0], [0, -1]]);
     const CENTRED: &[[Fraction; 2]] = &[[HALF, HALF]];
     let (centring, generators): (&[[Fraction; 2]], &[Generator]) = match group {
     const fn asymmetric_unit(group: PlaneGroup) -> &'static [Bound] {

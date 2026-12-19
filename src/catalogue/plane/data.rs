@@ -61,23 +61,23 @@ const fn generator(linear: Matrix<i64, 2>, translation: [Fraction; 2]) -> Genera
 const CENTRED: &[[Fraction; 2]] = &[[HALF, HALF]];
 
 // The matrices W of the selected generators: the generators of the plane point groups, and with
-// their translations those of the plane groups.
+// their translations those of the plane groups and of the frieze groups.
 
 /// −x, −y: the twofold rotation.
-const TWOFOLD: Matrix<i64, 2> = Matrix::new([[-1, 0], [0, -1]]);
+pub(crate) const TWOFOLD: Matrix<i64, 2> = Matrix::new([[-1, 0], [0, -1]]);
 /// −x, y: the reflection normal to a.
-const MIRROR_X: Matrix<i64, 2> = Matrix::new([[-1, 0], [0, 1]]);
+pub(crate) const MIRROR_X: Matrix<i64, 2> = Matrix::new([[-1, 0], [0, 1]]);
 /// −y, x: the fourfold rotation.
-const FOURFOLD: Matrix<i64, 2> = Matrix::new([[0, -1], [1, 0]]);
+pub(crate) const FOURFOLD: Matrix<i64, 2> = Matrix::new([[0, -1], [1, 0]]);
 /// −y, x − y: the threefold rotation in hexagonal axes.
-const THREEFOLD: Matrix<i64, 2> = Matrix::new([[0, -1], [1, -1]]);
+pub(crate) const THREEFOLD: Matrix<i64, 2> = Matrix::new([[0, -1], [1, -1]]);
 /// −y, −x: the reflection in the line x, −x.
-const MIRROR_X_BAR_X: Matrix<i64, 2> = Matrix::new([[0, -1], [-1, 0]]);
+pub(crate) const MIRROR_X_BAR_X: Matrix<i64, 2> = Matrix::new([[0, -1], [-1, 0]]);
 /// y, x: the reflection in the line x, x.
-const MIRROR_X_X: Matrix<i64, 2> = Matrix::new([[0, 1], [1, 0]]);
+pub(crate) const MIRROR_X_X: Matrix<i64, 2> = Matrix::new([[0, 1], [1, 0]]);
 /// x, −y: the reflection normal to b, the matrix of the selected generator of the frieze group
 /// `p11m`.
-const MIRROR_Y: Matrix<i64, 2> = Matrix::new([[1, 0], [0, -1]]);
+pub(crate) const MIRROR_Y: Matrix<i64, 2> = Matrix::new([[1, 0], [0, -1]]);
 
 /// The selected generators (W, w) of the plane groups, each a matrix W above with its translation.
 mod selected {

@@ -15,7 +15,7 @@
 #![allow(clippy::used_underscore_items)]
 
 mod cartesian;
-mod data;
+pub(super) mod data;
 mod descriptions;
 mod forms;
 mod positions;
