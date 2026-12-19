@@ -1249,12 +1249,13 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
    reading it as that type in the dimension of its coordinates: the number of the entries
    separated by commas before a `[`, less a last entry ±1 that follows at least one coordinate
    where there is no `[`, which the crate reads as a time reversal in either kind (and refuses in
-   an operation without time reversal), 1 to 3; any other number, three dimensions. The count decides the dimension of
-   the refusal only. `Coordinates.parse`, which takes no dimension either, reads its text in the
-   first of the dimensions 1, 2 and 3 in which the crate reads it and refuses a text read in none,
-   for the same reason, with the crate's error of reading it in the dimension of the number of its
-   entries separated by commas, 1 to 3; any other number, three dimensions. Two operations of different dimensions or kinds are never equal; their
-   product is a `TypeError` for different kinds and a `RangeError` for different dimensions.
+   an operation without time reversal), 1 to 3; any other number, three dimensions. The count
+   decides the dimension of the refusal only. `Coordinates.parse`, which takes no dimension
+   either, reads its text in the first of the dimensions 1, 2 and 3 in which the crate reads it
+   and refuses a text read in none, for the same reason, with the crate's error of reading it in
+   the dimension of the number of its entries separated by commas, 1 to 3; any other number, three
+   dimensions. Two operations of different dimensions or kinds are never equal; their product is a
+   `TypeError` for different kinds and a `RangeError` for different dimensions.
 5. **`MagneticPointGroup`.** 122 members named by the rule of `GUIDE.md` §5 applied to the short
    symbol of each group (`_32` for `32`, `_321P` for the grey `321'`, `_32P` for `32'`, as the
    variant of `BlackWhitePointGroup`), defined in the order of `ALL`. The variants are the
@@ -1497,8 +1498,9 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
     besides those named, an operation of the site-symmetry group of a point under a point group
     with a translation part or a lattice translation that is not zero, affine operations in that
     of a direction, a field of a description or an element that its kind does not have (a glide
-    vector of a rotation, an inversion point of a mirror, a location of a translation), an index
-    of a facet or an edge of no inequality or vertex, edges of an asymmetric unit not of the
+    vector of a rotation, an inversion point of a mirror, a location of a translation) and the
+    absence of one that it has (the intrinsic translation of a glide, the axis of a mirror), an
+    index of a facet or an edge of no inequality or vertex, edges of an asymmetric unit not of the
     plane, an orientation of a `CartesianIdentified` that is no square matrix of finite numbers of
     the dimension of the family, and Cartesian operations in the site-symmetry group of a site that
     is no Cartesian direction, a point in floating point; another number of moments of a magnetic

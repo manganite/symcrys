@@ -13,7 +13,9 @@ use symcrys::{
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
 
-use crate::arrays::{array, dimension, dimension_given, integers, integers_result, square, vector};
+use crate::arrays::{
+    dimension, dimension_given, integers, integers_result, of_value, square_of_value, vector,
+};
 use crate::boundary::{Refusal, flag, remedy, text};
 use crate::change::change_given;
 use crate::flat::{Encode, Flat, Input};
@@ -165,8 +167,9 @@ impl Given {
         name: &str,
         operation: &'static str,
     ) -> Result<SymOp<N, T, W>, Refusal> {
-        let linear = square::<i64, N>(
+        let linear = square_of_value::<i64, N>(
             self.linear,
+            name,
             &format!("the linear part of {name}"),
             operation,
         )?;
@@ -589,7 +592,7 @@ fn image_of_indices<const N: usize, T: Reversal, W: Translation<N>>(
 ) -> Result<Vec<f64>, Refusal> {
     let op = given.typed::<N, T, W>("the operation", operation)?;
     let name = if face { "the face" } else { "the direction" };
-    let indices = array::<i64, N>(indices, name, operation)?;
+    let indices = of_value::<i64, N>(indices, name, operation)?;
     let image = if face {
         op.face(Hkl(indices)).map_err(Refusal::of(operation))?.0
     } else {

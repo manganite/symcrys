@@ -420,7 +420,7 @@ export class DirectionElements {
         operation,
       );
       const direction = Uvw.fromJSON(fields['direction']);
-      jsonDirection(direction.indices, 'the direction', operation);
+      jsonDirection(direction.indices, 'direction', operation);
       const hasMirror = fields['hasMirror'];
       if (typeof hasMirror !== 'boolean') {
         throw new TypeError(`${operation}: hasMirror must be a boolean, not ${describe(hasMirror)}`);

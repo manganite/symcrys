@@ -218,8 +218,11 @@ fn distance_options<const N: usize>(
 ) -> Result<WyckoffDistanceOptions<N>, Refusal> {
     let mut options = WyckoffDistanceOptions::default();
     if let Some(rows) = basis {
-        options =
-            options.lattice_basis(crate::lattice::lattice::<N>(rows, "the basis", operation)?);
+        options = options.lattice_basis(crate::lattice::lattice::<N>(
+            rows,
+            "the lattice basis",
+            operation,
+        )?);
     }
     if let Some(t) = tolerance {
         options = options

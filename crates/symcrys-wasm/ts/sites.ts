@@ -140,7 +140,7 @@ function siteData(site: Site): readonly unknown[] {
 function siteFromJSON(type: unknown, json: unknown, name: string, operation: string): Site {
   if (type === 'Uvw' || type === 'Hkl') {
     const direction = type === 'Uvw' ? Uvw.fromJSON(json) : Hkl.fromJSON(json);
-    jsonDirection(direction.indices, `the ${name}`, operation);
+    jsonDirection(direction.indices, name, operation);
     return direction;
   }
   // The class of a direction in the package's JSON form (decision 22), no member of an
@@ -150,7 +150,7 @@ function siteFromJSON(type: unknown, json: unknown, name: string, operation: str
       `${operation}: ${name}Type must be 'Uvw' or 'Hkl', or absent for a point, not ${typeof type === 'string' ? `'${type}'` : describe(type)}`,
     );
   }
-  return jsonPoint(json, `the ${name}`, operation);
+  return jsonPoint(json, name, operation);
 }
 
 /** Whether two sites are equal: directions of one class by their `equals`, points of one kind
@@ -424,7 +424,7 @@ export class SiteSymmetry<X extends Site, O> {
             'an array of numbers',
         );
       }
-      if (cartesian) jsonDirection(site as readonly number[], 'the site', operation);
+      if (cartesian) jsonDirection(site as readonly number[], 'site', operation);
       const listed = fields['translations'];
       if (!Array.isArray(listed)) {
         throw new TypeError(`${operation}: translations must be an array, not ${describe(listed)}`);

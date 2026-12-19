@@ -77,3 +77,25 @@ test('a key or a field that the native module gives the layer no counterpart of 
     /^MagneticTensorSpec\.equals: a magnetic specification has /,
   );
 });
+
+test('a point passed to the native module as indices is refused in one text', { skip }, async () => {
+  // The layer passes a point exact or in floating point only (`pointInput`); the native module
+  // refuses indices in one text for every question of a point.
+  const { CoordinateChange } = await import('symcrys');
+  const { changeInput } = await import(new URL('../dist/change.js', import.meta.url).href);
+  const { vectorInput } = await import(new URL('../dist/vectors.js', import.meta.url).href);
+  const { call } = await import(new URL('../dist/errors.js', import.meta.url).href);
+  const native = await import(new URL('../pkg/symcrys_wasm.js', import.meta.url).href);
+  const operation = 'CoordinateChange.point';
+  assert.throws(
+    () =>
+      call(() =>
+        native.coordinate_change_point(
+          changeInput(CoordinateChange.identity(2), operation),
+          'indices',
+          vectorInput('indices', [1, 0], 'the point', operation),
+        ),
+      ),
+    new TypeError('CoordinateChange.point: the point is an array of coordinates, not indices'),
+  );
+});

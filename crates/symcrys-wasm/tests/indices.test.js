@@ -108,7 +108,7 @@ test('equality and order are those of the crate', () => {
   assert.equal(Hkil.compare(new Hkil(0, 0, 0, 1), new Hkil(1, -1, 0, 0)), -1);
   assert.equal(Uvtw.compare(new Uvtw(2, -1, -1, 0), new Uvtw(2, -1, -1, 0)), 0);
   throwsError(() => Hkl.compare(new Hkl(1, 0), new Hkl(1, 0, 0)), RangeError,
-    'Hkl.compare: there are 3 entries in b, and the dimension is 2: pass 2 entries');
+    'Hkl.compare: b is of dimension 3, and the dimension is 2: pass one of dimension 2');
   throwsError(() => new Hkl(1, 0, 0).equals(new Uvw(1, 0, 0)), TypeError, 'Hkl.equals: other must be an instance of Hkl, not an instance of Uvw');
 });
 

@@ -1,7 +1,8 @@
 // What the classes of the layer share and no caller sees: the description of a value in a
 // refusal, the refusal of an argument that is no instance of its class, of a method of other
-// dimensions and of a JSON form that is no object, the token by which the layer makes an instance of the data the crate gave, the
-// freezing of the data an instance holds, and the equality of the arrays it holds. The module
+// dimensions and of a JSON form that is no object, the token by which the layer makes an instance
+// of the data the crate gave, the freezing of the data an instance holds, and the equality of the
+// arrays it holds. The module
 // imports nothing at run time (the type `Rational` only), so that every module, `Rational`
 // included, imports these from here without a cycle.
 

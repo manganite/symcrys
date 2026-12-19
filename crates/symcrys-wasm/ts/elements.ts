@@ -279,7 +279,7 @@ export class SymmetryElement {
       const dimension = location.linear.length;
       const axis = fields['axis'] === undefined ? undefined : Uvw.fromJSON(fields['axis']);
       if (axis !== undefined) {
-        jsonDirection(axis.indices, 'the axis', operation);
+        jsonDirection(axis.indices, 'axis', operation);
         if (axis.indices.length !== dimension) {
           throw new RangeError(`${operation}: axis is not of the dimension ${dimension} of the location`);
         }

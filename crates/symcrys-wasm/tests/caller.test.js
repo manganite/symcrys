@@ -444,10 +444,10 @@ test('the JSON forms of the Cartesian values read back as the values', () => {
   throwsError(readSite({ group: siteJSON.group.map(() => ({ matrix: [[1, 0], [0, 1]] })) }), RangeError, 'SiteSymmetry.fromJSON');
   throwsError(readSite({ group: [{ matrix: identity(3), timeReversal: false }, ...siteJSON.group.slice(1)] }), TypeError, 'SiteSymmetry.fromJSON');
   // A Cartesian direction is no zero vector, as a lattice direction or a face is not.
-  assert.throws(readSite({ site: [0, 0, 0] }), new RangeError('SiteSymmetry.fromJSON: the site is the zero vector, which is no direction'));
+  assert.throws(readSite({ site: [0, 0, 0] }), new RangeError('SiteSymmetry.fromJSON: site is the zero vector, which is no direction'));
   assert.throws(
     () => SiteSymmetry.fromJSON({ ...JSON.parse(JSON.stringify(exactSite)), site: { indices: [0, 0, 0] } }),
-    new RangeError('SiteSymmetry.fromJSON: the site is the zero vector, which is no direction'),
+    new RangeError('SiteSymmetry.fromJSON: site is the zero vector, which is no direction'),
   );
   // Cartesian operations that are no group are refused when the point group is asked.
   const notAGroup = SiteSymmetry.fromJSON({ ...siteJSON, group: [{ matrix: [[2, 0, 0], [0, 1, 0], [0, 0, 1]] }, ...siteJSON.group.slice(1)] });

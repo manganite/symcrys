@@ -20,7 +20,7 @@ use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
 
 use crate::arrays::{
-    array, dimension, dimension_given, dimensions_reading, integers, integers_result,
+    array, dimension, dimension_given, dimensions_reading, integers, integers_result, of_value,
 };
 use crate::boundary::{Refusal, byte_of, count_given, count_result, remedy_of_argument, text};
 use crate::cartesian::magnetic_refused;
@@ -475,11 +475,7 @@ pub fn setting_site_symmetry(
     by_setting!(family, "siteSymmetry", point, |K, N, OPERATION| {
         let setting = setting_of!(K, key, number, OPERATION);
         let face = is_face(kind, OPERATION)?;
-        let indices = array::<i64, N>(
-            integers(site, OPERATION)?,
-            "the indices of the site",
-            OPERATION,
-        )?;
+        let indices = of_value::<i64, N>(integers(site, OPERATION)?, "the site", OPERATION)?;
         if face {
             let site = setting
                 .site_symmetry(Hkl(indices))
@@ -512,11 +508,7 @@ pub fn setting_orbit(
     by_setting!(family, "orbit", point, |K, N, OPERATION| {
         let setting = setting_of!(K, key, number, OPERATION);
         let face = is_face(kind, OPERATION)?;
-        let indices = array::<i64, N>(
-            integers(site, OPERATION)?,
-            "the indices of the site",
-            OPERATION,
-        )?;
+        let indices = of_value::<i64, N>(integers(site, OPERATION)?, "the site", OPERATION)?;
         if face {
             let orbit = setting
                 .orbit(Hkl(indices))

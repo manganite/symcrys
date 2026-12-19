@@ -13,7 +13,7 @@ use wasm_bindgen::prelude::wasm_bindgen;
 
 use crate::arrays::{
     array, by_dimension, dimension_given, dimensions_reading, entries_in, integer_rows, integers,
-    integers_result, only_of, other_dimension, square, vector,
+    integers_result, of_value, only_of, other_dimension, square, vector,
 };
 use crate::boundary::{Refusal, integer, order, remedy_of_argument, text};
 use crate::flat::{Encode, Flat, Input, encode_fields};
@@ -66,7 +66,7 @@ fn value<I: Indices<N>, const N: usize>(
     name: &str,
     operation: &'static str,
 ) -> Result<I, Refusal> {
-    Ok(I::of(array(v, name, operation)?))
+    Ok(I::of(of_value(v, name, operation)?))
 }
 
 /// The constructor and `fromJSON`: the value of the indices.
@@ -759,7 +759,11 @@ fn form_value<const N: usize>(
     operation: &'static str,
 ) -> Result<f64, Refusal> {
     let form = given.form::<N>(operation)?;
-    let values = Hkl(array::<i64, N>(values, "the values", operation)?);
+    let values = Hkl(of_value::<i64, N>(
+        values,
+        "the face of the values",
+        operation,
+    )?);
     let v = form.value(values).map_err(Refusal::of(operation))?;
     crate::boundary::integer_result(v, operation)
 }
@@ -996,7 +1000,11 @@ fn symbolic_substitute<const N: usize>(
     operation: &'static str,
 ) -> Result<Vec<f64>, Refusal> {
     let indices = symbolic::<N>(text, operation)?;
-    let values = Hkl(array::<i64, N>(values, "the values", operation)?);
+    let values = Hkl(of_value::<i64, N>(
+        values,
+        "the face of the values",
+        operation,
+    )?);
     let hkl = indices.substitute(values).map_err(Refusal::of(operation))?;
     Flat::of(&integers_result(hkl.0, operation)?, operation)
 }

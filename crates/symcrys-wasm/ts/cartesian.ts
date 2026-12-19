@@ -1211,10 +1211,12 @@ export function correspondenceOf(
     correspondence.some((i) => i >= count) ||
     (whole && correspondence.length !== count)
   ) {
+    const entries = whole
+      ? `${count} indices, one per operation of ${String(key)}`
+      : 'one index per operation identified';
     throw new RangeError(
-      `${operation}: the correspondence holds, for each operation identified` +
-        `${whole ? `, one for each of the ${count} operations,` : ''} the index of an operation of the ` +
-        `default setting of ${String(key)}, from 0 to ${count - 1}`,
+      `${operation}: the correspondence holds ${entries}, each that of an operation of the default ` +
+        `setting of ${String(key)}, from 0 to ${count - 1}`,
     );
   }
   return correspondence;

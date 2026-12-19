@@ -202,7 +202,7 @@ test('a JSON form of an element that the crate never gives is refused', () => {
   throwsError(read({ ...json(axis), axis: undefined }), RangeError, missing('Rotation', 3));
   throwsError(read({ ...json(mirror), axis: { indices: [1, 0, 0] } }), RangeError,
     'SymmetryElement.fromJSON: axis is not of the dimension 2 of the location');
-  throwsError(read({ ...json(mirror), axis: { indices: [0, 0] } }), RangeError, 'SymmetryElement.fromJSON: the axis is the zero vector, which is no direction');
+  throwsError(read({ ...json(mirror), axis: { indices: [0, 0] } }), RangeError, 'SymmetryElement.fromJSON: axis is the zero vector, which is no direction');
   throwsError(read({ ...json(mirror), kind: 'Plane' }), TypeError);
   throwsError(read({ ...json(mirror), n: '2' }), TypeError);
   throwsError(read({ ...json(mirror), hasTimeReversal: 0 }), TypeError);

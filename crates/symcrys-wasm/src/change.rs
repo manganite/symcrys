@@ -70,12 +70,13 @@ impl Given {
 }
 
 /// The change (P, p) of a `CoordinateChange` that a caller passes to `operation`, which holds P
-/// and p as the crate gave them, as the crate makes it in the dimension `N`.
+/// and p as the crate gave them, as the crate makes it in the dimension `N`: a `RangeError` for a
+/// change of another dimension.
 pub(crate) fn change_given<const N: usize>(
     change: &[f64],
     operation: &'static str,
 ) -> Result<CoordinateChange<N>, Refusal> {
-    Given::read(change, operation)?.change::<N>(operation)
+    other::<N>(Given::read(change, operation)?, "the change", operation)
 }
 
 /// `new CoordinateChange(linear, shift)` and `CoordinateChange.fromJSON(json)`.

@@ -129,14 +129,45 @@ pub(crate) fn array<T, const N: usize>(
     })
 }
 
-/// The refusal of `operation` for `name`, a value of the package of dimension `n` (a change, a
-/// matrix), passed with a receiver of dimension `expected`: a `RangeError` (decision 17), in the
-/// scheme of [`array()`] for an array of another length.
+/// The refusal of `operation` for `name`, a value of the package of dimension `n` (an `Hkl`, a
+/// `Uvw`, an operation, a change, an orthogonal matrix, a lattice basis), passed where the
+/// dimension is `expected`, that of the receiver or of the values it is passed with: a
+/// `RangeError` (decision 17), in one text for every value of the package; a plain array that a
+/// caller writes is refused by [`array()`] and [`square`] instead.
 pub(crate) fn other_dimension(name: &str, n: usize, expected: usize, operation: &str) -> Refusal {
     Refusal::Range(format!(
         "{operation}: {name} is of dimension {n}, and the dimension is {expected}: pass one of \
          dimension {expected}"
     ))
+}
+
+/// The data of `name`, a value of the package whose dimension is their length (the indices of an
+/// `Hkl` or a `Uvw`), in the dimension `N`: [`other_dimension`] for another.
+pub(crate) fn of_value<T, const N: usize>(
+    values: Vec<T>,
+    name: &str,
+    operation: &str,
+) -> Result<[T; N], Refusal> {
+    let n = values.len();
+    values
+        .try_into()
+        .map_err(|_| other_dimension(name, n, N, operation))
+}
+
+/// The rows of `name`, a value of the package whose dimension is their number (the matrix of an
+/// operation, of a change, of a lattice basis), in the dimension `N`: [`other_dimension`] for
+/// another number of rows; rows of another length, which a caller writes in a plain array where
+/// it makes the value, by [`square`].
+pub(crate) fn square_of_value<T, const N: usize>(
+    rows: Vec<Vec<T>>,
+    name: &str,
+    rows_name: &str,
+    operation: &str,
+) -> Result<Matrix<T, N>, Refusal> {
+    if rows.len() != N {
+        return Err(other_dimension(name, rows.len(), N, operation));
+    }
+    square(rows, rows_name, operation)
 }
 
 /// The refusal of `operation`, a method that the crate has for `values` only, named with their

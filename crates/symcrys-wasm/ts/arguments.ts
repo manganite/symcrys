@@ -139,9 +139,10 @@ export function jsonIndex(value: unknown, name: string, count: number, operation
   return n;
 }
 
-/** The components `name` of a direction that a JSON form gives (a lattice direction, a face, an
- * axis, a Cartesian direction): a `RangeError` for the zero vector, which the crate never gives as
- * a direction (decision 22). Every reader of a direction in a JSON form checks it here. */
+/** The components of a direction that a JSON form gives in its field `name` (a lattice direction,
+ * a face, an axis, a Cartesian direction): a `RangeError` for the zero vector, which the crate
+ * never gives as a direction (decision 22). Every reader of a direction in a JSON form checks it
+ * here. */
 export function jsonDirection<T extends readonly number[]>(components: T, name: string, operation: string): T {
   if (components.every((x) => x === 0)) {
     throw new RangeError(`${operation}: ${name} is the zero vector, which is no direction`);

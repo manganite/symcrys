@@ -18,7 +18,8 @@ use wasm_bindgen::prelude::wasm_bindgen;
 
 use crate::analyses::{entries, indices_result};
 use crate::arrays::{
-    array, dimension, dimension_of_list, number_rows, numbers, only_of, square, vector,
+    array, dimension, dimension_of_list, number_rows, numbers, only_of, square, square_of_value,
+    vector,
 };
 use crate::boundary::{Refusal, count_given, count_result, tolerance};
 use crate::flat::{Encode, Flat, Input, encode_fields};
@@ -119,7 +120,12 @@ impl GivenOp {
         name: &str,
         operation: &'static str,
     ) -> Result<CartesianOp<N, T>, Refusal> {
-        let matrix = square::<f64, N>(self.matrix, &format!("the matrix of {name}"), operation)?;
+        let matrix = square_of_value::<f64, N>(
+            self.matrix,
+            name,
+            &format!("the matrix of {name}"),
+            operation,
+        )?;
         CartesianOp::new(matrix, T::of(self.time_reversal)).map_err(Refusal::of(operation))
     }
 }

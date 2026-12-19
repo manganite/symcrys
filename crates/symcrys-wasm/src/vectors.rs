@@ -6,7 +6,7 @@
 use symcrys::{Rational, Vector};
 use wasm_bindgen::JsValue;
 
-use crate::arrays::{array, integers, numbers, rationals, rationals_result, vector};
+use crate::arrays::{integers, numbers, of_value, rationals, rationals_result, vector};
 use crate::boundary::{Refusal, text};
 use crate::flat::Flat;
 
@@ -67,14 +67,15 @@ impl Coefficients {
         }
     }
 
-    /// The coefficients in the dimension `N`: a `RangeError` for another length.
+    /// The coefficients in the dimension `N`: a `RangeError` for another length, of the indices of
+    /// an `Hkl` or a `Uvw` as of a value of the package of another dimension.
     pub(crate) fn fixed<const N: usize>(
         self,
         name: &str,
         operation: &str,
     ) -> Result<Fixed<N>, Refusal> {
         Ok(match self {
-            Self::Indices(v) => Fixed::Indices(array(v, name, operation)?),
+            Self::Indices(v) => Fixed::Indices(of_value(v, name, operation)?),
             Self::Exact(v) => Fixed::Exact(vector(v, name, operation)?),
             Self::Float(v) => Fixed::Float(vector(v, name, operation)?),
         })

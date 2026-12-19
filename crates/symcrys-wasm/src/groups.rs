@@ -14,7 +14,7 @@ use wasm_bindgen::prelude::wasm_bindgen;
 
 use crate::affine::AffineDescriptionParts;
 use crate::analyses::{IdentifiedParts, entries, indices_result, is_face};
-use crate::arrays::{array, dimension_of_list, integers, only_of};
+use crate::arrays::{dimension_of_list, integers, of_value, only_of};
 use crate::boundary::{Refusal, index_of, number};
 use crate::flat::Flat;
 use crate::operations::{self, Given};
@@ -390,11 +390,8 @@ fn direction_of<const N: usize>(
     operation: &'static str,
 ) -> Result<Vec<f64>, Refusal> {
     let face = is_face(kind, operation)?;
-    let indices = array::<i64, N>(
-        integers(indices, operation)?,
-        "the indices of the direction",
-        operation,
-    )?;
+    let name = if face { "the face" } else { "the direction" };
+    let indices = of_value::<i64, N>(integers(indices, operation)?, name, operation)?;
     match (face, site) {
         (true, true) => Flat::of(
             &map.site_symmetry(Hkl(indices))
