@@ -17,17 +17,24 @@ use crate::op::{NonMagnetic, PointOp};
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum Symbol<const N: usize> {
     /// One position per set of symmetry directions, in their order (ITA 2016 Table 2.1.3.1,
-    /// p. 151), after the rotation point where `rotation_point` (in the plane).
-    /// `set_order` orders the characters of a set.
-    Oriented {
-        rotation_point: bool,
-        directions: &'static [&'static [Uvw<N>]],
-        set_order: SetOrder,
-    },
+    /// p. 151), after the rotation point where the coordinate system has one (in the plane); made
+    /// by [`Symbol::oriented`] only.
+    Oriented(Orientation<N>),
     /// The entry along the axis of the site-symmetry group alone (`2`, `m`, `2/m`), not oriented: a
     /// monoclinic group, whose site-symmetry symbols print writes so for either unique axis (ITA
     /// 2016 Table 3.2.3.2, pp. 745–747), not along the three positions of its full symbol.
     Unoriented,
+}
+
+/// The positions of an oriented symbol, those of a conventional coordinate system: whether it has
+/// a rotation point, its sets of symmetry directions, and the order of the characters of a set.
+/// Its fields are read in this module only, so that they are always those of one coordinate
+/// system ([`Symbol::oriented`]).
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Orientation<const N: usize> {
+    rotation_point: bool,
+    directions: &'static [&'static [Uvw<N>]],
+    set_order: SetOrder,
 }
 
 impl<const N: usize> Symbol<N> {
@@ -35,11 +42,11 @@ impl<const N: usize> Symbol<N> {
     /// after its rotation point where it has one, the characters of a set in the order
     /// `set_order`.
     pub(crate) fn oriented<C: SymmetryDirections<N>>(system: C, set_order: SetOrder) -> Self {
-        Self::Oriented {
+        Self::Oriented(Orientation {
             rotation_point: C::ROTATION_POINT,
             directions: system.symmetry_directions(),
             set_order,
-        }
+        })
     }
 }
 
@@ -159,11 +166,11 @@ fn oriented<const N: usize>(symbol: Symbol<N>, site: &[([[i64; N]; N], bool)]) -
     let (rotation_point, directions, set_order) = match symbol {
         // Not oriented, as print writes the symbols of the monoclinic groups (`Symbol::Unoriented`).
         Symbol::Unoriented => return unoriented(&elements),
-        Symbol::Oriented {
+        Symbol::Oriented(Orientation {
             rotation_point,
             directions,
             set_order,
-        } => (rotation_point, directions, set_order),
+        }) => (rotation_point, directions, set_order),
     };
     // Per set, the entries other than `1` with their directions: one per orbit of the lines of
     // the set under the site-symmetry group.
