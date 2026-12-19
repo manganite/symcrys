@@ -220,20 +220,19 @@ impl<K: AffineGroupKey> Setting<K> {
     }
 
     /// Whether the group is symmorphic in this setting: with each operation (W, w) it holds
-    /// (W, 0), so that the site symmetry of the origin is its point group.
+    /// (W, 0), so that the site symmetry of the origin is its point group. The elements of the
+    /// group have their translations reduced modulo the lattice, so that (W, 0) is the element
+    /// with the linear part W and the translation zero.
     pub(crate) fn is_symmorphic<const N: usize>(self) -> bool
     where
         K: AffineGroupKey<Operation = AffineOp<N>>,
     {
         let affine = <K as sealed::Affine>::affine_of(self);
-        // Each linear part W of the point group map is made affine as (W, 0) only to ask whether
-        // the group holds it, which is the definition of a symmorphic group in this setting: the
-        // operations made are looked up in the group and stand in for nothing of it (`GUIDE.md`
-        // §4, "Point groups first").
+        let elements = affine.group.elements();
         affine.point_group_map.operations().iter().all(|w| {
-            let at_origin =
-                AffineOp::new(*w.linear_part(), Vector::zero(), NonMagnetic).expect(DATA);
-            affine.group.find(&at_origin).expect(DATA).is_some()
+            elements
+                .iter()
+                .any(|e| e.linear_part() == w.linear_part() && e.translation_part().is_zero())
         })
     }
 }
