@@ -209,7 +209,7 @@ fixed-dimension catalogue/frieze.rs the frieze groups, a family of two dimension
     pub(crate) fn asymmetric_unit_bounds(self) -> &'static [[i64; 3]] {
     fn asymmetric_unit_of(setting: Setting<Self>) -> AsymmetricUnit<2> {
 
-fixed-dimension catalogue/line.rs the point groups and the line groups, families of one dimension: their data, symmetry direction, operations and groups, the families of point groups and of space groups of one dimension, and what they give the computation of their Wyckoff positions and crystal forms, and the descriptions of their operations
+fixed-dimension catalogue/line.rs the point groups and the line groups, families of one dimension: their data, operations and groups, the families of point groups and of space groups of one dimension, and what they give the computation of their Wyckoff positions and crystal forms, and the descriptions of their operations
     type Operation = PointOp<1>;
     type Operation = AffineOp<1>;
     fn affine_of(setting: Setting<Self>) -> &'static AffineSetting<1> {
@@ -261,7 +261,7 @@ fixed-dimension catalogue/magnetic_point/cartesian.rs the magnetic point groups,
     fn exact_basis_of(setting: Setting<Self>) -> Basis<3> {
     <CrystalClass as CartesianFamily<3, NonMagnetic>>::exact_basis_of(
 
-fixed-dimension catalogue/magnetic_point/descriptions.rs the magnetic point groups, a family of three dimensions: what they give the descriptions of the operations and the symmetry directions of their settings
+fixed-dimension catalogue/magnetic_point/descriptions.rs the magnetic point groups, a family of three dimensions: what they give the descriptions of the operations
     static DESCRIPTIONS: Cache<MagneticPointGroup, Box<[SettingDescriptions<3>]>> = Cache::new();
     impl DescriptionFamily<3> for MagneticPointGroup {
     fn descriptions() -> &'static Cache<Self, Box<[SettingDescriptions<3>]>> {
@@ -302,7 +302,7 @@ fixed-dimension catalogue/plane/data.rs the selected generators, centrings and a
     let (centring, generators): (&[[Fraction; 2]], &[Generator]) = match group {
     const fn asymmetric_unit(group: PlaneGroup) -> &'static [Bound] {
 
-fixed-dimension catalogue/plane/descriptions.rs the plane point groups, a family of two dimensions: what they give the descriptions of the operations and the symmetry directions of their settings
+fixed-dimension catalogue/plane/descriptions.rs the plane point groups, a family of two dimensions: what they give the descriptions of the operations
     static DESCRIPTIONS: Cache<PlanePointGroup, Box<[SettingDescriptions<2>]>> = Cache::new();
     impl DescriptionFamily<2> for PlanePointGroup {
     fn descriptions() -> &'static Cache<Self, Box<[SettingDescriptions<2>]>> {
@@ -361,7 +361,7 @@ fixed-dimension catalogue/point/data.rs the selected generators of the crystal c
     const TWO_OVER_M: [Source; 3] = monoclinic(&[TWOFOLD_Y, INVERSION], &[TWOFOLD_Z, INVERSION]);
     const MM2: [Source; 3] = [
 
-fixed-dimension catalogue/point/descriptions.rs the crystal classes, a family of three dimensions: what they give the descriptions of the operations and the symmetry directions of their settings
+fixed-dimension catalogue/point/descriptions.rs the crystal classes, a family of three dimensions: what they give the descriptions of the operations
     static DESCRIPTIONS: Cache<CrystalClass, Box<[SettingDescriptions<3>]>> = Cache::new();
     impl DescriptionFamily<3> for CrystalClass {
     fn descriptions() -> &'static Cache<Self, Box<[SettingDescriptions<3>]>> {
