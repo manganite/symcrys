@@ -92,14 +92,14 @@ impl<const N: usize> WyckoffPosition<N> {
     }
 
     /// The oriented site-symmetry symbol (ITA 2016 § 2.1.3.12, p. 163): in the plane the rotation
-    /// (a dot for none) first; then per set of symmetry directions of the lattice the elements
-    /// along each orbit of its directions under the site-symmetry group, as a position of a full
-    /// symbol writes them (`m`, `2`, `-4`, `2/m`), a dot if there are none (`2mm.`, `..m`,
-    /// `2/m..`), in the order of the directions for a point group (`m.m2`), as a point-group symbol
-    /// orders them for a group with translations (`m.2m`); `n/m` written `m` where the elements the
-    /// symbol names generate the site-symmetry group and the family's short symbols write it so
-    /// (`m.mm`); a monoclinic one not oriented (`2`, `m`, `2/m`); `-1` for a site-symmetry group of
-    /// the inversion alone; `1` for the general position.
+    /// (a dot for none) first; then per set of symmetry directions the elements along each orbit
+    /// of its directions under the site-symmetry group, as a position of a full symbol writes them
+    /// (`m`, `2`, `-4`, `2/m`), a dot if there are none (`2mm.`, `..m`, `2/m..`), in the order of
+    /// the directions for a point group (`m.m2`), as a point-group symbol orders them for a group
+    /// with translations (`m.2m`); `n/m` written `m` where the elements the symbol names generate
+    /// the site-symmetry group and the family's short symbols write it so (`m.mm`); a monoclinic
+    /// one not oriented (`2`, `m`, `2/m`); `-1` for a site-symmetry group of the inversion alone;
+    /// `1` for the general position.
     #[must_use]
     pub fn site_symmetry_symbol(&self) -> &str {
         &self.site_symmetry_symbol

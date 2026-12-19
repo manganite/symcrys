@@ -4,7 +4,7 @@
 //! choice follows no rule (GUIDE.md §3). Each entry of the data names the setting by its class and
 //! number; where that is not the default setting, a comment gives its short symbol.
 
-use super::{AxialSystem, CrystalClass, CrystalSystem};
+use super::{CoordinateSystem, CrystalClass, CrystalSystem};
 use crate::analysis::CrystalForm;
 use crate::analysis::forms::{BasisChange, FaceOrder, FormConventions, FormFamily, FormFrame};
 use crate::basis::{LatticeCell, RhombohedralCell};
@@ -50,7 +50,7 @@ const FIRST_LIMITING_FACES: &[(CrystalClass, usize, &[&str])] = &[
     (CrystalClass::Bar3M, 3, &["h,k,2k-h"]),
 ];
 
-/// The holohedry of a setting, that of the lattice systems of its class
+/// The holohedry of a setting, that of the lattice systems on whose lattices its class acts
 /// ([`point_group::holohedry`]): for a trigonal class the hexagonal holohedry `6/mmm`, also with
 /// rhombohedral axes; with the unique axis of a monoclinic setting.
 fn holohedry(setting: Setting<CrystalClass>) -> Setting<CrystalClass> {
@@ -71,9 +71,10 @@ impl FormFamily<3> for CrystalClass {
 
     fn form_frame(setting: Setting<Self>) -> FormFrame<Self, 3> {
         let system = setting.key().crystal_system();
-        // Q, the obverse triple hexagonal cell in rhombohedral axes (ITA 2016 Table 1.5.1.1,
+        let coordinate_system = setting.coordinate_system();
+        // Q, the obverse triple hexagonal cell of rhombohedral axes (ITA 2016 Table 1.5.1.1,
         // p. 78): a face h of rhombohedral axes is h·Q of hexagonal ones.
-        let change = (setting.axes() == Some(AxialSystem::Rhombohedral)).then(|| {
+        let change = (coordinate_system == CoordinateSystem::Rhombohedral).then(|| {
             let q = LatticeCell::HR(RhombohedralCell::Rhombohedral)
                 .change_to(LatticeCell::HR(RhombohedralCell::default()))
                 .expect("two cells of the lattice hR");
@@ -87,7 +88,8 @@ impl FormFamily<3> for CrystalClass {
                 CrystalSystem::Trigonal | CrystalSystem::Hexagonal => FaceOrder::Coefficients,
                 _ => FaceOrder::EarliestPivots,
             },
-            bravais_miller: setting.bravais_miller(),
+            // Bravais–Miller indices on hexagonal axes.
+            bravais_miller: coordinate_system == CoordinateSystem::Hexagonal,
             last_axis_first: system != CrystalSystem::Cubic,
         }
     }

@@ -2,14 +2,15 @@
 //! of every dimension are classified.
 
 use super::*;
-use crate::catalogue::{CrystalClass, CrystalSystem};
+use crate::catalogue::CrystalClass;
+use crate::catalogue::point::CoordinateSystem;
 use crate::math::Matrix;
 
 #[test]
 fn the_axis_of_an_element_is_a_symmetry_direction_up_to_sign() {
     let ops = CrystalClass::_6OverMmm.default_setting().operations();
-    let all: Vec<[i64; 3]> = CrystalSystem::Hexagonal
-        .symmetry_directions(false)
+    let all: Vec<[i64; 3]> = CoordinateSystem::Hexagonal
+        .symmetry_directions()
         .iter()
         .flat_map(|set| set.iter().map(|&d| direction(d.0)))
         .collect();

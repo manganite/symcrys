@@ -1,31 +1,29 @@
 //! The symmetry directions are the printed sets: each set is one orbit of directions under the
-//! holohedry of its lattice; those of space and of the plane are the sets ITA 2016 Table 2.1.3.1
-//! (p. 151) prints.
+//! class of the highest order in its coordinate system; those of space and of the plane are the
+//! sets ITA 2016 Table 2.1.3.1 (p. 151) prints.
 
 use super::*;
 use crate::analysis::elements::direction;
-use crate::catalogue::{AxialSystem, CrystalClass};
+use crate::catalogue::CrystalClass;
 use crate::math::Vector;
 
-/// The holohedry of each family of directions, with the number of the setting.
-const HOLOHEDRIES: [(CrystalClass, usize); 6] = [
-    (CrystalClass::_2OverM, 1),
-    (CrystalClass::Mmm, 1),
-    (CrystalClass::_4OverMmm, 1),
-    (CrystalClass::_6OverMmm, 1),
-    (CrystalClass::Bar3M, 3),
-    (CrystalClass::MBar3M, 1),
+/// The class of the highest order in each coordinate system with directions, with the number of
+/// its setting in the coordinate system.
+const HOLOHEDRIES: [(CoordinateSystem, CrystalClass, usize); 6] = [
+    (CoordinateSystem::Monoclinic, CrystalClass::_2OverM, 1),
+    (CoordinateSystem::Orthorhombic, CrystalClass::Mmm, 1),
+    (CoordinateSystem::Tetragonal, CrystalClass::_4OverMmm, 1),
+    (CoordinateSystem::Hexagonal, CrystalClass::_6OverMmm, 1),
+    (CoordinateSystem::Rhombohedral, CrystalClass::Bar3M, 3),
+    (CoordinateSystem::Cubic, CrystalClass::MBar3M, 1),
 ];
 
 #[test]
-fn each_set_of_directions_is_one_orbit_of_the_holohedry() {
-    for (class, number) in HOLOHEDRIES {
+fn each_set_of_directions_is_one_orbit_of_the_class_of_the_highest_order() {
+    for (system, class, number) in HOLOHEDRIES {
         let setting = class.setting(number).unwrap();
-        let rhombohedral = setting.axes() == Some(AxialSystem::Rhombohedral);
-        // -3m in its setting 3 is the holohedry of rhombohedral axes.
-        assert_eq!(rhombohedral, class == CrystalClass::Bar3M, "{class:?}");
-        let sets = class.crystal_system().symmetry_directions(rhombohedral);
-        for set in sets {
+        assert_eq!(setting.coordinate_system(), system, "{class:?} {number}");
+        for set in system.symmetry_directions() {
             let mut orbit: Vec<[i64; 3]> = setting
                 .operations()
                 .iter()
@@ -41,7 +39,7 @@ fn each_set_of_directions_is_one_orbit_of_the_holohedry() {
             orbit.dedup();
             let mut printed: Vec<[i64; 3]> = set.iter().map(|&d| direction(d.0)).collect();
             printed.sort_unstable();
-            assert_eq!(orbit, printed, "{class:?} {set:?}");
+            assert_eq!(orbit, printed, "{system:?} {set:?}");
         }
     }
 }
@@ -72,7 +70,7 @@ fn direction_set<const N: usize>(cell: &str) -> Vec<[i64; N]> {
 }
 
 #[test]
-fn the_symmetry_directions_of_the_plane_lattices_are_those_of_table_2_1_3_1() {
+fn the_symmetry_directions_of_the_coordinate_systems_of_the_plane_are_those_of_table_2_1_3_1() {
     let rows: Vec<Vec<&str>> = PLANE_DIRECTIONS
         .lines()
         .filter(|l| l.starts_with('|'))
@@ -83,10 +81,10 @@ fn the_symmetry_directions_of_the_plane_lattices_are_those_of_table_2_1_3_1() {
     assert_eq!(rows.len(), 6);
     for row in &rows[2..] {
         let system = match row[0] {
-            "Oblique" => PlaneLatticeSystem::Oblique,
-            "Rectangular" => PlaneLatticeSystem::Rectangular,
-            "Square" => PlaneLatticeSystem::Square,
-            "Hexagonal" => PlaneLatticeSystem::Hexagonal,
+            "Oblique" => PlaneCoordinateSystem::Oblique,
+            "Rectangular" => PlaneCoordinateSystem::Rectangular,
+            "Square" => PlaneCoordinateSystem::Square,
+            "Hexagonal" => PlaneCoordinateSystem::Hexagonal,
             other => panic!("no lattice of the plane {other}"),
         };
         assert_eq!(row[1], "Rotation point in plane");
@@ -106,17 +104,17 @@ fn the_symmetry_directions_of_the_plane_lattices_are_those_of_table_2_1_3_1() {
 
 const DIRECTIONS: &str = include_str!("../../../references/itc/vol-a-table-2.1.3.1.md");
 
-/// The sets of directions of a system as the crate gives them.
-fn sets_of(system: CrystalSystem, rhombohedral: bool) -> Vec<Vec<[i64; 3]>> {
+/// The sets of directions of a coordinate system as the crate gives them.
+fn sets_of(system: CoordinateSystem) -> Vec<Vec<[i64; 3]>> {
     system
-        .symmetry_directions(rhombohedral)
+        .symmetry_directions()
         .iter()
         .map(|set| set.iter().map(|d| d.0).collect())
         .collect()
 }
 
 #[test]
-fn the_symmetry_directions_of_the_lattices_are_those_of_table_2_1_3_1() {
+fn the_symmetry_directions_of_the_coordinate_systems_of_space_are_those_of_table_2_1_3_1() {
     let rows: Vec<Vec<&str>> = DIRECTIONS
         .lines()
         .filter(|l| l.starts_with('|'))
@@ -130,7 +128,7 @@ fn the_symmetry_directions_of_the_lattices_are_those_of_table_2_1_3_1() {
             "Triclinic" => {
                 assert_eq!(row[1], "None");
                 assert_eq!(
-                    sets_of(CrystalSystem::Triclinic, false),
+                    sets_of(CoordinateSystem::Triclinic),
                     Vec::<Vec<[i64; 3]>>::new()
                 );
             }
@@ -141,26 +139,23 @@ fn the_symmetry_directions_of_the_lattices_are_those_of_table_2_1_3_1() {
                     row[1], "[010] (unique axis b) / [001] (unique axis c)",
                     "the printed entry"
                 );
-                let sets = sets_of(CrystalSystem::Monoclinic, false);
+                let sets = sets_of(CoordinateSystem::Monoclinic);
                 assert_eq!(sets.len(), 3);
                 assert_eq!(sets[1], [[0, 1, 0]]);
                 assert_eq!(sets[2], [[0, 0, 1]]);
             }
             lattice => {
-                // The systems whose lattice the row prints, and whether the row gives all their
-                // sets or the first ones. The trigonal system in hexagonal axes has the sets of
-                // the row Hexagonal, its lattices hP and hR; the row of hR in hexagonal axes gives
-                // the primary and secondary sets only, its symbols having no tertiary position.
-                let systems: &[(CrystalSystem, bool, bool)] = match lattice {
-                    "Orthorhombic" => &[(CrystalSystem::Orthorhombic, false, true)],
-                    "Tetragonal" => &[(CrystalSystem::Tetragonal, false, true)],
-                    "Hexagonal" => &[
-                        (CrystalSystem::Hexagonal, false, true),
-                        (CrystalSystem::Trigonal, false, true),
-                    ],
-                    "Rhombohedral (hexagonal axes)" => &[(CrystalSystem::Trigonal, false, false)],
-                    "Rhombohedral (rhombohedral axes)" => &[(CrystalSystem::Trigonal, true, true)],
-                    "Cubic" => &[(CrystalSystem::Cubic, false, true)],
+                // The coordinate system of the row, and whether the row gives all its sets or the
+                // first ones: the row of hR on hexagonal axes, which has no tertiary position,
+                // gives the primary and secondary sets of the hexagonal coordinate system, whose
+                // tertiary set is that of the row "Hexagonal".
+                let (system, all) = match lattice {
+                    "Orthorhombic" => (CoordinateSystem::Orthorhombic, true),
+                    "Tetragonal" => (CoordinateSystem::Tetragonal, true),
+                    "Hexagonal" => (CoordinateSystem::Hexagonal, true),
+                    "Rhombohedral (hexagonal axes)" => (CoordinateSystem::Hexagonal, false),
+                    "Rhombohedral (rhombohedral axes)" => (CoordinateSystem::Rhombohedral, true),
+                    "Cubic" => (CoordinateSystem::Cubic, true),
                     other => panic!("no lattice {other}"),
                 };
                 let printed: Vec<Vec<[i64; 3]>> = row[1..]
@@ -168,13 +163,11 @@ fn the_symmetry_directions_of_the_lattices_are_those_of_table_2_1_3_1() {
                     .filter(|cell| !cell.is_empty())
                     .map(|cell| direction_set::<3>(cell))
                     .collect();
-                for &(system, rhombohedral, all) in systems {
-                    let sets = sets_of(system, rhombohedral);
-                    if all {
-                        assert_eq!(sets, printed, "{lattice}: {system:?}");
-                    } else {
-                        assert_eq!(sets[..printed.len()], printed[..], "{lattice}: {system:?}");
-                    }
+                let sets = sets_of(system);
+                if all {
+                    assert_eq!(sets, printed, "{lattice}: {system:?}");
+                } else {
+                    assert_eq!(sets[..printed.len()], printed[..], "{lattice}: {system:?}");
                 }
             }
         }

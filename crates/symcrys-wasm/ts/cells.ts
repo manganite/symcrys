@@ -454,8 +454,8 @@ export const LatticeSystem: {
   compare(a: LatticeSystem, b: LatticeSystem): -1 | 0 | 1;
   /**
    * The holohedry, the point symmetry of the lattices of the system (ITA 2016 § 1.3.4.4.2 and
-   * Table 1.3.4.1, p. 39): of the classes that belong to the system, the one of the highest
-   * order.
+   * Table 1.3.4.1, p. 39): of the classes that act on the lattices of the system, the one of the
+   * highest order.
    *
    * @throws TypeError where `x` is no `LatticeSystem`.
    * @example
@@ -533,8 +533,8 @@ export const PlaneLatticeSystem: {
   compare(a: PlaneLatticeSystem, b: PlaneLatticeSystem): -1 | 0 | 1;
   /**
    * The holohedry, the point symmetry of the lattices of the system (ITA 2016 § 1.3.4.4.2,
-   * p. 39; Table 3.1.1.1, p. 699): of the plane point groups that belong to the system, the one
-   * of the highest order.
+   * p. 39; Table 3.1.1.1, p. 699): of the plane point groups that act on the lattices of the
+   * system, the one of the highest order.
    *
    * @throws TypeError where `x` is no `PlaneLatticeSystem`.
    * @example

@@ -492,8 +492,9 @@ export class CrystalClass {
   }
 
   /**
-   * The lattice systems the class belongs to (ITA 2016 § 1.3.4.4.2): a trigonal class to the
-   * hexagonal and the rhombohedral one.
+   * The lattice systems on whose lattices the class acts (ITA 2016 § 1.3.4.4.2): the hexagonal
+   * and the rhombohedral one for a trigonal class, whatever the axes of a setting, which choose
+   * its conventional coordinate system (`Setting.axes`).
    *
    * @example
    * ```ts
@@ -1056,7 +1057,7 @@ export class MagneticPointGroup {
   }
 
   /**
-   * The lattice systems the group belongs to, those of the crystal class.
+   * The lattice systems on whose lattices the group acts, those of the crystal class.
    *
    * @example
    * ```ts
@@ -1609,8 +1610,8 @@ export class PlanePointGroup {
   }
 
   /**
-   * The lattice systems the group belongs to (ITA 2016 § 1.3.4.4.2): the one of its crystal
-   * system.
+   * The lattice systems on whose lattices the group acts (ITA 2016 § 1.3.4.4.2): the one of its
+   * crystal system.
    *
    * @example
    * ```ts
@@ -2262,8 +2263,8 @@ export class PlaneGroup {
   }
 
   /**
-   * The Bravais lattice: of the Bravais lattices of the lattice system of its point group, the
-   * centred one where the group has a centring translation (`Oc` for `cm` and `c2mm`), the
+   * The Bravais lattice: of the Bravais lattices of the one lattice system of its crystal system,
+   * the centred one where the group has a centring translation (`Oc` for `cm` and `c2mm`), the
    * primitive one otherwise.
    *
    * @example

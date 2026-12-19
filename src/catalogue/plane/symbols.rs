@@ -68,8 +68,7 @@ impl SymbolFamily for PlaneGroup {
             key.default_setting().operations(),
             key.default_setting().point_group_map(),
             key.default_setting()
-                .point_group()
-                .lattice_system()
+                .coordinate_system()
                 .symmetry_directions(),
             key.crystal_system().symbol_conventions(),
             AffineStyle {

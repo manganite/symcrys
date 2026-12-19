@@ -6,7 +6,8 @@ use crate::analysis::elements::fixed::tests::space_groups;
 use crate::analysis::elements::fixed::{FixedSet, directions, flat};
 use crate::basis::Coordinates;
 use crate::catalogue::affine_group::sealed::Affine;
-use crate::catalogue::{CatalogueKey, CrystalSystem, LineGroup, PlaneGroup};
+use crate::catalogue::point::CoordinateSystem;
+use crate::catalogue::{CatalogueKey, LineGroup, PlaneGroup};
 use crate::group::translations::TranslationLattice;
 use crate::group::{AffineLaw, Group};
 use crate::math::exact::{self, BigFraction};
@@ -131,12 +132,13 @@ pub(crate) fn printed_special_positions() -> Vec<Vec<(String, String, Vec<String
     groups
 }
 
-/// The crystal systems of the four space groups of the transcription, in its order.
-pub(crate) const SYSTEMS: [CrystalSystem; 4] = [
-    CrystalSystem::Orthorhombic,
-    CrystalSystem::Tetragonal,
-    CrystalSystem::Hexagonal,
-    CrystalSystem::Cubic,
+/// The conventional coordinate systems of the four space groups of the transcription, in its
+/// order.
+pub(crate) const SYSTEMS: [CoordinateSystem; 4] = [
+    CoordinateSystem::Orthorhombic,
+    CoordinateSystem::Tetragonal,
+    CoordinateSystem::Hexagonal,
+    CoordinateSystem::Cubic,
 ];
 
 #[test]
@@ -151,7 +153,7 @@ fn the_special_positions_of_four_space_groups_are_those_printed() {
         let conventions = Conventions {
             symbol: Symbol::Oriented {
                 rotation_point: false,
-                directions: system.symmetry_directions(false),
+                directions: system.symmetry_directions(),
                 set_order: SetOrder::Kind,
             },
             letters: Letters::Rule,
@@ -304,7 +306,7 @@ fn an_entry_n_over_m_is_shortened_as_the_short_symbol_of_the_site_group_writes_i
     // written m; 6e 4m.m, without an entry n/m.
     let symbol = Symbol::Oriented {
         rotation_point: false,
-        directions: CrystalSystem::Cubic.symmetry_directions(false),
+        directions: CoordinateSystem::Cubic.symmetry_directions(),
         set_order: SetOrder::Kind,
     };
     let cubic = signed_permutations(|_| true);

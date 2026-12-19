@@ -4,17 +4,13 @@
 use super::MagneticPointGroup;
 use crate::analysis::descriptions::{DescriptionFamily, SettingDescriptions};
 use crate::basis::Uvw;
-use crate::catalogue::{AxialSystem, Cache, Setting};
+use crate::catalogue::{Cache, Setting};
 
 static DESCRIPTIONS: Cache<MagneticPointGroup, Box<[SettingDescriptions<3>]>> = Cache::new();
 
 impl DescriptionFamily<3> for MagneticPointGroup {
     fn symmetry_directions_of(setting: Setting<Self>) -> &'static [&'static [Uvw<3>]] {
-        let rhombohedral = setting.axes() == Some(AxialSystem::Rhombohedral);
-        setting
-            .key()
-            .crystal_system()
-            .symmetry_directions(rhombohedral)
+        setting.coordinate_system().symmetry_directions()
     }
 
     fn descriptions() -> &'static Cache<Self, Box<[SettingDescriptions<3>]>> {

@@ -66,10 +66,10 @@ pub struct OperationDescription<const N: usize> {
     pub kind: OperationKind,
     /// The n of n or n̄: 1 for the identity and the inversion, 2 for a reflection (m = 2̄).
     pub n: u8,
-    /// The axis of a rotation or rotoinversion, the normal of a reflection: the lattice symmetry
-    /// direction along it (ITA 2016 Table 2.1.3.1, p. 151; for a monoclinic setting a, b or c, as
-    /// [`Setting::symbol_positions`] gives them), reversed where none of
-    /// its components is positive, which gives the subscript of every printed Seitz symbol (Tables
+    /// The axis of a rotation or rotoinversion, the normal of a reflection: the symmetry direction
+    /// along it (ITA 2016 Table 2.1.3.1, p. 151; for a monoclinic setting a, b or c, as
+    /// [`Setting::symbol_positions`] gives them), reversed where none of its components is
+    /// positive, which gives the subscript of every printed Seitz symbol (Tables
     /// 1.4.2.1–1.4.2.3, p. 52); none for the identity and the inversion. An operation described
     /// without a setting ([`AffineOp::describe`](crate::AffineOp::describe)) has no symmetry
     /// directions: its axis is the shortest integer vector along it with its first non-zero
@@ -145,7 +145,7 @@ pub(crate) fn describe_point<const N: usize>(
     })
 }
 
-/// The elements along one lattice symmetry direction. In every dimension: the direction and
+/// The elements along one symmetry direction. In every dimension: the direction and
 /// whether a mirror is normal to it. In space besides the rotation and the rotoinversion about it
 /// ([`rotation`](DirectionElements::rotation), [`rotoinversion`](DirectionElements::rotoinversion)),
 /// as an axis of rotation is a direction only in space: in the plane a rotation has a point, and
@@ -445,6 +445,26 @@ impl<K: PointGroupKey> Setting<K> {
     /// let positions = PlanePointGroup::_3M.default_setting().symbol_positions();
     /// assert_eq!(positions[0].symbol, Some("m"));
     /// assert!(positions[0].directions[0].has_mirror());
+    /// ```
+    ///
+    /// The positions are those of the conventional coordinate system of the setting
+    /// (`docs/conventions.md`, "Classifications"): the twofold axes of `321` lie along the second
+    /// set of hexagonal axes, those of `312` along the third.
+    ///
+    /// ```
+    /// use symcrys::crystal_classes::CrystalClass;
+    /// use symcrys::Uvw;
+    ///
+    /// let entries = |number| -> Vec<_> {
+    ///     let setting = CrystalClass::_32.setting(number).unwrap();
+    ///     setting.symbol_positions().iter().map(|p| p.symbol).collect()
+    /// };
+    /// assert_eq!(entries(1), [Some("3"), Some("2"), Some("1")]); // 321
+    /// assert_eq!(entries(2), [Some("3"), Some("1"), Some("2")]); // 312
+    /// let positions = CrystalClass::_32.setting(2)?.symbol_positions();
+    /// assert_eq!(positions[2].directions[0].direction(), Uvw([1, -1, 0]));
+    /// assert_eq!(positions[2].directions[0].rotation(), Some(2));
+    /// # Ok::<(), symcrys::Error>(())
     /// ```
     #[must_use]
     pub fn symbol_positions<const N: usize>(self) -> &'static [SymbolPosition<N>]

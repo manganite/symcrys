@@ -4,27 +4,31 @@
 
 use crate::basis::{LatticeCell, RhombohedralCell};
 use crate::cartesian::{Basis, CartesianFamily, CartesianSetting, changed, hexagonal, orthonormal};
-use crate::catalogue::{AxialSystem, Cache, CrystalClass, CrystalSystem, Setting};
+use crate::catalogue::point::CoordinateSystem;
+use crate::catalogue::{Cache, CrystalClass, Setting};
 use crate::op::NonMagnetic;
 
 static SETTINGS: Cache<CrystalClass, Box<[CartesianSetting<3, NonMagnetic>]>> = Cache::new();
 
 impl CartesianFamily<3, NonMagnetic> for CrystalClass {
-    /// The orthonormal basis, but the hexagonal one for the hexagonal crystal family and, with
-    /// rhombohedral axes, the obverse rhombohedral basis of that hexagonal cell (ITA 2016
-    /// Table 1.5.1.1, p. 78).
+    /// By the conventional coordinate system of the setting: the hexagonal basis for hexagonal
+    /// axes, the obverse rhombohedral basis of that hexagonal cell for rhombohedral axes (ITA 2016
+    /// Table 1.5.1.1, p. 78), the orthonormal basis otherwise.
     fn exact_basis_of(setting: Setting<Self>) -> Basis<3> {
-        let system = setting.key().crystal_system();
-        if !matches!(system, CrystalSystem::Trigonal | CrystalSystem::Hexagonal) {
-            return orthonormal();
+        match setting.coordinate_system() {
+            CoordinateSystem::Hexagonal => hexagonal(),
+            CoordinateSystem::Rhombohedral => {
+                let rhombohedral = LatticeCell::HR(RhombohedralCell::default())
+                    .change_to(LatticeCell::HR(RhombohedralCell::Rhombohedral))
+                    .expect("two cells of the lattice hR");
+                changed(&hexagonal(), rhombohedral.linear_part())
+            }
+            CoordinateSystem::Triclinic
+            | CoordinateSystem::Monoclinic
+            | CoordinateSystem::Orthorhombic
+            | CoordinateSystem::Tetragonal
+            | CoordinateSystem::Cubic => orthonormal(),
         }
-        if setting.axes() != Some(AxialSystem::Rhombohedral) {
-            return hexagonal();
-        }
-        let rhombohedral = LatticeCell::HR(RhombohedralCell::default())
-            .change_to(LatticeCell::HR(RhombohedralCell::Rhombohedral))
-            .expect("two cells of the lattice hR");
-        changed(&hexagonal(), rhombohedral.linear_part())
     }
 
     fn cartesian_settings() -> &'static Cache<Self, Box<[CartesianSetting<3, NonMagnetic>]>> {

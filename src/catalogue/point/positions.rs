@@ -3,7 +3,7 @@
 //! the data names the setting by its class and number; where that is not the default setting, a
 //! comment gives its short symbol.
 
-use super::{AxialSystem, CrystalClass, CrystalSystem};
+use super::{CrystalClass, CrystalSystem};
 use crate::analysis::wyckoff::{
     Family, Frame, PointConventions, SetOrder, Symbol, WyckoffPosition,
 };
@@ -57,8 +57,7 @@ impl Family<3> for CrystalClass {
             } else {
                 Symbol::Oriented {
                     rotation_point: false,
-                    directions: system
-                        .symmetry_directions(setting.axes() == Some(AxialSystem::Rhombohedral)),
+                    directions: setting.coordinate_system().symmetry_directions(),
                     set_order: SetOrder::Directions,
                 }
             },

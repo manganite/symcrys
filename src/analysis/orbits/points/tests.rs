@@ -486,7 +486,7 @@ fn made() -> SpaceGroupSettings {
             let of = Of::from_affine(affine, || Conventions {
                 symbol: Symbol::Oriented {
                     rotation_point: false,
-                    directions: system.symmetry_directions(false),
+                    directions: system.symmetry_directions(),
                     set_order: SetOrder::Kind,
                 },
                 letters: Letters::Rule,

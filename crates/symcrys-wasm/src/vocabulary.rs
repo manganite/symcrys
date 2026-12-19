@@ -234,7 +234,8 @@ pub fn plane_crystal_system_crystal_family(
     )
 }
 
-/// `CrystalSystem.latticeSystems(x)`: the lattice systems of the classes of the system.
+/// `CrystalSystem.latticeSystems(x)`: the lattice systems on whose lattices the classes of the
+/// system act.
 ///
 /// # Errors
 ///
@@ -266,8 +267,8 @@ pub fn lattice_system_holohedry(
     Ok(key_result(holohedry, OPERATION)?)
 }
 
-/// `PlaneCrystalSystem.latticeSystems(x)`: the lattice systems of the groups of the system of
-/// the plane.
+/// `PlaneCrystalSystem.latticeSystems(x)`: the lattice systems on whose lattices the groups of the
+/// system of the plane act.
 ///
 /// # Errors
 ///

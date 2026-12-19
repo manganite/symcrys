@@ -1,14 +1,22 @@
-//! The lattice symmetry directions of the crystal systems of space, with their axes, of the
-//! lattice systems of the plane, and of the rectangular frieze groups, data of their families: the
-//! directions an oriented Hermann–Mauguin or site-symmetry symbol reads along.
+//! The symmetry directions of the conventional coordinate systems of space, of the plane and of the
+//! line, data of their families: the directions an oriented Hermann–Mauguin or site-symmetry
+//! symbol reads along, for point groups and groups with translations alike. Each kind of
+//! coordinate system has them by one method of one shape, `symmetry_directions`.
 
-use super::{CrystalSystem, PlaneLatticeSystem};
+use super::line::LineCoordinateSystem;
+use super::plane::PlaneCoordinateSystem;
+use super::point::CoordinateSystem;
 use crate::basis::Uvw;
 
-// Convention data (GUIDE.md §3): the lattice symmetry directions of ITA 2016 Table 2.1.3.1
-// (p. 151), grouped by position of the full symbol, in the printed order; which representative of a
-// set and which order cannot be derived. The monoclinic full symbol reads along a, b, c (ITA 2016
-// § 2.1.3.15, p. 171), the positions of the orthorhombic one.
+// Convention data (GUIDE.md §3): the symmetry directions of ITA 2016 Table 2.1.3.1 (p. 151),
+// grouped by position of the full symbol, in the printed order; which representative of a set and
+// which order cannot be derived. The directions refer to the conventional coordinate system
+// (D. Schwarzenbach, _Kristallographie_ (2001), p. 63 and Tab. 2.10, p. 64). Two rows of the
+// table are read by their coordinate system (`docs/conventions.md`, "Symbols"): the monoclinic
+// row prints the unique axis alone, and the monoclinic full symbol reads along a, b, c (ITA 2016
+// § 2.1.3.15, p. 171; Schwarzenbach Tab. 2.10), the positions of the orthorhombic one; the row
+// "Rhombohedral (hexagonal axes)" prints no tertiary set, and the hexagonal coordinate system has
+// the tertiary set of the row "Hexagonal", which `312` and `321` need.
 
 const ORTHORHOMBIC: [&[Uvw<3>]; 3] = [&[Uvw([1, 0, 0])], &[Uvw([0, 1, 0])], &[Uvw([0, 0, 1])]];
 const TETRAGONAL: [&[Uvw<3>]; 3] = [
@@ -43,29 +51,31 @@ const CUBIC: [&[Uvw<3>]; 3] = [
     ],
 ];
 
-impl CrystalSystem {
-    /// The lattice symmetry directions of a setting of a class of the system, with rhombohedral
-    /// axes where `rhombohedral`, by position of its full symbol: each position a set of
-    /// equivalent directions, the printed representative first; none for the triclinic system.
-    pub(crate) fn symmetry_directions(self, rhombohedral: bool) -> &'static [&'static [Uvw<3>]] {
+impl CoordinateSystem {
+    /// The symmetry directions of ITA 2016 Table 2.1.3.1 (p. 151) of the coordinate system, by
+    /// position of the full Hermann–Mauguin symbol (primary, secondary, tertiary), each position a
+    /// set of equivalent directions \[uvw\] in printed order and with printed signs, the printed
+    /// representative first: for the monoclinic coordinate system a, b and c; none for the
+    /// triclinic one.
+    pub(crate) fn symmetry_directions(self) -> &'static [&'static [Uvw<3>]] {
         match self {
             Self::Triclinic => &[],
             Self::Monoclinic | Self::Orthorhombic => &ORTHORHOMBIC,
             Self::Tetragonal => &TETRAGONAL,
-            Self::Trigonal if rhombohedral => &RHOMBOHEDRAL,
-            Self::Trigonal | Self::Hexagonal => &HEXAGONAL,
+            Self::Hexagonal => &HEXAGONAL,
+            Self::Rhombohedral => &RHOMBOHEDRAL,
             Self::Cubic => &CUBIC,
         }
     }
 }
 
-// Convention data (GUIDE.md §3): the symmetry directions of the plane lattices after the rotation
-// point, ITA 2016 Table 2.1.3.1 (p. 151, "Two dimensions"), grouped by position of the full symbol,
-// in the printed order and with the printed signs. Those of the rectangular lattices, [10] and
-// [01], are also the symmetry directions of the frieze groups of the rectangular crystal system
-// after the rotation point, those of their conventional basis (ab), ITC Vol. E (2010) Table
-// 1.2.4.1(b) (p. 8), which gives the frieze groups of the oblique crystal system the rotation
-// point alone.
+// Convention data (GUIDE.md §3): the symmetry directions of the coordinate systems of the plane
+// after the rotation point, ITA 2016 Table 2.1.3.1 (p. 151, "Two dimensions"), grouped by position
+// of the full symbol, in the printed order and with the printed signs. Those of the oblique and
+// the rectangular coordinate system, none and [10] and [01], are also those of the frieze groups
+// of the oblique and the rectangular crystal system after the rotation point, ITC Vol. E (2010)
+// Table 1.2.4.1(b) (p. 8); [10] and [01], the directions of the conventional basis (ab), are the
+// positions of the symbol of every frieze group.
 
 pub(super) const RECTANGULAR: [&[Uvw<2>]; 2] = [&[Uvw([1, 0])], &[Uvw([0, 1])]];
 const SQUARE: [&[Uvw<2>]; 2] = [&[Uvw([1, 0]), Uvw([0, 1])], &[Uvw([1, -1]), Uvw([1, 1])]];
@@ -74,12 +84,11 @@ const HEXAGONAL_PLANE: [&[Uvw<2>]; 2] = [
     &[Uvw([1, -1]), Uvw([1, 2]), Uvw([-2, -1])],
 ];
 
-impl PlaneLatticeSystem {
-    /// The lattice symmetry directions of ITA 2016 Table 2.1.3.1 (p. 151, "Two dimensions") for
-    /// the lattices of the system, by position of the full Hermann–Mauguin symbol after the
-    /// rotation point (secondary, tertiary), each position a set of equivalent directions \[uv\]
-    /// in printed order and with printed signs, the printed representative first; none for the
-    /// oblique system.
+impl PlaneCoordinateSystem {
+    /// The symmetry directions of ITA 2016 Table 2.1.3.1 (p. 151, "Two dimensions") of the
+    /// coordinate system, by position of the full Hermann–Mauguin symbol after the rotation point
+    /// (secondary, tertiary), each position a set of equivalent directions \[uv\] in printed
+    /// order and with printed signs, the printed representative first; none for the oblique one.
     pub(crate) fn symmetry_directions(self) -> &'static [&'static [Uvw<2>]] {
         match self {
             Self::Oblique => &[],
@@ -87,6 +96,21 @@ impl PlaneLatticeSystem {
             Self::Square => &SQUARE,
             Self::Hexagonal => &HEXAGONAL_PLANE,
         }
+    }
+}
+
+// Convention data (GUIDE.md §3): the one symmetry direction of a line, [1], the one position of a
+// Hermann–Mauguin symbol of one dimension, which has no rotation point; a rule of the crate, as
+// print names no symmetry direction on a line.
+const LINE: [&[Uvw<1>]; 1] = [&[Uvw([1])]];
+
+impl LineCoordinateSystem {
+    /// The symmetry direction of the line, by position of the symbol: \[1\], the one position.
+    // The one kind needs no `self`; the method has it for the one shape of the methods of the
+    // other kinds, by which every family reads `setting.coordinate_system().symmetry_directions()`.
+    #[allow(clippy::unused_self)]
+    pub(crate) fn symmetry_directions(self) -> &'static [&'static [Uvw<1>]] {
+        &LINE
     }
 }
 

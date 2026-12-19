@@ -11,10 +11,11 @@ mod tensors;
 
 use super::magnetic::unitary_subgroup;
 use super::point::AxesChoice;
+use super::point::CoordinateSystem;
 use super::point_group::{self, PointGroupKey, PointSetting};
 use super::{
-    AxialSystem, Cache, CatalogueKey, CrystalClass, CrystalSystem, LatticeSystem, Setting,
-    SettingQuery, sealed, select,
+    AxialSystem, Cache, CatalogueKey, CoordinateSystems, CrystalClass, CrystalSystem,
+    LatticeSystem, Setting, SettingQuery, sealed, select,
 };
 use super::{FamilyGroupMap, MagneticGroupKey};
 use crate::analysis::Identified;
@@ -499,7 +500,7 @@ impl MagneticPointGroup {
         self.crystal_class().crystal_system()
     }
 
-    /// The lattice systems: those of the crystal class
+    /// The lattice systems on whose lattices the group acts: those of the crystal class
     /// ([`CrystalClass::lattice_systems`]).
     #[must_use]
     pub fn lattice_systems(self) -> &'static [LatticeSystem] {
@@ -555,6 +556,15 @@ impl Setting<MagneticPointGroup> {
     }
 }
 
+impl CoordinateSystems for MagneticPointGroup {
+    type CoordinateSystem = CoordinateSystem;
+
+    /// That of the setting of its class ([`family_group_map`](Setting::family_group_map)).
+    fn coordinate_system_of(setting: Setting<Self>) -> CoordinateSystem {
+        setting.family_group_map().setting().coordinate_system()
+    }
+}
+
 impl GroupEntry {
     fn new(key: MagneticPointGroup) -> Self {
         let groups: Box<[SettingEntry]> = match key {
@@ -602,20 +612,20 @@ impl SettingEntry {
 fn black_white_settings(group: BlackWhitePointGroup) -> Vec<(Setting<CrystalClass>, Box<[bool]>)> {
     let assignment = data::assignment(group);
     let class = assignment.class;
-    let system = class.crystal_system();
-    if system == CrystalSystem::Monoclinic {
-        // Unique axis b, c and a: the settings of the class, whose generators correspond.
-        return class
-            .settings()
-            .iter()
-            .map(|&setting| (setting, assignment.reversed.into()))
-            .collect();
-    }
     let default = class
         .setting(assignment.setting)
         .expect("the default of a black-and-white group is a setting of its class");
-    let turns: Vec<Matrix<Rational, 3>> = match system {
-        CrystalSystem::Orthorhombic => OrthorhombicSetting::ALL[1..]
+    // The further bases by the conventional coordinate system of the default.
+    let turns: Vec<Matrix<Rational, 3>> = match default.coordinate_system() {
+        CoordinateSystem::Monoclinic => {
+            // Unique axis b, c and a: the settings of the class, whose generators correspond.
+            return class
+                .settings()
+                .iter()
+                .map(|&setting| (setting, assignment.reversed.into()))
+                .collect();
+        }
+        CoordinateSystem::Orthorhombic => OrthorhombicSetting::ALL[1..]
             .iter()
             .map(|s| {
                 s.basis()
@@ -624,15 +634,16 @@ fn black_white_settings(group: BlackWhitePointGroup) -> Vec<(Setting<CrystalClas
             })
             .collect(),
         // The cell C₁ of tP, a′ = a − b, b′ = a + b: the basis turned by 45° about c.
-        CrystalSystem::Tetragonal => vec![LatticeCell::TP(PrimitiveTetragonalCell::C1).basis()],
+        CoordinateSystem::Tetragonal => vec![LatticeCell::TP(PrimitiveTetragonalCell::C1).basis()],
         // The cell H₁ of hP, a′ = a − b, b′ = a + 2b: the basis turned by 30° about c.
-        CrystalSystem::Trigonal | CrystalSystem::Hexagonal => {
-            vec![LatticeCell::HP(HexagonalCell::H1).basis()]
+        CoordinateSystem::Hexagonal => vec![LatticeCell::HP(HexagonalCell::H1).basis()],
+        CoordinateSystem::Triclinic | CoordinateSystem::Cubic => Vec::new(),
+        CoordinateSystem::Rhombohedral => {
+            unreachable!("the default of a black-and-white group has hexagonal axes")
         }
-        CrystalSystem::Triclinic | CrystalSystem::Monoclinic | CrystalSystem::Cubic => Vec::new(),
     };
-    // A trigonal group in rhombohedral axes as well.
-    let rhombohedral = (system == CrystalSystem::Trigonal)
+    // A group of the trigonal crystal system on rhombohedral axes as well.
+    let rhombohedral = (class.crystal_system() == CrystalSystem::Trigonal)
         .then(|| LatticeCell::HR(RhombohedralCell::Rhombohedral).basis());
     let bases: Vec<_> = turns.into_iter().chain(rhombohedral).collect();
     point_group::settings_in_bases(

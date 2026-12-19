@@ -23,7 +23,7 @@ mod symbols;
 
 use super::affine_group::{self, AffineGroupKey, AffineSetting};
 use super::point_group::{self, PointGroupKey, PointSetting, Properties, Requirement};
-use super::{Cache, CatalogueKey, Setting, SettingQuery, sealed, select};
+use super::{Cache, CatalogueKey, CoordinateSystems, Setting, SettingQuery, sealed, select};
 use crate::analysis::wyckoff::{Conventions, Letters, SetOrder, Symbol};
 use crate::analysis::{AsymmetricUnit, Inequality};
 use crate::basis::PlaneBravaisLattice;
@@ -117,7 +117,7 @@ impl affine_group::sealed::Affine for PlaneGroup {
         Conventions {
             symbol: Symbol::Oriented {
                 rotation_point: true,
-                directions: setting.point_group().lattice_system().symmetry_directions(),
+                directions: setting.coordinate_system().symmetry_directions(),
                 set_order: SetOrder::Kind,
             },
             first: positions::FIRST_POINTS
@@ -231,6 +231,19 @@ impl sealed::Operations for PlanePointGroup {
 
 impl PointGroupKey for PlanePointGroup {}
 
+impl CoordinateSystems for PlanePointGroup {
+    type CoordinateSystem = PlaneCoordinateSystem;
+
+    /// That of the crystal family of the group.
+    fn coordinate_system_of(setting: Setting<Self>) -> PlaneCoordinateSystem {
+        setting
+            .key()
+            .crystal_system()
+            .crystal_family()
+            .coordinate_system()
+    }
+}
+
 impl point_group::Holohedries for PlanePointGroup {
     type System = PlaneLatticeSystem;
 
@@ -270,10 +283,10 @@ impl PlaneCrystalSystem {
         }
     }
 
-    /// The lattice systems the groups of the system belong to (ITA 2016 § 1.3.4.4.2, p. 39): that
-    /// of the Bravais lattices of the crystal system in ITA 2016 Table 2.1.1.1 (p. 143), the
-    /// lattice system of the name of the crystal system. Convention data: lattice systems classify
-    /// lattices, not point groups.
+    /// The lattice systems on whose lattices the groups of the system act (ITA 2016 § 1.3.4.4.2,
+    /// p. 39): that of the Bravais lattices of the crystal system in ITA 2016 Table 2.1.1.1
+    /// (p. 143), the lattice system of the name of the crystal system. Convention data: the
+    /// classification of that table.
     #[must_use]
     pub const fn lattice_systems(self) -> &'static [PlaneLatticeSystem] {
         match self {
@@ -281,6 +294,36 @@ impl PlaneCrystalSystem {
             Self::Rectangular => &[PlaneLatticeSystem::Rectangular],
             Self::Square => &[PlaneLatticeSystem::Square],
             Self::Hexagonal => &[PlaneLatticeSystem::Hexagonal],
+        }
+    }
+}
+
+/// A kind of conventional coordinate system of the plane (ITA 2016 Table 2.1.1.1, p. 143, block
+/// "Two dimensions", and § 2.1.1.2, p. 144): one for each crystal family. It fixes the restrictions
+/// on the parameters of the conventional cell, the symmetry directions along which the symbols
+/// read after the rotation point, the Cartesian basis and the Bravais–Miller indices of the
+/// hexagonal one. The counterpart of [`CoordinateSystem`](super::point::CoordinateSystem) in
+/// space.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum PlaneCoordinateSystem {
+    /// Of the oblique crystal family.
+    Oblique,
+    /// Of the rectangular crystal family, γ = 90°.
+    Rectangular,
+    /// Of the square crystal family, a = b, γ = 90°.
+    Square,
+    /// Of the hexagonal crystal family, a = b, γ = 120°.
+    Hexagonal,
+}
+
+impl PlaneCrystalFamily {
+    /// The kind of conventional coordinate system of the crystal family, its counterpart.
+    pub(crate) const fn coordinate_system(self) -> PlaneCoordinateSystem {
+        match self {
+            Self::Oblique => PlaneCoordinateSystem::Oblique,
+            Self::Rectangular => PlaneCoordinateSystem::Rectangular,
+            Self::Square => PlaneCoordinateSystem::Square,
+            Self::Hexagonal => PlaneCoordinateSystem::Hexagonal,
         }
     }
 }
@@ -351,9 +394,9 @@ impl PlaneLatticeSystem {
     }
 
     /// The holohedry, the point symmetry of the lattices of the system (ITA 2016 § 1.3.4.4.2,
-    /// p. 39; Table 3.1.1.1 (a), p. 699): of the plane point groups that belong to the system
-    /// ([`PlanePointGroup::lattice_systems`]), the one of the highest order: `2`, `2mm`, `4mm`,
-    /// `6mm`, the groups in full boxes of ITA 2016 Table 2.1.1.1 (p. 143).
+    /// p. 39; Table 3.1.1.1 (a), p. 699): of the plane point groups that act on the lattices of the
+    /// system ([`PlanePointGroup::lattice_systems`]), the one of the highest order: `2`, `2mm`,
+    /// `4mm`, `6mm`, the groups in full boxes of ITA 2016 Table 2.1.1.1 (p. 143).
     ///
     /// ```
     /// use symcrys::plane_point_groups::PlanePointGroup;
@@ -472,20 +515,22 @@ impl PlaneGroup {
         self.default_setting().point_group().key().crystal_system()
     }
 
-    /// The Bravais lattice: of the Bravais lattices of the lattice system of its point group
-    /// ([`PlaneLatticeSystem::bravais_lattices`]), the centred one where the group has a centring
-    /// translation (`oc` for `cm` and `c2mm`), the primitive one otherwise.
+    /// The Bravais lattice: of the Bravais lattices of the one lattice system of its crystal system
+    /// ([`PlaneCrystalSystem::lattice_systems`], [`PlaneLatticeSystem::bravais_lattices`]), the
+    /// centred one where the group has a centring translation (`oc` for `cm` and `c2mm`), the
+    /// primitive one otherwise.
     ///
     /// # Panics
     ///
-    /// Where the lattice system has no Bravais lattice of that centring, a fault of the crate's
-    /// data: only the rectangular lattice system has a centred one.
+    /// Where the crystal system has not one lattice system, or that has no Bravais lattice of the
+    /// centring, a fault of the crate's data: each crystal system of the plane has the lattice
+    /// system of its name, and only the rectangular one has a centred Bravais lattice.
     pub fn bravais_lattice(self) -> PlaneBravaisLattice {
         let centred = !self.centring_translations().is_empty();
-        *self
-            .default_setting()
-            .point_group()
-            .lattice_system()
+        let [lattice_system] = self.crystal_system().lattice_systems() else {
+            unreachable!("a crystal system of the plane has one lattice system")
+        };
+        *lattice_system
             .bravais_lattices()
             .iter()
             .find(|b| b.is_centred() == centred)
@@ -591,7 +636,7 @@ impl PlanePointGroup {
         self.entry().properties.system
     }
 
-    /// The lattice systems the group belongs to, those of its crystal system
+    /// The lattice systems on whose lattices the group acts, those of its crystal system
     /// ([`PlaneCrystalSystem::lattice_systems`]): one for every group of the plane.
     #[must_use]
     pub fn lattice_systems(self) -> &'static [PlaneLatticeSystem] {
@@ -640,20 +685,6 @@ impl Setting<PlanePointGroup> {
     /// The operations of the setting as a group, for the analyses.
     pub(crate) fn group(self) -> &'static Group<PointLaw<2, NonMagnetic>> {
         &self.entry().group
-    }
-
-    /// The lattice system of the setting, whose lattice symmetry directions its symbols read
-    /// along and whose metric its basis has: the one lattice system of its group.
-    ///
-    /// # Panics
-    ///
-    /// Where the group belongs to no lattice system or to more than one, a fault of the crate's
-    /// data.
-    pub(crate) fn lattice_system(self) -> PlaneLatticeSystem {
-        match self.key.lattice_systems() {
-            [system] => *system,
-            _ => unreachable!("a plane point group belongs to one lattice system"),
-        }
     }
 }
 

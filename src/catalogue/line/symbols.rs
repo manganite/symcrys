@@ -5,7 +5,7 @@ use std::fmt;
 use std::str::FromStr;
 use std::sync::OnceLock;
 
-use super::{LineGroup, LinePointGroup, symmetry_directions};
+use super::{LineGroup, LinePointGroup};
 use crate::catalogue::Cache;
 use crate::error::{Error, Result};
 use crate::notation::reading::{Index, ReadingFamily, read_group};
@@ -56,7 +56,9 @@ impl SymbolFamily for LineGroup {
         affine_symbols(
             key.default_setting().operations(),
             key.default_setting().point_group_map(),
-            symmetry_directions(),
+            key.default_setting()
+                .coordinate_system()
+                .symmetry_directions(),
             CONVENTIONS,
             AffineStyle {
                 letter: 'p',

@@ -30,32 +30,34 @@ impl<K: PointGroupKey> Setting<K> {
     /// The restrictions on the parameters of the conventional cell of the setting (ITA 2016 Table
     /// 2.1.1.1, p. 143): which edges and angles are equal, which angles are fixed, which
     /// parameters are left to be determined and which angle is conventionally taken non-acute.
-    /// They are those of the crystal system of the group in its setting (its unique axis, for the
-    /// trigonal classes its axes): a = b = c and α = β = γ in rhombohedral axes, a = b, α = β = 90°
-    /// and γ = 120° in hexagonal axes. A magnetic point group has the restrictions of its family
-    /// group.
-    ///
-    /// They are computed from the metric tensors that the operations keep, the same as those of
-    /// the holohedry of the setting.
+    /// They are those of the conventional coordinate system of the setting, with the unique axis
+    /// of a monoclinic setting (`docs/conventions.md`, "Classifications"); a magnetic point group
+    /// has those of its family group. They are computed from the metric tensors that the
+    /// operations keep.
     ///
     /// ```
     /// use symcrys::crystal_classes::CrystalClass;
-    /// use symcrys::lattices::{AxialSystem, CellAngle, CellParameter};
+    /// use symcrys::lattices::{CellAngle, CellParameter};
     /// use symcrys::plane_point_groups::PlanePointGroup;
-    /// use CellParameter::{A, Alpha, B, C, Gamma};
+    /// use CellParameter::{A, Alpha, B, Beta, C, Gamma};
     ///
-    /// let rhombohedral = CrystalClass::Bar3M
-    ///     .settings()
-    ///     .iter()
-    ///     .find(|s| s.axes() == Some(AxialSystem::Rhombohedral))
-    ///     .unwrap()
-    ///     .cell_restrictions();
-    /// assert_eq!(rhombohedral.parameters, [A, Alpha]);
-    /// assert_eq!(rhombohedral.equal_parameters, [vec![A, B, C], vec![Alpha, CellParameter::Beta, Gamma]]);
+    /// let restrictions = CrystalClass::Bar3M.default_setting().cell_restrictions(); // -3m1
+    /// assert_eq!(restrictions.parameters, [A, C]);
+    /// assert_eq!(restrictions.equal_parameters, [vec![A, B]]);
+    /// assert_eq!(
+    ///     restrictions.fixed_angles,
+    ///     [(CellAngle::Alpha, 90.0), (CellAngle::Beta, 90.0), (CellAngle::Gamma, 120.0)]
+    /// );
+    ///
+    /// let restrictions = CrystalClass::Bar3M.setting(3)?.cell_restrictions(); // rhombohedral axes
+    /// assert_eq!(restrictions.parameters, [A, Alpha]);
+    /// assert_eq!(restrictions.equal_parameters, [vec![A, B, C], vec![Alpha, Beta, Gamma]]);
+    /// assert!(restrictions.fixed_angles.is_empty());
     ///
     /// let oblique = PlanePointGroup::_2.default_setting().cell_restrictions();
     /// assert_eq!(oblique.parameters, [A, B, Gamma]);
     /// assert_eq!(oblique.non_acute_angles, [CellAngle::Gamma]);
+    /// # Ok::<(), symcrys::Error>(())
     /// ```
     pub fn cell_restrictions<const N: usize, T: TimeReversal>(self) -> CellRestrictions
     where
@@ -385,15 +387,15 @@ pub(crate) trait Holohedries: PointGroupKey {
     fn lattice_systems_of(key: Self) -> &'static [Self::System];
 }
 
-/// The holohedry of lattice systems: of the groups of the family that act on the lattices of one
-/// of `systems`, the one of the highest order. The holohedry of a lattice is the point symmetry
-/// of the lattice, the geometric crystal class of its Bravais group (ITA 2016 § 1.3.4.3, p. 37;
-/// § 3.1.1.4, p. 698), which holds every point group that acts on the lattice. For one lattice
-/// system it is the holohedry of the system, one for each system (ITA 2016 § 1.3.4.4.2 and Table
-/// 1.3.4.1, p. 39); for the lattice systems of a group it is the holohedry of the group, that of
-/// its lattice system, and for a trigonal class, which acts on hexagonal and on rhombohedral
-/// lattices, the hexagonal holohedry `6/mmm`, the holohedry on whose symmetry elements the
-/// limiting forms lie ("for the trigonal point groups, the hexagonal holohedry", ITA 2016
+/// The holohedry of lattice systems: of the groups of the family that act on the lattices of one of
+/// `systems`, the one of the highest order. The holohedry of a lattice is the point symmetry of the
+/// lattice, the geometric crystal class of its Bravais group (ITA 2016 § 1.3.4.3, p. 37; § 3.1.1.4,
+/// p. 698), which holds every point group that acts on the lattice. For one lattice system it is
+/// the holohedry of the system, one for each system (ITA 2016 § 1.3.4.4.2 and Table 1.3.4.1,
+/// p. 39); for the lattice systems on whose lattices a group acts it is the holohedry of the group:
+/// that of the one lattice system, and for a trigonal class, which acts on hexagonal and on
+/// rhombohedral lattices, the hexagonal holohedry `6/mmm`, the holohedry on whose symmetry elements
+/// the limiting forms lie ("for the trigonal point groups, the hexagonal holohedry", ITA 2016
 /// § 3.2.1.2.2, p. 723).
 ///
 /// # Panics

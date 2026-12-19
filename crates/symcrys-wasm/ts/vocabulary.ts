@@ -50,8 +50,8 @@ export const CrystalSystem: {
    */
   crystalFamily(x: CrystalSystem): CrystalFamily;
   /**
-   * The lattice systems the classes of the system belong to (ITA 2016 § 1.3.4.4.2): a trigonal
-   * class to the hexagonal or the rhombohedral one, as its basis is.
+   * The lattice systems on whose lattices the classes of the system act (ITA 2016 § 1.3.4.4.2):
+   * the hexagonal and the rhombohedral one for the trigonal system.
    *
    * @throws TypeError where `x` is no `CrystalSystem`.
    * @example
@@ -163,8 +163,8 @@ export const PlaneCrystalSystem: {
    */
   crystalFamily(x: PlaneCrystalSystem): PlaneCrystalFamily;
   /**
-   * The lattice systems the groups of the system belong to (ITA 2016 § 1.3.4.4.2): the one of the
-   * name of the system.
+   * The lattice systems on whose lattices the groups of the system act (ITA 2016 § 1.3.4.4.2): the
+   * one of the name of the system.
    *
    * @throws TypeError where `x` is no `PlaneCrystalSystem`.
    * @example

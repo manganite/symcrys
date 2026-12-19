@@ -237,6 +237,36 @@ impl<K: CatalogueKey + sealed::Operations> Setting<K> {
     }
 }
 
+/// A family whose settings each describe a group in a conventional coordinate system: a family of
+/// point groups, and a family with translations through its point group (in `affine_group`). A
+/// conventional coordinate system is of one kind for each crystal family, but for two kinds,
+/// hexagonal and rhombohedral axes, in the hexagonal crystal family of space (ITA 2016 § 2.1.1.2
+/// and Table 2.1.1.1, pp. 143–144; `docs/conventions.md`, "Classifications"). Its kind fixes the
+/// symmetry directions of the symbols, the Cartesian basis of the setting and its indices of
+/// faces, and, with the unique axis of a monoclinic setting, the restrictions on its cell.
+pub(crate) trait CoordinateSystems: CatalogueKey {
+    /// The kinds of conventional coordinate system of the family:
+    /// [`CoordinateSystem`](point::CoordinateSystem) in space,
+    /// [`PlaneCoordinateSystem`](plane::PlaneCoordinateSystem) in the plane and
+    /// [`LineCoordinateSystem`](line::LineCoordinateSystem) on the line, each with the method
+    /// `symmetry_directions` of one shape.
+    type CoordinateSystem: Copy + PartialEq + Debug + 'static;
+
+    /// The conventional coordinate system of a setting.
+    fn coordinate_system_of(setting: Setting<Self>) -> Self::CoordinateSystem;
+}
+
+impl<K: CatalogueKey> Setting<K> {
+    /// The kind of conventional coordinate system of the setting
+    /// ([`CoordinateSystems::coordinate_system_of`]).
+    pub(crate) fn coordinate_system(self) -> K::CoordinateSystem
+    where
+        K: CoordinateSystems,
+    {
+        K::coordinate_system_of(self)
+    }
+}
+
 /// The setting numbered `number` among `settings`, those of one group in their order.
 pub(crate) fn select<K: CatalogueKey>(
     settings: &[Setting<K>],
