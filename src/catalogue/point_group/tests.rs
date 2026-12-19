@@ -369,7 +369,7 @@ where
             .map(|g| parse(&g.0))
             .max_by_key(|&g| order(g))
             .unwrap();
-        assert_eq!(holohedry::<K>(K::lattice_systems_of(k)), expected, "{k}");
+        assert_eq!(K::holohedry_of(k), expected, "{k}");
     }
 }
 
