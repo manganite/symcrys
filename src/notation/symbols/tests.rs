@@ -85,17 +85,23 @@ fn a_set_of_directions_is_m_before_g_before_1() {
     assert_eq!(character_of(&[mirror], &[Uvw([-1, 0])]), 'm');
 }
 
-/// That the entries of the full symbol `full` after its first `skipped` positions are, along each
-/// set of `directions`, the characters of the symmetry elements `elements`: `m` where a mirror has
-/// its normal in the set, `g` where a glide has and no mirror does, `1` otherwise; an entry the
-/// symbol leaves out is `1`.
-fn assert_characters_of_elements<const N: usize>(
+/// That the entries of the full symbol `full` of a group with translations, after its lattice
+/// letter and the rotation point where the coordinate system `system` has one, are along each set
+/// of its symmetry directions the characters of the symmetry elements `elements`: `m` where a
+/// mirror has its normal in the set, `g` where a glide has and no mirror does, `1` otherwise; an
+/// entry the symbol leaves out is `1`, and the symbol has no entry beyond the sets.
+fn assert_characters_of_elements<C: SymmetryDirections<N>, const N: usize>(
     full: &str,
-    skipped: usize,
-    directions: &[&[Uvw<N>]],
+    system: C,
     elements: &[SymmetryElement<N>],
 ) {
+    let skipped = 1 + usize::from(C::ROTATION_POINT);
     let entries: Vec<&str> = full.split_whitespace().skip(skipped).collect();
+    let directions = system.symmetry_directions();
+    assert!(
+        entries.len() <= directions.len(),
+        "{full}: more entries than sets of directions"
+    );
     for (i, set) in directions.iter().enumerate() {
         let normals: Vec<[i64; N]> = set.iter().map(|d| direction(d.0)).collect();
         let along = |kind: SymmetryElementKind| {
@@ -121,24 +127,32 @@ fn assert_characters_of_elements<const N: usize>(
 
 #[test]
 fn the_characters_of_a_symbol_are_those_of_the_symmetry_elements() {
-    // The lattice letter and, in the plane and on the frieze, the rotation point come first.
     for &group in PlaneGroup::ALL {
         for &s in group.settings() {
-            let directions = s.coordinate_system().symmetry_directions();
-            assert_characters_of_elements(s.full_symbol(), 2, directions, s.symmetry_elements());
+            assert_characters_of_elements(
+                s.full_symbol(),
+                s.coordinate_system(),
+                s.symmetry_elements(),
+            );
         }
     }
     // A frieze symbol reads along [10] and [01] (`SymbolFamily::compute` of `FriezeGroup`).
     for &group in FriezeGroup::ALL {
         for &s in group.settings() {
-            let directions = PlaneCoordinateSystem::Rectangular.symmetry_directions();
-            assert_characters_of_elements(s.full_symbol(), 2, directions, s.symmetry_elements());
+            assert_characters_of_elements(
+                s.full_symbol(),
+                PlaneCoordinateSystem::Rectangular,
+                s.symmetry_elements(),
+            );
         }
     }
     for &group in LineGroup::ALL {
         for &s in group.settings() {
-            let directions = s.coordinate_system().symmetry_directions();
-            assert_characters_of_elements(s.full_symbol(), 1, directions, s.symmetry_elements());
+            assert_characters_of_elements(
+                s.full_symbol(),
+                s.coordinate_system(),
+                s.symmetry_elements(),
+            );
         }
     }
 }
