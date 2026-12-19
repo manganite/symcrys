@@ -11,10 +11,10 @@ use symcrys::crystal_classes::CrystalFormType;
 use symcrys::line_point_groups::LineCrystalFormType;
 use symcrys::plane_point_groups::PlaneCrystalFormType;
 use symcrys::{
-    AffineGroupKey, AffineIdentified, CoordinateChange, CrystalForm, DirectionElements, FormKinds,
-    FormTypes, Hkl, Identified, Magnetic, NonMagnetic, OperationDescription, OperationKind,
-    OrbitEntry, PointGroupKey, Rational, Sense, Site, SiteSymmetry, SymOp, SymbolPosition, Uvw,
-    Vector,
+    AffineGroupKey, AffineIdentified, CoordinateChange, CrystalForm, CrystalFormTypes,
+    DirectionElements, FormTypes, Hkl, Identified, Magnetic, NonMagnetic, OperationDescription,
+    OperationKind, OrbitEntry, PointGroupKey, Rational, Sense, Site, SiteSymmetry, SymOp,
+    SymbolPosition, Uvw, Vector,
 };
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
@@ -833,8 +833,8 @@ fn forms<const N: usize>(
     operation: &'static str,
 ) -> Result<Vec<f64>, Refusal>
 where
-    FormKinds<N>: FormTypes,
-    <FormKinds<N> as FormTypes>::FormType: FormTypeName,
+    CrystalFormTypes<N>: FormTypes,
+    <CrystalFormTypes<N> as FormTypes>::FormType: FormTypeName,
 {
     let parts = list
         .iter()

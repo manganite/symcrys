@@ -13,7 +13,7 @@ const SYSTEMS: [PlaneLatticeSystem; 4] = PlaneLatticeSystem::ALL;
 /// Whether every operation W of the holohedry keeps the metric G of the cell, `WᵀGW = G`, to a few
 /// units of rounding.
 fn kept(system: PlaneLatticeSystem, cell: &PlaneCellParameters) -> bool {
-    let g = cell.lattice().unwrap().metric().unwrap();
+    let g = cell.lattice_basis().unwrap().metric().unwrap();
     let g = g.rows();
     let scale = g.iter().flatten().fold(0.0_f64, |m, v| m.max(v.abs()));
     system

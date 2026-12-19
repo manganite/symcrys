@@ -9,9 +9,9 @@
 use symcrys::crystal_classes::CrystalClass;
 use symcrys::magnetic_point_groups::MagneticPointGroup;
 use symcrys::{
-    IntrinsicSymmetry, Magnetic, MagneticTensorProperty, MagneticTensorSpec, NonMagnetic, Tensor,
-    TensorForm, TensorKind, TensorProperty, TensorRank, TensorSpec, TimeParity, Tolerance, Voigt,
-    VoigtFactor,
+    Components, IntrinsicSymmetry, Magnetic, MagneticTensorProperty, MagneticTensorSpec,
+    NonMagnetic, Tensor, TensorForm, TensorKind, TensorProperty, TensorRank, TensorSpec,
+    TimeParity, Tolerance, Voigt, VoigtFactor,
 };
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
@@ -535,7 +535,7 @@ pub struct HeldTensor {
 fn index_tolerance(
     value: &JsValue,
     operation: &'static str,
-) -> Result<(Tolerance<IntrinsicSymmetry>, Option<f64>), Refusal> {
+) -> Result<(Tolerance<Components>, Option<f64>), Refusal> {
     let given = tolerance(value, operation)?;
     let t = given.map_or(Ok(Tolerance::default()), |t| {
         Tolerance::try_from(t).map_err(Refusal::of(operation))
@@ -575,7 +575,7 @@ fn tensor_dimension(
 fn tensor_made<const N: usize>(
     spec: TensorSpec,
     components: Vec<f64>,
-    t: Tolerance<IntrinsicSymmetry>,
+    t: Tolerance<Components>,
     operation: &'static str,
 ) -> Result<Tensor<N>, Refusal> {
     Tensor::new_with(spec, components, t).map_err(Refusal::of(operation))

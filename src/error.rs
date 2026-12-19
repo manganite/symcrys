@@ -1100,14 +1100,13 @@ mod tests {
 
     #[test]
     fn a_refused_tolerance_of_every_kind_says_why_its_bound_holds() {
-        use crate::IntrinsicSymmetry;
-        use crate::tolerances::{Directions, Metric, Operations, Points, Tolerance};
+        use crate::tolerances::{Components, Directions, Metric, Operations, Points, Tolerance};
         for refused in [
             Tolerance::<Operations>::new(0.0).err(),
             Tolerance::<Directions>::new(0.0).err(),
             Tolerance::<Points>::new(0.0).err(),
             Tolerance::<Metric>::new(0.0).err(),
-            Tolerance::<IntrinsicSymmetry>::new(0.0).err(),
+            Tolerance::<Components>::new(0.0).err(),
         ] {
             let error = refused.expect("0 is refused");
             let Error::InvalidTolerance { kind, .. } = error else {

@@ -6,7 +6,15 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CrystalClass, LineGroup, LinePointGroup, PlanePointGroup, Setting, SymcrysError } from 'symcrys';
+import {
+  CrystalClass,
+  LatticeBasis,
+  LineGroup,
+  LinePointGroup,
+  PlanePointGroup,
+  Setting,
+  SymcrysError,
+} from 'symcrys';
 
 /** Asserts that `f` throws a `SymcrysError` of the kind, with the data given. */
 function throwsKind(f, kind, data) {
@@ -202,11 +210,15 @@ test('the cell restrictions are those of ITA', () => {
 
 test('the lattice basis is that of the Cartesian frame of the crate', () => {
   // docs/conventions.md, "Cartesian frame": the identity, but the hexagonal basis of edges 1.
-  assert.deepEqual(CrystalClass.of('mmm').defaultSetting().latticeBasis(), [[1, 0, 0], [0, 1, 0], [0, 0, 1]]);
+  assert.deepEqual(CrystalClass.of('mmm').defaultSetting().latticeBasis().basis(), [[1, 0, 0], [0, 1, 0], [0, 0, 1]]);
   const hexagonal = CrystalClass.of('6/mmm').defaultSetting().latticeBasis();
-  assert.deepEqual(hexagonal[0], [1, -0.5, 0]);
-  assert.equal(hexagonal[1]?.[1], Math.sqrt(3) / 2);
-  assert.deepEqual(LinePointGroup.of('m').defaultSetting().latticeBasis(), [[1]]);
+  assert.ok(hexagonal instanceof LatticeBasis);
+  assert.deepEqual(hexagonal.basis()[0], [1, -0.5, 0]);
+  assert.equal(hexagonal.basis()[1]?.[1], Math.sqrt(3) / 2);
+  // The basis of the setting answers the questions of a lattice basis: its cell, a = b = 1, γ =
+  // 120°.
+  assert.equal(Math.round(hexagonal.parameters().gamma), 120);
+  assert.deepEqual(LinePointGroup.of('m').defaultSetting().latticeBasis().basis(), [[1]]);
 });
 
 test('a method of some families only is refused for another', () => {

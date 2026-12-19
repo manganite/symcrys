@@ -27,13 +27,13 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     magnetic included, with the change of basis from its default setting: the magnetic point
     group of a face (hkl), whose tensor forms are those of the surface. The largest orders of the
     families of point groups, which bound it, are public in `tolerances`.
-  - The lattices, the second building block of the groups with translations beside the point
-    groups, in the module `symcrys::lattice` for every dimension: the basis of a lattice
-    (`LatticeBasis<N>`) with its metric, reciprocal basis, directions, face normals, angles and
-    Bravais group; the parameters of a cell and the restrictions a setting puts on them; the
-    Bravais lattices with the cells of those of space and the changes between them; the lattice
-    systems with their holohedries; and the axial systems of the trigonal and hexagonal settings
-    (`AxialSystem`).
+  - The lattices, the second building block of the groups with translations beside the point groups,
+    in the module `symcrys::lattice` for every dimension: the basis of a lattice (`LatticeBasis<N>`,
+    also of a cell, `CellParameters::lattice_basis`, and of a setting, `Setting::lattice_basis`)
+    with its metric, reciprocal basis, directions, face normals, angles and Bravais group; the
+    parameters of a cell and the restrictions a setting puts on them; the Bravais lattices with the
+    cells of those of space and the changes between them; the lattice systems with their
+    holohedries; and the axial systems of the trigonal and hexagonal settings (`AxialSystem`).
   - Miller indices and four-index notation, cell transformations and changes of coordinates,
     exact in rationals wherever the input is.
   - Symbolic Miller indices of faces and edges (`SymbolicIndices<N>`), as ITA writes them, with
@@ -47,6 +47,10 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     orbits, and the operations of the Bravais group of a lattice.
   - The forms of property tensors of rank 0 to 4, with a time parity for the magnetic point groups,
     their rotation and Voigt's notation.
+  - Tolerances typed by the kind of what they compare (`Tolerance<Operations>`,
+    `Tolerance<Directions>`, `Tolerance<Points>`, `Tolerance<Metric>`, and `Tolerance<Components>`
+    for the components of a tensor under its intrinsic symmetry), each validated against the bound
+    of its kind.
   - The optional feature `serde`: `Serialize` and `Deserialize` for the value types, keys and
     numbers in their text forms, every value with an invariant read through its constructor.
 

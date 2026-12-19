@@ -17,7 +17,7 @@ export function describe(caught: unknown): string {
     case 'InvalidInput':
       return `${caught.data.operation}: ${caught.data.reason}`;
     case 'InvalidTolerance': {
-      const kind: 'operations' | 'directions' | 'points' | 'metric tensors' | 'intrinsic symmetries of tensors' =
+      const kind: 'operations' | 'directions' | 'points' | 'metric tensors' | 'components of tensors' =
         caught.data.kind;
       return `${kind} ${caught.data.value} ${caught.data.bound}`;
     }

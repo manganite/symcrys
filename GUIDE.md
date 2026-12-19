@@ -365,17 +365,15 @@ bug, which an issue or the epic of a plan lists.
   tolerance that cannot hold: each is refused with a message that says what is wrong and how to pass
   it.
 - **Tolerances are typed by their kind**: `Tolerance<Operations>`, `Tolerance<Directions>`,
-  `Tolerance<Points>`, `Tolerance<Metric>`, `Tolerance<IntrinsicSymmetry>`, with the metrics and
-  bounds of `docs/conventions.md`, validated once at construction (`Error::InvalidTolerance`),
-  default `EPSILON`, all in the module `tolerances` of the crate (the kind of the intrinsic symmetry
-  of a tensor is the type that names it, `IntrinsicSymmetry`). A tolerance of one kind cannot be
-  passed where another is compared. A caller's tolerance is used as given, never raised: a number of
-  a caller is compared only within it (`docs/conventions.md`, "Tolerances"). A fixed threshold
-  applies only to numbers the crate made exact (the group made exact of a caller's Cartesian
-  operations): a constant bound on the residual of that construction, derived a priori ("Bounds",
-  §4). Reading a fraction written to rounding and refusing degenerate input are no comparisons;
-  their fixed bounds are conventions (`docs/conventions.md`, "Fractions written to rounding",
-  "Tolerances").
+  `Tolerance<Points>`, `Tolerance<Metric>`, `Tolerance<Components>`, with the metrics and bounds of
+  `docs/conventions.md`, validated once at construction (`Error::InvalidTolerance`), default
+  `EPSILON`, all in the module `tolerances` of the crate. A tolerance of one kind cannot be passed
+  where another is compared. A caller's tolerance is used as given, never raised: a number of a
+  caller is compared only within it (`docs/conventions.md`, "Tolerances"). A fixed threshold applies
+  only to numbers the crate made exact (the group made exact of a caller's Cartesian operations): a
+  constant bound on the residual of that construction, derived a priori ("Bounds", §4). Reading a
+  fraction written to rounding and refusing degenerate input are no comparisons; their fixed bounds
+  are conventions (`docs/conventions.md`, "Fractions written to rounding", "Tolerances").
 - **Changes of coordinates are exact.** A change (P, p) is a pair of rationals; read from floating
   point, every entry of P is a fraction (written to rounding, or the simplest within the tolerance),
   every component of p a fraction written to rounding (`docs/conventions.md`), and any other number

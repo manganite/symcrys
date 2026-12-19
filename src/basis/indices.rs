@@ -1,6 +1,6 @@
 //! Miller and Miller–Bravais indices, the zone law, and symbolic Miller indices.
 //!
-//! Planes (hkl) and directions `[uvw]` are integer triples; for hexagonal axes a plane has the four
+//! Faces (hkl) and directions `[uvw]` are integer triples; for hexagonal axes a face has the four
 //! indices (hkil) with i = −(h + k) and a direction the four `[uvtw]` with u′ = (2u − v)/3,
 //! v′ = (2v − u)/3, t = −(u′ + v′), w′ = w, scaled to the smallest integers (Frank,
 //! _Acta Cryst._ **18**, 862 (1965), Eqs. (19)–(22), p. 864). Every value is computed exactly,

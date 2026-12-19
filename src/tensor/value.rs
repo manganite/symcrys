@@ -1,11 +1,11 @@
 //! A property tensor with its components: checked once, turned into another frame.
 
 use super::form::{component_count, signed_orbit};
-use super::spec::{IntrinsicSymmetry, TensorKind, TensorSpec};
+use super::spec::{TensorKind, TensorSpec};
 use crate::cartesian::OrthogonalMatrix;
 use crate::error::{Error, Result};
 use crate::math::transform_tensor;
-use crate::tolerances::Tolerance;
+use crate::tolerances::{Components, Tolerance};
 
 /// A property tensor in N dimensions: a specification and its Nⁿ Cartesian components, flat with
 /// the first index the slowest, in base N (`t_ijk` at `9i + 3j + k` in three dimensions, 0-based),
@@ -25,7 +25,7 @@ pub struct Tensor<const N: usize> {
 pub(crate) fn check_intrinsic_symmetry<const N: usize>(
     spec: TensorSpec,
     components: &[f64],
-    tolerance: Tolerance<IntrinsicSymmetry>,
+    tolerance: Tolerance<Components>,
 ) -> Result<()> {
     let rank = spec.rank().number();
     let scale = components.iter().fold(0.0_f64, |m, x| m.max(x.abs()));
@@ -77,7 +77,7 @@ impl<const N: usize> Tensor<N> {
     pub fn new_with(
         spec: TensorSpec,
         components: impl Into<Box<[f64]>>,
-        tolerance: Tolerance<IntrinsicSymmetry>,
+        tolerance: Tolerance<Components>,
     ) -> Result<Self> {
         crate::error::named("Tensor::new_with", || {
             let tensor = Self::of_form(spec, components.into())?;

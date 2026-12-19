@@ -201,7 +201,7 @@ pub(crate) fn position_of<const N: usize>(
 
 /// The fixed sets of the site-symmetry groups other than the identity, modulo the lattice: per
 /// special position the sets of its orbit, each with the index of the position and the order of its
-/// site group.
+/// site-symmetry group.
 pub(crate) fn fixed_sets<const N: usize>(
     positions: &[WyckoffPosition<N>],
 ) -> impl Iterator<Item = (usize, &FixedSet<N>, usize)> {

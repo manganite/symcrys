@@ -175,12 +175,12 @@ fixed-dimension catalogue/directions.rs the symmetry directions of the lattices 
     pub(crate) fn symmetry_directions(self) -> &'static [&'static [Uvw<2>]] {
 
 fixed-dimension catalogue/forms.rs the names of the crystal forms of one, two and three dimensions and their eigensymmetries (vocabulary)
-    impl sealed::FormTypes for FormKinds<3> {}
-    impl FormTypes for FormKinds<3> {
-    impl sealed::FormTypes for FormKinds<2> {}
-    impl FormTypes for FormKinds<2> {
-    impl sealed::FormTypes for FormKinds<1> {}
-    impl FormTypes for FormKinds<1> {
+    impl sealed::FormTypes for CrystalFormTypes<3> {}
+    impl FormTypes for CrystalFormTypes<3> {
+    impl sealed::FormTypes for CrystalFormTypes<2> {}
+    impl FormTypes for CrystalFormTypes<2> {
+    impl sealed::FormTypes for CrystalFormTypes<1> {}
+    impl FormTypes for CrystalFormTypes<1> {
     impl Kind<3> for CrystalFormType {
     impl Kind<2> for PlaneCrystalFormType {
     impl Kind<1> for LineCrystalFormType {
@@ -382,11 +382,11 @@ fixed-dimension catalogue/point/positions.rs the crystal classes, a family of th
     fn cache() -> &'static Cache<Self, Box<[Box<[WyckoffPosition<3>]>]>> {
 
 fixed-dimension basis/cell.rs the parameters of a cell: a, b, c, α, β, γ in three dimensions and a, b, γ in two
-    pub fn lattice(&self) -> Result<LatticeBasis<2>> {
+    pub fn lattice_basis(&self) -> Result<LatticeBasis<2>> {
     LatticeBasis::<2>::from_plane_parameters(self)
     impl TryFrom<CellParameters> for LatticeBasis<3> {
     impl TryFrom<PlaneCellParameters> for LatticeBasis<2> {
-    pub fn lattice(&self) -> Result<LatticeBasis<3>> {
+    pub fn lattice_basis(&self) -> Result<LatticeBasis<3>> {
     LatticeBasis::<3>::from_parameters(self)
     impl LatticeBasis<3> {
     let mut basis = [[0.0; 3]; 3];

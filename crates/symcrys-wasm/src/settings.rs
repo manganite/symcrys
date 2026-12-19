@@ -467,7 +467,11 @@ pub fn setting_lattice_basis(
 ) -> Result<Vec<f64>, JsValue> {
     by_setting!(family, "latticeBasis", point, |K, _N, OPERATION| Ok(
         Flat::of(
-            &float_rows(&setting_of!(K, key, index, OPERATION).lattice_basis()),
+            &float_rows(
+                setting_of!(K, key, index, OPERATION)
+                    .lattice_basis()
+                    .basis()
+            ),
             OPERATION
         )?
     ))

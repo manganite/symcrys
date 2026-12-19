@@ -872,7 +872,7 @@ fn lattice_from_parameters(p: &Value) -> Reply {
         b: n("b")?,
         gamma: n("gamma")?,
     };
-    Ok(json!(cell.lattice()?.basis().rows()))
+    Ok(json!(cell.lattice_basis()?.basis().rows()))
 }
 
 fn lattice(v: &Value) -> Result<LatticeBasis<2>, Answer> {

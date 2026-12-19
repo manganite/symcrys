@@ -110,11 +110,11 @@ pub use error::{ConventionalDefect, Error, GroupDefect, Result, ToleranceDefect}
 pub use math::{Matrix, Rational, Real, Scalar, Vector};
 pub use op::{AffineOp, Magnetic, NonMagnetic, PointOp, SymOp, TimeReversal, TranslationPart};
 pub use tolerances::kinds::{
-    Directions, EPSILON, Metric, Operations, Points, Tolerance, ToleranceKind,
+    Components, Directions, EPSILON, Metric, Operations, Points, Tolerance, ToleranceKind,
 };
 
 pub use catalogue::{
-    AffineGroupKey, CatalogueKey, FamilyGroupMap, FormKinds, FormTypes, MagneticGroupKey,
+    AffineGroupKey, CatalogueKey, CrystalFormTypes, FamilyGroupMap, FormTypes, MagneticGroupKey,
     PointGroupKey, Setting, SettingQuery,
 };
 

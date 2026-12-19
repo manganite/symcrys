@@ -79,7 +79,7 @@ pub struct PlaneCellParameters {
 impl PlaneCellParameters {
     /// The lattice basis of the cell of the plane: a along x, b at the angle γ from it with y > 0;
     /// a = (a, 0), b = (b cos γ, b sin γ): the section z = 0 of the frame of a cell of space
-    /// with α = β = 90° ([`CellParameters::lattice`]).
+    /// with α = β = 90° ([`CellParameters::lattice_basis`]).
     ///
     /// # Errors
     ///
@@ -90,8 +90,8 @@ impl PlaneCellParameters {
     /// degenerate, which a γ can give near the bound, or farther inside it where an entry of the
     /// basis is subnormal, wherever the rounding of the entries makes the basis flatter than the
     /// angle.
-    pub fn lattice(&self) -> Result<LatticeBasis<2>> {
-        crate::error::named("PlaneCellParameters::lattice", || {
+    pub fn lattice_basis(&self) -> Result<LatticeBasis<2>> {
+        crate::error::named("PlaneCellParameters::lattice_basis", || {
             LatticeBasis::<2>::from_plane_parameters(self)
         })
     }
@@ -101,7 +101,7 @@ impl TryFrom<CellParameters> for LatticeBasis<3> {
     type Error = Error;
 
     fn try_from(p: CellParameters) -> Result<Self> {
-        crate::error::named("LatticeBasis::try_from", || p.lattice())
+        crate::error::named("LatticeBasis::try_from", || p.lattice_basis())
     }
 }
 
@@ -109,7 +109,7 @@ impl TryFrom<PlaneCellParameters> for LatticeBasis<2> {
     type Error = Error;
 
     fn try_from(p: PlaneCellParameters) -> Result<Self> {
-        crate::error::named("LatticeBasis::try_from", || p.lattice())
+        crate::error::named("LatticeBasis::try_from", || p.lattice_basis())
     }
 }
 
@@ -123,7 +123,7 @@ impl CellAngles {
     /// Whether the angles belong to a cell: each between 0° and 180°, and the axes not in one plane
     /// (V/(abc) above [`FLAT_CELL_RATIO`]). The angles alone decide it: a cell whose angles lie
     /// near the bound, or farther inside it where an entry of the basis is subnormal, can still be
-    /// refused by [`CellParameters::lattice`], where the rounding of the entries of the basis
+    /// refused by [`CellParameters::lattice_basis`], where the rounding of the entries of the basis
     /// computed from them makes it flatter than the angles and [`LatticeBasis::new`] refuses it.
     ///
     /// # Errors
@@ -168,8 +168,8 @@ impl CellParameters {
     /// `f64`; [`Error::Singular`] for a basis that [`LatticeBasis::new`] refuses as degenerate, which
     /// angles can give near the bound, or farther inside it where an entry of the basis is
     /// subnormal, wherever the rounding of the entries makes the basis flatter than the angles.
-    pub fn lattice(&self) -> Result<LatticeBasis<3>> {
-        crate::error::named("CellParameters::lattice", || {
+    pub fn lattice_basis(&self) -> Result<LatticeBasis<3>> {
+        crate::error::named("CellParameters::lattice_basis", || {
             LatticeBasis::<3>::from_parameters(self)
         })
     }
@@ -415,13 +415,13 @@ fn angle<const N: usize>(u: &Vector<f64, N>, v: &Vector<f64, N>) -> f64 {
 }
 
 impl LatticeBasis<3> {
-    /// The lattice basis of a cell, as [`CellParameters::lattice`] gives it.
+    /// The lattice basis of a cell, as [`CellParameters::lattice_basis`] gives it.
     ///
     /// # Errors
     ///
-    /// As [`CellParameters::lattice`].
+    /// As [`CellParameters::lattice_basis`].
     fn from_parameters(p: &CellParameters) -> Result<Self> {
-        let operation = "CellParameters::lattice";
+        let operation = "CellParameters::lattice_basis";
         check_edges(&[p.a, p.b, p.c], operation)?;
         if !p.angles().is_cell()? {
             return Err(Error::InvalidInput {
@@ -481,9 +481,9 @@ impl LatticeBasis<2> {
     ///
     /// # Errors
     ///
-    /// As [`PlaneCellParameters::lattice`].
+    /// As [`PlaneCellParameters::lattice_basis`].
     fn from_plane_parameters(p: &PlaneCellParameters) -> Result<Self> {
-        let operation = "PlaneCellParameters::lattice";
+        let operation = "PlaneCellParameters::lattice_basis";
         check_edges(&[p.a, p.b], operation)?;
         if !p.gamma.is_finite() {
             return Err(Error::NotFinite { operation });
@@ -538,7 +538,7 @@ mod tests {
             beta: 90.0,
             gamma: 120.0,
         }
-        .lattice()
+        .lattice_basis()
         .unwrap()
     }
 
@@ -554,7 +554,7 @@ mod tests {
                     beta: 90.0,
                     gamma,
                 }
-                .lattice()
+                .lattice_basis()
                 .unwrap();
                 let rows = l.basis().rows();
                 assert_eq!(
@@ -574,7 +574,7 @@ mod tests {
                 beta,
                 gamma: 90.0,
             }
-            .lattice()
+            .lattice_basis()
             .unwrap();
             let rows = l.basis().rows();
             assert_eq!(
@@ -593,7 +593,7 @@ mod tests {
                 beta,
                 gamma,
             };
-            let c = p.lattice().unwrap().parameters().c;
+            let c = p.lattice_basis().unwrap().parameters().c;
             assert!(
                 (c - 3.0).abs() <= 8.0 * f64::EPSILON * 3.0,
                 "{alpha} {beta} {gamma}: {c}"
@@ -863,7 +863,7 @@ mod tests {
             gamma,
         };
         let (refusals, lattices) =
-            sweep_across_the_bound(61.0 - 1e-8, 61.0, |gamma| parameters(gamma).lattice());
+            sweep_across_the_bound(61.0 - 1e-8, 61.0, |gamma| parameters(gamma).lattice_basis());
         assert!(lattices > 0 && !refusals.is_empty());
         let mut by_the_basis = 0;
         for (gamma, e) in &refusals {
@@ -872,7 +872,7 @@ mod tests {
                 assert_eq!(
                     *e,
                     Error::Singular {
-                        operation: "CellParameters::lattice"
+                        operation: "CellParameters::lattice_basis"
                     },
                     "γ = {gamma:?}"
                 );
@@ -881,7 +881,7 @@ mod tests {
                     matches!(
                         e,
                         Error::InvalidInput {
-                            operation: "CellParameters::lattice",
+                            operation: "CellParameters::lattice_basis",
                             ..
                         }
                     ),
@@ -905,7 +905,7 @@ mod tests {
                 b: 2.0,
                 gamma,
             }
-            .lattice()
+            .lattice_basis()
         };
         for (accepted, refused) in [(1e-4, 1e-5), (180.0 - 1e-4, 180.0 - 1e-5)] {
             let (refusals, lattices) = sweep_across_the_bound(accepted, refused, lattice);
@@ -915,10 +915,10 @@ mod tests {
                     matches!(
                         e,
                         Error::InvalidInput {
-                            operation: "PlaneCellParameters::lattice",
+                            operation: "PlaneCellParameters::lattice_basis",
                             ..
                         } | Error::Singular {
-                            operation: "PlaneCellParameters::lattice"
+                            operation: "PlaneCellParameters::lattice_basis"
                         }
                     ),
                     "γ = {gamma:?}: {e:?}"
@@ -961,9 +961,10 @@ mod tests {
         // as `LatticeBasis::new` refuses its basis; where the entry rounds to zero, as out of range.
         // In the plane: a = 1, b = e, sin γ = 1.1·10⁻⁶.
         let gamma = 1.1e-6_f64.asin().to_degrees();
-        let (singular, lattices) = sweep_subnormal_edges("PlaneCellParameters::lattice", |b| {
-            PlaneCellParameters { a: 1.0, b, gamma }.lattice()
-        });
+        let (singular, lattices) =
+            sweep_subnormal_edges("PlaneCellParameters::lattice_basis", |b| {
+                PlaneCellParameters { a: 1.0, b, gamma }.lattice_basis()
+            });
         assert!(
             singular > 0 && lattices > 0,
             "{singular} singular, {lattices} lattices"
@@ -988,7 +989,7 @@ mod tests {
             }
         }
         assert_eq!(angles(inside).is_cell(), Ok(true));
-        let (singular, lattices) = sweep_subnormal_edges("CellParameters::lattice", |c| {
+        let (singular, lattices) = sweep_subnormal_edges("CellParameters::lattice_basis", |c| {
             CellParameters {
                 a: 1.0,
                 b: 1.0,
@@ -997,7 +998,7 @@ mod tests {
                 beta: 60.0,
                 gamma: inside,
             }
-            .lattice()
+            .lattice_basis()
         });
         assert!(
             singular > 0 && lattices > 0,
@@ -1032,7 +1033,7 @@ mod tests {
                         gamma,
                     };
                     let case = format!("α = {alpha:?}, β = {beta:?}, γ = {gamma:?}");
-                    match cell.lattice() {
+                    match cell.lattice_basis() {
                         Err(Error::InvalidInput { .. }) => {
                             assert_eq!(cell.angles().is_cell(), Ok(false), "{case}");
                         }
@@ -1041,7 +1042,7 @@ mod tests {
                             assert_eq!(
                                 e,
                                 Error::OutOfRange {
-                                    operation: "CellParameters::lattice"
+                                    operation: "CellParameters::lattice_basis"
                                 },
                                 "{case}"
                             );
@@ -1068,11 +1069,11 @@ mod tests {
                 b: max,
                 gamma,
             };
-            match cell.lattice() {
+            match cell.lattice_basis() {
                 Err(e) => assert_eq!(
                     e,
                     Error::OutOfRange {
-                        operation: "PlaneCellParameters::lattice"
+                        operation: "PlaneCellParameters::lattice_basis"
                     },
                     "γ = {gamma:?}"
                 ),
@@ -1099,7 +1100,7 @@ mod tests {
             b: 3.0,
             gamma: 100.0,
         }
-        .lattice()
+        .lattice_basis()
         .unwrap();
         let p = plane.parameters();
         // sin and cos of 100° come from the platform's library: b is 3 within their rounding.
@@ -1112,7 +1113,7 @@ mod tests {
                 b: 3.0,
                 gamma: 180.0
             }
-            .lattice()
+            .lattice_basis()
             .is_err()
         );
     }

@@ -9,7 +9,7 @@ use symcrys::tolerances::{
     LARGEST_EXACT_COUNT, LINE_POINT_GROUP_ORDER, MAGNETIC_POINT_GROUP_ORDER, NEAR_COPIES_FACTOR,
     PLANE_POINT_GROUP_ORDER, SYMMETRY_ELEMENTS,
 };
-use symcrys::{Directions, EPSILON, IntrinsicSymmetry, Metric, Operations, Points, ToleranceKind};
+use symcrys::{Components, Directions, EPSILON, Metric, Operations, Points, ToleranceKind};
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
 
@@ -39,7 +39,7 @@ struct Constants {
     DIRECTIONS_TOLERANCE_BOUND: f64,
     POINTS_TOLERANCE_BOUND: f64,
     METRIC_TOLERANCE_BOUND: f64,
-    INTRINSIC_SYMMETRY_TOLERANCE_BOUND: f64,
+    COMPONENTS_TOLERANCE_BOUND: f64,
 }
 
 #[wasm_bindgen(typescript_custom_section)]
@@ -51,7 +51,7 @@ export type ToleranceConstants = Record<
   | 'IDEAL_PASSES' | 'IDEAL_RESIDUAL' | 'LARGEST_EXACT_COUNT' | 'LINE_POINT_GROUP_ORDER'
   | 'MAGNETIC_POINT_GROUP_ORDER' | 'NEAR_COPIES_FACTOR' | 'PLANE_POINT_GROUP_ORDER'
   | 'SYMMETRY_ELEMENTS' | 'OPERATIONS_TOLERANCE_BOUND' | 'DIRECTIONS_TOLERANCE_BOUND'
-  | 'POINTS_TOLERANCE_BOUND' | 'METRIC_TOLERANCE_BOUND' | 'INTRINSIC_SYMMETRY_TOLERANCE_BOUND',
+  | 'POINTS_TOLERANCE_BOUND' | 'METRIC_TOLERANCE_BOUND' | 'COMPONENTS_TOLERANCE_BOUND',
   number
 >;
 ";
@@ -89,6 +89,6 @@ pub fn tolerance_constants() -> Result<JsValue, JsValue> {
         DIRECTIONS_TOLERANCE_BOUND: Directions::BOUND,
         POINTS_TOLERANCE_BOUND: Points::BOUND,
         METRIC_TOLERANCE_BOUND: Metric::BOUND,
-        INTRINSIC_SYMMETRY_TOLERANCE_BOUND: IntrinsicSymmetry::BOUND,
+        COMPONENTS_TOLERANCE_BOUND: Components::BOUND,
     }))
 }

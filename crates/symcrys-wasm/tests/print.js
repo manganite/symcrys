@@ -127,7 +127,7 @@ export function kindOf(symbol) {
 
 /** The point group of the site, an oriented site-symmetry symbol without its dots (`2mm.`, `.m.`,
  * `2.mm`, `3.m`). */
-export function siteGroup(site) {
+export function siteSymmetryGroup(site) {
   return site.replaceAll('.', '');
 }
 

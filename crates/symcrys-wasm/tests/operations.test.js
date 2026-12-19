@@ -312,8 +312,7 @@ test('the Bravais group of a lattice keeps the operations of its holohedry', () 
   const holohedry = CrystalClass.of('4/mmm').defaultSetting().operations();
   assert.ok(kept.every((i) => holohedry.some((op) => op.equals(cubic[i]))));
   const hexagonal = CrystalClass.of('6/mmm').defaultSetting();
-  const basis = hexagonal.latticeBasis();
-  assert.equal(new LatticeBasis(basis).operationsInBravaisGroup(hexagonal.operations()).length, 24);
+  assert.equal(hexagonal.latticeBasis().operationsInBravaisGroup(hexagonal.operations()).length, 24);
   // A cell near the tetragonal one keeps its symmetry within a tolerance, and not without.
   const near = new LatticeBasis([[1, 0, 0], [0, 1 + 1e-9, 0], [0, 0, 2]]);
   assert.equal(near.operationsInBravaisGroup(cubic, { tolerance: 1e-6 }).length, 16);

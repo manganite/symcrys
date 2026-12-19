@@ -38,7 +38,7 @@ fn small_faces<const N: usize>() -> impl Iterator<Item = [i64; N]> {
 /// has points and the site symmetry of its position; the positions are in their order.
 fn check_forms<K: FormFamily<N>, const N: usize>()
 where
-    FormKinds<N>: FormTypes<FormType = K::Kind>,
+    CrystalFormTypes<N>: FormTypes<FormType = K::Kind>,
 {
     for s in settings::<K, N>() {
         let forms = s.crystal_forms();
@@ -75,7 +75,7 @@ fn every_form_of_a_point_group_of_one_dimension_has_the_points_of_its_position()
 /// Every kind of a dimension is the kind of a form of a point group of the catalogue.
 fn check_every_kind_occurs<K: FormFamily<N>, const N: usize>()
 where
-    FormKinds<N>: FormTypes<FormType = K::Kind>,
+    CrystalFormTypes<N>: FormTypes<FormType = K::Kind>,
 {
     let mut found: Vec<K::Kind> = Vec::new();
     for s in settings::<K, N>() {
@@ -220,7 +220,7 @@ fn check_conventions<K, const N: usize>()
 where
     K: FormFamily<N> + RefUnwindSafe,
     K::Kind: RefUnwindSafe,
-    FormKinds<N>: FormTypes<FormType = K::Kind>,
+    CrystalFormTypes<N>: FormTypes<FormType = K::Kind>,
 {
     let standard = K::form_conventions();
     let needed = |c: &FormConventions<K, K::Kind>, key: K, index: usize| {

@@ -1,7 +1,10 @@
 //! The vocabulary of the point groups (`crates/MAPPING.md`, the modules `crystal_classes`,
-//! `plane_point_groups` and `line_point_groups`, and `TensorProperty`): the enumerations of rule
-//! E by the names of their variants, the eigensymmetry of rule D as an object told apart by
-//! `kind`, and their functions, each the crate's. A key in a result is its ordinal, which the layer
+//! `plane_point_groups` and `line_point_groups`, and `TensorProperty`): the crystal systems and
+//! crystal families of space and of the plane, the kinds of crystal forms, the condition on (hhl)
+//! and the tensor properties, enumerations of rule E by the names of their variants; the
+//! eigensymmetry of rule D as an object told apart by `kind`; and their functions, each the
+//! crate's. The vocabulary of the lattices (`crates/MAPPING.md`, the module `lattice`) is that of
+//! `cells.rs`. A key in a result is its ordinal, which the layer
 //! makes its singleton.
 
 use serde::Serialize;

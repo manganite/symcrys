@@ -35,7 +35,7 @@ import {
   PLANE_POINT_POSITIONS,
   groups,
   pointPositions,
-  siteGroup,
+  siteSymmetryGroup,
 } from './print.js';
 
 /** Asserts that `f` throws a `SymcrysError` of the kind, with the data given. */
@@ -129,7 +129,7 @@ test('the site symmetry of a special position is printed, with its point group',
         // Each operation of the site-symmetry group fixes the point: (W, w + t) x = x.
         for (const op of site.group) assert.equal(written(op.point(site.site)), first);
         assert.equal(s.wyckoffPosition(point(first)).letter(), position.letter);
-        assert.equal(site.pointGroup().key(), pointType.of(siteGroup(position.site)), `${g.symbol} ${position.letter}`);
+        assert.equal(site.pointGroup().key(), pointType.of(siteSymmetryGroup(position.site)), `${g.symbol} ${position.letter}`);
       }
     }
   }

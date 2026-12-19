@@ -51,28 +51,28 @@ test('the basis of a cell is that of the frame of ITC Vol. B', () => {
   // ITC Vol. B, 3rd ed. (2008), § 1.1.5.2, Eqs. (1.1.5.12)–(1.1.5.14), p. 8, with x = e₁,
   // y = −e₃, z = e₂, as tests/cell_frame_reference.rs checks it: a along x, b in the xy plane,
   // c towards +z; the hexagonal cell exactly.
-  assert.deepEqual(hexagonal.lattice().basis(), [[1, -0.5, 0], [0, Math.sqrt(3) / 2, 0], [0, 0, 1]]);
+  assert.deepEqual(hexagonal.latticeBasis().basis(), [[1, -0.5, 0], [0, Math.sqrt(3) / 2, 0], [0, 0, 1]]);
   // A monoclinic cell, unique axis b: c = c (cos β, 0, sin β).
   const beta = (100 * Math.PI) / 180;
   const monoclinic = new CellParameters({ a: 3, b: 4, c: 5, alpha: 90, beta: 100, gamma: 90 });
-  near(monoclinic.lattice().basis(), [[3, 0, 5 * Math.cos(beta)], [0, 4, 0], [0, 0, 5 * Math.sin(beta)]], 1e-14);
+  near(monoclinic.latticeBasis().basis(), [[3, 0, 5 * Math.cos(beta)], [0, 4, 0], [0, 0, 5 * Math.sin(beta)]], 1e-14);
   // A cell of the plane is the section z = 0 of the frame of a cell of space.
   for (const gamma of [55, 60, 90, 104.5, 120]) {
-    const plane = new PlaneCellParameters({ a: 3.2, b: 4.7, gamma }).lattice().basis();
-    const space = new CellParameters({ a: 3.2, b: 4.7, c: 1, alpha: 90, beta: 90, gamma }).lattice().basis();
+    const plane = new PlaneCellParameters({ a: 3.2, b: 4.7, gamma }).latticeBasis().basis();
+    const space = new CellParameters({ a: 3.2, b: 4.7, c: 1, alpha: 90, beta: 90, gamma }).latticeBasis().basis();
     near(plane, space.slice(0, 2).map((row) => row.slice(0, 2)), 4.7 * 4 * Number.EPSILON);
   }
 });
 
 test('the metric, the reciprocal basis and the parameters are those of the crate', () => {
   assert.deepEqual(new LatticeBasis([[2, 1, 0], [0, 3, 1], [0, 0, 4]]).metric(), [[4, 2, 0], [2, 10, 3], [0, 3, 17]]);
-  assert.equal(hexagonal.lattice().metric()[0]?.[1], -0.5);
+  assert.equal(hexagonal.latticeBasis().metric()[0]?.[1], -0.5);
   assert.deepEqual(new LatticeBasis([[2, 0], [0, 4]]).reciprocal(), [[0.5, 0], [0, 0.25]]);
-  const p = hexagonal.lattice().parameters();
+  const p = hexagonal.latticeBasis().parameters();
   assert.ok(p instanceof CellParameters);
   assert.deepEqual([p.a, p.b, p.c, p.alpha, p.beta], [1, 1, 1, 90, 90]);
   assert.ok(Math.abs(p.gamma - 120) < 1e-12);
-  const plane = new PlaneCellParameters({ a: 1, b: 1, gamma: 120 }).lattice().parameters();
+  const plane = new PlaneCellParameters({ a: 1, b: 1, gamma: 120 }).latticeBasis().parameters();
   assert.ok(plane instanceof PlaneCellParameters);
   assert.ok(Math.abs(plane.gamma - 120) < 1e-12);
   assert.deepEqual(hexagonal.angles().toJSON(), { alpha: 90, beta: 90, gamma: 120 });
@@ -81,7 +81,7 @@ test('the metric, the reciprocal basis and the parameters are those of the crate
 });
 
 test('directions, faces and their angles are those of the crate, for every kind of argument', () => {
-  const h = hexagonal.lattice();
+  const h = hexagonal.latticeBasis();
   assert.equal(h.angleBetweenDirections(new Uvw(1, 0, 0), new Uvw(1, 0, 0)), 0);
   assert.equal(h.angleBetweenDirections(new Uvw(1, 0, 0), new Uvw(0, 0, 1)), 90);
   assert.ok(Math.abs(h.angleBetweenDirections(new Uvw(1, 0, 0), new Uvw(0, 1, 0)) - 120) < 1e-12);
@@ -125,12 +125,12 @@ test('the parameters of a cell give a lattice where they give a cell', () => {
   assert.equal(new CellAngles({ alpha: 90, beta: 90, gamma: 120 }).isCell(), true);
   assert.equal(new CellAngles({ alpha: 120, beta: 120, gamma: 120 }).isCell(), false);
   assert.equal(new CellAngles({ alpha: 90, beta: 90, gamma: 180 }).isCell(), false);
-  throwsKind(() => new CellParameters({ a: 1, b: 1, c: 1, alpha: 120, beta: 120, gamma: 120 }).lattice(), 'InvalidInput');
-  throwsKind(() => new CellParameters({ a: -1, b: 1, c: 1, alpha: 90, beta: 90, gamma: 90 }).lattice(), 'InvalidInput', {
-    operation: 'CellParameters.lattice',
+  throwsKind(() => new CellParameters({ a: 1, b: 1, c: 1, alpha: 120, beta: 120, gamma: 120 }).latticeBasis(), 'InvalidInput');
+  throwsKind(() => new CellParameters({ a: -1, b: 1, c: 1, alpha: 90, beta: 90, gamma: 90 }).latticeBasis(), 'InvalidInput', {
+    operation: 'CellParameters.latticeBasis',
     reason: 'an edge length is not above 0: pass positive edge lengths',
   });
-  throwsKind(() => new PlaneCellParameters({ a: 1, b: 1, gamma: 180 }).lattice(), 'InvalidInput');
+  throwsKind(() => new PlaneCellParameters({ a: 1, b: 1, gamma: 180 }).latticeBasis(), 'InvalidInput');
   throwsError(() => new CellParameters({ a: '1' }), TypeError, 'CellParameters: a must be a number, not string');
   throwsError(() => new CellParameters({ a: 1, b: 1, c: 1, alpha: 90, beta: 90 }), TypeError,
     'CellParameters: gamma must be a number, not undefined');
@@ -145,12 +145,12 @@ test('a cell whose basis, rounded, is degenerate is refused as new LatticeBasis 
   const gamma = (Math.asin(1.1e-6) * 180) / Math.PI;
   const b = (1.2 / 1.1e-6) * Number.MIN_VALUE;
   assert.equal(new CellAngles({ alpha: 90, beta: 90, gamma }).isCell(), true);
-  assert.equal(new PlaneCellParameters({ a: 1, b: 1, gamma }).lattice().basis().length, 2);
-  throwsKind(() => new PlaneCellParameters({ a: 1, b, gamma }).lattice(), 'Singular', {
-    operation: 'PlaneCellParameters.lattice',
+  assert.equal(new PlaneCellParameters({ a: 1, b: 1, gamma }).latticeBasis().basis().length, 2);
+  throwsKind(() => new PlaneCellParameters({ a: 1, b, gamma }).latticeBasis(), 'Singular', {
+    operation: 'PlaneCellParameters.latticeBasis',
   });
-  throwsKind(() => new CellParameters({ a: 1, b, c: 1, alpha: 90, beta: 90, gamma }).lattice(), 'Singular', {
-    operation: 'CellParameters.lattice',
+  throwsKind(() => new CellParameters({ a: 1, b, c: 1, alpha: 90, beta: 90, gamma }).latticeBasis(), 'Singular', {
+    operation: 'CellParameters.latticeBasis',
   });
 });
 
@@ -189,7 +189,7 @@ test('the JSON forms are the fields and read back as the values', () => {
 });
 
 test('lattices and cells are immutable', () => {
-  const lattice = hexagonal.lattice();
+  const lattice = hexagonal.latticeBasis();
   assert.ok(Object.isFrozen(lattice) && Object.isFrozen(lattice.basis()) && Object.isFrozen(lattice.basis()[0]));
   assert.ok(Object.isFrozen(lattice.metric()) && Object.isFrozen(lattice.direction(new Uvw(1, 0, 0))));
   assert.ok(Object.isFrozen(hexagonal));

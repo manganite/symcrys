@@ -87,10 +87,10 @@ pub(crate) fn component_count<const N: usize>(rank: usize) -> usize {
     N.pow(u32::try_from(rank).expect("a rank of at most 4"))
 }
 
-/// The flat indices in base N reached from `flat` by the signed permutations of the index symmetry,
-/// each with the product of the signs on the way, every pair of index and sign once, depth first:
-/// the orbit of a component under the intrinsic symmetry. A component reached with both signs
-/// vanishes.
+/// The flat indices in base N reached from `flat` by the signed permutations of the intrinsic
+/// symmetry, each with the product of the signs on the way, every pair of index and sign once,
+/// depth first: the orbit of a component under the intrinsic symmetry. A component reached with
+/// both signs vanishes.
 ///
 /// It is not the engine of orbits of the symmetry groups (`group::action`), which takes a list of
 /// all elements: the intrinsic symmetry is no symmetry group of the crystal but signed permutations

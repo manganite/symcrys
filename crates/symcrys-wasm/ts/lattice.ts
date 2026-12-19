@@ -282,7 +282,7 @@ export class LatticeBasis {
    * import { CellParameters, Uvw } from 'symcrys';
    *
    * const hexagonal = new CellParameters({ a: 1, b: 1, c: 1, alpha: 90, beta: 90, gamma: 120 });
-   * const lattice = hexagonal.lattice();
+   * const lattice = hexagonal.latticeBasis();
    * lattice.angleBetweenDirections(new Uvw(1, 0, 0), new Uvw(0, 0, 1)); // => 90
    * Math.round(lattice.angleBetweenDirections(new Uvw(1, 0, 0), new Uvw(0, 1, 0))); // => 120
    * ```
@@ -308,7 +308,7 @@ export class LatticeBasis {
    * import { CellParameters, Hkl } from 'symcrys';
    *
    * const hexagonal = new CellParameters({ a: 1, b: 1, c: 1, alpha: 90, beta: 90, gamma: 120 });
-   * Math.round(hexagonal.lattice().angleBetweenFaces(new Hkl(1, 0, 0), new Hkl(0, 1, 0))); // => 60
+   * Math.round(hexagonal.latticeBasis().angleBetweenFaces(new Hkl(1, 0, 0), new Hkl(0, 1, 0))); // => 60
    * ```
    */
   angleBetweenFaces(h1: ReciprocalVector, h2: ReciprocalVector): number {
@@ -440,7 +440,7 @@ interface SpaceFields {
  * import { CellParameters } from 'symcrys';
  *
  * const cell = new CellParameters({ a: 1, b: 1, c: 1, alpha: 90, beta: 90, gamma: 120 });
- * cell.lattice().basis()[0]; // => [1, -0.5, 0]
+ * cell.latticeBasis().basis()[0]; // => [1, -0.5, 0]
  * ```
  */
 export class CellParameters {
@@ -512,8 +512,8 @@ export class CellParameters {
   readonly gamma: number;
 
   /**
-   * The parameters of the cell, numbers; whether they give a cell {@link CellParameters.lattice}
-   * decides.
+   * The parameters of the cell, numbers; whether they give a cell {@link
+   * CellParameters.latticeBasis} decides.
    *
    * @throws TypeError where `parameters` is no object or a parameter no number; a `RangeError`
    * for a parameter that is not finite, which a JSON form cannot hold.
@@ -577,7 +577,7 @@ export class CellParameters {
   }
 
   /**
-   * The lattice of the cell in the Cartesian frame of the crate: a along x, b in the xy plane
+   * The lattice basis of the cell in the Cartesian frame of the crate: a along x, b in the xy plane
    * (y > 0), c towards +z, so that z ∥ c* (ITC Vol. B, 3rd ed. (2008), § 1.1.5.2, Eqs.
    * (1.1.5.12)–(1.1.5.14), p. 8, with x = e₁, y = −e₃, z = e₂).
    *
@@ -592,15 +592,15 @@ export class CellParameters {
    * import { CellParameters } from 'symcrys';
    *
    * const cell = new CellParameters({ a: 1, b: 1, c: 1, alpha: 90, beta: 90, gamma: 120 });
-   * cell.lattice().basis(); // => [[1, -0.5, 0], [0, Math.sqrt(3) / 2, 0], [0, 0, 1]]
+   * cell.latticeBasis().basis(); // => [[1, -0.5, 0], [0, Math.sqrt(3) / 2, 0], [0, 0, 1]]
    * ```
    */
-  lattice(): LatticeBasis {
+  latticeBasis(): LatticeBasis {
     return given(
       LatticeBasis,
       rowsOf(
         call(() =>
-          native.cell_parameters_lattice(this.a, this.b, this.c, this.alpha, this.beta, this.gamma),
+          native.cell_parameters_lattice_basis(this.a, this.b, this.c, this.alpha, this.beta, this.gamma),
         ),
       ),
     );
@@ -685,7 +685,7 @@ interface PlaneFields {
  * ```ts
  * import { PlaneCellParameters } from 'symcrys';
  *
- * new PlaneCellParameters({ a: 2, b: 3, gamma: 90 }).lattice().basis(); // => [[2, 0], [0, 3]]
+ * new PlaneCellParameters({ a: 2, b: 3, gamma: 90 }).latticeBasis().basis(); // => [[2, 0], [0, 3]]
  * ```
  */
 export class PlaneCellParameters {
@@ -725,7 +725,7 @@ export class PlaneCellParameters {
 
   /**
    * The parameters of the cell of the plane, numbers; whether they give a cell
-   * {@link PlaneCellParameters.lattice} decides.
+   * {@link PlaneCellParameters.latticeBasis} decides.
    *
    * @throws TypeError where `parameters` is no object or a parameter no number; a `RangeError`
    * for a parameter that is not finite, which a JSON form cannot hold.
@@ -775,7 +775,7 @@ export class PlaneCellParameters {
   }
 
   /**
-   * The lattice of the cell of the plane: a along x, b at the angle γ from it with y > 0, the
+   * The lattice basis of the cell of the plane: a along x, b at the angle γ from it with y > 0, the
    * section z = 0 of the frame of a cell of space with α = β = 90°.
    *
    * @throws a {@link SymcrysError} of the kind `InvalidInput` for an edge length that is not
@@ -788,13 +788,13 @@ export class PlaneCellParameters {
    * ```ts
    * import { PlaneCellParameters } from 'symcrys';
    *
-   * new PlaneCellParameters({ a: 1, b: 1, gamma: 120 }).lattice().basis(); // => [[1, -0.5], [0, Math.sqrt(3) / 2]]
+   * new PlaneCellParameters({ a: 1, b: 1, gamma: 120 }).latticeBasis().basis(); // => [[1, -0.5], [0, Math.sqrt(3) / 2]]
    * ```
    */
-  lattice(): LatticeBasis {
+  latticeBasis(): LatticeBasis {
     return given(
       LatticeBasis,
-      rowsOf(call(() => native.plane_cell_parameters_lattice(this.a, this.b, this.gamma))),
+      rowsOf(call(() => native.plane_cell_parameters_lattice_basis(this.a, this.b, this.gamma))),
     );
   }
 
@@ -948,8 +948,8 @@ export class CellAngles {
   /**
    * Whether the angles belong to a cell: each between 0° and 180°, and the axes not in one plane
    * (V/(abc) above `tolerances.FLAT_CELL_RATIO`). The angles alone decide it: a cell whose angles
-   * lie near the bound, or farther inside it where an entry of the basis is subnormal, can still
-   * be refused by {@link CellParameters.lattice}, where the rounding of the entries of the basis
+   * lie near the bound, or farther inside it where an entry of the basis is subnormal, can still be
+   * refused by {@link CellParameters.latticeBasis}, where the rounding of the entries of the basis
    * makes it flatter than the angles and `new LatticeBasis` refuses it.
    *
    * @example

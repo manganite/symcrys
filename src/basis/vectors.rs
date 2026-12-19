@@ -1,5 +1,5 @@
 //! The arguments of the questions of directions and faces asked of a lattice basis
-//! ([`LatticeBasis`](super::LatticeBasis)) and of a change of coordinates
+//! ([`LatticeBasis`](crate::lattice::LatticeBasis)) and of a change of coordinates
 //! ([`CoordinateChange`](super::CoordinateChange)): a vector of direct space by its coefficients
 //! in the basis ([`DirectVector`]), a lattice direction `[uvw]` among them, and a vector of
 //! reciprocal space by its coefficients in the reciprocal basis ([`ReciprocalVector`]), the
@@ -35,12 +35,12 @@ mod sealed {
     }
 }
 
-/// A vector of direct space by its coefficients in the basis a, b, c of a lattice (in the plane
-/// a, b; on the line a): a lattice direction [`Uvw`], or a vector, exact ([`Vector<Rational, N>`])
-/// or in floating point ([`Vector<f64, N>`]). The argument of
-/// [`LatticeBasis::direction`](super::LatticeBasis::direction),
-/// [`LatticeBasis::angle_between_directions`](super::LatticeBasis::angle_between_directions) and
-/// [`CoordinateChange::direction`](super::CoordinateChange::direction).
+/// A vector of direct space by its coefficients in the basis a, b, c of a lattice (in the plane a,
+/// b; on the line a): a lattice direction [`Uvw`], or a vector, exact ([`Vector<Rational, N>`]) or
+/// in floating point ([`Vector<f64, N>`]). The argument of
+/// [`LatticeBasis::direction`](crate::lattice::LatticeBasis::direction),
+/// [`LatticeBasis::angle_between_directions`](crate::lattice::LatticeBasis::angle_between_directions)
+/// and [`CoordinateChange::direction`](super::CoordinateChange::direction).
 ///
 /// The trait is sealed: the kinds are those of the crate.
 pub trait DirectVector<const N: usize>:
@@ -55,8 +55,8 @@ pub trait DirectVector<const N: usize>:
 /// A vector of reciprocal space by its coefficients in the reciprocal basis a*, b*, c* of a
 /// lattice (in the plane a*, b*; on the line a*): the Miller indices of a face [`Hkl`], or a
 /// vector, exact ([`Vector<Rational, N>`]) or in floating point ([`Vector<f64, N>`]). The argument
-/// of [`LatticeBasis::face_normal`](super::LatticeBasis::face_normal),
-/// [`LatticeBasis::angle_between_faces`](super::LatticeBasis::angle_between_faces) and
+/// of [`LatticeBasis::face_normal`](crate::lattice::LatticeBasis::face_normal),
+/// [`LatticeBasis::angle_between_faces`](crate::lattice::LatticeBasis::angle_between_faces) and
 /// [`CoordinateChange::face`](super::CoordinateChange::face).
 ///
 /// The trait is sealed: the kinds are those of the crate.

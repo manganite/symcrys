@@ -133,8 +133,7 @@ the group is described: with hexagonal axes the hexagonal lattice system (hP), w
 axes the rhombohedral one (hR; ITA 2016 Table 2.1.1.1, p. 143). Another cell of the same lattice
 (a cell choice, the cells of ITA 2016 Table 1.5.1.1, pp. 77–80) is no setting of its own: it is a
 change of coordinates (`LatticeCell::change_to`). The groups of the catalogue have one origin in
-each setting, the one ITC prints, so that an origin is no criterion of a setting; how a choice of
-origin of the space groups, of which ITA prints two for some, enters a setting is open.
+each setting, the one ITC prints, so that an origin is no criterion of a setting.
 
 The settings of a group are those that ITC prints (`GUIDE.md` §2), numbered from 1; setting 1 is the
 ITC default. It is selected by its ITC symbol, with its index as a second handle. That a symbol
@@ -432,15 +431,15 @@ the metric of that kind; two objects count as equal when they differ by less tha
 A tolerance is finite, above 0 and below the bound of its kind. The default is `EPSILON` = 10⁻⁵:
 operations rounded to six decimals pass with it in any orientation. The kinds, their metrics, the
 bounds and the default are the crate's; the bounds of `Operations`, `Directions` and `Points` are
-derived from their metrics, those of `Metric` and `IntrinsicSymmetry` are conventions.
+derived from their metrics, those of `Metric` and `Components` are conventions.
 
-| Kind                | Metric                                                        | Bound        | Reason of the bound                                                                                                                                                                                                                                  |
-| ------------------- | ------------------------------------------------------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Operations`        | per matrix entry                                              | √2/6 ≈ 0.236 | two orthogonal matrices of one time reversal in a group whose rotations have order at most 6 differ by at least √2/3 in an entry, so that a matrix lies within a tolerance below half of it of at most one element of the group                      |
-| `Directions`        | Euclidean distance of the unit vector to the symmetry element | 1            | a unit vector lies within 1 of every subspace, the largest distance the metric measures                                                                                                                                                              |
-| `Points`            | per coordinate in the lattice basis, modulo the lattice       | 1/2          | two points modulo the lattice are at most 1/2 apart per coordinate, the largest distance the metric measures                                                                                                                                         |
-| `Metric`            | per entry of RᵀR − 1 for R = B·W·B⁻¹ ("Metric of a cell")     | 1            | a convention: a diagonal entry is the squared length of R·eᵢ less 1 for a Cartesian unit vector eᵢ, above −1, so that a tolerance of 1 or more would take every shortening along an axis for a kept metric                                           |
-| `IntrinsicSymmetry` | per component of a tensor, relative to its largest component  | 1            | a convention: the largest component against a partner of zero deviates by 1, so that below 1 the largest component without its partner is refused; above it, up to 2, only a component and a signed partner of the opposite sign would be told apart |
+| Kind         | Metric                                                                                    | Bound        | Reason of the bound                                                                                                                                                                                                                                  |
+| ------------ | ----------------------------------------------------------------------------------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Operations` | per matrix entry                                                                          | √2/6 ≈ 0.236 | two orthogonal matrices of one time reversal in a group whose rotations have order at most 6 differ by at least √2/3 in an entry, so that a matrix lies within a tolerance below half of it of at most one element of the group                      |
+| `Directions` | Euclidean distance of the unit vector to the symmetry element                             | 1            | a unit vector lies within 1 of every subspace, the largest distance the metric measures                                                                                                                                                              |
+| `Points`     | per coordinate in the lattice basis, modulo the lattice                                   | 1/2          | two points modulo the lattice are at most 1/2 apart per coordinate, the largest distance the metric measures                                                                                                                                         |
+| `Metric`     | per entry of RᵀR − 1 for R = B·W·B⁻¹ ("Metric of a cell")                                 | 1            | a convention: a diagonal entry is the squared length of R·eᵢ less 1 for a Cartesian unit vector eᵢ, above −1, so that a tolerance of 1 or more would take every shortening along an axis for a kept metric                                           |
+| `Components` | per component of a tensor under its intrinsic symmetry, relative to its largest component | 1            | a convention: the largest component against a partner of zero deviates by 1, so that below 1 the largest component without its partner is refused; above it, up to 2, only a component and a signed partner of the opposite sign would be told apart |
 
 - **A caller's tolerance** is used as given, never raised to `EPSILON`: operations rounded to six
   decimals pass at `EPSILON` and are refused at a tolerance below their deviation in the metric of
@@ -533,11 +532,12 @@ acted on as h·W, a face (hkl) in space, an edge (hk) in the plane, a point (h) 
 faces of a form are an orbit of the point group. The crystal classes, the plane point groups and
 the point groups of one dimension have crystal forms; what a family decides (the setting of its
 holohedry, the basis it is given in, the order of its faces and the convention data) its catalogue
-binding gives. The holohedry is that of the group, computed alike in every dimension: of the
-holohedries of the lattice systems of the group, the one of the highest order (ITA § 1.3.4.4.2,
-p. 39), that of its lattice system, and for a trigonal class, which acts on hexagonal and on
-rhombohedral lattices, the hexagonal holohedry `6/mmm`, "for the trigonal point groups, the
-hexagonal holohedry" (ITA § 3.2.1.2.2, p. 723).
+binding gives. The holohedry on whose symmetry elements the limiting forms lie is computed alike in
+every dimension: of the holohedries of the lattice systems to which the group belongs (ITA
+§ 1.3.4.4.2, p. 39), the one of the highest order. That is the holohedry of its one lattice system,
+but for a trigonal class, which belongs to the hexagonal and to the rhombohedral lattice system,
+the hexagonal holohedry `6/mmm` and not `-3m`: "for the trigonal point groups, the hexagonal
+holohedry" (ITA § 3.2.1.2.2, p. 723).
 
 - **Kinds.** The kinds of each dimension are vocabulary: a key of the crate, the first of the usual
   English names in lower case with its words joined by `-` (`pedion`, `tetragonal-prism`,

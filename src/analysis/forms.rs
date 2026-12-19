@@ -18,7 +18,7 @@ use std::cmp::Reverse;
 use super::wyckoff::point::{Family, Table, listed, positions_of};
 use super::wyckoff::subspaces::key;
 use crate::basis::indices::SymbolicIndices;
-use crate::catalogue::{Cache, FormKinds, FormTypes, PointGroupKey, Setting};
+use crate::catalogue::{Cache, CrystalFormTypes, FormTypes, PointGroupKey, Setting};
 use crate::math::integer::lcm_i64;
 use crate::math::{Matrix, Rational};
 use crate::op::PointOp;
@@ -41,24 +41,24 @@ use work::Work;
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[cfg_attr(
     feature = "serde",
-    serde(bound(serialize = "<FormKinds<N> as FormTypes>::FormType: serde::Serialize"))
+    serde(bound(serialize = "<CrystalFormTypes<N> as FormTypes>::FormType: serde::Serialize"))
 )]
 #[must_use]
 pub struct CrystalForm<const N: usize>
 where
-    FormKinds<N>: FormTypes,
+    CrystalFormTypes<N>: FormTypes,
 {
     letter: char,
     multiplicity: usize,
     face_symmetry_symbol: Box<str>,
     basic: bool,
-    form_type: <FormKinds<N> as FormTypes>::FormType,
+    form_type: <CrystalFormTypes<N> as FormTypes>::FormType,
     miller_indices: SymbolicIndices<N>,
 }
 
 impl<const N: usize> CrystalForm<N>
 where
-    FormKinds<N>: FormTypes,
+    CrystalFormTypes<N>: FormTypes,
 {
     /// The Wyckoff letter of the position.
     #[must_use]
@@ -91,7 +91,7 @@ where
     }
 
     /// The kind of the form.
-    pub fn form_type(&self) -> <FormKinds<N> as FormTypes>::FormType {
+    pub fn form_type(&self) -> <CrystalFormTypes<N> as FormTypes>::FormType {
         self.form_type
     }
 
@@ -303,7 +303,7 @@ pub(crate) trait FormFamily<const N: usize>: Family<N> {
     /// The cache of the forms of the family.
     fn forms_cache() -> &'static Cache<Self, Box<[Box<[CrystalForm<N>]>]>>
     where
-        FormKinds<N>: FormTypes;
+        CrystalFormTypes<N>: FormTypes;
 
     /// The condition a face meets, where two kinds differ by it; none in a family whose kinds have
     /// none.
@@ -318,7 +318,7 @@ fn forms<K: FormFamily<N>, const N: usize>(
     conventions: &FormConventions<K, K::Kind>,
 ) -> Box<[CrystalForm<N>]>
 where
-    FormKinds<N>: FormTypes<FormType = K::Kind>,
+    CrystalFormTypes<N>: FormTypes<FormType = K::Kind>,
 {
     let frame = K::form_frame(setting);
     let work = Work::new(setting, &frame);
@@ -425,13 +425,13 @@ where
 
 pub(crate) mod family {
     use super::{CrystalForm, FormFamily, forms};
-    use crate::catalogue::{FormKinds, FormTypes, PointGroupKey, Setting};
+    use crate::catalogue::{CrystalFormTypes, FormTypes, PointGroupKey, Setting};
 
     /// The families of point groups whose settings have crystal forms in dimension N: the
     /// crystal classes, the plane point groups and the point groups of one dimension.
     pub trait Forms<const N: usize>: PointGroupKey
     where
-        FormKinds<N>: FormTypes,
+        CrystalFormTypes<N>: FormTypes,
     {
         /// The crystal forms of a setting.
         fn crystal_forms_of(setting: Setting<Self>) -> &'static [CrystalForm<N>];
@@ -440,7 +440,7 @@ pub(crate) mod family {
     impl<K, const N: usize> Forms<N> for K
     where
         K: FormFamily<N>,
-        FormKinds<N>: FormTypes<FormType = K::Kind>,
+        CrystalFormTypes<N>: FormTypes<FormType = K::Kind>,
     {
         fn crystal_forms_of(setting: Setting<Self>) -> &'static [CrystalForm<N>] {
             let all = K::forms_cache().get(setting.key(), |key| {
@@ -495,7 +495,7 @@ impl<K: PointGroupKey> Setting<K> {
     pub fn crystal_forms<const N: usize>(self) -> &'static [CrystalForm<N>]
     where
         K: family::Forms<N>,
-        FormKinds<N>: FormTypes,
+        CrystalFormTypes<N>: FormTypes,
     {
         K::crystal_forms_of(self)
     }

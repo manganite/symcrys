@@ -325,7 +325,7 @@ test('the operations carry their time reversal and the image of a moment', () =>
   assert.ok(setting.generators().every((op) => ops.some((o) => o.equals(op))));
   assert.equal(String(SymOp.parse(String(ops[2]), { magnetic: true })), String(ops[2]));
   assert.deepEqual(setting.cartesianOperations().map((op) => op.timeReversal()), ops.map((op) => op.timeReversal()));
-  assert.deepEqual(setting.latticeBasis(), [[1, 0, 0], [0, 1, 0], [0, 0, 1]]);
+  assert.deepEqual(setting.latticeBasis().basis(), [[1, 0, 0], [0, 1, 0], [0, 0, 1]]);
   assert.equal(setting.cellRestrictions().equal.length, 1);
   assert.ok(setting.symmetryElements().some((e) => e.hasTimeReversal));
   assert.ok(setting.symmetryDirections().length > 0);

@@ -84,7 +84,7 @@ pub fn call(name: &str, args: Option<&[Value]>) -> Option<Reply> {
                 .map(|&l| lattice_system_name(l))
                 .collect()
         }),
-        "latticeBasis" => group_setting(a(0), a(1)).map(|s| rows(s.lattice_basis().rows())),
+        "latticeBasis" => group_setting(a(0), a(1)).map(|s| rows(s.lattice_basis().basis().rows())),
         // Descriptions.
         "describeOperations" => describe_operations(a(0), a(1)),
         "symmetryDirections" => symmetry_directions(a(0), a(1)),
@@ -231,7 +231,7 @@ fn symbol(k: &Value, options: &Value) -> Reply {
 
 /// The lattice of the basis of a setting.
 fn setting_lattice(s: Setting<MagneticPointGroup>) -> LatticeBasis<3> {
-    LatticeBasis::new(s.lattice_basis()).expect("the basis of a setting is a lattice")
+    s.lattice_basis()
 }
 
 fn describe_operations(k: &Value, options: &Value) -> Reply {

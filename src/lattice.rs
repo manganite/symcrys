@@ -1,11 +1,14 @@
 //! Lattices, the second building block of the groups with translations beside the point groups
-//! (ITA 2016 § 1.3.4, p. 36: "The Bravais groups of lattices provide a link between lattices and
+//! (ITA 2016 § 1.3.4.3, p. 36: "The Bravais groups of lattices provide a link between lattices and
 //! point groups, the two building blocks of space groups"), in every dimension: what describes a
 //! basis, a cell or a lattice.
 //!
 //! - the basis of a lattice ([`LatticeBasis`]), with its metric, its reciprocal basis, its
 //!   directions, face normals and angles, and the operations of a list that its Bravais group
-//!   holds; one lattice has infinitely many bases (ITA 2016 § 1.3.2.1, p. 22);
+//!   holds, made from its matrix, from the parameters of a cell
+//!   ([`CellParameters::lattice_basis`]) or for a setting in the Cartesian frame of the crate
+//!   ([`Setting::lattice_basis`](crate::Setting::lattice_basis)); one lattice has infinitely many
+//!   bases (ITA 2016 § 1.3.1, p. 22);
 //! - the parameters of a cell ([`CellParameters`], [`PlaneCellParameters`], [`CellAngles`]), its
 //!   single parameters and angles ([`CellParameter`], [`CellAngle`]), and the restrictions a point
 //!   group in a setting puts on them ([`CellRestrictions`], ITA 2016 Table 2.1.1.1, p. 143);
@@ -28,7 +31,7 @@
 //! use symcrys::crystal_classes::CrystalClass;
 //!
 //! let cell = CellParameters { a: 4.0, b: 4.0, c: 6.0, alpha: 90.0, beta: 90.0, gamma: 120.0 };
-//! let basis = cell.lattice()?;
+//! let basis = cell.lattice_basis()?;
 //! assert!((basis.metric()?.rows()[0][1] + 8.0).abs() < 1e-12);
 //! assert_eq!(LatticeSystem::Hexagonal.holohedry(), CrystalClass::_6OverMmm);
 //! # Ok::<(), symcrys::Error>(())

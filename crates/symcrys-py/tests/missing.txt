@@ -416,7 +416,7 @@ lattice::CellParameters::b
 lattice::CellParameters::beta
 lattice::CellParameters::c
 lattice::CellParameters::gamma
-lattice::CellParameters::lattice
+lattice::CellParameters::lattice_basis
 lattice::CellRestrictions
 lattice::CellRestrictions::equal
 lattice::CellRestrictions::fixed_angles
@@ -472,7 +472,7 @@ lattice::PlaneCellParameters
 lattice::PlaneCellParameters::a
 lattice::PlaneCellParameters::b
 lattice::PlaneCellParameters::gamma
-lattice::PlaneCellParameters::lattice
+lattice::PlaneCellParameters::lattice_basis
 lattice::PlaneLatticeSystem
 lattice::PlaneLatticeSystem::bravais_lattices
 lattice::PlaneLatticeSystem::holohedry

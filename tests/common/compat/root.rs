@@ -52,7 +52,7 @@ pub fn call(name: &str, args: Option<&[Value]>) -> Option<Reply> {
         }),
         "crystalFamily" => crystal_system(a(0)).map(|s| json!(crystal_family_name(s.family()))),
         "holohedry" => lattice_system(a(0)).map(|l| json!(l.holohedry().to_string())),
-        "latticeBasis" => class_setting(a(0), a(1)).map(|s| rows(s.lattice_basis().rows())),
+        "latticeBasis" => class_setting(a(0), a(1)).map(|s| rows(s.lattice_basis().basis().rows())),
         // Descriptions.
         "describeOperations" => describe_operations(a(0), a(1)),
         "symmetryDirections" => symmetry_directions(a(0), a(1)),
@@ -286,7 +286,7 @@ fn lattice_symmetry_directions_by_family() -> Reply {
 
 /// The lattice of the basis of a setting.
 fn setting_lattice(s: Setting<CrystalClass>) -> LatticeBasis<3> {
-    LatticeBasis::new(s.lattice_basis()).expect("the basis of a setting is a lattice")
+    s.lattice_basis()
 }
 
 /// A lattice direction with its Cartesian unit vector in the basis of the setting.
@@ -834,7 +834,7 @@ fn parameters(v: &Value) -> Result<CellParameters, Answer> {
 }
 
 fn lattice_from_parameters(p: &Value) -> Reply {
-    Ok(rows(parameters(p)?.lattice()?.basis().rows()))
+    Ok(rows(parameters(p)?.lattice_basis()?.basis().rows()))
 }
 
 fn lattice_parameters(basis: &Value) -> Reply {

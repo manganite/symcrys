@@ -418,7 +418,7 @@ fn cells_and_changes_of_coordinates_are_read_back_or_refused() {
         gamma: 90.0,
     };
     round_trip(&cell);
-    round_trip(&cell.lattice().expect("a cell"));
+    round_trip(&cell.lattice_basis().expect("a cell"));
     round_trip(&PlaneCellParameters {
         a: 1.0,
         b: 2.0,
@@ -612,7 +612,7 @@ fn the_results_of_the_catalogue_are_written() {
                 b: 2.0,
                 gamma: 90.0,
             }
-            .lattice()
+            .lattice_basis()
             .expect("a cell"),
         ),
     );

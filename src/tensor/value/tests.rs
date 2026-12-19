@@ -105,7 +105,7 @@ fn a_tensor_has_three_to_the_rank_finite_components_with_its_intrinsic_symmetry(
         }
     }
     // A deviation of exactly the tolerance is refused; a tolerance other than the default holds.
-    let loose = Tolerance::<IntrinsicSymmetry>::new(0.25).unwrap();
+    let loose = Tolerance::<Components>::new(0.25).unwrap();
     let u = vec![1.0, 0.5, 0.0, 0.25, 0.0, 0.0, 0.0, 0.0, 0.0];
     assert!(matches!(
         Tensor::<3>::new_with(s, u.clone(), loose),
@@ -332,7 +332,7 @@ fn deviations_along_several_swaps_of_the_indices_do_not_add_up_past_the_toleranc
         TensorKind::Polar,
         IntrinsicSymmetry::TotallySymmetric,
     );
-    let tolerance = Tolerance::<IntrinsicSymmetry>::new(1e-5).unwrap();
+    let tolerance = Tolerance::<Components>::new(1e-5).unwrap();
     let a = 0.9e-5;
     let mut t = vec![0.0; 27];
     t[0] = 1.0;

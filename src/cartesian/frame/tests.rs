@@ -177,7 +177,7 @@ fn the_rhombohedral_basis_is_the_obverse_one_of_the_hexagonal_cell() {
     ));
     // c_R = (0, −√3/3, 1/3), its entry y correctly rounded.
     let b = setting.lattice_basis();
-    assert_eq!(b.rows()[1][2], -(3.0_f64.sqrt() / 3.0));
+    assert_eq!(b.basis().rows()[1][2], -(3.0_f64.sqrt() / 3.0));
 }
 
 /// The basis of every setting: hexagonal for the hexagonal crystal family of three dimensions

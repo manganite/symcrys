@@ -323,23 +323,27 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
   }
 
   /**
-   * The lattice basis B of the setting in the Cartesian frame of the crate, its columns the
-   * basis vectors: the identity, but for hexagonal axes the hexagonal basis of edges 1, whose
-   * first two columns are (1, 0) and (−1/2, √3/2) in the plane of x and y, and for rhombohedral
-   * axes the obverse basis of that hexagonal cell (ITA 2016 Table 1.5.1.1, p. 78).
+   * The lattice basis of the setting in the Cartesian frame of the crate, the matrix B of its
+   * {@link LatticeBasis.basis} whose columns are the basis vectors: the identity, but for hexagonal
+   * axes the hexagonal basis of edges 1, whose first two columns are (1, 0) and (−1/2, √3/2) in the
+   * plane of x and y, and for rhombohedral axes the obverse basis of that hexagonal cell (ITA 2016
+   * Table 1.5.1.1, p. 78).
    *
    * @example
    * ```ts
    * import { CrystalClass } from 'symcrys';
    *
-   * CrystalClass.of('4mm').defaultSetting().latticeBasis(); // => [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
+   * CrystalClass.of('4mm').defaultSetting().latticeBasis().basis(); // => [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
    * ```
    */
-  latticeBasis(this: Setting<PointGroupKey>): readonly (readonly number[])[] {
+  latticeBasis(this: Setting<PointGroupKey>): LatticeBasis {
     this.#of(POINT_FAMILIES, 'Setting.latticeBasis');
-    return Flat.read(
-      call(() => native.setting_lattice_basis(this.#family(), this.#ordinal(), this.#index)),
-      (r) => r.rows(),
+    return given(
+      LatticeBasis,
+      Flat.read(
+        call(() => native.setting_lattice_basis(this.#family(), this.#ordinal(), this.#index)),
+        (r) => r.rows(),
+      ),
     );
   }
 

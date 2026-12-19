@@ -386,7 +386,7 @@ to them.
 | `Error::NotInteger` | `class NotIntegerError(SymcrysError): row: int, column: int, entry: Fraction` | `kind: 'NotInteger', data: { row: number; column: number; entry: Rational }` | Rule X. |
 | `Error::NotChangeOfBasis` | `class NotChangeOfBasisError(SymcrysError)` | `kind: 'NotChangeOfBasis', data: {}` | Rule X. |
 | `Error::NotWrittenFraction` | `class NotWrittenFractionError(SymcrysError): component: int, value: float` | `kind: 'NotWrittenFraction', data: { component: number; value: number }` | Rule X. |
-| `Error::InvalidTolerance` | `class InvalidToleranceError(SymcrysError): value: float, kind: str, bound: float` | `kind: 'InvalidTolerance', data: { value: number; kind: 'operations' \| 'directions' \| 'points' \| 'metric tensors' \| 'intrinsic symmetries of tensors'; bound: number }` | Rule X; `kind` the crate's text of the kind of tolerance, a union of literals in TypeScript. |
+| `Error::InvalidTolerance` | `class InvalidToleranceError(SymcrysError): value: float, kind: str, bound: float` | `kind: 'InvalidTolerance', data: { value: number; kind: 'operations' \| 'directions' \| 'points' \| 'metric tensors' \| 'components of tensors'; bound: number }` | Rule X; `kind` the crate's text of the kind of tolerance, a union of literals in TypeScript. |
 | `Error::DivisionByZero` | `class DivisionByZeroError(SymcrysError): operation: str` | `kind: 'DivisionByZero', data: { operation: string }` | Rule X. |
 | `Error::Parse` | `class ParseError(SymcrysError): input: str, expected: str` | `kind: 'Parse', data: { input: string; expected: string }` | Rule X. |
 | `Error::NotAGroup` | `class NotAGroupError(SymcrysError): group_defect: GroupDefect` | `kind: 'NotAGroup', data: { groupDefect: GroupDefect }` | Rule X. |
@@ -482,13 +482,14 @@ to them.
 | `tolerances::SYMMETRY_ELEMENTS` | `tolerances.SYMMETRY_ELEMENTS` | `tolerances.SYMMETRY_ELEMENTS` |  |
 | `Tolerance` | `float` | `number` | **Folded:** a number parameter `tolerance` (rule O), validated by the crate. |
 | `impl TryFrom<f64> for Tolerance` | `tolerance: float` | `tolerance: number` | **Folded:** into the number parameter `tolerance`, which the crate validates (rule O). |
-| `ToleranceKind` | `module symcrys.tolerances` | `const tolerances` | A sealed trait: the kinds are no types of a binding as kinds (their rows, and that of `IntrinsicSymmetry`); its counterpart is the module that holds the bound of each kind as a constant (decision 13). |
-| `ToleranceKind::BOUND` | `tolerances.OPERATIONS_TOLERANCE_BOUND, tolerances.DIRECTIONS_TOLERANCE_BOUND, tolerances.POINTS_TOLERANCE_BOUND, tolerances.METRIC_TOLERANCE_BOUND, tolerances.INTRINSIC_SYMMETRY_TOLERANCE_BOUND: float` | `tolerances.OPERATIONS_TOLERANCE_BOUND, tolerances.DIRECTIONS_TOLERANCE_BOUND, tolerances.POINTS_TOLERANCE_BOUND, tolerances.METRIC_TOLERANCE_BOUND, tolerances.INTRINSIC_SYMMETRY_TOLERANCE_BOUND: number` | Constants of `tolerances`, one per kind of tolerance (decision 13). |
+| `ToleranceKind` | `module symcrys.tolerances` | `const tolerances` | A sealed trait: the kinds are no types of a binding (their rows); its counterpart is the module that holds the bound of each kind as a constant (decision 13). |
+| `ToleranceKind::BOUND` | `tolerances.OPERATIONS_TOLERANCE_BOUND, tolerances.DIRECTIONS_TOLERANCE_BOUND, tolerances.POINTS_TOLERANCE_BOUND, tolerances.METRIC_TOLERANCE_BOUND, tolerances.COMPONENTS_TOLERANCE_BOUND: float` | `tolerances.OPERATIONS_TOLERANCE_BOUND, tolerances.DIRECTIONS_TOLERANCE_BOUND, tolerances.POINTS_TOLERANCE_BOUND, tolerances.METRIC_TOLERANCE_BOUND, tolerances.COMPONENTS_TOLERANCE_BOUND: number` | Constants of `tolerances`, one per kind of tolerance (decision 13). |
 | `ToleranceKind::NAME` | — | — | **Excluded:** the name of a kind of tolerance, which the error carries (`InvalidToleranceError.kind`). |
 | `Operations` | — | — | **Excluded:** the kind of a tolerance is given by the parameter that takes it. |
 | `Directions` | — | — | **Excluded:** the kind of a tolerance is given by the parameter that takes it. |
 | `Points` | — | — | **Excluded:** the kind of a tolerance is given by the parameter that takes it. |
 | `Metric` | — | — | **Excluded:** the kind of a tolerance is given by the parameter that takes it. |
+| `Components` | — | — | **Excluded:** the kind of a tolerance is given by the parameter that takes it. |
 | `EPSILON` | `EPSILON: float` | `EPSILON: number` | The default of every `tolerance`. |
 
 ## Operations
@@ -547,7 +548,7 @@ the note of each row names the families, found by compiling every method for eve
 | `Setting::symmetry_elements_in` | `symmetry_elements_in(self: Setting[AffineGroupKey], lower: FractionArrayLike, upper: FractionArrayLike) -> list[SymmetryElement]` | `symmetryElementsIn(this: Setting<AffineGroupKey>, lower: Rational[], upper: Rational[]): SymmetryElement[]` | PG, FG, LG. |
 | `Setting::cartesian_operations` | `cartesian_operations(self: Setting[CrystalClass \| PlanePointGroup \| LinePointGroup]) -> list[CartesianOp]; cartesian_operations(self: Setting[MagneticPointGroup]) -> list[CartesianOp[bool]]; cartesian_operations(self: Setting[PointGroupKey]) -> list[CartesianOp[bool \| None]]` | `cartesianOperations(this: Setting<CrystalClass \| PlanePointGroup \| LinePointGroup>): CartesianOp[]; cartesianOperations(this: Setting<MagneticPointGroup>): CartesianOp<boolean>[]; cartesianOperations(this: Setting<PointGroupKey>): CartesianOp<boolean \| undefined>[]` | CC, MPG, PPG, LPG; overloads per family, the operations of a magnetic point group with their time reversal (decision 4), and one for a setting whose family the type does not tell. |
 | `Setting::cartesian_generators` | `cartesian_generators(self: Setting[CrystalClass \| PlanePointGroup \| LinePointGroup]) -> list[CartesianOp]; cartesian_generators(self: Setting[MagneticPointGroup]) -> list[CartesianOp[bool]]; cartesian_generators(self: Setting[PointGroupKey]) -> list[CartesianOp[bool \| None]]` | `cartesianGenerators(this: Setting<CrystalClass \| PlanePointGroup \| LinePointGroup>): CartesianOp[]; cartesianGenerators(this: Setting<MagneticPointGroup>): CartesianOp<boolean>[]; cartesianGenerators(this: Setting<PointGroupKey>): CartesianOp<boolean \| undefined>[]` | CC, MPG, PPG, LPG; overloads as `cartesian_operations`, the generators of `generators` in their order. |
-| `Setting::lattice_basis` | `lattice_basis(self: Setting[PointGroupKey]) -> FloatArray` | `latticeBasis(this: Setting<PointGroupKey>): number[][]` | CC, MPG, PPG, LPG. |
+| `Setting::lattice_basis` | `lattice_basis(self: Setting[PointGroupKey]) -> LatticeBasis` | `latticeBasis(this: Setting<PointGroupKey>): LatticeBasis` | CC, MPG, PPG, LPG. |
 | `Setting::cartesian_group` | `cartesian_group(self: Setting[CrystalClass \| PlanePointGroup \| LinePointGroup]) -> CartesianGroup; cartesian_group(self: Setting[MagneticPointGroup]) -> CartesianGroup[bool]; cartesian_group(self: Setting[PointGroupKey]) -> CartesianGroup[bool \| None]` | `cartesianGroup(this: Setting<CrystalClass \| PlanePointGroup \| LinePointGroup>): CartesianGroup; cartesianGroup(this: Setting<MagneticPointGroup>): CartesianGroup<boolean>; cartesianGroup(this: Setting<PointGroupKey>): CartesianGroup<boolean \| undefined>` | CC, MPG, PPG, LPG; overloads as `cartesian_operations`. The group of the catalogue, a handle to static data (only the handle is released). |
 | `Setting::point_group_map` | `point_group_map(self: Setting[AffineGroupKey]) -> PointGroupMap` | `pointGroupMap(this: Setting<AffineGroupKey>): PointGroupMap` | PG, FG, LG. A `PointGroupMap` handle (rule Q). |
 | `Setting::point_group` | `point_group(self: Setting[PlaneGroup \| FriezeGroup]) -> Setting[PlanePointGroup]; point_group(self: Setting[LineGroup]) -> Setting[LinePointGroup]; point_group(self: Setting[AffineGroupKey]) -> Setting[PlanePointGroup] \| Setting[LinePointGroup]` | `pointGroup(this: Setting<PlaneGroup \| FriezeGroup>): Setting<PlanePointGroup>; pointGroup(this: Setting<LineGroup>): Setting<LinePointGroup>; pointGroup(this: Setting<AffineGroupKey>): Setting<PlanePointGroup> \| Setting<LinePointGroup>` | PG, FG, LG; overloads per family, and one for a setting whose family the type does not tell (decision 3). |
@@ -568,8 +569,8 @@ the note of each row names the families, found by compiling every method for eve
 | `FamilyGroupMap` | `class FamilyGroupMap(Generic[F])` | `class FamilyGroupMap<F extends Exclude<CatalogueKey, BlackWhitePointGroup>>` | A result value with methods (rule R). Traits: Eq. |
 | `FamilyGroupMap::setting` | `setting() -> Setting[F]` | `setting(): Setting<F>` |  |
 | `FamilyGroupMap::correspondence` | `correspondence() -> list[int]` | `correspondence(): number[]` |  |
-| `FormKinds` | — | — | **Excluded:** the kinds of crystal forms of the dimension `N`, a marker for `CrystalForm::form_type`; the binding types the form type instead (decision 2). |
-| `FormTypes` | — | — | **Excluded:** as `FormKinds`. |
+| `CrystalFormTypes` | — | — | **Excluded:** the crystal form types of the dimension `N`, a marker for `CrystalForm::form_type`; the binding types the form type instead (decision 2). |
+| `FormTypes` | — | — | **Excluded:** as `CrystalFormTypes`. |
 
 ## Descriptions of operations
 
@@ -843,7 +844,7 @@ the note of each row names the families, found by compiling every method for eve
 | `TensorRank::ALL` | `list(TensorRank)` | `TensorRank.ALL: TensorRank[]` | **Native:** Python: the iteration of the enum, defined in the order of `ALL`. |
 | `TensorRank::number` | `number() -> int` | `TensorRank.number(x: TensorRank): number` | TypeScript: a function of the namespace of the union (rule E). |
 | `TensorRank::new` | `TensorRank(indices: int)` | `TensorRank.from(indices: number): TensorRank` | Python: the enum made from the number of indices (`_missing_`). TypeScript: a union has no constructor; the namespace function `from`, as for the conversions of rule C. |
-| `IntrinsicSymmetry` | `class IntrinsicSymmetry(enum.Enum)` | `type IntrinsicSymmetry = 'General' \| 'SymmetricFirstPair' \| 'SymmetricLastPair' \| 'TotallySymmetric' \| 'Antisymmetric' \| 'SymmetricPairs' \| 'SymmetricPairsExchangeable'` | Rule E. Also the kind of a tolerance (`Tolerance<IntrinsicSymmetry>`), given in a binding by the parameter that takes it, as the other kinds. Traits: Display, FromStr, Eq, Hash. |
+| `IntrinsicSymmetry` | `class IntrinsicSymmetry(enum.Enum)` | `type IntrinsicSymmetry = 'General' \| 'SymmetricFirstPair' \| 'SymmetricLastPair' \| 'TotallySymmetric' \| 'Antisymmetric' \| 'SymmetricPairs' \| 'SymmetricPairsExchangeable'` | Rule E. Traits: Display, FromStr, Eq, Hash. |
 | `IntrinsicSymmetry::ALL` | `list(IntrinsicSymmetry)` | `IntrinsicSymmetry.ALL: IntrinsicSymmetry[]` | **Native:** Python: the iteration of the enum, defined in the order of `ALL`. |
 | `IntrinsicSymmetry::applies_at` | `applies_at(rank: TensorRank) -> bool` | `IntrinsicSymmetry.appliesAt(x: IntrinsicSymmetry, rank: TensorRank): boolean` | TypeScript: a function of the namespace of the union (rule E). |
 | `TimeParity` | `class TimeParity(enum.Enum)` | `type TimeParity = 'Even' \| 'Odd'` | Rule E. Traits: Display, FromStr, Eq, Hash. |
@@ -890,7 +891,7 @@ the note of each row names the families, found by compiling every method for eve
 | `lattice::CellParameters::alpha` | `alpha: float` | `readonly alpha: number` |  |
 | `lattice::CellParameters::beta` | `beta: float` | `readonly beta: number` |  |
 | `lattice::CellParameters::gamma` | `gamma: float` | `readonly gamma: number` |  |
-| `lattice::CellParameters::lattice` | `lattice() -> LatticeBasis` | `lattice(): LatticeBasis` |  |
+| `lattice::CellParameters::lattice_basis` | `lattice_basis() -> LatticeBasis` | `latticeBasis(): LatticeBasis` |  |
 | `lattice::CellParameters::angles` | `angles() -> CellAngles` | `angles(): CellAngles` |  |
 | `lattice::CellRestrictions` | `class CellRestrictions` | `interface CellRestrictions` | Fields only. Traits: PartialEq. |
 | `lattice::CellRestrictions::parameters` | `parameters: list[CellParameter]` | `readonly parameters: CellParameter[]` |  |
@@ -914,8 +915,8 @@ the note of each row names the families, found by compiling every method for eve
 | `lattice::LatticeBasis::angle_between_directions` | `angle_between_directions(u: DirectVector, v: DirectVector) -> float` | `angleBetweenDirections(u: DirectVector, v: DirectVector): number` | Each argument of its own kind, as in the crate. |
 | `lattice::LatticeBasis::angle_between_faces` | `angle_between_faces(h1: ReciprocalVector, h2: ReciprocalVector) -> float` | `angleBetweenFaces(h1: ReciprocalVector, h2: ReciprocalVector): number` | As `angle_between_directions`. |
 | `lattice::LatticeBasis::parameters` | `parameters() -> CellParameters \| PlaneCellParameters` | `parameters(): CellParameters \| PlaneCellParameters` | Of space (`CellParameters`) and the plane (`PlaneCellParameters`); raises `ValueError` (`RangeError`) for N = 1 (decision 17). |
-| `impl TryFrom<lattice::CellParameters> for lattice::LatticeBasis` | `CellParameters.lattice()` | `CellParameters.lattice()` | **Folded:** into `CellParameters::lattice`, the same conversion; no second name (rule C). |
-| `impl TryFrom<lattice::PlaneCellParameters> for lattice::LatticeBasis` | `PlaneCellParameters.lattice()` | `PlaneCellParameters.lattice()` | **Folded:** into `PlaneCellParameters::lattice`, the same conversion; no second name (rule C). |
+| `impl TryFrom<lattice::CellParameters> for lattice::LatticeBasis` | `CellParameters.lattice_basis()` | `CellParameters.latticeBasis()` | **Folded:** into `CellParameters::lattice_basis`, the same conversion; no second name (rule C). |
+| `impl TryFrom<lattice::PlaneCellParameters> for lattice::LatticeBasis` | `PlaneCellParameters.lattice_basis()` | `PlaneCellParameters.latticeBasis()` | **Folded:** into `PlaneCellParameters::lattice_basis`, the same conversion; no second name (rule C). |
 | `lattice::LatticeCell` | `class LatticeCell` | `type LatticeCell = { kind: … } \| …` | Data enum (rule D); its methods are, in TypeScript, functions of a namespace of the same name (rule E). Traits: Eq, Hash. |
 | `lattice::LatticeCell::lattice` | `lattice() -> BravaisLattice` | `LatticeCell.lattice(x: LatticeCell): BravaisLattice` | TypeScript: a function of the namespace of the union (rule E). |
 | `lattice::LatticeCell::basis` | `basis() -> FractionArray` | `LatticeCell.basis(x: LatticeCell): Rational[][]` | TypeScript: a function of the namespace of the union (rule E). |
@@ -953,7 +954,7 @@ the note of each row names the families, found by compiling every method for eve
 | `lattice::PlaneCellParameters::a` | `a: float` | `readonly a: number` |  |
 | `lattice::PlaneCellParameters::b` | `b: float` | `readonly b: number` |  |
 | `lattice::PlaneCellParameters::gamma` | `gamma: float` | `readonly gamma: number` |  |
-| `lattice::PlaneCellParameters::lattice` | `lattice() -> LatticeBasis` | `lattice(): LatticeBasis` |  |
+| `lattice::PlaneCellParameters::lattice_basis` | `lattice_basis() -> LatticeBasis` | `latticeBasis(): LatticeBasis` |  |
 | `lattice::PlaneLatticeSystem` | `class PlaneLatticeSystem(enum.Enum)` | `type PlaneLatticeSystem = 'Oblique' \| 'Rectangular' \| 'Square' \| 'Hexagonal'` | Rule E. Traits: Eq, Hash, Ord. |
 | `lattice::PlaneLatticeSystem::ALL` | `list(PlaneLatticeSystem)` | `PlaneLatticeSystem.ALL: PlaneLatticeSystem[]` | **Native:** Python: the iteration of the enum, defined in the order of `ALL`. |
 | `lattice::PlaneLatticeSystem::bravais_lattices` | `bravais_lattices() -> list[PlaneBravaisLattice]` | `PlaneLatticeSystem.bravaisLattices(x: PlaneLatticeSystem): PlaneBravaisLattice[]` | TypeScript: a function of the namespace of the union (rule E). |

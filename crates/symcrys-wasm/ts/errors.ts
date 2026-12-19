@@ -262,7 +262,7 @@ export interface SymcrysErrorData {
       | 'directions'
       | 'points'
       | 'metric tensors'
-      | 'intrinsic symmetries of tensors';
+      | 'components of tensors';
     readonly bound: number;
   };
   /** A division by zero. */

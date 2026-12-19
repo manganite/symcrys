@@ -6,7 +6,7 @@ use super::form::{component_count, index_digits};
 use super::spec::{IntrinsicSymmetry, TensorRank, TensorSpec};
 use super::value::{Tensor, check_intrinsic_symmetry};
 use crate::error::{Error, Result};
-use crate::tolerances::Tolerance;
+use crate::tolerances::{Components, Tolerance};
 
 /// The factor of the components of a Voigt index α = 4, 5, 6 of one index pair: two where ITC
 /// defines the Voigt component as the sum of the two symmetric components (the strain
@@ -225,7 +225,7 @@ impl Tensor<3> {
         spec: TensorSpec,
         voigt: &Voigt,
         factors: &[VoigtFactor],
-        tolerance: Tolerance<IntrinsicSymmetry>,
+        tolerance: Tolerance<Components>,
     ) -> Result<Self> {
         crate::error::named("Tensor::read_voigt_with", || {
             let operation = "Tensor::read_voigt_with";

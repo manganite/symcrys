@@ -240,7 +240,10 @@ fn the_rhombohedral_lattice_basis_is_the_obverse_cell_of_table_1_5_1_1() {
         ) else {
             continue;
         };
-        let (h, r) = (hexagonal.lattice_basis(), rhombohedral.lattice_basis());
+        let (h, r) = (
+            *hexagonal.lattice_basis().basis(),
+            *rhombohedral.lattice_basis().basis(),
+        );
         for (i, row) in r.rows().iter().enumerate() {
             for (j, &entry) in row.iter().enumerate() {
                 let expected: f64 = (0..3).map(|k| h.rows()[i][k] * q[k][j]).sum();

@@ -254,16 +254,16 @@ export const tolerances: {
    */
   readonly METRIC_TOLERANCE_BOUND: number;
   /**
-   * The bound of a tolerance of the intrinsic symmetries of tensors.
+   * The bound of a tolerance of the components of tensors.
    *
    * @example
    * ```ts
    * import { tolerances } from 'symcrys';
    *
-   * tolerances.INTRINSIC_SYMMETRY_TOLERANCE_BOUND > 0; // => true
+   * tolerances.COMPONENTS_TOLERANCE_BOUND > 0; // => true
    * ```
    */
-  readonly INTRINSIC_SYMMETRY_TOLERANCE_BOUND: number;
+  readonly COMPONENTS_TOLERANCE_BOUND: number;
 } = {} as typeof tolerances;
 
 /** Reads the constants of the crate once the native module is initialised; called by the entries

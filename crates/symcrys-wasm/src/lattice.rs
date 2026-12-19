@@ -159,13 +159,15 @@ pub fn cell_parameters_from_json(
     Ok(Flat::of(&p, "CellParameters.fromJSON")?)
 }
 
-/// `lattice()` of `CellParameters`: the lattice of the cell in the Cartesian frame of the crate.
+/// `latticeBasis()` of `CellParameters`: the lattice basis of the cell in the Cartesian frame of
+/// the crate.
 ///
 /// # Errors
 ///
-/// A `TypeError` for a parameter that is no number; the refusals of [`CellParameters::lattice`].
+/// A `TypeError` for a parameter that is no number; the refusals of
+/// [`CellParameters::lattice_basis`].
 #[wasm_bindgen]
-pub fn cell_parameters_lattice(
+pub fn cell_parameters_lattice_basis(
     #[wasm_bindgen(unchecked_param_type = "number")] a: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] b: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] c: &JsValue,
@@ -173,10 +175,10 @@ pub fn cell_parameters_lattice(
     #[wasm_bindgen(unchecked_param_type = "number")] beta: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] gamma: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
-    const OPERATION: &str = "CellParameters.lattice";
+    const OPERATION: &str = "CellParameters.latticeBasis";
     let p = space([a, b, c, alpha, beta, gamma], OPERATION)?;
     Ok(basis_result(
-        &p.lattice().map_err(Refusal::of(OPERATION))?,
+        &p.lattice_basis().map_err(Refusal::of(OPERATION))?,
         OPERATION,
     )?)
 }
@@ -261,22 +263,22 @@ pub fn plane_cell_parameters_from_json(
     Ok(Flat::of(&p, OPERATION)?)
 }
 
-/// `lattice()` of `PlaneCellParameters`: the lattice of the cell of the plane.
+/// `latticeBasis()` of `PlaneCellParameters`: the lattice basis of the cell of the plane.
 ///
 /// # Errors
 ///
 /// A `TypeError` for a parameter that is no number; the refusals of
-/// [`PlaneCellParameters::lattice`].
+/// [`PlaneCellParameters::lattice_basis`].
 #[wasm_bindgen]
-pub fn plane_cell_parameters_lattice(
+pub fn plane_cell_parameters_lattice_basis(
     #[wasm_bindgen(unchecked_param_type = "number")] a: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] b: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] gamma: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
-    const OPERATION: &str = "PlaneCellParameters.lattice";
+    const OPERATION: &str = "PlaneCellParameters.latticeBasis";
     let p = plane([a, b, gamma], OPERATION)?;
     Ok(basis_result(
-        &p.lattice().map_err(Refusal::of(OPERATION))?,
+        &p.lattice_basis().map_err(Refusal::of(OPERATION))?,
         OPERATION,
     )?)
 }

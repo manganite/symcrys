@@ -100,9 +100,9 @@ fn the_texts_of_cells_say_what_is_wrong_and_how_to_pass_it() {
                     beta: 90.0,
                     gamma: 90.0,
                 }
-                .lattice(),
+                .lattice_basis(),
             ),
-            "CellParameters::lattice: an edge length is not above 0: pass positive edge lengths",
+            "CellParameters::lattice_basis: an edge length is not above 0: pass positive edge lengths",
         ),
         // An angle of 180°, outside (0°, 180°).
         (
@@ -115,9 +115,9 @@ fn the_texts_of_cells_say_what_is_wrong_and_how_to_pass_it() {
                     beta: 90.0,
                     gamma: 180.0,
                 }
-                .lattice(),
+                .lattice_basis(),
             ),
-            "CellParameters::lattice: the angles give no cell: each must lie between 0° and 180°, \
+            "CellParameters::lattice_basis: the angles give no cell: each must lie between 0° and 180°, \
              and V/(abc) = √(1 − cos²α − cos²β − cos²γ + 2 cos α cos β cos γ) above 1e-6, at or \
              below which a cell is degenerate; pass the angles of a cell that is not degenerate",
         ),
@@ -132,9 +132,9 @@ fn the_texts_of_cells_say_what_is_wrong_and_how_to_pass_it() {
                     beta: 120.0,
                     gamma: 120.0,
                 }
-                .lattice(),
+                .lattice_basis(),
             ),
-            "CellParameters::lattice: the angles give no cell: each must lie between 0° and 180°, \
+            "CellParameters::lattice_basis: the angles give no cell: each must lie between 0° and 180°, \
              and V/(abc) = √(1 − cos²α − cos²β − cos²γ + 2 cos α cos β cos γ) above 1e-6, at or \
              below which a cell is degenerate; pass the angles of a cell that is not degenerate",
         ),
@@ -145,9 +145,9 @@ fn the_texts_of_cells_say_what_is_wrong_and_how_to_pass_it() {
                     b: 1.0,
                     gamma: 0.0,
                 }
-                .lattice(),
+                .lattice_basis(),
             ),
-            "PlaneCellParameters::lattice: the angle gives no cell: γ must lie between 0° and \
+            "PlaneCellParameters::lattice_basis: the angle gives no cell: γ must lie between 0° and \
              180°, and sin γ above 1e-6, at or below which a cell is degenerate; pass the angle of \
              a cell that is not degenerate",
         ),
@@ -751,7 +751,7 @@ fn an_error_names_the_method_the_caller_called_not_one_it_calls_inside() {
     assert_eq!(operation(shear.compose(&shear)), "SymOp::compose");
     // Reading builds the indices with `Hkil::new`.
     assert_eq!(operation("(1000)".parse::<Hkil>()), "Hkil::from_str");
-    // The conversion builds the lattice with `CellParameters::lattice`.
+    // The conversion builds the lattice with `CellParameters::lattice_basis`.
     let flat = CellParameters {
         a: 0.0,
         b: 1.0,

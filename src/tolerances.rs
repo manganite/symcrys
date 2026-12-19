@@ -16,7 +16,9 @@ use crate::tensor::TensorRank;
 
 pub(crate) mod kinds;
 
-pub(crate) use kinds::{Directions, Metric, Operations, Points, Tolerance, reason_of_bound};
+pub(crate) use kinds::{
+    Components, Directions, Metric, Operations, Points, Tolerance, reason_of_bound,
+};
 
 /// A number of a caller within this of a fraction with a denominator of at most
 /// [`EXACT_DENOMINATOR`] is that fraction written to rounding, whatever the tolerance: 0.333333333
