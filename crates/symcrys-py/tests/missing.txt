@@ -66,23 +66,8 @@ CartesianOperationDescription::n
 CartesianOperationDescription::sense
 CatalogueKey
 CatalogueKey::ordinal
-ConventionalDefect
-ConventionalDefect::LinearParts
-ConventionalDefect::Translation
-CoordinateChange
 CoordinateChange::direction
 CoordinateChange::face
-CoordinateChange::from_linear
-CoordinateChange::identity
-CoordinateChange::inverse
-CoordinateChange::inverse_linear_part
-CoordinateChange::linear_part
-CoordinateChange::metric
-CoordinateChange::new
-CoordinateChange::origin_shift
-CoordinateChange::point
-CoordinateChange::read
-CoordinateChange::then
 Coordinates
 Coordinates::constant
 Coordinates::from_linear
@@ -101,47 +86,12 @@ DirectionElements::direction
 DirectionElements::has_mirror
 DirectionElements::rotation
 DirectionElements::rotoinversion
-EPSILON
-Error
-Error::Ambiguous
-Error::DivisionByZero
-Error::FormUnresolved
-Error::InvalidInput
-Error::InvalidTolerance
-Error::MetricNotKept
-Error::NoGroupWithin
-Error::NotChangeOfBasis
-Error::NotClosed
-Error::NotConventional
-Error::NotCrystallographic
-Error::NotCrystallographicOrder
-Error::NotFinite
-Error::NotGroup
-Error::NotInteger
-Error::NotIntrinsicallySymmetric
-Error::NotOrthogonal
-Error::NotRational
-Error::NotUnimodular
-Error::NotWrittenFraction
-Error::OrderExceeded
-Error::OutOfRange
-Error::Overflow
-Error::Parse
-Error::Singular
-Error::SymmetryElementsExceeded
-Error::ToleranceBelowDeviation
-Error::UnknownSetting
-Error::ZeroVector
 Facet
 Facet::inequality
 Facet::vertices
 FamilyGroupMap
 FamilyGroupMap::correspondence
 FamilyGroupMap::setting
-GroupDefect
-GroupDefect::Duplicate
-GroupDefect::IdentityMissing
-GroupDefect::ProductMissing
 Hkil
 Hkil::indices
 Hkil::new
@@ -302,13 +252,6 @@ TensorSpec::kind
 TensorSpec::new
 TensorSpec::rank
 TimeParity
-ToleranceDefect
-ToleranceDefect::FarFrom
-ToleranceDefect::NearCopies
-ToleranceDefect::Residual
-ToleranceDefect::Unsettled
-ToleranceKind
-ToleranceKind::BOUND
 Uvtw
 Uvtw::indices
 Uvtw::new
@@ -329,23 +272,8 @@ WyckoffPosition::letter
 WyckoffPosition::multiplicity
 WyckoffPosition::site_symmetry_operations
 WyckoffPosition::site_symmetry_symbol
-[only] symcrys.crystal_classes:CrystalClassSymbol
-[only] symcrys.frieze_groups:FriezeGroupSymbol
-[only] symcrys.line_groups:LineGroupSymbol
-[only] symcrys.line_point_groups:LinePointGroupSymbol
-[only] symcrys.magnetic_point_groups:BlackWhitePointGroupSymbol
 [only] symcrys.magnetic_point_groups:MagneticPointGroup.kind
-[only] symcrys.magnetic_point_groups:MagneticPointGroupSymbol
-[only] symcrys.plane_groups:PlaneGroupSymbol
-[only] symcrys.plane_point_groups:PlanePointGroupSymbol
-[only] symcrys:FloatArray
-[only] symcrys:FloatArrayLike
-[only] symcrys:FractionArray
-[only] symcrys:FractionArrayLike
-[only] symcrys:IntArray
-[only] symcrys:IntArrayLike
-crystal_classes
-crystal_classes::CrystalClass
+crystal_classes::CrystalClass: Ord
 crystal_classes::CrystalClass::allowed_properties
 crystal_classes::CrystalClass::allows_property
 crystal_classes::CrystalClass::crystal_system
@@ -376,8 +304,7 @@ crystal_classes::Eigensymmetry::Class
 crystal_classes::Eigensymmetry::Cone
 crystal_classes::Eigensymmetry::Cylinder
 crystal_classes::HhlCondition
-frieze_groups
-frieze_groups::FriezeGroup
+frieze_groups::FriezeGroup: Ord
 frieze_groups::FriezeGroup::crystal_system
 frieze_groups::FriezeGroup::default_setting
 frieze_groups::FriezeGroup::number
@@ -492,8 +419,7 @@ lattices::RhombohedralSetting
 lattices::TripleHexagonalCell
 lattices::UniqueAxis
 lattices::UniqueAxis::letter
-line_groups
-line_groups::LineGroup
+line_groups::LineGroup: Ord
 line_groups::LineGroup::default_setting
 line_groups::LineGroup::number
 line_groups::LineGroup::patterson_symmetry
@@ -501,12 +427,11 @@ line_groups::LineGroup::setting
 line_groups::LineGroup::setting_with
 line_groups::LineGroup::settings
 line_groups::LineGroup::symbol
-line_point_groups
 line_point_groups::LineCrystalFormType
 line_point_groups::LineCrystalFormType::eigensymmetry
 line_point_groups::LineCrystalFormType::faces
 line_point_groups::LineCrystalFormType::names
-line_point_groups::LinePointGroup
+line_point_groups::LinePointGroup: Ord
 line_point_groups::LinePointGroup::default_setting
 line_point_groups::LinePointGroup::is_centrosymmetric
 line_point_groups::LinePointGroup::is_enantiomorphic
@@ -517,11 +442,10 @@ line_point_groups::LinePointGroup::setting
 line_point_groups::LinePointGroup::setting_with
 line_point_groups::LinePointGroup::settings
 line_point_groups::LinePointGroup::symbol
-magnetic_point_groups
-magnetic_point_groups::BlackWhitePointGroup
+magnetic_point_groups::BlackWhitePointGroup: Ord
 magnetic_point_groups::BlackWhitePointGroup::crystal_class
 magnetic_point_groups::BlackWhitePointGroup::symbol
-magnetic_point_groups::MagneticPointGroup
+magnetic_point_groups::MagneticPointGroup: Ord
 magnetic_point_groups::MagneticPointGroup::BlackWhite
 magnetic_point_groups::MagneticPointGroup::Grey
 magnetic_point_groups::MagneticPointGroup::White
@@ -543,8 +467,7 @@ magnetic_point_groups::MagneticPointGroup::setting_with
 magnetic_point_groups::MagneticPointGroup::settings
 magnetic_point_groups::MagneticPointGroup::shubnikov_symbol
 magnetic_point_groups::MagneticPointGroup::symbol
-plane_groups
-plane_groups::PlaneGroup
+plane_groups::PlaneGroup: Ord
 plane_groups::PlaneGroup::bravais_lattice
 plane_groups::PlaneGroup::centring_translations
 plane_groups::PlaneGroup::crystal_system
@@ -555,7 +478,6 @@ plane_groups::PlaneGroup::setting
 plane_groups::PlaneGroup::setting_with
 plane_groups::PlaneGroup::settings
 plane_groups::PlaneGroup::symbol
-plane_point_groups
 plane_point_groups::PlaneCrystalFamily
 plane_point_groups::PlaneCrystalFormType
 plane_point_groups::PlaneCrystalFormType::edges
@@ -564,7 +486,7 @@ plane_point_groups::PlaneCrystalFormType::names
 plane_point_groups::PlaneCrystalSystem
 plane_point_groups::PlaneCrystalSystem::crystal_family
 plane_point_groups::PlaneCrystalSystem::lattice_systems
-plane_point_groups::PlanePointGroup
+plane_point_groups::PlanePointGroup: Ord
 plane_point_groups::PlanePointGroup::crystal_system
 plane_point_groups::PlanePointGroup::default_setting
 plane_point_groups::PlanePointGroup::is_centrosymmetric
@@ -577,19 +499,3 @@ plane_point_groups::PlanePointGroup::setting
 plane_point_groups::PlanePointGroup::setting_with
 plane_point_groups::PlanePointGroup::settings
 plane_point_groups::PlanePointGroup::symbol
-tolerances
-tolerances::CALLER_GROUP_ORDER
-tolerances::CRYSTAL_CLASS_ORDER
-tolerances::EXACT_GROUP_MATCH
-tolerances::EXACT_GROUP_PASSES
-tolerances::EXACT_GROUP_RESIDUAL
-tolerances::FLAT_CELL_RATIO
-tolerances::HALF_LEAST_DISTANCE
-tolerances::LARGEST_EXACT_COUNT
-tolerances::LINE_POINT_GROUP_ORDER
-tolerances::MAGNETIC_POINT_GROUP_ORDER
-tolerances::NEAR_COPIES_FACTOR
-tolerances::PLANE_POINT_GROUP_ORDER
-tolerances::SYMMETRY_ELEMENT_COUNT
-tolerances::WRITTEN_FRACTION_DENOMINATOR
-tolerances::WRITTEN_FRACTION_EPSILON

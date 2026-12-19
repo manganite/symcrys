@@ -1,13 +1,124 @@
 """Crystallographic symmetry following the International Tables for Crystallography.
 
-The version of the package, which is that of the crate ``symcrys``, is ``__version__``:
+The package gives the crate ``symcrys`` to Python: the generic types and analyses at its root,
+the families of groups in their modules (`symcrys.crystal_classes`, `symcrys.plane_groups`, …)
+and the bounds of the crate in `symcrys.tolerances`. Matrices and vectors are NumPy arrays,
+exact rationals `fractions.Fraction`, and a value that the crate refuses raises a `SymcrysError`.
 
 >>> import symcrys
+>>> from fractions import Fraction
+>>> change = symcrys.CoordinateChange([[1, 0], [0, 1]], [Fraction(1, 2), 0])
+>>> change.point([1, 1])
+array([Fraction(1, 2), Fraction(1, 1)], dtype=object)
+
+The version of the package, which is that of the crate ``symcrys``, is ``__version__``:
+
 >>> from importlib.metadata import version
 >>> symcrys.__version__ == version("symcrys")
 True
 """
 
+from symcrys._arrays import (
+    FloatArray,
+    FloatArrayLike,
+    FractionArray,
+    FractionArrayLike,
+    IntArray,
+    IntArrayLike,
+)
+from symcrys._errors import (
+    AmbiguousError,
+    ConventionalDefect,
+    DivisionByZeroError,
+    FormUnresolvedError,
+    GroupDefect,
+    InvalidInputError,
+    InvalidToleranceError,
+    MetricNotKeptError,
+    NoGroupWithinError,
+    NotChangeOfBasisError,
+    NotClosedError,
+    NotConventionalError,
+    NotCrystallographicError,
+    NotCrystallographicOrderError,
+    NotFiniteError,
+    NotGroupError,
+    NotIntegerError,
+    NotIntrinsicallySymmetricError,
+    NotOrthogonalError,
+    NotRationalError,
+    NotUnimodularError,
+    NotWrittenFractionError,
+    OrderExceededError,
+    OutOfRangeError,
+    ParseError,
+    SingularError,
+    SymcrysError,
+    SymmetryElementsExceededError,
+    ToleranceBelowDeviationError,
+    ToleranceDefect,
+    UnknownSettingError,
+    ZeroVectorError,
+)
+from symcrys._errors import OverflowError as OverflowError
+from symcrys._native import EPSILON as EPSILON
+from symcrys._native import CoordinateChange as CoordinateChange
 from symcrys._native import __version__ as __version__
 
-__all__: list[str] = []
+# The modules of the families and of the bounds, attributes of the package as the modules of the
+# crate are paths of it.
+from symcrys import (
+    crystal_classes,
+    frieze_groups,
+    line_groups,
+    line_point_groups,
+    magnetic_point_groups,
+    plane_groups,
+    plane_point_groups,
+    tolerances,
+)
+
+# `OverflowError` is an attribute of the package but no name of `__all__`, so that
+# `from symcrys import *` does not hide Python's own (crates/MAPPING.md, rule X).
+__all__ = [
+    "EPSILON",
+    "AmbiguousError",
+    "ConventionalDefect",
+    "CoordinateChange",
+    "DivisionByZeroError",
+    "FloatArray",
+    "FloatArrayLike",
+    "FormUnresolvedError",
+    "FractionArray",
+    "FractionArrayLike",
+    "GroupDefect",
+    "IntArray",
+    "IntArrayLike",
+    "InvalidInputError",
+    "InvalidToleranceError",
+    "MetricNotKeptError",
+    "NoGroupWithinError",
+    "NotChangeOfBasisError",
+    "NotClosedError",
+    "NotConventionalError",
+    "NotCrystallographicError",
+    "NotCrystallographicOrderError",
+    "NotFiniteError",
+    "NotGroupError",
+    "NotIntegerError",
+    "NotIntrinsicallySymmetricError",
+    "NotOrthogonalError",
+    "NotRationalError",
+    "NotUnimodularError",
+    "NotWrittenFractionError",
+    "OrderExceededError",
+    "OutOfRangeError",
+    "ParseError",
+    "SingularError",
+    "SymcrysError",
+    "SymmetryElementsExceededError",
+    "ToleranceBelowDeviationError",
+    "ToleranceDefect",
+    "UnknownSettingError",
+    "ZeroVectorError",
+]

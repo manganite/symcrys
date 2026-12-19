@@ -186,8 +186,10 @@ to them.
   integer, or `NaN`, where an integer is asked is a `TypeError`. Where the crate takes exact or
   floating-point input in one method (`Point`, `T: Real`), the type of the entries decides
   (decision 8). The exact and the floating-point overloads of the stubs overlap for sequences of
-  `int`: the exact overload comes first, so that `int` input is exact, and the floating-point one
-  carries `# type: ignore[overload-overlap]`.
+  `int`: the exact overload comes first, so that `int` input is exact, and carries, as mypy reports
+  the overlap at the first of the two, `# type: ignore[overload-overlap]`. The nested sequences of
+  an input type are one `Sequence` of entries or rows (`Sequence[int | Fraction | Sequence[int |
+  Fraction]]`), so that mypy reads a literal list of an `int` and a `Fraction` as the input it is.
 - **Rule K, keys.** A key type (`CrystalClass`, …) is an `enum.Enum` in Python whose members are
   named as the variants and whose values are the symbols as the crate writes them (`Display`),
   made by `CrystalClass("4/mmm")` from any text the crate reads (`FromStr`, through `_missing_`),
@@ -208,10 +210,15 @@ to them.
   the keys and `ALL` are made of, and to check the unions, written out where the modules of the
   layer declare them (decision 24), which it writes when run alone; a union that is stale or of
   another form fails the build); the coverage test holds the members of every bound key and
-  enumeration to the same file. A member whose name begins with `_` (`_4Mm`) is one
-  that Python reads as private and `stubtest` skips: its name in Python is that of the variant
-  until the plan of the bindings decides a scheme of Python's own, before the Python package binds
-  the keys.
+  enumeration to the same file. In Python a variant that begins with `_` because its symbol begins
+  with a digit, a name that Python reads as private and `stubtest` skips, writes that digit as an
+  English word and keeps the rest of its name (`GUIDE.md` §5, "Bindings", "Keys"): `One` (`1`),
+  `Two22` (`222`), `FourMm` (`4mm`), `SixOverMmm` (`6/mmm`), `Three21P` (`321'`); every other
+  member is named as its variant. In Python the script is `crates/symcrys-py/scripts/members.py`,
+  which writes the members of each key and enumeration that a module of the package declares, and
+  the union of the symbols of each key, `CrystalClassSymbol = Literal["1"] | Literal["-1"] | …`,
+  one `Literal` per symbol, so that it is a union at run time as `stubtest` asks of a union, where
+  the module declares them; the coverage test holds both to `members.txt` by that scheme.
 - **Rule E, enumerations.** An enum without data that is no key is an `enum.Enum` in Python,
   members named as the variants, defined in the order of its `ALL` where it has one; the value of
   a member is the text of `Display` where the type has one, else the name of the variant. In

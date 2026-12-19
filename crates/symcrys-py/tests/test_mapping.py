@@ -17,6 +17,7 @@ import builtins
 import enum
 import functools
 import importlib
+import importlib.util
 import inspect
 import pkgutil
 import re
@@ -29,6 +30,7 @@ from pathlib import Path
 MAPPING = Path(__file__).resolve().parents[2] / "MAPPING.md"
 MEMBERS = Path(__file__).resolve().parents[2] / "members.txt"
 MISSING = Path(__file__).resolve().parent / "missing.txt"
+SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "members.py"
 
 HEADER = ["Rust", "Python", "TypeScript", "Note"]
 ONLY_HEADER = ["Python", "TypeScript", "Note"]
@@ -121,14 +123,31 @@ def read_only() -> list[str]:
     return items
 
 
+@functools.cache
+def members_script() -> types.ModuleType:
+    """The script that writes the members into the modules of the package, `scripts/members.py`."""
+    spec = importlib.util.spec_from_file_location("members", SCRIPT)
+    assert spec is not None and spec.loader is not None, f"the script {SCRIPT}"
+    script = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(script)
+    return script
+
+
+def python_name(variant: str) -> str:
+    """The name in Python of the member of the variant `variant` (rule K), by the scheme of the
+    script that writes the members."""
+    name: str = members_script().python_name(variant)
+    return name
+
+
 def read_members() -> dict[str, list[tuple[str, str]]]:
     """The members of the keys and enumerations of the crate, by the path of their type: the
-    name and the value of each, in their order."""
+    name in Python and the value of each, in their order."""
     members: dict[str, list[tuple[str, str]]] = defaultdict(list)
     for line in MEMBERS.read_text(encoding="utf-8").splitlines():
         if line and not line.startswith("#"):
             path, name, value = line.split("\t")
-            members[path].append((name, value))
+            members[path].append((python_name(name), value))
     return dict(members)
 
 
@@ -528,7 +547,9 @@ def test_every_counterpart_is_bound_or_listed_as_missing() -> None:
             reason = "is bound"
         errors.append(f"`{line}` {reason}: remove it from tests/missing.txt")
     for line in sorted(missing - set(listed)):
-        errors.append(f"`{line}` has no counterpart in the package: bind it, or list it in tests/missing.txt")
+        errors.append(
+            f"`{line}` has no counterpart in the package: bind it, or list it in tests/missing.txt"
+        )
     assert not errors, "\n".join(errors)
 
 
@@ -555,6 +576,13 @@ def test_the_members_of_keys_and_enumerations_are_those_of_the_crate() -> None:
                 if extra or lacking
                 else f"`{path}`: the members are not in the order of the crate"
             )
+        # The union of the symbols of a key (rule K), an item of the bindings only beside it.
+        # A union of one `Literal` per symbol, or one `Literal` of a key of one member.
+        symbols = getattr(importlib.import_module(cls.__module__), f"{cls.__name__}Symbol", None)
+        literals = typing.get_args(symbols) if typing.get_origin(symbols) is typing.Union else ()
+        written = [v for literal in literals or (symbols,) for v in typing.get_args(literal)]
+        if symbols is not None and written != [v for _, v in expected]:
+            errors.append(f"`{path}`: {cls.__name__}Symbol is not the union of its symbols")
     assert not errors, "\n".join(errors)
 
 
@@ -588,7 +616,9 @@ def test_every_export_is_a_counterpart() -> None:
                     f"{module.__name__}.{name} is no counterpart of a row and no item of the "
                     "bindings only"
                 )
-            if isinstance(value, type) and not is_package_class(value):
+            # An alias of a generic type (`NDArray[int64]`) is no class, though Python 3.10 says so.
+            is_class = isinstance(value, type) and not isinstance(value, types.GenericAlias)
+            if is_class and not is_package_class(value):
                 errors.append(f"{module.__name__}.{name} is a class of no module of the package")
             if not is_package_class(value):
                 continue

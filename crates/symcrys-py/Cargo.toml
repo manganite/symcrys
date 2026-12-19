@@ -17,8 +17,12 @@ test = false
 doctest = false
 
 [dependencies]
+# NumPy arrays of the results (`crates/MAPPING.md`, rule N), on the stable ABI as `pyo3`.
+numpy = "0.30.0"
 # The stable ABI of Python 3.10 and later: one wheel per platform.
 pyo3 = { version = "0.30.1", features = ["abi3-py310"] }
+# Without its feature `serde`: the binding converts into types of its own (GUIDE.md §5, "Bindings").
+symcrys = { path = "../.." }
 
 [lints]
 workspace = true

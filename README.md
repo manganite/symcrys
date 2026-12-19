@@ -63,8 +63,10 @@ version of its format that the test reads: `<nightly>` is the toolchain pinned i
 (`CARGO_TARGET_DIR`, or `target`), or from the path in `SYMCRYS_RUSTDOC_JSON`. After a change of
 the keys or enumerations of the crate, `SYMCRYS_WRITE_MEMBERS=1 cargo test --test
 api_mapping_audit` writes `crates/members.txt`, their members, which the tests of the bindings
-read, and `npm run members` in `crates/symcrys-wasm` writes their unions into the layer in
-TypeScript, which the build checks.
+read, `npm run members` in `crates/symcrys-wasm` writes their unions into the layer in
+TypeScript, which the build checks, and `python scripts/members.py` in `crates/symcrys-py` writes
+the members and the unions of the symbols of the keys into the modules of the Python package, which
+its tests check.
 
 The gates `wasm` and `python` build and test the bindings, each from the root of the checkout. The
 npm package, `wasm`, needs the Rust target `wasm32-unknown-unknown`, Node, and the wasm-bindgen CLI
@@ -102,12 +104,15 @@ maturin build --release --locked --out ../../target/wheels
 python -m pip install --force-reinstall ../../target/wheels/symcrys-*.whl
 python -m pytest                           # with the package against crates/MAPPING.md and
                                            #   the examples of the docs
-python -m mypy --strict python tests
+python -m mypy --strict python tests scripts
 python -m mypy.stubtest symcrys            # the stubs against the native module
 ```
 
 maturin builds the Python package. A plain `cargo build` of `symcrys-py` (or of the workspace) links
-the native module against libpython and needs Python's development library; no gate runs it.
+the native module against libpython and needs Python's development library; no gate runs it. The
+workflow `wheels` (`.github/workflows/wheels.yml`) builds and tests the wheel of each platform the
+package is published for, Linux in the manylinux container of its architecture
+(`maturin build --release --locked --manylinux 2_28`).
 
 The rules for code and documentation: [`GUIDE.md`](GUIDE.md); the working process for
 contributors, human or agent: [`CLAUDE.md`](CLAUDE.md).
