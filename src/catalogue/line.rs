@@ -471,8 +471,7 @@ impl FormFamily<1> for LinePointGroup {
 
     fn form_frame(setting: Setting<Self>) -> FormFrame<Self, 1> {
         FormFrame {
-            holohedry: point_group::holohedry::<Self>(Self::lattice_systems_of(setting.key()))
-                .default_setting(),
+            holohedry: Self::holohedry_of(setting.key()).default_setting(),
             change: None,
             order: FaceOrder::EarliestPivots,
             bravais_miller: false,
