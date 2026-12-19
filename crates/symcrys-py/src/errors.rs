@@ -41,10 +41,19 @@ fn named(error: Error, operation: &'static str) -> Error {
 
 /// The exception of the error `error` of the crate, refused in the public function `operation` of
 /// the package: the class of its variant, made with the crate's text, the operation named as the
-/// caller called it, and the fields of the variant.
-pub(crate) fn raised(py: Python<'_>, error: Error, operation: &'static str) -> PyErr {
+/// caller called it, followed by the binding's sentence on a remedy where there is one, and the
+/// fields of the variant.
+pub(crate) fn raised(
+    py: Python<'_>,
+    error: Error,
+    operation: &'static str,
+    remedy: Option<&str>,
+) -> PyErr {
     let error = named(error, operation);
-    let message = error.to_string();
+    let message = match remedy {
+        Some(remedy) => format!("{error}; {remedy}"),
+        None => error.to_string(),
+    };
     exception(py, &error, message).unwrap_or_else(|e| e)
 }
 

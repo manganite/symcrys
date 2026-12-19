@@ -1,0 +1,476 @@
+//! The results of the actions of a group (`crates/MAPPING.md`, "Site symmetry, orbits and Wyckoff
+//! positions"): `SiteSymmetry` and `OrbitEntry`, generic over what the group acts on and the
+//! operations of the group, and `Identified`, the point group of the catalogue that a group of
+//! operations is identified as, generic over its key. Each holds the crate's value, of whichever
+//! site, operation and dimension, behind a trait of this module that converts its fields.
+
+use std::any::Any;
+
+use pyo3::IntoPyObjectExt;
+use pyo3::basic::CompareOp;
+use pyo3::prelude::{Bound, Py, PyAny, PyAnyMethods, PyResult, Python, pyclass, pymethods};
+use symcrys::{
+    CoordinateChange as Change, Hkl as CrateHkl, Identified as CrateIdentified, Magnetic,
+    NonMagnetic, OrbitEntry as CrateEntry, PointGroupKey, Site, SiteSymmetry as CrateSite,
+    SymOp as Op, TranslationPart, Uvw as CrateUvw, Vector,
+};
+
+use crate::boundary::{Of, Result, list, vector_result};
+use crate::change::{CoordinateChange, OfDimension};
+use crate::indices::{AnyHkl, AnyUvw, Hkl, Uvw};
+use crate::keys::Key;
+use crate::operations::{AnyOp, SymOp};
+use crate::settings::{AnySetting, Setting};
+
+/// A site of the crate as an object of the package: a `Uvw`, an `Hkl`.
+pub(crate) trait SiteValue: PartialEq + Send + Sync + 'static {
+    /// The object of the site.
+    fn object<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>>;
+}
+
+impl<const N: usize> SiteValue for CrateUvw<N>
+where
+    CrateUvw<N>: Into<AnyUvw>,
+{
+    fn object<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+        Uvw::result(py, *self)
+    }
+}
+
+impl<const N: usize> SiteValue for CrateHkl<N>
+where
+    CrateHkl<N>: Into<AnyHkl>,
+{
+    fn object<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+        Hkl::result(py, *self)
+    }
+}
+
+/// The point group of the catalogue that the linear parts of the operations of a site symmetry
+/// form, by the time reversal of its operations and its dimension: a crystal class, a plane point
+/// group or a point group of the line without time reversal, a magnetic point group with it.
+pub(crate) trait PointGroupOfSite<const N: usize>: Sized {
+    /// The identified point group of the site symmetry `site`, as an object of the package.
+    fn point_group<'py, X: Site, W: TranslationPart<N>>(
+        site: &CrateSite<X, Op<N, Self, W>>,
+        py: Python<'py>,
+    ) -> Result<Bound<'py, PyAny>>;
+}
+
+/// [`PointGroupOfSite`] of the time reversal `$t` in the dimension `$n`.
+macro_rules! point_group_of_site {
+    ($($t:ty: $n:literal),*) => {$(
+        impl PointGroupOfSite<$n> for $t {
+            fn point_group<'py, X: Site, W: TranslationPart<$n>>(
+                site: &CrateSite<X, Op<$n, Self, W>>,
+                py: Python<'py>,
+            ) -> Result<Bound<'py, PyAny>> {
+                Identified::result(py, site.point_group().of("SiteSymmetry.point_group")?)
+            }
+        }
+    )*};
+}
+point_group_of_site!(NonMagnetic: 1, NonMagnetic: 2, NonMagnetic: 3, Magnetic: 3);
+
+/// A site symmetry of the crate of whichever site, operation and dimension.
+pub(crate) trait SiteData: Send + Sync + 'static {
+    fn site<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>>;
+    fn operations(&self) -> Vec<usize>;
+    fn group<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>>;
+    fn translations<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>>;
+    fn multiplicity(&self) -> usize;
+    fn is_general(&self) -> bool;
+    fn point_group<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>>;
+    fn as_any(&self) -> &dyn Any;
+    /// Whether `other` is a site symmetry of the same type of the crate, equal to this one.
+    fn equals(&self, other: &dyn SiteData) -> bool;
+}
+
+impl<X, const N: usize, T, W> SiteData for CrateSite<X, Op<N, T, W>>
+where
+    X: SiteValue + Site<Translation = Vector<i64, N>>,
+    T: PointGroupOfSite<N> + symcrys::TimeReversal + Send + Sync,
+    W: TranslationPart<N> + Send + Sync,
+    Op<N, T, W>: Into<AnyOp>,
+{
+    fn site<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+        self.site.object(py)
+    }
+    fn operations(&self) -> Vec<usize> {
+        self.operations.clone()
+    }
+    fn group<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+        SymOp::list(py, &self.group)
+    }
+    fn translations<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+        list(py, self.translations.iter(), |t| vector_result(py, t))
+    }
+    fn multiplicity(&self) -> usize {
+        self.multiplicity
+    }
+    fn is_general(&self) -> bool {
+        self.is_general
+    }
+    fn point_group<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+        T::point_group(self, py)
+    }
+    fn as_any(&self) -> &dyn Any {
+        self
+    }
+    fn equals(&self, other: &dyn SiteData) -> bool {
+        other.as_any().downcast_ref::<Self>() == Some(self)
+    }
+}
+
+/// The comparison `==`, `!=` of two results of one class by the crate's equality of their values;
+/// `NotImplemented` for a value of another class and for an order, which the crate does not give.
+fn equal_or_not(py: Python<'_>, equal: Option<bool>, op: CompareOp) -> PyResult<Py<PyAny>> {
+    match (equal, op) {
+        (Some(e), CompareOp::Eq) => e.into_py_any(py),
+        (Some(e), CompareOp::Ne) => (!e).into_py_any(py),
+        _ => Ok(py.NotImplemented()),
+    }
+}
+
+/// The site symmetry of a site under a group (ITA 2016 § 1.1.7, p. 9): the site, the indices of
+/// the operations of the group that fix it, the operations of the site-symmetry group, the
+/// lattice translation of each, its multiplicity (the length of its orbit) and whether it is
+/// general (fixed by the identity only). Generic over the site `X` (a `Uvw`, an `Hkl`) and the
+/// operations `O` of the group asked. A result that only the crate makes. The crate's
+/// ``SiteSymmetry``, with its print sources:
+/// <https://docs.rs/symcrys/latest/symcrys/struct.SiteSymmetry.html>.
+///
+/// >>> from symcrys.crystal_classes import CrystalClass
+/// >>> site = CrystalClass.MBar3M.default_setting().site_symmetry(Uvw(1, 1, 1))
+/// >>> site.multiplicity, site.is_general
+/// (8, False)
+/// >>> str(site.point_group().key())
+/// '3m'
+#[pyclass(module = "symcrys", frozen, generic)]
+pub(crate) struct SiteSymmetry(Box<dyn SiteData>);
+
+#[pymethods]
+impl SiteSymmetry {
+    /// The site: the direction or the face asked.
+    ///
+    /// >>> from symcrys.crystal_classes import CrystalClass
+    /// >>> CrystalClass.Mmm.default_setting().site_symmetry(Hkl(1, 0, 0)).site
+    /// Hkl(1, 0, 0)
+    #[getter]
+    fn site<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+        self.0.site(py)
+    }
+
+    /// The 0-based indices of the operations of the group that fix the site, ascending.
+    ///
+    /// >>> from symcrys.crystal_classes import CrystalClass
+    /// >>> CrystalClass.Mmm.default_setting().site_symmetry(Hkl(1, 0, 0)).operations
+    /// [0, 3, 5, 6]
+    #[getter]
+    fn operations(&self) -> Vec<usize> {
+        self.0.operations()
+    }
+
+    /// The operations of the site-symmetry group, those of the group that fix the site.
+    ///
+    /// >>> from symcrys.crystal_classes import CrystalClass
+    /// >>> site = CrystalClass.Mm2.default_setting().site_symmetry(Uvw(1, 0, 0))
+    /// >>> [str(op) for op in site.group]
+    /// ['x,y,z', 'x,-y,z']
+    #[getter]
+    fn group<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+        self.0.group(py)
+    }
+
+    /// The lattice translation of each operation of the site-symmetry group, an integer vector;
+    /// zero for a direction or a face.
+    ///
+    /// >>> from symcrys.crystal_classes import CrystalClass
+    /// >>> CrystalClass.Mm2.default_setting().site_symmetry(Uvw(1, 0, 0)).translations
+    /// [array([0, 0, 0]), array([0, 0, 0])]
+    #[getter]
+    fn translations<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+        self.0.translations(py)
+    }
+
+    /// The multiplicity of the site: the length of its orbit, the order of the group over that of
+    /// the site-symmetry group.
+    ///
+    /// >>> from symcrys.crystal_classes import CrystalClass
+    /// >>> CrystalClass.MBar3M.default_setting().site_symmetry(Hkl(1, 2, 3)).multiplicity
+    /// 48
+    #[getter]
+    fn multiplicity(&self) -> usize {
+        self.0.multiplicity()
+    }
+
+    /// Whether the site is general, fixed by the identity only.
+    ///
+    /// >>> from symcrys.crystal_classes import CrystalClass
+    /// >>> CrystalClass.MBar3M.default_setting().site_symmetry(Hkl(1, 2, 3)).is_general
+    /// True
+    #[getter]
+    fn is_general(&self) -> bool {
+        self.0.is_general()
+    }
+
+    /// The point group of the site-symmetry group, identified as a setting of a point group of
+    /// the catalogue of its dimension, magnetic where its operations carry time reversal, with
+    /// the change of basis to that setting.
+    ///
+    /// Raises `OverflowError` where an entry of the change does not fit.
+    ///
+    /// >>> from symcrys.crystal_classes import CrystalClass
+    /// >>> site = CrystalClass.FourOverMmm.default_setting().site_symmetry(Hkl(1, 1, 0))
+    /// >>> site.point_group().key()
+    /// <CrystalClass.Mm2: 'mm2'>
+    fn point_group<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+        self.0.point_group(py)
+    }
+
+    fn __richcmp__(&self, other: &Bound<'_, PyAny>, op: CompareOp) -> PyResult<Py<PyAny>> {
+        let equal = other
+            .cast::<Self>()
+            .ok()
+            .map(|o| self.0.equals(&*o.get().0));
+        equal_or_not(other.py(), equal, op)
+    }
+
+    /// The fields, as the crate holds them.
+    fn __repr__(&self, py: Python<'_>) -> PyResult<String> {
+        Ok(format!(
+            "SiteSymmetry(site={}, operations={:?}, group={}, translations={}, multiplicity={}, \
+             is_general={})",
+            self.site(py)?.repr()?,
+            self.operations(),
+            self.group(py)?.repr()?,
+            self.translations(py)?.repr()?,
+            self.multiplicity(),
+            if self.is_general() { "True" } else { "False" }
+        ))
+    }
+}
+
+impl SiteSymmetry {
+    /// The object of a site symmetry of a result.
+    pub(crate) fn result(py: Python<'_>, site: impl SiteData) -> Result<Bound<'_, PyAny>> {
+        Ok(Bound::new(py, Self(Box::new(site)))?.into_any())
+    }
+}
+
+/// An entry of an orbit of the crate of whichever site.
+pub(crate) trait OrbitData: Send + Sync + 'static {
+    fn image<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>>;
+    fn operations(&self) -> Vec<usize>;
+    fn as_any(&self) -> &dyn Any;
+    /// Whether `other` is an entry of the same type of the crate, equal to this one.
+    fn equals(&self, other: &dyn OrbitData) -> bool;
+}
+
+impl<X: SiteValue> OrbitData for CrateEntry<X> {
+    fn image<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+        self.image.object(py)
+    }
+    fn operations(&self) -> Vec<usize> {
+        self.operations.clone()
+    }
+    fn as_any(&self) -> &dyn Any {
+        self
+    }
+    fn equals(&self, other: &dyn OrbitData) -> bool {
+        other.as_any().downcast_ref::<Self>() == Some(self)
+    }
+}
+
+/// An entry of the orbit of a site: one image of it, with the 0-based indices of the operations
+/// of the group that map the site onto it, a left coset of its site symmetry. Generic over the
+/// site `X`. A result that only the crate makes. The crate's ``OrbitEntry``, with its print
+/// sources: <https://docs.rs/symcrys/latest/symcrys/struct.OrbitEntry.html>.
+///
+/// >>> from symcrys.crystal_classes import CrystalClass
+/// >>> entry = CrystalClass.Mm2.default_setting().orbit(Uvw(1, 0, 0))[1]
+/// >>> entry.image, entry.operations
+/// (Uvw(-1, 0, 0), [1, 3])
+#[pyclass(module = "symcrys", frozen, generic)]
+pub(crate) struct OrbitEntry(Box<dyn OrbitData>);
+
+#[pymethods]
+impl OrbitEntry {
+    /// The image of the site.
+    ///
+    /// >>> from symcrys.plane_point_groups import PlanePointGroup
+    /// >>> PlanePointGroup.Four.default_setting().orbit(Uvw(1, 0))[2].image
+    /// Uvw(0, 1)
+    #[getter]
+    fn image<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+        self.0.image(py)
+    }
+
+    /// The 0-based indices of the operations that map the site onto the image, ascending.
+    ///
+    /// >>> from symcrys.plane_point_groups import PlanePointGroup
+    /// >>> PlanePointGroup.Four.default_setting().orbit(Uvw(1, 0))[2].operations
+    /// [2]
+    #[getter]
+    fn operations(&self) -> Vec<usize> {
+        self.0.operations()
+    }
+
+    fn __richcmp__(&self, other: &Bound<'_, PyAny>, op: CompareOp) -> PyResult<Py<PyAny>> {
+        let equal = other
+            .cast::<Self>()
+            .ok()
+            .map(|o| self.0.equals(&*o.get().0));
+        equal_or_not(other.py(), equal, op)
+    }
+
+    /// The fields, as the crate holds them.
+    fn __repr__(&self, py: Python<'_>) -> PyResult<String> {
+        Ok(format!(
+            "OrbitEntry(image={}, operations={:?})",
+            self.image(py)?.repr()?,
+            self.operations()
+        ))
+    }
+}
+
+impl OrbitEntry {
+    /// The entries of an orbit of a result as a `list`.
+    pub(crate) fn list<X: SiteValue>(
+        py: Python<'_>,
+        entries: Vec<CrateEntry<X>>,
+    ) -> Result<Bound<'_, PyAny>> {
+        list(py, entries, |e| {
+            Ok(Bound::new(py, Self(Box::new(e)))?.into_any())
+        })
+    }
+}
+
+/// An identification of the crate of whichever family and dimension.
+pub(crate) trait IdentifiedData: Send + Sync + 'static {
+    fn key<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>>;
+    fn setting<'py>(&self, py: Python<'py>) -> Result<Option<Bound<'py, PyAny>>>;
+    fn change<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>>;
+    fn correspondence(&self) -> Vec<usize>;
+    fn as_any(&self) -> &dyn Any;
+    /// Whether `other` is an identification of the same type of the crate, equal to this one.
+    fn equals(&self, other: &dyn IdentifiedData) -> bool;
+}
+
+impl<K, const N: usize> IdentifiedData for CrateIdentified<K, N>
+where
+    K: Key + PointGroupKey + Send + Sync,
+    symcrys::Setting<K>: Into<AnySetting>,
+    Change<N>: OfDimension,
+{
+    fn key<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+        self.key().object(py)
+    }
+    fn setting<'py>(&self, py: Python<'py>) -> Result<Option<Bound<'py, PyAny>>> {
+        self.setting().map(|s| Setting::result(py, s)).transpose()
+    }
+    fn change<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+        CoordinateChange::result(py, *self.change())
+    }
+    fn correspondence(&self) -> Vec<usize> {
+        self.correspondence().to_vec()
+    }
+    fn as_any(&self) -> &dyn Any {
+        self
+    }
+    fn equals(&self, other: &dyn IdentifiedData) -> bool {
+        other.as_any().downcast_ref::<Self>() == Some(self)
+    }
+}
+
+/// A group of point operations identified as a point group of the catalogue: its key, the setting
+/// of the catalogue it is, where it is one, the change of coordinates (P, 0) from the basis of the
+/// operations to that of the setting, and the correspondence of the operations, which operation of
+/// the setting each operation given is. Generic over the key `K` of its family. A result that only
+/// the crate makes. The crate's ``Identified``, with its print sources:
+/// <https://docs.rs/symcrys/latest/symcrys/struct.Identified.html>.
+///
+/// >>> from symcrys.crystal_classes import CrystalClass
+/// >>> identified = CrystalClass.Mmm.default_setting().site_symmetry(Uvw(0, 0, 1)).point_group()
+/// >>> identified.key(), str(identified.setting())
+/// (<CrystalClass.Mm2: 'mm2'>, 'm m 2')
+#[pyclass(module = "symcrys", frozen, generic)]
+pub(crate) struct Identified(Box<dyn IdentifiedData>);
+
+#[pymethods]
+impl Identified {
+    /// The key of the point group.
+    ///
+    /// >>> from symcrys.plane_point_groups import PlanePointGroup
+    /// >>> site = PlanePointGroup.FourMm.default_setting().site_symmetry(Uvw(1, 1))
+    /// >>> site.point_group().key()
+    /// <PlanePointGroup.M: 'm'>
+    fn key<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+        self.0.key(py)
+    }
+
+    /// The setting of the catalogue that the group is, `None` where it is none of them, and the
+    /// change gives the basis of one.
+    ///
+    /// >>> from symcrys.crystal_classes import CrystalClass
+    /// >>> site = CrystalClass.FourOverMmm.default_setting().site_symmetry(Uvw(1, 1, 0))
+    /// >>> site.point_group().setting() is None
+    /// True
+    fn setting<'py>(&self, py: Python<'py>) -> Result<Option<Bound<'py, PyAny>>> {
+        self.0.setting(py)
+    }
+
+    /// The change of coordinates (P, 0) from the basis of the operations given to that of the
+    /// setting of the catalogue.
+    ///
+    /// >>> from symcrys.crystal_classes import CrystalClass
+    /// >>> site = CrystalClass.Mmm.default_setting().site_symmetry(Uvw(0, 0, 1))
+    /// >>> site.point_group().change() == CoordinateChange.identity(3)
+    /// True
+    fn change<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+        self.0.change(py)
+    }
+
+    /// For each operation given, in their order, the 0-based index of the operation of the
+    /// setting it is.
+    ///
+    /// >>> from symcrys.crystal_classes import CrystalClass
+    /// >>> site = CrystalClass.Mmm.default_setting().site_symmetry(Uvw(0, 0, 1))
+    /// >>> site.point_group().correspondence()
+    /// [0, 1, 2, 3]
+    fn correspondence(&self) -> Vec<usize> {
+        self.0.correspondence()
+    }
+
+    fn __richcmp__(&self, other: &Bound<'_, PyAny>, op: CompareOp) -> PyResult<Py<PyAny>> {
+        let equal = other
+            .cast::<Self>()
+            .ok()
+            .map(|o| self.0.equals(&*o.get().0));
+        equal_or_not(other.py(), equal, op)
+    }
+
+    /// The fields, as the crate holds them.
+    fn __repr__(&self, py: Python<'_>) -> PyResult<String> {
+        let setting = match self.setting(py)? {
+            Some(s) => s.repr()?.to_string(),
+            None => "None".to_owned(),
+        };
+        Ok(format!(
+            "Identified(key={}, setting={setting}, change={}, correspondence={:?})",
+            self.key(py)?.repr()?,
+            self.change(py)?.repr()?,
+            self.correspondence()
+        ))
+    }
+}
+
+impl Identified {
+    /// The object of an identification of a result.
+    pub(crate) fn result(
+        py: Python<'_>,
+        identified: impl IdentifiedData,
+    ) -> Result<Bound<'_, PyAny>> {
+        Ok(Bound::new(py, Self(Box::new(identified)))?.into_any())
+    }
+}

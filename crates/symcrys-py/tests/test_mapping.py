@@ -41,6 +41,8 @@ TRAITS = re.compile(r"Traits: ([\w, ]+?)(?: \(([\w, ]+): no ([\w, ]+) — [^()]+
 PACKAGE = "symcrys"
 # The line of an item of the bindings only in `tests/missing.txt`.
 ONLY = "[only] "
+# The line of a signature of a bound row that the package does not declare yet.
+OVERLOAD = re.compile(r"^(.+) \(overload: ([^()]+)\)$")
 # The methods of the order of rule T, the rich comparisons, and the constructors.
 ORDER = ("__lt__", "__le__", "__gt__", "__ge__")
 RICH_COMPARISONS = ("__eq__", "__ne__", *ORDER)
@@ -230,6 +232,48 @@ def stubs() -> dict[str, ast.ClassDef]:
     return found
 
 
+def signatures_of(cell: str) -> int:
+    """The number of the signatures that a cell names: its text in backticks, split at each `;`
+    outside brackets (overloads, rule S and decision 3); 1 for a cell of one signature."""
+    depth, count = 0, 1
+    for c in cell[1:-1]:
+        if c in "([{":
+            depth += 1
+        elif c in ")]}":
+            depth -= 1
+        elif c == ";" and depth == 0:
+            count += 1
+    return count
+
+
+def is_overload(node: ast.FunctionDef) -> bool:
+    """Whether a function of a class is decorated `@overload`."""
+    return any(
+        (isinstance(d, ast.Name) and d.id == "overload")
+        or (isinstance(d, ast.Attribute) and d.attr == "overload")
+        for d in node.decorator_list
+    )
+
+
+def declared_signatures(cls: type, names: tuple[str, ...]) -> int:
+    """The number of the signatures that the package declares for the member of the class with
+    one of the names: its overloads, or 1 for a member without overloads. Of a native class its
+    stub, of a class of the layer its source, of the first class in its order that defines it."""
+    for base in cls.__mro__:
+        if not is_package_class(base) or not any(n in vars(base) for n in names):
+            continue
+        if any(is_native(vars(base)[n]) for n in names if n in vars(base)):
+            functions = stub_functions(base, names)
+        else:
+            tree = ast.parse(inspect.getsource(base))
+            node = tree.body[0]
+            assert isinstance(node, ast.ClassDef), f"the source of {base.__qualname__}"
+            functions = [n for n in node.body if isinstance(n, ast.FunctionDef) and n.name in names]
+        overloads = [f for f in functions if is_overload(f)]
+        return len(overloads) or 1
+    raise Unreadable(f"{cls.__qualname__} defines none of {names}")
+
+
 def stub_functions(cls: type, names: tuple[str, ...]) -> list[ast.FunctionDef]:
     """The functions of the stub of a native class with one of the names, overloads included."""
     stub = stubs().get(cls.__name__)
@@ -274,7 +318,11 @@ def reads_text(cls: type) -> bool:
             continue
         if any(is_native(c) for c in constructors):
             functions = stub_functions(base, CONSTRUCTORS)
-            arguments = [a for f in functions for a in f.args.args[1:] + f.args.kwonlyargs]
+            arguments = [
+                a
+                for f in functions
+                for a in (f.args.posonlyargs + f.args.args)[1:] + f.args.kwonlyargs
+            ]
             return any(
                 a.annotation is not None and text.search(ast.unparse(a.annotation))
                 for a in arguments
@@ -401,6 +449,23 @@ class Package:
                 return False
         return True
 
+    def signature_count(self, row: Row) -> int:
+        """The number of the signatures that the package declares for the counterpart of the row:
+        of a constructor (`X(…)`) those of the class, of a member those of the member."""
+        spec = read_cell(row.cell)[0]
+        names: tuple[str, ...]
+        if spec[0] == "top":
+            cls = self.top(spec[1], row)
+            names = CONSTRUCTORS
+        elif spec[0] == "member":
+            cls = self.top(spec[1], row) if spec[1] else self.owner(row)
+            names = (spec[2],)
+        else:
+            raise Unreadable(f"`{row.rust}` names several signatures of no member: {row.cell}")
+        if not isinstance(cls, type):
+            raise Unreadable(f"`{row.rust}`: the signatures of a member of no class")
+        return declared_signatures(cls, names)
+
     def type_of(self, row: Row) -> object | None:
         """The counterpart of the row of a type: the class or alias its cell names first."""
         spec = read_cell(row.cell)[0]
@@ -501,6 +566,8 @@ def test_every_counterpart_is_bound_or_listed_as_missing() -> None:
     errors: list[str] = []
     missing: set[str] = set()
     bound_traits: dict[str, tuple[str, ...]] = {}
+    # The bound rows whose cells name several signatures: the number named and declared.
+    overloaded: dict[str, tuple[int, int]] = {}
     for row in rows.values():
         if not is_to_bind(row, rows):
             continue
@@ -508,6 +575,9 @@ def test_every_counterpart_is_bound_or_listed_as_missing() -> None:
             if not package.exists(row):
                 missing.add(row.rust)
                 continue
+            named = signatures_of(row.cell)
+            if named > 1:
+                overloaded[row.rust] = (named, package.signature_count(row))
         except Unreadable as e:
             errors.append(f"`{row.rust}`: the cell is not read by the rule of the mapping: {e}")
             continue
@@ -529,6 +599,31 @@ def test_every_counterpart_is_bound_or_listed_as_missing() -> None:
         errors.append("tests/missing.txt has no blank lines")
     if listed != sorted(set(listed)):
         errors.append("tests/missing.txt is sorted and holds each line once")
+    # The signatures of a bound row that the package does not declare: one line each, as many as
+    # the cell names beyond those declared.
+    listed_overloads: dict[str, int] = defaultdict(int)
+    for line in listed:
+        if m := OVERLOAD.match(line):
+            if m.group(1) not in overloaded:
+                errors.append(
+                    f"`{line}` names a signature of no bound row whose cell names several: "
+                    "remove it from tests/missing.txt"
+                )
+            listed_overloads[m.group(1)] += 1
+    for path, (named, declared) in sorted(overloaded.items()):
+        count = listed_overloads[path]
+        if declared > named:
+            errors.append(
+                f"`{path}`: the package declares {declared} signatures, the mapping names "
+                f"{named}: name each in the mapping"
+            )
+        elif declared + count != named:
+            errors.append(
+                f"`{path}`: the mapping names {named} signatures, the package declares "
+                f"{declared}, and tests/missing.txt lists {count}: list each signature that is "
+                "not declared as `path (overload: …)`, and only those"
+            )
+    listed = [line for line in listed if not OVERLOAD.match(line)]
     for line in sorted(set(listed) - missing):
         path, _, trait = line.partition(": ")
         listed_row = rows.get(path)
@@ -657,7 +752,10 @@ def test_a_protocol_only_where_the_crate_has_the_trait() -> None:
             cls = package.type_of(row) if package.exists(row) else None
         except Unreadable:
             continue
-        if isinstance(cls, type) and is_package_class(cls):
+        # An alias of a generic type (`PointOp`) is no class, though Python 3.10 says so.
+        is_class = isinstance(cls, type) and not isinstance(cls, types.GenericAlias)
+        if is_class and is_package_class(cls):
+            assert isinstance(cls, type)
             for protocol in protocols_without_trait(cls, row.traits):
                 errors.append(f"`{row.rust}`: {cls.__name__}.{protocol} without the trait")
     assert not errors, "\n".join(errors)

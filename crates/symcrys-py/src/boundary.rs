@@ -14,8 +14,8 @@ use pyo3::prelude::{
 };
 use pyo3::sync::PyOnceLock;
 use pyo3::types::{
-    PyBool, PyBytes, PyDict, PyDictMethods, PyFloat, PyFloatMethods, PyInt, PySequence,
-    PySequenceMethods, PyString, PyStringMethods, PyType, PyTypeMethods,
+    PyBool, PyBoolMethods, PyBytes, PyDict, PyDictMethods, PyFloat, PyFloatMethods, PyInt,
+    PySequence, PySequenceMethods, PyString, PyStringMethods, PyType, PyTypeMethods,
 };
 use symcrys::{Matrix, Rational, Vector};
 
@@ -30,10 +30,12 @@ pub(crate) enum Refusal {
     /// A value of the wrong shape, length or dimension: a `ValueError` with the binding's text.
     Value(String),
     /// A value the crate refuses, in the public function `operation` of the package, as the caller
-    /// called it.
+    /// called it, followed by the binding's sentence on a remedy in its own API where there is one
+    /// ([`Refusal::remedied`]).
     Crate {
         error: symcrys::Error,
         operation: &'static str,
+        remedy: Option<String>,
     },
     /// An integer or a fraction beyond those the crate holds: the crate's `Overflow` of
     /// `operation`, with the binding's text (rule N).
@@ -51,14 +53,62 @@ impl From<Refusal> for PyErr {
         match refusal {
             Refusal::Type(message) => PyTypeError::new_err(message),
             Refusal::Value(message) => PyValueError::new_err(message),
-            Refusal::Crate { error, operation } => {
-                Python::attach(|py| errors::raised(py, error, operation))
-            }
+            Refusal::Crate {
+                error,
+                operation,
+                remedy,
+            } => Python::attach(|py| errors::raised(py, error, operation, remedy.as_deref())),
             Refusal::Overflow { operation, message } => {
                 Python::attach(|py| errors::overflow(py, operation, message))
             }
             Refusal::Python(error) => error,
         }
+    }
+}
+
+impl Refusal {
+    /// The refusal of the crate with the binding's sentence on a remedy that lies in the
+    /// binding's own API (an option, an argument), written after the crate's text, which it never
+    /// changes (`crates/MAPPING.md`, rule X): `remedy` is asked only of a refusal of the crate, and
+    /// only where it is one; any other refusal is kept as it is. Every such sentence of the
+    /// package passes here.
+    pub(crate) fn remedied(self, remedy: impl FnOnce() -> Option<String>) -> Self {
+        match self {
+            Self::Crate {
+                error,
+                operation,
+                remedy: None,
+            } => Self::Crate {
+                error,
+                operation,
+                remedy: remedy(),
+            },
+            other => other,
+        }
+    }
+}
+
+/// The binding's sentence on a remedy in its own API ([`Refusal::remedied`]): what the crate reads
+/// the input as, which the binding has asked the crate, and what to pass for it, written as the
+/// caller writes it in Python (`crates/MAPPING.md`, rule X).
+pub(crate) fn remedy(read: &str, pass: &str) -> String {
+    format!("the crate reads it {read}: pass {pass}")
+}
+
+/// The sentence on the argument `name` (`the dimension`, `the family`) of a text that the crate
+/// refuses in the value given and reads in the values `read`, each asked of the crate; `None`
+/// where it reads it in none.
+pub(crate) fn remedy_of_argument(name: &str, read: &[String]) -> Option<String> {
+    match read {
+        [] => None,
+        [value] => Some(remedy(
+            &format!("in {name} {value}"),
+            &format!("{value} as {name}"),
+        )),
+        [rest @ .., last] => Some(remedy(
+            &format!("in {name} {} or {last}", rest.join(", ")),
+            &format!("one of them as {name}"),
+        )),
     }
 }
 
@@ -74,7 +124,11 @@ pub(crate) trait Of<T> {
 
 impl<T> Of<T> for symcrys::Result<T> {
     fn of(self, operation: &'static str) -> Result<T> {
-        self.map_err(|error| Refusal::Crate { error, operation })
+        self.map_err(|error| Refusal::Crate {
+            error,
+            operation,
+            remedy: None,
+        })
     }
 }
 
@@ -543,6 +597,19 @@ impl FromEntry for Rational {
     }
 }
 
+impl FromEntry for i64 {
+    fn from_entry(entry: Entry, place: Place<'_>) -> Result<Self> {
+        match entry {
+            Entry::Integer(n) => Ok(n),
+            // An input of integers takes integers only (`Takes::Integer`).
+            Entry::Fraction(_) | Entry::Float(_) => Err(Refusal::Type(format!(
+                "{}: {place} must be an int",
+                place.operation
+            ))),
+        }
+    }
+}
+
 impl FromEntry for f64 {
     fn from_entry(entry: Entry, place: Place<'_>) -> Result<Self> {
         match entry {
@@ -572,6 +639,11 @@ impl<'a> VectorInput<'a> {
             entries: vector_entries(value, place, Shape::Vector, takes)?,
             place,
         })
+    }
+
+    /// The number of its entries.
+    pub(crate) fn len(&self) -> usize {
+        self.entries.len()
     }
 
     /// Exact or in floating point, by its entries (decision 8).
@@ -660,6 +732,8 @@ impl<'a> MatrixInput<'a> {
 pub(crate) enum GivenAs {
     /// The number of the rows of a matrix.
     Rows,
+    /// The number of the entries of a vector.
+    Entries,
     /// An argument of its own (`dimension`).
     Argument,
 }
@@ -673,6 +747,7 @@ pub(crate) fn dimension(n: usize, place: Place<'_>, given_as: GivenAs) -> Result
     }
     let given = match given_as {
         GivenAs::Rows => format!("{place} has {}", counted(n, "row", "rows")),
+        GivenAs::Entries => format!("{place} has {}", counted(n, "entry", "entries")),
         GivenAs::Argument => format!("{place} is {n}"),
     };
     Err(Refusal::Value(format!(
@@ -771,4 +846,98 @@ pub(crate) fn object<'py, T: IntoPyObject<'py>>(
     value: T,
 ) -> Result<Bound<'py, PyAny>> {
     Ok(value.into_bound_py_any(py)?)
+}
+
+/// A text as `repr()` of Python writes it, in its quotes, for the `repr` of a value.
+pub(crate) fn quoted(text: &str) -> String {
+    Python::attach(|py| {
+        PyString::new(py, text)
+            .repr()
+            .map_or_else(|_| format!("'{text}'"), |r| r.to_string())
+    })
+}
+
+/// A text of a caller at `place`: a `str`, else a `TypeError`.
+pub(crate) fn text(value: &Bound<'_, PyAny>, place: Place<'_>) -> Result<String> {
+    match value.cast::<PyString>() {
+        Ok(text) => Ok(text.to_str()?.to_owned()),
+        Err(_) => Err(Refusal::Type(format!(
+            "{}: {place} must be a str, not {}",
+            place.operation,
+            type_name(value)
+        ))),
+    }
+}
+
+/// A flag of a caller at `place`: a `bool`, else a `TypeError`.
+pub(crate) fn flag(value: &Bound<'_, PyAny>, place: Place<'_>) -> Result<bool> {
+    match value.cast::<PyBool>() {
+        Ok(flag) => Ok(flag.is_true()),
+        Err(_) => Err(Refusal::Type(format!(
+            "{}: {place} must be a bool, not {}",
+            place.operation,
+            type_name(value)
+        ))),
+    }
+}
+
+/// An object of the class `T` of the package that a caller passes at `place`, whose name in
+/// Python is `class`: else a `TypeError`.
+pub(crate) fn instance<'a, 'py, T: pyo3::PyClass>(
+    value: &'a Bound<'py, PyAny>,
+    place: Place<'_>,
+    class: &str,
+) -> Result<&'a Bound<'py, T>> {
+    value.cast::<T>().map_err(|_| {
+        Refusal::Type(format!(
+            "{}: {place} must be {} {class}, not {}",
+            place.operation,
+            article(class),
+            type_name(value)
+        ))
+    })
+}
+
+/// The indefinite article of a name (`an Hkl`, `a Uvw`), as it is spoken: `an` before a vowel
+/// sound, the letters H and O included.
+pub(crate) fn article(name: &str) -> &'static str {
+    match name.chars().next() {
+        Some('A' | 'E' | 'I' | 'O' | 'H' | 'a' | 'e' | 'i' | 'o') => "an",
+        _ => "a",
+    }
+}
+
+/// The values as a `list` of Python, each converted by `convert`.
+pub(crate) fn list<'py, T>(
+    py: Python<'py>,
+    values: impl IntoIterator<Item = T>,
+    mut convert: impl FnMut(T) -> Result<Bound<'py, PyAny>>,
+) -> Result<Bound<'py, PyAny>> {
+    let items = values
+        .into_iter()
+        .map(&mut convert)
+        .collect::<Result<Vec<_>>>()?;
+    Ok(pyo3::types::PyList::new(py, items)?.into_any())
+}
+
+/// What `__reduce__` of a value of the package gives: the constructor `class` called with the
+/// positional `arguments` and, where there are any, the keyword arguments `keywords`, by which
+/// `pickle` and `copy` make the value again (through `copyreg.__newobj_ex__` where there are
+/// keywords, as `object.__reduce_ex__` does).
+pub(crate) fn reduced<'py>(
+    class: &Bound<'py, PyType>,
+    arguments: Vec<Bound<'py, PyAny>>,
+    keywords: &[(&str, Bound<'py, PyAny>)],
+) -> pyo3::PyResult<Bound<'py, PyAny>> {
+    let py = class.py();
+    let arguments = pyo3::types::PyTuple::new(py, arguments)?;
+    if keywords.is_empty() {
+        return (class, arguments).into_bound_py_any(py);
+    }
+    let options = PyDict::new(py);
+    for (name, value) in keywords {
+        options.set_item(name, value)?;
+    }
+    let newobj = py.import("copyreg")?.getattr("__newobj_ex__")?;
+    (newobj, (class, arguments, options)).into_bound_py_any(py)
 }

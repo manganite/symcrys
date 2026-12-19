@@ -11,46 +11,18 @@ from __future__ import annotations
 import builtins
 from dataclasses import dataclass
 from fractions import Fraction
-from typing import ClassVar, TypeAlias, TypeVar, final
+from typing import ClassVar, TypeAlias, final
 
 from symcrys import _native
+from symcrys._variants import _nest, _Variant
 
 
-def _nest(outer: type, variant: type, name: str) -> None:
-    """Gives `outer` the class `variant` as its attribute `name`, as a class nested in it."""
-    variant.__name__ = name
-    variant.__qualname__ = f"{outer.__qualname__}.{name}"
-    setattr(outer, name, variant)
-
-
-_D = TypeVar("_D", bound="_Defect")
-
-
-class _Defect:
+class _Defect(_Variant):
     """A defect of an error, of the classes of rule D: a variant of the crate's enumeration as a
     class with its fields. Two defects are equal where they are of one variant with equal
     fields, as in the crate, and ``str()`` is the crate's text."""
 
     __slots__ = ()
-    # The fields of a variant, in their order, which its class sets (`dataclass`).
-    __match_args__: ClassVar[tuple[str, ...]] = ()
-
-    def __new__(cls: type[_D], *args: object, **kwargs: object) -> _D:
-        # A defect is a value of one of its variants: the class of the reasons has none of its
-        # own, as the crate's enumeration has none.
-        if "__dataclass_fields__" not in vars(cls):
-            variants = ", ".join(
-                f"{cls.__name__}.{name}"
-                for name, value in vars(cls).items()
-                if isinstance(value, type) and issubclass(value, cls)
-            )
-            raise TypeError(f"{cls.__name__} is made as one of its variants: {variants}")
-        return super().__new__(cls)
-
-    def __eq__(self, other: object) -> bool:
-        if type(other) is not type(self):
-            return NotImplemented
-        return all(getattr(self, f) == getattr(other, f) for f in self.__match_args__)
 
     def __str__(self) -> str:
         return _native.defect_text(self)

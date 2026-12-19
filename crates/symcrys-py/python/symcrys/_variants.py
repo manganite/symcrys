@@ -1,0 +1,43 @@
+"""The base of the classes of the enumerations of the crate whose variants carry data
+(``crates/MAPPING.md``, rule D): a class with one immutable subclass per variant, nested in it,
+matched with ``match`` by the fields of the variant (``__match_args__``).
+"""
+
+from __future__ import annotations
+
+from typing import ClassVar, TypeVar
+
+_V = TypeVar("_V", bound="_Variant")
+
+
+def _nest(outer: type, variant: type, name: str) -> None:
+    """Gives `outer` the class `variant` as its attribute `name`, as a class nested in it."""
+    variant.__name__ = name
+    variant.__qualname__ = f"{outer.__qualname__}.{name}"
+    setattr(outer, name, variant)
+
+
+class _Variant:
+    """A value of an enumeration of the crate with data: a variant as a class with its fields.
+    Two values are equal where they are of one variant with equal fields, as in the crate."""
+
+    __slots__ = ()
+    # The fields of a variant, in their order, which its class sets (`dataclass`).
+    __match_args__: ClassVar[tuple[str, ...]] = ()
+
+    def __new__(cls: type[_V], *args: object, **kwargs: object) -> _V:
+        # A value is one of its variants: the class of the enumeration has none of its own, as the
+        # crate's enumeration has none.
+        if "__dataclass_fields__" not in vars(cls):
+            variants = ", ".join(
+                f"{cls.__name__}.{name}"
+                for name, value in vars(cls).items()
+                if isinstance(value, type) and issubclass(value, cls)
+            )
+            raise TypeError(f"{cls.__name__} is made as one of its variants: {variants}")
+        return super().__new__(cls)
+
+    def __eq__(self, other: object) -> bool:
+        if type(other) is not type(self):
+            return NotImplemented
+        return all(getattr(self, f) == getattr(other, f) for f in self.__match_args__)

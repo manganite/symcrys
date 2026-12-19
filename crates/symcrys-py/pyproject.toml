@@ -16,8 +16,9 @@ classifiers = [
 ]
 # The version of the crate (`[workspace.package]` of `Cargo.toml`), read by maturin.
 dynamic = ["version"]
-# NumPy arrays of matrices and vectors (`crates/MAPPING.md`, rule N).
-dependencies = ["numpy>=2"]
+# NumPy arrays of matrices and vectors (`crates/MAPPING.md`, rule N); before Python 3.13 the type
+# variables with a default of the aliases `PointOp` and `AffineOp` (PEP 696, rule G).
+dependencies = ["numpy>=2", "typing_extensions>=4.4; python_version < '3.13'"]
 
 [project.urls]
 Repository = "https://github.com/manganite/symcrys_rust"

@@ -5,10 +5,22 @@
 //! numbers, arrays and errors are in `boundary` and `errors`; each other module binds a part of
 //! the API of the crate.
 
+// The doc comments of the classes and functions of the module are their docstrings in Python,
+// whose examples are doctests: a list of strings in an example is no link of rustdoc.
+#![allow(clippy::doc_link_with_quotes)]
+
 mod boundary;
 mod change;
+mod descriptions;
+mod dimensions;
 mod errors;
+mod forms;
+mod indices;
 mod keys;
+mod operations;
+mod settings;
+mod sites;
+mod vocabulary;
 
 use pyo3::pymodule;
 
@@ -23,9 +35,37 @@ mod _native {
     #[pymodule_export]
     use crate::change::CoordinateChange;
     #[pymodule_export]
+    use crate::descriptions::{DirectionElements, OperationDescription, SymbolPosition};
+    #[pymodule_export]
     use crate::errors::defect_text;
     #[pymodule_export]
-    use crate::keys::{key_compare, read_key};
+    use crate::forms::CrystalForm;
+    #[pymodule_export]
+    use crate::indices::{Hkl, SymbolicIndex, SymbolicIndices, Uvw};
+    #[pymodule_export]
+    use crate::keys::{
+        key_allowed_properties, key_allows_property, key_compare, key_crystal_system,
+        key_default_setting, key_is_centrosymmetric, key_is_enantiomorphic, key_is_polar,
+        key_lattice_systems, key_laue_class, key_order, key_ordinal, key_schoenflies_symbol,
+        key_setting, key_setting_with, key_settings, key_shubnikov_symbol, key_symbol, read_key,
+    };
+    #[pymodule_export]
+    use crate::operations::SymOp;
+    #[pymodule_export]
+    use crate::settings::Setting;
+    #[pymodule_export]
+    use crate::sites::{Identified, OrbitEntry, SiteSymmetry};
+    #[pymodule_export]
+    use crate::vocabulary::{
+        crystal_form_type_eigensymmetry, crystal_form_type_faces, crystal_form_type_hhl_condition,
+        crystal_form_type_names, crystal_system_crystal_family, crystal_system_lattice_systems,
+        eigensymmetry_hash, eigensymmetry_read, eigensymmetry_text, lattice_system_holohedry,
+        line_crystal_form_type_eigensymmetry, line_crystal_form_type_faces,
+        line_crystal_form_type_names, member_compare, plane_crystal_form_type_edges,
+        plane_crystal_form_type_eigensymmetry, plane_crystal_form_type_names,
+        plane_crystal_system_crystal_family, plane_crystal_system_lattice_systems,
+        plane_lattice_system_holohedry, read_member, unique_axis_default, unique_axis_letter,
+    };
 
     /// Adds `__version__`, the version of the package, which is that of the crate `symcrys`, and
     /// the constants of the module `tolerances` of the crate, which `symcrys.tolerances` and
