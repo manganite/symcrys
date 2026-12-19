@@ -7,10 +7,10 @@ use std::convert::Infallible;
 
 use super::{BasisChange, FormFamily, Kind};
 use crate::analysis::wyckoff::subspaces::{SMALL, key};
+use crate::basis::indices::reduce_indices;
 use crate::catalogue::PointGroupKey;
 use crate::catalogue::point_group::{signature_of_kinds, with_signature};
 use crate::group::action;
-use crate::lattice::indices::reduce_indices;
 use crate::math::normal_form::nullspace;
 use crate::math::{Matrix, Rational, Vector};
 use crate::op::PointOp;

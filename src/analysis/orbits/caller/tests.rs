@@ -1,10 +1,10 @@
 use crate::analysis::elements::fixed::FixedSet;
+use crate::basis::{Hkl, Uvw};
 use crate::catalogue::FriezeGroup;
 use crate::catalogue::{CatalogueKey, PlaneGroup};
 use crate::error::Error;
 use crate::group::AffineGroup;
 use crate::group::translations::TranslationLattice;
-use crate::lattice::{Hkl, Uvw};
 use crate::math::{Matrix, Rational, Vector};
 use crate::op::{AffineOp, NonMagnetic};
 use crate::tolerances::{CALLER_GROUP_ORDER, Points, Tolerance};
@@ -352,7 +352,7 @@ fn a_group_in_a_basis_of_large_entries_with_another_origin_is_closed() {
     let n: i64 = 1_000_000_000;
     let linear = Matrix::new([[n, n + 1], [n - 1, n]]).to_rational().unwrap();
     let change =
-        crate::lattice::CoordinateChange::new(linear, Vector::new([r(1, 3), Rational::ZERO]))
+        crate::basis::CoordinateChange::new(linear, Vector::new([r(1, 3), Rational::ZERO]))
             .unwrap();
     for group in [
         PlaneGroup::Pg,
@@ -620,9 +620,9 @@ fn op3(w: [[i64; 3]; 3], t: [Rational; 3]) -> AffineOp<3> {
 
 #[test]
 fn a_point_in_floating_point_near_where_twofold_axes_meet_is_set_onto_that_point() {
-    // P222 (ITA 2006, No. 16): the axes 2 along x, y and z meet at the origin, the fixed set of
-    // the site group 222, which no single operation has as its fixed set. A point 10⁻⁷ from the
-    // origin is set onto it; one near the axis 0,y,0 onto the axis, its y kept; one near
+    // P222 (ITA 2006, No. 16): the axes 2 along x, y and z meet at the origin, the fixed set of the
+    // site-symmetry group 222, which no single operation has as its fixed set. A point 10⁻⁷ from
+    // the origin is set onto it; one near the axis 0,y,0 onto the axis, its y kept; one near
     // 1/2,1/2,z onto that axis.
     let x2 = op3([[1, 0, 0], [0, -1, 0], [0, 0, -1]], [Rational::ZERO; 3]);
     let y2 = op3([[-1, 0, 0], [0, 1, 0], [0, 0, -1]], [Rational::ZERO; 3]);

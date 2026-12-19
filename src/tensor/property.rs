@@ -39,7 +39,7 @@ impl TensorProperty {
     ///
     /// # Panics
     ///
-    /// Never: the index symmetry of each property applies at its rank.
+    /// Never: the intrinsic symmetry of each property applies at its rank.
     pub fn spec(self) -> TensorSpec {
         use IntrinsicSymmetry as I;
         let (rank, kind, intrinsic) = match self {
@@ -48,7 +48,7 @@ impl TensorProperty {
             Self::Gyrotropic => (TensorRank::Two, TensorKind::Axial, I::SymmetricFirstPair),
             Self::Piezoelectric => (TensorRank::Three, TensorKind::Polar, I::SymmetricLastPair),
         };
-        TensorSpec::new(rank, kind, intrinsic).expect("the index symmetry applies")
+        TensorSpec::new(rank, kind, intrinsic).expect("the intrinsic symmetry applies")
     }
 }
 
@@ -110,12 +110,12 @@ impl MagneticTensorProperty {
     ///
     /// # Panics
     ///
-    /// Never: the index symmetry of each property applies at its rank.
+    /// Never: the intrinsic symmetry of each property applies at its rank.
     pub fn spec(self) -> MagneticTensorSpec {
         use IntrinsicSymmetry as I;
         let odd = |rank, kind, intrinsic| {
             MagneticTensorSpec::new(
-                TensorSpec::new(rank, kind, intrinsic).expect("the index symmetry applies"),
+                TensorSpec::new(rank, kind, intrinsic).expect("the intrinsic symmetry applies"),
                 TimeParity::Odd,
             )
         };

@@ -16,7 +16,8 @@ mod common;
 
 use common::keys::{group, key_name};
 use common::markdown::Document;
-use symcrys::crystal_classes::{CrystalClass, CrystalSystem, LatticeAxes};
+use symcrys::crystal_classes::{CrystalClass, CrystalSystem};
+use symcrys::lattices::AxialSystem;
 use symcrys::magnetic_point_groups::{BlackWhitePointGroup, MagneticPointGroup};
 use symcrys::{CatalogueKey, Magnetic, MagneticTensorProperty, Matrix, PointOp, Setting};
 
@@ -304,7 +305,7 @@ fn every_printed_orientation_is_one_further_setting_and_every_further_setting_is
             .settings()
             .iter()
             .copied()
-            .filter(|s| s.axes() != Some(LatticeAxes::Rhombohedral))
+            .filter(|s| s.axes() != Some(AxialSystem::Rhombohedral))
             .filter(|&s| reads_as(s, &row[full]))
             .collect();
         assert_eq!(matching.len(), 1, "{} {}", row[key], row[full]);
@@ -315,7 +316,7 @@ fn every_printed_orientation_is_one_further_setting_and_every_further_setting_is
     }
     for &g in BlackWhitePointGroup::ALL {
         for &s in MagneticPointGroup::BlackWhite(g).settings() {
-            if !s.is_default() && s.axes() != Some(LatticeAxes::Rhombohedral) {
+            if !s.is_default() && s.axes() != Some(AxialSystem::Rhombohedral) {
                 assert!(printed.contains(&s), "{g:?} setting {}", s.index());
             }
         }
@@ -351,14 +352,14 @@ fn the_settings_are_those_of_the_conventions() {
         let rhombohedral = group
             .settings()
             .iter()
-            .filter(|s| s.axes() == Some(LatticeAxes::Rhombohedral))
+            .filter(|s| s.axes() == Some(AxialSystem::Rhombohedral))
             .count();
         let trigonal = group.crystal_system() == CrystalSystem::Trigonal;
         assert_eq!(rhombohedral, usize::from(trigonal), "{g:?}");
         if trigonal {
             assert_eq!(
                 group.settings().last().unwrap().axes(),
-                Some(LatticeAxes::Rhombohedral)
+                Some(AxialSystem::Rhombohedral)
             );
         }
     }

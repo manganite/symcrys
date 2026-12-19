@@ -8,22 +8,22 @@
 use super::super::symbol::{Symbol, magnetic_oriented_symbol};
 use super::magnetic_positions;
 use crate::analysis::wyckoff::point::{Family, positions_of};
+use crate::basis::Coordinates;
 use crate::cartesian::{CartesianFamily, CartesianOp, cartesian_operations_in};
 use crate::catalogue::line::LinePointGroup;
 use crate::catalogue::{CatalogueKey, MagneticPointGroup, PlanePointGroup, Setting};
 use crate::group::magnetic::{Member, generators};
 use crate::group::translations::TranslationLattice;
 use crate::group::{Group, PointLaw};
-use crate::lattice::Coordinates;
 use crate::math::{Matrix, Rational, Vector};
 use crate::op::{Magnetic, NonMagnetic, PointOp};
 
-/// The symbol without its primes and, of a grey group, without the `1'` of its site group.
+/// The symbol without its primes and, of a grey group, without the `1'` of its site-symmetry group.
 fn unprimed(symbol: &str, grey: bool) -> String {
     let symbol = if grey {
         symbol
             .strip_suffix("1'")
-            .expect("a grey site group ends with 1'")
+            .expect("a grey site-symmetry group ends with 1'")
     } else {
         symbol
     };
@@ -52,8 +52,8 @@ fn the_positions_are_those_of_the_family_group_with_the_site_symmetry_of_the_mag
                     })
                     .collect();
                 assert_eq!(p.site_symmetry_operations(), preimage, "{what}");
-                // The symbol of F, a prime where an operation of the site group carries time
-                // reversal, `1'` appended where the site group is grey.
+                // The symbol of F, a prime where an operation of the site-symmetry group carries
+                // time reversal, `1'` appended where the site-symmetry group is grey.
                 assert_eq!(
                     unprimed(p.site_symmetry_symbol(), grey),
                     f.site_symmetry_symbol(),
@@ -158,9 +158,9 @@ fn symbols(setting: Setting<MagneticPointGroup>) -> Vec<(char, &'static str)> {
 
 #[test]
 fn the_symbols_carry_the_primes_of_their_operations() {
-    // Derived by hand from the operations each site group holds: in the three settings of m'm'm,
-    // where the mirrors m_x, m_y, m_z carry the primes of the symbol and a twofold axis is the
-    // product of the two mirrors that contain it (2_z = m_x·m_y).
+    // Derived by hand from the operations each site-symmetry group holds: in the three settings of
+    // m'm'm, where the mirrors m_x, m_y, m_z carry the primes of the symbol and a twofold axis is
+    // the product of the two mirrors that contain it (2_z = m_x·m_y).
     let settings = "m'm'm".parse::<MagneticPointGroup>().unwrap().settings();
     let printed: [&[(char, &str)]; 3] = [
         &[

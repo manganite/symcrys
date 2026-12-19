@@ -7,9 +7,9 @@
 //! reversal: time reversal moves no point, so a magnetic group is decided on its own operations,
 //! primed or not, with the symmetry elements of its family group F.
 //!
-//! An exact point is decided exactly: its site symmetry, the fixed set of that site group, and the
-//! Wyckoff position whose orbit holds the fixed set. A point in floating point is set onto the
-//! Wyckoff position it lies on within a tolerance (of F for a magnetic group), per coordinate
+//! An exact point is decided exactly: its site symmetry, the fixed set of that site-symmetry group,
+//! and the Wyckoff position whose orbit holds the fixed set. A point in floating point is set onto
+//! the Wyckoff position it lies on within a tolerance (of F for a magnetic group), per coordinate
 //! modulo the lattice: the most special position within the tolerance, the nearest of those of
 //! equal multiplicity; its site symmetry, orbit and Wyckoff position are those of the point set
 //! there, so that the questions a setting answers never disagree. The Wyckoff positions of a
@@ -279,7 +279,7 @@ impl<const N: usize> Kind for Vector<f64, N> {
 }
 
 /// The Wyckoff position of a site: the general position for the identity alone; else the
-/// position whose orbit holds the fixed set of the site group, the points x with
+/// position whose orbit holds the fixed set of the site-symmetry group, the points x with
 /// (I − W)·x = w + t for each of its operations (W, w + t).
 fn position<const N: usize, T: TimeReversal, W: TranslationPart<N>>(
     setting: Of<N, T, W>,
@@ -312,8 +312,8 @@ fn position<const N: usize, T: TimeReversal, W: TranslationPart<N>>(
     Ok(position_of(setting.wyckoff_positions(), &element))
 }
 
-/// The fixed sets of the site groups of a setting, the orbits of its special positions, each with
-/// the order of its site group.
+/// The fixed sets of the site-symmetry groups of a setting, the orbits of its special positions,
+/// each with the order of its site-symmetry group.
 fn candidates<const N: usize, T, W>(
     setting: Of<N, T, W>,
 ) -> impl Iterator<Item = (&'static FixedSet<N>, usize)> {

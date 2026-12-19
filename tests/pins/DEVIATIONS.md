@@ -47,17 +47,16 @@ is no deviation and is not recorded here (`GUIDE.md` §1). The tests that replay
   `tests/api_pins.rs` and
   `tests/point_groups_baseline_pins.rs`.
 
-- The site-symmetry operations of a Wyckoff position of a point group are those that fix its
-  first point, the first of its coordinates, where symcrys gives those that fix its first face. In
-  the hexagonal family the two differ where the first face is not normal to the first point: `32`
-  b, x,0,0, the twofold rotation x−y,−y,−z for y,x,−z of the face (1 1 2̄ 0). In `api.pins.json`
-  14 pins of `wyckoffPositions` and 10 of `wyckoffPosition` of the crystal classes, 3 of
-  `wyckoffPositions` and 6 of `wyckoffPosition` of the plane point groups differ so, in
-  `point_groups_itc_baseline.pins.json` 14 of `wyckoffPositions`. A list of positions that also
-  ends with the origin is counted under the entry above: 10 of the 14 lists of the crystal classes
-  in either file and all 3 of the plane point groups, so that 4 lists of the crystal classes in
-  either file are counted here. Covered by `tests/api_pins.rs` and
-  `tests/point_groups_baseline_pins.rs`.
+- The site-symmetry operations of a Wyckoff position of a point group are those that fix its first
+  point, the first of its coordinates, where symcrys gives those that fix its first face. In the
+  hexagonal crystal family the two differ where the first face is not normal to the first point:
+  `32` b, x,0,0, the twofold rotation x−y,−y,−z for y,x,−z of the face (1 1 2̄ 0). In
+  `api.pins.json` 14 pins of `wyckoffPositions` and 10 of `wyckoffPosition` of the crystal classes,
+  3 of `wyckoffPositions` and 6 of `wyckoffPosition` of the plane point groups differ so, in
+  `point_groups_itc_baseline.pins.json` 14 of `wyckoffPositions`. A list of positions that also ends
+  with the origin is counted under the entry above: 10 of the 14 lists of the crystal classes in
+  either file and all 3 of the plane point groups, so that 4 lists of the crystal classes in either
+  file are counted here. Covered by `tests/api_pins.rs` and `tests/point_groups_baseline_pins.rs`.
 
 ## A caller's Cartesian operations
 

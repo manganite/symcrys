@@ -21,7 +21,7 @@ import {
   Hkil,
   Hkl,
   IndexForm,
-  Lattice,
+  LatticeBasis,
   LineGroup,
   OperationDescription,
   OrthogonalMatrix,
@@ -262,13 +262,13 @@ test('an option of a name the function does not take is refused, with the option
     [() => cartesian.siteSymmetry([1], { tol: 1 }), 'CartesianGroup.siteSymmetry', 'tol', 'tolerance'],
     [() => cartesian.orbit([1], { tol: 1 }), 'CartesianGroup.orbit', 'tol', 'tolerance'],
     [() => CoordinateChange.read([[1]], [0], { tol: 1 }), 'CoordinateChange.read', 'tol', 'tolerance'],
-    [() => new Lattice([[1]]).operationsInBravaisGroup([SymOp.identity(1)], { tol: 1 }), 'Lattice.operationsInBravaisGroup', 'tol', 'tolerance'],
+    [() => new LatticeBasis([[1]]).operationsInBravaisGroup([SymOp.identity(1)], { tol: 1 }), 'LatticeBasis.operationsInBravaisGroup', 'tol', 'tolerance'],
     [() => affine.siteSymmetry([0.5], { tol: 1 }), 'AffineGroup.siteSymmetry', 'tol', 'tolerance'],
     [() => affine.orbit([0.5], { tol: 1 }), 'AffineGroup.orbit', 'tol', 'tolerance'],
     [() => m.siteSymmetry([0.5, 0, 0], { tol: 1 }), 'Setting.siteSymmetry', 'tol', 'tolerance'],
     [() => m.orbit([0.5, 0, 0], { tol: 1 }), 'Setting.orbit', 'tol', 'tolerance'],
     [() => m.wyckoffPosition([0.5, 0, 0], { tol: 1 }), 'Setting.wyckoffPosition', 'tol', 'tolerance'],
-    [() => m.wyckoffDistances([0.5, 0, 0], { metric: 1 }), 'Setting.wyckoffDistances', 'metric', 'basis, tolerance'],
+    [() => m.wyckoffDistances([0.5, 0, 0], { metric: 1 }), 'Setting.wyckoffDistances', 'metric', 'latticeBasis, tolerance'],
   ];
   for (const [f, operation, name, names] of cases) {
     const e = caught(f);
@@ -308,7 +308,7 @@ test('a hole in a list of a caller is refused as undefined, naming the operation
   const cases = [
     [() => new AffineGroup([, op]), 'AffineGroup: operation 0 of the operations must be an instance of SymOp, not undefined'],
     [() => new CartesianGroup([, new CartesianOp([[1]])]), 'CartesianGroup: operation 0 of the operations must be an instance of CartesianOp, not undefined'],
-    [() => new Lattice([[1]]).operationsInBravaisGroup([, SymOp.parse('x')]), 'Lattice.operationsInBravaisGroup: operation 0 of the operations must be an instance of SymOp, not undefined'],
+    [() => new LatticeBasis([[1]]).operationsInBravaisGroup([, SymOp.parse('x')]), 'LatticeBasis.operationsInBravaisGroup: operation 0 of the operations must be an instance of SymOp, not undefined'],
     [() => p1m.siteSymmetry([,]), 'Setting.siteSymmetry: entry 0 of the point must be a number, not undefined'],
     [() => new SymOp([[1, 0], [0, 1]]).point([, new Rational(1, 2)]), 'SymOp.point: entry 0 of the point must be an instance of Rational, not undefined'],
     [() => new SymOp([[1, 0], [0, 1]]).point([, 0.5]), 'SymOp.point: entry 0 of the point must be a number, not undefined'],
@@ -366,7 +366,7 @@ test('the kinds of error that only groups and tensors far from the crate give ar
   assert.deepEqual({ ...caught(() => swap.spaceGroup()).data.conventionalDefect }, { kind: 'LinearParts' });
   // NotClosed: a, b, c in the ratio 1 : 1 + 3·10⁻⁶ : 1 + 6·10⁻⁶, between two distortions of m-3m.
   const ops = CrystalClass.of('m-3m').defaultSetting().operations();
-  const cell = new Lattice([[1, 0, 0], [0, 1.000003, 0], [0, 0, 1.000006]]);
+  const cell = new LatticeBasis([[1, 0, 0], [0, 1.000003, 0], [0, 0, 1.000006]]);
   const open = caught(() => cell.operationsInBravaisGroup(ops, { tolerance: 1e-5 }));
   assert.equal(open.kind, 'NotClosed');
   const { left, right, product: p } = open.data;
@@ -401,7 +401,7 @@ test('a refusal of one kind of argument has one text in every function that take
   // A list of operations that is no array.
   for (const [f, operation] of [
     [(ops) => new AffineGroup(ops), 'AffineGroup'],
-    [(ops) => new Lattice([[1]]).operationsInBravaisGroup(ops), 'Lattice.operationsInBravaisGroup'],
+    [(ops) => new LatticeBasis([[1]]).operationsInBravaisGroup(ops), 'LatticeBasis.operationsInBravaisGroup'],
   ]) {
     const e = caught(() => f(SymOp.parse('x')));
     assert.equal(Object.getPrototypeOf(e), TypeError.prototype);
@@ -421,10 +421,10 @@ test('a refusal of one kind of argument has one text in every function that take
     }
   }
   // Each argument of a call by one name: the second of two directions.
-  const mix = caught(() => new Lattice([[1, 0], [0, 1]]).angleBetweenDirections([1, 0], [Rational.ONE, 0]));
+  const mix = caught(() => new LatticeBasis([[1, 0], [0, 1]]).angleBetweenDirections([1, 0], [Rational.ONE, 0]));
   assert.equal(
     mix.message,
-    'Lattice.angleBetweenDirections: v is exact where every entry is a Rational and in floating point where every entry is a number, not a mix of both',
+    'LatticeBasis.angleBetweenDirections: v is exact where every entry is a Rational and in floating point where every entry is a number, not a mix of both',
   );
   // The parts of the four indices by their letters.
   assert.equal(caught(() => new Hkil(1, 0.5, -1, 0)).message, 'Hkil: k must be an integer, not 0.5');

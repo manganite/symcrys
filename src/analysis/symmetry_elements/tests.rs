@@ -10,6 +10,7 @@ use crate::analysis::orbits::caller::fixing;
 use crate::analysis::{
     AffineOperationDescription, AffineOperationKind, OperationDescription, Sense,
 };
+use crate::basis::Coordinates;
 use crate::catalogue::sealed::Operations;
 use crate::catalogue::{
     AffineGroupKey, CatalogueKey, CrystalClass, FriezeGroup, LineGroup, LinePointGroup, PlaneGroup,
@@ -17,7 +18,6 @@ use crate::catalogue::{
 };
 use crate::error::Error;
 use crate::group::translations::TranslationLattice;
-use crate::lattice::Coordinates;
 use crate::math::exact::{self, BigFraction};
 use crate::math::normal_form::nullspace;
 use crate::math::{Matrix, Rational, Vector};
@@ -734,7 +734,8 @@ fn each_rotation_point_has_the_highest_order_of_a_rotation_about_it() {
                 .map(|op| op.describe().unwrap().linear.n)
                 .collect();
             assert_eq!(orders.iter().max(), Some(&p.n), "{group:?} {p:?}");
-            // The order of the site group's rotations: n − 1 rotations besides the identity.
+            // The order of the site-symmetry group's rotations: n − 1 rotations besides the
+            // identity.
             assert_eq!(orders.len(), usize::from(p.n) - 1, "{group:?} {p:?}");
         }
     }

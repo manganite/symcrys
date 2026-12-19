@@ -2,11 +2,11 @@ use super::{WyckoffDistance, WyckoffDistanceOptions};
 use crate::analysis::elements::fixed::{FixedSet, directions, flat};
 use crate::analysis::nearest::Measure;
 use crate::analysis::orbits::points::sealed::{Of, Point as _};
+use crate::basis::Coordinates;
+use crate::basis::LatticeBasis;
 use crate::catalogue::{CatalogueKey, FriezeGroup, PlaneGroup, Setting};
 use crate::error::Error;
 use crate::group::translations::TranslationLattice;
-use crate::lattice::Coordinates;
-use crate::lattice::Lattice;
 use crate::math::exact::BigFraction;
 use crate::math::wide::BigInt;
 use crate::math::{Matrix, Rational, Vector};
@@ -69,15 +69,15 @@ fn a_point_on_a_position_has_the_distance_zero_and_is_its_own_nearest_point() {
     }
 }
 
-fn hexagonal(a: f64) -> Lattice<2> {
-    Lattice::new(Matrix::new([[a, -a / 2.0], [0.0, a * 3f64.sqrt() / 2.0]])).unwrap()
+fn hexagonal(a: f64) -> LatticeBasis<2> {
+    LatticeBasis::new(Matrix::new([[a, -a / 2.0], [0.0, a * 3f64.sqrt() / 2.0]])).unwrap()
 }
 
 #[test]
 fn a_basis_that_contradicts_the_cell_restrictions_is_refused_with_the_operation() {
     let p4mm = PlaneGroup::P4mm.default_setting();
-    let rectangular = Lattice::new(Matrix::new([[1.0, 0.0], [0.0, 1.5]])).unwrap();
-    let options = WyckoffDistanceOptions::default().basis(rectangular);
+    let rectangular = LatticeBasis::new(Matrix::new([[1.0, 0.0], [0.0, 1.5]])).unwrap();
+    let options = WyckoffDistanceOptions::default().lattice_basis(rectangular);
     let Err(Error::MetricNotKept { index, deviation }) =
         p4mm.wyckoff_distances_with(Vector::new([0.1, 0.2]), options)
     else {
@@ -100,7 +100,7 @@ fn euclidean_distances_in_a_hexagonal_cell_are_those_of_its_geometry() {
     // points at its ends, on the twofold point itself, and 1/√3 from the threefold points, the
     // centres of the two triangles of edge 2 on that edge (their inradius 2/(2√3)).
     let p6mm = PlaneGroup::P6mm.default_setting();
-    let options = WyckoffDistanceOptions::default().basis(hexagonal(2.0));
+    let options = WyckoffDistanceOptions::default().lattice_basis(hexagonal(2.0));
     let found = p6mm
         .wyckoff_distances_with(Vector::new([0.5, 0.0]), options)
         .unwrap();
@@ -119,8 +119,8 @@ fn euclidean_distances_in_a_hexagonal_cell_are_those_of_its_geometry() {
 fn a_basis_too_oblique_for_doubles_is_reduced_exactly() {
     // a = (10⁻¹⁰, 0), b = (10⁶, 10⁶): a basis too oblique for a reduction in doubles.
     let p2 = PlaneGroup::P2.default_setting();
-    let oblique = Lattice::new(Matrix::new([[1e-10, 1e6], [0.0, 1e6]])).unwrap();
-    let options = WyckoffDistanceOptions::default().basis(oblique);
+    let oblique = LatticeBasis::new(Matrix::new([[1e-10, 1e6], [0.0, 1e6]])).unwrap();
+    let options = WyckoffDistanceOptions::default().lattice_basis(oblique);
     let found = p2
         .wyckoff_distances_with(Vector::new([0.1, 0.2]), options)
         .unwrap();
@@ -143,11 +143,11 @@ fn edges_that_differ_by_more_than_two_to_the_two_thousand_give_their_distances()
     // general position. The distance to a twofold point is 10³⁰⁸·|Δx|: 0.1 to the
     // points on x = 0 (a, b), 0.4 to those on x = 1/2 (c, d).
     let p2 = PlaneGroup::P2.default_setting();
-    let uneven = Lattice::new(Matrix::new([[1e308, 0.0], [0.0, 5e-324]])).unwrap();
+    let uneven = LatticeBasis::new(Matrix::new([[1e308, 0.0], [0.0, 5e-324]])).unwrap();
     let found = p2
         .wyckoff_distances_with(
             Vector::new([0.1, 0.2]),
-            WyckoffDistanceOptions::default().basis(uneven),
+            WyckoffDistanceOptions::default().lattice_basis(uneven),
         )
         .unwrap();
     let expected = [
@@ -176,13 +176,16 @@ fn cells_of_edges_near_either_end_of_the_range_give_finite_distances() {
         .wyckoff_distances_with(
             point,
             WyckoffDistanceOptions::default()
-                .basis(Lattice::new(Matrix::new([[1.0, 0.0], [0.0, 1.0]])).unwrap()),
+                .lattice_basis(LatticeBasis::new(Matrix::new([[1.0, 0.0], [0.0, 1.0]])).unwrap()),
         )
         .unwrap();
     for scale in [1e200, 1e-200, 2f64.powi(-1000)] {
-        let lattice = Lattice::new(Matrix::new([[scale, 0.0], [0.0, scale]])).unwrap();
+        let lattice = LatticeBasis::new(Matrix::new([[scale, 0.0], [0.0, scale]])).unwrap();
         let found = p4
-            .wyckoff_distances_with(point, WyckoffDistanceOptions::default().basis(lattice))
+            .wyckoff_distances_with(
+                point,
+                WyckoffDistanceOptions::default().lattice_basis(lattice),
+            )
             .unwrap();
         for (a, b) in found.iter().zip(&unit) {
             assert!(
@@ -193,19 +196,19 @@ fn cells_of_edges_near_either_end_of_the_range_give_finite_distances() {
         }
     }
     // A cell of edges near f64::MAX: its distances are at most half its diagonal, finite.
-    let huge = Lattice::new(Matrix::new([[1.7e308, 0.0], [0.0, 1.7e308]])).unwrap();
+    let huge = LatticeBasis::new(Matrix::new([[1.7e308, 0.0], [0.0, 1.7e308]])).unwrap();
     let far = p4
         .wyckoff_distances_with(
             Vector::new([0.0, 0.5]),
-            WyckoffDistanceOptions::default().basis(huge),
+            WyckoffDistanceOptions::default().lattice_basis(huge),
         )
         .unwrap();
     assert!(far.iter().all(|d| d.distance.is_finite()));
     // In a cell of subnormal edges a distance that is not zero can round to zero: refused.
-    let tiny = Lattice::new(Matrix::new([[1e-323, 0.0], [0.0, 1e-323]])).unwrap();
+    let tiny = LatticeBasis::new(Matrix::new([[1e-323, 0.0], [0.0, 1e-323]])).unwrap();
     let found = p4.wyckoff_distances_with(
         Vector::new([0.01, 0.0]),
-        WyckoffDistanceOptions::default().basis(tiny),
+        WyckoffDistanceOptions::default().lattice_basis(tiny),
     );
     assert!(matches!(found, Err(Error::OutOfRange { .. })), "{found:?}");
     assert!(matches!(
@@ -319,12 +322,12 @@ fn a_very_oblique_basis_gives_the_nearest_twofold_point_found_by_brute_force() {
     // nearest twofold point of each class lies many translates away in its coordinates.
     let p2 = PlaneGroup::P2.default_setting();
     let m = [[1.0, 7.3], [0.0, 0.2]];
-    let lattice = Lattice::new(Matrix::new(m)).unwrap();
+    let lattice = LatticeBasis::new(Matrix::new(m)).unwrap();
     let q = [0.37, 0.81];
     let found = p2
         .wyckoff_distances_with(
             Vector::new(q),
-            WyckoffDistanceOptions::default().basis(lattice),
+            WyckoffDistanceOptions::default().lattice_basis(lattice),
         )
         .unwrap();
     for d in &found[1..] {
@@ -379,12 +382,12 @@ fn a_basis_of_fibonacci_shears_is_reduced_in_integers_without_growth() {
             [x * f1, x * (f1 + f0)],
             [x * f0 * 1.000_000_1, x * f1 + 0.7 * x],
         ];
-        let lattice = Lattice::new(Matrix::new(m)).unwrap();
+        let lattice = LatticeBasis::new(Matrix::new(m)).unwrap();
         let start = std::time::Instant::now();
         let found = p2
             .wyckoff_distances_with(
                 Vector::new([0.37, 0.81]),
-                WyckoffDistanceOptions::default().basis(lattice),
+                WyckoffDistanceOptions::default().lattice_basis(lattice),
             )
             .unwrap();
         assert!(found.iter().all(|d| d.distance.is_finite()), "{x:e}");
@@ -400,7 +403,7 @@ fn a_basis_of_fibonacci_shears_is_reduced_in_integers_without_growth() {
 fn a_basis_is_refused_exactly_where_an_operation_leaves_the_bravais_group() {
     // p4mm in a cell of edges 1 and 1 + 10⁻⁴: the fourfold rotation deviates by (1 + 10⁻⁴)² − 1.
     let p4mm = PlaneGroup::P4mm.default_setting();
-    let lattice = Lattice::new(Matrix::new([[1.0, 0.0], [0.0, 1.0 + 1e-4]])).unwrap();
+    let lattice = LatticeBasis::new(Matrix::new([[1.0, 0.0], [0.0, 1.0 + 1e-4]])).unwrap();
     let deviation = (1.0_f64 + 1e-4).powi(2) - 1.0;
     let point_ops: Vec<crate::op::PointOp<2>> = p4mm
         .operations()
@@ -413,7 +416,7 @@ fn a_basis_is_refused_exactly_where_an_operation_leaves_the_bravais_group() {
             .operations_in_bravais_group_with(&point_ops, t)
             .unwrap();
         let options = WyckoffDistanceOptions::default()
-            .basis(lattice)
+            .lattice_basis(lattice)
             .tolerance(t);
         let result = p4mm.wyckoff_distances_with(Vector::new([0.1, 0.2]), options);
         if kept.len() == point_ops.len() {
@@ -507,8 +510,8 @@ fn a_frieze_mirror_line_along_a_has_no_translate_along_b() {
 #[test]
 fn a_frieze_point_that_is_not_finite_is_refused() {
     let p2mm = frieze(FriezeGroup::P2mm);
-    let basis = Lattice::new(Matrix::new([[1.0, 0.0], [0.0, 1.0]])).unwrap();
-    let options = WyckoffDistanceOptions::default().basis(basis);
+    let basis = LatticeBasis::new(Matrix::new([[1.0, 0.0], [0.0, 1.0]])).unwrap();
+    let options = WyckoffDistanceOptions::default().lattice_basis(basis);
     for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
         for point in [Vector::new([bad, 0.0]), Vector::new([0.0, bad])] {
             assert!(matches!(
@@ -527,37 +530,37 @@ fn a_frieze_point_that_is_not_finite_is_refused() {
 fn a_frieze_distance_or_nearest_point_beyond_the_range_of_doubles_is_refused() {
     // p211 with b of 10¹⁰: a point at y = 10³⁰⁰ is 10³¹⁰ from the twofold points.
     let p211 = frieze(FriezeGroup::P211);
-    let long = Lattice::new(Matrix::new([[1.0, 0.0], [0.0, 1e10]])).unwrap();
+    let long = LatticeBasis::new(Matrix::new([[1.0, 0.0], [0.0, 1e10]])).unwrap();
     let found = p211.wyckoff_distances_with(
         Vector::new([0.1, 1e300]),
-        WyckoffDistanceOptions::default().basis(long),
+        WyckoffDistanceOptions::default().lattice_basis(long),
     );
     assert!(matches!(found, Err(Error::OutOfRange { .. })), "{found:?}");
     // p11m with b of 10⁻¹⁰: a point at y = 5·10⁻³²⁴ is 5·10⁻³³⁴ from the mirror line, not zero,
     // which no double holds.
     let p11m = frieze(FriezeGroup::P11m);
-    let short = Lattice::new(Matrix::new([[1.0, 0.0], [0.0, 1e-10]])).unwrap();
+    let short = LatticeBasis::new(Matrix::new([[1.0, 0.0], [0.0, 1e-10]])).unwrap();
     let found = p11m.wyckoff_distances_with(
         Vector::new([0.1, 5e-324]),
-        WyckoffDistanceOptions::default().basis(short),
+        WyckoffDistanceOptions::default().lattice_basis(short),
     );
     assert!(matches!(found, Err(Error::OutOfRange { .. })), "{found:?}");
     // p1m1 with a = (10³⁰⁰, 0) and b = (10⁻³⁰⁹, 10⁻³⁰⁰), a ⟂ b within the tolerance (the mirror
     // deviates by 2·10⁻⁹): the foot of the perpendicular onto the mirror line 0,y lies about
     // 10⁵⁹⁰ along b, beyond the range of a coordinate.
     let p1m1 = frieze(FriezeGroup::P1m1);
-    let skew = Lattice::new(Matrix::new([[1e300, 1e-309], [0.0, 1e-300]])).unwrap();
+    let skew = LatticeBasis::new(Matrix::new([[1e300, 1e-309], [0.0, 1e-300]])).unwrap();
     let found = p1m1.wyckoff_distances_with(
         Vector::new([0.1, 0.0]),
-        WyckoffDistanceOptions::default().basis(skew),
+        WyckoffDistanceOptions::default().lattice_basis(skew),
     );
     assert!(matches!(found, Err(Error::OutOfRange { .. })), "{found:?}");
     // The same edges at right angles put the foot at y = 0, 10²⁹⁹ away.
-    let rectangular = Lattice::new(Matrix::new([[1e300, 0.0], [0.0, 1e-300]])).unwrap();
+    let rectangular = LatticeBasis::new(Matrix::new([[1e300, 0.0], [0.0, 1e-300]])).unwrap();
     let found = p1m1
         .wyckoff_distances_with(
             Vector::new([0.1, 0.0]),
-            WyckoffDistanceOptions::default().basis(rectangular),
+            WyckoffDistanceOptions::default().lattice_basis(rectangular),
         )
         .unwrap();
     let a = letter_of(&found, 'a');
@@ -590,13 +593,16 @@ fn frieze_cells_of_edges_near_either_end_of_the_range_give_finite_distances() {
         .wyckoff_distances_with(
             point,
             WyckoffDistanceOptions::default()
-                .basis(Lattice::new(Matrix::new([[1.0, 0.0], [0.0, 1.0]])).unwrap()),
+                .lattice_basis(LatticeBasis::new(Matrix::new([[1.0, 0.0], [0.0, 1.0]])).unwrap()),
         )
         .unwrap();
     for scale in [1e200, 1e-200, 2f64.powi(-1000)] {
-        let lattice = Lattice::new(Matrix::new([[scale, 0.0], [0.0, scale]])).unwrap();
+        let lattice = LatticeBasis::new(Matrix::new([[scale, 0.0], [0.0, scale]])).unwrap();
         let found = p2mg
-            .wyckoff_distances_with(point, WyckoffDistanceOptions::default().basis(lattice))
+            .wyckoff_distances_with(
+                point,
+                WyckoffDistanceOptions::default().lattice_basis(lattice),
+            )
             .unwrap();
         for (a, b) in found.iter().zip(&unit) {
             assert!(
@@ -608,9 +614,12 @@ fn frieze_cells_of_edges_near_either_end_of_the_range_give_finite_distances() {
     }
     // Edges of 10³⁰⁸ and 5·10⁻³²⁴: the distances along a, to the mirror line 1/4,y (b) 0.05·10³⁰⁸
     // and to the twofold point 1/2,0 (a) 0.2·10³⁰⁸; the part along b is negligible.
-    let uneven = Lattice::new(Matrix::new([[1e308, 0.0], [0.0, 5e-324]])).unwrap();
+    let uneven = LatticeBasis::new(Matrix::new([[1e308, 0.0], [0.0, 5e-324]])).unwrap();
     let found = p2mg
-        .wyckoff_distances_with(point, WyckoffDistanceOptions::default().basis(uneven))
+        .wyckoff_distances_with(
+            point,
+            WyckoffDistanceOptions::default().lattice_basis(uneven),
+        )
         .unwrap();
     for (letter, expected) in [('b', 0.05e308), ('a', 0.2e308)] {
         let d = letter_of(&found, letter).distance;
@@ -638,7 +647,7 @@ fn a_frieze_basis_is_refused_exactly_where_an_operation_leaves_the_bravais_group
             })
             .collect();
         for delta in [2f64.powi(-60), 1e-3, 1e-300] {
-            let lattice = Lattice::new(Matrix::new([[1.0, delta], [0.0, 1.0]])).unwrap();
+            let lattice = LatticeBasis::new(Matrix::new([[1.0, delta], [0.0, 1.0]])).unwrap();
             for tolerance in [
                 5e-324,
                 f64::MIN_POSITIVE,
@@ -652,7 +661,7 @@ fn a_frieze_basis_is_refused_exactly_where_an_operation_leaves_the_bravais_group
                     .operations_in_bravais_group_with(&point_ops, t)
                     .unwrap();
                 let options = WyckoffDistanceOptions::default()
-                    .basis(lattice)
+                    .lattice_basis(lattice)
                     .tolerance(t);
                 let result = setting.wyckoff_distances_with(Vector::new([0.1, 0.2]), options);
                 let label = format!("{group:?} {delta:e} {tolerance:e}");
@@ -671,9 +680,9 @@ fn a_frieze_basis_is_refused_exactly_where_an_operation_leaves_the_bravais_group
             }
         }
         // An exactly rectangular basis is kept at the least positive tolerance.
-        let rectangular = Lattice::new(Matrix::new([[1.0, 0.0], [0.0, 3.0]])).unwrap();
+        let rectangular = LatticeBasis::new(Matrix::new([[1.0, 0.0], [0.0, 3.0]])).unwrap();
         let options = WyckoffDistanceOptions::default()
-            .basis(rectangular)
+            .lattice_basis(rectangular)
             .tolerance(Tolerance::<Metric>::new(5e-324).unwrap());
         assert!(
             setting
@@ -725,8 +734,8 @@ fn the_distances_of_a_line_group_are_those_to_its_reflection_points() {
     assert_eq!(letter_of(&found, 'b').point, Vector::new([r(1, 2)]));
     assert_eq!(letter_of(&found, 'c').distance, Rational::ZERO);
     // In a basis of length 3 the distances are three times as long.
-    let options =
-        WyckoffDistanceOptions::default().basis(Lattice::new(Matrix::new([[3.0]])).unwrap());
+    let options = WyckoffDistanceOptions::default()
+        .lattice_basis(LatticeBasis::new(Matrix::new([[3.0]])).unwrap());
     let found = pm
         .wyckoff_distances_with(Vector::new([0.8]), options)
         .unwrap();
@@ -846,8 +855,8 @@ fn euclidean_distances_to_the_point_positions_of_four_space_groups_are_those_of_
         let (cell, found) = cells
             .iter()
             .find_map(|m| {
-                let options =
-                    WyckoffDistanceOptions::default().basis(Lattice::new(Matrix::new(*m)).unwrap());
+                let options = WyckoffDistanceOptions::default()
+                    .lattice_basis(LatticeBasis::new(Matrix::new(*m)).unwrap());
                 super::distances_with(of, p, &options).ok().map(|f| (*m, f))
             })
             .unwrap();

@@ -10,9 +10,8 @@ mod common;
 use std::collections::BTreeSet;
 
 use common::markdown::Document;
-use symcrys::crystal_classes::{
-    CrystalClass, CrystalFormType, Eigensymmetry, LatticeAxes, UniqueAxis,
-};
+use symcrys::crystal_classes::{CrystalClass, CrystalFormType, Eigensymmetry};
+use symcrys::lattices::{AxialSystem, UniqueAxis};
 use symcrys::{Setting, SettingQuery};
 
 /// An entry of Table 3.2.3.2: the short symbol and the axes.
@@ -22,7 +21,7 @@ fn setting(short: &str, axes: &str) -> Setting<CrystalClass> {
     let class = || short.parse::<CrystalClass>().unwrap();
     match axes {
         "rhombohedral axes" | "rhombohedral" => class()
-            .setting_with(SettingQuery::new().axes(LatticeAxes::Rhombohedral))
+            .setting_with(SettingQuery::new().axes(AxialSystem::Rhombohedral))
             .unwrap(),
         "unique axis c" => class()
             .setting_with(SettingQuery::new().unique_axis(UniqueAxis::C))
@@ -157,7 +156,7 @@ fn every_kind_is_generated_by_the_printed_point_groups() {
         for f in s.crystal_forms() {
             let entry = (
                 (f.form_type(), s, f.is_basic()),
-                f.site_symmetry_symbol().to_string(),
+                f.face_symmetry_symbol().to_string(),
             );
             if !computed.contains(&entry) {
                 computed.push(entry);

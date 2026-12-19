@@ -1,11 +1,11 @@
-//! [`Lattice`] and the parameters of a cell for the classes `Lattice`, `CellParameters`,
+//! [`LatticeBasis`] and the parameters of a cell for the classes `LatticeBasis`, `CellParameters`,
 //! `PlaneCellParameters` and `CellAngles` of the layer in TypeScript (`crates/MAPPING.md`,
-//! rule Q): a lattice holds its basis as plain values, which pass the boundary with each question
-//! and which the crate reads again as a lattice; the parameters of a cell are their numbers.
+//! rule Q): a lattice basis holds its basis vectors as plain values, which pass the boundary with
+//! each question and which the crate reads again as a lattice basis; the parameters of a cell are
+//! their numbers.
 
-use symcrys::crystal_classes::{CellAngles, CellParameters};
-use symcrys::plane_point_groups::PlaneCellParameters;
-use symcrys::{Lattice, Magnetic, Metric, NonMagnetic, PointOp, TimeReversal, Tolerance};
+use symcrys::lattices::{CellAngles, CellParameters, LatticeBasis, PlaneCellParameters};
+use symcrys::{Magnetic, Metric, NonMagnetic, PointOp, TimeReversal, Tolerance};
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
 
@@ -115,7 +115,7 @@ fn angles(values: [&JsValue; 3], operation: &'static str) -> Result<CellAngles, 
 
 /// The basis of a lattice as a flat result of `operation`, its rows.
 fn basis_result<const N: usize>(
-    lattice: &Lattice<N>,
+    lattice: &LatticeBasis<N>,
     operation: &'static str,
 ) -> Result<Vec<f64>, Refusal> {
     Flat::of(lattice.basis(), operation)
@@ -159,13 +159,15 @@ pub fn cell_parameters_from_json(
     Ok(Flat::of(&p, "CellParameters.fromJSON")?)
 }
 
-/// `lattice()` of `CellParameters`: the lattice of the cell in the Cartesian frame of the crate.
+/// `latticeBasis()` of `CellParameters`: the lattice basis of the cell in the Cartesian frame of
+/// the crate.
 ///
 /// # Errors
 ///
-/// A `TypeError` for a parameter that is no number; the refusals of [`CellParameters::lattice`].
+/// A `TypeError` for a parameter that is no number; the refusals of
+/// [`CellParameters::lattice_basis`].
 #[wasm_bindgen]
-pub fn cell_parameters_lattice(
+pub fn cell_parameters_lattice_basis(
     #[wasm_bindgen(unchecked_param_type = "number")] a: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] b: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] c: &JsValue,
@@ -173,10 +175,10 @@ pub fn cell_parameters_lattice(
     #[wasm_bindgen(unchecked_param_type = "number")] beta: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] gamma: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
-    const OPERATION: &str = "CellParameters.lattice";
+    const OPERATION: &str = "CellParameters.latticeBasis";
     let p = space([a, b, c, alpha, beta, gamma], OPERATION)?;
     Ok(basis_result(
-        &p.lattice().map_err(Refusal::of(OPERATION))?,
+        &p.lattice_basis().map_err(Refusal::of(OPERATION))?,
         OPERATION,
     )?)
 }
@@ -261,22 +263,22 @@ pub fn plane_cell_parameters_from_json(
     Ok(Flat::of(&p, OPERATION)?)
 }
 
-/// `lattice()` of `PlaneCellParameters`: the lattice of the cell of the plane.
+/// `latticeBasis()` of `PlaneCellParameters`: the lattice basis of the cell of the plane.
 ///
 /// # Errors
 ///
 /// A `TypeError` for a parameter that is no number; the refusals of
-/// [`PlaneCellParameters::lattice`].
+/// [`PlaneCellParameters::lattice_basis`].
 #[wasm_bindgen]
-pub fn plane_cell_parameters_lattice(
+pub fn plane_cell_parameters_lattice_basis(
     #[wasm_bindgen(unchecked_param_type = "number")] a: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] b: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] gamma: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
-    const OPERATION: &str = "PlaneCellParameters.lattice";
+    const OPERATION: &str = "PlaneCellParameters.latticeBasis";
     let p = plane([a, b, gamma], OPERATION)?;
     Ok(basis_result(
-        &p.lattice().map_err(Refusal::of(OPERATION))?,
+        &p.lattice_basis().map_err(Refusal::of(OPERATION))?,
         OPERATION,
     )?)
 }
@@ -379,25 +381,25 @@ pub(crate) fn lattice<const N: usize>(
     rows: Vec<Vec<f64>>,
     name: &str,
     operation: &'static str,
-) -> Result<Lattice<N>, Refusal> {
-    Lattice::new(square::<f64, N>(rows, name, operation)?).map_err(Refusal::of(operation))
+) -> Result<LatticeBasis<N>, Refusal> {
+    LatticeBasis::new(square::<f64, N>(rows, name, operation)?).map_err(Refusal::of(operation))
 }
 
-/// `new Lattice(basis)` and `Lattice.fromJSON(json)`.
+/// `new LatticeBasis(basis)` and `LatticeBasis.fromJSON(json)`.
 fn made<const N: usize>(rows: Vec<Vec<f64>>, operation: &'static str) -> Result<Vec<f64>, Refusal> {
     basis_result(&lattice::<N>(rows, "basis", operation)?, operation)
 }
 
-/// `new Lattice(basis)`: the lattice of the basis whose columns are the edge vectors.
+/// `new LatticeBasis(basis)`: the lattice of the basis whose columns are the edge vectors.
 ///
 /// # Errors
 ///
-/// The refusals of the boundary and of [`Lattice::new`].
+/// The refusals of the boundary and of [`LatticeBasis::new`].
 #[wasm_bindgen]
-pub fn lattice_new(
+pub fn lattice_basis_new(
     #[wasm_bindgen(unchecked_param_type = "Float64Array")] basis: &[f64],
 ) -> Result<Vec<f64>, JsValue> {
-    const OPERATION: &str = "Lattice";
+    const OPERATION: &str = "LatticeBasis";
     let rows = basis_rows(basis, OPERATION)?;
     Ok(by_dimension!(
         rows.len(),
@@ -407,16 +409,16 @@ pub fn lattice_new(
     )?)
 }
 
-/// `Lattice.fromJSON(json)`: the lattice of the basis of the JSON form.
+/// `LatticeBasis.fromJSON(json)`: the lattice of the basis of the JSON form.
 ///
 /// # Errors
 ///
-/// The refusals of the boundary and of [`Lattice::new`].
+/// The refusals of the boundary and of [`LatticeBasis::new`].
 #[wasm_bindgen]
-pub fn lattice_from_json(
+pub fn lattice_basis_from_json(
     #[wasm_bindgen(unchecked_param_type = "Float64Array")] basis: &[f64],
 ) -> Result<Vec<f64>, JsValue> {
-    const OPERATION: &str = "Lattice.fromJSON";
+    const OPERATION: &str = "LatticeBasis.fromJSON";
     let rows = basis_rows(basis, OPERATION)?;
     Ok(by_dimension!(
         rows.len(),
@@ -444,12 +446,12 @@ fn metric<const N: usize>(
 ///
 /// # Errors
 ///
-/// The refusals of [`Lattice::metric`].
+/// The refusals of [`LatticeBasis::metric`].
 #[wasm_bindgen]
-pub fn lattice_metric(
+pub fn lattice_basis_metric(
     #[wasm_bindgen(unchecked_param_type = "Float64Array")] basis: &[f64],
 ) -> Result<Vec<f64>, JsValue> {
-    const OPERATION: &str = "Lattice.metric";
+    const OPERATION: &str = "LatticeBasis.metric";
     let rows = basis_rows(basis, OPERATION)?;
     Ok(by_dimension!(
         rows.len(),
@@ -477,12 +479,12 @@ fn reciprocal_basis<const N: usize>(
 ///
 /// # Errors
 ///
-/// The refusals of [`Lattice::reciprocal`].
+/// The refusals of [`LatticeBasis::reciprocal`].
 #[wasm_bindgen]
-pub fn lattice_reciprocal(
+pub fn lattice_basis_reciprocal(
     #[wasm_bindgen(unchecked_param_type = "Float64Array")] basis: &[f64],
 ) -> Result<Vec<f64>, JsValue> {
-    const OPERATION: &str = "Lattice.reciprocal";
+    const OPERATION: &str = "LatticeBasis.reciprocal";
     let rows = basis_rows(basis, OPERATION)?;
     Ok(by_dimension!(
         rows.len(),
@@ -509,14 +511,14 @@ fn direction<const N: usize>(
 /// # Errors
 ///
 /// The refusals of the boundary, a `RangeError` for a vector of another dimension, and the
-/// refusals of [`Lattice::direction`].
+/// refusals of [`LatticeBasis::direction`].
 #[wasm_bindgen]
-pub fn lattice_direction(
+pub fn lattice_basis_direction(
     #[wasm_bindgen(unchecked_param_type = "Float64Array")] basis: &[f64],
     #[wasm_bindgen(unchecked_param_type = "'indices' | 'exact' | 'float'")] kind: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "Float64Array")] uvw: &[f64],
 ) -> Result<Vec<f64>, JsValue> {
-    const OPERATION: &str = "Lattice.direction";
+    const OPERATION: &str = "LatticeBasis.direction";
     let rows = basis_rows(basis, OPERATION)?;
     let uvw = Coefficients::read(kind, uvw, "the direction", OPERATION)?;
     Ok(by_dimension!(
@@ -544,14 +546,14 @@ fn face_normal<const N: usize>(
 /// # Errors
 ///
 /// The refusals of the boundary, a `RangeError` for a vector of another dimension, and the
-/// refusals of [`Lattice::face_normal`].
+/// refusals of [`LatticeBasis::face_normal`].
 #[wasm_bindgen]
-pub fn lattice_face_normal(
+pub fn lattice_basis_face_normal(
     #[wasm_bindgen(unchecked_param_type = "Float64Array")] basis: &[f64],
     #[wasm_bindgen(unchecked_param_type = "'indices' | 'exact' | 'float'")] kind: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "Float64Array")] hkl: &[f64],
 ) -> Result<Vec<f64>, JsValue> {
-    const OPERATION: &str = "Lattice.faceNormal";
+    const OPERATION: &str = "LatticeBasis.faceNormal";
     let rows = basis_rows(basis, OPERATION)?;
     let hkl = Coefficients::read(kind, hkl, "the face", OPERATION)?;
     Ok(by_dimension!(
@@ -582,16 +584,16 @@ fn angle_between_directions<const N: usize>(
 /// # Errors
 ///
 /// The refusals of the boundary, a `RangeError` for a vector of another dimension, and the
-/// refusals of [`Lattice::angle_between_directions`].
+/// refusals of [`LatticeBasis::angle_between_directions`].
 #[wasm_bindgen]
-pub fn lattice_angle_between_directions(
+pub fn lattice_basis_angle_between_directions(
     #[wasm_bindgen(unchecked_param_type = "Float64Array")] basis: &[f64],
     #[wasm_bindgen(unchecked_param_type = "'indices' | 'exact' | 'float'")] u_kind: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "Float64Array")] u: &[f64],
     #[wasm_bindgen(unchecked_param_type = "'indices' | 'exact' | 'float'")] v_kind: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "Float64Array")] v: &[f64],
 ) -> Result<f64, JsValue> {
-    const OPERATION: &str = "Lattice.angleBetweenDirections";
+    const OPERATION: &str = "LatticeBasis.angleBetweenDirections";
     let rows = basis_rows(basis, OPERATION)?;
     let u = Coefficients::read(u_kind, u, "u", OPERATION)?;
     let v = Coefficients::read(v_kind, v, "v", OPERATION)?;
@@ -623,16 +625,16 @@ fn angle_between_faces<const N: usize>(
 /// # Errors
 ///
 /// The refusals of the boundary, a `RangeError` for a vector of another dimension, and the
-/// refusals of [`Lattice::angle_between_faces`].
+/// refusals of [`LatticeBasis::angle_between_faces`].
 #[wasm_bindgen]
-pub fn lattice_angle_between_faces(
+pub fn lattice_basis_angle_between_faces(
     #[wasm_bindgen(unchecked_param_type = "Float64Array")] basis: &[f64],
     #[wasm_bindgen(unchecked_param_type = "'indices' | 'exact' | 'float'")] h1_kind: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "Float64Array")] h1: &[f64],
     #[wasm_bindgen(unchecked_param_type = "'indices' | 'exact' | 'float'")] h2_kind: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "Float64Array")] h2: &[f64],
 ) -> Result<f64, JsValue> {
-    const OPERATION: &str = "Lattice.angleBetweenFaces";
+    const OPERATION: &str = "LatticeBasis.angleBetweenFaces";
     let rows = basis_rows(basis, OPERATION)?;
     let h1 = Coefficients::read(h1_kind, h1, "h1", OPERATION)?;
     let h2 = Coefficients::read(h2_kind, h2, "h2", OPERATION)?;
@@ -651,10 +653,10 @@ pub fn lattice_angle_between_faces(
 /// The refusals of the boundary and a `RangeError` for a lattice of the line, which has no
 /// parameters of a cell in the crate.
 #[wasm_bindgen]
-pub fn lattice_parameters(
+pub fn lattice_basis_parameters(
     #[wasm_bindgen(unchecked_param_type = "Float64Array")] basis: &[f64],
 ) -> Result<Vec<f64>, JsValue> {
-    const OPERATION: &str = "Lattice.parameters";
+    const OPERATION: &str = "LatticeBasis.parameters";
     let rows = basis_rows(basis, OPERATION)?;
     match dimension(rows.len(), "the basis", OPERATION)? {
         3 => Ok(Flat::of(
@@ -691,13 +693,13 @@ fn equals<const N: usize>(
 ///
 /// # Errors
 ///
-/// The refusals of the boundary and of [`Lattice::new`] for an instance that is none.
+/// The refusals of the boundary and of [`LatticeBasis::new`] for an instance that is none.
 #[wasm_bindgen]
-pub fn lattice_equals(
+pub fn lattice_basis_equals(
     #[wasm_bindgen(unchecked_param_type = "Float64Array")] basis: &[f64],
     #[wasm_bindgen(unchecked_param_type = "Float64Array")] other: &[f64],
 ) -> Result<bool, JsValue> {
-    const OPERATION: &str = "Lattice.equals";
+    const OPERATION: &str = "LatticeBasis.equals";
     let rows = basis_rows(basis, OPERATION)?;
     let other = basis_rows(other, OPERATION)?;
     Ok(by_dimension!(
@@ -710,7 +712,7 @@ pub fn lattice_equals(
 
 /// The indices of the operations of a list of one kind in the Bravais group of the lattice.
 fn bravais_indices<const N: usize, T: TimeReversal>(
-    lattice: &Lattice<N>,
+    lattice: &LatticeBasis<N>,
     operations: &[PointOp<N, T>],
     tolerance: Option<f64>,
 ) -> symcrys::Result<Vec<usize>> {
@@ -771,14 +773,14 @@ fn in_bravais_group<const N: usize>(
 ///
 /// The refusals of the boundary; a `TypeError` for a list of affine operations or of both kinds
 /// of time reversal; a `RangeError` for an operation of another dimension; the refusals of
-/// [`Lattice::operations_in_bravais_group_with`].
+/// [`LatticeBasis::operations_in_bravais_group_with`].
 #[wasm_bindgen]
-pub fn lattice_operations_in_bravais_group(
+pub fn lattice_basis_operations_in_bravais_group(
     #[wasm_bindgen(unchecked_param_type = "Float64Array")] basis: &[f64],
     #[wasm_bindgen(unchecked_param_type = "Float64Array")] operations: &[f64],
     #[wasm_bindgen(unchecked_param_type = "unknown")] options_tolerance: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
-    const OPERATION: &str = "Lattice.operationsInBravaisGroup";
+    const OPERATION: &str = "LatticeBasis.operationsInBravaisGroup";
     let rows = basis_rows(basis, OPERATION)?;
     let operations = Given::list(operations, OPERATION)?;
     let tolerance = tolerance(options_tolerance, OPERATION)?;

@@ -52,7 +52,7 @@ test('every list of a result is frozen, lists of objects included', () => {
     affineOperations: p4mm.operations(),
     describeOperations: cubic.describeOperations(),
     describeAffineOperations: p4mm.describeOperations(),
-    symmetryDirections: cubic.symmetryDirections(),
+    symbolPositions: cubic.symbolPositions(),
     siteSymmetry: cubic.siteSymmetry(new Uvw(1, 1, 0)),
     pointSiteSymmetry: p4mm.siteSymmetry([half, Rational.ZERO]),
     orbit: cubic.orbit(new Hkl(1, 0, 0)),

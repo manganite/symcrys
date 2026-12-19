@@ -72,10 +72,11 @@ kinds! {
     Metric = 1.0, "metric tensors",
         "a diagonal entry is |R·eᵢ|² − 1 for a Cartesian unit vector eᵢ, above −1, so that a \
          tolerance of 1 or more would take every shortening along an axis for a kept metric";
-    /// The index symmetry of a tensor, per component, relative to its largest component; a
-    /// tolerance above 1, up to 2, would tell apart only a component and a signed partner of the
-    /// opposite sign. Bound 1, a convention of the crate (`docs/conventions.md`, "Tolerances"):
-    IndexSymmetry = 1.0, "index symmetries of tensors",
+    /// The components of a tensor under its intrinsic symmetry, a component against its partners,
+    /// relative to its largest component; a tolerance above 1, up to 2, would tell apart only a
+    /// component and a signed partner of the opposite sign. Bound 1, a convention of the crate
+    /// (`docs/conventions.md`, "Tolerances"):
+    Components = 1.0, "components of tensors",
         "the largest component against a partner of zero deviates by 1, so that a tolerance below \
          1 refuses the largest component without its partner";
 }
@@ -169,8 +170,8 @@ mod tests {
             (Points::NAME, Points::BOUND, "at most 1/2 apart", 0.5),
             (Metric::NAME, Metric::BOUND, "a tolerance of 1 or more", 1.0),
             (
-                IndexSymmetry::NAME,
-                IndexSymmetry::BOUND,
+                Components::NAME,
+                Components::BOUND,
                 "a tolerance below 1 ",
                 1.0,
             ),

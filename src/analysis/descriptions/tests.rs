@@ -92,13 +92,13 @@ fn a_point_operation_is_described_in_one_two_and_three_dimensions() {
 #[test]
 fn a_position_left_out_of_the_full_symbol_has_no_entry() {
     let s = CrystalClass::_4.default_setting();
-    let positions = s.symmetry_directions();
+    let positions = s.symbol_positions();
     assert_eq!(positions.len(), 3);
     assert_eq!(positions[0].symbol, Some("4"));
     assert_eq!((positions[1].symbol, positions[2].symbol), (None, None));
     assert_eq!(
-        CrystalClass::_1.default_setting().symmetry_directions(),
-        &[] as &[SymmetryPosition<3>]
+        CrystalClass::_1.default_setting().symbol_positions(),
+        &[] as &[SymbolPosition<3>]
     );
 }
 
@@ -124,7 +124,7 @@ fn a_plane_point_group_has_the_entries_of_its_symbol_after_the_rotation_point() 
         (PlanePointGroup::_2, 1, [None, None]),
     ];
     for (group, index, entries) in printed {
-        let positions = group.setting(index).unwrap().symmetry_directions();
+        let positions = group.setting(index).unwrap().symbol_positions();
         // The directions of each position are those of the lattice of the group, in order
         // (ITA 2016 Table 2.1.3.1, p. 151).
         let sets = group
@@ -174,7 +174,7 @@ fn the_elements_along_the_directions_of_bar3m1_are_those_of_its_full_symbol() {
     // [001] the rotation 3 and the rotoinversion 3̄, along [100] the rotation 2 with its mirror,
     // along [1-10] nothing.
     let s = CrystalClass::Bar3M.default_setting();
-    let positions = s.symmetry_directions();
+    let positions = s.symbol_positions();
     let first = |k: usize| {
         let d = &positions[k].directions[0];
         (
@@ -193,7 +193,7 @@ fn the_elements_along_the_directions_of_bar3m1_are_those_of_its_full_symbol() {
 fn no_direction_of_the_line_has_a_rotation_or_a_rotoinversion() {
     for &group in LinePointGroup::ALL {
         for setting in group.settings() {
-            for position in setting.symmetry_directions() {
+            for position in setting.symbol_positions() {
                 for d in &position.directions {
                     assert_eq!((d.rotation, d.rotoinversion), (None, None), "{group:?}");
                 }

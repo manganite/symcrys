@@ -8,8 +8,8 @@ use std::fmt;
 use std::str::FromStr;
 
 use super::{SymOp, TimeReversal, TranslationPart, sealed};
+use crate::basis::{Coordinates, MOMENT_LETTERS, POINT_LETTERS, read_forms, write_forms};
 use crate::error::{Error, Result};
-use crate::lattice::{Coordinates, MOMENT_LETTERS, POINT_LETTERS, read_forms, write_forms};
 use crate::math::{Matrix, Rational, Vector};
 use crate::notation::reading::{is_minus, is_overbar_after};
 

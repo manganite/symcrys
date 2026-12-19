@@ -1,9 +1,9 @@
-//! The lattice symmetry directions of the crystal systems of space, with their axes, and of the
-//! lattice systems of the plane, data of their families: the directions an oriented
-//! Hermann–Mauguin or site-symmetry symbol reads along.
+//! The lattice symmetry directions of the crystal systems of space, with their axes, of the
+//! lattice systems of the plane, and of the rectangular frieze groups, data of their families: the
+//! directions an oriented Hermann–Mauguin or site-symmetry symbol reads along.
 
 use super::{CrystalSystem, PlaneLatticeSystem};
-use crate::lattice::Uvw;
+use crate::basis::Uvw;
 
 // Convention data (GUIDE.md §3): the lattice symmetry directions of ITA 2016 Table 2.1.3.1
 // (p. 151), grouped by position of the full symbol, in the printed order; which representative of a
@@ -61,9 +61,13 @@ impl CrystalSystem {
 
 // Convention data (GUIDE.md §3): the symmetry directions of the plane lattices after the rotation
 // point, ITA 2016 Table 2.1.3.1 (p. 151, "Two dimensions"), grouped by position of the full symbol,
-// in the printed order and with the printed signs.
+// in the printed order and with the printed signs. Those of the rectangular lattices, [10] and
+// [01], are also the symmetry directions of the frieze groups of the rectangular crystal system
+// after the rotation point, those of their conventional basis (ab), ITC Vol. E (2010) Table
+// 1.2.4.1(b) (p. 8), which gives the frieze groups of the oblique crystal system the rotation
+// point alone.
 
-const RECTANGULAR: [&[Uvw<2>]; 2] = [&[Uvw([1, 0])], &[Uvw([0, 1])]];
+pub(super) const RECTANGULAR: [&[Uvw<2>]; 2] = [&[Uvw([1, 0])], &[Uvw([0, 1])]];
 const SQUARE: [&[Uvw<2>]; 2] = [&[Uvw([1, 0]), Uvw([0, 1])], &[Uvw([1, -1]), Uvw([1, 1])]];
 const HEXAGONAL_PLANE: [&[Uvw<2>]; 2] = [
     &[Uvw([1, 0]), Uvw([0, 1]), Uvw([-1, -1])],

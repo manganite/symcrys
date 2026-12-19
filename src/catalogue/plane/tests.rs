@@ -2,10 +2,10 @@
 //! the derivations rely on, and the derived properties follow their definitions.
 
 use super::*;
+use crate::basis::PlaneBravaisLattice;
 use crate::catalogue::FriezeGroup;
 use crate::catalogue::point_group::same_set;
 use crate::error::Error;
-use crate::lattice::PlaneBravaisLattice;
 use crate::math::Matrix;
 
 /// The symmorphic plane group with a primitive lattice whose linear parts the setting is: `pm`

@@ -101,7 +101,7 @@ export const found:
   | undefined = group.pointGroup();
 export const orientation: readonly (readonly number[])[] | undefined = found?.orientation();
 export const site: SiteSymmetry<readonly number[], CartesianOp> = group.siteSymmetry([1, 0], { tolerance: 1e-3 });
-export const siteGroup:
+export const siteSymmetryGroup:
   | CartesianIdentified<LinePointGroup>
   | CartesianIdentified<PlanePointGroup>
   | CartesianIdentified<CrystalClass>

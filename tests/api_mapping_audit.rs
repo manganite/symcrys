@@ -992,27 +992,6 @@ fn member_table() -> Vec<Listed> {
             ]),
         ),
         listed(
-            "CellAngle",
-            Order::Declaration,
-            shown(&[
-                symcrys::CellAngle::Alpha,
-                symcrys::CellAngle::Beta,
-                symcrys::CellAngle::Gamma,
-            ]),
-        ),
-        listed(
-            "CellParameter",
-            Order::Declaration,
-            shown(&[
-                symcrys::CellParameter::A,
-                symcrys::CellParameter::B,
-                symcrys::CellParameter::C,
-                symcrys::CellParameter::Alpha,
-                symcrys::CellParameter::Beta,
-                symcrys::CellParameter::Gamma,
-            ]),
-        ),
-        listed(
             "IntrinsicSymmetry",
             Order::All,
             shown(&symcrys::IntrinsicSymmetry::ALL),
@@ -1072,38 +1051,6 @@ fn member_table() -> Vec<Listed> {
             named(&[symcrys::VoigtFactor::One, symcrys::VoigtFactor::Two]),
         ),
         listed(
-            "crystal_classes::BodyCentredTetragonalCell",
-            Order::Declaration,
-            named(&[
-                symcrys::crystal_classes::BodyCentredTetragonalCell::Conventional,
-                symcrys::crystal_classes::BodyCentredTetragonalCell::F1,
-                symcrys::crystal_classes::BodyCentredTetragonalCell::F2,
-                symcrys::crystal_classes::BodyCentredTetragonalCell::Primitive,
-            ]),
-        ),
-        listed(
-            "crystal_classes::BravaisLattice",
-            Order::All,
-            shown(&symcrys::crystal_classes::BravaisLattice::ALL),
-        ),
-        listed(
-            "crystal_classes::CellChoice",
-            Order::Declaration,
-            shown(&[
-                symcrys::crystal_classes::CellChoice::One,
-                symcrys::crystal_classes::CellChoice::Two,
-                symcrys::crystal_classes::CellChoice::Three,
-            ]),
-        ),
-        listed(
-            "crystal_classes::CentredCubicCell",
-            Order::Declaration,
-            named(&[
-                symcrys::crystal_classes::CentredCubicCell::Conventional,
-                symcrys::crystal_classes::CentredCubicCell::Primitive,
-            ]),
-        ),
-        listed(
             "crystal_classes::CrystalClass",
             Order::All,
             shown(<symcrys::crystal_classes::CrystalClass as CatalogueKey>::ALL),
@@ -1139,21 +1086,6 @@ fn member_table() -> Vec<Listed> {
             ]),
         ),
         listed(
-            "crystal_classes::HexagonalCell",
-            Order::Declaration,
-            named(&[
-                symcrys::crystal_classes::HexagonalCell::Conventional,
-                symcrys::crystal_classes::HexagonalCell::C1,
-                symcrys::crystal_classes::HexagonalCell::C2,
-                symcrys::crystal_classes::HexagonalCell::C3,
-                symcrys::crystal_classes::HexagonalCell::H1,
-                symcrys::crystal_classes::HexagonalCell::H2,
-                symcrys::crystal_classes::HexagonalCell::H3,
-                symcrys::crystal_classes::HexagonalCell::D1,
-                symcrys::crystal_classes::HexagonalCell::D2,
-            ]),
-        ),
-        listed(
             "crystal_classes::HhlCondition",
             Order::Declaration,
             shown(&[
@@ -1162,62 +1094,140 @@ fn member_table() -> Vec<Listed> {
             ]),
         ),
         listed(
-            "crystal_classes::LatticeAxes",
-            Order::Declaration,
-            named(&[
-                symcrys::crystal_classes::LatticeAxes::Hexagonal,
-                symcrys::crystal_classes::LatticeAxes::Rhombohedral,
-            ]),
-        ),
-        listed(
-            "crystal_classes::LatticeSystem",
-            Order::All,
-            named(&symcrys::crystal_classes::LatticeSystem::ALL),
-        ),
-        listed(
-            "crystal_classes::OrthorhombicSetting",
-            Order::All,
-            shown(&symcrys::crystal_classes::OrthorhombicSetting::ALL),
-        ),
-        listed(
-            "crystal_classes::PrimitiveTetragonalCell",
-            Order::Declaration,
-            named(&[
-                symcrys::crystal_classes::PrimitiveTetragonalCell::Conventional,
-                symcrys::crystal_classes::PrimitiveTetragonalCell::C1,
-                symcrys::crystal_classes::PrimitiveTetragonalCell::C2,
-            ]),
-        ),
-        listed(
-            "crystal_classes::RhombohedralSetting",
-            Order::Declaration,
-            shown(&[
-                symcrys::crystal_classes::RhombohedralSetting::Obverse,
-                symcrys::crystal_classes::RhombohedralSetting::Reverse,
-            ]),
-        ),
-        listed(
-            "crystal_classes::TripleHexagonalCell",
-            Order::Declaration,
-            named(&[
-                symcrys::crystal_classes::TripleHexagonalCell::R1,
-                symcrys::crystal_classes::TripleHexagonalCell::R2,
-                symcrys::crystal_classes::TripleHexagonalCell::R3,
-            ]),
-        ),
-        listed(
-            "crystal_classes::UniqueAxis",
-            Order::Declaration,
-            shown(&[
-                symcrys::crystal_classes::UniqueAxis::A,
-                symcrys::crystal_classes::UniqueAxis::B,
-                symcrys::crystal_classes::UniqueAxis::C,
-            ]),
-        ),
-        listed(
             "frieze_groups::FriezeGroup",
             Order::All,
             shown(<symcrys::frieze_groups::FriezeGroup as CatalogueKey>::ALL),
+        ),
+        listed(
+            "lattices::AxialSystem",
+            Order::Declaration,
+            named(&[
+                symcrys::lattices::AxialSystem::Hexagonal,
+                symcrys::lattices::AxialSystem::Rhombohedral,
+            ]),
+        ),
+        listed(
+            "lattices::BodyCentredTetragonalCell",
+            Order::Declaration,
+            named(&[
+                symcrys::lattices::BodyCentredTetragonalCell::Conventional,
+                symcrys::lattices::BodyCentredTetragonalCell::F1,
+                symcrys::lattices::BodyCentredTetragonalCell::F2,
+                symcrys::lattices::BodyCentredTetragonalCell::Primitive,
+            ]),
+        ),
+        listed(
+            "lattices::BravaisLattice",
+            Order::All,
+            shown(&symcrys::lattices::BravaisLattice::ALL),
+        ),
+        listed(
+            "lattices::CellAngle",
+            Order::Declaration,
+            shown(&[
+                symcrys::lattices::CellAngle::Alpha,
+                symcrys::lattices::CellAngle::Beta,
+                symcrys::lattices::CellAngle::Gamma,
+            ]),
+        ),
+        listed(
+            "lattices::CellChoice",
+            Order::Declaration,
+            shown(&[
+                symcrys::lattices::CellChoice::One,
+                symcrys::lattices::CellChoice::Two,
+                symcrys::lattices::CellChoice::Three,
+            ]),
+        ),
+        listed(
+            "lattices::CellParameter",
+            Order::Declaration,
+            shown(&[
+                symcrys::lattices::CellParameter::A,
+                symcrys::lattices::CellParameter::B,
+                symcrys::lattices::CellParameter::C,
+                symcrys::lattices::CellParameter::Alpha,
+                symcrys::lattices::CellParameter::Beta,
+                symcrys::lattices::CellParameter::Gamma,
+            ]),
+        ),
+        listed(
+            "lattices::CentredCubicCell",
+            Order::Declaration,
+            named(&[
+                symcrys::lattices::CentredCubicCell::Conventional,
+                symcrys::lattices::CentredCubicCell::Primitive,
+            ]),
+        ),
+        listed(
+            "lattices::HexagonalCell",
+            Order::Declaration,
+            named(&[
+                symcrys::lattices::HexagonalCell::Conventional,
+                symcrys::lattices::HexagonalCell::C1,
+                symcrys::lattices::HexagonalCell::C2,
+                symcrys::lattices::HexagonalCell::C3,
+                symcrys::lattices::HexagonalCell::H1,
+                symcrys::lattices::HexagonalCell::H2,
+                symcrys::lattices::HexagonalCell::H3,
+                symcrys::lattices::HexagonalCell::D1,
+                symcrys::lattices::HexagonalCell::D2,
+            ]),
+        ),
+        listed(
+            "lattices::LatticeSystem",
+            Order::All,
+            named(&symcrys::lattices::LatticeSystem::ALL),
+        ),
+        listed(
+            "lattices::OrthorhombicSetting",
+            Order::All,
+            shown(&symcrys::lattices::OrthorhombicSetting::ALL),
+        ),
+        listed(
+            "lattices::PlaneBravaisLattice",
+            Order::All,
+            shown(&symcrys::lattices::PlaneBravaisLattice::ALL),
+        ),
+        listed(
+            "lattices::PlaneLatticeSystem",
+            Order::All,
+            named(&symcrys::lattices::PlaneLatticeSystem::ALL),
+        ),
+        listed(
+            "lattices::PrimitiveTetragonalCell",
+            Order::Declaration,
+            named(&[
+                symcrys::lattices::PrimitiveTetragonalCell::Conventional,
+                symcrys::lattices::PrimitiveTetragonalCell::C1,
+                symcrys::lattices::PrimitiveTetragonalCell::C2,
+            ]),
+        ),
+        listed(
+            "lattices::RhombohedralSetting",
+            Order::Declaration,
+            shown(&[
+                symcrys::lattices::RhombohedralSetting::Obverse,
+                symcrys::lattices::RhombohedralSetting::Reverse,
+            ]),
+        ),
+        listed(
+            "lattices::TripleHexagonalCell",
+            Order::Declaration,
+            named(&[
+                symcrys::lattices::TripleHexagonalCell::R1,
+                symcrys::lattices::TripleHexagonalCell::R2,
+                symcrys::lattices::TripleHexagonalCell::R3,
+            ]),
+        ),
+        listed(
+            "lattices::UniqueAxis",
+            Order::Declaration,
+            shown(&[
+                symcrys::lattices::UniqueAxis::A,
+                symcrys::lattices::UniqueAxis::B,
+                symcrys::lattices::UniqueAxis::C,
+            ]),
         ),
         listed(
             "line_groups::LineGroup",
@@ -1246,9 +1256,14 @@ fn member_table() -> Vec<Listed> {
             shown(<symcrys::plane_groups::PlaneGroup as CatalogueKey>::ALL),
         ),
         listed(
-            "plane_point_groups::PlaneBravaisLattice",
-            Order::All,
-            shown(&symcrys::plane_point_groups::PlaneBravaisLattice::ALL),
+            "plane_point_groups::PlaneCrystalFamily",
+            Order::Declaration,
+            named(&[
+                symcrys::plane_point_groups::PlaneCrystalFamily::Oblique,
+                symcrys::plane_point_groups::PlaneCrystalFamily::Rectangular,
+                symcrys::plane_point_groups::PlaneCrystalFamily::Square,
+                symcrys::plane_point_groups::PlaneCrystalFamily::Hexagonal,
+            ]),
         ),
         listed(
             "plane_point_groups::PlaneCrystalFormType",
@@ -1264,11 +1279,6 @@ fn member_table() -> Vec<Listed> {
                 symcrys::plane_point_groups::PlaneCrystalSystem::Square,
                 symcrys::plane_point_groups::PlaneCrystalSystem::Hexagonal,
             ]),
-        ),
-        listed(
-            "plane_point_groups::PlaneLatticeSystem",
-            Order::All,
-            named(&symcrys::plane_point_groups::PlaneLatticeSystem::ALL),
         ),
         listed(
             "plane_point_groups::PlanePointGroup",

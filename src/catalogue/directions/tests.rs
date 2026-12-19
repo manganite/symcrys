@@ -4,7 +4,7 @@
 
 use super::*;
 use crate::analysis::elements::direction;
-use crate::catalogue::{CrystalClass, LatticeAxes};
+use crate::catalogue::{AxialSystem, CrystalClass};
 use crate::math::Vector;
 
 /// The holohedry of each family of directions, with the index of the setting.
@@ -21,7 +21,7 @@ const HOLOHEDRIES: [(CrystalClass, usize); 6] = [
 fn each_set_of_directions_is_one_orbit_of_the_holohedry() {
     for (class, index) in HOLOHEDRIES {
         let setting = class.setting(index).unwrap();
-        let rhombohedral = setting.axes() == Some(LatticeAxes::Rhombohedral);
+        let rhombohedral = setting.axes() == Some(AxialSystem::Rhombohedral);
         // -3m in its setting 3 is the holohedry of rhombohedral axes.
         assert_eq!(rhombohedral, class == CrystalClass::Bar3M, "{class:?}");
         let sets = class.crystal_system().symmetry_directions(rhombohedral);

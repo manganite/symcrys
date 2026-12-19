@@ -153,8 +153,8 @@ fn the_check_reads_the_headers_of_impls() {
         Some(("Hkil".to_string(), Some("FromStr".to_string())))
     );
     assert_eq!(
-        impl_header("impl TryFrom<CellParameters> for Lattice<3> {"),
-        Some(("Lattice".to_string(), Some("TryFrom".to_string())))
+        impl_header("impl TryFrom<CellParameters> for LatticeBasis<3> {"),
+        Some(("LatticeBasis".to_string(), Some("TryFrom".to_string())))
     );
     assert_eq!(impl_header("    impl Foo {"), None);
 }

@@ -7,7 +7,8 @@
 mod common;
 
 use common::markdown::Document;
-use symcrys::crystal_classes::{CrystalClass, LatticeAxes};
+use symcrys::crystal_classes::CrystalClass;
+use symcrys::lattices::AxialSystem;
 use symcrys::{OperationDescription, Setting, SettingQuery};
 
 /// A coordinate triplet such as `-x+y,-x,z` as the rows of its matrix.
@@ -69,7 +70,7 @@ fn every_operation_of_the_tables_of_seitz_symbols_has_its_printed_symbol() {
     check(
         "Table 1.4.2.3",
         CrystalClass::Bar3M
-            .setting_with(SettingQuery::new().axes(LatticeAxes::Rhombohedral))
+            .setting_with(SettingQuery::new().axes(AxialSystem::Rhombohedral))
             .unwrap(),
     );
 }

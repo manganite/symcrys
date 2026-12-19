@@ -3,28 +3,29 @@
 //!
 //! The crate is organised by the systematics of the groups. Its root holds what every family
 //! shares, generic in the dimension: numbers ([`Rational`]), matrices and vectors, symmetry
-//! operations and their time reversal, settings ([`Setting`]), lattices and the restrictions on
-//! their cells, coordinates and indices, the analyses of points under groups of every rank of
-//! lattice, the point groups included (Wyckoff positions, site symmetries and orbits of points,
-//! Wyckoff distances, symmetry elements), of the linear questions of point groups (site symmetry
-//! and orbits of directions and faces, crystal forms, descriptions of operations) and of groups
-//! with a lattice of translations (descriptions of affine operations, symmetry elements in a box,
-//! asymmetric units), a caller's group
-//! [`AffineGroup`] and the point group of a group as a map [`PointGroupMap`], Cartesian operations
-//! and groups given by a caller, tensors, tolerances and errors; and, of a fixed dimension until
-//! they are generic, the symmetry elements of the plane and the symmetry directions of the crystal
-//! systems of space. Each family of groups has a module with its key and the vocabulary of its
-//! dimension, with the same names wherever the notion is the same:
+//! operations and their time reversal, settings ([`Setting`]), coordinates and indices and the
+//! changes of coordinates, the analyses of points under groups of every rank of lattice, the point
+//! groups included (Wyckoff positions, site symmetries and orbits of points, Wyckoff distances,
+//! symmetry elements), of the linear questions of point groups (site symmetry and orbits of
+//! directions and faces, crystal forms, descriptions of operations) and of groups with a lattice of
+//! translations (descriptions of affine operations, symmetry elements in a box, asymmetric units),
+//! a caller's group [`AffineGroup`] and the point group of a group as a map [`PointGroupMap`],
+//! Cartesian operations and groups given by a caller, tensors, tolerances and errors; and, of a
+//! fixed dimension until they are generic, the symmetry elements of the plane and the symmetry
+//! directions of the crystal systems of space. The lattices, the second building block of the
+//! groups with translations beside the point groups (ITA 2016 § 1.3.4.3, p. 36), have the module
+//! [`lattices`]: the basis of a lattice ([`LatticeBasis`](lattices::LatticeBasis)), cells and their
+//! parameters and restrictions, the Bravais lattices and lattice systems of every dimension, the
+//! cells of the Bravais lattices of space, and the axial systems. Each family of groups has a
+//! module with its key and what classifies its groups, with the same names wherever the notion is
+//! the same:
 //!
 //! - [`crystal_classes`]: the 32 crystal classes, the point groups of three dimensions, with
-//!   crystal systems, crystal families, lattice systems, the axes of a trigonal or hexagonal
-//!   setting, the
-//!   kinds of crystal forms with their eigensymmetries, and the Bravais lattices, their cells and
-//!   the parameters of a cell of space;
+//!   crystal systems, crystal families, the choices of a setting beyond its symbol, and the kinds
+//!   of crystal forms with their eigensymmetries;
 //! - [`magnetic_point_groups`]: the 122 magnetic point groups;
 //! - [`plane_point_groups`]: the 10 plane point groups, the point groups of two dimensions, with
-//!   the crystal systems, the kinds of edge forms, the Bravais lattices and the parameters of a
-//!   cell of the plane;
+//!   the crystal systems, the crystal families and the kinds of edge forms of the plane;
 //! - [`plane_groups`]: the 17 plane groups;
 //! - [`frieze_groups`]: the 7 frieze groups;
 //! - [`line_point_groups`]: the 2 point groups of one dimension;
@@ -46,7 +47,7 @@
 //!   number; a tolerance is its value; a matrix is the list of its rows, a vector the list of its
 //!   components, an array of a length `N` a list of exactly `N`. The variants of other enums are
 //!   written in kebab-case (`"triclinic"`); those of
-//!   [`LatticeCell`](crystal_classes::LatticeCell) by their Bravais symbol (`"hR"`).
+//!   [`LatticeCell`](lattices::LatticeCell) by their Bravais symbol (`"hR"`).
 //! - An operation ([`SymOp`], [`CartesianOp`]) has the fields `linear_part` (or `matrix`),
 //!   `translation_part` where it is affine and `time_reversal`, a flag, where it is magnetic; a
 //!   field the kind of operation does not have, `null` included, is refused, and so is one it
@@ -57,11 +58,11 @@
 //!   lattice of a basis, a change of coordinates of an invertible P, an operation with a
 //!   unimodular W, a group within its bound, an [`OrthogonalMatrix`] at the largest tolerance of
 //!   its kind. A [`Tensor`] is read by its form (its specification, 3ⁿ finite components): its
-//!   index symmetry is checked where it is made with [`Tensor::new`], and
+//!   intrinsic symmetry is checked where it is made with [`Tensor::new`], and
 //!   [`rotated`](Tensor::rotated) keeps it only up to rounding.
 //! - A type whose fields are public is read as it is written. Results that only the crate makes
 //!   (Wyckoff positions, crystal forms, asymmetric units, identifications, tensor forms) and
-//!   those that refer to the catalogue ([`WyckoffDistance`], [`SymmetryPosition`]) are
+//!   those that refer to the catalogue ([`WyckoffDistance`], [`SymbolPosition`]) are
 //!   written only; [`Error`] is not serialised.
 //!
 //! A group is a key; its setting ([`Setting`]) gives its operations and what they decide, each
@@ -83,11 +84,11 @@
 #![warn(missing_docs)]
 
 mod analysis;
+mod basis;
 mod cartesian;
 mod catalogue;
 mod error;
 mod group;
-mod lattice;
 mod math;
 mod notation;
 mod op;
@@ -98,6 +99,7 @@ pub mod tolerances;
 
 pub mod crystal_classes;
 pub mod frieze_groups;
+pub mod lattices;
 pub mod line_groups;
 pub mod line_point_groups;
 pub mod magnetic_point_groups;
@@ -108,11 +110,11 @@ pub use error::{ConventionalDefect, Error, GroupDefect, Result, ToleranceDefect}
 pub use math::{Matrix, Rational, Real, Scalar, Vector};
 pub use op::{AffineOp, Magnetic, NonMagnetic, PointOp, SymOp, TimeReversal, TranslationPart};
 pub use tolerances::kinds::{
-    Directions, EPSILON, IndexSymmetry, Metric, Operations, Points, Tolerance, ToleranceKind,
+    Components, Directions, EPSILON, Metric, Operations, Points, Tolerance, ToleranceKind,
 };
 
 pub use catalogue::{
-    AffineGroupKey, CatalogueKey, Dimension, FamilyGroupMap, FormTypes, MagneticGroupKey,
+    AffineGroupKey, CatalogueKey, CrystalFormTypes, FamilyGroupMap, FormTypes, MagneticGroupKey,
     PointGroupKey, Setting, SettingQuery,
 };
 
@@ -120,15 +122,12 @@ pub use analysis::{
     AffineIdentified, AffineOperationDescription, AffineOperationKind, AsymmetricUnit, CrystalForm,
     Direction, DirectionElements, Facet, Identified, Inequality, MagneticWyckoffPosition,
     OperationDescription, OperationKind, OrbitEntry, Point, Sense, Site, SiteSymmetry,
-    SymmetryElement, SymmetryElementKind, SymmetryPosition, WyckoffDistance,
-    WyckoffDistanceOptions, WyckoffPosition,
+    SymbolPosition, SymmetryElement, SymmetryElementKind, WyckoffDistance, WyckoffDistanceOptions,
+    WyckoffPosition,
 };
 
-pub use lattice::indices::{Hkil, IndexForm, SymbolicIndices, Uvtw};
-pub use lattice::{
-    CellAngle, CellParameter, CellRestrictions, CoordinateChange, Coordinates, DirectVector, Hkl,
-    Lattice, ReciprocalVector, Uvw,
-};
+pub use basis::indices::{Hkil, IndexForm, SymbolicIndices, Uvtw};
+pub use basis::{CoordinateChange, Coordinates, DirectVector, Hkl, ReciprocalVector, Uvw};
 
 pub use group::{AffineGroup, PointGroupMap};
 

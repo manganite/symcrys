@@ -1,6 +1,6 @@
 //! Miller and Miller–Bravais indices, the zone law, and symbolic Miller indices.
 //!
-//! Planes (hkl) and directions `[uvw]` are integer triples; for hexagonal axes a plane has the four
+//! Faces (hkl) and directions `[uvw]` are integer triples; for hexagonal axes a face has the four
 //! indices (hkil) with i = −(h + k) and a direction the four `[uvtw]` with u′ = (2u − v)/3,
 //! v′ = (2v − u)/3, t = −(u′ + v′), w′ = w, scaled to the smallest integers (Frank,
 //! _Acta Cryst._ **18**, 862 (1965), Eqs. (19)–(22), p. 864). Every value is computed exactly,
@@ -238,7 +238,7 @@ impl<const N: usize> Hkl<N> {
 }
 
 impl Hkl<3> {
-    /// The plane (hkl) of hexagonal axes as (hkil) with i = −(h + k) (Frank, Eq. (22)).
+    /// The face (hkl) of hexagonal axes as (hkil) with i = −(h + k) (Frank, Eq. (22)).
     ///
     /// # Errors
     ///
@@ -255,14 +255,14 @@ impl Hkl<3> {
         })
     }
 
-    /// The zone axis `[uvw]` of this plane and `other`, the solution of the zone law
+    /// The zone axis `[uvw]` of this face and `other`, the solution of the zone law
     /// hu + kv + lw = 0: the cross product h₁ × h₂ reduced, so that its sign follows the order of
-    /// the planes; `None` for parallel planes.
+    /// the faces; `None` for parallel faces.
     ///
     /// # Errors
     ///
-    /// [`Error::ZeroVector`] for a plane (000); [`Error::Overflow`] for an index of magnitude 2⁶³ or
-    /// where a reduced index does not fit.
+    /// [`Error::ZeroVector`] for (000), which is no face; [`Error::Overflow`] for an index of
+    /// magnitude 2⁶³ or where a reduced index does not fit.
     pub fn zone_axis(self, other: Self) -> Result<Option<Uvw<3>>> {
         crate::error::named("Hkl::zone_axis", || {
             let operation = "Hkl::zone_axis";

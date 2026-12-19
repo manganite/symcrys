@@ -92,7 +92,7 @@ fn every_setting_of_every_class_is_identified_turned_and_rounded() {
             let p = g.point_group().unwrap();
             assert_eq!(p.key(), class);
             // The rhombohedral settings share the Cartesian operations of setting 1.
-            let expected = if s.axes() == Some(crate::catalogue::LatticeAxes::Rhombohedral) {
+            let expected = if s.axes() == Some(crate::catalogue::AxialSystem::Rhombohedral) {
                 1
             } else {
                 s.index()
@@ -422,8 +422,8 @@ fn cartesian_of(u: [i64; 3], hexagonal: bool) -> crate::math::Vector<f64, 3> {
 /// order.
 #[test]
 fn cartesian_directions_agree_with_the_exact_analysis() {
-    use crate::catalogue::{CrystalSystem, LatticeAxes};
-    use crate::lattice::Uvw;
+    use crate::basis::Uvw;
+    use crate::catalogue::{AxialSystem, CrystalSystem};
     let tolerance = Tolerance::default();
     let directions = [
         [1, 0, 0],
@@ -441,7 +441,7 @@ fn cartesian_directions_agree_with_the_exact_analysis() {
             CrystalSystem::Trigonal | CrystalSystem::Hexagonal
         );
         for &s in class.settings() {
-            if s.axes() == Some(LatticeAxes::Rhombohedral) {
+            if s.axes() == Some(AxialSystem::Rhombohedral) {
                 continue;
             }
             let g = CartesianGroup::new_with(s.cartesian_operations(), tolerance).unwrap();

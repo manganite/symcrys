@@ -24,7 +24,7 @@ Each section below holds one table with four columns:
   data, and every variant of `Error`; for every `From` and `TryFrom` impl of a public type, written
   `impl From<A> for B` with `A` and `B` by their public paths without generic arguments where they
   are types of the crate, and as Rust writes them otherwise
-  (`impl TryFrom<crystal_classes::CellParameters> for Lattice`,
+  (`impl TryFrom<lattices::CellParameters> for lattices::LatticeBasis`,
   `impl From<Matrix> for [[T; N]; N]`), primitive sources included; and for every `Neg` impl of a
   type whose members have rows. The variants of an enum without data have no rows: they are the
   members of its counterpart by rule E or K. The other standard traits have no rows: the note of
@@ -255,7 +255,7 @@ to them.
   compare by `===`, every other class by `equals()` (decision 11). A list, a slice or an iterator
   of the crate is a `list` or an array; `Option` is `X | None` and `X | undefined`.
 - **Rule Q, what a question is asked of.** Keys, settings, `Hkl`, `Uvw`, `Hkil`, `Uvtw`, cells,
-  `Lattice` and `CoordinateChange` are immutable objects holding their data as plain values. In
+  `LatticeBasis` and `CoordinateChange` are immutable objects holding their data as plain values. In
   TypeScript a value that the crate prepares or checks within a tolerance when it is made
   (`AffineGroup`, `CartesianGroup`, `PointGroupMap`, `Tensor`, `OrthogonalMatrix`) holds the
   crate's value in the WebAssembly module instead, so that it is not made and checked again for
@@ -297,7 +297,7 @@ to them.
   method with overloads: in the Python stubs `@overload` per kind of argument, in the
   declarations one signature per kind, each with the result type of its kind
   (`site_symmetry(x: Uvw) -> SiteSymmetry[Uvw, PointOp]`); where the result type is the same for
-  every kind, one signature with the union (`Lattice::direction`). The sealed trait is a union
+  every kind, one signature with the union (`LatticeBasis::direction`). The sealed trait is a union
   type alias of the argument types; `Point` names points only, as `GUIDE.md` §5 names them. Where
   the crate has a `_with` for one kind only (a point in floating point), the tolerance is accepted
   with that kind only; with another kind it is a `TypeError`.
@@ -386,7 +386,7 @@ to them.
 | `Error::NotInteger` | `class NotIntegerError(SymcrysError): row: int, column: int, entry: Fraction` | `kind: 'NotInteger', data: { row: number; column: number; entry: Rational }` | Rule X. |
 | `Error::NotChangeOfBasis` | `class NotChangeOfBasisError(SymcrysError)` | `kind: 'NotChangeOfBasis', data: {}` | Rule X. |
 | `Error::NotWrittenFraction` | `class NotWrittenFractionError(SymcrysError): component: int, value: float` | `kind: 'NotWrittenFraction', data: { component: number; value: number }` | Rule X. |
-| `Error::InvalidTolerance` | `class InvalidToleranceError(SymcrysError): value: float, kind: str, bound: float` | `kind: 'InvalidTolerance', data: { value: number; kind: 'operations' \| 'directions' \| 'points' \| 'metric tensors' \| 'index symmetries of tensors'; bound: number }` | Rule X; `kind` the crate's text of the kind of tolerance, a union of literals in TypeScript. |
+| `Error::InvalidTolerance` | `class InvalidToleranceError(SymcrysError): value: float, kind: str, bound: float` | `kind: 'InvalidTolerance', data: { value: number; kind: 'operations' \| 'directions' \| 'points' \| 'metric tensors' \| 'components of tensors'; bound: number }` | Rule X; `kind` the crate's text of the kind of tolerance, a union of literals in TypeScript. |
 | `Error::DivisionByZero` | `class DivisionByZeroError(SymcrysError): operation: str` | `kind: 'DivisionByZero', data: { operation: string }` | Rule X. |
 | `Error::Parse` | `class ParseError(SymcrysError): input: str, expected: str` | `kind: 'Parse', data: { input: string; expected: string }` | Rule X. |
 | `Error::NotAGroup` | `class NotAGroupError(SymcrysError): group_defect: GroupDefect` | `kind: 'NotAGroup', data: { groupDefect: GroupDefect }` | Rule X. |
@@ -403,7 +403,7 @@ to them.
 | `Error::NotConventional` | `class NotConventionalError(SymcrysError): conventional_defect: ConventionalDefect` | `kind: 'NotConventional', data: { conventionalDefect: ConventionalDefect }` | Rule X. |
 | `Error::NotClosed` | `class NotClosedError(SymcrysError): left: int, right: int, product: int` | `kind: 'NotClosed', data: { left: number; right: number; product: number }` | Rule X. |
 | `Error::FormUnresolved` | `class FormUnresolvedError(SymcrysError): dimension: int, pivots: int` | `kind: 'FormUnresolved', data: { dimension: number; pivots: number }` | Rule X. |
-| `Error::NotIndexSymmetric` | `class NotIndexSymmetricError(SymcrysError): component: int, partner: int, deviation: float` | `kind: 'NotIndexSymmetric', data: { component: number; partner: number; deviation: number }` | Rule X. |
+| `Error::NotIntrinsicallySymmetric` | `class NotIntrinsicallySymmetricError(SymcrysError): component: int, partner: int, deviation: float` | `kind: 'NotIntrinsicallySymmetric', data: { component: number; partner: number; deviation: number }` | Rule X. |
 | `Result` | — | — | **Excluded:** an `Err` is raised or thrown; `Result<T>` is `T`. |
 | `GroupDefect` | `class GroupDefect` | `type GroupDefect = { kind: … } \| …` | Data enum (rule D). Traits: Display, Eq. |
 | `GroupDefect::MissingIdentity` | `GroupDefect.MissingIdentity()` | `{ kind: 'MissingIdentity' }` | A variant (rule D). |
@@ -483,13 +483,13 @@ to them.
 | `Tolerance` | `float` | `number` | **Folded:** a number parameter `tolerance` (rule O), validated by the crate. |
 | `impl TryFrom<f64> for Tolerance` | `tolerance: float` | `tolerance: number` | **Folded:** into the number parameter `tolerance`, which the crate validates (rule O). |
 | `ToleranceKind` | `module symcrys.tolerances` | `const tolerances` | A sealed trait: the kinds are no types of a binding (their rows); its counterpart is the module that holds the bound of each kind as a constant (decision 13). |
-| `ToleranceKind::BOUND` | `tolerances.OPERATIONS_TOLERANCE_BOUND, tolerances.DIRECTIONS_TOLERANCE_BOUND, tolerances.POINTS_TOLERANCE_BOUND, tolerances.METRIC_TOLERANCE_BOUND, tolerances.INDEX_SYMMETRY_TOLERANCE_BOUND: float` | `tolerances.OPERATIONS_TOLERANCE_BOUND, tolerances.DIRECTIONS_TOLERANCE_BOUND, tolerances.POINTS_TOLERANCE_BOUND, tolerances.METRIC_TOLERANCE_BOUND, tolerances.INDEX_SYMMETRY_TOLERANCE_BOUND: number` | Constants of `tolerances`, one per kind of tolerance (decision 13). |
+| `ToleranceKind::BOUND` | `tolerances.OPERATIONS_TOLERANCE_BOUND, tolerances.DIRECTIONS_TOLERANCE_BOUND, tolerances.POINTS_TOLERANCE_BOUND, tolerances.METRIC_TOLERANCE_BOUND, tolerances.COMPONENTS_TOLERANCE_BOUND: float` | `tolerances.OPERATIONS_TOLERANCE_BOUND, tolerances.DIRECTIONS_TOLERANCE_BOUND, tolerances.POINTS_TOLERANCE_BOUND, tolerances.METRIC_TOLERANCE_BOUND, tolerances.COMPONENTS_TOLERANCE_BOUND: number` | Constants of `tolerances`, one per kind of tolerance (decision 13). |
 | `ToleranceKind::NAME` | — | — | **Excluded:** the name of a kind of tolerance, which the error carries (`InvalidToleranceError.kind`). |
 | `Operations` | — | — | **Excluded:** the kind of a tolerance is given by the parameter that takes it. |
 | `Directions` | — | — | **Excluded:** the kind of a tolerance is given by the parameter that takes it. |
 | `Points` | — | — | **Excluded:** the kind of a tolerance is given by the parameter that takes it. |
 | `Metric` | — | — | **Excluded:** the kind of a tolerance is given by the parameter that takes it. |
-| `IndexSymmetry` | — | — | **Excluded:** the kind of a tolerance is given by the parameter that takes it. |
+| `Components` | — | — | **Excluded:** the kind of a tolerance is given by the parameter that takes it. |
 | `EPSILON` | `EPSILON: float` | `EPSILON: number` | The default of every `tolerance`. |
 
 ## Operations
@@ -533,9 +533,9 @@ the note of each row names the families, found by compiling every method for eve
 | `Setting` | `class Setting(Generic[K])` | `class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>>` | One generic type (rule G), `K` covariant and bound to the keys of the families with settings, `CatalogueKey` but the key `BlackWhitePointGroup` of a subset without settings (decision 23), in TypeScript `Exclude<CatalogueKey, BlackWhitePointGroup>` written out (decision 24); a value of key and index, compared with `==` (`equals()`), not one instance per setting (decision 11). A method that the crate gives only some families is typed on its receiver (`self`, `this`) for them, with overloads where the result type depends on the family (decision 3). Text form: `str(s)`, `Setting(K, text)`; TypeScript `toString()`, `Setting.parse(K, text)` (decision 6). Traits: Display, FromStr, Eq, Hash. |
 | `Setting::asymmetric_unit` | `asymmetric_unit(self: Setting[AffineGroupKey]) -> AsymmetricUnit` | `asymmetricUnit(this: Setting<AffineGroupKey>): AsymmetricUnit` | PG, FG, LG. |
 | `Setting::describe_operations` | `describe_operations(self: Setting[PointGroupKey]) -> list[OperationDescription]; describe_operations(self: Setting[AffineGroupKey]) -> list[AffineOperationDescription]; describe_operations(self: Setting[CatalogueKey]) -> list[OperationDescription] \| list[AffineOperationDescription]` | `describeOperations(this: Setting<PointGroupKey>): OperationDescription[]; describeOperations(this: Setting<AffineGroupKey>): AffineOperationDescription[]; describeOperations(this: Setting<Exclude<CatalogueKey, BlackWhitePointGroup>>): OperationDescription[] \| AffineOperationDescription[]` | All families; overloads per family, and one for a setting whose family the type does not tell (decision 3). |
-| `Setting::symmetry_directions` | `symmetry_directions(self: Setting[PointGroupKey]) -> list[SymmetryPosition]` | `symmetryDirections(this: Setting<PointGroupKey>): SymmetryPosition[]` | CC, MPG, PPG, LPG. |
-| `Setting::wyckoff_distances` | `wyckoff_distances(self: Setting[CrystalClass \| PlanePointGroup \| LinePointGroup \| AffineGroupKey], point: FractionArrayLike) -> list[WyckoffDistance[FractionArray]]; wyckoff_distances(self: Setting[CrystalClass \| PlanePointGroup \| LinePointGroup \| AffineGroupKey], point: FloatArrayLike, *, basis: Lattice \| None = None, tolerance: float = EPSILON) -> list[WyckoffDistance[FloatArray]]` | `wyckoffDistances(this: Setting<CrystalClass \| PlanePointGroup \| LinePointGroup \| AffineGroupKey>, point: Rational[]): WyckoffDistance<Rational[]>[]; wyckoffDistances(this: Setting<CrystalClass \| PlanePointGroup \| LinePointGroup \| AffineGroupKey>, point: number[], options?: { basis?: Lattice; tolerance?: number }): WyckoffDistance<number[]>[]` | All families but MPG. Overloads by the kind of point; the options only with a floating-point point (rule S). |
-| `Setting::wyckoff_distances_with` | `wyckoff_distances(point, *, basis, tolerance)` | `wyckoffDistances(point, { basis, tolerance })` | **Folded:** into `wyckoff_distances` (rule O). |
+| `Setting::symbol_positions` | `symbol_positions(self: Setting[PointGroupKey]) -> list[SymbolPosition]` | `symbolPositions(this: Setting<PointGroupKey>): SymbolPosition[]` | CC, MPG, PPG, LPG. |
+| `Setting::wyckoff_distances` | `wyckoff_distances(self: Setting[CrystalClass \| PlanePointGroup \| LinePointGroup \| AffineGroupKey], point: FractionArrayLike) -> list[WyckoffDistance[FractionArray]]; wyckoff_distances(self: Setting[CrystalClass \| PlanePointGroup \| LinePointGroup \| AffineGroupKey], point: FloatArrayLike, *, lattice_basis: LatticeBasis \| None = None, tolerance: float = EPSILON) -> list[WyckoffDistance[FloatArray]]` | `wyckoffDistances(this: Setting<CrystalClass \| PlanePointGroup \| LinePointGroup \| AffineGroupKey>, point: Rational[]): WyckoffDistance<Rational[]>[]; wyckoffDistances(this: Setting<CrystalClass \| PlanePointGroup \| LinePointGroup \| AffineGroupKey>, point: number[], options?: { latticeBasis?: LatticeBasis; tolerance?: number }): WyckoffDistance<number[]>[]` | All families but MPG. Overloads by the kind of point; the options only with a floating-point point (rule S). |
+| `Setting::wyckoff_distances_with` | `wyckoff_distances(point, *, lattice_basis, tolerance)` | `wyckoffDistances(point, { latticeBasis, tolerance })` | **Folded:** into `wyckoff_distances` (rule O). |
 | `Setting::crystal_forms` | `crystal_forms(self: Setting[CrystalClass]) -> list[CrystalForm[CrystalFormType]]; crystal_forms(self: Setting[PlanePointGroup]) -> list[CrystalForm[PlaneCrystalFormType]]; crystal_forms(self: Setting[LinePointGroup]) -> list[CrystalForm[LineCrystalFormType]]; crystal_forms(self: Setting[CrystalClass \| PlanePointGroup \| LinePointGroup]) -> list[CrystalForm[CrystalFormType \| PlaneCrystalFormType \| LineCrystalFormType]]` | `crystalForms(this: Setting<CrystalClass>): CrystalForm<CrystalFormType>[]; crystalForms(this: Setting<PlanePointGroup>): CrystalForm<PlaneCrystalFormType>[]; crystalForms(this: Setting<LinePointGroup>): CrystalForm<LineCrystalFormType>[]; crystalForms(this: Setting<CrystalClass \| PlanePointGroup \| LinePointGroup>): CrystalForm<CrystalFormType \| PlaneCrystalFormType \| LineCrystalFormType>[]` | CC, PPG, LPG; overloads per family (decision 2), and one for a setting whose family the type does not tell (a key of a union, as the setting of an `Identified`). |
 | `Setting::site_symmetry` | `site_symmetry(self: Setting[CrystalClass \| PlanePointGroup \| LinePointGroup], x: Uvw) -> SiteSymmetry[Uvw, PointOp]; site_symmetry(self: Setting[CrystalClass \| PlanePointGroup \| LinePointGroup], x: Hkl) -> SiteSymmetry[Hkl, PointOp]; site_symmetry(self: Setting[CrystalClass \| PlanePointGroup \| LinePointGroup], x: FractionArrayLike) -> SiteSymmetry[FractionArray, PointOp]; site_symmetry(self: Setting[CrystalClass \| PlanePointGroup \| LinePointGroup], x: FloatArrayLike, *, tolerance: float = EPSILON) -> SiteSymmetry[FloatArray, PointOp]; site_symmetry(self: Setting[MagneticPointGroup], x: Uvw) -> SiteSymmetry[Uvw, PointOp[bool]]; site_symmetry(self: Setting[MagneticPointGroup], x: Hkl) -> SiteSymmetry[Hkl, PointOp[bool]]; site_symmetry(self: Setting[MagneticPointGroup], x: FractionArrayLike) -> SiteSymmetry[FractionArray, PointOp[bool]]; site_symmetry(self: Setting[MagneticPointGroup], x: FloatArrayLike, *, tolerance: float = EPSILON) -> SiteSymmetry[FloatArray, PointOp[bool]]; site_symmetry(self: Setting[AffineGroupKey], x: FractionArrayLike) -> SiteSymmetry[FractionArray, AffineOp]; site_symmetry(self: Setting[AffineGroupKey], x: FloatArrayLike, *, tolerance: float = EPSILON) -> SiteSymmetry[FloatArray, AffineOp]; site_symmetry(self: Setting[PointGroupKey], x: Uvw) -> SiteSymmetry[Uvw, PointOp[bool \| None]]; site_symmetry(self: Setting[PointGroupKey], x: Hkl) -> SiteSymmetry[Hkl, PointOp[bool \| None]]; site_symmetry(self: Setting[CatalogueKey], x: FractionArrayLike) -> SiteSymmetry[FractionArray, PointOp[bool \| None] \| AffineOp]; site_symmetry(self: Setting[CatalogueKey], x: FloatArrayLike, *, tolerance: float = EPSILON) -> SiteSymmetry[FloatArray, PointOp[bool \| None] \| AffineOp]` | `siteSymmetry(this: Setting<CrystalClass \| PlanePointGroup \| LinePointGroup>, x: Uvw): SiteSymmetry<Uvw, PointOp>; siteSymmetry(this: Setting<CrystalClass \| PlanePointGroup \| LinePointGroup>, x: Hkl): SiteSymmetry<Hkl, PointOp>; siteSymmetry(this: Setting<CrystalClass \| PlanePointGroup \| LinePointGroup>, x: Rational[]): SiteSymmetry<Rational[], PointOp>; siteSymmetry(this: Setting<CrystalClass \| PlanePointGroup \| LinePointGroup>, x: number[], options?: { tolerance?: number }): SiteSymmetry<number[], PointOp>; siteSymmetry(this: Setting<MagneticPointGroup>, x: Uvw): SiteSymmetry<Uvw, PointOp<boolean>>; siteSymmetry(this: Setting<MagneticPointGroup>, x: Hkl): SiteSymmetry<Hkl, PointOp<boolean>>; siteSymmetry(this: Setting<MagneticPointGroup>, x: Rational[]): SiteSymmetry<Rational[], PointOp<boolean>>; siteSymmetry(this: Setting<MagneticPointGroup>, x: number[], options?: { tolerance?: number }): SiteSymmetry<number[], PointOp<boolean>>; siteSymmetry(this: Setting<AffineGroupKey>, x: Rational[]): SiteSymmetry<Rational[], AffineOp>; siteSymmetry(this: Setting<AffineGroupKey>, x: number[], options?: { tolerance?: number }): SiteSymmetry<number[], AffineOp>; siteSymmetry(this: Setting<PointGroupKey>, x: Uvw): SiteSymmetry<Uvw, PointOp<boolean \| undefined>>; siteSymmetry(this: Setting<PointGroupKey>, x: Hkl): SiteSymmetry<Hkl, PointOp<boolean \| undefined>>; siteSymmetry(this: Setting<Exclude<CatalogueKey, BlackWhitePointGroup>>, x: Rational[]): SiteSymmetry<Rational[], PointOp<boolean \| undefined> \| AffineOp>; siteSymmetry(this: Setting<Exclude<CatalogueKey, BlackWhitePointGroup>>, x: number[], options?: { tolerance?: number }): SiteSymmetry<number[], PointOp<boolean \| undefined> \| AffineOp>` | Overloads per family, as `operations`, and per argument (rule S): `Uvw`, `Hkl` (CC, MPG, PPG, LPG); an exact point, a floating-point point with the tolerance (all families); and for a setting whose family the type does not tell, of a direction and of a point. |
 | `Setting::orbit` | `orbit(self: Setting[PointGroupKey], x: Uvw) -> list[OrbitEntry[Uvw]]; orbit(self: Setting[PointGroupKey], x: Hkl) -> list[OrbitEntry[Hkl]]; orbit(x: FractionArrayLike) -> list[OrbitEntry[FractionArray]]; orbit(x: FloatArrayLike, *, tolerance: float = EPSILON) -> list[OrbitEntry[FloatArray]]` | `orbit(this: Setting<PointGroupKey>, x: Uvw): OrbitEntry<Uvw>[]; orbit(this: Setting<PointGroupKey>, x: Hkl): OrbitEntry<Hkl>[]; orbit(x: Rational[]): OrbitEntry<Rational[]>[]; orbit(x: number[], options?: { tolerance?: number }): OrbitEntry<number[]>[]` | Overloads as `site_symmetry`. |
@@ -548,14 +548,14 @@ the note of each row names the families, found by compiling every method for eve
 | `Setting::symmetry_elements_in` | `symmetry_elements_in(self: Setting[AffineGroupKey], lower: FractionArrayLike, upper: FractionArrayLike) -> list[SymmetryElement]` | `symmetryElementsIn(this: Setting<AffineGroupKey>, lower: Rational[], upper: Rational[]): SymmetryElement[]` | PG, FG, LG. |
 | `Setting::cartesian_operations` | `cartesian_operations(self: Setting[CrystalClass \| PlanePointGroup \| LinePointGroup]) -> list[CartesianOp]; cartesian_operations(self: Setting[MagneticPointGroup]) -> list[CartesianOp[bool]]; cartesian_operations(self: Setting[PointGroupKey]) -> list[CartesianOp[bool \| None]]` | `cartesianOperations(this: Setting<CrystalClass \| PlanePointGroup \| LinePointGroup>): CartesianOp[]; cartesianOperations(this: Setting<MagneticPointGroup>): CartesianOp<boolean>[]; cartesianOperations(this: Setting<PointGroupKey>): CartesianOp<boolean \| undefined>[]` | CC, MPG, PPG, LPG; overloads per family, the operations of a magnetic point group with their time reversal (decision 4), and one for a setting whose family the type does not tell. |
 | `Setting::cartesian_generators` | `cartesian_generators(self: Setting[CrystalClass \| PlanePointGroup \| LinePointGroup]) -> list[CartesianOp]; cartesian_generators(self: Setting[MagneticPointGroup]) -> list[CartesianOp[bool]]; cartesian_generators(self: Setting[PointGroupKey]) -> list[CartesianOp[bool \| None]]` | `cartesianGenerators(this: Setting<CrystalClass \| PlanePointGroup \| LinePointGroup>): CartesianOp[]; cartesianGenerators(this: Setting<MagneticPointGroup>): CartesianOp<boolean>[]; cartesianGenerators(this: Setting<PointGroupKey>): CartesianOp<boolean \| undefined>[]` | CC, MPG, PPG, LPG; overloads as `cartesian_operations`, the generators of `generators` in their order. |
-| `Setting::lattice_basis` | `lattice_basis(self: Setting[PointGroupKey]) -> FloatArray` | `latticeBasis(this: Setting<PointGroupKey>): number[][]` | CC, MPG, PPG, LPG. |
+| `Setting::lattice_basis` | `lattice_basis(self: Setting[PointGroupKey]) -> LatticeBasis` | `latticeBasis(this: Setting<PointGroupKey>): LatticeBasis` | CC, MPG, PPG, LPG. |
 | `Setting::cartesian_group` | `cartesian_group(self: Setting[CrystalClass \| PlanePointGroup \| LinePointGroup]) -> CartesianGroup; cartesian_group(self: Setting[MagneticPointGroup]) -> CartesianGroup[bool]; cartesian_group(self: Setting[PointGroupKey]) -> CartesianGroup[bool \| None]` | `cartesianGroup(this: Setting<CrystalClass \| PlanePointGroup \| LinePointGroup>): CartesianGroup; cartesianGroup(this: Setting<MagneticPointGroup>): CartesianGroup<boolean>; cartesianGroup(this: Setting<PointGroupKey>): CartesianGroup<boolean \| undefined>` | CC, MPG, PPG, LPG; overloads as `cartesian_operations`. The group of the catalogue, a handle to static data (only the handle is released). |
 | `Setting::point_group_map` | `point_group_map(self: Setting[AffineGroupKey]) -> PointGroupMap` | `pointGroupMap(this: Setting<AffineGroupKey>): PointGroupMap` | PG, FG, LG. A `PointGroupMap` handle (rule Q). |
 | `Setting::point_group` | `point_group(self: Setting[PlaneGroup \| FriezeGroup]) -> Setting[PlanePointGroup]; point_group(self: Setting[LineGroup]) -> Setting[LinePointGroup]; point_group(self: Setting[AffineGroupKey]) -> Setting[PlanePointGroup] \| Setting[LinePointGroup]` | `pointGroup(this: Setting<PlaneGroup \| FriezeGroup>): Setting<PlanePointGroup>; pointGroup(this: Setting<LineGroup>): Setting<LinePointGroup>; pointGroup(this: Setting<AffineGroupKey>): Setting<PlanePointGroup> \| Setting<LinePointGroup>` | PG, FG, LG; overloads per family, and one for a setting whose family the type does not tell (decision 3). |
 | `Setting::family_group` | `family_group(self: Setting[MagneticPointGroup]) -> FamilyGroupMap[CrystalClass]` | `familyGroup(this: Setting<MagneticPointGroup>): FamilyGroupMap<CrystalClass>` | MPG. |
 | `Setting::unitary_subgroup` | `unitary_subgroup(self: Setting[MagneticPointGroup]) -> Identified[CrystalClass]` | `unitarySubgroup(this: Setting<MagneticPointGroup>): Identified<CrystalClass>` | MPG. |
 | `Setting::unique_axis` | `unique_axis(self: Setting[CrystalClass \| MagneticPointGroup]) -> UniqueAxis \| None` | `uniqueAxis(this: Setting<CrystalClass \| MagneticPointGroup>): UniqueAxis \| undefined` | CC, MPG. Several impl blocks: `Setting<CrystalClass>`, `Setting<MagneticPointGroup>`; one method. |
-| `Setting::axes` | `axes(self: Setting[CrystalClass \| MagneticPointGroup]) -> LatticeAxes \| None` | `axes(this: Setting<CrystalClass \| MagneticPointGroup>): LatticeAxes \| undefined` | CC, MPG. Several impl blocks: `Setting<CrystalClass>`, `Setting<MagneticPointGroup>`; one method. |
+| `Setting::axes` | `axes(self: Setting[CrystalClass \| MagneticPointGroup]) -> AxialSystem \| None` | `axes(this: Setting<CrystalClass \| MagneticPointGroup>): AxialSystem \| undefined` | CC, MPG. Several impl blocks: `Setting<CrystalClass>`, `Setting<MagneticPointGroup>`; one method. |
 | `Setting::cell_restrictions` | `cell_restrictions(self: Setting[PointGroupKey]) -> CellRestrictions` | `cellRestrictions(this: Setting<PointGroupKey>): CellRestrictions` | CC, MPG, PPG, LPG. |
 | `Setting::key` | `key() -> K` | `key(): K` | All families. |
 | `Setting::index` | `index() -> int` | `index(): number` | All families. |
@@ -569,8 +569,8 @@ the note of each row names the families, found by compiling every method for eve
 | `FamilyGroupMap` | `class FamilyGroupMap(Generic[F])` | `class FamilyGroupMap<F extends Exclude<CatalogueKey, BlackWhitePointGroup>>` | A result value with methods (rule R). Traits: Eq. |
 | `FamilyGroupMap::setting` | `setting() -> Setting[F]` | `setting(): Setting<F>` |  |
 | `FamilyGroupMap::correspondence` | `correspondence() -> list[int]` | `correspondence(): number[]` |  |
-| `Dimension` | — | — | **Excluded:** a marker of `N` for `CrystalForm::form_type`; the binding types the form type instead (decision 2). |
-| `FormTypes` | — | — | **Excluded:** as `Dimension`. |
+| `CrystalFormTypes` | — | — | **Excluded:** the crystal form types of the dimension `N`, a marker for `CrystalForm::form_type`; the binding types the form type instead (decision 2). |
+| `FormTypes` | — | — | **Excluded:** as `CrystalFormTypes`. |
 
 ## Descriptions of operations
 
@@ -650,10 +650,10 @@ the note of each row names the families, found by compiling every method for eve
 | `SymmetryElement::has_time_reversal` | `has_time_reversal: bool` | `readonly hasTimeReversal: boolean` |  |
 | `SymmetryElement::dimension` | `dimension() -> int` | `dimension(): number` |  |
 | `SymmetryElementKind` | `class SymmetryElementKind(enum.Enum)` | `type SymmetryElementKind = 'Mirror' \| 'Glide' \| 'Rotation' \| 'Screw' \| 'Rotoinversion' \| 'Centre'` | Rule E. Traits: Eq, Hash, Ord. |
-| `SymmetryPosition` | `class SymmetryPosition` | `class SymmetryPosition` | Fields only, a class as it holds `DirectionElements` (rule R). Traits: Eq. |
-| `SymmetryPosition::position` | `position: int` | `readonly position: number` |  |
-| `SymmetryPosition::symbol` | `symbol: str \| None` | `readonly symbol: string \| undefined` |  |
-| `SymmetryPosition::directions` | `directions: list[DirectionElements]` | `readonly directions: DirectionElements[]` |  |
+| `SymbolPosition` | `class SymbolPosition` | `class SymbolPosition` | Fields only, a class as it holds `DirectionElements` (rule R). Traits: Eq. |
+| `SymbolPosition::position` | `position: int` | `readonly position: number` |  |
+| `SymbolPosition::symbol` | `symbol: str \| None` | `readonly symbol: string \| undefined` |  |
+| `SymbolPosition::directions` | `directions: list[DirectionElements]` | `readonly directions: DirectionElements[]` |  |
 | `DirectionElements` | `class DirectionElements` | `class DirectionElements` | A result value with methods (rule R). Traits: Eq, Hash. |
 | `DirectionElements::direction` | `direction() -> Uvw` | `direction(): Uvw` |  |
 | `DirectionElements::has_mirror` | `has_mirror() -> bool` | `hasMirror(): boolean` |  |
@@ -679,7 +679,7 @@ the note of each row names the families, found by compiling every method for eve
 | `CrystalForm` | `class CrystalForm(Generic[F])` | `class CrystalForm<F>` | One generic type (rule G), generic over its form type `F` in place of `N` (decision 2). A result value with methods. Traits: Eq. |
 | `CrystalForm::letter` | `letter() -> str` | `letter(): string` | A `char`. |
 | `CrystalForm::multiplicity` | `multiplicity() -> int` | `multiplicity(): number` |  |
-| `CrystalForm::site_symmetry_symbol` | `site_symmetry_symbol() -> str` | `siteSymmetrySymbol(): string` |  |
+| `CrystalForm::face_symmetry_symbol` | `face_symmetry_symbol() -> str` | `faceSymmetrySymbol(): string` |  |
 | `CrystalForm::is_basic` | `is_basic() -> bool` | `isBasic(): boolean` |  |
 | `CrystalForm::form_type` | `form_type() -> F` | `formType(): F` |  |
 | `CrystalForm::miller_indices` | `miller_indices() -> SymbolicIndices` | `millerIndices(): SymbolicIndices` |  |
@@ -711,24 +711,10 @@ the note of each row names the families, found by compiling every method for eve
 | `Uvtw::indices` | `indices() -> IntArray` | `indices(): number[]` |  |
 | `Uvtw::to_uvw` | `to_uvw() -> Uvw` | `toUvw(): Uvw` |  |
 
-## Lattices, cells and changes of coordinates
+## Changes of coordinates
 
 | Rust | Python | TypeScript | Note |
 | --- | --- | --- | --- |
-| `Lattice` | `class Lattice` | `class Lattice` | A value of which questions are asked (rule Q); its data plain. Traits: PartialEq. |
-| `Lattice::operations_in_bravais_group` | `operations_in_bravais_group(operations: Sequence[PointOp] \| Sequence[PointOp[bool]], *, tolerance: float = EPSILON) -> list[int]` | `operationsInBravaisGroup(operations: PointOp[] \| PointOp<boolean>[], options?: { tolerance?: number }): number[]` |  |
-| `Lattice::operations_in_bravais_group_with` | `operations_in_bravais_group(operations, *, tolerance)` | `operationsInBravaisGroup(operations, { tolerance })` | **Folded:** into `operations_in_bravais_group` (rule O). |
-| `Lattice::new` | `Lattice(basis: FloatArrayLike)` | `new Lattice(basis: number[][])` |  |
-| `Lattice::basis` | `basis() -> FloatArray` | `basis(): number[][]` |  |
-| `Lattice::metric` | `metric() -> FloatArray` | `metric(): number[][]` |  |
-| `Lattice::reciprocal` | `reciprocal() -> FloatArray` | `reciprocal(): number[][]` |  |
-| `Lattice::direction` | `direction(uvw: DirectVector) -> FloatArray` | `direction(uvw: DirectVector): number[]` | One signature, the result being floating point for every kind of argument (rule S). |
-| `Lattice::face_normal` | `face_normal(hkl: ReciprocalVector) -> FloatArray` | `faceNormal(hkl: ReciprocalVector): number[]` | As `direction`. |
-| `Lattice::angle_between_directions` | `angle_between_directions(u: DirectVector, v: DirectVector) -> float` | `angleBetweenDirections(u: DirectVector, v: DirectVector): number` | Each argument of its own kind, as in the crate. |
-| `Lattice::angle_between_faces` | `angle_between_faces(h1: ReciprocalVector, h2: ReciprocalVector) -> float` | `angleBetweenFaces(h1: ReciprocalVector, h2: ReciprocalVector): number` | As `angle_between_directions`. |
-| `Lattice::parameters` | `parameters() -> CellParameters \| PlaneCellParameters` | `parameters(): CellParameters \| PlaneCellParameters` | Of space (`CellParameters`) and the plane (`PlaneCellParameters`); raises `ValueError` (`RangeError`) for N = 1 (decision 17). |
-| `impl TryFrom<crystal_classes::CellParameters> for Lattice` | `CellParameters.lattice()` | `CellParameters.lattice()` | **Folded:** into `CellParameters::lattice`, the same conversion; no second name (rule C). |
-| `impl TryFrom<plane_point_groups::PlaneCellParameters> for Lattice` | `PlaneCellParameters.lattice()` | `PlaneCellParameters.lattice()` | **Folded:** into `PlaneCellParameters::lattice`, the same conversion; no second name (rule C). |
 | `CoordinateChange` | `class CoordinateChange` | `class CoordinateChange` | A value of which questions are asked (rule Q). Traits: PartialEq, Default. |
 | `CoordinateChange::new` | `CoordinateChange(linear: FractionArrayLike, shift: FractionArrayLike)` | `new CoordinateChange(linear: Rational[][], shift: Rational[])` |  |
 | `CoordinateChange::from_linear` | `static from_linear(linear: FractionArrayLike) -> CoordinateChange` | `static fromLinear(linear: Rational[][]): CoordinateChange` |  |
@@ -744,20 +730,10 @@ the note of each row names the families, found by compiling every method for eve
 | `CoordinateChange::direction` | `direction(uvw: Uvw) -> FractionArray; direction(uvw: FractionArrayLike) -> FractionArray; direction(uvw: FloatArrayLike) -> FloatArray` | `direction(uvw: Uvw): Rational[]; direction(uvw: Rational[]): Rational[]; direction(uvw: number[]): number[]` | Overloads per kind of argument (rule S): a lattice direction and an exact vector give exact coefficients, in general fractions; a vector in floating point gives floating point (rule N). |
 | `CoordinateChange::face` | `face(hkl: Hkl) -> FractionArray; face(hkl: FractionArrayLike) -> FractionArray; face(hkl: FloatArrayLike) -> FloatArray` | `face(hkl: Hkl): Rational[]; face(hkl: Rational[]): Rational[]; face(hkl: number[]): number[]` | As `direction`: the Miller indices of a face and an exact vector give exact coefficients, in general fractions. |
 | `CoordinateChange::metric` | `metric(g: FloatArrayLike) -> FloatArray` | `metric(g: number[][]): number[][]` |  |
-| `DirectVector` | `DirectVector = Uvw \| FractionArrayLike \| FloatArrayLike` | `type DirectVector = Uvw \| Rational[] \| number[]` | A sealed trait of the argument types of `Lattice::direction`, `Lattice::angle_between_directions` and `CoordinateChange::direction`: a union type alias (rule S); a vector exact or floating point by the type of the entries (rule N). |
+| `DirectVector` | `DirectVector = Uvw \| FractionArrayLike \| FloatArrayLike` | `type DirectVector = Uvw \| Rational[] \| number[]` | A sealed trait of the argument types of `LatticeBasis::direction`, `LatticeBasis::angle_between_directions` and `CoordinateChange::direction`: a union type alias (rule S); a vector exact or floating point by the type of the entries (rule N). |
 | `DirectVector::Number` | — | — | **Excluded:** the number of the coefficients in another basis, given in a binding by the result type of each overload (rule S). |
-| `ReciprocalVector` | `ReciprocalVector = Hkl \| FractionArrayLike \| FloatArrayLike` | `type ReciprocalVector = Hkl \| Rational[] \| number[]` | A sealed trait of the argument types of `Lattice::face_normal`, `Lattice::angle_between_faces` and `CoordinateChange::face`: a union type alias (rule S); a vector exact or floating point by the type of the entries (rule N). |
+| `ReciprocalVector` | `ReciprocalVector = Hkl \| FractionArrayLike \| FloatArrayLike` | `type ReciprocalVector = Hkl \| Rational[] \| number[]` | A sealed trait of the argument types of `LatticeBasis::face_normal`, `LatticeBasis::angle_between_faces` and `CoordinateChange::face`: a union type alias (rule S); a vector exact or floating point by the type of the entries (rule N). |
 | `ReciprocalVector::Number` | — | — | **Excluded:** as `DirectVector::Number`. |
-| `CellAngle` | `class CellAngle(enum.Enum)` | `type CellAngle = 'Alpha' \| 'Beta' \| 'Gamma'` | Rule E. Traits: Display, FromStr, Eq, Hash, Ord. |
-| `CellAngle::symbol` | `symbol() -> str` | `CellAngle.symbol(x: CellAngle): string` | TypeScript: a function of the namespace of the union (rule E). |
-| `CellParameter` | `class CellParameter(enum.Enum)` | `type CellParameter = 'A' \| 'B' \| 'C' \| 'Alpha' \| 'Beta' \| 'Gamma'` | Rule E. Traits: Display, FromStr, Eq, Hash, Ord. |
-| `CellParameter::symbol` | `symbol() -> str` | `CellParameter.symbol(x: CellParameter): string` | TypeScript: a function of the namespace of the union (rule E). |
-| `impl From<CellAngle> for CellParameter` | `CellParameter(angle: CellAngle)` | — | **Excluded:** TypeScript: the union of `CellAngle` is part of that of `CellParameter`, so that no conversion is needed. |
-| `CellRestrictions` | `class CellRestrictions` | `interface CellRestrictions` | Fields only. Traits: PartialEq. |
-| `CellRestrictions::parameters` | `parameters: list[CellParameter]` | `readonly parameters: CellParameter[]` |  |
-| `CellRestrictions::equal` | `equal: list[list[CellParameter]]` | `readonly equal: CellParameter[][]` |  |
-| `CellRestrictions::fixed_angles` | `fixed_angles: list[tuple[CellAngle, float]]` | `readonly fixedAngles: [CellAngle, number][]` |  |
-| `CellRestrictions::non_acute` | `non_acute: list[CellAngle]` | `readonly nonAcute: CellAngle[]` |  |
 
 ## Groups of a caller and their identification
 
@@ -884,38 +860,126 @@ the note of each row names the families, found by compiling every method for eve
 | `VoigtFactor` | `class VoigtFactor(enum.Enum)` | `type VoigtFactor = 'One' \| 'Two'` | Rule E. Traits: Eq, Hash. |
 | `VoigtFactor::factor` | `factor() -> float` | `VoigtFactor.factor(x: VoigtFactor): number` | TypeScript: a function of the namespace of the union (rule E). |
 
+## Module `lattices`
+
+| Rust | Python | TypeScript | Note |
+| --- | --- | --- | --- |
+| `lattices` | `module symcrys.lattices` | `symcrys` | The module of the lattices, the second building block beside the point groups; TypeScript exports it flat from `symcrys` (decision 1). |
+| `lattices::AxialSystem` | `class AxialSystem(enum.Enum)` | `type AxialSystem = 'Hexagonal' \| 'Rhombohedral'` | Rule E. Traits: Eq, Hash. |
+| `lattices::BodyCentredTetragonalCell` | `class BodyCentredTetragonalCell(enum.Enum)` | `type BodyCentredTetragonalCell = 'Conventional' \| 'F1' \| 'F2' \| 'Primitive'` | Rule E. Traits: Eq, Hash, Default. |
+| `lattices::BravaisLattice` | `class BravaisLattice(enum.Enum)` | `type BravaisLattice = 'AP' \| 'MP' \| 'MS' \| …` | Rule E. Traits: Display, FromStr, Eq, Hash. |
+| `lattices::BravaisLattice::ALL` | `list(BravaisLattice)` | `BravaisLattice.ALL: BravaisLattice[]` | **Native:** Python: the iteration of the enum, defined in the order of `ALL`. |
+| `lattices::BravaisLattice::symbol` | `symbol() -> str` | `BravaisLattice.symbol(x: BravaisLattice): string` | TypeScript: a function of the namespace of the union (rule E). |
+| `lattices::BravaisLattice::conventional_cell` | `conventional_cell() -> LatticeCell` | `BravaisLattice.conventionalCell(x: BravaisLattice): LatticeCell` | TypeScript: a function of the namespace of the union (rule E). |
+| `lattices::CellAngle` | `class CellAngle(enum.Enum)` | `type CellAngle = 'Alpha' \| 'Beta' \| 'Gamma'` | Rule E. Traits: Display, FromStr, Eq, Hash, Ord. |
+| `lattices::CellAngle::symbol` | `symbol() -> str` | `CellAngle.symbol(x: CellAngle): string` | TypeScript: a function of the namespace of the union (rule E). |
+| `lattices::CellAngles` | `class CellAngles` | `class CellAngles` | Fields and a method. Made of the object of its fields, as the crate's struct (decision 21): TypeScript `new CellAngles({ alpha, beta, gamma })`. Traits: PartialEq. |
+| `lattices::CellAngles::alpha` | `alpha: float` | `readonly alpha: number` |  |
+| `lattices::CellAngles::beta` | `beta: float` | `readonly beta: number` |  |
+| `lattices::CellAngles::gamma` | `gamma: float` | `readonly gamma: number` |  |
+| `lattices::CellAngles::is_cell` | `is_cell() -> bool` | `isCell(): boolean` |  |
+| `lattices::CellChoice` | `class CellChoice(enum.Enum)` | `type CellChoice = 'One' \| 'Two' \| 'Three'` | Rule E. Traits: Display, FromStr, Eq, Hash, Default. |
+| `lattices::CellChoice::number` | `number() -> int` | `CellChoice.number(x: CellChoice): number` | TypeScript: a function of the namespace of the union (rule E). |
+| `impl TryFrom<u8> for lattices::CellChoice` | `CellChoice(number: int)` | `CellChoice.from(n: number): CellChoice` | Rule C. |
+| `lattices::CellParameter` | `class CellParameter(enum.Enum)` | `type CellParameter = 'A' \| 'B' \| 'C' \| 'Alpha' \| 'Beta' \| 'Gamma'` | Rule E. Traits: Display, FromStr, Eq, Hash, Ord. |
+| `lattices::CellParameter::symbol` | `symbol() -> str` | `CellParameter.symbol(x: CellParameter): string` | TypeScript: a function of the namespace of the union (rule E). |
+| `impl From<lattices::CellAngle> for lattices::CellParameter` | `CellParameter(angle: CellAngle)` | — | **Excluded:** TypeScript: the union of `CellAngle` is part of that of `CellParameter`, so that no conversion is needed. |
+| `lattices::CellParameters` | `class CellParameters` | `class CellParameters` | Fields and methods. Made of the object of its fields, as the crate's struct (decision 21): TypeScript `new CellParameters({ a, b, c, alpha, beta, gamma })`. Traits: PartialEq. |
+| `lattices::CellParameters::a` | `a: float` | `readonly a: number` |  |
+| `lattices::CellParameters::b` | `b: float` | `readonly b: number` |  |
+| `lattices::CellParameters::c` | `c: float` | `readonly c: number` |  |
+| `lattices::CellParameters::alpha` | `alpha: float` | `readonly alpha: number` |  |
+| `lattices::CellParameters::beta` | `beta: float` | `readonly beta: number` |  |
+| `lattices::CellParameters::gamma` | `gamma: float` | `readonly gamma: number` |  |
+| `lattices::CellParameters::lattice_basis` | `lattice_basis() -> LatticeBasis` | `latticeBasis(): LatticeBasis` |  |
+| `lattices::CellParameters::angles` | `angles() -> CellAngles` | `angles(): CellAngles` |  |
+| `lattices::CellRestrictions` | `class CellRestrictions` | `interface CellRestrictions` | Fields only. Traits: PartialEq. |
+| `lattices::CellRestrictions::parameters` | `parameters: list[CellParameter]` | `readonly parameters: CellParameter[]` |  |
+| `lattices::CellRestrictions::equal` | `equal: list[list[CellParameter]]` | `readonly equal: CellParameter[][]` |  |
+| `lattices::CellRestrictions::fixed_angles` | `fixed_angles: list[tuple[CellAngle, float]]` | `readonly fixedAngles: [CellAngle, number][]` |  |
+| `lattices::CellRestrictions::non_acute` | `non_acute: list[CellAngle]` | `readonly nonAcute: CellAngle[]` |  |
+| `lattices::CentredCubicCell` | `class CentredCubicCell(enum.Enum)` | `type CentredCubicCell = 'Conventional' \| 'Primitive'` | Rule E. Traits: Eq, Hash, Default. |
+| `lattices::CentredOrthorhombicCell` | `class CentredOrthorhombicCell` | `type CentredOrthorhombicCell = { kind: … } \| …` | Data enum (rule D). Traits: Eq, Hash, Default. |
+| `lattices::CentredOrthorhombicCell::Setting` | `CentredOrthorhombicCell.Setting(orthorhombic_setting: OrthorhombicSetting)` | `{ kind: 'Setting'; orthorhombicSetting: OrthorhombicSetting }` | A variant (rule D). |
+| `lattices::CentredOrthorhombicCell::Primitive` | `CentredOrthorhombicCell.Primitive()` | `{ kind: 'Primitive' }` | A variant (rule D). |
+| `lattices::HexagonalCell` | `class HexagonalCell(enum.Enum)` | `type HexagonalCell = 'Conventional' \| 'C1' \| 'C2' \| …` | Rule E. Traits: Eq, Hash, Default. |
+| `lattices::LatticeBasis` | `class LatticeBasis` | `class LatticeBasis` | A value of which questions are asked (rule Q); its data plain. Traits: PartialEq. |
+| `lattices::LatticeBasis::operations_in_bravais_group` | `operations_in_bravais_group(operations: Sequence[PointOp] \| Sequence[PointOp[bool]], *, tolerance: float = EPSILON) -> list[int]` | `operationsInBravaisGroup(operations: PointOp[] \| PointOp<boolean>[], options?: { tolerance?: number }): number[]` |  |
+| `lattices::LatticeBasis::operations_in_bravais_group_with` | `operations_in_bravais_group(operations, *, tolerance)` | `operationsInBravaisGroup(operations, { tolerance })` | **Folded:** into `operations_in_bravais_group` (rule O). |
+| `lattices::LatticeBasis::new` | `LatticeBasis(basis: FloatArrayLike)` | `new LatticeBasis(basis: number[][])` |  |
+| `lattices::LatticeBasis::basis` | `basis() -> FloatArray` | `basis(): number[][]` |  |
+| `lattices::LatticeBasis::metric` | `metric() -> FloatArray` | `metric(): number[][]` |  |
+| `lattices::LatticeBasis::reciprocal` | `reciprocal() -> FloatArray` | `reciprocal(): number[][]` |  |
+| `lattices::LatticeBasis::direction` | `direction(uvw: DirectVector) -> FloatArray` | `direction(uvw: DirectVector): number[]` | One signature, the result being floating point for every kind of argument (rule S). |
+| `lattices::LatticeBasis::face_normal` | `face_normal(hkl: ReciprocalVector) -> FloatArray` | `faceNormal(hkl: ReciprocalVector): number[]` | As `direction`. |
+| `lattices::LatticeBasis::angle_between_directions` | `angle_between_directions(u: DirectVector, v: DirectVector) -> float` | `angleBetweenDirections(u: DirectVector, v: DirectVector): number` | Each argument of its own kind, as in the crate. |
+| `lattices::LatticeBasis::angle_between_faces` | `angle_between_faces(h1: ReciprocalVector, h2: ReciprocalVector) -> float` | `angleBetweenFaces(h1: ReciprocalVector, h2: ReciprocalVector): number` | As `angle_between_directions`. |
+| `lattices::LatticeBasis::parameters` | `parameters() -> CellParameters \| PlaneCellParameters` | `parameters(): CellParameters \| PlaneCellParameters` | Of space (`CellParameters`) and the plane (`PlaneCellParameters`); raises `ValueError` (`RangeError`) for N = 1 (decision 17). |
+| `impl TryFrom<lattices::CellParameters> for lattices::LatticeBasis` | `CellParameters.lattice_basis()` | `CellParameters.latticeBasis()` | **Folded:** into `CellParameters::lattice_basis`, the same conversion; no second name (rule C). |
+| `impl TryFrom<lattices::PlaneCellParameters> for lattices::LatticeBasis` | `PlaneCellParameters.lattice_basis()` | `PlaneCellParameters.latticeBasis()` | **Folded:** into `PlaneCellParameters::lattice_basis`, the same conversion; no second name (rule C). |
+| `lattices::LatticeCell` | `class LatticeCell` | `type LatticeCell = { kind: … } \| …` | Data enum (rule D); its methods are, in TypeScript, functions of a namespace of the same name (rule E). Traits: Eq, Hash. |
+| `lattices::LatticeCell::lattice` | `lattice() -> BravaisLattice` | `LatticeCell.lattice(x: LatticeCell): BravaisLattice` | TypeScript: a function of the namespace of the union (rule E). |
+| `lattices::LatticeCell::basis` | `basis() -> FractionArray` | `LatticeCell.basis(x: LatticeCell): Rational[][]` | TypeScript: a function of the namespace of the union (rule E). |
+| `lattices::LatticeCell::change_to` | `change_to(to: LatticeCell) -> CoordinateChange` | `LatticeCell.changeTo(x: LatticeCell, to: LatticeCell): CoordinateChange` | TypeScript: a function of the namespace of the union (rule E). |
+| `lattices::LatticeCell::AP` | `LatticeCell.AP()` | `{ kind: 'AP' }` | A variant (rule D). |
+| `lattices::LatticeCell::MP` | `LatticeCell.MP(monoclinic_cell: MonoclinicCell)` | `{ kind: 'MP'; monoclinicCell: MonoclinicCell }` | A variant (rule D). |
+| `lattices::LatticeCell::MS` | `LatticeCell.MS(monoclinic_cell: MonoclinicCell)` | `{ kind: 'MS'; monoclinicCell: MonoclinicCell }` | A variant (rule D). |
+| `lattices::LatticeCell::OP` | `LatticeCell.OP(orthorhombic_setting: OrthorhombicSetting)` | `{ kind: 'OP'; orthorhombicSetting: OrthorhombicSetting }` | A variant (rule D). |
+| `lattices::LatticeCell::OS` | `LatticeCell.OS(orthorhombic_setting: OrthorhombicSetting)` | `{ kind: 'OS'; orthorhombicSetting: OrthorhombicSetting }` | A variant (rule D). |
+| `lattices::LatticeCell::OI` | `LatticeCell.OI(centred_orthorhombic_cell: CentredOrthorhombicCell)` | `{ kind: 'OI'; centredOrthorhombicCell: CentredOrthorhombicCell }` | A variant (rule D). |
+| `lattices::LatticeCell::OF` | `LatticeCell.OF(centred_orthorhombic_cell: CentredOrthorhombicCell)` | `{ kind: 'OF'; centredOrthorhombicCell: CentredOrthorhombicCell }` | A variant (rule D). |
+| `lattices::LatticeCell::TP` | `LatticeCell.TP(primitive_tetragonal_cell: PrimitiveTetragonalCell)` | `{ kind: 'TP'; primitiveTetragonalCell: PrimitiveTetragonalCell }` | A variant (rule D). |
+| `lattices::LatticeCell::TI` | `LatticeCell.TI(body_centred_tetragonal_cell: BodyCentredTetragonalCell)` | `{ kind: 'TI'; bodyCentredTetragonalCell: BodyCentredTetragonalCell }` | A variant (rule D). |
+| `lattices::LatticeCell::HP` | `LatticeCell.HP(hexagonal_cell: HexagonalCell)` | `{ kind: 'HP'; hexagonalCell: HexagonalCell }` | A variant (rule D). |
+| `lattices::LatticeCell::HR` | `LatticeCell.HR(rhombohedral_cell: RhombohedralCell)` | `{ kind: 'HR'; rhombohedralCell: RhombohedralCell }` | A variant (rule D). |
+| `lattices::LatticeCell::CP` | `LatticeCell.CP()` | `{ kind: 'CP' }` | A variant (rule D). |
+| `lattices::LatticeCell::CI` | `LatticeCell.CI(centred_cubic_cell: CentredCubicCell)` | `{ kind: 'CI'; centredCubicCell: CentredCubicCell }` | A variant (rule D). |
+| `lattices::LatticeCell::CF` | `LatticeCell.CF(centred_cubic_cell: CentredCubicCell)` | `{ kind: 'CF'; centredCubicCell: CentredCubicCell }` | A variant (rule D). |
+| `lattices::LatticeSystem` | `class LatticeSystem(enum.Enum)` | `type LatticeSystem = 'Triclinic' \| 'Monoclinic' \| 'Orthorhombic' \| 'Tetragonal' \| 'Hexagonal' \| 'Rhombohedral' \| 'Cubic'` | Rule E. Traits: Eq, Hash, Ord. |
+| `lattices::LatticeSystem::ALL` | `list(LatticeSystem)` | `LatticeSystem.ALL: LatticeSystem[]` | **Native:** Python: the iteration of the enum, defined in the order of `ALL`. |
+| `lattices::LatticeSystem::bravais_lattices` | `bravais_lattices() -> list[BravaisLattice]` | `LatticeSystem.bravaisLattices(x: LatticeSystem): BravaisLattice[]` | TypeScript: a function of the namespace of the union (rule E). |
+| `lattices::LatticeSystem::holohedry` | `holohedry() -> CrystalClass` | `LatticeSystem.holohedry(x: LatticeSystem): CrystalClass` | TypeScript: a function of the namespace of the union (rule E). |
+| `lattices::MonoclinicCell` | `class MonoclinicCell` | `interface MonoclinicCell` | Fields only. Traits: Eq, Hash, Default. |
+| `lattices::MonoclinicCell::unique_axis` | `unique_axis: UniqueAxis` | `readonly uniqueAxis: UniqueAxis` |  |
+| `lattices::MonoclinicCell::cell_choice` | `cell_choice: CellChoice` | `readonly cellChoice: CellChoice` |  |
+| `lattices::OrthorhombicSetting` | `class OrthorhombicSetting(enum.Enum)` | `type OrthorhombicSetting = 'Abc' \| 'BaMinusC' \| 'Cab' \| 'MinusCba' \| 'Bca' \| 'AMinusCb'` | Rule E. Traits: Display, FromStr, Eq, Hash, Default. |
+| `lattices::OrthorhombicSetting::ALL` | `list(OrthorhombicSetting)` | `OrthorhombicSetting.ALL: OrthorhombicSetting[]` | **Native:** Python: the iteration of the enum, defined in the order of `ALL`. |
+| `lattices::OrthorhombicSetting::basis` | `basis() -> IntArray` | `OrthorhombicSetting.basis(x: OrthorhombicSetting): number[][]` | TypeScript: a function of the namespace of the union (rule E). |
+| `lattices::OrthorhombicSetting::symbol` | `symbol() -> str` | `OrthorhombicSetting.symbol(x: OrthorhombicSetting): string` | TypeScript: a function of the namespace of the union (rule E). |
+| `lattices::PlaneBravaisLattice` | `class PlaneBravaisLattice(enum.Enum)` | `type PlaneBravaisLattice = 'Mp' \| 'Op' \| 'Oc' \| 'Tp' \| 'Hp'` | Rule E. Traits: Display, FromStr, Eq, Hash. |
+| `lattices::PlaneBravaisLattice::ALL` | `list(PlaneBravaisLattice)` | `PlaneBravaisLattice.ALL: PlaneBravaisLattice[]` | **Native:** Python: the iteration of the enum, defined in the order of `ALL`. |
+| `lattices::PlaneBravaisLattice::symbol` | `symbol() -> str` | `PlaneBravaisLattice.symbol(x: PlaneBravaisLattice): string` | TypeScript: a function of the namespace of the union (rule E). |
+| `lattices::PlaneBravaisLattice::is_centred` | `is_centred() -> bool` | `PlaneBravaisLattice.isCentred(x: PlaneBravaisLattice): boolean` | TypeScript: a function of the namespace of the union (rule E). |
+| `lattices::PlaneCellParameters` | `class PlaneCellParameters` | `class PlaneCellParameters` | Fields and a method. Made of the object of its fields, as the crate's struct (decision 21): TypeScript `new PlaneCellParameters({ a, b, gamma })`. Traits: PartialEq. |
+| `lattices::PlaneCellParameters::a` | `a: float` | `readonly a: number` |  |
+| `lattices::PlaneCellParameters::b` | `b: float` | `readonly b: number` |  |
+| `lattices::PlaneCellParameters::gamma` | `gamma: float` | `readonly gamma: number` |  |
+| `lattices::PlaneCellParameters::lattice_basis` | `lattice_basis() -> LatticeBasis` | `latticeBasis(): LatticeBasis` |  |
+| `lattices::PlaneLatticeSystem` | `class PlaneLatticeSystem(enum.Enum)` | `type PlaneLatticeSystem = 'Oblique' \| 'Rectangular' \| 'Square' \| 'Hexagonal'` | Rule E. Traits: Eq, Hash, Ord. |
+| `lattices::PlaneLatticeSystem::ALL` | `list(PlaneLatticeSystem)` | `PlaneLatticeSystem.ALL: PlaneLatticeSystem[]` | **Native:** Python: the iteration of the enum, defined in the order of `ALL`. |
+| `lattices::PlaneLatticeSystem::bravais_lattices` | `bravais_lattices() -> list[PlaneBravaisLattice]` | `PlaneLatticeSystem.bravaisLattices(x: PlaneLatticeSystem): PlaneBravaisLattice[]` | TypeScript: a function of the namespace of the union (rule E). |
+| `lattices::PlaneLatticeSystem::holohedry` | `holohedry() -> PlanePointGroup` | `PlaneLatticeSystem.holohedry(x: PlaneLatticeSystem): PlanePointGroup` | TypeScript: a function of the namespace of the union (rule E). |
+| `lattices::PrimitiveTetragonalCell` | `class PrimitiveTetragonalCell(enum.Enum)` | `type PrimitiveTetragonalCell = 'Conventional' \| 'C1' \| 'C2'` | Rule E. Traits: Eq, Hash, Default. |
+| `lattices::RhombohedralCell` | `class RhombohedralCell` | `type RhombohedralCell = { kind: … } \| …` | Data enum (rule D). Traits: Eq, Hash, Default. |
+| `lattices::RhombohedralCell::Rhombohedral` | `RhombohedralCell.Rhombohedral()` | `{ kind: 'Rhombohedral' }` | A variant (rule D). |
+| `lattices::RhombohedralCell::Hexagonal` | `RhombohedralCell.Hexagonal(triple_hexagonal_cell: TripleHexagonalCell, rhombohedral_setting: RhombohedralSetting)` | `{ kind: 'Hexagonal'; tripleHexagonalCell: TripleHexagonalCell; rhombohedralSetting: RhombohedralSetting }` | A variant (rule D). |
+| `lattices::RhombohedralCell::C1` | `RhombohedralCell.C1()` | `{ kind: 'C1' }` | A variant (rule D). |
+| `lattices::RhombohedralCell::C2` | `RhombohedralCell.C2()` | `{ kind: 'C2' }` | A variant (rule D). |
+| `lattices::RhombohedralCell::C3` | `RhombohedralCell.C3()` | `{ kind: 'C3' }` | A variant (rule D). |
+| `lattices::RhombohedralCell::A1` | `RhombohedralCell.A1()` | `{ kind: 'A1' }` | A variant (rule D). |
+| `lattices::RhombohedralCell::A2` | `RhombohedralCell.A2()` | `{ kind: 'A2' }` | A variant (rule D). |
+| `lattices::RhombohedralCell::A3` | `RhombohedralCell.A3()` | `{ kind: 'A3' }` | A variant (rule D). |
+| `lattices::RhombohedralSetting` | `class RhombohedralSetting(enum.Enum)` | `type RhombohedralSetting = 'Obverse' \| 'Reverse'` | Rule E. Traits: Display, FromStr, Eq, Hash, Default. |
+| `lattices::TripleHexagonalCell` | `class TripleHexagonalCell(enum.Enum)` | `type TripleHexagonalCell = 'R1' \| 'R2' \| 'R3'` | Rule E. Traits: Eq, Hash, Default. |
+| `lattices::UniqueAxis` | `class UniqueAxis(enum.Enum)` | `type UniqueAxis = 'A' \| 'B' \| 'C'` | Rule E. Traits: Display, FromStr, Eq, Hash, Default. |
+| `lattices::UniqueAxis::letter` | `letter() -> str` | `UniqueAxis.letter(x: UniqueAxis): string` | TypeScript: a function of the namespace of the union (rule E). |
+
 ## Module `crystal_classes`
 
 | Rust | Python | TypeScript | Note |
 | --- | --- | --- | --- |
 | `crystal_classes` | `module symcrys.crystal_classes` | `symcrys` | The family module; TypeScript exports it flat from `symcrys` (decision 1). |
 | `crystal_classes::AxesChoice` | — | — | **Excluded:** the choices of a `SettingQuery` of CC and MPG, which are keywords (options) of `setting_with`; no member is public. |
-| `crystal_classes::BodyCentredTetragonalCell` | `class BodyCentredTetragonalCell(enum.Enum)` | `type BodyCentredTetragonalCell = 'Conventional' \| 'F1' \| 'F2' \| 'Primitive'` | Rule E. Traits: Eq, Hash, Default. |
-| `crystal_classes::BravaisLattice` | `class BravaisLattice(enum.Enum)` | `type BravaisLattice = 'AP' \| 'MP' \| 'MS' \| …` | Rule E. Traits: Display, FromStr, Eq, Hash. |
-| `crystal_classes::BravaisLattice::ALL` | `list(BravaisLattice)` | `BravaisLattice.ALL: BravaisLattice[]` | **Native:** Python: the iteration of the enum, defined in the order of `ALL`. |
-| `crystal_classes::BravaisLattice::symbol` | `symbol() -> str` | `BravaisLattice.symbol(x: BravaisLattice): string` | TypeScript: a function of the namespace of the union (rule E). |
-| `crystal_classes::BravaisLattice::conventional_cell` | `conventional_cell() -> LatticeCell` | `BravaisLattice.conventionalCell(x: BravaisLattice): LatticeCell` | TypeScript: a function of the namespace of the union (rule E). |
-| `crystal_classes::CellAngles` | `class CellAngles` | `class CellAngles` | Fields and a method. Made of the object of its fields, as the crate's struct (decision 21): TypeScript `new CellAngles({ alpha, beta, gamma })`. Traits: PartialEq. |
-| `crystal_classes::CellAngles::alpha` | `alpha: float` | `readonly alpha: number` |  |
-| `crystal_classes::CellAngles::beta` | `beta: float` | `readonly beta: number` |  |
-| `crystal_classes::CellAngles::gamma` | `gamma: float` | `readonly gamma: number` |  |
-| `crystal_classes::CellAngles::is_cell` | `is_cell() -> bool` | `isCell(): boolean` |  |
-| `crystal_classes::CellChoice` | `class CellChoice(enum.Enum)` | `type CellChoice = 'One' \| 'Two' \| 'Three'` | Rule E. Traits: Display, FromStr, Eq, Hash, Default. |
-| `crystal_classes::CellChoice::number` | `number() -> int` | `CellChoice.number(x: CellChoice): number` | TypeScript: a function of the namespace of the union (rule E). |
-| `impl TryFrom<u8> for crystal_classes::CellChoice` | `CellChoice(number: int)` | `CellChoice.from(n: number): CellChoice` | Rule C. |
-| `crystal_classes::CellParameters` | `class CellParameters` | `class CellParameters` | Fields and methods. Made of the object of its fields, as the crate's struct (decision 21): TypeScript `new CellParameters({ a, b, c, alpha, beta, gamma })`. Traits: PartialEq. |
-| `crystal_classes::CellParameters::a` | `a: float` | `readonly a: number` |  |
-| `crystal_classes::CellParameters::b` | `b: float` | `readonly b: number` |  |
-| `crystal_classes::CellParameters::c` | `c: float` | `readonly c: number` |  |
-| `crystal_classes::CellParameters::alpha` | `alpha: float` | `readonly alpha: number` |  |
-| `crystal_classes::CellParameters::beta` | `beta: float` | `readonly beta: number` |  |
-| `crystal_classes::CellParameters::gamma` | `gamma: float` | `readonly gamma: number` |  |
-| `crystal_classes::CellParameters::lattice` | `lattice() -> Lattice` | `lattice(): Lattice` |  |
-| `crystal_classes::CellParameters::angles` | `angles() -> CellAngles` | `angles(): CellAngles` |  |
-| `crystal_classes::CentredCubicCell` | `class CentredCubicCell(enum.Enum)` | `type CentredCubicCell = 'Conventional' \| 'Primitive'` | Rule E. Traits: Eq, Hash, Default. |
-| `crystal_classes::CentredOrthorhombicCell` | `class CentredOrthorhombicCell` | `type CentredOrthorhombicCell = { kind: … } \| …` | Data enum (rule D). Traits: Eq, Hash, Default. |
-| `crystal_classes::CentredOrthorhombicCell::Setting` | `CentredOrthorhombicCell.Setting(orthorhombic_setting: OrthorhombicSetting)` | `{ kind: 'Setting'; orthorhombicSetting: OrthorhombicSetting }` | A variant (rule D). |
-| `crystal_classes::CentredOrthorhombicCell::Primitive` | `CentredOrthorhombicCell.Primitive()` | `{ kind: 'Primitive' }` | A variant (rule D). |
 | `crystal_classes::CrystalClass` | `class CrystalClass(enum.Enum)` | `class CrystalClass` | A key (rule K): 32 members named as the variants, made from the symbol; TypeScript `CrystalClass.of(symbol: string)`, `toString(): CrystalClassSymbol`. Traits: Display, FromStr, Eq, Hash, Ord. |
 | `crystal_classes::CrystalClass::schoenflies` | `schoenflies() -> str` | `schoenflies(): string` |  |
 | `crystal_classes::CrystalClass::shubnikov` | `shubnikov() -> str` | `shubnikov(): string` |  |
@@ -924,7 +988,7 @@ the note of each row names the families, found by compiling every method for eve
 | `crystal_classes::CrystalClass::settings` | `settings() -> list[Setting[CrystalClass]]` | `settings(): Setting<CrystalClass>[]` |  |
 | `crystal_classes::CrystalClass::default_setting` | `default_setting() -> Setting[CrystalClass]` | `defaultSetting(): Setting<CrystalClass>` |  |
 | `crystal_classes::CrystalClass::setting` | `setting(index: int) -> Setting[CrystalClass]` | `setting(index: number): Setting<CrystalClass>` |  |
-| `crystal_classes::CrystalClass::setting_with` | `setting_with(*, symbol: str \| None = None, axes: LatticeAxes \| None = None, unique_axis: UniqueAxis \| None = None) -> Setting[CrystalClass]` | `settingWith(query?: { symbol?: string; axes?: LatticeAxes; uniqueAxis?: UniqueAxis }): Setting<CrystalClass>` | The query as keywords (options), the criteria of the family only (rule K). |
+| `crystal_classes::CrystalClass::setting_with` | `setting_with(*, symbol: str \| None = None, axes: AxialSystem \| None = None, unique_axis: UniqueAxis \| None = None) -> Setting[CrystalClass]` | `settingWith(query?: { symbol?: string; axes?: AxialSystem; uniqueAxis?: UniqueAxis }): Setting<CrystalClass>` | The query as keywords (options), the criteria of the family only (rule K). |
 | `crystal_classes::CrystalClass::order` | `order() -> int` | `order(): number` |  |
 | `crystal_classes::CrystalClass::crystal_system` | `crystal_system() -> CrystalSystem` | `crystalSystem(): CrystalSystem` |  |
 | `crystal_classes::CrystalClass::lattice_systems` | `lattice_systems() -> list[LatticeSystem]` | `latticeSystems(): LatticeSystem[]` |  |
@@ -946,52 +1010,7 @@ the note of each row names the families, found by compiling every method for eve
 | `crystal_classes::Eigensymmetry::Class` | `Eigensymmetry.Class(crystal_class: CrystalClass)` | `{ kind: 'Class'; crystalClass: CrystalClass }` | A variant (rule D). |
 | `crystal_classes::Eigensymmetry::Cone` | `Eigensymmetry.Cone()` | `{ kind: 'Cone' }` | A variant (rule D). |
 | `crystal_classes::Eigensymmetry::Cylinder` | `Eigensymmetry.Cylinder()` | `{ kind: 'Cylinder' }` | A variant (rule D). |
-| `crystal_classes::HexagonalCell` | `class HexagonalCell(enum.Enum)` | `type HexagonalCell = 'Conventional' \| 'C1' \| 'C2' \| …` | Rule E. Traits: Eq, Hash, Default. |
 | `crystal_classes::HhlCondition` | `class HhlCondition(enum.Enum)` | `type HhlCondition = 'HSmaller' \| 'HLarger'` | Rule E. Traits: Display, FromStr, Eq, Hash. |
-| `crystal_classes::LatticeAxes` | `class LatticeAxes(enum.Enum)` | `type LatticeAxes = 'Hexagonal' \| 'Rhombohedral'` | Rule E. Traits: Eq, Hash. |
-| `crystal_classes::LatticeCell` | `class LatticeCell` | `type LatticeCell = { kind: … } \| …` | Data enum (rule D); its methods are, in TypeScript, functions of a namespace of the same name (rule E). Traits: Eq, Hash. |
-| `crystal_classes::LatticeCell::lattice` | `lattice() -> BravaisLattice` | `LatticeCell.lattice(x: LatticeCell): BravaisLattice` | TypeScript: a function of the namespace of the union (rule E). |
-| `crystal_classes::LatticeCell::basis` | `basis() -> FractionArray` | `LatticeCell.basis(x: LatticeCell): Rational[][]` | TypeScript: a function of the namespace of the union (rule E). |
-| `crystal_classes::LatticeCell::change_to` | `change_to(to: LatticeCell) -> CoordinateChange` | `LatticeCell.changeTo(x: LatticeCell, to: LatticeCell): CoordinateChange` | TypeScript: a function of the namespace of the union (rule E). |
-| `crystal_classes::LatticeCell::AP` | `LatticeCell.AP()` | `{ kind: 'AP' }` | A variant (rule D). |
-| `crystal_classes::LatticeCell::MP` | `LatticeCell.MP(monoclinic_cell: MonoclinicCell)` | `{ kind: 'MP'; monoclinicCell: MonoclinicCell }` | A variant (rule D). |
-| `crystal_classes::LatticeCell::MS` | `LatticeCell.MS(monoclinic_cell: MonoclinicCell)` | `{ kind: 'MS'; monoclinicCell: MonoclinicCell }` | A variant (rule D). |
-| `crystal_classes::LatticeCell::OP` | `LatticeCell.OP(orthorhombic_setting: OrthorhombicSetting)` | `{ kind: 'OP'; orthorhombicSetting: OrthorhombicSetting }` | A variant (rule D). |
-| `crystal_classes::LatticeCell::OS` | `LatticeCell.OS(orthorhombic_setting: OrthorhombicSetting)` | `{ kind: 'OS'; orthorhombicSetting: OrthorhombicSetting }` | A variant (rule D). |
-| `crystal_classes::LatticeCell::OI` | `LatticeCell.OI(centred_orthorhombic_cell: CentredOrthorhombicCell)` | `{ kind: 'OI'; centredOrthorhombicCell: CentredOrthorhombicCell }` | A variant (rule D). |
-| `crystal_classes::LatticeCell::OF` | `LatticeCell.OF(centred_orthorhombic_cell: CentredOrthorhombicCell)` | `{ kind: 'OF'; centredOrthorhombicCell: CentredOrthorhombicCell }` | A variant (rule D). |
-| `crystal_classes::LatticeCell::TP` | `LatticeCell.TP(primitive_tetragonal_cell: PrimitiveTetragonalCell)` | `{ kind: 'TP'; primitiveTetragonalCell: PrimitiveTetragonalCell }` | A variant (rule D). |
-| `crystal_classes::LatticeCell::TI` | `LatticeCell.TI(body_centred_tetragonal_cell: BodyCentredTetragonalCell)` | `{ kind: 'TI'; bodyCentredTetragonalCell: BodyCentredTetragonalCell }` | A variant (rule D). |
-| `crystal_classes::LatticeCell::HP` | `LatticeCell.HP(hexagonal_cell: HexagonalCell)` | `{ kind: 'HP'; hexagonalCell: HexagonalCell }` | A variant (rule D). |
-| `crystal_classes::LatticeCell::HR` | `LatticeCell.HR(rhombohedral_cell: RhombohedralCell)` | `{ kind: 'HR'; rhombohedralCell: RhombohedralCell }` | A variant (rule D). |
-| `crystal_classes::LatticeCell::CP` | `LatticeCell.CP()` | `{ kind: 'CP' }` | A variant (rule D). |
-| `crystal_classes::LatticeCell::CI` | `LatticeCell.CI(centred_cubic_cell: CentredCubicCell)` | `{ kind: 'CI'; centredCubicCell: CentredCubicCell }` | A variant (rule D). |
-| `crystal_classes::LatticeCell::CF` | `LatticeCell.CF(centred_cubic_cell: CentredCubicCell)` | `{ kind: 'CF'; centredCubicCell: CentredCubicCell }` | A variant (rule D). |
-| `crystal_classes::LatticeSystem` | `class LatticeSystem(enum.Enum)` | `type LatticeSystem = 'Triclinic' \| 'Monoclinic' \| 'Orthorhombic' \| 'Tetragonal' \| 'Hexagonal' \| 'Rhombohedral' \| 'Cubic'` | Rule E. Traits: Eq, Hash, Ord. |
-| `crystal_classes::LatticeSystem::ALL` | `list(LatticeSystem)` | `LatticeSystem.ALL: LatticeSystem[]` | **Native:** Python: the iteration of the enum, defined in the order of `ALL`. |
-| `crystal_classes::LatticeSystem::bravais_lattices` | `bravais_lattices() -> list[BravaisLattice]` | `LatticeSystem.bravaisLattices(x: LatticeSystem): BravaisLattice[]` | TypeScript: a function of the namespace of the union (rule E). |
-| `crystal_classes::LatticeSystem::holohedry` | `holohedry() -> CrystalClass` | `LatticeSystem.holohedry(x: LatticeSystem): CrystalClass` | TypeScript: a function of the namespace of the union (rule E). |
-| `crystal_classes::MonoclinicCell` | `class MonoclinicCell` | `interface MonoclinicCell` | Fields only. Traits: Eq, Hash, Default. |
-| `crystal_classes::MonoclinicCell::unique_axis` | `unique_axis: UniqueAxis` | `readonly uniqueAxis: UniqueAxis` |  |
-| `crystal_classes::MonoclinicCell::cell_choice` | `cell_choice: CellChoice` | `readonly cellChoice: CellChoice` |  |
-| `crystal_classes::OrthorhombicSetting` | `class OrthorhombicSetting(enum.Enum)` | `type OrthorhombicSetting = 'Abc' \| 'BaMinusC' \| 'Cab' \| 'MinusCba' \| 'Bca' \| 'AMinusCb'` | Rule E. Traits: Display, FromStr, Eq, Hash, Default. |
-| `crystal_classes::OrthorhombicSetting::ALL` | `list(OrthorhombicSetting)` | `OrthorhombicSetting.ALL: OrthorhombicSetting[]` | **Native:** Python: the iteration of the enum, defined in the order of `ALL`. |
-| `crystal_classes::OrthorhombicSetting::basis` | `basis() -> IntArray` | `OrthorhombicSetting.basis(x: OrthorhombicSetting): number[][]` | TypeScript: a function of the namespace of the union (rule E). |
-| `crystal_classes::OrthorhombicSetting::symbol` | `symbol() -> str` | `OrthorhombicSetting.symbol(x: OrthorhombicSetting): string` | TypeScript: a function of the namespace of the union (rule E). |
-| `crystal_classes::PrimitiveTetragonalCell` | `class PrimitiveTetragonalCell(enum.Enum)` | `type PrimitiveTetragonalCell = 'Conventional' \| 'C1' \| 'C2'` | Rule E. Traits: Eq, Hash, Default. |
-| `crystal_classes::RhombohedralCell` | `class RhombohedralCell` | `type RhombohedralCell = { kind: … } \| …` | Data enum (rule D). Traits: Eq, Hash, Default. |
-| `crystal_classes::RhombohedralCell::Rhombohedral` | `RhombohedralCell.Rhombohedral()` | `{ kind: 'Rhombohedral' }` | A variant (rule D). |
-| `crystal_classes::RhombohedralCell::Hexagonal` | `RhombohedralCell.Hexagonal(triple_hexagonal_cell: TripleHexagonalCell, rhombohedral_setting: RhombohedralSetting)` | `{ kind: 'Hexagonal'; tripleHexagonalCell: TripleHexagonalCell; rhombohedralSetting: RhombohedralSetting }` | A variant (rule D). |
-| `crystal_classes::RhombohedralCell::C1` | `RhombohedralCell.C1()` | `{ kind: 'C1' }` | A variant (rule D). |
-| `crystal_classes::RhombohedralCell::C2` | `RhombohedralCell.C2()` | `{ kind: 'C2' }` | A variant (rule D). |
-| `crystal_classes::RhombohedralCell::C3` | `RhombohedralCell.C3()` | `{ kind: 'C3' }` | A variant (rule D). |
-| `crystal_classes::RhombohedralCell::A1` | `RhombohedralCell.A1()` | `{ kind: 'A1' }` | A variant (rule D). |
-| `crystal_classes::RhombohedralCell::A2` | `RhombohedralCell.A2()` | `{ kind: 'A2' }` | A variant (rule D). |
-| `crystal_classes::RhombohedralCell::A3` | `RhombohedralCell.A3()` | `{ kind: 'A3' }` | A variant (rule D). |
-| `crystal_classes::RhombohedralSetting` | `class RhombohedralSetting(enum.Enum)` | `type RhombohedralSetting = 'Obverse' \| 'Reverse'` | Rule E. Traits: Display, FromStr, Eq, Hash, Default. |
-| `crystal_classes::TripleHexagonalCell` | `class TripleHexagonalCell(enum.Enum)` | `type TripleHexagonalCell = 'R1' \| 'R2' \| 'R3'` | Rule E. Traits: Eq, Hash, Default. |
-| `crystal_classes::UniqueAxis` | `class UniqueAxis(enum.Enum)` | `type UniqueAxis = 'A' \| 'B' \| 'C'` | Rule E. Traits: Display, FromStr, Eq, Hash, Default. |
-| `crystal_classes::UniqueAxis::letter` | `letter() -> str` | `UniqueAxis.letter(x: UniqueAxis): string` | TypeScript: a function of the namespace of the union (rule E). |
 
 ## Module `magnetic_point_groups`
 
@@ -1010,7 +1029,7 @@ the note of each row names the families, found by compiling every method for eve
 | `magnetic_point_groups::MagneticPointGroup::settings` | `settings() -> list[Setting[MagneticPointGroup]]` | `settings(): Setting<MagneticPointGroup>[]` |  |
 | `magnetic_point_groups::MagneticPointGroup::default_setting` | `default_setting() -> Setting[MagneticPointGroup]` | `defaultSetting(): Setting<MagneticPointGroup>` |  |
 | `magnetic_point_groups::MagneticPointGroup::setting` | `setting(index: int) -> Setting[MagneticPointGroup]` | `setting(index: number): Setting<MagneticPointGroup>` |  |
-| `magnetic_point_groups::MagneticPointGroup::setting_with` | `setting_with(*, symbol: str \| None = None, axes: LatticeAxes \| None = None, unique_axis: UniqueAxis \| None = None) -> Setting[MagneticPointGroup]` | `settingWith(query?: { symbol?: string; axes?: LatticeAxes; uniqueAxis?: UniqueAxis }): Setting<MagneticPointGroup>` | The query as keywords (options), the criteria of the family only (rule K). |
+| `magnetic_point_groups::MagneticPointGroup::setting_with` | `setting_with(*, symbol: str \| None = None, axes: AxialSystem \| None = None, unique_axis: UniqueAxis \| None = None) -> Setting[MagneticPointGroup]` | `settingWith(query?: { symbol?: string; axes?: AxialSystem; uniqueAxis?: UniqueAxis }): Setting<MagneticPointGroup>` | The query as keywords (options), the criteria of the family only (rule K). |
 | `magnetic_point_groups::MagneticPointGroup::order` | `order() -> int` | `order(): number` |  |
 | `magnetic_point_groups::MagneticPointGroup::crystal_system` | `crystal_system() -> CrystalSystem` | `crystalSystem(): CrystalSystem` |  |
 | `magnetic_point_groups::MagneticPointGroup::lattice_systems` | `lattice_systems() -> list[LatticeSystem]` | `latticeSystems(): LatticeSystem[]` |  |
@@ -1029,26 +1048,15 @@ the note of each row names the families, found by compiling every method for eve
 | Rust | Python | TypeScript | Note |
 | --- | --- | --- | --- |
 | `plane_point_groups` | `module symcrys.plane_point_groups` | `symcrys` | The family module; TypeScript exports it flat from `symcrys` (decision 1). |
-| `plane_point_groups::PlaneBravaisLattice` | `class PlaneBravaisLattice(enum.Enum)` | `type PlaneBravaisLattice = 'Mp' \| 'Op' \| 'Oc' \| 'Tp' \| 'Hp'` | Rule E. Traits: Display, FromStr, Eq, Hash. |
-| `plane_point_groups::PlaneBravaisLattice::ALL` | `list(PlaneBravaisLattice)` | `PlaneBravaisLattice.ALL: PlaneBravaisLattice[]` | **Native:** Python: the iteration of the enum, defined in the order of `ALL`. |
-| `plane_point_groups::PlaneBravaisLattice::symbol` | `symbol() -> str` | `PlaneBravaisLattice.symbol(x: PlaneBravaisLattice): string` | TypeScript: a function of the namespace of the union (rule E). |
-| `plane_point_groups::PlaneBravaisLattice::is_centred` | `is_centred() -> bool` | `PlaneBravaisLattice.isCentred(x: PlaneBravaisLattice): boolean` | TypeScript: a function of the namespace of the union (rule E). |
-| `plane_point_groups::PlaneCellParameters` | `class PlaneCellParameters` | `class PlaneCellParameters` | Fields and a method. Made of the object of its fields, as the crate's struct (decision 21): TypeScript `new PlaneCellParameters({ a, b, gamma })`. Traits: PartialEq. |
-| `plane_point_groups::PlaneCellParameters::a` | `a: float` | `readonly a: number` |  |
-| `plane_point_groups::PlaneCellParameters::b` | `b: float` | `readonly b: number` |  |
-| `plane_point_groups::PlaneCellParameters::gamma` | `gamma: float` | `readonly gamma: number` |  |
-| `plane_point_groups::PlaneCellParameters::lattice` | `lattice() -> Lattice` | `lattice(): Lattice` |  |
+| `plane_point_groups::PlaneCrystalFamily` | `class PlaneCrystalFamily(enum.Enum)` | `type PlaneCrystalFamily = 'Oblique' \| 'Rectangular' \| 'Square' \| 'Hexagonal'` | Rule E. Traits: Eq, Hash, Ord. |
 | `plane_point_groups::PlaneCrystalFormType` | `class PlaneCrystalFormType(enum.Enum)` | `type PlaneCrystalFormType = 'SingleEdge' \| 'PairOfParallelEdges' \| 'PairOfEdges' \| …` | Rule E. Traits: Display, FromStr, Eq, Hash, Ord. |
 | `plane_point_groups::PlaneCrystalFormType::ALL` | `list(PlaneCrystalFormType)` | `PlaneCrystalFormType.ALL: PlaneCrystalFormType[]` | **Native:** Python: the iteration of the enum, defined in the order of `ALL`. |
 | `plane_point_groups::PlaneCrystalFormType::names` | `names() -> list[str]` | `PlaneCrystalFormType.names(x: PlaneCrystalFormType): string[]` | TypeScript: a function of the namespace of the union (rule E). |
 | `plane_point_groups::PlaneCrystalFormType::edges` | `edges() -> int` | `PlaneCrystalFormType.edges(x: PlaneCrystalFormType): number` | TypeScript: a function of the namespace of the union (rule E). |
 | `plane_point_groups::PlaneCrystalFormType::eigensymmetry` | `eigensymmetry() -> PlanePointGroup` | `PlaneCrystalFormType.eigensymmetry(x: PlaneCrystalFormType): PlanePointGroup` | TypeScript: a function of the namespace of the union (rule E). |
 | `plane_point_groups::PlaneCrystalSystem` | `class PlaneCrystalSystem(enum.Enum)` | `type PlaneCrystalSystem = 'Oblique' \| 'Rectangular' \| 'Square' \| 'Hexagonal'` | Rule E. Traits: Eq, Hash, Ord. |
+| `plane_point_groups::PlaneCrystalSystem::family` | `family() -> PlaneCrystalFamily` | `PlaneCrystalSystem.family(x: PlaneCrystalSystem): PlaneCrystalFamily` | TypeScript: a function of the namespace of the union (rule E). |
 | `plane_point_groups::PlaneCrystalSystem::lattice_systems` | `lattice_systems() -> list[PlaneLatticeSystem]` | `PlaneCrystalSystem.latticeSystems(x: PlaneCrystalSystem): PlaneLatticeSystem[]` | TypeScript: a function of the namespace of the union (rule E). |
-| `plane_point_groups::PlaneLatticeSystem` | `class PlaneLatticeSystem(enum.Enum)` | `type PlaneLatticeSystem = 'Oblique' \| 'Rectangular' \| 'Square' \| 'Hexagonal'` | Rule E. Traits: Eq, Hash, Ord. |
-| `plane_point_groups::PlaneLatticeSystem::ALL` | `list(PlaneLatticeSystem)` | `PlaneLatticeSystem.ALL: PlaneLatticeSystem[]` | **Native:** Python: the iteration of the enum, defined in the order of `ALL`. |
-| `plane_point_groups::PlaneLatticeSystem::bravais_lattices` | `bravais_lattices() -> list[PlaneBravaisLattice]` | `PlaneLatticeSystem.bravaisLattices(x: PlaneLatticeSystem): PlaneBravaisLattice[]` | TypeScript: a function of the namespace of the union (rule E). |
-| `plane_point_groups::PlaneLatticeSystem::holohedry` | `holohedry() -> PlanePointGroup` | `PlaneLatticeSystem.holohedry(x: PlaneLatticeSystem): PlanePointGroup` | TypeScript: a function of the namespace of the union (rule E). |
 | `plane_point_groups::PlanePointGroup` | `class PlanePointGroup(enum.Enum)` | `class PlanePointGroup` | A key (rule K): 10 members named as the variants, made from the symbol; TypeScript `PlanePointGroup.of(symbol: string)`, `toString(): PlanePointGroupSymbol`. Traits: Display, FromStr, Eq, Hash, Ord. |
 | `plane_point_groups::PlanePointGroup::settings` | `settings() -> list[Setting[PlanePointGroup]]` | `settings(): Setting<PlanePointGroup>[]` |  |
 | `plane_point_groups::PlanePointGroup::default_setting` | `default_setting() -> Setting[PlanePointGroup]` | `defaultSetting(): Setting<PlanePointGroup>` |  |
@@ -1167,9 +1175,9 @@ may have. `—`: none in that binding.
 What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above follow them.
 
 1. **Modules.** Python mirrors the public modules of the crate: the generic items at `symcrys`,
-   the families at `symcrys.crystal_classes`, …, and `symcrys.tolerances`. TypeScript exports
-   every item flat from `'symcrys'`, the names being unique across the modules of the crate;
-   `tolerances` is a namespace.
+   the families at `symcrys.crystal_classes`, …, the lattices at `symcrys.lattices`, and
+   `symcrys.tolerances`. TypeScript exports every item flat from `'symcrys'`, the names being unique
+   across the modules of the crate; `tolerances` is a namespace.
 2. **The dimension `N`.** One class per type of the crate, `N` the length of its data. Where the
    input does not give it (`SymOp.identity`, `CoordinateChange.identity`, the text `(12)` of
    `Hkl`, which is (1, 2) in the plane and h = 12 on the line), an explicit argument `dimension`.
@@ -1435,11 +1443,11 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
     (rule S), the layer tells the kinds apart by the `Rational`s, `Uvw` or `Hkl` it is given, a mix
     of `Rational`s and numbers a `TypeError`, writes the value as its kind asks and passes the kind
     with it. A value of the package holds the data the crate gave it and passes them back with each
-    question, which the crate reads again (`Lattice`, `CoordinateChange`); a value the crate makes
-    only from a text holds that text (`SymbolicIndices`). A value held in the module (rule Q) is an
-    object of a class of the native module, which the class of the layer holds in a private field:
-    its `free()` and `[Symbol.dispose]` are no members of the layer, and the finalization registry
-    that wasm-bindgen generates for the class releases the crate's value once the garbage
+    question, which the crate reads again (`LatticeBasis`, `CoordinateChange`); a value the crate
+    makes only from a text holds that text (`SymbolicIndices`). A value held in the module (rule Q)
+    is an object of a class of the native module, which the class of the layer holds in a private
+    field: its `free()` and `[Symbol.dispose]` are no members of the layer, and the finalization
+    registry that wasm-bindgen generates for the class releases the crate's value once the garbage
     collector has taken the object; the map of an `AffineGroup` shares its group in the module.
 21. **Values of fields and values of text** (TypeScript). A struct of the crate whose fields are
     public (`CellParameters`, `PlaneCellParameters`, `CellAngles`, `Coordinates`) is made by its
@@ -1451,7 +1459,7 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
     parts (`SymbolicIndices`), has no public constructor; its JSON form is the text that the crate
     writes and what reading it needs besides (`{ text, dimension }`), read back by the crate.
 22. **Results the crate makes only itself** (TypeScript). A result of the crate without a
-    constructor of its parts (`SymmetryPosition`, `DirectionElements`, `SiteSymmetry`,
+    constructor of its parts (`SymbolPosition`, `DirectionElements`, `SiteSymmetry`,
     `OrbitEntry`, `Identified`, `AffineIdentified`, `CartesianIdentified`, `CrystalForm`,
     `WyckoffPosition`, `MagneticWyckoffPosition`, `WyckoffDistance`, `AsymmetricUnit`,
     `FamilyGroupMap`, `TensorForm`), and a struct of public fields of which the package makes no value of a

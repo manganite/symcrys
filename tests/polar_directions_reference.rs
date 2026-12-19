@@ -11,7 +11,8 @@ mod common;
 use std::collections::BTreeSet;
 
 use common::markdown::Document;
-use symcrys::crystal_classes::{CrystalClass, LatticeAxes, UniqueAxis};
+use symcrys::crystal_classes::CrystalClass;
+use symcrys::lattices::{AxialSystem, UniqueAxis};
 use symcrys::{CatalogueKey, OperationKind, Setting, SettingQuery, Uvw};
 
 /// The setting of a row: its class with the system and axes the row names.
@@ -19,7 +20,7 @@ fn setting(system: &str, class: &str) -> Setting<CrystalClass> {
     let query = match system {
         "Monoclinic, unique b" => Some(SettingQuery::new().unique_axis(UniqueAxis::B)),
         "Monoclinic, unique c" => Some(SettingQuery::new().unique_axis(UniqueAxis::C)),
-        "Trigonal (rhombohedral axes)" => Some(SettingQuery::new().axes(LatticeAxes::Rhombohedral)),
+        "Trigonal (rhombohedral axes)" => Some(SettingQuery::new().axes(AxialSystem::Rhombohedral)),
         _ => None,
     };
     let s = match query {
@@ -32,7 +33,7 @@ fn setting(system: &str, class: &str) -> Setting<CrystalClass> {
             .unwrap_or_else(|e| panic!("{system} {class}: {e}")),
     };
     if system.starts_with("Trigonal (hexagonal axes)") || system == "Hexagonal" {
-        assert_eq!(s.axes(), Some(LatticeAxes::Hexagonal), "{system} {class}");
+        assert_eq!(s.axes(), Some(AxialSystem::Hexagonal), "{system} {class}");
     }
     s
 }

@@ -63,7 +63,7 @@ fn close(a: &[f64], b: &[f64]) {
 }
 
 #[test]
-fn a_tensor_has_three_to_the_rank_finite_components_with_its_index_symmetry() {
+fn a_tensor_has_three_to_the_rank_finite_components_with_its_intrinsic_symmetry() {
     let s = spec(
         TensorRank::Two,
         TensorKind::Polar,
@@ -96,7 +96,7 @@ fn a_tensor_has_three_to_the_rank_finite_components_with_its_index_symmetry() {
         if let Err(e) = result {
             assert!(matches!(
                 e,
-                Error::NotIndexSymmetric {
+                Error::NotIntrinsicallySymmetric {
                     component: 1,
                     partner: 3,
                     ..
@@ -105,11 +105,11 @@ fn a_tensor_has_three_to_the_rank_finite_components_with_its_index_symmetry() {
         }
     }
     // A deviation of exactly the tolerance is refused; a tolerance other than the default holds.
-    let loose = Tolerance::<IndexSymmetry>::new(0.25).unwrap();
+    let loose = Tolerance::<Components>::new(0.25).unwrap();
     let u = vec![1.0, 0.5, 0.0, 0.25, 0.0, 0.0, 0.0, 0.0, 0.0];
     assert!(matches!(
         Tensor::<3>::new_with(s, u.clone(), loose),
-        Err(Error::NotIndexSymmetric { deviation, .. }) if deviation == 0.25
+        Err(Error::NotIntrinsicallySymmetric { deviation, .. }) if deviation == 0.25
     ));
     assert!(Tensor::<3>::new_with(s, u, Tolerance::new(0.26).unwrap()).is_ok());
     // Antisymmetry: t_12 = −t_21, the diagonal zero.
@@ -138,9 +138,9 @@ fn a_tensor_has_three_to_the_rank_finite_components_with_its_index_symmetry() {
     let big = f64::MAX;
     assert!(matches!(
         Tensor::<3>::new_with(s, vec![0.0, big, 0.0, -big, 0.0, 0.0, 0.0, 0.0, 0.0], tolerance),
-        Err(Error::NotIndexSymmetric { deviation, .. }) if deviation == 2.0
+        Err(Error::NotIntrinsicallySymmetric { deviation, .. }) if deviation == 2.0
     ));
-    // The zero tensor has every index symmetry.
+    // The zero tensor has every intrinsic symmetry.
     assert!(Tensor::<3>::new_with(a, vec![0.0; 9], tolerance).is_ok());
 }
 
@@ -332,7 +332,7 @@ fn deviations_along_several_swaps_of_the_indices_do_not_add_up_past_the_toleranc
         TensorKind::Polar,
         IntrinsicSymmetry::TotallySymmetric,
     );
-    let tolerance = Tolerance::<IndexSymmetry>::new(1e-5).unwrap();
+    let tolerance = Tolerance::<Components>::new(1e-5).unwrap();
     let a = 0.9e-5;
     let mut t = vec![0.0; 27];
     t[0] = 1.0;
@@ -347,7 +347,7 @@ fn deviations_along_several_swaps_of_the_indices_do_not_add_up_past_the_toleranc
         t[index_flat::<3>(&index)] = value;
     }
     let refused = Tensor::<3>::new_with(symmetric, t, tolerance);
-    let Err(Error::NotIndexSymmetric {
+    let Err(Error::NotIntrinsicallySymmetric {
         component,
         partner,
         deviation,
@@ -422,7 +422,7 @@ fn tensors_of_one_dimension_are_checked_and_rotated() {
     assert!(Tensor::<1>::new_with(antisymmetric, vec![0.0], t).is_ok());
     assert!(matches!(
         Tensor::<1>::new_with(antisymmetric, vec![1.0], t),
-        Err(Error::NotIndexSymmetric { .. })
+        Err(Error::NotIntrinsicallySymmetric { .. })
     ));
     assert!(matches!(
         Tensor::<1>::new_with(general, vec![1.0, 2.0], t),

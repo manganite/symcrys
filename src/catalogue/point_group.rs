@@ -9,9 +9,9 @@ use std::fmt::Debug;
 use super::{CatalogueKey, Setting, sealed};
 use crate::analysis::classification::classify;
 use crate::analysis::descriptions::Sense;
+use crate::basis::{CellRestrictions, CoordinateChange, restrictions_of};
 use crate::group::magnetic::{self, Member};
 use crate::group::{Group, PointLaw};
-use crate::lattice::{CellRestrictions, CoordinateChange, restrictions_of};
 use crate::math::{Matrix, Rational};
 use crate::op::{Magnetic, NonMagnetic, PointOp, TimeReversal};
 
@@ -39,15 +39,15 @@ impl<K: PointGroupKey> Setting<K> {
     /// the holohedry of the setting.
     ///
     /// ```
-    /// use symcrys::crystal_classes::{CrystalClass, LatticeAxes};
+    /// use symcrys::crystal_classes::CrystalClass;
+    /// use symcrys::lattices::{AxialSystem, CellAngle, CellParameter};
     /// use symcrys::plane_point_groups::PlanePointGroup;
-    /// use symcrys::{CellAngle, CellParameter};
     /// use CellParameter::{A, Alpha, B, C, Gamma};
     ///
     /// let rhombohedral = CrystalClass::Bar3M
     ///     .settings()
     ///     .iter()
-    ///     .find(|s| s.axes() == Some(LatticeAxes::Rhombohedral))
+    ///     .find(|s| s.axes() == Some(AxialSystem::Rhombohedral))
     ///     .unwrap()
     ///     .cell_restrictions();
     /// assert_eq!(rhombohedral.parameters, [A, Alpha]);
@@ -375,8 +375,8 @@ where
 pub(crate) trait Holohedries: PointGroupKey {
     /// The type that names the lattice systems of the family, four in the plane and seven in
     /// space (ITA 2016 § 1.3.4.4.2, p. 39): in three dimensions
-    /// [`LatticeSystem`](crate::crystal_classes::LatticeSystem); in the plane
-    /// [`PlaneLatticeSystem`](crate::plane_point_groups::PlaneLatticeSystem); on the line `()`,
+    /// [`LatticeSystem`](crate::lattices::LatticeSystem); in the plane
+    /// [`PlaneLatticeSystem`](crate::lattices::PlaneLatticeSystem); on the line `()`,
     /// as one dimension has one crystal family, one crystal system and one Bravais lattice, which
     /// need no name (ITA 2016 § 2.1.3.16, p. 172), and so one lattice system.
     type System: Copy + PartialEq + Debug + 'static;
@@ -390,10 +390,11 @@ pub(crate) trait Holohedries: PointGroupKey {
 /// of the lattice, the geometric crystal class of its Bravais group (ITA 2016 § 1.3.4.3, p. 37;
 /// § 3.1.1.4, p. 698), which holds every point group that acts on the lattice. For one lattice
 /// system it is the holohedry of the system, one for each system (ITA 2016 § 1.3.4.4.2 and Table
-/// 1.3.4.1, p. 39); for the lattice systems of a group it is the holohedry of its crystal family,
-/// the highest of the family: `6/mmm` for a trigonal class, which acts on hexagonal and on
-/// rhombohedral lattices, the holohedry on whose symmetry elements the limiting forms lie ("for
-/// the trigonal point groups, the hexagonal holohedry", ITA 2016 § 3.2.1.2.2, p. 723).
+/// 1.3.4.1, p. 39); for the lattice systems of a group it is the holohedry of the group, that of
+/// its lattice system, and for a trigonal class, which acts on hexagonal and on rhombohedral
+/// lattices, the hexagonal holohedry `6/mmm`, the holohedry on whose symmetry elements the
+/// limiting forms lie ("for the trigonal point groups, the hexagonal holohedry", ITA 2016
+/// § 3.2.1.2.2, p. 723).
 ///
 /// # Panics
 ///

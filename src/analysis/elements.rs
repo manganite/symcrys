@@ -4,7 +4,7 @@
 //! reverses the other.
 
 use super::classification::{PointClass, classify};
-use crate::lattice::indices::reduce_indices;
+use crate::basis::indices::reduce_indices;
 use crate::op::{PointOp, TimeReversal};
 
 pub(crate) mod fixed;

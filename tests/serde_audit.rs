@@ -8,21 +8,21 @@ use std::fmt::Debug;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
-use symcrys::crystal_classes::{BravaisLattice, CellParameters, CrystalClass, CrystalFormType};
+use symcrys::crystal_classes::{CrystalClass, CrystalFormType};
 use symcrys::frieze_groups::FriezeGroup;
+use symcrys::lattices::{
+    BravaisLattice, CellParameters, LatticeBasis, PlaneBravaisLattice, PlaneCellParameters,
+};
 use symcrys::line_groups::LineGroup;
 use symcrys::line_point_groups::{LineCrystalFormType, LinePointGroup};
 use symcrys::magnetic_point_groups::{BlackWhitePointGroup, MagneticPointGroup};
 use symcrys::plane_groups::PlaneGroup;
-use symcrys::plane_point_groups::{
-    PlaneBravaisLattice, PlaneCellParameters, PlaneCrystalFormType, PlaneCrystalSystem,
-    PlanePointGroup,
-};
+use symcrys::plane_point_groups::{PlaneCrystalFormType, PlaneCrystalSystem, PlanePointGroup};
 use symcrys::{
     AffineGroup, AffineOp, CartesianGroup, CartesianOp, CatalogueKey, CoordinateChange, Hkil, Hkl,
-    IndexForm, IntrinsicSymmetry, Lattice, Magnetic, MagneticTensorProperty, MagneticTensorSpec,
-    Matrix, OrthogonalMatrix, PointOp, Rational, SymbolicIndices, Tensor, TensorKind,
-    TensorProperty, TensorRank, TensorSpec, Tolerance, Uvtw, Uvw, Vector, WyckoffDistanceOptions,
+    IndexForm, IntrinsicSymmetry, Magnetic, MagneticTensorProperty, MagneticTensorSpec, Matrix,
+    OrthogonalMatrix, PointOp, Rational, SymbolicIndices, Tensor, TensorKind, TensorProperty,
+    TensorRank, TensorSpec, Tolerance, Uvtw, Uvw, Vector, WyckoffDistanceOptions,
 };
 
 /// The value written and read back, equal to itself; its JSON.
@@ -418,13 +418,13 @@ fn cells_and_changes_of_coordinates_are_read_back_or_refused() {
         gamma: 90.0,
     };
     round_trip(&cell);
-    round_trip(&cell.lattice().expect("a cell"));
+    round_trip(&cell.lattice_basis().expect("a cell"));
     round_trip(&PlaneCellParameters {
         a: 1.0,
         b: 2.0,
         gamma: 120.0,
     });
-    refused::<Lattice<3>>(
+    refused::<LatticeBasis<3>>(
         "no inverse of the kind needed",
         json!([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 0.0]]),
     );
@@ -508,9 +508,10 @@ fn tensors_are_read_back_or_refused() {
     }
 }
 
-/// The oriented site-symmetry symbol is written under its key.
-fn written_symbol(json: &serde_json::Value, symbol: &str) {
-    assert_eq!(json["site_symmetry_symbol"], json!(symbol));
+/// The oriented site-symmetry symbol of a position, or the oriented face-symmetry symbol of a
+/// crystal form, is written under its key.
+fn written_symbol(json: &serde_json::Value, key: &str, symbol: &str) {
+    assert_eq!(json[key], json!(symbol));
 }
 
 #[test]
@@ -520,17 +521,21 @@ fn the_results_of_the_catalogue_are_written() {
             for position in setting.wyckoff_positions() {
                 let json = serde_json::to_value(position).expect("written");
                 assert_eq!(json["letter"], json!(position.letter().to_string()));
-                written_symbol(&json, position.site_symmetry_symbol());
+                written_symbol(
+                    &json,
+                    "site_symmetry_symbol",
+                    position.site_symmetry_symbol(),
+                );
                 for coordinates in position.coordinates() {
                     round_trip(coordinates);
                 }
             }
             for form in setting.crystal_forms() {
                 let json = serde_json::to_value(form).expect("written");
-                written_symbol(&json, form.site_symmetry_symbol());
+                written_symbol(&json, "face_symmetry_symbol", form.face_symmetry_symbol());
                 round_trip(form.miller_indices());
             }
-            serde_json::to_value(setting.symmetry_directions()).expect("written");
+            serde_json::to_value(setting.symbol_positions()).expect("written");
         }
     }
     for &group in MagneticPointGroup::ALL {
@@ -601,13 +606,13 @@ fn the_results_of_the_catalogue_are_written() {
     }
     round_trip(&WyckoffDistanceOptions::<2>::default());
     round_trip(
-        &WyckoffDistanceOptions::default().basis(
+        &WyckoffDistanceOptions::default().lattice_basis(
             PlaneCellParameters {
                 a: 1.0,
                 b: 2.0,
                 gamma: 90.0,
             }
-            .lattice()
+            .lattice_basis()
             .expect("a cell"),
         ),
     );
@@ -659,7 +664,11 @@ fn the_wyckoff_positions_of_the_magnetic_point_groups_are_written_with_their_own
                         "site_symmetry_symbol"
                     ]
                 );
-                written_symbol(&json, position.site_symmetry_symbol());
+                written_symbol(
+                    &json,
+                    "site_symmetry_symbol",
+                    position.site_symmetry_symbol(),
+                );
                 assert_eq!(
                     json["site_symmetry_operations"],
                     json!(position.site_symmetry_operations())
@@ -710,7 +719,7 @@ fn the_results_of_the_groups_of_one_dimension_are_written() {
     for &group in LinePointGroup::ALL {
         for setting in group.settings() {
             serde_json::to_value(setting.wyckoff_positions()).expect("written");
-            serde_json::to_value(setting.symmetry_directions()).expect("written");
+            serde_json::to_value(setting.symbol_positions()).expect("written");
             for form in setting.crystal_forms() {
                 let json = serde_json::to_value(form).expect("written");
                 assert_eq!(json["form_type"], json!(form.form_type().to_string()));
@@ -753,7 +762,7 @@ fn a_tensor_is_read_by_its_form_and_every_tensor_the_crate_holds_is_read_back() 
     .expect("within 0.995");
     round_trip(&tensor);
     round_trip(&tensor.rotated(&turn).expect("rotated"));
-    // Components without the index symmetry are read as they are: it is checked by `new`.
+    // Components without the intrinsic symmetry are read as they are: it is checked by `new`.
     let spec_json = serde_json::to_value(spec).expect("written");
     let read: Tensor<3> = serde_json::from_value(
         json!({"spec": spec_json, "components": [1.0, -1.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0]}),
@@ -822,7 +831,7 @@ fn a_number_that_is_not_finite_is_refused_in_any_format() {
         ]
     };
     assert!(
-        Lattice::<3>::deserialize(
+        LatticeBasis::<3>::deserialize(
             rows().into_deserializer() as serde::de::value::SeqDeserializer<_, Error>
         )
         .is_err()
@@ -859,7 +868,7 @@ fn a_value_whose_text_form_reads_back_as_another_is_not_written() {
 fn enums_are_written_in_kebab_case_and_lattice_cells_by_their_symbol() {
     use symcrys::Voigt;
     use symcrys::crystal_classes::CrystalSystem;
-    use symcrys::crystal_classes::LatticeCell;
+    use symcrys::lattices::LatticeCell;
     assert_eq!(round_trip(&CrystalSystem::Triclinic), json!("triclinic"));
     assert_eq!(round_trip(&LatticeCell::AP), json!("aP"));
     let json = round_trip(&BravaisLattice::HR.conventional_cell());
@@ -890,11 +899,12 @@ fn options_read_from_what_is_given_and_default_the_rest() {
 #[test]
 fn every_derived_enum_writes_its_variants_in_kebab_case() {
     use symcrys::SymmetryElementKind;
-    use symcrys::crystal_classes::{
-        BodyCentredTetragonalCell, CentredCubicCell, CentredOrthorhombicCell, HexagonalCell,
-        PrimitiveTetragonalCell, RhombohedralCell, TripleHexagonalCell,
+    use symcrys::crystal_classes::{CrystalFamily, CrystalSystem};
+    use symcrys::lattices::{
+        AxialSystem, BodyCentredTetragonalCell, CentredCubicCell, CentredOrthorhombicCell,
+        HexagonalCell, LatticeSystem, PrimitiveTetragonalCell, RhombohedralCell,
+        TripleHexagonalCell,
     };
-    use symcrys::crystal_classes::{CrystalFamily, CrystalSystem, LatticeAxes, LatticeSystem};
     use symcrys::{AffineOperationKind, OperationKind, Sense, VoigtFactor};
     assert_eq!(
         round_trip(&CrystalSystem::Orthorhombic),
@@ -905,13 +915,13 @@ fn every_derived_enum_writes_its_variants_in_kebab_case() {
         round_trip(&LatticeSystem::Rhombohedral),
         json!("rhombohedral")
     );
-    assert_eq!(round_trip(&LatticeAxes::Hexagonal), json!("hexagonal"));
+    assert_eq!(round_trip(&AxialSystem::Hexagonal), json!("hexagonal"));
     assert_eq!(
         round_trip(&PlaneCrystalSystem::Rectangular),
         json!("rectangular")
     );
     assert_eq!(
-        round_trip(&symcrys::plane_point_groups::PlaneLatticeSystem::Square),
+        round_trip(&symcrys::lattices::PlaneLatticeSystem::Square),
         json!("square")
     );
     assert_eq!(
@@ -959,9 +969,8 @@ fn a_field_a_struct_does_not_have_is_refused() {
 fn the_elements_along_a_direction_are_written_with_the_axis_only_in_space() {
     let along = |json: Value| json[0]["directions"][0].clone();
     // 3̄m1 along [001]: the rotation 3 and the rotoinversion 3̄; along [1-10] nothing.
-    let positions =
-        serde_json::to_value(CrystalClass::Bar3M.default_setting().symmetry_directions())
-            .expect("written");
+    let positions = serde_json::to_value(CrystalClass::Bar3M.default_setting().symbol_positions())
+        .expect("written");
     assert_eq!(
         along(positions.clone()),
         json!({ "direction": "[001]", "rotation": 3, "rotoinversion": 3, "has_mirror": false })
@@ -971,17 +980,13 @@ fn the_elements_along_a_direction_are_written_with_the_axis_only_in_space() {
         json!({ "direction": "[1-10]", "has_mirror": false })
     );
     // In the plane and on the line a direction has its mirror only.
-    let plane = serde_json::to_value(
-        PlanePointGroup::_4Mm
-            .default_setting()
-            .symmetry_directions(),
-    )
-    .expect("written");
+    let plane = serde_json::to_value(PlanePointGroup::_4Mm.default_setting().symbol_positions())
+        .expect("written");
     assert_eq!(
         along(plane),
         json!({ "direction": "[10]", "has_mirror": true })
     );
-    let line = serde_json::to_value(LinePointGroup::M.default_setting().symmetry_directions())
+    let line = serde_json::to_value(LinePointGroup::M.default_setting().symbol_positions())
         .expect("written");
     assert_eq!(
         along(line),

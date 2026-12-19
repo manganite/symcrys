@@ -210,8 +210,8 @@ fn distances<const N: usize, P: Encode, D: Encode>(
     Flat::of(&list.iter().map(Entry).collect::<Vec<_>>(), operation)
 }
 
-/// The options of the distances of a point in floating point: the basis, a `Lattice` of the
-/// package whose rows the layer passes, and the tolerance of the metric.
+/// The options of the distances of a point in floating point: the lattice basis, a `LatticeBasis`
+/// of the package whose rows the layer passes, and the tolerance of the metric.
 fn distance_options<const N: usize>(
     basis: Option<Vec<Vec<f64>>>,
     tolerance: Option<f64>,
@@ -219,7 +219,8 @@ fn distance_options<const N: usize>(
 ) -> Result<WyckoffDistanceOptions<N>, Refusal> {
     let mut options = WyckoffDistanceOptions::default();
     if let Some(rows) = basis {
-        options = options.basis(crate::lattice::lattice::<N>(rows, "the basis", operation)?);
+        options =
+            options.lattice_basis(crate::lattice::lattice::<N>(rows, "the basis", operation)?);
     }
     if let Some(t) = tolerance {
         options =
@@ -228,9 +229,9 @@ fn distance_options<const N: usize>(
     Ok(options)
 }
 
-/// `wyckoffDistances(point, { basis, tolerance })` of `Setting`: the distance of a point to every
-/// Wyckoff position, exact for an exact point, in floating point (with a basis, Euclidean in its
-/// metric) for one in floating point.
+/// `wyckoffDistances(point, { latticeBasis, tolerance })` of `Setting`: the distance of a point to
+/// every Wyckoff position, exact for an exact point, in floating point (with a lattice basis,
+/// Euclidean in its metric) for one in floating point.
 ///
 /// # Errors
 ///
@@ -249,7 +250,7 @@ pub fn setting_wyckoff_distances(
 ) -> Result<Vec<f64>, JsValue> {
     by_setting!(family, "wyckoffDistances", plain, |K, N, OPERATION| {
         let setting = setting_of!(K, key, index, OPERATION);
-        // The basis of the options, an option of the rows of the basis of a `Lattice`.
+        // The lattice basis of the options, an option of the rows of the basis of a `LatticeBasis`.
         let basis = Input::read(options_basis, OPERATION, |r| {
             r.option(|r| r.list(|r| Ok(r.numbers())))
         })?;
@@ -257,8 +258,8 @@ pub fn setting_wyckoff_distances(
             (Fixed::Exact(v), _) => {
                 if basis.is_some() {
                     return Err(Refusal::Type(format!(
-                        "{OPERATION}: an exact point is measured per coordinate: pass a basis \
-                         with a point in floating point only"
+                        "{OPERATION}: an exact point is measured per coordinate: pass a lattice \
+                         basis with a point in floating point only"
                     ))
                     .into());
                 }

@@ -32,7 +32,7 @@ import {
   SymOp,
   Uvw,
 } from 'symcrys';
-import { CLASS_FACES, LINE_GROUPS, PLANE_GROUPS, groups, kindOf, siteGroup } from './print.js';
+import { CLASS_FACES, LINE_GROUPS, PLANE_GROUPS, groups, kindOf, siteSymmetryGroup } from './print.js';
 
 /** Asserts that `f` throws a `SymcrysError` of the kind, with the data given. */
 function throwsKind(f, kind, data) {
@@ -135,7 +135,7 @@ test('the operations of m-3m written to six decimals are m-3m, with the face for
     assert.ok(site.group.every((op) => op instanceof CartesianOp));
     assert.ok(site.translations.every((t) => t.every((x) => x === 0)));
     assert.equal(site.isGeneral, form.site === '1', label);
-    assert.equal(site.pointGroup().key(), CrystalClass.of(siteGroup(form.site)), label);
+    assert.equal(site.pointGroup().key(), CrystalClass.of(siteSymmetryGroup(form.site)), label);
     // The site is the unit vector of the direction.
     const norm = Math.hypot(...form.face);
     assert.ok(distance([site.site], [form.face.map((x) => x / norm)]) < 1e-15, label);
@@ -152,7 +152,7 @@ test('the Cartesian group of 4mm gives the face forms of print', () => {
   for (const form of faces('4mm')) {
     const site = group.siteSymmetry(form.face);
     assert.equal(site.multiplicity, form.multiplicity, form.letter);
-    assert.equal(site.pointGroup().key(), CrystalClass.of(siteGroup(form.site)), form.letter);
+    assert.equal(site.pointGroup().key(), CrystalClass.of(siteSymmetryGroup(form.site)), form.letter);
     assert.equal(group.orbit(form.face).length, form.multiplicity, form.letter);
   }
   assert.deepEqual([group.isCentrosymmetric(), group.isPolar(), group.isEnantiomorphic()], [false, true, false]);
@@ -483,7 +483,7 @@ test('a caller group of the operations of a plane or line group is that group, i
         const site = group.siteSymmetry(point(first));
         const label = `${g.symbol} ${position.letter}`;
         assert.equal(site.multiplicity, position.multiplicity, label);
-        assert.equal(site.pointGroup().key(), pointType.of(siteGroup(position.site)), label);
+        assert.equal(site.pointGroup().key(), pointType.of(siteSymmetryGroup(position.site)), label);
         for (const op of site.group) assert.equal(written(op.point(site.site)), first, label);
         assert.equal(group.orbit(point(first)).length, position.multiplicity, label);
         assert.deepEqual(site, setting.siteSymmetry(point(first)), label);

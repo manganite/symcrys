@@ -1,7 +1,7 @@
 use super::{Basis, CartesianFamily, cartesian_operations_in, hexagonal, orthonormal};
 use crate::cartesian::{CartesianGroup, CartesianOp};
 use crate::catalogue::{
-    CatalogueKey, CrystalClass, CrystalSystem, LatticeAxes, LinePointGroup, MagneticPointGroup,
+    AxialSystem, CatalogueKey, CrystalClass, CrystalSystem, LinePointGroup, MagneticPointGroup,
     PlanePointGroup, Setting,
 };
 use crate::math::Rational;
@@ -169,7 +169,7 @@ fn the_rhombohedral_basis_is_the_obverse_one_of_the_hexagonal_cell() {
     let p = p.map(|row| row.map(Root3::rational));
     let expected = product(&hexagonal::<3>(), &p);
     let setting = CrystalClass::_3
-        .setting_with(crate::SettingQuery::new().axes(LatticeAxes::Rhombohedral))
+        .setting_with(crate::SettingQuery::new().axes(AxialSystem::Rhombohedral))
         .unwrap();
     assert!(same(
         &<CrystalClass as CartesianFamily<3, _>>::exact_basis_of(setting),
@@ -177,7 +177,7 @@ fn the_rhombohedral_basis_is_the_obverse_one_of_the_hexagonal_cell() {
     ));
     // c_R = (0, −√3/3, 1/3), its entry y correctly rounded.
     let b = setting.lattice_basis();
-    assert_eq!(b.rows()[1][2], -(3.0_f64.sqrt() / 3.0));
+    assert_eq!(b.basis().rows()[1][2], -(3.0_f64.sqrt() / 3.0));
 }
 
 /// The basis of every setting: hexagonal for the hexagonal crystal family of three dimensions
@@ -227,7 +227,7 @@ fn every_setting_has_the_basis_of_its_axes() {
         );
         for &s in c.settings() {
             match (hexagonal_family, s.axes()) {
-                (true, Some(LatticeAxes::Rhombohedral)) => {}
+                (true, Some(AxialSystem::Rhombohedral)) => {}
                 (true, _) => check(s, &hexagonal()),
                 (false, _) => check(s, &orthonormal()),
             }
@@ -243,4 +243,34 @@ fn every_setting_has_the_basis_of_its_axes() {
             );
         }
     }
+}
+
+/// The public lattice basis of every setting of every family with a Cartesian frame is a lattice
+/// basis, made of the matrix of the frame, whose Bravais group holds every operation of the
+/// setting: the basis of a setting is never degenerate, so that `Setting::lattice_basis` never
+/// panics.
+#[test]
+fn the_lattice_basis_of_every_setting_holds_its_operations_in_its_bravais_group() {
+    fn check<K: CartesianFamily<N, T>, const N: usize, T: TimeReversal>(keys: &[K]) -> usize {
+        let mut settings = 0;
+        for &key in keys {
+            for &s in <K as crate::catalogue::sealed::Operations>::settings_of(key) {
+                let basis = s.lattice_basis();
+                assert_eq!(
+                    *basis.basis(),
+                    <K as super::family::CartesianFrame<N, T>>::lattice_basis_of(s),
+                    "{key:?} {}",
+                    s.index()
+                );
+                let held = basis.operations_in_bravais_group(s.operations()).unwrap();
+                assert_eq!(held.len(), s.operations().len(), "{key:?} {}", s.index());
+                settings += 1;
+            }
+        }
+        settings
+    }
+    assert!(check(CrystalClass::ALL) > 32);
+    assert!(check(MagneticPointGroup::ALL) > 122);
+    assert!(check(PlanePointGroup::ALL) > 10);
+    assert_eq!(check(LinePointGroup::ALL), 2);
 }

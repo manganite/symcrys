@@ -5,8 +5,8 @@ use std::str::FromStr;
 use std::sync::OnceLock;
 
 use crate::analysis::descriptions::{OperationDescription, OperationKind, Sense, describe_point};
+use crate::basis::Uvw;
 use crate::error::{Error, Result};
-use crate::lattice::Uvw;
 use crate::math::Matrix;
 use crate::math::matrix::assert_small;
 use crate::tolerances::LARGEST_DIMENSION;
@@ -152,7 +152,7 @@ impl<const N: usize> FromStr for OperationDescription<N> {
             let d: Self = seitz_parts(text, &error)?;
             let positive = |a: Uvw<N>| {
                 a.0.iter().any(|&x| x > 0)
-                    && crate::lattice::indices::reduce_indices(a.0).is_ok_and(|r| r == a.0)
+                    && crate::basis::indices::reduce_indices(a.0).is_ok_and(|r| r == a.0)
             };
             let signature = (d.kind, d.n, d.axis.is_some(), d.sense.is_some());
             if !signatures::<N>().contains(&signature) || !d.axis.is_none_or(positive) {

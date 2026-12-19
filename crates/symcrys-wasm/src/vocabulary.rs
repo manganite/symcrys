@@ -1,16 +1,19 @@
 //! The vocabulary of the point groups (`crates/MAPPING.md`, the modules `crystal_classes`,
-//! `plane_point_groups` and `line_point_groups`, and `TensorProperty`): the enumerations of rule
-//! E by the names of their variants, the eigensymmetry of rule D as an object told apart by
-//! `kind`, and their functions, each the crate's. A key in a result is its ordinal, which the layer
+//! `plane_point_groups` and `line_point_groups`, and `TensorProperty`): the crystal systems and
+//! crystal families of space and of the plane, the kinds of crystal forms, the condition on (hhl)
+//! and the tensor properties, enumerations of rule E by the names of their variants; the
+//! eigensymmetry of rule D as an object told apart by `kind`; and their functions, each the
+//! crate's. The vocabulary of the lattices (`crates/MAPPING.md`, the module `lattices`) is that of
+//! `cells.rs`. A key in a result is its ordinal, which the layer
 //! makes its singleton.
 
 use serde::Serialize;
 use symcrys::crystal_classes::{
     CrystalClass, CrystalFamily, CrystalFormType, CrystalSystem, Eigensymmetry, HhlCondition,
-    LatticeAxes, LatticeSystem,
 };
+use symcrys::lattices::{LatticeSystem, PlaneLatticeSystem};
 use symcrys::line_point_groups::LineCrystalFormType;
-use symcrys::plane_point_groups::{PlaneCrystalFormType, PlaneCrystalSystem, PlaneLatticeSystem};
+use symcrys::plane_point_groups::{PlaneCrystalFamily, PlaneCrystalFormType, PlaneCrystalSystem};
 use symcrys::{CatalogueKey, TensorProperty};
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
@@ -37,11 +40,13 @@ named!(CrystalFamily {
     Hexagonal,
     Cubic
 });
-named!(LatticeAxes {
-    Hexagonal,
-    Rhombohedral
-});
 named!(PlaneCrystalSystem {
+    Oblique,
+    Rectangular,
+    Square,
+    Hexagonal
+});
+named!(PlaneCrystalFamily {
     Oblique,
     Rectangular,
     Square,
@@ -132,6 +137,11 @@ compare_function!(
     PlaneCrystalSystem,
     "PlaneCrystalSystem.compare"
 );
+compare_function!(
+    plane_crystal_family_compare,
+    PlaneCrystalFamily,
+    "PlaneCrystalFamily.compare"
+);
 format_function!(hhl_condition_format, HhlCondition, "HhlCondition.format");
 parse_function!(hhl_condition_parse, HhlCondition, "HhlCondition.parse");
 format_function!(
@@ -203,6 +213,23 @@ pub fn crystal_system_family(
         .family()
         .name()
         .to_owned())
+}
+
+/// `PlaneCrystalSystem.family(x)`: the crystal family of the system of the plane.
+///
+/// # Errors
+///
+/// A `TypeError` for a value that is no member.
+#[wasm_bindgen]
+pub fn plane_crystal_system_family(
+    #[wasm_bindgen(unchecked_param_type = "string")] x: &JsValue,
+) -> Result<String, JsValue> {
+    Ok(
+        member::<PlaneCrystalSystem>(x, "x", "PlaneCrystalSystem.family")?
+            .family()
+            .name()
+            .to_owned(),
+    )
 }
 
 /// `CrystalSystem.latticeSystems(x)`: the lattice systems of the classes of the system.

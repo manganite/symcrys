@@ -3,7 +3,8 @@
 //! 1-based index, which pass the boundary with each question and by which the native module asks
 //! the crate for the setting (`setting(index)` of the key); every answer is the crate's.
 
-use symcrys::{CellParameter, CellRestrictions, FamilyGroupMap, Matrix, Setting};
+use symcrys::lattices::{CellParameter, CellRestrictions};
+use symcrys::{FamilyGroupMap, Matrix, Setting};
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
 
@@ -452,8 +453,8 @@ pub(crate) fn float_rows<const N: usize>(m: &Matrix<f64, N>) -> Vec<Vec<f64>> {
     m.rows().iter().map(|row| row.to_vec()).collect()
 }
 
-/// `latticeBasis()` of `Setting`: the Cartesian basis of the conventional cell, its vectors as
-/// columns.
+/// `latticeBasis()` of `Setting`: the lattice basis of the setting in the Cartesian frame of the
+/// crate, its vectors as columns.
 ///
 /// # Errors
 ///
@@ -466,7 +467,11 @@ pub fn setting_lattice_basis(
 ) -> Result<Vec<f64>, JsValue> {
     by_setting!(family, "latticeBasis", point, |K, _N, OPERATION| Ok(
         Flat::of(
-            &float_rows(&setting_of!(K, key, index, OPERATION).lattice_basis()),
+            &float_rows(
+                setting_of!(K, key, index, OPERATION)
+                    .lattice_basis()
+                    .basis()
+            ),
             OPERATION
         )?
     ))

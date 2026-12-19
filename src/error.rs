@@ -39,13 +39,13 @@ pub enum Error {
     },
     /// A number that is not finite (`inf` or `NaN`) where a finite one is needed.
     NotFinite {
-        /// The method the caller called, as its path (`Lattice::new`).
+        /// The method the caller called, as its path (`LatticeBasis::new`).
         operation: &'static str,
     },
     /// A floating-point result beyond the range of `f64`: above `f64::MAX` in magnitude, or a
     /// non-zero value that would underflow to zero.
     OutOfRange {
-        /// The method the caller called, as its path (`Lattice::metric`).
+        /// The method the caller called, as its path (`LatticeBasis::metric`).
         operation: &'static str,
     },
     /// The zero vector where a direction is needed.
@@ -227,10 +227,10 @@ pub enum Error {
         /// The components whose remainder lies above the threshold.
         pivots: usize,
     },
-    /// A tensor that lacks the index symmetry of its specification: two components that the
+    /// A tensor that lacks the intrinsic symmetry of its specification: two components that the
     /// symmetry relates differ by the tolerance or more, relative to the largest component.
     /// Components are numbered by their flat 0-based index, the first tensor index the slowest.
-    NotIndexSymmetric {
+    NotIntrinsicallySymmetric {
         /// A component.
         component: usize,
         /// The component it should equal, up to the sign of the symmetry.
@@ -606,16 +606,16 @@ impl fmt::Display for Error {
                  the operations from the group made exact is {pivots}; give the operations to \
                  more digits"
             ),
-            Self::NotIndexSymmetric {
+            Self::NotIntrinsicallySymmetric {
                 component,
                 partner,
                 deviation,
             } => write!(
                 f,
                 "components {component} and {partner} of the tensor (flat indices counted from 0, \
-                 the first tensor index the slowest), equal up to sign under the index symmetry \
+                 the first tensor index the slowest), equal up to sign under the intrinsic symmetry \
                  of its specification, differ by {deviation:.2e} of its largest component, not \
-                 below the tolerance: pass a tensor with that index symmetry, or a specification \
+                 below the tolerance: pass a tensor with that intrinsic symmetry, or a specification \
                  without it"
             ),
             Self::NotClosed {
@@ -685,16 +685,16 @@ mod tests {
             ),
             (
                 Error::NotFinite {
-                    operation: "Lattice::new",
+                    operation: "LatticeBasis::new",
                 },
-                "Lattice::new: a number of the input is not finite (infinite or NaN): pass finite \
+                "LatticeBasis::new: a number of the input is not finite (infinite or NaN): pass finite \
                  numbers",
             ),
             (
                 Error::OutOfRange {
-                    operation: "Lattice::metric",
+                    operation: "LatticeBasis::metric",
                 },
-                "Lattice::metric: the result lies beyond the range of binary64 floating-point \
+                "LatticeBasis::metric: the result lies beyond the range of binary64 floating-point \
                  numbers: its magnitude is above the largest finite one, about 1.8·10³⁰⁸, or it is \
                  not zero and rounds to zero; pass input whose result lies in that range",
             ),
@@ -984,15 +984,15 @@ mod tests {
                  the group made exact is 3; give the operations to more digits",
             ),
             (
-                Error::NotIndexSymmetric {
+                Error::NotIntrinsicallySymmetric {
                     component: 5,
                     partner: 7,
                     deviation: 0.25,
                 },
                 "components 5 and 7 of the tensor (flat indices counted from 0, the first tensor \
-                 index the slowest), equal up to sign under the index symmetry of its \
+                 index the slowest), equal up to sign under the intrinsic symmetry of its \
                  specification, differ by 2.50e-1 of its largest component, not below the \
-                 tolerance: pass a tensor with that index symmetry, or a specification without it",
+                 tolerance: pass a tensor with that intrinsic symmetry, or a specification without it",
             ),
             (
                 Error::NotClosed {
@@ -1052,7 +1052,7 @@ mod tests {
             Error::NotConventional(ConventionalDefect::Translation { .. }) => "Translation",
             Error::NotConventional(ConventionalDefect::LinearParts) => "LinearParts",
             Error::FormUnresolved { .. } => "FormUnresolved",
-            Error::NotIndexSymmetric { .. } => "NotIndexSymmetric",
+            Error::NotIntrinsicallySymmetric { .. } => "NotIntrinsicallySymmetric",
             Error::NotClosed { .. } => "NotClosed",
         }
     }
@@ -1100,13 +1100,13 @@ mod tests {
 
     #[test]
     fn a_refused_tolerance_of_every_kind_says_why_its_bound_holds() {
-        use crate::tolerances::{Directions, IndexSymmetry, Metric, Operations, Points, Tolerance};
+        use crate::tolerances::{Components, Directions, Metric, Operations, Points, Tolerance};
         for refused in [
             Tolerance::<Operations>::new(0.0).err(),
             Tolerance::<Directions>::new(0.0).err(),
             Tolerance::<Points>::new(0.0).err(),
             Tolerance::<Metric>::new(0.0).err(),
-            Tolerance::<IndexSymmetry>::new(0.0).err(),
+            Tolerance::<Components>::new(0.0).err(),
         ] {
             let error = refused.expect("0 is refused");
             let Error::InvalidTolerance { kind, .. } = error else {

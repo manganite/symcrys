@@ -4,16 +4,16 @@
 //! 4b–4f (pp. 58–66), and the symbol classes of the i- and c-tensors of the 90 magnetic point
 //! groups of Table 7 (pp. 103–108, with the text of pp. 102 and 109–110).
 //!
-//! Birss's tensors have no index symmetry; an i-tensor is time-even, a c-tensor time-odd (p. 102,
-//! as Table 7's head note quotes it); a polar tensor transforms with W⊗…⊗W and an axial one with
-//! det(W)·W⊗…⊗W, as the crate's of the same name: Table 4a gives -1 the axial tensors of odd rank
-//! (`A_n`) and none of even rank (`-`), which only the factor det(W) gives. A row of Tables 4b–4f
-//! states each component as 0, as itself (free), or as a sum of components; the form is the space
-//! of the tensors that satisfy these relations. It is in Birss's frame, the frame of the operations
-//! of Tables 3 and 6 (`birss_groups_reference.rs`), whose axes Table 4a states. Each form is
-//! carried into the Cartesian frame of the crate's default setting by the change of frame Q found
-//! from the operations alone (`common::birss::frame_onto`), never from a tensor form of the crate,
-//! and is there the crate's form: the same space.
+//! Birss's tensors have no intrinsic symmetry; an i-tensor is time-even, a c-tensor time-odd (p.
+//! 102, as Table 7's head note quotes it); a polar tensor transforms with W⊗…⊗W and an axial one
+//! with det(W)·W⊗…⊗W, as the crate's of the same name: Table 4a gives -1 the axial tensors of odd
+//! rank (`A_n`) and none of even rank (`-`), which only the factor det(W) gives. A row of Tables
+//! 4b–4f states each component as 0, as itself (free), or as a sum of components; the form is the
+//! space of the tensors that satisfy these relations. It is in Birss's frame, the frame of the
+//! operations of Tables 3 and 6 (`birss_groups_reference.rs`), whose axes Table 4a states. Each
+//! form is carried into the Cartesian frame of the crate's default setting by the change of frame Q
+//! found from the operations alone (`common::birss::frame_onto`), never from a tensor form of the
+//! crate, and is there the crate's form: the same space.
 //!
 //! A symbol of Table 7 in parentheses is the form of its symbol class in other axes (p. 110). The
 //! source of each symbol, the group itself for i-tensors and the associated groups A and B for
@@ -479,7 +479,7 @@ fn birss_axial_tensors_take_the_determinant_as_the_crates() {
 
 /// Birss Tables 4a–4f (pp. 56–66): every tensor of rank 0 to 4, polar and axial, of every class,
 /// in Birss's frame and carried into the frame of the crate's default setting, is the crate's
-/// form there (the crate's tensors of no index symmetry).
+/// form there (the crate's tensors of no intrinsic symmetry).
 #[test]
 fn the_tensors_of_the_32_classes_have_the_forms_of_tables_4b_to_4f() {
     let classes = table_3();

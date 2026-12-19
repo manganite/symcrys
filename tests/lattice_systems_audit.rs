@@ -34,7 +34,7 @@ fn directions(system: CrystalSystem) -> Vec<Vec<Uvw<3>>> {
         .filter(|c| c.crystal_system() == system)
         .map(|c| {
             c.default_setting()
-                .symmetry_directions()
+                .symbol_positions()
                 .iter()
                 .map(|p| {
                     p.directions

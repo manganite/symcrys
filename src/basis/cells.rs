@@ -843,7 +843,7 @@ impl LatticeCell {
     ///
     /// ```
     /// use symcrys::Rational;
-    /// use symcrys::crystal_classes::{LatticeCell, RhombohedralCell};
+    /// use symcrys::lattices::{LatticeCell, RhombohedralCell};
     ///
     /// // Primitive rhombohedral cell → triple hexagonal cell R₁, obverse (Table 1.5.1.1, p. 78).
     /// let rhombohedral = LatticeCell::HR(RhombohedralCell::Rhombohedral);

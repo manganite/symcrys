@@ -13,7 +13,8 @@ mod common;
 use common::frieze::{FRIEZE_GROUPS, pages};
 use common::keys::{class, group, plane_group, plane_point_group};
 use common::markdown::Document;
-use symcrys::crystal_classes::{CrystalClass, LatticeAxes, UniqueAxis};
+use symcrys::crystal_classes::CrystalClass;
+use symcrys::lattices::{AxialSystem, UniqueAxis};
 use symcrys::magnetic_point_groups::MagneticPointGroup;
 use symcrys::plane_point_groups::PlanePointGroup;
 use symcrys::{
@@ -170,7 +171,7 @@ fn class_setting(short: &str, axes: &str) -> Setting<CrystalClass> {
         "rhombohedral axes" => short
             .parse::<CrystalClass>()
             .unwrap()
-            .setting_with(SettingQuery::new().axes(LatticeAxes::Rhombohedral))
+            .setting_with(SettingQuery::new().axes(AxialSystem::Rhombohedral))
             .unwrap(),
         "unique axis c" => short
             .parse::<CrystalClass>()

@@ -4,14 +4,14 @@
 //! `symcrys`.
 
 use serde_json::{Map, Value, json};
+use symcrys::lattices::{CellAngle, CellParameter, LatticeBasis, PlaneCellParameters};
 use symcrys::plane_groups::PlaneGroup;
-use symcrys::plane_point_groups::{PlaneCellParameters, PlaneCrystalSystem, PlanePointGroup};
+use symcrys::plane_point_groups::{PlaneCrystalSystem, PlanePointGroup};
 use symcrys::{
     AffineGroup, AffineOp, AffineOperationDescription, AffineOperationKind, CatalogueKey,
-    CellAngle, CellParameter, CrystalForm, Error, Hkl, Lattice, Matrix, Metric, NonMagnetic,
-    OrbitEntry, PointGroupMap, PointOp, Points, Rational, Setting, SiteSymmetry, SymmetryElement,
-    SymmetryElementKind, Tolerance, Uvw, Vector, WyckoffDistance, WyckoffDistanceOptions,
-    WyckoffPosition,
+    CrystalForm, Error, Hkl, Matrix, Metric, NonMagnetic, OrbitEntry, PointGroupMap, PointOp,
+    Points, Rational, Setting, SiteSymmetry, SymmetryElement, SymmetryElementKind, Tolerance, Uvw,
+    Vector, WyckoffDistance, WyckoffDistanceOptions, WyckoffPosition,
 };
 
 use super::root::{kind_name, sense_name};
@@ -459,7 +459,7 @@ fn crystal_form(f: &CrystalForm<2>) -> Value {
     json!({
         "letter": f.letter().to_string(),
         "multiplicity": f.multiplicity(),
-        "siteSymmetry": f.site_symmetry_symbol(),
+        "siteSymmetry": f.face_symmetry_symbol(),
         "basic": f.is_basic(),
         "formType": f.form_type().to_string(),
         "millerIndices": f.miller_indices().to_string(),
@@ -591,8 +591,8 @@ fn site(who: &str, k: &Value, input: &Value, options: &Value) -> Reply {
 // --- Wyckoff distances ---------------------------------------------------------------------------
 
 /// A basis of the plane, its columns a and b.
-fn basis(v: &Value) -> Result<Lattice<2>, Answer> {
-    Ok(Lattice::new(matrix::<2>(v)?)?)
+fn basis(v: &Value) -> Result<LatticeBasis<2>, Answer> {
+    Ok(LatticeBasis::new(matrix::<2>(v)?)?)
 }
 
 fn distance_record(d: &WyckoffDistance<2, Vector<f64, 2>, f64>) -> Value {
@@ -609,7 +609,7 @@ fn wyckoff_distances(k: &Value, input: &Value, options: &Value) -> Reply {
     let s = g.default_setting();
     let mut with = WyckoffDistanceOptions::default().tolerance(t);
     if let Some(b) = options.get("basis") {
-        with = with.basis(basis(b)?);
+        with = with.lattice_basis(basis(b)?);
     }
     let point = match input.as_object() {
         Some(o) if o.len() == 1 && o.contains_key("point") => &o["point"],
@@ -872,9 +872,9 @@ fn lattice_from_parameters(p: &Value) -> Reply {
         b: n("b")?,
         gamma: n("gamma")?,
     };
-    Ok(json!(cell.lattice()?.basis().rows()))
+    Ok(json!(cell.lattice_basis()?.basis().rows()))
 }
 
-fn lattice(v: &Value) -> Result<Lattice<2>, Answer> {
-    Ok(Lattice::new(matrix::<2>(v)?)?)
+fn lattice(v: &Value) -> Result<LatticeBasis<2>, Answer> {
+    Ok(LatticeBasis::new(matrix::<2>(v)?)?)
 }

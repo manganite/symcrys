@@ -11,10 +11,10 @@ use symcrys::crystal_classes::CrystalFormType;
 use symcrys::line_point_groups::LineCrystalFormType;
 use symcrys::plane_point_groups::PlaneCrystalFormType;
 use symcrys::{
-    AffineGroupKey, AffineIdentified, CoordinateChange, CrystalForm, Dimension, DirectionElements,
-    FormTypes, Hkl, Identified, Magnetic, NonMagnetic, OperationDescription, OperationKind,
-    OrbitEntry, PointGroupKey, Rational, Sense, Site, SiteSymmetry, SymOp, SymmetryPosition, Uvw,
-    Vector,
+    AffineGroupKey, AffineIdentified, CoordinateChange, CrystalForm, CrystalFormTypes,
+    DirectionElements, FormTypes, Hkl, Identified, Magnetic, NonMagnetic, OperationDescription,
+    OperationKind, OrbitEntry, PointGroupKey, Rational, Sense, Site, SiteSymmetry, SymOp,
+    SymbolPosition, Uvw, Vector,
 };
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
@@ -346,7 +346,7 @@ encode_fields!(ElementsParts {
     rotoinversion
 });
 
-/// [`SymmetryPosition`] as the fields of a flat result, in their order.
+/// [`SymbolPosition`] as the fields of a flat result, in their order.
 struct PositionParts {
     position: f64,
     symbol: Option<String>,
@@ -361,7 +361,7 @@ encode_fields!(PositionParts {
 
 /// The positions of the symmetry directions, a result of `operation`.
 fn positions<const N: usize>(
-    list: &[SymmetryPosition<N>],
+    list: &[SymbolPosition<N>],
     operation: &'static str,
 ) -> Result<Vec<f64>, Refusal>
 where
@@ -392,21 +392,21 @@ where
     Flat::of(&parts, operation)
 }
 
-/// `symmetryDirections()` of `Setting`: the positions of the symmetry directions of a point
-/// group, with the elements along each direction.
+/// `symbolPositions()` of `Setting`: the positions of the Hermann–Mauguin symbol of a setting of
+/// a point group along its symmetry directions, with the elements along each direction.
 ///
 /// # Errors
 ///
 /// The refusals of the boundary for the key and the index of an instance that is none.
 #[wasm_bindgen]
-pub fn setting_symmetry_directions(
+pub fn setting_symbol_positions(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
-    by_setting!(family, "symmetryDirections", point, |K, N, OPERATION| {
+    by_setting!(family, "symbolPositions", point, |K, N, OPERATION| {
         let setting = setting_of!(K, key, index, OPERATION);
-        let list: &[SymmetryPosition<N>] = setting.symmetry_directions();
+        let list: &[SymbolPosition<N>] = setting.symbol_positions();
         Ok(positions(list, OPERATION)?)
     })
 }
@@ -812,7 +812,7 @@ pub fn crystal_form_type_from_json(
 struct FormParts {
     letter: String,
     multiplicity: f64,
-    site_symmetry_symbol: String,
+    face_symmetry_symbol: String,
     is_basic: bool,
     form_type: &'static str,
     miller_indices: SymbolicParts,
@@ -821,7 +821,7 @@ struct FormParts {
 encode_fields!(FormParts {
     letter,
     multiplicity,
-    site_symmetry_symbol,
+    face_symmetry_symbol,
     is_basic,
     form_type,
     miller_indices
@@ -833,8 +833,8 @@ fn forms<const N: usize>(
     operation: &'static str,
 ) -> Result<Vec<f64>, Refusal>
 where
-    Dimension<N>: FormTypes,
-    <Dimension<N> as FormTypes>::FormType: FormTypeName,
+    CrystalFormTypes<N>: FormTypes,
+    <CrystalFormTypes<N> as FormTypes>::FormType: FormTypeName,
 {
     let parts = list
         .iter()
@@ -842,7 +842,7 @@ where
             Ok(FormParts {
                 letter: f.letter().to_string(),
                 multiplicity: count_result(f.multiplicity(), operation)?,
-                site_symmetry_symbol: f.site_symmetry_symbol().to_owned(),
+                face_symmetry_symbol: f.face_symmetry_symbol().to_owned(),
                 is_basic: f.is_basic(),
                 form_type: f.form_type().type_name(),
                 miller_indices: SymbolicParts::of(f.miller_indices()),

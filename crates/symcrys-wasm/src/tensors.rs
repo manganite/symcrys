@@ -9,7 +9,7 @@
 use symcrys::crystal_classes::CrystalClass;
 use symcrys::magnetic_point_groups::MagneticPointGroup;
 use symcrys::{
-    IndexSymmetry, IntrinsicSymmetry, Magnetic, MagneticTensorProperty, MagneticTensorSpec,
+    Components, IntrinsicSymmetry, Magnetic, MagneticTensorProperty, MagneticTensorSpec,
     NonMagnetic, Tensor, TensorForm, TensorKind, TensorProperty, TensorRank, TensorSpec,
     TimeParity, Tolerance, Voigt, VoigtFactor,
 };
@@ -119,7 +119,7 @@ pub fn tensor_rank_from(
         .to_owned())
 }
 
-/// `IntrinsicSymmetry.appliesAt(x, rank)`: whether the index symmetry applies at the rank.
+/// `IntrinsicSymmetry.appliesAt(x, rank)`: whether the intrinsic symmetry applies at the rank.
 ///
 /// # Errors
 ///
@@ -135,7 +135,7 @@ pub fn intrinsic_symmetry_applies_at(
 }
 
 /// The fields of a specification as a result, the names of the variants of its rank, kind and
-/// index symmetry, and of a magnetic specification its time parity as well.
+/// intrinsic symmetry, and of a magnetic specification its time parity as well.
 fn spec_result(spec: TensorSpec) -> Vec<String> {
     vec![
         spec.rank().name().to_owned(),
@@ -204,7 +204,7 @@ pub(crate) fn magnetic_spec_given(
 ///
 /// # Errors
 ///
-/// A `TypeError` for a field that is no member; the crate's refusal of an index symmetry that
+/// A `TypeError` for a field that is no member; the crate's refusal of an intrinsic symmetry that
 /// does not apply at the rank.
 #[wasm_bindgen]
 pub fn tensor_spec_new(
@@ -235,7 +235,7 @@ pub fn tensor_spec_equals(
     let read = |fields: &JsValue| -> Result<TensorSpec, Refusal> {
         let [rank, kind, intrinsic] = &entries(fields, "the specification", OPERATION)?[..] else {
             return Err(Refusal::Type(format!(
-                "{OPERATION}: a specification has a rank, a kind and an index symmetry"
+                "{OPERATION}: a specification has a rank, a kind and an intrinsic symmetry"
             )));
         };
         spec_given(rank, kind, intrinsic, OPERATION)
@@ -304,7 +304,7 @@ pub fn magnetic_tensor_spec_equals(
         let [rank, kind, intrinsic, parity] = &entries(fields, "the specification", OPERATION)?[..]
         else {
             return Err(Refusal::Type(format!(
-                "{OPERATION}: a magnetic specification has a rank, a kind, an index symmetry and \
+                "{OPERATION}: a magnetic specification has a rank, a kind, an intrinsic symmetry and \
                  a time parity"
             )));
         };
@@ -530,12 +530,12 @@ pub struct HeldTensor {
     tolerance: Option<f64>,
 }
 
-/// The tolerance of index symmetries that a caller passes to `operation`, the crate's default for
-/// none, and the number given.
-fn index_tolerance(
+/// The tolerance of the components of a tensor that a caller passes to `operation`, the crate's
+/// default for none, and the number given.
+fn components_tolerance(
     value: &JsValue,
     operation: &'static str,
-) -> Result<(Tolerance<IndexSymmetry>, Option<f64>), Refusal> {
+) -> Result<(Tolerance<Components>, Option<f64>), Refusal> {
     let given = tolerance(value, operation)?;
     let t = given.map_or(Ok(Tolerance::default()), |t| {
         Tolerance::try_from(t).map_err(Refusal::of(operation))
@@ -575,7 +575,7 @@ fn tensor_dimension(
 fn tensor_made<const N: usize>(
     spec: TensorSpec,
     components: Vec<f64>,
-    t: Tolerance<IndexSymmetry>,
+    t: Tolerance<Components>,
     operation: &'static str,
 ) -> Result<Tensor<N>, Refusal> {
     Tensor::new_with(spec, components, t).map_err(Refusal::of(operation))
@@ -613,7 +613,7 @@ pub fn tensor_new(
         options_dimension,
         operation,
     )?;
-    let (t, given) = index_tolerance(options_tolerance, operation)?;
+    let (t, given) = components_tolerance(options_tolerance, operation)?;
     let tensor = match n {
         1 => Tensors::Line(tensor_made(spec, components, t, operation)?),
         2 => Tensors::Plane(tensor_made(spec, components, t, operation)?),
@@ -720,7 +720,7 @@ pub fn tensor_read_voigt(
     let spec = spec_given(rank, kind, intrinsic, OPERATION)?;
     let voigt = voigt_given(voigt, OPERATION)?;
     let factors = factors_given(factors, OPERATION)?;
-    let (t, given) = index_tolerance(options_tolerance, OPERATION)?;
+    let (t, given) = components_tolerance(options_tolerance, OPERATION)?;
     let tensor =
         Tensor::<3>::read_voigt_with(spec, &voigt, &factors, t).map_err(Refusal::of(OPERATION))?;
     Ok(HeldTensor {

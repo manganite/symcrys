@@ -115,7 +115,7 @@ pub(crate) enum Data {
         dimension: f64,
         pivots: f64,
     },
-    NotIndexSymmetric {
+    NotIntrinsicallySymmetric {
         component: f64,
         partner: f64,
         deviation: f64,
@@ -362,13 +362,13 @@ pub(crate) fn fields(error: &Error) -> Result<Option<(&'static str, Data)>, Unsa
                 pivots: count(*pivots)?,
             },
         ),
-        Error::NotIndexSymmetric {
+        Error::NotIntrinsicallySymmetric {
             component,
             partner,
             deviation,
         } => (
-            "NotIndexSymmetric",
-            Data::NotIndexSymmetric {
+            "NotIntrinsicallySymmetric",
+            Data::NotIntrinsicallySymmetric {
                 component: count(*component)?,
                 partner: count(*partner)?,
                 deviation: *deviation,
@@ -729,7 +729,7 @@ mod tests {
                 json!({ "dimension": 2.0, "pivots": 3.0 }),
             ),
             (
-                Error::NotIndexSymmetric {
+                Error::NotIntrinsicallySymmetric {
                     component: 5,
                     partner: 7,
                     deviation: 0.25,

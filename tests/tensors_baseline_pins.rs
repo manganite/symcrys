@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 
 const FILE: &str = "tensors_itc_baseline.pins.json";
 
-/// The index symmetries that apply at each rank.
+/// The intrinsic symmetries that apply at each rank.
 fn intrinsic(rank: u32) -> &'static [&'static str] {
     match rank {
         0 | 1 => &["none"],

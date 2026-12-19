@@ -24,7 +24,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use common::forms::has_diagonal_operation;
 use common::keys;
 use common::markdown::{Document, Table};
-use symcrys::crystal_classes::{CrystalClass, LatticeAxes, UniqueAxis};
+use symcrys::crystal_classes::CrystalClass;
+use symcrys::lattices::{AxialSystem, UniqueAxis};
 use symcrys::{
     CatalogueKey, IntrinsicSymmetry, OrthogonalMatrix, Setting, Tensor, TensorKind, TensorProperty,
     TensorRank, TensorSpec, Voigt, VoigtFactor,
@@ -757,7 +758,7 @@ fn yariv_setting(class: CrystalClass, panel: &str) -> Setting<CrystalClass> {
         .settings()
         .iter()
         .copied()
-        .filter(|s| s.axes() != Some(LatticeAxes::Rhombohedral))
+        .filter(|s| s.axes() != Some(AxialSystem::Rhombohedral))
         .filter(|&s| has_diagonal_operation(s, diagonal))
         .collect();
     assert_eq!(found.len(), 1, "{panel}: the settings of the orientation");

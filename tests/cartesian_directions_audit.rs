@@ -61,7 +61,7 @@ fn a_lattice_direction_in_cartesian_coordinates_is_decided_as_the_lattice_direct
     let mut compared = 0;
     for &c in CrystalClass::ALL {
         for s in c.settings() {
-            let b = s.lattice_basis();
+            let b = *s.lattice_basis().basis();
             for uvw in directions() {
                 let on = s.site_symmetry(Uvw(uvw)).unwrap();
                 let orbit = s.orbit(Uvw(uvw)).unwrap();
@@ -113,7 +113,7 @@ fn beyond_the_tolerance_a_setting_answers_as_a_caller_s_group_of_its_operations(
         for s in c.settings() {
             let group = CartesianGroup::new(s.cartesian_operations()).unwrap();
             assert_eq!(group.operator_deviation(), 0.0, "{c:?}");
-            let b = s.lattice_basis();
+            let b = *s.lattice_basis().basis();
             for uvw in directions() {
                 for delta in [t / 10.0, 10.0 * t] {
                     let v = cartesian(&b, uvw, delta);
@@ -149,7 +149,7 @@ fn a_magnetic_setting_decides_a_cartesian_direction_as_its_crystal_class() {
     let tolerance = Tolerance::<Directions>::default();
     for &g in MagneticPointGroup::ALL {
         for s in g.settings() {
-            let b = s.lattice_basis();
+            let b = *s.lattice_basis().basis();
             let c = s.family_group().setting();
             for uvw in directions() {
                 let v = cartesian(&b, uvw, 0.0);

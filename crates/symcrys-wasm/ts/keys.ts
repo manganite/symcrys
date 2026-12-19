@@ -10,7 +10,13 @@
 
 import * as native from '../pkg/symcrys_wasm.js';
 import { options } from './arguments.js';
-import type { LatticeSystem, PlaneBravaisLattice, PlaneLatticeSystem, UniqueAxis } from './cells.js';
+import type {
+  AxialSystem,
+  LatticeSystem,
+  PlaneBravaisLattice,
+  PlaneLatticeSystem,
+  UniqueAxis,
+} from './cells.js';
 import { call } from './errors.js';
 import { Flat } from './flat.js';
 import * as members from './members.js';
@@ -20,7 +26,6 @@ import type { Setting } from './setting.js';
 import { settingOf } from './setting.js';
 import type {
   CrystalSystem,
-  LatticeAxes,
   PlaneCrystalSystem,
   TensorProperty,
 } from './vocabulary.js';
@@ -429,7 +434,7 @@ export class CrystalClass {
    */
   settingWith(query?: {
     readonly symbol?: string | undefined;
-    readonly axes?: LatticeAxes | undefined;
+    readonly axes?: AxialSystem | undefined;
     readonly uniqueAxis?: UniqueAxis | undefined;
   }): Setting<CrystalClass> {
     const { symbol, axes, uniqueAxis } = options(query, 'CrystalClass.settingWith', [
@@ -976,7 +981,7 @@ export class MagneticPointGroup {
    */
   settingWith(query?: {
     readonly symbol?: string | undefined;
-    readonly axes?: LatticeAxes | undefined;
+    readonly axes?: AxialSystem | undefined;
     readonly uniqueAxis?: UniqueAxis | undefined;
   }): Setting<MagneticPointGroup> {
     const { symbol, axes, uniqueAxis } = options(query, 'MagneticPointGroup.settingWith', [
@@ -2167,8 +2172,9 @@ export class PlaneGroup {
   }
 
   /**
-   * The Bravais lattice: the crystal family of the crystal system, centred where the group has a
-   * centring translation.
+   * The Bravais lattice: of the Bravais lattices of the lattice system of its point group, the
+   * centred one where the group has a centring translation (`Oc` for `cm` and `c2mm`), the
+   * primitive one otherwise.
    *
    * @example
    * ```ts

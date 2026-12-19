@@ -2,8 +2,8 @@
 //! orbit–stabiliser theorem, and the orbit by images is the orbit by cosets.
 
 use super::*;
+use crate::basis::Uvw;
 use crate::catalogue::{CatalogueKey, CrystalClass, PlanePointGroup};
-use crate::lattice::Uvw;
 use crate::math::Matrix;
 use crate::op::{NonMagnetic, PointOp};
 

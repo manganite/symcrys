@@ -2,18 +2,19 @@
 //! coordinates, and tensors without time reversal, through the API of the crate root.
 
 use serde_json::{Map, Value, json};
-use symcrys::crystal_classes::{
+use symcrys::crystal_classes::{CrystalClass, CrystalSystem};
+use symcrys::lattices::{
     BodyCentredTetragonalCell, BravaisLattice, CellAngles, CellChoice, CellParameters,
-    CentredCubicCell, CentredOrthorhombicCell, CrystalClass, CrystalSystem, HexagonalCell,
-    LatticeCell, MonoclinicCell, OrthorhombicSetting, PrimitiveTetragonalCell, RhombohedralCell,
+    CentredCubicCell, CentredOrthorhombicCell, HexagonalCell, LatticeBasis, LatticeCell,
+    MonoclinicCell, OrthorhombicSetting, PrimitiveTetragonalCell, RhombohedralCell,
     RhombohedralSetting, TripleHexagonalCell, UniqueAxis,
 };
 use symcrys::{
     CartesianOperationDescription, CatalogueKey, CrystalForm, Direction, Directions, EPSILON,
-    Error, Hkil, Hkl, IntrinsicSymmetry, Lattice, Matrix, NonMagnetic, OperationDescription,
-    OperationKind, OrbitEntry, OrthogonalMatrix, PointOp, Rational, Sense, Setting, SiteSymmetry,
-    SymbolicIndices, SymmetryPosition, Tensor, TensorForm, TensorKind, TensorProperty, TensorRank,
-    TensorSpec, Tolerance, Uvtw, Uvw, Vector, Voigt, VoigtFactor, WyckoffPosition,
+    Error, Hkil, Hkl, IntrinsicSymmetry, Matrix, NonMagnetic, OperationDescription, OperationKind,
+    OrbitEntry, OrthogonalMatrix, PointOp, Rational, Sense, Setting, SiteSymmetry, SymbolPosition,
+    SymbolicIndices, Tensor, TensorForm, TensorKind, TensorProperty, TensorRank, TensorSpec,
+    Tolerance, Uvtw, Uvw, Vector, Voigt, VoigtFactor, WyckoffPosition,
 };
 
 use super::{
@@ -51,7 +52,7 @@ pub fn call(name: &str, args: Option<&[Value]>) -> Option<Reply> {
         }),
         "crystalFamily" => crystal_system(a(0)).map(|s| json!(crystal_family_name(s.family()))),
         "holohedry" => lattice_system(a(0)).map(|l| json!(l.holohedry().to_string())),
-        "latticeBasis" => class_setting(a(0), a(1)).map(|s| rows(s.lattice_basis().rows())),
+        "latticeBasis" => class_setting(a(0), a(1)).map(|s| rows(s.lattice_basis().basis().rows())),
         // Descriptions.
         "describeOperations" => describe_operations(a(0), a(1)),
         "symmetryDirections" => symmetry_directions(a(0), a(1)),
@@ -262,7 +263,7 @@ fn lattice_symmetry_directions_by_family() -> Reply {
             .expect("a system has classes");
         let directions: Value = class
             .default_setting()
-            .symmetry_directions()
+            .symbol_positions()
             .iter()
             .map(|p| {
                 p.directions
@@ -284,12 +285,12 @@ fn lattice_symmetry_directions_by_family() -> Reply {
 // --- descriptions --------------------------------------------------------------------------------
 
 /// The lattice of the basis of a setting.
-fn setting_lattice(s: Setting<CrystalClass>) -> Lattice<3> {
-    Lattice::new(s.lattice_basis()).expect("the basis of a setting is a lattice")
+fn setting_lattice(s: Setting<CrystalClass>) -> LatticeBasis<3> {
+    s.lattice_basis()
 }
 
 /// A lattice direction with its Cartesian unit vector in the basis of the setting.
-pub(super) fn axis(l: &Lattice<3>, u: Uvw<3>) -> Result<Value, Answer> {
+pub(super) fn axis(l: &LatticeBasis<3>, u: Uvw<3>) -> Result<Value, Answer> {
     Ok(json!({ "lattice": u.0, "cartesian": l.direction(u)?.components() }))
 }
 
@@ -310,7 +311,10 @@ pub(super) fn sense_name(sense: Sense) -> &'static str {
     }
 }
 
-pub(super) fn description(d: &OperationDescription<3>, l: &Lattice<3>) -> Result<Value, Answer> {
+pub(super) fn description(
+    d: &OperationDescription<3>,
+    l: &LatticeBasis<3>,
+) -> Result<Value, Answer> {
     let mut v = json!({ "kind": kind_name(d.kind), "n": d.n });
     if let Some(u) = d.axis {
         v["axis"] = axis(l, u)?;
@@ -330,7 +334,10 @@ fn describe_operations(k: &Value, options: &Value) -> Reply {
         .collect()
 }
 
-pub(super) fn symmetry_position(p: &SymmetryPosition<3>, l: &Lattice<3>) -> Result<Value, Answer> {
+pub(super) fn symmetry_position(
+    p: &SymbolPosition<3>,
+    l: &LatticeBasis<3>,
+) -> Result<Value, Answer> {
     let directions = p
         .directions
         .iter()
@@ -353,7 +360,7 @@ pub(super) fn symmetry_position(p: &SymmetryPosition<3>, l: &Lattice<3>) -> Resu
 fn symmetry_directions(k: &Value, options: &Value) -> Reply {
     let s = class_setting(k, options)?;
     let l = setting_lattice(s);
-    s.symmetry_directions()
+    s.symbol_positions()
         .iter()
         .map(|p| symmetry_position(p, &l))
         .collect()
@@ -392,7 +399,7 @@ pub(super) fn site<D: symcrys::Site, O>(s: &SiteSymmetry<D, O>, direction: &[f64
 }
 
 /// The site symmetry of a direction in a setting: of a lattice direction or a face exactly, with
-/// its Cartesian unit vector (`Lattice::direction`, `Lattice::face_normal`); of a Cartesian
+/// its Cartesian unit vector (`LatticeBasis::direction`, `LatticeBasis::face_normal`); of a Cartesian
 /// direction within the tolerance (`Setting::site_symmetry_with`).
 fn site_symmetry(k: &Value, input: &Value, options: &Value) -> Reply {
     let s = class_setting(k, options)?;
@@ -478,7 +485,7 @@ fn crystal_form(f: &CrystalForm<3>) -> Value {
     let mut v = json!({
         "letter": f.letter().to_string(),
         "multiplicity": f.multiplicity(),
-        "siteSymmetry": f.site_symmetry_symbol(),
+        "siteSymmetry": f.face_symmetry_symbol(),
         "basic": f.is_basic(),
         "formType": f.form_type().to_string(),
         "millerIndices": f.miller_indices().to_string(),
@@ -560,7 +567,7 @@ fn operations_in_bravais_group(ops: &Value, basis: &Value, options: &Value) -> R
             Ok(PointOp::new(Matrix::new(w), (), NonMagnetic)?)
         })
         .collect::<Result<Vec<PointOp<3>>, Answer>>()?;
-    let lattice = Lattice::new(matrix::<3>(basis)?)?;
+    let lattice = LatticeBasis::new(matrix::<3>(basis)?)?;
     let indices = lattice.operations_in_bravais_group_with(&operations, tolerance)?;
     Ok(json!({
         "operations": indices.iter().map(|&i| records[i].clone()).collect::<Vec<_>>(),
@@ -810,8 +817,8 @@ fn miller_indices(symbolic: &Value, values: &Value) -> Reply {
 
 // --- the lattice ---------------------------------------------------------------------------------
 
-pub(super) fn lattice(basis: &Value) -> Result<Lattice<3>, Answer> {
-    Ok(Lattice::new(matrix::<3>(basis)?)?)
+pub(super) fn lattice(basis: &Value) -> Result<LatticeBasis<3>, Answer> {
+    Ok(LatticeBasis::new(matrix::<3>(basis)?)?)
 }
 
 fn parameters(v: &Value) -> Result<CellParameters, Answer> {
@@ -827,7 +834,7 @@ fn parameters(v: &Value) -> Result<CellParameters, Answer> {
 }
 
 fn lattice_from_parameters(p: &Value) -> Reply {
-    Ok(rows(parameters(p)?.lattice()?.basis().rows()))
+    Ok(rows(parameters(p)?.lattice_basis()?.basis().rows()))
 }
 
 fn lattice_parameters(basis: &Value) -> Reply {

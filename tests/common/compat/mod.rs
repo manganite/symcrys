@@ -16,9 +16,8 @@ use std::fmt::Display;
 use std::str::FromStr;
 
 use serde_json::{Value, json};
-use symcrys::crystal_classes::{
-    CrystalClass, CrystalFamily, CrystalSystem, LatticeAxes, LatticeSystem, UniqueAxis,
-};
+use symcrys::crystal_classes::{CrystalClass, CrystalFamily, CrystalSystem};
+use symcrys::lattices::{AxialSystem, LatticeSystem, UniqueAxis};
 use symcrys::magnetic_point_groups::MagneticPointGroup;
 use symcrys::{
     AffineOp, CartesianGroup, CartesianOp, CatalogueKey, CoordinateChange, Error, Matrix,
@@ -361,11 +360,11 @@ where
     fn setting_with(
         self,
         symbol: Option<&str>,
-        axes: Option<LatticeAxes>,
+        axes: Option<AxialSystem>,
         unique_axis: Option<UniqueAxis>,
     ) -> symcrys::Result<Setting<Self>>;
     /// The axes of a setting of a trigonal or hexagonal group.
-    fn axes(setting: Setting<Self>) -> Option<LatticeAxes>;
+    fn axes(setting: Setting<Self>) -> Option<AxialSystem>;
     /// The unique axis of a setting of a monoclinic group.
     fn unique_axis(setting: Setting<Self>) -> Option<UniqueAxis>;
 }
@@ -380,7 +379,7 @@ impl PointFamily for CrystalClass {
     fn setting_with(
         self,
         symbol: Option<&str>,
-        axes: Option<LatticeAxes>,
+        axes: Option<AxialSystem>,
         unique_axis: Option<UniqueAxis>,
     ) -> symcrys::Result<Setting<Self>> {
         let mut query = SettingQuery::new();
@@ -395,7 +394,7 @@ impl PointFamily for CrystalClass {
         }
         CrystalClass::setting_with(self, query)
     }
-    fn axes(setting: Setting<Self>) -> Option<LatticeAxes> {
+    fn axes(setting: Setting<Self>) -> Option<AxialSystem> {
         setting.axes()
     }
     fn unique_axis(setting: Setting<Self>) -> Option<UniqueAxis> {
@@ -413,7 +412,7 @@ impl PointFamily for MagneticPointGroup {
     fn setting_with(
         self,
         symbol: Option<&str>,
-        axes: Option<LatticeAxes>,
+        axes: Option<AxialSystem>,
         unique_axis: Option<UniqueAxis>,
     ) -> symcrys::Result<Setting<Self>> {
         let mut query = SettingQuery::new();
@@ -428,7 +427,7 @@ impl PointFamily for MagneticPointGroup {
         }
         MagneticPointGroup::setting_with(self, query)
     }
-    fn axes(setting: Setting<Self>) -> Option<LatticeAxes> {
+    fn axes(setting: Setting<Self>) -> Option<AxialSystem> {
         setting.axes()
     }
     fn unique_axis(setting: Setting<Self>) -> Option<UniqueAxis> {
@@ -452,22 +451,22 @@ where
 }
 
 /// The axes of the option `axes`.
-pub fn axes(v: &Value) -> Result<Option<LatticeAxes>, Answer> {
+pub fn axes(v: &Value) -> Result<Option<AxialSystem>, Answer> {
     match v {
         Value::Null => Ok(None),
         _ => match text(v)? {
-            "hexagonal" => Ok(Some(LatticeAxes::Hexagonal)),
-            "rhombohedral" => Ok(Some(LatticeAxes::Rhombohedral)),
+            "hexagonal" => Ok(Some(AxialSystem::Hexagonal)),
+            "rhombohedral" => Ok(Some(AxialSystem::Rhombohedral)),
             _ => Err(not_compared()),
         },
     }
 }
 
 /// The name symcrys gives axes.
-pub fn axes_name(axes: LatticeAxes) -> &'static str {
+pub fn axes_name(axes: AxialSystem) -> &'static str {
     match axes {
-        LatticeAxes::Hexagonal => "hexagonal",
-        LatticeAxes::Rhombohedral => "rhombohedral",
+        AxialSystem::Hexagonal => "hexagonal",
+        AxialSystem::Rhombohedral => "rhombohedral",
     }
 }
 

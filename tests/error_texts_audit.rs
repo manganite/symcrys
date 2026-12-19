@@ -9,23 +9,22 @@ mod items_of_rust;
 use std::fmt::Debug;
 use std::str::FromStr;
 
-use symcrys::crystal_classes::{
-    BravaisLattice, CellChoice, CellParameters, CrystalClass, CrystalFormType, Eigensymmetry,
-    HhlCondition, LatticeAxes, LatticeCell, OrthorhombicSetting, RhombohedralSetting, UniqueAxis,
-};
+use symcrys::crystal_classes::{CrystalClass, CrystalFormType, Eigensymmetry, HhlCondition};
 use symcrys::frieze_groups::FriezeGroup;
+use symcrys::lattices::{
+    AxialSystem, BravaisLattice, CellAngle, CellChoice, CellParameter, CellParameters, LatticeCell,
+    OrthorhombicSetting, PlaneBravaisLattice, PlaneCellParameters, RhombohedralSetting, UniqueAxis,
+};
 use symcrys::line_groups::LineGroup;
 use symcrys::line_point_groups::{LineCrystalFormType, LinePointGroup};
 use symcrys::magnetic_point_groups::{BlackWhitePointGroup, MagneticPointGroup};
 use symcrys::plane_groups::PlaneGroup;
-use symcrys::plane_point_groups::{
-    PlaneBravaisLattice, PlaneCellParameters, PlaneCrystalFormType, PlanePointGroup,
-};
+use symcrys::plane_point_groups::{PlaneCrystalFormType, PlanePointGroup};
 use symcrys::{
-    AffineOp, CellAngle, CellParameter, CoordinateChange, Coordinates, Hkil, Hkl, IndexForm,
-    IntrinsicSymmetry, Magnetic, MagneticTensorProperty, Matrix, NonMagnetic, OperationDescription,
-    PointOp, Rational, Setting, SettingQuery, SymbolicIndices, Tensor, TensorKind, TensorProperty,
-    TensorRank, TensorSpec, TimeParity, Uvtw, Uvw, Vector, Voigt, VoigtFactor,
+    AffineOp, CoordinateChange, Coordinates, Hkil, Hkl, IndexForm, IntrinsicSymmetry, Magnetic,
+    MagneticTensorProperty, Matrix, NonMagnetic, OperationDescription, PointOp, Rational, Setting,
+    SettingQuery, SymbolicIndices, Tensor, TensorKind, TensorProperty, TensorRank, TensorSpec,
+    TimeParity, Uvtw, Uvw, Vector, Voigt, VoigtFactor,
 };
 
 /// The text of the error of `result`.
@@ -101,9 +100,9 @@ fn the_texts_of_cells_say_what_is_wrong_and_how_to_pass_it() {
                     beta: 90.0,
                     gamma: 90.0,
                 }
-                .lattice(),
+                .lattice_basis(),
             ),
-            "CellParameters::lattice: an edge length is not above 0: pass positive edge lengths",
+            "CellParameters::lattice_basis: an edge length is not above 0: pass positive edge lengths",
         ),
         // An angle of 180°, outside (0°, 180°).
         (
@@ -116,9 +115,9 @@ fn the_texts_of_cells_say_what_is_wrong_and_how_to_pass_it() {
                     beta: 90.0,
                     gamma: 180.0,
                 }
-                .lattice(),
+                .lattice_basis(),
             ),
-            "CellParameters::lattice: the angles give no cell: each must lie between 0° and 180°, \
+            "CellParameters::lattice_basis: the angles give no cell: each must lie between 0° and 180°, \
              and V/(abc) = √(1 − cos²α − cos²β − cos²γ + 2 cos α cos β cos γ) above 1e-6, at or \
              below which a cell is degenerate; pass the angles of a cell that is not degenerate",
         ),
@@ -133,9 +132,9 @@ fn the_texts_of_cells_say_what_is_wrong_and_how_to_pass_it() {
                     beta: 120.0,
                     gamma: 120.0,
                 }
-                .lattice(),
+                .lattice_basis(),
             ),
-            "CellParameters::lattice: the angles give no cell: each must lie between 0° and 180°, \
+            "CellParameters::lattice_basis: the angles give no cell: each must lie between 0° and 180°, \
              and V/(abc) = √(1 − cos²α − cos²β − cos²γ + 2 cos α cos β cos γ) above 1e-6, at or \
              below which a cell is degenerate; pass the angles of a cell that is not degenerate",
         ),
@@ -146,9 +145,9 @@ fn the_texts_of_cells_say_what_is_wrong_and_how_to_pass_it() {
                     b: 1.0,
                     gamma: 0.0,
                 }
-                .lattice(),
+                .lattice_basis(),
             ),
-            "PlaneCellParameters::lattice: the angle gives no cell: γ must lie between 0° and \
+            "PlaneCellParameters::lattice_basis: the angle gives no cell: γ must lie between 0° and \
              180°, and sin γ above 1e-6, at or below which a cell is degenerate; pass the angle of \
              a cell that is not degenerate",
         ),
@@ -309,12 +308,12 @@ fn the_texts_of_settings_say_what_is_wrong_and_how_to_pass_it() {
         (
             text(
                 CrystalClass::_32
-                    .setting_with(SettingQuery::new().axes(LatticeAxes::Hexagonal).symbol("2")),
+                    .setting_with(SettingQuery::new().axes(AxialSystem::Hexagonal).symbol("2")),
             ),
             "\"2\" is not the symbol of a setting of 32",
         ),
         (
-            text(CrystalClass::_2.setting_with(SettingQuery::new().axes(LatticeAxes::Hexagonal))),
+            text(CrystalClass::_2.setting_with(SettingQuery::new().axes(AxialSystem::Hexagonal))),
             "CrystalClass::setting_with: the choice of axes exists for the trigonal and hexagonal \
              groups only: leave it out for this group",
         ),
@@ -325,7 +324,7 @@ fn the_texts_of_settings_say_what_is_wrong_and_how_to_pass_it() {
         ),
         (
             text(
-                CrystalClass::_6.setting_with(SettingQuery::new().axes(LatticeAxes::Rhombohedral)),
+                CrystalClass::_6.setting_with(SettingQuery::new().axes(AxialSystem::Rhombohedral)),
             ),
             "CrystalClass::setting_with: no setting of the group meets the choice: pass the axes \
              or the unique axis of one of its settings, which the list of its settings gives",
@@ -335,7 +334,7 @@ fn the_texts_of_settings_say_what_is_wrong_and_how_to_pass_it() {
                 CrystalClass::_32.setting_with(
                     SettingQuery::new()
                         .symbol("321")
-                        .axes(LatticeAxes::Rhombohedral),
+                        .axes(AxialSystem::Rhombohedral),
                 ),
             ),
             "\"321\" is not the symbol of a setting of 32 with rhombohedral axes",
@@ -566,7 +565,7 @@ fn the_texts_of_tensors_say_what_is_wrong_and_how_to_pass_it() {
                 TensorKind::Polar,
                 IntrinsicSymmetry::Antisymmetric,
             )),
-            "TensorSpec::new: the index symmetry does not apply at the rank: a symmetric pair or \
+            "TensorSpec::new: the intrinsic symmetry does not apply at the rank: a symmetric pair or \
              total symmetry needs rank 2 or more, symmetric pairs rank 4, antisymmetry rank 2; \
              pass one that applies",
         ),
@@ -622,7 +621,7 @@ fn the_texts_of_the_names_of_tensors_list_what_is_read() {
         ),
         (
             read::<IntrinsicSymmetry>("x"),
-            "\"x\" is not an index symmetry: none, symmetric-first-pair, symmetric-last-pair, \
+            "\"x\" is not an intrinsic symmetry: none, symmetric-first-pair, symmetric-last-pair, \
              totally-symmetric, antisymmetric, symmetric-pairs or symmetric-pairs-exchangeable",
         ),
         (
@@ -752,7 +751,7 @@ fn an_error_names_the_method_the_caller_called_not_one_it_calls_inside() {
     assert_eq!(operation(shear.compose(&shear)), "SymOp::compose");
     // Reading builds the indices with `Hkil::new`.
     assert_eq!(operation("(1000)".parse::<Hkil>()), "Hkil::from_str");
-    // The conversion builds the lattice with `CellParameters::lattice`.
+    // The conversion builds the lattice with `CellParameters::lattice_basis`.
     let flat = CellParameters {
         a: 0.0,
         b: 1.0,
@@ -762,8 +761,8 @@ fn an_error_names_the_method_the_caller_called_not_one_it_calls_inside() {
         gamma: 90.0,
     };
     assert_eq!(
-        operation(symcrys::Lattice::try_from(flat)),
-        "Lattice::try_from"
+        operation(symcrys::lattices::LatticeBasis::try_from(flat)),
+        "LatticeBasis::try_from"
     );
     // The change of basis is built with `CoordinateChange::new`, which inverts P.
     let singular = Matrix::new([[r(1), r(1)], [r(1), r(1)]]);

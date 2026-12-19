@@ -18,10 +18,10 @@
 use crate::analysis::AffineOperationDescription;
 use crate::analysis::descriptions::describe_parts;
 use crate::analysis::orbits::caller::{fixing, image};
+use crate::basis::Coordinates;
 use crate::error::Result;
 use crate::group::translations::TranslationLattice;
 use crate::group::{Group, Law, action};
-use crate::lattice::Coordinates;
 use crate::math::exact::{self, BigFraction, Equation};
 use crate::math::normal_form::{hermite, nullspace, relations};
 use crate::math::wide::BigInt;
@@ -1091,12 +1091,13 @@ fn orbit_of<const N: usize, W: TranslationPart<N>, L: Law<Element = SymOp<N, Non
     Ok((orbit, image_of, pointwise))
 }
 
-/// The orbits of the fixed sets of the site groups other than the identity of a group, modulo the
-/// lattice: from the whole space on, the flats of each representative fixed by an element that
-/// does not fix all of it, each new one with its orbit, its images in the order in which the
-/// elements of `order` reach them. A flat F so found is the fixed set of its site group:
-/// F = F′ ∩ Fix(W, w) for a flat F′ = Fix(Stab F′) found before, so that Stab F holds Stab F′ and
-/// (W, w), whose fixed sets meet in F (`docs/conventions.md`, "Wyckoff positions").
+/// The orbits of the fixed sets of the site-symmetry groups other than the identity of a group,
+/// modulo the lattice: from the whole space on, the flats of each representative fixed by an
+/// element that does not fix all of it, each new one with its orbit, its images in the order in
+/// which the elements of `order` reach them. A flat F so found is the fixed set of its
+/// site-symmetry group: F = F′ ∩ Fix(W, w) for a flat F′ = Fix(Stab F′) found before, so that Stab
+/// F holds Stab F′ and (W, w), whose fixed sets meet in F (`docs/conventions.md`, "Wyckoff
+/// positions").
 ///
 /// Elements whose flats are known are left out. A point holds no smaller flat, and an element that
 /// fixes F pointwise fixes F alone. The flats of F fixed by (W, w)⁻¹ are those fixed by (W, w);
@@ -1160,8 +1161,8 @@ pub(crate) fn special_orbits<
     Ok(orbits)
 }
 
-/// The fixed sets of the site groups other than the identity of a group modulo the lattice
-/// ([`special_orbits`]), each with the order of its site group, the elements that fix it
+/// The fixed sets of the site-symmetry groups other than the identity of a group modulo the lattice
+/// ([`special_orbits`]), each with the order of its site-symmetry group, the elements that fix it
 /// pointwise.
 ///
 /// # Errors
@@ -1181,7 +1182,7 @@ pub(crate) fn special_sets<
     let orbits = special_orbits(group, lattice, &order)?;
     let mut out = Vec::new();
     for orbit in orbits {
-        // The site groups of an orbit are conjugate, of one order.
+        // The site-symmetry groups of an orbit are conjugate, of one order.
         let order =
             crate::group::action::stabiliser(ops, |op| orbit[0].is_fixed_by(op, lattice))?.len();
         out.extend(orbit.into_iter().map(|e| (e, order)));

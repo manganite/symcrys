@@ -7,8 +7,8 @@
 mod common;
 
 use proptest::prelude::*;
-use symcrys::crystal_classes::CellParameters;
-use symcrys::{Error, Hkl, Lattice, Matrix, Uvw, Vector};
+use symcrys::lattices::{CellParameters, LatticeBasis};
+use symcrys::{Error, Hkl, Matrix, Uvw, Vector};
 
 /// Angles come from the platform's `atan2` (GUIDE.md §4): two computations of one angle agree
 /// within this many degrees.
@@ -33,7 +33,7 @@ fn flatness(p: &CellParameters) -> f64 {
 /// cross products over the volume; and angles as `atan2` of the cross and the dot product of
 /// Cartesian vectors.
 mod plain {
-    use symcrys::crystal_classes::CellParameters;
+    use symcrys::lattices::CellParameters;
 
     pub fn basis(p: &CellParameters) -> [[f64; 3]; 3] {
         let [ca, cb, cg] = [p.alpha, p.beta, p.gamma].map(|x| x.to_radians().cos());
@@ -180,7 +180,7 @@ proptest! {
 
     #[test]
     fn lattices_agree_with_the_textbook_computation(p in parameters(), u in index(), v in index()) {
-        let lattice = p.lattice().unwrap();
+        let lattice = p.lattice_basis().unwrap();
         let plain_basis = plain::basis(&p);
         prop_assert!(close_basis(&p, lattice.basis(), &plain_basis), "{:?} against {plain_basis:?}", lattice.basis());
         let basis = *lattice.basis().rows();
@@ -212,7 +212,7 @@ proptest! {
 
     #[test]
     fn a_cell_gives_back_its_parameters(p in parameters()) {
-        let back = p.lattice().unwrap().parameters();
+        let back = p.lattice_basis().unwrap().parameters();
         for (x, y) in [(back.a, p.a), (back.b, p.b), (back.c, p.c)] {
             prop_assert!(relative(x, y) <= 8.0 * f64::EPSILON, "{x} against {y}");
         }
@@ -223,7 +223,7 @@ proptest! {
 
     #[test]
     fn the_reciprocal_basis_is_dual_to_the_basis(p in parameters()) {
-        let lattice = p.lattice().unwrap();
+        let lattice = p.lattice_basis().unwrap();
         let reciprocal = lattice.reciprocal().unwrap();
         let product = lattice.basis().transpose().checked_mul(&reciprocal).unwrap();
         // The rounding of an inverse grows with the condition number ‖A‖·‖A⁻¹‖ of the basis.
@@ -240,9 +240,9 @@ proptest! {
         v in index(),
         k in -900_i32..=900,
     ) {
-        let lattice = p.lattice().unwrap();
+        let lattice = p.lattice_basis().unwrap();
         let s = pow2(k / 2) * pow2(k - k / 2);
-        let Ok(scaled) = Lattice::new(lattice.basis().map(|x| x * s)) else {
+        let Ok(scaled) = LatticeBasis::new(lattice.basis().map(|x| x * s)) else {
             return Ok(());
         };
         let (q, qs) = (lattice.parameters(), scaled.parameters());
@@ -273,7 +273,7 @@ fn a_nearly_flat_cell_agrees_with_the_textbook_computation_within_its_condition(
         beta: 114.091_818_174_837_67,
         gamma: 122.509_047_596_352_63,
     };
-    let lattice = p.lattice().unwrap();
+    let lattice = p.lattice_basis().unwrap();
     let plain_basis = plain::basis(&p);
     let ratio = flatness(&p);
     assert!((0.05..0.06).contains(&ratio), "{ratio}");
@@ -286,7 +286,7 @@ fn a_nearly_flat_cell_agrees_with_the_textbook_computation_within_its_condition(
 
 #[test]
 fn cells_of_extreme_edges_are_regular_and_refuse_only_what_does_not_fit() {
-    let l = Lattice::new([[1e200, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1e-200]]).unwrap();
+    let l = LatticeBasis::new([[1e200, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1e-200]]).unwrap();
     assert!(matches!(l.metric(), Err(Error::OutOfRange { .. })));
     let p = l.parameters();
     assert_eq!((p.a, p.b, p.c), (1e200, 1.0, 1e-200));
@@ -308,7 +308,7 @@ fn cells_of_extreme_edges_are_regular_and_refuse_only_what_does_not_fit() {
         beta: 90.0,
         gamma: 120.0,
     };
-    let lattice = big.lattice().unwrap();
+    let lattice = big.lattice_basis().unwrap();
     assert!((lattice.parameters().gamma - 120.0).abs() < 1e-12);
     let flat = CellParameters {
         a: 1.0,
@@ -318,7 +318,10 @@ fn cells_of_extreme_edges_are_regular_and_refuse_only_what_does_not_fit() {
         beta: 90.0,
         gamma: 179.999_999_9,
     };
-    assert!(matches!(flat.lattice(), Err(Error::InvalidInput { .. })));
+    assert!(matches!(
+        flat.lattice_basis(),
+        Err(Error::InvalidInput { .. })
+    ));
     let negative = CellParameters {
         a: -1.0,
         b: 1.0,
@@ -328,11 +331,11 @@ fn cells_of_extreme_edges_are_regular_and_refuse_only_what_does_not_fit() {
         gamma: 90.0,
     };
     assert!(matches!(
-        negative.lattice(),
+        negative.lattice_basis(),
         Err(Error::InvalidInput { .. })
     ));
     assert!(matches!(
-        Lattice::new([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 0.0]]),
+        LatticeBasis::new([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 0.0]]),
         Err(Error::Singular { .. })
     ));
 }

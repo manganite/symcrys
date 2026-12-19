@@ -15,7 +15,7 @@ const WORDS: [&str; 21] = [
 /// rustdoc); a path (`::`); a word followed by `(`, `<` or `!` (a call, a generic type, a macro); a
 /// field or method (`a.b`); a word with `_` between two letters or at its start (snake case,
 /// screaming snake case, a variant such as `_32`); a word in camel case (`ToleranceKind`, not
-/// `NaN`); a word of [`WORDS`]. Blind spots: a type named by one word (`Lattice`, `Hkl`) passes,
+/// `NaN`); a word of [`WORDS`]. Blind spots: a type named by one word (`LatticeBasis`, `Hkl`) passes,
 /// and `e.g.`, an oriented symbol such as `m.mm` or `h<k` would be taken for an item.
 pub(crate) fn items_of_rust(text: &str) -> Vec<String> {
     let mut found = Vec::new();
@@ -97,7 +97,7 @@ fn the_patterns_find_items_of_rust_and_pass_values_and_notation() {
         "aP, mP, oS, hR, cF",
         "p2mg, p 2 m g, pm; P4/mmm, Fm-3m",
         "1.8·10³⁰⁸ and 0.25, not NaN",
-        "an index symmetry: none, symmetric-first-pair",
+        "an intrinsic symmetry: none, symmetric-first-pair",
         "pass i = −(h + k)",
     ] {
         assert_eq!(items_of_rust(value), Vec::<String>::new(), "{value}");

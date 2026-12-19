@@ -4,8 +4,8 @@
 
 use std::convert::Infallible;
 
+use crate::basis::Coordinates;
 use crate::group::action;
-use crate::lattice::Coordinates;
 use crate::math::normal_form::primitive_echelon;
 use crate::math::{Matrix, Vector};
 use crate::op::PointOp;

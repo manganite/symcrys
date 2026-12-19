@@ -6,7 +6,8 @@
 
 mod common;
 
-use symcrys::crystal_classes::{CrystalClass, CrystalSystem, LatticeAxes, UniqueAxis};
+use symcrys::crystal_classes::{CrystalClass, CrystalSystem};
+use symcrys::lattices::{AxialSystem, UniqueAxis};
 use symcrys::{CatalogueKey, Matrix};
 
 /// The class of a short symbol, which must be the key of one.
@@ -153,9 +154,9 @@ fn every_printed_setting_has_the_general_position_in_printed_order() {
         // The hexagonal classes, whose symbols begin with 6 or -6, are printed in hexagonal axes
         // without a headline that says so.
         let expected_axes = match axes {
-            "hexagonal axes" => Some(LatticeAxes::Hexagonal),
-            "rhombohedral axes" => Some(LatticeAxes::Rhombohedral),
-            _ if short.trim_start_matches('-').starts_with('6') => Some(LatticeAxes::Hexagonal),
+            "hexagonal axes" => Some(AxialSystem::Hexagonal),
+            "rhombohedral axes" => Some(AxialSystem::Rhombohedral),
+            _ if short.trim_start_matches('-').starts_with('6') => Some(AxialSystem::Hexagonal),
             _ => None,
         };
         assert_eq!(setting.axes(), expected_axes, "{short} {axes}");

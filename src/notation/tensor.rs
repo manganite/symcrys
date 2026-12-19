@@ -51,7 +51,7 @@ macro_rules! names {
 
 names!(TensorKind, "a kind of tensor", [TensorKind::Polar => "polar", TensorKind::Axial => "axial"]);
 names!(TimeParity, "a parity under time reversal", [TimeParity::Even => "even", TimeParity::Odd => "odd"]);
-names!(IntrinsicSymmetry, "an index symmetry", [
+names!(IntrinsicSymmetry, "an intrinsic symmetry", [
     IntrinsicSymmetry::General => "none",
     IntrinsicSymmetry::SymmetricFirstPair => "symmetric-first-pair",
     IntrinsicSymmetry::SymmetricLastPair => "symmetric-last-pair",

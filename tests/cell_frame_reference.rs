@@ -11,8 +11,7 @@
 mod common;
 
 use common::markdown::Document;
-use symcrys::crystal_classes::CellParameters;
-use symcrys::plane_point_groups::PlaneCellParameters;
+use symcrys::lattices::{CellParameters, PlaneCellParameters};
 
 const REFERENCE: &str = "references/itc/vol-b-2008-1.1.5.2-cartesian-frame.md";
 
@@ -177,7 +176,7 @@ fn the_basis_of_a_cell_is_that_of_the_printed_construction_with_r_l_a_and_r_star
     assert!(cells.len() > 500, "{} cells", cells.len());
     for p in cells {
         let t = printed_components(&p);
-        let lattice = p.lattice().unwrap();
+        let lattice = p.lattice_basis().unwrap();
         let basis = lattice.basis().rows();
         let scale = p.a.max(p.b).max(p.c);
         for (k, t_k) in t.iter().enumerate() {
@@ -198,7 +197,7 @@ fn the_basis_of_a_cell_is_that_of_the_printed_construction_with_r_l_a_and_r_star
 fn a_cell_of_the_plane_is_the_section_z_0_of_the_frame_of_a_cell() {
     let (a, b) = (3.2, 4.7);
     for gamma in [55.0, 60.0, 90.0, 104.5, 120.0, 128.0] {
-        let plane = PlaneCellParameters { a, b, gamma }.lattice().unwrap();
+        let plane = PlaneCellParameters { a, b, gamma }.lattice_basis().unwrap();
         let space = CellParameters {
             a,
             b,
@@ -207,7 +206,7 @@ fn a_cell_of_the_plane_is_the_section_z_0_of_the_frame_of_a_cell() {
             beta: 90.0,
             gamma,
         }
-        .lattice()
+        .lattice_basis()
         .unwrap();
         let (plane, space) = (plane.basis().rows(), space.basis().rows());
         for i in 0..2 {

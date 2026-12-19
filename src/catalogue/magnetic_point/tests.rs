@@ -86,7 +86,7 @@ fn setting_indices_outside_the_range_are_refused() {
 
 #[test]
 fn a_printed_spelling_of_a_key_names_every_setting_whose_symbol_the_key_is() {
-    use crate::lattice::UniqueAxis;
+    use crate::basis::UniqueAxis;
     // 21'/m is the printed spelling of the key 2/m1', the short symbol of all three settings of
     // the grey group; each unique axis chooses one of them, as the key itself does.
     let grey: MagneticPointGroup = "2/m1'".parse().unwrap();

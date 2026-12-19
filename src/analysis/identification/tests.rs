@@ -1,9 +1,9 @@
 use super::Identified;
+use crate::basis::CoordinateChange;
 use crate::catalogue::point_group::family::PointGroups;
 use crate::catalogue::{CatalogueKey, PlaneGroup, PlanePointGroup, PointGroupKey};
 use crate::error::{ConventionalDefect, Error};
 use crate::group::AffineGroup;
-use crate::lattice::CoordinateChange;
 use crate::math::{Matrix, Rational, Vector};
 use crate::op::{AffineOp, NonMagnetic, PointOp};
 

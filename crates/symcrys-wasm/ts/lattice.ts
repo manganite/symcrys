@@ -1,5 +1,5 @@
-// Lattices and the parameters of cells (`crates/MAPPING.md`, "Lattices, cells and changes of
-// coordinates", and the modules `crystal_classes` and `plane_point_groups`): `Lattice`,
+// Lattice bases and the parameters of cells (`crates/MAPPING.md`, the module `lattices`, and
+// "Changes of coordinates"): `LatticeBasis`,
 // `CellParameters`, `PlaneCellParameters` and `CellAngles`, immutable values that hold their data
 // as plain values (rule Q), and the kinds of argument of the questions of directions and faces.
 // Every value is made, read and answered by the crate.
@@ -86,17 +86,17 @@ function anglesOf(data: Float64Array): AngleParameters {
 /**
  * A vector of direct space by its coefficients in the basis a, b, c of a lattice (in the plane a,
  * b; on the line a): a lattice direction {@link Uvw}, or a vector, exact (an array of `Rational`s)
- * or in floating point (an array of numbers). The argument of {@link Lattice.direction},
- * {@link Lattice.angleBetweenDirections} and {@link CoordinateChange.direction}.
+ * or in floating point (an array of numbers). The argument of {@link LatticeBasis.direction},
+ * {@link LatticeBasis.angleBetweenDirections} and {@link CoordinateChange.direction}.
  *
  * @see {@link https://docs.rs/symcrys/latest/symcrys/trait.DirectVector.html | DirectVector} of
  * the crate.
  * @example
  * ```ts
- * import { Lattice, Rational, Uvw } from 'symcrys';
+ * import { LatticeBasis, Rational, Uvw } from 'symcrys';
  * import type { DirectVector } from 'symcrys';
  *
- * const cubic = new Lattice([[2, 0, 0], [0, 2, 0], [0, 0, 2]]);
+ * const cubic = new LatticeBasis([[2, 0, 0], [0, 2, 0], [0, 0, 2]]);
  * const half = new Rational(1, 2);
  * const kinds: DirectVector[] = [new Uvw(1, 0, 0), [half, Rational.ZERO, Rational.ZERO], [0.5, 0, 0]];
  * kinds.map((u) => cubic.direction(u)); // => [[1, 0, 0], [1, 0, 0], [1, 0, 0]]
@@ -107,17 +107,17 @@ export type DirectVector = Uvw | readonly Rational[] | readonly number[];
 /**
  * A vector of reciprocal space by its coefficients in the reciprocal basis a*, b*, c* of a
  * lattice: the Miller indices of a face {@link Hkl}, or a vector, exact (an array of `Rational`s)
- * or in floating point (an array of numbers). The argument of {@link Lattice.faceNormal},
- * {@link Lattice.angleBetweenFaces} and {@link CoordinateChange.face}.
+ * or in floating point (an array of numbers). The argument of {@link LatticeBasis.faceNormal},
+ * {@link LatticeBasis.angleBetweenFaces} and {@link CoordinateChange.face}.
  *
  * @see {@link https://docs.rs/symcrys/latest/symcrys/trait.ReciprocalVector.html |
  * ReciprocalVector} of the crate.
  * @example
  * ```ts
- * import { Hkl, Lattice } from 'symcrys';
+ * import { Hkl, LatticeBasis } from 'symcrys';
  * import type { ReciprocalVector } from 'symcrys';
  *
- * const cubic = new Lattice([[2, 0, 0], [0, 2, 0], [0, 0, 2]]);
+ * const cubic = new LatticeBasis([[2, 0, 0], [0, 2, 0], [0, 0, 2]]);
  * const kinds: ReciprocalVector[] = [new Hkl(0, 0, 1), [0, 0, 3]];
  * kinds.map((h) => cubic.faceNormal(h)); // => [[0, 0, 1], [0, 0, 1]]
  * ```
@@ -129,17 +129,18 @@ export type ReciprocalVector = Hkl | readonly Rational[] | readonly number[];
  * finite entries and not degenerate (the ratio of the determinant to the product of the edge
  * lengths above `tolerances.FLAT_CELL_RATIO`). Immutable; the dimension is the number of rows.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/struct.Lattice.html | Lattice} of the crate.
+ * @see {@link https://docs.rs/symcrys/latest/symcrys/lattices/struct.LatticeBasis.html |
+ * LatticeBasis} of the crate.
  * @example
  * ```ts
- * import { Lattice, Uvw } from 'symcrys';
+ * import { LatticeBasis, Uvw } from 'symcrys';
  *
- * const cubic = new Lattice([[2, 0, 0], [0, 2, 0], [0, 0, 2]]);
+ * const cubic = new LatticeBasis([[2, 0, 0], [0, 2, 0], [0, 0, 2]]);
  * cubic.metric(); // => [[4, 0, 0], [0, 4, 0], [0, 0, 4]]
  * cubic.angleBetweenDirections(new Uvw(1, 1, 0), new Uvw(1, 0, 0)); // => 45
  * ```
  */
-export class Lattice {
+export class LatticeBasis {
   readonly #basis: readonly (readonly number[])[];
 
   /**
@@ -150,9 +151,9 @@ export class Lattice {
    * for an entry that is not finite, `Singular` for a degenerate basis.
    * @example
    * ```ts
-   * import { Lattice } from 'symcrys';
+   * import { LatticeBasis } from 'symcrys';
    *
-   * new Lattice([[3, 0], [0, 4]]).basis(); // => [[3, 0], [0, 4]]
+   * new LatticeBasis([[3, 0], [0, 4]]).basis(); // => [[3, 0], [0, 4]]
    * ```
    */
   constructor(basis: readonly (readonly number[])[]);
@@ -160,27 +161,27 @@ export class Lattice {
     const basis =
       args[0] === GIVEN
         ? (args[1] as readonly (readonly number[])[])
-        : rowsOf(call(() => native.lattice_new(basisInput(args[0], 'basis', 'Lattice'))));
+        : rowsOf(call(() => native.lattice_basis_new(basisInput(args[0], 'basis', 'LatticeBasis'))));
     this.#basis = rows(basis);
     Object.freeze(this);
   }
 
   /**
-   * Reads the JSON form that {@link Lattice.toJSON} writes, `{ basis }`, as the constructor reads
+   * Reads the JSON form that {@link LatticeBasis.toJSON} writes, `{ basis }`, as the constructor reads
    * its argument.
    *
    * @throws TypeError where `json` is no object; the errors of the constructor.
    * @example
    * ```ts
-   * import { Lattice } from 'symcrys';
+   * import { LatticeBasis } from 'symcrys';
    *
-   * Lattice.fromJSON({ basis: [[1, 0], [0, 2]] }).basis(); // => [[1, 0], [0, 2]]
+   * LatticeBasis.fromJSON({ basis: [[1, 0], [0, 2]] }).basis(); // => [[1, 0], [0, 2]]
    * ```
    */
-  static fromJSON(json: unknown): Lattice {
-    const operation = 'Lattice.fromJSON';
-    const { basis } = jsonObject(json, 'Lattice', '{ basis }', operation);
-    return given(Lattice, rowsOf(call(() => native.lattice_from_json(basisInput(basis, 'basis', operation)))));
+  static fromJSON(json: unknown): LatticeBasis {
+    const operation = 'LatticeBasis.fromJSON';
+    const { basis } = jsonObject(json, 'LatticeBasis', '{ basis }', operation);
+    return given(LatticeBasis, rowsOf(call(() => native.lattice_basis_from_json(basisInput(basis, 'basis', operation)))));
   }
 
   /**
@@ -188,9 +189,9 @@ export class Lattice {
    *
    * @example
    * ```ts
-   * import { Lattice } from 'symcrys';
+   * import { LatticeBasis } from 'symcrys';
    *
-   * new Lattice([[1, 0, 0], [0, 1, 0], [0, 0, 1]]).basis()[2]; // => [0, 0, 1]
+   * new LatticeBasis([[1, 0, 0], [0, 1, 0], [0, 0, 1]]).basis()[2]; // => [0, 0, 1]
    * ```
    */
   basis(): readonly (readonly number[])[] {
@@ -204,13 +205,13 @@ export class Lattice {
    * `number`.
    * @example
    * ```ts
-   * import { Lattice } from 'symcrys';
+   * import { LatticeBasis } from 'symcrys';
    *
-   * new Lattice([[2, 1, 0], [0, 3, 1], [0, 0, 4]]).metric(); // => [[4, 2, 0], [2, 10, 3], [0, 3, 17]]
+   * new LatticeBasis([[2, 1, 0], [0, 3, 1], [0, 0, 4]]).metric(); // => [[4, 2, 0], [2, 10, 3], [0, 3, 17]]
    * ```
    */
   metric(): readonly (readonly number[])[] {
-    return rowsOf(call(() => native.lattice_metric(this.#input('Lattice.metric'))));
+    return rowsOf(call(() => native.lattice_basis_metric(this.#input('LatticeBasis.metric'))));
   }
 
   /**
@@ -221,13 +222,13 @@ export class Lattice {
    * `number`.
    * @example
    * ```ts
-   * import { Lattice } from 'symcrys';
+   * import { LatticeBasis } from 'symcrys';
    *
-   * new Lattice([[2, 0], [0, 4]]).reciprocal(); // => [[0.5, 0], [0, 0.25]]
+   * new LatticeBasis([[2, 0], [0, 4]]).reciprocal(); // => [[0.5, 0], [0, 0.25]]
    * ```
    */
   reciprocal(): readonly (readonly number[])[] {
-    return rowsOf(call(() => native.lattice_reciprocal(this.#input('Lattice.reciprocal'))));
+    return rowsOf(call(() => native.lattice_basis_reciprocal(this.#input('LatticeBasis.reciprocal'))));
   }
 
   /**
@@ -239,15 +240,15 @@ export class Lattice {
    * not finite, `ZeroVector` for the zero vector.
    * @example
    * ```ts
-   * import { Lattice, Uvw } from 'symcrys';
+   * import { LatticeBasis, Uvw } from 'symcrys';
    *
-   * new Lattice([[2, 0], [0, 2]]).direction(new Uvw(3, 4)); // => [0.6, 0.8]
+   * new LatticeBasis([[2, 0], [0, 2]]).direction(new Uvw(3, 4)); // => [0.6, 0.8]
    * ```
    */
   direction(uvw: DirectVector): readonly number[] {
-    const operation = 'Lattice.direction';
+    const operation = 'LatticeBasis.direction';
     const [kind, direction] = directInput(uvw, 'uvw', operation);
-    return numbersOf(call(() => native.lattice_direction(this.#input(operation), kind, direction)));
+    return numbersOf(call(() => native.lattice_basis_direction(this.#input(operation), kind, direction)));
   }
 
   /**
@@ -259,15 +260,15 @@ export class Lattice {
    * not finite, `ZeroVector` for the zero vector.
    * @example
    * ```ts
-   * import { Hkl, Lattice } from 'symcrys';
+   * import { Hkl, LatticeBasis } from 'symcrys';
    *
-   * new Lattice([[1, 0], [0, 1]]).faceNormal(new Hkl(0, -1)); // => [0, -1]
+   * new LatticeBasis([[1, 0], [0, 1]]).faceNormal(new Hkl(0, -1)); // => [0, -1]
    * ```
    */
   faceNormal(hkl: ReciprocalVector): readonly number[] {
-    const operation = 'Lattice.faceNormal';
+    const operation = 'LatticeBasis.faceNormal';
     const [kind, face] = reciprocalInput(hkl, 'hkl', operation);
-    return numbersOf(call(() => native.lattice_face_normal(this.#input(operation), kind, face)));
+    return numbersOf(call(() => native.lattice_basis_face_normal(this.#input(operation), kind, face)));
   }
 
   /**
@@ -282,17 +283,17 @@ export class Lattice {
    * import { CellParameters, Uvw } from 'symcrys';
    *
    * const hexagonal = new CellParameters({ a: 1, b: 1, c: 1, alpha: 90, beta: 90, gamma: 120 });
-   * const lattice = hexagonal.lattice();
+   * const lattice = hexagonal.latticeBasis();
    * lattice.angleBetweenDirections(new Uvw(1, 0, 0), new Uvw(0, 0, 1)); // => 90
    * Math.round(lattice.angleBetweenDirections(new Uvw(1, 0, 0), new Uvw(0, 1, 0))); // => 120
    * ```
    */
   angleBetweenDirections(u: DirectVector, v: DirectVector): number {
-    const operation = 'Lattice.angleBetweenDirections';
+    const operation = 'LatticeBasis.angleBetweenDirections';
     const [uKind, uInput] = directInput(u, 'u', operation);
     const [vKind, vInput] = directInput(v, 'v', operation);
     return call(() =>
-      native.lattice_angle_between_directions(this.#input(operation), uKind, uInput, vKind, vInput),
+      native.lattice_basis_angle_between_directions(this.#input(operation), uKind, uInput, vKind, vInput),
     );
   }
 
@@ -308,15 +309,15 @@ export class Lattice {
    * import { CellParameters, Hkl } from 'symcrys';
    *
    * const hexagonal = new CellParameters({ a: 1, b: 1, c: 1, alpha: 90, beta: 90, gamma: 120 });
-   * Math.round(hexagonal.lattice().angleBetweenFaces(new Hkl(1, 0, 0), new Hkl(0, 1, 0))); // => 60
+   * Math.round(hexagonal.latticeBasis().angleBetweenFaces(new Hkl(1, 0, 0), new Hkl(0, 1, 0))); // => 60
    * ```
    */
   angleBetweenFaces(h1: ReciprocalVector, h2: ReciprocalVector): number {
-    const operation = 'Lattice.angleBetweenFaces';
+    const operation = 'LatticeBasis.angleBetweenFaces';
     const [kind1, input1] = reciprocalInput(h1, 'h1', operation);
     const [kind2, input2] = reciprocalInput(h2, 'h2', operation);
     return call(() =>
-      native.lattice_angle_between_faces(this.#input(operation), kind1, input1, kind2, input2),
+      native.lattice_basis_angle_between_faces(this.#input(operation), kind1, input1, kind2, input2),
     );
   }
 
@@ -333,10 +334,10 @@ export class Lattice {
    * is not.
    * @example
    * ```ts
-   * import { CrystalClass, Lattice } from 'symcrys';
+   * import { CrystalClass, LatticeBasis } from 'symcrys';
    *
    * // A tetragonal lattice keeps the 16 operations of 4/mmm of the 48 of m-3m.
-   * const tetragonal = new Lattice([[1, 0, 0], [0, 1, 0], [0, 0, 2]]);
+   * const tetragonal = new LatticeBasis([[1, 0, 0], [0, 1, 0], [0, 0, 2]]);
    * tetragonal.operationsInBravaisGroup(CrystalClass.of('m-3m').defaultSetting().operations()).length; // => 16
    * ```
    */
@@ -344,11 +345,11 @@ export class Lattice {
     operations: readonly PointOp[] | readonly PointOp<boolean>[],
     options?: { readonly tolerance?: number | undefined },
   ): readonly number[] {
-    const operation = 'Lattice.operationsInBravaisGroup';
+    const operation = 'LatticeBasis.operationsInBravaisGroup';
     const input = operationsArgument(operations, 'the operations', operation);
     const { tolerance } = optionsOf(options, operation, ['tolerance']);
     return numbersOf(
-      call(() => native.lattice_operations_in_bravais_group(this.#input(operation), input, tolerance)),
+      call(() => native.lattice_basis_operations_in_bravais_group(this.#input(operation), input, tolerance)),
     );
   }
 
@@ -360,28 +361,28 @@ export class Lattice {
    * @throws a `RangeError` for a lattice of the line.
    * @example
    * ```ts
-   * import { Lattice } from 'symcrys';
+   * import { LatticeBasis } from 'symcrys';
    *
-   * new Lattice([[2, 0, 0], [0, 3, 0], [0, 0, 4]]).parameters().toJSON(); // => { a: 2, b: 3, c: 4, alpha: 90, beta: 90, gamma: 90 }
-   * new Lattice([[2, 0], [0, 3]]).parameters().toJSON(); // => { a: 2, b: 3, gamma: 90 }
+   * new LatticeBasis([[2, 0, 0], [0, 3, 0], [0, 0, 4]]).parameters().toJSON(); // => { a: 2, b: 3, c: 4, alpha: 90, beta: 90, gamma: 90 }
+   * new LatticeBasis([[2, 0], [0, 3]]).parameters().toJSON(); // => { a: 2, b: 3, gamma: 90 }
    * ```
    */
   parameters(): CellParameters | PlaneCellParameters {
     // The crate gives the parameters of space for a basis of three rows, of the plane for two.
-    const parameters = call(() => native.lattice_parameters(this.#input('Lattice.parameters')));
+    const parameters = call(() => native.lattice_basis_parameters(this.#input('LatticeBasis.parameters')));
     return this.#basis.length === 3
       ? given(CellParameters, spaceOf(parameters))
       : given(PlaneCellParameters, planeOf(parameters));
   }
 
   /**
-   * The JSON form, the basis, which {@link Lattice.fromJSON} reads.
+   * The JSON form, the basis, which {@link LatticeBasis.fromJSON} reads.
    *
    * @example
    * ```ts
-   * import { Lattice } from 'symcrys';
+   * import { LatticeBasis } from 'symcrys';
    *
-   * JSON.stringify(new Lattice([[1, 0], [0, 2]])); // => '{"basis":[[1,0],[0,2]]}'
+   * JSON.stringify(new LatticeBasis([[1, 0], [0, 2]])); // => '{"basis":[[1,0],[0,2]]}'
    * ```
    */
   toJSON(): { basis: readonly (readonly number[])[] } {
@@ -392,19 +393,19 @@ export class Lattice {
    * Whether the two are the same lattice, of the same basis; lattices of different dimensions
    * never are.
    *
-   * @throws TypeError where `other` is no `Lattice`.
+   * @throws TypeError where `other` is no `LatticeBasis`.
    * @example
    * ```ts
-   * import { Lattice } from 'symcrys';
+   * import { LatticeBasis } from 'symcrys';
    *
-   * new Lattice([[1, 0], [0, 1]]).equals(new Lattice([[1, 0], [0, 1]])); // => true
+   * new LatticeBasis([[1, 0], [0, 1]]).equals(new LatticeBasis([[1, 0], [0, 1]])); // => true
    * ```
    */
-  equals(other: Lattice): boolean {
-    const operation = 'Lattice.equals';
-    const o = instance(other, Lattice, 'other', operation);
+  equals(other: LatticeBasis): boolean {
+    const operation = 'LatticeBasis.equals';
+    const o = instance(other, LatticeBasis, 'other', operation);
     return call(() =>
-      native.lattice_equals(this.#input(operation), basisInput(o.#basis, 'the other basis', operation)),
+      native.lattice_basis_equals(this.#input(operation), basisInput(o.#basis, 'the other basis', operation)),
     );
   }
 
@@ -433,14 +434,14 @@ interface SpaceFields {
 /**
  * The parameters of a cell of space: edge lengths and angles in degrees. Immutable.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/crystal_classes/struct.CellParameters.html |
+ * @see {@link https://docs.rs/symcrys/latest/symcrys/lattices/struct.CellParameters.html |
  * CellParameters} of the crate.
  * @example
  * ```ts
  * import { CellParameters } from 'symcrys';
  *
  * const cell = new CellParameters({ a: 1, b: 1, c: 1, alpha: 90, beta: 90, gamma: 120 });
- * cell.lattice().basis()[0]; // => [1, -0.5, 0]
+ * cell.latticeBasis().basis()[0]; // => [1, -0.5, 0]
  * ```
  */
 export class CellParameters {
@@ -512,8 +513,8 @@ export class CellParameters {
   readonly gamma: number;
 
   /**
-   * The parameters of the cell, numbers; whether they give a cell {@link CellParameters.lattice}
-   * decides.
+   * The parameters of the cell, numbers; whether they give a cell {@link
+   * CellParameters.latticeBasis} decides.
    *
    * @throws TypeError where `parameters` is no object or a parameter no number; a `RangeError`
    * for a parameter that is not finite, which a JSON form cannot hold.
@@ -577,14 +578,14 @@ export class CellParameters {
   }
 
   /**
-   * The lattice of the cell in the Cartesian frame of the crate: a along x, b in the xy plane
+   * The lattice basis of the cell in the Cartesian frame of the crate: a along x, b in the xy plane
    * (y > 0), c towards +z, so that z ∥ c* (ITC Vol. B, 3rd ed. (2008), § 1.1.5.2, Eqs.
    * (1.1.5.12)–(1.1.5.14), p. 8, with x = e₁, y = −e₃, z = e₂).
    *
    * @throws a {@link SymcrysError} of the kind `InvalidInput` for an edge length that is not
    * positive or angles that give no cell,
    * `OutOfRange` for an entry or an edge length of the basis beyond the range of `number`,
-   * `Singular` for a basis that `new Lattice` refuses as degenerate, which angles can give near
+   * `Singular` for a basis that `new LatticeBasis` refuses as degenerate, which angles can give near
    * the bound, or farther inside it where an entry of the basis is subnormal, wherever the
    * rounding of the entries makes the basis flatter than the angles.
    * @example
@@ -592,15 +593,15 @@ export class CellParameters {
    * import { CellParameters } from 'symcrys';
    *
    * const cell = new CellParameters({ a: 1, b: 1, c: 1, alpha: 90, beta: 90, gamma: 120 });
-   * cell.lattice().basis(); // => [[1, -0.5, 0], [0, Math.sqrt(3) / 2, 0], [0, 0, 1]]
+   * cell.latticeBasis().basis(); // => [[1, -0.5, 0], [0, Math.sqrt(3) / 2, 0], [0, 0, 1]]
    * ```
    */
-  lattice(): Lattice {
+  latticeBasis(): LatticeBasis {
     return given(
-      Lattice,
+      LatticeBasis,
       rowsOf(
         call(() =>
-          native.cell_parameters_lattice(this.a, this.b, this.c, this.alpha, this.beta, this.gamma),
+          native.cell_parameters_lattice_basis(this.a, this.b, this.c, this.alpha, this.beta, this.gamma),
         ),
       ),
     );
@@ -679,13 +680,13 @@ interface PlaneFields {
 /**
  * The parameters of a cell of the plane: edge lengths and the angle in degrees. Immutable.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/plane_point_groups/struct.PlaneCellParameters.html |
+ * @see {@link https://docs.rs/symcrys/latest/symcrys/lattices/struct.PlaneCellParameters.html |
  * PlaneCellParameters} of the crate.
  * @example
  * ```ts
  * import { PlaneCellParameters } from 'symcrys';
  *
- * new PlaneCellParameters({ a: 2, b: 3, gamma: 90 }).lattice().basis(); // => [[2, 0], [0, 3]]
+ * new PlaneCellParameters({ a: 2, b: 3, gamma: 90 }).latticeBasis().basis(); // => [[2, 0], [0, 3]]
  * ```
  */
 export class PlaneCellParameters {
@@ -725,7 +726,7 @@ export class PlaneCellParameters {
 
   /**
    * The parameters of the cell of the plane, numbers; whether they give a cell
-   * {@link PlaneCellParameters.lattice} decides.
+   * {@link PlaneCellParameters.latticeBasis} decides.
    *
    * @throws TypeError where `parameters` is no object or a parameter no number; a `RangeError`
    * for a parameter that is not finite, which a JSON form cannot hold.
@@ -775,26 +776,26 @@ export class PlaneCellParameters {
   }
 
   /**
-   * The lattice of the cell of the plane: a along x, b at the angle γ from it with y > 0, the
+   * The lattice basis of the cell of the plane: a along x, b at the angle γ from it with y > 0, the
    * section z = 0 of the frame of a cell of space with α = β = 90°.
    *
    * @throws a {@link SymcrysError} of the kind `InvalidInput` for an edge length that is not
    * positive or an angle that gives no cell,
    * `OutOfRange` for an entry or an edge length of the basis beyond the range of `number`,
-   * `Singular` for a basis that `new Lattice` refuses as degenerate, which an angle can give
+   * `Singular` for a basis that `new LatticeBasis` refuses as degenerate, which an angle can give
    * near the bound, or farther inside it where an entry of the basis is subnormal, wherever the
    * rounding of the entries makes the basis flatter than the angle.
    * @example
    * ```ts
    * import { PlaneCellParameters } from 'symcrys';
    *
-   * new PlaneCellParameters({ a: 1, b: 1, gamma: 120 }).lattice().basis(); // => [[1, -0.5], [0, Math.sqrt(3) / 2]]
+   * new PlaneCellParameters({ a: 1, b: 1, gamma: 120 }).latticeBasis().basis(); // => [[1, -0.5], [0, Math.sqrt(3) / 2]]
    * ```
    */
-  lattice(): Lattice {
+  latticeBasis(): LatticeBasis {
     return given(
-      Lattice,
-      rowsOf(call(() => native.plane_cell_parameters_lattice(this.a, this.b, this.gamma))),
+      LatticeBasis,
+      rowsOf(call(() => native.plane_cell_parameters_lattice_basis(this.a, this.b, this.gamma))),
     );
   }
 
@@ -850,7 +851,7 @@ interface AngleFields {
 /**
  * The angles of a cell in degrees. Immutable.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/crystal_classes/struct.CellAngles.html |
+ * @see {@link https://docs.rs/symcrys/latest/symcrys/lattices/struct.CellAngles.html |
  * CellAngles} of the crate.
  * @example
  * ```ts
@@ -948,9 +949,9 @@ export class CellAngles {
   /**
    * Whether the angles belong to a cell: each between 0° and 180°, and the axes not in one plane
    * (V/(abc) above `tolerances.FLAT_CELL_RATIO`). The angles alone decide it: a cell whose angles
-   * lie near the bound, or farther inside it where an entry of the basis is subnormal, can still
-   * be refused by {@link CellParameters.lattice}, where the rounding of the entries of the basis
-   * makes it flatter than the angles and `new Lattice` refuses it.
+   * lie near the bound, or farther inside it where an entry of the basis is subnormal, can still be
+   * refused by {@link CellParameters.latticeBasis}, where the rounding of the entries of the basis
+   * makes it flatter than the angles and `new LatticeBasis` refuses it.
    *
    * @example
    * ```ts

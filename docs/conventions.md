@@ -126,10 +126,19 @@ ITA means Vol. A, 6th edition (2016), unless the 5th edition (2006) is named.
 
 ## Settings
 
-A setting is one orientation of a group in the basis of its conventional cell that ITC prints
-(`GUIDE.md` §2), numbered from 1; setting 1 is the ITC default. It is selected by its ITC symbol,
-with its index as a second handle. That a symbol several settings share, read without a
-qualifier, names the default, and the order of the further settings, are the crate's.
+A setting is a description of a group in a coordinate system, a basis and an origin (ITA 2016
+§ 1.5.1, p. 75): the operations of the group in that basis. It fixes the basis, the orientation of
+the group in its conventional cell, and with it, for a trigonal class, the lattice system on which
+the group is described: with hexagonal axes the hexagonal lattice system (hP), with rhombohedral
+axes the rhombohedral one (hR; ITA 2016 Table 2.1.1.1, p. 143). Another cell of the same lattice
+(a cell choice, the cells of ITA 2016 Table 1.5.1.1, pp. 77–80) is no setting of its own: it is a
+change of coordinates (`LatticeCell::change_to`). The groups of the catalogue have one origin in
+each setting, the one ITC prints, so that an origin is no criterion of a setting.
+
+The settings of a group are those that ITC prints (`GUIDE.md` §2), numbered from 1; setting 1 is the
+ITC default. It is selected by its ITC symbol, with its index as a second handle. That a symbol
+several settings share, read without a qualifier, names the default, and the order of the further
+settings, are the crate's.
 
 - **The text of a setting** is its full symbol, followed after a comma by a qualifier exactly
   where the full symbol read without one names another setting (`3 2, rhombohedral axes`, since
@@ -275,7 +284,7 @@ qualifier, names the default, and the order of the further settings, are the cra
   settings have c of the hexagonal cell along z.
 - **The reciprocal basis** has a_i · a*_j = δ_ij, without a factor 2π (ITA § 1.3.2.5, p. 27, with
   its remark on the factor 2π of physics; ITC Vol. C (2006) eq. (1.1.1.2), p. 2). The angle of
-  two planes is that of their normals, the angle of their vectors of the reciprocal lattice (ITC
+  two faces is that of their normals, the angle of their vectors of the reciprocal lattice (ITC
   Vol. C (2006) § 1.1.3, eq. (1.1.3.6), p. 4).
 - **An application** whose frame differs converts in the application (`GUIDE.md` §2).
 
@@ -371,10 +380,10 @@ Part 7, "Symmetry operations").
   the smallest integers, and back u = U − T, v = V − T, w = W, reduced (Frank, _Acta Cryst._ **18**,
   862 (1965), Eqs. (18)–(22), p. 864). The faces of the Wyckoff positions and crystal forms of a
   setting with hexagonal axes are written with four indices, as ITA Table 3.2.3.2 prints them.
-- **The zone axis** of two planes is the cross product h₁ × h₂, reduced: the zone law
-  hu + kv + lw = 0 holds for both planes, and u : v : w are the minors of their indices (ITC
+- **The zone axis** of two faces is the cross product h₁ × h₂, reduced: the zone law
+  hu + kv + lw = 0 holds for both faces, and u : v : w are the minors of their indices (ITC
   Vol. C (2006) § 1.1.2, eqs. (1.1.2.7), (1.1.2.8), p. 4). Print fixes the axis up to its sign;
-  that the sign follows the order of the planes, h₁ × h₂ and not h₂ × h₁, is a rule of the crate.
+  that the sign follows the order of the faces, h₁ × h₂ and not h₂ × h₁, is a rule of the crate.
 
 ## Changes of coordinates
 
@@ -422,15 +431,15 @@ the metric of that kind; two objects count as equal when they differ by less tha
 A tolerance is finite, above 0 and below the bound of its kind. The default is `EPSILON` = 10⁻⁵:
 operations rounded to six decimals pass with it in any orientation. The kinds, their metrics, the
 bounds and the default are the crate's; the bounds of `Operations`, `Directions` and `Points` are
-derived from their metrics, those of `Metric` and `IndexSymmetry` are conventions.
+derived from their metrics, those of `Metric` and `Components` are conventions.
 
-| Kind            | Metric                                                        | Bound        | Reason of the bound                                                                                                                                                                                                                                  |
-| --------------- | ------------------------------------------------------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Operations`    | per matrix entry                                              | √2/6 ≈ 0.236 | two orthogonal matrices of one time reversal in a group whose rotations have order at most 6 differ by at least √2/3 in an entry, so that a matrix lies within a tolerance below half of it of at most one element of the group                      |
-| `Directions`    | Euclidean distance of the unit vector to the symmetry element | 1            | a unit vector lies within 1 of every subspace, the largest distance the metric measures                                                                                                                                                              |
-| `Points`        | per coordinate in the lattice basis, modulo the lattice       | 1/2          | two points modulo the lattice are at most 1/2 apart per coordinate, the largest distance the metric measures                                                                                                                                         |
-| `Metric`        | per entry of RᵀR − 1 for R = B·W·B⁻¹ ("Metric of a cell")     | 1            | a convention: a diagonal entry is the squared length of R·eᵢ less 1 for a Cartesian unit vector eᵢ, above −1, so that a tolerance of 1 or more would take every shortening along an axis for a kept metric                                           |
-| `IndexSymmetry` | per component of a tensor, relative to its largest component  | 1            | a convention: the largest component against a partner of zero deviates by 1, so that below 1 the largest component without its partner is refused; above it, up to 2, only a component and a signed partner of the opposite sign would be told apart |
+| Kind         | Metric                                                                                    | Bound        | Reason of the bound                                                                                                                                                                                                                                  |
+| ------------ | ----------------------------------------------------------------------------------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Operations` | per matrix entry                                                                          | √2/6 ≈ 0.236 | two orthogonal matrices of one time reversal in a group whose rotations have order at most 6 differ by at least √2/3 in an entry, so that a matrix lies within a tolerance below half of it of at most one element of the group                      |
+| `Directions` | Euclidean distance of the unit vector to the symmetry element                             | 1            | a unit vector lies within 1 of every subspace, the largest distance the metric measures                                                                                                                                                              |
+| `Points`     | per coordinate in the lattice basis, modulo the lattice                                   | 1/2          | two points modulo the lattice are at most 1/2 apart per coordinate, the largest distance the metric measures                                                                                                                                         |
+| `Metric`     | per entry of RᵀR − 1 for R = B·W·B⁻¹ ("Metric of a cell")                                 | 1            | a convention: a diagonal entry is the squared length of R·eᵢ less 1 for a Cartesian unit vector eᵢ, above −1, so that a tolerance of 1 or more would take every shortening along an axis for a kept metric                                           |
+| `Components` | per component of a tensor under its intrinsic symmetry, relative to its largest component | 1            | a convention: the largest component against a partner of zero deviates by 1, so that below 1 the largest component without its partner is refused; above it, up to 2, only a component and a signed partner of the opposite sign would be told apart |
 
 - **A caller's tolerance** is used as given, never raised to `EPSILON`: operations rounded to six
   decimals pass at `EPSILON` and are refused at a tolerance below their deviation in the metric of
@@ -523,9 +532,12 @@ acted on as h·W, a face (hkl) in space, an edge (hk) in the plane, a point (h) 
 faces of a form are an orbit of the point group. The crystal classes, the plane point groups and
 the point groups of one dimension have crystal forms; what a family decides (the setting of its
 holohedry, the basis it is given in, the order of its faces and the convention data) its catalogue
-binding gives. The holohedry is that of the crystal family, computed alike in every dimension: of
-the holohedries of the lattice systems of the group, the one of the highest order (ITA § 1.3.4.4.2,
-p. 39): for a trigonal class `6/mmm`, "for the trigonal point groups, the hexagonal holohedry" (ITA
+binding gives. The holohedry on whose symmetry elements the limiting forms lie is computed alike in
+every dimension: of the holohedries of the lattice systems on whose lattices the group acts (ITA
+§ 1.3.4.4.2 and Table 1.3.4.1, p. 39), the one of the highest order. A group of every crystal
+system but the trigonal one acts on the lattices of one lattice system, whose holohedry it is; a
+trigonal class acts on hexagonal and on rhombohedral lattices, and its holohedry is the hexagonal
+one, `6/mmm`, not `-3m`: "for the trigonal point groups, the hexagonal holohedry" (ITA
 § 3.2.1.2.2, p. 723).
 
 - **Kinds.** The kinds of each dimension are vocabulary: a key of the crate, the first of the usual
@@ -548,25 +560,25 @@ p. 39): for a trigonal class `6/mmm`, "for the trigonal point groups, the hexago
   of space. Where number and eigensymmetry do not tell two kinds apart, the geometry each name
   states does: the rotation about the normal of a mirror through a face, and for the cubic forms
   on (hhl) the condition |h| < |l| or |h| > |l|, which the kind carries (`hhl_condition`).
-- **Forms of a point group** as ITA Tables 3.2.3.2 (pp. 745–769) and 3.2.3.1 print them: by
-  Wyckoff position; for each its basic form (for the cubic faces (hhl) two, |h| < |l| first), then
-  its limiting forms: the forms on a subspace of the faces of the position, fixed by an operation
-  of the holohedry or an intersection of such subspaces, whose faces have the site symmetry of the
-  position and that are of another kind than the basic form; a subspace of another limiting form
-  of the same kind adds none. ITA states no order of the limiting forms; the crate's: more free
-  indices first, then the faces parallel to the last axis (to c, in space outside the cubic
-  family), then by the letter of their position in the holohedry, descending. Where ITA departs
-  from it (32: the trigonal dipyramid before the rhombohedron), the order is convention data
-  (`LIMITING_ORDER`). The origin `o` is no position of faces.
+- **Forms of a point group** as ITA Tables 3.2.3.2 (pp. 745–769) and 3.2.3.1 print them: by Wyckoff
+  position; for each its basic form (for the cubic faces (hhl) two, |h| < |l| first), then its
+  limiting forms: the forms on a subspace of the faces of the position, fixed by an operation of the
+  holohedry or an intersection of such subspaces, whose faces have the face symmetry of the position
+  and that are of another kind than the basic form; a subspace of another limiting form of the same
+  kind adds none. ITA states no order of the limiting forms; the crate's: more free indices first,
+  then the faces parallel to the last axis (to c, in space outside the cubic crystal family), then
+  by the letter of their position in the holohedry, descending. Where ITA departs from it (32: the
+  trigonal dipyramid before the rhombohedron), the order is convention data (`LIMITING_ORDER`). The
+  origin `o` is no position of faces.
 - **First faces.** The basic form of a position lies on its first face: the face the site symmetry
   of the first coordinates of the position fixes; with hexagonal or rhombohedral axes, of the faces
   of its orbit the one with the smallest greatest coefficient, then the greatest coefficients in
   reading order. The first face of a limiting form is, of the faces of its orbit, first one whose
   pivots are 1, then one in the first face of the basic form, then by the order of the family: the
-  same as for the basic form with hexagonal or rhombohedral axes; in the cubic family the smallest
-  greatest coefficient, the fewest negative and non-zero coefficients, the latest pivots (`0,k,l`,
-  `h,h,l`); otherwise the same with the earliest pivots. In the plane this gives the edges ITA
-  prints (`m` `1,0`; `3m1` `1,1,-2`; `31m` `1,0,-1`). Where ITA prints another face of the orbit
+  same as for the basic form with hexagonal or rhombohedral axes; in the cubic crystal family the
+  smallest greatest coefficient, the fewest negative and non-zero coefficients, the latest pivots
+  (`0,k,l`, `h,h,l`); otherwise the same with the earliest pivots. In the plane this gives the edges
+  ITA prints (`m` `1,0`; `3m1` `1,1,-2`; `31m` `1,0,-1`). Where ITA prints another face of the orbit
   (32, 3m and -3m with rhombohedral axes), the choice is convention data (`FIRST_FACES`,
   `FIRST_LIMITING_FACES`); the plane and the line have none.
 - **Indices.** A single face is written with numbers (`1,0,0`, `1,0`, `1`), a subspace of faces
@@ -659,8 +671,8 @@ for the plane point groups; their faces and edges are a question of the crystal 
 forms").
 
 - **Special positions** are the orbits of the flats F = Fix(Stab F) modulo the lattice: the sets of
-  points fixed by a site group, found by intersecting, from the whole space on, a flat with the
-  points an operation fixes with a lattice translation. The multiplicity is the order of the
+  points fixed by a site-symmetry group, found by intersecting, from the whole space on, a flat with
+  the points an operation fixes with a lattice translation. The multiplicity is the order of the
   group, the centring included, over that of the site symmetry (ITA § 1.4.4.2, p. 63).
 - **The origin of a point group** whose only fixed point it is (the fixed space of the whole group
   is {0}) is a position of its own, `o`, last: multiplicity 1, the site symmetry of the group, the
@@ -694,22 +706,22 @@ forms").
   as they are in the others. The further coordinates are the images of the first under the
   operations of the (0,…,0)+ set in their order, an image left out that repeats one before it
   modulo the lattice and the centring (§ 2.1.3.11 (iv), p. 162).
-- **Oriented site-symmetry symbols** (§ 2.1.3.12, p. 163) are read along the symmetry directions
-  of ITA Table 2.1.3.1 (p. 151), in the plane after the rotation point: per set of directions the
-  entries of a full symbol along each orbit of its directions under the site group (`m`, `2`,
-  `-4`, `-3`, `-6`, `2/m`), a dot for a set without one; an entry `n/m` is written `m` where the
-  short symbol of the site group writes it so (§ 2.1.3.4, pp. 151–152: 2, and 4 where the site
-  group is cubic) and the elements the symbol then names generate the site group (`m.mm`, but
-  `2/m..`; `m-3m`, but `4/mm.m` for Pm3̄m 3c, ITA 2006 p. 673); a site group of the inversion
-  alone is `-1`. Within a set the entries of a group with translations stand as a point-group
-  symbol orders them: the higher order first, of equal order a rotation, then `n/m`, then a
-  rotoinversion, then `m` (`m.2m` for P4₂/mnm 4f and 4g, § 2.1.3.12, p. 163); the positions of
-  the crystal classes keep the order of the directions, as ITA Table 3.2.3.2 prints them (`m.m2`,
-  p. 752). Checked against ITA 2006, Part 7, for Pnma, P4₂/mnm, P6₃/mmc and Ia3̄d
-  (`references/itc/vol-a-2006-space-group-operations.md`). The cubic space-group tables follow
-  neither order within a set (Pm3̄m 12h `mm2..`, 12i `m.m2`, p. 673): a family of three
-  dimensions brings the order of its symbols as convention data, as it brings its letters.
-- **A point's position** is the one whose orbit holds the fixed set of its site group. Its
+- **Oriented site-symmetry symbols** (§ 2.1.3.12, p. 163) are read along the symmetry directions of
+  ITA Table 2.1.3.1 (p. 151), in the plane after the rotation point: per set of directions the
+  entries of a full symbol along each orbit of its directions under the site-symmetry group (`m`,
+  `2`, `-4`, `-3`, `-6`, `2/m`), a dot for a set without one; an entry `n/m` is written `m` where
+  the short symbol of the site-symmetry group writes it so (§ 2.1.3.4, pp. 151–152: 2, and 4 where
+  the site-symmetry group is cubic) and the elements the symbol then names generate the
+  site-symmetry group (`m.mm`, but `2/m..`; `m-3m`, but `4/mm.m` for Pm3̄m 3c, ITA 2006 p. 673); a
+  site-symmetry group of the inversion alone is `-1`. Within a set the entries of a group with
+  translations stand as a point-group symbol orders them: the higher order first, of equal order a
+  rotation, then `n/m`, then a rotoinversion, then `m` (`m.2m` for P4₂/mnm 4f and 4g, § 2.1.3.12, p.
+  163); the positions of the crystal classes keep the order of the directions, as ITA Table 3.2.3.2
+  prints them (`m.m2`, p. 752). Checked against ITA 2006, Part 7, for Pnma, P4₂/mnm, P6₃/mmc and
+  Ia3̄d (`references/itc/vol-a-2006-space-group-operations.md`). The cubic space-group tables follow
+  neither order within a set (Pm3̄m 12h `mm2..`, 12i `m.m2`, p. 673): a family of three dimensions
+  brings the order of its symbols as convention data, as it brings its letters.
+- **A point's position** is the one whose orbit holds the fixed set of its site-symmetry group. Its
   site-symmetry operations are those that fix its first coordinates.
 
 ## Points in floating point
@@ -729,15 +741,15 @@ point is taken modulo the lattice: its periodic coordinates modulo 1, the others
   coordinates move by the same amount; onto the line x,x,x the point t,t,t, t halfway between the
   largest and the least coordinate. This projection is the crate's.
 - **A point in floating point** is set onto the most special Wyckoff position (the smallest
-  multiplicity) within the tolerance, of those of equal multiplicity the nearest, of those
-  equally near the one whose point it is set onto is nearest in the Euclidean norm of the lattice
+  multiplicity) within the tolerance, of those of equal multiplicity the nearest, of those equally
+  near the one whose point it is set onto is nearest in the Euclidean norm of the lattice
   coordinates, and of those the one whose point is least, modulo the lattice, compared from the
   first coordinate on; its site symmetry and orbit are those of the point set there, so that the
-  three answers agree. The candidates are the fixed sets of the site groups modulo the lattice, as
-  "Wyckoff positions" finds them, intersections of elements
-  included (a centre on a mirror plane, the point where axes meet). A caller's group sets the point
-  onto the fixed set of one of its site groups by the same rule. The tie rule is the crate's; print
-  does not settle it.
+  three answers agree. The candidates are the fixed sets of the site-symmetry groups modulo the
+  lattice, as "Wyckoff positions" finds them, intersections of elements included (a centre on a
+  mirror plane, the point where axes meet). A caller's group sets the point onto the fixed set of
+  one of its site-symmetry groups by the same rule. The tie rule is the crate's; print does not
+  settle it.
 - **Wyckoff distances** give, for every position in ITA's order, the nearest point of its point
   set (the fixed sets of its orbit, the centrings included, with all their lattice translates; the
   whole space for the general position) and the distance to it: per coordinate without a basis,
@@ -790,6 +802,11 @@ those printed there.
   `m` has, besides its setting of ITA with the reflection x̄,y (that of `p1m1`, Vol. E p. 34), the
   setting `11m` with the reflection x,ȳ, that of `p11m` and `p11g` (pp. 35–36). The linear parts of
   `p2mm` and `p2mg` (pp. 37–38) are the setting of `2mm` of ITA.
+- **Symmetry directions.** The symbols and the oriented site-symmetry symbols of a frieze group
+  read along the symmetry directions that Vol. E Table 1.2.4.1(b) (p. 8) gives by its crystal
+  system: the rotation point, then for the rectangular groups [10] and [01] of the conventional
+  basis (ab); the oblique groups have the rotation point alone, and their symbols write `1` along
+  [10] and [01] (`p211`). A frieze lattice has rank 1: no lattice system of the plane gives them.
 - **Points.** A point is taken modulo ℤa: x modulo 1, y as it is, and a multiplicity counts the
   points per period a. The rules of "Plane groups" and "Points in floating point" hold with y kept
   as it is; in a basis (a, b) the Wyckoff distances are Euclidean in its metric.
@@ -829,19 +846,19 @@ for any of them"): the families have none, and their lattice letter is `p`.
 
 - **Kind of a tensor.** A rank from 0 to 4; polar (transforms with R) or axial (with det(R)·R); for
   a magnetic point group time-even or time-odd (the terms of ITC Vol. D: a time-odd tensor changes
-  sign under an operation combined with time reversal); and its index symmetry, the symmetry under
-  permutations of its own indices, named by what it is, with its Jahn symbol as Gallego et al.
-  (_Acta Cryst._ A75, 438 (2019), pp. 439–440) write it. Their names in text, the crate's:
-  `polar`, `axial`; `even`, `odd`; `none`, `symmetric-first-pair`, `symmetric-last-pair` (rank 2
-  or more; at rank 2 both a symmetric tensor), `totally-symmetric` (rank 2 or more),
-  `antisymmetric` (rank 2), `symmetric-pairs` (rank 4, both pairs symmetric, not
-  interchangeable), `symmetric-pairs-exchangeable` (rank 4, the pairs interchangeable too). The
-  crystal classes take time-even tensors only.
+  sign under an operation combined with time reversal); and its intrinsic symmetry, the symmetry
+  under permutations of its own indices, named by what it is, with its Jahn symbol as Gallego et al.
+  (_Acta Cryst._ A75, 438 (2019), pp. 439–440) write it. Their names in text, the crate's: `polar`,
+  `axial`; `even`, `odd`; `none`, `symmetric-first-pair`, `symmetric-last-pair` (rank 2 or more; at
+  rank 2 both a symmetric tensor), `totally-symmetric` (rank 2 or more), `antisymmetric` (rank 2),
+  `symmetric-pairs` (rank 4, both pairs symmetric, not interchangeable),
+  `symmetric-pairs-exchangeable` (rank 4, the pairs interchangeable too). The crystal classes take
+  time-even tensors only.
 - **Order of kinds of tensors**, a rule of the crate wherever kinds of tensors are listed: by time
-  parity (even before odd), then by rank, then polar before axial, then by index symmetry. Index
-  symmetries are ordered by the criteria that apply to them: by the least rank at which they apply;
-  within one rank a symmetry that implies another after it (`totally-symmetric` after both
-  `symmetric-*-pair`, `symmetric-pairs-exchangeable` after `symmetric-pairs`); where neither
+  parity (even before odd), then by rank, then polar before axial, then by intrinsic symmetry.
+  Intrinsic symmetries are ordered by the criteria that apply to them: by the least rank at which
+  they apply; within one rank a symmetry that implies another after it (`totally-symmetric` after
+  both `symmetric-*-pair`, `symmetric-pairs-exchangeable` after `symmetric-pairs`); where neither
   implies the other, symmetric before antisymmetric and the first pair before the last. This gives
   the order of the names above.
 - **Components** of a tensor of rank n in N dimensions are numbered by the flat index
@@ -924,15 +941,15 @@ definition and of the groups that have it:
   coordinates, with or without time reversal.
 - **Oriented site-symmetry symbols of a magnetic group** are those of F with a prime on each entry
   whose operation carries time reversal (`4'..`, `mm'2'`, `-1'`; in the plane the rotation point
-  too, `4'm'm`); an entry `n/m` written `m` keeps the prime of its reflection. A grey site group,
-  which holds time reversal itself, is written as the symbol of F with `1'` appended, as the grey
-  keys are (`m.m21'`, the general position `11'`). These are rules of the crate: the print sources
-  of the crate's transcriptions (`references/`) give no Wyckoff positions of magnetic point groups,
-  and the grey site groups and the entries `n/m` are not checked against print. Checked against
-  print are the oriented symbols of the positions through the origin of the symmorphic magnetic
-  groups that D. B. Litvin, _Magnetic Space Groups_ (2007), prints with the origin on their point
-  group, which are the positions of that point group: P6′, P3m′1 and P6′m′m, p4′mm′ in the plane,
-  pm′ on the line.
+  too, `4'm'm`); an entry `n/m` written `m` keeps the prime of its reflection. A grey site-symmetry
+  group, which holds time reversal itself, is written as the symbol of F with `1'` appended, as the
+  grey keys are (`m.m21'`, the general position `11'`). These are rules of the crate: the print
+  sources of the crate's transcriptions (`references/`) give no Wyckoff positions of magnetic point
+  groups, and the grey site-symmetry groups and the entries `n/m` are not checked against print.
+  Checked against print are the oriented symbols of the positions through the origin of the
+  symmorphic magnetic groups that D. B. Litvin, _Magnetic Space Groups_ (2007), prints with the
+  origin on their point group, which are the positions of that point group: P6′, P3m′1 and P6′m′m,
+  p4′mm′ in the plane, pm′ on the line.
 - **The magnetic moment at a position** is given at each of its coordinates by its components
   along the basis vectors of the setting, carried by θ·det(W)·W as "Text form of operations"
   states, in the plane and on the line too: the moment M·(u, v, w), M a matrix of integers whose

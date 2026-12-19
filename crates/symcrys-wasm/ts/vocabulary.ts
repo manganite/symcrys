@@ -1,8 +1,10 @@
 // The vocabulary of the point groups (`crates/MAPPING.md`, the modules `crystal_classes`,
-// `plane_point_groups` and `line_point_groups`, and `TensorProperty`): the enumerations of rule
-// E, unions of the names of the variants of the crate, generated from it (`scripts/members.mjs`),
-// with their functions; the eigensymmetry of rule D, a union told apart by `kind`. Every function
-// is the crate's.
+// `plane_point_groups` and `line_point_groups`, and `TensorProperty`): the crystal systems and
+// crystal families of space and of the plane, the kinds of crystal forms, the condition on (hhl)
+// and the tensor properties, enumerations of rule E, unions of the names of the variants of the
+// crate, generated from it (`scripts/members.mjs`), with their functions; the eigensymmetry of
+// rule D, a union told apart by `kind`. Every function is the crate's. The vocabulary of the
+// lattices (`crates/MAPPING.md`, the module `lattices`) is that of `cells.ts`.
 
 import * as native from '../pkg/symcrys_wasm.js';
 import type { LatticeSystem, PlaneLatticeSystem } from './cells.js';
@@ -15,8 +17,9 @@ import type { TensorSpec } from './tensors.js';
 import { describe } from './values.js';
 
 /**
- * A crystal system of three dimensions (ITA 2016 Table 3.2.2.1, p. 738), by the name of its
- * variant.
+ * A crystal system of three dimensions (ITA 2016 § 1.3.4.4.3 and Table 1.3.4.2, p. 39; Table
+ * 2.1.1.1, p. 143), by the name of its variant: a classification of the point groups by the Bravais
+ * types of lattices on which they act.
  *
  * @see {@link https://docs.rs/symcrys/latest/symcrys/crystal_classes/enum.CrystalSystem.html |
  * CrystalSystem} of the crate.
@@ -35,7 +38,7 @@ export type CrystalSystem =
 export const CrystalSystem: {
   /**
    * The crystal family of the system (ITA 2016 Table 2.1.1.1, p. 143): the trigonal and the
-   * hexagonal systems form the hexagonal family.
+   * hexagonal systems form the hexagonal crystal family.
    *
    * @throws TypeError where `x` is no `CrystalSystem`.
    * @example
@@ -80,8 +83,8 @@ export const CrystalSystem: {
 
 /**
  * A crystal family of three dimensions (ITA 2016 Table 2.1.1.1, p. 143), by the name of its
- * variant: one per crystal system, but the hexagonal family, which holds the trigonal and the
- * hexagonal system.
+ * variant: one per crystal system, but the hexagonal crystal family, which holds the trigonal and
+ * the hexagonal crystal system.
  *
  * @see {@link https://docs.rs/symcrys/latest/symcrys/crystal_classes/enum.CrystalFamily.html |
  * CrystalFamily} of the crate.
@@ -115,25 +118,9 @@ export const CrystalFamily: {
 });
 
 /**
- * The axes of a setting of a trigonal or hexagonal class, by the name of its variant: hexagonal
- * where c is the threefold or sixfold axis, as in every setting of a hexagonal class,
- * rhombohedral otherwise (ITA 2016 Table 3.2.3.2, pp. 752–764).
- *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/crystal_classes/enum.LatticeAxes.html |
- * LatticeAxes} of the crate.
- * @example
- * ```ts
- * import { CrystalClass } from 'symcrys';
- * import type { LatticeAxes } from 'symcrys';
- *
- * const axes: LatticeAxes = 'Rhombohedral';
- * CrystalClass.of('32').settingWith({ axes }).index(); // => 3
- * ```
- */
-export type LatticeAxes = 'Hexagonal' | 'Rhombohedral';
-
-/**
- * A crystal system of the plane (ITA 2016 Table 2.1.1.1, p. 143), by the name of its variant.
+ * A crystal system of the plane (ITA 2016 § 1.3.4.4.3, p. 39; Table 2.1.1.1, p. 143), by the name
+ * of its variant: a classification of the plane point groups by the Bravais types of lattices on
+ * which they act.
  *
  * @see {@link https://docs.rs/symcrys/latest/symcrys/plane_point_groups/enum.PlaneCrystalSystem.html |
  * PlaneCrystalSystem} of the crate.
@@ -163,6 +150,19 @@ export const PlaneCrystalSystem: {
    */
   compare(a: PlaneCrystalSystem, b: PlaneCrystalSystem): -1 | 0 | 1;
   /**
+   * The crystal family of the system of the plane (ITA 2016 Table 2.1.1.1, p. 143): in the plane
+   * the family of the name of the system.
+   *
+   * @throws TypeError where `x` is no `PlaneCrystalSystem`.
+   * @example
+   * ```ts
+   * import { PlaneCrystalSystem } from 'symcrys';
+   *
+   * PlaneCrystalSystem.family('Square'); // => 'Square'
+   * ```
+   */
+  family(x: PlaneCrystalSystem): PlaneCrystalFamily;
+  /**
    * The lattice systems the groups of the system belong to (ITA 2016 § 1.3.4.4.2): the one of the
    * name of the system.
    *
@@ -178,10 +178,47 @@ export const PlaneCrystalSystem: {
 } = Object.freeze({
   compare: (a: PlaneCrystalSystem, b: PlaneCrystalSystem) =>
     call(() => native.plane_crystal_system_compare(a, b)),
+  family: (x: PlaneCrystalSystem) =>
+    call(() => native.plane_crystal_system_family(x)) as PlaneCrystalFamily,
   latticeSystems: (x: PlaneCrystalSystem) =>
     Object.freeze(
       call(() => native.plane_crystal_system_lattice_systems(x)) as PlaneLatticeSystem[],
     ),
+});
+
+/**
+ * A crystal family of the plane (ITA 2016 Table 2.1.1.1, p. 143), by the name of its variant: in
+ * the plane one per crystal system (ITA 2016 § 1.3.4.4.4, p. 40).
+ *
+ * @see {@link https://docs.rs/symcrys/latest/symcrys/plane_point_groups/enum.PlaneCrystalFamily.html |
+ * PlaneCrystalFamily} of the crate.
+ * @example
+ * ```ts
+ * import { PlaneCrystalFamily } from 'symcrys';
+ *
+ * const family: PlaneCrystalFamily = 'Rectangular';
+ * PlaneCrystalFamily.compare(family, 'Hexagonal'); // => -1
+ * ```
+ */
+export type PlaneCrystalFamily = 'Oblique' | 'Rectangular' | 'Square' | 'Hexagonal';
+
+/** The functions of {@link PlaneCrystalFamily}, each the crate's. */
+export const PlaneCrystalFamily: {
+  /**
+   * Compares two families of the plane in the order of Table 2.1.1.1: -1, 0 or 1.
+   *
+   * @throws TypeError where `a` or `b` is no `PlaneCrystalFamily`.
+   * @example
+   * ```ts
+   * import { PlaneCrystalFamily } from 'symcrys';
+   *
+   * PlaneCrystalFamily.compare('Square', 'Square'); // => 0
+   * ```
+   */
+  compare(a: PlaneCrystalFamily, b: PlaneCrystalFamily): -1 | 0 | 1;
+} = Object.freeze({
+  compare: (a: PlaneCrystalFamily, b: PlaneCrystalFamily) =>
+    call(() => native.plane_crystal_family_compare(a, b)),
 });
 
 /**

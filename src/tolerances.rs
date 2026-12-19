@@ -17,7 +17,7 @@ use crate::tensor::TensorRank;
 pub(crate) mod kinds;
 
 pub(crate) use kinds::{
-    Directions, IndexSymmetry, Metric, Operations, Points, Tolerance, reason_of_bound,
+    Components, Directions, Metric, Operations, Points, Tolerance, reason_of_bound,
 };
 
 /// A number of a caller within this of a fraction with a denominator of at most
@@ -298,7 +298,7 @@ pub(crate) const FIT_PASSES: usize = 2;
 /// caller means may lie from the group made exact, `tensor::form::caller_deviation`):
 ///
 /// - the deviation moves Rⁿ by at most (1 + Δ)ⁿ − 1 ≤ n·Δ·(1 + Δ)ⁿ⁻¹, and so the projection,
-///   their mean composed with the projection onto the index symmetry;
+///   their mean composed with the projection onto the intrinsic symmetry;
 /// - an entry of the projection is a mean over at most [`CALLER_GROUP_ORDER`] = G operations of a
 ///   sum over an orbit of at most n! components of a product of n entries, divided by the size of
 ///   the orbit, so within 2·(n + n! + G + 3)·u·(1 + Δ)ⁿ of its value, and k times that bounds the

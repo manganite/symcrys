@@ -4,11 +4,12 @@
 
 use serde_json::{Value, json};
 use symcrys::crystal_classes::{CrystalClass, CrystalSystem};
+use symcrys::lattices::LatticeBasis;
 use symcrys::magnetic_point_groups::{BlackWhitePointGroup, MagneticPointGroup};
 use symcrys::{
-    CartesianGroup, CartesianOp, CatalogueKey, IntrinsicSymmetry, Lattice, Magnetic,
-    MagneticTensorProperty, MagneticTensorSpec, Matrix, PointOp, Setting, Tensor, TensorKind,
-    TensorRank, TensorSpec, Tolerance, Vector, VoigtFactor,
+    CartesianGroup, CartesianOp, CatalogueKey, IntrinsicSymmetry, Magnetic, MagneticTensorProperty,
+    MagneticTensorSpec, Matrix, PointOp, Setting, Tensor, TensorKind, TensorRank, TensorSpec,
+    Tolerance, Vector, VoigtFactor,
 };
 
 use super::root::{
@@ -83,7 +84,7 @@ pub fn call(name: &str, args: Option<&[Value]>) -> Option<Reply> {
                 .map(|&l| lattice_system_name(l))
                 .collect()
         }),
-        "latticeBasis" => group_setting(a(0), a(1)).map(|s| rows(s.lattice_basis().rows())),
+        "latticeBasis" => group_setting(a(0), a(1)).map(|s| rows(s.lattice_basis().basis().rows())),
         // Descriptions.
         "describeOperations" => describe_operations(a(0), a(1)),
         "symmetryDirections" => symmetry_directions(a(0), a(1)),
@@ -229,8 +230,8 @@ fn symbol(k: &Value, options: &Value) -> Reply {
 // --- descriptions --------------------------------------------------------------------------------
 
 /// The lattice of the basis of a setting.
-fn setting_lattice(s: Setting<MagneticPointGroup>) -> Lattice<3> {
-    Lattice::new(s.lattice_basis()).expect("the basis of a setting is a lattice")
+fn setting_lattice(s: Setting<MagneticPointGroup>) -> LatticeBasis<3> {
+    s.lattice_basis()
 }
 
 fn describe_operations(k: &Value, options: &Value) -> Reply {
@@ -249,7 +250,7 @@ fn describe_operations(k: &Value, options: &Value) -> Reply {
 fn symmetry_directions(k: &Value, options: &Value) -> Reply {
     let s = group_setting(k, options)?;
     let l = setting_lattice(s);
-    s.symmetry_directions()
+    s.symbol_positions()
         .iter()
         .map(|p| symmetry_position(p, &l))
         .collect()
@@ -380,7 +381,7 @@ fn operations_in_bravais_group(ops: &Value, basis: &Value, options: &Value) -> R
             Ok(PointOp::new(Matrix::new(w), (), time_reversal(o, false)?)?)
         })
         .collect::<Result<Vec<PointOp<3, Magnetic>>, Answer>>()?;
-    let lattice = Lattice::new(matrix::<3>(basis)?)?;
+    let lattice = LatticeBasis::new(matrix::<3>(basis)?)?;
     let indices = lattice.operations_in_bravais_group_with(&operations, tolerance(options)?)?;
     Ok(json!({
         "operations": indices.iter().map(|&i| records[i].clone()).collect::<Vec<_>>(),

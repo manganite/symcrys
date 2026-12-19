@@ -13,20 +13,20 @@ use super::magnetic::unitary_subgroup;
 use super::point::AxesChoice;
 use super::point_group::{self, PointGroupKey, PointSetting};
 use super::{
-    Cache, CatalogueKey, CrystalClass, CrystalSystem, LatticeAxes, LatticeSystem, Setting,
+    AxialSystem, Cache, CatalogueKey, CrystalClass, CrystalSystem, LatticeSystem, Setting,
     SettingQuery, sealed, select,
 };
 use super::{FamilyGroupMap, MagneticGroupKey};
 use crate::analysis::Identified;
 use crate::analysis::orbits::points::{MagneticPoints, magnetic_point_positions};
 use crate::analysis::wyckoff::MagneticWyckoffPosition;
-use crate::error::Result;
-use crate::group::Products;
-use crate::group::magnetic::Member;
-use crate::lattice::{
+use crate::basis::{
     HexagonalCell, LatticeCell, OrthorhombicSetting, PrimitiveTetragonalCell, RhombohedralCell,
     UniqueAxis,
 };
+use crate::error::Result;
+use crate::group::Products;
+use crate::group::magnetic::Member;
 use crate::math::{Matrix, Rational};
 use crate::op::{Magnetic, PointOp};
 use crate::tolerances::MAGNETIC_POINT_GROUP_ORDER;
@@ -550,7 +550,7 @@ impl Setting<MagneticPointGroup> {
     /// The axes of a trigonal or hexagonal group: those of the setting of its class
     /// ([`family_group`](Setting::family_group)).
     #[must_use]
-    pub fn axes(self) -> Option<LatticeAxes> {
+    pub fn axes(self) -> Option<AxialSystem> {
         self.family_group().setting().axes()
     }
 }

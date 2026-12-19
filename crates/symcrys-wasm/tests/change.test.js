@@ -1,4 +1,4 @@
-// The changes of coordinates (`crates/MAPPING.md`, "Lattices, cells and changes of coordinates"):
+// The changes of coordinates (`crates/MAPPING.md`, "Changes of coordinates"):
 // `CoordinateChange` with the worked examples of ITA 2016 Chapter 1.5 (pp. 75–90), transcribed in
 // `references/itc/vol-a-2016-1.5-transformations.md` and checked against the crate by
 // tests/change_reference.rs: the inverse pairs, points, Miller indices, the metric and P as a

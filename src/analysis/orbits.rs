@@ -7,12 +7,12 @@
 
 use crate::analysis::Identified;
 use crate::analysis::identification::identified_group;
+use crate::basis::{Hkl, Uvw};
 use crate::catalogue::point_group::family::PointGroups;
 use crate::catalogue::sealed::Operations;
 use crate::catalogue::{CatalogueKey, PointGroupKey, Setting};
 use crate::error::{Error, Result};
 use crate::group::{Group, PointGroupMap, PointLaw, action};
-use crate::lattice::{Hkl, Uvw};
 use crate::math::{Rational, Vector};
 use crate::op::{PointOp, SymOp, TimeReversal, TranslationPart};
 use crate::tolerances::Tolerance;
@@ -566,11 +566,12 @@ type ListedOf<K> = <<K as Operations>::Operation as family::Listed<K>>::Position
 impl<K: CatalogueKey + Operations> Setting<K> {
     /// The site symmetry of a site, decided by the operations of the setting.
     ///
-    /// - **A direction under a point group** ([`PointGroupKey`]): of a lattice direction or a
-    ///   face, an edge in the plane ([`Direction`]), decided exactly: the operations W with
-    ///   W·`[uvw]` = `[uvw]` (W⁻ᵀ·(hkl) = (hkl) for a face), also where another image would not
-    ///   fit, each with the zero translation. Time reversal does not change a direction, so in a
-    ///   magnetic point group an operation counts with or without it.
+    /// - **A direction under a point group** ([`PointGroupKey`]): of a lattice direction or a face,
+    ///   an edge in the plane ([`Direction`]), decided exactly: the operations W with W·`[uvw]` =
+    ///   `[uvw]` (W⁻ᵀ·(hkl) = (hkl) for a face, its face symmetry, ITA 2016 § 3.2.1.2.2, pp.
+    ///   722–723), also where another image would not fit, each with the zero translation. Time
+    ///   reversal does not change a direction, so in a magnetic point group an operation counts
+    ///   with or without it.
     /// - **A point** ([`Point`]) under a point group or a group with translations
     ///   ([`AffineGroupKey`](crate::AffineGroupKey)): the operations that map it onto itself,
     ///   W·x = x for a point group, W·x + w = x modulo the lattice for a group with translations,
@@ -851,8 +852,8 @@ impl<K: CatalogueKey + Operations> Setting<K> {
     ///   that of its basic crystal form.
     /// - **A magnetic point group:** those of its family group F, in their order, with the site
     ///   symmetry of the magnetic group, its oriented symbol primed where an operation carries time
-    ///   reversal (`1'` appended for a grey site group), and the magnetic moment allowed at each
-    ///   coordinate ([`MagneticWyckoffPosition`](crate::MagneticWyckoffPosition)).
+    ///   reversal (`1'` appended for a grey site-symmetry group), and the magnetic moment allowed
+    ///   at each coordinate ([`MagneticWyckoffPosition`](crate::MagneticWyckoffPosition)).
     /// - **A group with translations:** of a plane group as ITA 2016 Chapter 2.2 (pp. 176–192)
     ///   prints them under "Positions", of a frieze group as ITC Vol. E Part 2 (pp. 32–38) prints
     ///   them, of a line group the mirror points and the general position.

@@ -42,9 +42,12 @@ mod sealed {
     pub trait FormTypes {}
 }
 
-/// The dimension `N` of a crystal form, which fixes its kind ([`FormTypes`]).
+/// The crystal form types of the dimension `N`, a marker type named as
+/// [`CrystalForm<N>`](crate::CrystalForm) is: its [`FormTypes::FormType`] is the type of the kind
+/// of a form of that dimension, [`CrystalFormType`], [`PlaneCrystalFormType`] or
+/// [`LineCrystalFormType`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
-pub struct Dimension<const N: usize>;
+pub struct CrystalFormTypes<const N: usize>;
 
 /// The kinds of crystal forms of a dimension: [`CrystalFormType`] in three dimensions,
 /// [`PlaneCrystalFormType`] in the plane, [`LineCrystalFormType`] on the line.
@@ -60,21 +63,21 @@ pub trait FormTypes: sealed::FormTypes {
         + std::str::FromStr<Err = crate::error::Error>;
 }
 
-impl sealed::FormTypes for Dimension<3> {}
+impl sealed::FormTypes for CrystalFormTypes<3> {}
 
-impl FormTypes for Dimension<3> {
+impl FormTypes for CrystalFormTypes<3> {
     type FormType = CrystalFormType;
 }
 
-impl sealed::FormTypes for Dimension<2> {}
+impl sealed::FormTypes for CrystalFormTypes<2> {}
 
-impl FormTypes for Dimension<2> {
+impl FormTypes for CrystalFormTypes<2> {
     type FormType = PlaneCrystalFormType;
 }
 
-impl sealed::FormTypes for Dimension<1> {}
+impl sealed::FormTypes for CrystalFormTypes<1> {}
 
-impl FormTypes for Dimension<1> {
+impl FormTypes for CrystalFormTypes<1> {
     type FormType = LineCrystalFormType;
 }
 

@@ -6,7 +6,13 @@
 // `TypeError` before the native module is called (decision 23).
 
 import * as native from '../pkg/symcrys_wasm.js';
-import type { CellAngle, CellParameter, CellRestrictions, UniqueAxis } from './cells.js';
+import type {
+  AxialSystem,
+  CellAngle,
+  CellParameter,
+  CellRestrictions,
+  UniqueAxis,
+} from './cells.js';
 import { call, within } from './errors.js';
 import { Flat, Input } from './flat.js';
 import type {
@@ -43,14 +49,14 @@ import { affineDescriptionsOf, descriptionsOf, positionsOf } from './description
 import type {
   AffineOperationDescription,
   OperationDescription,
-  SymmetryPosition,
+  SymbolPosition,
 } from './descriptions.js';
 import { elementsOf, unitOf } from './elements.js';
 import type { AsymmetricUnit, SymmetryElement } from './elements.js';
 import { formsOf } from './forms.js';
 import type { CrystalForm } from './forms.js';
 import { Hkl, Uvw } from './indices.js';
-import { Lattice } from './lattice.js';
+import { LatticeBasis } from './lattice.js';
 import {
   distancesOf,
   magneticWyckoffPositionOf,
@@ -72,7 +78,6 @@ import { GIVEN, describe, given, instance, jsonObject, sameNumbers } from './val
 import { pointInput, vectorInput } from './vectors.js';
 import type {
   CrystalFormType,
-  LatticeAxes,
   LineCrystalFormType,
   PlaneCrystalFormType,
 } from './vocabulary.js';
@@ -318,23 +323,27 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
   }
 
   /**
-   * The lattice basis B of the setting in the Cartesian frame of the crate, its columns the
-   * basis vectors: the identity, but for hexagonal axes the hexagonal basis of edges 1, whose
-   * first two columns are (1, 0) and (−1/2, √3/2) in the plane of x and y, and for rhombohedral
-   * axes the obverse basis of that hexagonal cell (ITA 2016 Table 1.5.1.1, p. 78).
+   * The lattice basis of the setting in the Cartesian frame of the crate, the matrix B of its
+   * {@link LatticeBasis.basis} whose columns are the basis vectors: the identity, but for hexagonal
+   * axes the hexagonal basis of edges 1, whose first two columns are (1, 0) and (−1/2, √3/2) in the
+   * plane of x and y, and for rhombohedral axes the obverse basis of that hexagonal cell (ITA 2016
+   * Table 1.5.1.1, p. 78).
    *
    * @example
    * ```ts
    * import { CrystalClass } from 'symcrys';
    *
-   * CrystalClass.of('4mm').defaultSetting().latticeBasis(); // => [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
+   * CrystalClass.of('4mm').defaultSetting().latticeBasis().basis(); // => [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
    * ```
    */
-  latticeBasis(this: Setting<PointGroupKey>): readonly (readonly number[])[] {
+  latticeBasis(this: Setting<PointGroupKey>): LatticeBasis {
     this.#of(POINT_FAMILIES, 'Setting.latticeBasis');
-    return Flat.read(
-      call(() => native.setting_lattice_basis(this.#family(), this.#ordinal(), this.#index)),
-      (r) => r.rows(),
+    return given(
+      LatticeBasis,
+      Flat.read(
+        call(() => native.setting_lattice_basis(this.#family(), this.#ordinal(), this.#index)),
+        (r) => r.rows(),
+      ),
     );
   }
 
@@ -484,10 +493,10 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
    * MagneticPointGroup.of("-3'm").defaultSetting().axes(); // => 'Hexagonal'
    * ```
    */
-  axes(this: Setting<CrystalClass | MagneticPointGroup>): LatticeAxes | undefined {
+  axes(this: Setting<CrystalClass | MagneticPointGroup>): AxialSystem | undefined {
     this.#of(SPACE_FAMILIES, 'Setting.axes');
     return call(() => native.setting_axes(this.#family(), this.#ordinal(), this.#index)) as
-      | LatticeAxes
+      | AxialSystem
       | undefined;
   }
 
@@ -552,21 +561,21 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
   }
 
   /**
-   * Every position of the symmetry directions of the setting (ITA 2016 Table 2.1.3.1, p. 151),
-   * with the entry of the full symbol at it and the elements along each of its directions. A
-   * triclinic class and an oblique plane point group have none.
+   * Every position of the Hermann–Mauguin symbol of the setting along its symmetry directions
+   * (ITA 2016 Table 2.1.3.1, p. 151), with the entry of the full symbol at it and the elements
+   * along each of its directions. A triclinic class and an oblique plane point group have none.
    *
    * @example
    * ```ts
    * import { PlanePointGroup } from 'symcrys';
    *
-   * PlanePointGroup.of('3m').defaultSetting().symmetryDirections().map((p) => p.symbol); // => ['m', '1']
+   * PlanePointGroup.of('3m').defaultSetting().symbolPositions().map((p) => p.symbol); // => ['m', '1']
    * ```
    */
-  symmetryDirections(this: Setting<PointGroupKey>): readonly SymmetryPosition[] {
-    this.#of(POINT_FAMILIES, 'Setting.symmetryDirections');
+  symbolPositions(this: Setting<PointGroupKey>): readonly SymbolPosition[] {
+    this.#of(POINT_FAMILIES, 'Setting.symbolPositions');
     return positionsOf(
-      call(() => native.setting_symmetry_directions(this.#family(), this.#ordinal(), this.#index)),
+      call(() => native.setting_symbol_positions(this.#family(), this.#ordinal(), this.#index)),
     );
   }
 
@@ -863,29 +872,30 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
   }
 
   /**
-   * The distance of a point to every Wyckoff position, in the order of
-   * {@link Setting.wyckoffPositions}, each with the nearest point of the position: per
-   * coordinate modulo the lattice, the largest amount by which a coordinate moves onto the
-   * position; with a basis, the Cartesian vectors of the cell as the columns of a `Lattice`, for
-   * a point in floating point Euclidean in its metric, which the operations of the group keep
-   * within the tolerance. Decided exactly: an exact point gives exact distances.
+   * The distance of a point to every Wyckoff position, in the order of {@link
+   * Setting.wyckoffPositions}, each with the nearest point of the position: per coordinate modulo
+   * the lattice, the largest amount by which a coordinate moves onto the position; with the option
+   * `latticeBasis`, the Cartesian vectors of the cell as the columns of a `LatticeBasis`, for a
+   * point in floating point Euclidean in its metric, which the operations of the group keep within
+   * the tolerance. Decided exactly: an exact point gives exact distances.
    *
-   * @throws The errors of {@link Setting.siteSymmetry} for a point; a `TypeError` for a basis that
-   * is no `Lattice` or options with an exact point; a `RangeError` for a basis of another
-   * dimension; a {@link SymcrysError} of the kind `MetricNotKept` for a basis whose metric an
+   * @throws The errors of {@link Setting.siteSymmetry} for a point; a `TypeError` for a lattice
+   * basis that is no `LatticeBasis` or options with an exact point; a `RangeError` for a lattice
+   * basis of another dimension; a {@link SymcrysError} of the kind `MetricNotKept` for a lattice
+   * basis whose metric an
    * operation does not keep within the tolerance, `Overflow` where an exact distance or point
    * does not fit, `OutOfRange` for one beyond the range of numbers.
    * @example
    * ```ts
-   * import { FriezeGroup, Lattice, Rational } from 'symcrys';
+   * import { FriezeGroup, LatticeBasis, Rational } from 'symcrys';
    *
    * // p2mg: the point 1/10,7/3 lies 3/20 from the mirror line 1/4,y and 7/3 from the twofold
    * // points on y = 0, as a frieze has no translation along b.
    * const s = FriezeGroup.of('p2mg').defaultSetting();
    * s.wyckoffDistances([new Rational(1, 10), new Rational(7, 3)]).map((d) => String(d.distance)); // => ['0', '3/20', '7/3']
    * // p2mm with a = 2 and b = 3: 0.2,0.5 lies 0.4 from the mirror line 0,y (d).
-   * const basis = new Lattice([[2, 0], [0, 3]]);
-   * FriezeGroup.of('p2mm').defaultSetting().wyckoffDistances([0.2, 0.5], { basis }).find((d) => d.position.letter() === 'd')?.distance; // => 0.4
+   * const latticeBasis = new LatticeBasis([[2, 0], [0, 3]]);
+   * FriezeGroup.of('p2mm').defaultSetting().wyckoffDistances([0.2, 0.5], { latticeBasis }).find((d) => d.position.letter() === 'd')?.distance; // => 0.4
    * ```
    */
   wyckoffDistances(
@@ -895,19 +905,21 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
   wyckoffDistances(
     this: Setting<CrystalClass | PlanePointGroup | LinePointGroup | AffineGroupKey>,
     point: readonly number[],
-    options?: { readonly basis?: Lattice | undefined; readonly tolerance?: number | undefined },
+    options?: { readonly latticeBasis?: LatticeBasis | undefined; readonly tolerance?: number | undefined },
   ): readonly WyckoffDistance<readonly number[]>[];
   wyckoffDistances(
     this: Setting<Exclude<CatalogueKey, BlackWhitePointGroup>>,
     x: Point,
-    options?: { readonly basis?: Lattice | undefined; readonly tolerance?: number | undefined },
+    options?: { readonly latticeBasis?: LatticeBasis | undefined; readonly tolerance?: number | undefined },
   ): readonly WyckoffDistance<readonly Rational[] | readonly number[]>[] {
     const operation = 'Setting.wyckoffDistances';
     this.#of(PLAIN_FAMILIES, operation);
     const [kind, point] = pointInput(x, operation);
-    const { basis, tolerance } = optionsOf(options, operation, ['basis', 'tolerance']);
-    if (basis !== undefined && !(basis instanceof Lattice)) {
-      throw new TypeError(`${operation}: the basis must be an instance of Lattice, not ${describe(basis)}`);
+    const { latticeBasis, tolerance } = optionsOf(options, operation, ['latticeBasis', 'tolerance']);
+    if (latticeBasis !== undefined && !(latticeBasis instanceof LatticeBasis)) {
+      throw new TypeError(
+        `${operation}: the lattice basis must be an instance of LatticeBasis, not ${describe(latticeBasis)}`,
+      );
     }
     return distancesOf(
       kind === 'exact',
@@ -918,7 +930,7 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
           this.#index,
           kind,
           point,
-          Input.of(operation, (w) => w.option(basis?.basis(), (w, b) => w.rows(b, 'the basis', 'numbers'))),
+          Input.of(operation, (w) => w.option(latticeBasis?.basis(), (w, b) => w.rows(b, 'the lattice basis', 'numbers'))),
           tolerance,
         ),
       ),

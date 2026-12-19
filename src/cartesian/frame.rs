@@ -7,6 +7,7 @@
 
 use super::operation::CartesianOp;
 use super::sites::{CartesianFamily, family};
+use crate::basis::LatticeBasis;
 use crate::catalogue::{PointGroupKey, Setting};
 use crate::math::exact::product;
 use crate::math::matrix::Ring;
@@ -157,34 +158,40 @@ impl<K: PointGroupKey> Setting<K> {
         K::cartesian_generators_of(self)
     }
 
-    /// The lattice basis B of the setting in the Cartesian frame of the crate, its columns the
-    /// basis vectors, so that R = B·W·B⁻¹ for every operation (`docs/conventions.md`, "Cartesian
-    /// frame"). It is the identity, but for hexagonal axes the hexagonal basis, whose first two
-    /// columns are (1, 0) and (−1/2, √3/2) in the plane of x and y, of the cell of edges 1, and
-    /// for rhombohedral axes the obverse basis of that hexagonal cell (ITA 2016 Table 1.5.1.1,
-    /// p. 78), its columns `a_R` = (2a + b + c)/3, `b_R` = (−a + b + c)/3 and
-    /// `c_R` = (−a − 2b + c)/3. For the monoclinic and triclinic classes it is the basis in which
-    /// their operations are taken; the basis of a crystal's own cell is
-    /// [`CellParameters::lattice`](crate::lattice::CellParameters::lattice). Computed exactly in
-    /// ℚ(√3); each entry is the correctly rounded value of the exact one.
+    /// The lattice basis of the setting in the Cartesian frame of the crate: the matrix B
+    /// ([`LatticeBasis::basis`]) whose columns are the basis vectors, so that R = B·W·B⁻¹ for every
+    /// operation (`docs/conventions.md`, "Cartesian frame"). It is the identity, but for hexagonal
+    /// axes the hexagonal basis, whose first two columns are (1, 0) and (−1/2, √3/2) in the plane
+    /// of x and y, of the cell of edges 1, and for rhombohedral axes the obverse basis of that
+    /// hexagonal cell (ITA 2016 Table 1.5.1.1, p. 78), its columns `a_R` = (2a + b + c)/3, `b_R` =
+    /// (−a + b + c)/3 and `c_R` = (−a − 2b + c)/3. For the monoclinic and triclinic classes it is
+    /// the basis in which their operations are taken; the basis of a crystal's own cell is
+    /// [`CellParameters::lattice_basis`](crate::lattices::CellParameters::lattice_basis). Computed
+    /// exactly in ℚ(√3); each entry is the correctly rounded value of the exact one.
     ///
     /// ```
     /// use symcrys::SettingQuery;
-    /// use symcrys::crystal_classes::{CrystalClass, LatticeAxes};
+    /// use symcrys::crystal_classes::CrystalClass;
+    /// use symcrys::lattices::AxialSystem;
     ///
     /// let b = CrystalClass::_3
-    ///     .setting_with(SettingQuery::new().axes(LatticeAxes::Hexagonal))?
+    ///     .setting_with(SettingQuery::new().axes(AxialSystem::Hexagonal))?
     ///     .lattice_basis();
-    /// assert_eq!(b.rows()[0], [1.0, -0.5, 0.0]);
-    /// assert_eq!(b.rows()[1][1], 3.0_f64.sqrt() / 2.0);
+    /// assert_eq!(b.basis().rows()[0], [1.0, -0.5, 0.0]);
+    /// assert_eq!(b.basis().rows()[1][1], 3.0_f64.sqrt() / 2.0);
     /// # Ok::<(), symcrys::Error>(())
     /// ```
+    ///
+    /// # Panics
+    ///
+    /// Where the basis of a setting of the catalogue is degenerate, a fault of the crate's data.
     #[must_use]
-    pub fn lattice_basis<const N: usize, T: TimeReversal>(self) -> Matrix<f64, N>
+    pub fn lattice_basis<const N: usize, T: TimeReversal>(self) -> LatticeBasis<N>
     where
         K: family::CartesianFrame<N, T>,
     {
-        K::lattice_basis_of(self)
+        LatticeBasis::new(K::lattice_basis_of(self))
+            .expect("the basis of a setting of the catalogue is not degenerate")
     }
 }
 

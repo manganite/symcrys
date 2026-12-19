@@ -1,5 +1,5 @@
 //! What the plane point groups give the computation of their edge forms: the frame of each
-//! setting (the holohedry of its crystal family and the order of its edges); they need no
+//! setting (the holohedry of its lattice system and the order of its edges); they need no
 //! convention data.
 
 use super::{PlaneCrystalSystem, PlaneLatticeSystem, PlanePointGroup};

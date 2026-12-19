@@ -7,6 +7,7 @@
 //! carries onto them, with the change.
 
 use crate::analysis::elements::fixed::{Flat, Order};
+use crate::basis::CoordinateChange;
 use crate::catalogue::affine_group::family::SpaceGroups;
 use crate::catalogue::point_group::family::PointGroups;
 use crate::catalogue::point_group::{setting_in, signature, with_signature};
@@ -15,7 +16,6 @@ use crate::catalogue::{AffineGroupKey, CatalogueKey, PointGroupKey, Setting};
 use crate::error::{ConventionalDefect, Error, Result};
 use crate::group::translations::TranslationLattice;
 use crate::group::{AffineGroup, Group, PointLaw};
-use crate::lattice::CoordinateChange;
 use crate::math::exact::{self, BigFraction};
 use crate::math::{Matrix, Rational, Vector};
 use crate::op::{AffineOp, NonMagnetic, PointOp};

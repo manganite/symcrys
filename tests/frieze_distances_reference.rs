@@ -14,7 +14,8 @@ mod common;
 use common::frieze::{FRIEZE_GROUPS, coordinates, pages};
 use common::markdown::Document;
 use symcrys::frieze_groups::FriezeGroup;
-use symcrys::{CatalogueKey, Error, Lattice, Matrix, Rational, Vector, WyckoffDistanceOptions};
+use symcrys::lattices::LatticeBasis;
+use symcrys::{CatalogueKey, Error, Matrix, Rational, Vector, WyckoffDistanceOptions};
 
 fn r(n: i64, d: i64) -> Rational {
     Rational::new(n, d).unwrap()
@@ -252,8 +253,8 @@ fn restriction(document: &Document, system: &str) -> String {
         .unwrap()
 }
 
-fn lattice(m: &Basis) -> Lattice<2> {
-    Lattice::new(Matrix::new(m.map(|row| row.map(Rational::to_f64)))).unwrap()
+fn lattice(m: &Basis) -> LatticeBasis<2> {
+    LatticeBasis::new(Matrix::new(m.map(|row| row.map(Rational::to_f64)))).unwrap()
 }
 
 /// Bases with entries that are binary fractions, exact as doubles: rectangular, and for a frieze
@@ -290,7 +291,7 @@ fn a_euclidean_distance_is_the_least_over_the_printed_coordinates_and_their_tran
         let printed = positions(&section);
         let unrestricted = restriction(&document, section.field("System").unwrap()) == "None";
         for m in bases(unrestricted) {
-            let options = WyckoffDistanceOptions::default().basis(lattice(&m));
+            let options = WyckoffDistanceOptions::default().lattice_basis(lattice(&m));
             for &x in &xs {
                 for &y in &ys {
                     let q = [x, y];
@@ -327,14 +328,17 @@ fn a_basis_is_taken_as_table_1_2_1_3_restricts_the_coordinate_system() {
     let text = common::read(FRIEZE_GROUPS);
     let document = Document::parse(&text);
     // γ = 90° and γ = 60°, b = (1/2, √3/2) of length 1.
-    let rectangular = Lattice::new(Matrix::new([[1.0, 0.0], [0.0, 1.5]])).unwrap();
-    let oblique = Lattice::new(Matrix::new([[1.0, 0.5], [0.0, 3f64.sqrt() / 2.0]])).unwrap();
+    let rectangular = LatticeBasis::new(Matrix::new([[1.0, 0.0], [0.0, 1.5]])).unwrap();
+    let oblique = LatticeBasis::new(Matrix::new([[1.0, 0.5], [0.0, 3f64.sqrt() / 2.0]])).unwrap();
     for (group, section) in pages(&document) {
         let setting = group.default_setting();
         let printed = restriction(&document, section.field("System").unwrap());
         let point = Vector::new([0.1, 0.2]);
         let at = |basis| {
-            setting.wyckoff_distances_with(point, WyckoffDistanceOptions::default().basis(basis))
+            setting.wyckoff_distances_with(
+                point,
+                WyckoffDistanceOptions::default().lattice_basis(basis),
+            )
         };
         assert!(at(rectangular).is_ok(), "{group}");
         match printed.as_str() {

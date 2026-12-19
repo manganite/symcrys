@@ -8,12 +8,12 @@
 use super::family::{Describe, Described};
 use super::{OperationDescription, OperationKind, describe_point};
 use crate::analysis::elements::fixed::location;
+use crate::basis::{Coordinates, Uvw};
 use crate::catalogue::affine_group::AffineGroupKey;
 use crate::catalogue::affine_group::sealed::Affine;
 use crate::catalogue::{PointGroupKey, Setting};
 use crate::error::Result;
 use crate::group::AffineGroup;
-use crate::lattice::{Coordinates, Uvw};
 use crate::math::exact::{self, BigFraction};
 use crate::math::wide::BigInt;
 use crate::math::{Matrix, Rational, Vector};

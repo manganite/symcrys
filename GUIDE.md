@@ -117,8 +117,10 @@ bug, which an issue or the epic of a plan lists.
   the names of geometric elements) and is isolated behind a trait or a small module; it is listed,
   with its reason, in the allowlist of the architecture tests.
 - **Point groups first.** A point group is the case r = 0: a finite matrix group in a basis, its
-  type the geometric crystal class (ITA 2016 § 1.3.4.2, p. 33). A group with translations is built
-  from a point group, a lattice and translation parts. Its point group is the image of the
+  type the geometric crystal class (ITA 2016 § 1.3.4.2, p. 33). Point groups and lattices are the
+  two building blocks of the groups with translations, linked by the Bravais groups of the
+  lattices (ITA 2016 § 1.3.4.3, p. 36); the crate computes in that order: a group with translations
+  is built from a point group, a lattice and translation parts. Its point group is the image of the
   homomorphism (W, w) ↦ W, isomorphic to the group modulo its translations, with the one-to-one
   correspondence between the operations of the point group and the cosets of the translations
   (ITA 2016 § 1.3.3, pp. 28–30); it is computed by that map and identified as a setting of a point
@@ -135,7 +137,7 @@ bug, which an issue or the epic of a plan lists.
   gives.
 - **One engine for orbits and stabilisers**, generic over what the group acts on (directions, faces,
   points, lines, planes): the orbit–stabilizer theorem holds for every action (ITA 2016 § 1.1.7,
-  p. 9). It serves the actions of the symmetry groups; the index symmetry of a tensor, signed
+  p. 9). It serves the actions of the symmetry groups; the intrinsic symmetry of a tensor, signed
   permutations of its places under which a component vanishes where its orbit meets both signs, is
   no symmetry group of the crystal and has its orbits apart. The site symmetry of a point in a group
   with translations consists of affine operations; their linear parts form a point group.
@@ -230,7 +232,7 @@ bug, which an issue or the epic of a plan lists.
   cell has length 1, not 1 − 2⁻⁵³. No function of a platform's library (`hypot`, `log2`, `powi`)
   is used where an exact or compensated computation exists. The one exception is the
   trigonometry of arbitrary angles: `sin` and `cos` of a caller's cell angles and `atan2` of the
-  angles between directions, between planes and of a cell from its basis, exact at the multiples
+  angles between directions, between faces and of a cell from its basis, exact at the multiples
   of 30° and 45° and at 0°, 90° and 180°; tests compare these results within a named tolerance.
 - **Exact data are authoritative.** Lattice operations (integer matrices with rational translations
   and time reversal) are the catalogue data; Cartesian forms are derived from them, never rounded
@@ -263,12 +265,17 @@ bug, which an issue or the epic of a plan lists.
 
 ### Organisation by family
 
-- **The public surface is organised by family.** The generic types and analyses (operations,
-  groups, lattices, changes of coordinates, settings, site symmetry, orbits, Wyckoff positions,
-  forms, tensors, tolerances, errors) have one path at the crate root; each family has a module
-  with its key type and its data (the point groups of each dimension, the frieze and plane groups,
-  and every family added), the magnetic families beside them. The layers are private
-  modules, so that every public item has exactly one public path.
+- **The public surface is organised by family.** The generic types and analyses (operations, groups,
+  changes of coordinates, settings, site symmetry, orbits, Wyckoff positions, forms, tensors,
+  tolerances, errors) have one path at the crate root. The lattices, the second building block
+  beside the point groups (§4, "Point groups first"), have the module `lattices`, for every
+  dimension: what describes a basis, a cell or a lattice (the basis of a lattice, the parameters of
+  a cell and their restrictions, the Bravais lattices and their cells, the lattice systems with
+  their holohedries, the axial systems). Each family has a module with its key type, its data and
+  what classifies its groups (crystal systems and crystal families, the kinds of forms): the point
+  groups of each dimension, the frieze and plane groups, and every family added, the magnetic
+  families beside them. The layers are private modules, so that every public item has exactly one
+  public path.
 - **Keys carry their family.** A Hermann–Mauguin symbol names a group only with its family (the
   rod and frieze groups share `p1`, `p211`, `p11m`, ITC Vol. E § 1.2.3, p. 7).
 - **The family decides how a key is read.** `32` read as a crystal class is the crystal class;
@@ -281,13 +288,14 @@ bug, which an issue or the epic of a plan lists.
   is `Over`, a prime `'` is `P`, a name that would begin with a digit begins with `_`, and a letter
   is upper case where it is the first letter of the symbol or the first letter after `Bar`, `Over`
   or `P` (`MBar3M`, `_4Mm`, `_4POverMmmP`).
-- **The vocabulary of a family** (systems, lattices, cells, kinds of forms) is named as ITC names
-  it. A type of the line or of the plane whose name ITC gives for space carries `Line` or `Plane`
-  before it (`PlaneCrystalSystem`, `LineCrystalFormType`); the vocabulary of space carries none.
-  The families of one dimension, which ITC does not name, are `LinePointGroup` and `LineGroup`,
-  the groups of Litvin, _Magnetic Space Groups_ (2007), Table 3-1D. A type generic in the
-  dimension keeps its name in every dimension (`CrystalForm<N>`, the edge forms of the plane and
-  the forms of the line included).
+- **The vocabulary of a family and of the lattices** (systems, lattices, cells, kinds of forms) is
+  named as ITC names it. A type of the line or of the plane whose name ITC gives for space carries
+  `Line` or `Plane` before it (`PlaneCrystalSystem`, `LineCrystalFormType`); the vocabulary of space
+  carries none. The families of one dimension are those that ITA 2016 § 2.1.3.16 (p. 172) names, the
+  one-dimensional point groups and the line groups (one-dimensional space groups): `LinePointGroup`
+  and `LineGroup`, the groups of Litvin, _Magnetic Space Groups_ (2007), Table 3-1D. A type generic
+  in the dimension keeps its name in every dimension (`CrystalForm<N>`, the edge forms of the plane
+  and the forms of the line included).
 
 ### Shape of calls and results
 
@@ -353,20 +361,19 @@ bug, which an issue or the epic of a plan lists.
   input that could name two groups or settings is an error that lists the candidates, and a string
   the crate writes is read back as the same group or refused, never as another group.
 - **A wrong input is an error, never a silent answer.** A vector in the wrong basis, a list that is
-  not a group where a group is needed, an index symmetry that does not apply at the rank, a
+  not a group where a group is needed, an intrinsic symmetry that does not apply at the rank, a
   tolerance that cannot hold: each is refused with a message that says what is wrong and how to pass
   it.
 - **Tolerances are typed by their kind**: `Tolerance<Operations>`, `Tolerance<Directions>`,
-  `Tolerance<Points>`, `Tolerance<Metric>`, `Tolerance<IndexSymmetry>`, with the metrics and bounds
-  of `docs/conventions.md`, validated once at construction (`Error::InvalidTolerance`), default
+  `Tolerance<Points>`, `Tolerance<Metric>`, `Tolerance<Components>`, with the metrics and bounds of
+  `docs/conventions.md`, validated once at construction (`Error::InvalidTolerance`), default
   `EPSILON`, all in the module `tolerances` of the crate. A tolerance of one kind cannot be passed
   where another is compared. A caller's tolerance is used as given, never raised: a number of a
-  caller is compared only within it (`docs/conventions.md`, "Tolerances"). A fixed threshold
-  applies only to numbers the crate made exact (the group made exact of a caller's Cartesian
-  operations): a constant bound on the residual of that construction, derived a priori ("Bounds",
-  §4). Reading a fraction written to rounding and refusing degenerate input are no
-  comparisons; their fixed bounds are conventions (`docs/conventions.md`, "Fractions written to
-  rounding", "Tolerances").
+  caller is compared only within it (`docs/conventions.md`, "Tolerances"). A fixed threshold applies
+  only to numbers the crate made exact (the group made exact of a caller's Cartesian operations): a
+  constant bound on the residual of that construction, derived a priori ("Bounds", §4). Reading a
+  fraction written to rounding and refusing degenerate input are no comparisons; their fixed bounds
+  are conventions (`docs/conventions.md`, "Fractions written to rounding", "Tolerances").
 - **Changes of coordinates are exact.** A change (P, p) is a pair of rationals; read from floating
   point, every entry of P is a fraction (written to rounding, or the simplest within the tolerance),
   every component of p a fraction written to rounding (`docs/conventions.md`), and any other number

@@ -9,7 +9,7 @@
 mod common;
 
 use common::markdown::Document;
-use symcrys::crystal_classes::{
+use symcrys::lattices::{
     BodyCentredTetragonalCell as Ti, CellChoice, CentredCubicCell as Cubic,
     CentredOrthorhombicCell as Centred, HexagonalCell as Hp, LatticeCell, MonoclinicCell,
     OrthorhombicSetting, PrimitiveTetragonalCell as Tp, RhombohedralCell as Hr,

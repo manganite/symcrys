@@ -21,16 +21,18 @@ pub(crate) mod point_group;
 
 pub use affine_group::AffineGroupKey;
 pub use forms::{
-    CrystalFormType, Dimension, Eigensymmetry, FormTypes, HhlCondition, LineCrystalFormType,
+    CrystalFormType, CrystalFormTypes, Eigensymmetry, FormTypes, HhlCondition, LineCrystalFormType,
     PlaneCrystalFormType,
 };
 pub use frieze::FriezeGroup;
 pub use line::{LineGroup, LinePointGroup};
 pub use magnetic::{FamilyGroupMap, MagneticGroupKey};
 pub use magnetic_point::{BlackWhitePointGroup, MagneticPointGroup};
-pub use plane::{PlaneCrystalSystem, PlaneGroup, PlaneLatticeSystem, PlanePointGroup};
+pub use plane::{
+    PlaneCrystalFamily, PlaneCrystalSystem, PlaneGroup, PlaneLatticeSystem, PlanePointGroup,
+};
 pub use point::{
-    AxesChoice, CrystalClass, CrystalFamily, CrystalSystem, LatticeAxes, LatticeSystem,
+    AxesChoice, AxialSystem, CrystalClass, CrystalFamily, CrystalSystem, LatticeSystem,
 };
 pub use point_group::PointGroupKey;
 
@@ -259,21 +261,22 @@ pub(crate) fn select<K: CatalogueKey>(settings: &[Setting<K>], index: usize) -> 
 ///
 /// ```compile_fail
 /// use symcrys::SettingQuery;
-/// use symcrys::crystal_classes::LatticeAxes;
+/// use symcrys::lattices::AxialSystem;
 /// use symcrys::plane_point_groups::PlanePointGroup;
 ///
-/// let query = SettingQuery::<PlanePointGroup>::new().axes(LatticeAxes::Hexagonal);
+/// let query = SettingQuery::<PlanePointGroup>::new().axes(AxialSystem::Hexagonal);
 /// ```
 ///
 /// ```
 /// use symcrys::SettingQuery;
-/// use symcrys::crystal_classes::{CrystalClass, LatticeAxes};
+/// use symcrys::crystal_classes::CrystalClass;
+/// use symcrys::lattices::AxialSystem;
 ///
 /// let m = CrystalClass::Bar3M;
 /// assert!(m.setting_with(SettingQuery::new().symbol("-3m"))?.is_default());
-/// let query = SettingQuery::new().symbol("−3m").axes(LatticeAxes::Rhombohedral);
+/// let query = SettingQuery::new().symbol("−3m").axes(AxialSystem::Rhombohedral);
 /// let rhombohedral = m.setting_with(query)?;
-/// assert_eq!(rhombohedral.axes(), Some(LatticeAxes::Rhombohedral));
+/// assert_eq!(rhombohedral.axes(), Some(AxialSystem::Rhombohedral));
 /// // Its full symbol names it alone, so that its text needs no qualifier.
 /// assert_eq!(rhombohedral.to_string(), "-3 2/m");
 /// # Ok::<(), symcrys::Error>(())

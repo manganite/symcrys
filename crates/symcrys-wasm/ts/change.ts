@@ -1,6 +1,6 @@
-// The class `CoordinateChange` (`crates/MAPPING.md`, "Lattices, cells and changes of
-// coordinates"): an exact change of the coordinate system (P, p), an immutable value that holds P
-// and p as plain values (rule Q). Every value is made, read and answered by the crate.
+// The class `CoordinateChange` (`crates/MAPPING.md`, "Changes of coordinates"): an exact change of
+// the coordinate system (P, p), an immutable value that holds P and p as plain values (rule Q).
+// Every value is made, read and answered by the crate.
 
 import * as native from '../pkg/symcrys_wasm.js';
 import { options as optionsOf } from './arguments.js';
