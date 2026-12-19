@@ -95,15 +95,21 @@ export function rows(values: readonly (readonly number[])[]): readonly (readonly
   return Object.freeze(values.map(numbers));
 }
 
+/** What a count or an index is below where it is below `least`, in the one text of every count
+ * and index, the native module's included (`src/boundary.rs`): below 0 every count and index, below
+ * 1 every number counted from 1 (a multiplicity, a position of a symbol). */
+const BELOW = { 0: 'every count and index', 1: 'every number counted from 1' } as const;
+
 /**
  * The integer `name` of a JSON form that the reader `operation` reads, checked by the native module
  * as the integers of a caller are (rule N): a `TypeError` for a value that is no integer, a
- * `SymcrysError` of the kind `Overflow` beyond ±(2⁵³ − 1); and a `RangeError` below `least`.
+ * `SymcrysError` of the kind `Overflow` beyond ±(2⁵³ − 1); and a `RangeError` below `least`, a
+ * count or an index (0) or a number counted from 1 (1).
  */
-export function jsonInteger(value: unknown, name: string, operation: string, least?: number): number {
+export function jsonInteger(value: unknown, name: string, operation: string, least?: 0 | 1): number {
   const n = within(operation, () => call(() => native.checked_integer(value, name)));
   if (least !== undefined && n < least) {
-    throw new RangeError(`${operation}: ${name} must be ${least} or more, not ${n}`);
+    throw new RangeError(`${operation}: ${name} is ${n}, below ${BELOW[least]}`);
   }
   return n;
 }
@@ -122,7 +128,7 @@ export function jsonByte(value: unknown, name: string, operation: string): numbe
 
 /** The array `name` of integers of a JSON form, each read by {@link jsonInteger}: a `TypeError`
  * for a value that is no array. */
-export function jsonIntegers(value: unknown, name: string, operation: string, least?: number): readonly number[] {
+export function jsonIntegers(value: unknown, name: string, operation: string, least?: 0 | 1): readonly number[] {
   if (!Array.isArray(value)) {
     throw new TypeError(`${operation}: ${name} must be an array of integers, not ${describe(value)}`);
   }

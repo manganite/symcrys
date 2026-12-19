@@ -180,7 +180,7 @@ test('a number of no setting is refused', () => {
     throwsError(() => type.ALL[0].setting(2 ** 32), RangeError,
       `${type.name}.setting: the number of the setting is 4294967296, more than the entries of any list in the memory of the module`);
     throwsError(() => type.ALL[0].setting(-1), RangeError,
-      `${type.name}.setting: the number of the setting must be 0 or more, not -1`);
+      `${type.name}.setting: the number of the setting is -1, below every count and index`);
   }
 });
 

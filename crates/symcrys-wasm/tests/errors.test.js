@@ -101,7 +101,7 @@ test('a refusal of the boundary is an error of the language, not of the crate', 
   const range = caught(() => GroupDefect.format({ kind: 'Duplicate', first: -1, second: 0 }));
   assert.equal(Object.getPrototypeOf(range), RangeError.prototype);
   assert.ok(!(range instanceof SymcrysError));
-  assert.equal(range.message, 'GroupDefect.format: first must be 0 or more, not -1');
+  assert.equal(range.message, 'GroupDefect.format: first is -1, below every count and index');
   // A count or an index beyond the counts of the module names no bound of the platform.
   const beyond = caught(() => GroupDefect.format({ kind: 'Duplicate', first: 2 ** 32, second: 0 }));
   assert.equal(Object.getPrototypeOf(beyond), RangeError.prototype);

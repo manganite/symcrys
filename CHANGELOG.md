@@ -99,7 +99,9 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     the wrong shape or dimension a `RangeError`: a plain array of another length in the text of
     its entries, a value of the package (indices, an operation, a change, an orthogonal matrix, a
     lattice basis) of another dimension than the one it is passed with in one text for every
-    such value, and a method of other dimensions in one text for every such method.
+    such value, and a method of other dimensions in one text for every such method; a negative
+    count or index, and a number counted from 1 below 1, in one text that states what it is
+    below (`the number of the setting is -1, below every count and index`).
   - Numbers: integers within ±(2⁵³ − 1), any beyond refused as an overflow, never rounded; exact
     numbers as the immutable class `Rational`.
   - Options: a plain object of the options a function names, the query of `settingWith`

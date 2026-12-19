@@ -336,13 +336,15 @@ pub(crate) fn index_of(x: f64, name: &str, operation: &'static str) -> Result<us
 
 /// A count or an index, the integer `n` that a caller passes as `name` to `operation`, checked as
 /// an integer (by [`index_of`], or by the layer in an input of flat data): a `RangeError` where it
-/// is negative, in the text of the layer for a negative integer of a JSON form (`jsonInteger` of
-/// `ts/arguments.ts`), or beyond the counts of the crate (`usize`, below 2³² in WebAssembly), which
-/// no list in the memory of the module reaches, so that the text names no bound of the platform.
+/// is negative, in the text of the layer for a negative count or index of a JSON form
+/// (`jsonInteger` of `ts/arguments.ts`), which states no least value, as a number counted from 1
+/// (a setting) is a count of the crate as well; or beyond the counts of the crate (`usize`, below
+/// 2³² in WebAssembly), which no list in the memory of the module reaches, so that the text names
+/// no bound of the platform.
 pub(crate) fn count_given(n: i64, name: &str, operation: &'static str) -> Result<usize, Refusal> {
     if n < 0 {
         return Err(Refusal::Range(format!(
-            "{operation}: {name} must be 0 or more, not {n}"
+            "{operation}: {name} is {n}, below every count and index"
         )));
     }
     usize::try_from(n).map_err(|_| {

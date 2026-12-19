@@ -383,7 +383,7 @@ test('the integers, indices and letters of a JSON form are refused in the voice 
   const position = form(PlaneGroup.of('p2mm').defaultSetting().wyckoffPositions()[0]);
   assert.throws(
     () => WyckoffPosition.fromJSON({ ...position, multiplicity: 0 }),
-    new RangeError('WyckoffPosition.fromJSON: multiplicity must be 1 or more, not 0'),
+    new RangeError('WyckoffPosition.fromJSON: multiplicity is 0, below every number counted from 1'),
   );
   assert.throws(
     () => WyckoffPosition.fromJSON({ ...position, letter: 'ab' }),
