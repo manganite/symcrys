@@ -500,7 +500,7 @@ impl MagneticPointGroup {
         self.crystal_class().crystal_system()
     }
 
-    /// The lattice systems: those of the crystal class
+    /// The lattice systems on whose lattices the group acts: those of the crystal class
     /// ([`CrystalClass::lattice_systems`]).
     #[must_use]
     pub fn lattice_systems(self) -> &'static [LatticeSystem] {

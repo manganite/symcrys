@@ -50,7 +50,7 @@ const FIRST_LIMITING_FACES: &[(CrystalClass, usize, &[&str])] = &[
     (CrystalClass::Bar3M, 3, &["h,k,2k-h"]),
 ];
 
-/// The holohedry of a setting, that of the lattice systems of its class
+/// The holohedry of a setting, that of the lattice systems on whose lattices its class acts
 /// ([`point_group::holohedry`]): for a trigonal class the hexagonal holohedry `6/mmm`, also with
 /// rhombohedral axes; with the unique axis of a monoclinic setting.
 fn holohedry(setting: Setting<CrystalClass>) -> Setting<CrystalClass> {

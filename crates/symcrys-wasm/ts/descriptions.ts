@@ -149,9 +149,9 @@ export class OperationDescription {
   readonly n: number;
 
   /**
-   * The axis of a rotation or rotoinversion, the normal of a reflection: the lattice symmetry
-   * direction along it (ITA 2016 Table 2.1.3.1, p. 151), reversed where none of its components
-   * is positive; `undefined` for the identity, the inversion and a rotation of the plane.
+   * The axis of a rotation or rotoinversion, the normal of a reflection: the symmetry direction
+   * along it (ITA 2016 Table 2.1.3.1, p. 151), reversed where none of its components is
+   * positive; `undefined` for the identity, the inversion and a rotation of the plane.
    *
    * @example
    * ```ts

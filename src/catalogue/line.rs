@@ -101,11 +101,12 @@ impl sealed::Operations for LinePointGroup {
 impl PointGroupKey for LinePointGroup {}
 
 impl CoordinateSystems for LinePointGroup {
-    type CoordinateSystem = ();
+    type CoordinateSystem = LineCoordinateSystem;
 
-    /// The one conventional coordinate system of one dimension, whose symmetry direction is that
-    /// of [`symmetry_directions`].
-    fn coordinate_system_of(_setting: Setting<Self>) {}
+    /// The one conventional coordinate system of one dimension.
+    fn coordinate_system_of(_setting: Setting<Self>) -> LineCoordinateSystem {
+        LineCoordinateSystem
+    }
 }
 
 impl point_group::Holohedries for LinePointGroup {
@@ -174,12 +175,12 @@ impl affine_group::sealed::Affine for LineGroup {
 
     /// The rules give the letters: `0` before `1/2`.
     fn wyckoff_conventions(
-        _setting: Setting<Self>,
+        setting: Setting<Self>,
     ) -> <Self::Operation as affine_group::sealed::Operation>::Conventions {
         Conventions {
             symbol: Symbol::Oriented {
                 rotation_point: false,
-                directions: symmetry_directions(),
+                directions: setting.coordinate_system().symmetry_directions(),
                 set_order: SetOrder::Kind,
             },
             letters: Letters::Rule,
@@ -189,14 +190,6 @@ impl affine_group::sealed::Affine for LineGroup {
 }
 
 impl AffineGroupKey for LineGroup {}
-
-impl CoordinateSystems for LineGroup {
-    type CoordinateSystem = ();
-
-    /// The one conventional coordinate system of one dimension, whose symmetry direction is that
-    /// of [`symmetry_directions`].
-    fn coordinate_system_of(_setting: Setting<Self>) {}
-}
 
 // Convention data (GUIDE.md §3): the generators of the point groups of one dimension, none for `1`
 // and the reflection x̄ through the origin for `m` (ITA 2016 § 2.1.3.16: m ≡ 1̄). A line group is
@@ -227,17 +220,12 @@ fn point_group_of_symbol(key: LineGroup) -> LinePointGroup {
     }
 }
 
-// Convention data (GUIDE.md §3): the one symmetry direction of a line, [1], the one position of a
-// Hermann–Mauguin symbol of one dimension, which has no rotation point; a rule of the crate, as
-// print names no symmetry direction on a line.
-const DIRECTIONS: [&[Uvw<1>]; 1] = [&[Uvw([1])]];
-
-/// The symmetry directions of the groups of one dimension, by position of the symbol: those of
-/// its one conventional coordinate system, which has no type, so that they are a function of
-/// their own and not a method of a kind of coordinate system as in the plane and in space.
-pub(crate) fn symmetry_directions() -> &'static [&'static [Uvw<1>]] {
-    &DIRECTIONS
-}
+/// The conventional coordinate system of one dimension, the one of its one crystal family, which
+/// needs no name (ITA 2016 Table 2.1.1.1, p. 143, block "One dimension"; § 2.1.3.16, p. 172): the
+/// counterpart of [`CoordinateSystem`](super::point::CoordinateSystem) in space and of
+/// [`PlaneCoordinateSystem`](super::plane::PlaneCoordinateSystem) in the plane, of one kind.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct LineCoordinateSystem;
 
 /// The rule of the one crystal system of one dimension, which needs no name (ITA 2016
 /// § 2.1.3.16): every group is of it.
@@ -447,11 +435,11 @@ impl Setting<LinePointGroup> {
 }
 
 impl Family<1> for LinePointGroup {
-    fn frame(_setting: Setting<Self>) -> Frame<Self, 1> {
+    fn frame(setting: Setting<Self>) -> Frame<Self, 1> {
         Frame {
             symbol: Symbol::Oriented {
                 rotation_point: false,
-                directions: symmetry_directions(),
+                directions: setting.coordinate_system().symmetry_directions(),
                 set_order: SetOrder::Directions,
             },
             derivation: None,
@@ -499,8 +487,8 @@ impl FormFamily<1> for LinePointGroup {
 }
 
 impl DescriptionFamily<1> for LinePointGroup {
-    fn symmetry_directions_of(_setting: Setting<Self>) -> &'static [&'static [Uvw<1>]] {
-        symmetry_directions()
+    fn symmetry_directions_of(setting: Setting<Self>) -> &'static [&'static [Uvw<1>]] {
+        setting.coordinate_system().symmetry_directions()
     }
 
     fn descriptions() -> &'static Cache<Self, Box<[SettingDescriptions<1>]>> {

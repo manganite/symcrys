@@ -1,6 +1,5 @@
 use super::*;
 use crate::analysis::identification::point_group_key;
-use crate::catalogue::CoordinateSystems;
 use crate::catalogue::affine_group::AffineGroupKey;
 use crate::catalogue::{
     CrystalClass, FriezeGroup, LineGroup, LinePointGroup, PlaneGroup, PlanePointGroup,
@@ -384,51 +383,168 @@ fn the_holohedries_are_the_groups_in_full_boxes_of_table_2_1_1_1_in_every_dimens
     holohedries_are_the_groups_in_full_boxes::<LinePointGroup>(block("One dimension"));
 }
 
-/// The restrictions on the cell of every setting of a family are those of its conventional
-/// coordinate system (ITA 2016 Table 2.1.1.1, p. 143; D. Schwarzenbach, _Kristallographie_ (2001),
-/// Tab. 2.9, p. 62): those of every setting of the highest order in the same coordinate system
-/// that holds the operations of the setting, the holohedry in that coordinate system (`2/m` with
-/// the unique axis of the setting, `6/mmm` on hexagonal axes, `-3m` on rhombohedral axes).
-fn the_restrictions_are_those_of_the_coordinate_system<K, const N: usize>()
-where
-    K: CoordinateSystems + PointGroupKey + sealed::Operations<Operation = PointOp<N>>,
-{
-    let all: Vec<Setting<K>> = K::ALL
-        .iter()
-        .flat_map(|&k| K::settings_of(k))
-        .copied()
-        .collect();
-    for &setting in &all {
-        let system = setting.coordinate_system();
-        let holding: Vec<Setting<K>> = all
-            .iter()
-            .copied()
-            .filter(|h| {
-                h.coordinate_system() == system
-                    && setting
-                        .operations()
-                        .iter()
-                        .all(|op| h.operations().contains(op))
-            })
-            .collect();
-        let highest = holding
-            .iter()
-            .map(|h| h.operations().len())
-            .max()
-            .expect("a setting holds its own operations");
-        for h in holding.iter().filter(|h| h.operations().len() == highest) {
-            assert_eq!(
-                setting.cell_restrictions(),
-                h.cell_restrictions(),
-                "{setting:?} in {h:?}"
-            );
+// Transcription of ITA 2016 Table 2.1.1.1 (p. 143), columns "Restrictions on cell parameters" and
+// "Parameters to be determined", by conventional coordinate system, with its footnote §: the
+// angle of the monoclinic and of the oblique family is taken non-acute. The monoclinic rows print
+// unique axis b and c; unique axis a, which ITA does not print, follows by the cyclic permutation
+// of the axes by which ITA derives the settings (§ 2.1.3.15, p. 171).
+
+use crate::basis::{CellAngle, CellParameter, CellRestrictions, UniqueAxis};
+use crate::catalogue::line::LineCoordinateSystem;
+use crate::catalogue::plane::PlaneCoordinateSystem;
+use crate::catalogue::point::CoordinateSystem;
+use crate::catalogue::{CoordinateSystems, MagneticPointGroup};
+
+/// A row: the parameters to be determined, the sets of equal ones, the fixed angles and the
+/// angles taken non-acute.
+fn row(
+    parameters: &[CellParameter],
+    equal: &[&[CellParameter]],
+    fixed: &[(CellAngle, f64)],
+    non_acute: &[CellAngle],
+) -> CellRestrictions {
+    CellRestrictions {
+        parameters: parameters.to_vec(),
+        equal_parameters: equal.iter().map(|set| set.to_vec()).collect(),
+        fixed_angles: fixed.to_vec(),
+        non_acute_angles: non_acute.to_vec(),
+    }
+}
+
+/// The printed row of a coordinate system of space, with the unique axis of a monoclinic setting.
+fn printed_in_space(system: CoordinateSystem, unique_axis: Option<UniqueAxis>) -> CellRestrictions {
+    use CellAngle as Angle;
+    use CellParameter::{A, Alpha, B, Beta, C, Gamma};
+    let right = |angles: &[CellAngle]| -> Vec<(CellAngle, f64)> {
+        angles.iter().map(|&angle| (angle, 90.0)).collect()
+    };
+    match (system, unique_axis) {
+        // None.
+        (CoordinateSystem::Triclinic, None) => row(&[A, B, C, Alpha, Beta, Gamma], &[], &[], &[]),
+        // b-unique: α = γ = 90°; c-unique: α = β = 90°; a-unique: β = γ = 90°.
+        (CoordinateSystem::Monoclinic, Some(UniqueAxis::B)) => row(
+            &[A, B, C, Beta],
+            &[],
+            &right(&[Angle::Alpha, Angle::Gamma]),
+            &[Angle::Beta],
+        ),
+        (CoordinateSystem::Monoclinic, Some(UniqueAxis::C)) => row(
+            &[A, B, C, Gamma],
+            &[],
+            &right(&[Angle::Alpha, Angle::Beta]),
+            &[Angle::Gamma],
+        ),
+        (CoordinateSystem::Monoclinic, Some(UniqueAxis::A)) => row(
+            &[A, B, C, Alpha],
+            &[],
+            &right(&[Angle::Beta, Angle::Gamma]),
+            &[Angle::Alpha],
+        ),
+        // α = β = γ = 90°.
+        (CoordinateSystem::Orthorhombic, None) => row(
+            &[A, B, C],
+            &[],
+            &right(&[Angle::Alpha, Angle::Beta, Angle::Gamma]),
+            &[],
+        ),
+        // a = b; α = β = γ = 90°.
+        (CoordinateSystem::Tetragonal, None) => row(
+            &[A, C],
+            &[&[A, B]],
+            &right(&[Angle::Alpha, Angle::Beta, Angle::Gamma]),
+            &[],
+        ),
+        // a = b; α = β = 90°, γ = 120° (hP, and hR on hexagonal axes).
+        (CoordinateSystem::Hexagonal, None) => row(
+            &[A, C],
+            &[&[A, B]],
+            &[
+                (Angle::Alpha, 90.0),
+                (Angle::Beta, 90.0),
+                (Angle::Gamma, 120.0),
+            ],
+            &[],
+        ),
+        // a = b = c; α = β = γ (hR on rhombohedral axes).
+        (CoordinateSystem::Rhombohedral, None) => {
+            row(&[A, Alpha], &[&[A, B, C], &[Alpha, Beta, Gamma]], &[], &[])
+        }
+        // a = b = c; α = β = γ = 90°.
+        (CoordinateSystem::Cubic, None) => row(
+            &[A],
+            &[&[A, B, C]],
+            &right(&[Angle::Alpha, Angle::Beta, Angle::Gamma]),
+            &[],
+        ),
+        other => panic!("no printed row for {other:?}"),
+    }
+}
+
+/// The printed row of a coordinate system of the plane (block "Two dimensions").
+fn printed_in_the_plane(system: PlaneCoordinateSystem) -> CellRestrictions {
+    use CellParameter::{A, B, Gamma};
+    match system {
+        // None; a, b, γ§.
+        PlaneCoordinateSystem::Oblique => row(&[A, B, Gamma], &[], &[], &[CellAngle::Gamma]),
+        // γ = 90°.
+        PlaneCoordinateSystem::Rectangular => row(&[A, B], &[], &[(CellAngle::Gamma, 90.0)], &[]),
+        // a = b; γ = 90°.
+        PlaneCoordinateSystem::Square => row(&[A], &[&[A, B]], &[(CellAngle::Gamma, 90.0)], &[]),
+        // a = b; γ = 120°.
+        PlaneCoordinateSystem::Hexagonal => {
+            row(&[A], &[&[A, B]], &[(CellAngle::Gamma, 120.0)], &[])
+        }
+    }
+}
+
+/// The printed row of the coordinate system of the line (block "One dimension"): none; a.
+fn printed_on_the_line(_: LineCoordinateSystem) -> CellRestrictions {
+    row(&[CellParameter::A], &[], &[], &[])
+}
+
+#[test]
+fn the_restrictions_on_the_cell_of_a_setting_are_those_printed_for_its_coordinate_system() {
+    for &class in CrystalClass::ALL {
+        for &s in class.settings() {
+            let printed = printed_in_space(s.coordinate_system(), s.unique_axis());
+            assert_eq!(s.cell_restrictions(), printed, "{s}");
+        }
+    }
+    for &group in MagneticPointGroup::ALL {
+        for &s in group.settings() {
+            let printed = printed_in_space(s.coordinate_system(), s.unique_axis());
+            assert_eq!(s.cell_restrictions(), printed, "{s}");
+        }
+    }
+    for &group in PlanePointGroup::ALL {
+        for &s in group.settings() {
+            let printed = printed_in_the_plane(s.coordinate_system());
+            assert_eq!(s.cell_restrictions(), printed, "{s}");
+        }
+    }
+    for &group in LinePointGroup::ALL {
+        for &s in group.settings() {
+            let printed = printed_on_the_line(s.coordinate_system());
+            assert_eq!(s.cell_restrictions(), printed, "{s}");
         }
     }
 }
 
 #[test]
-fn the_restrictions_on_the_cell_of_a_setting_are_those_of_its_coordinate_system() {
-    the_restrictions_are_those_of_the_coordinate_system::<CrystalClass, 3>();
-    the_restrictions_are_those_of_the_coordinate_system::<PlanePointGroup, 2>();
-    the_restrictions_are_those_of_the_coordinate_system::<LinePointGroup, 1>();
+fn a_group_with_translations_has_the_coordinate_system_of_its_point_group() {
+    fn same<K, const N: usize>()
+    where
+        K: AffineGroupKey<Operation = AffineOp<N>> + CoordinateSystems,
+        K::PointGroup: CoordinateSystems<CoordinateSystem = K::CoordinateSystem>
+            + PointGroupKey<Operation = PointOp<N>>,
+    {
+        for &key in K::ALL {
+            for &s in K::settings_of(key) {
+                assert_eq!(s.coordinate_system(), s.point_group().coordinate_system());
+            }
+        }
+    }
+    same::<PlaneGroup, 2>();
+    same::<FriezeGroup, 2>();
+    same::<LineGroup, 1>();
 }

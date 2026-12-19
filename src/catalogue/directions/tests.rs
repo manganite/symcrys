@@ -19,7 +19,7 @@ const HOLOHEDRIES: [(CoordinateSystem, CrystalClass, usize); 6] = [
 ];
 
 #[test]
-fn each_set_of_directions_is_one_orbit_of_the_holohedry() {
+fn each_set_of_directions_is_one_orbit_of_the_class_of_the_highest_order() {
     for (system, class, number) in HOLOHEDRIES {
         let setting = class.setting(number).unwrap();
         assert_eq!(setting.coordinate_system(), system, "{class:?} {number}");
@@ -70,7 +70,7 @@ fn direction_set<const N: usize>(cell: &str) -> Vec<[i64; N]> {
 }
 
 #[test]
-fn the_symmetry_directions_of_the_plane_lattices_are_those_of_table_2_1_3_1() {
+fn the_symmetry_directions_of_the_coordinate_systems_of_the_plane_are_those_of_table_2_1_3_1() {
     let rows: Vec<Vec<&str>> = PLANE_DIRECTIONS
         .lines()
         .filter(|l| l.starts_with('|'))
@@ -114,7 +114,7 @@ fn sets_of(system: CoordinateSystem) -> Vec<Vec<[i64; 3]>> {
 }
 
 #[test]
-fn the_symmetry_directions_of_the_lattices_are_those_of_table_2_1_3_1() {
+fn the_symmetry_directions_of_the_coordinate_systems_of_space_are_those_of_table_2_1_3_1() {
     let rows: Vec<Vec<&str>> = DIRECTIONS
         .lines()
         .filter(|l| l.starts_with('|'))

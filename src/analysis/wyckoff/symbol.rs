@@ -1,7 +1,7 @@
 //! The oriented site-symmetry symbol of a site-symmetry group (ITA 2016 § 2.1.3.12, p. 163), in
-//! every dimension: per set of symmetry directions of the lattice the entries of a full symbol
-//! along each orbit of its directions under the site-symmetry group, after the rotation point in
-//! the plane.
+//! every dimension: per set of symmetry directions of the conventional coordinate system the
+//! entries of a full symbol along each orbit of its directions under the site-symmetry group,
+//! after the rotation point in the plane.
 
 use super::subspaces::{SMALL, Vectors, apply, key, orbit};
 use crate::analysis::classification::classify;
@@ -15,8 +15,8 @@ use crate::op::{NonMagnetic, PointOp};
 /// How the oriented site-symmetry symbol of a setting is written.
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum Symbol<const N: usize> {
-    /// One position per set of symmetry directions of the lattice, in their order (ITA 2016
-    /// Table 2.1.3.1, p. 151), after the rotation point where `rotation_point` (in the plane).
+    /// One position per set of symmetry directions, in their order (ITA 2016 Table 2.1.3.1,
+    /// p. 151), after the rotation point where `rotation_point` (in the plane).
     /// `set_order` orders the characters of a set.
     Oriented {
         rotation_point: bool,

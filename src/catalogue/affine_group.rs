@@ -4,7 +4,7 @@
 //! selected generators (W, w), the data of its family.
 
 use super::point_group::{PointGroupKey, same_set, setting_of_operations, with_centre};
-use super::{CatalogueKey, Setting};
+use super::{CatalogueKey, CoordinateSystems, Setting};
 use crate::analysis::wyckoff::{Conventions, WyckoffPosition};
 use crate::analysis::{AffineOperationDescription, AsymmetricUnit, SymmetryElement};
 use crate::group::translations::TranslationLattice;
@@ -106,6 +106,20 @@ impl<K: AffineGroupKey> Setting<K> {
             "the linear parts of a group with translations of the catalogue are a point group of \
              its family in a setting",
         )
+    }
+}
+
+/// A group with translations has the conventional coordinate system of its point group, whose
+/// operations are its linear parts: the point group first (GUIDE.md §4).
+impl<K, const N: usize> CoordinateSystems for K
+where
+    K: AffineGroupKey<Operation = AffineOp<N>>,
+    K::PointGroup: CoordinateSystems + PointGroupKey<Operation = PointOp<N>>,
+{
+    type CoordinateSystem = <K::PointGroup as CoordinateSystems>::CoordinateSystem;
+
+    fn coordinate_system_of(setting: Setting<Self>) -> Self::CoordinateSystem {
+        setting.point_group().coordinate_system()
     }
 }
 

@@ -238,17 +238,20 @@ impl<K: CatalogueKey + sealed::Operations> Setting<K> {
 }
 
 /// A family whose settings each describe a group in a conventional coordinate system: a family of
-/// point groups and a family with translations alike. A conventional coordinate system is of one
-/// kind for each crystal family, but for two kinds, hexagonal and rhombohedral axes, in the
-/// hexagonal crystal family of space (ITA 2016 § 2.1.1.2 and Table 2.1.1.1, pp. 143–144). Its
-/// kind fixes the symmetry directions of the symbols, the restrictions on the cell, the Cartesian
-/// basis of the setting and its indices of faces: the kind, not the lattice, whose lattice system is
-/// a property of the lattice alone (a rhombohedral lattice hR on hexagonal axes).
+/// point groups, and a family with translations through its point group (in `affine_group`). A
+/// conventional coordinate system is of one kind for each crystal family, but for two kinds,
+/// hexagonal and rhombohedral axes, in the hexagonal crystal family of space (ITA 2016 § 2.1.1.2
+/// and Table 2.1.1.1, pp. 143–144; `docs/conventions.md`, "Classifications"). Its kind fixes the
+/// symmetry directions of the symbols, the Cartesian basis of the setting and its indices of
+/// faces, and, with the unique axis of a monoclinic setting, the restrictions on its cell; the
+/// lattice system is a property of the lattice alone (a rhombohedral lattice hR on hexagonal
+/// axes).
 pub(crate) trait CoordinateSystems: CatalogueKey {
     /// The kinds of conventional coordinate system of the family:
     /// [`CoordinateSystem`](point::CoordinateSystem) in space,
-    /// [`PlaneCoordinateSystem`](plane::PlaneCoordinateSystem) in the plane, `()` on the line,
-    /// which has one, as it has one crystal family (ITA 2016 § 2.1.3.16, p. 172).
+    /// [`PlaneCoordinateSystem`](plane::PlaneCoordinateSystem) in the plane and
+    /// [`LineCoordinateSystem`](line::LineCoordinateSystem) on the line, each with the method
+    /// `symmetry_directions` of one shape.
     type CoordinateSystem: Copy + PartialEq + Debug + 'static;
 
     /// The conventional coordinate system of a setting.

@@ -131,19 +131,6 @@ impl affine_group::sealed::Affine for PlaneGroup {
 
 impl AffineGroupKey for PlaneGroup {}
 
-impl CoordinateSystems for PlaneGroup {
-    type CoordinateSystem = PlaneCoordinateSystem;
-
-    /// That of the crystal family of the group.
-    fn coordinate_system_of(setting: Setting<Self>) -> PlaneCoordinateSystem {
-        setting
-            .key()
-            .crystal_system()
-            .crystal_family()
-            .coordinate_system()
-    }
-}
-
 impl CatalogueKey for PlaneGroup {
     const ALL: &'static [Self] = &[
         Self::P1,
@@ -296,10 +283,10 @@ impl PlaneCrystalSystem {
         }
     }
 
-    /// The lattice systems the groups of the system belong to (ITA 2016 § 1.3.4.4.2, p. 39): that
-    /// of the Bravais lattices of the crystal system in ITA 2016 Table 2.1.1.1 (p. 143), the
-    /// lattice system of the name of the crystal system. Convention data: lattice systems classify
-    /// lattices, not point groups.
+    /// The lattice systems on whose lattices the groups of the system act (ITA 2016 § 1.3.4.4.2,
+    /// p. 39): that of the Bravais lattices of the crystal system in ITA 2016 Table 2.1.1.1
+    /// (p. 143), the lattice system of the name of the crystal system. Convention data: lattice
+    /// systems classify lattices, not point groups.
     #[must_use]
     pub const fn lattice_systems(self) -> &'static [PlaneLatticeSystem] {
         match self {
@@ -528,22 +515,24 @@ impl PlaneGroup {
         self.default_setting().point_group().key().crystal_system()
     }
 
-    /// The Bravais lattice: of the Bravais lattices of the lattice systems of its crystal system
+    /// The Bravais lattice: of the Bravais lattices of the one lattice system of its crystal system
     /// ([`PlaneCrystalSystem::lattice_systems`], [`PlaneLatticeSystem::bravais_lattices`]), the
     /// centred one where the group has a centring translation (`oc` for `cm` and `c2mm`), the
     /// primitive one otherwise.
     ///
     /// # Panics
     ///
-    /// Where the lattice system has no Bravais lattice of that centring, a fault of the crate's
-    /// data: only the rectangular lattice system has a centred one.
+    /// Where the crystal system has not one lattice system, or that has no Bravais lattice of the
+    /// centring, a fault of the crate's data: each crystal system of the plane has the lattice
+    /// system of its name, and only the rectangular one has a centred Bravais lattice.
     pub fn bravais_lattice(self) -> PlaneBravaisLattice {
         let centred = !self.centring_translations().is_empty();
-        *self
-            .crystal_system()
-            .lattice_systems()
+        let [lattice_system] = self.crystal_system().lattice_systems() else {
+            unreachable!("a crystal system of the plane has one lattice system")
+        };
+        *lattice_system
+            .bravais_lattices()
             .iter()
-            .flat_map(|l| l.bravais_lattices())
             .find(|b| b.is_centred() == centred)
             .expect("the lattice system of a plane group has a Bravais lattice of its centring")
     }
@@ -647,7 +636,7 @@ impl PlanePointGroup {
         self.entry().properties.system
     }
 
-    /// The lattice systems the group belongs to, those of its crystal system
+    /// The lattice systems on whose lattices the group acts, those of its crystal system
     /// ([`PlaneCrystalSystem::lattice_systems`]): one for every group of the plane.
     #[must_use]
     pub fn lattice_systems(self) -> &'static [PlaneLatticeSystem] {

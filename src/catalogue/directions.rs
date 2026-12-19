@@ -1,7 +1,9 @@
-//! The symmetry directions of the conventional coordinate systems of space and of the plane, data
-//! of their families: the directions an oriented Hermann–Mauguin or site-symmetry symbol reads
-//! along, for point groups and groups with translations alike.
+//! The symmetry directions of the conventional coordinate systems of space, of the plane and of the
+//! line, data of their families: the directions an oriented Hermann–Mauguin or site-symmetry
+//! symbol reads along, for point groups and groups with translations alike. Each kind of
+//! coordinate system has them by one method of one shape, `symmetry_directions`.
 
+use super::line::LineCoordinateSystem;
 use super::plane::PlaneCoordinateSystem;
 use super::point::CoordinateSystem;
 use crate::basis::Uvw;
@@ -93,6 +95,20 @@ impl PlaneCoordinateSystem {
             Self::Rectangular => &RECTANGULAR,
             Self::Square => &SQUARE,
             Self::Hexagonal => &HEXAGONAL_PLANE,
+        }
+    }
+}
+
+// Convention data (GUIDE.md §3): the one symmetry direction of a line, [1], the one position of a
+// Hermann–Mauguin symbol of one dimension, which has no rotation point; a rule of the crate, as
+// print names no symmetry direction on a line.
+const LINE: [&[Uvw<1>]; 1] = [&[Uvw([1])]];
+
+impl LineCoordinateSystem {
+    /// The symmetry direction of the line, by position of the symbol: \[1\], the one position.
+    pub(crate) fn symmetry_directions(self) -> &'static [&'static [Uvw<1>]] {
+        match self {
+            Self => &LINE,
         }
     }
 }
