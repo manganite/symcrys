@@ -6,8 +6,9 @@
 //! the API of the crate.
 
 // The doc comments of the classes and functions of the module are their docstrings in Python,
-// whose examples are doctests: a list of strings in an example is no link of rustdoc.
-#![allow(clippy::doc_link_with_quotes)]
+// whose examples are doctests: a list of strings, an index (`positions[0]`) or the indices of a
+// direction (`[uvw]`) in them is no link of rustdoc.
+#![allow(clippy::doc_link_with_quotes, rustdoc::broken_intra_doc_links)]
 
 mod boundary;
 mod change;
