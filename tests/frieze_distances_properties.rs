@@ -8,8 +8,9 @@
 
 use proptest::prelude::*;
 use symcrys::frieze_groups::FriezeGroup;
+use symcrys::lattice::LatticeBasis;
 use symcrys::plane_point_groups::PlaneCrystalSystem;
-use symcrys::{CatalogueKey, Lattice, Matrix, Rational, Vector, WyckoffDistanceOptions};
+use symcrys::{CatalogueKey, Matrix, Rational, Vector, WyckoffDistanceOptions};
 
 fn group() -> impl Strategy<Value = FriezeGroup> {
     (0..FriezeGroup::ALL.len()).prop_map(|i| FriezeGroup::ALL[i])
@@ -179,7 +180,8 @@ fn least_over_the_translates(
     q: [f64; 2],
 ) -> Result<(), TestCaseError> {
     let m = basis(g.crystal_system(), a, b, gamma);
-    let options = WyckoffDistanceOptions::default().basis(Lattice::new(Matrix::new(m)).unwrap());
+    let options =
+        WyckoffDistanceOptions::default().basis(LatticeBasis::new(Matrix::new(m)).unwrap());
     let found = g
         .default_setting()
         .wyckoff_distances_with(Vector::new(q), options)
@@ -221,7 +223,8 @@ fn euclidean_invariant_under_the_operations(
     q: [f64; 2],
 ) -> Result<(), TestCaseError> {
     let m = basis(g.crystal_system(), a, b, gamma);
-    let options = WyckoffDistanceOptions::default().basis(Lattice::new(Matrix::new(m)).unwrap());
+    let options =
+        WyckoffDistanceOptions::default().basis(LatticeBasis::new(Matrix::new(m)).unwrap());
     let s = g.default_setting();
     let found = s.wyckoff_distances_with(Vector::new(q), options).unwrap();
     let scale = a.max(b) * (1.0 + q[1].abs());
@@ -337,7 +340,7 @@ fn of_two_points_of_a_position_equally_near_the_least_is_named() {
         assert_eq!(found.distance, distance, "{q:?}");
     }
     // In a rectangular cell the same ties, measured Euclidean.
-    let cell = Lattice::new(Matrix::new([[2.0, 0.0], [0.0, 3.0]])).unwrap();
+    let cell = LatticeBasis::new(Matrix::new([[2.0, 0.0], [0.0, 3.0]])).unwrap();
     let options = WyckoffDistanceOptions::default().basis(cell);
     for (q, letter, point, distance) in [
         ([0.5, 0.375], 'b', [0.25, 0.375], 0.5),

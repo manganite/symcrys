@@ -2,9 +2,9 @@
 //! settings, the basis of each, and the cache of the Cartesian group and generators of each
 //! setting, the group answering the site symmetry and orbits of Cartesian directions.
 
+use crate::basis::{LatticeCell, RhombohedralCell};
 use crate::cartesian::{Basis, CartesianFamily, CartesianSetting, changed, hexagonal, orthonormal};
-use crate::catalogue::{Cache, CrystalClass, CrystalSystem, LatticeAxes, Setting};
-use crate::lattice::{LatticeCell, RhombohedralCell};
+use crate::catalogue::{AxialSystem, Cache, CrystalClass, CrystalSystem, Setting};
 use crate::op::NonMagnetic;
 
 static SETTINGS: Cache<CrystalClass, Box<[CartesianSetting<3, NonMagnetic>]>> = Cache::new();
@@ -18,7 +18,7 @@ impl CartesianFamily<3, NonMagnetic> for CrystalClass {
         if !matches!(system, CrystalSystem::Trigonal | CrystalSystem::Hexagonal) {
             return orthonormal();
         }
-        if setting.axes() != Some(LatticeAxes::Rhombohedral) {
+        if setting.axes() != Some(AxialSystem::Rhombohedral) {
             return hexagonal();
         }
         let rhombohedral = LatticeCell::HR(RhombohedralCell::default())

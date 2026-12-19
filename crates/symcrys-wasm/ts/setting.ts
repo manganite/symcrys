@@ -6,7 +6,13 @@
 // `TypeError` before the native module is called (decision 23).
 
 import * as native from '../pkg/symcrys_wasm.js';
-import type { CellAngle, CellParameter, CellRestrictions, UniqueAxis } from './cells.js';
+import type {
+  AxialSystem,
+  CellAngle,
+  CellParameter,
+  CellRestrictions,
+  UniqueAxis,
+} from './cells.js';
 import { call, within } from './errors.js';
 import { Flat, Input } from './flat.js';
 import type {
@@ -50,7 +56,7 @@ import type { AsymmetricUnit, SymmetryElement } from './elements.js';
 import { formsOf } from './forms.js';
 import type { CrystalForm } from './forms.js';
 import { Hkl, Uvw } from './indices.js';
-import { Lattice } from './lattice.js';
+import { LatticeBasis } from './lattice.js';
 import {
   distancesOf,
   magneticWyckoffPositionOf,
@@ -72,7 +78,6 @@ import { GIVEN, describe, given, instance, jsonObject, sameNumbers } from './val
 import { pointInput, vectorInput } from './vectors.js';
 import type {
   CrystalFormType,
-  LatticeAxes,
   LineCrystalFormType,
   PlaneCrystalFormType,
 } from './vocabulary.js';
@@ -484,10 +489,10 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
    * MagneticPointGroup.of("-3'm").defaultSetting().axes(); // => 'Hexagonal'
    * ```
    */
-  axes(this: Setting<CrystalClass | MagneticPointGroup>): LatticeAxes | undefined {
+  axes(this: Setting<CrystalClass | MagneticPointGroup>): AxialSystem | undefined {
     this.#of(SPACE_FAMILIES, 'Setting.axes');
     return call(() => native.setting_axes(this.#family(), this.#ordinal(), this.#index)) as
-      | LatticeAxes
+      | AxialSystem
       | undefined;
   }
 
@@ -866,25 +871,25 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
    * The distance of a point to every Wyckoff position, in the order of
    * {@link Setting.wyckoffPositions}, each with the nearest point of the position: per
    * coordinate modulo the lattice, the largest amount by which a coordinate moves onto the
-   * position; with a basis, the Cartesian vectors of the cell as the columns of a `Lattice`, for
+   * position; with a basis, the Cartesian vectors of the cell as the columns of a `LatticeBasis`, for
    * a point in floating point Euclidean in its metric, which the operations of the group keep
    * within the tolerance. Decided exactly: an exact point gives exact distances.
    *
    * @throws The errors of {@link Setting.siteSymmetry} for a point; a `TypeError` for a basis that
-   * is no `Lattice` or options with an exact point; a `RangeError` for a basis of another
+   * is no `LatticeBasis` or options with an exact point; a `RangeError` for a basis of another
    * dimension; a {@link SymcrysError} of the kind `MetricNotKept` for a basis whose metric an
    * operation does not keep within the tolerance, `Overflow` where an exact distance or point
    * does not fit, `OutOfRange` for one beyond the range of numbers.
    * @example
    * ```ts
-   * import { FriezeGroup, Lattice, Rational } from 'symcrys';
+   * import { FriezeGroup, LatticeBasis, Rational } from 'symcrys';
    *
    * // p2mg: the point 1/10,7/3 lies 3/20 from the mirror line 1/4,y and 7/3 from the twofold
    * // points on y = 0, as a frieze has no translation along b.
    * const s = FriezeGroup.of('p2mg').defaultSetting();
    * s.wyckoffDistances([new Rational(1, 10), new Rational(7, 3)]).map((d) => String(d.distance)); // => ['0', '3/20', '7/3']
    * // p2mm with a = 2 and b = 3: 0.2,0.5 lies 0.4 from the mirror line 0,y (d).
-   * const basis = new Lattice([[2, 0], [0, 3]]);
+   * const basis = new LatticeBasis([[2, 0], [0, 3]]);
    * FriezeGroup.of('p2mm').defaultSetting().wyckoffDistances([0.2, 0.5], { basis }).find((d) => d.position.letter() === 'd')?.distance; // => 0.4
    * ```
    */
@@ -895,19 +900,19 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
   wyckoffDistances(
     this: Setting<CrystalClass | PlanePointGroup | LinePointGroup | AffineGroupKey>,
     point: readonly number[],
-    options?: { readonly basis?: Lattice | undefined; readonly tolerance?: number | undefined },
+    options?: { readonly basis?: LatticeBasis | undefined; readonly tolerance?: number | undefined },
   ): readonly WyckoffDistance<readonly number[]>[];
   wyckoffDistances(
     this: Setting<Exclude<CatalogueKey, BlackWhitePointGroup>>,
     x: Point,
-    options?: { readonly basis?: Lattice | undefined; readonly tolerance?: number | undefined },
+    options?: { readonly basis?: LatticeBasis | undefined; readonly tolerance?: number | undefined },
   ): readonly WyckoffDistance<readonly Rational[] | readonly number[]>[] {
     const operation = 'Setting.wyckoffDistances';
     this.#of(PLAIN_FAMILIES, operation);
     const [kind, point] = pointInput(x, operation);
     const { basis, tolerance } = optionsOf(options, operation, ['basis', 'tolerance']);
-    if (basis !== undefined && !(basis instanceof Lattice)) {
-      throw new TypeError(`${operation}: the basis must be an instance of Lattice, not ${describe(basis)}`);
+    if (basis !== undefined && !(basis instanceof LatticeBasis)) {
+      throw new TypeError(`${operation}: the basis must be an instance of LatticeBasis, not ${describe(basis)}`);
     }
     return distancesOf(
       kind === 'exact',

@@ -4,8 +4,9 @@
 //! operation of the holohedry changes.
 
 use proptest::prelude::*;
-use symcrys::plane_point_groups::{PlaneCellParameters, PlaneLatticeSystem};
-use symcrys::{CellAngle, CellParameter, CellRestrictions};
+use symcrys::lattice::{
+    CellAngle, CellParameter, CellRestrictions, PlaneCellParameters, PlaneLatticeSystem,
+};
 
 const SYSTEMS: [PlaneLatticeSystem; 4] = PlaneLatticeSystem::ALL;
 

@@ -1,17 +1,15 @@
-//! The vocabulary of lattices and cells (`crates/MAPPING.md`, "Lattices, cells and changes of
-//! coordinates" and the modules `crystal_classes` and `plane_point_groups`): the enumerations of
-//! rule E by the names of their variants, the cells of the Bravais lattices of rule D as objects
-//! told apart by `kind`, and their functions, each the crate's.
+//! The vocabulary of lattices and cells (`crates/MAPPING.md`, the module `lattice`): the
+//! enumerations of rule E by the names of their variants, the cells of the Bravais lattices of rule
+//! D as objects told apart by `kind`, and their functions, each the crate's.
 
 use serde::Serialize;
-use symcrys::crystal_classes::{
-    BodyCentredTetragonalCell, BravaisLattice, CellChoice, CentredCubicCell,
-    CentredOrthorhombicCell, HexagonalCell, LatticeCell, LatticeSystem, MonoclinicCell,
-    OrthorhombicSetting, PrimitiveTetragonalCell, RhombohedralCell, RhombohedralSetting,
-    TripleHexagonalCell, UniqueAxis,
+use symcrys::lattice::{
+    AxialSystem, BodyCentredTetragonalCell, BravaisLattice, CellAngle, CellChoice, CellParameter,
+    CentredCubicCell, CentredOrthorhombicCell, HexagonalCell, LatticeCell, LatticeSystem,
+    MonoclinicCell, OrthorhombicSetting, PlaneBravaisLattice, PlaneLatticeSystem,
+    PrimitiveTetragonalCell, RhombohedralCell, RhombohedralSetting, TripleHexagonalCell,
+    UniqueAxis,
 };
-use symcrys::plane_point_groups::{PlaneBravaisLattice, PlaneLatticeSystem};
-use symcrys::{CellAngle, CellParameter};
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
 
@@ -76,6 +74,10 @@ named!(OrthorhombicSetting {
     AMinusCb
 });
 named!(RhombohedralSetting { Obverse, Reverse });
+named!(AxialSystem {
+    Hexagonal,
+    Rhombohedral
+});
 named!(TripleHexagonalCell { R1, R2, R3 });
 named!(PrimitiveTetragonalCell {
     Conventional,

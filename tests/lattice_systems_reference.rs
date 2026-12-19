@@ -5,8 +5,8 @@
 //! Table 2.1.1.1 prints for the crystal system of the class. In the plane, which Table 1.3.4.1
 //! leaves out: the four lattice systems with the lattice point groups of Table 3.1.1.1 (a)
 //! (p. 699), the holohedries marked (H) and the Bravais lattices of the block "Two dimensions" of
-//! Table 2.1.1.1, and the lattice system of each plane point group, that of the Bravais lattices of
-//! its crystal system.
+//! Table 2.1.1.1, the family of every crystal system of that block, and the lattice system of each
+//! plane point group, that of the Bravais lattices of its crystal system.
 
 mod common;
 
@@ -14,12 +14,11 @@ use std::collections::BTreeSet;
 
 use common::keys::{class, plane_point_group};
 use common::markdown::{Document, Table};
-use symcrys::crystal_classes::{
-    BravaisLattice, CrystalClass, CrystalFamily, CrystalSystem, LatticeAxes, LatticeSystem,
+use symcrys::crystal_classes::{CrystalClass, CrystalFamily, CrystalSystem};
+use symcrys::lattice::{
+    AxialSystem, BravaisLattice, LatticeSystem, PlaneBravaisLattice, PlaneLatticeSystem,
 };
-use symcrys::plane_point_groups::{
-    PlaneBravaisLattice, PlaneCrystalSystem, PlaneLatticeSystem, PlanePointGroup,
-};
+use symcrys::plane_point_groups::{PlaneCrystalFamily, PlaneCrystalSystem, PlanePointGroup};
 use symcrys::{CatalogueKey, Rational, SettingQuery};
 
 fn family(name: &str) -> CrystalFamily {
@@ -236,8 +235,8 @@ fn the_rhombohedral_lattice_basis_is_the_obverse_cell_of_table_1_5_1_1() {
     let mut compared = 0;
     for &c in CrystalClass::ALL {
         let (Ok(hexagonal), Ok(rhombohedral)) = (
-            c.setting_with(SettingQuery::new().axes(LatticeAxes::Hexagonal)),
-            c.setting_with(SettingQuery::new().axes(LatticeAxes::Rhombohedral)),
+            c.setting_with(SettingQuery::new().axes(AxialSystem::Hexagonal)),
+            c.setting_with(SettingQuery::new().axes(AxialSystem::Rhombohedral)),
         ) else {
             continue;
         };
@@ -271,6 +270,29 @@ fn plane_system(name: &str) -> PlaneCrystalSystem {
         "Hexagonal" => PlaneCrystalSystem::Hexagonal,
         _ => panic!("no crystal system of the plane {name}"),
     }
+}
+
+#[test]
+fn every_crystal_system_of_the_plane_has_the_family_table_2_1_1_1_prints() {
+    let t = section_table("references/itc/vol-a-table-2.1.1.1.md", "Two dimensions");
+    let (f, s) = (
+        t.column("Crystal family").unwrap(),
+        t.column("Crystal system").unwrap(),
+    );
+    let mut families = BTreeSet::new();
+    for row in &t.rows {
+        // "Oblique (monoclinic)": the name of the plane, with that of space in brackets.
+        let family = match row[f].split(" (").next().unwrap() {
+            "Oblique" => PlaneCrystalFamily::Oblique,
+            "Rectangular" => PlaneCrystalFamily::Rectangular,
+            "Square" => PlaneCrystalFamily::Square,
+            "Hexagonal" => PlaneCrystalFamily::Hexagonal,
+            name => panic!("no crystal family of the plane {name}"),
+        };
+        assert_eq!(plane_system(&row[s]).family(), family, "{}", row[s]);
+        families.insert(family);
+    }
+    assert_eq!(families.len(), 4);
 }
 
 /// The lattice system of the plane named after a crystal family of Table 3.1.1.1 (a), by the name

@@ -8,7 +8,7 @@ import {
   CrystalClass,
   FriezeGroup,
   Hkl,
-  Lattice,
+  LatticeBasis,
   LineGroup,
   LinePointGroup,
   PlaneGroup,
@@ -214,12 +214,12 @@ export const position: WyckoffPosition = p2mg.wyckoffPosition([0.25, 0.3], { tol
 export const exactDistances: readonly WyckoffDistance<readonly Rational[]>[] = p2mg.wyckoffDistances(exact);
 export const distance: Rational = exactDistances[0]!.distance;
 export const floatDistances: readonly WyckoffDistance<readonly number[]>[] = p2mg.wyckoffDistances([0.1, 0.2], {
-  basis: new Lattice([[1, 0], [0, 2]]),
+  basis: new LatticeBasis([[1, 0], [0, 2]]),
 });
 export const floatDistance: number = floatDistances[0]!.distance;
 // @ts-expect-error: an exact point is measured per coordinate, without a basis.
-p2mg.wyckoffDistances(exact, { basis: new Lattice([[1, 0], [0, 2]]) });
-// @ts-expect-error: the basis is a Lattice.
+p2mg.wyckoffDistances(exact, { basis: new LatticeBasis([[1, 0], [0, 2]]) });
+// @ts-expect-error: the basis is a LatticeBasis.
 p2mg.wyckoffDistances([0.1, 0.2], { basis: [[1, 0], [0, 2]] });
 
 /** The symmetry elements, and those of a box of a group with translations. */

@@ -4,14 +4,14 @@
 //! `symcrys`.
 
 use serde_json::{Map, Value, json};
+use symcrys::lattice::{CellAngle, CellParameter, LatticeBasis, PlaneCellParameters};
 use symcrys::plane_groups::PlaneGroup;
-use symcrys::plane_point_groups::{PlaneCellParameters, PlaneCrystalSystem, PlanePointGroup};
+use symcrys::plane_point_groups::{PlaneCrystalSystem, PlanePointGroup};
 use symcrys::{
     AffineGroup, AffineOp, AffineOperationDescription, AffineOperationKind, CatalogueKey,
-    CellAngle, CellParameter, CrystalForm, Error, Hkl, Lattice, Matrix, Metric, NonMagnetic,
-    OrbitEntry, PointGroupMap, PointOp, Points, Rational, Setting, SiteSymmetry, SymmetryElement,
-    SymmetryElementKind, Tolerance, Uvw, Vector, WyckoffDistance, WyckoffDistanceOptions,
-    WyckoffPosition,
+    CrystalForm, Error, Hkl, Matrix, Metric, NonMagnetic, OrbitEntry, PointGroupMap, PointOp,
+    Points, Rational, Setting, SiteSymmetry, SymmetryElement, SymmetryElementKind, Tolerance, Uvw,
+    Vector, WyckoffDistance, WyckoffDistanceOptions, WyckoffPosition,
 };
 
 use super::root::{kind_name, sense_name};
@@ -591,8 +591,8 @@ fn site(who: &str, k: &Value, input: &Value, options: &Value) -> Reply {
 // --- Wyckoff distances ---------------------------------------------------------------------------
 
 /// A basis of the plane, its columns a and b.
-fn basis(v: &Value) -> Result<Lattice<2>, Answer> {
-    Ok(Lattice::new(matrix::<2>(v)?)?)
+fn basis(v: &Value) -> Result<LatticeBasis<2>, Answer> {
+    Ok(LatticeBasis::new(matrix::<2>(v)?)?)
 }
 
 fn distance_record(d: &WyckoffDistance<2, Vector<f64, 2>, f64>) -> Value {
@@ -875,6 +875,6 @@ fn lattice_from_parameters(p: &Value) -> Reply {
     Ok(json!(cell.lattice()?.basis().rows()))
 }
 
-fn lattice(v: &Value) -> Result<Lattice<2>, Answer> {
-    Ok(Lattice::new(matrix::<2>(v)?)?)
+fn lattice(v: &Value) -> Result<LatticeBasis<2>, Answer> {
+    Ok(LatticeBasis::new(matrix::<2>(v)?)?)
 }

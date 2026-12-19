@@ -9,9 +9,9 @@ use crate::analysis::wyckoff::subspaces::{
     SMALL, Vectors, apply_to_face, face_rank, key, orbit, pattern_span, rows,
     transpose_minus_identity,
 };
+use crate::basis::Hkl;
+use crate::basis::indices::{IndexForm, SymbolicIndices};
 use crate::catalogue::Setting;
-use crate::lattice::Hkl;
-use crate::lattice::indices::{IndexForm, SymbolicIndices};
 use crate::math::normal_form::{nullspace, primitive_echelon};
 
 /// A face as ITA writes it: numbers for a single face, otherwise the indices as linear forms in

@@ -247,8 +247,15 @@ fn a_cell_of_one_dimension_has_its_length_alone() {
     // A line has the one parameter a, which no operation restricts.
     for &p in LinePointGroup::ALL {
         let restrictions = p.default_setting().cell_restrictions();
-        assert_eq!(restrictions.parameters, [crate::CellParameter::A], "{p}");
-        assert_eq!(restrictions.equal, Vec::<Vec<crate::CellParameter>>::new());
+        assert_eq!(
+            restrictions.parameters,
+            [crate::lattice::CellParameter::A],
+            "{p}"
+        );
+        assert_eq!(
+            restrictions.equal,
+            Vec::<Vec<crate::lattice::CellParameter>>::new()
+        );
         assert_eq!(restrictions.fixed_angles, []);
         assert_eq!(restrictions.non_acute, []);
     }

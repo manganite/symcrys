@@ -10,7 +10,7 @@ import {
   CoordinateChange,
   CrystalClass,
   FriezeGroup,
-  Lattice,
+  LatticeBasis,
   LineGroup,
   LinePointGroup,
   MagneticPointGroup,
@@ -34,7 +34,7 @@ const cartesian = new CartesianGroup([new CartesianOp([[1, 0], [0, -1]])], { tol
 cartesian.siteSymmetry([1, 0], { tolerance: absent });
 cartesian.orbit([1, 0], { tolerance: absent });
 CoordinateChange.read([[1]], [0], { tolerance: absent });
-new Lattice([[1, 0], [0, 1]]).operationsInBravaisGroup([SymOp.identity(2)], { tolerance: absent });
+new LatticeBasis([[1, 0], [0, 1]]).operationsInBravaisGroup([SymOp.identity(2)], { tolerance: absent });
 const affine = new AffineGroup([SymOp.identity(1, { affine: true })]);
 affine.siteSymmetry([0.5], { tolerance: absent });
 affine.orbit([0.5], { tolerance: absent });

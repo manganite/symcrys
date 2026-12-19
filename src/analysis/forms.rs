@@ -16,8 +16,8 @@ use std::cmp::Reverse;
 
 use super::wyckoff::point::{Family, Table, listed, positions_of};
 use super::wyckoff::subspaces::key;
+use crate::basis::indices::SymbolicIndices;
 use crate::catalogue::{Cache, Dimension, FormTypes, PointGroupKey, Setting};
-use crate::lattice::indices::SymbolicIndices;
 use crate::math::integer::lcm_i64;
 use crate::math::{Matrix, Rational};
 use crate::op::PointOp;

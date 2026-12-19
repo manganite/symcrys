@@ -3,8 +3,8 @@
 
 use super::PlanePointGroup;
 use crate::analysis::descriptions::{DescriptionFamily, SettingDescriptions};
+use crate::basis::Uvw;
 use crate::catalogue::{Cache, Setting};
-use crate::lattice::Uvw;
 
 static DESCRIPTIONS: Cache<PlanePointGroup, Box<[SettingDescriptions<2>]>> = Cache::new();
 

@@ -13,9 +13,9 @@ mod tensors;
 
 use super::point_group::{self, PointGroupKey, PointSetting, Properties, Requirement};
 use super::{Cache, CatalogueKey, Setting, SettingQuery, sealed, select};
+use crate::basis::{BravaisLattice, UniqueAxis};
 use crate::error::Result;
 use crate::group::{Group, PointLaw};
-use crate::lattice::{BravaisLattice, UniqueAxis};
 use crate::math::Matrix;
 use crate::op::{NonMagnetic, PointOp};
 use crate::tolerances::CRYSTAL_CLASS_ORDER;
@@ -304,7 +304,8 @@ impl LatticeSystem {
     /// `4/mmm`, `6/mmm` (hexagonal), `-3m` (rhombohedral), `m-3m`.
     ///
     /// ```
-    /// use symcrys::crystal_classes::{CrystalClass, LatticeSystem};
+    /// use symcrys::crystal_classes::CrystalClass;
+    /// use symcrys::lattice::LatticeSystem;
     ///
     /// assert_eq!(LatticeSystem::Rhombohedral.holohedry(), CrystalClass::Bar3M);
     /// assert_eq!(LatticeSystem::Hexagonal.holohedry(), CrystalClass::_6OverMmm);
@@ -327,14 +328,15 @@ impl LatticeSystem {
     }
 }
 
-/// The axes of a setting of a trigonal or hexagonal class: hexagonal where c is the threefold or
-/// sixfold axis, as in every setting of a hexagonal class, rhombohedral otherwise (ITA 2016 Table
-/// 3.2.3.2, pp. 752–764).
+/// The axial system of a setting of a trigonal or hexagonal class, as ITA 2016 § 3.2.1.2.1 (p. 721)
+/// names the two descriptions of the trigonal classes, "hexagonal axes" and "rhombohedral axes":
+/// hexagonal where c is the threefold or sixfold axis, as in every setting of a hexagonal class,
+/// rhombohedral otherwise (ITA 2016 Table 3.2.3.2, pp. 752–764).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
 #[must_use]
-pub enum LatticeAxes {
+pub enum AxialSystem {
     /// Hexagonal axes.
     Hexagonal,
     /// Rhombohedral axes.
@@ -349,7 +351,7 @@ pub enum LatticeAxes {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 #[must_use]
 pub struct AxesChoice {
-    axes: Option<LatticeAxes>,
+    axes: Option<AxialSystem>,
     unique_axis: Option<UniqueAxis>,
 }
 
@@ -392,8 +394,8 @@ impl sealed::Choice<CrystalClass> for AxesChoice {
 
     fn text(self) -> Option<&'static str> {
         match (self.axes, self.unique_axis) {
-            (Some(LatticeAxes::Hexagonal), None) => Some("hexagonal axes"),
-            (Some(LatticeAxes::Rhombohedral), None) => Some("rhombohedral axes"),
+            (Some(AxialSystem::Hexagonal), None) => Some("hexagonal axes"),
+            (Some(AxialSystem::Rhombohedral), None) => Some("rhombohedral axes"),
             (None, Some(UniqueAxis::A)) => Some("unique axis a"),
             (None, Some(UniqueAxis::B)) => Some("unique axis b"),
             (None, Some(UniqueAxis::C)) => Some("unique axis c"),
@@ -408,8 +410,8 @@ impl sealed::Choice<CrystalClass> for AxesChoice {
             .collect();
         let words: Vec<&str> = words.iter().map(String::as_str).collect();
         let (axes, unique_axis) = match words[..] {
-            ["hexagonal", "axes"] => (Some(LatticeAxes::Hexagonal), None),
-            ["rhombohedral", "axes"] => (Some(LatticeAxes::Rhombohedral), None),
+            ["hexagonal", "axes"] => (Some(AxialSystem::Hexagonal), None),
+            ["rhombohedral", "axes"] => (Some(AxialSystem::Rhombohedral), None),
             ["unique", "axis", "a"] => (None, Some(UniqueAxis::A)),
             ["unique", "axis", "b"] => (None, Some(UniqueAxis::B)),
             ["unique", "axis", "c"] => (None, Some(UniqueAxis::C)),
@@ -426,7 +428,7 @@ impl<K: sealed::Choices<Choice = AxesChoice>> SettingQuery<'_, K> {
     /// The query for the settings with the given axes, of a trigonal or hexagonal group: every
     /// setting but the last of a trigonal group, and every setting of a hexagonal group, has
     /// hexagonal axes.
-    pub fn axes(self, axes: LatticeAxes) -> Self {
+    pub fn axes(self, axes: AxialSystem) -> Self {
         Self {
             choice: AxesChoice {
                 axes: Some(axes),
@@ -458,7 +460,7 @@ struct ClassEntry {
 struct SettingEntry {
     point: PointSetting<3, NonMagnetic>,
     unique_axis: Option<UniqueAxis>,
-    axes: Option<LatticeAxes>,
+    axes: Option<AxialSystem>,
 }
 
 static CLASSES: Cache<CrystalClass, ClassEntry> = Cache::new();
@@ -641,7 +643,7 @@ impl Setting<CrystalClass> {
 
     /// Whether the setting writes faces with Bravais–Miller indices: hexagonal axes.
     pub(crate) fn bravais_miller(self) -> bool {
-        self.axes() == Some(LatticeAxes::Hexagonal)
+        self.axes() == Some(AxialSystem::Hexagonal)
     }
 
     /// The unique axis of a setting of a monoclinic class: the basis vector along the twofold
@@ -654,7 +656,7 @@ impl Setting<CrystalClass> {
     /// The axes of a setting of a trigonal or hexagonal class: hexagonal where c is the threefold
     /// or sixfold axis, as in every setting of a hexagonal class, rhombohedral otherwise.
     #[must_use]
-    pub fn axes(self) -> Option<LatticeAxes> {
+    pub fn axes(self) -> Option<AxialSystem> {
         self.entry().axes
     }
 }
@@ -728,14 +730,14 @@ fn unique_axis(point: &PointSetting<3, NonMagnetic>) -> UniqueAxis {
 
 /// Hexagonal axes where the threefold rotations of a trigonal or hexagonal class keep c,
 /// rhombohedral otherwise.
-fn axes(point: &PointSetting<3, NonMagnetic>) -> LatticeAxes {
+fn axes(point: &PointSetting<3, NonMagnetic>) -> AxialSystem {
     let keeps_c = point_group::axes_of_order(point.matrices(), 3)
         .iter()
         .all(|axis| axis.and_then(|a| point_group::basis_vector(&a)) == Some(2));
     if keeps_c {
-        LatticeAxes::Hexagonal
+        AxialSystem::Hexagonal
     } else {
-        LatticeAxes::Rhombohedral
+        AxialSystem::Rhombohedral
     }
 }
 

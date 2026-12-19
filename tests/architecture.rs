@@ -29,7 +29,7 @@
 //!   - a comparison of `N` with 1, 2 or 3, `match N` or `matches!(N, …)`;
 //!   - a `match` on a value named `trace` (also over several lines), and every line of its block
 //!     with `=>`, its arms: a table of the orders of operations by their trace.
-//! - `family-type`: in a generic layer (`analysis`, `group`, `lattice`, `cartesian`, `tensor`,
+//! - `family-type`: in a generic layer (`analysis`, `group`, `basis`, `cartesian`, `tensor`,
 //!   `math`, `notation`, `op`, each with its module file), a line that names the key or
 //!   vocabulary type of a family (see [`FAMILY_TYPES`], and every type that implements
 //!   `CatalogueKey`) or dispatches on a family (a family as a variant, see [`FAMILY_VARIANTS`]:
@@ -95,7 +95,7 @@ const CHECKS: [&str; 5] = [
 const GENERIC_LAYERS: [&str; 8] = [
     "analysis",
     "group",
-    "lattice",
+    "basis",
     "cartesian",
     "tensor",
     "math",
@@ -104,7 +104,7 @@ const GENERIC_LAYERS: [&str; 8] = [
 ];
 
 /// The key and vocabulary types of the families.
-const FAMILY_TYPES: [&str; 38] = [
+const FAMILY_TYPES: [&str; 39] = [
     "CrystalClass",
     "MagneticPointGroup",
     "BlackWhitePointGroup",
@@ -123,9 +123,10 @@ const FAMILY_TYPES: [&str; 38] = [
     "PlaneCellParameters",
     "PlaneCrystalFormType",
     "LineCrystalFormType",
-    "LatticeAxes",
+    "AxialSystem",
     "AxesChoice",
     "CrystalFamily",
+    "PlaneCrystalFamily",
     "Eigensymmetry",
     "HhlCondition",
     "CellParameters",

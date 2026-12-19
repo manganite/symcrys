@@ -7,12 +7,12 @@
 
 use crate::analysis::Identified;
 use crate::analysis::identification::identified_group;
+use crate::basis::{Hkl, Uvw};
 use crate::catalogue::point_group::family::PointGroups;
 use crate::catalogue::sealed::Operations;
 use crate::catalogue::{CatalogueKey, PointGroupKey, Setting};
 use crate::error::{Error, Result};
 use crate::group::{Group, PointGroupMap, PointLaw, action};
-use crate::lattice::{Hkl, Uvw};
 use crate::math::{Rational, Vector};
 use crate::op::{PointOp, SymOp, TimeReversal, TranslationPart};
 use crate::tolerances::Tolerance;

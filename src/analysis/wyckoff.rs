@@ -32,9 +32,9 @@
 //! (ITA 2016 § 2.1.3.11 (iv), p. 162). `docs/conventions.md`, "Wyckoff positions".
 
 use crate::analysis::elements::fixed::{FixedSet, directions, flat, special_orbits};
+use crate::basis::Coordinates;
 use crate::group::translations::TranslationLattice;
 use crate::group::{Group, Law, action};
-use crate::lattice::Coordinates;
 use crate::math::exact;
 use crate::math::{Matrix, Rational, Vector};
 use crate::op::{NonMagnetic, SymOp, TranslationPart};

@@ -1,5 +1,8 @@
-//! Lattices and cells: validated bases with their metric and reciprocal basis, cell parameters,
-//! Miller and Miller–Bravais indices, angles, and exact changes of basis and origin.
+//! Bases and cells, and coordinates in them: validated lattice bases with their metric and
+//! reciprocal basis, the Bravais lattices and their cells, cell parameters and their restrictions,
+//! Miller and Miller–Bravais indices, angles, and exact changes of basis and origin. The lattice
+//! items are public in the module [`lattice`](crate::lattice), the coordinates, indices and
+//! changes of coordinates at the crate root.
 
 mod cell;
 mod cells;
@@ -8,7 +11,7 @@ mod coordinates;
 mod restrictions;
 mod vectors;
 
-pub use cell::{CellAngles, CellParameters, Lattice, PlaneCellParameters};
+pub use cell::{CellAngles, CellParameters, LatticeBasis, PlaneCellParameters};
 pub use cells::{
     BodyCentredTetragonalCell, BravaisLattice, CellChoice, CentredCubicCell,
     CentredOrthorhombicCell, HexagonalCell, LatticeCell, MonoclinicCell, OrthorhombicSetting,

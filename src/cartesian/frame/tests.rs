@@ -1,7 +1,7 @@
 use super::{Basis, CartesianFamily, cartesian_operations_in, hexagonal, orthonormal};
 use crate::cartesian::{CartesianGroup, CartesianOp};
 use crate::catalogue::{
-    CatalogueKey, CrystalClass, CrystalSystem, LatticeAxes, LinePointGroup, MagneticPointGroup,
+    AxialSystem, CatalogueKey, CrystalClass, CrystalSystem, LinePointGroup, MagneticPointGroup,
     PlanePointGroup, Setting,
 };
 use crate::math::Rational;
@@ -169,7 +169,7 @@ fn the_rhombohedral_basis_is_the_obverse_one_of_the_hexagonal_cell() {
     let p = p.map(|row| row.map(Root3::rational));
     let expected = product(&hexagonal::<3>(), &p);
     let setting = CrystalClass::_3
-        .setting_with(crate::SettingQuery::new().axes(LatticeAxes::Rhombohedral))
+        .setting_with(crate::SettingQuery::new().axes(AxialSystem::Rhombohedral))
         .unwrap();
     assert!(same(
         &<CrystalClass as CartesianFamily<3, _>>::exact_basis_of(setting),
@@ -227,7 +227,7 @@ fn every_setting_has_the_basis_of_its_axes() {
         );
         for &s in c.settings() {
             match (hexagonal_family, s.axes()) {
-                (true, Some(LatticeAxes::Rhombohedral)) => {}
+                (true, Some(AxialSystem::Rhombohedral)) => {}
                 (true, _) => check(s, &hexagonal()),
                 (false, _) => check(s, &orthonormal()),
             }

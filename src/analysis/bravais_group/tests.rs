@@ -5,19 +5,19 @@ use super::*;
 use crate::catalogue::{CatalogueKey, CrystalClass, MagneticPointGroup};
 use crate::op::Magnetic;
 
-fn lattice(columns: [[f64; 3]; 3]) -> Lattice<3> {
+fn lattice(columns: [[f64; 3]; 3]) -> LatticeBasis<3> {
     // The edge vectors as columns.
-    Lattice::new(Matrix::new(std::array::from_fn(|i| {
+    LatticeBasis::new(Matrix::new(std::array::from_fn(|i| {
         std::array::from_fn(|j| columns[j][i])
     })))
     .unwrap()
 }
 
-fn diagonal(a: f64, b: f64, c: f64) -> Lattice<3> {
+fn diagonal(a: f64, b: f64, c: f64) -> LatticeBasis<3> {
     lattice([[a, 0.0, 0.0], [0.0, b, 0.0], [0.0, 0.0, c]])
 }
 
-fn hexagonal(scale: f64) -> Lattice<3> {
+fn hexagonal(scale: f64) -> LatticeBasis<3> {
     let s = 0.866_025_403_784_438_6;
     lattice([
         [scale, 0.0, 0.0],
@@ -30,7 +30,7 @@ fn tolerance(t: f64) -> Tolerance<Metric> {
     Tolerance::new(t).unwrap()
 }
 
-fn kept(class: CrystalClass, l: &Lattice<3>, t: f64) -> Result<Vec<usize>> {
+fn kept(class: CrystalClass, l: &LatticeBasis<3>, t: f64) -> Result<Vec<usize>> {
     l.operations_in_bravais_group_with(class.default_setting().operations(), tolerance(t))
 }
 
@@ -99,7 +99,7 @@ fn the_tolerance_decides_exactly_at_the_deviation() {
 #[test]
 fn the_ends_of_the_tolerance_and_of_the_numbers_are_decided() {
     let cubic = CrystalClass::MBar3M;
-    let count = |l: &Lattice<3>, t: f64| kept(cubic, l, t).unwrap().len();
+    let count = |l: &LatticeBasis<3>, t: f64| kept(cubic, l, t).unwrap().len();
     // The least and the greatest tolerance.
     assert_eq!(count(&diagonal(1.0, 1.0, 1.0), 5e-324), 48);
     assert_eq!(count(&diagonal(2.0, 2.0, 3.0), 0.999_999_999_999_999_9), 16);
@@ -184,7 +184,7 @@ fn the_basis_of_the_cell_does_not_matter() {
     let q = p.unimodular_inverse().unwrap();
     for cell in [diagonal(1.0, 1.0, 1.0), diagonal(1.0, 1.0005, 1.0)] {
         let b = cell.basis();
-        let changed = Lattice::new(Matrix::new(std::array::from_fn(|i| {
+        let changed = LatticeBasis::new(Matrix::new(std::array::from_fn(|i| {
             std::array::from_fn(|j| {
                 (0..3)
                     .map(|k| b.rows()[i][k] * f64::from(i32::try_from(p.rows()[k][j]).unwrap()))
@@ -274,6 +274,6 @@ fn a_line_of_one_dimension_keeps_the_reflection_of_its_lattice() {
         PointOp::new(Matrix::new([[1]]), (), NonMagnetic).unwrap(),
         PointOp::new(Matrix::new([[-1]]), (), NonMagnetic).unwrap(),
     ];
-    let lattice = Lattice::new(Matrix::new([[2.0]])).unwrap();
+    let lattice = LatticeBasis::new(Matrix::new([[2.0]])).unwrap();
     assert_eq!(lattice.operations_in_bravais_group(&ops), Ok(vec![0, 1]));
 }

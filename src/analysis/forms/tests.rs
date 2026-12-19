@@ -6,11 +6,11 @@ use std::panic::RefUnwindSafe;
 
 use super::work::{general, holohedry_contains};
 use super::*;
+use crate::basis::invariant_sum;
 use crate::catalogue::{
     CrystalClass, CrystalFormType, LineCrystalFormType, LinePointGroup, PlaneCrystalFormType,
     PlanePointGroup,
 };
-use crate::lattice::invariant_sum;
 
 /// A setting prepared for the computation, as its family frames it.
 fn work<K: FormFamily<N>, const N: usize>(s: Setting<K>) -> Work<N> {

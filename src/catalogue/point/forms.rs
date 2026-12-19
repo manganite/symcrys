@@ -4,12 +4,12 @@
 //! (GUIDE.md §3). Each entry of the data names the setting by its class and index; where that is
 //! not the default setting, a comment gives its short symbol.
 
-use super::{CrystalClass, CrystalSystem, LatticeAxes};
+use super::{AxialSystem, CrystalClass, CrystalSystem};
 use crate::analysis::CrystalForm;
 use crate::analysis::forms::{BasisChange, FaceOrder, FormConventions, FormFamily, FormFrame};
+use crate::basis::{LatticeCell, RhombohedralCell};
 use crate::catalogue::point_group::{self, Holohedries};
 use crate::catalogue::{Cache, CrystalFormType, HhlCondition, Setting};
-use crate::lattice::{LatticeCell, RhombohedralCell};
 
 /// The order of the limiting forms of a position where ITA departs from the rule: the kinds in
 /// printed order. In 32 ITA prints the trigonal dipyramid before the rhombohedron.
@@ -73,7 +73,7 @@ impl FormFamily<3> for CrystalClass {
         let system = setting.key().crystal_system();
         // Q, the obverse triple hexagonal cell in rhombohedral axes (ITA 2016 Table 1.5.1.1,
         // p. 78): a face h of rhombohedral axes is h·Q of hexagonal ones.
-        let change = (setting.axes() == Some(LatticeAxes::Rhombohedral)).then(|| {
+        let change = (setting.axes() == Some(AxialSystem::Rhombohedral)).then(|| {
             let q = LatticeCell::HR(RhombohedralCell::Rhombohedral)
                 .change_to(LatticeCell::HR(RhombohedralCell::default()))
                 .expect("two cells of the lattice hR");

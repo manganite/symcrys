@@ -7,7 +7,7 @@
 //! the conventional coordinate system.
 
 use super::CrystalClass;
-use crate::lattice::OrthorhombicSetting;
+use crate::basis::OrthorhombicSetting;
 use crate::math::Matrix;
 
 const INVERSION: Matrix<i64, 3> = Matrix::new([[-1, 0, 0], [0, -1, 0], [0, 0, -1]]);

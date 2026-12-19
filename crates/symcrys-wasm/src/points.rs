@@ -210,7 +210,7 @@ fn distances<const N: usize, P: Encode, D: Encode>(
     Flat::of(&list.iter().map(Entry).collect::<Vec<_>>(), operation)
 }
 
-/// The options of the distances of a point in floating point: the basis, a `Lattice` of the
+/// The options of the distances of a point in floating point: the basis, a `LatticeBasis` of the
 /// package whose rows the layer passes, and the tolerance of the metric.
 fn distance_options<const N: usize>(
     basis: Option<Vec<Vec<f64>>>,
@@ -249,7 +249,7 @@ pub fn setting_wyckoff_distances(
 ) -> Result<Vec<f64>, JsValue> {
     by_setting!(family, "wyckoffDistances", plain, |K, N, OPERATION| {
         let setting = setting_of!(K, key, index, OPERATION);
-        // The basis of the options, an option of the rows of the basis of a `Lattice`.
+        // The basis of the options, an option of the rows of the basis of a `LatticeBasis`.
         let basis = Input::read(options_basis, OPERATION, |r| {
             r.option(|r| r.list(|r| Ok(r.numbers())))
         })?;

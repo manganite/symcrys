@@ -12,10 +12,10 @@
 use crate::analysis::classification::classify;
 use crate::analysis::descriptions::DescriptionFamily;
 use crate::analysis::elements::{Element, direction, elements};
+use crate::basis::Uvw;
 use crate::catalogue::{Cache, CatalogueKey, PointGroupKey, Setting, sealed};
 use crate::group::PointGroupMap;
 use crate::group::translations::TranslationLattice;
-use crate::lattice::Uvw;
 use crate::math::{Matrix, Vector};
 use crate::op::{AffineOp, PointOp, SymOp, TimeReversal};
 

@@ -20,7 +20,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use common::forms::{matrix_rank, same_space};
 use common::markdown::{Document, Table};
-use symcrys::crystal_classes::{CrystalSystem, LatticeAxes};
+use symcrys::crystal_classes::CrystalSystem;
+use symcrys::lattice::AxialSystem;
 use symcrys::magnetic_point_groups::MagneticPointGroup;
 use symcrys::{
     CatalogueKey, IntrinsicSymmetry, MagneticTensorProperty, MagneticTensorSpec, Setting, Tensor,
@@ -79,7 +80,7 @@ impl Symbols {
             for &s in g
                 .settings()
                 .iter()
-                .filter(|s| s.axes() != Some(LatticeAxes::Rhombohedral))
+                .filter(|s| s.axes() != Some(AxialSystem::Rhombohedral))
             {
                 let mut names = BTreeSet::from([s.symbol().to_string(), compact(s.full_symbol())]);
                 if trigonal {

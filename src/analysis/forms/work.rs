@@ -11,10 +11,10 @@ use crate::analysis::wyckoff::point::positions_of;
 use crate::analysis::wyckoff::subspaces::{
     SMALL, Vectors, apply_to_face, face_rank, key, orbit, point_rank, rows,
 };
+use crate::basis::indices::SymbolicIndices;
+use crate::basis::invariant_sum;
 use crate::catalogue::Setting;
 use crate::group::action;
-use crate::lattice::indices::SymbolicIndices;
-use crate::lattice::invariant_sum;
 use crate::math::Matrix;
 use crate::math::normal_form::{nullspace, primitive_echelon};
 

@@ -9,7 +9,8 @@
 //! crystal class of an `Eigensymmetry`) is its symbol, read back exactly ([`key_of_symbol`]).
 //! Every answer is the crate's.
 
-use symcrys::crystal_classes::{CrystalClass, LatticeAxes, UniqueAxis};
+use symcrys::crystal_classes::CrystalClass;
+use symcrys::lattice::{AxialSystem, UniqueAxis};
 use symcrys::magnetic_point_groups::MagneticPointGroup;
 use symcrys::plane_groups::PlaneGroup;
 use symcrys::{CatalogueKey, Setting, SettingQuery};
@@ -322,7 +323,7 @@ pub fn key_setting_with_axes(
         if let Some(symbol) = symbol.as_deref() {
             selection = selection.symbol(symbol);
         }
-        if let Some(axes) = member_option::<LatticeAxes>(axes, "axes", OPERATION)? {
+        if let Some(axes) = member_option::<AxialSystem>(axes, "axes", OPERATION)? {
             selection = selection.axes(axes);
         }
         if let Some(axis) = member_option::<UniqueAxis>(unique_axis, "uniqueAxis", OPERATION)? {

@@ -39,13 +39,13 @@ pub enum Error {
     },
     /// A number that is not finite (`inf` or `NaN`) where a finite one is needed.
     NotFinite {
-        /// The method the caller called, as its path (`Lattice::new`).
+        /// The method the caller called, as its path (`LatticeBasis::new`).
         operation: &'static str,
     },
     /// A floating-point result beyond the range of `f64`: above `f64::MAX` in magnitude, or a
     /// non-zero value that would underflow to zero.
     OutOfRange {
-        /// The method the caller called, as its path (`Lattice::metric`).
+        /// The method the caller called, as its path (`LatticeBasis::metric`).
         operation: &'static str,
     },
     /// The zero vector where a direction is needed.
@@ -685,16 +685,16 @@ mod tests {
             ),
             (
                 Error::NotFinite {
-                    operation: "Lattice::new",
+                    operation: "LatticeBasis::new",
                 },
-                "Lattice::new: a number of the input is not finite (infinite or NaN): pass finite \
+                "LatticeBasis::new: a number of the input is not finite (infinite or NaN): pass finite \
                  numbers",
             ),
             (
                 Error::OutOfRange {
-                    operation: "Lattice::metric",
+                    operation: "LatticeBasis::metric",
                 },
-                "Lattice::metric: the result lies beyond the range of binary64 floating-point \
+                "LatticeBasis::metric: the result lies beyond the range of binary64 floating-point \
                  numbers: its magnitude is above the largest finite one, about 1.8·10³⁰⁸, or it is \
                  not zero and rounds to zero; pass input whose result lies in that range",
             ),

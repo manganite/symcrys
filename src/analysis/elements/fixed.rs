@@ -18,10 +18,10 @@
 use crate::analysis::AffineOperationDescription;
 use crate::analysis::descriptions::describe_parts;
 use crate::analysis::orbits::caller::{fixing, image};
+use crate::basis::Coordinates;
 use crate::error::Result;
 use crate::group::translations::TranslationLattice;
 use crate::group::{Group, Law, action};
-use crate::lattice::Coordinates;
 use crate::math::exact::{self, BigFraction, Equation};
 use crate::math::normal_form::{hermite, nullspace, relations};
 use crate::math::wide::BigInt;

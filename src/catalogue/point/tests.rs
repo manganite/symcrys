@@ -63,12 +63,12 @@ fn setting_indices_outside_the_range_are_refused() {
         (s.key(), s.index(), s.is_default()),
         (CrystalClass::_32, 3, false)
     );
-    assert_eq!(s.axes(), Some(LatticeAxes::Rhombohedral));
+    assert_eq!(s.axes(), Some(AxialSystem::Rhombohedral));
 }
 
 #[test]
 fn a_symbol_names_a_setting_of_its_class_among_those_with_the_criterion() {
-    use crate::lattice::UniqueAxis;
+    use crate::basis::UniqueAxis;
     let m = CrystalClass::Bar3M;
     // −3m is the symbol of the default (hexagonal axes) and of the setting with rhombohedral
     // axes; each spelling of the overbar is read.
@@ -83,15 +83,15 @@ fn a_symbol_names_a_setting_of_its_class_among_those_with_the_criterion() {
             .setting_with(
                 SettingQuery::new()
                     .symbol(symbol)
-                    .axes(LatticeAxes::Rhombohedral),
+                    .axes(AxialSystem::Rhombohedral),
             )
             .unwrap();
-        assert_eq!(r.axes(), Some(LatticeAxes::Rhombohedral), "{symbol}");
+        assert_eq!(r.axes(), Some(AxialSystem::Rhombohedral), "{symbol}");
         assert_eq!(
             m.setting_with(
                 SettingQuery::new()
                     .symbol(symbol)
-                    .axes(LatticeAxes::Hexagonal)
+                    .axes(AxialSystem::Hexagonal)
             ),
             Ok(m.default_setting()),
             "{symbol}"
@@ -114,7 +114,7 @@ fn a_symbol_names_a_setting_of_its_class_among_those_with_the_criterion() {
         CrystalClass::MBar3M.setting_with(
             SettingQuery::new()
                 .symbol("m-3m")
-                .axes(LatticeAxes::Hexagonal)
+                .axes(AxialSystem::Hexagonal)
         ),
         Err(Error::InvalidInput { .. })
     ));
@@ -125,7 +125,7 @@ fn a_symbol_names_a_setting_of_its_class_among_those_with_the_criterion() {
             .setting_with(
                 SettingQuery::new()
                     .symbol("312")
-                    .axes(LatticeAxes::Rhombohedral)
+                    .axes(AxialSystem::Rhombohedral)
             )
             .unwrap_err()
             .to_string(),
@@ -135,7 +135,7 @@ fn a_symbol_names_a_setting_of_its_class_among_those_with_the_criterion() {
         CrystalClass::_6OverMmm.setting_with(
             SettingQuery::new()
                 .symbol("6/mmm")
-                .axes(LatticeAxes::Rhombohedral)
+                .axes(AxialSystem::Rhombohedral)
         ),
         Err(Error::InvalidInput { .. })
     ));

@@ -25,13 +25,13 @@ use crate::analysis::elements::fixed::{
     Shift, classes, coset_descriptions, directions, flat, least_translate, location,
 };
 use crate::analysis::{AffineOperationKind, OperationDescription, Sense};
+use crate::basis::{Coordinates, Uvw};
 use crate::catalogue::affine_group::AffineGroupKey;
 use crate::catalogue::affine_group::sealed::Affine;
 use crate::catalogue::sealed::Operations;
 use crate::catalogue::{CatalogueKey, PointGroupKey, Setting};
 use crate::error::{Error, Result};
 use crate::group::translations::TranslationLattice;
-use crate::lattice::{Coordinates, Uvw};
 use crate::math::exact::{self, BigFraction};
 use crate::math::integer::gcd_i64;
 use crate::math::normal_form::{hermite, nullspace, relations};

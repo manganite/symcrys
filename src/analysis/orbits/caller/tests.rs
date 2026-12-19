@@ -1,10 +1,10 @@
 use crate::analysis::elements::fixed::FixedSet;
+use crate::basis::{Hkl, Uvw};
 use crate::catalogue::FriezeGroup;
 use crate::catalogue::{CatalogueKey, PlaneGroup};
 use crate::error::Error;
 use crate::group::AffineGroup;
 use crate::group::translations::TranslationLattice;
-use crate::lattice::{Hkl, Uvw};
 use crate::math::{Matrix, Rational, Vector};
 use crate::op::{AffineOp, NonMagnetic};
 use crate::tolerances::{CALLER_GROUP_ORDER, Points, Tolerance};
@@ -352,7 +352,7 @@ fn a_group_in_a_basis_of_large_entries_with_another_origin_is_closed() {
     let n: i64 = 1_000_000_000;
     let linear = Matrix::new([[n, n + 1], [n - 1, n]]).to_rational().unwrap();
     let change =
-        crate::lattice::CoordinateChange::new(linear, Vector::new([r(1, 3), Rational::ZERO]))
+        crate::basis::CoordinateChange::new(linear, Vector::new([r(1, 3), Rational::ZERO]))
             .unwrap();
     for group in [
         PlaneGroup::Pg,

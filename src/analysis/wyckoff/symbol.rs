@@ -5,8 +5,8 @@
 use super::subspaces::{SMALL, Vectors, apply, key, orbit};
 use crate::analysis::classification::classify;
 use crate::analysis::elements::{Element, direction};
+use crate::basis::Uvw;
 use crate::group::{Group, PointLaw};
-use crate::lattice::Uvw;
 use crate::math::Matrix;
 use crate::notation::symbols::{origin, position};
 use crate::op::{NonMagnetic, PointOp};

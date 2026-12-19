@@ -3,7 +3,7 @@
 //! Hermann–Mauguin or site-symmetry symbol reads along.
 
 use super::{CrystalSystem, PlaneLatticeSystem};
-use crate::lattice::Uvw;
+use crate::basis::Uvw;
 
 // Convention data (GUIDE.md §3): the lattice symmetry directions of ITA 2016 Table 2.1.3.1
 // (p. 151), grouped by position of the full symbol, in the printed order; which representative of a

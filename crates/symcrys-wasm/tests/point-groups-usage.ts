@@ -17,7 +17,7 @@ import {
   Eigensymmetry,
   Hkl,
   Identified,
-  Lattice,
+  LatticeBasis,
   LinePointGroup,
   MagneticPointGroup,
   MagneticWyckoffPosition,
@@ -36,7 +36,7 @@ import type {
   CatalogueKey,
   CrystalClassSymbol,
   Direction,
-  LatticeAxes,
+  AxialSystem,
   LatticeSystem,
   LineCrystalFormType,
   OrbitEntry,
@@ -66,15 +66,15 @@ export const all: readonly PlanePointGroup[] = PlanePointGroup.ALL;
 const cubic: Setting<CrystalClass> = CrystalClass.of('m-3m').defaultSetting();
 export const general: Setting<PointGroupKey> = cubic;
 export const parsed: Setting<PlanePointGroup> = Setting.parse(PlanePointGroup, '3 1 m');
-export const axes: LatticeAxes | undefined = cubic.axes();
+export const axes: AxialSystem | undefined = cubic.axes();
 // @ts-expect-error: the axes are a choice of the crystal classes, not of the plane point groups.
 parsed.axes();
 // @ts-expect-error: the query of a plane point group has no criterion axes.
 PlanePointGroup.of('3m').settingWith({ axes: 'Hexagonal' });
-// @ts-expect-error: the axes are a member of LatticeAxes.
+// @ts-expect-error: the axes are a member of AxialSystem.
 CrystalClass.of('3').settingWith({ axes: 'hexagonal' });
 // @ts-expect-error: a setting is parsed in a family of keys.
-Setting.parse(Lattice, 'm');
+Setting.parse(LatticeBasis, 'm');
 
 /** The overloads of the families give the type of a crystal form. */
 export const forms: readonly CrystalForm<CrystalFormType>[] = cubic.crystalForms();
@@ -215,7 +215,7 @@ new SymOp([[1]], [0.5]);
 // @ts-expect-error: an operation composes with one of its kind.
 op.compose(affine);
 export const ops: readonly PointOp[] = cubic.operations();
-export const kept: readonly number[] = new Lattice([[1, 0], [0, 1]]).operationsInBravaisGroup(PlanePointGroup.of('4mm').defaultSetting().operations());
+export const kept: readonly number[] = new LatticeBasis([[1, 0], [0, 1]]).operationsInBravaisGroup(PlanePointGroup.of('4mm').defaultSetting().operations());
 
 /** The descriptions and the vocabulary. */
 export const description: OperationDescription = OperationDescription.parse('3+_111', 3);

@@ -29,11 +29,11 @@ use crate::analysis::wyckoff::{
     Conventions, Family, Frame, Letters, PointConventions, SetOrder, Symbol, WyckoffPosition,
 };
 use crate::analysis::{AsymmetricUnit, CrystalForm, Inequality};
+use crate::basis::Uvw;
 use crate::catalogue::LineCrystalFormType;
 use crate::error::Result;
 use crate::group::translations::TranslationLattice;
 use crate::group::{Group, PointLaw};
-use crate::lattice::Uvw;
 use crate::math::{Matrix, Vector};
 use crate::op::{AffineOp, NonMagnetic, PointOp};
 use crate::tolerances::{LINE_GROUP_ORDER, LINE_POINT_GROUP_ORDER};

@@ -1,8 +1,8 @@
-// Lattices and the parameters of cells (`crates/MAPPING.md`, "Lattices, cells and changes of
-// coordinates"): `Lattice`, `CellParameters`, `PlaneCellParameters` and `CellAngles`, with the
-// values that the crate's tests anchor in print, the kinds of argument of the questions of
-// directions and faces, the refusals of the boundary and of the crate, the JSON forms and
-// immutability.
+// Lattice bases and the parameters of cells (`crates/MAPPING.md`, the module `lattice`, and
+// "Changes of coordinates"): `LatticeBasis`, `CellParameters`, `PlaneCellParameters` and
+// `CellAngles`, with the values that the crate's tests anchor in print, the kinds of argument of
+// the questions of directions and faces, the refusals of the boundary and of the crate, the JSON
+// forms and immutability.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -10,7 +10,7 @@ import {
   CellAngles,
   CellParameters,
   Hkl,
-  Lattice,
+  LatticeBasis,
   PlaneCellParameters,
   Rational,
   SymcrysError,
@@ -65,9 +65,9 @@ test('the basis of a cell is that of the frame of ITC Vol. B', () => {
 });
 
 test('the metric, the reciprocal basis and the parameters are those of the crate', () => {
-  assert.deepEqual(new Lattice([[2, 1, 0], [0, 3, 1], [0, 0, 4]]).metric(), [[4, 2, 0], [2, 10, 3], [0, 3, 17]]);
+  assert.deepEqual(new LatticeBasis([[2, 1, 0], [0, 3, 1], [0, 0, 4]]).metric(), [[4, 2, 0], [2, 10, 3], [0, 3, 17]]);
   assert.equal(hexagonal.lattice().metric()[0]?.[1], -0.5);
-  assert.deepEqual(new Lattice([[2, 0], [0, 4]]).reciprocal(), [[0.5, 0], [0, 0.25]]);
+  assert.deepEqual(new LatticeBasis([[2, 0], [0, 4]]).reciprocal(), [[0.5, 0], [0, 0.25]]);
   const p = hexagonal.lattice().parameters();
   assert.ok(p instanceof CellParameters);
   assert.deepEqual([p.a, p.b, p.c, p.alpha, p.beta], [1, 1, 1, 90, 90]);
@@ -76,8 +76,8 @@ test('the metric, the reciprocal basis and the parameters are those of the crate
   assert.ok(plane instanceof PlaneCellParameters);
   assert.ok(Math.abs(plane.gamma - 120) < 1e-12);
   assert.deepEqual(hexagonal.angles().toJSON(), { alpha: 90, beta: 90, gamma: 120 });
-  throwsError(() => new Lattice([[2]]).parameters(), RangeError);
-  throwsKind(() => new Lattice([[1e200, 0], [0, 1e200]]).metric(), 'OutOfRange', { operation: 'Lattice.metric' });
+  throwsError(() => new LatticeBasis([[2]]).parameters(), RangeError);
+  throwsKind(() => new LatticeBasis([[1e200, 0], [0, 1e200]]).metric(), 'OutOfRange', { operation: 'LatticeBasis.metric' });
 });
 
 test('directions, faces and their angles are those of the crate, for every kind of argument', () => {
@@ -97,28 +97,28 @@ test('directions, faces and their angles are those of the crate, for every kind 
   assert.deepEqual(h.faceNormal([0.25, 0, 0]), normal);
   assert.equal(h.angleBetweenDirections(new Uvw(1, 0, 0), [0.5, 0, 0]), 0);
   assert.equal(h.angleBetweenFaces(new Hkl(0, 0, 1), [half, half, Rational.ZERO]), 90);
-  const cubic = new Lattice([[2, 0, 0], [0, 2, 0], [0, 0, 2]]);
+  const cubic = new LatticeBasis([[2, 0, 0], [0, 2, 0], [0, 0, 2]]);
   assert.equal(cubic.angleBetweenDirections(new Uvw(1, 1, 0), new Uvw(1, 0, 0)), 45);
-  throwsKind(() => cubic.direction([NaN, 0, 0]), 'NotFinite', { operation: 'Lattice.direction' });
-  throwsKind(() => cubic.faceNormal(new Hkl(0, 0, 0)), 'ZeroVector', { operation: 'Lattice.faceNormal' });
+  throwsKind(() => cubic.direction([NaN, 0, 0]), 'NotFinite', { operation: 'LatticeBasis.direction' });
+  throwsKind(() => cubic.faceNormal(new Hkl(0, 0, 0)), 'ZeroVector', { operation: 'LatticeBasis.faceNormal' });
   throwsError(() => cubic.direction(new Hkl(1, 0, 0)), TypeError,
-    'Lattice.direction: uvw must be an instance of Uvw or an array of numbers or Rationals, not an instance of Hkl');
+    'LatticeBasis.direction: uvw must be an instance of Uvw or an array of numbers or Rationals, not an instance of Hkl');
   throwsError(() => cubic.faceNormal(new Uvw(1, 0, 0)), TypeError);
   throwsError(() => cubic.direction([1, 0]), RangeError,
-    'Lattice.direction: there are 2 entries in the direction, and the dimension is 3: pass 3 entries');
+    'LatticeBasis.direction: there are 2 entries in the direction, and the dimension is 3: pass 3 entries');
   throwsError(() => cubic.direction([Rational.ONE, 0, 0]), TypeError,
-    'Lattice.direction: uvw is exact where every entry is a Rational and in floating point where every entry is a number, not a mix of both');
+    'LatticeBasis.direction: uvw is exact where every entry is a Rational and in floating point where every entry is a number, not a mix of both');
   throwsError(() => cubic.angleBetweenFaces(new Hkl(1, 0, 0), 'x'), TypeError);
 });
 
 test('a lattice is refused where its basis is no basis', () => {
-  throwsKind(() => new Lattice([[1, 0], [0, 0]]), 'Singular', { operation: 'Lattice' });
-  throwsKind(() => new Lattice([[NaN, 0], [0, 1]]), 'NotFinite', { operation: 'Lattice' });
-  throwsError(() => new Lattice([[1, 0], [0]]), RangeError,
-    'Lattice: there is 1 entry in row 1 of basis, and the dimension is 2: pass 2 entries');
-  throwsError(() => new Lattice([]), RangeError);
-  throwsError(() => new Lattice('x'), TypeError, 'Lattice: basis must be an array, not string');
-  throwsError(() => new Lattice([[1, '0'], [0, 1]]), TypeError);
+  throwsKind(() => new LatticeBasis([[1, 0], [0, 0]]), 'Singular', { operation: 'LatticeBasis' });
+  throwsKind(() => new LatticeBasis([[NaN, 0], [0, 1]]), 'NotFinite', { operation: 'LatticeBasis' });
+  throwsError(() => new LatticeBasis([[1, 0], [0]]), RangeError,
+    'LatticeBasis: there is 1 entry in row 1 of basis, and the dimension is 2: pass 2 entries');
+  throwsError(() => new LatticeBasis([]), RangeError);
+  throwsError(() => new LatticeBasis('x'), TypeError, 'LatticeBasis: basis must be an array, not string');
+  throwsError(() => new LatticeBasis([[1, '0'], [0, 1]]), TypeError);
 });
 
 test('the parameters of a cell give a lattice where they give a cell', () => {
@@ -139,7 +139,7 @@ test('the parameters of a cell give a lattice where they give a cell', () => {
     'PlaneCellParameters: the parameters must be an object, not an array');
 });
 
-test('a cell whose basis, rounded, is degenerate is refused as new Lattice refuses its basis', () => {
+test('a cell whose basis, rounded, is degenerate is refused as new LatticeBasis refuses its basis', () => {
   // sin γ = 1.1e-6, a tenth inside the bound 1e-6, and an edge b whose entry b sin γ is 1.2 of
   // the smallest subnormal number: it rounds to 1 of them, and the basis is degenerate.
   const gamma = (Math.asin(1.1e-6) * 180) / Math.PI;
@@ -174,18 +174,18 @@ test('a parameter that is not finite is refused where a value is made, as JSON c
 });
 
 test('the JSON forms are the fields and read back as the values', () => {
-  const lattice = new Lattice([[1, 0], [0, 2]]);
+  const lattice = new LatticeBasis([[1, 0], [0, 2]]);
   assert.equal(JSON.stringify(lattice), '{"basis":[[1,0],[0,2]]}');
-  assert.ok(Lattice.fromJSON(JSON.parse(JSON.stringify(lattice))).equals(lattice));
-  assert.ok(!lattice.equals(new Lattice([[1, 0, 0], [0, 2, 0], [0, 0, 1]])));
+  assert.ok(LatticeBasis.fromJSON(JSON.parse(JSON.stringify(lattice))).equals(lattice));
+  assert.ok(!lattice.equals(new LatticeBasis([[1, 0, 0], [0, 2, 0], [0, 0, 1]])));
   for (const value of [hexagonal, new PlaneCellParameters({ a: 2, b: 3, gamma: 100 }), new CellAngles({ alpha: 80, beta: 90, gamma: 100 })]) {
     const type = value.constructor;
     assert.ok(type.fromJSON(JSON.parse(JSON.stringify(value))).equals(value));
   }
-  throwsKind(() => Lattice.fromJSON({ basis: [[0]] }), 'Singular', { operation: 'Lattice.fromJSON' });
+  throwsKind(() => LatticeBasis.fromJSON({ basis: [[0]] }), 'Singular', { operation: 'LatticeBasis.fromJSON' });
   throwsError(() => CellParameters.fromJSON([1, 2]), TypeError);
   throwsError(() => CellAngles.fromJSON({ alpha: 1, beta: 2 }), TypeError, 'CellAngles.fromJSON: gamma must be a number, not undefined');
-  throwsError(() => lattice.equals(hexagonal), TypeError, 'Lattice.equals: other must be an instance of Lattice, not an instance of CellParameters');
+  throwsError(() => lattice.equals(hexagonal), TypeError, 'LatticeBasis.equals: other must be an instance of LatticeBasis, not an instance of CellParameters');
 });
 
 test('lattices and cells are immutable', () => {

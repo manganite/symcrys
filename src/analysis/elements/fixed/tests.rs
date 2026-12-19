@@ -5,6 +5,7 @@ use super::{
 use crate::analysis::AffineOperationKind;
 use crate::analysis::orbits::caller::{fixing, image};
 use crate::analysis::wyckoff::Family;
+use crate::basis::Coordinates;
 use crate::catalogue::affine_group::sealed::Affine;
 use crate::catalogue::{
     CatalogueKey, CrystalClass, FriezeGroup, LineGroup, LinePointGroup, PlaneGroup, PlanePointGroup,
@@ -12,7 +13,6 @@ use crate::catalogue::{
 use crate::error::Result;
 use crate::group::translations::TranslationLattice;
 use crate::group::{AffineLaw, Group, Law};
-use crate::lattice::Coordinates;
 use crate::math::exact::{self, BigFraction};
 use crate::math::normal_form::nullspace;
 use crate::math::{Matrix, Rational, Vector};

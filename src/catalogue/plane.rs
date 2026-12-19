@@ -26,10 +26,10 @@ use super::point_group::{self, PointGroupKey, PointSetting, Properties, Requirem
 use super::{Cache, CatalogueKey, Setting, SettingQuery, sealed, select};
 use crate::analysis::wyckoff::{Conventions, Letters, SetOrder, Symbol};
 use crate::analysis::{AsymmetricUnit, Inequality};
+use crate::basis::PlaneBravaisLattice;
 use crate::error::Result;
 use crate::group::translations::TranslationLattice;
 use crate::group::{Group, PointLaw};
-use crate::lattice::PlaneBravaisLattice;
 use crate::math::{Rational, Vector};
 use crate::op::{AffineOp, NonMagnetic, PointOp};
 use crate::tolerances::{PLANE_GROUP_ORDER, PLANE_POINT_GROUP_ORDER};
@@ -256,6 +256,18 @@ pub enum PlaneCrystalSystem {
 }
 
 impl PlaneCrystalSystem {
+    /// The crystal family (ITA 2016 Table 2.1.1.1, p. 143): in the plane every crystal system forms
+    /// the crystal family of its name (ITA 2016 § 1.3.4.4.4, p. 40). Convention data: the
+    /// classification of that table.
+    pub const fn family(self) -> PlaneCrystalFamily {
+        match self {
+            Self::Oblique => PlaneCrystalFamily::Oblique,
+            Self::Rectangular => PlaneCrystalFamily::Rectangular,
+            Self::Square => PlaneCrystalFamily::Square,
+            Self::Hexagonal => PlaneCrystalFamily::Hexagonal,
+        }
+    }
+
     /// The lattice systems the groups of the system belong to (ITA 2016 § 1.3.4.4.2, p. 39): that
     /// of the Bravais lattices of the crystal system in ITA 2016 Table 2.1.1.1 (p. 143), the
     /// lattice system of the name of the crystal system. Convention data: lattice systems classify
@@ -271,6 +283,25 @@ impl PlaneCrystalSystem {
     }
 }
 
+/// A crystal family of the plane (ITA 2016 Table 2.1.1.1, p. 143, block "Two dimensions"), with
+/// its symbol: a classification of the crystal systems of the plane, one family per system (ITA
+/// 2016 § 1.3.4.4.4, p. 40). The counterpart of
+/// [`CrystalFamily`](crate::crystal_classes::CrystalFamily) in space.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
+#[must_use]
+pub enum PlaneCrystalFamily {
+    /// Oblique (monoclinic), m.
+    Oblique,
+    /// Rectangular (orthorhombic), o.
+    Rectangular,
+    /// Square (tetragonal), t.
+    Square,
+    /// Hexagonal, h.
+    Hexagonal,
+}
+
 /// A lattice system of the plane: the Bravais lattices of one holohedry, four in two dimensions
 /// (ITA 2016 § 1.3.4.4.2, p. 39), which ITA names in no table of their own; in the plane the
 /// crystal families coincide with the crystal systems (ITA 2016 § 1.3.4.4.4, p. 40). The names are
@@ -278,7 +309,7 @@ impl PlaneCrystalSystem {
 /// the plane by their Bravais groups, and ITC Vol. E (2010) Table 1.2.1.1 (p. 6, column
 /// "Two-dimensional Bravais system", the former name of the lattice systems) the lattices of the
 /// layer groups; ITA 2016 Table 3.1.1.1 (a) (p. 699) gives the crystal family of each holohedry.
-/// The counterpart of [`LatticeSystem`](crate::crystal_classes::LatticeSystem) in space.
+/// The counterpart of [`LatticeSystem`](crate::lattice::LatticeSystem) in space.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
@@ -323,7 +354,8 @@ impl PlaneLatticeSystem {
     /// `6mm`, the groups in full boxes of ITA 2016 Table 2.1.1.1 (p. 143).
     ///
     /// ```
-    /// use symcrys::plane_point_groups::{PlaneLatticeSystem, PlanePointGroup};
+    /// use symcrys::plane_point_groups::PlanePointGroup;
+    /// use symcrys::lattice::PlaneLatticeSystem;
     ///
     /// assert_eq!(PlaneLatticeSystem::Oblique.holohedry(), PlanePointGroup::_2);
     /// assert_eq!(PlaneLatticeSystem::Hexagonal.holohedry(), PlanePointGroup::_6Mm);

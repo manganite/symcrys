@@ -12,8 +12,8 @@
 use std::cmp::Ordering;
 use std::collections::HashMap;
 
+use crate::basis::LatticeBasis;
 use crate::error::{Error, Result};
-use crate::lattice::Lattice;
 use crate::math::Matrix;
 use crate::math::exact::{self, BigFraction};
 use crate::math::fraction::binary;
@@ -41,7 +41,7 @@ pub(crate) struct ExactMetric<const N: usize> {
 }
 
 impl<const N: usize> ExactMetric<N> {
-    pub(crate) fn new(lattice: &Lattice<N>) -> Self {
+    pub(crate) fn new(lattice: &LatticeBasis<N>) -> Self {
         let parts = lattice.basis().rows().map(|row| row.map(binary));
         let e = parts
             .iter()
@@ -133,7 +133,7 @@ impl<const N: usize> ExactMetric<N> {
     }
 }
 
-impl<const N: usize> Lattice<N> {
+impl<const N: usize> LatticeBasis<N> {
     /// The indices of the operations of a list in the Bravais group of the lattice spanned by the
     /// basis, within [`EPSILON`](crate::EPSILON), as
     /// [`operations_in_bravais_group_with`](Self::operations_in_bravais_group_with) decides it.
@@ -145,7 +145,7 @@ impl<const N: usize> Lattice<N> {
         &self,
         operations: &[PointOp<N, T>],
     ) -> Result<Vec<usize>> {
-        crate::error::named("Lattice::operations_in_bravais_group", || {
+        crate::error::named("LatticeBasis::operations_in_bravais_group", || {
             self.operations_in_bravais_group_with(operations, Tolerance::default())
         })
     }
@@ -178,7 +178,7 @@ impl<const N: usize> Lattice<N> {
         operations: &[PointOp<N, T>],
         tolerance: Tolerance<Metric>,
     ) -> Result<Vec<usize>> {
-        crate::error::named("Lattice::operations_in_bravais_group_with", || {
+        crate::error::named("LatticeBasis::operations_in_bravais_group_with", || {
             // The classes of equal linear parts: the answer depends on W alone.
             let mut first: HashMap<&Matrix<i64, N>, usize> = HashMap::new();
             let class_of: Vec<usize> = operations

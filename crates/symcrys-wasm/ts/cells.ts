@@ -1,8 +1,7 @@
-// The vocabulary of lattices and cells (`crates/MAPPING.md`, "Lattices, cells and changes of
-// coordinates", and the modules `crystal_classes` and `plane_point_groups`): the enumerations of
-// rule E, unions of the names of the variants of the crate, generated from it
-// (`scripts/members.mjs`), with their functions; the cells of rule D, unions told apart by
-// `kind`; and the restrictions on the parameters of a cell. Every function is the crate's.
+// The vocabulary of lattices and cells (`crates/MAPPING.md`, the module `lattice`): the
+// enumerations of rule E, unions of the names of the variants of the crate, generated from it
+// (`scripts/members.mjs`), with their functions; the cells of rule D, unions told apart by `kind`;
+// and the restrictions on the parameters of a cell. Every function is the crate's.
 
 import * as native from '../pkg/symcrys_wasm.js';
 import { CoordinateChange, readChange } from './change.js';
@@ -19,7 +18,7 @@ import { frozen } from './values.js';
  * (p. 143), by the name of its variant; its text form is ITA's symbol, `a`, `b`, `c`, `α`, `β`,
  * `γ`.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/enum.CellParameter.html | CellParameter} of
+ * @see {@link https://docs.rs/symcrys/latest/symcrys/lattice/enum.CellParameter.html | CellParameter} of
  * the crate.
  * @example
  * ```ts
@@ -96,7 +95,7 @@ export const CellParameter: {
  * variant; its text form is ITA's symbol, `α`, `β`, `γ`. Every angle is a {@link CellParameter}
  * as well.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/enum.CellAngle.html | CellAngle} of the
+ * @see {@link https://docs.rs/symcrys/latest/symcrys/lattice/enum.CellAngle.html | CellAngle} of the
  * crate.
  * @example
  * ```ts
@@ -174,7 +173,7 @@ export const CellAngle: {
  * ITA 2016 Table 2.1.1.1 (p. 143) gives them for its crystal system and, in the hexagonal family,
  * its axes. Each list is in the order of {@link CellParameter} and {@link CellAngle}.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/struct.CellRestrictions.html |
+ * @see {@link https://docs.rs/symcrys/latest/symcrys/lattice/struct.CellRestrictions.html |
  * CellRestrictions} of the crate.
  * @example
  * ```ts
@@ -206,7 +205,7 @@ export interface CellRestrictions {
  * (ITA 2016 Table 1.3.4.1, p. 39); the symbol, `aP` to `cF`, is
  * {@link BravaisLattice.symbol}.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/crystal_classes/enum.BravaisLattice.html |
+ * @see {@link https://docs.rs/symcrys/latest/symcrys/lattice/enum.BravaisLattice.html |
  * BravaisLattice} of the crate.
  * @example
  * ```ts
@@ -295,7 +294,7 @@ export const BravaisLattice: {
  * `'Tp'`, `'Hp'` (ITA 2016 Table 2.1.1.1, p. 143): the symbol of the crystal family and the
  * lattice letter, `mp` to `hp`.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/plane_point_groups/enum.PlaneBravaisLattice.html |
+ * @see {@link https://docs.rs/symcrys/latest/symcrys/lattice/enum.PlaneBravaisLattice.html |
  * PlaneBravaisLattice} of the crate.
  * @example
  * ```ts
@@ -379,10 +378,29 @@ export const PlaneBravaisLattice: {
 });
 
 /**
+ * The axial system of a setting of a trigonal or hexagonal class (ITA 2016 § 3.2.1.2.1, p. 721,
+ * "hexagonal axes" and "rhombohedral axes"), by the name of its variant: hexagonal where c is the
+ * threefold or sixfold axis, as in every setting of a hexagonal class, rhombohedral otherwise
+ * (ITA 2016 Table 3.2.3.2, pp. 752–764).
+ *
+ * @see {@link https://docs.rs/symcrys/latest/symcrys/lattice/enum.AxialSystem.html |
+ * AxialSystem} of the crate.
+ * @example
+ * ```ts
+ * import { CrystalClass } from 'symcrys';
+ * import type { AxialSystem } from 'symcrys';
+ *
+ * const axes: AxialSystem = 'Rhombohedral';
+ * CrystalClass.of('32').settingWith({ axes }).index(); // => 3
+ * ```
+ */
+export type AxialSystem = 'Hexagonal' | 'Rhombohedral';
+
+/**
  * The 7 lattice systems of three dimensions, by the names of their variants (ITA 2016 Table
  * 1.3.4.1, p. 39).
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/crystal_classes/enum.LatticeSystem.html |
+ * @see {@link https://docs.rs/symcrys/latest/symcrys/lattice/enum.LatticeSystem.html |
  * LatticeSystem} of the crate.
  * @example
  * ```ts
@@ -463,7 +481,7 @@ export const LatticeSystem: {
  * lattices of the plane, and ITC Vol. E (2010) Table 1.2.1.1 (p. 6, column "Two-dimensional
  * Bravais system", the former name of the lattice systems) the lattices of the layer groups.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/plane_point_groups/enum.PlaneLatticeSystem.html |
+ * @see {@link https://docs.rs/symcrys/latest/symcrys/lattice/enum.PlaneLatticeSystem.html |
  * PlaneLatticeSystem} of the crate.
  * @example
  * ```ts
@@ -544,7 +562,7 @@ export const PlaneLatticeSystem: {
  * A monoclinic cell choice, 1 (the standard), 2 or 3, by the name of its variant (ITA 2016
  * § 1.5.4.3 and Table 1.5.1.1, p. 77).
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/crystal_classes/enum.CellChoice.html |
+ * @see {@link https://docs.rs/symcrys/latest/symcrys/lattice/enum.CellChoice.html |
  * CellChoice} of the crate.
  * @example
  * ```ts
@@ -630,7 +648,7 @@ export const CellChoice: {
 /**
  * The unique axis of a monoclinic setting, a, b (the standard) or c, by the name of its variant.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/crystal_classes/enum.UniqueAxis.html |
+ * @see {@link https://docs.rs/symcrys/latest/symcrys/lattice/enum.UniqueAxis.html |
  * UniqueAxis} of the crate.
  * @example
  * ```ts
@@ -703,7 +721,7 @@ export const UniqueAxis: {
  * The six settings of an orthorhombic cell, by the names of their variants, written as ITA
  * writes them, `abc`, `ba-c`, `cab`, `-cba`, `bca`, `a-cb` (ITA 2016 Table 1.5.1.1, pp. 77–78).
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/crystal_classes/enum.OrthorhombicSetting.html |
+ * @see {@link https://docs.rs/symcrys/latest/symcrys/lattice/enum.OrthorhombicSetting.html |
  * OrthorhombicSetting} of the crate.
  * @example
  * ```ts
@@ -804,7 +822,7 @@ export const OrthorhombicSetting: {
  * The setting of a rhombohedral lattice on hexagonal axes, obverse (the standard) or reverse
  * (ITA 2016 Table 1.5.1.1, p. 78), by the name of its variant.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/crystal_classes/enum.RhombohedralSetting.html |
+ * @see {@link https://docs.rs/symcrys/latest/symcrys/lattice/enum.RhombohedralSetting.html |
  * RhombohedralSetting} of the crate.
  * @example
  * ```ts
@@ -866,7 +884,7 @@ export const RhombohedralSetting: {
  * A triple hexagonal cell R₁, R₂ or R₃ of a rhombohedral lattice (ITA 2016 Table 1.5.1.1,
  * p. 78), by the name of its variant.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/crystal_classes/enum.TripleHexagonalCell.html |
+ * @see {@link https://docs.rs/symcrys/latest/symcrys/lattice/enum.TripleHexagonalCell.html |
  * TripleHexagonalCell} of the crate.
  * @example
  * ```ts
@@ -899,7 +917,7 @@ export const TripleHexagonalCell: {
  * A cell of a primitive tetragonal lattice: the conventional one, or the C-centred cells C₁, C₂
  * (ITA 2016 Table 1.5.1.1, p. 78), by the name of its variant.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/crystal_classes/enum.PrimitiveTetragonalCell.html |
+ * @see {@link https://docs.rs/symcrys/latest/symcrys/lattice/enum.PrimitiveTetragonalCell.html |
  * PrimitiveTetragonalCell} of the crate.
  * @example
  * ```ts
@@ -933,7 +951,7 @@ export const PrimitiveTetragonalCell: {
  * A cell of a body-centred tetragonal lattice: the conventional one, the F-centred cells F₁, F₂
  * (ITA 2016 Table 1.5.1.1, p. 78), or the primitive one, by the name of its variant.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/crystal_classes/enum.BodyCentredTetragonalCell.html |
+ * @see {@link https://docs.rs/symcrys/latest/symcrys/lattice/enum.BodyCentredTetragonalCell.html |
  * BodyCentredTetragonalCell} of the crate.
  * @example
  * ```ts
@@ -968,7 +986,7 @@ export const BodyCentredTetragonalCell: {
  * the triple hexagonal cells H₁ to H₃, or the rhombohedral cells D₁, D₂ (ITA 2016 Table 1.5.1.1,
  * p. 79), by the name of its variant.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/crystal_classes/enum.HexagonalCell.html |
+ * @see {@link https://docs.rs/symcrys/latest/symcrys/lattice/enum.HexagonalCell.html |
  * HexagonalCell} of the crate.
  * @example
  * ```ts
@@ -1001,7 +1019,7 @@ export const HexagonalCell: {
  * A cell of a centred cubic lattice: the conventional one or the primitive one (ITA 2016 Table
  * 1.5.1.1, p. 77), by the name of its variant.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/crystal_classes/enum.CentredCubicCell.html |
+ * @see {@link https://docs.rs/symcrys/latest/symcrys/lattice/enum.CentredCubicCell.html |
  * CentredCubicCell} of the crate.
  * @example
  * ```ts
@@ -1033,7 +1051,7 @@ export const CentredCubicCell: {
 /**
  * A cell of a monoclinic lattice: its unique axis and cell choice.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/crystal_classes/struct.MonoclinicCell.html |
+ * @see {@link https://docs.rs/symcrys/latest/symcrys/lattice/struct.MonoclinicCell.html |
  * MonoclinicCell} of the crate.
  * @example
  * ```ts
@@ -1071,7 +1089,7 @@ export const MonoclinicCell: {
  * A cell of a centred orthorhombic lattice: the conventional cell in one of the six settings, or
  * the primitive cell (ITA 2016 Table 1.5.1.1, p. 77). Its variants are told apart by `kind`.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/crystal_classes/enum.CentredOrthorhombicCell.html |
+ * @see {@link https://docs.rs/symcrys/latest/symcrys/lattice/enum.CentredOrthorhombicCell.html |
  * CentredOrthorhombicCell} of the crate.
  * @example
  * ```ts
@@ -1116,7 +1134,7 @@ export const CentredOrthorhombicCell: {
  * the obverse or the reverse setting, or a monoclinic cell C₁ to C₃, A₁ to A₃ (ITA 2016 Table
  * 1.5.1.1, pp. 78–80). Its variants are told apart by `kind`.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/crystal_classes/enum.RhombohedralCell.html |
+ * @see {@link https://docs.rs/symcrys/latest/symcrys/lattice/enum.RhombohedralCell.html |
  * RhombohedralCell} of the crate.
  * @example
  * ```ts
@@ -1187,7 +1205,7 @@ export const RhombohedralCell: {
  * the conventional cell of the standard setting, and the change from one cell to another is
  * computed exactly (ITA 2016 Table 1.5.1.1, pp. 77–80).
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/crystal_classes/enum.LatticeCell.html |
+ * @see {@link https://docs.rs/symcrys/latest/symcrys/lattice/enum.LatticeCell.html |
  * LatticeCell} of the crate.
  * @example
  * ```ts

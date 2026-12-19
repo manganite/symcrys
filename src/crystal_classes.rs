@@ -1,10 +1,10 @@
 //! The 32 crystal classes, the point groups of three dimensions without time reversal (ITA 2016
-//! Table 3.2.3.2, pp. 745–769), with the vocabulary of three dimensions: crystal systems, crystal
-//! families, lattice systems, the axes of a trigonal or hexagonal setting and the choices of a
-//! setting beyond its symbol, the kinds of crystal forms with their eigensymmetries, the 14 Bravais lattices with their cells and the changes between them, and the
-//! parameters of a cell. Their results (operations, Wyckoff positions, site symmetries, orbits,
-//! crystal forms, descriptions of operations, Cartesian operations, tensor forms) are the generic
-//! types of the crate root.
+//! Table 3.2.3.2, pp. 745–769), with what classifies them: crystal systems and crystal families,
+//! the choices of a setting beyond its symbol, and the kinds of crystal forms with their
+//! eigensymmetries. The lattices on which they act (lattice systems, Bravais lattices, cells and
+//! their parameters, axial systems) are in [`lattice`](crate::lattice). Their results (operations,
+//! Wyckoff positions, site symmetries, orbits, crystal forms, descriptions of operations, Cartesian
+//! operations, tensor forms) are the generic types of the crate root.
 //!
 //! ```
 //! use symcrys::Uvw;
@@ -19,11 +19,5 @@
 
 pub use crate::catalogue::{
     AxesChoice, CrystalClass, CrystalFamily, CrystalFormType, CrystalSystem, Eigensymmetry,
-    HhlCondition, LatticeAxes, LatticeSystem,
-};
-pub use crate::lattice::{
-    BodyCentredTetragonalCell, BravaisLattice, CellAngles, CellChoice, CellParameters,
-    CentredCubicCell, CentredOrthorhombicCell, HexagonalCell, LatticeCell, MonoclinicCell,
-    OrthorhombicSetting, PrimitiveTetragonalCell, RhombohedralCell, RhombohedralSetting,
-    TripleHexagonalCell, UniqueAxis,
+    HhlCondition,
 };

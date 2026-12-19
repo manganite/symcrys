@@ -8,12 +8,13 @@ use std::hint::black_box;
 use std::process::Command;
 use std::time::{Duration, Instant};
 
-use symcrys::crystal_classes::{CrystalClass, LatticeCell, RhombohedralCell};
+use symcrys::crystal_classes::CrystalClass;
+use symcrys::lattice::{LatticeBasis, LatticeCell, RhombohedralCell};
 use symcrys::magnetic_point_groups::{BlackWhitePointGroup, MagneticPointGroup};
 use symcrys::plane_groups::PlaneGroup;
 use symcrys::{
-    AffineGroup, AffineOp, CatalogueKey, CoordinateChange, Hkl, Lattice, Matrix, NonMagnetic,
-    Rational, Setting, Tolerance, Uvw, Vector, WyckoffDistanceOptions,
+    AffineGroup, AffineOp, CatalogueKey, CoordinateChange, Hkl, Matrix, NonMagnetic, Rational,
+    Setting, Tolerance, Uvw, Vector, WyckoffDistanceOptions,
 };
 
 const BUDGET: Duration = Duration::from_millis(300);
@@ -316,9 +317,9 @@ fn cases() -> Vec<Case> {
         },
         Case {
             group: "Analysis",
-            label: "Lattice::operations_in_bravais_group(m-3m, tetragonal cell)",
+            label: "LatticeBasis::operations_in_bravais_group(m-3m, tetragonal cell)",
             setup: || {
-                let lattice = symcrys::Lattice::new(symcrys::Matrix::new([
+                let lattice = symcrys::lattice::LatticeBasis::new(symcrys::Matrix::new([
                     [2.0, 0.0, 0.0],
                     [0.0, 2.0, 0.0],
                     [0.0, 0.0, 3.0],
@@ -633,7 +634,7 @@ fn cases() -> Vec<Case> {
             label: "p6mm Wyckoff distances in a basis, subnormal point",
             setup: || {
                 let s = PlaneGroup::P6mm.default_setting();
-                let basis = Lattice::new(Matrix::new([[1.0, -0.5], [0.0, 3f64.sqrt() / 2.0]]))
+                let basis = LatticeBasis::new(Matrix::new([[1.0, -0.5], [0.0, 3f64.sqrt() / 2.0]]))
                     .expect("a basis");
                 let options = WyckoffDistanceOptions::default().basis(basis);
                 call(move || {

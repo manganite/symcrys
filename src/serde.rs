@@ -9,6 +9,10 @@ use serde::de::{self, Deserializer, SeqAccess, Visitor};
 use serde::ser::{self, SerializeSeq, SerializeStruct, Serializer};
 use serde::{Deserialize, Serialize};
 
+use crate::basis::{
+    BravaisLattice, CellAngle, CellChoice, CellParameter, CoordinateChange, Coordinates, Hkl,
+    LatticeBasis, OrthorhombicSetting, PlaneBravaisLattice, RhombohedralSetting, UniqueAxis, Uvw,
+};
 use crate::cartesian::{CartesianGroup, CartesianOp, OrthogonalMatrix};
 use crate::catalogue::HhlCondition;
 use crate::catalogue::{
@@ -17,10 +21,6 @@ use crate::catalogue::{
     PlaneGroup, PlanePointGroup, Setting, sealed, select,
 };
 use crate::group::AffineGroup;
-use crate::lattice::{
-    BravaisLattice, CellAngle, CellChoice, CellParameter, CoordinateChange, Coordinates, Hkl,
-    Lattice, OrthorhombicSetting, PlaneBravaisLattice, RhombohedralSetting, UniqueAxis, Uvw,
-};
 use crate::math::{Matrix, Rational, Vector};
 use crate::op::{
     AffineOp, SymOp, TimeReversal, TranslationPart, is_affine, is_magnetic, no_translation,
@@ -295,13 +295,13 @@ impl<'de, K: ToleranceKind> Deserialize<'de> for Tolerance<K> {
 
 // --- lattices, changes of coordinates and operations ---------------------------------------------
 
-impl<const N: usize> Serialize for Lattice<N> {
+impl<const N: usize> Serialize for LatticeBasis<N> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         self.basis().serialize(serializer)
     }
 }
 
-impl<'de, const N: usize> Deserialize<'de> for Lattice<N> {
+impl<'de, const N: usize> Deserialize<'de> for LatticeBasis<N> {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let basis = Matrix::<f64, N>::deserialize(deserializer)?;
         Self::new(basis).map_err(de::Error::custom)

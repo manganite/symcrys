@@ -10,6 +10,7 @@ use crate::analysis::orbits::caller::fixing;
 use crate::analysis::{
     AffineOperationDescription, AffineOperationKind, OperationDescription, Sense,
 };
+use crate::basis::Coordinates;
 use crate::catalogue::sealed::Operations;
 use crate::catalogue::{
     AffineGroupKey, CatalogueKey, CrystalClass, FriezeGroup, LineGroup, LinePointGroup, PlaneGroup,
@@ -17,7 +18,6 @@ use crate::catalogue::{
 };
 use crate::error::Error;
 use crate::group::translations::TranslationLattice;
-use crate::lattice::Coordinates;
 use crate::math::exact::{self, BigFraction};
 use crate::math::normal_form::nullspace;
 use crate::math::{Matrix, Rational, Vector};

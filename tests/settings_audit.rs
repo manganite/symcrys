@@ -4,8 +4,9 @@
 //! unique axis selects it; a query without a symbol and choices selects the default; and the
 //! readers of a setting answer the criterion of every query that selects it.
 
-use symcrys::crystal_classes::{CrystalClass, CrystalSystem, LatticeAxes, UniqueAxis};
+use symcrys::crystal_classes::{CrystalClass, CrystalSystem};
 use symcrys::frieze_groups::FriezeGroup;
+use symcrys::lattice::{AxialSystem, UniqueAxis};
 use symcrys::line_groups::LineGroup;
 use symcrys::line_point_groups::LinePointGroup;
 use symcrys::magnetic_point_groups::MagneticPointGroup;
@@ -76,14 +77,14 @@ fn the_settings_with_rhombohedral_axes_whose_full_symbol_names_the_default_are_q
         ]
     );
     let rhombohedral = CrystalClass::Bar3M.settings()[2];
-    assert_eq!(rhombohedral.axes(), Some(LatticeAxes::Rhombohedral));
+    assert_eq!(rhombohedral.axes(), Some(AxialSystem::Rhombohedral));
     assert_eq!(rhombohedral.to_string(), "-3 2/m");
     // Of the magnetic point groups, only settings with rhombohedral axes are qualified as well.
     for &group in MagneticPointGroup::ALL {
         for &s in group.settings() {
             let text = s.to_string();
             if text != s.full_symbol() {
-                assert_eq!(s.axes(), Some(LatticeAxes::Rhombohedral), "{text}");
+                assert_eq!(s.axes(), Some(AxialSystem::Rhombohedral), "{text}");
                 assert!(text.ends_with(", rhombohedral axes"), "{text}");
             }
         }
@@ -213,7 +214,7 @@ fn a_query_without_a_symbol_and_choices_selects_the_default() {
 }
 
 /// The criteria of the point groups of three dimensions, each as a query of no symbol.
-const AXES: [LatticeAxes; 2] = [LatticeAxes::Hexagonal, LatticeAxes::Rhombohedral];
+const AXES: [AxialSystem; 2] = [AxialSystem::Hexagonal, AxialSystem::Rhombohedral];
 const UNIQUE_AXES: [UniqueAxis; 3] = [UniqueAxis::A, UniqueAxis::B, UniqueAxis::C];
 
 #[test]
@@ -253,7 +254,7 @@ fn a_reader_answers_the_criterion_of_every_query_that_selects_the_setting() {
                 // Every setting of a hexagonal group has hexagonal axes.
                 if system == CrystalSystem::Hexagonal {
                     for &s in key.settings() {
-                        assert_eq!(s.axes(), Some(LatticeAxes::Hexagonal), "{s}");
+                        assert_eq!(s.axes(), Some(AxialSystem::Hexagonal), "{s}");
                     }
                 }
             }
@@ -269,7 +270,7 @@ fn a_criterion_that_does_not_apply_to_the_group_is_refused() {
         matches!(result, Err(Error::InvalidInput { .. }))
     };
     assert!(refused(
-        CrystalClass::_4Mm.setting_with(SettingQuery::new().axes(LatticeAxes::Hexagonal))
+        CrystalClass::_4Mm.setting_with(SettingQuery::new().axes(AxialSystem::Hexagonal))
     ));
     assert!(refused(
         CrystalClass::_3.setting_with(SettingQuery::new().unique_axis(UniqueAxis::B))
@@ -277,7 +278,7 @@ fn a_criterion_that_does_not_apply_to_the_group_is_refused() {
     // Hexagonal axes and a unique axis: no group is both trigonal or hexagonal and monoclinic.
     for &class in CrystalClass::ALL {
         let query = SettingQuery::new()
-            .axes(LatticeAxes::Hexagonal)
+            .axes(AxialSystem::Hexagonal)
             .unique_axis(UniqueAxis::B);
         assert!(refused(class.setting_with(query)), "{class}");
     }
@@ -286,7 +287,7 @@ fn a_criterion_that_does_not_apply_to_the_group_is_refused() {
         CrystalClass::_6OverMmm.setting_with(
             SettingQuery::new()
                 .symbol("6/mmm")
-                .axes(LatticeAxes::Rhombohedral)
+                .axes(AxialSystem::Rhombohedral)
         )
     ));
 }

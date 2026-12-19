@@ -165,15 +165,16 @@ impl<K: PointGroupKey> Setting<K> {
     /// p. 78), its columns `a_R` = (2a + b + c)/3, `b_R` = (−a + b + c)/3 and
     /// `c_R` = (−a − 2b + c)/3. For the monoclinic and triclinic classes it is the basis in which
     /// their operations are taken; the basis of a crystal's own cell is
-    /// [`CellParameters::lattice`](crate::lattice::CellParameters::lattice). Computed exactly in
+    /// [`CellParameters::lattice`](crate::basis::CellParameters::lattice). Computed exactly in
     /// ℚ(√3); each entry is the correctly rounded value of the exact one.
     ///
     /// ```
     /// use symcrys::SettingQuery;
-    /// use symcrys::crystal_classes::{CrystalClass, LatticeAxes};
+    /// use symcrys::crystal_classes::CrystalClass;
+    /// use symcrys::lattice::AxialSystem;
     ///
     /// let b = CrystalClass::_3
-    ///     .setting_with(SettingQuery::new().axes(LatticeAxes::Hexagonal))?
+    ///     .setting_with(SettingQuery::new().axes(AxialSystem::Hexagonal))?
     ///     .lattice_basis();
     /// assert_eq!(b.rows()[0], [1.0, -0.5, 0.0]);
     /// assert_eq!(b.rows()[1][1], 3.0_f64.sqrt() / 2.0);

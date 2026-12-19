@@ -2,7 +2,7 @@
 //! lattice, a primitive cell spans the lattice, and the changes between cells compose, invert and
 //! give the identity from a cell to itself.
 
-use symcrys::crystal_classes::{
+use symcrys::lattice::{
     BodyCentredTetragonalCell, BravaisLattice, CellChoice, CentredCubicCell,
     CentredOrthorhombicCell, HexagonalCell, LatticeCell, MonoclinicCell, OrthorhombicSetting,
     PrimitiveTetragonalCell, RhombohedralCell, RhombohedralSetting, TripleHexagonalCell,

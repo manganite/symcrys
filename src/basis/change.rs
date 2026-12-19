@@ -1,7 +1,7 @@
 //! Changes of the coordinate system: an exact change of basis P and an exact shift of origin p.
 
+use crate::basis::{DirectVector, ReciprocalVector};
 use crate::error::{Error, Result};
-use crate::lattice::{DirectVector, ReciprocalVector};
 use crate::math::exact;
 use crate::math::fraction::{simplest_within, written_fraction};
 use crate::math::matrix::assert_small;
@@ -338,7 +338,7 @@ impl<const N: usize> Default for CoordinateChange<N> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::lattice::{Hkl, Uvw};
+    use crate::basis::{Hkl, Uvw};
 
     fn r(n: i64, d: i64) -> Rational {
         Rational::new(n, d).unwrap()

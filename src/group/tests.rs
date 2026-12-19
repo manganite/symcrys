@@ -2,7 +2,7 @@
 //! validated with the defect that refutes them, and the group functions obey the group laws.
 
 use super::*;
-use crate::lattice::Uvw;
+use crate::basis::Uvw;
 use crate::math::{Matrix, Rational, Vector};
 use crate::op::{Magnetic, NonMagnetic};
 use crate::tolerances::CALLER_GROUP_ORDER;

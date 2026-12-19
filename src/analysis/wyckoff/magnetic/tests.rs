@@ -8,13 +8,13 @@
 use super::super::symbol::{Symbol, magnetic_oriented_symbol};
 use super::magnetic_positions;
 use crate::analysis::wyckoff::point::{Family, positions_of};
+use crate::basis::Coordinates;
 use crate::cartesian::{CartesianFamily, CartesianOp, cartesian_operations_in};
 use crate::catalogue::line::LinePointGroup;
 use crate::catalogue::{CatalogueKey, MagneticPointGroup, PlanePointGroup, Setting};
 use crate::group::magnetic::{Member, generators};
 use crate::group::translations::TranslationLattice;
 use crate::group::{Group, PointLaw};
-use crate::lattice::Coordinates;
 use crate::math::{Matrix, Rational, Vector};
 use crate::op::{Magnetic, NonMagnetic, PointOp};
 

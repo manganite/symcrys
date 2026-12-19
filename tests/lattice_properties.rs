@@ -7,8 +7,8 @@
 mod common;
 
 use proptest::prelude::*;
-use symcrys::crystal_classes::CellParameters;
-use symcrys::{Error, Hkl, Lattice, Matrix, Uvw, Vector};
+use symcrys::lattice::{CellParameters, LatticeBasis};
+use symcrys::{Error, Hkl, Matrix, Uvw, Vector};
 
 /// Angles come from the platform's `atan2` (GUIDE.md §4): two computations of one angle agree
 /// within this many degrees.
@@ -33,7 +33,7 @@ fn flatness(p: &CellParameters) -> f64 {
 /// cross products over the volume; and angles as `atan2` of the cross and the dot product of
 /// Cartesian vectors.
 mod plain {
-    use symcrys::crystal_classes::CellParameters;
+    use symcrys::lattice::CellParameters;
 
     pub fn basis(p: &CellParameters) -> [[f64; 3]; 3] {
         let [ca, cb, cg] = [p.alpha, p.beta, p.gamma].map(|x| x.to_radians().cos());
@@ -242,7 +242,7 @@ proptest! {
     ) {
         let lattice = p.lattice().unwrap();
         let s = pow2(k / 2) * pow2(k - k / 2);
-        let Ok(scaled) = Lattice::new(lattice.basis().map(|x| x * s)) else {
+        let Ok(scaled) = LatticeBasis::new(lattice.basis().map(|x| x * s)) else {
             return Ok(());
         };
         let (q, qs) = (lattice.parameters(), scaled.parameters());
@@ -286,7 +286,7 @@ fn a_nearly_flat_cell_agrees_with_the_textbook_computation_within_its_condition(
 
 #[test]
 fn cells_of_extreme_edges_are_regular_and_refuse_only_what_does_not_fit() {
-    let l = Lattice::new([[1e200, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1e-200]]).unwrap();
+    let l = LatticeBasis::new([[1e200, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1e-200]]).unwrap();
     assert!(matches!(l.metric(), Err(Error::OutOfRange { .. })));
     let p = l.parameters();
     assert_eq!((p.a, p.b, p.c), (1e200, 1.0, 1e-200));
@@ -332,7 +332,7 @@ fn cells_of_extreme_edges_are_regular_and_refuse_only_what_does_not_fit() {
         Err(Error::InvalidInput { .. })
     ));
     assert!(matches!(
-        Lattice::new([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 0.0]]),
+        LatticeBasis::new([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 0.0]]),
         Err(Error::Singular { .. })
     ));
 }

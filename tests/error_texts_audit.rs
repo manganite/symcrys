@@ -9,23 +9,22 @@ mod items_of_rust;
 use std::fmt::Debug;
 use std::str::FromStr;
 
-use symcrys::crystal_classes::{
-    BravaisLattice, CellChoice, CellParameters, CrystalClass, CrystalFormType, Eigensymmetry,
-    HhlCondition, LatticeAxes, LatticeCell, OrthorhombicSetting, RhombohedralSetting, UniqueAxis,
-};
+use symcrys::crystal_classes::{CrystalClass, CrystalFormType, Eigensymmetry, HhlCondition};
 use symcrys::frieze_groups::FriezeGroup;
+use symcrys::lattice::{
+    AxialSystem, BravaisLattice, CellAngle, CellChoice, CellParameter, CellParameters, LatticeCell,
+    OrthorhombicSetting, PlaneBravaisLattice, PlaneCellParameters, RhombohedralSetting, UniqueAxis,
+};
 use symcrys::line_groups::LineGroup;
 use symcrys::line_point_groups::{LineCrystalFormType, LinePointGroup};
 use symcrys::magnetic_point_groups::{BlackWhitePointGroup, MagneticPointGroup};
 use symcrys::plane_groups::PlaneGroup;
-use symcrys::plane_point_groups::{
-    PlaneBravaisLattice, PlaneCellParameters, PlaneCrystalFormType, PlanePointGroup,
-};
+use symcrys::plane_point_groups::{PlaneCrystalFormType, PlanePointGroup};
 use symcrys::{
-    AffineOp, CellAngle, CellParameter, CoordinateChange, Coordinates, Hkil, Hkl, IndexForm,
-    IntrinsicSymmetry, Magnetic, MagneticTensorProperty, Matrix, NonMagnetic, OperationDescription,
-    PointOp, Rational, Setting, SettingQuery, SymbolicIndices, Tensor, TensorKind, TensorProperty,
-    TensorRank, TensorSpec, TimeParity, Uvtw, Uvw, Vector, Voigt, VoigtFactor,
+    AffineOp, CoordinateChange, Coordinates, Hkil, Hkl, IndexForm, IntrinsicSymmetry, Magnetic,
+    MagneticTensorProperty, Matrix, NonMagnetic, OperationDescription, PointOp, Rational, Setting,
+    SettingQuery, SymbolicIndices, Tensor, TensorKind, TensorProperty, TensorRank, TensorSpec,
+    TimeParity, Uvtw, Uvw, Vector, Voigt, VoigtFactor,
 };
 
 /// The text of the error of `result`.
@@ -309,12 +308,12 @@ fn the_texts_of_settings_say_what_is_wrong_and_how_to_pass_it() {
         (
             text(
                 CrystalClass::_32
-                    .setting_with(SettingQuery::new().axes(LatticeAxes::Hexagonal).symbol("2")),
+                    .setting_with(SettingQuery::new().axes(AxialSystem::Hexagonal).symbol("2")),
             ),
             "\"2\" is not the symbol of a setting of 32",
         ),
         (
-            text(CrystalClass::_2.setting_with(SettingQuery::new().axes(LatticeAxes::Hexagonal))),
+            text(CrystalClass::_2.setting_with(SettingQuery::new().axes(AxialSystem::Hexagonal))),
             "CrystalClass::setting_with: the choice of axes exists for the trigonal and hexagonal \
              groups only: leave it out for this group",
         ),
@@ -325,7 +324,7 @@ fn the_texts_of_settings_say_what_is_wrong_and_how_to_pass_it() {
         ),
         (
             text(
-                CrystalClass::_6.setting_with(SettingQuery::new().axes(LatticeAxes::Rhombohedral)),
+                CrystalClass::_6.setting_with(SettingQuery::new().axes(AxialSystem::Rhombohedral)),
             ),
             "CrystalClass::setting_with: no setting of the group meets the choice: pass the axes \
              or the unique axis of one of its settings, which the list of its settings gives",
@@ -335,7 +334,7 @@ fn the_texts_of_settings_say_what_is_wrong_and_how_to_pass_it() {
                 CrystalClass::_32.setting_with(
                     SettingQuery::new()
                         .symbol("321")
-                        .axes(LatticeAxes::Rhombohedral),
+                        .axes(AxialSystem::Rhombohedral),
                 ),
             ),
             "\"321\" is not the symbol of a setting of 32 with rhombohedral axes",
@@ -762,8 +761,8 @@ fn an_error_names_the_method_the_caller_called_not_one_it_calls_inside() {
         gamma: 90.0,
     };
     assert_eq!(
-        operation(symcrys::Lattice::try_from(flat)),
-        "Lattice::try_from"
+        operation(symcrys::lattice::LatticeBasis::try_from(flat)),
+        "LatticeBasis::try_from"
     );
     // The change of basis is built with `CoordinateChange::new`, which inverts P.
     let singular = Matrix::new([[r(1), r(1)], [r(1), r(1)]]);

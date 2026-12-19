@@ -27,8 +27,15 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     magnetic included, with the change of basis from its default setting: the magnetic point
     group of a face (hkl), whose tensor forms are those of the surface. The largest orders of the
     families of point groups, which bound it, are public in `tolerances`.
-  - Lattices, cells and their parameters, Miller indices and four-index notation, cell
-    transformations and changes of coordinates, exact in rationals wherever the input is.
+  - The lattices, the second building block of the groups with translations beside the point
+    groups, in the module `symcrys::lattice` for every dimension: the basis of a lattice
+    (`LatticeBasis<N>`) with its metric, reciprocal basis, directions, face normals, angles and
+    Bravais group; the parameters of a cell and the restrictions a setting puts on them; the
+    Bravais lattices with the cells of those of space and the changes between them; the lattice
+    systems with their holohedries; and the axial systems of the trigonal and hexagonal settings
+    (`AxialSystem`).
+  - Miller indices and four-index notation, cell transformations and changes of coordinates,
+    exact in rationals wherever the input is.
   - Symbolic Miller indices of faces and edges (`SymbolicIndices<N>`), as ITA writes them, with
     i = −(h + k) of hexagonal axes: linear forms (`IndexForm<N>`) in the letters of their
     dimension, h, k, l in space, h, k in the plane and h on the line, each its coefficients and a
@@ -59,7 +66,9 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
   the lattice systems of a crystal system and of a plane point group
   (`PlaneCrystalSystem::lattice_systems`, `PlanePointGroup::lattice_systems`). One computation
   gives the holohedries of every dimension, those of the crystal forms included, with the same
-  results.
+  results. The crystal families of the plane, `PlaneCrystalFamily`, the counterpart of
+  `CrystalFamily`: the four families of ITA 2016 Table 2.1.1.1, one per crystal system
+  (`PlaneCrystalSystem::family`).
 
 - The npm package `symcrys`, the crate in WebAssembly with an API in TypeScript, for browsers,
   bundlers and Node: it computes nothing of its own, and every result is the crate's.
@@ -81,10 +90,10 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     included, each declared `?: T | undefined`, so that a caller under
     `exactOptionalPropertyTypes` may write one `undefined`; an option of another name, and a
     `Map`, an instance of a class or options inherited through a prototype, is a `TypeError`.
-  - Lattices and cells: `Lattice` with its metric, reciprocal basis, directions, face normals and
-    angles; the parameters of a cell of space and of the plane; the Bravais lattices, lattice
+  - Lattices and cells: `LatticeBasis` with its metric, reciprocal basis, directions, face normals
+    and angles; the parameters of a cell of space and of the plane; the Bravais lattices, lattice
     systems and the cells of the Bravais lattices with the changes between them, and their
-    vocabulary as unions of names.
+    vocabulary, the axial systems included (`AxialSystem`), as unions of names.
   - Indices: `Hkl`, `Uvw`, `Hkil`, `Uvtw`, symbolic Miller indices and their forms
     (`IndexForm`, of the dimension of its coefficients, read in the dimension given), and the
     coordinates of ITA (`Coordinates`).
@@ -107,12 +116,13 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     descriptions of the operations of a setting as the data of their Seitz symbols
     (`OperationDescription`) and the symmetry directions of a setting (`SymmetryPosition`,
     `DirectionElements`); the operations of a list in the Bravais group of a lattice
-    (`Lattice.operationsInBravaisGroup`).
+    (`LatticeBasis.operationsInBravaisGroup`).
   - The site symmetry and the orbit of a lattice direction or a face under a point group
     (`SiteSymmetry`, `OrbitEntry`), the point group of the site identified (`Identified`), and the
-    crystal forms of a point group (`CrystalForm`), with the vocabulary of crystal systems,
-    families, axes, kinds of crystal form, eigensymmetries and tensor properties as unions of
-    names, and the lattice systems of space and of the plane with their holohedries.
+    crystal forms of a point group (`CrystalForm`), with the vocabulary of crystal systems and
+    crystal families of space and of the plane, kinds of crystal form, eigensymmetries and tensor
+    properties as unions of names, and the lattice systems of space and of the plane with their
+    holohedries.
   - The groups with translations: the keys `PlaneGroup`, `FriezeGroup` and `LineGroup` with their
     symbols as unions, numbers, crystal systems, Bravais lattices, centrings and Patterson
     symmetries, and their settings, whose operations and generators are affine and whose point

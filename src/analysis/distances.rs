@@ -14,10 +14,10 @@ use super::nearest::{Measure, Near};
 use super::orbits::placement::{below, cmp_near, exact_point, onto, to_f64};
 use super::orbits::points::PointsOf;
 use super::orbits::points::sealed::Of;
+use crate::basis::LatticeBasis;
 use crate::catalogue::sealed::Operations;
 use crate::catalogue::{CatalogueKey, Setting};
 use crate::error::{Error, Result};
-use crate::lattice::Lattice;
 use crate::math::exact::{self, BigFraction};
 use crate::math::wide::BigInt;
 use crate::math::{Rational, Vector};
@@ -55,7 +55,7 @@ pub struct WyckoffDistanceOptions<const N: usize> {
     // Each field has its default: the derive does not take one for the container with a const
     // generic parameter.
     #[cfg_attr(feature = "serde", serde(default))]
-    basis: Option<Lattice<N>>,
+    basis: Option<LatticeBasis<N>>,
     #[cfg_attr(feature = "serde", serde(default))]
     tolerance: Tolerance<Metric>,
 }
@@ -63,13 +63,13 @@ pub struct WyckoffDistanceOptions<const N: usize> {
 impl<const N: usize> WyckoffDistanceOptions<N> {
     /// Euclidean distances in the metric of `basis`, the Cartesian vectors of the cell; without a
     /// basis the distances are measured per lattice coordinate.
-    pub fn basis(mut self, basis: Lattice<N>) -> Self {
+    pub fn basis(mut self, basis: LatticeBasis<N>) -> Self {
         self.basis = Some(basis);
         self
     }
 
     /// How closely the operations of the group must keep the metric of the basis, as
-    /// [`Lattice::operations_in_bravais_group`] measures it; default
+    /// [`LatticeBasis::operations_in_bravais_group`] measures it; default
     /// [`EPSILON`](crate::EPSILON). Without a basis it is not used.
     pub fn tolerance(mut self, tolerance: Tolerance<Metric>) -> Self {
         self.tolerance = tolerance;
@@ -350,21 +350,22 @@ impl<K: CatalogueKey + Operations> Setting<K> {
     /// translates of the fixed sets of a position are sought in a basis of the lattice reduced
     /// exactly (Lenstra, Lenstra and Lovász), and the squared distance is exact; its square root
     /// is rounded once. The basis may have edges of any length and any obliquity that
-    /// [`Lattice::new`] takes; it must keep the metric under every operation of the group within
-    /// the tolerance, as [`Lattice::operations_in_bravais_group`] decides it,
+    /// [`LatticeBasis::new`] takes; it must keep the metric under every operation of the group within
+    /// the tolerance, as [`LatticeBasis::operations_in_bravais_group`] decides it,
     /// which for a group with a point group other than 1 and -1 takes only a basis of its
     /// conventional cell (for a frieze group with a reflection or glide reflection one with
     /// a ⟂ b, ITC Vol. E Table 1.2.1.3, p. 6).
     ///
     /// ```
-    /// use symcrys::{Lattice, Matrix, Vector};
+    /// use symcrys::{Matrix, Vector};
+    /// use symcrys::lattice::LatticeBasis;
     /// use symcrys::frieze_groups::FriezeGroup;
     /// use symcrys::WyckoffDistanceOptions;
     ///
     /// // p2mm with a = 2 and b = 3: the point 0.2,0.5 lies 0.4 from the mirror line 0,y (d) and
     /// // 1.5 from the mirror line x,0 (c).
     /// let p2mm = FriezeGroup::P2mm.default_setting();
-    /// let basis = Lattice::new(Matrix::new([[2.0, 0.0], [0.0, 3.0]]))?;
+    /// let basis = LatticeBasis::new(Matrix::new([[2.0, 0.0], [0.0, 3.0]]))?;
     /// let options = WyckoffDistanceOptions::default().basis(basis);
     /// let distances = p2mm.wyckoff_distances_with(Vector::new([0.2, 0.5]), options)?;
     /// let by = |letter| distances.iter().find(|d| d.position.letter() == letter).unwrap();

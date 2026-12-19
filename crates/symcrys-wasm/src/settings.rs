@@ -3,7 +3,8 @@
 //! 1-based index, which pass the boundary with each question and by which the native module asks
 //! the crate for the setting (`setting(index)` of the key); every answer is the crate's.
 
-use symcrys::{CellParameter, CellRestrictions, FamilyGroupMap, Matrix, Setting};
+use symcrys::lattice::{CellParameter, CellRestrictions};
+use symcrys::{FamilyGroupMap, Matrix, Setting};
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
 

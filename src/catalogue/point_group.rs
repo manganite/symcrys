@@ -9,9 +9,9 @@ use std::fmt::Debug;
 use super::{CatalogueKey, Setting, sealed};
 use crate::analysis::classification::classify;
 use crate::analysis::descriptions::Sense;
+use crate::basis::{CellRestrictions, CoordinateChange, restrictions_of};
 use crate::group::magnetic::{self, Member};
 use crate::group::{Group, PointLaw};
-use crate::lattice::{CellRestrictions, CoordinateChange, restrictions_of};
 use crate::math::{Matrix, Rational};
 use crate::op::{Magnetic, NonMagnetic, PointOp, TimeReversal};
 
@@ -39,15 +39,15 @@ impl<K: PointGroupKey> Setting<K> {
     /// the holohedry of the setting.
     ///
     /// ```
-    /// use symcrys::crystal_classes::{CrystalClass, LatticeAxes};
+    /// use symcrys::crystal_classes::CrystalClass;
+    /// use symcrys::lattice::{AxialSystem, CellAngle, CellParameter};
     /// use symcrys::plane_point_groups::PlanePointGroup;
-    /// use symcrys::{CellAngle, CellParameter};
     /// use CellParameter::{A, Alpha, B, C, Gamma};
     ///
     /// let rhombohedral = CrystalClass::Bar3M
     ///     .settings()
     ///     .iter()
-    ///     .find(|s| s.axes() == Some(LatticeAxes::Rhombohedral))
+    ///     .find(|s| s.axes() == Some(AxialSystem::Rhombohedral))
     ///     .unwrap()
     ///     .cell_restrictions();
     /// assert_eq!(rhombohedral.parameters, [A, Alpha]);
@@ -375,8 +375,8 @@ where
 pub(crate) trait Holohedries: PointGroupKey {
     /// The type that names the lattice systems of the family, four in the plane and seven in
     /// space (ITA 2016 § 1.3.4.4.2, p. 39): in three dimensions
-    /// [`LatticeSystem`](crate::crystal_classes::LatticeSystem); in the plane
-    /// [`PlaneLatticeSystem`](crate::plane_point_groups::PlaneLatticeSystem); on the line `()`,
+    /// [`LatticeSystem`](crate::lattice::LatticeSystem); in the plane
+    /// [`PlaneLatticeSystem`](crate::lattice::PlaneLatticeSystem); on the line `()`,
     /// as one dimension has one crystal family, one crystal system and one Bravais lattice, which
     /// need no name (ITA 2016 § 2.1.3.16, p. 172), and so one lattice system.
     type System: Copy + PartialEq + Debug + 'static;

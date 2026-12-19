@@ -4,11 +4,11 @@ use super::{
 };
 use crate::analysis::elements::fixed::tests::space_groups;
 use crate::analysis::elements::fixed::{FixedSet, directions, flat};
+use crate::basis::Coordinates;
 use crate::catalogue::affine_group::sealed::Affine;
 use crate::catalogue::{CatalogueKey, CrystalSystem, LineGroup, PlaneGroup};
 use crate::group::translations::TranslationLattice;
 use crate::group::{AffineLaw, Group};
-use crate::lattice::Coordinates;
 use crate::math::exact::{self, BigFraction};
 use crate::math::{Rational, Vector};
 

@@ -1,9 +1,9 @@
 // The vocabulary of the point groups (`crates/MAPPING.md`, the modules `crystal_classes`,
-// `plane_point_groups` and `line_point_groups`): the crystal systems and families, the kinds of
-// crystal form with their eigensymmetries, the condition on (hhl), the tensor properties and the
-// holohedries of the lattice systems of space and of the plane, with the values that the crate's
-// tests anchor in print (ITA 2016 Tables 1.3.4.1, 2.1.1.1, 3.1.1.1, 3.2.1.3 and 3.2.3.1), and the
-// refusals of the boundary and of the crate.
+// `plane_point_groups` and `line_point_groups`): the crystal systems and families of space and of
+// the plane, the kinds of crystal form with their eigensymmetries, the condition on (hhl), the
+// tensor properties and the holohedries of the lattice systems of space and of the plane, with the
+// values that the crate's tests anchor in print (ITA 2016 Tables 1.3.4.1, 2.1.1.1, 3.1.1.1, 3.2.1.3
+// and 3.2.3.1), and the refusals of the boundary and of the crate.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -17,6 +17,7 @@ import {
   LatticeSystem,
   LineCrystalFormType,
   LinePointGroup,
+  PlaneCrystalFamily,
   PlaneCrystalFormType,
   PlaneCrystalSystem,
   PlaneLatticeSystem,
@@ -59,6 +60,20 @@ test('the crystal systems and families are those of ITA', () => {
   throwsError(() => CrystalFamily.compare('Trigonal', 'Cubic'), TypeError);
   throwsError(() => PlaneCrystalSystem.compare('Cubic', 'Square'), TypeError);
   assert.ok(Object.isFrozen(CrystalSystem) && Object.isFrozen(CrystalFamily) && Object.isFrozen(PlaneCrystalSystem));
+});
+
+test('the crystal families of the plane are those of ITA', () => {
+  // ITA 2016 Table 2.1.1.1 (p. 143), block "Two dimensions": in the plane each crystal system forms
+  // the family of its name (§ 1.3.4.4.4, p. 40).
+  assert.deepEqual(
+    ['Oblique', 'Rectangular', 'Square', 'Hexagonal'].map(PlaneCrystalSystem.family),
+    ['Oblique', 'Rectangular', 'Square', 'Hexagonal'],
+  );
+  assert.equal(PlaneCrystalFamily.compare('Oblique', 'Hexagonal'), -1);
+  assert.equal(PlaneCrystalFamily.compare('Square', 'Rectangular'), 1);
+  throwsError(() => PlaneCrystalSystem.family('Trigonal'), TypeError);
+  throwsError(() => PlaneCrystalFamily.compare('Monoclinic', 'Square'), TypeError);
+  assert.ok(Object.isFrozen(PlaneCrystalFamily));
 });
 
 test('the holohedries of the lattice systems are those of ITA', () => {

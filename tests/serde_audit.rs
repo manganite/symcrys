@@ -8,21 +8,21 @@ use std::fmt::Debug;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
-use symcrys::crystal_classes::{BravaisLattice, CellParameters, CrystalClass, CrystalFormType};
+use symcrys::crystal_classes::{CrystalClass, CrystalFormType};
 use symcrys::frieze_groups::FriezeGroup;
+use symcrys::lattice::{
+    BravaisLattice, CellParameters, LatticeBasis, PlaneBravaisLattice, PlaneCellParameters,
+};
 use symcrys::line_groups::LineGroup;
 use symcrys::line_point_groups::{LineCrystalFormType, LinePointGroup};
 use symcrys::magnetic_point_groups::{BlackWhitePointGroup, MagneticPointGroup};
 use symcrys::plane_groups::PlaneGroup;
-use symcrys::plane_point_groups::{
-    PlaneBravaisLattice, PlaneCellParameters, PlaneCrystalFormType, PlaneCrystalSystem,
-    PlanePointGroup,
-};
+use symcrys::plane_point_groups::{PlaneCrystalFormType, PlaneCrystalSystem, PlanePointGroup};
 use symcrys::{
     AffineGroup, AffineOp, CartesianGroup, CartesianOp, CatalogueKey, CoordinateChange, Hkil, Hkl,
-    IndexForm, IntrinsicSymmetry, Lattice, Magnetic, MagneticTensorProperty, MagneticTensorSpec,
-    Matrix, OrthogonalMatrix, PointOp, Rational, SymbolicIndices, Tensor, TensorKind,
-    TensorProperty, TensorRank, TensorSpec, Tolerance, Uvtw, Uvw, Vector, WyckoffDistanceOptions,
+    IndexForm, IntrinsicSymmetry, Magnetic, MagneticTensorProperty, MagneticTensorSpec, Matrix,
+    OrthogonalMatrix, PointOp, Rational, SymbolicIndices, Tensor, TensorKind, TensorProperty,
+    TensorRank, TensorSpec, Tolerance, Uvtw, Uvw, Vector, WyckoffDistanceOptions,
 };
 
 /// The value written and read back, equal to itself; its JSON.
@@ -424,7 +424,7 @@ fn cells_and_changes_of_coordinates_are_read_back_or_refused() {
         b: 2.0,
         gamma: 120.0,
     });
-    refused::<Lattice<3>>(
+    refused::<LatticeBasis<3>>(
         "no inverse of the kind needed",
         json!([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 0.0]]),
     );
@@ -822,7 +822,7 @@ fn a_number_that_is_not_finite_is_refused_in_any_format() {
         ]
     };
     assert!(
-        Lattice::<3>::deserialize(
+        LatticeBasis::<3>::deserialize(
             rows().into_deserializer() as serde::de::value::SeqDeserializer<_, Error>
         )
         .is_err()
@@ -859,7 +859,7 @@ fn a_value_whose_text_form_reads_back_as_another_is_not_written() {
 fn enums_are_written_in_kebab_case_and_lattice_cells_by_their_symbol() {
     use symcrys::Voigt;
     use symcrys::crystal_classes::CrystalSystem;
-    use symcrys::crystal_classes::LatticeCell;
+    use symcrys::lattice::LatticeCell;
     assert_eq!(round_trip(&CrystalSystem::Triclinic), json!("triclinic"));
     assert_eq!(round_trip(&LatticeCell::AP), json!("aP"));
     let json = round_trip(&BravaisLattice::HR.conventional_cell());
@@ -890,11 +890,12 @@ fn options_read_from_what_is_given_and_default_the_rest() {
 #[test]
 fn every_derived_enum_writes_its_variants_in_kebab_case() {
     use symcrys::SymmetryElementKind;
-    use symcrys::crystal_classes::{
-        BodyCentredTetragonalCell, CentredCubicCell, CentredOrthorhombicCell, HexagonalCell,
-        PrimitiveTetragonalCell, RhombohedralCell, TripleHexagonalCell,
+    use symcrys::crystal_classes::{CrystalFamily, CrystalSystem};
+    use symcrys::lattice::{
+        AxialSystem, BodyCentredTetragonalCell, CentredCubicCell, CentredOrthorhombicCell,
+        HexagonalCell, LatticeSystem, PrimitiveTetragonalCell, RhombohedralCell,
+        TripleHexagonalCell,
     };
-    use symcrys::crystal_classes::{CrystalFamily, CrystalSystem, LatticeAxes, LatticeSystem};
     use symcrys::{AffineOperationKind, OperationKind, Sense, VoigtFactor};
     assert_eq!(
         round_trip(&CrystalSystem::Orthorhombic),
@@ -905,13 +906,13 @@ fn every_derived_enum_writes_its_variants_in_kebab_case() {
         round_trip(&LatticeSystem::Rhombohedral),
         json!("rhombohedral")
     );
-    assert_eq!(round_trip(&LatticeAxes::Hexagonal), json!("hexagonal"));
+    assert_eq!(round_trip(&AxialSystem::Hexagonal), json!("hexagonal"));
     assert_eq!(
         round_trip(&PlaneCrystalSystem::Rectangular),
         json!("rectangular")
     );
     assert_eq!(
-        round_trip(&symcrys::plane_point_groups::PlaneLatticeSystem::Square),
+        round_trip(&symcrys::lattice::PlaneLatticeSystem::Square),
         json!("square")
     );
     assert_eq!(

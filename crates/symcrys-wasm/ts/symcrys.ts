@@ -25,7 +25,7 @@ export {
   TripleHexagonalCell,
   UniqueAxis,
 } from './cells.js';
-export type { CellRestrictions } from './cells.js';
+export type { AxialSystem, CellRestrictions } from './cells.js';
 export { CartesianGroup, CartesianIdentified, CartesianOp, OrthogonalMatrix } from './cartesian.js';
 export type { CartesianOperationDescription } from './cartesian.js';
 export { CoordinateChange } from './change.js';
@@ -68,7 +68,7 @@ export type {
   PlanePointGroupSymbol,
   PointGroupKey,
 } from './keys.js';
-export { CellAngles, CellParameters, Lattice, PlaneCellParameters } from './lattice.js';
+export { CellAngles, CellParameters, LatticeBasis, PlaneCellParameters } from './lattice.js';
 export type { DirectVector, ReciprocalVector } from './lattice.js';
 export { SymOp } from './operations.js';
 export type { AffineOp, PointOp } from './operations.js';
@@ -97,11 +97,11 @@ export {
   Eigensymmetry,
   HhlCondition,
   LineCrystalFormType,
+  PlaneCrystalFamily,
   PlaneCrystalFormType,
   PlaneCrystalSystem,
   TensorProperty,
 } from './vocabulary.js';
-export type { LatticeAxes } from './vocabulary.js';
 
 /**
  * The version of the package, which is that of the crate `symcrys`.

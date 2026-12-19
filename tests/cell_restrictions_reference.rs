@@ -8,9 +8,10 @@ mod common;
 
 use common::keys::{class, plane_point_group};
 use common::markdown::{Document, Table};
-use symcrys::crystal_classes::{CrystalClass, LatticeAxes, UniqueAxis};
+use symcrys::CatalogueKey;
+use symcrys::crystal_classes::CrystalClass;
+use symcrys::lattice::{AxialSystem, CellAngle, CellParameter, CellRestrictions, UniqueAxis};
 use symcrys::plane_point_groups::PlanePointGroup;
-use symcrys::{CatalogueKey, CellAngle, CellParameter, CellRestrictions};
 
 fn parameter(name: &str) -> CellParameter {
     match name {
@@ -178,8 +179,8 @@ fn every_setting_of_a_crystal_class_has_the_restrictions_of_its_row_of_table_2_1
         };
         let restrictions = restrictions.split(" (").next().unwrap();
         let axes = match lattices {
-            "hR" => Some(LatticeAxes::Rhombohedral),
-            "hP" => Some(LatticeAxes::Hexagonal),
+            "hR" => Some(AxialSystem::Rhombohedral),
+            "hP" => Some(AxialSystem::Hexagonal),
             _ => None,
         };
         let expected = printed(restrictions, parameters);

@@ -12,8 +12,8 @@
 use std::fmt::Debug;
 use std::hash::Hash;
 
+use crate::basis::{CoordinateChange, Hkl, Uvw};
 use crate::error::{Error, Result};
-use crate::lattice::{CoordinateChange, Hkl, Uvw};
 use crate::math::exact;
 use crate::math::matrix::assert_small;
 use crate::math::{Matrix, Rational, Real, Vector};

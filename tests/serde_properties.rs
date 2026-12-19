@@ -9,9 +9,8 @@ use proptest::prelude::*;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use symcrys::crystal_classes::CrystalClass;
-use symcrys::{
-    AffineOp, CartesianOp, CatalogueKey, CoordinateChange, Lattice, Matrix, Rational, Vector,
-};
+use symcrys::lattice::LatticeBasis;
+use symcrys::{AffineOp, CartesianOp, CatalogueKey, CoordinateChange, Matrix, Rational, Vector};
 
 fn read_back<T: Serialize + DeserializeOwned + PartialEq + Debug>(value: &T) -> T {
     let text = serde_json::to_string(value).expect("every value type is written");
@@ -78,7 +77,7 @@ proptest! {
 
     #[test]
     fn a_lattice_is_read_back_bit_for_bit(rows in matrix()) {
-        if let Ok(lattice) = Lattice::new(rows) {
+        if let Ok(lattice) = LatticeBasis::new(rows) {
             prop_assert!(same_bits(read_back(&lattice).basis(), lattice.basis()));
         }
     }

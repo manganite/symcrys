@@ -8,7 +8,8 @@
 mod common;
 
 use common::markdown::Document;
-use symcrys::crystal_classes::{CrystalClass, LatticeAxes};
+use symcrys::crystal_classes::CrystalClass;
+use symcrys::lattice::AxialSystem;
 use symcrys::{Hkl, Setting, SettingQuery};
 
 /// General values of h, k, l: no face of the form lies on a symmetry element.
@@ -45,7 +46,7 @@ fn setting(short: &str, axes: &str) -> Setting<CrystalClass> {
         short
             .parse::<CrystalClass>()
             .unwrap()
-            .setting_with(SettingQuery::new().axes(LatticeAxes::Rhombohedral))
+            .setting_with(SettingQuery::new().axes(AxialSystem::Rhombohedral))
             .unwrap()
     } else {
         short.parse().unwrap()

@@ -5,9 +5,9 @@
 //! in the position of the fixed points of the group. Every entry of the convention data is needed.
 
 use super::*;
+use crate::basis::Coordinates;
 use crate::catalogue::{CrystalClass, LinePointGroup, PlanePointGroup};
 use crate::error::Error;
-use crate::lattice::Coordinates;
 use crate::tolerances::{Points, Tolerance};
 
 /// Generic values of the parameters x, y, z of a first point: they keep it in its position.
