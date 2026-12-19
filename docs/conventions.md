@@ -61,24 +61,22 @@ ITA means Vol. A, 6th edition (2016), unless the 5th edition (2006) is named.
 
 ## Symbols
 
-- **Symmetry directions.** A symbol of a setting of a point group, its full and short
-  Hermann–Mauguin symbol and its oriented site-symmetry symbols, reads along the lattice symmetry
-  directions of the lattice system of the setting, the rows of ITA Table 2.1.3.1 (p. 151): the
-  one lattice system of its class, and for a trigonal class that of its axes, hexagonal (hP) with
-  hexagonal axes and rhombohedral (hR) with rhombohedral ones ("Settings"), as a point group of
-  the class 3m belongs to either lattice system "depending on the chosen basis" (ITA § 1.3.4.4.2,
-  p. 39). Two rows are read otherwise than printed. The monoclinic row prints the unique axis
-  alone (`[010]` for unique axis b, `[001]` for unique axis c); the crate reads the monoclinic
-  full symbol along a, b, c, the directions of the orthorhombic row, as ITA writes the full
-  symbols of every setting and cell choice (`C 1 2/c 1`, `B 2/b 1 1`; § 2.1.3.15, p. 171). The
-  row "Rhombohedral (hexagonal axes)" has no tertiary direction, its lattice hR being described
-  in the triple obverse cell; a setting of a point group has no centring, and on hexagonal axes
-  it reads along the directions of the row "Hexagonal" (hP), whose tertiary set `321` and `312`
-  need. The questions of a lattice are asked of the same lattice system: the Cartesian basis
-  ("Cartesian frame"), the Bravais–Miller indices of hexagonal axes and the restrictions on the
-  cell (ITA Table 2.1.1.1, p. 143). The monoclinic site-symmetry symbols without orientation, the
-  order of faces and the conventions of symbols are decided by the crystal system, as ITA gives
-  them per crystal system.
+- **Symmetry directions.** A symbol of a setting, its full and short Hermann–Mauguin symbol and its
+  oriented site-symmetry symbols, reads along the symmetry directions of ITA Table 2.1.3.1 (p. 151)
+  of the conventional coordinate system of the setting ("Settings"), to which the symmetry
+  directions refer (D. Schwarzenbach, _Kristallographie_ (2001), p. 63 and Tab. 2.10, p. 64). Two
+  rows of the table are read by their coordinate system. The monoclinic row prints the unique axis
+  alone (`[010]` for unique axis b, `[001]` for unique axis c); the monoclinic full symbol reads
+  along a, b, c, the directions of the orthorhombic row, whatever the unique axis: ITA writes the
+  full symbols of every setting and cell choice so (`C 1 2/c 1`, `B 2/b 1 1`; § 2.1.3.15, p. 171),
+  as do Schwarzenbach (Tab. 2.10, p. 64; `121` for `2` with b along the twofold axis, p. 63) and ITC
+  Vol. E (2010) Table 1.2.4.1(a) (p. 8), which gives the monoclinic and the orthorhombic system
+  [100], [010], [001]. The row "Rhombohedral (hexagonal axes)" has no tertiary direction; a trigonal
+  class on hexagonal axes reads along the directions of the hexagonal coordinate system, those of
+  the row "Hexagonal", whose tertiary set `321` and `312` need (Schwarzenbach Tab. 2.10, p. 64, the
+  trigonal row). The monoclinic site-symmetry symbols without orientation, the order of faces and
+  the conventions of symbols are decided by the crystal system, as ITA gives them per crystal
+  system.
 - **Full symbols** of a setting are written from its operations, one entry per position of the
   symbol, the positions those of the symmetry directions of ITA Table 2.1.3.1 (p. 151), separated
   by single spaces (`2/m 2/m 2/m`, `-3 2/m 1`, `1 2/m 1`, `p 2 m g`); `1` stands for a position
@@ -146,12 +144,30 @@ ITA means Vol. A, 6th edition (2016), unless the 5th edition (2006) is named.
 
 A setting is a description of a group in a coordinate system, a basis and an origin (ITA 2016
 § 1.5.1, p. 75): the operations of the group in that basis. It fixes the basis, the orientation of
-the group in its conventional cell, and with it, for a trigonal class, the lattice system on which
-the group is described: with hexagonal axes the hexagonal lattice system (hP), with rhombohedral
-axes the rhombohedral one (hR; ITA 2016 Table 2.1.1.1, p. 143). Another cell of the same lattice
-(a cell choice, the cells of ITA 2016 Table 1.5.1.1, pp. 77–80) is no setting of its own: it is a
-change of coordinates (`LatticeCell::change_to`). The groups of the catalogue have one origin in
-each setting, the one ITC prints, so that an origin is no criterion of a setting.
+the group in its conventional cell, and with it the conventional coordinate system of the group
+(below). Another cell of the same lattice (a cell choice, the cells of ITA 2016 Table 1.5.1.1,
+pp. 77–80) is no setting of its own: it is a change of coordinates (`LatticeCell::change_to`). The
+groups of the catalogue have one origin in each setting, the one ITC prints, so that an origin is no
+criterion of a setting.
+
+- **The conventional coordinate system** of a setting is that of the crystal family of its group,
+  and in the hexagonal crystal family of space that of its axes: hexagonal axes for a hexagonal
+  group, hexagonal or rhombohedral axes for a trigonal one (ITA Table 2.1.1.1, p. 143, column
+  "Conventional coordinate system"; § 2.1.1.2, p. 144: "all space groups within a crystal family are
+  referred to the same kind of conventional coordinate system, with the exception of the hexagonal
+  crystal family in three dimensions", where "two kinds of coordinate systems are used, the
+  hexagonal and the rhombohedral systems"). The symmetry directions of its symbols ("Symbols"), the
+  restrictions on the parameters of its cell, its Cartesian basis ("Cartesian frame") and the
+  Bravais–Miller indices of hexagonal axes ("Crystal forms") are those of its conventional
+  coordinate system, for point groups and groups with translations alike: each crystal system has
+  its kind of coordinate system, whose metric its symmetry fixes, and the trigonal one may also use
+  rhombohedral axes (Schwarzenbach pp. 61–62 and Tab. 2.9, p. 62; Bravais–Miller indices of the
+  hexagonal coordinate system, § 2.9, p. 91). A frieze group has the coordinate system of the plane
+  of its crystal system, oblique or rectangular (ITC Vol. E Table 1.2.1.3, p. 6); one dimension has
+  one. The lattice system is a property of the lattice, not of the axes: a lattice hR is
+  rhombohedral on hexagonal axes as on rhombohedral ones (ITA §§ 2.1.1.1 and 2.1.1.2, pp. 142 and
+  144), and a point group acts on the lattices of the lattice systems of its crystal system
+  (`CrystalClass::lattice_systems`).
 
 The settings of a group are those that ITC prints (`GUIDE.md` §2), numbered from 1; setting 1 is the
 ITC default. It is selected by its ITC symbol, with its number as a second handle. That a symbol
@@ -265,29 +281,27 @@ settings, are the crate's.
 
 ## Cartesian frame
 
-- **Settings of the catalogue.** ITC Vol. D takes the forms of tensors in an orthonormal frame
-  with Ox3 along the threefold, fourfold or sixfold axis in the trigonal, tetragonal and hexagonal
-  systems (§ 1.1.4.6.1, p. 15), the twofold axis of a monoclinic class along Ox2
-  (§ 1.1.4.10.4.2, p. 25) and that of `32` along Ox1 (§ 1.1.4.10.4.4, p. 25). The crate extends
-  this frame to every setting by the lattice system of the setting ("Symbols"), a rule of the
-  crate: x ∥ a, y ∥ b, z ∥ c, but for the hexagonal lattice system (hexagonal axes) x ∥ a, z ∥ c
-  and b at 120° from a in the plane z = 0. The Cartesian operations are R = B·W·B⁻¹
-  with B the basis of the setting in this frame. The crate takes edges of length 1; R does not
-  depend on them, since the lengths a class admits scale only subspaces that each of its
-  operations keeps: the axis z and the plane z = 0 in the tetragonal, trigonal and hexagonal
-  systems, each axis in the orthorhombic one, all of space alike in the cubic one. Rhombohedral
-  axes, those of the rhombohedral lattice system, are the obverse ones of that hexagonal cell (ITA Table 1.5.1.1, p. 78):
-  a_R = (2a + b + c)/3, b_R = (−a + b + c)/3, c_R = (−a − 2b + c)/3. The operations of a
-  monoclinic or triclinic class are taken with a, b, c along x, y, z, a rule of the crate that
-  does not change R: an operation of a monoclinic class is ±1 on its unique axis and ±1 on the
-  plane normal to it, whatever the angle between the two other axes, and those of `1` and `-1`
-  are ±I.
-- **The plane and the line.** The settings of the plane point groups take the section z = 0 of
-  this frame, a rule of the crate: x ∥ a, y ∥ b, but for the hexagonal lattice system b at 120°
-  from a (a = b, γ = 120°, ITA Table 2.1.1.1, p. 143), the columns of B (1, 0) and (−1/2, √3/2);
-  those of the point groups of one dimension take x ∥ a, a rule of the crate. B and R are computed
-  exactly in ℚ(√3), where every entry of them is rational or a rational multiple of √3, and each
-  entry is then rounded correctly to `f64`.
+- **Settings of the catalogue.** ITC Vol. D takes the forms of tensors in an orthonormal frame with
+  Ox3 along the threefold, fourfold or sixfold axis in the trigonal, tetragonal and hexagonal
+  systems (§ 1.1.4.6.1, p. 15), the twofold axis of a monoclinic class along Ox2 (§ 1.1.4.10.4.2,
+  p. 25) and that of `32` along Ox1 (§ 1.1.4.10.4.4, p. 25). The crate extends this frame to every
+  setting by its conventional coordinate system ("Settings"), a rule of the crate: x ∥ a, y ∥ b,
+  z ∥ c, but for hexagonal axes x ∥ a, z ∥ c and b at 120° from a in the plane z = 0. The Cartesian
+  operations are R = B·W·B⁻¹ with B the basis of the setting in this frame. The crate takes edges of
+  length 1; R does not depend on them, since the lengths a class admits scale only subspaces that
+  each of its operations keeps: the axis z and the plane z = 0 in the tetragonal, trigonal and
+  hexagonal systems, each axis in the orthorhombic one, all of space alike in the cubic one.
+  Rhombohedral axes are the obverse ones of that hexagonal cell (ITA Table 1.5.1.1, p. 78):
+  a_R = (2a + b + c)/3, b_R = (−a + b + c)/3, c_R = (−a − 2b + c)/3. The operations of a monoclinic
+  or triclinic class are taken with a, b, c along x, y, z, a rule of the crate that does not change
+  R: an operation of a monoclinic class is ±1 on its unique axis and ±1 on the plane normal to it,
+  whatever the angle between the two other axes, and those of `1` and `-1` are ±I.
+- **The plane and the line.** The settings of the plane point groups take the section z = 0 of this
+  frame, a rule of the crate: x ∥ a, y ∥ b, but for the hexagonal coordinate system b at 120° from a
+  (a = b, γ = 120°, ITA Table 2.1.1.1, p. 143), the columns of B (1, 0) and (−1/2, √3/2); those of
+  the point groups of one dimension take x ∥ a, a rule of the crate. B and R are computed exactly in
+  ℚ(√3), where every entry of them is rational or a rational multiple of √3, and each entry is then
+  rounded correctly to `f64`.
 - **The cell of a crystal** from its parameters: a along x, b in the xy plane with y > 0, c
   towards +z, so that z ∥ c*. It is the Cartesian system of ITC Vol. B, 3rd ed. (2008), § 1.1.5.2
   (eqs. (1.1.5.12)–(1.1.5.14), p. 8): e₁ along a vector r_L of the direct lattice, e₂ along a
@@ -601,8 +615,8 @@ one, `6/mmm`, not `-3m`: "for the trigonal point groups, the hexagonal holohedry
   (32, 3m and -3m with rhombohedral axes), the choice is convention data (`FIRST_FACES`,
   `FIRST_LIMITING_FACES`); the plane and the line have none.
 - **Indices.** A single face is written with numbers (`1,0,0`, `1,0`, `1`), a subspace of faces
-  with the parameters h, k, l named after its pivots (`h,h,l`, `h,k,2k-h`); on the hexagonal
-  lattice system, hexagonal axes in space, Bravais–Miller indices (`h,0,-h,l`, `1,1,-2`).
+  with the parameters h, k, l named after its pivots (`h,h,l`, `h,k,2k-h`); in the hexagonal
+  coordinate system, hexagonal axes in space, Bravais–Miller indices (`h,0,-h,l`, `1,1,-2`).
 
 ## Groups of a list of operations
 
@@ -823,9 +837,10 @@ those printed there.
   `p2mm` and `p2mg` (pp. 37–38) are the setting of `2mm` of ITA.
 - **Symmetry directions.** The symbols and the oriented site-symmetry symbols of a frieze group
   read along the symmetry directions that Vol. E Table 1.2.4.1(b) (p. 8) gives by its crystal
-  system: the rotation point, then for the rectangular groups [10] and [01] of the conventional
-  basis (ab); the oblique groups have the rotation point alone, and their symbols write `1` along
-  [10] and [01] (`p211`). A frieze lattice has rank 1: no lattice system of the plane gives them.
+  system, those of its conventional coordinate system (Table 1.2.1.3, p. 6; "Settings"): the
+  rotation point, then for the rectangular groups [10] and [01] of the conventional basis (ab); the
+  oblique groups have the rotation point alone, and their symbols write `1` along [10] and [01]
+  (`p211`).
 - **Points.** A point is taken modulo ℤa: x modulo 1, y as it is, and a multiplicity counts the
   points per period a. The rules of "Plane groups" and "Points in floating point" hold with y kept
   as it is; in a basis (a, b) the Wyckoff distances are Euclidean in its metric.

@@ -6,7 +6,8 @@ use crate::analysis::elements::fixed::tests::space_groups;
 use crate::analysis::elements::fixed::{FixedSet, directions, flat};
 use crate::basis::Coordinates;
 use crate::catalogue::affine_group::sealed::Affine;
-use crate::catalogue::{CatalogueKey, LatticeSystem, LineGroup, PlaneGroup};
+use crate::catalogue::point::CoordinateSystem;
+use crate::catalogue::{CatalogueKey, LineGroup, PlaneGroup};
 use crate::group::translations::TranslationLattice;
 use crate::group::{AffineLaw, Group};
 use crate::math::exact::{self, BigFraction};
@@ -131,12 +132,13 @@ pub(crate) fn printed_special_positions() -> Vec<Vec<(String, String, Vec<String
     groups
 }
 
-/// The lattice systems of the four space groups of the transcription, in its order.
-pub(crate) const SYSTEMS: [LatticeSystem; 4] = [
-    LatticeSystem::Orthorhombic,
-    LatticeSystem::Tetragonal,
-    LatticeSystem::Hexagonal,
-    LatticeSystem::Cubic,
+/// The conventional coordinate systems of the four space groups of the transcription, in its
+/// order.
+pub(crate) const SYSTEMS: [CoordinateSystem; 4] = [
+    CoordinateSystem::Orthorhombic,
+    CoordinateSystem::Tetragonal,
+    CoordinateSystem::Hexagonal,
+    CoordinateSystem::Cubic,
 ];
 
 #[test]
@@ -304,7 +306,7 @@ fn an_entry_n_over_m_is_shortened_as_the_short_symbol_of_the_site_group_writes_i
     // written m; 6e 4m.m, without an entry n/m.
     let symbol = Symbol::Oriented {
         rotation_point: false,
-        directions: LatticeSystem::Cubic.symmetry_directions(),
+        directions: CoordinateSystem::Cubic.symmetry_directions(),
         set_order: SetOrder::Kind,
     };
     let cubic = signed_permutations(|_| true);

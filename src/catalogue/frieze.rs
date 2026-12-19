@@ -10,9 +10,10 @@
 mod symbols;
 
 use super::affine_group::{self, AffineGroupKey, AffineSetting};
-use super::directions;
+use super::plane::PlaneCoordinateSystem;
 use super::{
-    Cache, CatalogueKey, PlaneCrystalSystem, PlanePointGroup, Setting, SettingQuery, sealed, select,
+    Cache, CatalogueKey, CoordinateSystems, PlaneCrystalSystem, PlanePointGroup, Setting,
+    SettingQuery, sealed, select,
 };
 use crate::analysis::AsymmetricUnit;
 use crate::analysis::wyckoff::{Conventions, Letters, SetOrder, Symbol};
@@ -85,15 +86,7 @@ impl affine_group::sealed::Affine for FriezeGroup {
         Conventions {
             symbol: Symbol::Oriented {
                 rotation_point: true,
-                // ITC Vol. E (2010) Table 1.2.4.1(b) (p. 8) gives the symmetry directions by the
-                // crystal system of the frieze group: the rotation point alone for the oblique
-                // groups; after it [10] and [01] of the conventional basis (ab) for the
-                // rectangular ones. A frieze lattice has rank 1 and no lattice system of the plane.
-                directions: if setting.key().crystal_system() == PlaneCrystalSystem::Rectangular {
-                    &directions::RECTANGULAR
-                } else {
-                    &[]
-                },
+                directions: setting.coordinate_system().symmetry_directions(),
                 set_order: SetOrder::Kind,
             },
             letters: Letters::Rule,
@@ -103,6 +96,25 @@ impl affine_group::sealed::Affine for FriezeGroup {
 }
 
 impl AffineGroupKey for FriezeGroup {}
+
+impl CoordinateSystems for FriezeGroup {
+    type CoordinateSystem = PlaneCoordinateSystem;
+
+    /// That of the crystal system of the group, oblique or rectangular: ITC Vol. E (2010) Table
+    /// 1.2.1.3 (p. 6) gives the restrictions on the conventional coordinate system by the crystal
+    /// system of a frieze group, none for the oblique one and γ = 90° for the rectangular one,
+    /// those of the oblique and the rectangular coordinate systems of the plane, and Table
+    /// 1.2.4.1(b) (p. 8) the symmetry directions by the same rows: the rotation point alone for
+    /// the oblique groups, after it \[10\] and \[01\] of the conventional basis (ab) for the
+    /// rectangular ones.
+    fn coordinate_system_of(setting: Setting<Self>) -> PlaneCoordinateSystem {
+        setting
+            .key()
+            .crystal_system()
+            .crystal_family()
+            .coordinate_system()
+    }
+}
 
 impl CatalogueKey for FriezeGroup {
     const ALL: &'static [Self] = &[

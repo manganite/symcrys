@@ -4,29 +4,30 @@
 
 use crate::basis::{LatticeCell, RhombohedralCell};
 use crate::cartesian::{Basis, CartesianFamily, CartesianSetting, changed, hexagonal, orthonormal};
-use crate::catalogue::{Cache, CrystalClass, LatticeSystem, Setting};
+use crate::catalogue::point::CoordinateSystem;
+use crate::catalogue::{Cache, CrystalClass, Setting};
 use crate::op::NonMagnetic;
 
 static SETTINGS: Cache<CrystalClass, Box<[CartesianSetting<3, NonMagnetic>]>> = Cache::new();
 
 impl CartesianFamily<3, NonMagnetic> for CrystalClass {
-    /// By the lattice system of the setting: the hexagonal basis for the hexagonal one, the
-    /// obverse rhombohedral basis of that hexagonal cell for the rhombohedral one (ITA 2016
+    /// By the conventional coordinate system of the setting: the hexagonal basis for hexagonal
+    /// axes, the obverse rhombohedral basis of that hexagonal cell for rhombohedral axes (ITA 2016
     /// Table 1.5.1.1, p. 78), the orthonormal basis otherwise.
     fn exact_basis_of(setting: Setting<Self>) -> Basis<3> {
-        match setting.lattice_system() {
-            LatticeSystem::Hexagonal => hexagonal(),
-            LatticeSystem::Rhombohedral => {
+        match setting.coordinate_system() {
+            CoordinateSystem::Hexagonal => hexagonal(),
+            CoordinateSystem::Rhombohedral => {
                 let rhombohedral = LatticeCell::HR(RhombohedralCell::default())
                     .change_to(LatticeCell::HR(RhombohedralCell::Rhombohedral))
                     .expect("two cells of the lattice hR");
                 changed(&hexagonal(), rhombohedral.linear_part())
             }
-            LatticeSystem::Triclinic
-            | LatticeSystem::Monoclinic
-            | LatticeSystem::Orthorhombic
-            | LatticeSystem::Tetragonal
-            | LatticeSystem::Cubic => orthonormal(),
+            CoordinateSystem::Triclinic
+            | CoordinateSystem::Monoclinic
+            | CoordinateSystem::Orthorhombic
+            | CoordinateSystem::Tetragonal
+            | CoordinateSystem::Cubic => orthonormal(),
         }
     }
 

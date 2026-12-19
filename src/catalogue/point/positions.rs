@@ -57,7 +57,7 @@ impl Family<3> for CrystalClass {
             } else {
                 Symbol::Oriented {
                     rotation_point: false,
-                    directions: setting.lattice_system().symmetry_directions(),
+                    directions: setting.coordinate_system().symmetry_directions(),
                     set_order: SetOrder::Directions,
                 }
             },

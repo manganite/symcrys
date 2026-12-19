@@ -12,7 +12,7 @@ pub(crate) mod symbols;
 mod tensors;
 
 use super::point_group::{self, PointGroupKey, PointSetting, Properties, Requirement};
-use super::{Cache, CatalogueKey, Setting, SettingQuery, sealed, select};
+use super::{Cache, CatalogueKey, CoordinateSystems, Setting, SettingQuery, sealed, select};
 use crate::basis::{BravaisLattice, UniqueAxis};
 use crate::error::Result;
 use crate::group::{Group, PointLaw};
@@ -166,6 +166,27 @@ impl point_group::Holohedries for CrystalClass {
 
     fn lattice_systems_of(key: Self) -> &'static [LatticeSystem] {
         key.lattice_systems()
+    }
+}
+
+impl CoordinateSystems for CrystalClass {
+    type CoordinateSystem = CoordinateSystem;
+
+    /// That of the crystal family of the class, and in the hexagonal crystal family that of the
+    /// axes of the setting: hexagonal for every hexagonal class and for a trigonal class on
+    /// hexagonal axes, rhombohedral for a trigonal class on rhombohedral axes.
+    fn coordinate_system_of(setting: Setting<Self>) -> CoordinateSystem {
+        match setting.key().crystal_system().crystal_family() {
+            CrystalFamily::Triclinic => CoordinateSystem::Triclinic,
+            CrystalFamily::Monoclinic => CoordinateSystem::Monoclinic,
+            CrystalFamily::Orthorhombic => CoordinateSystem::Orthorhombic,
+            CrystalFamily::Tetragonal => CoordinateSystem::Tetragonal,
+            CrystalFamily::Hexagonal => match setting.axes() {
+                Some(AxialSystem::Rhombohedral) => CoordinateSystem::Rhombohedral,
+                Some(AxialSystem::Hexagonal) | None => CoordinateSystem::Hexagonal,
+            },
+            CrystalFamily::Cubic => CoordinateSystem::Cubic,
+        }
     }
 }
 
@@ -344,6 +365,35 @@ pub enum AxialSystem {
     Hexagonal,
     /// Rhombohedral axes.
     Rhombohedral,
+}
+
+/// A kind of conventional coordinate system of space (ITA 2016 Table 2.1.1.1, p. 143, and
+/// § 2.1.1.2, p. 144): one for each crystal family, but two for the hexagonal crystal family, the
+/// hexagonal and the rhombohedral coordinate system ("hexagonal axes" and "rhombohedral axes").
+/// It fixes the symmetry directions along which the symbols read (D. Schwarzenbach,
+/// _Kristallographie_ (2001), p. 63 and Tab. 2.10, p. 64), the Cartesian basis, the Bravais–Miller
+/// indices of hexagonal axes (Schwarzenbach § 2.9, p. 91) and, with the unique axis of a
+/// monoclinic setting, the restrictions on the parameters of the conventional cell
+/// (Schwarzenbach Tab. 2.9, p. 62). The unique axis is no part of the kind: a monoclinic setting
+/// reads along a, b and c whatever its unique axis, and the restrictions are computed from the
+/// operations of the setting.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum CoordinateSystem {
+    /// Of the triclinic crystal family.
+    Triclinic,
+    /// Of the monoclinic crystal family, with either unique axis.
+    Monoclinic,
+    /// Of the orthorhombic crystal family.
+    Orthorhombic,
+    /// Of the tetragonal crystal family.
+    Tetragonal,
+    /// Hexagonal axes, a = b, α = β = 90°, γ = 120°: of every hexagonal class and of a trigonal
+    /// class on hexagonal axes.
+    Hexagonal,
+    /// Rhombohedral axes, a = b = c, α = β = γ: of a trigonal class on rhombohedral axes.
+    Rhombohedral,
+    /// Of the cubic crystal family.
+    Cubic,
 }
 
 /// The choices of a setting of a point group of three dimensions beyond its symbol, the criteria
@@ -642,26 +692,6 @@ impl Setting<CrystalClass> {
     /// The operations of the setting as a group, for the analyses.
     pub(crate) fn group(self) -> &'static Group<PointLaw<3, NonMagnetic>> {
         &self.entry().point.group
-    }
-
-    /// The lattice system of the setting, whose lattice symmetry directions its symbols read
-    /// along and whose metric its basis has: for a trigonal or hexagonal class that of its axes,
-    /// hexagonal (hP) with hexagonal axes and rhombohedral (hR) with rhombohedral ones (ITA 2016
-    /// Table 2.1.1.1, p. 143), otherwise the one lattice system of its class.
-    ///
-    /// # Panics
-    ///
-    /// Where a class without axes belongs to no lattice system or to more than one, a fault of
-    /// the crate's data.
-    pub(crate) fn lattice_system(self) -> LatticeSystem {
-        match self.axes() {
-            Some(AxialSystem::Hexagonal) => LatticeSystem::Hexagonal,
-            Some(AxialSystem::Rhombohedral) => LatticeSystem::Rhombohedral,
-            None => match self.key.lattice_systems() {
-                [system] => *system,
-                _ => unreachable!("a class without axes belongs to one lattice system"),
-            },
-        }
     }
 
     /// The unique axis of a setting of a monoclinic class: the basis vector along the twofold

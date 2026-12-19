@@ -10,7 +10,7 @@ static DESCRIPTIONS: Cache<MagneticPointGroup, Box<[SettingDescriptions<3>]>> = 
 
 impl DescriptionFamily<3> for MagneticPointGroup {
     fn symmetry_directions_of(setting: Setting<Self>) -> &'static [&'static [Uvw<3>]] {
-        setting.lattice_system().symmetry_directions()
+        setting.coordinate_system().symmetry_directions()
     }
 
     fn descriptions() -> &'static Cache<Self, Box<[SettingDescriptions<3>]>> {

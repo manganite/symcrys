@@ -17,7 +17,7 @@ impl Family<2> for PlanePointGroup {
         Frame {
             symbol: Symbol::Oriented {
                 rotation_point: true,
-                directions: setting.lattice_system().symmetry_directions(),
+                directions: setting.coordinate_system().symmetry_directions(),
                 set_order: SetOrder::Directions,
             },
             derivation: None,

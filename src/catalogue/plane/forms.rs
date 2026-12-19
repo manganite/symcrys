@@ -2,7 +2,7 @@
 //! setting (the holohedry of its lattice system and the order of its edges); they need no
 //! convention data.
 
-use super::{PlaneCrystalSystem, PlaneLatticeSystem, PlanePointGroup};
+use super::{PlaneCoordinateSystem, PlaneCrystalSystem, PlanePointGroup};
 use crate::analysis::CrystalForm;
 use crate::analysis::forms::{FaceOrder, FormConventions, FormFamily, FormFrame};
 use crate::catalogue::point_group::{self, Holohedries};
@@ -24,8 +24,8 @@ impl FormFamily<2> for PlanePointGroup {
             } else {
                 FaceOrder::EarliestPivots
             },
-            // Bravais–Miller indices on a hexagonal lattice, as in space.
-            bravais_miller: setting.lattice_system() == PlaneLatticeSystem::Hexagonal,
+            // Bravais–Miller indices in the hexagonal coordinate system, as in space.
+            bravais_miller: setting.coordinate_system() == PlaneCoordinateSystem::Hexagonal,
             last_axis_first: false,
         }
     }

@@ -30,14 +30,15 @@ impl<K: PointGroupKey> Setting<K> {
     /// The restrictions on the parameters of the conventional cell of the setting (ITA 2016 Table
     /// 2.1.1.1, p. 143): which edges and angles are equal, which angles are fixed, which
     /// parameters are left to be determined and which angle is conventionally taken non-acute.
-    /// They are those of the metric of the lattices of the lattice system of the setting in its
-    /// basis (ITA 2016 § 1.3.4.4.2 and Table 1.3.4.1, p. 39), with its unique axis for a
-    /// monoclinic setting: for a trigonal class those of hP on hexagonal axes, a = b, α = β = 90°
-    /// and γ = 120°, and those of hR on rhombohedral axes, a = b = c and α = β = γ. A magnetic
-    /// point group has the restrictions of its family group.
+    /// They are those of the conventional coordinate system of the setting (ITA 2016 Table 2.1.1.1
+    /// and § 2.1.1.2, pp. 143–144; D. Schwarzenbach, _Kristallographie_ (2001), Tab. 2.9, p. 62),
+    /// with its unique axis for a monoclinic setting: for a trigonal class a = b, α = β = 90° and
+    /// γ = 120° on hexagonal axes and a = b = c, α = β = γ on rhombohedral axes. A magnetic point
+    /// group has the restrictions of its family group.
     ///
     /// They are computed from the metric tensors that the operations keep, the same as those that
-    /// the holohedry of the lattice system keeps in the basis of the setting.
+    /// the group of the highest order in the coordinate system keeps in the basis of the setting:
+    /// the symmetry of a group fixes the metric of its coordinate system (Schwarzenbach p. 61).
     ///
     /// ```
     /// use symcrys::crystal_classes::CrystalClass;

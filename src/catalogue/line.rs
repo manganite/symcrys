@@ -22,7 +22,7 @@ mod symbols;
 
 use super::affine_group::{self, AffineGroupKey, AffineSetting};
 use super::point_group::{self, Holohedries, PointGroupKey, PointSetting, Properties, Requirement};
-use super::{Cache, CatalogueKey, Setting, SettingQuery, sealed, select};
+use super::{Cache, CatalogueKey, CoordinateSystems, Setting, SettingQuery, sealed, select};
 use crate::analysis::descriptions::{DescriptionFamily, SettingDescriptions};
 use crate::analysis::forms::{FaceOrder, FormConventions, FormFamily, FormFrame};
 use crate::analysis::wyckoff::{
@@ -99,6 +99,14 @@ impl sealed::Operations for LinePointGroup {
 }
 
 impl PointGroupKey for LinePointGroup {}
+
+impl CoordinateSystems for LinePointGroup {
+    type CoordinateSystem = ();
+
+    /// The one conventional coordinate system of one dimension, whose symmetry direction is that
+    /// of [`symmetry_directions`].
+    fn coordinate_system_of(_setting: Setting<Self>) {}
+}
 
 impl point_group::Holohedries for LinePointGroup {
     type System = ();
@@ -182,6 +190,14 @@ impl affine_group::sealed::Affine for LineGroup {
 
 impl AffineGroupKey for LineGroup {}
 
+impl CoordinateSystems for LineGroup {
+    type CoordinateSystem = ();
+
+    /// The one conventional coordinate system of one dimension, whose symmetry direction is that
+    /// of [`symmetry_directions`].
+    fn coordinate_system_of(_setting: Setting<Self>) {}
+}
+
 // Convention data (GUIDE.md §3): the generators of the point groups of one dimension, none for `1`
 // and the reflection x̄ through the origin for `m` (ITA 2016 § 2.1.3.16: m ≡ 1̄). A line group is
 // built from the point group of its symbol and the lattice ℤ: both line groups are symmorphic,
@@ -216,7 +232,9 @@ fn point_group_of_symbol(key: LineGroup) -> LinePointGroup {
 // print names no symmetry direction on a line.
 const DIRECTIONS: [&[Uvw<1>]; 1] = [&[Uvw([1])]];
 
-/// The symmetry directions of the groups of one dimension, by position of the symbol.
+/// The symmetry directions of the groups of one dimension, by position of the symbol: those of
+/// its one conventional coordinate system, which has no type, so that they are a function of
+/// their own and not a method of a kind of coordinate system as in the plane and in space.
 pub(crate) fn symmetry_directions() -> &'static [&'static [Uvw<1>]] {
     &DIRECTIONS
 }

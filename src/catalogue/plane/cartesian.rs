@@ -3,15 +3,17 @@
 //! setting, the group answering the site symmetry and orbits of Cartesian directions.
 
 use crate::cartesian::{Basis, CartesianFamily, CartesianSetting, hexagonal, orthonormal};
-use crate::catalogue::{Cache, PlaneLatticeSystem, PlanePointGroup, Setting};
+use crate::catalogue::plane::PlaneCoordinateSystem;
+use crate::catalogue::{Cache, PlanePointGroup, Setting};
 use crate::op::NonMagnetic;
 
 static SETTINGS: Cache<PlanePointGroup, Box<[CartesianSetting<2, NonMagnetic>]>> = Cache::new();
 
 impl CartesianFamily<2, NonMagnetic> for PlanePointGroup {
-    /// The orthonormal basis, but the hexagonal one for the hexagonal lattice system.
+    /// By the conventional coordinate system of the setting: the hexagonal basis for the
+    /// hexagonal one, the orthonormal basis otherwise.
     fn exact_basis_of(setting: Setting<Self>) -> Basis<2> {
-        if setting.lattice_system() == PlaneLatticeSystem::Hexagonal {
+        if setting.coordinate_system() == PlaneCoordinateSystem::Hexagonal {
             hexagonal()
         } else {
             orthonormal()

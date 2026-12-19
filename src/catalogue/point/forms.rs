@@ -4,7 +4,7 @@
 //! choice follows no rule (GUIDE.md §3). Each entry of the data names the setting by its class and
 //! number; where that is not the default setting, a comment gives its short symbol.
 
-use super::{CrystalClass, CrystalSystem, LatticeSystem};
+use super::{CoordinateSystem, CrystalClass, CrystalSystem};
 use crate::analysis::CrystalForm;
 use crate::analysis::forms::{BasisChange, FaceOrder, FormConventions, FormFamily, FormFrame};
 use crate::basis::{LatticeCell, RhombohedralCell};
@@ -71,10 +71,10 @@ impl FormFamily<3> for CrystalClass {
 
     fn form_frame(setting: Setting<Self>) -> FormFrame<Self, 3> {
         let system = setting.key().crystal_system();
-        let lattice_system = setting.lattice_system();
-        // Q, the obverse triple hexagonal cell of the rhombohedral lattice system (ITA 2016 Table
-        // 1.5.1.1, p. 78): a face h of rhombohedral axes is h·Q of hexagonal ones.
-        let change = (lattice_system == LatticeSystem::Rhombohedral).then(|| {
+        let coordinate_system = setting.coordinate_system();
+        // Q, the obverse triple hexagonal cell of rhombohedral axes (ITA 2016 Table 1.5.1.1,
+        // p. 78): a face h of rhombohedral axes is h·Q of hexagonal ones.
+        let change = (coordinate_system == CoordinateSystem::Rhombohedral).then(|| {
             let q = LatticeCell::HR(RhombohedralCell::Rhombohedral)
                 .change_to(LatticeCell::HR(RhombohedralCell::default()))
                 .expect("two cells of the lattice hR");
@@ -88,8 +88,8 @@ impl FormFamily<3> for CrystalClass {
                 CrystalSystem::Trigonal | CrystalSystem::Hexagonal => FaceOrder::Coefficients,
                 _ => FaceOrder::EarliestPivots,
             },
-            // Bravais–Miller indices on a hexagonal lattice.
-            bravais_miller: lattice_system == LatticeSystem::Hexagonal,
+            // Bravais–Miller indices on hexagonal axes.
+            bravais_miller: coordinate_system == CoordinateSystem::Hexagonal,
             last_axis_first: system != CrystalSystem::Cubic,
         }
     }

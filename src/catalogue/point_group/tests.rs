@@ -1,5 +1,6 @@
 use super::*;
 use crate::analysis::identification::point_group_key;
+use crate::catalogue::CoordinateSystems;
 use crate::catalogue::affine_group::AffineGroupKey;
 use crate::catalogue::{
     CrystalClass, FriezeGroup, LineGroup, LinePointGroup, PlaneGroup, PlanePointGroup,
@@ -383,48 +384,51 @@ fn the_holohedries_are_the_groups_in_full_boxes_of_table_2_1_1_1_in_every_dimens
     holohedries_are_the_groups_in_full_boxes::<LinePointGroup>(block("One dimension"));
 }
 
-/// The restrictions on the cell of every setting of a family are those of the lattice system of
-/// the setting: those of every setting of its holohedry that holds the operations of the setting,
-/// the holohedry of the lattice system in the basis of the setting, each of the same lattice
-/// system.
-fn the_restrictions_are_those_of_the_lattice_system<K, const N: usize>(
-    lattice_system: impl Fn(Setting<K>) -> K::System,
-) where
-    K: Holohedries + sealed::Operations<Operation = PointOp<N>>,
+/// The restrictions on the cell of every setting of a family are those of its conventional
+/// coordinate system (ITA 2016 Table 2.1.1.1, p. 143; D. Schwarzenbach, _Kristallographie_ (2001),
+/// Tab. 2.9, p. 62): those of every setting of the highest order in the same coordinate system
+/// that holds the operations of the setting, the holohedry in that coordinate system (`2/m` with
+/// the unique axis of the setting, `6/mmm` on hexagonal axes, `-3m` on rhombohedral axes).
+fn the_restrictions_are_those_of_the_coordinate_system<K, const N: usize>()
+where
+    K: CoordinateSystems + PointGroupKey + sealed::Operations<Operation = PointOp<N>>,
 {
-    for &key in K::ALL {
-        for &setting in K::settings_of(key) {
-            let system = lattice_system(setting);
-            let holohedry = holohedry::<K>(&[system]);
-            let holding: Vec<Setting<K>> = K::settings_of(holohedry)
-                .iter()
-                .copied()
-                .filter(|h| {
-                    setting
+    let all: Vec<Setting<K>> = K::ALL
+        .iter()
+        .flat_map(|&k| K::settings_of(k))
+        .copied()
+        .collect();
+    for &setting in &all {
+        let system = setting.coordinate_system();
+        let holding: Vec<Setting<K>> = all
+            .iter()
+            .copied()
+            .filter(|h| {
+                h.coordinate_system() == system
+                    && setting
                         .operations()
                         .iter()
                         .all(|op| h.operations().contains(op))
-                })
-                .collect();
-            assert!(
-                !holding.is_empty(),
-                "{key:?} {setting:?}: no setting of {holohedry:?}"
+            })
+            .collect();
+        let highest = holding
+            .iter()
+            .map(|h| h.operations().len())
+            .max()
+            .expect("a setting holds its own operations");
+        for h in holding.iter().filter(|h| h.operations().len() == highest) {
+            assert_eq!(
+                setting.cell_restrictions(),
+                h.cell_restrictions(),
+                "{setting:?} in {h:?}"
             );
-            for h in holding {
-                assert_eq!(lattice_system(h), system, "{key:?} {setting:?} in {h:?}");
-                assert_eq!(
-                    setting.cell_restrictions(),
-                    h.cell_restrictions(),
-                    "{key:?} {setting:?} in {h:?}"
-                );
-            }
         }
     }
 }
 
 #[test]
-fn the_restrictions_on_the_cell_of_a_setting_are_those_of_its_lattice_system() {
-    the_restrictions_are_those_of_the_lattice_system(Setting::<CrystalClass>::lattice_system);
-    the_restrictions_are_those_of_the_lattice_system(Setting::<PlanePointGroup>::lattice_system);
-    the_restrictions_are_those_of_the_lattice_system::<LinePointGroup, 1>(|_| ());
+fn the_restrictions_on_the_cell_of_a_setting_are_those_of_its_coordinate_system() {
+    the_restrictions_are_those_of_the_coordinate_system::<CrystalClass, 3>();
+    the_restrictions_are_those_of_the_coordinate_system::<PlanePointGroup, 2>();
+    the_restrictions_are_those_of_the_coordinate_system::<LinePointGroup, 1>();
 }

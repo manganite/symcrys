@@ -1,28 +1,28 @@
 //! The symmetry directions are the printed sets: each set is one orbit of directions under the
-//! holohedry of its lattice; those of space and of the plane are the sets ITA 2016 Table 2.1.3.1
-//! (p. 151) prints.
+//! class of the highest order in its coordinate system; those of space and of the plane are the
+//! sets ITA 2016 Table 2.1.3.1 (p. 151) prints.
 
 use super::*;
 use crate::analysis::elements::direction;
 use crate::catalogue::CrystalClass;
 use crate::math::Vector;
 
-/// The holohedry of each lattice system with directions, with the number of its setting on the
-/// lattices of the system.
-const HOLOHEDRIES: [(LatticeSystem, CrystalClass, usize); 6] = [
-    (LatticeSystem::Monoclinic, CrystalClass::_2OverM, 1),
-    (LatticeSystem::Orthorhombic, CrystalClass::Mmm, 1),
-    (LatticeSystem::Tetragonal, CrystalClass::_4OverMmm, 1),
-    (LatticeSystem::Hexagonal, CrystalClass::_6OverMmm, 1),
-    (LatticeSystem::Rhombohedral, CrystalClass::Bar3M, 3),
-    (LatticeSystem::Cubic, CrystalClass::MBar3M, 1),
+/// The class of the highest order in each coordinate system with directions, with the number of
+/// its setting in the coordinate system.
+const HOLOHEDRIES: [(CoordinateSystem, CrystalClass, usize); 6] = [
+    (CoordinateSystem::Monoclinic, CrystalClass::_2OverM, 1),
+    (CoordinateSystem::Orthorhombic, CrystalClass::Mmm, 1),
+    (CoordinateSystem::Tetragonal, CrystalClass::_4OverMmm, 1),
+    (CoordinateSystem::Hexagonal, CrystalClass::_6OverMmm, 1),
+    (CoordinateSystem::Rhombohedral, CrystalClass::Bar3M, 3),
+    (CoordinateSystem::Cubic, CrystalClass::MBar3M, 1),
 ];
 
 #[test]
 fn each_set_of_directions_is_one_orbit_of_the_holohedry() {
     for (system, class, number) in HOLOHEDRIES {
         let setting = class.setting(number).unwrap();
-        assert_eq!(setting.lattice_system(), system, "{class:?} {number}");
+        assert_eq!(setting.coordinate_system(), system, "{class:?} {number}");
         for set in system.symmetry_directions() {
             let mut orbit: Vec<[i64; 3]> = setting
                 .operations()
@@ -81,10 +81,10 @@ fn the_symmetry_directions_of_the_plane_lattices_are_those_of_table_2_1_3_1() {
     assert_eq!(rows.len(), 6);
     for row in &rows[2..] {
         let system = match row[0] {
-            "Oblique" => PlaneLatticeSystem::Oblique,
-            "Rectangular" => PlaneLatticeSystem::Rectangular,
-            "Square" => PlaneLatticeSystem::Square,
-            "Hexagonal" => PlaneLatticeSystem::Hexagonal,
+            "Oblique" => PlaneCoordinateSystem::Oblique,
+            "Rectangular" => PlaneCoordinateSystem::Rectangular,
+            "Square" => PlaneCoordinateSystem::Square,
+            "Hexagonal" => PlaneCoordinateSystem::Hexagonal,
             other => panic!("no lattice of the plane {other}"),
         };
         assert_eq!(row[1], "Rotation point in plane");
@@ -104,8 +104,8 @@ fn the_symmetry_directions_of_the_plane_lattices_are_those_of_table_2_1_3_1() {
 
 const DIRECTIONS: &str = include_str!("../../../references/itc/vol-a-table-2.1.3.1.md");
 
-/// The sets of directions of a lattice system as the crate gives them.
-fn sets_of(system: LatticeSystem) -> Vec<Vec<[i64; 3]>> {
+/// The sets of directions of a coordinate system as the crate gives them.
+fn sets_of(system: CoordinateSystem) -> Vec<Vec<[i64; 3]>> {
     system
         .symmetry_directions()
         .iter()
@@ -128,7 +128,7 @@ fn the_symmetry_directions_of_the_lattices_are_those_of_table_2_1_3_1() {
             "Triclinic" => {
                 assert_eq!(row[1], "None");
                 assert_eq!(
-                    sets_of(LatticeSystem::Triclinic),
+                    sets_of(CoordinateSystem::Triclinic),
                     Vec::<Vec<[i64; 3]>>::new()
                 );
             }
@@ -139,24 +139,23 @@ fn the_symmetry_directions_of_the_lattices_are_those_of_table_2_1_3_1() {
                     row[1], "[010] (unique axis b) / [001] (unique axis c)",
                     "the printed entry"
                 );
-                let sets = sets_of(LatticeSystem::Monoclinic);
+                let sets = sets_of(CoordinateSystem::Monoclinic);
                 assert_eq!(sets.len(), 3);
                 assert_eq!(sets[1], [[0, 1, 0]]);
                 assert_eq!(sets[2], [[0, 0, 1]]);
             }
             lattice => {
-                // The lattice system whose lattices the row prints, and whether the row gives all
-                // its sets or the first ones. A setting of a point group has no centring: on
-                // hexagonal axes it is on the lattices of hP, whose sets begin with the primary
-                // and secondary ones of the row of hR in hexagonal axes, which has no tertiary
-                // position.
+                // The coordinate system of the row, and whether the row gives all its sets or the
+                // first ones: the row of hR on hexagonal axes, which has no tertiary position,
+                // gives the primary and secondary sets of the hexagonal coordinate system, whose
+                // tertiary set is that of the row "Hexagonal".
                 let (system, all) = match lattice {
-                    "Orthorhombic" => (LatticeSystem::Orthorhombic, true),
-                    "Tetragonal" => (LatticeSystem::Tetragonal, true),
-                    "Hexagonal" => (LatticeSystem::Hexagonal, true),
-                    "Rhombohedral (hexagonal axes)" => (LatticeSystem::Hexagonal, false),
-                    "Rhombohedral (rhombohedral axes)" => (LatticeSystem::Rhombohedral, true),
-                    "Cubic" => (LatticeSystem::Cubic, true),
+                    "Orthorhombic" => (CoordinateSystem::Orthorhombic, true),
+                    "Tetragonal" => (CoordinateSystem::Tetragonal, true),
+                    "Hexagonal" => (CoordinateSystem::Hexagonal, true),
+                    "Rhombohedral (hexagonal axes)" => (CoordinateSystem::Hexagonal, false),
+                    "Rhombohedral (rhombohedral axes)" => (CoordinateSystem::Rhombohedral, true),
+                    "Cubic" => (CoordinateSystem::Cubic, true),
                     other => panic!("no lattice {other}"),
                 };
                 let printed: Vec<Vec<[i64; 3]>> = row[1..]
