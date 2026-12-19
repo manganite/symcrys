@@ -88,12 +88,12 @@ Coordinates::constant
 Coordinates::from_linear
 Coordinates::linear
 CrystalForm
+CrystalForm::face_symmetry_symbol
 CrystalForm::form_type
 CrystalForm::is_basic
 CrystalForm::letter
 CrystalForm::miller_indices
 CrystalForm::multiplicity
-CrystalForm::site_symmetry_symbol
 DirectVector
 Direction
 DirectionElements
@@ -117,8 +117,8 @@ Error::NotClosed
 Error::NotConventional
 Error::NotCrystallographic
 Error::NotFinite
-Error::NotIndexSymmetric
 Error::NotInteger
+Error::NotIntrinsicallySymmetric
 Error::NotOrthogonal
 Error::NotRational
 Error::NotUnimodular
@@ -260,6 +260,10 @@ SymOp::point
 SymOp::time_reversal
 SymOp::transformed
 SymOp::translation_part
+SymbolPosition
+SymbolPosition::directions
+SymbolPosition::position
+SymbolPosition::symbol
 SymbolicIndices
 SymbolicIndices::forms
 SymbolicIndices::has_i
@@ -275,10 +279,6 @@ SymmetryElement::kind
 SymmetryElement::location
 SymmetryElement::n
 SymmetryElementKind
-SymmetryPosition
-SymmetryPosition::directions
-SymmetryPosition::position
-SymmetryPosition::symbol
 Tensor
 Tensor::components
 Tensor::new

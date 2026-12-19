@@ -11,9 +11,9 @@ use symcrys::crystal_classes::CrystalFormType;
 use symcrys::line_point_groups::LineCrystalFormType;
 use symcrys::plane_point_groups::PlaneCrystalFormType;
 use symcrys::{
-    AffineGroupKey, AffineIdentified, CoordinateChange, CrystalForm, Dimension, DirectionElements,
+    AffineGroupKey, AffineIdentified, CoordinateChange, CrystalForm, DirectionElements, FormKinds,
     FormTypes, Hkl, Identified, Magnetic, NonMagnetic, OperationDescription, OperationKind,
-    OrbitEntry, PointGroupKey, Rational, Sense, Site, SiteSymmetry, SymOp, SymmetryPosition, Uvw,
+    OrbitEntry, PointGroupKey, Rational, Sense, Site, SiteSymmetry, SymOp, SymbolPosition, Uvw,
     Vector,
 };
 use wasm_bindgen::JsValue;
@@ -346,7 +346,7 @@ encode_fields!(ElementsParts {
     rotoinversion
 });
 
-/// [`SymmetryPosition`] as the fields of a flat result, in their order.
+/// [`SymbolPosition`] as the fields of a flat result, in their order.
 struct PositionParts {
     position: f64,
     symbol: Option<String>,
@@ -361,7 +361,7 @@ encode_fields!(PositionParts {
 
 /// The positions of the symmetry directions, a result of `operation`.
 fn positions<const N: usize>(
-    list: &[SymmetryPosition<N>],
+    list: &[SymbolPosition<N>],
     operation: &'static str,
 ) -> Result<Vec<f64>, Refusal>
 where
@@ -406,7 +406,7 @@ pub fn setting_symmetry_directions(
 ) -> Result<Vec<f64>, JsValue> {
     by_setting!(family, "symmetryDirections", point, |K, N, OPERATION| {
         let setting = setting_of!(K, key, index, OPERATION);
-        let list: &[SymmetryPosition<N>] = setting.symmetry_directions();
+        let list: &[SymbolPosition<N>] = setting.symmetry_directions();
         Ok(positions(list, OPERATION)?)
     })
 }
@@ -812,7 +812,7 @@ pub fn crystal_form_type_from_json(
 struct FormParts {
     letter: String,
     multiplicity: f64,
-    site_symmetry_symbol: String,
+    face_symmetry_symbol: String,
     is_basic: bool,
     form_type: &'static str,
     miller_indices: SymbolicParts,
@@ -821,7 +821,7 @@ struct FormParts {
 encode_fields!(FormParts {
     letter,
     multiplicity,
-    site_symmetry_symbol,
+    face_symmetry_symbol,
     is_basic,
     form_type,
     miller_indices
@@ -833,8 +833,8 @@ fn forms<const N: usize>(
     operation: &'static str,
 ) -> Result<Vec<f64>, Refusal>
 where
-    Dimension<N>: FormTypes,
-    <Dimension<N> as FormTypes>::FormType: FormTypeName,
+    FormKinds<N>: FormTypes,
+    <FormKinds<N> as FormTypes>::FormType: FormTypeName,
 {
     let parts = list
         .iter()
@@ -842,7 +842,7 @@ where
             Ok(FormParts {
                 letter: f.letter().to_string(),
                 multiplicity: count_result(f.multiplicity(), operation)?,
-                site_symmetry_symbol: f.site_symmetry_symbol().to_owned(),
+                face_symmetry_symbol: f.face_symmetry_symbol().to_owned(),
                 is_basic: f.is_basic(),
                 form_type: f.form_type().type_name(),
                 miller_indices: SymbolicParts::of(f.miller_indices()),

@@ -390,10 +390,11 @@ pub(crate) trait Holohedries: PointGroupKey {
 /// of the lattice, the geometric crystal class of its Bravais group (ITA 2016 § 1.3.4.3, p. 37;
 /// § 3.1.1.4, p. 698), which holds every point group that acts on the lattice. For one lattice
 /// system it is the holohedry of the system, one for each system (ITA 2016 § 1.3.4.4.2 and Table
-/// 1.3.4.1, p. 39); for the lattice systems of a group it is the holohedry of its crystal family,
-/// the highest of the family: `6/mmm` for a trigonal class, which acts on hexagonal and on
-/// rhombohedral lattices, the holohedry on whose symmetry elements the limiting forms lie ("for
-/// the trigonal point groups, the hexagonal holohedry", ITA 2016 § 3.2.1.2.2, p. 723).
+/// 1.3.4.1, p. 39); for the lattice systems of a group it is the holohedry of the group, that of
+/// its lattice system, and for a trigonal class, which acts on hexagonal and on rhombohedral
+/// lattices, the hexagonal holohedry `6/mmm`, the holohedry on whose symmetry elements the
+/// limiting forms lie ("for the trigonal point groups, the hexagonal holohedry", ITA 2016
+/// § 3.2.1.2.2, p. 723).
 ///
 /// # Panics
 ///

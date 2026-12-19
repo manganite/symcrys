@@ -238,7 +238,7 @@ impl<const N: usize> Hkl<N> {
 }
 
 impl Hkl<3> {
-    /// The plane (hkl) of hexagonal axes as (hkil) with i = −(h + k) (Frank, Eq. (22)).
+    /// The face (hkl) of hexagonal axes as (hkil) with i = −(h + k) (Frank, Eq. (22)).
     ///
     /// # Errors
     ///
@@ -255,14 +255,14 @@ impl Hkl<3> {
         })
     }
 
-    /// The zone axis `[uvw]` of this plane and `other`, the solution of the zone law
+    /// The zone axis `[uvw]` of this face and `other`, the solution of the zone law
     /// hu + kv + lw = 0: the cross product h₁ × h₂ reduced, so that its sign follows the order of
-    /// the planes; `None` for parallel planes.
+    /// the faces; `None` for parallel faces.
     ///
     /// # Errors
     ///
-    /// [`Error::ZeroVector`] for a plane (000); [`Error::Overflow`] for an index of magnitude 2⁶³ or
-    /// where a reduced index does not fit.
+    /// [`Error::ZeroVector`] for (000), which is no face; [`Error::Overflow`] for an index of
+    /// magnitude 2⁶³ or where a reduced index does not fit.
     pub fn zone_axis(self, other: Self) -> Result<Option<Uvw<3>>> {
         crate::error::named("Hkl::zone_axis", || {
             let operation = "Hkl::zone_axis";

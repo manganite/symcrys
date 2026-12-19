@@ -386,7 +386,7 @@ to them.
 | `Error::NotInteger` | `class NotIntegerError(SymcrysError): row: int, column: int, entry: Fraction` | `kind: 'NotInteger', data: { row: number; column: number; entry: Rational }` | Rule X. |
 | `Error::NotChangeOfBasis` | `class NotChangeOfBasisError(SymcrysError)` | `kind: 'NotChangeOfBasis', data: {}` | Rule X. |
 | `Error::NotWrittenFraction` | `class NotWrittenFractionError(SymcrysError): component: int, value: float` | `kind: 'NotWrittenFraction', data: { component: number; value: number }` | Rule X. |
-| `Error::InvalidTolerance` | `class InvalidToleranceError(SymcrysError): value: float, kind: str, bound: float` | `kind: 'InvalidTolerance', data: { value: number; kind: 'operations' \| 'directions' \| 'points' \| 'metric tensors' \| 'index symmetries of tensors'; bound: number }` | Rule X; `kind` the crate's text of the kind of tolerance, a union of literals in TypeScript. |
+| `Error::InvalidTolerance` | `class InvalidToleranceError(SymcrysError): value: float, kind: str, bound: float` | `kind: 'InvalidTolerance', data: { value: number; kind: 'operations' \| 'directions' \| 'points' \| 'metric tensors' \| 'intrinsic symmetries of tensors'; bound: number }` | Rule X; `kind` the crate's text of the kind of tolerance, a union of literals in TypeScript. |
 | `Error::DivisionByZero` | `class DivisionByZeroError(SymcrysError): operation: str` | `kind: 'DivisionByZero', data: { operation: string }` | Rule X. |
 | `Error::Parse` | `class ParseError(SymcrysError): input: str, expected: str` | `kind: 'Parse', data: { input: string; expected: string }` | Rule X. |
 | `Error::NotAGroup` | `class NotAGroupError(SymcrysError): group_defect: GroupDefect` | `kind: 'NotAGroup', data: { groupDefect: GroupDefect }` | Rule X. |
@@ -403,7 +403,7 @@ to them.
 | `Error::NotConventional` | `class NotConventionalError(SymcrysError): conventional_defect: ConventionalDefect` | `kind: 'NotConventional', data: { conventionalDefect: ConventionalDefect }` | Rule X. |
 | `Error::NotClosed` | `class NotClosedError(SymcrysError): left: int, right: int, product: int` | `kind: 'NotClosed', data: { left: number; right: number; product: number }` | Rule X. |
 | `Error::FormUnresolved` | `class FormUnresolvedError(SymcrysError): dimension: int, pivots: int` | `kind: 'FormUnresolved', data: { dimension: number; pivots: number }` | Rule X. |
-| `Error::NotIndexSymmetric` | `class NotIndexSymmetricError(SymcrysError): component: int, partner: int, deviation: float` | `kind: 'NotIndexSymmetric', data: { component: number; partner: number; deviation: number }` | Rule X. |
+| `Error::NotIntrinsicallySymmetric` | `class NotIntrinsicallySymmetricError(SymcrysError): component: int, partner: int, deviation: float` | `kind: 'NotIntrinsicallySymmetric', data: { component: number; partner: number; deviation: number }` | Rule X. |
 | `Result` | — | — | **Excluded:** an `Err` is raised or thrown; `Result<T>` is `T`. |
 | `GroupDefect` | `class GroupDefect` | `type GroupDefect = { kind: … } \| …` | Data enum (rule D). Traits: Display, Eq. |
 | `GroupDefect::MissingIdentity` | `GroupDefect.MissingIdentity()` | `{ kind: 'MissingIdentity' }` | A variant (rule D). |
@@ -482,14 +482,13 @@ to them.
 | `tolerances::SYMMETRY_ELEMENTS` | `tolerances.SYMMETRY_ELEMENTS` | `tolerances.SYMMETRY_ELEMENTS` |  |
 | `Tolerance` | `float` | `number` | **Folded:** a number parameter `tolerance` (rule O), validated by the crate. |
 | `impl TryFrom<f64> for Tolerance` | `tolerance: float` | `tolerance: number` | **Folded:** into the number parameter `tolerance`, which the crate validates (rule O). |
-| `ToleranceKind` | `module symcrys.tolerances` | `const tolerances` | A sealed trait: the kinds are no types of a binding (their rows); its counterpart is the module that holds the bound of each kind as a constant (decision 13). |
-| `ToleranceKind::BOUND` | `tolerances.OPERATIONS_TOLERANCE_BOUND, tolerances.DIRECTIONS_TOLERANCE_BOUND, tolerances.POINTS_TOLERANCE_BOUND, tolerances.METRIC_TOLERANCE_BOUND, tolerances.INDEX_SYMMETRY_TOLERANCE_BOUND: float` | `tolerances.OPERATIONS_TOLERANCE_BOUND, tolerances.DIRECTIONS_TOLERANCE_BOUND, tolerances.POINTS_TOLERANCE_BOUND, tolerances.METRIC_TOLERANCE_BOUND, tolerances.INDEX_SYMMETRY_TOLERANCE_BOUND: number` | Constants of `tolerances`, one per kind of tolerance (decision 13). |
+| `ToleranceKind` | `module symcrys.tolerances` | `const tolerances` | A sealed trait: the kinds are no types of a binding as kinds (their rows, and that of `IntrinsicSymmetry`); its counterpart is the module that holds the bound of each kind as a constant (decision 13). |
+| `ToleranceKind::BOUND` | `tolerances.OPERATIONS_TOLERANCE_BOUND, tolerances.DIRECTIONS_TOLERANCE_BOUND, tolerances.POINTS_TOLERANCE_BOUND, tolerances.METRIC_TOLERANCE_BOUND, tolerances.INTRINSIC_SYMMETRY_TOLERANCE_BOUND: float` | `tolerances.OPERATIONS_TOLERANCE_BOUND, tolerances.DIRECTIONS_TOLERANCE_BOUND, tolerances.POINTS_TOLERANCE_BOUND, tolerances.METRIC_TOLERANCE_BOUND, tolerances.INTRINSIC_SYMMETRY_TOLERANCE_BOUND: number` | Constants of `tolerances`, one per kind of tolerance (decision 13). |
 | `ToleranceKind::NAME` | — | — | **Excluded:** the name of a kind of tolerance, which the error carries (`InvalidToleranceError.kind`). |
 | `Operations` | — | — | **Excluded:** the kind of a tolerance is given by the parameter that takes it. |
 | `Directions` | — | — | **Excluded:** the kind of a tolerance is given by the parameter that takes it. |
 | `Points` | — | — | **Excluded:** the kind of a tolerance is given by the parameter that takes it. |
 | `Metric` | — | — | **Excluded:** the kind of a tolerance is given by the parameter that takes it. |
-| `IndexSymmetry` | — | — | **Excluded:** the kind of a tolerance is given by the parameter that takes it. |
 | `EPSILON` | `EPSILON: float` | `EPSILON: number` | The default of every `tolerance`. |
 
 ## Operations
@@ -533,7 +532,7 @@ the note of each row names the families, found by compiling every method for eve
 | `Setting` | `class Setting(Generic[K])` | `class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>>` | One generic type (rule G), `K` covariant and bound to the keys of the families with settings, `CatalogueKey` but the key `BlackWhitePointGroup` of a subset without settings (decision 23), in TypeScript `Exclude<CatalogueKey, BlackWhitePointGroup>` written out (decision 24); a value of key and index, compared with `==` (`equals()`), not one instance per setting (decision 11). A method that the crate gives only some families is typed on its receiver (`self`, `this`) for them, with overloads where the result type depends on the family (decision 3). Text form: `str(s)`, `Setting(K, text)`; TypeScript `toString()`, `Setting.parse(K, text)` (decision 6). Traits: Display, FromStr, Eq, Hash. |
 | `Setting::asymmetric_unit` | `asymmetric_unit(self: Setting[AffineGroupKey]) -> AsymmetricUnit` | `asymmetricUnit(this: Setting<AffineGroupKey>): AsymmetricUnit` | PG, FG, LG. |
 | `Setting::describe_operations` | `describe_operations(self: Setting[PointGroupKey]) -> list[OperationDescription]; describe_operations(self: Setting[AffineGroupKey]) -> list[AffineOperationDescription]; describe_operations(self: Setting[CatalogueKey]) -> list[OperationDescription] \| list[AffineOperationDescription]` | `describeOperations(this: Setting<PointGroupKey>): OperationDescription[]; describeOperations(this: Setting<AffineGroupKey>): AffineOperationDescription[]; describeOperations(this: Setting<Exclude<CatalogueKey, BlackWhitePointGroup>>): OperationDescription[] \| AffineOperationDescription[]` | All families; overloads per family, and one for a setting whose family the type does not tell (decision 3). |
-| `Setting::symmetry_directions` | `symmetry_directions(self: Setting[PointGroupKey]) -> list[SymmetryPosition]` | `symmetryDirections(this: Setting<PointGroupKey>): SymmetryPosition[]` | CC, MPG, PPG, LPG. |
+| `Setting::symmetry_directions` | `symmetry_directions(self: Setting[PointGroupKey]) -> list[SymbolPosition]` | `symmetryDirections(this: Setting<PointGroupKey>): SymbolPosition[]` | CC, MPG, PPG, LPG. |
 | `Setting::wyckoff_distances` | `wyckoff_distances(self: Setting[CrystalClass \| PlanePointGroup \| LinePointGroup \| AffineGroupKey], point: FractionArrayLike) -> list[WyckoffDistance[FractionArray]]; wyckoff_distances(self: Setting[CrystalClass \| PlanePointGroup \| LinePointGroup \| AffineGroupKey], point: FloatArrayLike, *, basis: LatticeBasis \| None = None, tolerance: float = EPSILON) -> list[WyckoffDistance[FloatArray]]` | `wyckoffDistances(this: Setting<CrystalClass \| PlanePointGroup \| LinePointGroup \| AffineGroupKey>, point: Rational[]): WyckoffDistance<Rational[]>[]; wyckoffDistances(this: Setting<CrystalClass \| PlanePointGroup \| LinePointGroup \| AffineGroupKey>, point: number[], options?: { basis?: LatticeBasis; tolerance?: number }): WyckoffDistance<number[]>[]` | All families but MPG. Overloads by the kind of point; the options only with a floating-point point (rule S). |
 | `Setting::wyckoff_distances_with` | `wyckoff_distances(point, *, basis, tolerance)` | `wyckoffDistances(point, { basis, tolerance })` | **Folded:** into `wyckoff_distances` (rule O). |
 | `Setting::crystal_forms` | `crystal_forms(self: Setting[CrystalClass]) -> list[CrystalForm[CrystalFormType]]; crystal_forms(self: Setting[PlanePointGroup]) -> list[CrystalForm[PlaneCrystalFormType]]; crystal_forms(self: Setting[LinePointGroup]) -> list[CrystalForm[LineCrystalFormType]]; crystal_forms(self: Setting[CrystalClass \| PlanePointGroup \| LinePointGroup]) -> list[CrystalForm[CrystalFormType \| PlaneCrystalFormType \| LineCrystalFormType]]` | `crystalForms(this: Setting<CrystalClass>): CrystalForm<CrystalFormType>[]; crystalForms(this: Setting<PlanePointGroup>): CrystalForm<PlaneCrystalFormType>[]; crystalForms(this: Setting<LinePointGroup>): CrystalForm<LineCrystalFormType>[]; crystalForms(this: Setting<CrystalClass \| PlanePointGroup \| LinePointGroup>): CrystalForm<CrystalFormType \| PlaneCrystalFormType \| LineCrystalFormType>[]` | CC, PPG, LPG; overloads per family (decision 2), and one for a setting whose family the type does not tell (a key of a union, as the setting of an `Identified`). |
@@ -569,8 +568,8 @@ the note of each row names the families, found by compiling every method for eve
 | `FamilyGroupMap` | `class FamilyGroupMap(Generic[F])` | `class FamilyGroupMap<F extends Exclude<CatalogueKey, BlackWhitePointGroup>>` | A result value with methods (rule R). Traits: Eq. |
 | `FamilyGroupMap::setting` | `setting() -> Setting[F]` | `setting(): Setting<F>` |  |
 | `FamilyGroupMap::correspondence` | `correspondence() -> list[int]` | `correspondence(): number[]` |  |
-| `Dimension` | — | — | **Excluded:** a marker of `N` for `CrystalForm::form_type`; the binding types the form type instead (decision 2). |
-| `FormTypes` | — | — | **Excluded:** as `Dimension`. |
+| `FormKinds` | — | — | **Excluded:** the kinds of crystal forms of the dimension `N`, a marker for `CrystalForm::form_type`; the binding types the form type instead (decision 2). |
+| `FormTypes` | — | — | **Excluded:** as `FormKinds`. |
 
 ## Descriptions of operations
 
@@ -650,10 +649,10 @@ the note of each row names the families, found by compiling every method for eve
 | `SymmetryElement::has_time_reversal` | `has_time_reversal: bool` | `readonly hasTimeReversal: boolean` |  |
 | `SymmetryElement::dimension` | `dimension() -> int` | `dimension(): number` |  |
 | `SymmetryElementKind` | `class SymmetryElementKind(enum.Enum)` | `type SymmetryElementKind = 'Mirror' \| 'Glide' \| 'Rotation' \| 'Screw' \| 'Rotoinversion' \| 'Centre'` | Rule E. Traits: Eq, Hash, Ord. |
-| `SymmetryPosition` | `class SymmetryPosition` | `class SymmetryPosition` | Fields only, a class as it holds `DirectionElements` (rule R). Traits: Eq. |
-| `SymmetryPosition::position` | `position: int` | `readonly position: number` |  |
-| `SymmetryPosition::symbol` | `symbol: str \| None` | `readonly symbol: string \| undefined` |  |
-| `SymmetryPosition::directions` | `directions: list[DirectionElements]` | `readonly directions: DirectionElements[]` |  |
+| `SymbolPosition` | `class SymbolPosition` | `class SymbolPosition` | Fields only, a class as it holds `DirectionElements` (rule R). Traits: Eq. |
+| `SymbolPosition::position` | `position: int` | `readonly position: number` |  |
+| `SymbolPosition::symbol` | `symbol: str \| None` | `readonly symbol: string \| undefined` |  |
+| `SymbolPosition::directions` | `directions: list[DirectionElements]` | `readonly directions: DirectionElements[]` |  |
 | `DirectionElements` | `class DirectionElements` | `class DirectionElements` | A result value with methods (rule R). Traits: Eq, Hash. |
 | `DirectionElements::direction` | `direction() -> Uvw` | `direction(): Uvw` |  |
 | `DirectionElements::has_mirror` | `has_mirror() -> bool` | `hasMirror(): boolean` |  |
@@ -679,7 +678,7 @@ the note of each row names the families, found by compiling every method for eve
 | `CrystalForm` | `class CrystalForm(Generic[F])` | `class CrystalForm<F>` | One generic type (rule G), generic over its form type `F` in place of `N` (decision 2). A result value with methods. Traits: Eq. |
 | `CrystalForm::letter` | `letter() -> str` | `letter(): string` | A `char`. |
 | `CrystalForm::multiplicity` | `multiplicity() -> int` | `multiplicity(): number` |  |
-| `CrystalForm::site_symmetry_symbol` | `site_symmetry_symbol() -> str` | `siteSymmetrySymbol(): string` |  |
+| `CrystalForm::face_symmetry_symbol` | `face_symmetry_symbol() -> str` | `faceSymmetrySymbol(): string` |  |
 | `CrystalForm::is_basic` | `is_basic() -> bool` | `isBasic(): boolean` |  |
 | `CrystalForm::form_type` | `form_type() -> F` | `formType(): F` |  |
 | `CrystalForm::miller_indices` | `miller_indices() -> SymbolicIndices` | `millerIndices(): SymbolicIndices` |  |
@@ -844,7 +843,7 @@ the note of each row names the families, found by compiling every method for eve
 | `TensorRank::ALL` | `list(TensorRank)` | `TensorRank.ALL: TensorRank[]` | **Native:** Python: the iteration of the enum, defined in the order of `ALL`. |
 | `TensorRank::number` | `number() -> int` | `TensorRank.number(x: TensorRank): number` | TypeScript: a function of the namespace of the union (rule E). |
 | `TensorRank::new` | `TensorRank(indices: int)` | `TensorRank.from(indices: number): TensorRank` | Python: the enum made from the number of indices (`_missing_`). TypeScript: a union has no constructor; the namespace function `from`, as for the conversions of rule C. |
-| `IntrinsicSymmetry` | `class IntrinsicSymmetry(enum.Enum)` | `type IntrinsicSymmetry = 'General' \| 'SymmetricFirstPair' \| 'SymmetricLastPair' \| 'TotallySymmetric' \| 'Antisymmetric' \| 'SymmetricPairs' \| 'SymmetricPairsExchangeable'` | Rule E. Traits: Display, FromStr, Eq, Hash. |
+| `IntrinsicSymmetry` | `class IntrinsicSymmetry(enum.Enum)` | `type IntrinsicSymmetry = 'General' \| 'SymmetricFirstPair' \| 'SymmetricLastPair' \| 'TotallySymmetric' \| 'Antisymmetric' \| 'SymmetricPairs' \| 'SymmetricPairsExchangeable'` | Rule E. Also the kind of a tolerance (`Tolerance<IntrinsicSymmetry>`), given in a binding by the parameter that takes it, as the other kinds. Traits: Display, FromStr, Eq, Hash. |
 | `IntrinsicSymmetry::ALL` | `list(IntrinsicSymmetry)` | `IntrinsicSymmetry.ALL: IntrinsicSymmetry[]` | **Native:** Python: the iteration of the enum, defined in the order of `ALL`. |
 | `IntrinsicSymmetry::applies_at` | `applies_at(rank: TensorRank) -> bool` | `IntrinsicSymmetry.appliesAt(x: IntrinsicSymmetry, rank: TensorRank): boolean` | TypeScript: a function of the namespace of the union (rule E). |
 | `TimeParity` | `class TimeParity(enum.Enum)` | `type TimeParity = 'Even' \| 'Odd'` | Rule E. Traits: Display, FromStr, Eq, Hash. |
@@ -1459,7 +1458,7 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
     parts (`SymbolicIndices`), has no public constructor; its JSON form is the text that the crate
     writes and what reading it needs besides (`{ text, dimension }`), read back by the crate.
 22. **Results the crate makes only itself** (TypeScript). A result of the crate without a
-    constructor of its parts (`SymmetryPosition`, `DirectionElements`, `SiteSymmetry`,
+    constructor of its parts (`SymbolPosition`, `DirectionElements`, `SiteSymmetry`,
     `OrbitEntry`, `Identified`, `AffineIdentified`, `CartesianIdentified`, `CrystalForm`,
     `WyckoffPosition`, `MagneticWyckoffPosition`, `WyckoffDistance`, `AsymmetricUnit`,
     `FamilyGroupMap`, `TensorForm`), and a struct of public fields of which the package makes no value of a

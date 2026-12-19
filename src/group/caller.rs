@@ -12,11 +12,15 @@ use crate::tolerances::CALLER_GROUP_ORDER;
 use std::collections::HashSet;
 use std::sync::OnceLock;
 
-/// The exact operations of a caller, in the basis of a lattice whose translations are ℤᴺ, as a
-/// group modulo ℤᴺ: in the plane (`N` = 2) a plane group, for instance the operations of a
-/// pattern. The operations are integer matrices W with rational translations w, read exactly; a
-/// caller with translations in floating point reads them as fractions first, with a tolerance of
-/// its own.
+/// A group with translations given by a caller: a group of affine operations (W, w), the
+/// matrix–column pairs of ITA 2016 § 1.2.2.1 (p. 13), whose translations are those of a lattice of
+/// full rank, ℤᴺ in the basis of the operations, held as a group modulo ℤᴺ. On the line it is a
+/// line group, in the plane (`N` = 2) a plane group, for instance the operations of a pattern, in
+/// space a space group; its point group is the group of the linear parts W
+/// ([`point_group_map`](Self::point_group_map)). `Affine` names its operations, as against the
+/// point operations of a point group, not a group of all affine maps. The operations are integer
+/// matrices W with rational translations w, read exactly; a caller with translations in floating
+/// point reads them as fractions first, with a tolerance of its own.
 ///
 /// The group is closed once, modulo ℤᴺ, when it is made. Its elements are listed in
 /// [`reduced_operations`](Self::reduced_operations), and the indices that site symmetries and
@@ -45,8 +49,8 @@ pub struct AffineGroup<const N: usize> {
     group: Group<AffineLaw<N, NonMagnetic>>,
     point_group_map: PointGroupMap<N>,
     complete: bool,
-    /// The fixed sets of the site groups modulo ℤᴺ with the orders of the site groups, computed
-    /// on the first point in floating point.
+    /// The fixed sets of the site-symmetry groups modulo ℤᴺ with the orders of the site-symmetry
+    /// groups, computed on the first point in floating point.
     special: OnceLock<Box<[(FixedSet<N>, usize)]>>,
 }
 
@@ -148,8 +152,8 @@ impl<const N: usize> AffineGroup<N> {
         &self.group
     }
 
-    /// The fixed sets of the site groups other than the identity modulo ℤᴺ, each with the order
-    /// of its site group, computed once.
+    /// The fixed sets of the site-symmetry groups other than the identity modulo ℤᴺ, each with the
+    /// order of its site-symmetry group, computed once.
     ///
     /// # Errors
     ///

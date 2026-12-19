@@ -1,8 +1,8 @@
-//! What the crystal classes give the computation of their crystal forms: the frame of each
-//! setting (the holohedry of its crystal family, with rhombohedral axes in the hexagonal basis,
-//! and the order of its faces) and the convention data where ITA's choice follows no rule
-//! (GUIDE.md §3). Each entry of the data names the setting by its class and index; where that is
-//! not the default setting, a comment gives its short symbol.
+//! What the crystal classes give the computation of their crystal forms: the frame of each setting
+//! (the holohedry of its class, for a trigonal class the hexagonal holohedry, with rhombohedral
+//! axes in the hexagonal basis, and the order of its faces) and the convention data where ITA's
+//! choice follows no rule (GUIDE.md §3). Each entry of the data names the setting by its class and
+//! index; where that is not the default setting, a comment gives its short symbol.
 
 use super::{AxialSystem, CrystalClass, CrystalSystem};
 use crate::analysis::CrystalForm;
@@ -50,9 +50,9 @@ const FIRST_LIMITING_FACES: &[(CrystalClass, usize, &[&str])] = &[
     (CrystalClass::Bar3M, 3, &["h,k,2k-h"]),
 ];
 
-/// The holohedry of the crystal family of a setting, that of the lattice systems of its class
-/// ([`point_group::holohedry`]): `6/mmm` for the hexagonal family also with rhombohedral axes, with
-/// the unique axis of a monoclinic setting.
+/// The holohedry of a setting, that of the lattice systems of its class
+/// ([`point_group::holohedry`]): for a trigonal class the hexagonal holohedry `6/mmm`, also with
+/// rhombohedral axes; with the unique axis of a monoclinic setting.
 fn holohedry(setting: Setting<CrystalClass>) -> Setting<CrystalClass> {
     let class =
         point_group::holohedry::<CrystalClass>(CrystalClass::lattice_systems_of(setting.key()));

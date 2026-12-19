@@ -9,8 +9,8 @@ fn spec(rank: TensorRank, intrinsic: IntrinsicSymmetry) -> TensorSpec {
     TensorSpec::new(rank, TensorKind::Polar, intrinsic).unwrap()
 }
 
-/// A deterministic tensor with the index symmetry of the specification: pseudo-random components
-/// averaged over the group of signed permutations that the symmetry generates.
+/// A deterministic tensor with the intrinsic symmetry of the specification: pseudo-random
+/// components averaged over the group of signed permutations that the symmetry generates.
 fn symmetric(s: TensorSpec) -> Tensor<3> {
     let rank = s.rank().number();
     let dim = 3_usize.pow(u32::try_from(rank).unwrap());
@@ -162,7 +162,7 @@ fn a_voigt_array_that_is_no_tensor_of_the_specification_is_refused() {
     let factors = [VoigtFactor::One, VoigtFactor::One];
     assert!(matches!(
         Tensor::<3>::read_voigt(exchangeable, &Voigt::SixBySix(m), &factors),
-        Err(Error::NotIndexSymmetric { .. })
+        Err(Error::NotIntrinsicallySymmetric { .. })
     ));
     m[1][0] = 1.0;
     assert!(Tensor::<3>::read_voigt(exchangeable, &Voigt::SixBySix(m), &factors).is_ok());
@@ -198,7 +198,7 @@ fn a_voigt_array_that_is_no_tensor_of_the_specification_is_refused() {
     v[0][3] = 2.0;
     assert!(matches!(
         Tensor::<3>::read_voigt(total, &Voigt::ThreeBySix(v), &[VoigtFactor::Two]),
-        Err(Error::NotIndexSymmetric { .. })
+        Err(Error::NotIntrinsicallySymmetric { .. })
     ));
     v[1][4] = 2.0;
     v[2][5] = 2.0;

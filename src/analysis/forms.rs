@@ -3,21 +3,22 @@
 //! limiting forms, the kind of each, and its first face. A face of N dimensions is a row h acted
 //! on as h·W: a face (hkl) in three dimensions, an edge (hk) in the plane, a point (h) on the line.
 //!
-//! The faces of a form are an orbit of the group; its kind follows from the number of its faces
-//! and its eigensymmetry, the orthogonal maps that permute them, found exactly in a metric of the
-//! crystal family without special lengths or angles. The basic form of a position lies on its
-//! first face, which its site symmetry fixes. A limiting form of a position is a form on a
-//! subspace of its faces whose faces have the same site symmetry, on an element of the holohedry
-//! of the crystal family, of another kind than the basic form. What a family decides, the setting
-//! of its holohedry, the order of its faces and the choices of ITA that follow no rule, the family
-//! gives as data ([`FormFamily`]; `docs/conventions.md`, "Crystal forms").
+//! The faces of a form are an orbit of the group; its kind follows from the number of its faces and
+//! its eigensymmetry, the orthogonal maps that permute them, found exactly in a metric of the
+//! crystal family without special lengths or angles. The basic form of a position lies on its first
+//! face, which its site symmetry fixes. A limiting form of a position is a form on a subspace of
+//! its faces whose faces have the same face symmetry, on an element of the holohedry of the group
+//! (that of its lattice system; for a trigonal class the hexagonal holohedry, ITA 2016 § 3.2.1.2.2,
+//! p. 723), of another kind than the basic form. What a family decides, the setting of its
+//! holohedry, the order of its faces and the choices of ITA that follow no rule, the family gives
+//! as data ([`FormFamily`]; `docs/conventions.md`, "Crystal forms").
 
 use std::cmp::Reverse;
 
 use super::wyckoff::point::{Family, Table, listed, positions_of};
 use super::wyckoff::subspaces::key;
 use crate::basis::indices::SymbolicIndices;
-use crate::catalogue::{Cache, Dimension, FormTypes, PointGroupKey, Setting};
+use crate::catalogue::{Cache, FormKinds, FormTypes, PointGroupKey, Setting};
 use crate::math::integer::lcm_i64;
 use crate::math::{Matrix, Rational};
 use crate::op::PointOp;
@@ -40,24 +41,24 @@ use work::Work;
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[cfg_attr(
     feature = "serde",
-    serde(bound(serialize = "<Dimension<N> as FormTypes>::FormType: serde::Serialize"))
+    serde(bound(serialize = "<FormKinds<N> as FormTypes>::FormType: serde::Serialize"))
 )]
 #[must_use]
 pub struct CrystalForm<const N: usize>
 where
-    Dimension<N>: FormTypes,
+    FormKinds<N>: FormTypes,
 {
     letter: char,
     multiplicity: usize,
-    site_symmetry_symbol: Box<str>,
+    face_symmetry_symbol: Box<str>,
     basic: bool,
-    form_type: <Dimension<N> as FormTypes>::FormType,
+    form_type: <FormKinds<N> as FormTypes>::FormType,
     miller_indices: SymbolicIndices<N>,
 }
 
 impl<const N: usize> CrystalForm<N>
 where
-    Dimension<N>: FormTypes,
+    FormKinds<N>: FormTypes,
 {
     /// The Wyckoff letter of the position.
     #[must_use]
@@ -71,16 +72,18 @@ where
         self.multiplicity
     }
 
-    /// The oriented site-symmetry symbol of the position, as
+    /// The symbol of the oriented face symmetry of the form, the group of the operations that
+    /// transform its first face (in the plane its first edge) onto itself (ITA 2016 § 3.2.1.2.2,
+    /// pp. 722–723): the oriented site-symmetry symbol of its Wyckoff position, as
     /// [`WyckoffPosition::site_symmetry_symbol`](crate::WyckoffPosition::site_symmetry_symbol)
     /// gives it.
     #[must_use]
-    pub fn site_symmetry_symbol(&self) -> &str {
-        &self.site_symmetry_symbol
+    pub fn face_symmetry_symbol(&self) -> &str {
+        &self.face_symmetry_symbol
     }
 
     /// Whether the form is a basic form of the position, printed first; otherwise a limiting form,
-    /// whose faces have the site symmetry of the position but lie on an element of the holohedry
+    /// whose faces have the face symmetry of the position but lie on an element of the holohedry
     /// (ITA 2016 § 3.2.1.2.2, p. 723).
     #[must_use]
     pub fn is_basic(&self) -> bool {
@@ -88,7 +91,7 @@ where
     }
 
     /// The kind of the form.
-    pub fn form_type(&self) -> <Dimension<N> as FormTypes>::FormType {
+    pub fn form_type(&self) -> <FormKinds<N> as FormTypes>::FormType {
         self.form_type
     }
 
@@ -233,8 +236,9 @@ const SMALL: &str = "the operations and faces of a point group have small entrie
 /// What a family decides of a setting for the computation of its crystal forms.
 #[derive(Debug, Clone)]
 pub(crate) struct FormFrame<K, const N: usize> {
-    /// The holohedry of the crystal family, in the orientation of the setting: the setting whose
-    /// basis the computation works in.
+    /// The holohedry of the group (that of its lattice system; for a trigonal class the hexagonal
+    /// holohedry), in the orientation of the setting: the setting whose basis the computation works
+    /// in.
     pub(crate) holohedry: Setting<K>,
     /// The change into the basis of the holohedry, where it is not that of the setting.
     pub(crate) change: Option<BasisChange<N>>,
@@ -244,7 +248,7 @@ pub(crate) struct FormFrame<K, const N: usize> {
     pub(crate) bravais_miller: bool,
     /// Whether, at equal number of free indices, the limiting forms whose faces are parallel to
     /// the last axis (their last index zero) come first: in three dimensions outside the cubic
-    /// family, the faces parallel to c.
+    /// crystal family, the faces parallel to c.
     pub(crate) last_axis_first: bool,
 }
 
@@ -299,7 +303,7 @@ pub(crate) trait FormFamily<const N: usize>: Family<N> {
     /// The cache of the forms of the family.
     fn forms_cache() -> &'static Cache<Self, Box<[Box<[CrystalForm<N>]>]>>
     where
-        Dimension<N>: FormTypes;
+        FormKinds<N>: FormTypes;
 
     /// The condition a face meets, where two kinds differ by it; none in a family whose kinds have
     /// none.
@@ -314,7 +318,7 @@ fn forms<K: FormFamily<N>, const N: usize>(
     conventions: &FormConventions<K, K::Kind>,
 ) -> Box<[CrystalForm<N>]>
 where
-    Dimension<N>: FormTypes<FormType = K::Kind>,
+    FormKinds<N>: FormTypes<FormType = K::Kind>,
 {
     let frame = K::form_frame(setting);
     let work = Work::new(setting, &frame);
@@ -341,7 +345,7 @@ where
         let form = |basic: bool, form_type: K::Kind, miller_indices| CrystalForm {
             letter: p.letter(),
             multiplicity: p.multiplicity(),
-            site_symmetry_symbol: p.site_symmetry_symbol().into(),
+            face_symmetry_symbol: p.site_symmetry_symbol().into(),
             basic,
             form_type,
             miller_indices,
@@ -421,13 +425,13 @@ where
 
 pub(crate) mod family {
     use super::{CrystalForm, FormFamily, forms};
-    use crate::catalogue::{Dimension, FormTypes, PointGroupKey, Setting};
+    use crate::catalogue::{FormKinds, FormTypes, PointGroupKey, Setting};
 
     /// The families of point groups whose settings have crystal forms in dimension N: the
     /// crystal classes, the plane point groups and the point groups of one dimension.
     pub trait Forms<const N: usize>: PointGroupKey
     where
-        Dimension<N>: FormTypes,
+        FormKinds<N>: FormTypes,
     {
         /// The crystal forms of a setting.
         fn crystal_forms_of(setting: Setting<Self>) -> &'static [CrystalForm<N>];
@@ -436,7 +440,7 @@ pub(crate) mod family {
     impl<K, const N: usize> Forms<N> for K
     where
         K: FormFamily<N>,
-        Dimension<N>: FormTypes<FormType = K::Kind>,
+        FormKinds<N>: FormTypes<FormType = K::Kind>,
     {
         fn crystal_forms_of(setting: Setting<Self>) -> &'static [CrystalForm<N>] {
             let all = K::forms_cache().get(setting.key(), |key| {
@@ -491,7 +495,7 @@ impl<K: PointGroupKey> Setting<K> {
     pub fn crystal_forms<const N: usize>(self) -> &'static [CrystalForm<N>]
     where
         K: family::Forms<N>,
-        Dimension<N>: FormTypes,
+        FormKinds<N>: FormTypes,
     {
         K::crystal_forms_of(self)
     }

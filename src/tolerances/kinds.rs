@@ -14,7 +14,7 @@ mod sealed {
 }
 
 /// A kind of compared object, with the metric of its tolerance and the bound of that metric.
-pub trait ToleranceKind: sealed::Sealed + Copy + fmt::Debug + Default + 'static {
+pub trait ToleranceKind: sealed::Sealed + Copy + fmt::Debug + 'static {
     /// The bound below which a tolerance of the kind says something.
     const BOUND: f64;
     /// The name of the kind, for messages.
@@ -22,9 +22,14 @@ pub trait ToleranceKind: sealed::Sealed + Copy + fmt::Debug + Default + 'static 
 }
 
 /// The kinds, each with its bound and the reason of its bound, a phrase that ends the rustdoc of
-/// the kind and is given in words by [`reason_of_bound`] to the text of a refused tolerance.
+/// the kind and is given in words by [`reason_of_bound`] to the text of a refused tolerance: a
+/// marker type of its own, or, in brackets after them, a type of the crate that names what is
+/// compared.
 macro_rules! kinds {
-    ($($(#[$doc:meta])* $name:ident = $bound:expr, $text:literal, $reason:literal;)*) => {
+    (
+        $($(#[$doc:meta])* $name:ident = $bound:expr, $text:literal, $reason:literal;)*
+        [$($(#[$tdoc:meta])* $ty:path = $tbound:expr, $ttext:literal, $treason:literal;)*]
+    ) => {
         $(
             $(#[$doc])*
             #[doc = concat!($reason, ".")]
@@ -38,12 +43,22 @@ macro_rules! kinds {
                 const NAME: &'static str = $text;
             }
         )*
+        $(
+            impl sealed::Sealed for $ty {}
+
+            $(#[$tdoc])*
+            #[doc = concat!($treason, ".")]
+            impl ToleranceKind for $ty {
+                const BOUND: f64 = $tbound;
+                const NAME: &'static str = $ttext;
+            }
+        )*
 
         /// Why a tolerance of the kind named `kind` ([`ToleranceKind::NAME`]) stays below its
         /// bound, in words for the text of [`Error::InvalidTolerance`]: the phrase that ends the
         /// rustdoc of the kind. None for a name of no kind.
         pub(crate) fn reason_of_bound(kind: &str) -> Option<&'static str> {
-            [$(($text, $reason)),*]
+            [$(($text, $reason),)* $(($ttext, $treason)),*]
                 .into_iter()
                 .find_map(|(name, reason)| (name == kind).then_some(reason))
         }
@@ -72,12 +87,16 @@ kinds! {
     Metric = 1.0, "metric tensors",
         "a diagonal entry is |R·eᵢ|² − 1 for a Cartesian unit vector eᵢ, above −1, so that a \
          tolerance of 1 or more would take every shortening along an axis for a kept metric";
-    /// The index symmetry of a tensor, per component, relative to its largest component; a
-    /// tolerance above 1, up to 2, would tell apart only a component and a signed partner of the
-    /// opposite sign. Bound 1, a convention of the crate (`docs/conventions.md`, "Tolerances"):
-    IndexSymmetry = 1.0, "index symmetries of tensors",
-        "the largest component against a partner of zero deviates by 1, so that a tolerance below \
-         1 refuses the largest component without its partner";
+    [
+        /// The intrinsic symmetry of a tensor as the kind of a tolerance
+        /// (`Tolerance<IntrinsicSymmetry>`): its components compared with their partners under
+        /// the symmetry, per component, relative to its largest component; a tolerance above 1, up
+        /// to 2, would tell apart only a component and a signed partner of the opposite sign.
+        /// Bound 1, a convention of the crate (`docs/conventions.md`, "Tolerances"):
+        crate::tensor::IntrinsicSymmetry = 1.0, "intrinsic symmetries of tensors",
+            "the largest component against a partner of zero deviates by 1, so that a tolerance \
+             below 1 refuses the largest component without its partner";
+    ]
 }
 
 /// A validated tolerance for objects of kind `K`.
@@ -152,6 +171,7 @@ impl<K: ToleranceKind> TryFrom<f64> for Tolerance<K> {
 #[allow(clippy::float_cmp)] // the values are given exactly
 mod tests {
     use super::*;
+    use crate::IntrinsicSymmetry;
 
     /// The reason of each bound gives the bound as a value; this ties the value written in the
     /// reason to the bound.
@@ -169,8 +189,8 @@ mod tests {
             (Points::NAME, Points::BOUND, "at most 1/2 apart", 0.5),
             (Metric::NAME, Metric::BOUND, "a tolerance of 1 or more", 1.0),
             (
-                IndexSymmetry::NAME,
-                IndexSymmetry::BOUND,
+                IntrinsicSymmetry::NAME,
+                IntrinsicSymmetry::BOUND,
                 "a tolerance below 1 ",
                 1.0,
             ),

@@ -620,9 +620,9 @@ fn op3(w: [[i64; 3]; 3], t: [Rational; 3]) -> AffineOp<3> {
 
 #[test]
 fn a_point_in_floating_point_near_where_twofold_axes_meet_is_set_onto_that_point() {
-    // P222 (ITA 2006, No. 16): the axes 2 along x, y and z meet at the origin, the fixed set of
-    // the site group 222, which no single operation has as its fixed set. A point 10⁻⁷ from the
-    // origin is set onto it; one near the axis 0,y,0 onto the axis, its y kept; one near
+    // P222 (ITA 2006, No. 16): the axes 2 along x, y and z meet at the origin, the fixed set of the
+    // site-symmetry group 222, which no single operation has as its fixed set. A point 10⁻⁷ from
+    // the origin is set onto it; one near the axis 0,y,0 onto the axis, its y kept; one near
     // 1/2,1/2,z onto that axis.
     let x2 = op3([[1, 0, 0], [0, -1, 0], [0, 0, -1]], [Rational::ZERO; 3]);
     let y2 = op3([[-1, 0, 0], [0, 1, 0], [0, 0, -1]], [Rational::ZERO; 3]);

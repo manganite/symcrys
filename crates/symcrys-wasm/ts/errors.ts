@@ -262,7 +262,7 @@ export interface SymcrysErrorData {
       | 'directions'
       | 'points'
       | 'metric tensors'
-      | 'index symmetries of tensors';
+      | 'intrinsic symmetries of tensors';
     readonly bound: number;
   };
   /** A division by zero. */
@@ -298,8 +298,8 @@ export interface SymcrysErrorData {
   readonly NotClosed: { readonly left: number; readonly right: number; readonly product: number };
   /** A tensor form that is not resolved beyond the deviation of the operations. */
   readonly FormUnresolved: { readonly dimension: number; readonly pivots: number };
-  /** A tensor that lacks the index symmetry of its specification. */
-  readonly NotIndexSymmetric: {
+  /** A tensor that lacks the intrinsic symmetry of its specification. */
+  readonly NotIntrinsicallySymmetric: {
     readonly component: number;
     readonly partner: number;
     readonly deviation: number;

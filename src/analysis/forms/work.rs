@@ -19,13 +19,13 @@ use crate::math::Matrix;
 use crate::math::normal_form::{nullspace, primitive_echelon};
 
 /// The diagonal of a positive definite form whose average over a holohedry is the metric of the
-/// faces of a cell of its family with no special ratio of lengths and no special angle, so that
-/// no form is special by the metric: with c = a a tetragonal dipyramid on (hhl) could be an
-/// octahedron. Its entries off the diagonal are i + j, so that in three dimensions it is
-/// [[5, 1, 2], [1, 7, 3], [2, 3, 13]], whose averages are 5 : 7 : 13 (orthorhombic), 6 : 13
-/// (tetragonal) and a*² : c*² = 22 : 39 with γ* = 60° (hexagonal); in the plane [[5, 1], [1, 7]].
-/// The tests check that the kinds of the forms of small faces do not depend on it. Sample data of
-/// the computation, not a tolerance.
+/// faces of a cell of its crystal family with no special ratio of lengths and no special angle, so
+/// that no form is special by the metric: with c = a a tetragonal dipyramid on (hhl) could be an
+/// octahedron. Its entries off the diagonal are i + j, so that in three dimensions it is [[5, 1,
+/// 2], [1, 7, 3], [2, 3, 13]], whose averages are 5 : 7 : 13 (orthorhombic), 6 : 13 (tetragonal)
+/// and a*² : c*² = 22 : 39 with γ* = 60° (hexagonal); in the plane [[5, 1], [1, 7]]. The tests
+/// check that the kinds of the forms of small faces do not depend on it. Sample data of the
+/// computation, not a tolerance.
 const GENERAL_DIAGONAL: &[i64] = &[5, 7, 13];
 
 /// The coefficients of the sample faces of a subspace of dimension 1, 2 and 3 in its basis: small

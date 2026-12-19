@@ -160,7 +160,7 @@ export type IntrinsicSymmetry =
 /** The functions and constants of {@link IntrinsicSymmetry}, each the crate's. */
 export const IntrinsicSymmetry: {
   /**
-   * The 7 index symmetries, in the order of the crate.
+   * The 7 intrinsic symmetries, in the order of the crate.
    *
    * @example
    * ```ts
@@ -171,7 +171,7 @@ export const IntrinsicSymmetry: {
    */
   readonly ALL: readonly IntrinsicSymmetry[];
   /**
-   * Whether the index symmetry applies at the rank: every rank for none, from rank 2 for a
+   * Whether the intrinsic symmetry applies at the rank: every rank for none, from rank 2 for a
    * symmetric pair or total symmetry, rank 2 for antisymmetry, rank 4 for symmetric pairs.
    *
    * @throws TypeError where `x` is no `IntrinsicSymmetry` or `rank` no `TensorRank`.
@@ -196,7 +196,7 @@ export const IntrinsicSymmetry: {
    */
   format(x: IntrinsicSymmetry): string;
   /**
-   * The index symmetry of its text form.
+   * The intrinsic symmetry of its text form.
    *
    * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
    * any other text.
@@ -401,7 +401,7 @@ export const VoigtFactor: {
   factor: (x: VoigtFactor) => call(() => native.voigt_factor_factor(x)),
 });
 
-/** The fields of a specification as the crate gave them: its rank, kind and index symmetry. */
+/** The fields of a specification as the crate gave them: its rank, kind and intrinsic symmetry. */
 type SpecFields = readonly [TensorRank, TensorKind, IntrinsicSymmetry];
 
 /** The specification of the fields the crate gave, the first three of `fields`. */
@@ -457,10 +457,10 @@ export class TensorSpec {
   readonly #fields: SpecFields;
 
   /**
-   * The specification of the rank, the kind and the index symmetry, which the crate checks.
+   * The specification of the rank, the kind and the intrinsic symmetry, which the crate checks.
    *
    * @throws TypeError where a field is no member of its type; a {@link SymcrysError} of the kind
-   * `InvalidInput` for an index symmetry that does not apply at the rank.
+   * `InvalidInput` for an intrinsic symmetry that does not apply at the rank.
    * @example
    * ```ts
    * import { TensorSpec } from 'symcrys';
@@ -966,9 +966,9 @@ function voigtOf(data: Float64Array): readonly number[] | readonly (readonly num
 }
 
 /**
- * A property tensor of one, two or three dimensions with its components: a specification and
- * its Nⁿ Cartesian components, flat with the first index the slowest (`t_ijk` at `9i + 3j + k`
- * in space). The index symmetry of the specification is checked once when it is made, within the
+ * A property tensor of one, two or three dimensions with its components: a specification and its Nⁿ
+ * Cartesian components, flat with the first index the slowest (`t_ijk` at `9i + 3j + k` in space).
+ * The intrinsic symmetry of the specification is checked once when it is made, within the
  * tolerance; it holds the crate's value in the WebAssembly module, which the garbage collector
  * releases.
  *
@@ -987,7 +987,7 @@ export class Tensor {
 
   /**
    * The tensor of the components, checked by the crate: Nⁿ finite numbers for rank n, with the
-   * index symmetry of the specification within the tolerance, per component relative to the
+   * intrinsic symmetry of the specification within the tolerance, per component relative to the
    * largest. The dimension is that of the number of components, and an option where it does not
    * tell it: a tensor of rank 0 has one component in every dimension.
    *
@@ -996,7 +996,7 @@ export class Tensor {
    * not 1, 2 or 3, and for a tensor of rank 0 without a dimension; a {@link SymcrysError} of the
    * kind `InvalidInput` for another number of components than that of the dimension given,
    * `NotFinite` for a component that is not finite, `InvalidTolerance` for a tolerance that
-   * cannot hold, `NotIndexSymmetric` for components without the index symmetry.
+   * cannot hold, `NotIntrinsicallySymmetric` for components without the intrinsic symmetry.
    * @example
    * ```ts
    * import { Tensor, TensorSpec } from 'symcrys';
@@ -1071,14 +1071,14 @@ export class Tensor {
    * numbers at rank 2, a 3 × 6 or 6 × 3 matrix at rank 3 (symmetric in its last or first pair), a
    * 6 × 6 matrix at rank 4; each component of a Voigt index 4, 5 or 6 divided by the factor of its
    * pair, one factor per contracted pair (ITC Vol. D § 1.1.4.10, pp. 24–27). The tensor has the
-   * index symmetry of the specification within the tolerance.
+   * intrinsic symmetry of the specification within the tolerance.
    *
    * @throws TypeError where `spec` is no `TensorSpec`, an entry no number, `factors` no array or
    * a factor no `VoigtFactor`; a `RangeError` for an array of no shape of the notation; a
    * {@link SymcrysError} of the kind `InvalidInput` for a specification the notation does not
    * contract, another number of factors or another shape than the specification gives,
    * `NotFinite` for an entry that is not finite, `InvalidTolerance` for a tolerance that cannot
-   * hold, `NotIndexSymmetric` for an array that is no tensor of the specification.
+   * hold, `NotIntrinsicallySymmetric` for an array that is no tensor of the specification.
    * @example
    * ```ts
    * import { Tensor, TensorProperty } from 'symcrys';

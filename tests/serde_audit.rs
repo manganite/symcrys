@@ -508,9 +508,10 @@ fn tensors_are_read_back_or_refused() {
     }
 }
 
-/// The oriented site-symmetry symbol is written under its key.
-fn written_symbol(json: &serde_json::Value, symbol: &str) {
-    assert_eq!(json["site_symmetry_symbol"], json!(symbol));
+/// The oriented site-symmetry symbol of a position, or the oriented face-symmetry symbol of a
+/// crystal form, is written under its key.
+fn written_symbol(json: &serde_json::Value, key: &str, symbol: &str) {
+    assert_eq!(json[key], json!(symbol));
 }
 
 #[test]
@@ -520,14 +521,18 @@ fn the_results_of_the_catalogue_are_written() {
             for position in setting.wyckoff_positions() {
                 let json = serde_json::to_value(position).expect("written");
                 assert_eq!(json["letter"], json!(position.letter().to_string()));
-                written_symbol(&json, position.site_symmetry_symbol());
+                written_symbol(
+                    &json,
+                    "site_symmetry_symbol",
+                    position.site_symmetry_symbol(),
+                );
                 for coordinates in position.coordinates() {
                     round_trip(coordinates);
                 }
             }
             for form in setting.crystal_forms() {
                 let json = serde_json::to_value(form).expect("written");
-                written_symbol(&json, form.site_symmetry_symbol());
+                written_symbol(&json, "face_symmetry_symbol", form.face_symmetry_symbol());
                 round_trip(form.miller_indices());
             }
             serde_json::to_value(setting.symmetry_directions()).expect("written");
@@ -659,7 +664,11 @@ fn the_wyckoff_positions_of_the_magnetic_point_groups_are_written_with_their_own
                         "site_symmetry_symbol"
                     ]
                 );
-                written_symbol(&json, position.site_symmetry_symbol());
+                written_symbol(
+                    &json,
+                    "site_symmetry_symbol",
+                    position.site_symmetry_symbol(),
+                );
                 assert_eq!(
                     json["site_symmetry_operations"],
                     json!(position.site_symmetry_operations())
@@ -753,7 +762,7 @@ fn a_tensor_is_read_by_its_form_and_every_tensor_the_crate_holds_is_read_back() 
     .expect("within 0.995");
     round_trip(&tensor);
     round_trip(&tensor.rotated(&turn).expect("rotated"));
-    // Components without the index symmetry are read as they are: it is checked by `new`.
+    // Components without the intrinsic symmetry are read as they are: it is checked by `new`.
     let spec_json = serde_json::to_value(spec).expect("written");
     let read: Tensor<3> = serde_json::from_value(
         json!({"spec": spec_json, "components": [1.0, -1.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0]}),

@@ -169,7 +169,10 @@ impl point_group::Holohedries for CrystalClass {
     }
 }
 
-/// A crystal system (ITA 2016 Table 3.2.2.1, p. 738).
+/// A crystal system (ITA 2016 § 1.3.4.4.3 and Table 1.3.4.2, p. 39; Table 2.1.1.1, p. 143): a
+/// classification of the point groups by the Bravais types of lattices on which they act, joining
+/// the geometric crystal classes that act on the same Bravais types. In the order of ITA 2016
+/// Table 3.2.2.1 (p. 738).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
@@ -193,8 +196,8 @@ pub enum CrystalSystem {
 
 impl CrystalSystem {
     /// The crystal family (ITA 2016 Table 2.1.1.1, p. 143): the trigonal and the hexagonal systems
-    /// form the hexagonal family, every other system the family of its name. Convention data: the
-    /// classification of that table.
+    /// form the hexagonal crystal family, every other crystal system the crystal family of its
+    /// name. Convention data: the classification of that table.
     pub const fn family(self) -> CrystalFamily {
         match self {
             Self::Triclinic => CrystalFamily::Triclinic,
@@ -225,10 +228,10 @@ impl CrystalSystem {
     }
 }
 
-/// A crystal family (ITA 2016 Table 2.1.1.1, p. 143), with its symbol: a classification of the
-/// crystal systems, one family per system, but the hexagonal family, which holds the trigonal and
-/// the hexagonal system, whose lattices are those of the hexagonal and rhombohedral lattice
-/// systems.
+/// A crystal family (ITA 2016 § 1.3.4.4.4, p. 40; Table 2.1.1.1, p. 143), with its symbol: a
+/// classification of the crystal systems, one crystal family per crystal system, but the hexagonal
+/// crystal family, which holds the trigonal and the hexagonal crystal system, whose lattices are
+/// those of the hexagonal and rhombohedral lattice systems.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]

@@ -565,7 +565,7 @@ fn the_texts_of_tensors_say_what_is_wrong_and_how_to_pass_it() {
                 TensorKind::Polar,
                 IntrinsicSymmetry::Antisymmetric,
             )),
-            "TensorSpec::new: the index symmetry does not apply at the rank: a symmetric pair or \
+            "TensorSpec::new: the intrinsic symmetry does not apply at the rank: a symmetric pair or \
              total symmetry needs rank 2 or more, symmetric pairs rank 4, antisymmetry rank 2; \
              pass one that applies",
         ),
@@ -621,7 +621,7 @@ fn the_texts_of_the_names_of_tensors_list_what_is_read() {
         ),
         (
             read::<IntrinsicSymmetry>("x"),
-            "\"x\" is not an index symmetry: none, symmetric-first-pair, symmetric-last-pair, \
+            "\"x\" is not an intrinsic symmetry: none, symmetric-first-pair, symmetric-last-pair, \
              totally-symmetric, antisymmetric, symmetric-pairs or symmetric-pairs-exchangeable",
         ),
         (

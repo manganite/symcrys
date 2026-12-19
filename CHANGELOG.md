@@ -67,7 +67,7 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
   (`PlaneCrystalSystem::lattice_systems`, `PlanePointGroup::lattice_systems`). One computation
   gives the holohedries of every dimension, those of the crystal forms included, with the same
   results. The crystal families of the plane, `PlaneCrystalFamily`, the counterpart of
-  `CrystalFamily`: the four families of ITA 2016 Table 2.1.1.1, one per crystal system
+  `CrystalFamily`: the four crystal families of ITA 2016 Table 2.1.1.1, one per crystal system
   (`PlaneCrystalSystem::family`).
 
 - The npm package `symcrys`, the crate in WebAssembly with an API in TypeScript, for browsers,
@@ -114,7 +114,7 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     operation without time reversal; a text of another kind is refused), with their products,
     inverses and images of points, directions and faces, and their change of coordinates; the
     descriptions of the operations of a setting as the data of their Seitz symbols
-    (`OperationDescription`) and the symmetry directions of a setting (`SymmetryPosition`,
+    (`OperationDescription`) and the symmetry directions of a setting (`SymbolPosition`,
     `DirectionElements`); the operations of a list in the Bravais group of a lattice
     (`LatticeBasis.operationsInBravaisGroup`).
   - The site symmetry and the orbit of a lattice direction or a face under a point group

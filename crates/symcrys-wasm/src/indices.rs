@@ -289,7 +289,7 @@ fn of_space(value: &[f64], name: &str, operation: &'static str) -> Result<[i64; 
     })
 }
 
-/// `toHkil()` of `Hkl`: the plane (hkl) of hexagonal axes as (hkil).
+/// `toHkil()` of `Hkl`: the face (hkl) of hexagonal axes as (hkil).
 ///
 /// # Errors
 ///
@@ -309,7 +309,7 @@ pub fn hkl_to_hkil(
     )?)
 }
 
-/// `zoneAxis(other)` of `Hkl`: the zone axis of two planes, `undefined` for parallel planes.
+/// `zoneAxis(other)` of `Hkl`: the zone axis of two faces, `undefined` for parallel faces.
 ///
 /// # Errors
 ///

@@ -1,19 +1,20 @@
 //! A property tensor with its components: checked once, turned into another frame.
 
 use super::form::{component_count, signed_orbit};
-use super::spec::{TensorKind, TensorSpec};
+use super::spec::{IntrinsicSymmetry, TensorKind, TensorSpec};
 use crate::cartesian::OrthogonalMatrix;
 use crate::error::{Error, Result};
 use crate::math::transform_tensor;
-use crate::tolerances::{IndexSymmetry, Tolerance};
+use crate::tolerances::Tolerance;
 
 /// A property tensor in N dimensions: a specification and its Nⁿ Cartesian components, flat with
 /// the first index the slowest, in base N (`t_ijk` at `9i + 3j + k` in three dimensions, 0-based),
-/// as [`TensorForm::basis`](super::TensorForm::basis) gives a basis tensor. The components are finite. The index symmetry of the specification is
-/// checked by [`new`](Self::new) only, within the tolerance given there; a rotated tensor has the
-/// symmetry of the tensor it was rotated from, up to rounding and to the change of the largest
-/// component under rotation, and a tensor read with the feature `serde` is read by its form and
-/// may lack it. Time parity plays no part in a value.
+/// as [`TensorForm::basis`](super::TensorForm::basis) gives a basis tensor. The components are
+/// finite. The intrinsic symmetry of the specification is checked by [`new`](Self::new) only,
+/// within the tolerance given there; a rotated tensor has the symmetry of the tensor it was rotated
+/// from, up to rounding and to the change of the largest component under rotation, and a tensor
+/// read with the feature `serde` is read by its form and may lack it. Time parity plays no part in
+/// a value.
 #[derive(Debug, Clone, PartialEq)]
 #[must_use]
 pub struct Tensor<const N: usize> {
@@ -21,10 +22,10 @@ pub struct Tensor<const N: usize> {
     components: Box<[f64]>,
 }
 
-pub(crate) fn check_index_symmetry<const N: usize>(
+pub(crate) fn check_intrinsic_symmetry<const N: usize>(
     spec: TensorSpec,
     components: &[f64],
-    tolerance: Tolerance<IndexSymmetry>,
+    tolerance: Tolerance<IntrinsicSymmetry>,
 ) -> Result<()> {
     let rank = spec.rank().number();
     let scale = components.iter().fold(0.0_f64, |m, x| m.max(x.abs()));
@@ -40,7 +41,7 @@ pub(crate) fn check_index_symmetry<const N: usize>(
             // Relative to the largest component first, so that no difference overflows.
             let deviation = (x / scale - sign * (components[partner] / scale)).abs();
             if deviation != 0.0 && deviation >= tolerance.value() {
-                return Err(Error::NotIndexSymmetric {
+                return Err(Error::NotIntrinsicallySymmetric {
                     component,
                     partner,
                     deviation,
@@ -64,28 +65,29 @@ impl<const N: usize> Tensor<N> {
         })
     }
 
-    /// The tensor of the components, checked: Nⁿ finite numbers for rank n, with the index
+    /// The tensor of the components, checked: Nⁿ finite numbers for rank n, with the intrinsic
     /// symmetry of the specification within the tolerance, per component relative to the largest
     /// (`docs/conventions.md`, "Tolerances").
     ///
     /// # Errors
     ///
-    /// [`Error::InvalidInput`] for another number of components; [`Error::NotFinite`] for one
-    /// that is not finite; [`Error::NotIndexSymmetric`] for components without the index symmetry.
+    /// [`Error::InvalidInput`] for another number of components; [`Error::NotFinite`] for one that
+    /// is not finite; [`Error::NotIntrinsicallySymmetric`] for components without the intrinsic
+    /// symmetry.
     pub fn new_with(
         spec: TensorSpec,
         components: impl Into<Box<[f64]>>,
-        tolerance: Tolerance<IndexSymmetry>,
+        tolerance: Tolerance<IntrinsicSymmetry>,
     ) -> Result<Self> {
         crate::error::named("Tensor::new_with", || {
             let tensor = Self::of_form(spec, components.into())?;
-            check_index_symmetry::<N>(spec, &tensor.components, tolerance)?;
+            check_intrinsic_symmetry::<N>(spec, &tensor.components, tolerance)?;
             Ok(tensor)
         })
     }
 
     /// The tensor of the components, checked for their number and finiteness only, not for the
-    /// index symmetry of the specification.
+    /// intrinsic symmetry of the specification.
     pub(crate) fn of_form(spec: TensorSpec, components: Box<[f64]>) -> Result<Self> {
         let operation = "Tensor::new";
         if components.len() != component_count::<N>(spec.rank().number()) {
@@ -101,7 +103,7 @@ impl<const N: usize> Tensor<N> {
         Ok(Self { spec, components })
     }
 
-    /// Components that are known to be finite and to have the index symmetry.
+    /// Components that are known to be finite and to have the intrinsic symmetry.
     pub(crate) fn unchecked(spec: TensorSpec, components: Box<[f64]>) -> Self {
         Self { spec, components }
     }
@@ -119,10 +121,10 @@ impl<const N: usize> Tensor<N> {
 
     /// The tensor in the frame of an orthogonal matrix R, whose rows are the new axes in the old
     /// frame: `t′_{i…} = f · Σ R_{ia} … t_{a…}`, f = det R for an axial tensor and 1 for a polar
-    /// one (ITC Vol. D § 1.1.3.2, eq. (1.1.3.2), p. 7; the sign of an axial tensor,
-    /// § 1.1.4.5.3.3, p. 14). An exact index symmetry is kept up to rounding; a deviation within the
-    /// tolerance stays one of the same size, relative to the largest component it may grow by a
-    /// factor up to Nⁿ⸍² as the largest component changes.
+    /// one (ITC Vol. D § 1.1.3.2, eq. (1.1.3.2), p. 7; the sign of an axial tensor, § 1.1.4.5.3.3,
+    /// p. 14). An exact intrinsic symmetry is kept up to rounding; a deviation within the tolerance
+    /// stays one of the same size, relative to the largest component it may grow by a factor up to
+    /// Nⁿ⸍² as the largest component changes.
     ///
     /// # Errors
     ///

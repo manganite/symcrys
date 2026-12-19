@@ -62,7 +62,7 @@ const movedSymcrys = (op, d) => ({
   cartesian: op.cartesian.map((row, r) => row.map((x, c) => (r === c ? x + d : x))),
 });
 
-/** The rotation of the benchmark of symcrys, and a tensor of rank 4 without index symmetry. */
+/** The rotation of the benchmark of symcrys, and a tensor of rank 4 without intrinsic symmetry. */
 const TURN = [
   [0.36, 0.48, -0.8],
   [-0.8, 0.6, 0],

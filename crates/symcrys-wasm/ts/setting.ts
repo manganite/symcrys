@@ -49,7 +49,7 @@ import { affineDescriptionsOf, descriptionsOf, positionsOf } from './description
 import type {
   AffineOperationDescription,
   OperationDescription,
-  SymmetryPosition,
+  SymbolPosition,
 } from './descriptions.js';
 import { elementsOf, unitOf } from './elements.js';
 import type { AsymmetricUnit, SymmetryElement } from './elements.js';
@@ -568,7 +568,7 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
    * PlanePointGroup.of('3m').defaultSetting().symmetryDirections().map((p) => p.symbol); // => ['m', '1']
    * ```
    */
-  symmetryDirections(this: Setting<PointGroupKey>): readonly SymmetryPosition[] {
+  symmetryDirections(this: Setting<PointGroupKey>): readonly SymbolPosition[] {
     this.#of(POINT_FAMILIES, 'Setting.symmetryDirections');
     return positionsOf(
       call(() => native.setting_symmetry_directions(this.#family(), this.#ordinal(), this.#index)),

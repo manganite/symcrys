@@ -232,16 +232,16 @@ impl<const N: usize> AffineGroup<N> {
     ///
     /// - An exact point ([`Vector<Rational, N>`]): the elements that map it onto itself modulo
     ///   ℤᴺ, each with the lattice translation that makes it fix the point, decided exactly.
-    /// - A point in floating point ([`Vector<f64, N>`]): set onto the fixed set of the site group
-    ///   of the highest order (a rotation point, a mirror line, a point where elements meet)
-    ///   whose distance to it, per coordinate modulo the lattice, is below the tolerance
-    ///   [`EPSILON`](crate::EPSILON)
-    ///   ([`site_symmetry_with`](Self::site_symmetry_with)), the site symmetry being that of the
-    ///   point there (`docs/conventions.md`, "Points in floating point"). Of sets of site groups
-    ///   of equal order the nearest, where equally near the one whose point the given one is set
-    ///   onto is nearer in the Euclidean norm of the lattice coordinates, then the one whose point
-    ///   is least, compared from the first coordinate. Every decision is exact for the
-    ///   numbers given, as for a setting of a group with translations
+    /// - A point in floating point ([`Vector<f64, N>`]): set onto the fixed set of the
+    ///   site-symmetry group of the highest order (a rotation point, a mirror line, a point where
+    ///   elements meet) whose distance to it, per coordinate modulo the lattice, is below the
+    ///   tolerance [`EPSILON`](crate::EPSILON) ([`site_symmetry_with`](Self::site_symmetry_with)),
+    ///   the site symmetry being that of the point there (`docs/conventions.md`, "Points in
+    ///   floating point"). Of sets of site-symmetry groups of equal order the nearest, where
+    ///   equally near the one whose point the given one is set onto is nearer in the Euclidean norm
+    ///   of the lattice coordinates, then the one whose point is least, compared from the first
+    ///   coordinate. Every decision is exact for the numbers given, as for a setting of a group
+    ///   with translations
     ///   ([`Setting::site_symmetry_with`](crate::catalogue::Setting::site_symmetry_with)).
     ///
     /// ```

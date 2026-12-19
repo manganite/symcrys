@@ -459,7 +459,7 @@ fn crystal_form(f: &CrystalForm<2>) -> Value {
     json!({
         "letter": f.letter().to_string(),
         "multiplicity": f.multiplicity(),
-        "siteSymmetry": f.site_symmetry_symbol(),
+        "siteSymmetry": f.face_symmetry_symbol(),
         "basic": f.is_basic(),
         "formType": f.form_type().to_string(),
         "millerIndices": f.miller_indices().to_string(),

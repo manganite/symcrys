@@ -170,8 +170,8 @@ export const CellAngle: {
 
 /**
  * The restrictions on the parameters of the conventional cell of a point group in a setting, as
- * ITA 2016 Table 2.1.1.1 (p. 143) gives them for its crystal system and, in the hexagonal family,
- * its axes. Each list is in the order of {@link CellParameter} and {@link CellAngle}.
+ * ITA 2016 Table 2.1.1.1 (p. 143) gives them for its crystal system and, in the hexagonal crystal
+ * family, its axes. Each list is in the order of {@link CellParameter} and {@link CellAngle}.
  *
  * @see {@link https://docs.rs/symcrys/latest/symcrys/lattice/struct.CellRestrictions.html |
  * CellRestrictions} of the crate.

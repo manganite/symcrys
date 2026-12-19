@@ -21,7 +21,7 @@ pub(crate) mod point_group;
 
 pub use affine_group::AffineGroupKey;
 pub use forms::{
-    CrystalFormType, Dimension, Eigensymmetry, FormTypes, HhlCondition, LineCrystalFormType,
+    CrystalFormType, Eigensymmetry, FormKinds, FormTypes, HhlCondition, LineCrystalFormType,
     PlaneCrystalFormType,
 };
 pub use frieze::FriezeGroup;

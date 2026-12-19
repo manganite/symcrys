@@ -197,7 +197,7 @@ impl DirectionElements<3> {
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[must_use]
-pub struct SymmetryPosition<const N: usize> {
+pub struct SymbolPosition<const N: usize> {
     /// The 1-based position among the sets of symmetry directions; in the plane the position after
     /// the rotation point.
     pub position: usize,
@@ -272,7 +272,7 @@ pub(crate) trait DescriptionFamily<const N: usize>: PointGroupKey {
 /// the origin.
 pub(crate) struct SettingDescriptions<const N: usize> {
     operations: Box<[OperationDescription<N>]>,
-    positions: Box<[SymmetryPosition<N>]>,
+    positions: Box<[SymbolPosition<N>]>,
     elements: OnceLock<Box<[SymmetryElement<N>]>>,
 }
 
@@ -292,7 +292,7 @@ where
                 .into_iter()
                 .zip(symbols.entries.iter())
                 .enumerate()
-                .map(|(i, (directions, entry))| SymmetryPosition {
+                .map(|(i, (directions, entry))| SymbolPosition {
                     position: i + 1,
                     symbol: entry.as_deref(),
                     directions,
@@ -311,7 +311,7 @@ pub(crate) mod family {
     use std::sync::OnceLock;
 
     use super::SymmetryElement;
-    use super::{DescriptionFamily, OperationDescription, SymmetryPosition, setting_descriptions};
+    use super::{DescriptionFamily, OperationDescription, SymbolPosition, setting_descriptions};
     use crate::catalogue::{PointGroupKey, Setting};
     use crate::notation::symbols::SymbolFamily;
     use crate::op::{PointOp, TimeReversal};
@@ -348,7 +348,7 @@ pub(crate) mod family {
         fn descriptions_of(setting: Setting<Self>) -> &'static [OperationDescription<N>];
 
         /// The symmetry directions of a setting by position, with the elements along each.
-        fn symmetry_positions_of(setting: Setting<Self>) -> &'static [SymmetryPosition<N>];
+        fn symbol_positions_of(setting: Setting<Self>) -> &'static [SymbolPosition<N>];
 
         /// The place of the symmetry elements of a setting, filled by
         /// [`Setting::symmetry_elements`] once they are asked for.
@@ -367,7 +367,7 @@ pub(crate) mod family {
             &all[setting.index() - 1].operations
         }
 
-        fn symmetry_positions_of(setting: Setting<Self>) -> &'static [SymmetryPosition<N>] {
+        fn symbol_positions_of(setting: Setting<Self>) -> &'static [SymbolPosition<N>] {
             let all = K::descriptions().get(setting.key(), setting_descriptions);
             &all[setting.index() - 1].positions
         }
@@ -447,11 +447,11 @@ impl<K: PointGroupKey> Setting<K> {
     /// assert!(positions[0].directions[0].has_mirror());
     /// ```
     #[must_use]
-    pub fn symmetry_directions<const N: usize>(self) -> &'static [SymmetryPosition<N>]
+    pub fn symmetry_directions<const N: usize>(self) -> &'static [SymbolPosition<N>]
     where
         K: family::Described<N>,
     {
-        K::symmetry_positions_of(self)
+        K::symbol_positions_of(self)
     }
 }
 

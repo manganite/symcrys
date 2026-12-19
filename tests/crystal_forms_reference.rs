@@ -156,7 +156,7 @@ fn every_kind_is_generated_by_the_printed_point_groups() {
         for f in s.crystal_forms() {
             let entry = (
                 (f.form_type(), s, f.is_basic()),
-                f.site_symmetry_symbol().to_string(),
+                f.face_symmetry_symbol().to_string(),
             );
             if !computed.contains(&entry) {
                 computed.push(entry);

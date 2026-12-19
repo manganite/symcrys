@@ -2172,8 +2172,9 @@ export class PlaneGroup {
   }
 
   /**
-   * The Bravais lattice: the crystal family of the crystal system, centred where the group has a
-   * centring translation.
+   * The Bravais lattice: of the Bravais lattices of the lattice system of its point group, the
+   * centred one where the group has a centring translation (`Oc` for `cm` and `c2mm`), the
+   * primitive one otherwise.
    *
    * @example
    * ```ts

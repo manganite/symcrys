@@ -1,7 +1,7 @@
 // The descriptions of operations and the symmetry directions of a setting (`crates/MAPPING.md`,
 // "Descriptions of operations", "Symmetry elements and asymmetric units"): `OperationDescription`,
 // a value of the fields of a Seitz symbol with its text form, which the crate makes, reads, writes
-// and compares; `AffineOperationDescription`, `SymmetryPosition` and `DirectionElements`, results
+// and compares; `AffineOperationDescription`, `SymbolPosition` and `DirectionElements`, results
 // that hold the data the crate gave. A result that the crate makes only itself is compared field by field, each field as its
 // own type compares (decision 22).
 
@@ -572,8 +572,8 @@ function optional<K extends string, V>(name: K, value: V | undefined): { [P in K
  * (ITA 2016 Table 2.1.3.1, p. 151), with the entry of the symbol at it and the elements along
  * each of its directions. A result that holds the data the crate gave.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/struct.SymmetryPosition.html |
- * SymmetryPosition} of the crate.
+ * @see {@link https://docs.rs/symcrys/latest/symcrys/struct.SymbolPosition.html |
+ * SymbolPosition} of the crate.
  * @example
  * ```ts
  * import { CrystalClass } from 'symcrys';
@@ -582,7 +582,7 @@ function optional<K extends string, V>(name: K, value: V | undefined): { [P in K
  * positions.map((p) => p.symbol); // => ['4/m', '2/m', '2/m']
  * ```
  */
-export class SymmetryPosition {
+export class SymbolPosition {
   /**
    * The 1-based position among the sets of symmetry directions; in the plane the position after
    * the rotation point.
@@ -629,7 +629,7 @@ export class SymmetryPosition {
     directions: readonly DirectionElements[],
   ) {
     if (token !== GIVEN) {
-      throw new TypeError('SymmetryPosition: the positions are given by symmetryDirections()');
+      throw new TypeError('SymbolPosition: the positions are given by symmetryDirections()');
     }
     this.position = position;
     this.symbol = symbol;
@@ -638,7 +638,7 @@ export class SymmetryPosition {
   }
 
   /**
-   * Reads the JSON form that {@link SymmetryPosition.toJSON} writes, `{ position, symbol?,
+   * Reads the JSON form that {@link SymbolPosition.toJSON} writes, `{ position, symbol?,
    * directions }`, each direction as the JSON form of its `DirectionElements`.
    *
    * @throws TypeError where `json` is no object of the fields of their types; a `RangeError` for
@@ -646,18 +646,18 @@ export class SymmetryPosition {
    * errors of {@link DirectionElements.fromJSON}.
    * @example
    * ```ts
-   * import { CrystalClass, SymmetryPosition } from 'symcrys';
+   * import { CrystalClass, SymbolPosition } from 'symcrys';
    *
    * const [p] = CrystalClass.of('6/mmm').defaultSetting().symmetryDirections();
-   * SymmetryPosition.fromJSON(JSON.parse(JSON.stringify(p))).equals(p!); // => true
+   * SymbolPosition.fromJSON(JSON.parse(JSON.stringify(p))).equals(p!); // => true
    * ```
    */
-  static fromJSON(json: unknown): SymmetryPosition {
-    const operation = 'SymmetryPosition.fromJSON';
+  static fromJSON(json: unknown): SymbolPosition {
+    const operation = 'SymbolPosition.fromJSON';
     return within(operation, () => {
       const fields = jsonObject(
         json,
-        'SymmetryPosition',
+        'SymbolPosition',
         '{ position, symbol?, directions }',
         operation,
       );
@@ -676,12 +676,12 @@ export class SymmetryPosition {
       if (dimensions.size > 1) {
         throw new RangeError(`${operation}: the directions are of different dimensions`);
       }
-      return given(SymmetryPosition, position, symbol, elements);
+      return given(SymbolPosition, position, symbol, elements);
     });
   }
 
   /**
-   * The JSON form, which {@link SymmetryPosition.fromJSON} reads.
+   * The JSON form, which {@link SymbolPosition.fromJSON} reads.
    *
    * @example
    * ```ts
@@ -701,7 +701,7 @@ export class SymmetryPosition {
   /**
    * Whether the two are the same position, field by field.
    *
-   * @throws TypeError where `other` is no `SymmetryPosition`.
+   * @throws TypeError where `other` is no `SymbolPosition`.
    * @example
    * ```ts
    * import { CrystalClass } from 'symcrys';
@@ -710,8 +710,8 @@ export class SymmetryPosition {
    * a?.equals(b!); // => false
    * ```
    */
-  equals(other: SymmetryPosition): boolean {
-    const o = instance(other, SymmetryPosition, 'other', 'SymmetryPosition.equals');
+  equals(other: SymbolPosition): boolean {
+    const o = instance(other, SymbolPosition, 'other', 'SymbolPosition.equals');
     return (
       o.position === this.position &&
       o.symbol === this.symbol &&
@@ -722,12 +722,12 @@ export class SymmetryPosition {
 }
 
 /** The positions of a result of the crate, a list of the positions of the symmetry directions. */
-export function positionsOf(data: Float64Array): readonly SymmetryPosition[] {
+export function positionsOf(data: Float64Array): readonly SymbolPosition[] {
   return Flat.read(data, (r) =>
     r.list((t) => {
       const position = t.number();
       const symbol = t.option((u) => u.text());
-      return given(SymmetryPosition, position, symbol, t.list(readElements));
+      return given(SymbolPosition, position, symbol, t.list(readElements));
     }),
   );
 }

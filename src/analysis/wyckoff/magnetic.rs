@@ -52,8 +52,8 @@ impl<const N: usize> MagneticWyckoffPosition<N> {
 
     /// The oriented site-symmetry symbol: that of the position of F
     /// ([`WyckoffPosition::site_symmetry_symbol`]) with a prime on each entry whose operation
-    /// carries time reversal (`4'/m`, `m'.m'2`, `-1'`); a grey site group, which holds time
-    /// reversal itself, written as the symbol of F with `1'` appended (`m.m21'`, `11'`).
+    /// carries time reversal (`4'/m`, `m'.m'2`, `-1'`); a grey site-symmetry group, which holds
+    /// time reversal itself, written as the symbol of F with `1'` appended (`m.m21'`, `11'`).
     #[must_use]
     pub fn site_symmetry_symbol(&self) -> &str {
         &self.site_symmetry_symbol

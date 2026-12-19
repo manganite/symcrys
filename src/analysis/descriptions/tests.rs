@@ -98,7 +98,7 @@ fn a_position_left_out_of_the_full_symbol_has_no_entry() {
     assert_eq!((positions[1].symbol, positions[2].symbol), (None, None));
     assert_eq!(
         CrystalClass::_1.default_setting().symmetry_directions(),
-        &[] as &[SymmetryPosition<3>]
+        &[] as &[SymbolPosition<3>]
     );
 }
 

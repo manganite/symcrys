@@ -58,11 +58,11 @@
 //!   lattice of a basis, a change of coordinates of an invertible P, an operation with a
 //!   unimodular W, a group within its bound, an [`OrthogonalMatrix`] at the largest tolerance of
 //!   its kind. A [`Tensor`] is read by its form (its specification, 3ⁿ finite components): its
-//!   index symmetry is checked where it is made with [`Tensor::new`], and
+//!   intrinsic symmetry is checked where it is made with [`Tensor::new`], and
 //!   [`rotated`](Tensor::rotated) keeps it only up to rounding.
 //! - A type whose fields are public is read as it is written. Results that only the crate makes
 //!   (Wyckoff positions, crystal forms, asymmetric units, identifications, tensor forms) and
-//!   those that refer to the catalogue ([`WyckoffDistance`], [`SymmetryPosition`]) are
+//!   those that refer to the catalogue ([`WyckoffDistance`], [`SymbolPosition`]) are
 //!   written only; [`Error`] is not serialised.
 //!
 //! A group is a key; its setting ([`Setting`]) gives its operations and what they decide, each
@@ -110,11 +110,11 @@ pub use error::{ConventionalDefect, Error, GroupDefect, Result, ToleranceDefect}
 pub use math::{Matrix, Rational, Real, Scalar, Vector};
 pub use op::{AffineOp, Magnetic, NonMagnetic, PointOp, SymOp, TimeReversal, TranslationPart};
 pub use tolerances::kinds::{
-    Directions, EPSILON, IndexSymmetry, Metric, Operations, Points, Tolerance, ToleranceKind,
+    Directions, EPSILON, Metric, Operations, Points, Tolerance, ToleranceKind,
 };
 
 pub use catalogue::{
-    AffineGroupKey, CatalogueKey, Dimension, FamilyGroupMap, FormTypes, MagneticGroupKey,
+    AffineGroupKey, CatalogueKey, FamilyGroupMap, FormKinds, FormTypes, MagneticGroupKey,
     PointGroupKey, Setting, SettingQuery,
 };
 
@@ -122,8 +122,8 @@ pub use analysis::{
     AffineIdentified, AffineOperationDescription, AffineOperationKind, AsymmetricUnit, CrystalForm,
     Direction, DirectionElements, Facet, Identified, Inequality, MagneticWyckoffPosition,
     OperationDescription, OperationKind, OrbitEntry, Point, Sense, Site, SiteSymmetry,
-    SymmetryElement, SymmetryElementKind, SymmetryPosition, WyckoffDistance,
-    WyckoffDistanceOptions, WyckoffPosition,
+    SymbolPosition, SymmetryElement, SymmetryElementKind, WyckoffDistance, WyckoffDistanceOptions,
+    WyckoffPosition,
 };
 
 pub use basis::indices::{Hkil, IndexForm, SymbolicIndices, Uvtw};

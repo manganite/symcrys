@@ -194,7 +194,7 @@ export class Hkl {
   }
 
   /**
-   * The plane (hkl) of hexagonal axes as (hkil), with i = −(h + k) (Frank, _Acta Cryst._ **18**,
+   * The face (hkl) of hexagonal axes as (hkil), with i = −(h + k) (Frank, _Acta Cryst._ **18**,
    * 862 (1965), Eq. (22), p. 864). Of space only.
    *
    * @throws a `RangeError` for a face not of space; a {@link SymcrysError} of the kind
@@ -211,12 +211,12 @@ export class Hkl {
   }
 
   /**
-   * The zone axis `[uvw]` of this plane and `other`, the solution of the zone law
-   * hu + kv + lw = 0: their cross product reduced, its sign following the order of the planes;
-   * `undefined` for parallel planes. Of space only.
+   * The zone axis `[uvw]` of this face and `other`, the solution of the zone law
+   * hu + kv + lw = 0: their cross product reduced, its sign following the order of the faces;
+   * `undefined` for parallel faces. Of space only.
    *
    * @throws TypeError where `other` is no `Hkl`; a `RangeError` for a face not of space; a
-   * {@link SymcrysError} of the kind `ZeroVector` for a plane (000).
+   * {@link SymcrysError} of the kind `ZeroVector` for (000), which is no face.
    * @example
    * ```ts
    * import { Hkl } from 'symcrys';

@@ -1,9 +1,9 @@
 // The vocabulary of the point groups (`crates/MAPPING.md`, the modules `crystal_classes`,
-// `plane_point_groups` and `line_point_groups`): the crystal systems and families of space and of
-// the plane, the kinds of crystal form with their eigensymmetries, the condition on (hhl), the
-// tensor properties and the holohedries of the lattice systems of space and of the plane, with the
-// values that the crate's tests anchor in print (ITA 2016 Tables 1.3.4.1, 2.1.1.1, 3.1.1.1, 3.2.1.3
-// and 3.2.3.1), and the refusals of the boundary and of the crate.
+// `plane_point_groups` and `line_point_groups`): the crystal systems and crystal families of space
+// and of the plane, the kinds of crystal form with their eigensymmetries, the condition on (hhl),
+// the tensor properties and the holohedries of the lattice systems of space and of the plane, with
+// the values that the crate's tests anchor in print (ITA 2016 Tables 1.3.4.1, 2.1.1.1, 3.1.1.1,
+// 3.2.1.3 and 3.2.3.1), and the refusals of the boundary and of the crate.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

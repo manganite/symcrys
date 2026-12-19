@@ -783,9 +783,9 @@ fn a_fixed_flat_is_written_as_its_least_translate_compared_in_either_order_in_ev
     );
 }
 
-/// The orbits of the fixed sets of the site groups other than the identity by their definition:
-/// from the whole space on, the flats of each representative fixed by every operation that does
-/// not fix all of it, each new one with its images under every operation of `order`.
+/// The orbits of the fixed sets of the site-symmetry groups other than the identity by their
+/// definition: from the whole space on, the flats of each representative fixed by every operation
+/// that does not fix all of it, each new one with its images under every operation of `order`.
 fn special_orbits_from_every_operation<const N: usize, W: TranslationPart<N>>(
     ops: &[SymOp<N, NonMagnetic, W>],
     lattice: &TranslationLattice<N>,

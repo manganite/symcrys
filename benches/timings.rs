@@ -763,7 +763,8 @@ fn face_centred_cubic() -> AffineGroup<3> {
     AffineGroup::new(&ops).expect("a group")
 }
 
-/// A rank-4 tensor without index symmetry, scaled by `2^k`, rotated by a general proper rotation.
+/// A rank-4 tensor without intrinsic symmetry, scaled by `2^k`, rotated by a general proper
+/// rotation.
 fn rotation_case(k: i32) -> Box<dyn FnMut()> {
     use symcrys::{
         IntrinsicSymmetry, OrthogonalMatrix, Tensor, TensorKind, TensorRank, TensorSpec,

@@ -1,6 +1,7 @@
-//! The oriented site-symmetry symbol of a site group (ITA 2016 § 2.1.3.12, p. 163), in every
-//! dimension: per set of symmetry directions of the lattice the entries of a full symbol along each
-//! orbit of its directions under the site group, after the rotation point in the plane.
+//! The oriented site-symmetry symbol of a site-symmetry group (ITA 2016 § 2.1.3.12, p. 163), in
+//! every dimension: per set of symmetry directions of the lattice the entries of a full symbol
+//! along each orbit of its directions under the site-symmetry group, after the rotation point in
+//! the plane.
 
 use super::subspaces::{SMALL, Vectors, apply, key, orbit};
 use crate::analysis::classification::classify;
@@ -22,7 +23,7 @@ pub(crate) enum Symbol<const N: usize> {
         directions: &'static [&'static [Uvw<N>]],
         set_order: SetOrder,
     },
-    /// The entry along the axis of the site group alone (`2`, `m`, `2/m`), not oriented: a
+    /// The entry along the axis of the site-symmetry group alone (`2`, `m`, `2/m`), not oriented: a
     /// monoclinic group, whose site-symmetry symbols print writes so for either unique axis (ITA
     /// 2016 Table 3.2.3.2, pp. 745–747), not along the three positions of its full symbol.
     Unoriented,
@@ -40,7 +41,7 @@ pub(crate) enum SetOrder {
     Kind,
 }
 
-/// The elements of the operations of a site group, each with its time reversal.
+/// The elements of the operations of a site-symmetry group, each with its time reversal.
 fn site_elements<const N: usize>(site: &[([[i64; N]; N], bool)]) -> Vec<Element<N>> {
     site.iter()
         .map(|&(w, reversed)| Element {
@@ -55,20 +56,21 @@ fn unprimed(entry: &str) -> String {
     entry.replace('\'', "")
 }
 
-/// The order of the group the matrices of a site group generate, at most `bound`, its order.
+/// The order of the group the matrices of a site-symmetry group generate, at most `bound`, its
+/// order.
 fn generated_order<const N: usize>(generators: &[[[i64; N]; N]], bound: usize) -> usize {
     let generators: Vec<PointOp<N>> = generators
         .iter()
         .map(|w| PointOp::new(Matrix::new(*w), (), NonMagnetic).expect(SMALL))
         .collect();
     Group::from_generators(PointLaw::default(), &generators, bound)
-        .expect("the elements of a site group generate a subgroup of it")
+        .expect("the elements of a site-symmetry group generate a subgroup of it")
         .order()
 }
 
-/// The n of the entries `n/m` that the short symbol of a site group writes `m`: 2, and 4 where
-/// the site group is cubic, with threefold rotations about more than one axis (ITA 2016
-/// § 2.1.3.4, pp. 151–152; `4/mm.m` but `m-3m`, ITA 2006 Pm3̄m 3c and 1a).
+/// The n of the entries `n/m` that the short symbol of a site-symmetry group writes `m`: 2, and 4
+/// where the site-symmetry group is cubic, with threefold rotations about more than one axis (ITA
+/// 2016 § 2.1.3.4, pp. 151–152; `4/mm.m` but `m-3m`, ITA 2006 Pm3̄m 3c and 1a).
 fn short_mirrors<const N: usize>(elements: &[Element<N>]) -> &'static [u32] {
     let threefold = elements
         .iter()
@@ -77,8 +79,8 @@ fn short_mirrors<const N: usize>(elements: &[Element<N>]) -> &'static [u32] {
     if threefold > 2 { &[2, 4] } else { &[2] }
 }
 
-/// The symbol of a site group that is not oriented, of a monoclinic group: the entry along its
-/// axis (`2`, `m`, `2/m`), `-1` for the inversion alone.
+/// The symbol of a site-symmetry group that is not oriented, of a monoclinic group: the entry along
+/// its axis (`2`, `m`, `2/m`), `-1` for the inversion alone.
 fn unoriented<const N: usize>(elements: &[Element<N>]) -> String {
     elements
         .iter()
@@ -102,21 +104,22 @@ fn entry_rank(entry: &str) -> (std::cmp::Reverse<u32>, u8) {
     (std::cmp::Reverse(n), kind)
 }
 
-/// The oriented site-symmetry symbol of a site group: in the plane its rotation first; per set of
-/// symmetry directions the entries of a full symbol along each orbit of its directions under the
-/// site group (`m`, `2`, `-4`, `2/m`), `1`s left out, in the [`SetOrder`] of the family, a dot for
-/// a set without one; an entry `n/m` written `m` where the short symbol of the site group writes
-/// it so ([`short_mirrors`]) and the elements the symbol then names generate the site group
-/// (`m.mm`, but `2/m..` and `4/mm.m`); `-1` for the inversion alone.
+/// The oriented site-symmetry symbol of a site-symmetry group: in the plane its rotation first; per
+/// set of symmetry directions the entries of a full symbol along each orbit of its directions under
+/// the site-symmetry group (`m`, `2`, `-4`, `2/m`), `1`s left out, in the [`SetOrder`] of the
+/// family, a dot for a set without one; an entry `n/m` written `m` where the short symbol of the
+/// site-symmetry group writes it so ([`short_mirrors`]) and the elements the symbol then names
+/// generate the site-symmetry group (`m.mm`, but `2/m..` and `4/mm.m`); `-1` for the inversion
+/// alone.
 pub(crate) fn oriented_symbol<const N: usize>(symbol: Symbol<N>, site: &[[[i64; N]; N]]) -> String {
     let site: Vec<([[i64; N]; N], bool)> = site.iter().map(|&w| (w, false)).collect();
     oriented(symbol, &site)
 }
 
-/// The oriented site-symmetry symbol of a magnetic site group, its operations each with its time
-/// reversal: each entry primed whose operation carries time reversal (`2'/m`, `m'm2'`, `-4'`); a
-/// grey site group, which holds time reversal itself, written as the symbol of its operations
-/// without time reversal with `1'` appended, as the grey keys are (`m.m21'`, `11'`).
+/// The oriented site-symmetry symbol of a magnetic site-symmetry group, its operations each with
+/// its time reversal: each entry primed whose operation carries time reversal (`2'/m`, `m'm2'`,
+/// `-4'`); a grey site-symmetry group, which holds time reversal itself, written as the symbol of
+/// its operations without time reversal with `1'` appended, as the grey keys are (`m.m21'`, `11'`).
 pub(crate) fn magnetic_oriented_symbol<const N: usize>(
     symbol: Symbol<N>,
     site: &[([[i64; N]; N], bool)],
@@ -130,8 +133,8 @@ pub(crate) fn magnetic_oriented_symbol<const N: usize>(
     oriented(symbol, site)
 }
 
-/// The oriented symbol of a site group none of whose operations is time reversal alone, each
-/// entry primed whose operation carries time reversal.
+/// The oriented symbol of a site-symmetry group none of whose operations is time reversal alone,
+/// each entry primed whose operation carries time reversal.
 fn oriented<const N: usize>(symbol: Symbol<N>, site: &[([[i64; N]; N], bool)]) -> String {
     if site.len() == 1 {
         return "1".to_string();
@@ -149,7 +152,7 @@ fn oriented<const N: usize>(symbol: Symbol<N>, site: &[([[i64; N]; N], bool)]) -
         } => (rotation_point, directions, set_order),
     };
     // Per set, the entries other than `1` with their directions: one per orbit of the lines of
-    // the set under the site group.
+    // the set under the site-symmetry group.
     let mut sets: Vec<Vec<([i64; N], String)>> = Vec::new();
     for set in directions {
         let mut seen: Vec<Vectors<N>> = Vec::new();

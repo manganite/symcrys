@@ -4,10 +4,10 @@
 //! Tables 3.2.3.1 and 3.2.3.2): computed from the operations of the group modulo its lattice and
 //! its centring, a point operation moving x to W·x, an affine one to W·x + w.
 //!
-//! The special positions are the orbits of the fixed sets of the site groups: the flats F with
-//! F = Fix(Stab F) modulo the lattice, found by intersecting, from the whole space on, a flat with
-//! the points fixed by an operation ([`FixedSet::fixed_by`]), so that the points of two or more
-//! elements (a centre on a mirror plane, the point where axes meet) are found as well. The
+//! The special positions are the orbits of the fixed sets of the site-symmetry groups: the flats F
+//! with F = Fix(Stab F) modulo the lattice, found by intersecting, from the whole space on, a flat
+//! with the points fixed by an operation ([`FixedSet::fixed_by`]), so that the points of two or
+//! more elements (a centre on a mirror plane, the point where axes meet) are found as well. The
 //! multiplicity is the order of the group over that of the site symmetry, the operations that fix
 //! the flat pointwise. For a point group the fixed sets are subspaces through the origin.
 //!
@@ -93,13 +93,13 @@ impl<const N: usize> WyckoffPosition<N> {
 
     /// The oriented site-symmetry symbol (ITA 2016 § 2.1.3.12, p. 163): in the plane the rotation
     /// (a dot for none) first; then per set of symmetry directions of the lattice the elements
-    /// along each orbit of its directions under the site group, as a position of a full symbol
-    /// writes them (`m`, `2`, `-4`, `2/m`), a dot if there are none (`2mm.`, `..m`, `2/m..`),
-    /// in the order of the directions for a point group (`m.m2`), as a point-group symbol orders
-    /// them for a group with translations (`m.2m`); `n/m` written `m` where the elements the
-    /// symbol names generate the site group and the family's short symbols write it so (`m.mm`);
-    /// a monoclinic one not oriented (`2`, `m`, `2/m`); `-1` for a site group of the inversion
-    /// alone; `1` for the general position.
+    /// along each orbit of its directions under the site-symmetry group, as a position of a full
+    /// symbol writes them (`m`, `2`, `-4`, `2/m`), a dot if there are none (`2mm.`, `..m`,
+    /// `2/m..`), in the order of the directions for a point group (`m.m2`), as a point-group symbol
+    /// orders them for a group with translations (`m.2m`); `n/m` written `m` where the elements the
+    /// symbol names generate the site-symmetry group and the family's short symbols write it so
+    /// (`m.mm`); a monoclinic one not oriented (`2`, `m`, `2/m`); `-1` for a site-symmetry group of
+    /// the inversion alone; `1` for the general position.
     #[must_use]
     pub fn site_symmetry_symbol(&self) -> &str {
         &self.site_symmetry_symbol
@@ -187,7 +187,8 @@ pub(crate) fn fixed_set<const N: usize>(
 ///
 /// # Panics
 ///
-/// Where no orbit holds it: a set fixed by no site group, a fault of the caller in the crate.
+/// Where no orbit holds it: a set fixed by no site-symmetry group, a fault of the caller in the
+/// crate.
 pub(crate) fn position_of<const N: usize>(
     positions: &[WyckoffPosition<N>],
     element: &FixedSet<N>,
@@ -195,12 +196,12 @@ pub(crate) fn position_of<const N: usize>(
     positions
         .iter()
         .position(|p| p.orbit.contains(element))
-        .expect("the fixed set of a site group lies in a Wyckoff position")
+        .expect("the fixed set of a site-symmetry group lies in a Wyckoff position")
 }
 
-/// The fixed sets of the site groups other than the identity, modulo the lattice: per special
-/// position the sets of its orbit, each with the index of the position and the order of its site
-/// group.
+/// The fixed sets of the site-symmetry groups other than the identity, modulo the lattice: per
+/// special position the sets of its orbit, each with the index of the position and the order of its
+/// site group.
 pub(crate) fn fixed_sets<const N: usize>(
     positions: &[WyckoffPosition<N>],
 ) -> impl Iterator<Item = (usize, &FixedSet<N>, usize)> {
@@ -317,7 +318,7 @@ struct Sets<'a, const N: usize, W, L: Law> {
 impl<const N: usize, W: TranslationPart<N>, L: Law<Element = SymOp<N, NonMagnetic, W>>>
     Sets<'_, N, W, L>
 {
-    /// The orbits of the fixed sets of the site groups other than the identity
+    /// The orbits of the fixed sets of the site-symmetry groups other than the identity
     /// ([`special_orbits`]), each in the order of the coordinates: its images per operation of the
     /// (0,…,0)+ set, then with each centring.
     fn special_orbits(&self) -> Vec<Vec<FixedSet<N>>> {

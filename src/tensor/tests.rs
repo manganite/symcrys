@@ -1,6 +1,6 @@
 //! The laws of the tensor forms over every setting of the 122 groups: each basis tensor is
-//! invariant under each operation and has its index symmetry, the basis is in reduced row echelon
-//! form with coefficients 1 or 2 at most and exact entries, the number of parameters is the
+//! invariant under each operation and has its intrinsic symmetry, the basis is in reduced row
+//! echelon form with coefficients 1 or 2 at most and exact entries, the number of parameters is the
 //! dimension the characters of the group give, and time reversal acts as Birss reads it.
 
 use super::spec::MagneticTensorSpec;
@@ -23,8 +23,8 @@ fn specs() -> Vec<TensorSpec> {
 }
 
 /// The dimension of the invariant tensors: (1/|G|) Σ s(g)·χ(g), χ the character of the tensors of
-/// the index symmetry from the traces of W, W², W³, W⁴ (integers, in the lattice basis), s the sign
-/// of the kind and the time parity.
+/// the intrinsic symmetry from the traces of W, W², W³, W⁴ (integers, in the lattice basis), s the
+/// sign of the kind and the time parity.
 fn dimension(
     setting: crate::catalogue::Setting<MagneticPointGroup>,
     spec: MagneticTensorSpec,
@@ -131,7 +131,7 @@ fn check(s: crate::catalogue::Setting<MagneticPointGroup>, spec: MagneticTensorS
                 assert!(x.abs() < f64::EPSILON, "{what}");
             }
         }
-        // The index symmetry: t at the permuted indices is sign · t.
+        // The intrinsic symmetry: t at the permuted indices is sign · t.
         for (perm, sign) in &perms {
             for c in 0..dim {
                 let digits: Vec<usize> = (0..rank)
@@ -494,7 +494,7 @@ fn a_form_whose_pivots_are_not_the_dimension_is_refused() {
     );
 }
 
-/// The group of signed permutations of `n` indices that the generators of an index symmetry
+/// The group of signed permutations of `n` indices that the generators of an intrinsic symmetry
 /// generate, each as the images of the indices and a sign.
 fn index_group(intrinsic: IntrinsicSymmetry, rank: TensorRank) -> Vec<(Vec<usize>, i8)> {
     let n = rank.number();
@@ -518,22 +518,22 @@ fn index_group(intrinsic: IntrinsicSymmetry, rank: TensorRank) -> Vec<(Vec<usize
     group
 }
 
-/// The least rank at which an index symmetry applies.
+/// The least rank at which an intrinsic symmetry applies.
 fn least_rank(intrinsic: IntrinsicSymmetry) -> usize {
     TensorRank::ALL
         .iter()
         .find(|&&r| intrinsic.applies_at(r))
-        .expect("every index symmetry applies at some rank")
+        .expect("every intrinsic symmetry applies at some rank")
         .number()
 }
 
-/// The highest rank at which an index symmetry applies.
+/// The highest rank at which an intrinsic symmetry applies.
 fn highest_rank(intrinsic: IntrinsicSymmetry) -> TensorRank {
     TensorRank::ALL
         .into_iter()
         .rev()
         .find(|&r| intrinsic.applies_at(r))
-        .expect("every index symmetry applies at some rank")
+        .expect("every intrinsic symmetry applies at some rank")
 }
 
 /// Whether `a` implies `b`: at every rank at which both apply, the group of `b` lies in that of
@@ -590,7 +590,7 @@ fn the_index_symmetries_are_ordered_by_the_rule_of_the_conventions() {
 
 #[test]
 fn the_properties_are_ordered_by_their_tensors() {
-    // Time parity, rank, polar before axial, index symmetry (docs/conventions.md, "Tensors").
+    // Time parity, rank, polar before axial, intrinsic symmetry (docs/conventions.md, "Tensors").
     let key = |s: MagneticTensorSpec| {
         let intrinsic = IntrinsicSymmetry::ALL
             .iter()

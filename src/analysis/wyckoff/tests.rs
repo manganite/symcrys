@@ -299,8 +299,8 @@ fn signed_permutations(keep: impl Fn(&[[i64; 3]; 3]) -> bool) -> Vec<[[i64; 3]; 
 
 #[test]
 fn an_entry_n_over_m_is_shortened_as_the_short_symbol_of_the_site_group_writes_it() {
-    // Pm-3m (ITA 2006, No. 221, p. 673): 1a m-3m, a cubic site group whose 4/m is written m;
-    // 3c 4/mm.m, a tetragonal site group 4/mmm along x whose 4/m stays and whose 2/m is
+    // Pm-3m (ITA 2006, No. 221, p. 673): 1a m-3m, a cubic site-symmetry group whose 4/m is written
+    // m; 3c 4/mm.m, a tetragonal site-symmetry group 4/mmm along x whose 4/m stays and whose 2/m is
     // written m; 6e 4m.m, without an entry n/m.
     let symbol = Symbol::Oriented {
         rotation_point: false,

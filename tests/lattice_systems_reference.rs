@@ -3,10 +3,10 @@
 //! systems with their Bravais types and holohedries of Table 1.3.4.1 (p. 39); and the lattice
 //! systems of a class, those whose Bravais types Table 1.3.4.1 gives for a Bravais lattice that
 //! Table 2.1.1.1 prints for the crystal system of the class. In the plane, which Table 1.3.4.1
-//! leaves out: the four lattice systems with the lattice point groups of Table 3.1.1.1 (a)
-//! (p. 699), the holohedries marked (H) and the Bravais lattices of the block "Two dimensions" of
-//! Table 2.1.1.1, the family of every crystal system of that block, and the lattice system of each
-//! plane point group, that of the Bravais lattices of its crystal system.
+//! leaves out: the four lattice systems with the lattice point groups of Table 3.1.1.1 (a) (p.
+//! 699), the holohedries marked (H) and the Bravais lattices of the block "Two dimensions" of Table
+//! 2.1.1.1, the crystal family of every crystal system of that block, and the lattice system of
+//! each plane point group, that of the Bravais lattices of its crystal system.
 
 mod common;
 
@@ -332,7 +332,8 @@ fn the_lattice_systems_have_the_lattice_point_groups_of_table_3_1_1_1() {
         .map(|&l| (l, l.holohedry()))
         .collect();
     assert_eq!(ours, printed);
-    // Three dimensions: the seven holohedries of Table 1.3.4.1, the hexagonal family with two.
+    // Three dimensions: the seven holohedries of Table 1.3.4.1, the hexagonal crystal family with
+    // two.
     let t = section_table(
         "references/itc/vol-a-2016-table-3.1.1.1.md",
         "Three dimensions",

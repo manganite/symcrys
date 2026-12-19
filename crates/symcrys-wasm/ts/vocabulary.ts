@@ -15,8 +15,9 @@ import type { TensorSpec } from './tensors.js';
 import { describe } from './values.js';
 
 /**
- * A crystal system of three dimensions (ITA 2016 Table 3.2.2.1, p. 738), by the name of its
- * variant.
+ * A crystal system of three dimensions (ITA 2016 § 1.3.4.4.3 and Table 1.3.4.2, p. 39; Table
+ * 2.1.1.1, p. 143), by the name of its variant: a classification of the point groups by the Bravais
+ * types of lattices on which they act.
  *
  * @see {@link https://docs.rs/symcrys/latest/symcrys/crystal_classes/enum.CrystalSystem.html |
  * CrystalSystem} of the crate.
@@ -35,7 +36,7 @@ export type CrystalSystem =
 export const CrystalSystem: {
   /**
    * The crystal family of the system (ITA 2016 Table 2.1.1.1, p. 143): the trigonal and the
-   * hexagonal systems form the hexagonal family.
+   * hexagonal systems form the hexagonal crystal family.
    *
    * @throws TypeError where `x` is no `CrystalSystem`.
    * @example
@@ -80,8 +81,8 @@ export const CrystalSystem: {
 
 /**
  * A crystal family of three dimensions (ITA 2016 Table 2.1.1.1, p. 143), by the name of its
- * variant: one per crystal system, but the hexagonal family, which holds the trigonal and the
- * hexagonal system.
+ * variant: one per crystal system, but the hexagonal crystal family, which holds the trigonal and
+ * the hexagonal crystal system.
  *
  * @see {@link https://docs.rs/symcrys/latest/symcrys/crystal_classes/enum.CrystalFamily.html |
  * CrystalFamily} of the crate.
@@ -115,7 +116,9 @@ export const CrystalFamily: {
 });
 
 /**
- * A crystal system of the plane (ITA 2016 Table 2.1.1.1, p. 143), by the name of its variant.
+ * A crystal system of the plane (ITA 2016 § 1.3.4.4.3, p. 39; Table 2.1.1.1, p. 143), by the name
+ * of its variant: a classification of the plane point groups by the Bravais types of lattices on
+ * which they act.
  *
  * @see {@link https://docs.rs/symcrys/latest/symcrys/plane_point_groups/enum.PlaneCrystalSystem.html |
  * PlaneCrystalSystem} of the crate.

@@ -4,9 +4,9 @@
 
 use super::form::{component_count, index_digits};
 use super::spec::{IntrinsicSymmetry, TensorRank, TensorSpec};
-use super::value::{Tensor, check_index_symmetry};
+use super::value::{Tensor, check_intrinsic_symmetry};
 use crate::error::{Error, Result};
-use crate::tolerances::{IndexSymmetry, Tolerance};
+use crate::tolerances::Tolerance;
 
 /// The factor of the components of a Voigt index α = 4, 5, 6 of one index pair: two where ITC
 /// defines the Voigt component as the sum of the two symmetric components (the strain
@@ -151,7 +151,7 @@ impl Tensor<3> {
     /// whose factors ITC fixes gives them:
     /// [`MagneticTensorProperty::voigt_factors`](super::MagneticTensorProperty::voigt_factors).
     /// Of each contracted pair the component with i ≤ j is taken and its partner is not read; the
-    /// index symmetry is that of the tensor, which [`Tensor::new`] checks within its tolerance
+    /// intrinsic symmetry is that of the tensor, which [`Tensor::new`] checks within its tolerance
     /// (see [`Tensor`]). Each entry is exact: the factors of a component, 1, 2 or 4, are powers
     /// of 2.
     ///
@@ -208,7 +208,7 @@ impl Tensor<3> {
 
     /// The tensor read from a Voigt array within a tolerance ([`to_voigt`](Self::to_voigt) in
     /// reverse): each component is the Voigt component of its index pairs over the factors of the
-    /// pairs. The tensor is checked for the index symmetry of the specification within the
+    /// pairs. The tensor is checked for the intrinsic symmetry of the specification within the
     /// tolerance, so that a Voigt array that is no tensor of it (for rank 4 with interchangeable
     /// pairs a 6 × 6 matrix that is not symmetric, for a totally symmetric tensor one whose
     /// components do not agree) is refused.
@@ -219,12 +219,13 @@ impl Tensor<3> {
     /// number of factors than contracted pairs, or a Voigt array of another shape than the
     /// specification gives; [`Error::NotFinite`] for an entry that is not finite;
     /// [`Error::OutOfRange`] for a component that is not zero and underflows to zero;
-    /// [`Error::NotIndexSymmetric`] for a Voigt array that is no tensor of the specification.
+    /// [`Error::NotIntrinsicallySymmetric`] for a Voigt array that is no tensor of the
+    /// specification.
     pub fn read_voigt_with(
         spec: TensorSpec,
         voigt: &Voigt,
         factors: &[VoigtFactor],
-        tolerance: Tolerance<IndexSymmetry>,
+        tolerance: Tolerance<IntrinsicSymmetry>,
     ) -> Result<Self> {
         crate::error::named("Tensor::read_voigt_with", || {
             let operation = "Tensor::read_voigt_with";
@@ -259,7 +260,7 @@ impl Tensor<3> {
                 }
                 components.push(x);
             }
-            check_index_symmetry::<3>(spec, &components, tolerance)?;
+            check_intrinsic_symmetry::<3>(spec, &components, tolerance)?;
             Ok(Self::unchecked(spec, components.into_boxed_slice()))
         })
     }

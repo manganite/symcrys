@@ -46,10 +46,10 @@ impl From<CellAngle> for CellParameter {
 }
 
 /// The restrictions on the parameters of the conventional cell of a point group in a setting, as
-/// ITA 2016 Table 2.1.1.1 (p. 143) gives them for its crystal system and, in the hexagonal family,
-/// its axes: the parameters to be determined, the parameters that are equal, the angles the group
-/// fixes, and the angles conventionally taken non-acute. Each list
-/// is in the order of [`CellParameter`] and [`CellAngle`].
+/// ITA 2016 Table 2.1.1.1 (p. 143) gives them for its crystal system and, in the hexagonal crystal
+/// family, its axes: the parameters to be determined, the parameters that are equal, the angles the
+/// group fixes, and the angles conventionally taken non-acute. Each list is in the order of
+/// [`CellParameter`] and [`CellAngle`].
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]

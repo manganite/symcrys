@@ -12,8 +12,8 @@ use symcrys::lattice::{
 use symcrys::{
     CartesianOperationDescription, CatalogueKey, CrystalForm, Direction, Directions, EPSILON,
     Error, Hkil, Hkl, IntrinsicSymmetry, Matrix, NonMagnetic, OperationDescription, OperationKind,
-    OrbitEntry, OrthogonalMatrix, PointOp, Rational, Sense, Setting, SiteSymmetry, SymbolicIndices,
-    SymmetryPosition, Tensor, TensorForm, TensorKind, TensorProperty, TensorRank, TensorSpec,
+    OrbitEntry, OrthogonalMatrix, PointOp, Rational, Sense, Setting, SiteSymmetry, SymbolPosition,
+    SymbolicIndices, Tensor, TensorForm, TensorKind, TensorProperty, TensorRank, TensorSpec,
     Tolerance, Uvtw, Uvw, Vector, Voigt, VoigtFactor, WyckoffPosition,
 };
 
@@ -335,7 +335,7 @@ fn describe_operations(k: &Value, options: &Value) -> Reply {
 }
 
 pub(super) fn symmetry_position(
-    p: &SymmetryPosition<3>,
+    p: &SymbolPosition<3>,
     l: &LatticeBasis<3>,
 ) -> Result<Value, Answer> {
     let directions = p
@@ -485,7 +485,7 @@ fn crystal_form(f: &CrystalForm<3>) -> Value {
     let mut v = json!({
         "letter": f.letter().to_string(),
         "multiplicity": f.multiplicity(),
-        "siteSymmetry": f.site_symmetry_symbol(),
+        "siteSymmetry": f.face_symmetry_symbol(),
         "basic": f.is_basic(),
         "formType": f.form_type().to_string(),
         "millerIndices": f.miller_indices().to_string(),

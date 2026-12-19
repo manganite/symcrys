@@ -20,7 +20,7 @@ import {
   PlanePointGroup,
   SiteSymmetry,
   SymcrysError,
-  SymmetryPosition,
+  SymbolPosition,
   Uvw,
 } from 'symcrys';
 
@@ -155,7 +155,7 @@ test('the positions and elements compare field by field and read back from JSON'
   for (const setting of [CrystalClass.of('m-3m').defaultSetting(), PlanePointGroup.of('3m').setting(2), LinePointGroup.of('m').defaultSetting()]) {
     const positions = setting.symmetryDirections();
     for (const p of positions) {
-      assert.ok(SymmetryPosition.fromJSON(JSON.parse(JSON.stringify(p))).equals(p));
+      assert.ok(SymbolPosition.fromJSON(JSON.parse(JSON.stringify(p))).equals(p));
       assert.ok(Object.isFrozen(p) && Object.isFrozen(p.directions));
       for (const e of p.directions) assert.ok(DirectionElements.fromJSON(JSON.parse(JSON.stringify(e))).equals(e));
     }
@@ -165,8 +165,8 @@ test('the positions and elements compare field by field and read back from JSON'
   assert.equal(a.directions[0].equals(b.directions[0]), false);
   throwsError(() => DirectionElements.fromJSON({ direction: { indices: [1, 0] }, hasMirror: true, rotation: 2 }), RangeError);
   throwsError(() => DirectionElements.fromJSON({ direction: { indices: [1, 0, 0] }, hasMirror: 'yes' }), TypeError);
-  throwsError(() => SymmetryPosition.fromJSON({ position: 0, directions: [] }), RangeError);
-  throwsError(() => SymmetryPosition.fromJSON({ position: 1, directions: 'none' }), TypeError);
+  throwsError(() => SymbolPosition.fromJSON({ position: 0, directions: [] }), RangeError);
+  throwsError(() => SymbolPosition.fromJSON({ position: 1, directions: 'none' }), TypeError);
   throwsError(() => a.equals({}), TypeError);
 });
 
@@ -282,7 +282,7 @@ test('the crystal forms are the face forms of ITA', () => {
     ['e', 8, 'TetragonalDipyramid', 'h,h,l'], ['d', 8, 'DitetragonalPrism', 'h,k,0'],
     ['c', 4, 'TetragonalPrism', '1,0,0'], ['b', 4, 'TetragonalPrism', '1,1,0'], ['a', 2, 'Pinacoid', '0,0,1'],
   ]);
-  assert.equal(tetragonal.at(-1).siteSymmetrySymbol(), '4mm');
+  assert.equal(tetragonal.at(-1).faceSymmetrySymbol(), '4mm');
   const scalenohedral = CrystalClass.of('-42m').defaultSetting().crystalForms();
   assert.deepEqual(scalenohedral.map((f) => [f.letter(), f.isBasic(), f.formType()]), [
     ['d', true, 'TetragonalScalenohedron'], ['d', false, 'DitetragonalPrism'], ['d', false, 'TetragonalDipyramid'],

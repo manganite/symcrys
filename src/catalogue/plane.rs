@@ -239,7 +239,9 @@ impl point_group::Holohedries for PlanePointGroup {
     }
 }
 
-/// A crystal system of the plane (ITA 2016 Table 2.1.1.1, p. 143).
+/// A crystal system of the plane (ITA 2016 § 1.3.4.4.3, p. 39; Table 2.1.1.1, p. 143): a
+/// classification of the plane point groups by the Bravais types of lattices on which they act, as
+/// [`CrystalSystem`](crate::crystal_classes::CrystalSystem) in space.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
@@ -283,9 +285,9 @@ impl PlaneCrystalSystem {
     }
 }
 
-/// A crystal family of the plane (ITA 2016 Table 2.1.1.1, p. 143, block "Two dimensions"), with
-/// its symbol: a classification of the crystal systems of the plane, one family per system (ITA
-/// 2016 § 1.3.4.4.4, p. 40). The counterpart of
+/// A crystal family of the plane (ITA 2016 Table 2.1.1.1, p. 143, block "Two dimensions"), with its
+/// symbol: a classification of the crystal systems of the plane, one crystal family per crystal
+/// system (ITA 2016 § 1.3.4.4.4, p. 40). The counterpart of
 /// [`CrystalFamily`](crate::crystal_classes::CrystalFamily) in space.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]

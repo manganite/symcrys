@@ -444,8 +444,8 @@ export class MagneticWyckoffPosition {
 
   /**
    * The oriented site-symmetry symbol: that of the position of F with a prime on each entry whose
-   * operation carries time reversal; a grey site group written as the symbol of F with `1'`
-   * appended.
+   * operation carries time reversal; a grey site-symmetry group written as the symbol of F with
+   * `1'` appended.
    *
    * @example
    * ```ts

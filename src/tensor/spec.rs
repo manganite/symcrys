@@ -71,7 +71,7 @@ pub enum TimeParity {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[must_use]
 pub enum IntrinsicSymmetry {
-    /// No index symmetry, `Vⁿ` (text form `none`).
+    /// No intrinsic symmetry, `Vⁿ` (text form `none`).
     General,
     /// The first two indices interchangeable, `[V²]Vⁿ⁻²`; rank 2 or more.
     SymmetricFirstPair,
@@ -91,7 +91,8 @@ pub enum IntrinsicSymmetry {
 }
 
 impl IntrinsicSymmetry {
-    /// Every index symmetry, in the order of kinds of tensors (`docs/conventions.md`, "Tensors").
+    /// Every intrinsic symmetry, in the order of kinds of tensors (`docs/conventions.md`,
+    /// "Tensors").
     pub const ALL: [Self; 7] = [
         Self::General,
         Self::SymmetricFirstPair,
@@ -102,7 +103,7 @@ impl IntrinsicSymmetry {
         Self::SymmetricPairsExchangeable,
     ];
 
-    /// Whether the index symmetry applies at the rank.
+    /// Whether the intrinsic symmetry applies at the rank.
     #[must_use]
     pub fn applies_at(self, rank: TensorRank) -> bool {
         let n = rank.number();
@@ -137,7 +138,7 @@ impl IntrinsicSymmetry {
 }
 
 /// The kind of a time-even property tensor, as the crystal classes take it: rank, behaviour under
-/// improper operations and index symmetry. A time-odd tensor is a [`MagneticTensorSpec`].
+/// improper operations and intrinsic symmetry. A time-odd tensor is a [`MagneticTensorSpec`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[must_use]
 pub struct TensorSpec {
@@ -151,15 +152,15 @@ impl TensorSpec {
     ///
     /// # Errors
     ///
-    /// [`Error::InvalidInput`] for an index symmetry that does not apply at the rank (a symmetric
-    /// pair at rank 0 or 1, symmetric pairs at another rank than 4, antisymmetry at another rank
-    /// than 2).
+    /// [`Error::InvalidInput`] for an intrinsic symmetry that does not apply at the rank (a
+    /// symmetric pair at rank 0 or 1, symmetric pairs at another rank than 4, antisymmetry at
+    /// another rank than 2).
     pub fn new(rank: TensorRank, kind: TensorKind, intrinsic: IntrinsicSymmetry) -> Result<Self> {
         crate::error::named("TensorSpec::new", || {
             if !intrinsic.applies_at(rank) {
                 return Err(Error::InvalidInput {
                     operation: "TensorSpec::new",
-                    reason: "the index symmetry does not apply at the rank: a symmetric pair or total \
+                    reason: "the intrinsic symmetry does not apply at the rank: a symmetric pair or total \
                              symmetry needs rank 2 or more, symmetric pairs rank 4, antisymmetry \
                              rank 2; pass one that applies",
                 });
@@ -182,7 +183,7 @@ impl TensorSpec {
         self.kind
     }
 
-    /// The index symmetry.
+    /// The intrinsic symmetry.
     pub const fn intrinsic(self) -> IntrinsicSymmetry {
         self.intrinsic
     }
@@ -192,7 +193,7 @@ impl TensorSpec {
         let intrinsic = IntrinsicSymmetry::ALL
             .iter()
             .position(|&i| i == self.intrinsic)
-            .expect("every index symmetry is listed");
+            .expect("every intrinsic symmetry is listed");
         (self.rank.number() * 2 + self.kind as usize) * 7 + intrinsic
     }
 

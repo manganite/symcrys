@@ -1,5 +1,5 @@
 //! The form of a tensor under a group of N dimensions: the group average of a unit tensor on each
-//! orbit of the index symmetry projects it onto the invariant subspace, whose dimension is the
+//! orbit of the intrinsic symmetry projects it onto the invariant subspace, whose dimension is the
 //! trace of the average; the reduced row echelon form of the projections is the basis, unique for
 //! the span.
 
@@ -87,14 +87,14 @@ pub(crate) fn component_count<const N: usize>(rank: usize) -> usize {
     N.pow(u32::try_from(rank).expect("a rank of at most 4"))
 }
 
-/// The flat indices in base N reached from `flat` by the signed permutations of the index
-/// symmetry, each with the product of the signs on the way, every pair of index and sign once,
-/// depth first: the orbit of a component under the index symmetry. A component reached with both
-/// signs vanishes.
+/// The flat indices in base N reached from `flat` by the signed permutations of the index symmetry,
+/// each with the product of the signs on the way, every pair of index and sign once, depth first:
+/// the orbit of a component under the intrinsic symmetry. A component reached with both signs
+/// vanishes.
 ///
 /// It is not the engine of orbits of the symmetry groups (`group::action`), which takes a list of
-/// all elements: the index symmetry is no symmetry group of the crystal but signed permutations of
-/// the places of the tensor, given by generators.
+/// all elements: the intrinsic symmetry is no symmetry group of the crystal but signed permutations
+/// of the places of the tensor, given by generators.
 pub(crate) fn signed_orbit<const N: usize>(
     flat: usize,
     rank: usize,
@@ -120,7 +120,7 @@ pub(crate) fn signed_orbit<const N: usize>(
     seen
 }
 
-/// The orbit of `flat` under the index symmetry ([`signed_orbit`]); none if a component is
+/// The orbit of `flat` under the intrinsic symmetry ([`signed_orbit`]); none if a component is
 /// reached with both signs (it vanishes).
 fn orbit<const N: usize>(
     flat: usize,
@@ -214,7 +214,7 @@ fn snap(x: f64) -> f64 {
 /// The basis of the form of a tensor of the specification in reduced row echelon form, before
 /// its entries are set to multiples of 1/[`FORM_DENOMINATOR`], with its pivots: the rows of the
 /// projection P onto the invariant tensors at the pivots, reduced. `P·e_c` of a component c is the
-/// group average of the unit tensor on its orbit under the index symmetry, over the size of the
+/// group average of the unit tensor on its orbit under the intrinsic symmetry, over the size of the
 /// orbit; the components of one orbit give it up to the sign, so that only the lowest of each
 /// orbit, its seed, can be a pivot, and a component reached with both signs vanishes. The
 /// dimension d of the invariant tensors is the trace of P, rounded.
@@ -254,7 +254,7 @@ pub(crate) fn resolved_form<const N: usize>(
     Ok((rows, components))
 }
 
-/// Each seed of the specification, the lowest component of its orbit under the index symmetry,
+/// Each seed of the specification, the lowest component of its orbit under the intrinsic symmetry,
 /// with the column `P·e_c` of the projection onto the invariant tensors, and the trace of P.
 pub(super) fn projection<const N: usize>(
     ops: &[(Matrix<f64, N>, f64)],
@@ -484,7 +484,7 @@ fn allowed<const N: usize, T: TimeReversal, P: Copy, C: FromIterator<P>>(
 }
 
 /// Whether a group allows a non-zero tensor of the specification: the trace of the group average
-/// on the tensors of the index symmetry, summed orbit by orbit, reaches 1/2.
+/// on the tensors of the intrinsic symmetry, summed orbit by orbit, reaches 1/2.
 pub(crate) fn allows<const N: usize>(ops: &[(Matrix<f64, N>, f64)], spec: TensorSpec) -> bool {
     let rank = spec.rank().number();
     let d = digits::<N>(rank);

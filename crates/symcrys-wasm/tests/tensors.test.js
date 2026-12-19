@@ -173,7 +173,7 @@ test('the enumerations of the tensors are those of the crate, with their text fo
   for (const parity of ['Even', 'Odd']) assert.equal(TimeParity.parse(TimeParity.format(parity)), parity);
   assert.equal(IntrinsicSymmetry.ALL.length, 7);
   for (const s of IntrinsicSymmetry.ALL) assert.equal(IntrinsicSymmetry.parse(IntrinsicSymmetry.format(s)), s);
-  // An index symmetry applies at the ranks of its permutations.
+  // An intrinsic symmetry applies at the ranks of its permutations.
   const applies = (s) => TensorRank.ALL.filter((r) => IntrinsicSymmetry.appliesAt(s, r));
   assert.deepEqual(applies('General'), TensorRank.ALL);
   assert.deepEqual(applies('SymmetricFirstPair'), ['Two', 'Three', 'Four']);
@@ -267,7 +267,7 @@ test('a tensor is checked within the tolerance and turned into another frame', (
   // A symmetric tensor of rank 2 in the plane, its dimension that of its components.
   const symmetric = new TensorSpec('Two', 'Polar', 'TotallySymmetric');
   assert.deepEqual(new Tensor(symmetric, [1, 2, 2, 3]).components(), [1, 2, 2, 3]);
-  throwsKind(() => new Tensor(symmetric, [1, 2, 2.5, 3]), 'NotIndexSymmetric', {
+  throwsKind(() => new Tensor(symmetric, [1, 2, 2.5, 3]), 'NotIntrinsicallySymmetric', {
     component: 1,
     partner: 2,
     // Each component relative to the largest, as the crate compares them.
@@ -316,7 +316,7 @@ test('a tensor is checked within the tolerance and turned into another frame', (
   const rotated = held.rotated(quarter);
   assert.equal(JSON.parse(JSON.stringify(rotated)).tolerance, 1e-3);
   assert.ok(Tensor.fromJSON(JSON.parse(JSON.stringify(rotated))).equals(rotated));
-  throwsKind(() => Tensor.fromJSON({ ...json, tolerance: undefined }), 'NotIndexSymmetric', {
+  throwsKind(() => Tensor.fromJSON({ ...json, tolerance: undefined }), 'NotIntrinsicallySymmetric', {
     component: 1,
     partner: 2,
     deviation: Math.abs(2 / 3 - (2 + 1e-4) / 3),

@@ -175,12 +175,12 @@ fixed-dimension catalogue/directions.rs the symmetry directions of the lattices 
     pub(crate) fn symmetry_directions(self) -> &'static [&'static [Uvw<2>]] {
 
 fixed-dimension catalogue/forms.rs the names of the crystal forms of one, two and three dimensions and their eigensymmetries (vocabulary)
-    impl sealed::FormTypes for Dimension<3> {}
-    impl FormTypes for Dimension<3> {
-    impl sealed::FormTypes for Dimension<2> {}
-    impl FormTypes for Dimension<2> {
-    impl sealed::FormTypes for Dimension<1> {}
-    impl FormTypes for Dimension<1> {
+    impl sealed::FormTypes for FormKinds<3> {}
+    impl FormTypes for FormKinds<3> {
+    impl sealed::FormTypes for FormKinds<2> {}
+    impl FormTypes for FormKinds<2> {
+    impl sealed::FormTypes for FormKinds<1> {}
+    impl FormTypes for FormKinds<1> {
     impl Kind<3> for CrystalFormType {
     impl Kind<2> for PlaneCrystalFormType {
     impl Kind<1> for LineCrystalFormType {
@@ -458,7 +458,7 @@ fixed-dimension tensor/voigt.rs Voigt's notation of tensors of three dimensions 
     let d = index_digits::<3>(flat, rank);
     impl Tensor<3> {
     let dim = component_count::<3>(rank);
-    check_index_symmetry::<3>(spec, &components, tolerance)?;
+    check_intrinsic_symmetry::<3>(spec, &components, tolerance)?;
     ThreeBySix([[f64; 6]; 3]),
     SixByThree([[f64; 3]; 6]),
     const ALPHA: [[usize; 3]; 3] = [[0, 5, 4], [5, 1, 3], [4, 3, 2]];

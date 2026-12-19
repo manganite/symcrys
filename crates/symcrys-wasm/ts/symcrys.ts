@@ -36,7 +36,7 @@ export {
   AffineOperationDescription,
   DirectionElements,
   OperationDescription,
-  SymmetryPosition,
+  SymbolPosition,
 } from './descriptions.js';
 export type { AffineOperationKind, OperationKind, Sense } from './descriptions.js';
 export { AsymmetricUnit, SymmetryElement, SymmetryElementKind } from './elements.js';

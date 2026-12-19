@@ -1,10 +1,10 @@
 //! Voigt's notation is that of print: the relations of ITC Vol. D (2013) § 1.1.4.10 (strain and
-//! stress, § 1.1.4.10.2, p. 24; third-rank tensors, § 1.1.4.10.3, pp. 24–25; fourth-rank tensors,
-//! § 1.1.4.10.5, p. 27), of the piezomagnetic tensor, eq. (1.5.7.4), p. 134, and the contraction of
+//! stress, § 1.1.4.10.2, p. 24; third-rank tensors, § 1.1.4.10.3, pp. 24–25; fourth-rank tensors, §
+//! 1.1.4.10.5, p. 27), of the piezomagnetic tensor, eq. (1.5.7.4), p. 134, and the contraction of
 //! the susceptibility of second-harmonic generation, § 1.7.2.2.1.3, p. 185, read from
-//! `references/itc/vol-d-1.1.4.10-voigt.md`, are evaluated on tensors with the index symmetry of
-//! each quantity and compared with `to_voigt` with the factors of that quantity; `read_voigt` takes
-//! the Voigt array back. The printed forms in Voigt's notation are compared in
+//! `references/itc/vol-d-1.1.4.10-voigt.md`, are evaluated on tensors with the intrinsic symmetry
+//! of each quantity and compared with `to_voigt` with the factors of that quantity; `read_voigt`
+//! takes the Voigt array back. The printed forms in Voigt's notation are compared in
 //! `tensor_form_reference.rs`, `tensor_magnetic_reference.rs` and `tensor_matrix_reference.rs`.
 
 mod common;
@@ -40,7 +40,7 @@ fn flat(d: &[usize]) -> usize {
     d.iter().fold(0, |s, &x| s * 3 + x)
 }
 
-/// A deterministic tensor with the index symmetry of a specification: pseudo-random numbers,
+/// A deterministic tensor with the intrinsic symmetry of a specification: pseudo-random numbers,
 /// averaged over the permutations of the symmetric pairs.
 fn tensor_of(spec: TensorSpec) -> Vec<f64> {
     let rank = spec.rank().number();
