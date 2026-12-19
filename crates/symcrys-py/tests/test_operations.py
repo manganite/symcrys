@@ -1,0 +1,445 @@
+"""The values of the point groups (`crates/MAPPING.md`, "Operations", "Descriptions of operations",
+"Crystal forms and indices"): `SymOp` of every kind with its text form, the indices `Uvw`, `Hkl`,
+`SymbolicIndex` and `SymbolicIndices`, `OperationDescription`, and the results of the settings,
+`Setting` itself included: their arithmetic on printed operations, their text forms, equality,
+hash, `repr` and `pickle`, and the refusals of the boundary and of the crate, each with its class.
+The expected values are read from the transcriptions of print in `references/` (`printed.py`).
+"""
+
+from __future__ import annotations
+
+import copy
+import pickle
+import re
+import typing
+from fractions import Fraction
+
+import numpy as np
+import pytest
+
+import symcrys
+from printed import indices, section, table
+from symcrys import (
+    AffineOp,
+    CoordinateChange,
+    DirectionElements,
+    Hkl,
+    OperationDescription,
+    OperationKind,
+    PointOp,
+    Sense,
+    Setting,
+    SymbolicIndex,
+    SymbolicIndices,
+    SymOp,
+    Uvw,
+)
+from symcrys.crystal_classes import CrystalClass, CrystalFormType, Eigensymmetry
+from symcrys.lattices import AxialSystem, UniqueAxis
+from symcrys.magnetic_point_groups import BlackWhitePointGroup, MagneticPointGroup
+from symcrys.plane_groups import PlaneGroup
+from symcrys.plane_point_groups import PlanePointGroup
+
+GENERAL_POSITIONS = "itc/vol-a-table-3.2.3.2-general-positions.md"
+GENERAL_FACES = "itc/vol-a-table-3.2.3.2-general-faces.md"
+FACE_FORMS = "itc/vol-a-table-3.2.3.2-face-forms.md"
+TRANSFORMATIONS = "itc/vol-a-2016-table-1.5.1.1.md"
+PLANE_GROUPS = "itc/vol-a-2016-plane-groups.md"
+MAGNETIC = "itc/vol-d-table-1.5.2.3.md"
+
+
+def general_position(short: str, axes: str = "") -> list[str]:
+    """The printed general position of an entry of ITA 2016 Table 3.2.3.2."""
+    rows = table(GENERAL_POSITIONS, ["Short", "Axes", "Page", "Multiplicity", "General position"])
+    [row] = [r for r in rows if (r[0], r[1]) == (short, axes)]
+    return row[4].split()
+
+
+def evaluated(triplet: str, x: list[Fraction]) -> list[Fraction]:
+    """The image of the point `x` under a printed coordinate triplet (``-x+y,-x,z``), each
+    component the signed sum of the coordinates it names."""
+    image = []
+    for component in triplet.split(","):
+        total = Fraction(0)
+        for sign, letter in re.findall(r"([+-]?)([xyz])", component):
+            value = x["xyz".index(letter)]
+            total += -value if sign == "-" else value
+        image.append(total)
+    return image
+
+
+def matrix(cell: str) -> list[list[Fraction]]:
+    """A matrix as Table 1.5.1.1 writes it, by rows separated by `;`."""
+    return [[Fraction(e) for e in row.split()] for row in cell.split(";")]
+
+
+# SymOp.
+
+
+def test_the_products_and_inverses_of_printed_operations_are_printed_operations() -> None:
+    # The class 4 (ITA 2016 p. 749): 4⁺ 4⁺ = 2, (4⁺)⁻¹ = 4⁻.
+    one, two, four_plus, four_minus = (SymOp.parse(t) for t in general_position("4"))
+    assert four_plus.compose(four_plus) == two
+    assert four_plus.inverse() == four_minus
+    assert four_plus.compose(four_minus) == one == SymOp.identity(3)
+    # The images of a point and a direction are those of the printed triplet.
+    for triplet in general_position("-3", "hexagonal axes"):
+        op = SymOp.parse(triplet)
+        x = [Fraction(1, 3), Fraction(2, 3), Fraction(1, 2)]
+        assert list(op.point(x)) == evaluated(triplet, x)
+        assert list(op.point([float(c) for c in x])) == pytest.approx(
+            [float(c) for c in evaluated(triplet, x)]
+        )
+        image = op.direction(Uvw(1, 2, 3))
+        assert list(image.indices) == evaluated(triplet, [Fraction(1), Fraction(2), Fraction(3)])
+
+
+def test_the_image_of_a_face_is_the_printed_face_of_the_operation() -> None:
+    # The class 3 with hexagonal axes (ITA 2016 p. 752): the face of each operation beside its
+    # triplet.
+    [row] = [
+        r
+        for r in table(GENERAL_FACES, ["Short", "Axes", "Page", "Faces"])
+        if (r[0], r[1]) == ("3", "hexagonal axes")
+    ]
+    general = Hkl(*indices("h,k,l", 3))
+    for triplet, face in zip(general_position("3", "hexagonal axes"), row[3].split()):
+        assert SymOp.parse(triplet).face(general) == Hkl(*indices(face, 3))
+
+
+def test_a_change_of_basis_carries_the_operations_of_one_setting_into_another() -> None:
+    # Table 1.5.1.1, No. 4 (p. 77): unique axis b → unique axis c, which carries the general
+    # position of 2/m with unique axis b into that with unique axis c (pp. 746–747).
+    [row] = [r for r in table(TRANSFORMATIONS, ["No.", "Page", "Transformation", "P", "Q",
+                                                "Crystal system"]) if r[0] == "4"]
+    change = CoordinateChange.from_linear(matrix(row[3]))
+    b = [SymOp.parse(t) for t in general_position("2/m", "unique axis b")]
+    c = [SymOp.parse(t) for t in general_position("2/m", "unique axis c")]
+    assert [op.transformed(change) for op in b] == c
+    assert [op.transformed(change.inverse()) for op in c] == b
+
+
+def test_every_kind_of_operation_is_made_of_its_parts() -> None:
+    linear = [[-1, 0], [0, 1]]
+    w: list[int | Fraction] = [Fraction(1, 2), 0]
+    point = SymOp(linear)
+    affine = SymOp(linear, w)
+    magnetic = SymOp(linear, time_reversal=True)
+    both = SymOp(linear, w, time_reversal=False)
+    assert point.translation_part() is None and point.time_reversal() is None
+    assert list(affine.translation_part()) == w and affine.time_reversal() is None
+    assert magnetic.translation_part() is None and magnetic.time_reversal() is True
+    assert both.time_reversal() is False and not both.has_time_reversal()
+    assert magnetic.has_time_reversal()
+    for op in (point, affine, magnetic, both):
+        assert np.array_equal(op.linear_part(), linear) and not op.linear_part().flags.writeable
+        # The text reads back as the kind the options state.
+        affine_kind = op.translation_part() is not None
+        magnetic_kind = op.time_reversal() is not None
+        assert SymOp.parse(str(op), affine=affine_kind, magnetic=magnetic_kind) == op
+        assert pickle.loads(pickle.dumps(op)) == op and copy.copy(op) == op
+        assert eval(repr(op), {"SymOp": SymOp, "Fraction": Fraction}) == op
+        assert hash(op) == hash(copy.deepcopy(op))
+    assert len({point, affine, magnetic, both}) == 4
+    assert SymOp.identity(2, affine=True, magnetic=True) == SymOp([[1, 0], [0, 1]], [0, 0],
+                                                                  time_reversal=False)
+    # The aliases name the kinds and take the time reversal as their parameter.
+    assert PointOp[bool] == SymOp[bool, None] and typing.get_origin(AffineOp) is SymOp
+
+
+def test_the_operations_of_a_magnetic_and_of_an_affine_setting_are_printed() -> None:
+    # 4'/m (ITC Vol. D Table 1.5.2.3, p. 111): the primed operators ±4'_z and ±-4'_z.
+    [row] = [r for r in table(MAGNETIC, ["System", "Schoenflies", "Shubnikov", "Short", "Full",
+                                         "Symmetry operators"]) if r[3] == "4'/m"]
+    s = Setting(MagneticPointGroup, "4'/m")
+    assert s.full_symbol() == row[4]
+    primed = sum(2 if o.startswith("±") else 1 for o in row[5].split(", ") if "'" in o)
+    assert sum(op.has_time_reversal() for op in s.operations()) == primed == 4
+    assert all(isinstance(op.time_reversal(), bool) for op in s.generators())
+    # p2mg (ITA 2016 p. 182): its general position, and its generators (2) and (3).
+    p2mg = section(PLANE_GROUPS, "7 — p2mg")
+    [general] = [r for r in table(p2mg, ["Multiplicity", "Letter", "Site symmetry", "Coordinates"])
+                 if r[1] == "d"]
+    plane = PlaneGroup.P2mg.value
+    operations = Setting(PlaneGroup, plane).operations()
+    assert [str(op) for op in operations] == general[3].split("; ")
+    assert Setting(PlaneGroup, plane).generators() == operations[1:3]
+
+
+def test_the_refusals_of_an_operation() -> None:
+    with pytest.raises(symcrys.NotUnimodularError):
+        SymOp([[2]])
+    with pytest.raises(ValueError, match="pass a square matrix"):
+        SymOp([[1, 0], [0]])
+    with pytest.raises(ValueError, match="the crate takes the dimensions 1, 2 and 3"):
+        SymOp.identity(4)
+    with pytest.raises(TypeError, match="time_reversal must be a bool, not int"):
+        SymOp([[1]], time_reversal=1)  # type: ignore[call-overload]
+    with pytest.raises(TypeError, match="affine must be a bool, not int"):
+        SymOp.parse("x", affine=1)  # type: ignore[call-overload]
+    with pytest.raises(symcrys.OverflowError):
+        SymOp([[2**63]])
+    with pytest.raises(TypeError, match="other is a point operation of a magnetic group"):
+        SymOp([[1]]).compose(SymOp([[1]], time_reversal=False))  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="other is of dimension 2"):
+        SymOp([[1]]).compose(SymOp([[1, 0], [0, 1]]))
+    with pytest.raises(TypeError, match="hkl must be an Hkl, not symcrys.Uvw"):
+        SymOp([[1]]).face(Uvw(1))  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="uvw is of dimension 3"):
+        SymOp([[1]]).direction(Uvw(1, 0, 0))
+    with pytest.raises(symcrys.NotChangeOfBasisError):
+        SymOp.parse("-x,y").transformed(CoordinateChange([[1, 0], [0, 1]], [Fraction(1, 2), 0]))
+    with pytest.raises(symcrys.InvalidInputError, match="SymOp.transformed: in the new basis"):
+        SymOp.parse("y,x").transformed(CoordinateChange.from_linear([[2, 0], [0, 1]]))
+    with pytest.raises(ValueError, match="change is of dimension 3"):
+        SymOp.parse("y,x").transformed(CoordinateChange.identity(3))
+    with pytest.raises(symcrys.OverflowError):
+        SymOp([[-1]]).point([-(2**63)])
+
+
+def test_a_text_of_another_kind_is_refused_with_the_options_the_crate_reads_it_with() -> None:
+    with pytest.raises(symcrys.ParseError) as raised:
+        SymOp.parse("x,y,z+1/2")
+    assert str(raised.value).endswith(
+        "; the crate reads it as an affine operation without time reversal: pass affine=True"
+    )
+    with pytest.raises(symcrys.ParseError) as raised:
+        SymOp.parse("x,-y,-1")
+    assert str(raised.value).endswith(
+        "; the crate reads it as a point operation of a magnetic group: pass magnetic=True"
+    )
+    with pytest.raises(symcrys.ParseError) as raised:
+        SymOp.parse("x,y", magnetic=True)
+    assert str(raised.value).endswith(
+        "; the crate reads it as a point operation without time reversal: pass magnetic=False"
+    )
+    with pytest.raises(symcrys.ParseError) as raised:
+        SymOp.parse("x,y,q")
+    assert "; the crate reads it" not in str(raised.value)
+
+
+# Indices.
+
+
+def test_the_indices_are_made_of_their_numbers_or_their_text() -> None:
+    assert Uvw("[1-10]", dimension=3) == Uvw(1, -1, 0) and str(Uvw(1, -1, 0)) == "[1-10]"
+    assert Hkl("(12)", dimension=2) == Hkl(1, 2) and Hkl("(12)", dimension=1) == Hkl(12)
+    assert list(Hkl(1, -1).indices) == [1, -1] and not Hkl(1).indices.flags.writeable
+    assert Uvw(0, 0, 1) < Uvw(0, 1, 0) <= Uvw(0, 1, 0) and Hkl(1, 0) > Hkl(0, 1)
+    assert Uvw(1, 2) != Uvw(1, 2, 0) and Uvw(1, 2) != Hkl(1, 2)
+    assert len({Uvw(1, 2), Uvw(1, 2), Hkl(1, 2)}) == 2
+    for value in (Uvw(1, 2), Hkl(3)):
+        assert pickle.loads(pickle.dumps(value)) == value
+        assert eval(repr(value), {"Uvw": Uvw, "Hkl": Hkl}) == value
+
+
+def test_the_refusals_of_the_indices() -> None:
+    with pytest.raises(ValueError, match="0 indices given"):
+        Uvw()
+    with pytest.raises(ValueError, match="4 indices given"):
+        Hkl(1, 2, 3, 4)
+    with pytest.raises(TypeError, match="pass dimension=1, 2 or 3"):
+        Uvw("[1]")  # type: ignore[call-overload]
+    with pytest.raises(TypeError, match="the dimension is given with a text only"):
+        Uvw(1, dimension=1)  # type: ignore[call-overload]
+    with pytest.raises(TypeError, match="index 0 must be an int, not float"):
+        Uvw(1.0)  # type: ignore[call-overload]
+    with pytest.raises(symcrys.OverflowError):
+        Hkl(2**63)
+    with pytest.raises(ValueError, match="different dimensions, which have no order"):
+        assert Uvw(1, 0) < Uvw(1, 0, 0)
+    with pytest.raises(symcrys.ParseError) as raised:
+        Hkl("(12)", dimension=3)
+    assert str(raised.value).endswith(
+        "; the crate reads it in the dimension 1 or 2: pass one of them as the dimension"
+    )
+
+
+def test_the_symbolic_indices_of_the_printed_forms_read_and_substitute() -> None:
+    head = ["Short", "Axes", "Page", "Letter", "Form", "Name", "Miller indices", "Condition"]
+    for row in table(FACE_FORMS, head):
+        printed = row[6]
+        symbolic = SymbolicIndices(printed, dimension=3)
+        assert str(symbolic) == printed
+        assert symbolic.has_i() == (len(printed.split(",")) == 4)
+        face = symbolic.substitute(Hkl(*indices("h,k,l", 3)))
+        assert face == Hkl(*indices(printed, 3))
+        assert [i.value(Hkl(*indices("h,k,l", 3))) for i in symbolic.indices()] == list(
+            face.indices
+        )
+        if symbolic.has_i():
+            # The fourth index of hexagonal axes, i = −(h + k) (the head of the transcription).
+            i = symbolic.i()
+            assert i is not None
+            assert i.value(Hkl(*indices("h,k,l", 3))) == -(face.indices[0] + face.indices[1])
+        assert pickle.loads(pickle.dumps(symbolic)) == symbolic
+        assert hash(symbolic) == hash(SymbolicIndices(str(symbolic), dimension=3))
+    index = SymbolicIndex([-1, 2, 0], 0)
+    assert str(index) == "2k-h" and SymbolicIndex("2k-h", dimension=3) == index
+    assert list(index.coefficients()) == [-1, 2, 0] and index.constant() == 0
+    assert str(SymbolicIndex.default(2)) == "0" and SymbolicIndex.default(2).constant() == 0
+    assert pickle.loads(pickle.dumps(index)) == index
+    assert eval(repr(index), {"SymbolicIndex": SymbolicIndex}) == index
+
+
+def test_the_refusals_of_the_symbolic_indices() -> None:
+    with pytest.raises(TypeError, match="pass both"):
+        SymbolicIndex([1, 0, 0])  # type: ignore[call-overload]
+    with pytest.raises(TypeError, match="a text holds the constant"):
+        SymbolicIndex("h", 2)  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="values is of dimension 2"):
+        SymbolicIndex([1, 0, 0], 0).value(Hkl(1, 0))
+    with pytest.raises(symcrys.OverflowError):
+        SymbolicIndex([2, 0, 0], 0).value(Hkl(2**62, 0, 0))
+    with pytest.raises(symcrys.ParseError) as raised:
+        SymbolicIndices("h,k", dimension=3)
+    assert str(raised.value).endswith("; the crate reads it in the dimension 2: pass 2 as the dimension")
+    with pytest.raises(TypeError):
+        SymbolicIndices("h,k,l")  # type: ignore[call-arg]
+
+
+# Descriptions and their elements.
+
+
+def test_a_description_has_the_fields_of_its_seitz_symbol() -> None:
+    d = OperationDescription("-4-'_001", dimension=3)
+    assert (d.kind, d.n, d.axis, d.sense, d.has_time_reversal) == (
+        OperationKind.Rotoinversion, 4, Uvw(0, 0, 1), Sense.Minus, True
+    )
+    assert OperationDescription("m_10", dimension=2).axis == Uvw(1, 0)
+    assert OperationDescription("1", dimension=1).axis is None
+    assert pickle.loads(pickle.dumps(d)) == d and hash(d) == hash(copy.copy(d))
+    with pytest.raises(symcrys.ParseError) as raised:
+        OperationDescription("m_10", dimension=3)
+    assert str(raised.value).endswith("; the crate reads it in the dimension 2: pass 2 as the dimension")
+    with pytest.raises(ValueError, match="where the crate takes the dimensions"):
+        OperationDescription("1", dimension=4)
+
+
+def test_the_elements_of_a_direction_of_the_plane_have_no_rotation_of_space() -> None:
+    elements = PlanePointGroup.FourMm.default_setting().symbol_positions()[0].directions[0]
+    assert isinstance(elements, DirectionElements) and elements.has_mirror()
+    with pytest.raises(ValueError, match="a question of the elements of space"):
+        elements.rotation()
+    with pytest.raises(ValueError, match="a question of the elements of space"):
+        elements.rotoinversion()
+    again = PlanePointGroup.FourMm.default_setting().symbol_positions()[0].directions[0]
+    assert elements == again and len({elements, again}) == 1
+
+
+# Settings and the keys of the families.
+
+
+def test_a_setting_is_a_value_of_its_family_and_its_text() -> None:
+    s = CrystalClass.Bar3M.setting_with(axes=AxialSystem.Rhombohedral)
+    assert repr(s) == f"Setting(CrystalClass, {str(s)!r})"
+    assert pickle.loads(pickle.dumps(s)) == s and hash(s) == hash(copy.copy(s))
+    assert s != CrystalClass.Bar3M.default_setting()
+    assert Setting(MagneticPointGroup, "-3m") != Setting(CrystalClass, "-3m")
+    assert Setting(PlaneGroup, "p2mg").key() is PlaneGroup.P2mg
+
+
+def test_the_refusals_of_a_setting_and_of_a_key() -> None:
+    with pytest.raises(symcrys.ParseError) as raised:
+        Setting(PlanePointGroup, "-3m")
+    assert str(raised.value).endswith(
+        "; the crate reads it in the family CrystalClass or MagneticPointGroup: pass one of them "
+        "as the family"
+    )
+    with pytest.raises(TypeError, match="BlackWhitePointGroup has no settings"):
+        Setting(BlackWhitePointGroup, "2'")  # type: ignore[type-var]
+    with pytest.raises(TypeError, match="not the class int"):
+        Setting(int, "1")  # type: ignore[type-var]
+    with pytest.raises(TypeError, match="text must be a str, not int"):
+        Setting(PlaneGroup, 5)  # type: ignore[arg-type]
+    with pytest.raises(symcrys.UnknownSettingError) as unknown:
+        CrystalClass.Mmm.setting(2)
+    assert (unknown.value.number, unknown.value.count) == (2, 1)
+    with pytest.raises(ValueError, match="below every count and index"):
+        CrystalClass.Mmm.setting(-1)
+    with pytest.raises(symcrys.InvalidInputError, match="CrystalClass.setting_with"):
+        CrystalClass.Mmm.setting_with(axes=AxialSystem.Rhombohedral)
+    with pytest.raises(symcrys.ParseError):
+        CrystalClass.Mmm.setting_with(symbol="4mm")
+    with pytest.raises(TypeError, match="axes must be a member of AxialSystem, not str"):
+        CrystalClass.Bar3M.setting_with(axes="rhombohedral")  # type: ignore[arg-type]
+    with pytest.raises(TypeError, match="unique_axis must be a member of UniqueAxis"):
+        CrystalClass.Two.setting_with(unique_axis="c")  # type: ignore[arg-type]
+    with pytest.raises(TypeError, match="symbol must be a str"):
+        PlanePointGroup.M.setting_with(symbol=1)  # type: ignore[arg-type]
+    with pytest.raises(TypeError, match="unexpected keyword argument 'axes'"):
+        PlanePointGroup.M.setting_with(axes=AxialSystem.Hexagonal)  # type: ignore[call-arg]
+    with pytest.raises(TypeError, match="property must be a member of TensorProperty"):
+        CrystalClass.Mmm.allows_property("pyroelectric")  # type: ignore[arg-type]
+
+
+def test_a_question_for_another_family_is_refused() -> None:
+    p2mg = Setting(PlaneGroup, "p2mg")
+    for question in (
+        p2mg.crystal_forms,  # type: ignore[misc]
+        p2mg.describe_operations,  # type: ignore[misc]
+        p2mg.symbol_positions,  # type: ignore[misc]
+        p2mg.unique_axis,  # type: ignore[misc]
+        Setting(PlanePointGroup, "4mm").axes,  # type: ignore[misc]
+    ):
+        with pytest.raises(TypeError, match="the package answers it for the settings of"):
+            question()
+    s = CrystalClass.Mmm.default_setting()
+    with pytest.raises(TypeError, match="x must be a Uvw or an Hkl, not list"):
+        s.site_symmetry([0, 0, 1])  # type: ignore[call-overload]
+    with pytest.raises(ValueError, match="x is of dimension 2, where the setting is of dimension 3"):
+        s.orbit(Uvw(1, 0))
+    with pytest.raises(symcrys.ZeroVectorError):
+        s.site_symmetry(Uvw(0, 0, 0))
+    with pytest.raises(symcrys.OverflowError):
+        s.orbit(Hkl(-(2**63), 0, 0))
+
+
+def test_a_magnetic_setting_answers_the_questions_of_the_point_groups() -> None:
+    s = Setting(MagneticPointGroup, "4'/m")
+    descriptions = s.describe_operations()
+    assert [d.has_time_reversal for d in descriptions] == [
+        op.has_time_reversal() for op in s.operations()
+    ]
+    site = s.site_symmetry(Uvw(0, 0, 1))
+    # The operators of 4'/m that fix +z: 1, 2_z, ±4'_z (ITC Vol. D Table 1.5.2.3, p. 111).
+    assert site.multiplicity == 2 and site.point_group().key() is MagneticPointGroup("4'")
+    assert len(s.orbit(Hkl(1, 0, 0))) == s.site_symmetry(Hkl(1, 0, 0)).multiplicity == 4
+    assert s.unique_axis() is None and s.axes() is None
+    assert [p.symbol for p in s.symbol_positions()] == ["4'/m", None, None]
+
+
+def test_the_vocabulary_reads_and_writes_the_crate_s_texts() -> None:
+    assert CrystalFormType("rhomb dodecahedron") is CrystalFormType.RhombDodecahedron
+    assert str(CrystalFormType.RhombDodecahedron) == "rhomb-dodecahedron"
+    assert UniqueAxis.default() is UniqueAxis.B and UniqueAxis("c").letter() == "c"
+    assert Eigensymmetry.parse("-62m") == Eigensymmetry.Class(CrystalClass.Bar6M2)
+    assert hash(Eigensymmetry.Cone()) == hash(Eigensymmetry.Cone())
+    assert pickle.loads(pickle.dumps(Eigensymmetry.Cylinder())) == Eigensymmetry.Cylinder()
+    with pytest.raises(symcrys.ParseError):
+        CrystalFormType("rhombic dodecahedron")
+    with pytest.raises(symcrys.ParseError):
+        Eigensymmetry.parse("5")
+    with pytest.raises(TypeError, match="Eigensymmetry is made as one of its variants"):
+        Eigensymmetry()
+    with pytest.raises(TypeError):
+        UniqueAxis(3)
+
+
+def test_the_results_are_values() -> None:
+    s = CrystalClass.FourMm.default_setting()
+    site = s.site_symmetry(Hkl(1, 1, 0))
+    assert site == s.site_symmetry(Hkl(1, 1, 0)) and site != s.site_symmetry(Hkl(1, 0, 0))
+    assert site.point_group() == s.site_symmetry(Hkl(1, 1, 0)).point_group()
+    orbit = s.orbit(Uvw(1, 0, 0))
+    assert orbit == s.orbit(Uvw(1, 0, 0)) and orbit[0] != orbit[1]
+    forms = s.crystal_forms()
+    assert forms == s.crystal_forms() and forms[0] != forms[1]
+    positions = s.symbol_positions()
+    assert positions == s.symbol_positions()
+    for value in (site, orbit[0], forms[0], positions[0], site.point_group()):
+        with pytest.raises(TypeError):
+            hash(value)
+        assert type(value).__name__ in repr(value)
+    for translation in site.translations:
+        assert not translation.flags.writeable and translation.dtype == np.int64

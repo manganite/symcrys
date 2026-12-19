@@ -293,8 +293,9 @@ impl SymbolPosition {
         with_dimension!(&self.0, AnyPosition, |p| p.position)
     }
 
-    /// The entry of the full symbol at the position (``4/m``, ``-3``, ``m``); `None` where it is
-    /// ``1``, no element.
+    /// The entry of the symbol at the position, with the primes of time reversal, as the full
+    /// symbol writes it (``4/m``, ``-3``, ``1``); `None` where the symbol leaves the position out
+    /// (positions 2 and 3 of the class 4).
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> CrystalClass.Mm2.default_setting().symbol_positions()[2].symbol

@@ -82,10 +82,17 @@ macro_rules! families {
                      whose keys it names"
                 )));
             }
+            // A class is named by its name, any other value by its type.
+            let given = match family.cast::<pyo3::types::PyType>() {
+                Ok(class) => format!(
+                    "the class {}",
+                    pyo3::types::PyTypeMethods::qualname(class)?
+                ),
+                Err(_) => crate::boundary::type_name(family),
+            };
             Err(Refusal::Type(format!(
-                "{operation}: family must be the class of a family with settings ({}), not {}",
+                "{operation}: family must be the class of a family with settings ({}), not {given}",
                 [$(stringify!($key)),*].join(", "),
-                crate::boundary::type_name(family)
             )))
         }
     };
