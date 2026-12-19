@@ -6,7 +6,8 @@ use std::str::FromStr;
 use std::sync::OnceLock;
 
 use super::FriezeGroup;
-use crate::catalogue::{Cache, PlaneLatticeSystem};
+use crate::catalogue::Cache;
+use crate::catalogue::directions::RECTANGULAR;
 use crate::error::{Error, Result};
 use crate::notation::reading::{Index, ReadingFamily, read_group};
 use crate::notation::symbols::{
@@ -31,14 +32,16 @@ impl SymbolFamily for FriezeGroup {
     }
 
     /// The symbol ITC Vol. E prints in the setting (ab), its script lattice letter 𝓅 written `p`,
-    /// a glide reflection `g`, with one character for each of the directions \[10\] and \[01\]
-    /// (§ 1.2.4 and Table 1.2.4.1(b), pp. 7–8): the symmetry directions of a rectangular lattice of
-    /// the plane, a along x. Vol. E prints no full symbol of a frieze group.
+    /// a glide reflection `g`, with one character for each of the directions \[10\] and \[01\] of
+    /// the conventional basis (§ 1.2.4 and Table 1.2.4.1(b), pp. 7–8, the symmetry directions of
+    /// the rectangular frieze groups), a along x; the symbols of the oblique groups, whose symmetry
+    /// direction is the rotation point alone, write `1` at both (`p211`). Vol. E prints no full
+    /// symbol of a frieze group.
     fn compute(key: Self) -> Symbols {
         affine_symbols(
             key.default_setting().operations(),
             key.default_setting().point_group_map(),
-            PlaneLatticeSystem::Rectangular.symmetry_directions(),
+            &RECTANGULAR,
             CONVENTIONS,
             AffineStyle {
                 letter: 'p',

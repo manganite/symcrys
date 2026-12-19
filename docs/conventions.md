@@ -801,6 +801,11 @@ those printed there.
   `m` has, besides its setting of ITA with the reflection x̄,y (that of `p1m1`, Vol. E p. 34), the
   setting `11m` with the reflection x,ȳ, that of `p11m` and `p11g` (pp. 35–36). The linear parts of
   `p2mm` and `p2mg` (pp. 37–38) are the setting of `2mm` of ITA.
+- **Symmetry directions.** The symbols and the oriented site-symmetry symbols of a frieze group
+  read along the symmetry directions that Vol. E Table 1.2.4.1(b) (p. 8) gives by its crystal
+  system: the rotation point, then for the rectangular groups [10] and [01] of the conventional
+  basis (ab); the oblique groups have the rotation point alone, and their symbols write `1` along
+  [10] and [01] (`p211`). A frieze lattice has rank 1: no lattice system of the plane gives them.
 - **Points.** A point is taken modulo ℤa: x modulo 1, y as it is, and a multiplicity counts the
   points per period a. The rules of "Plane groups" and "Points in floating point" hold with y kept
   as it is; in a basis (a, b) the Wyckoff distances are Euclidean in its metric.

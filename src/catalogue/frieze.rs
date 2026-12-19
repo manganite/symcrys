@@ -10,6 +10,7 @@
 mod symbols;
 
 use super::affine_group::{self, AffineGroupKey, AffineSetting};
+use super::directions;
 use super::{
     Cache, CatalogueKey, PlaneCrystalSystem, PlanePointGroup, Setting, SettingQuery, sealed, select,
 };
@@ -84,11 +85,15 @@ impl affine_group::sealed::Affine for FriezeGroup {
         Conventions {
             symbol: Symbol::Oriented {
                 rotation_point: true,
-                // ITC Vol. E (2010) Table 1.2.1.3 (p. 6) classifies the frieze groups by the
-                // crystal system of the plane of their point group; their symbols read along the
-                // lattice symmetry directions of the lattice system of the plane of that point
-                // group.
-                directions: setting.point_group().lattice_system().symmetry_directions(),
+                // ITC Vol. E (2010) Table 1.2.4.1(b) (p. 8) gives the symmetry directions by the
+                // crystal system of the frieze group: the rotation point alone for the oblique
+                // groups; after it [10] and [01] of the conventional basis (ab) for the
+                // rectangular ones. A frieze lattice has rank 1 and no lattice system of the plane.
+                directions: if setting.key().crystal_system() == PlaneCrystalSystem::Rectangular {
+                    &directions::RECTANGULAR
+                } else {
+                    &[]
+                },
                 set_order: SetOrder::Kind,
             },
             letters: Letters::Rule,

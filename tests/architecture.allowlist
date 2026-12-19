@@ -169,7 +169,7 @@ fixed-dimension catalogue/directions.rs the symmetry directions of the lattices 
     const HEXAGONAL: [&[Uvw<3>]; 3] = [
     const RHOMBOHEDRAL: [&[Uvw<3>]; 2] = [
     const CUBIC: [&[Uvw<3>]; 3] = [
-    const RECTANGULAR: [&[Uvw<2>]; 2] = [&[Uvw([1, 0])], &[Uvw([0, 1])]];
+    pub(super) const RECTANGULAR: [&[Uvw<2>]; 2] = [&[Uvw([1, 0])], &[Uvw([0, 1])]];
     const SQUARE: [&[Uvw<2>]; 2] = [&[Uvw([1, 0]), Uvw([0, 1])], &[Uvw([1, -1]), Uvw([1, 1])]];
     const HEXAGONAL_PLANE: [&[Uvw<2>]; 2] = [
     pub(crate) fn symmetry_directions(self) -> &'static [&'static [Uvw<2>]] {
