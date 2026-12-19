@@ -19,10 +19,9 @@ static GROUPS: Cache<LineGroup, Symbols> = Cache::new();
 static POINT_INDEX: OnceLock<Index<LinePointGroup>> = OnceLock::new();
 static GROUP_INDEX: OnceLock<Index<LineGroup>> = OnceLock::new();
 
-/// Convention data (GUIDE.md §3): a symbol of one dimension has one position, along the line,
-/// and no rotation point (ITA 2016 § 2.1.3.16, p. 172: `1`, `m`, `p1`, `pm`).
+/// Convention data (GUIDE.md §3): a symbol of one dimension has one position, along the line
+/// (ITA 2016 § 2.1.3.16, p. 172: `1`, `m`, `p1`, `pm`), which it keeps.
 const CONVENTIONS: Conventions = Conventions {
-    rotation_point: false,
     omitted: OmittedOnes::None,
     short_mirrors: &[],
     short_without_ones: false,
@@ -56,9 +55,7 @@ impl SymbolFamily for LineGroup {
         affine_symbols(
             key.default_setting().operations(),
             key.default_setting().point_group_map(),
-            key.default_setting()
-                .coordinate_system()
-                .symmetry_directions(),
+            key.default_setting().coordinate_system(),
             CONVENTIONS,
             AffineStyle {
                 letter: 'p',

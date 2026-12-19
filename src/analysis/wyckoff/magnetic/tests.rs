@@ -265,7 +265,7 @@ fn plane_member(reversed: &[bool]) -> Vec<([[i64; 2]; 2], bool)> {
 fn the_rotation_point_of_the_plane_carries_its_prime() {
     let setting = PlanePointGroup::_4Mm.default_setting();
     let symbol = <PlanePointGroup as Family<2>>::frame(setting).symbol;
-    assert!(matches!(symbol, Symbol::Oriented { .. }));
+    assert!(matches!(symbol, Symbol::Oriented(_)));
     // The generators of 4mm in their order: 2, 4⁺ and the reflection -x,y; 2 = (4⁺)² carries no
     // time reversal.
     let generators: Vec<[[i64; 2]; 2]> = setting

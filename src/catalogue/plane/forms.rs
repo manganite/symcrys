@@ -5,7 +5,7 @@
 use super::{PlaneCoordinateSystem, PlaneCrystalSystem, PlanePointGroup};
 use crate::analysis::CrystalForm;
 use crate::analysis::forms::{FaceOrder, FormConventions, FormFamily, FormFrame};
-use crate::catalogue::point_group::{self, Holohedries};
+use crate::catalogue::point_group::Holohedries;
 use crate::catalogue::{Cache, PlaneCrystalFormType, Setting};
 
 static FORMS: Cache<PlanePointGroup, Box<[Box<[CrystalForm<2>]>]>> = Cache::new();
@@ -15,8 +15,7 @@ impl FormFamily<2> for PlanePointGroup {
 
     fn form_frame(setting: Setting<Self>) -> FormFrame<Self, 2> {
         FormFrame {
-            holohedry: point_group::holohedry::<Self>(Self::lattice_systems_of(setting.key()))
-                .default_setting(),
+            holohedry: Self::holohedry_of(setting.key()).default_setting(),
             change: None,
             // The order of ITA's tables, by crystal system as in space.
             order: if setting.key().crystal_system() == PlaneCrystalSystem::Hexagonal {

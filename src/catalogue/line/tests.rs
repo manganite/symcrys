@@ -4,6 +4,7 @@
 
 use super::*;
 use crate::analysis::descriptions::OperationKind;
+use crate::basis::Uvw;
 use crate::error::Error;
 use crate::math::Rational;
 

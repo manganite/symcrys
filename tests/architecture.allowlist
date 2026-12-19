@@ -163,18 +163,21 @@ family-type basis/mod.rs the cells of the 14 Bravais lattices of three dimension
     TripleHexagonalCell, UniqueAxis,
 
 fixed-dimension catalogue/directions.rs the symmetry directions of the conventional coordinate systems of each dimension (ITA 2016 Table 2.1.3.1), convention data
-    pub(crate) fn symmetry_directions(self) -> &'static [&'static [Uvw<3>]] {
+    impl SymmetryDirections<3> for CoordinateSystem {
+    fn symmetry_directions(self) -> &'static [&'static [Uvw<3>]] {
     const ORTHORHOMBIC: [&[Uvw<3>]; 3] = [&[Uvw([1, 0, 0])], &[Uvw([0, 1, 0])], &[Uvw([0, 0, 1])]];
     const TETRAGONAL: [&[Uvw<3>]; 3] = [
     const HEXAGONAL: [&[Uvw<3>]; 3] = [
     const RHOMBOHEDRAL: [&[Uvw<3>]; 2] = [
     const CUBIC: [&[Uvw<3>]; 3] = [
-    pub(super) const RECTANGULAR: [&[Uvw<2>]; 2] = [&[Uvw([1, 0])], &[Uvw([0, 1])]];
+    const RECTANGULAR: [&[Uvw<2>]; 2] = [&[Uvw([1, 0])], &[Uvw([0, 1])]];
     const SQUARE: [&[Uvw<2>]; 2] = [&[Uvw([1, 0]), Uvw([0, 1])], &[Uvw([1, -1]), Uvw([1, 1])]];
     const HEXAGONAL_PLANE: [&[Uvw<2>]; 2] = [
-    pub(crate) fn symmetry_directions(self) -> &'static [&'static [Uvw<2>]] {
+    impl SymmetryDirections<2> for PlaneCoordinateSystem {
+    fn symmetry_directions(self) -> &'static [&'static [Uvw<2>]] {
     const LINE: [&[Uvw<1>]; 1] = [&[Uvw([1])]];
-    pub(crate) fn symmetry_directions(self) -> &'static [&'static [Uvw<1>]] {
+    impl SymmetryDirections<1> for LineCoordinateSystem {
+    fn symmetry_directions(self) -> &'static [&'static [Uvw<1>]] {
 
 fixed-dimension catalogue/forms.rs the names of the crystal forms of one, two and three dimensions and their eigensymmetries (vocabulary)
     impl sealed::FormTypes for CrystalFormTypes<3> {}
@@ -188,14 +191,14 @@ fixed-dimension catalogue/forms.rs the names of the crystal forms of one, two an
     impl FormTypeData<1> for LineCrystalFormType {
 
 fixed-dimension catalogue/frieze.rs the frieze groups, a family of two dimensions: their data, operations and group
-    type Generator = ([[i64; 2]; 2], i64);
+    type Generator = (Matrix<i64, 2>, i64);
     generators: &'static [Generator],
     asymmetric_unit: &'static [[i64; 3]],
-    const TWOFOLD: Generator = ([[-1, 0], [0, -1]], 0);
-    const MIRROR_X: Generator = ([[-1, 0], [0, 1]], 0);
-    const MIRROR_QUARTER: Generator = ([[-1, 0], [0, 1]], 1);
-    const MIRROR_Y: Generator = ([[1, 0], [0, -1]], 0);
-    const GLIDE_Y: Generator = ([[1, 0], [0, -1]], 1);
+    const TWOFOLD: Generator = (plane_data::TWOFOLD, 0);
+    const MIRROR_X: Generator = (plane_data::MIRROR_X, 0);
+    const MIRROR_QUARTER: Generator = (plane_data::MIRROR_X, 1);
+    const MIRROR_Y: Generator = (plane_data::MIRROR_Y, 0);
+    const GLIDE_Y: Generator = (plane_data::MIRROR_Y, 1);
     const X_TO_ONE: [[i64; 3]; 2] = [[-1, 0, 0], [1, 0, 1]];
     let (generators, asymmetric_unit): (&'static [Generator], &'static [[i64; 3]]) = match key {
     settings: [Setting<FriezeGroup>; 1],
@@ -206,7 +209,7 @@ fixed-dimension catalogue/frieze.rs the frieze groups, a family of two dimension
     pub(crate) fn asymmetric_unit_bounds(self) -> &'static [[i64; 3]] {
     fn asymmetric_unit_of(setting: Setting<Self>) -> AsymmetricUnit<2> {
 
-fixed-dimension catalogue/line.rs the point groups and the line groups, families of one dimension: their data, symmetry direction, operations and groups, the families of point groups and of space groups of one dimension, and what they give the computation of their Wyckoff positions and crystal forms, and the descriptions of their operations
+fixed-dimension catalogue/line.rs the point groups and the line groups, families of one dimension: their data, operations and groups, the families of point groups and of space groups of one dimension, and what they give the computation of their Wyckoff positions and crystal forms, and the descriptions of their operations
     type Operation = PointOp<1>;
     type Operation = AffineOp<1>;
     fn affine_of(setting: Setting<Self>) -> &'static AffineSetting<1> {
@@ -224,7 +227,6 @@ fixed-dimension catalogue/line.rs the point groups and the line groups, families
     fn group(setting: Setting<Self>) -> &'static Group<PointLaw<1, NonMagnetic>> {
     fn cache() -> &'static Cache<Self, Box<[Box<[WyckoffPosition<1>]>]>> {
     impl DescriptionFamily<1> for LinePointGroup {
-    fn symmetry_directions_of(setting: Setting<Self>) -> &'static [&'static [Uvw<1>]] {
     fn descriptions() -> &'static Cache<Self, Box<[SettingDescriptions<1>]>> {
     fn asymmetric_unit_of(setting: Setting<Self>) -> AsymmetricUnit<1> {
     static FORMS: Cache<LinePointGroup, Box<[Box<[CrystalForm<1>]>]>> = Cache::new();
@@ -237,7 +239,7 @@ fixed-dimension catalogue/line.rs the point groups and the line groups, families
 fixed-dimension catalogue/line/cartesian.rs the point groups of one dimension, a family of one dimension: what they give the Cartesian frame of their settings, the basis of each, and the cache of the Cartesian group and generators of each setting, the group answering the site symmetry and orbits of Cartesian directions
     static SETTINGS: Cache<LinePointGroup, Box<[CartesianSetting<1, NonMagnetic>]>> = Cache::new();
     impl CartesianFamily<1, NonMagnetic> for LinePointGroup {
-    fn exact_basis_of(_: Setting<Self>) -> Basis<1> {
+    fn exact_basis_of(setting: Setting<Self>) -> Basis<1> {
     fn cartesian_settings() -> &'static Cache<Self, Box<[CartesianSetting<1, NonMagnetic>]>> {
 
 fixed-dimension catalogue/magnetic_point.rs the magnetic point groups of three dimensions: their operations and group, the magnetic family of point groups of three dimensions, the identification of their unitary subgroups among the crystal classes, and the Wyckoff positions of their settings, kept with the family
@@ -259,10 +261,9 @@ fixed-dimension catalogue/magnetic_point/cartesian.rs the magnetic point groups,
     fn exact_basis_of(setting: Setting<Self>) -> Basis<3> {
     <CrystalClass as CartesianFamily<3, NonMagnetic>>::exact_basis_of(
 
-fixed-dimension catalogue/magnetic_point/descriptions.rs the magnetic point groups, a family of three dimensions: what they give the descriptions of the operations and the symmetry directions of their settings
+fixed-dimension catalogue/magnetic_point/descriptions.rs the magnetic point groups, a family of three dimensions: what they give the descriptions of the operations
     static DESCRIPTIONS: Cache<MagneticPointGroup, Box<[SettingDescriptions<3>]>> = Cache::new();
     impl DescriptionFamily<3> for MagneticPointGroup {
-    fn symmetry_directions_of(setting: Setting<Self>) -> &'static [&'static [Uvw<3>]] {
     fn descriptions() -> &'static Cache<Self, Box<[SettingDescriptions<3>]>> {
 
 fixed-dimension catalogue/plane.rs the plane groups and the plane point groups, families of two dimensions: their data, centrings, operations and groups, the families of point groups and of space groups of two dimensions
@@ -296,15 +297,21 @@ fixed-dimension catalogue/plane/data.rs the selected generators, centrings and a
     pub(super) type Bound = [i64; 3];
     pub(super) centring: &'static [[Fraction; 2]],
     pub(super) asymmetric_unit: &'static [Bound],
-    const fn generator(linear: [[i64; 2]; 2], translation: [Fraction; 2]) -> Generator {
+    const fn generator(linear: Matrix<i64, 2>, translation: [Fraction; 2]) -> Generator {
+    pub(crate) const TWOFOLD: Matrix<i64, 2> = Matrix::new([[-1, 0], [0, -1]]);
+    pub(crate) const MIRROR_X: Matrix<i64, 2> = Matrix::new([[-1, 0], [0, 1]]);
+    pub(crate) const FOURFOLD: Matrix<i64, 2> = Matrix::new([[0, -1], [1, 0]]);
+    pub(crate) const THREEFOLD: Matrix<i64, 2> = Matrix::new([[0, -1], [1, -1]]);
+    pub(crate) const MIRROR_X_BAR_X: Matrix<i64, 2> = Matrix::new([[0, -1], [-1, 0]]);
+    pub(crate) const MIRROR_X_X: Matrix<i64, 2> = Matrix::new([[0, 1], [1, 0]]);
+    pub(crate) const MIRROR_Y: Matrix<i64, 2> = Matrix::new([[1, 0], [0, -1]]);
     const CENTRED: &[[Fraction; 2]] = &[[HALF, HALF]];
     let (centring, generators): (&[[Fraction; 2]], &[Generator]) = match group {
     const fn asymmetric_unit(group: PlaneGroup) -> &'static [Bound] {
 
-fixed-dimension catalogue/plane/descriptions.rs the plane point groups, a family of two dimensions: what they give the descriptions of the operations and the symmetry directions of their settings
+fixed-dimension catalogue/plane/descriptions.rs the plane point groups, a family of two dimensions: what they give the descriptions of the operations
     static DESCRIPTIONS: Cache<PlanePointGroup, Box<[SettingDescriptions<2>]>> = Cache::new();
     impl DescriptionFamily<2> for PlanePointGroup {
-    fn symmetry_directions_of(setting: Setting<Self>) -> &'static [&'static [Uvw<2>]] {
     fn descriptions() -> &'static Cache<Self, Box<[SettingDescriptions<2>]>> {
 
 fixed-dimension catalogue/plane/forms.rs the plane point groups, a family of two dimensions: what they give the computation of their crystal forms
@@ -361,10 +368,9 @@ fixed-dimension catalogue/point/data.rs the selected generators of the crystal c
     const TWO_OVER_M: [Source; 3] = monoclinic(&[TWOFOLD_Y, INVERSION], &[TWOFOLD_Z, INVERSION]);
     const MM2: [Source; 3] = [
 
-fixed-dimension catalogue/point/descriptions.rs the crystal classes, a family of three dimensions: what they give the descriptions of the operations and the symmetry directions of their settings
+fixed-dimension catalogue/point/descriptions.rs the crystal classes, a family of three dimensions: what they give the descriptions of the operations
     static DESCRIPTIONS: Cache<CrystalClass, Box<[SettingDescriptions<3>]>> = Cache::new();
     impl DescriptionFamily<3> for CrystalClass {
-    fn symmetry_directions_of(setting: Setting<Self>) -> &'static [&'static [Uvw<3>]] {
     fn descriptions() -> &'static Cache<Self, Box<[SettingDescriptions<3>]>> {
 
 fixed-dimension catalogue/point/forms.rs the crystal classes, a family of three dimensions: what they give the computation of their crystal forms

@@ -7,7 +7,7 @@ use std::sync::OnceLock;
 
 use super::FriezeGroup;
 use crate::catalogue::Cache;
-use crate::catalogue::directions::RECTANGULAR;
+use crate::catalogue::plane::PlaneCoordinateSystem;
 use crate::error::{Error, Result};
 use crate::notation::reading::{Index, ReadingFamily, read_group};
 use crate::notation::symbols::{
@@ -17,10 +17,9 @@ use crate::notation::symbols::{
 static SYMBOLS: Cache<FriezeGroup, Symbols> = Cache::new();
 static INDEX: OnceLock<Index<FriezeGroup>> = OnceLock::new();
 
-/// Convention data (GUIDE.md §3): a frieze symbol begins with the rotation point and keeps its
-/// `1`s, except the symbol of the group without symmetry, `p1` (ITC Vol. E Table 1.2.17.1, p. 22).
+/// Convention data (GUIDE.md §3): a frieze symbol keeps its `1`s, except the symbol of the group
+/// without symmetry, `p1` (ITC Vol. E Table 1.2.17.1, p. 22).
 const CONVENTIONS: Conventions = Conventions {
-    rotation_point: true,
     omitted: OmittedOnes::All,
     short_mirrors: &[],
     short_without_ones: false,
@@ -41,7 +40,7 @@ impl SymbolFamily for FriezeGroup {
         affine_symbols(
             key.default_setting().operations(),
             key.default_setting().point_group_map(),
-            &RECTANGULAR,
+            PlaneCoordinateSystem::Rectangular,
             CONVENTIONS,
             AffineStyle {
                 letter: 'p',

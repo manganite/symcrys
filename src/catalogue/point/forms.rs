@@ -8,7 +8,7 @@ use super::{CoordinateSystem, CrystalClass, CrystalSystem};
 use crate::analysis::CrystalForm;
 use crate::analysis::forms::{BasisChange, FaceOrder, FormConventions, FormFamily, FormFrame};
 use crate::basis::{LatticeCell, RhombohedralCell};
-use crate::catalogue::point_group::{self, Holohedries};
+use crate::catalogue::point_group::Holohedries;
 use crate::catalogue::{Cache, CrystalFormType, HhlCondition, Setting};
 
 /// The order of the limiting forms of a position where ITA departs from the rule: the types in
@@ -51,11 +51,10 @@ const FIRST_LIMITING_FACES: &[(CrystalClass, usize, &[&str])] = &[
 ];
 
 /// The holohedry of a setting, that of the lattice systems on whose lattices its class acts
-/// ([`point_group::holohedry`]): for a trigonal class the hexagonal holohedry `6/mmm`, also with
-/// rhombohedral axes; with the unique axis of a monoclinic setting.
+/// ([`Holohedries::holohedry_of`]): for a trigonal class the hexagonal holohedry `6/mmm`, also
+/// with rhombohedral axes; with the unique axis of a monoclinic setting.
 fn holohedry(setting: Setting<CrystalClass>) -> Setting<CrystalClass> {
-    let class =
-        point_group::holohedry::<CrystalClass>(CrystalClass::lattice_systems_of(setting.key()));
+    let class = CrystalClass::holohedry_of(setting.key());
     match setting.unique_axis() {
         Some(axis) => class
             .setting_with(crate::SettingQuery::new().unique_axis(axis))

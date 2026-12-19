@@ -20,7 +20,7 @@ is no deviation and is not recorded here (`GUIDE.md` §1). The tests that replay
 - The metric changed with the coordinate system is Pᵀ(GP), its lower triangle that of the upper
   one for a G symmetric bit for bit, where symcrys computes (PᵀG)P, so that an entry can differ in
   its last bit and symcrys's G′ need not be symmetric. Covered by
-  `src/lattice/change.rs`.
+  `src/basis/change.rs`.
 
 ## Point groups
 

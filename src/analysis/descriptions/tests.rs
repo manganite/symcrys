@@ -127,11 +127,7 @@ fn a_plane_point_group_has_the_entries_of_its_symbol_after_the_rotation_point() 
         let positions = group.setting(number).unwrap().symbol_positions();
         // The directions of each position are those of the coordinate system of the setting, in
         // order (ITA 2016 Table 2.1.3.1, p. 151).
-        let sets = group
-            .setting(number)
-            .unwrap()
-            .coordinate_system()
-            .symmetry_directions();
+        let sets = group.setting(number).unwrap().symmetry_directions();
         assert_eq!(positions.len(), sets.len(), "{group:?} {number}");
         for (k, (position, set)) in positions.iter().zip(sets).enumerate() {
             assert_eq!(position.position, k + 1);

@@ -484,11 +484,7 @@ fn made() -> SpaceGroupSettings {
                 asymmetric_unit: OnceLock::new(),
             }));
             let of = Of::from_affine(affine, || Conventions {
-                symbol: Symbol::Oriented {
-                    rotation_point: false,
-                    directions: system.symmetry_directions(),
-                    set_order: SetOrder::Kind,
-                },
+                symbol: Symbol::oriented(system, SetOrder::Kind),
                 letters: Letters::Rule,
                 first: Vec::new(),
             });

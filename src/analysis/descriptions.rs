@@ -10,7 +10,7 @@ use super::classification::classify;
 use super::elements::{Element, direction, elements};
 use super::symmetry_elements::SymmetryElement;
 use crate::basis::Uvw;
-use crate::catalogue::{Cache, CatalogueKey, PointGroupKey, Setting};
+use crate::catalogue::{Cache, CatalogueKey, OrientedFamily, PointGroupKey, Setting};
 use crate::math::Matrix;
 use crate::notation::symbols::SymbolFamily;
 use crate::op::{PointOp, TimeReversal};
@@ -256,13 +256,12 @@ fn descriptions<const N: usize, T: TimeReversal>(
 }
 
 /// What a family of point groups gives the descriptions of the operations of its settings:
-/// implemented by the families of the catalogue, with their symmetry directions (the module
-/// `descriptions` of each family in the catalogue).
-pub(crate) trait DescriptionFamily<const N: usize>: PointGroupKey {
-    /// The symmetry directions of a setting, by position of its full symbol: each position a set
-    /// of equivalent directions, the printed representative first (ITA 2016 Table 2.1.3.1, p. 151).
-    fn symmetry_directions_of(setting: Setting<Self>) -> &'static [&'static [Uvw<N>]];
-
+/// implemented by the families of the catalogue (the module `descriptions` of each family in the
+/// catalogue), whose settings are described along the symmetry directions of their conventional
+/// coordinate systems.
+pub(crate) trait DescriptionFamily<const N: usize>:
+    PointGroupKey + OrientedFamily<N>
+{
     /// The cache of the descriptions of the settings of the family.
     fn descriptions() -> &'static Cache<Self, Box<[SettingDescriptions<N>]>>;
 }
@@ -287,7 +286,7 @@ where
         .iter()
         .zip(symbols.settings.iter())
         .map(|(&s, symbols)| {
-            let directions = K::symmetry_directions_of(s);
+            let directions = s.symmetry_directions();
             let positions = direction_elements(s.operations(), directions)
                 .into_iter()
                 .zip(symbols.entries.iter())
