@@ -13,7 +13,7 @@ use wasm_bindgen::prelude::wasm_bindgen;
 
 use crate::arrays::{
     array, by_dimension, dimension_given, dimensions_reading, entries_in, integer_rows, integers,
-    integers_result, square, vector,
+    integers_result, only_of, other_dimension, square, vector,
 };
 use crate::boundary::{Refusal, integer, order, remedy_of_argument, text};
 use crate::flat::{Encode, Flat, Input, encode_fields};
@@ -276,17 +276,13 @@ indices_functions!(
     uvw_reduced
 );
 
-/// The indices of space, the argument `name` of `operation`, of a method that the crate has for
-/// space only: a `RangeError` for another dimension (decision 17).
-fn of_space(value: &[f64], name: &str, operation: &'static str) -> Result<[i64; 3], Refusal> {
+/// The indices of space of a method of `operation` that the crate has for space only: a
+/// `RangeError` for another dimension (decision 17).
+fn of_space(value: &[f64], operation: &'static str) -> Result<[i64; 3], Refusal> {
     let v = integers(value, operation)?;
     let n = v.len();
-    v.try_into().map_err(|_| {
-        Refusal::Range(format!(
-            "{operation}: the crate has it for indices of space only, and {}: pass 3 entries",
-            entries_in(n, name)
-        ))
-    })
+    v.try_into()
+        .map_err(|_| only_of("indices of dimension 3", n, operation))
 }
 
 /// `toHkil()` of `Hkl`: the face (hkl) of hexagonal axes as (hkil).
@@ -300,7 +296,7 @@ pub fn hkl_to_hkil(
     #[wasm_bindgen(unchecked_param_type = "Float64Array")] indices: &[f64],
 ) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "Hkl.toHkil";
-    let hkil = Hkl(of_space(indices, "the indices", OPERATION)?)
+    let hkil = Hkl(of_space(indices, OPERATION)?)
         .to_hkil()
         .map_err(Refusal::of(OPERATION))?;
     Ok(Flat::of(
@@ -321,8 +317,11 @@ pub fn hkl_zone_axis(
     #[wasm_bindgen(unchecked_param_type = "Float64Array")] other: &[f64],
 ) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "Hkl.zoneAxis";
-    let this = Hkl(of_space(indices, "the indices", OPERATION)?);
-    let other = Hkl(of_space(other, "the other indices", OPERATION)?);
+    let this = Hkl(of_space(indices, OPERATION)?);
+    let other = integers(other, OPERATION)?;
+    let n = other.len();
+    let other = Hkl(<[i64; 3]>::try_from(other)
+        .map_err(|_| other_dimension("the other face", n, 3, OPERATION))?);
     let axis = this.zone_axis(other).map_err(Refusal::of(OPERATION))?;
     Ok(Flat::of(
         &axis.map(|a| integers_result(a.0, OPERATION)).transpose()?,
@@ -341,7 +340,7 @@ pub fn uvw_to_uvtw(
     #[wasm_bindgen(unchecked_param_type = "Float64Array")] indices: &[f64],
 ) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "Uvw.toUvtw";
-    let uvtw = Uvw(of_space(indices, "the indices", OPERATION)?)
+    let uvtw = Uvw(of_space(indices, OPERATION)?)
         .to_uvtw()
         .map_err(Refusal::of(OPERATION))?;
     Ok(Flat::of(
@@ -1099,14 +1098,15 @@ impl GivenCoordinates {
         Input::read(data, operation, Self::read_from)
     }
 
-    /// The coordinates in the dimension `N`.
+    /// The coordinates in the dimension `N`, its parts named as the fields that a caller passes
+    /// to the constructor and in the JSON form, `linear` and `constant`.
     pub(crate) fn coordinates<const N: usize>(
         self,
         operation: &'static str,
     ) -> Result<Coordinates<N>, Refusal> {
         Ok(Coordinates {
-            linear: square::<i64, N>(self.linear, "the linear part", operation)?,
-            constant: vector::<Rational, N>(self.constant, "the constant terms", operation)?,
+            linear: square::<i64, N>(self.linear, "linear", operation)?,
+            constant: vector::<Rational, N>(self.constant, "constant", operation)?,
         })
     }
 }
@@ -1196,13 +1196,13 @@ fn coordinates_parsed<const N: usize>(
 
 /// `Coordinates.parse(text)`: the coordinates the crate reads, in the first of the dimensions 1,
 /// 2 and 3 in which it reads the text, as `SymOp.parse` reads an operation (no text is read in
-/// two).
+/// two; `crates/MAPPING.md`, decision 4).
 ///
 /// # Errors
 ///
 /// The refusals of the boundary; for a text read in no dimension, the crate's refusal of it in
 /// the dimension of the number of coordinates it separates by commas, 1 to 3, and of any other
-/// number in three dimensions.
+/// number in three dimensions (decision 4).
 #[wasm_bindgen]
 pub fn coordinates_parse(
     #[wasm_bindgen(unchecked_param_type = "string")] input: &JsValue,
@@ -1217,7 +1217,8 @@ pub fn coordinates_parse(
     if let Some(coordinates) = read.iter().find_map(|f| f(&input, OPERATION).ok()) {
         return Ok(coordinates);
     }
-    // The count decides the dimension of the refusal only.
+    // The dimension of the refusal, by the count of `crates/MAPPING.md`, decision 4; it decides
+    // nothing that the crate reads.
     let n = match input.split(',').count() {
         n @ 1..=3 => n,
         _ => 3,

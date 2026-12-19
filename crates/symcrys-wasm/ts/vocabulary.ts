@@ -10,11 +10,11 @@ import * as native from '../pkg/symcrys_wasm.js';
 import type { LatticeSystem, PlaneLatticeSystem } from './cells.js';
 import { call } from './errors.js';
 import type { CrystalClass, LinePointGroup, PlanePointGroup } from './keys.js';
-import { CrystalClass as CrystalClassType, crystalClassOf, linePointGroupOf, planePointGroupOf } from './keys.js';
+import { CrystalClass as CrystalClassType, crystalClassOf, keyArgument, linePointGroupOf, planePointGroupOf } from './keys.js';
 import * as members from './members.js';
 import { specOf } from './tensors.js';
 import type { TensorSpec } from './tensors.js';
-import { describe } from './values.js';
+import { jsonObject } from './values.js';
 
 /**
  * A crystal system of three dimensions (ITA 2016 § 1.3.4.4.3 and Table 1.3.4.2, p. 39; Table
@@ -312,12 +312,7 @@ function eigensymmetryOf(parts: EigensymmetryParts): Eigensymmetry {
 function eigensymmetryParts(x: unknown, operation: string): unknown {
   if (typeof x === 'object' && x !== null && 'crystalClass' in x) {
     const { crystalClass } = x as { crystalClass: unknown };
-    if (!(crystalClass instanceof CrystalClassType)) {
-      throw new TypeError(
-        `${operation}: the crystal class must be an instance of CrystalClass, not ${describe(crystalClass)}`,
-      );
-    }
-    return { ...x, crystalClass: String(crystalClass) };
+    return { ...x, crystalClass: String(keyArgument(crystalClass, CrystalClassType, 'the crystal class', operation)) };
   }
   return x;
 }
@@ -374,15 +369,8 @@ export const Eigensymmetry: {
   parse: (text: string) =>
     eigensymmetryOf(call(() => native.eigensymmetry_parse(text)) as EigensymmetryParts),
   fromJSON: (json: unknown) => {
-    if (typeof json !== 'object' || json === null || Array.isArray(json)) {
-      throw new TypeError(
-        'Eigensymmetry.fromJSON: the JSON form of Eigensymmetry is an object of a variant ' +
-          `named by kind, not ${describe(json)}`,
-      );
-    }
-    return eigensymmetryOf(
-      call(() => native.eigensymmetry_from_json(json)) as EigensymmetryParts,
-    );
+    const fields = jsonObject(json, 'Eigensymmetry', 'of a variant named by kind', 'Eigensymmetry.fromJSON');
+    return eigensymmetryOf(call(() => native.eigensymmetry_from_json(fields)) as EigensymmetryParts);
   },
 });
 

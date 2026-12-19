@@ -9,6 +9,7 @@ import * as native from '../pkg/symcrys_wasm.js';
 import {
   entriesOf,
   jsonAscending,
+  jsonDirection,
   jsonInteger,
   jsonIntegers,
   jsonPoint,
@@ -20,14 +21,21 @@ import { Flat, Input } from './flat.js';
 import { Hkl, Uvw } from './indices.js';
 import type {
   CrystalClass,
-  Family,
   LinePointGroup,
   MagneticPointGroup,
   PlanePointGroup,
   PointGroupKey,
 } from './keys.js';
-import { DIMENSIONS, POINT_FAMILIES, familyOf, familyOfType, keyOf } from './keys.js';
-import { CartesianOp, cartesianIdentifiedOf, keyAndSetting, readCartesianOperation, writeCartesianOp } from './cartesian.js';
+import { POINT_FAMILIES, familyOf, familyOfType, keyOf } from './keys.js';
+import {
+  CartesianOp,
+  cartesianIdentifiedOf,
+  changeOfFamily,
+  correspondenceOf,
+  keyAndSetting,
+  readCartesianOperation,
+  writeCartesianOp,
+} from './cartesian.js';
 import type { AnyCartesianOp } from './cartesian.js';
 import type { CartesianIdentified } from './cartesian.js';
 import type { AffineOp, PointOp } from './operations.js';
@@ -132,9 +140,7 @@ function siteData(site: Site): readonly unknown[] {
 function siteFromJSON(type: unknown, json: unknown, name: string, operation: string): Site {
   if (type === 'Uvw' || type === 'Hkl') {
     const direction = type === 'Uvw' ? Uvw.fromJSON(json) : Hkl.fromJSON(json);
-    if (direction.indices.every((x) => x === 0)) {
-      throw new RangeError(`${operation}: the ${name} is the zero vector, which is no direction`);
-    }
+    jsonDirection(direction.indices, `the ${name}`, operation);
     return direction;
   }
   // The class of a direction in the package's JSON form (decision 22), no member of an
@@ -161,11 +167,6 @@ function sameSite(a: Site, b: Site): boolean {
     a.length === b.length &&
     a.every((x, i) => (x instanceof Rational ? x.equals(b[i] as Rational) : x === b[i]))
   );
-}
-
-/** The array `name` of `operation` of indices, integers from 0 (`jsonIntegers`). */
-export function indicesOf(value: unknown, name: string, operation: string): readonly number[] {
-  return jsonIntegers(value, name, operation, 0);
 }
 
 /** The site symmetry that the crate wrote next, of a site of the kind `type`, its group of the
@@ -346,10 +347,12 @@ export class SiteSymmetry<X extends Site, O> {
    * `CartesianOp` for the site symmetry of a Cartesian direction.
    *
    * @throws TypeError where `json` is no object of the fields of their types; a `RangeError` for
-   * parts that the crate never gives together (operations of another dimension than the site,
-   * affine operations in the group of a direction, a translation not zero under a point group,
-   * Cartesian operations of a site that is no Cartesian direction, lists of different lengths, an
-   * empty group), a negative index and a multiplicity below 1; a
+   * a site that the crate never gives (a direction or a Cartesian direction that is the zero
+   * vector), parts that the crate never gives together (operations of another dimension than the
+   * site, affine operations in the group of a direction, a translation not zero under a point
+   * group, Cartesian operations of a site that is no Cartesian direction, lists of different
+   * lengths, an empty group), a negative index, indices of the operations not ascending, each
+   * once, and a multiplicity below 1; a
    * {@link SymcrysError} of the kind `Overflow` for an integer beyond ±(2⁵³ − 1); the errors of
    * {@link Uvw.fromJSON}, {@link Hkl.fromJSON}, {@link Rational.fromJSON}, {@link SymOp.fromJSON}
    * and {@link CartesianOp.fromJSON}.
@@ -421,6 +424,7 @@ export class SiteSymmetry<X extends Site, O> {
             'an array of numbers',
         );
       }
+      if (cartesian) jsonDirection(site as readonly number[], 'the site', operation);
       const listed = fields['translations'];
       if (!Array.isArray(listed)) {
         throw new TypeError(`${operation}: translations must be an array, not ${describe(listed)}`);
@@ -715,7 +719,8 @@ export class OrbitEntry<X> {
    * `Rational`s; and the operations.
    *
    * @throws TypeError where `json` is no object of the fields of their types; a `RangeError` for
-   * an image that the crate never gives (the zero vector), no operations or a negative index; a
+   * an image that the crate never gives (the zero vector), no operations, a negative index or
+   * indices not ascending, each once; a
    * {@link SymcrysError} of the kind `Overflow` for an index beyond 2⁵³ − 1.
    * @example
    * ```ts
@@ -785,7 +790,7 @@ export class OrbitEntry<X> {
  * number of its setting where it has one, the change and the correspondence. */
 export function identifiedOf(data: Float64Array): Identified<PointGroupKey> {
   return Flat.read(data, (r) => {
-    const key = keyOf(r.text() as Family, r.number()) as PointGroupKey;
+    const key = keyOf(r.text(), r.number()) as PointGroupKey;
     const setting = r.option((t) => t.number());
     const change = readChange(r);
     return given(
@@ -871,22 +876,8 @@ export class Identified<K extends PointGroupKey> {
         operation,
       );
       const { key, setting } = keyAndSetting<K>(type, family, fields, operation);
-      const change = CoordinateChange.fromJSON(fields['change']);
-      const dimension = DIMENSIONS[family];
-      if (change.linearPart().length !== dimension) {
-        throw new RangeError(
-          `${operation}: the change is of dimension ${change.linearPart().length}, the groups of ` +
-            `the family of dimension ${dimension}`,
-        );
-      }
-      const correspondence = indicesOf(fields['correspondence'], 'correspondence', operation);
-      const order = key.order();
-      if (correspondence.length !== order || correspondence.some((i) => i >= order)) {
-        throw new RangeError(
-          `${operation}: the correspondence holds, for each of the ${order} operations of ` +
-            `${String(key)}, the index of an operation of its default setting, from 0 to ${order - 1}`,
-        );
-      }
+      const change = changeOfFamily(fields['change'], family, operation);
+      const correspondence = correspondenceOf(fields['correspondence'], key, true, operation);
       return given(Identified, key, setting, change, correspondence) as Identified<K>;
     });
   }

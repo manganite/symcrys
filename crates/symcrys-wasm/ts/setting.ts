@@ -74,7 +74,7 @@ import type { PointGroupMap } from './groups.js';
 import type { Identified, OrbitEntry, Point, Site, SiteSymmetry } from './sites.js';
 import { specArgument, tensorFormOf } from './tensors.js';
 import type { MagneticTensorSpec, TensorForm, TensorSpec } from './tensors.js';
-import { GIVEN, describe, given, instance, jsonObject, sameNumbers } from './values.js';
+import { GIVEN, given, instance, jsonObject, sameNumbers } from './values.js';
 import { pointInput, vectorInput } from './vectors.js';
 import type {
   CrystalFormType,
@@ -90,8 +90,7 @@ export function settingOf<K extends Exclude<CatalogueKey, BlackWhitePointGroup>>
 /** The setting that the crate wrote next: the family of its key, the ordinal of the key and the
  * number. */
 function readSetting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>>(r: Flat): Setting<K> {
-  const family = r.text() as Family;
-  const key = keyOf(family, r.number()) as K;
+  const key = keyOf(r.text(), r.number()) as K;
   return settingOf(key, r.number());
 }
 
@@ -329,6 +328,7 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
    * plane of x and y, and for rhombohedral axes the obverse basis of that hexagonal cell (ITA 2016
    * Table 1.5.1.1, p. 78).
    *
+   * @throws TypeError for a setting of a group with translations.
    * @example
    * ```ts
    * import { CrystalClass } from 'symcrys';
@@ -454,6 +454,7 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
    * The restrictions on the parameters of the conventional cell of the setting (ITA 2016 Table
    * 2.1.1.1, p. 143).
    *
+   * @throws TypeError for a setting of a group with translations.
    * @example
    * ```ts
    * import { PlanePointGroup } from 'symcrys';
@@ -565,6 +566,7 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
    * (ITA 2016 Table 2.1.3.1, p. 151), with the entry of the full symbol at it and the elements
    * along each of its directions. A triclinic class and an oblique plane point group have none.
    *
+   * @throws TypeError for a setting of a group with translations.
    * @example
    * ```ts
    * import { PlanePointGroup } from 'symcrys';
@@ -879,8 +881,9 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
    * point in floating point Euclidean in its metric, which the operations of the group keep within
    * the tolerance. Decided exactly: an exact point gives exact distances.
    *
-   * @throws The errors of {@link Setting.siteSymmetry} for a point; a `TypeError` for a lattice
-   * basis that is no `LatticeBasis` or options with an exact point; a `RangeError` for a lattice
+   * @throws The errors of {@link Setting.siteSymmetry} for a point; a `TypeError` for a setting of
+   * a magnetic point group, a lattice basis that is no `LatticeBasis` or options with an exact
+   * point; a `RangeError` for a lattice
    * basis of another dimension; a {@link SymcrysError} of the kind `MetricNotKept` for a lattice
    * basis whose metric an
    * operation does not keep within the tolerance, `Overflow` where an exact distance or point
@@ -916,11 +919,7 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
     this.#of(PLAIN_FAMILIES, operation);
     const [kind, point] = pointInput(x, operation);
     const { latticeBasis, tolerance } = optionsOf(options, operation, ['latticeBasis', 'tolerance']);
-    if (latticeBasis !== undefined && !(latticeBasis instanceof LatticeBasis)) {
-      throw new TypeError(
-        `${operation}: the lattice basis must be an instance of LatticeBasis, not ${describe(latticeBasis)}`,
-      );
-    }
+    if (latticeBasis !== undefined) instance(latticeBasis, LatticeBasis, 'the lattice basis', operation);
     return distancesOf(
       kind === 'exact',
       call(() =>
@@ -1054,6 +1053,7 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
    * the plane the edge forms (Table 3.2.3.1, pp. 742–744), on the line the pedion and the
    * pinacoid.
    *
+   * @throws TypeError for a setting of a magnetic point group or of a group with translations.
    * @example
    * ```ts
    * import { CrystalClass } from 'symcrys';
@@ -1206,10 +1206,8 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
    * ```
    */
   equals(other: Setting<Exclude<CatalogueKey, BlackWhitePointGroup>>): boolean {
-    if (!(other instanceof Setting)) {
-      throw new TypeError(`Setting.equals: other must be an instance of Setting, not ${describe(other)}`);
-    }
-    return other.#key === this.#key && other.#number === this.#number;
+    const o = instance(other, Setting, 'other', 'Setting.equals');
+    return o.#key === this.#key && o.#number === this.#number;
   }
 
   /** The family of the key. */

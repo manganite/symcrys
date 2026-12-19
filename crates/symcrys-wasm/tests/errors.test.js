@@ -101,7 +101,11 @@ test('a refusal of the boundary is an error of the language, not of the crate', 
   const range = caught(() => GroupDefect.format({ kind: 'Duplicate', first: -1, second: 0 }));
   assert.equal(Object.getPrototypeOf(range), RangeError.prototype);
   assert.ok(!(range instanceof SymcrysError));
-  assert.equal(range.message, 'GroupDefect.format: first must be an integer from 0 to 4294967295, not -1');
+  assert.equal(range.message, 'GroupDefect.format: first must be 0 or more, not -1');
+  // A count or an index beyond the counts of the module names no bound of the platform.
+  const beyond = caught(() => GroupDefect.format({ kind: 'Duplicate', first: 2 ** 32, second: 0 }));
+  assert.equal(Object.getPrototypeOf(beyond), RangeError.prototype);
+  assert.equal(beyond.message, 'GroupDefect.format: first is 4294967296, more than the entries of any list in the memory of the module');
 });
 
 test('the layer and the native module name a value of a caller alike', () => {
@@ -441,4 +445,12 @@ test('a value that the crate makes only itself says where it comes from', () => 
     message(CartesianIdentified),
     'CartesianIdentified: a group is identified by the crate, as pointGroup() of a CartesianGroup or of the site symmetry of a Cartesian direction',
   );
+});
+
+test('the functions of the defects are frozen constant objects, as those of every union', () => {
+  for (const type of [GroupDefect, ToleranceDefect, ConventionalDefect]) {
+    assert.ok(Object.isFrozen(type));
+    assert.deepEqual(Object.keys(type), ['format']);
+  }
+  assert.equal(GroupDefect.format({ kind: 'IdentityMissing' }), 'the identity is not in the list');
 });

@@ -8,7 +8,8 @@
 
 import * as native from '../pkg/symcrys_wasm.js';
 import type { HeldCartesianGroup, HeldOrthogonalMatrix } from '../pkg/symcrys_wasm.js';
-import { entriesOf, jsonRows, options as optionsOf } from './arguments.js';
+import { entriesOf, jsonIntegers, jsonRows, options as optionsOf } from './arguments.js';
+import { CoordinateChange } from './change.js';
 import type { OperationKind, Sense } from './descriptions.js';
 import { call, within } from './errors.js';
 import { Flat, Input } from './flat.js';
@@ -23,7 +24,7 @@ import type {
 } from './keys.js';
 import { DIMENSIONS, POINT_FAMILIES, familyOf, familyOfType, keyOf } from './keys.js';
 import { Setting, settingOf } from './setting.js';
-import { cartesianSiteSymmetryOf, indicesOf, orbitOf } from './sites.js';
+import { cartesianSiteSymmetryOf, orbitOf } from './sites.js';
 import type { OrbitEntry, SiteSymmetry } from './sites.js';
 import { specArgument, tensorFormOf } from './tensors.js';
 import type { MagneticTensorProperty, MagneticTensorSpec, TensorForm, TensorSpec } from './tensors.js';
@@ -931,7 +932,7 @@ export function cartesianGroupOf(held: unknown): CartesianGroup {
 export function cartesianIdentifiedOf(data: Float64Array): CartesianIdentified<PointGroupKey> | undefined {
   return Flat.read(data, (r) =>
     r.option((t) => {
-      const key = keyOf(t.text() as Family, t.number()) as PointGroupKey;
+      const key = keyOf(t.text(), t.number()) as PointGroupKey;
       const setting = t.option((u) => u.number());
       const orientation = t.rows();
       return given(
@@ -1028,14 +1029,7 @@ export class CartesianIdentified<K extends PointGroupKey> {
           `${operation}: the orientation is a square matrix of the dimension ${dimension} of the family`,
         );
       }
-      const correspondence = indicesOf(fields['correspondence'], 'correspondence', operation);
-      const order = key.order();
-      if (correspondence.length === 0 || correspondence.some((i) => i >= order)) {
-        throw new RangeError(
-          `${operation}: the correspondence holds, for each operation identified, the index of an ` +
-            `operation of the default setting of ${String(key)}, from 0 to ${order - 1}`,
-        );
-      }
+      const correspondence = correspondenceOf(fields['correspondence'], key, false, operation);
       return given(CartesianIdentified, key, setting, orientation, correspondence) as CartesianIdentified<K>;
     });
   }
@@ -1181,4 +1175,47 @@ export function keyAndSetting<K extends PointGroupKey | AffineGroupKey>(
     );
   }
   return { key, setting };
+}
+
+/** The change of the JSON form of an identification in `family`, `value`, that `operation` reads,
+ * of the dimension of the family: a `RangeError` for another, in the text of the native module for
+ * a value of another dimension (`src/arrays.rs`). Every reader of an identification with a change
+ * reads it here. */
+export function changeOfFamily(value: unknown, family: Family, operation: string): CoordinateChange {
+  const change = CoordinateChange.fromJSON(value);
+  const n = change.linearPart().length;
+  const dimension = DIMENSIONS[family];
+  if (n !== dimension) {
+    throw new RangeError(
+      `${operation}: the change is of dimension ${n}, and the dimension is ${dimension}: pass one of dimension ${dimension}`,
+    );
+  }
+  return change;
+}
+
+/** The correspondence of the JSON form of an identification of `key`, `value`, that `operation`
+ * reads: for each operation identified, the index of an operation of the default setting of the
+ * key, and for a point group identified whole (`whole`) one for each of them: a `RangeError` for
+ * none, an index beyond them or, whole, another number. Every reader of an identification reads
+ * it here. */
+export function correspondenceOf(
+  value: unknown,
+  key: PointGroupKey | AffineGroupKey,
+  whole: boolean,
+  operation: string,
+): readonly number[] {
+  const correspondence = jsonIntegers(value, 'correspondence', operation, 0);
+  const count = key.defaultSetting().operations().length;
+  if (
+    correspondence.length === 0 ||
+    correspondence.some((i) => i >= count) ||
+    (whole && correspondence.length !== count)
+  ) {
+    throw new RangeError(
+      `${operation}: the correspondence holds, for each operation identified` +
+        `${whole ? `, one for each of the ${count} operations,` : ''} the index of an operation of the ` +
+        `default setting of ${String(key)}, from 0 to ${count - 1}`,
+    );
+  }
+  return correspondence;
 }

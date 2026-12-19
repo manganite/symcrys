@@ -11,10 +11,10 @@ use symcrys::crystal_classes::CrystalFormType;
 use symcrys::line_point_groups::LineCrystalFormType;
 use symcrys::plane_point_groups::PlaneCrystalFormType;
 use symcrys::{
-    AffineGroupKey, AffineIdentified, CoordinateChange, CrystalForm, CrystalFormTypes,
-    DirectionElements, FormTypes, Hkl, Identified, Magnetic, NonMagnetic, OperationDescription,
-    OperationKind, OrbitEntry, PointGroupKey, Rational, Sense, Site, SiteSymmetry, SymOp,
-    SymbolPosition, Uvw, Vector,
+    AffineGroupKey, AffineIdentified, CatalogueKey, CoordinateChange, CrystalForm,
+    CrystalFormTypes, DirectionElements, FormTypes, Hkl, Identified, Magnetic, NonMagnetic,
+    OperationDescription, OperationKind, OrbitEntry, PointGroupKey, Rational, Sense, Site,
+    SiteSymmetry, SymOp, SymbolPosition, Uvw, Vector,
 };
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
@@ -23,6 +23,7 @@ use crate::arrays::{
     array, dimension, dimension_given, dimensions_reading, integers, integers_result,
 };
 use crate::boundary::{Refusal, byte_of, count_given, count_result, remedy_of_argument, text};
+use crate::cartesian::magnetic_refused;
 use crate::flat::{Encode, Flat, Input, encode_fields};
 use crate::indices::SymbolicParts;
 use crate::names::{Member, Named, member, member_named, named};
@@ -553,16 +554,13 @@ impl<const N: usize> IdentifiedParts<N> {
         identified: &Identified<K, N>,
         operation: &'static str,
     ) -> Result<Self, Refusal> {
-        Ok(Self {
-            family: K::NAME,
-            key: crate::keys::key_result(identified.key(), operation)?,
-            setting: identified
-                .setting()
-                .map(|s| count_result(s.number(), operation))
-                .transpose()?,
-            change: *identified.change(),
-            correspondence: indices_result(identified.correspondence(), operation)?,
-        })
+        Self::of_fields(
+            identified.key(),
+            identified.setting().map(symcrys::Setting::number),
+            identified.change(),
+            identified.correspondence(),
+            operation,
+        )
     }
 
     /// The parts of a group with translations identified, a result of `operation`: the same
@@ -571,15 +569,30 @@ impl<const N: usize> IdentifiedParts<N> {
         identified: &AffineIdentified<K, N>,
         operation: &'static str,
     ) -> Result<Self, Refusal> {
+        Self::of_fields(
+            identified.key(),
+            identified.setting().map(symcrys::Setting::number),
+            identified.change(),
+            identified.correspondence(),
+            operation,
+        )
+    }
+
+    /// The parts of the fields of a group identified, its key, the number of its setting, the
+    /// change and the correspondence, a result of `operation`.
+    fn of_fields<K: CatalogueKey + Family>(
+        key: K,
+        setting: Option<usize>,
+        change: &CoordinateChange<N>,
+        correspondence: &[usize],
+        operation: &'static str,
+    ) -> Result<Self, Refusal> {
         Ok(Self {
             family: K::NAME,
-            key: crate::keys::key_result(identified.key(), operation)?,
-            setting: identified
-                .setting()
-                .map(|s| count_result(s.number(), operation))
-                .transpose()?,
-            change: *identified.change(),
-            correspondence: indices_result(identified.correspondence(), operation)?,
+            key: crate::keys::key_result(key, operation)?,
+            setting: setting.map(|n| count_result(n, operation)).transpose()?,
+            change: *change,
+            correspondence: indices_result(correspondence, operation)?,
         })
     }
 }
@@ -762,13 +775,7 @@ pub fn site_symmetry_point_group(
         (2, false) => point_group_of!(fields, kind, affine, 2, NonMagnetic, OPERATION),
         (_, false) => point_group_of!(fields, kind, affine, 3, NonMagnetic, OPERATION),
         (3, true) => point_group_of!(fields, kind, affine, 3, Magnetic, OPERATION),
-        (n, true) => {
-            return Err(Refusal::Range(format!(
-                "{OPERATION}: the magnetic point groups are of space: the crate identifies a \
-                 group with time reversal of dimension 3 only, not {n}"
-            ))
-            .into());
-        }
+        (n, true) => return Err(magnetic_refused(n, OPERATION).into()),
     };
     Ok(parts)
 }

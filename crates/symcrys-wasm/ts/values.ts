@@ -1,6 +1,6 @@
 // What the classes of the layer share and no caller sees: the description of a value in a
-// refusal, the refusal of an argument that is no instance of its class and of a JSON form that is
-// no object, the token by which the layer makes an instance of the data the crate gave, the
+// refusal, the refusal of an argument that is no instance of its class, of a method of other
+// dimensions and of a JSON form that is no object, the token by which the layer makes an instance of the data the crate gave, the
 // freezing of the data an instance holds, and the equality of the arrays it holds. The module
 // imports nothing at run time (the type `Rational` only), so that every module, `Rational`
 // included, imports these from here without a cycle.
@@ -29,6 +29,13 @@ export function instance<T>(
     throw new TypeError(`${operation}: ${name} must be an instance of ${type.name}, not ${describe(value)}`);
   }
   return value as T;
+}
+
+/** The refusal of `operation`, a method that the crate has for `values` only, named with their
+ * dimensions (`'directions of dimension 3'`), asked of a value of dimension `n`: a `RangeError`, in
+ * the one text of every such method, the native module's included (`src/arrays.rs`). */
+export function onlyOf(values: string, n: number, operation: string): RangeError {
+  return new RangeError(`${operation}: the crate has this for ${values} only, not of dimension ${n}`);
 }
 
 /** The object of the JSON form of a `type`, `form`, that `operation` reads: a `TypeError` for a

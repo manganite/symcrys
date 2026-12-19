@@ -7,7 +7,7 @@ import { options as optionsOf } from './arguments.js';
 import { call } from './errors.js';
 import { Flat, Input } from './flat.js';
 import type { Hkl, Uvw } from './indices.js';
-import { directInput, pointInput, reciprocalInput } from './vectors.js';
+import { directInput, imageOf, pointInput, reciprocalInput } from './vectors.js';
 import type { Rational } from './rational.js';
 import { GIVEN, given, instance, jsonObject } from './values.js';
 
@@ -48,11 +48,6 @@ function changeFields(r: Flat): ChangeFields {
 /** The change that the crate wrote next. */
 export function readChange(r: Flat): CoordinateChange {
   return given(CoordinateChange, changeFields(r));
-}
-
-/** A vector the crate gave, as `Rational`s where it is exact and numbers otherwise. */
-function vectorOf(kind: string, data: Float64Array): readonly Rational[] | readonly number[] {
-  return kind === 'float' ? Flat.read(data, (r) => r.numbers()) : Flat.read(data, (r) => r.rationals());
 }
 
 /**
@@ -117,7 +112,8 @@ export class CoordinateChange {
    * The change of basis (P, 0), the origin kept.
    *
    * @throws TypeError where an entry is no `Rational`; a `RangeError` for a matrix that is not
-   * square of 1, 2 or 3 rows; a {@link SymcrysError} of the kind `Singular` where det P = 0.
+   * square of 1, 2 or 3 rows; a {@link SymcrysError} of the kind `Singular` where det P = 0,
+   * `Overflow` where an entry of P⁻¹ does not fit.
    * @example
    * ```ts
    * import { CoordinateChange, Rational } from 'symcrys';
@@ -320,7 +316,7 @@ export class CoordinateChange {
   point(x: readonly Rational[] | readonly number[]): readonly Rational[] | readonly number[] {
     const operation = 'CoordinateChange.point';
     const [kind, point] = pointInput(x, operation);
-    return vectorOf(kind, call(() => native.coordinate_change_point(changeInput(this, operation), kind, point)));
+    return imageOf(kind, call(() => native.coordinate_change_point(changeInput(this, operation), kind, point)));
   }
 
   /**
@@ -346,7 +342,7 @@ export class CoordinateChange {
   direction(uvw: Uvw | readonly Rational[] | readonly number[]): readonly Rational[] | readonly number[] {
     const operation = 'CoordinateChange.direction';
     const [kind, direction] = directInput(uvw, 'uvw', operation);
-    return vectorOf(kind, call(() => native.coordinate_change_direction(changeInput(this, operation), kind, direction)));
+    return imageOf(kind, call(() => native.coordinate_change_direction(changeInput(this, operation), kind, direction)));
   }
 
   /**
@@ -374,7 +370,7 @@ export class CoordinateChange {
   face(hkl: Hkl | readonly Rational[] | readonly number[]): readonly Rational[] | readonly number[] {
     const operation = 'CoordinateChange.face';
     const [kind, face] = reciprocalInput(hkl, 'hkl', operation);
-    return vectorOf(kind, call(() => native.coordinate_change_face(changeInput(this, operation), kind, face)));
+    return imageOf(kind, call(() => native.coordinate_change_face(changeInput(this, operation), kind, face)));
   }
 
   /**

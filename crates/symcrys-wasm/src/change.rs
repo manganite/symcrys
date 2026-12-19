@@ -7,7 +7,9 @@ use symcrys::{CoordinateChange, Operations, Rational, Tolerance};
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
 
-use crate::arrays::{by_dimension, dimension_given, number_rows, rational_rows, square, vector};
+use crate::arrays::{
+    by_dimension, dimension_given, number_rows, other_dimension, rational_rows, square, vector,
+};
 use crate::boundary::{Refusal, tolerance};
 use crate::flat::{Encode, Flat, Input};
 use crate::vectors::{Coefficients, Fixed, Image, direct, reciprocal};
@@ -55,13 +57,14 @@ impl Given {
         self.linear.len()
     }
 
-    /// The change (P, p) as the crate makes it, in the dimension `N`.
+    /// The change (P, p) as the crate makes it, in the dimension `N`, its parts named as the
+    /// arguments of the constructor and the fields of the JSON form, `linear` and `shift`.
     fn change<const N: usize>(
         self,
         operation: &'static str,
     ) -> Result<CoordinateChange<N>, Refusal> {
-        let linear = square::<Rational, N>(self.linear, "the linear part", operation)?;
-        let shift = vector::<Rational, N>(self.shift, "the origin shift", operation)?;
+        let linear = square::<Rational, N>(self.linear, "linear", operation)?;
+        let shift = vector::<Rational, N>(self.shift, "shift", operation)?;
         CoordinateChange::new(linear, shift).map_err(Refusal::of(operation))
     }
 }
@@ -279,10 +282,7 @@ fn other<const N: usize>(
 ) -> Result<CoordinateChange<N>, Refusal> {
     let n = other.dimension();
     if n != N {
-        return Err(Refusal::Range(format!(
-            "{operation}: {name} is of dimension {n}, and this change of {N}: pass a change of \
-             dimension {N}"
-        )));
+        return Err(other_dimension(name, n, N, operation));
     }
     other.change::<N>(operation)
 }
@@ -368,11 +368,7 @@ fn point<const N: usize>(
     let image: Image<N> = match x.fixed::<N>("the point", operation)? {
         Fixed::Exact(x) => change.point(x).map(Image::from),
         Fixed::Float(x) => change.point(x).map(Image::from),
-        Fixed::Indices(_) => {
-            return Err(Refusal::Type(format!(
-                "{operation}: a point is exact or in floating point, not indices"
-            )));
-        }
+        Fixed::Indices(_) => return Err(Coefficients::point_as_indices(operation)),
     }
     .map_err(Refusal::of(operation))?;
     image.flat(operation)
@@ -481,9 +477,8 @@ fn metric<const N: usize>(
 ) -> Result<Vec<f64>, Refusal> {
     let change = this.change::<N>(operation)?;
     let g = square::<f64, N>(g, "the metric", operation)?;
-    let m = change.metric(&g).map_err(Refusal::of(operation))?;
     Flat::of(
-        &m.rows().iter().map(|r| r.to_vec()).collect::<Vec<_>>(),
+        &change.metric(&g).map_err(Refusal::of(operation))?,
         operation,
     )
 }

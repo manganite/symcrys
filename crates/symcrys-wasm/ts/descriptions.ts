@@ -6,13 +6,13 @@
 // own type compares (decision 22).
 
 import * as native from '../pkg/symcrys_wasm.js';
-import { entriesOf, jsonByte, jsonInteger } from './arguments.js';
+import { entriesOf, jsonByte, jsonDirection, jsonFieldsOfKind, jsonInteger, jsonVector } from './arguments.js';
 import { Coordinates, readCoordinates, writeCoordinates } from './coordinates.js';
 import { call, within } from './errors.js';
 import { Flat, Input } from './flat.js';
 import { Uvw } from './indices.js';
 import { Rational } from './rational.js';
-import { GIVEN, describe, given, instance, jsonObject, sameRationals } from './values.js';
+import { GIVEN, describe, given, instance, jsonObject, onlyOf, sameRationals } from './values.js';
 
 /**
  * The kind of a point operation, by the name of its variant: the identity 1, the inversion 1̄, a
@@ -232,7 +232,9 @@ export class OperationDescription {
    * sense?, hasTimeReversal, dimension }`, the axis as the JSON form of a `Uvw`.
    *
    * @throws TypeError where `json` is no object of the fields of their types; a `RangeError` for
-   * a dimension other than 1, 2 or 3, or an axis of another dimension.
+   * a dimension other than 1, 2 or 3, an n beyond 0 to 255, or an axis of another dimension; a
+   * {@link SymcrysError} of the kind `Overflow` for an integer beyond ±(2⁵³ − 1); the errors of
+   * {@link Uvw.fromJSON}.
    * @example
    * ```ts
    * import { OperationDescription } from 'symcrys';
@@ -418,9 +420,7 @@ export class DirectionElements {
         operation,
       );
       const direction = Uvw.fromJSON(fields['direction']);
-      if (direction.indices.every((u) => u === 0)) {
-        throw new RangeError(`${operation}: the direction is the zero vector, which is no direction`);
-      }
+      jsonDirection(direction.indices, 'the direction', operation);
       const hasMirror = fields['hasMirror'];
       if (typeof hasMirror !== 'boolean') {
         throw new TypeError(`${operation}: hasMirror must be a boolean, not ${describe(hasMirror)}`);
@@ -554,11 +554,7 @@ export class DirectionElements {
   /** Refuses a call of `operation` of space only for a direction of another dimension. */
   #space(operation: string): void {
     const n = this.#direction.indices.length;
-    if (n !== 3) {
-      throw new RangeError(
-        `${operation}: asked of a direction of space, not of one of dimension ${n}`,
-      );
-    }
+    if (n !== 3) throw onlyOf('directions of dimension 3', n, operation);
   }
 }
 
@@ -940,17 +936,7 @@ export class AffineOperationDescription {
       const k = call(() => native.affine_operation_kind_from_json(fields['kind'])) as AffineOperationKind;
       const linear = OperationDescription.fromJSON(fields['linear']);
       const dimension = linear.toJSON().dimension;
-      const vector = (name: string): readonly Rational[] | undefined => {
-        const value = fields[name];
-        if (value === undefined) return undefined;
-        if (!Array.isArray(value)) {
-          throw new TypeError(`${operation}: ${name} must be an array, not ${describe(value)}`);
-        }
-        if (value.length !== dimension) {
-          throw new RangeError(`${operation}: ${name} is not of the dimension ${dimension} of the linear part`);
-        }
-        return Object.freeze(entriesOf(value).map((x) => Rational.fromJSON(x)));
-      };
+      const vector = (name: string) => jsonVector(fields[name], name, dimension, 'the linear part', operation);
       const translation = vector('translation');
       const intrinsicTranslation = vector('intrinsicTranslation');
       const inversionPoint = vector('inversionPoint');
@@ -958,21 +944,16 @@ export class AffineOperationDescription {
       if (location !== undefined && location.linear.length !== dimension) {
         throw new RangeError(`${operation}: the location is not of the dimension ${dimension} of the linear part`);
       }
-      const present: readonly [string, unknown, boolean][] = [
-        ['translation', translation, k === 'Translation'],
-        ['location', location, k !== 'Identity' && k !== 'Translation'],
-        ['intrinsicTranslation', intrinsicTranslation, k === 'ScrewRotation' || k === 'GlideReflection'],
-        ['inversionPoint', inversionPoint, k === 'Rotoinversion'],
-      ];
-      for (const [name, value, expected] of present) {
-        if ((value !== undefined) !== expected) {
-          throw new RangeError(
-            expected
-              ? `${operation}: ${name} is missing: an operation of the kind ${k} has one`
-              : `${operation}: ${name} is given, but an operation of the kind ${k} has none`,
-          );
-        }
-      }
+      jsonFieldsOfKind(
+        [
+          ['translation', translation, k === 'Translation'],
+          ['location', location, k !== 'Identity' && k !== 'Translation'],
+          ['intrinsicTranslation', intrinsicTranslation, k === 'ScrewRotation' || k === 'GlideReflection'],
+          ['inversionPoint', inversionPoint, k === 'Rotoinversion'],
+        ],
+        `an operation of the kind ${k}`,
+        operation,
+      );
       return given(
         AffineOperationDescription,
         k,

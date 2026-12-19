@@ -50,6 +50,14 @@ impl Coefficients {
         }
     }
 
+    /// The refusal of a point of `operation` passed as indices, in one text for every question
+    /// of a point: a point is exact or in floating point.
+    pub(crate) fn point_as_indices(operation: &str) -> Refusal {
+        Refusal::Type(format!(
+            "{operation}: the point is an array of coordinates, not indices"
+        ))
+    }
+
     /// The number of the coefficients.
     pub(crate) fn len(&self) -> usize {
         match self {

@@ -1250,7 +1250,10 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
    separated by commas before a `[`, less a last entry ±1 that follows at least one coordinate
    where there is no `[`, which the crate reads as a time reversal in either kind (and refuses in
    an operation without time reversal), 1 to 3; any other number, three dimensions. The count decides the dimension of
-   the refusal only. Two operations of different dimensions or kinds are never equal; their
+   the refusal only. `Coordinates.parse`, which takes no dimension either, reads its text in the
+   first of the dimensions 1, 2 and 3 in which the crate reads it and refuses a text read in none,
+   for the same reason, with the crate's error of reading it in the dimension of the number of its
+   entries separated by commas, 1 to 3; any other number, three dimensions. Two operations of different dimensions or kinds are never equal; their
    product is a `TypeError` for different kinds and a `RangeError` for different dimensions.
 5. **`MagneticPointGroup`.** 122 members named by the rule of `GUIDE.md` §5 applied to the short
    symbol of each group (`_32` for `32`, `_321P` for the grey `321'`, `_32P` for `32'`, as the

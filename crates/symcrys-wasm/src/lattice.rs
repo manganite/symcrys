@@ -436,10 +436,7 @@ fn metric<const N: usize>(
     let m = lattice::<N>(rows, "the basis", operation)?
         .metric()
         .map_err(Refusal::of(operation))?;
-    Flat::of(
-        &m.rows().iter().map(|r| r.to_vec()).collect::<Vec<_>>(),
-        operation,
-    )
+    Flat::of(&m, operation)
 }
 
 /// `metric()`: the metric tensor G = `AᵀA`.
@@ -469,10 +466,7 @@ fn reciprocal_basis<const N: usize>(
     let m = lattice::<N>(rows, "the basis", operation)?
         .reciprocal()
         .map_err(Refusal::of(operation))?;
-    Flat::of(
-        &m.rows().iter().map(|r| r.to_vec()).collect::<Vec<_>>(),
-        operation,
-    )
+    Flat::of(&m, operation)
 }
 
 /// `reciprocal()`: the reciprocal basis A⁻ᵀ.

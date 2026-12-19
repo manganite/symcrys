@@ -404,19 +404,15 @@ export const VoigtFactor: {
 /** The fields of a specification as the crate gave them: its rank, kind and intrinsic symmetry. */
 type SpecFields = readonly [TensorRank, TensorKind, IntrinsicSymmetry];
 
-/** The specification of the fields the crate gave, the first three of `fields`. */
-function specOfFields(fields: readonly string[]): TensorSpec {
-  return given(TensorSpec, Object.freeze(fields.slice(0, 3)) as unknown as SpecFields);
-}
-
-/** The specification of a result of the crate, its fields. */
+/** The specification of the fields the crate gave, the first three of `fields`: of a result of
+ * the crate, and of the fields of a magnetic one. */
 export function specOf(fields: readonly string[]): TensorSpec {
-  return specOfFields(fields);
+  return given(TensorSpec, Object.freeze(fields.slice(0, 3)) as unknown as SpecFields);
 }
 
 /** The magnetic specification of a result of the crate, its fields and its time parity. */
 function magneticSpecOf(fields: readonly string[]): MagneticTensorSpec {
-  return given(MagneticTensorSpec, specOfFields(fields), fields[3] as TimeParity);
+  return given(MagneticTensorSpec, specOf(fields), fields[3] as TimeParity);
 }
 
 /** The fields of a specification of the package, or of the specification of a magnetic one, and
@@ -615,7 +611,7 @@ export class MagneticTensorSpec {
       const fields = call(() =>
         native.magnetic_tensor_spec_new(spec.rank(), spec.kind(), spec.intrinsicSymmetry(), args[1], false),
       );
-      this.#spec = specOfFields(fields);
+      this.#spec = specOf(fields);
       this.#timeParity = fields[3] as TimeParity;
     }
     Object.freeze(this);

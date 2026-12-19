@@ -14,6 +14,7 @@ import {
   BlackWhitePointGroup,
   CartesianGroup,
   CartesianIdentified,
+  CartesianOp,
   CrystalClass,
   FamilyGroupMap,
   Hkl,
@@ -447,6 +448,12 @@ test('the site symmetry of a magnetic point group is magnetic, and so is its poi
   const plane = { ...JSON.parse(JSON.stringify(PlanePointGroup.of('2').defaultSetting().siteSymmetry([Rational.ZERO, Rational.ZERO]))) };
   plane.group = plane.group.map((op) => ({ ...op, timeReversal: false }));
   throwsError(() => SiteSymmetry.fromJSON(plane).pointGroup(), RangeError, 'SiteSymmetry.pointGroup');
+  // In the text of the Cartesian groups with time reversal, the one of the methods of one
+  // dimension.
+  const text = (operation) => `${operation}: the crate has this for groups with time reversal of dimension 3 only, not of dimension 2`;
+  assert.throws(() => SiteSymmetry.fromJSON(plane).pointGroup(), new RangeError(text('SiteSymmetry.pointGroup')));
+  const cartesian = new CartesianGroup([new CartesianOp([[-1, 0], [0, -1]], { timeReversal: true })]);
+  assert.throws(() => cartesian.pointGroup(), new RangeError(text('CartesianGroup.pointGroup')));
 });
 
 test('a method of the groups without time reversal is refused for a magnetic one', () => {

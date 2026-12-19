@@ -139,6 +139,16 @@ export function jsonIndex(value: unknown, name: string, count: number, operation
   return n;
 }
 
+/** The components `name` of a direction that a JSON form gives (a lattice direction, a face, an
+ * axis, a Cartesian direction): a `RangeError` for the zero vector, which the crate never gives as
+ * a direction (decision 22). Every reader of a direction in a JSON form checks it here. */
+export function jsonDirection<T extends readonly number[]>(components: T, name: string, operation: string): T {
+  if (components.every((x) => x === 0)) {
+    throw new RangeError(`${operation}: ${name} is the zero vector, which is no direction`);
+  }
+  return components;
+}
+
 /** The array `name` of 0-based indices of a JSON form where the crate gives them ascending, each
  * once (the operations of a site symmetry, of an entry of an orbit and of a Wyckoff position, the
  * vertices of a facet): a `RangeError` for indices not ascending. Every reader of such a list
@@ -180,6 +190,44 @@ export function jsonPoint(value: unknown, name: string, operation: string): read
   throw new TypeError(
     `${operation}: the coordinates of ${name} must be all numbers or all JSON forms of Rationals`,
   );
+}
+
+/** The vector `name` of `Rational`s of a JSON form that `operation` reads, of the dimension of
+ * `of`, or none where it is absent: a `TypeError` for a value that is no array, a `RangeError` for
+ * another length; the errors of `Rational.fromJSON`. Every reader of such a vector reads it here. */
+export function jsonVector(
+  value: unknown,
+  name: string,
+  dimension: number,
+  of: string,
+  operation: string,
+): readonly Rational[] | undefined {
+  if (value === undefined) return undefined;
+  if (!Array.isArray(value)) {
+    throw new TypeError(`${operation}: ${name} must be an array, not ${describe(value)}`);
+  }
+  if (value.length !== dimension) {
+    throw new RangeError(`${operation}: ${name} is not of the dimension ${dimension} of ${of}`);
+  }
+  return Object.freeze(entriesOf(value).map((x) => Rational.fromJSON(x)));
+}
+
+/** The fields of a JSON form that its kind decides (decision 22), each with its name, its value
+ * and whether `what`, the value of the kind read, has it: a `RangeError` for a field missing that
+ * it has, or given that it has not. Every reader of a description or an element checks them
+ * here. */
+export function jsonFieldsOfKind(
+  fields: readonly (readonly [string, unknown, boolean])[],
+  what: string,
+  operation: string,
+): void {
+  for (const [name, value, expected] of fields) {
+    if ((value !== undefined) !== expected) {
+      throw new RangeError(
+        expected ? `${operation}: ${name} is missing: ${what} has one` : `${operation}: ${name} is given, but ${what} has none`,
+      );
+    }
+  }
 }
 
 /** The rows `name` of finite numbers of a JSON form that `operation` reads, frozen: a `TypeError`

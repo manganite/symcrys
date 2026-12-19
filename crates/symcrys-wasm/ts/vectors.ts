@@ -5,8 +5,9 @@
 
 import { exactness } from './arguments.js';
 import type { Kind } from './arguments.js';
-import { Input } from './flat.js';
+import { Flat, Input } from './flat.js';
 import { Hkl, Uvw } from './indices.js';
+import type { Rational } from './rational.js';
 import { describe } from './values.js';
 
 /** The kind of a vector of direct space that a caller passes as `name`, and its input. */
@@ -43,6 +44,12 @@ function arrayInput(value: unknown, name: string, must: string, operation: strin
  * numbers. */
 export function vectorInput(kind: Kind, value: unknown, name: string, operation: string): Float64Array {
   return Input.of(operation, (w) => w.entries(value, name, ENTRIES[kind]));
+}
+
+/** The image that the crate gave of an argument of the kind `kind`: in floating point as numbers,
+ * else exact as `Rational`s. Every image of a point or a vector is read here. */
+export function imageOf(kind: Kind, data: Float64Array): readonly Rational[] | readonly number[] {
+  return kind === 'float' ? Flat.read(data, (r) => r.numbers()) : Flat.read(data, (r) => r.rationals());
 }
 
 /** The entries of each kind of vector. */

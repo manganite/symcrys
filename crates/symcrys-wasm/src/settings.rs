@@ -452,7 +452,8 @@ pub fn setting_point_group(
     })
 }
 
-/// The rows of a matrix in floating point.
+/// The rows of a matrix in floating point, for a field of a result that holds them in no
+/// dimension (`CartesianIdentified`); a matrix of a result alone is written as it is (`Flat::of`).
 pub(crate) fn float_rows<const N: usize>(m: &Matrix<f64, N>) -> Vec<Vec<f64>> {
     m.rows().iter().map(|row| row.to_vec()).collect()
 }
@@ -471,11 +472,9 @@ pub fn setting_lattice_basis(
 ) -> Result<Vec<f64>, JsValue> {
     by_setting!(family, "latticeBasis", point, |K, _N, OPERATION| Ok(
         Flat::of(
-            &float_rows(
-                setting_of!(K, key, number, OPERATION)
-                    .lattice_basis()
-                    .basis()
-            ),
+            setting_of!(K, key, number, OPERATION)
+                .lattice_basis()
+                .basis(),
             OPERATION
         )?
     ))

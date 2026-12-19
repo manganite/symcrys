@@ -8,7 +8,7 @@
 import * as native from '../pkg/symcrys_wasm.js';
 import type { HeldAffineGroup, HeldPointGroupMap } from '../pkg/symcrys_wasm.js';
 import { entriesOf, options as optionsOf } from './arguments.js';
-import { keyAndSetting } from './cartesian.js';
+import { changeOfFamily, correspondenceOf, keyAndSetting } from './cartesian.js';
 import { CoordinateChange, readChange } from './change.js';
 import { affineDescriptionsOf } from './descriptions.js';
 import type { AffineOperationDescription } from './descriptions.js';
@@ -18,19 +18,18 @@ import { Hkl, Uvw } from './indices.js';
 import type {
   AffineGroupKey,
   CrystalClass,
-  Family,
   LineGroup,
   LinePointGroup,
   PlaneGroup,
   PlanePointGroup,
 } from './keys.js';
-import { AFFINE_FAMILIES, DIMENSIONS, familyOf, familyOfType, keyOf } from './keys.js';
+import { AFFINE_FAMILIES, familyOf, familyOfType, keyOf } from './keys.js';
 import { SymOp, operationsArgument, operationsInput, operationsOf } from './operations.js';
 import type { AffineOp, PointOp } from './operations.js';
 import type { Rational } from './rational.js';
 import { settingOf } from './setting.js';
 import type { Setting } from './setting.js';
-import { identifiedOf, indicesOf, orbitOf, siteSymmetryOf } from './sites.js';
+import { identifiedOf, orbitOf, siteSymmetryOf } from './sites.js';
 import type { Identified, OrbitEntry, Point, SiteSymmetry } from './sites.js';
 import { GIVEN, describe, given, instance, jsonObject, sameNumbers } from './values.js';
 import { pointInput, vectorInput } from './vectors.js';
@@ -569,7 +568,7 @@ function directionKind(direction: unknown, operation: string): ['uvw', 'Uvw'] | 
  * of its setting where it has one, the change and the correspondence. */
 export function affineIdentifiedOf(data: Float64Array): AffineIdentified<AffineGroupKey> {
   return Flat.read(data, (r) => {
-    const key = keyOf(r.text() as Family, r.number()) as AffineGroupKey;
+    const key = keyOf(r.text(), r.number()) as AffineGroupKey;
     const setting = r.option((t) => t.number());
     const change = readChange(r);
     return given(
@@ -650,22 +649,8 @@ export class AffineIdentified<K extends AffineGroupKey> {
       }
       const fields = jsonObject(json, 'AffineIdentified', '{ key, setting?, change, correspondence }', operation);
       const { key, setting } = keyAndSetting<K>(type, family, fields, operation);
-      const change = CoordinateChange.fromJSON(fields['change']);
-      const dimension = DIMENSIONS[family];
-      if (change.linearPart().length !== dimension) {
-        throw new RangeError(
-          `${operation}: the change is of dimension ${change.linearPart().length}, the groups of ` +
-            `the family of dimension ${dimension}`,
-        );
-      }
-      const correspondence = indicesOf(fields['correspondence'], 'correspondence', operation);
-      const count = key.defaultSetting().operations().length;
-      if (correspondence.length === 0 || correspondence.some((i) => i >= count)) {
-        throw new RangeError(
-          `${operation}: the correspondence holds, for each element of the group, the index of an ` +
-            `operation of the default setting of ${String(key)}, from 0 to ${count - 1}`,
-        );
-      }
+      const change = changeOfFamily(fields['change'], family, operation);
+      const correspondence = correspondenceOf(fields['correspondence'], key, false, operation);
       return given(AffineIdentified, key, setting, change, correspondence) as AffineIdentified<K>;
     });
   }

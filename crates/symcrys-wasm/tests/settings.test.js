@@ -174,6 +174,14 @@ test('a number of no setting is refused', () => {
   );
   throwsError(() => m.setting('1'), TypeError);
   throwsKind(() => m.setting(2 ** 53), 'Overflow');
+  // A number beyond the counts of the module, in the text of every count or index, which names no
+  // bound of the platform.
+  for (const type of [CrystalClass, PlanePointGroup, LinePointGroup, PlaneGroup, LineGroup]) {
+    throwsError(() => type.ALL[0].setting(2 ** 32), RangeError,
+      `${type.name}.setting: the number of the setting is 4294967296, more than the entries of any list in the memory of the module`);
+    throwsError(() => type.ALL[0].setting(-1), RangeError,
+      `${type.name}.setting: the number of the setting must be 0 or more, not -1`);
+  }
 });
 
 test('a text of no setting is refused by the crate', () => {

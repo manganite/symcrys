@@ -42,17 +42,8 @@ export type GroupDefect =
       readonly right: number;
     };
 
-/**
- * The text form of a {@link GroupDefect}.
- *
- * @example
- * ```ts
- * import { GroupDefect } from 'symcrys';
- *
- * GroupDefect.format({ kind: 'IdentityMissing' }); // => 'the identity is not in the list'
- * ```
- */
-export namespace GroupDefect {
+/** The functions of {@link GroupDefect}, each the crate's. */
+export const GroupDefect: {
   /**
    * The text of the defect, as the crate writes it.
    *
@@ -67,10 +58,10 @@ export namespace GroupDefect {
    * GroupDefect.format(defect).startsWith('the product of entries 2 and 5'); // => true
    * ```
    */
-  export function format(defect: GroupDefect): string {
-    return call(() => native.group_defect_format(defect));
-  }
-}
+  format(defect: GroupDefect): string;
+} = Object.freeze({
+  format: (defect: GroupDefect) => call(() => native.group_defect_format(defect)),
+});
 
 /**
  * Why Cartesian operations do not settle into a group within a tolerance: matrices whose errors
@@ -118,18 +109,8 @@ export type ToleranceDefect =
       readonly deviation: number;
     };
 
-/**
- * The text form of a {@link ToleranceDefect}.
- *
- * @example
- * ```ts
- * import { ToleranceDefect } from 'symcrys';
- *
- * const defect: ToleranceDefect = { kind: 'Unsettled' };
- * ToleranceDefect.format(defect).startsWith('the averaging that makes the group exact'); // => true
- * ```
- */
-export namespace ToleranceDefect {
+/** The functions of {@link ToleranceDefect}, each the crate's. */
+export const ToleranceDefect: {
   /**
    * The text of the defect, as the crate writes it.
    *
@@ -144,10 +125,10 @@ export namespace ToleranceDefect {
    * ToleranceDefect.format(defect).includes('orthogonality by 3.00e-8'); // => true
    * ```
    */
-  export function format(defect: ToleranceDefect): string {
-    return call(() => native.tolerance_defect_format(defect));
-  }
-}
+  format(defect: ToleranceDefect): string;
+} = Object.freeze({
+  format: (defect: ToleranceDefect) => call(() => native.tolerance_defect_format(defect)),
+});
 
 /**
  * Why operations are in no basis of their lattice that the changes of basis tried reach from a
@@ -177,18 +158,8 @@ export type ConventionalDefect =
       readonly kind: 'LinearParts';
     };
 
-/**
- * The text form of a {@link ConventionalDefect}.
- *
- * @example
- * ```ts
- * import { ConventionalDefect } from 'symcrys';
- *
- * const defect: ConventionalDefect = { kind: 'LinearParts' };
- * ConventionalDefect.format(defect).startsWith('no change of basis tried'); // => true
- * ```
- */
-export namespace ConventionalDefect {
+/** The functions of {@link ConventionalDefect}, each the crate's. */
+export const ConventionalDefect: {
   /**
    * The text of the defect, as the crate writes it.
    *
@@ -203,10 +174,10 @@ export namespace ConventionalDefect {
    * ConventionalDefect.format(defect).endsWith('interchanges the two basis vectors)'); // => true
    * ```
    */
-  export function format(defect: ConventionalDefect): string {
-    return call(() => native.conventional_defect_format(defect));
-  }
-}
+  format(defect: ConventionalDefect): string;
+} = Object.freeze({
+  format: (defect: ConventionalDefect) => call(() => native.conventional_defect_format(defect)),
+});
 
 /**
  * The data of each kind of {@link SymcrysError}: the fields of the variant of the crate, by the
