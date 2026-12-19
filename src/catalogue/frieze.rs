@@ -82,11 +82,7 @@ impl affine_group::sealed::Affine for FriezeGroup {
         setting: Setting<Self>,
     ) -> <Self::Operation as affine_group::sealed::Operation>::Conventions {
         Conventions {
-            symbol: Symbol::Oriented {
-                rotation_point: true,
-                directions: setting.coordinate_system().symmetry_directions(),
-                set_order: SetOrder::Kind,
-            },
+            symbol: Symbol::oriented(setting.coordinate_system(), SetOrder::Kind),
             letters: Letters::Rule,
             first: Vec::new(),
         }

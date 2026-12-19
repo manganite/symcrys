@@ -7,6 +7,7 @@ use super::subspaces::{SMALL, Vectors, apply, key, orbit};
 use crate::analysis::classification::classify;
 use crate::analysis::elements::{Element, direction};
 use crate::basis::Uvw;
+use crate::catalogue::SymmetryDirections;
 use crate::group::{Group, PointLaw};
 use crate::math::Matrix;
 use crate::notation::symbols::{origin, position};
@@ -27,6 +28,19 @@ pub(crate) enum Symbol<const N: usize> {
     /// monoclinic group, whose site-symmetry symbols print writes so for either unique axis (ITA
     /// 2016 Table 3.2.3.2, pp. 745–747), not along the three positions of its full symbol.
     Unoriented,
+}
+
+impl<const N: usize> Symbol<N> {
+    /// Oriented along the symmetry directions of the conventional coordinate system `system`,
+    /// after its rotation point where it has one, the characters of a set in the order
+    /// `set_order`.
+    pub(crate) fn oriented<C: SymmetryDirections<N>>(system: C, set_order: SetOrder) -> Self {
+        Self::Oriented {
+            rotation_point: C::ROTATION_POINT,
+            directions: system.symmetry_directions(),
+            set_order,
+        }
+    }
 }
 
 /// The order of the characters of a set of symmetry directions that holds more than one.

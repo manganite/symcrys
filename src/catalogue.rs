@@ -20,6 +20,7 @@ pub(crate) mod point;
 pub(crate) mod point_group;
 
 pub use affine_group::AffineGroupKey;
+pub(crate) use directions::SymmetryDirections;
 pub use forms::{
     CrystalFormType, CrystalFormTypes, Eigensymmetry, FormTypes, HhlCondition, LineCrystalFormType,
     PlaneCrystalFormType,
@@ -36,6 +37,7 @@ pub use point::{
 };
 pub use point_group::PointGroupKey;
 
+use crate::basis::Uvw;
 use crate::error::{Error, Result};
 use crate::notation::reading::ReadingFamily;
 use sealed::Choice as _;
@@ -248,12 +250,25 @@ pub(crate) trait CoordinateSystems: CatalogueKey {
     /// The kinds of conventional coordinate system of the family:
     /// [`CoordinateSystem`](point::CoordinateSystem) in space,
     /// [`PlaneCoordinateSystem`](plane::PlaneCoordinateSystem) in the plane and
-    /// [`LineCoordinateSystem`](line::LineCoordinateSystem) on the line, each with the method
-    /// `symmetry_directions` of one shape.
+    /// [`LineCoordinateSystem`](line::LineCoordinateSystem) on the line, each with its
+    /// [`SymmetryDirections`].
     type CoordinateSystem: Copy + PartialEq + Debug + 'static;
 
     /// The conventional coordinate system of a setting.
     fn coordinate_system_of(setting: Setting<Self>) -> Self::CoordinateSystem;
+}
+
+/// A family of N dimensions whose settings are oriented along the symmetry directions of their
+/// conventional coordinate systems ([`SymmetryDirections`]): every family of the catalogue in its
+/// dimension.
+pub(crate) trait OrientedFamily<const N: usize>:
+    CoordinateSystems<CoordinateSystem: SymmetryDirections<N>>
+{
+}
+
+impl<K, const N: usize> OrientedFamily<N> for K where
+    K: CoordinateSystems<CoordinateSystem: SymmetryDirections<N>>
+{
 }
 
 impl<K: CatalogueKey> Setting<K> {
@@ -264,6 +279,15 @@ impl<K: CatalogueKey> Setting<K> {
         K: CoordinateSystems,
     {
         K::coordinate_system_of(self)
+    }
+
+    /// The symmetry directions of the conventional coordinate system of the setting, by position
+    /// of its full symbol ([`SymmetryDirections::symmetry_directions`]).
+    pub(crate) fn symmetry_directions<const N: usize>(self) -> &'static [&'static [Uvw<N>]]
+    where
+        K: OrientedFamily<N>,
+    {
+        self.coordinate_system().symmetry_directions()
     }
 }
 

@@ -21,15 +21,14 @@ static POINT_INDEX: OnceLock<Index<PlanePointGroup>> = OnceLock::new();
 
 impl PlaneCrystalSystem {
     /// The print conventions of the Hermann–Mauguin symbols of the system (ITA 2016 § 2.1.3.4,
-    /// pp. 151–152). Convention data (GUIDE.md §3): a symbol begins with the rotation point; one of
-    /// the square or hexagonal system whose positions after it are all `1` is its rotation (`p4`,
-    /// `p6`); the short symbol of the rectangular system leaves out its `1`s (`pm` for `p1m1`).
+    /// pp. 151–152). Convention data (GUIDE.md §3): a symbol of the square or hexagonal system
+    /// whose positions after the rotation point are all `1` is its rotation (`p4`, `p6`); the
+    /// short symbol of the rectangular system leaves out its `1`s (`pm` for `p1m1`).
     /// The rectangular groups whose short symbol leaves out a `1` are those without a twofold
     /// rotation: one with a twofold rotation and a reflection has a mirror or glide line normal to
     /// both directions.
     pub(crate) fn symbol_conventions(self) -> Conventions {
         Conventions {
-            rotation_point: true,
             omitted: if matches!(self, Self::Square | Self::Hexagonal) {
                 OmittedOnes::AfterFirst
             } else {
@@ -67,9 +66,7 @@ impl SymbolFamily for PlaneGroup {
         affine_symbols(
             key.default_setting().operations(),
             key.default_setting().point_group_map(),
-            key.default_setting()
-                .coordinate_system()
-                .symmetry_directions(),
+            key.default_setting().coordinate_system(),
             key.crystal_system().symbol_conventions(),
             AffineStyle {
                 letter: if key.centring_translations().is_empty() {

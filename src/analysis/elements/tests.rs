@@ -2,8 +2,8 @@
 //! of every dimension are classified.
 
 use super::*;
-use crate::catalogue::CrystalClass;
 use crate::catalogue::point::CoordinateSystem;
+use crate::catalogue::{CrystalClass, SymmetryDirections};
 use crate::math::Matrix;
 
 #[test]

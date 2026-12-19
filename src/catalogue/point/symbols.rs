@@ -32,7 +32,6 @@ impl CrystalSystem {
             _ => (OmittedOnes::AfterFirst, &[2], false),
         };
         Conventions {
-            rotation_point: false,
             omitted,
             short_mirrors,
             short_without_ones,

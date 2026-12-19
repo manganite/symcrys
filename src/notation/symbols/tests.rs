@@ -18,7 +18,7 @@ fn every_representative_of_a_set_of_directions_gives_the_same_entry() {
     for &group in MagneticPointGroup::ALL {
         for &setting in group.settings() {
             let elements = elements(setting.operations());
-            for set in MagneticPointGroup::symmetry_directions_of(setting) {
+            for set in setting.symmetry_directions() {
                 let first = position(&elements, direction(set[0].0));
                 for &d in *set {
                     assert_eq!(

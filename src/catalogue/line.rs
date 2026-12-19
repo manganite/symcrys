@@ -29,7 +29,6 @@ use crate::analysis::wyckoff::{
     Conventions, Family, Frame, Letters, PointConventions, SetOrder, Symbol, WyckoffPosition,
 };
 use crate::analysis::{AsymmetricUnit, CrystalForm, Inequality};
-use crate::basis::Uvw;
 use crate::catalogue::LineCrystalFormType;
 use crate::error::Result;
 use crate::group::translations::TranslationLattice;
@@ -178,11 +177,7 @@ impl affine_group::sealed::Affine for LineGroup {
         setting: Setting<Self>,
     ) -> <Self::Operation as affine_group::sealed::Operation>::Conventions {
         Conventions {
-            symbol: Symbol::Oriented {
-                rotation_point: false,
-                directions: setting.coordinate_system().symmetry_directions(),
-                set_order: SetOrder::Kind,
-            },
+            symbol: Symbol::oriented(setting.coordinate_system(), SetOrder::Kind),
             letters: Letters::Rule,
             first: Vec::new(),
         }
@@ -440,11 +435,7 @@ impl Setting<LinePointGroup> {
 impl Family<1> for LinePointGroup {
     fn frame(setting: Setting<Self>) -> Frame<Self, 1> {
         Frame {
-            symbol: Symbol::Oriented {
-                rotation_point: false,
-                directions: setting.coordinate_system().symmetry_directions(),
-                set_order: SetOrder::Directions,
-            },
+            symbol: Symbol::oriented(setting.coordinate_system(), SetOrder::Directions),
             derivation: None,
         }
     }
@@ -489,10 +480,6 @@ impl FormFamily<1> for LinePointGroup {
 }
 
 impl DescriptionFamily<1> for LinePointGroup {
-    fn symmetry_directions_of(setting: Setting<Self>) -> &'static [&'static [Uvw<1>]] {
-        setting.coordinate_system().symmetry_directions()
-    }
-
     fn descriptions() -> &'static Cache<Self, Box<[SettingDescriptions<1>]>> {
         &DESCRIPTIONS
     }
