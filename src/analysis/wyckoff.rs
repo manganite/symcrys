@@ -233,10 +233,10 @@ fn written<const N: usize>(e: &FixedSet<N>, lattice: &TranslationLattice<N>) -> 
     // direction alone; in the order of the pivots each keeps those before.
     for (p, d) in pivots(e).into_iter().zip(e.directions()) {
         let factor = q[p]
-            .checked_div(Rational::integer(d[p]).expect(DATA))
+            .checked_div(Rational::try_from(d[p]).expect(DATA))
             .expect(DATA);
         let step: Vector<Rational, N> = Vector::new(std::array::from_fn(|i| {
-            Rational::integer(d[i])
+            Rational::try_from(d[i])
                 .and_then(|x| x.checked_mul(factor))
                 .expect(DATA)
         }));

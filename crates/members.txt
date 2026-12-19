@@ -12,7 +12,7 @@ AffineOperationKind	Inversion	Inversion
 AffineOperationKind	Rotoinversion	Rotoinversion
 AffineOperationKind	Reflection	Reflection
 AffineOperationKind	GlideReflection	GlideReflection
-IntrinsicSymmetry	General	none
+IntrinsicSymmetry	General	general
 IntrinsicSymmetry	SymmetricFirstPair	symmetric-first-pair
 IntrinsicSymmetry	SymmetricLastPair	symmetric-last-pair
 IntrinsicSymmetry	TotallySymmetric	totally-symmetric

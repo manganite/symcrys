@@ -236,7 +236,7 @@ pub(crate) fn patterson_symmetry<K, const N: usize>(key: K) -> K
 where
     K: AffineGroupKey<Operation = AffineOp<N>>,
 {
-    let setting = Setting { key, index: 1 };
+    let setting = Setting { key, number: 1 };
     let linear: Vec<Matrix<i64, N>> = setting
         .point_group_map()
         .operations()
@@ -250,7 +250,7 @@ where
         .iter()
         .copied()
         .filter(|g| {
-            let s = Setting { key: *g, index: 1 };
+            let s = Setting { key: *g, number: 1 };
             s.centring() == setting.centring()
                 && s.is_symmorphic()
                 && same_set(

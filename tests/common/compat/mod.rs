@@ -20,8 +20,9 @@ use symcrys::crystal_classes::{CrystalClass, CrystalFamily, CrystalSystem};
 use symcrys::lattices::{AxialSystem, LatticeSystem, UniqueAxis};
 use symcrys::magnetic_point_groups::MagneticPointGroup;
 use symcrys::{
-    AffineOp, CartesianGroup, CartesianOp, CatalogueKey, CoordinateChange, Error, Matrix,
-    NonMagnetic, Rational, Setting, SettingQuery, TimeReversal, Tolerance, ToleranceKind, Vector,
+    AffineOp, CartesianGroup, CartesianOp, CatalogueKey, CoordinateChange, Error,
+    IntrinsicSymmetry, Matrix, NonMagnetic, Rational, Setting, SettingQuery, TimeReversal,
+    Tolerance, ToleranceKind, Vector,
 };
 
 /// What the crate answers to the input of a pin.
@@ -522,6 +523,22 @@ pub fn crystal_system(v: &Value) -> Result<CrystalSystem, Answer> {
         .into_iter()
         .find(|&s| crystal_system_name(s) == t)
         .ok_or_else(not_compared)
+}
+
+/// The name symcrys gives an intrinsic symmetry: that of the crate, but `none` for the general one.
+pub fn intrinsic_symmetry_name(i: IntrinsicSymmetry) -> String {
+    match i {
+        IntrinsicSymmetry::General => "none".to_string(),
+        other => other.to_string(),
+    }
+}
+
+/// The intrinsic symmetry of a name of symcrys.
+pub fn intrinsic_symmetry(v: &Value) -> Result<IntrinsicSymmetry, Answer> {
+    match text(v)? {
+        "none" => Ok(IntrinsicSymmetry::General),
+        other => Ok(other.parse()?),
+    }
 }
 
 /// The name symcrys gives a crystal family.

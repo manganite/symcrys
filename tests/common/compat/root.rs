@@ -11,17 +11,17 @@ use symcrys::lattices::{
 };
 use symcrys::{
     CartesianOperationDescription, CatalogueKey, CrystalForm, Direction, Directions, EPSILON,
-    Error, Hkil, Hkl, IntrinsicSymmetry, Matrix, NonMagnetic, OperationDescription, OperationKind,
-    OrbitEntry, OrthogonalMatrix, PointOp, Rational, Sense, Setting, SiteSymmetry, SymbolPosition,
+    Error, Hkil, Hkl, Matrix, NonMagnetic, OperationDescription, OperationKind, OrbitEntry,
+    OrthogonalMatrix, PointOp, Rational, Sense, Setting, SiteSymmetry, SymbolPosition,
     SymbolicIndices, Tensor, TensorForm, TensorKind, TensorProperty, TensorRank, TensorSpec,
     Tolerance, Uvtw, Uvw, Vector, Voigt, VoigtFactor, WyckoffPosition,
 };
 
 use super::{
     Answer, CRYSTAL_SYSTEMS, Reply, arg, axes_name, cartesian_group, check_unitary, count,
-    crystal_family_name, crystal_system, crystal_system_name, field, integer, integers, key,
-    lattice_system, lattice_system_name, list, matrix, not_compared, number, numbers, rows,
-    setting, text, tolerance, unique_axis_name,
+    crystal_family_name, crystal_system, crystal_system_name, field, integer, integers,
+    intrinsic_symmetry, intrinsic_symmetry_name, key, lattice_system, lattice_system_name, list,
+    matrix, not_compared, number, numbers, rows, setting, text, tolerance, unique_axis_name,
 };
 
 /// The answer of the crate to a call of an export of `symcrys`; `None` for an export the layer
@@ -50,7 +50,7 @@ pub fn call(name: &str, args: Option<&[Value]>) -> Option<Reply> {
                 .map(|&l| lattice_system_name(l))
                 .collect()
         }),
-        "crystalFamily" => crystal_system(a(0)).map(|s| json!(crystal_family_name(s.family()))),
+        "crystalFamily" => crystal_system(a(0)).map(crystal_family),
         "holohedry" => lattice_system(a(0)).map(|l| json!(l.holohedry().to_string())),
         "latticeBasis" => class_setting(a(0), a(1)).map(|s| rows(s.lattice_basis().basis().rows())),
         // Descriptions.
@@ -175,7 +175,7 @@ fn find_point_group(symbol: &Value, options: &Value) -> Reply {
         },
         Err(e) => return Err(e.into()),
     };
-    Ok(json!({ "key": found.key().to_string(), "setting": found.index() }))
+    Ok(json!({ "key": found.key().to_string(), "setting": found.number() }))
 }
 
 fn point_group(c: CrystalClass) -> Value {
@@ -195,7 +195,7 @@ fn settings(c: CrystalClass) -> Value {
         .iter()
         .map(|s| {
             let mut v = json!({
-                "index": s.index(),
+                "index": s.number(),
                 "symbol": s.symbol(),
                 "fullSymbol": s.full_symbol(),
                 "isDefault": s.is_default(),
@@ -244,8 +244,8 @@ fn symbol(k: &Value, options: &Value) -> Reply {
         form => match text(form)? {
             "short" => s.symbol(),
             "full" => s.full_symbol(),
-            "schoenflies" => c.schoenflies(),
-            "shubnikov" => c.shubnikov(),
+            "schoenflies" => c.schoenflies_symbol(),
+            "shubnikov" => c.shubnikov_symbol(),
             _ => return Err(not_compared()),
         },
     }))
@@ -272,7 +272,7 @@ fn lattice_symmetry_directions_by_family() -> Reply {
                     .collect::<Value>()
             })
             .collect();
-        let family = crystal_family_name(system.family());
+        let family = crystal_family_name(system.crystal_family());
         if let Some(other) = by_family.insert(family.to_string(), directions.clone())
             && other != directions
         {
@@ -470,7 +470,7 @@ fn wyckoff_position(k: &Value, input: &Value, options: &Value) -> Reply {
         DirectionInput::Uvw(u) => {
             let mut point = [Rational::ZERO; 3];
             for (p, &x) in point.iter_mut().zip(&u.0) {
-                *p = Rational::integer(x)?;
+                *p = Rational::try_from(x)?;
             }
             let point = Vector::new(point);
             Ok(wyckoff(s, s.wyckoff_position(point)?))
@@ -505,7 +505,7 @@ fn point_group_of(ops: &Value, options: &Value) -> Reply {
         Some(p) => {
             let mut v = json!({ "key": p.key().to_string() });
             if let Some(s) = p.setting() {
-                v["setting"] = json!(s.index());
+                v["setting"] = json!(s.number());
             }
             v
         }
@@ -577,6 +577,11 @@ fn operations_in_bravais_group(ops: &Value, basis: &Value, options: &Value) -> R
 
 // --- tensors -------------------------------------------------------------------------------------
 
+/// The crystal family of a crystal system, by the name symcrys gives it.
+fn crystal_family(s: CrystalSystem) -> Value {
+    json!(crystal_family_name(s.crystal_family()))
+}
+
 /// A tensor specification: the name of a property, or `{ rank, kind, intrinsic }` with the time
 /// parity even where it is given.
 fn spec(v: &Value) -> Result<TensorSpec, Answer> {
@@ -592,9 +597,9 @@ fn spec(v: &Value) -> Result<TensorSpec, Answer> {
         _ => return Err(not_compared()),
     }
     Ok(TensorSpec::new(
-        TensorRank::new(count(field(v, "rank"))?)?,
+        TensorRank::try_from(count(field(v, "rank"))?)?,
         text(field(v, "kind"))?.parse::<TensorKind>()?,
-        text(field(v, "intrinsic"))?.parse::<IntrinsicSymmetry>()?,
+        intrinsic_symmetry(field(v, "intrinsic"))?,
     )?)
 }
 
@@ -618,7 +623,7 @@ fn tensor_form_of(ops: &Value, s: &Value, options: &Value) -> Reply {
     Ok(form(g.tensor_form(spec(s)?)?))
 }
 
-/// The kinds of crystal forms with their number of faces and eigensymmetry, without their names.
+/// The types of crystal forms with their number of faces and eigensymmetry, without their names.
 pub fn crystal_form_types() -> Value {
     symcrys::crystal_classes::CrystalFormType::ALL
         .iter()
@@ -642,7 +647,7 @@ pub fn tensor_properties() -> Value {
             let spec = json!({
                 "rank": s.rank().number(),
                 "kind": s.kind().to_string(),
-                "intrinsic": s.intrinsic().to_string(),
+                "intrinsic": intrinsic_symmetry_name(s.intrinsic_symmetry()),
             });
             (p.to_string(), json!({ "spec": spec }))
         })
@@ -908,8 +913,8 @@ pub fn cell(lattice: BravaisLattice, fields: &Value) -> Result<LatticeCell, Answ
                 (Some("P"), None) if lattice != L::OP && s == OrthorhombicSetting::default() => {
                     CentredOrthorhombicCell::Primitive
                 }
-                (None, None) => CentredOrthorhombicCell::Setting(s),
-                (Some(c), None) if c == own => CentredOrthorhombicCell::Setting(s),
+                (None, None) => CentredOrthorhombicCell::Conventional(s),
+                (Some(c), None) if c == own => CentredOrthorhombicCell::Conventional(s),
                 _ => return Err(no_cell()),
             };
             match lattice {

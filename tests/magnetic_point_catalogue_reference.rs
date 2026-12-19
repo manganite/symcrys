@@ -317,7 +317,7 @@ fn every_printed_orientation_is_one_further_setting_and_every_further_setting_is
     for &g in BlackWhitePointGroup::ALL {
         for &s in MagneticPointGroup::BlackWhite(g).settings() {
             if !s.is_default() && s.axes() != Some(AxialSystem::Rhombohedral) {
-                assert!(printed.contains(&s), "{g:?} setting {}", s.index());
+                assert!(printed.contains(&s), "{g:?} setting {}", s.number());
             }
         }
     }
@@ -369,10 +369,10 @@ fn the_settings_are_those_of_the_conventions() {
         assert_eq!(grey.settings().len(), class.settings().len());
         assert_eq!(white.settings().len(), class.settings().len());
         for (s, c) in grey.settings().iter().zip(class.settings()) {
-            assert_eq!(s.family_group().setting(), *c);
+            assert_eq!(s.family_group_map().setting(), *c);
         }
         for (s, c) in white.settings().iter().zip(class.settings()) {
-            assert_eq!(s.family_group().setting(), *c);
+            assert_eq!(s.family_group_map().setting(), *c);
         }
     }
 }
@@ -392,7 +392,7 @@ fn the_six_settings_of_2pmpm_are_those_print_uses() {
     assert_eq!(group.settings().len(), settings.len());
     for (setting, operators) in group.settings().iter().zip(settings) {
         if let Err(e) = has_operators(*setting, operators) {
-            panic!("setting {}: {e}", setting.index());
+            panic!("setting {}: {e}", setting.number());
         }
     }
 }
@@ -448,11 +448,16 @@ fn every_group_of_the_table_has_its_printed_symbols() {
         if let MagneticPointGroup::BlackWhite(_) = g {
             assert_eq!(default.symbol(), row[short]);
         }
-        assert_eq!(g.schoenflies(), row[schoenflies], "{}", row[short]);
-        assert_eq!(transcribed(g.shubnikov()), row[shubnikov], "{}", row[short]);
+        assert_eq!(g.schoenflies_symbol(), row[schoenflies], "{}", row[short]);
+        assert_eq!(
+            transcribed(g.shubnikov_symbol()),
+            row[shubnikov],
+            "{}",
+            row[short]
+        );
         // A white group has the Shubnikov symbol of its class.
         if let MagneticPointGroup::White(c) = g {
-            assert_eq!(c.shubnikov(), g.shubnikov());
+            assert_eq!(c.shubnikov_symbol(), g.shubnikov_symbol());
         }
     }
 }
@@ -470,11 +475,14 @@ fn a_grey_group_has_the_shubnikov_symbol_of_its_class_with_an_underlined_1() {
             .expect("a symbol and the international one in brackets");
         let g = group(key.trim_end_matches(']'));
         assert!(matches!(g, MagneticPointGroup::Grey(_)), "{key}");
-        assert_eq!(transcribed(g.shubnikov()), symbol, "{key}");
+        assert_eq!(transcribed(g.shubnikov_symbol()), symbol, "{key}");
     }
     for &c in CrystalClass::ALL {
         let grey = MagneticPointGroup::Grey(c);
-        assert_eq!(grey.shubnikov(), format!("{}\u{b7}1\u{332}", c.shubnikov()));
+        assert_eq!(
+            grey.shubnikov_symbol(),
+            format!("{}\u{b7}1\u{332}", c.shubnikov_symbol())
+        );
         assert_eq!(grey.default_setting().symbol(), format!("{c}1'"));
     }
 }
@@ -619,10 +627,10 @@ fn the_notations_of_422_are_those_of_the_table_of_symbols() {
     for row in &table.rows {
         let g = group(&row[hm]);
         assert_eq!(g.to_string(), row[hm]);
-        assert_eq!(g.schoenflies(), row[schoenflies], "{}", row[hm]);
+        assert_eq!(g.schoenflies_symbol(), row[schoenflies], "{}", row[hm]);
         // The grey group is printed without the centred dot of Shubnikov and Belov, which the
         // crate writes.
-        let written = transcribed(g.shubnikov());
+        let written = transcribed(g.shubnikov_symbol());
         if let MagneticPointGroup::Grey(_) = g {
             assert_eq!(written.replace('.', ""), row[underline]);
             assert_ne!(written, row[underline]);

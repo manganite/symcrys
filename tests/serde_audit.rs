@@ -20,9 +20,9 @@ use symcrys::plane_groups::PlaneGroup;
 use symcrys::plane_point_groups::{PlaneCrystalFormType, PlaneCrystalSystem, PlanePointGroup};
 use symcrys::{
     AffineGroup, AffineOp, CartesianGroup, CartesianOp, CatalogueKey, CoordinateChange, Hkil, Hkl,
-    IndexForm, IntrinsicSymmetry, Magnetic, MagneticTensorProperty, MagneticTensorSpec, Matrix,
-    OrthogonalMatrix, PointOp, Rational, SymbolicIndices, Tensor, TensorKind, TensorProperty,
-    TensorRank, TensorSpec, Tolerance, Uvtw, Uvw, Vector, WyckoffDistanceOptions,
+    IntrinsicSymmetry, Magnetic, MagneticTensorProperty, MagneticTensorSpec, Matrix,
+    OrthogonalMatrix, PointOp, Rational, SymbolicIndex, SymbolicIndices, Tensor, TensorKind,
+    TensorProperty, TensorRank, TensorSpec, Tolerance, Uvtw, Uvw, Vector, WyckoffDistanceOptions,
 };
 
 /// The value written and read back, equal to itself; its JSON.
@@ -67,13 +67,13 @@ fn every_key_is_written_in_its_text_form_and_read_back() {
 }
 
 #[test]
-fn every_setting_is_its_key_and_its_index_and_is_read_back() {
+fn every_setting_is_its_key_and_its_number_and_is_read_back() {
     for &class in CrystalClass::ALL {
         for setting in class.settings() {
             let json = round_trip(setting);
             assert_eq!(
                 json,
-                json!({"key": class.to_string(), "setting": setting.index()})
+                json!({"key": class.to_string(), "setting": setting.number()})
             );
         }
     }
@@ -340,11 +340,11 @@ fn indices_are_written_in_their_text_form_and_read_back_or_refused() {
     refused::<Hkil>("four Miller–Bravais indices of a face", json!("(100)"));
 }
 
-/// The forms `text` read in the dimension `N`, written in their text form and read back.
-fn forms<const N: usize>(texts: &[(&str, &str)]) {
+/// The symbolic indices `text` read in the dimension `N`, written in their text form and read back.
+fn indices<const N: usize>(texts: &[(&str, &str)]) {
     for &(text, written) in texts {
-        let form: IndexForm<N> = text.parse().expect("a form");
-        assert_eq!(round_trip(&form), json!(written), "{text}");
+        let index: SymbolicIndex<N> = text.parse().expect("a symbolic index");
+        assert_eq!(round_trip(&index), json!(written), "{text}");
     }
 }
 
@@ -357,15 +357,15 @@ fn symbolic<const N: usize>(texts: &[(&str, &str)]) {
 }
 
 #[test]
-fn symbolic_indices_and_their_forms_are_read_back_in_every_dimension() {
-    forms::<3>(&[
+fn symbolic_indices_and_each_of_their_indices_are_read_back_in_every_dimension() {
+    indices::<3>(&[
         ("2k-h", "2k-h"),
         ("i", "-h-k"),
         ("-l+1", "1-l"),
         ("h-h", "0"),
     ]);
-    forms::<2>(&[("i", "-h-k"), ("k-2h", "k-2h"), ("0", "0")]);
-    forms::<1>(&[("-2h+1", "1-2h"), ("h", "h")]);
+    indices::<2>(&[("i", "-h-k"), ("k-2h", "k-2h"), ("0", "0")]);
+    indices::<1>(&[("-2h+1", "1-2h"), ("h", "h")]);
     symbolic::<3>(&[
         ("h,k,i,l", "h,k,i,l"),
         ("h, h, -2h, l", "h,h,-2h,l"),
@@ -374,8 +374,8 @@ fn symbolic_indices_and_their_forms_are_read_back_in_every_dimension() {
     symbolic::<2>(&[("h,k,i", "h,k,i"), ("1,1,-2", "1,1,-2"), ("h,0", "h,0")]);
     symbolic::<1>(&[("h", "h"), ("-2h", "-2h")]);
     // A letter beyond the dimension is refused, as `FromStr` refuses it.
-    refused::<IndexForm<2>>("a Miller index in the letters hk", json!("l"));
-    refused::<IndexForm<1>>("a Miller index in the letter h", json!("k"));
+    refused::<SymbolicIndex<2>>("a Miller index in the letters hk", json!("l"));
+    refused::<SymbolicIndex<1>>("a Miller index in the letter h", json!("k"));
     refused::<SymbolicIndices<2>>("for each of the letters hk", json!("h,k,l"));
     refused::<SymbolicIndices<1>>("for each of the letters h", json!("h,k"));
 }
@@ -482,11 +482,11 @@ fn tensors_are_read_back_or_refused() {
         json!({
             "rank": 1,
             "kind": TensorKind::Polar.to_string(),
-            "intrinsic": IntrinsicSymmetry::SymmetricFirstPair.to_string(),
+            "intrinsic_symmetry": IntrinsicSymmetry::SymmetricFirstPair.to_string(),
         }),
     );
     let spec = TensorSpec::new(
-        TensorRank::new(2).expect("rank"),
+        TensorRank::try_from(2).expect("rank"),
         TensorKind::Polar,
         IntrinsicSymmetry::SymmetricFirstPair,
     )
@@ -540,7 +540,7 @@ fn the_results_of_the_catalogue_are_written() {
     }
     for &group in MagneticPointGroup::ALL {
         for setting in group.settings() {
-            let family = serde_json::to_value(setting.family_group()).expect("written");
+            let family = serde_json::to_value(setting.family_group_map()).expect("written");
             assert_eq!(
                 family["correspondence"].as_array().map(Vec::len),
                 Some(group.order())
@@ -744,7 +744,7 @@ fn the_results_of_the_groups_of_one_dimension_are_written() {
 #[test]
 fn a_tensor_is_read_by_its_form_and_every_tensor_the_crate_holds_is_read_back() {
     let spec = TensorSpec::new(
-        TensorRank::new(2).expect("rank"),
+        TensorRank::try_from(2).expect("rank"),
         TensorKind::Polar,
         IntrinsicSymmetry::SymmetricFirstPair,
     )

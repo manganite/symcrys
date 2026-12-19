@@ -239,7 +239,7 @@ mm2|1|5|1
 
 /** The numbers of independent components of the fourth-rank tensors of the crystal classes (ITC
  * Vol. D § 1.1.4.10.6, pp. 27–29), one per line, `classes|p|c`: p of a tensor with both index
- * pairs symmetric (p_αβ, π_αβ, Q_αβ), c of one whose pairs are also interchangeable (c_αβ, s_αβ).
+ * pairs symmetric (p_αβ, π_αβ, Q_αβ), c of one whose pairs are also exchangeable (c_αβ, s_αβ).
  * The classes as printed, `2mm` the class mm2, `4/mm` 4/mmm, `-62m` -6m2, `6/mm` 6/mmm; the
  * section 1.1.4.10.6.7 (i) prints "3m" in the cubic system, a misprint for m-3, written so here. */
 export const RANK_4_COUNTS = `

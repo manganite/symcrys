@@ -5,7 +5,7 @@
 //! their numbers.
 
 use symcrys::lattices::{CellAngles, CellParameters, LatticeBasis, PlaneCellParameters};
-use symcrys::{Magnetic, Metric, NonMagnetic, PointOp, TimeReversal, Tolerance};
+use symcrys::{Magnetic, MetricTensors, NonMagnetic, PointOp, TimeReversal, Tolerance};
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
 
@@ -718,7 +718,7 @@ fn bravais_indices<const N: usize, T: TimeReversal>(
 ) -> symcrys::Result<Vec<usize>> {
     match tolerance {
         None => lattice.operations_in_bravais_group(operations),
-        Some(t) => Tolerance::<Metric>::try_from(t)
+        Some(t) => Tolerance::<MetricTensors>::try_from(t)
             .and_then(|t| lattice.operations_in_bravais_group_with(operations, t)),
     }
 }

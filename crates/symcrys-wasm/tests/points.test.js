@@ -336,8 +336,8 @@ test('a point is refused where its kind, dimension or numbers are wrong', () => 
 test('an integer of a result beyond ±(2⁵³ − 1) is refused as an overflow', () => {
   // Under a point group the images of an exact point are its images as they are: x - y of 3
   // reaches 2(2⁵³ − 1); under a group with translations they are reduced modulo the lattice.
-  const n = Rational.integer(2 ** 53 - 1);
-  const m = Rational.integer(-(2 ** 53 - 1));
+  const n = Rational.from(2 ** 53 - 1);
+  const m = Rational.from(-(2 ** 53 - 1));
   throwsKind(() => PlanePointGroup.of('3').defaultSetting().orbit([n, m]), 'Overflow', { operation: 'Setting.orbit' });
   // The point is the origin modulo the lattice, the position a of p3 (ITA 2016, p. 188).
   assert.deepEqual(PlaneGroup.of('p3').defaultSetting().orbit([n, m]).map((e) => written(e.image)), ['0,0']);

@@ -18,7 +18,7 @@ fn first_point<const N: usize>(c: &Coordinates<N>) -> Vector<Rational, N> {
     let parameters = PARAMETERS.map(|(n, d)| Rational::new(n, d).unwrap());
     Vector::new(std::array::from_fn(|i| {
         (0..N).fold(c.constant[i], |sum, j| {
-            let term = Rational::integer(c.linear.rows()[i][j])
+            let term = Rational::try_from(c.linear.rows()[i][j])
                 .unwrap()
                 .checked_mul(parameters[j])
                 .unwrap();
@@ -34,7 +34,7 @@ fn check_positions<K: Family<N>, const N: usize>() {
         for &s in K::settings_of(group) {
             let order = s.operations().len();
             let positions = s.wyckoff_positions();
-            let what = |p: &WyckoffPosition<N>| format!("{group:?} {} {}", s.index(), p.letter());
+            let what = |p: &WyckoffPosition<N>| format!("{group:?} {} {}", s.number(), p.letter());
             assert_eq!(positions[0].multiplicity(), order, "{group:?}");
             assert_eq!(positions[0].site_symmetry_symbol(), "1");
             for p in positions {
@@ -57,11 +57,11 @@ fn check_positions<K: Family<N>, const N: usize>() {
                 .filter(|&l| l != 'o')
                 .collect();
             let expected: Vec<char> = ('a'..).take(lettered.len()).collect();
-            assert_eq!(lettered, expected, "{group:?} {}", s.index());
+            assert_eq!(lettered, expected, "{group:?} {}", s.number());
             // The origin: its site symmetry is the group; the position `o`, last, where it is the
             // only fixed point, otherwise the position of the fixed points, of multiplicity 1.
             let at_origin = s.wyckoff_position(origin).unwrap();
-            assert_eq!(at_origin.multiplicity(), 1, "{group:?} {}", s.index());
+            assert_eq!(at_origin.multiplicity(), 1, "{group:?} {}", s.number());
             assert_eq!(at_origin.site_symmetry_operations().len(), order);
             let fixed_space = at_origin.coordinates()[0]
                 .linear
@@ -73,7 +73,7 @@ fn check_positions<K: Family<N>, const N: usize>() {
                 last.letter() == 'o',
                 !fixed_space,
                 "{group:?} {}",
-                s.index()
+                s.number()
             );
             if !fixed_space {
                 assert_eq!(at_origin, last);
@@ -114,7 +114,7 @@ fn check_points_in_floating_point<K: Family<N>, const N: usize>() {
                 let moved: [f64; N] =
                     std::array::from_fn(|i| first[i].to_f64() + 1e-7 * (i + 1) as f64);
                 let v = Vector::new(moved);
-                let what = format!("{group:?} {} {}", s.index(), p.letter());
+                let what = format!("{group:?} {} {}", s.number(), p.letter());
                 assert_eq!(s.wyckoff_position_with(v, tolerance).unwrap(), p, "{what}");
                 let site = s.site_symmetry_with(v, tolerance).unwrap();
                 assert_eq!(site.operations, p.site_symmetry_operations(), "{what}");
@@ -241,16 +241,16 @@ fn check_conventions<K: Family<N> + std::panic::RefUnwindSafe, const N: usize>()
     for table in tables {
         let mut probe = standard.clone();
         let entries = table(&mut probe).clone();
-        for (e, (group, index, list)) in entries.iter().enumerate() {
+        for (e, (group, number, list)) in entries.iter().enumerate() {
             for (j, entry) in list.iter().enumerate() {
                 let mut without = standard.clone();
                 table(&mut without)[e].2.remove(j);
-                let s = K::settings_of(*group)[*index - 1];
+                let s = K::settings_of(*group)[*number - 1];
                 let expected = summary(s, &standard);
                 let result = std::panic::catch_unwind(|| summary(s, &without));
                 assert!(
                     result.as_ref().map_or(true, |r| *r != expected),
-                    "{group:?} {index}: {entry} is not needed"
+                    "{group:?} {number}: {entry} is not needed"
                 );
             }
         }

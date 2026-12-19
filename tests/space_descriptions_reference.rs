@@ -33,7 +33,7 @@ fn vector(text: &str) -> Vector<Rational, 3> {
 }
 
 fn integer(x: i64) -> Rational {
-    Rational::integer(x).expect("a small integer")
+    Rational::try_from(x).expect("a small integer")
 }
 
 fn coordinates(text: &str) -> Coordinates<3> {

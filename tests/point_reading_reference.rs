@@ -170,7 +170,11 @@ fn the_shubnikov_symbols_that_read_otherwise_in_hermann_mauguin_are_refused() {
         CrystalClass::Bar43M,
         CrystalClass::MBar3M,
     ] {
-        assert!(refused(class.shubnikov()), "{}", class.shubnikov());
+        assert!(
+            refused(class.shubnikov_symbol()),
+            "{}",
+            class.shubnikov_symbol()
+        );
     }
     // A character only Shubnikov writes.
     for text in ["2\u{332}:m\u{332}", "m\u{b7}2:m", "4:2"] {
@@ -203,7 +207,7 @@ fn a_schoenflies_symbol_names_a_group_and_no_setting() {
     ));
     assert_eq!(
         "D3".parse::<CrystalClass>()
-            .map(|c| c.default_setting().index()),
+            .map(|c| c.default_setting().number()),
         Ok(1)
     );
 }

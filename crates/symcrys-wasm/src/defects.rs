@@ -41,16 +41,16 @@ pub fn group_defect_format(
     #[wasm_bindgen(unchecked_param_type = "unknown")] value: &JsValue,
 ) -> Result<String, JsValue> {
     const OPERATION: &str = "GroupDefect.format";
-    let variants = ["MissingIdentity", "Duplicate", "ProductMissing"];
+    let variants = ["IdentityMissing", "Duplicate", "ProductMissing"];
     let (kind, a, b) = defect(value, "GroupDefect", OPERATION, |o| {
         Ok(match o.kind(&variants)? {
-            "MissingIdentity" => (0, 0.0, 0.0),
+            "IdentityMissing" => (0, 0.0, 0.0),
             "Duplicate" => (1, index(o, "first")?, index(o, "second")?),
             _ => (2, index(o, "left")?, index(o, "right")?),
         })
     })?;
     let defect = match kind {
-        0 => GroupDefect::MissingIdentity,
+        0 => GroupDefect::IdentityMissing,
         1 => GroupDefect::Duplicate {
             first: index_of(a, "first", OPERATION)?,
             second: index_of(b, "second", OPERATION)?,

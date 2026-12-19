@@ -72,7 +72,7 @@ enum Shape {
 /// The first index of each contracted pair, and the shape.
 fn layout(spec: TensorSpec) -> Result<(&'static [usize], Shape)> {
     use IntrinsicSymmetry as I;
-    match (spec.rank(), spec.intrinsic()) {
+    match (spec.rank(), spec.intrinsic_symmetry()) {
         (TensorRank::Two, I::SymmetricFirstPair | I::SymmetricLastPair | I::TotallySymmetric) => {
             Ok((&[0], Shape::Vector))
         }
@@ -209,7 +209,7 @@ impl Tensor<3> {
     /// The tensor read from a Voigt array within a tolerance ([`to_voigt`](Self::to_voigt) in
     /// reverse): each component is the Voigt component of its index pairs over the factors of the
     /// pairs. The tensor is checked for the intrinsic symmetry of the specification within the
-    /// tolerance, so that a Voigt array that is no tensor of it (for rank 4 with interchangeable
+    /// tolerance, so that a Voigt array that is no tensor of it (for rank 4 with exchangeable
     /// pairs a 6 × 6 matrix that is not symmetric, for a totally symmetric tensor one whose
     /// components do not agree) is refused.
     ///

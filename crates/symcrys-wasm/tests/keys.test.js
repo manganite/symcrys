@@ -5,7 +5,17 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CrystalClass, LinePointGroup, PlanePointGroup, SymcrysError } from 'symcrys';
+import {
+  BlackWhitePointGroup,
+  CrystalClass,
+  FriezeGroup,
+  LineGroup,
+  LinePointGroup,
+  MagneticPointGroup,
+  PlaneGroup,
+  PlanePointGroup,
+  SymcrysError,
+} from 'symcrys';
 
 /** Asserts that `f` throws a `SymcrysError` of the kind, with the data given. */
 function throwsKind(f, kind, data) {
@@ -44,7 +54,7 @@ test('the crystal classes are the 32 of ITA in its order, with its symbols and o
     const key = CrystalClass.of(symbol);
     assert.equal(key, CrystalClass.ALL[i]);
     assert.equal(key.ordinal(), i);
-    assert.equal(key.schoenflies(), schoenflies);
+    assert.equal(key.schoenfliesSymbol(), schoenflies);
     assert.equal(key.order(), order);
     // The Schoenflies symbol names the class too.
     assert.equal(CrystalClass.of(schoenflies), key);
@@ -111,8 +121,8 @@ test('the crystal systems and lattice systems are those of ITA', () => {
 test('the Shubnikov symbols are those of ITC Vol. D', () => {
   // ITC Vol. D, 2nd ed. (2013), Table 1.5.2.3 (pp. 111–112), as the crate's tests read it: the
   // overbar of a rotoreflection a combining overline, the centred dot a middle dot.
-  assert.equal(CrystalClass.of('mmm').shubnikov(), 'm·2:m');
-  assert.equal(CrystalClass.of('m-3m').shubnikov(), '6̅/4');
+  assert.equal(CrystalClass.of('mmm').shubnikovSymbol(), 'm·2:m');
+  assert.equal(CrystalClass.of('m-3m').shubnikovSymbol(), '6̅/4');
 });
 
 test('the plane point groups are the 10 of ITA in its order', () => {
@@ -202,4 +212,27 @@ test('no key is made but the singletons', () => {
   throwsError(() => Reflect.construct(CrystalClass, ['1']), TypeError);
   throwsError(() => Reflect.construct(PlanePointGroup, ['1']), TypeError);
   throwsError(() => Reflect.construct(LinePointGroup, ['1']), TypeError);
+});
+
+test('every key writes its symbol, the text that toString() writes and of() reads back', () => {
+  // The keys as ITC writes them: the class -3 2/m 1 as -3m (ITA 2016 Table 3.2.3.2), p2mg (ITA
+  // 2016 Chapter 2.2), 4'/mmm' (ITC Vol. D Table 1.5.2.3).
+  assert.equal(CrystalClass.of('-3 2/m 1').symbol(), '-3m');
+  assert.equal(PlaneGroup.of('p 2 m g').symbol(), 'p2mg');
+  assert.equal(BlackWhitePointGroup.of("4'/m 2/m 2'/m'").symbol(), "4'/mmm'");
+  for (const type of [
+    CrystalClass,
+    MagneticPointGroup,
+    BlackWhitePointGroup,
+    PlanePointGroup,
+    LinePointGroup,
+    PlaneGroup,
+    FriezeGroup,
+    LineGroup,
+  ]) {
+    for (const key of type.ALL) {
+      assert.equal(key.symbol(), key.toString());
+      assert.equal(type.of(key.symbol()), key);
+    }
+  }
 });

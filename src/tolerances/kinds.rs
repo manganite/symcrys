@@ -69,7 +69,7 @@ kinds! {
          the metric measures";
     /// The metric tensor of a cell, per entry of `RᵀR − 1` for `R = B·W·B⁻¹`. Bound 1, a
     /// convention of the crate (`docs/conventions.md`, "Tolerances"):
-    Metric = 1.0, "metric tensors",
+    MetricTensors = 1.0, "metric tensors",
         "a diagonal entry is |R·eᵢ|² − 1 for a Cartesian unit vector eᵢ, above −1, so that a \
          tolerance of 1 or more would take every shortening along an axis for a kept metric";
     /// The components of a tensor under its intrinsic symmetry, a component against its partners,
@@ -168,7 +168,12 @@ mod tests {
             ),
             (Directions::NAME, Directions::BOUND, "within 1 of", 1.0),
             (Points::NAME, Points::BOUND, "at most 1/2 apart", 0.5),
-            (Metric::NAME, Metric::BOUND, "a tolerance of 1 or more", 1.0),
+            (
+                MetricTensors::NAME,
+                MetricTensors::BOUND,
+                "a tolerance of 1 or more",
+                1.0,
+            ),
             (
                 Components::NAME,
                 Components::BOUND,
@@ -216,7 +221,7 @@ mod tests {
         assert!(Tolerance::<Points>::new(0.5).is_err());
         assert!(Tolerance::<Points>::new(0.49).is_ok());
         assert_eq!(
-            format!("{:?}", Tolerance::<Metric>::default()),
+            format!("{:?}", Tolerance::<MetricTensors>::default()),
             "Tolerance<metric tensors>(1e-5)"
         );
     }

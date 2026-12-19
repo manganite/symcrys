@@ -197,7 +197,7 @@ impl<const N: usize> sealed::TranslationPart<N> for Vector<Rational, N> {
     fn translated(&self, t: &Vector<i64, N>) -> Result<Self> {
         let mut sum = [Rational::ZERO; N];
         for ((s, &w), &x) in sum.iter_mut().zip(self.components()).zip(t.components()) {
-            *s = w.checked_add(Rational::integer(x)?)?;
+            *s = w.checked_add(Rational::try_from(x)?)?;
         }
         Ok(Vector::new(sum))
     }
@@ -844,7 +844,7 @@ mod tests {
         // The swap of x and y does not keep the lattice of the doubled cell a′ = 2a: W′ is not
         // integral.
         let swap = point_op([[0, 1, 0], [1, 0, 0], [0, 0, 1]]);
-        let two_a = Rational::integer(2).unwrap();
+        let two_a = Rational::from(2);
         let doubled = CoordinateChange::from_linear(Matrix::new([
             [two_a, Rational::ZERO, Rational::ZERO],
             [Rational::ZERO, Rational::ONE, Rational::ZERO],

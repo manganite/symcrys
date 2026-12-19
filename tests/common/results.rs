@@ -56,7 +56,7 @@ pub fn point_positions(got: &Value, pinned: &Value) -> Option<&'static str> {
 }
 
 /// The pinned value of a constant as far as it is a result of the crate: the tensor properties
-/// without their descriptions in words, the kinds of crystal forms without their names. Every
+/// without their descriptions in words, the types of crystal forms without their names. Every
 /// other value is a result as it stands.
 pub fn result_part(name: &str, pinned: &Value) -> Value {
     let mut v = pinned.clone();
@@ -111,7 +111,7 @@ pub fn reordered(got: &Value, pinned: &Value) -> bool {
     got.as_array() == Some(&ordered) && ordered != *pinned
 }
 
-/// Whether the kinds of crystal forms `got` are the pinned ones `pinned` but for the eigensymmetry
+/// Whether the types of crystal forms `got` are the pinned ones `pinned` but for the eigensymmetry
 /// of the kinds that the pin gives in the orientation ITA prints, `printed`, which the crate gives
 /// as the key of the class it names, `key`; at least one kind differs so.
 pub fn differs_by_class_key(got: &Value, pinned: &Value, printed: &str, key: &str) -> bool {

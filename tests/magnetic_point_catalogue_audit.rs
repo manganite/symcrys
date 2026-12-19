@@ -7,13 +7,17 @@ use symcrys::magnetic_point_groups::{BlackWhitePointGroup, MagneticPointGroup};
 use symcrys::{CatalogueKey, NonMagnetic, PointOp};
 
 #[test]
-fn every_setting_is_a_group_with_the_operations_of_its_family_group() {
+fn every_setting_is_a_group_with_the_operations_of_its_family_group_map() {
     for &group in MagneticPointGroup::ALL {
         let class = group.crystal_class();
         for setting in group.settings() {
             let ops = setting.operations();
-            let class_ops = setting.family_group().setting().operations();
-            assert_eq!(setting.family_group().setting().key(), class, "{group:?}");
+            let class_ops = setting.family_group_map().setting().operations();
+            assert_eq!(
+                setting.family_group_map().setting().key(),
+                class,
+                "{group:?}"
+            );
             assert_eq!(ops.len(), group.order(), "{group:?}");
             assert_eq!(ops[0], PointOp::identity(), "{group:?}");
             for a in ops {
@@ -65,7 +69,7 @@ fn every_setting_maps_onto_its_family_group_and_its_unitary_subgroup() {
     for &group in MagneticPointGroup::ALL {
         for &setting in group.settings() {
             let ops = setting.operations();
-            let family = setting.family_group();
+            let family = setting.family_group_map();
             let f = family.setting().operations();
             assert_eq!(family.correspondence().len(), ops.len(), "{setting:?}");
             for (op, &k) in ops.iter().zip(family.correspondence()) {
@@ -136,14 +140,14 @@ fn the_keys_convert_into_magnetic_point_groups() {
 /// and grey (type II) where it has twice the operations of its class (ITA 2016 § 3.6.2.1, p. 852).
 /// ITC Vol. D Table 1.5.2.3 (pp. 111–112) prints 58 of type III beside the 32 classes.
 #[test]
-fn the_black_white_group_is_given_exactly_for_the_groups_of_type_iii() {
+fn the_black_white_point_group_is_given_exactly_for_the_groups_of_type_iii() {
     let mut black_white = Vec::new();
     let (mut white, mut grey) = (0, 0);
     for &group in MagneticPointGroup::ALL {
         let ops = group.default_setting().operations();
         let reverses = ops.iter().any(PointOp::has_time_reversal);
         let class_order = group.crystal_class().order();
-        match group.black_white_group() {
+        match group.black_white_point_group() {
             Some(key) => {
                 assert!(reverses && ops.len() == class_order, "{group:?}");
                 assert_eq!(MagneticPointGroup::from(key), group);

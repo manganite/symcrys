@@ -91,7 +91,7 @@ export const magneticSite: Equal<
   ReturnType<typeof magneticGroup.siteSymmetry>,
   SiteSymmetry<readonly number[], CartesianOp<boolean>>
 > = true;
-export const deviation: number = group.deviation() + group.operatorDeviation();
+export const deviation: number = group.maxDeviation() + group.operatorDeviation();
 export const descriptions: readonly CartesianOperationDescription[] = group.describeOperations();
 export const found:
   | CartesianIdentified<LinePointGroup>

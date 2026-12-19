@@ -34,7 +34,7 @@ fn unprimed(symbol: &str, grey: bool) -> String {
 fn the_positions_are_those_of_the_family_group_with_the_site_symmetry_of_the_magnetic_group() {
     for &group in MagneticPointGroup::ALL {
         for &setting in group.settings() {
-            let map = setting.family_group();
+            let map = setting.family_group_map();
             let family = map.setting().wyckoff_positions();
             let positions = setting.wyckoff_positions();
             assert_eq!(positions.len(), family.len(), "{setting}");
@@ -442,12 +442,12 @@ where
                     positions.len(),
                     family.len(),
                     "{key:?} {} {reversed:?} {grey}",
-                    setting.index()
+                    setting.number()
                 );
                 for (p, f) in positions.iter().zip(family) {
                     let what = format!(
                         "{key:?} {} {reversed:?} {grey} {}",
-                        setting.index(),
+                        setting.number(),
                         p.letter()
                     );
                     assert_eq!(p.letter(), f.letter(), "{what}");

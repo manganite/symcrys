@@ -1,10 +1,10 @@
 //! A caller's Cartesian operations as a group: checked, closed and made exact once, then
 //! identified with a point group of the catalogue, its setting and its orientation.
 
-use super::ideal::{close, idealise, same_within};
+use super::exact_group::{close, make_exact, same_within};
 use super::operation::{
-    CartesianOp, CartesianOperationDescription, check_orthogonal, check_rotation_order, describe,
-    is_proper, normal_of, order_of, rotation_axis, turns_plus,
+    CartesianOp, CartesianOperationDescription, check_crystallographic_order, check_orthogonal,
+    describe, is_proper, normal_of, order_of, rotation_axis, turns_plus,
 };
 use std::any::Any;
 use std::fmt;
@@ -122,7 +122,7 @@ pub struct CartesianGroup<const N: usize, T: TimeReversal = NonMagnetic> {
     operations: Box<[CartesianOp<N, T>]>,
     exact: Box<[CartesianOp<N, T>]>,
     counterparts: Box<[usize]>,
-    deviation: f64,
+    max_deviation: f64,
     operator_deviation: f64,
     tolerance: Tolerance<Operations>,
     memo: Memo,
@@ -134,7 +134,7 @@ impl<const N: usize, T: TimeReversal> Clone for CartesianGroup<N, T> {
             operations: self.operations.clone(),
             exact: self.exact.clone(),
             counterparts: self.counterparts.clone(),
-            deviation: self.deviation,
+            max_deviation: self.max_deviation,
             operator_deviation: self.operator_deviation,
             tolerance: self.tolerance,
             memo: Memo::new(),
@@ -153,7 +153,7 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
             exact: operations.clone(),
             operations,
             counterparts,
-            deviation: 0.0,
+            max_deviation: 0.0,
             operator_deviation: 0.0,
             tolerance: Tolerance::default(),
             memo: Memo::new(),
@@ -190,9 +190,9 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
     /// # Errors
     ///
     /// [`Error::NotOrthogonal`] for a matrix that is not orthogonal within the tolerance;
-    /// [`Error::RotationOrder`] for an operation of the list, or an element that the list
-    /// generates, whose rotation part has an order other than 1, 2, 3, 4, 5 and 6 (a rotation by
-    /// 360°/7, two mirrors at 180°/7: a Cartesian group is a crystallographic point group or an
+    /// [`Error::NotCrystallographicOrder`] for an operation of the list, or an element that the
+    /// list generates, whose rotation part has an order other than 1, 2, 3, 4, 5 and 6 (a rotation
+    /// by 360°/7, two mirrors at 180°/7: a Cartesian group is a crystallographic point group or an
     /// icosahedral group), at the latest in the group made exact; [`Error::OrderExceeded`] beyond
     /// 240 elements (matrices with errors too large for the tolerance, or a rotation by an angle so
     /// small that its trace does not tell its order before); [`Error::NoGroupWithin`] where the
@@ -214,7 +214,11 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
             let dimension = N as f64;
             for (index, op) in operations.iter().enumerate() {
                 check_orthogonal(op.matrix(), index, tolerance.value())?;
-                check_rotation_order(op.matrix(), Some(index), dimension * tolerance.value())?;
+                check_crystallographic_order(
+                    op.matrix(),
+                    Some(index),
+                    dimension * tolerance.value(),
+                )?;
             }
             let closed = close(operations, tolerance.value())?;
             // The list is the whole group, each operation once, where its closure is no larger and
@@ -226,7 +230,7 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
                         .all(|b| !same_within(a, b, tolerance.value()))
                 });
             let group = if complete { operations } else { &closed };
-            let ideal = idealise(operations, group, tolerance.value())?;
+            let made = make_exact(operations, group, tolerance.value())?;
             // The exact counterpart of each operation of the caller: the element at its index
             // where the list is the whole group, else the nearest one of its time reversal.
             let counterparts: Box<[usize]> = operations
@@ -236,11 +240,11 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
                     if complete {
                         i
                     } else {
-                        (0..ideal.operations.len())
-                            .filter(|&j| ideal.operations[j].time_reversal() == op.time_reversal())
+                        (0..made.operations.len())
+                            .filter(|&j| made.operations[j].time_reversal() == op.time_reversal())
                             .min_by(|&a, &b| {
                                 let d = |j: usize| {
-                                    ideal.operations[j].matrix().max_deviation(op.matrix())
+                                    made.operations[j].matrix().max_deviation(op.matrix())
                                 };
                                 d(a).total_cmp(&d(b))
                             })
@@ -250,16 +254,17 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
                 .collect();
             // The group made exact is checked strictly, an element named by the first operation of
             // the caller it is the counterpart of.
-            for (j, op) in ideal.operations.iter().enumerate() {
-                check_rotation_order(op.matrix(), None, dimension * EXACT_GROUP_MATCH).map_err(
-                    |error| match error {
-                        Error::RotationOrder { deviation, .. } => Error::RotationOrder {
-                            index: counterparts.iter().position(|&c| c == j),
-                            deviation,
-                        },
+            for (j, op) in made.operations.iter().enumerate() {
+                check_crystallographic_order(op.matrix(), None, dimension * EXACT_GROUP_MATCH)
+                    .map_err(|error| match error {
+                        Error::NotCrystallographicOrder { deviation, .. } => {
+                            Error::NotCrystallographicOrder {
+                                index: counterparts.iter().position(|&c| c == j),
+                                deviation,
+                            }
+                        }
                         other => other,
-                    },
-                )?;
+                    })?;
             }
             // How far each operation of the caller moves a unit vector from where its exact
             // counterpart moves it.
@@ -268,15 +273,15 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
                 .zip(&counterparts)
                 .map(|(op, &j)| {
                     op.matrix()
-                        .rounded_sub(ideal.operations[j].matrix())
+                        .rounded_sub(made.operations[j].matrix())
                         .operator_norm()
                 })
                 .fold(0.0, f64::max);
             Ok(Self {
                 operations: operations.into(),
-                exact: ideal.operations.into(),
+                exact: made.operations.into(),
                 counterparts,
-                deviation: ideal.deviation,
+                max_deviation: made.deviation,
                 operator_deviation,
                 tolerance,
                 memo: Memo::new(),
@@ -311,8 +316,8 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
     /// The largest difference of a matrix entry between the elements before and after they are made
     /// exact: the caller's list where it is the whole group, else the closure.
     #[must_use]
-    pub fn deviation(&self) -> f64 {
-        self.deviation
+    pub fn max_deviation(&self) -> f64 {
+        self.max_deviation
     }
 
     /// The largest operator distance ‖A − E‖₂ of an operation of the caller from its exact
@@ -547,7 +552,7 @@ fn frame<const N: usize>(a: Vector<f64, N>, b: Option<Vector<f64, N>>) -> Option
             let along = r.rounded_dot(&w);
             w.rounded_sub(&r.rounded_scale(along))
         });
-        rows.push(w.normalize().ok()?);
+        rows.push(w.normalised().ok()?);
     }
     rows.truncate(N - 1);
     rows.push(normal_of(&rows));

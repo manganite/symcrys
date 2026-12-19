@@ -49,7 +49,7 @@ fn dimension(
             let (x, c2, c3, c4) = (power(1), power(2), power(3), power(4));
             let pair = f64::midpoint(x * x, c2);
             let pair_squared = f64::midpoint(c2 * c2, c4);
-            let chi = match spec.spec().intrinsic() {
+            let chi = match spec.spec().intrinsic_symmetry() {
                 IntrinsicSymmetry::General => x.powi(i32::try_from(n).unwrap()),
                 IntrinsicSymmetry::SymmetricFirstPair | IntrinsicSymmetry::SymmetricLastPair => {
                     pair * x.powi(i32::try_from(n - 2).unwrap())
@@ -120,7 +120,10 @@ fn check(s: crate::catalogue::Setting<MagneticPointGroup>, spec: MagneticTensorS
     let pivots: Vec<usize> = form.parameters().iter().map(|p| flat(p)).collect();
     let odd = spec.time_parity() == TimeParity::Odd;
     let signs = super::form::signed(s.cartesian_operations(), spec.spec(), odd);
-    let perms = spec.spec().intrinsic().permutations(spec.spec().rank());
+    let perms = spec
+        .spec()
+        .intrinsic_symmetry()
+        .permutations(spec.spec().rank());
     for (k, t) in form.basis().iter().enumerate() {
         // Reduced row echelon form: 1 at its pivot, 0 at the others and before it.
         assert!(pivots.windows(2).all(|w| w[0] < w[1]), "{what}");
@@ -187,14 +190,14 @@ fn a_specification_is_checked_and_numbered_once() {
     ] {
         assert!(TensorSpec::new(rank, TensorKind::Polar, intrinsic).is_err());
     }
-    assert!(TensorRank::new(5).is_err());
+    assert!(TensorRank::try_from(5).is_err());
 }
 
 #[test]
 fn the_number_of_a_rank_is_its_number_of_indices_and_gives_it_back() {
     for (n, rank) in TensorRank::ALL.into_iter().enumerate() {
         assert_eq!(rank.number(), n);
-        assert_eq!(TensorRank::new(n), Ok(rank));
+        assert_eq!(TensorRank::try_from(n), Ok(rank));
     }
 }
 
@@ -307,7 +310,7 @@ fn a_callers_rounded_operations_give_the_forms_and_properties_of_the_setting() {
         for &s in group.settings() {
             let g =
                 CartesianGroup::new_with(&rounded(s.cartesian_operations()), tolerance).unwrap();
-            assert!(g.deviation() > 0.0 || s.cartesian_operations() == g.exact_operations());
+            assert!(g.max_deviation() > 0.0 || s.cartesian_operations() == g.exact_operations());
             for p in MagneticTensorProperty::ALL {
                 assert_eq!(
                     g.allows_property(p),
@@ -318,7 +321,7 @@ fn a_callers_rounded_operations_give_the_forms_and_properties_of_the_setting() {
                 assert!(same_form(form, s.tensor_form(p.spec())), "{s:?} {p:?}");
             }
             assert_eq!(g.allowed_properties(), group.allowed_properties());
-            if s.index() > 1 {
+            if s.number() > 1 {
                 continue;
             }
             for spec in specs().into_iter().filter(|s| s.rank().number() <= 3) {
@@ -594,7 +597,7 @@ fn the_properties_are_ordered_by_their_tensors() {
     let key = |s: MagneticTensorSpec| {
         let intrinsic = IntrinsicSymmetry::ALL
             .iter()
-            .position(|&i| i == s.spec().intrinsic());
+            .position(|&i| i == s.spec().intrinsic_symmetry());
         (
             s.time_parity() == TimeParity::Odd,
             s.spec().rank().number(),
@@ -752,7 +755,7 @@ impl FormMargins {
         // Each row of the basis is kept by the projection: P·b = Σ_c b_c·P·e_c, where P·e_c is
         // the column of the seed of c with the sign of c in its orbit, and 0 off every orbit.
         let rank = spec.rank().number();
-        let perms = spec.intrinsic().permutations(spec.rank());
+        let perms = spec.intrinsic_symmetry().permutations(spec.rank());
         let dim = (0..rank).fold(1, |k, _| k * N);
         let mut image: Vec<Option<(usize, f64)>> = vec![None; dim];
         for (i, (seed, _)) in columns.iter().enumerate() {
@@ -905,7 +908,7 @@ fn projection_over_every_output<const N: usize>(
     let d: Vec<Vec<usize>> = (0..dim)
         .map(|flat| super::form::index_digits::<N>(flat, rank))
         .collect();
-    let perms = spec.intrinsic().permutations(spec.rank());
+    let perms = spec.intrinsic_symmetry().permutations(spec.rank());
     #[allow(clippy::cast_precision_loss)]
     let order = ops.len() as f64;
     let mut columns = Vec::new();

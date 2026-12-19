@@ -86,7 +86,7 @@ test('the changes of cell are those of ITA 2016 Table 1.5.1.1', () => {
     [7, '-1/2 1/2 1/2; 1/2 -1/2 1/2; 1/2 1/2 -1/2', '0 1 1; 1 0 1; 1 1 0', [
       [{ kind: 'CI', centredCubicCell: 'Conventional' }, { kind: 'CI', centredCubicCell: 'Primitive' }],
       [{ kind: 'TI', bodyCentredTetragonalCell: 'Conventional' }, { kind: 'TI', bodyCentredTetragonalCell: 'Primitive' }],
-      [{ kind: 'OI', centredOrthorhombicCell: { kind: 'Setting', orthorhombicSetting: 'Abc' } },
+      [{ kind: 'OI', centredOrthorhombicCell: { kind: 'Conventional', orthorhombicSetting: 'Abc' } },
         { kind: 'OI', centredOrthorhombicCell: { kind: 'Primitive' } }],
     ]],
     [8, '0 1/2 1/2; 1/2 0 1/2; 1/2 1/2 0', '-1 1 1; 1 -1 1; 1 1 -1', [
@@ -221,7 +221,7 @@ test('the defaults are the standard cells and settings of the crate', () => {
   assert.equal(HexagonalCell.default(), 'Conventional');
   assert.equal(CentredCubicCell.default(), 'Conventional');
   assert.deepEqual(MonoclinicCell.default(), { uniqueAxis: 'B', cellChoice: 'One' });
-  assert.deepEqual(CentredOrthorhombicCell.default(), { kind: 'Setting', orthorhombicSetting: 'Abc' });
+  assert.deepEqual(CentredOrthorhombicCell.default(), { kind: 'Conventional', orthorhombicSetting: 'Abc' });
   assert.deepEqual(RhombohedralCell.default(), R1_OBVERSE);
   assert.ok(Object.isFrozen(MonoclinicCell.default()) && Object.isFrozen(BravaisLattice.conventionalCell('MS').monoclinicCell));
   assert.ok(Object.isFrozen(BravaisLattice) && Object.isFrozen(BravaisLattice.ALL));

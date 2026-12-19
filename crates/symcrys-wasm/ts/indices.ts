@@ -1,5 +1,5 @@
 // The indices of the crate (`crates/MAPPING.md`, "Crystal forms and indices"): `Hkl`, `Uvw`,
-// `Hkil`, `Uvtw`, `IndexForm` and `SymbolicIndices`, immutable values that hold their data as
+// `Hkil`, `Uvtw`, `SymbolicIndex` and `SymbolicIndices`, immutable values that hold their data as
 // plain values (rule Q). Every value is made, read, written, compared and answered by the crate.
 
 import * as native from '../pkg/symcrys_wasm.js';
@@ -739,8 +739,8 @@ export class Uvtw {
 }
 
 /** The form of the coefficients the crate gave. */
-function formOf(parts: FormParts): IndexForm {
-  return given(IndexForm, parts);
+function formOf(parts: FormParts): SymbolicIndex {
+  return given(SymbolicIndex, parts);
 }
 
 /** The coefficients and the constant of the form that the crate wrote next. */
@@ -750,7 +750,7 @@ function readForm(r: Flat): FormParts {
 }
 
 /** The form of a result of the crate. */
-function formOfData(data: Float64Array): IndexForm {
+function formOfData(data: Float64Array): SymbolicIndex {
   return Flat.read(data, (r) => formOf(readForm(r)));
 }
 
@@ -784,19 +784,19 @@ function symbolicOf(data: Float64Array): SymbolicIndices {
  * is the number of coefficients, 1, 2 or 3. A form is its coefficients: `h-h` is `0`. Immutable;
  * written as ITA writes an index, `h`, `-2h`, `2k-h`, `-h-k`.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/struct.IndexForm.html | IndexForm} of the
+ * @see {@link https://docs.rs/symcrys/latest/symcrys/struct.SymbolicIndex.html | SymbolicIndex} of the
  * crate.
  * @example
  * ```ts
- * import { Hkl, IndexForm } from 'symcrys';
+ * import { Hkl, SymbolicIndex } from 'symcrys';
  *
- * const form = IndexForm.parse('2k-h', 3);
+ * const form = SymbolicIndex.parse('2k-h', 3);
  * form.coefficients(); // => [-1, 2, 0]
  * form.constant(); // => 0
  * form.value(new Hkl(1, 2, 3)); // => 3
  * ```
  */
-export class IndexForm {
+export class SymbolicIndex {
   readonly #coefficients: readonly number[];
   readonly #constant: number;
 
@@ -808,11 +808,11 @@ export class IndexForm {
    * kind `Overflow` for a coefficient or the constant beyond ±(2⁵³ − 1).
    * @example
    * ```ts
-   * import { IndexForm } from 'symcrys';
+   * import { SymbolicIndex } from 'symcrys';
    *
-   * new IndexForm([-1, -1, 0], 0).toString(); // => '-h-k'
-   * new IndexForm([0, 0], 1).toString(); // => '1'
-   * new IndexForm([-2], 1).toString(); // => '1-2h'
+   * new SymbolicIndex([-1, -1, 0], 0).toString(); // => '-h-k'
+   * new SymbolicIndex([0, 0], 1).toString(); // => '1'
+   * new SymbolicIndex([-2], 1).toString(); // => '1-2h'
    * ```
    */
   constructor(coefficients: readonly number[], constant: number);
@@ -820,7 +820,7 @@ export class IndexForm {
     const parts: FormParts =
       args[0] === GIVEN
         ? (args[1] as FormParts)
-        : Flat.read(call(() => native.index_form_new(formInput(args[0], args[1], 'IndexForm'))), readForm);
+        : Flat.read(call(() => native.symbolic_index_new(formInput(args[0], args[1], 'SymbolicIndex'))), readForm);
     this.#coefficients = numbers(parts.coefficients);
     this.#constant = parts.constant;
     Object.freeze(this);
@@ -836,15 +836,15 @@ export class IndexForm {
    * another form, a letter beyond the dimension included.
    * @example
    * ```ts
-   * import { IndexForm } from 'symcrys';
+   * import { SymbolicIndex } from 'symcrys';
    *
-   * IndexForm.parse('i', 3).toString(); // => '-h-k'
-   * IndexForm.parse('i', 2).coefficients(); // => [-1, -1]
-   * IndexForm.parse('-2h', 1).coefficients(); // => [-2]
+   * SymbolicIndex.parse('i', 3).toString(); // => '-h-k'
+   * SymbolicIndex.parse('i', 2).coefficients(); // => [-1, -1]
+   * SymbolicIndex.parse('-2h', 1).coefficients(); // => [-2]
    * ```
    */
-  static parse(text: string, dimension: number): IndexForm {
-    return formOfData(call(() => native.index_form_parse(text, dimension)));
+  static parse(text: string, dimension: number): SymbolicIndex {
+    return formOfData(call(() => native.symbolic_index_parse(text, dimension)));
   }
 
   /**
@@ -854,38 +854,38 @@ export class IndexForm {
    * 1, 2 or 3.
    * @example
    * ```ts
-   * import { IndexForm } from 'symcrys';
+   * import { SymbolicIndex } from 'symcrys';
    *
-   * IndexForm.default(3).toString(); // => '0'
-   * IndexForm.default(2).coefficients(); // => [0, 0]
+   * SymbolicIndex.default(3).toString(); // => '0'
+   * SymbolicIndex.default(2).coefficients(); // => [0, 0]
    * ```
    */
-  static default(dimension: number): IndexForm {
-    return formOfData(call(() => native.index_form_default(dimension)));
+  static default(dimension: number): SymbolicIndex {
+    return formOfData(call(() => native.symbolic_index_default(dimension)));
   }
 
   /**
-   * Reads the JSON form that {@link IndexForm.toJSON} writes, `{ coefficients, constant }`, the
+   * Reads the JSON form that {@link SymbolicIndex.toJSON} writes, `{ coefficients, constant }`, the
    * dimension the number of coefficients.
    *
    * @throws TypeError where `json` is no object, `coefficients` no array or a coefficient or the
    * constant no integer; the errors of the constructor.
    * @example
    * ```ts
-   * import { IndexForm } from 'symcrys';
+   * import { SymbolicIndex } from 'symcrys';
    *
-   * IndexForm.fromJSON({ coefficients: [2, 0, 0], constant: 0 }).toString(); // => '2h'
-   * IndexForm.fromJSON({ coefficients: [1], constant: -1 }).toString(); // => 'h-1'
+   * SymbolicIndex.fromJSON({ coefficients: [2, 0, 0], constant: 0 }).toString(); // => '2h'
+   * SymbolicIndex.fromJSON({ coefficients: [1], constant: -1 }).toString(); // => 'h-1'
    * ```
    */
-  static fromJSON(json: unknown): IndexForm {
+  static fromJSON(json: unknown): SymbolicIndex {
     const { coefficients, constant } = jsonObject(
       json,
-      'IndexForm',
+      'SymbolicIndex',
       '{ coefficients, constant }',
-      'IndexForm.fromJSON',
+      'SymbolicIndex.fromJSON',
     );
-    return formOfData(call(() => native.index_form_from_json(formInput(coefficients, constant, 'IndexForm.fromJSON'))));
+    return formOfData(call(() => native.symbolic_index_from_json(formInput(coefficients, constant, 'SymbolicIndex.fromJSON'))));
   }
 
   /**
@@ -893,9 +893,9 @@ export class IndexForm {
    *
    * @example
    * ```ts
-   * import { IndexForm } from 'symcrys';
+   * import { SymbolicIndex } from 'symcrys';
    *
-   * IndexForm.parse('-2h+1', 3).coefficients(); // => [-2, 0, 0]
+   * SymbolicIndex.parse('-2h+1', 3).coefficients(); // => [-2, 0, 0]
    * ```
    */
   coefficients(): readonly number[] {
@@ -907,9 +907,9 @@ export class IndexForm {
    *
    * @example
    * ```ts
-   * import { IndexForm } from 'symcrys';
+   * import { SymbolicIndex } from 'symcrys';
    *
-   * IndexForm.parse('-2h+1', 3).constant(); // => 1
+   * SymbolicIndex.parse('-2h+1', 3).constant(); // => 1
    * ```
    */
   constant(): number {
@@ -924,25 +924,25 @@ export class IndexForm {
    * dimension; a {@link SymcrysError} of the kind `Overflow` where the value does not fit.
    * @example
    * ```ts
-   * import { Hkl, IndexForm } from 'symcrys';
+   * import { Hkl, SymbolicIndex } from 'symcrys';
    *
-   * IndexForm.parse('-h-k', 3).value(new Hkl(1, 2, 3)); // => -3
-   * IndexForm.parse('i', 2).value(new Hkl(5, 2)); // => -7
+   * SymbolicIndex.parse('-h-k', 3).value(new Hkl(1, 2, 3)); // => -3
+   * SymbolicIndex.parse('i', 2).value(new Hkl(5, 2)); // => -7
    * ```
    */
   value(values: Hkl): number {
-    const v = instance(values, Hkl, 'values', 'IndexForm.value');
-    return call(() => native.index_form_value(this.#input('IndexForm.value'), indicesInput(v.indices, 'the values', 'IndexForm.value')));
+    const v = instance(values, Hkl, 'values', 'SymbolicIndex.value');
+    return call(() => native.symbolic_index_value(this.#input('SymbolicIndex.value'), indicesInput(v.indices, 'the values', 'SymbolicIndex.value')));
   }
 
   /**
-   * The JSON form, the coefficients and the constant, which {@link IndexForm.fromJSON} reads.
+   * The JSON form, the coefficients and the constant, which {@link SymbolicIndex.fromJSON} reads.
    *
    * @example
    * ```ts
-   * import { IndexForm } from 'symcrys';
+   * import { SymbolicIndex } from 'symcrys';
    *
-   * JSON.stringify(IndexForm.parse('2k-h', 3)); // => '{"coefficients":[-1,2,0],"constant":0}'
+   * JSON.stringify(SymbolicIndex.parse('2k-h', 3)); // => '{"coefficients":[-1,2,0],"constant":0}'
    * ```
    */
   toJSON(): { coefficients: readonly number[]; constant: number } {
@@ -951,35 +951,35 @@ export class IndexForm {
 
   /**
    * The text form, the terms with a positive coefficient first, as ITA writes them, which
-   * {@link IndexForm.parse} reads.
+   * {@link SymbolicIndex.parse} reads.
    *
    * @example
    * ```ts
-   * import { IndexForm } from 'symcrys';
+   * import { SymbolicIndex } from 'symcrys';
    *
-   * new IndexForm([-1, 2, 0], 0).toString(); // => '2k-h'
+   * new SymbolicIndex([-1, 2, 0], 0).toString(); // => '2k-h'
    * ```
    */
   toString(): string {
-    return call(() => native.index_form_to_string(this.#input('IndexForm.toString')));
+    return call(() => native.symbolic_index_to_string(this.#input('SymbolicIndex.toString')));
   }
 
   /**
    * Whether the two are the same form, the same coefficients and constant; forms of different
    * dimensions never are.
    *
-   * @throws TypeError where `other` is no `IndexForm`.
+   * @throws TypeError where `other` is no `SymbolicIndex`.
    * @example
    * ```ts
-   * import { IndexForm } from 'symcrys';
+   * import { SymbolicIndex } from 'symcrys';
    *
-   * IndexForm.parse('i', 3).equals(IndexForm.parse('-h-k', 3)); // => true
-   * IndexForm.parse('h', 2).equals(IndexForm.parse('h', 3)); // => false
+   * SymbolicIndex.parse('i', 3).equals(SymbolicIndex.parse('-h-k', 3)); // => true
+   * SymbolicIndex.parse('h', 2).equals(SymbolicIndex.parse('h', 3)); // => false
    * ```
    */
-  equals(other: IndexForm): boolean {
-    const o = instance(other, IndexForm, 'other', 'IndexForm.equals');
-    return call(() => native.index_form_equals(this.#input('IndexForm.equals'), o.#input('IndexForm.equals')));
+  equals(other: SymbolicIndex): boolean {
+    const o = instance(other, SymbolicIndex, 'other', 'SymbolicIndex.equals');
+    return call(() => native.symbolic_index_equals(this.#input('SymbolicIndex.equals'), o.#input('SymbolicIndex.equals')));
   }
 
   /** The input of the form, an argument of `operation`. */
@@ -1002,7 +1002,7 @@ export class IndexForm {
  *
  * const indices = SymbolicIndices.parse('h,k,i,l', 3);
  * indices.hasI(); // => true
- * indices.forms().map(String); // => ['h', 'k', 'l']
+ * indices.indices().map(String); // => ['h', 'k', 'l']
  * ```
  */
 export class SymbolicIndices {
@@ -1064,18 +1064,18 @@ export class SymbolicIndices {
   }
 
   /**
-   * The forms of h, k, l (of h, k for an edge); with hexagonal axes, i is
-   * {@link SymbolicIndices.iForm}.
+   * The indices h, k, l (h, k of an edge); with hexagonal axes, i is
+   * {@link SymbolicIndices.i}.
    *
    * @example
    * ```ts
    * import { SymbolicIndices } from 'symcrys';
    *
-   * SymbolicIndices.parse('h,0,l', 3).forms().map(String); // => ['h', '0', 'l']
+   * SymbolicIndices.parse('h,0,l', 3).indices().map(String); // => ['h', '0', 'l']
    * ```
    */
-  forms(): readonly IndexForm[] {
-    return Flat.read(call(() => native.symbolic_indices_forms(this.#text, this.#dimension)), (r) =>
+  indices(): readonly SymbolicIndex[] {
+    return Flat.read(call(() => native.symbolic_indices_indices(this.#text, this.#dimension)), (r) =>
       r.list((t) => formOf(readForm(t))),
     );
   }
@@ -1101,12 +1101,12 @@ export class SymbolicIndices {
    * ```ts
    * import { SymbolicIndices } from 'symcrys';
    *
-   * SymbolicIndices.parse('h,k,i,l', 3).iForm()?.toString(); // => '-h-k'
-   * SymbolicIndices.parse('h,k,l', 3).iForm(); // => undefined
+   * SymbolicIndices.parse('h,k,i,l', 3).i()?.toString(); // => '-h-k'
+   * SymbolicIndices.parse('h,k,l', 3).i(); // => undefined
    * ```
    */
-  iForm(): IndexForm | undefined {
-    return Flat.read(call(() => native.symbolic_indices_i_form(this.#text, this.#dimension)), (r) =>
+  i(): SymbolicIndex | undefined {
+    return Flat.read(call(() => native.symbolic_indices_i(this.#text, this.#dimension)), (r) =>
       r.option((t) => formOf(readForm(t))),
     );
   }

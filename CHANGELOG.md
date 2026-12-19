@@ -12,12 +12,14 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
   International Tables for Crystallography on one exact core, generic in the dimension.
   - The 32 crystal classes (`symcrys::crystal_classes`), the 122 magnetic point groups
     (`symcrys::magnetic_point_groups`; the 58 black-and-white ones also with a key of their own,
-    `BlackWhitePointGroup`, which `MagneticPointGroup::black_white_group` gives back), the 10
+    `BlackWhitePointGroup`, which `MagneticPointGroup::black_white_point_group` gives back), the 10
     plane point groups and 17 plane groups (`symcrys::plane_point_groups`,
     `symcrys::plane_groups`), the 7 frieze groups (`symcrys::frieze_groups`), and the 2 point
     groups and 2 space groups of one dimension (`symcrys::line_point_groups`,
     `symcrys::line_groups`), each with the settings, operations, generators and symbols as ITC
-    prints them, and for one dimension as Litvin's tables print them.
+    prints them, and for one dimension as Litvin's tables print them. Every key writes its symbol
+    (`symbol()`, the text of its `Display`), the crystal classes and the magnetic point groups also
+    their Schoenflies and Shubnikov symbols (`schoenflies_symbol`, `shubnikov_symbol`).
   - Wyckoff positions, site symmetry, orbits and crystal forms of directions, faces and points,
     for point groups and groups with translations alike; the magnetic Wyckoff positions with their
     moments; descriptions of operations and the positions of the Hermann–Mauguin symbol along
@@ -40,9 +42,9 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
   - Miller indices and four-index notation, cell transformations and changes of coordinates,
     exact in rationals wherever the input is.
   - Symbolic Miller indices of faces and edges (`SymbolicIndices<N>`), as ITA writes them, with
-    i = −(h + k) of hexagonal axes: linear forms (`IndexForm<N>`) in the letters of their
-    dimension, h, k, l in space, h, k in the plane and h on the line, each its coefficients and a
-    constant.
+    i = −(h + k) of hexagonal axes: each index (`SymbolicIndex<N>`) a linear form in the letters
+    of its dimension, h, k, l in space, h, k in the plane and h on the line, with its
+    coefficients and a constant.
   - The Cartesian frame of the point groups of every family: the operations and the generators
     of each setting as Cartesian matrices (`Setting::cartesian_operations`,
     `Setting::cartesian_generators`), its lattice basis and its Cartesian group.
@@ -51,9 +53,9 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
   - The forms of property tensors of rank 0 to 4, with a time parity for the magnetic point groups,
     their rotation and Voigt's notation.
   - Tolerances typed by the kind of what they compare (`Tolerance<Operations>`,
-    `Tolerance<Directions>`, `Tolerance<Points>`, `Tolerance<Metric>`, and `Tolerance<Components>`
-    for the components of a tensor under its intrinsic symmetry), each validated against the bound
-    of its kind.
+    `Tolerance<Directions>`, `Tolerance<Points>`, `Tolerance<MetricTensors>`, and
+    `Tolerance<Components>` for the components of a tensor under its intrinsic symmetry), each
+    validated against the bound of its kind.
   - The optional feature `serde`: `Serialize` and `Deserialize` for the value types, keys and
     numbers in their text forms, every value with an invariant read through its constructor.
 
@@ -75,7 +77,7 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
   gives the holohedries of every dimension, those of the crystal forms included, with the same
   results. The crystal families of the plane, `PlaneCrystalFamily`, the counterpart of
   `CrystalFamily`: the four crystal families of ITA 2016 Table 2.1.1.1, one per crystal system
-  (`PlaneCrystalSystem::family`).
+  (`PlaneCrystalSystem::crystal_family`).
 
 - The npm package `symcrys`, the crate in WebAssembly with an API in TypeScript, for browsers,
   bundlers and Node: it computes nothing of its own, and every result is the crate's.
@@ -101,20 +103,20 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     and angles; the parameters of a cell of space and of the plane; the Bravais lattices, lattice
     systems and the cells of the Bravais lattices with the changes between them, and their
     vocabulary, the axial systems included (`AxialSystem`), as unions of names.
-  - Indices: `Hkl`, `Uvw`, `Hkil`, `Uvtw`, symbolic Miller indices and their forms
-    (`IndexForm`, of the dimension of its coefficients, read in the dimension given), and the
+  - Indices: `Hkl`, `Uvw`, `Hkil`, `Uvtw`, symbolic Miller indices and each of their indices
+    (`SymbolicIndex`, of the dimension of its coefficients, read in the dimension given), and the
     coordinates of ITA (`Coordinates`).
   - Changes of coordinates: `CoordinateChange`, exact in `Rational`s, on points, directions,
     faces and metrics, read from floating point within a tolerance.
   - Tolerances: `EPSILON` and the bounds of the crate in `tolerances`.
   - The point groups of every family without magnetic order: the keys `CrystalClass`,
-    `PlanePointGroup` and `LinePointGroup`, singletons compared by `===` and made from their
-    symbols by `of`, with their symbols as unions (`CrystalClassSymbol`, …), their orders,
-    systems, Laue classes, polarity, centrosymmetry, enantiomorphism and the tensor properties a
-    crystal class allows; their settings (`settings()`, `defaultSetting()`, `setting(index)`,
-    `settingWith({ … })` with the criteria of the family) as `Setting`, with its symbols,
-    operations, generators, cell restrictions and lattice basis, written and read back as its
-    text.
+    `PlanePointGroup` and `LinePointGroup`, singletons compared by `===` and made from their symbols
+    by `of` and written by `symbol()`, with their symbols as unions (`CrystalClassSymbol`, …), their
+    orders, systems, Laue classes, polarity, centrosymmetry, enantiomorphism and the tensor
+    properties a crystal class allows; their settings (`settings()`, `defaultSetting()`,
+    `setting(number)`, `settingWith({ … })` with the criteria of the family) as `Setting`, with its
+    symbols, operations, generators, cell restrictions and lattice basis, written and read back as
+    its text.
   - Operations: `SymOp` of one, two and three dimensions, point and affine, with and without time
     reversal, written and read as ITA writes a general position, of the kind that the options
     `affine` and `magnetic` of `SymOp.parse` and `SymOp.identity` state (absent, a point operation
@@ -127,7 +129,7 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
   - The site symmetry and the orbit of a lattice direction or a face under a point group
     (`SiteSymmetry`, `OrbitEntry`), the point group of the site identified (`Identified`), and the
     crystal forms of a point group (`CrystalForm`), with the vocabulary of crystal systems and
-    crystal families of space and of the plane, kinds of crystal form, eigensymmetries and tensor
+    crystal families of space and of the plane, types of crystal form, eigensymmetries and tensor
     properties as unions of names, and the lattice systems of space and of the plane with their
     holohedries.
   - The groups with translations: the keys `PlaneGroup`, `FriezeGroup` and `LineGroup` with their
@@ -158,12 +160,12 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     collector; their JSON forms write the data they were made from.
   - The magnetic point groups: the keys `MagneticPointGroup`, with its variant as `kind`, the
     constructors `white`, `grey` and `blackWhite` and the black-and-white group of a group
-    (`blackWhiteGroup()`, `undefined` for a white or a grey group), and `BlackWhitePointGroup`,
+    (`blackWhitePointGroup()`, `undefined` for a white or a grey group), and `BlackWhitePointGroup`,
     with their symbols as unions and the union `MagneticGroupKey`; their Schoenflies and
     Shubnikov symbols, crystal classes, properties and settings, whose operations, site
     symmetries and Cartesian operations carry time reversal; the magnetic Wyckoff positions with
     the moments allowed at their coordinates (`MagneticWyckoffPosition`); the map onto the
-    family group (`FamilyGroupMap`, `Setting.familyGroup`) and the unitary subgroup
+    family group (`FamilyGroupMap`, `Setting.familyGroupMap`) and the unitary subgroup
     (`Setting.unitarySubgroup`); and the magnetic point group of Cartesian operations with time
     reversal and of a site symmetry, of a face of a magnetic crystal for instance. A method of a
     setting whose result depends on the family has an overload for a setting whose family the

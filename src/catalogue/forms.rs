@@ -1,4 +1,4 @@
-//! The kinds of crystal forms, vocabulary: the 47 of three dimensions with their usual English
+//! The types of crystal forms, vocabulary: the 47 of three dimensions with their usual English
 //! names, numbers of faces and eigensymmetries, which define the names (ITA 2016 Table 3.2.1.3,
 //! pp. 724–726); the ten edge forms of the plane with their names and numbers of edges (ITA 2016
 //! Table 3.2.3.1, pp. 742–744) and the eigensymmetry each name states; the pedion and the pinacoid
@@ -9,7 +9,7 @@ mod text;
 use std::convert::Infallible;
 
 use super::{CrystalClass, LinePointGroup, PlanePointGroup};
-use crate::analysis::forms::Kind;
+use crate::analysis::forms::FormTypeData;
 
 /// Which of the two cubic forms on the faces (hhl) of one position a form is, as ITA prints it
 /// with the name (Table 3.2.3.2, pp. 762–769): a trigon- or a tetragon-trioctahedron, a trigon- or
@@ -23,9 +23,9 @@ pub enum HhlCondition {
     HLarger,
 }
 
-/// The eigensymmetry of a kind of crystal form: the point group of the form as a figure of its
+/// The eigensymmetry of a type of crystal form: the point group of the form as a figure of its
 /// own (ITA 2016 § 3.2.1.2.4, p. 723). Pedion and pinacoid have a non-crystallographic one, that of
-/// a cone or of a cylinder (a Curie group); every other kind that of a crystal class, whatever the
+/// a cone or of a cylinder (a Curie group); every other type that of a crystal class, whatever the
 /// orientation ITA writes it in (`-62m` is the class `-6m2`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[must_use]
@@ -43,18 +43,18 @@ mod sealed {
 }
 
 /// The crystal form types of the dimension `N`, a marker type named as
-/// [`CrystalForm<N>`](crate::CrystalForm) is: its [`FormTypes::FormType`] is the type of the kind
-/// of a form of that dimension, [`CrystalFormType`], [`PlaneCrystalFormType`] or
+/// [`CrystalForm<N>`](crate::CrystalForm) is: its [`FormTypes::FormType`] holds the types of
+/// crystal forms of that dimension, [`CrystalFormType`], [`PlaneCrystalFormType`] or
 /// [`LineCrystalFormType`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub struct CrystalFormTypes<const N: usize>;
 
-/// The kinds of crystal forms of a dimension: [`CrystalFormType`] in three dimensions,
+/// The types of crystal forms of a dimension: [`CrystalFormType`] in three dimensions,
 /// [`PlaneCrystalFormType`] in the plane, [`LineCrystalFormType`] on the line.
 ///
 /// The trait is sealed: the dimensions are those of the crate.
 pub trait FormTypes: sealed::FormTypes {
-    /// The kind of a crystal form of the dimension.
+    /// The type of a crystal form of the dimension.
     type FormType: Copy
         + Eq
         + std::hash::Hash
@@ -81,7 +81,7 @@ impl FormTypes for CrystalFormTypes<1> {
     type FormType = LineCrystalFormType;
 }
 
-/// A kind of crystal form of a one-dimensional crystal, whose faces are points of the line: one
+/// A type of crystal form of a one-dimensional crystal, whose faces are points of the line: one
 /// face or two, as ITA defines the pedion (monohedron) and the pinacoid (parallelohedron) by the
 /// number of their faces and their parallelism (Table 3.2.1.3, pp. 724–726), named so by the crate
 /// as print names none in one dimension.
@@ -95,7 +95,7 @@ pub enum LineCrystalFormType {
 }
 
 impl LineCrystalFormType {
-    /// Every kind.
+    /// Every type.
     pub const ALL: &'static [Self] = &[Self::Pedion, Self::Pinacoid];
 
     /// The key, the name, as `Display` writes it.
@@ -106,7 +106,7 @@ impl LineCrystalFormType {
         }
     }
 
-    /// The names, in lower case, one per kind (`["pedion"]`).
+    /// The names, in lower case, one per type (`["pedion"]`).
     #[must_use]
     pub const fn names(self) -> &'static [&'static str] {
         match self {
@@ -125,7 +125,7 @@ impl LineCrystalFormType {
     }
 
     /// The eigensymmetry, the point group of the form as a figure of its own, which with the
-    /// number of faces defines the kind.
+    /// number of faces defines the type.
     pub const fn eigensymmetry(self) -> LinePointGroup {
         match self {
             Self::Pedion => LinePointGroup::_1,
@@ -134,11 +134,11 @@ impl LineCrystalFormType {
     }
 }
 
-/// A kind of edge form, the crystal form of a two-dimensional crystal, one of the ten of ITA 2016
+/// A type of edge form, the crystal form of a two-dimensional crystal, one of the ten of ITA 2016
 /// Table 3.2.3.1 (pp. 742–744), named after its usual name. [`ALL`](Self::ALL) holds them in the
 /// order in which they first occur among the plane point groups.
 ///
-/// A kind follows from its number of edges and its eigensymmetry, the plane point group of the
+/// A type follows from its number of edges and its eigensymmetry, the plane point group of the
 /// form as a figure of its own, which its name states ([`eigensymmetry`](Self::eigensymmetry)).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[must_use]
@@ -166,7 +166,7 @@ pub enum PlaneCrystalFormType {
 }
 
 impl PlaneCrystalFormType {
-    /// Every kind, in the order in which they first occur among the plane point groups.
+    /// Every type, in the order in which they first occur among the plane point groups.
     pub const ALL: &'static [Self] = &[
         Self::SingleEdge,
         Self::PairOfParallelEdges,
@@ -215,7 +215,7 @@ impl PlaneCrystalFormType {
         self.entry().0
     }
 
-    /// The usual English names (ITA 2016 Table 3.2.3.1, pp. 742–744), in lower case: one per kind
+    /// The usual English names (ITA 2016 Table 3.2.3.1, pp. 742–744), in lower case: one per type
     /// (`["pair of parallel edges"]`).
     #[must_use]
     pub const fn names(self) -> &'static [&'static str] {
@@ -229,16 +229,16 @@ impl PlaneCrystalFormType {
     }
 
     /// The eigensymmetry, the plane point group of the form as a figure of its own, which with the
-    /// number of edges defines the kind: the symmetry of the figure the name states (a square
+    /// number of edges defines the type: the symmetry of the figure the name states (a square
     /// `4mm`, a ditrigon `3m`).
     pub const fn eigensymmetry(self) -> PlanePointGroup {
         self.entry().3
     }
 }
 
-/// A kind of crystal form, one of the 47 (ITA 2016 Table 3.2.1.3, pp. 724–726), named after the
+/// A type of crystal form, one of the 47 (ITA 2016 Table 3.2.1.3, pp. 724–726), named after the
 /// first of its usual names. [`ALL`](Self::ALL) holds them in ITA's order, so that the 1-based
-/// position of a kind is its number in the table.
+/// position of a type is its number in the table.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[must_use]
 pub enum CrystalFormType {
@@ -338,7 +338,7 @@ pub enum CrystalFormType {
     Hexaoctahedron,
 }
 
-/// One kind as vocabulary: its key, names, number of faces and eigensymmetry.
+/// One type as vocabulary: its key, names, number of faces and eigensymmetry.
 struct Entry {
     key: &'static str,
     names: &'static [&'static str],
@@ -365,7 +365,7 @@ const fn class(c: CrystalClass) -> Eigensymmetry {
 }
 
 impl CrystalFormType {
-    /// Every kind, in ITA's order.
+    /// Every type, in ITA's order.
     pub const ALL: &'static [Self] = &[
         Self::Pedion,
         Self::Pinacoid,
@@ -680,7 +680,7 @@ impl CrystalFormType {
         self.entry().key
     }
 
-    /// The usual English names, in lower case, in ITA's order: the first is the one the kind is
+    /// The usual English names, in lower case, in ITA's order: the first is the one the type is
     /// named after (`["sphenoid", "dome", "dihedron"]`).
     #[must_use]
     pub const fn names(self) -> &'static [&'static str] {
@@ -693,7 +693,7 @@ impl CrystalFormType {
         self.entry().faces
     }
 
-    /// The eigensymmetry, which with the number of faces defines the kind, except for the pairs
+    /// The eigensymmetry, which with the number of faces defines the type, except for the pairs
     /// that differ only in the arrangement of their faces (the tetragonal dipyramid and the
     /// ditetragonal prism, both with 8 faces and the eigensymmetry `4/mmm`).
     pub const fn eigensymmetry(self) -> Eigensymmetry {
@@ -703,22 +703,22 @@ impl CrystalFormType {
     /// The condition on the faces (hhl) of the two cubic forms that share them, part of the name
     /// (ITA 2016 Table 3.2.3.2, pp. 762–769): |h| > |l| for the trigon-trioctahedron and the
     /// tetragon-tritetrahedron, |h| < |l| for the tetragon-trioctahedron and the
-    /// trigon-tritetrahedron; none for every other kind.
+    /// trigon-tritetrahedron; none for every other type.
     #[must_use]
     pub const fn hhl_condition(self) -> Option<HhlCondition> {
         self.distinction().1
     }
 
     /// The order of the rotation of the eigensymmetry about the normal of a mirror through the
-    /// first face, where it tells two kinds of equal number of faces and eigensymmetry apart (a
+    /// first face, where it tells two types of equal number of faces and eigensymmetry apart (a
     /// prism from a dipyramid: the mirror normal to the axis of a prism); none for every other
-    /// kind.
+    /// type.
     pub(crate) const fn mirror_axis(self) -> Option<u8> {
         self.distinction().0
     }
 
-    /// Vocabulary, part of the definition of the kinds (ITA 2016 Table 3.2.1.3, pp. 724–726): the
-    /// geometry that tells apart two kinds of equal number of faces and eigensymmetry.
+    /// Vocabulary, part of the definition of the types (ITA 2016 Table 3.2.1.3, pp. 724–726): the
+    /// geometry that tells apart two types of equal number of faces and eigensymmetry.
     const fn distinction(self) -> (Option<u8>, Option<HhlCondition>) {
         match self {
             Self::DitetragonalPrism | Self::Tetrahexahedron => (Some(4), None),
@@ -735,7 +735,7 @@ impl CrystalFormType {
     }
 }
 
-impl Kind<3> for CrystalFormType {
+impl FormTypeData<3> for CrystalFormType {
     type Group = CrystalClass;
 
     const ALL: &'static [Self] = Self::ALL;
@@ -767,7 +767,7 @@ impl Kind<3> for CrystalFormType {
     }
 }
 
-impl Kind<2> for PlaneCrystalFormType {
+impl FormTypeData<2> for PlaneCrystalFormType {
     type Group = PlanePointGroup;
     type Condition = Infallible;
 
@@ -782,7 +782,7 @@ impl Kind<2> for PlaneCrystalFormType {
     }
 }
 
-impl Kind<1> for LineCrystalFormType {
+impl FormTypeData<1> for LineCrystalFormType {
     type Group = LinePointGroup;
     type Condition = Infallible;
 

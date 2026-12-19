@@ -22,7 +22,7 @@ fn at_parameters(w: &Matrix<i64, 2>, t: &Vector<Rational, 2>) -> Vector<Rational
     Vector::new([0, 1].map(|i| {
         let mut v = t[i];
         for (j, p) in parameters.iter().enumerate() {
-            let c = Rational::integer(w.rows()[i][j]).unwrap();
+            let c = Rational::try_from(w.rows()[i][j]).unwrap();
             v = v.checked_add(c.checked_mul(*p).unwrap()).unwrap();
         }
         v

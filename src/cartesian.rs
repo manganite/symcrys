@@ -1,5 +1,5 @@
-//! Operations of N dimensions given as Cartesian matrices: closed and idealised once, then answered
-//! exactly when they form a crystallographic group and through an idealised Cartesian group
+//! Operations of N dimensions given as Cartesian matrices: closed and made exact once, then answered
+//! exactly when they form a crystallographic group and through a Cartesian group made exact
 //! otherwise. Their description, the group made exact, the site symmetry and orbits of directions
 //! the tensor forms and the identification with a setting of the catalogue hold in every
 //! dimension.
@@ -11,9 +11,9 @@
 //! finds; identifying the group for each such question would cost more than the question.
 
 mod directions;
+mod exact_group;
 mod frame;
 mod group;
-mod ideal;
 mod operation;
 mod orthogonal;
 mod sites;

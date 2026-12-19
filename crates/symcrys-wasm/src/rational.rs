@@ -60,19 +60,19 @@ pub fn rational_from_json(
     result(read(numerator, denominator, OPERATION)?, OPERATION)
 }
 
-/// `Rational.integer(n)`: the integer as a rational.
+/// `Rational.from(n)`: the integer as a rational.
 ///
 /// # Errors
 ///
-/// The refusals of the boundary and of [`Rational::integer`].
+/// The refusals of the boundary and of the crate's conversion `TryFrom<i64>` of `Rational`.
 #[wasm_bindgen]
-pub fn rational_integer(
+pub fn rational_from(
     #[wasm_bindgen(unchecked_param_type = "number")] n: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
-    const OPERATION: &str = "Rational.integer";
+    const OPERATION: &str = "Rational.from";
     let n = integer(n, "n", OPERATION)?;
     result(
-        Rational::integer(n).map_err(Refusal::of(OPERATION))?,
+        Rational::try_from(n).map_err(Refusal::of(OPERATION))?,
         OPERATION,
     )
 }

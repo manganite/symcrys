@@ -77,7 +77,7 @@ fn geometry(e: &SymmetryElement<3>) -> SymmetryElement<3> {
 fn the_elements_are_those_of_the_family_group_and_of_a_grey_group_twice() {
     for &group in MagneticPointGroup::ALL {
         for &setting in group.settings() {
-            let family = setting.family_group().setting().symmetry_elements();
+            let family = setting.family_group_map().setting().symmetry_elements();
             let elements = setting.symmetry_elements();
             let expected: Vec<SymmetryElement<3>> = if matches!(group, MagneticPointGroup::Grey(_))
             {
@@ -303,7 +303,7 @@ where
             }
             for member in members {
                 let grey = matches!(member, Member::Grey);
-                let what = format!("{key:?} {} {member:?}", setting.index());
+                let what = format!("{key:?} {} {member:?}", setting.number());
                 let ops = Group::from_generators(
                     PointLaw::default(),
                     &magnetic::generators(setting.generators(), member),

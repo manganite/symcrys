@@ -412,7 +412,7 @@ proptest! {
             .map(|k| {
                 let (i, j) = (k / 3, k % 3);
                 let v = i128::from(p[i]) * i128::from(u_inv[(i, j)]) * i128::from(q[j]);
-                i64::try_from(v).ok().and_then(|v| Rational::integer(v).ok())
+                i64::try_from(v).ok().and_then(|v| Rational::try_from(v).ok())
             })
             .collect();
         match (m.inverse(), expected) {
@@ -512,7 +512,7 @@ fn the_cases_found_in_review_are_exact() {
     let r = |n, d| Rational::new(n, d).unwrap();
     let z = Rational::ZERO;
     let half = r(1, 2);
-    let max = Rational::integer(i64::MAX).unwrap();
+    let max = Rational::try_from(i64::MAX).unwrap();
     assert_eq!(Matrix::new([[half, max], [z, z]]).det(), Ok(z));
     assert!(matches!(
         Matrix::new([[half, max], [z, z]]).inverse(),

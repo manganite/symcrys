@@ -364,19 +364,19 @@ pub(crate) mod family {
     {
         fn descriptions_of(setting: Setting<Self>) -> &'static [OperationDescription<N>] {
             let all = K::descriptions().get(setting.key(), setting_descriptions);
-            &all[setting.index() - 1].operations
+            &all[setting.number() - 1].operations
         }
 
         fn symbol_positions_of(setting: Setting<Self>) -> &'static [SymbolPosition<N>] {
             let all = K::descriptions().get(setting.key(), setting_descriptions);
-            &all[setting.index() - 1].positions
+            &all[setting.number() - 1].positions
         }
 
         fn symmetry_elements_cell_of(
             setting: Setting<Self>,
         ) -> &'static OnceLock<Box<[SymmetryElement<N>]>> {
             let all = K::descriptions().get(setting.key(), setting_descriptions);
-            &all[setting.index() - 1].elements
+            &all[setting.number() - 1].elements
         }
     }
 }

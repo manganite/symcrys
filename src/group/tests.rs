@@ -125,13 +125,13 @@ fn a_list_without_the_identity_is_reported_as_such() {
     let _identity = ops.remove(0);
     assert_eq!(
         Group::from_elements(PointLaw::default(), &ops, 48).map(|_| ()),
-        Err(Error::NotAGroup(GroupDefect::MissingIdentity))
+        Err(Error::NotGroup(GroupDefect::IdentityMissing))
     );
     // Only the identity missing from a closed list.
     let two = [point(Matrix::new([[-1, 0, 0], [0, -1, 0], [0, 0, 1]]))];
     assert_eq!(
         Group::from_elements(PointLaw::default(), &two, 48).map(|_| ()),
-        Err(Error::NotAGroup(GroupDefect::MissingIdentity))
+        Err(Error::NotGroup(GroupDefect::IdentityMissing))
     );
 }
 
@@ -142,7 +142,7 @@ fn duplicates_and_missing_products_are_reported_with_their_indices() {
     twice.push(ops[2]);
     assert_eq!(
         Group::from_elements(PointLaw::default(), &twice, 48).map(|_| ()),
-        Err(Error::NotAGroup(GroupDefect::Duplicate {
+        Err(Error::NotGroup(GroupDefect::Duplicate {
             first: 2,
             second: 4
         }))
@@ -152,7 +152,7 @@ fn duplicates_and_missing_products_are_reported_with_their_indices() {
     let list = [ops[0], ops[1], four];
     assert_eq!(
         Group::from_elements(PointLaw::default(), &list, 48).map(|_| ()),
-        Err(Error::NotAGroup(GroupDefect::ProductMissing {
+        Err(Error::NotGroup(GroupDefect::ProductMissing {
             left: 1,
             right: 2
         }))

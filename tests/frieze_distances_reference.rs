@@ -87,7 +87,7 @@ fn positions(section: &common::markdown::Section<'_>) -> Vec<(char, Vec<Set>)> {
 
 /// The translates n·a with |n| ≤ `reach`.
 fn translates(reach: i64) -> impl Iterator<Item = Rational> {
-    (-reach..=reach).map(|n| Rational::integer(n).unwrap())
+    (-reach..=reach).map(|n| Rational::try_from(n).unwrap())
 }
 
 /// The least of the candidates (point, distance, tie-break), of equally near ones the least by

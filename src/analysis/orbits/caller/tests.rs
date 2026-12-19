@@ -576,7 +576,7 @@ fn site_symmetry_and_orbit_modulo_lattices_of_every_rank() {
     )
     .unwrap();
     let layer = TranslationLattice::new(&[Vector::new([1, 0, 0]), Vector::new([0, 1, 0])]).unwrap();
-    let p = x3([r(1, 2), Rational::ZERO, Rational::integer(5).unwrap()]);
+    let p = x3([r(1, 2), Rational::ZERO, Rational::from(5)]);
     assert_eq!(
         fixing(&two_z, &p, &layer).unwrap(),
         Some(Vector::new([1, 0, 0]))

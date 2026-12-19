@@ -80,9 +80,9 @@ family-type basis/cells.rs the cells of the 14 Bravais lattices of three dimensi
     impl fmt::Display for OrthorhombicSetting {
     impl FromStr for OrthorhombicSetting {
     pub enum CentredOrthorhombicCell {
-    Setting(OrthorhombicSetting),
+    Conventional(OrthorhombicSetting),
     impl Default for CentredOrthorhombicCell {
-    Self::Setting(OrthorhombicSetting::Abc)
+    Self::Conventional(OrthorhombicSetting::Abc)
     pub enum PrimitiveTetragonalCell {
     pub enum BodyCentredTetragonalCell {
     pub enum HexagonalCell {
@@ -112,8 +112,8 @@ family-type basis/cells.rs the cells of the 14 Bravais lattices of three dimensi
     UniqueAxis::B => OrthorhombicSetting::Abc,
     UniqueAxis::C => OrthorhombicSetting::Cab,
     UniqueAxis::A => OrthorhombicSetting::Bca,
-    | Self::OI(CentredOrthorhombicCell::Setting(s))
-    | Self::OF(CentredOrthorhombicCell::Setting(s)) => integer(*s.basis().rows()),
+    | Self::OI(CentredOrthorhombicCell::Conventional(s))
+    | Self::OF(CentredOrthorhombicCell::Conventional(s)) => integer(*s.basis().rows()),
     Self::OI(CentredOrthorhombicCell::Primitive)
     | Self::CI(CentredCubicCell::Primitive) => body_centred_primitive(),
     Self::OF(CentredOrthorhombicCell::Primitive)
@@ -181,9 +181,9 @@ fixed-dimension catalogue/forms.rs the names of the crystal forms of one, two an
     impl FormTypes for CrystalFormTypes<2> {
     impl sealed::FormTypes for CrystalFormTypes<1> {}
     impl FormTypes for CrystalFormTypes<1> {
-    impl Kind<3> for CrystalFormType {
-    impl Kind<2> for PlaneCrystalFormType {
-    impl Kind<1> for LineCrystalFormType {
+    impl FormTypeData<3> for CrystalFormType {
+    impl FormTypeData<2> for PlaneCrystalFormType {
+    impl FormTypeData<1> for LineCrystalFormType {
 
 fixed-dimension catalogue/frieze.rs the frieze groups, a family of two dimensions: their data, operations and group
     type Generator = ([[i64; 2]; 2], i64);

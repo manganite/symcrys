@@ -85,7 +85,7 @@ fn image_of_indices<const N: usize>(
     }
     let mut x = [Rational::ZERO; N];
     for (o, &c) in x.iter_mut().zip(&v) {
-        *o = Rational::integer(c)?;
+        *o = Rational::try_from(c)?;
     }
     m.checked_apply(&Vector::new(x))
 }

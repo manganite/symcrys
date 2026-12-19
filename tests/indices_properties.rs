@@ -2,7 +2,7 @@
 //! overflow, never a panic or a wrapped value, at the ends of the range.
 
 use proptest::prelude::*;
-use symcrys::{Error, Hkil, Hkl, IndexForm, SymbolicIndices, Uvtw, Uvw};
+use symcrys::{Error, Hkil, Hkl, SymbolicIndex, SymbolicIndices, Uvtw, Uvw};
 
 fn integer() -> impl Strategy<Value = i64> + Clone {
     prop_oneof![
@@ -130,9 +130,9 @@ proptest! {
         ]),
         four in prop::bool::ANY,
     ) {
-        let forms: Vec<IndexForm<3>> = coefficients
+        let forms: Vec<SymbolicIndex<3>> = coefficients
             .iter()
-            .map(|&[h, k, l, c]| IndexForm::new([h, k, l], c).unwrap())
+            .map(|&[h, k, l, c]| SymbolicIndex::new([h, k, l], c).unwrap())
             .collect();
         let mut parts: Vec<String> = forms.iter().map(ToString::to_string).collect();
         if four {
@@ -176,7 +176,7 @@ proptest! {
         // The third index written as the form −(first + second): consistent for every value.
         let [a, b, c] = coefficients;
         let i: [i64; 4] = std::array::from_fn(|n| -(a[n] + b[n]));
-        let form = |[h, k, l, c]: [i64; 4]| IndexForm::new([h, k, l], c).unwrap().to_string();
+        let form = |[h, k, l, c]: [i64; 4]| SymbolicIndex::new([h, k, l], c).unwrap().to_string();
         let text = format!("{},{},{},{}", form(a), form(b), form(i), form(c));
         let indices: SymbolicIndices<3> = text.parse().unwrap();
         prop_assert!(indices.has_i());

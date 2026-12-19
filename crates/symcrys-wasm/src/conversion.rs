@@ -70,7 +70,7 @@ pub(crate) enum Data {
         input: String,
         expected: String,
     },
-    NotAGroup {
+    NotGroup {
         group_defect: Defect,
     },
     OrderExceeded {
@@ -80,7 +80,7 @@ pub(crate) enum Data {
         index: f64,
         deviation: f64,
     },
-    ElementsExceeded {
+    SymmetryElementsExceeded {
         count: f64,
         bound: f64,
     },
@@ -89,10 +89,10 @@ pub(crate) enum Data {
         candidates: Vec<String>,
     },
     UnknownSetting {
-        index: f64,
+        number: f64,
         count: f64,
     },
-    RotationOrder {
+    NotCrystallographicOrder {
         index: Option<f64>,
         deviation: f64,
     },
@@ -101,7 +101,7 @@ pub(crate) enum Data {
     },
     ToleranceBelowDeviation {
         tolerance: f64,
-        deviation: f64,
+        operator_deviation: f64,
     },
     NotConventional {
         conventional_defect: Defect,
@@ -260,9 +260,9 @@ pub(crate) fn fields(error: &Error) -> Result<Option<(&'static str, Data)>, Unsa
                 expected: expected.to_string(),
             },
         ),
-        Error::NotAGroup(defect) => (
-            "NotAGroup",
-            Data::NotAGroup {
+        Error::NotGroup(defect) => (
+            "NotGroup",
+            Data::NotGroup {
                 group_defect: Defect::of_group(*defect)?,
             },
         ),
@@ -279,9 +279,9 @@ pub(crate) fn fields(error: &Error) -> Result<Option<(&'static str, Data)>, Unsa
                 deviation: *deviation,
             },
         ),
-        Error::ElementsExceeded { count: n, bound } => (
-            "ElementsExceeded",
-            Data::ElementsExceeded {
+        Error::SymmetryElementsExceeded { count: n, bound } => (
+            "SymmetryElementsExceeded",
+            Data::SymmetryElementsExceeded {
                 count: count_u64(*n)?,
                 bound: count(*bound)?,
             },
@@ -293,10 +293,10 @@ pub(crate) fn fields(error: &Error) -> Result<Option<(&'static str, Data)>, Unsa
                 candidates: candidates.clone(),
             },
         ),
-        Error::UnknownSetting { index, count: n } => (
+        Error::UnknownSetting { number, count: n } => (
             "UnknownSetting",
             Data::UnknownSetting {
-                index: count(*index)?,
+                number: count(*number)?,
                 count: count(*n)?,
             },
         ),
@@ -314,9 +314,9 @@ pub(crate) fn fields(error: &Error) -> Result<Option<(&'static str, Data)>, Unsa
                 deviation: *deviation,
             },
         ),
-        Error::RotationOrder { index, deviation } => (
-            "RotationOrder",
-            Data::RotationOrder {
+        Error::NotCrystallographicOrder { index, deviation } => (
+            "NotCrystallographicOrder",
+            Data::NotCrystallographicOrder {
                 index: index.map(count).transpose()?,
                 deviation: *deviation,
             },
@@ -329,12 +329,12 @@ pub(crate) fn fields(error: &Error) -> Result<Option<(&'static str, Data)>, Unsa
         ),
         Error::ToleranceBelowDeviation {
             tolerance,
-            deviation,
+            operator_deviation,
         } => (
             "ToleranceBelowDeviation",
             Data::ToleranceBelowDeviation {
                 tolerance: *tolerance,
-                deviation: *deviation,
+                operator_deviation: *operator_deviation,
             },
         ),
         Error::NotConventional(defect) => (
@@ -382,8 +382,8 @@ impl Defect {
     /// A variant of [`GroupDefect`]; one the crate adds later by its name, without fields.
     pub(crate) fn of_group(defect: GroupDefect) -> Result<Self, Unsafe> {
         Ok(match defect {
-            GroupDefect::MissingIdentity => Self::Unit {
-                kind: "MissingIdentity".into(),
+            GroupDefect::IdentityMissing => Self::Unit {
+                kind: "IdentityMissing".into(),
             },
             GroupDefect::Duplicate { first, second } => Self::Pair {
                 kind: "Duplicate".into(),
@@ -638,7 +638,7 @@ mod tests {
                 json!({ "input": "1/x", "expected": "a fraction" }),
             ),
             (
-                Error::NotAGroup(GroupDefect::Duplicate {
+                Error::NotGroup(GroupDefect::Duplicate {
                     first: 1,
                     second: 3,
                 }),
@@ -656,7 +656,7 @@ mod tests {
                 json!({ "index": 3.0, "deviation": 0.02 }),
             ),
             (
-                Error::ElementsExceeded {
+                Error::SymmetryElementsExceeded {
                     count: LARGEST_EXACT_COUNT,
                     bound: 1_000_000,
                 },
@@ -670,8 +670,11 @@ mod tests {
                 json!({ "input": "2", "candidates": ["2 setting 1", "2 setting 2"] }),
             ),
             (
-                Error::UnknownSetting { index: 4, count: 3 },
-                json!({ "index": 4.0, "count": 3.0 }),
+                Error::UnknownSetting {
+                    number: 4,
+                    count: 3,
+                },
+                json!({ "number": 4.0, "count": 3.0 }),
             ),
             (
                 Error::NotOrthogonal {
@@ -688,7 +691,7 @@ mod tests {
                 json!({ "index": 2.0, "deviation": 0.125 }),
             ),
             (
-                Error::RotationOrder {
+                Error::NotCrystallographicOrder {
                     index: None,
                     deviation: 0.25,
                 },
@@ -705,9 +708,9 @@ mod tests {
             (
                 Error::ToleranceBelowDeviation {
                     tolerance: 1e-7,
-                    deviation: 2e-6,
+                    operator_deviation: 2e-6,
                 },
-                json!({ "tolerance": 1e-7, "deviation": 2e-6 }),
+                json!({ "tolerance": 1e-7, "operatorDeviation": 2e-6 }),
             ),
             (
                 Error::NotConventional(ConventionalDefect::Translation { index: 2 }),
@@ -779,7 +782,7 @@ mod tests {
             (
                 "GroupDefect::",
                 vec![
-                    Defect::of_group(GroupDefect::MissingIdentity),
+                    Defect::of_group(GroupDefect::IdentityMissing),
                     Defect::of_group(GroupDefect::Duplicate {
                         first: 1,
                         second: 3,
@@ -814,7 +817,7 @@ mod tests {
             ),
         ];
         let expected = [
-            json!({ "kind": "MissingIdentity" }),
+            json!({ "kind": "IdentityMissing" }),
             json!({ "kind": "Duplicate", "first": 1.0, "second": 3.0 }),
             json!({ "kind": "ProductMissing", "left": 2.0, "right": 5.0 }),
             json!({ "kind": "NearCopies", "first": 4.0, "second": 9.0 }),

@@ -103,7 +103,7 @@ fn a_reflection_that_interchanges_the_basis_vectors_is_m_in_another_basis_and_in
     // The lattice vectors along the mirror and normal to it, (1, 1) and (1, −1), span a cell of
     // two lattice points: P = Q⁻¹ with Q of determinant 2.
     let q = point.change().inverse_linear_part();
-    assert_eq!(q.det(), Ok(Rational::integer(2).unwrap()));
+    assert_eq!(q.det(), Ok(Rational::from(2)));
     assert_eq!(
         group.space_group(),
         Err(Error::NotConventional(ConventionalDefect::LinearParts))
@@ -663,7 +663,7 @@ where
                 m
             };
             assert_eq!(matrices(same), matrices(setting), "{key:?}");
-            assert!(same.index() <= setting.index());
+            assert!(same.number() <= setting.number());
             let turned: Vec<AffineOp<N>> = ops
                 .iter()
                 .map(|op| op.transformed(&change))
@@ -797,7 +797,7 @@ where
                 let q = found.change().inverse_linear_part().to_integer().unwrap();
                 let trial = least_by_trial(&default, &linear, bound);
                 let largest = q.rows().iter().flatten().map(|x| x.abs()).max().unwrap();
-                let at = format!("{key:?} {} {basis:?}", setting.index());
+                let at = format!("{key:?} {} {basis:?}", setting.number());
                 if largest <= bound {
                     assert_eq!(Some(q), trial, "{at}");
                     compared += 1;

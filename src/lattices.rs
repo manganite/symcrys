@@ -21,7 +21,7 @@
 //!   ([`UniqueAxis`], [`CellChoice`], [`OrthorhombicSetting`], [`RhombohedralSetting`]);
 //! - the axial system of a setting of a trigonal or hexagonal class ([`AxialSystem`]).
 //!
-//! What classifies point groups (crystal systems, crystal families, the kinds of crystal forms)
+//! What classifies point groups (crystal systems, crystal families, the types of crystal forms)
 //! is in the modules of the point groups ([`crystal_classes`](crate::crystal_classes),
 //! [`plane_point_groups`](crate::plane_point_groups)); coordinates, indices and changes of
 //! coordinates are at the crate root.

@@ -298,17 +298,19 @@ impl LinePointGroup {
     pub fn default_setting(self) -> Setting<Self> {
         Setting {
             key: self,
-            index: 1,
+            number: 1,
         }
     }
 
-    /// The setting with the 1-based `index`: 1.
+    /// The setting numbered `number`: 1.
     ///
     /// # Errors
     ///
-    /// [`Error::UnknownSetting`](crate::Error::UnknownSetting) for any other index.
-    pub fn setting(self, index: usize) -> Result<Setting<Self>> {
-        crate::error::named("LinePointGroup::setting", || select(self.settings(), index))
+    /// [`Error::UnknownSetting`](crate::Error::UnknownSetting) for any other number.
+    pub fn setting(self, number: usize) -> Result<Setting<Self>> {
+        crate::error::named("LinePointGroup::setting", || {
+            select(self.settings(), number)
+        })
     }
 
     /// The setting `query` selects: the one its symbol names, or the default where it names
@@ -376,17 +378,17 @@ impl LineGroup {
     pub fn default_setting(self) -> Setting<Self> {
         Setting {
             key: self,
-            index: 1,
+            number: 1,
         }
     }
 
-    /// The setting with the 1-based `index`: 1.
+    /// The setting numbered `number`: 1.
     ///
     /// # Errors
     ///
-    /// [`Error::UnknownSetting`](crate::Error::UnknownSetting) for any other index.
-    pub fn setting(self, index: usize) -> Result<Setting<Self>> {
-        crate::error::named("LineGroup::setting", || select(self.settings(), index))
+    /// [`Error::UnknownSetting`](crate::Error::UnknownSetting) for any other number.
+    pub fn setting(self, number: usize) -> Result<Setting<Self>> {
+        crate::error::named("LineGroup::setting", || select(self.settings(), number))
     }
 
     /// The setting `query` selects: the one its symbol names, or the default where it names
@@ -456,7 +458,7 @@ static FORMS: Cache<LinePointGroup, Box<[Box<[CrystalForm<1>]>]>> = Cache::new()
 /// What the point groups of one dimension give the computation of their crystal forms: the
 /// holohedry of their one lattice system, `m`; no convention data.
 impl FormFamily<1> for LinePointGroup {
-    type Kind = LineCrystalFormType;
+    type FormType = LineCrystalFormType;
 
     fn form_frame(setting: Setting<Self>) -> FormFrame<Self, 1> {
         FormFrame {

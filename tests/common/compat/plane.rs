@@ -9,9 +9,9 @@ use symcrys::plane_groups::PlaneGroup;
 use symcrys::plane_point_groups::{PlaneCrystalSystem, PlanePointGroup};
 use symcrys::{
     AffineGroup, AffineOp, AffineOperationDescription, AffineOperationKind, CatalogueKey,
-    CrystalForm, Error, Hkl, Matrix, Metric, NonMagnetic, OrbitEntry, PointGroupMap, PointOp,
-    Points, Rational, Setting, SiteSymmetry, SymmetryElement, SymmetryElementKind, Tolerance, Uvw,
-    Vector, WyckoffDistance, WyckoffDistanceOptions, WyckoffPosition,
+    CrystalForm, Error, Hkl, Matrix, MetricTensors, NonMagnetic, OrbitEntry, PointGroupMap,
+    PointOp, Points, Rational, Setting, SiteSymmetry, SymmetryElement, SymmetryElementKind,
+    Tolerance, Uvw, Vector, WyckoffDistance, WyckoffDistanceOptions, WyckoffPosition,
 };
 
 use super::root::{kind_name, sense_name};
@@ -141,11 +141,11 @@ where
             .filter(|s| s.key() == k)
             .ok_or_else(not_compared),
         Some(n) => {
-            let index = integer(n)
+            let number = integer(n)
                 .ok()
                 .and_then(|i| usize::try_from(i).ok())
                 .ok_or_else(not_compared)?;
-            Ok(k.setting(index)?)
+            Ok(k.setting(number)?)
         }
     }
 }
@@ -199,7 +199,7 @@ where
         return Err(not_compared());
     };
     match t.parse::<Setting<K>>() {
-        Ok(s) => Ok(json!({ "key": s.key().to_string(), "setting": s.index() })),
+        Ok(s) => Ok(json!({ "key": s.key().to_string(), "setting": s.number() })),
         Err(Error::Parse { .. }) => Ok(Value::Null),
         Err(e) => Err(e.into()),
     }
@@ -234,7 +234,7 @@ fn plane_group(g: PlaneGroup) -> Value {
         "key": g.to_string(),
         "number": g.number(),
         "pointGroup": point.key().to_string(),
-        "pointGroupSetting": point.index(),
+        "pointGroupSetting": point.number(),
         "crystalSystem": system_name(g.crystal_system()),
         "bravaisLattice": g.bravais_lattice().to_string(),
         "pattersonSymmetry": g.patterson_symmetry().to_string(),
@@ -262,13 +262,13 @@ fn settings(k: &Value) -> Reply {
         return Ok(g
             .settings()
             .iter()
-            .map(|s| list(s.index(), s.symbol(), s.is_default()))
+            .map(|s| list(s.number(), s.symbol(), s.is_default()))
             .collect());
     }
     Ok(only_point_group(k)?
         .settings()
         .iter()
-        .map(|s| list(s.index(), s.symbol(), s.is_default()))
+        .map(|s| list(s.number(), s.symbol(), s.is_default()))
         .collect())
 }
 
@@ -566,7 +566,7 @@ fn site(who: &str, k: &Value, input: &Value, options: &Value) -> Reply {
                 "orbit" => vector_orbit(&s.orbit(u)?, "uv", |u| u.0),
                 // The point u,v, which a point group moves as it moves the direction.
                 _ => {
-                    let point = Vector::new([Rational::integer(d[0])?, Rational::integer(d[1])?]);
+                    let point = Vector::new([Rational::try_from(d[0])?, Rational::try_from(d[1])?]);
                     point_group_position(s, s.wyckoff_position(point)?)
                 }
             }
@@ -605,7 +605,7 @@ fn distance_record(d: &WyckoffDistance<2, Vector<f64, 2>, f64>) -> Value {
 /// The Wyckoff distances of a point, in the basis the options give.
 fn wyckoff_distances(k: &Value, input: &Value, options: &Value) -> Reply {
     let g = only_group(k)?;
-    let t: Tolerance<Metric> = tolerance(options)?;
+    let t: Tolerance<MetricTensors> = tolerance(options)?;
     let s = g.default_setting();
     let mut with = WyckoffDistanceOptions::default().tolerance(t);
     if let Some(b) = options.get("basis") {
@@ -715,10 +715,16 @@ fn identify(who: &str, ops: &Value) -> Reply {
     let group = AffineGroup::new(&operations)?;
     let (key, setting) = if who == "pointGroupOf" {
         let found = group.point_group()?;
-        (found.key().to_string(), found.setting().map(Setting::index))
+        (
+            found.key().to_string(),
+            found.setting().map(Setting::number),
+        )
     } else {
         let found = group.space_group()?;
-        (found.key().to_string(), found.setting().map(Setting::index))
+        (
+            found.key().to_string(),
+            found.setting().map(Setting::number),
+        )
     };
     let mut v = json!({ "key": key });
     if let Some(index) = setting {
@@ -798,7 +804,7 @@ impl<D> HasOperations for OrbitEntry<D> {
 
 /// The operations a lattice keeps: the indices the crate gives, and the caller's records at them.
 fn operations_in_bravais_group(ops: &Value, b: &Value, options: &Value) -> Reply {
-    let t: Tolerance<Metric> = tolerance(options)?;
+    let t: Tolerance<MetricTensors> = tolerance(options)?;
     let lattice = basis(b)?;
     let Value::Array(records) = ops else {
         return Err(not_compared());
@@ -855,13 +861,13 @@ fn cell_restrictions(system: &Value) -> Reply {
     let names = |ps: &[CellParameter]| ps.iter().map(|&p| parameter_name(p)).collect::<Vec<_>>();
     Ok(json!({
         "parameters": names(&r.parameters),
-        "equal": r.equal.iter().map(|set| names(set)).collect::<Vec<_>>(),
+        "equal": r.equal_parameters.iter().map(|set| names(set)).collect::<Vec<_>>(),
         "angles": r
             .fixed_angles
             .iter()
             .map(|&(a, degrees)| (angle_name(a).to_string(), json!(degrees)))
             .collect::<Map<String, Value>>(),
-        "nonAcute": r.non_acute.iter().map(|&a| angle_name(a)).collect::<Vec<_>>(),
+        "nonAcute": r.non_acute_angles.iter().map(|&a| angle_name(a)).collect::<Vec<_>>(),
     }))
 }
 

@@ -45,12 +45,12 @@ where
                 let w = op
                     .linear_part()
                     .rows()
-                    .map(|row| row.map(|x| Root3::rational(Rational::integer(x).unwrap())));
+                    .map(|row| row.map(|x| Root3::rational(Rational::try_from(x).unwrap())));
                 let exact = product(&product(&b, &w), &back);
                 assert!(
                     same(&product(&exact, &transpose(&exact)), &orthonormal()),
                     "{key:?} {}",
-                    s.index()
+                    s.number()
                 );
                 let rounded = exact
                     .each_ref()
@@ -88,7 +88,7 @@ where
     let mut settings = 0;
     for &key in keys {
         for &s in K::settings_of(key) {
-            let label = format!("{key:?} {}", s.index());
+            let label = format!("{key:?} {}", s.number());
             let operations = s.operations();
             let cartesian = s.cartesian_operations::<N, T>();
             let generators = s.cartesian_generators::<N, T>();
@@ -193,7 +193,7 @@ fn every_setting_has_the_basis_of_its_axes() {
             same(&K::exact_basis_of(s), expected),
             "{:?} {}",
             s.key(),
-            s.index()
+            s.number()
         );
     }
     for &g in PlanePointGroup::ALL {
@@ -238,7 +238,7 @@ fn every_setting_has_the_basis_of_its_axes() {
             check(
                 s,
                 &<CrystalClass as CartesianFamily<3, _>>::exact_basis_of(
-                    s.family_group().setting(),
+                    s.family_group_map().setting(),
                 ),
             );
         }
@@ -260,10 +260,10 @@ fn the_lattice_basis_of_every_setting_holds_its_operations_in_its_bravais_group(
                     *basis.basis(),
                     <K as super::family::CartesianFrame<N, T>>::lattice_basis_of(s),
                     "{key:?} {}",
-                    s.index()
+                    s.number()
                 );
                 let held = basis.operations_in_bravais_group(s.operations()).unwrap();
-                assert_eq!(held.len(), s.operations().len(), "{key:?} {}", s.index());
+                assert_eq!(held.len(), s.operations().len(), "{key:?} {}", s.number());
                 settings += 1;
             }
         }

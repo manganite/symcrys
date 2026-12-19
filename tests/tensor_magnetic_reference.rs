@@ -298,7 +298,7 @@ fn check_symbols(printed: &[Printed], symbols: &Symbols, file: &str) -> usize {
     for g in printed {
         for s in &g.symbols {
             let o = symbols.must(s);
-            assert_eq!(o.key().schoenflies(), g.schoenflies, "{file}: {s}");
+            assert_eq!(o.key().schoenflies_symbol(), g.schoenflies, "{file}: {s}");
             assert_eq!(s.parse::<Orientation>().unwrap(), o, "{file}: {s}");
             checked += 1;
         }
@@ -434,7 +434,7 @@ fn the_named_groups_without_a_centre_of_symmetry_forbid_the_magnetoelectric_effe
         .iter()
         .map(|r| {
             let o = symbols.must(&r[1]);
-            assert_eq!(o.key().schoenflies(), r[0], "{}", r[1]);
+            assert_eq!(o.key().schoenflies_symbol(), r[0], "{}", r[1]);
             o.key()
         })
         .collect();
@@ -710,7 +710,7 @@ fn the_ferromagnetic_moment_has_the_printed_directions() {
         let (hm, direction) = (&r[2], &r[3]);
         let o = symbols.must(hm);
         let schoenflies = r[1].split(" = ").next().unwrap();
-        assert_eq!(o.key().schoenflies(), schoenflies, "{hm}");
+        assert_eq!(o.key().schoenflies_symbol(), schoenflies, "{hm}");
         let ferromagnetic = form(o, MagneticTensorProperty::Ferromagnetic);
         check_direction(o, hm, direction, &ferromagnetic);
         check_moment_direction(o, hm, direction, &moment_at_full_site_symmetry(o));

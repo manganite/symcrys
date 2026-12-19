@@ -1,4 +1,4 @@
-//! The kinds of crystal forms, their eigensymmetries and the condition on (hhl) as text.
+//! The types of crystal forms, their eigensymmetries and the condition on (hhl) as text.
 
 use std::fmt;
 use std::str::FromStr;
@@ -8,7 +8,7 @@ use super::{
 };
 use crate::error::{Error, Result};
 
-/// The kind of `all` whose key is `text`, read in any case, with spaces for the `-` of a key of
+/// The type of `all` whose key is `text`, read in any case, with spaces for the `-` of a key of
 /// several words and spaces around it allowed; `expected` says what else would have been read.
 fn kind_of_key<T: Copy>(
     text: &str,
@@ -37,7 +37,7 @@ impl FromStr for CrystalFormType {
     type Err = Error;
 
     /// Reads the key as [`Display`](fmt::Display) writes it, in any case and with spaces for the
-    /// `-` (`Tetragonal prism`), spaces around it allowed; the other names of a kind
+    /// `-` (`Tetragonal prism`), spaces around it allowed; the other names of a type
     /// ([`CrystalFormType::names`]: `hexahedron` for the cube) are not keys.
     ///
     /// # Errors
@@ -49,7 +49,7 @@ impl FromStr for CrystalFormType {
                 text,
                 Self::ALL,
                 Self::key,
-                "the key of a kind of crystal form, such as tetragonal-prism",
+                "the key of a type of crystal form, such as tetragonal-prism",
             )
         })
     }
@@ -77,7 +77,7 @@ impl FromStr for PlaneCrystalFormType {
                 text,
                 Self::ALL,
                 Self::key,
-                "the key of a kind of edge form, such as pair-of-parallel-edges",
+                "the key of a type of edge form, such as pair-of-parallel-edges",
             )
         })
     }
@@ -105,7 +105,7 @@ impl FromStr for LineCrystalFormType {
                 text,
                 Self::ALL,
                 Self::key,
-                "the key of a kind of crystal form of the line: pedion or pinacoid",
+                "the key of a type of crystal form of the line: pedion or pinacoid",
             )
         })
     }

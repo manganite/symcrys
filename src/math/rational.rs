@@ -61,22 +61,6 @@ impl Rational {
         })
     }
 
-    /// The integer `n` as a rational.
-    ///
-    /// # Errors
-    ///
-    /// [`Error::Overflow`] for `i64::MIN`, whose magnitude is 2⁶³.
-    pub fn integer(n: i64) -> Result<Self> {
-        crate::error::named("Rational::integer", || {
-            if n == i64::MIN {
-                return Err(Error::Overflow {
-                    operation: "Rational::integer",
-                });
-            }
-            Ok(Self { num: n, den: 1 })
-        })
-    }
-
     /// The fraction `num/den` of wide integers in lowest terms.
     pub(crate) fn from_wide<const L: usize>(
         num: super::wide::Wide<L>,
@@ -320,8 +304,20 @@ from_small_integer!(i8, i16, i32, u8, u16, u32);
 impl TryFrom<i64> for Rational {
     type Error = Error;
 
+    /// The integer `n` as a rational.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Overflow`] for `i64::MIN`, whose magnitude is 2⁶³.
     fn try_from(n: i64) -> Result<Self> {
-        crate::error::named("Rational::try_from", || Self::integer(n))
+        crate::error::named("Rational::try_from", || {
+            if n == i64::MIN {
+                return Err(Error::Overflow {
+                    operation: "Rational::try_from",
+                });
+            }
+            Ok(Self { num: n, den: 1 })
+        })
     }
 }
 
@@ -445,7 +441,7 @@ mod tests {
 
     #[test]
     fn arithmetic_at_the_ends_of_the_range_is_exact_or_overflows() {
-        let max = Rational::integer(i64::MAX).unwrap();
+        let max = Rational::try_from(i64::MAX).unwrap();
         assert!(matches!(
             max.checked_add(Rational::ONE),
             Err(Error::Overflow { .. })
@@ -502,7 +498,7 @@ mod tests {
         ));
         assert_eq!(
             "18446744073709551614/2".parse(),
-            Ok(Rational::integer(i64::MAX).unwrap())
+            Ok(Rational::try_from(i64::MAX).unwrap())
         );
     }
 }

@@ -51,26 +51,35 @@ fn every_key_is_at_its_ordinal_and_every_plane_group_has_its_number() {
 fn setting_indices_outside_the_range_are_refused() {
     assert_eq!(
         PlaneGroup::P2mg.setting(2),
-        Err(Error::UnknownSetting { index: 2, count: 1 })
+        Err(Error::UnknownSetting {
+            number: 2,
+            count: 1
+        })
     );
     assert_eq!(
         PlaneGroup::P1.setting(0),
-        Err(Error::UnknownSetting { index: 0, count: 1 })
+        Err(Error::UnknownSetting {
+            number: 0,
+            count: 1
+        })
     );
     assert_eq!(
         PlanePointGroup::_3M.setting(3),
-        Err(Error::UnknownSetting { index: 3, count: 2 })
+        Err(Error::UnknownSetting {
+            number: 3,
+            count: 2
+        })
     );
     assert_eq!(
         PlanePointGroup::_6Mm.setting(usize::MAX),
         Err(Error::UnknownSetting {
-            index: usize::MAX,
+            number: usize::MAX,
             count: 1
         })
     );
     let s = PlanePointGroup::_3M.setting(2).unwrap();
     assert_eq!(
-        (s.key(), s.index(), s.is_default()),
+        (s.key(), s.number(), s.is_default()),
         (PlanePointGroup::_3M, 2, false)
     );
     assert_eq!(PlaneGroup::P31m.default_setting().point_group(), s);

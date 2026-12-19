@@ -137,12 +137,12 @@ impl<const N: usize> TranslationLattice<N> {
             }
             let q = i64::try_from(q)
                 .ok()
-                .map(Rational::integer)
+                .map(Rational::try_from)
                 .ok_or(Error::Overflow {
                     operation: OPERATION,
                 })??;
             for (j, &bj) in b.components().iter().enumerate() {
-                t[j] = t[j].checked_sub(q.checked_mul(Rational::integer(bj)?)?)?;
+                t[j] = t[j].checked_sub(q.checked_mul(Rational::try_from(bj)?)?)?;
             }
         }
         Ok(t)
@@ -389,7 +389,7 @@ mod tests {
             for (g, &k) in generators.iter().zip(&k) {
                 for j in 0..3 {
                     shifted[j] = shifted[j]
-                        .checked_add(Rational::integer(k * g[j]).unwrap())
+                        .checked_add(Rational::try_from(k * g[j]).unwrap())
                         .unwrap();
                 }
             }
@@ -406,7 +406,7 @@ mod tests {
             prop_assert_eq!(TranslationLattice::new(&with), Ok(l.clone()));
             // Each pivot component of the representative lies in [0, pivot).
             for (b, &p) in l.basis.iter().zip(&l.pivots) {
-                prop_assert!(reduced[p] >= Rational::ZERO && reduced[p] < Rational::integer(b[p]).unwrap());
+                prop_assert!(reduced[p] >= Rational::ZERO && reduced[p] < Rational::try_from(b[p]).unwrap());
             }
         }
     }

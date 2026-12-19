@@ -2,7 +2,7 @@
 //! (the holohedry of its class, for a trigonal class the hexagonal holohedry, with rhombohedral
 //! axes in the hexagonal basis, and the order of its faces) and the convention data where ITA's
 //! choice follows no rule (GUIDE.md §3). Each entry of the data names the setting by its class and
-//! index; where that is not the default setting, a comment gives its short symbol.
+//! number; where that is not the default setting, a comment gives its short symbol.
 
 use super::{AxialSystem, CrystalClass, CrystalSystem};
 use crate::analysis::CrystalForm;
@@ -11,7 +11,7 @@ use crate::basis::{LatticeCell, RhombohedralCell};
 use crate::catalogue::point_group::{self, Holohedries};
 use crate::catalogue::{Cache, CrystalFormType, HhlCondition, Setting};
 
-/// The order of the limiting forms of a position where ITA departs from the rule: the kinds in
+/// The order of the limiting forms of a position where ITA departs from the rule: the types in
 /// printed order. In 32 ITA prints the trigonal dipyramid before the rhombohedron.
 const LIMITING_ORDER: &[(CrystalClass, usize, &[CrystalFormType])] = &[
     (
@@ -67,7 +67,7 @@ fn holohedry(setting: Setting<CrystalClass>) -> Setting<CrystalClass> {
 static FORMS: Cache<CrystalClass, Box<[Box<[CrystalForm<3>]>]>> = Cache::new();
 
 impl FormFamily<3> for CrystalClass {
-    type Kind = CrystalFormType;
+    type FormType = CrystalFormType;
 
     fn form_frame(setting: Setting<Self>) -> FormFrame<Self, 3> {
         let system = setting.key().crystal_system();

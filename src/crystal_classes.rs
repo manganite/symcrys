@@ -1,6 +1,6 @@
 //! The 32 crystal classes, the point groups of three dimensions without time reversal (ITA 2016
 //! Table 3.2.3.2, pp. 745–769), with what classifies them: crystal systems and crystal families,
-//! the choices of a setting beyond its symbol, and the kinds of crystal forms with their
+//! the choices of a setting beyond its symbol, and the types of crystal forms with their
 //! eigensymmetries. The lattices on which they act (lattice systems, Bravais lattices, cells and
 //! their parameters, axial systems) are in [`lattices`](crate::lattices). Their results
 //! (operations, Wyckoff positions, site symmetries, orbits, crystal forms, descriptions of

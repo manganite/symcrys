@@ -26,7 +26,7 @@ fn hexagonal(scale: f64) -> LatticeBasis<3> {
     ])
 }
 
-fn tolerance(t: f64) -> Tolerance<Metric> {
+fn tolerance(t: f64) -> Tolerance<MetricTensors> {
     Tolerance::new(t).unwrap()
 }
 

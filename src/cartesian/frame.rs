@@ -92,7 +92,7 @@ pub(crate) fn cartesian_operations_in<const N: usize, T: TimeReversal>(
             let w = op
                 .linear_part()
                 .rows()
-                .map(|row| row.map(|x| Root3::rational(Rational::integer(x).expect(SMALL))));
+                .map(|row| row.map(|x| Root3::rational(Rational::try_from(x).expect(SMALL))));
             let r = product(&product(basis, &w), &back);
             CartesianOp::new(to_matrix(&r), op.time_reversal()).expect("the entries are finite")
         })

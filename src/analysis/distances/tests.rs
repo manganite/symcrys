@@ -10,7 +10,7 @@ use crate::group::translations::TranslationLattice;
 use crate::math::exact::BigFraction;
 use crate::math::wide::BigInt;
 use crate::math::{Matrix, Rational, Vector};
-use crate::tolerances::{Metric, Tolerance};
+use crate::tolerances::{MetricTensors, Tolerance};
 
 fn r(n: i64, d: i64) -> Rational {
     Rational::new(n, d).unwrap()
@@ -87,7 +87,7 @@ fn a_basis_that_contradicts_the_cell_restrictions_is_refused_with_the_operation(
     // The fourfold rotation turns a (1) onto b (1.5): RᵀR − 1 has the entry 1.5² − 1.
     assert!((deviation - 1.25).abs() < 1e-12, "{deviation}");
     // A tolerance of a metric is below 1, so no tolerance takes a distortion of 1.25.
-    let loose = options.tolerance(Tolerance::<Metric>::new(0.9).unwrap());
+    let loose = options.tolerance(Tolerance::<MetricTensors>::new(0.9).unwrap());
     assert!(matches!(
         p4mm.wyckoff_distances_with(Vector::new([0.1, 0.2]), loose),
         Err(Error::MetricNotKept { .. })
@@ -411,7 +411,7 @@ fn a_basis_is_refused_exactly_where_an_operation_leaves_the_bravais_group() {
         .map(|op| crate::op::PointOp::new(*op.linear_part(), (), crate::op::NonMagnetic).unwrap())
         .collect();
     for tolerance in [deviation * 0.999, deviation * 1.001, 1e-5, 1e-3] {
-        let t = Tolerance::<Metric>::new(tolerance).unwrap();
+        let t = Tolerance::<MetricTensors>::new(tolerance).unwrap();
         let kept = lattice
             .operations_in_bravais_group_with(&point_ops, t)
             .unwrap();
@@ -474,7 +474,7 @@ fn a_frieze_coordinate_y_far_from_the_axis_is_measured_as_it_is() {
         assert_eq!(found[0].point, Vector::new([3.1 - 3.0, y]));
     }
     // An exact y of ±(2⁶³ − 1): the exact distance to the points on y = 0.
-    let big = Rational::integer(i64::MAX).unwrap();
+    let big = Rational::try_from(i64::MAX).unwrap();
     let found = p211.wyckoff_distances(Vector::new([r(1, 3), big])).unwrap();
     assert_eq!(letter_of(&found, 'a').distance, big);
     assert_eq!(found[0].point, Vector::new([r(1, 3), big]));
@@ -656,7 +656,7 @@ fn a_frieze_basis_is_refused_exactly_where_an_operation_leaves_the_bravais_group
                 1e-5,
                 0.5,
             ] {
-                let t = Tolerance::<Metric>::new(tolerance).unwrap();
+                let t = Tolerance::<MetricTensors>::new(tolerance).unwrap();
                 let kept = lattice
                     .operations_in_bravais_group_with(&point_ops, t)
                     .unwrap();
@@ -683,7 +683,7 @@ fn a_frieze_basis_is_refused_exactly_where_an_operation_leaves_the_bravais_group
         let rectangular = LatticeBasis::new(Matrix::new([[1.0, 0.0], [0.0, 3.0]])).unwrap();
         let options = WyckoffDistanceOptions::default()
             .lattice_basis(rectangular)
-            .tolerance(Tolerance::<Metric>::new(5e-324).unwrap());
+            .tolerance(Tolerance::<MetricTensors>::new(5e-324).unwrap());
         assert!(
             setting
                 .wyckoff_distances_with(Vector::new([0.1, 0.2]), options)
@@ -806,7 +806,7 @@ fn the_distances_to_the_positions_of_four_space_groups_are_those_a_search_of_the
                     let x = Vector::new(std::array::from_fn(|k| {
                         (0..3).fold(c.constant[k], |s, m| {
                             s.checked_add(
-                                Rational::integer(c.linear.rows()[k][m])
+                                Rational::try_from(c.linear.rows()[k][m])
                                     .unwrap()
                                     .checked_mul(t[m])
                                     .unwrap(),

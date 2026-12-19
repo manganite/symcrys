@@ -45,22 +45,28 @@ fn a_derived_setting_comes_after_the_one_it_is_derived_from() {
 fn setting_indices_outside_the_range_are_refused() {
     assert_eq!(
         CrystalClass::_32.setting(0),
-        Err(Error::UnknownSetting { index: 0, count: 3 })
+        Err(Error::UnknownSetting {
+            number: 0,
+            count: 3
+        })
     );
     assert_eq!(
         CrystalClass::_1.setting(2),
-        Err(Error::UnknownSetting { index: 2, count: 1 })
+        Err(Error::UnknownSetting {
+            number: 2,
+            count: 1
+        })
     );
     assert_eq!(
         CrystalClass::_32.setting(usize::MAX),
         Err(Error::UnknownSetting {
-            index: usize::MAX,
+            number: usize::MAX,
             count: 3
         })
     );
     let s = CrystalClass::_32.setting(3).unwrap();
     assert_eq!(
-        (s.key(), s.index(), s.is_default()),
+        (s.key(), s.number(), s.is_default()),
         (CrystalClass::_32, 3, false)
     );
     assert_eq!(s.axes(), Some(AxialSystem::Rhombohedral));

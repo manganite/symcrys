@@ -156,7 +156,7 @@ proptest! {
         {
             prop_assert_eq!(ns.to_bits(), (n * s).to_bits());
         }
-        if let (Ok(u), Ok(us)) = (v.normalize(), vs.normalize()) {
+        if let (Ok(u), Ok(us)) = (v.normalised(), vs.normalised()) {
             prop_assert_eq!(u.components().map(f64::to_bits), us.components().map(f64::to_bits));
         }
     }
@@ -207,7 +207,7 @@ proptest! {
             // squares), so it lies within two units in the last place of it.
             let n = u.norm().unwrap();
             prop_assert!(ulps(n, n2.sqrt()) <= 2, "{n:e}, plain {:e}", n2.sqrt());
-            let unit = u.normalize().unwrap();
+            let unit = u.normalised().unwrap();
             for (x, y) in unit.components().iter().zip(a) {
                 let expected = y / n2.sqrt() + 0.0;
                 if normal(expected) {
@@ -273,8 +273,8 @@ proptest! {
                 prop_assert!(same(*x, scale(*y, -1)), "{x:e}, {:e}", scale(*y, -1));
             }
         }
-        if let Ok(unit) = u.normalize() {
-            prop_assert_eq!(us.normalize().map(|x| x.components().map(f64::to_bits)), Ok(unit.components().map(f64::to_bits)));
+        if let Ok(unit) = u.normalised() {
+            prop_assert_eq!(us.normalised().map(|x| x.components().map(f64::to_bits)), Ok(unit.components().map(f64::to_bits)));
         }
         let dev = m.max_deviation(&b);
         prop_assert!(!comparable(dev, scale(dev, 1)) || same(ms.max_deviation(&bs), scale(dev, 1)));
@@ -358,13 +358,13 @@ proptest! {
                 Err(e) => prop_assert!(refused(&e), "{e}"),
             }
         }
-        for result in [a.normalize(), a.cross(&b), a.checked_add(&b)] {
+        for result in [a.normalised(), a.cross(&b), a.checked_add(&b)] {
             match result {
                 Ok(v) => prop_assert!(v.is_finite()),
                 Err(e) => prop_assert!(refused(&e), "{e}"),
             }
         }
-        if let Ok(u) = a.normalize() {
+        if let Ok(u) = a.normalised() {
             let n = u.norm().unwrap();
             prop_assert!((n - 1.0).abs() <= 2.0 * f64::EPSILON, "|u| = {n}");
         }
@@ -383,14 +383,14 @@ proptest! {
         prop_assert!(m.det().is_err_and(not_finite));
         prop_assert!(m.inverse().is_err_and(not_finite));
         prop_assert!(m.row(i).norm().is_err_and(not_finite));
-        prop_assert!(m.row(i).normalize().is_err_and(not_finite));
+        prop_assert!(m.row(i).normalised().is_err_and(not_finite));
         prop_assert!(m.max_deviation(&Matrix::zero()).is_nan());
-        prop_assert!(m.orthogonality_defect().is_nan());
+        prop_assert!(m.orthogonality_deviation().is_nan());
     }
 
     #[test]
     fn unit_vectors_and_norms_agree_with_the_plain_computation(v in vector(moderate())) {
-        let (Ok(u), Ok(n)) = (v.normalize(), v.norm()) else { return Ok(()) };
+        let (Ok(u), Ok(n)) = (v.normalised(), v.norm()) else { return Ok(()) };
         let plain_n = plain::dot(v.components(), v.components()).sqrt();
         // The plain sum of squares rounds at each product and sum, the square root and the quotient
         // once more: both are within a few units in the last place.
@@ -416,7 +416,7 @@ fn the_fused_multiply_add_is_correctly_rounded() {
 fn the_zero_vector_has_no_unit_vector() {
     // (#10)
     assert!(matches!(
-        Vector::new([0.0, -0.0, 0.0]).normalize(),
+        Vector::new([0.0, -0.0, 0.0]).normalised(),
         Err(Error::ZeroVector { .. })
     ));
     assert_eq!(Vector::new([0.0, 0.0, 0.0]).norm(), Ok(0.0));
@@ -454,7 +454,7 @@ fn small_terms_beside_large_ones_count() {
     assert!(matches!(tiny.det(), Err(Error::OutOfRange { .. })));
     // Measures of large matrices are finite where they are.
     let large = Matrix::new([[1e200, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]);
-    assert_eq!(large.orthogonality_defect(), f64::INFINITY);
+    assert_eq!(large.orthogonality_deviation(), f64::INFINITY);
     assert_eq!(large.max_deviation(&Matrix::zero()), 1e200);
     assert_eq!(
         Matrix::new([[f64::MAX]]).max_deviation(&Matrix::new([[-f64::MAX]])),
@@ -472,7 +472,7 @@ fn exact_cases() {
     );
     let tiny = f64::from_bits(1);
     assert_eq!(
-        Vector::new([tiny, 0.0, 0.0]).normalize(),
+        Vector::new([tiny, 0.0, 0.0]).normalised(),
         Ok(Vector::new([1.0, 0.0, 0.0]))
     );
     assert!(matches!(

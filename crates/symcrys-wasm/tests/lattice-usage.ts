@@ -9,7 +9,7 @@ import {
   EPSILON,
   Hkil,
   Hkl,
-  IndexForm,
+  SymbolicIndex,
   LatticeBasis,
   LatticeCell,
   MonoclinicCell,
@@ -75,31 +75,31 @@ export function cellOf(cell: LatticeCell): UniqueAxis | undefined {
   }
 }
 export const monoclinic: MonoclinicCell = MonoclinicCell.default();
-export const restrictions: CellRestrictions = { parameters: ['A'], equal: [], fixedAngles: [['Gamma', 90]], nonAcute: [] };
+export const restrictions: CellRestrictions = { parameters: ['A'], equalParameters: [], fixedAngles: [['Gamma', 90]], nonAcuteAngles: [] };
 
 /** The constructors take what the crate's constructors take. */
 export const hkil = new Hkil(1, -1, 0, 0);
 // @ts-expect-error: four indices.
 export const three = new Hkil(1, -1, 0);
-export const form: IndexForm = new IndexForm([1, 0, 0], 0);
+export const form: SymbolicIndex = new SymbolicIndex([1, 0, 0], 0);
 // @ts-expect-error: the coefficients are an array, one per axis, and the constant apart.
-export const spread = new IndexForm(1, 0, 0, 0);
+export const spread = new SymbolicIndex(1, 0, 0, 0);
 // @ts-expect-error: a form is read in the dimension given.
-IndexForm.parse('h');
+SymbolicIndex.parse('h');
 // @ts-expect-error: the default form is of the dimension given.
-IndexForm.default();
-export const edgeForm = IndexForm.parse('i', 2);
-export const parsedType: Equal<typeof edgeForm, IndexForm> = true;
-export const zero = IndexForm.default(3);
-export const defaultType: Equal<typeof zero, IndexForm> = true;
-export const readForm = IndexForm.fromJSON({ coefficients: [1, 0], constant: 0 });
-export const fromJsonType: Equal<typeof readForm, IndexForm> = true;
+SymbolicIndex.default();
+export const edgeForm = SymbolicIndex.parse('i', 2);
+export const parsedType: Equal<typeof edgeForm, SymbolicIndex> = true;
+export const zero = SymbolicIndex.default(3);
+export const defaultType: Equal<typeof zero, SymbolicIndex> = true;
+export const readForm = SymbolicIndex.fromJSON({ coefficients: [1, 0], constant: 0 });
+export const fromJsonType: Equal<typeof readForm, SymbolicIndex> = true;
 export const coefficients = edgeForm.coefficients();
 export const coefficientsType: Equal<typeof coefficients, readonly number[]> = true;
-export const constantType: Equal<ReturnType<IndexForm['constant']>, number> = true;
+export const constantType: Equal<ReturnType<SymbolicIndex['constant']>, number> = true;
 export const formJson = edgeForm.toJSON();
 export const formJsonType: Equal<typeof formJson, { coefficients: readonly number[]; constant: number }> = true;
-export const formValueType: Equal<ReturnType<IndexForm['value']>, number> = true;
+export const formValueType: Equal<ReturnType<SymbolicIndex['value']>, number> = true;
 // @ts-expect-error: symbolic indices are read, not made from parts.
 export const made = new SymbolicIndices();
 export const coordinates = new Coordinates({ linear: [[1, 0], [0, 1]], constant: [half, Rational.ZERO] });

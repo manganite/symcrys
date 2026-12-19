@@ -34,14 +34,20 @@ fn every_group_of_one_dimension_has_one_setting() {
         assert_eq!(p.setting(1), Ok(p.default_setting()));
         assert_eq!(
             p.setting(2),
-            Err(Error::UnknownSetting { index: 2, count: 1 })
+            Err(Error::UnknownSetting {
+                number: 2,
+                count: 1
+            })
         );
     }
     for &g in LineGroup::ALL {
         assert_eq!(g.settings(), &[g.default_setting()]);
         assert_eq!(
             g.setting(0),
-            Err(Error::UnknownSetting { index: 0, count: 1 })
+            Err(Error::UnknownSetting {
+                number: 0,
+                count: 1
+            })
         );
     }
 }
@@ -253,10 +259,10 @@ fn a_cell_of_one_dimension_has_its_length_alone() {
             "{p}"
         );
         assert_eq!(
-            restrictions.equal,
+            restrictions.equal_parameters,
             Vec::<Vec<crate::lattices::CellParameter>>::new()
         );
         assert_eq!(restrictions.fixed_angles, []);
-        assert_eq!(restrictions.non_acute, []);
+        assert_eq!(restrictions.non_acute_angles, []);
     }
 }

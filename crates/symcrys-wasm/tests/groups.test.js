@@ -132,7 +132,7 @@ test('every setting has the symbols of the headline and reads back from its text
       assert.ok(key.settingWith().equals(s));
     }
   }
-  throwsKind(() => PlaneGroup.of('p2').setting(2), 'UnknownSetting', { index: 2, count: 1 });
+  throwsKind(() => PlaneGroup.of('p2').setting(2), 'UnknownSetting', { number: 2, count: 1 });
   throwsError(() => PlaneGroup.of('p2').settingWith({ axes: 'Hexagonal' }), TypeError);
   throwsKind(() => FriezeGroup.of('p2mm').settingWith({ symbol: 'p2mg' }), 'Parse');
   assert.equal(Setting.parse(PlaneGroup, 'p 2 m g').equals(Setting.parse(FriezeGroup, 'p 2 m g')), false);

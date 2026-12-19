@@ -6,7 +6,8 @@ use super::integer::fit_i64;
 use super::wide::Wide1152;
 use crate::error::{Error, Result};
 use crate::tolerances::{
-    CONTINUED_FRACTION_QUOTIENTS, EXACT_DENOMINATOR, EXACT_FRACTION_EPSILON, FRACTION_BOUND,
+    CONTINUED_FRACTION_QUOTIENTS, FRACTION_BOUND, WRITTEN_FRACTION_DENOMINATOR,
+    WRITTEN_FRACTION_EPSILON,
 };
 
 /// The exact value of a finite `f64`, `m / 2^k` in lowest terms.
@@ -29,7 +30,7 @@ pub(crate) fn exact_value(x: f64, operation: &'static str) -> Result<Rational> {
             .and_then(|e| i128::from(m).checked_shl(e).filter(|_| e < 64))
             .and_then(fit_i64)
             .ok_or(overflow)?;
-        Rational::integer(v)
+        Rational::try_from(v)
     } else {
         let k = e.unsigned_abs();
         if k > 62 {
@@ -113,12 +114,13 @@ pub(crate) fn simplest_within(x: f64, tolerance: f64, operation: &'static str) -
     Rational::new(if x < 0.0 { -p } else { p }, q)
 }
 
-/// The fraction a number of a caller is written to rounding: within [`EXACT_FRACTION_EPSILON`] and
-/// with a denominator of at most [`EXACT_DENOMINATOR`] (2/3 written to ten digits is 2/3).
+/// The fraction a number of a caller is written to rounding: within [`WRITTEN_FRACTION_EPSILON`]
+/// and with a denominator of at most [`WRITTEN_FRACTION_DENOMINATOR`] (2/3 written to ten digits is
+/// 2/3).
 pub(crate) fn written_fraction(x: f64) -> Option<Rational> {
-    simplest_within(x, EXACT_FRACTION_EPSILON, "fraction")
+    simplest_within(x, WRITTEN_FRACTION_EPSILON, "fraction")
         .ok()
-        .filter(|f| f.denom() <= EXACT_DENOMINATOR)
+        .filter(|f| f.denom() <= WRITTEN_FRACTION_DENOMINATOR)
 }
 
 /// A finite `f64` as m·2^e, m an integer of at most 53 bits with the sign of the number; zero as

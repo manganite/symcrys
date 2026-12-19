@@ -61,7 +61,7 @@ impl CrystalClass {
     /// The Schoenflies symbol, subscripts written inline (`C3v`, `D2d`, `Oh`), as ITA 2016 Table
     /// 3.2.3.2 (pp. 745–769) prints it: `C3i` for `-3`. It names no orientation.
     #[must_use]
-    pub fn schoenflies(self) -> &'static str {
+    pub fn schoenflies_symbol(self) -> &'static str {
         self.schoenflies_name()
     }
 
@@ -70,18 +70,34 @@ impl CrystalClass {
     /// its digit, `·` for the centred dot (`m·2:m` for `mmm`, `6̅/4` for `m-3m`). It names no
     /// orientation.
     #[must_use]
-    pub fn shubnikov(self) -> &'static str {
+    pub fn shubnikov_symbol(self) -> &'static str {
         SHUBNIKOV.get(self, |c| {
             shubnikov(&elements(c.default_setting().operations())).into()
         })
     }
 }
 
+impl CrystalClass {
+    /// The key as text: the short symbol of the default setting without the `1` that fixes an
+    /// orientation (`32`, `-3m`, `m-3m`), as ITC Vol. D Table 1.5.2.3 writes the classes. It is the text that
+    /// [`Display`](fmt::Display) writes and [`FromStr`] reads back as the group.
+    ///
+    /// ```
+    /// use symcrys::crystal_classes::CrystalClass;
+    ///
+    /// assert_eq!(CrystalClass::Bar3M.symbol(), "-3m");
+    /// assert_eq!(CrystalClass::Bar3M.to_string(), "-3m");
+    /// ```
+    #[must_use]
+    pub fn symbol(self) -> &'static str {
+        &Self::symbols(self).key
+    }
+}
+
 impl fmt::Display for CrystalClass {
-    /// The key: the short symbol of the default setting without the `1` that fixes an orientation
-    /// (`32`, `-3m`, `m-3m`), as ITC Vol. D Table 1.5.2.3 writes the classes.
+    /// The key, its [`symbol`](Self::symbol).
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&Self::symbols(*self).key)
+        f.write_str(self.symbol())
     }
 }
 
@@ -98,12 +114,12 @@ impl ReadingFamily for CrystalClass {
 
     /// The Schoenflies symbol, as ITA writes it and as ITC Vol. D writes it (`C3i` and `S6`).
     fn group_names(class: Self) -> Vec<String> {
-        let name = class.schoenflies();
+        let name = class.schoenflies_symbol();
         vec![name.to_string(), schoenflies_in_vol_d(name)]
     }
 
     fn shubnikov_of(class: Self) -> Option<&'static str> {
-        Some(class.shubnikov())
+        Some(class.shubnikov_symbol())
     }
 }
 

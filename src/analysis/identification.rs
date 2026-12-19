@@ -448,7 +448,7 @@ impl<const N: usize> AffineGroup<N> {
         (turn, q): &(Matrix<i64, N>, Matrix<i64, N>),
     ) -> Result<Option<(CoordinateChange<N>, Box<[usize]>)>> {
         let lattice = TranslationLattice::full();
-        let int = |n: i64| BigFraction::of(Rational::integer(n).expect(DATA));
+        let int = |n: i64| BigFraction::of(Rational::try_from(n).expect(DATA));
         let p_rows = turn.rows().map(|r| r.map(int));
         let mut flats = vec![Flat::whole(Order::Forwards)];
         for op in generators {
@@ -521,7 +521,7 @@ impl<const N: usize> AffineGroup<N> {
         if ops.len() != group.order() {
             return Ok(None);
         }
-        let int = |n: i64| BigFraction::of(Rational::integer(n).expect(DATA));
+        let int = |n: i64| BigFraction::of(Rational::try_from(n).expect(DATA));
         let q_rows = q.rows().map(|r| r.map(int));
         let mut correspondence = vec![usize::MAX; group.order()];
         for (j, op) in ops.iter().enumerate() {

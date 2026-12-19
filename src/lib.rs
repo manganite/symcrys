@@ -21,11 +21,11 @@
 //! the same:
 //!
 //! - [`crystal_classes`]: the 32 crystal classes, the point groups of three dimensions, with
-//!   crystal systems, crystal families, the choices of a setting beyond its symbol, and the kinds
+//!   crystal systems, crystal families, the choices of a setting beyond its symbol, and the types
 //!   of crystal forms with their eigensymmetries;
 //! - [`magnetic_point_groups`]: the 122 magnetic point groups;
 //! - [`plane_point_groups`]: the 10 plane point groups, the point groups of two dimensions, with
-//!   the crystal systems, the crystal families and the kinds of edge forms of the plane;
+//!   the crystal systems, the crystal families and the types of edge forms of the plane;
 //! - [`plane_groups`]: the 17 plane groups;
 //! - [`frieze_groups`]: the 7 frieze groups;
 //! - [`line_point_groups`]: the 2 point groups of one dimension;
@@ -43,7 +43,7 @@
 //!   as `Display` writes it, and read as `FromStr` reads it. A value whose text form would be
 //!   read back as another value (a description with public fields that no symbol writes) is
 //!   refused when it is written.
-//! - A [`Setting`] is `{"key": …, "setting": n}`, its index counted from 1; a tensor rank is its
+//! - A [`Setting`] is `{"key": …, "setting": n}`, its number counted from 1; a tensor rank is its
 //!   number; a tolerance is its value; a matrix is the list of its rows, a vector the list of its
 //!   components, an array of a length `N` a list of exactly `N`. The variants of other enums are
 //!   written in kebab-case (`"triclinic"`); those of
@@ -110,7 +110,7 @@ pub use error::{ConventionalDefect, Error, GroupDefect, Result, ToleranceDefect}
 pub use math::{Matrix, Rational, Real, Scalar, Vector};
 pub use op::{AffineOp, Magnetic, NonMagnetic, PointOp, SymOp, TimeReversal, TranslationPart};
 pub use tolerances::kinds::{
-    Components, Directions, EPSILON, Metric, Operations, Points, Tolerance, ToleranceKind,
+    Components, Directions, EPSILON, MetricTensors, Operations, Points, Tolerance, ToleranceKind,
 };
 
 pub use catalogue::{
@@ -126,7 +126,7 @@ pub use analysis::{
     WyckoffPosition,
 };
 
-pub use basis::indices::{Hkil, IndexForm, SymbolicIndices, Uvtw};
+pub use basis::indices::{Hkil, SymbolicIndex, SymbolicIndices, Uvtw};
 pub use basis::{CoordinateChange, Coordinates, DirectVector, Hkl, ReciprocalVector, Uvw};
 
 pub use group::{AffineGroup, PointGroupMap};

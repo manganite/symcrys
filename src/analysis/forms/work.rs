@@ -5,8 +5,8 @@
 use std::convert::Infallible;
 
 use super::faces::{fixed_faces, format_face};
-use super::kinds::{form_type, primitive};
-use super::{BasisChange, FaceOrder, FormFamily, FormFrame, Kind};
+use super::types::{form_type, primitive};
+use super::{BasisChange, FaceOrder, FormFamily, FormFrame, FormTypeData};
 use crate::analysis::wyckoff::point::positions_of;
 use crate::analysis::wyckoff::subspaces::{
     SMALL, Vectors, apply_to_face, face_rank, key, orbit, point_rank, rows,
@@ -24,7 +24,7 @@ use crate::math::normal_form::{nullspace, primitive_echelon};
 /// octahedron. Its entries off the diagonal are i + j, so that in three dimensions it is [[5, 1,
 /// 2], [1, 7, 3], [2, 3, 13]], whose averages are 5 : 7 : 13 (orthorhombic), 6 : 13 (tetragonal)
 /// and a*² : c*² = 22 : 39 with γ* = 60° (hexagonal); in the plane [[5, 1], [1, 7]]. The tests
-/// check that the kinds of the forms of small faces do not depend on it. Sample data of the
+/// check that the types of the forms of small faces do not depend on it. Sample data of the
 /// computation, not a tolerance.
 const GENERAL_DIAGONAL: &[i64] = &[5, 7, 13];
 
@@ -184,15 +184,15 @@ impl<const N: usize> Work<N> {
             .collect()
     }
 
-    /// The kind of the form with these faces, the orbit of the first under the operations.
-    pub(super) fn form_type<K: FormFamily<N>>(&self, faces: &[[i64; N]]) -> K::Kind {
+    /// The type of the form with these faces, the orbit of the first under the operations.
+    pub(super) fn form_type<K: FormFamily<N>>(&self, faces: &[[i64; N]]) -> K::FormType {
         form_type::<K, N>(faces, &self.metric, &self.ops)
     }
 
-    /// The kinds of the forms of a subspace, of its general faces: one, or two that differ by the
+    /// The types of the forms of a subspace, of its general faces: one, or two that differ by the
     /// condition on (hhl) of the cubic forms, |h| < |l| first.
-    pub(super) fn kinds<K: FormFamily<N>>(&self, space: &[[i64; N]]) -> Vec<K::Kind> {
-        let mut out: Vec<K::Kind> = Vec::new();
+    pub(super) fn form_types<K: FormFamily<N>>(&self, space: &[[i64; N]]) -> Vec<K::FormType> {
+        let mut out: Vec<K::FormType> = Vec::new();
         for h in self.generic(space) {
             let k = self.form_type::<K>(&self.face_orbit(h));
             if !out.contains(&k) {
@@ -201,7 +201,7 @@ impl<const N: usize> Work<N> {
         }
         assert!(
             out.len() == 1 || out.iter().all(|k| k.condition().is_some()),
-            "the kinds of one subspace differ by a condition"
+            "the types of one subspace differ by a condition"
         );
         out.sort_by_key(|k| k.place());
         out

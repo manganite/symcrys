@@ -281,11 +281,11 @@ impl sealed::Choice<MagneticPointGroup> for AxesChoice {
     }
 
     fn meets(self, setting: Setting<MagneticPointGroup>) -> bool {
-        sealed::Choice::<CrystalClass>::meets(self, setting.family_group().setting())
+        sealed::Choice::<CrystalClass>::meets(self, setting.family_group_map().setting())
     }
 
     fn of(setting: Setting<MagneticPointGroup>) -> Self {
-        <Self as sealed::Choice<CrystalClass>>::of(setting.family_group().setting())
+        <Self as sealed::Choice<CrystalClass>>::of(setting.family_group_map().setting())
     }
 
     fn text(self) -> Option<&'static str> {
@@ -347,7 +347,7 @@ impl sealed::MagneticMaps for MagneticPointGroup {
     type FamilyGroup = CrystalClass;
     type Identified = Identified<CrystalClass, 3>;
 
-    fn family_group_of(setting: Setting<Self>) -> &'static FamilyGroupMap<CrystalClass> {
+    fn family_group_map_of(setting: Setting<Self>) -> &'static FamilyGroupMap<CrystalClass> {
         &setting.entry().family
     }
 
@@ -428,12 +428,12 @@ impl MagneticPointGroup {
     /// use symcrys::magnetic_point_groups::{BlackWhitePointGroup, MagneticPointGroup};
     ///
     /// let group: MagneticPointGroup = "4'/mmm'".parse()?;
-    /// assert_eq!(group.black_white_group(), Some(BlackWhitePointGroup::_4POverMmmP));
-    /// assert_eq!(MagneticPointGroup::Grey(CrystalClass::_4OverMmm).black_white_group(), None);
+    /// assert_eq!(group.black_white_point_group(), Some(BlackWhitePointGroup::_4POverMmmP));
+    /// assert_eq!(MagneticPointGroup::Grey(CrystalClass::_4OverMmm).black_white_point_group(), None);
     /// # Ok::<(), symcrys::Error>(())
     /// ```
     #[must_use]
-    pub const fn black_white_group(self) -> Option<BlackWhitePointGroup> {
+    pub const fn black_white_point_group(self) -> Option<BlackWhitePointGroup> {
         match self {
             Self::White(_) | Self::Grey(_) => None,
             Self::BlackWhite(group) => Some(group),
@@ -457,19 +457,19 @@ impl MagneticPointGroup {
     pub fn default_setting(self) -> Setting<Self> {
         Setting {
             key: self,
-            index: 1,
+            number: 1,
         }
     }
 
-    /// The setting with the 1-based `index`.
+    /// The setting numbered `number`.
     ///
     /// # Errors
     ///
     /// [`Error::UnknownSetting`](crate::Error::UnknownSetting) where the group has no setting
-    /// with that index.
-    pub fn setting(self, index: usize) -> Result<Setting<Self>> {
+    /// of that number.
+    pub fn setting(self, number: usize) -> Result<Setting<Self>> {
         crate::error::named("MagneticPointGroup::setting", || {
-            select(self.settings(), index)
+            select(self.settings(), number)
         })
     }
 
@@ -537,21 +537,21 @@ impl MagneticPointGroup {
 
 impl Setting<MagneticPointGroup> {
     fn entry(self) -> &'static SettingEntry {
-        &self.key.entry().groups[usize::from(self.index) - 1]
+        &self.key.entry().groups[usize::from(self.number) - 1]
     }
 
     /// The unique axis of a monoclinic group: that of the setting of its class
-    /// ([`family_group`](Setting::family_group)).
+    /// ([`family_group_map`](Setting::family_group_map)).
     #[must_use]
     pub fn unique_axis(self) -> Option<UniqueAxis> {
-        self.family_group().setting().unique_axis()
+        self.family_group_map().setting().unique_axis()
     }
 
     /// The axes of a trigonal or hexagonal group: those of the setting of its class
-    /// ([`family_group`](Setting::family_group)).
+    /// ([`family_group_map`](Setting::family_group_map)).
     #[must_use]
     pub fn axes(self) -> Option<AxialSystem> {
-        self.family_group().setting().axes()
+        self.family_group_map().setting().axes()
     }
 }
 
@@ -574,9 +574,9 @@ impl GroupEntry {
                 .collect(),
         };
         let settings = (1..=groups.len())
-            .map(|index| Setting {
+            .map(|number| Setting {
                 key,
-                index: u8::try_from(index)
+                number: u8::try_from(number)
                     .expect("a magnetic point group has at most six settings"),
             })
             .collect();

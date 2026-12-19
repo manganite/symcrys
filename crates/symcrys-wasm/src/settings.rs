@@ -1,7 +1,7 @@
 //! The settings of the families of the catalogue for the class `Setting` of the layer in TypeScript
 //! (`crates/MAPPING.md`, "Keys and settings", rule K, decision 3): a setting holds its key and its
-//! 1-based index, which pass the boundary with each question and by which the native module asks
-//! the crate for the setting (`setting(index)` of the key); every answer is the crate's.
+//! number, which pass the boundary with each question and by which the native module asks
+//! the crate for the setting (`setting(number)` of the key); every answer is the crate's.
 
 use symcrys::lattices::{CellParameter, CellRestrictions};
 use symcrys::{FamilyGroupMap, Matrix, Setting};
@@ -203,27 +203,31 @@ macro_rules! families_where {
 }
 pub(crate) use families_where;
 
-/// The setting of the key `$key` of the type `$K` with the index `$index`, which an instance of
+/// The setting of the key `$key` of the type `$K` with the number `$number`, which an instance of
 /// `Setting` passes to `$op`.
 macro_rules! setting_of {
-    ($K:ty, $key:expr, $index:expr, $op:expr) => {{
+    ($K:ty, $key:expr, $number:expr, $op:expr) => {{
         let k: $K = $crate::keys::key($key, "the key", $op)?;
-        let index = $crate::keys::index_given($index, $op)?;
-        k.setting(index)
+        let number = $crate::keys::number_given($number, $op)?;
+        k.setting(number)
             .map_err($crate::boundary::Refusal::of($op))?
     }};
 }
 pub(crate) use setting_of;
 
 /// A setting as the fields of a flat result, in their order: the family of its key, as every
-/// result that holds a key gives it, the ordinal of the key and the index.
+/// result that holds a key gives it, the ordinal of the key and the number of the setting.
 pub(crate) struct SettingParts {
     family: &'static str,
     key: f64,
-    index: f64,
+    number: f64,
 }
 
-encode_fields!(SettingParts { family, key, index });
+encode_fields!(SettingParts {
+    family,
+    key,
+    number
+});
 
 impl SettingParts {
     /// The parts of `setting`, a result of `operation`.
@@ -234,7 +238,7 @@ impl SettingParts {
         Ok(Self {
             family: K::NAME,
             key: crate::keys::key_result(setting.key(), operation)?,
-            index: count_result(setting.index(), operation)?,
+            number: count_result(setting.number(), operation)?,
         })
     }
 }
@@ -264,7 +268,7 @@ where
     Flat::of(&SettingParts::of(setting, operation)?, operation)
 }
 
-/// `Setting.parse(K, text)`: the key and the index of the setting the crate reads from its text.
+/// `Setting.parse(K, text)`: the key and the number of the setting the crate reads from its text.
 ///
 /// # Errors
 ///
@@ -303,7 +307,7 @@ where
     })
 }
 
-/// `Setting.fromJSON(K, json)`: the key and the index of the setting the crate reads from the
+/// `Setting.fromJSON(K, json)`: the key and the number of the setting the crate reads from the
 /// JSON form, its text.
 ///
 /// # Errors
@@ -325,15 +329,15 @@ pub fn setting_from_json(
 ///
 /// # Errors
 ///
-/// The refusals of the boundary for the key and the index of an instance that is none.
+/// The refusals of the boundary for the key and the number of an instance that is none.
 #[wasm_bindgen]
 pub fn setting_to_string(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] number: &JsValue,
 ) -> Result<String, JsValue> {
     by_setting!(family, "toString", every, |K, _N, OPERATION| Ok(
-        setting_of!(K, key, index, OPERATION).to_string()
+        setting_of!(K, key, number, OPERATION).to_string()
     ))
 }
 
@@ -341,15 +345,15 @@ pub fn setting_to_string(
 ///
 /// # Errors
 ///
-/// The refusals of the boundary for the key and the index of an instance that is none.
+/// The refusals of the boundary for the key and the number of an instance that is none.
 #[wasm_bindgen]
 pub fn setting_is_default(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] number: &JsValue,
 ) -> Result<bool, JsValue> {
     by_setting!(family, "isDefault", every, |K, _N, OPERATION| Ok(
-        setting_of!(K, key, index, OPERATION).is_default()
+        setting_of!(K, key, number, OPERATION).is_default()
     ))
 }
 
@@ -357,15 +361,15 @@ pub fn setting_is_default(
 ///
 /// # Errors
 ///
-/// The refusals of the boundary for the key and the index of an instance that is none.
+/// The refusals of the boundary for the key and the number of an instance that is none.
 #[wasm_bindgen]
 pub fn setting_symbol(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] number: &JsValue,
 ) -> Result<String, JsValue> {
     by_setting!(family, "symbol", every, |K, _N, OPERATION| Ok(setting_of!(
-        K, key, index, OPERATION
+        K, key, number, OPERATION
     )
     .symbol()
     .to_owned()))
@@ -375,15 +379,15 @@ pub fn setting_symbol(
 ///
 /// # Errors
 ///
-/// The refusals of the boundary for the key and the index of an instance that is none.
+/// The refusals of the boundary for the key and the number of an instance that is none.
 #[wasm_bindgen]
 pub fn setting_full_symbol(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] number: &JsValue,
 ) -> Result<String, JsValue> {
     by_setting!(family, "fullSymbol", every, |K, _N, OPERATION| Ok(
-        setting_of!(K, key, index, OPERATION)
+        setting_of!(K, key, number, OPERATION)
             .full_symbol()
             .to_owned()
     ))
@@ -393,16 +397,16 @@ pub fn setting_full_symbol(
 ///
 /// # Errors
 ///
-/// The refusals of the boundary for the key and the index of an instance that is none.
+/// The refusals of the boundary for the key and the number of an instance that is none.
 #[wasm_bindgen]
 pub fn setting_operations(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] number: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
     by_setting!(family, "operations", every, |K, _N, OPERATION| Ok(
         operations::list(
-            setting_of!(K, key, index, OPERATION).operations(),
+            setting_of!(K, key, number, OPERATION).operations(),
             OPERATION
         )?
     ))
@@ -412,35 +416,35 @@ pub fn setting_operations(
 ///
 /// # Errors
 ///
-/// The refusals of the boundary for the key and the index of an instance that is none.
+/// The refusals of the boundary for the key and the number of an instance that is none.
 #[wasm_bindgen]
 pub fn setting_generators(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] number: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
     by_setting!(family, "generators", every, |K, _N, OPERATION| Ok(
         operations::list(
-            setting_of!(K, key, index, OPERATION).generators(),
+            setting_of!(K, key, number, OPERATION).generators(),
             OPERATION
         )?
     ))
 }
 
-/// `pointGroup()` of a setting of a group with translations: the key and the index of the setting
+/// `pointGroup()` of a setting of a group with translations: the key and the number of the setting
 /// of its point group.
 ///
 /// # Errors
 ///
-/// The refusals of the boundary for the key and the index of an instance that is none.
+/// The refusals of the boundary for the key and the number of an instance that is none.
 #[wasm_bindgen]
 pub fn setting_point_group(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] number: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
     by_setting!(family, "pointGroup", affine, |K, _N, OPERATION| {
-        let setting = setting_of!(K, key, index, OPERATION);
+        let setting = setting_of!(K, key, number, OPERATION);
         Ok(Flat::of(
             &SettingParts::of(setting.point_group(), OPERATION)?,
             OPERATION,
@@ -458,17 +462,17 @@ pub(crate) fn float_rows<const N: usize>(m: &Matrix<f64, N>) -> Vec<Vec<f64>> {
 ///
 /// # Errors
 ///
-/// The refusals of the boundary for the key and the index of an instance that is none.
+/// The refusals of the boundary for the key and the number of an instance that is none.
 #[wasm_bindgen]
 pub fn setting_lattice_basis(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] number: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
     by_setting!(family, "latticeBasis", point, |K, _N, OPERATION| Ok(
         Flat::of(
             &float_rows(
-                setting_of!(K, key, index, OPERATION)
+                setting_of!(K, key, number, OPERATION)
                     .lattice_basis()
                     .basis()
             ),
@@ -483,7 +487,7 @@ impl Encode for CellRestrictions {
     fn encode(&self, out: &mut Flat) {
         let members = |list: &[CellParameter]| list.iter().map(|&p| Member(p)).collect::<Vec<_>>();
         members(&self.parameters).encode(out);
-        self.equal
+        self.equal_parameters
             .iter()
             .map(|set| members(set))
             .collect::<Vec<_>>()
@@ -493,7 +497,7 @@ impl Encode for CellRestrictions {
             .map(|&(angle, value)| (Member(angle), value))
             .collect::<Vec<_>>()
             .encode(out);
-        self.non_acute
+        self.non_acute_angles
             .iter()
             .map(|&angle| Member(angle))
             .collect::<Vec<_>>()
@@ -506,16 +510,16 @@ impl Encode for CellRestrictions {
 ///
 /// # Errors
 ///
-/// The refusals of the boundary for the key and the index of an instance that is none.
+/// The refusals of the boundary for the key and the number of an instance that is none.
 #[wasm_bindgen]
 pub fn setting_cell_restrictions(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] number: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
     by_setting!(family, "cellRestrictions", point, |K, _N, OPERATION| Ok(
         Flat::of(
-            &setting_of!(K, key, index, OPERATION).cell_restrictions(),
+            &setting_of!(K, key, number, OPERATION).cell_restrictions(),
             OPERATION
         )?
     ))
@@ -526,15 +530,15 @@ pub fn setting_cell_restrictions(
 ///
 /// # Errors
 ///
-/// The refusals of the boundary for the key and the index of an instance that is none.
+/// The refusals of the boundary for the key and the number of an instance that is none.
 #[wasm_bindgen]
 pub fn setting_axes(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] number: &JsValue,
 ) -> Result<Option<String>, JsValue> {
     by_setting!(family, "axes", axes_query, |K, _N, OPERATION| {
-        let setting = setting_of!(K, key, index, OPERATION);
+        let setting = setting_of!(K, key, number, OPERATION);
         Ok(setting.axes().map(|a| a.name().to_owned()))
     })
 }
@@ -544,33 +548,33 @@ pub fn setting_axes(
 ///
 /// # Errors
 ///
-/// The refusals of the boundary for the key and the index of an instance that is none.
+/// The refusals of the boundary for the key and the number of an instance that is none.
 #[wasm_bindgen]
 pub fn setting_unique_axis(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] number: &JsValue,
 ) -> Result<Option<String>, JsValue> {
     by_setting!(family, "uniqueAxis", axes_query, |K, _N, OPERATION| {
-        let setting = setting_of!(K, key, index, OPERATION);
+        let setting = setting_of!(K, key, number, OPERATION);
         Ok(setting.unique_axis().map(|a| a.name().to_owned()))
     })
 }
 
-/// `familyGroup()` of a setting of a magnetic point group: the family of its family group F, the
-/// key and the index of the setting of F and the correspondence of the operations.
+/// `familyGroupMap()` of a setting of a magnetic point group: the family of its family group F, the
+/// key and the number of the setting of F and the correspondence of the operations.
 ///
 /// # Errors
 ///
-/// The refusals of the boundary for the key and the index of an instance that is none.
+/// The refusals of the boundary for the key and the number of an instance that is none.
 #[wasm_bindgen]
-pub fn setting_family_group(
+pub fn setting_family_group_map(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] number: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
-    by_setting!(family, "familyGroup", magnetic, |K, _N, OPERATION| {
-        let map = setting_of!(K, key, index, OPERATION).family_group();
+    by_setting!(family, "familyGroupMap", magnetic, |K, _N, OPERATION| {
+        let map = setting_of!(K, key, number, OPERATION).family_group_map();
         Ok(Flat::of(&FamilyGroupParts::of(map, OPERATION)?, OPERATION)?)
     })
 }
@@ -605,15 +609,15 @@ impl FamilyGroupParts {
 ///
 /// # Errors
 ///
-/// The refusals of the boundary for the key and the index of an instance that is none.
+/// The refusals of the boundary for the key and the number of an instance that is none.
 #[wasm_bindgen]
 pub fn setting_unitary_subgroup(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] number: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
     by_setting!(family, "unitarySubgroup", magnetic, |K, _N, OPERATION| {
-        let d = setting_of!(K, key, index, OPERATION).unitary_subgroup();
+        let d = setting_of!(K, key, number, OPERATION).unitary_subgroup();
         Ok(Flat::of(
             &crate::analyses::IdentifiedParts::of(d, OPERATION)?,
             OPERATION,

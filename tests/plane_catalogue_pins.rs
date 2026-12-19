@@ -63,7 +63,7 @@ fn plane_group_record(g: PlaneGroup) -> Value {
         "key": g.to_string(),
         "number": g.number(),
         "pointGroup": point.key().to_string(),
-        "pointGroupSetting": point.index(),
+        "pointGroupSetting": point.number(),
         "crystalSystem": system_name(g.crystal_system()),
         "bravaisLattice": g.bravais_lattice().to_string(),
         "pattersonSymmetry": g.patterson_symmetry().to_string(),
@@ -95,7 +95,7 @@ fn settings_list<K: CatalogueKey>(
 ) -> Value {
     settings
         .iter()
-        .map(|&s| json!({ "index": s.index(), "symbol": symbol(s), "isDefault": s.is_default() }))
+        .map(|&s| json!({ "index": s.number(), "symbol": symbol(s), "isDefault": s.is_default() }))
         .collect()
 }
 
@@ -126,8 +126,8 @@ fn baseline_answer(id: &str, settings: &BTreeMap<String, usize>) -> Option<Value
     }
     if let Some((key, symbol)) = subject.split_once(" | ") {
         let p = plane_point_group(key)?;
-        let index = settings[symbol];
-        let s = p.setting(index).expect("a pinned setting exists");
+        let number = settings[symbol];
+        let s = p.setting(number).expect("a pinned setting exists");
         return Some(match question {
             "symbol" => s.symbol().into(),
             "operations" => linear(s.operations()),

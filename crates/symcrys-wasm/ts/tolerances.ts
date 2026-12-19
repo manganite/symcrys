@@ -61,30 +61,6 @@ export const tolerances: {
    */
   readonly CRYSTAL_CLASS_ORDER: number;
   /**
-   * The largest denominator of a fraction written to rounding (`EXACT_FRACTION_EPSILON`): every
-   * decimal fraction of three places has such a denominator.
-   *
-   * @example
-   * ```ts
-   * import { tolerances } from 'symcrys';
-   *
-   * tolerances.EXACT_DENOMINATOR; // => 1000
-   * ```
-   */
-  readonly EXACT_DENOMINATOR: number;
-  /**
-   * A number within this of a fraction with a denominator of at most `EXACT_DENOMINATOR` is that
-   * fraction written to rounding, whatever the tolerance: 0.333333333 is 1/3.
-   *
-   * @example
-   * ```ts
-   * import { tolerances } from 'symcrys';
-   *
-   * tolerances.EXACT_FRACTION_EPSILON; // => 1e-9
-   * ```
-   */
-  readonly EXACT_FRACTION_EPSILON: number;
-  /**
    * The largest deviation per entry of an element of a group made exact from the exact
    * operation, so that an element is described within it.
    *
@@ -96,6 +72,29 @@ export const tolerances: {
    * ```
    */
   readonly EXACT_GROUP_MATCH: number;
+  /**
+   * The largest number of passes of the averaging that makes a group of Cartesian operations
+   * exact.
+   *
+   * @example
+   * ```ts
+   * import { tolerances } from 'symcrys';
+   *
+   * tolerances.EXACT_GROUP_PASSES; // => 50
+   * ```
+   */
+  readonly EXACT_GROUP_PASSES: number;
+  /**
+   * A group made exact must be orthogonal and closed under products to this per entry.
+   *
+   * @example
+   * ```ts
+   * import { tolerances } from 'symcrys';
+   *
+   * tolerances.EXACT_GROUP_RESIDUAL; // => 1e-9
+   * ```
+   */
+  readonly EXACT_GROUP_RESIDUAL: number;
   /**
    * A cell is degenerate where V/(abc), in the plane sin γ, is at most this.
    *
@@ -119,29 +118,6 @@ export const tolerances: {
    * ```
    */
   readonly HALF_LEAST_DISTANCE: number;
-  /**
-   * The largest number of passes of the averaging that makes a group of Cartesian operations
-   * exact.
-   *
-   * @example
-   * ```ts
-   * import { tolerances } from 'symcrys';
-   *
-   * tolerances.IDEAL_PASSES; // => 50
-   * ```
-   */
-  readonly IDEAL_PASSES: number;
-  /**
-   * A group made exact must be orthogonal and closed under products to this per entry.
-   *
-   * @example
-   * ```ts
-   * import { tolerances } from 'symcrys';
-   *
-   * tolerances.IDEAL_RESIDUAL; // => 1e-9
-   * ```
-   */
-  readonly IDEAL_RESIDUAL: number;
   /**
    * 2⁵³ − 1, the largest count an error gives, held exactly by a `number`.
    *
@@ -205,10 +181,35 @@ export const tolerances: {
    * ```ts
    * import { tolerances } from 'symcrys';
    *
-   * tolerances.SYMMETRY_ELEMENTS; // => 1000000
+   * tolerances.SYMMETRY_ELEMENT_COUNT; // => 1000000
    * ```
    */
-  readonly SYMMETRY_ELEMENTS: number;
+  readonly SYMMETRY_ELEMENT_COUNT: number;
+  /**
+   * The largest denominator of a fraction written to rounding (`WRITTEN_FRACTION_EPSILON`): every
+   * decimal fraction of three places has such a denominator.
+   *
+   * @example
+   * ```ts
+   * import { tolerances } from 'symcrys';
+   *
+   * tolerances.WRITTEN_FRACTION_DENOMINATOR; // => 1000
+   * ```
+   */
+  readonly WRITTEN_FRACTION_DENOMINATOR: number;
+  /**
+   * A number within this of a fraction with a denominator of at most
+   * `WRITTEN_FRACTION_DENOMINATOR` is that fraction written to rounding, whatever the tolerance:
+   * 0.333333333 is 1/3.
+   *
+   * @example
+   * ```ts
+   * import { tolerances } from 'symcrys';
+   *
+   * tolerances.WRITTEN_FRACTION_EPSILON; // => 1e-9
+   * ```
+   */
+  readonly WRITTEN_FRACTION_EPSILON: number;
   /**
    * The bound of a tolerance of operations, per matrix entry: `HALF_LEAST_DISTANCE`.
    *
@@ -249,10 +250,10 @@ export const tolerances: {
    * ```ts
    * import { tolerances } from 'symcrys';
    *
-   * tolerances.METRIC_TOLERANCE_BOUND > 0; // => true
+   * tolerances.METRIC_TENSORS_TOLERANCE_BOUND > 0; // => true
    * ```
    */
-  readonly METRIC_TOLERANCE_BOUND: number;
+  readonly METRIC_TENSORS_TOLERANCE_BOUND: number;
   /**
    * The bound of a tolerance of the components of tensors.
    *

@@ -52,10 +52,26 @@ impl SymbolFamily for FriezeGroup {
     }
 }
 
+impl FriezeGroup {
+    /// The key as text: the symbol of the group (`p11g`). It is the text that
+    /// [`Display`](fmt::Display) writes and [`FromStr`] reads back as the group.
+    ///
+    /// ```
+    /// use symcrys::frieze_groups::FriezeGroup;
+    ///
+    /// assert_eq!(FriezeGroup::P11g.symbol(), "p11g");
+    /// assert_eq!(FriezeGroup::P11g.to_string(), "p11g");
+    /// ```
+    #[must_use]
+    pub fn symbol(self) -> &'static str {
+        &Self::symbols(self).key
+    }
+}
+
 impl fmt::Display for FriezeGroup {
-    /// The symbol of the group, `p11g`.
+    /// The key, its [`symbol`](Self::symbol).
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&Self::symbols(*self).key)
+        f.write_str(self.symbol())
     }
 }
 

@@ -34,7 +34,7 @@ impl Root3 {
     ///
     /// For zero, a fault of the caller in the crate.
     pub(crate) fn reciprocal(&self) -> Self {
-        let three = BigFraction::of(Rational::integer(3).expect("3 is small"));
+        let three = BigFraction::of(Rational::from(3));
         let norm = self.a.mul(&self.a).sub(&three.mul(&self.b).mul(&self.b));
         let divide = |x: &BigFraction| x.div(&norm).expect("a number that is not zero");
         Self {
@@ -63,7 +63,7 @@ impl Root3 {
             self.a.is_zero(),
             "an entry of a frame of the catalogue is rational or a rational multiple of √3"
         );
-        let three = BigFraction::of(Rational::integer(3).expect("3 is small"));
+        let three = BigFraction::of(Rational::from(3));
         let magnitude = self.b.mul(&self.b).mul(&three).sqrt_to_f64();
         if self.b.cmp_value(&BigFraction::zero()).is_lt() {
             -magnitude
@@ -111,7 +111,7 @@ impl Ring for Root3 {
                 b: BigFraction::zero(),
             };
         }
-        let three = BigFraction::of(Rational::integer(3).expect("3 is small"));
+        let three = BigFraction::of(Rational::from(3));
         Self {
             a: self.a.mul(&other.a).add(&three.mul(&self.b).mul(&other.b)),
             b: self.a.mul(&other.b).add(&self.b.mul(&other.a)),

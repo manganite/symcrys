@@ -75,13 +75,19 @@ fn setting_indices_outside_the_range_are_refused() {
     let group = MagneticPointGroup::BlackWhite(BlackWhitePointGroup::_2PMPM);
     assert_eq!(
         group.setting(7),
-        Err(Error::UnknownSetting { index: 7, count: 6 })
+        Err(Error::UnknownSetting {
+            number: 7,
+            count: 6
+        })
     );
     assert_eq!(
         group.setting(0),
-        Err(Error::UnknownSetting { index: 0, count: 6 })
+        Err(Error::UnknownSetting {
+            number: 0,
+            count: 6
+        })
     );
-    assert_eq!(group.setting(6).unwrap().index(), 6);
+    assert_eq!(group.setting(6).unwrap().number(), 6);
 }
 
 #[test]

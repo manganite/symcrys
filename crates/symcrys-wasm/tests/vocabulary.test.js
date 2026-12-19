@@ -1,6 +1,6 @@
 // The vocabulary of the point groups (`crates/MAPPING.md`, the modules `crystal_classes`,
 // `plane_point_groups` and `line_point_groups`): the crystal systems and crystal families of space
-// and of the plane, the kinds of crystal form with their eigensymmetries, the condition on (hhl),
+// and of the plane, the types of crystal form with their eigensymmetries, the condition on (hhl),
 // the tensor properties and the holohedries of the lattice systems of space and of the plane, with
 // the values that the crate's tests anchor in print (ITA 2016 Tables 1.3.4.1, 2.1.1.1, 3.1.1.1,
 // 3.2.1.3 and 3.2.3.1), and the refusals of the boundary and of the crate.
@@ -48,7 +48,7 @@ test('the crystal systems and families are those of ITA', () => {
   // ITA 2016 Table 2.1.1.1 (p. 143): the trigonal and the hexagonal system form the hexagonal
   // family, whose lattices are hP and hR.
   assert.deepEqual(
-    ['Triclinic', 'Monoclinic', 'Orthorhombic', 'Tetragonal', 'Trigonal', 'Hexagonal', 'Cubic'].map(CrystalSystem.family),
+    ['Triclinic', 'Monoclinic', 'Orthorhombic', 'Tetragonal', 'Trigonal', 'Hexagonal', 'Cubic'].map(CrystalSystem.crystalFamily),
     ['Triclinic', 'Monoclinic', 'Orthorhombic', 'Tetragonal', 'Hexagonal', 'Hexagonal', 'Cubic'],
   );
   assert.deepEqual(CrystalSystem.latticeSystems('Trigonal'), ['Hexagonal', 'Rhombohedral']);
@@ -56,7 +56,7 @@ test('the crystal systems and families are those of ITA', () => {
   assert.equal(CrystalSystem.compare('Triclinic', 'Cubic'), -1);
   assert.equal(CrystalFamily.compare('Cubic', 'Hexagonal'), 1);
   assert.equal(PlaneCrystalSystem.compare('Hexagonal', 'Hexagonal'), 0);
-  throwsError(() => CrystalSystem.family('Rhombohedral'), TypeError);
+  throwsError(() => CrystalSystem.crystalFamily('Rhombohedral'), TypeError);
   throwsError(() => CrystalFamily.compare('Trigonal', 'Cubic'), TypeError);
   throwsError(() => PlaneCrystalSystem.compare('Cubic', 'Square'), TypeError);
   assert.ok(Object.isFrozen(CrystalSystem) && Object.isFrozen(CrystalFamily) && Object.isFrozen(PlaneCrystalSystem));
@@ -66,12 +66,12 @@ test('the crystal families of the plane are those of ITA', () => {
   // ITA 2016 Table 2.1.1.1 (p. 143), block "Two dimensions": in the plane each crystal system forms
   // the family of its name (§ 1.3.4.4.4, p. 40).
   assert.deepEqual(
-    ['Oblique', 'Rectangular', 'Square', 'Hexagonal'].map(PlaneCrystalSystem.family),
+    ['Oblique', 'Rectangular', 'Square', 'Hexagonal'].map(PlaneCrystalSystem.crystalFamily),
     ['Oblique', 'Rectangular', 'Square', 'Hexagonal'],
   );
   assert.equal(PlaneCrystalFamily.compare('Oblique', 'Hexagonal'), -1);
   assert.equal(PlaneCrystalFamily.compare('Square', 'Rectangular'), 1);
-  throwsError(() => PlaneCrystalSystem.family('Trigonal'), TypeError);
+  throwsError(() => PlaneCrystalSystem.crystalFamily('Trigonal'), TypeError);
   throwsError(() => PlaneCrystalFamily.compare('Monoclinic', 'Square'), TypeError);
   assert.ok(Object.isFrozen(PlaneCrystalFamily));
 });
@@ -107,7 +107,7 @@ const FORMS = `1:∞m 2:∞/mm 2:mm2 4:222 4:mm2 4:mmm 8:mmm 4:4mm 4:-42m 4:4/mm
 12:-62m 12:6/mmm 12:6/mmm 24:6/mmm 4:-43m 6:m-3m 8:m-3m 12:23 12:m-3 12:-43m 12:-43m 12:m-3m 24:m-3
 24:m-3m 24:m-3m 24:432 24:-43m 24:m-3m 48:m-3m`.split(/\s+/).map((e) => e.split(':'));
 
-test('the kinds of crystal form are the 47 of ITA with their faces and eigensymmetries', () => {
+test('the types of crystal form are the 47 of ITA with their faces and eigensymmetries', () => {
   assert.equal(CrystalFormType.ALL.length, 47);
   for (const [i, kind] of CrystalFormType.ALL.entries()) {
     const [faces, eigensymmetry] = FORMS[i];
@@ -129,7 +129,7 @@ test('the kinds of crystal form are the 47 of ITA with their faces and eigensymm
   throwsError(() => CrystalFormType.faces('Hexahedron'), TypeError);
 });
 
-test('the kinds of edge form of the plane and of form of the line', () => {
+test('the types of edge form of the plane and of form of the line', () => {
   // ITA 2016 Table 3.2.3.1 (pp. 742–744): the edges of each form; the eigensymmetry of the
   // square is 4mm, of the dihexagon 6mm.
   assert.deepEqual(PlaneCrystalFormType.ALL.map(PlaneCrystalFormType.edges), [1, 2, 2, 4, 4, 8, 3, 6, 6, 12]);

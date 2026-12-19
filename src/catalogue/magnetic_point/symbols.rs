@@ -108,7 +108,7 @@ impl MagneticPointGroup {
     /// p. 110); `G(H)` for a black-and-white group, H the class of the operations without time
     /// reversal (`D4h(D2d)`; Table 1.5.2.3, pp. 111–112). It names no orientation.
     #[must_use]
-    pub fn schoenflies(self) -> &'static str {
+    pub fn schoenflies_symbol(self) -> &'static str {
         SCHOENFLIES.get(self, schoenflies)
     }
 
@@ -121,10 +121,10 @@ impl MagneticPointGroup {
     /// prints one grey group, without the dot (`4:21̲`, Table 1.5.2.1, p. 110). It names no
     /// orientation.
     #[must_use]
-    pub fn shubnikov(self) -> &'static str {
+    pub fn shubnikov_symbol(self) -> &'static str {
         SHUBNIKOV.get(self, |group| match group {
-            Self::White(c) => c.shubnikov().into(),
-            Self::Grey(c) => format!("{}\u{b7}1\u{332}", c.shubnikov()).into(),
+            Self::White(c) => c.shubnikov_symbol().into(),
+            Self::Grey(c) => format!("{}\u{b7}1\u{332}", c.shubnikov_symbol()).into(),
             Self::BlackWhite(_) => {
                 shubnikov(&elements(group.default_setting().operations())).into()
             }
@@ -132,26 +132,60 @@ impl MagneticPointGroup {
     }
 }
 
+impl MagneticPointGroup {
+    /// The key as text: the crystal class for a white group, the class followed by `1'` for a grey
+    /// group (`321'`), the short symbol of ITC Vol. D Table 1.5.2.3 for a black-and-white group
+    /// (`4'/mmm'`, `32'`). It is the text that
+    /// [`Display`](fmt::Display) writes and [`FromStr`] reads back as the group.
+    ///
+    /// ```
+    /// use symcrys::crystal_classes::CrystalClass;
+    /// use symcrys::magnetic_point_groups::MagneticPointGroup;
+    ///
+    /// assert_eq!(MagneticPointGroup::Grey(CrystalClass::_32).symbol(), "321'");
+    /// assert_eq!(MagneticPointGroup::Grey(CrystalClass::_32).to_string(), "321'");
+    /// ```
+    #[must_use]
+    pub fn symbol(self) -> &'static str {
+        &Self::symbols(self).key
+    }
+}
+
 impl fmt::Display for MagneticPointGroup {
-    /// The key: the crystal class for a white group, the class followed by `1'` for a grey group
-    /// (`321'`), the short symbol of ITC Vol. D Table 1.5.2.3 for a black-and-white group
-    /// (`4'/mmm'`, `32'`).
+    /// The key, its [`symbol`](Self::symbol).
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&Self::symbols(*self).key)
+        f.write_str(self.symbol())
+    }
+}
+
+impl BlackWhitePointGroup {
+    /// The key as text, the short symbol of ITC Vol. D Table 1.5.2.3 (`4'/mmm'`), that of the
+    /// group as a magnetic point group. It is the text that [`Display`](fmt::Display) writes and
+    /// [`FromStr`] reads back as the group.
+    ///
+    /// ```
+    /// use symcrys::magnetic_point_groups::BlackWhitePointGroup;
+    ///
+    /// assert_eq!(BlackWhitePointGroup::_4POverMmmP.symbol(), "4'/mmm'");
+    /// assert_eq!(BlackWhitePointGroup::_4POverMmmP.to_string(), "4'/mmm'");
+    /// ```
+    #[must_use]
+    pub fn symbol(self) -> &'static str {
+        MagneticPointGroup::BlackWhite(self).symbol()
     }
 }
 
 impl fmt::Display for BlackWhitePointGroup {
-    /// The key, the short symbol of ITC Vol. D Table 1.5.2.3 (`4'/mmm'`).
+    /// The key, its [`symbol`](Self::symbol).
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        MagneticPointGroup::BlackWhite(*self).fmt(f)
+        f.write_str(self.symbol())
     }
 }
 
-/// The Schoenflies symbol of a magnetic point group, as [`MagneticPointGroup::schoenflies`]
+/// The Schoenflies symbol of a magnetic point group, as [`MagneticPointGroup::schoenflies_symbol`]
 /// describes it.
 fn schoenflies(group: MagneticPointGroup) -> Box<str> {
-    let name = |c: CrystalClass| schoenflies_in_vol_d(c.schoenflies());
+    let name = |c: CrystalClass| schoenflies_in_vol_d(c.schoenflies_symbol());
     match group {
         MagneticPointGroup::White(c) => name(c).into(),
         MagneticPointGroup::Grey(c) => format!("{}R", name(c)).into(),
@@ -175,12 +209,12 @@ impl ReadingFamily for MagneticPointGroup {
 
     /// The Schoenflies symbol, as ITC Vol. D writes it and with `C3i` for `S6`, as ITA writes it.
     fn group_names(group: Self) -> Vec<String> {
-        let name = group.schoenflies();
+        let name = group.schoenflies_symbol();
         vec![name.to_string(), schoenflies_in_ita(name)]
     }
 
     fn shubnikov_of(group: Self) -> Option<&'static str> {
-        Some(group.shubnikov())
+        Some(group.shubnikov_symbol())
     }
 }
 
@@ -227,7 +261,7 @@ impl FromStr for BlackWhitePointGroup {
 /// The entries of the full symbol of a setting of a crystal class along its symmetry directions:
 /// those of its white and grey groups, whose `1'` is no position.
 fn class_entries(setting: Setting<CrystalClass>) -> Box<[Option<Box<str>>]> {
-    CrystalClass::symbols(setting.key()).settings[setting.index() - 1]
+    CrystalClass::symbols(setting.key()).settings[setting.number() - 1]
         .entries
         .clone()
 }

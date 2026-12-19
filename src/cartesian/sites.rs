@@ -59,7 +59,7 @@ fn setting_of<K: CartesianFamily<N, T>, const N: usize, T: TimeReversal>(
             })
             .collect()
     });
-    &all[setting.index() - 1]
+    &all[setting.number() - 1]
 }
 
 /// The Cartesian operations of a setting as a Cartesian group.

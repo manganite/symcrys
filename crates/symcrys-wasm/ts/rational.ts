@@ -131,11 +131,11 @@ export class Rational {
    * ```ts
    * import { Rational } from 'symcrys';
    *
-   * Rational.integer(-5).toString(); // => '-5'
+   * Rational.from(-5).toString(); // => '-5'
    * ```
    */
-  static integer(n: number): Rational {
-    return rationalOfData(call(() => native.rational_integer(n)));
+  static from(n: number): Rational {
+    return rationalOfData(call(() => native.rational_from(n)));
   }
 
   /**

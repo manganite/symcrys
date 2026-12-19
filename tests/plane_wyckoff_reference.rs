@@ -114,7 +114,7 @@ fn every_printed_special_position_holds_the_points_its_coordinates_name() {
                 let point = Vector::new([0, 1].map(|i| {
                     let mut v = t[i];
                     for (j, p) in parameters.iter().enumerate() {
-                        let c = Rational::integer(w.rows()[i][j]).unwrap();
+                        let c = Rational::try_from(w.rows()[i][j]).unwrap();
                         v = v.checked_add(c.checked_mul(*p).unwrap()).unwrap();
                     }
                     v

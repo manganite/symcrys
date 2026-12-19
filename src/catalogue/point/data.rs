@@ -38,7 +38,7 @@ const MIRROR_RHOMBOHEDRAL: Matrix<i64, 3> = Matrix::new([[0, 0, 1], [0, 1, 0], [
 pub(super) enum Source {
     /// ITA's selected generators.
     Printed(&'static [Matrix<i64, 3>]),
-    /// The generators of the setting with the 1-based index `from`, in the basis of the
+    /// The generators of the setting numbered `from`, in the basis of the
     /// setting `basis` of it (ITA 2016 Table 1.5.4.4, pp. 97–98).
     Changed {
         from: usize,

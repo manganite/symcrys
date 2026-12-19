@@ -28,16 +28,20 @@ impl TensorRank {
     pub const fn number(self) -> usize {
         self as usize
     }
+}
+
+impl TryFrom<usize> for TensorRank {
+    type Error = Error;
 
     /// The rank of a number of indices.
     ///
     /// # Errors
     ///
     /// [`Error::InvalidInput`] for more than 4.
-    pub fn new(indices: usize) -> Result<Self> {
-        crate::error::named("TensorRank::new", || {
+    fn try_from(indices: usize) -> Result<Self> {
+        crate::error::named("TensorRank::try_from", || {
             Self::ALL.get(indices).copied().ok_or(Error::InvalidInput {
-                operation: "TensorRank::new",
+                operation: "TensorRank::try_from",
                 reason: "a tensor of the crate has 0 to 4 indices: pass a rank of 0 to 4",
             })
         })
@@ -71,21 +75,21 @@ pub enum TimeParity {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[must_use]
 pub enum IntrinsicSymmetry {
-    /// No intrinsic symmetry, `Vⁿ` (text form `none`).
+    /// No intrinsic symmetry, `Vⁿ` (text form `general`).
     General,
-    /// The first two indices interchangeable, `[V²]Vⁿ⁻²`; rank 2 or more.
+    /// The first two indices exchangeable, `[V²]Vⁿ⁻²`; rank 2 or more.
     SymmetricFirstPair,
-    /// The last two indices interchangeable, `Vⁿ⁻²[V²]` (piezoelectric, second-harmonic
+    /// The last two indices exchangeable, `Vⁿ⁻²[V²]` (piezoelectric, second-harmonic
     /// generation); rank 2 or more.
     SymmetricLastPair,
-    /// Every index interchangeable, `[Vⁿ]` (second-harmonic generation under Kleinman's condition);
+    /// Every index exchangeable, `[Vⁿ]` (second-harmonic generation under Kleinman's condition);
     /// rank 2 or more.
     TotallySymmetric,
     /// The two indices antisymmetric, `{V²}`; rank 2.
     Antisymmetric,
-    /// Both pairs symmetric, not interchangeable, `[V²][V²]` (photoelasticity); rank 4.
+    /// Both pairs symmetric, not exchangeable, `[V²][V²]` (photoelasticity); rank 4.
     SymmetricPairs,
-    /// Both pairs symmetric and interchangeable, `[[V²][V²]]` (elastic stiffness, Voigt's notation);
+    /// Both pairs symmetric and exchangeable, `[[V²][V²]]` (elastic stiffness, Voigt's notation);
     /// rank 4.
     SymmetricPairsExchangeable,
 }
@@ -144,7 +148,7 @@ impl IntrinsicSymmetry {
 pub struct TensorSpec {
     rank: TensorRank,
     kind: TensorKind,
-    intrinsic: IntrinsicSymmetry,
+    intrinsic_symmetry: IntrinsicSymmetry,
 }
 
 impl TensorSpec {
@@ -155,9 +159,13 @@ impl TensorSpec {
     /// [`Error::InvalidInput`] for an intrinsic symmetry that does not apply at the rank (a
     /// symmetric pair at rank 0 or 1, symmetric pairs at another rank than 4, antisymmetry at
     /// another rank than 2).
-    pub fn new(rank: TensorRank, kind: TensorKind, intrinsic: IntrinsicSymmetry) -> Result<Self> {
+    pub fn new(
+        rank: TensorRank,
+        kind: TensorKind,
+        intrinsic_symmetry: IntrinsicSymmetry,
+    ) -> Result<Self> {
         crate::error::named("TensorSpec::new", || {
-            if !intrinsic.applies_at(rank) {
+            if !intrinsic_symmetry.applies_at(rank) {
                 return Err(Error::InvalidInput {
                     operation: "TensorSpec::new",
                     reason: "the intrinsic symmetry does not apply at the rank: a symmetric pair or total \
@@ -168,7 +176,7 @@ impl TensorSpec {
             Ok(Self {
                 rank,
                 kind,
-                intrinsic,
+                intrinsic_symmetry,
             })
         })
     }
@@ -184,15 +192,15 @@ impl TensorSpec {
     }
 
     /// The intrinsic symmetry.
-    pub const fn intrinsic(self) -> IntrinsicSymmetry {
-        self.intrinsic
+    pub const fn intrinsic_symmetry(self) -> IntrinsicSymmetry {
+        self.intrinsic_symmetry
     }
 
     /// The 0-based position of the specification among all, for the caches.
     pub(crate) fn ordinal(self) -> usize {
         let intrinsic = IntrinsicSymmetry::ALL
             .iter()
-            .position(|&i| i == self.intrinsic)
+            .position(|&i| i == self.intrinsic_symmetry)
             .expect("every intrinsic symmetry is listed");
         (self.rank.number() * 2 + self.kind as usize) * 7 + intrinsic
     }

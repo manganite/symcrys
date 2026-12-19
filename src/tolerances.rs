@@ -17,22 +17,22 @@ use crate::tensor::TensorRank;
 pub(crate) mod kinds;
 
 pub(crate) use kinds::{
-    Components, Directions, Metric, Operations, Points, Tolerance, reason_of_bound,
+    Components, Directions, MetricTensors, Operations, Points, Tolerance, reason_of_bound,
 };
 
 /// A number of a caller within this of a fraction with a denominator of at most
-/// [`EXACT_DENOMINATOR`] is that fraction written to rounding, whatever the tolerance: 0.333333333
-/// is 1/3. A convention of the crate (`docs/conventions.md`, "Fractions written to rounding"):
-/// twice the rounding of a fraction written to nine decimals, so that such a fraction is read as
-/// itself, and far above the rounding of one computed in binary64.
-pub const EXACT_FRACTION_EPSILON: f64 = 1e-9;
+/// [`WRITTEN_FRACTION_DENOMINATOR`] is that fraction written to rounding, whatever the tolerance:
+/// 0.333333333 is 1/3. A convention of the crate (`docs/conventions.md`, "Fractions written to
+/// rounding"): twice the rounding of a fraction written to nine decimals, so that such a fraction
+/// is read as itself, and far above the rounding of one computed in binary64.
+pub const WRITTEN_FRACTION_EPSILON: f64 = 1e-9;
 
-/// The largest denominator of a fraction written to rounding ([`EXACT_FRACTION_EPSILON`]). A
+/// The largest denominator of a fraction written to rounding ([`WRITTEN_FRACTION_EPSILON`]). A
 /// convention of the crate (`docs/conventions.md`, "Fractions written to rounding"): every
 /// decimal fraction of three places has such a denominator (0.375 is 3/8), and a number that is
-/// no such fraction lies within [`EXACT_FRACTION_EPSILON`] of one with a chance of about 6·10⁻⁴,
+/// no such fraction lies within [`WRITTEN_FRACTION_EPSILON`] of one with a chance of about 6·10⁻⁴,
 /// as about 3·1000²/π² of them lie in an interval of length 1, each with a window of 2·10⁻⁹.
-pub const EXACT_DENOMINATOR: i64 = 1000;
+pub const WRITTEN_FRACTION_DENOMINATOR: i64 = 1000;
 
 /// 2⁶³, the magnitude of a number that no numerator or denominator of a [`Rational`] reaches: a
 /// number at least this large has no fraction. Derived from the representation of a
@@ -204,47 +204,47 @@ pub const HALF_LEAST_DISTANCE: f64 = std::f64::consts::SQRT_2 / 6.0;
 /// change at the fixed point is derived (the averaging does not contract a perturbation by
 /// conjugation), so that a test measures its margin over every group of the catalogue and the
 /// icosahedral group with time reversal in random orientations: each settles in a few passes,
-/// far below [`IDEAL_PASSES`].
+/// far below [`EXACT_GROUP_PASSES`].
 #[allow(clippy::cast_precision_loss)]
-pub(crate) fn ideal_settled(order: usize, dimension: usize) -> f64 {
+pub(crate) fn exact_group_settled(order: usize, dimension: usize) -> f64 {
     2.0 * ((order + dimension) * dimension) as f64 * (f64::EPSILON / 2.0)
 }
 
 /// The largest number of passes of the averaging and of the square root of its metric. A
 /// threshold of the crate (`docs/conventions.md`, "Bounds"), whose margin over every group of the
 /// catalogue in random orientations a test measures.
-pub const IDEAL_PASSES: usize = 50;
+pub const EXACT_GROUP_PASSES: usize = 50;
 
 /// An entry of a group made exact within this of 0, ±1/2, ±√2/2, ±√3/2 or ±1 is set to it, so
 /// that exact input stays exact. A threshold of the crate (`docs/conventions.md`, "Bounds"),
 /// whose margin over the exact groups of the catalogue in random orientations a test measures;
 /// it stays small, as an entry of a group made exact from rounded input may lie that far from
 /// such a value by right, and setting it would cost orthogonality.
-pub(crate) const IDEAL_SNAP: f64 = 1e-12;
+pub(crate) const EXACT_GROUP_SNAP: f64 = 1e-12;
 
 /// A group made exact must be orthogonal and closed under products to this per entry. A
 /// threshold of the crate (`docs/conventions.md`, "Bounds"), whose margin over every group of the
 /// catalogue in random orientations a test measures.
-pub const IDEAL_RESIDUAL: f64 = 1e-9;
+pub const EXACT_GROUP_RESIDUAL: f64 = 1e-9;
 
 /// Two elements of a closure closer than this many times the tolerance, at most
 /// [`HALF_LEAST_DISTANCE`], are one operation collected twice with different errors. A
 /// convention of the crate (`docs/conventions.md`, "Bounds").
 pub const NEAR_COPIES_FACTOR: f64 = 10.0;
 
-/// Two matrices computed from a group exact to [`IDEAL_RESIDUAL`] by up to [`CALLER_GROUP_ORDER`]
-/// products each, which stand for the same element (a power and the identity, a product and an
-/// element, two projectors onto one fixed space), differ by less than this per entry; an entry of
-/// such a projector below it is zero, and the trace of an element lies within N times it of that
-/// of the exact operation, so that an element is described within it
+/// Two matrices computed from a group exact to [`EXACT_GROUP_RESIDUAL`] by up to
+/// [`CALLER_GROUP_ORDER`] products each, which stand for the same element (a power and the
+/// identity, a product and an element, two projectors onto one fixed space), differ by less than
+/// this per entry; an entry of such a projector below it is zero, and the trace of an element lies
+/// within N times it of that of the exact operation, so that an element is described within it
 /// ([`CartesianGroup::describe_operations`](crate::CartesianGroup::describe_operations)). Derived:
-/// a product of two elements lies within the residual of an element per entry, so within N times
-/// it in the Frobenius norm, which a factor orthogonal to the residual keeps to second order; k
+/// a product of two elements lies within the residual of an element per entry, so within N times it
+/// in the Frobenius norm, which a factor orthogonal to the residual keeps to second order; k
 /// products drift by at most k·N times the residual, two such matrices by twice that, here for k =
 /// [`CALLER_GROUP_ORDER`] and N = 3, the largest dimension, so that one bound serves every
 /// dimension and order.
 #[allow(clippy::cast_precision_loss)]
-pub const EXACT_GROUP_MATCH: f64 = 2.0 * (CALLER_GROUP_ORDER * 3) as f64 * IDEAL_RESIDUAL;
+pub const EXACT_GROUP_MATCH: f64 = 2.0 * (CALLER_GROUP_ORDER * 3) as f64 * EXACT_GROUP_RESIDUAL;
 
 /// A catalogue group turned onto a caller's group made exact matches it to this per entry, and
 /// axes of the two groups are parallel, or at the same angle, to this in their dot products. A
@@ -368,14 +368,14 @@ pub(crate) const FRIEZE_GROUP_ORDER: usize = 4;
 /// of 10⁶ elements, about 400 × 400 cells of `p6mm`, takes about 0.2 GB in the plane and 0.3 GB in
 /// space and some seconds to compute; a box that meets more is refused before its elements are
 /// listed.
-pub const SYMMETRY_ELEMENTS: usize = 1_000_000;
+pub const SYMMETRY_ELEMENT_COUNT: usize = 1_000_000;
 
 /// 2⁵³ − 1, the largest count an error gives: the largest integer n such that binary64 represents
 /// every integer from 0 to n + 1 exactly, so that a count up to it is held exactly, and told apart
 /// from the next, by every language whose numbers are binary64. A larger count is given as this,
 /// and the text of an error with this count says "at least"
-/// ([`Error::ElementsExceeded`](crate::Error::ElementsExceeded)). Derived from the representation
-/// of numbers: the significand of binary64 has 53 bits.
+/// ([`Error::SymmetryElementsExceeded`](crate::Error::SymmetryElementsExceeded)). Derived from the
+/// representation of numbers: the significand of binary64 has 53 bits.
 pub const LARGEST_EXACT_COUNT: u64 = (1 << 53) - 1;
 
 #[cfg(test)]

@@ -82,9 +82,9 @@ impl<const N: usize, T: TimeReversal> CartesianOp<N, T> {
     /// [`Error::NotCrystallographic`] for one that is no rotation by 360°/n, n = 1, 2, 3, 4, 6,
     /// about its fixed space, nor a reflection, nor, in odd dimension, the product of such a
     /// rotation with the inversion, within N times the tolerance in the trace, the sum of N
-    /// entries, and per entry. The kind and the order rest on the trace; the ideal operation each
+    /// entries, and per entry. The kind and the order rest on the trace; the exact operation each
     /// entry is compared with is rebuilt from the axis read off the matrix, which carries an error
-    /// of its own, so that the entries take the bound of the trace. The ideal carries rounding up
+    /// of its own, so that the entries take the bound of the trace. The exact operation carries rounding up
     /// to `f64::EPSILON` per entry (√3/2, 1/√2), so a tolerance below about 10⁻¹⁶ is too small
     /// even for an exact operation.
     pub fn describe_with(
@@ -174,7 +174,7 @@ fn longest_column<const N: usize>(m: &Matrix<f64, N>) -> Option<Vector<f64, N>> 
             (best, length) = (column, squared);
         }
     }
-    best.normalize().ok()
+    best.normalised().ok()
 }
 
 /// The axis of a rotation `r` of order n ≥ 2, its fixed space: the image of the projector of its
@@ -248,7 +248,7 @@ pub(crate) fn rotation_about<const N: usize>(
     }))
 }
 
-/// The order of a matrix of a group exact to [`IDEAL_RESIDUAL`](crate::tolerances::IDEAL_RESIDUAL),
+/// The order of a matrix of a group exact to [`EXACT_GROUP_RESIDUAL`](crate::tolerances::EXACT_GROUP_RESIDUAL),
 /// or of ±1 times one: the least power within [`EXACT_GROUP_MATCH`] of the identity, a divisor of
 /// the order of the group; none up to `bound`.
 pub(crate) fn order_of<const N: usize>(r: &Matrix<f64, N>, bound: usize) -> Option<usize> {
@@ -269,7 +269,7 @@ pub(crate) fn order_of<const N: usize>(r: &Matrix<f64, N>, bound: usize) -> Opti
 /// 2 cos φ = tr r − (N − 2) is (√5 − 1)/2 or −(√5 + 1)/2. An improper matrix of even dimension is
 /// a reflection, of order 2; on the line the rotation part is 1. `index` is the position of a
 /// caller's operation, none for an element the operations generate.
-pub(crate) fn check_rotation_order<const N: usize>(
+pub(crate) fn check_crystallographic_order<const N: usize>(
     m: &Matrix<f64, N>,
     index: Option<usize>,
     bound: f64,
@@ -292,7 +292,7 @@ pub(crate) fn check_rotation_order<const N: usize>(
     if fivefold <= bound {
         Ok(())
     } else {
-        Err(Error::RotationOrder {
+        Err(Error::NotCrystallographicOrder {
             index,
             deviation: crystallographic.min(fivefold),
         })
@@ -305,7 +305,7 @@ pub(crate) fn check_orthogonal<const N: usize>(
     index: usize,
     tolerance: f64,
 ) -> Result<()> {
-    let deviation = m.orthogonality_defect();
+    let deviation = m.orthogonality_deviation();
     if deviation < tolerance {
         Ok(())
     } else {
@@ -339,14 +339,14 @@ pub(crate) fn describe<const N: usize, T: TimeReversal>(
     sign: Tolerance<Operations>,
 ) -> Result<CartesianOperationDescription<N>> {
     check_orthogonal(&op.matrix, index, t)?;
-    // The trace sums N entries, each within the tolerance; the entries are compared with an ideal
-    // rebuilt from the axis read off the matrix, whose error adds to theirs, within the same bound.
+    // The trace sums N entries, each within the tolerance; the entries are compared with an exact
+    // operation rebuilt from the axis read off the matrix, whose error adds to theirs, within the same bound.
     #[allow(clippy::cast_precision_loss)]
     let bound = N as f64 * t;
     let has_time_reversal = op.has_time_reversal();
     let not_crystallographic = |deviation| Error::NotCrystallographic { index, deviation };
-    let near = |r: &Matrix<f64, N>, ideal: &Matrix<f64, N>| {
-        let deviation = r.max_deviation(ideal);
+    let near = |r: &Matrix<f64, N>, exact: &Matrix<f64, N>| {
+        let deviation = r.max_deviation(exact);
         if deviation < bound {
             Ok(())
         } else {

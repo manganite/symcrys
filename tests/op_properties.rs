@@ -188,7 +188,7 @@ proptest! {
     fn a_change_that_keeps_no_lattice_of_the_operation_is_refused(w in word(&CUBIC)) {
         // P = diag(2, 1, 1) doubles a: an operation that maps a onto b or c is no integer matrix
         // in the new basis.
-        let two = Rational::integer(2).unwrap();
+        let two = Rational::from(2);
         let (z, o) = (Rational::ZERO, Rational::ONE);
         let c = CoordinateChange::from_linear(Matrix::new([[two, z, z], [z, o, z], [z, z, o]])).unwrap();
         let point = PointOp::<3>::new(w, (), NonMagnetic).unwrap();

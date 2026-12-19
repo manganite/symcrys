@@ -232,7 +232,7 @@ fn printed_operation(text: &str) -> LineOperation {
     };
     (
         w,
-        Rational::integer(translation.parse().unwrap()).unwrap(),
+        Rational::try_from(translation.parse::<i64>().unwrap()).unwrap(),
         reversed,
     )
 }
@@ -269,7 +269,7 @@ fn printed_point_group(symbol: &str) -> BTreeSet<(i64, bool)> {
 fn line_operation(w: i64, t: i64) -> AffineOp<1> {
     AffineOp::new(
         Matrix::new([[w]]),
-        Vector::new([Rational::integer(t).unwrap()]),
+        Vector::new([Rational::try_from(t).unwrap()]),
         crate::op::NonMagnetic,
     )
     .unwrap()
@@ -603,7 +603,7 @@ fn intrinsic<const N: usize>(
                 power = power.compose(e).unwrap();
                 k += 1;
             }
-            let k = Rational::integer(k).unwrap();
+            let k = Rational::from(k);
             let v = Vector::new(
                 power
                     .translation_vector()

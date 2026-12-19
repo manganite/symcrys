@@ -113,7 +113,7 @@ pub fn tensor_rank_from(
         "the number of indices",
         OPERATION,
     )?;
-    Ok(TensorRank::new(n)
+    Ok(TensorRank::try_from(n)
         .map_err(Refusal::of(OPERATION))?
         .name()
         .to_owned())
@@ -140,7 +140,7 @@ fn spec_result(spec: TensorSpec) -> Vec<String> {
     vec![
         spec.rank().name().to_owned(),
         spec.kind().name().to_owned(),
-        spec.intrinsic().name().to_owned(),
+        spec.intrinsic_symmetry().name().to_owned(),
     ]
 }
 
@@ -173,13 +173,13 @@ pub fn tensor_rank_from_json(
 pub(crate) fn spec_given(
     rank: &JsValue,
     kind: &JsValue,
-    intrinsic: &JsValue,
+    intrinsic_symmetry: &JsValue,
     operation: &'static str,
 ) -> Result<TensorSpec, Refusal> {
     TensorSpec::new(
         member(rank, "rank", operation)?,
         member(kind, "kind", operation)?,
-        member(intrinsic, "intrinsic", operation)?,
+        member(intrinsic_symmetry, "intrinsicSymmetry", operation)?,
     )
     .map_err(Refusal::of(operation))
 }
@@ -189,18 +189,18 @@ pub(crate) fn spec_given(
 pub(crate) fn magnetic_spec_given(
     rank: &JsValue,
     kind: &JsValue,
-    intrinsic: &JsValue,
+    intrinsic_symmetry: &JsValue,
     time_parity: &JsValue,
     operation: &'static str,
 ) -> Result<MagneticTensorSpec, Refusal> {
     Ok(MagneticTensorSpec::new(
-        spec_given(rank, kind, intrinsic, operation)?,
+        spec_given(rank, kind, intrinsic_symmetry, operation)?,
         member(time_parity, "timeParity", operation)?,
     ))
 }
 
-/// `new TensorSpec(rank, kind, intrinsic)` and `TensorSpec.fromJSON(json)` (`from_json`): the
-/// fields of the specification the crate makes, which it checks.
+/// `new TensorSpec(rank, kind, intrinsicSymmetry)` and `TensorSpec.fromJSON(json)` (`from_json`):
+/// the fields of the specification the crate makes, which it checks.
 ///
 /// # Errors
 ///
@@ -210,7 +210,7 @@ pub(crate) fn magnetic_spec_given(
 pub fn tensor_spec_new(
     #[wasm_bindgen(unchecked_param_type = "unknown")] rank: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] kind: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "unknown")] intrinsic: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "unknown")] intrinsic_symmetry: &JsValue,
     from_json: bool,
 ) -> Result<Vec<String>, JsValue> {
     let operation = if from_json {
@@ -218,7 +218,12 @@ pub fn tensor_spec_new(
     } else {
         "TensorSpec"
     };
-    Ok(spec_result(spec_given(rank, kind, intrinsic, operation)?))
+    Ok(spec_result(spec_given(
+        rank,
+        kind,
+        intrinsic_symmetry,
+        operation,
+    )?))
 }
 
 /// `equals(other)` of `TensorSpec`: the crate's equality of the specifications of the fields.
@@ -233,12 +238,14 @@ pub fn tensor_spec_equals(
 ) -> Result<bool, JsValue> {
     const OPERATION: &str = "TensorSpec.equals";
     let read = |fields: &JsValue| -> Result<TensorSpec, Refusal> {
-        let [rank, kind, intrinsic] = &entries(fields, "the specification", OPERATION)?[..] else {
+        let [rank, kind, intrinsic_symmetry] =
+            &entries(fields, "the specification", OPERATION)?[..]
+        else {
             return Err(Refusal::Type(format!(
                 "{OPERATION}: a specification has a rank, a kind and an intrinsic symmetry"
             )));
         };
-        spec_given(rank, kind, intrinsic, OPERATION)
+        spec_given(rank, kind, intrinsic_symmetry, OPERATION)
     };
     Ok(read(a)? == read(b)?)
 }
@@ -253,7 +260,7 @@ pub fn tensor_spec_equals(
 pub fn magnetic_tensor_spec_new(
     #[wasm_bindgen(unchecked_param_type = "unknown")] rank: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] kind: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "unknown")] intrinsic: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "unknown")] intrinsic_symmetry: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] time_parity: &JsValue,
     from_json: bool,
 ) -> Result<Vec<String>, JsValue> {
@@ -265,7 +272,7 @@ pub fn magnetic_tensor_spec_new(
     Ok(magnetic_spec_result(magnetic_spec_given(
         rank,
         kind,
-        intrinsic,
+        intrinsic_symmetry,
         time_parity,
         operation,
     )?))
@@ -281,10 +288,10 @@ pub fn magnetic_tensor_spec_new(
 pub fn magnetic_tensor_spec_from(
     #[wasm_bindgen(unchecked_param_type = "string")] rank: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "string")] kind: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "string")] intrinsic: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "string")] intrinsic_symmetry: &JsValue,
 ) -> Result<Vec<String>, JsValue> {
     const OPERATION: &str = "MagneticTensorSpec.from";
-    let spec = spec_given(rank, kind, intrinsic, OPERATION)?;
+    let spec = spec_given(rank, kind, intrinsic_symmetry, OPERATION)?;
     Ok(magnetic_spec_result(MagneticTensorSpec::from(spec)))
 }
 
@@ -301,14 +308,15 @@ pub fn magnetic_tensor_spec_equals(
 ) -> Result<bool, JsValue> {
     const OPERATION: &str = "MagneticTensorSpec.equals";
     let read = |fields: &JsValue| -> Result<MagneticTensorSpec, Refusal> {
-        let [rank, kind, intrinsic, parity] = &entries(fields, "the specification", OPERATION)?[..]
+        let [rank, kind, intrinsic_symmetry, parity] =
+            &entries(fields, "the specification", OPERATION)?[..]
         else {
             return Err(Refusal::Type(format!(
                 "{OPERATION}: a magnetic specification has a rank, a kind, an intrinsic symmetry and \
                  a time parity"
             )));
         };
-        magnetic_spec_given(rank, kind, intrinsic, parity, OPERATION)
+        magnetic_spec_given(rank, kind, intrinsic_symmetry, parity, OPERATION)
     };
     Ok(read(a)? == read(b)?)
 }
@@ -420,7 +428,7 @@ pub(crate) trait TakesSpec {
     fn spec_of(
         rank: &JsValue,
         kind: &JsValue,
-        intrinsic: &JsValue,
+        intrinsic_symmetry: &JsValue,
         time_parity: &JsValue,
         operation: &'static str,
     ) -> Result<Self::Spec, Refusal>;
@@ -431,7 +439,7 @@ impl TakesSpec for NonMagnetic {
     fn spec_of(
         rank: &JsValue,
         kind: &JsValue,
-        intrinsic: &JsValue,
+        intrinsic_symmetry: &JsValue,
         time_parity: &JsValue,
         operation: &'static str,
     ) -> Result<TensorSpec, Refusal> {
@@ -441,7 +449,7 @@ impl TakesSpec for NonMagnetic {
                  parity"
             )));
         }
-        spec_given(rank, kind, intrinsic, operation)
+        spec_given(rank, kind, intrinsic_symmetry, operation)
     }
 }
 
@@ -450,7 +458,7 @@ impl TakesSpec for Magnetic {
     fn spec_of(
         rank: &JsValue,
         kind: &JsValue,
-        intrinsic: &JsValue,
+        intrinsic_symmetry: &JsValue,
         time_parity: &JsValue,
         operation: &'static str,
     ) -> Result<MagneticTensorSpec, Refusal> {
@@ -460,7 +468,7 @@ impl TakesSpec for Magnetic {
                  parity: pass MagneticTensorSpec.from(spec) for a time-even tensor"
             )));
         }
-        magnetic_spec_given(rank, kind, intrinsic, time_parity, operation)
+        magnetic_spec_given(rank, kind, intrinsic_symmetry, time_parity, operation)
     }
 }
 
@@ -484,22 +492,27 @@ impl Reverses for MagneticPointGroup {
 ///
 /// # Errors
 ///
-/// The refusals of the boundary for the key, the index and the fields of the specification; the
+/// The refusals of the boundary for the key, the number and the fields of the specification; the
 /// crate's refusal of a specification.
 #[wasm_bindgen]
 pub fn setting_tensor_form(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] number: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "string")] rank: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "string")] kind: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "string")] intrinsic: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "string")] intrinsic_symmetry: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "string | undefined")] time_parity: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
     by_setting!(family, "tensorForm", space, |K, _N, OPERATION| {
-        let setting = setting_of!(K, key, index, OPERATION);
-        let spec =
-            <K as Reverses>::Reversal::spec_of(rank, kind, intrinsic, time_parity, OPERATION)?;
+        let setting = setting_of!(K, key, number, OPERATION);
+        let spec = <K as Reverses>::Reversal::spec_of(
+            rank,
+            kind,
+            intrinsic_symmetry,
+            time_parity,
+            OPERATION,
+        )?;
         Ok(form_result(setting.tensor_form(spec), OPERATION)?)
     })
 }
@@ -594,7 +607,7 @@ fn tensor_made<const N: usize>(
 pub fn tensor_new(
     #[wasm_bindgen(unchecked_param_type = "unknown")] rank: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] kind: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "unknown")] intrinsic: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "unknown")] intrinsic_symmetry: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "Float64Array")] components: &[f64],
     #[wasm_bindgen(unchecked_param_type = "unknown")] options_dimension: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] options_tolerance: &JsValue,
@@ -605,7 +618,7 @@ pub fn tensor_new(
     } else {
         "Tensor"
     };
-    let spec = spec_given(rank, kind, intrinsic, operation)?;
+    let spec = spec_given(rank, kind, intrinsic_symmetry, operation)?;
     let components = numbers(components, operation)?;
     let n = tensor_dimension(
         spec.rank().number(),
@@ -711,13 +724,13 @@ fn voigt_given(data: &[f64], operation: &'static str) -> Result<Voigt, Refusal> 
 pub fn tensor_read_voigt(
     #[wasm_bindgen(unchecked_param_type = "string")] rank: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "string")] kind: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "string")] intrinsic: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "string")] intrinsic_symmetry: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "Float64Array")] voigt: &[f64],
     #[wasm_bindgen(unchecked_param_type = "unknown")] factors: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] options_tolerance: &JsValue,
 ) -> Result<HeldTensor, JsValue> {
     const OPERATION: &str = "Tensor.readVoigt";
-    let spec = spec_given(rank, kind, intrinsic, OPERATION)?;
+    let spec = spec_given(rank, kind, intrinsic_symmetry, OPERATION)?;
     let voigt = voigt_given(voigt, OPERATION)?;
     let factors = factors_given(factors, OPERATION)?;
     let (t, given) = components_tolerance(options_tolerance, OPERATION)?;

@@ -115,11 +115,11 @@ pub(crate) mod family {
 
     impl<K: SymbolFamily> HermannMauguin for K {
         fn symbol_of(setting: Setting<Self>) -> &'static str {
-            &K::symbols(setting.key()).settings[setting.index() - 1].short
+            &K::symbols(setting.key()).settings[setting.number() - 1].short
         }
 
         fn full_symbol_of(setting: Setting<Self>) -> &'static str {
-            &K::symbols(setting.key()).settings[setting.index() - 1].full
+            &K::symbols(setting.key()).settings[setting.number() - 1].full
         }
     }
 }

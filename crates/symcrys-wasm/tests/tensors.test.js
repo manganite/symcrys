@@ -88,7 +88,7 @@ test('the crystal classes have the printed tensor properties and numbers of comp
 
 test('the fourth-rank tensors of the crystal classes have the printed numbers of components', () => {
   // ITC Vol. D § 1.1.4.10.6 (pp. 27–29): p of both index pairs symmetric, c of pairs also
-  // interchangeable.
+  // exchangeable.
   const pairs = new TensorSpec('Four', 'Polar', 'SymmetricPairs');
   const elastic = new TensorSpec('Four', 'Polar', 'SymmetricPairsExchangeable');
   let checked = 0;
@@ -194,7 +194,7 @@ test('the properties have the specifications of their tensors', () => {
   // symmetric, the piezoelectric d_ijk symmetric in jk (§ 1.1.4.10.3, p. 24); the magnetization
   // axial and time-odd, the magnetoelectric α_ij axial, of rank 2, time-odd (§ 1.5.8.1, p. 140),
   // the piezomagnetic Λ_ijk axial, symmetric in jk, time-odd (§ 1.5.7, p. 134).
-  const fields = (s) => [s.rank(), s.kind(), s.intrinsic()];
+  const fields = (s) => [s.rank(), s.kind(), s.intrinsicSymmetry()];
   assert.deepEqual(TensorProperty.ALL.map((p) => fields(TensorProperty.spec(p))), [
     ['One', 'Polar', 'General'],
     ['One', 'Axial', 'General'],
@@ -228,7 +228,7 @@ test('a specification is checked by the crate, compared and read back from JSON'
   throwsError(() => new TensorSpec('Six', 'Polar', 'General'), TypeError, 'TensorSpec');
   throwsError(() => TensorSpec.fromJSON('Three'), TypeError, 'TensorSpec.fromJSON');
   assert.throws(
-    () => TensorSpec.fromJSON({ rank: 'One', kind: 'Polar', intrinsic: 'Antisymmetric' }),
+    () => TensorSpec.fromJSON({ rank: 'One', kind: 'Polar', intrinsicSymmetry: 'Antisymmetric' }),
     (e) => e instanceof SymcrysError && e.kind === 'InvalidInput' && e.data.operation === 'TensorSpec.fromJSON',
   );
   throwsError(() => spec.equals({}), TypeError, 'TensorSpec.equals');
@@ -312,7 +312,7 @@ test('a tensor is checked within the tolerance and turned into another frame', (
   const held = new Tensor(symmetric, [1, 2, 2 + 1e-4, 3], { tolerance: 1e-3 });
   const json = JSON.parse(JSON.stringify(held));
   assert.deepEqual(json, {
-    spec: { rank: 'Two', kind: 'Polar', intrinsic: 'TotallySymmetric' },
+    spec: { rank: 'Two', kind: 'Polar', intrinsicSymmetry: 'TotallySymmetric' },
     components: [1, 2, 2 + 1e-4, 3],
     dimension: 2,
     tolerance: 1e-3,
@@ -372,10 +372,10 @@ test("Voigt's notation is that of print", () => {
 test('the specification of a magnetic one is read by its own reader, named as the outer', () => {
   assert.throws(
     () => MagneticTensorSpec.fromJSON({ spec: 3, timeParity: 'Odd' }),
-    new TypeError('MagneticTensorSpec.fromJSON: the JSON form of TensorSpec is an object { rank, kind, intrinsic }, not number'),
+    new TypeError('MagneticTensorSpec.fromJSON: the JSON form of TensorSpec is an object { rank, kind, intrinsicSymmetry }, not number'),
   );
   assert.throws(
-    () => MagneticTensorSpec.fromJSON({ spec: { rank: 'One', kind: 'Polar', intrinsic: 'Antisymmetric' }, timeParity: 'Odd' }),
+    () => MagneticTensorSpec.fromJSON({ spec: { rank: 'One', kind: 'Polar', intrinsicSymmetry: 'Antisymmetric' }, timeParity: 'Odd' }),
     (e) => e instanceof SymcrysError && e.kind === 'InvalidInput' && e.data.operation === 'MagneticTensorSpec.fromJSON',
   );
 });

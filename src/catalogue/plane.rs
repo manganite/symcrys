@@ -261,7 +261,7 @@ impl PlaneCrystalSystem {
     /// The crystal family (ITA 2016 Table 2.1.1.1, p. 143): in the plane every crystal system forms
     /// the crystal family of its name (ITA 2016 § 1.3.4.4.4, p. 40). Convention data: the
     /// classification of that table.
-    pub const fn family(self) -> PlaneCrystalFamily {
+    pub const fn crystal_family(self) -> PlaneCrystalFamily {
         match self {
             Self::Oblique => PlaneCrystalFamily::Oblique,
             Self::Rectangular => PlaneCrystalFamily::Rectangular,
@@ -434,17 +434,17 @@ impl PlaneGroup {
     pub fn default_setting(self) -> Setting<Self> {
         Setting {
             key: self,
-            index: 1,
+            number: 1,
         }
     }
 
-    /// The setting with the 1-based `index`: 1.
+    /// The setting numbered `number`: 1.
     ///
     /// # Errors
     ///
-    /// [`Error::UnknownSetting`](crate::Error::UnknownSetting) for any other index.
-    pub fn setting(self, index: usize) -> Result<Setting<Self>> {
-        crate::error::named("PlaneGroup::setting", || select(self.settings(), index))
+    /// [`Error::UnknownSetting`](crate::Error::UnknownSetting) for any other number.
+    pub fn setting(self, number: usize) -> Result<Setting<Self>> {
+        crate::error::named("PlaneGroup::setting", || select(self.settings(), number))
     }
 
     /// The setting `query` selects: the one its symbol names, or the default where it names
@@ -551,19 +551,19 @@ impl PlanePointGroup {
     pub fn default_setting(self) -> Setting<Self> {
         Setting {
             key: self,
-            index: 1,
+            number: 1,
         }
     }
 
-    /// The setting with the 1-based `index`.
+    /// The setting numbered `number`.
     ///
     /// # Errors
     ///
     /// [`Error::UnknownSetting`](crate::Error::UnknownSetting) where the group has no setting of
-    /// that index.
-    pub fn setting(self, index: usize) -> Result<Setting<Self>> {
+    /// that number.
+    pub fn setting(self, number: usize) -> Result<Setting<Self>> {
         crate::error::named("PlanePointGroup::setting", || {
-            select(self.settings(), index)
+            select(self.settings(), number)
         })
     }
 
@@ -634,7 +634,7 @@ impl PlanePointGroup {
 
 impl Setting<PlanePointGroup> {
     fn entry(self) -> &'static PointSetting<2, NonMagnetic> {
-        &self.key.entry().groups[usize::from(self.index) - 1]
+        &self.key.entry().groups[usize::from(self.number) - 1]
     }
 
     /// The operations of the setting as a group, for the analyses.
@@ -699,9 +699,9 @@ impl PointEntry {
             })
             .collect();
         let settings = (1..=groups.len())
-            .map(|index| Setting {
+            .map(|number| Setting {
                 key,
-                index: u8::try_from(index).expect("a plane point group has at most two settings"),
+                number: u8::try_from(number).expect("a plane point group has at most two settings"),
             })
             .collect();
         Self {

@@ -165,7 +165,7 @@ proptest! {
             prop_assert!(identity);
         }
         let shift = found.change().origin_shift();
-        prop_assert!(shift.components().iter().all(|c| *c >= Rational::ZERO && *c < Rational::integer(1).unwrap()));
+        prop_assert!(shift.components().iter().all(|c| *c >= Rational::ZERO && *c < Rational::from(1)));
     }
 
     #[test]
@@ -219,7 +219,7 @@ proptest! {
         // An exact point: W·x + w + t = x exactly.
         let site = caller.site_symmetry(x).unwrap();
         for (&i, t) in site.operations.iter().zip(&site.translations) {
-            let t = Vector::new(t.components().map(|c| Rational::integer(c).unwrap()));
+            let t = Vector::new(t.components().map(|c| Rational::try_from(c).unwrap()));
             let fixed = elements[i].point(x).unwrap().checked_add(&t).unwrap();
             prop_assert_eq!(fixed, x);
         }

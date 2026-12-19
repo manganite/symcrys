@@ -36,7 +36,7 @@ fn the_site_operations_with_their_translations_fix_the_point_exactly() {
             assert_eq!(site.operations.len(), site.translations.len());
             for (&i, t) in site.operations.iter().zip(&site.translations) {
                 let image = ops[i].point(x).unwrap();
-                let t = Vector::new(t.components().map(|v| Rational::integer(v).unwrap()));
+                let t = Vector::new(t.components().map(|v| Rational::try_from(v).unwrap()));
                 assert_eq!(image.checked_add(&t).unwrap(), x, "{group:?} {x:?} {i}");
             }
             assert_eq!(site.multiplicity * site.operations.len(), ops.len());
@@ -508,7 +508,7 @@ fn the_special_points_of_four_space_groups_have_the_positions_and_orbits_printed
         let c: Coordinates<3> = text.parse().unwrap();
         Vector::new(std::array::from_fn(|i| {
             (0..3).fold(c.constant[i], |sum, j| {
-                let term = Rational::integer(c.linear.rows()[i][j])
+                let term = Rational::try_from(c.linear.rows()[i][j])
                     .unwrap()
                     .checked_mul(parameters[j])
                     .unwrap();
@@ -518,7 +518,7 @@ fn the_special_points_of_four_space_groups_have_the_positions_and_orbits_printed
     };
     let modulo = |x: Vector<Rational, 3>| {
         x.map(|c| {
-            c.checked_sub(Rational::integer(c.floor()).unwrap())
+            c.checked_sub(Rational::try_from(c.floor()).unwrap())
                 .unwrap()
         })
     };
@@ -557,7 +557,7 @@ fn printed_at(text: &str, parameters: [Rational; 3]) -> Vector<Rational, 3> {
     let c: Coordinates<3> = text.parse().unwrap();
     Vector::new(std::array::from_fn(|i| {
         (0..3).fold(c.constant[i], |sum, j| {
-            let term = Rational::integer(c.linear.rows()[i][j])
+            let term = Rational::try_from(c.linear.rows()[i][j])
                 .unwrap()
                 .checked_mul(parameters[j])
                 .unwrap();

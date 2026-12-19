@@ -217,11 +217,16 @@ fn the_32_classes_are_the_crystal_classes_in_a_frame_found_from_their_operations
         assert_eq!(class.order(), c.number, "{}", c.short);
         assert_eq!(
             schoenflies(&c.schoenflies).0,
-            class.schoenflies(),
+            class.schoenflies_symbol(),
             "{}",
             c.short
         );
-        assert_eq!(shubnikov(&c.shubnikov), class.shubnikov(), "{}", c.short);
+        assert_eq!(
+            shubnikov(&c.shubnikov),
+            class.shubnikov_symbol(),
+            "{}",
+            c.short
+        );
         let target = ops_of(class.default_setting().cartesian_operations());
         assert!(
             frame_onto(&c.group, &target).is_some(),
@@ -346,7 +351,7 @@ fn the_90_magnetic_point_groups_are_the_crates_in_a_frame_found_from_their_opera
         assert!(seen.insert(group), "{what}: a group twice");
         assert_eq!(group.crystal_system(), birss::system(&g.system), "{what}");
         assert_eq!(group.order(), g.group.len(), "{what}");
-        assert_eq!(shubnikov(&g.shubnikov), group.shubnikov(), "{what}");
+        assert_eq!(shubnikov(&g.shubnikov), group.shubnikov_symbol(), "{what}");
         let target = ops_of(group.default_setting().cartesian_operations());
         assert!(
             frame_onto(&g.group, &target).is_some(),
@@ -367,7 +372,7 @@ fn the_90_magnetic_point_groups_are_the_crates_in_a_frame_found_from_their_opera
             assert_eq!(printed, unitary, "{what}: the classical subgroup");
             assert_eq!(
                 shubnikov(&g.subgroup_shubnikov),
-                unitary.shubnikov(),
+                unitary.shubnikov_symbol(),
                 "{what}"
             );
         } else {

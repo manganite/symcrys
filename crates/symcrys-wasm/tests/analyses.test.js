@@ -255,7 +255,7 @@ test('a site symmetry reads back from its JSON form and compares field by field'
   json.group = [{ linear: [[0, 1, 0], [1, 0, 0], [0, 0, 1]] }];
   json.operations = [7];
   json.translations = [[0, 0, 0]];
-  throwsKind(() => SiteSymmetry.fromJSON(json).pointGroup(), 'NotAGroup');
+  throwsKind(() => SiteSymmetry.fromJSON(json).pointGroup(), 'NotGroup');
   throwsError(() => SiteSymmetry.fromJSON({ ...json, siteType: 'Point' }), TypeError);
   throwsError(() => SiteSymmetry.fromJSON({ ...json, multiplicity: 0 }), RangeError);
   throwsError(() => SiteSymmetry.fromJSON({ ...json, isGeneral: 1 }), TypeError);

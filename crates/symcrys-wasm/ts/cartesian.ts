@@ -540,7 +540,7 @@ export class CartesianGroup<
    * and with time reversal, or the tolerance is no number; a `RangeError` for an empty list,
    * which gives no dimension, or operations of different dimensions; a {@link SymcrysError} of
    * the kind `InvalidTolerance` for a tolerance that cannot hold, `NotOrthogonal` for a matrix
-   * that is not orthogonal within it, `RotationOrder` for an operation of an order no
+   * that is not orthogonal within it, `NotCrystallographicOrder` for an operation of an order no
    * crystallographic or icosahedral group has, `OrderExceeded` beyond 240 elements,
    * `NoGroupWithin` where the closure does not settle into a group near the operations.
    * @example
@@ -641,11 +641,11 @@ export class CartesianGroup<
    * ```ts
    * import { CartesianGroup, CartesianOp } from 'symcrys';
    *
-   * new CartesianGroup([new CartesianOp([[-1 + 1e-9]])]).deviation() < 2e-9; // => true
+   * new CartesianGroup([new CartesianOp([[-1 + 1e-9]])]).maxDeviation() < 2e-9; // => true
    * ```
    */
-  deviation(): number {
-    return this.#held.deviation();
+  maxDeviation(): number {
+    return this.#held.max_deviation();
   }
 
   /**
@@ -926,7 +926,7 @@ export function cartesianGroupOf(held: unknown): CartesianGroup {
 }
 
 /** The point group identified of a result of the crate, or `undefined` for none: its family, the
- * ordinal of its key, the index of its setting where it has one, the orientation and the
+ * ordinal of its key, the number of its setting where it has one, the orientation and the
  * correspondence. */
 export function cartesianIdentifiedOf(data: Float64Array): CartesianIdentified<PointGroupKey> | undefined {
   return Flat.read(data, (r) =>

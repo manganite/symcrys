@@ -23,7 +23,7 @@ import { frozen } from './values.js';
 export type GroupDefect =
   | {
       /** The identity is not in the list. */
-      readonly kind: 'MissingIdentity';
+      readonly kind: 'IdentityMissing';
     }
   | {
       /** Two entries are the same operation (modulo the lattice of translations of the group). */
@@ -49,7 +49,7 @@ export type GroupDefect =
  * ```ts
  * import { GroupDefect } from 'symcrys';
  *
- * GroupDefect.format({ kind: 'MissingIdentity' }); // => 'the identity is not in the list'
+ * GroupDefect.format({ kind: 'IdentityMissing' }); // => 'the identity is not in the list'
  * ```
  */
 export namespace GroupDefect {
@@ -270,28 +270,28 @@ export interface SymcrysErrorData {
   /** Text that does not have the expected form. */
   readonly Parse: { readonly input: string; readonly expected: string };
   /** A list of operations that is not a group, for the reason given. */
-  readonly NotAGroup: { readonly groupDefect: GroupDefect };
+  readonly NotGroup: { readonly groupDefect: GroupDefect };
   /** A group with more elements than the bound of its kind. */
   readonly OrderExceeded: { readonly bound: number };
   /** A basis whose metric an operation of a group does not keep within the tolerance. */
   readonly MetricNotKept: { readonly index: number; readonly deviation: number };
   /** A box that meets more symmetry elements than the bound. */
-  readonly ElementsExceeded: { readonly count: number; readonly bound: number };
+  readonly SymmetryElementsExceeded: { readonly count: number; readonly bound: number };
   /** A symbol that names more than one group or setting, where one is needed. */
   readonly Ambiguous: { readonly input: string; readonly candidates: readonly string[] };
-  /** A setting index that the group does not have. */
-  readonly UnknownSetting: { readonly index: number; readonly count: number };
+  /** A setting number that the group does not have. */
+  readonly UnknownSetting: { readonly number: number; readonly count: number };
   /** A Cartesian matrix that is not orthogonal within the tolerance. */
   readonly NotOrthogonal: { readonly index: number; readonly deviation: number };
   /** A Cartesian matrix that is no crystallographic point operation within the tolerance. */
   readonly NotCrystallographic: { readonly index: number; readonly deviation: number };
   /** A Cartesian operation whose rotation part has an order other than 1 to 6. */
-  readonly RotationOrder: { readonly index: number | undefined; readonly deviation: number };
+  readonly NotCrystallographicOrder: { readonly index: number | undefined; readonly deviation: number };
   /** Cartesian operations that do not settle into a group within the tolerance. */
   readonly NoGroupWithin: { readonly toleranceDefect: ToleranceDefect };
   /** A tolerance for directions below the deviation of the operations from the group made
    * exact. */
-  readonly ToleranceBelowDeviation: { readonly tolerance: number; readonly deviation: number };
+  readonly ToleranceBelowDeviation: { readonly tolerance: number; readonly operatorDeviation: number };
   /** Operations in a basis that no change of basis tried reaches from a conventional cell. */
   readonly NotConventional: { readonly conventionalDefect: ConventionalDefect };
   /** The operations of a list that a tolerance keeps form no group. */
@@ -336,11 +336,11 @@ export type SymcrysErrorKind = keyof SymcrysErrorData;
  *
  * let overflow: SymcrysErrorOf<'Overflow'> | undefined;
  * try {
- *   Rational.integer(2 ** 53);
+ *   Rational.from(2 ** 53);
  * } catch (e) {
  *   if (e instanceof SymcrysError && e.kind === 'Overflow') overflow = e;
  * }
- * overflow?.data.operation; // => 'Rational.integer'
+ * overflow?.data.operation; // => 'Rational.from'
  * ```
  */
 export interface SymcrysErrorOf<K extends SymcrysErrorKind> extends RangeError {
@@ -439,7 +439,7 @@ Object.defineProperty(SymcrysErrorClass.prototype, 'name', {
  *
  * let caught: unknown;
  * try {
- *   Rational.integer(2 ** 53);
+ *   Rational.from(2 ** 53);
  * } catch (e) {
  *   caught = e;
  * }

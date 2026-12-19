@@ -4,13 +4,13 @@
 //! but their matrices are a group only within an error, so they are replaced by the exact group
 //! nearest to them.
 
-use super::operation::{CartesianOp, check_rotation_order, is_proper};
+use super::operation::{CartesianOp, check_crystallographic_order, is_proper};
 use crate::error::{Error, Result, ToleranceDefect};
 use crate::math::Matrix;
 use crate::op::{TimeReversal, no_time_reversal, time_reversal_product};
 use crate::tolerances::{
-    CALLER_GROUP_ORDER, HALF_LEAST_DISTANCE, IDEAL_PASSES, IDEAL_RESIDUAL, IDEAL_SNAP,
-    NEAR_COPIES_FACTOR, ideal_settled,
+    CALLER_GROUP_ORDER, EXACT_GROUP_PASSES, EXACT_GROUP_RESIDUAL, EXACT_GROUP_SNAP,
+    HALF_LEAST_DISTANCE, NEAR_COPIES_FACTOR, exact_group_settled,
 };
 
 /// Rounded trace, sign of the determinant, time reversal.
@@ -47,8 +47,8 @@ fn op<const N: usize, T: TimeReversal>(m: Matrix<f64, N>, t: T) -> CartesianOp<N
 ///
 /// # Errors
 ///
-/// [`Error::RotationOrder`] for an element, as it is found, whose rotation part has an order other
-/// than 1, 2, 3, 4, 5 or 6 within N times the distance of near copies in its trace;
+/// [`Error::NotCrystallographicOrder`] for an element, as it is found, whose rotation part has an
+/// order other than 1, 2, 3, 4, 5 or 6 within N times the distance of near copies in its trace;
 /// [`Error::OrderExceeded`] beyond [`CALLER_GROUP_ORDER`] elements; [`Error::NoGroupWithin`] with
 /// [`ToleranceDefect::NearCopies`] where two elements are one operation with different rounding
 /// errors. Where N times the distance of near copies reaches the gaps between the traces of the
@@ -103,7 +103,7 @@ pub(crate) fn close<const N: usize, T: TimeReversal>(
                 if has(&group, &by_kind, &product) {
                     continue;
                 }
-                check_rotation_order(product.matrix(), None, bound)?;
+                check_crystallographic_order(product.matrix(), None, bound)?;
                 if group.len() >= CALLER_GROUP_ORDER {
                     return Err(Error::OrderExceeded {
                         bound: CALLER_GROUP_ORDER,
@@ -136,9 +136,9 @@ pub(crate) fn close<const N: usize, T: TimeReversal>(
 fn square_roots<const N: usize>(
     m: &Matrix<f64, N>,
 ) -> Result<(Matrix<f64, N>, Matrix<f64, N>, usize)> {
-    let settled = ideal_settled(1, N);
+    let settled = exact_group_settled(1, N);
     let (mut y, mut z) = (*m, Matrix::identity());
-    for pass in 1..=IDEAL_PASSES {
+    for pass in 1..=EXACT_GROUP_PASSES {
         let next_y = y.rounded_add(&z.rounded_inverse()?).rounded_scale(0.5);
         let next_z = z.rounded_add(&y.rounded_inverse()?).rounded_scale(0.5);
         let change = next_y.max_deviation(&y);
@@ -150,19 +150,19 @@ fn square_roots<const N: usize>(
     Err(Error::NoGroupWithin(ToleranceDefect::Unsettled))
 }
 
-/// An entry within [`IDEAL_SNAP`] of 0, ±1/2, ±√2/2, ±√3/2 or ±1 set to it.
+/// An entry within [`EXACT_GROUP_SNAP`] of 0, ±1/2, ±√2/2, ±√3/2 or ±1 set to it.
 fn snap<const N: usize>(m: &Matrix<f64, N>) -> Matrix<f64, N> {
     let exact = [0.0, 0.5, 2.0_f64.sqrt() / 2.0, 3.0_f64.sqrt() / 2.0, 1.0];
     m.map(|x| {
         exact
             .iter()
-            .find(|&&e| (x.abs() - e).abs() < IDEAL_SNAP)
+            .find(|&&e| (x.abs() - e).abs() < EXACT_GROUP_SNAP)
             .map_or(x, |&e| if e == 0.0 { 0.0 } else { e.copysign(x) })
     })
 }
 
 /// A group made exact and how far it lies from the closure it was made from.
-pub(crate) struct Ideal<const N: usize, T: TimeReversal> {
+pub(crate) struct ExactGroup<const N: usize, T: TimeReversal> {
     pub(crate) operations: Vec<CartesianOp<N, T>>,
     pub(crate) deviation: f64,
     /// What the construction took, for the tests of its margins.
@@ -194,19 +194,19 @@ pub(crate) struct Measures {
 ///
 /// # Errors
 ///
-/// [`Error::NoGroupWithin`]: [`ToleranceDefect::Unsettled`] where a product of two elements is
-/// not within [`HALF_LEAST_DISTANCE`] of an element of its time reversal, its entry of the product
-/// table derived from the columns of the generators, where the averaging does not settle or where
-/// a matrix on the way is singular; [`ToleranceDefect::Residual`] where the result is not a group
-/// of orthogonal matrices to [`IDEAL_RESIDUAL`]; [`ToleranceDefect::NearCopies`] where two elements
-/// settle onto one operation; [`ToleranceDefect::FarFrom`] where an operation of the caller lies
-/// the tolerance or farther from every element of its time reversal.
+/// [`Error::NoGroupWithin`]: [`ToleranceDefect::Unsettled`] where a product of two elements is not
+/// within [`HALF_LEAST_DISTANCE`] of an element of its time reversal, its entry of the product
+/// table derived from the columns of the generators, where the averaging does not settle or where a
+/// matrix on the way is singular; [`ToleranceDefect::Residual`] where the result is not a group of
+/// orthogonal matrices to [`EXACT_GROUP_RESIDUAL`]; [`ToleranceDefect::NearCopies`] where two
+/// elements settle onto one operation; [`ToleranceDefect::FarFrom`] where an operation of the
+/// caller lies the tolerance or farther from every element of its time reversal.
 #[allow(clippy::too_many_lines)] // the steps of one computation, in order
-pub(crate) fn idealise<const N: usize, T: TimeReversal>(
+pub(crate) fn make_exact<const N: usize, T: TimeReversal>(
     operations: &[CartesianOp<N, T>],
     group: &[CartesianOp<N, T>],
     tolerance: f64,
-) -> Result<Ideal<N, T>> {
+) -> Result<ExactGroup<N, T>> {
     let n = group.len();
     let unsettled = || Error::NoGroupWithin(ToleranceDefect::Unsettled);
     let matrices: Vec<Matrix<f64, N>> = group.iter().map(|g| *g.matrix()).collect();
@@ -299,7 +299,7 @@ pub(crate) fn idealise<const N: usize, T: TimeReversal>(
     let mut f = matrices.clone();
     #[allow(clippy::cast_precision_loss)]
     let weight = 1.0 / n as f64;
-    let settled = ideal_settled(n, N);
+    let settled = exact_group_settled(n, N);
     let mut pass = 0;
     loop {
         let inverses: Vec<Matrix<f64, N>> = f
@@ -322,7 +322,7 @@ pub(crate) fn idealise<const N: usize, T: TimeReversal>(
         if change < settled {
             break;
         }
-        if pass >= IDEAL_PASSES {
+        if pass >= EXACT_GROUP_PASSES {
             return Err(unsettled());
         }
     }
@@ -340,7 +340,7 @@ pub(crate) fn idealise<const N: usize, T: TimeReversal>(
     // A small last step does not prove a group: the result is checked.
     let mut orthogonality = 0.0_f64;
     for m in &exact {
-        orthogonality = orthogonality.max(m.orthogonality_defect());
+        orthogonality = orthogonality.max(m.orthogonality_deviation());
     }
     let mut closure = 0.0_f64;
     for x in 0..n {
@@ -352,8 +352,8 @@ pub(crate) fn idealise<const N: usize, T: TimeReversal>(
             );
         }
     }
-    if orthogonality >= IDEAL_RESIDUAL
-        || closure >= IDEAL_RESIDUAL
+    if orthogonality >= EXACT_GROUP_RESIDUAL
+        || closure >= EXACT_GROUP_RESIDUAL
         || orthogonality.is_nan()
         || closure.is_nan()
     {
@@ -374,7 +374,7 @@ pub(crate) fn idealise<const N: usize, T: TimeReversal>(
             }
         }
     }
-    let ideal: Vec<CartesianOp<N, T>> = exact
+    let made: Vec<CartesianOp<N, T>> = exact
         .iter()
         .zip(group)
         .map(|(m, g)| op(*m, g.time_reversal()))
@@ -382,8 +382,7 @@ pub(crate) fn idealise<const N: usize, T: TimeReversal>(
     // Every operation of the caller within the tolerance of an element of its time reversal.
     for (index, o) in operations.iter().enumerate() {
         let candidates = || {
-            ideal
-                .iter()
+            made.iter()
                 .filter(|e| e.time_reversal() == o.time_reversal())
         };
         if candidates().any(|e| {
@@ -406,8 +405,8 @@ pub(crate) fn idealise<const N: usize, T: TimeReversal>(
         .zip(&matrices)
         .map(|(a, b)| a.max_deviation(b))
         .fold(0.0, f64::max);
-    Ok(Ideal {
-        operations: ideal,
+    Ok(ExactGroup {
+        operations: made,
         deviation,
         #[cfg(test)]
         measures: Measures {

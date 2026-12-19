@@ -22,7 +22,7 @@ use crate::math::exact::{self, BigFraction};
 use crate::math::wide::BigInt;
 use crate::math::{Rational, Vector};
 use crate::op::{NonMagnetic, TranslationPart};
-use crate::tolerances::{Metric, Tolerance};
+use crate::tolerances::{MetricTensors, Tolerance};
 use std::cmp::Ordering;
 
 const OPERATION: &str = "Wyckoff distances";
@@ -57,7 +57,7 @@ pub struct WyckoffDistanceOptions<const N: usize> {
     #[cfg_attr(feature = "serde", serde(default))]
     lattice_basis: Option<LatticeBasis<N>>,
     #[cfg_attr(feature = "serde", serde(default))]
-    tolerance: Tolerance<Metric>,
+    tolerance: Tolerance<MetricTensors>,
 }
 
 impl<const N: usize> WyckoffDistanceOptions<N> {
@@ -71,7 +71,7 @@ impl<const N: usize> WyckoffDistanceOptions<N> {
     /// How closely the operations of the group must keep the metric of the basis, as
     /// [`LatticeBasis::operations_in_bravais_group`] measures it; default
     /// [`EPSILON`](crate::EPSILON). Without a basis it is not used.
-    pub fn tolerance(mut self, tolerance: Tolerance<Metric>) -> Self {
+    pub fn tolerance(mut self, tolerance: Tolerance<MetricTensors>) -> Self {
         self.tolerance = tolerance;
         self
     }

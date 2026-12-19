@@ -103,7 +103,7 @@ pub(crate) mod sealed {
         type Identified: 'static;
 
         /// The family group of a setting and the map onto it.
-        fn family_group_of(
+        fn family_group_map_of(
             setting: Setting<Self>,
         ) -> &'static super::FamilyGroupMap<Self::FamilyGroup>;
 
@@ -160,7 +160,7 @@ pub trait CatalogueKey: sealed::Key + Copy + Eq + Hash + Debug + 'static {
 #[must_use]
 pub struct Setting<K> {
     key: K,
-    index: u8,
+    number: u8,
 }
 
 impl<K: CatalogueKey> Setting<K> {
@@ -169,16 +169,16 @@ impl<K: CatalogueKey> Setting<K> {
         self.key
     }
 
-    /// The 1-based index of the setting.
+    /// The number of the setting, counted from 1.
     #[must_use]
-    pub fn index(self) -> usize {
-        usize::from(self.index)
+    pub fn number(self) -> usize {
+        usize::from(self.number)
     }
 
     /// Whether this is the ITC default, setting 1.
     #[must_use]
     pub fn is_default(self) -> bool {
-        self.index == 1
+        self.number == 1
     }
 }
 
@@ -187,14 +187,14 @@ impl<K: CatalogueKey + sealed::Operations> Setting<K> {
     /// the settings of a point group ([`PointGroupKey`]) and of a group with translations
     /// ([`AffineGroupKey`]).
     ///
-    /// - **A point group** ([`PointGroupKey`]): matrices W, magnetic ones with their time
-    ///   reversal. A crystal class or a plane point group generates them from its
+    /// - **A point group** ([`PointGroupKey`]): matrices W, magnetic ones with their time reversal.
+    ///   A crystal class or a plane point group generates them from its
     ///   [`generators`](Self::generators) coset by coset (ITA 2016 § 1.4.3, p. 60): ITA's order of
     ///   the general position (ITA 2016 Tables 3.2.3.1 and 3.2.3.2) for a setting ITA prints, the
     ///   order of the setting it is derived from for the others. Operation k of a white or
     ///   black-and-white group is operation k of the setting of its class
-    ///   ([`family_group`](Setting::family_group)) with its time reversal; a grey group lists
-    ///   the operations of the class, then the same ones combined with time reversal.
+    ///   ([`family_group_map`](Setting::family_group_map)) with its time reversal; a grey group
+    ///   lists the operations of the class, then the same ones combined with time reversal.
     /// - **A group with translations** ([`AffineGroupKey`]): operations (W, w), one per coset of
     ///   the translations of the lattice, their translations reduced modulo the lattice into
     ///   [0, 1): the general position, then for a centred group the same sequence with each
@@ -237,14 +237,17 @@ impl<K: CatalogueKey + sealed::Operations> Setting<K> {
     }
 }
 
-/// The setting with the 1-based `index` among `settings`, those of one group in their order.
-pub(crate) fn select<K: CatalogueKey>(settings: &[Setting<K>], index: usize) -> Result<Setting<K>> {
-    index
+/// The setting numbered `number` among `settings`, those of one group in their order.
+pub(crate) fn select<K: CatalogueKey>(
+    settings: &[Setting<K>],
+    number: usize,
+) -> Result<Setting<K>> {
+    number
         .checked_sub(1)
         .and_then(|i| settings.get(i))
         .copied()
         .ok_or(Error::UnknownSetting {
-            index,
+            number,
             count: settings.len(),
         })
 }
@@ -353,7 +356,7 @@ pub(crate) fn setting_with<K: ReadingFamily>(
         )
     } else {
         // Without a symbol, the query chooses among all settings, as the key names them.
-        let all: Vec<usize> = settings.iter().map(|s| s.index()).collect();
+        let all: Vec<usize> = settings.iter().map(|s| s.number()).collect();
         chosen(key, &key.to_string(), &all, choice)
     }
 }
@@ -364,7 +367,7 @@ pub(crate) fn setting_with<K: ReadingFamily>(
 /// # Errors
 ///
 /// [`Error::Parse`] where none meets it; [`Error::Ambiguous`] where several meet it without the
-/// default, each listed with its index and full symbol (no symbol of the catalogue names such
+/// default, each listed with its number and full symbol (no symbol of the catalogue names such
 /// settings).
 pub(crate) fn chosen<K: ReadingFamily>(
     group: K,
@@ -375,7 +378,7 @@ pub(crate) fn chosen<K: ReadingFamily>(
     let met: Vec<Setting<K>> = K::settings_of(group)
         .iter()
         .copied()
-        .filter(|s| named.contains(&s.index()) && choice.meets(*s))
+        .filter(|s| named.contains(&s.number()) && choice.meets(*s))
         .collect();
     match met[..] {
         [s] => Ok(s),
@@ -395,7 +398,7 @@ pub(crate) fn chosen<K: ReadingFamily>(
                 input: text.to_string(),
                 candidates: met
                     .iter()
-                    .map(|s| format!("{group} setting {} ({})", s.index(), s.full_symbol()))
+                    .map(|s| format!("{group} setting {} ({})", s.number(), s.full_symbol()))
                     .collect(),
             }),
     }

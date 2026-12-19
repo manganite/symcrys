@@ -212,14 +212,14 @@ fn check_preimage(
 }
 
 #[test]
-fn the_site_symmetry_of_a_magnetic_group_is_the_preimage_of_that_of_its_family_group() {
+fn the_site_symmetry_of_a_magnetic_group_is_the_preimage_of_that_of_its_family_group_map() {
     // Consistency: time reversal moves no point, so the operations of the magnetic group that fix
     // a point are those mapped onto the operations of F that fix it, exactly and in floating
     // point, at the default tolerance and at one below every internal constant.
     let tight = Tolerance::<Points>::new(1e-300).unwrap();
     for &group in MagneticPointGroup::ALL {
         for &setting in group.settings() {
-            let map = setting.family_group();
+            let map = setting.family_group_map();
             let family = map.setting();
             let correspondence = map.correspondence();
             for x in points::<3>() {
@@ -256,7 +256,7 @@ fn the_site_symmetry_of_a_magnetic_group_is_the_preimage_of_that_of_its_family_g
 }
 
 #[test]
-fn numbers_at_the_ends_of_the_range_are_answered_as_by_the_family_group() {
+fn numbers_at_the_ends_of_the_range_are_answered_as_by_the_family_group_map() {
     let inputs = [
         [1e300, 1e300, 1e300],
         [f64::MAX, 0.0, 0.0],
@@ -266,7 +266,7 @@ fn numbers_at_the_ends_of_the_range_are_answered_as_by_the_family_group() {
     ];
     for &group in MagneticPointGroup::ALL {
         for &setting in group.settings() {
-            let map = setting.family_group();
+            let map = setting.family_group_map();
             let family = map.setting();
             for input in inputs {
                 let y = Vector::new(input);

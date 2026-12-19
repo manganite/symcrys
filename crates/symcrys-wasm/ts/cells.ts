@@ -182,9 +182,9 @@ export const CellAngle: {
  * // The hexagonal system of the plane: a = b, γ = 120°.
  * const hexagonal: CellRestrictions = {
  *   parameters: ['A'],
- *   equal: [['A', 'B']],
+ *   equalParameters: [['A', 'B']],
  *   fixedAngles: [['Gamma', 120]],
- *   nonAcute: [],
+ *   nonAcuteAngles: [],
  * };
  * hexagonal.fixedAngles[0]?.[1]; // => 120
  * ```
@@ -193,11 +193,11 @@ export interface CellRestrictions {
   /** The parameters to be determined: those of the cell that the others do not give. */
   readonly parameters: readonly CellParameter[];
   /** The sets of parameters that are equal. */
-  readonly equal: readonly (readonly CellParameter[])[];
+  readonly equalParameters: readonly (readonly CellParameter[])[];
   /** The angles the group fixes, with their values in degrees. */
   readonly fixedAngles: readonly (readonly [CellAngle, number])[];
   /** The angles to be determined that are conventionally taken non-acute, at least 90°. */
-  readonly nonAcute: readonly CellAngle[];
+  readonly nonAcuteAngles: readonly CellAngle[];
 }
 
 /**
@@ -391,7 +391,7 @@ export const PlaneBravaisLattice: {
  * import type { AxialSystem } from 'symcrys';
  *
  * const axes: AxialSystem = 'Rhombohedral';
- * CrystalClass.of('32').settingWith({ axes }).index(); // => 3
+ * CrystalClass.of('32').settingWith({ axes }).number(); // => 3
  * ```
  */
 export type AxialSystem = 'Hexagonal' | 'Rhombohedral';
@@ -1095,14 +1095,14 @@ export const MonoclinicCell: {
  * ```ts
  * import type { CentredOrthorhombicCell } from 'symcrys';
  *
- * const cell: CentredOrthorhombicCell = { kind: 'Setting', orthorhombicSetting: 'Cab' };
- * cell.kind; // => 'Setting'
+ * const cell: CentredOrthorhombicCell = { kind: 'Conventional', orthorhombicSetting: 'Cab' };
+ * cell.kind; // => 'Conventional'
  * ```
  */
 export type CentredOrthorhombicCell =
   | {
       /** The conventional cell in a setting. */
-      readonly kind: 'Setting';
+      readonly kind: 'Conventional';
       /** The setting. */
       readonly orthorhombicSetting: OrthorhombicSetting;
     }
@@ -1120,7 +1120,7 @@ export const CentredOrthorhombicCell: {
    * ```ts
    * import { CentredOrthorhombicCell } from 'symcrys';
    *
-   * CentredOrthorhombicCell.default(); // => { kind: 'Setting', orthorhombicSetting: 'Abc' }
+   * CentredOrthorhombicCell.default(); // => { kind: 'Conventional', orthorhombicSetting: 'Abc' }
    * ```
    */
   default(): CentredOrthorhombicCell;

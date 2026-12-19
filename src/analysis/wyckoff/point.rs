@@ -44,7 +44,7 @@ pub(crate) struct Frame<K, const N: usize> {
     pub(crate) derivation: Option<(Setting<K>, Matrix<i64, N>)>,
 }
 
-/// A table of convention data: per setting (key and index) a list of symbols or patterns.
+/// A table of convention data: per setting (key and number) a list of symbols or patterns.
 pub(crate) type Table<K> = Vec<(K, usize, Vec<&'static str>)>;
 
 /// The convention data of the Wyckoff positions of a family of point groups, as the computation
@@ -82,7 +82,7 @@ impl<K: Copy> PointConventions<K> {
 pub(crate) fn listed<K: PointGroupKey, T>(table: &[(K, usize, Vec<T>)], s: Setting<K>) -> &[T] {
     table
         .iter()
-        .find(|(k, i, _)| *k == s.key() && *i == s.index())
+        .find(|(k, i, _)| *k == s.key() && *i == s.number())
         .map_or(&[], |(_, _, l)| l)
 }
 
@@ -97,7 +97,7 @@ pub(crate) fn positions_of<K: Family<N>, const N: usize>(
             .map(|&s| computed(s, &conventions))
             .collect()
     });
-    &all[setting.index() - 1]
+    &all[setting.number() - 1]
 }
 
 /// The point groups compute from small exact data.

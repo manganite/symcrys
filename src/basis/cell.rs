@@ -392,7 +392,7 @@ impl<const N: usize> LatticeBasis<N> {
     /// The Cartesian unit vector of edge `j`.
     fn edge_unit(&self, j: usize) -> Vector<f64, N> {
         self.edge(j)
-            .normalize()
+            .normalised()
             .expect("a lattice has no zero edge (checked at construction)")
     }
 }

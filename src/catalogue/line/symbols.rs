@@ -67,17 +67,49 @@ impl SymbolFamily for LineGroup {
     }
 }
 
+impl LinePointGroup {
+    /// The key as text: the symbol, `1` or `m`. It is the text that
+    /// [`Display`](fmt::Display) writes and [`FromStr`] reads back as the group.
+    ///
+    /// ```
+    /// use symcrys::line_point_groups::LinePointGroup;
+    ///
+    /// assert_eq!(LinePointGroup::M.symbol(), "m");
+    /// assert_eq!(LinePointGroup::M.to_string(), "m");
+    /// ```
+    #[must_use]
+    pub fn symbol(self) -> &'static str {
+        &Self::symbols(self).key
+    }
+}
+
 impl fmt::Display for LinePointGroup {
-    /// The symbol, `1` or `m`.
+    /// The key, its [`symbol`](Self::symbol).
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&Self::symbols(*self).key)
+        f.write_str(self.symbol())
+    }
+}
+
+impl LineGroup {
+    /// The key as text: the symbol, `p1` or `pm`. It is the text that
+    /// [`Display`](fmt::Display) writes and [`FromStr`] reads back as the group.
+    ///
+    /// ```
+    /// use symcrys::line_groups::LineGroup;
+    ///
+    /// assert_eq!(LineGroup::Pm.symbol(), "pm");
+    /// assert_eq!(LineGroup::Pm.to_string(), "pm");
+    /// ```
+    #[must_use]
+    pub fn symbol(self) -> &'static str {
+        &Self::symbols(self).key
     }
 }
 
 impl fmt::Display for LineGroup {
-    /// The symbol, `p1` or `pm`.
+    /// The key, its [`symbol`](Self::symbol).
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&Self::symbols(*self).key)
+        f.write_str(self.symbol())
     }
 }
 

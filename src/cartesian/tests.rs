@@ -95,10 +95,10 @@ fn every_setting_of_every_class_is_identified_turned_and_rounded() {
             let expected = if s.axes() == Some(crate::catalogue::AxialSystem::Rhombohedral) {
                 1
             } else {
-                s.index()
+                s.number()
             };
             assert_eq!(
-                p.setting().map(crate::catalogue::Setting::index),
+                p.setting().map(crate::catalogue::Setting::number),
                 Some(expected),
                 "{class:?} {s:?}"
             );
@@ -134,7 +134,7 @@ fn every_magnetic_point_group_is_identified_turned_and_rounded() {
             .unwrap();
         assert_eq!(p.key(), group);
         assert_eq!(
-            p.setting().map(crate::catalogue::Setting::index),
+            p.setting().map(crate::catalogue::Setting::number),
             Some(1),
             "{group:?}"
         );
@@ -154,7 +154,7 @@ fn the_cartesian_operations_of_a_setting_are_an_orthogonal_group() {
         for &s in class.settings() {
             let ops = s.cartesian_operations();
             for a in ops {
-                assert!(a.matrix().orthogonality_defect() < 1e-15, "{s:?}");
+                assert!(a.matrix().orthogonality_deviation() < 1e-15, "{s:?}");
                 for b in ops {
                     let ab = mul(a.matrix().rows(), b.matrix().rows());
                     assert!(ops.iter().any(|c| distance(c.matrix().rows(), &ab) < 1e-15));
@@ -259,7 +259,7 @@ fn lists_that_are_no_group_within_the_tolerance_are_refused() {
     let small = CartesianOp::new(turn([0.0, 0.0, 1.0], 1f64.to_radians()), NonMagnetic).unwrap();
     assert!(matches!(
         CartesianGroup::new_with(&[small], t(1e-5)),
-        Err(Error::RotationOrder { index: Some(0), .. })
+        Err(Error::NotCrystallographicOrder { index: Some(0), .. })
     ));
     // m-3m turned and rounded to 3 decimals: not orthogonal at 10⁻⁵, near copies at 0.002, the
     // class at 0.01, about ten times the rounding.
@@ -457,7 +457,7 @@ fn cartesian_directions_agree_with_the_exact_analysis() {
                 assert_eq!(orbit.len(), exact_orbit.len(), "{s:?} {u:?}");
                 for (a, b) in orbit.iter().zip(&exact_orbit) {
                     assert_eq!(a.operations, b.operations, "{s:?} {u:?}");
-                    let w = cartesian_of(b.image.0, hexagonal).normalize().unwrap();
+                    let w = cartesian_of(b.image.0, hexagonal).normalised().unwrap();
                     assert!(distance_v(a.image.components(), w.components()) < 1e-12);
                 }
             }
@@ -529,7 +529,7 @@ fn a_tolerance_below_epsilon_is_used_as_given() {
     );
     let defect = rough
         .iter()
-        .map(|o| o.matrix().orthogonality_defect())
+        .map(|o| o.matrix().orthogonality_deviation())
         .fold(0.0, f64::max);
     assert!(defect > 1e-7 && defect < 1e-5, "{defect}");
     for tolerance in [1e-5, 2.0 * defect] {
@@ -559,7 +559,7 @@ fn a_tolerance_below_epsilon_is_used_as_given() {
             "{tolerance}"
         );
     }
-    // The ideal operation a matrix is compared with is computed in f64 and carries its rounding,
+    // The exact operation a matrix is compared with is computed in f64 and carries its rounding,
     // up to f64::EPSILON per entry: exact operations are described at 10⁻¹⁶, where N times the
     // tolerance exceeds it, and some are refused below.
     let exact = CrystalClass::MBar3M
@@ -868,9 +868,9 @@ fn orthogonal_matrices_and_exact_groups_of_one_and_two_dimensions() {
     }
     let generator = (0.866_025 - half_root).abs();
     assert!(
-        g.deviation() >= generator && g.deviation() < 1e-5,
+        g.max_deviation() >= generator && g.max_deviation() < 1e-5,
         "{}",
-        g.deviation()
+        g.max_deviation()
     );
     assert!(g.operator_deviation() >= generator && g.operator_deviation() < 1e-5);
     // The magnetic group 4' of the plane: the identity, 4', its square the rotation 2, and 4'³.
@@ -906,7 +906,7 @@ fn check_turned<const N: usize, K: PointGroupKey>(
 ) {
     let r = identified.orientation();
     assert!((r.rounded_det() - 1.0).abs() < 1e-9);
-    assert!(r.orthogonality_defect() < 1e-9);
+    assert!(r.orthogonality_deviation() < 1e-9);
     for (g, &j) in caller.iter().zip(identified.correspondence()) {
         let back = r
             .rounded_mul(catalogue[j].matrix())
@@ -948,7 +948,7 @@ fn every_setting_of_every_plane_point_group_is_identified_turned_and_rounded() {
             assert_eq!(p.key(), group);
             // The first setting with the same Cartesian operations.
             let found = p.setting().unwrap();
-            assert!(found.index() <= s.index());
+            assert!(found.number() <= s.number());
             assert!(found.cartesian_operations().iter().all(|c| {
                 ops.iter()
                     .any(|o| o.matrix().max_deviation(c.matrix()) < 1e-15)
@@ -1094,9 +1094,9 @@ struct Margins {
 
 /// How far the trace of the rotation part of `m` lies from that of a rotation of order 1 to 6.
 fn order_deviation<const N: usize>(m: &Matrix<f64, N>) -> f64 {
-    match super::operation::check_rotation_order(m, None, 0.0) {
+    match super::operation::check_crystallographic_order(m, None, 0.0) {
         Ok(()) => 0.0,
-        Err(Error::RotationOrder { deviation, .. }) => deviation,
+        Err(Error::NotCrystallographicOrder { deviation, .. }) => deviation,
         Err(other) => panic!("{other:?}"),
     }
 }
@@ -1145,8 +1145,8 @@ impl Margins {
         exact_input: bool,
         tolerance: f64,
     ) {
-        let closed = super::ideal::close(ops, tolerance).unwrap();
-        let ideal = super::ideal::idealise(ops, &closed, tolerance).unwrap();
+        let closed = super::exact_group::close(ops, tolerance).unwrap();
+        let made = super::exact_group::make_exact(ops, &closed, tolerance).unwrap();
         #[allow(clippy::cast_precision_loss)]
         let dimension = N as f64;
         let near = (crate::tolerances::NEAR_COPIES_FACTOR * tolerance)
@@ -1155,7 +1155,7 @@ impl Margins {
             (ops, dimension * tolerance),
             (closed.as_slice(), dimension * near),
             (
-                ideal.operations.as_slice(),
+                made.operations.as_slice(),
                 dimension * crate::tolerances::EXACT_GROUP_MATCH,
             ),
         ];
@@ -1164,7 +1164,7 @@ impl Margins {
                 self.orders[k] = self.orders[k].max(order_deviation(op.matrix()) / window);
             }
         }
-        let m = ideal.measures;
+        let m = made.measures;
         assert!(m.nearest_table, "{ops:?}");
         self.passes = self.passes.max(m.passes);
         self.root_passes = self.root_passes.max(m.root_passes);
@@ -1174,8 +1174,8 @@ impl Margins {
         self.orthogonality = self.orthogonality.max(m.orthogonality);
         self.closure = self.closure.max(m.closure);
         let identity = Matrix::identity();
-        for op in &ideal.operations {
-            let order = super::operation::order_of(op.matrix(), ideal.operations.len()).unwrap();
+        for op in &made.operations {
+            let order = super::operation::order_of(op.matrix(), made.operations.len()).unwrap();
             let mut power = *op.matrix();
             for _ in 1..order {
                 power = power.rounded_mul(op.matrix());
@@ -1184,7 +1184,7 @@ impl Margins {
         }
         // The operator norm of the deviation of each operation of the list from its element.
         for op in ops {
-            let (_, sweeps) = ideal
+            let (_, sweeps) = made
                 .operations
                 .iter()
                 .filter(|g| g.time_reversal() == op.time_reversal())
@@ -1259,8 +1259,8 @@ fn icosahedral_generators() -> [CartesianOp<3, Magnetic>; 4] {
 fn the_thresholds_of_a_group_made_exact_have_their_margins() {
     use crate::catalogue::{LinePointGroup, PlanePointGroup};
     use crate::tolerances::{
-        EXACT_GROUP_MATCH, IDEAL_PASSES, IDEAL_RESIDUAL, IDEAL_SNAP, JACOBI_SWEEPS,
-        ORIENTATION_MATCH,
+        EXACT_GROUP_MATCH, EXACT_GROUP_PASSES, EXACT_GROUP_RESIDUAL, EXACT_GROUP_SNAP,
+        JACOBI_SWEEPS, ORIENTATION_MATCH,
     };
     // Every setting of every point group of one, two and three dimensions, the magnetic point
     // groups included, and the icosahedral group with time reversal, whole and from its
@@ -1333,11 +1333,11 @@ fn the_thresholds_of_a_group_made_exact_have_their_margins() {
     }
     eprintln!("{m:?}");
     // The conventions of the crate, far from what the catalogue needs.
-    assert!(m.passes <= IDEAL_PASSES / 4, "{m:?}");
-    assert!(m.root_passes <= IDEAL_PASSES / 4, "{m:?}");
-    assert!(m.snapped <= IDEAL_SNAP / 100.0, "{m:?}");
+    assert!(m.passes <= EXACT_GROUP_PASSES / 4, "{m:?}");
+    assert!(m.root_passes <= EXACT_GROUP_PASSES / 4, "{m:?}");
+    assert!(m.snapped <= EXACT_GROUP_SNAP / 100.0, "{m:?}");
     assert!(
-        m.orthogonality.max(m.closure) <= IDEAL_RESIDUAL / 1000.0,
+        m.orthogonality.max(m.closure) <= EXACT_GROUP_RESIDUAL / 1000.0,
         "{m:?}"
     );
     assert!(
@@ -1398,7 +1398,7 @@ fn a_cartesian_group_has_rotations_of_order_one_to_six_only() {
         assert!(
             matches!(
                 CartesianGroup::new(&[plane_turn(angle)]),
-                Err(Error::RotationOrder { index: Some(0), .. })
+                Err(Error::NotCrystallographicOrder { index: Some(0), .. })
             ),
             "{n}"
         );
@@ -1406,7 +1406,7 @@ fn a_cartesian_group_has_rotations_of_order_one_to_six_only() {
         assert!(
             matches!(
                 CartesianGroup::new(&[identity, space_turns(angle).1]),
-                Err(Error::RotationOrder { index: Some(1), .. })
+                Err(Error::NotCrystallographicOrder { index: Some(1), .. })
             ),
             "{n}"
         );
@@ -1414,7 +1414,7 @@ fn a_cartesian_group_has_rotations_of_order_one_to_six_only() {
         assert!(
             matches!(
                 CartesianGroup::new_with(&[plane_turn(angle)], t(0.03)),
-                Err(Error::RotationOrder { index: Some(0), .. })
+                Err(Error::NotCrystallographicOrder { index: Some(0), .. })
             ),
             "{n}"
         );
@@ -1429,7 +1429,7 @@ fn a_cartesian_group_has_rotations_of_order_one_to_six_only() {
                     &[plane_mirror(0.0), plane_mirror(180.0 / 7.0)],
                     t(tolerance)
                 ),
-                Err(Error::RotationOrder { index: None, .. })
+                Err(Error::NotCrystallographicOrder { index: None, .. })
             ),
             "{tolerance}"
         );
@@ -1445,11 +1445,11 @@ fn a_cartesian_group_has_rotations_of_order_one_to_six_only() {
     // rotation by 1° at 10⁻³ (from 9° on the trace leaves the window of the closure).
     assert!(matches!(
         CartesianGroup::new(&[plane_mirror(0.0), plane_mirror(1.0)]),
-        Err(Error::RotationOrder { index: None, .. })
+        Err(Error::NotCrystallographicOrder { index: None, .. })
     ));
     assert!(matches!(
         CartesianGroup::new_with(&[plane_turn(1.0)], t(1e-3)),
-        Err(Error::RotationOrder { index: None, .. })
+        Err(Error::NotCrystallographicOrder { index: None, .. })
     ));
     // A rotation by 3·10⁻⁵, three times the default tolerance, has powers whose traces stay within
     // the window of the closure up to the largest order of a group: refused as that.
@@ -1482,11 +1482,11 @@ fn a_rotation_of_order_four_turned_a_little_further_is_one_within_the_tolerance_
     );
     assert!(matches!(
         CartesianGroup::new_with(&[plane_turn(angle)], t(1e-5)),
-        Err(Error::RotationOrder { index: Some(0), .. })
+        Err(Error::NotCrystallographicOrder { index: Some(0), .. })
     ));
     assert!(matches!(
         CartesianGroup::new_with(&[rotation], t(1e-5)),
-        Err(Error::RotationOrder { index: Some(0), .. })
+        Err(Error::NotCrystallographicOrder { index: Some(0), .. })
     ));
 }
 
@@ -1498,7 +1498,7 @@ fn an_operation_of_another_order_is_named_by_its_index_at_a_large_tolerance() {
     let (rotation, _) = space_turns(45.0);
     assert!(matches!(
         CartesianGroup::new_with(&[rotation], Tolerance::new(0.2).unwrap()),
-        Err(Error::RotationOrder { index: Some(0), .. })
+        Err(Error::NotCrystallographicOrder { index: Some(0), .. })
     ));
 }
 
@@ -1515,7 +1515,7 @@ fn a_product_far_from_its_entry_of_the_derived_table_is_unsettled() {
         op([[0.0, 1.0], [-1.0, 0.0]]),
     ];
     assert!(matches!(
-        super::ideal::idealise(&ops, &ops, 1e-3),
+        super::exact_group::make_exact(&ops, &ops, 1e-3),
         Err(Error::NoGroupWithin(ToleranceDefect::Unsettled))
     ));
 }
@@ -1544,8 +1544,8 @@ fn same_as_new<const N: usize, T: TimeReversal>(g: &CartesianGroup<N, T>, name: 
     assert_eq!(bits(g.exact_operations()), bits(g.operations()), "{name}");
     assert_eq!(g.counterparts(), made.counterparts(), "{name}");
     assert_eq!(
-        g.deviation().to_bits(),
-        made.deviation().to_bits(),
+        g.max_deviation().to_bits(),
+        made.max_deviation().to_bits(),
         "{name}"
     );
     assert_eq!(

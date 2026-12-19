@@ -111,7 +111,7 @@ test('the operations of m-3m written to six decimals are m-3m, with the face for
   assert.equal('free' in group, false);
   assert.equal(group.exactOperations().length, 48);
   assert.ok(group.operations().every((op, i) => op instanceof CartesianOp && op.equals(ops[i])));
-  assert.ok(group.deviation() < 1e-6 && group.operatorDeviation() < 1e-6);
+  assert.ok(group.maxDeviation() < 1e-6 && group.operatorDeviation() < 1e-6);
   const found = group.pointGroup();
   assert.ok(found instanceof CartesianIdentified);
   assert.equal(found.key(), CrystalClass.of('m-3m'));
@@ -255,7 +255,7 @@ test('the groups of a caller in any orientation are identified, without a settin
   assert.ok(line.setting().isDefault());
   // 6/mmm written to six decimals: √3/2 carries an error, which the default tolerance takes.
   const hexagonal = new CartesianGroup(rounded(CrystalClass.of('6/mmm').defaultSetting()));
-  assert.ok(hexagonal.deviation() > 0 && hexagonal.deviation() < 1e-6);
+  assert.ok(hexagonal.maxDeviation() > 0 && hexagonal.maxDeviation() < 1e-6);
   assert.ok(hexagonal.operatorDeviation() > 0);
   assert.equal(hexagonal.pointGroup().key(), CrystalClass.of('6/mmm'));
   throwsKind(() => hexagonal.siteSymmetry([0, 0, 1], { tolerance: 1e-9 }), 'ToleranceBelowDeviation');
@@ -305,7 +305,7 @@ test('the time reversal of a Cartesian operation is its own', () => {
   const found = group.pointGroup();
   assert.equal(found?.key(), MagneticPointGroup.of("2'"));
   assert.equal(found?.setting()?.toString(), "1 1 2'");
-  assert.equal(found?.key().schoenflies(), 'C2(C1)');
+  assert.equal(found?.key().schoenfliesSymbol(), 'C2(C1)');
   const axis = group.siteSymmetry([0, 0, 1]).pointGroup();
   assert.equal(axis?.key(), MagneticPointGroup.of("2'"));
   assert.ok(CartesianIdentified.fromJSON(MagneticPointGroup, JSON.parse(JSON.stringify(axis))).equals(axis));
@@ -366,7 +366,7 @@ test('the refusals of Cartesian operations and groups name the operation called'
   throwsKind(() => new CartesianGroup([new CartesianOp([[1]])], { tolerance: -1 }), 'InvalidTolerance');
   throwsKind(() => new CartesianGroup([new CartesianOp([[1, 0.1], [0, 1]])]), 'NotOrthogonal', { index: 0, deviation: 0.1 });
   const s = (2 * Math.PI) / 7;
-  throwsKind(() => new CartesianGroup([new CartesianOp([[Math.cos(s), -Math.sin(s)], [Math.sin(s), Math.cos(s)]])]), 'RotationOrder');
+  throwsKind(() => new CartesianGroup([new CartesianOp([[Math.cos(s), -Math.sin(s)], [Math.sin(s), Math.cos(s)]])]), 'NotCrystallographicOrder');
   const group = CrystalClass.of('mmm').defaultSetting().cartesianGroup();
   throwsKind(() => group.siteSymmetry([0, 0, 0]), 'ZeroVector', { operation: 'CartesianGroup.siteSymmetry' });
   throwsKind(() => group.orbit([NaN, 0, 1]), 'NotFinite', { operation: 'CartesianGroup.orbit' });
@@ -394,7 +394,7 @@ test('the JSON forms of the Cartesian values read back as the values', () => {
   const back = CartesianGroup.fromJSON(json);
   assert.ok(back.operations().every((o, i) => o.equals(ops[i])));
   assert.ok(back.exactOperations().every((o, i) => o.equals(group.exactOperations()[i])));
-  assert.equal(back.deviation(), group.deviation());
+  assert.equal(back.maxDeviation(), group.maxDeviation());
   // The group of a setting writes its operations without a tolerance.
   const setting = PlanePointGroup.of('3m').defaultSetting().cartesianGroup();
   assert.equal(JSON.parse(JSON.stringify(setting)).tolerance, undefined);

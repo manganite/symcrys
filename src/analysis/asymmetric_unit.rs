@@ -132,7 +132,7 @@ impl<const N: usize> AsymmetricUnit<N> {
                 continue;
             };
             let c = Vector::new(std::array::from_fn(|i| {
-                Rational::integer(rhs[i]).expect(DATA)
+                Rational::try_from(rhs[i]).expect(DATA)
             }));
             let v = inverse.checked_apply(&c).expect(DATA);
             if !vertices.contains(&v)
@@ -217,7 +217,7 @@ fn facets<const N: usize>(
                 exact::components(
                     &directions[i]
                         .components()
-                        .map(|x| Rational::integer(x).expect(DATA)),
+                        .map(|x| Rational::try_from(x).expect(DATA)),
                 )
             }))
             .collect();
@@ -263,7 +263,7 @@ fn subsets(n: usize, k: usize) -> Vec<Vec<usize>> {
 
 /// a·p − c, exactly.
 fn excess<const N: usize>(e: &Inequality<N>, p: &Vector<Rational, N>) -> Rational {
-    let integer = |n: i64| Rational::integer(n).expect(DATA);
+    let integer = |n: i64| Rational::try_from(n).expect(DATA);
     Vector::new(e.coefficients.map(integer))
         .dot(p)
         .and_then(|ap| ap.checked_sub(integer(e.bound)))
