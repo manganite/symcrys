@@ -43,7 +43,6 @@ impl<K: PointGroupKey> Setting<K> {
     ///
     /// let restrictions = CrystalClass::Bar3M.default_setting().cell_restrictions(); // -3m1
     /// assert_eq!(restrictions.parameters, [A, C]);
-    /// assert_eq!(restrictions.parameters, [A, C]);
     /// assert_eq!(restrictions.equal_parameters, [vec![A, B]]);
     /// assert_eq!(
     ///     restrictions.fixed_angles,

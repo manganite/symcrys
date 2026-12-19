@@ -570,8 +570,8 @@ say how the API is carried over.
   or copied from symcrys. Each file states its source and printed pages in its head;
   `tests/pins/SOURCE.md` lists those copied from symcrys. A file changes only by transcription from
   print or by correction against it; an error found in a file copied from symcrys is corrected here
-  and reported there. A printed table that a test checks against is a transcription in
-  `references/`, read by the test; no test holds a copy of printed values in its code.
+  and reported there. A test that checks a result against print reads the printed values from a
+  transcription in `references/`; no such test holds a copy of them in its code.
 - **Where tests sit.** Unit tests are a `#[cfg(test)] mod tests` in their module. Integration tests
   in `tests/` are named by what they check, one domain per file, with shared helpers in
   `tests/common/`; their kind is given by the suffix: `_reference` re-parse print transcriptions,

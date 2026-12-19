@@ -26,9 +26,10 @@
 //! [`plane_point_groups`](crate::plane_point_groups)); coordinates, indices and changes of
 //! coordinates are at the crate root.
 //!
-//! The lattice systems and the axial systems, and the crystal systems and crystal families of the
-//! modules of the point groups, are four classifications the crate keeps apart
-//! (`docs/conventions.md`, "Classifications").
+//! The lattice systems here and the crystal systems and crystal families of the modules of the
+//! point groups are, with the conventional coordinate systems of the settings, whose two kinds in
+//! the hexagonal crystal family the axial systems name, the four classifications the crate keeps
+//! apart (`docs/conventions.md`, "Classifications").
 //!
 //! ```
 //! use symcrys::lattices::{CellParameters, LatticeSystem};

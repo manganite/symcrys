@@ -578,13 +578,7 @@ fn printed_in_the_plane() -> Vec<(PlaneCoordinateSystem, CellRestrictions)> {
         .find(|b| b.starts_with("Two dimensions"))
         .expect("the block of two dimensions");
     keyed(rows_of(block).into_iter().map(|row| {
-        let system = match row[column("Crystal family")].split(' ').next() {
-            Some("Oblique") => PlaneCoordinateSystem::Oblique,
-            Some("Rectangular") => PlaneCoordinateSystem::Rectangular,
-            Some("Square") => PlaneCoordinateSystem::Square,
-            Some("Hexagonal") => PlaneCoordinateSystem::Hexagonal,
-            other => panic!("no coordinate system for {other:?}"),
-        };
+        let system = plane_coordinate_system(&row[column("Crystal family")]);
         let restrictions = printed(
             &row[column("Restrictions on cell parameters")],
             &row[column("Parameters to be determined")],
@@ -690,28 +684,25 @@ fn a_plane_group_has_the_coordinate_system_of_the_crystal_family_of_table_2_1_1_
         .split("\n## ")
         .find(|b| b.starts_with("Two dimensions"))
         .expect("the block of two dimensions");
-    let rows = rows_of(block);
-    let mut checked = 0;
-    for &group in PlaneGroup::ALL {
-        for &s in group.settings() {
-            let symbol = s.point_group().key().symbol();
-            let row = rows
-                .iter()
-                .find(|r| {
-                    point_groups_of(&r[column("Crystallographic point groups")])
-                        .iter()
-                        .any(|g| g == symbol)
-                })
-                .unwrap_or_else(|| panic!("{symbol} in a row"));
-            assert_eq!(
-                s.coordinate_system(),
-                plane_coordinate_system(&row[column("Crystal family")]),
-                "{s}"
-            );
-            checked += 1;
+    // Each row with the number of plane-group types it prints, the plane groups of its point
+    // groups.
+    for row in rows_of(block) {
+        let system = plane_coordinate_system(&row[column("Crystal family")]);
+        let groups = point_groups_of(&row[column("Crystallographic point groups")]);
+        let mut checked = 0;
+        for &group in PlaneGroup::ALL {
+            for &s in group.settings() {
+                if groups.iter().any(|g| g == s.point_group().key().symbol()) {
+                    assert_eq!(s.coordinate_system(), system, "{s}");
+                    checked += 1;
+                }
+            }
         }
+        let printed: usize = row[column("No. of space groups")]
+            .parse()
+            .expect("a number of types");
+        assert_eq!(checked, printed, "{system:?}");
     }
-    assert_eq!(checked, 17);
 }
 
 #[test]
@@ -734,18 +725,27 @@ fn a_frieze_group_has_the_coordinate_system_of_its_crystal_system_of_vol_e_table
         })
         .collect();
     assert_eq!(rows.len(), 2);
-    let plane = printed_in_the_plane();
-    let mut checked = 0;
+    let plane = TABLE_2_1_1_1
+        .split("\n## ")
+        .find(|b| b.starts_with("Two dimensions"))
+        .expect("the block of two dimensions");
+    let plane = rows_of(plane);
     for row in &rows {
         let system = plane_coordinate_system(&row[0]);
-        // "γ = 90°" as Table 2.1.1.1 writes it, "gamma = 90 deg".
-        let restrictions = row[3].replace('γ', "gamma").replace('°', " deg");
+        // The restrictions of the row of the plane of the same name, "γ = 90°" written there as
+        // "gamma = 90 deg".
+        let in_the_plane = plane
+            .iter()
+            .find(|r| plane_coordinate_system(&r[column("Crystal family")]) == system)
+            .expect("a row of the plane");
         assert_eq!(
-            printed(&restrictions, "a, b").fixed_angles,
-            of(&plane, &system).fixed_angles,
+            row[3].replace('γ', "gamma").replace('°', " deg"),
+            in_the_plane[column("Restrictions on cell parameters")],
             "{system:?}"
         );
+        // The row with the number of frieze-group types it prints, those of its point groups.
         let groups = point_groups_of(&row[1]);
+        let mut checked = 0;
         for &group in FriezeGroup::ALL {
             for &s in group.settings() {
                 if groups.iter().any(|g| g == s.point_group().key().symbol()) {
@@ -754,6 +754,7 @@ fn a_frieze_group_has_the_coordinate_system_of_its_crystal_system_of_vol_e_table
                 }
             }
         }
+        let printed: usize = row[2].parse().expect("a number of types");
+        assert_eq!(checked, printed, "{system:?}");
     }
-    assert_eq!(checked, 7);
 }

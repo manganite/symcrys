@@ -113,7 +113,10 @@ spans. A point group of the class 3̄m thus belongs to the hexagonal or to the r
 system, "depending on the chosen basis" (ITA § 1.3.4.4.2, p. 39). The crate keys the questions of a
 setting on its conventional coordinate system instead. For a point group the two agree: hexagonal
 axes span a lattice hP, rhombohedral axes a lattice hR. The coordinate system stays right where a
-basis spans no primitive cell of the lattice, as for a group of the lattice hR on hexagonal axes.
+basis spans no primitive cell of the lattice. ITA describes the space groups of the lattice hR on
+hexagonal axes, in the triple obverse cell, as well as on rhombohedral axes (§ 2.1.1.2, p. 144):
+R3̄c on hexagonal axes has the lattice hR and the hexagonal coordinate system. Schwarzenbach gives
+calcite, R3̄c, with the hexagonal a and c (p. 91).
 
 Examples, each a result of the crate:
 
@@ -128,9 +131,6 @@ Examples, each a result of the crate:
   rhombohedral axes, has a = b = c, α = β = γ, the parameters a and α, and the directions `[111]`;
   `[1-10]`, `[01-1]`, `[-101]`. In both the crystal system is trigonal, and
   `CrystalClass::Bar3M.lattice_systems()` is hP and hR.
-- **`R-3c` on hexagonal axes** has the lattice hR and the hexagonal coordinate system. ITA describes
-  the groups of the lattice hR on hexagonal axes, in the triple obverse cell, and on rhombohedral
-  axes (§ 2.1.1.2, p. 144). Schwarzenbach gives calcite, R3̄c, with the hexagonal a and c (p. 91).
 
 ## Symbols
 
@@ -148,10 +148,9 @@ Examples, each a result of the crate:
     which gives the monoclinic and the orthorhombic system [100], [010], [001].
   - The row "Rhombohedral (hexagonal axes)" has no tertiary set. A trigonal class on hexagonal axes
     has the three sets of the hexagonal coordinate system, c, ⟨100⟩ and ⟨1-10⟩, those of the row
-    "Hexagonal", and writes its symbol along all three as a hexagonal class does. Its twofold axes,
-    with or without time reversal, lie along the second or along the third set, so that `321` and
-    `312`, `3m1` and `31m`, `32'` and `312'` are settings of their own ("Classifications";
-    Schwarzenbach Tab. 2.10, p. 64, the trigonal row).
+    "Hexagonal", and writes its symbol along all three as a hexagonal class does: its twofold axes,
+    with or without time reversal, lie along the second or along the third set (the trigonal row
+    of Schwarzenbach Tab. 2.10, p. 64; the examples of "Classifications").
 
   The monoclinic site-symmetry symbols without orientation, the order of faces and the conventions
   of symbols are decided by the crystal system, as ITA gives them per crystal system.
