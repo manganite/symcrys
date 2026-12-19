@@ -163,7 +163,7 @@ family-type basis/mod.rs the cells of the 14 Bravais lattices of three dimension
     TripleHexagonalCell, UniqueAxis,
 
 fixed-dimension catalogue/directions.rs the symmetry directions of the lattices of each dimension (ITA 2016 Table 2.1.3.1), convention data
-    pub(crate) fn symmetry_directions(self, rhombohedral: bool) -> &'static [&'static [Uvw<3>]] {
+    pub(crate) fn symmetry_directions(self) -> &'static [&'static [Uvw<3>]] {
     const ORTHORHOMBIC: [&[Uvw<3>]; 3] = [&[Uvw([1, 0, 0])], &[Uvw([0, 1, 0])], &[Uvw([0, 0, 1])]];
     const TETRAGONAL: [&[Uvw<3>]; 3] = [
     const HEXAGONAL: [&[Uvw<3>]; 3] = [

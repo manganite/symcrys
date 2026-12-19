@@ -553,6 +553,13 @@ impl Setting<MagneticPointGroup> {
     pub fn axes(self) -> Option<AxialSystem> {
         self.family_group_map().setting().axes()
     }
+
+    /// The lattice system of the setting: that of the setting of its class
+    /// ([`family_group_map`](Setting::family_group_map)), as time reversal does not act on a
+    /// lattice.
+    pub(crate) fn lattice_system(self) -> LatticeSystem {
+        self.family_group_map().setting().lattice_system()
+    }
 }
 
 impl GroupEntry {

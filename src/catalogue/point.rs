@@ -644,9 +644,24 @@ impl Setting<CrystalClass> {
         &self.entry().point.group
     }
 
-    /// Whether the setting writes faces with Bravais–Miller indices: hexagonal axes.
-    pub(crate) fn bravais_miller(self) -> bool {
-        self.axes() == Some(AxialSystem::Hexagonal)
+    /// The lattice system of the setting, whose lattice symmetry directions its symbols read
+    /// along and whose metric its basis has: for a trigonal or hexagonal class that of its axes,
+    /// hexagonal (hP) with hexagonal axes and rhombohedral (hR) with rhombohedral ones (ITA 2016
+    /// Table 2.1.1.1, p. 143), otherwise the one lattice system of its class.
+    ///
+    /// # Panics
+    ///
+    /// Where a class without axes belongs to no lattice system or to more than one, a fault of
+    /// the crate's data.
+    pub(crate) fn lattice_system(self) -> LatticeSystem {
+        match self.axes() {
+            Some(AxialSystem::Hexagonal) => LatticeSystem::Hexagonal,
+            Some(AxialSystem::Rhombohedral) => LatticeSystem::Rhombohedral,
+            None => match self.key.lattice_systems() {
+                [system] => *system,
+                _ => unreachable!("a class without axes belongs to one lattice system"),
+            },
+        }
     }
 
     /// The unique axis of a setting of a monoclinic class: the basis vector along the twofold

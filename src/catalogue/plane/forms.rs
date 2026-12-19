@@ -24,7 +24,7 @@ impl FormFamily<2> for PlanePointGroup {
             } else {
                 FaceOrder::EarliestPivots
             },
-            // Bravais–Miller indices on a hexagonal lattice, as on hexagonal axes in space.
+            // Bravais–Miller indices on a hexagonal lattice, as in space.
             bravais_miller: setting.lattice_system() == PlaneLatticeSystem::Hexagonal,
             last_axis_first: false,
         }

@@ -61,6 +61,24 @@ ITA means Vol. A, 6th edition (2016), unless the 5th edition (2006) is named.
 
 ## Symbols
 
+- **Symmetry directions.** A symbol of a setting of a point group, its full and short
+  Hermann–Mauguin symbol and its oriented site-symmetry symbols, reads along the lattice symmetry
+  directions of the lattice system of the setting, the rows of ITA Table 2.1.3.1 (p. 151): the
+  one lattice system of its class, and for a trigonal class that of its axes, hexagonal (hP) with
+  hexagonal axes and rhombohedral (hR) with rhombohedral ones ("Settings"), as a point group of
+  the class 3m belongs to either lattice system "depending on the chosen basis" (ITA § 1.3.4.4.2,
+  p. 39). Two rows are read otherwise than printed. The monoclinic row prints the unique axis
+  alone (`[010]` for unique axis b, `[001]` for unique axis c); the crate reads the monoclinic
+  full symbol along a, b, c, the directions of the orthorhombic row, as ITA writes the full
+  symbols of every setting and cell choice (`C 1 2/c 1`, `B 2/b 1 1`; § 2.1.3.15, p. 171). The
+  row "Rhombohedral (hexagonal axes)" has no tertiary direction, its lattice hR being described
+  in the triple obverse cell; a setting of a point group has no centring, and on hexagonal axes
+  it reads along the directions of the row "Hexagonal" (hP), whose tertiary set `321` and `312`
+  need. The questions of a lattice are asked of the same lattice system: the Cartesian basis
+  ("Cartesian frame"), the Bravais–Miller indices of hexagonal axes and the restrictions on the
+  cell (ITA Table 2.1.1.1, p. 143). The monoclinic site-symmetry symbols without orientation, the
+  order of faces and the conventions of symbols are decided by the crystal system, as ITA gives
+  them per crystal system.
 - **Full symbols** of a setting are written from its operations, one entry per position of the
   symbol, the positions those of the symmetry directions of ITA Table 2.1.3.1 (p. 151), separated
   by single spaces (`2/m 2/m 2/m`, `-3 2/m 1`, `1 2/m 1`, `p 2 m g`); `1` stands for a position
@@ -251,13 +269,14 @@ settings, are the crate's.
   with Ox3 along the threefold, fourfold or sixfold axis in the trigonal, tetragonal and hexagonal
   systems (§ 1.1.4.6.1, p. 15), the twofold axis of a monoclinic class along Ox2
   (§ 1.1.4.10.4.2, p. 25) and that of `32` along Ox1 (§ 1.1.4.10.4.4, p. 25). The crate extends
-  this frame to every setting, a rule of the crate: x ∥ a, y ∥ b, z ∥ c, but for hexagonal axes
-  x ∥ a, z ∥ c and b at 120° from a in the plane z = 0. The Cartesian operations are R = B·W·B⁻¹
+  this frame to every setting by the lattice system of the setting ("Symbols"), a rule of the
+  crate: x ∥ a, y ∥ b, z ∥ c, but for the hexagonal lattice system (hexagonal axes) x ∥ a, z ∥ c
+  and b at 120° from a in the plane z = 0. The Cartesian operations are R = B·W·B⁻¹
   with B the basis of the setting in this frame. The crate takes edges of length 1; R does not
   depend on them, since the lengths a class admits scale only subspaces that each of its
   operations keeps: the axis z and the plane z = 0 in the tetragonal, trigonal and hexagonal
   systems, each axis in the orthorhombic one, all of space alike in the cubic one. Rhombohedral
-  axes are the obverse ones of that hexagonal cell (ITA Table 1.5.1.1, p. 78):
+  axes, those of the rhombohedral lattice system, are the obverse ones of that hexagonal cell (ITA Table 1.5.1.1, p. 78):
   a_R = (2a + b + c)/3, b_R = (−a + b + c)/3, c_R = (−a − 2b + c)/3. The operations of a
   monoclinic or triclinic class are taken with a, b, c along x, y, z, a rule of the crate that
   does not change R: an operation of a monoclinic class is ±1 on its unique axis and ±1 on the
@@ -582,8 +601,8 @@ one, `6/mmm`, not `-3m`: "for the trigonal point groups, the hexagonal holohedry
   (32, 3m and -3m with rhombohedral axes), the choice is convention data (`FIRST_FACES`,
   `FIRST_LIMITING_FACES`); the plane and the line have none.
 - **Indices.** A single face is written with numbers (`1,0,0`, `1,0`, `1`), a subspace of faces
-  with the parameters h, k, l named after its pivots (`h,h,l`, `h,k,2k-h`); with hexagonal axes
-  Bravais–Miller indices (`h,0,-h,l`, `1,1,-2`).
+  with the parameters h, k, l named after its pivots (`h,h,l`, `h,k,2k-h`); on the hexagonal
+  lattice system, hexagonal axes in space, Bravais–Miller indices (`h,0,-h,l`, `1,1,-2`).
 
 ## Groups of a list of operations
 

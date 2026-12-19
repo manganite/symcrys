@@ -382,3 +382,49 @@ fn the_holohedries_are_the_groups_in_full_boxes_of_table_2_1_1_1_in_every_dimens
     holohedries_are_the_groups_in_full_boxes::<PlanePointGroup>(block("Two dimensions"));
     holohedries_are_the_groups_in_full_boxes::<LinePointGroup>(block("One dimension"));
 }
+
+/// The restrictions on the cell of every setting of a family are those of the lattice system of
+/// the setting: those of every setting of its holohedry that holds the operations of the setting,
+/// the holohedry of the lattice system in the basis of the setting, each of the same lattice
+/// system.
+fn the_restrictions_are_those_of_the_lattice_system<K, const N: usize>(
+    lattice_system: impl Fn(Setting<K>) -> K::System,
+) where
+    K: Holohedries + sealed::Operations<Operation = PointOp<N>>,
+{
+    for &key in K::ALL {
+        for &setting in K::settings_of(key) {
+            let system = lattice_system(setting);
+            let holohedry = holohedry::<K>(&[system]);
+            let holding: Vec<Setting<K>> = K::settings_of(holohedry)
+                .iter()
+                .copied()
+                .filter(|h| {
+                    setting
+                        .operations()
+                        .iter()
+                        .all(|op| h.operations().contains(op))
+                })
+                .collect();
+            assert!(
+                !holding.is_empty(),
+                "{key:?} {setting:?}: no setting of {holohedry:?}"
+            );
+            for h in holding {
+                assert_eq!(lattice_system(h), system, "{key:?} {setting:?} in {h:?}");
+                assert_eq!(
+                    setting.cell_restrictions(),
+                    h.cell_restrictions(),
+                    "{key:?} {setting:?} in {h:?}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn the_restrictions_on_the_cell_of_a_setting_are_those_of_its_lattice_system() {
+    the_restrictions_are_those_of_the_lattice_system(Setting::<CrystalClass>::lattice_system);
+    the_restrictions_are_those_of_the_lattice_system(Setting::<PlanePointGroup>::lattice_system);
+    the_restrictions_are_those_of_the_lattice_system::<LinePointGroup, 1>(|_| ());
+}
