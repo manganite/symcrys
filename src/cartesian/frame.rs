@@ -181,11 +181,11 @@ impl<K: PointGroupKey> Setting<K> {
     /// assert_eq!(b.basis().rows()[1][1], 3.0_f64.sqrt() / 2.0);
     /// # Ok::<(), symcrys::Error>(())
     /// ```
-    #[must_use]
     ///
     /// # Panics
     ///
     /// Where the basis of a setting of the catalogue is degenerate, a fault of the crate's data.
+    #[must_use]
     pub fn lattice_basis<const N: usize, T: TimeReversal>(self) -> LatticeBasis<N>
     where
         K: family::CartesianFrame<N, T>,

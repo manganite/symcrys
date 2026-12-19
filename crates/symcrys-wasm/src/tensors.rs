@@ -530,9 +530,9 @@ pub struct HeldTensor {
     tolerance: Option<f64>,
 }
 
-/// The tolerance of intrinsic symmetries that a caller passes to `operation`, the crate's default
-/// for none, and the number given.
-fn index_tolerance(
+/// The tolerance of the components of a tensor that a caller passes to `operation`, the crate's
+/// default for none, and the number given.
+fn components_tolerance(
     value: &JsValue,
     operation: &'static str,
 ) -> Result<(Tolerance<Components>, Option<f64>), Refusal> {
@@ -613,7 +613,7 @@ pub fn tensor_new(
         options_dimension,
         operation,
     )?;
-    let (t, given) = index_tolerance(options_tolerance, operation)?;
+    let (t, given) = components_tolerance(options_tolerance, operation)?;
     let tensor = match n {
         1 => Tensors::Line(tensor_made(spec, components, t, operation)?),
         2 => Tensors::Plane(tensor_made(spec, components, t, operation)?),
@@ -720,7 +720,7 @@ pub fn tensor_read_voigt(
     let spec = spec_given(rank, kind, intrinsic, OPERATION)?;
     let voigt = voigt_given(voigt, OPERATION)?;
     let factors = factors_given(factors, OPERATION)?;
-    let (t, given) = index_tolerance(options_tolerance, OPERATION)?;
+    let (t, given) = components_tolerance(options_tolerance, OPERATION)?;
     let tensor =
         Tensor::<3>::read_voigt_with(spec, &voigt, &factors, t).map_err(Refusal::of(OPERATION))?;
     Ok(HeldTensor {

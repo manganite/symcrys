@@ -244,3 +244,33 @@ fn every_setting_has_the_basis_of_its_axes() {
         }
     }
 }
+
+/// The public lattice basis of every setting of every family with a Cartesian frame is a lattice
+/// basis, made of the matrix of the frame, whose Bravais group holds every operation of the
+/// setting: the basis of a setting is never degenerate, so that `Setting::lattice_basis` never
+/// panics.
+#[test]
+fn the_lattice_basis_of_every_setting_holds_its_operations_in_its_bravais_group() {
+    fn check<K: CartesianFamily<N, T>, const N: usize, T: TimeReversal>(keys: &[K]) -> usize {
+        let mut settings = 0;
+        for &key in keys {
+            for &s in <K as crate::catalogue::sealed::Operations>::settings_of(key) {
+                let basis = s.lattice_basis();
+                assert_eq!(
+                    *basis.basis(),
+                    <K as super::family::CartesianFrame<N, T>>::lattice_basis_of(s),
+                    "{key:?} {}",
+                    s.index()
+                );
+                let held = basis.operations_in_bravais_group(s.operations()).unwrap();
+                assert_eq!(held.len(), s.operations().len(), "{key:?} {}", s.index());
+                settings += 1;
+            }
+        }
+        settings
+    }
+    assert!(check(CrystalClass::ALL) > 32);
+    assert!(check(MagneticPointGroup::ALL) > 122);
+    assert!(check(PlanePointGroup::ALL) > 10);
+    assert_eq!(check(LinePointGroup::ALL), 2);
+}

@@ -8,7 +8,7 @@
 //!   holds, made from its matrix, from the parameters of a cell
 //!   ([`CellParameters::lattice_basis`]) or for a setting in the Cartesian frame of the crate
 //!   ([`Setting::lattice_basis`](crate::Setting::lattice_basis)); one lattice has infinitely many
-//!   bases (ITA 2016 § 1.3.1, p. 22);
+//!   bases (ITA 2016 § 1.3.2.1, p. 22);
 //! - the parameters of a cell ([`CellParameters`], [`PlaneCellParameters`], [`CellAngles`]), its
 //!   single parameters and angles ([`CellParameter`], [`CellAngle`]), and the restrictions a point
 //!   group in a setting puts on them ([`CellRestrictions`], ITA 2016 Table 2.1.1.1, p. 143);

@@ -453,8 +453,8 @@ pub(crate) fn float_rows<const N: usize>(m: &Matrix<f64, N>) -> Vec<Vec<f64>> {
     m.rows().iter().map(|row| row.to_vec()).collect()
 }
 
-/// `latticeBasis()` of `Setting`: the Cartesian basis of the conventional cell, its vectors as
-/// columns.
+/// `latticeBasis()` of `Setting`: the lattice basis of the setting in the Cartesian frame of the
+/// crate, its vectors as columns.
 ///
 /// # Errors
 ///

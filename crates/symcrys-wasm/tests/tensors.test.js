@@ -27,6 +27,7 @@ import {
   TensorSpec,
   TimeParity,
   VoigtFactor,
+  tolerances,
 } from 'symcrys';
 import { ACENTRIC_CLASSES, RANK_4_COUNTS, lines } from './print.js';
 
@@ -275,6 +276,12 @@ test('a tensor is checked within the tolerance and turned into another frame', (
   });
   assert.deepEqual(new Tensor(symmetric, [1, 2, 2 + 1e-4, 3], { tolerance: 1e-3 }).components(), [1, 2, 2 + 1e-4, 3]);
   throwsKind(() => new Tensor(symmetric, [1, 2, 2, 3], { tolerance: 2 }), 'InvalidTolerance');
+  // The kind of the tolerance names what it compares: the components of a tensor.
+  assert.throws(() => new Tensor(symmetric, [1, 2, 2, 3], { tolerance: 2 }), (e) => {
+    assert.equal(e.data.kind, 'components of tensors', e.message);
+    assert.equal(e.data.bound, tolerances.COMPONENTS_TOLERANCE_BOUND);
+    return true;
+  });
   throwsKind(() => new Tensor(symmetric, [1, 2, 2, NaN]), 'NotFinite');
   throwsError(() => new Tensor(symmetric, [1, 2, 2]), RangeError, 'Tensor');
   throwsKind(() => new Tensor(symmetric, [1, 2, 2, 3], { dimension: 3 }), 'InvalidInput');

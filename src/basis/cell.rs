@@ -16,7 +16,7 @@ use crate::tolerances::{FLAT_CELL_RADICAND, FLAT_CELL_RATIO};
 /// A basis of a lattice: `N` edge vectors, the columns of a Cartesian matrix, of finite entries and
 /// not degenerate (the ratio of the determinant to the product of the edge lengths, V/(abc), above
 /// [`FLAT_CELL_RATIO`], as for a cell given by its parameters). A lattice of two or three
-/// dimensions has infinitely many bases (ITA 2016 § 1.3.1, p. 22); the value holds one of them,
+/// dimensions has infinitely many bases (ITA 2016 § 1.3.2.1, p. 22); the value holds one of them,
 /// and its questions (the metric, directions, faces, the Bravais group) are asked in that basis.
 /// `N` is 1, 2 or 3; another `N` is refused when the program is built:
 ///
