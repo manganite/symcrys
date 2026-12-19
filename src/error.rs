@@ -152,7 +152,7 @@ pub enum Error {
         /// What it names: the keys of the groups, or the settings of one group.
         candidates: Vec<String>,
     },
-    /// A setting index that the group does not have.
+    /// A setting number that the group does not have.
     UnknownSetting {
         /// The number as given, counted from 1.
         number: usize,
@@ -587,8 +587,7 @@ impl fmt::Display for Error {
                  made exact, the operations move a unit vector by up to that much from where the \
                  operations given move it, so that within a smaller tolerance they do not decide \
                  whether a direction lies on a symmetry element; pass a tolerance of \
-                 {operator_deviation:?} or more, \
-                 or give the operations to more digits"
+                 {operator_deviation:?} or more, or give the operations to more digits"
             ),
             Self::NotConventional(defect) => write!(
                 f,

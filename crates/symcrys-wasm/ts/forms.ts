@@ -39,10 +39,10 @@ export function formsOf(data: Float64Array): readonly CrystalForm<AnyFormType>[]
 /**
  * A crystal form of a point group: the set of faces equivalent to a face, its Wyckoff position by
  * its letter and multiplicity, the oriented face symmetry of the form, whether it is a basic form
- * of the position or a limiting one, its kind, and its symbolic Miller indices (ITA 2016 Table
+ * of the position or a limiting one, its type, and its symbolic Miller indices (ITA 2016 Table
  * 3.2.3.2, pp. 745–769; in the plane edge forms, ITA 2016 Table 3.2.3.1, pp. 742–744). `F` is the
- * type of its kind: `CrystalFormType` in space, `PlaneCrystalFormType` in the plane,
- * `LineCrystalFormType` on the line. A result that holds the data the crate gave.
+ * union of the types of its dimension: `CrystalFormType` in space, `PlaneCrystalFormType` in the
+ * plane, `LineCrystalFormType` on the line. A result that holds the data the crate gave.
  *
  * @see {@link https://docs.rs/symcrys/latest/symcrys/struct.CrystalForm.html | CrystalForm} of
  * the crate.
@@ -86,9 +86,9 @@ export class CrystalForm<F> {
   /**
    * Reads the JSON form that {@link CrystalForm.toJSON} writes, `{ letter, multiplicity,
    * faceSymmetrySymbol, isBasic, formType, millerIndices }`, the Miller indices as the JSON form
-   * of `SymbolicIndices`, whose dimension tells the type of the kind.
+   * of `SymbolicIndices`, whose dimension tells the union of its type.
    *
-   * @throws TypeError where `json` is no object of the fields of their types, or the kind is none
+   * @throws TypeError where `json` is no object of the fields of their types, or the type is none
    * of the dimension of the indices; a `RangeError` for a letter that is not one character or a
    * multiplicity below 1; a {@link SymcrysError} of the kind `Overflow` for a multiplicity beyond
    * 2⁵³ − 1; the errors of {@link SymbolicIndices.fromJSON}.

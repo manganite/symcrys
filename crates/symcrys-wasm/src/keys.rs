@@ -93,8 +93,8 @@ pub(crate) fn key_result<K: CatalogueKey>(k: K, operation: &'static str) -> Resu
 /// The number of a setting, counted from 1, which an instance of `Setting` passes.
 pub(crate) fn number_given(value: &JsValue, operation: &'static str) -> Result<usize, Refusal> {
     index_of(
-        number(value, "the number", operation)?,
-        "the number",
+        number(value, "the number of the setting", operation)?,
+        "the number of the setting",
         operation,
     )
 }
@@ -267,11 +267,11 @@ pub fn key_default_setting(
 pub fn key_setting(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] ordinal: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] number: &JsValue,
 ) -> Result<f64, JsValue> {
     by_key!(family, "setting", every, |K, OPERATION| {
         let k: K = key(ordinal, "the key", OPERATION)?;
-        let n = number_given(index, OPERATION)?;
+        let n = number_given(number, OPERATION)?;
         let setting = k.setting(n).map_err(Refusal::of(OPERATION))?;
         Ok(number_result(setting, OPERATION)?)
     })
@@ -300,7 +300,7 @@ fn member_option<T: Named>(
 }
 
 /// `settingWith({ symbol, axes, uniqueAxis })` of a crystal class or a magnetic point group: the
-/// index of the setting the crate selects. The layer reads the options object (`options()` of
+/// number of the setting the crate selects. The layer reads the options object (`options()` of
 /// `ts/arguments.ts`) and passes each option.
 ///
 /// # Errors
@@ -334,7 +334,7 @@ pub fn key_setting_with_axes(
 }
 
 /// `settingWith({ symbol })` of a key whose only option is the symbol (every family but those of
-/// space, [`key_setting_with_axes`]): the index of the setting the crate selects.
+/// space, [`key_setting_with_axes`]): the number of the setting the crate selects.
 /// The layer reads the options object and passes the symbol.
 ///
 /// # Errors

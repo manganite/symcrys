@@ -123,25 +123,25 @@ fn a_plane_point_group_has_the_entries_of_its_symbol_after_the_rotation_point() 
         (PlanePointGroup::_1, 1, [None, None]),
         (PlanePointGroup::_2, 1, [None, None]),
     ];
-    for (group, index, entries) in printed {
-        let positions = group.setting(index).unwrap().symbol_positions();
+    for (group, number, entries) in printed {
+        let positions = group.setting(number).unwrap().symbol_positions();
         // The directions of each position are those of the lattice of the group, in order
         // (ITA 2016 Table 2.1.3.1, p. 151).
         let sets = group
-            .setting(index)
+            .setting(number)
             .unwrap()
             .lattice_system()
             .symmetry_directions();
-        assert_eq!(positions.len(), sets.len(), "{group:?} {index}");
+        assert_eq!(positions.len(), sets.len(), "{group:?} {number}");
         for (k, (position, set)) in positions.iter().zip(sets).enumerate() {
             assert_eq!(position.position, k + 1);
-            assert_eq!(position.symbol, entries[k], "{group:?} {index} {k}");
+            assert_eq!(position.symbol, entries[k], "{group:?} {number} {k}");
             let directions: Vec<_> = position
                 .directions
                 .iter()
                 .map(DirectionElements::direction)
                 .collect();
-            assert_eq!(directions, *set, "{group:?} {index} {k}");
+            assert_eq!(directions, *set, "{group:?} {number} {k}");
             // A mirror line stands across each direction of a position whose entry is m, and
             // across none of a position whose entry is 1 or left out; no rotation has an axis in
             // the plane.
@@ -149,12 +149,12 @@ fn a_plane_point_group_has_the_entries_of_its_symbol_after_the_rotation_point() 
                 assert_eq!(
                     d.has_mirror(),
                     position.symbol == Some("m"),
-                    "{group:?} {index}"
+                    "{group:?} {number}"
                 );
                 assert_eq!(
                     (d.rotation, d.rotoinversion),
                     (None, None),
-                    "{group:?} {index}"
+                    "{group:?} {number}"
                 );
             }
         }

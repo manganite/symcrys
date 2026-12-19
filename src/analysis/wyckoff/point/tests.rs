@@ -241,16 +241,16 @@ fn check_conventions<K: Family<N> + std::panic::RefUnwindSafe, const N: usize>()
     for table in tables {
         let mut probe = standard.clone();
         let entries = table(&mut probe).clone();
-        for (e, (group, index, list)) in entries.iter().enumerate() {
+        for (e, (group, number, list)) in entries.iter().enumerate() {
             for (j, entry) in list.iter().enumerate() {
                 let mut without = standard.clone();
                 table(&mut without)[e].2.remove(j);
-                let s = K::settings_of(*group)[*index - 1];
+                let s = K::settings_of(*group)[*number - 1];
                 let expected = summary(s, &standard);
                 let result = std::panic::catch_unwind(|| summary(s, &without));
                 assert!(
                     result.as_ref().map_or(true, |r| *r != expected),
-                    "{group:?} {index}: {entry} is not needed"
+                    "{group:?} {number}: {entry} is not needed"
                 );
             }
         }

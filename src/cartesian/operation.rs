@@ -82,9 +82,9 @@ impl<const N: usize, T: TimeReversal> CartesianOp<N, T> {
     /// [`Error::NotCrystallographic`] for one that is no rotation by 360°/n, n = 1, 2, 3, 4, 6,
     /// about its fixed space, nor a reflection, nor, in odd dimension, the product of such a
     /// rotation with the inversion, within N times the tolerance in the trace, the sum of N
-    /// entries, and per entry. The kind and the order rest on the trace; the ideal operation each
+    /// entries, and per entry. The kind and the order rest on the trace; the exact operation each
     /// entry is compared with is rebuilt from the axis read off the matrix, which carries an error
-    /// of its own, so that the entries take the bound of the trace. The ideal carries rounding up
+    /// of its own, so that the entries take the bound of the trace. The exact operation carries rounding up
     /// to `f64::EPSILON` per entry (√3/2, 1/√2), so a tolerance below about 10⁻¹⁶ is too small
     /// even for an exact operation.
     pub fn describe_with(
@@ -339,14 +339,14 @@ pub(crate) fn describe<const N: usize, T: TimeReversal>(
     sign: Tolerance<Operations>,
 ) -> Result<CartesianOperationDescription<N>> {
     check_orthogonal(&op.matrix, index, t)?;
-    // The trace sums N entries, each within the tolerance; the entries are compared with an ideal
-    // rebuilt from the axis read off the matrix, whose error adds to theirs, within the same bound.
+    // The trace sums N entries, each within the tolerance; the entries are compared with an exact
+    // operation rebuilt from the axis read off the matrix, whose error adds to theirs, within the same bound.
     #[allow(clippy::cast_precision_loss)]
     let bound = N as f64 * t;
     let has_time_reversal = op.has_time_reversal();
     let not_crystallographic = |deviation| Error::NotCrystallographic { index, deviation };
-    let near = |r: &Matrix<f64, N>, ideal: &Matrix<f64, N>| {
-        let deviation = r.max_deviation(ideal);
+    let near = |r: &Matrix<f64, N>, exact: &Matrix<f64, N>| {
+        let deviation = r.max_deviation(exact);
         if deviation < bound {
             Ok(())
         } else {

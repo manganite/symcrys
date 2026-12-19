@@ -980,6 +980,7 @@ the note of each row names the families, found by compiling every method for eve
 | `crystal_classes` | `module symcrys.crystal_classes` | `symcrys` | The family module; TypeScript exports it flat from `symcrys` (decision 1). |
 | `crystal_classes::AxesChoice` | — | — | **Excluded:** the choices of a `SettingQuery` of CC and MPG, which are keywords (options) of `setting_with`; no member is public. |
 | `crystal_classes::CrystalClass` | `class CrystalClass(enum.Enum)` | `class CrystalClass` | A key (rule K): 32 members named as the variants, made from the symbol; TypeScript `CrystalClass.of(symbol: string)`, `toString(): CrystalClassSymbol`. Traits: Display, FromStr, Eq, Hash, Ord. |
+| `crystal_classes::CrystalClass::symbol` | `symbol() -> str` | `symbol(): CrystalClassSymbol` | The text that `Display` writes, the value of the member in Python. |
 | `crystal_classes::CrystalClass::schoenflies_symbol` | `schoenflies_symbol() -> str` | `schoenfliesSymbol(): string` |  |
 | `crystal_classes::CrystalClass::shubnikov_symbol` | `shubnikov_symbol() -> str` | `shubnikovSymbol(): string` |  |
 | `crystal_classes::CrystalClass::allows_property` | `allows_property(property: TensorProperty) -> bool` | `allowsProperty(property: TensorProperty): boolean` |  |
@@ -1017,8 +1018,10 @@ the note of each row names the families, found by compiling every method for eve
 | --- | --- | --- | --- |
 | `magnetic_point_groups` | `module symcrys.magnetic_point_groups` | `symcrys` | The family module; TypeScript exports it flat from `symcrys` (decision 1). |
 | `magnetic_point_groups::BlackWhitePointGroup` | `class BlackWhitePointGroup(enum.Enum)` | `class BlackWhitePointGroup` | A key (rule K): 58 members named as the variants, made from the symbol; TypeScript `BlackWhitePointGroup.of(symbol: string)`, `toString(): BlackWhitePointGroupSymbol`. Traits: Display, FromStr, Eq, Hash, Ord. |
+| `magnetic_point_groups::BlackWhitePointGroup::symbol` | `symbol() -> str` | `symbol(): BlackWhitePointGroupSymbol` | The text that `Display` writes, the value of the member in Python. |
 | `magnetic_point_groups::BlackWhitePointGroup::crystal_class` | `crystal_class() -> CrystalClass` | `crystalClass(): CrystalClass` |  |
 | `magnetic_point_groups::MagneticPointGroup` | `class MagneticPointGroup(enum.Enum)` | `class MagneticPointGroup` | A key (rule K) whose variants carry data: 122 members named by the rule of the variant names applied to their symbols (`_32`, `_321P`, `_32P`), and the variants as below (decision 5). TypeScript `of(symbol: string)`, `toString(): MagneticPointGroupSymbol`. Traits: Display, FromStr, Eq, Hash, Ord. |
+| `magnetic_point_groups::MagneticPointGroup::symbol` | `symbol() -> str` | `symbol(): MagneticPointGroupSymbol` | The text that `Display` writes, the value of the member in Python. |
 | `magnetic_point_groups::MagneticPointGroup::schoenflies_symbol` | `schoenflies_symbol() -> str` | `schoenfliesSymbol(): string` |  |
 | `magnetic_point_groups::MagneticPointGroup::shubnikov_symbol` | `shubnikov_symbol() -> str` | `shubnikovSymbol(): string` |  |
 | `magnetic_point_groups::MagneticPointGroup::allows_property` | `allows_property(property: MagneticTensorProperty) -> bool` | `allowsProperty(property: MagneticTensorProperty): boolean` |  |
@@ -1057,6 +1060,7 @@ the note of each row names the families, found by compiling every method for eve
 | `plane_point_groups::PlaneCrystalSystem::crystal_family` | `crystal_family() -> PlaneCrystalFamily` | `PlaneCrystalSystem.crystalFamily(x: PlaneCrystalSystem): PlaneCrystalFamily` | TypeScript: a function of the namespace of the union (rule E). |
 | `plane_point_groups::PlaneCrystalSystem::lattice_systems` | `lattice_systems() -> list[PlaneLatticeSystem]` | `PlaneCrystalSystem.latticeSystems(x: PlaneCrystalSystem): PlaneLatticeSystem[]` | TypeScript: a function of the namespace of the union (rule E). |
 | `plane_point_groups::PlanePointGroup` | `class PlanePointGroup(enum.Enum)` | `class PlanePointGroup` | A key (rule K): 10 members named as the variants, made from the symbol; TypeScript `PlanePointGroup.of(symbol: string)`, `toString(): PlanePointGroupSymbol`. Traits: Display, FromStr, Eq, Hash, Ord. |
+| `plane_point_groups::PlanePointGroup::symbol` | `symbol() -> str` | `symbol(): PlanePointGroupSymbol` | The text that `Display` writes, the value of the member in Python. |
 | `plane_point_groups::PlanePointGroup::settings` | `settings() -> list[Setting[PlanePointGroup]]` | `settings(): Setting<PlanePointGroup>[]` |  |
 | `plane_point_groups::PlanePointGroup::default_setting` | `default_setting() -> Setting[PlanePointGroup]` | `defaultSetting(): Setting<PlanePointGroup>` |  |
 | `plane_point_groups::PlanePointGroup::setting` | `setting(number: int) -> Setting[PlanePointGroup]` | `setting(number: number): Setting<PlanePointGroup>` |  |
@@ -1075,6 +1079,7 @@ the note of each row names the families, found by compiling every method for eve
 | --- | --- | --- | --- |
 | `plane_groups` | `module symcrys.plane_groups` | `symcrys` | The family module; TypeScript exports it flat from `symcrys` (decision 1). |
 | `plane_groups::PlaneGroup` | `class PlaneGroup(enum.Enum)` | `class PlaneGroup` | A key (rule K): 17 members named as the variants, made from the symbol; TypeScript `PlaneGroup.of(symbol: string)`, `toString(): PlaneGroupSymbol`. Traits: Display, FromStr, Eq, Hash, Ord. |
+| `plane_groups::PlaneGroup::symbol` | `symbol() -> str` | `symbol(): PlaneGroupSymbol` | The text that `Display` writes, the value of the member in Python. |
 | `plane_groups::PlaneGroup::settings` | `settings() -> list[Setting[PlaneGroup]]` | `settings(): Setting<PlaneGroup>[]` |  |
 | `plane_groups::PlaneGroup::default_setting` | `default_setting() -> Setting[PlaneGroup]` | `defaultSetting(): Setting<PlaneGroup>` |  |
 | `plane_groups::PlaneGroup::setting` | `setting(number: int) -> Setting[PlaneGroup]` | `setting(number: number): Setting<PlaneGroup>` |  |
@@ -1091,6 +1096,7 @@ the note of each row names the families, found by compiling every method for eve
 | --- | --- | --- | --- |
 | `frieze_groups` | `module symcrys.frieze_groups` | `symcrys` | The family module; TypeScript exports it flat from `symcrys` (decision 1). |
 | `frieze_groups::FriezeGroup` | `class FriezeGroup(enum.Enum)` | `class FriezeGroup` | A key (rule K): 7 members named as the variants, made from the symbol; TypeScript `FriezeGroup.of(symbol: string)`, `toString(): FriezeGroupSymbol`. Traits: Display, FromStr, Eq, Hash, Ord. |
+| `frieze_groups::FriezeGroup::symbol` | `symbol() -> str` | `symbol(): FriezeGroupSymbol` | The text that `Display` writes, the value of the member in Python. |
 | `frieze_groups::FriezeGroup::settings` | `settings() -> list[Setting[FriezeGroup]]` | `settings(): Setting<FriezeGroup>[]` |  |
 | `frieze_groups::FriezeGroup::default_setting` | `default_setting() -> Setting[FriezeGroup]` | `defaultSetting(): Setting<FriezeGroup>` |  |
 | `frieze_groups::FriezeGroup::setting` | `setting(number: int) -> Setting[FriezeGroup]` | `setting(number: number): Setting<FriezeGroup>` |  |
@@ -1110,6 +1116,7 @@ the note of each row names the families, found by compiling every method for eve
 | `line_point_groups::LineCrystalFormType::faces` | `faces() -> int` | `LineCrystalFormType.faces(x: LineCrystalFormType): number` | TypeScript: a function of the namespace of the union (rule E). |
 | `line_point_groups::LineCrystalFormType::eigensymmetry` | `eigensymmetry() -> LinePointGroup` | `LineCrystalFormType.eigensymmetry(x: LineCrystalFormType): LinePointGroup` | TypeScript: a function of the namespace of the union (rule E). |
 | `line_point_groups::LinePointGroup` | `class LinePointGroup(enum.Enum)` | `class LinePointGroup` | A key (rule K): 2 members named as the variants, made from the symbol; TypeScript `LinePointGroup.of(symbol: string)`, `toString(): LinePointGroupSymbol`. Traits: Display, FromStr, Eq, Hash, Ord. |
+| `line_point_groups::LinePointGroup::symbol` | `symbol() -> str` | `symbol(): LinePointGroupSymbol` | The text that `Display` writes, the value of the member in Python. |
 | `line_point_groups::LinePointGroup::settings` | `settings() -> list[Setting[LinePointGroup]]` | `settings(): Setting<LinePointGroup>[]` |  |
 | `line_point_groups::LinePointGroup::default_setting` | `default_setting() -> Setting[LinePointGroup]` | `defaultSetting(): Setting<LinePointGroup>` |  |
 | `line_point_groups::LinePointGroup::setting` | `setting(number: int) -> Setting[LinePointGroup]` | `setting(number: number): Setting<LinePointGroup>` |  |
@@ -1126,6 +1133,7 @@ the note of each row names the families, found by compiling every method for eve
 | --- | --- | --- | --- |
 | `line_groups` | `module symcrys.line_groups` | `symcrys` | The family module; TypeScript exports it flat from `symcrys` (decision 1). |
 | `line_groups::LineGroup` | `class LineGroup(enum.Enum)` | `class LineGroup` | A key (rule K): 2 members named as the variants, made from the symbol; TypeScript `LineGroup.of(symbol: string)`, `toString(): LineGroupSymbol`. Traits: Display, FromStr, Eq, Hash, Ord. |
+| `line_groups::LineGroup::symbol` | `symbol() -> str` | `symbol(): LineGroupSymbol` | The text that `Display` writes, the value of the member in Python. |
 | `line_groups::LineGroup::settings` | `settings() -> list[Setting[LineGroup]]` | `settings(): Setting<LineGroup>[]` |  |
 | `line_groups::LineGroup::default_setting` | `default_setting() -> Setting[LineGroup]` | `defaultSetting(): Setting<LineGroup>` |  |
 | `line_groups::LineGroup::setting` | `setting(number: int) -> Setting[LineGroup]` | `setting(number: number): Setting<LineGroup>` |  |

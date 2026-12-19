@@ -458,7 +458,7 @@ static FORMS: Cache<LinePointGroup, Box<[Box<[CrystalForm<1>]>]>> = Cache::new()
 /// What the point groups of one dimension give the computation of their crystal forms: the
 /// holohedry of their one lattice system, `m`; no convention data.
 impl FormFamily<1> for LinePointGroup {
-    type Kind = LineCrystalFormType;
+    type FormType = LineCrystalFormType;
 
     fn form_frame(setting: Setting<Self>) -> FormFrame<Self, 1> {
         FormFrame {

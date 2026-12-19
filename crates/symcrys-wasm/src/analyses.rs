@@ -298,10 +298,10 @@ fn descriptions<const N: usize>(
 pub fn setting_describe_operations(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] number: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
     by_setting!(family, "describeOperations", point, |K, N, OPERATION| {
-        let setting = setting_of!(K, key, index, OPERATION);
+        let setting = setting_of!(K, key, number, OPERATION);
         let list: &[OperationDescription<N>] = setting.describe_operations();
         Ok(descriptions(list, OPERATION)?)
     })
@@ -402,10 +402,10 @@ where
 pub fn setting_symbol_positions(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] number: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
     by_setting!(family, "symbolPositions", point, |K, N, OPERATION| {
-        let setting = setting_of!(K, key, index, OPERATION);
+        let setting = setting_of!(K, key, number, OPERATION);
         let list: &[SymbolPosition<N>] = setting.symbol_positions();
         Ok(positions(list, OPERATION)?)
     })
@@ -467,12 +467,12 @@ pub(crate) fn is_face(kind: &JsValue, operation: &'static str) -> Result<bool, R
 pub fn setting_site_symmetry(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] number: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "'uvw' | 'hkl'")] kind: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "Float64Array")] site: &[f64],
 ) -> Result<Vec<f64>, JsValue> {
     by_setting!(family, "siteSymmetry", point, |K, N, OPERATION| {
-        let setting = setting_of!(K, key, index, OPERATION);
+        let setting = setting_of!(K, key, number, OPERATION);
         let face = is_face(kind, OPERATION)?;
         let indices = array::<i64, N>(
             integers(site, OPERATION)?,
@@ -504,12 +504,12 @@ pub fn setting_site_symmetry(
 pub fn setting_orbit(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] number: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "'uvw' | 'hkl'")] kind: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "Float64Array")] site: &[f64],
 ) -> Result<Vec<f64>, JsValue> {
     by_setting!(family, "orbit", point, |K, N, OPERATION| {
-        let setting = setting_of!(K, key, index, OPERATION);
+        let setting = setting_of!(K, key, number, OPERATION);
         let face = is_face(kind, OPERATION)?;
         let indices = array::<i64, N>(
             integers(site, OPERATION)?,
@@ -862,10 +862,10 @@ where
 pub fn setting_crystal_forms(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] number: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
     by_setting!(family, "crystalForms", plain_point, |K, N, OPERATION| {
-        let setting = setting_of!(K, key, index, OPERATION);
+        let setting = setting_of!(K, key, number, OPERATION);
         let list: &[CrystalForm<N>] = setting.crystal_forms();
         Ok(forms(list, OPERATION)?)
     })

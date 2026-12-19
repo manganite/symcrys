@@ -222,7 +222,7 @@ export const PlaneCrystalFamily: {
 });
 
 /**
- * The condition on the indices of (hhl) that tells apart two kinds of cubic form of equal faces
+ * The condition on the indices of (hhl) that tells apart two types of cubic form of equal faces
  * and eigensymmetry (ITA 2016 Table 3.2.3.2, pp. 762–769), by the name of its variant: |h| < |l|
  * or |h| > |l|.
  *
@@ -397,9 +397,9 @@ export const Eigensymmetry: {
  * ```ts
  * import { CrystalFormType } from 'symcrys';
  *
- * const kind: CrystalFormType = 'TetragonalPrism';
- * CrystalFormType.format(kind); // => 'tetragonal-prism'
- * CrystalFormType.faces(kind); // => 4
+ * const formType: CrystalFormType = 'TetragonalPrism';
+ * CrystalFormType.format(formType); // => 'tetragonal-prism'
+ * CrystalFormType.faces(formType); // => 4
  * ```
  */
 export type CrystalFormType =
@@ -419,7 +419,7 @@ export type CrystalFormType =
 /** The functions of {@link CrystalFormType}, each the crate's. */
 export const CrystalFormType: {
   /**
-   * The 47 kinds, in the order of ITA 2016 Table 3.2.1.3.
+   * The 47 types, in the order of ITA 2016 Table 3.2.1.3.
    *
    * @example
    * ```ts
@@ -431,7 +431,7 @@ export const CrystalFormType: {
    */
   readonly ALL: readonly CrystalFormType[];
   /**
-   * The usual English names, in lower case, in ITA's order, the first the one the kind is named
+   * The usual English names, in lower case, in ITA's order, the first the one the type is named
    * after.
    *
    * @throws TypeError where `x` is no `CrystalFormType`.
@@ -456,7 +456,7 @@ export const CrystalFormType: {
    */
   faces(x: CrystalFormType): number;
   /**
-   * The eigensymmetry of the kind (ITA 2016 Table 3.2.1.3).
+   * The eigensymmetry of the type (ITA 2016 Table 3.2.1.3).
    *
    * @throws TypeError where `x` is no `CrystalFormType`.
    * @example
@@ -468,8 +468,8 @@ export const CrystalFormType: {
    */
   eigensymmetry(x: CrystalFormType): Eigensymmetry;
   /**
-   * The condition on (hhl) that tells the kind apart from another of equal faces and
-   * eigensymmetry; `undefined` for most kinds.
+   * The condition on (hhl) that tells the type apart from another of equal faces and
+   * eigensymmetry; `undefined` for most types.
    *
    * @throws TypeError where `x` is no `CrystalFormType`.
    * @example
@@ -494,7 +494,7 @@ export const CrystalFormType: {
    */
   format(x: CrystalFormType): string;
   /**
-   * The kind of its key, in any case and with spaces for the `-`; the further names of a kind
+   * The type of its key, in any case and with spaces for the `-`; the further names of a type
    * (`hexahedron`) are no keys.
    *
    * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
@@ -508,7 +508,7 @@ export const CrystalFormType: {
    */
   parse(text: string): CrystalFormType;
   /**
-   * Compares two kinds in the order of {@link CrystalFormType.ALL}: -1, 0 or 1.
+   * Compares two types in the order of {@link CrystalFormType.ALL}: -1, 0 or 1.
    *
    * @throws TypeError where `a` or `b` is no `CrystalFormType`.
    * @example
@@ -543,8 +543,8 @@ export const CrystalFormType: {
  * ```ts
  * import { PlaneCrystalFormType } from 'symcrys';
  *
- * const kind: PlaneCrystalFormType = 'Ditrigon';
- * PlaneCrystalFormType.edges(kind); // => 6
+ * const formType: PlaneCrystalFormType = 'Ditrigon';
+ * PlaneCrystalFormType.edges(formType); // => 6
  * ```
  */
 export type PlaneCrystalFormType =
@@ -565,7 +565,7 @@ export const PlaneCrystalFormType: {
    */
   readonly ALL: readonly PlaneCrystalFormType[];
   /**
-   * The usual English names, in lower case, one per kind.
+   * The usual English names, in lower case, one per type.
    *
    * @throws TypeError where `x` is no `PlaneCrystalFormType`.
    * @example
@@ -589,7 +589,7 @@ export const PlaneCrystalFormType: {
    */
   edges(x: PlaneCrystalFormType): number;
   /**
-   * The eigensymmetry of the kind, a plane point group.
+   * The eigensymmetry of the type, a plane point group.
    *
    * @throws TypeError where `x` is no `PlaneCrystalFormType`.
    * @example
@@ -613,7 +613,7 @@ export const PlaneCrystalFormType: {
    */
   format(x: PlaneCrystalFormType): string;
   /**
-   * The kind of its key, in any case and with spaces for the `-`.
+   * The type of its key, in any case and with spaces for the `-`.
    *
    * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
    * any other text.
@@ -626,7 +626,7 @@ export const PlaneCrystalFormType: {
    */
   parse(text: string): PlaneCrystalFormType;
   /**
-   * Compares two kinds in the order of {@link PlaneCrystalFormType.ALL}: -1, 0 or 1.
+   * Compares two types in the order of {@link PlaneCrystalFormType.ALL}: -1, 0 or 1.
    *
    * @throws TypeError where `a` or `b` is no `PlaneCrystalFormType`.
    * @example
@@ -661,8 +661,8 @@ export const PlaneCrystalFormType: {
  * ```ts
  * import { LineCrystalFormType } from 'symcrys';
  *
- * const kind: LineCrystalFormType = 'Pinacoid';
- * LineCrystalFormType.faces(kind); // => 2
+ * const formType: LineCrystalFormType = 'Pinacoid';
+ * LineCrystalFormType.faces(formType); // => 2
  * ```
  */
 export type LineCrystalFormType = 'Pedion' | 'Pinacoid';
@@ -670,7 +670,7 @@ export type LineCrystalFormType = 'Pedion' | 'Pinacoid';
 /** The functions of {@link LineCrystalFormType}, each the crate's. */
 export const LineCrystalFormType: {
   /**
-   * The 2 kinds, the pedion and the pinacoid.
+   * The 2 types, the pedion and the pinacoid.
    *
    * @example
    * ```ts
@@ -681,7 +681,7 @@ export const LineCrystalFormType: {
    */
   readonly ALL: readonly LineCrystalFormType[];
   /**
-   * The names, in lower case, one per kind.
+   * The names, in lower case, one per type.
    *
    * @throws TypeError where `x` is no `LineCrystalFormType`.
    * @example
@@ -705,7 +705,7 @@ export const LineCrystalFormType: {
    */
   faces(x: LineCrystalFormType): number;
   /**
-   * The eigensymmetry of the kind, a point group of the line.
+   * The eigensymmetry of the type, a point group of the line.
    *
    * @throws TypeError where `x` is no `LineCrystalFormType`.
    * @example
@@ -729,7 +729,7 @@ export const LineCrystalFormType: {
    */
   format(x: LineCrystalFormType): string;
   /**
-   * The kind of its key, in any case.
+   * The type of its key, in any case.
    *
    * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
    * any other text.
@@ -742,7 +742,7 @@ export const LineCrystalFormType: {
    */
   parse(text: string): LineCrystalFormType;
   /**
-   * Compares two kinds in the order of {@link LineCrystalFormType.ALL}: -1, 0 or 1.
+   * Compares two types in the order of {@link LineCrystalFormType.ALL}: -1, 0 or 1.
    *
    * @throws TypeError where `a` or `b` is no `LineCrystalFormType`.
    * @example

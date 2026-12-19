@@ -1,15 +1,15 @@
 //! The crystal forms of the point groups of every dimension (ITA 2016 § 3.2.1.2.2, p. 723),
 //! computed from the operations of a setting: for each Wyckoff position its basic form and its
-//! limiting forms, the kind of each, and its first face. A face of N dimensions is a row h acted
+//! limiting forms, the type of each, and its first face. A face of N dimensions is a row h acted
 //! on as h·W: a face (hkl) in three dimensions, an edge (hk) in the plane, a point (h) on the line.
 //!
-//! The faces of a form are an orbit of the group; its kind follows from the number of its faces and
+//! The faces of a form are an orbit of the group; its type follows from the number of its faces and
 //! its eigensymmetry, the orthogonal maps that permute them, found exactly in a metric of the
 //! crystal family without special lengths or angles. The basic form of a position lies on its first
 //! face, which its site symmetry fixes. A limiting form of a position is a form on a subspace of
 //! its faces whose faces have the same face symmetry, on an element of the holohedry of the group
 //! (that of its lattice system; for a trigonal class the hexagonal holohedry, ITA 2016 § 3.2.1.2.2,
-//! p. 723), of another kind than the basic form. What a family decides, the setting of its
+//! p. 723), of another type than the basic form. What a family decides, the setting of its
 //! holohedry, the order of its faces and the choices of ITA that follow no rule, the family gives
 //! as data ([`FormFamily`]; `docs/conventions.md`, "Crystal forms").
 
@@ -24,7 +24,7 @@ use crate::math::{Matrix, Rational};
 use crate::op::PointOp;
 
 mod faces;
-mod kinds;
+mod types;
 mod work;
 
 use faces::{face_span, first_faces, format_face};
@@ -33,7 +33,7 @@ use work::Work;
 /// One crystal form of a Wyckoff position of a point group: of a crystal class as ITA 2016
 /// Table 3.2.3.2 (pp. 745–769) prints it; in the plane (`N` = 2) an edge form of a plane point
 /// group as ITA 2016 Table 3.2.3.1 (pp. 742–744) prints it; on the line (`N` = 1) a pedion or a
-/// pinacoid. The dimension fixes the kind of the form ([`FormTypes`]): a
+/// pinacoid. The dimension fixes the enumeration of its type ([`FormTypes`]): a
 /// [`CrystalFormType`](crate::crystal_classes::CrystalFormType), a
 /// [`PlaneCrystalFormType`](crate::plane_point_groups::PlaneCrystalFormType) or a
 /// [`LineCrystalFormType`](crate::line_point_groups::LineCrystalFormType).
@@ -105,12 +105,12 @@ where
 }
 
 /// A type of crystal form as the computation asks it: the vocabulary of a dimension, implemented
-/// by the kinds of each ([`FormTypes`]).
-pub(crate) trait Kind<const N: usize>: Copy + Eq + 'static {
+/// by the types of each ([`FormTypes`]).
+pub(crate) trait FormTypeData<const N: usize>: Copy + Eq + 'static {
     /// The point groups of the dimension, whose types the eigensymmetries are.
     type Group: PointGroupKey<Operation = PointOp<N>>;
 
-    /// Every kind.
+    /// Every type.
     const ALL: &'static [Self];
 
     /// The number of faces.
@@ -121,21 +121,21 @@ pub(crate) trait Kind<const N: usize>: Copy + Eq + 'static {
     fn eigensymmetry_group(self) -> Option<Self::Group>;
 
     /// The order of the rotation of the eigensymmetry about the normal of a mirror through the
-    /// first face, where it tells two kinds apart.
+    /// first face, where it tells two types apart.
     fn mirror_axis(self) -> Option<u8> {
         None
     }
 
-    /// A condition on the indices of a face that tells two kinds on the same faces apart, where
+    /// A condition on the indices of a face that tells two types on the same faces apart, where
     /// a dimension has one (the condition on (hhl) of the cubic forms of three dimensions).
     type Condition: Copy + Eq;
 
-    /// The condition of the kind, where it is one of two kinds told apart by it.
+    /// The condition of the type, where it is one of two types told apart by it.
     fn condition(self) -> Option<Self::Condition> {
         None
     }
 
-    /// The place of the kind among the kinds of the faces of one subspace, which differ by their
+    /// The place of the type among the types of the faces of one subspace, which differ by their
     /// condition, in the order print lists them.
     fn place(self) -> u8 {
         0
@@ -256,7 +256,7 @@ pub(crate) struct FormFrame<K, const N: usize> {
 /// §3: where ITA's choice follows no rule); the tests check that each entry is needed.
 #[derive(Debug, Clone)]
 pub(crate) struct FormConventions<K, T> {
-    /// The order of the limiting forms of a position where ITA departs from the rule: the kinds
+    /// The order of the limiting forms of a position where ITA departs from the rule: the types
     /// in printed order.
     pub(crate) limiting_order: Vec<(K, usize, Vec<T>)>,
     /// The first faces of the positions where ITA prints another face of the orbit than the rule
@@ -291,23 +291,23 @@ impl<K: Copy, T: Copy> FormConventions<K, T> {
 /// What a family of point groups without time reversal gives the computation of its crystal
 /// forms: implemented by the families of the catalogue, with their data.
 pub(crate) trait FormFamily<const N: usize>: Family<N> {
-    /// The kinds of the forms of the dimension.
-    type Kind: Kind<N>;
+    /// The types of the forms of the dimension.
+    type FormType: FormTypeData<N>;
 
     /// What the computation needs to know of a setting.
     fn form_frame(setting: Setting<Self>) -> FormFrame<Self, N>;
 
     /// The convention data of the family.
-    fn form_conventions() -> FormConventions<Self, Self::Kind>;
+    fn form_conventions() -> FormConventions<Self, Self::FormType>;
 
     /// The cache of the forms of the family.
     fn forms_cache() -> &'static Cache<Self, Box<[Box<[CrystalForm<N>]>]>>
     where
         CrystalFormTypes<N>: FormTypes;
 
-    /// The condition a face meets, where two kinds differ by it; none in a family whose kinds have
+    /// The condition a face meets, where two types differ by it; none in a family whose types have
     /// none.
-    fn condition_of(_face: [i64; N]) -> Option<<Self::Kind as Kind<N>>::Condition> {
+    fn condition_of(_face: [i64; N]) -> Option<<Self::FormType as FormTypeData<N>>::Condition> {
         None
     }
 }
@@ -315,10 +315,10 @@ pub(crate) trait FormFamily<const N: usize>: Family<N> {
 /// The crystal forms of a setting.
 fn forms<K: FormFamily<N>, const N: usize>(
     setting: Setting<K>,
-    conventions: &FormConventions<K, K::Kind>,
+    conventions: &FormConventions<K, K::FormType>,
 ) -> Box<[CrystalForm<N>]>
 where
-    CrystalFormTypes<N>: FormTypes<FormType = K::Kind>,
+    CrystalFormTypes<N>: FormTypes<FormType = K::FormType>,
 {
     let frame = K::form_frame(setting);
     let work = Work::new(setting, &frame);
@@ -342,7 +342,7 @@ where
         let Some(face) = face else { continue };
         let f = key(&face.iter().map(|&h| work.to_work(h)).collect::<Vec<_>>());
         let site = Work::face_stabiliser(&work.ops, work.generic(&f)[0]);
-        let form = |basic: bool, form_type: K::Kind, miller_indices| CrystalForm {
+        let form = |basic: bool, form_type: K::FormType, miller_indices| CrystalForm {
             letter: p.letter(),
             multiplicity: p.multiplicity(),
             face_symmetry_symbol: p.site_symmetry_symbol().into(),
@@ -351,7 +351,7 @@ where
             miller_indices,
         };
         let indices = format_face(&face, frame.bravais_miller);
-        let basic = work.kinds::<K>(&f);
+        let basic = work.form_types::<K>(&f);
         out.extend(basic.iter().map(|&k| form(true, k, indices)));
         let mut limiting = Vec::new();
         let mut seen = Vec::new();
@@ -367,19 +367,19 @@ where
             if Work::face_stabiliser(&work.ops, work.generic(&s)[0]) != site {
                 continue;
             }
-            for k in work.kinds::<K>(&s) {
+            for k in work.form_types::<K>(&s) {
                 if !basic.contains(&k) {
                     limiting.push((work.first_of(&s, &f, &listed_faces, &mut used), k));
                 }
             }
         }
-        // A subspace of another limiting form of the same kind adds no form of its own.
+        // A subspace of another limiting form of the same type adds no form of its own.
         for i in (0..limiting.len()).rev() {
-            let (a, kind) = &limiting[i];
+            let (a, form_type) = &limiting[i];
             if limiting
                 .iter()
                 .enumerate()
-                .any(|(j, (b, other))| j != i && other == kind && work.contained(a, b))
+                .any(|(j, (b, other))| j != i && other == form_type && work.contained(a, b))
             {
                 let _ = limiting.remove(i);
             }
@@ -393,7 +393,7 @@ where
                 Reverse(work.holohedry_letter(s)),
             )
         });
-        // The convention data reorder the forms of the kinds they list among their places.
+        // The convention data reorder the forms of the types they list among their places.
         let places: Vec<usize> = (0..limiting.len())
             .filter(|&i| order.contains(&limiting[i].1))
             .collect();
@@ -440,7 +440,7 @@ pub(crate) mod family {
     impl<K, const N: usize> Forms<N> for K
     where
         K: FormFamily<N>,
-        CrystalFormTypes<N>: FormTypes<FormType = K::Kind>,
+        CrystalFormTypes<N>: FormTypes<FormType = K::FormType>,
     {
         fn crystal_forms_of(setting: Setting<Self>) -> &'static [CrystalForm<N>] {
             let all = K::forms_cache().get(setting.key(), |key| {
@@ -473,9 +473,9 @@ impl<K: PointGroupKey> Setting<K> {
     /// assert_eq!(forms[0].form_type(), CrystalFormType::DitetragonalDipyramid);
     ///
     /// let forms = PlanePointGroup::_3M.default_setting().crystal_forms();
-    /// let kinds: Vec<_> = forms.iter().map(|f| f.form_type()).collect();
+    /// let types: Vec<_> = forms.iter().map(|f| f.form_type()).collect();
     /// assert_eq!(
-    ///     kinds,
+    ///     types,
     ///     [
     ///         PlaneCrystalFormType::Ditrigon,
     ///         PlaneCrystalFormType::Hexagon,
@@ -490,7 +490,7 @@ impl<K: PointGroupKey> Setting<K> {
     ///
     /// # Panics
     ///
-    /// Where the data of the crate give no unique kind of a form, a fault of the crate.
+    /// Where the data of the crate give no unique type of a form, a fault of the crate.
     #[must_use]
     pub fn crystal_forms<const N: usize>(self) -> &'static [CrystalForm<N>]
     where

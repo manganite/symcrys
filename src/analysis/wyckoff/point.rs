@@ -44,7 +44,7 @@ pub(crate) struct Frame<K, const N: usize> {
     pub(crate) derivation: Option<(Setting<K>, Matrix<i64, N>)>,
 }
 
-/// A table of convention data: per setting (key and index) a list of symbols or patterns.
+/// A table of convention data: per setting (key and number) a list of symbols or patterns.
 pub(crate) type Table<K> = Vec<(K, usize, Vec<&'static str>)>;
 
 /// The convention data of the Wyckoff positions of a family of point groups, as the computation

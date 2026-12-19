@@ -11,7 +11,7 @@ use crate::catalogue::{Cache, PlaneCrystalFormType, Setting};
 static FORMS: Cache<PlanePointGroup, Box<[Box<[CrystalForm<2>]>]>> = Cache::new();
 
 impl FormFamily<2> for PlanePointGroup {
-    type Kind = PlaneCrystalFormType;
+    type FormType = PlaneCrystalFormType;
 
     fn form_frame(setting: Setting<Self>) -> FormFrame<Self, 2> {
         FormFrame {

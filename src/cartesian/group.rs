@@ -1,7 +1,7 @@
 //! A caller's Cartesian operations as a group: checked, closed and made exact once, then
 //! identified with a point group of the catalogue, its setting and its orientation.
 
-use super::ideal::{close, idealise, same_within};
+use super::exact_group::{close, make_exact, same_within};
 use super::operation::{
     CartesianOp, CartesianOperationDescription, check_crystallographic_order, check_orthogonal,
     describe, is_proper, normal_of, order_of, rotation_axis, turns_plus,
@@ -230,7 +230,7 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
                         .all(|b| !same_within(a, b, tolerance.value()))
                 });
             let group = if complete { operations } else { &closed };
-            let ideal = idealise(operations, group, tolerance.value())?;
+            let made = make_exact(operations, group, tolerance.value())?;
             // The exact counterpart of each operation of the caller: the element at its index
             // where the list is the whole group, else the nearest one of its time reversal.
             let counterparts: Box<[usize]> = operations
@@ -240,11 +240,11 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
                     if complete {
                         i
                     } else {
-                        (0..ideal.operations.len())
-                            .filter(|&j| ideal.operations[j].time_reversal() == op.time_reversal())
+                        (0..made.operations.len())
+                            .filter(|&j| made.operations[j].time_reversal() == op.time_reversal())
                             .min_by(|&a, &b| {
                                 let d = |j: usize| {
-                                    ideal.operations[j].matrix().max_deviation(op.matrix())
+                                    made.operations[j].matrix().max_deviation(op.matrix())
                                 };
                                 d(a).total_cmp(&d(b))
                             })
@@ -254,7 +254,7 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
                 .collect();
             // The group made exact is checked strictly, an element named by the first operation of
             // the caller it is the counterpart of.
-            for (j, op) in ideal.operations.iter().enumerate() {
+            for (j, op) in made.operations.iter().enumerate() {
                 check_crystallographic_order(op.matrix(), None, dimension * EXACT_GROUP_MATCH)
                     .map_err(|error| match error {
                         Error::NotCrystallographicOrder { deviation, .. } => {
@@ -273,15 +273,15 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
                 .zip(&counterparts)
                 .map(|(op, &j)| {
                     op.matrix()
-                        .rounded_sub(ideal.operations[j].matrix())
+                        .rounded_sub(made.operations[j].matrix())
                         .operator_norm()
                 })
                 .fold(0.0, f64::max);
             Ok(Self {
                 operations: operations.into(),
-                exact: ideal.operations.into(),
+                exact: made.operations.into(),
                 counterparts,
-                max_deviation: ideal.deviation,
+                max_deviation: made.deviation,
                 operator_deviation,
                 tolerance,
                 memo: Memo::new(),

@@ -234,12 +234,12 @@ fn every_point_direction_and_face_of_a_crystal_class_has_the_printed_site_symmet
 /// The setting of a printed headline of Table 3.2.3.1: `3m1` and `31m` are the settings 1 and 2
 /// of `3m`.
 fn plane_point_setting(headline: &str) -> Setting<PlanePointGroup> {
-    let (key, index) = match headline {
+    let (key, number) = match headline {
         "3m1" => ("3m", 1),
         "31m" => ("3m", 2),
         other => (other, 1),
     };
-    plane_point_group(key).unwrap().setting(index).unwrap()
+    plane_point_group(key).unwrap().setting(number).unwrap()
 }
 
 #[test]

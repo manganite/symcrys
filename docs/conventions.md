@@ -136,7 +136,7 @@ change of coordinates (`LatticeCell::change_to`). The groups of the catalogue ha
 each setting, the one ITC prints, so that an origin is no criterion of a setting.
 
 The settings of a group are those that ITC prints (`GUIDE.md` §2), numbered from 1; setting 1 is the
-ITC default. It is selected by its ITC symbol, with its index as a second handle. That a symbol
+ITC default. It is selected by its ITC symbol, with its number as a second handle. That a symbol
 several settings share, read without a qualifier, names the default, and the order of the further
 settings, are the crate's.
 
@@ -540,17 +540,17 @@ trigonal class acts on hexagonal and on rhombohedral lattices, and its holohedry
 one, `6/mmm`, not `-3m`: "for the trigonal point groups, the hexagonal holohedry" (ITA
 § 3.2.1.2.2, p. 723).
 
-- **Kinds.** The kinds of each dimension are vocabulary: a key of the crate, the first of the usual
-  English names in lower case with its words joined by `-` (`pedion`, `tetragonal-prism`,
-  `rhomb-dodecahedron`, `pair-of-parallel-edges`), the names, the number of faces and the
-  eigensymmetry. In space the 47 kinds of ITA Table 3.2.1.3 (pp. 724–726), the eigensymmetry the
-  crystal class it is, written as its key (`-6m2` where ITA prints `-62m`), and `∞m`, `∞/mm` for
-  the pedion and the pinacoid; in the plane the ten kinds of ITA Table 3.2.3.1 (pp. 742–744), from
-  `single-edge` to `dihexagon`, the eigensymmetry a plane point group (`single-edge` and
-  `pair-of-edges` `m`, `pair-of-parallel-edges` and `rhomb` `2mm`, `square` and `ditetragon` `4mm`,
-  `trigon` and `ditrigon` `3m`, `hexagon` and `dihexagon` `6mm`), a rule of the crate, as print
-  gives none; on the line `pedion` (one point, eigensymmetry `1`) and `pinacoid` (two points h and
-  −h, eigensymmetry `m`), a rule of the crate ("Groups of one dimension").
+- **Types of crystal forms.** The types of each dimension are vocabulary: a key of the crate, the
+  first of the usual English names in lower case with its words joined by `-` (`pedion`,
+  `tetragonal-prism`, `rhomb-dodecahedron`, `pair-of-parallel-edges`), the names, the number of
+  faces and the eigensymmetry. In space the 47 types of ITA Table 3.2.1.3 (pp. 724–726), the
+  eigensymmetry the crystal class it is, written as its key (`-6m2` where ITA prints `-62m`), and
+  `∞m`, `∞/mm` for the pedion and the pinacoid; in the plane the ten types of ITA Table 3.2.3.1 (pp.
+  742–744), from `single-edge` to `dihexagon`, the eigensymmetry a plane point group (`single-edge`
+  and `pair-of-edges` `m`, `pair-of-parallel-edges` and `rhomb` `2mm`, `square` and `ditetragon`
+  `4mm`, `trigon` and `ditrigon` `3m`, `hexagon` and `dihexagon` `6mm`), a rule of the crate, as
+  print gives none; on the line `pedion` (one point, eigensymmetry `1`) and `pinacoid` (two points h
+  and −h, eigensymmetry `m`), a rule of the crate ("Groups of one dimension").
 - **The type of a form** is the one type of its dimension with its number of faces and its
   eigensymmetry, the orthogonal maps that permute its faces, computed exactly in a metric of the
   faces of its crystal family with no special ratio of lengths and no special angle (the average
@@ -564,8 +564,8 @@ one, `6/mmm`, not `-3m`: "for the trigonal point groups, the hexagonal holohedry
   position; for each its basic form (for the cubic faces (hhl) two, |h| < |l| first), then its
   limiting forms: the forms on a subspace of the faces of the position, fixed by an operation of the
   holohedry or an intersection of such subspaces, whose faces have the face symmetry of the position
-  and that are of another kind than the basic form; a subspace of another limiting form of the same
-  kind adds none. ITA states no order of the limiting forms; the crate's: more free indices first,
+  and that are of another type than the basic form; a subspace of another limiting form of the same
+  type adds none. ITA states no order of the limiting forms; the crate's: more free indices first,
   then the faces parallel to the last axis (to c, in space outside the cubic crystal family), then
   by the letter of their position in the holohedry, descending. Where ITA departs from it (32: the
   trigonal dipyramid before the rhombohedron), the order is convention data (`LIMITING_ORDER`). The

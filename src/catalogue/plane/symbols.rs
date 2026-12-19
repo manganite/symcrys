@@ -85,18 +85,50 @@ impl SymbolFamily for PlaneGroup {
     }
 }
 
+impl PlaneGroup {
+    /// The key as text: the short symbol (`p2mg`, `pm`). It is the text that
+    /// [`Display`](fmt::Display) writes and [`FromStr`] reads back as the group.
+    ///
+    /// ```
+    /// use symcrys::plane_groups::PlaneGroup;
+    ///
+    /// assert_eq!(PlaneGroup::P2mg.symbol(), "p2mg");
+    /// assert_eq!(PlaneGroup::P2mg.to_string(), "p2mg");
+    /// ```
+    #[must_use]
+    pub fn symbol(self) -> &'static str {
+        &Self::symbols(self).key
+    }
+}
+
 impl fmt::Display for PlaneGroup {
-    /// The key, the short symbol (`p2mg`, `pm`).
+    /// The key, its [`symbol`](Self::symbol).
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&Self::symbols(*self).key)
+        f.write_str(self.symbol())
+    }
+}
+
+impl PlanePointGroup {
+    /// The key as text: the symbol of the default setting without the `1` that fixes the orientation
+    /// (`3m` for `3m1`), as ITA 2016 Table 3.2.1.1 (p. 720) writes the groups. It is the text that
+    /// [`Display`](fmt::Display) writes and [`FromStr`] reads back as the group.
+    ///
+    /// ```
+    /// use symcrys::plane_point_groups::PlanePointGroup;
+    ///
+    /// assert_eq!(PlanePointGroup::_3M.symbol(), "3m");
+    /// assert_eq!(PlanePointGroup::_3M.to_string(), "3m");
+    /// ```
+    #[must_use]
+    pub fn symbol(self) -> &'static str {
+        &Self::symbols(self).key
     }
 }
 
 impl fmt::Display for PlanePointGroup {
-    /// The key: the symbol of the default setting without the `1` that fixes the orientation
-    /// (`3m` for `3m1`), as ITA 2016 Table 3.2.1.1 (p. 720) writes the groups.
+    /// The key, its [`symbol`](Self::symbol).
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&Self::symbols(*self).key)
+        f.write_str(self.symbol())
     }
 }
 

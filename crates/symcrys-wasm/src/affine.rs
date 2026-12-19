@@ -98,10 +98,10 @@ impl<const N: usize> AffineDescriptionParts<N> {
 pub fn setting_describe_affine_operations(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] number: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
     by_setting!(family, "describeOperations", affine, |K, N, OPERATION| {
-        let setting = setting_of!(K, key, index, OPERATION);
+        let setting = setting_of!(K, key, number, OPERATION);
         let list: &[AffineOperationDescription<N>] = setting.describe_operations();
         let parts = list
             .iter()

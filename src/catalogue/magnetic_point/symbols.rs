@@ -132,19 +132,53 @@ impl MagneticPointGroup {
     }
 }
 
+impl MagneticPointGroup {
+    /// The key as text: the crystal class for a white group, the class followed by `1'` for a grey
+    /// group (`321'`), the short symbol of ITC Vol. D Table 1.5.2.3 for a black-and-white group
+    /// (`4'/mmm'`, `32'`). It is the text that
+    /// [`Display`](fmt::Display) writes and [`FromStr`] reads back as the group.
+    ///
+    /// ```
+    /// use symcrys::crystal_classes::CrystalClass;
+    /// use symcrys::magnetic_point_groups::MagneticPointGroup;
+    ///
+    /// assert_eq!(MagneticPointGroup::Grey(CrystalClass::_32).symbol(), "321'");
+    /// assert_eq!(MagneticPointGroup::Grey(CrystalClass::_32).to_string(), "321'");
+    /// ```
+    #[must_use]
+    pub fn symbol(self) -> &'static str {
+        &Self::symbols(self).key
+    }
+}
+
 impl fmt::Display for MagneticPointGroup {
-    /// The key: the crystal class for a white group, the class followed by `1'` for a grey group
-    /// (`321'`), the short symbol of ITC Vol. D Table 1.5.2.3 for a black-and-white group
-    /// (`4'/mmm'`, `32'`).
+    /// The key, its [`symbol`](Self::symbol).
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&Self::symbols(*self).key)
+        f.write_str(self.symbol())
+    }
+}
+
+impl BlackWhitePointGroup {
+    /// The key as text, the short symbol of ITC Vol. D Table 1.5.2.3 (`4'/mmm'`), that of the
+    /// group as a magnetic point group. It is the text that [`Display`](fmt::Display) writes and
+    /// [`FromStr`] reads back as the group.
+    ///
+    /// ```
+    /// use symcrys::magnetic_point_groups::BlackWhitePointGroup;
+    ///
+    /// assert_eq!(BlackWhitePointGroup::_4POverMmmP.symbol(), "4'/mmm'");
+    /// assert_eq!(BlackWhitePointGroup::_4POverMmmP.to_string(), "4'/mmm'");
+    /// ```
+    #[must_use]
+    pub fn symbol(self) -> &'static str {
+        MagneticPointGroup::BlackWhite(self).symbol()
     }
 }
 
 impl fmt::Display for BlackWhitePointGroup {
-    /// The key, the short symbol of ITC Vol. D Table 1.5.2.3 (`4'/mmm'`).
+    /// The key, its [`symbol`](Self::symbol).
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        MagneticPointGroup::BlackWhite(*self).fmt(f)
+        f.write_str(self.symbol())
     }
 }
 

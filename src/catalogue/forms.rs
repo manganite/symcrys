@@ -9,7 +9,7 @@ mod text;
 use std::convert::Infallible;
 
 use super::{CrystalClass, LinePointGroup, PlanePointGroup};
-use crate::analysis::forms::Kind;
+use crate::analysis::forms::FormTypeData;
 
 /// Which of the two cubic forms on the faces (hhl) of one position a form is, as ITA prints it
 /// with the name (Table 3.2.3.2, pp. 762–769): a trigon- or a tetragon-trioctahedron, a trigon- or
@@ -735,7 +735,7 @@ impl CrystalFormType {
     }
 }
 
-impl Kind<3> for CrystalFormType {
+impl FormTypeData<3> for CrystalFormType {
     type Group = CrystalClass;
 
     const ALL: &'static [Self] = Self::ALL;
@@ -767,7 +767,7 @@ impl Kind<3> for CrystalFormType {
     }
 }
 
-impl Kind<2> for PlaneCrystalFormType {
+impl FormTypeData<2> for PlaneCrystalFormType {
     type Group = PlanePointGroup;
     type Condition = Infallible;
 
@@ -782,7 +782,7 @@ impl Kind<2> for PlaneCrystalFormType {
     }
 }
 
-impl Kind<1> for LineCrystalFormType {
+impl FormTypeData<1> for LineCrystalFormType {
     type Group = LinePointGroup;
     type Condition = Infallible;
 

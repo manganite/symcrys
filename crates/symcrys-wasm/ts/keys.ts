@@ -270,6 +270,21 @@ export class CrystalClass {
   }
 
   /**
+   * The key as text, the symbol that {@link CrystalClass.of} reads back as the key, which
+   * `toString()` writes as well.
+   *
+   * @example
+   * ```ts
+   * import { CrystalClass } from 'symcrys';
+   *
+   * CrystalClass.of('-3 2/m 1').symbol(); // => '-3m'
+   * ```
+   */
+  symbol(): CrystalClassSymbol {
+    return this.#symbol;
+  }
+
+  /**
    * Whether the two are the same class, which `===` tells as well.
    *
    * @throws TypeError where `other` is no `CrystalClass`.
@@ -781,6 +796,21 @@ export class MagneticPointGroup {
   }
 
   /**
+   * The key as text, the symbol that {@link MagneticPointGroup.of} reads back as the key, which
+   * `toString()` writes as well.
+   *
+   * @example
+   * ```ts
+   * import { MagneticPointGroup } from 'symcrys';
+   *
+   * MagneticPointGroup.of("3 2 1 1'").symbol(); // => "321'"
+   * ```
+   */
+  symbol(): MagneticPointGroupSymbol {
+    return this.#symbol;
+  }
+
+  /**
    * Whether the two are the same group, which `===` tells as well.
    *
    * @throws TypeError where `other` is no `MagneticPointGroup`.
@@ -1249,6 +1279,21 @@ export class BlackWhitePointGroup {
   }
 
   /**
+   * The key as text, the symbol that {@link BlackWhitePointGroup.of} reads back as the key, which
+   * `toString()` writes as well.
+   *
+   * @example
+   * ```ts
+   * import { BlackWhitePointGroup } from 'symcrys';
+   *
+   * BlackWhitePointGroup.of("4'/m 2/m 2'/m'").symbol(); // => "4'/mmm'"
+   * ```
+   */
+  symbol(): BlackWhitePointGroupSymbol {
+    return this.#symbol;
+  }
+
+  /**
    * Whether the two are the same group, which `===` tells as well.
    *
    * @throws TypeError where `other` is no `BlackWhitePointGroup`.
@@ -1413,6 +1458,21 @@ export class PlanePointGroup {
    * ```
    */
   toString(): PlanePointGroupSymbol {
+    return this.#symbol;
+  }
+
+  /**
+   * The key as text, the symbol that {@link PlanePointGroup.of} reads back as the key, which
+   * `toString()` writes as well.
+   *
+   * @example
+   * ```ts
+   * import { PlanePointGroup } from 'symcrys';
+   *
+   * PlanePointGroup.of('3m1').symbol(); // => '3m'
+   * ```
+   */
+  symbol(): PlanePointGroupSymbol {
     return this.#symbol;
   }
 
@@ -1750,6 +1810,21 @@ export class LinePointGroup {
   }
 
   /**
+   * The key as text, the symbol that {@link LinePointGroup.of} reads back as the key, which
+   * `toString()` writes as well.
+   *
+   * @example
+   * ```ts
+   * import { LinePointGroup } from 'symcrys';
+   *
+   * LinePointGroup.of('m').symbol(); // => 'm'
+   * ```
+   */
+  symbol(): LinePointGroupSymbol {
+    return this.#symbol;
+  }
+
+  /**
    * Whether the two are the same group, which `===` tells as well.
    *
    * @throws TypeError where `other` is no `LinePointGroup`.
@@ -2044,6 +2119,21 @@ export class PlaneGroup {
    * ```
    */
   toString(): PlaneGroupSymbol {
+    return this.#symbol;
+  }
+
+  /**
+   * The key as text, the symbol that {@link PlaneGroup.of} reads back as the key, which
+   * `toString()` writes as well.
+   *
+   * @example
+   * ```ts
+   * import { PlaneGroup } from 'symcrys';
+   *
+   * PlaneGroup.of('p 2 m g').symbol(); // => 'p2mg'
+   * ```
+   */
+  symbol(): PlaneGroupSymbol {
     return this.#symbol;
   }
 
@@ -2346,6 +2436,21 @@ export class FriezeGroup {
   }
 
   /**
+   * The key as text, the symbol that {@link FriezeGroup.of} reads back as the key, which
+   * `toString()` writes as well.
+   *
+   * @example
+   * ```ts
+   * import { FriezeGroup } from 'symcrys';
+   *
+   * FriezeGroup.of('p 1 1 g').symbol(); // => 'p11g'
+   * ```
+   */
+  symbol(): FriezeGroupSymbol {
+    return this.#symbol;
+  }
+
+  /**
    * Whether the two are the same group, which `===` tells as well.
    *
    * @throws TypeError where `other` is no `FriezeGroup`.
@@ -2602,6 +2707,21 @@ export class LineGroup {
    * ```
    */
   toString(): LineGroupSymbol {
+    return this.#symbol;
+  }
+
+  /**
+   * The key as text, the symbol that {@link LineGroup.of} reads back as the key, which
+   * `toString()` writes as well.
+   *
+   * @example
+   * ```ts
+   * import { LineGroup } from 'symcrys';
+   *
+   * LineGroup.of('pm').symbol(); // => 'pm'
+   * ```
+   */
+  symbol(): LineGroupSymbol {
     return this.#symbol;
   }
 

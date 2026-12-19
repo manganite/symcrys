@@ -17,7 +17,9 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     `symcrys::plane_groups`), the 7 frieze groups (`symcrys::frieze_groups`), and the 2 point
     groups and 2 space groups of one dimension (`symcrys::line_point_groups`,
     `symcrys::line_groups`), each with the settings, operations, generators and symbols as ITC
-    prints them, and for one dimension as Litvin's tables print them.
+    prints them, and for one dimension as Litvin's tables print them. Every key writes its symbol
+    (`symbol()`, the text of its `Display`), the crystal classes and the magnetic point groups also
+    their Schoenflies and Shubnikov symbols (`schoenflies_symbol`, `shubnikov_symbol`).
   - Wyckoff positions, site symmetry, orbits and crystal forms of directions, faces and points,
     for point groups and groups with translations alike; the magnetic Wyckoff positions with their
     moments; descriptions of operations and the positions of the Hermann–Mauguin symbol along
@@ -108,13 +110,13 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     faces and metrics, read from floating point within a tolerance.
   - Tolerances: `EPSILON` and the bounds of the crate in `tolerances`.
   - The point groups of every family without magnetic order: the keys `CrystalClass`,
-    `PlanePointGroup` and `LinePointGroup`, singletons compared by `===` and made from their
-    symbols by `of`, with their symbols as unions (`CrystalClassSymbol`, …), their orders,
-    systems, Laue classes, polarity, centrosymmetry, enantiomorphism and the tensor properties a
-    crystal class allows; their settings (`settings()`, `defaultSetting()`, `setting(number)`,
-    `settingWith({ … })` with the criteria of the family) as `Setting`, with its symbols,
-    operations, generators, cell restrictions and lattice basis, written and read back as its
-    text.
+    `PlanePointGroup` and `LinePointGroup`, singletons compared by `===` and made from their symbols
+    by `of` and written by `symbol()`, with their symbols as unions (`CrystalClassSymbol`, …), their
+    orders, systems, Laue classes, polarity, centrosymmetry, enantiomorphism and the tensor
+    properties a crystal class allows; their settings (`settings()`, `defaultSetting()`,
+    `setting(number)`, `settingWith({ … })` with the criteria of the family) as `Setting`, with its
+    symbols, operations, generators, cell restrictions and lattice basis, written and read back as
+    its text.
   - Operations: `SymOp` of one, two and three dimensions, point and affine, with and without time
     reversal, written and read as ITA writes a general position, of the kind that the options
     `affine` and `magnetic` of `SymOp.parse` and `SymOp.identity` state (absent, a point operation

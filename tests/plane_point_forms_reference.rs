@@ -18,7 +18,7 @@ use symcrys::{CatalogueKey, Hkl, Matrix, Setting};
 
 /// The setting of a printed headline: `3m1` and `31m` are the settings 1 and 2 of `3m`.
 fn setting(headline: &str) -> Setting<PlanePointGroup> {
-    let (key, index) = match headline {
+    let (key, number) = match headline {
         "3m1" => ("3m", 1),
         "31m" => ("3m", 2),
         other => (other, 1),
@@ -28,7 +28,7 @@ fn setting(headline: &str) -> Setting<PlanePointGroup> {
         .copied()
         .find(|g| g.to_string() == key)
         .unwrap_or_else(|| panic!("no plane point group {key}"));
-    group.setting(index).unwrap()
+    group.setting(number).unwrap()
 }
 
 /// A printed doublet such as `-x+y,-x`, read independently of the crate: the coefficients of x

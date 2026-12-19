@@ -498,14 +498,14 @@ impl Reverses for MagneticPointGroup {
 pub fn setting_tensor_form(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] number: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "string")] rank: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "string")] kind: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "string")] intrinsic_symmetry: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "string | undefined")] time_parity: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
     by_setting!(family, "tensorForm", space, |K, _N, OPERATION| {
-        let setting = setting_of!(K, key, index, OPERATION);
+        let setting = setting_of!(K, key, number, OPERATION);
         let spec = <K as Reverses>::Reversal::spec_of(
             rank,
             kind,

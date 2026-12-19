@@ -151,8 +151,8 @@ fn every_kind_is_generated_by_the_printed_point_groups() {
         .map(|((_, s, _), _)| (s.key(), s.number()))
         .collect();
     let mut computed: Vec<(Occurrence, String)> = Vec::new();
-    for &(class, index) in &settings {
-        let s = class.setting(index).unwrap();
+    for &(class, number) in &settings {
+        let s = class.setting(number).unwrap();
         for f in s.crystal_forms() {
             let entry = (
                 (f.form_type(), s, f.is_basic()),

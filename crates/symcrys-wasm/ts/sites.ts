@@ -782,7 +782,7 @@ export class OrbitEntry<X> {
 }
 
 /** The point group identified of a result of the crate: its family, the ordinal of its key, the
- * index of its setting where it has one, the change and the correspondence. */
+ * number of its setting where it has one, the change and the correspondence. */
 export function identifiedOf(data: Float64Array): Identified<PointGroupKey> {
   return Flat.read(data, (r) => {
     const key = keyOf(r.text() as Family, r.number()) as PointGroupKey;

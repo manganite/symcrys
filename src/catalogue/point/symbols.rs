@@ -77,11 +77,27 @@ impl CrystalClass {
     }
 }
 
+impl CrystalClass {
+    /// The key as text: the short symbol of the default setting without the `1` that fixes an
+    /// orientation (`32`, `-3m`, `m-3m`), as ITC Vol. D Table 1.5.2.3 writes the classes. It is the text that
+    /// [`Display`](fmt::Display) writes and [`FromStr`] reads back as the group.
+    ///
+    /// ```
+    /// use symcrys::crystal_classes::CrystalClass;
+    ///
+    /// assert_eq!(CrystalClass::Bar3M.symbol(), "-3m");
+    /// assert_eq!(CrystalClass::Bar3M.to_string(), "-3m");
+    /// ```
+    #[must_use]
+    pub fn symbol(self) -> &'static str {
+        &Self::symbols(self).key
+    }
+}
+
 impl fmt::Display for CrystalClass {
-    /// The key: the short symbol of the default setting without the `1` that fixes an orientation
-    /// (`32`, `-3m`, `m-3m`), as ITC Vol. D Table 1.5.2.3 writes the classes.
+    /// The key, its [`symbol`](Self::symbol).
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&Self::symbols(*self).key)
+        f.write_str(self.symbol())
     }
 }
 

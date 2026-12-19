@@ -1,11 +1,11 @@
 //! The type of a crystal form from its faces: their number and their eigensymmetry, the
 //! orthogonal maps that permute them, found exactly in a metric of the crystal family without
 //! special lengths or angles (ITA 2016 § 3.2.1.2.4, p. 723); where those leave two types, the
-//! geometry their names state ([`Kind`]).
+//! geometry their names state ([`FormTypeData`]).
 
 use std::convert::Infallible;
 
-use super::{BasisChange, FormFamily, Kind};
+use super::{BasisChange, FormFamily, FormTypeData};
 use crate::analysis::wyckoff::subspaces::{SMALL, key};
 use crate::basis::indices::reduce_indices;
 use crate::catalogue::PointGroupKey;
@@ -271,10 +271,10 @@ pub(super) fn form_type<K: FormFamily<N>, const N: usize>(
     faces: &[[i64; N]],
     metric: &Matrix<i64, N>,
     operations: &[[[i64; N]; N]],
-) -> K::Kind {
+) -> K::FormType {
     let group = eigensymmetry(faces, metric, operations);
     let observed = group.as_ref().map(group_of);
-    let candidates: Vec<K::Kind> = <K::Kind as Kind<N>>::ALL
+    let candidates: Vec<K::FormType> = <K::FormType as FormTypeData<N>>::ALL
         .iter()
         .copied()
         .filter(|t| t.faces() == faces.len() && t.eigensymmetry_group() == observed)
@@ -282,9 +282,9 @@ pub(super) fn form_type<K: FormFamily<N>, const N: usize>(
     if let [t] = candidates[..] {
         return t;
     }
-    let group = group.expect("the kinds of a Curie eigensymmetry differ in their number of faces");
+    let group = group.expect("the types of a Curie eigensymmetry differ in their number of faces");
     let axis = mirror_axis(&group, faces[0]);
-    let by_axis: Vec<K::Kind> = candidates
+    let by_axis: Vec<K::FormType> = candidates
         .into_iter()
         .filter(|t| t.mirror_axis().is_none_or(|n| n == axis))
         .collect();
@@ -292,12 +292,12 @@ pub(super) fn form_type<K: FormFamily<N>, const N: usize>(
         return t;
     }
     let condition = K::condition_of(faces[0]);
-    let by_condition: Vec<K::Kind> = by_axis
+    let by_condition: Vec<K::FormType> = by_axis
         .into_iter()
         .filter(|t| t.condition() == condition)
         .collect();
     match by_condition[..] {
         [t] => t,
-        _ => panic!("faces, eigensymmetry and geometry decide the kind of a form"),
+        _ => panic!("faces, eigensymmetry and geometry decide the type of a form"),
     }
 }

@@ -11,6 +11,7 @@ import {
   LatticeBasis,
   LineGroup,
   LinePointGroup,
+  PlaneGroup,
   PlanePointGroup,
   Setting,
   SymcrysError,
@@ -49,8 +50,8 @@ const GENERAL_POSITIONS = [
 ];
 
 test('the operations of a setting are the general position ITA prints', () => {
-  for (const [symbol, index, printed] of GENERAL_POSITIONS) {
-    const setting = CrystalClass.of(symbol).setting(index);
+  for (const [symbol, number, printed] of GENERAL_POSITIONS) {
+    const setting = CrystalClass.of(symbol).setting(number);
     assert.deepEqual(setting.operations().map(String), printed.split(' '), `${setting}`);
   }
   assert.equal(CrystalClass.of('m-3m').defaultSetting().operations().length, 48);
@@ -60,8 +61,8 @@ test('the operations of a setting are the general position ITA prints', () => {
     ['3m', 1, 'x,y -y,x-y -x+y,-x -y,-x -x+y,y x,x-y'],
     ['3m', 2, 'x,y -y,x-y -x+y,-x y,x x-y,-y -x,-x+y'],
   ];
-  for (const [symbol, index, printed] of plane) {
-    assert.deepEqual(PlanePointGroup.of(symbol).setting(index).operations().map(String), printed.split(' '));
+  for (const [symbol, number, printed] of plane) {
+    assert.deepEqual(PlanePointGroup.of(symbol).setting(number).operations().map(String), printed.split(' '));
   }
   // Litvin, Magnetic Space Groups (2007), Table 3-1D: the point group m of the line pm.
   assert.deepEqual(LinePointGroup.of('m').defaultSetting().operations().map(String), ['x', '-x']);
@@ -165,7 +166,12 @@ test('a number of no setting is refused', () => {
   throwsKind(() => m.setting(4), 'UnknownSetting', { number: 4, count: 3 });
   throwsKind(() => m.setting(0), 'UnknownSetting', { number: 0, count: 3 });
   throwsError(() => m.setting(-1), RangeError);
-  throwsError(() => m.setting(1.5), TypeError, 'CrystalClass.setting: the number must be an integer, not 1.5');
+  throwsError(() => m.setting(1.5), TypeError, 'CrystalClass.setting: the number of the setting must be an integer, not 1.5');
+  throwsError(
+    () => PlaneGroup.of('p2').setting(0.5),
+    TypeError,
+    'PlaneGroup.setting: the number of the setting must be an integer, not 0.5',
+  );
   throwsError(() => m.setting('1'), TypeError);
   throwsKind(() => m.setting(2 ** 53), 'Overflow');
 });

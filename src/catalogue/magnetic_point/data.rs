@@ -19,7 +19,7 @@ use crate::catalogue::CrystalClass;
 pub(super) struct Assignment {
     /// The crystal class.
     pub(super) class: CrystalClass,
-    /// The 1-based index of the setting of the class that is the default of the group.
+    /// The number of the setting of the class that is the default of the group.
     pub(super) setting: usize,
     /// Whether each of ITA's selected generators of that setting, in their order, is combined
     /// with time reversal.

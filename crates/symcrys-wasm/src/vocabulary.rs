@@ -336,7 +336,7 @@ pub fn crystal_form_type_faces(
 }
 
 /// `CrystalFormType.hhlCondition(x)`: the condition on the indices of the type of form, by the
-/// name of its variant; none for most kinds.
+/// name of its variant; none for most types.
 ///
 /// # Errors
 ///
@@ -491,8 +491,8 @@ pub fn plane_crystal_form_type_edges(
     )?)
 }
 
-/// `PlaneCrystalFormType.eigensymmetry(x)`: the ordinal of the plane point group of the kind of
-/// form.
+/// `PlaneCrystalFormType.eigensymmetry(x)`: the ordinal of the plane point group of the type of
+/// edge form.
 ///
 /// # Errors
 ///

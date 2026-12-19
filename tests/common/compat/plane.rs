@@ -141,11 +141,11 @@ where
             .filter(|s| s.key() == k)
             .ok_or_else(not_compared),
         Some(n) => {
-            let index = integer(n)
+            let number = integer(n)
                 .ok()
                 .and_then(|i| usize::try_from(i).ok())
                 .ok_or_else(not_compared)?;
-            Ok(k.setting(index)?)
+            Ok(k.setting(number)?)
         }
     }
 }

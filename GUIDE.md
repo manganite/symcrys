@@ -52,9 +52,8 @@ bypassed. How work in this repository is done is in [`CLAUDE.md`](CLAUDE.md).
   the API; an application whose frame, setting or symbol differs from ITC converts in the
   application.
 - **Settings are those ITC prints.** A setting is selected by its ITC symbol, with its number as a
-  second handle; the settings of a group are numbered from 1. A setting of a point group whose
-  operations ITC prints as the linear parts of a group of another family counts as printed (the
-  reflection x,ȳ of `p11m`, ITC Vol. E p. 35).
+  second handle. A setting of a point group whose operations ITC prints as the linear parts of a
+  group of another family counts as printed (the reflection x,ȳ of `p11m`, ITC Vol. E p. 35).
 - **Signs of axes:** the axis of an operation (for a reflection, its normal) carries the sign of
   its Seitz symbol (ITA 2016 § 1.4.2), in every entry point.
 - **Birss is a second print check**, not a source: Birss's tables are carried into the ITC frame
@@ -297,10 +296,13 @@ bug, which an issue or the epic of a plan lists.
   and `LineGroup`, the groups of Litvin, _Magnetic Space Groups_ (2007), Table 3-1D. A type generic
   in the dimension keeps its name in every dimension (`CrystalForm<N>`, the edge forms of the plane
   and the forms of the line included).
-- **`…Type` and `…Kind`.** A class of objects that ITC names (the types of crystal forms, group
-  types, Bravais types) is a `…Type` (`CrystalFormType`), and its documentation says "type"; the
-  tag that tells apart the variants of a structured description is a `…Kind` (`OperationKind`,
-  `SymmetryElementKind`).
+- **`…Type` and `…Kind`.** Names follow the terms of ITC and the literature; a scheme does not
+  coin a term that they do not use, and where their terms are not uniform, the terms win over the
+  scheme. A classification that ITC calls types is a `…Type` (the types of crystal forms and of
+  edge forms, ITA 2016 § 3.2.1.2.2, p. 723); one that ITC names otherwise keeps its name
+  (`CrystalClass`, `BravaisLattice`); a classification of the crate's own that the literature does
+  not name is a `…Kind` (`TensorKind`, polar or axial; `ToleranceKind`; the tag of a structured
+  description, `OperationKind`).
 
 ### Shape of calls and results
 

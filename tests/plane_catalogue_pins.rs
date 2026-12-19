@@ -126,8 +126,8 @@ fn baseline_answer(id: &str, settings: &BTreeMap<String, usize>) -> Option<Value
     }
     if let Some((key, symbol)) = subject.split_once(" | ") {
         let p = plane_point_group(key)?;
-        let index = settings[symbol];
-        let s = p.setting(index).expect("a pinned setting exists");
+        let number = settings[symbol];
+        let s = p.setting(number).expect("a pinned setting exists");
         return Some(match question {
             "symbol" => s.symbol().into(),
             "operations" => linear(s.operations()),

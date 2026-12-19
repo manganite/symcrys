@@ -104,8 +104,8 @@ fn every_printed_setting_has_the_symbols_of_its_headline() {
         column("Axes"),
     );
     for row in &table.rows {
-        let (class, index) = entry_setting(&row[short], &row[axes]);
-        let setting = class.setting(index).unwrap();
+        let (class, number) = entry_setting(&row[short], &row[axes]);
+        let setting = class.setting(number).unwrap();
         assert_eq!(setting.symbol(), row[short], "{} {}", row[short], row[axes]);
         // The table prints the full symbol where it differs from the short one, the monoclinic
         // ones not at all.
@@ -136,8 +136,8 @@ fn every_printed_setting_has_the_general_position_in_printed_order() {
     let mut seen = Vec::new();
     for row in table_rows(&positions) {
         let (short, axes) = (row[0].as_str(), row[1].as_str());
-        let (class, index) = entry_setting(short, axes);
-        let setting = class.setting(index).unwrap();
+        let (class, number) = entry_setting(short, axes);
+        let setting = class.setting(number).unwrap();
         let printed: Vec<Matrix<i64, 3>> = row[4].split_whitespace().map(triplet).collect();
         let listed: Vec<Matrix<i64, 3>> = setting
             .operations()
@@ -175,7 +175,7 @@ fn every_printed_setting_has_the_general_position_in_printed_order() {
             expected_unique_axis,
             "{short} {axes}"
         );
-        seen.push((class, index));
+        seen.push((class, number));
     }
     seen.sort();
     seen.dedup();
@@ -200,19 +200,19 @@ fn the_further_settings_have_the_operations_their_symbols_name() {
         (CrystalClass::Mm2, 2, None, "x,y,z x,-y,-z x,y,-z x,-y,z"),
         (CrystalClass::Mm2, 3, None, "x,y,z -x,y,-z -x,y,z x,y,-z"),
     ];
-    for (class, index, unique_axis, expected) in cases {
-        let setting = class.setting(index).unwrap();
+    for (class, number, unique_axis, expected) in cases {
+        let setting = class.setting(number).unwrap();
         let listed: Vec<Matrix<i64, 3>> = setting
             .operations()
             .iter()
             .map(|op| *op.linear_part())
             .collect();
         let expected: Vec<Matrix<i64, 3>> = expected.split_whitespace().map(triplet).collect();
-        assert_eq!(listed, expected, "{class:?} setting {index}");
+        assert_eq!(listed, expected, "{class:?} setting {number}");
         assert_eq!(
             setting.unique_axis(),
             unique_axis,
-            "{class:?} setting {index}"
+            "{class:?} setting {number}"
         );
         assert_eq!(setting.axes(), None);
         assert!(!setting.is_default());

@@ -361,6 +361,7 @@ crystal_classes::CrystalClass::setting
 crystal_classes::CrystalClass::setting_with
 crystal_classes::CrystalClass::settings
 crystal_classes::CrystalClass::shubnikov_symbol
+crystal_classes::CrystalClass::symbol
 crystal_classes::CrystalFamily
 crystal_classes::CrystalFormType
 crystal_classes::CrystalFormType::eigensymmetry
@@ -384,6 +385,7 @@ frieze_groups::FriezeGroup::patterson_symmetry
 frieze_groups::FriezeGroup::setting
 frieze_groups::FriezeGroup::setting_with
 frieze_groups::FriezeGroup::settings
+frieze_groups::FriezeGroup::symbol
 impl From<TensorProperty> for MagneticTensorProperty
 impl From<TensorSpec> for MagneticTensorSpec
 impl From<crystal_classes::CrystalClass> for magnetic_point_groups::MagneticPointGroup
@@ -498,6 +500,7 @@ line_groups::LineGroup::patterson_symmetry
 line_groups::LineGroup::setting
 line_groups::LineGroup::setting_with
 line_groups::LineGroup::settings
+line_groups::LineGroup::symbol
 line_point_groups
 line_point_groups::LineCrystalFormType
 line_point_groups::LineCrystalFormType::eigensymmetry
@@ -513,9 +516,11 @@ line_point_groups::LinePointGroup::order
 line_point_groups::LinePointGroup::setting
 line_point_groups::LinePointGroup::setting_with
 line_point_groups::LinePointGroup::settings
+line_point_groups::LinePointGroup::symbol
 magnetic_point_groups
 magnetic_point_groups::BlackWhitePointGroup
 magnetic_point_groups::BlackWhitePointGroup::crystal_class
+magnetic_point_groups::BlackWhitePointGroup::symbol
 magnetic_point_groups::MagneticPointGroup
 magnetic_point_groups::MagneticPointGroup::BlackWhite
 magnetic_point_groups::MagneticPointGroup::Grey
@@ -537,6 +542,7 @@ magnetic_point_groups::MagneticPointGroup::setting
 magnetic_point_groups::MagneticPointGroup::setting_with
 magnetic_point_groups::MagneticPointGroup::settings
 magnetic_point_groups::MagneticPointGroup::shubnikov_symbol
+magnetic_point_groups::MagneticPointGroup::symbol
 plane_groups
 plane_groups::PlaneGroup
 plane_groups::PlaneGroup::bravais_lattice
@@ -548,6 +554,7 @@ plane_groups::PlaneGroup::patterson_symmetry
 plane_groups::PlaneGroup::setting
 plane_groups::PlaneGroup::setting_with
 plane_groups::PlaneGroup::settings
+plane_groups::PlaneGroup::symbol
 plane_point_groups
 plane_point_groups::PlaneCrystalFamily
 plane_point_groups::PlaneCrystalFormType
@@ -569,6 +576,7 @@ plane_point_groups::PlanePointGroup::order
 plane_point_groups::PlanePointGroup::setting
 plane_point_groups::PlanePointGroup::setting_with
 plane_point_groups::PlanePointGroup::settings
+plane_point_groups::PlanePointGroup::symbol
 tolerances
 tolerances::CALLER_GROUP_ORDER
 tolerances::CRYSTAL_CLASS_ORDER

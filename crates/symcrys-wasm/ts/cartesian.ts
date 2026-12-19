@@ -926,7 +926,7 @@ export function cartesianGroupOf(held: unknown): CartesianGroup {
 }
 
 /** The point group identified of a result of the crate, or `undefined` for none: its family, the
- * ordinal of its key, the index of its setting where it has one, the orientation and the
+ * ordinal of its key, the number of its setting where it has one, the orientation and the
  * correspondence. */
 export function cartesianIdentifiedOf(data: Float64Array): CartesianIdentified<PointGroupKey> | undefined {
   return Flat.read(data, (r) =>

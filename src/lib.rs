@@ -21,7 +21,7 @@
 //! the same:
 //!
 //! - [`crystal_classes`]: the 32 crystal classes, the point groups of three dimensions, with
-//!   crystal systems, crystal families, the choices of a setting beyond its symbol, and the kinds
+//!   crystal systems, crystal families, the choices of a setting beyond its symbol, and the types
 //!   of crystal forms with their eigensymmetries;
 //! - [`magnetic_point_groups`]: the 122 magnetic point groups;
 //! - [`plane_point_groups`]: the 10 plane point groups, the point groups of two dimensions, with

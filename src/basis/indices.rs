@@ -1255,7 +1255,7 @@ mod tests {
     }
 
     #[test]
-    fn indices_built_from_indices_have_the_i_of_their_first_two() {
+    fn hexagonal_symbolic_indices_take_i_from_their_first_two() {
         fn form<const N: usize>(text: &str) -> SymbolicIndex<N> {
             text.parse().unwrap()
         }

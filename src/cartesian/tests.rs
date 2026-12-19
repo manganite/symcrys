@@ -559,7 +559,7 @@ fn a_tolerance_below_epsilon_is_used_as_given() {
             "{tolerance}"
         );
     }
-    // The ideal operation a matrix is compared with is computed in f64 and carries its rounding,
+    // The exact operation a matrix is compared with is computed in f64 and carries its rounding,
     // up to f64::EPSILON per entry: exact operations are described at 10⁻¹⁶, where N times the
     // tolerance exceeds it, and some are refused below.
     let exact = CrystalClass::MBar3M
@@ -1145,8 +1145,8 @@ impl Margins {
         exact_input: bool,
         tolerance: f64,
     ) {
-        let closed = super::ideal::close(ops, tolerance).unwrap();
-        let ideal = super::ideal::idealise(ops, &closed, tolerance).unwrap();
+        let closed = super::exact_group::close(ops, tolerance).unwrap();
+        let made = super::exact_group::make_exact(ops, &closed, tolerance).unwrap();
         #[allow(clippy::cast_precision_loss)]
         let dimension = N as f64;
         let near = (crate::tolerances::NEAR_COPIES_FACTOR * tolerance)
@@ -1155,7 +1155,7 @@ impl Margins {
             (ops, dimension * tolerance),
             (closed.as_slice(), dimension * near),
             (
-                ideal.operations.as_slice(),
+                made.operations.as_slice(),
                 dimension * crate::tolerances::EXACT_GROUP_MATCH,
             ),
         ];
@@ -1164,7 +1164,7 @@ impl Margins {
                 self.orders[k] = self.orders[k].max(order_deviation(op.matrix()) / window);
             }
         }
-        let m = ideal.measures;
+        let m = made.measures;
         assert!(m.nearest_table, "{ops:?}");
         self.passes = self.passes.max(m.passes);
         self.root_passes = self.root_passes.max(m.root_passes);
@@ -1174,8 +1174,8 @@ impl Margins {
         self.orthogonality = self.orthogonality.max(m.orthogonality);
         self.closure = self.closure.max(m.closure);
         let identity = Matrix::identity();
-        for op in &ideal.operations {
-            let order = super::operation::order_of(op.matrix(), ideal.operations.len()).unwrap();
+        for op in &made.operations {
+            let order = super::operation::order_of(op.matrix(), made.operations.len()).unwrap();
             let mut power = *op.matrix();
             for _ in 1..order {
                 power = power.rounded_mul(op.matrix());
@@ -1184,7 +1184,7 @@ impl Margins {
         }
         // The operator norm of the deviation of each operation of the list from its element.
         for op in ops {
-            let (_, sweeps) = ideal
+            let (_, sweeps) = made
                 .operations
                 .iter()
                 .filter(|g| g.time_reversal() == op.time_reversal())
@@ -1515,7 +1515,7 @@ fn a_product_far_from_its_entry_of_the_derived_table_is_unsettled() {
         op([[0.0, 1.0], [-1.0, 0.0]]),
     ];
     assert!(matches!(
-        super::ideal::idealise(&ops, &ops, 1e-3),
+        super::exact_group::make_exact(&ops, &ops, 1e-3),
         Err(Error::NoGroupWithin(ToleranceDefect::Unsettled))
     ));
 }

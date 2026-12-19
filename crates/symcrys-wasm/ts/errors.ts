@@ -279,7 +279,7 @@ export interface SymcrysErrorData {
   readonly SymmetryElementsExceeded: { readonly count: number; readonly bound: number };
   /** A symbol that names more than one group or setting, where one is needed. */
   readonly Ambiguous: { readonly input: string; readonly candidates: readonly string[] };
-  /** A setting index that the group does not have. */
+  /** A setting number that the group does not have. */
   readonly UnknownSetting: { readonly number: number; readonly count: number };
   /** A Cartesian matrix that is not orthogonal within the tolerance. */
   readonly NotOrthogonal: { readonly index: number; readonly deviation: number };

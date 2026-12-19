@@ -340,11 +340,11 @@ fn indices_are_written_in_their_text_form_and_read_back_or_refused() {
     refused::<Hkil>("four Miller–Bravais indices of a face", json!("(100)"));
 }
 
-/// The forms `text` read in the dimension `N`, written in their text form and read back.
-fn forms<const N: usize>(texts: &[(&str, &str)]) {
+/// The symbolic indices `text` read in the dimension `N`, written in their text form and read back.
+fn indices<const N: usize>(texts: &[(&str, &str)]) {
     for &(text, written) in texts {
-        let form: SymbolicIndex<N> = text.parse().expect("a form");
-        assert_eq!(round_trip(&form), json!(written), "{text}");
+        let index: SymbolicIndex<N> = text.parse().expect("a symbolic index");
+        assert_eq!(round_trip(&index), json!(written), "{text}");
     }
 }
 
@@ -357,15 +357,15 @@ fn symbolic<const N: usize>(texts: &[(&str, &str)]) {
 }
 
 #[test]
-fn symbolic_indices_and_their_forms_are_read_back_in_every_dimension() {
-    forms::<3>(&[
+fn symbolic_indices_and_each_of_their_indices_are_read_back_in_every_dimension() {
+    indices::<3>(&[
         ("2k-h", "2k-h"),
         ("i", "-h-k"),
         ("-l+1", "1-l"),
         ("h-h", "0"),
     ]);
-    forms::<2>(&[("i", "-h-k"), ("k-2h", "k-2h"), ("0", "0")]);
-    forms::<1>(&[("-2h+1", "1-2h"), ("h", "h")]);
+    indices::<2>(&[("i", "-h-k"), ("k-2h", "k-2h"), ("0", "0")]);
+    indices::<1>(&[("-2h+1", "1-2h"), ("h", "h")]);
     symbolic::<3>(&[
         ("h,k,i,l", "h,k,i,l"),
         ("h, h, -2h, l", "h,h,-2h,l"),

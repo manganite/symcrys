@@ -38,7 +38,7 @@ fn small_faces<const N: usize>() -> impl Iterator<Item = [i64; N]> {
 /// has points and the site symmetry of its position; the positions are in their order.
 fn check_forms<K: FormFamily<N>, const N: usize>()
 where
-    CrystalFormTypes<N>: FormTypes<FormType = K::Kind>,
+    CrystalFormTypes<N>: FormTypes<FormType = K::FormType>,
 {
     for s in settings::<K, N>() {
         let forms = s.crystal_forms();
@@ -47,7 +47,11 @@ where
             let of = || forms.iter().filter(|f| f.letter() == p.letter());
             assert!(of().next().is_some_and(CrystalForm::is_basic), "{s:?}");
             for f in of() {
-                assert_eq!(Kind::faces(f.form_type()), f.multiplicity(), "{s:?}");
+                assert_eq!(
+                    FormTypeData::faces(f.form_type()),
+                    f.multiplicity(),
+                    "{s:?}"
+                );
                 assert_eq!(f.face_symmetry_symbol(), p.site_symmetry_symbol(), "{s:?}");
             }
         }
@@ -72,12 +76,12 @@ fn every_form_of_a_point_group_of_one_dimension_has_the_points_of_its_position()
     check_forms::<LinePointGroup, 1>();
 }
 
-/// Every kind of a dimension is the kind of a form of a point group of the catalogue.
+/// Every type of a dimension is the type of a form of a point group of the catalogue.
 fn check_every_kind_occurs<K: FormFamily<N>, const N: usize>()
 where
-    CrystalFormTypes<N>: FormTypes<FormType = K::Kind>,
+    CrystalFormTypes<N>: FormTypes<FormType = K::FormType>,
 {
-    let mut found: Vec<K::Kind> = Vec::new();
+    let mut found: Vec<K::FormType> = Vec::new();
     for s in settings::<K, N>() {
         for f in s.crystal_forms() {
             if !found.contains(&f.form_type()) {
@@ -85,7 +89,7 @@ where
             }
         }
     }
-    assert_eq!(found.len(), <K::Kind as Kind<N>>::ALL.len());
+    assert_eq!(found.len(), <K::FormType as FormTypeData<N>>::ALL.len());
 }
 
 /// ITA 2016 § 3.2.1.2.2 (p. 723): 47 types of crystal forms; Table 3.2.3.1 (pp. 742–744): 10
@@ -131,7 +135,7 @@ fn the_general_form_is_positive_definite() {
     assert_eq!(general::<3>().det().unwrap(), 381);
 }
 
-/// The kinds of the forms of every small face are the same in another general form, so that none
+/// The types of the forms of every small face are the same in another general form, so that none
 /// is special by the metric.
 fn check_no_face_is_special<K: FormFamily<N>, const N: usize>() {
     let other: Matrix<i64, N> = Matrix::new(std::array::from_fn(|i| {
@@ -164,23 +168,23 @@ fn no_small_face_is_special_by_the_metric_in_any_dimension() {
 }
 
 /// In a metric with c = a the faces {111} of `4/mmm` are an octahedron; in a general one, as ITA
-/// defines the kinds, a tetragonal dipyramid. In the plane, with a = b the edges {11} of `2mm`
+/// defines the types, a tetragonal dipyramid. In the plane, with a = b the edges {11} of `2mm`
 /// are a square; in a general rectangular metric a rhomb.
 #[test]
 fn the_metric_has_no_special_ratio() {
     let mut cell = work(CrystalClass::_4OverMmm.default_setting());
     let faces = cell.face_orbit([1, 1, 1]);
-    let kind = |w: &Work<3>| w.form_type::<CrystalClass>(&faces);
-    assert_eq!(kind(&cell), CrystalFormType::TetragonalDipyramid);
+    let type_of = |w: &Work<3>| w.form_type::<CrystalClass>(&faces);
+    assert_eq!(type_of(&cell), CrystalFormType::TetragonalDipyramid);
     cell.metric = Matrix::new([[1, 0, 0], [0, 1, 0], [0, 0, 1]]);
-    assert_eq!(kind(&cell), CrystalFormType::Octahedron);
+    assert_eq!(type_of(&cell), CrystalFormType::Octahedron);
 
     let mut plane = work(PlanePointGroup::_2Mm.default_setting());
     let edges = plane.face_orbit([1, 1]);
-    let kind = |w: &Work<2>| w.form_type::<PlanePointGroup>(&edges);
-    assert_eq!(kind(&plane), PlaneCrystalFormType::Rhomb);
+    let type_of = |w: &Work<2>| w.form_type::<PlanePointGroup>(&edges);
+    assert_eq!(type_of(&plane), PlaneCrystalFormType::Rhomb);
     plane.metric = Matrix::new([[1, 0], [0, 1]]);
-    assert_eq!(kind(&plane), PlaneCrystalFormType::Square);
+    assert_eq!(type_of(&plane), PlaneCrystalFormType::Square);
 }
 
 /// In a hexagonal metric with c*² = 3a*²/2 the rhombohedron {111} of `-31m` would be a cube.
@@ -195,10 +199,10 @@ fn a_rhombohedron_is_no_cube() {
 }
 
 /// A setting ITA does not print has the forms of the setting it is derived from, position by
-/// position, with the same kinds and letters.
+/// position, with the same types and letters.
 #[test]
 fn a_derived_setting_has_the_forms_of_its_source() {
-    let kinds = |s: Setting<CrystalClass>| -> Vec<(char, bool, CrystalFormType)> {
+    let types = |s: Setting<CrystalClass>| -> Vec<(char, bool, CrystalFormType)> {
         s.crystal_forms()
             .iter()
             .map(|f| (f.letter(), f.is_basic(), f.form_type()))
@@ -206,7 +210,7 @@ fn a_derived_setting_has_the_forms_of_its_source() {
     };
     for s in settings::<CrystalClass, 3>() {
         if let Some((from, _)) = s.derivation() {
-            assert_eq!(kinds(s), kinds(from), "{s:?}");
+            assert_eq!(types(s), types(from), "{s:?}");
         }
     }
 }
@@ -219,12 +223,12 @@ type TableOf<K, T> = fn(&mut FormConventions<K, T>) -> &mut Table<K>;
 fn check_conventions<K, const N: usize>()
 where
     K: FormFamily<N> + RefUnwindSafe,
-    K::Kind: RefUnwindSafe,
-    CrystalFormTypes<N>: FormTypes<FormType = K::Kind>,
+    K::FormType: RefUnwindSafe,
+    CrystalFormTypes<N>: FormTypes<FormType = K::FormType>,
 {
     let standard = K::form_conventions();
-    let needed = |c: &FormConventions<K, K::Kind>, key: K, index: usize| {
-        let s = K::settings_of(key)[index - 1];
+    let needed = |c: &FormConventions<K, K::FormType>, key: K, number: usize| {
+        let s = K::settings_of(key)[number - 1];
         let expected = forms(s, &standard);
         std::panic::catch_unwind(|| forms(s, c)).map_or(true, |f| f != expected)
     };
@@ -233,7 +237,7 @@ where
         let (key, index, _) = c.limiting_order.remove(i);
         assert!(needed(&c, key, index), "{key:?} {index}");
     }
-    let tables: [TableOf<K, K::Kind>; 2] =
+    let tables: [TableOf<K, K::FormType>; 2] =
         [|c| &mut c.first_faces, |c| &mut c.first_limiting_faces];
     for table in tables {
         let entries = table(&mut standard.clone()).clone();
@@ -379,7 +383,7 @@ fn eigensymmetry_by_search<const N: usize>(
             .iter()
             .map(|b| *metric.checked_apply(&Vector::new(*b)).unwrap().components())
             .collect();
-        let z = kinds::primitive(nullspace(&rows)[0]);
+        let z = types::primitive(nullspace(&rows)[0]);
         basis.push(z);
         images.push(vec![z, z.map(|x| -x)]);
     }
@@ -426,7 +430,7 @@ fn check_eigensymmetry<K: FormFamily<N>, const N: usize>() {
         for metric in &metrics {
             for h in small_faces::<N>() {
                 let faces = w.face_orbit(h);
-                let found = kinds::eigensymmetry(&faces, metric, &w.ops).map(|group| {
+                let found = types::eigensymmetry(&faces, metric, &w.ops).map(|group| {
                     let set: std::collections::HashSet<Vec<Rational>> = group
                         .elements
                         .iter()

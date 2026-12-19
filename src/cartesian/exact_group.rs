@@ -162,7 +162,7 @@ fn snap<const N: usize>(m: &Matrix<f64, N>) -> Matrix<f64, N> {
 }
 
 /// A group made exact and how far it lies from the closure it was made from.
-pub(crate) struct Ideal<const N: usize, T: TimeReversal> {
+pub(crate) struct ExactGroup<const N: usize, T: TimeReversal> {
     pub(crate) operations: Vec<CartesianOp<N, T>>,
     pub(crate) deviation: f64,
     /// What the construction took, for the tests of its margins.
@@ -202,11 +202,11 @@ pub(crate) struct Measures {
 /// elements settle onto one operation; [`ToleranceDefect::FarFrom`] where an operation of the
 /// caller lies the tolerance or farther from every element of its time reversal.
 #[allow(clippy::too_many_lines)] // the steps of one computation, in order
-pub(crate) fn idealise<const N: usize, T: TimeReversal>(
+pub(crate) fn make_exact<const N: usize, T: TimeReversal>(
     operations: &[CartesianOp<N, T>],
     group: &[CartesianOp<N, T>],
     tolerance: f64,
-) -> Result<Ideal<N, T>> {
+) -> Result<ExactGroup<N, T>> {
     let n = group.len();
     let unsettled = || Error::NoGroupWithin(ToleranceDefect::Unsettled);
     let matrices: Vec<Matrix<f64, N>> = group.iter().map(|g| *g.matrix()).collect();
@@ -374,7 +374,7 @@ pub(crate) fn idealise<const N: usize, T: TimeReversal>(
             }
         }
     }
-    let ideal: Vec<CartesianOp<N, T>> = exact
+    let made: Vec<CartesianOp<N, T>> = exact
         .iter()
         .zip(group)
         .map(|(m, g)| op(*m, g.time_reversal()))
@@ -382,8 +382,7 @@ pub(crate) fn idealise<const N: usize, T: TimeReversal>(
     // Every operation of the caller within the tolerance of an element of its time reversal.
     for (index, o) in operations.iter().enumerate() {
         let candidates = || {
-            ideal
-                .iter()
+            made.iter()
                 .filter(|e| e.time_reversal() == o.time_reversal())
         };
         if candidates().any(|e| {
@@ -406,8 +405,8 @@ pub(crate) fn idealise<const N: usize, T: TimeReversal>(
         .zip(&matrices)
         .map(|(a, b)| a.max_deviation(b))
         .fold(0.0, f64::max);
-    Ok(Ideal {
-        operations: ideal,
+    Ok(ExactGroup {
+        operations: made,
         deviation,
         #[cfg(test)]
         measures: Measures {

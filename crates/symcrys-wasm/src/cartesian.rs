@@ -912,10 +912,10 @@ impl HeldCartesianGroup {
 pub fn setting_cartesian_operations(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] number: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
     by_setting!(family, "cartesianOperations", point, |K, N, OPERATION| {
-        let setting = setting_of!(K, key, index, OPERATION);
+        let setting = setting_of!(K, key, number, OPERATION);
         Ok(list(setting.cartesian_operations(), OPERATION)?)
     })
 }
@@ -930,10 +930,10 @@ pub fn setting_cartesian_operations(
 pub fn setting_cartesian_generators(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] number: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
     by_setting!(family, "cartesianGenerators", point, |K, N, OPERATION| {
-        let setting = setting_of!(K, key, index, OPERATION);
+        let setting = setting_of!(K, key, number, OPERATION);
         Ok(list(setting.cartesian_generators(), OPERATION)?)
     })
 }
@@ -948,10 +948,10 @@ pub fn setting_cartesian_generators(
 pub fn setting_cartesian_group(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] number: &JsValue,
 ) -> Result<HeldCartesianGroup, JsValue> {
     by_setting!(family, "cartesianGroup", point, |K, N, OPERATION| {
-        let setting = setting_of!(K, key, index, OPERATION);
+        let setting = setting_of!(K, key, number, OPERATION);
         Ok(HeldCartesianGroup {
             group: Wrap::wrap(Held::Static(setting.cartesian_group())),
             tolerance: None,

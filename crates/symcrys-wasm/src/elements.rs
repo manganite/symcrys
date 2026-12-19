@@ -109,10 +109,10 @@ fn elements<const N: usize>(
 pub fn setting_symmetry_elements(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] number: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
     by_setting!(family, "symmetryElements", every, |K, N, OPERATION| {
-        let setting = setting_of!(K, key, index, OPERATION);
+        let setting = setting_of!(K, key, number, OPERATION);
         let list: &[SymmetryElement<N>] = setting.symmetry_elements();
         Ok(elements(list, OPERATION)?)
     })
@@ -129,12 +129,12 @@ pub fn setting_symmetry_elements(
 pub fn setting_symmetry_elements_in(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] number: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "Float64Array")] lower: &[f64],
     #[wasm_bindgen(unchecked_param_type = "Float64Array")] upper: &[f64],
 ) -> Result<Vec<f64>, JsValue> {
     by_setting!(family, "symmetryElementsIn", affine, |K, N, OPERATION| {
-        let setting = setting_of!(K, key, index, OPERATION);
+        let setting = setting_of!(K, key, number, OPERATION);
         let corner = |value: &[f64], name: &str| {
             vector::<Rational, N>(rationals(value, OPERATION)?, name, OPERATION)
         };
@@ -284,10 +284,10 @@ impl Edges for AsymmetricUnit<1> {
 pub fn setting_asymmetric_unit(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] number: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
     by_setting!(family, "asymmetricUnit", affine, |K, N, OPERATION| {
-        let setting = setting_of!(K, key, index, OPERATION);
+        let setting = setting_of!(K, key, number, OPERATION);
         let unit: &AsymmetricUnit<N> = setting.asymmetric_unit();
         Ok(Flat::of(unit, OPERATION)?)
     })
