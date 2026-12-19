@@ -10,7 +10,7 @@ use crate::analysis::wyckoff::subspaces::{
     transpose_minus_identity,
 };
 use crate::basis::Hkl;
-use crate::basis::indices::{IndexForm, SymbolicIndices};
+use crate::basis::indices::{SymbolicIndex, SymbolicIndices};
 use crate::catalogue::Setting;
 use crate::math::normal_form::{nullspace, primitive_echelon};
 
@@ -23,7 +23,7 @@ pub(crate) fn format_face<const N: usize>(
 ) -> SymbolicIndices<N> {
     let (rows, pivots) = primitive_echelon(basis);
     let single = rows.len() == 1;
-    let forms: [IndexForm<N>; N] = std::array::from_fn(|j| {
+    let forms: [SymbolicIndex<N>; N] = std::array::from_fn(|j| {
         let mut coefficients = [0; N];
         let mut constant = 0;
         if single {
@@ -33,9 +33,9 @@ pub(crate) fn format_face<const N: usize>(
                 coefficients[pivot] = row[j];
             }
         }
-        IndexForm::new(coefficients, constant).expect(SMALL)
+        SymbolicIndex::new(coefficients, constant).expect(SMALL)
     });
-    SymbolicIndices::from_forms(forms, bravais_miller).expect(SMALL)
+    SymbolicIndices::from_indices(forms, bravais_miller).expect(SMALL)
 }
 
 /// The values of h, k, l at which [`face_span`] reads a face, the first N of them: positive, so

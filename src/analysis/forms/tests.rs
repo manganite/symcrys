@@ -88,8 +88,8 @@ where
     assert_eq!(found.len(), <K::Kind as Kind<N>>::ALL.len());
 }
 
-/// ITA 2016 § 3.2.1.2.2 (p. 723): 47 kinds of crystal forms; Table 3.2.3.1 (pp. 742–744): 10
-/// kinds of edge forms; on the line the pedion and the pinacoid.
+/// ITA 2016 § 3.2.1.2.2 (p. 723): 47 types of crystal forms; Table 3.2.3.1 (pp. 742–744): 10
+/// types of edge forms; on the line the pedion and the pinacoid.
 #[test]
 fn every_kind_is_that_of_a_form_in_every_dimension() {
     assert_eq!(CrystalFormType::ALL.len(), 47);
@@ -388,7 +388,7 @@ fn eigensymmetry_by_search<const N: usize>(
         .unwrap()
         .inverse()
         .unwrap();
-    let rational = |h: [i64; N]| Vector::new(h.map(|x| Rational::integer(x).unwrap()));
+    let rational = |h: [i64; N]| Vector::new(h.map(|x| Rational::try_from(x).unwrap()));
     let mut out = std::collections::HashSet::new();
     let mut chosen: Vec<[i64; N]> = Vec::new();
     search(&images, &basis, &g, &mut chosen, &mut |images| {

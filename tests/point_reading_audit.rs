@@ -13,7 +13,7 @@ use symcrys::{CatalogueKey, Error, Setting, SettingQuery};
 fn every_symbol_of_a_crystal_class_reads_back_as_its_class_and_setting() {
     for &class in CrystalClass::ALL {
         for &s in class.settings() {
-            for written in [s.symbol(), s.full_symbol(), class.schoenflies()] {
+            for written in [s.symbol(), s.full_symbol(), class.schoenflies_symbol()] {
                 assert_eq!(written.parse::<CrystalClass>(), Ok(class), "{written}");
             }
             for written in [s.symbol(), s.full_symbol()] {
@@ -29,13 +29,13 @@ fn every_symbol_of_a_crystal_class_reads_back_as_its_class_and_setting() {
             }
             assert!(
                 matches!(
-                    class.schoenflies().parse::<Setting<CrystalClass>>(),
+                    class.schoenflies_symbol().parse::<Setting<CrystalClass>>(),
                     Err(Error::Parse { .. })
                 ),
                 "a Schoenflies symbol names no setting"
             );
-            match class.shubnikov().parse::<CrystalClass>() {
-                Ok(read) => assert_eq!(read, class, "{}", class.shubnikov()),
+            match class.shubnikov_symbol().parse::<CrystalClass>() {
+                Ok(read) => assert_eq!(read, class, "{}", class.shubnikov_symbol()),
                 Err(e) => assert!(matches!(e, Error::Parse { .. }), "{e}"),
             }
         }
@@ -46,7 +46,7 @@ fn every_symbol_of_a_crystal_class_reads_back_as_its_class_and_setting() {
 fn every_symbol_of_a_magnetic_point_group_reads_back_as_its_group_and_setting() {
     for &group in MagneticPointGroup::ALL {
         for &s in group.settings() {
-            for written in [s.symbol(), s.full_symbol(), group.schoenflies()] {
+            for written in [s.symbol(), s.full_symbol(), group.schoenflies_symbol()] {
                 assert_eq!(
                     written.parse::<MagneticPointGroup>(),
                     Ok(group),
@@ -64,13 +64,13 @@ fn every_symbol_of_a_magnetic_point_group_reads_back_as_its_group_and_setting() 
                 };
                 assert!(read == s || (read.is_default() && chosen == s), "{written}");
             }
-            match group.shubnikov().parse::<MagneticPointGroup>() {
-                Ok(read) => assert_eq!(read, group, "{}", group.shubnikov()),
+            match group.shubnikov_symbol().parse::<MagneticPointGroup>() {
+                Ok(read) => assert_eq!(read, group, "{}", group.shubnikov_symbol()),
                 Err(e) => assert!(matches!(e, Error::Parse { .. }), "{e}"),
             }
             // The crystal classes read no symbol of a group with time reversal.
             if !matches!(group, MagneticPointGroup::White(_)) {
-                for written in [s.symbol(), s.full_symbol(), group.schoenflies()] {
+                for written in [s.symbol(), s.full_symbol(), group.schoenflies_symbol()] {
                     assert!(written.parse::<CrystalClass>().is_err(), "{written}");
                 }
             }

@@ -473,19 +473,19 @@ fn index_letters<const N: usize>() -> &'static str {
 /// compile time:
 ///
 /// ```compile_fail,E0080
-/// use symcrys::IndexForm;
+/// use symcrys::SymbolicIndex;
 ///
-/// let four: IndexForm<4> = "h".parse().unwrap();
+/// let four: SymbolicIndex<4> = "h".parse().unwrap();
 /// ```
 ///
 /// ```compile_fail,E0080
-/// use symcrys::IndexForm;
+/// use symcrys::SymbolicIndex;
 ///
-/// let none = IndexForm::<0>::new([], 1);
+/// let none = SymbolicIndex::<0>::new([], 1);
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[must_use]
-pub struct IndexForm<const N: usize> {
+pub struct SymbolicIndex<const N: usize> {
     coefficients: [i64; N],
     constant: i64,
 }
@@ -496,12 +496,12 @@ pub struct IndexForm<const N: usize> {
 /// dimension: h, k of an edge, h on a line.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct SymbolicIndices<const N: usize> {
-    forms: [IndexForm<N>; N],
+    indices: [SymbolicIndex<N>; N],
     /// The third index of hexagonal axes, i = −(h + k): as read, or computed from h and k.
-    i: Option<IndexForm<N>>,
+    i: Option<SymbolicIndex<N>>,
 }
 
-impl<const N: usize> Default for IndexForm<N> {
+impl<const N: usize> Default for SymbolicIndex<N> {
     /// The form 0.
     fn default() -> Self {
         assert_index_letters::<N>();
@@ -512,19 +512,19 @@ impl<const N: usize> Default for IndexForm<N> {
     }
 }
 
-impl<const N: usize> IndexForm<N> {
+impl<const N: usize> SymbolicIndex<N> {
     /// The form with the coefficients of the letters h, k, l (the first N of them) and the
-    /// constant: `IndexForm::new([-1, 2, 0], 0)` is `2k-h`.
+    /// constant: `SymbolicIndex::new([-1, 2, 0], 0)` is `2k-h`.
     ///
     /// # Errors
     ///
     /// [`Error::Overflow`] for a coefficient or a constant of magnitude 2⁶³.
     pub fn new(coefficients: [i64; N], constant: i64) -> Result<Self> {
-        crate::error::named("IndexForm::new", || {
+        crate::error::named("SymbolicIndex::new", || {
             assert_index_letters::<N>();
             if coefficients.contains(&i64::MIN) || constant == i64::MIN {
                 return Err(Error::Overflow {
-                    operation: "IndexForm::new",
+                    operation: "SymbolicIndex::new",
                 });
             }
             Ok(Self {
@@ -607,14 +607,14 @@ impl<const N: usize> IndexForm<N> {
     /// [`Error::Overflow`] for a value of magnitude 2⁶³ that the form uses or where the result
     /// does not fit.
     pub fn value(&self, values: Hkl<N>) -> Result<i64> {
-        crate::error::named("IndexForm::value", || {
-            let operation = "IndexForm::value";
+        crate::error::named("SymbolicIndex::value", || {
+            let operation = "SymbolicIndex::value";
             fit(self.value_i128(values, operation)?, operation)
         })
     }
 }
 
-impl<const N: usize> fmt::Display for IndexForm<N> {
+impl<const N: usize> fmt::Display for SymbolicIndex<N> {
     /// The terms with a non-negative coefficient first, as ITA writes them, each part in the order
     /// of the letters h, k, l, then the constant: `h`, `-2h`, `2k-h`, `-h-k`, `0`.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -665,7 +665,7 @@ fn expected_form(letters: &str, hexagonal: bool) -> String {
     }
 }
 
-impl<const N: usize> FromStr for IndexForm<N> {
+impl<const N: usize> FromStr for SymbolicIndex<N> {
     type Err = Error;
 
     /// Reads one index in the first N of the letters h, k, l: a term (`h`, `-2h`, `0`, `1`) or a
@@ -674,14 +674,14 @@ impl<const N: usize> FromStr for IndexForm<N> {
     /// that run-together terms (`hk`, `h2`) are refused; no spaces. The coefficients are summed
     /// exactly, in any order of the terms.
     fn from_str(s: &str) -> Result<Self> {
-        crate::error::named("IndexForm::from_str", || {
+        crate::error::named("SymbolicIndex::from_str", || {
             let letters = index_letters::<N>();
             let i = Self::letter_i();
             let parse_error = || Error::Parse {
                 input: s.to_string(),
                 expected: expected_form(letters, i.is_some()).into(),
             };
-            let operation = "IndexForm::from_str";
+            let operation = "SymbolicIndex::from_str";
             let bytes = s.as_bytes();
             if bytes.is_empty() {
                 return Err(parse_error());
@@ -753,20 +753,20 @@ impl<const N: usize> FromStr for IndexForm<N> {
 }
 
 impl<const N: usize> SymbolicIndices<N> {
-    /// The indices of the forms, with i = −(h + k) of hexagonal axes third where `hexagonal`.
-    pub(crate) fn from_forms(forms: [IndexForm<N>; N], hexagonal: bool) -> Result<Self> {
-        let i = match (hexagonal, forms.as_slice()) {
+    /// The indices h, k, l, with i = −(h + k) of hexagonal axes third where `hexagonal`.
+    pub(crate) fn from_indices(indices: [SymbolicIndex<N>; N], hexagonal: bool) -> Result<Self> {
+        let i = match (hexagonal, indices.as_slice()) {
             (true, [h, k, ..]) => Some(h.negated_sum(k, "symbolic Miller indices")?),
             _ => None,
         };
-        Ok(Self { forms, i })
+        Ok(Self { indices, i })
     }
 
-    /// The forms of h, k, l (of h, k for an edge, of h on a line); with hexagonal axes, i is held
-    /// separately ([`i_form`](Self::i_form)).
+    /// The indices h, k, l (h, k of an edge, h on a line); with hexagonal axes, i is held
+    /// separately ([`i`](Self::i)).
     #[must_use]
-    pub const fn forms(&self) -> &[IndexForm<N>; N] {
-        &self.forms
+    pub const fn indices(&self) -> &[SymbolicIndex<N>; N] {
+        &self.indices
     }
 
     /// Whether the indices have i: four (hkil), or three (hki) of an edge.
@@ -777,7 +777,7 @@ impl<const N: usize> SymbolicIndices<N> {
 
     /// The index i of hexagonal axes.
     #[must_use]
-    pub const fn i_form(&self) -> Option<&IndexForm<N>> {
+    pub const fn i(&self) -> Option<&SymbolicIndex<N>> {
         self.i.as_ref()
     }
 
@@ -794,7 +794,7 @@ impl<const N: usize> SymbolicIndices<N> {
         crate::error::named("SymbolicIndices::substitute", || {
             let operation = "SymbolicIndices::substitute";
             let mut hkl = [0; N];
-            for (o, form) in hkl.iter_mut().zip(&self.forms) {
+            for (o, form) in hkl.iter_mut().zip(&self.indices) {
                 *o = fit(form.value_i128(values, operation)?, operation)?;
             }
             // h and k fit in i64, so −(h + k) is exact in i128; i is read only where there are h
@@ -824,8 +824,8 @@ impl<const N: usize> fmt::Display for SymbolicIndices<N> {
     /// The indices separated by commas, i after h and k where there is one: `h,k,i,l`, `h,k,i`.
     /// The index i is written `i` where it is −h−k and `-i` where it is h+k, as ITA writes it.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let letter_i = IndexForm::<N>::letter_i();
-        for (n, form) in self.forms.iter().enumerate() {
+        let letter_i = SymbolicIndex::<N>::letter_i();
+        for (n, form) in self.indices.iter().enumerate() {
             if n > 0 {
                 f.write_str(",")?;
             }
@@ -889,15 +889,15 @@ impl<const N: usize> FromStr for SymbolicIndices<N> {
         crate::error::named("SymbolicIndices::from_str", || {
             let letters = index_letters::<N>();
             // Hexagonal axes have an index i = −(h + k) where there are h and k.
-            let hexagonal = IndexForm::<N>::letter_i().is_some();
+            let hexagonal = SymbolicIndex::<N>::letter_i().is_some();
             let parse_error = || Error::Parse {
                 input: s.to_string(),
                 expected: expected_indices(letters, hexagonal).into(),
             };
             let parts: Vec<&str> = s.split(',').map(str::trim).collect();
-            let forms: Vec<IndexForm<N>> = parts
+            let forms: Vec<SymbolicIndex<N>> = parts
                 .iter()
-                .map(|p| p.parse::<IndexForm<N>>())
+                .map(|p| p.parse::<SymbolicIndex<N>>())
                 .collect::<Result<_>>()
                 .map_err(|e| match e {
                     Error::Parse { .. } => parse_error(),
@@ -914,7 +914,7 @@ impl<const N: usize> FromStr for SymbolicIndices<N> {
                 return Err(parse_error());
             };
             Ok(Self {
-                forms: <[IndexForm<N>; N]>::try_from(forms).map_err(|_| parse_error())?,
+                indices: <[SymbolicIndex<N>; N]>::try_from(forms).map_err(|_| parse_error())?,
                 i,
             })
         })
@@ -1170,13 +1170,13 @@ mod tests {
         // A single form of an edge has no letter l, and one of a line no k, l or i.
         for text in ["l", "h+l", "2k-l"] {
             assert!(
-                matches!(text.parse::<IndexForm<2>>(), Err(Error::Parse { .. })),
+                matches!(text.parse::<SymbolicIndex<2>>(), Err(Error::Parse { .. })),
                 "{text}"
             );
         }
         for text in ["k", "l", "i", "h-k", "-i"] {
             assert!(
-                matches!(text.parse::<IndexForm<1>>(), Err(Error::Parse { .. })),
+                matches!(text.parse::<SymbolicIndex<1>>(), Err(Error::Parse { .. })),
                 "{text}"
             );
         }
@@ -1200,7 +1200,7 @@ mod tests {
         assert_eq!(minus, "-h,-k,h+k,-l".parse().unwrap());
         // An i of other letters is written out.
         let other: SymbolicIndices<3> = "h,h,-2h,l".parse().unwrap();
-        assert_eq!(other.i_form().map(ToString::to_string), Some("-2h".into()));
+        assert_eq!(other.i().map(ToString::to_string), Some("-2h".into()));
         assert!(matches!(
             "h,0,l"
                 .parse::<SymbolicIndices<3>>()
@@ -1219,25 +1219,25 @@ mod tests {
     }
 
     #[test]
-    fn index_forms_have_the_letters_of_their_dimension() {
-        let space: IndexForm<3> = "2k-h+l-1".parse().unwrap();
+    fn symbolic_indices_have_the_letters_of_their_dimension() {
+        let space: SymbolicIndex<3> = "2k-h+l-1".parse().unwrap();
         assert_eq!(space.coefficients(), [-1, 2, 1]);
         assert_eq!(space.constant(), -1);
         assert_eq!(space.to_string(), "2k+l-h-1");
         assert_eq!(space.value(Hkl([1, 2, 3])), Ok(5));
-        let edge: IndexForm<2> = "i".parse().unwrap();
-        assert_eq!(edge, IndexForm::new([-1, -1], 0).unwrap());
+        let edge: SymbolicIndex<2> = "i".parse().unwrap();
+        assert_eq!(edge, SymbolicIndex::new([-1, -1], 0).unwrap());
         assert_eq!(edge.to_string(), "-h-k");
         assert_eq!(edge.value(Hkl([5, 2])), Ok(-7));
-        let line: IndexForm<1> = "-2h+1".parse().unwrap();
+        let line: SymbolicIndex<1> = "-2h+1".parse().unwrap();
         assert_eq!((line.coefficients(), line.constant()), ([-2], 1));
         assert_eq!(line.to_string(), "1-2h");
         assert_eq!(line.to_string().parse(), Ok(line));
         assert_eq!(line.value(Hkl([3])), Ok(-5));
-        assert_eq!(IndexForm::<1>::default().to_string(), "0");
-        assert_eq!(IndexForm::<2>::default(), "h-h".parse().unwrap());
+        assert_eq!(SymbolicIndex::<1>::default().to_string(), "0");
+        assert_eq!(SymbolicIndex::<2>::default(), "h-h".parse().unwrap());
         assert!(matches!(
-            IndexForm::new([0], i64::MIN),
+            SymbolicIndex::new([0], i64::MIN),
             Err(Error::Overflow { .. })
         ));
         // What the error expects is what the dimension reads: i only where there are h and k.
@@ -1245,35 +1245,35 @@ mod tests {
             Error::Parse { expected, .. } => expected.to_string(),
             other => panic!("{other}"),
         };
-        let on_line = expected("k".parse::<IndexForm<1>>().unwrap_err());
+        let on_line = expected("k".parse::<SymbolicIndex<1>>().unwrap_err());
         assert!(
             on_line.contains("letter h,") && !on_line.contains("i = "),
             "{on_line}"
         );
-        let in_plane = expected("l".parse::<IndexForm<2>>().unwrap_err());
+        let in_plane = expected("l".parse::<SymbolicIndex<2>>().unwrap_err());
         assert!(in_plane.contains("letters hk and i"), "{in_plane}");
     }
 
     #[test]
-    fn indices_built_from_forms_have_the_i_of_their_first_two() {
-        fn form<const N: usize>(text: &str) -> IndexForm<N> {
+    fn indices_built_from_indices_have_the_i_of_their_first_two() {
+        fn form<const N: usize>(text: &str) -> SymbolicIndex<N> {
             text.parse().unwrap()
         }
-        let built = SymbolicIndices::from_forms([form("h"), form("k"), form("l")], true).unwrap();
+        let built = SymbolicIndices::from_indices([form("h"), form("k"), form("l")], true).unwrap();
         assert_eq!(built.to_string(), "h,k,i,l");
-        let plain = SymbolicIndices::from_forms([form("h"), form("k")], false).unwrap();
+        let plain = SymbolicIndices::from_indices([form("h"), form("k")], false).unwrap();
         assert_eq!(plain.to_string(), "h,k");
-        let edge = SymbolicIndices::from_forms([form("h"), form("k")], true).unwrap();
+        let edge = SymbolicIndices::from_indices([form("h"), form("k")], true).unwrap();
         assert_eq!(edge.to_string(), "h,k,i");
-        let numbers = SymbolicIndices::from_forms([form("1"), form("1")], true).unwrap();
+        let numbers = SymbolicIndices::from_indices([form("1"), form("1")], true).unwrap();
         assert_eq!(numbers.to_string(), "1,1,-2");
         // A line has no i, which needs h and k.
-        let line = SymbolicIndices::from_forms([form("-2h")], true).unwrap();
+        let line = SymbolicIndices::from_indices([form("-2h")], true).unwrap();
         assert!(!line.has_i());
         assert_eq!(line.to_string(), "-2h");
-        let max = IndexForm::new([i64::MAX, 0], 0).unwrap();
+        let max = SymbolicIndex::new([i64::MAX, 0], 0).unwrap();
         assert!(matches!(
-            SymbolicIndices::from_forms([max, max], true),
+            SymbolicIndices::from_indices([max, max], true),
             Err(Error::Overflow { .. })
         ));
     }
@@ -1282,25 +1282,25 @@ mod tests {
     fn symbolic_indices_are_exact_at_the_ends_of_the_range() {
         // The order of the terms does not matter, even at the ends of the range.
         let n = i64::MAX;
-        let a: IndexForm<3> = format!("{n}h+h-h").parse().unwrap();
-        let b: IndexForm<3> = format!("{n}h-h+h").parse().unwrap();
+        let a: SymbolicIndex<3> = format!("{n}h+h-h").parse().unwrap();
+        let b: SymbolicIndex<3> = format!("{n}h-h+h").parse().unwrap();
         assert_eq!(a, b);
         // Three terms near 2¹²⁶ overflow i128 and are refused, never wrapped.
-        let big: IndexForm<3> = format!("{n}h+{n}k+{n}l").parse().unwrap();
+        let big: SymbolicIndex<3> = format!("{n}h+{n}k+{n}l").parse().unwrap();
         let m = i64::MIN + 1;
         assert!(matches!(
             big.value(Hkl([m, m, m])),
             Err(Error::Overflow { .. })
         ));
         assert!(matches!(
-            IndexForm::new([i64::MIN, 0, 0], 0),
+            SymbolicIndex::new([i64::MIN, 0, 0], 0),
             Err(Error::Overflow { .. })
         ));
         // i is compared exactly: h = k = 2⁶² give a face that fits.
         let four: SymbolicIndices<3> = "h,k,i,l".parse().unwrap();
         let large = Hkl([1 << 62, 1 << 62, 1]);
         assert_eq!(four.substitute(large), Ok(large));
-        assert!(four.has_i() && four.i_form().is_some());
+        assert!(four.has_i() && four.i().is_some());
         // Two indices near 2¹²⁶ are refused as out of range before i is compared with their sum.
         let near: SymbolicIndices<3> = format!("-{n}h,-{n}h-4l-2,i,0").parse().unwrap();
         assert!(matches!(

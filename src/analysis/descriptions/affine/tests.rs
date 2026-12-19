@@ -122,7 +122,7 @@ fn meets_zero<const N: usize>(location: &Coordinates<N>, zero: &[usize]) -> bool
             .map(|&k| {
                 let mut row: Vec<Rational> = rows[k]
                     .iter()
-                    .map(|&x| Rational::integer(x).unwrap())
+                    .map(|&x| Rational::try_from(x).unwrap())
                     .collect();
                 if with_constant {
                     row.push(-c[k]);
@@ -399,7 +399,7 @@ fn a_location_that_does_not_fit_is_an_overflow() {
 fn a_glide_and_a_location_that_fit_are_given_where_a_sum_on_the_way_does_not() {
     // y + 2⁶², x + 2⁶²: t + W·t = (2⁶³, 2⁶³) does not fit, the glide (2⁶², 2⁶²) and the line
     // x,x do.
-    let big = Rational::integer(1 << 62).unwrap();
+    let big = Rational::try_from(1_i64 << 62).unwrap();
     let d = describe_affine(&op([[0, 1], [1, 0]], [big, big])).unwrap();
     assert_eq!(d.kind, AffineOperationKind::GlideReflection);
     assert_eq!(d.intrinsic_translation, Some(Vector::new([big, big])));
@@ -408,7 +408,7 @@ fn a_glide_and_a_location_that_fit_are_given_where_a_sum_on_the_way_does_not() {
 
 #[test]
 fn the_point_of_a_line_is_given_where_a_value_on_the_way_to_it_does_not_fit() {
-    let big = Rational::integer(1 << 62).unwrap();
+    let big = Rational::try_from(1_i64 << 62).unwrap();
     // x + 2⁶², −y + 1/2: (I + W)·t = (2⁶³, 0) does not fit; the glide (2⁶², 0) and the line
     // x,1/4 along a, whose point is (I − W)·t = (0, 1) over the coefficient 2 of y, do.
     let d = describe_affine(&op([[1, 0], [0, -1]], [big, r(1, 2)])).unwrap();
@@ -446,7 +446,7 @@ fn a_location_of_space_that_does_not_fit_is_an_overflow_and_one_that_fits_is_giv
     ));
     // z + 2⁶², x + 2⁶², y + 2⁶²: the threefold screw along [111] whose screw part (2⁶², 2⁶², 2⁶²)
     // fits although the sum t + Wt + W²t on the way does not.
-    let half = Rational::integer(1 << 62).unwrap();
+    let half = Rational::try_from(1_i64 << 62).unwrap();
     let d = describe_affine(&space([[0, 0, 1], [1, 0, 0], [0, 1, 0]], [half; 3])).unwrap();
     assert_eq!(d.kind, AffineOperationKind::ScrewRotation);
     assert_eq!(d.intrinsic_translation, Some(Vector::new([half; 3])));

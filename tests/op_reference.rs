@@ -11,7 +11,7 @@ use symcrys::{AffineOp, CoordinateChange, Matrix, NonMagnetic, Rational, Vector}
 fn number(s: &str) -> Rational {
     match s.split_once('/') {
         Some((n, d)) => Rational::new(n.parse().unwrap(), d.parse().unwrap()).unwrap(),
-        None => Rational::integer(s.parse().unwrap()).unwrap(),
+        None => Rational::try_from(s.parse::<i64>().unwrap()).unwrap(),
     }
 }
 

@@ -41,7 +41,7 @@ fn kept(system: PlaneLatticeSystem, cell: &PlaneCellParameters) -> bool {
 /// The cell with the free values a, b, γ where the restrictions leave them free.
 fn cell(r: &CellRestrictions, a: f64, b: f64, gamma: f64) -> PlaneCellParameters {
     let equal_ab = r
-        .equal
+        .equal_parameters
         .iter()
         .any(|s| s == &[CellParameter::A, CellParameter::B]);
     let fixed = r
@@ -61,15 +61,18 @@ fn the_parameters_to_be_determined_are_those_no_restriction_gives() {
     use CellParameter::{A, B, Gamma};
     for s in SYSTEMS {
         let r = s.holohedry().default_setting().cell_restrictions();
-        let mut given: Vec<CellParameter> =
-            r.equal.iter().flat_map(|set| set[1..].to_vec()).collect();
+        let mut given: Vec<CellParameter> = r
+            .equal_parameters
+            .iter()
+            .flat_map(|set| set[1..].to_vec())
+            .collect();
         given.extend(r.fixed_angles.iter().map(|&(p, _)| CellParameter::from(p)));
         let mut all = r.parameters.clone();
         all.extend(&given);
         all.sort();
         assert_eq!(all, [A, B, Gamma], "{s:?}");
         assert!(
-            r.non_acute
+            r.non_acute_angles
                 .iter()
                 .all(|&p| r.parameters.contains(&p.into())),
             "{s:?}"
@@ -99,7 +102,7 @@ proptest! {
         for s in SYSTEMS {
             let r = s.holohedry().default_setting().cell_restrictions();
             let base = cell(&r, a, a * ratio, 100.0);
-            if !r.equal.is_empty() {
+            if !r.equal_parameters.is_empty() {
                 let broken = PlaneCellParameters { b: a * ratio, ..base };
                 prop_assert!(!kept(s, &broken), "{s:?}: a ≠ b");
             }

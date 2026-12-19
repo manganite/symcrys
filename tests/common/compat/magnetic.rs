@@ -7,7 +7,7 @@ use symcrys::crystal_classes::{CrystalClass, CrystalSystem};
 use symcrys::lattices::LatticeBasis;
 use symcrys::magnetic_point_groups::{BlackWhitePointGroup, MagneticPointGroup};
 use symcrys::{
-    CartesianGroup, CartesianOp, CatalogueKey, IntrinsicSymmetry, Magnetic, MagneticTensorProperty,
+    CartesianGroup, CartesianOp, CatalogueKey, Magnetic, MagneticTensorProperty,
     MagneticTensorSpec, Matrix, PointOp, Setting, Tensor, TensorKind, TensorRank, TensorSpec,
     Tolerance, Vector, VoigtFactor,
 };
@@ -17,8 +17,9 @@ use super::root::{
     orbit_entries, rotation, site, symmetry_position, tensor, voigt, voigt_value,
 };
 use super::{
-    Answer, Reply, arg, axes_name, count, crystal_system_name, field, key, lattice_system_name,
-    list, matrix, not_compared, numbers, rows, setting, text, tolerance, unique_axis_name,
+    Answer, Reply, arg, axes_name, count, crystal_system_name, field, intrinsic_symmetry,
+    intrinsic_symmetry_name, key, lattice_system_name, list, matrix, not_compared, numbers, rows,
+    setting, text, tolerance, unique_axis_name,
 };
 
 /// The answer of the crate to a call of an export of `symcrys/magnetic`; `None` for an export
@@ -144,7 +145,7 @@ fn find_point_group(symbol: &Value, options: &Value) -> Reply {
         },
         Err(e) => return Err(e.into()),
     };
-    Ok(json!({ "key": found.key().to_string(), "setting": found.index() }))
+    Ok(json!({ "key": found.key().to_string(), "setting": found.number() }))
 }
 
 fn point_group(g: MagneticPointGroup) -> Value {
@@ -170,7 +171,7 @@ fn settings(g: MagneticPointGroup) -> Value {
         .iter()
         .map(|s| {
             let mut v = json!({
-                "index": s.index(),
+                "index": s.number(),
                 "symbol": s.symbol(),
                 "fullSymbol": s.full_symbol(),
                 "isDefault": s.is_default(),
@@ -220,8 +221,8 @@ fn symbol(k: &Value, options: &Value) -> Reply {
         form => match text(form)? {
             "short" => s.symbol(),
             "full" => s.full_symbol(),
-            "schoenflies" => g.schoenflies(),
-            "shubnikov" => g.shubnikov(),
+            "schoenflies" => g.schoenflies_symbol(),
+            "shubnikov" => g.shubnikov_symbol(),
             _ => return Err(not_compared()),
         },
     }))
@@ -328,7 +329,7 @@ fn point_group_of(ops: &Value, options: &Value) -> Reply {
         Some(p) => {
             let mut v = json!({ "key": p.key().to_string() });
             if let Some(s) = p.setting() {
-                v["setting"] = json!(s.index());
+                v["setting"] = json!(s.number());
             }
             v
         }
@@ -400,13 +401,13 @@ fn spec(v: &Value) -> Result<MagneticTensorSpec, Answer> {
     if !v.is_object() {
         return Err(not_compared());
     }
-    let rank = TensorRank::new(count(field(v, "rank"))?)?;
+    let rank = TensorRank::try_from(count(field(v, "rank"))?)?;
     let kind = text(field(v, "kind"))?.parse::<TensorKind>()?;
     let parity = match v.get("timeParity") {
         Some(Value::String(p)) if p == "even" || p == "odd" => p.parse()?,
         _ => return Err(not_compared()),
     };
-    let intrinsic = text(field(v, "intrinsic"))?.parse::<IntrinsicSymmetry>()?;
+    let intrinsic = intrinsic_symmetry(field(v, "intrinsic"))?;
     Ok(MagneticTensorSpec::new(
         TensorSpec::new(rank, kind, intrinsic)?,
         parity,
@@ -435,7 +436,7 @@ pub fn tensor_properties() -> Value {
                 "rank": s.spec().rank().number(),
                 "kind": s.spec().kind().to_string(),
                 "timeParity": s.time_parity().to_string(),
-                "intrinsic": s.spec().intrinsic().to_string(),
+                "intrinsic": intrinsic_symmetry_name(s.spec().intrinsic_symmetry()),
             });
             (p.to_string(), json!({ "spec": spec }))
         })

@@ -1,6 +1,6 @@
-//! The kind of a crystal form from its faces: their number and their eigensymmetry, the
+//! The type of a crystal form from its faces: their number and their eigensymmetry, the
 //! orthogonal maps that permute them, found exactly in a metric of the crystal family without
-//! special lengths or angles (ITA 2016 § 3.2.1.2.4, p. 723); where those leave two kinds, the
+//! special lengths or angles (ITA 2016 § 3.2.1.2.4, p. 723); where those leave two types, the
 //! geometry their names state ([`Kind`]).
 
 use std::convert::Infallible;
@@ -232,7 +232,7 @@ fn extend<const N: usize>(
 /// the face `f`; 0 where no mirror does.
 fn mirror_axis<const N: usize>(group: &ScaledEigensymmetry<N>, f: [i64; N]) -> u8 {
     let reflection =
-        Rational::integer(i64::try_from(N).expect("a small dimension") - 2).expect(SMALL);
+        Rational::try_from(i64::try_from(N).expect("a small dimension") - 2).expect(SMALL);
     let l = group.denominator;
     let mut axis = 0;
     for m in &group.elements {
@@ -259,13 +259,13 @@ fn mirror_axis<const N: usize>(group: &ScaledEigensymmetry<N>, f: [i64; N]) -> u
     axis
 }
 
-/// The kind of the form with these faces: of the kinds of the family with their number and
+/// The type of the form with these faces: of the types of the family with their number and
 /// eigensymmetry, the one whose geometry they have. The faces are the orbit of the first under
 /// the `operations`, which keep the metric ([`eigensymmetry`]).
 ///
 /// # Panics
 ///
-/// Where faces, eigensymmetry and geometry leave no kind or more than one, a fault of the crate's
+/// Where faces, eigensymmetry and geometry leave no type or more than one, a fault of the crate's
 /// data.
 pub(super) fn form_type<K: FormFamily<N>, const N: usize>(
     faces: &[[i64; N]],

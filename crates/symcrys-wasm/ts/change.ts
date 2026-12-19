@@ -139,7 +139,7 @@ export class CoordinateChange {
 
   /**
    * The change (P, p) read from floating point: an entry of P is the fraction it is written to
-   * rounding (within `tolerances.EXACT_FRACTION_EPSILON`, 2/3 as 0.6666666667), else the simplest
+   * rounding (within `tolerances.WRITTEN_FRACTION_EPSILON`, 2/3 as 0.6666666667), else the simplest
    * fraction within the tolerance, of a denominator of at most tolerance^(−1/3); each component
    * of p is the fraction it is written to rounding. The tolerance is that of operations, by
    * default {@link EPSILON}.
@@ -229,7 +229,7 @@ export class CoordinateChange {
    * ```ts
    * import { CoordinateChange, Rational } from 'symcrys';
    *
-   * const change = CoordinateChange.fromLinear([[Rational.integer(2)]]);
+   * const change = CoordinateChange.fromLinear([[Rational.from(2)]]);
    * change.inverseLinearPart().map((row) => row.map(String)); // => [['1/2']]
    * ```
    */
@@ -285,7 +285,7 @@ export class CoordinateChange {
    * import { CoordinateChange, Rational } from 'symcrys';
    *
    * // P = P₁P₂, ITA 2016 § 1.5.3.2.1 (B), p. 90.
-   * const r = (n: number) => Rational.integer(n);
+   * const r = (n: number) => Rational.from(n);
    * const p1 = CoordinateChange.fromLinear([[r(0), r(-1), r(0)], [r(1), r(-1), r(0)], [r(0), r(0), r(1)]]);
    * const p2 = CoordinateChange.fromLinear([[r(0), r(0), r(1)], [r(1), r(0), r(0)], [r(0), r(1), r(0)]]);
    * p1.then(p2).linearPart().map((row) => row.map(String)); // => [['-1', '0', '0'], ['-1', '0', '1'], ['0', '1', '0']]

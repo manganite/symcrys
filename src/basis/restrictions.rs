@@ -59,13 +59,13 @@ pub struct CellRestrictions {
     /// the square system, where b = a and γ = 90°).
     pub parameters: Vec<CellParameter>,
     /// The sets of parameters that are equal (`[[A, B]]` for the square system).
-    pub equal: Vec<Vec<CellParameter>>,
+    pub equal_parameters: Vec<Vec<CellParameter>>,
     /// The angles the group fixes, with their values in degrees (`[(Gamma, 120.0)]` for the
     /// hexagonal system of the plane).
     pub fixed_angles: Vec<(CellAngle, f64)>,
     /// The angles to be determined that are conventionally taken non-acute, at least 90° (`γ` of
     /// the oblique system of the plane).
-    pub non_acute: Vec<CellAngle>,
+    pub non_acute_angles: Vec<CellAngle>,
 }
 
 impl CellParameter {
@@ -315,15 +315,15 @@ pub(crate) fn restrictions_of<'a, const N: usize>(
             .collect()
     }));
     equal.retain(|set: &Vec<CellParameter>| set.len() > 1);
-    let non_acute = match free[..] {
+    let non_acute_angles = match free[..] {
         [(angle, ..)] => vec![angle],
         _ => Vec::new(),
     };
     CellRestrictions {
         parameters,
-        equal,
+        equal_parameters: equal,
         fixed_angles,
-        non_acute,
+        non_acute_angles,
     }
 }
 
@@ -367,7 +367,11 @@ mod tests {
         for w in [1, -1] {
             let r = super::restrictions_of([&crate::math::Matrix::new([[w]])]);
             assert_eq!(r.parameters, [CellParameter::A]);
-            assert!(r.equal.is_empty() && r.fixed_angles.is_empty() && r.non_acute.is_empty());
+            assert!(
+                r.equal_parameters.is_empty()
+                    && r.fixed_angles.is_empty()
+                    && r.non_acute_angles.is_empty()
+            );
         }
     }
 

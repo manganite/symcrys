@@ -160,7 +160,7 @@ impl<const N: usize> Direction<N> for Hkl<N> {}
 /// Time reversal moves neither a direction nor a point, so in a magnetic group an operation fixes
 /// one with or without it: the site symmetry of a point under a magnetic group holds its own
 /// operations that fix the point, primed or not, decided on them with the symmetry elements of its
-/// family group F ([`Setting::family_group`]), which time reversal does not change.
+/// family group F ([`Setting::family_group_map`]), which time reversal does not change.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
@@ -329,7 +329,7 @@ where
     /// [`Error::Overflow`] where an entry of the change or of its inverse does not fit, which only
     /// the matrices of a caller's group can reach. A site symmetry the crate made always has a
     /// group; one made otherwise (its fields are public) is refused where its linear parts are no
-    /// group: [`Error::NotAGroup`] with the first defect (the identity missing, an operation
+    /// group: [`Error::NotGroup`] with the first defect (the identity missing, an operation
     /// twice, a product missing), and [`Error::OrderExceeded`] beyond the largest order of a
     /// group of the family of its point group:
     /// [`CRYSTAL_CLASS_ORDER`](crate::tolerances::CRYSTAL_CLASS_ORDER),
@@ -653,8 +653,8 @@ impl<K: CatalogueKey + Operations> Setting<K> {
     /// - **A point:** its images W·x under a point group, W·x + w modulo the lattice under a group
     ///   with translations, under a magnetic point group by its operations with or without time
     ///   reversal; a point in floating point is set onto its Wyckoff position first (under a
-    ///   magnetic group one of its family group F, [`family_group`](Self::family_group)), as
-    ///   [`site_symmetry`](Self::site_symmetry) sets it, within the tolerance
+    ///   magnetic group one of its family group F, [`family_group_map`](Self::family_group_map)),
+    ///   as [`site_symmetry`](Self::site_symmetry) sets it, within the tolerance
     ///   [`EPSILON`](crate::EPSILON).
     ///
     /// # Errors

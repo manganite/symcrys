@@ -119,7 +119,7 @@ fn cases() -> Vec<Case> {
             label: "f64 unit vector",
             setup: || {
                 let v = Vector::new([1.0_f64, 1.0, 0.0]);
-                call(move || black_box(v).normalize().expect("unit"))
+                call(move || black_box(v).normalised().expect("unit"))
             },
         },
         Case {
@@ -264,8 +264,8 @@ fn cases() -> Vec<Case> {
                             let g = s.key();
                             s.symbol().len()
                                 + s.full_symbol().len()
-                                + g.schoenflies().len()
-                                + g.shubnikov().len()
+                                + g.schoenflies_symbol().len()
+                                + g.shubnikov_symbol().len()
                         })
                         .sum::<usize>()
                 })
@@ -729,7 +729,7 @@ fn run(case: &Case) {
 /// F centring, 192 operations.
 fn face_centred_cubic() -> AffineGroup<3> {
     let half = Rational::new(1, 2).expect("rational");
-    let zero = Rational::integer(0).expect("rational");
+    let zero = Rational::from(0);
     let centring = [
         [zero, zero, zero],
         [zero, half, half],

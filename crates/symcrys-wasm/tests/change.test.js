@@ -160,7 +160,7 @@ test('the changes are refused where they are none', () => {
   throwsKind(() => CoordinateChange.identity(1).point([1e308 * 10]), 'NotFinite');
   // An exact point whose image does not fit: Q(x − p) with x = 2⁵³ − 1 and Q = 4.
   const quarter = CoordinateChange.fromLinear([[new Rational(1, 4)]]);
-  throwsKind(() => quarter.point([Rational.integer(2 ** 53 - 1)]), 'Overflow', { operation: 'CoordinateChange.point' });
+  throwsKind(() => quarter.point([Rational.from(2 ** 53 - 1)]), 'Overflow', { operation: 'CoordinateChange.point' });
   assert.ok(!CoordinateChange.identity(2).equals(CoordinateChange.identity(3)));
 });
 
@@ -193,9 +193,9 @@ test('an integer of a result beyond ±(2⁵³ − 1) is refused as an overflow, 
   throwsKind(() => change.direction(new Uvw(0, 1)), 'Overflow', { operation: 'CoordinateChange.direction' });
   throwsKind(() => change.direction([Rational.ZERO, Rational.ONE]), 'Overflow', { operation: 'CoordinateChange.direction' });
   // hkl·P with P = [[2⁵²]]: (4)·P = 2⁵⁴.
-  const wide = CoordinateChange.fromLinear([[Rational.integer(2 ** 52)]]);
+  const wide = CoordinateChange.fromLinear([[Rational.from(2 ** 52)]]);
   throwsKind(() => wide.face(new Hkl(4)), 'Overflow', { operation: 'CoordinateChange.face' });
-  throwsKind(() => wide.then(CoordinateChange.fromLinear([[Rational.integer(4)]])), 'Overflow', {
+  throwsKind(() => wide.then(CoordinateChange.fromLinear([[Rational.from(4)]])), 'Overflow', {
     operation: 'CoordinateChange.then',
   });
   throwsKind(() => CoordinateChange.read([[2 ** 60]], [0]), 'Overflow', { operation: 'CoordinateChange.read' });

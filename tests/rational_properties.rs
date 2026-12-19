@@ -136,7 +136,7 @@ proptest! {
         prop_assert!(i128::from(x.floor()) * i128::from(x.denom()) <= i128::from(x.numer()));
         prop_assert!(i128::from(x.ceil()) * i128::from(x.denom()) >= i128::from(x.numer()));
         prop_assert_eq!(x.ceil() - x.floor(), i64::from(!x.is_integer()));
-        prop_assert_eq!(Rational::integer(x.floor()).unwrap().checked_add(f), Ok(x));
+        prop_assert_eq!(Rational::try_from(x.floor()).unwrap().checked_add(f), Ok(x));
     }
 
     #[test]

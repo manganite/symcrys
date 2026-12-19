@@ -90,7 +90,7 @@ where
         self.basic
     }
 
-    /// The kind of the form.
+    /// The type of the form.
     pub fn form_type(&self) -> <CrystalFormTypes<N> as FormTypes>::FormType {
         self.form_type
     }
@@ -104,7 +104,7 @@ where
     }
 }
 
-/// A kind of crystal form as the computation asks it: the vocabulary of a dimension, implemented
+/// A type of crystal form as the computation asks it: the vocabulary of a dimension, implemented
 /// by the kinds of each ([`FormTypes`]).
 pub(crate) trait Kind<const N: usize>: Copy + Eq + 'static {
     /// The point groups of the dimension, whose types the eigensymmetries are.
@@ -182,7 +182,7 @@ impl<const N: usize> BasisChange<N> {
             .expect(SMALL);
         let p = inverse.rows().map(|row| {
             row.map(|x| {
-                x.checked_mul(Rational::integer(m).expect(SMALL))
+                x.checked_mul(Rational::try_from(m).expect(SMALL))
                     .expect(SMALL)
                     .numer()
             })
@@ -450,7 +450,7 @@ pub(crate) mod family {
                     .map(|&s| forms(s, &conventions))
                     .collect()
             });
-            &all[setting.index() - 1]
+            &all[setting.number() - 1]
         }
     }
 }

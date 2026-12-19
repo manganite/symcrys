@@ -22,7 +22,7 @@ use crate::math::exact::{self, BigFraction};
 use crate::math::normal_form::nullspace;
 use crate::math::{Matrix, Rational, Vector};
 use crate::op::{AffineOp, NonMagnetic, PointOp};
-use crate::tolerances::{LARGEST_EXACT_COUNT, SYMMETRY_ELEMENTS};
+use crate::tolerances::{LARGEST_EXACT_COUNT, SYMMETRY_ELEMENT_COUNT};
 
 mod magnetic;
 
@@ -1119,12 +1119,12 @@ fn a_box_that_meets_more_elements_than_the_bound_is_refused_and_one_at_it_is_not
     let pm = PlaneGroup::Pm.default_setting();
     let lines = |x: Rational| pm.symmetry_elements_in(Vector::zero(), point(x, r(1, 1)));
     let at = lines(r(999_999, 2)).unwrap();
-    assert_eq!(at.len(), SYMMETRY_ELEMENTS);
+    assert_eq!(at.len(), SYMMETRY_ELEMENT_COUNT);
     assert_eq!(
         lines(r(500_000, 1)),
-        Err(Error::ElementsExceeded {
+        Err(Error::SymmetryElementsExceeded {
             count: 1_000_001,
-            bound: SYMMETRY_ELEMENTS
+            bound: SYMMETRY_ELEMENT_COUNT
         })
     );
     // p6mm in a box of 10¹⁸ cells: a count beyond u64, refused before anything is listed, the
@@ -1134,9 +1134,9 @@ fn a_box_that_meets_more_elements_than_the_bound_is_refused_and_one_at_it_is_not
         PlaneGroup::P6mm
             .default_setting()
             .symmetry_elements_in(point(-huge, -huge), point(huge, huge)),
-        Err(Error::ElementsExceeded {
+        Err(Error::SymmetryElementsExceeded {
             count: LARGEST_EXACT_COUNT,
-            bound: SYMMETRY_ELEMENTS
+            bound: SYMMETRY_ELEMENT_COUNT
         })
     );
     // The whole range of the integers: counted without an overflow on the way, in every
@@ -1153,7 +1153,7 @@ fn a_box_that_meets_more_elements_than_the_bound_is_refused_and_one_at_it_is_not
                 group
                     .default_setting()
                     .symmetry_elements_in(point(-max, -max), point(max, max)),
-                Err(Error::ElementsExceeded { .. })
+                Err(Error::SymmetryElementsExceeded { .. })
             ),
             "{group:?}"
         );
@@ -1162,7 +1162,7 @@ fn a_box_that_meets_more_elements_than_the_bound_is_refused_and_one_at_it_is_not
         LineGroup::Pm
             .default_setting()
             .symmetry_elements_in(Vector::new([-max]), Vector::new([max])),
-        Err(Error::ElementsExceeded { .. })
+        Err(Error::SymmetryElementsExceeded { .. })
     ));
     for (group, _) in space_groups_with_translations() {
         assert!(
@@ -1174,7 +1174,7 @@ fn a_box_that_meets_more_elements_than_the_bound_is_refused_and_one_at_it_is_not
                     Vector::new([-max; 3]),
                     Vector::new([max; 3])
                 ),
-                Err(Error::ElementsExceeded { .. })
+                Err(Error::SymmetryElementsExceeded { .. })
             ),
             "{}",
             group.name
@@ -1188,8 +1188,8 @@ fn the_count_of_a_refused_box_is_exact_up_to_2_pow_53_minus_1_and_saturates_beyo
     // of them.
     let pm = PlaneGroup::Pm.default_setting();
     let count = |x: Rational| match pm.symmetry_elements_in(Vector::zero(), point(x, r(1, 1))) {
-        Err(Error::ElementsExceeded { count, bound }) => {
-            assert_eq!(bound, SYMMETRY_ELEMENTS);
+        Err(Error::SymmetryElementsExceeded { count, bound }) => {
+            assert_eq!(bound, SYMMETRY_ELEMENT_COUNT);
             count
         }
         other => panic!("{other:?}"),
@@ -1205,9 +1205,9 @@ fn the_count_of_a_refused_box_is_exact_up_to_2_pow_53_minus_1_and_saturates_beyo
     assert_eq!(count(r(two_52, 1)), LARGEST_EXACT_COUNT);
     // The text says "at least" at the bound and beyond, not below.
     let text = |count| {
-        Error::ElementsExceeded {
+        Error::SymmetryElementsExceeded {
             count,
-            bound: SYMMETRY_ELEMENTS,
+            bound: SYMMETRY_ELEMENT_COUNT,
         }
         .to_string()
     };
@@ -1231,9 +1231,9 @@ fn rotation_points_and_lines_are_counted_together_against_the_bound() {
         PlaneGroup::P6mm
             .default_setting()
             .symmetry_elements_in(Vector::zero(), point(r(83_331, 1), r(0, 1))),
-        Err(Error::ElementsExceeded {
+        Err(Error::SymmetryElementsExceeded {
             count: 1_166_641,
-            bound: SYMMETRY_ELEMENTS
+            bound: SYMMETRY_ELEMENT_COUNT
         })
     );
 }

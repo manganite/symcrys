@@ -21,10 +21,10 @@ use symcrys::magnetic_point_groups::{BlackWhitePointGroup, MagneticPointGroup};
 use symcrys::plane_groups::PlaneGroup;
 use symcrys::plane_point_groups::{PlaneCrystalFormType, PlanePointGroup};
 use symcrys::{
-    AffineOp, CoordinateChange, Coordinates, Hkil, Hkl, IndexForm, IntrinsicSymmetry, Magnetic,
+    AffineOp, CoordinateChange, Coordinates, Hkil, Hkl, IntrinsicSymmetry, Magnetic,
     MagneticTensorProperty, Matrix, NonMagnetic, OperationDescription, PointOp, Rational, Setting,
-    SettingQuery, SymbolicIndices, Tensor, TensorKind, TensorProperty, TensorRank, TensorSpec,
-    TimeParity, Uvtw, Uvw, Vector, Voigt, VoigtFactor,
+    SettingQuery, SymbolicIndex, SymbolicIndices, Tensor, TensorKind, TensorProperty, TensorRank,
+    TensorSpec, TimeParity, Uvtw, Uvw, Vector, Voigt, VoigtFactor,
 };
 
 /// The text of the error of `result`.
@@ -79,7 +79,7 @@ fn check(cases: &[(String, &str)]) {
 }
 
 fn r(n: i64) -> Rational {
-    Rational::integer(n).expect("a small integer")
+    Rational::try_from(n).expect("a small integer")
 }
 
 #[test]
@@ -275,12 +275,12 @@ fn the_texts_of_indices_say_what_is_wrong_and_how_to_pass_it() {
              or [20,-10,-10,0]",
         ),
         (
-            read::<IndexForm<3>>("x"),
+            read::<SymbolicIndex<3>>("x"),
             "\"x\" is not a Miller index in the letters hkl and i = −(h + k), such as h, -2h, 0 \
              or 2k-h",
         ),
         (
-            read::<IndexForm<1>>("k"),
+            read::<SymbolicIndex<1>>("k"),
             "\"k\" is not a Miller index in the letter h, such as h, -2h or 0",
         ),
         (
@@ -556,8 +556,8 @@ fn the_texts_of_tensors_say_what_is_wrong_and_how_to_pass_it() {
              pairs or totally; pass such a specification",
         ),
         (
-            text(TensorRank::new(5)),
-            "TensorRank::new: a tensor of the crate has 0 to 4 indices: pass a rank of 0 to 4",
+            text(TensorRank::try_from(5)),
+            "TensorRank::try_from: a tensor of the crate has 0 to 4 indices: pass a rank of 0 to 4",
         ),
         (
             text(TensorSpec::new(
@@ -621,7 +621,7 @@ fn the_texts_of_the_names_of_tensors_list_what_is_read() {
         ),
         (
             read::<IntrinsicSymmetry>("x"),
-            "\"x\" is not an intrinsic symmetry: none, symmetric-first-pair, symmetric-last-pair, \
+            "\"x\" is not an intrinsic symmetry: general, symmetric-first-pair, symmetric-last-pair, \
              totally-symmetric, antisymmetric, symmetric-pairs or symmetric-pairs-exchangeable",
         ),
         (
@@ -643,15 +643,15 @@ fn the_texts_of_crystal_forms_list_what_is_read() {
     let cases = [
         (
             read::<CrystalFormType>("prism"),
-            "\"prism\" is not the key of a kind of crystal form, such as tetragonal-prism",
+            "\"prism\" is not the key of a type of crystal form, such as tetragonal-prism",
         ),
         (
             read::<PlaneCrystalFormType>("prism"),
-            "\"prism\" is not the key of a kind of edge form, such as pair-of-parallel-edges",
+            "\"prism\" is not the key of a type of edge form, such as pair-of-parallel-edges",
         ),
         (
             read::<LineCrystalFormType>("prism"),
-            "\"prism\" is not the key of a kind of crystal form of the line: pedion or pinacoid",
+            "\"prism\" is not the key of a type of crystal form of the line: pedion or pinacoid",
         ),
         (
             read::<Eigensymmetry>("∞"),
@@ -772,7 +772,7 @@ fn an_error_names_the_method_the_caller_called_not_one_it_calls_inside() {
     );
     // The operation of the composed changes is the composition, whatever overflows inside.
     let big = CoordinateChange::from_linear(Matrix::new([
-        [Rational::integer(1 << 62).unwrap(), r(0)],
+        [Rational::try_from(1_i64 << 62).unwrap(), r(0)],
         [r(0), r(1)],
     ]))
     .unwrap();

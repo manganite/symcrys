@@ -293,7 +293,7 @@ fn descriptions<const N: usize>(
 ///
 /// # Errors
 ///
-/// The refusals of the boundary for the key and the index of an instance that is none.
+/// The refusals of the boundary for the key and the number of an instance that is none.
 #[wasm_bindgen]
 pub fn setting_describe_operations(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
@@ -397,7 +397,7 @@ where
 ///
 /// # Errors
 ///
-/// The refusals of the boundary for the key and the index of an instance that is none.
+/// The refusals of the boundary for the key and the number of an instance that is none.
 #[wasm_bindgen]
 pub fn setting_symbol_positions(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
@@ -461,7 +461,7 @@ pub(crate) fn is_face(kind: &JsValue, operation: &'static str) -> Result<bool, R
 ///
 /// # Errors
 ///
-/// The refusals of the boundary for the key, the index and the indices; a `RangeError` for a
+/// The refusals of the boundary for the key, the number and the indices; a `RangeError` for a
 /// site of another dimension; the crate's refusals.
 #[wasm_bindgen]
 pub fn setting_site_symmetry(
@@ -498,7 +498,7 @@ pub fn setting_site_symmetry(
 ///
 /// # Errors
 ///
-/// The refusals of the boundary for the key, the index and the indices; a `RangeError` for a
+/// The refusals of the boundary for the key, the number and the indices; a `RangeError` for a
 /// site of another dimension; the crate's refusals.
 #[wasm_bindgen]
 pub fn setting_orbit(
@@ -558,7 +558,7 @@ impl<const N: usize> IdentifiedParts<N> {
             key: crate::keys::key_result(identified.key(), operation)?,
             setting: identified
                 .setting()
-                .map(|s| count_result(s.index(), operation))
+                .map(|s| count_result(s.number(), operation))
                 .transpose()?,
             change: *identified.change(),
             correspondence: indices_result(identified.correspondence(), operation)?,
@@ -576,7 +576,7 @@ impl<const N: usize> IdentifiedParts<N> {
             key: crate::keys::key_result(identified.key(), operation)?,
             setting: identified
                 .setting()
-                .map(|s| count_result(s.index(), operation))
+                .map(|s| count_result(s.number(), operation))
                 .transpose()?,
             change: *identified.change(),
             correspondence: indices_result(identified.correspondence(), operation)?,
@@ -773,7 +773,7 @@ pub fn site_symmetry_point_group(
     Ok(parts)
 }
 
-/// The kinds of crystal form of the dimension `N`, by the names of their variants.
+/// The types of crystal form of the dimension `N`, by the names of their variants.
 trait FormTypeName {
     /// The name of the variant.
     fn type_name(self) -> &'static str;
@@ -785,12 +785,12 @@ impl<T: Named> FormTypeName for T {
     }
 }
 
-/// `CrystalForm.fromJSON(json)`: the kind of crystal form of the dimension of the form, read by
+/// `CrystalForm.fromJSON(json)`: the type of crystal form of the dimension of the form, read by
 /// its name as every member (`crate::names`): of space, of the plane or of the line.
 ///
 /// # Errors
 ///
-/// A `TypeError` for a value that is no string or names no kind of form of the dimension; a
+/// A `TypeError` for a value that is no string or names no type of form of the dimension; a
 /// `RangeError` for a dimension other than 1, 2 or 3, which no instance passes.
 #[wasm_bindgen]
 pub fn crystal_form_type_from_json(
@@ -857,7 +857,7 @@ where
 ///
 /// # Errors
 ///
-/// The refusals of the boundary for the key and the index of an instance that is none.
+/// The refusals of the boundary for the key and the number of an instance that is none.
 #[wasm_bindgen]
 pub fn setting_crystal_forms(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,

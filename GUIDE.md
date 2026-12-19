@@ -51,9 +51,10 @@ bypassed. How work in this repository is done is in [`CLAUDE.md`](CLAUDE.md).
 - **No special solutions for applications.** An application's choice is no reason for behaviour of
   the API; an application whose frame, setting or symbol differs from ITC converts in the
   application.
-- **Settings are those ITC prints.** A setting is selected by its ITC symbol, with its index as a
-  second handle. A setting of a point group whose operations ITC prints as the linear parts of a
-  group of another family counts as printed (the reflection x,ȳ of `p11m`, ITC Vol. E p. 35).
+- **Settings are those ITC prints.** A setting is selected by its ITC symbol, with its number as a
+  second handle; the settings of a group are numbered from 1. A setting of a point group whose
+  operations ITC prints as the linear parts of a group of another family counts as printed (the
+  reflection x,ȳ of `p11m`, ITC Vol. E p. 35).
 - **Signs of axes:** the axis of an operation (for a reflection, its normal) carries the sign of
   its Seitz symbol (ITA 2016 § 1.4.2), in every entry point.
 - **Birss is a second print check**, not a source: Birss's tables are carried into the ITC frame
@@ -272,7 +273,7 @@ bug, which an issue or the epic of a plan lists.
   dimension: what describes a basis, a cell or a lattice (the basis of a lattice, the parameters of
   a cell and their restrictions, the Bravais lattices and their cells, the lattice systems with
   their holohedries, the axial systems). Each family has a module with its key type, its data and
-  what classifies its groups (crystal systems and crystal families, the kinds of forms): the point
+  what classifies its groups (crystal systems and crystal families, the types of forms): the point
   groups of each dimension, the frieze and plane groups, and every family added, the magnetic
   families beside them. The layers are private modules, so that every public item has exactly one
   public path.
@@ -288,7 +289,7 @@ bug, which an issue or the epic of a plan lists.
   is `Over`, a prime `'` is `P`, a name that would begin with a digit begins with `_`, and a letter
   is upper case where it is the first letter of the symbol or the first letter after `Bar`, `Over`
   or `P` (`MBar3M`, `_4Mm`, `_4POverMmmP`).
-- **The vocabulary of a family and of the lattices** (systems, lattices, cells, kinds of forms) is
+- **The vocabulary of a family and of the lattices** (systems, lattices, cells, types of forms) is
   named as ITC names it. A type of the line or of the plane whose name ITC gives for space carries
   `Line` or `Plane` before it (`PlaneCrystalSystem`, `LineCrystalFormType`); the vocabulary of space
   carries none. The families of one dimension are those that ITA 2016 § 2.1.3.16 (p. 172) names, the
@@ -296,6 +297,10 @@ bug, which an issue or the epic of a plan lists.
   and `LineGroup`, the groups of Litvin, _Magnetic Space Groups_ (2007), Table 3-1D. A type generic
   in the dimension keeps its name in every dimension (`CrystalForm<N>`, the edge forms of the plane
   and the forms of the line included).
+- **`…Type` and `…Kind`.** A class of objects that ITC names (the types of crystal forms, group
+  types, Bravais types) is a `…Type` (`CrystalFormType`), and its documentation says "type"; the
+  tag that tells apart the variants of a structured description is a `…Kind` (`OperationKind`,
+  `SymmetryElementKind`).
 
 ### Shape of calls and results
 
@@ -325,7 +330,7 @@ bug, which an issue or the epic of a plan lists.
   `CartesianGroup`). A relation to an argument is named by its verb (`allows_property`,
   `approx_eq`, `applies_at`).
 - **Settings** of every family are listed by `settings()` and selected by `default_setting()`,
-  `setting(index)` and `setting_with(query)`, and by no other function: the query is the options of
+  `setting(number)` and `setting_with(query)`, and by no other function: the query is the options of
   the selection (a symbol, the axes, the unique axis, each optional), and `default_setting()` its
   form without them. The query is one type generic over the family, `SettingQuery<'a, K>`, with the
   criteria of the family only, so that a criterion the family does not know cannot be written; one
@@ -365,15 +370,16 @@ bug, which an issue or the epic of a plan lists.
   tolerance that cannot hold: each is refused with a message that says what is wrong and how to pass
   it.
 - **Tolerances are typed by their kind**: `Tolerance<Operations>`, `Tolerance<Directions>`,
-  `Tolerance<Points>`, `Tolerance<Metric>`, `Tolerance<Components>`, with the metrics and bounds of
-  `docs/conventions.md`, validated once at construction (`Error::InvalidTolerance`), default
-  `EPSILON`, all in the module `tolerances` of the crate. A tolerance of one kind cannot be passed
-  where another is compared. A caller's tolerance is used as given, never raised: a number of a
-  caller is compared only within it (`docs/conventions.md`, "Tolerances"). A fixed threshold applies
-  only to numbers the crate made exact (the group made exact of a caller's Cartesian operations): a
-  constant bound on the residual of that construction, derived a priori ("Bounds", §4). Reading a
-  fraction written to rounding and refusing degenerate input are no comparisons; their fixed bounds
-  are conventions (`docs/conventions.md`, "Fractions written to rounding", "Tolerances").
+  `Tolerance<Points>`, `Tolerance<MetricTensors>`, `Tolerance<Components>`, with the metrics and
+  bounds of `docs/conventions.md`, validated once at construction (`Error::InvalidTolerance`),
+  default `EPSILON`, all in the module `tolerances` of the crate. A tolerance of one kind cannot be
+  passed where another is compared. A caller's tolerance is used as given, never raised: a number of
+  a caller is compared only within it (`docs/conventions.md`, "Tolerances"). A fixed threshold
+  applies only to numbers the crate made exact (the group made exact of a caller's Cartesian
+  operations): a constant bound on the residual of that construction, derived a priori ("Bounds",
+  §4). Reading a fraction written to rounding and refusing degenerate input are no comparisons;
+  their fixed bounds are conventions (`docs/conventions.md`, "Fractions written to rounding",
+  "Tolerances").
 - **Changes of coordinates are exact.** A change (P, p) is a pair of rationals; read from floating
   point, every entry of P is a fraction (written to rounding, or the simplest within the tolerance),
   every component of p a fraction written to rounding (`docs/conventions.md`), and any other number
@@ -403,7 +409,7 @@ bug, which an issue or the epic of a plan lists.
   of result are rounded instead: a component of a unit vector, which is below 1 and becomes zero
   below the subnormal range; a coordinate of a point in floating point set onto a symmetry element
   (a site, a nearest point), which becomes zero below the subnormal range; and a measure compared
-  with a tolerance (a deviation, an orthogonality defect), which becomes zero below the subnormal
+  with a tolerance (a deviation, an orthogonality deviation), which becomes zero below the subnormal
   range and infinite above `f64::MAX`. Whether a matrix is conditioned well enough for its purpose
   is judged where that purpose is known, not by the inverse.
 - **Angles are `f64` in degrees** at the API: cell parameters and the results of angles between
@@ -422,7 +428,7 @@ say how the API is carried over.
 
 - **Compute nothing.** Every result is computed by the crate. A function of a binding converts its
   input, checks what the conversion needs (a type, a shape, a range), calls the crate for what it is
-  asked and for what it needs to reach it (the setting of a key and an index), and converts the
+  asked and for what it needs to reach it (the setting of a key and a number), and converts the
   result; it does not sort, filter, combine or cache results, takes its defaults from the crate, and
   writes no text but the crate's (`Display`), a listing of fields (`repr`), the texts of its own
   refusals at the boundary (a type, a shape, a dimension, a range) and, after a message of the
@@ -468,7 +474,7 @@ say how the API is carried over.
   and a union of readonly objects told apart by `kind` in TypeScript. The members, the symbols and
   the unions of symbols of the keys and enumerations in a binding are generated from the crate by
   a script, and a test holds them equal to the crate.
-- **Settings** are listed and selected by `settings()`, `default_setting()`, `setting(index)` and
+- **Settings** are listed and selected by `settings()`, `default_setting()`, `setting(number)` and
   `setting_with(…)`, as in the crate; the criteria of the query are the keyword arguments or the
   options object of `setting_with`. `Setting` has the text form of the crate, read by the
   constructor or `parse` and written by `str()` or `toString()`, and the two round-trip.

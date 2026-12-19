@@ -63,13 +63,13 @@ fn evaluate(text: &str, values: &[Rational; 3]) -> Rational {
                 'i' => -values[0].checked_add(values[1]).unwrap(),
                 other => panic!("no parameter {other}: {text}"),
             };
-            v.checked_mul(Rational::integer(coefficient).unwrap())
+            v.checked_mul(Rational::try_from(coefficient).unwrap())
                 .unwrap()
         } else {
             let (n, d) = body.split_once('/').unwrap_or((body, "1"));
             r(n.parse().unwrap(), d.parse().unwrap())
         };
-        sum.checked_add(value.checked_mul(Rational::integer(sign).unwrap()).unwrap())
+        sum.checked_add(value.checked_mul(Rational::from(sign)).unwrap())
             .unwrap()
     })
 }
@@ -83,7 +83,7 @@ fn point<const N: usize>(text: &str, values: &[Rational; 3]) -> Vector<Rational,
 /// Printed integer coordinates or indices at the integer values; four Bravais–Miller indices
 /// (hkil) read as (hkl), the third checked to be −(h + k).
 fn integers<const N: usize>(text: &str) -> [i64; N] {
-    let values = VALUES.map(|v| Rational::integer(v).unwrap());
+    let values = VALUES.map(|v| Rational::try_from(v).unwrap());
     let mut v: Vec<i64> = text
         .split(',')
         .map(|c| {
@@ -188,7 +188,7 @@ fn every_point_direction_and_face_of_a_crystal_class_has_the_printed_site_symmet
         "references/itc/vol-a-table-3.2.3.2-wyckoff-positions.md",
     ));
     let rows = doc.tables().unwrap().remove(0).rows;
-    let values = VALUES.map(|v| Rational::integer(v).unwrap());
+    let values = VALUES.map(|v| Rational::try_from(v).unwrap());
     let mut sites = 0;
     for row in &rows {
         let (short, axes, letter, oriented) = (&row[0], &row[1], &row[4], &row[5]);
@@ -247,7 +247,7 @@ fn every_point_direction_and_edge_of_a_plane_point_group_has_the_printed_site_sy
     let doc = Document::parse(&common::read("references/itc/vol-a-table-3.2.3.1.md"));
     let tables = doc.tables().unwrap();
     let (positions, forms) = (&tables[0].rows, &tables[1].rows);
-    let values = VALUES.map(|v| Rational::integer(v).unwrap());
+    let values = VALUES.map(|v| Rational::try_from(v).unwrap());
     let mut sites = 0;
     for row in positions {
         let (headline, letter, oriented) = (&row[0], &row[3], &row[4]);
@@ -403,7 +403,11 @@ fn faces_and_points_of_magnetic_point_groups_have_the_derived_magnetic_site_symm
         let (found, ops, family) = match site {
             Site::Face(hkl) => {
                 let site = s.site_symmetry(Hkl(hkl)).unwrap();
-                let family = s.family_group().setting().site_symmetry(Hkl(hkl)).unwrap();
+                let family = s
+                    .family_group_map()
+                    .setting()
+                    .site_symmetry(Hkl(hkl))
+                    .unwrap();
                 (
                     site.point_group().unwrap(),
                     site.group,
@@ -413,7 +417,7 @@ fn faces_and_points_of_magnetic_point_groups_have_the_derived_magnetic_site_symm
             Site::Point(x) => {
                 let site = s.site_symmetry(Vector::new(x)).unwrap();
                 let family = s
-                    .family_group()
+                    .family_group_map()
                     .setting()
                     .site_symmetry(Vector::new(x))
                     .unwrap();

@@ -121,11 +121,11 @@ fn orthorhombic(s: OrthorhombicSetting) -> Vec<Change> {
         (LatticeCell::OP(s), LatticeCell::OP(abc)),
         (LatticeCell::OS(s), LatticeCell::OS(abc)),
         (
-            LatticeCell::OI(Centred::Setting(s)),
+            LatticeCell::OI(Centred::Conventional(s)),
             LatticeCell::OI(Centred::default()),
         ),
         (
-            LatticeCell::OF(Centred::Setting(s)),
+            LatticeCell::OF(Centred::Conventional(s)),
             LatticeCell::OF(Centred::default()),
         ),
     ]

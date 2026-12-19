@@ -82,7 +82,7 @@ impl<K: Copy> PointConventions<K> {
 pub(crate) fn listed<K: PointGroupKey, T>(table: &[(K, usize, Vec<T>)], s: Setting<K>) -> &[T] {
     table
         .iter()
-        .find(|(k, i, _)| *k == s.key() && *i == s.index())
+        .find(|(k, i, _)| *k == s.key() && *i == s.number())
         .map_or(&[], |(_, _, l)| l)
 }
 
@@ -97,7 +97,7 @@ pub(crate) fn positions_of<K: Family<N>, const N: usize>(
             .map(|&s| computed(s, &conventions))
             .collect()
     });
-    &all[setting.index() - 1]
+    &all[setting.number() - 1]
 }
 
 /// The point groups compute from small exact data.

@@ -90,21 +90,21 @@ pub(crate) fn key_result<K: CatalogueKey>(k: K, operation: &'static str) -> Resu
     count_result(k.ordinal(), operation)
 }
 
-/// The setting of `key` with the 1-based `index`, which an instance of `Setting` passes.
-pub(crate) fn index_given(value: &JsValue, operation: &'static str) -> Result<usize, Refusal> {
+/// The number of a setting, counted from 1, which an instance of `Setting` passes.
+pub(crate) fn number_given(value: &JsValue, operation: &'static str) -> Result<usize, Refusal> {
     index_of(
-        number(value, "the index", operation)?,
-        "the index",
+        number(value, "the number", operation)?,
+        "the number",
         operation,
     )
 }
 
-/// The 1-based index of a setting as a `number`.
-pub(crate) fn index_result<K: CatalogueKey>(
+/// The number of a setting, counted from 1, as a `number`.
+pub(crate) fn number_result<K: CatalogueKey>(
     setting: Setting<K>,
     operation: &'static str,
 ) -> Result<f64, Refusal> {
-    count_result(setting.index(), operation)
+    count_result(setting.number(), operation)
 }
 
 /// `K.of(symbol)`: the ordinal of the key that the crate reads.
@@ -235,13 +235,13 @@ pub fn key_settings(
         let indices = k
             .settings()
             .iter()
-            .map(|s| index_result(*s, OPERATION))
+            .map(|s| number_result(*s, OPERATION))
             .collect::<Result<Vec<_>, _>>()?;
         Ok(Flat::of(&indices, OPERATION)?)
     })
 }
 
-/// `defaultSetting()`: the index of the default setting, 1.
+/// `defaultSetting()`: the number of the default setting, 1.
 ///
 /// # Errors
 ///
@@ -253,17 +253,16 @@ pub fn key_default_setting(
 ) -> Result<f64, JsValue> {
     by_key!(family, "defaultSetting", every, |K, OPERATION| {
         let k: K = key(ordinal, "the key", OPERATION)?;
-        Ok(index_result(k.default_setting(), OPERATION)?)
+        Ok(number_result(k.default_setting(), OPERATION)?)
     })
 }
 
-/// `setting(index)`: the index of the setting with the 1-based index given, which the crate
-/// checks.
+/// `setting(number)`: the number of the setting with the number given, which the crate checks.
 ///
 /// # Errors
 ///
-/// A `TypeError` for an ordinal or an index that is no integer; a `RangeError` for an ordinal of
-/// no key or a negative index; the crate's refusal of an index of no setting.
+/// A `TypeError` for an ordinal or a number that is no integer; a `RangeError` for an ordinal of
+/// no key or a negative number; the crate's refusal of a number of no setting.
 #[wasm_bindgen]
 pub fn key_setting(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
@@ -272,9 +271,9 @@ pub fn key_setting(
 ) -> Result<f64, JsValue> {
     by_key!(family, "setting", every, |K, OPERATION| {
         let k: K = key(ordinal, "the key", OPERATION)?;
-        let index = index_given(index, OPERATION)?;
-        let setting = k.setting(index).map_err(Refusal::of(OPERATION))?;
-        Ok(index_result(setting, OPERATION)?)
+        let n = number_given(index, OPERATION)?;
+        let setting = k.setting(n).map_err(Refusal::of(OPERATION))?;
+        Ok(number_result(setting, OPERATION)?)
     })
 }
 
@@ -330,7 +329,7 @@ pub fn key_setting_with_axes(
             selection = selection.unique_axis(axis);
         }
         let setting = k.setting_with(selection).map_err(Refusal::of(OPERATION))?;
-        Ok(index_result(setting, OPERATION)?)
+        Ok(number_result(setting, OPERATION)?)
     })
 }
 
@@ -356,7 +355,7 @@ pub fn key_setting_with(
             selection = selection.symbol(symbol);
         }
         let setting = k.setting_with(selection).map_err(Refusal::of(OPERATION))?;
-        Ok(index_result(setting, OPERATION)?)
+        Ok(number_result(setting, OPERATION)?)
     })
 }
 
@@ -392,35 +391,35 @@ impl Properties for MagneticPointGroup {
     }
 }
 
-/// `schoenflies()` of a crystal class or a magnetic point group.
+/// `schoenfliesSymbol()` of a crystal class or a magnetic point group.
 ///
 /// # Errors
 ///
 /// A `TypeError` for an ordinal that is no integer, a `RangeError` for one of no key.
 #[wasm_bindgen]
-pub fn space_schoenflies(
+pub fn space_schoenflies_symbol(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] ordinal: &JsValue,
 ) -> Result<String, JsValue> {
-    by_key!(family, "schoenflies", space, |K, OPERATION| {
+    by_key!(family, "schoenfliesSymbol", space, |K, OPERATION| {
         let k: K = key(ordinal, "the key", OPERATION)?;
-        Ok(k.schoenflies().to_owned())
+        Ok(k.schoenflies_symbol().to_owned())
     })
 }
 
-/// `shubnikov()` of a crystal class or a magnetic point group.
+/// `shubnikovSymbol()` of a crystal class or a magnetic point group.
 ///
 /// # Errors
 ///
 /// A `TypeError` for an ordinal that is no integer, a `RangeError` for one of no key.
 #[wasm_bindgen]
-pub fn space_shubnikov(
+pub fn space_shubnikov_symbol(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] ordinal: &JsValue,
 ) -> Result<String, JsValue> {
-    by_key!(family, "shubnikov", space, |K, OPERATION| {
+    by_key!(family, "shubnikovSymbol", space, |K, OPERATION| {
         let k: K = key(ordinal, "the key", OPERATION)?;
-        Ok(k.shubnikov().to_owned())
+        Ok(k.shubnikov_symbol().to_owned())
     })
 }
 
@@ -574,20 +573,20 @@ pub fn magnetic_point_group_black_white(
     Ok(key_result(group, OPERATION)?)
 }
 
-/// `blackWhiteGroup()` of a magnetic point group: the ordinal of the black-and-white point group
-/// the group is, an option, none for a white or a grey group.
+/// `blackWhitePointGroup()` of a magnetic point group: the ordinal of the black-and-white point
+/// group the group is, an option, none for a white or a grey group.
 ///
 /// # Errors
 ///
 /// A `TypeError` for an ordinal that is no integer, a `RangeError` for one of no key.
 #[wasm_bindgen]
-pub fn magnetic_point_group_black_white_group(
+pub fn magnetic_point_group_black_white_point_group(
     #[wasm_bindgen(unchecked_param_type = "number")] ordinal: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
-    const OPERATION: &str = "MagneticPointGroup.blackWhiteGroup";
+    const OPERATION: &str = "MagneticPointGroup.blackWhitePointGroup";
     let k: MagneticPointGroup = key(ordinal, "the key", OPERATION)?;
     let group = k
-        .black_white_group()
+        .black_white_point_group()
         .map(|g| key_result(g, OPERATION))
         .transpose()?;
     Ok(Flat::of(&group, OPERATION)?)

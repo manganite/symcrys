@@ -1,5 +1,5 @@
 // The indices and coordinates (`crates/MAPPING.md`, "Crystal forms and indices", `Coordinates`):
-// `Hkl`, `Uvw`, `Hkil`, `Uvtw`, `IndexForm`, `SymbolicIndices` and `Coordinates`, with the values
+// `Hkl`, `Uvw`, `Hkil`, `Uvtw`, `SymbolicIndex`, `SymbolicIndices` and `Coordinates`, with the values
 // that the crate's tests anchor in print, the refusals of the boundary and of the crate, the JSON
 // forms and immutability.
 
@@ -9,7 +9,7 @@ import {
   Coordinates,
   Hkil,
   Hkl,
-  IndexForm,
+  SymbolicIndex,
   Rational,
   SymbolicIndices,
   SymcrysError,
@@ -157,7 +157,7 @@ test('the indices are immutable', () => {
     face.indices[0] = 2;
   }, TypeError);
   assert.ok(Object.isFrozen(new Hkil(1, -1, 0, 0).indices()));
-  const form = new IndexForm([1, 0, 0], 0);
+  const form = new SymbolicIndex([1, 0, 0], 0);
   assert.ok(Object.isFrozen(form) && Object.isFrozen(form.coefficients()));
 });
 
@@ -173,9 +173,9 @@ test('the symbolic Miller indices are those that ITA prints', () => {
     assert.equal(SymbolicIndices.parse(printed, 3).toString(), printed);
   }
   const prism = SymbolicIndices.parse('h,h,-2h,l', 3);
-  assert.deepEqual(prism.forms().map(String), ['h', 'h', 'l']);
-  assert.equal(prism.iForm()?.toString(), '-2h');
-  assert.equal(SymbolicIndices.parse('h,k,l', 3).iForm(), undefined);
+  assert.deepEqual(prism.indices().map(String), ['h', 'h', 'l']);
+  assert.equal(prism.i()?.toString(), '-2h');
+  assert.equal(SymbolicIndices.parse('h,k,l', 3).i(), undefined);
   assert.equal(prism.substitute(new Hkl(1, 0, 3)).toString(), '(113)');
   assert.ok(SymbolicIndices.parse('h,k,-h-k,l', 3).equals(SymbolicIndices.parse('h,k,i,l', 3)));
   assert.ok(!SymbolicIndices.parse('h,k', 2).equals(SymbolicIndices.parse('h,k,l', 3)));
@@ -201,43 +201,43 @@ test('the symbolic Miller indices are those that ITA prints', () => {
 
 test('an index form is its coefficients, of the letters of its dimension', () => {
   // ITA 2016 Table 3.2.3.2 writes the index i as an expression, (hk(2k−h)) as h,k,2k-h.
-  const form = IndexForm.parse('2k-h', 3);
+  const form = SymbolicIndex.parse('2k-h', 3);
   assert.deepEqual(form.coefficients(), [-1, 2, 0]);
   assert.equal(form.constant(), 0);
   assert.equal(form.toString(), '2k-h');
   assert.equal(form.value(new Hkl(1, 2, 3)), 3);
-  assert.ok(IndexForm.parse('i', 3).equals(new IndexForm([-1, -1, 0], 0)));
-  assert.equal(new IndexForm([1, -1, 0], 0).toString(), 'h-k');
-  assert.equal(IndexForm.parse('h-h', 3).toString(), '0');
-  assert.ok(IndexForm.default(3).equals(new IndexForm([0, 0, 0], 0)));
+  assert.ok(SymbolicIndex.parse('i', 3).equals(new SymbolicIndex([-1, -1, 0], 0)));
+  assert.equal(new SymbolicIndex([1, -1, 0], 0).toString(), 'h-k');
+  assert.equal(SymbolicIndex.parse('h-h', 3).toString(), '0');
+  assert.ok(SymbolicIndex.default(3).equals(new SymbolicIndex([0, 0, 0], 0)));
   assert.equal(JSON.stringify(form), '{"coefficients":[-1,2,0],"constant":0}');
-  assert.ok(IndexForm.fromJSON(JSON.parse(JSON.stringify(form))).equals(form));
+  assert.ok(SymbolicIndex.fromJSON(JSON.parse(JSON.stringify(form))).equals(form));
   // ITA 2016 Table 3.2.3.1, 3m1, p. 744: the edge (h k i) with i = −(h + k), of h and k only.
-  const i = IndexForm.parse('i', 2);
+  const i = SymbolicIndex.parse('i', 2);
   assert.deepEqual(i.coefficients(), [-1, -1]);
   assert.equal(i.toString(), '-h-k');
   assert.equal(i.value(new Hkl(5, 2)), -7);
-  assert.ok(IndexForm.default(2).equals(IndexForm.parse('h-h', 2)));
-  assert.ok(!IndexForm.parse('h', 2).equals(IndexForm.parse('h', 3)));
-  assert.deepEqual(IndexForm.fromJSON({ coefficients: [1, 1], constant: 0 }).toJSON(), { coefficients: [1, 1], constant: 0 });
+  assert.ok(SymbolicIndex.default(2).equals(SymbolicIndex.parse('h-h', 2)));
+  assert.ok(!SymbolicIndex.parse('h', 2).equals(SymbolicIndex.parse('h', 3)));
+  assert.deepEqual(SymbolicIndex.fromJSON({ coefficients: [1, 1], constant: 0 }).toJSON(), { coefficients: [1, 1], constant: 0 });
   // On the line one letter, h; no i, which needs h and k.
-  const line = IndexForm.parse('-2h+1', 1);
+  const line = SymbolicIndex.parse('-2h+1', 1);
   assert.deepEqual([line.coefficients(), line.constant()], [[-2], 1]);
   assert.equal(line.toString(), '1-2h');
   assert.equal(line.value(new Hkl(3)), -5);
-  throwsKind(() => IndexForm.parse('l', 2), 'Parse');
-  throwsKind(() => IndexForm.parse('i', 1), 'Parse');
-  throwsError(() => IndexForm.parse('h', 4), RangeError);
-  throwsError(() => IndexForm.default(0), RangeError);
+  throwsKind(() => SymbolicIndex.parse('l', 2), 'Parse');
+  throwsKind(() => SymbolicIndex.parse('i', 1), 'Parse');
+  throwsError(() => SymbolicIndex.parse('h', 4), RangeError);
+  throwsError(() => SymbolicIndex.default(0), RangeError);
   throwsError(() => form.value(new Hkl(1, 2)), RangeError);
-  throwsError(() => new IndexForm([1, 0, 0, 0], 0), RangeError);
-  throwsError(() => new IndexForm([], 0), RangeError);
-  throwsKind(() => new IndexForm([2 ** 52, 0, 0], 0).value(new Hkl(4, 0, 0)), 'Overflow', { operation: 'IndexForm.value' });
-  throwsKind(() => IndexForm.parse('hk', 3), 'Parse');
-  throwsError(() => form.value([1, 2, 3]), TypeError, 'IndexForm.value: values must be an instance of Hkl, not an array');
-  throwsError(() => new IndexForm([1, 0, 0]), TypeError, 'IndexForm: the constant must be a number, not undefined');
-  throwsError(() => new IndexForm(1, 0, 0, 0), TypeError, 'IndexForm: the coefficients must be an array, not number');
-  throwsError(() => IndexForm.fromJSON({ h: 1, k: 0, l: 0, constant: 0 }), TypeError);
+  throwsError(() => new SymbolicIndex([1, 0, 0, 0], 0), RangeError);
+  throwsError(() => new SymbolicIndex([], 0), RangeError);
+  throwsKind(() => new SymbolicIndex([2 ** 52, 0, 0], 0).value(new Hkl(4, 0, 0)), 'Overflow', { operation: 'SymbolicIndex.value' });
+  throwsKind(() => SymbolicIndex.parse('hk', 3), 'Parse');
+  throwsError(() => form.value([1, 2, 3]), TypeError, 'SymbolicIndex.value: values must be an instance of Hkl, not an array');
+  throwsError(() => new SymbolicIndex([1, 0, 0]), TypeError, 'SymbolicIndex: the constant must be a number, not undefined');
+  throwsError(() => new SymbolicIndex(1, 0, 0, 0), TypeError, 'SymbolicIndex: the coefficients must be an array, not number');
+  throwsError(() => SymbolicIndex.fromJSON({ h: 1, k: 0, l: 0, constant: 0 }), TypeError);
 });
 
 test('the coordinates are those that ITA prints', () => {
@@ -279,7 +279,7 @@ test('an integer of a result beyond ±(2⁵³ − 1) is refused as an overflow, 
   throwsKind(() => Uvw.parse('[9007199254740993]', 1), 'Overflow', { operation: 'Uvw.parse' });
   throwsKind(() => Hkil.parse('(9007199254740993,-9007199254740993,0,1)'), 'Overflow', { operation: 'Hkil.parse' });
   throwsKind(() => Uvtw.parse('[9007199254740993,-9007199254740993,0,1]'), 'Overflow', { operation: 'Uvtw.parse' });
-  throwsKind(() => IndexForm.parse('9007199254740993h', 3), 'Overflow', { operation: 'IndexForm.parse' });
+  throwsKind(() => SymbolicIndex.parse('9007199254740993h', 3), 'Overflow', { operation: 'SymbolicIndex.parse' });
   // i = −(h + k) beyond them.
   throwsKind(() => new Hkl(big, 1, 0).toHkil(), 'Overflow', { operation: 'Hkl.toHkil' });
   // The zone axis (3, −3(2⁵² + 1), 2⁵² + 1), its indices coprime.
@@ -291,11 +291,11 @@ test('an integer of a result beyond ±(2⁵³ − 1) is refused as an overflow, 
   throwsKind(() => SymbolicIndices.parse('2h,k,l', 3).substitute(new Hkl(2 ** 52, 0, 1)), 'Overflow', {
     operation: 'SymbolicIndices.substitute',
   });
-  throwsKind(() => SymbolicIndices.parse('9007199254740993h,k,l', 3).forms(), 'Overflow', {
-    operation: 'SymbolicIndices.forms',
+  throwsKind(() => SymbolicIndices.parse('9007199254740993h,k,l', 3).indices(), 'Overflow', {
+    operation: 'SymbolicIndices.indices',
   });
-  throwsKind(() => SymbolicIndices.parse('h,k,-9007199254740993h,l', 3).iForm(), 'Overflow', {
-    operation: 'SymbolicIndices.iForm',
+  throwsKind(() => SymbolicIndices.parse('h,k,-9007199254740993h,l', 3).i(), 'Overflow', {
+    operation: 'SymbolicIndices.i',
   });
   throwsKind(() => Coordinates.parse('9007199254740993x'), 'Overflow', { operation: 'Coordinates.parse' });
   throwsKind(() => Coordinates.parse('1/9007199254740993'), 'Overflow', { operation: 'Coordinates.parse' });

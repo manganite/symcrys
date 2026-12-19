@@ -1,6 +1,6 @@
 // The vocabulary of the point groups (`crates/MAPPING.md`, the modules `crystal_classes`,
 // `plane_point_groups` and `line_point_groups`, and `TensorProperty`): the crystal systems and
-// crystal families of space and of the plane, the kinds of crystal forms, the condition on (hhl)
+// crystal families of space and of the plane, the types of crystal forms, the condition on (hhl)
 // and the tensor properties, enumerations of rule E, unions of the names of the variants of the
 // crate, generated from it (`scripts/members.mjs`), with their functions; the eigensymmetry of
 // rule D, a union told apart by `kind`. Every function is the crate's. The vocabulary of the
@@ -28,7 +28,7 @@ import { describe } from './values.js';
  * import { CrystalSystem } from 'symcrys';
  *
  * const system: CrystalSystem = 'Trigonal';
- * CrystalSystem.family(system); // => 'Hexagonal'
+ * CrystalSystem.crystalFamily(system); // => 'Hexagonal'
  * ```
  */
 export type CrystalSystem =
@@ -45,10 +45,10 @@ export const CrystalSystem: {
    * ```ts
    * import { CrystalSystem } from 'symcrys';
    *
-   * CrystalSystem.family('Cubic'); // => 'Cubic'
+   * CrystalSystem.crystalFamily('Cubic'); // => 'Cubic'
    * ```
    */
-  family(x: CrystalSystem): CrystalFamily;
+  crystalFamily(x: CrystalSystem): CrystalFamily;
   /**
    * The lattice systems the classes of the system belong to (ITA 2016 § 1.3.4.4.2): a trigonal
    * class to the hexagonal or the rhombohedral one, as its basis is.
@@ -75,7 +75,7 @@ export const CrystalSystem: {
    */
   compare(a: CrystalSystem, b: CrystalSystem): -1 | 0 | 1;
 } = Object.freeze({
-  family: (x: CrystalSystem) => call(() => native.crystal_system_family(x)) as CrystalFamily,
+  crystalFamily: (x: CrystalSystem) => call(() => native.crystal_system_crystal_family(x)) as CrystalFamily,
   latticeSystems: (x: CrystalSystem) =>
     Object.freeze(call(() => native.crystal_system_lattice_systems(x)) as LatticeSystem[]),
   compare: (a: CrystalSystem, b: CrystalSystem) => call(() => native.crystal_system_compare(a, b)),
@@ -158,10 +158,10 @@ export const PlaneCrystalSystem: {
    * ```ts
    * import { PlaneCrystalSystem } from 'symcrys';
    *
-   * PlaneCrystalSystem.family('Square'); // => 'Square'
+   * PlaneCrystalSystem.crystalFamily('Square'); // => 'Square'
    * ```
    */
-  family(x: PlaneCrystalSystem): PlaneCrystalFamily;
+  crystalFamily(x: PlaneCrystalSystem): PlaneCrystalFamily;
   /**
    * The lattice systems the groups of the system belong to (ITA 2016 § 1.3.4.4.2): the one of the
    * name of the system.
@@ -178,8 +178,8 @@ export const PlaneCrystalSystem: {
 } = Object.freeze({
   compare: (a: PlaneCrystalSystem, b: PlaneCrystalSystem) =>
     call(() => native.plane_crystal_system_compare(a, b)),
-  family: (x: PlaneCrystalSystem) =>
-    call(() => native.plane_crystal_system_family(x)) as PlaneCrystalFamily,
+  crystalFamily: (x: PlaneCrystalSystem) =>
+    call(() => native.plane_crystal_system_crystal_family(x)) as PlaneCrystalFamily,
   latticeSystems: (x: PlaneCrystalSystem) =>
     Object.freeze(
       call(() => native.plane_crystal_system_lattice_systems(x)) as PlaneLatticeSystem[],
@@ -271,7 +271,7 @@ export const HhlCondition: {
 });
 
 /**
- * The eigensymmetry of a kind of crystal form, the point group of the form as a figure of its own
+ * The eigensymmetry of a type of crystal form, the point group of the form as a figure of its own
  * (ITA 2016 § 3.2.1.2.4, p. 723), told apart by `kind`: that of a crystal class, or of a cone
  * (`∞m`, the pedion) or a cylinder (`∞/mm`, the pinacoid).
  *
@@ -387,7 +387,7 @@ export const Eigensymmetry: {
 });
 
 /**
- * One of the 47 kinds of crystal form of three dimensions (ITA 2016 Table 3.2.1.3, pp. 724–726),
+ * One of the 47 types of crystal form of three dimensions (ITA 2016 Table 3.2.1.3, pp. 724–726),
  * by the name of its variant; its text form is its key, the first name with its words joined by
  * `-`.
  *
@@ -534,7 +534,7 @@ export const CrystalFormType: {
 });
 
 /**
- * One of the 10 kinds of edge form of the plane (ITA 2016 Table 3.2.3.1, pp. 742–744), by the
+ * One of the 10 types of edge form of the plane (ITA 2016 Table 3.2.3.1, pp. 742–744), by the
  * name of its variant; its text form is its key, the name with its words joined by `-`.
  *
  * @see {@link https://docs.rs/symcrys/latest/symcrys/plane_point_groups/enum.PlaneCrystalFormType.html |
@@ -554,7 +554,7 @@ export type PlaneCrystalFormType =
 /** The functions of {@link PlaneCrystalFormType}, each the crate's. */
 export const PlaneCrystalFormType: {
   /**
-   * The 10 kinds of edge form, in the order of the crate.
+   * The 10 types of edge form, in the order of the crate.
    *
    * @example
    * ```ts
@@ -652,7 +652,7 @@ export const PlaneCrystalFormType: {
 });
 
 /**
- * A kind of crystal form of the line, by the name of its variant: the pedion, one point, or the
+ * A type of crystal form of the line, by the name of its variant: the pedion, one point, or the
  * pinacoid, two; its text form is its key, the name.
  *
  * @see {@link https://docs.rs/symcrys/latest/symcrys/line_point_groups/enum.LineCrystalFormType.html |
@@ -834,7 +834,7 @@ export const TensorProperty: {
    * // The piezoelectric d_ijk: polar, of rank 3, symmetric in j and k (ITC Vol. D § 1.1.4.10.3,
    * // p. 24).
    * const spec = TensorProperty.spec('Piezoelectric');
-   * [spec.rank(), spec.kind(), spec.intrinsic()]; // => ['Three', 'Polar', 'SymmetricLastPair']
+   * [spec.rank(), spec.kind(), spec.intrinsicSymmetry()]; // => ['Three', 'Polar', 'SymmetricLastPair']
    * ```
    */
   spec(x: TensorProperty): TensorSpec;

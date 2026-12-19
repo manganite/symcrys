@@ -135,7 +135,7 @@ fn within_the_distance(g: FriezeGroup, x: Vector<Rational, 2>) -> Result<(), Tes
     for d in s.wyckoff_distances(x).unwrap() {
         let along_a = x[0].checked_sub(d.point[0]).unwrap();
         let along_a = along_a
-            .checked_sub(Rational::integer(along_a.floor()).unwrap())
+            .checked_sub(Rational::try_from(along_a.floor()).unwrap())
             .unwrap();
         let along_a = along_a.min(Rational::ONE.checked_sub(along_a).unwrap());
         let along_b = x[1].checked_sub(d.point[1]).unwrap().abs();

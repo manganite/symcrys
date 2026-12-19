@@ -431,15 +431,15 @@ the metric of that kind; two objects count as equal when they differ by less tha
 A tolerance is finite, above 0 and below the bound of its kind. The default is `EPSILON` = 10⁻⁵:
 operations rounded to six decimals pass with it in any orientation. The kinds, their metrics, the
 bounds and the default are the crate's; the bounds of `Operations`, `Directions` and `Points` are
-derived from their metrics, those of `Metric` and `Components` are conventions.
+derived from their metrics, those of `MetricTensors` and `Components` are conventions.
 
-| Kind         | Metric                                                                                    | Bound        | Reason of the bound                                                                                                                                                                                                                                  |
-| ------------ | ----------------------------------------------------------------------------------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Operations` | per matrix entry                                                                          | √2/6 ≈ 0.236 | two orthogonal matrices of one time reversal in a group whose rotations have order at most 6 differ by at least √2/3 in an entry, so that a matrix lies within a tolerance below half of it of at most one element of the group                      |
-| `Directions` | Euclidean distance of the unit vector to the symmetry element                             | 1            | a unit vector lies within 1 of every subspace, the largest distance the metric measures                                                                                                                                                              |
-| `Points`     | per coordinate in the lattice basis, modulo the lattice                                   | 1/2          | two points modulo the lattice are at most 1/2 apart per coordinate, the largest distance the metric measures                                                                                                                                         |
-| `Metric`     | per entry of RᵀR − 1 for R = B·W·B⁻¹ ("Metric of a cell")                                 | 1            | a convention: a diagonal entry is the squared length of R·eᵢ less 1 for a Cartesian unit vector eᵢ, above −1, so that a tolerance of 1 or more would take every shortening along an axis for a kept metric                                           |
-| `Components` | per component of a tensor under its intrinsic symmetry, relative to its largest component | 1            | a convention: the largest component against a partner of zero deviates by 1, so that below 1 the largest component without its partner is refused; above it, up to 2, only a component and a signed partner of the opposite sign would be told apart |
+| Kind            | Metric                                                                                    | Bound        | Reason of the bound                                                                                                                                                                                                                                  |
+| --------------- | ----------------------------------------------------------------------------------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Operations`    | per matrix entry                                                                          | √2/6 ≈ 0.236 | two orthogonal matrices of one time reversal in a group whose rotations have order at most 6 differ by at least √2/3 in an entry, so that a matrix lies within a tolerance below half of it of at most one element of the group                      |
+| `Directions`    | Euclidean distance of the unit vector to the symmetry element                             | 1            | a unit vector lies within 1 of every subspace, the largest distance the metric measures                                                                                                                                                              |
+| `Points`        | per coordinate in the lattice basis, modulo the lattice                                   | 1/2          | two points modulo the lattice are at most 1/2 apart per coordinate, the largest distance the metric measures                                                                                                                                         |
+| `MetricTensors` | per entry of RᵀR − 1 for R = B·W·B⁻¹ ("Metric of a cell")                                 | 1            | a convention: a diagonal entry is the squared length of R·eᵢ less 1 for a Cartesian unit vector eᵢ, above −1, so that a tolerance of 1 or more would take every shortening along an axis for a kept metric                                           |
+| `Components`    | per component of a tensor under its intrinsic symmetry, relative to its largest component | 1            | a convention: the largest component against a partner of zero deviates by 1, so that below 1 the largest component without its partner is refused; above it, up to 2, only a component and a signed partner of the opposite sign would be told apart |
 
 - **A caller's tolerance** is used as given, never raised to `EPSILON`: operations rounded to six
   decimals pass at `EPSILON` and are refused at a tolerance below their deviation in the metric of
@@ -468,19 +468,19 @@ derived from their metrics, those of `Metric` and `Components` are conventions.
   element. The rule is the crate's.
 - **The rotations of a Cartesian group** have the orders 1, 2, 3, 4 and 6 of the crystallographic
   point groups, or 5 of the icosahedral groups. An operation of the caller, or an element the
-  operations generate, whose rotation part (the matrix where it is proper, its negation where it
-  is improper in three dimensions; a reflection of the plane has order 2) has another order is
-  refused (`Error::RotationOrder`): the bound of `Operations` and the bounds of the closure hold
+  operations generate, whose rotation part (the matrix where it is proper, its negation where it is
+  improper in three dimensions; a reflection of the plane has order 2) has another order is refused
+  (`Error::NotCrystallographicOrder`): the bound of `Operations` and the bounds of the closure hold
   for such groups only, and a group with a rotation by 360°/7 is no crystallographic group. The
   order is read from the trace, N − 2 + 2 cos φ for a rotation by φ: within N times the tolerance
-  for the operations of the caller, within N times the distance of near copies ("Bounds") for
-  each element of the closure as it is found, and within N times `EXACT_GROUP_MATCH` for the
-  group made exact, so that no group with another order is accepted. The trace tells an angle
-  only to second order near 0° and 180°, and the window of the closure grows with the tolerance:
-  a rotation by an angle so small that its powers stay within the window until the largest order
-  is refused as `OrderExceeded`, and from a tolerance of about 0.01 on, where the window of the
-  closure reaches the gaps between the traces of the orders, a closure of a rotation of another
-  order may be refused as near copies (`NoGroupWithin`). The rule is the crate's.
+  for the operations of the caller, within N times the distance of near copies ("Bounds") for each
+  element of the closure as it is found, and within N times `EXACT_GROUP_MATCH` for the group made
+  exact, so that no group with another order is accepted. The trace tells an angle only to second
+  order near 0° and 180°, and the window of the closure grows with the tolerance: a rotation by an
+  angle so small that its powers stay within the window until the largest order is refused as
+  `OrderExceeded`, and from a tolerance of about 0.01 on, where the window of the closure reaches
+  the gaps between the traces of the orders, a closure of a rotation of another order may be refused
+  as near copies (`NoGroupWithin`). The rule is the crate's.
 - **Points** are compared per coordinate modulo the lattice ("Points in floating point"): of a
   plane group modulo ℤ², of a frieze group x modulo 1 and y as it is, of a point group as they
   are.
@@ -551,15 +551,15 @@ one, `6/mmm`, not `-3m`: "for the trigonal point groups, the hexagonal holohedry
   `trigon` and `ditrigon` `3m`, `hexagon` and `dihexagon` `6mm`), a rule of the crate, as print
   gives none; on the line `pedion` (one point, eigensymmetry `1`) and `pinacoid` (two points h and
   −h, eigensymmetry `m`), a rule of the crate ("Groups of one dimension").
-- **The kind of a form** is the one kind of its dimension with its number of faces and its
+- **The type of a form** is the one type of its dimension with its number of faces and its
   eigensymmetry, the orthogonal maps that permute its faces, computed exactly in a metric of the
   faces of its crystal family with no special ratio of lengths and no special angle (the average
   over the holohedry of a fixed positive definite form): with c = a a tetragonal dipyramid on
-  (hhl) would be an octahedron, and ITA defines the kinds without such a ratio. Faces that span
+  (hhl) would be an octahedron, and ITA defines the types without such a ratio. Faces that span
   fewer than N − 1 dimensions have a Curie group, the eigensymmetry of the pedion and the pinacoid
-  of space. Where number and eigensymmetry do not tell two kinds apart, the geometry each name
+  of space. Where number and eigensymmetry do not tell two types apart, the geometry each name
   states does: the rotation about the normal of a mirror through a face, and for the cubic forms
-  on (hhl) the condition |h| < |l| or |h| > |l|, which the kind carries (`hhl_condition`).
+  on (hhl) the condition |h| < |l| or |h| > |l|, which the type carries (`hhl_condition`).
 - **Forms of a point group** as ITA Tables 3.2.3.2 (pp. 745–769) and 3.2.3.1 print them: by Wyckoff
   position; for each its basic form (for the cubic faces (hhl) two, |h| < |l| first), then its
   limiting forms: the forms on a subspace of the faces of the position, fixed by an operation of the
@@ -849,11 +849,11 @@ for any of them"): the families have none, and their lattice letter is `p`.
   sign under an operation combined with time reversal); and its intrinsic symmetry, the symmetry
   under permutations of its own indices, named by what it is, with its Jahn symbol as Gallego et al.
   (_Acta Cryst._ A75, 438 (2019), pp. 439–440) write it. Their names in text, the crate's: `polar`,
-  `axial`; `even`, `odd`; `none`, `symmetric-first-pair`, `symmetric-last-pair` (rank 2 or more; at
-  rank 2 both a symmetric tensor), `totally-symmetric` (rank 2 or more), `antisymmetric` (rank 2),
-  `symmetric-pairs` (rank 4, both pairs symmetric, not interchangeable),
-  `symmetric-pairs-exchangeable` (rank 4, the pairs interchangeable too). The crystal classes take
-  time-even tensors only.
+  `axial`; `even`, `odd`; `general` (no intrinsic symmetry), `symmetric-first-pair`,
+  `symmetric-last-pair` (rank 2 or more; at rank 2 both a symmetric tensor), `totally-symmetric`
+  (rank 2 or more), `antisymmetric` (rank 2), `symmetric-pairs` (rank 4, both pairs symmetric, not
+  exchangeable), `symmetric-pairs-exchangeable` (rank 4, the pairs exchangeable too). The crystal
+  classes take time-even tensors only.
 - **Order of kinds of tensors**, a rule of the crate wherever kinds of tensors are listed: by time
   parity (even before odd), then by rank, then polar before axial, then by intrinsic symmetry.
   Intrinsic symmetries are ordered by the criteria that apply to them: by the least rank at which

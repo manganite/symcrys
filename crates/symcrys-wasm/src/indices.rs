@@ -1,13 +1,13 @@
 //! The indices and coordinates of the crate for the classes of the layer in TypeScript
 //! (`crates/MAPPING.md`, "Crystal forms and indices", `Coordinates`): [`Hkl`], [`Uvw`], [`Hkil`],
-//! [`Uvtw`], [`IndexForm`], [`SymbolicIndices`] and [`Coordinates`]. Each class holds the data of
-//! its value as plain values, which pass the boundary with each question and which the crate reads
-//! again; every value is made, read, written, compared and answered by the crate.
+//! [`Uvtw`], [`SymbolicIndex`], [`SymbolicIndices`] and [`Coordinates`]. Each class holds the data
+//! of its value as plain values, which pass the boundary with each question and which the crate
+//! reads again; every value is made, read, written, compared and answered by the crate.
 
 use std::fmt::Display;
 use std::str::FromStr;
 
-use symcrys::{Coordinates, Error, Hkil, Hkl, IndexForm, Rational, SymbolicIndices, Uvtw, Uvw};
+use symcrys::{Coordinates, Error, Hkil, Hkl, Rational, SymbolicIndex, SymbolicIndices, Uvtw, Uvw};
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
 
@@ -552,7 +552,7 @@ pub fn uvtw_to_uvw(
 }
 
 /// A form as a result: the list of its coefficients and its constant.
-impl<const N: usize> Encode for IndexForm<N> {
+impl<const N: usize> Encode for SymbolicIndex<N> {
     fn encode(&self, out: &mut Flat) {
         self.coefficients().encode(out);
         self.constant().encode(out);
@@ -578,13 +578,13 @@ impl GivenForm {
     }
 
     /// The form in the dimension `N`, the number of its coefficients.
-    fn form<const N: usize>(self, operation: &'static str) -> Result<IndexForm<N>, Refusal> {
+    fn form<const N: usize>(self, operation: &'static str) -> Result<SymbolicIndex<N>, Refusal> {
         let coefficients = array::<i64, N>(self.coefficients, "the coefficients", operation)?;
-        IndexForm::new(coefficients, self.constant).map_err(Refusal::of(operation))
+        SymbolicIndex::new(coefficients, self.constant).map_err(Refusal::of(operation))
     }
 }
 
-/// The constructor and `fromJSON` of `IndexForm`.
+/// The constructor and `fromJSON` of `SymbolicIndex`.
 fn form_made<const N: usize>(
     given: GivenForm,
     operation: &'static str,
@@ -592,17 +592,17 @@ fn form_made<const N: usize>(
     Flat::of(&given.form::<N>(operation)?, operation)
 }
 
-/// `new IndexForm(coefficients, constant)`: the form of the coefficients of h, k, l and the
+/// `new SymbolicIndex(coefficients, constant)`: the form of the coefficients of h, k, l and the
 /// constant.
 ///
 /// # Errors
 ///
-/// The refusals of the boundary and of [`IndexForm::new`].
+/// The refusals of the boundary and of [`SymbolicIndex::new`].
 #[wasm_bindgen]
-pub fn index_form_new(
+pub fn symbolic_index_new(
     #[wasm_bindgen(unchecked_param_type = "Float64Array")] form: &[f64],
 ) -> Result<Vec<f64>, JsValue> {
-    const OPERATION: &str = "IndexForm";
+    const OPERATION: &str = "SymbolicIndex";
     let given = GivenForm::read(form, OPERATION)?;
     Ok(by_dimension!(
         given.coefficients.len(),
@@ -612,16 +612,16 @@ pub fn index_form_new(
     )?)
 }
 
-/// `IndexForm.fromJSON(json)`: the form of the fields of the JSON form.
+/// `SymbolicIndex.fromJSON(json)`: the form of the fields of the JSON form.
 ///
 /// # Errors
 ///
-/// The refusals of the boundary and of [`IndexForm::new`].
+/// The refusals of the boundary and of [`SymbolicIndex::new`].
 #[wasm_bindgen]
-pub fn index_form_from_json(
+pub fn symbolic_index_from_json(
     #[wasm_bindgen(unchecked_param_type = "Float64Array")] form: &[f64],
 ) -> Result<Vec<f64>, JsValue> {
-    const OPERATION: &str = "IndexForm.fromJSON";
+    const OPERATION: &str = "SymbolicIndex.fromJSON";
     let given = GivenForm::read(form, OPERATION)?;
     Ok(by_dimension!(
         given.coefficients.len(),
@@ -631,24 +631,24 @@ pub fn index_form_from_json(
     )?)
 }
 
-/// `IndexForm.parse(text, dimension)`.
+/// `SymbolicIndex.parse(text, dimension)`.
 fn form_parsed<const N: usize>(text: &str, operation: &'static str) -> Result<Vec<f64>, Refusal> {
-    let form: IndexForm<N> = text.parse().map_err(Refusal::of(operation))?;
+    let form: SymbolicIndex<N> = text.parse().map_err(Refusal::of(operation))?;
     Flat::of(&form, operation)
 }
 
-/// `IndexForm.parse(text, dimension)`: the form the crate reads in the dimension given.
+/// `SymbolicIndex.parse(text, dimension)`: the form the crate reads in the dimension given.
 ///
 /// # Errors
 ///
 /// The refusals of the boundary and of the crate's `FromStr`, with the dimensions in which the
 /// crate reads the text where it reads it in others.
 #[wasm_bindgen]
-pub fn index_form_parse(
+pub fn symbolic_index_parse(
     #[wasm_bindgen(unchecked_param_type = "string")] input: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] dimension: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
-    const OPERATION: &str = "IndexForm.parse";
+    const OPERATION: &str = "SymbolicIndex.parse";
     let input = text(input, "the text", OPERATION)?;
     let n = dimension_given(dimension, OPERATION)?;
     Ok(by_dimension!(
@@ -659,26 +659,29 @@ pub fn index_form_parse(
     )
     .map_err(|refusal| {
         refusal.remedied(|| {
-            remedy_of_argument("the dimension", &dimensions_reading!(n, IndexForm, &input))
+            remedy_of_argument(
+                "the dimension",
+                &dimensions_reading!(n, SymbolicIndex, &input),
+            )
         })
     })?)
 }
 
-/// `IndexForm.default(dimension)`.
+/// `SymbolicIndex.default(dimension)`.
 fn form_default<const N: usize>(operation: &'static str) -> Result<Vec<f64>, Refusal> {
-    Flat::of(&IndexForm::<N>::default(), operation)
+    Flat::of(&SymbolicIndex::<N>::default(), operation)
 }
 
-/// `IndexForm.default(dimension)`: the crate's default form of the dimension, 0.
+/// `SymbolicIndex.default(dimension)`: the crate's default form of the dimension, 0.
 ///
 /// # Errors
 ///
 /// The refusals of the boundary for the dimension.
 #[wasm_bindgen]
-pub fn index_form_default(
+pub fn symbolic_index_default(
     #[wasm_bindgen(unchecked_param_type = "number")] dimension: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
-    const OPERATION: &str = "IndexForm.default";
+    const OPERATION: &str = "SymbolicIndex.default";
     let n = dimension_given(dimension, OPERATION)?;
     Ok(by_dimension!(
         n,
@@ -688,7 +691,7 @@ pub fn index_form_default(
     )?)
 }
 
-/// `toString()` of `IndexForm`.
+/// `toString()` of `SymbolicIndex`.
 fn form_written<const N: usize>(
     given: GivenForm,
     operation: &'static str,
@@ -696,16 +699,16 @@ fn form_written<const N: usize>(
     Ok(given.form::<N>(operation)?.to_string())
 }
 
-/// `toString()` of `IndexForm`: the crate's text.
+/// `toString()` of `SymbolicIndex`: the crate's text.
 ///
 /// # Errors
 ///
 /// The refusals of the boundary for an instance that is none.
 #[wasm_bindgen]
-pub fn index_form_to_string(
+pub fn symbolic_index_to_string(
     #[wasm_bindgen(unchecked_param_type = "Float64Array")] form: &[f64],
 ) -> Result<String, JsValue> {
-    const OPERATION: &str = "IndexForm.toString";
+    const OPERATION: &str = "SymbolicIndex.toString";
     let given = GivenForm::read(form, OPERATION)?;
     Ok(by_dimension!(
         given.coefficients.len(),
@@ -715,7 +718,7 @@ pub fn index_form_to_string(
     )?)
 }
 
-/// `equals(other)` of `IndexForm`: forms of different dimensions are values of different types,
+/// `equals(other)` of `SymbolicIndex`: forms of different dimensions are values of different types,
 /// never equal.
 fn form_equal<const N: usize>(
     given: GivenForm,
@@ -729,17 +732,17 @@ fn form_equal<const N: usize>(
     Ok(this == other.form::<N>(operation)?)
 }
 
-/// `equals(other)` of `IndexForm` (`Eq` of the crate).
+/// `equals(other)` of `SymbolicIndex` (`Eq` of the crate).
 ///
 /// # Errors
 ///
 /// The refusals of the boundary for an instance that is none.
 #[wasm_bindgen]
-pub fn index_form_equals(
+pub fn symbolic_index_equals(
     #[wasm_bindgen(unchecked_param_type = "Float64Array")] form: &[f64],
     #[wasm_bindgen(unchecked_param_type = "Float64Array")] other: &[f64],
 ) -> Result<bool, JsValue> {
-    const OPERATION: &str = "IndexForm.equals";
+    const OPERATION: &str = "SymbolicIndex.equals";
     let given = GivenForm::read(form, OPERATION)?;
     let other = GivenForm::read(other, OPERATION)?;
     Ok(by_dimension!(
@@ -750,7 +753,7 @@ pub fn index_form_equals(
     )?)
 }
 
-/// `value(values)` of `IndexForm`.
+/// `value(values)` of `SymbolicIndex`.
 fn form_value<const N: usize>(
     given: GivenForm,
     values: Vec<i64>,
@@ -762,19 +765,19 @@ fn form_value<const N: usize>(
     crate::boundary::integer_result(v, operation)
 }
 
-/// `value(values)` of `IndexForm`: the value of the form for the values h, k, l of an `Hkl` of
+/// `value(values)` of `SymbolicIndex`: the value of the form for the values h, k, l of an `Hkl` of
 /// its dimension.
 ///
 /// # Errors
 ///
 /// The refusals of the boundary, a `RangeError` for values of another dimension, and the
-/// refusals of [`IndexForm::value`].
+/// refusals of [`SymbolicIndex::value`].
 #[wasm_bindgen]
-pub fn index_form_value(
+pub fn symbolic_index_value(
     #[wasm_bindgen(unchecked_param_type = "Float64Array")] form: &[f64],
     #[wasm_bindgen(unchecked_param_type = "Float64Array")] values: &[f64],
 ) -> Result<f64, JsValue> {
-    const OPERATION: &str = "IndexForm.value";
+    const OPERATION: &str = "SymbolicIndex.value";
     let given = GivenForm::read(form, OPERATION)?;
     let values = integers(values, OPERATION)?;
     Ok(by_dimension!(
@@ -909,31 +912,31 @@ pub fn symbolic_indices_to_string(
     )?)
 }
 
-/// `forms()` of `SymbolicIndices`.
-fn symbolic_forms<const N: usize>(
+/// `indices()` of `SymbolicIndices`.
+fn symbolic_indices_of<const N: usize>(
     text: &str,
     operation: &'static str,
 ) -> Result<Vec<f64>, Refusal> {
-    Flat::of(symbolic::<N>(text, operation)?.forms(), operation)
+    Flat::of(symbolic::<N>(text, operation)?.indices(), operation)
 }
 
-/// `forms()` of `SymbolicIndices`: the forms of h, k, l.
+/// `indices()` of `SymbolicIndices`: the indices h, k, l.
 ///
 /// # Errors
 ///
 /// The refusals of the boundary and of the crate's `FromStr` for an instance that is none.
 #[wasm_bindgen]
-pub fn symbolic_indices_forms(
+pub fn symbolic_indices_indices(
     #[wasm_bindgen(unchecked_param_type = "string")] input: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] dimension: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
-    const OPERATION: &str = "SymbolicIndices.forms";
+    const OPERATION: &str = "SymbolicIndices.indices";
     let (input, n) = symbolic_given(input, dimension, OPERATION)?;
     Ok(by_dimension!(
         n,
         "the dimension",
         OPERATION,
-        symbolic_forms(&input, OPERATION)
+        symbolic_indices_of(&input, OPERATION)
     )?)
 }
 
@@ -962,31 +965,28 @@ pub fn symbolic_indices_has_i(
     )?)
 }
 
-/// `iForm()` of `SymbolicIndices`.
-fn symbolic_i_form<const N: usize>(
-    text: &str,
-    operation: &'static str,
-) -> Result<Vec<f64>, Refusal> {
-    Flat::of(&symbolic::<N>(text, operation)?.i_form(), operation)
+/// `i()` of `SymbolicIndices`.
+fn symbolic_i<const N: usize>(text: &str, operation: &'static str) -> Result<Vec<f64>, Refusal> {
+    Flat::of(&symbolic::<N>(text, operation)?.i(), operation)
 }
 
-/// `iForm()` of `SymbolicIndices`: the index i of hexagonal axes, `undefined` without it.
+/// `i()` of `SymbolicIndices`: the index i of hexagonal axes, `undefined` without it.
 ///
 /// # Errors
 ///
 /// The refusals of the boundary and of the crate's `FromStr` for an instance that is none.
 #[wasm_bindgen]
-pub fn symbolic_indices_i_form(
+pub fn symbolic_indices_i(
     #[wasm_bindgen(unchecked_param_type = "string")] input: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] dimension: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
-    const OPERATION: &str = "SymbolicIndices.iForm";
+    const OPERATION: &str = "SymbolicIndices.i";
     let (input, n) = symbolic_given(input, dimension, OPERATION)?;
     Ok(by_dimension!(
         n,
         "the dimension",
         OPERATION,
-        symbolic_i_form(&input, OPERATION)
+        symbolic_i(&input, OPERATION)
     )?)
 }
 

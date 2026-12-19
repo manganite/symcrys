@@ -199,7 +199,7 @@ impl<K: Family<N>, const N: usize> PointsOf<K, N> for PointOp<N> {
 /// What a magnetic family of point groups of dimension N gives the analysis of its points: the
 /// products of the operations of a setting, and its Wyckoff positions, kept with the family
 /// ([`magnetic_point_positions`]). The fixed sets its points are set onto are those of the
-/// Wyckoff positions of its family group F, in the same frame ([`Setting::family_group`]).
+/// Wyckoff positions of its family group F, in the same frame ([`Setting::family_group_map`]).
 pub(crate) trait MagneticPoints<const N: usize>: MagneticGroupKey {
     /// The products of the operations of a setting, as a group.
     fn products(setting: Setting<Self>) -> &'static dyn Products;
@@ -218,7 +218,7 @@ where
     K: MagneticGroupKey + Operations<Operation = PointOp<N, Magnetic>>,
     K::FamilyGroup: Family<N>,
 {
-    let family = setting.family_group().setting();
+    let family = setting.family_group_map().setting();
     magnetic_positions(
         setting.operations(),
         TranslationLattice::ZERO,
@@ -245,7 +245,7 @@ where
             operations: setting.operations(),
             group: K::products(setting),
             lattice: TranslationLattice::ZERO,
-            positions: positions_of(setting.family_group().setting()),
+            positions: positions_of(setting.family_group_map().setting()),
         }
     }
 }

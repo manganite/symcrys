@@ -392,7 +392,7 @@ struct Monoclinic {
 #[derive(Serialize)]
 #[serde(tag = "kind", rename_all_fields = "camelCase")]
 enum Centred {
-    Setting {
+    Conventional {
         orthorhombic_setting: Member<OrthorhombicSetting>,
     },
     Primitive,
@@ -473,7 +473,7 @@ impl From<MonoclinicCell> for Monoclinic {
 impl From<CentredOrthorhombicCell> for Centred {
     fn from(cell: CentredOrthorhombicCell) -> Self {
         match cell {
-            CentredOrthorhombicCell::Setting(s) => Self::Setting {
+            CentredOrthorhombicCell::Conventional(s) => Self::Conventional {
                 orthorhombic_setting: Member(s),
             },
             CentredOrthorhombicCell::Primitive => Self::Primitive,
@@ -556,8 +556,8 @@ fn monoclinic(value: &JsValue) -> Result<MonoclinicCell, String> {
 /// The centred orthorhombic cell of the object `value`, told apart by `kind`.
 fn centred(value: &JsValue) -> Result<CentredOrthorhombicCell, String> {
     let o = Object::read(value)?;
-    Ok(match o.kind(&["Setting", "Primitive"])? {
-        "Setting" => CentredOrthorhombicCell::Setting(o.member("orthorhombicSetting")?),
+    Ok(match o.kind(&["Conventional", "Primitive"])? {
+        "Conventional" => CentredOrthorhombicCell::Conventional(o.member("orthorhombicSetting")?),
         _ => CentredOrthorhombicCell::Primitive,
     })
 }

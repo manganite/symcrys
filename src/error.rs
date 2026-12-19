@@ -6,8 +6,9 @@ use std::fmt;
 
 use crate::math::Rational;
 use crate::tolerances::{
-    EXACT_DENOMINATOR, EXACT_FRACTION_EPSILON, EXACT_GROUP_MATCH, FLAT_CELL_RATIO,
-    HALF_LEAST_DISTANCE, IDEAL_PASSES, IDEAL_RESIDUAL, NEAR_COPIES_FACTOR,
+    EXACT_GROUP_MATCH, EXACT_GROUP_PASSES, EXACT_GROUP_RESIDUAL, FLAT_CELL_RATIO,
+    HALF_LEAST_DISTANCE, NEAR_COPIES_FACTOR, WRITTEN_FRACTION_DENOMINATOR,
+    WRITTEN_FRACTION_EPSILON,
 };
 
 /// The result of a fallible operation of the crate.
@@ -121,7 +122,7 @@ pub enum Error {
         expected: Cow<'static, str>,
     },
     /// A list of operations that is not a group, for the reason given.
-    NotAGroup(GroupDefect),
+    NotGroup(GroupDefect),
     /// A group with more elements than the bound of its kind.
     OrderExceeded {
         /// The largest order allowed.
@@ -136,7 +137,7 @@ pub enum Error {
         deviation: f64,
     },
     /// A box that meets more symmetry elements than the bound.
-    ElementsExceeded {
+    SymmetryElementsExceeded {
         /// The number of symmetry elements the box meets;
         /// [`LARGEST_EXACT_COUNT`](crate::tolerances::LARGEST_EXACT_COUNT) where it is that many
         /// or more.
@@ -153,8 +154,8 @@ pub enum Error {
     },
     /// A setting index that the group does not have.
     UnknownSetting {
-        /// The 1-based index as given.
-        index: usize,
+        /// The number as given, counted from 1.
+        number: usize,
         /// The number of settings of the group, numbered from 1.
         count: usize,
     },
@@ -182,7 +183,7 @@ pub enum Error {
     /// other than 1, 2, 3, 4, 5 or 6: a Cartesian group is a crystallographic point group or an
     /// icosahedral group, whose rotations have these orders (`docs/conventions.md`,
     /// "Tolerances").
-    RotationOrder {
+    NotCrystallographicOrder {
         /// The 0-based position of the operation in the list; none for an element the operations
         /// generate.
         index: Option<usize>,
@@ -200,7 +201,7 @@ pub enum Error {
         tolerance: f64,
         /// The largest operator distance ‖A − E‖₂ of an operation from its exact counterpart, how
         /// far it moves a unit vector from where the exact one moves it.
-        deviation: f64,
+        operator_deviation: f64,
     },
     /// Operations of a group modulo ℤᴺ in a basis of their lattice that the changes of basis tried
     /// ([`AffineGroup::space_group`](crate::AffineGroup::space_group)) do not reach from a
@@ -259,7 +260,7 @@ pub enum ToleranceDefect {
     /// element.
     Unsettled,
     /// The group made exact is orthogonal and closed under products only to these, not to
-    /// [`IDEAL_RESIDUAL`].
+    /// [`EXACT_GROUP_RESIDUAL`].
     Residual {
         /// The largest entry of `|MᵀM − 1|`.
         orthogonality: f64,
@@ -293,9 +294,9 @@ impl fmt::Display for ToleranceDefect {
             ),
             Self::Unsettled => write!(
                 f,
-                "the averaging that makes the group exact does not settle within {IDEAL_PASSES} \
-                 passes (the groups of the catalogue settle in a quarter of them), or a product \
-                 lies near no element; {errors_above}"
+                "the averaging that makes the group exact does not settle within \
+                 {EXACT_GROUP_PASSES} passes (the groups of the catalogue settle in a quarter of \
+                 them), or a product lies near no element; {errors_above}"
             ),
             Self::Residual {
                 orthogonality,
@@ -304,10 +305,10 @@ impl fmt::Display for ToleranceDefect {
                 f,
                 "the group made exact misses orthogonality by {orthogonality:.2e} and closure \
                  under products by {closure:.2e} per entry, where both must lie below \
-                 {IDEAL_RESIDUAL:.0e} (which every group of the catalogue made exact meets by \
-                 three orders of magnitude): the matrices lie too far from one group, or the \
-                 tolerance takes distinct operations for one; give the matrices to more digits, or \
-                 a tolerance under which distinct operations stay apart"
+                 {EXACT_GROUP_RESIDUAL:.0e} (which every group of the catalogue made exact meets \
+                 by three orders of magnitude): the matrices lie too far from one group, or the \
+                 tolerance takes distinct operations for one; give the matrices to more digits, \
+                 or a tolerance under which distinct operations stay apart"
             ),
             Self::FarFrom { index, deviation } => write!(
                 f,
@@ -361,7 +362,7 @@ impl fmt::Display for ConventionalDefect {
 #[non_exhaustive]
 pub enum GroupDefect {
     /// The identity is not in the list.
-    MissingIdentity,
+    IdentityMissing,
     /// Two entries are the same operation (modulo the lattice of translations of the group).
     Duplicate {
         /// The first of the two.
@@ -471,10 +472,10 @@ impl fmt::Display for Error {
                 f,
                 "change of coordinates: component {component} (counted from 0, {value:?}) of the \
                  origin shift is no fraction written to rounding, within \
-                 {EXACT_FRACTION_EPSILON:.0e} of a fraction with a denominator of at most \
-                 {EXACT_DENOMINATOR} (1/4 written as 0.25, 1/3 to ten digits as 0.3333333333): a \
-                 change of coordinates is exact; subtract a shift computed from a structure from \
-                 the points"
+                 {WRITTEN_FRACTION_EPSILON:.0e} of a fraction with a denominator of at most \
+                 {WRITTEN_FRACTION_DENOMINATOR} (1/4 written as 0.25, 1/3 to ten digits as \
+                 0.3333333333): a change of coordinates is exact; subtract a shift computed from a \
+                 structure from the points"
             ),
             Self::InvalidTolerance { value, kind, bound } => {
                 write!(
@@ -496,7 +497,7 @@ impl fmt::Display for Error {
                 "{input:?} names more than one: {}; give one of them",
                 candidates.join(", ")
             ),
-            Self::NotAGroup(defect) => write!(
+            Self::NotGroup(defect) => write!(
                 f,
                 "the list is no group: {defect}; complete it to the group its operations \
                  generate, with no element twice"
@@ -519,7 +520,7 @@ impl fmt::Display for Error {
                  (such as equal edges and angles of 90° or 120°), or a tolerance above the \
                  rounding of the cell parameters"
             ),
-            Self::ElementsExceeded { count, bound } => {
+            Self::SymmetryElementsExceeded { count, bound } => {
                 let at_least = if *count == crate::tolerances::LARGEST_EXACT_COUNT {
                     "at least "
                 } else {
@@ -532,13 +533,13 @@ impl fmt::Display for Error {
                      box"
                 )
             }
-            Self::UnknownSetting { index, count: 1 } => write!(
+            Self::UnknownSetting { number, count: 1 } => write!(
                 f,
-                "setting {index} does not exist: the group has one setting, setting 1"
+                "setting {number} does not exist: the group has one setting, setting 1"
             ),
-            Self::UnknownSetting { index, count } => write!(
+            Self::UnknownSetting { number, count } => write!(
                 f,
-                "setting {index} does not exist: the group has {count} settings, numbered from 1"
+                "setting {number} does not exist: the group has {count} settings, numbered from 1"
             ),
             Self::NotOrthogonal { index, deviation } => write!(
                 f,
@@ -547,7 +548,7 @@ impl fmt::Display for Error {
                  below the tolerance; give the matrix in a Cartesian frame, and a tolerance above \
                  its rounding"
             ),
-            Self::RotationOrder { index, deviation } => {
+            Self::NotCrystallographicOrder { index, deviation } => {
                 match index {
                     Some(index) => write!(f, "operation {index} (counted from 0)")?,
                     None => f.write_str("an element that the Cartesian operations generate")?,
@@ -579,13 +580,14 @@ impl fmt::Display for Error {
             ),
             Self::ToleranceBelowDeviation {
                 tolerance,
-                deviation,
+                operator_deviation,
             } => write!(
                 f,
-                "the tolerance for directions, {tolerance:?}, is below {deviation:?}: made exact, \
-                 the operations move a unit vector by up to that much from where the operations \
-                 given move it, so that within a smaller tolerance they do not decide whether a \
-                 direction lies on a symmetry element; pass a tolerance of {deviation:?} or more, \
+                "the tolerance for directions, {tolerance:?}, is below {operator_deviation:?}: \
+                 made exact, the operations move a unit vector by up to that much from where the \
+                 operations given move it, so that within a smaller tolerance they do not decide \
+                 whether a direction lies on a symmetry element; pass a tolerance of \
+                 {operator_deviation:?} or more, \
                  or give the operations to more digits"
             ),
             Self::NotConventional(defect) => write!(
@@ -637,7 +639,7 @@ impl fmt::Display for Error {
 impl fmt::Display for GroupDefect {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::MissingIdentity => f.write_str("the identity is not in the list"),
+            Self::IdentityMissing => f.write_str("the identity is not in the list"),
             Self::Duplicate { first, second } => write!(
                 f,
                 "entries {first} and {second} (counted from 0) are one operation (modulo the \
@@ -783,12 +785,12 @@ mod tests {
                 "\"1/x\" is not a fraction n/d of integers",
             ),
             (
-                Error::NotAGroup(GroupDefect::MissingIdentity),
+                Error::NotGroup(GroupDefect::IdentityMissing),
                 "the list is no group: the identity is not in the list; complete it to the group \
                  its operations generate, with no element twice",
             ),
             (
-                Error::NotAGroup(GroupDefect::Duplicate {
+                Error::NotGroup(GroupDefect::Duplicate {
                     first: 1,
                     second: 3,
                 }),
@@ -797,7 +799,7 @@ mod tests {
                  generate, with no element twice",
             ),
             (
-                Error::NotAGroup(GroupDefect::ProductMissing { left: 2, right: 5 }),
+                Error::NotGroup(GroupDefect::ProductMissing { left: 2, right: 5 }),
                 "the list is no group: the product of entries 2 and 5 (counted from 0), entry 5 \
                  applied first, is not in the list; complete it to the group its operations \
                  generate, with no element twice",
@@ -824,7 +826,7 @@ mod tests {
                  parameters",
             ),
             (
-                Error::ElementsExceeded {
+                Error::SymmetryElementsExceeded {
                     count: 4_000_004,
                     bound: 1_000_000,
                 },
@@ -840,11 +842,17 @@ mod tests {
                  them",
             ),
             (
-                Error::UnknownSetting { index: 4, count: 3 },
+                Error::UnknownSetting {
+                    number: 4,
+                    count: 3,
+                },
                 "setting 4 does not exist: the group has 3 settings, numbered from 1",
             ),
             (
-                Error::UnknownSetting { index: 2, count: 1 },
+                Error::UnknownSetting {
+                    number: 2,
+                    count: 1,
+                },
                 "setting 2 does not exist: the group has one setting, setting 1",
             ),
             (
@@ -873,7 +881,7 @@ mod tests {
                  operation a tolerance above its rounding",
             ),
             (
-                Error::RotationOrder {
+                Error::NotCrystallographicOrder {
                     index: Some(1),
                     deviation: 0.25,
                 },
@@ -887,7 +895,7 @@ mod tests {
                  of such a group",
             ),
             (
-                Error::RotationOrder {
+                Error::NotCrystallographicOrder {
                     index: None,
                     deviation: 0.25,
                 },
@@ -949,7 +957,7 @@ mod tests {
             (
                 Error::ToleranceBelowDeviation {
                     tolerance: 1e-7,
-                    deviation: 2e-6,
+                    operator_deviation: 2e-6,
                 },
                 "the tolerance for directions, 1e-7, is below 2e-6: made exact, the operations \
                  move a unit vector by up to that much from where the operations given move it, \
@@ -1033,17 +1041,17 @@ mod tests {
             Error::InvalidTolerance { .. } => "InvalidTolerance",
             Error::DivisionByZero { .. } => "DivisionByZero",
             Error::Parse { .. } => "Parse",
-            Error::NotAGroup(GroupDefect::MissingIdentity) => "MissingIdentity",
-            Error::NotAGroup(GroupDefect::Duplicate { .. }) => "Duplicate",
-            Error::NotAGroup(GroupDefect::ProductMissing { .. }) => "ProductMissing",
+            Error::NotGroup(GroupDefect::IdentityMissing) => "IdentityMissing",
+            Error::NotGroup(GroupDefect::Duplicate { .. }) => "Duplicate",
+            Error::NotGroup(GroupDefect::ProductMissing { .. }) => "ProductMissing",
             Error::OrderExceeded { .. } => "OrderExceeded",
             Error::MetricNotKept { .. } => "MetricNotKept",
-            Error::ElementsExceeded { .. } => "ElementsExceeded",
+            Error::SymmetryElementsExceeded { .. } => "SymmetryElementsExceeded",
             Error::Ambiguous { .. } => "Ambiguous",
             Error::UnknownSetting { .. } => "UnknownSetting",
             Error::NotOrthogonal { .. } => "NotOrthogonal",
             Error::NotCrystallographic { .. } => "NotCrystallographic",
-            Error::RotationOrder { .. } => "RotationOrder",
+            Error::NotCrystallographicOrder { .. } => "NotCrystallographicOrder",
             Error::NoGroupWithin(ToleranceDefect::NearCopies { .. }) => "NearCopies",
             Error::NoGroupWithin(ToleranceDefect::Unsettled) => "Unsettled",
             Error::NoGroupWithin(ToleranceDefect::Residual { .. }) => "Residual",
@@ -1100,12 +1108,14 @@ mod tests {
 
     #[test]
     fn a_refused_tolerance_of_every_kind_says_why_its_bound_holds() {
-        use crate::tolerances::{Components, Directions, Metric, Operations, Points, Tolerance};
+        use crate::tolerances::{
+            Components, Directions, MetricTensors, Operations, Points, Tolerance,
+        };
         for refused in [
             Tolerance::<Operations>::new(0.0).err(),
             Tolerance::<Directions>::new(0.0).err(),
             Tolerance::<Points>::new(0.0).err(),
-            Tolerance::<Metric>::new(0.0).err(),
+            Tolerance::<MetricTensors>::new(0.0).err(),
             Tolerance::<Components>::new(0.0).err(),
         ] {
             let error = refused.expect("0 is refused");
@@ -1138,7 +1148,7 @@ mod tests {
     #[test]
     fn a_count_of_symmetry_elements_at_the_largest_exact_count_is_at_least_it() {
         assert_eq!(
-            Error::ElementsExceeded {
+            Error::SymmetryElementsExceeded {
                 count: crate::tolerances::LARGEST_EXACT_COUNT,
                 bound: 1_000_000
             }

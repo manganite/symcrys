@@ -6,7 +6,8 @@
 //! every answer is the crate's.
 
 use symcrys::{
-    MagneticWyckoffPosition, Metric, Points, Tolerance, WyckoffDistanceOptions, WyckoffPosition,
+    MagneticWyckoffPosition, MetricTensors, Points, Tolerance, WyckoffDistanceOptions,
+    WyckoffPosition,
 };
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
@@ -57,7 +58,7 @@ pub(crate) fn points_tolerance(
 ///
 /// # Errors
 ///
-/// The refusals of the boundary for the key, the index and the point; a `RangeError` for a point
+/// The refusals of the boundary for the key, the number and the point; a `RangeError` for a point
 /// of another dimension; the crate's refusals.
 #[wasm_bindgen]
 pub fn setting_site_symmetry_point(
@@ -91,7 +92,7 @@ pub fn setting_site_symmetry_point(
 ///
 /// # Errors
 ///
-/// The refusals of the boundary for the key, the index and the point; a `RangeError` for a point
+/// The refusals of the boundary for the key, the number and the point; a `RangeError` for a point
 /// of another dimension; the crate's refusals.
 #[wasm_bindgen]
 pub fn setting_orbit_point(
@@ -150,7 +151,7 @@ impl<const N: usize> Encode for MagneticWyckoffPosition<N> {
 ///
 /// # Errors
 ///
-/// The refusals of the boundary for the key, the index and the point; a `RangeError` for a point
+/// The refusals of the boundary for the key, the number and the point; a `RangeError` for a point
 /// of another dimension; the crate's refusals.
 #[wasm_bindgen]
 pub fn setting_wyckoff_position(
@@ -180,7 +181,7 @@ pub fn setting_wyckoff_position(
 ///
 /// # Errors
 ///
-/// The refusals of the boundary for the key and the index of an instance that is none.
+/// The refusals of the boundary for the key and the number of an instance that is none.
 #[wasm_bindgen]
 pub fn setting_wyckoff_positions(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
@@ -223,8 +224,8 @@ fn distance_options<const N: usize>(
             options.lattice_basis(crate::lattice::lattice::<N>(rows, "the basis", operation)?);
     }
     if let Some(t) = tolerance {
-        options =
-            options.tolerance(Tolerance::<Metric>::try_from(t).map_err(Refusal::of(operation))?);
+        options = options
+            .tolerance(Tolerance::<MetricTensors>::try_from(t).map_err(Refusal::of(operation))?);
     }
     Ok(options)
 }
@@ -235,7 +236,7 @@ fn distance_options<const N: usize>(
 ///
 /// # Errors
 ///
-/// The refusals of the boundary for the key, the index, the point and the basis; a `TypeError` for
+/// The refusals of the boundary for the key, the number, the point and the basis; a `TypeError` for
 /// an exact point with options; a `RangeError` for a point or basis of another dimension; the
 /// crate's refusals.
 #[wasm_bindgen]

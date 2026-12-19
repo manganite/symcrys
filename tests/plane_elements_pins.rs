@@ -56,7 +56,7 @@ fn every_symmetry_element_in_the_itc_baseline_gives_what_symcrys_gives() {
         };
         let group = plane_group(key).unwrap_or_else(|| panic!("no plane group {key}"));
         // The baseline asks for the elements in the box [0, 1]².
-        let one = Vector::new([Rational::integer(1).unwrap(); 2]);
+        let one = Vector::new([Rational::from(1); 2]);
         let elements = group
             .default_setting()
             .symmetry_elements_in(Vector::zero(), one)

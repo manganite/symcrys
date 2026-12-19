@@ -444,14 +444,14 @@ impl FromStr for OrthorhombicSetting {
 #[must_use]
 pub enum CentredOrthorhombicCell {
     /// The conventional cell in a setting.
-    Setting(OrthorhombicSetting),
+    Conventional(OrthorhombicSetting),
     /// The primitive cell of the standard setting.
     Primitive,
 }
 
 impl Default for CentredOrthorhombicCell {
     fn default() -> Self {
-        Self::Setting(OrthorhombicSetting::Abc)
+        Self::Conventional(OrthorhombicSetting::Abc)
     }
 }
 
@@ -792,8 +792,8 @@ impl LatticeCell {
             }
             Self::OP(s)
             | Self::OS(s)
-            | Self::OI(CentredOrthorhombicCell::Setting(s))
-            | Self::OF(CentredOrthorhombicCell::Setting(s)) => integer(*s.basis().rows()),
+            | Self::OI(CentredOrthorhombicCell::Conventional(s))
+            | Self::OF(CentredOrthorhombicCell::Conventional(s)) => integer(*s.basis().rows()),
             Self::OI(CentredOrthorhombicCell::Primitive)
             | Self::CI(CentredCubicCell::Primitive) => body_centred_primitive(),
             Self::OF(CentredOrthorhombicCell::Primitive)

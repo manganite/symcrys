@@ -30,7 +30,7 @@ use crate::tensor::{
     IntrinsicSymmetry, MagneticTensorProperty, MagneticTensorSpec, Tensor, TensorKind,
     TensorProperty, TensorRank, TensorSpec, TimeParity,
 };
-use crate::{Hkil, IndexForm, OperationDescription, SymbolicIndices, Uvtw};
+use crate::{Hkil, OperationDescription, SymbolicIndex, SymbolicIndices, Uvtw};
 use crate::{Operations, Tolerance, ToleranceKind};
 
 /// The text form of a value, refused where it would not be read back as the same value (a value
@@ -130,7 +130,7 @@ text_n!(
     Uvw,
     Hkl,
     Coordinates,
-    IndexForm,
+    SymbolicIndex,
     SymbolicIndices,
     OperationDescription
 );
@@ -246,7 +246,7 @@ impl<K: CatalogueKey + Serialize> Serialize for Setting<K> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let mut s = serializer.serialize_struct("Setting", 2)?;
         s.serialize_field("key", &self.key())?;
-        s.serialize_field("setting", &self.index())?;
+        s.serialize_field("setting", &self.number())?;
         s.end()
     }
 }
@@ -276,7 +276,7 @@ impl Serialize for TensorRank {
 impl<'de> Deserialize<'de> for TensorRank {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let n = usize::deserialize(deserializer)?;
-        Self::new(n).map_err(de::Error::custom)
+        Self::try_from(n).map_err(de::Error::custom)
     }
 }
 
@@ -502,7 +502,7 @@ impl Serialize for TensorSpec {
         let mut s = serializer.serialize_struct("TensorSpec", 3)?;
         s.serialize_field("rank", &self.rank())?;
         s.serialize_field("kind", &self.kind())?;
-        s.serialize_field("intrinsic", &self.intrinsic())?;
+        s.serialize_field("intrinsic_symmetry", &self.intrinsic_symmetry())?;
         s.end()
     }
 }
@@ -514,10 +514,10 @@ impl<'de> Deserialize<'de> for TensorSpec {
         struct Raw {
             rank: TensorRank,
             kind: TensorKind,
-            intrinsic: IntrinsicSymmetry,
+            intrinsic_symmetry: IntrinsicSymmetry,
         }
         let raw = Raw::deserialize(deserializer)?;
-        Self::new(raw.rank, raw.kind, raw.intrinsic).map_err(de::Error::custom)
+        Self::new(raw.rank, raw.kind, raw.intrinsic_symmetry).map_err(de::Error::custom)
     }
 }
 

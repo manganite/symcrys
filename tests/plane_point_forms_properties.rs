@@ -42,7 +42,7 @@ fn laws<D: Direction<2>>(s: Setting<PlanePointGroup>, d: D, scaled: D) {
 
 /// The point with the integer coordinates `v`.
 fn point(v: [i64; 2]) -> Vector<Rational, 2> {
-    Vector::new(v.map(|x| Rational::integer(x).unwrap()))
+    Vector::new(v.map(|x| Rational::try_from(x).unwrap()))
 }
 
 /// The point u,v has the site symmetry of the direction `[uv]`, and every point of its orbit lies

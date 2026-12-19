@@ -676,7 +676,7 @@ impl std::ops::Deref for Limbs<'_> {
 
 impl BigInt {
     /// The value of a sign and a magnitude in limbs, in its one form.
-    fn normalized(negative: bool, mut magnitude: Vec<u64>) -> Self {
+    fn normalised(negative: bool, mut magnitude: Vec<u64>) -> Self {
         while magnitude.last() == Some(&0) {
             magnitude.pop();
         }
@@ -708,7 +708,7 @@ impl BigInt {
     fn from_u128(negative: bool, m: u128) -> Self {
         #[allow(clippy::cast_possible_truncation)]
         Self::of_u128(negative, m)
-            .unwrap_or_else(|| Self::normalized(negative, vec![m as u64, (m >> 64) as u64]))
+            .unwrap_or_else(|| Self::normalised(negative, vec![m as u64, (m >> 64) as u64]))
     }
 
     /// The sign and the limbs of the magnitude.
@@ -826,7 +826,7 @@ impl BigInt {
         let len = a.len().max(b.len());
         let (mut q, mut r, mut d) = (vec![0; len], vec![0; len], vec![0; len]);
         div_rem_limbs(&a, &b, &mut q, &mut r, &mut d);
-        let (q, r) = (Self::normalized(false, q), Self::normalized(false, r));
+        let (q, r) = (Self::normalised(false, q), Self::normalised(false, r));
         let sign = |v: Self| {
             if divisor_negative { v.neg() } else { v }
         };
@@ -851,7 +851,7 @@ impl BigInt {
         let mut out = vec![0; a.len() + b.len()];
         let overflow = mul_limbs(&a, &b, &mut out);
         debug_assert!(!overflow, "a product has at most the limbs of its factors");
-        Self::normalized(sa != sb, out)
+        Self::normalised(sa != sb, out)
     }
 
     /// The exact sum.
@@ -866,7 +866,7 @@ impl BigInt {
         if sa == sb {
             let mut out = vec![0; n + 1];
             add_limbs(&a, &b, &mut out);
-            return Self::normalized(sa, out);
+            return Self::normalised(sa, out);
         }
         let (larger, smaller, negative) = match cmp_limbs(&a, &b) {
             Ordering::Equal => return Self::from_i64(0),
@@ -875,7 +875,7 @@ impl BigInt {
         };
         let mut out = vec![0; larger.len()];
         sub_limbs(larger, smaller, &mut out);
-        Self::normalized(negative, out)
+        Self::normalised(negative, out)
     }
 
     /// The exact difference.
@@ -895,7 +895,7 @@ impl BigInt {
             Repr::Large {
                 negative,
                 magnitude,
-            } => Self::normalized(!negative, magnitude.clone()),
+            } => Self::normalised(!negative, magnitude.clone()),
         }
     }
 
@@ -911,7 +911,7 @@ impl BigInt {
         let mut out = vec![0; a.len() + bits as usize / 64 + 1];
         let overflow = shl_limbs(&a, bits, &mut out);
         debug_assert!(!overflow, "the shifted value has room");
-        Self::normalized(negative, out)
+        Self::normalised(negative, out)
     }
 
     /// The greatest common divisor of the magnitudes, `gcd(0, b) = |b|`.
@@ -929,14 +929,14 @@ impl BigInt {
         let (mut a, mut b) = (padded(&a), padded(&b));
         let (mut q, mut r, mut d) = (vec![0; n], vec![0; n], vec![0; n]);
         gcd_limbs(&mut a, &mut b, &mut q, &mut r, &mut d);
-        Self::normalized(false, a)
+        Self::normalised(false, a)
     }
 
     /// The magnitude.
     pub(crate) fn abs(&self) -> Self {
         match &self.0 {
             Repr::Small(v) => Self::from_u128(false, v.unsigned_abs()),
-            Repr::Large { magnitude, .. } => Self::normalized(false, magnitude.clone()),
+            Repr::Large { magnitude, .. } => Self::normalised(false, magnitude.clone()),
         }
     }
 

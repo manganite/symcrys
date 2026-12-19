@@ -20,7 +20,7 @@ use crate::math::fraction::binary;
 use crate::math::matrix::cofactor;
 use crate::math::wide::BigInt;
 use crate::op::{PointOp, TimeReversal};
-use crate::tolerances::{Metric, Tolerance};
+use crate::tolerances::{MetricTensors, Tolerance};
 
 type Exact<const N: usize> = [[BigInt; N]; N];
 
@@ -128,7 +128,11 @@ impl<const N: usize> ExactMetric<N> {
     }
 
     /// Whether W keeps the metric within the tolerance, decided exactly.
-    pub(crate) fn keeps_within(&self, w: &Matrix<i64, N>, tolerance: Tolerance<Metric>) -> bool {
+    pub(crate) fn keeps_within(
+        &self,
+        w: &Matrix<i64, N>,
+        tolerance: Tolerance<MetricTensors>,
+    ) -> bool {
         self.keeps(w, binary(tolerance.value()))
     }
 }
@@ -176,7 +180,7 @@ impl<const N: usize> LatticeBasis<N> {
     pub fn operations_in_bravais_group_with<T: TimeReversal>(
         &self,
         operations: &[PointOp<N, T>],
-        tolerance: Tolerance<Metric>,
+        tolerance: Tolerance<MetricTensors>,
     ) -> Result<Vec<usize>> {
         crate::error::named("LatticeBasis::operations_in_bravais_group_with", || {
             // The classes of equal linear parts: the answer depends on W alone.

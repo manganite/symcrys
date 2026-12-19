@@ -44,7 +44,7 @@ test('the crystal classes are the 32 of ITA in its order, with its symbols and o
     const key = CrystalClass.of(symbol);
     assert.equal(key, CrystalClass.ALL[i]);
     assert.equal(key.ordinal(), i);
-    assert.equal(key.schoenflies(), schoenflies);
+    assert.equal(key.schoenfliesSymbol(), schoenflies);
     assert.equal(key.order(), order);
     // The Schoenflies symbol names the class too.
     assert.equal(CrystalClass.of(schoenflies), key);
@@ -111,8 +111,8 @@ test('the crystal systems and lattice systems are those of ITA', () => {
 test('the Shubnikov symbols are those of ITC Vol. D', () => {
   // ITC Vol. D, 2nd ed. (2013), Table 1.5.2.3 (pp. 111–112), as the crate's tests read it: the
   // overbar of a rotoreflection a combining overline, the centred dot a middle dot.
-  assert.equal(CrystalClass.of('mmm').shubnikov(), 'm·2:m');
-  assert.equal(CrystalClass.of('m-3m').shubnikov(), '6̅/4');
+  assert.equal(CrystalClass.of('mmm').shubnikovSymbol(), 'm·2:m');
+  assert.equal(CrystalClass.of('m-3m').shubnikovSymbol(), '6̅/4');
 });
 
 test('the plane point groups are the 10 of ITA in its order', () => {

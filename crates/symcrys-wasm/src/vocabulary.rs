@@ -1,6 +1,6 @@
 //! The vocabulary of the point groups (`crates/MAPPING.md`, the modules `crystal_classes`,
 //! `plane_point_groups` and `line_point_groups`, and `TensorProperty`): the crystal systems and
-//! crystal families of space and of the plane, the kinds of crystal forms, the condition on (hhl)
+//! crystal families of space and of the plane, the types of crystal forms, the condition on (hhl)
 //! and the tensor properties, enumerations of rule E by the names of their variants; the
 //! eigensymmetry of rule D as an object told apart by `kind`; and their functions, each the
 //! crate's. The vocabulary of the lattices (`crates/MAPPING.md`, the module `lattices`) is that of
@@ -200,33 +200,35 @@ parse_function!(
     "TensorProperty.parse"
 );
 
-/// `CrystalSystem.family(x)`: the crystal family of the system.
+/// `CrystalSystem.crystalFamily(x)`: the crystal family of the system.
 ///
 /// # Errors
 ///
 /// A `TypeError` for a value that is no member.
 #[wasm_bindgen]
-pub fn crystal_system_family(
-    #[wasm_bindgen(unchecked_param_type = "string")] x: &JsValue,
-) -> Result<String, JsValue> {
-    Ok(member::<CrystalSystem>(x, "x", "CrystalSystem.family")?
-        .family()
-        .name()
-        .to_owned())
-}
-
-/// `PlaneCrystalSystem.family(x)`: the crystal family of the system of the plane.
-///
-/// # Errors
-///
-/// A `TypeError` for a value that is no member.
-#[wasm_bindgen]
-pub fn plane_crystal_system_family(
+pub fn crystal_system_crystal_family(
     #[wasm_bindgen(unchecked_param_type = "string")] x: &JsValue,
 ) -> Result<String, JsValue> {
     Ok(
-        member::<PlaneCrystalSystem>(x, "x", "PlaneCrystalSystem.family")?
-            .family()
+        member::<CrystalSystem>(x, "x", "CrystalSystem.crystalFamily")?
+            .crystal_family()
+            .name()
+            .to_owned(),
+    )
+}
+
+/// `PlaneCrystalSystem.crystalFamily(x)`: the crystal family of the system of the plane.
+///
+/// # Errors
+///
+/// A `TypeError` for a value that is no member.
+#[wasm_bindgen]
+pub fn plane_crystal_system_crystal_family(
+    #[wasm_bindgen(unchecked_param_type = "string")] x: &JsValue,
+) -> Result<String, JsValue> {
+    Ok(
+        member::<PlaneCrystalSystem>(x, "x", "PlaneCrystalSystem.crystalFamily")?
+            .crystal_family()
             .name()
             .to_owned(),
     )
@@ -298,12 +300,12 @@ pub fn plane_lattice_system_holohedry(
     Ok(key_result(holohedry, OPERATION)?)
 }
 
-/// The names of a kind of crystal form, as the crate gives them.
+/// The names of a type of crystal form, as the crate gives them.
 fn names(names: &[&str]) -> Vec<String> {
     names.iter().map(|&n| n.to_owned()).collect()
 }
 
-/// `CrystalFormType.names(x)`: the names of the kind of form.
+/// `CrystalFormType.names(x)`: the names of the type of form.
 ///
 /// # Errors
 ///
@@ -317,7 +319,7 @@ pub fn crystal_form_type_names(
     ))
 }
 
-/// `CrystalFormType.faces(x)`: the number of faces of the kind of form.
+/// `CrystalFormType.faces(x)`: the number of faces of the type of form.
 ///
 /// # Errors
 ///
@@ -333,7 +335,7 @@ pub fn crystal_form_type_faces(
     )?)
 }
 
-/// `CrystalFormType.hhlCondition(x)`: the condition on the indices of the kind of form, by the
+/// `CrystalFormType.hhlCondition(x)`: the condition on the indices of the type of form, by the
 /// name of its variant; none for most kinds.
 ///
 /// # Errors
@@ -404,7 +406,7 @@ fn eigensymmetry(
     )
 }
 
-/// `CrystalFormType.eigensymmetry(x)`: the eigensymmetry of the kind of form.
+/// `CrystalFormType.eigensymmetry(x)`: the eigensymmetry of the type of form.
 ///
 /// # Errors
 ///
@@ -459,7 +461,7 @@ pub fn eigensymmetry_from_json(
     Ok(to_js(&Eigen::from(read)))
 }
 
-/// `PlaneCrystalFormType.names(x)`: the names of the kind of form.
+/// `PlaneCrystalFormType.names(x)`: the names of the type of form.
 ///
 /// # Errors
 ///
@@ -473,7 +475,7 @@ pub fn plane_crystal_form_type_names(
     ))
 }
 
-/// `PlaneCrystalFormType.edges(x)`: the number of edges of the kind of form.
+/// `PlaneCrystalFormType.edges(x)`: the number of edges of the type of form.
 ///
 /// # Errors
 ///
@@ -504,7 +506,7 @@ pub fn plane_crystal_form_type_eigensymmetry(
     Ok(key_result(group, OPERATION)?)
 }
 
-/// `LineCrystalFormType.names(x)`: the names of the kind of form.
+/// `LineCrystalFormType.names(x)`: the names of the type of form.
 ///
 /// # Errors
 ///
@@ -518,7 +520,7 @@ pub fn line_crystal_form_type_names(
     ))
 }
 
-/// `LineCrystalFormType.faces(x)`: the number of faces of the kind of form.
+/// `LineCrystalFormType.faces(x)`: the number of faces of the type of form.
 ///
 /// # Errors
 ///
@@ -535,7 +537,7 @@ pub fn line_crystal_form_type_faces(
 }
 
 /// `LineCrystalFormType.eigensymmetry(x)`: the ordinal of the point group of the line of the
-/// kind of form.
+/// type of form.
 ///
 /// # Errors
 ///

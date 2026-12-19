@@ -70,7 +70,7 @@ fn the_zero_vector_and_an_index_without_negation_are_refused() {
     // such components in its Wyckoff position.
     let big = s.orbit(Uvw([i64::MAX, 0, 0])).unwrap();
     assert_eq!(big.len(), 6);
-    let point = [i64::MAX, 1, 0].map(|x| Rational::integer(x).unwrap());
+    let point = [i64::MAX, 1, 0].map(|x| Rational::try_from(x).unwrap());
     let hk0 = s.wyckoff_position(Vector::new(point)).unwrap();
     assert_eq!(hk0.letter(), 'd');
 }
@@ -205,7 +205,7 @@ fn check_magnetic_site<D: Direction<3>>(s: Setting<MagneticPointGroup>, d: D) {
         let carried = default.operations()[j].transformed(found.change());
         assert_eq!(carried.unwrap(), *op, "{s:?} {d:?}");
     }
-    let of_family = s.family_group().setting().site_symmetry(d).unwrap();
+    let of_family = s.family_group_map().setting().site_symmetry(d).unwrap();
     let key = of_family.point_group().unwrap().key();
     assert_eq!(found.key().crystal_class(), key, "{s:?} {d:?}");
 }
@@ -237,7 +237,7 @@ fn a_site_symmetry_whose_operations_are_no_group_is_refused() {
     let _ = site.group.remove(0);
     assert!(matches!(
         site.point_group(),
-        Err(Error::NotAGroup(crate::error::GroupDefect::MissingIdentity))
+        Err(Error::NotGroup(crate::error::GroupDefect::IdentityMissing))
     ));
     // Beyond the largest order of a crystal class, the family of its point group.
     site.group = vec![PointOp::identity(); CRYSTAL_CLASS_ORDER + 1];
@@ -263,7 +263,7 @@ fn a_site_symmetry_whose_operations_are_no_group_is_refused() {
 fn a_translation_part_of_a_site_symmetry_group_that_does_not_fit_is_an_overflow() {
     use crate::op::{AffineOp, NonMagnetic};
     // w = 2⁶³ − 1, the largest numerator of a `Rational`; w + 1 does not fit.
-    let w = Rational::integer(i64::MAX).unwrap();
+    let w = Rational::try_from(i64::MAX).unwrap();
     let op = AffineOp::new(
         crate::math::Matrix::new([[-1]]),
         Vector::new([w]),
@@ -289,6 +289,6 @@ fn a_translation_part_of_a_site_symmetry_group_that_does_not_fit_is_an_overflow(
     let back = op.translated(&Vector::new([-1])).unwrap();
     assert_eq!(
         back.translation_part(),
-        &Vector::new([Rational::integer(i64::MAX - 1).unwrap()])
+        &Vector::new([Rational::try_from(i64::MAX - 1).unwrap()])
     );
 }

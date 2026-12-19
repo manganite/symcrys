@@ -10,7 +10,7 @@ import { SymbolicIndices, readSymbolic } from './indices.js';
 import { GIVEN, describe, given, instance, jsonObject } from './values.js';
 import type { CrystalFormType, LineCrystalFormType, PlaneCrystalFormType } from './vocabulary.js';
 
-/** The kind of crystal form of any dimension. The layer's own name: a published declaration
+/** The type of crystal form of any dimension. The layer's own name: a published declaration
  * writes the type out (`crates/MAPPING.md`, decision 24). */
 type AnyFormType = CrystalFormType | PlaneCrystalFormType | LineCrystalFormType;
 
@@ -122,7 +122,7 @@ export class CrystalForm<F> {
       }
       const millerIndices = SymbolicIndices.fromJSON(fields['millerIndices']);
       const { dimension } = millerIndices.toJSON();
-      // The kind of crystal form of the dimension, read by its name in the native module.
+      // The type of crystal form of the dimension, read by its name in the native module.
       const formType = call(() => native.crystal_form_type_from_json(fields['formType'], dimension)) as AnyFormType;
       return given(
         CrystalForm,
@@ -197,7 +197,7 @@ export class CrystalForm<F> {
   }
 
   /**
-   * The kind of the form.
+   * The type of the form.
    *
    * @example
    * ```ts

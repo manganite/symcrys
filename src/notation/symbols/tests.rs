@@ -19,7 +19,7 @@ fn every_representative_of_a_set_of_directions_gives_the_same_entry() {
                         position(&elements, direction(d.0)),
                         first,
                         "{group:?} {} {d:?}",
-                        setting.index()
+                        setting.number()
                     );
                 }
             }

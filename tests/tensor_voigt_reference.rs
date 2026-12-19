@@ -50,11 +50,11 @@ fn tensor_of(spec: TensorSpec) -> Vec<f64> {
         .map(|n| (1.7 * n as f64 + 0.3).sin() + 0.1 * n as f64)
         .collect();
     let last = matches!(
-        spec.intrinsic(),
+        spec.intrinsic_symmetry(),
         IntrinsicSymmetry::SymmetricLastPair | IntrinsicSymmetry::SymmetricPairs
     );
     let first = matches!(
-        spec.intrinsic(),
+        spec.intrinsic_symmetry(),
         IntrinsicSymmetry::SymmetricFirstPair | IntrinsicSymmetry::SymmetricPairs
     );
     (0..dim)
@@ -252,7 +252,7 @@ fn check_rank_3(name: &str, own: &[String], q: &Quantity, t: &[f64], v: &Voigt) 
     };
     assert_eq!(
         matches!(v, Voigt::SixByThree(_)),
-        q.spec.intrinsic() == IntrinsicSymmetry::SymmetricFirstPair
+        q.spec.intrinsic_symmetry() == IntrinsicSymmetry::SymmetricFirstPair
     );
     let mut checked = 0;
     for relation in own {

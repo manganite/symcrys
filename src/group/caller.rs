@@ -104,7 +104,7 @@ impl<const N: usize> AffineGroup<N> {
                         special: OnceLock::new(),
                     });
                 }
-                Err(Error::NotAGroup(_) | Error::OrderExceeded { .. }) => {}
+                Err(Error::NotGroup(_) | Error::OrderExceeded { .. }) => {}
                 Err(e) => return Err(e),
             }
             let elements = close(&law, operations)?;

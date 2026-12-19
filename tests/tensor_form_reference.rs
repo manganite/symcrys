@@ -6,7 +6,7 @@
 //!   monoclinic classes also with the axis parallel to Ox3 (unique axis c);
 //! - § 1.1.4.10.6 (pp. 27–29): the full forms (cells, links, signs and factors of the 6 × 6
 //!   matrices) of the 29 diagrams of fourth-rank tensors for crystal classes, with both index pairs
-//!   symmetric (p, π, Q) and with the pairs also interchangeable (c, s), in the ITC default
+//!   symmetric (p, π, Q) and with the pairs also exchangeable (c, s), in the ITC default
 //!   setting, from the basis directly and through `to_voigt` with the factors of each tensor. The
 //!   diagram of the spherical system, for which there is no class, is compared with the two
 //!   isotropic tensors written out by hand. The numbers of independent components alone are

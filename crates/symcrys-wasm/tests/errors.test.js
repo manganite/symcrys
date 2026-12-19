@@ -20,7 +20,7 @@ import {
   GroupDefect,
   Hkil,
   Hkl,
-  IndexForm,
+  SymbolicIndex,
   LatticeBasis,
   LineGroup,
   OperationDescription,
@@ -87,16 +87,16 @@ test('the data of an error holds the fields of its variant, named in camelCase',
 });
 
 test('an error names the operation as the caller called it', () => {
-  // The crate's operations `Rational::new`, `Rational::from_str`, `Rational::integer`.
+  // The crate's operations `Rational::new`, `Rational::from_str`, `Rational::try_from`.
   assert.equal(caught(() => new Rational(1, 0)).data.operation, 'Rational');
   assert.equal(caught(() => Rational.parse('1/0')).data.operation, 'Rational.parse');
-  assert.equal(caught(() => Rational.integer(2 ** 53)).data.operation, 'Rational.integer');
+  assert.equal(caught(() => Rational.from(2 ** 53)).data.operation, 'Rational.from');
   assert.equal(caught(() => Rational.fromJSON({ numerator: 1, denominator: 0 })).data.operation, 'Rational.fromJSON');
   assert.ok(caught(() => Rational.parse('1/0')).message.startsWith('Rational.parse: '));
 });
 
 test('a refusal of the boundary is an error of the language, not of the crate', () => {
-  const type = caught(() => Rational.integer(0.5));
+  const type = caught(() => Rational.from(0.5));
   assert.equal(Object.getPrototypeOf(type), TypeError.prototype);
   const range = caught(() => GroupDefect.format({ kind: 'Duplicate', first: -1, second: 0 }));
   assert.equal(Object.getPrototypeOf(range), RangeError.prototype);
@@ -131,7 +131,7 @@ test('the class of the errors is a subclass of RangeError', () => {
 });
 
 test('the defects are written by the crate', () => {
-  assert.equal(GroupDefect.format({ kind: 'MissingIdentity' }), 'the identity is not in the list');
+  assert.equal(GroupDefect.format({ kind: 'IdentityMissing' }), 'the identity is not in the list');
   assert.equal(
     GroupDefect.format({ kind: 'Duplicate', first: 1, second: 3 }),
     'entries 1 and 3 (counted from 0) are one operation (modulo the translations of the lattice)',
@@ -174,7 +174,7 @@ test('the defects are written by the crate', () => {
 });
 
 test('a value that is no defect is refused', () => {
-  for (const value of [null, 'MissingIdentity', {}, { kind: 'Unknown' }, { kind: 'Duplicate', first: 1 }]) {
+  for (const value of [null, 'IdentityMissing', {}, { kind: 'Unknown' }, { kind: 'Duplicate', first: 1 }]) {
     const e = caught(() => GroupDefect.format(value));
     assert.ok(e instanceof TypeError, String(value));
     assert.ok(e.message.startsWith('GroupDefect.format: the defect is no GroupDefect'), e.message);
@@ -207,8 +207,8 @@ test('a refusal of the crate whose remedy lies in an option or an argument of th
     [() => Hkl.parse('(12)', 3), 'the crate reads it in the dimension 1 or 2: pass one of them as the dimension'],
     [() => Uvw.parse('[1,0]', 3), 'the crate reads it in the dimension 2: pass 2 as the dimension'],
     [() => SymbolicIndices.parse('h,k,l', 2), 'the crate reads it in the dimension 3: pass 3 as the dimension'],
-    [() => IndexForm.parse('l', 2), 'the crate reads it in the dimension 3: pass 3 as the dimension'],
-    [() => IndexForm.parse('k', 1), 'the crate reads it in the dimension 2 or 3: pass one of them as the dimension'],
+    [() => SymbolicIndex.parse('l', 2), 'the crate reads it in the dimension 3: pass 3 as the dimension'],
+    [() => SymbolicIndex.parse('k', 1), 'the crate reads it in the dimension 2 or 3: pass one of them as the dimension'],
     [() => OperationDescription.parse('3+_111', 2), 'the crate reads it in the dimension 3: pass 3 as the dimension'],
     [() => Setting.parse(CrystalClass, 'p2mm'), 'the crate reads it in the family PlaneGroup or FriezeGroup: pass one of them as the family'],
     [() => Setting.parse(LineGroup, 'm'), 'the crate reads it in the family CrystalClass, MagneticPointGroup, PlanePointGroup or LinePointGroup: pass one of them as the family'],

@@ -57,21 +57,21 @@ fn printed(restrictions: &str, parameters: &str) -> CellRestrictions {
         }
     }
     let mut determined = Vec::new();
-    let mut non_acute = Vec::new();
+    let mut non_acute_angles = Vec::new();
     for name in parameters.split(", ") {
         match name.strip_suffix(" (c)") {
             Some(name) => {
                 determined.push(parameter(name));
-                non_acute.push(angle(name));
+                non_acute_angles.push(angle(name));
             }
             None => determined.push(parameter(name)),
         }
     }
     CellRestrictions {
         parameters: determined,
-        equal,
+        equal_parameters: equal,
         fixed_angles,
-        non_acute,
+        non_acute_angles,
     }
 }
 
@@ -100,13 +100,13 @@ fn turned(r: &CellRestrictions) -> CellRestrictions {
     fixed.sort_by_key(|&(x, _)| x);
     CellRestrictions {
         parameters: sorted(r.parameters.iter().copied().map(p).collect()),
-        equal: r
-            .equal
+        equal_parameters: r
+            .equal_parameters
             .iter()
             .map(|set| sorted(set.iter().copied().map(p).collect()))
             .collect(),
         fixed_angles: fixed,
-        non_acute: r.non_acute.iter().copied().map(a).collect(),
+        non_acute_angles: r.non_acute_angles.iter().copied().map(a).collect(),
     }
 }
 

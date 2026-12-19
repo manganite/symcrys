@@ -584,9 +584,9 @@ impl<const N: usize> Vector<f64, N> {
     ///
     /// [`Error::ZeroVector`] for the zero vector; [`Error::NotFinite`] for a component that is not
     /// finite.
-    pub fn normalize(&self) -> Result<Self> {
-        crate::error::named("Vector::normalize", || {
-            let operation = "Vector::normalize";
+    pub fn normalised(&self) -> Result<Self> {
+        crate::error::named("Vector::normalised", || {
+            let operation = "Vector::normalised";
             unit_ext(ext(self.components(), operation)?, operation)
         })
     }
@@ -1009,7 +1009,7 @@ impl<const N: usize> Matrix<f64, N> {
     /// The largest entry of `|MᵀM − 1|`, the deviation of the matrix from an orthogonal one;
     /// `NaN` if an entry is not finite, infinite if the deviation exceeds `f64::MAX`.
     #[must_use]
-    pub fn orthogonality_defect(&self) -> f64 {
+    pub fn orthogonality_deviation(&self) -> f64 {
         if plain(self.rows().iter().flatten()) {
             let mut d = 0.0_f64;
             for i in 0..N {
@@ -1020,7 +1020,7 @@ impl<const N: usize> Matrix<f64, N> {
             }
             return d;
         }
-        let Ok(a) = self.ext_rows("Matrix::orthogonality_defect") else {
+        let Ok(a) = self.ext_rows("Matrix::orthogonality_deviation") else {
             return f64::NAN;
         };
         let mut d = Ext::ZERO;
@@ -1471,7 +1471,7 @@ mod tests {
             2.615_306_767_986_563_8e60,
             1.190_808_145_034_356_4e-259,
         ];
-        let unit = Vector::new(v).normalize().unwrap();
+        let unit = Vector::new(v).normalised().unwrap();
         let n = Vector::new(v).norm().unwrap();
         assert_eq!(unit[2], v[2] / n);
         assert_eq!(unit[2].to_bits(), 6597);
@@ -1549,18 +1549,18 @@ mod tests {
             Err(Error::OutOfRange { .. })
         ));
         assert_eq!(
-            Vector::new([0.0, -3.0, 4.0]).normalize(),
+            Vector::new([0.0, -3.0, 4.0]).normalised(),
             Ok(Vector::new([0.0, -0.6, 0.8]))
         );
         assert!(matches!(
-            Vector::new([0.0, -0.0]).normalize(),
+            Vector::new([0.0, -0.0]).normalised(),
             Err(Error::ZeroVector { .. })
         ));
         assert!(matches!(
-            Vector::new([f64::NAN, 1.0]).normalize(),
+            Vector::new([f64::NAN, 1.0]).normalised(),
             Err(Error::NotFinite { .. })
         ));
-        let n = Vector::new([-0.0, 1e-300]).normalize().unwrap();
+        let n = Vector::new([-0.0, 1e-300]).normalised().unwrap();
         assert_eq!(n[0].to_bits(), 0.0_f64.to_bits(), "no negative zero");
     }
 
@@ -1585,7 +1585,7 @@ mod tests {
             Err(Error::NotFinite { .. })
         ));
         let rotation = Matrix::new([[0.0, -1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]]);
-        assert_eq!(rotation.orthogonality_defect(), 0.0);
+        assert_eq!(rotation.orthogonality_deviation(), 0.0);
         assert_eq!(rotation.inverse(), Ok(rotation.transpose()));
     }
 

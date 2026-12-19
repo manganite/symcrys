@@ -32,7 +32,7 @@ pub(crate) fn check_intrinsic_symmetry<const N: usize>(
     if scale == 0.0 {
         return Ok(());
     }
-    let perms = spec.intrinsic().permutations(spec.rank());
+    let perms = spec.intrinsic_symmetry().permutations(spec.rank());
     for (component, &x) in components.iter().enumerate() {
         for (partner, sign) in signed_orbit::<N>(component, rank, &perms)
             .into_iter()

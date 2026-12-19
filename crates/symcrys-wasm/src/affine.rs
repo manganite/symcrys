@@ -93,7 +93,7 @@ impl<const N: usize> AffineDescriptionParts<N> {
 ///
 /// # Errors
 ///
-/// The refusals of the boundary for the key and the index of an instance that is none.
+/// The refusals of the boundary for the key and the number of an instance that is none.
 #[wasm_bindgen]
 pub fn setting_describe_affine_operations(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,

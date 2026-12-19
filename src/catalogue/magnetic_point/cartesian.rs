@@ -12,7 +12,7 @@ impl CartesianFamily<3, Magnetic> for MagneticPointGroup {
     /// The basis of the crystal class in its setting.
     fn exact_basis_of(setting: Setting<Self>) -> Basis<3> {
         <CrystalClass as CartesianFamily<3, NonMagnetic>>::exact_basis_of(
-            setting.family_group().setting(),
+            setting.family_group_map().setting(),
         )
     }
 

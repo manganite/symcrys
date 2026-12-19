@@ -139,7 +139,7 @@ export const TensorRank: {
 
 /**
  * The symmetry of a tensor under the permutation of its own indices, by the name of its variant:
- * none, a symmetric first or last pair (the piezoelectric tensor, d_ijk = d_ikj), totally
+ * general (none), a symmetric first or last pair (the piezoelectric tensor, d_ijk = d_ikj), totally
  * symmetric, antisymmetric (rank 2), symmetric pairs (rank 4), symmetric pairs that are also
  * exchangeable (the elastic tensors, c_ijkl = c_klij).
  *
@@ -171,8 +171,8 @@ export const IntrinsicSymmetry: {
    */
   readonly ALL: readonly IntrinsicSymmetry[];
   /**
-   * Whether the intrinsic symmetry applies at the rank: every rank for none, from rank 2 for a
-   * symmetric pair or total symmetry, rank 2 for antisymmetry, rank 4 for symmetric pairs.
+   * Whether the intrinsic symmetry applies at the rank: every rank for the general one, from rank
+   * 2 for a symmetric pair or total symmetry, rank 2 for antisymmetry, rank 4 for symmetric pairs.
    *
    * @throws TypeError where `x` is no `IntrinsicSymmetry` or `rank` no `TensorRank`.
    * @example
@@ -429,9 +429,9 @@ export function specArgument(
 ): [TensorRank, TensorKind, IntrinsicSymmetry, TimeParity | undefined] {
   if (value instanceof MagneticTensorSpec) {
     const spec = value.spec();
-    return [spec.rank(), spec.kind(), spec.intrinsic(), value.timeParity()];
+    return [spec.rank(), spec.kind(), spec.intrinsicSymmetry(), value.timeParity()];
   }
-  if (value instanceof TensorSpec) return [value.rank(), value.kind(), value.intrinsic(), undefined];
+  if (value instanceof TensorSpec) return [value.rank(), value.kind(), value.intrinsicSymmetry(), undefined];
   throw new TypeError(
     `${operation}: ${name} must be an instance of TensorSpec or MagneticTensorSpec, not ${describe(value)}`,
   );
@@ -468,7 +468,7 @@ export class TensorSpec {
    * new TensorSpec('Three', 'Polar', 'SymmetricLastPair').rank(); // => 'Three'
    * ```
    */
-  constructor(rank: TensorRank, kind: TensorKind, intrinsic: IntrinsicSymmetry);
+  constructor(rank: TensorRank, kind: TensorKind, intrinsicSymmetry: IntrinsicSymmetry);
   constructor(...args: unknown[]) {
     this.#fields =
       args[0] === GIVEN
@@ -478,7 +478,7 @@ export class TensorSpec {
   }
 
   /**
-   * Reads the JSON form that {@link TensorSpec.toJSON} writes, `{ rank, kind, intrinsic }`, and
+   * Reads the JSON form that {@link TensorSpec.toJSON} writes, `{ rank, kind, intrinsicSymmetry }`, and
    * makes the specification through the crate, as the constructor does.
    *
    * @throws TypeError where `json` is no object of the fields or a field no member of its type;
@@ -492,11 +492,11 @@ export class TensorSpec {
    * ```
    */
   static fromJSON(json: unknown): TensorSpec {
-    const fields = jsonObject(json, 'TensorSpec', '{ rank, kind, intrinsic }', 'TensorSpec.fromJSON');
+    const fields = jsonObject(json, 'TensorSpec', '{ rank, kind, intrinsicSymmetry }', 'TensorSpec.fromJSON');
     return given(
       TensorSpec,
       Object.freeze(
-        call(() => native.tensor_spec_new(fields['rank'], fields['kind'], fields['intrinsic'], true)),
+        call(() => native.tensor_spec_new(fields['rank'], fields['kind'], fields['intrinsicSymmetry'], true)),
       ) as unknown as SpecFields,
     );
   }
@@ -536,10 +536,10 @@ export class TensorSpec {
    * ```ts
    * import { TensorProperty } from 'symcrys';
    *
-   * TensorProperty.spec('Piezoelectric').intrinsic(); // => 'SymmetricLastPair'
+   * TensorProperty.spec('Piezoelectric').intrinsicSymmetry(); // => 'SymmetricLastPair'
    * ```
    */
-  intrinsic(): IntrinsicSymmetry {
+  intrinsicSymmetry(): IntrinsicSymmetry {
     return this.#fields[2];
   }
 
@@ -550,11 +550,11 @@ export class TensorSpec {
    * ```ts
    * import { TensorProperty } from 'symcrys';
    *
-   * JSON.stringify(TensorProperty.spec('Pyroelectric')); // => '{"rank":"One","kind":"Polar","intrinsic":"General"}'
+   * JSON.stringify(TensorProperty.spec('Pyroelectric')); // => '{"rank":"One","kind":"Polar","intrinsicSymmetry":"General"}'
    * ```
    */
-  toJSON(): { rank: TensorRank; kind: TensorKind; intrinsic: IntrinsicSymmetry } {
-    return { rank: this.rank(), kind: this.kind(), intrinsic: this.intrinsic() };
+  toJSON(): { rank: TensorRank; kind: TensorKind; intrinsicSymmetry: IntrinsicSymmetry } {
+    return { rank: this.rank(), kind: this.kind(), intrinsicSymmetry: this.intrinsicSymmetry() };
   }
 
   /**
@@ -613,7 +613,7 @@ export class MagneticTensorSpec {
     } else {
       const spec = instance(args[0], TensorSpec, 'the specification', 'MagneticTensorSpec');
       const fields = call(() =>
-        native.magnetic_tensor_spec_new(spec.rank(), spec.kind(), spec.intrinsic(), args[1], false),
+        native.magnetic_tensor_spec_new(spec.rank(), spec.kind(), spec.intrinsicSymmetry(), args[1], false),
       );
       this.#spec = specOfFields(fields);
       this.#timeParity = fields[3] as TimeParity;
@@ -634,7 +634,7 @@ export class MagneticTensorSpec {
    */
   static from(spec: TensorSpec): MagneticTensorSpec {
     const s = instance(spec, TensorSpec, 'the specification', 'MagneticTensorSpec.from');
-    return magneticSpecOf(call(() => native.magnetic_tensor_spec_from(s.rank(), s.kind(), s.intrinsic())));
+    return magneticSpecOf(call(() => native.magnetic_tensor_spec_from(s.rank(), s.kind(), s.intrinsicSymmetry())));
   }
 
   /**
@@ -659,7 +659,7 @@ export class MagneticTensorSpec {
       const spec = TensorSpec.fromJSON(fields['spec']);
       return magneticSpecOf(
         call(() =>
-          native.magnetic_tensor_spec_new(spec.rank(), spec.kind(), spec.intrinsic(), fields['timeParity'], true),
+          native.magnetic_tensor_spec_new(spec.rank(), spec.kind(), spec.intrinsicSymmetry(), fields['timeParity'], true),
         ),
       );
     });
@@ -701,7 +701,7 @@ export class MagneticTensorSpec {
    * ```ts
    * import { MagneticTensorProperty } from 'symcrys';
    *
-   * JSON.stringify(MagneticTensorProperty.spec('Ferromagnetic')); // => '{"spec":{"rank":"One","kind":"Axial","intrinsic":"General"},"timeParity":"Odd"}'
+   * JSON.stringify(MagneticTensorProperty.spec('Ferromagnetic')); // => '{"spec":{"rank":"One","kind":"Axial","intrinsicSymmetry":"General"},"timeParity":"Odd"}'
    * ```
    */
   toJSON(): { spec: TensorSpec; timeParity: TimeParity } {
@@ -723,8 +723,8 @@ export class MagneticTensorSpec {
     const o = instance(other, MagneticTensorSpec, 'other', 'MagneticTensorSpec.equals');
     return call(() =>
       native.magnetic_tensor_spec_equals(
-        [this.#spec.rank(), this.#spec.kind(), this.#spec.intrinsic(), this.#timeParity],
-        [o.#spec.rank(), o.#spec.kind(), o.#spec.intrinsic(), o.#timeParity],
+        [this.#spec.rank(), this.#spec.kind(), this.#spec.intrinsicSymmetry(), this.#timeParity],
+        [o.#spec.rank(), o.#spec.kind(), o.#spec.intrinsicSymmetry(), o.#timeParity],
       ),
     );
   }
@@ -1024,7 +1024,7 @@ export class Tensor {
       ]);
       const components = Input.of(operation, (w) => w.numbers(args[1], 'the components'));
       this.#held = call(() =>
-        native.tensor_new(spec.rank(), spec.kind(), spec.intrinsic(), components, dimension, tolerance, false),
+        native.tensor_new(spec.rank(), spec.kind(), spec.intrinsicSymmetry(), components, dimension, tolerance, false),
       );
     }
     Object.freeze(this);
@@ -1055,7 +1055,7 @@ export class Tensor {
           native.tensor_new(
             spec.rank(),
             spec.kind(),
-            spec.intrinsic(),
+            spec.intrinsicSymmetry(),
             components,
             fields['dimension'],
             fields['tolerance'],
@@ -1106,7 +1106,7 @@ export class Tensor {
       else w.numbers(voigt, "the array in Voigt's notation");
     });
     return tensorOf(
-      call(() => native.tensor_read_voigt(s.rank(), s.kind(), s.intrinsic(), array, factors, tolerance)),
+      call(() => native.tensor_read_voigt(s.rank(), s.kind(), s.intrinsicSymmetry(), array, factors, tolerance)),
     );
   }
 
@@ -1194,7 +1194,7 @@ export class Tensor {
    * ```ts
    * import { Tensor, TensorProperty } from 'symcrys';
    *
-   * JSON.stringify(new Tensor(TensorProperty.spec('Pyroelectric'), [0, 0, 1])); // => '{"spec":{"rank":"One","kind":"Polar","intrinsic":"General"},"components":[0,0,1],"dimension":3}'
+   * JSON.stringify(new Tensor(TensorProperty.spec('Pyroelectric'), [0, 0, 1])); // => '{"spec":{"rank":"One","kind":"Polar","intrinsicSymmetry":"General"},"components":[0,0,1],"dimension":3}'
    * ```
    */
   toJSON(): { spec: TensorSpec; components: readonly number[]; dimension: number; tolerance?: number } {

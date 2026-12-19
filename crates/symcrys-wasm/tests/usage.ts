@@ -25,7 +25,7 @@ export function describe(caught: unknown): string {
       const entry: Rational = caught.data.entry;
       return `${caught.data.row} ${caught.data.column} ${entry.toString()}`;
     }
-    case 'NotAGroup':
+    case 'NotGroup':
       return GroupDefect.format(caught.data.groupDefect);
     case 'NoGroupWithin':
       return ToleranceDefect.format(caught.data.toleranceDefect);
@@ -35,7 +35,7 @@ export function describe(caught: unknown): string {
       const candidates: readonly string[] = caught.data.candidates;
       return candidates.join(', ');
     }
-    case 'RotationOrder': {
+    case 'NotCrystallographicOrder': {
       const index: number | undefined = caught.data.index;
       return `${index ?? 'generated'}`;
     }
@@ -56,7 +56,7 @@ export function defectIndex(defect: GroupDefect): number | undefined {
       return defect.second;
     case 'ProductMissing':
       return defect.right;
-    case 'MissingIdentity':
+    case 'IdentityMissing':
       // @ts-expect-error: no field `first` on this variant.
       return defect.first;
   }

@@ -119,7 +119,12 @@ fn every_printed_setting_has_the_symbols_of_its_headline() {
                 row[short]
             );
         }
-        assert_eq!(class.schoenflies(), row[schoenflies], "{}", row[short]);
+        assert_eq!(
+            class.schoenflies_symbol(),
+            row[schoenflies],
+            "{}",
+            row[short]
+        );
     }
     assert_eq!(table.rows.len(), 45);
 }

@@ -328,7 +328,7 @@ fn deviations_along_several_swaps_of_the_indices_do_not_add_up_past_the_toleranc
     // swap of two neighbours differs by 0.9·10⁻⁵, below the tolerance 10⁻⁵, while t₂₁₀ and t₀₁₂,
     // also related by a swap (of the first and the last index), differ by 2.7·10⁻⁵.
     let symmetric = spec(
-        TensorRank::new(3).unwrap(),
+        TensorRank::try_from(3).unwrap(),
         TensorKind::Polar,
         IntrinsicSymmetry::TotallySymmetric,
     );

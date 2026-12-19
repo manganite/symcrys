@@ -104,7 +104,7 @@ fn elements<const N: usize>(
 ///
 /// # Errors
 ///
-/// The refusals of the boundary for the key and the index of an instance that is none.
+/// The refusals of the boundary for the key and the number of an instance that is none.
 #[wasm_bindgen]
 pub fn setting_symmetry_elements(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
@@ -123,7 +123,7 @@ pub fn setting_symmetry_elements(
 ///
 /// # Errors
 ///
-/// The refusals of the boundary for the key, the index and the corners; a `RangeError` for a
+/// The refusals of the boundary for the key, the number and the corners; a `RangeError` for a
 /// corner of another dimension; the crate's refusals.
 #[wasm_bindgen]
 pub fn setting_symmetry_elements_in(
@@ -279,7 +279,7 @@ impl Edges for AsymmetricUnit<1> {
 ///
 /// # Errors
 ///
-/// The refusals of the boundary for the key and the index of an instance that is none.
+/// The refusals of the boundary for the key and the number of an instance that is none.
 #[wasm_bindgen]
 pub fn setting_asymmetric_unit(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,

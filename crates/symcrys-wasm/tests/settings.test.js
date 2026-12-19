@@ -107,7 +107,7 @@ test('the text of every setting reads back as the same setting', () => {
     for (const key of type.ALL) {
       for (const [i, setting] of key.settings().entries()) {
         assert.equal(setting.key(), key);
-        assert.equal(setting.index(), i + 1);
+        assert.equal(setting.number(), i + 1);
         assert.equal(setting.isDefault(), i === 0);
         assert.ok(Object.isFrozen(setting));
         const text = String(setting);
@@ -124,13 +124,13 @@ test('the text of every setting reads back as the same setting', () => {
 test('a query selects a setting by its symbol and the choices of the family', () => {
   const m = CrystalClass.of('m');
   assert.equal(m.settingWith({ uniqueAxis: 'C' }).fullSymbol(), '1 1 m');
-  assert.equal(m.settingWith({ symbol: 'm11' }).index(), 3);
+  assert.equal(m.settingWith({ symbol: 'm11' }).number(), 3);
   const trigonal = CrystalClass.of('-3m');
-  assert.equal(trigonal.settingWith({ axes: 'Rhombohedral' }).index(), 3);
-  assert.equal(trigonal.settingWith({ symbol: '-31m' }).index(), 2);
-  assert.equal(trigonal.settingWith({ symbol: '-3m', axes: 'Hexagonal' }).index(), 1);
-  assert.equal(PlanePointGroup.of('3m').settingWith({ symbol: '31m' }).index(), 2);
-  assert.equal(LinePointGroup.of('m').settingWith({ symbol: 'm' }).index(), 1);
+  assert.equal(trigonal.settingWith({ axes: 'Rhombohedral' }).number(), 3);
+  assert.equal(trigonal.settingWith({ symbol: '-31m' }).number(), 2);
+  assert.equal(trigonal.settingWith({ symbol: '-3m', axes: 'Hexagonal' }).number(), 1);
+  assert.equal(PlanePointGroup.of('3m').settingWith({ symbol: '31m' }).number(), 2);
+  assert.equal(LinePointGroup.of('m').settingWith({ symbol: 'm' }).number(), 1);
   // A choice that does not apply to the group is refused with the crate's reason.
   throwsKind(() => CrystalClass.of('m-3m').settingWith({ axes: 'Hexagonal' }), 'InvalidInput');
   throwsKind(() => CrystalClass.of('mmm').settingWith({ uniqueAxis: 'A' }), 'InvalidInput');
@@ -160,12 +160,12 @@ test('a query selects a setting by its symbol and the choices of the family', ()
   assert.equal(CrystalClass.of('m').settingWith({ symbol: undefined, uniqueAxis: undefined }).isDefault(), true);
 });
 
-test('an index of no setting is refused', () => {
+test('a number of no setting is refused', () => {
   const m = CrystalClass.of('m');
-  throwsKind(() => m.setting(4), 'UnknownSetting', { index: 4, count: 3 });
-  throwsKind(() => m.setting(0), 'UnknownSetting', { index: 0, count: 3 });
+  throwsKind(() => m.setting(4), 'UnknownSetting', { number: 4, count: 3 });
+  throwsKind(() => m.setting(0), 'UnknownSetting', { number: 0, count: 3 });
   throwsError(() => m.setting(-1), RangeError);
-  throwsError(() => m.setting(1.5), TypeError, 'CrystalClass.setting: the index must be an integer, not 1.5');
+  throwsError(() => m.setting(1.5), TypeError, 'CrystalClass.setting: the number must be an integer, not 1.5');
   throwsError(() => m.setting('1'), TypeError);
   throwsKind(() => m.setting(2 ** 53), 'Overflow');
 });
@@ -179,7 +179,7 @@ test('a text of no setting is refused by the crate', () => {
   throwsError(() => Reflect.construct(Setting, [CrystalClass.of('m'), 1]), TypeError);
 });
 
-test('settings compare by key and index; those of other families never are equal', () => {
+test('settings compare by key and number; those of other families never are equal', () => {
   const a = CrystalClass.of('m').defaultSetting();
   assert.ok(a.equals(CrystalClass.of('m').setting(1)));
   assert.equal(a.equals(CrystalClass.of('m').setting(2)), false);
@@ -191,19 +191,19 @@ test('the cell restrictions are those of ITA', () => {
   // ITA 2016 Table 2.1.1.1 (p. 143).
   assert.deepEqual(CrystalClass.of('4/mmm').defaultSetting().cellRestrictions(), {
     parameters: ['A', 'C'],
-    equal: [['A', 'B']],
+    equalParameters: [['A', 'B']],
     fixedAngles: [['Alpha', 90], ['Beta', 90], ['Gamma', 90]],
-    nonAcute: [],
+    nonAcuteAngles: [],
   });
   assert.deepEqual(CrystalClass.of('-3m').setting(3).cellRestrictions(), {
     parameters: ['A', 'Alpha'],
-    equal: [['A', 'B', 'C'], ['Alpha', 'Beta', 'Gamma']],
+    equalParameters: [['A', 'B', 'C'], ['Alpha', 'Beta', 'Gamma']],
     fixedAngles: [],
-    nonAcute: [],
+    nonAcuteAngles: [],
   });
   const monoclinic = CrystalClass.of('2').setting(2).cellRestrictions();
   assert.deepEqual(monoclinic.parameters, ['A', 'B', 'C', 'Gamma']);
-  assert.deepEqual(monoclinic.nonAcute, ['Gamma']);
+  assert.deepEqual(monoclinic.nonAcuteAngles, ['Gamma']);
   assert.deepEqual(PlanePointGroup.of('6mm').defaultSetting().cellRestrictions().fixedAngles, [['Gamma', 120]]);
   assert.ok(Object.isFrozen(monoclinic.parameters));
 });

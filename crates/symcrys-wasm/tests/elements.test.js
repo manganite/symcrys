@@ -105,7 +105,7 @@ test('the elements that meet a box are the translates of those of the cell', () 
   const line = LineGroup.of('pm').defaultSetting().symmetryElementsIn([zero], [one]);
   assert.deepEqual(line.map((e) => String(e.location)), ['0', '1/2', '1']);
   // A frieze has no translates along b: the glide line x,0 of p11g meets a box once.
-  const glide = FriezeGroup.of('p11g').defaultSetting().symmetryElementsIn([zero, Rational.integer(-5)], [Rational.integer(3), Rational.integer(5)]);
+  const glide = FriezeGroup.of('p11g').defaultSetting().symmetryElementsIn([zero, Rational.from(-5)], [Rational.from(3), Rational.from(5)]);
   assert.deepEqual(glide.map((e) => `${e.kind} ${e.location}`), ['Glide x,0']);
   // The box is closed: a point on its boundary meets it.
   const half = new Rational(1, 2);
@@ -116,10 +116,10 @@ test('a box that cannot be counted or is upside down is refused', () => {
   const s = PlaneGroup.of('p2').defaultSetting();
   const [zero, one] = [Rational.ZERO, Rational.ONE];
   throwsKind(() => s.symmetryElementsIn([one, zero], [zero, one]), 'InvalidInput');
-  const big = Rational.integer(2 ** 40);
+  const big = Rational.from(2 ** 40);
   assert.throws(() => s.symmetryElementsIn([zero, zero], [big, big]), (e) => {
-    assert.ok(e instanceof SymcrysError && e.kind === 'ElementsExceeded', String(e));
-    assert.equal(e.data.bound, tolerances.SYMMETRY_ELEMENTS);
+    assert.ok(e instanceof SymcrysError && e.kind === 'SymmetryElementsExceeded', String(e));
+    assert.equal(e.data.bound, tolerances.SYMMETRY_ELEMENT_COUNT);
     // The count saturates at 2⁵³ − 1, which a number holds.
     assert.ok(Number.isSafeInteger(e.data.count) && e.data.count > e.data.bound);
     return true;
@@ -131,7 +131,7 @@ test('a box that cannot be counted or is upside down is refused', () => {
     'Setting.symmetryElementsIn: is asked of the settings of a group with translations; this is a setting of the family PlanePointGroup',
   );
   // A box at 2⁵³ − 2: the twofold points at x = 2⁵³ − 3/2 have a numerator beyond 2⁵³ − 1.
-  const far = [Rational.integer(2 ** 53 - 2), Rational.integer(2 ** 53 - 1)];
+  const far = [Rational.from(2 ** 53 - 2), Rational.from(2 ** 53 - 1)];
   throwsKind(() => s.symmetryElementsIn([far[0], zero], [far[1], one]), 'Overflow', { operation: 'Setting.symmetryElementsIn' });
   throwsKind(() => LineGroup.of('pm').defaultSetting().symmetryElementsIn([far[0]], [far[1]]), 'Overflow');
   throwsError(() => s.symmetryElementsIn([zero], [one]), RangeError);

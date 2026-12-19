@@ -289,7 +289,7 @@ impl<const N: usize> AffineOp<N> {
     ///
     /// // The glide reflection -x,y+1/2 of pg, shifted by one cell along a: its line is x = 1/2.
     /// let glide = PlaneGroup::Pg.default_setting().operations()[1];
-    /// let cell = Vector::new([Rational::integer(1)?, Rational::ZERO]);
+    /// let cell = Vector::new([Rational::from(1), Rational::ZERO]);
     /// let shifted = AffineOp::new(
     ///     *glide.linear_part(),
     ///     glide.translation_part().checked_add(&cell)?,

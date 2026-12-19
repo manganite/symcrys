@@ -77,7 +77,7 @@ impl<const N: usize> CoordinateChange<N> {
 
     /// The change (P, p) read from floating point within `tolerance`. An entry of P is the
     /// fraction it is written to rounding (within
-    /// [`EXACT_FRACTION_EPSILON`](crate::tolerances::EXACT_FRACTION_EPSILON), 2/3 as
+    /// [`WRITTEN_FRACTION_EPSILON`](crate::tolerances::WRITTEN_FRACTION_EPSILON), 2/3 as
     /// 0.6666666667), else the simplest fraction within `tolerance` (0.3333333 is 1/3 at the
     /// default), which must have a denominator of at most tolerance^(−1/3) (46 at 10⁻⁵): P is a
     /// change between lattice bases, as in ITA, whose entries are fractions such as 1/2 and 1/3,
@@ -252,7 +252,7 @@ impl<const N: usize> CoordinateChange<N> {
     /// use symcrys::{CoordinateChange, Hkl, Matrix, Rational, Uvw, Vector};
     ///
     /// // The cell doubled along a, a′ = 2a: [100] is half of a′, (100) is (200) of the new cell.
-    /// let (zero, one, two) = (Rational::ZERO, Rational::ONE, Rational::integer(2)?);
+    /// let (zero, one, two) = (Rational::ZERO, Rational::ONE, Rational::from(2));
     /// let doubled = CoordinateChange::from_linear(Matrix::new([
     ///     [two, zero, zero],
     ///     [zero, one, zero],
@@ -402,7 +402,7 @@ mod tests {
     fn changes_at_the_ends_of_the_range_are_exact_or_overflow() {
         let one = Rational::ONE;
         let z = Rational::ZERO;
-        let big = Rational::integer(1 << 62).unwrap();
+        let big = Rational::try_from(1_i64 << 62).unwrap();
         let small = Rational::new(1, 1 << 62).unwrap();
         let diag = |x: Rational, y: Rational| Matrix::new([[x, z, z], [z, y, z], [z, z, one]]);
         // det P = 2¹²⁴ (or 2⁻¹²⁴) does not fit, but P is not singular and has an inverse.
@@ -425,11 +425,11 @@ mod tests {
             Err(Error::Singular { .. })
         ));
         // The shift of the inverse, −2⁶²·3, does not fit.
-        let three = Rational::integer(3).unwrap();
+        let three = Rational::from(3);
         let c = CoordinateChange::new(diag(small, one), Vector::new([three, z, z])).unwrap();
         assert!(matches!(c.inverse(), Err(Error::Overflow { .. })));
         // The product 2⁴⁰ · 2⁴⁰ does not fit.
-        let e = Rational::integer(1 << 40).unwrap();
+        let e = Rational::try_from(1_i64 << 40).unwrap();
         let x = CoordinateChange::from_linear(diag(e, one)).unwrap();
         assert!(matches!(x.then(&x), Err(Error::Overflow { .. })));
     }
@@ -494,7 +494,7 @@ mod tests {
             &Vector::new([
                 r(3, 4),
                 r(1, 4),
-                Rational::integer(1_000_000_000_000).unwrap()
+                Rational::try_from(1_000_000_000_000_i64).unwrap()
             ])
         );
         // Integers of P of 10¹² and more are read exactly (#5).
@@ -505,7 +505,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             big.linear_part()[(0, 0)],
-            Rational::integer(1_000_000_000_000).unwrap()
+            Rational::try_from(1_000_000_000_000_i64).unwrap()
         );
         let edge = 4_611_686_018_427_387_904.0;
         let big = f(
@@ -515,7 +515,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             big.linear_part()[(0, 0)],
-            Rational::integer(1 << 62).unwrap()
+            Rational::try_from(1_i64 << 62).unwrap()
         );
         // An entry without a small fraction (cos 30°), a singular P, numbers that do not fit.
         let cos30 = 0.866_025_403_784_438_6;
@@ -640,7 +640,7 @@ mod tests {
         let h = Vector::new([Rational::ONE, Rational::ONE, z()]);
         assert_eq!(
             c.face(h).unwrap(),
-            Vector::new([Rational::ONE, Rational::integer(3).unwrap(), z()])
+            Vector::new([Rational::ONE, Rational::from(3), z()])
         );
         assert_eq!(
             c.face(Vector::new([1.0, 1.0, 0.0])).unwrap(),
@@ -720,7 +720,7 @@ mod tests {
     fn floating_point_quantities_are_right_where_a_plain_computation_leaves_the_range() {
         let one = Rational::ONE;
         let (big, small) = (
-            Rational::integer(1 << 62).unwrap(),
+            Rational::try_from(1_i64 << 62).unwrap(),
             Rational::new(1, 1 << 62).unwrap(),
         );
         let diag =
@@ -787,7 +787,7 @@ mod tests {
         assert_eq!(
             c.origin_shift(),
             &Vector::new([
-                Rational::integer(6_000_000_000_000_000_000).unwrap(),
+                Rational::try_from(6_000_000_000_000_000_000_i64).unwrap(),
                 z(),
                 z()
             ])

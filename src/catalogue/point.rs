@@ -198,7 +198,7 @@ impl CrystalSystem {
     /// The crystal family (ITA 2016 Table 2.1.1.1, p. 143): the trigonal and the hexagonal systems
     /// form the hexagonal crystal family, every other crystal system the crystal family of its
     /// name. Convention data: the classification of that table.
-    pub const fn family(self) -> CrystalFamily {
+    pub const fn crystal_family(self) -> CrystalFamily {
         match self {
             Self::Triclinic => CrystalFamily::Triclinic,
             Self::Monoclinic => CrystalFamily::Monoclinic,
@@ -534,18 +534,18 @@ impl CrystalClass {
     pub fn default_setting(self) -> Setting<Self> {
         Setting {
             key: self,
-            index: 1,
+            number: 1,
         }
     }
 
-    /// The setting with the 1-based `index`.
+    /// The setting numbered `number`.
     ///
     /// # Errors
     ///
     /// [`Error::UnknownSetting`](crate::Error::UnknownSetting) where the class has no setting of
-    /// that index.
-    pub fn setting(self, index: usize) -> Result<Setting<Self>> {
-        crate::error::named("CrystalClass::setting", || select(self.settings(), index))
+    /// that number.
+    pub fn setting(self, number: usize) -> Result<Setting<Self>> {
+        crate::error::named("CrystalClass::setting", || select(self.settings(), number))
     }
 
     /// The setting `query` selects: of the settings its symbol names (every setting where it has
@@ -622,13 +622,13 @@ impl CrystalClass {
 
 impl Setting<CrystalClass> {
     fn entry(self) -> &'static SettingEntry {
-        &self.key.entry().groups[usize::from(self.index) - 1]
+        &self.key.entry().groups[usize::from(self.number) - 1]
     }
 
     /// The setting this one is derived from by a change of basis, and the basis P of this one in
     /// that one (a vector x′ here is P·x′ there); none for a setting ITA prints.
     pub(crate) fn derivation(self) -> Option<(Setting<CrystalClass>, Matrix<i64, 3>)> {
-        match data::settings(self.key)[usize::from(self.index) - 1] {
+        match data::settings(self.key)[usize::from(self.number) - 1] {
             Source::Printed(_) => None,
             Source::Changed { from, basis } => Some((
                 self.key
@@ -699,9 +699,9 @@ impl ClassEntry {
             })
             .collect();
         let settings = (1..=groups.len())
-            .map(|index| Setting {
+            .map(|number| Setting {
                 key: class,
-                index: u8::try_from(index).expect("a class has at most three settings"),
+                number: u8::try_from(number).expect("a class has at most three settings"),
             })
             .collect();
         Self {

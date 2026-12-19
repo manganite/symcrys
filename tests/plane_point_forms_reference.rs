@@ -176,7 +176,7 @@ fn every_plane_point_group_has_the_edge_forms_ita_prints() {
             assert_eq!(indices.has_i(), first.split(',').count() == 3, "{label}");
             let [h, k] = edge(first);
             assert_eq!(indices.substitute(Hkl([H, K])), Ok(Hkl([h, k])), "{label}");
-            if let Some(i) = indices.i_form() {
+            if let Some(i) = indices.i() {
                 assert_eq!(i.value(Hkl([H, K])), Ok(-(h + k)), "{label}");
             }
             // The printed edges are the orbit of the first under the group.

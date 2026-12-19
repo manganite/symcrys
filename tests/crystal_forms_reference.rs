@@ -148,7 +148,7 @@ fn every_kind_is_generated_by_the_printed_point_groups() {
     }
     let settings: BTreeSet<(CrystalClass, usize)> = printed
         .iter()
-        .map(|((_, s, _), _)| (s.key(), s.index()))
+        .map(|((_, s, _), _)| (s.key(), s.number()))
         .collect();
     let mut computed: Vec<(Occurrence, String)> = Vec::new();
     for &(class, index) in &settings {

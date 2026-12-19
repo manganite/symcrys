@@ -306,11 +306,11 @@ export class CrystalClass {
    * ```ts
    * import { CrystalClass } from 'symcrys';
    *
-   * CrystalClass.of('-42m').schoenflies(); // => 'D2d'
+   * CrystalClass.of('-42m').schoenfliesSymbol(); // => 'D2d'
    * ```
    */
-  schoenflies(): string {
-    return call(() => native.space_schoenflies('CrystalClass', this.#position));
+  schoenfliesSymbol(): string {
+    return call(() => native.space_schoenflies_symbol('CrystalClass', this.#position));
   }
 
   /**
@@ -321,11 +321,11 @@ export class CrystalClass {
    * ```ts
    * import { CrystalClass } from 'symcrys';
    *
-   * CrystalClass.of('mmm').shubnikov(); // => 'm·2:m'
+   * CrystalClass.of('mmm').shubnikovSymbol(); // => 'm·2:m'
    * ```
    */
-  shubnikov(): string {
-    return call(() => native.space_shubnikov('CrystalClass', this.#position));
+  shubnikovSymbol(): string {
+    return call(() => native.space_shubnikov_symbol('CrystalClass', this.#position));
   }
 
   /**
@@ -393,10 +393,10 @@ export class CrystalClass {
   }
 
   /**
-   * The setting with the 1-based index.
+   * The setting of the number given, counted from 1.
    *
-   * @throws TypeError where `index` is no integer; a `RangeError` for a negative index; a
-   * {@link SymcrysError} of the kind `UnknownSetting` for an index of no setting.
+   * @throws TypeError where `number` is no integer; a `RangeError` for a negative number; a
+   * {@link SymcrysError} of the kind `UnknownSetting` for a number of no setting.
    * @example
    * ```ts
    * import { CrystalClass } from 'symcrys';
@@ -404,10 +404,10 @@ export class CrystalClass {
    * CrystalClass.of('-3m').setting(3).toString(); // => '-3 2/m'
    * ```
    */
-  setting(index: number): Setting<CrystalClass> {
+  setting(number: number): Setting<CrystalClass> {
     return settingOf(
       this,
-      call(() => native.key_setting('CrystalClass', this.#position, index)),
+      call(() => native.key_setting('CrystalClass', this.#position, number)),
     );
   }
 
@@ -597,7 +597,7 @@ export type MagneticPointGroupSymbol =
  *
  * // 4'/mmm' = 4'/m 2/m 2'/m', D4h(D2h) (ITC Vol. D Table 1.5.2.3, p. 111).
  * const group = MagneticPointGroup.of("4'/m 2/m 2'/m'");
- * [group.kind, group.order(), group.schoenflies()]; // => ['BlackWhite', 16, 'D4h(D2h)']
+ * [group.kind, group.order(), group.schoenfliesSymbol()]; // => ['BlackWhite', 16, 'D4h(D2h)']
  * ```
  */
 export class MagneticPointGroup {
@@ -677,7 +677,7 @@ export class MagneticPointGroup {
    *
    * // 4221', D4R (ITC Vol. D Table 1.5.2.1, p. 110).
    * const grey = MagneticPointGroup.grey(CrystalClass.of('422'));
-   * [grey.toString(), grey.schoenflies()]; // => ["4221'", 'D4R']
+   * [grey.toString(), grey.schoenfliesSymbol()]; // => ["4221'", 'D4R']
    * ```
    */
   static grey(crystalClass: CrystalClass): MagneticPointGroup {
@@ -833,13 +833,13 @@ export class MagneticPointGroup {
    * ```ts
    * import { BlackWhitePointGroup, MagneticPointGroup } from 'symcrys';
    *
-   * MagneticPointGroup.of("4'/mmm'").blackWhiteGroup() === BlackWhitePointGroup.of("4'/mmm'"); // => true
-   * MagneticPointGroup.of("4/mmm1'").blackWhiteGroup(); // => undefined
-   * MagneticPointGroup.of('4/mmm').blackWhiteGroup(); // => undefined
+   * MagneticPointGroup.of("4'/mmm'").blackWhitePointGroup() === BlackWhitePointGroup.of("4'/mmm'"); // => true
+   * MagneticPointGroup.of("4/mmm1'").blackWhitePointGroup(); // => undefined
+   * MagneticPointGroup.of('4/mmm').blackWhitePointGroup(); // => undefined
    * ```
    */
-  blackWhiteGroup(): BlackWhitePointGroup | undefined {
-    return Flat.read(call(() => native.magnetic_point_group_black_white_group(this.#position)), (r) =>
+  blackWhitePointGroup(): BlackWhitePointGroup | undefined {
+    return Flat.read(call(() => native.magnetic_point_group_black_white_point_group(this.#position)), (r) =>
       r.option((t) => blackWhitePointGroupOf(t.number())),
     );
   }
@@ -853,11 +853,11 @@ export class MagneticPointGroup {
    * ```ts
    * import { MagneticPointGroup } from 'symcrys';
    *
-   * MagneticPointGroup.of("42'2'").schoenflies(); // => 'D4(C4)'
+   * MagneticPointGroup.of("42'2'").schoenfliesSymbol(); // => 'D4(C4)'
    * ```
    */
-  schoenflies(): string {
-    return call(() => native.space_schoenflies('MagneticPointGroup', this.#position));
+  schoenfliesSymbol(): string {
+    return call(() => native.space_schoenflies_symbol('MagneticPointGroup', this.#position));
   }
 
   /**
@@ -871,11 +871,11 @@ export class MagneticPointGroup {
    * import { MagneticPointGroup } from 'symcrys';
    *
    * // 4'22', 4̲:2 (ITC Vol. D Table 1.5.2.1, p. 110).
-   * MagneticPointGroup.of("4'22'").shubnikov(); // => '4\u0332:2'
+   * MagneticPointGroup.of("4'22'").shubnikovSymbol(); // => '4\u0332:2'
    * ```
    */
-  shubnikov(): string {
-    return call(() => native.space_shubnikov('MagneticPointGroup', this.#position));
+  shubnikovSymbol(): string {
+    return call(() => native.space_shubnikov_symbol('MagneticPointGroup', this.#position));
   }
 
   /**
@@ -947,10 +947,10 @@ export class MagneticPointGroup {
   }
 
   /**
-   * The setting with the 1-based index.
+   * The setting of the number given, counted from 1.
    *
-   * @throws TypeError where `index` is no integer; a `RangeError` for a negative index; a
-   * {@link SymcrysError} of the kind `UnknownSetting` for an index of no setting.
+   * @throws TypeError where `number` is no integer; a `RangeError` for a negative number; a
+   * {@link SymcrysError} of the kind `UnknownSetting` for a number of no setting.
    * @example
    * ```ts
    * import { MagneticPointGroup } from 'symcrys';
@@ -958,8 +958,8 @@ export class MagneticPointGroup {
    * MagneticPointGroup.of("m'm2'").setting(2).symbol(); // => "m'2'm"
    * ```
    */
-  setting(index: number): Setting<MagneticPointGroup> {
-    return settingOf(this, call(() => native.key_setting('MagneticPointGroup', this.#position, index)));
+  setting(number: number): Setting<MagneticPointGroup> {
+    return settingOf(this, call(() => native.key_setting('MagneticPointGroup', this.#position, number)));
   }
 
   /**
@@ -1479,10 +1479,10 @@ export class PlanePointGroup {
   }
 
   /**
-   * The setting with the 1-based index.
+   * The setting of the number given, counted from 1.
    *
-   * @throws TypeError where `index` is no integer; a `RangeError` for a negative index; a
-   * {@link SymcrysError} of the kind `UnknownSetting` for an index of no setting.
+   * @throws TypeError where `number` is no integer; a `RangeError` for a negative number; a
+   * {@link SymcrysError} of the kind `UnknownSetting` for a number of no setting.
    * @example
    * ```ts
    * import { PlanePointGroup } from 'symcrys';
@@ -1490,10 +1490,10 @@ export class PlanePointGroup {
    * PlanePointGroup.of('3m').setting(2).symbol(); // => '31m'
    * ```
    */
-  setting(index: number): Setting<PlanePointGroup> {
+  setting(number: number): Setting<PlanePointGroup> {
     return settingOf(
       this,
-      call(() => native.key_setting('PlanePointGroup', this.#position, index)),
+      call(() => native.key_setting('PlanePointGroup', this.#position, number)),
     );
   }
 
@@ -1507,7 +1507,7 @@ export class PlanePointGroup {
    * ```ts
    * import { PlanePointGroup } from 'symcrys';
    *
-   * PlanePointGroup.of('3m').settingWith({ symbol: '31m' }).index(); // => 2
+   * PlanePointGroup.of('3m').settingWith({ symbol: '31m' }).number(); // => 2
    * ```
    */
   settingWith(query?: { readonly symbol?: string | undefined }): Setting<PlanePointGroup> {
@@ -1812,10 +1812,10 @@ export class LinePointGroup {
   }
 
   /**
-   * The setting with the 1-based index.
+   * The setting of the number given, counted from 1.
    *
-   * @throws TypeError where `index` is no integer; a `RangeError` for a negative index; a
-   * {@link SymcrysError} of the kind `UnknownSetting` for an index of no setting.
+   * @throws TypeError where `number` is no integer; a `RangeError` for a negative number; a
+   * {@link SymcrysError} of the kind `UnknownSetting` for a number of no setting.
    * @example
    * ```ts
    * import { LinePointGroup } from 'symcrys';
@@ -1823,10 +1823,10 @@ export class LinePointGroup {
    * LinePointGroup.of('1').setting(1).symbol(); // => '1'
    * ```
    */
-  setting(index: number): Setting<LinePointGroup> {
+  setting(number: number): Setting<LinePointGroup> {
     return settingOf(
       this,
-      call(() => native.key_setting('LinePointGroup', this.#position, index)),
+      call(() => native.key_setting('LinePointGroup', this.#position, number)),
     );
   }
 
@@ -2107,10 +2107,10 @@ export class PlaneGroup {
   }
 
   /**
-   * The setting with the 1-based index: 1.
+   * The setting of the number given: 1.
    *
-   * @throws TypeError where `index` is no integer; a `RangeError` for a negative index; a
-   * {@link SymcrysError} of the kind `UnknownSetting` for an index of no setting.
+   * @throws TypeError where `number` is no integer; a `RangeError` for a negative number; a
+   * {@link SymcrysError} of the kind `UnknownSetting` for a number of no setting.
    * @example
    * ```ts
    * import { PlaneGroup } from 'symcrys';
@@ -2118,8 +2118,8 @@ export class PlaneGroup {
    * PlaneGroup.of('p6').setting(1).isDefault(); // => true
    * ```
    */
-  setting(index: number): Setting<PlaneGroup> {
-    return settingOf(this, call(() => native.key_setting('PlaneGroup', this.#position, index)));
+  setting(number: number): Setting<PlaneGroup> {
+    return settingOf(this, call(() => native.key_setting('PlaneGroup', this.#position, number)));
   }
 
   /**
@@ -2132,7 +2132,7 @@ export class PlaneGroup {
    * ```ts
    * import { PlaneGroup } from 'symcrys';
    *
-   * PlaneGroup.of('p2mg').settingWith({ symbol: 'p 2 m g' }).index(); // => 1
+   * PlaneGroup.of('p2mg').settingWith({ symbol: 'p 2 m g' }).number(); // => 1
    * ```
    */
   settingWith(query?: { readonly symbol?: string | undefined }): Setting<PlaneGroup> {
@@ -2405,10 +2405,10 @@ export class FriezeGroup {
   }
 
   /**
-   * The setting with the 1-based index: 1.
+   * The setting of the number given: 1.
    *
-   * @throws TypeError where `index` is no integer; a `RangeError` for a negative index; a
-   * {@link SymcrysError} of the kind `UnknownSetting` for an index of no setting.
+   * @throws TypeError where `number` is no integer; a `RangeError` for a negative number; a
+   * {@link SymcrysError} of the kind `UnknownSetting` for a number of no setting.
    * @example
    * ```ts
    * import { FriezeGroup } from 'symcrys';
@@ -2416,8 +2416,8 @@ export class FriezeGroup {
    * FriezeGroup.of('p211').setting(1).isDefault(); // => true
    * ```
    */
-  setting(index: number): Setting<FriezeGroup> {
-    return settingOf(this, call(() => native.key_setting('FriezeGroup', this.#position, index)));
+  setting(number: number): Setting<FriezeGroup> {
+    return settingOf(this, call(() => native.key_setting('FriezeGroup', this.#position, number)));
   }
 
   /**
@@ -2430,7 +2430,7 @@ export class FriezeGroup {
    * ```ts
    * import { FriezeGroup } from 'symcrys';
    *
-   * FriezeGroup.of('p2mm').settingWith().index(); // => 1
+   * FriezeGroup.of('p2mm').settingWith().number(); // => 1
    * ```
    */
   settingWith(query?: { readonly symbol?: string | undefined }): Setting<FriezeGroup> {
@@ -2665,10 +2665,10 @@ export class LineGroup {
   }
 
   /**
-   * The setting with the 1-based index: 1.
+   * The setting of the number given: 1.
    *
-   * @throws TypeError where `index` is no integer; a `RangeError` for a negative index; a
-   * {@link SymcrysError} of the kind `UnknownSetting` for an index of no setting.
+   * @throws TypeError where `number` is no integer; a `RangeError` for a negative number; a
+   * {@link SymcrysError} of the kind `UnknownSetting` for a number of no setting.
    * @example
    * ```ts
    * import { LineGroup } from 'symcrys';
@@ -2676,8 +2676,8 @@ export class LineGroup {
    * LineGroup.of('p1').setting(1).symbol(); // => 'p1'
    * ```
    */
-  setting(index: number): Setting<LineGroup> {
-    return settingOf(this, call(() => native.key_setting('LineGroup', this.#position, index)));
+  setting(number: number): Setting<LineGroup> {
+    return settingOf(this, call(() => native.key_setting('LineGroup', this.#position, number)));
   }
 
   /**
@@ -2789,7 +2789,7 @@ export type AffineGroupKey = PlaneGroup | FriezeGroup | LineGroup;
 /**
  * The key of a magnetic group of the catalogue: a group of the magnetic superfamily of a group F
  * of another family, its family group (ITA 2016 § 3.6.2.1, p. 852), the magnetic point groups of
- * the crystal classes. A setting of the family is mapped onto F ({@link Setting.familyGroup}) and
+ * the crystal classes. A setting of the family is mapped onto F ({@link Setting.familyGroupMap}) and
  * onto its unitary subgroup D ({@link Setting.unitarySubgroup}).
  *
  * @see {@link https://docs.rs/symcrys/latest/symcrys/trait.MagneticGroupKey.html |
@@ -2800,7 +2800,7 @@ export type AffineGroupKey = PlaneGroup | FriezeGroup | LineGroup;
  * import type { MagneticGroupKey } from 'symcrys';
  *
  * const key: MagneticGroupKey = MagneticPointGroup.of("41'");
- * key.defaultSetting().familyGroup().correspondence(); // => [0, 1, 2, 3, 0, 1, 2, 3]
+ * key.defaultSetting().familyGroupMap().correspondence(); // => [0, 1, 2, 3, 0, 1, 2, 3]
  * ```
  */
 export type MagneticGroupKey = MagneticPointGroup;

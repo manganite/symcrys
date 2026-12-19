@@ -27,7 +27,7 @@ fn unit_direction<const N: usize>(direction: Vector<f64, N>) -> Result<Vector<f6
     if direction.is_zero() {
         return Err(Error::ZeroVector { operation });
     }
-    direction.normalize()
+    direction.normalised()
 }
 
 impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
@@ -70,11 +70,11 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
     /// Refuses a tolerance below the deviation of the caller's operations from the group made
     /// exact.
     fn check_direction_tolerance(&self, tolerance: Tolerance<Directions>) -> Result<()> {
-        let deviation = self.operator_deviation();
-        if tolerance.value() < deviation {
+        let operator_deviation = self.operator_deviation();
+        if tolerance.value() < operator_deviation {
             return Err(Error::ToleranceBelowDeviation {
                 tolerance: tolerance.value(),
-                deviation,
+                operator_deviation,
             });
         }
         Ok(())
@@ -153,7 +153,7 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
         let (operations, _, projected) = best.expect("the whole space is at distance 0");
         let ops = self.exact_operations();
         let direction = projected
-            .normalize()
+            .normalised()
             .expect("a direction set onto its element is not zero");
         let identity = Matrix::identity();
         let is_general = operations
@@ -216,7 +216,7 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
                     let image = ops[representative].matrix().rounded_apply(&site.site);
                     OrbitEntry {
                         image: image
-                            .normalize()
+                            .normalised()
                             .expect("the image of a unit vector is not zero"),
                         operations: coset,
                     }

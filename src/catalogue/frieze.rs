@@ -176,7 +176,7 @@ impl Entry {
             .generators
             .iter()
             .map(|&(w, t)| {
-                let t = Rational::integer(t)
+                let t = Rational::try_from(t)
                     .and_then(|t| t.checked_mul(half))
                     .expect(DATA);
                 AffineOp::new(
@@ -223,17 +223,17 @@ impl FriezeGroup {
     pub fn default_setting(self) -> Setting<Self> {
         Setting {
             key: self,
-            index: 1,
+            number: 1,
         }
     }
 
-    /// The setting with the 1-based `index`: 1.
+    /// The setting numbered `number`: 1.
     ///
     /// # Errors
     ///
-    /// [`Error::UnknownSetting`](crate::Error::UnknownSetting) for any other index.
-    pub fn setting(self, index: usize) -> Result<Setting<Self>> {
-        crate::error::named("FriezeGroup::setting", || select(self.settings(), index))
+    /// [`Error::UnknownSetting`](crate::Error::UnknownSetting) for any other number.
+    pub fn setting(self, number: usize) -> Result<Setting<Self>> {
+        crate::error::named("FriezeGroup::setting", || select(self.settings(), number))
     }
 
     /// The setting `query` selects: the one its symbol names, or the default where it names
@@ -296,16 +296,13 @@ mod tests {
         for &g in FriezeGroup::ALL {
             for op in g.default_setting().operations() {
                 let t = op.translation_part();
-                assert!(
-                    t[0] >= Rational::ZERO && t[0] < Rational::integer(1).unwrap(),
-                    "{g:?}"
-                );
+                assert!(t[0] >= Rational::ZERO && t[0] < Rational::from(1), "{g:?}");
                 assert_eq!(t[1], Rational::ZERO, "{g:?}");
             }
         }
         // Along b nothing is reduced: x, y + 1 is no operation of p1.
         let lattice = FriezeGroup::lattice();
-        let up = Vector::new([Rational::ZERO, Rational::integer(1).unwrap()]);
+        let up = Vector::new([Rational::ZERO, Rational::from(1)]);
         assert_eq!(lattice.contains(&up), Ok(false));
     }
 }

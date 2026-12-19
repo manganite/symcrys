@@ -26,7 +26,7 @@ fn monoclinic() -> Vec<MonoclinicCell> {
 fn centred_orthorhombic() -> Vec<CentredOrthorhombicCell> {
     OrthorhombicSetting::ALL
         .into_iter()
-        .map(CentredOrthorhombicCell::Setting)
+        .map(CentredOrthorhombicCell::Conventional)
         .chain([CentredOrthorhombicCell::Primitive])
         .collect()
 }
@@ -124,7 +124,7 @@ fn in_lattice(lattice: BravaisLattice, v: [Rational; 3]) -> bool {
     let sixths: Vec<i64> = v
         .iter()
         .map(|x| {
-            let s = x.checked_mul(Rational::integer(6).unwrap()).unwrap();
+            let s = x.checked_mul(Rational::from(6)).unwrap();
             assert!(s.is_integer(), "{v:?}");
             s.numer()
         })
@@ -151,7 +151,7 @@ fn the_basis_vectors_of_every_cell_are_vectors_of_its_lattice() {
                 .det()
                 .unwrap()
                 .abs()
-                .checked_mul(Rational::integer(n).unwrap())
+                .checked_mul(Rational::try_from(n).unwrap())
                 .unwrap();
             assert!(
                 points.is_integer() && points.numer() >= 1,

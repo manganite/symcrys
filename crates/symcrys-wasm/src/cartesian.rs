@@ -639,7 +639,7 @@ impl IdentifiedParts {
             key: crate::keys::key_result(identified.key(), operation)?,
             setting: identified
                 .setting()
-                .map(|s| count_result(s.index(), operation))
+                .map(|s| count_result(s.number(), operation))
                 .transpose()?,
             orientation: float_rows(identified.orientation()),
             correspondence: indices_result(identified.correspondence(), operation)?,
@@ -706,10 +706,10 @@ impl HeldCartesianGroup {
         ))?)
     }
 
-    /// `deviation()`.
+    /// `maxDeviation()`.
     #[must_use]
-    pub fn deviation(&self) -> f64 {
-        with_group!(&self.group, |g| g.deviation())
+    pub fn max_deviation(&self) -> f64 {
+        with_group!(&self.group, |g| g.max_deviation())
     }
 
     /// `operatorDeviation()`.
@@ -790,7 +790,7 @@ impl HeldCartesianGroup {
         &self,
         #[wasm_bindgen(unchecked_param_type = "string")] rank: &JsValue,
         #[wasm_bindgen(unchecked_param_type = "string")] kind: &JsValue,
-        #[wasm_bindgen(unchecked_param_type = "string")] intrinsic: &JsValue,
+        #[wasm_bindgen(unchecked_param_type = "string")] intrinsic_symmetry: &JsValue,
         #[wasm_bindgen(unchecked_param_type = "string | undefined")] time_parity: &JsValue,
     ) -> Result<Vec<f64>, JsValue> {
         const OPERATION: &str = "CartesianGroup.tensorForm";
@@ -798,14 +798,14 @@ impl HeldCartesianGroup {
             Groups::Space(g) => g.tensor_form(NonMagnetic::spec_of(
                 rank,
                 kind,
-                intrinsic,
+                intrinsic_symmetry,
                 time_parity,
                 OPERATION,
             )?),
             Groups::MagneticSpace(g) => g.tensor_form(Magnetic::spec_of(
                 rank,
                 kind,
-                intrinsic,
+                intrinsic_symmetry,
                 time_parity,
                 OPERATION,
             )?),
@@ -907,7 +907,7 @@ impl HeldCartesianGroup {
 ///
 /// # Errors
 ///
-/// The refusals of the boundary for the key and the index of an instance that is none.
+/// The refusals of the boundary for the key and the number of an instance that is none.
 #[wasm_bindgen]
 pub fn setting_cartesian_operations(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
@@ -925,7 +925,7 @@ pub fn setting_cartesian_operations(
 ///
 /// # Errors
 ///
-/// The refusals of the boundary for the key and the index of an instance that is none.
+/// The refusals of the boundary for the key and the number of an instance that is none.
 #[wasm_bindgen]
 pub fn setting_cartesian_generators(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
@@ -943,7 +943,7 @@ pub fn setting_cartesian_generators(
 ///
 /// # Errors
 ///
-/// The refusals of the boundary for the key and the index of an instance that is none.
+/// The refusals of the boundary for the key and the number of an instance that is none.
 #[wasm_bindgen]
 pub fn setting_cartesian_group(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,

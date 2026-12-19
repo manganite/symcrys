@@ -220,7 +220,7 @@ export const kept: readonly number[] = new LatticeBasis([[1, 0], [0, 1]]).operat
 /** The descriptions and the vocabulary. */
 export const description: OperationDescription = OperationDescription.parse('3+_111', 3);
 export const eigensymmetry: Eigensymmetry = CrystalFormType.eigensymmetry('Cube');
-// @ts-expect-error: the name of a kind of form is no member of the union.
+// @ts-expect-error: the name of a type of form is no member of the union.
 CrystalFormType.faces('cube');
 /** The holohedry of a lattice system of the plane is a plane point group, of no other family. */
 export const holohedry: PlanePointGroup = PlaneLatticeSystem.holohedry('Square');

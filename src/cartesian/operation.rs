@@ -174,7 +174,7 @@ fn longest_column<const N: usize>(m: &Matrix<f64, N>) -> Option<Vector<f64, N>> 
             (best, length) = (column, squared);
         }
     }
-    best.normalize().ok()
+    best.normalised().ok()
 }
 
 /// The axis of a rotation `r` of order n ≥ 2, its fixed space: the image of the projector of its
@@ -248,7 +248,7 @@ pub(crate) fn rotation_about<const N: usize>(
     }))
 }
 
-/// The order of a matrix of a group exact to [`IDEAL_RESIDUAL`](crate::tolerances::IDEAL_RESIDUAL),
+/// The order of a matrix of a group exact to [`EXACT_GROUP_RESIDUAL`](crate::tolerances::EXACT_GROUP_RESIDUAL),
 /// or of ±1 times one: the least power within [`EXACT_GROUP_MATCH`] of the identity, a divisor of
 /// the order of the group; none up to `bound`.
 pub(crate) fn order_of<const N: usize>(r: &Matrix<f64, N>, bound: usize) -> Option<usize> {
@@ -269,7 +269,7 @@ pub(crate) fn order_of<const N: usize>(r: &Matrix<f64, N>, bound: usize) -> Opti
 /// 2 cos φ = tr r − (N − 2) is (√5 − 1)/2 or −(√5 + 1)/2. An improper matrix of even dimension is
 /// a reflection, of order 2; on the line the rotation part is 1. `index` is the position of a
 /// caller's operation, none for an element the operations generate.
-pub(crate) fn check_rotation_order<const N: usize>(
+pub(crate) fn check_crystallographic_order<const N: usize>(
     m: &Matrix<f64, N>,
     index: Option<usize>,
     bound: f64,
@@ -292,7 +292,7 @@ pub(crate) fn check_rotation_order<const N: usize>(
     if fivefold <= bound {
         Ok(())
     } else {
-        Err(Error::RotationOrder {
+        Err(Error::NotCrystallographicOrder {
             index,
             deviation: crystallographic.min(fivefold),
         })
@@ -305,7 +305,7 @@ pub(crate) fn check_orthogonal<const N: usize>(
     index: usize,
     tolerance: f64,
 ) -> Result<()> {
-    let deviation = m.orthogonality_defect();
+    let deviation = m.orthogonality_deviation();
     if deviation < tolerance {
         Ok(())
     } else {

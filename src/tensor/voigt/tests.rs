@@ -18,7 +18,7 @@ fn symmetric(s: TensorSpec) -> Tensor<3> {
     let raw: Vec<f64> = (0..dim)
         .map(|n| (1.7 * n as f64 + 0.3).sin() + 0.1 * n as f64)
         .collect();
-    let generators = s.intrinsic().permutations(s.rank());
+    let generators = s.intrinsic_symmetry().permutations(s.rank());
     let mut group: Vec<(Vec<usize>, f64)> = vec![((0..rank).collect(), 1.0)];
     let mut k = 0;
     while k < group.len() {

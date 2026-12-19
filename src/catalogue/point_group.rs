@@ -51,11 +51,11 @@ impl<K: PointGroupKey> Setting<K> {
     ///     .unwrap()
     ///     .cell_restrictions();
     /// assert_eq!(rhombohedral.parameters, [A, Alpha]);
-    /// assert_eq!(rhombohedral.equal, [vec![A, B, C], vec![Alpha, CellParameter::Beta, Gamma]]);
+    /// assert_eq!(rhombohedral.equal_parameters, [vec![A, B, C], vec![Alpha, CellParameter::Beta, Gamma]]);
     ///
     /// let oblique = PlanePointGroup::_2.default_setting().cell_restrictions();
     /// assert_eq!(oblique.parameters, [A, B, Gamma]);
-    /// assert_eq!(oblique.non_acute, [CellAngle::Gamma]);
+    /// assert_eq!(oblique.non_acute_angles, [CellAngle::Gamma]);
     /// ```
     pub fn cell_restrictions<const N: usize, T: TimeReversal>(self) -> CellRestrictions
     where

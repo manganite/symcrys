@@ -476,7 +476,7 @@ export class SiteSymmetry<X extends Site, O> {
    * time reversal of each operation kept: the magnetic point group of a face (hkl) of a magnetic
    * crystal, whose tensor forms are those of the surface.
    *
-   * @throws a {@link SymcrysError} of the kind `NotAGroup` or `OrderExceeded` for a site
+   * @throws a {@link SymcrysError} of the kind `NotGroup` or `OrderExceeded` for a site
    * symmetry, read from a JSON form, whose linear parts are no group, and the errors of the
    * constructor of {@link CartesianGroup} for Cartesian operations that are none; a `RangeError`
    * for operations of the line or the plane with time reversal, of which the crate has no

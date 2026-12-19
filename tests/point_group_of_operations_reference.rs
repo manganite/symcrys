@@ -137,5 +137,5 @@ fn the_setting_31m_has_the_triple_hexagonal_cell_of_the_default_setting_3m1() {
     assert_eq!(found.setting(), Some(*setting));
     let cell = found.change().inverse_linear_part();
     assert!(same_lattice(cell, &h), "{cell:?}");
-    assert_eq!(cell.det().unwrap(), Rational::integer(3).unwrap());
+    assert_eq!(cell.det().unwrap(), Rational::from(3));
 }

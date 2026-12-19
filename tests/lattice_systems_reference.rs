@@ -120,7 +120,7 @@ fn every_crystal_system_has_the_family_table_2_1_1_1_prints() {
     let systems: BTreeSet<CrystalSystem> = rows.iter().map(|r| r.1).collect();
     assert_eq!(systems.len(), 7);
     for (f, s, _, _) in &rows {
-        assert_eq!(s.family(), *f, "{s:?}");
+        assert_eq!(s.crystal_family(), *f, "{s:?}");
     }
 }
 
@@ -292,7 +292,7 @@ fn every_crystal_system_of_the_plane_has_the_family_table_2_1_1_1_prints() {
             "Hexagonal" => PlaneCrystalFamily::Hexagonal,
             name => panic!("no crystal family of the plane {name}"),
         };
-        assert_eq!(plane_system(&row[s]).family(), family, "{}", row[s]);
+        assert_eq!(plane_system(&row[s]).crystal_family(), family, "{}", row[s]);
         families.insert(family);
     }
     assert_eq!(families.len(), 4);

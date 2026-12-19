@@ -49,7 +49,7 @@ impl AsymmetricUnit<2> {
                 .find(|&i| {
                     let w = neighbours[i][0];
                     self.ray_at(i).is_some_and(|d| {
-                        let d = d.map(|x| Rational::integer(x).expect(DATA));
+                        let d = d.map(|x| Rational::try_from(x).expect(DATA));
                         let step = v[w].checked_sub(&v[i]).expect(DATA);
                         turn(&Vector::zero(), &Vector::new(d), &step) < Rational::ZERO
                     })

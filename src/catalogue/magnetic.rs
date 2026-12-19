@@ -12,7 +12,7 @@ use crate::op::{Magnetic, NonMagnetic, PointOp, SymOp, TranslationPart};
 /// The key of a magnetic family: a family whose groups are those of the magnetic superfamilies of
 /// the groups F of another family, its family group (ITA 2016 § 3.6.2.1, p. 852), the magnetic
 /// point groups of the crystal classes. A setting of the family is mapped onto its family group F
-/// ([`Setting::family_group`]) and onto its unitary subgroup D
+/// ([`Setting::family_group_map`]) and onto its unitary subgroup D
 /// ([`Setting::unitary_subgroup`]).
 ///
 /// The trait is sealed: the families are those of the crate.
@@ -28,7 +28,7 @@ pub trait MagneticGroupKey: CatalogueKey + sealed::MagneticMaps {}
 ///
 /// // 41' maps each operation of 4 and the same one with time reversal onto it.
 /// let grey = MagneticPointGroup::Grey(CrystalClass::_4).default_setting();
-/// let map: &symcrys::FamilyGroupMap<CrystalClass> = grey.family_group();
+/// let map: &symcrys::FamilyGroupMap<CrystalClass> = grey.family_group_map();
 /// assert_eq!(map.setting(), CrystalClass::_4.default_setting());
 /// assert_eq!(map.correspondence(), [0, 1, 2, 3, 0, 1, 2, 3]);
 /// ```
@@ -97,8 +97,8 @@ impl<F: CatalogueKey> FamilyGroupMap<F> {
 impl<K: MagneticGroupKey> Setting<K> {
     /// The family group F and the map onto it, (W, w, θ) ↦ (W, w) (ITA 2016 § 3.6.2.1, p. 852).
     #[must_use]
-    pub fn family_group(self) -> &'static FamilyGroupMap<K::FamilyGroup> {
-        K::family_group_of(self)
+    pub fn family_group_map(self) -> &'static FamilyGroupMap<K::FamilyGroup> {
+        K::family_group_map_of(self)
     }
 
     /// The unitary subgroup D, the operations without time reversal, identified as a group of the

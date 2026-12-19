@@ -35,7 +35,7 @@ enum Expected {
         letter: &'static str,
         named: [f64; 2],
     },
-    /// The eigensymmetry of a kind of crystal form that the pin gives in the orientation ITA
+    /// The eigensymmetry of a type of crystal form that the pin gives in the orientation ITA
     /// prints, `printed`, is the key of the class it names, `key`; every other field agrees.
     ClassKey {
         printed: &'static str,
@@ -482,7 +482,7 @@ fn the_pins_give_the_operations_and_generators_of_every_setting_of_every_point_g
         .flat_map(|c| {
             c.settings()
                 .iter()
-                .map(|s| (c.to_string(), s.index() as u64))
+                .map(|s| (c.to_string(), s.number() as u64))
         })
         .collect();
     let magnetic: BTreeSet<(String, u64)> = MagneticPointGroup::ALL
@@ -490,7 +490,7 @@ fn the_pins_give_the_operations_and_generators_of_every_setting_of_every_point_g
         .flat_map(|g| {
             g.settings()
                 .iter()
-                .map(|s| (g.to_string(), s.index() as u64))
+                .map(|s| (g.to_string(), s.number() as u64))
         })
         .collect();
     assert_eq!((classes.len(), magnetic.len()), (50, 206));
@@ -529,7 +529,7 @@ fn the_pins_give_every_plane_group_and_every_setting_of_every_plane_point_group(
         .flat_map(|p| {
             p.settings()
                 .iter()
-                .map(|s| (p.to_string(), s.index() as u64))
+                .map(|s| (p.to_string(), s.number() as u64))
         })
         .collect();
     // Every setting but `11m`, which symcrys lacks (`tests/pins/DEVIATIONS.md`).

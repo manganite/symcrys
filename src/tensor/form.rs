@@ -13,7 +13,8 @@ use crate::error::{Error, Result};
 use crate::math::Matrix;
 use crate::op::{Magnetic, NonMagnetic, TimeReversal};
 use crate::tolerances::{
-    FIT_PASSES, FORM_DENOMINATOR, FORM_SNAP, IDEAL_RESIDUAL, ROUNDED_ENTRY, form_pivot_threshold,
+    EXACT_GROUP_RESIDUAL, FIT_PASSES, FORM_DENOMINATOR, FORM_SNAP, ROUNDED_ENTRY,
+    form_pivot_threshold,
 };
 use family::Tensors as _;
 
@@ -263,7 +264,7 @@ pub(super) fn projection<const N: usize>(
     let rank = spec.rank().number();
     let d = digits::<N>(rank);
     let dim = d.len();
-    let perms = spec.intrinsic().permutations(spec.rank());
+    let perms = spec.intrinsic_symmetry().permutations(spec.rank());
     #[allow(clippy::cast_precision_loss)]
     let order = ops.len() as f64;
     // The rows of the entries other than zero in each column of each matrix. A product with a
@@ -488,7 +489,7 @@ fn allowed<const N: usize, T: TimeReversal, P: Copy, C: FromIterator<P>>(
 pub(crate) fn allows<const N: usize>(ops: &[(Matrix<f64, N>, f64)], spec: TensorSpec) -> bool {
     let rank = spec.rank().number();
     let d = digits::<N>(rank);
-    let perms = spec.intrinsic().permutations(spec.rank());
+    let perms = spec.intrinsic_symmetry().permutations(spec.rank());
     #[allow(clippy::cast_precision_loss)]
     let order = ops.len() as f64;
     let mut trace = 0.0;
@@ -644,7 +645,7 @@ pub(crate) mod family {
                 empty(K::settings_of(key).len(), T::Property::SPECIFICATIONS)
             });
             let (spec, odd, ordinal) = T::resolve(spec);
-            all[setting.index() - 1][ordinal].get_or_init(|| {
+            all[setting.number() - 1][ordinal].get_or_init(|| {
                 form_of(
                     &signed(K::cartesian_operations_of(setting), spec, odd),
                     spec,
@@ -713,12 +714,12 @@ fn kept_form<const N: usize, T: family::Tensors>(
 /// threshold of its tensor forms allows for: the deviation of the caller's operations from the
 /// group made exact, as the exact group the caller means may lie that far from it, so that a
 /// component independent of those before it by less than that is no parameter; and
-/// [`IDEAL_RESIDUAL`], to which the group made exact is orthogonal and closed under products,
+/// [`EXACT_GROUP_RESIDUAL`], to which the group made exact is orthogonal and closed under products,
 /// taken as its distance from an exact group.
 pub(super) fn caller_deviation<const N: usize, T: TimeReversal>(
     group: &CartesianGroup<N, T>,
 ) -> f64 {
-    group.deviation() + IDEAL_RESIDUAL
+    group.max_deviation() + EXACT_GROUP_RESIDUAL
 }
 
 /// What a caller's group keeps of its tensors: its form of each specification, or the refusal to
@@ -744,9 +745,9 @@ impl CartesianGroup<3, NonMagnetic> {
     /// Property tensors are of space, so that a group of space alone has them, as among the
     /// settings the crystal classes and the magnetic point groups alone do. A component is a
     /// parameter where its remainder after the parameters before it lies above one threshold,
-    /// derived from the [`deviation`](Self::deviation) of the caller's operations from the group
-    /// made exact, the precision of binary64, the rank and the dimension, so that a component that
-    /// depends on those before it under a group within the deviation is no parameter
+    /// derived from the [`max_deviation`](Self::max_deviation) of the caller's operations from the
+    /// group made exact, the precision of binary64, the rank and the dimension, so that a component
+    /// that depends on those before it under a group within the deviation is no parameter
     /// (`docs/conventions.md`, "Tensors").
     ///
     /// # Errors

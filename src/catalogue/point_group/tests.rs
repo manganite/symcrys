@@ -116,7 +116,7 @@ fn every_setting_agrees_with_its_default<K, const N: usize, S>(
                 ),
                 of_key(key),
                 "{key:?} setting {}",
-                setting.index()
+                setting.number()
             );
         }
     }
@@ -237,7 +237,7 @@ fn both_routes_find_every_setting<const N: usize, T: family::PointGroups<N>>() {
                     by_both_routes(&operations),
                     (Some(setting), Some(setting)),
                     "{key:?} setting {}",
-                    setting.index()
+                    setting.number()
                 );
                 operations.reverse();
             }
@@ -255,8 +255,8 @@ where
     for &key in K::ALL {
         for &setting in <K as sealed::Operations>::settings_of(key) {
             let (search, signature) = by_both_routes(setting.point_group_map().operations());
-            assert!(search.is_some(), "{key:?} setting {}", setting.index());
-            assert_eq!(search, signature, "{key:?} setting {}", setting.index());
+            assert!(search.is_some(), "{key:?} setting {}", setting.number());
+            assert_eq!(search, signature, "{key:?} setting {}", setting.number());
         }
     }
 }

@@ -61,7 +61,7 @@ impl CrystalClass {
     /// The Schoenflies symbol, subscripts written inline (`C3v`, `D2d`, `Oh`), as ITA 2016 Table
     /// 3.2.3.2 (pp. 745–769) prints it: `C3i` for `-3`. It names no orientation.
     #[must_use]
-    pub fn schoenflies(self) -> &'static str {
+    pub fn schoenflies_symbol(self) -> &'static str {
         self.schoenflies_name()
     }
 
@@ -70,7 +70,7 @@ impl CrystalClass {
     /// its digit, `·` for the centred dot (`m·2:m` for `mmm`, `6̅/4` for `m-3m`). It names no
     /// orientation.
     #[must_use]
-    pub fn shubnikov(self) -> &'static str {
+    pub fn shubnikov_symbol(self) -> &'static str {
         SHUBNIKOV.get(self, |c| {
             shubnikov(&elements(c.default_setting().operations())).into()
         })
@@ -98,12 +98,12 @@ impl ReadingFamily for CrystalClass {
 
     /// The Schoenflies symbol, as ITA writes it and as ITC Vol. D writes it (`C3i` and `S6`).
     fn group_names(class: Self) -> Vec<String> {
-        let name = class.schoenflies();
+        let name = class.schoenflies_symbol();
         vec![name.to_string(), schoenflies_in_vol_d(name)]
     }
 
     fn shubnikov_of(class: Self) -> Option<&'static str> {
-        Some(class.shubnikov())
+        Some(class.shubnikov_symbol())
     }
 }
 

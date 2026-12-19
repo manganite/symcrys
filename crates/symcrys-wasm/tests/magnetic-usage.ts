@@ -84,8 +84,8 @@ export const positions = setting.wyckoffPositions();
 export const positionsType: Equal<typeof positions, readonly MagneticWyckoffPosition[]> = true;
 export const moments: readonly (readonly (readonly number[])[])[] = position.moments();
 export const plainPositions: readonly WyckoffPosition[] = CrystalClass.of('4').defaultSetting().wyckoffPositions();
-export const familyGroup = setting.familyGroup();
-export const familyGroupType: Equal<typeof familyGroup, FamilyGroupMap<CrystalClass>> = true;
+export const familyGroupMap = setting.familyGroupMap();
+export const familyGroupType: Equal<typeof familyGroupMap, FamilyGroupMap<CrystalClass>> = true;
 export const unitary: Identified<CrystalClass> = setting.unitarySubgroup();
 export const form: TensorForm = setting.tensorForm(MagneticTensorProperty.spec('Ferromagnetic'));
 // @ts-expect-error: a magnetic point group takes a MagneticTensorSpec.
@@ -93,7 +93,7 @@ setting.tensorForm(TensorProperty.spec('Pyroelectric'));
 // @ts-expect-error: a magnetic point group has no crystal forms.
 setting.crystalForms();
 // @ts-expect-error: the family group is of a magnetic point group.
-CrystalClass.of('4').defaultSetting().familyGroup();
+CrystalClass.of('4').defaultSetting().familyGroupMap();
 
 /** The magnetic groups a caller's operations give, narrowed by the time reversal of the group. */
 export const identified = new CartesianGroup(cartesian).pointGroup();

@@ -38,7 +38,7 @@ use crate::math::normal_form::{hermite, nullspace, relations};
 use crate::math::wide::BigInt;
 use crate::math::{Rational, Vector};
 use crate::op::{AffineOp, PointOp, SymOp, TimeReversal, TranslationPart};
-use crate::tolerances::{LARGEST_EXACT_COUNT, SYMMETRY_ELEMENTS};
+use crate::tolerances::{LARGEST_EXACT_COUNT, SYMMETRY_ELEMENT_COUNT};
 
 /// The kind of a symmetry element, named after its defining operation (ITA 2016 Table 1.2.3.1,
 /// pp. 20–21).
@@ -115,7 +115,7 @@ const OPERATION: &str = "symmetry elements of a group";
 const DATA: &str = "the operations of the catalogue are small exact data";
 
 fn r(n: i64) -> Rational {
-    Rational::integer(n).expect(DATA)
+    Rational::try_from(n).expect(DATA)
 }
 
 /// A class of operations (W, w + t) with one location modulo the translations, before the
@@ -985,7 +985,7 @@ impl<K: AffineGroupKey> Setting<K> {
     /// use symcrys::plane_groups::PlaneGroup;
     ///
     /// let p4 = PlaneGroup::P4.default_setting();
-    /// let one = Vector::new([Rational::integer(1)?; 2]);
+    /// let one = Vector::new([Rational::from(1); 2]);
     /// let cell = p4.symmetry_elements_in(Vector::zero(), one)?;
     /// // The fourfold points at the corners and the centre, the twofold ones on the edges.
     /// assert_eq!(cell.iter().filter(|e| e.n == 4).count(), 5);
@@ -996,9 +996,9 @@ impl<K: AffineGroupKey> Setting<K> {
     /// # Errors
     ///
     /// [`Error::InvalidInput`] where a coordinate of `lower` exceeds that of `upper`;
-    /// [`Error::ElementsExceeded`] where the box meets more than [`SYMMETRY_ELEMENTS`] elements;
-    /// [`Error::Overflow`] where a coordinate of an element listed does not fit; the count and the
-    /// values on the way to it are exact.
+    /// [`Error::SymmetryElementsExceeded`] where the box meets more than [`SYMMETRY_ELEMENT_COUNT`]
+    /// elements; [`Error::Overflow`] where a coordinate of an element listed does not fit; the
+    /// count and the values on the way to it are exact.
     ///
     /// # Panics
     ///
@@ -1048,14 +1048,14 @@ pub(crate) fn elements_in<const N: usize>(
     let total = translates
         .iter()
         .fold(BigInt::from_i64(0), |s, (_, t)| s.add(&t.count(&bounds)));
-    let excess = total.sub(&big(SYMMETRY_ELEMENTS as u128));
+    let excess = total.sub(&big(SYMMETRY_ELEMENT_COUNT as u128));
     if !excess.is_negative() && !excess.is_zero() {
-        return Err(Error::ElementsExceeded {
+        return Err(Error::SymmetryElementsExceeded {
             count: total
                 .magnitude_u128()
                 .and_then(|count| u64::try_from(count).ok())
                 .map_or(LARGEST_EXACT_COUNT, |count| count.min(LARGEST_EXACT_COUNT)),
-            bound: SYMMETRY_ELEMENTS,
+            bound: SYMMETRY_ELEMENT_COUNT,
         });
     }
     let mut out = Vec::new();

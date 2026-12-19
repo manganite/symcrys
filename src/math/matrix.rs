@@ -754,7 +754,7 @@ impl<const N: usize> Matrix<i64, N> {
             let mut out = [[Rational::ZERO; N]; N];
             for (row, out_row) in self.0.iter().zip(&mut out) {
                 for (&x, entry) in row.iter().zip(out_row.iter_mut()) {
-                    *entry = Rational::integer(x)?;
+                    *entry = Rational::try_from(x)?;
                 }
             }
             Ok(Matrix(out))
@@ -838,7 +838,7 @@ impl<const N: usize> Vector<i64, N> {
         crate::error::named("Vector::to_rational", || {
             let mut out = [Rational::ZERO; N];
             for (o, &x) in out.iter_mut().zip(&self.0) {
-                *o = Rational::integer(x)?;
+                *o = Rational::try_from(x)?;
             }
             Ok(Vector(out))
         })
@@ -851,13 +851,13 @@ impl Vector<i64, 3> {
     /// # Errors
     ///
     /// [`Error::Overflow`] when a component does not fit.
-    pub fn checked_cross(&self, other: &Self) -> Result<Self> {
-        crate::error::named("Vector::checked_cross", || {
+    pub fn cross(&self, other: &Self) -> Result<Self> {
+        crate::error::named("Vector::cross", || {
             let c = cross_i128(self.0, other.0);
             let mut out = [0; 3];
             for (o, x) in out.iter_mut().zip(c) {
                 *o = fit_i64(x).ok_or(Error::Overflow {
-                    operation: "Vector::checked_cross",
+                    operation: "Vector::cross",
                 })?;
             }
             Ok(Self(out))
@@ -1219,7 +1219,7 @@ mod tests {
 
     #[test]
     fn rational_products_and_images_are_exact_on_the_way() {
-        let r = |n: i64| Rational::integer(n).unwrap();
+        let r = |n: i64| Rational::try_from(n).unwrap();
         let big = r(1 << 62);
         // (2⁶², 2⁶², −2⁶²)·(1, 1, 1) = 2⁶², though 2⁶² + 2⁶² does not fit.
         let a = Matrix::new([[big, big, -big], [r(0), r(1), r(0)], [r(0), r(0), r(1)]]);

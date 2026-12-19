@@ -118,7 +118,7 @@ fn null_space(relations: &[Vec<f64>], dim: usize) -> Vec<Vec<f64>> {
 
 fn spec(rank: usize, kind: TensorKind) -> TensorSpec {
     TensorSpec::new(
-        TensorRank::new(rank).unwrap(),
+        TensorRank::try_from(rank).unwrap(),
         kind,
         IntrinsicSymmetry::General,
     )

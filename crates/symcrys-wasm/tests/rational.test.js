@@ -36,7 +36,7 @@ test('construction reduces and puts the sign on the numerator', () => {
   assert.deepEqual(parts(new Rational(0, -7)), [0, 1]);
   assert.ok(new Rational(0, -7).equals(Rational.ZERO));
   assert.deepEqual(parts(new Rational(-(2 ** 53 - 1), 2 ** 53 - 1)), [-1, 1]);
-  assert.deepEqual(parts(Rational.integer(-5)), [-5, 1]);
+  assert.deepEqual(parts(Rational.from(-5)), [-5, 1]);
   assert.deepEqual(parts(Rational.ZERO), [0, 1]);
   assert.deepEqual(parts(Rational.ONE), [1, 1]);
 });
@@ -115,7 +115,7 @@ test('an integer beyond 2⁵³ − 1 is refused as an overflow, in the input and
   throwsKind(() => new Rational(1, -(2 ** 53)), 'Overflow', { operation: 'Rational' },
     'Rational: the denominator is -9007199254740992, beyond ±(2⁵³ − 1) = ±9007199254740991, the ' +
       'integers that a number of JavaScript holds exactly: pass an integer within them');
-  throwsKind(() => Rational.integer(2 ** 60), 'Overflow', { operation: 'Rational.integer' });
+  throwsKind(() => Rational.from(2 ** 60), 'Overflow', { operation: 'Rational.from' });
   // A result beyond: the crate reads the text, the boundary refuses the numerator.
   const result =
     'Rational.parse: an integer of the result lies beyond ±(2⁵³ − 1) = ±9007199254740991, the ' +
@@ -138,8 +138,8 @@ test('a number that is no integer, or no number, is a TypeError', () => {
   throwsType(() => new Rational('1', 2), 'Rational: the numerator must be a number, not string');
   throwsType(() => new Rational(1n, 2), 'Rational: the numerator must be a number, not bigint');
   throwsType(() => new Rational(1), 'Rational: the denominator must be a number, not undefined');
-  throwsType(() => Rational.integer(null), 'Rational.integer: n must be a number, not null');
-  throwsType(() => Rational.integer(0.5), 'Rational.integer: n must be an integer, not 0.5');
+  throwsType(() => Rational.from(null), 'Rational.from: n must be a number, not null');
+  throwsType(() => Rational.from(0.5), 'Rational.from: n must be an integer, not 0.5');
   throwsType(() => Rational.parse(12), 'Rational.parse: the text must be a string, not number');
 });
 
@@ -196,7 +196,7 @@ test('every method names itself in its errors', () => {
   for (const [operation, call] of Object.entries(statics)) {
     throwsKind(call, 'DivisionByZero', { operation });
   }
-  throwsKind(() => Rational.integer(2 ** 53), 'Overflow', { operation: 'Rational.integer' });
+  throwsKind(() => Rational.from(2 ** 53), 'Overflow', { operation: 'Rational.from' });
   throwsKind(() => Rational.fromNumber(NaN), 'NotFinite', { operation: 'Rational.fromNumber' });
 });
 
