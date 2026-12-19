@@ -211,14 +211,16 @@ The rules are in `GUIDE.md`; here the commands and the places in the code.
   built and installed into Python 3.10 and the latest Python, each checked by `pytest` (the
   package against `crates/MAPPING.md` and the examples of its documentation included),
   `mypy --strict` and `stubtest`. A report names all ten with their result, a skipped one as
-  skipped. Not a gate: `coverage` (a report of untested paths, no
-  percentage to reach), run on demand. The commands: `README.md`, "Development".
+  skipped. Not gates: `coverage` (a report of untested paths, no percentage to reach), run on
+  demand, and `wheels` (the wheel of the Python package for each platform it is published for,
+  built and tested there, nothing published), run on a pull request that changes the Python
+  package and on demand. The commands: `README.md`, "Development".
 - **CI** runs on every pull request and every push to `main`, and on demand; a newer push
   cancels the run it makes obsolete. The gates run locally before a push, as far as the local
   toolchains allow (`msrv` otherwise in CI), and a branch of a pull request is pushed once per round
   of work or of review, so that CI reports on finished work. A pull request is merged only up to
-  date with `main`, so its run already tested the merged code. `coverage` is a workflow of its own,
-  run on demand.
+  date with `main`, so its run already tested the merged code. `coverage` and `wheels` are
+  workflows of their own.
 - **Review by an independent agent** on every pull request, before it is merged or reported to the
   maintainer: an agent that does not know the work gets only repository, branch, purpose and the
   item of the plan, and checks the diff first against the systematics of `GUIDE.md` §4 ("Staying on

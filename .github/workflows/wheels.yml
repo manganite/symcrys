@@ -1,0 +1,141 @@
+name: Wheels
+
+# The wheel of the Python package for each platform it is published for (epic #219, O7): one abi3
+# wheel per platform, for Python 3.10 and later, built and tested on that platform; Linux in the
+# manylinux container of its architecture, so that the wheel runs on every Linux of glibc 2.28 or
+# later. It publishes nothing: the wheels are kept as artefacts of the run. Not a gate
+# (CLAUDE.md, "Git and pull requests"): on a pull request that changes the Python package or this
+# workflow, and on demand.
+on:
+  pull_request:
+    paths:
+      - 'crates/symcrys-py/**'
+      - '.github/workflows/wheels.yml'
+  workflow_dispatch:
+
+# A newer push to the same pull request cancels the run it makes obsolete.
+concurrency:
+  group: wheels-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            arch: x86_64
+          - runner: ubuntu-24.04-arm
+            arch: aarch64
+    name: linux (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    container: quay.io/pypa/manylinux_2_28_${{ matrix.arch }}
+    defaults:
+      run:
+        working-directory: crates/symcrys-py
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Rust
+        # The container has no Rust: rustup's installer, then the stable toolchain.
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - name: Install the tools
+        # A virtual environment per Python, the oldest and the latest of the container, with the
+        # tools of the group `dev` (pyproject.toml).
+        run: |
+          latest=$(ls -d /opt/python/cp3*-cp3* | grep -v 't$' | sort -V | tail -n 1)
+          for python in /opt/python/cp310-cp310/bin/python "$latest/bin/python"; do
+            venv="../../target/venv-$("$python" -c 'import sys; print("%d.%d" % sys.version_info[:2])')"
+            "$python" -m venv "$venv"
+            "$venv/bin/python" -m pip install --quiet --upgrade pip
+            "$venv/bin/python" -m pip install --quiet --group dev
+            echo "$venv" >> ../../target/venvs
+          done
+      - name: Build
+        # maturin checks the wheel against the policy of manylinux_2_28 and tags it so.
+        run: |
+          venv=$(head -n 1 ../../target/venvs)
+          "$venv/bin/maturin" build --release --locked --manylinux 2_28 --out ../../target/wheels
+          for venv in $(cat ../../target/venvs); do
+            "$venv/bin/python" -m pip install --quiet ../../target/wheels/symcrys-*.whl
+          done
+      - name: Test
+        run: for venv in $(cat ../../target/venvs); do "$venv/bin/python" -m pytest; done
+      - name: Keep the wheel
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wheel-linux-${{ matrix.arch }}
+          path: target/wheels/
+
+  macos-windows:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            name: macos-arm64
+          - runner: macos-15-intel
+            name: macos-x86_64
+          - runner: windows-latest
+            name: windows-x86_64
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+        working-directory: crates/symcrys-py
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: stable
+      - name: Set up the latest Python
+        id: latest
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.x'
+      - name: Set up Python 3.10
+        id: oldest
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.10'
+      - name: Install the tools
+        # A virtual environment per Python, with the tools of the group `dev` (pyproject.toml).
+        env:
+          PYTHONS: ${{ steps.oldest.outputs.python-path }} ${{ steps.latest.outputs.python-path }}
+        run: |
+          for python in $PYTHONS; do
+            venv="../../target/venv-$("$python" -c 'import sys; print("%d.%d" % sys.version_info[:2])')"
+            "$python" -m venv "$venv"
+            bin="$venv/bin"; [ -d "$bin" ] || bin="$venv/Scripts"
+            "$bin/python" -m pip install --quiet --upgrade pip
+            "$bin/python" -m pip install --quiet --group dev
+            echo "$bin" >> ../../target/bins
+          done
+      - name: Build
+        run: |
+          bin=$(head -n 1 ../../target/bins)
+          "$bin/maturin" build --release --locked --out ../../target/wheels
+          for bin in $(cat ../../target/bins); do
+            "$bin/python" -m pip install --quiet ../../target/wheels/symcrys-*.whl
+          done
+      - name: Test
+        run: for bin in $(cat ../../target/bins); do "$bin/python" -m pytest; done
+      - name: Keep the wheel
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wheel-${{ matrix.name }}
+          path: target/wheels/
