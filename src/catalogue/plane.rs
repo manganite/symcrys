@@ -285,8 +285,8 @@ impl PlaneCrystalSystem {
 
     /// The lattice systems on whose lattices the groups of the system act (ITA 2016 § 1.3.4.4.2,
     /// p. 39): that of the Bravais lattices of the crystal system in ITA 2016 Table 2.1.1.1
-    /// (p. 143), the lattice system of the name of the crystal system. Convention data: lattice
-    /// systems classify lattices, not point groups.
+    /// (p. 143), the lattice system of the name of the crystal system. Convention data: the
+    /// classification of that table.
     #[must_use]
     pub const fn lattice_systems(self) -> &'static [PlaneLatticeSystem] {
         match self {
@@ -394,9 +394,9 @@ impl PlaneLatticeSystem {
     }
 
     /// The holohedry, the point symmetry of the lattices of the system (ITA 2016 § 1.3.4.4.2,
-    /// p. 39; Table 3.1.1.1 (a), p. 699): of the plane point groups that belong to the system
-    /// ([`PlanePointGroup::lattice_systems`]), the one of the highest order: `2`, `2mm`, `4mm`,
-    /// `6mm`, the groups in full boxes of ITA 2016 Table 2.1.1.1 (p. 143).
+    /// p. 39; Table 3.1.1.1 (a), p. 699): of the plane point groups that act on the lattices of the
+    /// system ([`PlanePointGroup::lattice_systems`]), the one of the highest order: `2`, `2mm`,
+    /// `4mm`, `6mm`, the groups in full boxes of ITA 2016 Table 2.1.1.1 (p. 143).
     ///
     /// ```
     /// use symcrys::plane_point_groups::PlanePointGroup;

@@ -196,23 +196,14 @@ impl CoordinateSystems for CrystalClass {
 /// A crystal system (ITA 2016 § 1.3.4.4.3 and Table 1.3.4.2, p. 39; Table 2.1.1.1, p. 143): a
 /// classification of the point groups by the Bravais types of lattices on which they act, joining
 /// the geometric crystal classes that act on the same Bravais types. In the order of ITA 2016
-/// Table 3.2.2.1 (p. 738).
-///
-/// It is a property of the class, the same in every setting; a setting has besides its
-/// conventional coordinate system ([`AxialSystem`] for the trigonal classes), and the lattices the
-/// class acts on have lattice systems ([`CrystalSystem::lattice_systems`]). The four
-/// classifications and how the crate uses each: `docs/conventions.md`, "Classifications".
+/// Table 3.2.2.1 (p. 738). It is a property of the class, the same in every setting
+/// (`docs/conventions.md`, "Classifications").
 ///
 /// ```
-/// use symcrys::crystal_classes::{CrystalClass, CrystalFamily, CrystalSystem};
-/// use symcrys::lattices::LatticeSystem;
+/// use symcrys::crystal_classes::{CrystalClass, CrystalSystem};
 ///
 /// assert_eq!(CrystalClass::Bar3M.crystal_system(), CrystalSystem::Trigonal);
-/// assert_eq!(CrystalSystem::Trigonal.crystal_family(), CrystalFamily::Hexagonal);
-/// assert_eq!(
-///     CrystalSystem::Trigonal.lattice_systems(),
-///     [LatticeSystem::Hexagonal, LatticeSystem::Rhombohedral]
-/// );
+/// assert_eq!(CrystalClass::_6OverMmm.crystal_system(), CrystalSystem::Hexagonal);
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -250,12 +241,18 @@ impl CrystalSystem {
         }
     }
 
-    /// The lattice systems on whose lattices the classes of the system act (ITA 2016 § 1.3.4.4.2
-    /// and Table 1.3.4.1, p. 39; D. Schwarzenbach, _Kristallographie_ (2001), Tab. 2.14, p. 72):
-    /// those of the Bravais lattices of the crystal system in ITA 2016 Table 2.1.1.1 (p. 143). A
-    /// trigonal class acts on hexagonal (hP) and on rhombohedral (hR) lattices, every other class on
-    /// those of the lattice system of the name of its crystal system. Convention data: lattice
-    /// systems classify lattices, not point groups.
+    /// The lattice systems on whose lattices the classes of the system act: those of its Bravais
+    /// lattices in ITA 2016 Table 2.1.1.1 (p. 143), the hexagonal and the rhombohedral one for the
+    /// trigonal system (`docs/conventions.md`, "Classifications"). Convention data: the
+    /// classification of that table.
+    ///
+    /// ```
+    /// use symcrys::crystal_classes::CrystalSystem;
+    /// use symcrys::lattices::LatticeSystem;
+    ///
+    /// let trigonal = CrystalSystem::Trigonal.lattice_systems();
+    /// assert_eq!(trigonal, [LatticeSystem::Hexagonal, LatticeSystem::Rhombohedral]);
+    /// ```
     #[must_use]
     pub const fn lattice_systems(self) -> &'static [LatticeSystem] {
         match self {
@@ -270,19 +267,21 @@ impl CrystalSystem {
     }
 }
 
-/// A crystal family (ITA 2016 § 1.3.4.4.4, p. 40; Table 2.1.1.1, p. 143), with its symbol: a
-/// classification of the crystal systems, one crystal family per crystal system, but the hexagonal
-/// crystal family, which holds the trigonal and the hexagonal crystal system, whose lattices are
-/// those of the hexagonal and rhombohedral lattice systems. It is where the classification of the
-/// point groups by crystal systems and that of the lattices by lattice systems meet
-/// (D. Schwarzenbach, _Kristallographie_ (2001), Bild 2.35, p. 88; `docs/conventions.md`,
-/// "Classifications").
+/// A crystal family (ITA 2016 § 1.3.4.4.4, p. 40; Table 2.1.1.1, p. 143), with its symbol: the
+/// crystal systems linked by a lattice system their groups share, one crystal family per crystal
+/// system but the hexagonal one, which joins the trigonal and the hexagonal crystal system
+/// (`docs/conventions.md`, "Classifications").
 ///
 /// ```
 /// use symcrys::crystal_classes::{CrystalFamily, CrystalSystem};
+/// use symcrys::lattices::LatticeSystem;
 ///
-/// assert_eq!(CrystalSystem::Trigonal.crystal_family(), CrystalFamily::Hexagonal);
-/// assert_eq!(CrystalSystem::Hexagonal.crystal_family(), CrystalFamily::Hexagonal);
+/// let (trigonal, hexagonal) = (CrystalSystem::Trigonal, CrystalSystem::Hexagonal);
+/// assert_eq!(trigonal.crystal_family(), CrystalFamily::Hexagonal);
+/// assert_eq!(hexagonal.crystal_family(), CrystalFamily::Hexagonal);
+/// // The two crystal systems share the lattice system hP.
+/// assert!(trigonal.lattice_systems().contains(&LatticeSystem::Hexagonal));
+/// assert_eq!(hexagonal.lattice_systems(), [LatticeSystem::Hexagonal]);
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -303,22 +302,17 @@ pub enum CrystalFamily {
     Cubic,
 }
 
-/// A lattice system (ITA 2016 Table 1.3.4.1, p. 39): the Bravais lattices of one holohedry. It is
-/// a property of a lattice, not of the axes it is described on: a lattice hR is rhombohedral on
-/// hexagonal axes as on rhombohedral ones (ITA 2016 § 2.1.1.2, p. 144). A point group has no
-/// lattice system of its own; [`CrystalClass::lattice_systems`] lists those on whose lattices a
-/// class acts (`docs/conventions.md`, "Classifications").
+/// A lattice system (ITA 2016 Table 1.3.4.1, p. 39): the Bravais lattices of one holohedry, a
+/// property of a lattice, the same on whatever axes it is described (`docs/conventions.md`,
+/// "Classifications").
 ///
 /// ```
-/// use symcrys::crystal_classes::CrystalClass;
-/// use symcrys::lattices::{BravaisLattice, LatticeSystem};
+/// use symcrys::lattices::{BravaisLattice, LatticeCell, LatticeSystem, RhombohedralCell};
 ///
 /// assert_eq!(LatticeSystem::Rhombohedral.bravais_lattices(), [BravaisLattice::HR]);
-/// // The trigonal classes act on the lattices of both lattice systems of the hexagonal family.
-/// assert_eq!(
-///     CrystalClass::_3.lattice_systems(),
-///     [LatticeSystem::Hexagonal, LatticeSystem::Rhombohedral]
-/// );
+/// // A lattice hR on rhombohedral axes and on hexagonal axes, its triple obverse cell.
+/// assert_eq!(LatticeCell::HR(RhombohedralCell::Rhombohedral).lattice(), BravaisLattice::HR);
+/// assert_eq!(LatticeCell::HR(RhombohedralCell::default()).lattice(), BravaisLattice::HR);
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -402,21 +396,16 @@ impl LatticeSystem {
 /// The axial system of a setting of a trigonal or hexagonal class, as ITA 2016 § 3.2.1.2.1 (p. 721)
 /// names the two descriptions of the trigonal classes, "hexagonal axes" and "rhombohedral axes":
 /// hexagonal where c is the threefold or sixfold axis, as in every setting of a hexagonal class,
-/// rhombohedral otherwise (ITA 2016 Table 3.2.3.2, pp. 752–764). It names the two conventional
-/// coordinate systems of the hexagonal crystal family (ITA 2016 § 2.1.1.2, p. 144), on which the
-/// symmetry directions and the restrictions on the cell of a setting depend; it is no lattice
-/// system (`docs/conventions.md`, "Classifications").
+/// rhombohedral otherwise (ITA 2016 Table 3.2.3.2, pp. 752–764). The two name the two kinds of
+/// conventional coordinate system of the hexagonal crystal family (`docs/conventions.md`,
+/// "Classifications").
 ///
 /// ```
 /// use symcrys::crystal_classes::CrystalClass;
-/// use symcrys::lattices::{AxialSystem, CellParameter};
+/// use symcrys::lattices::AxialSystem;
 ///
-/// let rhombohedral = CrystalClass::Bar3M.setting(3)?;
-/// assert_eq!(rhombohedral.axes(), Some(AxialSystem::Rhombohedral));
-/// assert_eq!(rhombohedral.cell_restrictions().parameters, [CellParameter::A, CellParameter::Alpha]);
-/// let hexagonal = CrystalClass::Bar3M.default_setting();
-/// assert_eq!(hexagonal.axes(), Some(AxialSystem::Hexagonal));
-/// assert_eq!(hexagonal.cell_restrictions().parameters, [CellParameter::A, CellParameter::C]);
+/// assert_eq!(CrystalClass::_3.default_setting().axes(), Some(AxialSystem::Hexagonal));
+/// assert_eq!(CrystalClass::_3.setting(2)?.axes(), Some(AxialSystem::Rhombohedral));
 /// # Ok::<(), symcrys::Error>(())
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -691,9 +680,8 @@ impl CrystalClass {
     }
 
     /// The lattice systems on whose lattices the class acts, those of its crystal system
-    /// ([`CrystalSystem::lattice_systems`]): hexagonal and rhombohedral for a trigonal class,
-    /// whatever the axes of a setting, which choose its conventional coordinate system
-    /// ([`Setting::axes`](crate::Setting::axes); `docs/conventions.md`, "Classifications").
+    /// ([`CrystalSystem::lattice_systems`]), the same in every setting (`docs/conventions.md`,
+    /// "Classifications").
     ///
     /// ```
     /// use symcrys::crystal_classes::CrystalClass;
@@ -776,16 +764,16 @@ impl Setting<CrystalClass> {
     }
 
     /// The axes of a setting of a trigonal or hexagonal class: hexagonal where c is the threefold
-    /// or sixfold axis, as in every setting of a hexagonal class, rhombohedral otherwise. They are
-    /// the conventional coordinate system of the setting in the hexagonal crystal family
-    /// (`docs/conventions.md`, "Classifications"); `None` for every other class.
+    /// or sixfold axis, as in every setting of a hexagonal class, rhombohedral otherwise; they
+    /// choose its conventional coordinate system (`docs/conventions.md`, "Classifications").
     ///
     /// ```
     /// use symcrys::crystal_classes::CrystalClass;
     /// use symcrys::lattices::AxialSystem;
     ///
     /// let axes: Vec<_> = CrystalClass::Bar3M.settings().iter().map(|s| s.axes()).collect();
-    /// let (hexagonal, rhombohedral) = (Some(AxialSystem::Hexagonal), Some(AxialSystem::Rhombohedral));
+    /// let hexagonal = Some(AxialSystem::Hexagonal);
+    /// let rhombohedral = Some(AxialSystem::Rhombohedral);
     /// assert_eq!(axes, [hexagonal, hexagonal, rhombohedral]); // -3m1, -31m, -3m
     /// assert_eq!(CrystalClass::_4OverMmm.default_setting().axes(), None);
     /// ```

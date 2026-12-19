@@ -9,9 +9,9 @@
 //! face, which its site symmetry fixes. A limiting form of a position is a form on a subspace of
 //! its faces whose faces have the same face symmetry, on an element of the holohedry of the group
 //! (that of the lattice systems on whose lattices it acts; for a trigonal class the hexagonal
-//! holohedry, ITA 2016 § 3.2.1.2.2, p. 723), of another type than the basic form. What a family decides, the setting of its
-//! holohedry, the order of its faces and the choices of ITA that follow no rule, the family gives
-//! as data ([`FormFamily`]; `docs/conventions.md`, "Crystal forms").
+//! holohedry, ITA 2016 § 3.2.1.2.2, p. 723), of another type than the basic form. What a family
+//! decides, the setting of its holohedry, the order of its faces and the choices of ITA that follow
+//! no rule, the family gives as data ([`FormFamily`]; `docs/conventions.md`, "Crystal forms").
 
 use std::cmp::Reverse;
 
@@ -237,8 +237,8 @@ const SMALL: &str = "the operations and faces of a point group have small entrie
 #[derive(Debug, Clone)]
 pub(crate) struct FormFrame<K, const N: usize> {
     /// The holohedry of the group (that of the lattice systems on whose lattices it acts; for a
-    /// trigonal class the hexagonal holohedry), in the orientation of the setting: the setting whose basis the computation works
-    /// in.
+    /// trigonal class the hexagonal holohedry), in the orientation of the setting: the setting
+    /// whose basis the computation works in.
     pub(crate) holohedry: Setting<K>,
     /// The change into the basis of the holohedry, where it is not that of the setting.
     pub(crate) change: Option<BasisChange<N>>,

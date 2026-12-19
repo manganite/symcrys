@@ -26,30 +26,18 @@
 //! [`plane_point_groups`](crate::plane_point_groups)); coordinates, indices and changes of
 //! coordinates are at the crate root.
 //!
-//! A lattice system classifies lattices, not point groups: a class acts on the lattices of the
-//! lattice systems of its crystal system ([`CrystalClass::lattice_systems`]), and the axes of a
-//! setting ([`AxialSystem`]) choose its conventional coordinate system, on which its symmetry
-//! directions and the restrictions on its cell depend, not a lattice system: a lattice hR is
-//! rhombohedral on hexagonal axes as on rhombohedral ones. The four classifications and how the
-//! crate uses each: `docs/conventions.md`, "Classifications".
-//!
-//! [`CrystalClass::lattice_systems`]: crate::crystal_classes::CrystalClass::lattice_systems
+//! The lattice systems and the axial systems, and the crystal systems and crystal families of the
+//! modules of the point groups, are four classifications the crate keeps apart
+//! (`docs/conventions.md`, "Classifications").
 //!
 //! ```
-//! use symcrys::lattices::{AxialSystem, CellParameters, LatticeSystem};
+//! use symcrys::lattices::{CellParameters, LatticeSystem};
 //! use symcrys::crystal_classes::CrystalClass;
 //!
 //! let cell = CellParameters { a: 4.0, b: 4.0, c: 6.0, alpha: 90.0, beta: 90.0, gamma: 120.0 };
 //! let basis = cell.lattice_basis()?;
 //! assert!((basis.metric()?.rows()[0][1] + 8.0).abs() < 1e-12);
 //! assert_eq!(LatticeSystem::Hexagonal.holohedry(), CrystalClass::_6OverMmm);
-//!
-//! // -3m acts on the lattices of both lattice systems of the hexagonal crystal family; its
-//! // settings are on hexagonal or on rhombohedral axes.
-//! let class = CrystalClass::Bar3M;
-//! assert_eq!(class.lattice_systems(), [LatticeSystem::Hexagonal, LatticeSystem::Rhombohedral]);
-//! assert_eq!(class.default_setting().axes(), Some(AxialSystem::Hexagonal));
-//! assert_eq!(class.setting(3)?.axes(), Some(AxialSystem::Rhombohedral));
 //! # Ok::<(), symcrys::Error>(())
 //! ```
 

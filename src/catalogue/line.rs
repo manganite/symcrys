@@ -220,10 +220,12 @@ fn point_group_of_symbol(key: LineGroup) -> LinePointGroup {
     }
 }
 
-/// The conventional coordinate system of one dimension, the one of its one crystal family, which
-/// needs no name (ITA 2016 Table 2.1.1.1, p. 143, block "One dimension"; § 2.1.3.16, p. 172): the
-/// counterpart of [`CoordinateSystem`](super::point::CoordinateSystem) in space and of
-/// [`PlaneCoordinateSystem`](super::plane::PlaneCoordinateSystem) in the plane, of one kind.
+/// The conventional coordinate system of one dimension, that of its one crystal family (ITA 2016
+/// Table 2.1.1.1, p. 143, block "One dimension"; § 2.1.3.16, p. 172): the counterpart of
+/// [`CoordinateSystem`](super::point::CoordinateSystem) in space and of
+/// [`PlaneCoordinateSystem`](super::plane::PlaneCoordinateSystem) in the plane, of one kind. It is
+/// a type where the crystal system and the lattice system of the line are `()`, as it carries the
+/// method `symmetry_directions` of the other kinds, by which every family reads its directions.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct LineCoordinateSystem;
 

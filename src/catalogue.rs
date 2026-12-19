@@ -243,9 +243,7 @@ impl<K: CatalogueKey + sealed::Operations> Setting<K> {
 /// hexagonal and rhombohedral axes, in the hexagonal crystal family of space (ITA 2016 § 2.1.1.2
 /// and Table 2.1.1.1, pp. 143–144; `docs/conventions.md`, "Classifications"). Its kind fixes the
 /// symmetry directions of the symbols, the Cartesian basis of the setting and its indices of
-/// faces, and, with the unique axis of a monoclinic setting, the restrictions on its cell; the
-/// lattice system is a property of the lattice alone (a rhombohedral lattice hR on hexagonal
-/// axes).
+/// faces, and, with the unique axis of a monoclinic setting, the restrictions on its cell.
 pub(crate) trait CoordinateSystems: CatalogueKey {
     /// The kinds of conventional coordinate system of the family:
     /// [`CoordinateSystem`](point::CoordinateSystem) in space,

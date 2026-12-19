@@ -106,10 +106,11 @@ const LINE: [&[Uvw<1>]; 1] = [&[Uvw([1])]];
 
 impl LineCoordinateSystem {
     /// The symmetry direction of the line, by position of the symbol: \[1\], the one position.
+    // The one kind needs no `self`; the method has it for the one shape of the methods of the
+    // other kinds, by which every family reads `setting.coordinate_system().symmetry_directions()`.
+    #[allow(clippy::unused_self)]
     pub(crate) fn symmetry_directions(self) -> &'static [&'static [Uvw<1>]] {
-        match self {
-            Self => &LINE,
-        }
+        &LINE
     }
 }
 

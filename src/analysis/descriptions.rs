@@ -447,10 +447,9 @@ impl<K: PointGroupKey> Setting<K> {
     /// assert!(positions[0].directions[0].has_mirror());
     /// ```
     ///
-    /// On hexagonal axes a trigonal class reads along the three sets of symmetry directions of the
-    /// hexagonal coordinate system, c, ⟨100⟩ and ⟨1-10⟩, as a hexagonal class does: the twofold
-    /// axes of `321` lie along the second set, those of `312` along the third
-    /// (`docs/conventions.md`, "Classifications"):
+    /// The positions are those of the conventional coordinate system of the setting
+    /// (`docs/conventions.md`, "Classifications"): the twofold axes of `321` lie along the second
+    /// set of hexagonal axes, those of `312` along the third.
     ///
     /// ```
     /// use symcrys::crystal_classes::CrystalClass;

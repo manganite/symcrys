@@ -125,8 +125,8 @@ fn a_plane_point_group_has_the_entries_of_its_symbol_after_the_rotation_point() 
     ];
     for (group, number, entries) in printed {
         let positions = group.setting(number).unwrap().symbol_positions();
-        // The directions of each position are those of the coordinate system of the setting, in order
-        // (ITA 2016 Table 2.1.3.1, p. 151).
+        // The directions of each position are those of the coordinate system of the setting, in
+        // order (ITA 2016 Table 2.1.3.1, p. 151).
         let sets = group
             .setting(number)
             .unwrap()

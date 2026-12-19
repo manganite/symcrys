@@ -61,85 +61,100 @@ ITA means Vol. A, 6th edition (2016), unless the 5th edition (2006) is named.
 
 ## Classifications
 
-ITA classifies the groups and their lattices in four ways, and the crate keeps them apart, each with
-its use. The symmetry of a group leads to its crystal class and its crystal system, its lattice to
-its Bravais lattice and its lattice system; the two branches meet in the crystal family (D.
-Schwarzenbach, _Kristallographie_ (2001), Bild 2.35, p. 88). A setting adds the conventional
-coordinate system in which the group is described.
+ITA classifies groups and lattices in several ways. The crate keeps four of them apart and uses each
+for its own questions.
 
-- **Crystal system** (`CrystalSystem`, `PlaneCrystalSystem`), of a point group: the geometric
-  crystal classes that act on the same Bravais types of lattices (ITA § 1.3.4.4.3 and Table 1.3.4.2,
-  p. 39), the same in every setting; a group with translations has that of its point group. The
-  crate decides by it what ITA gives per crystal system: the conventions of symbols, the
-  site-symmetry symbols of the monoclinic system without orientation, and the order of faces.
-- **Conventional coordinate system**, of a setting: one kind for each crystal family, two in the
-  hexagonal crystal family of space, hexagonal and rhombohedral axes (ITA Table 2.1.1.1, p. 143,
-  column "Conventional coordinate system"; § 2.1.1.2, p. 144: "all space groups within a crystal
-  family are referred to the same kind of conventional coordinate system, with the exception of the
-  hexagonal crystal family in three dimensions. Here, two kinds of coordinate systems are used, the
-  hexagonal and the rhombohedral systems"). A setting of a trigonal class has hexagonal or
-  rhombohedral axes (`Setting::axes`, `AxialSystem`), every other setting the one coordinate system
-  of its crystal family. The symmetry directions of its symbols ("Symbols"), the restrictions on the
-  parameters of its cell, its Cartesian basis ("Cartesian frame") and the Bravais–Miller indices of
-  hexagonal axes ("Crystal forms") are those of its coordinate system: each crystal system has its
-  kind of lattice basis, a coordinate system a, b, c, whose metric its symmetry fixes, and the
-  trigonal system may also use rhombohedral axes (Schwarzenbach p. 61 and Tab. 2.9, p. 62); the
-  symmetry directions refer to it (p. 63 and Tab. 2.10, p. 64), and so do the Bravais–Miller indices
-  (§ 2.9, p. 91). A group with translations has the coordinate system of its point group: a frieze
-  group that of its crystal system, oblique or rectangular, for which ITC Vol. E Table 1.2.1.3 (p. 6)
-  gives the restrictions on its conventional coordinate system; one dimension has one.
-- **Lattice system** (`LatticeSystem`, `PlaneLatticeSystem`), of a lattice only: the Bravais lattices
-  of one holohedry (ITA § 1.3.4.4.2 and Table 1.3.4.1, p. 39); lattice systems classify lattices,
-  not point groups (ITA p. 39, on the class 3̄m). It does not depend on the axes: a lattice hR is
-  rhombohedral on hexagonal axes as on rhombohedral ones (ITA § 2.1.1.2, p. 144). A point group has
-  none of its own; `CrystalClass::lattice_systems` lists those on whose lattices a class acts,
-  hexagonal and rhombohedral for a trigonal class (Schwarzenbach Tab. 2.14, p. 72), whose holohedries
-  give the holohedry of its crystal forms ("Crystal forms").
-- **Crystal family** (`CrystalFamily`, `PlaneCrystalFamily`), where the two branches meet: the crystal
-  systems whose groups act on the lattices of the same lattice systems (ITA § 1.3.4.4.4, p. 40, and
-  Table 2.1.1.1, p. 143); the hexagonal crystal family holds the trigonal and the hexagonal crystal
-  system and the lattice systems hP and hR.
+| Classification                 | Of what                                    | Depends on the setting | The class `-3m`                                       |
+| ------------------------------ | ------------------------------------------ | ---------------------- | ----------------------------------------------------- |
+| Crystal system                 | a point group                              | no                     | trigonal                                              |
+| Conventional coordinate system | a setting                                  | yes                    | hexagonal axes (settings 1, 2), rhombohedral axes (3) |
+| Lattice system                 | a lattice                                  | no                     | acts on the lattices of hP and of hR                  |
+| Crystal family                 | crystal systems and lattice systems joined | no                     | hexagonal                                             |
+
+The symmetry of a group leads to its crystal class and its crystal system. Its lattice leads to its
+Bravais lattice and its lattice system. The two branches meet in the crystal family (D.
+Schwarzenbach, _Kristallographie_ (2001), Bild 2.35, p. 88).
+
+- **Crystal system** (`CrystalSystem`, `PlaneCrystalSystem`). It joins the geometric crystal
+  classes that act on the same Bravais types of lattices (ITA § 1.3.4.4.3 and Table 1.3.4.2, p.
+  39). It is the same in every setting of a group, and a group with translations has that of its
+  point group. The crate decides by it what ITA gives per crystal system: the conventions of
+  symbols, the site-symmetry symbols of the monoclinic system without orientation, and the order of
+  faces.
+- **Conventional coordinate system**. Each crystal family has one kind, and the hexagonal crystal
+  family of space has two, hexagonal and rhombohedral axes (ITA Table 2.1.1.1, p. 143; § 2.1.1.2,
+  p. 144: "all space groups within a crystal family are referred to the same kind of conventional
+  coordinate system, with the exception of the hexagonal crystal family in three dimensions. Here,
+  two kinds of coordinate systems are used, the hexagonal and the rhombohedral systems"). A setting
+  of a trigonal class has hexagonal or rhombohedral axes (`Setting::axes`, `AxialSystem`); every
+  other setting has the one coordinate system of its crystal family. A group with translations has
+  the coordinate system of its point group; for the frieze groups ITC Vol. E Table 1.2.1.3 (p. 6)
+  gives the restrictions on the coordinate system by crystal system, oblique or rectangular.
+  Four questions of a setting depend on its coordinate system: the symmetry directions of its
+  symbols ("Symbols"), the restrictions on the parameters of its cell, its Cartesian basis
+  ("Cartesian frame") and the Bravais–Miller indices of hexagonal axes ("Crystal forms"). Each
+  crystal system has its kind of basis, whose metric its symmetry fixes (Schwarzenbach p. 61 and
+  Tab. 2.9, p. 62). The symmetry directions refer to it (p. 63 and Tab. 2.10, p. 64), and so do the
+  Bravais–Miller indices (§ 2.9, p. 91).
+- **Lattice system** (`LatticeSystem`, `PlaneLatticeSystem`). It joins the Bravais lattices of one
+  holohedry (ITA § 1.3.4.4.2 and Table 1.3.4.1, p. 39). It is a property of a lattice, the same on
+  whatever axes the lattice is described: a lattice hR on hexagonal axes is rhombohedral (ITA
+  § 2.1.1.2, p. 144). `CrystalClass::lattice_systems` lists the lattice systems on whose lattices
+  a class acts: hexagonal and rhombohedral for a trigonal class (Schwarzenbach Tab. 2.14, p. 72).
+  Their holohedries give the holohedry of the crystal forms ("Crystal forms").
+- **Crystal family** (`CrystalFamily`, `PlaneCrystalFamily`). It is the smallest classification
+  made of whole crystal systems and whole lattice systems: crystal systems are joined where their
+  groups share a lattice system (ITA § 1.3.4.4.4, p. 40). The hexagonal crystal family of space
+  joins the trigonal crystal system, on hP and hR, and the hexagonal one, on hP; every other crystal
+  family is one crystal system.
+
+ITA also assigns a point group given in a basis to a lattice system: that of the lattice the basis
+spans. A point group of the class 3̄m thus belongs to the hexagonal or to the rhombohedral lattice
+system, "depending on the chosen basis" (ITA § 1.3.4.4.2, p. 39). The crate keys the questions of a
+setting on its conventional coordinate system instead. For a point group the two agree: hexagonal
+axes span a lattice hP, rhombohedral axes a lattice hR. The coordinate system stays right where a
+basis spans no primitive cell of the lattice, as for a group of the lattice hR on hexagonal axes.
 
 Examples, each a result of the crate:
 
-- **`321` and `312`, `3m1` and `31m`.** On hexagonal axes the hexagonal coordinate system has three
-  sets of symmetry directions, `[001]`; `[100]`, `[010]`, `[-1-10]`; `[1-10]`, `[120]`, `[-2-10]`
-  (ITA Table 2.1.3.1, p. 151). The twofold axes of `321` lie along the second set and those of `312`
-  along the third, so that `Setting::symbol_positions` gives the entries `3`, `2`, `1` and `3`, `1`,
-  `2`; the mirrors of `3m1` are normal to the directions of the second set, those of `31m` to those
-  of the third (`3`, `m`, `1` and `3`, `1`, `m`). The magnetic groups `32'1` and `312'` differ alike.
-- **`-3m` on its two axes.** Setting 1, `-3 2/m 1` on hexagonal axes: a = b, α = β = 90°, γ = 120°,
-  the parameters a and c, and the three sets of directions above. Setting 3, `-3 2/m` on
-  rhombohedral axes: a = b = c, α = β = γ, the parameters a and α, and the directions `[111]`;
-  `[1-10]`, `[01-1]`, `[-101]`. In both the crystal system is trigonal and
+- **`321` and `312`, `3m1` and `31m`.** Hexagonal axes have three sets of symmetry directions,
+  `[001]`; `[100]`, `[010]`, `[-1-10]`; `[1-10]`, `[120]`, `[-2-10]` (ITA Table 2.1.3.1, p. 151).
+  The twofold axes of `321` lie along the second set, those of `312` along the third, so that
+  `Setting::symbol_positions` gives the entries `3`, `2`, `1` and `3`, `1`, `2`. The mirrors of
+  `3m1` are normal to the directions of the second set, those of `31m` to those of the third. The
+  magnetic groups `32'` (full symbol `3 2' 1`) and `312'` (`3 1 2'`) differ alike.
+- **`-3m` on its two axes.** Setting 1, `-3 2/m 1` on hexagonal axes, has a = b, α = β = 90°,
+  γ = 120°, the parameters a and c, and the three sets of directions above. Setting 3, `-3 2/m` on
+  rhombohedral axes, has a = b = c, α = β = γ, the parameters a and α, and the directions `[111]`;
+  `[1-10]`, `[01-1]`, `[-101]`. In both the crystal system is trigonal, and
   `CrystalClass::Bar3M.lattice_systems()` is hP and hR.
-- **`R-3c` on hexagonal axes** has the lattice hR and the hexagonal coordinate system: ITA describes
-  the space groups of the lattice hR on hexagonal axes (the triple obverse cell) and on rhombohedral
-  axes (§ 2.1.1.2, p. 144), and Schwarzenbach gives calcite, R3̄c, with the hexagonal a and c
-  (p. 91).
+- **`R-3c` on hexagonal axes** has the lattice hR and the hexagonal coordinate system. ITA describes
+  the groups of the lattice hR on hexagonal axes, in the triple obverse cell, and on rhombohedral
+  axes (§ 2.1.1.2, p. 144). Schwarzenbach gives calcite, R3̄c, with the hexagonal a and c (p. 91).
 
 ## Symbols
 
 - **Symmetry directions.** A symbol of a setting, its full and short Hermann–Mauguin symbol and its
   oriented site-symmetry symbols, reads along the symmetry directions of ITA Table 2.1.3.1 (p. 151)
   of the conventional coordinate system of the setting ("Classifications"), for point groups and
-  groups with translations alike. ITA calls them lattice symmetry directions, a term the crate keeps
-  for a group with translations whose lattice decides them; for a point group and its settings they
-  are the symmetry directions of the coordinate system. Two rows of the table are read by their
-  coordinate system. The monoclinic row prints the unique axis alone (`[010]` for unique axis b,
-  `[001]` for unique axis c); the monoclinic full symbol reads along a, b, c, the directions of the
-  orthorhombic row, whatever the unique axis: ITA writes the full symbols of every setting and cell
-  choice so (`C 1 2/c 1`, `B 2/b 1 1`; § 2.1.3.15, p. 171), as do Schwarzenbach (Tab. 2.10, p. 64;
-  `121` for `2` with b along the twofold axis, p. 63) and ITC Vol. E (2010) Table 1.2.4.1(a) (p. 8),
-  which gives the monoclinic and the orthorhombic system [100], [010], [001]. The row "Rhombohedral
-  (hexagonal axes)" has no tertiary set: the lattice hR of an R group puts its twofold axes along the
-  second set. A trigonal class on hexagonal axes has the three sets of the hexagonal coordinate
-  system, c, ⟨100⟩ and ⟨1-10⟩, those of the row "Hexagonal", and writes its symbol along all three
-  as a hexagonal class does: its twofold axes, with or without time reversal, lie along the second
-  or along the third set, so that `321` and `312`, `3m1` and `31m`, `32'1` and `312'` are settings of
-  their own ("Classifications"; Schwarzenbach Tab. 2.10, p. 64, the trigonal row). The monoclinic
-  site-symmetry symbols without orientation, the order of faces and the conventions of symbols are
-  decided by the crystal system, as ITA gives them per crystal system.
+  groups with translations alike. ITA calls them lattice symmetry directions; the groups of the
+  catalogue take them from their coordinate system, and the crate calls them symmetry directions.
+  Two rows of the table are read by their coordinate system:
+  - The monoclinic row prints the unique axis alone (`[010]` for unique axis b, `[001]` for unique
+    axis c). The monoclinic full symbol reads along a, b, c, the directions of the orthorhombic
+    row, whatever the unique axis. ITA writes the full symbols of every setting and cell choice so
+    (`C 1 2/c 1`, `B 2/b 1 1`; § 2.1.3.15, p. 171). So do Schwarzenbach (Tab. 2.10, p. 64; `121`
+    for `2` with b along the twofold axis, p. 63) and ITC Vol. E (2010) Table 1.2.4.1(a) (p. 8),
+    which gives the monoclinic and the orthorhombic system [100], [010], [001].
+  - The row "Rhombohedral (hexagonal axes)" has no tertiary set. A trigonal class on hexagonal axes
+    has the three sets of the hexagonal coordinate system, c, ⟨100⟩ and ⟨1-10⟩, those of the row
+    "Hexagonal", and writes its symbol along all three as a hexagonal class does. Its twofold axes,
+    with or without time reversal, lie along the second or along the third set, so that `321` and
+    `312`, `3m1` and `31m`, `32'` and `312'` are settings of their own ("Classifications";
+    Schwarzenbach Tab. 2.10, p. 64, the trigonal row).
+
+  The monoclinic site-symmetry symbols without orientation, the order of faces and the conventions
+  of symbols are decided by the crystal system, as ITA gives them per crystal system.
 - **Full symbols** of a setting are written from its operations, one entry per position of the
   symbol, the positions those of the symmetry directions of ITA Table 2.1.3.1 (p. 151), separated
   by single spaces (`2/m 2/m 2/m`, `-3 2/m 1`, `1 2/m 1`, `p 2 m g`); `1` stands for a position
@@ -208,10 +223,10 @@ Examples, each a result of the crate:
 A setting is a description of a group in a coordinate system, a basis and an origin (ITA 2016
 § 1.5.1, p. 75): the operations of the group in that basis. It fixes the basis, the orientation of
 the group in its conventional cell, and with it the conventional coordinate system of the group
-("Classifications"). Another cell of the same lattice (a cell choice, the cells of ITA 2016 Table 1.5.1.1,
-pp. 77–80) is no setting of its own: it is a change of coordinates (`LatticeCell::change_to`). The
-groups of the catalogue have one origin in each setting, the one ITC prints, so that an origin is no
-criterion of a setting.
+("Classifications"). Another cell of the same lattice (a cell choice, the cells of ITA 2016
+Table 1.5.1.1, pp. 77–80) is no setting of its own: it is a change of coordinates
+(`LatticeCell::change_to`). The groups of the catalogue have one origin in each setting, the one ITC
+prints, so that an origin is no criterion of a setting.
 
 The settings of a group are those that ITC prints (`GUIDE.md` §2), numbered from 1; setting 1 is the
 ITC default. It is selected by its ITC symbol, with its number as a second handle. That a symbol
