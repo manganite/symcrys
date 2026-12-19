@@ -232,7 +232,10 @@ to them.
   an enum that is no key, with data or without, are in TypeScript functions and constants of a
   namespace of the same name (`CrystalSystem.crystalFamily('Cubic')`), its `Display` and `FromStr`
   the functions `format` and `parse` of that namespace (decision 12). Its members and their values
-  in a binding are generated from the crate and held equal to it as those of the keys (rule K).
+  in a binding are generated from the crate and held equal to it as those of the keys (rule K). A
+  member crosses the boundary as the name of its variant in both bindings, which the native module
+  reads as that variant (decision 20); in Python the class has `__str__`, its reading from a text
+  (`_missing_`) and the order of its members only where the type has the trait (rule T).
 - **Rule D, enums with data.** An enum whose variants carry data is, in Python, a class with one
   immutable subclass per variant, nested in it (`LatticeCell.MP(cell)`), matched with `match`
   (`__match_args__`); in TypeScript a union of readonly objects told apart by `kind`, the name of

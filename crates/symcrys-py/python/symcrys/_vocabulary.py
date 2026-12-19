@@ -1,6 +1,6 @@
-"""The enumerations of the generic results of the crate that a point group gives (``crates/MAPPING.md``,
-rule E): the kinds and senses of the descriptions of operations and the tensor properties. The
-package exports them at its root.
+"""The enumerations of the generic results of the crate that a point group gives
+(``crates/MAPPING.md``, rule E): the kinds and senses of the descriptions of operations and the
+tensor properties. The package exports them at its root.
 """
 
 from __future__ import annotations
@@ -13,8 +13,9 @@ __all__ = ["OperationKind", "Sense", "TensorProperty"]
 
 
 class OperationKind(enum.Enum):
-    """The kind of a point operation (ITA 2016 Table 2.1.2.1, p. 145). In the plane an operation is
-    the identity, a rotation or a reflection in a line: the inversion of the plane is the rotation 2.
+    """The kind of a point operation (ITA 2016 Table 2.1.2.1, p. 145). In the plane an operation
+    is the identity, a rotation or a reflection in a line: the inversion of the plane is the
+    rotation 2.
 
     The crate's ``OperationKind``: <https://docs.rs/symcrys/latest/symcrys/enum.OperationKind.html>.
 

@@ -384,9 +384,9 @@ where
 }
 
 /// A group of point operations identified as a point group of the catalogue: its key, the setting
-/// of the catalogue it is, where it is one, the change of coordinates (P, 0) from the basis of the
-/// operations to that of the setting, and the correspondence of the operations, which operation of
-/// the setting each operation given is. Generic over the key `K` of its family. A result that only
+/// whose operations they are, where they are those of one, the change of basis (P, 0) that carries
+/// the default setting onto them, and the correspondence, the operation of the default setting
+/// that the change carries onto each. Generic over the key `K` of its family. A result that only
 /// the crate makes. The crate's ``Identified``, with its print sources:
 /// <https://docs.rs/symcrys/latest/symcrys/struct.Identified.html>.
 ///
@@ -409,8 +409,8 @@ impl Identified {
         self.0.key(py)
     }
 
-    /// The setting of the catalogue that the group is, `None` where it is none of them, and the
-    /// change gives the basis of one.
+    /// The setting whose operations the operations identified are, matrix and time reversal;
+    /// `None` for operations of the group in another basis of the lattice.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> site = CrystalClass.FourOverMmm.default_setting().site_symmetry(Uvw(1, 1, 0))
@@ -420,8 +420,8 @@ impl Identified {
         self.0.setting(py)
     }
 
-    /// The change of coordinates (P, 0) from the basis of the operations given to that of the
-    /// setting of the catalogue.
+    /// The change of basis (P, 0) that carries the default setting onto the operations identified:
+    /// each is P⁻¹WP for an operation W of the default setting, with its time reversal.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> site = CrystalClass.Mmm.default_setting().site_symmetry(Uvw(0, 0, 1))
@@ -431,8 +431,8 @@ impl Identified {
         self.0.change(py)
     }
 
-    /// For each operation given, in their order, the 0-based index of the operation of the
-    /// setting it is.
+    /// For each operation identified, in their order, the 0-based index of the operation of the
+    /// default setting that the change carries onto it.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> site = CrystalClass.Mmm.default_setting().site_symmetry(Uvw(0, 0, 1))

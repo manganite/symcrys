@@ -63,7 +63,11 @@ macro_rules! families {
 
         /// The setting of the family of the class `family` that the crate reads in `text`, with
         /// the families in which the crate reads it where it reads it in others.
-        fn read(family: &Bound<'_, PyAny>, text: &str, operation: &'static str) -> Result<AnySetting> {
+        fn read(
+            family: &Bound<'_, PyAny>,
+            text: &str,
+            operation: &'static str,
+        ) -> Result<AnySetting> {
             let py = family.py();
             $(if family.is(&<$key as Key>::class(py)?) {
                 return text
@@ -131,7 +135,10 @@ macro_rules! every_setting {
 /// dimension, for the families `[$($key: $n),+]` for which the package answers the method
 /// `$method`; for another family a `TypeError` that names them (decision 3).
 macro_rules! on_setting {
-    ($setting:expr, $method:literal, [$($key:ident: $n:literal),+ $(,)?], |$s:ident, $K:ident, $N:ident| $body:expr) => {
+    (
+        $setting:expr, $method:literal, [$($key:ident: $n:literal),+ $(,)?],
+        |$s:ident, $K:ident, $N:ident| $body:expr
+    ) => {
         match $setting {
             $(AnySetting::$key($s) => {
                 #[allow(dead_code)]

@@ -225,5 +225,29 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     floating point, and metrics, read from floating point within a tolerance, the keyword
     argument `tolerance`; pickled and copied as its fields.
   - Tolerances: `EPSILON` and the bounds of the crate in `symcrys.tolerances`.
+  - The point groups of every family: the crystal classes, the plane point groups and the point
+    groups of the line with their symbols, orders, crystal systems, lattice systems, Laue classes,
+    polarity, centrosymmetry, enantiomorphism and the tensor properties they allow
+    (`TensorProperty`); their settings (`settings()`, `default_setting()`, `setting(number)` and
+    `setting_with(symbol=…, axes=…, unique_axis=…)`, the criteria of each family as keyword
+    arguments) as `Setting`, one class generic over its key (`Setting[CrystalClass]`), made of the
+    class of its family and the crate's text (`Setting(CrystalClass, "-3 2/m")`); its operations
+    and generators, its symbols, the descriptions of its operations, the positions of its symbol
+    along the symmetry directions, the site symmetry and the orbit of a direction or a face, the
+    point group that a site symmetry is, and its crystal forms. The settings of every family are
+    made of their texts, and their operations are those of every kind.
+  - Operations: `SymOp`, one class generic over its time reversal and its translation part, made
+    of its parts or read from the crate's text with the kind its options state
+    (`SymOp.parse("x,-y,-1", magnetic=True)`); a text of another kind is refused with the options
+    under which the crate reads it. `PointOp` and `AffineOp` name the kinds.
+  - Indices: `Uvw` and `Hkl`, made of their indices or of a text with its dimension, ordered within
+    a dimension; `SymbolicIndex` and `SymbolicIndices`, the indices of a crystal form; a text read
+    in another dimension is refused with the dimensions in which the crate reads it.
+  - Vocabulary: `CrystalSystem`, `CrystalFamily`, the types of crystal forms of each dimension
+    with their names, faces or edges and eigensymmetries (`Eigensymmetry`, a class with one class
+    per variant), `HhlCondition`, the systems of the plane, and in `symcrys.lattices` the axial
+    systems, the unique axes and the lattice systems with their holohedries; each an `enum.Enum`
+    whose members are named as the crate's variants, written, read and ordered as the crate does
+    where it does.
 
 [Unreleased]: https://github.com/manganite/symcrys_rust/commits/main

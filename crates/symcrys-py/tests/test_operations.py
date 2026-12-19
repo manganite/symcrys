@@ -293,7 +293,9 @@ def test_the_refusals_of_the_symbolic_indices() -> None:
         SymbolicIndex([2, 0, 0], 0).value(Hkl(2**62, 0, 0))
     with pytest.raises(symcrys.ParseError) as raised:
         SymbolicIndices("h,k", dimension=3)
-    assert str(raised.value).endswith("; the crate reads it in the dimension 2: pass 2 as the dimension")
+    assert str(raised.value).endswith(
+        "; the crate reads it in the dimension 2: pass 2 as the dimension"
+    )
     with pytest.raises(TypeError):
         SymbolicIndices("h,k,l")  # type: ignore[call-arg]
 
@@ -311,7 +313,9 @@ def test_a_description_has_the_fields_of_its_seitz_symbol() -> None:
     assert pickle.loads(pickle.dumps(d)) == d and hash(d) == hash(copy.copy(d))
     with pytest.raises(symcrys.ParseError) as raised:
         OperationDescription("m_10", dimension=3)
-    assert str(raised.value).endswith("; the crate reads it in the dimension 2: pass 2 as the dimension")
+    assert str(raised.value).endswith(
+        "; the crate reads it in the dimension 2: pass 2 as the dimension"
+    )
     with pytest.raises(ValueError, match="where the crate takes the dimensions"):
         OperationDescription("1", dimension=4)
 
@@ -387,7 +391,7 @@ def test_a_question_for_another_family_is_refused() -> None:
     s = CrystalClass.Mmm.default_setting()
     with pytest.raises(TypeError, match="x must be a Uvw or an Hkl, not list"):
         s.site_symmetry([0, 0, 1])  # type: ignore[call-overload]
-    with pytest.raises(ValueError, match="x is of dimension 2, where the setting is of dimension 3"):
+    with pytest.raises(ValueError, match="x is of dimension 2, where the setting is of dimen"):
         s.orbit(Uvw(1, 0))
     with pytest.raises(symcrys.ZeroVectorError):
         s.site_symmetry(Uvw(0, 0, 0))

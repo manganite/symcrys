@@ -188,7 +188,8 @@ macro_rules! indices_class {
                     if first.cast::<pyo3::types::PyString>().is_ok() {
                         let text = text(&first, Place::argument(OPERATION, "text"))?;
                         let n = dimension_of_text(dimension.as_ref(), OPERATION)?;
-                        return parsed_in(&text, n, OPERATION, |t, m| read_dimensional!($any, $ty, t, m))
+                        let read = |t: &str, m: usize| read_dimensional!($any, $ty, t, m);
+                        return parsed_in(&text, n, OPERATION, read)
                             .map(Self);
                     }
                 }
@@ -266,7 +267,10 @@ macro_rules! indices_class {
             }
 
             /// The object of a value of the crate of a result.
-            pub(crate) fn result(py: Python<'_>, value: impl Into<$any>) -> Result<Bound<'_, PyAny>> {
+            pub(crate) fn result(
+                py: Python<'_>,
+                value: impl Into<$any>,
+            ) -> Result<Bound<'_, PyAny>> {
                 Ok(Bound::new(py, Self(value.into()))?.into_any())
             }
         }

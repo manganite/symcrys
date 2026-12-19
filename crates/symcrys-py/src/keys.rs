@@ -86,7 +86,10 @@ keys!(
 /// method as the caller called it (`CrystalClass.order`); the layer calls a method only for the
 /// families whose classes have it.
 macro_rules! on_family {
-    ($family:expr, $method:literal, [$($key:ident),+ $(,)?], |$K:ident, $OPERATION:ident| $body:expr) => {
+    (
+        $family:expr, $method:literal, [$($key:ident),+ $(,)?],
+        |$K:ident, $OPERATION:ident| $body:expr
+    ) => {
         match $family {
             $(stringify!($key) => {
                 type $K = $key;

@@ -198,7 +198,8 @@ impl DirectionElements {
     /// Whether a mirror is normal to the direction.
     ///
     /// >>> from symcrys.plane_point_groups import PlanePointGroup
-    /// >>> PlanePointGroup.ThreeM.default_setting().symbol_positions()[0].directions[0].has_mirror()
+    /// >>> positions = PlanePointGroup.ThreeM.default_setting().symbol_positions()
+    /// >>> positions[0].directions[0].has_mirror()
     /// True
     fn has_mirror(&self) -> bool {
         with_dimension!(&self.0, AnyElements, |e| e.has_mirror())
@@ -225,7 +226,8 @@ impl DirectionElements {
     /// Raises `ValueError` for the elements of another dimension.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
-    /// >>> CrystalClass.Bar43M.default_setting().symbol_positions()[0].directions[0].rotoinversion()
+    /// >>> positions = CrystalClass.Bar43M.default_setting().symbol_positions()
+    /// >>> positions[0].directions[0].rotoinversion()
     /// 4
     fn rotoinversion(&self) -> Result<Option<u8>> {
         match &self.0 {

@@ -53,6 +53,7 @@ PLANE_DIRECTIONS = "itc/vol-a-table-2.1.3.1-plane.md"
 SEITZ = "itc/vol-a-2016-tables-1.4.2-seitz.md"
 OPERATIONS_2006 = "itc/vol-a-2006-symmetry-operations.md"
 LINE = "litvin/magnetic-space-groups-2007-line-groups.md"
+MAGNETIC = "itc/vol-d-table-1.5.2.3.md"
 
 SYSTEMS_HEAD = [
     "Crystal family",
@@ -161,6 +162,32 @@ def test_a_setting_is_selected_by_its_symbol_and_the_criteria_of_its_family() ->
     )
     assert PlanePointGroup.ThreeM.setting_with(symbol="31m").symbol() == "31m"
     assert LinePointGroup.M.setting_with(symbol="-1").key() is LinePointGroup.M
+
+
+def shubnikov(symbol: str) -> str:
+    """A Shubnikov symbol as the transcription of ITC Vol. D Table 1.5.2.3 writes it: an
+    underlined character with a leading ``_``, an overlined one with a leading ``-``, and the
+    centred dot as ``.``."""
+    out: list[str] = []
+    for c in symbol:
+        if c == "̲":
+            out[-1] = "_" + out[-1]
+        elif c == "̅":
+            out[-1] = "-" + out[-1]
+        else:
+            out.append("." if c == "·" else c)
+    return "".join(out)
+
+
+def test_a_crystal_class_has_its_printed_shubnikov_symbol() -> None:
+    # ITC Vol. D Table 1.5.2.3 (pp. 111–112): the rows of the crystal classes, without primes.
+    head = ["System", "Schoenflies", "Shubnikov", "Short", "Full", "Symmetry operators"]
+    rows = [r for r in table(MAGNETIC, head) if "'" not in r[3]]
+    assert len(rows) == 32
+    for _, schoenflies, symbol, short, _, _ in rows:
+        key = CrystalClass(short)
+        assert shubnikov(key.shubnikov_symbol()) == symbol, short
+        assert key.schoenflies_symbol() == schoenflies.replace("S6", "C3i")
 
 
 # Operations.
@@ -300,7 +327,8 @@ def test_the_lattice_systems_are_those_of_table_1_3_4_1() -> None:
     for row in table(space, SYSTEMS_HEAD):
         system_name = row[2] or system_name
         lattices_of_row = re.findall(r"\b([a-z][A-Z])\b", re.sub(r"\(.*?\)", "", row[7]))
-        found.setdefault(CrystalSystem[system_name], []).extend(lattice_of[b] for b in lattices_of_row)
+        lattices = [lattice_of[b] for b in lattices_of_row]
+        found.setdefault(CrystalSystem[system_name], []).extend(lattices)
     for crystal_system, lattices in found.items():
         assert crystal_system.lattice_systems() == sorted(set(lattices))
     for key in CrystalClass:
@@ -401,7 +429,15 @@ def test_the_faces_and_directions_of_each_wyckoff_position_have_its_multiplicity
             assert sorted(i for e in orbit for i in e.operations) == list(range(order))
             identified = sites.point_group()
             assert identified.key() is CrystalClass(site.replace(".", ""))
-            assert len(identified.correspondence()) == len(sites.group)
+            # The change carries the default setting onto the group, operation by operation.
+            default = identified.key().default_setting().operations()
+            change = identified.change()
+            assert [default[j].transformed(change) for j in identified.correspondence()] == (
+                sites.group
+            )
+            found = identified.setting()
+            if found is not None:
+                assert set(found.operations()) == set(sites.group)
             # A point on a line through the origin, of one coordinate x, y or z, has the site
             # symmetry of the direction of the line.
             first = coordinates.split()[0]
@@ -474,6 +510,12 @@ def test_every_printed_setting_has_the_printed_face_forms() -> None:
     head = ["Short", "Axes", "Page", "Letter", "Form", "Name", "Miller indices", "Condition"]
     printed = entries(FACE_FORMS, head)
     assert len(printed) == 45
+    positions_head = ["Short", "Axes", "Page", "Multiplicity", "Letter", "Site symmetry",
+                      "Coordinates", "Miller indices"]
+    sites_of = {
+        entry: {row[4]: row[5] for row in rows}
+        for entry, rows in entries(WYCKOFF_POSITIONS, positions_head).items()
+    }
     for (short, axes), rows in printed.items():
         forms: list[CrystalForm[CrystalFormType]] = setting(short, axes).crystal_forms()
         assert len(forms) == len(rows), short
@@ -483,6 +525,13 @@ def test_every_printed_setting_has_the_printed_face_forms() -> None:
             assert names(row[5])[0] in f.form_type().names()
             assert str(f.miller_indices()) == row[6]
             assert f.multiplicity() == f.form_type().faces()
+            # The symmetry of the faces is the printed site symmetry of the position, oriented
+            # where print orients it.
+            printed_site = sites_of[(short, axes)][f.letter()]
+            computed = f.face_symmetry_symbol()
+            assert printed_site == computed or (
+                "." not in printed_site and computed.replace(".", "") == printed_site
+            ), (short, f.letter())
             condition = f.form_type().hhl_condition()
             printed_condition = row[7].replace("abs(h)", "|h|").replace("abs(l)", "|l|")
             assert (str(condition) if condition else "") == printed_condition
@@ -505,7 +554,16 @@ def test_every_plane_point_group_has_the_printed_edge_forms() -> None:
         assert len(forms) == len(printed), group
         for f, row in zip(forms, printed):
             form_type = PlaneCrystalFormType(row[3].lower())
-            assert (f.letter(), f.is_basic(), f.form_type()) == (row[1], row[2] == "basic", form_type)
+            assert (f.letter(), f.is_basic(), f.form_type()) == (
+                row[1],
+                row[2] == "basic",
+                form_type,
+            )
+            assert form_type.names() == [row[3].lower()]
+            # The general form of a group with mirror lines has the group as its eigensymmetry.
+            general = f.letter() == printed[0][1] and f.is_basic()
+            if general and group not in ("1", "2", "4", "3", "6"):
+                assert form_type.eigensymmetry() is PlanePointGroup(group)
             assert str(f.miller_indices()) == row[5].split("; ")[0]
             assert f.multiplicity() == len(row[5].split("; ")) == form_type.edges()
     # The forms of the line: a pedion of 1, a pinacoid of m.
