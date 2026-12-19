@@ -50,9 +50,9 @@ pub(super) struct PlaneGroupData {
     pub(super) asymmetric_unit: &'static [Bound],
 }
 
-const fn generator(linear: [[i64; 2]; 2], translation: [Fraction; 2]) -> Generator {
+const fn generator(linear: Matrix<i64, 2>, translation: [Fraction; 2]) -> Generator {
     Generator {
-        linear: Matrix::new(linear),
+        linear,
         translation,
     }
 }
@@ -60,30 +60,56 @@ const fn generator(linear: [[i64; 2]; 2], translation: [Fraction; 2]) -> Generat
 /// The centring (1/2, 1/2) of the centred rectangular lattice.
 const CENTRED: &[[Fraction; 2]] = &[[HALF, HALF]];
 
-/// −x, −y: the twofold rotation about the origin.
-const TWOFOLD: Generator = generator([[-1, 0], [0, -1]], [ZERO, ZERO]);
-/// −x, y: the reflection in the line x = 0.
-const MIRROR_X: Generator = generator([[-1, 0], [0, 1]], [ZERO, ZERO]);
-/// −x, y + 1/2: the glide reflection in the line x = 0.
-const GLIDE_X: Generator = generator([[-1, 0], [0, 1]], [ZERO, HALF]);
-/// −x + 1/2, y: the reflection in the line x = 1/4.
-const MIRROR_QUARTER_X: Generator = generator([[-1, 0], [0, 1]], [HALF, ZERO]);
-/// −x + 1/2, y + 1/2: the glide reflection in the line x = 1/4.
-const GLIDE_QUARTER_X: Generator = generator([[-1, 0], [0, 1]], [HALF, HALF]);
-/// −y, x: the fourfold rotation about the origin.
-const FOURFOLD: Generator = generator([[0, -1], [1, 0]], [ZERO, ZERO]);
-/// −y, x − y: the threefold rotation about the origin in hexagonal axes.
-const THREEFOLD: Generator = generator([[0, -1], [1, -1]], [ZERO, ZERO]);
+// The matrices W of the selected generators: the generators of the plane point groups, and with
+// their translations those of the plane groups.
+
+/// −x, −y: the twofold rotation.
+const TWOFOLD: Matrix<i64, 2> = Matrix::new([[-1, 0], [0, -1]]);
+/// −x, y: the reflection normal to a.
+const MIRROR_X: Matrix<i64, 2> = Matrix::new([[-1, 0], [0, 1]]);
+/// −y, x: the fourfold rotation.
+const FOURFOLD: Matrix<i64, 2> = Matrix::new([[0, -1], [1, 0]]);
+/// −y, x − y: the threefold rotation in hexagonal axes.
+const THREEFOLD: Matrix<i64, 2> = Matrix::new([[0, -1], [1, -1]]);
 /// −y, −x: the reflection in the line x, −x.
-const MIRROR_X_BAR_X: Generator = generator([[0, -1], [-1, 0]], [ZERO, ZERO]);
+const MIRROR_X_BAR_X: Matrix<i64, 2> = Matrix::new([[0, -1], [-1, 0]]);
 /// y, x: the reflection in the line x, x.
-const MIRROR_X_X: Generator = generator([[0, 1], [1, 0]], [ZERO, ZERO]);
-/// x, −y: the reflection in the line y = 0, the selected generator of the frieze group `p11m`.
-const MIRROR_Y: Generator = generator([[1, 0], [0, -1]], [ZERO, ZERO]);
+const MIRROR_X_X: Matrix<i64, 2> = Matrix::new([[0, 1], [1, 0]]);
+/// x, −y: the reflection normal to b, the matrix of the selected generator of the frieze group
+/// `p11m`.
+const MIRROR_Y: Matrix<i64, 2> = Matrix::new([[1, 0], [0, -1]]);
+
+/// The selected generators (W, w) of the plane groups, each a matrix W above with its translation.
+mod selected {
+    use super::{Generator, HALF, ZERO, generator};
+
+    /// −x, −y: the twofold rotation about the origin.
+    pub(super) const TWOFOLD: Generator = generator(super::TWOFOLD, [ZERO, ZERO]);
+    /// −x, y: the reflection in the line x = 0.
+    pub(super) const MIRROR_X: Generator = generator(super::MIRROR_X, [ZERO, ZERO]);
+    /// −x, y + 1/2: the glide reflection in the line x = 0.
+    pub(super) const GLIDE_X: Generator = generator(super::MIRROR_X, [ZERO, HALF]);
+    /// −x + 1/2, y: the reflection in the line x = 1/4.
+    pub(super) const MIRROR_QUARTER_X: Generator = generator(super::MIRROR_X, [HALF, ZERO]);
+    /// −x + 1/2, y + 1/2: the glide reflection in the line x = 1/4.
+    pub(super) const GLIDE_QUARTER_X: Generator = generator(super::MIRROR_X, [HALF, HALF]);
+    /// −y, x: the fourfold rotation about the origin.
+    pub(super) const FOURFOLD: Generator = generator(super::FOURFOLD, [ZERO, ZERO]);
+    /// −y, x − y: the threefold rotation about the origin in hexagonal axes.
+    pub(super) const THREEFOLD: Generator = generator(super::THREEFOLD, [ZERO, ZERO]);
+    /// −y, −x: the reflection in the line x, −x.
+    pub(super) const MIRROR_X_BAR_X: Generator = generator(super::MIRROR_X_BAR_X, [ZERO, ZERO]);
+    /// y, x: the reflection in the line x, x.
+    pub(super) const MIRROR_X_X: Generator = generator(super::MIRROR_X_X, [ZERO, ZERO]);
+}
 
 /// The data of a plane group.
 pub(super) const fn plane_group(group: PlaneGroup) -> PlaneGroupData {
     use PlaneGroup as G;
+    use selected::{
+        FOURFOLD, GLIDE_QUARTER_X, GLIDE_X, MIRROR_QUARTER_X, MIRROR_X, MIRROR_X_BAR_X, MIRROR_X_X,
+        THREEFOLD, TWOFOLD,
+    };
     let (centring, generators): (&[[Fraction; 2]], &[Generator]) = match group {
         G::P1 => (&[], &[]),
         G::P2 => (&[], &[TWOFOLD]),
@@ -118,18 +144,15 @@ pub(super) const fn plane_point_group(
     use PlanePointGroup as G;
     match group {
         G::_1 => &[&[]],
-        G::_2 => &[&[TWOFOLD.linear]],
-        G::M => &[&[MIRROR_X.linear], &[MIRROR_Y.linear]],
-        G::_2Mm => &[&[TWOFOLD.linear, MIRROR_X.linear]],
-        G::_4 => &[&[TWOFOLD.linear, FOURFOLD.linear]],
-        G::_4Mm => &[&[TWOFOLD.linear, FOURFOLD.linear, MIRROR_X.linear]],
-        G::_3 => &[&[THREEFOLD.linear]],
-        G::_3M => &[
-            &[THREEFOLD.linear, MIRROR_X_BAR_X.linear],
-            &[THREEFOLD.linear, MIRROR_X_X.linear],
-        ],
-        G::_6 => &[&[THREEFOLD.linear, TWOFOLD.linear]],
-        G::_6Mm => &[&[THREEFOLD.linear, TWOFOLD.linear, MIRROR_X_BAR_X.linear]],
+        G::_2 => &[&[TWOFOLD]],
+        G::M => &[&[MIRROR_X], &[MIRROR_Y]],
+        G::_2Mm => &[&[TWOFOLD, MIRROR_X]],
+        G::_4 => &[&[TWOFOLD, FOURFOLD]],
+        G::_4Mm => &[&[TWOFOLD, FOURFOLD, MIRROR_X]],
+        G::_3 => &[&[THREEFOLD]],
+        G::_3M => &[&[THREEFOLD, MIRROR_X_BAR_X], &[THREEFOLD, MIRROR_X_X]],
+        G::_6 => &[&[THREEFOLD, TWOFOLD]],
+        G::_6Mm => &[&[THREEFOLD, TWOFOLD, MIRROR_X_BAR_X]],
     }
 }
 

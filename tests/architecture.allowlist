@@ -297,7 +297,14 @@ fixed-dimension catalogue/plane/data.rs the selected generators, centrings and a
     pub(super) type Bound = [i64; 3];
     pub(super) centring: &'static [[Fraction; 2]],
     pub(super) asymmetric_unit: &'static [Bound],
-    const fn generator(linear: [[i64; 2]; 2], translation: [Fraction; 2]) -> Generator {
+    const fn generator(linear: Matrix<i64, 2>, translation: [Fraction; 2]) -> Generator {
+    const TWOFOLD: Matrix<i64, 2> = Matrix::new([[-1, 0], [0, -1]]);
+    const MIRROR_X: Matrix<i64, 2> = Matrix::new([[-1, 0], [0, 1]]);
+    const FOURFOLD: Matrix<i64, 2> = Matrix::new([[0, -1], [1, 0]]);
+    const THREEFOLD: Matrix<i64, 2> = Matrix::new([[0, -1], [1, -1]]);
+    const MIRROR_X_BAR_X: Matrix<i64, 2> = Matrix::new([[0, -1], [-1, 0]]);
+    const MIRROR_X_X: Matrix<i64, 2> = Matrix::new([[0, 1], [1, 0]]);
+    const MIRROR_Y: Matrix<i64, 2> = Matrix::new([[1, 0], [0, -1]]);
     const CENTRED: &[[Fraction; 2]] = &[[HALF, HALF]];
     let (centring, generators): (&[[Fraction; 2]], &[Generator]) = match group {
     const fn asymmetric_unit(group: PlaneGroup) -> &'static [Bound] {
