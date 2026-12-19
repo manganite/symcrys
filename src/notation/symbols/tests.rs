@@ -1,9 +1,15 @@
 //! An entry of a symbol does not depend on the representative of its set of directions; the
 //! characters of a group with translations follow from reflections and glide reflections modulo
-//! the integer translations; the short symbol leaves out what the conventions say.
+//! the integer translations, and are those of its symmetry elements; the short symbol leaves out
+//! what the conventions say.
 
 use super::*;
-use crate::catalogue::{CatalogueKey, CrystalSystem, MagneticPointGroup, PlaneCrystalSystem};
+use crate::analysis::{SymmetryElement, SymmetryElementKind};
+use crate::catalogue::plane::PlaneCoordinateSystem;
+use crate::catalogue::{
+    CatalogueKey, CrystalSystem, FriezeGroup, LineGroup, MagneticPointGroup, PlaneCrystalSystem,
+    PlaneGroup,
+};
 use crate::math::Rational;
 use crate::op::NonMagnetic;
 
@@ -77,6 +83,64 @@ fn a_set_of_directions_is_m_before_g_before_1() {
     assert_eq!(character_of(&[identity, mirror], along_b), '1');
     // A normal −[10] is along [10].
     assert_eq!(character_of(&[mirror], &[Uvw([-1, 0])]), 'm');
+}
+
+/// That the entries of the full symbol `full` after its first `skipped` positions are, along each
+/// set of `directions`, the characters of the symmetry elements `elements`: `m` where a mirror has
+/// its normal in the set, `g` where a glide has and no mirror does, `1` otherwise; an entry the
+/// symbol leaves out is `1`.
+fn assert_characters_of_elements<const N: usize>(
+    full: &str,
+    skipped: usize,
+    directions: &[&[Uvw<N>]],
+    elements: &[SymmetryElement<N>],
+) {
+    let entries: Vec<&str> = full.split_whitespace().skip(skipped).collect();
+    for (i, set) in directions.iter().enumerate() {
+        let normals: Vec<[i64; N]> = set.iter().map(|d| direction(d.0)).collect();
+        let along = |kind: SymmetryElementKind| {
+            elements.iter().any(|e| {
+                e.kind == kind && e.axis.is_some_and(|a| normals.contains(&direction(a.0)))
+            })
+        };
+        let expected = if along(SymmetryElementKind::Mirror) {
+            "m"
+        } else if along(SymmetryElementKind::Glide) {
+            "g"
+        } else {
+            "1"
+        };
+        assert_eq!(
+            entries.get(i).copied().unwrap_or("1"),
+            expected,
+            "{full}: the entry along {:?}",
+            set[0]
+        );
+    }
+}
+
+#[test]
+fn the_characters_of_a_symbol_are_those_of_the_symmetry_elements() {
+    // The lattice letter and, in the plane and on the frieze, the rotation point come first.
+    for &group in PlaneGroup::ALL {
+        for &s in group.settings() {
+            let directions = s.coordinate_system().symmetry_directions();
+            assert_characters_of_elements(s.full_symbol(), 2, directions, s.symmetry_elements());
+        }
+    }
+    // A frieze symbol reads along [10] and [01] (`SymbolFamily::compute` of `FriezeGroup`).
+    for &group in FriezeGroup::ALL {
+        for &s in group.settings() {
+            let directions = PlaneCoordinateSystem::Rectangular.symmetry_directions();
+            assert_characters_of_elements(s.full_symbol(), 2, directions, s.symmetry_elements());
+        }
+    }
+    for &group in LineGroup::ALL {
+        for &s in group.settings() {
+            let directions = s.coordinate_system().symmetry_directions();
+            assert_characters_of_elements(s.full_symbol(), 1, directions, s.symmetry_elements());
+        }
+    }
 }
 
 fn strings(positions: &[&str]) -> Vec<String> {

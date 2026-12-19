@@ -353,6 +353,11 @@ fn affine_positions<const N: usize>(
 /// reflection is the axis of its classification. It also serves the frieze groups, whose lattice
 /// is ℤa: their translations are (t, 0), so that w + Ww lies in (I + W)ℤ² exactly where it lies in
 /// (I + W)ℤa.
+///
+/// It is decided from the operations, not read from the symmetry elements of the setting, which
+/// tell mirrors from glides as well: the symbols of every group of a family are computed to read
+/// any one symbol (the index of `FromStr`), the elements of a setting only when they are asked
+/// for, at several times the cost. A test holds the two equal over the catalogue.
 fn character<const N: usize>(
     operations: &[AffineOp<N>],
     linear: &[Element<N>],
