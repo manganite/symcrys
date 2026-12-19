@@ -6,7 +6,7 @@
 //! that are not writeable. The refusals of the boundary, and those of the crate with the operation
 //! named as the caller called it, are [`Refusal`]s, raised as the errors of Python (rule X).
 
-use numpy::{Element, PyArray1, PyArrayMethods, PyUntypedArray};
+use numpy::{Element, PyArray1, PyArrayMethods};
 use pyo3::IntoPyObjectExt;
 use pyo3::exceptions::{PyTypeError, PyValueError};
 use pyo3::prelude::{
@@ -185,16 +185,71 @@ fn numpy_bool(py: Python<'_>) -> Result<&Bound<'_, PyType>> {
     Ok(NUMPY_BOOL.import(py, "numpy", "bool_")?)
 }
 
+/// `numbers.Number`, imported once: the numbers of Python and of `NumPy`.
+static NUMBER: PyOnceLock<Py<PyType>> = PyOnceLock::new();
+
+/// `numpy.floating`, imported once: the floating-point scalars of `NumPy`, of every precision.
+static NUMPY_FLOATING: PyOnceLock<Py<PyType>> = PyOnceLock::new();
+
+/// `numpy.asarray`, imported once.
+static ASARRAY: PyOnceLock<Py<PyAny>> = PyOnceLock::new();
+
+/// Whether `value` is a number of Python or of `NumPy` (`numbers.Number`), of any type.
+fn is_number(value: &Bound<'_, PyAny>) -> Result<bool> {
+    Ok(value.is_instance(NUMBER.import(value.py(), "numbers", "Number")?)?)
+}
+
+/// Whether `value` is a sequence or an object that `NumPy` reads as an array (`__array__`), not a
+/// text or a number.
+fn is_sequence(value: &Bound<'_, PyAny>) -> Result<bool> {
+    if value.is_instance_of::<PyString>() || value.is_instance_of::<PyBytes>() || is_number(value)?
+    {
+        return Ok(false);
+    }
+    Ok(value.cast::<PySequence>().is_ok() || value.hasattr("__array__")?)
+}
+
+/// The numbers that an input takes, which its refusal of another type names.
+#[derive(Clone, Copy)]
+pub(crate) enum Takes {
+    /// An integer: an `int`, or an object that Python reads as one (`numpy.int64`).
+    Integer,
+    /// Floating point: a `float` of any precision of `NumPy` (`numpy.float32`), or an integer.
+    Real,
+    /// Exact numbers: an integer or a `Fraction`.
+    Exact,
+    /// Exact numbers or floating point, which the entries tell apart (decision 8).
+    Number,
+}
+
+impl Takes {
+    /// The types that the input takes, as a refusal names them.
+    const fn text(self) -> &'static str {
+        match self {
+            Takes::Integer => "an int",
+            Takes::Real => "a float or an int",
+            Takes::Exact => "an int or a Fraction",
+            Takes::Number => "an int, a Fraction or a float",
+        }
+    }
+
+    /// Whether the input takes `entry`.
+    const fn admits(self, entry: &Entry) -> bool {
+        matches!(
+            (self, entry),
+            (_, Entry::Integer(_))
+                | (Takes::Real | Takes::Number, Entry::Float(_))
+                | (Takes::Exact | Takes::Number, Entry::Fraction(_))
+        )
+    }
+}
+
 /// An integer of a caller at `place`: an `int`, or an object that Python reads as an integer
 /// (`numpy.int64`), not a `bool`; beyond the 64-bit integers of the crate, an overflow (rule N).
 pub(crate) fn integer(value: &Bound<'_, PyAny>, place: Place<'_>) -> Result<i64> {
-    match read_entry(value, place)? {
+    match read_entry(value, place, Takes::Integer)? {
         Entry::Integer(n) => Ok(n),
-        _ => Err(Refusal::Type(format!(
-            "{}: {place} must be an int, not {}",
-            place.operation,
-            type_name(value)
-        ))),
+        _ => unreachable!("an integer input admits integers only"),
     }
 }
 
@@ -204,7 +259,7 @@ pub(crate) fn count(value: &Bound<'_, PyAny>, place: Place<'_>) -> Result<usize>
     let n = integer(value, place)?;
     usize::try_from(n).map_err(|_| {
         Refusal::Value(format!(
-            "{}: {place} is {n}, where an index or a count is 0 or more",
+            "{}: {place} is {n}, below every count and index",
             place.operation
         ))
     })
@@ -225,19 +280,10 @@ impl<'a, 'py> FromPyObject<'a, 'py> for Keyword<'py> {
     }
 }
 
-/// A number of a caller at `place`: a `float` or an integer, as a floating-point number.
+/// A number of a caller at `place`: a `float` of any precision or an integer, as a
+/// floating-point number.
 pub(crate) fn float(value: &Bound<'_, PyAny>, place: Place<'_>) -> Result<f64> {
-    match read_entry(value, place)? {
-        Entry::Float(x) => Ok(x),
-        // Rounded to the nearest `f64`, ties to even, as Python converts an `int` to a `float`.
-        #[allow(clippy::cast_precision_loss)]
-        Entry::Integer(n) => Ok(n as f64),
-        Entry::Fraction(_) => Err(Refusal::Type(format!(
-            "{}: {place} must be a float, not {}",
-            place.operation,
-            type_name(value)
-        ))),
-    }
+    f64::from_entry(read_entry(value, place, Takes::Real)?, place)
 }
 
 /// An entry of an array-like of a caller, as its type gives it (decision 8).
@@ -247,29 +293,39 @@ pub(crate) enum Entry {
     Integer(i64),
     /// A `Fraction`: exact.
     Fraction(Rational),
-    /// A `float` (`numpy.float64` included): floating point.
+    /// A `float`, or a floating-point scalar of `NumPy` of any precision: floating point.
     Float(f64),
 }
 
-/// The entry `value` at `place`, refused where it is of no type of decision 8: an integer or a
-/// fraction beyond those the crate holds is an overflow (rule N), and `bool` (also `NumPy`'s) is no
-/// number.
-fn read_entry(value: &Bound<'_, PyAny>, place: Place<'_>) -> Result<Entry> {
+/// The number `value` at `place`, of the types that the input `takes`: another type is a
+/// `TypeError` that names them, a sequence where a number is asked a `ValueError` (a wrong
+/// shape), an integer or a fraction beyond those the crate holds an overflow (rule N); `bool`
+/// (also `NumPy`'s) is no number. A floating-point scalar of `NumPy` is converted as Python
+/// converts it to a `float` (exactly from `numpy.float32`).
+fn read_entry(value: &Bound<'_, PyAny>, place: Place<'_>, takes: Takes) -> Result<Entry> {
     let py = value.py();
     let wrong_type = || {
         Refusal::Type(format!(
-            "{}: {place} must be an int, a Fraction or a float, not {}",
+            "{}: {place} must be {}, not {}",
             place.operation,
+            takes.text(),
             type_name(value)
         ))
     };
     if value.is_instance_of::<PyBool>() || value.is_instance(numpy_bool(py)?)? {
         return Err(wrong_type());
     }
-    if let Ok(x) = value.cast::<PyFloat>() {
-        return Ok(Entry::Float(x.value()));
+    if is_sequence(value)? {
+        return Err(Refusal::Value(format!(
+            "{}: {place} is a sequence or an array, where a number is asked",
+            place.operation
+        )));
     }
-    if value.is_instance(fraction_class(py)?)? {
+    let entry = if let Ok(x) = value.cast::<PyFloat>() {
+        Entry::Float(x.value())
+    } else if value.is_instance(NUMPY_FLOATING.import(py, "numpy", "floating")?)? {
+        Entry::Float(value.call_method0("__float__")?.extract::<f64>()?)
+    } else if value.is_instance(fraction_class(py)?)? {
         let part = |name: &str| -> Result<i64> {
             let part = value.getattr(name)?;
             part.extract::<i64>()
@@ -285,74 +341,137 @@ fn read_entry(value: &Bound<'_, PyAny>, place: Place<'_>) -> Result<Entry> {
                 })
         };
         let (numerator, denominator) = (part("numerator")?, part("denominator")?);
-        return Rational::new(numerator, denominator)
-            .of(place.operation)
-            .map(Entry::Fraction);
-    }
-    let integer = if value.is_instance_of::<PyInt>() {
-        value.clone()
-    } else if value.hasattr("__index__")? {
-        value.call_method0("__index__")?
+        Entry::Fraction(Rational::new(numerator, denominator).of(place.operation)?)
     } else {
-        return Err(wrong_type());
-    };
-    integer
-        .extract::<i64>()
-        .map(Entry::Integer)
-        .map_err(|_| Refusal::Overflow {
+        let integer = if value.is_instance_of::<PyInt>() {
+            value.clone()
+        } else if value.hasattr("__index__")? {
+            value.call_method0("__index__")?
+        } else {
+            return Err(wrong_type());
+        };
+        Entry::Integer(integer.extract::<i64>().map_err(|_| Refusal::Overflow {
             operation: place.operation,
             message: format!(
                 "{}: {place} is {integer}, {INTEGERS}: pass an integer within them",
                 place.operation
             ),
-        })
+        })?)
+    };
+    if takes.admits(&entry) {
+        Ok(entry)
+    } else {
+        Err(wrong_type())
+    }
 }
 
-/// The sequence of an array-like at `place`: a sequence, not a text, or a `NumPy` array as the
-/// nested lists of its entries as Python reads them (`tolist`), so that the type of each entry
-/// decides as in a sequence (decision 8).
+/// What an array-like is, for the reading of its shape.
+#[derive(Clone, Copy)]
+enum Shape {
+    /// A vector, of one dimension.
+    Vector,
+    /// A matrix, of two dimensions.
+    Matrix,
+    /// A row of a matrix, of one dimension.
+    Row,
+}
+
+impl Shape {
+    /// What it is, as a refusal names it.
+    const fn noun(self) -> &'static str {
+        match self {
+            Shape::Vector => "a vector",
+            Shape::Matrix => "a matrix",
+            Shape::Row => "a row",
+        }
+    }
+
+    /// The number of its dimensions.
+    const fn dimensions(self) -> usize {
+        match self {
+            Shape::Vector | Shape::Row => 1,
+            Shape::Matrix => 2,
+        }
+    }
+}
+
+/// The sequence of an array-like at `place` of the shape `shape`: a sequence, not a text, or an
+/// object that `NumPy` reads as an array (`__array__`: an array, a series of pandas) of the number
+/// of dimensions of the shape, as the nested lists of its entries as Python reads them
+/// (`tolist`), so that the type of each entry decides as in a sequence (decision 8). A number,
+/// and an array of another number of dimensions, is a `ValueError` (a wrong shape); any other
+/// value a `TypeError`.
 fn sequence<'py>(
     value: &Bound<'py, PyAny>,
     place: Place<'_>,
-    of_what: &str,
+    shape: Shape,
 ) -> Result<Bound<'py, PySequence>> {
+    let py = value.py();
+    let noun = shape.noun();
+    if is_number(value)? {
+        return Err(Refusal::Value(format!(
+            "{}: {place} is a number, where {noun} is asked",
+            place.operation
+        )));
+    }
     let refused = |value: &Bound<'py, PyAny>| {
         Refusal::Type(format!(
-            "{}: {place} must be {of_what}, not {}",
+            "{}: {place} must be {noun}, a sequence or an array, not {}",
             place.operation,
             type_name(value)
         ))
     };
-    let value = if value.cast::<PyUntypedArray>().is_ok() {
-        value.call_method0("tolist")?
-    } else {
-        value.clone()
-    };
     if value.is_instance_of::<PyString>() || value.is_instance_of::<PyBytes>() {
-        return Err(refused(&value));
+        return Err(refused(value));
+    }
+    if value.cast::<PySequence>().is_err() && value.hasattr("__array__")? {
+        let array = ASARRAY.import(py, "numpy", "asarray")?.call1((value,))?;
+        let dimensions: usize = array.getattr("ndim")?.extract()?;
+        if dimensions != shape.dimensions() {
+            return Err(Refusal::Value(format!(
+                "{}: {place} is an array of {}, where {noun} has {}",
+                place.operation,
+                counted(dimensions, "dimension", "dimensions"),
+                counted(shape.dimensions(), "dimension", "dimensions"),
+            )));
+        }
+        return Ok(array
+            .call_method0("tolist")?
+            .cast_into::<PySequence>()
+            .map_err(PyErr::from)?);
     }
     value
         .cast::<PySequence>()
         .cloned()
-        .map_err(|_| refused(&value))
+        .map_err(|_| refused(value))
 }
 
-/// The entries of a one-dimensional array-like at `place`.
-fn vector_entries(value: &Bound<'_, PyAny>, place: Place<'_>) -> Result<Vec<Entry>> {
-    let sequence = sequence(value, place, "a sequence of numbers or an array")?;
+/// The entries of a one-dimensional array-like at `place`, of the shape `shape`, which `takes`.
+fn vector_entries(
+    value: &Bound<'_, PyAny>,
+    place: Place<'_>,
+    shape: Shape,
+    takes: Takes,
+) -> Result<Vec<Entry>> {
+    let sequence = sequence(value, place, shape)?;
     let length = sequence.len()?;
     (0..length)
-        .map(|i| read_entry(&sequence.get_item(i)?, place.entry(i)))
+        .map(|i| read_entry(&sequence.get_item(i)?, place.entry(i), takes))
         .collect()
 }
 
-/// The rows of a two-dimensional array-like at `place`, each of the length of the number of rows.
-fn matrix_entries(value: &Bound<'_, PyAny>, place: Place<'_>) -> Result<Vec<Vec<Entry>>> {
-    let sequence = sequence(value, place, "a sequence of rows or an array")?;
+/// The rows of a two-dimensional array-like at `place`, which `takes`, each of the length of the
+/// number of rows.
+fn matrix_entries(
+    value: &Bound<'_, PyAny>,
+    place: Place<'_>,
+    takes: Takes,
+) -> Result<Vec<Vec<Entry>>> {
+    let sequence = sequence(value, place, Shape::Matrix)?;
     let rows = sequence.len()?;
     (0..rows)
         .map(|i| {
-            let row = vector_entries(&sequence.get_item(i)?, place.row(i))?;
+            let row = vector_entries(&sequence.get_item(i)?, place.row(i), Shape::Row, takes)?;
             if row.len() == rows {
                 Ok(row)
             } else {
@@ -447,10 +566,10 @@ pub(crate) struct VectorInput<'a> {
 }
 
 impl<'a> VectorInput<'a> {
-    /// The array-like `value`, the argument at `place`.
-    pub(crate) fn read(value: &Bound<'_, PyAny>, place: Place<'a>) -> Result<Self> {
+    /// The array-like `value`, the argument at `place`, of the numbers it `takes`.
+    pub(crate) fn read(value: &Bound<'_, PyAny>, place: Place<'a>, takes: Takes) -> Result<Self> {
         Ok(Self {
-            entries: vector_entries(value, place)?,
+            entries: vector_entries(value, place, Shape::Vector, takes)?,
             place,
         })
     }
@@ -491,11 +610,11 @@ pub(crate) struct MatrixInput<'a> {
 }
 
 impl<'a> MatrixInput<'a> {
-    /// The array-like `value`, the argument at `place`; rows of another length than the number of
-    /// rows are refused.
-    pub(crate) fn read(value: &Bound<'_, PyAny>, place: Place<'a>) -> Result<Self> {
+    /// The array-like `value`, the argument at `place`, of the numbers it `takes`; rows of another
+    /// length than the number of rows are refused.
+    pub(crate) fn read(value: &Bound<'_, PyAny>, place: Place<'a>, takes: Takes) -> Result<Self> {
         Ok(Self {
-            rows: matrix_entries(value, place)?,
+            rows: matrix_entries(value, place, takes)?,
             place,
         })
     }

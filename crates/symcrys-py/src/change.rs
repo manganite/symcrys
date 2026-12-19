@@ -2,11 +2,12 @@
 //! holds the crate's value of its dimension (`crates/MAPPING.md`, "Changes of coordinates").
 
 use pyo3::prelude::{Bound, PyAny, PyAnyMethods, PyResult, Python, pyclass, pymethods};
+use pyo3::types::PyType;
 use symcrys::{CoordinateChange as Change, Rational, Tolerance};
 
 use crate::boundary::{
-    GivenAs, Keyword, Kind, MatrixInput, Of, Place, Refusal, Result, VectorInput, by_dimension,
-    count, dimension, float, matrix_result, type_name, vector_result,
+    GivenAs, Keyword, Kind, MatrixInput, Of, Place, Refusal, Result, Takes, VectorInput,
+    by_dimension, count, dimension, float, matrix_result, type_name, vector_result,
 };
 
 /// The crate's change of the dimension 1, 2 or 3.
@@ -73,7 +74,7 @@ where
 {
     let p = linear.matrix::<Rational, N>(THE_CHANGE)?;
     let change = match shift {
-        Some(shift) => Change::new(p, shift.vector::<Rational, N>("linear")?),
+        Some(shift) => Change::new(p, shift.vector::<Rational, N>(THE_CHANGE)?),
         None => Change::from_linear(p),
     };
     Ok(change.of(operation)?.into_any())
@@ -90,7 +91,7 @@ where
     Change<N>: OfDimension,
 {
     let p = linear.matrix::<f64, N>(THE_CHANGE)?;
-    let p_shift = shift.vector::<f64, N>("linear")?;
+    let p_shift = shift.vector::<f64, N>(THE_CHANGE)?;
     let change = match tolerance {
         Some(t) => Tolerance::try_from(t)
             .and_then(|t| Change::read_with(p, p_shift, t))
@@ -112,7 +113,8 @@ where
 /// being the new basis vectors in the old basis, and p is the new origin in the old coordinate
 /// system (ITA 2016 eq. (1.5.1.4), p. 76; § 1.5.1.3, p. 83). P, its inverse Q and p are exact:
 /// fractions, read from an array-like of `int` and `Fraction`, or with `read` from one of
-/// `float`. Its dimension, 1, 2 or 3, is that of P.
+/// `float`. Its dimension, 1, 2 or 3, is that of P. The crate's `CoordinateChange`, with its print
+/// sources: <https://docs.rs/symcrys/latest/symcrys/struct.CoordinateChange.html>.
 ///
 /// >>> from fractions import Fraction
 /// >>> change = CoordinateChange([[0, -1], [1, 0]], [Fraction(1, 2), 0])
@@ -139,9 +141,9 @@ impl CoordinateChange {
     fn new(linear: &Bound<'_, PyAny>, shift: &Bound<'_, PyAny>) -> Result<Self> {
         const OPERATION: &str = "CoordinateChange";
         let place = Place::argument(OPERATION, "linear");
-        let linear = MatrixInput::read(linear, place)?;
+        let linear = MatrixInput::read(linear, place, Takes::Exact)?;
         let n = dimension_of(&linear, place)?;
-        let shift = VectorInput::read(shift, Place::argument(OPERATION, "shift"))?;
+        let shift = VectorInput::read(shift, Place::argument(OPERATION, "shift"), Takes::Exact)?;
         by_dimension!(n, exact(linear, Some(shift), OPERATION)).map(Self)
     }
 
@@ -155,7 +157,7 @@ impl CoordinateChange {
     fn from_linear(linear: &Bound<'_, PyAny>) -> Result<Self> {
         const OPERATION: &str = "CoordinateChange.from_linear";
         let place = Place::argument(OPERATION, "linear");
-        let linear = MatrixInput::read(linear, place)?;
+        let linear = MatrixInput::read(linear, place, Takes::Exact)?;
         let n = dimension_of(&linear, place)?;
         by_dimension!(n, exact(linear, None, OPERATION)).map(Self)
     }
@@ -182,9 +184,9 @@ impl CoordinateChange {
     ) -> Result<Self> {
         const OPERATION: &str = "CoordinateChange.read";
         let place = Place::argument(OPERATION, "linear");
-        let linear = MatrixInput::read(linear, place)?;
+        let linear = MatrixInput::read(linear, place, Takes::Real)?;
         let n = dimension_of(&linear, place)?;
-        let shift = VectorInput::read(shift, Place::argument(OPERATION, "shift"))?;
+        let shift = VectorInput::read(shift, Place::argument(OPERATION, "shift"), Takes::Real)?;
         let tolerance = tolerance
             .0
             .map(|t| float(&t, Place::argument(OPERATION, "tolerance")))
@@ -320,7 +322,7 @@ impl CoordinateChange {
                 }
             }
         }
-        let x = VectorInput::read(x, Place::argument(OPERATION, "x"))?;
+        let x = VectorInput::read(x, Place::argument(OPERATION, "x"), Takes::Number)?;
         with_change!(&self.0, of(py, x))
     }
 
@@ -344,18 +346,36 @@ impl CoordinateChange {
             let g = g.matrix::<f64, N>(THE_CHANGE)?;
             matrix_result(py, &c.metric(&g).of(OPERATION)?)
         }
-        let g = MatrixInput::read(g, Place::argument(OPERATION, "g"))?;
+        let g = MatrixInput::read(g, Place::argument(OPERATION, "g"), Takes::Real)?;
         with_change!(&self.0, of(py, g))
     }
 
     /// The fields P and p, as the constructor takes them.
     fn __repr__(&self, py: Python<'_>) -> PyResult<String> {
-        let linear = self.linear_part(py)?.call_method0("tolist")?;
-        let shift = self.origin_shift(py)?.call_method0("tolist")?;
+        let (linear, shift) = self.fields(py)?;
         Ok(format!(
             "CoordinateChange(linear={}, shift={})",
             linear.repr()?,
             shift.repr()?
+        ))
+    }
+
+    /// The class and the fields P and p, which its constructor takes, by which `pickle` and
+    /// `copy` make the change again.
+    #[allow(clippy::type_complexity)]
+    fn __reduce__<'py>(
+        slf: &Bound<'py, Self>,
+    ) -> PyResult<(Bound<'py, PyType>, (Bound<'py, PyAny>, Bound<'py, PyAny>))> {
+        Ok((slf.get_type(), slf.get().fields(slf.py())?))
+    }
+}
+
+impl CoordinateChange {
+    /// P and p as nested lists of `Fraction`s, as the constructor takes them.
+    fn fields<'py>(&self, py: Python<'py>) -> PyResult<(Bound<'py, PyAny>, Bound<'py, PyAny>)> {
+        Ok((
+            self.linear_part(py)?.call_method0("tolist")?,
+            self.origin_shift(py)?.call_method0("tolist")?,
         ))
     }
 }

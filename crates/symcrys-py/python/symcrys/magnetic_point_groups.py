@@ -5,6 +5,8 @@ groups, in which it is combined with half of the operations.
 A key reads as the module of its family reads it: ``32`` is the white group of the crystal class
 ``32``, and a crystal without magnetic order has the grey group ``321'``.
 
+The crate's module ``magnetic_point_groups``: <https://docs.rs/symcrys/latest/symcrys/magnetic_point_groups/index.html>.
+
 >>> from symcrys.magnetic_point_groups import MagneticPointGroup
 >>> MagneticPointGroup("32")
 <MagneticPointGroup.Three2: '32'>
@@ -77,6 +79,8 @@ class BlackWhitePointGroup(_Key):
     Hermann–Mauguin symbol of the group, a prime written ``P``, and its value is that symbol; the
     class makes the member from any text that the crate reads as such a group, and ``str()``
     writes its symbol.
+
+    The crate's ``BlackWhitePointGroup``: <https://docs.rs/symcrys/latest/symcrys/magnetic_point_groups/enum.BlackWhitePointGroup.html>.
 
     >>> BlackWhitePointGroup("2'/m")
     <BlackWhitePointGroup.TwoPOverM: "2'/m">
@@ -153,6 +157,8 @@ class MagneticPointGroup(_Key):
     member is named after the short symbol of the group, a prime written ``P``, and its value is
     that symbol; the class makes the member from any text that the crate reads as a magnetic
     point group, and ``str()`` writes its symbol.
+
+    The crate's ``MagneticPointGroup``: <https://docs.rs/symcrys/latest/symcrys/magnetic_point_groups/enum.MagneticPointGroup.html>.
 
     >>> MagneticPointGroup("m-3m1'")
     <MagneticPointGroup.MBar3M1P: "m-3m1'">

@@ -1,6 +1,8 @@
 """The 7 frieze groups (ITC Vol. E, 2nd ed., 2010, Part 2, pp. 32–38): groups of two dimensions
 whose translations are those of a line, in the one setting the tables print, (ab).
 
+The crate's module ``frieze_groups``: <https://docs.rs/symcrys/latest/symcrys/frieze_groups/index.html>.
+
 >>> from symcrys.frieze_groups import FriezeGroup
 >>> FriezeGroup("p2mg")
 <FriezeGroup.P2mg: 'p2mg'>
@@ -25,6 +27,8 @@ class FriezeGroup(_Key):
     2010), Part 2. A member is named after the symbol of the group in the setting (ab), and its
     value is that symbol; the class makes the member from any text that the crate reads as a
     frieze group, and ``str()`` writes its symbol.
+
+    The crate's ``FriezeGroup``: <https://docs.rs/symcrys/latest/symcrys/frieze_groups/enum.FriezeGroup.html>.
 
     >>> FriezeGroup("p11m") is FriezeGroup.P11m
     True

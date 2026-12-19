@@ -1,6 +1,8 @@
 """The 32 crystal classes, the point groups of three dimensions without time reversal (ITA 2016
 Table 3.2.3.2, pp. 745–769).
 
+The crate's module ``crystal_classes``: <https://docs.rs/symcrys/latest/symcrys/crystal_classes/index.html>.
+
 >>> from symcrys.crystal_classes import CrystalClass
 >>> CrystalClass("4/m 2/m 2/m")
 <CrystalClass.FourOverMmm: '4/mmm'>
@@ -30,6 +32,8 @@ class CrystalClass(_Key):
     class, and its value is that symbol; the class makes the member from any text that the crate
     reads as a crystal class (full symbols, other spellings of the overbar, Schoenflies symbols),
     and ``str()`` writes its symbol.
+
+    The crate's ``CrystalClass``: <https://docs.rs/symcrys/latest/symcrys/crystal_classes/enum.CrystalClass.html>.
 
     >>> CrystalClass("4/mmm") is CrystalClass.FourOverMmm
     True

@@ -7,7 +7,10 @@ equality and hash. The members and their order are held to the crate by `test_ma
 from __future__ import annotations
 
 import enum
+import re
 import typing
+from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -19,6 +22,8 @@ from symcrys.line_point_groups import LinePointGroup
 from symcrys.magnetic_point_groups import BlackWhitePointGroup, MagneticPointGroup
 from symcrys.plane_groups import PlaneGroup
 from symcrys.plane_point_groups import PlanePointGroup
+
+REFERENCES = Path(__file__).resolve().parents[3] / "references"
 
 KEYS: list[type[enum.Enum]] = [
     CrystalClass,
@@ -55,21 +60,77 @@ def test_a_key_is_made_from_its_symbol_and_written_as_it() -> None:
             assert repr(member) == f"<{key.__name__}.{member.name}: {member.value!r}>"
 
 
-def test_a_key_is_made_from_any_text_that_the_crate_reads() -> None:
-    # The full symbol, the symbol without spaces, other spellings and the Schoenflies symbol of a
-    # crystal class (ITA 2016 Table 3.2.3.2), and the short symbols of 1952 of the plane groups.
-    assert CrystalClass("4/m 2/m 2/m") is CrystalClass.FourOverMmm
+def table(path: str, head: list[str]) -> list[list[str]]:
+    """The rows of the table of the transcription `path` whose head is `head`, as cells."""
+    found: list[list[str]] = []
+    in_table = False
+    for line in (REFERENCES / path).read_text(encoding="utf-8").splitlines():
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if not line.startswith("|"):
+            in_table = False
+        elif cells == head:
+            in_table = True
+        elif in_table and not set(cells[0]) <= set("-"):
+            found.append(cells)
+    return found
+
+
+def test_a_key_is_made_from_the_symbols_that_print_gives_it() -> None:
+    # The short, full and Schoenflies symbols of each crystal class (ITA 2016 Table 3.2.3.2,
+    # pp. 745–769); a magnetic point group reads them as the white group of the class.
+    headlines = table(
+        "itc/vol-a-table-3.2.3.2-headlines.md",
+        ["System", "Short", "Full", "Schoenflies", "Axes", "Page"],
+    )
+    assert len(headlines) > 32
+    for _, short, full, schoenflies, _, page in headlines:
+        key = CrystalClass(short)
+        assert CrystalClass(schoenflies) is key, (schoenflies, page)
+        assert MagneticPointGroup(schoenflies).value == MagneticPointGroup(short).value
+        if full:
+            assert CrystalClass(full) is key, (full, page)
+    # The short symbols of the plane groups in IT (1952) (ITA 2016 Table 2.1.3.2, p. 152).
+    changes = table("itc/vol-a-table-2.1.3.2.md", ["No.", "IT (1952)", "Present edition"])
+    assert len(changes) == 7
+    for _, old, present in changes:
+        assert PlaneGroup(old) is PlaneGroup(present) and str(PlaneGroup(old)) == present
+    # The point groups and line groups of one dimension, `m` ≡ `-1` and `pm` ≡ `p-1`
+    # (ITA 2016 § 2.1.3.16, p. 172, as Litvin's tables print them).
+    text = (REFERENCES / "litvin/magnetic-space-groups-2007-line-groups.md").read_text("utf-8")
+    families: list[tuple[str, Any]] = [
+        ("Point groups: ", LinePointGroup),
+        ("Line groups ", LineGroup),
+    ]
+    for prefix, family in families:
+        (line,) = [line for line in text.splitlines() if line.startswith(prefix)]
+        pairs = re.findall(r"`([\w-]+)` \(≡ `([\w-]+)`\)", line)
+        assert len(pairs) == 1, line
+        for symbol, same in pairs:
+            assert family(same) is family(symbol) and str(family(same)) == symbol
+
+
+def test_a_key_is_made_from_other_spellings_of_its_symbol() -> None:
+    # Spaces, the cubic symbols without their overbar, and the symbol of a family as its family
+    # reads it: `32` is the white magnetic point group.
     assert CrystalClass("4/m2/m2/m") is CrystalClass.FourOverMmm
-    assert CrystalClass("D4h") is CrystalClass.FourOverMmm
-    assert CrystalClass("m3m") is CrystalClass.MBar3M
     assert CrystalClass("-4 2 m") is CrystalClass.Bar42M
-    assert PlaneGroup("pmg") is PlaneGroup.P2mg
-    assert LinePointGroup("-1") is LinePointGroup.M
-    assert LineGroup("p-1") is LineGroup.Pm
-    # A key is read as its family reads it: `32` is the white magnetic point group.
+    assert CrystalClass("m3m") is CrystalClass.MBar3M
     assert MagneticPointGroup("32") is MagneticPointGroup.Three2
-    assert MagneticPointGroup("D4h") is MagneticPointGroup.FourOverMmm
     assert BlackWhitePointGroup("4'/mmm'") is BlackWhitePointGroup.FourPOverMmmP
+
+
+def test_keys_are_ordered_as_the_crate_orders_them() -> None:
+    # The crate orders the keys of a family as `ALL`, the order of the members.
+    for key in KEYS:
+        members: list[Any] = list(key)
+        assert sorted(reversed(members)) == members, key
+        first, last = members[0], members[-1]
+        assert first < last and first <= last and last > first and last >= first
+        assert first <= first and first >= first and not first < first
+    # Keys of different families are not ordered.
+    other: Any = PlanePointGroup.FourMm
+    with pytest.raises(TypeError):
+        assert CrystalClass.FourMm < other
 
 
 def test_a_text_that_the_crate_does_not_read_is_its_parse_error() -> None:

@@ -55,10 +55,11 @@ pub(crate) fn overflow(py: Python<'_>, operation: &'static str, message: String)
 }
 
 /// The exception of the class of the variant of `error`, with the text `message` and the fields of
-/// the variant; a variant that the crate adds (`Error` is `#[non_exhaustive]`) before it has its
-/// class is a `SymcrysError`, which the coverage test then asks for.
+/// the variant. A variant of the error or of a defect in it that the crate adds (both are
+/// `#[non_exhaustive]`) before the package has its class is a `SymcrysError` with the text alone,
+/// one scheme for both, which the coverage test then asks for.
 fn exception(py: Python<'_>, error: &Error, message: String) -> PyResult<PyErr> {
-    let (class, fields) = fields(py, error)?;
+    let (class, fields) = fields(py, error)?.unwrap_or(("SymcrysError", Vec::new()));
     let mut arguments = vec![object(py, message).map_err(PyErr::from)?];
     arguments.extend(fields);
     let instance = module(py)?
@@ -67,17 +68,21 @@ fn exception(py: Python<'_>, error: &Error, message: String) -> PyResult<PyErr> 
     Ok(PyErr::from_value(instance))
 }
 
-/// The name of the class of the variant of `error` and its fields as objects of Python, in the
+/// The name of the class of a variant of the error and its fields as objects of Python, in the
 /// order of the constructor of the class.
+type Variant<'py> = (&'static str, Vec<Bound<'py, PyAny>>);
+
+/// The class of the variant of `error` and its fields; `None` where the package does not know
+/// the variant of the error or of a defect in it.
 // One arm per variant: the match grows with the variants.
 #[allow(clippy::too_many_lines)]
-fn fields<'py>(py: Python<'py>, error: &Error) -> PyResult<(&'static str, Vec<Bound<'py, PyAny>>)> {
+fn fields<'py>(py: Python<'py>, error: &Error) -> PyResult<Option<Variant<'py>>> {
     macro_rules! of {
         ($($value:expr),* $(,)?) => {
             vec![$(object(py, $value).map_err(PyErr::from)?),*]
         };
     }
-    Ok(match error {
+    Ok(Some(match error {
         Error::Overflow { operation } => ("OverflowError", of![*operation]),
         Error::Singular { operation } => ("SingularError", of![*operation]),
         Error::NotFinite { operation } => ("NotFiniteError", of![*operation]),
@@ -112,7 +117,10 @@ fn fields<'py>(py: Python<'py>, error: &Error) -> PyResult<(&'static str, Vec<Bo
             ("InvalidToleranceError", of![*value, *kind, *bound])
         }
         Error::Parse { input, expected } => ("ParseError", of![input.as_str(), expected.as_ref()]),
-        Error::NotGroup(defect) => ("NotGroupError", vec![group_defect(py, *defect)?]),
+        Error::NotGroup(defect) => match group_defect(py, *defect)? {
+            Some(d) => ("NotGroupError", vec![d]),
+            None => return Ok(None),
+        },
         Error::OrderExceeded { bound } => ("OrderExceededError", of![*bound]),
         Error::MetricNotKept { index, deviation } => {
             ("MetricNotKeptError", of![*index, *deviation])
@@ -133,9 +141,10 @@ fn fields<'py>(py: Python<'py>, error: &Error) -> PyResult<(&'static str, Vec<Bo
         Error::NotCrystallographicOrder { index, deviation } => {
             ("NotCrystallographicOrderError", of![*index, *deviation])
         }
-        Error::NoGroupWithin(defect) => {
-            ("NoGroupWithinError", vec![tolerance_defect(py, *defect)?])
-        }
+        Error::NoGroupWithin(defect) => match tolerance_defect(py, *defect)? {
+            Some(d) => ("NoGroupWithinError", vec![d]),
+            None => return Ok(None),
+        },
         Error::ToleranceBelowDeviation {
             tolerance,
             operator_deviation,
@@ -145,7 +154,10 @@ fn fields<'py>(py: Python<'py>, error: &Error) -> PyResult<(&'static str, Vec<Bo
         ),
         Error::NotConventional(defect) => (
             "NotConventionalError",
-            vec![conventional_defect(py, *defect)?],
+            vec![match conventional_defect(py, *defect)? {
+                Some(d) => d,
+                None => return Ok(None),
+            }],
         ),
         Error::NotClosed {
             left,
@@ -163,8 +175,8 @@ fn fields<'py>(py: Python<'py>, error: &Error) -> PyResult<(&'static str, Vec<Bo
             "NotIntrinsicallySymmetricError",
             of![*component, *partner, *deviation],
         ),
-        _ => ("SymcrysError", vec![]),
-    })
+        _ => return Ok(None),
+    }))
 }
 
 /// The variant `variant` of the defect class `class` of `symcrys._errors`, made of `fields`.
@@ -181,7 +193,7 @@ fn defect<'py>(
 }
 
 /// A [`GroupDefect`] as its class of the package.
-fn group_defect(py: Python<'_>, d: GroupDefect) -> PyResult<Bound<'_, PyAny>> {
+fn group_defect(py: Python<'_>, d: GroupDefect) -> PyResult<Option<Bound<'_, PyAny>>> {
     let (variant, fields) = match d {
         GroupDefect::IdentityMissing => ("IdentityMissing", vec![]),
         GroupDefect::Duplicate { first, second } => {
@@ -191,13 +203,13 @@ fn group_defect(py: Python<'_>, d: GroupDefect) -> PyResult<Bound<'_, PyAny>> {
             "ProductMissing",
             vec![object(py, left)?, object(py, right)?],
         ),
-        _ => return Err(PyTypeError::new_err(unknown(&d))),
+        _ => return Ok(None),
     };
-    defect(py, "GroupDefect", variant, fields)
+    defect(py, "GroupDefect", variant, fields).map(Some)
 }
 
 /// A [`ToleranceDefect`] as its class of the package.
-fn tolerance_defect(py: Python<'_>, d: ToleranceDefect) -> PyResult<Bound<'_, PyAny>> {
+fn tolerance_defect(py: Python<'_>, d: ToleranceDefect) -> PyResult<Option<Bound<'_, PyAny>>> {
     let (variant, fields) = match d {
         ToleranceDefect::NearCopies { first, second } => {
             ("NearCopies", vec![object(py, first)?, object(py, second)?])
@@ -213,25 +225,22 @@ fn tolerance_defect(py: Python<'_>, d: ToleranceDefect) -> PyResult<Bound<'_, Py
         ToleranceDefect::FarFrom { index, deviation } => {
             ("FarFrom", vec![object(py, index)?, object(py, deviation)?])
         }
-        _ => return Err(PyTypeError::new_err(unknown(&d))),
+        _ => return Ok(None),
     };
-    defect(py, "ToleranceDefect", variant, fields)
+    defect(py, "ToleranceDefect", variant, fields).map(Some)
 }
 
 /// A [`ConventionalDefect`] as its class of the package.
-fn conventional_defect(py: Python<'_>, d: ConventionalDefect) -> PyResult<Bound<'_, PyAny>> {
+fn conventional_defect(
+    py: Python<'_>,
+    d: ConventionalDefect,
+) -> PyResult<Option<Bound<'_, PyAny>>> {
     let (variant, fields) = match d {
         ConventionalDefect::Translation { index } => ("Translation", vec![object(py, index)?]),
         ConventionalDefect::LinearParts => ("LinearParts", vec![]),
-        _ => return Err(PyTypeError::new_err(unknown(&d))),
+        _ => return Ok(None),
     };
-    defect(py, "ConventionalDefect", variant, fields)
-}
-
-/// The text of a refusal of a variant that the crate adds (the defects are `#[non_exhaustive]`)
-/// before the package has its class, which the coverage test then asks for.
-fn unknown(d: &impl std::fmt::Debug) -> String {
-    format!("a defect that the package does not know yet: {d:?}")
+    defect(py, "ConventionalDefect", variant, fields).map(Some)
 }
 
 /// The text of a defect, a variant of `GroupDefect`, `ToleranceDefect` or `ConventionalDefect`,

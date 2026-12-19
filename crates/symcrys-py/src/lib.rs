@@ -25,7 +25,7 @@ mod _native {
     #[pymodule_export]
     use crate::errors::defect_text;
     #[pymodule_export]
-    use crate::keys::read_key;
+    use crate::keys::{key_compare, read_key};
 
     /// Adds `__version__`, the version of the package, which is that of the crate `symcrys`, and
     /// the constants of the module `tolerances` of the crate, which `symcrys.tolerances` and

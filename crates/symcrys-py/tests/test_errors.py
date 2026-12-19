@@ -96,7 +96,21 @@ def test_the_text_of_a_defect_reads_its_fields_as_the_crate_holds_them() -> None
     assert "0" in str(GroupDefect.Duplicate(0, 2)) and "2" in str(GroupDefect.Duplicate(0, 2))
     with pytest.raises(ValueError, match=r"^GroupDefect\.Duplicate: first is -1, "):
         str(GroupDefect.Duplicate(-1, 2))
-    with pytest.raises(TypeError, match=r"^ToleranceDefect\.FarFrom: deviation must be a float"):
+    with pytest.raises(TypeError, match=r"^ToleranceDefect\.FarFrom: deviation must be a float or"):
         str(ToleranceDefect.FarFrom(1, Fraction(1, 4)))  # type: ignore[arg-type]
     with pytest.raises(symcrys.OverflowError):
         str(ConventionalDefect.Translation(2**64))
+    # Each refusal names the types that the field takes.
+    with pytest.raises(TypeError) as boolean:
+        str(GroupDefect.Duplicate(True, 2))
+    assert str(boolean.value) == "GroupDefect.Duplicate: first must be an int, not bool"
+    with pytest.raises(ValueError) as negative:
+        str(GroupDefect.Duplicate(-1, 2))
+    assert str(negative.value) == "GroupDefect.Duplicate: first is -1, below every count and index"
+
+
+def test_a_class_of_reasons_has_no_value_of_its_own() -> None:
+    # A defect is a value of one of its variants, as the crate's enumeration has no other.
+    for cls in (GroupDefect, ToleranceDefect, ConventionalDefect):
+        with pytest.raises(TypeError, match=rf"^{cls.__name__} is made as one of its variants: "):
+            cls()

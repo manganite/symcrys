@@ -9,7 +9,15 @@ name: Wheels
 on:
   pull_request:
     paths:
+      # What the wheel is built of, and what its tests read: the crate, the lock of the
+      # workspace, the mapping and the members of the bindings, and the transcriptions of print.
       - 'crates/symcrys-py/**'
+      - 'src/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'crates/MAPPING.md'
+      - 'crates/members.txt'
+      - 'references/**'
       - '.github/workflows/wheels.yml'
   workflow_dispatch:
 
@@ -53,8 +61,14 @@ jobs:
         # A virtual environment per Python, the oldest and the latest of the container, with the
         # tools of the group `dev` (pyproject.toml).
         run: |
-          latest=$(ls -d /opt/python/cp3*-cp3* | grep -v 't$' | sort -V | tail -n 1)
-          for python in /opt/python/cp310-cp310/bin/python "$latest/bin/python"; do
+          # The latest final release of CPython in the container: no pre-release, and no
+          # free-threaded build (`cp313-cp313t`), which the stable ABI does not serve.
+          final='import sys; sys.exit(sys.version_info.releaselevel != "final")'
+          latest=$(for dir in /opt/python/cp3*-cp3*; do
+            case "$dir" in *t) continue ;; esac
+            "$dir/bin/python" -c "$final" && echo "$dir/bin/python"
+          done | sort -V | tail -n 1)
+          for python in /opt/python/cp310-cp310/bin/python "$latest"; do
             venv="../../target/venv-$("$python" -c 'import sys; print("%d.%d" % sys.version_info[:2])')"
             "$python" -m venv "$venv"
             "$venv/bin/python" -m pip install --quiet --upgrade pip

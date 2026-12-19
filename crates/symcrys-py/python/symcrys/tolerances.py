@@ -4,6 +4,8 @@ fractions written to rounding, of the group made exact of a caller's Cartesian o
 degenerate cells, and the bound of each kind of tolerance, below which a tolerance of that kind
 says something. The default of every tolerance is `symcrys.EPSILON`.
 
+The crate's module ``tolerances``: <https://docs.rs/symcrys/latest/symcrys/tolerances/index.html>.
+
 >>> from symcrys import tolerances
 >>> tolerances.CRYSTAL_CLASS_ORDER
 48

@@ -4,6 +4,8 @@ The package gives the crate ``symcrys`` to Python: the generic types and analyse
 the families of groups in their modules (`symcrys.crystal_classes`, `symcrys.plane_groups`, …)
 and the bounds of the crate in `symcrys.tolerances`. Matrices and vectors are NumPy arrays,
 exact rationals `fractions.Fraction`, and a value that the crate refuses raises a `SymcrysError`.
+The crate's documentation, with the print sources of its results:
+<https://docs.rs/symcrys/latest/symcrys/>.
 
 >>> import symcrys
 >>> from fractions import Fraction

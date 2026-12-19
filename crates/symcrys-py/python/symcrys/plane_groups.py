@@ -1,5 +1,7 @@
 """The 17 plane groups (ITA 2016 Chapter 2.2, pp. 176–192).
 
+The crate's module ``plane_groups``: <https://docs.rs/symcrys/latest/symcrys/plane_groups/index.html>.
+
 >>> from symcrys.plane_groups import PlaneGroup
 >>> PlaneGroup("pmg")
 <PlaneGroup.P2mg: 'p2mg'>
@@ -26,6 +28,8 @@ class PlaneGroup(_Key):
     Chapter 2.2, pp. 176–192). A member is named after the short Hermann–Mauguin symbol of the
     group, its lattice letter upper case, and its value is that symbol; the class makes the member
     from any text that the crate reads as a plane group, and ``str()`` writes its symbol.
+
+    The crate's ``PlaneGroup``: <https://docs.rs/symcrys/latest/symcrys/plane_groups/enum.PlaneGroup.html>.
 
     >>> PlaneGroup("p4mm") is PlaneGroup.P4mm
     True

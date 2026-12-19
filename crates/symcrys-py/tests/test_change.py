@@ -8,7 +8,9 @@ crate.
 
 from __future__ import annotations
 
+import copy
 import math
+import pickle
 import re
 from collections.abc import Callable
 from fractions import Fraction
@@ -173,6 +175,42 @@ def test_the_kinds_of_input_and_the_results() -> None:
     assert c.linear_part().shape == (2, 2) and c.origin_shift().shape == (2,)
 
 
+class ArrayLike:
+    """An object that NumPy reads as an array (`__array__`), as a series of pandas is."""
+
+    def __init__(self, entries: object) -> None:
+        self.entries = entries
+
+    def __array__(self, dtype: object = None, copy: object = None) -> np.ndarray[Any, Any]:
+        return np.asarray(self.entries)
+
+
+def test_every_array_like_and_every_numeric_scalar_of_numpy_is_read() -> None:
+    # Any object that NumPy reads as an array, by the types of its entries.
+    c = CoordinateChange([[2, 0], [0, 1]], [Fraction(1, 2), 0])
+    untyped: Any = c
+    assert untyped.point(ArrayLike([1, 1])).tolist() == [Fraction(1, 4), Fraction(1)]
+    assert entries(untyped.point(ArrayLike([1.0, 1.0]))) == [0.25, 1.0]
+    assert CoordinateChange(ArrayLike([[2, 0], [0, 1]]), ArrayLike([0, 0])) == c.then(  # type: ignore[arg-type]
+        CoordinateChange.identity(2)
+    ).then(CoordinateChange([[1, 0], [0, 1]], [Fraction(-1, 4), 0]))
+    # NumPy's scalars of every precision: its integers as `int`, its floats as `float`, read
+    # exactly where Python converts them exactly; an array of `float32` alike.
+    for x in ([np.int8(1), np.uint16(1)], [np.float32(1.0), np.float16(1.0)]):
+        assert entries(untyped.point(x)) in ([Fraction(1, 4), Fraction(1)], [0.25, 1.0])
+    assert entries(untyped.point(np.array([1.0, 1.0], dtype=np.float32))) == [0.25, 1.0]
+    tolerance: Any = np.float32(1e-3)
+    assert CoordinateChange.read([[1.0]], [0.0], tolerance=tolerance) == (
+        CoordinateChange.identity(1)
+    )
+
+
+def test_a_change_is_pickled_and_copied() -> None:
+    a = CoordinateChange([[0, -1], [1, 0]], [Fraction(1, 2), 0])
+    for b in (pickle.loads(pickle.dumps(a)), copy.copy(a), copy.deepcopy(a)):
+        assert type(b) is CoordinateChange and b == a
+
+
 def test_equality_and_text() -> None:
     a = CoordinateChange([[0, -1], [1, 0]], [Fraction(1, 2), 0])
     assert a == CoordinateChange([[0, -1], [1, 0]], [Fraction(1, 2), 0])
@@ -181,8 +219,9 @@ def test_equality_and_text() -> None:
     assert CoordinateChange.identity(2) != CoordinateChange.identity(3)
     assert CoordinateChange.identity(1) != [[1]]
     # No hash: the crate's change has none.
+    untyped: Any = a
     with pytest.raises(TypeError):
-        hash(a)
+        hash(untyped)
     assert repr(a) == (
         "CoordinateChange(linear=[[Fraction(0, 1), Fraction(-1, 1)], [Fraction(1, 1), "
         "Fraction(0, 1)]], shift=[Fraction(1, 2), Fraction(0, 1)])"
@@ -196,9 +235,64 @@ def test_the_boundary_refuses_input_of_another_type_or_shape() -> None:
     c: Any = CoordinateChange.identity(2)
     point = "CoordinateChange.point: "
     cases: list[tuple[type[Exception], str, Callable[[], object]]] = [
+        # A wrong shape: a number where a vector or a matrix is asked, a sequence where a number
+        # is asked, an array of another number of dimensions.
+        (
+            ValueError,
+            "CoordinateChange: linear is a number, where a matrix is asked",
+            lambda: change(5, [0]),
+        ),
+        (
+            ValueError,
+            "CoordinateChange: linear is an array of 1 dimension, where a matrix has 2 dimensions",
+            lambda: change(np.array([1, 0]), [0, 0]),
+        ),
+        (
+            ValueError,
+            "CoordinateChange: linear is an array of 3 dimensions, where a matrix has 2 "
+            "dimensions",
+            lambda: change(np.zeros((2, 2, 2), dtype=np.int64), [0, 0]),
+        ),
+        (
+            ValueError,
+            "CoordinateChange: row 0 of linear is a number, where a row is asked",
+            lambda: change([1, 0], [0, 0]),
+        ),
+        (
+            ValueError,
+            point + "entry 0 of x is a sequence or an array, where a number is asked",
+            lambda: c.point([[1, 0], [0, 1]]),
+        ),
+        (
+            ValueError,
+            point + "x is an array of 0 dimensions, where a vector has 1 dimension",
+            lambda: c.point(np.array(1)),
+        ),
+        # A wrong type names the types that the argument takes.
         (
             TypeError,
-            "CoordinateChange: linear must be a sequence of rows or an array, not str",
+            "CoordinateChange.identity: dimension must be an int, not str",
+            lambda: change.identity("2"),
+        ),
+        (
+            TypeError,
+            "CoordinateChange.read: tolerance must be a float or an int, not str",
+            lambda: change.read([[1.0]], [0.0], tolerance="x"),
+        ),
+        (
+            TypeError,
+            "CoordinateChange.read: entry 0 of row 0 of linear must be a float or an int, not "
+            "fractions.Fraction",
+            lambda: change.read([[Fraction(1, 2)]], [0.0]),
+        ),
+        (
+            TypeError,
+            point + "entry 0 of x must be an int, a Fraction or a float, not complex",
+            lambda: c.point([1j, 0]),
+        ),
+        (
+            TypeError,
+            "CoordinateChange: linear must be a matrix, a sequence or an array, not str",
             lambda: change("ab", [0]),
         ),
         (
@@ -224,12 +318,12 @@ def test_the_boundary_refuses_input_of_another_type_or_shape() -> None:
         ),
         (
             TypeError,
-            "CoordinateChange.read: tolerance must be an int, a Fraction or a float, not NoneType",
+            "CoordinateChange.read: tolerance must be a float or an int, not NoneType",
             lambda: change.read([[1.0]], [0.0], tolerance=None),
         ),
         (
             TypeError,
-            "CoordinateChange.read: tolerance must be a float, not fractions.Fraction",
+            "CoordinateChange.read: tolerance must be a float or an int, not fractions.Fraction",
             lambda: change.read([[1.0]], [0.0], tolerance=Fraction(1, 2)),
         ),
         (
@@ -250,7 +344,7 @@ def test_the_boundary_refuses_input_of_another_type_or_shape() -> None:
         ),
         (
             ValueError,
-            "CoordinateChange: shift has 3 entries, where linear is of dimension 2",
+            "CoordinateChange: shift has 3 entries, where the change of coordinates is of dimension 2",
             lambda: change([[1, 0], [0, 1]], [0, 0, 0]),
         ),
         (
@@ -272,7 +366,7 @@ def test_the_boundary_refuses_input_of_another_type_or_shape() -> None:
         ),
         (
             ValueError,
-            "CoordinateChange.identity: dimension is -1, where an index or a count is 0 or more",
+            "CoordinateChange.identity: dimension is -1, below every count and index",
             lambda: change.identity(-1),
         ),
         (

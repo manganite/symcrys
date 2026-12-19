@@ -1,15 +1,17 @@
 //! The keys of the families (`crates/MAPPING.md`, rule K): each an `enum.Enum` of the layer in
-//! Python, whose members are generated from `crates/members.txt` with the symbols that the crate
-//! writes as their values. A key is made from any text that the crate reads as its family's key
-//! (`FromStr`): the crate reads the text, and the member is the one whose value is the symbol that
-//! the crate writes of the key it read.
+//! Python, whose members are generated from `crates/members.txt` in the order of `ALL`, with the
+//! symbols that the crate writes as their values. A key crosses the boundary as its position in
+//! `ALL` (decision 23): the layer passes the position of a member, which the native module takes
+//! as the key at that position, and reads a position that the native module gives as the member
+//! at it.
 
-use std::str::FromStr;
+use std::cmp::Ordering;
 
-use pyo3::exceptions::PyTypeError;
+use pyo3::exceptions::{PyTypeError, PyValueError};
 use pyo3::prelude::{Bound, PyAny, PyResult};
 use pyo3::pyfunction;
 use pyo3::types::{PyString, PyStringMethods};
+use symcrys::CatalogueKey;
 use symcrys::crystal_classes::CrystalClass;
 use symcrys::frieze_groups::FriezeGroup;
 use symcrys::line_groups::LineGroup;
@@ -18,22 +20,46 @@ use symcrys::magnetic_point_groups::{BlackWhitePointGroup, MagneticPointGroup};
 use symcrys::plane_groups::PlaneGroup;
 use symcrys::plane_point_groups::PlanePointGroup;
 
-use crate::boundary::{Of, Refusal, type_name};
+use crate::boundary::{Of, type_name};
 
-/// The symbol that the crate writes of the key of the family `K` that it reads in `text`, refused
-/// as the crate refuses the text, in the constructor of the class `family`.
-fn symbol<K>(text: &str, family: &'static str) -> Result<String, Refusal>
-where
-    K: FromStr<Err = symcrys::Error> + std::fmt::Display,
-{
-    text.parse::<K>().of(family).map(|key| key.to_string())
+/// Runs `$body` with `$K` the key type of the family named `$family`, the name of its class in
+/// Python, and `$OPERATION` that name; the families are listed here once.
+macro_rules! by_family {
+    ($family:expr, |$K:ident, $OPERATION:ident| $body:expr) => {
+        match $family {
+            "CrystalClass" => by_family!(@ CrystalClass, $K, $OPERATION, $body),
+            "MagneticPointGroup" => by_family!(@ MagneticPointGroup, $K, $OPERATION, $body),
+            "BlackWhitePointGroup" => by_family!(@ BlackWhitePointGroup, $K, $OPERATION, $body),
+            "PlanePointGroup" => by_family!(@ PlanePointGroup, $K, $OPERATION, $body),
+            "PlaneGroup" => by_family!(@ PlaneGroup, $K, $OPERATION, $body),
+            "FriezeGroup" => by_family!(@ FriezeGroup, $K, $OPERATION, $body),
+            "LinePointGroup" => by_family!(@ LinePointGroup, $K, $OPERATION, $body),
+            "LineGroup" => by_family!(@ LineGroup, $K, $OPERATION, $body),
+            other => Err(PyTypeError::new_err(format!("no family of the package: {other}"))),
+        }
+    };
+    (@ $key:ident, $K:ident, $OPERATION:ident, $body:expr) => {{
+        type $K = $key;
+        const $OPERATION: &str = stringify!($key);
+        $body
+    }};
 }
 
-/// The symbol that the crate writes of the key of the family `family` (the name of its class:
-/// `CrystalClass`, `PlaneGroup`, …) that it reads in `text`: the value of the member that the
-/// constructor of the class gives for `text` (`CrystalClass("4/m 2/m 2/m")`).
+/// The key of the family `K` at the position `position` in `ALL`, which the layer passes; another
+/// position is no member's, which no caller passes.
+fn at<K: CatalogueKey>(position: usize) -> PyResult<K> {
+    K::ALL
+        .get(position)
+        .copied()
+        .ok_or_else(|| PyValueError::new_err(format!("no key at the position {position}")))
+}
+
+/// The position in `ALL` of the key of the family `family` (the name of its class: `CrystalClass`,
+/// `PlaneGroup`, …) that the crate reads in `text`: the member that the constructor of the class
+/// gives for `text` (`CrystalClass("4/m 2/m 2/m")`), refused as the crate refuses the text, the
+/// operation named as the class (a constructor, rule X).
 #[pyfunction]
-pub(crate) fn read_key(family: &str, text: &Bound<'_, PyAny>) -> PyResult<String> {
+pub(crate) fn read_key(family: &str, text: &Bound<'_, PyAny>) -> PyResult<usize> {
     let Ok(text) = text.cast::<PyString>() else {
         return Err(PyTypeError::new_err(format!(
             "{family}: the symbol must be a str, not {}",
@@ -41,28 +67,21 @@ pub(crate) fn read_key(family: &str, text: &Bound<'_, PyAny>) -> PyResult<String
         )));
     };
     let text = text.to_str()?;
-    // The key types, each named as its class in Python, which names the operation of a refusal
-    // (the class for a constructor, rule X).
-    macro_rules! families {
-        ($($key:ident),* $(,)?) => {
-            match family {
-                $(stringify!($key) => symbol::<$key>(text, stringify!($key)),)*
-                _ => {
-                    return Err(PyTypeError::new_err(format!(
-                        "no family of the package: {family}"
-                    )));
-                }
-            }
-        };
-    }
-    Ok(families!(
-        CrystalClass,
-        MagneticPointGroup,
-        BlackWhitePointGroup,
-        PlanePointGroup,
-        PlaneGroup,
-        FriezeGroup,
-        LinePointGroup,
-        LineGroup,
-    )?)
+    by_family!(family, |K, OPERATION| {
+        Ok(text.parse::<K>().of(OPERATION)?.ordinal())
+    })
+}
+
+/// The crate's order of the keys of the family `family` at the positions `a` and `b`: -1, 0 or 1
+/// (`<`, `<=`, `>`, `>=` of the class).
+#[pyfunction]
+pub(crate) fn key_compare(family: &str, a: usize, b: usize) -> PyResult<i32> {
+    // A refusal of no operation: the positions are those of the members of the layer.
+    by_family!(family, |K, _OPERATION| {
+        Ok(match at::<K>(a)?.cmp(&at::<K>(b)?) {
+            Ordering::Less => -1,
+            Ordering::Equal => 0,
+            Ordering::Greater => 1,
+        })
+    })
 }

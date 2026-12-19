@@ -211,17 +211,19 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     rounded; exact numbers are `fractions.Fraction`, refused where a part reaches 2⁶³ in
     magnitude; matrices and vectors are NumPy arrays that are not writeable, of `int64`, `float64`
     or `object` holding `Fraction`s (`IntArray`, `FloatArray`, `FractionArray`), read from any
-    array or nested sequences of the right shape (`IntArrayLike`, `FloatArrayLike`,
-    `FractionArrayLike`), exact or in floating point by the types of their entries.
+    object that NumPy reads as an array (a series of pandas included) or nested sequences of the
+    right shape (`IntArrayLike`, `FloatArrayLike`, `FractionArrayLike`), exact or in floating
+    point by the types of their entries, NumPy's scalars of every precision included.
   - Keys: `CrystalClass`, `MagneticPointGroup`, `BlackWhitePointGroup`, `PlanePointGroup`,
     `PlaneGroup`, `FriezeGroup`, `LinePointGroup` and `LineGroup` in the modules of their families,
     each an `enum.Enum` whose values are the symbols the crate writes, typed by the union of the
     symbols (`CrystalClassSymbol`, …), made from any text the crate reads (`CrystalClass("4/m 2/m
-    2/m")`) and written by `str()`. A member whose symbol begins with a digit writes the digit as a
-    word (`CrystalClass.Two22`, `MagneticPointGroup.Three21P`).
+    2/m")`), written by `str()` and ordered by `<`, `<=`, `>` and `>=` as the crate orders them.
+    A member whose symbol begins with a digit writes the digit as a word (`CrystalClass.Two22`,
+    `MagneticPointGroup.Three21P`).
   - Changes of coordinates: `CoordinateChange`, exact in `Fraction`s, on points, exact or in
     floating point, and metrics, read from floating point within a tolerance, the keyword
-    argument `tolerance`.
+    argument `tolerance`; pickled and copied as its fields.
   - Tolerances: `EPSILON` and the bounds of the crate in `symcrys.tolerances`.
 
 [Unreleased]: https://github.com/manganite/symcrys_rust/commits/main

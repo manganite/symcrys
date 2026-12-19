@@ -1,6 +1,8 @@
 """The 10 plane point groups, the point groups of two dimensions (ITA 2016 Table 3.2.3.1, pp.
 742–744).
 
+The crate's module ``plane_point_groups``: <https://docs.rs/symcrys/latest/symcrys/plane_point_groups/index.html>.
+
 >>> from symcrys.plane_point_groups import PlanePointGroup
 >>> PlanePointGroup("4mm")
 <PlanePointGroup.FourMm: '4mm'>
@@ -25,6 +27,8 @@ class PlanePointGroup(_Key):
     order of ITA 2016 Table 3.2.1.1 (p. 720). A member is named after the symbol of the group,
     and its value is that symbol; the class makes the member from any text that the crate reads
     as a plane point group, and ``str()`` writes its symbol.
+
+    The crate's ``PlanePointGroup``: <https://docs.rs/symcrys/latest/symcrys/plane_point_groups/enum.PlanePointGroup.html>.
 
     >>> PlanePointGroup("2mm") is PlanePointGroup.TwoMm
     True

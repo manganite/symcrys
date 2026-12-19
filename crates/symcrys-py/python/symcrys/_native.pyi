@@ -1,6 +1,7 @@
 """The native module of the package, built with PyO3."""
 
-from typing import final, overload
+from fractions import Fraction
+from typing import ClassVar, final, overload
 
 from symcrys._arrays import FloatArray, FloatArrayLike, FractionArray, FractionArrayLike
 
@@ -29,6 +30,7 @@ __all__ = [
     "CoordinateChange",
     "__version__",
     "defect_text",
+    "key_compare",
     "read_key",
 ]
 
@@ -56,7 +58,8 @@ POINTS_TOLERANCE_BOUND: float
 METRIC_TENSORS_TOLERANCE_BOUND: float
 COMPONENTS_TOLERANCE_BOUND: float
 
-def read_key(family: str, text: object) -> str: ...
+def read_key(family: str, text: object) -> int: ...
+def key_compare(family: str, a: int, b: int) -> int: ...
 def defect_text(value: object) -> str: ...
 @final
 class CoordinateChange:
@@ -80,3 +83,7 @@ class CoordinateChange:
     def point(self, x: FloatArrayLike) -> FloatArray: ...
     def metric(self, g: FloatArrayLike) -> FloatArray: ...
     def __eq__(self, value: object, /) -> bool: ...
+    __hash__: ClassVar[None]  # type: ignore[assignment]
+    def __reduce__(
+        self,
+    ) -> tuple[type[CoordinateChange], tuple[list[list[Fraction]], list[Fraction]]]: ...
