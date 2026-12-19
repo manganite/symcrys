@@ -140,6 +140,10 @@ test('a magnetic Cartesian group has the printed time-odd form', () => {
   throwsError(() => plain.allowsProperty(7), TypeError, 'CartesianGroup.allowsProperty');
   const plane = PlanePointGroup.of('4mm').defaultSetting().cartesianGroup();
   throwsError(() => plane.tensorForm(PYROELECTRIC), RangeError, 'CartesianGroup.tensorForm');
+  assert.throws(
+    () => plane.tensorForm(PYROELECTRIC),
+    new RangeError('CartesianGroup.tensorForm: the crate has this for groups of dimension 3 only, not of dimension 2'),
+  );
   throwsError(() => plane.allowsProperty('Pyroelectric'), RangeError, 'CartesianGroup.allowsProperty');
   throwsError(() => plane.allowedProperties(), RangeError, 'CartesianGroup.allowedProperties');
 });
@@ -306,6 +310,10 @@ test('a tensor is checked within the tolerance and turned into another frame', (
   assert.deepEqual(xx.rotated(turn).components(), [0, 0, 0, 0, 1, 0, 0, 0, 0]);
   assert.ok(xx.rotated(turn).spec().equals(symmetric));
   throwsError(() => xx.rotated(new OrthogonalMatrix([[0, 1], [1, 0]])), RangeError, 'Tensor.rotated');
+  assert.throws(
+    () => xx.rotated(new OrthogonalMatrix([[0, 1], [1, 0]])),
+    new RangeError('Tensor.rotated: the matrix is of dimension 2, and the dimension is 3: pass one of dimension 3'),
+  );
   throwsError(() => xx.rotated([[1, 0, 0], [0, 1, 0], [0, 0, 1]]), TypeError, 'Tensor.rotated');
   throwsKind(() => new Tensor(PYROELECTRIC, [1.5e308, 1.5e308, 0]).rotated(new OrthogonalMatrix([[0.6, 0.8, 0], [-0.8, 0.6, 0], [0, 0, 1]])), 'OutOfRange');
   // The JSON form writes the data it was made from.
@@ -366,6 +374,10 @@ test("Voigt's notation is that of print", () => {
       'the number of factors is not the number of pairs of indices that Voigt\'s notation contracts, one at rank 2 and 3 and two at rank 4: pass one factor for rank 2 and 3, two for rank 4',
   });
   throwsError(() => new Tensor(symmetric, [1, 2, 2, 3]).toVoigt(['Two']), RangeError, 'Tensor.toVoigt');
+  assert.throws(
+    () => new Tensor(symmetric, [1, 2, 2, 3]).toVoigt(['Two']),
+    new RangeError('Tensor.toVoigt: the crate has this for tensors of dimension 3 only, not of dimension 2'),
+  );
   throwsError(() => strain.toVoigt('Two'), TypeError, 'Tensor.toVoigt');
 });
 

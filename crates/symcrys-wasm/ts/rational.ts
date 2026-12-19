@@ -5,7 +5,7 @@
 import * as native from '../pkg/symcrys_wasm.js';
 import { call } from './errors.js';
 import { Flat } from './flat.js';
-import { instance, jsonObject } from './values.js';
+import { GIVEN, given, instance, jsonObject } from './values.js';
 
 /** The instance of the parts the crate gives, frozen, without a further call of the crate. */
 export function rationalOf(parts: { numerator: number; denominator: number }): Rational {
@@ -14,10 +14,7 @@ export function rationalOf(parts: { numerator: number; denominator: number }): R
 
 /** The instance of the numerator and the denominator the crate gives, as {@link rationalOf}. */
 export function rationalOfParts(numerator: number, denominator: number): Rational {
-  const r: { numerator: number; denominator: number } = Object.create(Rational.prototype);
-  r.numerator = numerator;
-  r.denominator = denominator;
-  return Object.freeze(r) as Rational;
+  return given(Rational, numerator, denominator);
 }
 
 /** The rational of a result of the crate, its numerator and its denominator. */
@@ -84,13 +81,14 @@ export class Rational {
    * new Rational(0, -7).equals(Rational.ZERO); // => true
    * ```
    */
-  constructor(numerator: number, denominator: number) {
-    const [n, d] = Flat.read(call(() => native.rational_new(numerator, denominator)), (r) => [
-      r.number(),
-      r.number(),
-    ]);
-    this.numerator = n as number;
-    this.denominator = d as number;
+  constructor(numerator: number, denominator: number);
+  constructor(...args: unknown[]) {
+    const parts =
+      args[0] === GIVEN
+        ? { numerator: args[1] as number, denominator: args[2] as number }
+        : Flat.read(call(() => native.rational_new(args[0] as number, args[1] as number)), (r) => r.rational());
+    this.numerator = parts.numerator;
+    this.denominator = parts.denominator;
     Object.freeze(this);
   }
 

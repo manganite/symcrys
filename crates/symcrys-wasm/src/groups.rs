@@ -14,7 +14,7 @@ use wasm_bindgen::prelude::wasm_bindgen;
 
 use crate::affine::AffineDescriptionParts;
 use crate::analyses::{IdentifiedParts, entries, indices_result, is_face};
-use crate::arrays::{array, integers};
+use crate::arrays::{dimension_of_list, integers, of_value, only_of};
 use crate::boundary::{Refusal, index_of, number};
 use crate::flat::Flat;
 use crate::operations::{self, Given};
@@ -94,22 +94,7 @@ pub fn affine_group_new(
         "AffineGroup"
     };
     let ops = Given::list(operations, operation)?;
-    let Some(first) = ops.first() else {
-        return Err(Refusal::Range(format!(
-            "{operation}: the list of operations is empty, and the dimension is that of the \
-             operations: pass at least the identity"
-        ))
-        .into());
-    };
-    let n = first.dimension();
-    if let Some(i) = ops.iter().position(|op| op.dimension() != n) {
-        return Err(Refusal::Range(format!(
-            "{operation}: operation {i} is of dimension {}, operation 0 of dimension {n}: the \
-             operations of a group are of one dimension",
-            ops[i].dimension()
-        ))
-        .into());
-    }
+    let n = dimension_of_list(&ops, Given::dimension, operation)?;
     if let Some(i) = ops.iter().position(|op| op.kind() != (false, true)) {
         return Err(Refusal::Type(format!(
             "{operation}: operation {i} is no operation of a group with translations: pass \
@@ -265,11 +250,7 @@ impl HeldAffineGroup {
                 OPERATION,
             )?,
             Affine::Space(_) => {
-                return Err(Refusal::Range(format!(
-                    "{OPERATION}: the crate identifies the groups with translations of the line \
-                     and of the plane, of dimension 1 and 2, not 3"
-                ))
-                .into());
+                return Err(only_of("groups of dimension 1 and 2", 3, OPERATION).into());
             }
         };
         Ok(parts)
@@ -409,11 +390,8 @@ fn direction_of<const N: usize>(
     operation: &'static str,
 ) -> Result<Vec<f64>, Refusal> {
     let face = is_face(kind, operation)?;
-    let indices = array::<i64, N>(
-        integers(indices, operation)?,
-        "the indices of the direction",
-        operation,
-    )?;
+    let name = if face { "the face" } else { "the direction" };
+    let indices = of_value::<i64, N>(integers(indices, operation)?, name, operation)?;
     match (face, site) {
         (true, true) => Flat::of(
             &map.site_symmetry(Hkl(indices))

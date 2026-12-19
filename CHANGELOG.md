@@ -91,8 +91,17 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     dimension of `parse(text, dimension)`, the family of `Setting.parse`, `Setting.fromJSON` and
     the readers of an identified group), by a sentence that names it; the types
     `SymcrysErrorKind`, `SymcrysErrorData` and `SymcrysErrorOf<K>` name its kinds, the data of
-    each kind and the error of a kind. A value of the wrong type is a `TypeError`, one of the
-    wrong shape or dimension a `RangeError`.
+    each kind and the error of a kind; the reasons of a list that is no group, of operations that
+    settle into no group and of operations in no conventional basis are unions told apart by
+    `kind` (`GroupDefect`, `ToleranceDefect`, `ConventionalDefect`), written by the functions of
+    a frozen object of their names, as every union is. A value of the wrong type is a
+    `TypeError`, an instance of a class of keys that is none of its singletons included; one of
+    the wrong shape or dimension a `RangeError`: a plain array of another length in the text of
+    its entries, a value of the package (indices, an operation, a change, an orthogonal matrix, a
+    lattice basis) of another dimension than the one it is passed with in one text for every
+    such value, and a method of other dimensions in one text for every such method; a negative
+    count or index, and a number counted from 1 below 1, in one text that states what it is
+    below (`the number of the setting is -1, below every count and index`).
   - Numbers: integers within ±(2⁵³ − 1), any beyond refused as an overflow, never rounded; exact
     numbers as the immutable class `Rational`.
   - Options: a plain object of the options a function names, the query of `settingWith`
@@ -180,7 +189,9 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     dimension, is the option `dimension`.
 
   Each value is immutable, every list of a result frozen and typed `readonly`, and each value has
-  a JSON form that reads back as the value; every function has an example that runs. Every type
-  that the declarations use is one the package exports or one of TypeScript.
+  a JSON form that reads back as the value; a reader of a JSON form checks its shape and types and
+  refuses what the crate never gives (a zero direction, a field that the kind of the value does
+  not have or lacks), never a value of the domain; every function has an example that runs.
+  Every type that the declarations use is one the package exports or one of TypeScript.
 
 [Unreleased]: https://github.com/manganite/symcrys_rust/commits/main

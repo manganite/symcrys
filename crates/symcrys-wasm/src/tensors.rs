@@ -16,7 +16,7 @@ use symcrys::{
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
 
-use crate::arrays::{dimension_given, entries, numbers};
+use crate::arrays::{dimension_given, entries, numbers, only_of, other_dimension};
 use crate::boundary::{Refusal, count_result, index_of, number, tolerance};
 use crate::cartesian::{HeldOrthogonalMatrix, Orthogonal};
 use crate::flat::{Encode, Flat, Input, encode_fields};
@@ -241,8 +241,9 @@ pub fn tensor_spec_equals(
         let [rank, kind, intrinsic_symmetry] =
             &entries(fields, "the specification", OPERATION)?[..]
         else {
-            return Err(Refusal::Type(format!(
-                "{OPERATION}: a specification has a rank, a kind and an intrinsic symmetry"
+            return Err(Refusal::Mismatch(format!(
+                "{OPERATION}: a specification has a rank, a kind and an intrinsic symmetry: the \
+                 layer and the native module of the package do not match"
             )));
         };
         spec_given(rank, kind, intrinsic_symmetry, OPERATION)
@@ -311,9 +312,9 @@ pub fn magnetic_tensor_spec_equals(
         let [rank, kind, intrinsic_symmetry, parity] =
             &entries(fields, "the specification", OPERATION)?[..]
         else {
-            return Err(Refusal::Type(format!(
+            return Err(Refusal::Mismatch(format!(
                 "{OPERATION}: a magnetic specification has a rank, a kind, an intrinsic symmetry and \
-                 a time parity"
+                 a time parity: the layer and the native module of the package do not match"
             )));
         };
         magnetic_spec_given(rank, kind, intrinsic_symmetry, parity, OPERATION)
@@ -789,15 +790,12 @@ impl HeldTensor {
     pub fn rotated(&self, matrix: &HeldOrthogonalMatrix) -> Result<HeldTensor, JsValue> {
         const OPERATION: &str = "Tensor.rotated";
         let refused = || {
-            Refusal::Range(format!(
-                "{OPERATION}: the matrix is of dimension {}, the tensor of dimension {}",
-                match matrix.matrix {
-                    Orthogonal::Line(_) => 1,
-                    Orthogonal::Plane(_) => 2,
-                    Orthogonal::Space(_) => 3,
-                },
-                self.dimension()
-            ))
+            let n = match matrix.matrix {
+                Orthogonal::Line(_) => 1,
+                Orthogonal::Plane(_) => 2,
+                Orthogonal::Space(_) => 3,
+            };
+            other_dimension("the matrix", n, self.dimension().into(), OPERATION)
         };
         let of = Refusal::of(OPERATION);
         let tensor = match (&self.tensor, &matrix.matrix) {
@@ -825,11 +823,9 @@ impl HeldTensor {
     ) -> Result<Vec<f64>, JsValue> {
         const OPERATION: &str = "Tensor.toVoigt";
         let Tensors::Space(t) = &self.tensor else {
-            return Err(Refusal::Range(format!(
-                "{OPERATION}: Voigt's notation is of tensors of space, of dimension 3, not {}",
-                self.dimension()
-            ))
-            .into());
+            return Err(
+                only_of("tensors of dimension 3", self.dimension().into(), OPERATION).into(),
+            );
         };
         let factors = factors_given(factors, OPERATION)?;
         let voigt = t.to_voigt(&factors).map_err(Refusal::of(OPERATION))?;

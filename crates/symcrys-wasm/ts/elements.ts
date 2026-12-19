@@ -9,9 +9,12 @@ import {
   entriesOf,
   jsonAscending,
   jsonByte,
+  jsonDirection,
+  jsonFieldsOfKind,
   jsonIndex,
   jsonInteger,
   jsonIntegers,
+  jsonVector,
   numbers,
   rows,
 } from './arguments.js';
@@ -20,7 +23,7 @@ import { call, within } from './errors.js';
 import { Flat, Input } from './flat.js';
 import { Uvw } from './indices.js';
 import { Rational } from './rational.js';
-import { GIVEN, describe, frozen, given, instance, jsonObject, sameNumbers, sameRationals } from './values.js';
+import { GIVEN, describe, frozen, given, instance, jsonObject, onlyOf, sameNumbers, sameRationals } from './values.js';
 
 /**
  * The kind of a symmetry element, named after its defining operation (ITA 2016 Table 1.2.3.1,
@@ -242,10 +245,11 @@ export class SymmetryElement {
    * `Coordinates`, the axis as that of a `Uvw`, the vectors as those of `Rational`s.
    *
    * @throws TypeError where `json` is no object of the fields of their types; a `RangeError` for
-   * a negative n and parts that the crate never gives together (an intrinsic translation of no
-   * glide or screw axis, an inversion point of no rotoinversion, an axis of a centre, parts of
-   * different dimensions); a {@link SymcrysError} of the kind `Overflow` for an n beyond
-   * 2⁵³ − 1; the errors of the `fromJSON` of `Coordinates`, `Uvw` and `Rational`.
+   * an n beyond 0 to 255, an axis that is the zero vector and parts that the crate never gives
+   * together (an intrinsic translation of no glide or screw axis, an inversion point of no
+   * rotoinversion, an axis of a centre or of a rotation of the plane, none of another kind,
+   * parts of different dimensions); a {@link SymcrysError} of the kind `Overflow` for an n
+   * beyond ±(2⁵³ − 1); the errors of the `fromJSON` of `Coordinates`, `Uvw` and `Rational`.
    * @example
    * ```ts
    * import { PlaneGroup, SymmetryElement } from 'symcrys';
@@ -274,29 +278,27 @@ export class SymmetryElement {
       const location = Coordinates.fromJSON(fields['location']);
       const dimension = location.linear.length;
       const axis = fields['axis'] === undefined ? undefined : Uvw.fromJSON(fields['axis']);
-      const vector = (name: string): readonly Rational[] | undefined => {
-        const value = fields[name];
-        if (value === undefined) return undefined;
-        if (!Array.isArray(value)) {
-          throw new TypeError(`${operation}: ${name} must be an array, not ${describe(value)}`);
+      if (axis !== undefined) {
+        jsonDirection(axis.indices, 'axis', operation);
+        if (axis.indices.length !== dimension) {
+          throw new RangeError(`${operation}: axis is not of the dimension ${dimension} of the location`);
         }
-        return Object.freeze(entriesOf(value).map((x) => Rational.fromJSON(x)));
-      };
+      }
+      const vector = (name: string) => jsonVector(fields[name], name, dimension, 'the location', operation);
       const intrinsicTranslation = vector('intrinsicTranslation');
       const inversionPoint = vector('inversionPoint');
-      if ((intrinsicTranslation !== undefined) !== (k === 'Glide' || k === 'Screw')) {
-        throw new RangeError(`${operation}: a glide or a screw axis has an intrinsic translation, and only they`);
-      }
-      if ((inversionPoint !== undefined) !== (k === 'Rotoinversion')) {
-        throw new RangeError(`${operation}: a rotoinversion axis has an inversion point, and only it`);
-      }
-      if (axis !== undefined && k === 'Centre') {
-        throw new RangeError(`${operation}: a centre has no axis`);
-      }
-      const lengths = [axis?.indices.length, intrinsicTranslation?.length, inversionPoint?.length];
-      if (lengths.some((l) => l !== undefined && l !== dimension)) {
-        throw new RangeError(`${operation}: the axis and the vectors are of the dimension ${dimension} of the location`);
-      }
+      // The axis as the crate's `SymmetryElement::axis` has it: the normal of a mirror or glide,
+      // the axis of a rotation or rotoinversion of space, none for a rotation of the plane and for
+      // a centre.
+      jsonFieldsOfKind(
+        [
+          ['axis', axis, k !== 'Centre' && (k !== 'Rotation' || dimension === 3)],
+          ['intrinsicTranslation', intrinsicTranslation, k === 'Glide' || k === 'Screw'],
+          ['inversionPoint', inversionPoint, k === 'Rotoinversion'],
+        ],
+        `an element of the kind ${k} of dimension ${dimension}`,
+        operation,
+      );
       return given(SymmetryElement, {
         kind: k,
         n,
@@ -594,11 +596,7 @@ export class AsymmetricUnit {
    * ```
    */
   edges(): readonly number[] {
-    if (this.#edges === undefined) {
-      throw new RangeError(
-        `AsymmetricUnit.edges: is asked of a unit of the plane, not of dimension ${this.#dimension()}`,
-      );
-    }
+    if (this.#edges === undefined) throw onlyOf('units of dimension 2', this.#dimension(), 'AsymmetricUnit.edges');
     return this.#edges;
   }
 

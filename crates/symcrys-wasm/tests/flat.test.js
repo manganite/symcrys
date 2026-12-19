@@ -55,3 +55,47 @@ test('a number the native module writes at no place is refused, the count agreei
   assert.ok(await refused([1, 5, 6], (r) => r.numbers()));
   assert.ok(await refused([1], (r) => [r.number(), r.number()]));
 });
+
+test('a key or a field that the native module gives the layer no counterpart of is a mismatch', { skip }, async () => {
+  // A family or an ordinal of a key the layer has no singleton of, and fields of a specification
+  // that the layer did not write as the native module reads them: an `Error` of the package, as
+  // a result not read as written, not a refusal of a caller's value.
+  await import('symcrys');
+  const { keyOf } = await import(new URL('../dist/keys.js', import.meta.url).href);
+  const { call } = await import(new URL('../dist/errors.js', import.meta.url).href);
+  const native = await import(new URL('../pkg/symcrys_wasm.js', import.meta.url).href);
+  const mismatch = (f, pattern) =>
+    assert.throws(f, (e) => e.constructor === Error && pattern.test(e.message) && /do not match$/.test(e.message));
+  assert.equal(String(keyOf('CrystalClass', 0)), '1');
+  mismatch(() => keyOf('CrystalClass', 32), /^symcrys: the native module gave the ordinal 32 of a key of CrystalClass, which has 32: /);
+  mismatch(() => keyOf('SpaceGroup', 0), /^symcrys: the native module gave the family SpaceGroup, of no class of keys /);
+  mismatch(() => keyOf('toString', 0), /^symcrys: the native module gave the family toString, /);
+  const spec = ['One', 'Polar', 'General'];
+  mismatch(() => call(() => native.tensor_spec_equals(spec, spec.slice(0, 2))), /^TensorSpec\.equals: a specification has /);
+  mismatch(
+    () => call(() => native.magnetic_tensor_spec_equals([...spec, 'Even'], spec)),
+    /^MagneticTensorSpec\.equals: a magnetic specification has /,
+  );
+});
+
+test('a point passed to the native module as indices is refused in one text', { skip }, async () => {
+  // The layer passes a point exact or in floating point only (`pointInput`); the native module
+  // refuses indices in one text for every question of a point.
+  const { CoordinateChange } = await import('symcrys');
+  const { changeInput } = await import(new URL('../dist/change.js', import.meta.url).href);
+  const { vectorInput } = await import(new URL('../dist/vectors.js', import.meta.url).href);
+  const { call } = await import(new URL('../dist/errors.js', import.meta.url).href);
+  const native = await import(new URL('../pkg/symcrys_wasm.js', import.meta.url).href);
+  const operation = 'CoordinateChange.point';
+  assert.throws(
+    () =>
+      call(() =>
+        native.coordinate_change_point(
+          changeInput(CoordinateChange.identity(2), operation),
+          'indices',
+          vectorInput('indices', [1, 0], 'the point', operation),
+        ),
+      ),
+    new TypeError('CoordinateChange.point: the point is an array of coordinates, not indices'),
+  );
+});

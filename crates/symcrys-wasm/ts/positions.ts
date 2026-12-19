@@ -18,6 +18,35 @@ import { Flat } from './flat.js';
 import { Rational } from './rational.js';
 import { GIVEN, describe, given, instance, jsonObject, sameNumbers } from './values.js';
 
+/** The fields of the JSON form of a Wyckoff position, `fields`, that `operation` reads: its
+ * letter, multiplicity, oriented symbol, coordinates and the operations of the site symmetry of
+ * its first coordinates, checked as decision 22 states. The readers of a Wyckoff position, plain
+ * or magnetic, read them here. */
+function positionFields(
+  fields: Record<string, unknown>,
+  operation: string,
+): [string, number, string, readonly Coordinates[], readonly number[]] {
+  const { siteSymmetrySymbol, coordinates } = fields;
+  const letter = jsonLetter(fields['letter'], 'letter', operation);
+  const multiplicity = jsonInteger(fields['multiplicity'], 'multiplicity', operation, 1);
+  if (typeof siteSymmetrySymbol !== 'string') {
+    throw new TypeError(`${operation}: siteSymmetrySymbol must be a string, not ${describe(siteSymmetrySymbol)}`);
+  }
+  if (!Array.isArray(coordinates)) {
+    throw new TypeError(`${operation}: coordinates must be an array, not ${describe(coordinates)}`);
+  }
+  const read = Object.freeze(entriesOf(coordinates).map((c) => Coordinates.fromJSON(c)));
+  const dimension = read[0]?.linear.length;
+  if (dimension === undefined || read.some((c) => c.linear.length !== dimension)) {
+    throw new RangeError(`${operation}: the coordinates are at least one, all of one dimension`);
+  }
+  const operations = jsonAscending(fields['siteSymmetryOperations'], 'siteSymmetryOperations', operation);
+  if (operations.length === 0) {
+    throw new RangeError(`${operation}: the site symmetry holds at least one operation`);
+  }
+  return [letter, multiplicity, siteSymmetrySymbol, read, operations];
+}
+
 /** The Wyckoff position that the crate wrote next: its letter, multiplicity, oriented symbol,
  * coordinates and the operations of the site symmetry of its first coordinates. */
 function readPosition(r: Flat): WyckoffPosition {
@@ -112,25 +141,7 @@ export class WyckoffPosition {
         '{ letter, multiplicity, siteSymmetrySymbol, coordinates, siteSymmetryOperations }',
         operation,
       );
-      const { siteSymmetrySymbol, coordinates } = fields;
-      const letter = jsonLetter(fields['letter'], 'letter', operation);
-      const multiplicity = jsonInteger(fields['multiplicity'], 'multiplicity', operation, 1);
-      if (typeof siteSymmetrySymbol !== 'string') {
-        throw new TypeError(`${operation}: siteSymmetrySymbol must be a string, not ${describe(siteSymmetrySymbol)}`);
-      }
-      if (!Array.isArray(coordinates)) {
-        throw new TypeError(`${operation}: coordinates must be an array, not ${describe(coordinates)}`);
-      }
-      const read = Object.freeze(entriesOf(coordinates).map((c) => Coordinates.fromJSON(c)));
-      const dimension = read[0]?.linear.length;
-      if (dimension === undefined || read.some((c) => c.linear.length !== dimension)) {
-        throw new RangeError(`${operation}: the coordinates are at least one, all of one dimension`);
-      }
-      const operations = jsonAscending(fields['siteSymmetryOperations'], 'siteSymmetryOperations', operation);
-      if (operations.length === 0) {
-        throw new RangeError(`${operation}: the site symmetry holds at least one operation`);
-      }
-      return given(WyckoffPosition, letter, multiplicity, siteSymmetrySymbol, read, operations);
+      return given(WyckoffPosition, ...positionFields(fields, operation));
     });
   }
 
@@ -261,8 +272,7 @@ export class WyckoffPosition {
       o.#siteSymmetrySymbol === this.#siteSymmetrySymbol &&
       o.#coordinates.length === this.#coordinates.length &&
       o.#coordinates.every((c, i) => c.equals(this.#coordinates[i] as Coordinates)) &&
-      o.#siteSymmetryOperations.length === this.#siteSymmetryOperations.length &&
-      o.#siteSymmetryOperations.every((k, i) => k === this.#siteSymmetryOperations[i])
+      sameNumbers(o.#siteSymmetryOperations, this.#siteSymmetryOperations)
     );
   }
 }
@@ -374,24 +384,9 @@ export class MagneticWyckoffPosition {
         '{ letter, multiplicity, siteSymmetrySymbol, coordinates, siteSymmetryOperations, moments }',
         operation,
       );
-      const { siteSymmetrySymbol, coordinates, moments } = fields;
-      const letter = jsonLetter(fields['letter'], 'letter', operation);
-      const multiplicity = jsonInteger(fields['multiplicity'], 'multiplicity', operation, 1);
-      if (typeof siteSymmetrySymbol !== 'string') {
-        throw new TypeError(`${operation}: siteSymmetrySymbol must be a string, not ${describe(siteSymmetrySymbol)}`);
-      }
-      if (!Array.isArray(coordinates)) {
-        throw new TypeError(`${operation}: coordinates must be an array, not ${describe(coordinates)}`);
-      }
-      const read = Object.freeze(entriesOf(coordinates).map((c) => Coordinates.fromJSON(c)));
+      const [letter, multiplicity, siteSymmetrySymbol, read, operations] = positionFields(fields, operation);
       const dimension = read[0]?.linear.length;
-      if (dimension === undefined || read.some((c) => c.linear.length !== dimension)) {
-        throw new RangeError(`${operation}: the coordinates are at least one, all of one dimension`);
-      }
-      const operations = jsonAscending(fields['siteSymmetryOperations'], 'siteSymmetryOperations', operation);
-      if (operations.length === 0) {
-        throw new RangeError(`${operation}: the site symmetry holds at least one operation`);
-      }
+      const { moments } = fields;
       if (!Array.isArray(moments) || !entriesOf(moments).every((m) => Array.isArray(m))) {
         throw new TypeError(`${operation}: moments must be an array of integer matrices, not ${describe(moments)}`);
       }
@@ -664,7 +659,7 @@ export class WyckoffDistance<P> {
    *
    * @throws TypeError where `json` is no object of the fields of their types, a point of numbers
    * with an exact distance or an exact point with a number; a `RangeError` for a point of another
-   * dimension than the position, a negative distance or a number that is not finite; the errors
+   * dimension than the position or a distance that is not finite; the errors
    * of {@link WyckoffPosition.fromJSON} and {@link Rational.fromJSON}.
    * @example
    * ```ts
@@ -693,17 +688,13 @@ export class WyckoffDistance<P> {
             `${operation}: the distance of a point in floating point is a number, not ${describe(distance)}`,
           );
         }
-        if (!Number.isFinite(distance) || distance < 0) {
-          throw new RangeError(`${operation}: a distance is a finite number from 0`);
+        if (!Number.isFinite(distance)) {
+          throw new RangeError(`${operation}: the distance is not finite`);
         }
         return given(WyckoffDistance, position, point, distance) as WyckoffDistance<readonly number[]>;
       }
       const exact = point as readonly Rational[];
-      const d = Rational.fromJSON(distance);
-      if (d.numerator < 0) {
-        throw new RangeError(`${operation}: a distance is a number from 0`);
-      }
-      return given(WyckoffDistance, position, exact, d) as WyckoffDistance<readonly Rational[]>;
+      return given(WyckoffDistance, position, exact, Rational.fromJSON(distance)) as WyckoffDistance<readonly Rational[]>;
     });
   }
 

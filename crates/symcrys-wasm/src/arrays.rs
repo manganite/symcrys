@@ -129,6 +129,82 @@ pub(crate) fn array<T, const N: usize>(
     })
 }
 
+/// The refusal of `operation` for `name`, a value of the package of dimension `n` (an `Hkl`, a
+/// `Uvw`, an operation, a change, an orthogonal matrix, a lattice basis), passed where the
+/// dimension is `expected`, that of the receiver or of the values it is passed with: a
+/// `RangeError` (decision 17), in one text for every value of the package; a plain array that a
+/// caller writes is refused by [`array()`] and [`square`] instead.
+pub(crate) fn other_dimension(name: &str, n: usize, expected: usize, operation: &str) -> Refusal {
+    Refusal::Range(format!(
+        "{operation}: {name} is of dimension {n}, and the dimension is {expected}: pass one of \
+         dimension {expected}"
+    ))
+}
+
+/// The data of `name`, a value of the package whose dimension is their length (the indices of an
+/// `Hkl` or a `Uvw`), in the dimension `N`: [`other_dimension`] for another.
+pub(crate) fn of_value<T, const N: usize>(
+    values: Vec<T>,
+    name: &str,
+    operation: &str,
+) -> Result<[T; N], Refusal> {
+    let n = values.len();
+    values
+        .try_into()
+        .map_err(|_| other_dimension(name, n, N, operation))
+}
+
+/// The rows of `name`, a value of the package whose dimension is their number (the matrix of an
+/// operation, of a change, of a lattice basis), in the dimension `N`: [`other_dimension`] for
+/// another number of rows; rows of another length, which a caller writes in a plain array where
+/// it makes the value, by [`square`].
+pub(crate) fn square_of_value<T, const N: usize>(
+    rows: Vec<Vec<T>>,
+    name: &str,
+    rows_name: &str,
+    operation: &str,
+) -> Result<Matrix<T, N>, Refusal> {
+    if rows.len() != N {
+        return Err(other_dimension(name, rows.len(), N, operation));
+    }
+    square(rows, rows_name, operation)
+}
+
+/// The refusal of `operation`, a method that the crate has for `values` only, named with their
+/// dimensions (`"indices of dimension 3"`, `"groups of dimension 1 and 2"`), asked of a value of
+/// dimension `n`: a `RangeError` (decision 17), in one text for every such method, the layer's
+/// included (`onlyOf` of `ts/values.ts`).
+pub(crate) fn only_of(values: &str, n: usize, operation: &str) -> Refusal {
+    Refusal::Range(format!(
+        "{operation}: the crate has this for {values} only, not of dimension {n}"
+    ))
+}
+
+/// The dimension of the operations of a list that `operation` makes a group of, all of one, each
+/// given by `dimension`: a `RangeError` for an empty list, which gives none, and for operations of
+/// different dimensions (decision 2), in one text for every group of a caller.
+pub(crate) fn dimension_of_list<T>(
+    ops: &[T],
+    dimension: impl Fn(&T) -> usize,
+    operation: &str,
+) -> Result<usize, Refusal> {
+    let Some(first) = ops.first() else {
+        return Err(Refusal::Range(format!(
+            "{operation}: the list of operations is empty, and the dimension is that of the \
+             operations: pass at least the identity"
+        )));
+    };
+    let n = dimension(first);
+    if let Some(i) = ops.iter().position(|op| dimension(op) != n) {
+        return Err(Refusal::Range(format!(
+            "{operation}: operation {i} is of dimension {}, operation 0 of dimension {n}: the \
+             operations of a group are of one dimension",
+            dimension(&ops[i])
+        )));
+    }
+    Ok(n)
+}
+
 /// The rows of `name` as a matrix of `N` × `N` entries, `N` the dimension of what it is passed
 /// to: a `RangeError` for another shape.
 pub(crate) fn square<T, const N: usize>(

@@ -13,7 +13,9 @@ use symcrys::{
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
 
-use crate::arrays::{array, dimension, dimension_given, integers, integers_result, square, vector};
+use crate::arrays::{
+    dimension, dimension_given, integers, integers_result, of_value, square_of_value, vector,
+};
 use crate::boundary::{Refusal, flag, remedy, text};
 use crate::change::change_given;
 use crate::flat::{Encode, Flat, Input};
@@ -165,8 +167,9 @@ impl Given {
         name: &str,
         operation: &'static str,
     ) -> Result<SymOp<N, T, W>, Refusal> {
-        let linear = square::<i64, N>(
+        let linear = square_of_value::<i64, N>(
             self.linear,
+            name,
             &format!("the linear part of {name}"),
             operation,
         )?;
@@ -309,9 +312,12 @@ fn unread<const N: usize, T: Reversal, W: Translation<N>>(
     }
 }
 
-/// The spellings of a last entry +1 or −1, without white space, that the crate reads as a time
-/// reversal (`docs/conventions.md`, "Text form of operations").
-const REVERSALS: [&str; 5] = ["+1", "-1", "\u{2212}1", "\u{2010}1", "\u{2011}1"];
+/// Whether the crate reads `entry`, a last entry without white space, as a time reversal: as the
+/// entry after the coordinate of an operation of a magnetic group of the line, so that the
+/// spellings of +1 and −1 are the crate's (`docs/conventions.md`, "Text form of operations").
+fn is_time_reversal(entry: &str) -> bool {
+    parsed::<1, Magnetic, ()>(&format!("x,{entry}")).is_ok()
+}
 
 /// The dimension in which the crate is asked for its refusal of a text that it reads in none:
 /// the number of the entries separated by commas before a `[`, but for a last entry ±1 without a
@@ -327,11 +333,8 @@ fn coordinates_of(text: &str) -> usize {
         .split(',')
         .map(|entry| entry.chars().filter(|c| !c.is_whitespace()).collect())
         .collect();
-    let reversal = !moment
-        && entries.len() > 1
-        && entries
-            .last()
-            .is_some_and(|last| REVERSALS.contains(&last.as_str()));
+    let reversal =
+        !moment && entries.len() > 1 && entries.last().is_some_and(|last| is_time_reversal(last));
     match entries.len() - usize::from(reversal) {
         n @ 1..=3 => n,
         _ => 3,
@@ -556,11 +559,7 @@ fn image_of_point<const N: usize, T: Reversal, W: Translation<N>>(
     let image = match x.fixed::<N>("the point", operation)? {
         Fixed::Exact(v) => Image::Exact(op.point(v).map_err(Refusal::of(operation))?),
         Fixed::Float(v) => Image::Float(op.point(v).map_err(Refusal::of(operation))?),
-        Fixed::Indices(_) => {
-            return Err(Refusal::Type(format!(
-                "{operation}: the point is an array of coordinates, not indices"
-            )));
-        }
+        Fixed::Indices(_) => return Err(Coefficients::point_as_indices(operation)),
     };
     image.flat(operation)
 }
@@ -593,7 +592,7 @@ fn image_of_indices<const N: usize, T: Reversal, W: Translation<N>>(
 ) -> Result<Vec<f64>, Refusal> {
     let op = given.typed::<N, T, W>("the operation", operation)?;
     let name = if face { "the face" } else { "the direction" };
-    let indices = array::<i64, N>(indices, name, operation)?;
+    let indices = of_value::<i64, N>(indices, name, operation)?;
     let image = if face {
         op.face(Hkl(indices)).map_err(Refusal::of(operation))?.0
     } else {

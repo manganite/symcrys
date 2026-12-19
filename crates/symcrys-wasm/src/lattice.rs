@@ -9,7 +9,7 @@ use symcrys::{Magnetic, MetricTensors, NonMagnetic, PointOp, TimeReversal, Toler
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
 
-use crate::arrays::{by_dimension, dimension, number_rows, numbers, square};
+use crate::arrays::{by_dimension, dimension, number_rows, numbers, square_of_value};
 use crate::boundary::{Refusal, count_result, number, tolerance};
 use crate::conversion::js_number;
 use crate::flat::{Encode, Flat};
@@ -382,7 +382,8 @@ pub(crate) fn lattice<const N: usize>(
     name: &str,
     operation: &'static str,
 ) -> Result<LatticeBasis<N>, Refusal> {
-    LatticeBasis::new(square::<f64, N>(rows, name, operation)?).map_err(Refusal::of(operation))
+    LatticeBasis::new(square_of_value::<f64, N>(rows, name, name, operation)?)
+        .map_err(Refusal::of(operation))
 }
 
 /// `new LatticeBasis(basis)` and `LatticeBasis.fromJSON(json)`.
@@ -436,10 +437,7 @@ fn metric<const N: usize>(
     let m = lattice::<N>(rows, "the basis", operation)?
         .metric()
         .map_err(Refusal::of(operation))?;
-    Flat::of(
-        &m.rows().iter().map(|r| r.to_vec()).collect::<Vec<_>>(),
-        operation,
-    )
+    Flat::of(&m, operation)
 }
 
 /// `metric()`: the metric tensor G = `AᵀA`.
@@ -469,10 +467,7 @@ fn reciprocal_basis<const N: usize>(
     let m = lattice::<N>(rows, "the basis", operation)?
         .reciprocal()
         .map_err(Refusal::of(operation))?;
-    Flat::of(
-        &m.rows().iter().map(|r| r.to_vec()).collect::<Vec<_>>(),
-        operation,
-    )
+    Flat::of(&m, operation)
 }
 
 /// `reciprocal()`: the reciprocal basis A⁻ᵀ.

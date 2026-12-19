@@ -13,8 +13,8 @@ import { call } from './errors.js';
 import { Flat, Input } from './flat.js';
 import { Hkl, Uvw } from './indices.js';
 import type { Rational } from './rational.js';
-import { GIVEN, describe, given, instance } from './values.js';
-import { pointInput, vectorInput } from './vectors.js';
+import { GIVEN, describe, given, instance, jsonObject } from './values.js';
+import { imageOf, pointInput, vectorInput } from './vectors.js';
 
 /** Any operation: of any kind of time reversal and translation part. The layer's own name: a
  * published declaration writes the type out (`crates/MAPPING.md`, decision 24). */
@@ -339,15 +339,10 @@ export class SymOp<
    * ```
    */
   static fromJSON(json: unknown): SymOp<boolean | undefined, readonly Rational[] | undefined> {
-    if (typeof json !== 'object' || json === null || Array.isArray(json)) {
-      throw new TypeError(
-        'SymOp.fromJSON: the JSON form of SymOp is an object { linear, translation?, ' +
-          `timeReversal? }, not ${describe(json)}`,
-      );
-    }
-    const fields = json as { readonly linear?: unknown; readonly translation?: unknown; readonly timeReversal?: unknown };
-    const input = Input.of('SymOp.fromJSON', (w) =>
-      writeOperation(w, fields.linear, fields.translation, fields.timeReversal, 'the JSON form', 'rationalForms'),
+    const operation = 'SymOp.fromJSON';
+    const fields = jsonObject(json, 'SymOp', '{ linear, translation?, timeReversal? }', operation);
+    const input = Input.of(operation, (w) =>
+      writeOperation(w, fields['linear'], fields['translation'], fields['timeReversal'], 'the JSON form', 'rationalForms'),
     );
     return operationOf(call(() => native.sym_op_from_json(input)));
   }
@@ -472,8 +467,7 @@ export class SymOp<
   point(x: readonly Rational[] | readonly number[]): readonly Rational[] | readonly number[] {
     const operation = 'SymOp.point';
     const [kind, point] = pointInput(x, operation);
-    const image = call(() => native.sym_op_point(this.#input(operation), kind, point));
-    return kind === 'float' ? Flat.read(image, (r) => r.numbers()) : Flat.read(image, (r) => r.rationals());
+    return imageOf(kind, call(() => native.sym_op_point(this.#input(operation), kind, point)));
   }
 
   /**

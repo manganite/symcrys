@@ -147,11 +147,14 @@ test('the changes are refused where they are none', () => {
   throwsError(() => new CoordinateChange([[Rational.ONE]], [0]), TypeError,
     'CoordinateChange: entry 0 of shift must be an instance of Rational, not number');
   throwsError(() => new CoordinateChange([[1]], [Rational.ZERO]), TypeError);
-  throwsError(() => new CoordinateChange([[Rational.ONE]], [Rational.ZERO, Rational.ZERO]), RangeError);
+  throwsError(() => new CoordinateChange([[Rational.ONE, Rational.ZERO], [Rational.ZERO, Rational.ONE]], [Rational.ZERO, Rational.ZERO, Rational.ZERO]), RangeError,
+    'CoordinateChange: there are 3 entries in shift, and the dimension is 2: pass 2 entries');
+  throwsError(() => new CoordinateChange([[Rational.ONE, Rational.ZERO], [Rational.ZERO]], [Rational.ZERO, Rational.ZERO]), RangeError,
+    'CoordinateChange: there is 1 entry in row 1 of linear, and the dimension is 2: pass 2 entries');
   throwsError(() => CoordinateChange.identity(4), RangeError,
     'CoordinateChange.identity: the dimension is 4, and the crate computes in 1, 2 and 3 dimensions: pass 1, 2 or 3');
   throwsError(() => CoordinateChange.identity(2).then(CoordinateChange.identity(3)), RangeError,
-    'CoordinateChange.then: the next change is of dimension 3, and this change of 2: pass a change of dimension 2');
+    'CoordinateChange.then: the next change is of dimension 3, and the dimension is 2: pass one of dimension 2');
   throwsError(() => CoordinateChange.identity(2).point([1, 2, 3]), RangeError);
   throwsError(() => CoordinateChange.identity(2).point(new Uvw(1, 2)), TypeError);
   throwsError(() => CoordinateChange.identity(2).point([Rational.ONE, 2]), TypeError);

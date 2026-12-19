@@ -51,7 +51,7 @@ export type CrystalClassSymbol =
 
 /**
  * The symbol of a plane point group, as the crate writes it: `'1'`, `'2'`, `'m'`, `'2mm'`, `'4'`,
- * `'4mm'`, `'3'`, `'3m'`, `'6'`, `'6mm'` (ITA 2016 Table 3.2.3.1, p. 743).
+ * `'4mm'`, `'3'`, `'3m'`, `'6'`, `'6mm'` (ITA 2016 Table 3.2.1.1, p. 720).
  *
  * @example
  * ```ts
@@ -131,20 +131,30 @@ export type LineGroupSymbol = 'p1' | 'pm';
  * ({@link FAMILIES}). */
 export type Family = keyof typeof FAMILIES;
 
-/** The argument `name` of `operation` that is to be a key of the class `type`. */
-function keyArgument<K>(
+/** The argument `name` of `operation` that is to be a key of the class `type`: a `TypeError` for a
+ * value that is no instance of the class, and for an instance that is none of its singletons,
+ * which a caller makes only by forging one (`Object.create(CrystalClass.prototype)`), a value of
+ * the wrong type as well (rule X). */
+export function keyArgument<K>(
   value: unknown,
   type: Function & { readonly prototype: K },
   name: string,
   operation: string,
 ): K {
-  return instance(value, type, name, operation);
+  const key = instance(value, type, name, operation);
+  if (!POSITIONS.has(key as CatalogueKey)) {
+    throw new TypeError(
+      `${operation}: ${name} must be a key of ${type.name}, one of its singletons, not another ` +
+        `instance of ${type.name}`,
+    );
+  }
+  return key;
 }
 
 /**
- * A crystal class, a geometric crystal class of three dimensions (ITA 2016 Table 3.2.3.1,
- * p. 743), one of 32 singletons, in the order of ITA's Table 3.2.3.2 (pp. 745–769). A key: made
- * by {@link CrystalClass.of} from its symbol, compared by `===`, written as its short
+ * A crystal class, a geometric crystal class of three dimensions: one of the 32 crystallographic
+ * point groups, 32 singletons in the order of ITA 2016 Table 3.2.3.2 (pp. 745–769). A key: made by
+ * {@link CrystalClass.of} from its symbol, compared by `===`, written as its short
  * Hermann–Mauguin symbol.
  *
  * @see {@link https://docs.rs/symcrys/latest/symcrys/crystal_classes/enum.CrystalClass.html |
@@ -410,8 +420,9 @@ export class CrystalClass {
   /**
    * The setting of the number given, counted from 1.
    *
-   * @throws TypeError where `number` is no integer; a `RangeError` for a negative number; a
-   * {@link SymcrysError} of the kind `UnknownSetting` for a number of no setting.
+   * @throws TypeError where `number` is no integer; a `RangeError` for a negative number or one
+   * beyond the entries of any list in the memory of the module (2³² − 1); a {@link SymcrysError}
+   * of the kind `UnknownSetting` for a number of no setting, `Overflow` for one beyond 2⁵³ − 1.
    * @example
    * ```ts
    * import { CrystalClass } from 'symcrys';
@@ -980,8 +991,9 @@ export class MagneticPointGroup {
   /**
    * The setting of the number given, counted from 1.
    *
-   * @throws TypeError where `number` is no integer; a `RangeError` for a negative number; a
-   * {@link SymcrysError} of the kind `UnknownSetting` for a number of no setting.
+   * @throws TypeError where `number` is no integer; a `RangeError` for a negative number or one
+   * beyond the entries of any list in the memory of the module (2³² − 1); a {@link SymcrysError}
+   * of the kind `UnknownSetting` for a number of no setting, `Overflow` for one beyond 2⁵³ − 1.
    * @example
    * ```ts
    * import { MagneticPointGroup } from 'symcrys';
@@ -1339,8 +1351,9 @@ export class BlackWhitePointGroup {
 }
 
 /**
- * A plane point group (ITA 2016 Table 3.2.3.1, p. 743), one of 10 singletons. A key: made by
- * {@link PlanePointGroup.of} from its symbol, compared by `===`, written as its symbol.
+ * A plane point group: one of the 10 two-dimensional crystallographic point groups, 10 singletons
+ * in the order of ITA 2016 Table 3.2.1.1 (p. 720). A key: made by {@link PlanePointGroup.of} from
+ * its symbol, compared by `===`, written as its symbol.
  *
  * @see {@link https://docs.rs/symcrys/latest/symcrys/plane_point_groups/enum.PlanePointGroup.html |
  * PlanePointGroup} of the crate.
@@ -1370,7 +1383,7 @@ export class PlanePointGroup {
   }
 
   /**
-   * The 10 plane point groups, in the order of ITA 2016 Table 3.2.3.1 (p. 743).
+   * The 10 plane point groups, in the order of ITA 2016 Table 3.2.1.1 (p. 720).
    *
    * @example
    * ```ts
@@ -1542,8 +1555,9 @@ export class PlanePointGroup {
   /**
    * The setting of the number given, counted from 1.
    *
-   * @throws TypeError where `number` is no integer; a `RangeError` for a negative number; a
-   * {@link SymcrysError} of the kind `UnknownSetting` for a number of no setting.
+   * @throws TypeError where `number` is no integer; a `RangeError` for a negative number or one
+   * beyond the entries of any list in the memory of the module (2³² − 1); a {@link SymcrysError}
+   * of the kind `UnknownSetting` for a number of no setting, `Overflow` for one beyond 2⁵³ − 1.
    * @example
    * ```ts
    * import { PlanePointGroup } from 'symcrys';
@@ -1688,9 +1702,9 @@ export class PlanePointGroup {
 }
 
 /**
- * A point group of the line (D. B. Litvin, _Magnetic Space Groups_ (2007), Table 3-1D), `1` or
- * `m`, the reflection of the line: one of 2 singletons. A key: made by {@link LinePointGroup.of}
- * from its symbol, compared by `===`, written as its symbol.
+ * A point group of the line, a one-dimensional point group: `1` or `m` ≡ `-1`, the reflection of
+ * the line (ITA 2016 § 2.1.3.16, p. 172), 2 singletons in that order. A key: made by
+ * {@link LinePointGroup.of} from its symbol, compared by `===`, written as its symbol.
  *
  * @see {@link https://docs.rs/symcrys/latest/symcrys/line_point_groups/enum.LinePointGroup.html |
  * LinePointGroup} of the crate.
@@ -1890,8 +1904,9 @@ export class LinePointGroup {
   /**
    * The setting of the number given, counted from 1.
    *
-   * @throws TypeError where `number` is no integer; a `RangeError` for a negative number; a
-   * {@link SymcrysError} of the kind `UnknownSetting` for a number of no setting.
+   * @throws TypeError where `number` is no integer; a `RangeError` for a negative number or one
+   * beyond the entries of any list in the memory of the module (2³² − 1); a {@link SymcrysError}
+   * of the kind `UnknownSetting` for a number of no setting, `Overflow` for one beyond 2⁵³ − 1.
    * @example
    * ```ts
    * import { LinePointGroup } from 'symcrys';
@@ -2200,8 +2215,9 @@ export class PlaneGroup {
   /**
    * The setting of the number given: 1.
    *
-   * @throws TypeError where `number` is no integer; a `RangeError` for a negative number; a
-   * {@link SymcrysError} of the kind `UnknownSetting` for a number of no setting.
+   * @throws TypeError where `number` is no integer; a `RangeError` for a negative number or one
+   * beyond the entries of any list in the memory of the module (2³² − 1); a {@link SymcrysError}
+   * of the kind `UnknownSetting` for a number of no setting, `Overflow` for one beyond 2⁵³ − 1.
    * @example
    * ```ts
    * import { PlaneGroup } from 'symcrys';
@@ -2513,8 +2529,9 @@ export class FriezeGroup {
   /**
    * The setting of the number given: 1.
    *
-   * @throws TypeError where `number` is no integer; a `RangeError` for a negative number; a
-   * {@link SymcrysError} of the kind `UnknownSetting` for a number of no setting.
+   * @throws TypeError where `number` is no integer; a `RangeError` for a negative number or one
+   * beyond the entries of any list in the memory of the module (2³² − 1); a {@link SymcrysError}
+   * of the kind `UnknownSetting` for a number of no setting, `Overflow` for one beyond 2⁵³ − 1.
    * @example
    * ```ts
    * import { FriezeGroup } from 'symcrys';
@@ -2593,9 +2610,10 @@ export class FriezeGroup {
 }
 
 /**
- * A space group of the line (D. B. Litvin, _Magnetic Space Groups_ (2007), Table 3-1D), `p1` or
- * `pm`: one of 2 singletons. A key: made by {@link LineGroup.of} from its symbol, compared by
- * `===`, written as its symbol.
+ * A space group of the line, a one-dimensional space group: `p1` or `pm` ≡ `p-1` (ITA 2016
+ * § 2.1.3.16, p. 172), 2 singletons in the order of the numbers of their families in D. B. Litvin,
+ * _Magnetic Space Groups_ (2007), Table 3-1D (1.1.1 and 2.1.4). A key: made by
+ * {@link LineGroup.of} from its symbol, compared by `===`, written as its symbol.
  *
  * @see {@link https://docs.rs/symcrys/latest/symcrys/line_groups/enum.LineGroup.html | LineGroup}
  * of the crate.
@@ -2788,8 +2806,9 @@ export class LineGroup {
   /**
    * The setting of the number given: 1.
    *
-   * @throws TypeError where `number` is no integer; a `RangeError` for a negative number; a
-   * {@link SymcrysError} of the kind `UnknownSetting` for a number of no setting.
+   * @throws TypeError where `number` is no integer; a `RangeError` for a negative number or one
+   * beyond the entries of any list in the memory of the module (2³² − 1); a {@link SymcrysError}
+   * of the kind `UnknownSetting` for a number of no setting, `Overflow` for one beyond 2⁵³ − 1.
    * @example
    * ```ts
    * import { LineGroup } from 'symcrys';
@@ -2926,13 +2945,17 @@ export type AffineGroupKey = PlaneGroup | FriezeGroup | LineGroup;
  */
 export type MagneticGroupKey = MagneticPointGroup;
 
-/** The singleton at the position the crate gave, the ordinal of a key of `family`. */
-function singleton<K>(keys: readonly K[], position: number, family: Family): K {
+/** The singleton at the position the crate gave, the ordinal of a key of `family`: an `Error`
+ * where it is none, which no input causes, as a result that is not read as the native module
+ * wrote it (`Flat` of `ts/flat.ts`): the singletons are made in the order of `ALL`
+ * (`crates/members.txt`), which the test of the mapping holds to the crate. */
+function singleton<K>(keys: readonly K[], position: number, family: string): K {
   const key = keys[position];
   if (key === undefined) {
-    // The singletons are made in the order of `ALL` (`crates/members.txt`), which the test of
-    // the mapping holds to the crate.
-    throw new RangeError(`${family}: the crate gave the ordinal ${position}, of no key of the package`);
+    throw new Error(
+      `symcrys: the native module gave the ordinal ${position} of a key of ${family}, which has ` +
+        `${keys.length}: the layer and the native module of the package do not match`,
+    );
   }
   return key;
 }
@@ -3060,9 +3083,16 @@ export const DIMENSIONS: Readonly<Record<Family, number>> = Object.freeze(
   Object.fromEntries(ALL_FAMILIES.map((f) => [f, FAMILIES[f].dimension])) as Record<Family, number>,
 );
 
-/** The key of the family of an ordinal the crate gives. */
-export function keyOf(family: Family, position: number): CatalogueKey {
-  return singleton<CatalogueKey>(FAMILIES[family].type.ALL, position, family);
+/** The key of the family, named as the native module names it, of an ordinal the crate gives: an
+ * `Error` for a name of no family, which no input causes, as for an ordinal of no key. */
+export function keyOf(family: string, position: number): CatalogueKey {
+  if (!Object.hasOwn(FAMILIES, family)) {
+    throw new Error(
+      `symcrys: the native module gave the family ${family}, of no class of keys of the package: ` +
+        'the layer and the native module of the package do not match',
+    );
+  }
+  return singleton<CatalogueKey>(FAMILIES[family as Family].type.ALL, position, family);
 }
 
 /** The ordinals of the keys, their positions in the `ALL` of their classes. */
@@ -3070,12 +3100,14 @@ const POSITIONS: ReadonlyMap<CatalogueKey, number> = new Map(
   ALL_FAMILIES.flatMap((f) => (FAMILIES[f].type.ALL as readonly CatalogueKey[]).map((k, i) => [k, i] as const)),
 );
 
-/** The ordinal of a key, by which the native module reads it: a `RangeError` for a value that is
- * no singleton of the package, which no caller can make. */
+/** The ordinal of a key, by which the native module reads it: a `TypeError` for a value that is
+ * no singleton of the package, an instance of a class of keys that a caller forged
+ * (`Object.create(CrystalClass.prototype)`), which {@link keyArgument} refuses where a caller
+ * passes it. */
 export function positionOf(key: CatalogueKey): number {
   const position = POSITIONS.get(key);
   if (position === undefined) {
-    throw new RangeError(`symcrys: ${describe(key)} is no singleton of the keys of the package`);
+    throw new TypeError(`symcrys: ${describe(key)} is no singleton of the keys of the package`);
   }
   return position;
 }
@@ -3083,12 +3115,12 @@ export function positionOf(key: CatalogueKey): number {
 /** The classes of the keys by their families. */
 const CLASSES: readonly (readonly [Family, Function])[] = ALL_FAMILIES.map((f) => [f, FAMILIES[f].type] as const);
 
-/** The family of a key: a `RangeError` for a value that is no key of the package, which no caller
- * can make. */
+/** The family of a key: a `TypeError` for a value that is no instance of a class of keys of the
+ * package, which the layer passes only after it checked the key ({@link keyArgument}). */
 export function familyOf(key: CatalogueKey): Family {
   const found = CLASSES.find(([, type]) => key instanceof type);
   if (found === undefined) {
-    throw new RangeError(`symcrys: ${describe(key)} is no key of a class of keys of the package`);
+    throw new TypeError(`symcrys: ${describe(key)} is no key of a class of keys of the package`);
   }
   return found[0];
 }

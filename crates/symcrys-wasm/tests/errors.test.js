@@ -101,7 +101,11 @@ test('a refusal of the boundary is an error of the language, not of the crate', 
   const range = caught(() => GroupDefect.format({ kind: 'Duplicate', first: -1, second: 0 }));
   assert.equal(Object.getPrototypeOf(range), RangeError.prototype);
   assert.ok(!(range instanceof SymcrysError));
-  assert.equal(range.message, 'GroupDefect.format: first must be an integer from 0 to 4294967295, not -1');
+  assert.equal(range.message, 'GroupDefect.format: first is -1, below every count and index');
+  // A count or an index beyond the counts of the module names no bound of the platform.
+  const beyond = caught(() => GroupDefect.format({ kind: 'Duplicate', first: 2 ** 32, second: 0 }));
+  assert.equal(Object.getPrototypeOf(beyond), RangeError.prototype);
+  assert.equal(beyond.message, 'GroupDefect.format: first is 4294967296, more than the entries of any list in the memory of the module');
 });
 
 test('the layer and the native module name a value of a caller alike', () => {
@@ -440,5 +444,70 @@ test('a value that the crate makes only itself says where it comes from', () => 
   assert.equal(
     message(CartesianIdentified),
     'CartesianIdentified: a group is identified by the crate, as pointGroup() of a CartesianGroup or of the site symmetry of a Cartesian direction',
+  );
+});
+
+test('the functions of the defects are frozen constant objects, as those of every union', () => {
+  for (const type of [GroupDefect, ToleranceDefect, ConventionalDefect]) {
+    assert.ok(Object.isFrozen(type));
+    assert.deepEqual(Object.keys(type), ['format']);
+  }
+  assert.equal(GroupDefect.format({ kind: 'IdentityMissing' }), 'the identity is not in the list');
+});
+
+test('a value of the package of another dimension is refused in one text, of every kind', () => {
+  // A value of the package (indices, an operation, a change, an orthogonal matrix, a lattice
+  // basis) of another dimension than the one it is passed with; a plain array a caller writes is
+  // refused in the text of its entries.
+  const text = (operation, name, n, expected) =>
+    `${operation}: ${name} is of dimension ${n}, and the dimension is ${expected}: pass one of dimension ${expected}`;
+  const plane = SymOp.parse('-x,y');
+  for (const [f, message] of [
+    [() => plane.face(new Hkl(1, 0, 0)), text('SymOp.face', 'the face', 3, 2)],
+    [() => plane.direction(new Uvw(1, 0, 0)), text('SymOp.direction', 'the direction', 3, 2)],
+    [() => CrystalClass.of('m').defaultSetting().siteSymmetry(new Hkl(1, 0)), text('Setting.siteSymmetry', 'the site', 2, 3)],
+    [() => CrystalClass.of('m').defaultSetting().orbit(new Uvw(1, 0)), text('Setting.orbit', 'the site', 2, 3)],
+    [() => SymbolicIndices.parse('h,k,l', 3).substitute(new Hkl(1, 0)), text('SymbolicIndices.substitute', 'the face of the values', 2, 3)],
+    [() => Hkl.compare(new Hkl(1, 0, 0), new Hkl(1, 0)), text('Hkl.compare', 'b', 2, 3)],
+    [() => plane.compose(SymOp.parse('x,y,z')), text('SymOp.compose', 'the other operation', 3, 2)],
+    [() => new LatticeBasis([[1, 0], [0, 1]]).operationsInBravaisGroup([SymOp.parse('x,y,z')]),
+      text('LatticeBasis.operationsInBravaisGroup', 'operation 0', 3, 2)],
+    [() => CoordinateChange.identity(2).then(CoordinateChange.identity(3)), text('CoordinateChange.then', 'the next change', 3, 2)],
+    [() => plane.transformed(CoordinateChange.identity(3)), text('SymOp.transformed', 'the change', 3, 2)],
+    [() => CoordinateChange.identity(2).face(new Hkl(1, 0, 0)), text('CoordinateChange.face', 'the face', 3, 2)],
+    [() => LineGroup.of('pm').defaultSetting().wyckoffDistances([0.2], { latticeBasis: new LatticeBasis([[1, 0], [0, 1]]) }),
+      text('Setting.wyckoffDistances', 'the lattice basis', 2, 1)],
+  ]) {
+    assert.throws(f, new RangeError(message));
+  }
+  assert.throws(
+    () => CoordinateChange.identity(2).point([1, 2, 3]),
+    new RangeError('CoordinateChange.point: there are 3 entries in the point, and the dimension is 2: pass 2 entries'),
+  );
+});
+
+test('the change and the correspondence of an identification read from JSON are refused in one text each', () => {
+  const identified = CrystalClass.of('mmm').defaultSetting().siteSymmetry(new Hkl(1, 1, 0)).pointGroup();
+  const key = identified.key();
+  const order = key.order();
+  const json = JSON.parse(JSON.stringify(identified));
+  assert.throws(
+    () => Identified.fromJSON(CrystalClass, { ...json, correspondence: json.correspondence.slice(1) }),
+    new RangeError(
+      `Identified.fromJSON: the correspondence holds ${order} indices, one per operation of ${key}, each that of ` +
+        `an operation of the default setting of ${key}, from 0 to ${order - 1}`,
+    ),
+  );
+  assert.throws(
+    () => Identified.fromJSON(CrystalClass, { ...json, change: JSON.parse(JSON.stringify(CoordinateChange.identity(2))) }),
+    new RangeError('Identified.fromJSON: the change is of dimension 2, and the dimension is 3: pass one of dimension 3'),
+  );
+  const cartesian = CrystalClass.of('2').defaultSetting().cartesianGroup().pointGroup();
+  assert.throws(
+    () => CartesianIdentified.fromJSON(CrystalClass, { ...JSON.parse(JSON.stringify(cartesian)), correspondence: [] }),
+    new RangeError(
+      'CartesianIdentified.fromJSON: the correspondence holds one index per operation identified, each that of an ' +
+        'operation of the default setting of 2, from 0 to 1',
+    ),
   );
 });

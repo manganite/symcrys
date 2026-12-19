@@ -419,7 +419,7 @@ test('a JSON form of a site symmetry of parts the crate never gives together is 
   throwsError(
     read({ ...affine, site: [0, 1, 2, 3] }),
     RangeError,
-    'SiteSymmetry.fromJSON: the site has 4 coordinates, and a point has 1, 2 or 3',
+    'SiteSymmetry.fromJSON: site has 4 coordinates, and a point has 1, 2 or 3',
   );
   // The error of a reader of a field names the outer reader.
   assert.throws(read({ ...affine, site: [{ numerator: 1, denominator: 0 }, { numerator: 0, denominator: 1 }] }), (e) => {
@@ -483,11 +483,13 @@ test('a JSON form of a position or a distance that the crate never gives is refu
   const distance = (json) => () => WyckoffDistance.fromJSON(json);
   throwsError(distance({ ...d, point: [0.5] }), RangeError);
   throwsError(distance({ ...d, point: 0.5 }), TypeError);
-  throwsError(distance({ ...d, distance: -0.1 }), RangeError);
   throwsError(distance({ ...d, distance: Infinity }), RangeError);
   throwsError(distance({ ...d, point: [Infinity, 0.3] }), RangeError);
   throwsError(distance({ ...d, distance: { numerator: 1, denominator: 2 } }), TypeError);
-  throwsError(distance({ ...d, point: [{ numerator: 1, denominator: 2 }, { numerator: 3, denominator: 10 }], distance: { numerator: -1, denominator: 2 } }), RangeError);
+  // A value of the domain is not checked (decision 22): a negative distance reads as it is.
+  assert.equal(distance({ ...d, distance: -0.1 })().distance, -0.1);
+  const exact = distance({ ...d, point: [{ numerator: 1, denominator: 2 }, { numerator: 3, denominator: 10 }], distance: { numerator: -1, denominator: 2 } })();
+  assert.equal(String(exact.distance), '-1/2');
 });
 
 test('no position, distance, site symmetry or entry is made by a caller', () => {

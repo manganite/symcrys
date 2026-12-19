@@ -443,6 +443,12 @@ test('the JSON forms of the Cartesian values read back as the values', () => {
   throwsError(readSite({ translations: [[1, 0, 0], ...siteJSON.translations.slice(1)] }), RangeError, 'SiteSymmetry.fromJSON');
   throwsError(readSite({ group: siteJSON.group.map(() => ({ matrix: [[1, 0], [0, 1]] })) }), RangeError, 'SiteSymmetry.fromJSON');
   throwsError(readSite({ group: [{ matrix: identity(3), timeReversal: false }, ...siteJSON.group.slice(1)] }), TypeError, 'SiteSymmetry.fromJSON');
+  // A Cartesian direction is no zero vector, as a lattice direction or a face is not.
+  assert.throws(readSite({ site: [0, 0, 0] }), new RangeError('SiteSymmetry.fromJSON: site is the zero vector, which is no direction'));
+  assert.throws(
+    () => SiteSymmetry.fromJSON({ ...JSON.parse(JSON.stringify(exactSite)), site: { indices: [0, 0, 0] } }),
+    new RangeError('SiteSymmetry.fromJSON: site is the zero vector, which is no direction'),
+  );
   // Cartesian operations that are no group are refused when the point group is asked.
   const notAGroup = SiteSymmetry.fromJSON({ ...siteJSON, group: [{ matrix: [[2, 0, 0], [0, 1, 0], [0, 0, 1]] }, ...siteJSON.group.slice(1)] });
   throwsKind(() => notAGroup.pointGroup(), 'NotOrthogonal');
@@ -518,6 +524,10 @@ test('a group in another origin or basis is identified with its change', () => {
   const det = p[0][0] * (p[1][1] * p[2][2] - p[1][2] * p[2][1]) - p[0][1] * (p[1][0] * p[2][2] - p[1][2] * p[2][0]) + p[0][2] * (p[1][0] * p[2][1] - p[1][1] * p[2][0]);
   assert.equal(Math.abs(det), 0.25);
   throwsError(() => space.spaceGroup(), RangeError, 'AffineGroup.spaceGroup');
+  assert.throws(
+    () => space.spaceGroup(),
+    new RangeError('AffineGroup.spaceGroup: the crate has this for groups of dimension 1 and 2 only, not of dimension 3'),
+  );
   // A list that is not the whole group is closed: the glide reflection x+1/2,-y of pg.
   const pg = new AffineGroup([new SymOp([[1, 0], [0, -1]], [half, zero])]);
   assert.equal(pg.isComplete(), false);

@@ -95,15 +95,21 @@ export function rows(values: readonly (readonly number[])[]): readonly (readonly
   return Object.freeze(values.map(numbers));
 }
 
+/** What a count or an index is below where it is below `least`, in the one text of every count
+ * and index, the native module's included (`src/boundary.rs`): below 0 every count and index, below
+ * 1 every number counted from 1 (a multiplicity, a position of a symbol). */
+const BELOW = { 0: 'every count and index', 1: 'every number counted from 1' } as const;
+
 /**
  * The integer `name` of a JSON form that the reader `operation` reads, checked by the native module
  * as the integers of a caller are (rule N): a `TypeError` for a value that is no integer, a
- * `SymcrysError` of the kind `Overflow` beyond ±(2⁵³ − 1); and a `RangeError` below `least`.
+ * `SymcrysError` of the kind `Overflow` beyond ±(2⁵³ − 1); and a `RangeError` below `least`, a
+ * count or an index (0) or a number counted from 1 (1).
  */
-export function jsonInteger(value: unknown, name: string, operation: string, least?: number): number {
+export function jsonInteger(value: unknown, name: string, operation: string, least?: 0 | 1): number {
   const n = within(operation, () => call(() => native.checked_integer(value, name)));
   if (least !== undefined && n < least) {
-    throw new RangeError(`${operation}: ${name} must be ${least} or more, not ${n}`);
+    throw new RangeError(`${operation}: ${name} is ${n}, below ${BELOW[least]}`);
   }
   return n;
 }
@@ -122,7 +128,7 @@ export function jsonByte(value: unknown, name: string, operation: string): numbe
 
 /** The array `name` of integers of a JSON form, each read by {@link jsonInteger}: a `TypeError`
  * for a value that is no array. */
-export function jsonIntegers(value: unknown, name: string, operation: string, least?: number): readonly number[] {
+export function jsonIntegers(value: unknown, name: string, operation: string, least?: 0 | 1): readonly number[] {
   if (!Array.isArray(value)) {
     throw new TypeError(`${operation}: ${name} must be an array of integers, not ${describe(value)}`);
   }
@@ -137,6 +143,17 @@ export function jsonIndex(value: unknown, name: string, count: number, operation
     throw new RangeError(`${operation}: ${name} must be below ${count}, the number of the entries it indexes, not ${n}`);
   }
   return n;
+}
+
+/** The components of a direction that a JSON form gives in its field `name` (a lattice direction,
+ * a face, an axis, a Cartesian direction): a `RangeError` for the zero vector, which the crate
+ * never gives as a direction (decision 22). Every reader of a direction in a JSON form checks it
+ * here. */
+export function jsonDirection<T extends readonly number[]>(components: T, name: string, operation: string): T {
+  if (components.every((x) => x === 0)) {
+    throw new RangeError(`${operation}: ${name} is the zero vector, which is no direction`);
+  }
+  return components;
 }
 
 /** The array `name` of 0-based indices of a JSON form where the crate gives them ascending, each
@@ -180,6 +197,44 @@ export function jsonPoint(value: unknown, name: string, operation: string): read
   throw new TypeError(
     `${operation}: the coordinates of ${name} must be all numbers or all JSON forms of Rationals`,
   );
+}
+
+/** The vector `name` of `Rational`s of a JSON form that `operation` reads, of the dimension of
+ * `of`, or none where it is absent: a `TypeError` for a value that is no array, a `RangeError` for
+ * another length; the errors of `Rational.fromJSON`. Every reader of such a vector reads it here. */
+export function jsonVector(
+  value: unknown,
+  name: string,
+  dimension: number,
+  of: string,
+  operation: string,
+): readonly Rational[] | undefined {
+  if (value === undefined) return undefined;
+  if (!Array.isArray(value)) {
+    throw new TypeError(`${operation}: ${name} must be an array, not ${describe(value)}`);
+  }
+  if (value.length !== dimension) {
+    throw new RangeError(`${operation}: ${name} is not of the dimension ${dimension} of ${of}`);
+  }
+  return Object.freeze(entriesOf(value).map((x) => Rational.fromJSON(x)));
+}
+
+/** The fields of a JSON form that its kind decides (decision 22), each with its name, its value
+ * and whether `what`, the value of the kind read, has it: a `RangeError` for a field missing that
+ * it has, or given that it has not. Every reader of a description or an element checks them
+ * here. */
+export function jsonFieldsOfKind(
+  fields: readonly (readonly [string, unknown, boolean])[],
+  what: string,
+  operation: string,
+): void {
+  for (const [name, value, expected] of fields) {
+    if ((value !== undefined) !== expected) {
+      throw new RangeError(
+        expected ? `${operation}: ${name} is missing: ${what} has one` : `${operation}: ${name} is given, but ${what} has none`,
+      );
+    }
+  }
 }
 
 /** The rows `name` of finite numbers of a JSON form that `operation` reads, frozen: a `TypeError`

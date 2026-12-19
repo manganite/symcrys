@@ -284,9 +284,9 @@ test('a hole in a list of a JSON form is refused as undefined, naming the reader
     [() => SiteSymmetry.fromJSON(withHole(p2mg.siteSymmetry(point), ['group'])), 'SiteSymmetry.fromJSON: the JSON form of SymOp is an object { linear, translation?, timeReversal? }, not undefined'],
     [() => SiteSymmetry.fromJSON(withHole(p2mg.siteSymmetry(point), ['operations'])), 'SiteSymmetry.fromJSON: entry 0 of operations must be a number, not undefined'],
     [() => SiteSymmetry.fromJSON(withHole(p2mg.siteSymmetry(point), ['translations'])), 'SiteSymmetry.fromJSON: translation 0 must be an array of integers, not undefined'],
-    [() => SiteSymmetry.fromJSON(withHole(p2mg.siteSymmetry(point), ['site'])), 'SiteSymmetry.fromJSON: the coordinates of the site must be all numbers or all JSON forms of Rationals'],
+    [() => SiteSymmetry.fromJSON(withHole(p2mg.siteSymmetry(point), ['site'])), 'SiteSymmetry.fromJSON: the coordinates of site must be all numbers or all JSON forms of Rationals'],
     [() => OrbitEntry.fromJSON(withHole(p2mg.orbit(point)[0], ['operations'])), 'OrbitEntry.fromJSON: entry 0 of operations must be a number, not undefined'],
-    [() => OrbitEntry.fromJSON(withHole(p2mg.orbit(point)[0], ['image'])), 'OrbitEntry.fromJSON: the coordinates of the image must be all numbers or all JSON forms of Rationals'],
+    [() => OrbitEntry.fromJSON(withHole(p2mg.orbit(point)[0], ['image'])), 'OrbitEntry.fromJSON: the coordinates of image must be all numbers or all JSON forms of Rationals'],
     [() => WyckoffPosition.fromJSON(withHole(p2mg.wyckoffPositions()[2], ['coordinates'])), 'WyckoffPosition.fromJSON: the JSON form of Coordinates is an object { linear, constant }, not undefined'],
     [() => WyckoffPosition.fromJSON(withHole(p2mg.wyckoffPositions()[2], ['siteSymmetryOperations'])), 'WyckoffPosition.fromJSON: entry 0 of siteSymmetryOperations must be a number, not undefined'],
     [() => WyckoffDistance.fromJSON({ ...form(p2mg.wyckoffDistances([0.26, 0.3])[0]), point: [, 0.3] }), 'WyckoffDistance.fromJSON: the coordinates of point must be all numbers or all JSON forms of Rationals'],
@@ -383,7 +383,7 @@ test('the integers, indices and letters of a JSON form are refused in the voice 
   const position = form(PlaneGroup.of('p2mm').defaultSetting().wyckoffPositions()[0]);
   assert.throws(
     () => WyckoffPosition.fromJSON({ ...position, multiplicity: 0 }),
-    new RangeError('WyckoffPosition.fromJSON: multiplicity must be 1 or more, not 0'),
+    new RangeError('WyckoffPosition.fromJSON: multiplicity is 0, below every number counted from 1'),
   );
   assert.throws(
     () => WyckoffPosition.fromJSON({ ...position, letter: 'ab' }),
@@ -406,7 +406,7 @@ test('a point of a JSON form is read by one reader, in every reader of a point',
   const distance = form(p2mg.wyckoffDistances([0.26, 0.3])[0]);
   const half = { numerator: 1, denominator: 2 };
   for (const [reader, name, json] of [
-    [(p) => SiteSymmetry.fromJSON({ ...site, site: p }), 'the site', site],
+    [(p) => SiteSymmetry.fromJSON({ ...site, site: p }), 'site', site],
     [(p) => WyckoffDistance.fromJSON({ ...distance, point: p }), 'point', distance],
   ]) {
     const operation = json === site ? 'SiteSymmetry.fromJSON' : 'WyckoffDistance.fromJSON';

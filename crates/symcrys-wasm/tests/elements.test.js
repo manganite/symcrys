@@ -189,6 +189,20 @@ test('a JSON form of an element that the crate never gives is refused', () => {
   throwsError(read({ ...json(mirror), inversionPoint: [r(0), r(0)] }), RangeError);
   throwsError(read({ ...json(mirror), axis: { indices: [1, 0, 0] } }), RangeError);
   throwsError(read({ kind: 'Centre', n: 1, location: json(mirror).location, axis: { indices: [1, 0] }, hasTimeReversal: false }), RangeError);
+  // The axis both ways: a mirror, a glide and a rotation of space have one, a rotation of the
+  // plane none; and it is no zero vector.
+  const missing = (kind, n) => `SymmetryElement.fromJSON: axis is missing: an element of the kind ${kind} of dimension ${n} has one`;
+  throwsError(read({ ...json(mirror), axis: undefined }), RangeError, missing('Mirror', 2));
+  throwsError(read({ ...json(glide), axis: undefined }), RangeError, missing('Glide', 2));
+  const rotation = (e) => e.kind === 'Rotation';
+  const point = PlaneGroup.of('p2').defaultSetting().symmetryElements().find(rotation);
+  throwsError(read({ ...json(point), axis: { indices: [1, 0] } }), RangeError,
+    'SymmetryElement.fromJSON: axis is given, but an element of the kind Rotation of dimension 2 has none');
+  const axis = CrystalClass.of('2').defaultSetting().symmetryElements().find(rotation);
+  throwsError(read({ ...json(axis), axis: undefined }), RangeError, missing('Rotation', 3));
+  throwsError(read({ ...json(mirror), axis: { indices: [1, 0, 0] } }), RangeError,
+    'SymmetryElement.fromJSON: axis is not of the dimension 2 of the location');
+  throwsError(read({ ...json(mirror), axis: { indices: [0, 0] } }), RangeError, 'SymmetryElement.fromJSON: axis is the zero vector, which is no direction');
   throwsError(read({ ...json(mirror), kind: 'Plane' }), TypeError);
   throwsError(read({ ...json(mirror), n: '2' }), TypeError);
   throwsError(read({ ...json(mirror), hasTimeReversal: 0 }), TypeError);
@@ -250,7 +264,7 @@ test('the asymmetric units are those printed', () => {
 });
 
 test('the edges are of the plane only', () => {
-  throwsError(() => LineGroup.of('pm').defaultSetting().asymmetricUnit().edges(), RangeError, 'AsymmetricUnit.edges: is asked of a unit of the plane, not of dimension 1');
+  throwsError(() => LineGroup.of('pm').defaultSetting().asymmetricUnit().edges(), RangeError, 'AsymmetricUnit.edges: the crate has this for units of dimension 2 only, not of dimension 1');
 });
 
 test('an asymmetric unit reads back from its JSON form and compares field by field', () => {

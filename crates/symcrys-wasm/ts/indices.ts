@@ -216,7 +216,8 @@ export class Hkl {
    * `undefined` for parallel faces. Of space only.
    *
    * @throws TypeError where `other` is no `Hkl`; a `RangeError` for a face not of space; a
-   * {@link SymcrysError} of the kind `ZeroVector` for (000), which is no face.
+   * {@link SymcrysError} of the kind `ZeroVector` for (000), which is no face, `Overflow` where an
+   * index of the axis is beyond ±(2⁵³ − 1).
    * @example
    * ```ts
    * import { Hkl } from 'symcrys';
@@ -399,7 +400,7 @@ export class Uvw {
    * reduced (Frank, _Acta Cryst._ **18**, 862 (1965), Eq. (20), p. 864). Of space only.
    *
    * @throws a `RangeError` for a direction not of space; a {@link SymcrysError} of the kind
-   * `ZeroVector` for `[000]`.
+   * `ZeroVector` for `[000]`, `Overflow` where an index of the result is beyond ±(2⁵³ − 1).
    * @example
    * ```ts
    * import { Uvw } from 'symcrys';
@@ -725,7 +726,8 @@ export class Uvtw {
   /**
    * The direction as `[uvw]`: `[u − t, v − t, w]` reduced (Frank, Eq. (19)).
    *
-   * @throws a {@link SymcrysError} of the kind `ZeroVector` for `[0000]`.
+   * @throws a {@link SymcrysError} of the kind `ZeroVector` for `[0000]`, `Overflow` where an index
+   * of the result is beyond ±(2⁵³ − 1).
    * @example
    * ```ts
    * import { Uvtw } from 'symcrys';
@@ -1117,7 +1119,7 @@ export class SymbolicIndices {
    *
    * @throws TypeError where `values` is no `Hkl`; a `RangeError` for values of another dimension;
    * a {@link SymcrysError} of the kind `InvalidInput` where i is not −(h + k) with the values or
-   * every index is zero.
+   * every index is zero, `Overflow` where an index is beyond ±(2⁵³ − 1).
    * @example
    * ```ts
    * import { Hkl, SymbolicIndices } from 'symcrys';

@@ -8,6 +8,7 @@ import { test } from 'node:test';
 import {
   BlackWhitePointGroup,
   CrystalClass,
+  Eigensymmetry,
   FriezeGroup,
   LineGroup,
   LinePointGroup,
@@ -235,4 +236,25 @@ test('every key writes its symbol, the text that toString() writes and of() read
       assert.equal(type.of(key.symbol()), key);
     }
   }
+});
+
+test('a forged key is a value of the wrong type wherever it is passed', () => {
+  // An instance of a class of keys that is none of its singletons, which a caller makes only by
+  // forging one, is refused as a value of the wrong type (rule X): as an argument with the
+  // package's text, as a receiver with the language's, as for every class of the package.
+  const forged = Object.create(CrystalClass.prototype);
+  const text = (operation, name) =>
+    `${operation}: ${name} must be a key of CrystalClass, one of its singletons, not another instance of CrystalClass`;
+  throwsError(() => CrystalClass.compare(forged, CrystalClass.of('1')), TypeError, text('CrystalClass.compare', 'a'));
+  throwsError(() => CrystalClass.of('1').equals(forged), TypeError, text('CrystalClass.equals', 'other'));
+  throwsError(() => MagneticPointGroup.white(forged), TypeError, text('MagneticPointGroup.white', 'the crystal class'));
+  throwsError(() => MagneticPointGroup.grey(forged), TypeError, text('MagneticPointGroup.grey', 'the crystal class'));
+  throwsError(() => Eigensymmetry.format({ kind: 'Class', crystalClass: forged }), TypeError,
+    text('Eigensymmetry.format', 'the crystal class'));
+  const forgedGroup = Object.create(BlackWhitePointGroup.prototype);
+  throwsError(() => MagneticPointGroup.blackWhite(forgedGroup), TypeError,
+    'MagneticPointGroup.blackWhite: the black-and-white group must be a key of BlackWhitePointGroup, one of ' +
+      'its singletons, not another instance of BlackWhitePointGroup');
+  assert.throws(() => forged.order(), TypeError);
+  assert.throws(() => forged.defaultSetting(), TypeError);
 });

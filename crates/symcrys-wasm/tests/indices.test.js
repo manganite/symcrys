@@ -108,7 +108,7 @@ test('equality and order are those of the crate', () => {
   assert.equal(Hkil.compare(new Hkil(0, 0, 0, 1), new Hkil(1, -1, 0, 0)), -1);
   assert.equal(Uvtw.compare(new Uvtw(2, -1, -1, 0), new Uvtw(2, -1, -1, 0)), 0);
   throwsError(() => Hkl.compare(new Hkl(1, 0), new Hkl(1, 0, 0)), RangeError,
-    'Hkl.compare: there are 3 entries in b, and the dimension is 2: pass 2 entries');
+    'Hkl.compare: b is of dimension 3, and the dimension is 2: pass one of dimension 2');
   throwsError(() => new Hkl(1, 0, 0).equals(new Uvw(1, 0, 0)), TypeError, 'Hkl.equals: other must be an instance of Hkl, not an instance of Uvw');
 });
 
@@ -126,8 +126,11 @@ test('the boundary refuses indices of another type, number or range', () => {
   throwsKind(() => new Uvtw(1, 1, 0, 0), 'InvalidInput');
   throwsKind(() => new Hkil(-(2 ** 53), 0, 2 ** 53, 0), 'Overflow');
   throwsError(() => new Hkl(1, 0).toHkil(), RangeError,
-    'Hkl.toHkil: the crate has it for indices of space only, and there are 2 entries in the indices: pass 3 entries');
-  throwsError(() => new Uvw(1).toUvtw(), RangeError);
+    'Hkl.toHkil: the crate has this for indices of dimension 3 only, not of dimension 2');
+  throwsError(() => new Uvw(1).toUvtw(), RangeError,
+    'Uvw.toUvtw: the crate has this for indices of dimension 3 only, not of dimension 1');
+  throwsError(() => new Hkl(1, 0, 0).zoneAxis(new Hkl(1, 0)), RangeError,
+    'Hkl.zoneAxis: the other face is of dimension 2, and the dimension is 3: pass one of dimension 3');
   throwsError(() => Hkl.parse('(1-1)', 4), RangeError,
     'Hkl.parse: the dimension is 4, and the crate computes in 1, 2 and 3 dimensions: pass 1, 2 or 3');
   throwsError(() => Hkl.parse('(1-1)', 2.5), TypeError, 'Hkl.parse: the dimension must be an integer, not 2.5');
@@ -263,7 +266,12 @@ test('the coordinates are those that ITA prints', () => {
   throwsKind(() => Coordinates.parse('x,y,z,w'), 'Parse');
   throwsError(() => new Coordinates({ linear: [[1, 0], [0, 1]], constant: [Rational.ZERO, 0] }), TypeError,
     'Coordinates: entry 1 of constant must be an instance of Rational, not number');
-  throwsError(() => new Coordinates({ linear: [[1, 0], [0, 1]], constant: [Rational.ZERO] }), RangeError);
+  throwsError(() => new Coordinates({ linear: [[1, 0], [0, 1]], constant: [Rational.ZERO] }), RangeError,
+    'Coordinates: there is 1 entry in constant, and the dimension is 2: pass 2 entries');
+  throwsError(() => new Coordinates({ linear: [[1, 0], [0]], constant: [Rational.ZERO, Rational.ZERO] }), RangeError,
+    'Coordinates: there is 1 entry in row 1 of linear, and the dimension is 2: pass 2 entries');
+  throwsError(() => Coordinates.fromJSON({ linear: [[1], [0]], constant: [{ numerator: 0, denominator: 1 }] }), RangeError,
+    'Coordinates.fromJSON: there is 1 entry in row 0 of linear, and the dimension is 2: pass 2 entries');
   throwsError(() => new Coordinates([[1, 0], [0, 1]], [Rational.ZERO, Rational.ZERO]), TypeError,
     'Coordinates: the coordinates must be an object, not an array');
   throwsError(() => new Coordinates({ linear: [[1, 0], {}], constant: [Rational.ZERO, Rational.ZERO] }), TypeError,

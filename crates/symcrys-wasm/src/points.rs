@@ -32,9 +32,7 @@ pub(crate) fn point<const N: usize>(
         Coefficients::read(kind, x, "the point", operation)?.fixed::<N>("the point", operation)?;
     let tolerance = tolerance(options_tolerance, operation)?;
     match fixed {
-        Fixed::Indices(_) => Err(Refusal::Type(format!(
-            "{operation}: the point is an array of coordinates, not indices"
-        ))),
+        Fixed::Indices(_) => Err(Coefficients::point_as_indices(operation)),
         Fixed::Exact(_) if tolerance.is_some() => Err(Refusal::Type(format!(
             "{operation}: an exact point is decided exactly: pass a tolerance with a point in \
              floating point only"
@@ -220,8 +218,11 @@ fn distance_options<const N: usize>(
 ) -> Result<WyckoffDistanceOptions<N>, Refusal> {
     let mut options = WyckoffDistanceOptions::default();
     if let Some(rows) = basis {
-        options =
-            options.lattice_basis(crate::lattice::lattice::<N>(rows, "the basis", operation)?);
+        options = options.lattice_basis(crate::lattice::lattice::<N>(
+            rows,
+            "the lattice basis",
+            operation,
+        )?);
     }
     if let Some(t) = tolerance {
         options = options

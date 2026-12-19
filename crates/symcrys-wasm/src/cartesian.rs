@@ -17,7 +17,10 @@ use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
 
 use crate::analyses::{entries, indices_result};
-use crate::arrays::{array, dimension, number_rows, numbers, square, vector};
+use crate::arrays::{
+    array, dimension, dimension_of_list, number_rows, numbers, only_of, square, square_of_value,
+    vector,
+};
 use crate::boundary::{Refusal, count_given, count_result, tolerance};
 use crate::flat::{Encode, Flat, Input, encode_fields};
 use crate::names::Member;
@@ -117,7 +120,12 @@ impl GivenOp {
         name: &str,
         operation: &'static str,
     ) -> Result<CartesianOp<N, T>, Refusal> {
-        let matrix = square::<f64, N>(self.matrix, &format!("the matrix of {name}"), operation)?;
+        let matrix = square_of_value::<f64, N>(
+            self.matrix,
+            name,
+            &format!("the matrix of {name}"),
+            operation,
+        )?;
         CartesianOp::new(matrix, T::of(self.time_reversal)).map_err(Refusal::of(operation))
     }
 }
@@ -127,20 +135,8 @@ impl GivenOp {
 /// dimensions; a `TypeError` for a list that mixes operations without and with time reversal
 /// (decision 4).
 fn kind_of_list(ops: &[GivenOp], operation: &'static str) -> Result<(usize, bool), Refusal> {
-    let Some(first) = ops.first() else {
-        return Err(Refusal::Range(format!(
-            "{operation}: the list of operations is empty, and the dimension is that of the \
-             operations: pass at least the identity"
-        )));
-    };
-    let (n, magnetic) = (first.dimension(), first.is_magnetic());
-    if let Some(i) = ops.iter().position(|op| op.dimension() != n) {
-        return Err(Refusal::Range(format!(
-            "{operation}: operation {i} is of dimension {}, operation 0 of dimension {n}: the \
-             operations of a group are of one dimension",
-            ops[i].dimension()
-        )));
-    }
+    let n = dimension_of_list(ops, GivenOp::dimension, operation)?;
+    let magnetic = ops.first().is_some_and(GivenOp::is_magnetic);
     if ops.iter().any(|op| op.is_magnetic() != magnetic) {
         return Err(Refusal::Type(format!(
             "{operation}: the operations of a group are all without or all with time reversal"
@@ -663,19 +659,14 @@ fn identified<K: PointGroupKey + Family + std::fmt::Display, const N: usize>(
 /// The refusal of a question of tensors of a group of the line or the plane, of dimension `n`:
 /// the tensor forms are those of space (decision 17).
 fn of_space(n: usize, operation: &'static str) -> Refusal {
-    Refusal::Range(format!(
-        "{operation}: the tensor forms are those of space: the crate asks them of a group of \
-         dimension 3 only, not {n}"
-    ))
+    only_of("groups of dimension 3", n, operation)
 }
 
 /// The refusal of the point group of a group of the line or the plane with time reversal: the
-/// magnetic point groups are those of space (decision 17).
-fn magnetic_refused(n: usize, operation: &'static str) -> Refusal {
-    Refusal::Range(format!(
-        "{operation}: the magnetic point groups are of space: the crate identifies a group with \
-         time reversal of dimension 3 only, not {n}"
-    ))
+/// magnetic point groups are those of space (decision 17); also of a site symmetry with time
+/// reversal (`SiteSymmetry.pointGroup`).
+pub(crate) fn magnetic_refused(n: usize, operation: &'static str) -> Refusal {
+    only_of("groups with time reversal of dimension 3", n, operation)
 }
 
 #[wasm_bindgen]
