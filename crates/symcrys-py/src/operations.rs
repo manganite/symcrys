@@ -634,8 +634,9 @@ impl SymOp {
     }
 
     /// The operation in the coordinate system that the change of coordinates `change` (P, p)
-    /// leads to, of the dimension of the operation: (P, p)⁻¹(W, w)(P, p) (ITA 2016 eq. (1.5.2.13),
-    /// p. 84). A point operation takes a change of basis only, p = 0.
+    /// leads to, of the dimension of the operation: (P, p)⁻¹(W, w)(P, p), W′ = P⁻¹WP and
+    /// w′ = P⁻¹(w + (W − I)p) (ITA 2016 eqs. (1.5.2.12) and (1.5.2.13), p. 84). A point operation
+    /// takes a change of basis only, p = 0.
     ///
     /// Raises `TypeError` for a value that is no `CoordinateChange`, `ValueError` for one of
     /// another dimension, `NotChangeOfBasisError` for a change with an origin shift of a point

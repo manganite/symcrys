@@ -447,3 +447,46 @@ def test_the_results_are_values() -> None:
         assert type(value).__name__ in repr(value)
     for translation in site.translations:
         assert not translation.flags.writeable and translation.dtype == np.int64
+
+
+def test_numbers_beyond_those_the_crate_holds_are_refused() -> None:
+    shear = SymOp([[1, 1], [0, 1]])
+    with pytest.raises(symcrys.NotFiniteError, match="SymOp.point"):
+        SymOp([[1]]).point([float("nan")])
+    with pytest.raises(symcrys.OutOfRangeError, match="SymOp.point"):
+        shear.point([1.7e308, 1.7e308])
+    # The subnormal numbers are numbers of floating point.
+    assert list(shear.point([5e-324, 0.0])) == [5e-324, 0.0]
+    with pytest.raises(symcrys.OverflowError, match="SymOp.point: entry 0 of x"):
+        SymOp([[1]]).point([Fraction(1, 2**63)])
+    large = SymOp([[1, 1], [0, 1]], [Fraction(2**62), Fraction(2**62)])
+    with pytest.raises(symcrys.OverflowError, match="SymOp.compose"):
+        large.compose(large)
+    with pytest.raises(symcrys.OverflowError, match="SymbolicIndex.value"):
+        SymbolicIndex([2, 0, 0], 0).value(Hkl(2**62, 0, 0))
+
+
+def test_the_enumerations_read_and_order_their_members_as_the_crate() -> None:
+    # Every class with a text form reads back each member from the text it writes, and every class
+    # with an order orders its members as they are defined, the order of the crate (`members.txt`).
+    from symcrys._enumerations import _Ordered, _Read
+
+    modules = [symcrys, symcrys.crystal_classes, symcrys.plane_point_groups,
+               symcrys.line_point_groups, symcrys.lattices]
+    classes = {
+        value
+        for module in modules
+        for value in vars(module).values()
+        if isinstance(value, type)
+        and issubclass(value, (_Read, _Ordered))
+        and not value.__name__.startswith("_")
+    }
+    assert len(classes) == 12
+    for cls in classes:
+        members = list(cls)
+        if issubclass(cls, _Read):
+            assert all(cls(str(m)) is m for m in members), cls
+            with pytest.raises(symcrys.ParseError):
+                cls("no member")
+        if issubclass(cls, _Ordered):
+            assert sorted(reversed(members)) == members, cls  # type: ignore[type-var]

@@ -7,6 +7,7 @@ from typing import ClassVar, Generic, Literal, TypeAlias, final, overload
 from typing_extensions import Self, TypeVar
 
 from symcrys._keys import _PointGroupKey
+from symcrys._types import PointGroupKey
 from symcrys._arrays import (
     FloatArray,
     FloatArrayLike,
@@ -135,17 +136,19 @@ POINTS_TOLERANCE_BOUND: float
 METRIC_TENSORS_TOLERANCE_BOUND: float
 COMPONENTS_TOLERANCE_BOUND: float
 
-# The keys of the families with settings, of the point groups, of the point groups without time
-# reversal and of the groups with translations.
+# The keys of the families with settings (`CatalogueKey` but `BlackWhitePointGroup`, MAPPING.md
+# decision 23), of the point groups without time reversal and of the groups with translations,
+# which the package names in no alias of its own (`AffineGroupKey` is not bound yet). The keys with
+# settings hold the base of the crystal classes, plane point groups and point groups of the line,
+# so that the methods it gives them alike type their settings by their own class (`_keys.py`).
 _SettingKey: TypeAlias = (
     _PointGroupKey | MagneticPointGroup | PlaneGroup | FriezeGroup | LineGroup
 )
-_PointKey: TypeAlias = CrystalClass | MagneticPointGroup | PlanePointGroup | LinePointGroup
 _Plain: TypeAlias = CrystalClass | PlanePointGroup | LinePointGroup
 _Affine: TypeAlias = PlaneGroup | FriezeGroup | LineGroup
 
 _K = TypeVar("_K", covariant=True, bound=_SettingKey)
-_I = TypeVar("_I", covariant=True, bound=_PointKey)
+_I = TypeVar("_I", covariant=True, bound=PointGroupKey)
 _T = TypeVar("_T", covariant=True, default=None)
 _W = TypeVar("_W", covariant=True, default=None)
 _X = TypeVar("_X", covariant=True)
@@ -508,8 +511,8 @@ class Setting(Generic[_K]):
     def generators(
         self: Setting[_SettingKey],
     ) -> list[SymOp[bool | None, FractionArray | None]]: ...
-    def describe_operations(self: Setting[_PointKey]) -> list[OperationDescription]: ...
-    def symbol_positions(self: Setting[_PointKey]) -> list[SymbolPosition]: ...
+    def describe_operations(self: Setting[PointGroupKey]) -> list[OperationDescription]: ...
+    def symbol_positions(self: Setting[PointGroupKey]) -> list[SymbolPosition]: ...
     @overload
     def site_symmetry(self: Setting[_Plain], x: Uvw) -> SiteSymmetry[Uvw, SymOp[None, None]]: ...
     @overload
@@ -524,16 +527,16 @@ class Setting(Generic[_K]):
     ) -> SiteSymmetry[Hkl, SymOp[bool, None]]: ...
     @overload
     def site_symmetry(
-        self: Setting[_PointKey], x: Uvw
+        self: Setting[PointGroupKey], x: Uvw
     ) -> SiteSymmetry[Uvw, SymOp[bool | None, None]]: ...
     @overload
     def site_symmetry(
-        self: Setting[_PointKey], x: Hkl
+        self: Setting[PointGroupKey], x: Hkl
     ) -> SiteSymmetry[Hkl, SymOp[bool | None, None]]: ...
     @overload
-    def orbit(self: Setting[_PointKey], x: Uvw) -> list[OrbitEntry[Uvw]]: ...
+    def orbit(self: Setting[PointGroupKey], x: Uvw) -> list[OrbitEntry[Uvw]]: ...
     @overload
-    def orbit(self: Setting[_PointKey], x: Hkl) -> list[OrbitEntry[Hkl]]: ...
+    def orbit(self: Setting[PointGroupKey], x: Hkl) -> list[OrbitEntry[Hkl]]: ...
     @overload
     def crystal_forms(self: Setting[CrystalClass]) -> list[CrystalForm[CrystalFormType]]: ...
     @overload

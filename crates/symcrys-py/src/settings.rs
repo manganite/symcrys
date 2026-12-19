@@ -86,13 +86,17 @@ macro_rules! families {
                      whose keys it names"
                 )));
             }
-            // A class is named by its name, any other value by its type.
+            // A class is named by its name, any other value by itself and its type.
             let given = match family.cast::<pyo3::types::PyType>() {
                 Ok(class) => format!(
                     "the class {}",
                     pyo3::types::PyTypeMethods::qualname(class)?
                 ),
-                Err(_) => crate::boundary::type_name(family),
+                Err(_) => format!(
+                    "{}, a value of {}",
+                    family.repr()?,
+                    crate::boundary::type_name(family)
+                ),
             };
             Err(Refusal::Type(format!(
                 "{operation}: family must be the class of a family with settings ({}), not {given}",
@@ -346,7 +350,7 @@ impl Setting {
             [CrystalClass: 3, MagneticPointGroup: 3, PlanePointGroup: 2, LinePointGroup: 1],
             |s, K, N| {
                 let place = Place::argument(OPERATION, "x");
-                match direction(x)? {
+                match direction(x, place)? {
                     Direction::Uvw => {
                         let uvw = Uvw::of_dimension::<N>(x, place, THE_SETTING)?;
                         SiteSymmetry::result(py, s.site_symmetry(uvw).of(OPERATION)?)
@@ -379,7 +383,7 @@ impl Setting {
             [CrystalClass: 3, MagneticPointGroup: 3, PlanePointGroup: 2, LinePointGroup: 1],
             |s, K, N| {
                 let place = Place::argument(OPERATION, "x");
-                match direction(x)? {
+                match direction(x, place)? {
                     Direction::Uvw => {
                         let uvw = Uvw::of_dimension::<N>(x, place, THE_SETTING)?;
                         OrbitEntry::list(py, s.orbit(uvw).of(OPERATION)?)
@@ -393,7 +397,8 @@ impl Setting {
         )
     }
 
-    /// The crystal forms of the setting, one per Wyckoff position of the faces, in ITA's order
+    /// The crystal forms of the setting by Wyckoff position of the faces, in ITA's order, each
+    /// position with its basic form, two for the cubic faces (hhl), and then its limiting forms
     /// (ITA 2016 Tables 3.2.3.1 and 3.2.3.2): the face forms of a crystal class, the edge forms of
     /// a plane point group, the forms of the line.
     ///
@@ -490,16 +495,17 @@ enum Direction {
     Hkl,
 }
 
-/// The kind of the direction `x`, a `Uvw` or an `Hkl`, else a `TypeError` (the points of the
-/// groups with translations are not bound yet).
-fn direction(x: &Bound<'_, PyAny>) -> Result<Direction> {
+/// The kind of the direction `x` at `place`, a `Uvw` or an `Hkl`, else a `TypeError` (the points
+/// of the groups with translations are not bound yet).
+fn direction(x: &Bound<'_, PyAny>, place: Place<'_>) -> Result<Direction> {
     if x.cast::<Uvw>().is_ok() {
         Ok(Direction::Uvw)
     } else if x.cast::<Hkl>().is_ok() {
         Ok(Direction::Hkl)
     } else {
         Err(Refusal::Type(format!(
-            "Setting.site_symmetry and Setting.orbit: x must be a Uvw or an Hkl, not {}",
+            "{}: {place} must be a Uvw or an Hkl, not {}",
+            place.operation,
             crate::boundary::type_name(x)
         )))
     }

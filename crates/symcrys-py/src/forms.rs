@@ -16,8 +16,8 @@ dimensional!(
 );
 
 /// A crystal form of a point group: the set of the faces (in the plane the edges, on the line
-/// the points) that the group generates from one, one per Wyckoff position of the faces
-/// (ITA 2016 § 3.2.1.2, pp. 721–723): its Wyckoff letter, its multiplicity, the oriented symbol of
+/// the points) that the group generates from one, a basic or a limiting form of a Wyckoff position
+/// of the faces (ITA 2016 § 3.2.1.2, pp. 721–723): its Wyckoff letter, its multiplicity, the oriented symbol of
 /// the site symmetry of its faces, whether it is basic (characteristic) or limiting, its type and
 /// the Miller indices of its first face. Generic over its type of form `F`: `CrystalFormType` in
 /// space, `PlaneCrystalFormType` in the plane, `LineCrystalFormType` on the line. A result that

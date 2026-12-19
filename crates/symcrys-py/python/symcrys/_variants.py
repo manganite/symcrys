@@ -37,6 +37,11 @@ class _Variant:
             raise TypeError(f"{cls.__name__} is made as one of its variants: {variants}")
         return super().__new__(cls)
 
+    def __post_init__(self) -> None:
+        # The fields are read as the crate reads them where the native module writes the text of
+        # the value, which refuses a field of another type or range (`TypeError`, `ValueError`).
+        str(self)
+
     def __eq__(self, other: object) -> bool:
         if type(other) is not type(self):
             return NotImplemented

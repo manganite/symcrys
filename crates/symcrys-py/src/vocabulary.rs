@@ -233,7 +233,7 @@ macro_rules! by_ordered_type {
 pub(crate) fn read_member(type_: &str, value: &Bound<'_, PyAny>) -> PyResult<&'static str> {
     by_read_type!(type_, |T| {
         let operation = T::CLASS;
-        let text = text(value, Place::argument(operation, "the text"))?;
+        let text = text(value, Place::argument(operation, "text"))?;
         Ok(text.parse::<T>().of(operation)?.name())
     })
 }

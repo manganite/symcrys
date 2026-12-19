@@ -262,13 +262,29 @@ def declared_signatures(cls: type, names: tuple[str, ...]) -> int:
     for base in cls.__mro__:
         if not is_package_class(base) or not any(n in vars(base) for n in names):
             continue
-        if any(is_native(vars(base)[n]) for n in names if n in vars(base)):
+        values = [vars(base)[n] for n in names if n in vars(base)]
+        if any(is_native(getattr(v, "__func__", v)) for v in values):
             functions = stub_functions(base, names)
+        elif not any(
+            inspect.isfunction(v) or isinstance(v, (staticmethod, classmethod)) for v in values
+        ):
+            return 1  # a property, a getter or a constant has one signature
         else:
-            tree = ast.parse(inspect.getsource(base))
-            node = tree.body[0]
-            assert isinstance(node, ast.ClassDef), f"the source of {base.__qualname__}"
-            functions = [n for n in node.body if isinstance(n, ast.FunctionDef) and n.name in names]
+            # The class of the source that defines the function, by the name it was defined
+            # under (a variant nested by `_nest` keeps it in the qualified name of its methods);
+            # a function the source does not hold (of a `dataclass`) has one signature.
+            function = next(v for v in values if inspect.isfunction(v) or hasattr(v, "__func__"))
+            owner = getattr(function, "__func__", function).__qualname__.rsplit(".", 1)[0]
+            module = importlib.import_module(base.__module__)
+            assert module.__file__ is not None
+            tree = ast.parse(Path(module.__file__).read_text(encoding="utf-8"))
+            classes = [n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == owner]
+            functions = [
+                n
+                for c in classes
+                for n in c.body
+                if isinstance(n, ast.FunctionDef) and n.name in names
+            ]
         overloads = [f for f in functions if is_overload(f)]
         return len(overloads) or 1
     raise Unreadable(f"{cls.__qualname__} defines none of {names}")
@@ -454,7 +470,7 @@ class Package:
         of a constructor (`X(…)`) those of the class, of a member those of the member."""
         spec = read_cell(row.cell)[0]
         names: tuple[str, ...]
-        if spec[0] == "top":
+        if spec[0] == "top" and re.match(r"`[A-Z]\w*\(", row.cell):
             cls = self.top(spec[1], row)
             names = CONSTRUCTORS
         elif spec[0] == "member":
@@ -575,9 +591,13 @@ def test_every_counterpart_is_bound_or_listed_as_missing() -> None:
             if not package.exists(row):
                 missing.add(row.rust)
                 continue
+            # Every row of a member or a constructor: a cell of one signature has no more declared.
             named = signatures_of(row.cell)
-            if named > 1:
+            try:
                 overloaded[row.rust] = (named, package.signature_count(row))
+            except Unreadable:
+                if named > 1:
+                    raise
         except Unreadable as e:
             errors.append(f"`{row.rust}`: the cell is not read by the rule of the mapping: {e}")
             continue
@@ -604,7 +624,7 @@ def test_every_counterpart_is_bound_or_listed_as_missing() -> None:
     listed_overloads: dict[str, int] = defaultdict(int)
     for line in listed:
         if m := OVERLOAD.match(line):
-            if m.group(1) not in overloaded:
+            if overloaded.get(m.group(1), (1, 0))[0] < 2:
                 errors.append(
                     f"`{line}` names a signature of no bound row whose cell names several: "
                     "remove it from tests/missing.txt"
