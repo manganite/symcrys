@@ -385,6 +385,12 @@ pub(crate) trait Holohedries: PointGroupKey {
 
     /// The lattice systems on whose lattices the group acts, those of its crystal system.
     fn lattice_systems_of(key: Self) -> &'static [Self::System];
+
+    /// The holohedry of the group, that of the lattice systems on whose lattices it acts
+    /// ([`holohedry`]): for a trigonal class the hexagonal holohedry `6/mmm`.
+    fn holohedry_of(key: Self) -> Self {
+        holohedry(Self::lattice_systems_of(key))
+    }
 }
 
 /// The holohedry of lattice systems: of the groups of the family that act on the lattices of one of

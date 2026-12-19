@@ -1,9 +1,15 @@
 //! An entry of a symbol does not depend on the representative of its set of directions; the
 //! characters of a group with translations follow from reflections and glide reflections modulo
-//! the integer translations; the short symbol leaves out what the conventions say.
+//! the integer translations, and are those of its symmetry elements; the short symbol leaves out
+//! what the conventions say.
 
 use super::*;
-use crate::catalogue::{CatalogueKey, CrystalSystem, MagneticPointGroup, PlaneCrystalSystem};
+use crate::analysis::{SymmetryElement, SymmetryElementKind};
+use crate::catalogue::plane::PlaneCoordinateSystem;
+use crate::catalogue::{
+    CatalogueKey, CrystalSystem, FriezeGroup, LineGroup, MagneticPointGroup, PlaneCrystalSystem,
+    PlaneGroup,
+};
 use crate::math::Rational;
 use crate::op::NonMagnetic;
 
@@ -12,7 +18,7 @@ fn every_representative_of_a_set_of_directions_gives_the_same_entry() {
     for &group in MagneticPointGroup::ALL {
         for &setting in group.settings() {
             let elements = elements(setting.operations());
-            for set in MagneticPointGroup::symmetry_directions_of(setting) {
+            for set in setting.symmetry_directions() {
                 let first = position(&elements, direction(set[0].0));
                 for &d in *set {
                     assert_eq!(
@@ -77,6 +83,78 @@ fn a_set_of_directions_is_m_before_g_before_1() {
     assert_eq!(character_of(&[identity, mirror], along_b), '1');
     // A normal −[10] is along [10].
     assert_eq!(character_of(&[mirror], &[Uvw([-1, 0])]), 'm');
+}
+
+/// That the entries of the full symbol `full` of a group with translations, after its lattice
+/// letter and the rotation point where the coordinate system `system` has one, are along each set
+/// of its symmetry directions the characters of the symmetry elements `elements`: `m` where a
+/// mirror has its normal in the set, `g` where a glide has and no mirror does, `1` otherwise; an
+/// entry the symbol leaves out is `1`, and the symbol has no entry beyond the sets.
+fn assert_characters_of_elements<C: SymmetryDirections<N>, const N: usize>(
+    full: &str,
+    system: C,
+    elements: &[SymmetryElement<N>],
+) {
+    let skipped = 1 + usize::from(C::ROTATION_POINT);
+    let entries: Vec<&str> = full.split_whitespace().skip(skipped).collect();
+    let directions = system.symmetry_directions();
+    assert!(
+        entries.len() <= directions.len(),
+        "{full}: more entries than sets of directions"
+    );
+    for (i, set) in directions.iter().enumerate() {
+        let normals: Vec<[i64; N]> = set.iter().map(|d| direction(d.0)).collect();
+        let along = |kind: SymmetryElementKind| {
+            elements.iter().any(|e| {
+                e.kind == kind && e.axis.is_some_and(|a| normals.contains(&direction(a.0)))
+            })
+        };
+        let expected = if along(SymmetryElementKind::Mirror) {
+            "m"
+        } else if along(SymmetryElementKind::Glide) {
+            "g"
+        } else {
+            "1"
+        };
+        assert_eq!(
+            entries.get(i).copied().unwrap_or("1"),
+            expected,
+            "{full}: the entry along {:?}",
+            set[0]
+        );
+    }
+}
+
+#[test]
+fn the_characters_of_a_symbol_are_those_of_the_symmetry_elements() {
+    for &group in PlaneGroup::ALL {
+        for &s in group.settings() {
+            assert_characters_of_elements(
+                s.full_symbol(),
+                s.coordinate_system(),
+                s.symmetry_elements(),
+            );
+        }
+    }
+    // A frieze symbol reads along [10] and [01] (`SymbolFamily::compute` of `FriezeGroup`).
+    for &group in FriezeGroup::ALL {
+        for &s in group.settings() {
+            assert_characters_of_elements(
+                s.full_symbol(),
+                PlaneCoordinateSystem::Rectangular,
+                s.symmetry_elements(),
+            );
+        }
+    }
+    for &group in LineGroup::ALL {
+        for &s in group.settings() {
+            assert_characters_of_elements(
+                s.full_symbol(),
+                s.coordinate_system(),
+                s.symmetry_elements(),
+            );
+        }
+    }
 }
 
 fn strings(positions: &[&str]) -> Vec<String> {

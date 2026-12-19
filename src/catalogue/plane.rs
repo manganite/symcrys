@@ -15,7 +15,7 @@
 #![allow(clippy::used_underscore_items)]
 
 mod cartesian;
-mod data;
+pub(super) mod data;
 mod descriptions;
 mod forms;
 mod positions;
@@ -115,11 +115,7 @@ impl affine_group::sealed::Affine for PlaneGroup {
         setting: Setting<Self>,
     ) -> <Self::Operation as affine_group::sealed::Operation>::Conventions {
         Conventions {
-            symbol: Symbol::Oriented {
-                rotation_point: true,
-                directions: setting.coordinate_system().symmetry_directions(),
-                set_order: SetOrder::Kind,
-            },
+            symbol: Symbol::oriented(setting.coordinate_system(), SetOrder::Kind),
             first: positions::FIRST_POINTS
                 .iter()
                 .find(|(group, _)| *group == setting.key())

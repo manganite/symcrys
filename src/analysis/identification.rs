@@ -510,6 +510,12 @@ impl<const N: usize> AffineGroup<N> {
     /// onto it modulo ℤᴺ: (P⁻¹WP, P⁻¹(w + (W − I)p)), computed in exact fractions; none where the
     /// changed operations are not the group. A changed translation that does not fit once reduced
     /// is no translation of an element.
+    ///
+    /// The change is written out here rather than made by [`AffineOp::transformed`]: p is a
+    /// candidate origin, the constant of a flat in exact fractions of any length, and the changed
+    /// translation is reduced modulo ℤᴺ before it must fit, where it refuses this candidate;
+    /// `transformed` takes p as a [`CoordinateChange`] in rationals and refuses with an overflow a
+    /// translation that does not fit before its reduction.
     fn correspondence_under(
         &self,
         ops: &[AffineOp<N>],
@@ -581,7 +587,10 @@ fn changes_of_basis<const N: usize>() -> Vec<(Matrix<i64, N>, Matrix<i64, N>)> {
 }
 
 /// Whether P⁻¹WP for the linear parts W of a setting, `own`, are the linear parts of the group,
-/// with P and P⁻¹ the pair `turn`.
+/// with P and P⁻¹ the pair `turn`. P is one of the unimodular [`changes_of_basis`], whose inverse
+/// is an integer matrix, so that P⁻¹WP is the product of integer matrices, without the rational
+/// conjugation and the decision whether it is an integer matrix that [`PointOp::transformed`]
+/// makes for any P.
 fn carries_linear_parts<const N: usize>(
     own: &[Matrix<i64, N>],
     (turn, q): &(Matrix<i64, N>, Matrix<i64, N>),

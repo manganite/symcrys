@@ -2,9 +2,10 @@
 //! algorithm in every dimension (ITA 2016 § 2.1.3.4, pp. 151–152, and Chapter 3.2).
 //!
 //! A full symbol is a sequence of positions: the lattice letter of a group with translations; in
-//! the plane and on the frieze the rotation point, the highest order of a rotation; then one entry
-//! per set of symmetry directions of the setting (ITA 2016 Table 2.1.3.1, p. 151), read along its
-//! printed representative. A symbol without a position is that of the origin, `1` or `-1`. Which
+//! the plane and on the frieze the rotation point, the highest order of a rotation, where the
+//! coordinate system has one ([`SymmetryDirections::ROTATION_POINT`]); then one entry per set of
+//! symmetry directions of the setting (ITA 2016 Table 2.1.3.1, p. 151), read along its printed
+//! representative. A symbol without a position is that of the origin, `1` or `-1`. Which
 //! `1`s a symbol leaves out, which `n/m` its short symbol writes `m` and whether that one leaves
 //! out its `1`s are the print conventions of each dimension and crystal system ([`Conventions`]),
 //! data of the families.
@@ -13,7 +14,7 @@ use crate::analysis::classification::classify;
 use crate::analysis::descriptions::DescriptionFamily;
 use crate::analysis::elements::{Element, direction, elements};
 use crate::basis::Uvw;
-use crate::catalogue::{Cache, CatalogueKey, PointGroupKey, Setting, sealed};
+use crate::catalogue::{Cache, CatalogueKey, PointGroupKey, Setting, SymmetryDirections, sealed};
 use crate::group::PointGroupMap;
 use crate::group::translations::TranslationLattice;
 use crate::math::{Matrix, Vector};
@@ -40,9 +41,6 @@ pub(crate) enum OmittedOnes {
 /// convention data of the families (ITA 2016 § 2.1.3.4, pp. 151–152).
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Conventions {
-    /// Whether the symbol begins with the rotation point, the highest order of a rotation: the
-    /// symbols of the plane and of the frieze groups.
-    pub(crate) rotation_point: bool,
     /// Which positions `1` the full symbol leaves out.
     pub(crate) omitted: OmittedOnes,
     /// The orders n of the entries `n/m` that the short symbol writes `m`: 2 (and 4 in the cubic
@@ -65,16 +63,15 @@ pub(crate) struct SettingSymbols {
     pub(crate) entries: Box<[Option<Box<str>>]>,
 }
 
-/// The entries of the positions of a symbol along `count` sets of symmetry directions: after
-/// the rotation point where the conventions have one, none where the symbol leaves them out (the
-/// positions a symbol keeps are the first ones).
-pub(crate) fn entries(
+/// The entries of the positions of a symbol along the sets of symmetry directions of the
+/// coordinate system `system`: after its rotation point where it has one, none where the symbol
+/// leaves them out (the positions a symbol keeps are the first ones).
+pub(crate) fn entries<C: SymmetryDirections<N>, const N: usize>(
     positions: &[String],
-    conventions: Conventions,
-    count: usize,
+    system: C,
 ) -> Box<[Option<Box<str>>]> {
-    let offset = usize::from(conventions.rotation_point);
-    (0..count)
+    let offset = usize::from(C::ROTATION_POINT);
+    (0..system.symmetry_directions().len())
         .map(|i| positions.get(i + offset).map(|p| p.as_str().into()))
         .collect()
 }
@@ -298,17 +295,17 @@ fn assembled(
 }
 
 /// The positions of the full symbol of a setting of a point group, with primes for time
-/// reversal, along its symmetry directions.
-fn point_positions<const N: usize, T: TimeReversal>(
+/// reversal, along the symmetry directions of its coordinate system `system`.
+fn point_positions<C: SymmetryDirections<N>, const N: usize, T: TimeReversal>(
     operations: &[PointOp<N, T>],
-    directions: &[&[Uvw<N>]],
+    system: C,
     conventions: Conventions,
 ) -> Vec<String> {
     let elements = elements(operations);
-    let rotation = conventions
-        .rotation_point
+    let rotation = C::ROTATION_POINT
         .then(|| highest_rotation(operations.iter().map(SymOp::linear_part)).to_string());
-    let entries = directions
+    let entries = system
+        .symmetry_directions()
         .iter()
         .map(|set| position(&elements, direction(set[0].0)))
         .collect();
@@ -316,13 +313,14 @@ fn point_positions<const N: usize, T: TimeReversal>(
 }
 
 /// The positions of the full symbol of a group with translations after its lattice letter, along
-/// its symmetry directions, a glide reflection written `glide`: the rotation point and the entry
-/// of the origin those of its point group, the entries along the directions from the operations,
-/// each with the element of its linear part that the map onto the point group gives.
-fn affine_positions<const N: usize>(
+/// the symmetry directions of the coordinate system `system`, a glide reflection written `glide`:
+/// the rotation point and the entry of the origin those of its point group, the entries along the
+/// directions from the operations, each with the element of its linear part that the map onto the
+/// point group gives.
+fn affine_positions<C: SymmetryDirections<N>, const N: usize>(
     operations: &[AffineOp<N>],
     point: &PointGroupMap<N>,
-    directions: &[&[Uvw<N>]],
+    system: C,
     conventions: Conventions,
     glide: char,
 ) -> Vec<String> {
@@ -332,10 +330,10 @@ fn affine_positions<const N: usize>(
         .iter()
         .map(|&j| point_elements[j])
         .collect();
-    let rotation = conventions
-        .rotation_point
+    let rotation = C::ROTATION_POINT
         .then(|| highest_rotation(point.operations().iter().map(SymOp::linear_part)).to_string());
-    let entries = directions
+    let entries = system
+        .symmetry_directions()
         .iter()
         .map(|set| character(operations, &linear, set, glide).to_string())
         .collect();
@@ -353,6 +351,11 @@ fn affine_positions<const N: usize>(
 /// reflection is the axis of its classification. It also serves the frieze groups, whose lattice
 /// is ℤa: their translations are (t, 0), so that w + Ww lies in (I + W)ℤ² exactly where it lies in
 /// (I + W)ℤa.
+///
+/// It is decided from the operations, not read from the symmetry elements of the setting, which
+/// tell mirrors from glides as well: the symbols of every group of a family are computed to read
+/// any one symbol (the index of `FromStr`), the elements of a setting only when they are asked
+/// for, at several times the cost. A test holds the two equal over the catalogue.
 fn character<const N: usize>(
     operations: &[AffineOp<N>],
     linear: &[Element<N>],
@@ -477,7 +480,7 @@ where
 {
     point_positions(
         setting.operations(),
-        K::symmetry_directions_of(setting),
+        setting.coordinate_system(),
         conventions,
     )
 }
@@ -514,7 +517,7 @@ where
             rule: short.clone(),
             short,
             full: full.into(),
-            entries: entries(&p, conventions, K::symmetry_directions_of(s).len()),
+            entries: entries(&p, s.coordinate_system()),
         });
     }
     Symbols {
@@ -536,12 +539,12 @@ pub(crate) struct AffineStyle {
 }
 
 /// The symbols of a group with translations in its one setting, of the operations `operations`
-/// and their map `point` onto the point group: the lattice letter and the positions along its symmetry
-/// directions; the key is its short symbol.
-pub(crate) fn affine_symbols<const N: usize>(
+/// and their map `point` onto the point group: the lattice letter and the positions along the
+/// symmetry directions of the coordinate system `system`; the key is its short symbol.
+pub(crate) fn affine_symbols<C: SymmetryDirections<N>, const N: usize>(
     operations: &[AffineOp<N>],
     point: &PointGroupMap<N>,
-    directions: &[&[Uvw<N>]],
+    system: C,
     conventions: Conventions,
     style: AffineStyle,
 ) -> Symbols {
@@ -550,7 +553,7 @@ pub(crate) fn affine_symbols<const N: usize>(
         glide,
         printed_full,
     } = style;
-    let p = affine_positions(operations, point, directions, conventions, glide);
+    let p = affine_positions(operations, point, system, conventions, glide);
     let short_p = short_positions(&p, conventions);
     let short: Box<str> = joined(Some(letter), &short_p).into();
     let full = if printed_full {

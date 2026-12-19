@@ -10,6 +10,7 @@
 mod symbols;
 
 use super::affine_group::{self, AffineGroupKey, AffineSetting};
+use super::plane::data as plane_data;
 use super::{
     Cache, CatalogueKey, PlaneCrystalSystem, PlanePointGroup, Setting, SettingQuery, sealed, select,
 };
@@ -82,11 +83,7 @@ impl affine_group::sealed::Affine for FriezeGroup {
         setting: Setting<Self>,
     ) -> <Self::Operation as affine_group::sealed::Operation>::Conventions {
         Conventions {
-            symbol: Symbol::Oriented {
-                rotation_point: true,
-                directions: setting.coordinate_system().symmetry_directions(),
-                set_order: SetOrder::Kind,
-            },
+            symbol: Symbol::oriented(setting.coordinate_system(), SetOrder::Kind),
             letters: Letters::Rule,
             first: Vec::new(),
         }
@@ -112,7 +109,9 @@ impl CatalogueKey for FriezeGroup {
 }
 
 /// A selected generator (W, w) with w = (wₓ/2, 0): the frieze groups need no other translation.
-type Generator = ([[i64; 2]; 2], i64);
+/// W is a matrix of the plane point groups, whose settings the point groups of the frieze groups
+/// are.
+type Generator = (Matrix<i64, 2>, i64);
 
 /// The data of a frieze group: the selected generators of Vol. E (the line "Generators selected"
 /// without the identity and the lattice translation t(1) that begin it), and as convention data
@@ -123,15 +122,15 @@ struct Data {
 }
 
 /// −x, −y: the twofold rotation about the origin.
-const TWOFOLD: Generator = ([[-1, 0], [0, -1]], 0);
+const TWOFOLD: Generator = (plane_data::TWOFOLD, 0);
 /// −x, y: the reflection in the line x = 0.
-const MIRROR_X: Generator = ([[-1, 0], [0, 1]], 0);
+const MIRROR_X: Generator = (plane_data::MIRROR_X, 0);
 /// −x + 1/2, y: the reflection in the line x = 1/4.
-const MIRROR_QUARTER: Generator = ([[-1, 0], [0, 1]], 1);
+const MIRROR_QUARTER: Generator = (plane_data::MIRROR_X, 1);
 /// x, −y: the reflection in the line y = 0.
-const MIRROR_Y: Generator = ([[1, 0], [0, -1]], 0);
+const MIRROR_Y: Generator = (plane_data::MIRROR_Y, 0);
 /// x + 1/2, −y: the glide reflection in the line y = 0.
-const GLIDE_Y: Generator = ([[1, 0], [0, -1]], 1);
+const GLIDE_Y: Generator = (plane_data::MIRROR_Y, 1);
 
 /// 0 ≤ x ≤ 1, as −x ≤ 0 and x ≤ 1.
 const X_TO_ONE: [[i64; 3]; 2] = [[-1, 0, 0], [1, 0, 1]];
@@ -170,12 +169,7 @@ impl Entry {
                 let t = Rational::try_from(t)
                     .and_then(|t| t.checked_mul(half))
                     .expect(DATA);
-                AffineOp::new(
-                    Matrix::new(w),
-                    Vector::new([t, Rational::ZERO]),
-                    NonMagnetic,
-                )
-                .expect(DATA)
+                AffineOp::new(w, Vector::new([t, Rational::ZERO]), NonMagnetic).expect(DATA)
             })
             .collect();
         Self {

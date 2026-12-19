@@ -55,11 +55,7 @@ impl Family<3> for CrystalClass {
             symbol: if system == CrystalSystem::Monoclinic {
                 Symbol::Unoriented
             } else {
-                Symbol::Oriented {
-                    rotation_point: false,
-                    directions: setting.coordinate_system().symmetry_directions(),
-                    set_order: SetOrder::Directions,
-                }
+                Symbol::oriented(setting.coordinate_system(), SetOrder::Directions)
             },
             derivation: setting.derivation(),
         }

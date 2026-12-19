@@ -151,11 +151,7 @@ fn the_special_positions_of_four_space_groups_are_those_printed() {
     {
         let name = &group.heading;
         let conventions = Conventions {
-            symbol: Symbol::Oriented {
-                rotation_point: false,
-                directions: system.symmetry_directions(),
-                set_order: SetOrder::Kind,
-            },
+            symbol: Symbol::oriented(system, SetOrder::Kind),
             letters: Letters::Rule,
             first: Vec::new(),
         };
@@ -304,11 +300,7 @@ fn an_entry_n_over_m_is_shortened_as_the_short_symbol_of_the_site_group_writes_i
     // Pm-3m (ITA 2006, No. 221, p. 673): 1a m-3m, a cubic site-symmetry group whose 4/m is written
     // m; 3c 4/mm.m, a tetragonal site-symmetry group 4/mmm along x whose 4/m stays and whose 2/m is
     // written m; 6e 4m.m, without an entry n/m.
-    let symbol = Symbol::Oriented {
-        rotation_point: false,
-        directions: CoordinateSystem::Cubic.symmetry_directions(),
-        set_order: SetOrder::Kind,
-    };
+    let symbol = Symbol::oriented(CoordinateSystem::Cubic, SetOrder::Kind);
     let cubic = signed_permutations(|_| true);
     let along_x = signed_permutations(|w| w[0][0] != 0);
     let fourfold_along_x = signed_permutations(|w| w[0][0] == 1);

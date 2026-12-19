@@ -1,12 +1,29 @@
 //! The symmetry directions of the conventional coordinate systems of space, of the plane and of the
 //! line, data of their families: the directions an oriented Hermann–Mauguin or site-symmetry
 //! symbol reads along, for point groups and groups with translations alike. Each kind of
-//! coordinate system has them by one method of one shape, `symmetry_directions`.
+//! coordinate system has them by the trait [`SymmetryDirections`].
 
 use super::line::LineCoordinateSystem;
 use super::plane::PlaneCoordinateSystem;
 use super::point::CoordinateSystem;
 use crate::basis::Uvw;
+
+/// A kind of conventional coordinate system of N dimensions with its symmetry directions, the rows
+/// of ITA 2016 Table 2.1.3.1 (p. 151): [`CoordinateSystem`] in space, [`PlaneCoordinateSystem`] in
+/// the plane, [`LineCoordinateSystem`] on the line. An oriented Hermann–Mauguin or site-symmetry
+/// symbol has one position per set of symmetry directions, after the rotation point where the
+/// coordinate system has one.
+pub(crate) trait SymmetryDirections<const N: usize>: Copy {
+    /// Whether the first position of a symbol is the rotation point: the primary position of the
+    /// table in two dimensions, the point of the plane a rotation leaves fixed, which is no
+    /// direction of the plane.
+    const ROTATION_POINT: bool;
+
+    /// The symmetry directions by position of the full Hermann–Mauguin symbol, after the rotation
+    /// point where there is one: each position a set of equivalent directions \[uvw\] in printed
+    /// order and with printed signs, the printed representative first.
+    fn symmetry_directions(self) -> &'static [&'static [Uvw<N>]];
+}
 
 // Convention data (GUIDE.md §3): the symmetry directions of ITA 2016 Table 2.1.3.1 (p. 151),
 // grouped by position of the full symbol, in the printed order; which representative of a set and
@@ -51,13 +68,13 @@ const CUBIC: [&[Uvw<3>]; 3] = [
     ],
 ];
 
-impl CoordinateSystem {
-    /// The symmetry directions of ITA 2016 Table 2.1.3.1 (p. 151) of the coordinate system, by
-    /// position of the full Hermann–Mauguin symbol (primary, secondary, tertiary), each position a
-    /// set of equivalent directions \[uvw\] in printed order and with printed signs, the printed
-    /// representative first: for the monoclinic coordinate system a, b and c; none for the
-    /// triclinic one.
-    pub(crate) fn symmetry_directions(self) -> &'static [&'static [Uvw<3>]] {
+impl SymmetryDirections<3> for CoordinateSystem {
+    /// Space has no rotation point.
+    const ROTATION_POINT: bool = false;
+
+    /// By position of the full symbol (primary, secondary, tertiary): for the monoclinic
+    /// coordinate system a, b and c; none for the triclinic one.
+    fn symmetry_directions(self) -> &'static [&'static [Uvw<3>]] {
         match self {
             Self::Triclinic => &[],
             Self::Monoclinic | Self::Orthorhombic => &ORTHORHOMBIC,
@@ -77,19 +94,20 @@ impl CoordinateSystem {
 // Table 1.2.4.1(b) (p. 8); [10] and [01], the directions of the conventional basis (ab), are the
 // positions of the symbol of every frieze group.
 
-pub(super) const RECTANGULAR: [&[Uvw<2>]; 2] = [&[Uvw([1, 0])], &[Uvw([0, 1])]];
+const RECTANGULAR: [&[Uvw<2>]; 2] = [&[Uvw([1, 0])], &[Uvw([0, 1])]];
 const SQUARE: [&[Uvw<2>]; 2] = [&[Uvw([1, 0]), Uvw([0, 1])], &[Uvw([1, -1]), Uvw([1, 1])]];
 const HEXAGONAL_PLANE: [&[Uvw<2>]; 2] = [
     &[Uvw([1, 0]), Uvw([0, 1]), Uvw([-1, -1])],
     &[Uvw([1, -1]), Uvw([1, 2]), Uvw([-2, -1])],
 ];
 
-impl PlaneCoordinateSystem {
-    /// The symmetry directions of ITA 2016 Table 2.1.3.1 (p. 151, "Two dimensions") of the
-    /// coordinate system, by position of the full Hermann–Mauguin symbol after the rotation point
-    /// (secondary, tertiary), each position a set of equivalent directions \[uv\] in printed
-    /// order and with printed signs, the printed representative first; none for the oblique one.
-    pub(crate) fn symmetry_directions(self) -> &'static [&'static [Uvw<2>]] {
+impl SymmetryDirections<2> for PlaneCoordinateSystem {
+    /// The primary position of Table 2.1.3.1 in two dimensions is the rotation point.
+    const ROTATION_POINT: bool = true;
+
+    /// By position of the full symbol after the rotation point (secondary, tertiary), ITA 2016
+    /// Table 2.1.3.1 (p. 151, "Two dimensions"); none for the oblique coordinate system.
+    fn symmetry_directions(self) -> &'static [&'static [Uvw<2>]] {
         match self {
             Self::Oblique => &[],
             Self::Rectangular => &RECTANGULAR,
@@ -104,12 +122,12 @@ impl PlaneCoordinateSystem {
 // print names no symmetry direction on a line.
 const LINE: [&[Uvw<1>]; 1] = [&[Uvw([1])]];
 
-impl LineCoordinateSystem {
-    /// The symmetry direction of the line, by position of the symbol: \[1\], the one position.
-    // The one kind needs no `self`; the method has it for the one shape of the methods of the
-    // other kinds, by which every family reads `setting.coordinate_system().symmetry_directions()`.
-    #[allow(clippy::unused_self)]
-    pub(crate) fn symmetry_directions(self) -> &'static [&'static [Uvw<1>]] {
+impl SymmetryDirections<1> for LineCoordinateSystem {
+    /// A line has no rotation point.
+    const ROTATION_POINT: bool = false;
+
+    /// \[1\], the one position.
+    fn symmetry_directions(self) -> &'static [&'static [Uvw<1>]] {
         &LINE
     }
 }

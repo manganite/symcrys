@@ -29,7 +29,6 @@ use crate::analysis::wyckoff::{
     Conventions, Family, Frame, Letters, PointConventions, SetOrder, Symbol, WyckoffPosition,
 };
 use crate::analysis::{AsymmetricUnit, CrystalForm, Inequality};
-use crate::basis::Uvw;
 use crate::catalogue::LineCrystalFormType;
 use crate::error::Result;
 use crate::group::translations::TranslationLattice;
@@ -178,11 +177,7 @@ impl affine_group::sealed::Affine for LineGroup {
         setting: Setting<Self>,
     ) -> <Self::Operation as affine_group::sealed::Operation>::Conventions {
         Conventions {
-            symbol: Symbol::Oriented {
-                rotation_point: false,
-                directions: setting.coordinate_system().symmetry_directions(),
-                set_order: SetOrder::Kind,
-            },
+            symbol: Symbol::oriented(setting.coordinate_system(), SetOrder::Kind),
             letters: Letters::Rule,
             first: Vec::new(),
         }
@@ -224,8 +219,10 @@ fn point_group_of_symbol(key: LineGroup) -> LinePointGroup {
 /// Table 2.1.1.1, p. 143, block "One dimension"; § 2.1.3.16, p. 172): the counterpart of
 /// [`CoordinateSystem`](super::point::CoordinateSystem) in space and of
 /// [`PlaneCoordinateSystem`](super::plane::PlaneCoordinateSystem) in the plane, of one kind. It is
-/// a type where the crystal system and the lattice system of the line are `()`, as it carries the
-/// method `symmetry_directions` of the other kinds, by which every family reads its directions.
+/// a type where the crystal system and the lattice system of the line are `()`, as it carries
+/// [`SymmetryDirections`](super::SymmetryDirections) like the other kinds, by which every family
+/// reads its directions, and the Cartesian basis of a setting is chosen by it as by the other
+/// kinds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct LineCoordinateSystem;
 
@@ -439,11 +436,7 @@ impl Setting<LinePointGroup> {
 impl Family<1> for LinePointGroup {
     fn frame(setting: Setting<Self>) -> Frame<Self, 1> {
         Frame {
-            symbol: Symbol::Oriented {
-                rotation_point: false,
-                directions: setting.coordinate_system().symmetry_directions(),
-                set_order: SetOrder::Directions,
-            },
+            symbol: Symbol::oriented(setting.coordinate_system(), SetOrder::Directions),
             derivation: None,
         }
     }
@@ -470,8 +463,7 @@ impl FormFamily<1> for LinePointGroup {
 
     fn form_frame(setting: Setting<Self>) -> FormFrame<Self, 1> {
         FormFrame {
-            holohedry: point_group::holohedry::<Self>(Self::lattice_systems_of(setting.key()))
-                .default_setting(),
+            holohedry: Self::holohedry_of(setting.key()).default_setting(),
             change: None,
             order: FaceOrder::EarliestPivots,
             bravais_miller: false,
@@ -489,10 +481,6 @@ impl FormFamily<1> for LinePointGroup {
 }
 
 impl DescriptionFamily<1> for LinePointGroup {
-    fn symmetry_directions_of(setting: Setting<Self>) -> &'static [&'static [Uvw<1>]] {
-        setting.coordinate_system().symmetry_directions()
-    }
-
     fn descriptions() -> &'static Cache<Self, Box<[SettingDescriptions<1>]>> {
         &DESCRIPTIONS
     }

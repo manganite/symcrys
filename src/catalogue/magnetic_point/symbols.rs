@@ -7,7 +7,6 @@ use std::str::FromStr;
 use std::sync::OnceLock;
 
 use super::{BlackWhitePointGroup, MagneticPointGroup};
-use crate::analysis::descriptions::DescriptionFamily;
 use crate::analysis::elements::elements;
 use crate::catalogue::magnetic::unitary_class;
 use crate::catalogue::point::symbols::{
@@ -85,11 +84,7 @@ impl SymbolFamily for MagneticPointGroup {
                             short: if s.is_default() { &key } else { &rule }.as_str().into(),
                             full: full(&p).into(),
                             rule: rule.into(),
-                            entries: entries(
-                                &p,
-                                conventions,
-                                Self::symmetry_directions_of(s).len(),
-                            ),
+                            entries: entries(&p, s.coordinate_system()),
                         }
                     })
                     .collect();
