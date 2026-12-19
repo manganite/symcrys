@@ -3,7 +3,7 @@
 //! `OperationDescription`, a value with a text form; `SymbolPosition` and `DirectionElements`,
 //! results that only the crate makes. Each holds the crate's value of its dimension.
 
-use pyo3::prelude::{Bound, PyAny, PyAnyMethods, PyResult, Python, pyclass, pymethods};
+use pyo3::prelude::{Bound, Py, PyAny, PyAnyMethods, PyResult, Python, pyclass, pymethods};
 use symcrys::{
     DirectionElements as Elements, OperationDescription as Description, SymbolPosition as Position,
 };
@@ -42,10 +42,14 @@ dimensional!(
 /// >>> description = OperationDescription("3+_111", dimension=3)
 /// >>> description.kind, description.n, description.axis, description.sense
 /// (<OperationKind.Rotation: 'Rotation'>, 3, Uvw(1, 1, 1), <Sense.Plus: 'Plus'>)
+// A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
+#[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pyclass(module = "symcrys", frozen, eq, hash)]
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) struct OperationDescription(AnyDescription);
 
+// A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
+#[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pymethods]
 impl OperationDescription {
     /// The description that the crate reads from the text `text` in the dimension `dimension`:
@@ -171,6 +175,8 @@ impl OperationDescription {
 /// >>> elements = CrystalClass.FourOverMmm.default_setting().symbol_positions()[0].directions[0]
 /// >>> elements.direction(), elements.rotation(), elements.has_mirror()
 /// (Uvw(0, 0, 1), 4, True)
+// A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
+#[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pyclass(module = "symcrys", frozen, eq, hash)]
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) struct DirectionElements(AnyElements);
@@ -184,6 +190,8 @@ fn not_of_space(method: &str, dimension: usize) -> Refusal {
     ))
 }
 
+// A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
+#[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pymethods]
 impl DirectionElements {
     /// The symmetry direction, a `Uvw`.
@@ -236,6 +244,16 @@ impl DirectionElements {
         }
     }
 
+    /// The value itself, which is immutable, for `copy.copy`.
+    fn __copy__(slf: Py<Self>) -> Py<Self> {
+        slf
+    }
+
+    /// The value itself, which is immutable, for `copy.deepcopy`.
+    fn __deepcopy__(slf: Py<Self>, _memo: &Bound<'_, PyAny>) -> Py<Self> {
+        slf
+    }
+
     /// The fields, as the crate holds them.
     fn __repr__(&self) -> String {
         with_dimension!(&self.0, AnyElements, |e| {
@@ -279,10 +297,14 @@ impl DirectionElements {
 /// >>> from symcrys.crystal_classes import CrystalClass
 /// >>> [p.symbol for p in CrystalClass.Three2.setting(2).symbol_positions()]
 /// ['3', '1', '2']
+// A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
+#[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pyclass(module = "symcrys", frozen, eq)]
 #[derive(Clone, PartialEq, Eq)]
 pub(crate) struct SymbolPosition(AnyPosition);
 
+// A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
+#[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pymethods]
 impl SymbolPosition {
     /// The number of the position in the symbol, counted from 1.
@@ -320,6 +342,16 @@ impl SymbolPosition {
             p.directions.iter().copied(),
             |e| { DirectionElements::result(py, e) }
         ))
+    }
+
+    /// The value itself, which is immutable, for `copy.copy`.
+    fn __copy__(slf: Py<Self>) -> Py<Self> {
+        slf
+    }
+
+    /// The value itself, which is immutable, for `copy.deepcopy`.
+    fn __deepcopy__(slf: Py<Self>, _memo: &Bound<'_, PyAny>) -> Py<Self> {
+        slf
     }
 
     /// The fields, as the crate holds them.

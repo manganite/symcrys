@@ -1,7 +1,7 @@
 //! `CrystalForm`, a crystal form of a point group (`crates/MAPPING.md`, "Crystal forms and
 //! indices"), one class generic over its type of form, holding the crate's form of its dimension.
 
-use pyo3::prelude::{Bound, PyAny, PyAnyMethods, PyResult, Python, pyclass, pymethods};
+use pyo3::prelude::{Bound, Py, PyAny, PyAnyMethods, PyResult, Python, pyclass, pymethods};
 use symcrys::CrystalForm as Form;
 
 use crate::boundary::{Result, quoted};
@@ -17,10 +17,11 @@ dimensional!(
 
 /// A crystal form of a point group: the set of the faces (in the plane the edges, on the line
 /// the points) that the group generates from one, a basic or a limiting form of a Wyckoff position
-/// of the faces (ITA 2016 § 3.2.1.2, pp. 721–723): its Wyckoff letter, its multiplicity, the oriented symbol of
-/// the site symmetry of its faces, whether it is basic (characteristic) or limiting, its type and
-/// the Miller indices of its first face. Generic over its type of form `F`: `CrystalFormType` in
-/// space, `PlaneCrystalFormType` in the plane, `LineCrystalFormType` on the line. A result that
+/// of the faces (ITA 2016 § 3.2.1.2, pp. 721–723): its Wyckoff letter, its multiplicity, the
+/// oriented symbol of the site symmetry of its faces, whether it is basic (characteristic) or
+/// limiting, its type and the Miller indices of its first face. Generic over its type of form
+/// `F`: `CrystalFormType` in space, `PlaneCrystalFormType` in the plane, `LineCrystalFormType` on
+/// the line. A result that
 /// only the crate makes. The crate's ``CrystalForm``, with its print sources:
 /// <https://docs.rs/symcrys/latest/symcrys/struct.CrystalForm.html>.
 ///
@@ -28,10 +29,14 @@ dimensional!(
 /// >>> form = CrystalClass.MBar3M.default_setting().crystal_forms()[-1]
 /// >>> form.letter(), form.multiplicity(), form.form_type()
 /// ('a', 6, <CrystalFormType.Cube: 'cube'>)
+// A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
+#[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pyclass(module = "symcrys", frozen, eq, generic)]
 #[derive(Clone, PartialEq, Eq)]
 pub(crate) struct CrystalForm(AnyForm);
 
+// A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
+#[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pymethods]
 impl CrystalForm {
     /// The Wyckoff letter of the form, a string of one character.
@@ -89,6 +94,16 @@ impl CrystalForm {
             py,
             *f.miller_indices()
         ))
+    }
+
+    /// The value itself, which is immutable, for `copy.copy`.
+    fn __copy__(slf: Py<Self>) -> Py<Self> {
+        slf
+    }
+
+    /// The value itself, which is immutable, for `copy.deepcopy`.
+    fn __deepcopy__(slf: Py<Self>, _memo: &Bound<'_, PyAny>) -> Py<Self> {
+        slf
     }
 
     /// The fields, as the crate holds them.

@@ -16,16 +16,16 @@ classifiers = [
 ]
 # The version of the crate (`[workspace.package]` of `Cargo.toml`), read by maturin.
 dynamic = ["version"]
-# NumPy arrays of matrices and vectors (`crates/MAPPING.md`, rule N); before Python 3.13 the type
-# variables with a default of the aliases `PointOp` and `AffineOp` (PEP 696, rule G).
-dependencies = ["numpy>=2", "typing_extensions>=4.4; python_version < '3.13'"]
+# NumPy arrays of matrices and vectors (`crates/MAPPING.md`, rule N).
+dependencies = ["numpy>=2"]
 
 [project.urls]
 Repository = "https://github.com/manganite/symcrys_rust"
 
-# The tools that build and check the package (`README.md`, "Development"), at exact versions.
+# The tools that build and check the package (`README.md`, "Development"), at exact versions, and
+# `typing_extensions`, which the stubs and the type checkers read (`Self`, PEP 696), not the package.
 [dependency-groups]
-dev = ["maturin==1.16.0", "mypy==2.5.0", "pytest==9.2.0"]
+dev = ["maturin==1.16.0", "mypy==2.5.0", "pytest==9.2.0", "typing_extensions==4.16.0"]
 
 [tool.maturin]
 # A mixed project: the package `python/symcrys` over the native module `symcrys._native`.

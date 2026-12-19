@@ -155,7 +155,7 @@ fn at<K: CatalogueKey>(position: usize) -> PyResult<K> {
 pub(crate) fn read_key(family: &str, text: &Bound<'_, PyAny>) -> PyResult<usize> {
     let Ok(text) = text.cast::<PyString>() else {
         return Err(PyTypeError::new_err(format!(
-            "{family}: the symbol must be a str, not {}",
+            "{family}: text must be a str, not {}",
             type_name(text)
         )));
     };

@@ -869,16 +869,20 @@ pub(crate) fn text(value: &Bound<'_, PyAny>, place: Place<'_>) -> Result<String>
     }
 }
 
-/// A flag of a caller at `place`: a `bool`, else a `TypeError`.
+/// A flag of a caller at `place`: a `bool`, also `NumPy`'s (`numpy.bool_`), as a number is also
+/// one of `NumPy` (rule N); else a `TypeError`.
 pub(crate) fn flag(value: &Bound<'_, PyAny>, place: Place<'_>) -> Result<bool> {
-    match value.cast::<PyBool>() {
-        Ok(flag) => Ok(flag.is_true()),
-        Err(_) => Err(Refusal::Type(format!(
-            "{}: {place} must be a bool, not {}",
-            place.operation,
-            type_name(value)
-        ))),
+    if let Ok(flag) = value.cast::<PyBool>() {
+        return Ok(flag.is_true());
     }
+    if value.is_instance(numpy_bool(value.py())?)? {
+        return Ok(value.is_truthy()?);
+    }
+    Err(Refusal::Type(format!(
+        "{}: {place} must be a bool, not {}",
+        place.operation,
+        type_name(value)
+    )))
 }
 
 /// An object of the class `T` of the package that a caller passes at `place`, whose name in

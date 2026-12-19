@@ -123,7 +123,13 @@ Setting::cell_restrictions
 Setting::describe_operations (overload: affine)
 Setting::describe_operations (overload: any family)
 Setting::family_group_map
+Setting::generators (overload: affine)
+Setting::generators (overload: any family)
+Setting::generators (overload: magnetic)
 Setting::lattice_basis
+Setting::operations (overload: affine)
+Setting::operations (overload: any family)
+Setting::operations (overload: magnetic)
 Setting::orbit (overload: exact point)
 Setting::orbit (overload: point in floating point)
 Setting::point_group
@@ -132,7 +138,11 @@ Setting::site_symmetry (overload: affine, exact point)
 Setting::site_symmetry (overload: affine, point in floating point)
 Setting::site_symmetry (overload: any family, exact point)
 Setting::site_symmetry (overload: any family, point in floating point)
+Setting::site_symmetry (overload: any point group, Hkl)
+Setting::site_symmetry (overload: any point group, Uvw)
 Setting::site_symmetry (overload: exact point)
+Setting::site_symmetry (overload: magnetic, Hkl)
+Setting::site_symmetry (overload: magnetic, Uvw)
 Setting::site_symmetry (overload: magnetic, exact point)
 Setting::site_symmetry (overload: magnetic, point in floating point)
 Setting::site_symmetry (overload: point in floating point)
@@ -147,6 +157,8 @@ Site
 SiteSymmetry::point_group (overload: Cartesian)
 SiteSymmetry::point_group (overload: Cartesian, either kind)
 SiteSymmetry::point_group (overload: Cartesian, magnetic)
+SiteSymmetry::point_group (overload: either kind)
+SiteSymmetry::point_group (overload: magnetic)
 SymOp::describe
 SymmetryElement
 SymmetryElement::axis

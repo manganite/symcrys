@@ -1,8 +1,8 @@
 //! `Setting`, a setting of a group of the catalogue, as one class of the package generic over the
 //! key of its family (`crates/MAPPING.md`, rule G and decision 3): it holds the crate's setting,
-//! the key and the number, and asks the crate each question. A method that the crate gives some
-//! families only, or that the package binds for some families so far, is refused for the others
-//! with a `TypeError`.
+//! the key and the number, and asks the crate each question. The package binds the settings of
+//! the point groups without time reversal; a method that the crate gives some of their families
+//! only is refused for the others with a `TypeError`.
 
 use pyo3::prelude::{Bound, PyAny, PyAnyMethods, PyResult, Python, pyclass, pymethods};
 use symcrys::Setting as CrateSetting;
@@ -27,7 +27,7 @@ use crate::vocabulary::Member;
 
 /// The enum of the settings of the crate of every family with settings, [`From`] of the settings
 /// of each family, the name of the family of a setting, and the reading of a setting in the family
-/// of a class of the layer; the families with settings are listed here once. [`every_setting!`]
+/// of a class of the layer; the families with settings are listed here once. `every_setting!`
 /// matches the variants without a wildcard, so that the compiler holds it to this list.
 macro_rules! families {
     ($($key:ident),* $(,)?) => {
@@ -86,6 +86,21 @@ macro_rules! families {
                      whose keys it names"
                 )));
             }
+            // The other families with settings, whose settings the package does not bind yet.
+            let bound = [$(stringify!($key)),*];
+            for (unbound, name) in [
+                (<MagneticPointGroup as Key>::class(py)?, <MagneticPointGroup as Key>::CLASS),
+                (<PlaneGroup as Key>::class(py)?, <PlaneGroup as Key>::CLASS),
+                (<FriezeGroup as Key>::class(py)?, <FriezeGroup as Key>::CLASS),
+                (<LineGroup as Key>::class(py)?, <LineGroup as Key>::CLASS),
+            ] {
+                if family.is(&unbound) {
+                    return Err(Refusal::Type(format!(
+                        "{operation}: the package binds the settings of {}, not those of {name}",
+                        listed(&bound),
+                    )));
+                }
+            }
             // A class is named by its name, any other value by itself and its type.
             let given = match family.cast::<pyo3::types::PyType>() {
                 Ok(class) => format!(
@@ -100,29 +115,28 @@ macro_rules! families {
             };
             Err(Refusal::Type(format!(
                 "{operation}: family must be the class of a family with settings ({}), not {given}",
-                [$(stringify!($key)),*].join(", "),
+                listed(&bound),
             )))
         }
     };
 }
-families!(
-    CrystalClass,
-    MagneticPointGroup,
-    PlanePointGroup,
-    PlaneGroup,
-    FriezeGroup,
-    LinePointGroup,
-    LineGroup,
-);
+// The families whose settings the package binds: the point groups without time reversal.
+families!(CrystalClass, PlanePointGroup, LinePointGroup);
+
+/// Names, as a refusal lists them (`A, B and C`).
+fn listed(names: &[&str]) -> String {
+    match names {
+        [one] => (*one).to_owned(),
+        [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
+        [] => String::new(),
+    }
+}
 
 /// Runs `$body` with `$s` the crate's setting of `$setting` and `$K` its key type, for every
 /// family; the match has no wildcard, so that it names every variant of [`AnySetting`].
 macro_rules! every_setting {
     ($setting:expr, |$s:ident, $K:ident| $body:expr) => {
-        every_setting!(@ $setting, $s, $K, $body, [
-            CrystalClass, MagneticPointGroup, PlanePointGroup, PlaneGroup, FriezeGroup,
-            LinePointGroup, LineGroup
-        ])
+        every_setting!(@ $setting, $s, $K, $body, [CrystalClass, PlanePointGroup, LinePointGroup])
     };
     (@ $setting:expr, $s:ident, $K:ident, $body:expr, [$($key:ident),*]) => {
         match $setting {
@@ -160,11 +174,7 @@ macro_rules! on_setting {
 /// The refusal of the method `method` for the setting `setting` of a family for which the package
 /// does not answer it: a `TypeError` that names the families for which it does.
 fn not_of_family(setting: AnySetting, method: &str, families: &[&str]) -> Refusal {
-    let names = match families {
-        [one] => (*one).to_owned(),
-        [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
-        [] => String::new(),
-    };
+    let names = listed(families);
     Refusal::Type(format!(
         "Setting.{method}: the package answers it for the settings of {names}, not of {}",
         setting.family()
@@ -186,12 +196,16 @@ fn not_of_family(setting: AnySetting, method: &str, families: &[&str]) -> Refusa
 /// (<CrystalClass.Bar3M: '-3m'>, 1)
 /// >>> str(CrystalClass.Two.setting(2))
 /// '1 1 2'
+// A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
+#[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pyclass(module = "symcrys", frozen, eq, hash, generic)]
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) struct Setting(pub(crate) AnySetting);
 
 // PyO3 passes the receiver of a method by reference.
 #[allow(clippy::trivially_copy_pass_by_ref)]
+// A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
+#[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pymethods]
 impl Setting {
     /// The setting of the family `family`, the class of its keys (`CrystalClass`, …), that the
@@ -203,7 +217,8 @@ impl Setting {
     /// Raises `ParseError` for a text that is no setting of the family, followed by the families
     /// in which the crate reads it where it reads it in others, `AmbiguousError` for a text that
     /// names several settings none of which is the default, and `TypeError` for a family that is
-    /// no class of a family with settings or a text that is no `str`.
+    /// no class of a family whose settings the package binds (the point groups without time
+    /// reversal) or a text that is no `str`.
     ///
     /// >>> from symcrys.plane_point_groups import PlanePointGroup
     /// >>> Setting(PlanePointGroup, "31m").number()
@@ -262,11 +277,8 @@ impl Setting {
         every_setting!(&self.0, |s, K| s.full_symbol())
     }
 
-    /// The operations, in the basis of the conventional coordinate system of the setting: of a
-    /// point group the matrices W in ITA's order of the general position (ITA 2016 Tables 3.2.3.1
-    /// and 3.2.3.2), of a magnetic point group with their time reversal; of a group with
-    /// translations the operations (W, w), one per coset of the translations, the general position
-    /// and for a centred group the same with each centring translation added.
+    /// The operations, in the basis of the conventional coordinate system of the setting: the
+    /// matrices W in ITA's order of the general position (ITA 2016 Tables 3.2.3.1 and 3.2.3.2).
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> [str(op) for op in CrystalClass.Two22.default_setting().operations()]
@@ -275,9 +287,8 @@ impl Setting {
         every_setting!(&self.0, |s, K| SymOp::list(py, s.operations()))
     }
 
-    /// The generators, in their order: of a point group ITA's selected generators of the
-    /// symmorphic group with a primitive lattice of the setting, of a group with translations
-    /// ITA's selected generators without the identity and the translations of the lattice.
+    /// The generators, in their order: ITA's selected generators of the symmorphic group with a
+    /// primitive lattice of the setting.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> [str(op) for op in CrystalClass.FourOverMmm.default_setting().generators()]
@@ -288,9 +299,7 @@ impl Setting {
 
     /// The descriptions of the operations, in their order: the kind, the order n, the axis and
     /// the sense of each, which its Seitz symbol writes (ITA 2016 § 1.4.2, p. 50), along the
-    /// symmetry directions of the setting. Of a point group, the magnetic ones included.
-    ///
-    /// Raises `TypeError` for a setting of a group with translations.
+    /// symmetry directions of the setting.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> str(CrystalClass.MBar3M.default_setting().describe_operations()[4])
@@ -299,7 +308,7 @@ impl Setting {
         on_setting!(
             &self.0,
             "describe_operations",
-            [CrystalClass: 3, MagneticPointGroup: 3, PlanePointGroup: 2, LinePointGroup: 1],
+            [CrystalClass: 3, PlanePointGroup: 2, LinePointGroup: 1],
             |s, K, N| list(py, s.describe_operations().iter().copied(), |d| {
                 OperationDescription::result(py, d)
             })
@@ -310,8 +319,6 @@ impl Setting {
     /// (ITA 2016 Table 2.1.3.1, p. 151), with the entry of the full symbol at it and the elements
     /// along each of its directions. A triclinic class and an oblique plane point group have none.
     ///
-    /// Raises `TypeError` for a setting of a group with translations.
-    ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> positions = CrystalClass.FourOverMmm.default_setting().symbol_positions()
     /// >>> positions[0].symbol, positions[0].directions[0].rotation()
@@ -320,7 +327,7 @@ impl Setting {
         on_setting!(
             &self.0,
             "symbol_positions",
-            [CrystalClass: 3, MagneticPointGroup: 3, PlanePointGroup: 2, LinePointGroup: 1],
+            [CrystalClass: 3, PlanePointGroup: 2, LinePointGroup: 1],
             |s, K, N| list(py, s.symbol_positions().iter(), |p| SymbolPosition::result(py, p))
         )
     }
@@ -330,9 +337,9 @@ impl Setting {
     /// and whether it is general (ITA 2016 Table 3.2.3.2, the site symmetries of the faces and
     /// directions).
     ///
-    /// Raises `TypeError` for a site of another type or a setting of a group with translations,
-    /// `ValueError` for one of another dimension, `ZeroVectorError` for the zero vector and
-    /// `OverflowError` for an index that the crate does not take.
+    /// Raises `TypeError` for a site of another type, `ValueError` for one of another dimension,
+    /// `ZeroVectorError` for the zero vector and `OverflowError` for an index that the crate does
+    /// not take.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> site = CrystalClass.FourMm.default_setting().site_symmetry(Uvw(0, 0, 1))
@@ -347,7 +354,7 @@ impl Setting {
         on_setting!(
             &self.0,
             "site_symmetry",
-            [CrystalClass: 3, MagneticPointGroup: 3, PlanePointGroup: 2, LinePointGroup: 1],
+            [CrystalClass: 3, PlanePointGroup: 2, LinePointGroup: 1],
             |s, K, N| {
                 let place = Place::argument(OPERATION, "x");
                 match direction(x, place)? {
@@ -380,7 +387,7 @@ impl Setting {
         on_setting!(
             &self.0,
             "orbit",
-            [CrystalClass: 3, MagneticPointGroup: 3, PlanePointGroup: 2, LinePointGroup: 1],
+            [CrystalClass: 3, PlanePointGroup: 2, LinePointGroup: 1],
             |s, K, N| {
                 let place = Place::argument(OPERATION, "x");
                 match direction(x, place)? {
@@ -402,8 +409,6 @@ impl Setting {
     /// (ITA 2016 Tables 3.2.3.1 and 3.2.3.2): the face forms of a crystal class, the edge forms of
     /// a plane point group, the forms of the line.
     ///
-    /// Raises `TypeError` for a setting of another family.
-    ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> forms = CrystalClass.FourMm.default_setting().crystal_forms()
     /// >>> forms[0].form_type(), str(forms[0].miller_indices())
@@ -420,8 +425,7 @@ impl Setting {
     /// The unique axis of a monoclinic setting, a member of `UniqueAxis`; `None` for a setting of
     /// another system.
     ///
-    /// Raises `TypeError` for a setting of a family other than the crystal classes and the
-    /// magnetic point groups.
+    /// Raises `TypeError` for a setting of a family other than the crystal classes.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> CrystalClass.Two.setting(2).unique_axis()
@@ -430,7 +434,7 @@ impl Setting {
         on_setting!(
             &self.0,
             "unique_axis",
-            [CrystalClass: 3, MagneticPointGroup: 3],
+            [CrystalClass: 3],
             |s, K, N| s.unique_axis().map(|a| a.object(py)).transpose()
         )
     }
@@ -438,8 +442,7 @@ impl Setting {
     /// The axes of a trigonal setting, hexagonal or rhombohedral, a member of `AxialSystem`;
     /// `None` for a setting of another system.
     ///
-    /// Raises `TypeError` for a setting of a family other than the crystal classes and the
-    /// magnetic point groups.
+    /// Raises `TypeError` for a setting of a family other than the crystal classes.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> CrystalClass.Bar3M.setting(3).axes()
@@ -448,7 +451,7 @@ impl Setting {
         on_setting!(
             &self.0,
             "axes",
-            [CrystalClass: 3, MagneticPointGroup: 3],
+            [CrystalClass: 3],
             |s, K, N| s.axes().map(|a| a.object(py)).transpose()
         )
     }

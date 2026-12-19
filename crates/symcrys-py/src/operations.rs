@@ -338,10 +338,14 @@ option_readers! {
 /// array([Fraction(1, 4), Fraction(1, 3)], dtype=object)
 /// >>> SymOp.parse("-x+1/2,y", affine=True) == op
 /// True
+// A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
+#[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pyclass(module = "symcrys", frozen, eq, hash, generic)]
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) struct SymOp(pub(crate) AnyOp);
 
+// A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
+#[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pymethods]
 impl SymOp {
     /// The operation of the linear part `linear`, an integer square matrix of the dimension 1, 2

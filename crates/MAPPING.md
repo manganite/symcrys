@@ -122,8 +122,7 @@ Each section below holds one table with four columns:
     declared and those listed, no more and no fewer; the test of the Python package also refuses
     more signatures of a member or a constructor than a cell of one signature names. A line of a
     row that is not bound, or whose cell names one signature, is refused (the line of the row
-    covers its signatures). The test of
-    the npm package also requires each receiver that the
+    covers its signatures). The test of the npm package also requires each receiver that the
     declarations type (`this: Setting<…>`) to be one that the cell names, of the key types the
     package binds (a union of the cell without those not bound yet), so that a receiver of
     several families does not take the calls of a family with an overload of its own.
@@ -178,7 +177,8 @@ to them.
   promotes it); of `int` and `Fraction`, or an array of `int64` or of `object` (exact). An array is
   any object that NumPy reads as one (`__array__`: an array of NumPy, a series of pandas), read as
   its entries; an entry is read by its type, NumPy's integers as `int` and its floating-point
-  scalars of every precision as `float`, and `bool`, also NumPy's, is no number; a number where a
+  scalars of every precision as `float`, and `bool`, also NumPy's, is no number, where a `bool` is
+  taken NumPy's as well (`numpy.bool_`, as `time_reversal` or an option of a kind); a number where a
   vector or a matrix is asked, a sequence where a number is asked and an array of another number
   of dimensions are a wrong shape (`ValueError`), any other value a wrong type. A list of
   the crate in an input is a `Sequence`. In TypeScript every array of this file is `readonly`, in
@@ -235,9 +235,10 @@ to them.
   namespace of the same name (`CrystalSystem.crystalFamily('Cubic')`), its `Display` and `FromStr`
   the functions `format` and `parse` of that namespace (decision 12). Its members and their values
   in a binding are generated from the crate and held equal to it as those of the keys (rule K). A
-  member crosses the boundary as the name of its variant in both bindings, which the native module
-  reads as that variant (in TypeScript decision 20); in Python the class has `__str__`, its reading from a text
-  (`_missing_`) and the order of its members only where the type has the trait (rule T).
+  member crosses the boundary as the name of its variant in both bindings, which the native
+  module reads as that variant (in TypeScript decision 20); in Python the class has `__str__`,
+  its reading from a text (`_missing_`) and the order of its members only where the type has the
+  trait (rule T).
 - **Rule D, enums with data.** An enum whose variants carry data is, in Python, a class with one
   immutable subclass per variant, nested in it (`LatticeCell.MP(cell)`), matched with `match`
   (`__match_args__`); in TypeScript a union of readonly objects told apart by `kind`, the name of
@@ -271,7 +272,11 @@ to them.
   and makes the value through the crate where the crate has a constructor; a value held in the
   module writes the data it was made from and is made again by `fromJSON` (decision 16). Keys
   compare by `===`, every other class by `equals()` (decision 11). A list, a slice or an iterator
-  of the crate is a `list` or an array; `Option` is `X | None` and `X | undefined`.
+  of the crate is a `list` or an array; `Option` is `X | None` and `X | undefined`. In Python
+  every value is immutable, so that `copy.copy` and `copy.deepcopy` give it back as it is, or make
+  it again as its constructor does; `pickle` makes a value again by the constructor that the crate
+  makes it of (its parts or its text, `__reduce__`), so that a result that only the crate makes,
+  without such a constructor (`SiteSymmetry`, `CrystalForm`, …), is not pickled.
 - **Rule Q, what a question is asked of.** Keys, settings, `Hkl`, `Uvw`, `Hkil`, `Uvtw`, cells,
   `LatticeBasis` and `CoordinateChange` are immutable objects holding their data as plain values. In
   TypeScript a value that the crate prepares or checks within a tolerance when it is made
@@ -293,7 +298,8 @@ to them.
   constructors type the kind from the value given, `boolean` of `true` or `false`, so that the
   parameter has no bound in the declarations; the aliases `PointOp` and `AffineOp` give the time
   reversal the default `None`
-  (PEP 696, `TypeVar("T", default=None)` of `typing_extensions` for Python 3.10), so that a bare
+  (PEP 696, `TypeVar("T", default=None)` of `typing_extensions` for type checkers, a type variable
+  without a default at run time, so that the package needs no `typing_extensions`), so that a bare
   `PointOp` passes `mypy --strict`. A method that the crate gives for some families only, or
   whose result type depends on the family, is typed on its receiver with one overload per family
   (`Identified[CrystalClass] | Identified[PlanePointGroup]` where no receiver tells the family).

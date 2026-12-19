@@ -1,7 +1,7 @@
 //! The enumerations of the crate without data (`crates/MAPPING.md`, rule E): each an `enum.Enum`
 //! of the layer in Python, whose members are named as the variants and generated from
 //! `crates/members.txt`. A member crosses the boundary as the name of its variant: the native
-//! module finds the variant by its name, written once per enumeration by [`named!`], whose
+//! module finds the variant by its name, written once per enumeration by `named!`, whose
 //! `match` over the variants fails to compile where the crate has a variant it does not name; and
 //! the class of the layer gives the member of a variant by its name. The methods of the
 //! enumerations, their text read (`FromStr`) and their order (`Ord`) are functions of this

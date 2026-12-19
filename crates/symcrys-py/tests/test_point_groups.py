@@ -220,13 +220,15 @@ def test_the_point_groups_of_the_plane_and_the_line_have_their_printed_operation
     # The line: 1 and m ≡ -1, the point groups of the line groups p1 and pm (ITA 2016
     # § 2.1.3.16, p. 172).
     line = section(LINE, "ITA 2016 § 2.1.3.16")
-    printed = re.search(r"`pm`: general position (.+?);", line)
-    assert printed is not None
-    assert [str(op) for op in LinePointGroup.M.default_setting().operations()] == (
-        printed.group(1).split(", ")
-    )
-    assert [str(op) for op in LinePointGroup.One.default_setting().operations()] == ["x"]
-    assert LinePointGroup.M.order() == 2
+    for key, pattern in [
+        (LinePointGroup.One, r"`p1`: one general position, (.+?)\. "),
+        (LinePointGroup.M, r"`pm`: general position (.+?);"),
+    ]:
+        printed = re.search(pattern, line)
+        assert printed is not None
+        positions = printed.group(1).split(", ")
+        assert [str(op) for op in key.default_setting().operations()] == positions
+        assert key.order() == len(positions)
 
 
 def test_the_generators_are_the_printed_selected_generators() -> None:
@@ -566,8 +568,11 @@ def test_every_plane_point_group_has_the_printed_edge_forms() -> None:
                 assert form_type.eigensymmetry() is PlanePointGroup(group)
             assert str(f.miller_indices()) == row[5].split("; ")[0]
             assert f.multiplicity() == len(row[5].split("; ")) == form_type.edges()
-    # The forms of the line: a pedion of 1, a pinacoid of m.
+    # The forms of the line: a pedion of 1, a pinacoid of m, of the numbers of faces that ITA
+    # 2016 Table 3.2.1.3 (p. 724) prints for them.
+    faces = [int(r[2]) for r in table(FORM_TYPES, ["No.", "Crystal form", "Faces",
+                                                   "Eigensymmetry"])[:2]]
     [pedion] = LinePointGroup.One.default_setting().crystal_forms()
     [pinacoid] = LinePointGroup.M.default_setting().crystal_forms()
     assert (pedion.form_type(), pinacoid.form_type()) == tuple(LineCrystalFormType)
-    assert (pedion.multiplicity(), pinacoid.multiplicity()) == (1, 2)
+    assert [pedion.multiplicity(), pinacoid.multiplicity()] == faces

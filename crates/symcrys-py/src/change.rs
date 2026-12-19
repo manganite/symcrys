@@ -122,10 +122,14 @@ where
 /// array([Fraction(1, 4), Fraction(0, 1)], dtype=object)
 /// >>> change == CoordinateChange([[0, -1], [1, 0]], [Fraction(1, 2), 0])
 /// True
+// A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
+#[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pyclass(module = "symcrys", frozen, eq)]
 #[derive(Clone, PartialEq)]
 pub(crate) struct CoordinateChange(pub(crate) Any);
 
+// A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
+#[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pymethods]
 impl CoordinateChange {
     /// The change (P, p) of the exact P `linear` and p `shift`: P a square matrix of the

@@ -18,7 +18,7 @@ import numpy as np
 import pytest
 
 import symcrys
-from printed import indices, section, table
+from printed import indices, table
 from symcrys import (
     AffineOp,
     CoordinateChange,
@@ -38,14 +38,13 @@ from symcrys.crystal_classes import CrystalClass, CrystalFormType, Eigensymmetry
 from symcrys.lattices import AxialSystem, UniqueAxis
 from symcrys.magnetic_point_groups import BlackWhitePointGroup, MagneticPointGroup
 from symcrys.plane_groups import PlaneGroup
+from symcrys.line_point_groups import LinePointGroup
 from symcrys.plane_point_groups import PlanePointGroup
 
 GENERAL_POSITIONS = "itc/vol-a-table-3.2.3.2-general-positions.md"
 GENERAL_FACES = "itc/vol-a-table-3.2.3.2-general-faces.md"
 FACE_FORMS = "itc/vol-a-table-3.2.3.2-face-forms.md"
 TRANSFORMATIONS = "itc/vol-a-2016-table-1.5.1.1.md"
-PLANE_GROUPS = "itc/vol-a-2016-plane-groups.md"
-MAGNETIC = "itc/vol-d-table-1.5.2.3.md"
 
 
 def general_position(short: str, axes: str = "") -> list[str]:
@@ -147,23 +146,25 @@ def test_every_kind_of_operation_is_made_of_its_parts() -> None:
     assert PointOp[bool] == SymOp[bool, None] and typing.get_origin(AffineOp) is SymOp
 
 
-def test_the_operations_of_a_magnetic_and_of_an_affine_setting_are_printed() -> None:
-    # 4'/m (ITC Vol. D Table 1.5.2.3, p. 111): the primed operators ±4'_z and ±-4'_z.
-    [row] = [r for r in table(MAGNETIC, ["System", "Schoenflies", "Shubnikov", "Short", "Full",
-                                         "Symmetry operators"]) if r[3] == "4'/m"]
-    s = Setting(MagneticPointGroup, "4'/m")
-    assert s.full_symbol() == row[4]
-    primed = sum(2 if o.startswith("±") else 1 for o in row[5].split(", ") if "'" in o)
-    assert sum(op.has_time_reversal() for op in s.operations()) == primed == 4
-    assert all(isinstance(op.time_reversal(), bool) for op in s.generators())
-    # p2mg (ITA 2016 p. 182): its general position, and its generators (2) and (3).
-    p2mg = section(PLANE_GROUPS, "7 — p2mg")
-    [general] = [r for r in table(p2mg, ["Multiplicity", "Letter", "Site symmetry", "Coordinates"])
-                 if r[1] == "d"]
-    plane = PlaneGroup.P2mg.value
-    operations = Setting(PlaneGroup, plane).operations()
-    assert [str(op) for op in operations] == general[3].split("; ")
-    assert Setting(PlaneGroup, plane).generators() == operations[1:3]
+def test_numpy_s_bool_is_a_flag_and_no_number() -> None:
+    linear = [[-1, 0], [0, 1]]
+    yes: typing.Any = np.bool_(True)
+    assert SymOp(linear, time_reversal=yes) == SymOp(linear, time_reversal=True)
+    assert SymOp.identity(2, affine=yes) == SymOp.identity(2, affine=True)
+    assert SymOp.parse("x,-1", magnetic=yes).time_reversal() is True
+    with pytest.raises(TypeError, match="must be an int, not numpy.bool"):
+        SymOp([[np.bool_(True)]])  # type: ignore[list-item]
+
+
+def test_the_settings_of_the_families_not_bound_are_refused() -> None:
+    # The package binds the settings of the point groups without time reversal.
+    bound = "Setting: the package binds the settings of CrystalClass, PlanePointGroup and "
+    with pytest.raises(TypeError) as magnetic:
+        Setting(MagneticPointGroup, "4'/m")
+    assert str(magnetic.value) == bound + "LinePointGroup, not those of MagneticPointGroup"
+    with pytest.raises(TypeError) as plane:
+        Setting(PlaneGroup, "p2mg")
+    assert str(plane.value) == bound + "LinePointGroup, not those of PlaneGroup"
 
 
 def test_the_refusals_of_an_operation() -> None:
@@ -339,17 +340,18 @@ def test_a_setting_is_a_value_of_its_family_and_its_text() -> None:
     assert repr(s) == f"Setting(CrystalClass, {str(s)!r})"
     assert pickle.loads(pickle.dumps(s)) == s and hash(s) == hash(copy.copy(s))
     assert s != CrystalClass.Bar3M.default_setting()
-    assert Setting(MagneticPointGroup, "-3m") != Setting(CrystalClass, "-3m")
-    assert Setting(PlaneGroup, "p2mg").key() is PlaneGroup.P2mg
+    assert Setting(PlanePointGroup, "m") != Setting(LinePointGroup, "m")
+    assert Setting(LinePointGroup, "-1").key() is LinePointGroup.M
 
 
 def test_the_refusals_of_a_setting_and_of_a_key() -> None:
     with pytest.raises(symcrys.ParseError) as raised:
         Setting(PlanePointGroup, "-3m")
     assert str(raised.value).endswith(
-        "; the crate reads it in the family CrystalClass or MagneticPointGroup: pass one of them "
-        "as the family"
+        "; the crate reads it in the family CrystalClass: pass CrystalClass as the family"
     )
+    with pytest.raises(TypeError, match="a value of symcrys.crystal_classes.CrystalClass"):
+        Setting(CrystalClass.Mmm, "mmm")  # type: ignore[arg-type]
     with pytest.raises(TypeError, match="BlackWhitePointGroup has no settings"):
         Setting(BlackWhitePointGroup, "2'")  # type: ignore[type-var]
     with pytest.raises(TypeError, match="not the class int"):
@@ -378,15 +380,12 @@ def test_the_refusals_of_a_setting_and_of_a_key() -> None:
 
 
 def test_a_question_for_another_family_is_refused() -> None:
-    p2mg = Setting(PlaneGroup, "p2mg")
     for question in (
-        p2mg.crystal_forms,  # type: ignore[misc]
-        p2mg.describe_operations,  # type: ignore[misc]
-        p2mg.symbol_positions,  # type: ignore[misc]
-        p2mg.unique_axis,  # type: ignore[misc]
         Setting(PlanePointGroup, "4mm").axes,  # type: ignore[misc]
+        Setting(LinePointGroup, "m").unique_axis,  # type: ignore[misc]
     ):
-        with pytest.raises(TypeError, match="the package answers it for the settings of"):
+        with pytest.raises(TypeError, match="the package answers it for the settings of "
+                                             "CrystalClass, not of"):
             question()
     s = CrystalClass.Mmm.default_setting()
     with pytest.raises(TypeError, match="x must be a Uvw or an Hkl, not list"):
@@ -397,20 +396,6 @@ def test_a_question_for_another_family_is_refused() -> None:
         s.site_symmetry(Uvw(0, 0, 0))
     with pytest.raises(symcrys.OverflowError):
         s.orbit(Hkl(-(2**63), 0, 0))
-
-
-def test_a_magnetic_setting_answers_the_questions_of_the_point_groups() -> None:
-    s = Setting(MagneticPointGroup, "4'/m")
-    descriptions = s.describe_operations()
-    assert [d.has_time_reversal for d in descriptions] == [
-        op.has_time_reversal() for op in s.operations()
-    ]
-    site = s.site_symmetry(Uvw(0, 0, 1))
-    # The operators of 4'/m that fix +z: 1, 2_z, ±4'_z (ITC Vol. D Table 1.5.2.3, p. 111).
-    assert site.multiplicity == 2 and site.point_group().key() is MagneticPointGroup("4'")
-    assert len(s.orbit(Hkl(1, 0, 0))) == s.site_symmetry(Hkl(1, 0, 0)).multiplicity == 4
-    assert s.unique_axis() is None and s.axes() is None
-    assert [p.symbol for p in s.symbol_positions()] == ["4'/m", None, None]
 
 
 def test_the_vocabulary_reads_and_writes_the_crate_s_texts() -> None:
@@ -426,6 +411,11 @@ def test_the_vocabulary_reads_and_writes_the_crate_s_texts() -> None:
         Eigensymmetry.parse("5")
     with pytest.raises(TypeError, match="Eigensymmetry is made as one of its variants"):
         Eigensymmetry()
+    # A variant reads its fields as the crate reads them when it is made.
+    with pytest.raises(TypeError, match="crystal_class must be a member of CrystalClass"):
+        Eigensymmetry.Class("4/mmm")  # type: ignore[arg-type]
+    with pytest.raises(TypeError):
+        symcrys.GroupDefect.Duplicate("0", 2)  # type: ignore[arg-type]
     with pytest.raises(TypeError):
         UniqueAxis(3)
 
@@ -441,10 +431,20 @@ def test_the_results_are_values() -> None:
     assert forms == s.crystal_forms() and forms[0] != forms[1]
     positions = s.symbol_positions()
     assert positions == s.symbol_positions()
+    elements = positions[0].directions[0]
+    for value in (site, orbit[0], forms[0], positions[0], site.point_group(), elements):
+        assert type(value).__name__ in repr(value)
+        # Immutable: a copy is the value itself; no constructor makes a result of the crate again,
+        # so that it is not pickled.
+        assert copy.copy(value) is value and copy.deepcopy(value) is value
+        with pytest.raises(TypeError):
+            pickle.dumps(value)
     for value in (site, orbit[0], forms[0], positions[0], site.point_group()):
         with pytest.raises(TypeError):
             hash(value)
-        assert type(value).__name__ in repr(value)
+    # A value with a constructor of the crate is copied and pickled as it is made again.
+    for made in (Uvw(1, 0), OperationDescription("2_001", dimension=3), s):
+        assert copy.deepcopy(made) == made and pickle.loads(pickle.dumps(made)) == made
     for translation in site.translations:
         assert not translation.flags.writeable and translation.dtype == np.int64
 

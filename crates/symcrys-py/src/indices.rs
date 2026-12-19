@@ -173,9 +173,13 @@ macro_rules! indices_class {
         indices: $indices:literal
     ) => {
         $(#[$doc])*
+        // A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
+        #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
         #[pyclass(module = "symcrys", name = $name, frozen)]
         pub(crate) struct $class(pub(crate) $any);
 
+        // A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
+        #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
         #[pymethods]
         impl $class {
             #[doc = $new]
@@ -351,6 +355,8 @@ array([1, 0, 0])"
 /// '2k-h'
 /// >>> SymbolicIndex("2k-h", dimension=3) == SymbolicIndex([-1, 2, 0], 0)
 /// True
+// A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
+#[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pyclass(module = "symcrys", frozen)]
 pub(crate) struct SymbolicIndex(pub(crate) AnyIndex);
 
@@ -370,6 +376,8 @@ where
     Ok(Index::new(c, constant).of(operation)?.into())
 }
 
+// A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
+#[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pymethods]
 impl SymbolicIndex {
     /// The index of the coefficients `coefficients` of h, k, l, an array-like of one to three
@@ -537,9 +545,13 @@ impl SymbolicIndex {
 /// True
 /// >>> str(indices.substitute(Hkl(1, 0, 0)))
 /// '(100)'
+// A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
+#[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pyclass(module = "symcrys", frozen)]
 pub(crate) struct SymbolicIndices(pub(crate) AnyIndices);
 
+// A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
+#[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pymethods]
 impl SymbolicIndices {
     /// The indices read from the text `text` in the dimension `dimension`: the symbolic indices

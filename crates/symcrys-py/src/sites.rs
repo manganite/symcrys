@@ -10,9 +10,9 @@ use pyo3::IntoPyObjectExt;
 use pyo3::basic::CompareOp;
 use pyo3::prelude::{Bound, Py, PyAny, PyAnyMethods, PyResult, Python, pyclass, pymethods};
 use symcrys::{
-    CoordinateChange as Change, Hkl as CrateHkl, Identified as CrateIdentified, Magnetic,
-    NonMagnetic, OrbitEntry as CrateEntry, PointGroupKey, Site, SiteSymmetry as CrateSite,
-    SymOp as Op, TranslationPart, Uvw as CrateUvw, Vector,
+    CoordinateChange as Change, Hkl as CrateHkl, Identified as CrateIdentified, NonMagnetic,
+    OrbitEntry as CrateEntry, PointGroupKey, Site, SiteSymmetry as CrateSite, SymOp as Op,
+    TranslationPart, Uvw as CrateUvw, Vector,
 };
 
 use crate::boundary::{Of, Result, list, vector_result};
@@ -46,8 +46,9 @@ where
     }
 }
 
-/// The point group of the catalogue that the linear parts of the operations of a site symmetry
 /// form, by the time reversal of its operations and its dimension: a crystal class, a plane point
+/// group or a point group of the line, of operations without time reversal (the point groups whose
+/// settings the package binds).
 /// group or a point group of the line without time reversal, a magnetic point group with it.
 pub(crate) trait PointGroupOfSite<const N: usize>: Sized {
     /// The identified point group of the site symmetry `site`, as an object of the package.
@@ -70,7 +71,7 @@ macro_rules! point_group_of_site {
         }
     )*};
 }
-point_group_of_site!(NonMagnetic: 1, NonMagnetic: 2, NonMagnetic: 3, Magnetic: 3);
+point_group_of_site!(NonMagnetic: 1, NonMagnetic: 2, NonMagnetic: 3);
 
 /// A site symmetry of the crate of whichever site, operation and dimension.
 pub(crate) trait SiteData: Send + Sync + 'static {
@@ -146,9 +147,13 @@ fn equal_or_not(py: Python<'_>, equal: Option<bool>, op: CompareOp) -> PyResult<
 /// (8, False)
 /// >>> str(site.point_group().key())
 /// '3m'
+// A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
+#[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pyclass(module = "symcrys", frozen, generic)]
 pub(crate) struct SiteSymmetry(Box<dyn SiteData>);
 
+// A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
+#[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pymethods]
 impl SiteSymmetry {
     /// The site: the direction or the face asked.
@@ -215,8 +220,8 @@ impl SiteSymmetry {
     }
 
     /// The point group of the site-symmetry group, identified as a setting of a point group of
-    /// the catalogue of its dimension, magnetic where its operations carry time reversal, with
-    /// the change of basis to that setting.
+    /// the catalogue of its dimension (a crystal class, a plane point group, a point group of the
+    /// line), with the change of basis from its default setting.
     ///
     /// Raises `OverflowError` where an entry of the change does not fit.
     ///
@@ -234,6 +239,16 @@ impl SiteSymmetry {
             .ok()
             .map(|o| self.0.equals(&*o.get().0));
         equal_or_not(other.py(), equal, op)
+    }
+
+    /// The value itself, which is immutable, for `copy.copy`.
+    fn __copy__(slf: Py<Self>) -> Py<Self> {
+        slf
+    }
+
+    /// The value itself, which is immutable, for `copy.deepcopy`.
+    fn __deepcopy__(slf: Py<Self>, _memo: &Bound<'_, PyAny>) -> Py<Self> {
+        slf
     }
 
     /// The fields, as the crate holds them.
@@ -291,9 +306,13 @@ impl<X: SiteValue> OrbitData for CrateEntry<X> {
 /// >>> entry = CrystalClass.Mm2.default_setting().orbit(Uvw(1, 0, 0))[1]
 /// >>> entry.image, entry.operations
 /// (Uvw(-1, 0, 0), [1, 3])
+// A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
+#[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pyclass(module = "symcrys", frozen, generic)]
 pub(crate) struct OrbitEntry(Box<dyn OrbitData>);
 
+// A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
+#[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pymethods]
 impl OrbitEntry {
     /// The image of the site.
@@ -322,6 +341,16 @@ impl OrbitEntry {
             .ok()
             .map(|o| self.0.equals(&*o.get().0));
         equal_or_not(other.py(), equal, op)
+    }
+
+    /// The value itself, which is immutable, for `copy.copy`.
+    fn __copy__(slf: Py<Self>) -> Py<Self> {
+        slf
+    }
+
+    /// The value itself, which is immutable, for `copy.deepcopy`.
+    fn __deepcopy__(slf: Py<Self>, _memo: &Bound<'_, PyAny>) -> Py<Self> {
+        slf
     }
 
     /// The fields, as the crate holds them.
@@ -394,9 +423,13 @@ where
 /// >>> identified = CrystalClass.Mmm.default_setting().site_symmetry(Uvw(0, 0, 1)).point_group()
 /// >>> identified.key(), str(identified.setting())
 /// (<CrystalClass.Mm2: 'mm2'>, 'm m 2')
+// A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
+#[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pyclass(module = "symcrys", frozen, generic)]
 pub(crate) struct Identified(Box<dyn IdentifiedData>);
 
+// A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
+#[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pymethods]
 impl Identified {
     /// The key of the point group.
@@ -448,6 +481,16 @@ impl Identified {
             .ok()
             .map(|o| self.0.equals(&*o.get().0));
         equal_or_not(other.py(), equal, op)
+    }
+
+    /// The value itself, which is immutable, for `copy.copy`.
+    fn __copy__(slf: Py<Self>) -> Py<Self> {
+        slf
+    }
+
+    /// The value itself, which is immutable, for `copy.deepcopy`.
+    fn __deepcopy__(slf: Py<Self>, _memo: &Bound<'_, PyAny>) -> Py<Self> {
+        slf
     }
 
     /// The fields, as the crate holds them.
