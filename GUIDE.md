@@ -468,14 +468,18 @@ say how the API is carried over.
   releases it (weak references of wasm-bindgen), and the caller need not.
 - **Keys.** A key is a member of its family's key type, made from its symbol as the crate reads it
   and written as its symbol: in Python an `enum.Enum`, `CrystalClass("4/mmm")`, whose members are
-  named as the variants of the crate (`CrystalClass.MBar3M`); in TypeScript a class whose keys are
+  named as the variants of the crate (`CrystalClass.MBar3M`), except that a variant that begins
+  with `_` because its symbol begins with a digit writes that digit as an English word and keeps
+  the rest of its name, as the crate writes `-`, `/` and `'` as `Bar`, `Over` and `P` (`One` for
+  `1`, `Two22` for `222`, `FourMm` for `4mm`, `SixOverMmm` for `6/mmm`, `Three21P` for `321'`),
+  since Python reads a name that begins with `_` as private; in TypeScript a class whose keys are
   singletons, `CrystalClass.of('4/mmm')`, its symbol typed as the union of the family's symbols. A
   key carries its family, as in the crate. Every other enumeration of the crate without data is an
   `enum.Enum` in Python and a union of string literals in TypeScript, its members named as the
-  variants; an enumeration with data is a class with one immutable subclass per variant in Python
-  and a union of readonly objects told apart by `kind` in TypeScript. The members, the symbols and
-  the unions of symbols of the keys and enumerations in a binding are generated from the crate by
-  a script, and a test holds them equal to the crate.
+  variants, in Python by the same scheme; an enumeration with data is a class with one immutable
+  subclass per variant in Python and a union of readonly objects told apart by `kind` in
+  TypeScript. The members, the symbols and the unions of symbols of the keys and enumerations in a
+  binding are generated from the crate by a script, and a test holds them equal to the crate.
 - **Settings** are listed and selected by `settings()`, `default_setting()`, `setting(number)` and
   `setting_with(…)`, as in the crate; the criteria of the query are the keyword arguments or the
   options object of `setting_with`. `Setting` has the text form of the crate, read by the
