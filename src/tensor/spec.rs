@@ -119,6 +119,14 @@ impl IntrinsicSymmetry {
         }
     }
 
+    /// The 0-based position of the intrinsic symmetry in [`ALL`](Self::ALL), for the caches.
+    pub(crate) fn ordinal(self) -> usize {
+        Self::ALL
+            .iter()
+            .position(|&i| i == self)
+            .expect("every intrinsic symmetry is listed")
+    }
+
     /// The signed permutations of the indices (`out[k] = in[perm[k]]`) that generate it.
     pub(crate) fn permutations(self, rank: TensorRank) -> Vec<(Vec<usize>, f64)> {
         let n = rank.number();
@@ -198,11 +206,7 @@ impl TensorSpec {
 
     /// The 0-based position of the specification among all, for the caches.
     pub(crate) fn ordinal(self) -> usize {
-        let intrinsic = IntrinsicSymmetry::ALL
-            .iter()
-            .position(|&i| i == self.intrinsic_symmetry)
-            .expect("every intrinsic symmetry is listed");
-        (self.rank.number() * 2 + self.kind as usize) * 7 + intrinsic
+        (self.rank.number() * 2 + self.kind as usize) * 7 + self.intrinsic_symmetry.ordinal()
     }
 
     /// The number of specifications.

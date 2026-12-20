@@ -1,7 +1,8 @@
 //! A property tensor with its components: checked once, turned into another frame.
 
-use super::form::{component_count, signed_orbit, vanishes};
-use super::spec::{TensorKind, TensorSpec};
+use super::form::component_count;
+use super::orbits::PlaceOrbits;
+use super::spec::{IntrinsicSymmetry, TensorKind, TensorSpec};
 use crate::cartesian::OrthogonalMatrix;
 use crate::error::{Error, Result};
 use crate::math::{mean, transform_tensor};
@@ -27,17 +28,13 @@ pub(crate) fn check_intrinsic_symmetry<const N: usize>(
     components: &[f64],
     tolerance: Tolerance<Components>,
 ) -> Result<()> {
-    let rank = spec.rank().number();
     let scale = components.iter().fold(0.0_f64, |m, x| m.max(x.abs()));
     if scale == 0.0 {
         return Ok(());
     }
-    let perms = spec.intrinsic_symmetry().permutations(spec.rank());
+    let orbits = PlaceOrbits::of::<N>(spec);
     for (component, &x) in components.iter().enumerate() {
-        for (partner, sign) in signed_orbit::<N>(component, rank, &perms)
-            .into_iter()
-            .skip(1)
-        {
+        for &(partner, sign) in orbits.orbit(component).members().iter().skip(1) {
             // Relative to the largest component first, so that no difference overflows.
             let deviation = (x / scale - sign * (components[partner] / scale)).abs();
             if deviation != 0.0 && deviation >= tolerance.value() {
@@ -53,35 +50,31 @@ pub(crate) fn check_intrinsic_symmetry<const N: usize>(
 }
 
 /// The components projected onto the intrinsic symmetry of the specification: on each orbit of a
-/// component under its signed permutations ([`signed_orbit`]), the members in ascending order
+/// component under its signed permutations ([`PlaceOrbits`]), the members in ascending order
 /// v₁, …, vₖ, each times its sign relative to the first, are replaced by their [`mean`] m, each
 /// member by its sign times m; the components of an orbit that meets both signs are zero. This is
 /// the mean over the group of the signed permutations, the orthogonal projection onto the tensors
 /// with the intrinsic symmetry, which commutes with every rotation. A projected component is
 /// rounded, not refused: one in the subnormal range is rounded once, and one below it is zero.
 fn project_onto_intrinsic_symmetry<const N: usize>(spec: TensorSpec, components: &mut [f64]) {
-    let perms = spec.intrinsic_symmetry().permutations(spec.rank());
-    if perms.is_empty() {
+    // Without intrinsic symmetry every orbit is its component alone, which is kept as it is.
+    if spec.intrinsic_symmetry() == IntrinsicSymmetry::General {
         return;
     }
-    let rank = spec.rank().number();
-    let mut done = vec![false; components.len()];
+    let orbits = PlaceOrbits::of::<N>(spec);
+    let mut members = Vec::new();
     let mut values = Vec::new();
-    for seed in 0..components.len() {
-        if done[seed] {
-            continue;
-        }
-        // The orbits partition the components: the seed is the lowest of its orbit.
-        let mut members = signed_orbit::<N>(seed, rank, &perms);
-        for &(flat, _) in &members {
-            done[flat] = true;
-        }
-        if vanishes(&members) {
-            for &(flat, _) in &members {
+    // The orbits partition the components, each by its seed, the lowest of its components.
+    for &seed in orbits.seeds() {
+        let orbit = orbits.orbit(seed);
+        if orbit.vanishes() {
+            for &(flat, _) in orbit.members() {
                 components[flat] = 0.0;
             }
             continue;
         }
+        members.clear();
+        members.extend_from_slice(orbit.members());
         members.sort_unstable_by_key(|&(flat, _)| flat);
         values.clear();
         // The signs are ±1 exactly.
