@@ -294,7 +294,7 @@ fn the_texts_of_indices_say_what_is_wrong_and_how_to_pass_it() {
         (
             read::<SymbolicIndex<1>>("k"),
             "SymbolicIndex::from_str: \"k\" is not a Miller index in the letter h, such as h, -2h \
-             or 0",
+             or 0; k is no letter of dimension 1",
         ),
         (
             read::<SymbolicIndices<3>>("hk"),
@@ -507,6 +507,46 @@ fn the_texts_of_operations_say_what_is_wrong_and_how_to_pass_it() {
 }
 
 #[test]
+fn the_texts_of_linear_forms_and_indices_say_what_is_wrong() {
+    // A letter or the constant twice, a term that is zero, a letter of another dimension, and
+    // digits side by side with a leading zero read as a single index of a line.
+    let cases = [
+        (
+            read::<SymbolicIndex<3>>("2k-h+k"),
+            "SymbolicIndex::from_str: \"2k-h+k\" is not a Miller index in the letters hkl and i = \
+             −(h + k), such as h, -2h, 0 or 2k-h; k stands twice in 2k-h+k, where each letter \
+             stands once: write it once, with the sum of its coefficients",
+        ),
+        (
+            read::<SymbolicIndices<2>>("h,k,1+i-1"),
+            "SymbolicIndices::from_str: \"h,k,1+i-1\" is not one Miller index for each of the \
+             letters hk, separated by commas, or with hexagonal axes i = −(h + k) third, such as \
+             h,k or h,k,i; 1+i-1 has two constants, where there is one at most: write their sum",
+        ),
+        (
+            read::<Uvw<1>>("[001]"),
+            "Uvw::from_str: \"[001]\" is not one index of a lattice direction per axis (1 in all) \
+             in [], such as [1] or [10]; an index of several digits does not begin with 0, and \
+             001 are 3 indices of one digit each",
+        ),
+        (
+            read::<Coordinates<2>>("x,z"),
+            "Coordinates::from_str: \"x,z\" is not one coordinate for each of the parameters x, \
+             y, each a sum of terms in them and a constant, separated by commas where there are \
+             several, such as -x+1/2,y; z is no letter of dimension 2",
+        ),
+        (
+            read::<Coordinates<1>>("0x+1/2"),
+            "Coordinates::from_str: \"0x+1/2\" is not one coordinate for each of the parameters \
+             x, each a sum of terms in them and a constant, separated by commas where there are \
+             several, such as -x+1/2; 0x+1/2 has a term that is zero: leave it out, and \
+             write a form that is zero as 0",
+        ),
+    ];
+    check(&cases);
+}
+
+#[test]
 fn the_texts_of_operations_read_from_text_say_what_is_read() {
     let cases = [
         (
@@ -533,6 +573,13 @@ fn the_texts_of_operations_read_from_text_say_what_is_read() {
             read::<PointOp<3>>("x+1/2,y,z"),
             "SymOp::from_str: \"x+1/2,y,z\" is not a point operation, which has no translation: \
              the coordinates without constant terms, such as -x,y,-z",
+        ),
+        (
+            read::<PointOp<3>>("y-x+y,x,z"),
+            "SymOp::from_str: \"y-x+y,x,z\" is not an operation: the coordinates, without \
+             constant terms, of the image of the point x, y, z, separated by commas where there \
+             are several, such as -x,y,-z; y stands twice in y-x+y, where each letter stands \
+             once: write it once, with the sum of its coefficients",
         ),
         (
             read::<PointOp<3, Magnetic>>("-x,y,-z [u,v,w]"),

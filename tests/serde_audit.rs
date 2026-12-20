@@ -362,7 +362,7 @@ fn symbolic_indices_and_each_of_their_indices_are_read_back_in_every_dimension()
         ("2k-h", "2k-h"),
         ("i", "-h-k"),
         ("-l+1", "1-l"),
-        ("h-h", "0"),
+        ("-h+2k", "2k-h"),
     ]);
     indices::<2>(&[("i", "-h-k"), ("k-2h", "k-2h"), ("0", "0")]);
     indices::<1>(&[("-2h+1", "1-2h"), ("h", "h")]);

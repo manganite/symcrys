@@ -44,11 +44,16 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     lattice systems with their holohedries; and the axial systems of the trigonal and hexagonal
     settings (`AxialSystem`).
   - Miller indices and four-index notation, cell transformations and changes of coordinates,
-    exact in rationals wherever the input is.
+    exact in rationals wherever the input is. Indices are read back as they are written; on a line
+    a single index of several digits that begins with 0 (`[001]`, the axis of `m_001`), the text
+    of indices of more dimensions, is refused.
   - Symbolic Miller indices of faces and edges (`SymbolicIndices<N>`), as ITA writes them, with
     i = −(h + k) of hexagonal axes: each index (`SymbolicIndex<N>`) a linear form in the letters
     of its dimension, h, k, l in space, h, k in the plane and h on the line, with its
-    coefficients and a constant.
+    coefficients and a constant. Indices and the coordinates of ITA (`Coordinates`) are read by
+    one reader of linear forms, with the terms in any order (`-h+2k` as `2k-h`, `1/2-x` as
+    `-x+1/2`); a letter or the constant that stands twice, a term that is zero and a letter of
+    another dimension are refused with what is wrong.
   - The Cartesian frame of the point groups of every family: the operations and the generators
     of each setting as Cartesian matrices (`Setting::cartesian_operations`,
     `Setting::cartesian_generators`), its lattice basis and its Cartesian group.
@@ -80,7 +85,8 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
   in one, two and three dimensions: the coordinates of the image of a point as ITA writes a
   general position (`-x,y,-z+1/2`), and for an operation of a magnetic group after them the image
   of the magnetic moment, as ITA 2016 Table 3.6.3.2 prints it (`-x,y,-z [u,-v,w]` for 2′ along
-  b). Read also with the overbars of print (`x̄, y, z̄ [u, v̄, w]`) and with the time reversal as a
+  b). Read also with the overbars of print (`x̄, y, z̄ [u, v̄, w]`), with the terms of the
+  coordinates and of the moment in any order (`1/2-x,y,-z`), and with the time reversal as a
   last entry ±1 (`-x,y,-z,-1`); a moment that is not the image of `[u,v,w]` is refused.
 
 - The lattice systems of the plane, `PlaneLatticeSystem`, the counterpart of `LatticeSystem`: the

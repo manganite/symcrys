@@ -137,6 +137,50 @@ fn the_spellings_of_print_are_read_as_the_operation() {
 }
 
 #[test]
+fn the_terms_of_a_coordinate_and_of_the_moment_read_in_any_order() {
+    let zero = Rational::ZERO;
+    let screw = magnetic(
+        [[0, -1, 0], [1, -1, 0], [0, 0, 1]],
+        [zero, zero, r(1, 3)],
+        true,
+    );
+    assert_eq!(screw.to_string(), "-y,x-y,z+1/3 [v,-u+v,-w]");
+    for text in [
+        "-y,-y+x,1/3+z [v,v-u,-w]",
+        "-y, x-y, 1/3+z, -1",
+        "ȳ,x+ȳ,1/3+z [v,ū+v,w\u{304}]",
+    ] {
+        assert_eq!(text.parse(), Ok(screw), "{text}");
+    }
+    let half = AffineOp::<1>::new(Matrix::new([[-1]]), Vector::new([r(1, 2)]), NonMagnetic);
+    assert_eq!("1/2-x".parse(), half);
+    // A letter or the constant twice, a term that is zero and a letter of another dimension are
+    // refused, with what is wrong.
+    for (text, wrong) in [
+        (
+            "x+x,y,z,+1",
+            "; x stands twice in x+x, where each letter stands once",
+        ),
+        ("x,y,z [u,v-v,w]", "; v stands twice in v-v"),
+        ("x+1/2-1/2,y,z,-1", "; x+1/2-1/2 has two constants"),
+        ("x,0y,z [u,v,w]", "; 0y has a term that is zero"),
+    ] {
+        let refused = refusal::<AffineOp<3, Magnetic>>(text);
+        assert!(refused.contains(wrong), "{refused}");
+    }
+    assert!(refusal::<PointOp<2>>("x,z").ends_with("; z is no letter of dimension 2"));
+    assert!(
+        refusal::<PointOp<2, Magnetic>>("x,y [u,w]").ends_with("; w is no letter of dimension 2")
+    );
+    assert_eq!(
+        "x+9223372036854775808,y".parse::<AffineOp<2>>(),
+        Err(Error::Overflow {
+            operation: "SymOp::from_str"
+        })
+    );
+}
+
+#[test]
 fn other_texts_and_operations_of_another_kind_are_refused() {
     let parse = |text: &str| {
         matches!(

@@ -252,6 +252,24 @@ def test_the_refusals_of_the_indices() -> None:
     assert str(raised.value).endswith(
         "; the crate reads it in the dimension 1 or 2: pass one of them as the dimension"
     )
+    # Digits side by side with a leading zero are indices of one digit each: no single index of
+    # a line, which the crate writes without it.
+    for refused, read in (
+        (lambda: Uvw("[001]", dimension=2), "in the dimension 3: pass 3 as the dimension"),
+        (lambda: Hkl("(010)", dimension=1), "in the dimension 3: pass 3 as the dimension"),
+        (
+            lambda: OperationDescription("m_001", dimension=2),
+            "in the dimension 3: pass 3 as the dimension",
+        ),
+        (
+            lambda: Uvw("[100]", dimension=2),
+            "in the dimension 1 or 3: pass one of them as the dimension",
+        ),
+    ):
+        with pytest.raises(symcrys.ParseError) as raised:
+            refused()
+        assert str(raised.value).endswith(f"; the crate reads it {read}")
+    assert Uvw("[100]", dimension=1) == Uvw(100) and Uvw("[001]", dimension=3) == Uvw(0, 0, 1)
 
 
 def test_the_symbolic_indices_of_the_printed_forms_read_and_substitute() -> None:

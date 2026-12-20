@@ -783,8 +783,9 @@ function symbolicOf(data: Float64Array): SymbolicIndices {
 /**
  * One symbolic Miller index: a linear form in the values of the letters h, k, l of its dimension
  * (h, k of an edge, h on a line) with integer coefficients and an integer constant. The dimension
- * is the number of coefficients, 1, 2 or 3. A form is its coefficients: `h-h` is `0`. Immutable;
- * written as ITA writes an index, `h`, `-2h`, `2k-h`, `-h-k`.
+ * is the number of coefficients, 1, 2 or 3. A form is its coefficients, whatever the order of its
+ * terms in a text: `-h+2k` is `2k-h`. Immutable; written as ITA writes an index, `h`, `-2h`, `2k-h`,
+ * `-h-k`.
  *
  * @see {@link https://docs.rs/symcrys/latest/symcrys/struct.SymbolicIndex.html | SymbolicIndex} of the
  * crate.

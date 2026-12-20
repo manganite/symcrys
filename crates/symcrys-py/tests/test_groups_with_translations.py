@@ -654,6 +654,17 @@ def test_coordinates_are_read_and_written_as_print_writes_them() -> None:
     assert Coordinates.parse("x") != Coordinates.parse("x,0")
     with pytest.raises(symcrys.ParseError, match="is not one coordinate for each of the param"):
         Coordinates.parse("x,w")
+    # The terms of a coordinate read in any order, each letter and the constant once.
+    assert Coordinates.parse("1/2-x,y") == Coordinates.parse("-x+1/2,y")
+    assert str(Coordinates.parse("1/2-x,y")) == "-x+1/2,y"
+    with pytest.raises(symcrys.ParseError) as raised:
+        Coordinates.parse("x+x,y")
+    assert str(raised.value) == (
+        'Coordinates.parse: "x+x,y" is not one coordinate for each of the parameters x, y, each a '
+        "sum of terms in them and a constant, separated by commas where there are several, such as "
+        "-x+1/2,y; x stands twice in x+x, where each letter stands once: write it once, with the "
+        "sum of its coefficients"
+    )
     with pytest.raises(TypeError, match="text must be a str, not int"):
         Coordinates.parse(1)  # type: ignore[arg-type]
     with pytest.raises(ValueError, match="constant has 1 entry, where linear is of dimension 2"):

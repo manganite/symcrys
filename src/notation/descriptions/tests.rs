@@ -92,4 +92,17 @@ fn a_seitz_symbol_of_a_line_is_one_of_its_operations() {
     ] {
         assert!(bad.parse::<OperationDescription<1>>().is_err(), "{bad}");
     }
+    // An axis of several digits with a leading zero is a text of more dimensions: `m_001` is the
+    // reflection with the normal [001] in space, no symbol of the line.
+    for space in ["m_001", "m_01", "m'_001"] {
+        assert!(
+            matches!(
+                space.parse::<OperationDescription<1>>(),
+                Err(Error::Parse { .. })
+            ),
+            "{space}"
+        );
+    }
+    assert!("m_001".parse::<OperationDescription<3>>().is_ok());
+    assert!("m_01".parse::<OperationDescription<2>>().is_ok());
 }

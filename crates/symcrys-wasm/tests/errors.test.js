@@ -223,6 +223,12 @@ test('a refusal of the crate whose remedy lies in an option or an argument of th
     [() => SymbolicIndex.parse('l', 2), 'the crate reads it in the dimension 3: pass 3 as the dimension'],
     [() => SymbolicIndex.parse('k', 1), 'the crate reads it in the dimension 2 or 3: pass one of them as the dimension'],
     [() => OperationDescription.parse('3+_111', 2), 'the crate reads it in the dimension 3: pass 3 as the dimension'],
+    // Digits side by side with a leading zero are indices of one digit each: no single index of a
+    // line, which the crate writes without it.
+    [() => Uvw.parse('[001]', 2), 'the crate reads it in the dimension 3: pass 3 as the dimension'],
+    [() => Hkl.parse('(010)', 1), 'the crate reads it in the dimension 3: pass 3 as the dimension'],
+    [() => OperationDescription.parse('m_001', 2), 'the crate reads it in the dimension 3: pass 3 as the dimension'],
+    [() => Uvw.parse('[100]', 2), 'the crate reads it in the dimension 1 or 3: pass one of them as the dimension'],
     [() => Setting.parse(CrystalClass, 'p2mm'), 'the crate reads it in the family PlaneGroup or FriezeGroup: pass one of them as the family'],
     [() => Setting.parse(LineGroup, 'm'), 'the crate reads it in the family CrystalClass, MagneticPointGroup, PlanePointGroup or LinePointGroup: pass one of them as the family'],
     // The readers of the JSON form of a setting and of an identified group take the family as
