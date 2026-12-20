@@ -150,12 +150,13 @@ pub(crate) use operation;
 /// Calls `$body` with the key type `$K` of the family that `$family` names, `$N` the dimension of
 /// its groups and `$op` the operation of the call `$method` of a `setting` or a `key` (`$of`,
 /// [`operation!`]), for the families of the list that the call serves (`$families`,
-/// [`served!`]); another family is a `TypeError`.
+/// [`served!`]); another family, which the layer never passes, is a mismatch
+/// ([`not_of`](crate::keys::not_of)).
 macro_rules! by_family {
     ([$($name:ident => $T:ty, $n:tt, $kind:ident, $query:ident;)+], $of:ident, $method:literal,
      $families:ident, $family:expr, |$K:ident, $N:ident, $op:ident| $body:expr) => {{
         let any: &'static str = $crate::settings::operation!($of, any, $method);
-        let family = $crate::boundary::text($family, "the family", any)?;
+        let family = $crate::boundary::layer_text($family, "the family", any)?;
         match family.as_str() {
             $(stringify!($name) => $crate::settings::served!($families, $kind, $n, $query, {
                 type $K = $T;

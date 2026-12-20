@@ -195,7 +195,8 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
   Each value is immutable, every list of a result frozen and typed `readonly`, and each value has
   a JSON form that reads back as the value; a reader of a JSON form checks its shape and types and
   refuses what the crate never gives (a zero direction, a field that the kind of the value does
-  not have or lacks), never a value of the domain; every function has an example that runs.
+  not have or lacks, parts of different dimensions, in one text), never a value of the domain;
+  every function has an example that runs.
   Every type that the declarations use is one the package exports or one of TypeScript.
 
 - The Python package `symcrys`, the crate with an API in Python, for Python 3.10 and later, one

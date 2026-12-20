@@ -181,9 +181,7 @@ export function jsonPoint(value: unknown, name: string, operation: string): read
         `not ${describe(value)}`,
     );
   }
-  if (value.length < 1 || value.length > 3) {
-    throw new RangeError(`${operation}: ${name} has ${value.length} coordinates, and a point has 1, 2 or 3`);
-  }
+  jsonDimension(value.length, name, operation);
   const coordinates = entriesOf(value);
   if (coordinates.every((x) => typeof x === 'number')) {
     if (!coordinates.every((x) => Number.isFinite(x))) {
@@ -213,10 +211,32 @@ export function jsonVector(
   if (!Array.isArray(value)) {
     throw new TypeError(`${operation}: ${name} must be an array, not ${describe(value)}`);
   }
-  if (value.length !== dimension) {
+  jsonOfDimension(value.length, name, dimension, of, operation);
+  return Object.freeze(entriesOf(value).map((x) => Rational.fromJSON(x)));
+}
+
+/** The dimension of the part `name` of a JSON form that `operation` reads, `n` its entries, one
+ * per axis: a `RangeError` for any but 1, 2 and 3, in the text of the native module for an array
+ * of a caller (`dimension` of `src/arrays.rs`). Every reader of a JSON form checks the dimension
+ * of a part that sets it here. */
+export function jsonDimension(n: number, name: string, operation: string): number {
+  if (n < 1 || n > 3) {
+    const entries = n === 1 ? `there is 1 entry in ${name}` : `there are ${n} entries in ${name}`;
+    throw new RangeError(
+      `${operation}: ${entries}, and the crate computes in 1, 2 and 3 dimensions: pass 1, 2 or 3 entries, one per axis`,
+    );
+  }
+  return n;
+}
+
+/** Checks that the part `name` of a JSON form that `operation` reads, of `n` entries, one per axis,
+ * is of the dimension `dimension` of `of`, another part of the form: a `RangeError` for parts of
+ * different dimensions, which the crate never gives together (decision 22). Every reader of a
+ * JSON form checks the dimensions of its parts against each other here, in one text. */
+export function jsonOfDimension(n: number, name: string, dimension: number, of: string, operation: string): void {
+  if (n !== dimension) {
     throw new RangeError(`${operation}: ${name} is not of the dimension ${dimension} of ${of}`);
   }
-  return Object.freeze(entriesOf(value).map((x) => Rational.fromJSON(x)));
 }
 
 /** The fields of a JSON form that its kind decides (decision 22), each with its name, its value

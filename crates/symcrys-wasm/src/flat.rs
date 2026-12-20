@@ -251,11 +251,13 @@ impl<'a> Input<'a> {
         };
         let out = value(&mut r);
         if r.drifted || (out.is_ok() && r.at != data.len()) {
-            Err(Refusal::Mismatch(format!(
-                "symcrys: an input of {} numbers is not read by {operation} as the layer wrote \
-                 it: the layer and the native module of the package do not match",
-                data.len()
-            )))
+            Err(Refusal::mismatch(
+                operation,
+                format!(
+                    "an input of {} numbers is not read as the layer wrote it",
+                    data.len()
+                ),
+            ))
         } else {
             out
         }
