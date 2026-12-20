@@ -97,9 +97,9 @@ impl<K: AffineGroupKey> Setting<K> {
     /// [`AffineGroup::point_group`](crate::AffineGroup::point_group) and
     /// [`SiteSymmetry::point_group`](crate::SiteSymmetry::point_group) give of operations of a
     /// caller, since the linear parts of a setting of the catalogue are a setting of the
-    /// catalogue, found by a lookup among the settings of the family whose operations are those
+    /// catalogue, found by a lookup among the settings of the family, whose operations are those
     /// of the map in their order, so that the change from it is the identity, the correspondence
-    /// the order of the map, and nothing can fail.
+    /// the order of the map, and nothing a caller passes can fail.
     ///
     /// # Panics
     ///

@@ -62,13 +62,16 @@ is no deviation and is not recorded here (`GUIDE.md` §1). The tests that replay
 
 - A rotated tensor has the intrinsic symmetry of its specification exactly: the components of
   the contraction t′ = f·Σ R…R·t are projected onto it, the members of each orbit of a component
-  under the signed permutations of the intrinsic symmetry set to their mean. symcrys
-  (`rotateTensor`, `rotateTensors`) gives the components of the contraction as computed, as the
-  crate does for a tensor without intrinsic symmetry, so that a component and its partner can
-  differ by rounding, and for a tensor accepted within a tolerance by its deviation from the
-  symmetry. The totally symmetric polar tensor of rank 2 with the rows (1, 2, 3), (2, 4, 5),
-  (3, 5, 6), turned by 30° about z: t′₁₂ = t′₂₁ = −0.299038105676658, where symcrys gives
-  t′₁₂ = −0.29903810567665806 and t′₂₁ = −0.299038105676658. Covered by
+  under the signed permutations of the intrinsic symmetry set to their mean, each with its sign,
+  and the components of an orbit that meets both signs (the diagonal of an antisymmetric tensor)
+  set to zero. symcrys (`rotateTensor`, `rotateTensors`) gives the components of the contraction
+  as computed, as the crate does for a tensor without intrinsic symmetry, so that a component and
+  its partner can differ by rounding, a component the symmetry forbids can be a residue of
+  rounding instead of zero, and for a tensor accepted within a tolerance the components differ by
+  the rotation of its deviation from the symmetry. The totally symmetric polar tensor of rank 2
+  with the rows (1, 2, 3), (2, 4, 5), (3, 5, 6), turned by 30° about z, with the indices counted
+  from 0: the crate gives t′₀₁ and t′₁₀ the same bits, one of the two values symcrys gives,
+  t′₀₁ = −0.29903810567665806 and t′₁₀ = −0.299038105676658. Covered by
   `src/tensor/value/tests.rs`.
 
 ## A caller's Cartesian operations
