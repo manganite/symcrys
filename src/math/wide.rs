@@ -544,21 +544,29 @@ fn shr_assign_limbs(a: &mut [u64], bits: u32) {
 }
 
 /// The greatest common divisor of magnitudes of equal length, `gcd(0, b) = b`, written into `a`;
-/// `q`, `r` and `d` are scratch of the same length. Euclid's steps while the operands differ much
-/// in size (one division removes the difference), then the binary algorithm, and native
-/// arithmetic once both fit in `u128`: the one algorithm of the core for integers of every width.
+/// `q`, `r` and `d` are scratch of the same length. The binary algorithm on the odd parts, the
+/// common power of two set apart first: of the two, the larger is replaced by its difference from
+/// the smaller, or, where it has more than 8 bits more, by its remainder modulo the smaller (one
+/// division removes the difference in size, which subtractions would remove a few bits at a time),
+/// and stripped of its factors 2, which the other, odd, does not share. Native arithmetic once
+/// both fit in `u128`: the one algorithm of the core for integers of every width.
 #[allow(clippy::cast_possible_truncation)]
 fn gcd_limbs(a: &mut [u64], b: &mut [u64], q: &mut [u64], r: &mut [u64], d: &mut [u64]) {
     let is_zero = |m: &[u64]| m.iter().all(|&x| x == 0);
+    if is_zero(a) {
+        a.copy_from_slice(b);
+        return;
+    }
+    if is_zero(b) {
+        return;
+    }
+    let (za, zb) = (trailing_zeros(a), trailing_zeros(b));
+    let shift = za.min(zb);
+    shr_assign_limbs(a, za);
+    shr_assign_limbs(b, zb);
+    let fits = |m: &[u64]| m.iter().skip(2).all(|&x| x == 0);
+    // a and b are odd.
     loop {
-        if is_zero(a) {
-            a.copy_from_slice(b);
-            return;
-        }
-        if is_zero(b) {
-            return;
-        }
-        let fits = |m: &[u64]| m.iter().skip(2).all(|&x| x == 0);
         if fits(a) && fits(b) {
             let u = |m: &[u64]| (u128::from(limb(m, 1)) << 64) | u128::from(m[0]);
             let g = gcd_u128(u(a), u(b));
@@ -567,37 +575,30 @@ fn gcd_limbs(a: &mut [u64], b: &mut [u64], q: &mut [u64], r: &mut [u64], d: &mut
             if a.len() > 1 {
                 a[1] = (g >> 64) as u64;
             }
-            return;
+            break;
         }
         if cmp_limbs(a, b) == Ordering::Less {
             a.swap_with_slice(b);
         }
-        if bit_length(a) - bit_length(b) <= 8 {
+        if bit_length(a) - bit_length(b) > 8 {
+            q.fill(0);
+            r.fill(0);
+            d.fill(0);
+            div_rem_limbs(a, b, q, r, d);
+            a.copy_from_slice(r);
+        } else {
+            sub_assign_limbs(a, b);
+        }
+        if is_zero(a) {
+            a.copy_from_slice(b);
             break;
         }
-        q.fill(0);
-        r.fill(0);
-        d.fill(0);
-        div_rem_limbs(a, b, q, r, d);
-        a.copy_from_slice(r);
+        shr_assign_limbs(a, trailing_zeros(a));
     }
-    let (za, zb) = (trailing_zeros(a), trailing_zeros(b));
-    let shift = za.min(zb);
-    shr_assign_limbs(a, za);
-    loop {
-        shr_assign_limbs(b, trailing_zeros(b));
-        if cmp_limbs(a, b) == Ordering::Greater {
-            a.swap_with_slice(b);
-        }
-        sub_assign_limbs(b, a);
-        if is_zero(b) {
-            r.fill(0);
-            let overflow = shl_limbs(a, shift, r);
-            debug_assert!(!overflow, "a divisor has at most the bits of its multiples");
-            a.copy_from_slice(r);
-            return;
-        }
-    }
+    r.fill(0);
+    let overflow = shl_limbs(a, shift, r);
+    debug_assert!(!overflow, "a divisor has at most the bits of its multiples");
+    a.copy_from_slice(r);
 }
 
 impl<const L: usize> super::matrix::Ring for Wide<L> {
@@ -1188,6 +1189,27 @@ mod tests {
                 let product = x.mul(y);
                 assert_eq!(product.gcd(x), euclid(&product, x));
                 assert_eq!(x.gcd(y), euclid(x, y));
+            }
+        }
+        // Operands of about one size whose odd parts differ much in size, as the terms of binary
+        // fractions have: o·2ᵉ against odd and even values of about e bits, and both times a
+        // common factor.
+        for e in [60, 127, 128, 300, 1074, 2148] {
+            for o in [
+                big(1),
+                big(3),
+                big(45),
+                big(1).shl(52).add(&big(1)),
+                m.clone(),
+            ] {
+                let a = o.mul(&big(1).shl(e));
+                let odd = power(7, e * 10 / 28).add(&big(2));
+                let even = odd.add(&power(3, e / 2)).shl(3);
+                for b in [&odd, &even, &a.add(&big(1)), &a.sub(&o)] {
+                    assert_eq!(a.gcd(b), euclid(&a, b), "{e} {o:?}");
+                    let (fa, fb) = (a.mul(&big(15)), b.mul(&big(-40)));
+                    assert_eq!(fa.gcd(&fb), euclid(&fa, &fb), "{e} {o:?}");
+                }
             }
         }
     }
