@@ -336,9 +336,10 @@ def test_a_tensor_is_checked_within_its_tolerance() -> None:
         Tensor(SYMMETRIC, [1, 2, 2, 3], size=2)  # type: ignore[call-arg]
     # A tensor of rank 0 has one component in every dimension: the dimension is given.
     scalar = TensorSpec(TensorRank.Zero, TensorKind.Polar, IntrinsicSymmetry.General)
-    with pytest.raises(ValueError, match="^Tensor: a tensor of rank 0 has one component in every "
-                                         "dimension: pass its dimension"):
+    with pytest.raises(ValueError) as rank_zero:
         Tensor(scalar, [5])
+    assert str(rank_zero.value) == ("Tensor: a tensor of rank 0 has one component in every "
+                                    "dimension: pass dimension=1, 2 or 3")
     five = Tensor(scalar, [5], dimension=2)
     assert five != Tensor(scalar, [5], dimension=3) and five == Tensor(scalar, [5], dimension=2)
     assert repr(five) == ("Tensor(TensorSpec(<TensorRank.Zero: 'Zero'>, <TensorKind.Polar: "
