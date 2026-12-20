@@ -3,9 +3,9 @@
 //! a result does not fit.
 //!
 //! A formula is evaluated in [`Rational`] first, where every value on the way is checked; where
-//! one does not fit, it is evaluated again in [`BigFraction`], fractions of integers of any length
-//! whose size grows with each step, and only the results are reduced and converted
-//! ([`exactly`]).
+//! one does not fit, it is evaluated again in [`BigFraction`], fractions of integers of any length,
+//! whose products grow with each step and whose sums are taken over the least common
+//! denominator, and only the results are reduced and converted ([`exactly`]).
 
 use super::fraction::binary;
 use super::integer::{fit_i64, gcd_u128, reduce_i128};

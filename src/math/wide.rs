@@ -1171,6 +1171,10 @@ mod tests {
         assert_eq!(a.gcd(&b), m.shl(3));
         assert_eq!(b.gcd(&a), m.shl(3));
         assert_eq!(a.gcd(&m.mul(&m)), m);
+        // A zero operand beside a long one: the other operand.
+        assert_eq!(big(0).gcd(&m), m);
+        assert_eq!(m.gcd(&big(0)), m);
+        assert_eq!(big(0).gcd(&m.neg().shl(5)), m.shl(5));
         // Against Euclid's algorithm by division, over products of many sizes.
         let euclid = |x: &BigInt, y: &BigInt| {
             let (mut a, mut b) = (x.abs(), y.abs());
