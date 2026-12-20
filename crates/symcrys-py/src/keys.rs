@@ -3,46 +3,139 @@
 //! symbols that the crate writes as their values. A key crosses the boundary as its position in
 //! `ALL` (decision 23): the layer passes the position of a member, which the native module takes
 //! as the key at that position, and reads a position that the native module gives as the member
-//! at it.
+//! at it. The methods of the keys are functions of this module, which the classes of the layer
+//! call with the name of the class and the position of the member.
 
 use std::cmp::Ordering;
 
 use pyo3::exceptions::{PyTypeError, PyValueError};
-use pyo3::prelude::{Bound, PyAny, PyResult};
-use pyo3::pyfunction;
+use pyo3::prelude::{Bound, PyAny, PyAnyMethods, PyResult, Python, pyfunction};
 use pyo3::types::{PyString, PyStringMethods};
-use symcrys::CatalogueKey;
 use symcrys::crystal_classes::CrystalClass;
 use symcrys::frieze_groups::FriezeGroup;
+use symcrys::lattices::{AxialSystem, UniqueAxis};
 use symcrys::line_groups::LineGroup;
 use symcrys::line_point_groups::LinePointGroup;
 use symcrys::magnetic_point_groups::{BlackWhitePointGroup, MagneticPointGroup};
 use symcrys::plane_groups::PlaneGroup;
 use symcrys::plane_point_groups::PlanePointGroup;
+use symcrys::{CatalogueKey, SettingQuery, TensorProperty};
 
-use crate::boundary::{Of, type_name};
+use crate::boundary::{Of, Place, Refusal, Result, count, list, text, type_name};
+use crate::settings::Setting;
+use crate::vocabulary::{Member, members};
+
+/// A key of a family, the member of the class `CLASS` of the module `MODULE` of the package at
+/// its position in `ALL`.
+pub(crate) trait Key: CatalogueKey {
+    /// The module of the package that exports the class of the family.
+    const MODULE: &'static str;
+    /// The name of the class of the family, which is that of the key type.
+    const CLASS: &'static str;
+
+    /// The class of the family in the layer.
+    fn class(py: Python<'_>) -> PyResult<Bound<'_, PyAny>> {
+        py.import(Self::MODULE)?.getattr(Self::CLASS)
+    }
+
+    /// The member of the class of the layer at the position of the key (decision 23).
+    fn object(self, py: Python<'_>) -> Result<Bound<'_, PyAny>> {
+        Ok(Self::class(py)?.call_method1("_at", (self.ordinal(),))?)
+    }
+
+    /// The key of a member that a caller passes at `place`: a member of the class of the family,
+    /// else a `TypeError`.
+    fn from_py(value: &Bound<'_, PyAny>, place: Place<'_>) -> Result<Self> {
+        if value.get_type().is(&Self::class(value.py())?) {
+            let position: usize = value.call_method0("_position")?.extract()?;
+            if let Some(&key) = Self::ALL.get(position) {
+                return Ok(key);
+            }
+        }
+        Err(Refusal::Type(format!(
+            "{}: {place} must be a member of {}, not {}",
+            place.operation,
+            Self::CLASS,
+            type_name(value)
+        )))
+    }
+}
+
+/// [`Key`] of each family, with the module of its class.
+macro_rules! keys {
+    ($($key:ident: $module:literal),* $(,)?) => {$(
+        impl Key for $key {
+            const MODULE: &'static str = $module;
+            const CLASS: &'static str = stringify!($key);
+        }
+    )*};
+}
+keys!(
+    CrystalClass: "symcrys.crystal_classes",
+    MagneticPointGroup: "symcrys.magnetic_point_groups",
+    BlackWhitePointGroup: "symcrys.magnetic_point_groups",
+    PlanePointGroup: "symcrys.plane_point_groups",
+    PlaneGroup: "symcrys.plane_groups",
+    FriezeGroup: "symcrys.frieze_groups",
+    LinePointGroup: "symcrys.line_point_groups",
+    LineGroup: "symcrys.line_groups",
+);
 
 /// Runs `$body` with `$K` the key type of the family named `$family`, the name of its class in
-/// Python, and `$OPERATION` that name; the families are listed here once.
-macro_rules! by_family {
-    ($family:expr, |$K:ident, $OPERATION:ident| $body:expr) => {
+/// Python, among the families `[$($key),+]` that have the method `$method`, and `$OPERATION` the
+/// method as the caller called it (`CrystalClass.order`); the layer calls a method only for the
+/// families whose classes have it.
+macro_rules! on_family {
+    (
+        $family:expr, $method:literal, [$($key:ident),+ $(,)?],
+        |$K:ident, $OPERATION:ident| $body:expr
+    ) => {
         match $family {
-            "CrystalClass" => by_family!(@ CrystalClass, $K, $OPERATION, $body),
-            "MagneticPointGroup" => by_family!(@ MagneticPointGroup, $K, $OPERATION, $body),
-            "BlackWhitePointGroup" => by_family!(@ BlackWhitePointGroup, $K, $OPERATION, $body),
-            "PlanePointGroup" => by_family!(@ PlanePointGroup, $K, $OPERATION, $body),
-            "PlaneGroup" => by_family!(@ PlaneGroup, $K, $OPERATION, $body),
-            "FriezeGroup" => by_family!(@ FriezeGroup, $K, $OPERATION, $body),
-            "LinePointGroup" => by_family!(@ LinePointGroup, $K, $OPERATION, $body),
-            "LineGroup" => by_family!(@ LineGroup, $K, $OPERATION, $body),
-            other => Err(PyTypeError::new_err(format!("no family of the package: {other}"))),
+            $(stringify!($key) => {
+                type $K = $key;
+                #[allow(dead_code)]
+                const $OPERATION: &str = concat!(stringify!($key), ".", $method);
+                $body
+            })+
+            other => Err(PyTypeError::new_err(format!(
+                "no family of the package with the method {}: {other}",
+                $method
+            ))),
         }
     };
-    (@ $key:ident, $K:ident, $OPERATION:ident, $body:expr) => {{
-        type $K = $key;
-        const $OPERATION: &str = stringify!($key);
-        $body
-    }};
+}
+
+/// The families of the package, for the methods of every key.
+macro_rules! every_family {
+    ($family:expr, $method:literal, |$K:ident, $OPERATION:ident| $body:expr) => {
+        on_family!(
+            $family,
+            $method,
+            [
+                CrystalClass,
+                MagneticPointGroup,
+                BlackWhitePointGroup,
+                PlanePointGroup,
+                PlaneGroup,
+                FriezeGroup,
+                LinePointGroup,
+                LineGroup
+            ],
+            |$K, $OPERATION| $body
+        )
+    };
+}
+
+/// The point groups without time reversal, of which the package binds the methods of the keys.
+macro_rules! point_groups {
+    ($family:expr, $method:literal, |$K:ident, $OPERATION:ident| $body:expr) => {
+        on_family!(
+            $family,
+            $method,
+            [CrystalClass, PlanePointGroup, LinePointGroup],
+            |$K, $OPERATION| $body
+        )
+    };
 }
 
 /// The key of the family `K` at the position `position` in `ALL`, which the layer passes; another
@@ -62,13 +155,13 @@ fn at<K: CatalogueKey>(position: usize) -> PyResult<K> {
 pub(crate) fn read_key(family: &str, text: &Bound<'_, PyAny>) -> PyResult<usize> {
     let Ok(text) = text.cast::<PyString>() else {
         return Err(PyTypeError::new_err(format!(
-            "{family}: the symbol must be a str, not {}",
+            "{family}: text must be a str, not {}",
             type_name(text)
         )));
     };
     let text = text.to_str()?;
-    by_family!(family, |K, OPERATION| {
-        Ok(text.parse::<K>().of(OPERATION)?.ordinal())
+    every_family!(family, "read", |K, _OPERATION| {
+        Ok(text.parse::<K>().of(<K as Key>::CLASS)?.ordinal())
     })
 }
 
@@ -76,12 +169,257 @@ pub(crate) fn read_key(family: &str, text: &Bound<'_, PyAny>) -> PyResult<usize>
 /// (`<`, `<=`, `>`, `>=` of the class).
 #[pyfunction]
 pub(crate) fn key_compare(family: &str, a: usize, b: usize) -> PyResult<i32> {
-    // A refusal of no operation: the positions are those of the members of the layer.
-    by_family!(family, |K, _OPERATION| {
+    every_family!(family, "compare", |K, _OPERATION| {
         Ok(match at::<K>(a)?.cmp(&at::<K>(b)?) {
             Ordering::Less => -1,
             Ordering::Equal => 0,
             Ordering::Greater => 1,
         })
     })
+}
+
+/// `ordinal()` of a key: its position in `ALL`, as the crate gives it.
+#[pyfunction]
+pub(crate) fn key_ordinal(family: &str, position: usize) -> PyResult<usize> {
+    every_family!(family, "ordinal", |K, _OPERATION| Ok(
+        at::<K>(position)?.ordinal()
+    ))
+}
+
+/// `symbol()` of a key: the symbol the crate writes.
+#[pyfunction]
+pub(crate) fn key_symbol(family: &str, position: usize) -> PyResult<&'static str> {
+    point_groups!(family, "symbol", |K, _OPERATION| Ok(
+        at::<K>(position)?.symbol()
+    ))
+}
+
+/// `schoenflies_symbol()` of a key.
+#[pyfunction]
+pub(crate) fn key_schoenflies_symbol(family: &str, position: usize) -> PyResult<&'static str> {
+    on_family!(
+        family,
+        "schoenflies_symbol",
+        [CrystalClass],
+        |K, _OPERATION| Ok(at::<K>(position)?.schoenflies_symbol())
+    )
+}
+
+/// `shubnikov_symbol()` of a key.
+#[pyfunction]
+pub(crate) fn key_shubnikov_symbol(family: &str, position: usize) -> PyResult<&'static str> {
+    on_family!(
+        family,
+        "shubnikov_symbol",
+        [CrystalClass],
+        |K, _OPERATION| Ok(at::<K>(position)?.shubnikov_symbol())
+    )
+}
+
+/// `allows_property(property)` of a key: whether the group allows the tensor property, a member
+/// of `TensorProperty`.
+#[pyfunction]
+pub(crate) fn key_allows_property(
+    family: &str,
+    position: usize,
+    property: &Bound<'_, PyAny>,
+) -> PyResult<bool> {
+    on_family!(family, "allows_property", [CrystalClass], |K, OPERATION| {
+        let property = TensorProperty::from_py(property, Place::argument(OPERATION, "property"))?;
+        Ok(at::<K>(position)?.allows_property(property))
+    })
+}
+
+/// `allowed_properties()` of a key: the tensor properties the group allows.
+#[pyfunction]
+pub(crate) fn key_allowed_properties<'py>(
+    py: Python<'py>,
+    family: &str,
+    position: usize,
+) -> PyResult<Bound<'py, PyAny>> {
+    on_family!(
+        family,
+        "allowed_properties",
+        [CrystalClass],
+        |K, _OPERATION| Ok(members(py, at::<K>(position)?.allowed_properties())?)
+    )
+}
+
+/// `settings()` of a key: its settings, in their order.
+#[pyfunction]
+pub(crate) fn key_settings<'py>(
+    py: Python<'py>,
+    family: &str,
+    position: usize,
+) -> PyResult<Bound<'py, PyAny>> {
+    point_groups!(family, "settings", |K, _OPERATION| {
+        Ok(list(
+            py,
+            at::<K>(position)?.settings().iter().copied(),
+            |s| Setting::result(py, s),
+        )?)
+    })
+}
+
+/// `default_setting()` of a key: the ITC default, setting 1.
+#[pyfunction]
+pub(crate) fn key_default_setting<'py>(
+    py: Python<'py>,
+    family: &str,
+    position: usize,
+) -> PyResult<Bound<'py, PyAny>> {
+    point_groups!(family, "default_setting", |K, _OPERATION| {
+        Ok(Setting::result(py, at::<K>(position)?.default_setting())?)
+    })
+}
+
+/// `setting(number)` of a key: the setting numbered `number`, from 1.
+#[pyfunction]
+pub(crate) fn key_setting<'py>(
+    py: Python<'py>,
+    family: &str,
+    position: usize,
+    number: &Bound<'_, PyAny>,
+) -> PyResult<Bound<'py, PyAny>> {
+    point_groups!(family, "setting", |K, OPERATION| {
+        let number = count(number, Place::argument(OPERATION, "number"))?;
+        Ok(Setting::result(
+            py,
+            at::<K>(position)?.setting(number).of(OPERATION)?,
+        )?)
+    })
+}
+
+/// The symbol of the query of `setting_with` that a caller passes, a `str`, at `place`; `None`
+/// where it passes none.
+fn query_symbol(value: Option<&Bound<'_, PyAny>>, place: Place<'_>) -> Result<Option<String>> {
+    value
+        .filter(|v| !v.is_none())
+        .map(|v| text(v, place))
+        .transpose()
+}
+
+/// `setting_with(*, symbol, axes, unique_axis)` of a key: the setting that the query of the
+/// criteria given selects, each optional, the criteria of the family only (rule K): the axes and
+/// the unique axis of the crystal classes, members of `AxialSystem` and `UniqueAxis`.
+#[pyfunction]
+#[pyo3(signature = (family, position, symbol = None, axes = None, unique_axis = None))]
+pub(crate) fn key_setting_with<'py>(
+    py: Python<'py>,
+    family: &str,
+    position: usize,
+    symbol: Option<&Bound<'_, PyAny>>,
+    axes: Option<&Bound<'_, PyAny>>,
+    unique_axis: Option<&Bound<'_, PyAny>>,
+) -> PyResult<Bound<'py, PyAny>> {
+    match family {
+        "CrystalClass" => {
+            const OPERATION: &str = "CrystalClass.setting_with";
+            let symbol = query_symbol(symbol, Place::argument(OPERATION, "symbol"))?;
+            let mut query = SettingQuery::<CrystalClass>::new();
+            if let Some(s) = symbol.as_deref() {
+                query = query.symbol(s);
+            }
+            if let Some(axes) = axes.filter(|v| !v.is_none()) {
+                query = query.axes(AxialSystem::from_py(
+                    axes,
+                    Place::argument(OPERATION, "axes"),
+                )?);
+            }
+            if let Some(axis) = unique_axis.filter(|v| !v.is_none()) {
+                let place = Place::argument(OPERATION, "unique_axis");
+                query = query.unique_axis(UniqueAxis::from_py(axis, place)?);
+            }
+            let key = at::<CrystalClass>(position)?;
+            Ok(Setting::result(py, key.setting_with(query).of(OPERATION)?)?)
+        }
+        _ => on_family!(
+            family,
+            "setting_with",
+            [PlanePointGroup, LinePointGroup],
+            |K, OPERATION| {
+                let symbol = query_symbol(symbol, Place::argument(OPERATION, "symbol"))?;
+                let mut query = SettingQuery::<K>::new();
+                if let Some(s) = symbol.as_deref() {
+                    query = query.symbol(s);
+                }
+                let key = at::<K>(position)?;
+                Ok(Setting::result(py, key.setting_with(query).of(OPERATION)?)?)
+            }
+        ),
+    }
+}
+
+/// `order()` of a key: the number of the operations of the group.
+#[pyfunction]
+pub(crate) fn key_order(family: &str, position: usize) -> PyResult<usize> {
+    point_groups!(family, "order", |K, _OPERATION| Ok(
+        at::<K>(position)?.order()
+    ))
+}
+
+/// `is_centrosymmetric()` of a key.
+#[pyfunction]
+pub(crate) fn key_is_centrosymmetric(family: &str, position: usize) -> PyResult<bool> {
+    point_groups!(family, "is_centrosymmetric", |K, _OPERATION| {
+        Ok(at::<K>(position)?.is_centrosymmetric())
+    })
+}
+
+/// `is_polar()` of a key.
+#[pyfunction]
+pub(crate) fn key_is_polar(family: &str, position: usize) -> PyResult<bool> {
+    point_groups!(family, "is_polar", |K, _OPERATION| Ok(
+        at::<K>(position)?.is_polar()
+    ))
+}
+
+/// `is_enantiomorphic()` of a key.
+#[pyfunction]
+pub(crate) fn key_is_enantiomorphic(family: &str, position: usize) -> PyResult<bool> {
+    point_groups!(family, "is_enantiomorphic", |K, _OPERATION| {
+        Ok(at::<K>(position)?.is_enantiomorphic())
+    })
+}
+
+/// `laue_class()` of a key: the key of its Laue class, a member of the class of its family.
+#[pyfunction]
+pub(crate) fn key_laue_class<'py>(
+    py: Python<'py>,
+    family: &str,
+    position: usize,
+) -> PyResult<Bound<'py, PyAny>> {
+    point_groups!(family, "laue_class", |K, _OPERATION| {
+        Ok(at::<K>(position)?.laue_class().object(py)?)
+    })
+}
+
+/// `crystal_system()` of a key: a member of the crystal systems of its dimension.
+#[pyfunction]
+pub(crate) fn key_crystal_system<'py>(
+    py: Python<'py>,
+    family: &str,
+    position: usize,
+) -> PyResult<Bound<'py, PyAny>> {
+    on_family!(
+        family,
+        "crystal_system",
+        [CrystalClass, PlanePointGroup],
+        |K, _OPERATION| Ok(at::<K>(position)?.crystal_system().object(py)?)
+    )
+}
+
+/// `lattice_systems()` of a key: the lattice systems of its dimension that its settings meet.
+#[pyfunction]
+pub(crate) fn key_lattice_systems<'py>(
+    py: Python<'py>,
+    family: &str,
+    position: usize,
+) -> PyResult<Bound<'py, PyAny>> {
+    on_family!(
+        family,
+        "lattice_systems",
+        [CrystalClass, PlanePointGroup],
+        |K, _OPERATION| Ok(members(py, at::<K>(position)?.lattice_systems())?)
+    )
 }

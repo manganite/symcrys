@@ -15,7 +15,6 @@ AffineIdentified::change
 AffineIdentified::correspondence
 AffineIdentified::key
 AffineIdentified::setting
-AffineOp
 AffineOperationDescription
 AffineOperationDescription::intrinsic_translation
 AffineOperationDescription::inversion_point
@@ -64,28 +63,13 @@ CartesianOperationDescription::has_time_reversal
 CartesianOperationDescription::kind
 CartesianOperationDescription::n
 CartesianOperationDescription::sense
-CatalogueKey
-CatalogueKey::ordinal
 CoordinateChange::direction
 CoordinateChange::face
 Coordinates
 Coordinates::constant
 Coordinates::from_linear
 Coordinates::linear
-CrystalForm
-CrystalForm::face_symmetry_symbol
-CrystalForm::form_type
-CrystalForm::is_basic
-CrystalForm::letter
-CrystalForm::miller_indices
-CrystalForm::multiplicity
 DirectVector
-Direction
-DirectionElements
-DirectionElements::direction
-DirectionElements::has_mirror
-DirectionElements::rotation
-DirectionElements::rotoinversion
 Facet
 Facet::inequality
 Facet::vertices
@@ -96,16 +80,9 @@ Hkil
 Hkil::indices
 Hkil::new
 Hkil::to_hkl
-Hkl
-Hkl::0
 Hkl::reduced
 Hkl::to_hkil
 Hkl::zone_axis
-Identified
-Identified::change
-Identified::correspondence
-Identified::key
-Identified::setting
 Inequality
 Inequality::bound
 Inequality::coefficients
@@ -126,99 +103,63 @@ MagneticWyckoffPosition::moments
 MagneticWyckoffPosition::multiplicity
 MagneticWyckoffPosition::site_symmetry_operations
 MagneticWyckoffPosition::site_symmetry_symbol
-OperationDescription
-OperationDescription::axis
-OperationDescription::has_time_reversal
-OperationDescription::kind
-OperationDescription::n
-OperationDescription::sense
-OperationKind
-OrbitEntry
-OrbitEntry::image
-OrbitEntry::operations
 OrthogonalMatrix
 OrthogonalMatrix::is_proper
 OrthogonalMatrix::matrix
 OrthogonalMatrix::new
 Point
-PointGroupKey
 PointGroupMap
 PointGroupMap::correspondence
 PointGroupMap::coset
 PointGroupMap::operations
 PointGroupMap::orbit
 PointGroupMap::site_symmetry
-PointOp
 ReciprocalVector
-Sense
-Setting
 Setting::asymmetric_unit
-Setting::axes
 Setting::cartesian_generators
 Setting::cartesian_group
 Setting::cartesian_operations
 Setting::cell_restrictions
-Setting::crystal_forms
-Setting::describe_operations
+Setting::describe_operations (overload: affine)
+Setting::describe_operations (overload: any family)
 Setting::family_group_map
-Setting::full_symbol
-Setting::generators
-Setting::is_default
-Setting::key
+Setting::generators (overload: affine)
+Setting::generators (overload: any family)
+Setting::generators (overload: magnetic)
 Setting::lattice_basis
-Setting::number
-Setting::operations
-Setting::orbit
+Setting::operations (overload: affine)
+Setting::operations (overload: any family)
+Setting::operations (overload: magnetic)
+Setting::orbit (overload: exact point)
+Setting::orbit (overload: point in floating point)
 Setting::point_group
 Setting::point_group_map
-Setting::site_symmetry
-Setting::symbol
-Setting::symbol_positions
+Setting::site_symmetry (overload: affine, exact point)
+Setting::site_symmetry (overload: affine, point in floating point)
+Setting::site_symmetry (overload: any family, exact point)
+Setting::site_symmetry (overload: any family, point in floating point)
+Setting::site_symmetry (overload: any point group, Hkl)
+Setting::site_symmetry (overload: any point group, Uvw)
+Setting::site_symmetry (overload: exact point)
+Setting::site_symmetry (overload: magnetic, Hkl)
+Setting::site_symmetry (overload: magnetic, Uvw)
+Setting::site_symmetry (overload: magnetic, exact point)
+Setting::site_symmetry (overload: magnetic, point in floating point)
+Setting::site_symmetry (overload: point in floating point)
 Setting::symmetry_elements
 Setting::symmetry_elements_in
 Setting::tensor_form
-Setting::unique_axis
 Setting::unitary_subgroup
 Setting::wyckoff_distances
 Setting::wyckoff_position
 Setting::wyckoff_positions
 Site
-SiteSymmetry
-SiteSymmetry::group
-SiteSymmetry::is_general
-SiteSymmetry::multiplicity
-SiteSymmetry::operations
-SiteSymmetry::point_group
-SiteSymmetry::site
-SiteSymmetry::translations
-SymOp
-SymOp::compose
+SiteSymmetry::point_group (overload: Cartesian)
+SiteSymmetry::point_group (overload: Cartesian, either kind)
+SiteSymmetry::point_group (overload: Cartesian, magnetic)
+SiteSymmetry::point_group (overload: either kind)
+SiteSymmetry::point_group (overload: magnetic)
 SymOp::describe
-SymOp::direction
-SymOp::face
-SymOp::has_time_reversal
-SymOp::identity
-SymOp::inverse
-SymOp::linear_part
-SymOp::new
-SymOp::point
-SymOp::time_reversal
-SymOp::transformed
-SymOp::translation_part
-SymbolPosition
-SymbolPosition::directions
-SymbolPosition::position
-SymbolPosition::symbol
-SymbolicIndex
-SymbolicIndex::coefficients
-SymbolicIndex::constant
-SymbolicIndex::new
-SymbolicIndex::value
-SymbolicIndices
-SymbolicIndices::has_i
-SymbolicIndices::i
-SymbolicIndices::indices
-SymbolicIndices::substitute
 SymmetryElement
 SymmetryElement::axis
 SymmetryElement::dimension
@@ -242,7 +183,6 @@ TensorForm::parameters
 TensorForm::rank
 TensorForm::relations
 TensorKind
-TensorProperty
 TensorProperty::spec
 TensorRank
 TensorRank::number
@@ -256,8 +196,6 @@ Uvtw
 Uvtw::indices
 Uvtw::new
 Uvtw::to_uvw
-Uvw
-Uvw::0
 Uvw::reduced
 Uvw::to_uvtw
 VoigtFactor
@@ -273,36 +211,6 @@ WyckoffPosition::multiplicity
 WyckoffPosition::site_symmetry_operations
 WyckoffPosition::site_symmetry_symbol
 [only] symcrys.magnetic_point_groups:MagneticPointGroup.kind
-crystal_classes::CrystalClass::allowed_properties
-crystal_classes::CrystalClass::allows_property
-crystal_classes::CrystalClass::crystal_system
-crystal_classes::CrystalClass::default_setting
-crystal_classes::CrystalClass::is_centrosymmetric
-crystal_classes::CrystalClass::is_enantiomorphic
-crystal_classes::CrystalClass::is_polar
-crystal_classes::CrystalClass::lattice_systems
-crystal_classes::CrystalClass::laue_class
-crystal_classes::CrystalClass::order
-crystal_classes::CrystalClass::schoenflies_symbol
-crystal_classes::CrystalClass::setting
-crystal_classes::CrystalClass::setting_with
-crystal_classes::CrystalClass::settings
-crystal_classes::CrystalClass::shubnikov_symbol
-crystal_classes::CrystalClass::symbol
-crystal_classes::CrystalFamily
-crystal_classes::CrystalFormType
-crystal_classes::CrystalFormType::eigensymmetry
-crystal_classes::CrystalFormType::faces
-crystal_classes::CrystalFormType::hhl_condition
-crystal_classes::CrystalFormType::names
-crystal_classes::CrystalSystem
-crystal_classes::CrystalSystem::crystal_family
-crystal_classes::CrystalSystem::lattice_systems
-crystal_classes::Eigensymmetry
-crystal_classes::Eigensymmetry::Class
-crystal_classes::Eigensymmetry::Cone
-crystal_classes::Eigensymmetry::Cylinder
-crystal_classes::HhlCondition
 frieze_groups::FriezeGroup::crystal_system
 frieze_groups::FriezeGroup::default_setting
 frieze_groups::FriezeGroup::number
@@ -318,8 +226,6 @@ impl From<lattices::CellAngle> for lattices::CellParameter
 impl From<magnetic_point_groups::BlackWhitePointGroup> for magnetic_point_groups::MagneticPointGroup
 impl TryFrom<u8> for lattices::CellChoice
 impl TryFrom<usize> for TensorRank
-lattices
-lattices::AxialSystem
 lattices::BodyCentredTetragonalCell
 lattices::BravaisLattice
 lattices::BravaisLattice::conventional_cell
@@ -383,9 +289,7 @@ lattices::LatticeCell::TP
 lattices::LatticeCell::basis
 lattices::LatticeCell::change_to
 lattices::LatticeCell::lattice
-lattices::LatticeSystem
 lattices::LatticeSystem::bravais_lattices
-lattices::LatticeSystem::holohedry
 lattices::MonoclinicCell
 lattices::MonoclinicCell::cell_choice
 lattices::MonoclinicCell::unique_axis
@@ -400,9 +304,7 @@ lattices::PlaneCellParameters::a
 lattices::PlaneCellParameters::b
 lattices::PlaneCellParameters::gamma
 lattices::PlaneCellParameters::lattice_basis
-lattices::PlaneLatticeSystem
 lattices::PlaneLatticeSystem::bravais_lattices
-lattices::PlaneLatticeSystem::holohedry
 lattices::PrimitiveTetragonalCell
 lattices::RhombohedralCell
 lattices::RhombohedralCell::A1
@@ -415,8 +317,6 @@ lattices::RhombohedralCell::Hexagonal
 lattices::RhombohedralCell::Rhombohedral
 lattices::RhombohedralSetting
 lattices::TripleHexagonalCell
-lattices::UniqueAxis
-lattices::UniqueAxis::letter
 line_groups::LineGroup::default_setting
 line_groups::LineGroup::number
 line_groups::LineGroup::patterson_symmetry
@@ -424,20 +324,6 @@ line_groups::LineGroup::setting
 line_groups::LineGroup::setting_with
 line_groups::LineGroup::settings
 line_groups::LineGroup::symbol
-line_point_groups::LineCrystalFormType
-line_point_groups::LineCrystalFormType::eigensymmetry
-line_point_groups::LineCrystalFormType::faces
-line_point_groups::LineCrystalFormType::names
-line_point_groups::LinePointGroup::default_setting
-line_point_groups::LinePointGroup::is_centrosymmetric
-line_point_groups::LinePointGroup::is_enantiomorphic
-line_point_groups::LinePointGroup::is_polar
-line_point_groups::LinePointGroup::laue_class
-line_point_groups::LinePointGroup::order
-line_point_groups::LinePointGroup::setting
-line_point_groups::LinePointGroup::setting_with
-line_point_groups::LinePointGroup::settings
-line_point_groups::LinePointGroup::symbol
 magnetic_point_groups::BlackWhitePointGroup::crystal_class
 magnetic_point_groups::BlackWhitePointGroup::symbol
 magnetic_point_groups::MagneticPointGroup::BlackWhite
@@ -471,23 +357,3 @@ plane_groups::PlaneGroup::setting
 plane_groups::PlaneGroup::setting_with
 plane_groups::PlaneGroup::settings
 plane_groups::PlaneGroup::symbol
-plane_point_groups::PlaneCrystalFamily
-plane_point_groups::PlaneCrystalFormType
-plane_point_groups::PlaneCrystalFormType::edges
-plane_point_groups::PlaneCrystalFormType::eigensymmetry
-plane_point_groups::PlaneCrystalFormType::names
-plane_point_groups::PlaneCrystalSystem
-plane_point_groups::PlaneCrystalSystem::crystal_family
-plane_point_groups::PlaneCrystalSystem::lattice_systems
-plane_point_groups::PlanePointGroup::crystal_system
-plane_point_groups::PlanePointGroup::default_setting
-plane_point_groups::PlanePointGroup::is_centrosymmetric
-plane_point_groups::PlanePointGroup::is_enantiomorphic
-plane_point_groups::PlanePointGroup::is_polar
-plane_point_groups::PlanePointGroup::lattice_systems
-plane_point_groups::PlanePointGroup::laue_class
-plane_point_groups::PlanePointGroup::order
-plane_point_groups::PlanePointGroup::setting
-plane_point_groups::PlanePointGroup::setting_with
-plane_point_groups::PlanePointGroup::settings
-plane_point_groups::PlanePointGroup::symbol

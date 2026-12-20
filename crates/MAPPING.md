@@ -115,12 +115,14 @@ Each section below holds one table with four columns:
   - `[only] name`: an item of the bindings only, by its name as the test reads it;
   - `path (overload: label)`: a signature of a bound row that the binding does not declare yet,
     one line per signature, the label saying which (`Setting::site_symmetry (overload: exact
-    point)`). The cell of the row names its signatures separated by `;`; the test of the npm
-    package counts the signatures that the declarations give the member and requires the
-    signatures of the cell to be those declared and those listed, no more and no fewer. A line of
-    a row that is not bound, or whose cell names one signature, is refused (the line of the row
-    covers its signatures). The Python package binds no row of several signatures and its test
-    reads no such line. The test of the npm package also requires each receiver that the
+    point)`). The cell of the row names its signatures separated by `;`; the test of each binding
+    counts the signatures that it gives the member (the declarations of the npm package; in
+    Python the overloads of the stub of a native class or of the source of a class of the layer,
+    one for a member without overloads) and requires the signatures of the cell to be those
+    declared and those listed, no more and no fewer; the test of the Python package also refuses
+    more signatures of a member or a constructor than a cell of one signature names. A line of a
+    row that is not bound, or whose cell names one signature, is refused (the line of the row
+    covers its signatures). The test of the npm package also requires each receiver that the
     declarations type (`this: Setting<…>`) to be one that the cell names, of the key types the
     package binds (a union of the cell without those not bound yet), so that a receiver of
     several families does not take the calls of a family with an overload of its own.
@@ -175,7 +177,8 @@ to them.
   promotes it); of `int` and `Fraction`, or an array of `int64` or of `object` (exact). An array is
   any object that NumPy reads as one (`__array__`: an array of NumPy, a series of pandas), read as
   its entries; an entry is read by its type, NumPy's integers as `int` and its floating-point
-  scalars of every precision as `float`, and `bool`, also NumPy's, is no number; a number where a
+  scalars of every precision as `float`, and `bool`, also NumPy's, is no number, where a `bool` is
+  taken NumPy's as well (`numpy.bool_`, as `time_reversal` or an option of a kind); a number where a
   vector or a matrix is asked, a sequence where a number is asked and an array of another number
   of dimensions are a wrong shape (`ValueError`), any other value a wrong type. A list of
   the crate in an input is a `Sequence`. In TypeScript every array of this file is `readonly`, in
@@ -231,7 +234,11 @@ to them.
   an enum that is no key, with data or without, are in TypeScript functions and constants of a
   namespace of the same name (`CrystalSystem.crystalFamily('Cubic')`), its `Display` and `FromStr`
   the functions `format` and `parse` of that namespace (decision 12). Its members and their values
-  in a binding are generated from the crate and held equal to it as those of the keys (rule K).
+  in a binding are generated from the crate and held equal to it as those of the keys (rule K). A
+  member crosses the boundary as the name of its variant in both bindings, which the native
+  module reads as that variant (in TypeScript decision 20); in Python the class has `__str__`,
+  its reading from a text (`_missing_`) and the order of its members only where the type has the
+  trait (rule T).
 - **Rule D, enums with data.** An enum whose variants carry data is, in Python, a class with one
   immutable subclass per variant, nested in it (`LatticeCell.MP(cell)`), matched with `match`
   (`__match_args__`); in TypeScript a union of readonly objects told apart by `kind`, the name of
@@ -265,7 +272,11 @@ to them.
   and makes the value through the crate where the crate has a constructor; a value held in the
   module writes the data it was made from and is made again by `fromJSON` (decision 16). Keys
   compare by `===`, every other class by `equals()` (decision 11). A list, a slice or an iterator
-  of the crate is a `list` or an array; `Option` is `X | None` and `X | undefined`.
+  of the crate is a `list` or an array; `Option` is `X | None` and `X | undefined`. In Python
+  every value is immutable, so that `copy.copy` and `copy.deepcopy` give it back as it is, or make
+  it again as its constructor does; `pickle` makes a value again by the constructor that the crate
+  makes it of (its parts or its text, `__reduce__`), so that a result that only the crate makes,
+  without such a constructor (`SiteSymmetry`, `CrystalForm`, …), is not pickled.
 - **Rule Q, what a question is asked of.** Keys, settings, `Hkl`, `Uvw`, `Hkil`, `Uvtw`, cells,
   `LatticeBasis` and `CoordinateChange` are immutable objects holding their data as plain values. In
   TypeScript a value that the crate prepares or checks within a tolerance when it is made
@@ -287,7 +298,8 @@ to them.
   constructors type the kind from the value given, `boolean` of `true` or `false`, so that the
   parameter has no bound in the declarations; the aliases `PointOp` and `AffineOp` give the time
   reversal the default `None`
-  (PEP 696, `TypeVar("T", default=None)` of `typing_extensions` for Python 3.10), so that a bare
+  (PEP 696, `TypeVar("T", default=None)` of `typing_extensions` for type checkers, a type variable
+  without a default at run time, so that the package needs no `typing_extensions`), so that a bare
   `PointOp` passes `mypy --strict`. A method that the crate gives for some families only, or
   whose result type depends on the family, is typed on its receiver with one overload per family
   (`Identified[CrystalClass] | Identified[PlanePointGroup]` where no receiver tells the family).
@@ -513,8 +525,8 @@ to them.
 | --- | --- | --- | --- |
 | `SymOp` | `class SymOp(Generic[T, W])` | `class SymOp<T, W>` | One generic type (rule G): `T` the time reversal, `None` (`undefined`) or `bool`; `W` the translation part, `None` (`undefined`) for a point operation or `FractionArray` (`Rational[]`) (decision 4). A value class. Text form (`x,-y,z+1/2`; with the moment of an operation of a magnetic group, `-x,y,-z [u,-v,w]`): `str(op)` and the static `SymOp.parse(text: str, *, affine: bool = False, magnetic: bool = False) -> SymOp`, not the constructor, whose `translation` is the translation part itself; TypeScript `toString()` and `SymOp.parse(text: string, options?: { affine?: boolean; magnetic?: boolean }): SymOp`. The text gives `N`, the options the kind, as in `SymOp.identity`: `affine` an array as `W`, `magnetic` `T` = `bool`, absent `None` (`undefined`); a text of another kind is refused (decision 4). Traits: Display, FromStr, Eq, Hash, Default. |
 | `SymOp::describe` | `describe(self: AffineOp) -> AffineOperationDescription` | `describe(this: AffineOp): AffineOperationDescription` | Of an `AffineOp` without time reversal (the impl block `SymOp<N, NonMagnetic, Vector<Rational, N>>`). |
-| `SymOp::new` | `SymOp(linear: IntArrayLike, translation: FractionArrayLike \| None = None, *, time_reversal: bool) -> SymOp[bool, W]; SymOp(linear: IntArrayLike, translation: FractionArrayLike \| None = None, *, time_reversal: None = None) -> SymOp[None, W]; SymOp(linear: IntArrayLike, translation: FractionArrayLike \| None = None, *, time_reversal: bool \| None = None) -> SymOp[bool \| None, W]` | `new SymOp(linear: number[][], translation: W \| undefined, options: { timeReversal: T }): SymOp<T, W>; new SymOp(linear: number[][], translation?: W, options?: { timeReversal?: undefined }): SymOp<undefined, W>; new SymOp(linear: number[][], translation: W \| undefined, options?: { timeReversal?: boolean \| undefined }): SymOp<boolean \| undefined, W>` | `translation` absent: a point operation, `W` = `None` (`undefined`); `time_reversal` absent: `NonMagnetic`, `T` = `None` (`undefined`); present: `Magnetic`, `T` the type of the value given, `bool`, or `bool \| None` of a value of that type or of an options value whose time reversal is optional (decision 4). TypeScript: the first signature takes a time reversal of a boolean type, the others type the options value as written here, with `{}` in the last, so that TypeScript keeps its `undefined` (rule G). |
-| `SymOp::identity` | `static identity(dimension: int, *, affine: bool = False, magnetic: bool = False) -> SymOp` | `static identity(dimension: number, options?: { affine?: boolean; magnetic?: boolean }): SymOp` | `dimension`: N is not given by input (decision 2). `affine` gives the affine identity, `magnetic` that of a magnetic group, which does not reverse time, as the crate's `identity()` of each type; overloads type the result (`PointOp`, `AffineOp`, `PointOp[bool]`, …; decision 4). |
+| `SymOp::new` | `SymOp(linear: IntArrayLike, translation: None = None, *, time_reversal: None = None) -> SymOp[None, None]; SymOp(linear: IntArrayLike, translation: None = None, *, time_reversal: bool) -> SymOp[bool, None]; SymOp(linear: IntArrayLike, translation: None = None, *, time_reversal: bool \| None) -> SymOp[bool \| None, None]; SymOp(linear: IntArrayLike, translation: FractionArrayLike, *, time_reversal: None = None) -> SymOp[None, FractionArray]; SymOp(linear: IntArrayLike, translation: FractionArrayLike, *, time_reversal: bool) -> SymOp[bool, FractionArray]; SymOp(linear: IntArrayLike, translation: FractionArrayLike, *, time_reversal: bool \| None) -> SymOp[bool \| None, FractionArray]` | `new SymOp(linear: number[][], translation: W \| undefined, options: { timeReversal: T }): SymOp<T, W>; new SymOp(linear: number[][], translation?: W, options?: { timeReversal?: undefined }): SymOp<undefined, W>; new SymOp(linear: number[][], translation: W \| undefined, options?: { timeReversal?: boolean \| undefined }): SymOp<boolean \| undefined, W>` | `translation` absent: a point operation, `W` = `None` (`undefined`); `time_reversal` absent: `NonMagnetic`, `T` = `None` (`undefined`); present: `Magnetic`, `T` the type of the value given, `bool`, or `bool \| None` of a value of that type or of an options value whose time reversal is optional (decision 4). TypeScript: the first signature takes a time reversal of a boolean type, the others type the options value as written here, with `{}` in the last, so that TypeScript keeps its `undefined` (rule G). Python: the signatures of each kind of translation, absent or given, so that `W` is `None` or a `FractionArray`, whatever array-like the caller passes (rule G). |
+| `SymOp::identity` | `static identity(dimension: int, *, affine: Literal[False] = False, magnetic: Literal[False] = False) -> SymOp[None, None]; static identity(dimension: int, *, affine: Literal[False] = False, magnetic: Literal[True]) -> SymOp[bool, None]; static identity(dimension: int, *, affine: Literal[True], magnetic: Literal[False] = False) -> SymOp[None, FractionArray]; static identity(dimension: int, *, affine: Literal[True], magnetic: Literal[True]) -> SymOp[bool, FractionArray]; static identity(dimension: int, *, affine: bool = False, magnetic: bool = False) -> SymOp[bool \| None, FractionArray \| None]` | `static identity(dimension: number, options?: { affine?: boolean; magnetic?: boolean }): SymOp` | `dimension`: N is not given by input (decision 2). `affine` gives the affine identity, `magnetic` that of a magnetic group, which does not reverse time, as the crate's `identity()` of each type; overloads type the result (`PointOp`, `AffineOp`, `PointOp[bool]`, …; decision 4). |
 | `SymOp::linear_part` | `linear_part() -> IntArray` | `linearPart(): number[][]` |  |
 | `SymOp::translation_part` | `translation_part() -> W` | `translationPart(): W` |  |
 | `SymOp::time_reversal` | `time_reversal() -> T` | `timeReversal(): T` | `None` (`undefined`) for an operation without time-reversal part, else `bool` (decision 4). |
@@ -704,7 +716,7 @@ the note of each row names the families, found by compiling every method for eve
 | `SymbolicIndices::i` | `i() -> SymbolicIndex \| None` | `i(): SymbolicIndex \| undefined` |  |
 | `SymbolicIndices::substitute` | `substitute(values: Hkl) -> Hkl` | `substitute(values: Hkl): Hkl` |  |
 | `SymbolicIndex` | `class SymbolicIndex` | `class SymbolicIndex` | A value class: `SymbolicIndex([-1, 2, 0], 0)` or `SymbolicIndex("2k-h", dimension=3)`; TypeScript `new SymbolicIndex([-1, 2, 0], 0)`, `SymbolicIndex.parse('2k-h', 3)` (decision 2). `N` is the number of coefficients; the text and `Default` take the dimension, `SymbolicIndex.default(dimension)` (decision 2). Its JSON form is its coefficients and constant, `{ coefficients, constant }`. Traits: Display, FromStr, Eq, Hash, Default. |
-| `SymbolicIndex::new` | `SymbolicIndex(coefficients: IntArrayLike, constant: int)` | `new SymbolicIndex(coefficients: number[], constant: number)` |  |
+| `SymbolicIndex::new` | `SymbolicIndex(coefficients: IntArrayLike, constant: int); SymbolicIndex(coefficients: str, constant: None = None, *, dimension: int)` | `new SymbolicIndex(coefficients: number[], constant: number)` | Python: the constructor also reads the text with its dimension (`FromStr`, rule T), its second signature. |
 | `SymbolicIndex::coefficients` | `coefficients() -> IntArray` | `coefficients(): number[]` |  |
 | `SymbolicIndex::constant` | `constant() -> int` | `constant(): number` |  |
 | `SymbolicIndex::value` | `value(values: Hkl) -> int` | `value(values: Hkl): number` | `values` of the dimension of the form; another is an error of decision 17. |

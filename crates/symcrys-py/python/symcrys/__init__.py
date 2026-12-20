@@ -63,15 +63,33 @@ from symcrys._errors import (
     ZeroVectorError,
 )
 from symcrys._errors import OverflowError as OverflowError
+from symcrys._native import (
+    CoordinateChange,
+    CrystalForm,
+    DirectionElements,
+    Hkl,
+    Identified,
+    OperationDescription,
+    OrbitEntry,
+    Setting,
+    SiteSymmetry,
+    SymbolicIndex,
+    SymbolicIndices,
+    SymbolPosition,
+    SymOp,
+    Uvw,
+)
 from symcrys._native import EPSILON as EPSILON
-from symcrys._native import CoordinateChange as CoordinateChange
 from symcrys._native import __version__ as __version__
+from symcrys._types import AffineOp, CatalogueKey, Direction, PointGroupKey, PointOp
+from symcrys._vocabulary import OperationKind, Sense, TensorProperty
 
-# The modules of the families and of the bounds, attributes of the package as the modules of the
-# crate are paths of it.
+# The modules of the families, of the lattices and of the bounds, attributes of the package as the
+# modules of the crate are paths of it.
 from symcrys import (
     crystal_classes,
     frieze_groups,
+    lattices,
     line_groups,
     line_point_groups,
     magnetic_point_groups,
@@ -84,9 +102,14 @@ from symcrys import (
 # `from symcrys import *` does not hide Python's own (crates/MAPPING.md, rule X).
 __all__ = [
     "EPSILON",
+    "AffineOp",
     "AmbiguousError",
+    "CatalogueKey",
     "ConventionalDefect",
     "CoordinateChange",
+    "CrystalForm",
+    "Direction",
+    "DirectionElements",
     "DivisionByZeroError",
     "FloatArray",
     "FloatArrayLike",
@@ -94,6 +117,8 @@ __all__ = [
     "FractionArray",
     "FractionArrayLike",
     "GroupDefect",
+    "Hkl",
+    "Identified",
     "IntArray",
     "IntArrayLike",
     "InvalidInputError",
@@ -113,14 +138,28 @@ __all__ = [
     "NotRationalError",
     "NotUnimodularError",
     "NotWrittenFractionError",
+    "OperationDescription",
+    "OperationKind",
+    "OrbitEntry",
     "OrderExceededError",
     "OutOfRangeError",
     "ParseError",
+    "PointGroupKey",
+    "PointOp",
+    "Sense",
+    "Setting",
     "SingularError",
+    "SiteSymmetry",
+    "SymOp",
+    "SymbolPosition",
+    "SymbolicIndex",
+    "SymbolicIndices",
     "SymcrysError",
     "SymmetryElementsExceededError",
+    "TensorProperty",
     "ToleranceBelowDeviationError",
     "ToleranceDefect",
     "UnknownSettingError",
+    "Uvw",
     "ZeroVectorError",
 ]

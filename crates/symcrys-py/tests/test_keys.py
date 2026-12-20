@@ -149,9 +149,9 @@ def test_a_text_that_the_crate_does_not_read_is_its_parse_error() -> None:
 
 
 def test_a_value_that_is_no_text_is_a_type_error() -> None:
-    with pytest.raises(TypeError, match=r"^CrystalClass: the symbol must be a str, not int$"):
+    with pytest.raises(TypeError, match=r"^CrystalClass: text must be a str, not int$"):
         CrystalClass(32)
-    with pytest.raises(TypeError, match=r"^PlaneGroup: the symbol must be a str, not NoneType$"):
+    with pytest.raises(TypeError, match=r"^PlaneGroup: text must be a str, not NoneType$"):
         PlaneGroup(None)
 
 
