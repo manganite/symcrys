@@ -457,7 +457,7 @@ def test_numbers_beyond_those_the_crate_holds_are_refused() -> None:
         shear.point([1.7e308, 1.7e308])
     # The subnormal numbers are numbers of floating point.
     assert list(shear.point([5e-324, 0.0])) == [5e-324, 0.0]
-    with pytest.raises(symcrys.OverflowError, match="SymOp.point: entry 0 of x"):
+    with pytest.raises(symcrys.OverflowError, match="SymOp.point: the denominator of entry 0 of x"):
         SymOp([[1]]).point([Fraction(1, 2**63)])
     large = SymOp([[1, 1], [0, 1]], [Fraction(2**62), Fraction(2**62)])
     with pytest.raises(symcrys.OverflowError, match="SymOp.compose"):
