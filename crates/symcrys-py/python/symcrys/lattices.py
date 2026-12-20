@@ -275,9 +275,10 @@ class BravaisLattice(_Written, _Read):
     def is_centred(self) -> bool:
         """Whether the lattice is centred: its conventional cell in the standard setting
         (`conventional_cell`) holds lattice points besides its corners, those of the centring type
-        of the second letter of its symbol (ITA 2016 Table 2.1.1.2, p. 144): ``S``, ``I``, ``F``,
-        and ``R``, the triple obverse cell of hexagonal axes, which ``hR`` is described in by
-        default.
+        of the second letter of its symbol (ITA 2016 Table 2.1.1.2, p. 144): ``I``, ``F``, ``S``,
+        which stands for C, A, B or I (Table 2.1.1.1, p. 143, footnote ¶), and ``R``. ITA gives
+        ``hR`` two descriptions (Table 2.1.1.1); its conventional cell here is the triple obverse
+        cell of hexagonal axes, rhombohedrally centred (Table 2.1.1.2, p. 144).
 
         >>> BravaisLattice.OI.is_centred()
         True

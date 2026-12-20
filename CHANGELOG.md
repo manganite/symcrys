@@ -23,9 +23,10 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
   - Wyckoff positions, site symmetry, orbits and crystal forms of directions, faces and points,
     for point groups and groups with translations alike, a Wyckoff position with the operations of
     its site symmetry and a crystal form with those of its face symmetry
-    (`CrystalForm::face_symmetry_operations`); the magnetic Wyckoff positions with their moments; descriptions of operations and the positions of the Hermann–Mauguin symbol along
-    the symmetry directions (`Setting::symbol_positions`); symmetry elements, asymmetric units,
-    cell restrictions and Wyckoff distances, per coordinate or in the metric of a lattice basis
+    (`CrystalForm::face_symmetry_operations`); the magnetic Wyckoff positions with their
+    moments; descriptions of operations and the positions of the Hermann–Mauguin symbol along the
+    symmetry directions (`Setting::symbol_positions`); symmetry elements, asymmetric units, cell
+    restrictions and Wyckoff distances, per coordinate or in the metric of a lattice basis
     (`WyckoffDistanceOptions::lattice_basis`).
   - The group of a site symmetry: `SiteSymmetry` holds the operations of its site-symmetry group
     (`group`), and `SiteSymmetry::point_group` identifies it as a point group of the catalogue,
@@ -126,8 +127,7 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     and angles; the parameters of a cell of space and of the plane; the Bravais lattices, lattice
     systems and the cells of the Bravais lattices with the changes between them, whether a Bravais
     lattice is centred (`BravaisLattice.isCentred`), and their vocabulary, the axial systems
-    included (`AxialSystem`), as unions of names, each with its members in a frozen array `ALL`
-    (`AxialSystem.ALL`).
+    included (`AxialSystem`), as unions of names.
   - Indices: `Hkl`, `Uvw`, `Hkil`, `Uvtw`, symbolic Miller indices and each of their indices
     (`SymbolicIndex`, of the dimension of its coefficients, read in the dimension given), and the
     coordinates of ITA (`Coordinates`).
@@ -207,6 +207,9 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     exactly its intrinsic symmetry) and written and read in Voigt's notation; the dimension of a
     tensor of rank 0, one component in every dimension, is the option `dimension`.
 
+  Every union of the names of an enumeration has its members, in their order, as the frozen array
+  `ALL` of the object of its name (`CrystalFamily.ALL`, `TensorKind.ALL`, `UniqueAxis.ALL`), so that
+  `OperationKind`, `Sense`, `AffineOperationKind` and `AxialSystem` are values as well as types.
   Each value is immutable, every list of a result frozen and typed `readonly`, and each value has
   a JSON form that reads back as the value; a reader of a JSON form checks its shape and types and
   refuses what the crate never gives (a zero direction, a field that the kind of the value does
@@ -289,11 +292,11 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     their lattice bases; the restrictions a setting of a point group puts on them
     (`Setting.cell_restrictions`, `CellRestrictions`, of `CellParameter`s and `CellAngle`s) and
     its lattice basis (`Setting.lattice_basis`); the Bravais lattices of space (`BravaisLattice`,
-    with `is_centred`) and those of each lattice system; and the cells of the Bravais lattices of space and the
-    changes between them (`LatticeCell`, `CentredOrthorhombicCell` and `RhombohedralCell`, each a
-    class with one class per variant, `MonoclinicCell`, and the enumerations that name the cells,
-    `CellChoice` also made of its number), each enumeration with a default giving it by
-    `default()`.
+    with `is_centred`) and those of each lattice system; and the cells of the Bravais lattices of
+    space and the changes between them (`LatticeCell`, `CentredOrthorhombicCell` and
+    `RhombohedralCell`, each a class with one class per variant, `MonoclinicCell`, and the
+    enumerations that name the cells, `CellChoice` also made of its number), each enumeration with
+    a default giving it by `default()`.
   - Groups of a caller: `CartesianOp`, an orthogonal matrix with or without time reversal
     (`time_reversal`), described as ITA names it (`describe`, `CartesianOperationDescription`);
     `CartesianGroup`, one class generic over the time reversal of its operations, the operations of

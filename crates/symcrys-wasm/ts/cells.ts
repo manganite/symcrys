@@ -272,8 +272,10 @@ export const BravaisLattice: {
   /**
    * Whether the lattice is centred: its conventional cell in the standard setting holds lattice
    * points besides its corners, those of the centring type of the second letter of its symbol
-   * (ITA 2016 Table 2.1.1.2, p. 144): `S`, `I`, `F`, and `R`, the triple obverse cell of hexagonal
-   * axes, which `hR` is described in by default.
+   * (ITA 2016 Table 2.1.1.2, p. 144): `I`, `F`, `S`, which stands for C, A, B or I (Table
+   * 2.1.1.1, p. 143, footnote ¶), and `R`. ITA gives `hR` two descriptions (Table 2.1.1.1); its
+   * conventional cell here is the triple obverse cell of hexagonal axes, rhombohedrally centred
+   * (Table 2.1.1.2, p. 144).
    *
    * @throws TypeError where `x` is no `BravaisLattice`.
    * @example
@@ -1044,7 +1046,7 @@ export type PrimitiveTetragonalCell = 'Conventional' | 'C1' | 'C2';
 /** The functions of {@link PrimitiveTetragonalCell}, each the crate's. */
 export const PrimitiveTetragonalCell: {
   /**
-   * The three cells of a `tP` lattice, in the order of the crate.
+   * The three cells of a `tP` lattice, in the order of the variants.
    *
    * @example
    * ```ts
@@ -1090,7 +1092,7 @@ export type BodyCentredTetragonalCell = 'Conventional' | 'F1' | 'F2' | 'Primitiv
 /** The functions of {@link BodyCentredTetragonalCell}, each the crate's. */
 export const BodyCentredTetragonalCell: {
   /**
-   * The four cells of a `tI` lattice, in the order of the crate.
+   * The four cells of a `tI` lattice, in the order of the variants.
    *
    * @example
    * ```ts
@@ -1137,7 +1139,7 @@ export type HexagonalCell = 'Conventional' | 'C1' | 'C2' | 'C3' | 'H1' | 'H2' | 
 /** The functions of {@link HexagonalCell}, each the crate's. */
 export const HexagonalCell: {
   /**
-   * The nine cells of an `hP` lattice, in the order of the crate.
+   * The nine cells of an `hP` lattice, in the order of the variants.
    *
    * @example
    * ```ts

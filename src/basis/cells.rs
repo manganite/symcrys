@@ -112,8 +112,10 @@ impl BravaisLattice {
     /// Whether the lattice is centred: its conventional cell in the standard setting
     /// ([`conventional_cell`](Self::conventional_cell)) holds lattice points besides its corners,
     /// those of the centring type of the second letter of its symbol (ITA 2016 Table 2.1.1.2,
-    /// p. 144): `S`, `I`, `F`, and `R`, the triple obverse cell of hexagonal axes, which `hR` is
-    /// described in by default (Table 2.1.1.1, p. 143). Convention data: the centring types of
+    /// p. 144): `I`, `F`, `S`, which stands for C, A, B or I (Table 2.1.1.1, p. 143, footnote ¶),
+    /// and `R`. ITA gives `hR` two descriptions (Table 2.1.1.1); the conventional cell of the
+    /// crate is the triple obverse cell of hexagonal axes, rhombohedrally centred (Table 2.1.1.2,
+    /// p. 144, where hexagonal axes are "preferred"). Convention data: the centring types of
     /// those tables.
     ///
     /// ```

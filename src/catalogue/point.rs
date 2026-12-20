@@ -342,8 +342,8 @@ impl CrystalFamily {
 
     /// The symbol (ITA 2016 Table 2.1.1.1, p. 143): `a`, `m`, `o`, `t`, `h` or `c`, the first
     /// letter of the symbols of its Bravais lattices ([`BravaisLattice::symbol`]). Vocabulary: the
-    /// symbols of that table, which the International Union of Crystallography adopted in 1985 (de
-    /// Wolff et al., _Acta Cryst._ A41, 278 (1985)).
+    /// symbols of that table, which the International Union of Crystallography adopted in 1985
+    /// (de Wolff et al. (1985), as ITA 2016 Table 2.1.1.1, footnote †, cites them).
     ///
     /// ```
     /// use symcrys::crystal_classes::CrystalFamily;

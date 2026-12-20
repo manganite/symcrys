@@ -1188,8 +1188,9 @@ fn the_members_of_keys_and_enumerations_are_listed() {
 /// Every enumeration without data has `ALL`, its own or, for a key, that of `CatalogueKey`
 /// (`GUIDE.md` §4, "One scheme for every case of a kind"); and the table of the members covers
 /// every enumeration without data whose row has no mark for both bindings, and
-/// `MagneticPointGroup`: with the names of the variants, the names of decision 5 for
-/// `MagneticPointGroup`, and values from `Display` exactly where the type implements it.
+/// `MagneticPointGroup`: with the names of the variants, `ALL` in the order of their declaration,
+/// the names of decision 5 for `MagneticPointGroup`, and values from `Display` exactly where the
+/// type implements it.
 #[test]
 #[ignore = "needs the JSON of rustdoc of the pinned nightly toolchain (see the documentation of this file)"]
 fn the_list_of_members_covers_every_enumeration() {
@@ -1235,10 +1236,7 @@ fn the_list_of_members_covers_every_enumeration() {
             continue;
         };
         let listed_names: Vec<String> = listed.members.iter().map(|(n, _)| n.clone()).collect();
-        let same = listed_names.iter().collect::<BTreeSet<_>>()
-            == names.iter().collect::<BTreeSet<_>>()
-            && listed_names.len() == names.len();
-        if !same {
+        if listed_names != names {
             errors.push(format!(
                 "`{path}`: the table lists {listed_names:?}, the crate declares {names:?}"
             ));

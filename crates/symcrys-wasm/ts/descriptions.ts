@@ -43,7 +43,7 @@ export type OperationKind = 'Identity' | 'Inversion' | 'Rotation' | 'Rotoinversi
 /** The constants of {@link OperationKind}, each the crate's. */
 export const OperationKind: {
   /**
-   * The five kinds of a point operation, in the order of the crate.
+   * The five kinds of a point operation, in the order of the variants.
    *
    * @example
    * ```ts
@@ -794,7 +794,8 @@ export type AffineOperationKind =
 /** The constants of {@link AffineOperationKind}, each the crate's. */
 export const AffineOperationKind: {
   /**
-   * The eight kinds of an operation with a translation part, in the order of the crate.
+   * The eight kinds of an operation with a translation part, in the order of the
+   * variants.
    *
    * @example
    * ```ts

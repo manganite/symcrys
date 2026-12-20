@@ -50,7 +50,7 @@ export type SymmetryElementKind =
 /** The functions of {@link SymmetryElementKind}, each the crate's. */
 export const SymmetryElementKind: {
   /**
-   * The six kinds of symmetry element, in the order of the crate, which
+   * The six kinds of symmetry element, in the order of the variants, which
    * {@link SymmetryElementKind.compare} follows.
    *
    * @example
