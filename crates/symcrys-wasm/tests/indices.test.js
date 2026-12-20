@@ -268,12 +268,20 @@ test('the coordinates are those that ITA prints', () => {
   // The terms of a coordinate read in any order, each letter and the constant once.
   assert.ok(Coordinates.parse('1/2-x,y').equals(Coordinates.parse('-x+1/2,y')));
   assert.equal(Coordinates.parse('1/2-x,y').toString(), '-x+1/2,y');
+  // An index 0 with a sign is read in no dimension, so that no dimension is named.
+  for (const text of ['[-0]', '[1-0]']) {
+    assert.throws(() => Uvw.parse(text, 2), (e) => {
+      assert.ok(e instanceof SymcrysError, String(e));
+      assert.ok(e.message.endsWith('; an index 0 has no sign: write 0'), e.message);
+      return true;
+    });
+  }
   throwsKind(() => Coordinates.parse('x+x,y'), 'Parse', {
     operation: 'Coordinates.parse',
     input: 'x+x,y',
     expected: 'one coordinate for each of the parameters x, y, each a sum of terms in them and a constant, ' +
       'separated by commas where there are several, such as -x+1/2,y; x stands twice in x+x, where each ' +
-      'letter stands once: write it once, with the sum of its coefficients',
+      'letter stands once: write it once, with the sum of its coefficients, or leave it out where the sum is zero',
   });
   throwsError(() => new Coordinates({ linear: [[1, 0], [0, 1]], constant: [Rational.ZERO, 0] }), TypeError,
     'Coordinates: entry 1 of constant must be an instance of Rational, not number');

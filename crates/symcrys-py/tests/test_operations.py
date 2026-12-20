@@ -270,6 +270,11 @@ def test_the_refusals_of_the_indices() -> None:
             refused()
         assert str(raised.value).endswith(f"; the crate reads it {read}")
     assert Uvw("[100]", dimension=1) == Uvw(100) and Uvw("[001]", dimension=3) == Uvw(0, 0, 1)
+    # An index 0 with a sign is read in no dimension, so that no dimension is named.
+    for text in ("[-0]", "[1-0]"):
+        with pytest.raises(symcrys.ParseError) as raised:
+            Uvw(text, dimension=2)
+        assert str(raised.value).endswith("; an index 0 has no sign: write 0")
 
 
 def test_the_symbolic_indices_of_the_printed_forms_read_and_substitute() -> None:

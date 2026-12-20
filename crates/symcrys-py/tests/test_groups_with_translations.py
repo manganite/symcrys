@@ -663,7 +663,7 @@ def test_coordinates_are_read_and_written_as_print_writes_them() -> None:
         'Coordinates.parse: "x+x,y" is not one coordinate for each of the parameters x, y, each a '
         "sum of terms in them and a constant, separated by commas where there are several, such as "
         "-x+1/2,y; x stands twice in x+x, where each letter stands once: write it once, with the "
-        "sum of its coefficients"
+        "sum of its coefficients, or leave it out where the sum is zero"
     )
     with pytest.raises(TypeError, match="text must be a str, not int"):
         Coordinates.parse(1)  # type: ignore[arg-type]

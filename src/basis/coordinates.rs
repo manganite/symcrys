@@ -102,8 +102,11 @@ impl<const N: usize> FromStr for Coordinates<N> {
     /// # Errors
     ///
     /// [`Error::Parse`] for any other text, with what is wrong where a parameter or the constant
-    /// stands twice, a term is zero or a letter is a parameter of another dimension;
-    /// [`Error::Overflow`] for a coefficient or a constant that does not fit.
+    /// stands twice, a term is zero or a letter is a parameter of another dimension. Every number
+    /// is read as the value it denotes, a fraction as [`Rational`] reads it (each part as written
+    /// below 2¹²⁷, the value reduced: `x+18446744073709551614/2` is x + 2⁶³ − 1);
+    /// [`Error::Overflow`] where a value does not fit: a written coefficient or a coefficient
+    /// outside the range of `i64`, or a constant outside that of a [`Rational`].
     fn from_str(text: &str) -> Result<Self> {
         crate::error::named("Coordinates::from_str", || {
             assert_letters::<N>();
@@ -217,12 +220,13 @@ mod tests {
         assert!(
             twice.ends_with(
                 "; x stands twice in x+x, where each letter stands once: write it once, with \
-                 the sum of its coefficients"
+                 the sum of its coefficients, or leave it out where the sum is zero"
             ),
             "{twice}"
         );
         assert!(refusal("x+1/2-1/4,y").ends_with(
-            "; x+1/2-1/4 has two constants, where there is one at most: write their sum"
+            "; x+1/2-1/4 has two constants, where there is one at most: write their sum, or \
+             none where the sum is zero"
         ));
         assert!(refusal("x,y+0").ends_with(
             "; y+0 has a term that is zero: leave it out, and write a form that is zero as 0"
@@ -235,6 +239,13 @@ mod tests {
             constant: Vector::new([Rational::new(-1, i64::MAX).unwrap(), Rational::default()]),
         };
         assert_eq!(least.to_string().parse(), Ok(least));
+        // A fraction is read as a fraction is read: each part as written below 2¹²⁷, the value
+        // reduced, here 2⁶³ − 1.
+        let max: Coordinates<1> = "x+18446744073709551614/2".parse().unwrap();
+        assert_eq!(
+            max.constant,
+            Vector::new([Rational::new(i64::MAX, 1).unwrap()])
+        );
         assert!(matches!(
             "9223372036854775808x,y".parse::<Coordinates<2>>(),
             Err(Error::Overflow {

@@ -308,14 +308,23 @@ of an index an integer.
 - **Written** with a coefficient other than ±1 before its letter, each term after the first with
   its sign, `0` for a form without terms, and no spaces. The terms of a coordinate stand in the
   order of the letters, the constant last (`-x+y+1/2`), as ITA writes coordinates; those of an
-  index with a positive coefficient first, then the negative ones, each part in the order of the
-  letters with the constant last (`2k-h`, `1-2h`), as ITA Tables 3.2.3.1 and 3.2.3.2 (pp. 742–769)
-  write them.
+  index with a positive coefficient first, then the negative ones, each in the order of the
+  letters (`2k-h`), as ITA Tables 3.2.3.1 and 3.2.3.2 (pp. 742–769) write them. Print has no index
+  with a constant; that the constant of an index stands last among the terms of its sign
+  (`2k+1-h`, `1-2h`, `h-1`) is a rule of the crate.
 - **Read** with the terms in any order, the constant anywhere among them: `1/2-x` is `-x+1/2`,
   `-h+2k` is `2k-h`; a spelling only, which changes no value, so that every form the crate writes
-  is read back as the same form. Refused, with what is wrong: a letter that stands twice (`x+x`,
-  also `i+i`), two constants, a term that is zero (`x+0`, `0y`), and a letter of another dimension
-  (`z` in the plane, `i` on the line); a coefficient or constant that does not fit is an overflow.
+  is read back as the same form. Equivalent spellings read as well: leading zeros in a coefficient
+  or a constant (`01h`, `x+01/2`), an explicit coefficient 1 (`1x`), a fraction not in lowest
+  terms (`x+2/4`), and letters whose sum is zero, each standing once (`h+k+i` is 0). Refused, with
+  what is wrong: a letter that stands twice (`x+x`, `h-h`, also `i+i`), two constants, a term that
+  is zero (`x+0`, `0y`, `-0`), and a letter of another dimension (`z` in the plane, `i` on the
+  line). Every number is read as the value it denotes, a fraction as a fraction is read (each part
+  as written below 2¹²⁷, the value reduced: `x+18446744073709551614/2` is x + 2⁶³ − 1); a value
+  that does not fit its type is an overflow: a written coefficient as the coefficient of its
+  letter (`9223372036854775808h` also where `i` would cancel it; `-9223372036854775808x` is a
+  coefficient of a coordinate, which holds every 64-bit integer), a coefficient or the constant
+  of the form. An index holds coefficients and constants of magnitude below 2⁶³.
 
 ## Text form of operations
 
@@ -494,7 +503,9 @@ Part 7, "Symmetry operations").
   (`[12]`, `[-10]`). They are read in that form, spaces allowed; on a line a single index of
   several digits that begins with 0 is refused (`[001]`, `(00)`, and the axis of `m_001`), since
   digits side by side are indices of one digit each in more dimensions and the crate writes `[1]`
-  and `[0]`: every text is read back as the value it was written from, and none as another.
+  and `[0]`; an index 0 with a sign (`[-0]`, `[1-0]`, `[1,-0]`) is refused in every dimension, as
+  the crate writes `0`: every text is read back as the value it was written from, and none as
+  another.
 - **Hexagonal axes.** Planes and directions have three indices (hkl), [uvw]. Four indices are (hkil)
   with i = −(h + k), and [UVTW] with U = (2u − v)/3, V = (2v − u)/3, T = −(U + V), W = w, scaled to
   the smallest integers, and back u = U − T, v = V − T, w = W, reduced (Frank, _Acta Cryst._ **18**,

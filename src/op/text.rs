@@ -194,9 +194,10 @@ impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> FromStr for SymOp<N
     /// `+1` or `-1`; for an operation of a magnetic group with neither; and where the moment is
     /// not the image of `[u,v,w]` under det(W)·W or −det(W)·W, which the text of the error gives.
     /// [`Error::NotUnimodular`] where the linear part does not have determinant 1 or −1.
-    /// [`Error::Overflow`] for a coefficient or a constant that does not fit. The coordinates and
-    /// the moment are read as [`Coordinates`] reads coordinates, with its refusals: terms in any
-    /// order (`1/2-x` as `-x+1/2`), each letter and the constant once, no term zero.
+    /// The coordinates and the moment are read as [`Coordinates`] reads coordinates, with its
+    /// refusals: terms in any order (`1/2-x` as `-x+1/2`), each letter and the constant once, no
+    /// term zero, each number read as the value it denotes; [`Error::Overflow`] where a written
+    /// coefficient or a coefficient does not fit an `i64`, or a constant a [`Rational`].
     fn from_str(text: &str) -> Result<Self> {
         crate::error::named("SymOp::from_str", || read(text))
     }

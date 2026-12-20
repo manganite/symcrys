@@ -44,16 +44,19 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     lattice systems with their holohedries; and the axial systems of the trigonal and hexagonal
     settings (`AxialSystem`).
   - Miller indices and four-index notation, cell transformations and changes of coordinates,
-    exact in rationals wherever the input is. Indices are read back as they are written; on a line
-    a single index of several digits that begins with 0 (`[001]`, the axis of `m_001`), the text
-    of indices of more dimensions, is refused.
+    exact in rationals wherever the input is. Indices are read back as they are written; an index
+    0 with a sign (`[-0]`, `[1-0]`) is refused, and so, on a line, is a single index of several
+    digits that begins with 0 (`[001]`, the axis of `m_001`), the text of indices of more
+    dimensions.
   - Symbolic Miller indices of faces and edges (`SymbolicIndices<N>`), as ITA writes them, with
     i = −(h + k) of hexagonal axes: each index (`SymbolicIndex<N>`) a linear form in the letters
     of its dimension, h, k, l in space, h, k in the plane and h on the line, with its
     coefficients and a constant. Indices and the coordinates of ITA (`Coordinates`) are read by
     one reader of linear forms, with the terms in any order (`-h+2k` as `2k-h`, `1/2-x` as
     `-x+1/2`); a letter or the constant that stands twice, a term that is zero and a letter of
-    another dimension are refused with what is wrong.
+    another dimension are refused with what is wrong. Every number is read as the value it
+    denotes, and a value that does not fit its type, a written coefficient among them, is an
+    overflow.
   - The Cartesian frame of the point groups of every family: the operations and the generators
     of each setting as Cartesian matrices (`Setting::cartesian_operations`,
     `Setting::cartesian_generators`), its lattice basis and its Cartesian group.

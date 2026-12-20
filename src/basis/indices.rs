@@ -97,46 +97,93 @@ fn expected_brackets<const N: usize>(what: &str, open: char, close: char) -> Str
     )
 }
 
+/// Why a text is no indices in brackets.
+pub(crate) enum IndexRefusal {
+    /// Not indices as they are written.
+    Malformed,
+    /// A single index of several digits that begins with 0, the text of `count` indices of one
+    /// digit each.
+    LeadingZero {
+        /// The digits as given.
+        digits: String,
+        /// Their number.
+        count: usize,
+    },
+    /// An index 0 with a sign.
+    SignedZero,
+}
+
+impl IndexRefusal {
+    /// The error of the refusal of `input` in `operation`: [`Error::Parse`] with what the text
+    /// should have been and, where the refusal says more, what is wrong with it.
+    pub(crate) fn into_error(
+        self,
+        operation: &'static str,
+        input: &str,
+        expected: impl FnOnce() -> String,
+    ) -> Error {
+        let expected = expected();
+        Error::Parse {
+            operation,
+            input: input.to_string(),
+            expected: match self {
+                Self::Malformed => expected,
+                Self::LeadingZero { digits, count } => format!(
+                    "{expected}; an index of several digits does not begin with 0, and {digits} \
+                     are {count} indices of one digit each"
+                ),
+                Self::SignedZero => format!("{expected}; an index 0 has no sign: write 0"),
+            }
+            .into(),
+        }
+    }
+}
+
 /// The `N` indices inside the brackets `open` … `close`, as `Display` writes them: digits side by
 /// side with a minus sign before a negative one, integers separated by commas, or a single index
-/// of several digits; spaces allowed.
-fn read_indices<const N: usize>(
+/// of several digits; spaces allowed. A single index of several digits does not begin with 0, and
+/// an index 0 has no sign, so that a text is read as no other value than the one it is written
+/// from.
+pub(crate) fn read_bracketed<const N: usize>(
     text: &str,
     open: char,
     close: char,
-    expected: impl Fn() -> String,
-) -> Result<[i64; N]> {
-    let error = || Error::Parse {
-        operation: OPERATION,
-        input: text.to_string(),
-        expected: expected().into(),
-    };
+) -> std::result::Result<[i64; N], IndexRefusal> {
+    let malformed = || IndexRefusal::Malformed;
     let inner = text
         .trim()
         .strip_prefix(open)
         .and_then(|t| t.strip_suffix(close))
-        .ok_or_else(error)?;
+        .ok_or_else(malformed)?;
     let values: Vec<i64> = if inner.contains(',') {
         inner
             .split(',')
-            .map(|x| x.trim().parse::<i64>().map_err(|_| error()))
-            .collect::<Result<_>>()?
+            .map(|x| {
+                let x = x.trim();
+                let value = x.parse::<i64>().map_err(|_| malformed())?;
+                if value == 0 && x.starts_with(['+', '-']) {
+                    return Err(IndexRefusal::SignedZero);
+                }
+                Ok(value)
+            })
+            .collect::<std::result::Result<_, _>>()?
     } else {
         let mut values = Vec::new();
         let mut negative = false;
         for c in inner.chars().filter(|c| !c.is_whitespace()) {
             match (c, c.to_digit(10)) {
                 ('-', _) if !negative => negative = true,
+                (_, Some(0)) if negative => return Err(IndexRefusal::SignedZero),
                 (_, Some(d)) => {
                     let d = i64::from(d);
                     values.push(if negative { -d } else { d });
                     negative = false;
                 }
-                _ => return Err(error()),
+                _ => return Err(malformed()),
             }
         }
         if negative {
-            return Err(error());
+            return Err(malformed());
         }
         // Digits side by side are single indices; where they are not N of them, the text is one
         // integer, as `Display` writes a single index of several digits (`[10]` on a line).
@@ -145,21 +192,14 @@ fn read_indices<const N: usize>(
         } else {
             let single = inner.trim();
             // One integer is the indices of a dimension with one index only.
-            let value = <[i64; N]>::try_from(vec![single.parse::<i64>().map_err(|_| error())?])
-                .map_err(|_| error())?;
+            let value = <[i64; N]>::try_from(vec![single.parse::<i64>().map_err(|_| malformed())?])
+                .map_err(|_| malformed())?;
             // Such an index of several digits does not begin with 0, which `Display` never
             // writes: `[001]` is the text of three indices, not of the index 1.
             if single.trim_start_matches('-').starts_with('0') {
-                return Err(Error::Parse {
-                    operation: OPERATION,
-                    input: text.to_string(),
-                    expected: format!(
-                        "{}; an index of several digits does not begin with 0, and {single} \
-                         are {} indices of one digit each",
-                        expected(),
-                        values.len()
-                    )
-                    .into(),
+                return Err(IndexRefusal::LeadingZero {
+                    digits: single.to_string(),
+                    count: values.len(),
                 });
             }
             value.to_vec()
@@ -167,19 +207,34 @@ fn read_indices<const N: usize>(
     };
     // An index of magnitude 2⁶³ is refused as input, as everywhere in the crate.
     if values.contains(&i64::MIN) {
-        return Err(error());
+        return Err(malformed());
     }
-    <[i64; N]>::try_from(values).map_err(|_| error())
+    <[i64; N]>::try_from(values).map_err(|_| malformed())
+}
+
+/// The `N` indices inside the brackets `open` … `close` ([`read_bracketed`]), refused as a text
+/// that is not `expected`.
+fn read_indices<const N: usize>(
+    text: &str,
+    open: char,
+    close: char,
+    expected: impl FnOnce() -> String,
+) -> Result<[i64; N]> {
+    read_bracketed(text, open, close)
+        .map_err(|refusal| refusal.into_error(OPERATION, text, expected))
 }
 
 impl<const N: usize> FromStr for Uvw<N> {
     type Err = Error;
 
-    /// Reads `[1-10]`, `[1 -1 0]` or `[10,-1,0]`, in the plane `[1-1]` or `[10,-1]`: `N` indices.
+    /// Reads `[1-10]`, `[1 -1 0]` or `[10,-1,0]`, in the plane `[1-1]` or `[10,-1]`, on a line
+    /// `[1]` or `[12]`: `N` indices.
     ///
     /// # Errors
     ///
-    /// [`Error::Parse`] for any other text.
+    /// [`Error::Parse`] for any other text, among them an index 0 with a sign (`[-0]`, `[1,-0]`)
+    /// and, on a line, a single index of several digits that begins with 0 (`[001]`, the text of
+    /// three indices), with what is wrong.
     fn from_str(text: &str) -> Result<Self> {
         crate::error::named("Uvw::from_str", || {
             read_indices(text, '[', ']', || {
@@ -193,11 +248,14 @@ impl<const N: usize> FromStr for Uvw<N> {
 impl<const N: usize> FromStr for Hkl<N> {
     type Err = Error;
 
-    /// Reads `(1-10)`, `(1 -1 0)` or `(10,-1,0)`, in the plane `(1-1)` or `(10,-1)`: `N` indices.
+    /// Reads `(1-10)`, `(1 -1 0)` or `(10,-1,0)`, in the plane `(1-1)` or `(10,-1)`, on a line
+    /// `(1)` or `(12)`: `N` indices.
     ///
     /// # Errors
     ///
-    /// [`Error::Parse`] for any other text.
+    /// [`Error::Parse`] for any other text, among them an index 0 with a sign (`(-0)`, `(1,-0)`)
+    /// and, on a line, a single index of several digits that begins with 0 (`(001)`, the text of
+    /// three indices), with what is wrong.
     fn from_str(text: &str) -> Result<Self> {
         crate::error::named("Hkl::from_str", || {
             read_indices(text, '(', ')', || {
@@ -663,16 +721,10 @@ fn form_letters<const N: usize>() -> FormLetters<N> {
     FormLetters::new(INDEX_LETTERS, Some((MILLER_BRAVAIS_LETTER, i)))
 }
 
-/// One symbolic Miller index read, or why it is not one.
+/// One symbolic Miller index read, or why it is not one: its coefficients and constant, and each
+/// written coefficient, of magnitude below 2⁶³.
 fn read_index<const N: usize>(text: &str) -> std::result::Result<SymbolicIndex<N>, FormRefusal> {
-    let (sums, constant) = read_form::<N, i64>(text, &form_letters::<N>())?;
-    let mut coefficients = [0; N];
-    for (c, sum) in coefficients.iter_mut().zip(sums) {
-        *c = fit_i64(sum).ok_or(FormRefusal::Overflow)?;
-    }
-    if constant == i64::MIN {
-        return Err(FormRefusal::Overflow);
-    }
+    let (coefficients, constant) = read_form::<N, i64>(text, &form_letters::<N>(), -i64::MAX)?;
     Ok(SymbolicIndex {
         coefficients,
         constant,
@@ -705,8 +757,11 @@ impl<const N: usize> FromStr for SymbolicIndex<N> {
     /// # Errors
     ///
     /// [`Error::Parse`] for any other text, with what is wrong where a letter or the constant
-    /// stands twice, a term is zero or a letter is one of another dimension; [`Error::Overflow`]
-    /// for a coefficient or a constant of magnitude 2⁶³ or more.
+    /// stands twice, a term is zero or a letter is one of another dimension. Every number is read
+    /// as the value it denotes; [`Error::Overflow`] where a value has a magnitude of 2⁶³ or more:
+    /// a written coefficient, as the coefficient of its letter, also where `i` would cancel it
+    /// (`9223372036854775808h+9223372036854775807i`), a coefficient of the form or its
+    /// constant.
     fn from_str(s: &str) -> Result<Self> {
         crate::error::named("SymbolicIndex::from_str", || {
             read_index::<N>(s).map_err(|refusal| {
@@ -991,7 +1046,7 @@ mod tests {
     fn a_single_index_of_several_digits_has_no_leading_zero() {
         // `[001]` is three indices; on a line it would be another value than the one `Display`
         // writes, `[1]`, and is refused.
-        for text in ["[001]", "[00]", "[-01]", "[ 001 ]"] {
+        for text in ["[001]", "[00]", "[ 001 ]", "[010]"] {
             let refused = text.parse::<Uvw<1>>().unwrap_err().to_string();
             assert!(
                 refused.contains(", and ") && refused.contains("indices of one digit each"),
@@ -1011,6 +1066,49 @@ mod tests {
             "[001]".parse::<Uvw<2>>(),
             Err(Error::Parse { .. })
         ));
+    }
+
+    #[test]
+    fn an_index_zero_has_no_sign() {
+        // `Display` writes 0 without a sign; a zero with one is refused in every dimension, so
+        // that `[-0]` is read as no value of a line, as `[1-0]` none of the plane.
+        let refused = "[-0]".parse::<Uvw<1>>().unwrap_err().to_string();
+        assert_eq!(
+            refused,
+            "Uvw::from_str: \"[-0]\" is not one index of a lattice direction per axis (1 in all) \
+             in [], such as [1] or [10]; an index 0 has no sign: write 0"
+        );
+        for text in [
+            "[-0]",
+            "[1-0]",
+            "[1,-0]",
+            "[+0,1]",
+            "[-01]",
+            "[1-00]",
+            "[1, -00 ,2]",
+        ] {
+            for refused in [
+                text.parse::<Uvw<1>>().map(|_| ()),
+                text.parse::<Uvw<2>>().map(|_| ()),
+                text.parse::<Uvw<3>>().map(|_| ()),
+            ] {
+                let refused = refused.unwrap_err().to_string();
+                assert!(
+                    refused.ends_with("; an index 0 has no sign: write 0"),
+                    "{refused}"
+                );
+            }
+        }
+        assert!(
+            "(1,0,-0)"
+                .parse::<Hkl<3>>()
+                .unwrap_err()
+                .to_string()
+                .ends_with("; an index 0 has no sign: write 0")
+        );
+        assert_eq!("[0]".parse::<Uvw<1>>(), Ok(Uvw([0])));
+        assert_eq!("[1,0]".parse::<Uvw<2>>(), Ok(Uvw([1, 0])));
+        assert_eq!("[-1,+1]".parse::<Uvw<2>>(), Ok(Uvw([-1, 1])));
     }
 
     #[test]
@@ -1190,7 +1288,7 @@ mod tests {
         assert!(
             twice.ends_with(
                 "; h stands twice in h-h, where each letter stands once: write it once, with the \
-                 sum of its coefficients"
+                 sum of its coefficients, or leave it out where the sum is zero"
             ),
             "{twice}"
         );
@@ -1307,14 +1405,20 @@ mod tests {
         let b: SymbolicIndex<3> = format!("-{n}-{n}k+{n}h").parse().unwrap();
         assert_eq!(a, b);
         assert_eq!(a.to_string().parse(), Ok(a));
-        // i adds −(h + k) exactly: a sum beyond the range is an overflow, a number of 2⁶³ too.
+        // i adds −(h + k) exactly: a sum beyond the range is an overflow, and so is a written
+        // coefficient of 2⁶³ or more, also where i would cancel it, and a constant of 2⁶³.
         let edge: SymbolicIndex<3> = format!("{n}h+i").parse().unwrap();
         assert_eq!(edge.coefficients(), [n - 1, -1, 0]);
+        let big = "9223372036854775808";
         for beyond in [
             format!("-{n}h+i"),
             format!("{n}k-i"),
-            "9223372036854775808h".to_string(),
-            "-9223372036854775808".to_string(),
+            format!("{big}h"),
+            format!("-{big}h"),
+            format!("-{big}"),
+            format!("{big}h+{n}i"),
+            format!("{n}h+{big}i"),
+            format!("2k-{big}i+{n}h"),
         ] {
             assert_eq!(
                 beyond.parse::<SymbolicIndex<3>>(),

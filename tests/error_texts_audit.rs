@@ -515,19 +515,32 @@ fn the_texts_of_linear_forms_and_indices_say_what_is_wrong() {
             read::<SymbolicIndex<3>>("2k-h+k"),
             "SymbolicIndex::from_str: \"2k-h+k\" is not a Miller index in the letters hkl and i = \
              −(h + k), such as h, -2h, 0 or 2k-h; k stands twice in 2k-h+k, where each letter \
-             stands once: write it once, with the sum of its coefficients",
+             stands once: write it once, with the sum of its coefficients, or leave it out \
+             where the sum is zero",
         ),
         (
             read::<SymbolicIndices<2>>("h,k,1+i-1"),
             "SymbolicIndices::from_str: \"h,k,1+i-1\" is not one Miller index for each of the \
              letters hk, separated by commas, or with hexagonal axes i = −(h + k) third, such as \
-             h,k or h,k,i; 1+i-1 has two constants, where there is one at most: write their sum",
+             h,k or h,k,i; 1+i-1 has two constants, where there is one at most: write their \
+             sum, or none where the sum is zero",
         ),
         (
             read::<Uvw<1>>("[001]"),
             "Uvw::from_str: \"[001]\" is not one index of a lattice direction per axis (1 in all) \
              in [], such as [1] or [10]; an index of several digits does not begin with 0, and \
              001 are 3 indices of one digit each",
+        ),
+        (
+            read::<OperationDescription<1>>("m_001"),
+            "OperationDescription::from_str: \"m_001\" is not a Seitz symbol of a point operation \
+             of dimension 1, such as 1, 1' or m_1; an index of several digits does not begin with \
+             0, and 001 are 3 indices of one digit each",
+        ),
+        (
+            read::<Uvw<2>>("[1-0]"),
+            "Uvw::from_str: \"[1-0]\" is not one index of a lattice direction per axis (2 in all) \
+             in [], such as [1-1] or [10,-1]; an index 0 has no sign: write 0",
         ),
         (
             read::<Coordinates<2>>("x,z"),
@@ -579,7 +592,8 @@ fn the_texts_of_operations_read_from_text_say_what_is_read() {
             "SymOp::from_str: \"y-x+y,x,z\" is not an operation: the coordinates, without \
              constant terms, of the image of the point x, y, z, separated by commas where there \
              are several, such as -x,y,-z; y stands twice in y-x+y, where each letter stands \
-             once: write it once, with the sum of its coefficients",
+             once: write it once, with the sum of its coefficients, or leave it out where the \
+             sum is zero",
         ),
         (
             read::<PointOp<3, Magnetic>>("-x,y,-z [u,v,w]"),

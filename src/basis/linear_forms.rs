@@ -6,7 +6,10 @@
 //! A form is read as a sum of terms in any order: a letter with an optional integer coefficient
 //! before it (`x`, `-2y`), and a constant (`1/2`, `-1`) anywhere among them, or `0` alone. Each
 //! letter stands once and the constant once, no term is zero, and the terms after the first begin
-//! with their sign; a text the writer writes is read back as the same form.
+//! with their sign; a text the writer writes is read back as the same form. Every number of the
+//! text is read as the value it denotes, and a value that does not fit the type of the form is an
+//! overflow: each written coefficient as the coefficient of its letter, each coefficient and the
+//! constant of the result.
 
 use std::fmt;
 
@@ -109,8 +112,8 @@ pub(crate) enum FormRefusal {
         /// The dimension of the forms.
         dimension: usize,
     },
-    /// A number of the text has a magnitude of 2⁶³ or more, or the form a coefficient or constant
-    /// that does not fit.
+    /// A written coefficient does not fit as the coefficient of its letter, or a coefficient or
+    /// the constant of the form does not fit its type.
     Overflow,
 }
 
@@ -129,10 +132,11 @@ impl FormRefusal {
             Self::Malformed => None,
             Self::RepeatedLetter { letter, form } => Some(format!(
                 "{letter} stands twice in {form}, where each letter stands once: write it once, \
-                 with the sum of its coefficients"
+                 with the sum of its coefficients, or leave it out where the sum is zero"
             )),
             Self::RepeatedConstant { form } => Some(format!(
-                "{form} has two constants, where there is one at most: write their sum"
+                "{form} has two constants, where there is one at most: write their sum, or none \
+                 where the sum is zero"
             )),
             Self::ZeroTerm { form } => Some(format!(
                 "{form} has a term that is zero: leave it out, and write a form that is zero \
@@ -164,8 +168,17 @@ pub(crate) trait Constant: Copy + Default {
     fn write_magnitude(self, f: &mut fmt::Formatter<'_>) -> fmt::Result;
 
     /// The constant written `text`, decimal digits, and for a fraction `n/d`, negated where
-    /// `negative`.
-    fn read(text: &str, negative: bool) -> Result<Self, FormRefusal>;
+    /// `negative`; an integer below `least` does not fit.
+    fn read(text: &str, negative: bool, least: i64) -> Result<Self, FormRefusal>;
+}
+
+/// The integer `value` where it lies in `least` to `i64::MAX`, the range of a coefficient or an
+/// integer constant of the forms.
+fn fit(value: i128, least: i64) -> Result<i64, FormRefusal> {
+    i64::try_from(value)
+        .ok()
+        .filter(|&v| v >= least)
+        .ok_or(FormRefusal::Overflow)
 }
 
 impl Constant for i64 {
@@ -177,13 +190,12 @@ impl Constant for i64 {
         write!(f, "{}", self.unsigned_abs())
     }
 
-    fn read(text: &str, negative: bool) -> Result<Self, FormRefusal> {
+    fn read(text: &str, negative: bool, least: i64) -> Result<Self, FormRefusal> {
         if !text.bytes().all(|b| b.is_ascii_digit()) {
             return Err(FormRefusal::Malformed);
         }
         let magnitude = i128::from(magnitude(text)?);
-        i64::try_from(if negative { -magnitude } else { magnitude })
-            .map_err(|_| FormRefusal::Overflow)
+        fit(if negative { -magnitude } else { magnitude }, least)
     }
 }
 
@@ -196,9 +208,10 @@ impl Constant for Rational {
         write!(f, "{}", self.abs())
     }
 
-    fn read(text: &str, negative: bool) -> Result<Self, FormRefusal> {
-        // The text is digits, or digits, a bar and digits: only its size or a zero denominator can
-        // fail.
+    fn read(text: &str, negative: bool, _least: i64) -> Result<Self, FormRefusal> {
+        // The text is digits, or digits, a bar and digits, read as a fraction is read: each part
+        // as written below 2¹²⁷, the fraction reduced and in the range of a fraction. Only its
+        // size or a zero denominator can fail.
         let value: Rational = text.parse().map_err(|e| match e {
             Error::Overflow { .. } => FormRefusal::Overflow,
             _ => FormRefusal::Malformed,
@@ -207,7 +220,8 @@ impl Constant for Rational {
     }
 }
 
-/// The magnitude written in the decimal digits `digits`, below 2⁶⁴.
+/// The magnitude written in the decimal digits `digits`, leading zeros allowed: below 2⁶⁴, or
+/// it fits no coefficient.
 fn magnitude(digits: &str) -> Result<u64, FormRefusal> {
     digits.parse().map_err(|_| FormRefusal::Overflow)
 }
@@ -300,15 +314,19 @@ pub(crate) fn write_forms<const N: usize>(
 }
 
 /// The form written `text` in the letters `letters`, its coefficients summed exactly, with the
-/// constant of the kind `C`; a letter that stands for a form of the others adds that form.
+/// constant of the kind `C`; a letter that stands for a form of the others adds that form. The
+/// coefficients and an integer constant of the type of the forms lie in `least` to `i64::MAX`
+/// (`i64::MIN` for coordinates, −(2⁶³ − 1) for indices): each written coefficient as the
+/// coefficient of its letter, and each coefficient and the constant of the result.
 pub(crate) fn read_form<const N: usize, C: Constant>(
     text: &str,
     letters: &FormLetters<N>,
-) -> Result<([i128; N], C), FormRefusal> {
-    let mut coefficients = [0_i128; N];
+    least: i64,
+) -> Result<([i64; N], C), FormRefusal> {
+    let mut sums = [0_i128; N];
     let mut constant: Option<C> = None;
     if text == "0" {
-        return Ok((coefficients, C::default()));
+        return Ok(([0; N], C::default()));
     }
     let bytes = text.as_bytes();
     if bytes.is_empty() {
@@ -354,19 +372,19 @@ pub(crate) fn read_form<const N: usize, C: Constant>(
                         form: text.to_string(),
                     });
                 }
-                let coefficient = if digits.is_empty() {
+                let magnitude = if digits.is_empty() {
                     1
                 } else {
                     i128::from(magnitude(digits)?)
                 };
-                if coefficient == 0 {
+                if magnitude == 0 {
                     return Err(zero());
                 }
-                let coefficient = if negative { -coefficient } else { coefficient };
-                // Each coefficient is below 2⁶⁴ in magnitude and each form of a letter has entries
-                // −1, 0 and 1, so that the sums of the few letters are exact in i128.
-                for (sum, c) in coefficients.iter_mut().zip(form) {
-                    *sum += coefficient * i128::from(c);
+                let coefficient = fit(if negative { -magnitude } else { magnitude }, least)?;
+                // Each coefficient fits an i64 and each form of a letter has entries −1, 0 and 1,
+                // so that the sums of the few letters are exact in i128.
+                for (sum, c) in sums.iter_mut().zip(form) {
+                    *sum += i128::from(coefficient) * i128::from(c);
                 }
             }
             next => {
@@ -384,7 +402,7 @@ pub(crate) fn read_form<const N: usize, C: Constant>(
                         return Err(FormRefusal::Malformed);
                     }
                 }
-                let value = C::read(&text[start..pos], negative)?;
+                let value = C::read(&text[start..pos], negative, least)?;
                 if value.signum() == 0 {
                     return Err(zero());
                 }
@@ -397,12 +415,16 @@ pub(crate) fn read_form<const N: usize, C: Constant>(
             }
         }
     }
+    let mut coefficients = [0; N];
+    for (c, sum) in coefficients.iter_mut().zip(sums) {
+        *c = fit(sum, least)?;
+    }
     Ok((coefficients, constant.unwrap_or_default()))
 }
 
 /// The `N` forms in `letters` with fractions as constants, separated by commas with spaces
-/// allowed around them, as [`write_forms`] writes them: the matrix of their coefficients and the
-/// vector of their constants.
+/// allowed around them, as [`write_forms`] writes them: the matrix of their coefficients, any
+/// `i64` among them, and the vector of their constants.
 pub(crate) fn read_forms<const N: usize>(
     text: &str,
     letters: &FormLetters<N>,
@@ -414,11 +436,7 @@ pub(crate) fn read_forms<const N: usize>(
     let mut rows = [[0_i64; N]; N];
     let mut constants = [Rational::default(); N];
     for ((row, c), part) in rows.iter_mut().zip(constants.iter_mut()).zip(parts) {
-        let (coefficients, constant) = read_form::<N, Rational>(part, letters)?;
-        for (entry, sum) in row.iter_mut().zip(coefficients) {
-            *entry = i64::try_from(sum).map_err(|_| FormRefusal::Overflow)?;
-        }
-        *c = constant;
+        (*row, *c) = read_form::<N, Rational>(part, letters, i64::MIN)?;
     }
     Ok((Matrix::new(rows), Vector::new(constants)))
 }
@@ -461,14 +479,14 @@ mod tests {
 
     #[test]
     fn terms_read_in_any_order_as_the_same_form() {
-        let read = |t: &str| read_form::<3, Rational>(t, &POINTS).unwrap();
+        let read = |t: &str| read_form::<3, Rational>(t, &POINTS, i64::MIN).unwrap();
         let expected = ([-1, 1, 0], r(1, 2));
         for t in ["-x+y+1/2", "1/2-x+y", "y+1/2-x", "y-x+1/2"] {
             assert_eq!(read(t), expected, "{t}");
         }
         assert_eq!(read("0"), ([0; 3], Rational::ZERO));
         assert_eq!(read("1-2x"), ([-2, 0, 0], Rational::ONE));
-        let index = |t: &str| read_form::<3, i64>(t, &INDICES).unwrap();
+        let index = |t: &str| read_form::<3, i64>(t, &INDICES, -i64::MAX).unwrap();
         assert_eq!(index("2k-h"), ([-1, 2, 0], 0));
         assert_eq!(index("-h+2k"), ([-1, 2, 0], 0));
         assert_eq!(index("1-i"), ([1, 1, 0], 1));
@@ -476,8 +494,23 @@ mod tests {
     }
 
     #[test]
+    fn equivalent_spellings_read_as_the_same_form() {
+        let read = |t: &str| read_form::<3, Rational>(t, &POINTS, i64::MIN).unwrap();
+        assert_eq!(read("1x+01/2"), read("x+1/2"));
+        assert_eq!(read("x+2/4"), read("x+1/2"));
+        assert_eq!(read("-02y+3"), read("-2y+3"));
+        let index = |t: &str| read_form::<3, i64>(t, &INDICES, -i64::MAX).unwrap();
+        assert_eq!(index("01h"), ([1, 0, 0], 0));
+        assert_eq!(index("h+k+i"), ([0; 3], 0));
+        assert_eq!(index("1+2k-h"), ([-1, 2, 0], 1));
+        let w = |c: &[i64], k: i64| Written(c, k, "hkl", TermOrder::PositiveFirst).to_string();
+        assert_eq!(w(&[-1, 2, 0], 1), "2k+1-h");
+        assert_eq!(w(&[1, 0, 0], -1), "h-1");
+    }
+
+    #[test]
     fn a_letter_or_a_constant_twice_a_zero_term_and_a_letter_of_another_dimension_are_refused() {
-        let refusal = |t: &str| read_form::<3, Rational>(t, &POINTS).unwrap_err();
+        let refusal = |t: &str| read_form::<3, Rational>(t, &POINTS, i64::MIN).unwrap_err();
         assert!(matches!(
             refusal("x+x"),
             FormRefusal::RepeatedLetter { letter: 'x', .. }
@@ -504,53 +537,69 @@ mod tests {
         assert!(matches!(refusal("1/0"), FormRefusal::Malformed));
         let plane = FormLetters::<2>::new(POINT_LETTERS, None);
         assert!(matches!(
-            read_form::<2, Rational>("x+z", &plane),
+            read_form::<2, Rational>("x+z", &plane, i64::MIN),
             Err(FormRefusal::Foreign {
                 letter: 'z',
                 dimension: 2
             })
         ));
         assert!(matches!(
-            read_form::<1, i64>("-i", &LINE_INDICES),
+            read_form::<1, i64>("-i", &LINE_INDICES, -i64::MAX),
             Err(FormRefusal::Foreign {
                 letter: 'i',
                 dimension: 1
             })
         ));
         assert!(matches!(
-            read_form::<3, i64>("1/2", &INDICES),
+            read_form::<3, i64>("1/2", &INDICES, -i64::MAX),
             Err(FormRefusal::Malformed)
         ));
     }
 
     #[test]
-    fn a_number_beyond_the_range_is_an_overflow() {
+    fn a_value_that_does_not_fit_its_type_is_an_overflow() {
         let big = "9223372036854775808";
-        assert!(matches!(
-            read_form::<3, i64>(big, &INDICES),
-            Err(FormRefusal::Overflow)
-        ));
+        let max = i64::MAX;
+        let index = |t: &str| read_form::<3, i64>(t, &INDICES, -i64::MAX);
+        // An index holds coefficients and constants of magnitude below 2⁶³, each written
+        // coefficient as the coefficient of its letter too, where i would cancel it.
+        for beyond in [
+            big.to_string(),
+            format!("-{big}"),
+            format!("-{big}h"),
+            "99999999999999999999h".to_string(),
+            format!("{big}h+{max}i"),
+            format!("{max}h+{big}i"),
+            format!("{big}k-{big}i"),
+            format!("-{max}h+i"),
+        ] {
+            assert!(
+                matches!(index(&beyond), Err(FormRefusal::Overflow)),
+                "{beyond}"
+            );
+        }
+        assert_eq!(index(&format!("{max}h+i")).unwrap(), ([max - 1, -1, 0], 0));
+        assert_eq!(index(&format!("0{max}h")).unwrap(), ([max, 0, 0], 0));
+        // A coordinate holds every i64 as a coefficient, −2⁶³ among them; 2⁶³ does not fit.
+        let points = FormLetters::new(POINT_LETTERS, None);
         assert_eq!(
-            read_form::<3, i64>(&format!("-{big}"), &INDICES).unwrap().1,
-            i64::MIN
-        );
-        assert!(matches!(
-            read_form::<3, i64>("99999999999999999999h", &INDICES),
-            Err(FormRefusal::Overflow)
-        ));
-        assert!(matches!(
-            read_form::<3, Rational>(&format!("x+1/{big}"), &POINTS),
-            Err(FormRefusal::Overflow)
-        ));
-        // The coefficient −2⁶³ of a coordinate fits; 2⁶³ does not.
-        assert_eq!(
-            read_forms::<1>(&format!("-{big}x"), &FormLetters::new(POINT_LETTERS, None))
-                .unwrap()
-                .0,
+            read_forms::<1>(&format!("-{big}x"), &points).unwrap().0,
             Matrix::new([[i64::MIN]])
         );
         assert!(matches!(
-            read_forms::<1>(&format!("{big}x"), &FormLetters::new(POINT_LETTERS, None)),
+            read_forms::<1>(&format!("{big}x"), &points),
+            Err(FormRefusal::Overflow)
+        ));
+        // A fraction is read as a fraction is read: each part below 2¹²⁷ as written, the value
+        // reduced and in range.
+        assert_eq!(
+            read_forms::<1>("x+18446744073709551614/2", &points)
+                .unwrap()
+                .1,
+            Vector::new([Rational::new(max, 1).unwrap()])
+        );
+        assert!(matches!(
+            read_forms::<1>(&format!("x+1/{big}"), &points),
             Err(FormRefusal::Overflow)
         ));
     }
