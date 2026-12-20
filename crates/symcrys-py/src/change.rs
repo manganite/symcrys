@@ -12,14 +12,14 @@ use crate::boundary::{
 
 /// The crate's change of the dimension 1, 2 or 3.
 #[derive(Clone, Copy, PartialEq)]
-enum Any {
+pub(crate) enum Any {
     One(Change<1>),
     Two(Change<2>),
     Three(Change<3>),
 }
 
 /// A change of the crate of the dimension `N`, held as an [`Any`].
-trait OfDimension: Sized {
+pub(crate) trait OfDimension: Sized {
     /// The change as an [`Any`].
     fn into_any(self) -> Any;
     /// The change of `any`, of the dimension of this type.
@@ -122,10 +122,14 @@ where
 /// array([Fraction(1, 4), Fraction(0, 1)], dtype=object)
 /// >>> change == CoordinateChange([[0, -1], [1, 0]], [Fraction(1, 2), 0])
 /// True
+// A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
+#[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pyclass(module = "symcrys", frozen, eq)]
 #[derive(Clone, PartialEq)]
-pub(crate) struct CoordinateChange(Any);
+pub(crate) struct CoordinateChange(pub(crate) Any);
 
+// A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
+#[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pymethods]
 impl CoordinateChange {
     /// The change (P, p) of the exact P `linear` and p `shift`: P a square matrix of the
@@ -378,10 +382,15 @@ impl CoordinateChange {
             self.origin_shift(py)?.call_method0("tolist")?,
         ))
     }
+
+    /// The object of a change of a result.
+    pub(crate) fn result<C: OfDimension>(py: Python<'_>, change: C) -> Result<Bound<'_, PyAny>> {
+        Ok(Bound::new(py, Self(change.into_any()))?.into_any())
+    }
 }
 
 /// The dimension of a change.
-fn dimension_of_any(any: &Any) -> usize {
+pub(crate) fn dimension_of_any(any: &Any) -> usize {
     match any {
         Any::One(_) => 1,
         Any::Two(_) => 2,

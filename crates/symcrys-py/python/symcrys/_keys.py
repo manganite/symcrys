@@ -6,17 +6,22 @@ the symbols that the crate writes; its members are written into the module of it
 makes a key from its symbol and from any other text that the crate reads as a key of its family,
 ``str()`` writes its symbol, and ``<``, ``<=``, ``>`` and ``>=`` are the crate's order of the keys.
 A key crosses into the native module as its position in ``ALL``, the position of the member in
-its class (decision 23).
+its class (decision 23); the methods of a key are those of the crate, which the native module
+answers for the key at that position.
 """
 
 from __future__ import annotations
 
 import enum
-from typing import TypeVar
+from typing import TYPE_CHECKING, TypeVar, cast
 
 from symcrys import _native
 
+if TYPE_CHECKING:
+    from symcrys._native import Setting
+
 _K = TypeVar("_K", bound="_Key")
+_P = TypeVar("_P", bound="_PointGroupKey")
 
 
 class _Key(enum.Enum):
@@ -45,6 +50,15 @@ class _Key(enum.Enum):
         assert isinstance(other, _Key)
         return _native.key_compare(type(self).__name__, self._position(), other._position())
 
+    def ordinal(self) -> int:
+        """The 0-based position of the key in the order of its family, that of its class.
+
+        >>> from symcrys.crystal_classes import CrystalClass
+        >>> CrystalClass.MBar3M.ordinal()
+        31
+        """
+        return _native.key_ordinal(type(self).__name__, self._position())
+
     def __str__(self) -> str:
         return str(self.value)
 
@@ -63,3 +77,107 @@ class _Key(enum.Enum):
     def __ge__(self, other: object) -> bool:
         order = self._compare(other)
         return NotImplemented if order is None else order >= 0
+
+
+class _PointGroupKey(_Key):
+    """A key of a family of point groups without time reversal (the crystal classes, the plane
+    point groups and the point groups of the line): the methods that the three have alike."""
+
+    def _call(self, function: str) -> object:
+        """The native function `function` of the key, as the crate answers it."""
+        answer: object = getattr(_native, function)(type(self).__name__, self._position())
+        return answer
+
+    def symbol(self) -> str:
+        """The short Hermann–Mauguin symbol of the group, the text that ``str()`` writes.
+
+        >>> from symcrys.crystal_classes import CrystalClass
+        >>> CrystalClass.MBar3M.symbol()
+        'm-3m'
+        """
+        return _native.key_symbol(type(self).__name__, self._position())
+
+    def settings(self: _P) -> list[Setting[_P]]:
+        """The settings of the group, in their order, setting 1 the ITC default (ITA 2016
+        Tables 3.2.3.1 and 3.2.3.2: each orientation and choice of axes it prints).
+
+        >>> from symcrys.crystal_classes import CrystalClass
+        >>> [str(s) for s in CrystalClass.Bar3M.settings()]
+        ['-3 2/m 1', '-3 1 2/m', '-3 2/m']
+        """
+        return cast("list[Setting[_P]]", self._call("key_settings"))
+
+    def default_setting(self: _P) -> Setting[_P]:
+        """The ITC default setting, setting 1.
+
+        >>> from symcrys.crystal_classes import CrystalClass
+        >>> CrystalClass.Mm2.default_setting().full_symbol()
+        'm m 2'
+        """
+        return cast("Setting[_P]", self._call("key_default_setting"))
+
+    def setting(self: _P, number: int) -> Setting[_P]:
+        """The setting numbered `number`, counted from 1.
+
+        Raises `UnknownSettingError` for a number of no setting of the group, `ValueError` for a
+        negative number and `TypeError` for a number that is no integer.
+
+        >>> from symcrys.plane_point_groups import PlanePointGroup
+        >>> str(PlanePointGroup.ThreeM.setting(2))
+        '3 1 m'
+        """
+        return cast(
+            "Setting[_P]",
+            _native.key_setting(type(self).__name__, self._position(), number),
+        )
+
+    def order(self) -> int:
+        """The order of the group, the number of its operations.
+
+        >>> from symcrys.crystal_classes import CrystalClass
+        >>> CrystalClass.MBar3M.order()
+        48
+        """
+        return _native.key_order(type(self).__name__, self._position())
+
+    def is_centrosymmetric(self) -> bool:
+        """Whether the group contains −I, the symmetry centre of its space: the inversion in
+        space, the twofold rotation in the plane, the reflection through the origin on the line.
+
+        >>> from symcrys.crystal_classes import CrystalClass
+        >>> CrystalClass.TwoOverM.is_centrosymmetric()
+        True
+        """
+        return _native.key_is_centrosymmetric(type(self).__name__, self._position())
+
+    def is_polar(self) -> bool:
+        """Whether a direction is fixed by every operation, which allows a property vector: in
+        space the 10 polar classes (ITA 2016 Table 3.2.2.1, p. 738).
+
+        >>> from symcrys.crystal_classes import CrystalClass
+        >>> CrystalClass.FourMm.is_polar()
+        True
+        """
+        return _native.key_is_polar(type(self).__name__, self._position())
+
+    def is_enantiomorphic(self) -> bool:
+        """Whether every operation is a rotation (on the line, keeps its sense), so that its
+        patterns occur in two forms related by a reflection: in space the 11 enantiomorphic
+        classes (ITA 2016 Table 3.2.2.1, p. 738).
+
+        >>> from symcrys.crystal_classes import CrystalClass
+        >>> CrystalClass.Four32.is_enantiomorphic()
+        True
+        """
+        return _native.key_is_enantiomorphic(type(self).__name__, self._position())
+
+    def laue_class(self: _P) -> _P:
+        """The Laue class: the group, a key of the same family, one of whose settings has the
+        operations of the default setting together with their products with −I (ITA 2016
+        § 3.2.1.1, p. 720).
+
+        >>> from symcrys.crystal_classes import CrystalClass
+        >>> CrystalClass.Bar43M.laue_class()
+        <CrystalClass.MBar3M: 'm-3m'>
+        """
+        return cast("_P", self._call("key_laue_class"))

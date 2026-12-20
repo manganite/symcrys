@@ -1,0 +1,383 @@
+//! The enumerations of the crate without data (`crates/MAPPING.md`, rule E): each an `enum.Enum`
+//! of the layer in Python, whose members are named as the variants and generated from
+//! `crates/members.txt`. A member crosses the boundary as the name of its variant: the native
+//! module finds the variant by its name, written once per enumeration by `named!`, whose
+//! `match` over the variants fails to compile where the crate has a variant it does not name; and
+//! the class of the layer gives the member of a variant by its name. The methods of the
+//! enumerations, their text read (`FromStr`) and their order (`Ord`) are functions of this
+//! module, which the classes of the layer call; and `Eigensymmetry`, the one enumeration with
+//! data of the point groups (rule D), crosses as the class of its variant with its field.
+
+use std::cmp::Ordering;
+
+use pyo3::exceptions::PyTypeError;
+use pyo3::prelude::{Bound, PyAny, PyAnyMethods, PyResult, Python, pyfunction};
+use pyo3::types::PyTypeMethods;
+use symcrys::crystal_classes::{
+    CrystalFamily, CrystalFormType, CrystalSystem, Eigensymmetry, HhlCondition,
+};
+use symcrys::lattices::{AxialSystem, LatticeSystem, PlaneLatticeSystem, UniqueAxis};
+use symcrys::line_point_groups::LineCrystalFormType;
+use symcrys::plane_point_groups::{PlaneCrystalFamily, PlaneCrystalFormType, PlaneCrystalSystem};
+use symcrys::{OperationKind, Sense, TensorProperty};
+
+use crate::boundary::{Of, Place, Refusal, Result, list, object, text, type_name};
+use crate::keys::Key;
+
+/// An enumeration of the crate whose members cross the boundary by the names of their variants,
+/// as the members of the class `CLASS` of the module `MODULE` of the package.
+pub(crate) trait Member: Sized + Copy + 'static {
+    /// The module of the package that exports the class.
+    const MODULE: &'static str;
+    /// The name of the class, which is that of the type.
+    const CLASS: &'static str;
+    /// The names of the variants.
+    const NAMES: &'static [&'static str];
+    /// The variants, in the order of [`NAMES`](Self::NAMES).
+    const VALUES: &'static [Self];
+    /// The name of the variant.
+    fn name(self) -> &'static str;
+
+    /// The member of the class of the layer.
+    fn object(self, py: Python<'_>) -> Result<Bound<'_, PyAny>> {
+        Ok(py
+            .import(Self::MODULE)?
+            .getattr(Self::CLASS)?
+            .getattr(self.name())?)
+    }
+
+    /// The variant of a member that a caller passes at `place`: a member of the class of the
+    /// layer, else a `TypeError`.
+    fn from_py(value: &Bound<'_, PyAny>, place: Place<'_>) -> Result<Self> {
+        let class = value.py().import(Self::MODULE)?.getattr(Self::CLASS)?;
+        if value.get_type().is(&class) {
+            let name: String = value.getattr("name")?.extract()?;
+            if let Some(i) = Self::NAMES.iter().position(|&n| n == name) {
+                return Ok(Self::VALUES[i]);
+            }
+        }
+        Err(Refusal::Type(format!(
+            "{}: {place} must be a member of {}, not {}",
+            place.operation,
+            Self::CLASS,
+            type_name(value)
+        )))
+    }
+}
+
+/// Names the variants of the enumeration `$ty` by their identifiers, its class that of the module
+/// `$module` of the package.
+macro_rules! named {
+    ($ty:ident in $module:literal { $($variant:ident),+ $(,)? }) => {
+        impl Member for $ty {
+            const MODULE: &'static str = $module;
+            const CLASS: &'static str = stringify!($ty);
+            const NAMES: &'static [&'static str] = &[$(stringify!($variant)),+];
+            const VALUES: &'static [Self] = &[$($ty::$variant),+];
+            fn name(self) -> &'static str {
+                match self {
+                    $($ty::$variant => stringify!($variant)),+
+                }
+            }
+        }
+    };
+}
+
+named!(OperationKind in "symcrys" {
+    Identity, Inversion, Rotation, Rotoinversion, Reflection,
+});
+named!(Sense in "symcrys" { Plus, Minus });
+named!(TensorProperty in "symcrys" { Pyroelectric, Ferroaxial, Gyrotropic, Piezoelectric });
+named!(CrystalSystem in "symcrys.crystal_classes" {
+    Triclinic, Monoclinic, Orthorhombic, Tetragonal, Trigonal, Hexagonal, Cubic,
+});
+named!(CrystalFamily in "symcrys.crystal_classes" {
+    Triclinic, Monoclinic, Orthorhombic, Tetragonal, Hexagonal, Cubic,
+});
+named!(CrystalFormType in "symcrys.crystal_classes" {
+    Pedion, Pinacoid, Sphenoid, RhombicDisphenoid, RhombicPyramid, RhombicPrism,
+    RhombicDipyramid, TetragonalPyramid, TetragonalDisphenoid, TetragonalPrism,
+    TetragonalTrapezohedron, DitetragonalPyramid, TetragonalScalenohedron, TetragonalDipyramid,
+    DitetragonalPrism, DitetragonalDipyramid, TrigonalPyramid, TrigonalPrism,
+    TrigonalTrapezohedron, DitrigonalPyramid, Rhombohedron, DitrigonalPrism, HexagonalPyramid,
+    TrigonalDipyramid, HexagonalPrism, DitrigonalScalenohedron, HexagonalTrapezohedron,
+    DihexagonalPyramid, DitrigonalDipyramid, DihexagonalPrism, HexagonalDipyramid,
+    DihexagonalDipyramid, Tetrahedron, Cube, Octahedron, PentagonTritetrahedron,
+    PentagonDodecahedron, TetragonTritetrahedron, TrigonTritetrahedron, RhombDodecahedron,
+    Didodecahedron, TrigonTrioctahedron, TetragonTrioctahedron, PentagonTrioctahedron,
+    Hexatetrahedron, Tetrahexahedron, Hexaoctahedron,
+});
+named!(HhlCondition in "symcrys.crystal_classes" { HSmaller, HLarger });
+named!(PlaneCrystalFamily in "symcrys.plane_point_groups" {
+    Oblique, Rectangular, Square, Hexagonal,
+});
+named!(PlaneCrystalFormType in "symcrys.plane_point_groups" {
+    SingleEdge, PairOfParallelEdges, PairOfEdges, Rhomb, Square, Ditetragon, Trigon, Ditrigon,
+    Hexagon, Dihexagon,
+});
+named!(PlaneCrystalSystem in "symcrys.plane_point_groups" {
+    Oblique, Rectangular, Square, Hexagonal,
+});
+named!(LineCrystalFormType in "symcrys.line_point_groups" { Pedion, Pinacoid });
+named!(AxialSystem in "symcrys.lattices" { Hexagonal, Rhombohedral });
+named!(UniqueAxis in "symcrys.lattices" { A, B, C });
+named!(LatticeSystem in "symcrys.lattices" {
+    Triclinic, Monoclinic, Orthorhombic, Tetragonal, Hexagonal, Rhombohedral, Cubic,
+});
+named!(PlaneLatticeSystem in "symcrys.lattices" { Oblique, Rectangular, Square, Hexagonal });
+
+/// The members of a list of a result as a `list` of the members of the layer.
+pub(crate) fn members<'py, T: Member>(py: Python<'py>, values: &[T]) -> Result<Bound<'py, PyAny>> {
+    list(py, values.iter().copied(), |v| v.object(py))
+}
+
+/// The variant named `name` of the enumeration `T`, which the layer passes (the name of one of
+/// its members).
+fn variant<T: Member>(name: &str) -> PyResult<T> {
+    T::NAMES
+        .iter()
+        .position(|&n| n == name)
+        .map(|i| T::VALUES[i])
+        .ok_or_else(|| PyTypeError::new_err(format!("no member of {}: {name}", T::CLASS)))
+}
+
+/// Runs `$body` with `$T` the enumeration named `$type`, the name of its class, among those with
+/// a text form; the enumerations are listed here once.
+macro_rules! by_read_type {
+    ($type:expr, |$T:ident| $body:expr) => {
+        match $type {
+            "TensorProperty" => {
+                type $T = TensorProperty;
+                $body
+            }
+            "CrystalFormType" => {
+                type $T = CrystalFormType;
+                $body
+            }
+            "HhlCondition" => {
+                type $T = HhlCondition;
+                $body
+            }
+            "PlaneCrystalFormType" => {
+                type $T = PlaneCrystalFormType;
+                $body
+            }
+            "LineCrystalFormType" => {
+                type $T = LineCrystalFormType;
+                $body
+            }
+            "UniqueAxis" => {
+                type $T = UniqueAxis;
+                $body
+            }
+            other => Err(PyTypeError::new_err(format!(
+                "no enumeration with a text form: {other}"
+            ))),
+        }
+    };
+}
+
+/// Runs `$body` with `$T` the enumeration named `$type`, the name of its class, among those with
+/// an order.
+macro_rules! by_ordered_type {
+    ($type:expr, |$T:ident| $body:expr) => {
+        match $type {
+            "CrystalSystem" => {
+                type $T = CrystalSystem;
+                $body
+            }
+            "CrystalFamily" => {
+                type $T = CrystalFamily;
+                $body
+            }
+            "CrystalFormType" => {
+                type $T = CrystalFormType;
+                $body
+            }
+            "PlaneCrystalFamily" => {
+                type $T = PlaneCrystalFamily;
+                $body
+            }
+            "PlaneCrystalFormType" => {
+                type $T = PlaneCrystalFormType;
+                $body
+            }
+            "PlaneCrystalSystem" => {
+                type $T = PlaneCrystalSystem;
+                $body
+            }
+            "LineCrystalFormType" => {
+                type $T = LineCrystalFormType;
+                $body
+            }
+            "LatticeSystem" => {
+                type $T = LatticeSystem;
+                $body
+            }
+            "PlaneLatticeSystem" => {
+                type $T = PlaneLatticeSystem;
+                $body
+            }
+            other => Err(PyTypeError::new_err(format!(
+                "no enumeration with an order: {other}"
+            ))),
+        }
+    };
+}
+
+/// The name of the member of the enumeration `type_` (the name of its class) that the crate
+/// reads in `text` (`FromStr`): the member that the constructor of the class gives for `text`,
+/// refused as the crate refuses the text, the operation named as the class (a constructor,
+/// rule X).
+#[pyfunction]
+pub(crate) fn read_member(type_: &str, value: &Bound<'_, PyAny>) -> PyResult<&'static str> {
+    by_read_type!(type_, |T| {
+        let operation = T::CLASS;
+        let text = text(value, Place::argument(operation, "text"))?;
+        Ok(text.parse::<T>().of(operation)?.name())
+    })
+}
+
+/// The crate's order of the members named `a` and `b` of the enumeration `type_`: -1, 0 or 1
+/// (`<`, `<=`, `>`, `>=` of the class).
+#[pyfunction]
+pub(crate) fn member_compare(type_: &str, a: &str, b: &str) -> PyResult<i32> {
+    by_ordered_type!(type_, |T| {
+        Ok(match variant::<T>(a)?.cmp(&variant::<T>(b)?) {
+            Ordering::Less => -1,
+            Ordering::Equal => 0,
+            Ordering::Greater => 1,
+        })
+    })
+}
+
+/// The functions of the methods of the enumerations: `$f(x)` of the member named `x` of `$ty`,
+/// `|$v| $body` its result as an object of Python.
+macro_rules! member_functions {
+    ($($(#[$doc:meta])* $f:ident($ty:ident) |$py:ident, $v:ident| $body:expr;)*) => {$(
+        $(#[$doc])*
+        #[pyfunction]
+        pub(crate) fn $f<'py>($py: Python<'py>, x: &str) -> PyResult<Bound<'py, PyAny>> {
+            let $v = variant::<$ty>(x)?;
+            Ok($body?)
+        }
+    )*};
+}
+
+member_functions! {
+    /// `CrystalSystem.crystal_family()`.
+    crystal_system_crystal_family(CrystalSystem) |py, x| x.crystal_family().object(py);
+    /// `CrystalSystem.lattice_systems()`.
+    crystal_system_lattice_systems(CrystalSystem) |py, x| members(py, x.lattice_systems());
+    /// `PlaneCrystalSystem.crystal_family()`.
+    plane_crystal_system_crystal_family(PlaneCrystalSystem) |py, x| x.crystal_family().object(py);
+    /// `PlaneCrystalSystem.lattice_systems()`.
+    plane_crystal_system_lattice_systems(PlaneCrystalSystem) |py, x| {
+        members(py, x.lattice_systems())
+    };
+    /// `CrystalFormType.names()`.
+    crystal_form_type_names(CrystalFormType) |py, x| object(py, x.names().to_vec());
+    /// `CrystalFormType.faces()`.
+    crystal_form_type_faces(CrystalFormType) |py, x| object(py, x.faces());
+    /// `CrystalFormType.eigensymmetry()`.
+    crystal_form_type_eigensymmetry(CrystalFormType) |py, x| eigensymmetry(py, x.eigensymmetry());
+    /// `CrystalFormType.hhl_condition()`.
+    crystal_form_type_hhl_condition(CrystalFormType) |py, x| match x.hhl_condition() {
+        Some(c) => c.object(py),
+        None => Ok(py.None().into_bound(py)),
+    };
+    /// `PlaneCrystalFormType.names()`.
+    plane_crystal_form_type_names(PlaneCrystalFormType) |py, x| object(py, x.names().to_vec());
+    /// `PlaneCrystalFormType.edges()`.
+    plane_crystal_form_type_edges(PlaneCrystalFormType) |py, x| object(py, x.edges());
+    /// `PlaneCrystalFormType.eigensymmetry()`.
+    plane_crystal_form_type_eigensymmetry(PlaneCrystalFormType) |py, x| {
+        x.eigensymmetry().object(py)
+    };
+    /// `LineCrystalFormType.names()`.
+    line_crystal_form_type_names(LineCrystalFormType) |py, x| object(py, x.names().to_vec());
+    /// `LineCrystalFormType.faces()`.
+    line_crystal_form_type_faces(LineCrystalFormType) |py, x| object(py, x.faces());
+    /// `LineCrystalFormType.eigensymmetry()`.
+    line_crystal_form_type_eigensymmetry(LineCrystalFormType) |py, x| {
+        x.eigensymmetry().object(py)
+    };
+    /// `UniqueAxis.letter()`.
+    unique_axis_letter(UniqueAxis) |py, x| object(py, x.letter().to_string());
+    /// `LatticeSystem.holohedry()`.
+    lattice_system_holohedry(LatticeSystem) |py, x| x.holohedry().object(py);
+    /// `PlaneLatticeSystem.holohedry()`.
+    plane_lattice_system_holohedry(PlaneLatticeSystem) |py, x| x.holohedry().object(py);
+}
+
+/// `UniqueAxis.default()`: the crate's default unique axis (`Default`).
+#[pyfunction]
+pub(crate) fn unique_axis_default(py: Python<'_>) -> PyResult<Bound<'_, PyAny>> {
+    Ok(UniqueAxis::default().object(py)?)
+}
+
+/// The class `Eigensymmetry` of the layer.
+fn eigensymmetry_class(py: Python<'_>) -> PyResult<Bound<'_, PyAny>> {
+    py.import("symcrys.crystal_classes")?
+        .getattr("Eigensymmetry")
+}
+
+/// An eigensymmetry of the crate as the class of its variant in the layer (rule D).
+pub(crate) fn eigensymmetry(py: Python<'_>, value: Eigensymmetry) -> Result<Bound<'_, PyAny>> {
+    let class = eigensymmetry_class(py)?;
+    Ok(match value {
+        Eigensymmetry::Class(c) => class.getattr("Class")?.call1((c.object(py)?,))?,
+        Eigensymmetry::Cone => class.getattr("Cone")?.call0()?,
+        Eigensymmetry::Cylinder => class.getattr("Cylinder")?.call0()?,
+    })
+}
+
+/// The eigensymmetry of the crate that an object of a variant of the class `Eigensymmetry` of
+/// the layer holds, its crystal class read as a caller's (`Eigensymmetry.Class(crystal_class)`).
+fn eigensymmetry_of(value: &Bound<'_, PyAny>) -> Result<Eigensymmetry> {
+    const OPERATION: &str = "Eigensymmetry";
+    let name = value.get_type().qualname()?.to_string();
+    Ok(match name.as_str() {
+        "Eigensymmetry.Class" => {
+            let place = Place::argument(OPERATION, "crystal_class");
+            Eigensymmetry::Class(Key::from_py(&value.getattr("crystal_class")?, place)?)
+        }
+        "Eigensymmetry.Cone" => Eigensymmetry::Cone,
+        "Eigensymmetry.Cylinder" => Eigensymmetry::Cylinder,
+        _ => {
+            return Err(Refusal::Type(format!(
+                "{OPERATION}: a variant of Eigensymmetry, not {name}"
+            )));
+        }
+    })
+}
+
+/// The crate's text of an eigensymmetry (`Display`): `str()` of a variant of `Eigensymmetry`.
+#[pyfunction]
+pub(crate) fn eigensymmetry_text(value: &Bound<'_, PyAny>) -> PyResult<String> {
+    Ok(eigensymmetry_of(value)?.to_string())
+}
+
+/// The crate's hash of an eigensymmetry: `hash()` of a variant of `Eigensymmetry`, equal for equal
+/// eigensymmetries.
+#[pyfunction]
+pub(crate) fn eigensymmetry_hash(value: &Bound<'_, PyAny>) -> PyResult<u64> {
+    use std::hash::{DefaultHasher, Hash, Hasher};
+    let mut hasher = DefaultHasher::new();
+    eigensymmetry_of(value)?.hash(&mut hasher);
+    Ok(hasher.finish())
+}
+
+/// The eigensymmetry that the crate reads in `text` (`FromStr`): `Eigensymmetry.parse(text)`.
+#[pyfunction]
+pub(crate) fn eigensymmetry_read<'py>(
+    py: Python<'py>,
+    value: &Bound<'_, PyAny>,
+) -> PyResult<Bound<'py, PyAny>> {
+    const OPERATION: &str = "Eigensymmetry.parse";
+    let text = text(value, Place::argument(OPERATION, "text"))?;
+    Ok(eigensymmetry(
+        py,
+        text.parse::<Eigensymmetry>().of(OPERATION)?,
+    )?)
+}
