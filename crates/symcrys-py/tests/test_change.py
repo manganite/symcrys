@@ -396,28 +396,74 @@ def test_the_boundary_refuses_input_of_another_type_or_shape() -> None:
 def test_integers_and_fractions_beyond_the_crate_are_an_overflow() -> None:
     # Rule N: an integer beyond −2⁶³ to 2⁶³ − 1, and a fraction with a part of 2⁶³ or more, are
     # refused as the crate's overflow, named by the function as the caller called it.
+    # A part of a fraction is named as it is read, also where a subclass gives it.
+    at = "CoordinateChange: entry 0 of row 0 of linear is "
     integers = "the integers that the crate holds: pass an integer within them"
     fractions = (
         "beyond the fractions that the crate holds, whose numerator and denominator lie below "
         "2⁶³ in magnitude"
     )
+    parts = (
+        "beyond −(2⁶³ − 1) to 2⁶³ − 1, the numerators and denominators of the fractions that the "
+        "crate holds: pass a fraction whose parts lie within them"
+    )
     cases: list[tuple[list[list[int | Fraction]], str]] = [
-        ([[2**63]], f"9223372036854775808, beyond −2⁶³ to 2⁶³ − 1, {integers}"),
-        ([[-(2**63) - 1]], f"-9223372036854775809, beyond −2⁶³ to 2⁶³ − 1, {integers}"),
-        ([[-(2**63)]], f"-9223372036854775808, {fractions}: pass an integer of smaller magnitude"),
+        ([[2**63]], f"{at}9223372036854775808, beyond −2⁶³ to 2⁶³ − 1, {integers}"),
+        ([[-(2**63) - 1]], f"{at}-9223372036854775809, beyond −2⁶³ to 2⁶³ − 1, {integers}"),
+        (
+            [[-(2**63)]],
+            f"{at}-9223372036854775808, {fractions}: pass an integer of smaller magnitude",
+        ),
         (
             [[Fraction(1, 2**63)]],
-            f"1/9223372036854775808, {fractions}: pass a fraction whose parts lie below it",
+            "CoordinateChange: the denominator of entry 0 of row 0 of linear is "
+            f"9223372036854775808, {parts}",
+        ),
+        (
+            [[Fraction(-(2**63), 3)]],
+            "CoordinateChange: the numerator of entry 0 of row 0 of linear is "
+            f"-9223372036854775808, {parts}",
+        ),
+        (
+            [[HugeNumerator(1, 2)]],
+            "CoordinateChange: the numerator of entry 0 of row 0 of linear is "
+            f"1180591620717411303424, {parts}",
         ),
     ]
-    for linear, entry in cases:
+    for linear, message in cases:
         with pytest.raises(symcrys.OverflowError) as raised:
             CoordinateChange(linear, [0])
-        assert str(raised.value) == f"CoordinateChange: entry 0 of row 0 of linear is {entry}"
+        assert str(raised.value) == message
         assert raised.value.operation == "CoordinateChange"
         assert isinstance(raised.value, OverflowError) and isinstance(raised.value, ValueError)
     # The largest integer of the crate is read.
     assert CoordinateChange([[2**63 - 1]], [0]).linear_part().tolist() == [[2**63 - 1]]
+
+
+class HugeNumerator(Fraction):
+    """A `Fraction` whose numerator is 2⁷⁰, whatever the parts it holds."""
+
+    @property
+    def numerator(self) -> int:
+        return 2**70
+
+
+class Index:
+    """An object whose `__index__` gives `value`: an integer where `value` is an `int`."""
+
+    def __init__(self, value: Any) -> None:
+        self.value = value
+
+    def __index__(self) -> int:
+        return self.value  # type: ignore[no-any-return]
+
+
+class IndexDenominator(Fraction):
+    """A `Fraction` whose denominator is an object whose `__index__` gives a `float`."""
+
+    @property
+    def denominator(self) -> Index:  # type: ignore[override]
+        return Index(2.5)
 
 
 class FloatNumerator(Fraction):
@@ -464,7 +510,12 @@ def test_a_fraction_whose_part_is_no_integer_is_of_the_wrong_type() -> None:
     # Rule X: the package reads the parts of a `Fraction` as a subclass gives them, each an integer
     # as the package reads every integer (an `int`, or what Python reads as one; a `bool`, also
     # NumPy's, is no number). A part of another type is a `TypeError` that names the part.
+    index = f"{Index.__module__}.Index"
     cases: list[tuple[str, Callable[[], object]]] = [
+        (
+            f"CoordinateChange: the denominator of entry 0 of shift must be an int, not {index}",
+            lambda: CoordinateChange([[1]], [IndexDenominator(1, 2)]),
+        ),
         (
             "CoordinateChange: the numerator of entry 0 of shift must be an int, not float",
             lambda: CoordinateChange([[1]], [FloatNumerator(1, 2)]),
@@ -496,6 +547,23 @@ def test_a_fraction_whose_part_is_no_integer_is_of_the_wrong_type() -> None:
     # An integer of NumPy is an integer.
     read = CoordinateChange([[1]], [NumpyIntDenominator(1, 2)])
     assert read.origin_shift().tolist() == [Fraction(1, 2)]
+
+
+def test_an_object_whose_index_gives_no_int_is_of_the_wrong_type() -> None:
+    # An object is an integer where its `__index__` gives an `int` that is no `bool`, as Python's
+    # `operator.index` reads it; otherwise it is of the wrong type, as an entry and as a part of a
+    # `Fraction` (above).
+    change: Any = CoordinateChange
+    index = f"{Index.__module__}.Index"
+    for value in (2.5, True):
+        with pytest.raises(TypeError) as raised:
+            change([[Index(value)]], [0])
+        assert type(raised.value) is TypeError
+        assert str(raised.value) == (
+            "CoordinateChange: entry 0 of row 0 of linear must be an int or a Fraction, not "
+            f"{index}"
+        )
+    assert change([[Index(2)]], [0]).linear_part().tolist() == [[2]]
 
 
 def test_a_fraction_where_none_is_taken_is_of_the_wrong_type_whatever_its_parts() -> None:
