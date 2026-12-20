@@ -379,7 +379,7 @@ class MagneticPointGroup(_PointGroupKey):
         """
         return cast(
             "BlackWhitePointGroup | None",
-            _native.key_black_white_point_group(self._position()),
+            _native.magnetic_point_group_black_white_point_group(self._position()),
         )
 
     def schoenflies_symbol(self) -> str:

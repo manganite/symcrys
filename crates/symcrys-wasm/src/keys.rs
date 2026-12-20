@@ -9,7 +9,6 @@
 //! crystal class of an `Eigensymmetry`) is its symbol, read back exactly ([`key_of_symbol`]).
 //! Every answer is the crate's.
 
-use symcrys::crystal_classes::CrystalClass;
 use symcrys::lattices::{AxialSystem, UniqueAxis};
 use symcrys::magnetic_point_groups::MagneticPointGroup;
 use symcrys::plane_groups::PlaneGroup;
@@ -32,7 +31,7 @@ use crate::settings::every_family;
 macro_rules! by_key {
     ($family:expr, $method:literal, $families:ident, |$K:ident, $op:ident| $body:expr) => {
         $crate::settings::every_family!(
-            by_family,
+            settings::by_family,
             key,
             $method,
             $families,
@@ -392,25 +391,41 @@ trait Properties: Copy {
     fn allowed(self) -> &'static [Self::Property];
 }
 
-impl Properties for CrystalClass {
-    type Property = symcrys::TensorProperty;
-    fn allows(self, property: Self::Property) -> bool {
-        self.allows_property(property)
-    }
-    fn allowed(self) -> &'static [Self::Property] {
-        self.allowed_properties()
-    }
+/// [`Properties`] of the point groups of space of the list, by their kind.
+macro_rules! properties {
+    ([$($name:ident => $T:ty, $n:tt, $kind:ident $(of $whole:ident)?, $query:ident;)+]) => {
+        $($crate::keys::property!($kind $(of $whole)?, $n, $T);)+
+    };
 }
+pub(crate) use properties;
 
-impl Properties for MagneticPointGroup {
-    type Property = symcrys::MagneticTensorProperty;
-    fn allows(self, property: Self::Property) -> bool {
-        self.allows_property(property)
-    }
-    fn allowed(self) -> &'static [Self::Property] {
-        self.allowed_properties()
-    }
+/// [`Properties`] of the key type `$T` of a family of the kind `$kind` and the dimension `$n`:
+/// [`TensorProperty`](symcrys::TensorProperty) of the point groups of space without time
+/// reversal, [`MagneticTensorProperty`](symcrys::MagneticTensorProperty) of the magnetic ones,
+/// none of another family.
+macro_rules! property {
+    (point, 3, $T:ty) => {
+        $crate::keys::property!(@ symcrys::TensorProperty, $T);
+    };
+    (magnetic, 3, $T:ty) => {
+        $crate::keys::property!(@ symcrys::MagneticTensorProperty, $T);
+    };
+    (@ $P:ty, $T:ty) => {
+        impl Properties for $T {
+            type Property = $P;
+            fn allows(self, property: Self::Property) -> bool {
+                self.allows_property(property)
+            }
+            fn allowed(self) -> &'static [Self::Property] {
+                self.allowed_properties()
+            }
+        }
+    };
+    ($kind:ident $(of $whole:ident)?, $n:tt, $T:ty) => {};
 }
+pub(crate) use property;
+
+every_family!(keys::properties);
 
 /// `schoenfliesSymbol()` of a crystal class or a magnetic point group.
 ///
@@ -649,7 +664,9 @@ pub fn key_of_result_from_json(
             Refusal::of(OPERATION)(e).remedied(|| {
                 remedy_of_argument(
                     "the family",
-                    &every_family!(families_where, every, |F| input.parse::<F>().is_ok()),
+                    &every_family!(settings::families_where, every, |F| input
+                        .parse::<F>()
+                        .is_ok()),
                 )
             })
         })?;

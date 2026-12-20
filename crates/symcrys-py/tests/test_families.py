@@ -1,17 +1,19 @@
-"""The families of the keys are listed once (`crates/MAPPING.md`, decision 23). In the native
-module the one list is `every_family!` of `src/families.rs`, of which every dispatch over the
-families and every list of them is made: no other item of its sources names several families by
-the names of their classes, its comments and imports (`use`) aside. In the layer no code names
-several families: the kind of each family is the base of its class, by which the unions of the key
-types of `symcrys._types` are held, and the kinds of the list of the native module are those of the
-classes; comments, docstrings, imports, the exports (`__all__`), annotations, type aliases and the
-types of `cast` are no lists.
+"""The families of the keys are listed once (`crates/MAPPING.md`, decision 23), as far as the text
+of the code shows it. In the native module no item of its sources but `every_family!` of
+`src/families.rs` names the classes of several families, its comments and its imports (`use`)
+aside; the families of `every_family!` are the classes of the layer, each with the module, the
+kind and the query of its class, and a subset with the family of which it is a subset. In the
+layer no code names several families, its comments, docstrings, imports, exports (`__all__`),
+annotations, type aliases and the types of `cast` aside, and the unions of the key types of
+`symcrys._types` are those of the bases of the classes. A list that names each family in an item
+of its own, or by another name than that of its class, is not seen.
 """
 
 from __future__ import annotations
 
 import ast
 import importlib
+import inspect
 import pkgutil
 import re
 import typing
@@ -27,17 +29,27 @@ from symcrys._keys import (
     _KeyWithSettings,
     _PlainPointGroupKey,
     _PointGroupKey,
+    _SymbolQueryKey,
 )
 
 # The sources of the native module, in the checkout.
 SOURCES = Path(__file__).resolve().parents[1] / "src"
 # The sources of the layer, in the checkout.
 LAYER = Path(__file__).resolve().parents[1] / "python" / "symcrys"
-# A family of the list of the native module: `Name => module, dimension, kind, query;`.
-ENTRY = re.compile(r"(\w+) => (\w+), (\d), (\w+), (\w+);")
-# A string or a character literal of Rust, whose braces and slashes are no braces or comments of
-# the code.
-LITERAL = re.compile(r'"(?:[^"\\]|\\.)*"|\'(?:[^\'\\]|\\.)\'', re.S)
+# A family of the list of the native module: `Name => module, dimension, kind, query;`, the kind
+# of a subset `subset of Family`.
+ENTRY = re.compile(r"(\w+) => (\w+), (\d), (\w+)(?: of (\w+))?, (\w+);")
+# A literal of Rust, whose braces and slashes are no braces or comments of the code: a raw string
+# (`r"…"`, `r#"…"#`, also of bytes), a string, a character.
+LITERAL = re.compile(r'(?<![\w])b?r(#*)"[\s\S]*?"\1|"(?:[^"\\]|\\.)*"|\'(?:[^\'\\]|\\.)\'', re.S)
+# The name of an item of Rust, after its attributes: `fn f`, `macro_rules! m`, `impl T`, a call of
+# a macro.
+ITEM = re.compile(
+    r"macro_rules!\s*\w+|(?:fn|struct|enum|trait|const|static|mod|type|union)\s+\w+"
+    r"|impl\b[^{;]*?(?=\s*[{;])|\w+!"
+)
+# The attributes before an item.
+ATTRIBUTES = re.compile(r"(?:\s*#!?\[[^\]]*\])*\s*")
 
 
 def families() -> dict[str, type[_Key]]:
@@ -56,6 +68,23 @@ def families() -> dict[str, type[_Key]]:
     return found
 
 
+def comment_end(source: str, i: int) -> int:
+    """The end of the comment of the Rust source `source` at `i`: of a line comment its line, of a
+    block comment its closing `*/`, block comments nested."""
+    if source.startswith("//", i):
+        end = source.find("\n", i)
+        return len(source) if end < 0 else end
+    depth, i = 1, i + 2
+    while depth and i < len(source):
+        if source.startswith("/*", i):
+            depth, i = depth + 1, i + 2
+        elif source.startswith("*/", i):
+            depth, i = depth - 1, i + 2
+        else:
+            i += 1
+    return i
+
+
 def pieces(source: str) -> list[tuple[str, bool]]:
     """The Rust source `source` without its comments, in pieces: each literal, marked as one, and
     the code between them."""
@@ -66,10 +95,9 @@ def pieces(source: str) -> list[tuple[str, bool]]:
         if literal is not None:
             found += [(source[start:i], False), (literal.group(0), True)]
             start = i = literal.end()
-        elif source.startswith("//", i):
+        elif source.startswith(("//", "/*"), i):
             found.append((source[start:i], False))
-            end = source.find("\n", i)
-            start = i = len(source) if end < 0 else end
+            start = i = comment_end(source, i)
         else:
             i += 1
     found.append((source[start:], False))
@@ -96,9 +124,25 @@ def items(source: str) -> list[str]:
     return found
 
 
+def item_name(item: str) -> str:
+    """The name of the item `item`, after its attributes."""
+    attributes = ATTRIBUTES.match(item)
+    m = ITEM.search(item, attributes.end() if attributes else 0)
+    return " ".join(m.group(0).split()) if m else item.strip().splitlines()[0]
+
+
 def named(text: str, names: typing.Iterable[str]) -> set[str]:
     """The names of `names` that occur in `text` as words of their own."""
     return {name for name in names if re.search(rf"(?<!\w){name}(?!\w)", text)}
+
+
+def test_the_tokenizer_reads_raw_strings_and_block_comments() -> None:
+    source = (
+        'const A: &str = r#"a } " b"#; /* } /* { */ } */ fn f() { "}"; \'{\'; }\n'
+        "// fn g() {\nmacro_rules! m { () => {}; }"
+    )
+    assert [item_name(i) for i in items(source)] == ["const A", "fn f", "macro_rules! m"]
+    assert item_name('#[pyfunction]\n#[pyo3(signature = (x))]\nfn key_order(') == "fn key_order"
 
 
 @pytest.mark.skipif(not SOURCES.is_dir(), reason="an installed package has no sources")
@@ -108,14 +152,13 @@ def test_the_families_are_listed_once_in_the_native_module() -> None:
     lists = []
     for source in sorted(SOURCES.glob("*.rs")):
         for item in items(source.read_text(encoding="utf-8")):
-            head = item.strip()
-            if re.match(r"(?:pub(?:\(crate\))? )?use ", head):
+            if re.match(r"\s*(?:pub(?:\(crate\))? )?use ", item):
                 continue
             if len(named(item, names)) > 1:
-                lists.append(f"src/{source.name}: {head.splitlines()[0]}")
-    assert len(lists) == 1, "the items that name several families:\n" + "\n".join(lists)
-    assert lists[0] == "src/families.rs: macro_rules! every_family {", (
-        "the one list of the families is every_family!"
+                lists.append(f"src/{source.name}: {item_name(item)}")
+    assert lists == ["src/families.rs: macro_rules! every_family"], (
+        "the items that name several families, of which every_family! is to be the only one:\n"
+        + "\n".join(lists)
     )
 
 
@@ -124,7 +167,7 @@ def test_the_list_of_the_native_module_has_the_classes_and_kinds_of_the_layer() 
     table = ENTRY.findall((SOURCES / "families.rs").read_text(encoding="utf-8"))
     names = families()
     assert sorted(name for name, *_ in table) == sorted(names), "every family once"
-    for name, module, _dimension, kind, _query in table:
+    for name, module, _dimension, kind, whole, query in table:
         cls = names[name]
         assert cls.__module__ == f"symcrys.{module}", f"{name}: the module of its class"
         if kind == "point":
@@ -137,6 +180,28 @@ def test_the_list_of_the_native_module_has_the_classes_and_kinds_of_the_layer() 
         else:
             assert kind == "subset", f"{name}: the kind {kind}"
             assert not issubclass(cls, _KeyWithSettings), f"{name}: a subset has no settings"
+            assert issubclass(names[whole], _KeyWithSettings), f"{name}: the family of a subset"
+            assert names[whole].__module__ == cls.__module__, f"{name}: the module of its family"
+        assert (whole != "") == (kind == "subset"), f"{name}: a family of a subset only"
+
+
+@pytest.mark.skipif(not SOURCES.is_dir(), reason="an installed package has no sources")
+def test_the_query_of_each_family_of_the_native_module_is_that_of_its_class() -> None:
+    table = ENTRY.findall((SOURCES / "families.rs").read_text(encoding="utf-8"))
+    names = families()
+    for name, _module, _dimension, _kind, _whole, query in table:
+        cls = names[name]
+        if query == "none":
+            assert not hasattr(cls, "setting_with"), name
+            continue
+        criteria = list(inspect.signature(getattr(cls, "setting_with")).parameters)[1:]
+        if query == "symbol":
+            assert issubclass(cls, _SymbolQueryKey), name
+            assert criteria == ["symbol"], name
+        else:
+            assert query == "axes", f"{name}: the query {query}"
+            assert not issubclass(cls, _SymbolQueryKey), name
+            assert criteria == ["symbol", "axes", "unique_axis"], name
 
 
 def test_the_unions_of_the_key_types_are_those_of_the_bases() -> None:

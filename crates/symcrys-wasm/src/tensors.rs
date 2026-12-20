@@ -6,8 +6,6 @@
 //! and which the native module holds (rule Q), released by the garbage collector of JavaScript.
 //! Every answer is the crate's.
 
-use symcrys::crystal_classes::CrystalClass;
-use symcrys::magnetic_point_groups::MagneticPointGroup;
 use symcrys::{
     Components, IntrinsicSymmetry, Magnetic, MagneticTensorProperty, MagneticTensorSpec,
     NonMagnetic, Tensor, TensorForm, TensorKind, TensorProperty, TensorRank, TensorSpec,
@@ -481,13 +479,33 @@ pub(crate) trait Reverses {
     type Reversal: TakesSpec;
 }
 
-impl Reverses for CrystalClass {
-    type Reversal = NonMagnetic;
+/// [`Reverses`] of the point groups of the list, by their kind: `point` without time reversal,
+/// `magnetic` with it.
+macro_rules! reversals {
+    ([$($name:ident => $T:ty, $n:tt, $kind:ident $(of $whole:ident)?, $query:ident;)+]) => {
+        $($crate::tensors::reversal!($kind $(of $whole)?, $T);)+
+    };
 }
+pub(crate) use reversals;
 
-impl Reverses for MagneticPointGroup {
-    type Reversal = Magnetic;
+/// [`Reverses`] of the key type `$T` of a family of the kind `$kind`: none of a family without
+/// time reversal of its point group (a group with translations, a subset).
+macro_rules! reversal {
+    (point, $T:ty) => {
+        impl Reverses for $T {
+            type Reversal = NonMagnetic;
+        }
+    };
+    (magnetic, $T:ty) => {
+        impl Reverses for $T {
+            type Reversal = Magnetic;
+        }
+    };
+    ($kind:ident $(of $whole:ident)?, $T:ty) => {};
 }
+pub(crate) use reversal;
+
+crate::settings::every_family!(tensors::reversals);
 
 /// `tensorForm(spec)` of `Setting`: the form of a tensor under a crystal class or a magnetic
 /// point group in the setting, in the Cartesian frame of its operations.

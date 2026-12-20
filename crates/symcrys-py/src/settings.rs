@@ -36,7 +36,7 @@ use crate::vocabulary::Member;
 /// ([`every_family!`]), [`From`] of the settings of each family, and the name of the family of a
 /// setting.
 macro_rules! any_setting {
-    ([$($name:ident => $module:ident, $n:tt, $kind:ident, $query:ident;)+]) => {
+    ([$($name:ident => $module:ident, $n:tt, $kind:ident $(of $whole:ident)?, $query:ident;)+]) => {
         /// A setting of the crate of every family with settings.
         #[derive(Clone, Copy, PartialEq, Eq, Hash)]
         pub(crate) enum AnySetting {
@@ -65,19 +65,19 @@ every_family!(families::settled, settings::any_setting);
 
 /// The setting of the family of the class `$family` that the crate reads in `$text`, for the
 /// families of the list: of a family with settings the crate's reading, with the families in
-/// which the crate reads the text where it reads it in others; of the subset, which has no
-/// settings, a `TypeError` that names the magnetic family whose keys it names; of any other value
-/// a `TypeError` that names the families with settings.
+/// which the crate reads the text where it reads it in others; of a subset, which has no
+/// settings, a `TypeError` that names the family of which it is a subset, whose keys it names; of
+/// any other value a `TypeError` that names the families with settings.
 macro_rules! read_in {
     (
-        [$($name:ident => $module:ident, $n:tt, $kind:ident, $query:ident;)+],
+        [$($name:ident => $module:ident, $n:tt, $kind:ident $(of $whole:ident)?, $query:ident;)+],
         $family:expr, $text:expr, $operation:expr
     ) => {{
         let (family, text, operation): (&Bound<'_, PyAny>, &str, &'static str) =
             ($family, $text, $operation);
         let py = family.py();
         $(if family.is(&<symcrys::$module::$name as Key>::class(py)?) {
-            return $crate::families::served!(every, $kind, $n, $query, {
+            return $crate::families::served!(every, $kind $(of $whole)?, $n, $query, {
                 text.parse::<CrateSetting<symcrys::$module::$name>>()
                     .of(operation)
                     .map(AnySetting::from)
@@ -94,7 +94,7 @@ macro_rules! read_in {
             }, Err(Refusal::Type(format!(
                 "{operation}: {} has no settings: pass {}, whose keys it names",
                 stringify!($name),
-                listed(&every_family!(families::families_where, magnetic))
+                concat!($(stringify!($whole))?)
             ))));
         })+
         // A class is named by its name, any other value by itself and its type.
@@ -149,7 +149,7 @@ macro_rules! every_setting {
 /// [`every_setting!`] over the list.
 macro_rules! each_setting {
     (
-        [$($name:ident => $module:ident, $n:tt, $kind:ident, $query:ident;)+],
+        [$($name:ident => $module:ident, $n:tt, $kind:ident $(of $whole:ident)?, $query:ident;)+],
         $setting:expr, |$s:ident, $K:ident| $body:expr
     ) => {
         match $setting {
@@ -201,14 +201,14 @@ macro_rules! on_setting {
 /// [`on_setting!`] over the list.
 macro_rules! by_setting {
     (
-        [$($name:ident => $module:ident, $n:tt, $kind:ident, $query:ident;)+],
+        [$($name:ident => $module:ident, $n:tt, $kind:ident $(of $whole:ident)?, $query:ident;)+],
         $setting:expr, |$other:ident| $refusal:expr, $families:ident,
         |$s:ident, $K:ident, $N:ident| $body:expr
     ) => {{
         let setting: &AnySetting = $setting;
         match setting {
             $(#[allow(unused_variables)]
-            AnySetting::$name($s) => $crate::families::served!($families, $kind, $n, $query, {
+            AnySetting::$name($s) => $crate::families::served!($families, $kind $(of $whole)?, $n, $query, {
                 #[allow(dead_code)]
                 type $K = symcrys::$module::$name;
                 #[allow(dead_code)]
@@ -234,13 +234,14 @@ pub(crate) trait Reverses {
 /// [`Reverses`] of the point groups of the list, by their kind: `point` without time reversal,
 /// `magnetic` with it.
 macro_rules! reversals {
-    ([$($name:ident => $module:ident, $n:tt, $kind:ident, $query:ident;)+]) => {
-        $($crate::settings::reversal!($kind, symcrys::$module::$name);)+
+    ([$($name:ident => $module:ident, $n:tt, $kind:ident $(of $whole:ident)?, $query:ident;)+]) => {
+        $($crate::settings::reversal!($kind $(of $whole)?, symcrys::$module::$name);)+
     };
 }
 pub(crate) use reversals;
 
-/// [`Reverses`] of the key type `$T` of a family of the kind `$kind`.
+/// [`Reverses`] of the key type `$T` of a family of the kind `$kind`: none of a family without
+/// time reversal of its point group (a group with translations, a subset).
 macro_rules! reversal {
     (point, $T:ty) => {
         impl Reverses for $T {
@@ -252,7 +253,7 @@ macro_rules! reversal {
             type Reversal = Magnetic;
         }
     };
-    ($kind:ident, $T:ty) => {};
+    ($kind:ident $(of $whole:ident)?, $T:ty) => {};
 }
 pub(crate) use reversal;
 
@@ -857,7 +858,7 @@ impl Setting {
     /// >>> CrystalClass.Two.setting(2).unique_axis()
     /// <UniqueAxis.C: 'c'>
     fn unique_axis<'py>(&self, py: Python<'py>) -> Result<Option<Bound<'py, PyAny>>> {
-        on_setting!(&self.0, "unique_axis", space, |s, K, N| s
+        on_setting!(&self.0, "unique_axis", axes_query, |s, K, N| s
             .unique_axis()
             .map(|a| a.object(py))
             .transpose())
@@ -873,7 +874,7 @@ impl Setting {
     /// >>> CrystalClass.Bar3M.setting(3).axes()
     /// <AxialSystem.Rhombohedral: 'Rhombohedral'>
     fn axes<'py>(&self, py: Python<'py>) -> Result<Option<Bound<'py, PyAny>>> {
-        on_setting!(&self.0, "axes", space, |s, K, N| s
+        on_setting!(&self.0, "axes", axes_query, |s, K, N| s
             .axes()
             .map(|a| a.object(py))
             .transpose())

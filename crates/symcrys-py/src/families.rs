@@ -12,12 +12,12 @@ use pyo3::exceptions::PyTypeError;
 /// groups without time reversal, `magnetic` for the magnetic point groups and `affine` for the
 /// groups with translations; the query the criteria of the selection of a setting
 /// (`SettingQuery`), the `symbol` only or the symbol, the `axes` and the unique axis of the point
-/// groups of space; and the key of the black-and-white point groups, the kind `subset`, a subset
-/// of the magnetic point groups that ITC names, with a key type of its own that converts into the
-/// family's (GUIDE.md §4, "No duplicates") and no settings, the query `none`. The one list of
-/// them, of which every dispatch over the families of the native module and every list of them
-/// is made, passed as the first argument to the macro `$m` of this crate, named by its path in
-/// the crate, before `$args`.
+/// groups of space; and the key of the black-and-white point groups, the kind `subset of` the
+/// family whose keys it names, a subset of the magnetic point groups that ITC names, with a key
+/// type of its own that converts into the family's (GUIDE.md §4, "No duplicates") and no
+/// settings, the query `none`. The one list of them, of which every dispatch over the families of
+/// the native module and every list of them is made, passed as the first argument to the macro
+/// `$m` of this crate, named by its path in the crate, before `$args`.
 macro_rules! every_family {
     ($($m:ident)::+ $(, $($args:tt)*)?) => {
         $crate::$($m)::+! {[
@@ -28,11 +28,33 @@ macro_rules! every_family {
             PlaneGroup => plane_groups, 2, affine, symbol;
             FriezeGroup => frieze_groups, 2, affine, symbol;
             LineGroup => line_groups, 1, affine, symbol;
-            BlackWhitePointGroup => magnetic_point_groups, 3, subset, none;
+            BlackWhitePointGroup => magnetic_point_groups, 3, subset of MagneticPointGroup, none;
         ] $(, $($args)*)?}
     };
 }
 pub(crate) use every_family;
+
+/// Defines [`family_served!`] of the list, `$d` the token `$` of the macro it defines.
+macro_rules! families_served {
+    (
+        [$($name:ident => $module:ident, $n:tt, $kind:ident $(of $whole:ident)?, $query:ident;)+],
+        $d:tt
+    ) => {
+        /// [`served!`] of the family of the list named `$name`, by its kind, its dimension and its
+        /// query: whether the families `$families` serve it.
+        macro_rules! family_served {
+            $(($name, $d families:ident, $d yes:expr, $d no:expr) => {
+                $crate::families::served!(
+                    $d families, $kind $(of $whole)?, $n, $query, $d yes, $d no
+                )
+            };)+
+        }
+        pub(crate) use family_served;
+    };
+}
+pub(crate) use families_served;
+
+every_family!(families::families_served, $);
 
 /// Calls the macro `$m` of this crate, named by its path in the crate, with the families of the
 /// list that have settings, every kind but `subset`, in their order, before `$args`.
@@ -45,7 +67,7 @@ macro_rules! settled {
     };
     (
         @ [$($kept:tt)*]
-        [$name:ident => $module:ident, $n:tt, subset, $query:ident; $($rest:tt)*]
+        [$name:ident => $module:ident, $n:tt, subset of $whole:ident, $query:ident; $($rest:tt)*]
         $($m:ident)::+ $(, $($args:tt)*)?
     ) => {
         $crate::families::settled! {@ [$($kept)*] [$($rest)*] $($m)::+ $(, $($args)*)?}
@@ -66,12 +88,12 @@ pub(crate) use settled;
 /// the families that a call serves, `$families`, else `$no`: the `keys` of every entry of the
 /// list; `every` family with settings; the `point` groups, magnetic or not, or those without time
 /// reversal (`plain_point`); the families without time reversal (`plain`); the `magnetic` point
-/// groups, or their keys and those of the black-and-white groups (`magnetic_keys`); the `affine`
-/// groups (with translations); the point groups of `space`; the families of the plane and of
-/// space (`plane_or_space`), or their point groups (`point_plane_or_space`); those whose query has
-/// the axes (`axes_query`).
+/// groups, or the keys of the magnetic point groups (`magnetic_keys`): those of the magnetic
+/// families and of their subsets; the `affine` groups (with translations); the point groups of
+/// `space`; the families with settings of the plane and of space (`plane_or_space`), or their
+/// point groups (`point_plane_or_space`); those whose query has the axes (`axes_query`).
 macro_rules! served {
-    (keys, $kind:ident, $n:tt, $query:ident, $yes:expr, $no:expr) => {
+    (keys, $kind:ident $(of $whole:ident)?, $n:tt, $query:ident, $yes:expr, $no:expr) => {
         $yes
     };
     (every, point, $n:tt, $query:ident, $yes:expr, $no:expr) => {
@@ -104,8 +126,8 @@ macro_rules! served {
     (magnetic_keys, magnetic, $n:tt, $query:ident, $yes:expr, $no:expr) => {
         $yes
     };
-    (magnetic_keys, subset, $n:tt, $query:ident, $yes:expr, $no:expr) => {
-        $yes
+    (magnetic_keys, subset of $whole:ident, $n:tt, $query:ident, $yes:expr, $no:expr) => {
+        $crate::families::family_served!($whole, magnetic_keys, $yes, $no)
     };
     (affine, affine, $n:tt, $query:ident, $yes:expr, $no:expr) => {
         $yes
@@ -119,6 +141,9 @@ macro_rules! served {
     (plane_or_space, point, 2, $query:ident, $yes:expr, $no:expr) => {
         $yes
     };
+    (plane_or_space, magnetic, 2, $query:ident, $yes:expr, $no:expr) => {
+        $yes
+    };
     (plane_or_space, affine, 2, $query:ident, $yes:expr, $no:expr) => {
         $yes
     };
@@ -128,7 +153,13 @@ macro_rules! served {
     (plane_or_space, magnetic, 3, $query:ident, $yes:expr, $no:expr) => {
         $yes
     };
+    (plane_or_space, affine, 3, $query:ident, $yes:expr, $no:expr) => {
+        $yes
+    };
     (point_plane_or_space, point, 2, $query:ident, $yes:expr, $no:expr) => {
+        $yes
+    };
+    (point_plane_or_space, magnetic, 2, $query:ident, $yes:expr, $no:expr) => {
         $yes
     };
     (point_plane_or_space, point, 3, $query:ident, $yes:expr, $no:expr) => {
@@ -137,10 +168,10 @@ macro_rules! served {
     (point_plane_or_space, magnetic, 3, $query:ident, $yes:expr, $no:expr) => {
         $yes
     };
-    (axes_query, $kind:ident, $n:tt, axes, $yes:expr, $no:expr) => {
+    (axes_query, $kind:ident $(of $whole:ident)?, $n:tt, axes, $yes:expr, $no:expr) => {
         $yes
     };
-    ($families:ident, $kind:ident, $n:tt, $query:ident, $yes:expr, $no:expr) => {
+    ($families:ident, $kind:ident $(of $whole:ident)?, $n:tt, $query:ident, $yes:expr, $no:expr) => {
         $no
     };
 }
@@ -167,11 +198,11 @@ pub(crate) use by_key;
 /// [`by_key!`] over the list.
 macro_rules! on_key {
     (
-        [$($name:ident => $module:ident, $n:tt, $kind:ident, $query:ident;)+],
+        [$($name:ident => $module:ident, $n:tt, $kind:ident $(of $whole:ident)?, $query:ident;)+],
         $family:expr, $method:literal, $families:ident, |$K:ident, $OPERATION:ident| $body:expr
     ) => {
         match $family {
-            $(stringify!($name) => $crate::families::served!($families, $kind, $n, $query, {
+            $(stringify!($name) => $crate::families::served!($families, $kind $(of $whole)?, $n, $query, {
                 type $K = symcrys::$module::$name;
                 #[allow(dead_code)]
                 const $OPERATION: &str = concat!(stringify!($name), ".", $method);
@@ -198,11 +229,11 @@ macro_rules! families_where {
         $crate::families::families_where!([$($table)*], $families, |_K| true)
     };
     (
-        [$($name:ident => $module:ident, $n:tt, $kind:ident, $query:ident;)+], $families:ident,
+        [$($name:ident => $module:ident, $n:tt, $kind:ident $(of $whole:ident)?, $query:ident;)+], $families:ident,
         |$K:ident| $reads:expr
     ) => {{
         let mut found: Vec<&'static str> = Vec::new();
-        $($crate::families::served!($families, $kind, $n, $query, {
+        $($crate::families::served!($families, $kind $(of $whole)?, $n, $query, {
             #[allow(dead_code)]
             type $K = symcrys::$module::$name;
             if $reads {

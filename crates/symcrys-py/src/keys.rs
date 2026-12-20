@@ -13,7 +13,6 @@ use std::cmp::Ordering;
 use pyo3::exceptions::{PyTypeError, PyValueError};
 use pyo3::prelude::{Bound, PyAny, PyAnyMethods, PyResult, Python, pyfunction};
 use pyo3::types::{PyString, PyStringMethods};
-use symcrys::crystal_classes::CrystalClass;
 use symcrys::lattices::{AxialSystem, UniqueAxis};
 use symcrys::magnetic_point_groups::MagneticPointGroup;
 use symcrys::plane_groups::PlaneGroup;
@@ -65,7 +64,7 @@ pub(crate) trait Key: CatalogueKey {
 /// [`Key`] of each family of the list, its class in the module of the package of the same name as
 /// the module of the crate (decision 1).
 macro_rules! keys {
-    ([$($name:ident => $module:ident, $n:tt, $kind:ident, $query:ident;)+]) => {$(
+    ([$($name:ident => $module:ident, $n:tt, $kind:ident $(of $whole:ident)?, $query:ident;)+]) => {$(
         impl Key for symcrys::$module::$name {
             const MODULE: &'static str = concat!("symcrys.", stringify!($module));
             const CLASS: &'static str = stringify!($name);
@@ -143,7 +142,7 @@ pub(crate) use query;
 
 /// [`Query`] of each family of the list.
 macro_rules! queries {
-    ([$($name:ident => $module:ident, $n:tt, $kind:ident, $query:ident;)+]) => {
+    ([$($name:ident => $module:ident, $n:tt, $kind:ident $(of $whole:ident)?, $query:ident;)+]) => {
         $($crate::keys::query!($query, symcrys::$module::$name);)+
     };
 }
@@ -223,8 +222,9 @@ pub(crate) fn key_shubnikov_symbol(family: &str, position: usize) -> PyResult<&'
     })
 }
 
-/// The tensor properties of the keys of a family: those of the crystal classes, time-even, and
-/// those of the magnetic point groups, of either time parity.
+/// The tensor properties of the keys of a family of the point groups of space: those of the
+/// families without time reversal, time-even, and those of the magnetic point groups, of either
+/// time parity.
 trait Properties: Copy {
     /// The enumeration of the properties.
     type Property: Member;
@@ -234,25 +234,40 @@ trait Properties: Copy {
     fn allowed(self) -> &'static [Self::Property];
 }
 
-impl Properties for CrystalClass {
-    type Property = TensorProperty;
-    fn allows(self, property: TensorProperty) -> bool {
-        self.allows_property(property)
-    }
-    fn allowed(self) -> &'static [TensorProperty] {
-        self.allowed_properties()
-    }
+/// [`Properties`] of the point groups of space of the list, by their kind.
+macro_rules! properties {
+    ([$($name:ident => $module:ident, $n:tt, $kind:ident $(of $whole:ident)?, $query:ident;)+]) => {
+        $($crate::keys::property!($kind $(of $whole)?, $n, symcrys::$module::$name);)+
+    };
 }
+pub(crate) use properties;
 
-impl Properties for MagneticPointGroup {
-    type Property = MagneticTensorProperty;
-    fn allows(self, property: MagneticTensorProperty) -> bool {
-        self.allows_property(property)
-    }
-    fn allowed(self) -> &'static [MagneticTensorProperty] {
-        self.allowed_properties()
-    }
+/// [`Properties`] of the key type `$T` of a family of the kind `$kind` and the dimension `$n`:
+/// [`TensorProperty`] of the point groups of space without time reversal,
+/// [`MagneticTensorProperty`] of the magnetic ones, none of another family.
+macro_rules! property {
+    (point, 3, $T:ty) => {
+        $crate::keys::property!(@ TensorProperty, $T);
+    };
+    (magnetic, 3, $T:ty) => {
+        $crate::keys::property!(@ MagneticTensorProperty, $T);
+    };
+    (@ $P:ty, $T:ty) => {
+        impl Properties for $T {
+            type Property = $P;
+            fn allows(self, property: $P) -> bool {
+                self.allows_property(property)
+            }
+            fn allowed(self) -> &'static [$P] {
+                self.allowed_properties()
+            }
+        }
+    };
+    ($kind:ident $(of $whole:ident)?, $n:tt, $T:ty) => {};
 }
+pub(crate) use property;
+
+every_family!(keys::properties);
 
 /// `allows_property(property)` of a key: whether the group allows the tensor property, a member
 /// of `TensorProperty` for a crystal class and of `MagneticTensorProperty` for a magnetic point
@@ -454,14 +469,17 @@ pub(crate) fn key_patterson_symmetry<'py>(
 
 /// `bravais_lattice()` of a plane group: its Bravais lattice, a member of `PlaneBravaisLattice`.
 #[pyfunction]
-pub(crate) fn key_bravais_lattice(py: Python<'_>, position: usize) -> PyResult<Bound<'_, PyAny>> {
+pub(crate) fn plane_group_bravais_lattice(
+    py: Python<'_>,
+    position: usize,
+) -> PyResult<Bound<'_, PyAny>> {
     Ok(at::<PlaneGroup>(position)?.bravais_lattice().object(py)?)
 }
 
 /// `centring_translations()` of a plane group: the centring translations of its lattice, exact
 /// vectors.
 #[pyfunction]
-pub(crate) fn key_centring_translations(
+pub(crate) fn plane_group_centring_translations(
     py: Python<'_>,
     position: usize,
 ) -> PyResult<Bound<'_, PyAny>> {
@@ -488,7 +506,7 @@ pub(crate) fn key_crystal_class<'py>(
 /// `black_white_point_group()` of a magnetic point group: the key of a black-and-white group,
 /// `None` for a white or a grey one.
 #[pyfunction]
-pub(crate) fn key_black_white_point_group(
+pub(crate) fn magnetic_point_group_black_white_point_group(
     py: Python<'_>,
     position: usize,
 ) -> PyResult<Option<Bound<'_, PyAny>>> {
