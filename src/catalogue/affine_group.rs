@@ -93,6 +93,14 @@ impl<K: AffineGroupKey> Setting<K> {
     /// of ITA, with the reflection −x, y, `p11m` and `p11g` the setting `11m`, with the reflection
     /// x, −y, pp. 34–36).
     ///
+    /// It is a [`Setting`], not the [`Identified`](crate::Identified) that
+    /// [`AffineGroup::point_group`](crate::AffineGroup::point_group) and
+    /// [`SiteSymmetry::point_group`](crate::SiteSymmetry::point_group) give of operations of a
+    /// caller, since the linear parts of a setting of the catalogue are a setting of the
+    /// catalogue, found by a lookup among the settings of the family whose operations are those
+    /// of the map in their order, so that the change from it is the identity, the correspondence
+    /// the order of the map, and nothing can fail.
+    ///
     /// # Panics
     ///
     /// Where the linear parts are no setting of a point group of the family, a fault of the
