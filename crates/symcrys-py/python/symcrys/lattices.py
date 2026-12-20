@@ -1,6 +1,7 @@
 """The lattices, the second building block beside the point groups: what describes a basis, a
-cell or a lattice, for every dimension (the lattice systems with their holohedries, the axial
-systems of the trigonal settings, the unique axis of a monoclinic cell).
+cell or a lattice, for every dimension (the lattice systems with their holohedries, the Bravais
+lattices of the plane, the axial systems of the trigonal settings, the unique axis of a monoclinic
+cell).
 
 The crate's module ``lattices``: <https://docs.rs/symcrys/latest/symcrys/lattices/index.html>.
 
@@ -21,7 +22,13 @@ if TYPE_CHECKING:
     from symcrys.crystal_classes import CrystalClass
     from symcrys.plane_point_groups import PlanePointGroup
 
-__all__ = ["AxialSystem", "LatticeSystem", "PlaneLatticeSystem", "UniqueAxis"]
+__all__ = [
+    "AxialSystem",
+    "LatticeSystem",
+    "PlaneBravaisLattice",
+    "PlaneLatticeSystem",
+    "UniqueAxis",
+]
 
 
 class AxialSystem(enum.Enum):
@@ -136,3 +143,40 @@ class PlaneLatticeSystem(_Ordered):
         <PlanePointGroup.FourMm: '4mm'>
         """
         return cast("PlanePointGroup", _native.plane_lattice_system_holohedry(self.name))
+
+
+class PlaneBravaisLattice(_Written, _Read):
+    """A Bravais lattice of the plane, in the order of ITA 2016 Table 2.1.1.1 (p. 143): ``mp``,
+    ``op``, ``oc``, ``tp`` and ``hp``. Its value is its symbol, and the class makes the member from
+    it; the Bravais lattice of a plane group is its `PlaneGroup.bravais_lattice`.
+
+    The crate's ``PlaneBravaisLattice``: <https://docs.rs/symcrys/latest/symcrys/lattices/enum.PlaneBravaisLattice.html>.
+
+    >>> PlaneBravaisLattice("oc")
+    <PlaneBravaisLattice.Oc: 'oc'>
+    """
+
+    _value_: str
+
+    # The members, written by scripts/members.py from crates/members.txt.
+    Mp = "mp"
+    Op = "op"
+    Oc = "oc"
+    Tp = "tp"
+    Hp = "hp"
+
+    def symbol(self) -> str:
+        """The symbol, such as ``oc``.
+
+        >>> PlaneBravaisLattice.Hp.symbol()
+        'hp'
+        """
+        return _native.plane_bravais_lattice_symbol(self.name)
+
+    def is_centred(self) -> bool:
+        """Whether the lattice is centred: its conventional cell holds the centring (1/2, 1/2).
+
+        >>> PlaneBravaisLattice.Oc.is_centred()
+        True
+        """
+        return _native.plane_bravais_lattice_is_centred(self.name)

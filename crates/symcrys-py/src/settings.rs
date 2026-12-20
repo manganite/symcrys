@@ -1,11 +1,11 @@
 //! `Setting`, a setting of a group of the catalogue, as one class of the package generic over the
 //! key of its family (`crates/MAPPING.md`, rule G and decision 3): it holds the crate's setting,
 //! the key and the number, and asks the crate each question. The package binds the settings of
-//! the point groups without time reversal; a method that the crate gives some of their families
-//! only is refused for the others with a `TypeError`.
+//! the families without time reversal, the point groups and the groups with translations; a
+//! method that the crate gives some of their families only is refused for the others with a
+//! `TypeError`.
 
 use pyo3::prelude::{Bound, PyAny, PyAnyMethods, PyResult, Python, pyclass, pymethods};
-use symcrys::Setting as CrateSetting;
 use symcrys::crystal_classes::CrystalClass;
 use symcrys::frieze_groups::FriezeGroup;
 use symcrys::line_groups::LineGroup;
@@ -13,15 +13,19 @@ use symcrys::line_point_groups::LinePointGroup;
 use symcrys::magnetic_point_groups::{BlackWhitePointGroup, MagneticPointGroup};
 use symcrys::plane_groups::PlaneGroup;
 use symcrys::plane_point_groups::PlanePointGroup;
+use symcrys::{Rational, Setting as CrateSetting, Tolerance, Vector};
 
 use crate::boundary::{
-    Of, Place, Refusal, Result, list, object, quoted, reduced, remedy_of_argument, text,
+    Keyword, Kind, Of, Place, Refusal, Result, Takes, VectorInput, article, float, is_number,
+    is_sequence, list, object, quoted, reduced, remedy_of_argument, text, type_name,
 };
-use crate::descriptions::{OperationDescription, SymbolPosition};
+use crate::descriptions::{Described, SymbolPosition};
+use crate::elements::{AsymmetricUnit, SymmetryElement};
 use crate::forms::CrystalForm;
 use crate::indices::{Hkl, Uvw};
 use crate::keys::Key;
 use crate::operations::SymOp;
+use crate::positions::{WyckoffDistance, WyckoffPosition};
 use crate::sites::{OrbitEntry, SiteSymmetry};
 use crate::vocabulary::Member;
 
@@ -86,20 +90,14 @@ macro_rules! families {
                      whose keys it names"
                 )));
             }
-            // The other families with settings, whose settings the package does not bind yet.
+            // The family with settings whose settings the package does not bind yet.
             let bound = [$(stringify!($key)),*];
-            for (unbound, name) in [
-                (<MagneticPointGroup as Key>::class(py)?, <MagneticPointGroup as Key>::CLASS),
-                (<PlaneGroup as Key>::class(py)?, <PlaneGroup as Key>::CLASS),
-                (<FriezeGroup as Key>::class(py)?, <FriezeGroup as Key>::CLASS),
-                (<LineGroup as Key>::class(py)?, <LineGroup as Key>::CLASS),
-            ] {
-                if family.is(&unbound) {
-                    return Err(Refusal::Type(format!(
-                        "{operation}: the package binds the settings of {}, not those of {name}",
-                        listed(&bound),
-                    )));
-                }
+            if family.is(&<MagneticPointGroup as Key>::class(py)?) {
+                return Err(Refusal::Type(format!(
+                    "{operation}: the package binds the settings of {}, not those of {}",
+                    listed(&bound),
+                    <MagneticPointGroup as Key>::CLASS,
+                )));
             }
             // A class is named by its name, any other value by itself and its type.
             let given = match family.cast::<pyo3::types::PyType>() {
@@ -120,8 +118,15 @@ macro_rules! families {
         }
     };
 }
-// The families whose settings the package binds: the point groups without time reversal.
-families!(CrystalClass, PlanePointGroup, LinePointGroup);
+// The families whose settings the package binds: those without time reversal.
+families!(
+    CrystalClass,
+    PlanePointGroup,
+    LinePointGroup,
+    PlaneGroup,
+    FriezeGroup,
+    LineGroup
+);
 
 /// Names, as a refusal lists them (`A, B and C`).
 fn listed(names: &[&str]) -> String {
@@ -136,7 +141,10 @@ fn listed(names: &[&str]) -> String {
 /// family; the match has no wildcard, so that it names every variant of [`AnySetting`].
 macro_rules! every_setting {
     ($setting:expr, |$s:ident, $K:ident| $body:expr) => {
-        every_setting!(@ $setting, $s, $K, $body, [CrystalClass, PlanePointGroup, LinePointGroup])
+        every_setting!(
+            @ $setting, $s, $K, $body,
+            [CrystalClass, PlanePointGroup, LinePointGroup, PlaneGroup, FriezeGroup, LineGroup]
+        )
     };
     (@ $setting:expr, $s:ident, $K:ident, $body:expr, [$($key:ident),*]) => {
         match $setting {
@@ -151,10 +159,22 @@ macro_rules! every_setting {
 
 /// Runs `$body` with `$s` the crate's setting of `$setting`, `$K` its key type and `$N` its
 /// dimension, for the families `[$($key: $n),+]` for which the package answers the method
-/// `$method`; for another family a `TypeError` that names them (decision 3).
+/// `$method`; for another family a `TypeError` that names them (decision 3), or the refusal
+/// `$refusal` of the setting `$other` of that family.
 macro_rules! on_setting {
     (
         $setting:expr, $method:literal, [$($key:ident: $n:literal),+ $(,)?],
+        |$s:ident, $K:ident, $N:ident| $body:expr
+    ) => {
+        on_setting!(
+            $setting,
+            else |other| not_of_family(*other, $method, &[$(stringify!($key)),+]),
+            [$($key: $n),+],
+            |$s, $K, $N| $body
+        )
+    };
+    (
+        $setting:expr, else |$other:ident| $refusal:expr, [$($key:ident: $n:literal),+ $(,)?],
         |$s:ident, $K:ident, $N:ident| $body:expr
     ) => {
         match $setting {
@@ -166,10 +186,45 @@ macro_rules! on_setting {
                 $body
             })+
             #[allow(unreachable_patterns)]
-            other => Err(not_of_family(*other, $method, &[$(stringify!($key)),+])),
+            $other => Err($refusal),
         }
     };
 }
+
+/// [`on_setting!`] for every family whose settings the package binds, with its dimension.
+macro_rules! on_every_setting {
+    ($setting:expr, $method:literal, |$s:ident, $K:ident, $N:ident| $body:expr) => {
+        on_setting!(
+            $setting,
+            $method,
+            [
+                CrystalClass: 3,
+                PlanePointGroup: 2,
+                LinePointGroup: 1,
+                PlaneGroup: 2,
+                FriezeGroup: 2,
+                LineGroup: 1
+            ],
+            |$s, $K, $N| $body
+        )
+    };
+}
+
+/// [`on_setting!`] for the groups with translations, with their dimensions.
+macro_rules! on_affine_setting {
+    ($setting:expr, $method:literal, |$s:ident, $K:ident, $N:ident| $body:expr) => {
+        on_setting!(
+            $setting,
+            $method,
+            [PlaneGroup: 2, FriezeGroup: 2, LineGroup: 1],
+            |$s, $K, $N| $body
+        )
+    };
+}
+
+/// The families of the point groups of which the package asks the crate the site symmetry and
+/// the orbit of a lattice direction or a face.
+const POINT_GROUPS: [&str; 3] = ["CrystalClass", "PlanePointGroup", "LinePointGroup"];
 
 /// The refusal of the method `method` for the setting `setting` of a family for which the package
 /// does not answer it: a `TypeError` that names the families for which it does.
@@ -178,6 +233,28 @@ fn not_of_family(setting: AnySetting, method: &str, families: &[&str]) -> Refusa
     Refusal::Type(format!(
         "Setting.{method}: the package answers it for the settings of {names}, not of {}",
         setting.family()
+    ))
+}
+
+/// The refusal of the method `method` asked of a lattice direction or a face, an object of the
+/// class `class`, for the setting `setting` of a group with translations: a `TypeError` that names
+/// the families for which the package answers it.
+fn direction_not_of_family(setting: AnySetting, method: &str, class: &str) -> Refusal {
+    Refusal::Type(format!(
+        "Setting.{method}: the package answers it of {} {class} for the settings of {}, not of {}",
+        article(class),
+        listed(&POINT_GROUPS),
+        setting.family()
+    ))
+}
+
+/// The refusal of a tolerance given to `operation` with a site that the crate decides exactly,
+/// `what`: a `TypeError`, as the crate takes a tolerance with a point in floating point only
+/// (rule S).
+fn decided_exactly(operation: &str, what: &str) -> Refusal {
+    Refusal::Type(format!(
+        "{operation}: {what} is decided exactly: pass a tolerance with a point in floating point \
+         only"
     ))
 }
 
@@ -208,21 +285,24 @@ pub(crate) struct Setting(pub(crate) AnySetting);
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pymethods]
 impl Setting {
-    /// The setting of the family `family`, the class of its keys (`CrystalClass`, …), that the
-    /// crate reads in the text `text`: the key, the short or the full symbol of a setting,
-    /// followed by a qualifier where the symbol names several (``2 (unique axis c)``,
+    /// The setting of the family `family`, the class of its keys (`CrystalClass`, `PlaneGroup`,
+    /// …), that the crate reads in the text `text`: the key, the short or the full symbol of a
+    /// setting, followed by a qualifier where the symbol names several (``2 (unique axis c)``,
     /// ``-3m (rhombohedral axes)``); a symbol that several settings share, without a qualifier,
     /// is the default setting.
     ///
     /// Raises `ParseError` for a text that is no setting of the family, followed by the families
     /// in which the crate reads it where it reads it in others, `AmbiguousError` for a text that
     /// names several settings none of which is the default, and `TypeError` for a family that is
-    /// no class of a family whose settings the package binds (the point groups without time
+    /// no class of a family whose settings the package binds (every family without time
     /// reversal) or a text that is no `str`.
     ///
     /// >>> from symcrys.plane_point_groups import PlanePointGroup
     /// >>> Setting(PlanePointGroup, "31m").number()
     /// 2
+    /// >>> from symcrys.plane_groups import PlaneGroup
+    /// >>> Setting(PlaneGroup, "p 2 m g").symbol()
+    /// 'p2mg'
     #[new]
     fn new(family: &Bound<'_, PyAny>, text: &Bound<'_, PyAny>) -> Result<Self> {
         const OPERATION: &str = "Setting";
@@ -277,47 +357,62 @@ impl Setting {
         every_setting!(&self.0, |s, K| s.full_symbol())
     }
 
-    /// The operations, in the basis of the conventional coordinate system of the setting: the
-    /// matrices W in ITA's order of the general position (ITA 2016 Tables 3.2.3.1 and 3.2.3.2).
+    /// The operations, in the basis of the conventional coordinate system of the setting: of a
+    /// point group the matrices W in ITA's order of the general position (ITA 2016 Tables 3.2.3.1
+    /// and 3.2.3.2); of a group with translations the operations (W, w) of its general position,
+    /// w in [0, 1), those of the centring after those of the (0,…,0)+ set (ITA 2016 Chapter 2.2,
+    /// pp. 176–192; ITC Vol. E Part 2, pp. 32–38).
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> [str(op) for op in CrystalClass.Two22.default_setting().operations()]
     /// ['x,y,z', '-x,-y,z', '-x,y,-z', 'x,-y,-z']
+    /// >>> from symcrys.plane_groups import PlaneGroup
+    /// >>> [str(op) for op in PlaneGroup.P2mg.default_setting().operations()]
+    /// ['x,y', '-x,-y', '-x+1/2,y', 'x+1/2,-y']
     fn operations<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
         every_setting!(&self.0, |s, K| SymOp::list(py, s.operations()))
     }
 
-    /// The generators, in their order: ITA's selected generators of the symmorphic group with a
-    /// primitive lattice of the setting.
+    /// The generators, in their order: of a point group ITA's selected generators of the
+    /// symmorphic group with a primitive lattice of the setting; of a group with translations
+    /// those it selects, the centring translation first.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> [str(op) for op in CrystalClass.FourOverMmm.default_setting().generators()]
     /// ['-x,-y,z', '-y,x,z', '-x,y,-z', '-x,-y,-z']
+    /// >>> from symcrys.plane_groups import PlaneGroup
+    /// >>> [str(op) for op in PlaneGroup.C2mm.default_setting().generators()]
+    /// ['x+1/2,y+1/2', '-x,-y', '-x,y']
     fn generators<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
         every_setting!(&self.0, |s, K| SymOp::list(py, s.generators()))
     }
 
-    /// The descriptions of the operations, in their order: the kind, the order n, the axis and
-    /// the sense of each, which its Seitz symbol writes (ITA 2016 § 1.4.2, p. 50), along the
-    /// symmetry directions of the setting.
+    /// The descriptions of the operations, in their order: of a point group an
+    /// `OperationDescription` of each, the kind, the order n, the axis and the sense, which its
+    /// Seitz symbol writes (ITA 2016 § 1.4.2, p. 50), along the symmetry directions of the
+    /// setting; of a group with translations an `AffineOperationDescription` of each, as ITA's
+    /// block "Symmetry operations" gives them (ITA 2016 Chapter 2.2, pp. 176–192, both sets of a
+    /// centred group; ITC Vol. E Part 2, pp. 32–38).
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> str(CrystalClass.MBar3M.default_setting().describe_operations()[4])
     /// '3+_111'
+    /// >>> from symcrys.frieze_groups import FriezeGroup
+    /// >>> str(FriezeGroup.P2mg.default_setting().describe_operations()[2].location)
+    /// '1/4,y'
     fn describe_operations<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
-        on_setting!(
-            &self.0,
-            "describe_operations",
-            [CrystalClass: 3, PlanePointGroup: 2, LinePointGroup: 1],
-            |s, K, N| list(py, s.describe_operations().iter().copied(), |d| {
-                OperationDescription::result(py, d)
-            })
-        )
+        on_every_setting!(&self.0, "describe_operations", |s, K, N| list(
+            py,
+            s.describe_operations().iter().copied(),
+            |d| d.described(py)
+        ))
     }
 
     /// Every position of the Hermann–Mauguin symbol of the setting along its symmetry directions
     /// (ITA 2016 Table 2.1.3.1, p. 151), with the entry of the full symbol at it and the elements
     /// along each of its directions. A triclinic class and an oblique plane point group have none.
+    ///
+    /// Raises `TypeError` for a setting of a group with translations.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> positions = CrystalClass.FourOverMmm.default_setting().symbol_positions()
@@ -332,82 +427,336 @@ impl Setting {
         )
     }
 
-    /// The site symmetry of the lattice direction or the face `x`, a `Uvw` or an `Hkl` of the
-    /// dimension of the setting: the operations of the point group that fix it, its multiplicity
-    /// and whether it is general (ITA 2016 Table 3.2.3.2, the site symmetries of the faces and
-    /// directions).
+    /// The site symmetry of `x` (ITA 2016 § 1.1.7, p. 9): of a lattice direction or a face, a
+    /// `Uvw` or an `Hkl` of the dimension of the setting of a point group, the operations of the
+    /// point group that fix it (ITA 2016 Table 3.2.3.2, the site symmetries of the faces and
+    /// directions); of a point, exact for an array-like of `int` and `Fraction` and in floating
+    /// point for one with a `float`, the operations that fix it, of a group with translations
+    /// modulo the lattice, each with the lattice translation that brings its image back. A point
+    /// in floating point is first set onto the most special Wyckoff position within `tolerance`,
+    /// a tolerance of points, `EPSILON` where it is not given, which an exact point and a
+    /// direction do not take.
     ///
-    /// Raises `TypeError` for a site of another type, `ValueError` for one of another dimension,
-    /// `ZeroVectorError` for the zero vector and `OverflowError` for an index that the crate does
-    /// not take.
+    /// Raises `TypeError` for a site of another type, a direction asked of a setting of a group
+    /// with translations or a tolerance with a site decided exactly, `ValueError` for one of
+    /// another dimension, `ZeroVectorError` for the zero vector, `NotFiniteError` for a
+    /// coordinate that is not finite, `InvalidToleranceError` for a tolerance that cannot hold,
+    /// and `OverflowError` for an index or a coordinate that the crate does not take.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> site = CrystalClass.FourMm.default_setting().site_symmetry(Uvw(0, 0, 1))
     /// >>> site.multiplicity, site.operations
     /// (1, [0, 1, 2, 3, 4, 5, 6, 7])
+    /// >>> from fractions import Fraction
+    /// >>> from symcrys.plane_groups import PlaneGroup
+    /// >>> site = PlaneGroup.P4mm.default_setting().site_symmetry([Fraction(1, 3), Fraction(2, 3)])
+    /// >>> site.operations, site.translations[1], site.multiplicity
+    /// ([0, 7], array([1, 1]), 4)
+    #[pyo3(signature = (x, *, tolerance = Keyword::default()))]
     fn site_symmetry<'py>(
         &self,
         py: Python<'py>,
         x: &Bound<'_, PyAny>,
+        tolerance: Keyword<'_>,
     ) -> Result<Bound<'py, PyAny>> {
         const OPERATION: &str = "Setting.site_symmetry";
-        on_setting!(
-            &self.0,
-            "site_symmetry",
-            [CrystalClass: 3, PlanePointGroup: 2, LinePointGroup: 1],
-            |s, K, N| {
-                let place = Place::argument(OPERATION, "x");
-                match direction(x, place)? {
-                    Direction::Uvw => {
+        let tolerance = tolerance_of(tolerance, OPERATION)?;
+        let place = Place::argument(OPERATION, "x");
+        match site(x, place)? {
+            SiteInput::Uvw => {
+                exact_only(tolerance, OPERATION, "a Uvw")?;
+                on_setting!(
+                    &self.0,
+                    else |other| direction_not_of_family(*other, "site_symmetry", "Uvw"),
+                    [CrystalClass: 3, PlanePointGroup: 2, LinePointGroup: 1],
+                    |s, K, N| {
                         let uvw = Uvw::of_dimension::<N>(x, place, THE_SETTING)?;
                         SiteSymmetry::result(py, s.site_symmetry(uvw).of(OPERATION)?)
                     }
-                    Direction::Hkl => {
+                )
+            }
+            SiteInput::Hkl => {
+                exact_only(tolerance, OPERATION, "an Hkl")?;
+                on_setting!(
+                    &self.0,
+                    else |other| direction_not_of_family(*other, "site_symmetry", "Hkl"),
+                    [CrystalClass: 3, PlanePointGroup: 2, LinePointGroup: 1],
+                    |s, K, N| {
                         let hkl = Hkl::of_dimension::<N>(x, place, THE_SETTING)?;
                         SiteSymmetry::result(py, s.site_symmetry(hkl).of(OPERATION)?)
                     }
-                }
+                )
             }
-        )
+            SiteInput::Point(input) => {
+                on_every_setting!(&self.0, "site_symmetry", |s, K, N| {
+                    match PointOf::<N>::read(input, tolerance, OPERATION)? {
+                        PointOf::Exact(v) => {
+                            SiteSymmetry::result(py, s.site_symmetry(v).of(OPERATION)?)
+                        }
+                        PointOf::Float(v, None) => {
+                            SiteSymmetry::result(py, s.site_symmetry(v).of(OPERATION)?)
+                        }
+                        PointOf::Float(v, Some(t)) => SiteSymmetry::result(
+                            py,
+                            Tolerance::try_from(t)
+                                .and_then(|t| s.site_symmetry_with(v, t))
+                                .of(OPERATION)?,
+                        ),
+                    }
+                })
+            }
+        }
     }
 
-    /// The orbit of the lattice direction or the face `x`, a `Uvw` or an `Hkl` of the dimension
-    /// of the setting: one entry per left coset of its site symmetry, in the order of the
-    /// operations, the given direction first, each with the operations that map it onto the
-    /// entry.
+    /// The orbit of `x`, a lattice direction or a face of a point group, or a point, as
+    /// `site_symmetry` takes them: one entry per left coset of its site symmetry, in the order of
+    /// the operations, the given site first, each with the operations that map it onto the
+    /// entry; the images of a point of a group with translations modulo the lattice. A point in
+    /// floating point is first set onto its Wyckoff position within `tolerance`, as
+    /// `site_symmetry` sets it.
     ///
-    /// Raises as `site_symmetry`, and `OverflowError` where an image does not fit.
+    /// Raises as `site_symmetry`, `OverflowError` where an image does not fit and
+    /// `OutOfRangeError` where a coordinate of an image in floating point exceeds its range.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> orbit = CrystalClass.FourMm.default_setting().orbit(Hkl(1, 0, 0))
     /// >>> [str(entry.image) for entry in orbit]
     /// ['(100)', '(-100)', '(010)', '(0-10)']
-    fn orbit<'py>(&self, py: Python<'py>, x: &Bound<'_, PyAny>) -> Result<Bound<'py, PyAny>> {
+    /// >>> from symcrys.line_groups import LineGroup
+    /// >>> [entry.image.tolist() for entry in LineGroup.Pm.default_setting().orbit([0.25])]
+    /// [[0.25], [0.75]]
+    #[pyo3(signature = (x, *, tolerance = Keyword::default()))]
+    fn orbit<'py>(
+        &self,
+        py: Python<'py>,
+        x: &Bound<'_, PyAny>,
+        tolerance: Keyword<'_>,
+    ) -> Result<Bound<'py, PyAny>> {
         const OPERATION: &str = "Setting.orbit";
-        on_setting!(
-            &self.0,
-            "orbit",
-            [CrystalClass: 3, PlanePointGroup: 2, LinePointGroup: 1],
-            |s, K, N| {
-                let place = Place::argument(OPERATION, "x");
-                match direction(x, place)? {
-                    Direction::Uvw => {
+        let tolerance = tolerance_of(tolerance, OPERATION)?;
+        let place = Place::argument(OPERATION, "x");
+        match site(x, place)? {
+            SiteInput::Uvw => {
+                exact_only(tolerance, OPERATION, "a Uvw")?;
+                on_setting!(
+                    &self.0,
+                    else |other| direction_not_of_family(*other, "orbit", "Uvw"),
+                    [CrystalClass: 3, PlanePointGroup: 2, LinePointGroup: 1],
+                    |s, K, N| {
                         let uvw = Uvw::of_dimension::<N>(x, place, THE_SETTING)?;
                         OrbitEntry::list(py, s.orbit(uvw).of(OPERATION)?)
                     }
-                    Direction::Hkl => {
+                )
+            }
+            SiteInput::Hkl => {
+                exact_only(tolerance, OPERATION, "an Hkl")?;
+                on_setting!(
+                    &self.0,
+                    else |other| direction_not_of_family(*other, "orbit", "Hkl"),
+                    [CrystalClass: 3, PlanePointGroup: 2, LinePointGroup: 1],
+                    |s, K, N| {
                         let hkl = Hkl::of_dimension::<N>(x, place, THE_SETTING)?;
                         OrbitEntry::list(py, s.orbit(hkl).of(OPERATION)?)
                     }
+                )
+            }
+            SiteInput::Point(input) => {
+                on_every_setting!(&self.0, "orbit", |s, K, N| {
+                    match PointOf::<N>::read(input, tolerance, OPERATION)? {
+                        PointOf::Exact(v) => OrbitEntry::list(py, s.orbit(v).of(OPERATION)?),
+                        PointOf::Float(v, None) => OrbitEntry::list(py, s.orbit(v).of(OPERATION)?),
+                        PointOf::Float(v, Some(t)) => OrbitEntry::list(
+                            py,
+                            Tolerance::try_from(t)
+                                .and_then(|t| s.orbit_with(v, t))
+                                .of(OPERATION)?,
+                        ),
+                    }
+                })
+            }
+        }
+    }
+
+    /// The Wyckoff position of the point `x`, exact for an array-like of `int` and `Fraction`,
+    /// decided exactly, or in floating point for one with a `float`, the position it lies on
+    /// within `tolerance`, a tolerance of points, `EPSILON` where it is not given, as
+    /// `site_symmetry` decides it.
+    ///
+    /// Raises `TypeError` for a point that is no array-like or an exact point with a tolerance,
+    /// `ValueError` for a point of another dimension, `NotFiniteError` for a coordinate that is
+    /// not finite, `InvalidToleranceError` for a tolerance that cannot hold, and `OverflowError`
+    /// for a coordinate that the crate does not take.
+    ///
+    /// >>> from fractions import Fraction
+    /// >>> from symcrys.line_groups import LineGroup
+    /// >>> b = LineGroup.Pm.default_setting().wyckoff_position([Fraction(1, 2)])
+    /// >>> b.letter(), b.site_symmetry_symbol()
+    /// ('b', 'm')
+    /// >>> from symcrys.crystal_classes import CrystalClass
+    /// >>> CrystalClass.MBar3M.default_setting().wyckoff_position([1.0, 1.0, 1e-6]).letter()
+    /// 'c'
+    #[pyo3(signature = (x, *, tolerance = Keyword::default()))]
+    fn wyckoff_position<'py>(
+        &self,
+        py: Python<'py>,
+        x: &Bound<'_, PyAny>,
+        tolerance: Keyword<'_>,
+    ) -> Result<Bound<'py, PyAny>> {
+        const OPERATION: &str = "Setting.wyckoff_position";
+        let tolerance = tolerance_of(tolerance, OPERATION)?;
+        let input = point(x, Place::argument(OPERATION, "x"))?;
+        on_every_setting!(&self.0, "wyckoff_position", |s, K, N| {
+            let position = match PointOf::<N>::read(input, tolerance, OPERATION)? {
+                PointOf::Exact(v) => s.wyckoff_position(v).of(OPERATION)?,
+                PointOf::Float(v, None) => s.wyckoff_position(v).of(OPERATION)?,
+                PointOf::Float(v, Some(t)) => Tolerance::try_from(t)
+                    .and_then(|t| s.wyckoff_position_with(v, t))
+                    .of(OPERATION)?,
+            };
+            WyckoffPosition::result(py, position)
+        })
+    }
+
+    /// The Wyckoff positions of points, the general position first, then by descending letter,
+    /// each with its multiplicity, its oriented site-symmetry symbol, its coordinates and the
+    /// operations that fix its first coordinates: of a point group as ITA 2016 Tables 3.2.3.1
+    /// and 3.2.3.2 print them, the origin last as the position ``o`` where it is the only fixed
+    /// point; of a plane group as ITA 2016 Chapter 2.2 (pp. 176–192) prints them, of a frieze
+    /// group as ITC Vol. E Part 2 (pp. 32–38) prints them.
+    ///
+    /// >>> from symcrys.plane_groups import PlaneGroup
+    /// >>> [p.letter() for p in PlaneGroup.P2mg.default_setting().wyckoff_positions()]
+    /// ['d', 'c', 'b', 'a']
+    fn wyckoff_positions<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+        on_every_setting!(&self.0, "wyckoff_positions", |s, K, N| list(
+            py,
+            s.wyckoff_positions().iter(),
+            |p| WyckoffPosition::result(py, p)
+        ))
+    }
+
+    /// The distance of the point `point` to every Wyckoff position, in the order of
+    /// `wyckoff_positions`, each with the point of the position nearest to it, measured per
+    /// coordinate modulo the lattice as the site symmetry measures it: exact for an array-like of
+    /// `int` and `Fraction`, in floating point for one with a `float`.
+    ///
+    /// Raises `TypeError` for a point that is no array-like, `ValueError` for a point of another
+    /// dimension, `NotFiniteError` for a coordinate that is not finite, `OverflowError` where an
+    /// exact distance or point does not fit, and `OutOfRangeError` where a distance in floating
+    /// point is not zero and rounds to zero.
+    ///
+    /// >>> from fractions import Fraction
+    /// >>> from symcrys.frieze_groups import FriezeGroup
+    /// >>> p2mg = FriezeGroup.P2mg.default_setting()
+    /// >>> [d.distance for d in p2mg.wyckoff_distances([Fraction(1, 10), Fraction(7, 3)])]
+    /// [Fraction(0, 1), Fraction(3, 20), Fraction(7, 3)]
+    // The options of the distances in floating point (the lattice basis in whose metric they are
+    // measured, and the tolerance of that metric) take a `LatticeBasis`, which the package binds
+    // with the lattices.
+    fn wyckoff_distances<'py>(
+        &self,
+        py: Python<'py>,
+        point: &Bound<'_, PyAny>,
+    ) -> Result<Bound<'py, PyAny>> {
+        const OPERATION: &str = "Setting.wyckoff_distances";
+        let input = self::point(point, Place::argument(OPERATION, "point"))?;
+        on_every_setting!(&self.0, "wyckoff_distances", |s, K, N| {
+            match PointOf::<N>::read(input, None, OPERATION)? {
+                PointOf::Exact(v) => {
+                    WyckoffDistance::list(py, s.wyckoff_distances(v).of(OPERATION)?)
+                }
+                PointOf::Float(v, _) => {
+                    WyckoffDistance::list(py, s.wyckoff_distances(v).of(OPERATION)?)
                 }
             }
-        )
+        })
+    }
+
+    /// The symmetry elements of the setting (ITA 2016 § 1.2.3, Table 1.2.3.1, pp. 20–21), one
+    /// for each element of a group with translations within the conventional cell modulo the
+    /// lattice, each with its location as ITA writes the location of an operation; sorted by the
+    /// dimension of the location, then by kind and location.
+    ///
+    /// >>> from symcrys.plane_groups import PlaneGroup
+    /// >>> [str(e.location) for e in PlaneGroup.Cm.default_setting().symmetry_elements()]
+    /// ['0,y', '1/4,y']
+    fn symmetry_elements<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+        on_every_setting!(&self.0, "symmetry_elements", |s, K, N| {
+            SymmetryElement::list(py, s.symmetry_elements())
+        })
+    }
+
+    /// Every translate of the symmetry elements of a group with translations by the translations
+    /// of its lattice and its centring that meets the box with the corners `lower` and `upper`,
+    /// exact array-likes of `int` and `Fraction` of the dimension of the setting (lower ≤ upper in
+    /// each coordinate), boundary included, written and sorted as `symmetry_elements` writes and
+    /// sorts them.
+    ///
+    /// Raises `TypeError` for a setting of a point group or a corner that is no exact array-like,
+    /// `ValueError` for a corner of another dimension, `InvalidInputError` where a coordinate of
+    /// `lower` exceeds that of `upper`, `SymmetryElementsExceededError` where the box meets more
+    /// elements than the crate lists, and `OverflowError` where a coordinate does not fit.
+    ///
+    /// >>> from symcrys.plane_groups import PlaneGroup
+    /// >>> cell = PlaneGroup.P4.default_setting().symmetry_elements_in([0, 0], [1, 1])
+    /// >>> len([e for e in cell if e.n == 4]), len([e for e in cell if e.n == 2])
+    /// (5, 4)
+    fn symmetry_elements_in<'py>(
+        &self,
+        py: Python<'py>,
+        lower: &Bound<'_, PyAny>,
+        upper: &Bound<'_, PyAny>,
+    ) -> Result<Bound<'py, PyAny>> {
+        const OPERATION: &str = "Setting.symmetry_elements_in";
+        on_affine_setting!(&self.0, "symmetry_elements_in", |s, K, N| {
+            let corner = |value: &Bound<'_, PyAny>, name| -> Result<Vector<Rational, N>> {
+                VectorInput::read(value, Place::argument(OPERATION, name), Takes::Exact)?
+                    .vector::<Rational, N>(THE_SETTING)
+            };
+            let (lower, upper) = (corner(lower, "lower")?, corner(upper, "upper")?);
+            let elements = s.symmetry_elements_in(lower, upper).of(OPERATION)?;
+            SymmetryElement::list(py, &elements)
+        })
+    }
+
+    /// The asymmetric unit of a group with translations as its family prints it (ITA 2016
+    /// § 2.1.3.8, pp. 159–160; ITC Vol. E § 1.2.8.1, p. 15): its inequalities and the convex
+    /// region they bound, in the basis of the conventional cell.
+    ///
+    /// Raises `TypeError` for a setting of a point group, whose asymmetric unit would be an
+    /// unbounded cone, which no print gives.
+    ///
+    /// >>> from symcrys.frieze_groups import FriezeGroup
+    /// >>> FriezeGroup.P2mm.default_setting().asymmetric_unit().directions()
+    /// [array([0, 1])]
+    fn asymmetric_unit<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+        on_affine_setting!(&self.0, "asymmetric_unit", |s, K, N| {
+            AsymmetricUnit::result(py, s.asymmetric_unit())
+        })
+    }
+
+    /// The point group of a group with translations, the image of the map (W, w) ↦ W (ITA 2016
+    /// § 1.3.3, pp. 28–30), as the setting of a point group of the catalogue whose operations are
+    /// the linear parts: of a plane or a frieze group a setting of a plane point group, of a line
+    /// group one of a point group of the line.
+    ///
+    /// Raises `TypeError` for a setting of a point group.
+    ///
+    /// >>> from symcrys.frieze_groups import FriezeGroup
+    /// >>> FriezeGroup.P11m.default_setting().point_group().symbol()
+    /// '11m'
+    fn point_group<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+        on_affine_setting!(&self.0, "point_group", |s, K, N| {
+            Setting::result(py, s.point_group())
+        })
     }
 
     /// The crystal forms of the setting by Wyckoff position of the faces, in ITA's order, each
     /// position with its basic form, two for the cubic faces (hhl), and then its limiting forms
     /// (ITA 2016 Tables 3.2.3.1 and 3.2.3.2): the face forms of a crystal class, the edge forms of
     /// a plane point group, the forms of the line.
+    ///
+    /// Raises `TypeError` for a setting of a group with translations.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> forms = CrystalClass.FourMm.default_setting().crystal_forms()
@@ -492,24 +841,75 @@ impl Setting {
 /// What a refusal of the dimension of an argument names as of the dimension of the setting.
 const THE_SETTING: &str = "the setting";
 
-/// The kind of a direction that a caller passes.
-enum Direction {
-    Uvw,
-    Hkl,
+/// The tolerance that a caller passes to `operation`, a number; `None` where it passes none, so
+/// that the crate applies its default.
+fn tolerance_of(tolerance: Keyword<'_>, operation: &'static str) -> Result<Option<f64>> {
+    tolerance
+        .0
+        .map(|t| float(&t, Place::argument(operation, "tolerance")))
+        .transpose()
 }
 
-/// The kind of the direction `x` at `place`, a `Uvw` or an `Hkl`, else a `TypeError` (the points
-/// of the groups with translations are not bound yet).
-fn direction(x: &Bound<'_, PyAny>, place: Place<'_>) -> Result<Direction> {
+/// Refuses a tolerance given to `operation` with `what`, a site that the crate decides exactly.
+fn exact_only(tolerance: Option<f64>, operation: &str, what: &str) -> Result<()> {
+    match tolerance {
+        Some(_) => Err(decided_exactly(operation, what)),
+        None => Ok(()),
+    }
+}
+
+/// The kind of a site that a caller passes: a lattice direction, a face, or a point.
+enum SiteInput<'a> {
+    Uvw,
+    Hkl,
+    Point(VectorInput<'a>),
+}
+
+/// The kind of the site `x` at `place`: a `Uvw`, an `Hkl`, or a point, an array-like read as its
+/// entries give it; any other value a `TypeError`.
+fn site<'a>(x: &Bound<'_, PyAny>, place: Place<'a>) -> Result<SiteInput<'a>> {
     if x.cast::<Uvw>().is_ok() {
-        Ok(Direction::Uvw)
-    } else if x.cast::<Hkl>().is_ok() {
-        Ok(Direction::Hkl)
-    } else {
-        Err(Refusal::Type(format!(
-            "{}: {place} must be a Uvw or an Hkl, not {}",
+        return Ok(SiteInput::Uvw);
+    }
+    if x.cast::<Hkl>().is_ok() {
+        return Ok(SiteInput::Hkl);
+    }
+    if !(is_sequence(x)? || is_number(x)?) {
+        return Err(Refusal::Type(format!(
+            "{}: {place} must be a Uvw, an Hkl or a point, a sequence or an array, not {}",
             place.operation,
-            crate::boundary::type_name(x)
-        )))
+            type_name(x)
+        )));
+    }
+    Ok(SiteInput::Point(VectorInput::read(
+        x,
+        place,
+        Takes::Number,
+    )?))
+}
+
+/// The point `x` at `place`, an array-like read as its entries give it.
+fn point<'a>(x: &Bound<'_, PyAny>, place: Place<'a>) -> Result<VectorInput<'a>> {
+    VectorInput::read(x, place, Takes::Number)
+}
+
+/// A point of the dimension `N` that a caller passes: exact, or in floating point with the
+/// tolerance it passes, if any.
+enum PointOf<const N: usize> {
+    Exact(Vector<Rational, N>),
+    Float(Vector<f64, N>, Option<f64>),
+}
+
+impl<const N: usize> PointOf<N> {
+    /// The point of `input` of the dimension `N`, of the kind its entries give it, with the
+    /// `tolerance` that `operation` takes with a point in floating point only.
+    fn read(input: VectorInput<'_>, tolerance: Option<f64>, operation: &str) -> Result<Self> {
+        match input.kind()? {
+            Kind::Exact => {
+                exact_only(tolerance, operation, "an exact point")?;
+                Ok(Self::Exact(input.vector::<Rational, N>(THE_SETTING)?))
+            }
+            Kind::Float => Ok(Self::Float(input.vector::<f64, N>(THE_SETTING)?, tolerance)),
+        }
     }
 }

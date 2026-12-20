@@ -15,14 +15,15 @@ use symcrys::{
     TranslationPart, Uvw as CrateUvw, Vector,
 };
 
-use crate::boundary::{Of, Result, list, vector_result};
+use crate::boundary::{Of, Result, ToEntry, list, vector_result};
 use crate::change::{CoordinateChange, OfDimension};
 use crate::indices::{AnyHkl, AnyUvw, Hkl, Uvw};
 use crate::keys::Key;
 use crate::operations::{AnyOp, SymOp};
 use crate::settings::{AnySetting, Setting};
 
-/// A site of the crate as an object of the package: a `Uvw`, an `Hkl`.
+/// A site of the crate as an object of the package: a `Uvw`, an `Hkl`, a point, exact
+/// (`FractionArray`) or in floating point (`FloatArray`).
 pub(crate) trait SiteValue: PartialEq + Send + Sync + 'static {
     /// The object of the site.
     fn object<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>>;
@@ -46,10 +47,20 @@ where
     }
 }
 
-/// form, by the time reversal of its operations and its dimension: a crystal class, a plane point
-/// group or a point group of the line, of operations without time reversal (the point groups whose
-/// settings the package binds).
-/// group or a point group of the line without time reversal, a magnetic point group with it.
+impl<T, const N: usize> SiteValue for Vector<T, N>
+where
+    T: ToEntry + PartialEq + Send + Sync + 'static,
+{
+    fn object<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+        vector_result(py, self)
+    }
+}
+
+/// The point group of a site symmetry, identified as a point group of the catalogue of its
+/// family, by the time reversal of its operations and its dimension: a crystal class, a plane
+/// point group or a point group of the line, of operations without time reversal (the point
+/// groups whose settings the package binds), whether the operations of the site-symmetry group
+/// are point operations or affine ones.
 pub(crate) trait PointGroupOfSite<const N: usize>: Sized {
     /// The identified point group of the site symmetry `site`, as an object of the package.
     fn point_group<'py, X: Site, W: TranslationPart<N>>(
@@ -125,7 +136,11 @@ where
 
 /// The comparison `==`, `!=` of two results of one class by the crate's equality of their values;
 /// `NotImplemented` for a value of another class and for an order, which the crate does not give.
-fn equal_or_not(py: Python<'_>, equal: Option<bool>, op: CompareOp) -> PyResult<Py<PyAny>> {
+pub(crate) fn equal_or_not(
+    py: Python<'_>,
+    equal: Option<bool>,
+    op: CompareOp,
+) -> PyResult<Py<PyAny>> {
     match (equal, op) {
         (Some(e), CompareOp::Eq) => e.into_py_any(py),
         (Some(e), CompareOp::Ne) => (!e).into_py_any(py),
@@ -136,8 +151,10 @@ fn equal_or_not(py: Python<'_>, equal: Option<bool>, op: CompareOp) -> PyResult<
 /// The site symmetry of a site under a group (ITA 2016 § 1.1.7, p. 9): the site, the indices of
 /// the operations of the group that fix it, the operations of the site-symmetry group, the
 /// lattice translation of each, its multiplicity (the length of its orbit) and whether it is
-/// general (fixed by the identity only). Generic over the site `X` (a `Uvw`, an `Hkl`) and the
-/// operations `O` of the group asked. A result that only the crate makes. The crate's
+/// general (fixed by the identity only). Generic over the site `X` (a `Uvw`, an `Hkl`, a point,
+/// `FractionArray` or `FloatArray`) and the operations `O` of the group asked (`PointOp` of a
+/// point group, `AffineOp` of a group with translations). A result that only the crate makes. The
+/// crate's
 /// ``SiteSymmetry``, with its print sources:
 /// <https://docs.rs/symcrys/latest/symcrys/struct.SiteSymmetry.html>.
 ///
@@ -156,11 +173,15 @@ pub(crate) struct SiteSymmetry(Box<dyn SiteData>);
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pymethods]
 impl SiteSymmetry {
-    /// The site: the direction or the face asked.
+    /// The site: the direction or the face asked; a point of a group with translations modulo
+    /// the lattice, a point in floating point as it is set onto its symmetry element.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> CrystalClass.Mmm.default_setting().site_symmetry(Hkl(1, 0, 0)).site
     /// Hkl(1, 0, 0)
+    /// >>> from symcrys.plane_groups import PlaneGroup
+    /// >>> PlaneGroup.Pm.default_setting().site_symmetry([0.5 + 1e-9, 0.25]).site
+    /// array([0.5 , 0.25])
     #[getter]
     fn site<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
         self.0.site(py)
@@ -187,8 +208,9 @@ impl SiteSymmetry {
         self.0.group(py)
     }
 
-    /// The lattice translation of each operation of the site-symmetry group, an integer vector;
-    /// zero for a direction or a face.
+    /// The lattice translation of each operation of the site-symmetry group, an integer vector:
+    /// for a point of a group with translations the translation t that brings the image back, of
+    /// the operation (W, w + t) of the group; zero for a direction or a face.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> CrystalClass.Mm2.default_setting().site_symmetry(Uvw(1, 0, 0)).translations

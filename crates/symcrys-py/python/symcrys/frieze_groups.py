@@ -10,9 +10,13 @@ The crate's module ``frieze_groups``: <https://docs.rs/symcrys/latest/symcrys/fr
 
 from __future__ import annotations
 
-from typing import Literal, TypeAlias
+from typing import TYPE_CHECKING, Literal, TypeAlias, cast
 
-from symcrys._keys import _Key
+from symcrys import _native
+from symcrys._keys import _AffineGroupKey
+
+if TYPE_CHECKING:
+    from symcrys.plane_point_groups import PlaneCrystalSystem
 
 __all__ = ["FriezeGroup", "FriezeGroupSymbol"]
 
@@ -22,7 +26,7 @@ FriezeGroupSymbol: TypeAlias = (
 )
 
 
-class FriezeGroup(_Key):
+class FriezeGroup(_AffineGroupKey):
     """A frieze group: one of the 7, in the order and with the numbers of ITC Vol. E (2nd ed.,
     2010), Part 2. A member is named after the symbol of the group in the setting (ab), and its
     value is that symbol; the class makes the member from any text that the crate reads as a
@@ -46,3 +50,15 @@ class FriezeGroup(_Key):
     P11g = "p11g"
     P2mm = "p2mm"
     P2mg = "p2mg"
+
+    def crystal_system(self) -> PlaneCrystalSystem:
+        """The crystal system of the plane (ITC Vol. E Table 1.2.1.3, p. 6), that of its point
+        group: rectangular with a reflection or glide reflection, oblique otherwise.
+
+        >>> FriezeGroup.P11g.crystal_system()
+        <PlaneCrystalSystem.Rectangular: 'Rectangular'>
+        """
+        return cast(
+            "PlaneCrystalSystem",
+            _native.key_crystal_system(type(self).__name__, self._position()),
+        )

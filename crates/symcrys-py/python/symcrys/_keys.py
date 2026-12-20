@@ -21,7 +21,9 @@ if TYPE_CHECKING:
     from symcrys._native import Setting
 
 _K = TypeVar("_K", bound="_Key")
+_S = TypeVar("_S", bound="_KeyWithSettings")
 _P = TypeVar("_P", bound="_PointGroupKey")
+_A = TypeVar("_A", bound="_AffineGroupKey")
 
 
 class _Key(enum.Enum):
@@ -79,9 +81,9 @@ class _Key(enum.Enum):
         return NotImplemented if order is None else order >= 0
 
 
-class _PointGroupKey(_Key):
-    """A key of a family of point groups without time reversal (the crystal classes, the plane
-    point groups and the point groups of the line): the methods that the three have alike."""
+class _KeyWithSettings(_Key):
+    """A key of a family with settings whose settings the package binds (the point groups and
+    the groups with translations without time reversal): the methods that they have alike."""
 
     def _call(self, function: str) -> object:
         """The native function `function` of the key, as the crate answers it."""
@@ -97,26 +99,27 @@ class _PointGroupKey(_Key):
         """
         return _native.key_symbol(type(self).__name__, self._position())
 
-    def settings(self: _P) -> list[Setting[_P]]:
+    def settings(self: _S) -> list[Setting[_S]]:
         """The settings of the group, in their order, setting 1 the ITC default (ITA 2016
-        Tables 3.2.3.1 and 3.2.3.2: each orientation and choice of axes it prints).
+        Tables 3.2.3.1 and 3.2.3.2: each orientation and choice of axes it prints; a group with
+        translations has one).
 
         >>> from symcrys.crystal_classes import CrystalClass
         >>> [str(s) for s in CrystalClass.Bar3M.settings()]
         ['-3 2/m 1', '-3 1 2/m', '-3 2/m']
         """
-        return cast("list[Setting[_P]]", self._call("key_settings"))
+        return cast("list[Setting[_S]]", self._call("key_settings"))
 
-    def default_setting(self: _P) -> Setting[_P]:
+    def default_setting(self: _S) -> Setting[_S]:
         """The ITC default setting, setting 1.
 
         >>> from symcrys.crystal_classes import CrystalClass
         >>> CrystalClass.Mm2.default_setting().full_symbol()
         'm m 2'
         """
-        return cast("Setting[_P]", self._call("key_default_setting"))
+        return cast("Setting[_S]", self._call("key_default_setting"))
 
-    def setting(self: _P, number: int) -> Setting[_P]:
+    def setting(self: _S, number: int) -> Setting[_S]:
         """The setting numbered `number`, counted from 1.
 
         Raises `UnknownSettingError` for a number of no setting of the group, `ValueError` for a
@@ -127,9 +130,57 @@ class _PointGroupKey(_Key):
         '3 1 m'
         """
         return cast(
-            "Setting[_P]",
+            "Setting[_S]",
             _native.key_setting(type(self).__name__, self._position(), number),
         )
+
+
+class _AffineGroupKey(_KeyWithSettings):
+    """A key of a family of groups with translations (the plane, frieze and line groups): the
+    methods that the three have alike."""
+
+    def setting_with(self: _A, *, symbol: str | None = None) -> Setting[_A]:
+        """The setting that the symbol `symbol` names (the key, the short or the full symbol of
+        the setting), the default setting where it is not given: a group with translations has
+        one setting.
+
+        Raises `ParseError` for a symbol of no setting of the group and `TypeError` for a symbol
+        that is no `str`.
+
+        >>> from symcrys.plane_groups import PlaneGroup
+        >>> PlaneGroup.Pm.setting_with(symbol="p 1 m 1").is_default()
+        True
+        """
+        return cast(
+            "Setting[_A]",
+            _native.key_setting_with(type(self).__name__, self._position(), symbol),
+        )
+
+    def number(self) -> int:
+        """The number of the group in the tables of its family: of a plane group in ITA (1 to
+        17), of a frieze group in ITC Vol. E (1 to 7), of a line group that of its family in
+        D. B. Litvin, *Magnetic Space Groups* (2007), Table 3-1D (1 or 2).
+
+        >>> from symcrys.plane_groups import PlaneGroup
+        >>> PlaneGroup.P6mm.number()
+        17
+        """
+        return _native.key_number(type(self).__name__, self._position())
+
+    def patterson_symmetry(self: _A) -> _A:
+        """The Patterson symmetry: the symmorphic group of the family whose point group is the
+        Laue class of the group, with its lattice (ITA 2016 § 2.1.3.5, p. 152).
+
+        >>> from symcrys.plane_groups import PlaneGroup
+        >>> PlaneGroup.P4gm.patterson_symmetry()
+        <PlaneGroup.P4mm: 'p4mm'>
+        """
+        return cast("_A", self._call("key_patterson_symmetry"))
+
+
+class _PointGroupKey(_KeyWithSettings):
+    """A key of a family of point groups without time reversal (the crystal classes, the plane
+    point groups and the point groups of the line): the methods that the three have alike."""
 
     def order(self) -> int:
         """The order of the group, the number of its operations.

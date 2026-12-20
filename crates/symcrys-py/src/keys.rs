@@ -21,7 +21,7 @@ use symcrys::plane_groups::PlaneGroup;
 use symcrys::plane_point_groups::PlanePointGroup;
 use symcrys::{CatalogueKey, SettingQuery, TensorProperty};
 
-use crate::boundary::{Of, Place, Refusal, Result, count, list, text, type_name};
+use crate::boundary::{Of, Place, Refusal, Result, count, list, text, type_name, vector_result};
 use crate::settings::Setting;
 use crate::vocabulary::{Member, members};
 
@@ -138,6 +138,39 @@ macro_rules! point_groups {
     };
 }
 
+/// The groups with translations, of which the package binds the methods of the keys.
+macro_rules! affine_groups {
+    ($family:expr, $method:literal, |$K:ident, $OPERATION:ident| $body:expr) => {
+        on_family!(
+            $family,
+            $method,
+            [PlaneGroup, FriezeGroup, LineGroup],
+            |$K, $OPERATION| $body
+        )
+    };
+}
+
+/// The families without time reversal, the point groups and the groups with translations, of
+/// which the package binds the settings and the methods of the keys that every family with
+/// settings has.
+macro_rules! with_settings {
+    ($family:expr, $method:literal, |$K:ident, $OPERATION:ident| $body:expr) => {
+        on_family!(
+            $family,
+            $method,
+            [
+                CrystalClass,
+                PlanePointGroup,
+                LinePointGroup,
+                PlaneGroup,
+                FriezeGroup,
+                LineGroup
+            ],
+            |$K, $OPERATION| $body
+        )
+    };
+}
+
 /// The key of the family `K` at the position `position` in `ALL`, which the layer passes; another
 /// position is no member's, which no caller passes.
 fn at<K: CatalogueKey>(position: usize) -> PyResult<K> {
@@ -189,7 +222,7 @@ pub(crate) fn key_ordinal(family: &str, position: usize) -> PyResult<usize> {
 /// `symbol()` of a key: the symbol the crate writes.
 #[pyfunction]
 pub(crate) fn key_symbol(family: &str, position: usize) -> PyResult<&'static str> {
-    point_groups!(family, "symbol", |K, _OPERATION| Ok(
+    with_settings!(family, "symbol", |K, _OPERATION| Ok(
         at::<K>(position)?.symbol()
     ))
 }
@@ -252,7 +285,7 @@ pub(crate) fn key_settings<'py>(
     family: &str,
     position: usize,
 ) -> PyResult<Bound<'py, PyAny>> {
-    point_groups!(family, "settings", |K, _OPERATION| {
+    with_settings!(family, "settings", |K, _OPERATION| {
         Ok(list(
             py,
             at::<K>(position)?.settings().iter().copied(),
@@ -268,7 +301,7 @@ pub(crate) fn key_default_setting<'py>(
     family: &str,
     position: usize,
 ) -> PyResult<Bound<'py, PyAny>> {
-    point_groups!(family, "default_setting", |K, _OPERATION| {
+    with_settings!(family, "default_setting", |K, _OPERATION| {
         Ok(Setting::result(py, at::<K>(position)?.default_setting())?)
     })
 }
@@ -281,7 +314,7 @@ pub(crate) fn key_setting<'py>(
     position: usize,
     number: &Bound<'_, PyAny>,
 ) -> PyResult<Bound<'py, PyAny>> {
-    point_groups!(family, "setting", |K, OPERATION| {
+    with_settings!(family, "setting", |K, OPERATION| {
         let number = count(number, Place::argument(OPERATION, "number"))?;
         Ok(Setting::result(
             py,
@@ -336,7 +369,13 @@ pub(crate) fn key_setting_with<'py>(
         _ => on_family!(
             family,
             "setting_with",
-            [PlanePointGroup, LinePointGroup],
+            [
+                PlanePointGroup,
+                LinePointGroup,
+                PlaneGroup,
+                FriezeGroup,
+                LineGroup
+            ],
             |K, OPERATION| {
                 let symbol = query_symbol(symbol, Place::argument(OPERATION, "symbol"))?;
                 let mut query = SettingQuery::<K>::new();
@@ -404,7 +443,7 @@ pub(crate) fn key_crystal_system<'py>(
     on_family!(
         family,
         "crystal_system",
-        [CrystalClass, PlanePointGroup],
+        [CrystalClass, PlanePointGroup, PlaneGroup, FriezeGroup],
         |K, _OPERATION| Ok(at::<K>(position)?.crystal_system().object(py)?)
     )
 }
@@ -421,5 +460,59 @@ pub(crate) fn key_lattice_systems<'py>(
         "lattice_systems",
         [CrystalClass, PlanePointGroup],
         |K, _OPERATION| Ok(members(py, at::<K>(position)?.lattice_systems())?)
+    )
+}
+
+/// `number()` of a key of a group with translations: its number in the tables of its family.
+#[pyfunction]
+pub(crate) fn key_number(family: &str, position: usize) -> PyResult<u8> {
+    affine_groups!(family, "number", |K, _OPERATION| Ok(
+        at::<K>(position)?.number()
+    ))
+}
+
+/// `patterson_symmetry()` of a key of a group with translations: the key of its Patterson
+/// symmetry, a member of the class of its family.
+#[pyfunction]
+pub(crate) fn key_patterson_symmetry<'py>(
+    py: Python<'py>,
+    family: &str,
+    position: usize,
+) -> PyResult<Bound<'py, PyAny>> {
+    affine_groups!(family, "patterson_symmetry", |K, _OPERATION| {
+        Ok(at::<K>(position)?.patterson_symmetry().object(py)?)
+    })
+}
+
+/// `bravais_lattice()` of a key: its Bravais lattice, a member of `PlaneBravaisLattice`.
+#[pyfunction]
+pub(crate) fn key_bravais_lattice<'py>(
+    py: Python<'py>,
+    family: &str,
+    position: usize,
+) -> PyResult<Bound<'py, PyAny>> {
+    on_family!(family, "bravais_lattice", [PlaneGroup], |K, _OPERATION| {
+        Ok(at::<K>(position)?.bravais_lattice().object(py)?)
+    })
+}
+
+/// `centring_translations()` of a key: the centring translations of its lattice, exact vectors.
+#[pyfunction]
+pub(crate) fn key_centring_translations<'py>(
+    py: Python<'py>,
+    family: &str,
+    position: usize,
+) -> PyResult<Bound<'py, PyAny>> {
+    on_family!(
+        family,
+        "centring_translations",
+        [PlaneGroup],
+        |K, _OPERATION| {
+            Ok(list(
+                py,
+                at::<K>(position)?.centring_translations().iter(),
+                |t| vector_result(py, t),
+            )?)
+        }
     )
 }
