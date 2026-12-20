@@ -39,31 +39,29 @@ fn read<T: FromStr<Err = symcrys::Error> + Debug>(input: &str) -> String {
 
 /// A text without the operation it begins with, a path `Type::method` before the first `: `, and
 /// without the input of the caller that follows the operation, quoted as by `Debug`: what it says
-/// in its own words.
-fn own_words(text: &str) -> &str {
-    let text = match text.split_once(": ") {
-        Some((head, rest))
-            if head.contains("::")
-                && head
-                    .chars()
-                    .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == ':') =>
-        {
-            rest
-        }
-        _ => text,
-    };
+/// in its own words; `None` for a text that does not begin with an operation, which every error
+/// names.
+fn own_words(text: &str) -> Option<&str> {
+    let (head, text) = text.split_once(": ")?;
+    let path = head.contains("::")
+        && head
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == ':');
+    if !path {
+        return None;
+    }
     if let Some(quoted) = text.strip_prefix('"') {
         let mut escaped = false;
         for (i, c) in quoted.char_indices() {
             match c {
                 _ if escaped => escaped = false,
                 '\\' => escaped = true,
-                '"' => return &quoted[i + 1..],
+                '"' => return Some(&quoted[i + 1..]),
                 _ => {}
             }
         }
     }
-    text
+    Some(text)
 }
 
 /// Each actual text equals the expected one and names no item of Rust in its own words; every
@@ -74,7 +72,10 @@ fn check(cases: &[(String, &str)]) {
         .filter(|(actual, expected)| actual != expected)
         .map(|(actual, expected)| format!("expected: {expected}\n  actual: {actual}"))
         .chain(cases.iter().filter_map(|(actual, _)| {
-            let items = items_of_rust::items_of_rust(own_words(actual));
+            let Some(own) = own_words(actual) else {
+                return Some(format!("no operation at the beginning of: {actual}"));
+            };
+            let items = items_of_rust::items_of_rust(own);
             (!items.is_empty()).then(|| format!("items of Rust {items:?} in: {actual}"))
         }))
         .collect();

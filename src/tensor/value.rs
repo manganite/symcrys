@@ -8,6 +8,10 @@ use crate::error::{Error, Result};
 use crate::math::{mean, transform_tensor};
 use crate::tolerances::{Components, Tolerance};
 
+/// The operation of an error made in this module, which the public method that the caller
+/// called names after itself.
+const OPERATION: &str = "tensor";
+
 /// A property tensor in N dimensions: a specification and its Nⁿ Cartesian components, flat with
 /// the first index the slowest, in base N (`t_ijk` at `9i + 3j + k` in three dimensions, 0-based),
 /// as [`TensorForm::basis`](super::TensorForm::basis) gives a basis tensor. The components are
@@ -39,7 +43,7 @@ pub(crate) fn check_intrinsic_symmetry<const N: usize>(
             let deviation = (x / scale - sign * (components[partner] / scale)).abs();
             if deviation != 0.0 && deviation >= tolerance.value() {
                 return Err(Error::NotIntrinsicallySymmetric {
-                    operation: "check of the intrinsic symmetry of a tensor",
+                    operation: OPERATION,
                     component,
                     partner,
                     deviation,
@@ -127,7 +131,7 @@ impl<const N: usize> Tensor<N> {
     /// The tensor of the components, checked for their number and finiteness only, not for the
     /// intrinsic symmetry of the specification.
     pub(crate) fn of_form(spec: TensorSpec, components: Box<[f64]>) -> Result<Self> {
-        let operation = "Tensor::new";
+        let operation = OPERATION;
         if components.len() != component_count::<N>(spec.rank().number()) {
             return Err(Error::InvalidInput {
                 operation,

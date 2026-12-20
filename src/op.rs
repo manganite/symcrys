@@ -262,7 +262,7 @@ impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> SymOp<N, T, W> {
             assert_small::<N>();
             if !linear.is_unimodular() {
                 return Err(Error::NotUnimodular {
-                    operation: "SymOp::new",
+                    operation: OPERATION,
                     determinant: linear.det_decimal(),
                 });
             }
@@ -496,7 +496,7 @@ impl<const N: usize, T: TimeReversal> PointOp<N, T> {
         crate::error::named("PointOp::transformed", || {
             if !change.origin_shift().is_zero() {
                 return Err(Error::NotChangeOfBasis {
-                    operation: "PointOp::transformed",
+                    operation: OPERATION,
                 });
             }
             Ok(SymOp {

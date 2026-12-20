@@ -8,6 +8,10 @@ use super::{
 };
 use crate::error::{Error, Result};
 
+/// The operation of an error made in this module, which the public method that the caller
+/// called names after itself.
+const OPERATION: &str = "reading of a type of forms";
+
 /// The type of `all` whose key is `text`, read in any case, with spaces for the `-` of a key of
 /// several words and spaces around it allowed; `expected` says what else would have been read.
 fn kind_of_key<T: Copy>(
@@ -21,7 +25,7 @@ fn kind_of_key<T: Copy>(
         .copied()
         .find(|&t| key(t) == normal)
         .ok_or_else(|| Error::Parse {
-            operation: "reading of a type of forms",
+            operation: OPERATION,
             input: text.to_string(),
             expected: expected.into(),
         })
@@ -139,7 +143,7 @@ impl FromStr for Eigensymmetry {
                 "∞m" => Ok(Self::Cone),
                 "∞/mm" => Ok(Self::Cylinder),
                 _ => compact.parse().map(Self::Class).map_err(|_| Error::Parse {
-                    operation: "Eigensymmetry::from_str",
+                    operation: OPERATION,
                     input: text.to_string(),
                     expected: "an eigensymmetry: ∞m, ∞/mm or the symbol of a crystal class".into(),
                 }),
@@ -173,7 +177,7 @@ impl FromStr for HhlCondition {
                 "|h|<|l|" => Ok(Self::HSmaller),
                 "|h|>|l|" => Ok(Self::HLarger),
                 _ => Err(Error::Parse {
-                    operation: "HhlCondition::from_str",
+                    operation: OPERATION,
                     input: text.to_string(),
                     expected: "a condition on the indices of (hhl): |h|<|l| or |h|>|l|".into(),
                 }),

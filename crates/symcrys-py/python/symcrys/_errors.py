@@ -238,7 +238,12 @@ class SymcrysError(ValueError):
     ParseError CrystalClass 4/mmmm
     """
 
-    _fields: ClassVar[tuple[str, ...]] = ()
+    _fields: ClassVar[tuple[str, ...]] = ("operation",)
+    operation: str
+
+    def __init__(self, message: str, operation: str) -> None:
+        super().__init__(message)
+        self.operation = operation
 
     def __reduce__(self) -> tuple[type[SymcrysError], tuple[object, ...]]:
         return (type(self), (str(self), *(getattr(self, f) for f in self._fields)))
@@ -261,12 +266,7 @@ class OverflowError(SymcrysError, builtins.OverflowError):
     CoordinateChange
     """
 
-    _fields = ("operation",)
     operation: str
-
-    def __init__(self, message: str, operation: str) -> None:
-        super().__init__(message)
-        self.operation = operation
 
 
 class SingularError(SymcrysError):
@@ -281,12 +281,7 @@ class SingularError(SymcrysError):
     CoordinateChange
     """
 
-    _fields = ("operation",)
     operation: str
-
-    def __init__(self, message: str, operation: str) -> None:
-        super().__init__(message)
-        self.operation = operation
 
 
 class NotFiniteError(SymcrysError):
@@ -301,12 +296,7 @@ class NotFiniteError(SymcrysError):
     CoordinateChange.read
     """
 
-    _fields = ("operation",)
     operation: str
-
-    def __init__(self, message: str, operation: str) -> None:
-        super().__init__(message)
-        self.operation = operation
 
 
 class OutOfRangeError(SymcrysError):
@@ -323,12 +313,7 @@ class OutOfRangeError(SymcrysError):
     CoordinateChange.point
     """
 
-    _fields = ("operation",)
     operation: str
-
-    def __init__(self, message: str, operation: str) -> None:
-        super().__init__(message)
-        self.operation = operation
 
 
 class ZeroVectorError(SymcrysError):
@@ -340,12 +325,7 @@ class ZeroVectorError(SymcrysError):
     True
     """
 
-    _fields = ("operation",)
     operation: str
-
-    def __init__(self, message: str, operation: str) -> None:
-        super().__init__(message)
-        self.operation = operation
 
 
 class InvalidInputError(SymcrysError):
@@ -362,8 +342,7 @@ class InvalidInputError(SymcrysError):
     reason: str
 
     def __init__(self, message: str, operation: str, reason: str) -> None:
-        super().__init__(message)
-        self.operation = operation
+        super().__init__(message, operation)
         self.reason = reason
 
 
@@ -382,8 +361,7 @@ class NotUnimodularError(SymcrysError):
     determinant: str
 
     def __init__(self, message: str, operation: str, determinant: str) -> None:
-        super().__init__(message)
-        self.operation = operation
+        super().__init__(message, operation)
         self.determinant = determinant
 
 
@@ -414,8 +392,7 @@ class NotRationalError(SymcrysError):
         tolerance: float,
         largest_denominator: int,
     ) -> None:
-        super().__init__(message)
-        self.operation = operation
+        super().__init__(message, operation)
         self.entry = entry
         self.tolerance = tolerance
         self.largest_denominator = largest_denominator
@@ -440,8 +417,7 @@ class NotIntegerError(SymcrysError):
     def __init__(
         self, message: str, operation: str, row: int, column: int, entry: Fraction
     ) -> None:
-        super().__init__(message)
-        self.operation = operation
+        super().__init__(message, operation)
         self.row = row
         self.column = column
         self.entry = entry
@@ -457,12 +433,7 @@ class NotChangeOfBasisError(SymcrysError):
     True
     """
 
-    _fields = ("operation",)
     operation: str
-
-    def __init__(self, message: str, operation: str) -> None:
-        super().__init__(message)
-        self.operation = operation
 
 
 class NotWrittenFractionError(SymcrysError):
@@ -484,8 +455,7 @@ class NotWrittenFractionError(SymcrysError):
     value: float
 
     def __init__(self, message: str, operation: str, component: int, value: float) -> None:
-        super().__init__(message)
-        self.operation = operation
+        super().__init__(message, operation)
         self.component = component
         self.value = value
 
@@ -512,8 +482,7 @@ class InvalidToleranceError(SymcrysError):
     def __init__(
         self, message: str, operation: str, value: float, kind: str, bound: float
     ) -> None:
-        super().__init__(message)
-        self.operation = operation
+        super().__init__(message, operation)
         self.value = value
         self.kind = kind
         self.bound = bound
@@ -528,12 +497,7 @@ class DivisionByZeroError(SymcrysError):
     True
     """
 
-    _fields = ("operation",)
     operation: str
-
-    def __init__(self, message: str, operation: str) -> None:
-        super().__init__(message)
-        self.operation = operation
 
 
 class ParseError(SymcrysError):
@@ -555,8 +519,7 @@ class ParseError(SymcrysError):
     expected: str
 
     def __init__(self, message: str, operation: str, input: str, expected: str) -> None:
-        super().__init__(message)
-        self.operation = operation
+        super().__init__(message, operation)
         self.input = input
         self.expected = expected
 
@@ -575,8 +538,7 @@ class NotGroupError(SymcrysError):
     group_defect: GroupDefect
 
     def __init__(self, message: str, operation: str, group_defect: GroupDefect) -> None:
-        super().__init__(message)
-        self.operation = operation
+        super().__init__(message, operation)
         self.group_defect = group_defect
 
 
@@ -594,8 +556,7 @@ class OrderExceededError(SymcrysError):
     bound: int
 
     def __init__(self, message: str, operation: str, bound: int) -> None:
-        super().__init__(message)
-        self.operation = operation
+        super().__init__(message, operation)
         self.bound = bound
 
 
@@ -615,8 +576,7 @@ class MetricNotKeptError(SymcrysError):
     deviation: float
 
     def __init__(self, message: str, operation: str, index: int, deviation: float) -> None:
-        super().__init__(message)
-        self.operation = operation
+        super().__init__(message, operation)
         self.index = index
         self.deviation = deviation
 
@@ -637,8 +597,7 @@ class SymmetryElementsExceededError(SymcrysError):
     bound: int
 
     def __init__(self, message: str, operation: str, count: int, bound: int) -> None:
-        super().__init__(message)
-        self.operation = operation
+        super().__init__(message, operation)
         self.count = count
         self.bound = bound
 
@@ -659,8 +618,7 @@ class AmbiguousError(SymcrysError):
     candidates: list[str]
 
     def __init__(self, message: str, operation: str, input: str, candidates: list[str]) -> None:
-        super().__init__(message)
-        self.operation = operation
+        super().__init__(message, operation)
         self.input = input
         self.candidates = candidates
 
@@ -680,8 +638,7 @@ class UnknownSettingError(SymcrysError):
     count: int
 
     def __init__(self, message: str, operation: str, number: int, count: int) -> None:
-        super().__init__(message)
-        self.operation = operation
+        super().__init__(message, operation)
         self.number = number
         self.count = count
 
@@ -702,8 +659,7 @@ class NotOrthogonalError(SymcrysError):
     deviation: float
 
     def __init__(self, message: str, operation: str, index: int, deviation: float) -> None:
-        super().__init__(message)
-        self.operation = operation
+        super().__init__(message, operation)
         self.index = index
         self.deviation = deviation
 
@@ -724,8 +680,7 @@ class NotCrystallographicError(SymcrysError):
     deviation: float
 
     def __init__(self, message: str, operation: str, index: int, deviation: float) -> None:
-        super().__init__(message)
-        self.operation = operation
+        super().__init__(message, operation)
         self.index = index
         self.deviation = deviation
 
@@ -747,8 +702,7 @@ class NotCrystallographicOrderError(SymcrysError):
     deviation: float
 
     def __init__(self, message: str, operation: str, index: int | None, deviation: float) -> None:
-        super().__init__(message)
-        self.operation = operation
+        super().__init__(message, operation)
         self.index = index
         self.deviation = deviation
 
@@ -768,8 +722,7 @@ class NoGroupWithinError(SymcrysError):
     tolerance_defect: ToleranceDefect
 
     def __init__(self, message: str, operation: str, tolerance_defect: ToleranceDefect) -> None:
-        super().__init__(message)
-        self.operation = operation
+        super().__init__(message, operation)
         self.tolerance_defect = tolerance_defect
 
 
@@ -791,8 +744,7 @@ class ToleranceBelowDeviationError(SymcrysError):
     def __init__(
         self, message: str, operation: str, tolerance: float, operator_deviation: float
     ) -> None:
-        super().__init__(message)
-        self.operation = operation
+        super().__init__(message, operation)
         self.tolerance = tolerance
         self.operator_deviation = operator_deviation
 
@@ -814,8 +766,7 @@ class NotConventionalError(SymcrysError):
     def __init__(
         self, message: str, operation: str, conventional_defect: ConventionalDefect
     ) -> None:
-        super().__init__(message)
-        self.operation = operation
+        super().__init__(message, operation)
         self.conventional_defect = conventional_defect
 
 
@@ -837,8 +788,7 @@ class NotClosedError(SymcrysError):
     product: int
 
     def __init__(self, message: str, operation: str, left: int, right: int, product: int) -> None:
-        super().__init__(message)
-        self.operation = operation
+        super().__init__(message, operation)
         self.left = left
         self.right = right
         self.product = product
@@ -860,8 +810,7 @@ class FormUnresolvedError(SymcrysError):
     pivots: int
 
     def __init__(self, message: str, operation: str, dimension: int, pivots: int) -> None:
-        super().__init__(message)
-        self.operation = operation
+        super().__init__(message, operation)
         self.dimension = dimension
         self.pivots = pivots
 
@@ -885,8 +834,7 @@ class NotIntrinsicallySymmetricError(SymcrysError):
     def __init__(
         self, message: str, operation: str, component: int, partner: int, deviation: float
     ) -> None:
-        super().__init__(message)
-        self.operation = operation
+        super().__init__(message, operation)
         self.component = component
         self.partner = partner
         self.deviation = deviation

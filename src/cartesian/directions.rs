@@ -18,6 +18,10 @@ use crate::math::{Matrix, Vector};
 use crate::op::{TimeReversal, time_reversal_product};
 use crate::tolerances::{Directions, EXACT_GROUP_MATCH, Tolerance};
 
+/// The operation of an error made in this module, which the public method that the caller
+/// called names after itself.
+const OPERATION: &str = "question of Cartesian directions";
+
 /// The unit vector of a direction of a caller.
 fn unit_direction<const N: usize>(direction: Vector<f64, N>) -> Result<Vector<f64, N>> {
     let operation = "Cartesian direction";
@@ -73,7 +77,7 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
         let operator_deviation = self.operator_deviation();
         if tolerance.value() < operator_deviation {
             return Err(Error::ToleranceBelowDeviation {
-                operation: "check of a tolerance for directions",
+                operation: OPERATION,
                 tolerance: tolerance.value(),
                 operator_deviation,
             });

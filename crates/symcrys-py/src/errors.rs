@@ -24,91 +24,6 @@ fn module(py: Python<'_>) -> PyResult<&Bound<'_, PyModule>> {
         .map(|m| m.bind(py))
 }
 
-/// The error with `operation` as the name of its operation: the public function of the package
-/// as the caller called it (rule X).
-fn named(error: Error, operation: &'static str) -> Error {
-    let mut error = error;
-    match &mut error {
-        Error::Overflow { operation: named }
-        | Error::Singular { operation: named }
-        | Error::NotFinite { operation: named }
-        | Error::OutOfRange { operation: named }
-        | Error::ZeroVector { operation: named }
-        | Error::InvalidInput {
-            operation: named, ..
-        }
-        | Error::NotUnimodular {
-            operation: named, ..
-        }
-        | Error::NotRational {
-            operation: named, ..
-        }
-        | Error::NotInteger {
-            operation: named, ..
-        }
-        | Error::NotChangeOfBasis { operation: named }
-        | Error::NotWrittenFraction {
-            operation: named, ..
-        }
-        | Error::InvalidTolerance {
-            operation: named, ..
-        }
-        | Error::DivisionByZero { operation: named }
-        | Error::Parse {
-            operation: named, ..
-        }
-        | Error::NotGroup {
-            operation: named, ..
-        }
-        | Error::OrderExceeded {
-            operation: named, ..
-        }
-        | Error::MetricNotKept {
-            operation: named, ..
-        }
-        | Error::SymmetryElementsExceeded {
-            operation: named, ..
-        }
-        | Error::Ambiguous {
-            operation: named, ..
-        }
-        | Error::UnknownSetting {
-            operation: named, ..
-        }
-        | Error::NotOrthogonal {
-            operation: named, ..
-        }
-        | Error::NotCrystallographic {
-            operation: named, ..
-        }
-        | Error::NotCrystallographicOrder {
-            operation: named, ..
-        }
-        | Error::NoGroupWithin {
-            operation: named, ..
-        }
-        | Error::ToleranceBelowDeviation {
-            operation: named, ..
-        }
-        | Error::NotConventional {
-            operation: named, ..
-        }
-        | Error::NotClosed {
-            operation: named, ..
-        }
-        | Error::FormUnresolved {
-            operation: named, ..
-        }
-        | Error::NotIntrinsicallySymmetric {
-            operation: named, ..
-        } => *named = operation,
-        // A variant that the crate adds later (`Error` is `#[non_exhaustive]`) keeps the crate's
-        // name of the operation until it has its arm here.
-        _ => {}
-    }
-    error
-}
-
 /// The exception of the error `error` of the crate, refused in the public function `operation` of
 /// the package: the class of its variant, made with the crate's text, the operation named as the
 /// caller called it, followed by the binding's sentence on a remedy where there is one, and the
@@ -119,7 +34,7 @@ pub(crate) fn raised(
     operation: &'static str,
     remedy: Option<&str>,
 ) -> PyErr {
-    let error = named(error, operation);
+    let error = error.with_operation(operation);
     let message = match remedy {
         Some(remedy) => format!("{error}; {remedy}"),
         None => error.to_string(),
@@ -135,10 +50,13 @@ pub(crate) fn overflow(py: Python<'_>, operation: &'static str, message: String)
 
 /// The exception of the class of the variant of `error`, with the text `message` and the fields of
 /// the variant. A variant of the error or of a defect in it that the crate adds (both are
-/// `#[non_exhaustive]`) before the package has its class is a `SymcrysError` with the text alone,
-/// one scheme for both, which the coverage test then asks for.
+/// `#[non_exhaustive]`) before the package has its class is a `SymcrysError` with the text and
+/// the operation, one scheme for both, which the coverage test then asks for.
 fn exception(py: Python<'_>, error: &Error, message: String) -> PyResult<PyErr> {
-    let (class, fields) = fields(py, error)?.unwrap_or(("SymcrysError", Vec::new()));
+    let (class, fields) = match fields(py, error)? {
+        Some(variant) => variant,
+        None => ("SymcrysError", vec![object(py, error.operation())?]),
+    };
     let mut arguments = vec![object(py, message).map_err(PyErr::from)?];
     arguments.extend(fields);
     let instance = module(py)?

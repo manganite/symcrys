@@ -13,6 +13,10 @@ use crate::error::{Error, Result};
 use crate::math::{Matrix, Rational, Vector};
 use crate::notation::reading::{is_minus, is_overbar_after};
 
+/// The operation of an error made in this module, which the public method that the caller
+/// called names after itself.
+const OPERATION: &str = "reading of an operation";
+
 /// The image of the moment `[u,v,w]` under a matrix, written as the coordinates are, in brackets.
 struct Moment<'a, const N: usize>(&'a Matrix<i64, N>);
 
@@ -199,7 +203,7 @@ fn read<const N: usize, T: TimeReversal, W: TranslationPart<N>>(
     text: &str,
 ) -> Result<SymOp<N, T, W>> {
     let refused = |expected: String| Error::Parse {
-        operation: "reading of an operation",
+        operation: OPERATION,
         input: text.to_string(),
         expected: expected.into(),
     };

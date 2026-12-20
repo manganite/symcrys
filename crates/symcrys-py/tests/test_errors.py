@@ -52,11 +52,23 @@ def test_each_variant_has_a_subclass_of_symcrys_error() -> None:
     assert "OverflowError" not in namespace
 
 
+def operation_of(error: symcrys.SymcrysError) -> str:
+    """The operation an error names, read on the base class, typed as `str` by the stubs."""
+    return error.operation
+
+
 def test_every_error_names_the_function_the_caller_called() -> None:
     # The first field of every class is the operation, the function as the caller called it, with
-    # which the message begins.
+    # which the message begins; the base class holds it, so that a caller reads it of any error.
+    assert symcrys.SymcrysError._fields == ("operation",)
     for cls in error_classes():
         assert cls._fields[0] == "operation", cls
+    try:
+        CrystalClass("4/mmmm")
+    except symcrys.SymcrysError as error:
+        assert operation_of(error) == "CrystalClass"
+    else:
+        pytest.fail("the symbol is refused")
     with pytest.raises(symcrys.ParseError) as parse:
         CrystalClass("4/mmmm")
     assert parse.value.operation == "CrystalClass"

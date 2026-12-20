@@ -391,7 +391,8 @@ export interface SymcrysErrorOf<K extends SymcrysErrorKind> extends RangeError {
   readonly kind: K;
   /**
    * The fields of the variant of the crate's error, a readonly plain object, named in
-   * `camelCase`.
+   * `camelCase`. Every kind has `operation`, the function as the caller called it, with which the
+   * message begins, so that it is read without narrowing `kind`.
    *
    * @example
    * ```ts
@@ -405,9 +406,10 @@ export interface SymcrysErrorOf<K extends SymcrysErrorKind> extends RangeError {
    * }
    * const error = caught instanceof SymcrysError ? caught : undefined;
    * error?.kind === 'Parse' && error.data.input; // => 'one half'
+   * error?.data.operation; // => 'Rational.parse'
    * ```
    */
-  readonly data: SymcrysErrorData[K];
+  readonly data: SymcrysErrorData[K] & { readonly operation: string };
 }
 
 /**
@@ -522,9 +524,8 @@ const NAMED = /^([A-Z]\w*(?:\.\w+)?): /;
  * other value as it is. */
 function renamed(thrown: unknown, operation: string): unknown {
   if (thrown instanceof SymcrysErrorClass) {
-    const data = thrown.data as Readonly<Record<string, unknown>>;
-    const inner = data['operation'];
-    if (typeof inner !== 'string') return thrown;
+    const data = thrown.data;
+    const inner = data.operation;
     const message = thrown.message.startsWith(`${inner}: `)
       ? `${operation}: ${thrown.message.slice(inner.length + 2)}`
       : thrown.message;

@@ -31,6 +31,10 @@ use super::change::CoordinateChange;
 use crate::error::{Error, Result};
 use crate::math::{Matrix, Rational, Vector};
 
+/// The operation of an error made in this module, which the public method that the caller
+/// called names after itself.
+const OPERATION: &str = "cells of lattices";
+
 /// The 14 Bravais lattices of three dimensions, by their symbols (ITA 2016 Table 1.3.4.1, p. 39).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[must_use]
@@ -143,7 +147,7 @@ impl FromStr for BravaisLattice {
                 .into_iter()
                 .find(|l| l.symbol() == t)
                 .ok_or_else(|| Error::Parse {
-                    operation: "BravaisLattice::from_str",
+                    operation: OPERATION,
                     input: s.to_string(),
                     expected: "a Bravais lattice: aP, mP, mS, oP, oS, oI, oF, tP, tI, hP, hR, cP, \
                                cI or cF"
@@ -211,7 +215,7 @@ impl FromStr for PlaneBravaisLattice {
                 .into_iter()
                 .find(|l| l.symbol() == t)
                 .ok_or_else(|| Error::Parse {
-                    operation: "PlaneBravaisLattice::from_str",
+                    operation: OPERATION,
                     input: s.to_string(),
                     expected: "a Bravais lattice of the plane: mp, op, oc, tp or hp".into(),
                 })
@@ -260,7 +264,7 @@ impl FromStr for UniqueAxis {
             "b" => Ok(Self::B),
             "c" => Ok(Self::C),
             _ => Err(Error::Parse {
-                operation: "UniqueAxis::from_str",
+                operation: OPERATION,
                 input: s.to_string(),
                 expected: "a unique axis: a, b or c".into(),
             }),
@@ -310,7 +314,7 @@ impl FromStr for CellChoice {
             "2" => Ok(Self::Two),
             "3" => Ok(Self::Three),
             _ => Err(Error::Parse {
-                operation: "CellChoice::from_str",
+                operation: OPERATION,
                 input: s.to_string(),
                 expected: "a cell choice: 1, 2 or 3".into(),
             }),
@@ -328,7 +332,7 @@ impl TryFrom<u8> for CellChoice {
             2 => Ok(Self::Two),
             3 => Ok(Self::Three),
             _ => Err(Error::InvalidInput {
-                operation: "CellChoice::try_from",
+                operation: OPERATION,
                 reason: "the number is no cell choice: pass 1, 2 or 3",
             }),
         })
@@ -434,7 +438,7 @@ impl FromStr for OrthorhombicSetting {
                 .into_iter()
                 .find(|x| x.symbol() == t)
                 .ok_or_else(|| Error::Parse {
-                    operation: "OrthorhombicSetting::from_str",
+                    operation: OPERATION,
                     input: s.to_string(),
                     expected: "an orthorhombic setting: abc, ba-c, cab, -cba, bca or a-cb".into(),
                 })
@@ -548,7 +552,7 @@ impl FromStr for RhombohedralSetting {
             "obverse" => Ok(Self::Obverse),
             "reverse" => Ok(Self::Reverse),
             _ => Err(Error::Parse {
-                operation: "RhombohedralSetting::from_str",
+                operation: OPERATION,
                 input: s.to_string(),
                 expected: "a setting of a rhombohedral lattice: obverse or reverse".into(),
             }),
@@ -869,7 +873,7 @@ impl LatticeCell {
         crate::error::named("LatticeCell::change_to", || {
             if self.lattice() != to.lattice() {
                 return Err(Error::InvalidInput {
-                    operation: "LatticeCell::change_to",
+                    operation: OPERATION,
                     reason: "the two cells are cells of different Bravais lattices, and a change \
                              between cells is defined only for cells of one lattice: pass two \
                              cells of one Bravais lattice",

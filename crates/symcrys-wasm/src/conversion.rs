@@ -18,91 +18,6 @@ pub(crate) const LARGEST_SAFE_INTEGER: u64 = (1 << 53) - 1;
 #[derive(Debug, PartialEq)]
 pub(crate) struct Unsafe;
 
-/// The error with `operation` as the name of its operation: the public function of the package as
-/// the caller called it (rule X).
-pub(crate) fn named(error: Error, operation: &'static str) -> Error {
-    let mut error = error;
-    match &mut error {
-        Error::Overflow { operation: named }
-        | Error::Singular { operation: named }
-        | Error::NotFinite { operation: named }
-        | Error::OutOfRange { operation: named }
-        | Error::ZeroVector { operation: named }
-        | Error::InvalidInput {
-            operation: named, ..
-        }
-        | Error::NotUnimodular {
-            operation: named, ..
-        }
-        | Error::NotRational {
-            operation: named, ..
-        }
-        | Error::NotInteger {
-            operation: named, ..
-        }
-        | Error::NotChangeOfBasis { operation: named }
-        | Error::NotWrittenFraction {
-            operation: named, ..
-        }
-        | Error::InvalidTolerance {
-            operation: named, ..
-        }
-        | Error::DivisionByZero { operation: named }
-        | Error::Parse {
-            operation: named, ..
-        }
-        | Error::NotGroup {
-            operation: named, ..
-        }
-        | Error::OrderExceeded {
-            operation: named, ..
-        }
-        | Error::MetricNotKept {
-            operation: named, ..
-        }
-        | Error::SymmetryElementsExceeded {
-            operation: named, ..
-        }
-        | Error::Ambiguous {
-            operation: named, ..
-        }
-        | Error::UnknownSetting {
-            operation: named, ..
-        }
-        | Error::NotOrthogonal {
-            operation: named, ..
-        }
-        | Error::NotCrystallographic {
-            operation: named, ..
-        }
-        | Error::NotCrystallographicOrder {
-            operation: named, ..
-        }
-        | Error::NoGroupWithin {
-            operation: named, ..
-        }
-        | Error::ToleranceBelowDeviation {
-            operation: named, ..
-        }
-        | Error::NotConventional {
-            operation: named, ..
-        }
-        | Error::NotClosed {
-            operation: named, ..
-        }
-        | Error::FormUnresolved {
-            operation: named, ..
-        }
-        | Error::NotIntrinsicallySymmetric {
-            operation: named, ..
-        } => *named = operation,
-        // A variant that the crate adds later (`Error` is `#[non_exhaustive]`) keeps the crate's
-        // name of the operation until it has its arm here.
-        _ => {}
-    }
-    error
-}
-
 /// The fields of a variant of [`Error`], named as in TypeScript (`camelCase`), each number a
 /// `number`; `data` of a `SymcrysError`.
 #[derive(Debug, Serialize)]
@@ -210,8 +125,6 @@ pub(crate) enum Data {
         partner: f64,
         deviation: f64,
     },
-    /// A variant without fields.
-    None {},
 }
 
 /// A variant of [`GroupDefect`], [`ToleranceDefect`] or [`ConventionalDefect`] as TypeScript reads
@@ -691,8 +604,9 @@ mod tests {
 
     use super::*;
 
-    /// The rows of the mapping (`crates/MAPPING.md`) whose path begins with `prefix`: the name of
-    /// the variant and the fields its cell in the column TypeScript names, `kind` aside.
+    /// The rows of the mapping (`crates/MAPPING.md`) of the variants whose path begins with
+    /// `prefix`, not of the methods (`Error::operation`): the name of the variant and the fields
+    /// its cell in the column TypeScript names, `kind` aside.
     fn rows(prefix: &str) -> BTreeMap<String, BTreeSet<String>> {
         let mapping = include_str!("../../MAPPING.md");
         let mut found = BTreeMap::new();
@@ -701,6 +615,9 @@ mod tests {
                 continue;
             };
             let (name, rest) = rest.split_once('`').expect("a path in backticks");
+            if !name.starts_with(|c: char| c.is_ascii_uppercase()) {
+                continue;
+            }
             // The cells, `\|` inside a cell not being a separator.
             let cells: Vec<String> = rest
                 .replace("\\|", "\u{0}")
@@ -1066,7 +983,7 @@ mod tests {
         for (error, _) in samples() {
             let kind = variant(&error);
             assert!(rows[&kind].contains("operation"), "{kind}");
-            let renamed = named(error, "Caller.method");
+            let renamed = error.with_operation("Caller.method");
             let (_, data) = fields(&renamed).expect("numbers").expect("an arm");
             assert_eq!(json_of(&data)["operation"], "Caller.method", "{kind}");
             assert!(

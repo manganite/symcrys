@@ -361,9 +361,8 @@ fn an_operation_that_does_not_keep_the_lattice_is_refused() {
             .map(|_| ())
             .map_err(|e| e.to_string()),
         Err(
-            "group of affine operations: the linear part of an operation does not map the \
-             lattice of translations onto itself: pass operations whose linear parts keep that \
-             lattice"
+            "group of operations: the linear part of an operation does not map the lattice of \
+             translations onto itself: pass operations whose linear parts keep that lattice"
                 .to_string()
         )
     );
@@ -423,7 +422,7 @@ fn subgroups_cosets_and_stabilisers_of_m_3m_have_the_orders_of_their_point_group
     assert!(matches!(
         group.left_coset_representatives(&c4[..3]),
         Err(Error::InvalidInput {
-            operation: "cosets",
+            operation: "group of operations",
             reason: "the elements given form no subgroup",
         })
     ));

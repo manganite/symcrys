@@ -40,7 +40,7 @@ impl<const N: usize> CoordinateChange<N> {
         crate::error::named("CoordinateChange::new", || {
             let inverse = linear.inverse().map_err(|e| match e {
                 Error::Singular { .. } => Error::Singular {
-                    operation: "CoordinateChange::new",
+                    operation: OPERATION,
                 },
                 other => other,
             })?;
@@ -103,7 +103,7 @@ impl<const N: usize> CoordinateChange<N> {
             let operation = OPERATION;
             let largest = largest_denominator(tolerance.value());
             let not_rational = |entry: f64| Error::NotRational {
-                operation: "CoordinateChange::read_with",
+                operation: OPERATION,
                 entry,
                 tolerance: tolerance.value(),
                 largest_denominator: largest,
@@ -143,7 +143,7 @@ impl<const N: usize> CoordinateChange<N> {
                     return Err(Error::Overflow { operation });
                 }
                 change.shift[i] = written_fraction(value).ok_or(Error::NotWrittenFraction {
-                    operation: "CoordinateChange::read_with",
+                    operation: OPERATION,
                     component: i,
                     value,
                 })?;

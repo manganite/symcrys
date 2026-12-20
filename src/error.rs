@@ -19,7 +19,7 @@ pub type Result<T> = std::result::Result<T, Error>;
 /// Each variant names what went wrong and carries the data a caller needs to react to it; the
 /// [`Display`](fmt::Display) form is a sentence for people, which begins with the operation.
 /// Every variant names in `operation` the public method the caller called, as its path, whatever
-/// that method calls inside; a method of [`SymOp`](crate::SymOp) defined for every operation is
+/// that method calls inside ([`operation`](Self::operation) reads it); a method of [`SymOp`](crate::SymOp) defined for every operation is
 /// named `SymOp::…` also where it is called through [`PointOp`](crate::PointOp) or
 /// [`AffineOp`](crate::AffineOp).
 #[derive(Debug, Clone, PartialEq)]
@@ -474,13 +474,37 @@ macro_rules! operation_of {
 }
 
 impl Error {
-    /// The public method the caller called, as its path.
-    fn operation(&self) -> &'static str {
+    /// The operation the error names, the public method the caller called, as its path, with
+    /// which its text begins.
+    ///
+    /// ```
+    /// use symcrys::crystal_classes::CrystalClass;
+    ///
+    /// let error = "4/mmmm".parse::<CrystalClass>().unwrap_err();
+    /// assert_eq!(error.operation(), "CrystalClass::from_str");
+    /// assert!(error.to_string().starts_with("CrystalClass::from_str: "));
+    /// ```
+    #[must_use]
+    pub fn operation(&self) -> &'static str {
         operation_of!(self)
     }
 
-    /// The error with `operation` as the name of its operation.
-    fn in_operation(mut self, operation: &'static str) -> Self {
+    /// The error with `operation` as the operation it names, whatever its variant, and so as the
+    /// beginning of its text: for a caller that gives the error on as the failure of an operation
+    /// of its own, as each public method of the crate names itself in the errors that leave it.
+    ///
+    /// ```
+    /// use symcrys::Rational;
+    ///
+    /// let error = "1/0".parse::<Rational>().unwrap_err().with_operation("read_fraction");
+    /// assert_eq!(error.operation(), "read_fraction");
+    /// assert_eq!(
+    ///     error.to_string(),
+    ///     "read_fraction: the divisor is zero: pass a divisor that is not zero"
+    /// );
+    /// ```
+    #[must_use]
+    pub fn with_operation(mut self, operation: &'static str) -> Self {
         *operation_of!(&mut self) = operation;
         self
     }
@@ -489,7 +513,7 @@ impl Error {
 /// The result of `body`, run by the public method `operation`: an error that leaves it names
 /// that method, whatever it calls inside, so that a caller reads the method it called.
 pub(crate) fn named<T>(operation: &'static str, body: impl FnOnce() -> Result<T>) -> Result<T> {
-    body().map_err(|e| e.in_operation(operation))
+    body().map_err(|e| e.with_operation(operation))
 }
 
 impl fmt::Display for Error {

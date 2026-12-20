@@ -14,6 +14,10 @@ use std::str::FromStr;
 use crate::error::{Error, Result};
 use crate::math::integer::{cross_i128, fit_i64, reduce_i128};
 
+/// The operation of an error made in this module, which the public method that the caller
+/// called names after itself.
+const OPERATION: &str = "Miller indices";
+
 /// The letters of the Miller indices, in their order: those of a dimension N are the first N.
 const INDEX_LETTERS: &str = "hkl";
 
@@ -102,7 +106,7 @@ fn read_indices<const N: usize>(
     expected: impl Fn() -> String,
 ) -> Result<[i64; N]> {
     let error = || Error::Parse {
-        operation: "reading of indices",
+        operation: OPERATION,
         input: text.to_string(),
         expected: expected().into(),
     };
@@ -246,7 +250,7 @@ impl Hkl<3> {
     /// [`Error::Overflow`] for an index of magnitude 2⁶³ or where i does not fit.
     pub fn to_hkil(self) -> Result<Hkil> {
         crate::error::named("Hkl::to_hkil", || {
-            let operation = "Hkl::to_hkil";
+            let operation = OPERATION;
             let [h, k, l] = self.0;
             if self.0.contains(&i64::MIN) {
                 return Err(Error::Overflow { operation });
@@ -266,7 +270,7 @@ impl Hkl<3> {
     /// magnitude 2⁶³ or where a reduced index does not fit.
     pub fn zone_axis(self, other: Self) -> Result<Option<Uvw<3>>> {
         crate::error::named("Hkl::zone_axis", || {
-            let operation = "Hkl::zone_axis";
+            let operation = OPERATION;
             check(&self.0, operation)?;
             check(&other.0, operation)?;
             let c = cross_i128(self.0, other.0);
@@ -288,7 +292,7 @@ impl Uvw<3> {
     /// a reduced index does not fit.
     pub fn to_uvtw(self) -> Result<Uvtw> {
         crate::error::named("Uvw::to_uvtw", || {
-            let operation = "Uvw::to_uvtw";
+            let operation = OPERATION;
             check(&self.0, operation)?;
             let [u, v, w] = self.0.map(i128::from);
             reduce_wide([2 * u - v, 2 * v - u, -(u + v), 3 * w], operation).map(Uvtw)
@@ -334,7 +338,7 @@ impl Hkil {
         crate::error::named("Hkil::new", || {
             four(
                 indices,
-                "Hkil::new",
+                OPERATION,
                 "the third index i is not −(h + k): pass i = −(h + k)",
             )
             .map(Self)
@@ -365,7 +369,7 @@ impl Uvtw {
         crate::error::named("Uvtw::new", || {
             four(
                 indices,
-                "Uvtw::new",
+                OPERATION,
                 "the third index t is not −(u + v): pass t = −(u + v)",
             )
             .map(Self)
@@ -386,7 +390,7 @@ impl Uvtw {
     /// [`Error::ZeroVector`] for `[0000]`; [`Error::Overflow`] where a reduced index does not fit.
     pub fn to_uvw(self) -> Result<Uvw<3>> {
         crate::error::named("Uvtw::to_uvw", || {
-            let operation = "Uvtw::to_uvw";
+            let operation = OPERATION;
             let [u, v, t, w] = self.0.map(i128::from);
             reduce_wide([u - t, v - t, w], operation).map(Uvw)
         })
@@ -525,7 +529,7 @@ impl<const N: usize> SymbolicIndex<N> {
             assert_index_letters::<N>();
             if coefficients.contains(&i64::MIN) || constant == i64::MIN {
                 return Err(Error::Overflow {
-                    operation: "SymbolicIndex::new",
+                    operation: OPERATION,
                 });
             }
             Ok(Self {
@@ -609,7 +613,7 @@ impl<const N: usize> SymbolicIndex<N> {
     /// does not fit.
     pub fn value(&self, values: Hkl<N>) -> Result<i64> {
         crate::error::named("SymbolicIndex::value", || {
-            let operation = "SymbolicIndex::value";
+            let operation = OPERATION;
             fit(self.value_i128(values, operation)?, operation)
         })
     }
@@ -679,11 +683,11 @@ impl<const N: usize> FromStr for SymbolicIndex<N> {
             let letters = index_letters::<N>();
             let i = Self::letter_i();
             let parse_error = || Error::Parse {
-                operation: "SymbolicIndex::from_str",
+                operation: OPERATION,
                 input: s.to_string(),
                 expected: expected_form(letters, i.is_some()).into(),
             };
-            let operation = "SymbolicIndex::from_str";
+            let operation = OPERATION;
             let bytes = s.as_bytes();
             if bytes.is_empty() {
                 return Err(parse_error());
@@ -794,7 +798,7 @@ impl<const N: usize> SymbolicIndices<N> {
     /// indices use or where an index does not fit.
     pub fn substitute(&self, values: Hkl<N>) -> Result<Hkl<N>> {
         crate::error::named("SymbolicIndices::substitute", || {
-            let operation = "SymbolicIndices::substitute";
+            let operation = OPERATION;
             let mut hkl = [0; N];
             for (o, form) in hkl.iter_mut().zip(&self.indices) {
                 *o = fit(form.value_i128(values, operation)?, operation)?;
@@ -893,7 +897,7 @@ impl<const N: usize> FromStr for SymbolicIndices<N> {
             // Hexagonal axes have an index i = −(h + k) where there are h and k.
             let hexagonal = SymbolicIndex::<N>::letter_i().is_some();
             let parse_error = || Error::Parse {
-                operation: "SymbolicIndices::from_str",
+                operation: OPERATION,
                 input: s.to_string(),
                 expected: expected_indices(letters, hexagonal).into(),
             };

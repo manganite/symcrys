@@ -146,7 +146,7 @@ impl<const N: usize, T: TimeReversal> Law for AffineLaw<N, T> {
             for b in self.lattice.basis() {
                 if !self.lattice.contains(&w.checked_apply(b)?.to_rational()?)? {
                     return Err(Error::InvalidInput {
-                        operation: "group of affine operations",
+                        operation: OPERATION,
                         reason: "the linear part of an operation does not map the lattice of \
                                  translations onto itself: pass operations whose linear parts \
                                  keep that lattice",
@@ -556,7 +556,7 @@ impl<L: Law> Group<L> {
     pub(crate) fn left_coset_representatives(&self, subgroup: &[u16]) -> Result<Vec<u16>> {
         if !self.is_subgroup(subgroup)? {
             return Err(Error::InvalidInput {
-                operation: "cosets",
+                operation: OPERATION,
                 reason: "the elements given form no subgroup",
             });
         }
