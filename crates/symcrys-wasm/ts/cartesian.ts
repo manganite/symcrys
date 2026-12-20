@@ -8,7 +8,7 @@
 
 import * as native from '../pkg/symcrys_wasm.js';
 import type { HeldCartesianGroup, HeldOrthogonalMatrix } from '../pkg/symcrys_wasm.js';
-import { entriesOf, jsonIntegers, jsonRows, options as optionsOf } from './arguments.js';
+import { entriesOf, jsonIntegers, jsonOfDimension, jsonRows, options as optionsOf } from './arguments.js';
 import { CoordinateChange } from './change.js';
 import type { OperationKind, Sense } from './descriptions.js';
 import { call, within } from './errors.js';
@@ -28,7 +28,7 @@ import { cartesianSiteSymmetryOf, orbitOf } from './sites.js';
 import type { OrbitEntry, SiteSymmetry } from './sites.js';
 import { specArgument, tensorFormOf } from './tensors.js';
 import type { MagneticTensorProperty, MagneticTensorSpec, TensorForm, TensorSpec } from './tensors.js';
-import { GIVEN, describe, given, instance, jsonObject, sameNumbers } from './values.js';
+import { GIVEN, describe, given, instance, jsonObject, optional, sameNumbers, sameOptional } from './values.js';
 import type { TensorProperty } from './vocabulary.js';
 
 /** The fields of a Cartesian operation as the crate gave them: the rows of its matrix and its
@@ -1031,10 +1031,7 @@ export class CartesianIdentified<K extends PointGroupKey> {
   static fromJSON<K extends PointGroupKey>(type: { readonly prototype: K }, json: unknown): CartesianIdentified<K> {
     const operation = 'CartesianIdentified.fromJSON';
     return within(operation, () => {
-      const family = familyOfType(type, 'the class of keys', operation);
-      if (!POINT_FAMILIES.includes(family)) {
-        throw new TypeError(`${operation}: the class of keys is one of point groups, not ${family}`);
-      }
+      const family = familyOfType(type, POINT_FAMILIES, operation);
       const fields = jsonObject(
         json,
         'CartesianIdentified',
@@ -1044,11 +1041,10 @@ export class CartesianIdentified<K extends PointGroupKey> {
       const { key, setting } = keyAndSetting<K>(type, family, fields, operation);
       const dimension = DIMENSIONS[family];
       const orientation = jsonRows(fields['orientation'], 'orientation', operation);
-      if (orientation.length !== dimension || orientation.some((row) => row.length !== dimension)) {
-        throw new RangeError(
-          `${operation}: the orientation is a square matrix of the dimension ${dimension} of the family`,
-        );
-      }
+      jsonOfDimension(orientation.length, 'orientation', dimension, 'the family', operation);
+      orientation.forEach((row, i) =>
+        jsonOfDimension(row.length, `row ${i} of orientation`, dimension, 'the family', operation),
+      );
       const correspondence = correspondenceOf(fields['correspondence'], key, false, operation);
       return given(CartesianIdentified, key, setting, orientation, correspondence) as CartesianIdentified<K>;
     });
@@ -1136,7 +1132,7 @@ export class CartesianIdentified<K extends PointGroupKey> {
   } {
     return {
       key: this.#key,
-      ...(this.#setting === undefined ? {} : { setting: this.#setting }),
+      ...optional('setting', this.#setting),
       orientation: this.#orientation,
       correspondence: this.#correspondence,
     };
@@ -1159,14 +1155,10 @@ export class CartesianIdentified<K extends PointGroupKey> {
    */
   equals(other: CartesianIdentified<PointGroupKey>): boolean {
     const o = instance(other, CartesianIdentified, 'other', 'CartesianIdentified.equals') as CartesianIdentified<PointGroupKey>;
-    const sameSetting =
-      this.#setting === undefined
-        ? o.#setting === undefined
-        : o.#setting !== undefined && this.#setting.equals(o.#setting);
     return (
       familyOf(o.#key) === familyOf(this.#key) &&
       o.#key === this.#key &&
-      sameSetting &&
+      sameOptional(this.#setting, o.#setting, (a, b) => a.equals(b)) &&
       sameNumbers(this.#orientation, o.#orientation) &&
       sameNumbers(this.#correspondence, o.#correspondence)
     );
@@ -1198,18 +1190,12 @@ export function keyAndSetting<K extends PointGroupKey | AffineGroupKey>(
 }
 
 /** The change of the JSON form of an identification in `family`, `value`, that `operation` reads,
- * of the dimension of the family: a `RangeError` for another, in the text of the native module for
- * a value of another dimension (`src/arrays.rs`). Every reader of an identification with a change
- * reads it here. */
+ * of the dimension of the family: a `RangeError` for another, in the one text of every reader for
+ * parts of different dimensions (`jsonOfDimension`). Every reader of an identification with a
+ * change reads it here. */
 export function changeOfFamily(value: unknown, family: Family, operation: string): CoordinateChange {
   const change = CoordinateChange.fromJSON(value);
-  const n = change.linearPart().length;
-  const dimension = DIMENSIONS[family];
-  if (n !== dimension) {
-    throw new RangeError(
-      `${operation}: the change is of dimension ${n}, and the dimension is ${dimension}: pass one of dimension ${dimension}`,
-    );
-  }
+  jsonOfDimension(change.linearPart().length, 'change', DIMENSIONS[family], 'the family', operation);
   return change;
 }
 

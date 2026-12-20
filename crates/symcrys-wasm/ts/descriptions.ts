@@ -6,13 +6,21 @@
 // own type compares (decision 22).
 
 import * as native from '../pkg/symcrys_wasm.js';
-import { entriesOf, jsonByte, jsonDirection, jsonFieldsOfKind, jsonInteger, jsonVector } from './arguments.js';
+import {
+  entriesOf,
+  jsonByte,
+  jsonDirection,
+  jsonFieldsOfKind,
+  jsonInteger,
+  jsonOfDimension,
+  jsonVector,
+} from './arguments.js';
 import { Coordinates, readCoordinates, writeCoordinates } from './coordinates.js';
 import { call, within } from './errors.js';
 import { Flat, Input } from './flat.js';
 import { Uvw } from './indices.js';
 import { Rational } from './rational.js';
-import { GIVEN, describe, given, instance, jsonObject, onlyOf, sameRationals } from './values.js';
+import { GIVEN, describe, given, instance, jsonObject, onlyOf, optional, sameOptional, sameRationals } from './values.js';
 
 /**
  * The kind of a point operation, by the name of its variant: the identity 1, the inversion 1̄, a
@@ -287,8 +295,8 @@ export class OperationDescription {
     return {
       kind: this.kind,
       n: this.n,
-      ...(this.axis === undefined ? {} : { axis: this.axis }),
-      ...(this.sense === undefined ? {} : { sense: this.sense }),
+      ...optional('axis', this.axis),
+      ...optional('sense', this.sense),
       hasTimeReversal: this.hasTimeReversal,
       dimension: this.#dimension,
     };
@@ -558,11 +566,6 @@ export class DirectionElements {
   }
 }
 
-/** A property `name` of the value, or none where it is `undefined`. */
-function optional<K extends string, V>(name: K, value: V | undefined): { [P in K]?: V } {
-  return (value === undefined ? {} : { [name]: value }) as { [P in K]?: V };
-}
-
 /**
  * One position of the full Hermann–Mauguin symbol of a setting along its symmetry directions
  * (ITA 2016 Table 2.1.3.1, p. 151), with the entry of the symbol at it and the elements along
@@ -668,9 +671,11 @@ export class SymbolPosition {
         );
       }
       const elements = entriesOf(directions).map((d) => DirectionElements.fromJSON(d));
-      const dimensions = new Set(elements.map((e) => e.direction().indices.length));
-      if (dimensions.size > 1) {
-        throw new RangeError(`${operation}: the directions are of different dimensions`);
+      const dimension = elements[0]?.direction().indices.length;
+      if (dimension !== undefined) {
+        elements.forEach((e, i) =>
+          jsonOfDimension(e.direction().indices.length, `direction ${i}`, dimension, 'direction 0', operation),
+        );
       }
       return given(SymbolPosition, position, symbol, elements);
     });
@@ -936,13 +941,13 @@ export class AffineOperationDescription {
       const k = call(() => native.affine_operation_kind_from_json(fields['kind'])) as AffineOperationKind;
       const linear = OperationDescription.fromJSON(fields['linear']);
       const dimension = linear.toJSON().dimension;
-      const vector = (name: string) => jsonVector(fields[name], name, dimension, 'the linear part', operation);
+      const vector = (name: string) => jsonVector(fields[name], name, dimension, 'linear', operation);
       const translation = vector('translation');
       const intrinsicTranslation = vector('intrinsicTranslation');
       const inversionPoint = vector('inversionPoint');
       const location = fields['location'] === undefined ? undefined : Coordinates.fromJSON(fields['location']);
-      if (location !== undefined && location.linear.length !== dimension) {
-        throw new RangeError(`${operation}: the location is not of the dimension ${dimension} of the linear part`);
+      if (location !== undefined) {
+        jsonOfDimension(location.linear.length, 'location', dimension, 'linear', operation);
       }
       jsonFieldsOfKind(
         [
@@ -1041,15 +1046,11 @@ export class AffineOperationDescription {
    */
   equals(other: AffineOperationDescription): boolean {
     const o = instance(other, AffineOperationDescription, 'other', 'AffineOperationDescription.equals');
-    const sameLocation =
-      this.location === undefined || o.location === undefined
-        ? this.location === o.location
-        : this.location.equals(o.location);
     return (
       o.kind === this.kind &&
       o.linear.equals(this.linear) &&
       sameRationals(o.translation, this.translation) &&
-      sameLocation &&
+      sameOptional(this.location, o.location, (a, b) => a.equals(b)) &&
       sameRationals(o.intrinsicTranslation, this.intrinsicTranslation) &&
       sameRationals(o.inversionPoint, this.inversionPoint)
     );

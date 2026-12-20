@@ -317,9 +317,10 @@ pub fn cell_choice_number(
 ///
 /// # Errors
 ///
-/// The refusals of the boundary for `n`, a `RangeError` that names the numbers of the cell choices
-/// beyond those the crate reads (0 to 255), and the crate's refusal of any other number that is
-/// no cell choice.
+/// The refusals of the boundary for `n` (a `TypeError` for no integer, an `Overflow` beyond
+/// ±(2⁵³ − 1)); for any other integer than 1, 2 and 3 a refusal whose text names the cell choices
+/// 1, 2 and 3: the crate's `InvalidInput` where the crate reads the number (as a `u8`), a
+/// `RangeError` of the binding otherwise.
 #[wasm_bindgen]
 pub fn cell_choice_from(
     #[wasm_bindgen(unchecked_param_type = "number")] n: &JsValue,

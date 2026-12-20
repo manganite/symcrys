@@ -241,10 +241,10 @@ pub fn tensor_spec_equals(
         let [rank, kind, intrinsic_symmetry] =
             &entries(fields, "the specification", OPERATION)?[..]
         else {
-            return Err(Refusal::Mismatch(format!(
-                "{OPERATION}: a specification has a rank, a kind and an intrinsic symmetry: the \
-                 layer and the native module of the package do not match"
-            )));
+            return Err(Refusal::mismatch(
+                OPERATION,
+                "a specification has a rank, a kind and an intrinsic symmetry",
+            ));
         };
         spec_given(rank, kind, intrinsic_symmetry, OPERATION)
     };
@@ -312,10 +312,11 @@ pub fn magnetic_tensor_spec_equals(
         let [rank, kind, intrinsic_symmetry, parity] =
             &entries(fields, "the specification", OPERATION)?[..]
         else {
-            return Err(Refusal::Mismatch(format!(
-                "{OPERATION}: a magnetic specification has a rank, a kind, an intrinsic symmetry and \
-                 a time parity: the layer and the native module of the package do not match"
-            )));
+            return Err(Refusal::mismatch(
+                OPERATION,
+                "a magnetic specification has a rank, a kind, an intrinsic symmetry and a time \
+                 parity",
+            ));
         };
         magnetic_spec_given(rank, kind, intrinsic_symmetry, parity, OPERATION)
     };

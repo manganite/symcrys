@@ -500,7 +500,7 @@ test('the change and the correspondence of an identification read from JSON are 
   );
   assert.throws(
     () => Identified.fromJSON(CrystalClass, { ...json, change: JSON.parse(JSON.stringify(CoordinateChange.identity(2))) }),
-    new RangeError('Identified.fromJSON: the change is of dimension 2, and the dimension is 3: pass one of dimension 3'),
+    new RangeError('Identified.fromJSON: change is not of the dimension 3 of the family'),
   );
   const cartesian = CrystalClass.of('2').defaultSetting().cartesianGroup().pointGroup();
   assert.throws(

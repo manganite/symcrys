@@ -10,13 +10,14 @@ import {
   jsonInteger,
   jsonIntegers,
   jsonLetter,
+  jsonOfDimension,
   jsonPoint,
 } from './arguments.js';
 import { Coordinates, readCoordinates } from './coordinates.js';
 import { within } from './errors.js';
 import { Flat } from './flat.js';
 import { Rational } from './rational.js';
-import { GIVEN, describe, given, instance, jsonObject, sameNumbers } from './values.js';
+import { GIVEN, describe, given, instance, jsonObject, sameCoordinate, sameNumbers, samePoint } from './values.js';
 
 /** The fields of the JSON form of a Wyckoff position, `fields`, that `operation` reads: its
  * letter, multiplicity, oriented symbol, coordinates and the operations of the site symmetry of
@@ -37,9 +38,10 @@ function positionFields(
   }
   const read = Object.freeze(entriesOf(coordinates).map((c) => Coordinates.fromJSON(c)));
   const dimension = read[0]?.linear.length;
-  if (dimension === undefined || read.some((c) => c.linear.length !== dimension)) {
-    throw new RangeError(`${operation}: the coordinates are at least one, all of one dimension`);
+  if (dimension === undefined) {
+    throw new RangeError(`${operation}: coordinates holds at least one entry`);
   }
+  read.forEach((c, i) => jsonOfDimension(c.linear.length, `entry ${i} of coordinates`, dimension, 'entry 0 of coordinates', operation));
   const operations = jsonAscending(fields['siteSymmetryOperations'], 'siteSymmetryOperations', operation);
   if (operations.length === 0) {
     throw new RangeError(`${operation}: the site symmetry holds at least one operation`);
@@ -385,7 +387,8 @@ export class MagneticWyckoffPosition {
         operation,
       );
       const [letter, multiplicity, siteSymmetrySymbol, read, operations] = positionFields(fields, operation);
-      const dimension = read[0]?.linear.length;
+      // `positionFields` refuses a position without coordinates.
+      const dimension = (read[0] as Coordinates).linear.length;
       const { moments } = fields;
       if (!Array.isArray(moments) || !entriesOf(moments).every((m) => Array.isArray(m))) {
         throw new TypeError(`${operation}: moments must be an array of integer matrices, not ${describe(moments)}`);
@@ -397,14 +400,18 @@ export class MagneticWyckoffPosition {
           ),
         ),
       );
-      if (
-        matrices.length !== read.length ||
-        matrices.some((m) => m.length !== dimension || m.some((row) => row.length !== dimension))
-      ) {
+      if (matrices.length !== read.length) {
         throw new RangeError(
-          `${operation}: there is one moment per coordinate, a square matrix of the dimension ${dimension} of the coordinates`,
+          `${operation}: moments holds one moment per entry of coordinates, ${read.length}, ` +
+            `not ${matrices.length}`,
         );
       }
+      matrices.forEach((m, k) => {
+        jsonOfDimension(m.length, `moment ${k}`, dimension, 'coordinates', operation);
+        m.forEach((row, i) =>
+          jsonOfDimension(row.length, `row ${i} of moment ${k}`, dimension, 'coordinates', operation),
+        );
+      });
       return given(MagneticWyckoffPosition, letter, multiplicity, siteSymmetrySymbol, read, operations, matrices);
     });
   }
@@ -675,12 +682,9 @@ export class WyckoffDistance<P> {
       const fields = jsonObject(json, 'WyckoffDistance', '{ position, point, distance }', operation);
       const position = WyckoffPosition.fromJSON(fields['position']);
       const point = jsonPoint(fields['point'], 'point', operation);
-      const dimension = position.coordinates()[0]?.linear.length;
-      if (point.length !== dimension) {
-        throw new RangeError(
-          `${operation}: point has ${point.length} coordinates, the position ${String(dimension)}`,
-        );
-      }
+      // `WyckoffPosition.fromJSON` refuses a position without coordinates.
+      const dimension = (position.coordinates()[0] as Coordinates).linear.length;
+      jsonOfDimension(point.length, 'point', dimension, 'position', operation);
       const distance = fields['distance'];
       if (point.every((x: unknown) => typeof x === 'number')) {
         if (typeof distance !== 'number') {
@@ -733,15 +737,10 @@ export class WyckoffDistance<P> {
    */
   equals(other: WyckoffDistance<unknown>): boolean {
     const o = instance(other, WyckoffDistance, 'other', 'WyckoffDistance.equals') as WyckoffDistance<unknown>;
-    const a = this.point as readonly unknown[];
-    const b = o.point as readonly unknown[];
-    const same = (x: unknown, y: unknown): boolean =>
-      x instanceof Rational ? y instanceof Rational && x.equals(y) : typeof y === 'number' && x === y;
     return (
       this.position.equals(o.position) &&
-      a.length === b.length &&
-      a.every((x, i) => same(x, b[i])) &&
-      same(this.distance, o.distance)
+      samePoint(this.point as readonly unknown[], o.point as readonly unknown[]) &&
+      sameCoordinate(this.distance, o.distance)
     );
   }
 }

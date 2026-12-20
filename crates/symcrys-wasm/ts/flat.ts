@@ -20,7 +20,7 @@
 import * as native from '../pkg/symcrys_wasm.js';
 import { call, within } from './errors.js';
 import { Rational, rationalOfParts } from './rational.js';
-import { describe } from './values.js';
+import { describe, instance } from './values.js';
 
 /** The reader of a flat result: the numbers, read in order from the first. */
 export class Flat {
@@ -236,10 +236,8 @@ export class Input {
 
   /** Writes the exact number `x` that a caller passes, named `name`: a `Rational`. */
   rational(x: unknown, name: string): void {
-    if (!(x instanceof Rational)) {
-      throw new TypeError(`${this.#operation}: ${name} must be an instance of Rational, not ${describe(x)}`);
-    }
-    this.#parts(x.numerator, x.denominator, name);
+    const r = instance(x, Rational, name, this.#operation);
+    this.#parts(r.numerator, r.denominator, name);
   }
 
   /** Writes the rational `x` of a JSON form, named `name`: a `Rational`, or an object of a
