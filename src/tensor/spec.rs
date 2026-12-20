@@ -204,13 +204,18 @@ impl TensorSpec {
         self.intrinsic_symmetry
     }
 
+    /// The number of kinds, polar and axial.
+    const KINDS: usize = 2;
+
     /// The 0-based position of the specification among all, for the caches.
     pub(crate) fn ordinal(self) -> usize {
-        (self.rank.number() * 2 + self.kind as usize) * 7 + self.intrinsic_symmetry.ordinal()
+        (self.rank.number() * Self::KINDS + self.kind as usize) * IntrinsicSymmetry::ALL.len()
+            + self.intrinsic_symmetry.ordinal()
     }
 
     /// The number of specifications.
-    pub(crate) const COUNT: usize = 5 * 2 * 7;
+    pub(crate) const COUNT: usize =
+        TensorRank::ALL.len() * Self::KINDS * IntrinsicSymmetry::ALL.len();
 }
 
 /// The kind of a property tensor of a magnetic point group: a [`TensorSpec`] and whether time

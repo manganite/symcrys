@@ -43,21 +43,36 @@ pub(crate) struct PlaceOrbits {
 /// The number of pairs of a rank and an intrinsic symmetry, the keys of the cache in one dimension.
 const KEYS: usize = TensorRank::ALL.len() * IntrinsicSymmetry::ALL.len();
 
-/// The orbits of each rank and intrinsic symmetry in each dimension, each computed on the first
-/// call: at most 5 ranks × 7 intrinsic symmetries × 3 dimensions, 105 entries, of which the 17
-/// pairs of a rank and an intrinsic symmetry that applies at it fill 51.
-static ORBITS: [[OnceLock<PlaceOrbits>; KEYS]; LARGEST_DIMENSION] =
-    [const { [const { OnceLock::new() }; KEYS] }; LARGEST_DIMENSION];
+/// A cache of the orbits of each rank and intrinsic symmetry in each dimension, each computed on
+/// the first call: at most 5 ranks × 7 intrinsic symmetries × 3 dimensions, 105 entries, of which
+/// the 17 pairs of a rank and an intrinsic symmetry that applies at it fill 51.
+struct OrbitCache([[OnceLock<PlaceOrbits>; KEYS]; LARGEST_DIMENSION]);
+
+impl OrbitCache {
+    /// An empty cache.
+    const fn new() -> Self {
+        Self([const { [const { OnceLock::new() }; KEYS] }; LARGEST_DIMENSION])
+    }
+
+    /// The orbits of the rank and intrinsic symmetry of the specification in N dimensions,
+    /// computed by one thread on the first call while the others wait for it.
+    fn get<const N: usize>(&self, spec: TensorSpec) -> &PlaceOrbits {
+        assert_small::<N>();
+        let key = spec.rank().number() * IntrinsicSymmetry::ALL.len()
+            + spec.intrinsic_symmetry().ordinal();
+        self.0[N - 1][key].get_or_init(|| PlaceOrbits::computed::<N>(spec))
+    }
+}
+
+/// The cache of the crate.
+static ORBITS: OrbitCache = OrbitCache::new();
 
 impl PlaceOrbits {
     /// The orbits of the places of a tensor of the specification in N dimensions under its
     /// intrinsic symmetry; its kind plays no part. Computed once for each rank, intrinsic symmetry
     /// and dimension, by one thread while the others wait for it.
     pub(crate) fn of<const N: usize>(spec: TensorSpec) -> &'static Self {
-        assert_small::<N>();
-        let key = spec.rank().number() * IntrinsicSymmetry::ALL.len()
-            + spec.intrinsic_symmetry().ordinal();
-        ORBITS[N - 1][key].get_or_init(|| Self::computed::<N>(spec))
+        ORBITS.get::<N>(spec)
     }
 
     /// The orbits computed from the signed permutations of the intrinsic symmetry.
@@ -139,9 +154,10 @@ fn vanishes(orbit: &[(usize, f64)]) -> bool {
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeSet;
+    use std::sync::Barrier;
 
-    use super::{PlaceOrbits, signed_orbit};
-    use crate::tensor::form::index_digits;
+    use super::{OrbitCache, PlaceOrbits, signed_orbit};
+    use crate::tensor::form::{component_count, index_digits};
     use crate::tensor::{IntrinsicSymmetry, TensorKind, TensorRank, TensorSpec};
 
     /// Every specification whose intrinsic symmetry applies at its rank, one per pair of a rank
@@ -243,18 +259,31 @@ mod tests {
         assert_eq!(keys().len(), 17);
     }
 
+    /// Threads that ask an empty cache for one key together, released at once by a barrier, all
+    /// get the one entry, equal to the orbits computed alone. The cache is a fresh one of this
+    /// test, not that of the crate, whose keys the other tests of the process fill in an order of
+    /// their own, so that the entry is made while the threads ask for it; that one thread makes it
+    /// and the others wait is what `OnceLock` guarantees. The references come back from the
+    /// threads, so that the entries are `Sync`.
     #[test]
-    fn threads_share_one_entry_per_key() {
+    fn threads_asking_an_empty_cache_together_share_one_entry() {
+        const THREADS: usize = 8;
         let spec = TensorSpec::new(
             TensorRank::Four,
             TensorKind::Polar,
             IntrinsicSymmetry::TotallySymmetric,
         )
         .expect("a specification");
-        // References sent back from other threads: the entries are `Sync`.
-        let entries: Vec<&'static PlaceOrbits> = std::thread::scope(|scope| {
-            let handles: Vec<_> = (0..4)
-                .map(|_| scope.spawn(move || PlaceOrbits::of::<2>(spec)))
+        let cache = OrbitCache::new();
+        let barrier = Barrier::new(THREADS);
+        let entries: Vec<&PlaceOrbits> = std::thread::scope(|scope| {
+            let handles: Vec<_> = (0..THREADS)
+                .map(|_| {
+                    scope.spawn(|| {
+                        barrier.wait();
+                        cache.get::<3>(spec)
+                    })
+                })
                 .collect();
             handles
                 .into_iter()
@@ -262,5 +291,15 @@ mod tests {
                 .collect()
         });
         assert!(entries.iter().all(|&e| std::ptr::eq(e, entries[0])));
+        assert!(std::ptr::eq(entries[0], cache.get::<3>(spec)));
+        let alone = PlaceOrbits::computed::<3>(spec);
+        assert_eq!(entries[0].seeds(), alone.seeds());
+        for flat in 0..component_count::<3>(4) {
+            assert_eq!(
+                entries[0].orbit(flat).members(),
+                alone.orbit(flat).members(),
+                "place {flat}"
+            );
+        }
     }
 }
