@@ -61,8 +61,9 @@ pub(crate) enum Refusal {
         /// The text of the binding.
         message: String,
     },
-    /// An input that the layer wrote and that is not read as written (`flat::Input`), which no
-    /// input of a caller causes: an `Error`, with the text of the binding.
+    /// An input that the layer wrote and that is not read as written (`flat::Input`, or a value
+    /// that only the layer passes), which no input of a caller causes: an `Error`, with the text
+    /// of the binding, made by [`Refusal::mismatch`] only.
     Mismatch(String),
 }
 
@@ -272,7 +273,7 @@ pub(crate) fn layer_text(value: &JsValue, name: &str, operation: &str) -> Result
     value.as_string().ok_or_else(|| {
         Refusal::mismatch(
             operation,
-            format!("{name} is {}, no string", type_of(value)),
+            format!("{name} must be a string, not {}", type_of(value)),
         )
     })
 }

@@ -100,17 +100,6 @@ function settingOfData<K extends Exclude<CatalogueKey, BlackWhitePointGroup>>(da
   return Flat.read(data, (r) => readSetting<K>(r));
 }
 
-/** The family of the class of keys `type` of which `operation` reads a setting: a `TypeError` for
- * no class of keys, or for one whose keys have no settings (the black-and-white point groups),
- * before the native module is called (`crates/MAPPING.md`, decision 23). */
-function settingFamily(type: unknown, operation: string): Family {
-  const family = familyOfType(type, 'the class of keys', operation);
-  if (!SETTING_FAMILIES.includes(family)) {
-    throw new TypeError(`${operation}: the class of keys is one of groups with settings, not ${family}`);
-  }
-  return family;
-}
-
 /**
  * A setting of a group of the catalogue: the group placed in a coordinate system, one of those
  * ITC prints, numbered from 1, setting 1 being ITC's default. An immutable value of its key and
@@ -170,7 +159,7 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
    * ```
    */
   static parse<K extends Exclude<CatalogueKey, BlackWhitePointGroup>>(type: { readonly prototype: K }, text: string): Setting<K> {
-    const family = settingFamily(type, 'Setting.parse');
+    const family = familyOfType(type, SETTING_FAMILIES, 'Setting.parse');
     return settingOfData(call(() => native.setting_parse(family, text)));
   }
 
@@ -188,7 +177,7 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
    * ```
    */
   static fromJSON<K extends Exclude<CatalogueKey, BlackWhitePointGroup>>(type: { readonly prototype: K }, json: unknown): Setting<K> {
-    const family = settingFamily(type, 'Setting.fromJSON');
+    const family = familyOfType(type, SETTING_FAMILIES, 'Setting.fromJSON');
     return settingOfData(call(() => native.setting_from_json(family, json)));
   }
 
@@ -1328,18 +1317,12 @@ export class FamilyGroupMap<F extends Exclude<CatalogueKey, BlackWhitePointGroup
   static fromJSON<F extends Exclude<CatalogueKey, BlackWhitePointGroup>>(type: { readonly prototype: F }, json: unknown): FamilyGroupMap<F> {
     const operation = 'FamilyGroupMap.fromJSON';
     return within(operation, () => {
-      const family = familyOfType(type, 'the class of keys', operation);
       // The families of the family groups, each asked of the default setting of the first key of
       // a magnetic family.
       const groups = MAGNETIC_FAMILIES.map((f) =>
         familyOf((keyOf(f, 0) as MagneticPointGroup).defaultSetting().familyGroupMap().setting().key()),
       );
-      if (!groups.includes(family)) {
-        throw new TypeError(
-          `${operation}: the class of keys is one of the family groups of the magnetic families, ` +
-            `${groups.join(', ')}, not ${family}`,
-        );
-      }
+      familyOfType(type, groups, operation);
       const fields = jsonObject(json, 'FamilyGroupMap', '{ setting, correspondence }', operation);
       const setting = Setting.fromJSON(type, fields['setting']);
       const correspondence = jsonIntegerList(fields['correspondence'], 'correspondence', operation, 0);

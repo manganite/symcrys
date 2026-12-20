@@ -94,12 +94,16 @@ test('a value that only the layer passes and the native module does not read is 
       return true;
     });
   assert.equal(call(() => native.key_ordinal('CrystalClass', 31)), 31);
-  for (const [ordinal, given] of [[32, '32'], [-1, '-1'], [0.5, '0.5'], ['0', 'string']]) {
+  for (const ordinal of [32, -1, 0.5]) {
     mismatch(
       () => call(() => native.key_ordinal('CrystalClass', ordinal)),
-      `CrystalClass.ordinal: the key is ${given}, the position of no key of the family, which has 32`,
+      `CrystalClass.ordinal: the position of the key is ${ordinal}, and the family has 32 keys`,
     );
   }
+  mismatch(
+    () => call(() => native.key_ordinal('CrystalClass', '0')),
+    'CrystalClass.ordinal: the position of the key must be a number, not string',
+  );
   mismatch(
     () => call(() => native.space_schoenflies_symbol('PlaneGroup', 0)),
     'key.schoenfliesSymbol: the crate asks this of no group of the family PlaneGroup',
@@ -108,7 +112,7 @@ test('a value that only the layer passes and the native module does not read is 
     () => call(() => native.key_ordinal('SpaceGroup', 0)),
     'key.ordinal: the crate asks this of no group of the family SpaceGroup',
   );
-  mismatch(() => call(() => native.key_ordinal(3, 0)), 'key.ordinal: the family is number, no string');
+  mismatch(() => call(() => native.key_ordinal(3, 0)), 'key.ordinal: the family must be a string, not number');
   mismatch(
     () => call(() => native.setting_site_symmetry('CrystalClass', 0, 1, 'xyz', new Float64Array([0, 0, 1]))),
     'Setting.siteSymmetry: the kind of the site is uvw or hkl, not xyz',
@@ -129,5 +133,11 @@ test('a value that only the layer passes and the native module does not read is 
         native.coordinate_change_point(change, 'indices', vectorInput('indices', [1, 0], 'the point', operation)),
       ),
     'CoordinateChange.point: the point is passed as indices',
+  );
+  // An input not read as the layer wrote it: a number left over.
+  const drifted = new Float64Array([...change, 7]);
+  mismatch(
+    () => call(() => native.coordinate_change_inverse(drifted)),
+    `CoordinateChange.inverse: an input of ${drifted.length} numbers is not read as the layer wrote it`,
   );
 });

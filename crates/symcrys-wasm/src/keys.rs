@@ -60,16 +60,24 @@ pub(crate) fn key<K: CatalogueKey>(
     name: &str,
     operation: &'static str,
 ) -> Result<K, Refusal> {
-    value
-        .as_f64()
-        .and_then(|x| index_of(x, name, operation).ok())
+    let Some(x) = value.as_f64() else {
+        return Err(Refusal::mismatch(
+            operation,
+            format!(
+                "the position of {name} must be a number, not {}",
+                type_of(value)
+            ),
+        ));
+    };
+    index_of(x, name, operation)
+        .ok()
         .and_then(|position| K::ALL.get(position).copied())
         .ok_or_else(|| {
             Refusal::mismatch(
                 operation,
                 format!(
-                    "{name} is {}, the position of no key of the family, which has {}",
-                    value.as_f64().map_or_else(|| type_of(value), js_number),
+                    "the position of {name} is {}, and the family has {} keys",
+                    js_number(x),
                     K::ALL.len()
                 ),
             )

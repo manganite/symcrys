@@ -41,7 +41,7 @@ function positionFields(
   if (dimension === undefined) {
     throw new RangeError(`${operation}: coordinates holds at least one entry`);
   }
-  read.forEach((c, i) => jsonOfDimension(c.linear.length, `entry ${i} of coordinates`, dimension, 'entry 0', operation));
+  read.forEach((c, i) => jsonOfDimension(c.linear.length, `entry ${i} of coordinates`, dimension, 'entry 0 of coordinates', operation));
   const operations = jsonAscending(fields['siteSymmetryOperations'], 'siteSymmetryOperations', operation);
   if (operations.length === 0) {
     throw new RangeError(`${operation}: the site symmetry holds at least one operation`);
@@ -407,9 +407,9 @@ export class MagneticWyckoffPosition {
         );
       }
       matrices.forEach((m, k) => {
-        jsonOfDimension(m.length, `moment ${k}`, dimension, 'the coordinates', operation);
+        jsonOfDimension(m.length, `moment ${k}`, dimension, 'coordinates', operation);
         m.forEach((row, i) =>
-          jsonOfDimension(row.length, `row ${i} of moment ${k}`, dimension, 'the coordinates', operation),
+          jsonOfDimension(row.length, `row ${i} of moment ${k}`, dimension, 'coordinates', operation),
         );
       });
       return given(MagneticWyckoffPosition, letter, multiplicity, siteSymmetrySymbol, read, operations, matrices);
@@ -684,7 +684,7 @@ export class WyckoffDistance<P> {
       const point = jsonPoint(fields['point'], 'point', operation);
       // `WyckoffPosition.fromJSON` refuses a position without coordinates.
       const dimension = (position.coordinates()[0] as Coordinates).linear.length;
-      jsonOfDimension(point.length, 'point', dimension, 'the position', operation);
+      jsonOfDimension(point.length, 'point', dimension, 'position', operation);
       const distance = fields['distance'];
       if (point.every((x: unknown) => typeof x === 'number')) {
         if (typeof distance !== 'number') {

@@ -404,7 +404,7 @@ export class SiteSymmetry<X extends Site, O> {
           );
         }
         const dimension = op instanceof SymOp ? op.linearPart().length : op.matrix().length;
-        jsonOfDimension(dimension, `operation ${i} of the group`, n, 'the site', operation);
+        jsonOfDimension(dimension, `entry ${i} of group`, n, 'site', operation);
       });
       if (direction && affine) {
         throw new RangeError(
@@ -423,7 +423,7 @@ export class SiteSymmetry<X extends Site, O> {
         throw new TypeError(`${operation}: translations must be an array, not ${describe(listed)}`);
       }
       const translations = entriesOf(listed).map((t, i) => jsonIntegers(t, `translation ${i}`, operation));
-      translations.forEach((t, i) => jsonOfDimension(t.length, `translation ${i}`, n, 'the site', operation));
+      translations.forEach((t, i) => jsonOfDimension(t.length, `translation ${i}`, n, 'site', operation));
       if (!affine && translations.some((t) => t.some((x) => x !== 0))) {
         throw new RangeError(
           `${operation}: the translations of the site symmetry under a point group or a Cartesian ` +
@@ -852,10 +852,7 @@ export class Identified<K extends PointGroupKey> {
   static fromJSON<K extends PointGroupKey>(type: { readonly prototype: K }, json: unknown): Identified<K> {
     const operation = 'Identified.fromJSON';
     return within(operation, () => {
-      const family = familyOfType(type, 'the class of keys', operation);
-      if (!POINT_FAMILIES.includes(family)) {
-        throw new TypeError(`${operation}: the class of keys is one of point groups, not ${family}`);
-      }
+      const family = familyOfType(type, POINT_FAMILIES, operation);
       const fields = jsonObject(
         json,
         'Identified',

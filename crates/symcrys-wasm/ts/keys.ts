@@ -3062,8 +3062,13 @@ export const MAGNETIC_FAMILIES: readonly Family[] = ofKinds('magnetic');
 /** The families of the groups with translations. */
 export const AFFINE_FAMILIES: readonly Family[] = ofKinds('affine');
 
-/** The families whose keys have settings: every family but the subset, whose key has none. */
-export const SETTING_FAMILIES: readonly Family[] = ofKinds('point', 'magnetic', 'affine');
+/** The families whose keys have settings: every kind but `subset`, the black-and-white point
+ * groups, whose key has none. It exists for the functions that read a setting in a family a
+ * caller names by its class (`Setting.parse`, `Setting.fromJSON`), which refuse the subset in the
+ * layer before the native module is called (decision 23). */
+export const SETTING_FAMILIES: readonly Family[] = Object.freeze(
+  ALL_FAMILIES.filter((f) => FAMILIES[f].kind !== 'subset'),
+);
 
 /** The families of the point groups of space, whose settings have tensor forms and axes. */
 export const SPACE_FAMILIES: readonly Family[] = Object.freeze(
@@ -3128,12 +3133,20 @@ export function familyOf(key: CatalogueKey): Family {
   return found[0];
 }
 
-/** The family of the class of keys that a caller passes as `name` to `operation`: a `TypeError`
- * for a value that is no class of keys. */
-export function familyOfType(type: unknown, name: string, operation: string): Family {
+/** The family of the class of keys that a caller passes to `operation`, one of `families`: a
+ * `TypeError` for a value that is no class of keys, or the class of another family, before the
+ * native module is called (`crates/MAPPING.md`, decision 23). Every function of the layer that
+ * takes a class of keys reads it here, in one text. */
+export function familyOfType(type: unknown, families: readonly Family[], operation: string): Family {
   const found = CLASSES.find(([, t]) => t === type);
-  if (found !== undefined) return found[0];
-  throw new TypeError(
-    `${operation}: ${name} must be a class of keys, such as CrystalClass, not ${describe(type)}`,
-  );
+  if (found === undefined) {
+    throw new TypeError(
+      `${operation}: the class of keys must be a class of keys, such as CrystalClass, not ${describe(type)}`,
+    );
+  }
+  const [family] = found;
+  if (!families.includes(family)) {
+    throw new TypeError(`${operation}: the class of keys is one of ${families.join(', ')}, not ${family}`);
+  }
+  return family;
 }

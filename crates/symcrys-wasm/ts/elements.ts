@@ -282,9 +282,9 @@ export class SymmetryElement {
       const axis = fields['axis'] === undefined ? undefined : Uvw.fromJSON(fields['axis']);
       if (axis !== undefined) {
         jsonDirection(axis.indices, 'axis', operation);
-        jsonOfDimension(axis.indices.length, 'axis', dimension, 'the location', operation);
+        jsonOfDimension(axis.indices.length, 'axis', dimension, 'location', operation);
       }
-      const vector = (name: string) => jsonVector(fields[name], name, dimension, 'the location', operation);
+      const vector = (name: string) => jsonVector(fields[name], name, dimension, 'location', operation);
       const intrinsicTranslation = vector('intrinsicTranslation');
       const inversionPoint = vector('inversionPoint');
       // The axis as the crate's `SymmetryElement::axis` has it: the normal of a mirror or glide,
@@ -549,9 +549,9 @@ export class AsymmetricUnit {
         return Object.freeze(entriesOf(v).map((x) => Rational.fromJSON(x)));
       });
       const directions = array('directions').map((d) => integers(d, 'a direction'));
-      const of = 'inequality 0';
+      const of = 'the coefficients of inequality 0';
       inequalities.forEach((e, i) =>
-        jsonOfDimension(e.coefficients.length, `inequality ${i}`, dimension, of, operation),
+        jsonOfDimension(e.coefficients.length, `the coefficients of inequality ${i}`, dimension, of, operation),
       );
       vertices.forEach((v, i) => jsonOfDimension(v.length, `vertex ${i}`, dimension, of, operation));
       directions.forEach((d, i) => jsonOfDimension(d.length, `direction ${i}`, dimension, of, operation));

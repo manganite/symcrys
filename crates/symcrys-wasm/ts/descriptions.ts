@@ -941,13 +941,13 @@ export class AffineOperationDescription {
       const k = call(() => native.affine_operation_kind_from_json(fields['kind'])) as AffineOperationKind;
       const linear = OperationDescription.fromJSON(fields['linear']);
       const dimension = linear.toJSON().dimension;
-      const vector = (name: string) => jsonVector(fields[name], name, dimension, 'the linear part', operation);
+      const vector = (name: string) => jsonVector(fields[name], name, dimension, 'linear', operation);
       const translation = vector('translation');
       const intrinsicTranslation = vector('intrinsicTranslation');
       const inversionPoint = vector('inversionPoint');
       const location = fields['location'] === undefined ? undefined : Coordinates.fromJSON(fields['location']);
       if (location !== undefined) {
-        jsonOfDimension(location.linear.length, 'the location', dimension, 'the linear part', operation);
+        jsonOfDimension(location.linear.length, 'location', dimension, 'linear', operation);
       }
       jsonFieldsOfKind(
         [

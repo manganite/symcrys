@@ -625,10 +625,7 @@ export class AffineIdentified<K extends AffineGroupKey> {
   static fromJSON<K extends AffineGroupKey>(type: { readonly prototype: K }, json: unknown): AffineIdentified<K> {
     const operation = 'AffineIdentified.fromJSON';
     return within(operation, () => {
-      const family = familyOfType(type, 'the class of keys', operation);
-      if (!AFFINE_FAMILIES.includes(family)) {
-        throw new TypeError(`${operation}: the class of keys is one of groups with translations, not ${family}`);
-      }
+      const family = familyOfType(type, AFFINE_FAMILIES, operation);
       const fields = jsonObject(json, 'AffineIdentified', '{ key, setting?, change, correspondence }', operation);
       const { key, setting } = keyAndSetting<K>(type, family, fields, operation);
       const change = changeOfFamily(fields['change'], family, operation);

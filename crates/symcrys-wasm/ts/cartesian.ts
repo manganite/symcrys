@@ -1031,10 +1031,7 @@ export class CartesianIdentified<K extends PointGroupKey> {
   static fromJSON<K extends PointGroupKey>(type: { readonly prototype: K }, json: unknown): CartesianIdentified<K> {
     const operation = 'CartesianIdentified.fromJSON';
     return within(operation, () => {
-      const family = familyOfType(type, 'the class of keys', operation);
-      if (!POINT_FAMILIES.includes(family)) {
-        throw new TypeError(`${operation}: the class of keys is one of point groups, not ${family}`);
-      }
+      const family = familyOfType(type, POINT_FAMILIES, operation);
       const fields = jsonObject(
         json,
         'CartesianIdentified',
@@ -1193,18 +1190,12 @@ export function keyAndSetting<K extends PointGroupKey | AffineGroupKey>(
 }
 
 /** The change of the JSON form of an identification in `family`, `value`, that `operation` reads,
- * of the dimension of the family: a `RangeError` for another, in the text of the native module for
- * a value of another dimension (`src/arrays.rs`). Every reader of an identification with a change
- * reads it here. */
+ * of the dimension of the family: a `RangeError` for another, in the one text of every reader for
+ * parts of different dimensions (`jsonOfDimension`). Every reader of an identification with a
+ * change reads it here. */
 export function changeOfFamily(value: unknown, family: Family, operation: string): CoordinateChange {
   const change = CoordinateChange.fromJSON(value);
-  const n = change.linearPart().length;
-  const dimension = DIMENSIONS[family];
-  if (n !== dimension) {
-    throw new RangeError(
-      `${operation}: the change is of dimension ${n}, and the dimension is ${dimension}: pass one of dimension ${dimension}`,
-    );
-  }
+  jsonOfDimension(change.linearPart().length, 'change', DIMENSIONS[family], 'the family', operation);
   return change;
 }
 
