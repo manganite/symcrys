@@ -58,6 +58,19 @@ is no deviation and is not recorded here (`GUIDE.md` §1). The tests that replay
   either file and all 3 of the plane point groups, so that 4 lists of the crystal classes in either
   file are counted here. Covered by `tests/api_pins.rs` and `tests/point_groups_baseline_pins.rs`.
 
+## Tensors
+
+- A rotated tensor has the intrinsic symmetry of its specification exactly: the components of
+  the contraction t′ = f·Σ R…R·t are projected onto it, the members of each orbit of a component
+  under the signed permutations of the intrinsic symmetry set to their mean. symcrys
+  (`rotateTensor`, `rotateTensors`) gives the components of the contraction as computed, as the
+  crate does for a tensor without intrinsic symmetry, so that a component and its partner can
+  differ by rounding, and for a tensor accepted within a tolerance by its deviation from the
+  symmetry. The totally symmetric polar tensor of rank 2 with the rows (1, 2, 3), (2, 4, 5),
+  (3, 5, 6), turned by 30° about z: t′₁₂ = t′₂₁ = −0.299038105676658, where symcrys gives
+  t′₁₂ = −0.29903810567665806 and t′₂₁ = −0.299038105676658. Covered by
+  `src/tensor/value/tests.rs`.
+
 ## A caller's Cartesian operations
 
 - The empty list is the group of the identity: the site symmetry of a direction is `[0]`, and its

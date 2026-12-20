@@ -461,6 +461,44 @@ fn a_rotated_tensor_is_accepted_again_at_the_tolerance_it_was_accepted_at() {
 }
 
 #[test]
+fn a_rotated_symmetric_tensor_is_symmetric_bit_for_bit_where_the_contraction_is_not() {
+    // The totally symmetric polar tensor of rank 2 with the rows (1, 2, 3), (2, 4, 5), (3, 5, 6),
+    // turned by 30° about z. Mathematically t′₀₁ = t′₁₀ = 1 − 3√3/4; the contraction alone, the
+    // rotation of the same components without intrinsic symmetry, gives two neighbouring
+    // numbers. The rotated tensor gives one of them, the same bits for both, and keeps every
+    // component that the contraction gives symmetric already.
+    let h = 3f64.sqrt() / 2.0;
+    let r = orthogonal([[h, -0.5, 0.0], [0.5, h, 0.0], [0.0, 0.0, 1.0]]);
+    let c = vec![1.0, 2.0, 3.0, 2.0, 4.0, 5.0, 3.0, 5.0, 6.0];
+    let symmetric = spec(
+        TensorRank::Two,
+        TensorKind::Polar,
+        IntrinsicSymmetry::TotallySymmetric,
+    );
+    let rotated = Tensor::<3>::new(symmetric, c.clone())
+        .unwrap()
+        .rotated(&r)
+        .unwrap();
+    let contracted = Tensor::<3>::new(general(TensorRank::Two, TensorKind::Polar), c)
+        .unwrap()
+        .rotated(&r)
+        .unwrap();
+    let (x, y) = (rotated.components(), contracted.components());
+    assert_eq!(y[1].to_bits().abs_diff(y[3].to_bits()), 1, "{y:?}");
+    assert_eq!(x[1].to_bits(), x[3].to_bits(), "{x:?}");
+    assert!(x[1] == y[1] || x[1] == y[3], "{x:?} {y:?}");
+    assert!((x[1] - (1.0 - 0.75 * 3f64.sqrt())).abs() < 1e-15, "{x:?}");
+    for i in 0..3 {
+        for j in 0..3 {
+            let (ij, ji) = (3 * i + j, 3 * j + i);
+            if y[ij].to_bits() == y[ji].to_bits() {
+                assert_eq!(x[ij].to_bits(), y[ij].to_bits(), "{x:?} {y:?}");
+            }
+        }
+    }
+}
+
+#[test]
 fn the_projection_of_a_rotated_tensor_is_finite_and_zero_where_the_symmetry_forbids() {
     let identity = orthogonal([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]);
     // A symmetric pair near f64::MAX, whose sum overflows: the mean lies between them.
