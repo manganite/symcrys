@@ -272,6 +272,24 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     class with one class per variant, `MonoclinicCell`, and the enumerations that name the cells,
     `CellChoice` also made of its number), each enumeration with a default giving it by
     `default()`.
+  - Groups of a caller: `CartesianOp`, an orthogonal matrix with or without time reversal
+    (`time_reversal`), described as ITA names it (`describe`, `CartesianOperationDescription`);
+    `CartesianGroup`, one class generic over the time reversal of its operations, the operations
+    of a caller closed within the keyword argument `tolerance` and made exact once when it is made,
+    with its deviations, the descriptions of its operations, its polarity, centrosymmetry and
+    enantiomorphism, the site symmetry and the orbit of a Cartesian direction, and its point group
+    (`CartesianIdentified`, with the orientation that turns the default setting onto the
+    operations); `AffineGroup`, the affine operations of a caller closed modulo the lattice, with
+    the descriptions of its elements, its point group (`Identified`), its plane or line group
+    (`AffineIdentified`, with the change of coordinates from the default setting), and the site
+    symmetry and the orbit of a point, exact or in floating point; and `PointGroupMap`, the map of a
+    group with translations onto its point group, of a group of a caller or of a setting
+    (`Setting.point_group_map`), with the site symmetry and the orbit of a direction or a face. A
+    setting of a point group gives its operations, its generators and its group in the Cartesian
+    frame (`Setting.cartesian_operations`, `cartesian_generators`, `cartesian_group`), and the site
+    symmetry of a Cartesian direction its point group. A group of a caller and a Cartesian operation
+    are pickled as their constructors make them. The package identifies the groups without time
+    reversal; that of a group with time reversal, a magnetic point group, is refused.
   - Vocabulary: `CrystalSystem`, `CrystalFamily`, the types of crystal forms of each dimension
     with their names, faces or edges and eigensymmetries (`Eigensymmetry`, a class with one class
     per variant), `HhlCondition`, the systems of the plane, and in `symcrys.lattices` the axial

@@ -13,15 +13,19 @@ use symcrys::line_point_groups::LinePointGroup;
 use symcrys::magnetic_point_groups::{BlackWhitePointGroup, MagneticPointGroup};
 use symcrys::plane_groups::PlaneGroup;
 use symcrys::plane_point_groups::PlanePointGroup;
-use symcrys::{Rational, Setting as CrateSetting, Tolerance, Vector, WyckoffDistanceOptions};
+use symcrys::{
+    NonMagnetic, Rational, Setting as CrateSetting, Tolerance, Vector, WyckoffDistanceOptions,
+};
 
 use crate::boundary::{
     Keyword, Kind, Of, Place, Refusal, Result, Takes, VectorInput, article, instance, is_number,
     is_sequence, list, object, quoted, reduced, remedy_of_argument, text, tolerance_of, type_name,
 };
+use crate::cartesian::{CartesianGroup, CartesianOp};
 use crate::descriptions::{Described, SymbolPosition};
 use crate::elements::{AsymmetricUnit, SymmetryElement};
 use crate::forms::CrystalForm;
+use crate::groups::PointGroupMap;
 use crate::indices::{Hkl, Uvw};
 use crate::keys::Key;
 use crate::lattice::{CellRestrictions, LatticeBasis};
@@ -490,7 +494,7 @@ impl Setting {
             }
             SiteInput::Point(input) => {
                 on_every_setting!(&self.0, "site_symmetry", |s, K, N| {
-                    match PointOf::<N>::read(input, tolerance, OPERATION)? {
+                    match PointOf::<N>::read(input, tolerance, OPERATION, THE_SETTING)? {
                         PointOf::Exact(v) => {
                             SiteSymmetry::result(py, s.site_symmetry(v).of(OPERATION)?)
                         }
@@ -563,7 +567,7 @@ impl Setting {
             }
             SiteInput::Point(input) => {
                 on_every_setting!(&self.0, "orbit", |s, K, N| {
-                    match PointOf::<N>::read(input, tolerance, OPERATION)? {
+                    match PointOf::<N>::read(input, tolerance, OPERATION, THE_SETTING)? {
                         PointOf::Exact(v) => OrbitEntry::list(py, s.orbit(v).of(OPERATION)?),
                         PointOf::Float(v, None) => OrbitEntry::list(py, s.orbit(v).of(OPERATION)?),
                         PointOf::Float(v, Some(t)) => OrbitEntry::list(
@@ -607,7 +611,7 @@ impl Setting {
         let tolerance = tolerance_of(tolerance, OPERATION)?;
         let input = point(x, Place::argument(OPERATION, "x"))?;
         on_every_setting!(&self.0, "wyckoff_position", |s, K, N| {
-            let position = match PointOf::<N>::read(input, tolerance, OPERATION)? {
+            let position = match PointOf::<N>::read(input, tolerance, OPERATION, THE_SETTING)? {
                 PointOf::Exact(v) => s.wyckoff_position(v).of(OPERATION)?,
                 PointOf::Float(v, None) => s.wyckoff_position(v).of(OPERATION)?,
                 PointOf::Float(v, Some(t)) => Tolerance::try_from(t)
@@ -684,7 +688,7 @@ impl Setting {
         }
         let input = self::point(point, Place::argument(OPERATION, "point"))?;
         on_every_setting!(&self.0, "wyckoff_distances", |s, K, N| {
-            match PointOf::<N>::read(input, tolerance, OPERATION)? {
+            match PointOf::<N>::read(input, tolerance, OPERATION, THE_SETTING)? {
                 PointOf::Exact(v) => {
                     if lattice_basis.is_some() {
                         return Err(Refusal::Type(format!(
@@ -891,6 +895,80 @@ impl Setting {
         )
     }
 
+    /// The operations as Cartesian matrices R = B·W·B⁻¹ in the Cartesian frame of the crate, in
+    /// the order of `operations`, each a `CartesianOp`: x ∥ a, y ∥ b, z ∥ c, but for hexagonal
+    /// axes b at 120° from a in the plane of x and y, and rhombohedral axes the obverse ones of
+    /// that hexagonal cell, whose Cartesian operations they share.
+    ///
+    /// Raises `TypeError` for a setting of a group with translations.
+    ///
+    /// >>> from symcrys.plane_point_groups import PlanePointGroup
+    /// >>> PlanePointGroup.Three.default_setting().cartesian_operations()[1].matrix()
+    /// array([[-0.5      , -0.8660254],
+    ///        [ 0.8660254, -0.5      ]])
+    fn cartesian_operations<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+        on_setting!(
+            &self.0,
+            "cartesian_operations",
+            [CrystalClass: 3, PlanePointGroup: 2, LinePointGroup: 1],
+            |s, K, N| CartesianOp::list(py, s.cartesian_operations::<N, NonMagnetic>())
+        )
+    }
+
+    /// The generators (`generators`) as Cartesian matrices in the Cartesian frame of the crate, in
+    /// their order, each the Cartesian operation of `cartesian_operations` at the index of its
+    /// generator in `operations`, so that they generate the Cartesian operations as the
+    /// generators generate the operations (ITA 2016 § 1.4.3, p. 60).
+    ///
+    /// Raises `TypeError` for a setting of a group with translations.
+    ///
+    /// >>> from symcrys.crystal_classes import CrystalClass
+    /// >>> [op.matrix().tolist() for op in CrystalClass.Two.default_setting().cartesian_generators()]
+    /// [[[-1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, -1.0]]]
+    fn cartesian_generators<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+        on_setting!(
+            &self.0,
+            "cartesian_generators",
+            [CrystalClass: 3, PlanePointGroup: 2, LinePointGroup: 1],
+            |s, K, N| CartesianOp::list(py, s.cartesian_generators::<N, NonMagnetic>())
+        )
+    }
+
+    /// The Cartesian operations of the setting as a `CartesianGroup`, in the order of
+    /// `operations`, so that its indices are those of the setting: the questions of a Cartesian
+    /// direction are asked of it. The group of the catalogue, static data of the crate.
+    ///
+    /// Raises `TypeError` for a setting of a group with translations.
+    ///
+    /// >>> from symcrys.crystal_classes import CrystalClass
+    /// >>> group = CrystalClass.Mmm.default_setting().cartesian_group()
+    /// >>> site = group.site_symmetry([1e-6, 0.0, 1.0])
+    /// >>> len(site.operations), site.multiplicity
+    /// (4, 2)
+    fn cartesian_group<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+        on_setting!(
+            &self.0,
+            "cartesian_group",
+            [CrystalClass: 3, PlanePointGroup: 2, LinePointGroup: 1],
+            |s, K, N| CartesianGroup::of_setting(py, s.cartesian_group::<N, NonMagnetic>())
+        )
+    }
+
+    /// The map of the group with translations onto its point group, a `PointGroupMap`: its
+    /// operations are those of the setting of the point group (`point_group`), in their order.
+    /// Static data of the crate.
+    ///
+    /// Raises `TypeError` for a setting of a point group.
+    ///
+    /// >>> from symcrys.plane_groups import PlaneGroup
+    /// >>> PlaneGroup.P2mg.default_setting().point_group_map().correspondence()
+    /// [0, 1, 2, 3]
+    fn point_group_map<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+        on_affine_setting!(&self.0, "point_group_map", |s, K, N| {
+            PointGroupMap::of_setting(py, s.point_group_map::<N>())
+        })
+    }
+
     fn __str__(&self) -> String {
         every_setting!(&self.0, |s, K| s.to_string())
     }
@@ -928,7 +1006,7 @@ impl Setting {
 const THE_SETTING: &str = "the setting";
 
 /// Refuses a tolerance given to `operation` with `what`, a site that the crate decides exactly.
-fn exact_only(tolerance: Option<f64>, operation: &str, what: &str) -> Result<()> {
+pub(crate) fn exact_only(tolerance: Option<f64>, operation: &str, what: &str) -> Result<()> {
     match tolerance {
         Some(_) => Err(decided_exactly(operation, what)),
         None => Ok(()),
@@ -966,27 +1044,33 @@ fn site<'a>(x: &Bound<'_, PyAny>, place: Place<'a>) -> Result<SiteInput<'a>> {
 }
 
 /// The point `x` at `place`, an array-like read as its entries give it.
-fn point<'a>(x: &Bound<'_, PyAny>, place: Place<'a>) -> Result<VectorInput<'a>> {
+pub(crate) fn point<'a>(x: &Bound<'_, PyAny>, place: Place<'a>) -> Result<VectorInput<'a>> {
     VectorInput::read(x, place, Takes::Number)
 }
 
 /// A point of the dimension `N` that a caller passes: exact, or in floating point with the
 /// tolerance it passes, if any.
-enum PointOf<const N: usize> {
+pub(crate) enum PointOf<const N: usize> {
     Exact(Vector<Rational, N>),
     Float(Vector<f64, N>, Option<f64>),
 }
 
 impl<const N: usize> PointOf<N> {
     /// The point of `input` of the dimension `N`, of the kind its entries give it, with the
-    /// `tolerance` that `operation` takes with a point in floating point only.
-    fn read(input: VectorInput<'_>, tolerance: Option<f64>, operation: &str) -> Result<Self> {
+    /// `tolerance` that `operation` takes with a point in floating point only; a point of another
+    /// dimension is refused as one of another dimension than `what`.
+    pub(crate) fn read(
+        input: VectorInput<'_>,
+        tolerance: Option<f64>,
+        operation: &str,
+        what: &str,
+    ) -> Result<Self> {
         match input.kind()? {
             Kind::Exact => {
                 exact_only(tolerance, operation, "an exact point")?;
-                Ok(Self::Exact(input.vector::<Rational, N>(THE_SETTING)?))
+                Ok(Self::Exact(input.vector::<Rational, N>(what)?))
             }
-            Kind::Float => Ok(Self::Float(input.vector::<f64, N>(THE_SETTING)?, tolerance)),
+            Kind::Float => Ok(Self::Float(input.vector::<f64, N>(what)?, tolerance)),
         }
     }
 }
