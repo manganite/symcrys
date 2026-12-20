@@ -103,6 +103,17 @@ class PlaneCrystalFamily(_Ordered):
     Square = "Square"
     Hexagonal = "Hexagonal"
 
+    def symbol(self) -> str:
+        """The symbol (ITA 2016 Table 2.1.1.1, p. 143, block "Two dimensions"): ``m``, ``o``,
+        ``t`` or ``h``, the first letter of the symbols of its Bravais lattices.
+
+        >>> PlaneCrystalFamily.Oblique.symbol()
+        'm'
+        >>> [f.symbol() for f in PlaneCrystalFamily]
+        ['m', 'o', 't', 'h']
+        """
+        return _native.plane_crystal_family_symbol(self.name)
+
 
 class PlaneCrystalSystem(_Ordered):
     """A crystal system of the plane (ITA 2016 Table 2.1.1.1, p. 143, block "Two dimensions");

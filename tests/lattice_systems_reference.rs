@@ -6,7 +6,10 @@
 //! leaves out: the four lattice systems with the lattice point groups of Table 3.1.1.1 (a) (p.
 //! 699), the holohedries marked (H) and the Bravais lattices of the block "Two dimensions" of Table
 //! 2.1.1.1, the crystal family of every crystal system of that block, and the lattice system of
-//! each plane point group, that of the Bravais lattices of its crystal system.
+//! each plane point group, that of the Bravais lattices of its crystal system. The symbols of the
+//! crystal families of space and of the plane of Table 2.1.1.1, and none on the line; and the
+//! Bravais lattices that are centred, those whose conventional cell holds more than one lattice
+//! point by the centring types of Table 2.1.1.2 (p. 144).
 
 mod common;
 
@@ -16,7 +19,8 @@ use common::keys::{class, plane_point_group};
 use common::markdown::{Document, Table};
 use symcrys::crystal_classes::{CrystalClass, CrystalFamily, CrystalSystem};
 use symcrys::lattices::{
-    AxialSystem, BravaisLattice, LatticeSystem, PlaneBravaisLattice, PlaneLatticeSystem,
+    AxialSystem, BravaisLattice, LatticeCell, LatticeSystem, PlaneBravaisLattice,
+    PlaneLatticeSystem, RhombohedralCell, RhombohedralSetting, TripleHexagonalCell,
 };
 use symcrys::plane_point_groups::{PlaneCrystalFamily, PlaneCrystalSystem, PlanePointGroup};
 use symcrys::{CatalogueKey, Rational, SettingQuery};
@@ -391,4 +395,171 @@ fn the_lattice_systems_of_the_plane_are_those_of_the_bravais_lattices_of_table_2
         .map(|l| l.bravais_lattices().len())
         .sum();
     assert_eq!(all, PlaneBravaisLattice::ALL.len());
+}
+
+#[test]
+fn every_crystal_family_has_the_symbol_table_2_1_1_1_prints() {
+    let t = table("references/itc/vol-a-table-2.1.1.1.md");
+    let (f, s) = (
+        t.column("Crystal family").unwrap(),
+        t.column("Symbol").unwrap(),
+    );
+    let printed: Vec<(CrystalFamily, &str)> = t
+        .rows
+        .iter()
+        .filter(|row| !row[f].is_empty())
+        .map(|row| (family(&row[f]), row[s].as_str()))
+        .collect();
+    let computed: Vec<(CrystalFamily, &str)> = CrystalFamily::ALL
+        .iter()
+        .map(|&x| (x, x.symbol()))
+        .collect();
+    assert_eq!(computed, printed);
+}
+
+#[test]
+fn every_crystal_family_of_the_plane_has_the_symbol_table_2_1_1_1_prints() {
+    let t = section_table("references/itc/vol-a-table-2.1.1.1.md", "Two dimensions");
+    let (f, s) = (
+        t.column("Crystal family").unwrap(),
+        t.column("Symbol").unwrap(),
+    );
+    let printed: Vec<(PlaneCrystalFamily, &str)> = t
+        .rows
+        .iter()
+        .map(|row| {
+            let family = match row[f].split(" (").next().unwrap() {
+                "Oblique" => PlaneCrystalFamily::Oblique,
+                "Rectangular" => PlaneCrystalFamily::Rectangular,
+                "Square" => PlaneCrystalFamily::Square,
+                "Hexagonal" => PlaneCrystalFamily::Hexagonal,
+                name => panic!("no crystal family of the plane {name}"),
+            };
+            (family, row[s].as_str())
+        })
+        .collect();
+    let computed: Vec<(PlaneCrystalFamily, &str)> = PlaneCrystalFamily::ALL
+        .iter()
+        .map(|&x| (x, x.symbol()))
+        .collect();
+    assert_eq!(computed, printed);
+}
+
+/// The line has no crystal family and no symbol of one: Table 2.1.1.1 prints a dash in both
+/// columns of its one row, and the crate has no crystal family of the line.
+#[test]
+fn the_line_has_no_crystal_family_symbol_in_table_2_1_1_1() {
+    let t = section_table("references/itc/vol-a-table-2.1.1.1.md", "One dimension");
+    let (f, s) = (
+        t.column("Crystal family").unwrap(),
+        t.column("Symbol").unwrap(),
+    );
+    assert_eq!(t.rows.len(), 1);
+    assert_eq!((t.rows[0][f].as_str(), t.rows[0][s].as_str()), ("–", "–"));
+}
+
+/// The number of lattice points per cell of each centring type of a block of Table 2.1.1.2: its
+/// symbol, the description in brackets after the centring type where the row has one, and the
+/// number.
+fn centring_points(section: &str) -> Vec<(String, String, usize)> {
+    let t = section_table("references/itc/vol-a-2016-table-2.1.1.2.md", section);
+    let (s, c, n) = (
+        t.column("Symbol").unwrap(),
+        t.column("Centring type of cell").unwrap(),
+        t.column("Number of lattice points per cell").unwrap(),
+    );
+    t.rows
+        .iter()
+        .map(|row| {
+            let description = row[c]
+                .split_once(" (")
+                .map_or("", |(_, d)| d.trim_end_matches(')'));
+            (
+                row[s].clone(),
+                description.to_string(),
+                row[n].parse().unwrap(),
+            )
+        })
+        .collect()
+}
+
+/// The centrings in brackets after a lattice `S` in its cell of Table 2.1.1.1: `mC`, `mA`, `mI`
+/// of "mP, mS (d) (mC, mA, mI)".
+fn centrings_of_s(lattice: BravaisLattice) -> Vec<String> {
+    let t = table("references/itc/vol-a-table-2.1.1.1.md");
+    let b = t.column("Bravais lattices").unwrap();
+    let cell = t
+        .rows
+        .iter()
+        .map(|row| row[b].as_str())
+        .find(|cell| cell.contains(lattice.symbol()))
+        .unwrap();
+    let after = cell.split(lattice.symbol()).nth(1).unwrap();
+    let bracket = after.rsplit_once('(').unwrap().1;
+    bracket
+        .split(')')
+        .next()
+        .unwrap()
+        .split(", ")
+        .map(String::from)
+        .collect()
+}
+
+/// A lattice is centred where Table 2.1.1.2 gives the centring type of the second letter of its
+/// symbol more than one lattice point per cell: for `S` each centring Table 2.1.1.1 gives in
+/// brackets, which agree; for `R` the description with hexagonal axes, the triple obverse cell
+/// that is the conventional cell of the crate.
+#[test]
+fn a_bravais_lattice_is_centred_where_table_2_1_1_2_gives_its_cell_more_than_one_point() {
+    assert_eq!(
+        BravaisLattice::HR.conventional_cell(),
+        LatticeCell::HR(RhombohedralCell::Hexagonal(
+            TripleHexagonalCell::R1,
+            RhombohedralSetting::Obverse
+        ))
+    );
+    let points = centring_points("Three dimensions");
+    let of = |letter: &str| -> usize {
+        let found: Vec<usize> = points
+            .iter()
+            .filter(|(s, d, _)| {
+                s == letter && (letter != "R" || d == "description with 'hexagonal axes'")
+            })
+            .map(|p| p.2)
+            .collect();
+        assert_eq!(found.len(), 1, "{letter}");
+        found[0]
+    };
+    for lattice in BravaisLattice::ALL {
+        let letter = &lattice.symbol()[1..];
+        let counts: BTreeSet<usize> = if letter == "S" {
+            centrings_of_s(lattice)
+                .iter()
+                .map(|c| of(&c[1..]))
+                .collect()
+        } else {
+            BTreeSet::from([of(letter)])
+        };
+        assert_eq!(counts.len(), 1, "{lattice}");
+        assert_eq!(
+            lattice.is_centred(),
+            counts.into_iter().all(|n| n > 1),
+            "{lattice}"
+        );
+    }
+}
+
+#[test]
+fn a_bravais_lattice_of_the_plane_is_centred_where_table_2_1_1_2_gives_its_cell_two_points() {
+    let points = centring_points("Two dimensions");
+    for lattice in PlaneBravaisLattice::ALL {
+        let letter = &lattice.symbol()[1..];
+        let found: Vec<usize> = points
+            .iter()
+            .filter(|(s, _, _)| s == letter)
+            .map(|p| p.2)
+            .collect();
+        assert_eq!(found.len(), 1, "{lattice}");
+        assert_eq!(lattice.is_centred(), found[0] > 1, "{lattice}");
+    }
 }

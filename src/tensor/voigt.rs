@@ -30,6 +30,16 @@ pub enum VoigtFactor {
 }
 
 impl VoigtFactor {
+    /// The two factors, 1 and 2.
+    ///
+    /// ```
+    /// use symcrys::VoigtFactor;
+    ///
+    /// assert_eq!(VoigtFactor::ALL.len(), 2);
+    /// assert_eq!(VoigtFactor::ALL[0], VoigtFactor::One);
+    /// ```
+    pub const ALL: [Self; 2] = [Self::One, Self::Two];
+
     /// The factor as a number, 1 or 2.
     #[must_use]
     pub const fn factor(self) -> f64 {

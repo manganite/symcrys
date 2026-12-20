@@ -155,7 +155,8 @@ test('a crystal form is unequal to one that differs in one field', () => {
   const json = form(f);
   assert.ok(CrystalForm.fromJSON(json).equals(f));
   const changes = [
-    { letter: 'e' }, { multiplicity: 16 }, { faceSymmetrySymbol: 'm..' }, { isBasic: false },
+    { letter: 'e' }, { multiplicity: 16 }, { faceSymmetrySymbol: 'm..' },
+    { faceSymmetryOperations: [0, 1] }, { isBasic: false },
     { formType: 'TetragonalPrism' }, { millerIndices: { text: 'h,h,l', dimension: 3 } },
   ];
   for (const change of changes) {

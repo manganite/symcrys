@@ -25,7 +25,7 @@ fn every_kind_of_crystal_form_is_that_of_symcrys() {
         .collect();
     ours.sort();
     assert_eq!(pinned.keys().cloned().collect::<Vec<_>>(), ours);
-    for &t in CrystalFormType::ALL {
+    for t in CrystalFormType::ALL {
         let p = &pinned[&t.to_string()];
         assert_eq!(p["faces"], json!(t.faces()), "{t}");
         let printed: Eigensymmetry = p["eigensymmetry"].as_str().unwrap().parse().unwrap();

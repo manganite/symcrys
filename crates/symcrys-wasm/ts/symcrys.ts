@@ -5,6 +5,7 @@
 import * as native from '../pkg/symcrys_wasm.js';
 
 export {
+  AxialSystem,
   BodyCentredTetragonalCell,
   BravaisLattice,
   CellAngle,
@@ -25,7 +26,7 @@ export {
   TripleHexagonalCell,
   UniqueAxis,
 } from './cells.js';
-export type { AxialSystem, CellRestrictions } from './cells.js';
+export type { CellRestrictions } from './cells.js';
 export { CartesianGroup, CartesianIdentified, CartesianOp, OrthogonalMatrix } from './cartesian.js';
 export type { CartesianOperationDescription } from './cartesian.js';
 export { CoordinateChange } from './change.js';
@@ -34,11 +35,13 @@ export { ConventionalDefect, GroupDefect, SymcrysError, ToleranceDefect } from '
 export type { SymcrysErrorData, SymcrysErrorKind, SymcrysErrorOf } from './errors.js';
 export {
   AffineOperationDescription,
+  AffineOperationKind,
   DirectionElements,
   OperationDescription,
+  OperationKind,
+  Sense,
   SymbolPosition,
 } from './descriptions.js';
-export type { AffineOperationKind, OperationKind, Sense } from './descriptions.js';
 export { AsymmetricUnit, SymmetryElement, SymmetryElementKind } from './elements.js';
 export type { Facet, Inequality } from './elements.js';
 export { CrystalForm } from './forms.js';

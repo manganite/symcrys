@@ -818,6 +818,7 @@ struct FormParts {
     letter: String,
     multiplicity: f64,
     face_symmetry_symbol: String,
+    face_symmetry_operations: Vec<usize>,
     is_basic: bool,
     form_type: &'static str,
     miller_indices: SymbolicParts,
@@ -827,6 +828,7 @@ encode_fields!(FormParts {
     letter,
     multiplicity,
     face_symmetry_symbol,
+    face_symmetry_operations,
     is_basic,
     form_type,
     miller_indices
@@ -848,6 +850,7 @@ where
                 letter: f.letter().to_string(),
                 multiplicity: count_result(f.multiplicity(), operation)?,
                 face_symmetry_symbol: f.face_symmetry_symbol().to_owned(),
+                face_symmetry_operations: f.face_symmetry_operations().to_vec(),
                 is_basic: f.is_basic(),
                 form_type: f.form_type().type_name(),
                 miller_indices: SymbolicParts::of(f.miller_indices()),

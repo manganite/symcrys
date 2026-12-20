@@ -436,6 +436,10 @@ member_functions! {
     crystal_system_lattice_systems(CrystalSystem) |py, x| members(py, x.lattice_systems());
     /// `PlaneCrystalSystem.crystal_family()`.
     plane_crystal_system_crystal_family(PlaneCrystalSystem) |py, x| x.crystal_family().object(py);
+    /// `CrystalFamily.symbol()`.
+    crystal_family_symbol(CrystalFamily) |py, x| object(py, x.symbol());
+    /// `PlaneCrystalFamily.symbol()`.
+    plane_crystal_family_symbol(PlaneCrystalFamily) |py, x| object(py, x.symbol());
     /// `PlaneCrystalSystem.lattice_systems()`.
     plane_crystal_system_lattice_systems(PlaneCrystalSystem) |py, x| {
         members(py, x.lattice_systems())
@@ -485,6 +489,8 @@ member_functions! {
     };
     /// `BravaisLattice.symbol()`.
     bravais_lattice_symbol(BravaisLattice) |py, x| object(py, x.symbol());
+    /// `BravaisLattice.is_centred()`.
+    bravais_lattice_is_centred(BravaisLattice) |py, x| object(py, x.is_centred());
     /// `BravaisLattice.conventional_cell()`.
     bravais_lattice_conventional_cell(BravaisLattice) |py, x| {
         lattice_cell_object(py, x.conventional_cell())

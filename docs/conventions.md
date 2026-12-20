@@ -485,7 +485,12 @@ Part 7, "Symmetry operations").
 - **Cells of a lattice** are named as ITA Table 1.5.1.1 (pp. 77–80) names them; the Bravais
   lattices by their symbols (ITA Table 1.3.4.1, p. 39; the plane: Table 2.1.1.1, p. 143). The
   first cell of each kind is convention data, as ITA defines it; the others follow by rules
-  (rustdoc of `LatticeCell::change_to`). The three monoclinic cells of an `hR` lattice with one
+  (rustdoc of `LatticeCell::change_to`). A Bravais lattice is centred where its conventional cell
+  holds more than one lattice point, by the centring type of the second letter of its symbol (ITA
+  Table 2.1.1.2, p. 144; `S` stands for C, A, B or I, Table 2.1.1.1, p. 143, footnote ¶). ITA
+  gives `hR` two descriptions (Table 2.1.1.1); the conventional cell of the crate is the triple
+  obverse cell of hexagonal axes, rhombohedrally centred with three lattice points (Table 2.1.1.2,
+  p. 144), so that `hR` is centred. The three monoclinic cells of an `hR` lattice with one
   centring, C₁–C₃ and A₁–A₃, are numbered by their unique axis, not as cell choices: they are
   centred alike, their unique axes the three twofold axes of the lattice (ITA Figs. 1.5.1.9,
   1.5.1.10, p. 82), where a cell choice of a monoclinic lattice keeps the unique axis and changes

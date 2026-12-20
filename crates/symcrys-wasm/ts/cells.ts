@@ -33,6 +33,18 @@ export type CellParameter = 'A' | 'B' | 'C' | 'Alpha' | 'Beta' | 'Gamma';
 /** The functions of {@link CellParameter}, each the crate's. */
 export const CellParameter: {
   /**
+   * The six parameters of a cell, in the order of ITA 2016 Table 2.1.1.1 (p. 143), which
+   * {@link CellParameter.compare} follows.
+   *
+   * @example
+   * ```ts
+   * import { CellParameter } from 'symcrys';
+   *
+   * CellParameter.ALL.map(CellParameter.symbol); // => ['a', 'b', 'c', 'α', 'β', 'γ']
+   * ```
+   */
+  readonly ALL: readonly CellParameter[];
+  /**
    * ITA's symbol of the parameter.
    *
    * @throws TypeError where `x` is no `CellParameter`.
@@ -83,6 +95,7 @@ export const CellParameter: {
    */
   compare(a: CellParameter, b: CellParameter): -1 | 0 | 1;
 } = Object.freeze({
+  ALL: members.CellParameter,
   symbol: (x: CellParameter) => call(() => native.cell_parameter_symbol(x)),
   format: (x: CellParameter) => call(() => native.cell_parameter_format(x)),
   parse: (text: string) => call(() => native.cell_parameter_parse(text)) as CellParameter,
@@ -111,6 +124,18 @@ export type CellAngle = 'Alpha' | 'Beta' | 'Gamma';
 
 /** The functions of {@link CellAngle}, each the crate's. */
 export const CellAngle: {
+  /**
+   * The three angles of a cell, in the order of ITA 2016 Table 2.1.1.1 (p. 143), which
+   * {@link CellAngle.compare} follows.
+   *
+   * @example
+   * ```ts
+   * import { CellAngle } from 'symcrys';
+   *
+   * CellAngle.ALL.map(CellAngle.symbol); // => ['α', 'β', 'γ']
+   * ```
+   */
+  readonly ALL: readonly CellAngle[];
   /**
    * ITA's symbol of the angle.
    *
@@ -162,6 +187,7 @@ export const CellAngle: {
    */
   compare(a: CellAngle, b: CellAngle): -1 | 0 | 1;
 } = Object.freeze({
+  ALL: members.CellAngle,
   symbol: (x: CellAngle) => call(() => native.cell_angle_symbol(x)),
   format: (x: CellAngle) => call(() => native.cell_angle_format(x)),
   parse: (text: string) => call(() => native.cell_angle_parse(text)) as CellAngle,
@@ -244,6 +270,24 @@ export const BravaisLattice: {
    */
   symbol(x: BravaisLattice): string;
   /**
+   * Whether the lattice is centred: its conventional cell in the standard setting holds lattice
+   * points besides its corners, those of the centring type of the second letter of its symbol
+   * (ITA 2016 Table 2.1.1.2, p. 144): `I`, `F`, `S`, which stands for C, A, B or I (Table
+   * 2.1.1.1, p. 143, footnote ¶), and `R`. ITA gives `hR` two descriptions (Table 2.1.1.1); its
+   * conventional cell here is the triple obverse cell of hexagonal axes, rhombohedrally centred
+   * (Table 2.1.1.2, p. 144).
+   *
+   * @throws TypeError where `x` is no `BravaisLattice`.
+   * @example
+   * ```ts
+   * import { BravaisLattice } from 'symcrys';
+   *
+   * BravaisLattice.isCentred('HR'); // => true
+   * BravaisLattice.isCentred('HP'); // => false
+   * ```
+   */
+  isCentred(x: BravaisLattice): boolean;
+  /**
    * The conventional cell in the standard setting.
    *
    * @throws TypeError where `x` is no `BravaisLattice`.
@@ -283,6 +327,7 @@ export const BravaisLattice: {
 } = Object.freeze({
   ALL: members.BravaisLattice,
   symbol: (x: BravaisLattice) => call(() => native.bravais_lattice_symbol(x)),
+  isCentred: (x: BravaisLattice) => call(() => native.bravais_lattice_is_centred(x)),
   conventionalCell: (x: BravaisLattice) =>
     frozen(call(() => native.bravais_lattice_conventional_cell(x)) as LatticeCell),
   format: (x: BravaisLattice) => call(() => native.bravais_lattice_format(x)),
@@ -332,7 +377,9 @@ export const PlaneBravaisLattice: {
    */
   symbol(x: PlaneBravaisLattice): string;
   /**
-   * Whether the lattice is centred, `oc` alone.
+   * Whether the lattice is centred: its conventional cell holds the centring (1/2, 1/2), the
+   * centring type `c` of the second letter of its symbol (ITA 2016 Table 2.1.1.2, p. 144); `oc`
+   * alone.
    *
    * @throws TypeError where `x` is no `PlaneBravaisLattice`.
    * @example
@@ -395,6 +442,23 @@ export const PlaneBravaisLattice: {
  * ```
  */
 export type AxialSystem = 'Hexagonal' | 'Rhombohedral';
+
+/** The constants of {@link AxialSystem}, each the crate's. */
+export const AxialSystem: {
+  /**
+   * The two axial systems, hexagonal and rhombohedral axes.
+   *
+   * @example
+   * ```ts
+   * import { AxialSystem } from 'symcrys';
+   *
+   * AxialSystem.ALL; // => ['Hexagonal', 'Rhombohedral']
+   * ```
+   */
+  readonly ALL: readonly AxialSystem[];
+} = Object.freeze({
+  ALL: members.AxialSystem,
+});
 
 /**
  * The 7 lattice systems of three dimensions, by the names of their variants (ITA 2016 Table
@@ -577,6 +641,17 @@ export type CellChoice = 'One' | 'Two' | 'Three';
 /** The functions of {@link CellChoice}, each the crate's. */
 export const CellChoice: {
   /**
+   * The three cell choices, 1, 2 and 3.
+   *
+   * @example
+   * ```ts
+   * import { CellChoice } from 'symcrys';
+   *
+   * CellChoice.ALL.map(CellChoice.number); // => [1, 2, 3]
+   * ```
+   */
+  readonly ALL: readonly CellChoice[];
+  /**
    * The number of the cell choice, 1, 2 or 3.
    *
    * @throws TypeError where `x` is no `CellChoice`.
@@ -640,6 +715,7 @@ export const CellChoice: {
    */
   default(): CellChoice;
 } = Object.freeze({
+  ALL: members.CellChoice,
   number: (x: CellChoice) => call(() => native.cell_choice_number(x)),
   from: (n: number) => call(() => native.cell_choice_from(n)) as CellChoice,
   format: (x: CellChoice) => call(() => native.cell_choice_format(x)),
@@ -664,6 +740,17 @@ export type UniqueAxis = 'A' | 'B' | 'C';
 
 /** The functions of {@link UniqueAxis}, each the crate's. */
 export const UniqueAxis: {
+  /**
+   * The three unique axes, a, b and c.
+   *
+   * @example
+   * ```ts
+   * import { UniqueAxis } from 'symcrys';
+   *
+   * UniqueAxis.ALL.map(UniqueAxis.letter); // => ['a', 'b', 'c']
+   * ```
+   */
+  readonly ALL: readonly UniqueAxis[];
   /**
    * The letter of the axis, `a`, `b` or `c`.
    *
@@ -713,6 +800,7 @@ export const UniqueAxis: {
    */
   default(): UniqueAxis;
 } = Object.freeze({
+  ALL: members.UniqueAxis,
   letter: (x: UniqueAxis) => call(() => native.unique_axis_letter(x)),
   format: (x: UniqueAxis) => call(() => native.unique_axis_format(x)),
   parse: (text: string) => call(() => native.unique_axis_parse(text)) as UniqueAxis,
@@ -839,6 +927,17 @@ export type RhombohedralSetting = 'Obverse' | 'Reverse';
 /** The functions of {@link RhombohedralSetting}, each the crate's. */
 export const RhombohedralSetting: {
   /**
+   * The two settings, obverse and reverse.
+   *
+   * @example
+   * ```ts
+   * import { RhombohedralSetting } from 'symcrys';
+   *
+   * RhombohedralSetting.ALL; // => ['Obverse', 'Reverse']
+   * ```
+   */
+  readonly ALL: readonly RhombohedralSetting[];
+  /**
    * The text form, `obverse` or `reverse`, which {@link RhombohedralSetting.parse}
    * reads.
    *
@@ -876,6 +975,7 @@ export const RhombohedralSetting: {
    */
   default(): RhombohedralSetting;
 } = Object.freeze({
+  ALL: members.RhombohedralSetting,
   format: (x: RhombohedralSetting) => call(() => native.rhombohedral_setting_format(x)),
   parse: (text: string) =>
     call(() => native.rhombohedral_setting_parse(text)) as RhombohedralSetting,
@@ -901,6 +1001,17 @@ export type TripleHexagonalCell = 'R1' | 'R2' | 'R3';
 /** The functions of {@link TripleHexagonalCell}, each the crate's. */
 export const TripleHexagonalCell: {
   /**
+   * The three triple hexagonal cells R₁, R₂, R₃ of an `hR` lattice.
+   *
+   * @example
+   * ```ts
+   * import { TripleHexagonalCell } from 'symcrys';
+   *
+   * TripleHexagonalCell.ALL; // => ['R1', 'R2', 'R3']
+   * ```
+   */
+  readonly ALL: readonly TripleHexagonalCell[];
+  /**
    * The standard cell, R₁.
    *
    * @example
@@ -912,6 +1023,7 @@ export const TripleHexagonalCell: {
    */
   default(): TripleHexagonalCell;
 } = Object.freeze({
+  ALL: members.TripleHexagonalCell,
   default: () => call(() => native.triple_hexagonal_cell_default()) as TripleHexagonalCell,
 });
 
@@ -934,6 +1046,17 @@ export type PrimitiveTetragonalCell = 'Conventional' | 'C1' | 'C2';
 /** The functions of {@link PrimitiveTetragonalCell}, each the crate's. */
 export const PrimitiveTetragonalCell: {
   /**
+   * The three cells of a `tP` lattice, in the order of the variants.
+   *
+   * @example
+   * ```ts
+   * import { PrimitiveTetragonalCell } from 'symcrys';
+   *
+   * PrimitiveTetragonalCell.ALL; // => ['Conventional', 'C1', 'C2']
+   * ```
+   */
+  readonly ALL: readonly PrimitiveTetragonalCell[];
+  /**
    * The standard cell, the conventional one.
    *
    * @example
@@ -945,6 +1068,7 @@ export const PrimitiveTetragonalCell: {
    */
   default(): PrimitiveTetragonalCell;
 } = Object.freeze({
+  ALL: members.PrimitiveTetragonalCell,
   default: () =>
     call(() => native.primitive_tetragonal_cell_default()) as PrimitiveTetragonalCell,
 });
@@ -968,6 +1092,17 @@ export type BodyCentredTetragonalCell = 'Conventional' | 'F1' | 'F2' | 'Primitiv
 /** The functions of {@link BodyCentredTetragonalCell}, each the crate's. */
 export const BodyCentredTetragonalCell: {
   /**
+   * The four cells of a `tI` lattice, in the order of the variants.
+   *
+   * @example
+   * ```ts
+   * import { BodyCentredTetragonalCell } from 'symcrys';
+   *
+   * BodyCentredTetragonalCell.ALL; // => ['Conventional', 'F1', 'F2', 'Primitive']
+   * ```
+   */
+  readonly ALL: readonly BodyCentredTetragonalCell[];
+  /**
    * The standard cell, the conventional one.
    *
    * @example
@@ -979,6 +1114,7 @@ export const BodyCentredTetragonalCell: {
    */
   default(): BodyCentredTetragonalCell;
 } = Object.freeze({
+  ALL: members.BodyCentredTetragonalCell,
   default: () =>
     call(() => native.body_centred_tetragonal_cell_default()) as BodyCentredTetragonalCell,
 });
@@ -1003,6 +1139,17 @@ export type HexagonalCell = 'Conventional' | 'C1' | 'C2' | 'C3' | 'H1' | 'H2' | 
 /** The functions of {@link HexagonalCell}, each the crate's. */
 export const HexagonalCell: {
   /**
+   * The nine cells of an `hP` lattice, in the order of the variants.
+   *
+   * @example
+   * ```ts
+   * import { HexagonalCell } from 'symcrys';
+   *
+   * HexagonalCell.ALL.length; // => 9
+   * ```
+   */
+  readonly ALL: readonly HexagonalCell[];
+  /**
    * The standard cell, the conventional one.
    *
    * @example
@@ -1014,6 +1161,7 @@ export const HexagonalCell: {
    */
   default(): HexagonalCell;
 } = Object.freeze({
+  ALL: members.HexagonalCell,
   default: () => call(() => native.hexagonal_cell_default()) as HexagonalCell,
 });
 
@@ -1036,6 +1184,17 @@ export type CentredCubicCell = 'Conventional' | 'Primitive';
 /** The functions of {@link CentredCubicCell}, each the crate's. */
 export const CentredCubicCell: {
   /**
+   * The two cells of a `cI` or `cF` lattice, conventional and primitive.
+   *
+   * @example
+   * ```ts
+   * import { CentredCubicCell } from 'symcrys';
+   *
+   * CentredCubicCell.ALL; // => ['Conventional', 'Primitive']
+   * ```
+   */
+  readonly ALL: readonly CentredCubicCell[];
+  /**
    * The standard cell, the conventional one.
    *
    * @example
@@ -1047,6 +1206,7 @@ export const CentredCubicCell: {
    */
   default(): CentredCubicCell;
 } = Object.freeze({
+  ALL: members.CentredCubicCell,
   default: () => call(() => native.centred_cubic_cell_default()) as CentredCubicCell,
 });
 

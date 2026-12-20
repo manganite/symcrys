@@ -74,6 +74,23 @@ pub struct CellRestrictions {
 }
 
 impl CellParameter {
+    /// The six parameters, in the order of ITA 2016 Table 2.1.1.1 (p. 143), which `Ord` follows.
+    ///
+    /// ```
+    /// use symcrys::lattices::CellParameter;
+    ///
+    /// assert_eq!(CellParameter::ALL.len(), 6);
+    /// assert_eq!(CellParameter::ALL[0], CellParameter::A);
+    /// ```
+    pub const ALL: [Self; 6] = [
+        Self::A,
+        Self::B,
+        Self::C,
+        Self::Alpha,
+        Self::Beta,
+        Self::Gamma,
+    ];
+
     /// ITA's symbol: `a`, `b`, `c`, `α`, `β`, `γ`.
     #[must_use]
     pub const fn symbol(self) -> &'static str {
@@ -98,6 +115,16 @@ impl CellParameter {
 }
 
 impl CellAngle {
+    /// The three angles, in the order of ITA 2016 Table 2.1.1.1 (p. 143), which `Ord` follows.
+    ///
+    /// ```
+    /// use symcrys::lattices::CellAngle;
+    ///
+    /// assert_eq!(CellAngle::ALL.len(), 3);
+    /// assert_eq!(CellAngle::ALL[0], CellAngle::Alpha);
+    /// ```
+    pub const ALL: [Self; 3] = [Self::Alpha, Self::Beta, Self::Gamma];
+
     /// ITA's symbol: `α`, `β`, `γ`.
     #[must_use]
     pub const fn symbol(self) -> &'static str {

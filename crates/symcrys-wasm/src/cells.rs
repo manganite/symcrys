@@ -225,6 +225,18 @@ pub fn bravais_lattice_symbol(
         .to_owned())
 }
 
+/// `BravaisLattice.isCentred(x)`: whether the lattice is centred.
+///
+/// # Errors
+///
+/// A `TypeError` for a value that is no member.
+#[wasm_bindgen]
+pub fn bravais_lattice_is_centred(
+    #[wasm_bindgen(unchecked_param_type = "string")] x: &JsValue,
+) -> Result<bool, JsValue> {
+    Ok(member::<BravaisLattice>(x, "x", "BravaisLattice.isCentred")?.is_centred())
+}
+
 /// `BravaisLattice.conventionalCell(x)`: the conventional cell in the standard setting.
 ///
 /// # Errors

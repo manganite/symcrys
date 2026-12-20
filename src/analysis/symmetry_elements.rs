@@ -63,6 +63,25 @@ pub enum SymmetryElementKind {
     Centre,
 }
 
+impl SymmetryElementKind {
+    /// The six kinds, in the order of the variants, which `Ord` follows.
+    ///
+    /// ```
+    /// use symcrys::SymmetryElementKind;
+    ///
+    /// assert_eq!(SymmetryElementKind::ALL.len(), 6);
+    /// assert_eq!(SymmetryElementKind::ALL[0], SymmetryElementKind::Mirror);
+    /// ```
+    pub const ALL: [Self; 6] = [
+        Self::Mirror,
+        Self::Glide,
+        Self::Rotation,
+        Self::Screw,
+        Self::Rotoinversion,
+        Self::Centre,
+    ];
+}
+
 /// A symmetry element of a group with translations or of a point group (ITA 2016 § 1.2.3, Table
 /// 1.2.3.1, pp. 20–21): its geometric element, the [`location`](Self::location), with the
 /// operations of its element set as its kind, n, axis and intrinsic translation give them, and the

@@ -21,10 +21,12 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     (`symbol()`, the text of its `Display`), the crystal classes and the magnetic point groups also
     their Schoenflies and Shubnikov symbols (`schoenflies_symbol`, `shubnikov_symbol`).
   - Wyckoff positions, site symmetry, orbits and crystal forms of directions, faces and points,
-    for point groups and groups with translations alike; the magnetic Wyckoff positions with their
-    moments; descriptions of operations and the positions of the Hermann–Mauguin symbol along
-    the symmetry directions (`Setting::symbol_positions`); symmetry elements, asymmetric units,
-    cell restrictions and Wyckoff distances, per coordinate or in the metric of a lattice basis
+    for point groups and groups with translations alike, a Wyckoff position with the operations of
+    its site symmetry and a crystal form with those of its face symmetry
+    (`CrystalForm::face_symmetry_operations`); the magnetic Wyckoff positions with their
+    moments; descriptions of operations and the positions of the Hermann–Mauguin symbol along the
+    symmetry directions (`Setting::symbol_positions`); symmetry elements, asymmetric units, cell
+    restrictions and Wyckoff distances, per coordinate or in the metric of a lattice basis
     (`WyckoffDistanceOptions::lattice_basis`).
   - The group of a site symmetry: `SiteSymmetry` holds the operations of its site-symmetry group
     (`group`), and `SiteSymmetry::point_group` identifies it as a point group of the catalogue,
@@ -36,9 +38,11 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     (`LatticeBasis<N>`, also of a cell, `CellParameters::lattice_basis`, and of a setting,
     `Setting::lattice_basis`) with its metric, reciprocal basis, directions, face normals, angles
     and Bravais group; the parameters of a cell and the restrictions a setting puts on them; the
-    Bravais lattices with the cells of those of space and the changes between them; the lattice
-    systems with their holohedries; and the axial systems of the trigonal and hexagonal settings
-    (`AxialSystem`).
+    Bravais lattices of space and of the plane, each telling whether it is centred
+    (`BravaisLattice::is_centred`, `PlaneBravaisLattice::is_centred`, by the centring types of
+    ITA 2016 Table 2.1.1.2), with the cells of those of space and the changes between them; the
+    lattice systems with their holohedries; and the axial systems of the trigonal and hexagonal
+    settings (`AxialSystem`).
   - Miller indices and four-index notation, cell transformations and changes of coordinates,
     exact in rationals wherever the input is.
   - Symbolic Miller indices of faces and edges (`SymbolicIndices<N>`), as ITA writes them, with
@@ -58,6 +62,8 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     `Tolerance<Directions>`, `Tolerance<Points>`, `Tolerance<MetricTensors>`, and
     `Tolerance<Components>` for the components of a tensor under its intrinsic symmetry), each
     validated against the bound of its kind.
+  - Every enumeration without data lists its members in their order as an array, `ALL`; the keys
+    of a family as the slice `CatalogueKey::ALL`.
   - Errors: one enumeration `Error` with a variant per kind of failure and the data that describe
     it; every variant names the operation the caller called (`Error::operation`), with which its
     text begins (`CrystalClass::from_str: "4/mmmm" is not …`), and `Error::with_operation` gives
@@ -84,7 +90,9 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
   gives the holohedries of every dimension, those of the crystal forms included, with the same
   results. The crystal families of the plane, `PlaneCrystalFamily`, the counterpart of
   `CrystalFamily`: the four crystal families of ITA 2016 Table 2.1.1.1, one per crystal system
-  (`PlaneCrystalSystem::crystal_family`).
+  (`PlaneCrystalSystem::crystal_family`). Every crystal family of space and of the plane writes
+  its symbol of that table (`CrystalFamily::symbol`, `PlaneCrystalFamily::symbol`), `a` to `c` in
+  space and `m` to `h` in the plane; the line has none.
 
 - The npm package `symcrys`, the crate in WebAssembly with an API in TypeScript, for browsers,
   bundlers and Node: it computes nothing of its own, and every result is the crate's.
@@ -117,8 +125,9 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     `Map`, an instance of a class or options inherited through a prototype, is a `TypeError`.
   - Lattices and cells: `LatticeBasis` with its metric, reciprocal basis, directions, face normals
     and angles; the parameters of a cell of space and of the plane; the Bravais lattices, lattice
-    systems and the cells of the Bravais lattices with the changes between them, and their
-    vocabulary, the axial systems included (`AxialSystem`), as unions of names.
+    systems and the cells of the Bravais lattices with the changes between them, whether a Bravais
+    lattice is centred (`BravaisLattice.isCentred`), and their vocabulary, the axial systems
+    included (`AxialSystem`), as unions of names.
   - Indices: `Hkl`, `Uvw`, `Hkil`, `Uvtw`, symbolic Miller indices and each of their indices
     (`SymbolicIndex`, of the dimension of its coefficients, read in the dimension given), and the
     coordinates of ITA (`Coordinates`).
@@ -144,10 +153,11 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     lattice (`LatticeBasis.operationsInBravaisGroup`).
   - The site symmetry and the orbit of a lattice direction or a face under a point group
     (`SiteSymmetry`, `OrbitEntry`), the point group of the site identified (`Identified`), and the
-    crystal forms of a point group (`CrystalForm`), with the vocabulary of crystal systems and
-    crystal families of space and of the plane, types of crystal form, eigensymmetries and tensor
-    properties as unions of names, and the lattice systems of space and of the plane with their
-    holohedries.
+    crystal forms of a point group (`CrystalForm`) and the operations of their face symmetry
+    (`faceSymmetryOperations()`); the vocabulary of crystal systems and crystal families of space
+    and of the plane, the symbols of the crystal families included (`CrystalFamily.symbol`), types
+    of crystal form, eigensymmetries and tensor properties as unions of names, and the lattice
+    systems of space and of the plane with their holohedries.
   - The groups with translations: the keys `PlaneGroup`, `FriezeGroup` and `LineGroup` with their
     symbols as unions, numbers, crystal systems, Bravais lattices, centrings and Patterson
     symmetries, and their settings, whose operations and generators are affine and whose point group
@@ -197,6 +207,9 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     exactly its intrinsic symmetry) and written and read in Voigt's notation; the dimension of a
     tensor of rank 0, one component in every dimension, is the option `dimension`.
 
+  Every union of the names of an enumeration has its members, in their order, as the frozen array
+  `ALL` of the object of its name (`CrystalFamily.ALL`, `TensorKind.ALL`, `UniqueAxis.ALL`), so that
+  `OperationKind`, `Sense`, `AffineOperationKind` and `AxialSystem` are values as well as types.
   Each value is immutable, every list of a result frozen and typed `readonly`, and each value has
   a JSON form that reads back as the value; a reader of a JSON form checks its shape and types and
   refuses what the crate never gives (a zero direction, a field that the kind of the value does
@@ -244,7 +257,9 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     class of its family and the crate's text (`Setting(CrystalClass, "-3 2/m")`); its operations
     and generators, its symbols, the descriptions of its operations, the positions of its symbol
     along the symmetry directions, the site symmetry and the orbit of a direction or a face, the
-    point group that a site symmetry is, and its crystal forms. A result is immutable: copied, it
+    point group that a site symmetry is, and its crystal forms with the operations of their face
+    symmetry (`CrystalForm.face_symmetry_operations`); the crystal families with their symbols
+    (`CrystalFamily.symbol`, `PlaneCrystalFamily.symbol`). A result is immutable: copied, it
     is itself; a value with a constructor is pickled and copied as it is made again.
   - The groups with translations: the plane, frieze and line groups with their numbers, crystal
     systems, Patterson symmetries, the Bravais lattices and centring translations of the plane
@@ -276,12 +291,12 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     of a cell (`CellParameters`, `PlaneCellParameters`, `CellAngles`), made of their fields, with
     their lattice bases; the restrictions a setting of a point group puts on them
     (`Setting.cell_restrictions`, `CellRestrictions`, of `CellParameter`s and `CellAngle`s) and
-    its lattice basis (`Setting.lattice_basis`); the Bravais lattices of space (`BravaisLattice`)
-    and those of each lattice system; and the cells of the Bravais lattices of space and the
-    changes between them (`LatticeCell`, `CentredOrthorhombicCell` and `RhombohedralCell`, each a
-    class with one class per variant, `MonoclinicCell`, and the enumerations that name the cells,
-    `CellChoice` also made of its number), each enumeration with a default giving it by
-    `default()`.
+    its lattice basis (`Setting.lattice_basis`); the Bravais lattices of space (`BravaisLattice`,
+    with `is_centred`) and those of each lattice system; and the cells of the Bravais lattices of
+    space and the changes between them (`LatticeCell`, `CentredOrthorhombicCell` and
+    `RhombohedralCell`, each a class with one class per variant, `MonoclinicCell`, and the
+    enumerations that name the cells, `CellChoice` also made of its number), each enumeration with
+    a default giving it by `default()`.
   - Groups of a caller: `CartesianOp`, an orthogonal matrix with or without time reversal
     (`time_reversal`), described as ITA names it (`describe`, `CartesianOperationDescription`);
     `CartesianGroup`, one class generic over the time reversal of its operations, the operations of

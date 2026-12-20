@@ -151,6 +151,9 @@ pub(crate) mod sealed {
 /// The trait is sealed: the families are those of the crate.
 pub trait CatalogueKey: sealed::Key + Copy + Eq + Hash + Debug + 'static {
     /// Every key of the family, in its order.
+    ///
+    /// A slice, where the `ALL` of an enumeration of its own is an array `[Self; N]`: a constant
+    /// of a trait has one type for every implementor, and the number of keys differs by family.
     const ALL: &'static [Self];
 
     /// The 0-based position of the key in [`ALL`](Self::ALL).

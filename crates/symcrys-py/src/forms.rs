@@ -66,6 +66,16 @@ impl CrystalForm {
         with_dimension!(&self.0, AnyForm, |f| f.face_symmetry_symbol().to_owned())
     }
 
+    /// The face symmetry of the form: the indices, counted from 0, of the operations of the
+    /// setting that map its first face onto itself for every value of its indices, ascending.
+    ///
+    /// >>> from symcrys.crystal_classes import CrystalClass
+    /// >>> CrystalClass.Mm2.default_setting().crystal_forms()[-1].face_symmetry_operations()
+    /// [0, 1, 2, 3]
+    fn face_symmetry_operations(&self) -> Vec<usize> {
+        with_dimension!(&self.0, AnyForm, |f| f.face_symmetry_operations().to_vec())
+    }
+
     /// Whether the form is basic (characteristic) rather than limiting.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
@@ -109,11 +119,12 @@ impl CrystalForm {
     /// The fields, as the crate holds them.
     fn __repr__(&self, py: Python<'_>) -> PyResult<String> {
         Ok(format!(
-            "CrystalForm(letter={}, multiplicity={}, face_symmetry_symbol={}, is_basic={}, \
-             form_type={}, miller_indices={})",
+            "CrystalForm(letter={}, multiplicity={}, face_symmetry_symbol={}, \
+             face_symmetry_operations={:?}, is_basic={}, form_type={}, miller_indices={})",
             quoted(&self.letter()),
             self.multiplicity(),
             quoted(&self.face_symmetry_symbol()),
+            self.face_symmetry_operations(),
             if self.is_basic() { "True" } else { "False" },
             self.form_type(py)?.repr()?,
             self.miller_indices(py)?.repr()?

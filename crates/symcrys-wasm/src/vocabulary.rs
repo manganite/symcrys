@@ -217,6 +217,36 @@ pub fn crystal_system_crystal_family(
     )
 }
 
+/// `CrystalFamily.symbol(x)`: the symbol of the crystal family.
+///
+/// # Errors
+///
+/// A `TypeError` for a value that is no member.
+#[wasm_bindgen]
+pub fn crystal_family_symbol(
+    #[wasm_bindgen(unchecked_param_type = "string")] x: &JsValue,
+) -> Result<String, JsValue> {
+    Ok(member::<CrystalFamily>(x, "x", "CrystalFamily.symbol")?
+        .symbol()
+        .to_owned())
+}
+
+/// `PlaneCrystalFamily.symbol(x)`: the symbol of the crystal family of the plane.
+///
+/// # Errors
+///
+/// A `TypeError` for a value that is no member.
+#[wasm_bindgen]
+pub fn plane_crystal_family_symbol(
+    #[wasm_bindgen(unchecked_param_type = "string")] x: &JsValue,
+) -> Result<String, JsValue> {
+    Ok(
+        member::<PlaneCrystalFamily>(x, "x", "PlaneCrystalFamily.symbol")?
+            .symbol()
+            .to_owned(),
+    )
+}
+
 /// `PlaneCrystalSystem.crystalFamily(x)`: the crystal family of the system of the plane.
 ///
 /// # Errors

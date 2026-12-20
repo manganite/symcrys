@@ -19,6 +19,7 @@ import { Coordinates, readCoordinates, writeCoordinates } from './coordinates.js
 import { call, within } from './errors.js';
 import { Flat, Input } from './flat.js';
 import { Uvw } from './indices.js';
+import * as members from './members.js';
 import { Rational } from './rational.js';
 import { GIVEN, describe, given, instance, jsonObject, onlyOf, optional, sameOptional, sameRationals } from './values.js';
 
@@ -39,6 +40,23 @@ import { GIVEN, describe, given, instance, jsonObject, onlyOf, optional, sameOpt
  */
 export type OperationKind = 'Identity' | 'Inversion' | 'Rotation' | 'Rotoinversion' | 'Reflection';
 
+/** The constants of {@link OperationKind}, each the crate's. */
+export const OperationKind: {
+  /**
+   * The five kinds of a point operation, in the order of the variants.
+   *
+   * @example
+   * ```ts
+   * import { OperationKind } from 'symcrys';
+   *
+   * OperationKind.ALL; // => ['Identity', 'Inversion', 'Rotation', 'Rotoinversion', 'Reflection']
+   * ```
+   */
+  readonly ALL: readonly OperationKind[];
+} = Object.freeze({
+  ALL: members.OperationKind,
+});
+
 /**
  * The sense of a rotation or rotoinversion of order 3, 4 or 6 about its axis, by the name of its
  * variant: `Plus`, counter-clockwise, or `Minus`, clockwise.
@@ -54,6 +72,23 @@ export type OperationKind = 'Identity' | 'Inversion' | 'Rotation' | 'Rotoinversi
  * ```
  */
 export type Sense = 'Plus' | 'Minus';
+
+/** The constants of {@link Sense}, each the crate's. */
+export const Sense: {
+  /**
+   * The two senses, `+` and `-`.
+   *
+   * @example
+   * ```ts
+   * import { Sense } from 'symcrys';
+   *
+   * Sense.ALL; // => ['Plus', 'Minus']
+   * ```
+   */
+  readonly ALL: readonly Sense[];
+} = Object.freeze({
+  ALL: members.Sense,
+});
 
 /** The fields of a description of an operation as the native module gives them. */
 interface DescriptionParts {
@@ -755,6 +790,24 @@ export function positionsOf(data: Float64Array): readonly SymbolPosition[] {
 export type AffineOperationKind =
   | 'Identity' | 'Translation' | 'Rotation' | 'ScrewRotation' | 'Inversion' | 'Rotoinversion'
   | 'Reflection' | 'GlideReflection';
+
+/** The constants of {@link AffineOperationKind}, each the crate's. */
+export const AffineOperationKind: {
+  /**
+   * The eight kinds of an operation with a translation part, in the order of the
+   * variants.
+   *
+   * @example
+   * ```ts
+   * import { AffineOperationKind } from 'symcrys';
+   *
+   * AffineOperationKind.ALL.length; // => 8
+   * ```
+   */
+  readonly ALL: readonly AffineOperationKind[];
+} = Object.freeze({
+  ALL: members.AffineOperationKind,
+});
 
 /** The description of an affine operation that the crate wrote next. */
 function readAffineDescription(r: Flat): AffineOperationDescription {

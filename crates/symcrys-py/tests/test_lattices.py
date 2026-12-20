@@ -1155,3 +1155,48 @@ def test_every_enumeration_with_a_default_gives_one_of_its_members() -> None:
         assert isinstance(cls.default(), cls)
     assert MonoclinicCell.default().unique_axis is UniqueAxis.default()
     assert MonoclinicCell.default().cell_choice is CellChoice.default()
+
+
+CENTRINGS = "itc/vol-a-2016-table-2.1.1.2.md"
+CENTRINGS_HEAD = ["Symbol", "Centring type of cell", "Number of lattice points per cell",
+                  "Coordinates of lattice points within cell"]
+SYSTEMS = "itc/vol-a-table-2.1.1.1.md"
+
+
+def centring_points(heading: str) -> list[tuple[str, str, int]]:
+    """The centring types of a block of Table 2.1.1.2: symbol, centring type with its description
+    and the number of lattice points per cell."""
+    rows = table(section(CENTRINGS, heading), CENTRINGS_HEAD)
+    return [(r[0], r[1], int(r[2])) for r in rows]
+
+
+def test_a_bravais_lattice_is_centred_where_table_2_1_1_2_gives_more_than_one_point() -> None:
+    # The conventional cell of hR is the triple obverse cell of hexagonal axes, the description of
+    # R to which Table 2.1.1.2 gives three lattice points.
+    assert BravaisLattice.HR.conventional_cell() == LatticeCell.HR(
+        RhombohedralCell.Hexagonal(TripleHexagonalCell.R1, RhombohedralSetting.Obverse)
+    )
+    space = centring_points("Three dimensions")
+
+    def points(letter: str) -> int:
+        found = [n for s, c, n in space
+                 if s == letter and (letter != "R" or "'hexagonal axes'" in c)]
+        assert len(found) == 1, letter
+        return found[0]
+
+    printed = text(SYSTEMS).split("## Two dimensions")[0]
+    for lattice in BravaisLattice:
+        letter = lattice.symbol()[1:]
+        if letter == "S":
+            # The centrings S stands for, in brackets after it in Table 2.1.1.1: (mC, mA, mI).
+            match = re.search(rf"{lattice.symbol()} \(d\) \(([^)]*)\)", printed)
+            assert match is not None, lattice
+            counts = {points(c[1:]) for c in match.group(1).split(", ")}
+        else:
+            counts = {points(letter)}
+        assert len(counts) == 1, lattice
+        assert lattice.is_centred() == (counts.pop() > 1), lattice
+    plane = centring_points("Two dimensions")
+    for plane_lattice in PlaneBravaisLattice:
+        [n] = [n for s, _, n in plane if s == plane_lattice.symbol()[1:]]
+        assert plane_lattice.is_centred() == (n > 1), plane_lattice

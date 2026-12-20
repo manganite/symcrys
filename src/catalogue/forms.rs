@@ -23,6 +23,18 @@ pub enum HhlCondition {
     HLarger,
 }
 
+impl HhlCondition {
+    /// The two conditions, |h| < |l| first, as print lists the forms.
+    ///
+    /// ```
+    /// use symcrys::crystal_classes::HhlCondition;
+    ///
+    /// assert_eq!(HhlCondition::ALL.len(), 2);
+    /// assert_eq!(HhlCondition::ALL[0], HhlCondition::HSmaller);
+    /// ```
+    pub const ALL: [Self; 2] = [Self::HSmaller, Self::HLarger];
+}
+
 /// The eigensymmetry of a type of crystal form: the point group of the form as a figure of its
 /// own (ITA 2016 § 3.2.1.2.4, p. 723). Pedion and pinacoid have a non-crystallographic one, that of
 /// a cone or of a cylinder (a Curie group); every other type that of a crystal class, whatever the
@@ -96,7 +108,7 @@ pub enum LineCrystalFormType {
 
 impl LineCrystalFormType {
     /// Every type.
-    pub const ALL: &'static [Self] = &[Self::Pedion, Self::Pinacoid];
+    pub const ALL: [Self; 2] = [Self::Pedion, Self::Pinacoid];
 
     /// The key, the name, as `Display` writes it.
     pub(crate) const fn key(self) -> &'static str {
@@ -167,7 +179,7 @@ pub enum PlaneCrystalFormType {
 
 impl PlaneCrystalFormType {
     /// Every type, in the order in which they first occur among the plane point groups.
-    pub const ALL: &'static [Self] = &[
+    pub const ALL: [Self; 10] = [
         Self::SingleEdge,
         Self::PairOfParallelEdges,
         Self::PairOfEdges,
@@ -366,7 +378,7 @@ const fn class(c: CrystalClass) -> Eigensymmetry {
 
 impl CrystalFormType {
     /// Every type, in ITA's order.
-    pub const ALL: &'static [Self] = &[
+    pub const ALL: [Self; 47] = [
         Self::Pedion,
         Self::Pinacoid,
         Self::Sphenoid,
@@ -738,7 +750,7 @@ impl CrystalFormType {
 impl FormTypeData<3> for CrystalFormType {
     type Group = CrystalClass;
 
-    const ALL: &'static [Self] = Self::ALL;
+    const ALL: &'static [Self] = &Self::ALL;
 
     fn faces(self) -> usize {
         self.faces()
@@ -771,7 +783,7 @@ impl FormTypeData<2> for PlaneCrystalFormType {
     type Group = PlanePointGroup;
     type Condition = Infallible;
 
-    const ALL: &'static [Self] = Self::ALL;
+    const ALL: &'static [Self] = &Self::ALL;
 
     fn faces(self) -> usize {
         self.edges()
@@ -786,7 +798,7 @@ impl FormTypeData<1> for LineCrystalFormType {
     type Group = LinePointGroup;
     type Condition = Infallible;
 
-    const ALL: &'static [Self] = Self::ALL;
+    const ALL: &'static [Self] = &Self::ALL;
 
     fn faces(self) -> usize {
         self.faces()

@@ -161,6 +161,16 @@ impl<const N: usize> Work<N> {
         stabiliser.len()
     }
 
+    /// The face symmetry of a space of faces: the indices of the operations W of the setting with
+    /// h·W = h for every face h of the space, ascending. The relation holds in every basis, so
+    /// that the operations and the space of the working basis give it.
+    pub(super) fn face_symmetry(&self, space: &[[i64; N]]) -> Box<[usize]> {
+        let Ok(stabiliser) = action::stabiliser(&self.ops, |w| {
+            Ok::<_, Infallible>(space.iter().all(|&h| apply_to_face(w, h) == h))
+        });
+        stabiliser.into()
+    }
+
     /// The faces of the form of h, each once, in the order of the operations.
     pub(super) fn face_orbit(&self, h: [i64; N]) -> Vec<[i64; N]> {
         let Ok(faces) = action::images(&self.ops, |w| Ok::<_, Infallible>(apply_to_face(w, h)));

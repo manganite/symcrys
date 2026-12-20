@@ -24,6 +24,7 @@ import { Coordinates, readCoordinates, writeCoordinates } from './coordinates.js
 import { call, within } from './errors.js';
 import { Flat, Input } from './flat.js';
 import { Uvw } from './indices.js';
+import * as members from './members.js';
 import { Rational } from './rational.js';
 import { GIVEN, describe, frozen, given, instance, jsonObject, onlyOf, optional, sameNumbers, sameOptional, sameRationals } from './values.js';
 
@@ -49,6 +50,18 @@ export type SymmetryElementKind =
 /** The functions of {@link SymmetryElementKind}, each the crate's. */
 export const SymmetryElementKind: {
   /**
+   * The six kinds of symmetry element, in the order of the variants, which
+   * {@link SymmetryElementKind.compare} follows.
+   *
+   * @example
+   * ```ts
+   * import { SymmetryElementKind } from 'symcrys';
+   *
+   * SymmetryElementKind.ALL; // => ['Mirror', 'Glide', 'Rotation', 'Screw', 'Rotoinversion', 'Centre']
+   * ```
+   */
+  readonly ALL: readonly SymmetryElementKind[];
+  /**
    * Compares two kinds in the order of the crate, that of their variants: -1, 0 or 1.
    *
    * @throws TypeError where `a` or `b` is no `SymmetryElementKind`.
@@ -61,6 +74,7 @@ export const SymmetryElementKind: {
    */
   compare(a: SymmetryElementKind, b: SymmetryElementKind): -1 | 0 | 1;
 } = Object.freeze({
+  ALL: members.SymmetryElementKind,
   compare: (a: SymmetryElementKind, b: SymmetryElementKind) =>
     call(() => native.symmetry_element_kind_compare(a, b)),
 });

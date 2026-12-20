@@ -2,12 +2,12 @@
 // `CrystalForm`, a result that holds the data the crate gave, compared field by field, each field
 // as its own type compares (decision 22).
 
-import { jsonInteger, jsonLetter } from './arguments.js';
+import { jsonAscending, jsonInteger, jsonLetter } from './arguments.js';
 import * as native from '../pkg/symcrys_wasm.js';
 import { call, within } from './errors.js';
 import { Flat } from './flat.js';
 import { SymbolicIndices, readSymbolic } from './indices.js';
-import { GIVEN, describe, given, instance, jsonObject } from './values.js';
+import { GIVEN, describe, given, instance, jsonObject, sameNumbers } from './values.js';
 import type { CrystalFormType, LineCrystalFormType, PlaneCrystalFormType } from './vocabulary.js';
 
 /** The type of crystal form of any dimension. The layer's own name: a published declaration
@@ -21,6 +21,7 @@ export function formsOf(data: Float64Array): readonly CrystalForm<AnyFormType>[]
       const letter = t.text();
       const multiplicity = t.number();
       const faceSymmetrySymbol = t.text();
+      const faceSymmetryOperations = t.numbers();
       const isBasic = t.boolean();
       const formType = t.text();
       return given(
@@ -28,6 +29,7 @@ export function formsOf(data: Float64Array): readonly CrystalForm<AnyFormType>[]
         letter,
         multiplicity,
         faceSymmetrySymbol,
+        faceSymmetryOperations,
         isBasic,
         formType,
         given(SymbolicIndices, readSymbolic(t)),
@@ -58,6 +60,7 @@ export class CrystalForm<F> {
   readonly #letter: string;
   readonly #multiplicity: number;
   readonly #faceSymmetrySymbol: string;
+  readonly #faceSymmetryOperations: readonly number[];
   readonly #isBasic: boolean;
   readonly #formType: F;
   readonly #millerIndices: SymbolicIndices;
@@ -67,6 +70,7 @@ export class CrystalForm<F> {
     letter: string,
     multiplicity: number,
     faceSymmetrySymbol: string,
+    faceSymmetryOperations: readonly number[],
     isBasic: boolean,
     formType: F,
     millerIndices: SymbolicIndices,
@@ -77,6 +81,7 @@ export class CrystalForm<F> {
     this.#letter = letter;
     this.#multiplicity = multiplicity;
     this.#faceSymmetrySymbol = faceSymmetrySymbol;
+    this.#faceSymmetryOperations = faceSymmetryOperations;
     this.#isBasic = isBasic;
     this.#formType = formType;
     this.#millerIndices = millerIndices;
@@ -85,12 +90,13 @@ export class CrystalForm<F> {
 
   /**
    * Reads the JSON form that {@link CrystalForm.toJSON} writes, `{ letter, multiplicity,
-   * faceSymmetrySymbol, isBasic, formType, millerIndices }`, the Miller indices as the JSON form
-   * of `SymbolicIndices`, whose dimension tells the union of its type.
+   * faceSymmetrySymbol, faceSymmetryOperations, isBasic, formType, millerIndices }`, the Miller
+   * indices as the JSON form of `SymbolicIndices`, whose dimension tells the union of its type.
    *
    * @throws TypeError where `json` is no object of the fields of their types, or the type is none
-   * of the dimension of the indices; a `RangeError` for a letter that is not one character or a
-   * multiplicity below 1; a {@link SymcrysError} of the kind `Overflow` for a multiplicity beyond
+   * of the dimension of the indices; a `RangeError` for a letter that is not one character, a
+   * multiplicity below 1, or operations of the face symmetry that are none or not ascending; a
+   * {@link SymcrysError} of the kind `Overflow` for a multiplicity or an operation beyond
    * 2⁵³ − 1; the errors of {@link SymbolicIndices.fromJSON}.
    * @example
    * ```ts
@@ -108,7 +114,7 @@ export class CrystalForm<F> {
       const fields = jsonObject(
         json,
         'CrystalForm',
-        '{ letter, multiplicity, faceSymmetrySymbol, isBasic, formType, millerIndices }',
+        '{ letter, multiplicity, faceSymmetrySymbol, faceSymmetryOperations, isBasic, formType, millerIndices }',
         operation,
       );
       const { faceSymmetrySymbol, isBasic } = fields;
@@ -116,6 +122,14 @@ export class CrystalForm<F> {
       const multiplicity = jsonInteger(fields['multiplicity'], 'multiplicity', operation, 1);
       if (typeof faceSymmetrySymbol !== 'string') {
         throw new TypeError(`${operation}: faceSymmetrySymbol must be a string, not ${describe(faceSymmetrySymbol)}`);
+      }
+      const faceSymmetryOperations = jsonAscending(
+        fields['faceSymmetryOperations'],
+        'faceSymmetryOperations',
+        operation,
+      );
+      if (faceSymmetryOperations.length === 0) {
+        throw new RangeError(`${operation}: the face symmetry holds at least one operation`);
       }
       if (typeof isBasic !== 'boolean') {
         throw new TypeError(`${operation}: isBasic must be a boolean, not ${describe(isBasic)}`);
@@ -129,6 +143,7 @@ export class CrystalForm<F> {
         letter,
         multiplicity,
         faceSymmetrySymbol,
+        faceSymmetryOperations,
         isBasic,
         formType,
         millerIndices,
@@ -178,6 +193,23 @@ export class CrystalForm<F> {
    */
   faceSymmetrySymbol(): string {
     return this.#faceSymmetrySymbol;
+  }
+
+  /**
+   * The face symmetry of the form: the indices, counted from 0, into the operations of the
+   * setting of those that transform its first face (in the plane its first edge) onto itself for
+   * every value of its indices, ascending (ITA 2016 § 3.2.1.2.2, pp. 722–723). Their number is
+   * the order of the group over the multiplicity.
+   *
+   * @example
+   * ```ts
+   * import { CrystalClass } from 'symcrys';
+   *
+   * CrystalClass.of('mm2').defaultSetting().crystalForms().at(-1)?.faceSymmetryOperations(); // => [0, 1, 2, 3]
+   * ```
+   */
+  faceSymmetryOperations(): readonly number[] {
+    return this.#faceSymmetryOperations;
   }
 
   /**
@@ -231,13 +263,14 @@ export class CrystalForm<F> {
    * ```ts
    * import { LinePointGroup } from 'symcrys';
    *
-   * JSON.stringify(LinePointGroup.of('1').defaultSetting().crystalForms()[0]); // => '{"letter":"a","multiplicity":1,"faceSymmetrySymbol":"1","isBasic":true,"formType":"Pedion","millerIndices":{"text":"1","dimension":1}}'
+   * JSON.stringify(LinePointGroup.of('1').defaultSetting().crystalForms()[0]); // => '{"letter":"a","multiplicity":1,"faceSymmetrySymbol":"1","faceSymmetryOperations":[0],"isBasic":true,"formType":"Pedion","millerIndices":{"text":"1","dimension":1}}'
    * ```
    */
   toJSON(): {
     letter: string;
     multiplicity: number;
     faceSymmetrySymbol: string;
+    faceSymmetryOperations: readonly number[];
     isBasic: boolean;
     formType: F;
     millerIndices: SymbolicIndices;
@@ -246,6 +279,7 @@ export class CrystalForm<F> {
       letter: this.#letter,
       multiplicity: this.#multiplicity,
       faceSymmetrySymbol: this.#faceSymmetrySymbol,
+      faceSymmetryOperations: this.#faceSymmetryOperations,
       isBasic: this.#isBasic,
       formType: this.#formType,
       millerIndices: this.#millerIndices,
@@ -271,6 +305,7 @@ export class CrystalForm<F> {
       o.#letter === this.#letter &&
       o.#multiplicity === this.#multiplicity &&
       o.#faceSymmetrySymbol === this.#faceSymmetrySymbol &&
+      sameNumbers(o.#faceSymmetryOperations, this.#faceSymmetryOperations) &&
       o.#isBasic === this.#isBasic &&
       o.#formType === this.#formType &&
       o.#millerIndices.equals(this.#millerIndices)

@@ -60,6 +60,9 @@ test('the crystal systems and families are those of ITA', () => {
   throwsError(() => CrystalFamily.compare('Trigonal', 'Cubic'), TypeError);
   throwsError(() => PlaneCrystalSystem.compare('Cubic', 'Square'), TypeError);
   assert.ok(Object.isFrozen(CrystalSystem) && Object.isFrozen(CrystalFamily) && Object.isFrozen(PlaneCrystalSystem));
+  // The symbols of the crystal families, the column "Symbol" of the table.
+  assert.deepEqual(CrystalFamily.ALL.map(CrystalFamily.symbol), ['a', 'm', 'o', 't', 'h', 'c']);
+  throwsError(() => CrystalFamily.symbol('Trigonal'), TypeError);
 });
 
 test('the crystal families of the plane are those of ITA', () => {
@@ -74,6 +77,8 @@ test('the crystal families of the plane are those of ITA', () => {
   throwsError(() => PlaneCrystalSystem.crystalFamily('Trigonal'), TypeError);
   throwsError(() => PlaneCrystalFamily.compare('Monoclinic', 'Square'), TypeError);
   assert.ok(Object.isFrozen(PlaneCrystalFamily));
+  assert.deepEqual(PlaneCrystalFamily.ALL.map(PlaneCrystalFamily.symbol), ['m', 'o', 't', 'h']);
+  throwsError(() => PlaneCrystalFamily.symbol('Monoclinic'), TypeError);
 });
 
 test('the holohedries of the lattice systems are those of ITA', () => {
