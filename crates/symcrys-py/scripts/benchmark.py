@@ -149,13 +149,16 @@ CASES = [
         site_and_orbit,
         old_site_and_orbit,
     ),
+    # The operations computed before the clock starts, as symcrys computes its own; the group of
+    # the caller's list made on the first call.
     Case(
         "site_symmetry of m-3m, [110], the group made on the first call",
         200,
-        lambda p: held(
-            lambda: p.CartesianGroup(m3m(p).cartesian_operations()),
-            lambda g: g.site_symmetry([1.0, 1.0, 0.0]),
-        ),
+        lambda p: (
+            lambda ops: held(
+                lambda: p.CartesianGroup(ops), lambda g: g.site_symmetry([1.0, 1.0, 0.0])
+            )
+        )(m3m(p).cartesian_operations()),
         lambda o: (lambda ops: lambda: o.site_symmetry_of(ops, [1.0, 1.0, 0.0]))(
             o.operations("m-3m")
         ),
@@ -163,10 +166,9 @@ CASES = [
     Case(
         "orbit of m-3m, [110], the group made on the first call",
         200,
-        lambda p: held(
-            lambda: p.CartesianGroup(m3m(p).cartesian_operations()),
-            lambda g: g.orbit([1.0, 1.0, 0.0]),
-        ),
+        lambda p: (
+            lambda ops: held(lambda: p.CartesianGroup(ops), lambda g: g.orbit([1.0, 1.0, 0.0]))
+        )(m3m(p).cartesian_operations()),
         lambda o: (lambda ops: lambda: o.orbit_of(ops, [1.0, 1.0, 0.0]))(o.operations("m-3m")),
     ),
     Case(

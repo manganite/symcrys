@@ -191,9 +191,9 @@ pub(crate) fn equal_or_not(
 /// the operations of the group that fix it, the operations of the site-symmetry group, the
 /// lattice translation of each, its multiplicity (the length of its orbit) and whether it is
 /// general (fixed by the identity only). Generic over the site `X` (a `Uvw`, an `Hkl`, a point,
-/// `FractionArray` or `FloatArray`) and the operations `O` of the group asked (`PointOp` of a
-/// point group, `AffineOp` of a group with translations). A result that only the crate makes. The
-/// crate's
+/// `FractionArray` or `FloatArray`, or a Cartesian direction, a `FloatArray`) and the operations
+/// `O` of the group asked (`PointOp` of a point group, `AffineOp` of a group with translations,
+/// `CartesianOp` of a `CartesianGroup`). A result that only the crate makes. The crate's
 /// ``SiteSymmetry``, with its print sources:
 /// <https://docs.rs/symcrys/latest/symcrys/struct.SiteSymmetry.html>.
 ///
@@ -282,9 +282,18 @@ impl SiteSymmetry {
 
     /// The point group of the site-symmetry group, identified as a setting of a point group of
     /// the catalogue of its dimension (a crystal class, a plane point group, a point group of the
-    /// line), with the change of basis from its default setting.
+    /// line): of a direction, a face or a point an `Identified`, with the change of basis from its
+    /// default setting; of a Cartesian direction under a `CartesianGroup` a `CartesianIdentified`,
+    /// with the orientation that turns its default setting onto the operations, or `None` for a
+    /// group that is no crystallographic point group.
     ///
-    /// Raises `OverflowError` where an entry of the change does not fit.
+    /// Raises `OverflowError` where an entry of the change does not fit; of a Cartesian direction
+    /// under operations with time reversal, whose point group is a magnetic point group,
+    /// `TypeError` in space, which the package does not identify, and `ValueError` on the line
+    /// and in the plane, where the crate has no magnetic point groups.
+    ///
+    /// >>> CartesianGroup([CartesianOp([[-1.0, 0.0], [0.0, 1.0]])]).site_symmetry([0.0, 1.0]).point_group().key()
+    /// <PlanePointGroup.M: 'm'>
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> site = CrystalClass.FourOverMmm.default_setting().site_symmetry(Hkl(1, 1, 0))

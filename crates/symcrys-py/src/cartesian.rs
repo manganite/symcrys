@@ -594,9 +594,9 @@ fn magnetic_refused(n: usize, operation: &'static str) -> Refusal {
 }
 
 /// The Cartesian operations of a caller as a group (`crates/MAPPING.md`, rule Q): each checked to
-/// be orthogonal and of a crystallographic order within `tolerance`, the list closed within it and
-/// made exact once when the group is made, so that every question is asked of the group made
-/// exact; or the Cartesian group of a setting (`Setting.cartesian_group`). Generic over the time
+/// be orthogonal within `tolerance`, the list closed within it into a crystallographic point group
+/// or an icosahedral group and made exact once when the group is made, so that every question is
+/// asked of the group made exact; or the Cartesian group of a setting (`Setting.cartesian_group`). Generic over the time
 /// reversal `T` of its operations, `None` or `bool`: a group of operations with a time-reversal
 /// part is magnetic. No equality, as the crate gives none. The crate's ``CartesianGroup``, with
 /// its print sources: <https://docs.rs/symcrys/latest/symcrys/struct.CartesianGroup.html>.
@@ -618,18 +618,21 @@ pub(crate) struct CartesianGroup {
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pymethods]
 impl CartesianGroup {
-    /// The group of the operations `operations`, a sequence of `CartesianOp` of one dimension,
-    /// all without or all with time reversal: each checked to be orthogonal and of order 1, 2, 3,
-    /// 4 or 6 within `tolerance`, a tolerance of operations, `EPSILON` where it is not given; the
-    /// list closed within the tolerance and made exact, an operation within the tolerance of
-    /// another counted once. A list of the whole group keeps its order.
+    /// The group that the operations `operations`, a sequence of `CartesianOp` of one dimension,
+    /// all without or all with time reversal, generate, two matrices equal where no entry differs
+    /// by `tolerance` or more, a tolerance of operations, `EPSILON` where it is not given, made
+    /// exact: the identity first, then the operations of the list that are new, then products in
+    /// the order they are found; a list of the whole group, each operation once, keeps its order.
     ///
-    /// Raises `NotOrthogonalError`, `NotCrystallographicOrderError`, `NotClosedError` and
-    /// `NoGroupWithinError` for operations that are no group within the tolerance,
-    /// `OrderExceededError` for a group of more operations than a point group of the dimension
-    /// has, `InvalidToleranceError` for a tolerance that cannot hold, `ValueError` for an empty
-    /// list or operations of different dimensions, and `TypeError` for a value that is no sequence
-    /// of `CartesianOp` or operations both without and with time reversal.
+    /// Raises `NotOrthogonalError` for a matrix that is not orthogonal within the tolerance,
+    /// `NotCrystallographicOrderError` for an operation of the list, or an element it generates,
+    /// whose rotation part has an order other than 1, 2, 3, 4, 5 and 6 (the group is a
+    /// crystallographic point group or an icosahedral group), `OrderExceededError` for a group
+    /// beyond 240 elements, `NoGroupWithinError` where the closure does not settle into an exact
+    /// group near the operations, `InvalidToleranceError` for a tolerance that cannot hold,
+    /// `ValueError` for an empty list or operations of different dimensions, and `TypeError` for a
+    /// value that is no sequence of `CartesianOp` or operations both without and with time
+    /// reversal.
     ///
     /// >>> mirror = CartesianOp([[1.0, 0.0], [0.0, -1.0]])
     /// >>> four = CartesianOp([[0.0, -1.0], [1.0, 0.0]])

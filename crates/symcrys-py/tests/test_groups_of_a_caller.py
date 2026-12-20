@@ -22,7 +22,17 @@ import numpy as np
 import pytest
 
 import symcrys
-from printed import PLANE_GROUPS, Group, groups, indices, line_groups, table, text, value
+from printed import (
+    FRIEZE_GROUPS,
+    PLANE_GROUPS,
+    Group,
+    groups,
+    indices,
+    line_groups,
+    table,
+    text,
+    value,
+)
 from symcrys import (
     AffineGroup,
     AffineIdentified,
@@ -297,10 +307,16 @@ def test_the_operations_of_m3m_written_to_six_decimals_are_m3m_with_its_printed_
         identified = sites.point_group()
         assert identified is not None and identified.key() is CrystalClass(site.replace(".", ""))
         assert len(group.orbit(face)) == int(multiplicity)
-    # The descriptions name the kinds and orders of the setting's operations, each made exact.
-    assert [(d.kind, d.n) for d in group.describe_operations()] == [
-        (d.kind, d.n) for d in s.describe_operations()
-    ]
+    # The descriptions of the operations made exact are their printed Seitz symbols (ITA 2016
+    # Table 1.4.2.1, in the order of the printed general position of m-3m).
+    printed = seitz()
+    general = table(GENERAL_POSITIONS, ["Short", "Axes", "Page", "Multiplicity", "General position"])
+    [triplets] = [row[4].split() for row in general if row[0] == "m-3m"]
+    assert [triplet for triplet, _, _ in printed] == triplets
+    descriptions = group.describe_operations()
+    assert len(descriptions) == len(printed)
+    for d, (_, kind, symbol) in zip(descriptions, printed):
+        assert same_description(d, kind, symbol), symbol
 
 
 def test_a_group_in_another_orientation_is_identified_without_a_setting() -> None:
@@ -331,8 +347,9 @@ def test_a_group_in_another_orientation_is_identified_without_a_setting() -> Non
     assert identified is not None and identified.key() is CrystalClass.SixOverMmm
     with pytest.raises(symcrys.ToleranceBelowDeviationError):
         hexagonal.site_symmetry([0, 0, 1], tolerance=1e-9)
-    # A tolerance below the deviation also refuses the group.
-    with pytest.raises(symcrys.SymcrysError):
+    # A tolerance below the deviation also refuses the group: √3/2 written to six decimals is no
+    # orthogonal matrix within 10⁻⁹.
+    with pytest.raises(symcrys.NotOrthogonalError):
         CartesianGroup(rounded(CrystalClass.SixOverMmm.default_setting()), tolerance=1e-9)
     # A fivefold rotation generates a finite group that is no crystallographic point group.
     t = 2 * math.pi / 5
@@ -352,40 +369,54 @@ def seitz() -> list[tuple[str, str, str]]:
     return [(triplet, kind, symbol) for _, triplet, kind, _, symbol in rows[:48]]
 
 
+def printed_description(
+    kind: str, symbol: str
+) -> tuple[OperationKind, int, Sense | None, np.ndarray[Any, Any] | None]:
+    """The kind, n, sense and Cartesian axis of an operation of Table 1.4.2.1 by its printed type
+    (``-3^+``, ``m``) and Seitz symbol, in its orthonormal frame: the axis of a rotation or a
+    rotoinversion and the normal of a reflection are the direction of the subscript, which a
+    description gives as the unit vector whose first non-zero component is positive, the sense
+    turned with it. The type tells a rotoinversion, as the erratum of No. 32 reads it (the head of
+    the transcription)."""
+    m = re.fullmatch(r"(-?)(\d|m)(?:\^([+-]))?", kind)
+    assert m is not None, kind
+    bar, n, sense = m.groups()
+    if n == "1":
+        return (OperationKind.Inversion if bar else OperationKind.Identity), 1, None, None
+    subscript = re.search(r"_\{([-\d]+)\}", symbol)
+    assert subscript is not None, symbol
+    axis = [int(i) for i in re.findall(r"-?\d", subscript.group(1))]
+    flip = next(i for i in axis if i != 0) < 0
+    unit = np.array([-i if flip else i for i in axis], dtype=float)
+    expected_kind = (
+        OperationKind.Reflection if n == "m"
+        else OperationKind.Rotoinversion if bar else OperationKind.Rotation
+    )
+    expected_sense = None if sense is None else (
+        Sense.Plus if (sense == "+") != flip else Sense.Minus
+    )
+    return expected_kind, 2 if n == "m" else int(n), expected_sense, unit / np.linalg.norm(unit)
+
+
+def same_description(d: CartesianOperationDescription, kind: str, symbol: str) -> bool:
+    """Whether a description is that of the printed type and Seitz symbol (`printed_description`)."""
+    expected_kind, n, sense, axis = printed_description(kind, symbol)
+    if (d.kind, d.n, d.sense) != (expected_kind, n, sense):
+        return False
+    if axis is None or d.axis is None:
+        return axis is None and d.axis is None
+    return bool(np.allclose(d.axis, axis, atol=1e-12))
+
+
 def test_a_cartesian_operation_is_described_as_its_printed_seitz_symbol() -> None:
-    # The frame of these operations is orthonormal: the axis of a rotation or a rotoinversion
-    # and the normal of a reflection are the direction of the subscript, which the description
-    # gives as the unit vector whose first non-zero component is positive, the sense turned with
-    # it.
     for triplet, kind, symbol in seitz():
         d = CartesianOp(linear_part(triplet), time_reversal=True).describe()
         assert isinstance(d, CartesianOperationDescription) and d.has_time_reversal
-        m = re.fullmatch(r"(-?)(\d|m)(?:\^([+-]))?(?:_\{([-\d]+)\})?", symbol)
-        assert m is not None, symbol
-        _, n, sense, subscript = m.groups()
-        # The type, which the erratum of No. 32 reads for its symbol (the head of the
-        # transcription), tells a rotoinversion.
-        bar = kind.startswith("-")
-        if n == "1":
-            assert d.kind is (OperationKind.Inversion if bar else OperationKind.Identity)
-            assert d.n == 1 and d.axis is None and d.sense is None
-            continue
-        expected_kind = (
-            OperationKind.Reflection if n == "m"
-            else OperationKind.Rotoinversion if bar else OperationKind.Rotation
-        )
-        assert d.kind is expected_kind, symbol
-        assert d.n == (2 if n == "m" else int(n)), symbol
-        axis = [int(i) for i in re.findall(r"-?\d", subscript)]
-        flip = next(i for i in axis if i != 0) < 0
-        unit = np.array([-i if flip else i for i in axis], dtype=float)
-        assert d.axis is not None and np.allclose(d.axis, unit / np.linalg.norm(unit), atol=1e-15)
-        if sense is None:
-            assert d.sense is None, symbol
-        else:
-            plus = (sense == "+") != flip
-            assert d.sense is (Sense.Plus if plus else Sense.Minus), symbol
-        assert re.sub(r"\^[+-]$", "", kind).lstrip("-") == n
+        assert same_description(d, kind, symbol), symbol
+        # The axis is exact to the last bit.
+        _, _, _, axis = printed_description(kind, symbol)
+        if axis is not None:
+            assert d.axis is not None and np.allclose(d.axis, axis, atol=1e-15)
     # A matrix off by 10⁻⁵ is described within a tolerance above it, and refused below.
     off = CartesianOp([[0, -1 + 1e-5], [1, 0]])
     assert off.describe(tolerance=1e-4).n == 4
@@ -473,6 +504,18 @@ def test_the_refusals_of_cartesian_operations_and_groups() -> None:
     with pytest.raises(symcrys.NotOrthogonalError) as orthogonal:
         CartesianGroup([CartesianOp([[1, 0.1], [0, 1]])])
     assert orthogonal.value.index == 0 and orthogonal.value.deviation == pytest.approx(0.1)
+    # A rotation by 60.2°, within 0.02 of a sixfold one, does not settle into the exact group 6.
+    sixty = math.radians(60.2)
+    with pytest.raises(symcrys.NoGroupWithinError):
+        CartesianGroup(
+            [CartesianOp([[math.cos(sixty), -math.sin(sixty)], [math.sin(sixty), math.cos(sixty)]])],
+            tolerance=0.02,
+        )
+    # A rotation by 3·10⁻⁵ rad, three times the default tolerance, whose powers keep traces near
+    # that of the identity up to the largest order of a group of a caller, 240.
+    tiny = 3e-5
+    with pytest.raises(symcrys.OrderExceededError):
+        CartesianGroup([CartesianOp([[math.cos(tiny), -math.sin(tiny)], [math.sin(tiny), math.cos(tiny)]])])
     s = 2 * math.pi / 7
     with pytest.raises(symcrys.NotCrystallographicOrderError):
         CartesianGroup([CartesianOp([[math.cos(s), -math.sin(s)], [math.sin(s), math.cos(s)]])])
@@ -591,18 +634,27 @@ def test_a_group_in_another_origin_or_basis_is_identified_with_its_change() -> N
         difference = carried.translation_part() - element.translation_part()
         assert all(d.denominator == 1 for d in difference)
     # m-3m in the primitive basis of the lattice F (ITA 2016 Table 1.5.1.1, row 8, F → P): its
-    # point group is m-3m without a setting, the change of determinant ±1/4, as the cubic cell
-    # holds four lattice points.
+    # point group is m-3m without a setting, and the change carries the default setting onto the
+    # linear parts, P⁻¹·W·P for the operation W of the default setting that the correspondence
+    # names; its determinant is ±1/4, as the cubic cell holds four lattice points.
     primitive = CoordinateChange.from_linear(transformation(8))
     zero = [Fraction(0)] * 3
-    ops = [
-        SymOp(op.transformed(primitive).linear_part(), zero)
-        for op in CrystalClass.MBar3M.default_setting().operations()
-    ]
+    m3m = CrystalClass.MBar3M.default_setting().operations()
+    ops = [SymOp(op.transformed(primitive).linear_part(), zero) for op in m3m]
     space = AffineGroup(ops)
     point_group = space.point_group()
     assert isinstance(point_group, Identified) and point_group.key() is CrystalClass.MBar3M
     assert point_group.setting() is None
+    # The list is the whole group, each linear part once: the operations of the map are its
+    # linear parts, in its order.
+    assert space.is_complete()
+    assert [listed(op.linear_part()) for op in space.point_group_map().operations()] == [
+        listed(op.linear_part()) for op in ops
+    ]
+    assert sorted(point_group.correspondence()) == list(range(len(m3m)))
+    for op, j in zip(ops, point_group.correspondence()):
+        turned = m3m[j].transformed(point_group.change())
+        assert listed(turned.linear_part()) == listed(op.linear_part())
     p = [[Fraction(e) for e in row] for row in point_group.change().linear_part()]
     assert abs(determinant(p)) == abs(determinant(transformation(8)))
     with pytest.raises(ValueError, match="AffineGroup.space_group: a question of the groups of "
@@ -646,6 +698,14 @@ def test_the_refusals_of_a_group_with_translations() -> None:
         AffineGroup([SymOp([[1, 1], [0, 1]], [0, 0])])
     with pytest.raises(symcrys.OrderExceededError):
         AffineGroup([SymOp([[1]], [Fraction(1, 1000)])])
+    # A reflection of a basis in which no change of determinant 1 with entries −1, 0 and 1 carries
+    # a group of the catalogue onto it.
+    with pytest.raises(symcrys.NotConventionalError):
+        AffineGroup([SymOp([[-1, 3], [0, 1]], [0, 0])]).space_group()
+    # An origin of the change that no fraction the crate holds writes.
+    with pytest.raises(symcrys.OverflowError) as overflow:
+        AffineGroup([SymOp([[-1]], [Fraction(2**62 + 1, 2**62)])]).space_group()
+    assert overflow.value.operation == "AffineGroup.space_group"
     group = AffineGroup(PlaneGroup.P4mm.default_setting().operations())
     with pytest.raises(TypeError, match="AffineGroup.site_symmetry: an exact point is decided "
                                         "exactly: pass a tolerance with a point in floating point "
@@ -684,20 +744,35 @@ def test_the_map_onto_the_point_group_is_that_of_the_printed_general_position() 
         PLANE_POINT_GROUPS,
         ["Group", "Letter", "Form", "Edge form", "Point form", "Miller indices", "Or"],
     )
+    families: list[tuple[Any, list[Group], Any]] = [
+        (PlaneGroup, groups(PLANE_GROUPS), PlanePointGroup),
+        (FriezeGroup, groups(FRIEZE_GROUPS), PlanePointGroup),
+        (LineGroup, line_groups(), LinePointGroup),
+    ]
+    for key_type, printed, point_groups in families:
+        for g in printed:
+            s = key_type(g.symbol).default_setting()
+            m = s.point_group_map()
+            assert isinstance(m, PointGroupMap)
+            # The operations of the map are the distinct linear parts of the printed general
+            # position, in its order; each operation of the group, the (0,…,0)+ set first and then
+            # each further centring set, has the linear part of its coordinate.
+            general = [p for p in g.positions if p.site == "1"][0].coordinates
+            expected = linear_parts(general)
+            assert [listed(op.linear_part()) for op in m.operations()] == expected, g.symbol
+            centrings = len(re.findall(r"\)\+", g.fields.get("Centring", ""))) or 1
+            correspondence = m.correspondence()
+            assert correspondence == [expected.index(linear_part(c)) for c in general] * centrings
+            for i in range(len(expected)):
+                assert m.coset(i) == [k for k, c in enumerate(correspondence) if c == i]
+            assert m.coset(len(expected)) == []
+            # Its operations are those of the printed point group, and the map of a setting is
+            # that of a group of a caller of the setting's operations.
+            caller = AffineGroup(s.operations())
+            assert caller.point_group().key() is point_groups(g.fields["Point group"]), g.symbol
+            assert caller.point_group_map() == m
     for g in groups(PLANE_GROUPS):
-        s = PlaneGroup(g.symbol).default_setting()
-        ops = s.operations()
-        m = s.point_group_map()
-        assert isinstance(m, PointGroupMap) and m == AffineGroup(ops).point_group_map()
-        general = [p for p in g.positions if p.site == "1"][0].coordinates
-        expected = linear_parts(general)
-        assert [listed(op.linear_part()) for op in m.operations()] == expected, g.symbol
-        # Each operation of the group, of each centring, has the linear part of its coordinate.
-        correspondence = m.correspondence()
-        assert correspondence == [expected.index(linear_part(str(op))) for op in ops]
-        for i in range(len(expected)):
-            assert m.coset(i) == [k for k, c in enumerate(correspondence) if c == i]
-        assert m.coset(len(expected)) == []
+        m = PlaneGroup(g.symbol).default_setting().point_group_map()
         # The edge forms of its point group (ITA 2016 Table 3.2.3.1), where print gives them.
         for group, _, form, edge, _, miller, _ in forms:
             if group != g.fields["Point group"] or not edge or form != "basic":
@@ -706,10 +781,6 @@ def test_the_map_onto_the_point_group_is_that_of_the_printed_general_position() 
             face = Hkl(*indices(faces[0], 2))
             assert m.site_symmetry(face).multiplicity == len(faces), (g.symbol, edge)
             assert {e.image for e in m.orbit(face)} == {Hkl(*indices(f, 2)) for f in faces}
-    # The frieze and line groups: the map of a setting is that of the group of its operations.
-    for key in [*FriezeGroup, *LineGroup]:
-        s = key.default_setting()
-        assert s.point_group_map() == AffineGroup(s.operations()).point_group_map()
     # The point group of pm, the line group: m, of which [1] has the orbit [1], [-1].
     line = LineGroup.Pm.default_setting().point_group_map()
     assert [e.image for e in line.orbit(Uvw(1))] == [Uvw(1), Uvw(-1)]
@@ -752,6 +823,14 @@ def test_the_groups_and_results_are_values() -> None:
         assert isinstance(again, CartesianGroup) and again.operations() == group.operations()
         assert again.exact_operations() == group.exact_operations()
     assert "tolerance=0.0001" in repr(caller) and repr(of_setting).startswith("CartesianGroup([")
+    # The tolerance survives: a fourfold rotation 5·10⁻⁵ off, a group within 10⁻⁴ only, is made
+    # again within it.
+    loose = CartesianGroup([CartesianOp([[0, -1 + 5e-5], [1, 0]])], tolerance=1e-4)
+    with pytest.raises(symcrys.NotOrthogonalError):
+        CartesianGroup(loose.operations())
+    again_loose = pickle.loads(pickle.dumps(loose))
+    assert "tolerance=0.0001" in repr(again_loose)
+    assert again_loose.exact_operations() == loose.exact_operations()
     assert repr(magnetic) == "CartesianOp([[-1.0, 0.0], [0.0, 1.0]], time_reversal=True)"
     assert repr(affine).startswith("AffineGroup([SymOp(")
     # Equal where the crate's values are: a group of a caller by the operations given; no equality
@@ -759,9 +838,10 @@ def test_the_groups_and_results_are_values() -> None:
     assert affine == AffineGroup(list(ops)) != AffineGroup(PlaneGroup.C2mm.default_setting().operations())
     assert AffineGroup([SymOp.identity(1, affine=True)]) != AffineGroup([SymOp.identity(2, affine=True)])
     assert caller != CartesianGroup(cartesian_ops, tolerance=1e-4)
-    for value_ in (affine, caller, of_setting, magnetic):
-        assert copy.copy(value_) is value_ or value_ is magnetic
-        assert copy.deepcopy(value_) is value_ or value_ is magnetic
+    for value_ in (affine, caller, of_setting):
+        assert copy.copy(value_) is value_ and copy.deepcopy(value_) is value_
+    # An operation is copied as its constructor makes it again, an equal value.
+    assert copy.copy(magnetic) == magnetic and copy.deepcopy(magnetic) == magnetic
     for unhashable in (affine, magnetic):
         with pytest.raises(TypeError):
             hash(unhashable)
@@ -791,5 +871,7 @@ def test_the_groups_and_results_are_values() -> None:
     # The arrays of the results are not writeable.
     assert not magnetic.matrix().flags.writeable and magnetic.matrix().dtype == np.float64
     assert not results[2].orientation().flags.writeable
-    # The operations of a group made of a setting's Cartesian operations are those of the setting.
+    # A consistency check beside the identification of the Cartesian group of each setting, which
+    # `test_the_cartesian_group_of_a_setting_has_the_printed_site_symmetries_of_the_faces` holds
+    # to print: a group of a caller of a setting's Cartesian operations is identified as it is.
     assert CartesianGroup(of_setting.operations()).point_group() == of_setting.point_group()
