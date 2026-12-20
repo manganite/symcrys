@@ -391,7 +391,7 @@ def test_the_wyckoff_positions_carry_the_printed_moments() -> None:
         assert (found.multiplicity(), found.site_symmetry_symbol()) == \
             (int(position.split()[0]), site), coordinates
         k = [str(c) for c in found.coordinates()].index(coordinates)
-        assert found.moments()[k].tolist() == moment(printed), coordinates
+        assert np.array_equal(found.moments()[k], moment(printed)), coordinates
         assert found.site_symmetry_operations() == sorted(found.site_symmetry_operations())
         checked += 1
     assert checked == 25

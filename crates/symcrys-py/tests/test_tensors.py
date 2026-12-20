@@ -109,7 +109,7 @@ def test_the_crystal_classes_have_the_printed_numbers_of_components() -> None:
         # A vector of one component lies along the printed direction.
         if m := re.fullmatch(r"\+ \(1\) \[(\d)(\d)(\d)\].*", pyro):
             basis = setting.tensor_form(PYROELECTRIC).basis()
-            assert basis.tolist() == [[float(c) for c in m.groups()]], group
+            assert np.array_equal(basis, [[float(c) for c in m.groups()]]), group
     # The printed numbers of the classes with each property: 10 pyroelectric, 20 piezoelectric,
     # 15 optically active.
     m = re.search(r"There are (\d+) pyroelectric, (\d+) piezoelectric, \d+ enantiomorphic and "
@@ -163,9 +163,10 @@ def test_the_piezoelectric_tensor_of_the_cubic_classes_is_yariv_s() -> None:
     for group in (CrystalClass.Bar43M, CrystalClass.Two3):
         form = group.default_setting().tensor_form(PIEZOELECTRIC)
         assert len(form.parameters()) == int(row[3])
-        [basis] = form.basis().tolist()
-        assert {i for i, x in enumerate(basis) if x != 0} == nonzero
-        assert len({basis[i] for i in nonzero}) == 1
+        basis = form.basis()
+        assert basis.shape == (1, 27)
+        assert set(np.flatnonzero(basis[0]).tolist()) == nonzero
+        assert len(set(basis[0, sorted(nonzero)].tolist())) == 1
         assert form.relations().shape == (27 - len(form.parameters()), 27)
         assert not form.basis().flags.writeable and form.basis().dtype == np.float64
     # The same form from the operations of -43m written to six decimals, a caller's group.
@@ -376,7 +377,7 @@ def test_a_tensor_turns_into_another_frame_as_its_kind_says() -> None:
 
 def test_an_orthogonal_matrix_is_checked_within_its_tolerance() -> None:
     m = OrthogonalMatrix([[0.6, 0.8], [-0.8, 0.6]])
-    assert m.matrix().tolist() == [[0.6, 0.8], [-0.8, 0.6]] and m.is_proper()
+    assert np.array_equal(m.matrix(), [[0.6, 0.8], [-0.8, 0.6]]) and m.is_proper()
     assert not m.matrix().flags.writeable
     assert OrthogonalMatrix([[1.0, 1e-4], [0.0, 1.0]], tolerance=1e-3).is_proper()
     with pytest.raises(symcrys.NotOrthogonalError):
@@ -423,7 +424,7 @@ def test_voigt_s_notation_is_that_of_print() -> None:
     for quantity, factor in (("strain", VoigtFactor.Two), ("stress", VoigtFactor.One)):
         relations = voigt_relations(quantity)
         expected = [f * components[i][j] for f, (i, j) in (relations[a] for a in range(6))]
-        assert tensor.to_voigt([factor]).tolist() == expected, quantity
+        assert np.array_equal(tensor.to_voigt([factor]), expected), quantity
         assert Tensor.read_voigt(SYMMETRIC, expected, [factor]) == tensor
     # The piezoelectric d_iα = d_ijk + d_ikj for α = 4, 5, 6 (§ 1.1.4.10.3, p. 24): d14 = 1 of
     # the factor 2 is d_123 = d_132 = 1/2.
@@ -432,7 +433,7 @@ def test_voigt_s_notation_is_that_of_print() -> None:
     d14 = [[0, 0, 0, 1, 0, 0], [0] * 6, [0] * 6]
     d = Tensor.read_voigt(PIEZOELECTRIC, d14, [VoigtFactor.Two])
     assert d.components()[component(0, 1, 2)] == d.components()[component(0, 2, 1)] == 0.5
-    assert d.to_voigt([VoigtFactor.Two]).tolist() == d14
+    assert np.array_equal(d.to_voigt([VoigtFactor.Two]), d14)
     assert d.to_voigt([VoigtFactor.One]).shape == (3, 6)
     # Symmetric in the first pair, 6 × 3; rank 4 with symmetric pairs, 6 × 6.
     first = TensorSpec(TensorRank.Three, TensorKind.Polar, IntrinsicSymmetry.SymmetricFirstPair)
