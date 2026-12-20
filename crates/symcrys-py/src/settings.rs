@@ -1073,8 +1073,7 @@ impl Setting {
     /// The form of a property tensor under the group in this setting, in the Cartesian frame of
     /// `cartesian_operations`, a `TensorForm`: of a crystal class of the specification `spec`, a
     /// `TensorSpec`; of a magnetic point group of a `MagneticTensorSpec`, whose time-odd tensor
-    /// changes sign under an operation with time reversal (ITC Vol. D § 1.1.4.7, p. 16, and
-    /// § 1.5.1.1, p. 107).
+    /// changes sign under an operation with time reversal. Computed once.
     ///
     /// Raises `TypeError` for a specification of the other kind, a value that is no
     /// specification, or a setting of a family without property tensors.

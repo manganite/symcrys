@@ -139,9 +139,9 @@ class TensorProperty(_Written, _Read):
     Piezoelectric = "piezoelectric"
 
     def spec(self) -> TensorSpec:
-        """The specification of the tensor of the property (ITC Vol. D § 1.1.4.10, p. 24): the
-        pyroelectric vector polar, the ferroaxial vector axial, the gyration tensor axial and
-        symmetric, the piezoelectric tensor of rank 3 symmetric in its last pair.
+        """The specification of the tensor of the property: the pyroelectric vector polar, the
+        ferroaxial vector axial, the gyration tensor axial of rank 2 symmetric in its pair, the
+        piezoelectric tensor polar of rank 3 symmetric in its last pair.
 
         >>> TensorProperty.Pyroelectric.spec()
         TensorSpec(<TensorRank.One: 'One'>, <TensorKind.Polar: 'polar'>, <IntrinsicSymmetry.General: 'general'>)
@@ -151,10 +151,10 @@ class TensorProperty(_Written, _Read):
 
 class MagneticTensorProperty(_Written, _Read):
     """A property of a magnetic point group that is the question whether a tensor is allowed: the
-    four of `TensorProperty`, time-even, and the time-odd ferrotoroidicity, ferromagnetism (ITC
-    Vol. D Table 1.5.2.4, p. 113), the linear magnetoelectric effect (Table 1.5.8.1, p. 139) and
-    piezomagnetism (Table 1.5.7.1, p. 135). Its value is the crate's text; the class makes the
-    member from it and from a member of `TensorProperty`, the same property.
+    four of `TensorProperty`, time-even, and the time-odd ferrotoroidicity, ferromagnetism, the
+    linear magnetoelectric effect and piezomagnetism (ITC Vol. D § 1.5, pp. 105–149). Its value is
+    the crate's text; the class makes the member from it and from a member of `TensorProperty`,
+    the same property.
 
     The crate's ``MagneticTensorProperty``: <https://docs.rs/symcrys/latest/symcrys/enum.MagneticTensorProperty.html>.
 
@@ -183,10 +183,10 @@ class MagneticTensorProperty(_Written, _Read):
         return cls[_native.magnetic_tensor_property_read(value)]
 
     def spec(self) -> MagneticTensorSpec:
-        """The specification of the tensor of the property, with its time parity: the
-        magnetization axial and time-odd, the magnetoelectric tensor axial of rank 2 and time-odd
-        (ITC Vol. D § 1.5.8.1, p. 140), the piezomagnetic tensor axial of rank 3, symmetric in its
-        last pair and time-odd (§ 1.5.7, p. 134); those of `TensorProperty` time-even.
+        """The specification of the tensor of the property, with its time parity: the toroidal
+        moment polar and time-odd, the magnetization axial and time-odd, the magnetoelectric
+        tensor axial of rank 2 and time-odd, the piezomagnetic tensor axial of rank 3, symmetric in
+        its last pair and time-odd; those of `TensorProperty` time-even.
 
         >>> MagneticTensorProperty.Ferromagnetic.spec().time_parity()
         <TimeParity.Odd: 'odd'>
@@ -211,7 +211,7 @@ class MagneticTensorProperty(_Written, _Read):
 
 class TensorKind(_Written, _Read):
     """The kind of a property tensor: polar, or axial, which changes sign under an improper
-    operation (ITC Vol. D § 1.1.4.5.3, p. 14). Its value is the crate's text.
+    operation (ITC Vol. D § 1.1.4.5.3.3, p. 14). Its value is the crate's text.
 
     The crate's ``TensorKind``: <https://docs.rs/symcrys/latest/symcrys/enum.TensorKind.html>.
 
@@ -267,9 +267,9 @@ class TensorRank(_Ordered):
 
 class IntrinsicSymmetry(_Written, _Read):
     """The intrinsic symmetry of a property tensor, the permutations of its indices that leave it
-    unchanged (ITC Vol. D § 1.1.4.10, pp. 24–27): none, the first or the last pair symmetric, all
-    indices, the first pair antisymmetric, both pairs symmetric, and both pairs symmetric and
-    exchangeable. Its value is the crate's text.
+    unchanged: none, the first or the last pair symmetric, all indices, the first pair
+    antisymmetric, both pairs symmetric, and both pairs symmetric and exchangeable. Its value is
+    the crate's text.
 
     The crate's ``IntrinsicSymmetry``: <https://docs.rs/symcrys/latest/symcrys/enum.IntrinsicSymmetry.html>.
 
@@ -304,7 +304,7 @@ class IntrinsicSymmetry(_Written, _Read):
 
 class TimeParity(_Written, _Read):
     """The time parity of a property tensor of a magnetic point group: even, or odd, which changes
-    sign under time reversal (ITC Vol. D § 1.5.1.1, p. 107). Its value is the crate's text.
+    sign under time reversal. Its value is the crate's text.
 
     The crate's ``TimeParity``: <https://docs.rs/symcrys/latest/symcrys/enum.TimeParity.html>.
 

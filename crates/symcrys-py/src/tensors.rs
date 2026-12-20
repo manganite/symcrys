@@ -26,8 +26,8 @@ use crate::sites::equal_or_not;
 use crate::vocabulary::Member;
 
 /// The specification of a property tensor: its rank, its kind (polar or axial) and its intrinsic
-/// symmetry, which the crate checks to apply at the rank (ITC Vol. D § 1.1.4.10, pp. 24–27). A
-/// value, compared and hashed by its fields. The crate's ``TensorSpec``, with its print sources:
+/// symmetry, which the crate checks to apply at the rank. A value, compared and hashed by its
+/// fields. The crate's ``TensorSpec``, with its print sources:
 /// <https://docs.rs/symcrys/latest/symcrys/struct.TensorSpec.html>.
 ///
 /// >>> spec = TensorSpec(TensorRank.Three, TensorKind.Polar, IntrinsicSymmetry.SymmetricLastPair)
@@ -84,7 +84,7 @@ impl TensorSpec {
     }
 
     /// The kind, polar or axial, a member of `TensorKind`: an axial tensor changes sign under an
-    /// improper operation (ITC Vol. D § 1.1.4.5.3, p. 14).
+    /// improper operation (ITC Vol. D § 1.1.4.5.3.3, p. 14).
     ///
     /// >>> TensorProperty.Ferroaxial.spec().kind()
     /// <TensorKind.Axial: 'axial'>
@@ -136,8 +136,8 @@ impl TensorSpec {
 }
 
 /// The specification of a property tensor of a magnetic point group: a `TensorSpec` and its
-/// time parity, of a time-odd tensor, which changes sign under an operation with time reversal
-/// (ITC Vol. D § 1.5.1.1, p. 107). A value, compared and hashed by its fields. The crate's
+/// time parity, odd for a tensor that changes sign under an operation with time reversal. A
+/// value, compared and hashed by its fields. The crate's
 /// ``MagneticTensorSpec``, with its print sources:
 /// <https://docs.rs/symcrys/latest/symcrys/struct.MagneticTensorSpec.html>.
 ///
@@ -276,10 +276,11 @@ impl TakesSpec for Magnetic {
     }
 }
 
-/// The form of a property tensor under a group (ITC Vol. D § 1.1.4.7, p. 16): its components
-/// numbered in base 3, the first index the slowest; a basis of the invariant tensors, one row per
-/// parameter; the parameters, the indices of the components that are free; and the relations, one
-/// row per other component, its value in the parameters. A result that only the crate makes. The
+/// The form of a property tensor under a point group of space: which Cartesian components it may
+/// have and how they depend on each other, its 3ⁿ components of the rank n numbered in base 3,
+/// the indices x, y, z = 0, 1, 2, the first index the slowest; the allowed tensors as the rows of
+/// a basis, one per free parameter, and the relations of the other components. A result that only
+/// the crate makes. The
 /// crate's ``TensorForm``, with its print sources:
 /// <https://docs.rs/symcrys/latest/symcrys/struct.TensorForm.html>.
 ///
@@ -319,9 +320,10 @@ impl TensorForm {
         self.0.rank().object(py)
     }
 
-    /// A basis of the invariant tensors, one row per parameter, each of the 3ⁿ components of
-    /// rank n in base 3: the row of a parameter is the tensor with that parameter 1 and the
-    /// others 0.
+    /// The allowed tensors as the span of rows of the 3ⁿ components of the rank n in reduced row
+    /// echelon form: one row per parameter, 1 at its own component and 0 at those of the others,
+    /// so that every allowed tensor is the sum of the rows times the values of their parameters.
+    /// No row where the tensor vanishes.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> CrystalClass.Four.default_setting().tensor_form(TensorProperty.Ferroaxial.spec()).basis()
@@ -330,8 +332,8 @@ impl TensorForm {
         rows_result(py, self.0.basis(), self.width())
     }
 
-    /// The parameters, the free components, each as the list of its n indices from 0 to 2, in the
-    /// order of the rows of `basis`.
+    /// The parameters, one per row of `basis`, each as the list of the n indices of its component
+    /// (``[0, 1, 1]`` for xyy): each the lowest component independent of those before it.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> CrystalClass.Two22.default_setting().tensor_form(TensorProperty.Gyrotropic.spec()).parameters()
@@ -344,9 +346,9 @@ impl TensorForm {
             .collect()
     }
 
-    /// The relations, one row per component that is no parameter, in the order of the
-    /// components: the coefficients of the parameters, in the order of `parameters`, of which the
-    /// component is the sum.
+    /// The relations, one row r per component c that is no parameter, ascending, with Σ r·t = 0
+    /// for every allowed tensor t: t_c less its value in the parameters; a row with a single 1
+    /// says that the component vanishes.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> CrystalClass.SixMm.default_setting().tensor_form(TensorProperty.Pyroelectric.spec()).relations()
@@ -674,8 +676,8 @@ impl Tensor {
 
     /// The tensor in the frame of the orthogonal matrix `matrix`, an `OrthogonalMatrix` of its
     /// dimension, whose rows are the new axes in the old frame: T'ᵢⱼ… = Rᵢₖ Rⱼₗ … Tₖₗ…, an axial
-    /// tensor also multiplied by det R (ITC Vol. D § 1.1.4.5.3, p. 14). It keeps the tolerance of
-    /// this tensor.
+    /// tensor also multiplied by det R (ITC Vol. D § 1.1.3.2, eq. (1.1.3.2), p. 7; the sign of an
+    /// axial tensor, § 1.1.4.5.3.3, p. 14). It keeps the tolerance of this tensor.
     ///
     /// Raises `OutOfRangeError` for a component beyond the range of `float`, `ValueError` for a
     /// matrix of another dimension, and `TypeError` for a value that is no `OrthogonalMatrix`.

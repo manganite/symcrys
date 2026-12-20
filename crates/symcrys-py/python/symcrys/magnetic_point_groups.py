@@ -312,7 +312,7 @@ class MagneticPointGroup(_PointGroupKey):
     @property
     def kind(self) -> str:
         """The variant of the group, which a ``match`` reads: ``"White"``, ``"Grey"`` or
-        ``"BlackWhite"`` (types I, II and III, ITC Vol. D § 1.5.2, p. 110).
+        ``"BlackWhite"`` (types I, II and III, ITA 2016 § 3.6.2.1, p. 852).
 
         >>> MagneticPointGroup("4'").kind, MagneticPointGroup("41'").kind
         ('BlackWhite', 'Grey')
@@ -383,9 +383,10 @@ class MagneticPointGroup(_PointGroupKey):
         )
 
     def schoenflies_symbol(self) -> str:
-        """The Schoenflies symbol, subscripts written inline, as ITC Vol. D Table 1.5.2.3
-        (pp. 111–112) prints it: of a black-and-white group the class followed by its unitary
-        subgroup in parentheses (``D4h(D2h)``), of a grey group the class followed by ``R``.
+        """The Schoenflies symbol, subscripts written inline, as ITC Vol. D writes it: that of the
+        class for a white group (``S6`` for ``-3``); ``GR`` for a grey group (``D4R``, Table
+        1.5.2.1, p. 110); ``G(H)`` for a black-and-white group, H the class of the operations
+        without time reversal (Table 1.5.2.3, pp. 111–112). It names no orientation.
 
         >>> MagneticPointGroup("4'/mmm'").schoenflies_symbol()
         'D4h(D2h)'
@@ -393,10 +394,11 @@ class MagneticPointGroup(_PointGroupKey):
         return _native.key_schoenflies_symbol(type(self).__name__, self._position())
 
     def shubnikov_symbol(self) -> str:
-        """The Shubnikov symbol of ITC Vol. D Table 1.5.2.3 (pp. 111–112), as print shows it: an
-        element with time reversal underlined (the combining low line U+0332 after its
-        character), the overbar as the combining overbar U+0305 after its digit, ``·`` for the
-        centred dot.
+        """The Shubnikov symbol of ITC Vol. D Table 1.5.2.3 (pp. 111–112), as print shows it: the
+        overbar, a rotoreflection, as the combining overbar U+0305 and the underline, an element
+        combined with time reversal, as the combining low line U+0332, each after its character,
+        ``·`` for the centred dot; of a grey group its class, a centred dot and an underlined 1. It
+        names no orientation.
 
         >>> MagneticPointGroup("2'").shubnikov_symbol()
         '2̲'

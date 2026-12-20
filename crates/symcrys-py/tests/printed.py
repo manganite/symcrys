@@ -256,3 +256,69 @@ def value(component: str, parameters: dict[str, Fraction]) -> Fraction:
     """A printed coordinate (``-x+1/2``, ``2x``, ``1/4``) at the values of its parameters."""
     terms = linear(component)
     return sum((c * (parameters[k] if k else 1) for k, c in terms.items()), Fraction(0))
+
+
+# The magnetic point groups and the property tensors: ITC Vol. D Chapters 1.1 and 1.5, ITA 2016
+# Table 3.2.2.1, Litvin 2007 and Yariv 1975, each as its transcription writes it.
+
+MAGNETIC_GROUPS = "itc/vol-d-table-1.5.2.3.md"
+MAGNETIC_HEAD = ["System", "Schoenflies", "Shubnikov", "Short", "Full", "Symmetry operators"]
+
+
+def operator_count(printed: str) -> int:
+    """The number of the operations a printed list of operators names (``1, 2_z, ±4'_z``,
+    ``3(2_⊥)``): ``n(op)`` n of them, an operator with ``±`` two."""
+    total = 0
+    for op in printed.split(", "):
+        m = re.fullmatch(r"(\d+)\((.*)\)", op)
+        n, name = (int(m.group(1)), m.group(2)) if m else (1, op)
+        total += n * (2 if name.startswith("±") else 1)
+    return total
+
+
+def shubnikov(printed: str) -> str:
+    """A Shubnikov symbol of the transcription as print shows it: an underlined element (``_2``)
+    with the combining low line U+0332 after its character, an overbar (``-6``) with the
+    combining overline U+0305, the low line first where both mark one, ``.`` the centred dot."""
+    out = ""
+    i = 0
+    while i < len(printed):
+        underlined = printed[i] == "_"
+        i += underlined
+        barred = printed[i] == "-"
+        i += barred
+        c = "·" if printed[i] == "." else printed[i]
+        out += c + ("̲" if underlined else "") + ("̅" if barred else "")
+        i += 1
+    return out
+
+
+def moment(printed: str) -> list[list[int]]:
+    """The integer matrix of a printed magnetic moment (``[u,2u,0]``, ``[-u+v,-u,w]``): its rows
+    the components, its columns the coefficients of u, v and w."""
+    rows = []
+    for component in printed.strip("[]").split(","):
+        row = [0, 0, 0]
+        for sign, digits, parameter in re.findall(r"([+-]?)(\d*)([uvw])", component):
+            row["uvw".index(parameter)] += (-1 if sign == "-" else 1) * int(digits or 1)
+        rows.append(row)
+    return rows
+
+
+# The pairs of indices of Voigt's notation, α = 1 … 6 for 11, 22, 33, 23, 31, 12 (ITC Vol. D
+# § 1.1.4.10.2, eq. (1.1.4.6), p. 24), 0-based.
+VOIGT_PAIRS = [(0, 0), (1, 1), (2, 2), (1, 2), (2, 0), (0, 1)]
+
+
+def voigt_symbols(rows: list[str]) -> tuple[set[str], list[int]]:
+    """The independent coefficients of a printed matrix in Voigt's notation (``L14 0 -2L22``),
+    each named once without its sign and factor, and the indices of its zero entries, row by
+    row."""
+    names: set[str] = set()
+    zeros: list[int] = []
+    for i, entry in enumerate(" ".join(rows).split()):
+        if entry == "0":
+            zeros.append(i)
+        else:
+            names.add(re.sub(r"^-?\d*", "", entry))
+    return names, zeros
