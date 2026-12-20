@@ -28,6 +28,7 @@ import {
   TripleHexagonalCell,
   UniqueAxis,
 } from 'symcrys';
+import * as symcrys from 'symcrys';
 
 /** Asserts that `f` throws a `SymcrysError` of the kind, with the data given. */
 function throwsKind(f, kind, data) {
@@ -245,4 +246,28 @@ test('a member or a cell of no type of the crate is refused', () => {
   throwsError(() => CellChoice.from(256), RangeError, 'CellChoice.from: n must be 1, 2 or 3, the numbers of the cell choices, not 256');
   throwsError(() => CellChoice.from(1.5), TypeError, 'CellChoice.from: n must be an integer, not 1.5');
   throwsKind(() => CellChoice.from(2 ** 53), 'Overflow', { operation: 'CellChoice.from' });
+});
+
+test('ALL of an enumeration holds its members in the order of the crate', async () => {
+  const found = await members();
+  let checked = 0;
+  for (const [type, list] of found) {
+    const namespace = symcrys[type];
+    // A key is a class of singletons, whose ALL the test of the keys holds; the cells of a
+    // Bravais lattice have no ALL in the crate, and so none here.
+    if (typeof namespace !== 'object' || namespace.ALL === undefined) continue;
+    assert.deepEqual(namespace.ALL, list.map(({ name }) => name), type);
+    assert.ok(Object.isFrozen(namespace.ALL), type);
+    checked += 1;
+  }
+  assert.equal(checked, 29);
+});
+
+test('the centred Bravais lattices are those of the centring types of ITA', () => {
+  // ITA 2016 Table 2.1.1.2 (p. 144): the centring types S (C, A, B or I), I and F hold two or four
+  // lattice points per cell, R three in its description with hexagonal axes, the conventional cell
+  // of hR; P one.
+  assert.deepEqual(BravaisLattice.ALL.filter(BravaisLattice.isCentred), ['MS', 'OS', 'OI', 'OF', 'TI', 'HR', 'CI', 'CF']);
+  throwsError(() => BravaisLattice.isCentred('Oc'), TypeError);
+  throwsError(() => BravaisLattice.isCentred(3), TypeError);
 });

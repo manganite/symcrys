@@ -227,6 +227,25 @@ pub enum CrystalSystem {
 }
 
 impl CrystalSystem {
+    /// The seven crystal systems, in the order of ITA 2016 Table 3.2.2.1 (p. 738), which `Ord`
+    /// follows.
+    ///
+    /// ```
+    /// use symcrys::crystal_classes::CrystalSystem;
+    ///
+    /// assert_eq!(CrystalSystem::ALL.len(), 7);
+    /// assert_eq!(CrystalSystem::ALL[0], CrystalSystem::Triclinic);
+    /// ```
+    pub const ALL: [Self; 7] = [
+        Self::Triclinic,
+        Self::Monoclinic,
+        Self::Orthorhombic,
+        Self::Tetragonal,
+        Self::Trigonal,
+        Self::Hexagonal,
+        Self::Cubic,
+    ];
+
     /// The crystal family (ITA 2016 Table 2.1.1.1, p. 143): the trigonal and the hexagonal systems
     /// form the hexagonal crystal family, every other crystal system the crystal family of its
     /// name. Convention data: the classification of that table.
@@ -300,6 +319,49 @@ pub enum CrystalFamily {
     Hexagonal,
     /// Cubic, c.
     Cubic,
+}
+
+impl CrystalFamily {
+    /// The six crystal families of space, in the order of ITA 2016 Table 2.1.1.1 (p. 143), which
+    /// `Ord` follows.
+    ///
+    /// ```
+    /// use symcrys::crystal_classes::CrystalFamily;
+    ///
+    /// assert_eq!(CrystalFamily::ALL.len(), 6);
+    /// assert_eq!(CrystalFamily::ALL[0], CrystalFamily::Triclinic);
+    /// ```
+    pub const ALL: [Self; 6] = [
+        Self::Triclinic,
+        Self::Monoclinic,
+        Self::Orthorhombic,
+        Self::Tetragonal,
+        Self::Hexagonal,
+        Self::Cubic,
+    ];
+
+    /// The symbol (ITA 2016 Table 2.1.1.1, p. 143): `a`, `m`, `o`, `t`, `h` or `c`, the first
+    /// letter of the symbols of its Bravais lattices ([`BravaisLattice::symbol`]). Vocabulary: the
+    /// symbols of that table, which the International Union of Crystallography adopted in 1985 (de
+    /// Wolff et al., _Acta Cryst._ A41, 278 (1985)).
+    ///
+    /// ```
+    /// use symcrys::crystal_classes::CrystalFamily;
+    ///
+    /// assert_eq!(CrystalFamily::Triclinic.symbol(), "a");
+    /// assert_eq!(CrystalFamily::Hexagonal.symbol(), "h");
+    /// ```
+    #[must_use]
+    pub const fn symbol(self) -> &'static str {
+        match self {
+            Self::Triclinic => "a",
+            Self::Monoclinic => "m",
+            Self::Orthorhombic => "o",
+            Self::Tetragonal => "t",
+            Self::Hexagonal => "h",
+            Self::Cubic => "c",
+        }
+    }
 }
 
 /// A lattice system (ITA 2016 Table 1.3.4.1, p. 39): the Bravais lattices of one holohedry, a
@@ -417,6 +479,18 @@ pub enum AxialSystem {
     Hexagonal,
     /// Rhombohedral axes.
     Rhombohedral,
+}
+
+impl AxialSystem {
+    /// The two axial systems, hexagonal and rhombohedral axes.
+    ///
+    /// ```
+    /// use symcrys::lattices::AxialSystem;
+    ///
+    /// assert_eq!(AxialSystem::ALL.len(), 2);
+    /// assert_eq!(AxialSystem::ALL[0], AxialSystem::Hexagonal);
+    /// ```
+    pub const ALL: [Self; 2] = [Self::Hexagonal, Self::Rhombohedral];
 }
 
 /// A kind of conventional coordinate system of space (ITA 2016 Table 2.1.1.1, p. 143, and

@@ -267,6 +267,22 @@ pub enum PlaneCrystalSystem {
 }
 
 impl PlaneCrystalSystem {
+    /// The four crystal systems of the plane, in the order of ITA 2016 Table 2.1.1.1 (p. 143, block
+    /// "Two dimensions"), which `Ord` follows.
+    ///
+    /// ```
+    /// use symcrys::plane_point_groups::PlaneCrystalSystem;
+    ///
+    /// assert_eq!(PlaneCrystalSystem::ALL.len(), 4);
+    /// assert_eq!(PlaneCrystalSystem::ALL[0], PlaneCrystalSystem::Oblique);
+    /// ```
+    pub const ALL: [Self; 4] = [
+        Self::Oblique,
+        Self::Rectangular,
+        Self::Square,
+        Self::Hexagonal,
+    ];
+
     /// The crystal family (ITA 2016 Table 2.1.1.1, p. 143): in the plane every crystal system forms
     /// the crystal family of its name (ITA 2016 § 1.3.4.4.4, p. 40). Convention data: the
     /// classification of that table.
@@ -341,6 +357,44 @@ pub enum PlaneCrystalFamily {
     Square,
     /// Hexagonal, h.
     Hexagonal,
+}
+
+impl PlaneCrystalFamily {
+    /// The four crystal families of the plane, in the order of ITA 2016 Table 2.1.1.1 (p. 143,
+    /// block "Two dimensions"), which `Ord` follows.
+    ///
+    /// ```
+    /// use symcrys::plane_point_groups::PlaneCrystalFamily;
+    ///
+    /// assert_eq!(PlaneCrystalFamily::ALL.len(), 4);
+    /// assert_eq!(PlaneCrystalFamily::ALL[0], PlaneCrystalFamily::Oblique);
+    /// ```
+    pub const ALL: [Self; 4] = [
+        Self::Oblique,
+        Self::Rectangular,
+        Self::Square,
+        Self::Hexagonal,
+    ];
+
+    /// The symbol (ITA 2016 Table 2.1.1.1, p. 143, block "Two dimensions"): `m`, `o`, `t` or
+    /// `h`, the first letter of the symbols of its Bravais lattices
+    /// ([`PlaneBravaisLattice::symbol`]). Vocabulary: the symbols of that table.
+    ///
+    /// ```
+    /// use symcrys::plane_point_groups::PlaneCrystalFamily;
+    ///
+    /// assert_eq!(PlaneCrystalFamily::Oblique.symbol(), "m");
+    /// assert_eq!(PlaneCrystalFamily::Square.symbol(), "t");
+    /// ```
+    #[must_use]
+    pub const fn symbol(self) -> &'static str {
+        match self {
+            Self::Oblique => "m",
+            Self::Rectangular => "o",
+            Self::Square => "t",
+            Self::Hexagonal => "h",
+        }
+    }
 }
 
 /// A lattice system of the plane: the Bravais lattices of one holohedry, four in two dimensions

@@ -879,13 +879,13 @@ fn enums_are_written_in_kebab_case_and_lattice_cells_by_their_symbol() {
 
 #[test]
 fn every_kind_of_crystal_form_is_written_in_its_text_form_and_read_back() {
-    for &t in CrystalFormType::ALL {
+    for t in CrystalFormType::ALL {
         assert_eq!(round_trip(&t), json!(t.to_string()));
     }
-    for &t in PlaneCrystalFormType::ALL {
+    for t in PlaneCrystalFormType::ALL {
         assert_eq!(round_trip(&t), json!(t.to_string()));
     }
-    for &t in LineCrystalFormType::ALL {
+    for t in LineCrystalFormType::ALL {
         assert_eq!(round_trip(&t), json!(t.to_string()));
     }
 }

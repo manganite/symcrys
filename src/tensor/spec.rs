@@ -63,6 +63,18 @@ pub enum TensorKind {
     Axial,
 }
 
+impl TensorKind {
+    /// The two kinds, polar and axial.
+    ///
+    /// ```
+    /// use symcrys::TensorKind;
+    ///
+    /// assert_eq!(TensorKind::ALL.len(), 2);
+    /// assert_eq!(TensorKind::ALL[0], TensorKind::Polar);
+    /// ```
+    pub const ALL: [Self; 2] = [Self::Polar, Self::Axial];
+}
+
 /// Whether time reversal changes the sign of a tensor (ITC Vol. D: time-even, time-odd).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[must_use]
@@ -71,6 +83,18 @@ pub enum TimeParity {
     Even,
     /// Changes sign under an operation with time reversal.
     Odd,
+}
+
+impl TimeParity {
+    /// The two parities, even and odd.
+    ///
+    /// ```
+    /// use symcrys::TimeParity;
+    ///
+    /// assert_eq!(TimeParity::ALL.len(), 2);
+    /// assert_eq!(TimeParity::ALL[0], TimeParity::Even);
+    /// ```
+    pub const ALL: [Self; 2] = [Self::Even, Self::Odd];
 }
 
 /// The symmetry of a tensor under permutation of its own indices, independent of the crystal,

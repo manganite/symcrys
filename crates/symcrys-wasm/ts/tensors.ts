@@ -36,6 +36,17 @@ export type TensorKind = 'Polar' | 'Axial';
 /** The functions of {@link TensorKind}, each the crate's. */
 export const TensorKind: {
   /**
+   * The two kinds, polar and axial.
+   *
+   * @example
+   * ```ts
+   * import { TensorKind } from 'symcrys';
+   *
+   * TensorKind.ALL; // => ['Polar', 'Axial']
+   * ```
+   */
+  readonly ALL: readonly TensorKind[];
+  /**
    * The text form, the name in lower case, which {@link TensorKind.parse} reads.
    *
    * @throws TypeError where `x` is no `TensorKind`.
@@ -61,6 +72,7 @@ export const TensorKind: {
    */
   parse(text: string): TensorKind;
 } = Object.freeze({
+  ALL: members.TensorKind,
   format: (x: TensorKind) => call(() => native.tensor_kind_format(x)),
   parse: (text: string) => call(() => native.tensor_kind_parse(text)) as TensorKind,
 });
@@ -236,6 +248,17 @@ export type TimeParity = 'Even' | 'Odd';
 /** The functions of {@link TimeParity}, each the crate's. */
 export const TimeParity: {
   /**
+   * The two parities, even and odd.
+   *
+   * @example
+   * ```ts
+   * import { TimeParity } from 'symcrys';
+   *
+   * TimeParity.ALL; // => ['Even', 'Odd']
+   * ```
+   */
+  readonly ALL: readonly TimeParity[];
+  /**
    * The text form, the name in lower case, which {@link TimeParity.parse} reads.
    *
    * @throws TypeError where `x` is no `TimeParity`.
@@ -261,6 +284,7 @@ export const TimeParity: {
    */
   parse(text: string): TimeParity;
 } = Object.freeze({
+  ALL: members.TimeParity,
   format: (x: TimeParity) => call(() => native.time_parity_format(x)),
   parse: (text: string) => call(() => native.time_parity_parse(text)) as TimeParity,
 });
@@ -386,6 +410,17 @@ export type VoigtFactor = 'One' | 'Two';
 /** The functions of {@link VoigtFactor}, each the crate's. */
 export const VoigtFactor: {
   /**
+   * The two factors, 1 and 2.
+   *
+   * @example
+   * ```ts
+   * import { VoigtFactor } from 'symcrys';
+   *
+   * VoigtFactor.ALL.map(VoigtFactor.factor); // => [1, 2]
+   * ```
+   */
+  readonly ALL: readonly VoigtFactor[];
+  /**
    * The factor as a number, 1 or 2.
    *
    * @throws TypeError where `x` is no `VoigtFactor`.
@@ -398,6 +433,7 @@ export const VoigtFactor: {
    */
   factor(x: VoigtFactor): number;
 } = Object.freeze({
+  ALL: members.VoigtFactor,
   factor: (x: VoigtFactor) => call(() => native.voigt_factor_factor(x)),
 });
 

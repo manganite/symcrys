@@ -157,8 +157,8 @@ export function jsonDirection<T extends readonly number[]>(components: T, name: 
 }
 
 /** The array `name` of 0-based indices of a JSON form where the crate gives them ascending, each
- * once (the operations of a site symmetry, of an entry of an orbit and of a Wyckoff position, the
- * vertices of a facet): a `RangeError` for indices not ascending. Every reader of such a list
+ * once (the operations of a site symmetry, of an entry of an orbit, of a Wyckoff position and of
+ * the face symmetry of a crystal form, the vertices of a facet): a `RangeError` for indices not ascending. Every reader of such a list
  * reads it here. */
 export function jsonAscending(value: unknown, name: string, operation: string): readonly number[] {
   const indices = jsonIntegers(value, name, operation, 0);

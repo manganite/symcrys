@@ -6,7 +6,9 @@
 //!   general position first, the origin `o` last where it is a position of its own.
 //! - **Forms:** per position the basic form and the limiting form, with the name of the edge form
 //!   and the first of the printed edges.
-//! - **Edges:** the printed edges of each form are the orbit of its first edge under the group.
+//! - **Edges:** the printed edges of each form are the orbit of its first edge under the group,
+//!   and its face symmetry the operations that fix its first printed edge, as many as the order
+//!   of the group over the number of printed edges.
 
 mod common;
 
@@ -179,6 +181,20 @@ fn every_plane_point_group_has_the_edge_forms_ita_prints() {
             if let Some(i) = indices.i() {
                 assert_eq!(i.value(Hkl([H, K])), Ok(-(h + k)), "{label}");
             }
+            // Its face symmetry: the operations W with (h k)·W = (h k), as many as the order of
+            // the group over the number of printed edges.
+            let fixing: Vec<usize> = s
+                .operations()
+                .iter()
+                .enumerate()
+                .filter(|(_, op)| {
+                    let w = op.linear_part().rows();
+                    [h * w[0][0] + k * w[1][0], h * w[0][1] + k * w[1][1]] == [h, k]
+                })
+                .map(|(i, _)| i)
+                .collect();
+            assert_eq!(fixing.len() * edges.len(), s.operations().len(), "{label}");
+            assert_eq!(form.face_symmetry_operations(), fixing, "{label}");
             // The printed edges are the orbit of the first under the group.
             let orbit: BTreeSet<[i64; 2]> = s
                 .orbit(Hkl(edges[0]))

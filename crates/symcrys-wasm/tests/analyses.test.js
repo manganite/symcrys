@@ -283,6 +283,19 @@ test('the crystal forms are the face forms of ITA', () => {
     ['c', 4, 'TetragonalPrism', '1,0,0'], ['b', 4, 'TetragonalPrism', '1,1,0'], ['a', 2, 'Pinacoid', '0,0,1'],
   ]);
   assert.equal(tetragonal.at(-1).faceSymmetrySymbol(), '4mm');
+  // The face symmetry of each form: the operations that fix its printed first face at general
+  // values of its letters, as many as the order of the group over the multiplicity.
+  const operations = CrystalClass.of('4/mmm').defaultSetting().operations();
+  const values = { h: 7, k: 3, l: 1 };
+  for (const f of tetragonal) {
+    const face = String(f.millerIndices()).split(',').map((x) => values[x] ?? Number(x));
+    const fixing = operations
+      .map((op, i) => [op.linearPart(), i])
+      .filter(([w]) => [0, 1, 2].every((j) => face.reduce((sum, h, i) => sum + h * w[i][j], 0) === face[j]))
+      .map(([, i]) => i);
+    assert.deepEqual(f.faceSymmetryOperations(), fixing, f.letter());
+    assert.equal(fixing.length * f.multiplicity(), 16, f.letter());
+  }
   const scalenohedral = CrystalClass.of('-42m').defaultSetting().crystalForms();
   assert.deepEqual(scalenohedral.map((f) => [f.letter(), f.isBasic(), f.formType()]), [
     ['d', true, 'TetragonalScalenohedron'], ['d', false, 'DitetragonalPrism'], ['d', false, 'TetragonalDipyramid'],
@@ -312,6 +325,10 @@ test('a crystal form reads back from its JSON form and compares field by field',
   throwsError(() => CrystalForm.fromJSON({ ...json, letter: 'ab' }), RangeError);
   throwsError(() => CrystalForm.fromJSON({ ...json, multiplicity: 0 }), RangeError);
   throwsError(() => CrystalForm.fromJSON({ ...json, isBasic: 'yes' }), TypeError);
+  throwsError(() => CrystalForm.fromJSON({ ...json, faceSymmetryOperations: [] }), RangeError);
+  throwsError(() => CrystalForm.fromJSON({ ...json, faceSymmetryOperations: [1, 0] }), RangeError);
+  throwsError(() => CrystalForm.fromJSON({ ...json, faceSymmetryOperations: 'all' }), TypeError);
+  throwsKind(() => CrystalForm.fromJSON({ ...json, faceSymmetryOperations: [0, 2 ** 53] }), 'Overflow');
   throwsKind(() => CrystalForm.fromJSON({ ...json, millerIndices: { text: 'q', dimension: 3 } }), 'Parse');
   throwsError(() => a.equals(null), TypeError);
 });

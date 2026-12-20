@@ -52,7 +52,7 @@ impl FromStr for CrystalFormType {
         crate::error::named("CrystalFormType::from_str", || {
             kind_of_key(
                 text,
-                Self::ALL,
+                &Self::ALL,
                 Self::key,
                 "the key of a type of crystal form, such as tetragonal-prism",
             )
@@ -80,7 +80,7 @@ impl FromStr for PlaneCrystalFormType {
         crate::error::named("PlaneCrystalFormType::from_str", || {
             kind_of_key(
                 text,
-                Self::ALL,
+                &Self::ALL,
                 Self::key,
                 "the key of a type of edge form, such as pair-of-parallel-edges",
             )
@@ -108,7 +108,7 @@ impl FromStr for LineCrystalFormType {
         crate::error::named("LineCrystalFormType::from_str", || {
             kind_of_key(
                 text,
-                Self::ALL,
+                &Self::ALL,
                 Self::key,
                 "the key of a type of crystal form of the line: pedion or pinacoid",
             )
@@ -193,11 +193,11 @@ mod tests {
 
     #[test]
     fn every_text_form_reads_back() {
-        for &t in CrystalFormType::ALL {
+        for t in CrystalFormType::ALL {
             assert_eq!(t.to_string().parse(), Ok(t));
             assert_eq!(t.eigensymmetry().to_string().parse(), Ok(t.eigensymmetry()));
         }
-        for &t in PlaneCrystalFormType::ALL {
+        for t in PlaneCrystalFormType::ALL {
             assert_eq!(t.to_string().parse(), Ok(t));
         }
         assert_eq!(
@@ -207,7 +207,7 @@ mod tests {
         for bad in ["pair", "pedion", "pair_of_edges", ""] {
             assert!(bad.parse::<PlaneCrystalFormType>().is_err(), "{bad}");
         }
-        for &t in LineCrystalFormType::ALL {
+        for t in LineCrystalFormType::ALL {
             assert_eq!(t.to_string().parse(), Ok(t));
         }
         assert_eq!(" Pinacoid ".parse(), Ok(LineCrystalFormType::Pinacoid));

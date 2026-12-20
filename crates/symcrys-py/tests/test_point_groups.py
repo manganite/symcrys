@@ -291,6 +291,8 @@ def test_the_systems_families_and_laue_classes_are_those_of_table_2_1_1_1() -> N
             continue
         system = CrystalSystem[row[2]]
         assert system.crystal_family() is CrystalFamily[family]
+        if row[0]:
+            assert CrystalFamily[family].symbol() == row[1]
         for symbol, marker in groups(row[3]):
             key = CrystalClass(symbol)
             assert key.crystal_system() is system
@@ -298,6 +300,7 @@ def test_the_systems_families_and_laue_classes_are_those_of_table_2_1_1_1() -> N
     for row in table(plane, SYSTEMS_HEAD):
         plane_system = PlaneCrystalSystem[row[2]]
         assert plane_system.crystal_family() is PlaneCrystalFamily[row[0].split()[0]]
+        assert plane_system.crystal_family().symbol() == row[1]
         assert plane_system.lattice_systems() == [PlaneLatticeSystem[row[2]]]
         for symbol, marker in groups(row[3]):
             plane_key = PlanePointGroup(symbol)
@@ -518,8 +521,14 @@ def test_every_printed_setting_has_the_printed_face_forms() -> None:
         entry: {row[4]: row[5] for row in rows}
         for entry, rows in entries(WYCKOFF_POSITIONS, positions_head).items()
     }
+    multiplicities_of = {
+        entry: {row[4]: int(row[3]) for row in rows}
+        for entry, rows in entries(WYCKOFF_POSITIONS, positions_head).items()
+    }
     for (short, axes), rows in printed.items():
-        forms: list[CrystalForm[CrystalFormType]] = setting(short, axes).crystal_forms()
+        s = setting(short, axes)
+        forms: list[CrystalForm[CrystalFormType]] = s.crystal_forms()
+        linear_parts = [op.linear_part() for op in s.operations()]
         assert len(forms) == len(rows), short
         for f, row in zip(forms, rows):
             assert f.letter() == row[3]
@@ -527,6 +536,13 @@ def test_every_printed_setting_has_the_printed_face_forms() -> None:
             assert names(row[5])[0] in f.form_type().names()
             assert str(f.miller_indices()) == row[6]
             assert f.multiplicity() == f.form_type().faces()
+            # The face symmetry: the operations W with h·W = h for the printed first face at
+            # general values of its letters, as many as the order over the printed multiplicity.
+            h = indices(row[6], 3)
+            fixing = [i for i, w in enumerate(linear_parts) if tuple(h @ w) == h]
+            assert f.face_symmetry_operations() == fixing, (short, row[3], row[6])
+            multiplicity = multiplicities_of[(short, axes)][f.letter()]
+            assert len(fixing) * multiplicity == len(linear_parts), (short, row[3])
             # The symmetry of the faces is the printed site symmetry of the position, oriented
             # where print orients it.
             printed_site = sites_of[(short, axes)][f.letter()]

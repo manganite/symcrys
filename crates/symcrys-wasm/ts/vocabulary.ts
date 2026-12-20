@@ -37,6 +37,18 @@ export type CrystalSystem =
 /** The functions of {@link CrystalSystem}, each the crate's. */
 export const CrystalSystem: {
   /**
+   * The seven crystal systems, in the order of ITA 2016 Table 3.2.2.1 (p. 738), which
+   * {@link CrystalSystem.compare} follows.
+   *
+   * @example
+   * ```ts
+   * import { CrystalSystem } from 'symcrys';
+   *
+   * CrystalSystem.ALL.length; // => 7
+   * ```
+   */
+  readonly ALL: readonly CrystalSystem[];
+  /**
    * The crystal family of the system (ITA 2016 Table 2.1.1.1, p. 143): the trigonal and the
    * hexagonal systems form the hexagonal crystal family.
    *
@@ -75,6 +87,7 @@ export const CrystalSystem: {
    */
   compare(a: CrystalSystem, b: CrystalSystem): -1 | 0 | 1;
 } = Object.freeze({
+  ALL: members.CrystalSystem,
   crystalFamily: (x: CrystalSystem) => call(() => native.crystal_system_crystal_family(x)) as CrystalFamily,
   latticeSystems: (x: CrystalSystem) =>
     Object.freeze(call(() => native.crystal_system_lattice_systems(x)) as LatticeSystem[]),
@@ -102,6 +115,31 @@ export type CrystalFamily =
 /** The functions of {@link CrystalFamily}, each the crate's. */
 export const CrystalFamily: {
   /**
+   * The six crystal families of space, in the order of ITA 2016 Table 2.1.1.1 (p. 143), which
+   * {@link CrystalFamily.compare} follows.
+   *
+   * @example
+   * ```ts
+   * import { CrystalFamily } from 'symcrys';
+   *
+   * CrystalFamily.ALL.map(CrystalFamily.symbol); // => ['a', 'm', 'o', 't', 'h', 'c']
+   * ```
+   */
+  readonly ALL: readonly CrystalFamily[];
+  /**
+   * The symbol of the crystal family (ITA 2016 Table 2.1.1.1, p. 143): `a`, `m`, `o`, `t`, `h` or
+   * `c`, the first letter of the symbols of its Bravais lattices.
+   *
+   * @throws TypeError where `x` is no `CrystalFamily`.
+   * @example
+   * ```ts
+   * import { CrystalFamily } from 'symcrys';
+   *
+   * CrystalFamily.symbol('Triclinic'); // => 'a'
+   * ```
+   */
+  symbol(x: CrystalFamily): string;
+  /**
    * Compares two families in the order of Table 2.1.1.1: -1, 0 or 1.
    *
    * @throws TypeError where `a` or `b` is no `CrystalFamily`.
@@ -114,6 +152,8 @@ export const CrystalFamily: {
    */
   compare(a: CrystalFamily, b: CrystalFamily): -1 | 0 | 1;
 } = Object.freeze({
+  ALL: members.CrystalFamily,
+  symbol: (x: CrystalFamily) => call(() => native.crystal_family_symbol(x)),
   compare: (a: CrystalFamily, b: CrystalFamily) => call(() => native.crystal_family_compare(a, b)),
 });
 
@@ -137,6 +177,18 @@ export type PlaneCrystalSystem = 'Oblique' | 'Rectangular' | 'Square' | 'Hexagon
 
 /** The functions of {@link PlaneCrystalSystem}, each the crate's. */
 export const PlaneCrystalSystem: {
+  /**
+   * The four crystal systems of the plane, in the order of ITA 2016 Table 2.1.1.1 (p. 143), which
+   * {@link PlaneCrystalSystem.compare} follows.
+   *
+   * @example
+   * ```ts
+   * import { PlaneCrystalSystem } from 'symcrys';
+   *
+   * PlaneCrystalSystem.ALL; // => ['Oblique', 'Rectangular', 'Square', 'Hexagonal']
+   * ```
+   */
+  readonly ALL: readonly PlaneCrystalSystem[];
   /**
    * Compares two systems of the plane in the order of Table 2.1.1.1: -1, 0 or 1.
    *
@@ -176,6 +228,7 @@ export const PlaneCrystalSystem: {
    */
   latticeSystems(x: PlaneCrystalSystem): readonly PlaneLatticeSystem[];
 } = Object.freeze({
+  ALL: members.PlaneCrystalSystem,
   compare: (a: PlaneCrystalSystem, b: PlaneCrystalSystem) =>
     call(() => native.plane_crystal_system_compare(a, b)),
   crystalFamily: (x: PlaneCrystalSystem) =>
@@ -205,6 +258,31 @@ export type PlaneCrystalFamily = 'Oblique' | 'Rectangular' | 'Square' | 'Hexagon
 /** The functions of {@link PlaneCrystalFamily}, each the crate's. */
 export const PlaneCrystalFamily: {
   /**
+   * The four crystal families of the plane, in the order of ITA 2016 Table 2.1.1.1 (p. 143), which
+   * {@link PlaneCrystalFamily.compare} follows.
+   *
+   * @example
+   * ```ts
+   * import { PlaneCrystalFamily } from 'symcrys';
+   *
+   * PlaneCrystalFamily.ALL.map(PlaneCrystalFamily.symbol); // => ['m', 'o', 't', 'h']
+   * ```
+   */
+  readonly ALL: readonly PlaneCrystalFamily[];
+  /**
+   * The symbol of the crystal family of the plane (ITA 2016 Table 2.1.1.1, p. 143, block "Two
+   * dimensions"): `m`, `o`, `t` or `h`, the first letter of the symbols of its Bravais lattices.
+   *
+   * @throws TypeError where `x` is no `PlaneCrystalFamily`.
+   * @example
+   * ```ts
+   * import { PlaneCrystalFamily } from 'symcrys';
+   *
+   * PlaneCrystalFamily.symbol('Oblique'); // => 'm'
+   * ```
+   */
+  symbol(x: PlaneCrystalFamily): string;
+  /**
    * Compares two families of the plane in the order of Table 2.1.1.1: -1, 0 or 1.
    *
    * @throws TypeError where `a` or `b` is no `PlaneCrystalFamily`.
@@ -217,6 +295,8 @@ export const PlaneCrystalFamily: {
    */
   compare(a: PlaneCrystalFamily, b: PlaneCrystalFamily): -1 | 0 | 1;
 } = Object.freeze({
+  ALL: members.PlaneCrystalFamily,
+  symbol: (x: PlaneCrystalFamily) => call(() => native.plane_crystal_family_symbol(x)),
   compare: (a: PlaneCrystalFamily, b: PlaneCrystalFamily) =>
     call(() => native.plane_crystal_family_compare(a, b)),
 });
@@ -240,6 +320,17 @@ export type HhlCondition = 'HSmaller' | 'HLarger';
 
 /** The functions of {@link HhlCondition}, each the crate's. */
 export const HhlCondition: {
+  /**
+   * The two conditions, |h| < |l| first, as print lists the forms.
+   *
+   * @example
+   * ```ts
+   * import { HhlCondition } from 'symcrys';
+   *
+   * HhlCondition.ALL.map(HhlCondition.format); // => ['|h|<|l|', '|h|>|l|']
+   * ```
+   */
+  readonly ALL: readonly HhlCondition[];
   /**
    * The text form, `|h|<|l|` or `|h|>|l|`, which {@link HhlCondition.parse} reads.
    *
@@ -266,6 +357,7 @@ export const HhlCondition: {
    */
   parse(text: string): HhlCondition;
 } = Object.freeze({
+  ALL: members.HhlCondition,
   format: (x: HhlCondition) => call(() => native.hhl_condition_format(x)),
   parse: (text: string) => call(() => native.hhl_condition_parse(text)) as HhlCondition,
 });

@@ -224,10 +224,14 @@ class PlaneBravaisLattice(_Written, _Read):
         return _native.plane_bravais_lattice_symbol(self.name)
 
     def is_centred(self) -> bool:
-        """Whether the lattice is centred: its conventional cell holds the centring (1/2, 1/2).
+        """Whether the lattice is centred: its conventional cell holds the centring (1/2, 1/2),
+        the centring type ``c`` of the second letter of its symbol (ITA 2016 Table 2.1.1.2,
+        p. 144).
 
         >>> PlaneBravaisLattice.Oc.is_centred()
         True
+        >>> PlaneBravaisLattice.Op.is_centred()
+        False
         """
         return _native.plane_bravais_lattice_is_centred(self.name)
 
@@ -267,6 +271,22 @@ class BravaisLattice(_Written, _Read):
         'tI'
         """
         return _native.bravais_lattice_symbol(self.name)
+
+    def is_centred(self) -> bool:
+        """Whether the lattice is centred: its conventional cell in the standard setting
+        (`conventional_cell`) holds lattice points besides its corners, those of the centring type
+        of the second letter of its symbol (ITA 2016 Table 2.1.1.2, p. 144): ``S``, ``I``, ``F``,
+        and ``R``, the triple obverse cell of hexagonal axes, which ``hR`` is described in by
+        default.
+
+        >>> BravaisLattice.OI.is_centred()
+        True
+        >>> BravaisLattice.HR.is_centred()
+        True
+        >>> BravaisLattice.HP.is_centred()
+        False
+        """
+        return _native.bravais_lattice_is_centred(self.name)
 
     def conventional_cell(self) -> LatticeCell:
         """The conventional cell of the lattice in the standard setting, a `LatticeCell`.

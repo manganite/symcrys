@@ -979,17 +979,8 @@ fn member_table() -> Vec<Listed> {
     vec![
         listed(
             "AffineOperationKind",
-            Order::Declaration,
-            named(&[
-                symcrys::AffineOperationKind::Identity,
-                symcrys::AffineOperationKind::Translation,
-                symcrys::AffineOperationKind::Rotation,
-                symcrys::AffineOperationKind::ScrewRotation,
-                symcrys::AffineOperationKind::Inversion,
-                symcrys::AffineOperationKind::Rotoinversion,
-                symcrys::AffineOperationKind::Reflection,
-                symcrys::AffineOperationKind::GlideReflection,
-            ]),
+            Order::All,
+            named(&symcrys::AffineOperationKind::ALL),
         ),
         listed(
             "IntrinsicSymmetry",
@@ -1003,53 +994,24 @@ fn member_table() -> Vec<Listed> {
         ),
         listed(
             "OperationKind",
-            Order::Declaration,
-            named(&[
-                symcrys::OperationKind::Identity,
-                symcrys::OperationKind::Inversion,
-                symcrys::OperationKind::Rotation,
-                symcrys::OperationKind::Rotoinversion,
-                symcrys::OperationKind::Reflection,
-            ]),
+            Order::All,
+            named(&symcrys::OperationKind::ALL),
         ),
-        listed(
-            "Sense",
-            Order::Declaration,
-            named(&[symcrys::Sense::Plus, symcrys::Sense::Minus]),
-        ),
+        listed("Sense", Order::All, named(&symcrys::Sense::ALL)),
         listed(
             "SymmetryElementKind",
-            Order::Declaration,
-            named(&[
-                symcrys::SymmetryElementKind::Mirror,
-                symcrys::SymmetryElementKind::Glide,
-                symcrys::SymmetryElementKind::Rotation,
-                symcrys::SymmetryElementKind::Screw,
-                symcrys::SymmetryElementKind::Rotoinversion,
-                symcrys::SymmetryElementKind::Centre,
-            ]),
+            Order::All,
+            named(&symcrys::SymmetryElementKind::ALL),
         ),
-        listed(
-            "TensorKind",
-            Order::Declaration,
-            shown(&[symcrys::TensorKind::Polar, symcrys::TensorKind::Axial]),
-        ),
+        listed("TensorKind", Order::All, shown(&symcrys::TensorKind::ALL)),
         listed(
             "TensorProperty",
             Order::All,
             shown(&symcrys::TensorProperty::ALL),
         ),
         listed("TensorRank", Order::All, named(&symcrys::TensorRank::ALL)),
-        listed(
-            "TimeParity",
-            Order::Declaration,
-            shown(&[symcrys::TimeParity::Even, symcrys::TimeParity::Odd]),
-        ),
-        listed(
-            "VoigtFactor",
-            Order::Declaration,
-            named(&[symcrys::VoigtFactor::One, symcrys::VoigtFactor::Two]),
-        ),
+        listed("TimeParity", Order::All, shown(&symcrys::TimeParity::ALL)),
+        listed("VoigtFactor", Order::All, named(&symcrys::VoigtFactor::ALL)),
         listed(
             "crystal_classes::CrystalClass",
             Order::All,
@@ -1057,41 +1019,23 @@ fn member_table() -> Vec<Listed> {
         ),
         listed(
             "crystal_classes::CrystalFamily",
-            Order::Declaration,
-            named(&[
-                symcrys::crystal_classes::CrystalFamily::Triclinic,
-                symcrys::crystal_classes::CrystalFamily::Monoclinic,
-                symcrys::crystal_classes::CrystalFamily::Orthorhombic,
-                symcrys::crystal_classes::CrystalFamily::Tetragonal,
-                symcrys::crystal_classes::CrystalFamily::Hexagonal,
-                symcrys::crystal_classes::CrystalFamily::Cubic,
-            ]),
+            Order::All,
+            named(&symcrys::crystal_classes::CrystalFamily::ALL),
         ),
         listed(
             "crystal_classes::CrystalFormType",
             Order::All,
-            shown(symcrys::crystal_classes::CrystalFormType::ALL),
+            shown(&symcrys::crystal_classes::CrystalFormType::ALL),
         ),
         listed(
             "crystal_classes::CrystalSystem",
-            Order::Declaration,
-            named(&[
-                symcrys::crystal_classes::CrystalSystem::Triclinic,
-                symcrys::crystal_classes::CrystalSystem::Monoclinic,
-                symcrys::crystal_classes::CrystalSystem::Orthorhombic,
-                symcrys::crystal_classes::CrystalSystem::Tetragonal,
-                symcrys::crystal_classes::CrystalSystem::Trigonal,
-                symcrys::crystal_classes::CrystalSystem::Hexagonal,
-                symcrys::crystal_classes::CrystalSystem::Cubic,
-            ]),
+            Order::All,
+            named(&symcrys::crystal_classes::CrystalSystem::ALL),
         ),
         listed(
             "crystal_classes::HhlCondition",
-            Order::Declaration,
-            shown(&[
-                symcrys::crystal_classes::HhlCondition::HSmaller,
-                symcrys::crystal_classes::HhlCondition::HLarger,
-            ]),
+            Order::All,
+            shown(&symcrys::crystal_classes::HhlCondition::ALL),
         ),
         listed(
             "frieze_groups::FriezeGroup",
@@ -1100,11 +1044,8 @@ fn member_table() -> Vec<Listed> {
         ),
         listed(
             "lattices::AxialSystem",
-            Order::Declaration,
-            named(&[
-                symcrys::lattices::AxialSystem::Hexagonal,
-                symcrys::lattices::AxialSystem::Rhombohedral,
-            ]),
+            Order::All,
+            named(&symcrys::lattices::AxialSystem::ALL),
         ),
         listed(
             "lattices::BodyCentredTetragonalCell",
@@ -1123,33 +1064,18 @@ fn member_table() -> Vec<Listed> {
         ),
         listed(
             "lattices::CellAngle",
-            Order::Declaration,
-            shown(&[
-                symcrys::lattices::CellAngle::Alpha,
-                symcrys::lattices::CellAngle::Beta,
-                symcrys::lattices::CellAngle::Gamma,
-            ]),
+            Order::All,
+            shown(&symcrys::lattices::CellAngle::ALL),
         ),
         listed(
             "lattices::CellChoice",
-            Order::Declaration,
-            shown(&[
-                symcrys::lattices::CellChoice::One,
-                symcrys::lattices::CellChoice::Two,
-                symcrys::lattices::CellChoice::Three,
-            ]),
+            Order::All,
+            shown(&symcrys::lattices::CellChoice::ALL),
         ),
         listed(
             "lattices::CellParameter",
-            Order::Declaration,
-            shown(&[
-                symcrys::lattices::CellParameter::A,
-                symcrys::lattices::CellParameter::B,
-                symcrys::lattices::CellParameter::C,
-                symcrys::lattices::CellParameter::Alpha,
-                symcrys::lattices::CellParameter::Beta,
-                symcrys::lattices::CellParameter::Gamma,
-            ]),
+            Order::All,
+            shown(&symcrys::lattices::CellParameter::ALL),
         ),
         listed(
             "lattices::CentredCubicCell",
@@ -1222,12 +1148,8 @@ fn member_table() -> Vec<Listed> {
         ),
         listed(
             "lattices::UniqueAxis",
-            Order::Declaration,
-            shown(&[
-                symcrys::lattices::UniqueAxis::A,
-                symcrys::lattices::UniqueAxis::B,
-                symcrys::lattices::UniqueAxis::C,
-            ]),
+            Order::All,
+            shown(&symcrys::lattices::UniqueAxis::ALL),
         ),
         listed(
             "line_groups::LineGroup",
@@ -1237,7 +1159,7 @@ fn member_table() -> Vec<Listed> {
         listed(
             "line_point_groups::LineCrystalFormType",
             Order::All,
-            shown(symcrys::line_point_groups::LineCrystalFormType::ALL),
+            shown(&symcrys::line_point_groups::LineCrystalFormType::ALL),
         ),
         listed(
             "line_point_groups::LinePointGroup",
@@ -1257,28 +1179,18 @@ fn member_table() -> Vec<Listed> {
         ),
         listed(
             "plane_point_groups::PlaneCrystalFamily",
-            Order::Declaration,
-            named(&[
-                symcrys::plane_point_groups::PlaneCrystalFamily::Oblique,
-                symcrys::plane_point_groups::PlaneCrystalFamily::Rectangular,
-                symcrys::plane_point_groups::PlaneCrystalFamily::Square,
-                symcrys::plane_point_groups::PlaneCrystalFamily::Hexagonal,
-            ]),
+            Order::All,
+            named(&symcrys::plane_point_groups::PlaneCrystalFamily::ALL),
         ),
         listed(
             "plane_point_groups::PlaneCrystalFormType",
             Order::All,
-            shown(symcrys::plane_point_groups::PlaneCrystalFormType::ALL),
+            shown(&symcrys::plane_point_groups::PlaneCrystalFormType::ALL),
         ),
         listed(
             "plane_point_groups::PlaneCrystalSystem",
-            Order::Declaration,
-            named(&[
-                symcrys::plane_point_groups::PlaneCrystalSystem::Oblique,
-                symcrys::plane_point_groups::PlaneCrystalSystem::Rectangular,
-                symcrys::plane_point_groups::PlaneCrystalSystem::Square,
-                symcrys::plane_point_groups::PlaneCrystalSystem::Hexagonal,
-            ]),
+            Order::All,
+            named(&symcrys::plane_point_groups::PlaneCrystalSystem::ALL),
         ),
         listed(
             "plane_point_groups::PlanePointGroup",

@@ -109,6 +109,28 @@ impl BravaisLattice {
         }
     }
 
+    /// Whether the lattice is centred: its conventional cell in the standard setting
+    /// ([`conventional_cell`](Self::conventional_cell)) holds lattice points besides its corners,
+    /// those of the centring type of the second letter of its symbol (ITA 2016 Table 2.1.1.2,
+    /// p. 144): `S`, `I`, `F`, and `R`, the triple obverse cell of hexagonal axes, which `hR` is
+    /// described in by default (Table 2.1.1.1, p. 143). Convention data: the centring types of
+    /// those tables.
+    ///
+    /// ```
+    /// use symcrys::lattices::BravaisLattice;
+    ///
+    /// assert!(BravaisLattice::OI.is_centred());
+    /// assert!(BravaisLattice::HR.is_centred());
+    /// assert!(!BravaisLattice::HP.is_centred());
+    /// ```
+    #[must_use]
+    pub const fn is_centred(self) -> bool {
+        !matches!(
+            self,
+            Self::AP | Self::MP | Self::OP | Self::TP | Self::HP | Self::CP
+        )
+    }
+
     /// The conventional cell in the standard setting.
     pub fn conventional_cell(self) -> LatticeCell {
         match self {
@@ -191,7 +213,16 @@ impl PlaneBravaisLattice {
         }
     }
 
-    /// Whether the lattice is centred: its conventional cell holds the centring (1/2, 1/2).
+    /// Whether the lattice is centred: its conventional cell holds the centring (1/2, 1/2), the
+    /// centring type `c` of the second letter of its symbol (ITA 2016 Table 2.1.1.2, p. 144).
+    /// Convention data: the centring types of that table.
+    ///
+    /// ```
+    /// use symcrys::lattices::PlaneBravaisLattice;
+    ///
+    /// assert!(PlaneBravaisLattice::Oc.is_centred());
+    /// assert!(!PlaneBravaisLattice::Op.is_centred());
+    /// ```
     #[must_use]
     pub const fn is_centred(self) -> bool {
         matches!(self, Self::Oc)
@@ -237,6 +268,16 @@ pub enum UniqueAxis {
 }
 
 impl UniqueAxis {
+    /// The three unique axes, a, b and c.
+    ///
+    /// ```
+    /// use symcrys::lattices::UniqueAxis;
+    ///
+    /// assert_eq!(UniqueAxis::ALL.len(), 3);
+    /// assert_eq!(UniqueAxis::ALL[0], UniqueAxis::A);
+    /// ```
+    pub const ALL: [Self; 3] = [Self::A, Self::B, Self::C];
+
     /// The letter, `a`, `b` or `c`.
     #[must_use]
     pub const fn letter(self) -> char {
@@ -287,6 +328,16 @@ pub enum CellChoice {
 }
 
 impl CellChoice {
+    /// The three cell choices, 1, 2 and 3.
+    ///
+    /// ```
+    /// use symcrys::lattices::CellChoice;
+    ///
+    /// assert_eq!(CellChoice::ALL.len(), 3);
+    /// assert_eq!(CellChoice::ALL[0], CellChoice::One);
+    /// ```
+    pub const ALL: [Self; 3] = [Self::One, Self::Two, Self::Three];
+
     /// The number, 1, 2 or 3.
     #[must_use]
     pub const fn number(self) -> u8 {

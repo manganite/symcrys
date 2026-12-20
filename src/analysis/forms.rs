@@ -51,6 +51,7 @@ where
     letter: char,
     multiplicity: usize,
     face_symmetry_symbol: Box<str>,
+    face_symmetry_operations: Box<[usize]>,
     basic: bool,
     form_type: <CrystalFormTypes<N> as FormTypes>::FormType,
     miller_indices: SymbolicIndices<N>,
@@ -80,6 +81,29 @@ where
     #[must_use]
     pub fn face_symmetry_symbol(&self) -> &str {
         &self.face_symmetry_symbol
+    }
+
+    /// The 0-based indices into the operations of the setting of those that transform the first
+    /// face (in the plane the first edge) onto itself for every value of its indices, ascending:
+    /// the face symmetry of the form (ITA 2016 § 3.2.1.2.2, pp. 722–723), the operations W with
+    /// h·W = h. Their number is the order of the group over the
+    /// [`multiplicity`](Self::multiplicity).
+    ///
+    /// ```
+    /// use symcrys::crystal_classes::CrystalClass;
+    ///
+    /// let mm2 = CrystalClass::Mm2.default_setting();
+    /// let forms = mm2.crystal_forms();
+    /// // The general form, a rhombic pyramid on h,k,l, then the pedion 0,0,1 of position a,
+    /// // which every operation of mm2 keeps.
+    /// assert_eq!(forms[0].face_symmetry_operations(), [0]);
+    /// let pedion = forms.last().unwrap();
+    /// assert_eq!(pedion.miller_indices().to_string(), "0,0,1");
+    /// assert_eq!(pedion.face_symmetry_operations(), [0, 1, 2, 3]);
+    /// ```
+    #[must_use]
+    pub fn face_symmetry_operations(&self) -> &[usize] {
+        &self.face_symmetry_operations
     }
 
     /// Whether the form is a basic form of the position, printed first; otherwise a limiting form,
@@ -342,17 +366,20 @@ where
         let Some(face) = face else { continue };
         let f = key(&face.iter().map(|&h| work.to_work(h)).collect::<Vec<_>>());
         let site = Work::face_stabiliser(&work.ops, work.generic(&f)[0]);
-        let form = |basic: bool, form_type: K::FormType, miller_indices| CrystalForm {
-            letter: p.letter(),
-            multiplicity: p.multiplicity(),
-            face_symmetry_symbol: p.site_symmetry_symbol().into(),
-            basic,
-            form_type,
-            miller_indices,
-        };
+        // A form by its first face: its space of faces in the working basis and its indices.
+        let form =
+            |basic: bool, form_type: K::FormType, space: &[[i64; N]], miller_indices| CrystalForm {
+                letter: p.letter(),
+                multiplicity: p.multiplicity(),
+                face_symmetry_symbol: p.site_symmetry_symbol().into(),
+                face_symmetry_operations: work.face_symmetry(space),
+                basic,
+                form_type,
+                miller_indices,
+            };
         let indices = format_face(&face, frame.bravais_miller);
         let basic = work.form_types::<K>(&f);
-        out.extend(basic.iter().map(|&k| form(true, k, indices)));
+        out.extend(basic.iter().map(|&k| form(true, k, &f, indices)));
         let mut limiting = Vec::new();
         let mut seen = Vec::new();
         for s in work.special_subspaces(&f) {
@@ -408,7 +435,7 @@ where
         out.extend(
             limiting
                 .into_iter()
-                .map(|(s, k)| form(false, k, work.face(&s))),
+                .map(|(s, k)| form(false, k, &s, work.face(&s))),
         );
     }
     assert_eq!(

@@ -258,6 +258,17 @@ class CrystalFamily(_Ordered):
     Hexagonal = "Hexagonal"
     Cubic = "Cubic"
 
+    def symbol(self) -> str:
+        """The symbol (ITA 2016 Table 2.1.1.1, p. 143): ``a``, ``m``, ``o``, ``t``, ``h`` or
+        ``c``, the first letter of the symbols of its Bravais lattices.
+
+        >>> CrystalFamily.Triclinic.symbol()
+        'a'
+        >>> [f.symbol() for f in CrystalFamily]
+        ['a', 'm', 'o', 't', 'h', 'c']
+        """
+        return _native.crystal_family_symbol(self.name)
+
 
 class CrystalFormType(_Written, _Read, _Ordered):
     """A type of crystal form of space: one of the 47 face forms (ITA 2016 Table 3.2.1.3,

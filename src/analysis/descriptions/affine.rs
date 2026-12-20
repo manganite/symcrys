@@ -46,6 +46,27 @@ pub enum AffineOperationKind {
     GlideReflection,
 }
 
+impl AffineOperationKind {
+    /// The eight kinds, in the order of the variants.
+    ///
+    /// ```
+    /// use symcrys::AffineOperationKind;
+    ///
+    /// assert_eq!(AffineOperationKind::ALL.len(), 8);
+    /// assert_eq!(AffineOperationKind::ALL[0], AffineOperationKind::Identity);
+    /// ```
+    pub const ALL: [Self; 8] = [
+        Self::Identity,
+        Self::Translation,
+        Self::Rotation,
+        Self::ScrewRotation,
+        Self::Inversion,
+        Self::Rotoinversion,
+        Self::Reflection,
+        Self::GlideReflection,
+    ];
+}
+
 /// An operation (W, w) described as ITA describes it under "Symmetry operations" (ITA 2016
 /// § 2.1.3.9, pp. 160–161), by the general procedure of ITA (§ 1.2.2.4, pp. 15–17): what it is,
 /// the data of the Seitz symbol of W, its intrinsic translation and the location of its symmetry
