@@ -480,19 +480,16 @@ def test_the_distances_to_the_positions_are_those_of_their_printed_coordinates()
                 assert s.wyckoff_position(d.point) == d.position
                 if all(own_parameters(c) for c in p.coordinates):
                     assert d.distance == printed_distance(x, g, p, periodic), (g.symbol, p.letter)
-    # The points and distances are exact, the points arrays that are not writeable; a point in
-    # floating point the package does not answer.
+    # The points and distances are exact, the points arrays that are not writeable; of a point in
+    # floating point in floating point (`tests/test_lattices.py` holds them to print).
     s = PlaneGroup.P2mm.default_setting()
     for d in s.wyckoff_distances([Fraction(1, 8), Fraction(3, 8)]):
         assert d.point.dtype == object and not d.point.flags.writeable
-    floating: list[Any] = [[0.125, 0.375], [float("inf"), 0.0]]
-    for point_in_floating_point in floating:
-        with pytest.raises(TypeError) as refused:
-            s.wyckoff_distances(point_in_floating_point)
-        assert str(refused.value) == (
-            "Setting.wyckoff_distances: the package answers it for an exact point (int, "
-            "Fraction), not for a point in floating point"
-        )
+    for e in s.wyckoff_distances([0.125, 0.375]):
+        assert isinstance(e.distance, float)
+        assert e.point.dtype == np.float64 and not e.point.flags.writeable
+    with pytest.raises(symcrys.NotFiniteError, match="Setting.wyckoff_distances"):
+        s.wyckoff_distances([float("inf"), 0.0])
     with pytest.raises(TypeError, match="point holds Fraction and float entries"):
         s.wyckoff_distances([Fraction(1, 8), 0.375])  # type: ignore[list-item]
 
@@ -756,7 +753,7 @@ def test_the_refusals_of_the_questions_of_points() -> None:
     # The distances.
     with pytest.raises(TypeError, match="point must be a vector, a sequence or an array, not "
                                          "symcrys.Uvw"):
-        p4mm.wyckoff_distances(Uvw(0, 0))  # type: ignore[arg-type]
+        p4mm.wyckoff_distances(Uvw(0, 0))  # type: ignore[call-overload]
     with pytest.raises(symcrys.OverflowError, match="Setting.wyckoff_distances"):
         LineGroup.Pm.default_setting().wyckoff_distances([Fraction(1, 2**62 + 1)])
     with pytest.raises(ValueError, match="point has 1 entry, where the setting is of dimension 2"):

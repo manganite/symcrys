@@ -11,7 +11,8 @@ use pyo3::prelude::{Bound, Py, PyAny, PyAnyMethods, PyResult, Python, pyclass, p
 use pyo3::types::{PyTuple, PyTupleMethods};
 use pyo3::{IntoPyObjectExt, PyClass};
 use symcrys::{
-    Hkl as CrateHkl, SymbolicIndex as Index, SymbolicIndices as Indices, Uvw as CrateUvw,
+    Hkil as CrateHkil, Hkl as CrateHkl, SymbolicIndex as Index, SymbolicIndices as Indices,
+    Uvtw as CrateUvtw, Uvw as CrateUvw,
 };
 
 use crate::boundary::{
@@ -170,7 +171,9 @@ macro_rules! indices_class {
         $(#[$doc:meta])*
         $class:ident($any:ident, $ty:ident, $name:literal),
         new: $new:literal,
-        indices: $indices:literal
+        indices: $indices:literal,
+        reduced: $reduced:literal,
+        methods: { $($methods:tt)* }
     ) => {
         $(#[$doc])*
         // A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
@@ -216,6 +219,14 @@ macro_rules! indices_class {
             fn indices<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
                 with_dimension!(&self.0, $any, |x| vector_result(py, &symcrys::Vector::new(x.0)))
             }
+
+            #[doc = $reduced]
+            fn reduced(&self) -> Result<Self> {
+                const OPERATION: &str = concat!($name, ".reduced");
+                with_dimension!(&self.0, $any, |x| Ok(Self(x.reduced().of(OPERATION)?.into())))
+            }
+
+            $($methods)*
 
             fn __str__(&self) -> String {
                 with_dimension!(&self.0, $any, |x| x.to_string())
@@ -310,7 +321,32 @@ Uvw(12)",
     indices: "The indices u, v, w, as many as the dimension.
 
 >>> Uvw(1, -1, 0).indices
-array([ 1, -1,  0])"
+array([ 1, -1,  0])",
+    reduced: "The direction with its indices divided by their greatest common divisor, signs kept.
+
+Raises `ZeroVectorError` for all zeros and `OverflowError` for a reduced index beyond the 64-bit
+integers.
+
+>>> Uvw(2, -4, 0).reduced()
+Uvw(1, -2, 0)",
+    methods: {
+        /// The direction [uvw] of hexagonal axes as its four Miller–Bravais indices [uvtw], reduced:
+        /// [2u − v, 2v − u, −(u + v), 3w] divided by their greatest common divisor (Frank, _Acta
+        /// Cryst._ 18, 862 (1965), Eq. (20), p. 864). Of the directions of space only.
+        ///
+        /// Raises `ZeroVectorError` for [000], `OverflowError` where a reduced index does not fit,
+        /// and `ValueError` for a direction of another dimension.
+        ///
+        /// >>> Uvw(1, 0, 0).to_uvtw()
+        /// Uvtw(2, -1, -1, 0)
+        fn to_uvtw<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+            const OPERATION: &str = "Uvw.to_uvtw";
+            match &self.0 {
+                AnyUvw::Three(x) => Uvtw::result(py, x.to_uvtw().of(OPERATION)?),
+                other => Err(not_of_space(OPERATION, "directions", other.dimension())),
+            }
+        }
+    }
 );
 
 indices_class!(
@@ -342,7 +378,244 @@ Hkl(12)",
     indices: "The indices h, k, l, as many as the dimension.
 
 >>> Hkl(1, 0, 0).indices
-array([1, 0, 0])"
+array([1, 0, 0])",
+    reduced: "The face with its indices divided by their greatest common divisor, signs kept.
+
+Raises `ZeroVectorError` for all zeros and `OverflowError` for a reduced index beyond the 64-bit
+integers.
+
+>>> Hkl(2, 2, -4).reduced()
+Hkl(1, 1, -2)",
+    methods: {
+        /// The face (hkl) of hexagonal axes as its four Miller–Bravais indices (hkil), with
+        /// i = −(h + k) (Frank, _Acta Cryst._ 18, 862 (1965), Eq. (22), p. 864). Of the faces of
+        /// space only.
+        ///
+        /// Raises `OverflowError` where i does not fit, and `ValueError` for a face of another
+        /// dimension.
+        ///
+        /// >>> Hkl(1, 0, 1).to_hkil()
+        /// Hkil(1, 0, -1, 1)
+        fn to_hkil<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+            const OPERATION: &str = "Hkl.to_hkil";
+            match &self.0 {
+                AnyHkl::Three(x) => Hkil::result(py, x.to_hkil().of(OPERATION)?),
+                other => Err(not_of_space(OPERATION, "faces", other.dimension())),
+            }
+        }
+
+        /// The zone axis [uvw] of this face and the face `other`, an `Hkl` of space: the solution
+        /// of the zone law hu + kv + lw = 0, the cross product of the two reduced, so that its sign
+        /// follows the order of the faces; `None` for parallel faces. Of the faces of space only.
+        ///
+        /// Raises `ZeroVectorError` for (000), which is no face, `OverflowError` where a reduced
+        /// index does not fit, `TypeError` for a value that is no `Hkl`, and `ValueError` for a
+        /// face of another dimension.
+        ///
+        /// >>> Hkl(1, 0, 0).zone_axis(Hkl(0, 1, 0))
+        /// Uvw(0, 0, 1)
+        /// >>> Hkl(1, 1, 0).zone_axis(Hkl(2, 2, 0)) is None
+        /// True
+        fn zone_axis<'py>(
+            &self,
+            py: Python<'py>,
+            other: &Bound<'_, PyAny>,
+        ) -> Result<Option<Bound<'py, PyAny>>> {
+            const OPERATION: &str = "Hkl.zone_axis";
+            let AnyHkl::Three(x) = &self.0 else {
+                return Err(not_of_space(OPERATION, "faces", self.0.dimension()));
+            };
+            let other = Self::of_dimension::<3>(other, Place::argument(OPERATION, "other"), "the face")?;
+            x.zone_axis(other)
+                .of(OPERATION)?
+                .map(|u| Uvw::result(py, u))
+                .transpose()
+        }
+    }
+);
+
+/// The refusal of a question `operation` of the `what` of space, of dimension 3, asked of a value
+/// of the dimension `dimension` (decision 17).
+fn not_of_space(operation: &str, what: &str, dimension: usize) -> Refusal {
+    Refusal::Value(format!(
+        "{operation}: a question of the {what} of space, of dimension 3, where this one is of \
+         dimension {dimension}"
+    ))
+}
+
+/// The four indices of a value of hexagonal axes that a caller passes to the constructor
+/// `operation`.
+fn four_given(args: &Bound<'_, PyTuple>, operation: &'static str) -> Result<[i64; 4]> {
+    let n = args.len();
+    if n != 4 {
+        return Err(Refusal::Value(format!(
+            "{operation}: {n} indices given, where the crate takes 4"
+        )));
+    }
+    let mut indices = [0; 4];
+    for (i, (index, out)) in args.iter().zip(&mut indices).enumerate() {
+        *out = integer(&index, Place::argument(operation, &format!("index {i}")))?;
+    }
+    Ok(indices)
+}
+
+/// The class `$class` of the four Miller–Bravais indices of a direction or a face of hexagonal
+/// axes, `$ty` of the crate.
+macro_rules! four_indices_class {
+    (
+        $(#[$doc:meta])*
+        $class:ident($ty:ident, $name:literal),
+        new: $new:literal,
+        indices: $indices:literal,
+        methods: { $($methods:tt)* }
+    ) => {
+        $(#[$doc])*
+        // A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
+        #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
+        #[pyclass(module = "symcrys", name = $name, frozen)]
+        pub(crate) struct $class(pub(crate) $ty);
+
+        // A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
+        #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
+        #[pymethods]
+        impl $class {
+            #[doc = $new]
+            #[new]
+            #[pyo3(signature = (*args))]
+            fn new(args: &Bound<'_, PyTuple>) -> Result<Self> {
+                const OPERATION: &str = $name;
+                if let (1, Ok(first)) = (args.len(), args.get_item(0)) {
+                    if first.cast::<pyo3::types::PyString>().is_ok() {
+                        let text = text(&first, Place::argument(OPERATION, "text"))?;
+                        return text.parse::<$ty>().of(OPERATION).map(Self);
+                    }
+                }
+                $ty::new(four_given(args, OPERATION)?).of(OPERATION).map(Self)
+            }
+
+            #[doc = $indices]
+            fn indices<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+                vector_result(py, &symcrys::Vector::new(self.0.indices()))
+            }
+
+            $($methods)*
+
+            fn __str__(&self) -> String {
+                self.0.to_string()
+            }
+
+            fn __repr__(&self) -> String {
+                let indices: Vec<String> = self.0.indices().iter().map(i64::to_string).collect();
+                format!("{}({})", $name, indices.join(", "))
+            }
+
+            fn __richcmp__(&self, other: &Bound<'_, PyAny>, op: CompareOp) -> PyResult<Py<PyAny>> {
+                compared::<Self, _>(&self.0, other, op, $name, |o| o.0, Some(|a, b| Some(a.cmp(b))))
+            }
+
+            fn __hash__(&self) -> u64 {
+                hashed(&self.0)
+            }
+
+            /// The class and the indices, which its constructor takes, by which `pickle` and
+            /// `copy` make the value again.
+            fn __reduce__<'py>(slf: &Bound<'py, Self>) -> PyResult<Bound<'py, PyAny>> {
+                let py = slf.py();
+                let arguments = slf
+                    .get()
+                    .0
+                    .indices()
+                    .into_iter()
+                    .map(|i| object(py, i).map_err(Into::into))
+                    .collect::<PyResult<Vec<_>>>()?;
+                reduced(&slf.get_type(), arguments, &[])
+            }
+        }
+
+        impl $class {
+            /// The object of a value of the crate of a result.
+            pub(crate) fn result(py: Python<'_>, value: $ty) -> Result<Bound<'_, PyAny>> {
+                Ok(Bound::new(py, Self(value))?.into_any())
+            }
+        }
+    };
+}
+
+four_indices_class!(
+    /// The face (hkil) of hexagonal axes: its four Miller–Bravais indices, with i = −(h + k)
+    /// (Frank, _Acta Cryst._ 18, 862 (1965), Eqs. (21)–(22), p. 864); made of the four indices,
+    /// or of a text. ``str()`` writes the crate's text, ``(1-100)``. Two faces compare by their
+    /// indices in order. The crate's ``Hkil``, with its print sources:
+    /// <https://docs.rs/symcrys/latest/symcrys/struct.Hkil.html>.
+    ///
+    /// >>> str(Hkil(1, -1, 0, 0))
+    /// '(1-100)'
+    /// >>> Hkil("(1 -1 0 0)") == Hkil(1, -1, 0, 0)
+    /// True
+    Hkil(CrateHkil, "Hkil"),
+    new: "The face of the four indices `args`, h, k, i and l, or read from a text `args`:
+``(1-100)``, ``(1 -1 0 0)`` or ``(10,-10,0,0)``.
+
+Raises `InvalidInputError` unless i = −(h + k), `ParseError` for a text of another form,
+`ValueError` for another number of indices, `TypeError` for an index that is no integer, and
+`OverflowError` for an index beyond the 64-bit integers.
+
+>>> Hkil(\"(10,-10,0,0)\")
+Hkil(10, -10, 0, 0)",
+    indices: "The indices h, k, i, l.
+
+>>> Hkil(1, 0, -1, 2).indices()
+array([ 1,  0, -1,  2])",
+    methods: {
+        /// The face as its three Miller indices (hkl), i left out (Frank, _Acta Cryst._ 18, 862
+        /// (1965), Eq. (21), p. 864).
+        ///
+        /// >>> Hkil(1, 0, -1, 2).to_hkl()
+        /// Hkl(1, 0, 2)
+        fn to_hkl<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+            Hkl::result(py, self.0.to_hkl())
+        }
+    }
+);
+
+four_indices_class!(
+    /// The direction [uvtw] of hexagonal axes: its four Miller–Bravais indices, with
+    /// t = −(u + v) (Frank, _Acta Cryst._ 18, 862 (1965), Eqs. (19)–(20), p. 864), in their
+    /// smallest integers or not; made of the four indices, or of a text. ``str()`` writes the
+    /// crate's text, ``[2-1-10]``. Two directions compare by their indices in order. The crate's
+    /// ``Uvtw``, with its print sources: <https://docs.rs/symcrys/latest/symcrys/struct.Uvtw.html>.
+    ///
+    /// >>> str(Uvtw(2, -1, -1, 0))
+    /// '[2-1-10]'
+    /// >>> Uvtw("[2 -1 -1 0]") == Uvtw(2, -1, -1, 0)
+    /// True
+    Uvtw(CrateUvtw, "Uvtw"),
+    new: "The direction of the four indices `args`, u, v, t and w, or read from a text `args`:
+``[2-1-10]``, ``[2 -1 -1 0]`` or ``[20,-10,-10,0]``.
+
+Raises `InvalidInputError` unless t = −(u + v), `ParseError` for a text of another form,
+`ValueError` for another number of indices, `TypeError` for an index that is no integer, and
+`OverflowError` for an index beyond the 64-bit integers.
+
+>>> Uvtw(\"[20,-10,-10,0]\")
+Uvtw(20, -10, -10, 0)",
+    indices: "The indices u, v, t, w.
+
+>>> Uvtw(2, -1, -1, 3).indices()
+array([ 2, -1, -1,  3])",
+    methods: {
+        /// The direction as its three indices [uvw], reduced: [u − t, v − t, w] divided by their
+        /// greatest common divisor (Frank, _Acta Cryst._ 18, 862 (1965), Eq. (19), p. 864).
+        ///
+        /// Raises `ZeroVectorError` for [0000] and `OverflowError` where a reduced index does not
+        /// fit.
+        ///
+        /// >>> Uvtw(2, -1, -1, 0).to_uvw()
+        /// Uvw(1, 0, 0)
+        fn to_uvw<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+            Uvw::result(py, self.0.to_uvw().of("Uvtw.to_uvw")?)
+        }
+    }
 );
 
 /// The index of a crystal form written as a linear expression in the letters of the Miller

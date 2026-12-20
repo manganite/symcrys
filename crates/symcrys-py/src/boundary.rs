@@ -172,7 +172,7 @@ impl<'a> Place<'a> {
     }
 
     /// The entry `entry` of the argument or of its row.
-    const fn entry(self, entry: usize) -> Self {
+    pub(crate) const fn entry(self, entry: usize) -> Self {
         Self {
             entry: Some(entry),
             ..self

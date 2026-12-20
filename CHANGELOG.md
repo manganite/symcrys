@@ -246,15 +246,32 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     `Inequality`s and `Facet`s). The Wyckoff positions of every family without time reversal
     (`WyckoffPosition`, written as `Coordinates`), the position, the site symmetry and the orbit
     of a point, exact for `int` and `Fraction` entries and in floating point within the keyword
-    argument `tolerance` for `float` entries (`Point`, `Site`), and the distances of an exact
-    point to the positions (`WyckoffDistance`).
+    argument `tolerance` for `float` entries (`Point`, `Site`), and the distances of a point to
+    the positions (`WyckoffDistance`), exact, or in floating point per coordinate or in the metric
+    of a lattice basis (the keyword argument `lattice_basis`).
   - Operations: `SymOp`, one class generic over its time reversal and its translation part, made
     of its parts or read from the crate's text with the kind its options state
     (`SymOp.parse("x,-y,-1", magnetic=True)`); a text of another kind is refused with the options
     under which the crate reads it. `PointOp` and `AffineOp` name the kinds.
   - Indices: `Uvw` and `Hkl`, made of their indices or of a text with its dimension, ordered within
-    a dimension; `SymbolicIndex` and `SymbolicIndices`, the indices of a crystal form; a text read
-    in another dimension is refused with the dimensions in which the crate reads it.
+    a dimension, reduced, and the zone axis of two faces; `Hkil` and `Uvtw`, the four indices of
+    hexagonal axes, made of their indices or of a text, to and from the three; `SymbolicIndex` and
+    `SymbolicIndices`, the indices of a crystal form; a text read in another dimension is refused
+    with the dimensions in which the crate reads it. A change of coordinates gives the
+    coefficients of a direction and of a face in the new basis (`direction`, `face`), of a `Uvw`
+    or an `Hkl` or of a vector, exact or in floating point (`DirectVector`, `ReciprocalVector`).
+  - Lattices, in `symcrys.lattices`: `LatticeBasis`, the basis of a lattice of any dimension,
+    with its metric, its reciprocal basis, the Cartesian vectors of directions and of the normals
+    of faces and their angles, and the operations of a list in its Bravais group; the parameters
+    of a cell (`CellParameters`, `PlaneCellParameters`, `CellAngles`), made of their fields, with
+    their lattice bases; the restrictions a setting of a point group puts on them
+    (`Setting.cell_restrictions`, `CellRestrictions`, of `CellParameter`s and `CellAngle`s) and
+    its lattice basis (`Setting.lattice_basis`); the Bravais lattices of space (`BravaisLattice`)
+    and those of each lattice system; and the cells of the Bravais lattices of space and the
+    changes between them (`LatticeCell`, `CentredOrthorhombicCell` and `RhombohedralCell`, each a
+    class with one class per variant, `MonoclinicCell`, and the enumerations that name the cells,
+    `CellChoice` also made of its number), each enumeration with a default giving it by
+    `default()`.
   - Vocabulary: `CrystalSystem`, `CrystalFamily`, the types of crystal forms of each dimension
     with their names, faces or edges and eigensymmetries (`Eigensymmetry`, a class with one class
     per variant), `HhlCondition`, the systems of the plane, and in `symcrys.lattices` the axial

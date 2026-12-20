@@ -170,8 +170,21 @@ impl<const N: usize> Translation<N> for Vector<Rational, N> {
     }
 }
 
+impl AnyOp {
+    /// The dimension of the operation, whether it carries time reversal and whether it has a
+    /// translation part.
+    pub(crate) fn kind(&self) -> (usize, bool, bool) {
+        fn of<const N: usize, T: Reversal, W: Translation<N>>(
+            op: &Op<N, T, W>,
+        ) -> (usize, bool, bool) {
+            kind_of(op)
+        }
+        with_op!(self, of())
+    }
+}
+
 /// The kind of an operation, as a refusal names it: `a point operation without time reversal`, …
-fn kind_text(magnetic: bool, affine: bool) -> String {
+pub(crate) fn kind_text(magnetic: bool, affine: bool) -> String {
     format!(
         "{} operation {}",
         if affine { "an affine" } else { "a point" },
@@ -663,12 +676,7 @@ impl SymOp {
                 AffineOperationDescription::result(py, op.describe().of(OPERATION)?)
             }
             other => {
-                fn of<const N: usize, T: Reversal, W: Translation<N>>(
-                    op: &Op<N, T, W>,
-                ) -> (usize, bool, bool) {
-                    kind_of(op)
-                }
-                let (_, magnetic, affine) = with_op!(other, of());
+                let (_, magnetic, affine) = other.kind();
                 Err(Refusal::Type(format!(
                     "{OPERATION}: the crate describes {}, where this one is {}",
                     kind_text(false, true),
@@ -789,10 +797,7 @@ impl SymOp {
 /// The refusal of an operation `other` of another kind or dimension than `this`, `(N, magnetic,
 /// affine)`, in a product.
 fn other_kind(this: &(usize, bool, bool), other: &AnyOp) -> Refusal {
-    fn of<const N: usize, T: Reversal, W: Translation<N>>(op: &Op<N, T, W>) -> (usize, bool, bool) {
-        kind_of(op)
-    }
-    let (n, magnetic, affine) = with_op!(other, of());
+    let (n, magnetic, affine) = other.kind();
     if (magnetic, affine) == (this.1, this.2) {
         Refusal::Value(format!(
             "SymOp.compose: other is of dimension {n}, where this operation is of dimension {}",

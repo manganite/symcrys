@@ -17,13 +17,19 @@ use symcrys::crystal_classes::{
     CrystalFamily, CrystalFormType, CrystalSystem, Eigensymmetry, HhlCondition,
 };
 use symcrys::lattices::{
-    AxialSystem, LatticeSystem, PlaneBravaisLattice, PlaneLatticeSystem, UniqueAxis,
+    AxialSystem, BodyCentredTetragonalCell, BravaisLattice, CellAngle, CellChoice, CellParameter,
+    CentredCubicCell, HexagonalCell, LatticeSystem, OrthorhombicSetting, PlaneBravaisLattice,
+    PlaneLatticeSystem, PrimitiveTetragonalCell, RhombohedralSetting, TripleHexagonalCell,
+    UniqueAxis,
 };
 use symcrys::line_point_groups::LineCrystalFormType;
 use symcrys::plane_point_groups::{PlaneCrystalFamily, PlaneCrystalFormType, PlaneCrystalSystem};
 use symcrys::{AffineOperationKind, OperationKind, Sense, SymmetryElementKind, TensorProperty};
 
-use crate::boundary::{Of, Place, Refusal, Result, list, object, text, type_name};
+use crate::boundary::{
+    Of, Place, Refusal, Result, integer, is_number, list, matrix_result, object, text, type_name,
+};
+use crate::cells::lattice_cell_object;
 use crate::keys::Key;
 
 /// An enumeration of the crate whose members cross the boundary by the names of their variants,
@@ -135,6 +141,23 @@ named!(LatticeSystem in "symcrys.lattices" {
 });
 named!(PlaneLatticeSystem in "symcrys.lattices" { Oblique, Rectangular, Square, Hexagonal });
 named!(PlaneBravaisLattice in "symcrys.lattices" { Mp, Op, Oc, Tp, Hp });
+named!(BravaisLattice in "symcrys.lattices" {
+    AP, MP, MS, OP, OS, OI, OF, TP, TI, HP, HR, CP, CI, CF,
+});
+named!(CellAngle in "symcrys.lattices" { Alpha, Beta, Gamma });
+named!(CellParameter in "symcrys.lattices" { A, B, C, Alpha, Beta, Gamma });
+named!(CellChoice in "symcrys.lattices" { One, Two, Three });
+named!(OrthorhombicSetting in "symcrys.lattices" {
+    Abc, BaMinusC, Cab, MinusCba, Bca, AMinusCb,
+});
+named!(RhombohedralSetting in "symcrys.lattices" { Obverse, Reverse });
+named!(TripleHexagonalCell in "symcrys.lattices" { R1, R2, R3 });
+named!(PrimitiveTetragonalCell in "symcrys.lattices" { Conventional, C1, C2 });
+named!(BodyCentredTetragonalCell in "symcrys.lattices" { Conventional, F1, F2, Primitive });
+named!(HexagonalCell in "symcrys.lattices" {
+    Conventional, C1, C2, C3, H1, H2, H3, D1, D2,
+});
+named!(CentredCubicCell in "symcrys.lattices" { Conventional, Primitive });
 
 /// The members of a list of a result as a `list` of the members of the layer.
 pub(crate) fn members<'py, T: Member>(py: Python<'py>, values: &[T]) -> Result<Bound<'py, PyAny>> {
@@ -182,6 +205,30 @@ macro_rules! by_read_type {
             }
             "PlaneBravaisLattice" => {
                 type $T = PlaneBravaisLattice;
+                $body
+            }
+            "BravaisLattice" => {
+                type $T = BravaisLattice;
+                $body
+            }
+            "CellAngle" => {
+                type $T = CellAngle;
+                $body
+            }
+            "CellParameter" => {
+                type $T = CellParameter;
+                $body
+            }
+            "CellChoice" => {
+                type $T = CellChoice;
+                $body
+            }
+            "OrthorhombicSetting" => {
+                type $T = OrthorhombicSetting;
+                $body
+            }
+            "RhombohedralSetting" => {
+                type $T = RhombohedralSetting;
                 $body
             }
             other => Err(PyTypeError::new_err(format!(
@@ -236,8 +283,64 @@ macro_rules! by_ordered_type {
                 type $T = SymmetryElementKind;
                 $body
             }
+            "CellAngle" => {
+                type $T = CellAngle;
+                $body
+            }
+            "CellParameter" => {
+                type $T = CellParameter;
+                $body
+            }
             other => Err(PyTypeError::new_err(format!(
                 "no enumeration with an order: {other}"
+            ))),
+        }
+    };
+}
+
+/// Runs `$body` with `$T` the enumeration named `$type`, the name of its class, among those with
+/// a default member (`Default`).
+macro_rules! by_default_type {
+    ($type:expr, |$T:ident| $body:expr) => {
+        match $type {
+            "UniqueAxis" => {
+                type $T = UniqueAxis;
+                $body
+            }
+            "CellChoice" => {
+                type $T = CellChoice;
+                $body
+            }
+            "OrthorhombicSetting" => {
+                type $T = OrthorhombicSetting;
+                $body
+            }
+            "RhombohedralSetting" => {
+                type $T = RhombohedralSetting;
+                $body
+            }
+            "TripleHexagonalCell" => {
+                type $T = TripleHexagonalCell;
+                $body
+            }
+            "PrimitiveTetragonalCell" => {
+                type $T = PrimitiveTetragonalCell;
+                $body
+            }
+            "BodyCentredTetragonalCell" => {
+                type $T = BodyCentredTetragonalCell;
+                $body
+            }
+            "HexagonalCell" => {
+                type $T = HexagonalCell;
+                $body
+            }
+            "CentredCubicCell" => {
+                type $T = CentredCubicCell;
+                $body
+            }
+            other => Err(PyTypeError::new_err(format!(
+                "no enumeration with a default member: {other}"
             ))),
         }
     };
@@ -254,6 +357,13 @@ pub(crate) fn read_member(type_: &str, value: &Bound<'_, PyAny>) -> PyResult<&'s
         let text = text(value, Place::argument(operation, "text"))?;
         Ok(text.parse::<T>().of(operation)?.name())
     })
+}
+
+/// The name of the default member of the enumeration `type_` (the name of its class), the
+/// crate's `Default`: `default()` of the class.
+#[pyfunction]
+pub(crate) fn member_default(type_: &str) -> PyResult<&'static str> {
+    by_default_type!(type_, |T| Ok(T::default().name()))
 }
 
 /// The crate's order of the members named `a` and `b` of the enumeration `type_`: -1, 0 or 1
@@ -330,12 +440,78 @@ member_functions! {
     plane_bravais_lattice_symbol(PlaneBravaisLattice) |py, x| object(py, x.symbol());
     /// `PlaneBravaisLattice.is_centred()`.
     plane_bravais_lattice_is_centred(PlaneBravaisLattice) |py, x| object(py, x.is_centred());
+    /// `LatticeSystem.bravais_lattices()`.
+    lattice_system_bravais_lattices(LatticeSystem) |py, x| members(py, x.bravais_lattices());
+    /// `PlaneLatticeSystem.bravais_lattices()`.
+    plane_lattice_system_bravais_lattices(PlaneLatticeSystem) |py, x| {
+        members(py, x.bravais_lattices())
+    };
+    /// `BravaisLattice.symbol()`.
+    bravais_lattice_symbol(BravaisLattice) |py, x| object(py, x.symbol());
+    /// `BravaisLattice.conventional_cell()`.
+    bravais_lattice_conventional_cell(BravaisLattice) |py, x| {
+        lattice_cell_object(py, x.conventional_cell())
+    };
+    /// `CellAngle.symbol()`.
+    cell_angle_symbol(CellAngle) |py, x| object(py, x.symbol());
+    /// `CellParameter.symbol()`.
+    cell_parameter_symbol(CellParameter) |py, x| object(py, x.symbol());
+    /// `CellChoice.number()`.
+    cell_choice_number(CellChoice) |py, x| object(py, x.number());
+    /// `OrthorhombicSetting.basis()`.
+    orthorhombic_setting_basis(OrthorhombicSetting) |py, x| matrix_result(py, &x.basis());
+    /// `OrthorhombicSetting.symbol()`.
+    orthorhombic_setting_symbol(OrthorhombicSetting) |py, x| object(py, x.symbol());
 }
 
-/// `UniqueAxis.default()`: the crate's default unique axis (`Default`).
+/// The name of the member of `CellParameter` that the class makes of `value`: the parameter that
+/// the crate reads in a text (`FromStr`), or the parameter of an angle, a member of `CellAngle`
+/// (`From`); the operation named as the class (a constructor, rule X).
 #[pyfunction]
-pub(crate) fn unique_axis_default(py: Python<'_>) -> PyResult<Bound<'_, PyAny>> {
-    Ok(UniqueAxis::default().object(py)?)
+pub(crate) fn cell_parameter_read(value: &Bound<'_, PyAny>) -> PyResult<&'static str> {
+    const OPERATION: &str = "CellParameter";
+    if value.cast::<pyo3::types::PyString>().is_ok() {
+        return read_member(OPERATION, value);
+    }
+    let angles = value
+        .py()
+        .import(CellAngle::MODULE)?
+        .getattr(CellAngle::CLASS)?;
+    if !value.get_type().is(&angles) {
+        return Err(Refusal::Type(format!(
+            "{OPERATION}: value must be a str or a member of CellAngle, not {}",
+            type_name(value)
+        ))
+        .into());
+    }
+    let angle = CellAngle::from_py(value, Place::argument(OPERATION, "angle"))?;
+    Ok(CellParameter::from(angle).name())
+}
+
+/// The name of the member of `CellChoice` that the class makes of `value`: the cell choice that
+/// the crate reads in a text (`FromStr`), or the cell choice of its number, an `int` (`TryFrom`),
+/// which the crate takes from 0 to 255; the operation named as the class (a constructor, rule X).
+#[pyfunction]
+pub(crate) fn cell_choice_read(value: &Bound<'_, PyAny>) -> PyResult<&'static str> {
+    const OPERATION: &str = "CellChoice";
+    if value.cast::<pyo3::types::PyString>().is_ok() {
+        return read_member(OPERATION, value);
+    }
+    if !is_number(value)? {
+        return Err(Refusal::Type(format!(
+            "{OPERATION}: value must be a str or an int, not {}",
+            type_name(value)
+        ))
+        .into());
+    }
+    let place = Place::argument(OPERATION, "number");
+    let n = integer(value, place)?;
+    let number = u8::try_from(n).map_err(|_| {
+        Refusal::Value(format!(
+            "{OPERATION}: {place} is {n}, where the crate takes a number from 0 to 255"
+        ))
+    })?;
+    Ok(CellChoice::try_from(number).of(OPERATION)?.name())
 }
 
 /// The class `Eigensymmetry` of the layer.

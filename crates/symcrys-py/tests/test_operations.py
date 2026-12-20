@@ -483,7 +483,7 @@ def test_the_enumerations_read_and_order_their_members_as_the_crate() -> None:
         and issubclass(value, (_Read, _Ordered))
         and not value.__name__.startswith("_")
     }
-    assert len(classes) == 14
+    assert len(classes) == 20
     for cls in classes:
         members = list(cls)
         if issubclass(cls, _Read):

@@ -730,11 +730,11 @@ the note of each row names the families, found by compiling every method for eve
 | `Uvw::reduced` | `reduced() -> Uvw` | `reduced(): Uvw` |  |
 | `Uvw::to_uvtw` | `to_uvtw() -> Uvtw` | `toUvtw(): Uvtw` | Of space only (`Uvw<3>`): raises `ValueError` (`RangeError`) for N ≠ 3 (decision 17) |
 | `Hkil` | `class Hkil` | `class Hkil` | A value class. Traits: Display, FromStr, Eq, Hash, Ord. |
-| `Hkil::new` | `Hkil(h: int, k: int, i: int, l: int)` | `new Hkil(h: number, k: number, i: number, l: number)` | Four arguments in place of the crate's array `[i64; 4]`; also `Hkil(text)`, `Hkil.parse(text)` (`FromStr`). |
+| `Hkil::new` | `Hkil(h: int, k: int, i: int, l: int); Hkil(text: str)` | `new Hkil(h: number, k: number, i: number, l: number)` | Four arguments in place of the crate's array `[i64; 4]`. Python: the constructor also reads the text (`FromStr`, rule T), its second signature; TypeScript `Hkil.parse(text)`. |
 | `Hkil::indices` | `indices() -> IntArray` | `indices(): number[]` |  |
 | `Hkil::to_hkl` | `to_hkl() -> Hkl` | `toHkl(): Hkl` |  |
 | `Uvtw` | `class Uvtw` | `class Uvtw` | A value class. Traits: Display, FromStr, Eq, Hash, Ord. |
-| `Uvtw::new` | `Uvtw(u: int, v: int, t: int, w: int)` | `new Uvtw(u: number, v: number, t: number, w: number)` | Four arguments in place of the crate's array `[i64; 4]`, as `Hkil::new`. |
+| `Uvtw::new` | `Uvtw(u: int, v: int, t: int, w: int); Uvtw(text: str)` | `new Uvtw(u: number, v: number, t: number, w: number)` | Four arguments in place of the crate's array `[i64; 4]`, and the text, as `Hkil::new`. |
 | `Uvtw::indices` | `indices() -> IntArray` | `indices(): number[]` |  |
 | `Uvtw::to_uvw` | `to_uvw() -> Uvw` | `toUvw(): Uvw` |  |
 
@@ -900,7 +900,7 @@ the note of each row names the families, found by compiling every method for eve
 | `lattices::BravaisLattice::conventional_cell` | `conventional_cell() -> LatticeCell` | `BravaisLattice.conventionalCell(x: BravaisLattice): LatticeCell` | TypeScript: a function of the namespace of the union (rule E). |
 | `lattices::CellAngle` | `class CellAngle(enum.Enum)` | `type CellAngle = 'Alpha' \| 'Beta' \| 'Gamma'` | Rule E. Traits: Display, FromStr, Eq, Hash, Ord. |
 | `lattices::CellAngle::symbol` | `symbol() -> str` | `CellAngle.symbol(x: CellAngle): string` | TypeScript: a function of the namespace of the union (rule E). |
-| `lattices::CellAngles` | `class CellAngles` | `class CellAngles` | Fields and a method. Made of the object of its fields, as the crate's struct (decision 21): TypeScript `new CellAngles({ alpha, beta, gamma })`. Traits: PartialEq. |
+| `lattices::CellAngles` | `class CellAngles` | `class CellAngles` | Fields and a method. Made of its fields, as the crate's struct: Python `CellAngles(alpha, beta, gamma)`; TypeScript, of the object of its fields (decision 21), `new CellAngles({ alpha, beta, gamma })`. Traits: PartialEq. |
 | `lattices::CellAngles::alpha` | `alpha: float` | `readonly alpha: number` |  |
 | `lattices::CellAngles::beta` | `beta: float` | `readonly beta: number` |  |
 | `lattices::CellAngles::gamma` | `gamma: float` | `readonly gamma: number` |  |
@@ -911,7 +911,7 @@ the note of each row names the families, found by compiling every method for eve
 | `lattices::CellParameter` | `class CellParameter(enum.Enum)` | `type CellParameter = 'A' \| 'B' \| 'C' \| 'Alpha' \| 'Beta' \| 'Gamma'` | Rule E. Traits: Display, FromStr, Eq, Hash, Ord. |
 | `lattices::CellParameter::symbol` | `symbol() -> str` | `CellParameter.symbol(x: CellParameter): string` | TypeScript: a function of the namespace of the union (rule E). |
 | `impl From<lattices::CellAngle> for lattices::CellParameter` | `CellParameter(angle: CellAngle)` | — | **Excluded:** TypeScript: the union of `CellAngle` is part of that of `CellParameter`, so that no conversion is needed. |
-| `lattices::CellParameters` | `class CellParameters` | `class CellParameters` | Fields and methods. Made of the object of its fields, as the crate's struct (decision 21): TypeScript `new CellParameters({ a, b, c, alpha, beta, gamma })`. Traits: PartialEq. |
+| `lattices::CellParameters` | `class CellParameters` | `class CellParameters` | Fields and methods. Made of its fields, as the crate's struct: Python `CellParameters(a, b, c, alpha, beta, gamma)`; TypeScript, of the object of its fields (decision 21), `new CellParameters({ a, b, c, alpha, beta, gamma })`. Traits: PartialEq. |
 | `lattices::CellParameters::a` | `a: float` | `readonly a: number` |  |
 | `lattices::CellParameters::b` | `b: float` | `readonly b: number` |  |
 | `lattices::CellParameters::c` | `c: float` | `readonly c: number` |  |
@@ -966,7 +966,7 @@ the note of each row names the families, found by compiling every method for eve
 | `lattices::LatticeSystem::ALL` | `list(LatticeSystem)` | `LatticeSystem.ALL: LatticeSystem[]` | **Native:** Python: the iteration of the enum, defined in the order of `ALL`. |
 | `lattices::LatticeSystem::bravais_lattices` | `bravais_lattices() -> list[BravaisLattice]` | `LatticeSystem.bravaisLattices(x: LatticeSystem): BravaisLattice[]` | TypeScript: a function of the namespace of the union (rule E). |
 | `lattices::LatticeSystem::holohedry` | `holohedry() -> CrystalClass` | `LatticeSystem.holohedry(x: LatticeSystem): CrystalClass` | TypeScript: a function of the namespace of the union (rule E). |
-| `lattices::MonoclinicCell` | `class MonoclinicCell` | `interface MonoclinicCell` | Fields only. Traits: Eq, Hash, Default. |
+| `lattices::MonoclinicCell` | `class MonoclinicCell` | `interface MonoclinicCell` | Fields only. Python: made of its fields, as the crate's struct, `MonoclinicCell(unique_axis, cell_choice)`, a field of a variant of `LatticeCell`. Traits: Eq, Hash, Default. |
 | `lattices::MonoclinicCell::unique_axis` | `unique_axis: UniqueAxis` | `readonly uniqueAxis: UniqueAxis` |  |
 | `lattices::MonoclinicCell::cell_choice` | `cell_choice: CellChoice` | `readonly cellChoice: CellChoice` |  |
 | `lattices::OrthorhombicSetting` | `class OrthorhombicSetting(enum.Enum)` | `type OrthorhombicSetting = 'Abc' \| 'BaMinusC' \| 'Cab' \| 'MinusCba' \| 'Bca' \| 'AMinusCb'` | Rule E. Traits: Display, FromStr, Eq, Hash, Default. |
@@ -977,7 +977,7 @@ the note of each row names the families, found by compiling every method for eve
 | `lattices::PlaneBravaisLattice::ALL` | `list(PlaneBravaisLattice)` | `PlaneBravaisLattice.ALL: PlaneBravaisLattice[]` | **Native:** Python: the iteration of the enum, defined in the order of `ALL`. |
 | `lattices::PlaneBravaisLattice::symbol` | `symbol() -> str` | `PlaneBravaisLattice.symbol(x: PlaneBravaisLattice): string` | TypeScript: a function of the namespace of the union (rule E). |
 | `lattices::PlaneBravaisLattice::is_centred` | `is_centred() -> bool` | `PlaneBravaisLattice.isCentred(x: PlaneBravaisLattice): boolean` | TypeScript: a function of the namespace of the union (rule E). |
-| `lattices::PlaneCellParameters` | `class PlaneCellParameters` | `class PlaneCellParameters` | Fields and a method. Made of the object of its fields, as the crate's struct (decision 21): TypeScript `new PlaneCellParameters({ a, b, gamma })`. Traits: PartialEq. |
+| `lattices::PlaneCellParameters` | `class PlaneCellParameters` | `class PlaneCellParameters` | Fields and a method. Made of its fields, as the crate's struct: Python `PlaneCellParameters(a, b, gamma)`; TypeScript, of the object of its fields (decision 21), `new PlaneCellParameters({ a, b, gamma })`. Traits: PartialEq. |
 | `lattices::PlaneCellParameters::a` | `a: float` | `readonly a: number` |  |
 | `lattices::PlaneCellParameters::b` | `b: float` | `readonly b: number` |  |
 | `lattices::PlaneCellParameters::gamma` | `gamma: float` | `readonly gamma: number` |  |

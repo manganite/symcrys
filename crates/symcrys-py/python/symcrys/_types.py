@@ -1,6 +1,7 @@
 """The type aliases of the package (``crates/MAPPING.md``, rules G, S and T): the unions of the key
-types that the sealed traits of the crate bound, the unions of the kinds of a direction, a point
-and a site, and the kinds of a symmetry operation, ``PointOp`` and ``AffineOp``, whose time
+types that the sealed traits of the crate bound, the unions of the kinds of a direction, a point,
+a site and a vector of direct or of reciprocal space (``DirectVector``, ``ReciprocalVector``),
+and the kinds of a symmetry operation, ``PointOp`` and ``AffineOp``, whose time
 reversal is ``None`` where it is not given (PEP 696, for type checkers, of ``typing_extensions``).
 The package exports them at its root, for the annotations of a caller.
 """
@@ -25,9 +26,11 @@ __all__ = [
     "AffineOp",
     "CatalogueKey",
     "Direction",
+    "DirectVector",
     "Point",
     "PointGroupKey",
     "PointOp",
+    "ReciprocalVector",
     "Site",
 ]
 
@@ -56,5 +59,7 @@ AffineGroupKey: TypeAlias = PlaneGroup | FriezeGroup | LineGroup
 Direction: TypeAlias = Uvw | Hkl
 Point: TypeAlias = FractionArrayLike | FloatArrayLike
 Site: TypeAlias = Uvw | Hkl | Point
+DirectVector: TypeAlias = Uvw | FractionArrayLike | FloatArrayLike
+ReciprocalVector: TypeAlias = Hkl | FractionArrayLike | FloatArrayLike
 PointOp: TypeAlias = SymOp[_T, None]
 AffineOp: TypeAlias = SymOp[_T, FractionArray]
