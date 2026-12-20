@@ -919,6 +919,64 @@ pub(crate) fn instance<'a, 'py, T: pyo3::PyClass>(
     })
 }
 
+/// The objects of the class `T` of the package in the sequence `value` that a caller passes at
+/// `place`, whose name in Python is `class`, each as `value_of` gives it: a text or a value that
+/// is no sequence is a `TypeError`, and so is an entry of another class.
+pub(crate) fn instances<
+    T: pyo3::PyClass<Frozen = pyo3::pyclass::boolean_struct::True> + Sync,
+    V,
+>(
+    value: &Bound<'_, PyAny>,
+    place: Place<'_>,
+    class: &str,
+    value_of: impl Fn(&T) -> V,
+) -> Result<Vec<V>> {
+    let refused = || {
+        Refusal::Type(format!(
+            "{}: {place} must be a sequence of {class}, not {}",
+            place.operation,
+            type_name(value)
+        ))
+    };
+    if value.is_instance_of::<PyString>() || value.is_instance_of::<PyBytes>() {
+        return Err(refused());
+    }
+    let sequence = value.cast::<PySequence>().map_err(|_| refused())?;
+    (0..sequence.len()?)
+        .map(|i| {
+            let item = sequence.get_item(i)?;
+            Ok(value_of(instance::<T>(&item, place.entry(i), class)?.get()))
+        })
+        .collect()
+}
+
+/// The dimension of the operations at `place` that a group of a caller is made of, all of one,
+/// each of the dimension that `dimensions` gives in their order: an empty list, which gives none,
+/// and operations of different dimensions are a `ValueError` (decision 2).
+pub(crate) fn dimension_of_list(
+    dimensions: impl IntoIterator<Item = usize>,
+    place: Place<'_>,
+) -> Result<usize> {
+    let mut dimensions = dimensions.into_iter();
+    let Some(n) = dimensions.next() else {
+        return Err(Refusal::Value(format!(
+            "{}: {place} is empty, and the dimension of a group is that of its operations: pass \
+             at least the identity",
+            place.operation
+        )));
+    };
+    match dimensions.position(|m| m != n) {
+        None => Ok(n),
+        Some(i) => Err(Refusal::Value(format!(
+            "{}: {} is of another dimension than {}, of dimension {n}: the operations of a group \
+             are of one dimension",
+            place.operation,
+            place.entry(i + 1),
+            place.entry(0)
+        ))),
+    }
+}
+
 /// The indefinite article of a name (`an Hkl`, `a Uvw`), as it is spoken: `an` before a vowel
 /// sound, the letters H and O included.
 pub(crate) fn article(name: &str) -> &'static str {

@@ -1,8 +1,10 @@
 //! The results of the actions of a group (`crates/MAPPING.md`, "Site symmetry, orbits and Wyckoff
 //! positions"): `SiteSymmetry` and `OrbitEntry`, generic over what the group acts on and the
-//! operations of the group, and `Identified`, the point group of the catalogue that a group of
-//! operations is identified as, generic over its key. Each holds the crate's value, of whichever
-//! site, operation and dimension, behind a trait of this module that converts its fields.
+//! operations of the group, `SymOp` or `CartesianOp`; `Identified`, the point group of the
+//! catalogue that a group of operations is identified as, and `AffineIdentified`, the group with
+//! translations of the catalogue that a group of a caller is identified as, each generic over its
+//! key. Each holds the crate's value, of whichever site, operation and dimension, behind a trait
+//! of this module that converts its fields.
 
 use std::any::Any;
 
@@ -10,12 +12,14 @@ use pyo3::IntoPyObjectExt;
 use pyo3::basic::CompareOp;
 use pyo3::prelude::{Bound, Py, PyAny, PyAnyMethods, PyResult, Python, pyclass, pymethods};
 use symcrys::{
+    AffineGroupKey, AffineIdentified as CrateAffineIdentified, CartesianOp as CrateCartesianOp,
     CoordinateChange as Change, Hkl as CrateHkl, Identified as CrateIdentified, NonMagnetic,
     OrbitEntry as CrateEntry, PointGroupKey, Site, SiteSymmetry as CrateSite, SymOp as Op,
     TranslationPart, Uvw as CrateUvw, Vector,
 };
 
 use crate::boundary::{Of, Result, ToEntry, list, vector_result};
+use crate::cartesian::{AnyCartesianOp, CartesianOp, Identifies};
 use crate::change::{CoordinateChange, OfDimension};
 use crate::indices::{AnyHkl, AnyUvw, Hkl, Uvw};
 use crate::keys::Key;
@@ -125,6 +129,41 @@ where
     }
     fn point_group<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
         T::point_group(self, py)
+    }
+    fn as_any(&self) -> &dyn Any {
+        self
+    }
+    fn equals(&self, other: &dyn SiteData) -> bool {
+        other.as_any().downcast_ref::<Self>() == Some(self)
+    }
+}
+
+impl<const N: usize, T> SiteData for CrateSite<Vector<f64, N>, CrateCartesianOp<N, T>>
+where
+    T: Identifies<N>,
+    CrateCartesianOp<N, T>: Into<AnyCartesianOp>,
+{
+    fn site<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+        self.site.object(py)
+    }
+    fn operations(&self) -> Vec<usize> {
+        self.operations.clone()
+    }
+    fn group<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+        CartesianOp::list(py, &self.group)
+    }
+    fn translations<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+        list(py, self.translations.iter(), |t| vector_result(py, t))
+    }
+    fn multiplicity(&self) -> usize {
+        self.multiplicity
+    }
+    fn is_general(&self) -> bool {
+        self.is_general
+    }
+    fn point_group<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+        Ok(T::site_point_group(self, py, "SiteSymmetry.point_group")?
+            .unwrap_or_else(|| py.None().into_bound(py)))
     }
     fn as_any(&self) -> &dyn Any {
         self
@@ -531,6 +570,139 @@ impl Identified {
 }
 
 impl Identified {
+    /// The object of an identification of a result.
+    pub(crate) fn result(
+        py: Python<'_>,
+        identified: impl IdentifiedData,
+    ) -> Result<Bound<'_, PyAny>> {
+        Ok(Bound::new(py, Self(Box::new(identified)))?.into_any())
+    }
+}
+
+impl<K, const N: usize> IdentifiedData for CrateAffineIdentified<K, N>
+where
+    K: Key + AffineGroupKey + Send + Sync,
+    symcrys::Setting<K>: Into<AnySetting>,
+    Change<N>: OfDimension,
+{
+    fn key<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+        self.key().object(py)
+    }
+    fn setting<'py>(&self, py: Python<'py>) -> Result<Option<Bound<'py, PyAny>>> {
+        self.setting().map(|s| Setting::result(py, s)).transpose()
+    }
+    fn change<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+        CoordinateChange::result(py, *self.change())
+    }
+    fn correspondence(&self) -> Vec<usize> {
+        self.correspondence().to_vec()
+    }
+    fn as_any(&self) -> &dyn Any {
+        self
+    }
+    fn equals(&self, other: &dyn IdentifiedData) -> bool {
+        other.as_any().downcast_ref::<Self>() == Some(self)
+    }
+}
+
+/// A group with translations of a caller identified as a group of the catalogue with a lattice of
+/// full rank: its key, the setting whose operations the group's are modulo the lattice, where they
+/// are those of one, the change of coordinates (P, p) that carries the default setting onto the
+/// caller's operations, and the correspondence, the operation of the default setting that the
+/// change carries onto each element of the group. Generic over the key `K` of its family. A
+/// result that only the crate makes. The crate's ``AffineIdentified``, with its print sources:
+/// <https://docs.rs/symcrys/latest/symcrys/struct.AffineIdentified.html>.
+///
+/// >>> from symcrys.plane_groups import PlaneGroup
+/// >>> found = AffineGroup(PlaneGroup.P2mg.default_setting().operations()).space_group()
+/// >>> found.key(), str(found.setting())
+/// (<PlaneGroup.P2mg: 'p2mg'>, 'p 2 m g')
+// A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
+#[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
+#[pyclass(module = "symcrys", frozen, generic)]
+pub(crate) struct AffineIdentified(Box<dyn IdentifiedData>);
+
+// A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
+#[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
+#[pymethods]
+impl AffineIdentified {
+    /// The key of the group.
+    ///
+    /// >>> from symcrys.line_groups import LineGroup
+    /// >>> AffineGroup(LineGroup.Pm.default_setting().operations()).space_group().key()
+    /// <LineGroup.Pm: 'pm'>
+    fn key<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+        self.0.key(py)
+    }
+
+    /// The setting whose operations the group's are modulo the lattice; `None` for the group with
+    /// another origin or in another orientation.
+    ///
+    /// >>> from fractions import Fraction
+    /// >>> moved = SymOp([[-1, 0], [0, 1]], [Fraction(1, 2), 0])
+    /// >>> AffineGroup([moved]).space_group().setting() is None
+    /// True
+    fn setting<'py>(&self, py: Python<'py>) -> Result<Option<Bound<'py, PyAny>>> {
+        self.0.setting(py)
+    }
+
+    /// A change of coordinates (P, p) that carries the default setting onto the caller's
+    /// operations: each element of the group is, modulo the lattice, an operation of the default
+    /// setting changed by it (`SymOp.transformed`). It is unique only up to an element of the
+    /// affine normaliser of the group.
+    ///
+    /// >>> from fractions import Fraction
+    /// >>> moved = SymOp([[-1, 0], [0, 1]], [Fraction(1, 2), 0])
+    /// >>> AffineGroup([moved]).space_group().change().origin_shift()
+    /// array([Fraction(1, 4), Fraction(0, 1)], dtype=object)
+    fn change<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+        self.0.change(py)
+    }
+
+    /// For each element of the group, in the order of `AffineGroup.reduced_operations`, the
+    /// 0-based index of the operation of the default setting that the change carries onto it.
+    ///
+    /// >>> from symcrys.plane_groups import PlaneGroup
+    /// >>> AffineGroup(PlaneGroup.P2.default_setting().operations()).space_group().correspondence()
+    /// [0, 1]
+    fn correspondence(&self) -> Vec<usize> {
+        self.0.correspondence()
+    }
+
+    fn __richcmp__(&self, other: &Bound<'_, PyAny>, op: CompareOp) -> PyResult<Py<PyAny>> {
+        let equal = other
+            .cast::<Self>()
+            .ok()
+            .map(|o| self.0.equals(&*o.get().0));
+        equal_or_not(other.py(), equal, op)
+    }
+
+    /// The value itself, which is immutable, for `copy.copy`.
+    fn __copy__(slf: Py<Self>) -> Py<Self> {
+        slf
+    }
+
+    /// The value itself, which is immutable, for `copy.deepcopy`.
+    fn __deepcopy__(slf: Py<Self>, _memo: &Bound<'_, PyAny>) -> Py<Self> {
+        slf
+    }
+
+    /// The fields, as the crate holds them.
+    fn __repr__(&self, py: Python<'_>) -> PyResult<String> {
+        let setting = match self.setting(py)? {
+            Some(s) => s.repr()?.to_string(),
+            None => "None".to_owned(),
+        };
+        Ok(format!(
+            "AffineIdentified(key={}, setting={setting}, change={}, correspondence={:?})",
+            self.key(py)?.repr()?,
+            self.change(py)?.repr()?,
+            self.correspondence()
+        ))
+    }
+}
+
+impl AffineIdentified {
     /// The object of an identification of a result.
     pub(crate) fn result(
         py: Python<'_>,

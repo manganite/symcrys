@@ -6,7 +6,7 @@
 //! makes.
 
 use pyo3::prelude::{Bound, Py, PyAny, PyAnyMethods, PyResult, Python, pyclass, pymethods};
-use pyo3::types::{PySequence, PySequenceMethods, PyString, PyType};
+use pyo3::types::PyType;
 use symcrys::lattices::{
     CellAngles as CrateCellAngles, CellParameters as CrateCellParameters,
     CellRestrictions as CrateCellRestrictions, LatticeBasis as CrateBasis,
@@ -16,7 +16,7 @@ use symcrys::{Magnetic, NonMagnetic, PointOp, TimeReversal, Tolerance};
 
 use crate::boundary::{
     GivenAs, Keyword, MatrixInput, Of, Place, Refusal, Result, Takes, by_dimension, dimension,
-    float, instance, list, matrix_result, object, tolerance_of, type_name, vector_result,
+    float, instance, instances, list, matrix_result, object, tolerance_of, vector_result,
 };
 use crate::dimensions::{Pick, dimensional, with_dimension};
 use crate::indices::{AnyHkl, AnyUvw};
@@ -309,7 +309,7 @@ impl LatticeBasis {
         }
         let tolerance = tolerance_of(tolerance, OPERATION)?;
         let place = Place::argument(OPERATION, "operations");
-        let operations = operation_list(operations, place)?;
+        let operations = instances::<SymOp, _>(operations, place, "SymOp", |op| op.0)?;
         with_dimension!(&self.0, AnyBasis, |b| of(b, &operations, tolerance, place))
     }
 
@@ -357,27 +357,6 @@ impl LatticeBasis {
     pub(crate) fn result(py: Python<'_>, basis: impl Into<AnyBasis>) -> Result<Bound<'_, PyAny>> {
         Ok(Bound::new(py, Self(basis.into()))?.into_any())
     }
-}
-
-/// The operations of the list `value` at `place`, a sequence of `SymOp`.
-fn operation_list(value: &Bound<'_, PyAny>, place: Place<'_>) -> Result<Vec<AnyOp>> {
-    let refused = || {
-        Refusal::Type(format!(
-            "{}: {place} must be a sequence of SymOp, not {}",
-            place.operation,
-            type_name(value)
-        ))
-    };
-    if value.is_instance_of::<PyString>() {
-        return Err(refused());
-    }
-    let sequence = value.cast::<PySequence>().map_err(|_| refused())?;
-    (0..sequence.len()?)
-        .map(|i| {
-            let item = sequence.get_item(i)?;
-            Ok(instance::<SymOp>(&item, place.entry(i), "SymOp")?.get().0)
-        })
-        .collect()
 }
 
 /// Whether the operations at `place` carry time reversal: all are point operations of the

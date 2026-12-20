@@ -1,52 +1,8 @@
-AffineGroup
-AffineGroup::describe_operations
-AffineGroup::is_complete
-AffineGroup::new
-AffineGroup::operations
-AffineGroup::orbit
-AffineGroup::point_group
-AffineGroup::point_group_map
-AffineGroup::reduced_operations
-AffineGroup::site_symmetry
-AffineGroup::space_group
-AffineIdentified
-AffineIdentified::change
-AffineIdentified::correspondence
-AffineIdentified::key
-AffineIdentified::setting
-CartesianGroup
 CartesianGroup::allowed_properties
 CartesianGroup::allows_property
-CartesianGroup::describe_operations
-CartesianGroup::exact_operations
-CartesianGroup::is_centrosymmetric
-CartesianGroup::is_enantiomorphic
-CartesianGroup::is_polar
-CartesianGroup::max_deviation
-CartesianGroup::new
-CartesianGroup::operations
-CartesianGroup::operator_deviation
-CartesianGroup::orbit
-CartesianGroup::point_group
-CartesianGroup::site_symmetry
+CartesianGroup::point_group (overload: either kind)
+CartesianGroup::point_group (overload: magnetic)
 CartesianGroup::tensor_form
-CartesianIdentified
-CartesianIdentified::correspondence
-CartesianIdentified::key
-CartesianIdentified::orientation
-CartesianIdentified::setting
-CartesianOp
-CartesianOp::describe
-CartesianOp::has_time_reversal
-CartesianOp::matrix
-CartesianOp::new
-CartesianOp::time_reversal
-CartesianOperationDescription
-CartesianOperationDescription::axis
-CartesianOperationDescription::has_time_reversal
-CartesianOperationDescription::kind
-CartesianOperationDescription::n
-CartesianOperationDescription::sense
 FamilyGroupMap
 FamilyGroupMap::correspondence
 FamilyGroupMap::setting
@@ -71,22 +27,18 @@ OrthogonalMatrix
 OrthogonalMatrix::is_proper
 OrthogonalMatrix::matrix
 OrthogonalMatrix::new
-PointGroupMap
-PointGroupMap::correspondence
-PointGroupMap::coset
-PointGroupMap::operations
-PointGroupMap::orbit
-PointGroupMap::site_symmetry
-Setting::cartesian_generators
-Setting::cartesian_group
-Setting::cartesian_operations
+Setting::cartesian_generators (overload: any point group)
+Setting::cartesian_generators (overload: magnetic)
+Setting::cartesian_group (overload: any point group)
+Setting::cartesian_group (overload: magnetic)
+Setting::cartesian_operations (overload: any point group)
+Setting::cartesian_operations (overload: magnetic)
 Setting::describe_operations (overload: any family)
 Setting::family_group_map
 Setting::generators (overload: any family)
 Setting::generators (overload: magnetic)
 Setting::operations (overload: any family)
 Setting::operations (overload: magnetic)
-Setting::point_group_map
 Setting::site_symmetry (overload: any family, exact point)
 Setting::site_symmetry (overload: any family, point in floating point)
 Setting::site_symmetry (overload: any point group, Hkl)
@@ -103,7 +55,6 @@ Setting::wyckoff_position (overload: magnetic, exact point)
 Setting::wyckoff_position (overload: magnetic, point in floating point)
 Setting::wyckoff_positions (overload: any family)
 Setting::wyckoff_positions (overload: magnetic)
-SiteSymmetry::point_group (overload: Cartesian)
 SiteSymmetry::point_group (overload: Cartesian, either kind)
 SiteSymmetry::point_group (overload: Cartesian, magnetic)
 SiteSymmetry::point_group (overload: either kind)

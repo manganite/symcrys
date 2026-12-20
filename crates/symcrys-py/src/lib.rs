@@ -6,6 +6,7 @@
 //! the API of the crate.
 
 mod boundary;
+mod cartesian;
 mod cells;
 mod change;
 mod descriptions;
@@ -13,6 +14,7 @@ mod dimensions;
 mod elements;
 mod errors;
 mod forms;
+mod groups;
 mod indices;
 mod keys;
 mod lattice;
@@ -34,6 +36,10 @@ mod _native {
     };
 
     #[pymodule_export]
+    use crate::cartesian::{
+        CartesianGroup, CartesianIdentified, CartesianOp, CartesianOperationDescription,
+    };
+    #[pymodule_export]
     use crate::cells::{
         MonoclinicCell, centred_orthorhombic_cell_default, centred_orthorhombic_cell_hash,
         lattice_cell_basis, lattice_cell_change_to, lattice_cell_hash, lattice_cell_lattice,
@@ -51,6 +57,8 @@ mod _native {
     use crate::errors::defect_text;
     #[pymodule_export]
     use crate::forms::CrystalForm;
+    #[pymodule_export]
+    use crate::groups::{AffineGroup, PointGroupMap};
     #[pymodule_export]
     use crate::indices::{Hkil, Hkl, SymbolicIndex, SymbolicIndices, Uvtw, Uvw};
     #[pymodule_export]
@@ -73,7 +81,7 @@ mod _native {
     #[pymodule_export]
     use crate::settings::Setting;
     #[pymodule_export]
-    use crate::sites::{Identified, OrbitEntry, SiteSymmetry};
+    use crate::sites::{AffineIdentified, Identified, OrbitEntry, SiteSymmetry};
     #[pymodule_export]
     use crate::vocabulary::{
         bravais_lattice_conventional_cell, bravais_lattice_symbol, cell_angle_symbol,
