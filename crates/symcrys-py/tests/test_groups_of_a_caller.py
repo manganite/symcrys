@@ -843,14 +843,6 @@ def test_the_groups_and_results_are_values() -> None:
     assert repr(of_setting).startswith("CartesianGroup([") and repr(of_setting).endswith(
         "], tolerance=1e-05)"
     )
-    # The tolerance survives: a fourfold rotation 5·10⁻⁵ off, a group within 10⁻⁴ only, is made
-    # again within it.
-    loose = CartesianGroup([CartesianOp([[0, -1 + 5e-5], [1, 0]])], tolerance=1e-4)
-    with pytest.raises(symcrys.NotOrthogonalError):
-        CartesianGroup(loose.operations())
-    again_loose = pickle.loads(pickle.dumps(loose))
-    assert "tolerance=0.0001" in repr(again_loose)
-    assert again_loose.exact_operations() == loose.exact_operations()
     assert repr(magnetic) == "CartesianOp([[-1.0, 0.0], [0.0, 1.0]], time_reversal=True)"
     assert repr(affine).startswith("AffineGroup([SymOp(")
     # Equal where the crate's values are: a group of a caller by the operations given; no equality

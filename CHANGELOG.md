@@ -278,23 +278,24 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     `default()`.
   - Groups of a caller: `CartesianOp`, an orthogonal matrix with or without time reversal
     (`time_reversal`), described as ITA names it (`describe`, `CartesianOperationDescription`);
-    `CartesianGroup`, one class generic over the time reversal of its operations, the operations
-    of a caller closed within the keyword argument `tolerance` and made exact once when it is made,
+    `CartesianGroup`, one class generic over the time reversal of its operations, the operations of
+    a caller closed within the keyword argument `tolerance` and made exact once when it is made,
     with its deviations, the tolerance it was made within (`tolerance()`), the descriptions of its
-    operations, its polarity, centrosymmetry and enantiomorphism, the site symmetry and the orbit
-    of a Cartesian direction, and its point group (`CartesianIdentified`, with the orientation that
-    turns the default setting onto the operations); `AffineGroup`, the affine operations of a caller closed modulo the lattice, with
-    the descriptions of its elements, its point group (`Identified`), its plane or line group
-    (`AffineIdentified`, with the change of coordinates from the default setting), and the site
-    symmetry and the orbit of a point, exact or in floating point; and `PointGroupMap`, the map of a
-    group with translations onto its point group, of a group of a caller or of a setting
-    (`Setting.point_group_map`), with the site symmetry and the orbit of a direction or a face. A
-    setting of a point group gives its operations, its generators and its group in the Cartesian
-    frame (`Setting.cartesian_operations`, `cartesian_generators`, `cartesian_group`), and the site
-    symmetry of a Cartesian direction its point group. A group of a caller and a Cartesian operation
-    are pickled as their constructors make them, a `CartesianGroup` within its tolerance. A group
-    with time reversal of space is identified as a magnetic point group; on the line and in the
-    plane, where the crate has no magnetic point groups, it is refused.
+    operations, its polarity, centrosymmetry and enantiomorphism, the site symmetry and the orbit of
+    a Cartesian direction, and its point group (`CartesianIdentified`, with the orientation that
+    turns the default setting onto the operations); `AffineGroup`, the affine operations of a caller
+    closed modulo the lattice, with the descriptions of its elements, its point group
+    (`Identified`), its plane or line group (`AffineIdentified`, with the change of coordinates from
+    the default setting), and the site symmetry and the orbit of a point, exact or in floating
+    point; and `PointGroupMap`, the map of a group with translations onto its point group, of a
+    group of a caller or of a setting (`Setting.point_group_map`), with the site symmetry and the
+    orbit of a direction or a face. A setting of a point group gives its operations, its generators
+    and its group in the Cartesian frame (`Setting.cartesian_operations`, `cartesian_generators`,
+    `cartesian_group`), and the site symmetry of a Cartesian direction its point group. A group of a
+    caller and a Cartesian operation are pickled as their constructors make them, a `CartesianGroup`
+    within its tolerance. A group with time reversal of space is identified as a magnetic point
+    group; on the line and in the plane, where the crate has no magnetic point groups, it is
+    refused.
   - The magnetic point groups, in `symcrys.magnetic_point_groups`: `MagneticPointGroup` with its
     variant (`kind`) and its constructors `white`, `grey` and `black_white`, the inverse of
     `black_white_point_group`, its symbols, crystal class, properties and settings

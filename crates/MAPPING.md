@@ -1366,10 +1366,11 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
     caller and the tolerance it was made within, `{ operations, tolerance }`, which the crate
     holds and gives (`CartesianGroup::tolerance`), where it gives none of a tensor or a matrix;
     a `PointGroupMap`, which the crate makes of a group only, the elements of that group,
-    `{ group }`, of whose `AffineGroup` `fromJSON` asks the map. The Cartesian group and the map
-    of a setting, handles to static data of the crate, write the Cartesian operations of the
-    setting with the tolerance the crate holds for its group and the operations of the setting,
-    and read back as the groups of a caller made of them.
+    `{ group }`, of whose `AffineGroup` `fromJSON` asks the map. `fromJSON` reads a missing
+    tolerance as the default, as the constructor does. The Cartesian group of a setting, a handle
+    to static data of the crate, writes the Cartesian operations of the setting and the tolerance
+    the crate holds for it; the map of a setting writes the operations of the setting. Both read
+    back as the groups of a caller made of them.
 17. **Errors** (rule X). A wrong type is a `TypeError`; a wrong shape, length or dimension a
     `ValueError` (Python) or `RangeError` (TypeScript) with the binding's text; a value refused by
     the crate or as an overflow at the boundary is `SymcrysError` of the crate's variant (Python:
