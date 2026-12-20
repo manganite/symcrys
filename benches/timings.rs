@@ -667,7 +667,7 @@ fn cases() -> Vec<Case> {
         },
         Case {
             group: "Points in floating point",
-            label: "Fm-3m of a caller, site symmetry, generic point",
+            label: "Fm-3m of a caller, site symmetry, point on a mirror (0.1, 0.2, 0.3)",
             setup: || {
                 let group = face_centred_cubic();
                 call(move || {
@@ -699,7 +699,85 @@ fn cases() -> Vec<Case> {
             label: "Tensor::rotated(rank 4, totally symmetric, near 1)",
             setup: || rotation_case(0, TotallySymmetric),
         },
+        Case {
+            group: "Points in floating point",
+            label: "p6mm site symmetry, special point (1/3, 2/3)",
+            setup: || {
+                let s = PlaneGroup::P6mm.default_setting();
+                call(move || {
+                    s.site_symmetry(black_box(Vector::new([1.0 / 3.0, 2.0 / 3.0])))
+                        .expect("site")
+                })
+            },
+        },
+        Case {
+            group: "Points in floating point",
+            label: "p6mm site symmetry, exact point (1/3, 2/3)",
+            setup: || {
+                let s = PlaneGroup::P6mm.default_setting();
+                let x = Vector::new([third(1), third(2)]);
+                call(move || s.site_symmetry(black_box(x)).expect("site"))
+            },
+        },
+        Case {
+            group: "Points in floating point",
+            label: "p6mm orbit, special point (1/3, 2/3)",
+            setup: || {
+                let s = PlaneGroup::P6mm.default_setting();
+                call(move || {
+                    s.orbit(black_box(Vector::new([1.0 / 3.0, 2.0 / 3.0])))
+                        .expect("orbit")
+                })
+            },
+        },
+        Case {
+            group: "Points in floating point",
+            label: "p6mm orbit, exact point (1/3, 2/3)",
+            setup: || {
+                let s = PlaneGroup::P6mm.default_setting();
+                let x = Vector::new([third(1), third(2)]);
+                call(move || s.orbit(black_box(x)).expect("orbit"))
+            },
+        },
+        Case {
+            group: "Points in floating point",
+            label: "p6mm Wyckoff position, point near the line (x, 0)",
+            setup: || {
+                let s = PlaneGroup::P6mm.default_setting();
+                call(move || {
+                    s.wyckoff_position(black_box(Vector::new([0.3, 1e-9])))
+                        .expect("position")
+                })
+            },
+        },
+        Case {
+            group: "Points in floating point",
+            label: "p6mm Wyckoff position, exact point (3/10, 0)",
+            setup: || {
+                let s = PlaneGroup::P6mm.default_setting();
+                let x = Vector::new([Rational::new(3, 10).expect("rational"), Rational::ZERO]);
+                call(move || s.wyckoff_position(black_box(x)).expect("position"))
+            },
+        },
+        Case {
+            group: "Points in floating point",
+            label: "AffineGroup p6mm site symmetry, special point (1/3, 2/3)",
+            setup: || {
+                let group = AffineGroup::new(PlaneGroup::P6mm.default_setting().operations())
+                    .expect("a group");
+                call(move || {
+                    group
+                        .site_symmetry(black_box(Vector::new([1.0 / 3.0, 2.0 / 3.0])))
+                        .expect("site")
+                })
+            },
+        },
     ]
+}
+
+/// n/3.
+fn third(n: i64) -> Rational {
+    Rational::new(n, 3).expect("rational")
 }
 
 /// Times one case: the first call, then batches of calls until `BUDGET` is spent.
