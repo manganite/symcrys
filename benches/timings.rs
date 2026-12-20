@@ -400,12 +400,12 @@ fn cases() -> Vec<Case> {
         Case {
             group: "Tensors",
             label: "Tensor::rotated(rank 4, components near 1)",
-            setup: || rotation_case(0),
+            setup: || rotation_case(0, General),
         },
         Case {
             group: "Tensors",
             label: "Tensor::rotated(rank 4, components near 2^700)",
-            setup: || rotation_case(700),
+            setup: || rotation_case(700, General),
         },
         Case {
             group: "Tensors",
@@ -689,6 +689,16 @@ fn cases() -> Vec<Case> {
                 })
             },
         },
+        Case {
+            group: "Tensors",
+            label: "Tensor::rotated(rank 4, pairs exchangeable, near 1)",
+            setup: || rotation_case(0, PairsExchangeable),
+        },
+        Case {
+            group: "Tensors",
+            label: "Tensor::rotated(rank 4, totally symmetric, near 1)",
+            setup: || rotation_case(0, TotallySymmetric),
+        },
     ]
 }
 
@@ -763,20 +773,50 @@ fn face_centred_cubic() -> AffineGroup<3> {
     AffineGroup::new(&ops).expect("a group")
 }
 
-/// A rank-4 tensor without intrinsic symmetry, scaled by `2^k`, rotated by a general proper
-/// rotation.
-fn rotation_case(k: i32) -> Box<dyn FnMut()> {
+/// The intrinsic symmetry of the rank-4 tensor of a case of rotation.
+#[derive(Clone, Copy)]
+enum Symmetry {
+    General,
+    PairsExchangeable,
+    TotallySymmetric,
+}
+use Symmetry::{General, PairsExchangeable, TotallySymmetric};
+
+/// A rank-4 tensor with an intrinsic symmetry, scaled by `2^k`, rotated by a general proper
+/// rotation: the component of the indices i, j, k, l is a function of the flat index of the
+/// indices that the symmetry makes equal to them with the least flat index (an axial tensor
+/// without intrinsic symmetry, a polar one with it).
+fn rotation_case(k: i32, symmetry: Symmetry) -> Box<dyn FnMut()> {
     use symcrys::{
         IntrinsicSymmetry, OrthogonalMatrix, Tensor, TensorKind, TensorRank, TensorSpec,
     };
-    let spec = TensorSpec::new(
-        TensorRank::Four,
-        TensorKind::Axial,
-        IntrinsicSymmetry::General,
-    )
-    .expect("a specification");
+    let (kind, intrinsic) = match symmetry {
+        General => (TensorKind::Axial, IntrinsicSymmetry::General),
+        PairsExchangeable => (
+            TensorKind::Polar,
+            IntrinsicSymmetry::SymmetricPairsExchangeable,
+        ),
+        TotallySymmetric => (TensorKind::Polar, IntrinsicSymmetry::TotallySymmetric),
+    };
+    let spec = TensorSpec::new(TensorRank::Four, kind, intrinsic).expect("a specification");
+    let canonical = |n: u32| -> u32 {
+        let mut d = [n / 27, n / 9 % 3, n / 3 % 3, n % 3];
+        match symmetry {
+            General => {}
+            PairsExchangeable => {
+                let mut pairs = [
+                    [d[0].min(d[1]), d[0].max(d[1])],
+                    [d[2].min(d[3]), d[2].max(d[3])],
+                ];
+                pairs.sort_unstable();
+                d = [pairs[0][0], pairs[0][1], pairs[1][0], pairs[1][1]];
+            }
+            TotallySymmetric => d.sort_unstable(),
+        }
+        d.iter().fold(0, |acc, x| acc * 3 + x)
+    };
     let components: Vec<f64> = (0..81)
-        .map(f64::from)
+        .map(|n| f64::from(canonical(n)))
         .map(|n| ((1.7 * n + 0.3).sin() + 0.1 * n) * 2f64.powi(k))
         .collect();
     let tensor = Tensor::<3>::new(spec, components).expect("a tensor");
