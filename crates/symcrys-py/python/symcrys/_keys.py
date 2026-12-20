@@ -24,6 +24,7 @@ _K = TypeVar("_K", bound="_Key")
 _S = TypeVar("_S", bound="_KeyWithSettings")
 _P = TypeVar("_P", bound="_PlainPointGroupKey")
 _A = TypeVar("_A", bound="_AffineGroupKey")
+_Q = TypeVar("_Q", bound="_SymbolQueryKey")
 
 
 class _Key(enum.Enum):
@@ -135,26 +136,34 @@ class _KeyWithSettings(_Key):
         )
 
 
-class _AffineGroupKey(_KeyWithSettings):
-    """A key of a family of groups with translations (the plane, frieze and line groups): the
-    methods that the three have alike."""
+class _SymbolQueryKey(_KeyWithSettings):
+    """A key of a family whose query of a setting has the symbol as its only criterion (the plane
+    point groups, the point groups of the line and the groups with translations): its
+    `setting_with`."""
 
-    def setting_with(self: _A, *, symbol: str | None = None) -> Setting[_A]:
-        """The setting that the symbol `symbol` names (the key, the short or the full symbol of
-        the setting), the default setting where it is not given: a group with translations has
-        one setting.
+    def setting_with(self: _Q, *, symbol: str | None = None) -> Setting[_Q]:
+        """The setting that the symbol `symbol` names (the key, the short or the full symbol of a
+        setting), the default setting where several do or where it is not given.
 
         Raises `ParseError` for a symbol of no setting of the group and `TypeError` for a symbol
         that is no `str`.
 
+        >>> from symcrys.plane_point_groups import PlanePointGroup
+        >>> PlanePointGroup.ThreeM.setting_with(symbol="31m").number()
+        2
         >>> from symcrys.plane_groups import PlaneGroup
         >>> PlaneGroup.Pm.setting_with(symbol="p 1 m 1").is_default()
         True
         """
         return cast(
-            "Setting[_A]",
+            "Setting[_Q]",
             _native.key_setting_with(type(self).__name__, self._position(), symbol),
         )
+
+
+class _AffineGroupKey(_SymbolQueryKey):
+    """A key of a family of groups with translations (the plane, frieze and line groups): the
+    methods that the three have alike."""
 
     def number(self) -> int:
         """The number of the group in the tables of its family: of a plane group in ITA (1 to

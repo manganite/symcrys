@@ -14,10 +14,9 @@ from typing import TYPE_CHECKING, Literal, TypeAlias, cast
 
 from symcrys import _native
 from symcrys._enumerations import _Ordered, _Read, _Written
-from symcrys._keys import _PlainPointGroupKey
+from symcrys._keys import _PlainPointGroupKey, _SymbolQueryKey
 
 if TYPE_CHECKING:
-    from symcrys._native import Setting
     from symcrys.lattices import PlaneLatticeSystem
 
 __all__ = [
@@ -34,7 +33,7 @@ PlanePointGroupSymbol: TypeAlias = (
 )
 
 
-class PlanePointGroup(_PlainPointGroupKey):
+class PlanePointGroup(_PlainPointGroupKey, _SymbolQueryKey):
     """A plane point group: one of the 10 two-dimensional crystallographic point groups, in the
     order of ITA 2016 Table 3.2.1.1 (p. 720). A member is named after the symbol of the group,
     and its value is that symbol; the class makes the member from any text that the crate reads
@@ -61,21 +60,6 @@ class PlanePointGroup(_PlainPointGroupKey):
     ThreeM = "3m"
     Six = "6"
     SixMm = "6mm"
-
-    def setting_with(self, *, symbol: str | None = None) -> Setting[PlanePointGroup]:
-        """The setting that the symbol `symbol` names (the key, the short or the full symbol of a
-        setting), the default setting where several do or where it is not given.
-
-        Raises `ParseError` for a symbol of no setting of the group and `TypeError` for a symbol
-        that is no `str`.
-
-        >>> PlanePointGroup.ThreeM.setting_with(symbol="31m").number()
-        2
-        """
-        return cast(
-            "Setting[PlanePointGroup]",
-            _native.key_setting_with(type(self).__name__, self._position(), symbol),
-        )
 
     def crystal_system(self) -> PlaneCrystalSystem:
         """The crystal system of the plane (ITA 2016 Table 2.1.1.1, p. 143).
