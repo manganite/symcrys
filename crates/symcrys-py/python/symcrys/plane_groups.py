@@ -87,7 +87,7 @@ class PlaneGroup(_AffineGroupKey):
         """
         return cast(
             "PlaneBravaisLattice",
-            _native.key_bravais_lattice(type(self).__name__, self._position()),
+            _native.key_bravais_lattice(self._position()),
         )
 
     def centring_translations(self) -> list[FractionArray]:
@@ -99,5 +99,5 @@ class PlaneGroup(_AffineGroupKey):
         """
         return cast(
             "list[FractionArray]",
-            _native.key_centring_translations(type(self).__name__, self._position()),
+            _native.key_centring_translations(self._position()),
         )
