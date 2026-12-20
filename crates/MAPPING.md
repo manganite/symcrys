@@ -1570,6 +1570,28 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
     `str()`, ordered by `<`, `<=`, `>` and `>=`. In TypeScript a key holds its symbol as the crate
     writes it and its ordinal, its singleton made from `crates/members.txt`; `of(symbol)` and
     `fromJSON(json)` are the crate's `FromStr`, `toString()` its `Display`, `compare` its `Ord`.
+    In both bindings the families are listed once in the native module, `every_family!`, with
+    the dimension, the kind and the criteria of the query of each, the kinds `point`, `magnetic`
+    and `affine`; the key of the black-and-white point groups, a subset of the magnetic point
+    groups with a key of its own and no settings (`GUIDE.md` §4, "No duplicates"), is listed with
+    them as the kind `subset of` the family whose keys it names, so that its key is read, written,
+    compared and ordered as every key is, and `CatalogueKey`, of which it is an implementor in the
+    crate, holds it. Every other list of them and every dispatch over them in the native module
+    (of a key by the name of its class, of a setting by its family, the families a refusal names,
+    the traits of a key type that its kind decides) is made of it; the native function of a
+    method of one family alone takes the position of the key without the name of its class and
+    is named after its family (`plane_group_bravais_lattice`). The list of the npm package is in
+    `src/settings.rs`, with the key type of each family, and the unit test of that module, which
+    reads the sources of the native module, holds that no other item names several families; the
+    list of the Python package is in `src/families.rs`, with the module of the crate that has the
+    key type of each family, which is the module of the package that exports its class
+    (decision 1), and `tests/test_families.py`, which reads the Rust sources of the native module,
+    holds that no other item names several families. No code of the layer in Python lists them:
+    the class of each family is in the module of its family, its kind the base of its class
+    (`_PlainPointGroupKey`, `_PointGroupKey`, `_AffineGroupKey`, and `_Key` for the subset), and
+    the unions of the key types of `symcrys._types`, type aliases, are held equal to those bases;
+    the same test holds this, and the kind, the query and the family of a subset of each entry of
+    `every_family!` against the classes.
     The rest of this decision is of TypeScript. The crystal class of an `Eigensymmetry` that a caller passes (to
     `Eigensymmetry.format`, or in the JSON form that `Eigensymmetry.fromJSON` reads) crosses as its
     symbol, which the native module reads back as the key whose `Display` it is, exactly, refusing
@@ -1582,17 +1604,11 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
     family, each optional and `undefined` as none; an option the family does not take is a
     `TypeError`, as the types of the declarations forbid it. The unions `CatalogueKey`,
     `PointGroupKey`, `AffineGroupKey` and `MagneticGroupKey` hold the key types the package binds,
-    and grow with them. The families are listed once in the native module (`every_family!`, with
-    the dimension, the kind and the criteria of the query of each) and once in the layer
-    (`FAMILIES` of `ts/keys.ts`, with the class, the dimension and the kind of each), the kinds
-    `point`, `magnetic` and `affine`; the key of the black-and-white point groups, a subset of the
-    magnetic point groups with a key of its own and no settings (`GUIDE.md` §4, "No duplicates"),
-    is listed with them as the kind `subset`, so that its key is read, written, compared and
-    ordered as every key is, and `CatalogueKey`, of which it is an implementor in the crate, holds
-    it; every other list of them and every dispatch over them is made of these, which a test of
-    each holds; the unions,
-    which the declarations write out (decision 24), are checked against `FAMILIES` when the layer
-    is compiled.
+    and grow with them. The families are listed once in the layer as well (`FAMILIES` of
+    `ts/keys.ts`, with the class, the dimension and the kind of each, in the order of
+    `every_family!`); every other list of them and every dispatch over them in the layer is made
+    of it, which `tests/families.test.js` holds; the unions, which the declarations write out
+    (decision 24), are checked against `FAMILIES` when the layer is compiled.
 24. **Names in the declarations** (TypeScript). Every name that a published declaration of the
     package uses is exported by the package or is a type of TypeScript or of its standard library,
     so that a caller can write every type the declarations give; a test of the declarations holds

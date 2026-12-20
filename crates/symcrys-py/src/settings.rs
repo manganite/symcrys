@@ -8,13 +8,6 @@ use std::any::Any;
 
 use pyo3::basic::CompareOp;
 use pyo3::prelude::{Bound, Py, PyAny, PyAnyMethods, PyResult, Python, pyclass, pymethods};
-use symcrys::crystal_classes::CrystalClass;
-use symcrys::frieze_groups::FriezeGroup;
-use symcrys::line_groups::LineGroup;
-use symcrys::line_point_groups::LinePointGroup;
-use symcrys::magnetic_point_groups::{BlackWhitePointGroup, MagneticPointGroup};
-use symcrys::plane_groups::PlaneGroup;
-use symcrys::plane_point_groups::PlanePointGroup;
 use symcrys::{
     CatalogueKey, FamilyGroupMap as CrateFamilyGroupMap, Magnetic, NonMagnetic, Rational,
     Setting as CrateSetting, Tolerance, Vector, WyckoffDistanceOptions,
@@ -27,6 +20,7 @@ use crate::boundary::{
 use crate::cartesian::{CartesianGroup, CartesianOp};
 use crate::descriptions::{Described, SymbolPosition};
 use crate::elements::{AsymmetricUnit, SymmetryElement};
+use crate::families::every_family;
 use crate::forms::CrystalForm;
 use crate::groups::PointGroupMap;
 use crate::indices::{Hkl, Uvw};
@@ -38,97 +32,96 @@ use crate::sites::{Identified, OrbitEntry, SiteSymmetry, equal_or_not};
 use crate::tensors::{TakesSpec, TensorForm};
 use crate::vocabulary::Member;
 
-/// The enum of the settings of the crate of every family with settings, [`From`] of the settings
-/// of each family, the name of the family of a setting, and the reading of a setting in the family
-/// of a class of the layer; the families with settings are listed here once. `every_setting!`
-/// matches the variants without a wildcard, so that the compiler holds it to this list.
-macro_rules! families {
-    ($($key:ident),* $(,)?) => {
+/// The enum of the settings of the crate of every family with settings of the list
+/// ([`every_family!`]), [`From`] of the settings of each family, and the name of the family of a
+/// setting.
+macro_rules! any_setting {
+    ([$($name:ident => $module:ident, $n:tt, $kind:ident $(of $whole:ident)?, $query:ident;)+]) => {
         /// A setting of the crate of every family with settings.
         #[derive(Clone, Copy, PartialEq, Eq, Hash)]
         pub(crate) enum AnySetting {
-            $($key(CrateSetting<$key>),)*
+            $($name(CrateSetting<symcrys::$module::$name>),)+
         }
 
-        $(impl From<CrateSetting<$key>> for AnySetting {
-            fn from(setting: CrateSetting<$key>) -> Self {
-                Self::$key(setting)
+        $(impl From<CrateSetting<symcrys::$module::$name>> for AnySetting {
+            fn from(setting: CrateSetting<symcrys::$module::$name>) -> Self {
+                Self::$name(setting)
             }
-        })*
+        })+
 
         impl AnySetting {
             /// The name of the class of the family of the setting.
             const fn family(&self) -> &'static str {
                 match self {
-                    $(Self::$key(_) => stringify!($key)),*
+                    $(Self::$name(_) => stringify!($name)),+
                 }
             }
         }
+    };
+}
+pub(crate) use any_setting;
 
-        /// The families in which the crate reads `text` as a setting, each asked of the crate.
-        fn families_reading(text: &str) -> Vec<String> {
-            let mut read = Vec::new();
-            $(if text.parse::<CrateSetting<$key>>().is_ok() {
-                read.push(stringify!($key).to_owned());
-            })*
-            read
-        }
+every_family!(families::settled, settings::any_setting);
 
-        /// The setting of the family of the class `family` that the crate reads in `text`, with
-        /// the families in which the crate reads it where it reads it in others.
-        fn read(
-            family: &Bound<'_, PyAny>,
-            text: &str,
-            operation: &'static str,
-        ) -> Result<AnySetting> {
-            let py = family.py();
-            $(if family.is(&<$key as Key>::class(py)?) {
-                return text
-                    .parse::<CrateSetting<$key>>()
+/// The setting of the family of the class `$family` that the crate reads in `$text`, for the
+/// families of the list: of a family with settings the crate's reading, with the families in
+/// which the crate reads the text where it reads it in others; of a subset, which has no
+/// settings, a `TypeError` that names the family of which it is a subset, whose keys it names; of
+/// any other value a `TypeError` that names the families with settings.
+macro_rules! read_in {
+    (
+        [$($name:ident => $module:ident, $n:tt, $kind:ident $(of $whole:ident)?, $query:ident;)+],
+        $family:expr, $text:expr, $operation:expr
+    ) => {{
+        let (family, text, operation): (&Bound<'_, PyAny>, &str, &'static str) =
+            ($family, $text, $operation);
+        let py = family.py();
+        $(if family.is(&<symcrys::$module::$name as Key>::class(py)?) {
+            return $crate::families::served!(every, $kind $(of $whole)?, $n, $query, {
+                text.parse::<CrateSetting<symcrys::$module::$name>>()
                     .of(operation)
                     .map(AnySetting::from)
                     .map_err(|refusal| {
                         refusal.remedied(|| {
-                            remedy_of_argument("the family", &families_reading(text))
+                            let reading = every_family!(families::families_where, every, |K| text
+                                .parse::<CrateSetting<K>>()
+                                .is_ok());
+                            let reading: Vec<String> =
+                                reading.into_iter().map(str::to_owned).collect();
+                            remedy_of_argument("the family", &reading)
                         })
-                    });
-            })*
-            if family.is(&<BlackWhitePointGroup as Key>::class(py)?) {
-                return Err(Refusal::Type(format!(
-                    "{operation}: BlackWhitePointGroup has no settings: pass MagneticPointGroup, \
-                     whose keys it names"
-                )));
-            }
-            let bound = [$(stringify!($key)),*];
-            // A class is named by its name, any other value by itself and its type.
-            let given = match family.cast::<pyo3::types::PyType>() {
-                Ok(class) => format!(
-                    "the class {}",
-                    pyo3::types::PyTypeMethods::qualname(class)?
-                ),
-                Err(_) => format!(
-                    "{}, a value of {}",
-                    family.repr()?,
-                    crate::boundary::type_name(family)
-                ),
-            };
-            Err(Refusal::Type(format!(
-                "{operation}: family must be the class of a family with settings ({}), not {given}",
-                listed(&bound),
-            )))
-        }
-    };
+                    })
+            }, Err(Refusal::Type(format!(
+                "{operation}: {} has no settings: pass {}, whose keys it names",
+                stringify!($name),
+                concat!($(stringify!($whole))?)
+            ))));
+        })+
+        // A class is named by its name, any other value by itself and its type.
+        let given = match family.cast::<pyo3::types::PyType>() {
+            Ok(class) => format!(
+                "the class {}",
+                pyo3::types::PyTypeMethods::qualname(class)?
+            ),
+            Err(_) => format!(
+                "{}, a value of {}",
+                family.repr()?,
+                crate::boundary::type_name(family)
+            ),
+        };
+        Err(Refusal::Type(format!(
+            "{operation}: family must be the class of a family with settings ({}), not {given}",
+            listed(&every_family!(families::families_where, every)),
+        )))
+    }};
 }
-// The families with settings.
-families!(
-    CrystalClass,
-    MagneticPointGroup,
-    PlanePointGroup,
-    LinePointGroup,
-    PlaneGroup,
-    FriezeGroup,
-    LineGroup
-);
+pub(crate) use read_in;
+
+/// The setting of the family of the class `family` that the crate reads in `text`, with the
+/// families in which the crate reads it where it reads it in others ([`read_in!`]).
+fn read(family: &Bound<'_, PyAny>, text: &str, operation: &'static str) -> Result<AnySetting> {
+    every_family!(settings::read_in, family, text, operation)
+}
 
 /// Names, as a refusal lists them (`A, B and C`).
 fn listed(names: &[&str]) -> String {
@@ -140,124 +133,95 @@ fn listed(names: &[&str]) -> String {
 }
 
 /// Runs `$body` with `$s` the crate's setting of `$setting` and `$K` its key type, for every
-/// family; the match has no wildcard, so that it names every variant of [`AnySetting`].
+/// family with settings of the list ([`every_family!`]); the match has no wildcard, so that it
+/// names every variant of [`AnySetting`].
 macro_rules! every_setting {
     ($setting:expr, |$s:ident, $K:ident| $body:expr) => {
-        every_setting!(
-            @ $setting, $s, $K, $body,
-            [
-                CrystalClass,
-                MagneticPointGroup,
-                PlanePointGroup,
-                LinePointGroup,
-                PlaneGroup,
-                FriezeGroup,
-                LineGroup
-            ]
+        every_family!(
+            families::settled,
+            settings::each_setting,
+            $setting,
+            |$s, $K| $body
         )
-    };
-    (@ $setting:expr, $s:ident, $K:ident, $body:expr, [$($key:ident),*]) => {
-        match $setting {
-            $(AnySetting::$key($s) => {
-                #[allow(dead_code)]
-                type $K = $key;
-                $body
-            })*
-        }
     };
 }
 
+/// [`every_setting!`] over the list.
+macro_rules! each_setting {
+    (
+        [$($name:ident => $module:ident, $n:tt, $kind:ident $(of $whole:ident)?, $query:ident;)+],
+        $setting:expr, |$s:ident, $K:ident| $body:expr
+    ) => {
+        match $setting {
+            $(AnySetting::$name($s) => {
+                #[allow(dead_code)]
+                type $K = symcrys::$module::$name;
+                $body
+            })+
+        }
+    };
+}
+pub(crate) use each_setting;
+
 /// Runs `$body` with `$s` the crate's setting of `$setting`, `$K` its key type and `$N` its
-/// dimension, for the families `[$($key: $n),+]` for which the package answers the method
-/// `$method`; for another family a `TypeError` that names them (decision 3), or the refusal
-/// `$refusal` of the setting `$other` of that family.
+/// dimension, for the families with settings of the list that the method `$method` serves
+/// (`$families`, [`served!`](crate::families::served)); for another family a `TypeError` that
+/// names them (decision 3), or the refusal `$refusal` of the setting `$other` of that family.
 macro_rules! on_setting {
     (
-        $setting:expr, $method:literal, [$($key:ident: $n:literal),+ $(,)?],
+        $setting:expr, $method:literal, $families:ident,
         |$s:ident, $K:ident, $N:ident| $body:expr
     ) => {
         on_setting!(
             $setting,
-            else |other| not_of_family(*other, $method, &[$(stringify!($key)),+]),
-            [$($key: $n),+],
+            else |other| not_of_family(
+                *other,
+                $method,
+                &every_family!(families::families_where, $families)
+            ),
+            $families,
             |$s, $K, $N| $body
         )
     };
     (
-        $setting:expr, else |$other:ident| $refusal:expr, [$($key:ident: $n:literal),+ $(,)?],
+        $setting:expr, else |$other:ident| $refusal:expr, $families:ident,
         |$s:ident, $K:ident, $N:ident| $body:expr
     ) => {
-        match $setting {
-            $(AnySetting::$key($s) => {
+        every_family!(
+            families::settled,
+            settings::by_setting,
+            $setting,
+            |$other| $refusal,
+            $families,
+            |$s, $K, $N| $body
+        )
+    };
+}
+
+/// [`on_setting!`] over the list.
+macro_rules! by_setting {
+    (
+        [$($name:ident => $module:ident, $n:tt, $kind:ident $(of $whole:ident)?, $query:ident;)+],
+        $setting:expr, |$other:ident| $refusal:expr, $families:ident,
+        |$s:ident, $K:ident, $N:ident| $body:expr
+    ) => {{
+        let setting: &AnySetting = $setting;
+        match setting {
+            $(#[allow(unused_variables)]
+            AnySetting::$name($s) => $crate::families::served!($families, $kind $(of $whole)?, $n, $query, {
                 #[allow(dead_code)]
-                type $K = $key;
+                type $K = symcrys::$module::$name;
                 #[allow(dead_code)]
                 const $N: usize = $n;
                 $body
-            })+
-            #[allow(unreachable_patterns)]
-            $other => Err($refusal),
+            }, {
+                let $other = setting;
+                Err($refusal)
+            }),)+
         }
-    };
+    }};
 }
-
-/// [`on_setting!`] for every family with settings, with its dimension.
-macro_rules! on_every_setting {
-    ($setting:expr, $method:literal, |$s:ident, $K:ident, $N:ident| $body:expr) => {
-        on_setting!(
-            $setting,
-            $method,
-            [
-                CrystalClass: 3,
-                MagneticPointGroup: 3,
-                PlanePointGroup: 2,
-                LinePointGroup: 1,
-                PlaneGroup: 2,
-                FriezeGroup: 2,
-                LineGroup: 1
-            ],
-            |$s, $K, $N| $body
-        )
-    };
-}
-
-/// [`on_setting!`] for the groups with translations, with their dimensions.
-macro_rules! on_affine_setting {
-    ($setting:expr, $method:literal, |$s:ident, $K:ident, $N:ident| $body:expr) => {
-        on_setting!(
-            $setting,
-            $method,
-            [PlaneGroup: 2, FriezeGroup: 2, LineGroup: 1],
-            |$s, $K, $N| $body
-        )
-    };
-}
-
-/// [`on_setting!`] for the point groups of every family, with their dimensions.
-macro_rules! on_point_setting {
-    ($setting:expr, $method:literal, |$s:ident, $K:ident, $N:ident| $body:expr) => {
-        on_setting!(
-            $setting,
-            $method,
-            [
-                CrystalClass: 3,
-                MagneticPointGroup: 3,
-                PlanePointGroup: 2,
-                LinePointGroup: 1
-            ],
-            |$s, $K, $N| $body
-        )
-    };
-}
-
-/// The families of the point groups of which the package asks the crate the site symmetry and
-/// the orbit of a lattice direction or a face.
-const POINT_GROUPS: [&str; 4] = [
-    "CrystalClass",
-    "MagneticPointGroup",
-    "PlanePointGroup",
-    "LinePointGroup",
-];
+pub(crate) use by_setting;
 
 /// The time reversal of the operations of the point groups of a family, by which the crate gives
 /// their Cartesian operations and their tensor forms: none of the families without time reversal,
@@ -267,21 +231,33 @@ pub(crate) trait Reverses {
     type Reversal: TakesSpec;
 }
 
-impl Reverses for CrystalClass {
-    type Reversal = NonMagnetic;
+/// [`Reverses`] of the point groups of the list, by their kind: `point` without time reversal,
+/// `magnetic` with it.
+macro_rules! reversals {
+    ([$($name:ident => $module:ident, $n:tt, $kind:ident $(of $whole:ident)?, $query:ident;)+]) => {
+        $($crate::settings::reversal!($kind $(of $whole)?, symcrys::$module::$name);)+
+    };
 }
+pub(crate) use reversals;
 
-impl Reverses for MagneticPointGroup {
-    type Reversal = Magnetic;
+/// [`Reverses`] of the key type `$T` of a family of the kind `$kind`: none of a family without
+/// time reversal of its point group (a group with translations, a subset).
+macro_rules! reversal {
+    (point, $T:ty) => {
+        impl Reverses for $T {
+            type Reversal = NonMagnetic;
+        }
+    };
+    (magnetic, $T:ty) => {
+        impl Reverses for $T {
+            type Reversal = Magnetic;
+        }
+    };
+    ($kind:ident $(of $whole:ident)?, $T:ty) => {};
 }
+pub(crate) use reversal;
 
-impl Reverses for PlanePointGroup {
-    type Reversal = NonMagnetic;
-}
-
-impl Reverses for LinePointGroup {
-    type Reversal = NonMagnetic;
-}
+every_family!(settings::reversals);
 
 /// The refusal of the method `method` for the setting `setting` of a family for which the package
 /// does not answer it: a `TypeError` that names the families for which it does.
@@ -300,7 +276,7 @@ fn direction_not_of_family(setting: AnySetting, method: &str, class: &str) -> Re
     Refusal::Type(format!(
         "Setting.{method}: the package answers it of {} {class} for the settings of {}, not of {}",
         article(class),
-        listed(&POINT_GROUPS),
+        listed(&every_family!(families::families_where, point)),
         setting.family()
     ))
 }
@@ -458,7 +434,7 @@ impl Setting {
     /// >>> str(FriezeGroup.P2mg.default_setting().describe_operations()[2].location)
     /// '1/4,y'
     fn describe_operations<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
-        on_every_setting!(&self.0, "describe_operations", |s, K, N| list(
+        on_setting!(&self.0, "describe_operations", every, |s, K, N| list(
             py,
             s.describe_operations().iter().copied(),
             |d| d.described(py)
@@ -476,7 +452,7 @@ impl Setting {
     /// >>> positions[0].symbol, positions[0].directions[0].rotation()
     /// ('4/m', 4)
     fn symbol_positions<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
-        on_point_setting!(&self.0, "symbol_positions", |s, K, N| list(
+        on_setting!(&self.0, "symbol_positions", point, |s, K, N| list(
             py,
             s.symbol_positions().iter(),
             |p| SymbolPosition::result(py, p)
@@ -524,12 +500,7 @@ impl Setting {
                 on_setting!(
                     &self.0,
                     else |other| direction_not_of_family(*other, "site_symmetry", "Uvw"),
-                    [
-                        CrystalClass: 3,
-                        MagneticPointGroup: 3,
-                        PlanePointGroup: 2,
-                        LinePointGroup: 1
-                    ],
+                    point,
                     |s, K, N| {
                         let uvw = Uvw::of_dimension::<N>(x, place, THE_SETTING)?;
                         SiteSymmetry::result(py, s.site_symmetry(uvw).of(OPERATION)?)
@@ -541,12 +512,7 @@ impl Setting {
                 on_setting!(
                     &self.0,
                     else |other| direction_not_of_family(*other, "site_symmetry", "Hkl"),
-                    [
-                        CrystalClass: 3,
-                        MagneticPointGroup: 3,
-                        PlanePointGroup: 2,
-                        LinePointGroup: 1
-                    ],
+                    point,
                     |s, K, N| {
                         let hkl = Hkl::of_dimension::<N>(x, place, THE_SETTING)?;
                         SiteSymmetry::result(py, s.site_symmetry(hkl).of(OPERATION)?)
@@ -554,7 +520,7 @@ impl Setting {
                 )
             }
             SiteInput::Point(input) => {
-                on_every_setting!(&self.0, "site_symmetry", |s, K, N| {
+                on_setting!(&self.0, "site_symmetry", every, |s, K, N| {
                     match PointOf::<N>::read(input, tolerance, OPERATION, THE_SETTING)? {
                         PointOf::Exact(v) => {
                             SiteSymmetry::result(py, s.site_symmetry(v).of(OPERATION)?)
@@ -607,12 +573,7 @@ impl Setting {
                 on_setting!(
                     &self.0,
                     else |other| direction_not_of_family(*other, "orbit", "Uvw"),
-                    [
-                        CrystalClass: 3,
-                        MagneticPointGroup: 3,
-                        PlanePointGroup: 2,
-                        LinePointGroup: 1
-                    ],
+                    point,
                     |s, K, N| {
                         let uvw = Uvw::of_dimension::<N>(x, place, THE_SETTING)?;
                         OrbitEntry::list(py, s.orbit(uvw).of(OPERATION)?)
@@ -624,12 +585,7 @@ impl Setting {
                 on_setting!(
                     &self.0,
                     else |other| direction_not_of_family(*other, "orbit", "Hkl"),
-                    [
-                        CrystalClass: 3,
-                        MagneticPointGroup: 3,
-                        PlanePointGroup: 2,
-                        LinePointGroup: 1
-                    ],
+                    point,
                     |s, K, N| {
                         let hkl = Hkl::of_dimension::<N>(x, place, THE_SETTING)?;
                         OrbitEntry::list(py, s.orbit(hkl).of(OPERATION)?)
@@ -637,7 +593,7 @@ impl Setting {
                 )
             }
             SiteInput::Point(input) => {
-                on_every_setting!(&self.0, "orbit", |s, K, N| {
+                on_setting!(&self.0, "orbit", every, |s, K, N| {
                     match PointOf::<N>::read(input, tolerance, OPERATION, THE_SETTING)? {
                         PointOf::Exact(v) => OrbitEntry::list(py, s.orbit(v).of(OPERATION)?),
                         PointOf::Float(v, None) => OrbitEntry::list(py, s.orbit(v).of(OPERATION)?),
@@ -683,7 +639,7 @@ impl Setting {
         const OPERATION: &str = "Setting.wyckoff_position";
         let tolerance = tolerance_of(tolerance, OPERATION)?;
         let input = point(x, Place::argument(OPERATION, "x"))?;
-        on_every_setting!(&self.0, "wyckoff_position", |s, K, N| {
+        on_setting!(&self.0, "wyckoff_position", every, |s, K, N| {
             match PointOf::<N>::read(input, tolerance, OPERATION, THE_SETTING)? {
                 PointOf::Exact(v) => s.wyckoff_position(v).of(OPERATION)?.object(py),
                 PointOf::Float(v, None) => s.wyckoff_position(v).of(OPERATION)?.object(py),
@@ -707,7 +663,7 @@ impl Setting {
     /// >>> [p.letter() for p in PlaneGroup.P2mg.default_setting().wyckoff_positions()]
     /// ['d', 'c', 'b', 'a']
     fn wyckoff_positions<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
-        on_every_setting!(&self.0, "wyckoff_positions", |s, K, N| list(
+        on_setting!(&self.0, "wyckoff_positions", every, |s, K, N| list(
             py,
             s.wyckoff_positions().iter(),
             |p| p.object(py)
@@ -762,18 +718,7 @@ impl Setting {
             instance::<LatticeBasis>(b, basis_place, "LatticeBasis")?;
         }
         let input = self::point(point, Place::argument(OPERATION, "point"))?;
-        on_setting!(
-            &self.0,
-            "wyckoff_distances",
-            [
-                CrystalClass: 3,
-                PlanePointGroup: 2,
-                LinePointGroup: 1,
-                PlaneGroup: 2,
-                FriezeGroup: 2,
-                LineGroup: 1
-            ],
-            |s, K, N| {
+        on_setting!(&self.0, "wyckoff_distances", plain, |s, K, N| {
             match PointOf::<N>::read(input, tolerance, OPERATION, THE_SETTING)? {
                 PointOf::Exact(v) => {
                     if lattice_basis.is_some() {
@@ -802,8 +747,7 @@ impl Setting {
                     WyckoffDistance::list(py, s.wyckoff_distances_with(v, options).of(OPERATION)?)
                 }
             }
-            }
-        )
+        })
     }
 
     /// The symmetry elements of the setting (ITA 2016 § 1.2.3, Table 1.2.3.1, pp. 20–21), one
@@ -815,7 +759,7 @@ impl Setting {
     /// >>> [str(e.location) for e in PlaneGroup.Cm.default_setting().symmetry_elements()]
     /// ['0,y', '1/4,y']
     fn symmetry_elements<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
-        on_every_setting!(&self.0, "symmetry_elements", |s, K, N| {
+        on_setting!(&self.0, "symmetry_elements", every, |s, K, N| {
             SymmetryElement::list(py, s.symmetry_elements())
         })
     }
@@ -842,7 +786,7 @@ impl Setting {
         upper: &Bound<'_, PyAny>,
     ) -> Result<Bound<'py, PyAny>> {
         const OPERATION: &str = "Setting.symmetry_elements_in";
-        on_affine_setting!(&self.0, "symmetry_elements_in", |s, K, N| {
+        on_setting!(&self.0, "symmetry_elements_in", affine, |s, K, N| {
             let corner = |value: &Bound<'_, PyAny>, name| -> Result<Vector<Rational, N>> {
                 VectorInput::read(value, Place::argument(OPERATION, name), Takes::Exact)?
                     .vector::<Rational, N>(THE_SETTING)
@@ -864,7 +808,7 @@ impl Setting {
     /// >>> FriezeGroup.P2mm.default_setting().asymmetric_unit().directions()
     /// [array([0, 1])]
     fn asymmetric_unit<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
-        on_affine_setting!(&self.0, "asymmetric_unit", |s, K, N| {
+        on_setting!(&self.0, "asymmetric_unit", affine, |s, K, N| {
             AsymmetricUnit::result(py, s.asymmetric_unit())
         })
     }
@@ -880,7 +824,7 @@ impl Setting {
     /// >>> FriezeGroup.P11m.default_setting().point_group().symbol()
     /// '11m'
     fn point_group<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
-        on_affine_setting!(&self.0, "point_group", |s, K, N| {
+        on_setting!(&self.0, "point_group", affine, |s, K, N| {
             Setting::result(py, s.point_group())
         })
     }
@@ -897,12 +841,11 @@ impl Setting {
     /// >>> forms[0].form_type(), str(forms[0].miller_indices())
     /// (<CrystalFormType.DitetragonalPyramid: 'ditetragonal-pyramid'>, 'h,k,l')
     fn crystal_forms<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
-        on_setting!(
-            &self.0,
-            "crystal_forms",
-            [CrystalClass: 3, PlanePointGroup: 2, LinePointGroup: 1],
-            |s, K, N| list(py, s.crystal_forms().iter(), |f| CrystalForm::result(py, f))
-        )
+        on_setting!(&self.0, "crystal_forms", plain_point, |s, K, N| list(
+            py,
+            s.crystal_forms().iter(),
+            |f| CrystalForm::result(py, f)
+        ))
     }
 
     /// The unique axis of a monoclinic setting, a member of `UniqueAxis`; `None` for a setting of
@@ -915,12 +858,10 @@ impl Setting {
     /// >>> CrystalClass.Two.setting(2).unique_axis()
     /// <UniqueAxis.C: 'c'>
     fn unique_axis<'py>(&self, py: Python<'py>) -> Result<Option<Bound<'py, PyAny>>> {
-        on_setting!(
-            &self.0,
-            "unique_axis",
-            [CrystalClass: 3, MagneticPointGroup: 3],
-            |s, K, N| s.unique_axis().map(|a| a.object(py)).transpose()
-        )
+        on_setting!(&self.0, "unique_axis", axes_query, |s, K, N| s
+            .unique_axis()
+            .map(|a| a.object(py))
+            .transpose())
     }
 
     /// The axes of a trigonal setting, hexagonal or rhombohedral, a member of `AxialSystem`;
@@ -933,12 +874,10 @@ impl Setting {
     /// >>> CrystalClass.Bar3M.setting(3).axes()
     /// <AxialSystem.Rhombohedral: 'Rhombohedral'>
     fn axes<'py>(&self, py: Python<'py>) -> Result<Option<Bound<'py, PyAny>>> {
-        on_setting!(
-            &self.0,
-            "axes",
-            [CrystalClass: 3, MagneticPointGroup: 3],
-            |s, K, N| s.axes().map(|a| a.object(py)).transpose()
-        )
+        on_setting!(&self.0, "axes", axes_query, |s, K, N| s
+            .axes()
+            .map(|a| a.object(py))
+            .transpose())
     }
 
     /// The lattice basis of the setting in the Cartesian frame of the crate, a `LatticeBasis`:
@@ -956,7 +895,7 @@ impl Setting {
     /// array([[1., 0.],
     ///        [0., 1.]])
     fn lattice_basis<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
-        on_point_setting!(&self.0, "lattice_basis", |s, K, N| {
+        on_setting!(&self.0, "lattice_basis", point, |s, K, N| {
             LatticeBasis::result(py, s.lattice_basis())
         })
     }
@@ -973,11 +912,9 @@ impl Setting {
     /// >>> CrystalClass.Bar3M.setting(3).cell_restrictions().parameters
     /// [<CellParameter.A: 'a'>, <CellParameter.Alpha: 'α'>]
     fn cell_restrictions<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
-        on_point_setting!(&self.0, "cell_restrictions", |s, K, N| Ok(Bound::new(
-            py,
-            CellRestrictions(s.cell_restrictions())
-        )?
-        .into_any()))
+        on_setting!(&self.0, "cell_restrictions", point, |s, K, N| Ok(
+            Bound::new(py, CellRestrictions(s.cell_restrictions()))?.into_any()
+        ))
     }
 
     /// The operations as Cartesian matrices R = B·W·B⁻¹ in the Cartesian frame of the crate, in
@@ -992,7 +929,7 @@ impl Setting {
     /// array([[-0.5      , -0.8660254],
     ///        [ 0.8660254, -0.5      ]])
     fn cartesian_operations<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
-        on_point_setting!(&self.0, "cartesian_operations", |s, K, N| {
+        on_setting!(&self.0, "cartesian_operations", point, |s, K, N| {
             CartesianOp::list(py, s.cartesian_operations::<N, <K as Reverses>::Reversal>())
         })
     }
@@ -1008,7 +945,7 @@ impl Setting {
     /// >>> [op.matrix().tolist() for op in CrystalClass.Two.default_setting().cartesian_generators()]
     /// [[[-1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, -1.0]]]
     fn cartesian_generators<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
-        on_point_setting!(&self.0, "cartesian_generators", |s, K, N| {
+        on_setting!(&self.0, "cartesian_generators", point, |s, K, N| {
             CartesianOp::list(py, s.cartesian_generators::<N, <K as Reverses>::Reversal>())
         })
     }
@@ -1025,7 +962,7 @@ impl Setting {
     /// >>> len(site.operations), site.multiplicity
     /// (4, 2)
     fn cartesian_group<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
-        on_point_setting!(&self.0, "cartesian_group", |s, K, N| {
+        on_setting!(&self.0, "cartesian_group", point, |s, K, N| {
             CartesianGroup::of_setting(py, s.cartesian_group::<N, <K as Reverses>::Reversal>())
         })
     }
@@ -1040,7 +977,7 @@ impl Setting {
     /// >>> PlaneGroup.P2mg.default_setting().point_group_map().correspondence()
     /// [0, 1, 2, 3]
     fn point_group_map<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
-        on_affine_setting!(&self.0, "point_group_map", |s, K, N| {
+        on_setting!(&self.0, "point_group_map", affine, |s, K, N| {
             PointGroupMap::of_setting(py, s.point_group_map::<N>())
         })
     }
@@ -1056,7 +993,7 @@ impl Setting {
     /// >>> str(grey.setting()), grey.correspondence()
     /// ('4', [0, 1, 2, 3, 0, 1, 2, 3])
     fn family_group_map<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
-        on_setting!(&self.0, "family_group_map", [MagneticPointGroup: 3], |s, K, N| {
+        on_setting!(&self.0, "family_group_map", magnetic, |s, K, N| {
             Ok(Bound::new(py, FamilyGroupMap(Box::new(s.family_group_map())))?.into_any())
         })
     }
@@ -1072,7 +1009,7 @@ impl Setting {
     /// >>> MagneticPointGroup("4'/mmm'").default_setting().unitary_subgroup().key()
     /// <CrystalClass.Mmm: 'mmm'>
     fn unitary_subgroup<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
-        on_setting!(&self.0, "unitary_subgroup", [MagneticPointGroup: 3], |s, K, N| {
+        on_setting!(&self.0, "unitary_subgroup", magnetic, |s, K, N| {
             Identified::result(py, s.unitary_subgroup().clone())
         })
     }
@@ -1098,16 +1035,11 @@ impl Setting {
         spec: &Bound<'_, PyAny>,
     ) -> Result<Bound<'py, PyAny>> {
         const OPERATION: &str = "Setting.tensor_form";
-        on_setting!(
-            &self.0,
-            "tensor_form",
-            [CrystalClass: 3, MagneticPointGroup: 3],
-            |s, K, N| {
-                type T = <K as Reverses>::Reversal;
-                let spec = T::spec_of(spec, Place::argument(OPERATION, "spec"))?;
-                TensorForm::of_catalogue(py, s.tensor_form::<N, T>(spec))
-            }
-        )
+        on_setting!(&self.0, "tensor_form", space, |s, K, N| {
+            type T = <K as Reverses>::Reversal;
+            let spec = T::spec_of(spec, Place::argument(OPERATION, "spec"))?;
+            TensorForm::of_catalogue(py, s.tensor_form::<N, T>(spec))
+        })
     }
 
     fn __str__(&self) -> String {

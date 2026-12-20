@@ -13,6 +13,7 @@ mod descriptions;
 mod dimensions;
 mod elements;
 mod errors;
+mod families;
 mod forms;
 mod groups;
 mod indices;
@@ -64,13 +65,14 @@ mod _native {
     use crate::indices::{Hkil, Hkl, SymbolicIndex, SymbolicIndices, Uvtw, Uvw};
     #[pymodule_export]
     use crate::keys::{
-        key_allowed_properties, key_allows_property, key_black_white_point_group,
-        key_bravais_lattice, key_centring_translations, key_compare, key_crystal_class,
+        key_allowed_properties, key_allows_property, key_compare, key_crystal_class,
         key_crystal_system, key_default_setting, key_is_centrosymmetric, key_is_enantiomorphic,
         key_is_polar, key_lattice_systems, key_laue_class, key_number, key_order, key_ordinal,
         key_patterson_symmetry, key_schoenflies_symbol, key_setting, key_setting_with,
         key_settings, key_shubnikov_symbol, key_symbol, magnetic_point_group_black_white,
-        magnetic_point_group_grey, magnetic_point_group_kind, magnetic_point_group_white, read_key,
+        magnetic_point_group_black_white_point_group, magnetic_point_group_grey,
+        magnetic_point_group_kind, magnetic_point_group_white, plane_group_bravais_lattice,
+        plane_group_centring_translations, read_key,
     };
     #[pymodule_export]
     use crate::lattice::{
