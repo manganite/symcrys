@@ -212,10 +212,18 @@ const LARGEST_PART: i64 = i64::MAX;
 /// A text on the integers the crate holds, for the refusal of an integer beyond them.
 const INTEGERS: &str = "beyond −2⁶³ to 2⁶³ − 1, the integers that the crate holds";
 
-/// A text on the fractions the crate holds, for the refusal of a fraction beyond them.
+/// A text on the fractions the crate holds, for the refusal of an integer beyond them where a
+/// fraction is asked.
 const FRACTIONS: &str = concat!(
     "beyond the fractions that the crate holds, ",
     "whose numerator and denominator lie below 2⁶³ in magnitude"
+);
+
+/// A text on the parts of the fractions the crate holds, for the refusal of the numerator or the
+/// denominator of a `Fraction` beyond them.
+const PARTS: &str = concat!(
+    "beyond −(2⁶³ − 1) to 2⁶³ − 1, ",
+    "the numerators and denominators of the fractions that the crate holds"
 );
 
 /// `n` and the noun of what it counts, in the singular for 1 (`1 entry`, `2 rows`).
@@ -287,14 +295,18 @@ impl Takes {
         }
     }
 
+    /// Whether the input takes fractions.
+    const fn admits_fractions(self) -> bool {
+        matches!(self, Takes::Exact | Takes::Number)
+    }
+
     /// Whether the input takes `entry`.
     const fn admits(self, entry: &Entry) -> bool {
-        matches!(
-            (self, entry),
-            (_, Entry::Integer(_))
-                | (Takes::Real | Takes::Number, Entry::Float(_))
-                | (Takes::Exact | Takes::Number, Entry::Fraction(_))
-        )
+        match entry {
+            Entry::Integer(_) => true,
+            Entry::Float(_) => matches!(self, Takes::Real | Takes::Number),
+            Entry::Fraction(_) => self.admits_fractions(),
+        }
     }
 }
 
@@ -368,11 +380,34 @@ pub(crate) enum Entry {
     Float(f64),
 }
 
+/// Whether `value` is a boolean, a `bool` or `NumPy`'s `numpy.bool_`, which Python also reads as
+/// an integer and the package reads as no number.
+fn is_boolean(value: &Bound<'_, PyAny>) -> Result<bool> {
+    Ok(value.is_instance_of::<PyBool>() || value.is_instance(numpy_bool(value.py())?)?)
+}
+
+/// The integer that `value`, no boolean ([`is_boolean`]), is, as an `int`: an `int`, or an object
+/// whose `__index__` gives an `int` that is no `bool` (`numpy.int64`); `None` for any other type,
+/// and where `__index__` gives no such `int`, of which Python's `operator.index` refuses the most.
+fn integer_of<'py>(value: &Bound<'py, PyAny>) -> Result<Option<Bound<'py, PyAny>>> {
+    if value.is_instance_of::<PyInt>() {
+        return Ok(Some(value.clone()));
+    }
+    if !value.hasattr("__index__")? {
+        return Ok(None);
+    }
+    let index = value.call_method0("__index__")?;
+    Ok((index.is_instance_of::<PyInt>() && !index.is_instance_of::<PyBool>()).then_some(index))
+}
+
 /// The number `value` at `place`, of the types that the input `takes`: another type is a
 /// `TypeError` that names them, a sequence where a number is asked a `ValueError` (a wrong
 /// shape), an integer or a fraction beyond those the crate holds an overflow (rule N); `bool`
 /// (also `NumPy`'s) is no number. A floating-point scalar of `NumPy` is converted as Python
-/// converts it to a `float` (exactly from `numpy.float32`).
+/// converts it to a `float` (exactly from `numpy.float32`). A `Fraction` where the input takes
+/// none is of the wrong type, whatever its parts. The parts of a `Fraction`, which a subclass
+/// gives through its own properties, are integers as [`integer_of`] reads them, no boolean; a part
+/// of another type is a `TypeError`, and one beyond the crate an overflow, each naming the part.
 fn read_entry(value: &Bound<'_, PyAny>, place: Place<'_>, takes: Takes) -> Result<Entry> {
     let py = value.py();
     let wrong_type = || {
@@ -383,7 +418,7 @@ fn read_entry(value: &Bound<'_, PyAny>, place: Place<'_>, takes: Takes) -> Resul
             type_name(value)
         ))
     };
-    if value.is_instance_of::<PyBool>() || value.is_instance(numpy_bool(py)?)? {
+    if is_boolean(value)? {
         return Err(wrong_type());
     }
     if is_sequence(value)? {
@@ -397,16 +432,33 @@ fn read_entry(value: &Bound<'_, PyAny>, place: Place<'_>, takes: Takes) -> Resul
     } else if value.is_instance(NUMPY_FLOATING.import(py, "numpy", "floating")?)? {
         Entry::Float(value.call_method0("__float__")?.extract::<f64>()?)
     } else if value.is_instance(fraction_class(py)?)? {
+        // A fraction where none is taken is of the wrong type, whatever its parts.
+        if !takes.admits_fractions() {
+            return Err(wrong_type());
+        }
         let part = |name: &str| -> Result<i64> {
             let part = value.getattr(name)?;
-            part.extract::<i64>()
+            let integer = if is_boolean(&part)? {
+                None
+            } else {
+                integer_of(&part)?
+            };
+            let Some(integer) = integer else {
+                return Err(Refusal::Type(format!(
+                    "{}: the {name} of {place} must be an int, not {}",
+                    place.operation,
+                    type_name(&part)
+                )));
+            };
+            integer
+                .extract::<i64>()
                 .ok()
                 .filter(|n| n.unsigned_abs() <= LARGEST_PART.unsigned_abs())
                 .ok_or_else(|| Refusal::Overflow {
                     operation: place.operation,
                     message: format!(
-                        "{}: {place} is {value}, {FRACTIONS}: pass a fraction whose parts lie \
-                         below it",
+                        "{}: the {name} of {place} is {integer}, {PARTS}: pass a fraction whose \
+                         parts lie within them",
                         place.operation
                     ),
                 })
@@ -414,11 +466,7 @@ fn read_entry(value: &Bound<'_, PyAny>, place: Place<'_>, takes: Takes) -> Resul
         let (numerator, denominator) = (part("numerator")?, part("denominator")?);
         Entry::Fraction(Rational::new(numerator, denominator).of(place.operation)?)
     } else {
-        let integer = if value.is_instance_of::<PyInt>() {
-            value.clone()
-        } else if value.hasattr("__index__")? {
-            value.call_method0("__index__")?
-        } else {
+        let Some(integer) = integer_of(value)? else {
             return Err(wrong_type());
         };
         Entry::Integer(integer.extract::<i64>().map_err(|_| Refusal::Overflow {

@@ -571,7 +571,9 @@ def test_the_rotation_points_in_a_cell_are_the_printed_special_points() -> None:
         p4.symmetry_elements_in([0.0, 0], [1, 1])  # type: ignore[list-item]
     with pytest.raises(ValueError, match="upper has 3 entries, where the setting is of dimen"):
         p4.symmetry_elements_in([0, 0], [1, 1, 1])
-    with pytest.raises(symcrys.OverflowError, match="Setting.symmetry_elements_in: entry 0 of "):
+    with pytest.raises(
+        symcrys.OverflowError, match="Setting.symmetry_elements_in: the denominator of entry 0 of "
+    ):
         p4.symmetry_elements_in([Fraction(1, 2**63), 0], [1, 1])
 
 

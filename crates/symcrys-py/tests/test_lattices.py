@@ -627,7 +627,9 @@ def test_a_basis_or_a_cell_is_refused_where_it_is_none() -> None:
     with pytest.raises(symcrys.OverflowError, match=r"^LatticeBasis\.direction: entry 0 of uvw is "
                                                     "9223372036854775808, "):
         cubic.direction([2**63, 0, 0])
-    with pytest.raises(symcrys.OverflowError, match=r"^LatticeBasis\.face_normal: entry 1 of hkl"):
+    with pytest.raises(
+        symcrys.OverflowError, match=r"^LatticeBasis\.face_normal: the denominator of entry 1 of hkl"
+    ):
         too_fine: list[int | Fraction] = [0, Fraction(1, 2**63), 0]
         cubic.face_normal(too_fine)
     with pytest.raises(symcrys.OverflowError, match=r"^LatticeBasis\.angle_between_faces: "):

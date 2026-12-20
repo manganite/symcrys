@@ -192,13 +192,14 @@ to them.
   gave.
   Integers are `int` and `number`, `f64` is `float` and `number`, `Rational` is `Fraction` and
   `Rational`. An integer beyond the range of `i64`, in TypeScript one beyond ±(2⁵³ − 1), in the
-  input or in a result, and a `Fraction` with a part of magnitude 2⁶³ or more are refused as the
-  crate's `Overflow` (`OverflowError`, kind `Overflow`); in TypeScript a `number` that is no
-  integer, or `NaN`, where an integer is asked is a `TypeError`. Where the crate takes exact or
-  floating-point input in one method (`Point`, `T: Real`), the type of the entries decides
-  (decision 8). The exact and the floating-point overloads of the stubs overlap for sequences of
-  `int`: the exact overload comes first, so that `int` input is exact, and carries, as mypy reports
-  the overlap at the first of the two, `# type: ignore[overload-overlap]`. The nested sequences of
+  input or in a result, and, where a `Fraction` is taken, a `Fraction` with a part of magnitude
+  2⁶³ or more are refused as the crate's `Overflow` (`OverflowError`, kind `Overflow`); a part of
+  a `Fraction` that is no `int`, and in TypeScript a `number` that is no integer, or `NaN`, where
+  an integer is asked, is a `TypeError`. Where the crate takes exact or floating-point input in
+  one method (`Point`, `T: Real`), the type of the entries decides (decision 8). The exact and
+  the floating-point overloads of the stubs overlap for sequences of `int`: the exact overload
+  comes first, so that `int` input is exact, and carries, as mypy reports the overlap at the
+  first of the two, `# type: ignore[overload-overlap]`. The nested sequences of
   an input type are one `Sequence` of entries or rows (`Sequence[int | Fraction | Sequence[int |
   Fraction]]`), so that mypy reads a literal list of an `int` and a `Fraction` as the input it is.
 - **Rule K, keys.** A key type (`CrystalClass`, …) is an `enum.Enum` in Python whose members are
@@ -409,7 +410,7 @@ to them.
 | `Error` | `class SymcrysError(ValueError)` | `class SymcrysError extends RangeError` | A value the crate refuses: one subclass `<Variant>Error` per variant in Python; in TypeScript `kind` is the variant and `data` a readonly object of its fields, narrowed by `kind` (decision 15). Every variant holds `operation`, the function as the caller called it, with which the message, the crate's `Display`, begins (rule X). Traits: Display, Error, PartialEq (Python, TypeScript: no PartialEq — an exception compares by identity; a caller compares its variant and fields). |
 | `Error::operation` | `operation: str` | `readonly data: { readonly operation: string }` | The operation every variant names, the function as the caller called it (rule X): an attribute of the base class in Python, as it is one of each class of a variant, beside which a method of the same name cannot stand; in TypeScript the field of `data` that every kind has. |
 | `Error::with_operation` | — | — | **Excluded:** a binding gives each error of the crate the name of the function as its caller called it at its boundary (rule X); a caller of a binding makes no error of the crate. |
-| `Error::Overflow` | `class OverflowError(SymcrysError, builtins.OverflowError): operation: str` | `kind: 'Overflow', data: { operation: string }` | Rule X; also an integer beyond the range of `i64`, in TypeScript one beyond ±(2⁵³ − 1), and a `Fraction` with a part of 2⁶³ or more, refused by the binding (rule N). |
+| `Error::Overflow` | `class OverflowError(SymcrysError, builtins.OverflowError): operation: str` | `kind: 'Overflow', data: { operation: string }` | Rule X; also an integer beyond the range of `i64`, in TypeScript one beyond ±(2⁵³ − 1), and a `Fraction` with a part of 2⁶³ or more where a `Fraction` is taken, refused by the binding (rule N). |
 | `Error::Singular` | `class SingularError(SymcrysError): operation: str` | `kind: 'Singular', data: { operation: string }` | Rule X. |
 | `Error::NotFinite` | `class NotFiniteError(SymcrysError): operation: str` | `kind: 'NotFinite', data: { operation: string }` | Rule X. |
 | `Error::OutOfRange` | `class OutOfRangeError(SymcrysError): operation: str` | `kind: 'OutOfRange', data: { operation: string }` | Rule X. |
@@ -456,7 +457,7 @@ to them.
 
 | Rust | Python | TypeScript | Note |
 | --- | --- | --- | --- |
-| `Rational` | `fractions.Fraction` | `class Rational` | **Native:** Python: the native `Fraction` (lowest terms, positive denominator, as the crate's), its members `Fraction`'s own as their rows name them; an input `Fraction` whose numerator or denominator has a magnitude of 2⁶³ or more is `OverflowError` (rule N). TypeScript: an immutable value class with the members of its rows; arithmetic is not carried over (decision 7). Traits: Display, FromStr, Eq, Hash, Ord, Default, Neg (TypeScript: no Default, Neg — the arithmetic of the crate is not carried over, decision 7). |
+| `Rational` | `fractions.Fraction` | `class Rational` | **Native:** Python: the native `Fraction` (lowest terms, positive denominator, as the crate's), its members `Fraction`'s own as their rows name them; where a `Fraction` is taken, an input `Fraction` whose numerator or denominator has a magnitude of 2⁶³ or more is `OverflowError`, and one whose numerator or denominator is no `int` a `TypeError` (rule N). TypeScript: an immutable value class with the members of its rows; arithmetic is not carried over (decision 7). Traits: Display, FromStr, Eq, Hash, Ord, Default, Neg (TypeScript: no Default, Neg — the arithmetic of the crate is not carried over, decision 7). |
 | `Rational::ZERO` | `Fraction(0)` | `static readonly ZERO: Rational` | TypeScript: a static getter, which gives the crate's constant at each read (decision 7). |
 | `Rational::ONE` | `Fraction(1)` | `static readonly ONE: Rational` | TypeScript: a static getter, which gives the crate's constant at each read (decision 7). |
 | `Rational::new` | `Fraction(num, den)` | `new Rational(num: number, den: number)` | The crate reduces. TypeScript: a non-integer `number` or `NaN` is a `TypeError` (rule N). |
