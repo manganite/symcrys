@@ -16,6 +16,7 @@ import {
   CartesianOp,
   CoordinateChange,
   CrystalClass,
+  EPSILON,
   FriezeGroup,
   Hkl,
   LineGroup,
@@ -378,6 +379,31 @@ test('the refusals of Cartesian operations and groups name the operation called'
   throwsError(() => PlaneGroup.of('p2').defaultSetting().cartesianOperations(), TypeError, 'Setting.cartesianOperations');
 });
 
+test('a group keeps the tolerance it was made within', () => {
+  // The printed general position of 6/mmm written to three decimals: not orthogonal within the
+  // default tolerance, a group within 10⁻³ whose operations made exact are those of the setting.
+  const setting = CrystalClass.of('6/mmm').defaultSetting();
+  const threeDecimals = setting
+    .cartesianOperations()
+    .map((op) => new CartesianOp(op.matrix().map((row) => row.map((x) => Math.round(x * 1e3) / 1e3))));
+  throwsKind(() => new CartesianGroup(threeDecimals), 'NotOrthogonal');
+  const group = new CartesianGroup(threeDecimals, { tolerance: 1e-3 });
+  assert.equal(group.tolerance(), 1e-3);
+  assert.ok(group.exactOperations().every((o, i) => o.equals(setting.cartesianOperations()[i])));
+  // Made again within it by its JSON form.
+  const json = JSON.parse(JSON.stringify(group));
+  assert.equal(json.tolerance, 1e-3);
+  const back = CartesianGroup.fromJSON(json);
+  assert.equal(back.tolerance(), 1e-3);
+  assert.ok(back.operations().every((o, i) => o.equals(group.operations()[i])));
+  assert.ok(back.exactOperations().every((o, i) => o.equals(group.exactOperations()[i])));
+  // The default where none is given, in the constructor and in the JSON form, and for the group of
+  // a setting, whose operations are exact.
+  assert.equal(new CartesianGroup(setting.cartesianOperations()).tolerance(), EPSILON);
+  assert.equal(CartesianGroup.fromJSON({ operations: json.operations.slice(0, 1) }).tolerance(), EPSILON);
+  assert.equal(setting.cartesianGroup().tolerance(), EPSILON);
+});
+
 test('the JSON forms of the Cartesian values read back as the values', () => {
   const op = new CartesianOp([[0, -1], [1, 0]], { timeReversal: false });
   assert.deepEqual(JSON.parse(JSON.stringify(op)), { matrix: [[0, -1], [1, 0]], timeReversal: false });
@@ -395,9 +421,10 @@ test('the JSON forms of the Cartesian values read back as the values', () => {
   assert.ok(back.operations().every((o, i) => o.equals(ops[i])));
   assert.ok(back.exactOperations().every((o, i) => o.equals(group.exactOperations()[i])));
   assert.equal(back.maxDeviation(), group.maxDeviation());
-  // The group of a setting writes its operations without a tolerance.
+  assert.equal(back.tolerance(), 1e-5);
+  // The group of a setting writes its operations and the tolerance the crate holds for it.
   const setting = PlanePointGroup.of('3m').defaultSetting().cartesianGroup();
-  assert.equal(JSON.parse(JSON.stringify(setting)).tolerance, undefined);
+  assert.equal(JSON.parse(JSON.stringify(setting)).tolerance, EPSILON);
   assert.equal(CartesianGroup.fromJSON(JSON.parse(JSON.stringify(setting))).pointGroup().key(), PlanePointGroup.of('3m'));
   throwsError(() => CartesianGroup.fromJSON({ operations: 1 }), TypeError, 'CartesianGroup.fromJSON');
   throwsError(() => CartesianGroup.fromJSON({ operations: [{ matrix: 1 }] }), TypeError, 'CartesianGroup.fromJSON');

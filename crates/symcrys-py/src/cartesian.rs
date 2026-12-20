@@ -705,9 +705,6 @@ no_group_tensors!(
 #[pyclass(module = "symcrys", frozen, generic)]
 pub(crate) struct CartesianGroup {
     group: AnyGroup,
-    /// The tolerance the caller gave, which `pickle` passes again; none for the crate's default
-    /// and for the group of a setting.
-    tolerance: Option<f64>,
 }
 
 // A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
@@ -775,7 +772,6 @@ impl CartesianGroup {
         }
         Ok(Self {
             group: by_kind!(n, magnetic, of(&ops, tolerance))?,
-            tolerance,
         })
     }
 
@@ -838,6 +834,23 @@ impl CartesianGroup {
     fn operator_deviation(&self) -> f64 {
         fn of<const N: usize, T: Reversal>(g: &Group<N, T>) -> f64 {
             g.operator_deviation()
+        }
+        with_group!(&self.group, of())
+    }
+
+    /// The tolerance the group was made within, a tolerance of operations: the one given to the
+    /// constructor, `EPSILON` where none was given, and `EPSILON` for the Cartesian group of a
+    /// setting, whose operations are exact. Making the group again of `operations()` within it
+    /// gives the same group, as `pickle` does.
+    ///
+    /// >>> three = CartesianOp([[-0.5, -0.866, 0.0], [0.866, -0.5, 0.0], [0.0, 0.0, 1.0]])
+    /// >>> CartesianGroup([three], tolerance=1e-3).tolerance()
+    /// 0.001
+    /// >>> CartesianGroup([CartesianOp([[-1.0]])]).tolerance() == EPSILON
+    /// True
+    fn tolerance(&self) -> f64 {
+        fn of<const N: usize, T: Reversal>(g: &Group<N, T>) -> f64 {
+            g.tolerance().value()
         }
         with_group!(&self.group, of())
     }
@@ -1100,28 +1113,22 @@ impl CartesianGroup {
         slf
     }
 
-    /// The operations and the tolerance the caller gave, as the constructor takes them.
+    /// The operations and the tolerance of the group, as the constructor takes them.
     fn __repr__(&self, py: Python<'_>) -> PyResult<String> {
         let operations = self.operations(py)?.repr()?;
-        Ok(match self.tolerance {
-            None => format!("CartesianGroup({operations})"),
-            Some(t) => format!(
-                "CartesianGroup({operations}, tolerance={})",
-                object(py, t)?.repr()?
-            ),
-        })
+        let tolerance = object(py, self.tolerance())?.repr()?;
+        Ok(format!(
+            "CartesianGroup({operations}, tolerance={tolerance})"
+        ))
     }
 
-    /// The class, the operations and the tolerance the caller gave, which its constructor takes,
-    /// by which `pickle` makes the group again; the group of a setting is made again of the
-    /// operations of the setting.
+    /// The class, the operations and the tolerance of the group, which its constructor takes, by
+    /// which `pickle` makes the group again; the group of a setting is made again of the
+    /// operations of the setting within the tolerance the crate holds for it.
     fn __reduce__<'py>(slf: &Bound<'py, Self>) -> PyResult<Bound<'py, PyAny>> {
         let py = slf.py();
         let this = slf.get();
-        let keywords: Vec<(&str, Bound<'_, PyAny>)> = match this.tolerance {
-            Some(t) => vec![("tolerance", object(py, t)?)],
-            None => vec![],
-        };
+        let keywords = vec![("tolerance", object(py, this.tolerance())?)];
         reduced(&slf.get_type(), vec![this.operations(py)?], &keywords)
     }
 }
@@ -1134,7 +1141,6 @@ impl CartesianGroup {
     ) -> Result<Bound<'_, PyAny>> {
         let group = Self {
             group: group.into(),
-            tolerance: None,
         };
         Ok(Bound::new(py, group)?.into_any())
     }

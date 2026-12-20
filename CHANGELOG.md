@@ -49,7 +49,9 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     of each setting as Cartesian matrices (`Setting::cartesian_operations`,
     `Setting::cartesian_generators`), its lattice basis and its Cartesian group.
   - Groups of affine and Cartesian operations given by a caller: identification, site symmetry,
-    orbits, and the operations of the Bravais group of a lattice.
+    orbits, and the operations of the Bravais group of a lattice; a Cartesian group gives the
+    tolerance it was made within (`CartesianGroup::tolerance`), so that it can be made again of
+    its operations.
   - The forms of property tensors of rank 0 to 4, with a time parity for the magnetic point groups,
     their rotation, which gives a tensor with exactly its intrinsic symmetry, and Voigt's notation.
   - Tolerances typed by the kind of what they compare (`Tolerance<Operations>`,
@@ -166,7 +168,9 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     answers the questions of directions and faces; and the Cartesian operations and generators,
     the Cartesian group and the point-group map of a setting. A group, an orthogonal matrix and a
     map are made and checked once and held in the WebAssembly module, released by the garbage
-    collector; their JSON forms write the data they were made from.
+    collector; their JSON forms write the data they were made from, a `CartesianGroup` its
+    operations and the tolerance it was made within (`tolerance()`), which `fromJSON` makes it
+    again within.
   - The magnetic point groups: the keys `MagneticPointGroup`, with its variant as `kind`, the
     constructors `white`, `grey` and `blackWhite` and the black-and-white group of a group
     (`blackWhitePointGroup()`, `undefined` for a white or a grey group), and `BlackWhitePointGroup`,
@@ -276,10 +280,10 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     (`time_reversal`), described as ITA names it (`describe`, `CartesianOperationDescription`);
     `CartesianGroup`, one class generic over the time reversal of its operations, the operations
     of a caller closed within the keyword argument `tolerance` and made exact once when it is made,
-    with its deviations, the descriptions of its operations, its polarity, centrosymmetry and
-    enantiomorphism, the site symmetry and the orbit of a Cartesian direction, and its point group
-    (`CartesianIdentified`, with the orientation that turns the default setting onto the
-    operations); `AffineGroup`, the affine operations of a caller closed modulo the lattice, with
+    with its deviations, the tolerance it was made within (`tolerance()`), the descriptions of its
+    operations, its polarity, centrosymmetry and enantiomorphism, the site symmetry and the orbit
+    of a Cartesian direction, and its point group (`CartesianIdentified`, with the orientation that
+    turns the default setting onto the operations); `AffineGroup`, the affine operations of a caller closed modulo the lattice, with
     the descriptions of its elements, its point group (`Identified`), its plane or line group
     (`AffineIdentified`, with the change of coordinates from the default setting), and the site
     symmetry and the orbit of a point, exact or in floating point; and `PointGroupMap`, the map of a
@@ -288,9 +292,9 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     setting of a point group gives its operations, its generators and its group in the Cartesian
     frame (`Setting.cartesian_operations`, `cartesian_generators`, `cartesian_group`), and the site
     symmetry of a Cartesian direction its point group. A group of a caller and a Cartesian operation
-    are pickled as their constructors make them. A group with time reversal of space is identified
-    as a magnetic point group; on the line and in the plane, where the crate has no magnetic point
-    groups, it is refused.
+    are pickled as their constructors make them, a `CartesianGroup` within its tolerance. A group
+    with time reversal of space is identified as a magnetic point group; on the line and in the
+    plane, where the crate has no magnetic point groups, it is refused.
   - The magnetic point groups, in `symcrys.magnetic_point_groups`: `MagneticPointGroup` with its
     variant (`kind`) and its constructors `white`, `grey` and `black_white`, the inverse of
     `black_white_point_group`, its symbols, crystal class, properties and settings

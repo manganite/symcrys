@@ -300,9 +300,33 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
         &self.operations
     }
 
-    /// The tolerance the group was made with.
-    #[cfg(feature = "serde")]
-    pub(crate) fn tolerance(&self) -> Tolerance<Operations> {
+    /// The tolerance the group was made within: the one given to [`new_with`](Self::new_with),
+    /// the default, [`EPSILON`](crate::EPSILON), for [`new`](Self::new) and for the Cartesian
+    /// operations of a setting of the catalogue, which are exact. Making the group again from
+    /// [`operations`](Self::operations) within it gives the same group.
+    ///
+    /// ```
+    /// use symcrys::{CartesianGroup, CartesianOp, EPSILON, NonMagnetic, Operations, Tolerance};
+    ///
+    /// // A threefold rotation about z, written to three decimals: not orthogonal within the
+    /// // default tolerance, but within 10⁻³.
+    /// let threefold = CartesianOp::new(
+    ///     [[-0.5, -0.866, 0.0], [0.866, -0.5, 0.0], [0.0, 0.0, 1.0]],
+    ///     NonMagnetic,
+    /// )?;
+    /// assert!(CartesianGroup::new(&[threefold]).is_err());
+    /// let tolerance = Tolerance::<Operations>::new(1e-3)?;
+    /// let group = CartesianGroup::new_with(&[threefold], tolerance)?;
+    /// assert_eq!(group.tolerance(), tolerance);
+    /// let again = CartesianGroup::new_with(group.operations(), group.tolerance())?;
+    /// assert_eq!(again.exact_operations(), group.exact_operations());
+    ///
+    /// let exact = CartesianGroup::new(&[CartesianOp::new([[-1.0]], NonMagnetic)?])?;
+    /// assert_eq!(exact.tolerance().value(), EPSILON);
+    /// # Ok::<(), symcrys::Error>(())
+    /// ```
+    #[must_use]
+    pub fn tolerance(&self) -> Tolerance<Operations> {
         self.tolerance
     }
 
