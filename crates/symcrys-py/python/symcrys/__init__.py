@@ -77,12 +77,16 @@ from symcrys._native import (
     CrystalForm,
     DirectionElements,
     Facet,
+    FamilyGroupMap,
     Hkil,
     Hkl,
     Identified,
     Inequality,
+    MagneticTensorSpec,
+    MagneticWyckoffPosition,
     OperationDescription,
     OrbitEntry,
+    OrthogonalMatrix,
     PointGroupMap,
     Setting,
     SiteSymmetry,
@@ -91,6 +95,9 @@ from symcrys._native import (
     SymbolPosition,
     SymmetryElement,
     SymOp,
+    Tensor,
+    TensorForm,
+    TensorSpec,
     Uvtw,
     Uvw,
     WyckoffDistance,
@@ -104,6 +111,7 @@ from symcrys._types import (
     CatalogueKey,
     Direction,
     DirectVector,
+    MagneticGroupKey,
     Point,
     PointGroupKey,
     PointOp,
@@ -112,10 +120,16 @@ from symcrys._types import (
 )
 from symcrys._vocabulary import (
     AffineOperationKind,
+    IntrinsicSymmetry,
+    MagneticTensorProperty,
     OperationKind,
     Sense,
     SymmetryElementKind,
+    TensorKind,
     TensorProperty,
+    TensorRank,
+    TimeParity,
+    VoigtFactor,
 )
 
 # The modules of the families, of the lattices and of the bounds, attributes of the package as the
@@ -158,6 +172,7 @@ __all__ = [
     "DirectionElements",
     "DivisionByZeroError",
     "Facet",
+    "FamilyGroupMap",
     "FloatArray",
     "FloatArrayLike",
     "FormUnresolvedError",
@@ -170,8 +185,13 @@ __all__ = [
     "Inequality",
     "IntArray",
     "IntArrayLike",
+    "IntrinsicSymmetry",
     "InvalidInputError",
     "InvalidToleranceError",
+    "MagneticGroupKey",
+    "MagneticTensorProperty",
+    "MagneticTensorSpec",
+    "MagneticWyckoffPosition",
     "MetricNotKeptError",
     "NoGroupWithinError",
     "NotChangeOfBasisError",
@@ -191,6 +211,7 @@ __all__ = [
     "OperationKind",
     "OrbitEntry",
     "OrderExceededError",
+    "OrthogonalMatrix",
     "OutOfRangeError",
     "ParseError",
     "Point",
@@ -211,13 +232,37 @@ __all__ = [
     "SymmetryElement",
     "SymmetryElementKind",
     "SymmetryElementsExceededError",
+    "Tensor",
+    "TensorForm",
+    "TensorKind",
     "TensorProperty",
+    "TensorRank",
+    "TensorSpec",
+    "TimeParity",
     "ToleranceBelowDeviationError",
     "ToleranceDefect",
     "UnknownSettingError",
     "Uvtw",
     "Uvw",
+    "VoigtFactor",
     "WyckoffDistance",
     "WyckoffPosition",
     "ZeroVectorError",
 ]
+
+
+def _exported_here(cls: type) -> None:
+    """Names the package as the module of the class `cls` that a private module of the package
+    defines and the package exports, and of the variants nested in it, so that its messages, its
+    ``repr`` and ``pickle`` name it where a caller imports it (``symcrys.TensorProperty``,
+    ``symcrys.GroupDefect.Duplicate``), not where it is defined."""
+    cls.__module__ = __name__
+    for nested in vars(cls).values():
+        if isinstance(nested, type) and nested.__qualname__.startswith(cls.__qualname__ + "."):
+            nested.__module__ = __name__
+
+
+for _value in [*(globals()[_name] for _name in __all__), OverflowError]:
+    if isinstance(_value, type) and _value.__module__.startswith(__name__ + "._"):
+        _exported_here(_value)
+del _value

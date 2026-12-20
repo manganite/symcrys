@@ -288,8 +288,32 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     setting of a point group gives its operations, its generators and its group in the Cartesian
     frame (`Setting.cartesian_operations`, `cartesian_generators`, `cartesian_group`), and the site
     symmetry of a Cartesian direction its point group. A group of a caller and a Cartesian operation
-    are pickled as their constructors make them. The package identifies the groups without time
-    reversal; that of a group with time reversal, a magnetic point group, is refused.
+    are pickled as their constructors make them. A group with time reversal of space is identified
+    as a magnetic point group; on the line and in the plane, where the crate has no magnetic point
+    groups, it is refused.
+  - The magnetic point groups, in `symcrys.magnetic_point_groups`: `MagneticPointGroup` with its
+    variant (`kind`) and its constructors `white`, `grey` and `black_white`, the inverse of
+    `black_white_point_group`, its symbols, crystal class, properties and settings
+    (`setting_with(symbol=…, axes=…, unique_axis=…)`), and `BlackWhitePointGroup` with its symbol
+    and crystal class; the union of the keys of the magnetic groups, `MagneticGroupKey`, at the
+    root of the package. A setting of a magnetic point group
+    (`Setting(MagneticPointGroup, "4'/m")`) gives its operations and generators with their time
+    reversal, the descriptions of its operations, the positions of its symbol, the site symmetry
+    and the orbit of a direction, a face or a point and the magnetic point group of a site
+    symmetry, its Wyckoff positions with the magnetic moment at each coordinate
+    (`MagneticWyckoffPosition`), its symmetry elements, its Cartesian frame, the map onto its
+    family group (`family_group_map`, `FamilyGroupMap`) and its unitary subgroup
+    (`unitary_subgroup`).
+  - Tensors: the specification of a property tensor (`TensorSpec`, of `TensorRank`, `TensorKind`
+    and `IntrinsicSymmetry`; `MagneticTensorSpec` with its `TimeParity`), the specification of each
+    property (`TensorProperty.spec`, `MagneticTensorProperty.spec`), the form of a tensor under a
+    crystal class or a magnetic point group in a setting and under a `CartesianGroup` of space
+    (`tensor_form`, `TensorForm`) with the properties it allows (`allows_property`,
+    `allowed_properties`), and `Tensor`, checked against its intrinsic symmetry within the keyword
+    argument `tolerance`, turned into another frame by an `OrthogonalMatrix` (`rotated`) and of
+    space written in and read from Voigt's notation with its factors (`to_voigt`, `read_voigt`,
+    `VoigtFactor`). A tensor, an orthogonal matrix and a specification are pickled as their
+    constructors make them.
   - Vocabulary: `CrystalSystem`, `CrystalFamily`, the types of crystal forms of each dimension
     with their names, faces or edges and eigensymmetries (`Eigensymmetry`, a class with one class
     per variant), `HhlCondition`, the systems of the plane, and in `symcrys.lattices` the axial

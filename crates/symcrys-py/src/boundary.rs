@@ -668,6 +668,16 @@ impl<'a> VectorInput<'a> {
         kind_of(&self.entries, self.place)
     }
 
+    /// The entries as values of the type `T`, as many as there are (the components of a tensor).
+    pub(crate) fn values<T: FromEntry>(self) -> Result<Vec<T>> {
+        let place = self.place;
+        self.entries
+            .into_iter()
+            .enumerate()
+            .map(|(i, e)| T::from_entry(e, place.entry(i)))
+            .collect()
+    }
+
     /// The vector of the dimension `N` with entries of the type `T`; another number of entries is
     /// refused, a `ValueError` that names `what` as of the dimension `N`.
     pub(crate) fn vector<T: FromEntry, const N: usize>(self, what: &str) -> Result<Vector<T, N>> {
@@ -690,6 +700,66 @@ impl<'a> VectorInput<'a> {
             .unwrap_or_else(|_| unreachable!("the length is checked above"));
         Ok(Vector::from(array))
     }
+}
+
+/// An array-like of floating-point numbers of a caller of one or of two dimensions, as the caller
+/// shaped it (the array of Voigt's notation, decision 9).
+pub(crate) enum RealArray {
+    /// One dimension: the entries.
+    Vector(Vec<f64>),
+    /// Two dimensions: the rows, each of its own length, which the function that reads it checks.
+    Rows(Vec<Vec<f64>>),
+}
+
+/// The array-like `value` at `place` of `float` (`int` entries allowed) of one or two dimensions:
+/// an array of the number of dimensions it has, a sequence of two where its first entry is a
+/// sequence; an array of another number of dimensions is a `ValueError`.
+pub(crate) fn real_array(value: &Bound<'_, PyAny>, place: Place<'_>) -> Result<RealArray> {
+    let rows = |sequence: &Bound<'_, PySequence>| -> Result<RealArray> {
+        (0..sequence.len()?)
+            .map(|i| {
+                vector_entries(
+                    &sequence.get_item(i)?,
+                    place.row(i),
+                    Shape::Row,
+                    Takes::Real,
+                )?
+                .into_iter()
+                .enumerate()
+                .map(|(j, e)| f64::from_entry(e, place.row(i).entry(j)))
+                .collect::<Result<Vec<f64>>>()
+            })
+            .collect::<Result<Vec<_>>>()
+            .map(RealArray::Rows)
+    };
+    let vector = |value: &Bound<'_, PyAny>| -> Result<RealArray> {
+        Ok(RealArray::Vector(
+            VectorInput::read(value, place, Takes::Real)?.values::<f64>()?,
+        ))
+    };
+    if is_sequence(value)? && value.cast::<PySequence>().is_err() {
+        let array = ASARRAY
+            .import(value.py(), "numpy", "asarray")?
+            .call1((value,))?;
+        let dimensions: usize = array.getattr("ndim")?.extract()?;
+        return match dimensions {
+            1 => vector(value),
+            2 => rows(&sequence(value, place, Shape::Matrix)?),
+            n => Err(Refusal::Value(format!(
+                "{}: {place} is an array of {}, where an array of 1 or 2 dimensions is asked",
+                place.operation,
+                counted(n, "dimension", "dimensions"),
+            ))),
+        };
+    }
+    if let Ok(sequence) = value.cast::<PySequence>()
+        && !value.is_instance_of::<PyString>()
+        && sequence.len()? > 0
+        && is_sequence(&sequence.get_item(0)?)?
+    {
+        return rows(sequence);
+    }
+    vector(value)
 }
 
 /// A square two-dimensional array-like of a caller, read as its entries give it.
@@ -825,7 +895,7 @@ pub(crate) fn fraction(py: Python<'_>, r: Rational) -> Result<Bound<'_, PyAny>> 
 }
 
 /// The entries as a `NumPy` array of the shape `shape`, not writeable (rule N).
-fn array<'py, T: ToEntry>(
+pub(crate) fn array<'py, T: ToEntry>(
     py: Python<'py>,
     entries: impl IntoIterator<Item = T>,
     shape: &[usize],

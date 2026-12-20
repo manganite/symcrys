@@ -24,14 +24,18 @@ use symcrys::lattices::{
 };
 use symcrys::line_point_groups::LineCrystalFormType;
 use symcrys::plane_point_groups::{PlaneCrystalFamily, PlaneCrystalFormType, PlaneCrystalSystem};
-use symcrys::{AffineOperationKind, OperationKind, Sense, SymmetryElementKind, TensorProperty};
+use symcrys::{
+    AffineOperationKind, IntrinsicSymmetry, MagneticTensorProperty, OperationKind, Sense,
+    SymmetryElementKind, TensorKind, TensorProperty, TensorRank, TimeParity, VoigtFactor,
+};
 
 use crate::boundary::{
-    Of, Place, Refusal, Result, hashed, integer, is_number, list, matrix_result, object, text,
-    type_name,
+    Of, Place, Refusal, Result, count, hashed, integer, is_number, list, matrix_result, object,
+    text, type_name,
 };
 use crate::cells::lattice_cell_object;
 use crate::keys::Key;
+use crate::tensors::{MagneticTensorSpec, TensorSpec};
 
 /// An enumeration of the crate whose members cross the boundary by the names of their variants,
 /// as the members of the class `CLASS` of the module `MODULE` of the package.
@@ -104,6 +108,18 @@ named!(SymmetryElementKind in "symcrys" {
     Mirror, Glide, Rotation, Screw, Rotoinversion, Centre,
 });
 named!(TensorProperty in "symcrys" { Pyroelectric, Ferroaxial, Gyrotropic, Piezoelectric });
+named!(MagneticTensorProperty in "symcrys" {
+    Pyroelectric, Ferroaxial, Gyrotropic, Piezoelectric, Ferrotoroidic, Ferromagnetic,
+    Magnetoelectric, Piezomagnetic,
+});
+named!(TensorKind in "symcrys" { Polar, Axial });
+named!(TensorRank in "symcrys" { Zero, One, Two, Three, Four });
+named!(IntrinsicSymmetry in "symcrys" {
+    General, SymmetricFirstPair, SymmetricLastPair, TotallySymmetric, Antisymmetric,
+    SymmetricPairs, SymmetricPairsExchangeable,
+});
+named!(TimeParity in "symcrys" { Even, Odd });
+named!(VoigtFactor in "symcrys" { One, Two });
 named!(CrystalSystem in "symcrys.crystal_classes" {
     Triclinic, Monoclinic, Orthorhombic, Tetragonal, Trigonal, Hexagonal, Cubic,
 });
@@ -182,6 +198,22 @@ macro_rules! by_read_type {
         match $type {
             "TensorProperty" => {
                 type $T = TensorProperty;
+                $body
+            }
+            "MagneticTensorProperty" => {
+                type $T = MagneticTensorProperty;
+                $body
+            }
+            "TensorKind" => {
+                type $T = TensorKind;
+                $body
+            }
+            "IntrinsicSymmetry" => {
+                type $T = IntrinsicSymmetry;
+                $body
+            }
+            "TimeParity" => {
+                type $T = TimeParity;
                 $body
             }
             "CrystalFormType" => {
@@ -282,6 +314,10 @@ macro_rules! by_ordered_type {
             }
             "SymmetryElementKind" => {
                 type $T = SymmetryElementKind;
+                $body
+            }
+            "TensorRank" => {
+                type $T = TensorRank;
                 $body
             }
             "CellAngle" => {
@@ -463,6 +499,64 @@ member_functions! {
     orthorhombic_setting_basis(OrthorhombicSetting) |py, x| matrix_result(py, &x.basis());
     /// `OrthorhombicSetting.symbol()`.
     orthorhombic_setting_symbol(OrthorhombicSetting) |py, x| object(py, x.symbol());
+    /// `TensorRank.number()`.
+    tensor_rank_number(TensorRank) |py, x| object(py, x.number());
+    /// `TensorProperty.spec()`.
+    tensor_property_spec(TensorProperty) |py, x| TensorSpec::result(py, x.spec());
+    /// `MagneticTensorProperty.spec()`.
+    magnetic_tensor_property_spec(MagneticTensorProperty) |py, x| {
+        MagneticTensorSpec::result(py, x.spec())
+    };
+    /// `MagneticTensorProperty.voigt_factors()`.
+    magnetic_tensor_property_voigt_factors(MagneticTensorProperty) |py, x| match x.voigt_factors() {
+        Some(factors) => members(py, factors),
+        None => Ok(py.None().into_bound(py)),
+    };
+    /// `VoigtFactor.factor()`.
+    voigt_factor_factor(VoigtFactor) |py, x| object(py, x.factor());
+}
+
+/// `IntrinsicSymmetry.applies_at(rank)`: whether the intrinsic symmetry named `x` applies at the
+/// rank `rank`, a member of `TensorRank`.
+#[pyfunction]
+pub(crate) fn intrinsic_symmetry_applies_at(x: &str, rank: &Bound<'_, PyAny>) -> PyResult<bool> {
+    let place = Place::argument("IntrinsicSymmetry.applies_at", "rank");
+    Ok(variant::<IntrinsicSymmetry>(x)?.applies_at(TensorRank::from_py(rank, place)?))
+}
+
+/// The name of the member of `TensorRank` that the class makes of `value`: the rank of a number
+/// of indices, an `int` (`TryFrom`), which the crate refuses beyond its ranks; a negative number
+/// is no number of indices (a `ValueError`); the operation named as the class (a constructor,
+/// rule X).
+#[pyfunction]
+pub(crate) fn tensor_rank_read(value: &Bound<'_, PyAny>) -> PyResult<&'static str> {
+    const OPERATION: &str = "TensorRank";
+    let n = count(value, Place::argument(OPERATION, "indices"))?;
+    Ok(TensorRank::try_from(n).of(OPERATION)?.name())
+}
+
+/// The name of the member of `MagneticTensorProperty` that the class makes of `value`: the
+/// property that the crate reads in a text (`FromStr`), or the property of a member of
+/// `TensorProperty` (`From`); the operation named as the class (a constructor, rule X).
+#[pyfunction]
+pub(crate) fn magnetic_tensor_property_read(value: &Bound<'_, PyAny>) -> PyResult<&'static str> {
+    const OPERATION: &str = "MagneticTensorProperty";
+    if value.cast::<pyo3::types::PyString>().is_ok() {
+        return read_member(OPERATION, value);
+    }
+    let properties = value
+        .py()
+        .import(TensorProperty::MODULE)?
+        .getattr(TensorProperty::CLASS)?;
+    if !value.get_type().is(&properties) {
+        return Err(Refusal::Type(format!(
+            "{OPERATION}: value must be a str or a member of TensorProperty, not {}",
+            type_name(value)
+        ))
+        .into());
+    }
+    let property = TensorProperty::from_py(value, Place::argument(OPERATION, "property"))?;
+    Ok(MagneticTensorProperty::from(property).name())
 }
 
 /// The name of the member of `CellParameter` that the class makes of `value`: the parameter that

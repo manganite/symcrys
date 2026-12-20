@@ -1,15 +1,15 @@
 //! The Wyckoff positions of a setting (`crates/MAPPING.md`, "Site symmetry, orbits and Wyckoff
 //! positions"): `Coordinates`, the coordinates of a point of a position as ITA writes them, a
-//! value with a text form; `WyckoffPosition` and `WyckoffDistance`, results that only the crate
-//! makes. Each holds the crate's value of its dimension.
+//! value with a text form; `WyckoffPosition`, `MagneticWyckoffPosition` and `WyckoffDistance`,
+//! results that only the crate makes. Each holds the crate's value of its dimension.
 
 use std::any::Any;
 
 use pyo3::basic::CompareOp;
 use pyo3::prelude::{Bound, Py, PyAny, PyAnyMethods, PyResult, Python, pyclass, pymethods};
 use symcrys::{
-    Coordinates as CrateCoordinates, Rational, WyckoffDistance as Distance,
-    WyckoffPosition as Position,
+    Coordinates as CrateCoordinates, MagneticWyckoffPosition as MagneticPosition, Rational,
+    WyckoffDistance as Distance, WyckoffPosition as Position,
 };
 
 use crate::boundary::{
@@ -324,6 +324,166 @@ impl WyckoffPosition {
         position: impl Into<AnyPosition>,
     ) -> Result<Bound<'_, PyAny>> {
         Ok(Bound::new(py, Self(position.into()))?.into_any())
+    }
+}
+
+/// A magnetic Wyckoff position of the crate, held where the crate holds it.
+type MagneticPositionOf<const N: usize> = &'static MagneticPosition<N>;
+
+dimensional!(
+    /// A magnetic Wyckoff position of the crate of the dimension 1, 2 or 3.
+    #[derive(Clone, Copy, PartialEq)]
+    AnyMagneticPosition(MagneticPositionOf)
+);
+
+/// A Wyckoff position of a magnetic point group (ITA 2016 § 3.6.3.9, p. 862): that of its family
+/// group, with its letter, multiplicity and coordinates, since time reversal moves no point; its
+/// oriented site-symmetry symbol with a prime on each entry whose operation carries time reversal,
+/// the operations of the setting that fix its first coordinates with or without time reversal,
+/// and the magnetic moment allowed at each coordinate. A result that only the crate makes. The
+/// crate's ``MagneticWyckoffPosition``, with its print sources:
+/// <https://docs.rs/symcrys/latest/symcrys/struct.MagneticWyckoffPosition.html>.
+///
+/// >>> from symcrys.magnetic_point_groups import MagneticPointGroup
+/// >>> setting = Setting(MagneticPointGroup, "6'm'm")
+/// >>> b = next(p for p in setting.wyckoff_positions() if str(p.coordinates()[0]) == "x,0,z")
+/// >>> b.letter(), b.site_symmetry_symbol(), b.moments()[0].tolist()
+/// ('b', '..m', [[1, 0, 0], [2, 0, 0], [0, 0, 0]])
+// A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
+#[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
+#[pyclass(module = "symcrys", frozen, eq)]
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) struct MagneticWyckoffPosition(AnyMagneticPosition);
+
+// A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
+#[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
+#[pymethods]
+impl MagneticWyckoffPosition {
+    /// The Wyckoff letter, that of the position of the family group, a string of one character.
+    ///
+    /// >>> from symcrys.magnetic_point_groups import MagneticPointGroup
+    /// >>> [p.letter() for p in Setting(MagneticPointGroup, "4'").wyckoff_positions()]
+    /// ['b', 'a']
+    fn letter(&self) -> String {
+        with_dimension!(&self.0, AnyMagneticPosition, |p| p.letter().to_string())
+    }
+
+    /// The multiplicity, that of the position of the family group.
+    ///
+    /// >>> from symcrys.magnetic_point_groups import MagneticPointGroup
+    /// >>> Setting(MagneticPointGroup, "4'").wyckoff_positions()[0].multiplicity()
+    /// 4
+    fn multiplicity(&self) -> usize {
+        with_dimension!(&self.0, AnyMagneticPosition, |p| p.multiplicity())
+    }
+
+    /// The oriented site-symmetry symbol, that of the position of the family group with a prime
+    /// on each entry whose operation carries time reversal (``4'``, ``m'.m'2``); of a grey
+    /// site-symmetry group, which holds time reversal itself, the symbol of the family group with
+    /// ``1'`` appended.
+    ///
+    /// >>> from symcrys.magnetic_point_groups import MagneticPointGroup
+    /// >>> Setting(MagneticPointGroup, "4'").wyckoff_positions()[1].site_symmetry_symbol()
+    /// "4'.."
+    fn site_symmetry_symbol(&self) -> String {
+        with_dimension!(&self.0, AnyMagneticPosition, |p| p
+            .site_symmetry_symbol()
+            .to_owned())
+    }
+
+    /// The coordinates, those of the position of the family group, each a `Coordinates`.
+    ///
+    /// >>> from symcrys.magnetic_point_groups import MagneticPointGroup
+    /// >>> [str(c) for c in Setting(MagneticPointGroup, "4'").wyckoff_positions()[1].coordinates()]
+    /// ['0,0,z']
+    fn coordinates<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+        with_dimension!(&self.0, AnyMagneticPosition, |p| list(
+            py,
+            p.coordinates().iter().copied(),
+            |c| Coordinates::result(py, c)
+        ))
+    }
+
+    /// The 0-based indices of the operations of the setting that fix the first coordinates for
+    /// every value of their parameters, with or without time reversal, ascending.
+    ///
+    /// >>> from symcrys.magnetic_point_groups import MagneticPointGroup
+    /// >>> Setting(MagneticPointGroup, "4'").wyckoff_positions()[1].site_symmetry_operations()
+    /// [0, 1, 2, 3]
+    fn site_symmetry_operations(&self) -> Vec<usize> {
+        with_dimension!(&self.0, AnyMagneticPosition, |p| p
+            .site_symmetry_operations()
+            .to_vec())
+    }
+
+    /// The magnetic moments at the coordinates, one integer matrix M per coordinate, in their
+    /// order: the moment M·(u, v, w), its rows the components along the basis vectors of the
+    /// setting, its columns the coefficients of the parameters u, v, w, as D. B. Litvin, *Magnetic
+    /// Space Groups* (2007), prints them (``[u,2u,0]``); the zero matrix where the site symmetry
+    /// admits no moment, as in a grey group.
+    ///
+    /// >>> from symcrys.magnetic_point_groups import MagneticPointGroup
+    /// >>> Setting(MagneticPointGroup, "4'").wyckoff_positions()[1].moments()[0].tolist()
+    /// [[0, 0, 0], [0, 0, 0], [0, 0, 0]]
+    fn moments<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+        with_dimension!(&self.0, AnyMagneticPosition, |p| list(
+            py,
+            p.moments().iter(),
+            |m| matrix_result(py, m)
+        ))
+    }
+
+    /// The value itself, which is immutable, for `copy.copy`.
+    fn __copy__(slf: Py<Self>) -> Py<Self> {
+        slf
+    }
+
+    /// The value itself, which is immutable, for `copy.deepcopy`.
+    fn __deepcopy__(slf: Py<Self>, _memo: &Bound<'_, PyAny>) -> Py<Self> {
+        slf
+    }
+
+    /// The fields, as the crate holds them.
+    fn __repr__(&self, py: Python<'_>) -> PyResult<String> {
+        let moments = list(py, self.moments(py)?.try_iter()?, |m| {
+            Ok(m?.call_method0("tolist")?)
+        })?;
+        Ok(format!(
+            "MagneticWyckoffPosition(letter={}, multiplicity={}, site_symmetry_symbol={}, \
+             coordinates={}, site_symmetry_operations={:?}, moments={})",
+            quoted(&self.letter()),
+            self.multiplicity(),
+            quoted(&self.site_symmetry_symbol()),
+            self.coordinates(py)?.repr()?,
+            self.site_symmetry_operations(),
+            moments.repr()?
+        ))
+    }
+}
+
+/// A Wyckoff position of the crate held where the crate holds it, as an object of the package:
+/// a `WyckoffPosition` of a family without time reversal, a `MagneticWyckoffPosition` of a
+/// magnetic point group.
+pub(crate) trait PositionObject: 'static {
+    /// The object of the position.
+    fn object<'py>(&'static self, py: Python<'py>) -> Result<Bound<'py, PyAny>>;
+}
+
+impl<const N: usize> PositionObject for Position<N>
+where
+    PositionOf<N>: Into<AnyPosition>,
+{
+    fn object<'py>(&'static self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+        WyckoffPosition::result(py, self)
+    }
+}
+
+impl<const N: usize> PositionObject for MagneticPosition<N>
+where
+    MagneticPositionOf<N>: Into<AnyMagneticPosition>,
+{
+    fn object<'py>(&'static self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+        Ok(Bound::new(py, MagneticWyckoffPosition(self.into()))?.into_any())
     }
 }
 

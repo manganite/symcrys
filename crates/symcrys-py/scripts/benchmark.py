@@ -3,11 +3,15 @@
 first call after the import, with no result of the crate computed before; "later" is the mean of
 the further calls of the case. The input is that of the cases of the npm package
 (``crates/symcrys-wasm/scripts/benchmark.mjs``) and of the crate (``benches/timings.rs``, "Groups
-of a caller"): the Cartesian operations of m-3m, exact or each entry written to six decimals as a
-caller gives them, and the operations of p6mm; and the small calls of a setting, repeated many
-times, where the conversion at the boundary weighs most beside what the crate computes. A case
-compares like with like: where symcrys makes the group of a list on its first call, so does the
-case. The tensor cases come with the tensors of the package.
+of a caller" and "Tensors"): the Cartesian operations of m-3m and m-3m1', exact or each entry
+written to six decimals as a caller gives them, and the operations of p6mm; of the tensors those of
+the benchmark of symcrys: the tensor forms of m-3m, the properties of m-3m1' and the rotation of
+tensors of rank 1 to 4; and the small calls of a setting, repeated many times, where the conversion
+at the boundary weighs most beside what the crate computes. A case compares like with like: where
+symcrys makes the group of a list on its first call, so does the case, and where it checks a tensor
+and a rotation given as arrays, the case makes a `Tensor` and an `OrthogonalMatrix` of them in the
+call: a rotation that symcrys checks once for many tensors (``rotate_tensors`` of one rotation)
+once, one it checks for each tensor (a rotation per tensor) for each.
 
   --case N         runs the case N alone, in this process, and writes its times as JSON;
   --runs R         runs each case R times, each in a fresh process, and writes the mean and the
@@ -23,6 +27,7 @@ machine.
 
 from __future__ import annotations
 
+import functools
 import importlib
 import json
 import subprocess
@@ -118,6 +123,247 @@ def p6mm(package: Any) -> Any:
 THIRDS = [Fraction(1, 3), Fraction(2, 3)]
 """The point (1/3, 2/3), exact."""
 
+TURN = [[0.36, 0.48, -0.8], [-0.8, 0.6, 0.0], [0.48, 0.64, 0.6]]
+"""The rotation of the benchmark of symcrys."""
+
+TENSOR_4 = [float(np.sin(i + 1)) for i in range(81)]
+"""A tensor of rank 4 without intrinsic symmetry."""
+
+ELASTIC = {"rank": 4, "kind": "polar", "intrinsic": "symmetric-pairs-exchangeable"}
+"""The specification of the elastic tensor in symcrys."""
+
+
+def general(rank: int) -> dict[str, object]:
+    """The specification of a polar tensor of the rank without intrinsic symmetry in symcrys."""
+    return {"rank": rank, "kind": "polar", "intrinsic": "none"}
+
+
+def tensors_of_rank(rank: int) -> list[list[float]]:
+    """The 1000 tensors of the rank of the cases of many tensors, as symcrys has them."""
+    return [[float(np.sin(i + j)) for j in range(3**rank)] for i in range(1000)]
+
+
+def spec_of(package: Any, rank: int, intrinsic: str) -> Any:
+    """The `TensorSpec` of a polar tensor of the rank and intrinsic symmetry in the package."""
+    return package.TensorSpec(
+        package.TensorRank(rank), package.TensorKind.Polar, package.IntrinsicSymmetry[intrinsic]
+    )
+
+
+def rounded(package: Any, key: Any) -> list[Any]:
+    """The Cartesian operations of the default setting of a key of the package, each entry written
+    to six decimals, with their time reversal."""
+    ops = key.default_setting().cartesian_operations()
+    return [
+        package.CartesianOp(six_decimals(op.matrix()))
+        if op.time_reversal() is None
+        else package.CartesianOp(six_decimals(op.matrix()), time_reversal=op.time_reversal())
+        for op in ops
+    ]
+
+
+def m3m1p(package: Any) -> Any:
+    """The key m-3m1' of the package."""
+    return package.magnetic_point_groups.MagneticPointGroup("m-3m1'")
+
+
+def moved(matrix: Any, d: float) -> Any:
+    """A Cartesian matrix with its diagonal moved by `d`."""
+    return np.asarray(matrix, dtype=float) + d * np.eye(3)
+
+
+def fresh_lists(move: Callable[[Any, float], Any]) -> Callable[[list[Any]], list[Any]]:
+    """A list of operations the group of which neither package has seen: on each call one entry
+    is moved by a different amount far below the tolerance, so that the closure and the
+    projection run each time (symcrys keeps the group of a list it has seen)."""
+    shift = [0]
+
+    def fresh(ops: list[Any]) -> list[Any]:
+        shift[0] += 1
+        return [move(op, shift[0] * 1e-12) if i == 1 else op for i, op in enumerate(ops)]
+
+    return fresh
+
+
+def moved_op(package: Any) -> Callable[[Any, float], Any]:
+    """The operation of the package with its diagonal moved, its time reversal kept."""
+
+    def move(op: Any, d: float) -> Any:
+        if op.time_reversal() is None:
+            return package.CartesianOp(moved(op.matrix(), d))
+        return package.CartesianOp(moved(op.matrix(), d), time_reversal=op.time_reversal())
+
+    return move
+
+
+def old_rounded(ops: Any) -> list[dict[str, object]]:
+    """The operations of symcrys, each entry written to six decimals, with their time reversal."""
+    reversals = getattr(ops, "time_reversal", [False] * len(ops.cartesian))
+    return [
+        {"cartesian": six_decimals(c), "time_reversal": bool(t)}
+        for c, t in zip(ops.cartesian, reversals, strict=True)
+    ]
+
+
+def old_moved(op: dict[str, object], d: float) -> dict[str, object]:
+    """The operation of symcrys with its diagonal moved."""
+    return {**op, "cartesian": moved(op["cartesian"], d)}
+
+
+def magnetic(old: Any) -> Any:
+    """The module of the magnetic point groups of symcrys."""
+    return importlib.import_module("symcrys.magnetic")
+
+
+def rotations_per_tensor(package: Any, rank: int) -> Call:
+    """The tensors of the rank, each turned by an operation of m-3m given as an array and checked
+    in the call, as symcrys checks it."""
+    spec = spec_of(package, rank, "General")
+    ops = m3m(package).cartesian_operations()
+    turns = [ops[i % 48].matrix() for i in range(1000)]
+    tensors = tensors_of_rank(rank)
+    return lambda: [
+        package.Tensor(spec, t).rotated(package.OrthogonalMatrix(r)).components()
+        for t, r in zip(tensors, turns, strict=True)
+    ]
+
+
+def one_rotation(package: Any, rank: int) -> Call:
+    """The tensors of the rank, all turned by one rotation, checked once in the call."""
+    spec = spec_of(package, rank, "General")
+    tensors = tensors_of_rank(rank)
+
+    def call() -> object:
+        turn = package.OrthogonalMatrix(TURN)
+        return [package.Tensor(spec, t).rotated(turn).components() for t in tensors]
+
+    return call
+
+
+def old_one_rotation(old: Any, rank: int) -> Call:
+    """The calls of `one_rotation` in symcrys, which checks the rotation once."""
+    tensors = tensors_of_rank(rank)
+    return lambda: old.rotate_tensors(tensors, TURN, general(rank))
+
+
+def old_rotations_per_tensor(old: Any, rank: int) -> Call:
+    """The calls of `rotations_per_tensor` in symcrys, which checks each rotation."""
+    tensors = tensors_of_rank(rank)
+    turns = [old.operations("m-3m").cartesian[i % 48] for i in range(1000)]
+    return lambda: old.rotate_tensors(tensors, turns, general(rank))
+
+
+def tensor_cases() -> list[Case]:
+    """The cases of the tensors, those of the benchmark of symcrys."""
+    cases = [
+        Case(
+            "tensor_form of a setting, m-3m, rank 4 (elastic)",
+            20,
+            lambda p: (lambda spec: lambda: m3m(p).tensor_form(spec))(
+                spec_of(p, 4, "SymmetricPairsExchangeable")
+            ),
+            lambda o: lambda: o.tensor_form("m-3m", ELASTIC),
+        ),
+        Case(
+            "tensor_form of m-3m to six decimals, piezoelectric, the group made on the first call",
+            20,
+            lambda p: (
+                lambda ops, spec: held(lambda: p.CartesianGroup(ops), lambda g: g.tensor_form(spec))
+            )(m3m_rounded(p), p.TensorProperty.Piezoelectric.spec()),
+            lambda o: (lambda ops: lambda: o.tensor_form_of(ops, "piezoelectric"))(
+                six_decimals(o.operations("m-3m").cartesian)
+            ),
+        ),
+        Case(
+            "tensor_form of m-3m to six decimals, rank 4, the group made on the first call",
+            20,
+            lambda p: (
+                lambda ops, spec: held(lambda: p.CartesianGroup(ops), lambda g: g.tensor_form(spec))
+            )(m3m_rounded(p), spec_of(p, 4, "SymmetricPairsExchangeable")),
+            lambda o: (lambda ops: lambda: o.tensor_form_of(ops, ELASTIC))(
+                six_decimals(o.operations("m-3m").cartesian)
+            ),
+        ),
+        Case(
+            "CartesianGroup + tensor_form, m-3m to six decimals, piezoelectric, a new list each "
+            "call",
+            5,
+            lambda p: (
+                lambda ops, spec, fresh: lambda: p.CartesianGroup(fresh(ops)).tensor_form(spec)
+            )(m3m_rounded(p), p.TensorProperty.Piezoelectric.spec(), fresh_lists(moved_op(p))),
+            lambda o: (
+                lambda ops, fresh: lambda: o.tensor_form_of(fresh(ops), "piezoelectric")
+            )(old_rounded(o.operations("m-3m")), fresh_lists(old_moved)),
+        ),
+        Case(
+            "CartesianGroup + allowed_properties, m-3m1' to six decimals, a new list each call",
+            5,
+            lambda p: (
+                lambda ops, fresh: lambda: p.CartesianGroup(fresh(ops)).allowed_properties()
+            )(rounded(p, m3m1p(p)), fresh_lists(moved_op(p))),
+            lambda o: (
+                lambda mag, fresh: (
+                    lambda ops: lambda: mag.allowed_properties_of(fresh(ops))
+                )(old_rounded(mag.operations("m-3m1'")))
+            )(magnetic(o), fresh_lists(old_moved)),
+        ),
+        Case(
+            "allowed_properties of m-3m1' to six decimals, the group made on the first call",
+            20,
+            lambda p: (
+                lambda ops: held(lambda: p.CartesianGroup(ops), lambda g: g.allowed_properties())
+            )(rounded(p, m3m1p(p))),
+            lambda o: (
+                lambda mag: (lambda ops: lambda: mag.allowed_properties_of(ops))(
+                    old_rounded(mag.operations("m-3m1'"))
+                )
+            )(magnetic(o)),
+        ),
+        # A tensor and a rotation given as arrays, each checked on every call.
+        Case(
+            "Tensor + OrthogonalMatrix + rotated, rank 4",
+            2000,
+            lambda p: (
+                lambda spec: lambda: p.Tensor(spec, TENSOR_4)
+                .rotated(p.OrthogonalMatrix(TURN))
+                .components()
+            )(spec_of(p, 4, "General")),
+            lambda o: lambda: o.rotate_tensor(TENSOR_4, TURN, general(4)),
+        ),
+        Case(
+            "Tensor + OrthogonalMatrix + rotated, rank 1, a loop over 1000 tensors",
+            20,
+            lambda p: (
+                lambda spec, vectors: lambda: [
+                    p.Tensor(spec, v).rotated(p.OrthogonalMatrix(TURN)).components()
+                    for v in vectors
+                ]
+            )(
+                p.TensorProperty.Pyroelectric.spec(),
+                [[float(np.sin(i)), float(np.cos(i)), 1.0] for i in range(1000)],
+            ),
+            lambda o: (
+                lambda vectors: lambda: [o.rotate_tensor(v, TURN, "pyroelectric") for v in vectors]
+            )([[float(np.sin(i)), float(np.cos(i)), 1.0] for i in range(1000)]),
+        ),
+    ]
+    for rank in (1, 2, 3, 4):
+        cases += [
+            Case(
+                f"Tensor + rotated, rank {rank}, 1000 tensors, one rotation",
+                5,
+                functools.partial(one_rotation, rank=rank),
+                functools.partial(old_one_rotation, rank=rank),
+            ),
+            Case(
+                f"Tensor + rotated, rank {rank}, 1000 tensors, 1000 rotations",
+                5,
+                functools.partial(rotations_per_tensor, rank=rank),
+                functools.partial(old_rotations_per_tensor, rank=rank),
+            ),
+        ]
+    return cases
+
 
 def plane(old: Any) -> Any:
     """The module of the plane groups of symcrys."""
@@ -190,6 +436,7 @@ CASES = [
         200,
         lambda p: (lambda g: lambda: g.orbit([1.0, 1.0, 0.0]))(m3m(p).cartesian_group()),
     ),
+    *tensor_cases(),
     # The small calls of a setting. The package returns more than symcrys in the site symmetries:
     # the site-symmetry group and the lattice translations of its operations besides their
     # indices.
@@ -301,6 +548,7 @@ def main() -> None:
         print(json.dumps(timed(int(index), "--old" in sys.argv)))
         return
     runs = int(option("--runs") or 1)
+    width = max(len(f"{i} {c.label}") for i, c in enumerate(CASES)) + 2
     for i, case in enumerate(CASES):
         times: list[dict[str, float]] = []
         for _ in range(runs):
@@ -313,7 +561,7 @@ def main() -> None:
             result = json.loads(child.stdout)
             if result is not None:
                 times.append(result)
-        label = f"{i} {case.label}".ljust(66)
+        label = f"{i} {case.label}".ljust(width)
         if not times:
             print(f"{label} —")
         else:

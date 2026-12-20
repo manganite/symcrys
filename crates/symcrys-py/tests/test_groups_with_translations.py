@@ -713,7 +713,7 @@ def test_the_refusals_of_the_questions_of_points() -> None:
         p4mm.site_symmetry(Uvw(1, 0))  # type: ignore[call-overload]
     assert str(direction.value) == (
         "Setting.site_symmetry: the package answers it of a Uvw for the settings of "
-        "CrystalClass, PlanePointGroup and LinePointGroup, not of PlaneGroup"
+        "CrystalClass, MagneticPointGroup, PlanePointGroup and LinePointGroup, not of PlaneGroup"
     )
     with pytest.raises(TypeError, match="Setting.orbit: the package answers it of an Hkl"):
         p4mm.orbit(Hkl(1, 0))  # type: ignore[call-overload]
@@ -766,8 +766,11 @@ def test_the_refusals_of_the_questions_of_points() -> None:
             getattr(m, name)()
     with pytest.raises(TypeError, match="Setting.symmetry_elements_in: the package answers it"):
         m.symmetry_elements_in([0, 0], [1, 1])  # type: ignore[misc]
-    for name in ("crystal_forms", "symbol_positions"):
-        with pytest.raises(TypeError, match=f"Setting.{name}: the package answers it for the "
-                                            "settings of CrystalClass, PlanePointGroup and "
-                                            "LinePointGroup, not of PlaneGroup"):
-            getattr(p4mm, name)()
+    with pytest.raises(TypeError, match="Setting.crystal_forms: the package answers it for the "
+                                        "settings of CrystalClass, PlanePointGroup and "
+                                        "LinePointGroup, not of PlaneGroup"):
+        p4mm.crystal_forms()  # type: ignore[misc]
+    with pytest.raises(TypeError, match="Setting.symbol_positions: the package answers it for the "
+                                        "settings of CrystalClass, MagneticPointGroup, "
+                                        "PlanePointGroup and LinePointGroup, not of PlaneGroup"):
+        p4mm.symbol_positions()  # type: ignore[misc]

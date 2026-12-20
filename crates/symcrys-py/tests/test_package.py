@@ -1,8 +1,10 @@
 """The installed package: its version, its types and the examples of its documentation."""
 
 import doctest
+import functools
 import importlib
 import inspect
+import pickle
 import pkgutil
 import re
 import types
@@ -10,6 +12,7 @@ from importlib import metadata, resources
 from pathlib import Path
 
 import symcrys
+from test_mapping import ALIAS, read_mapping
 
 WORKSPACE_MANIFEST = Path(__file__).resolve().parents[3] / "Cargo.toml"
 
@@ -44,6 +47,19 @@ def test_the_package_ships_its_types() -> None:
     assert package.joinpath("_native.pyi").is_file()
 
 
+@functools.cache
+def class_aliases() -> set[str]:
+    """The names of the type aliases of the mapping whose value is a class
+    (``MagneticGroupKey = MagneticPointGroup``), read from the cells `X = …` of
+    `crates/MAPPING.md`."""
+    found = set()
+    for row in read_mapping().values():
+        m = ALIAS.match(row.cell)
+        if m is not None and isinstance(getattr(symcrys, m.group(1), None), type):
+            found.add(m.group(1))
+    return found
+
+
 def is_documented_member(value: object) -> bool:
     """Whether a member of a class has a docstring of its own: a method, a property or a getter
     of a native class (an enum's member or a constant has none)."""
@@ -67,6 +83,8 @@ def documented() -> list[tuple[str, object, types.ModuleType]]:
             is_class = isinstance(item, type) and not isinstance(item, types.GenericAlias)
             if not (is_class or inspect.isroutine(item)):
                 continue  # a constant or an alias has no docstring of its own
+            if is_class and name in class_aliases():
+                continue  # an alias of a class, documented under the name of the class
             found.append((f"{module.__name__}.{name}", item, module))
             if not isinstance(item, type):
                 continue
@@ -93,6 +111,39 @@ def test_the_examples_of_the_documentation_run() -> None:
     result = runner.summarize(verbose=False)
     assert result.failed == 0, "the examples of the documentation run"
     assert result.attempted > 0, "the documentation has examples"
+
+
+def test_no_class_names_a_private_module() -> None:
+    # Every class the package exports, and every variant nested in it, names a module that a
+    # caller imports, in a message of the package, its `repr` and its pickle.
+    checked = 0
+    for module in modules():
+        for name in getattr(module, "__all__", []):
+            value = getattr(module, name)
+            if not isinstance(value, type) or isinstance(value, types.GenericAlias):
+                continue
+            nested = [
+                v for v in vars(value).values()
+                if isinstance(v, type) and v.__qualname__.startswith(value.__qualname__ + ".")
+            ]
+            for cls in (value, *nested):
+                assert not any(p.startswith("_") for p in cls.__module__.split(".")), cls
+                assert "._" not in repr(cls), cls
+                checked += 1
+    assert checked > 100
+    assert symcrys.OverflowError.__module__ == "symcrys"
+    from symcrys.magnetic_point_groups import MagneticPointGroup
+
+    try:
+        MagneticPointGroup.One.allows_property(symcrys.TensorProperty.Pyroelectric)  # type: ignore[arg-type]
+    except TypeError as error:
+        assert str(error).endswith("not symcrys.TensorProperty"), error
+    else:
+        raise AssertionError("refused")
+    defect = symcrys.GroupDefect.Duplicate(0, 2)
+    assert "._" not in repr(defect) and pickle.loads(pickle.dumps(defect)) == defect
+    member = symcrys.MagneticTensorProperty.Ferromagnetic
+    assert pickle.loads(pickle.dumps(member)) is member
 
 
 def test_every_documented_item_has_an_example() -> None:

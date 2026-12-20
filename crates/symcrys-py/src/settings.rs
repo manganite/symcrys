@@ -1,11 +1,13 @@
 //! `Setting`, a setting of a group of the catalogue, as one class of the package generic over the
 //! key of its family (`crates/MAPPING.md`, rule G and decision 3): it holds the crate's setting,
-//! the key and the number, and asks the crate each question. The package binds the settings of
-//! the families without time reversal, the point groups and the groups with translations; a
-//! method that the crate gives some of their families only is refused for the others with a
-//! `TypeError`.
+//! the key and the number, and asks the crate each question, of every family with settings; a
+//! method that the crate gives some families only is refused for the others with a `TypeError`.
+//! `FamilyGroupMap`, the map of a magnetic group onto its family group, is a result of a setting.
 
-use pyo3::prelude::{Bound, PyAny, PyAnyMethods, PyResult, Python, pyclass, pymethods};
+use std::any::Any;
+
+use pyo3::basic::CompareOp;
+use pyo3::prelude::{Bound, Py, PyAny, PyAnyMethods, PyResult, Python, pyclass, pymethods};
 use symcrys::crystal_classes::CrystalClass;
 use symcrys::frieze_groups::FriezeGroup;
 use symcrys::line_groups::LineGroup;
@@ -14,7 +16,8 @@ use symcrys::magnetic_point_groups::{BlackWhitePointGroup, MagneticPointGroup};
 use symcrys::plane_groups::PlaneGroup;
 use symcrys::plane_point_groups::PlanePointGroup;
 use symcrys::{
-    NonMagnetic, Rational, Setting as CrateSetting, Tolerance, Vector, WyckoffDistanceOptions,
+    CatalogueKey, FamilyGroupMap as CrateFamilyGroupMap, Magnetic, NonMagnetic, Rational,
+    Setting as CrateSetting, Tolerance, Vector, WyckoffDistanceOptions,
 };
 
 use crate::boundary::{
@@ -30,8 +33,9 @@ use crate::indices::{Hkl, Uvw};
 use crate::keys::Key;
 use crate::lattice::{CellRestrictions, LatticeBasis};
 use crate::operations::SymOp;
-use crate::positions::{WyckoffDistance, WyckoffPosition};
-use crate::sites::{OrbitEntry, SiteSymmetry};
+use crate::positions::{PositionObject, WyckoffDistance};
+use crate::sites::{Identified, OrbitEntry, SiteSymmetry, equal_or_not};
+use crate::tensors::{TakesSpec, TensorForm};
 use crate::vocabulary::Member;
 
 /// The enum of the settings of the crate of every family with settings, [`From`] of the settings
@@ -95,15 +99,7 @@ macro_rules! families {
                      whose keys it names"
                 )));
             }
-            // The family with settings whose settings the package does not bind yet.
             let bound = [$(stringify!($key)),*];
-            if family.is(&<MagneticPointGroup as Key>::class(py)?) {
-                return Err(Refusal::Type(format!(
-                    "{operation}: the package binds the settings of {}, not those of {}",
-                    listed(&bound),
-                    <MagneticPointGroup as Key>::CLASS,
-                )));
-            }
             // A class is named by its name, any other value by itself and its type.
             let given = match family.cast::<pyo3::types::PyType>() {
                 Ok(class) => format!(
@@ -123,9 +119,10 @@ macro_rules! families {
         }
     };
 }
-// The families whose settings the package binds: those without time reversal.
+// The families with settings.
 families!(
     CrystalClass,
+    MagneticPointGroup,
     PlanePointGroup,
     LinePointGroup,
     PlaneGroup,
@@ -148,7 +145,15 @@ macro_rules! every_setting {
     ($setting:expr, |$s:ident, $K:ident| $body:expr) => {
         every_setting!(
             @ $setting, $s, $K, $body,
-            [CrystalClass, PlanePointGroup, LinePointGroup, PlaneGroup, FriezeGroup, LineGroup]
+            [
+                CrystalClass,
+                MagneticPointGroup,
+                PlanePointGroup,
+                LinePointGroup,
+                PlaneGroup,
+                FriezeGroup,
+                LineGroup
+            ]
         )
     };
     (@ $setting:expr, $s:ident, $K:ident, $body:expr, [$($key:ident),*]) => {
@@ -196,7 +201,7 @@ macro_rules! on_setting {
     };
 }
 
-/// [`on_setting!`] for every family whose settings the package binds, with its dimension.
+/// [`on_setting!`] for every family with settings, with its dimension.
 macro_rules! on_every_setting {
     ($setting:expr, $method:literal, |$s:ident, $K:ident, $N:ident| $body:expr) => {
         on_setting!(
@@ -204,6 +209,7 @@ macro_rules! on_every_setting {
             $method,
             [
                 CrystalClass: 3,
+                MagneticPointGroup: 3,
                 PlanePointGroup: 2,
                 LinePointGroup: 1,
                 PlaneGroup: 2,
@@ -227,9 +233,55 @@ macro_rules! on_affine_setting {
     };
 }
 
+/// [`on_setting!`] for the point groups of every family, with their dimensions.
+macro_rules! on_point_setting {
+    ($setting:expr, $method:literal, |$s:ident, $K:ident, $N:ident| $body:expr) => {
+        on_setting!(
+            $setting,
+            $method,
+            [
+                CrystalClass: 3,
+                MagneticPointGroup: 3,
+                PlanePointGroup: 2,
+                LinePointGroup: 1
+            ],
+            |$s, $K, $N| $body
+        )
+    };
+}
+
 /// The families of the point groups of which the package asks the crate the site symmetry and
 /// the orbit of a lattice direction or a face.
-const POINT_GROUPS: [&str; 3] = ["CrystalClass", "PlanePointGroup", "LinePointGroup"];
+const POINT_GROUPS: [&str; 4] = [
+    "CrystalClass",
+    "MagneticPointGroup",
+    "PlanePointGroup",
+    "LinePointGroup",
+];
+
+/// The time reversal of the operations of the point groups of a family, by which the crate gives
+/// their Cartesian operations and their tensor forms: none of the families without time reversal,
+/// a time-reversal part of the magnetic point groups.
+pub(crate) trait Reverses {
+    /// The time reversal.
+    type Reversal: TakesSpec;
+}
+
+impl Reverses for CrystalClass {
+    type Reversal = NonMagnetic;
+}
+
+impl Reverses for MagneticPointGroup {
+    type Reversal = Magnetic;
+}
+
+impl Reverses for PlanePointGroup {
+    type Reversal = NonMagnetic;
+}
+
+impl Reverses for LinePointGroup {
+    type Reversal = NonMagnetic;
+}
 
 /// The refusal of the method `method` for the setting `setting` of a family for which the package
 /// does not answer it: a `TypeError` that names the families for which it does.
@@ -299,8 +351,7 @@ impl Setting {
     /// Raises `ParseError` for a text that is no setting of the family, followed by the families
     /// in which the crate reads it where it reads it in others, `AmbiguousError` for a text that
     /// names several settings none of which is the default, and `TypeError` for a family that is
-    /// no class of a family whose settings the package binds (every family without time
-    /// reversal) or a text that is no `str`.
+    /// no class of a family with settings or a text that is no `str`.
     ///
     /// >>> from symcrys.plane_point_groups import PlanePointGroup
     /// >>> Setting(PlanePointGroup, "31m").number()
@@ -364,9 +415,10 @@ impl Setting {
 
     /// The operations, in the basis of the conventional coordinate system of the setting: of a
     /// point group the matrices W in ITA's order of the general position (ITA 2016 Tables 3.2.3.1
-    /// and 3.2.3.2); of a group with translations the operations (W, w) of its general position,
-    /// w in [0, 1), those of the centring after those of the (0,…,0)+ set (ITA 2016 Chapter 2.2,
-    /// pp. 176–192; ITC Vol. E Part 2, pp. 32–38).
+    /// and 3.2.3.2), of a magnetic point group each with its time reversal, those of a grey group
+    /// first without and then with it; of a group with translations the operations (W, w) of its
+    /// general position, w in [0, 1), those of the centring after those of the (0,…,0)+ set (ITA
+    /// 2016 Chapter 2.2, pp. 176–192; ITC Vol. E Part 2, pp. 32–38).
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> [str(op) for op in CrystalClass.Two22.default_setting().operations()]
@@ -424,12 +476,11 @@ impl Setting {
     /// >>> positions[0].symbol, positions[0].directions[0].rotation()
     /// ('4/m', 4)
     fn symbol_positions<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
-        on_setting!(
-            &self.0,
-            "symbol_positions",
-            [CrystalClass: 3, PlanePointGroup: 2, LinePointGroup: 1],
-            |s, K, N| list(py, s.symbol_positions().iter(), |p| SymbolPosition::result(py, p))
-        )
+        on_point_setting!(&self.0, "symbol_positions", |s, K, N| list(
+            py,
+            s.symbol_positions().iter(),
+            |p| SymbolPosition::result(py, p)
+        ))
     }
 
     /// The site symmetry of `x` (ITA 2016 § 1.1.7, p. 9): of a lattice direction or a face, a
@@ -473,7 +524,12 @@ impl Setting {
                 on_setting!(
                     &self.0,
                     else |other| direction_not_of_family(*other, "site_symmetry", "Uvw"),
-                    [CrystalClass: 3, PlanePointGroup: 2, LinePointGroup: 1],
+                    [
+                        CrystalClass: 3,
+                        MagneticPointGroup: 3,
+                        PlanePointGroup: 2,
+                        LinePointGroup: 1
+                    ],
                     |s, K, N| {
                         let uvw = Uvw::of_dimension::<N>(x, place, THE_SETTING)?;
                         SiteSymmetry::result(py, s.site_symmetry(uvw).of(OPERATION)?)
@@ -485,7 +541,12 @@ impl Setting {
                 on_setting!(
                     &self.0,
                     else |other| direction_not_of_family(*other, "site_symmetry", "Hkl"),
-                    [CrystalClass: 3, PlanePointGroup: 2, LinePointGroup: 1],
+                    [
+                        CrystalClass: 3,
+                        MagneticPointGroup: 3,
+                        PlanePointGroup: 2,
+                        LinePointGroup: 1
+                    ],
                     |s, K, N| {
                         let hkl = Hkl::of_dimension::<N>(x, place, THE_SETTING)?;
                         SiteSymmetry::result(py, s.site_symmetry(hkl).of(OPERATION)?)
@@ -546,7 +607,12 @@ impl Setting {
                 on_setting!(
                     &self.0,
                     else |other| direction_not_of_family(*other, "orbit", "Uvw"),
-                    [CrystalClass: 3, PlanePointGroup: 2, LinePointGroup: 1],
+                    [
+                        CrystalClass: 3,
+                        MagneticPointGroup: 3,
+                        PlanePointGroup: 2,
+                        LinePointGroup: 1
+                    ],
                     |s, K, N| {
                         let uvw = Uvw::of_dimension::<N>(x, place, THE_SETTING)?;
                         OrbitEntry::list(py, s.orbit(uvw).of(OPERATION)?)
@@ -558,7 +624,12 @@ impl Setting {
                 on_setting!(
                     &self.0,
                     else |other| direction_not_of_family(*other, "orbit", "Hkl"),
-                    [CrystalClass: 3, PlanePointGroup: 2, LinePointGroup: 1],
+                    [
+                        CrystalClass: 3,
+                        MagneticPointGroup: 3,
+                        PlanePointGroup: 2,
+                        LinePointGroup: 1
+                    ],
                     |s, K, N| {
                         let hkl = Hkl::of_dimension::<N>(x, place, THE_SETTING)?;
                         OrbitEntry::list(py, s.orbit(hkl).of(OPERATION)?)
@@ -587,6 +658,8 @@ impl Setting {
     /// within `tolerance`, a tolerance of points, `EPSILON` where it is not given, as
     /// `site_symmetry` decides it.
     ///
+    /// Of a magnetic point group a `MagneticWyckoffPosition`, with the magnetic moments.
+    ///
     /// Raises `TypeError` for a point that is no array-like or an exact point with a tolerance,
     /// `ValueError` for a point of another dimension, `NotFiniteError` for a coordinate that is
     /// not finite, `InvalidToleranceError` for a tolerance that cannot hold, and `OverflowError`
@@ -611,14 +684,14 @@ impl Setting {
         let tolerance = tolerance_of(tolerance, OPERATION)?;
         let input = point(x, Place::argument(OPERATION, "x"))?;
         on_every_setting!(&self.0, "wyckoff_position", |s, K, N| {
-            let position = match PointOf::<N>::read(input, tolerance, OPERATION, THE_SETTING)? {
-                PointOf::Exact(v) => s.wyckoff_position(v).of(OPERATION)?,
-                PointOf::Float(v, None) => s.wyckoff_position(v).of(OPERATION)?,
+            match PointOf::<N>::read(input, tolerance, OPERATION, THE_SETTING)? {
+                PointOf::Exact(v) => s.wyckoff_position(v).of(OPERATION)?.object(py),
+                PointOf::Float(v, None) => s.wyckoff_position(v).of(OPERATION)?.object(py),
                 PointOf::Float(v, Some(t)) => Tolerance::try_from(t)
                     .and_then(|t| s.wyckoff_position_with(v, t))
-                    .of(OPERATION)?,
-            };
-            WyckoffPosition::result(py, position)
+                    .of(OPERATION)?
+                    .object(py),
+            }
         })
     }
 
@@ -627,7 +700,8 @@ impl Setting {
     /// operations that fix its first coordinates: of a point group as ITA 2016 Tables 3.2.3.1
     /// and 3.2.3.2 print them, the origin last as the position ``o`` where it is the only fixed
     /// point; of a plane group as ITA 2016 Chapter 2.2 (pp. 176–192) prints them, of a frieze
-    /// group as ITC Vol. E Part 2 (pp. 32–38) prints them.
+    /// group as ITC Vol. E Part 2 (pp. 32–38) prints them; of a magnetic point group those of its
+    /// family group, each a `MagneticWyckoffPosition` with the magnetic moments.
     ///
     /// >>> from symcrys.plane_groups import PlaneGroup
     /// >>> [p.letter() for p in PlaneGroup.P2mg.default_setting().wyckoff_positions()]
@@ -636,7 +710,7 @@ impl Setting {
         on_every_setting!(&self.0, "wyckoff_positions", |s, K, N| list(
             py,
             s.wyckoff_positions().iter(),
-            |p| WyckoffPosition::result(py, p)
+            |p| p.object(py)
         ))
     }
 
@@ -658,7 +732,8 @@ impl Setting {
     /// `TypeError` for a point that is no array-like, a basis that is no `LatticeBasis`, or an
     /// exact point with a basis or a tolerance, `ValueError` for a point or a basis of another
     /// dimension, and `OverflowError` where an exact distance or point does not fit, or, with a
-    /// basis, an image of a lattice vector under the normals of a position.
+    /// basis, an image of a lattice vector under the normals of a position. Raises `TypeError` as
+    /// well for a setting of a magnetic point group, of which the crate has no distances.
     ///
     /// >>> from fractions import Fraction
     /// >>> from symcrys.frieze_groups import FriezeGroup
@@ -687,7 +762,18 @@ impl Setting {
             instance::<LatticeBasis>(b, basis_place, "LatticeBasis")?;
         }
         let input = self::point(point, Place::argument(OPERATION, "point"))?;
-        on_every_setting!(&self.0, "wyckoff_distances", |s, K, N| {
+        on_setting!(
+            &self.0,
+            "wyckoff_distances",
+            [
+                CrystalClass: 3,
+                PlanePointGroup: 2,
+                LinePointGroup: 1,
+                PlaneGroup: 2,
+                FriezeGroup: 2,
+                LineGroup: 1
+            ],
+            |s, K, N| {
             match PointOf::<N>::read(input, tolerance, OPERATION, THE_SETTING)? {
                 PointOf::Exact(v) => {
                     if lattice_basis.is_some() {
@@ -716,7 +802,8 @@ impl Setting {
                     WyckoffDistance::list(py, s.wyckoff_distances_with(v, options).of(OPERATION)?)
                 }
             }
-        })
+            }
+        )
     }
 
     /// The symmetry elements of the setting (ITA 2016 § 1.2.3, Table 1.2.3.1, pp. 20–21), one
@@ -821,7 +908,8 @@ impl Setting {
     /// The unique axis of a monoclinic setting, a member of `UniqueAxis`; `None` for a setting of
     /// another system.
     ///
-    /// Raises `TypeError` for a setting of a family other than the crystal classes.
+    /// Raises `TypeError` for a setting of a family other than the crystal classes and the
+    /// magnetic point groups.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> CrystalClass.Two.setting(2).unique_axis()
@@ -830,7 +918,7 @@ impl Setting {
         on_setting!(
             &self.0,
             "unique_axis",
-            [CrystalClass: 3],
+            [CrystalClass: 3, MagneticPointGroup: 3],
             |s, K, N| s.unique_axis().map(|a| a.object(py)).transpose()
         )
     }
@@ -838,7 +926,8 @@ impl Setting {
     /// The axes of a trigonal setting, hexagonal or rhombohedral, a member of `AxialSystem`;
     /// `None` for a setting of another system.
     ///
-    /// Raises `TypeError` for a setting of a family other than the crystal classes.
+    /// Raises `TypeError` for a setting of a family other than the crystal classes and the
+    /// magnetic point groups.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> CrystalClass.Bar3M.setting(3).axes()
@@ -847,7 +936,7 @@ impl Setting {
         on_setting!(
             &self.0,
             "axes",
-            [CrystalClass: 3],
+            [CrystalClass: 3, MagneticPointGroup: 3],
             |s, K, N| s.axes().map(|a| a.object(py)).transpose()
         )
     }
@@ -867,12 +956,9 @@ impl Setting {
     /// array([[1., 0.],
     ///        [0., 1.]])
     fn lattice_basis<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
-        on_setting!(
-            &self.0,
-            "lattice_basis",
-            [CrystalClass: 3, PlanePointGroup: 2, LinePointGroup: 1],
-            |s, K, N| LatticeBasis::result(py, s.lattice_basis())
-        )
+        on_point_setting!(&self.0, "lattice_basis", |s, K, N| {
+            LatticeBasis::result(py, s.lattice_basis())
+        })
     }
 
     /// The restrictions on the parameters of the conventional cell of the setting (ITA 2016 Table
@@ -887,12 +973,11 @@ impl Setting {
     /// >>> CrystalClass.Bar3M.setting(3).cell_restrictions().parameters
     /// [<CellParameter.A: 'a'>, <CellParameter.Alpha: 'α'>]
     fn cell_restrictions<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
-        on_setting!(
-            &self.0,
-            "cell_restrictions",
-            [CrystalClass: 3, PlanePointGroup: 2, LinePointGroup: 1],
-            |s, K, N| Ok(Bound::new(py, CellRestrictions(s.cell_restrictions()))?.into_any())
-        )
+        on_point_setting!(&self.0, "cell_restrictions", |s, K, N| Ok(Bound::new(
+            py,
+            CellRestrictions(s.cell_restrictions())
+        )?
+        .into_any()))
     }
 
     /// The operations as Cartesian matrices R = B·W·B⁻¹ in the Cartesian frame of the crate, in
@@ -907,12 +992,9 @@ impl Setting {
     /// array([[-0.5      , -0.8660254],
     ///        [ 0.8660254, -0.5      ]])
     fn cartesian_operations<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
-        on_setting!(
-            &self.0,
-            "cartesian_operations",
-            [CrystalClass: 3, PlanePointGroup: 2, LinePointGroup: 1],
-            |s, K, N| CartesianOp::list(py, s.cartesian_operations::<N, NonMagnetic>())
-        )
+        on_point_setting!(&self.0, "cartesian_operations", |s, K, N| {
+            CartesianOp::list(py, s.cartesian_operations::<N, <K as Reverses>::Reversal>())
+        })
     }
 
     /// The generators (`generators`) as Cartesian matrices in the Cartesian frame of the crate, in
@@ -926,12 +1008,9 @@ impl Setting {
     /// >>> [op.matrix().tolist() for op in CrystalClass.Two.default_setting().cartesian_generators()]
     /// [[[-1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, -1.0]]]
     fn cartesian_generators<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
-        on_setting!(
-            &self.0,
-            "cartesian_generators",
-            [CrystalClass: 3, PlanePointGroup: 2, LinePointGroup: 1],
-            |s, K, N| CartesianOp::list(py, s.cartesian_generators::<N, NonMagnetic>())
-        )
+        on_point_setting!(&self.0, "cartesian_generators", |s, K, N| {
+            CartesianOp::list(py, s.cartesian_generators::<N, <K as Reverses>::Reversal>())
+        })
     }
 
     /// The Cartesian operations of the setting as a `CartesianGroup`, in the order of
@@ -946,12 +1025,9 @@ impl Setting {
     /// >>> len(site.operations), site.multiplicity
     /// (4, 2)
     fn cartesian_group<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
-        on_setting!(
-            &self.0,
-            "cartesian_group",
-            [CrystalClass: 3, PlanePointGroup: 2, LinePointGroup: 1],
-            |s, K, N| CartesianGroup::of_setting(py, s.cartesian_group::<N, NonMagnetic>())
-        )
+        on_point_setting!(&self.0, "cartesian_group", |s, K, N| {
+            CartesianGroup::of_setting(py, s.cartesian_group::<N, <K as Reverses>::Reversal>())
+        })
     }
 
     /// The map of the group with translations onto its point group, a `PointGroupMap`: its
@@ -967,6 +1043,71 @@ impl Setting {
         on_affine_setting!(&self.0, "point_group_map", |s, K, N| {
             PointGroupMap::of_setting(py, s.point_group_map::<N>())
         })
+    }
+
+    /// The family group F of a magnetic point group and the map of its operations onto those of
+    /// F, (W, θ) ↦ W (ITA 2016 § 3.6.2.1, p. 852): the setting of F with the operations of this
+    /// one, time reversal dropped, and the operation of F of each.
+    ///
+    /// Raises `TypeError` for a setting of a family without time reversal.
+    ///
+    /// >>> from symcrys.magnetic_point_groups import MagneticPointGroup
+    /// >>> grey = MagneticPointGroup("41'").default_setting().family_group_map()
+    /// >>> str(grey.setting()), grey.correspondence()
+    /// ('4', [0, 1, 2, 3, 0, 1, 2, 3])
+    fn family_group_map<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+        on_setting!(&self.0, "family_group_map", [MagneticPointGroup: 3], |s, K, N| {
+            Ok(Bound::new(py, FamilyGroupMap(Box::new(s.family_group_map())))?.into_any())
+        })
+    }
+
+    /// The unitary subgroup D of a magnetic point group, its operations without time reversal,
+    /// identified as a crystal class, an `Identified` with the change of basis from its default
+    /// setting (ITA 2016 § 3.6.2.1, p. 852): D of a white or a grey group is its class, D of a
+    /// black-and-white group a subgroup of index 2.
+    ///
+    /// Raises `TypeError` for a setting of a family without time reversal.
+    ///
+    /// >>> from symcrys.magnetic_point_groups import MagneticPointGroup
+    /// >>> MagneticPointGroup("4'/mmm'").default_setting().unitary_subgroup().key()
+    /// <CrystalClass.Mmm: 'mmm'>
+    fn unitary_subgroup<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+        on_setting!(&self.0, "unitary_subgroup", [MagneticPointGroup: 3], |s, K, N| {
+            Identified::result(py, s.unitary_subgroup().clone())
+        })
+    }
+
+    /// The form of a property tensor under the group in this setting, in the Cartesian frame of
+    /// `cartesian_operations`, a `TensorForm`: of a crystal class of the specification `spec`, a
+    /// `TensorSpec`; of a magnetic point group of a `MagneticTensorSpec`, whose time-odd tensor
+    /// changes sign under an operation with time reversal. Computed once.
+    ///
+    /// Raises `TypeError` for a specification of the other kind, a value that is no
+    /// specification, or a setting of a family without property tensors.
+    ///
+    /// >>> from symcrys.crystal_classes import CrystalClass
+    /// >>> CrystalClass.FourMm.default_setting().tensor_form(TensorProperty.Pyroelectric.spec()).parameters()
+    /// [[2]]
+    /// >>> from symcrys.magnetic_point_groups import MagneticPointGroup
+    /// >>> setting = MagneticPointGroup("4/mm'm'").default_setting()
+    /// >>> setting.tensor_form(MagneticTensorProperty.Ferromagnetic.spec()).parameters()
+    /// [[2]]
+    fn tensor_form<'py>(
+        &self,
+        py: Python<'py>,
+        spec: &Bound<'_, PyAny>,
+    ) -> Result<Bound<'py, PyAny>> {
+        const OPERATION: &str = "Setting.tensor_form";
+        on_setting!(
+            &self.0,
+            "tensor_form",
+            [CrystalClass: 3, MagneticPointGroup: 3],
+            |s, K, N| {
+                type T = <K as Reverses>::Reversal;
+                let spec = T::spec_of(spec, Place::argument(OPERATION, "spec"))?;
+                TensorForm::of_catalogue(py, s.tensor_form::<N, T>(spec))
+            }
+        )
     }
 
     fn __str__(&self) -> String {
@@ -1072,5 +1213,103 @@ impl<const N: usize> PointOf<N> {
             }
             Kind::Float => Ok(Self::Float(input.vector::<f64, N>(what)?, tolerance)),
         }
+    }
+}
+
+/// The map of a magnetic group onto its family group of the crate, of whichever family.
+pub(crate) trait FamilyMapData: Send + Sync + 'static {
+    fn setting<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>>;
+    fn correspondence(&self) -> Vec<usize>;
+    fn as_any(&self) -> &dyn Any;
+    /// Whether `other` is a map of the same type of the crate, equal to this one.
+    fn equals(&self, other: &dyn FamilyMapData) -> bool;
+}
+
+impl<F> FamilyMapData for &'static CrateFamilyGroupMap<F>
+where
+    F: CatalogueKey + Send + Sync,
+    CrateSetting<F>: Into<AnySetting>,
+{
+    fn setting<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+        Setting::result(py, (*self).setting())
+    }
+    fn correspondence(&self) -> Vec<usize> {
+        (*self).correspondence().to_vec()
+    }
+    fn as_any(&self) -> &dyn Any {
+        self
+    }
+    fn equals(&self, other: &dyn FamilyMapData) -> bool {
+        other.as_any().downcast_ref::<Self>() == Some(self)
+    }
+}
+
+/// The family group F of a magnetic group and the map onto it, (W, w, θ) ↦ (W, w) (ITA 2016
+/// § 3.6.2.1, p. 852): the setting of F with the operations of the magnetic group, time reversal
+/// dropped, and for each operation of the magnetic group the index of the operation of F it is
+/// mapped onto. Generic over the key `F` of the family of F. A result that only the crate makes.
+/// The crate's ``FamilyGroupMap``, with its print sources:
+/// <https://docs.rs/symcrys/latest/symcrys/struct.FamilyGroupMap.html>.
+///
+/// >>> from symcrys.magnetic_point_groups import MagneticPointGroup
+/// >>> map = MagneticPointGroup("4'").default_setting().family_group_map()
+/// >>> map.setting().key(), map.correspondence()
+/// (<CrystalClass.Four: '4'>, [0, 1, 2, 3])
+// A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
+#[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
+#[pyclass(module = "symcrys", frozen, generic)]
+pub(crate) struct FamilyGroupMap(Box<dyn FamilyMapData>);
+
+// A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
+#[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
+#[pymethods]
+impl FamilyGroupMap {
+    /// The setting of the family group F in the frame of the magnetic group: the one with its
+    /// operations, time reversal dropped.
+    ///
+    /// >>> from symcrys.magnetic_point_groups import MagneticPointGroup
+    /// >>> str(MagneticPointGroup("m'm2'").default_setting().family_group_map().setting())
+    /// '2 m m'
+    fn setting<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+        self.0.setting(py)
+    }
+
+    /// For each operation of the magnetic group, in its order, the 0-based index of the operation
+    /// of `setting` it is mapped onto: operation k itself of a white or black-and-white group,
+    /// and of a grey group, which lists the operations of F and then the same with time reversal,
+    /// both onto the one of F.
+    ///
+    /// >>> from symcrys.magnetic_point_groups import MagneticPointGroup
+    /// >>> MagneticPointGroup("-11'").default_setting().family_group_map().correspondence()
+    /// [0, 1, 0, 1]
+    fn correspondence(&self) -> Vec<usize> {
+        self.0.correspondence()
+    }
+
+    fn __richcmp__(&self, other: &Bound<'_, PyAny>, op: CompareOp) -> PyResult<Py<PyAny>> {
+        let equal = other
+            .cast::<Self>()
+            .ok()
+            .map(|o| self.0.equals(&*o.get().0));
+        equal_or_not(other.py(), equal, op)
+    }
+
+    /// The value itself, which is immutable, for `copy.copy`.
+    fn __copy__(slf: Py<Self>) -> Py<Self> {
+        slf
+    }
+
+    /// The value itself, which is immutable, for `copy.deepcopy`.
+    fn __deepcopy__(slf: Py<Self>, _memo: &Bound<'_, PyAny>) -> Py<Self> {
+        slf
+    }
+
+    /// The fields, as the crate holds them.
+    fn __repr__(&self, py: Python<'_>) -> PyResult<String> {
+        Ok(format!(
+            "FamilyGroupMap(setting={}, correspondence={:?})",
+            self.setting(py)?.repr()?,
+            self.correspondence()
+        ))
     }
 }

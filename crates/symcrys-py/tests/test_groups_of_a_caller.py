@@ -448,19 +448,13 @@ def test_the_time_reversal_of_a_cartesian_operation_is_its_own() -> None:
     # Time reversal does not move a direction: the twofold axis keeps both operations.
     site = group.site_symmetry([0, 0, 1])
     assert site.operations == [0, 1] and site.group == group.exact_operations()
-    # The magnetic point groups, of space only, are not bound; on the line and in the plane
-    # the crate has none.
-    with pytest.raises(TypeError, match="CartesianGroup.point_group: the package identifies "
-                                        "groups without time reversal"):
-        group.point_group()  # type: ignore[misc]
-    with pytest.raises(TypeError, match="SiteSymmetry.point_group: the package identifies "
-                                        "groups without time reversal"):
-        site.point_group()  # type: ignore[misc]
+    # The magnetic point groups are of space only: on the line and in the plane the crate has
+    # none.
     plane = CartesianGroup([CartesianOp([[-1, 0], [0, -1]], time_reversal=True)])
     with pytest.raises(ValueError, match="CartesianGroup.point_group: a question of the groups"):
-        plane.point_group()  # type: ignore[misc]
+        plane.point_group()
     with pytest.raises(ValueError, match="SiteSymmetry.point_group: a question of the groups"):
-        plane.site_symmetry([1, 0]).point_group()  # type: ignore[misc]
+        plane.site_symmetry([1, 0]).point_group()
 
 
 def test_the_refusals_of_cartesian_operations_and_groups() -> None:
@@ -537,8 +531,9 @@ def test_the_refusals_of_cartesian_operations_and_groups() -> None:
         group.orbit("001")  # type: ignore[arg-type]
     for name in ("cartesian_group", "cartesian_operations", "cartesian_generators"):
         with pytest.raises(TypeError, match=f"Setting.{name}: the package answers it for the "
-                                            "settings of CrystalClass, PlanePointGroup and "
-                                            "LinePointGroup, not of PlaneGroup"):
+                                            "settings of CrystalClass, MagneticPointGroup, "
+                                            "PlanePointGroup and LinePointGroup, not of "
+                                            "PlaneGroup"):
             getattr(PlaneGroup.P2.default_setting(), name)()
 
 

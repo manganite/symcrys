@@ -437,7 +437,7 @@ Hkl(1, 1, -2)",
 
 /// The refusal of a question `operation` of the `what` of space, of dimension 3, asked of a value
 /// of the dimension `dimension` (decision 17).
-fn not_of_space(operation: &str, what: &str, dimension: usize) -> Refusal {
+pub(crate) fn not_of_space(operation: &str, what: &str, dimension: usize) -> Refusal {
     Refusal::Value(format!(
         "{operation}: a question of the {what} of space, of dimension 3, where this one is of \
          dimension {dimension}"

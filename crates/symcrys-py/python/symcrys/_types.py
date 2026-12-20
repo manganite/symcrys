@@ -27,6 +27,7 @@ __all__ = [
     "CatalogueKey",
     "Direction",
     "DirectVector",
+    "MagneticGroupKey",
     "Point",
     "PointGroupKey",
     "PointOp",
@@ -56,6 +57,7 @@ CatalogueKey: TypeAlias = (
 )
 PointGroupKey: TypeAlias = CrystalClass | MagneticPointGroup | PlanePointGroup | LinePointGroup
 AffineGroupKey: TypeAlias = PlaneGroup | FriezeGroup | LineGroup
+MagneticGroupKey: TypeAlias = MagneticPointGroup
 Direction: TypeAlias = Uvw | Hkl
 Point: TypeAlias = FractionArrayLike | FloatArrayLike
 Site: TypeAlias = Uvw | Hkl | Point
