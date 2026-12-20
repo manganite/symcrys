@@ -1,9 +1,9 @@
 # The members of the keys and enumerations of the crate (crates/MAPPING.md, rules K and E): for
 # each enumeration without data, and for `MagneticPointGroup` by decision 5, one line per member
 # with the path of the type, the name and the value of the member (the text of `Display`
-# where the type has it, else the name), separated by tabs, in the order of `ALL` where the
-# type has it, else of the variants. The tests of the bindings read this file;
-# tests/api_mapping_audit.rs holds it to the crate and writes it with SYMCRYS_WRITE_MEMBERS=1.
+# where the type has it, else the name), separated by tabs, in the order of `ALL`. The tests of
+# the bindings read this file; tests/api_mapping_audit.rs holds it to the crate and writes
+# it with SYMCRYS_WRITE_MEMBERS=1.
 AffineOperationKind	Identity	Identity
 AffineOperationKind	Translation	Translation
 AffineOperationKind	Rotation	Rotation

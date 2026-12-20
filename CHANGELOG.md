@@ -61,11 +61,8 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     `Tolerance<Directions>`, `Tolerance<Points>`, `Tolerance<MetricTensors>`, and
     `Tolerance<Components>` for the components of a tensor under its intrinsic symmetry), each
     validated against the bound of its kind.
-  - The enumerations of the vocabulary list their members in their order as an array, `ALL`: the
-    crystal systems and crystal families, the lattice systems, Bravais lattices and axial systems,
-    the types of crystal form, the kinds of operations and symmetry elements, the unique axes, cell
-    choices, orthorhombic settings and parameters of a cell, and the vocabulary of the tensors; the
-    keys of a family as the slice `CatalogueKey::ALL`.
+  - Every enumeration without data lists its members in their order as an array, `ALL`; the keys
+    of a family as the slice `CatalogueKey::ALL`.
   - Errors: one enumeration `Error` with a variant per kind of failure and the data that describe
     it; every variant names the operation the caller called (`Error::operation`), with which its
     text begins (`CrystalClass::from_str: "4/mmmm" is not …`), and `Error::with_operation` gives
@@ -129,8 +126,8 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     and angles; the parameters of a cell of space and of the plane; the Bravais lattices, lattice
     systems and the cells of the Bravais lattices with the changes between them, whether a Bravais
     lattice is centred (`BravaisLattice.isCentred`), and their vocabulary, the axial systems
-    included (`AxialSystem`), as unions of names; each union whose crate type has `ALL` with its
-    members in a frozen array of that name (`AxialSystem.ALL`).
+    included (`AxialSystem`), as unions of names, each with its members in a frozen array `ALL`
+    (`AxialSystem.ALL`).
   - Indices: `Hkl`, `Uvw`, `Hkil`, `Uvtw`, symbolic Miller indices and each of their indices
     (`SymbolicIndex`, of the dimension of its coefficients, read in the dimension given), and the
     coordinates of ITA (`Coordinates`).

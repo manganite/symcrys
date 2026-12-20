@@ -738,9 +738,8 @@ fn type_of<'a>(doc: &'a Rustdoc, id: &str) -> (&'a str, &'a Value) {
     inner(doc.item(&Value::String(id.to_string())))
 }
 
-/// The standard traits of [`TRAITS`] that a type implements, in their order; `PartialEq` only
-/// where the type is not `Eq`.
-fn implemented_traits(doc: &Rustdoc, data: &Value) -> Vec<String> {
+/// The names of the traits a type implements itself, without the synthetic and blanket impls.
+fn trait_names(doc: &Rustdoc, data: &Value) -> BTreeSet<String> {
     let mut found = BTreeSet::new();
     for id in ids(&data["impls"]) {
         let (_, block) = inner(doc.item(id));
@@ -758,6 +757,13 @@ fn implemented_traits(doc: &Rustdoc, data: &Value) -> Vec<String> {
             .expect("a name");
         found.insert(name.to_string());
     }
+    found
+}
+
+/// The standard traits of [`TRAITS`] that a type implements, in their order; `PartialEq` only
+/// where the type is not `Eq`.
+fn implemented_traits(doc: &Rustdoc, data: &Value) -> Vec<String> {
+    let mut found = trait_names(doc, data);
     if found.contains("Eq") {
         found.remove("PartialEq");
     }
@@ -890,32 +896,18 @@ fn magnetic_point_group_members(
         .collect())
 }
 
-/// Where the order of the members of a type in [`MEMBERS`] comes from.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Order {
-    /// The order of the constant `ALL` of the type (rules K and E).
-    All,
-    /// The order of the declaration of the variants, for a type without `ALL`.
-    Declaration,
-}
-
-/// The members of a key or enumeration as [`MEMBERS`] lists them: its path, where their order
-/// comes from, whether their values are the text of `Display`, and each member's name and value.
+/// The members of a key or enumeration as [`MEMBERS`] lists them, in the order of its `ALL`
+/// (rules K and E): its path, whether their values are the text of `Display`, and each member's
+/// name and value.
 struct Listed {
     path: &'static str,
-    order: Order,
     shown: bool,
     members: Vec<(String, String)>,
 }
 
-fn listed(
-    path: &'static str,
-    order: Order,
-    (shown, members): (bool, Vec<(String, String)>),
-) -> Listed {
+fn listed(path: &'static str, (shown, members): (bool, Vec<(String, String)>)) -> Listed {
     Listed {
         path,
-        order,
         shown,
         members,
     }
@@ -962,7 +954,6 @@ fn magnetic_point_groups() -> Listed {
         .collect();
     Listed {
         path: MAGNETIC_POINT_GROUP,
-        order: Order::All,
         shown: true,
         members,
     }
@@ -979,222 +970,147 @@ fn member_table() -> Vec<Listed> {
     vec![
         listed(
             "AffineOperationKind",
-            Order::All,
             named(&symcrys::AffineOperationKind::ALL),
         ),
-        listed(
-            "IntrinsicSymmetry",
-            Order::All,
-            shown(&symcrys::IntrinsicSymmetry::ALL),
-        ),
+        listed("IntrinsicSymmetry", shown(&symcrys::IntrinsicSymmetry::ALL)),
         listed(
             "MagneticTensorProperty",
-            Order::All,
             shown(&symcrys::MagneticTensorProperty::ALL),
         ),
-        listed(
-            "OperationKind",
-            Order::All,
-            named(&symcrys::OperationKind::ALL),
-        ),
-        listed("Sense", Order::All, named(&symcrys::Sense::ALL)),
+        listed("OperationKind", named(&symcrys::OperationKind::ALL)),
+        listed("Sense", named(&symcrys::Sense::ALL)),
         listed(
             "SymmetryElementKind",
-            Order::All,
             named(&symcrys::SymmetryElementKind::ALL),
         ),
-        listed("TensorKind", Order::All, shown(&symcrys::TensorKind::ALL)),
-        listed(
-            "TensorProperty",
-            Order::All,
-            shown(&symcrys::TensorProperty::ALL),
-        ),
-        listed("TensorRank", Order::All, named(&symcrys::TensorRank::ALL)),
-        listed("TimeParity", Order::All, shown(&symcrys::TimeParity::ALL)),
-        listed("VoigtFactor", Order::All, named(&symcrys::VoigtFactor::ALL)),
+        listed("TensorKind", shown(&symcrys::TensorKind::ALL)),
+        listed("TensorProperty", shown(&symcrys::TensorProperty::ALL)),
+        listed("TensorRank", named(&symcrys::TensorRank::ALL)),
+        listed("TimeParity", shown(&symcrys::TimeParity::ALL)),
+        listed("VoigtFactor", named(&symcrys::VoigtFactor::ALL)),
         listed(
             "crystal_classes::CrystalClass",
-            Order::All,
             shown(<symcrys::crystal_classes::CrystalClass as CatalogueKey>::ALL),
         ),
         listed(
             "crystal_classes::CrystalFamily",
-            Order::All,
             named(&symcrys::crystal_classes::CrystalFamily::ALL),
         ),
         listed(
             "crystal_classes::CrystalFormType",
-            Order::All,
             shown(&symcrys::crystal_classes::CrystalFormType::ALL),
         ),
         listed(
             "crystal_classes::CrystalSystem",
-            Order::All,
             named(&symcrys::crystal_classes::CrystalSystem::ALL),
         ),
         listed(
             "crystal_classes::HhlCondition",
-            Order::All,
             shown(&symcrys::crystal_classes::HhlCondition::ALL),
         ),
         listed(
             "frieze_groups::FriezeGroup",
-            Order::All,
             shown(<symcrys::frieze_groups::FriezeGroup as CatalogueKey>::ALL),
         ),
         listed(
             "lattices::AxialSystem",
-            Order::All,
             named(&symcrys::lattices::AxialSystem::ALL),
         ),
         listed(
             "lattices::BodyCentredTetragonalCell",
-            Order::Declaration,
-            named(&[
-                symcrys::lattices::BodyCentredTetragonalCell::Conventional,
-                symcrys::lattices::BodyCentredTetragonalCell::F1,
-                symcrys::lattices::BodyCentredTetragonalCell::F2,
-                symcrys::lattices::BodyCentredTetragonalCell::Primitive,
-            ]),
+            named(&symcrys::lattices::BodyCentredTetragonalCell::ALL),
         ),
         listed(
             "lattices::BravaisLattice",
-            Order::All,
             shown(&symcrys::lattices::BravaisLattice::ALL),
         ),
         listed(
             "lattices::CellAngle",
-            Order::All,
             shown(&symcrys::lattices::CellAngle::ALL),
         ),
         listed(
             "lattices::CellChoice",
-            Order::All,
             shown(&symcrys::lattices::CellChoice::ALL),
         ),
         listed(
             "lattices::CellParameter",
-            Order::All,
             shown(&symcrys::lattices::CellParameter::ALL),
         ),
         listed(
             "lattices::CentredCubicCell",
-            Order::Declaration,
-            named(&[
-                symcrys::lattices::CentredCubicCell::Conventional,
-                symcrys::lattices::CentredCubicCell::Primitive,
-            ]),
+            named(&symcrys::lattices::CentredCubicCell::ALL),
         ),
         listed(
             "lattices::HexagonalCell",
-            Order::Declaration,
-            named(&[
-                symcrys::lattices::HexagonalCell::Conventional,
-                symcrys::lattices::HexagonalCell::C1,
-                symcrys::lattices::HexagonalCell::C2,
-                symcrys::lattices::HexagonalCell::C3,
-                symcrys::lattices::HexagonalCell::H1,
-                symcrys::lattices::HexagonalCell::H2,
-                symcrys::lattices::HexagonalCell::H3,
-                symcrys::lattices::HexagonalCell::D1,
-                symcrys::lattices::HexagonalCell::D2,
-            ]),
+            named(&symcrys::lattices::HexagonalCell::ALL),
         ),
         listed(
             "lattices::LatticeSystem",
-            Order::All,
             named(&symcrys::lattices::LatticeSystem::ALL),
         ),
         listed(
             "lattices::OrthorhombicSetting",
-            Order::All,
             shown(&symcrys::lattices::OrthorhombicSetting::ALL),
         ),
         listed(
             "lattices::PlaneBravaisLattice",
-            Order::All,
             shown(&symcrys::lattices::PlaneBravaisLattice::ALL),
         ),
         listed(
             "lattices::PlaneLatticeSystem",
-            Order::All,
             named(&symcrys::lattices::PlaneLatticeSystem::ALL),
         ),
         listed(
             "lattices::PrimitiveTetragonalCell",
-            Order::Declaration,
-            named(&[
-                symcrys::lattices::PrimitiveTetragonalCell::Conventional,
-                symcrys::lattices::PrimitiveTetragonalCell::C1,
-                symcrys::lattices::PrimitiveTetragonalCell::C2,
-            ]),
+            named(&symcrys::lattices::PrimitiveTetragonalCell::ALL),
         ),
         listed(
             "lattices::RhombohedralSetting",
-            Order::Declaration,
-            shown(&[
-                symcrys::lattices::RhombohedralSetting::Obverse,
-                symcrys::lattices::RhombohedralSetting::Reverse,
-            ]),
+            shown(&symcrys::lattices::RhombohedralSetting::ALL),
         ),
         listed(
             "lattices::TripleHexagonalCell",
-            Order::Declaration,
-            named(&[
-                symcrys::lattices::TripleHexagonalCell::R1,
-                symcrys::lattices::TripleHexagonalCell::R2,
-                symcrys::lattices::TripleHexagonalCell::R3,
-            ]),
+            named(&symcrys::lattices::TripleHexagonalCell::ALL),
         ),
         listed(
             "lattices::UniqueAxis",
-            Order::All,
             shown(&symcrys::lattices::UniqueAxis::ALL),
         ),
         listed(
             "line_groups::LineGroup",
-            Order::All,
             shown(<symcrys::line_groups::LineGroup as CatalogueKey>::ALL),
         ),
         listed(
             "line_point_groups::LineCrystalFormType",
-            Order::All,
             shown(&symcrys::line_point_groups::LineCrystalFormType::ALL),
         ),
         listed(
             "line_point_groups::LinePointGroup",
-            Order::All,
             shown(<symcrys::line_point_groups::LinePointGroup as CatalogueKey>::ALL),
         ),
         listed(
             "magnetic_point_groups::BlackWhitePointGroup",
-            Order::All,
             shown(<symcrys::magnetic_point_groups::BlackWhitePointGroup as CatalogueKey>::ALL),
         ),
         magnetic_point_groups(),
         listed(
             "plane_groups::PlaneGroup",
-            Order::All,
             shown(<symcrys::plane_groups::PlaneGroup as CatalogueKey>::ALL),
         ),
         listed(
             "plane_point_groups::PlaneCrystalFamily",
-            Order::All,
             named(&symcrys::plane_point_groups::PlaneCrystalFamily::ALL),
         ),
         listed(
             "plane_point_groups::PlaneCrystalFormType",
-            Order::All,
             shown(&symcrys::plane_point_groups::PlaneCrystalFormType::ALL),
         ),
         listed(
             "plane_point_groups::PlaneCrystalSystem",
-            Order::All,
             named(&symcrys::plane_point_groups::PlaneCrystalSystem::ALL),
         ),
         listed(
             "plane_point_groups::PlanePointGroup",
-            Order::All,
             shown(<symcrys::plane_point_groups::PlanePointGroup as CatalogueKey>::ALL),
         ),
     ]
@@ -1208,9 +1124,9 @@ fn members_text() -> String {
          E): for\n# each enumeration without data, and for `MagneticPointGroup` by decision 5, \
          one line per member\n# with the path of the type, the name and the value of the member \
          (the text of `Display`\n# where the type has it, else the name), separated by tabs, in \
-         the order of `ALL` where the\n# type has it, else of the variants. The tests of the \
-         bindings read this file;\n# tests/api_mapping_audit.rs holds it to the crate and writes \
-         it with SYMCRYS_WRITE_MEMBERS=1.\n",
+         the order of `ALL`. The tests of\n# the bindings read this file; \
+         tests/api_mapping_audit.rs holds it to the crate and writes\n# it with \
+         SYMCRYS_WRITE_MEMBERS=1.\n",
     );
     for listed in member_table() {
         for (name, value) in &listed.members {
@@ -1269,10 +1185,11 @@ fn the_members_of_keys_and_enumerations_are_listed() {
     );
 }
 
-/// The table of the members covers every enumeration without data whose row has no mark for both
-/// bindings, and `MagneticPointGroup`: with the names of the variants (in the order of their
-/// declaration where the type has no `ALL`), the names of decision 5 for `MagneticPointGroup`, and
-/// values from `Display` exactly where the type implements it.
+/// Every enumeration without data has `ALL`, its own or, for a key, that of `CatalogueKey`
+/// (`GUIDE.md` §4, "One scheme for every case of a kind"); and the table of the members covers
+/// every enumeration without data whose row has no mark for both bindings, and
+/// `MagneticPointGroup`: with the names of the variants, the names of decision 5 for
+/// `MagneticPointGroup`, and values from `Display` exactly where the type implements it.
 #[test]
 #[ignore = "needs the JSON of rustdoc of the pinned nightly toolchain (see the documentation of this file)"]
 fn the_list_of_members_covers_every_enumeration() {
@@ -1284,10 +1201,21 @@ fn the_list_of_members_covers_every_enumeration() {
     let mut covered = BTreeSet::new();
     for (id, path) in &inventory.types {
         let (kind, data) = type_of(&doc, id);
-        if kind != "enum" || rows.get(path).is_none_or(Row::is_marked_for_both) {
+        if kind != "enum" {
             continue;
         }
         let (declared, has_data) = variants(&doc, data);
+        if !has_data
+            && !inventory.items.contains_key(&format!("{path}::ALL"))
+            && !trait_names(&doc, data).contains("CatalogueKey")
+        {
+            errors.push(format!(
+                "`{path}` is an enumeration without data and has no `ALL`"
+            ));
+        }
+        if rows.get(path).is_none_or(Row::is_marked_for_both) {
+            continue;
+        }
         let names: Vec<String> = if path == MAGNETIC_POINT_GROUP {
             match magnetic_point_group_members(&doc, &inventory, data) {
                 Ok(names) => names,
@@ -1307,12 +1235,9 @@ fn the_list_of_members_covers_every_enumeration() {
             continue;
         };
         let listed_names: Vec<String> = listed.members.iter().map(|(n, _)| n.clone()).collect();
-        let same = if listed.order == Order::Declaration {
-            listed_names == names
-        } else {
-            listed_names.iter().collect::<BTreeSet<_>>() == names.iter().collect::<BTreeSet<_>>()
-                && listed_names.len() == names.len()
-        };
+        let same = listed_names.iter().collect::<BTreeSet<_>>()
+            == names.iter().collect::<BTreeSet<_>>()
+            && listed_names.len() == names.len();
         if !same {
             errors.push(format!(
                 "`{path}`: the table lists {listed_names:?}, the crate declares {names:?}"

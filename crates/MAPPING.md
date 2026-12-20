@@ -65,14 +65,15 @@ Each section below holds one table with four columns:
 - **The crate:** `tests/api_mapping_audit.rs` reads the public API of the crate from the JSON
   output of rustdoc and checks that every item that gets a row has exactly one and that every row
   names an item; that the `Traits:` of the row of every struct and enum are the standard traits of
-  the list above that the type implements; and that no binding enables the crate's feature
-  `serde`, by the features Cargo resolves for each binding. It writes and holds
+  the list above that the type implements; that every enumeration without data has `ALL`, its own
+  or, for a key, that of `CatalogueKey`; and that no binding enables the crate's feature `serde`,
+  by the features Cargo resolves for each binding. It writes and holds
   [`members.txt`](members.txt), the members of the keys and enumerations of the crate: for each
   enumeration without data whose row has no mark for both bindings, and for `MagneticPointGroup`
   by decision 5, one line per member with the path of the type, the name of the member and its
   value (the text of `Display` where the type has it, else the name; the symbol of a key), in the
-  order of `ALL` where the type has it, else of the variants, computed by calling the crate and
-  checked against the variants that the JSON lists.
+  order of `ALL`, computed by calling the crate and checked against the variants that the JSON
+  lists.
 - **Each binding:** a test (`crates/symcrys-py/tests/test_mapping.py`,
   `crates/symcrys-wasm/tests/mapping.test.js`) checks in the installed package that
   - every row it is to bind has its counterpart. A row is to be bound in a binding unless its
@@ -230,8 +231,8 @@ to them.
   one `Literal` per symbol, so that it is a union at run time as `stubtest` asks of a union, where
   the module declares them; the coverage test holds both to `members.txt` by that scheme.
 - **Rule E, enumerations.** An enum without data that is no key is an `enum.Enum` in Python,
-  members named as the variants, defined in the order of its `ALL` where it has one; the value of
-  a member is the text of `Display` where the type has one, else the name of the variant. In
+  members named as the variants, defined in the order of its `ALL`; the value of a member is the
+  text of `Display` where the type has one, else the name of the variant. In
   TypeScript it is a union of string literals of the variant names. The methods and constants of
   an enum that is no key, with data or without, are in TypeScript functions and constants of a
   namespace of the same name (`CrystalSystem.crystalFamily('Cubic')`), its `Display` and `FromStr`
@@ -909,6 +910,7 @@ the note of each row names the families, found by compiling every method for eve
 | `lattices::AxialSystem` | `class AxialSystem(enum.Enum)` | `type AxialSystem = 'Hexagonal' \| 'Rhombohedral'` | Rule E. Traits: Eq, Hash. |
 | `lattices::AxialSystem::ALL` | `list(AxialSystem)` | `AxialSystem.ALL: AxialSystem[]` | **Native:** Python: the iteration of the enum, defined in the order of `ALL`. |
 | `lattices::BodyCentredTetragonalCell` | `class BodyCentredTetragonalCell(enum.Enum)` | `type BodyCentredTetragonalCell = 'Conventional' \| 'F1' \| 'F2' \| 'Primitive'` | Rule E. Traits: Eq, Hash, Default. |
+| `lattices::BodyCentredTetragonalCell::ALL` | `list(BodyCentredTetragonalCell)` | `BodyCentredTetragonalCell.ALL: BodyCentredTetragonalCell[]` | **Native:** Python: the iteration of the enum, defined in the order of `ALL`. |
 | `lattices::BravaisLattice` | `class BravaisLattice(enum.Enum)` | `type BravaisLattice = 'AP' \| 'MP' \| 'MS' \| …` | Rule E. Traits: Display, FromStr, Eq, Hash. |
 | `lattices::BravaisLattice::ALL` | `list(BravaisLattice)` | `BravaisLattice.ALL: BravaisLattice[]` | **Native:** Python: the iteration of the enum, defined in the order of `ALL`. |
 | `lattices::BravaisLattice::symbol` | `symbol() -> str` | `BravaisLattice.symbol(x: BravaisLattice): string` | TypeScript: a function of the namespace of the union (rule E). |
@@ -945,10 +947,12 @@ the note of each row names the families, found by compiling every method for eve
 | `lattices::CellRestrictions::fixed_angles` | `fixed_angles: list[tuple[CellAngle, float]]` | `readonly fixedAngles: [CellAngle, number][]` |  |
 | `lattices::CellRestrictions::non_acute_angles` | `non_acute_angles: list[CellAngle]` | `readonly nonAcuteAngles: CellAngle[]` |  |
 | `lattices::CentredCubicCell` | `class CentredCubicCell(enum.Enum)` | `type CentredCubicCell = 'Conventional' \| 'Primitive'` | Rule E. Traits: Eq, Hash, Default. |
+| `lattices::CentredCubicCell::ALL` | `list(CentredCubicCell)` | `CentredCubicCell.ALL: CentredCubicCell[]` | **Native:** Python: the iteration of the enum, defined in the order of `ALL`. |
 | `lattices::CentredOrthorhombicCell` | `class CentredOrthorhombicCell` | `type CentredOrthorhombicCell = { kind: … } \| …` | Data enum (rule D). Traits: Eq, Hash, Default. |
 | `lattices::CentredOrthorhombicCell::Conventional` | `CentredOrthorhombicCell.Conventional(orthorhombic_setting: OrthorhombicSetting)` | `{ kind: 'Conventional'; orthorhombicSetting: OrthorhombicSetting }` | A variant (rule D). |
 | `lattices::CentredOrthorhombicCell::Primitive` | `CentredOrthorhombicCell.Primitive()` | `{ kind: 'Primitive' }` | A variant (rule D). |
 | `lattices::HexagonalCell` | `class HexagonalCell(enum.Enum)` | `type HexagonalCell = 'Conventional' \| 'C1' \| 'C2' \| …` | Rule E. Traits: Eq, Hash, Default. |
+| `lattices::HexagonalCell::ALL` | `list(HexagonalCell)` | `HexagonalCell.ALL: HexagonalCell[]` | **Native:** Python: the iteration of the enum, defined in the order of `ALL`. |
 | `lattices::LatticeBasis` | `class LatticeBasis` | `class LatticeBasis` | A value of which questions are asked (rule Q); its data plain. Traits: PartialEq. |
 | `lattices::LatticeBasis::operations_in_bravais_group` | `operations_in_bravais_group(operations: Sequence[PointOp] \| Sequence[PointOp[bool]], *, tolerance: float = EPSILON) -> list[int]` | `operationsInBravaisGroup(operations: PointOp[] \| PointOp<boolean>[], options?: { tolerance?: number }): number[]` |  |
 | `lattices::LatticeBasis::operations_in_bravais_group_with` | `operations_in_bravais_group(operations, *, tolerance)` | `operationsInBravaisGroup(operations, { tolerance })` | **Folded:** into `operations_in_bravais_group` (rule O). |
@@ -1006,6 +1010,7 @@ the note of each row names the families, found by compiling every method for eve
 | `lattices::PlaneLatticeSystem::bravais_lattices` | `bravais_lattices() -> list[PlaneBravaisLattice]` | `PlaneLatticeSystem.bravaisLattices(x: PlaneLatticeSystem): PlaneBravaisLattice[]` | TypeScript: a function of the namespace of the union (rule E). |
 | `lattices::PlaneLatticeSystem::holohedry` | `holohedry() -> PlanePointGroup` | `PlaneLatticeSystem.holohedry(x: PlaneLatticeSystem): PlanePointGroup` | TypeScript: a function of the namespace of the union (rule E). |
 | `lattices::PrimitiveTetragonalCell` | `class PrimitiveTetragonalCell(enum.Enum)` | `type PrimitiveTetragonalCell = 'Conventional' \| 'C1' \| 'C2'` | Rule E. Traits: Eq, Hash, Default. |
+| `lattices::PrimitiveTetragonalCell::ALL` | `list(PrimitiveTetragonalCell)` | `PrimitiveTetragonalCell.ALL: PrimitiveTetragonalCell[]` | **Native:** Python: the iteration of the enum, defined in the order of `ALL`. |
 | `lattices::RhombohedralCell` | `class RhombohedralCell` | `type RhombohedralCell = { kind: … } \| …` | Data enum (rule D). Traits: Eq, Hash, Default. |
 | `lattices::RhombohedralCell::Rhombohedral` | `RhombohedralCell.Rhombohedral()` | `{ kind: 'Rhombohedral' }` | A variant (rule D). |
 | `lattices::RhombohedralCell::Hexagonal` | `RhombohedralCell.Hexagonal(triple_hexagonal_cell: TripleHexagonalCell, rhombohedral_setting: RhombohedralSetting)` | `{ kind: 'Hexagonal'; tripleHexagonalCell: TripleHexagonalCell; rhombohedralSetting: RhombohedralSetting }` | A variant (rule D). |
@@ -1016,7 +1021,9 @@ the note of each row names the families, found by compiling every method for eve
 | `lattices::RhombohedralCell::A2` | `RhombohedralCell.A2()` | `{ kind: 'A2' }` | A variant (rule D). |
 | `lattices::RhombohedralCell::A3` | `RhombohedralCell.A3()` | `{ kind: 'A3' }` | A variant (rule D). |
 | `lattices::RhombohedralSetting` | `class RhombohedralSetting(enum.Enum)` | `type RhombohedralSetting = 'Obverse' \| 'Reverse'` | Rule E. Traits: Display, FromStr, Eq, Hash, Default. |
+| `lattices::RhombohedralSetting::ALL` | `list(RhombohedralSetting)` | `RhombohedralSetting.ALL: RhombohedralSetting[]` | **Native:** Python: the iteration of the enum, defined in the order of `ALL`. |
 | `lattices::TripleHexagonalCell` | `class TripleHexagonalCell(enum.Enum)` | `type TripleHexagonalCell = 'R1' \| 'R2' \| 'R3'` | Rule E. Traits: Eq, Hash, Default. |
+| `lattices::TripleHexagonalCell::ALL` | `list(TripleHexagonalCell)` | `TripleHexagonalCell.ALL: TripleHexagonalCell[]` | **Native:** Python: the iteration of the enum, defined in the order of `ALL`. |
 | `lattices::UniqueAxis` | `class UniqueAxis(enum.Enum)` | `type UniqueAxis = 'A' \| 'B' \| 'C'` | Rule E. Traits: Display, FromStr, Eq, Hash, Default. |
 | `lattices::UniqueAxis::ALL` | `list(UniqueAxis)` | `UniqueAxis.ALL: UniqueAxis[]` | **Native:** Python: the iteration of the enum, defined in the order of `ALL`. |
 | `lattices::UniqueAxis::letter` | `letter() -> str` | `UniqueAxis.letter(x: UniqueAxis): string` | TypeScript: a function of the namespace of the union (rule E). |

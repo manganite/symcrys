@@ -530,6 +530,18 @@ pub enum PrimitiveTetragonalCell {
     C2,
 }
 
+impl PrimitiveTetragonalCell {
+    /// The three cells, in the order of the variants.
+    ///
+    /// ```
+    /// use symcrys::lattices::PrimitiveTetragonalCell;
+    ///
+    /// assert_eq!(PrimitiveTetragonalCell::ALL.len(), 3);
+    /// assert_eq!(PrimitiveTetragonalCell::ALL[0], PrimitiveTetragonalCell::Conventional);
+    /// ```
+    pub const ALL: [Self; 3] = [Self::Conventional, Self::C1, Self::C2];
+}
+
 /// A cell of a `tI` lattice.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -545,6 +557,18 @@ pub enum BodyCentredTetragonalCell {
     F2,
     /// The primitive cell t − a, t − b, t − c with t = (a + b + c)/2.
     Primitive,
+}
+
+impl BodyCentredTetragonalCell {
+    /// The four cells, in the order of the variants.
+    ///
+    /// ```
+    /// use symcrys::lattices::BodyCentredTetragonalCell;
+    ///
+    /// assert_eq!(BodyCentredTetragonalCell::ALL.len(), 4);
+    /// assert_eq!(BodyCentredTetragonalCell::ALL[0], BodyCentredTetragonalCell::Conventional);
+    /// ```
+    pub const ALL: [Self; 4] = [Self::Conventional, Self::F1, Self::F2, Self::Primitive];
 }
 
 /// A cell of an `hP` lattice.
@@ -574,6 +598,28 @@ pub enum HexagonalCell {
     D2,
 }
 
+impl HexagonalCell {
+    /// The nine cells, in the order of the variants.
+    ///
+    /// ```
+    /// use symcrys::lattices::HexagonalCell;
+    ///
+    /// assert_eq!(HexagonalCell::ALL.len(), 9);
+    /// assert_eq!(HexagonalCell::ALL[0], HexagonalCell::Conventional);
+    /// ```
+    pub const ALL: [Self; 9] = [
+        Self::Conventional,
+        Self::C1,
+        Self::C2,
+        Self::C3,
+        Self::H1,
+        Self::H2,
+        Self::H3,
+        Self::D1,
+        Self::D2,
+    ];
+}
+
 /// The setting of the triple hexagonal cell of an `hR` lattice (ITA 2016 Fig. 1.5.1.6, p. 81).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 #[must_use]
@@ -583,6 +629,18 @@ pub enum RhombohedralSetting {
     Obverse,
     /// Reverse, lattice points 0, 0, 0; 1/3, 2/3, 1/3; 2/3, 1/3, 2/3.
     Reverse,
+}
+
+impl RhombohedralSetting {
+    /// The two settings, obverse and reverse.
+    ///
+    /// ```
+    /// use symcrys::lattices::RhombohedralSetting;
+    ///
+    /// assert_eq!(RhombohedralSetting::ALL.len(), 2);
+    /// assert_eq!(RhombohedralSetting::ALL[0], RhombohedralSetting::Obverse);
+    /// ```
+    pub const ALL: [Self; 2] = [Self::Obverse, Self::Reverse];
 }
 
 impl fmt::Display for RhombohedralSetting {
@@ -624,6 +682,18 @@ pub enum TripleHexagonalCell {
     R2,
     /// R₃, R₁ turned twice by the threefold rotation.
     R3,
+}
+
+impl TripleHexagonalCell {
+    /// The three cells R₁, R₂, R₃.
+    ///
+    /// ```
+    /// use symcrys::lattices::TripleHexagonalCell;
+    ///
+    /// assert_eq!(TripleHexagonalCell::ALL.len(), 3);
+    /// assert_eq!(TripleHexagonalCell::ALL[0], TripleHexagonalCell::R1);
+    /// ```
+    pub const ALL: [Self; 3] = [Self::R1, Self::R2, Self::R3];
 }
 
 /// A cell of an `hR` lattice.
@@ -672,6 +742,18 @@ pub enum CentredCubicCell {
     Conventional,
     /// The primitive cell, the one ITA gives for the conventional cell.
     Primitive,
+}
+
+impl CentredCubicCell {
+    /// The two cells, conventional and primitive.
+    ///
+    /// ```
+    /// use symcrys::lattices::CentredCubicCell;
+    ///
+    /// assert_eq!(CentredCubicCell::ALL.len(), 2);
+    /// assert_eq!(CentredCubicCell::ALL[0], CentredCubicCell::Conventional);
+    /// ```
+    pub const ALL: [Self; 2] = [Self::Conventional, Self::Primitive];
 }
 
 /// A cell of a Bravais lattice: the lattice and the cells it has (ITA 2016 Table 1.5.1.1,

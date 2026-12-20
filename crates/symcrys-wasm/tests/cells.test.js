@@ -248,19 +248,18 @@ test('a member or a cell of no type of the crate is refused', () => {
   throwsKind(() => CellChoice.from(2 ** 53), 'Overflow', { operation: 'CellChoice.from' });
 });
 
-test('ALL of an enumeration holds its members in the order of the crate', async () => {
+test('every enumeration has ALL, its members in the order of the crate', async () => {
   const found = await members();
   let checked = 0;
   for (const [type, list] of found) {
     const namespace = symcrys[type];
-    // A key is a class of singletons, whose ALL the test of the keys holds; the cells of a
-    // Bravais lattice have no ALL in the crate, and so none here.
-    if (typeof namespace !== 'object' || namespace.ALL === undefined) continue;
+    // A key is a class of singletons, whose ALL the test of the keys holds.
+    if (typeof namespace !== 'object') continue;
     assert.deepEqual(namespace.ALL, list.map(({ name }) => name), type);
     assert.ok(Object.isFrozen(namespace.ALL), type);
     checked += 1;
   }
-  assert.equal(checked, 29);
+  assert.equal(checked, 35);
 });
 
 test('the centred Bravais lattices are those of the centring types of ITA', () => {
