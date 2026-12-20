@@ -287,14 +287,18 @@ impl Takes {
         }
     }
 
+    /// Whether the input takes fractions.
+    const fn admits_fractions(self) -> bool {
+        matches!(self, Takes::Exact | Takes::Number)
+    }
+
     /// Whether the input takes `entry`.
     const fn admits(self, entry: &Entry) -> bool {
-        matches!(
-            (self, entry),
-            (_, Entry::Integer(_))
-                | (Takes::Real | Takes::Number, Entry::Float(_))
-                | (Takes::Exact | Takes::Number, Entry::Fraction(_))
-        )
+        match entry {
+            Entry::Integer(_) => true,
+            Entry::Float(_) => matches!(self, Takes::Real | Takes::Number),
+            Entry::Fraction(_) => self.admits_fractions(),
+        }
     }
 }
 
@@ -368,11 +372,28 @@ pub(crate) enum Entry {
     Float(f64),
 }
 
+/// The integer that `value` is, as an `int`: an `int`, or an object that Python reads as an
+/// integer (`__index__`: `numpy.int64`); `None` for any other type, `bool` (also `NumPy`'s)
+/// included, which is no number.
+fn integer_of<'py>(value: &Bound<'py, PyAny>) -> Result<Option<Bound<'py, PyAny>>> {
+    if value.is_instance_of::<PyBool>() || value.is_instance(numpy_bool(value.py())?)? {
+        Ok(None)
+    } else if value.is_instance_of::<PyInt>() {
+        Ok(Some(value.clone()))
+    } else if value.hasattr("__index__")? {
+        Ok(Some(value.call_method0("__index__")?))
+    } else {
+        Ok(None)
+    }
+}
+
 /// The number `value` at `place`, of the types that the input `takes`: another type is a
 /// `TypeError` that names them, a sequence where a number is asked a `ValueError` (a wrong
 /// shape), an integer or a fraction beyond those the crate holds an overflow (rule N); `bool`
 /// (also `NumPy`'s) is no number. A floating-point scalar of `NumPy` is converted as Python
-/// converts it to a `float` (exactly from `numpy.float32`).
+/// converts it to a `float` (exactly from `numpy.float32`). The parts of a `Fraction`, which a
+/// subclass gives through its own properties, are integers as [`integer_of`] reads them; a part of
+/// another type is a `TypeError` that names the part.
 fn read_entry(value: &Bound<'_, PyAny>, place: Place<'_>, takes: Takes) -> Result<Entry> {
     let py = value.py();
     let wrong_type = || {
@@ -397,9 +418,21 @@ fn read_entry(value: &Bound<'_, PyAny>, place: Place<'_>, takes: Takes) -> Resul
     } else if value.is_instance(NUMPY_FLOATING.import(py, "numpy", "floating")?)? {
         Entry::Float(value.call_method0("__float__")?.extract::<f64>()?)
     } else if value.is_instance(fraction_class(py)?)? {
+        // A fraction where none is taken is of the wrong type, whatever its parts.
+        if !takes.admits_fractions() {
+            return Err(wrong_type());
+        }
         let part = |name: &str| -> Result<i64> {
             let part = value.getattr(name)?;
-            part.extract::<i64>()
+            let Some(integer) = integer_of(&part)? else {
+                return Err(Refusal::Type(format!(
+                    "{}: the {name} of {place} must be an int, not {}",
+                    place.operation,
+                    type_name(&part)
+                )));
+            };
+            integer
+                .extract::<i64>()
                 .ok()
                 .filter(|n| n.unsigned_abs() <= LARGEST_PART.unsigned_abs())
                 .ok_or_else(|| Refusal::Overflow {
@@ -414,11 +447,7 @@ fn read_entry(value: &Bound<'_, PyAny>, place: Place<'_>, takes: Takes) -> Resul
         let (numerator, denominator) = (part("numerator")?, part("denominator")?);
         Entry::Fraction(Rational::new(numerator, denominator).of(place.operation)?)
     } else {
-        let integer = if value.is_instance_of::<PyInt>() {
-            value.clone()
-        } else if value.hasattr("__index__")? {
-            value.call_method0("__index__")?
-        } else {
+        let Some(integer) = integer_of(value)? else {
             return Err(wrong_type());
         };
         Entry::Integer(integer.extract::<i64>().map_err(|_| Refusal::Overflow {
