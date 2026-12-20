@@ -347,8 +347,8 @@ impl TensorForm {
     }
 
     /// The relations, one row r per component c that is no parameter, ascending, with Σ r·t = 0
-    /// for every allowed tensor t: t_c less its value in the parameters; a row with a single 1
-    /// says that the component vanishes.
+    /// for every allowed tensor t: the component less its value in the parameters; a row with a
+    /// single 1 says that the component vanishes.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> CrystalClass.SixMm.default_setting().tensor_form(TensorProperty.Pyroelectric.spec()).relations()

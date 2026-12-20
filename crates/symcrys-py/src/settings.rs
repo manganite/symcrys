@@ -415,9 +415,10 @@ impl Setting {
 
     /// The operations, in the basis of the conventional coordinate system of the setting: of a
     /// point group the matrices W in ITA's order of the general position (ITA 2016 Tables 3.2.3.1
-    /// and 3.2.3.2); of a group with translations the operations (W, w) of its general position,
-    /// w in [0, 1), those of the centring after those of the (0,…,0)+ set (ITA 2016 Chapter 2.2,
-    /// pp. 176–192; ITC Vol. E Part 2, pp. 32–38).
+    /// and 3.2.3.2), of a magnetic point group each with its time reversal, those of a grey group
+    /// first without and then with it; of a group with translations the operations (W, w) of its
+    /// general position, w in [0, 1), those of the centring after those of the (0,…,0)+ set (ITA
+    /// 2016 Chapter 2.2, pp. 176–192; ITC Vol. E Part 2, pp. 32–38).
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> [str(op) for op in CrystalClass.Two22.default_setting().operations()]
@@ -657,6 +658,8 @@ impl Setting {
     /// within `tolerance`, a tolerance of points, `EPSILON` where it is not given, as
     /// `site_symmetry` decides it.
     ///
+    /// Of a magnetic point group a `MagneticWyckoffPosition`, with the magnetic moments.
+    ///
     /// Raises `TypeError` for a point that is no array-like or an exact point with a tolerance,
     /// `ValueError` for a point of another dimension, `NotFiniteError` for a coordinate that is
     /// not finite, `InvalidToleranceError` for a tolerance that cannot hold, and `OverflowError`
@@ -697,7 +700,8 @@ impl Setting {
     /// operations that fix its first coordinates: of a point group as ITA 2016 Tables 3.2.3.1
     /// and 3.2.3.2 print them, the origin last as the position ``o`` where it is the only fixed
     /// point; of a plane group as ITA 2016 Chapter 2.2 (pp. 176–192) prints them, of a frieze
-    /// group as ITC Vol. E Part 2 (pp. 32–38) prints them.
+    /// group as ITC Vol. E Part 2 (pp. 32–38) prints them; of a magnetic point group those of its
+    /// family group, each a `MagneticWyckoffPosition` with the magnetic moments.
     ///
     /// >>> from symcrys.plane_groups import PlaneGroup
     /// >>> [p.letter() for p in PlaneGroup.P2mg.default_setting().wyckoff_positions()]
@@ -726,9 +730,10 @@ impl Setting {
     /// distance or a coordinate in floating point beyond its range or a distance that is not zero
     /// and rounds to zero, `InvalidToleranceError` for a tolerance that cannot hold,
     /// `TypeError` for a point that is no array-like, a basis that is no `LatticeBasis`, or an
-    /// exact point with a basis or a tolerance, `ValueError` for a point or a basis of another
-    /// dimension, and `OverflowError` where an exact distance or point does not fit, or, with a
-    /// basis, an image of a lattice vector under the normals of a position.
+    /// exact point with a basis or a tolerance or a setting of a magnetic point group, of which the
+    /// crate has no distances, `ValueError` for a point or a basis of another dimension, and
+    /// `OverflowError` where an exact distance or point does not fit, or, with a basis, an image
+    /// of a lattice vector under the normals of a position.
     ///
     /// >>> from fractions import Fraction
     /// >>> from symcrys.frieze_groups import FriezeGroup
@@ -903,7 +908,8 @@ impl Setting {
     /// The unique axis of a monoclinic setting, a member of `UniqueAxis`; `None` for a setting of
     /// another system.
     ///
-    /// Raises `TypeError` for a setting of a family other than the crystal classes.
+    /// Raises `TypeError` for a setting of a family other than the crystal classes and the
+    /// magnetic point groups.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> CrystalClass.Two.setting(2).unique_axis()
@@ -920,7 +926,8 @@ impl Setting {
     /// The axes of a trigonal setting, hexagonal or rhombohedral, a member of `AxialSystem`;
     /// `None` for a setting of another system.
     ///
-    /// Raises `TypeError` for a setting of a family other than the crystal classes.
+    /// Raises `TypeError` for a setting of a family other than the crystal classes and the
+    /// magnetic point groups.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> CrystalClass.Bar3M.setting(3).axes()

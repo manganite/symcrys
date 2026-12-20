@@ -862,10 +862,10 @@ the note of each row names the families, found by compiling every method for eve
 | `TensorSpec::kind` | `kind() -> TensorKind` | `kind(): TensorKind` |  |
 | `TensorSpec::intrinsic_symmetry` | `intrinsic_symmetry() -> IntrinsicSymmetry` | `intrinsicSymmetry(): IntrinsicSymmetry` |  |
 | `MagneticTensorSpec` | `class MagneticTensorSpec` | `class MagneticTensorSpec` | A value class. Traits: Eq, Hash. |
-| `MagneticTensorSpec::new` | `MagneticTensorSpec(spec: TensorSpec, time_parity: TimeParity)` | `new MagneticTensorSpec(spec: TensorSpec, timeParity: TimeParity)` |  |
+| `MagneticTensorSpec::new` | `MagneticTensorSpec(spec: TensorSpec, time_parity: TimeParity \| None = None)` | `new MagneticTensorSpec(spec: TensorSpec, timeParity: TimeParity)` |  |
 | `MagneticTensorSpec::spec` | `spec() -> TensorSpec` | `spec(): TensorSpec` |  |
 | `MagneticTensorSpec::time_parity` | `time_parity() -> TimeParity` | `timeParity(): TimeParity` |  |
-| `impl From<TensorSpec> for MagneticTensorSpec` | `MagneticTensorSpec(spec: TensorSpec)` | `static from(spec: TensorSpec): MagneticTensorSpec` | Rule C: the time-even specification. |
+| `impl From<TensorSpec> for MagneticTensorSpec` | `MagneticTensorSpec(spec: TensorSpec)` | `static from(spec: TensorSpec): MagneticTensorSpec` | Rule C: the time-even specification. Python: the constructor without a time parity, one signature with `new`. |
 | `TensorKind` | `class TensorKind(enum.Enum)` | `type TensorKind = 'Polar' \| 'Axial'` | Rule E. Traits: Display, FromStr, Eq, Hash. |
 | `TensorRank` | `class TensorRank(enum.Enum)` | `type TensorRank = 'Zero' \| 'One' \| 'Two' \| 'Three' \| 'Four'` | Rule E. Traits: Eq, Hash, Ord. |
 | `TensorRank::ALL` | `list(TensorRank)` | `TensorRank.ALL: TensorRank[]` | **Native:** Python: the iteration of the enum, defined in the order of `ALL`. |
