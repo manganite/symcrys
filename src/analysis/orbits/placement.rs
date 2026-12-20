@@ -30,8 +30,11 @@ impl<const N: usize> sealed::InGroup<N> for Vector<f64, N> {
     ) -> Result<SiteSymmetry<Self, AffineOp<N>>> {
         let ops = group.reduced_operations();
         let lattice = group.group().law().lattice();
-        let candidates = group.special_sets()?.iter().map(|(e, order)| (e, *order));
-        let found = place(ops, candidates, &self, tolerance, lattice)?;
+        let candidates = group
+            .special_sets()?
+            .iter()
+            .map(|(e, order)| (e, *order, ()));
+        let (found, _) = place(ops, candidates, &self, tolerance, lattice)?;
         let written = located_f64(ops, found, lattice)?;
         symmetry(group, written.point, written)
     }
@@ -42,8 +45,11 @@ impl<const N: usize> sealed::InGroup<N> for Vector<f64, N> {
         tolerance: Tolerance<Points>,
     ) -> Result<Vec<OrbitEntry<Self>>> {
         let lattice = group.group().law().lattice();
-        let candidates = group.special_sets()?.iter().map(|(e, order)| (e, *order));
-        let found = place(
+        let candidates = group
+            .special_sets()?
+            .iter()
+            .map(|(e, order)| (e, *order, ()));
+        let (found, _) = place(
             group.reduced_operations(),
             candidates,
             &self,
@@ -204,42 +210,88 @@ pub(crate) fn cmp_near<const N: usize>(a: &Near<N>, b: &Near<N>) -> Ordering {
 }
 
 /// The site symmetry of a point in floating point under the elements `ops` of a group modulo its
-/// lattice (`docs/conventions.md`, "Points in floating point"): of the fixed sets of the
-/// site-symmetry groups (`candidates`, each with the order of its site-symmetry group) whose
-/// distance to the point, per coordinate modulo the lattice, is below the tolerance, the one of the
-/// site-symmetry group of the highest order, of those of equal order the nearest; the whole space,
-/// fixed by the identity, always qualifies. The point is set onto the point of the set nearest to
-/// it ([`onto`]); of candidates equally near, onto the one nearest in the Euclidean norm of the
-/// lattice coordinates, then the one whose point is least modulo the lattice, compared from the
-/// first coordinate ([`cmp_near`]): a rule of the points alone, so that the answer does not depend
-/// on the order of the operations. A set whose lower bound ([`below`]) already rules it out is not
-/// searched. The lattice translations are computed for the candidate chosen only.
+/// lattice (`docs/conventions.md`, "Points in floating point"): the point set onto the candidate
+/// that [`choose`] chooses, with the label of that candidate, none for the whole space. The
+/// lattice translations are computed for the candidate chosen only.
+///
+/// The point set onto a fixed set is a fraction whose terms grow with the steps of [`nearest`];
+/// it is taken in lowest terms before its site symmetry is decided, as the coordinates of an exact
+/// point are. An integer of any length that fits in an `i128` is held as one ([`BigInt`]), so that
+/// where the point in lowest terms fits, its site symmetry and orbit are computed in `i128`, as
+/// for an exact point, and a value on the way that does not fit goes on in integers of any length;
+/// where the point does not fit, its terms are the least of its value. The value is the same either
+/// way, and so is every result.
 ///
 /// # Errors
 ///
 /// [`Error::NotFinite`] for a coordinate that is not finite; [`Error::Overflow`] where a distance
 /// or a lattice translation of the site symmetry chosen does not fit.
-pub(crate) fn place<'a, const N: usize, T: TimeReversal, W: TranslationPart<N>>(
+pub(crate) fn place<'a, const N: usize, T: TimeReversal, W: TranslationPart<N>, L: Copy>(
     ops: &[SymOp<N, T, W>],
-    candidates: impl Iterator<Item = (&'a FixedSet<N>, usize)>,
+    candidates: impl Iterator<Item = (&'a FixedSet<N>, usize, L)>,
     p: &Vector<f64, N>,
     tolerance: Tolerance<Points>,
     lattice: &TranslationLattice<N>,
-) -> Result<Found<N>> {
+) -> Result<(Found<N>, Option<L>)> {
+    let (order, on, label) = choose(candidates, p, tolerance, lattice)?;
+    // In lowest terms, the cheaper form of the same value, in the general position as on an
+    // element.
+    let on = on.map(|c| c.lowest());
+    if order == 1 {
+        // The general position: the operations that fix every point, the identity, and in a grey
+        // group the identity combined with time reversal.
+        let operations: Vec<usize> = (0..ops.len())
+            .filter(|&i| fixes_every_point(&ops[i]))
+            .collect();
+        let translations = vec![Vector::zero(); operations.len()];
+        let found = Found {
+            point: on,
+            operations,
+            translations,
+        };
+        return Ok((found, label));
+    }
+    Ok((exactly_at(ops, on, lattice)?, label))
+}
+
+/// The point in floating point set onto its symmetry element (`docs/conventions.md`, "Points in
+/// floating point"), not reduced to lowest terms, with the order of its site-symmetry group and
+/// the label of the candidate it is set onto, none for the whole space: of the fixed sets of the
+/// site-symmetry groups (`candidates`, each with the order of its site-symmetry group and a label)
+/// whose distance to the point, per coordinate modulo the lattice, is below the tolerance, the one
+/// of the site-symmetry group of the highest order, of those of equal order the nearest; the whole
+/// space, fixed by the identity, always qualifies. The point is set onto the point of the set
+/// nearest to it ([`onto`]); of candidates equally near, onto the one nearest in the Euclidean
+/// norm of the lattice coordinates, then the one whose point is least modulo the lattice, compared
+/// from the first coordinate ([`cmp_near`]): a rule of the points alone, so that the answer does
+/// not depend on the order of the operations. A set whose lower bound ([`below`]) already rules it
+/// out is not searched.
+///
+/// # Errors
+///
+/// [`Error::NotFinite`] for a coordinate that is not finite; [`Error::Overflow`] where a distance
+/// does not fit.
+pub(crate) fn choose<'a, const N: usize, L: Copy>(
+    candidates: impl Iterator<Item = (&'a FixedSet<N>, usize, L)>,
+    p: &Vector<f64, N>,
+    tolerance: Tolerance<Points>,
+    lattice: &TranslationLattice<N>,
+) -> Result<(usize, [BigFraction; N], Option<L>)> {
     let q = exact_point(p, lattice, OPERATION)?;
     let bound = BigFraction::from_f64(tolerance.value());
     let zero = BigFraction::integer(&BigInt::from_i64(0));
-    // The best so far: the order of its site-symmetry group and the point set onto it; the whole
-    // space, at distance 0, fixed pointwise by the identity alone, first.
-    let mut best: (usize, Near<N>) = (
+    // The best so far: the order of its site-symmetry group, the point set onto it and its label;
+    // the whole space, at distance 0, fixed pointwise by the identity alone, first.
+    let mut best: (usize, Near<N>, Option<L>) = (
         1,
         Near {
             point: q.clone(),
             distance: zero.clone(),
             euclidean: zero,
         },
+        None,
     );
-    for (set, order) in candidates {
+    for (set, order, label) in candidates {
         if order < best.0 {
             continue;
         }
@@ -254,25 +306,12 @@ pub(crate) fn place<'a, const N: usize, T: TimeReversal, W: TranslationPart<N>>(
                 continue;
             }
             if order > best.0 || cmp_near(&near, &best.1).is_lt() {
-                best = (order, near);
+                best = (order, near, Some(label));
             }
         }
     }
-    let (order, Near { point: on, .. }) = best;
-    if order == 1 {
-        // The general position: the operations that fix every point, the identity, and in a grey
-        // group the identity combined with time reversal.
-        let operations: Vec<usize> = (0..ops.len())
-            .filter(|&i| fixes_every_point(&ops[i]))
-            .collect();
-        let translations = vec![Vector::zero(); operations.len()];
-        return Ok(Found {
-            point: on,
-            operations,
-            translations,
-        });
-    }
-    exactly_at(ops, on, lattice)
+    let (order, Near { point, .. }, label) = best;
+    Ok((order, point, label))
 }
 
 impl<const N: usize> AffineGroup<N> {
