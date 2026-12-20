@@ -21,6 +21,7 @@ import {
   Identified,
   LinePointGroup,
   MagneticPointGroup,
+  MagneticWyckoffPosition,
   OperationDescription,
   OrbitEntry,
   PlaneGroup,
@@ -200,6 +201,59 @@ test('the readers refuse forms of different dimensions and values the crate neve
   refused(() => Identified.fromJSON(CrystalClass, { ...g, correspondence: [0, 1] }), RangeError, 'Identified.fromJSON');
   refused(() => Identified.fromJSON(CrystalClass, { ...g, correspondence: g.correspondence.map(() => 8) }), RangeError, 'Identified.fromJSON');
   refused(() => Identified.fromJSON(LinePointGroup, g), SymcrysError, 'Identified.fromJSON', 'Parse');
+});
+
+test('every reader refuses parts of different dimensions in one text', () => {
+  // `${operation}: ${part} is not of the dimension ${n} of ${other}`, in each reader of a form
+  // whose parts are of one dimension.
+  const p2mg = PlaneGroup.of('p2mg').defaultSetting();
+  const plane = PlanePointGroup.of('4mm').defaultSetting();
+  const site = form(cubic.siteSymmetry(new Hkl(0, 0, 1)));
+  const position = form(cubic.symbolPositions()[0]);
+  const direction = form(plane.symbolPositions()[0].directions[0]);
+  const distance = form(p2mg.wyckoffDistances([0.26, 0.3])[0]);
+  const unit = form(p2mg.asymmetricUnit());
+  const identified = form(cubic.cartesianGroup().pointGroup());
+  const wyckoff = form(p2mg.wyckoffPositions()[2]);
+  const magnetic = form(MagneticPointGroup.of("4'").defaultSetting().wyckoffPositions()[0]);
+  for (const [f, message] of [
+    [
+      () => SiteSymmetry.fromJSON({ ...site, translations: [[0, 0], ...site.translations.slice(1)] }),
+      'SiteSymmetry.fromJSON: translation 0 is not of the dimension 3 of the site',
+    ],
+    [
+      () => SiteSymmetry.fromJSON({ ...site, group: [{ linear: [[1, 0], [0, 1]] }, ...site.group.slice(1)] }),
+      'SiteSymmetry.fromJSON: operation 0 of the group is not of the dimension 3 of the site',
+    ],
+    [
+      () => SymbolPosition.fromJSON({ ...position, directions: [...position.directions, direction] }),
+      `SymbolPosition.fromJSON: direction ${position.directions.length} is not of the dimension 3 of direction 0`,
+    ],
+    [
+      () => WyckoffDistance.fromJSON({ ...distance, point: [0.5] }),
+      'WyckoffDistance.fromJSON: point is not of the dimension 2 of the position',
+    ],
+    [
+      () => WyckoffPosition.fromJSON({ ...wyckoff, coordinates: [...wyckoff.coordinates, form(cubic.wyckoffPositions()[0].coordinates()[0])] }),
+      `WyckoffPosition.fromJSON: entry ${wyckoff.coordinates.length} of coordinates is not of the dimension 2 of entry 0`,
+    ],
+    [
+      () => AsymmetricUnit.fromJSON({ ...unit, vertices: [[{ numerator: 0, denominator: 1 }], ...unit.vertices.slice(1)] }),
+      'AsymmetricUnit.fromJSON: vertex 0 is not of the dimension 2 of inequality 0',
+    ],
+    [
+      () => CartesianIdentified.fromJSON(CrystalClass, { ...identified, orientation: [[1, 0], [0, 1]] }),
+      'CartesianIdentified.fromJSON: orientation is not of the dimension 3 of the family',
+    ],
+  ]) {
+    assert.throws(f, new RangeError(message));
+  }
+  // A magnetic Wyckoff position: a moment of another dimension than the coordinates.
+  const moments = magnetic.moments.map(() => [[1, 0], [0, 1]]);
+  assert.throws(
+    () => MagneticWyckoffPosition.fromJSON({ ...magnetic, moments }),
+    new RangeError('MagneticWyckoffPosition.fromJSON: moment 0 is not of the dimension 3 of the coordinates'),
+  );
 });
 
 test('every reader names itself in the errors of the values it holds', () => {
@@ -413,7 +467,7 @@ test('a point of a JSON form is read by one reader, in every reader of a point',
     assert.throws(() => reader(0.5), new TypeError(`${operation}: ${name} must be an array of coordinates, numbers or JSON forms of Rationals, not number`));
     assert.throws(() => reader([0.5, half]), new TypeError(`${operation}: the coordinates of ${name} must be all numbers or all JSON forms of Rationals`));
     assert.throws(() => reader([0.5, Infinity]), new RangeError(`${operation}: a coordinate of ${name} is not finite`));
-    assert.throws(() => reader([0, 0, 0, 0]), new RangeError(`${operation}: ${name} has 4 coordinates, and a point has 1, 2 or 3`));
+    assert.throws(() => reader([0, 0, 0, 0]), new RangeError(`${operation}: there are 4 entries in ${name}, and the crate computes in 1, 2 and 3 dimensions: pass 1, 2 or 3 entries, one per axis`));
   }
 });
 

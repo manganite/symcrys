@@ -12,6 +12,7 @@ import {
   jsonDirection,
   jsonInteger,
   jsonIntegers,
+  jsonOfDimension,
   jsonPoint,
   rows,
 } from './arguments.js';
@@ -20,6 +21,7 @@ import { call, within } from './errors.js';
 import { Flat, Input } from './flat.js';
 import { Hkl, Uvw } from './indices.js';
 import type {
+  AffineGroupKey,
   CrystalClass,
   LinePointGroup,
   MagneticPointGroup,
@@ -42,7 +44,7 @@ import type { AffineOp, PointOp } from './operations.js';
 import { SymOp, readOperation, writeOp } from './operations.js';
 import { Rational } from './rational.js';
 import { Setting, settingOf } from './setting.js';
-import { GIVEN, describe, given, instance, jsonObject, sameNumbers } from './values.js';
+import { GIVEN, describe, given, instance, jsonObject, optional, sameNumbers, sameOptional, samePoint } from './values.js';
 
 /**
  * A point given by its coordinates: exact where every coordinate is a `Rational`, in floating
@@ -162,11 +164,7 @@ function sameSite(a: Site, b: Site): boolean {
       (a instanceof Hkl && b instanceof Hkl && a.equals(b))
     );
   }
-  return (
-    siteType(a) === siteType(b) &&
-    a.length === b.length &&
-    a.every((x, i) => (x instanceof Rational ? x.equals(b[i] as Rational) : x === b[i]))
-  );
+  return samePoint(a, b);
 }
 
 /** The site symmetry that the crate wrote next, of a site of the kind `type`, its group of the
@@ -397,7 +395,7 @@ export class SiteSymmetry<X extends Site, O> {
       const magnetic = operations[0]?.timeReversal() !== undefined;
       const affine = operations[0] instanceof SymOp && operations[0].translationPart() !== undefined;
       const direction = site instanceof Uvw || site instanceof Hkl;
-      for (const op of operations) {
+      operations.forEach((op, i) => {
         const opAffine = op instanceof SymOp && op.translationPart() !== undefined;
         if (opAffine !== affine || (op.timeReversal() !== undefined) !== magnetic) {
           throw new TypeError(
@@ -406,13 +404,8 @@ export class SiteSymmetry<X extends Site, O> {
           );
         }
         const dimension = op instanceof SymOp ? op.linearPart().length : op.matrix().length;
-        if (dimension !== n) {
-          throw new RangeError(
-            `${operation}: an operation of the group is of dimension ${dimension}, ` +
-              `the site of dimension ${n}`,
-          );
-        }
-      }
+        jsonOfDimension(dimension, `operation ${i} of the group`, n, 'the site', operation);
+      });
       if (direction && affine) {
         throw new RangeError(
           `${operation}: the group of a lattice direction or a face holds point operations`,
@@ -430,9 +423,7 @@ export class SiteSymmetry<X extends Site, O> {
         throw new TypeError(`${operation}: translations must be an array, not ${describe(listed)}`);
       }
       const translations = entriesOf(listed).map((t, i) => jsonIntegers(t, `translation ${i}`, operation));
-      if (translations.some((t) => t.length !== n)) {
-        throw new RangeError(`${operation}: a translation is not of the dimension ${n} of the site`);
-      }
+      translations.forEach((t, i) => jsonOfDimension(t.length, `translation ${i}`, n, 'the site', operation));
       if (!affine && translations.some((t) => t.some((x) => x !== 0))) {
         throw new RangeError(
           `${operation}: the translations of the site symmetry under a point group or a Cartesian ` +
@@ -587,7 +578,7 @@ export class SiteSymmetry<X extends Site, O> {
       w.entries(siteData(this.site), 'the site', entries);
       rest(w, (w) => w.list(ops, 'the group', writeOp, 'operation'));
     });
-    return identifiedOf(call(() => native.site_symmetry_point_group(kind, affine, magnetic, fields)));
+    return identifiedOf(Identified, call(() => native.site_symmetry_point_group(kind, affine, magnetic, fields)));
   }
 
   /**
@@ -786,20 +777,16 @@ export class OrbitEntry<X> {
   }
 }
 
-/** The point group identified of a result of the crate: its family, the ordinal of its key, the
- * number of its setting where it has one, the change and the correspondence. */
-export function identifiedOf(data: Float64Array): Identified<PointGroupKey> {
+/** The group identified of a result of the crate, an instance of `type`, `Identified` of a point
+ * group or `AffineIdentified` of a group with translations: its family, the ordinal of its key,
+ * the number of its setting where it has one, the change and the correspondence. Both are read
+ * here. */
+export function identifiedOf<T>(type: Function & { readonly prototype: T }, data: Float64Array): T {
   return Flat.read(data, (r) => {
-    const key = keyOf(r.text(), r.number()) as PointGroupKey;
+    const key = keyOf(r.text(), r.number()) as PointGroupKey | AffineGroupKey;
     const setting = r.option((t) => t.number());
     const change = readChange(r);
-    return given(
-      Identified,
-      key,
-      setting === undefined ? undefined : settingOf(key, setting),
-      change,
-      r.numbers(),
-    ) as Identified<PointGroupKey>;
+    return given(type, key, setting === undefined ? undefined : settingOf(key, setting), change, r.numbers());
   });
 }
 
@@ -957,7 +944,7 @@ export class Identified<K extends PointGroupKey> {
   toJSON(): { key: K; setting?: Setting<K>; change: CoordinateChange; correspondence: readonly number[] } {
     return {
       key: this.#key,
-      ...(this.#setting === undefined ? {} : { setting: this.#setting }),
+      ...optional('setting', this.#setting),
       change: this.#change,
       correspondence: this.#correspondence,
     };
@@ -978,14 +965,10 @@ export class Identified<K extends PointGroupKey> {
    */
   equals(other: Identified<PointGroupKey>): boolean {
     const o = instance(other, Identified, 'other', 'Identified.equals') as Identified<PointGroupKey>;
-    const sameSetting =
-      this.#setting === undefined
-        ? o.#setting === undefined
-        : o.#setting !== undefined && this.#setting.equals(o.#setting);
     return (
       familyOf(o.#key) === familyOf(this.#key) &&
       o.#key === this.#key &&
-      sameSetting &&
+      sameOptional(this.#setting, o.#setting, (a, b) => a.equals(b)) &&
       this.#change.equals(o.#change) &&
       sameNumbers(this.#correspondence, o.#correspondence)
     );

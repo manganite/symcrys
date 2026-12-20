@@ -36,6 +36,7 @@ import {
   PLAIN_FAMILIES,
   PLAIN_POINT_FAMILIES,
   POINT_FAMILIES,
+  SETTING_FAMILIES,
   SPACE_FAMILIES,
   familyOf,
   familyOfType,
@@ -66,12 +67,12 @@ import {
 } from './positions.js';
 import type { MagneticWyckoffPosition, WyckoffDistance, WyckoffPosition } from './positions.js';
 import type { Rational } from './rational.js';
-import { identifiedOf, orbitOf, siteSymmetryOf } from './sites.js';
+import { Identified, identifiedOf, orbitOf, siteSymmetryOf } from './sites.js';
 import { cartesianGroupOf, cartesianOperationsOf } from './cartesian.js';
 import type { CartesianGroup, CartesianOp } from './cartesian.js';
 import { pointGroupMapOf } from './groups.js';
 import type { PointGroupMap } from './groups.js';
-import type { Identified, OrbitEntry, Point, Site, SiteSymmetry } from './sites.js';
+import type { OrbitEntry, Point, Site, SiteSymmetry } from './sites.js';
 import { specArgument, tensorFormOf } from './tensors.js';
 import type { MagneticTensorSpec, TensorForm, TensorSpec } from './tensors.js';
 import { GIVEN, given, instance, jsonObject, sameNumbers } from './values.js';
@@ -97,6 +98,17 @@ function readSetting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>>(r: F
 /** The setting of a result of the crate. */
 function settingOfData<K extends Exclude<CatalogueKey, BlackWhitePointGroup>>(data: Float64Array): Setting<K> {
   return Flat.read(data, (r) => readSetting<K>(r));
+}
+
+/** The family of the class of keys `type` of which `operation` reads a setting: a `TypeError` for
+ * no class of keys, or for one whose keys have no settings (the black-and-white point groups),
+ * before the native module is called (`crates/MAPPING.md`, decision 23). */
+function settingFamily(type: unknown, operation: string): Family {
+  const family = familyOfType(type, 'the class of keys', operation);
+  if (!SETTING_FAMILIES.includes(family)) {
+    throw new TypeError(`${operation}: the class of keys is one of groups with settings, not ${family}`);
+  }
+  return family;
 }
 
 /**
@@ -145,7 +157,7 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
    * after a comma `hexagonal axes`, `rhombohedral axes` or `unique axis` and its letter. It reads
    * what {@link Setting.toString} writes back as the same setting.
    *
-   * @throws TypeError where `type` is no class of keys or `text` no string; a
+   * @throws TypeError where `type` is no class of keys with settings or `text` no string; a
    * {@link SymcrysError} of the kind `Parse` for a text of no setting, `Ambiguous` for a symbol of
    * several settings without the default.
    * @example
@@ -158,7 +170,7 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
    * ```
    */
   static parse<K extends Exclude<CatalogueKey, BlackWhitePointGroup>>(type: { readonly prototype: K }, text: string): Setting<K> {
-    const family = familyOfType(type, 'the class of keys', 'Setting.parse');
+    const family = settingFamily(type, 'Setting.parse');
     return settingOfData(call(() => native.setting_parse(family, text)));
   }
 
@@ -166,8 +178,8 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
    * Reads the JSON form that {@link Setting.toJSON} writes, the text of the setting, in the
    * family `type`, as {@link Setting.parse} reads it.
    *
-   * @throws TypeError where `type` is no class of keys or `json` no string; the errors of
-   * {@link Setting.parse}.
+   * @throws TypeError where `type` is no class of keys with settings or `json` no string; the
+   * errors of {@link Setting.parse}.
    * @example
    * ```ts
    * import { PlanePointGroup, Setting } from 'symcrys';
@@ -176,7 +188,7 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
    * ```
    */
   static fromJSON<K extends Exclude<CatalogueKey, BlackWhitePointGroup>>(type: { readonly prototype: K }, json: unknown): Setting<K> {
-    const family = familyOfType(type, 'the class of keys', 'Setting.fromJSON');
+    const family = settingFamily(type, 'Setting.fromJSON');
     return settingOfData(call(() => native.setting_from_json(family, json)));
   }
 
@@ -1158,6 +1170,7 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
   unitarySubgroup(this: Setting<MagneticPointGroup>): Identified<CrystalClass> {
     this.#of(MAGNETIC_FAMILIES, 'Setting.unitarySubgroup');
     return identifiedOf(
+      Identified,
       call(() => native.setting_unitary_subgroup(this.#family(), this.#ordinal(), this.#number)),
     ) as Identified<CrystalClass>;
   }

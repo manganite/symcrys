@@ -3062,6 +3062,9 @@ export const MAGNETIC_FAMILIES: readonly Family[] = ofKinds('magnetic');
 /** The families of the groups with translations. */
 export const AFFINE_FAMILIES: readonly Family[] = ofKinds('affine');
 
+/** The families whose keys have settings: every family but the subset, whose key has none. */
+export const SETTING_FAMILIES: readonly Family[] = ofKinds('point', 'magnetic', 'affine');
+
 /** The families of the point groups of space, whose settings have tensor forms and axes. */
 export const SPACE_FAMILIES: readonly Family[] = Object.freeze(
   POINT_FAMILIES.filter((f) => FAMILIES[f].dimension === 3),

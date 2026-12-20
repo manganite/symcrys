@@ -419,7 +419,7 @@ test('a JSON form of a site symmetry of parts the crate never gives together is 
   throwsError(
     read({ ...affine, site: [0, 1, 2, 3] }),
     RangeError,
-    'SiteSymmetry.fromJSON: site has 4 coordinates, and a point has 1, 2 or 3',
+    'SiteSymmetry.fromJSON: there are 4 entries in site, and the crate computes in 1, 2 and 3 dimensions: pass 1, 2 or 3 entries, one per axis',
   );
   // The error of a reader of a field names the outer reader.
   assert.throws(read({ ...affine, site: [{ numerator: 1, denominator: 0 }, { numerator: 0, denominator: 1 }] }), (e) => {

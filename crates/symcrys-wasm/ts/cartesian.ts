@@ -8,7 +8,7 @@
 
 import * as native from '../pkg/symcrys_wasm.js';
 import type { HeldCartesianGroup, HeldOrthogonalMatrix } from '../pkg/symcrys_wasm.js';
-import { entriesOf, jsonIntegers, jsonRows, options as optionsOf } from './arguments.js';
+import { entriesOf, jsonIntegers, jsonOfDimension, jsonRows, options as optionsOf } from './arguments.js';
 import { CoordinateChange } from './change.js';
 import type { OperationKind, Sense } from './descriptions.js';
 import { call, within } from './errors.js';
@@ -28,7 +28,7 @@ import { cartesianSiteSymmetryOf, orbitOf } from './sites.js';
 import type { OrbitEntry, SiteSymmetry } from './sites.js';
 import { specArgument, tensorFormOf } from './tensors.js';
 import type { MagneticTensorProperty, MagneticTensorSpec, TensorForm, TensorSpec } from './tensors.js';
-import { GIVEN, describe, given, instance, jsonObject, sameNumbers } from './values.js';
+import { GIVEN, describe, given, instance, jsonObject, optional, sameNumbers, sameOptional } from './values.js';
 import type { TensorProperty } from './vocabulary.js';
 
 /** The fields of a Cartesian operation as the crate gave them: the rows of its matrix and its
@@ -1044,11 +1044,10 @@ export class CartesianIdentified<K extends PointGroupKey> {
       const { key, setting } = keyAndSetting<K>(type, family, fields, operation);
       const dimension = DIMENSIONS[family];
       const orientation = jsonRows(fields['orientation'], 'orientation', operation);
-      if (orientation.length !== dimension || orientation.some((row) => row.length !== dimension)) {
-        throw new RangeError(
-          `${operation}: the orientation is a square matrix of the dimension ${dimension} of the family`,
-        );
-      }
+      jsonOfDimension(orientation.length, 'orientation', dimension, 'the family', operation);
+      orientation.forEach((row, i) =>
+        jsonOfDimension(row.length, `row ${i} of orientation`, dimension, 'the family', operation),
+      );
       const correspondence = correspondenceOf(fields['correspondence'], key, false, operation);
       return given(CartesianIdentified, key, setting, orientation, correspondence) as CartesianIdentified<K>;
     });
@@ -1136,7 +1135,7 @@ export class CartesianIdentified<K extends PointGroupKey> {
   } {
     return {
       key: this.#key,
-      ...(this.#setting === undefined ? {} : { setting: this.#setting }),
+      ...optional('setting', this.#setting),
       orientation: this.#orientation,
       correspondence: this.#correspondence,
     };
@@ -1159,14 +1158,10 @@ export class CartesianIdentified<K extends PointGroupKey> {
    */
   equals(other: CartesianIdentified<PointGroupKey>): boolean {
     const o = instance(other, CartesianIdentified, 'other', 'CartesianIdentified.equals') as CartesianIdentified<PointGroupKey>;
-    const sameSetting =
-      this.#setting === undefined
-        ? o.#setting === undefined
-        : o.#setting !== undefined && this.#setting.equals(o.#setting);
     return (
       familyOf(o.#key) === familyOf(this.#key) &&
       o.#key === this.#key &&
-      sameSetting &&
+      sameOptional(this.#setting, o.#setting, (a, b) => a.equals(b)) &&
       sameNumbers(this.#orientation, o.#orientation) &&
       sameNumbers(this.#correspondence, o.#correspondence)
     );

@@ -9,11 +9,13 @@ import {
   entriesOf,
   jsonAscending,
   jsonByte,
+  jsonDimension,
   jsonDirection,
   jsonFieldsOfKind,
   jsonIndex,
   jsonInteger,
   jsonIntegers,
+  jsonOfDimension,
   jsonVector,
   numbers,
   rows,
@@ -23,7 +25,7 @@ import { call, within } from './errors.js';
 import { Flat, Input } from './flat.js';
 import { Uvw } from './indices.js';
 import { Rational } from './rational.js';
-import { GIVEN, describe, frozen, given, instance, jsonObject, onlyOf, sameNumbers, sameRationals } from './values.js';
+import { GIVEN, describe, frozen, given, instance, jsonObject, onlyOf, optional, sameNumbers, sameOptional, sameRationals } from './values.js';
 
 /**
  * The kind of a symmetry element, named after its defining operation (ITA 2016 Table 1.2.3.1,
@@ -280,9 +282,7 @@ export class SymmetryElement {
       const axis = fields['axis'] === undefined ? undefined : Uvw.fromJSON(fields['axis']);
       if (axis !== undefined) {
         jsonDirection(axis.indices, 'axis', operation);
-        if (axis.indices.length !== dimension) {
-          throw new RangeError(`${operation}: axis is not of the dimension ${dimension} of the location`);
-        }
+        jsonOfDimension(axis.indices.length, 'axis', dimension, 'the location', operation);
       }
       const vector = (name: string) => jsonVector(fields[name], name, dimension, 'the location', operation);
       const intrinsicTranslation = vector('intrinsicTranslation');
@@ -352,9 +352,9 @@ export class SymmetryElement {
       kind: this.kind,
       n: this.n,
       location: this.location,
-      ...(this.axis === undefined ? {} : { axis: this.axis }),
-      ...(this.intrinsicTranslation === undefined ? {} : { intrinsicTranslation: this.intrinsicTranslation }),
-      ...(this.inversionPoint === undefined ? {} : { inversionPoint: this.inversionPoint }),
+      ...optional('axis', this.axis),
+      ...optional('intrinsicTranslation', this.intrinsicTranslation),
+      ...optional('inversionPoint', this.inversionPoint),
       hasTimeReversal: this.hasTimeReversal,
     };
   }
@@ -375,14 +375,12 @@ export class SymmetryElement {
    */
   equals(other: SymmetryElement): boolean {
     const o = instance(other, SymmetryElement, 'other', 'SymmetryElement.equals');
-    const sameAxis =
-      this.axis === undefined || o.axis === undefined ? this.axis === o.axis : this.axis.equals(o.axis);
     return (
       o.kind === this.kind &&
       o.n === this.n &&
       o.#dimension === this.#dimension &&
       o.location.equals(this.location) &&
-      sameAxis &&
+      sameOptional(this.axis, o.axis, (a, b) => a.equals(b)) &&
       sameRationals(o.intrinsicTranslation, this.intrinsicTranslation) &&
       sameRationals(o.inversionPoint, this.inversionPoint) &&
       o.hasTimeReversal === this.hasTimeReversal
@@ -539,10 +537,11 @@ export class AsymmetricUnit {
           bound: jsonInteger(f['bound'], `the bound of inequality ${i}`, operation),
         };
       });
-      const dimension = inequalities[0]?.coefficients.length;
-      if (dimension === undefined || dimension < 1 || dimension > 3) {
-        throw new RangeError(`${operation}: the inequalities are at least one, of 1 to 3 coefficients`);
+      const first = inequalities[0];
+      if (first === undefined) {
+        throw new RangeError(`${operation}: inequalities holds at least one entry`);
       }
+      const dimension = jsonDimension(first.coefficients.length, 'the coefficients of inequality 0', operation);
       const vertices = array('vertices').map((v) => {
         if (!Array.isArray(v)) {
           throw new TypeError(`${operation}: a vertex must be an array, not ${describe(v)}`);
@@ -550,13 +549,12 @@ export class AsymmetricUnit {
         return Object.freeze(entriesOf(v).map((x) => Rational.fromJSON(x)));
       });
       const directions = array('directions').map((d) => integers(d, 'a direction'));
-      if (
-        inequalities.some((e) => e.coefficients.length !== dimension) ||
-        vertices.some((v) => v.length !== dimension) ||
-        directions.some((d) => d.length !== dimension)
-      ) {
-        throw new RangeError(`${operation}: the inequalities, vertices and directions are of one dimension`);
-      }
+      const of = 'inequality 0';
+      inequalities.forEach((e, i) =>
+        jsonOfDimension(e.coefficients.length, `inequality ${i}`, dimension, of, operation),
+      );
+      vertices.forEach((v, i) => jsonOfDimension(v.length, `vertex ${i}`, dimension, of, operation));
+      directions.forEach((d, i) => jsonOfDimension(d.length, `direction ${i}`, dimension, of, operation));
       const facets = array('facets').map((x) => {
         const f = jsonObject(x, 'Facet', '{ inequality, vertices }', operation);
         return {
@@ -685,7 +683,7 @@ export class AsymmetricUnit {
       vertices: this.#vertices,
       facets: this.#facets,
       directions: this.#directions,
-      ...(this.#edges === undefined ? {} : { edges: this.#edges }),
+      ...optional('edges', this.#edges),
     };
   }
 
@@ -716,7 +714,7 @@ export class AsymmetricUnit {
         o.#facets.map((f) => [f.inequality, ...f.vertices]),
       ) &&
       sameNumbers(this.#directions, o.#directions) &&
-      (this.#edges === undefined ? o.#edges === undefined : o.#edges !== undefined && sameNumbers(this.#edges, o.#edges))
+      sameOptional(this.#edges, o.#edges, sameNumbers)
     );
   }
 

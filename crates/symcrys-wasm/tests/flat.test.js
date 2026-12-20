@@ -78,24 +78,56 @@ test('a key or a field that the native module gives the layer no counterpart of 
   );
 });
 
-test('a point passed to the native module as indices is refused in one text', { skip }, async () => {
-  // The layer passes a point exact or in floating point only (`pointInput`); the native module
-  // refuses indices in one text for every question of a point.
+test('a value that only the layer passes and the native module does not read is a mismatch', { skip }, async () => {
+  // The family and the ordinal of a key, the kind of a site or of a vector, and a point as
+  // indices, which the layer passes of what it holds and never of a caller's value: an `Error`
+  // of the package in one text, not a refusal of a caller's value.
   const { CoordinateChange } = await import('symcrys');
   const { changeInput } = await import(new URL('../dist/change.js', import.meta.url).href);
   const { vectorInput } = await import(new URL('../dist/vectors.js', import.meta.url).href);
   const { call } = await import(new URL('../dist/errors.js', import.meta.url).href);
   const native = await import(new URL('../pkg/symcrys_wasm.js', import.meta.url).href);
+  const mismatch = (f, message) =>
+    assert.throws(f, (e) => {
+      assert.equal(e.constructor, Error);
+      assert.equal(e.message, `${message}: the layer and the native module of the package do not match`);
+      return true;
+    });
+  assert.equal(call(() => native.key_ordinal('CrystalClass', 31)), 31);
+  for (const [ordinal, given] of [[32, '32'], [-1, '-1'], [0.5, '0.5'], ['0', 'string']]) {
+    mismatch(
+      () => call(() => native.key_ordinal('CrystalClass', ordinal)),
+      `CrystalClass.ordinal: the key is ${given}, the position of no key of the family, which has 32`,
+    );
+  }
+  mismatch(
+    () => call(() => native.space_schoenflies_symbol('PlaneGroup', 0)),
+    'key.schoenfliesSymbol: the crate asks this of no group of the family PlaneGroup',
+  );
+  mismatch(
+    () => call(() => native.key_ordinal('SpaceGroup', 0)),
+    'key.ordinal: the crate asks this of no group of the family SpaceGroup',
+  );
+  mismatch(() => call(() => native.key_ordinal(3, 0)), 'key.ordinal: the family is number, no string');
+  mismatch(
+    () => call(() => native.setting_site_symmetry('CrystalClass', 0, 1, 'xyz', new Float64Array([0, 0, 1]))),
+    'Setting.siteSymmetry: the kind of the site is uvw or hkl, not xyz',
+  );
+  mismatch(
+    () => call(() => native.site_symmetry_point_group('xyz', false, false, new Float64Array())),
+    'SiteSymmetry.pointGroup: the kind of the site is uvw, hkl, exact or float, not xyz',
+  );
   const operation = 'CoordinateChange.point';
-  assert.throws(
+  const change = changeInput(CoordinateChange.identity(2), operation);
+  mismatch(
+    () => call(() => native.coordinate_change_point(change, 'xyz', new Float64Array([2, 1, 0]))),
+    'CoordinateChange.point: the kind of the point is indices, exact or float, not xyz',
+  );
+  mismatch(
     () =>
       call(() =>
-        native.coordinate_change_point(
-          changeInput(CoordinateChange.identity(2), operation),
-          'indices',
-          vectorInput('indices', [1, 0], 'the point', operation),
-        ),
+        native.coordinate_change_point(change, 'indices', vectorInput('indices', [1, 0], 'the point', operation)),
       ),
-    new TypeError('CoordinateChange.point: the point is an array of coordinates, not indices'),
+    'CoordinateChange.point: the point is passed as indices',
   );
 });

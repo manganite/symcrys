@@ -9,7 +9,7 @@ use symcrys::{Magnetic, MetricTensors, NonMagnetic, PointOp, TimeReversal, Toler
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
 
-use crate::arrays::{by_dimension, dimension, number_rows, numbers, square_of_value};
+use crate::arrays::{by_dimension, dimension, number_rows, numbers, only_of, square_of_value};
 use crate::boundary::{Refusal, count_result, number, tolerance};
 use crate::conversion::js_number;
 use crate::flat::{Encode, Flat};
@@ -662,11 +662,7 @@ pub fn lattice_basis_parameters(
             &lattice::<2>(rows, "the basis", OPERATION)?.parameters(),
             OPERATION,
         )?),
-        _ => Err(Refusal::Range(format!(
-            "{OPERATION}: the lattice is of the line, and the crate gives the parameters of a \
-             cell of space and of the plane: ask a lattice of 2 or 3 dimensions"
-        ))
-        .into()),
+        n => Err(only_of("lattices of dimension 2 and 3", n, OPERATION).into()),
     }
 }
 

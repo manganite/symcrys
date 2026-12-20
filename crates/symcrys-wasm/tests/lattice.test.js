@@ -76,7 +76,11 @@ test('the metric, the reciprocal basis and the parameters are those of the crate
   assert.ok(plane instanceof PlaneCellParameters);
   assert.ok(Math.abs(plane.gamma - 120) < 1e-12);
   assert.deepEqual(hexagonal.angles().toJSON(), { alpha: 90, beta: 90, gamma: 120 });
-  throwsError(() => new LatticeBasis([[2]]).parameters(), RangeError);
+  throwsError(
+    () => new LatticeBasis([[2]]).parameters(),
+    RangeError,
+    'LatticeBasis.parameters: the crate has this for lattices of dimension 2 and 3 only, not of dimension 1',
+  );
   throwsKind(() => new LatticeBasis([[1e200, 0], [0, 1e200]]).metric(), 'OutOfRange', { operation: 'LatticeBasis.metric' });
 });
 

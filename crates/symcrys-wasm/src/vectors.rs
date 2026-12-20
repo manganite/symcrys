@@ -7,7 +7,7 @@ use symcrys::{Rational, Vector};
 use wasm_bindgen::JsValue;
 
 use crate::arrays::{integers, numbers, of_value, rationals, rationals_result, vector};
-use crate::boundary::{Refusal, text};
+use crate::boundary::{Refusal, layer_text};
 use crate::flat::Flat;
 
 /// The coefficients of a vector as a caller passes them, of any length.
@@ -33,29 +33,29 @@ pub(crate) enum Fixed<const N: usize> {
 impl Coefficients {
     /// The coefficients of the input `data`, the argument `name` of `operation`, of the kind
     /// `kind` that the layer gives and wrote them as (`vectorInput` of `ts/vectors.ts`):
-    /// `indices`, `exact` or `float`.
+    /// `indices`, `exact` or `float`; any other kind is a mismatch, which no caller causes.
     pub(crate) fn read(
         kind: &JsValue,
         data: &[f64],
         name: &str,
         operation: &'static str,
     ) -> Result<Self, Refusal> {
-        match text(kind, "the kind of the argument", operation)?.as_str() {
+        match layer_text(kind, "the kind of the argument", operation)?.as_str() {
             "indices" => integers(data, operation).map(Self::Indices),
             "exact" => rationals(data, operation).map(Self::Exact),
             "float" => numbers(data, operation).map(Self::Float),
-            other => Err(Refusal::Type(format!(
-                "{operation}: the kind of {name} is indices, exact or float, not {other}"
-            ))),
+            other => Err(Refusal::mismatch(
+                operation,
+                format!("the kind of {name} is indices, exact or float, not {other}"),
+            )),
         }
     }
 
     /// The refusal of a point of `operation` passed as indices, in one text for every question
-    /// of a point: a point is exact or in floating point.
+    /// of a point: the layer passes a point exact or in floating point only (`pointInput` of
+    /// `ts/vectors.ts`), so that this is a mismatch, which no caller causes.
     pub(crate) fn point_as_indices(operation: &str) -> Refusal {
-        Refusal::Type(format!(
-            "{operation}: the point is an array of coordinates, not indices"
-        ))
+        Refusal::mismatch(operation, "the point is passed as indices")
     }
 
     /// The number of the coefficients.

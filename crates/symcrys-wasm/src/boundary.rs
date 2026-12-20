@@ -96,6 +96,15 @@ impl Refusal {
         }
     }
 
+    /// The refusal of a value that the layer passed to `operation` and that the native module
+    /// does not read as the layer wrote it, `what` saying which: an `Error`, which no input of a
+    /// caller causes (decision 20), in one text for every such value.
+    pub(crate) fn mismatch(operation: &str, what: impl std::fmt::Display) -> Self {
+        Self::Mismatch(format!(
+            "{operation}: {what}: the layer and the native module of the package do not match"
+        ))
+    }
+
     /// An integer of a result of `operation` beyond ±(2⁵³ − 1).
     pub(crate) fn result_overflow(operation: &'static str) -> Self {
         Self::Overflow {
@@ -254,6 +263,17 @@ pub(crate) fn text(value: &JsValue, name: &str, operation: &str) -> Result<Strin
             "{operation}: {name} must be a string, not {}",
             type_of(value)
         ))
+    })
+}
+
+/// A text that the layer passes as `name` to `operation`, never a caller (the family of a key, the
+/// kind of an argument): a mismatch ([`Refusal::mismatch`]) for a value that is no string.
+pub(crate) fn layer_text(value: &JsValue, name: &str, operation: &str) -> Result<String, Refusal> {
+    value.as_string().ok_or_else(|| {
+        Refusal::mismatch(
+            operation,
+            format!("{name} is {}, no string", type_of(value)),
+        )
     })
 }
 
