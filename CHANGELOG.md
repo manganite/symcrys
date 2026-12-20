@@ -321,4 +321,14 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     whose members are named as the crate's variants, written, read and ordered as the crate does
     where it does.
 
+### Fixed
+
+- `Tensor::rotated` kept the intrinsic symmetry of the tensor only up to rounding, so that
+  `Tensor::new` could refuse a rotated tensor within the tolerance that its source was accepted
+  in, and neither the Python package (`pickle`) nor the npm package (`Tensor.fromJSON`) could make
+  every rotated tensor again. The rotated components are now projected onto the intrinsic
+  symmetry: the components related by it take their mean, with their signs, and a component it
+  forbids is zero, so that `Tensor::new` accepts the result at every tolerance. Fixed in 0.1.0,
+  the first release.
+
 [Unreleased]: https://github.com/manganite/symcrys_rust/commits/main

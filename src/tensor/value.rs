@@ -1,18 +1,18 @@
 //! A property tensor with its components: checked once, turned into another frame.
 
-use super::form::{component_count, signed_orbit};
+use super::form::{component_count, signed_orbit, vanishes};
 use super::spec::{TensorKind, TensorSpec};
 use crate::cartesian::OrthogonalMatrix;
 use crate::error::{Error, Result};
-use crate::math::transform_tensor;
+use crate::math::{mean, transform_tensor};
 use crate::tolerances::{Components, Tolerance};
 
 /// A property tensor in N dimensions: a specification and its Nⁿ Cartesian components, flat with
 /// the first index the slowest, in base N (`t_ijk` at `9i + 3j + k` in three dimensions, 0-based),
 /// as [`TensorForm::basis`](super::TensorForm::basis) gives a basis tensor. The components are
-/// finite. The intrinsic symmetry of the specification is checked by [`new`](Self::new) only,
-/// within the tolerance given there; a rotated tensor has the symmetry of the tensor it was rotated
-/// from, up to rounding and to the change of the largest component under rotation, and a tensor
+/// finite. The intrinsic symmetry of the specification is checked by [`new`](Self::new), within
+/// the tolerance given there, which keeps the components as given; a rotated tensor has it
+/// exactly, so that [`new`](Self::new) accepts its components at every tolerance, and a tensor
 /// read with the feature `serde` is read by its form and may lack it. Time parity plays no part in
 /// a value.
 #[derive(Debug, Clone, PartialEq)]
@@ -52,6 +52,51 @@ pub(crate) fn check_intrinsic_symmetry<const N: usize>(
     Ok(())
 }
 
+/// The components projected onto the intrinsic symmetry of the specification: on each orbit of a
+/// component under its signed permutations ([`signed_orbit`]), the members in ascending order
+/// v₁, …, vₖ, each times its sign relative to the first, are replaced by their [`mean`] m, each
+/// member by its sign times m; the components of an orbit that meets both signs are zero. This is
+/// the mean over the group of the signed permutations, the orthogonal projection onto the tensors
+/// with the intrinsic symmetry, which commutes with every rotation.
+fn project_onto_intrinsic_symmetry<const N: usize>(
+    spec: TensorSpec,
+    components: &mut [f64],
+    operation: &'static str,
+) -> Result<()> {
+    let perms = spec.intrinsic_symmetry().permutations(spec.rank());
+    if perms.is_empty() {
+        return Ok(());
+    }
+    let rank = spec.rank().number();
+    let mut done = vec![false; components.len()];
+    let mut values = Vec::new();
+    for seed in 0..components.len() {
+        if done[seed] {
+            continue;
+        }
+        // The orbits partition the components: the seed is the lowest of its orbit.
+        let mut members = signed_orbit::<N>(seed, rank, &perms);
+        for &(flat, _) in &members {
+            done[flat] = true;
+        }
+        if vanishes(&members) {
+            for &(flat, _) in &members {
+                components[flat] = 0.0;
+            }
+            continue;
+        }
+        members.sort_unstable_by_key(|&(flat, _)| flat);
+        values.clear();
+        // The signs are ±1 exactly.
+        values.extend(members.iter().map(|&(flat, sign)| sign * components[flat]));
+        let m = mean(&values, operation)?;
+        for &(flat, sign) in &members {
+            components[flat] = sign * m + 0.0;
+        }
+    }
+    Ok(())
+}
+
 impl<const N: usize> Tensor<N> {
     /// The tensor of the components, checked as [`new_with`](Self::new_with) checks it within
     /// [`EPSILON`](crate::EPSILON).
@@ -67,7 +112,10 @@ impl<const N: usize> Tensor<N> {
 
     /// The tensor of the components, checked: Nⁿ finite numbers for rank n, with the intrinsic
     /// symmetry of the specification within the tolerance, per component relative to the largest
-    /// (`docs/conventions.md`, "Tolerances").
+    /// (`docs/conventions.md`, "Tolerances"). The components are kept as given, a deviation within
+    /// the tolerance included: the tolerance decides whether they are accepted, it does not change
+    /// a caller's numbers. A computed result, as that of [`rotated`](Self::rotated), has the
+    /// intrinsic symmetry exactly.
     ///
     /// # Errors
     ///
@@ -122,14 +170,22 @@ impl<const N: usize> Tensor<N> {
     /// The tensor in the frame of an orthogonal matrix R, whose rows are the new axes in the old
     /// frame: `t′_{i…} = f · Σ R_{ia} … t_{a…}`, f = det R for an axial tensor and 1 for a polar
     /// one (ITC Vol. D § 1.1.3.2, eq. (1.1.3.2), p. 7; the sign of an axial tensor, § 1.1.4.5.3.3,
-    /// p. 14). An exact intrinsic symmetry is kept up to rounding; a deviation within the tolerance
-    /// stays one of the same size, relative to the largest component it may grow by a factor up to
-    /// Nⁿ⸍² as the largest component changes.
+    /// p. 14). The result has the intrinsic symmetry of the specification exactly, as the rotated
+    /// tensor has it mathematically: the rotated components are projected onto it, the members of
+    /// each orbit of a component under the signed permutations of the intrinsic symmetry set to
+    /// their mean, each with its sign (`v₁ + Σ(vᵢ − v₁)/k`, the members in ascending order of their
+    /// flat indices, within the least and the greatest of them), and the components of an orbit
+    /// that meets both signs to zero. The projection is the orthogonal one onto the tensors with
+    /// the intrinsic symmetry and commutes with the rotation: a tensor that
+    /// [`new_with`](Self::new_with) accepted within a tolerance turns into the rotation of its
+    /// symmetric part, up to rounding, and [`new`](Self::new) accepts the result at every
+    /// tolerance. A tensor
+    /// without intrinsic symmetry is only rotated.
     ///
     /// # Errors
     ///
     /// [`Error::OutOfRange`] for a component beyond `f64::MAX`, or one that is not zero and
-    /// underflows to zero.
+    /// underflows to zero, before or after the projection.
     pub fn rotated(&self, matrix: &OrthogonalMatrix<N>) -> Result<Self> {
         crate::error::named("Tensor::rotated", || {
             let sign = if self.spec.kind() == TensorKind::Axial && !matrix.is_proper() {
@@ -137,13 +193,14 @@ impl<const N: usize> Tensor<N> {
             } else {
                 1.0
             };
-            let components = transform_tensor(
+            let mut components = transform_tensor(
                 &self.components,
                 matrix.matrix().rows(),
                 self.spec.rank().number(),
                 sign,
                 "tensor rotation",
             )?;
+            project_onto_intrinsic_symmetry::<N>(self.spec, &mut components, "tensor rotation")?;
             Ok(Self::unchecked(self.spec, components))
         })
     }
