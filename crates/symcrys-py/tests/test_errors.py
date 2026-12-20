@@ -8,13 +8,24 @@ function raises is tested with the function.
 from __future__ import annotations
 
 import builtins
+import math
 import pickle
 from fractions import Fraction
 
 import pytest
 
 import symcrys
-from symcrys import ConventionalDefect, GroupDefect, ToleranceDefect
+from symcrys import (
+    CartesianGroup,
+    CartesianOp,
+    ConventionalDefect,
+    CoordinateChange,
+    GroupDefect,
+    TensorProperty,
+    ToleranceDefect,
+)
+from symcrys.crystal_classes import CrystalClass
+from symcrys.lattices import LatticeBasis
 
 
 def error_classes() -> list[type[symcrys.SymcrysError]]:
@@ -114,3 +125,51 @@ def test_a_class_of_reasons_has_no_value_of_its_own() -> None:
     for cls in (GroupDefect, ToleranceDefect, ConventionalDefect):
         with pytest.raises(TypeError, match=rf"^{cls.__name__} is made as one of its variants: "):
             cls()
+
+
+def test_the_kinds_of_error_that_only_input_far_from_the_crate_gives_are_raised() -> None:
+    # NotClosed: a, b, c in the ratio 1 : 1 + 3·10⁻⁶ : 1 + 6·10⁻⁶, between two distortions of m-3m:
+    # the tolerance 10⁻⁵ keeps two operations whose product distorts the cell beyond it.
+    operations = CrystalClass.MBar3M.default_setting().operations()
+    cell = LatticeBasis([[1, 0, 0], [0, 1.000003, 0], [0, 0, 1.000006]])
+    with pytest.raises(symcrys.NotClosedError) as not_closed:
+        cell.operations_in_bravais_group(operations, tolerance=1e-5)
+    error = not_closed.value
+    assert operations[error.left].compose(operations[error.right]) == operations[error.product]
+    # FormUnresolved: the identity turned by 0.2 rad about z, made exact within the tolerance 0.23
+    # as the group 1, whose deviation of about 0.2 per entry lies above the remainders of the
+    # components: the gyrotropic tensor, a symmetric tensor of rank 2 with its 6 dimensions under
+    # the group 1, is not resolved.
+    c, s = math.cos(0.2), math.sin(0.2)
+    turned = CartesianGroup([CartesianOp([[c, -s, 0], [s, c, 0], [0, 0, 1]])], tolerance=0.23)
+    identified = turned.point_group()
+    assert identified is not None and identified.key() is CrystalClass.One
+    with pytest.raises(symcrys.FormUnresolvedError) as unresolved:
+        turned.tensor_form(TensorProperty.Gyrotropic.spec())
+    assert unresolved.value.dimension == 6 and unresolved.value.pivots != 6
+
+
+def test_a_fraction_whose_denominator_reads_zero_is_refused_by_the_crate() -> None:
+    # DivisionByZero: a `Fraction` of Python has a positive denominator, but the package reads the
+    # parts of a subclass as it gives them, and the crate refuses a zero denominator.
+    class ZeroDenominator(Fraction):
+        @property
+        def denominator(self) -> int:
+            return 0
+
+    with pytest.raises(symcrys.DivisionByZeroError) as zero:
+        CoordinateChange([[1]], [ZeroDenominator(1, 2)])
+    assert zero.value.operation == "CoordinateChange"
+    assert str(zero.value).startswith("CoordinateChange: ")
+
+
+# The other kinds of the crate's error that no test of the package raises cannot be reached from
+# Python:
+# - `NotIntegerError` is the refusal of the crate's conversion of a matrix of fractions into one of
+#   integers alone, a method of the crate's matrices, which are arrays in the package (rule N).
+# - `AmbiguousError` is the refusal of a symbol that names several groups, or several settings
+#   without the default among those that meet the qualifier or the criteria of the query, which
+#   no symbol of the crate does (the crate's test of its readings).
+# - `NotGroupError` is the refusal of a site symmetry whose operations are no group, which only a
+#   site symmetry made of its fields can be, and a `SiteSymmetry` of the package is made by the
+#   crate only; the groups of a caller are closed before they are checked.
