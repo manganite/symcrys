@@ -13,17 +13,18 @@ use symcrys::line_point_groups::LinePointGroup;
 use symcrys::magnetic_point_groups::{BlackWhitePointGroup, MagneticPointGroup};
 use symcrys::plane_groups::PlaneGroup;
 use symcrys::plane_point_groups::PlanePointGroup;
-use symcrys::{Rational, Setting as CrateSetting, Tolerance, Vector};
+use symcrys::{Rational, Setting as CrateSetting, Tolerance, Vector, WyckoffDistanceOptions};
 
 use crate::boundary::{
-    Keyword, Kind, Of, Place, Refusal, Result, Takes, VectorInput, article, float, is_number,
-    is_sequence, list, object, quoted, reduced, remedy_of_argument, text, type_name,
+    Keyword, Kind, Of, Place, Refusal, Result, Takes, VectorInput, article, instance, is_number,
+    is_sequence, list, object, quoted, reduced, remedy_of_argument, text, tolerance_of, type_name,
 };
 use crate::descriptions::{Described, SymbolPosition};
 use crate::elements::{AsymmetricUnit, SymmetryElement};
 use crate::forms::CrystalForm;
 use crate::indices::{Hkl, Uvw};
 use crate::keys::Key;
+use crate::lattice::{CellRestrictions, LatticeBasis};
 use crate::operations::SymOp;
 use crate::positions::{WyckoffDistance, WyckoffPosition};
 use crate::sites::{OrbitEntry, SiteSymmetry};
@@ -636,38 +637,81 @@ impl Setting {
     }
 
     /// The distance of the point `point` to every Wyckoff position, in the order of
-    /// `wyckoff_positions`, each with the point of the position nearest to it, measured per
-    /// coordinate modulo the lattice as the site symmetry measures it, of an exact point, an
-    /// array-like of `int` and `Fraction`: exact distances and nearest points.
+    /// `wyckoff_positions`, each with the point of the position nearest to it. Of an exact point,
+    /// an array-like of `int` and `Fraction`: exact distances and nearest points, measured per
+    /// coordinate modulo the lattice as the site symmetry measures it. Of a point in floating
+    /// point, an array-like with a `float`: in floating point, per coordinate, or with a
+    /// `lattice_basis`, the Cartesian vectors of the cell of the setting, Euclidean in its
+    /// metric, the nearest point the Euclidean nearest one; the basis must keep the metric under
+    /// every operation of the group within `tolerance`, a tolerance of metric tensors, `EPSILON`
+    /// where it is not given, as `LatticeBasis.operations_in_bravais_group` decides it (for a
+    /// group with a point group other than 1 and -1 only a basis of its conventional cell).
     ///
-    /// Raises `TypeError` for a point that is no array-like or one in floating point, which the
-    /// package does not answer, `ValueError` for a point of another dimension, and
-    /// `OverflowError` where an exact distance or point does not fit.
+    /// Raises `MetricNotKeptError` for a basis whose metric an operation of the group does not
+    /// keep, `NotFiniteError` for a coordinate that is not finite, `OutOfRangeError` for a
+    /// distance or a coordinate in floating point beyond its range or a distance that is not zero
+    /// and rounds to zero, `InvalidToleranceError` for a tolerance that cannot hold,
+    /// `TypeError` for a point that is no array-like, a basis that is no `LatticeBasis`, or an
+    /// exact point with a basis or a tolerance, `ValueError` for a point or a basis of another
+    /// dimension, and `OverflowError` where an exact distance or point does not fit, or, with a
+    /// basis, an image of a lattice vector under the normals of a position.
     ///
     /// >>> from fractions import Fraction
     /// >>> from symcrys.frieze_groups import FriezeGroup
     /// >>> p2mg = FriezeGroup.P2mg.default_setting()
     /// >>> [d.distance for d in p2mg.wyckoff_distances([Fraction(1, 10), Fraction(7, 3)])]
     /// [Fraction(0, 1), Fraction(3, 20), Fraction(7, 3)]
-    // The distances of a point in floating point take the options of the crate's
-    // `wyckoff_distances_with`, a `LatticeBasis` among them, which the package binds with the
-    // lattices; so the package answers the distances of an exact point only.
+    /// >>> from symcrys.lattices import LatticeBasis
+    /// >>> basis = LatticeBasis([[2.0, 0.0], [0.0, 3.0]])
+    /// >>> distances = FriezeGroup.P2mm.default_setting().wyckoff_distances([0.2, 0.5], lattice_basis=basis)
+    /// >>> by_letter = {d.position.letter(): d.distance for d in distances}
+    /// >>> by_letter["d"], by_letter["c"]
+    /// (0.4, 1.5)
+    #[pyo3(signature = (point, *, lattice_basis = None, tolerance = Keyword::default()))]
     fn wyckoff_distances<'py>(
         &self,
         py: Python<'py>,
         point: &Bound<'_, PyAny>,
+        lattice_basis: Option<&Bound<'_, PyAny>>,
+        tolerance: Keyword<'_>,
     ) -> Result<Bound<'py, PyAny>> {
         const OPERATION: &str = "Setting.wyckoff_distances";
-        let input = self::point(point, Place::argument(OPERATION, "point"))?;
-        if input.kind()? == Kind::Float {
-            return Err(Refusal::Type(format!(
-                "{OPERATION}: the package answers it for an exact point (int, Fraction), not for \
-                 a point in floating point"
-            )));
+        let tolerance = tolerance_of(tolerance, OPERATION)?;
+        let basis_place = Place::argument(OPERATION, "lattice_basis");
+        let lattice_basis = lattice_basis.filter(|b| !b.is_none());
+        if let Some(b) = lattice_basis {
+            instance::<LatticeBasis>(b, basis_place, "LatticeBasis")?;
         }
+        let input = self::point(point, Place::argument(OPERATION, "point"))?;
         on_every_setting!(&self.0, "wyckoff_distances", |s, K, N| {
-            let v = input.vector::<Rational, N>(THE_SETTING)?;
-            WyckoffDistance::list(py, s.wyckoff_distances(v).of(OPERATION)?)
+            match PointOf::<N>::read(input, tolerance, OPERATION)? {
+                PointOf::Exact(v) => {
+                    if lattice_basis.is_some() {
+                        return Err(Refusal::Type(format!(
+                            "{OPERATION}: the distances of an exact point are measured per \
+                             coordinate: pass a lattice basis with a point in floating point only"
+                        )));
+                    }
+                    WyckoffDistance::list(py, s.wyckoff_distances(v).of(OPERATION)?)
+                }
+                PointOf::Float(v, None) if lattice_basis.is_none() => {
+                    WyckoffDistance::list(py, s.wyckoff_distances(v).of(OPERATION)?)
+                }
+                PointOf::Float(v, tolerance) => {
+                    let mut options = WyckoffDistanceOptions::default();
+                    if let Some(b) = lattice_basis {
+                        options = options.lattice_basis(LatticeBasis::of_dimension::<N>(
+                            b,
+                            basis_place,
+                            THE_SETTING,
+                        )?);
+                    }
+                    if let Some(t) = tolerance {
+                        options = options.tolerance(Tolerance::try_from(t).of(OPERATION)?);
+                    }
+                    WyckoffDistance::list(py, s.wyckoff_distances_with(v, options).of(OPERATION)?)
+                }
+            }
         })
     }
 
@@ -804,6 +848,49 @@ impl Setting {
         )
     }
 
+    /// The lattice basis of the setting in the Cartesian frame of the crate, a `LatticeBasis`:
+    /// the matrix B whose columns are the basis vectors, so that R = B·W·B⁻¹ for every operation.
+    /// It is the identity, but for hexagonal axes the hexagonal basis, whose first two columns
+    /// are (1, 0) and (−1/2, √3/2) in the plane of x and y, of the cell of edges 1, and for
+    /// rhombohedral axes the obverse basis of that hexagonal cell (ITA 2016 Table 1.5.1.1,
+    /// p. 78). For the monoclinic and triclinic classes it is the basis in which their operations
+    /// are taken; the basis of a crystal's own cell is `CellParameters.lattice_basis`.
+    ///
+    /// Raises `TypeError` for a setting of a family other than the point groups.
+    ///
+    /// >>> from symcrys.plane_point_groups import PlanePointGroup
+    /// >>> PlanePointGroup.FourMm.default_setting().lattice_basis().basis()
+    /// array([[1., 0.],
+    ///        [0., 1.]])
+    fn lattice_basis<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+        on_setting!(
+            &self.0,
+            "lattice_basis",
+            [CrystalClass: 3, PlanePointGroup: 2, LinePointGroup: 1],
+            |s, K, N| LatticeBasis::result(py, s.lattice_basis())
+        )
+    }
+
+    /// The restrictions on the parameters of the conventional cell of the setting (ITA 2016 Table
+    /// 2.1.1.1, p. 143), a `CellRestrictions`: which edges and angles are equal, which angles are
+    /// fixed, which parameters are left to be determined and which angle is conventionally taken
+    /// non-acute; those of the conventional coordinate system of the setting, with the unique
+    /// axis of a monoclinic setting, computed from the metric tensors that the operations keep.
+    ///
+    /// Raises `TypeError` for a setting of a family other than the point groups.
+    ///
+    /// >>> from symcrys.crystal_classes import CrystalClass
+    /// >>> CrystalClass.Bar3M.setting(3).cell_restrictions().parameters
+    /// [<CellParameter.A: 'a'>, <CellParameter.Alpha: 'α'>]
+    fn cell_restrictions<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+        on_setting!(
+            &self.0,
+            "cell_restrictions",
+            [CrystalClass: 3, PlanePointGroup: 2, LinePointGroup: 1],
+            |s, K, N| Ok(Bound::new(py, CellRestrictions(s.cell_restrictions()))?.into_any())
+        )
+    }
+
     fn __str__(&self) -> String {
         every_setting!(&self.0, |s, K| s.to_string())
     }
@@ -839,15 +926,6 @@ impl Setting {
 
 /// What a refusal of the dimension of an argument names as of the dimension of the setting.
 const THE_SETTING: &str = "the setting";
-
-/// The tolerance that a caller passes to `operation`, a number; `None` where it passes none, so
-/// that the crate applies its default.
-fn tolerance_of(tolerance: Keyword<'_>, operation: &'static str) -> Result<Option<f64>> {
-    tolerance
-        .0
-        .map(|t| float(&t, Place::argument(operation, "tolerance")))
-        .transpose()
-}
 
 /// Refuses a tolerance given to `operation` with `what`, a site that the crate decides exactly.
 fn exact_only(tolerance: Option<f64>, operation: &str, what: &str) -> Result<()> {

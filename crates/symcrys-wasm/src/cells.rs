@@ -14,7 +14,7 @@ use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
 
 use crate::arrays::{integers_result, rationals_result};
-use crate::boundary::{Refusal, byte_of, integer, to_js};
+use crate::boundary::{Refusal, integer, to_js};
 use crate::flat::Flat;
 use crate::names::{
     Member, Named, compare_function, default_function, format_function, member, named,
@@ -317,15 +317,20 @@ pub fn cell_choice_number(
 ///
 /// # Errors
 ///
-/// The refusals of the boundary for `n`, a `RangeError` beyond the numbers of a `u8`, and the
-/// crate's refusal of a number that is no cell choice.
+/// The refusals of the boundary for `n`, a `RangeError` that names the numbers of the cell choices
+/// beyond those the crate reads (0 to 255), and the crate's refusal of any other number that is
+/// no cell choice.
 #[wasm_bindgen]
 pub fn cell_choice_from(
     #[wasm_bindgen(unchecked_param_type = "number")] n: &JsValue,
 ) -> Result<String, JsValue> {
     const OPERATION: &str = "CellChoice.from";
     let n = integer(n, "n", OPERATION)?;
-    let byte = byte_of(n, "n", OPERATION)?;
+    let byte = u8::try_from(n).map_err(|_| {
+        Refusal::Range(format!(
+            "{OPERATION}: n must be 1, 2 or 3, the numbers of the cell choices, not {n}"
+        ))
+    })?;
     let choice = CellChoice::try_from(byte).map_err(Refusal::of(OPERATION))?;
     Ok(choice.name().to_owned())
 }

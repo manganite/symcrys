@@ -47,19 +47,9 @@ CartesianOperationDescription::has_time_reversal
 CartesianOperationDescription::kind
 CartesianOperationDescription::n
 CartesianOperationDescription::sense
-CoordinateChange::direction
-CoordinateChange::face
-DirectVector
 FamilyGroupMap
 FamilyGroupMap::correspondence
 FamilyGroupMap::setting
-Hkil
-Hkil::indices
-Hkil::new
-Hkil::to_hkl
-Hkl::reduced
-Hkl::to_hkil
-Hkl::zone_axis
 IntrinsicSymmetry
 IntrinsicSymmetry::applies_at
 MagneticGroupKey
@@ -87,16 +77,13 @@ PointGroupMap::coset
 PointGroupMap::operations
 PointGroupMap::orbit
 PointGroupMap::site_symmetry
-ReciprocalVector
 Setting::cartesian_generators
 Setting::cartesian_group
 Setting::cartesian_operations
-Setting::cell_restrictions
 Setting::describe_operations (overload: any family)
 Setting::family_group_map
 Setting::generators (overload: any family)
 Setting::generators (overload: magnetic)
-Setting::lattice_basis
 Setting::operations (overload: any family)
 Setting::operations (overload: magnetic)
 Setting::point_group_map
@@ -110,7 +97,6 @@ Setting::site_symmetry (overload: magnetic, exact point)
 Setting::site_symmetry (overload: magnetic, point in floating point)
 Setting::tensor_form
 Setting::unitary_subgroup
-Setting::wyckoff_distances (overload: point in floating point)
 Setting::wyckoff_position (overload: any family, exact point)
 Setting::wyckoff_position (overload: any family, point in floating point)
 Setting::wyckoff_position (overload: magnetic, exact point)
@@ -144,110 +130,14 @@ TensorSpec::kind
 TensorSpec::new
 TensorSpec::rank
 TimeParity
-Uvtw
-Uvtw::indices
-Uvtw::new
-Uvtw::to_uvw
-Uvw::reduced
-Uvw::to_uvtw
 VoigtFactor
 VoigtFactor::factor
 [only] symcrys.magnetic_point_groups:MagneticPointGroup.kind
 impl From<TensorProperty> for MagneticTensorProperty
 impl From<TensorSpec> for MagneticTensorSpec
 impl From<crystal_classes::CrystalClass> for magnetic_point_groups::MagneticPointGroup
-impl From<lattices::CellAngle> for lattices::CellParameter
 impl From<magnetic_point_groups::BlackWhitePointGroup> for magnetic_point_groups::MagneticPointGroup
-impl TryFrom<u8> for lattices::CellChoice
 impl TryFrom<usize> for TensorRank
-lattices::BodyCentredTetragonalCell
-lattices::BravaisLattice
-lattices::BravaisLattice::conventional_cell
-lattices::BravaisLattice::symbol
-lattices::CellAngle
-lattices::CellAngle::symbol
-lattices::CellAngles
-lattices::CellAngles::alpha
-lattices::CellAngles::beta
-lattices::CellAngles::gamma
-lattices::CellAngles::is_cell
-lattices::CellChoice
-lattices::CellChoice::number
-lattices::CellParameter
-lattices::CellParameter::symbol
-lattices::CellParameters
-lattices::CellParameters::a
-lattices::CellParameters::alpha
-lattices::CellParameters::angles
-lattices::CellParameters::b
-lattices::CellParameters::beta
-lattices::CellParameters::c
-lattices::CellParameters::gamma
-lattices::CellParameters::lattice_basis
-lattices::CellRestrictions
-lattices::CellRestrictions::equal_parameters
-lattices::CellRestrictions::fixed_angles
-lattices::CellRestrictions::non_acute_angles
-lattices::CellRestrictions::parameters
-lattices::CentredCubicCell
-lattices::CentredOrthorhombicCell
-lattices::CentredOrthorhombicCell::Conventional
-lattices::CentredOrthorhombicCell::Primitive
-lattices::HexagonalCell
-lattices::LatticeBasis
-lattices::LatticeBasis::angle_between_directions
-lattices::LatticeBasis::angle_between_faces
-lattices::LatticeBasis::basis
-lattices::LatticeBasis::direction
-lattices::LatticeBasis::face_normal
-lattices::LatticeBasis::metric
-lattices::LatticeBasis::new
-lattices::LatticeBasis::operations_in_bravais_group
-lattices::LatticeBasis::parameters
-lattices::LatticeBasis::reciprocal
-lattices::LatticeCell
-lattices::LatticeCell::AP
-lattices::LatticeCell::CF
-lattices::LatticeCell::CI
-lattices::LatticeCell::CP
-lattices::LatticeCell::HP
-lattices::LatticeCell::HR
-lattices::LatticeCell::MP
-lattices::LatticeCell::MS
-lattices::LatticeCell::OF
-lattices::LatticeCell::OI
-lattices::LatticeCell::OP
-lattices::LatticeCell::OS
-lattices::LatticeCell::TI
-lattices::LatticeCell::TP
-lattices::LatticeCell::basis
-lattices::LatticeCell::change_to
-lattices::LatticeCell::lattice
-lattices::LatticeSystem::bravais_lattices
-lattices::MonoclinicCell
-lattices::MonoclinicCell::cell_choice
-lattices::MonoclinicCell::unique_axis
-lattices::OrthorhombicSetting
-lattices::OrthorhombicSetting::basis
-lattices::OrthorhombicSetting::symbol
-lattices::PlaneCellParameters
-lattices::PlaneCellParameters::a
-lattices::PlaneCellParameters::b
-lattices::PlaneCellParameters::gamma
-lattices::PlaneCellParameters::lattice_basis
-lattices::PlaneLatticeSystem::bravais_lattices
-lattices::PrimitiveTetragonalCell
-lattices::RhombohedralCell
-lattices::RhombohedralCell::A1
-lattices::RhombohedralCell::A2
-lattices::RhombohedralCell::A3
-lattices::RhombohedralCell::C1
-lattices::RhombohedralCell::C2
-lattices::RhombohedralCell::C3
-lattices::RhombohedralCell::Hexagonal
-lattices::RhombohedralCell::Rhombohedral
-lattices::RhombohedralSetting
-lattices::TripleHexagonalCell
 magnetic_point_groups::BlackWhitePointGroup::crystal_class
 magnetic_point_groups::BlackWhitePointGroup::symbol
 magnetic_point_groups::MagneticPointGroup::BlackWhite

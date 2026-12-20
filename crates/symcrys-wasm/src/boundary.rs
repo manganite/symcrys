@@ -317,8 +317,8 @@ fn integer_of(x: f64, name: &str, operation: &'static str) -> Result<i64, Refusa
 }
 
 /// The integer `n`, the argument `name` of `operation`, as a value of a field that the crate holds
-/// as a `u8` (an n of a description or of a symmetry element, a number of a cell choice): a
-/// `RangeError` beyond 0 to 255, in one text for every such field.
+/// as a `u8` (an n of a description or of a symmetry element): a `RangeError` beyond 0 to 255, in
+/// one text for every such field.
 pub(crate) fn byte_of(n: i64, name: &str, operation: &str) -> Result<u8, Refusal> {
     u8::try_from(n).map_err(|_| {
         Refusal::Range(format!(

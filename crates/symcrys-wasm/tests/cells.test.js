@@ -241,7 +241,7 @@ test('a member or a cell of no type of the crate is refused', () => {
     operation: 'CellChoice.from',
     reason: 'the number is no cell choice: pass 1, 2 or 3',
   });
-  throwsError(() => CellChoice.from(256), RangeError, 'CellChoice.from: n must be an integer from 0 to 255, not 256');
+  throwsError(() => CellChoice.from(256), RangeError, 'CellChoice.from: n must be 1, 2 or 3, the numbers of the cell choices, not 256');
   throwsError(() => CellChoice.from(1.5), TypeError, 'CellChoice.from: n must be an integer, not 1.5');
   throwsKind(() => CellChoice.from(2 ** 53), 'Overflow', { operation: 'CellChoice.from' });
 });
