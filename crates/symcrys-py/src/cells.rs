@@ -6,8 +6,6 @@
 //! and makes the object of the variant of a result. Their methods, hashes and defaults are
 //! functions of this module, which the classes of the layer call.
 
-use std::hash::{DefaultHasher, Hash, Hasher};
-
 use pyo3::prelude::{Bound, PyAny, PyAnyMethods, PyResult, Python, pyclass, pyfunction};
 use pyo3::pymethods;
 use pyo3::types::{PyTuple, PyType, PyTypeMethods};
@@ -15,7 +13,7 @@ use symcrys::lattices::{
     CentredOrthorhombicCell, LatticeCell, MonoclinicCell as CrateMonoclinicCell, RhombohedralCell,
 };
 
-use crate::boundary::{Of, Place, Refusal, Result, instance, matrix_result, type_name};
+use crate::boundary::{Of, Place, Refusal, Result, hashed, instance, matrix_result, type_name};
 use crate::change::CoordinateChange;
 use crate::vocabulary::Member;
 
@@ -25,13 +23,6 @@ const MODULE: &str = "symcrys.lattices";
 /// The class `name` of the module of the lattices of the layer.
 fn class<'py>(py: Python<'py>, name: &str) -> PyResult<Bound<'py, PyAny>> {
     py.import(MODULE)?.getattr(name)
-}
-
-/// The hash of a value of the crate.
-fn hashed(value: &impl Hash) -> u64 {
-    let mut hasher = DefaultHasher::new();
-    value.hash(&mut hasher);
-    hasher.finish()
 }
 
 /// A cell of a monoclinic lattice: its unique axis and its cell choice (ITA 2016 Table 1.5.1.1,

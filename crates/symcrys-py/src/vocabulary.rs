@@ -27,7 +27,8 @@ use symcrys::plane_point_groups::{PlaneCrystalFamily, PlaneCrystalFormType, Plan
 use symcrys::{AffineOperationKind, OperationKind, Sense, SymmetryElementKind, TensorProperty};
 
 use crate::boundary::{
-    Of, Place, Refusal, Result, integer, is_number, list, matrix_result, object, text, type_name,
+    Of, Place, Refusal, Result, hashed, integer, is_number, list, matrix_result, object, text,
+    type_name,
 };
 use crate::cells::lattice_cell_object;
 use crate::keys::Key;
@@ -490,7 +491,9 @@ pub(crate) fn cell_parameter_read(value: &Bound<'_, PyAny>) -> PyResult<&'static
 
 /// The name of the member of `CellChoice` that the class makes of `value`: the cell choice that
 /// the crate reads in a text (`FromStr`), or the cell choice of its number, an `int` (`TryFrom`),
-/// which the crate takes from 0 to 255; the operation named as the class (a constructor, rule X).
+/// which the crate reads from 0 to 255, refusing one of no cell choice, and the binding refuses
+/// beyond (a `ValueError` that names the numbers of the cell choices); the operation named as the
+/// class (a constructor, rule X).
 #[pyfunction]
 pub(crate) fn cell_choice_read(value: &Bound<'_, PyAny>) -> PyResult<&'static str> {
     const OPERATION: &str = "CellChoice";
@@ -508,7 +511,7 @@ pub(crate) fn cell_choice_read(value: &Bound<'_, PyAny>) -> PyResult<&'static st
     let n = integer(value, place)?;
     let number = u8::try_from(n).map_err(|_| {
         Refusal::Value(format!(
-            "{OPERATION}: {place} is {n}, where the crate takes a number from 0 to 255"
+            "{OPERATION}: {place} is {n}, where the cell choices are numbered 1, 2 and 3"
         ))
     })?;
     Ok(CellChoice::try_from(number).of(OPERATION)?.name())
@@ -560,10 +563,7 @@ pub(crate) fn eigensymmetry_text(value: &Bound<'_, PyAny>) -> PyResult<String> {
 /// eigensymmetries.
 #[pyfunction]
 pub(crate) fn eigensymmetry_hash(value: &Bound<'_, PyAny>) -> PyResult<u64> {
-    use std::hash::{DefaultHasher, Hash, Hasher};
-    let mut hasher = DefaultHasher::new();
-    eigensymmetry_of(value)?.hash(&mut hasher);
-    Ok(hasher.finish())
+    Ok(hashed(&eigensymmetry_of(value)?))
 }
 
 /// The eigensymmetry that the crate reads in `text` (`FromStr`): `Eigensymmetry.parse(text)`.

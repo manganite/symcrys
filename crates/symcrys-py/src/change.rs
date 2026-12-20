@@ -7,7 +7,7 @@ use symcrys::{CoordinateChange as Change, Hkl as CrateHkl, Rational, Tolerance, 
 
 use crate::boundary::{
     GivenAs, Keyword, Kind, MatrixInput, Of, Place, Refusal, Result, Takes, VectorInput,
-    by_dimension, count, dimension, float, matrix_result, type_name, vector_result,
+    by_dimension, count, dimension, matrix_result, tolerance_of, type_name, vector_result,
 };
 use crate::dimensions::Pick;
 use crate::indices::{AnyHkl, AnyUvw};
@@ -194,10 +194,7 @@ impl CoordinateChange {
         let linear = MatrixInput::read(linear, place, Takes::Real)?;
         let n = dimension_of(&linear, place)?;
         let shift = VectorInput::read(shift, Place::argument(OPERATION, "shift"), Takes::Real)?;
-        let tolerance = tolerance
-            .0
-            .map(|t| float(&t, Place::argument(OPERATION, "tolerance")))
-            .transpose()?;
+        let tolerance = tolerance_of(tolerance, OPERATION)?;
         by_dimension!(n, read(linear, shift, tolerance, OPERATION)).map(Self)
     }
 

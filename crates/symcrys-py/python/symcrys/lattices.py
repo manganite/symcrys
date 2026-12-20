@@ -349,6 +349,11 @@ class CellChoice(_Written, _Read, _Default):
     value is its number as a text; the class makes the member from it and from its number, an
     `int`.
 
+    Raises `InvalidInputError` for a number of no cell choice, `ValueError` for one below 0 or
+    above 255 (the cell choices are numbered 1, 2 and 3), `ParseError` for a text of no cell
+    choice, `TypeError` for a value that is neither a `str` nor an `int`, and `OverflowError` for
+    an `int` beyond the 64-bit integers.
+
     The crate's ``CellChoice``: <https://docs.rs/symcrys/latest/symcrys/lattices/enum.CellChoice.html>.
 
     >>> CellChoice(2)

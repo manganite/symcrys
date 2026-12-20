@@ -16,8 +16,8 @@ use symcrys::plane_point_groups::PlanePointGroup;
 use symcrys::{Rational, Setting as CrateSetting, Tolerance, Vector, WyckoffDistanceOptions};
 
 use crate::boundary::{
-    Keyword, Kind, Of, Place, Refusal, Result, Takes, VectorInput, article, float, instance,
-    is_number, is_sequence, list, object, quoted, reduced, remedy_of_argument, text, type_name,
+    Keyword, Kind, Of, Place, Refusal, Result, Takes, VectorInput, article, instance, is_number,
+    is_sequence, list, object, quoted, reduced, remedy_of_argument, text, tolerance_of, type_name,
 };
 use crate::descriptions::{Described, SymbolPosition};
 use crate::elements::{AsymmetricUnit, SymmetryElement};
@@ -653,7 +653,8 @@ impl Setting {
     /// and rounds to zero, `InvalidToleranceError` for a tolerance that cannot hold,
     /// `TypeError` for a point that is no array-like, a basis that is no `LatticeBasis`, or an
     /// exact point with a basis or a tolerance, `ValueError` for a point or a basis of another
-    /// dimension, and `OverflowError` where an exact distance or point does not fit.
+    /// dimension, and `OverflowError` where an exact distance or point does not fit, or, with a
+    /// basis, an image of a lattice vector under the normals of a position.
     ///
     /// >>> from fractions import Fraction
     /// >>> from symcrys.frieze_groups import FriezeGroup
@@ -925,15 +926,6 @@ impl Setting {
 
 /// What a refusal of the dimension of an argument names as of the dimension of the setting.
 const THE_SETTING: &str = "the setting";
-
-/// The tolerance that a caller passes to `operation`, a number; `None` where it passes none, so
-/// that the crate applies its default.
-fn tolerance_of(tolerance: Keyword<'_>, operation: &'static str) -> Result<Option<f64>> {
-    tolerance
-        .0
-        .map(|t| float(&t, Place::argument(operation, "tolerance")))
-        .transpose()
-}
 
 /// Refuses a tolerance given to `operation` with `what`, a site that the crate decides exactly.
 fn exact_only(tolerance: Option<f64>, operation: &str, what: &str) -> Result<()> {

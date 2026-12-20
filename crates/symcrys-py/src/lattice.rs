@@ -16,7 +16,7 @@ use symcrys::{Magnetic, NonMagnetic, PointOp, TimeReversal, Tolerance};
 
 use crate::boundary::{
     GivenAs, Keyword, MatrixInput, Of, Place, Refusal, Result, Takes, by_dimension, dimension,
-    float, instance, list, matrix_result, object, type_name, vector_result,
+    float, instance, list, matrix_result, object, tolerance_of, type_name, vector_result,
 };
 use crate::dimensions::{Pick, dimensional, with_dimension};
 use crate::indices::{AnyHkl, AnyUvw};
@@ -140,8 +140,9 @@ impl LatticeBasis {
     /// point, of the dimension of the basis.
     ///
     /// Raises `ZeroVectorError` for the zero vector, `NotFiniteError` for a coefficient that is
-    /// not finite, `ValueError` for a vector of another dimension, and `TypeError` for a value of
-    /// another type.
+    /// not finite, `ValueError` for a vector of another dimension, `TypeError` for a value of
+    /// another type, and `OverflowError` for an entry beyond the integers or fractions that the
+    /// crate holds.
     ///
     /// >>> from symcrys import Uvw
     /// >>> LatticeBasis([[2.0, 0.0], [0.0, 3.0]]).direction(Uvw(0, 5))
@@ -306,10 +307,7 @@ impl LatticeBasis {
                 in_bravais_group::<N, NonMagnetic>(b, operations, tolerance)
             }
         }
-        let tolerance = tolerance
-            .0
-            .map(|t| float(&t, Place::argument(OPERATION, "tolerance")))
-            .transpose()?;
+        let tolerance = tolerance_of(tolerance, OPERATION)?;
         let place = Place::argument(OPERATION, "operations");
         let operations = operation_list(operations, place)?;
         with_dimension!(&self.0, AnyBasis, |b| of(b, &operations, tolerance, place))
@@ -472,7 +470,8 @@ impl CellParameters {
     /// The parameters of the fields `a`, `b`, `c`, `alpha`, `beta` and `gamma`, each a `float`
     /// (an `int` as the `float` of its value), the angles in degrees.
     ///
-    /// Raises `TypeError` for a field that is no number.
+    /// Raises `TypeError` for a field that is no number, `ValueError` for a sequence or an array
+    /// where a number is asked, and `OverflowError` for an `int` beyond the 64-bit integers.
     ///
     /// >>> CellParameters(a=3, b=4, c=5, alpha=90, beta=100, gamma=90).beta
     /// 100.0
@@ -626,7 +625,8 @@ impl PlaneCellParameters {
     /// The parameters of the fields `a`, `b` and `gamma`, each a `float` (an `int` as the `float`
     /// of its value), the angle in degrees.
     ///
-    /// Raises `TypeError` for a field that is no number.
+    /// Raises `TypeError` for a field that is no number, `ValueError` for a sequence or an array
+    /// where a number is asked, and `OverflowError` for an `int` beyond the 64-bit integers.
     ///
     /// >>> PlaneCellParameters(a=1, b=1, gamma=120).gamma
     /// 120.0
@@ -728,7 +728,8 @@ impl CellAngles {
     /// The angles of the fields `alpha`, `beta` and `gamma` in degrees, each a `float` (an `int`
     /// as the `float` of its value).
     ///
-    /// Raises `TypeError` for a field that is no number.
+    /// Raises `TypeError` for a field that is no number, `ValueError` for a sequence or an array
+    /// where a number is asked, and `OverflowError` for an `int` beyond the 64-bit integers.
     ///
     /// >>> CellAngles(alpha=60, beta=60, gamma=60).alpha
     /// 60.0

@@ -334,6 +334,23 @@ impl<'a, 'py> FromPyObject<'a, 'py> for Keyword<'py> {
     }
 }
 
+/// The tolerance that a caller passes to `operation` as the keyword `tolerance`, a number; `None`
+/// where it passes none, so that the crate applies its default (rule O).
+pub(crate) fn tolerance_of(tolerance: Keyword<'_>, operation: &'static str) -> Result<Option<f64>> {
+    tolerance
+        .0
+        .map(|t| float(&t, Place::argument(operation, "tolerance")))
+        .transpose()
+}
+
+/// The hash of a value of the crate, `hash()` of the object that holds it: equal for equal values.
+pub(crate) fn hashed(value: &impl std::hash::Hash) -> u64 {
+    use std::hash::Hasher;
+    let mut hasher = std::hash::DefaultHasher::new();
+    value.hash(&mut hasher);
+    hasher.finish()
+}
+
 /// A number of a caller at `place`: a `float` of any precision or an integer, as a
 /// floating-point number.
 pub(crate) fn float(value: &Bound<'_, PyAny>, place: Place<'_>) -> Result<f64> {

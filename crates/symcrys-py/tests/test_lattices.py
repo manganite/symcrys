@@ -237,6 +237,20 @@ def test_the_indices_are_refused_where_the_crate_refuses_them() -> None:
     assert unread.value.input == "(2-1-10)"
     with pytest.raises(ValueError, match="^Hkil: 3 indices given, where the crate takes 4$"):
         Hkil(1, 0, 0)  # type: ignore[call-overload]
+    with pytest.raises(ValueError, match="^Uvtw: 5 indices given, where the crate takes 4$"):
+        Uvtw(1, 0, -1, 0, 0)  # type: ignore[call-overload]
+    # A lone argument that is neither a text nor a number is refused as an index, as an entry of
+    # `Uvw` is: a sequence where a number is asked a `ValueError`, another type a `TypeError`.
+    with pytest.raises(ValueError, match="^Hkil: index 0 is a sequence or an array, where a "
+                                         "number is asked$"):
+        Hkil([1, -1, 0, 0])  # type: ignore[call-overload]
+    with pytest.raises(ValueError, match="^Uvw: index 0 is a sequence or an array, where a "
+                                         "number is asked$"):
+        Uvw([1, 0, 0])  # type: ignore[call-overload]
+    with pytest.raises(TypeError, match="^Hkil: index 0 must be an int, not bytes$"):
+        Hkil(b"(1-100)")  # type: ignore[call-overload]
+    with pytest.raises(TypeError, match="^Uvtw: index 0 must be an int, not NoneType$"):
+        Uvtw(None)  # type: ignore[call-overload]
     with pytest.raises(TypeError, match="^Uvtw: index 1 must be an int, not float$"):
         Uvtw(1, 0.0, -1, 0)  # type: ignore[call-overload]
     with pytest.raises(symcrys.OverflowError, match="^Hkil: index 0 is 9223372036854775808"):
@@ -477,7 +491,8 @@ def bravais_expected(operations: list[SymOp[Any, None]], g: np.ndarray[Any, Any]
     § 1.3.3.1, p. 29), derived here with NumPy."""
     return [
         i for i, op in enumerate(operations)
-        if np.allclose(op.linear_part().T @ g @ op.linear_part(), g, rtol=1e-12, atol=0)
+        if np.allclose(op.linear_part().T @ g @ op.linear_part(), g, rtol=0,
+                       atol=1e-12 * float(np.abs(g).max()))
     ]
 
 
@@ -494,7 +509,9 @@ def test_the_operations_in_the_bravais_group_keep_the_metric() -> None:
     ]:
         basis = CellParameters(*cell).lattice_basis()
         found = basis.operations_in_bravais_group(operations)
-        assert found == bravais_expected(operations, basis.metric()), cell
+        # G = AᵀA of the basis that ITC Vol. B gives the cell, computed here (`frame`).
+        g = frame(cell).T @ frame(cell)
+        assert found == bravais_expected(operations, g), cell
         assert found == basis.operations_in_bravais_group(operations, tolerance=1e-9)
     # With time reversal, each operation by its linear part.
     magnetic = [SymOp(op.linear_part(), time_reversal=i % 2 == 1) for i, op in enumerate(cubic)]
@@ -504,8 +521,9 @@ def test_the_operations_in_the_bravais_group_keep_the_metric() -> None:
     assert square_prism.operations_in_bravais_group([]) == []
     # The plane and the line.
     plane = PlanePointGroup.FourMm.default_setting().operations()
-    rectangle = LatticeBasis([[1.0, 0.0], [0.0, 2.0]])
-    assert rectangle.operations_in_bravais_group(plane) == bravais_expected(plane, rectangle.metric())
+    edges = np.array([[1.0, 0.0], [0.0, 2.0]])
+    rectangle = LatticeBasis(edges)
+    assert rectangle.operations_in_bravais_group(plane) == bravais_expected(plane, edges.T @ edges)
     line = LinePointGroup.M.default_setting().operations()
     assert LatticeBasis([[5.0]]).operations_in_bravais_group(line) == [0, 1]
 
@@ -597,6 +615,34 @@ def test_a_basis_or_a_cell_is_refused_where_it_is_none() -> None:
     with pytest.raises(ValueError, match="^PlaneCellParameters: b is a sequence or an array, "
                                          "where a number is asked$"):
         PlaneCellParameters(1, [1], 90)  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="^CellParameters: c is a sequence or an array, where a "
+                                         "number is asked$"):
+        CellParameters(1, 1, np.ones(1), 90, 90, 90)  # type: ignore[arg-type]
+    with pytest.raises(symcrys.OverflowError, match="^CellParameters: a is 18446744073709551616, "):
+        CellParameters(2**64, 1, 1, 90, 90, 90)
+    with pytest.raises(symcrys.OverflowError, match="^PlaneCellParameters: gamma is "):
+        PlaneCellParameters(1, 1, -(2**63) - 1)
+    with pytest.raises(symcrys.OverflowError, match="^CellAngles: beta is "):
+        CellAngles(90, 2**63, 90)
+    with pytest.raises(symcrys.OverflowError, match=r"^LatticeBasis\.direction: entry 0 of uvw is "
+                                                    "9223372036854775808, "):
+        cubic.direction([2**63, 0, 0])
+    with pytest.raises(symcrys.OverflowError, match=r"^LatticeBasis\.face_normal: entry 1 of hkl"):
+        too_fine: list[int | Fraction] = [0, Fraction(1, 2**63), 0]
+        cubic.face_normal(too_fine)
+    with pytest.raises(symcrys.OverflowError, match=r"^LatticeBasis\.angle_between_faces: "):
+        cubic.angle_between_faces(Hkl(1, 0, 0), [2**64, 0, 0])
+
+
+def test_the_angles_of_the_parameters_are_those_given() -> None:
+    # The angles of a cell are its fields α, β, γ, of every cell of the restrictions of Table
+    # 2.1.1.1 and of an oblique one, as given.
+    for cell in [(1.0, 1.0, 1.0, 90.0, 90.0, 120.0), (2.5, 3.7, 6.1, 81.0, 97.5, 104.0)]:
+        angles = CellParameters(*cell).angles()
+        assert isinstance(angles, CellAngles)
+        assert (angles.alpha, angles.beta, angles.gamma) == cell[3:]
+        assert angles == CellAngles(*cell[3:])
+        assert angles.is_cell()
 
 
 def test_the_angles_tell_a_cell_from_axes_in_one_plane() -> None:
@@ -748,9 +794,21 @@ def test_the_lattice_basis_of_a_setting_keeps_its_operations() -> None:
         r[5] for r in rows_of_space() if r[7] == "hP")).group(1))  # type: ignore[union-attr]
     assert math.isclose(hexagonal.angle_between_directions(Uvw(1, 0, 0), Uvw(0, 1, 0)), gamma,
                         abs_tol=1e-12)
-    rhombohedral = CrystalClass.Bar3M.setting_with(axes=AxialSystem.Rhombohedral).lattice_basis()
-    lengths = np.linalg.norm(rhombohedral.basis(), axis=0)
-    assert np.allclose(lengths, lengths[0])
+    # Rhombohedral axes: the primitive cell of the obverse triple hexagonal cell R₁, whose basis
+    # in the hexagonal one is Q of row 16 of Table 1.5.1.1 (p. 78), the change "Primitive
+    # rhombohedral cell → triple hexagonal cell R₁, obverse setting" read back. The reverse cell,
+    # row 19, is another basis.
+    rows = {int(r[0]): r for r in table(TABLE_1_5_1_1, ["No.", "Page", "Transformation", "P",
+                                                         "Q", "Crystal system"])}
+    assert "obverse" in rows[16][2] and "reverse" in rows[19][2]
+    obverse = np.array(matrix(rows[16][4]), dtype=float)
+    reverse = np.array(matrix(rows[19][4]), dtype=float)
+    for key in (CrystalClass.Three, CrystalClass.Bar3, CrystalClass.Three2, CrystalClass.ThreeM,
+                CrystalClass.Bar3M):
+        hexagonal_axes = key.setting_with(axes=AxialSystem.Hexagonal).lattice_basis().basis()
+        rhombohedral = key.setting_with(axes=AxialSystem.Rhombohedral).lattice_basis().basis()
+        assert np.allclose(rhombohedral, hexagonal_axes @ obverse, atol=1e-15), str(key)
+        assert not np.allclose(rhombohedral, hexagonal_axes @ reverse, atol=1e-3)
     for name in ("lattice_basis", "cell_restrictions"):
         with pytest.raises(TypeError, match=f"^Setting.{name}: the package answers it for the "
                                             "settings of CrystalClass, PlanePointGroup and "
@@ -798,7 +856,45 @@ def test_the_distances_in_a_basis_are_those_to_the_printed_positions() -> None:
             within = s.wyckoff_distances(x, lattice_basis=basis, tolerance=1e-9)
             assert [d.distance for d in within] == [d.distance for d in distances]
     assert checked > 20
-    # Per coordinate, a point in floating point has the distances of the exact point it is.
+
+
+def per_coordinate_distance(coordinates: list[str], x: list[float]) -> float:
+    """The distance per coordinate of the point `x` to the point set of printed coordinates of a
+    frieze group (`docs/conventions.md`, "Points in floating point"), derived here: of each set,
+    with the translations n·a along x, the largest difference of a fixed coordinate (a
+    coordinate with its parameter takes every value), the least over them."""
+    distances = []
+    for printed in coordinates:
+        fixed = [None if set(linear(c)) - {""} else float(linear(c).get("", Fraction(0)))
+                 for c in printed.split(",")]
+        for n in range(-3, 4):
+            worst = 0.0
+            if fixed[0] is not None:
+                worst = max(worst, abs(x[0] - fixed[0] - n))
+            if fixed[1] is not None:
+                worst = max(worst, abs(x[1] - fixed[1]))
+            distances.append(worst)
+    return min(distances)
+
+
+def test_the_distances_per_coordinate_are_those_to_the_printed_positions() -> None:
+    # A point in floating point without a basis: per coordinate, against the printed positions of
+    # the frieze groups (ITC Vol. E Part 2, pp. 32–38), whose coordinates each have their own
+    # parameters.
+    x = [0.2, 0.37]
+    checked = 0
+    for g in groups(FRIEZE_GROUPS):
+        s = FriezeGroup(g.symbol).default_setting()
+        by_letter = {d.position.letter(): d for d in s.wyckoff_distances(x)}
+        for p in g.positions:
+            d = by_letter[p.letter]
+            assert isinstance(d.distance, float)
+            assert math.isclose(d.distance, per_coordinate_distance(p.coordinates, x),
+                                abs_tol=1e-15), (g.symbol, p.letter)
+            checked += 1
+    assert checked > 10
+    # A consistency check besides: a point in floating point has the distances of the exact point
+    # it is, which `test_groups_with_translations.py` holds to print.
     p2mg = FriezeGroup.P2mg.default_setting()
     q = [Fraction(1, 8), Fraction(3, 8)]
     exact = p2mg.wyckoff_distances(q)
@@ -1031,8 +1127,8 @@ def test_the_cell_choices_are_read_from_their_numbers() -> None:
     with pytest.raises(symcrys.InvalidInputError, match="^CellChoice: ") as refused:
         CellChoice(4)
     assert refused.value.operation == "CellChoice"
-    with pytest.raises(ValueError, match="^CellChoice: number is 256, where the crate takes a "
-                                         "number from 0 to 255$"):
+    with pytest.raises(ValueError, match="^CellChoice: number is 256, where the cell choices are "
+                                         "numbered 1, 2 and 3$"):
         CellChoice(256)
     with pytest.raises(ValueError, match="^CellChoice: number is -1, where"):
         CellChoice(-1)

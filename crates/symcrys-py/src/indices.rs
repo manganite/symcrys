@@ -4,7 +4,6 @@
 //! crystal form written with the letters h, k, l.
 
 use std::cmp::Ordering;
-use std::hash::{DefaultHasher, Hash, Hasher};
 
 use pyo3::basic::CompareOp;
 use pyo3::prelude::{Bound, Py, PyAny, PyAnyMethods, PyResult, Python, pyclass, pymethods};
@@ -16,8 +15,8 @@ use symcrys::{
 };
 
 use crate::boundary::{
-    GivenAs, Keyword, Of, Place, Refusal, Result, Takes, VectorInput, count, dimension, instance,
-    integer, list, object, quoted, reduced, remedy_of_argument, text, vector_result,
+    GivenAs, Keyword, Of, Place, Refusal, Result, Takes, VectorInput, count, dimension, hashed,
+    instance, integer, list, object, quoted, reduced, remedy_of_argument, text, vector_result,
 };
 use crate::dimensions::{Pick, dimensional, with_dimension};
 
@@ -131,26 +130,27 @@ where
     answer.into_py_any(py)
 }
 
-/// The hash of a value of the crate.
-fn hashed(value: &impl Hash) -> u64 {
-    let mut hasher = DefaultHasher::new();
-    value.hash(&mut hasher);
-    hasher.finish()
-}
-
-/// The indices of a direction or a face that a caller passes to the constructor `operation`:
-/// one to three integers.
-fn indices_given(args: &Bound<'_, PyTuple>, operation: &'static str) -> Result<Vec<i64>> {
-    let n = args.len();
-    if !(1..=3).contains(&n) {
-        return Err(Refusal::Value(format!(
-            "{operation}: {n} indices given, where the crate takes 1, 2 or 3"
-        )));
-    }
-    args.iter()
+/// The indices of a direction or a face that a caller passes to the constructor `operation`,
+/// each an integer as [`integer`] reads it (another value refused as at every entry), in a
+/// number that `admits` takes, which the refusal of another number names as `taken`.
+fn indices_given(
+    args: &Bound<'_, PyTuple>,
+    operation: &'static str,
+    admits: fn(usize) -> bool,
+    taken: &str,
+) -> Result<Vec<i64>> {
+    let indices = args
+        .iter()
         .enumerate()
         .map(|(i, index)| integer(&index, Place::argument(operation, &format!("index {i}"))))
-        .collect()
+        .collect::<Result<Vec<i64>>>()?;
+    let n = indices.len();
+    if !admits(n) {
+        return Err(Refusal::Value(format!(
+            "{operation}: {n} indices given, where the crate takes {taken}"
+        )));
+    }
+    Ok(indices)
 }
 
 /// The order of the crate's values of one dimension; `None` for different dimensions.
@@ -205,7 +205,8 @@ macro_rules! indices_class {
                         "{OPERATION}: the dimension is given with a text only: the indices give it"
                     )));
                 }
-                let indices = indices_given(args, OPERATION)?;
+                let indices =
+                    indices_given(args, OPERATION, |n| (1..=3).contains(&n), "1, 2 or 3")?;
                 Ok(Self(match indices[..] {
                     [a] => $ty([a]).into(),
                     [a, b] => $ty([a, b]).into(),
@@ -444,19 +445,11 @@ fn not_of_space(operation: &str, what: &str, dimension: usize) -> Refusal {
 }
 
 /// The four indices of a value of hexagonal axes that a caller passes to the constructor
-/// `operation`.
+/// `operation`, read as those of a direction or a face.
 fn four_given(args: &Bound<'_, PyTuple>, operation: &'static str) -> Result<[i64; 4]> {
-    let n = args.len();
-    if n != 4 {
-        return Err(Refusal::Value(format!(
-            "{operation}: {n} indices given, where the crate takes 4"
-        )));
-    }
-    let mut indices = [0; 4];
-    for (i, (index, out)) in args.iter().zip(&mut indices).enumerate() {
-        *out = integer(&index, Place::argument(operation, &format!("index {i}")))?;
-    }
-    Ok(indices)
+    let indices = indices_given(args, operation, |n| n == 4, "4")?;
+    Ok(<[i64; 4]>::try_from(indices)
+        .unwrap_or_else(|_| unreachable!("four indices, as checked above")))
 }
 
 /// The class `$class` of the four Miller–Bravais indices of a direction or a face of hexagonal
