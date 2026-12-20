@@ -295,7 +295,11 @@ test('a tensor is checked within the tolerance and turned into another frame', (
   throwsError(() => new Tensor('Two', [1]), TypeError, 'Tensor');
   // A tensor of rank 0 has one component in every dimension: the dimension is given.
   const scalar = new TensorSpec('Zero', 'Polar', 'General');
-  throwsError(() => new Tensor(scalar, [5]), RangeError, 'Tensor');
+  assert.throws(() => new Tensor(scalar, [5]), (e) => {
+    assert.equal(e.constructor, RangeError, String(e));
+    assert.equal(e.message, 'Tensor: a tensor of rank 0 has one component in every dimension: pass { dimension: 1, 2 or 3 }');
+    return true;
+  });
   const five = new Tensor(scalar, [5], { dimension: 2 });
   assert.equal(JSON.parse(JSON.stringify(five)).dimension, 2);
   assert.ok(!five.equals(new Tensor(scalar, [5], { dimension: 3 })));

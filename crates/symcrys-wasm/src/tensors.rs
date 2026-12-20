@@ -571,8 +571,8 @@ fn tensor_dimension(
     }
     if rank == 0 {
         return Err(Refusal::Range(format!(
-            "{operation}: a tensor of rank 0 has one component in every dimension: pass the \
-             dimension, 1, 2 or 3"
+            "{operation}: a tensor of rank 0 has one component in every dimension: pass \
+             {{ dimension: 1, 2 or 3 }}"
         )));
     }
     (1..=3_usize)
