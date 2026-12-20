@@ -51,7 +51,7 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
   - Groups of affine and Cartesian operations given by a caller: identification, site symmetry,
     orbits, and the operations of the Bravais group of a lattice.
   - The forms of property tensors of rank 0 to 4, with a time parity for the magnetic point groups,
-    their rotation and Voigt's notation.
+    their rotation, which gives a tensor with exactly its intrinsic symmetry, and Voigt's notation.
   - Tolerances typed by the kind of what they compare (`Tolerance<Operations>`,
     `Tolerance<Directions>`, `Tolerance<Points>`, `Tolerance<MetricTensors>`, and
     `Tolerance<Components>` for the components of a tensor under its intrinsic symmetry), each
@@ -184,9 +184,9 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     `MagneticTensorProperty`, `VoigtFactor`) as unions of names, the forms of a tensor under the
     settings of the crystal classes and the magnetic point groups and under a Cartesian group of
     space (`TensorForm`), the properties a Cartesian group allows, and `Tensor`, checked once and
-    held in the WebAssembly module, turned into the frame of an `OrthogonalMatrix` and written and
-    read in Voigt's notation; the dimension of a tensor of rank 0, one component in every
-    dimension, is the option `dimension`.
+    held in the WebAssembly module, turned into the frame of an `OrthogonalMatrix` (a tensor with
+    exactly its intrinsic symmetry) and written and read in Voigt's notation; the dimension of a
+    tensor of rank 0, one component in every dimension, is the option `dimension`.
 
   Each value is immutable, every list of a result frozen and typed `readonly`, and each value has
   a JSON form that reads back as the value; a reader of a JSON form checks its shape and types and
@@ -310,10 +310,10 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     crystal class or a magnetic point group in a setting and under a `CartesianGroup` of space
     (`tensor_form`, `TensorForm`) with the properties it allows (`allows_property`,
     `allowed_properties`), and `Tensor`, checked against its intrinsic symmetry within the keyword
-    argument `tolerance`, turned into another frame by an `OrthogonalMatrix` (`rotated`) and of
-    space written in and read from Voigt's notation with its factors (`to_voigt`, `read_voigt`,
-    `VoigtFactor`). A tensor, an orthogonal matrix and a specification are pickled as their
-    constructors make them.
+    argument `tolerance`, turned into another frame by an `OrthogonalMatrix` (`rotated`, a tensor
+    with exactly its intrinsic symmetry) and of space written in and read from Voigt's notation
+    with its factors (`to_voigt`, `read_voigt`, `VoigtFactor`). A tensor, an orthogonal matrix and
+    a specification are pickled as their constructors make them.
   - Vocabulary: `CrystalSystem`, `CrystalFamily`, the types of crystal forms of each dimension
     with their names, faces or edges and eigensymmetries (`Eigensymmetry`, a class with one class
     per variant), `HhlCondition`, the systems of the plane, and in `symcrys.lattices` the axial

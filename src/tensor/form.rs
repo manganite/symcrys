@@ -129,11 +129,16 @@ fn orbit<const N: usize>(
     perms: &[(Vec<usize>, f64)],
 ) -> Option<Vec<(usize, f64)>> {
     let seen = signed_orbit::<N>(flat, rank, perms);
-    let conflict = seen
+    (!vanishes(&seen)).then_some(seen)
+}
+
+/// Whether an orbit of [`signed_orbit`] reaches a component with both signs, so that its
+/// components vanish.
+pub(crate) fn vanishes(orbit: &[(usize, f64)]) -> bool {
+    orbit
         .iter()
         .enumerate()
-        .any(|(i, a)| seen[..i].iter().any(|b| b.0 == a.0));
-    (!conflict).then_some(seen)
+        .any(|(i, a)| orbit[..i].iter().any(|b| b.0 == a.0))
 }
 
 /// The matrices of a group with the sign each gives a tensor of the specification: det R for an

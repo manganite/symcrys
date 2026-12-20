@@ -679,7 +679,11 @@ impl Tensor {
     /// The tensor in the frame of the orthogonal matrix `matrix`, an `OrthogonalMatrix` of its
     /// dimension, whose rows are the new axes in the old frame: T'ᵢⱼ… = Rᵢₖ Rⱼₗ … Tₖₗ…, an axial
     /// tensor also multiplied by det R (ITC Vol. D § 1.1.3.2, eq. (1.1.3.2), p. 7; the sign of an
-    /// axial tensor, § 1.1.4.5.3.3, p. 14). It keeps the tolerance of this tensor.
+    /// axial tensor, § 1.1.4.5.3.3, p. 14). The result has the intrinsic symmetry of its
+    /// specification exactly: the rotated components are projected onto it, each set of components
+    /// that the symmetry relates set to their mean, with their signs, and a component that it
+    /// forbids to zero, so that `Tensor` accepts them again at every tolerance. It keeps the
+    /// tolerance of this tensor.
     ///
     /// Raises `OutOfRangeError` for a component beyond the range of `float`, `ValueError` for a
     /// matrix of another dimension, and `TypeError` for a value that is no `OrthogonalMatrix`.
