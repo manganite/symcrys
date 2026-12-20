@@ -2,7 +2,8 @@
 one class `<Variant>Error` per variant of the crate's error, a subclass of `SymcrysError` and of
 `ValueError`, `OverflowError` also of Python's own; the fields as attributes; the defects as
 classes nested in their class, with the crate's text, equality and `match`. Which refusals each
-function raises is tested with the function.
+function raises is tested with the function; the kinds of error that a test of a function does not
+raise are raised here, or stated unreachable.
 """
 
 from __future__ import annotations
@@ -127,7 +128,7 @@ def test_a_class_of_reasons_has_no_value_of_its_own() -> None:
             cls()
 
 
-def test_the_kinds_of_error_that_only_input_far_from_the_crate_gives_are_raised() -> None:
+def test_operations_at_the_edge_of_a_tolerance_are_not_closed_or_unresolved() -> None:
     # NotClosed: a, b, c in the ratio 1 : 1 + 3·10⁻⁶ : 1 + 6·10⁻⁶, between two distortions of m-3m:
     # the tolerance 10⁻⁵ keeps two operations whose product distorts the cell beyond it.
     operations = CrystalClass.MBar3M.default_setting().operations()
@@ -146,7 +147,7 @@ def test_the_kinds_of_error_that_only_input_far_from_the_crate_gives_are_raised(
     assert identified is not None and identified.key() is CrystalClass.One
     with pytest.raises(symcrys.FormUnresolvedError) as unresolved:
         turned.tensor_form(TensorProperty.Gyrotropic.spec())
-    assert unresolved.value.dimension == 6 and unresolved.value.pivots != 6
+    assert unresolved.value.dimension == 6 and unresolved.value.pivots == 0
 
 
 def test_a_fraction_whose_denominator_reads_zero_is_refused_by_the_crate() -> None:
@@ -172,4 +173,4 @@ def test_a_fraction_whose_denominator_reads_zero_is_refused_by_the_crate() -> No
 #   no symbol of the crate does (the crate's test of its readings).
 # - `NotGroupError` is the refusal of a site symmetry whose operations are no group, which only a
 #   site symmetry made of its fields can be, and a `SiteSymmetry` of the package is made by the
-#   crate only; the groups of a caller are closed before they are checked.
+#   crate only; a list of a caller that is no group is closed, not refused.

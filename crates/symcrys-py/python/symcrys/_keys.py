@@ -103,15 +103,16 @@ class _KeyWithSettings(_Key):
     def settings(self: _S) -> list[Setting[_S]]:
         """The settings of the group, in their order, setting 1 the ITC default.
 
-        - Of a crystal class those ITA 2016 Table 3.2.3.2 prints, then those of the further
-          orientations of Table 3.2.2.1 (p. 738).
+        - Of a crystal class those ITA 2016 Table 3.2.3.2 prints, then those it does not print
+          (``2mm``, ``m2m``, unique axis a), the printed ones in the bases ``cab`` and ``bca`` of
+          Table 1.5.4.4 (pp. 97–98).
         - Of a white or a grey group those of its crystal class.
         - Of a black-and-white group: unique axis b, c and a for a monoclinic group; for an
           orthorhombic one the distinct images of the default under the six orientations of ITA
-          2016 Table 1.5.4.4 (p. 98), in its column order (six for ``m'm2'``, whose class ``mm2``
+          2016 Table 1.5.4.4 (p. 98), in its column order (six for ``2'm'm``, whose class ``mm2``
           has three); for a tetragonal one the default and the default turned by 45° about c,
           for a trigonal or hexagonal one by 30°, where the two differ; and for a trigonal one,
-          last, the default in rhombohedral axes.
+          last, the default in rhombohedral axes; one for the others (``-1'`` and the cubic ones).
         - Of a plane point group one per symmorphic plane group with a primitive lattice whose
           linear parts are the group, then for ``m`` that of the frieze groups with the
           reflection x, −y: two for ``3m`` (``3m1``, the default, and ``31m``, the two
@@ -124,7 +125,7 @@ class _KeyWithSettings(_Key):
         >>> [str(s) for s in CrystalClass.Bar3M.settings()]
         ['-3 2/m 1', '-3 1 2/m', '-3 2/m']
         >>> from symcrys.magnetic_point_groups import MagneticPointGroup
-        >>> [str(s) for s in MagneticPointGroup("m'm2'").settings()]
+        >>> [str(s) for s in MagneticPointGroup("2'm'm").settings()]
         ["2' m' m", "m' 2' m", "m 2' m'", "m m' 2'", "m' m 2'", "2' m m'"]
         """
         return cast("list[Setting[_S]]", self._call("key_settings"))
