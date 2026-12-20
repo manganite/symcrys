@@ -910,7 +910,7 @@ the note of each row names the families, found by compiling every method for eve
 | `lattices::CellAngles::is_cell` | `is_cell() -> bool` | `isCell(): boolean` |  |
 | `lattices::CellChoice` | `class CellChoice(enum.Enum)` | `type CellChoice = 'One' \| 'Two' \| 'Three'` | Rule E. Traits: Display, FromStr, Eq, Hash, Default. |
 | `lattices::CellChoice::number` | `number() -> int` | `CellChoice.number(x: CellChoice): number` | TypeScript: a function of the namespace of the union (rule E). |
-| `impl TryFrom<u8> for lattices::CellChoice` | `CellChoice(number: int)` | `CellChoice.from(n: number): CellChoice` | Rule C. |
+| `impl TryFrom<u8> for lattices::CellChoice` | `CellChoice(number: int)` | `CellChoice.from(n: number): CellChoice` | Rule C. A number of 0 to 255 that is no cell choice is the crate's `InvalidInput`; one beyond, which the crate does not read, a refusal of the range by the binding, `ValueError` (`RangeError`), whose text names the cell choices, 1, 2 and 3, as the crate's does. |
 | `lattices::CellParameter` | `class CellParameter(enum.Enum)` | `type CellParameter = 'A' \| 'B' \| 'C' \| 'Alpha' \| 'Beta' \| 'Gamma'` | Rule E. Traits: Display, FromStr, Eq, Hash, Ord. |
 | `lattices::CellParameter::symbol` | `symbol() -> str` | `CellParameter.symbol(x: CellParameter): string` | TypeScript: a function of the namespace of the union (rule E). |
 | `impl From<lattices::CellAngle> for lattices::CellParameter` | `CellParameter(angle: CellAngle)` | — | **Excluded:** TypeScript: the union of `CellAngle` is part of that of `CellParameter`, so that no conversion is needed. |
