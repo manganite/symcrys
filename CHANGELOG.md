@@ -246,8 +246,8 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     `Inequality`s and `Facet`s). The Wyckoff positions of every family without time reversal
     (`WyckoffPosition`, written as `Coordinates`), the position, the site symmetry and the orbit
     of a point, exact for `int` and `Fraction` entries and in floating point within the keyword
-    argument `tolerance` for `float` entries (`Point`, `Site`), and the distances of a point to
-    the positions (`WyckoffDistance`).
+    argument `tolerance` for `float` entries (`Point`, `Site`), and the distances of an exact
+    point to the positions (`WyckoffDistance`).
   - Operations: `SymOp`, one class generic over its time reversal and its translation part, made
     of its parts or read from the crate's text with the kind its options state
     (`SymOp.parse("x,-y,-1", magnetic=True)`); a text of another kind is refused with the options

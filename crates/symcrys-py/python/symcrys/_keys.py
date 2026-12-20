@@ -169,7 +169,10 @@ class _AffineGroupKey(_KeyWithSettings):
 
     def patterson_symmetry(self: _A) -> _A:
         """The Patterson symmetry: the symmorphic group of the family whose point group is the
-        Laue class of the group, with its lattice (ITA 2016 § 2.1.3.5, p. 152).
+        Laue class of the group, with its lattice: of a plane group and of a line group as ITA
+        2016 § 2.1.3.5 (p. 152) defines it (``p2mm`` for ``p2mg``, ``c2mm`` for ``cm``, ``pm``
+        for both line groups); of a frieze group as ITC Vol. E § 1.2.5 and Table 1.2.5.1(c)
+        (p. 8) give it, ``p211`` for the oblique groups and ``p2mm`` for the rectangular ones.
 
         >>> from symcrys.plane_groups import PlaneGroup
         >>> PlaneGroup.P4gm.patterson_symmetry()

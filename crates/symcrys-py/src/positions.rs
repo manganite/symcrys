@@ -403,7 +403,8 @@ impl WyckoffDistance {
     /// The Wyckoff position, as `wyckoff_positions` gives it.
     ///
     /// >>> from symcrys.line_groups import LineGroup
-    /// >>> LineGroup.Pm.default_setting().wyckoff_distances([0.25])[1].position.letter()
+    /// >>> from fractions import Fraction
+    /// >>> LineGroup.Pm.default_setting().wyckoff_distances([Fraction(1, 4)])[1].position.letter()
     /// 'b'
     #[getter]
     fn position<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
@@ -413,8 +414,9 @@ impl WyckoffDistance {
     /// The point of the position nearest to the given one, modulo the lattice.
     ///
     /// >>> from symcrys.line_groups import LineGroup
-    /// >>> LineGroup.Pm.default_setting().wyckoff_distances([0.375])[1].point
-    /// array([0.5])
+    /// >>> from fractions import Fraction
+    /// >>> LineGroup.Pm.default_setting().wyckoff_distances([Fraction(3, 8)])[1].point
+    /// array([Fraction(1, 2)], dtype=object)
     #[getter]
     fn point<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
         self.0.point(py)
@@ -424,8 +426,9 @@ impl WyckoffDistance {
     /// `Fraction` of an exact point, a `float` of a point in floating point.
     ///
     /// >>> from symcrys.line_groups import LineGroup
-    /// >>> LineGroup.Pm.default_setting().wyckoff_distances([0.375])[1].distance
-    /// 0.125
+    /// >>> from fractions import Fraction
+    /// >>> LineGroup.Pm.default_setting().wyckoff_distances([Fraction(3, 8)])[1].distance
+    /// Fraction(1, 8)
     #[getter]
     fn distance<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
         self.0.distance(py)

@@ -153,9 +153,13 @@ def test_the_keys_are_the_printed_groups_in_the_order_of_their_numbers() -> None
             assert point_group.key() is point_groups(g.fields["Point group"])
             linear = [op.linear_part().tolist() for op in point_group.operations()]
             assert [op.linear_part().tolist() for op in s.operations()[: len(linear)]] == linear
-    # The settings of the point groups of the frieze groups (ITC Vol. E Table 1.2.1.3, p. 6).
-    assert FriezeGroup.P11m.default_setting().point_group().symbol() == "11m"
-    assert LineGroup.Pm.default_setting().point_group().key() is LinePointGroup.M
+    # The point group of p11m is the setting of m whose operations are the linear parts that
+    # ITC Vol. E prints for p11m (p. 35), x,y and x,-y: a setting of a point group that ITC
+    # prints as the linear parts of a group of another family counts as printed (GUIDE.md §2).
+    [p11m] = [g for g in FAMILIES[1][1] if g.symbol == "p11m"]
+    m = FriezeGroup.P11m.default_setting().point_group()
+    assert m.key() is PlanePointGroup(p11m.fields["Point group"])
+    assert [str(op) for op in m.operations()] == p11m.positions[0].coordinates
 
 
 def test_the_crystal_systems_and_patterson_symmetries_are_those_of_print() -> None:
@@ -166,22 +170,43 @@ def test_the_crystal_systems_and_patterson_symmetries_are_those_of_print() -> No
     for g in plane[1]:
         printed_patterson = PlaneGroup(g.fields["Patterson symmetry"])
         assert PlaneGroup(g.symbol).patterson_symmetry() is printed_patterson
-    # ITC Vol. E Table 1.2.5.1(c) (p. 8): the Patterson symmetry of each Laue class; the headline
-    # of p1 prints p2 for p211.
+    # The frieze groups: the Patterson symmetry of the headline. That of p1 is printed p2, the
+    # short symbol of p211: ITC Vol. E Table 1.2.5.1(c) (p. 8) gives it, of the Laue class of the
+    # oblique system, the point group that Table 1.2.1.3 (p. 6) marks (L).
+    classes = table(section(FRIEZE_GROUPS, "Table 1.2.1.3"),
+                    ["Two-dimensional crystal system", "Crystallographic point groups",
+                     "No. of frieze-group types", "Restrictions on conventional coordinate system"])
+    laue_of = {
+        system: next(p.removesuffix(" (L)") for p in groups_.split(", ") if p.endswith("(L)"))
+        for system, groups_, _, _ in classes
+    }
     head = ["Laue class", "Lattice type", "Patterson symmetry (with subperiodic group number)"]
     rows = table(section(FRIEZE_GROUPS, "Table 1.2.5.1(c)"), head)
-    patterson = {PlanePointGroup(laue): FriezeGroup(p.split()[0]) for laue, _, p in rows}
+    by_laue = {laue: FriezeGroup(p.split()[0]) for laue, _, p in rows}
     for g in frieze[1]:
-        laue = PlanePointGroup(g.fields["Point group"].removesuffix(" (L)")).laue_class()
-        assert FriezeGroup(g.symbol).patterson_symmetry() is patterson[laue]
-    # The line groups: the symmorphic group whose point group is the Laue class of the group (ITA
-    # 2016 § 2.1.3.5, p. 152), of which Litvin prints none.
+        headline = g.fields["Patterson symmetry"]
+        if g.symbol == "p1":
+            assert headline == "p2"
+            expected = by_laue[laue_of[g.fields["System"]]]
+        else:
+            expected = FriezeGroup(headline)
+        assert FriezeGroup(g.symbol).patterson_symmetry() is expected, g.symbol
+    # The line groups, of which Litvin prints none: the symmorphic group whose point group is
+    # the Laue class of the group, its point group with −1 added (ITA 2016 § 2.1.3.5, p. 152): of
+    # the printed groups, the one whose general position has no constant terms and the linear
+    # parts of that of the group with −1.
+    def linear_parts(g: Group) -> set[Fraction]:
+        return {linear(c).get("x", Fraction(0)) for c in g.positions[0].coordinates}
+
+    def symmorphic(g: Group) -> bool:
+        return all(value(c, {"x": Fraction(0)}) == 0 for c in g.positions[0].coordinates)
+
     for g in line[1]:
-        patterson_line = LineGroup(g.symbol).patterson_symmetry()
-        laue_line = LinePointGroup(g.fields["Point group"]).laue_class()
-        assert patterson_line.default_setting().point_group().key() is laue_line
-        assert all(op.translation_part().tolist() == [0]
-                   for op in patterson_line.default_setting().operations())
+        [expected_line] = [
+            h for h in line[1]
+            if symmorphic(h) and linear_parts(h) == linear_parts(g) | {Fraction(-1)}
+        ]
+        assert LineGroup(g.symbol).patterson_symmetry() is LineGroup(expected_line.symbol)
 
 
 def test_the_bravais_lattices_and_centrings_are_those_of_print() -> None:
@@ -371,8 +396,15 @@ def test_a_point_in_floating_point_is_set_onto_its_position_within_the_tolerance
                 assert s.wyckoff_position(near, tolerance=1e-12) == positions[0]
                 assert s.site_symmetry(near, tolerance=1e-12).multiplicity == general
                 assert len(s.orbit(near, tolerance=1e-12)) == general
-    # A point of a frieze is not reduced along b: x,0 of p11m at the height 1 is general.
-    assert FriezeGroup.P11m.default_setting().wyckoff_position([0.25, 1.0]).letter() == "b"
+    # A point of a frieze is not reduced along b: of the printed positions of p11m, the one
+    # whose coordinates hold 1/4,1 with its translations along a only, the most special.
+    [p11m] = [g for g in FAMILIES[1][1] if g.symbol == "p11m"]
+    q = [Fraction(1, 4), Fraction(1)]
+    holding = [p for p in p11m.positions if printed_distance(q, p11m, p, 1) == 0]
+    expected = min(holding, key=lambda p: p.multiplicity)
+    assert FriezeGroup.P11m.default_setting().wyckoff_position([0.25, 1.0]).letter() == (
+        expected.letter
+    )
 
 
 def test_the_wyckoff_positions_of_the_point_groups_are_those_of_print() -> None:
@@ -448,12 +480,21 @@ def test_the_distances_to_the_positions_are_those_of_their_printed_coordinates()
                 assert s.wyckoff_position(d.point) == d.position
                 if all(own_parameters(c) for c in p.coordinates):
                     assert d.distance == printed_distance(x, g, p, periodic), (g.symbol, p.letter)
-    # In floating point, of a point of binary fractions, the same distances.
+    # The points and distances are exact, the points arrays that are not writeable; a point in
+    # floating point the package does not answer.
     s = PlaneGroup.P2mm.default_setting()
-    exact = [d.distance for d in s.wyckoff_distances([Fraction(1, 8), Fraction(3, 8)])]
-    assert [d.distance for d in s.wyckoff_distances([0.125, 0.375])] == [float(e) for e in exact]
-    assert all(isinstance(d.point, np.ndarray) and d.point.dtype == np.float64
-               for d in s.wyckoff_distances([0.125, 0.375]))
+    for d in s.wyckoff_distances([Fraction(1, 8), Fraction(3, 8)]):
+        assert d.point.dtype == object and not d.point.flags.writeable
+    floating: list[Any] = [[0.125, 0.375], [float("inf"), 0.0]]
+    for point_in_floating_point in floating:
+        with pytest.raises(TypeError) as refused:
+            s.wyckoff_distances(point_in_floating_point)
+        assert str(refused.value) == (
+            "Setting.wyckoff_distances: the package answers it for an exact point (int, "
+            "Fraction), not for a point in floating point"
+        )
+    with pytest.raises(TypeError, match="point holds Fraction and float entries"):
+        s.wyckoff_distances([Fraction(1, 8), 0.375])  # type: ignore[list-item]
 
 
 # Symmetry elements and asymmetric units.
@@ -483,36 +524,47 @@ def test_the_symmetry_elements_hold_the_printed_operations() -> None:
                 assert not e.has_time_reversal and e.inversion_point is None
 
 
+def printed_points(
+    group: Group, lower: Fraction, upper: Fraction
+) -> list[tuple[tuple[Fraction, ...], int]]:
+    """The translates within the box from `lower` to `upper` in each coordinate, boundary
+    included, of the printed positions of a plane or line group that are points with a site
+    symmetry, each with the n of its element: the rotation of its site symmetry in the plane,
+    2 of the mirror on the line."""
+    n = len(group.positions[0].coordinates[0].split(","))
+    found = set()
+    for p in group.positions:
+        if re.search(r"[xyz]", p.coordinates[0]) or p.site == "1":
+            continue
+        rotation = int(p.site[0]) if n == 2 else 2
+        for c in p.coordinates:
+            for t in centring(group):
+                for k in itertools.product(range(-2, 3), repeat=n):
+                    v = tuple(value(a, {}) + b + j for a, b, j in zip(c.split(","), t, k))
+                    if all(lower <= a <= upper for a in v):
+                        found.add((v, rotation))
+    return sorted(found)
+
+
 def test_the_rotation_points_in_a_cell_are_the_printed_special_points() -> None:
     # The elements at points within the cell, boundary included, are the translates of the
     # printed positions that are points with a site symmetry, each with the rotation of its site
-    # symmetry (in the plane) or the mirror (on the line).
+    # symmetry (in the plane) or the mirror (on the line); so are those in a box of one point.
     for key_type, printed, _, _ in (FAMILIES[0], FAMILIES[2]):
         for g in printed:
             s = setting_of(key_type(g.symbol))
             n = len(g.positions[0].coordinates[0].split(","))
-            elements = s.symmetry_elements_in([0] * n, [1] * n)
-            found = sorted(
-                (tuple(Fraction(c) for c in str(e.location).split(",")), e.n)
-                for e in elements
-                if e.dimension() == 0
-            )
-            expected = set()
-            for p in g.positions:
-                if re.search(r"[xyz]", p.coordinates[0]) or p.site == "1":
-                    continue
-                rotation = int(p.site[0]) if p.site[0].isdigit() else 1
-                for c in p.coordinates:
-                    for t in centring(g):
-                        for k in itertools.product((-1, 0, 1), repeat=n):
-                            v = tuple(value(a, {}) + b + j for a, b, j in
-                                      zip(c.split(","), t, k))
-                            if all(0 <= a <= 1 for a in v):
-                                expected.add((v, rotation if n == 2 else 2))
-            assert found == sorted(expected), g.symbol
-            assert all(e in elements for e in s.symmetry_elements())
-    # A box of one point, and a box that meets more elements than the crate lists.
-    assert PlaneGroup.P4.default_setting().symmetry_elements_in([0, 0], [0, 0])[0].n == 4
+            for lower, upper in ((0, 1), (0, 0)):
+                elements = s.symmetry_elements_in([lower] * n, [upper] * n)
+                found = sorted(
+                    (tuple(Fraction(c) for c in str(e.location).split(",")), e.n)
+                    for e in elements
+                    if e.dimension() == 0
+                )
+                assert found == printed_points(g, Fraction(lower), Fraction(upper)), g.symbol
+            cell = s.symmetry_elements_in([0] * n, [1] * n)
+            assert all(e in cell for e in s.symmetry_elements())
+    # A box that meets more elements than the crate lists, and the refusals.
     p4 = PlaneGroup.P4.default_setting()
     with pytest.raises(symcrys.SymmetryElementsExceededError):
         PlaneGroup.P6mm.default_setting().symmetry_elements_in([0, 0], [10**6, 10**6])
@@ -559,18 +611,21 @@ def test_the_asymmetric_units_are_those_of_print() -> None:
                            for v in f.vertices)
             for v in vertices:
                 assert all(sum(a * b for a, b in zip(e.coefficients, v)) <= e.bound for e in ineqs)
-            for d in unit.directions():
-                assert all(int(np.dot(e.coefficients, d)) <= 0 for e in ineqs)
+            # The directions in which the unit is unbounded, of the cone a·d ≤ 0 of the printed
+            # inequalities: the units of print are bounded but along b, where a frieze has a strip
+            # or a half-strip (ITC Vol. E § 1.2.8.1, p. 15), so that its edges are the axes in the
+            # cone, of the directions ±a, ±b.
+            axes = [[s if i == j else 0 for j in range(n)] for i in range(n) for s in (1, -1)]
+            printed_ineqs = inequalities(g.fields["Asymmetric unit"], n)
+            cone = [d for d in axes
+                    if all(sum(a * b for a, b in zip(c, d)) <= 0 for c, _ in printed_ineqs)]
+            assert sorted(list(d) for d in unit.directions()) == sorted(cone), g.symbol
             if n == 2:
                 assert set(unit.edges()) <= {f.inequality for f in unit.facets()}
             else:
                 with pytest.raises(ValueError, match="AsymmetricUnit.edges: a question of the "
                                                      "units of the plane"):
                     unit.edges()
-    # A frieze has a strip or a half-strip (ITC Vol. E § 1.2.8.1, p. 15).
-    assert [list(d) for d in FriezeGroup.P2mm.default_setting().asymmetric_unit().directions()] \
-        == [[0, 1]]
-    assert len(FriezeGroup.P1.default_setting().asymmetric_unit().directions()) == 2
 
 
 # Coordinates.
@@ -621,7 +676,7 @@ def test_the_results_are_values() -> None:
         s.describe_operations()[7],
         s.wyckoff_positions()[1],
         s.wyckoff_distances([Fraction(1, 3), Fraction(1, 5)])[1],
-        s.wyckoff_distances([0.25, 0.5])[1],
+        s.wyckoff_distances([Fraction(1, 4), Fraction(1, 2)])[1],
         s.symmetry_elements()[0],
         s.asymmetric_unit(),
         s.asymmetric_unit().inequalities()[0],
@@ -701,9 +756,7 @@ def test_the_refusals_of_the_questions_of_points() -> None:
     # The distances.
     with pytest.raises(TypeError, match="point must be a vector, a sequence or an array, not "
                                          "symcrys.Uvw"):
-        p4mm.wyckoff_distances(Uvw(0, 0))  # type: ignore[call-overload]
-    with pytest.raises(symcrys.NotFiniteError):
-        p4mm.wyckoff_distances([float("inf"), 0.0])
+        p4mm.wyckoff_distances(Uvw(0, 0))  # type: ignore[arg-type]
     with pytest.raises(symcrys.OverflowError, match="Setting.wyckoff_distances"):
         LineGroup.Pm.default_setting().wyckoff_distances([Fraction(1, 2**62 + 1)])
     with pytest.raises(ValueError, match="point has 1 entry, where the setting is of dimension 2"):

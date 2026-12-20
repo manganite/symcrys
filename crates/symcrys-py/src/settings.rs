@@ -637,22 +637,21 @@ impl Setting {
 
     /// The distance of the point `point` to every Wyckoff position, in the order of
     /// `wyckoff_positions`, each with the point of the position nearest to it, measured per
-    /// coordinate modulo the lattice as the site symmetry measures it: exact for an array-like of
-    /// `int` and `Fraction`, in floating point for one with a `float`.
+    /// coordinate modulo the lattice as the site symmetry measures it, of an exact point, an
+    /// array-like of `int` and `Fraction`: exact distances and nearest points.
     ///
-    /// Raises `TypeError` for a point that is no array-like, `ValueError` for a point of another
-    /// dimension, `NotFiniteError` for a coordinate that is not finite, `OverflowError` where an
-    /// exact distance or point does not fit, and `OutOfRangeError` where a distance in floating
-    /// point is not zero and rounds to zero.
+    /// Raises `TypeError` for a point that is no array-like or one in floating point, which the
+    /// package does not answer, `ValueError` for a point of another dimension, and
+    /// `OverflowError` where an exact distance or point does not fit.
     ///
     /// >>> from fractions import Fraction
     /// >>> from symcrys.frieze_groups import FriezeGroup
     /// >>> p2mg = FriezeGroup.P2mg.default_setting()
     /// >>> [d.distance for d in p2mg.wyckoff_distances([Fraction(1, 10), Fraction(7, 3)])]
     /// [Fraction(0, 1), Fraction(3, 20), Fraction(7, 3)]
-    // The options of the distances in floating point (the lattice basis in whose metric they are
-    // measured, and the tolerance of that metric) take a `LatticeBasis`, which the package binds
-    // with the lattices.
+    // The distances of a point in floating point take the options of the crate's
+    // `wyckoff_distances_with`, a `LatticeBasis` among them, which the package binds with the
+    // lattices; so the package answers the distances of an exact point only.
     fn wyckoff_distances<'py>(
         &self,
         py: Python<'py>,
@@ -660,15 +659,15 @@ impl Setting {
     ) -> Result<Bound<'py, PyAny>> {
         const OPERATION: &str = "Setting.wyckoff_distances";
         let input = self::point(point, Place::argument(OPERATION, "point"))?;
+        if input.kind()? == Kind::Float {
+            return Err(Refusal::Type(format!(
+                "{OPERATION}: the package answers it for an exact point (int, Fraction), not for \
+                 a point in floating point"
+            )));
+        }
         on_every_setting!(&self.0, "wyckoff_distances", |s, K, N| {
-            match PointOf::<N>::read(input, None, OPERATION)? {
-                PointOf::Exact(v) => {
-                    WyckoffDistance::list(py, s.wyckoff_distances(v).of(OPERATION)?)
-                }
-                PointOf::Float(v, _) => {
-                    WyckoffDistance::list(py, s.wyckoff_distances(v).of(OPERATION)?)
-                }
-            }
+            let v = input.vector::<Rational, N>(THE_SETTING)?;
+            WyckoffDistance::list(py, s.wyckoff_distances(v).of(OPERATION)?)
         })
     }
 

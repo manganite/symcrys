@@ -110,6 +110,7 @@ Setting::site_symmetry (overload: magnetic, exact point)
 Setting::site_symmetry (overload: magnetic, point in floating point)
 Setting::tensor_form
 Setting::unitary_subgroup
+Setting::wyckoff_distances (overload: point in floating point)
 Setting::wyckoff_position (overload: any family, exact point)
 Setting::wyckoff_position (overload: any family, point in floating point)
 Setting::wyckoff_position (overload: magnetic, exact point)
