@@ -33,6 +33,16 @@ use crate::tensor::{
 use crate::{Hkil, OperationDescription, SymbolicIndex, SymbolicIndices, Uvtw};
 use crate::{Operations, Tolerance, ToleranceKind};
 
+/// The value that `make` makes for the deserialization of a type, an error of the crate named
+/// `operation`, the deserialization the caller called, `<Type>::deserialize`, whatever `make`
+/// calls inside.
+fn made<T, E: de::Error>(
+    operation: &'static str,
+    make: impl FnOnce() -> crate::error::Result<T>,
+) -> Result<T, E> {
+    crate::error::named(operation, make).map_err(E::custom)
+}
+
 /// The text form of a value, refused where it would not be read back as the same value (a value
 /// with public fields that no symbol writes, an integer that the text form does not read).
 fn written<T, S>(value: &T, serializer: S) -> Result<S::Ok, S::Error>
@@ -63,7 +73,7 @@ macro_rules! text {
         impl<'de> Deserialize<'de> for $t {
             fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
                 let text = String::deserialize(deserializer)?;
-                text.parse().map_err(de::Error::custom)
+                made(concat!(stringify!($t), "::deserialize"), || text.parse())
             }
         }
     )*};
@@ -115,12 +125,11 @@ macro_rules! text_n {
 
         impl<'de, const N: usize> Deserialize<'de> for $t<N>
         where
-            $t<N>: FromStr,
-            <$t<N> as FromStr>::Err: fmt::Display,
+            $t<N>: FromStr<Err = crate::Error>,
         {
             fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
                 let text = String::deserialize(deserializer)?;
-                text.parse().map_err(de::Error::custom)
+                made(concat!(stringify!($t), "::deserialize"), || text.parse())
             }
         }
     )*};
@@ -263,7 +272,10 @@ where
             setting: usize,
         }
         let raw = Raw::<K>::deserialize(deserializer)?;
-        select(K::settings_of(raw.key), raw.setting).map_err(de::Error::custom)
+        // The number is that of a setting of the key, as the `setting` of each family reads it.
+        made("Setting::deserialize", || {
+            select(K::settings_of(raw.key), raw.setting)
+        })
     }
 }
 
@@ -276,7 +288,7 @@ impl Serialize for TensorRank {
 impl<'de> Deserialize<'de> for TensorRank {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let n = usize::deserialize(deserializer)?;
-        Self::try_from(n).map_err(de::Error::custom)
+        made("TensorRank::deserialize", || Self::try_from(n))
     }
 }
 
@@ -289,7 +301,7 @@ impl<K: ToleranceKind> Serialize for Tolerance<K> {
 impl<'de, K: ToleranceKind> Deserialize<'de> for Tolerance<K> {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let value = f64::deserialize(deserializer)?;
-        Self::new(value).map_err(de::Error::custom)
+        made("Tolerance::deserialize", || Self::new(value))
     }
 }
 
@@ -304,7 +316,7 @@ impl<const N: usize> Serialize for LatticeBasis<N> {
 impl<'de, const N: usize> Deserialize<'de> for LatticeBasis<N> {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let basis = Matrix::<f64, N>::deserialize(deserializer)?;
-        Self::new(basis).map_err(de::Error::custom)
+        made("LatticeBasis::deserialize", || Self::new(basis))
     }
 }
 
@@ -326,7 +338,9 @@ impl<'de, const N: usize> Deserialize<'de> for CoordinateChange<N> {
             origin_shift: Vector<Rational, N>,
         }
         let raw = Raw::<N>::deserialize(deserializer)?;
-        Self::new(raw.linear_part, raw.origin_shift).map_err(de::Error::custom)
+        made("CoordinateChange::deserialize", || {
+            Self::new(raw.linear_part, raw.origin_shift)
+        })
     }
 }
 
@@ -375,7 +389,9 @@ where
             None => no_translation(),
         };
         let time_reversal = time_reversal::<T, D::Error>(raw.time_reversal)?;
-        Self::new(raw.linear_part, translation, time_reversal).map_err(de::Error::custom)
+        made("SymOp::deserialize", || {
+            Self::new(raw.linear_part, translation, time_reversal)
+        })
     }
 }
 
@@ -441,7 +457,9 @@ impl<'de, const N: usize, T: TimeReversal> Deserialize<'de> for CartesianOp<N, T
         }
         let raw = Raw::<N>::deserialize(deserializer)?;
         let time_reversal = time_reversal::<T, D::Error>(raw.time_reversal)?;
-        Self::new(raw.matrix, time_reversal).map_err(de::Error::custom)
+        made("CartesianOp::deserialize", || {
+            Self::new(raw.matrix, time_reversal)
+        })
     }
 }
 
@@ -456,7 +474,7 @@ impl<const N: usize> Serialize for AffineGroup<N> {
 impl<'de, const N: usize> Deserialize<'de> for AffineGroup<N> {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let operations = Vec::<AffineOp<N>>::deserialize(deserializer)?;
-        Self::new(&operations).map_err(de::Error::custom)
+        made("AffineGroup::deserialize", || Self::new(&operations))
     }
 }
 
@@ -478,7 +496,9 @@ impl<'de, const N: usize, T: TimeReversal> Deserialize<'de> for CartesianGroup<N
             tolerance: Tolerance<Operations>,
         }
         let raw = Raw::<N, T>::deserialize(deserializer)?;
-        Self::new_with(&raw.operations, raw.tolerance).map_err(de::Error::custom)
+        made("CartesianGroup::deserialize", || {
+            Self::new_with(&raw.operations, raw.tolerance)
+        })
     }
 }
 
@@ -491,7 +511,9 @@ impl<const N: usize> Serialize for OrthogonalMatrix<N> {
 impl<'de, const N: usize> Deserialize<'de> for OrthogonalMatrix<N> {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let matrix = Matrix::<f64, N>::deserialize(deserializer)?;
-        Self::new_with(matrix, Tolerance::widest()).map_err(de::Error::custom)
+        made("OrthogonalMatrix::deserialize", || {
+            Self::new_with(matrix, Tolerance::widest())
+        })
     }
 }
 
@@ -517,7 +539,9 @@ impl<'de> Deserialize<'de> for TensorSpec {
             intrinsic_symmetry: IntrinsicSymmetry,
         }
         let raw = Raw::deserialize(deserializer)?;
-        Self::new(raw.rank, raw.kind, raw.intrinsic_symmetry).map_err(de::Error::custom)
+        made("TensorSpec::deserialize", || {
+            Self::new(raw.rank, raw.kind, raw.intrinsic_symmetry)
+        })
     }
 }
 
@@ -561,6 +585,8 @@ impl<'de, const N: usize> Deserialize<'de> for Tensor<N> {
             components: Vec<f64>,
         }
         let raw = Raw::deserialize(deserializer)?;
-        Self::of_form(raw.spec, raw.components.into()).map_err(de::Error::custom)
+        made("Tensor::deserialize", || {
+            Self::of_form(raw.spec, raw.components.into())
+        })
     }
 }

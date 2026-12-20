@@ -5,6 +5,10 @@ use crate::error::{Error, Result};
 use crate::math::Matrix;
 use crate::tolerances::{Operations, Tolerance};
 
+/// The operation of an error made in this module, which the public method that the caller
+/// called names after itself.
+const OPERATION: &str = "orthogonal matrix";
+
 /// An orthogonal matrix of N dimensions, proper or improper, checked once: the change of a
 /// right-handed orthonormal frame, for instance to the frame of a surface, whose rows are the new
 /// axes in the old frame.
@@ -43,7 +47,7 @@ impl<const N: usize> OrthogonalMatrix<N> {
             let matrix = matrix.into();
             if !matrix.is_finite() {
                 return Err(Error::NotFinite {
-                    operation: "OrthogonalMatrix::new_with",
+                    operation: OPERATION,
                 });
             }
             check_orthogonal(&matrix, 0, tolerance.value())?;

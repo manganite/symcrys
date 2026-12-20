@@ -993,3 +993,26 @@ fn the_elements_along_a_direction_are_written_with_the_axis_only_in_space() {
         json!({ "direction": "[1]", "has_mirror": true })
     );
 }
+
+#[test]
+fn a_refusal_of_the_crate_names_the_deserialization_the_caller_called() {
+    use symcrys::{Points, Setting};
+    refused::<Setting<CrystalClass>>(
+        "Setting::deserialize: setting 0 does not exist",
+        json!({"key": "2", "setting": 0}),
+    );
+    refused::<CrystalClass>(
+        "CrystalClass::deserialize: \"m-3m'\" is not",
+        json!("m-3m'"),
+    );
+    refused::<Hkl<3>>("Hkl::deserialize: \"(1)\" is not", json!("(1)"));
+    refused::<Tolerance<Points>>(
+        "Tolerance::deserialize: the tolerance for points",
+        json!(-1.0),
+    );
+    refused::<PointOp<2>>(
+        "SymOp::deserialize: the linear part",
+        json!({"linear_part": [[2, 0], [0, 1]]}),
+    );
+    refused::<TensorRank>("TensorRank::deserialize: ", json!(9));
+}

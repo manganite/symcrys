@@ -1,6 +1,6 @@
 //! Every reason of [`Error::InvalidInput`] and every expectation of [`Error::Parse`] a caller
-//! meets, with the full text of the error: an error with an operation names the public method the
-//! caller called; a reason says what is wrong and how to pass the input, an expectation what is
+//! meets, with the full text of the error: every error names the public method the caller
+//! called; a reason says what is wrong and how to pass the input, an expectation what is
 //! read; besides the operation, a text names values and the crate's concepts, not items of Rust.
 
 #[path = "../src/error/tests/items_of_rust.rs"]
@@ -38,16 +38,17 @@ fn read<T: FromStr<Err = symcrys::Error> + Debug>(input: &str) -> String {
 }
 
 /// A text without the operation it begins with, a path `Type::method` before the first `: `, and
-/// without the input of the caller it begins with, quoted as by `Debug`: what it says in its own
-/// words.
-fn own_words(text: &str) -> &str {
-    if let Some((head, rest)) = text.split_once(": ")
-        && head.contains("::")
+/// without the input of the caller that follows the operation, quoted as by `Debug`: what it says
+/// in its own words; `None` for a text that does not begin with an operation, which every error
+/// names.
+fn own_words(text: &str) -> Option<&str> {
+    let (head, text) = text.split_once(": ")?;
+    let path = head.contains("::")
         && head
             .chars()
-            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == ':')
-    {
-        return rest;
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == ':');
+    if !path {
+        return None;
     }
     if let Some(quoted) = text.strip_prefix('"') {
         let mut escaped = false;
@@ -55,12 +56,12 @@ fn own_words(text: &str) -> &str {
             match c {
                 _ if escaped => escaped = false,
                 '\\' => escaped = true,
-                '"' => return &quoted[i + 1..],
+                '"' => return Some(&quoted[i + 1..]),
                 _ => {}
             }
         }
     }
-    text
+    Some(text)
 }
 
 /// Each actual text equals the expected one and names no item of Rust in its own words; every
@@ -71,7 +72,10 @@ fn check(cases: &[(String, &str)]) {
         .filter(|(actual, expected)| actual != expected)
         .map(|(actual, expected)| format!("expected: {expected}\n  actual: {actual}"))
         .chain(cases.iter().filter_map(|(actual, _)| {
-            let items = items_of_rust::items_of_rust(own_words(actual));
+            let Some(own) = own_words(actual) else {
+                return Some(format!("no operation at the beginning of: {actual}"));
+            };
+            let items = items_of_rust::items_of_rust(own);
             (!items.is_empty()).then(|| format!("items of Rust {items:?} in: {actual}"))
         }))
         .collect();
@@ -102,7 +106,8 @@ fn the_texts_of_cells_say_what_is_wrong_and_how_to_pass_it() {
                 }
                 .lattice_basis(),
             ),
-            "CellParameters::lattice_basis: an edge length is not above 0: pass positive edge lengths",
+            "CellParameters::lattice_basis: an edge length is not above 0: pass positive edge \
+             lengths",
         ),
         // An angle of 180°, outside (0°, 180°).
         (
@@ -117,9 +122,9 @@ fn the_texts_of_cells_say_what_is_wrong_and_how_to_pass_it() {
                 }
                 .lattice_basis(),
             ),
-            "CellParameters::lattice_basis: the angles give no cell: each must lie between 0° and 180°, \
-             and V/(abc) = √(1 − cos²α − cos²β − cos²γ + 2 cos α cos β cos γ) above 1e-6, at or \
-             below which a cell is degenerate; pass the angles of a cell that is not degenerate",
+            "CellParameters::lattice_basis: the angles give no cell: each must lie between 0° and \
+             180°, and V/(abc) = √(1 − cos²α − cos²β − cos²γ + 2 cos α cos β cos γ) above 1e-6, at \
+             or below which a cell is degenerate; pass the angles of a cell that is not degenerate",
         ),
         // Three angles of 120° put the edges in one plane: V/(abc) = 0.
         (
@@ -134,9 +139,9 @@ fn the_texts_of_cells_say_what_is_wrong_and_how_to_pass_it() {
                 }
                 .lattice_basis(),
             ),
-            "CellParameters::lattice_basis: the angles give no cell: each must lie between 0° and 180°, \
-             and V/(abc) = √(1 − cos²α − cos²β − cos²γ + 2 cos α cos β cos γ) above 1e-6, at or \
-             below which a cell is degenerate; pass the angles of a cell that is not degenerate",
+            "CellParameters::lattice_basis: the angles give no cell: each must lie between 0° and \
+             180°, and V/(abc) = √(1 − cos²α − cos²β − cos²γ + 2 cos α cos β cos γ) above 1e-6, at \
+             or below which a cell is degenerate; pass the angles of a cell that is not degenerate",
         ),
         (
             text(
@@ -147,9 +152,9 @@ fn the_texts_of_cells_say_what_is_wrong_and_how_to_pass_it() {
                 }
                 .lattice_basis(),
             ),
-            "PlaneCellParameters::lattice_basis: the angle gives no cell: γ must lie between 0° and \
-             180°, and sin γ above 1e-6, at or below which a cell is degenerate; pass the angle of \
-             a cell that is not degenerate",
+            "PlaneCellParameters::lattice_basis: the angle gives no cell: γ must lie between 0° \
+             and 180°, and sin γ above 1e-6, at or below which a cell is degenerate; pass the \
+             angle of a cell that is not degenerate",
         ),
         (
             text(CellChoice::try_from(4)),
@@ -170,36 +175,41 @@ fn the_texts_of_the_vocabulary_of_cells_list_what_is_read() {
     let cases = [
         (
             read::<BravaisLattice>("xP"),
-            "\"xP\" is not a Bravais lattice: aP, mP, mS, oP, oS, oI, oF, tP, tI, hP, hR, cP, cI \
-             or cF",
+            "BravaisLattice::from_str: \"xP\" is not a Bravais lattice: aP, mP, mS, oP, oS, oI, \
+             oF, tP, tI, hP, hR, cP, cI or cF",
         ),
         (
             read::<PlaneBravaisLattice>("xp"),
-            "\"xp\" is not a Bravais lattice of the plane: mp, op, oc, tp or hp",
+            "PlaneBravaisLattice::from_str: \"xp\" is not a Bravais lattice of the plane: mp, op, \
+             oc, tp or hp",
         ),
         (
             read::<UniqueAxis>("d"),
-            "\"d\" is not a unique axis: a, b or c",
+            "UniqueAxis::from_str: \"d\" is not a unique axis: a, b or c",
         ),
         (
             read::<CellChoice>("4"),
-            "\"4\" is not a cell choice: 1, 2 or 3",
+            "CellChoice::from_str: \"4\" is not a cell choice: 1, 2 or 3",
         ),
         (
             read::<OrthorhombicSetting>("abd"),
-            "\"abd\" is not an orthorhombic setting: abc, ba-c, cab, -cba, bca or a-cb",
+            "OrthorhombicSetting::from_str: \"abd\" is not an orthorhombic setting: abc, ba-c, \
+             cab, -cba, bca or a-cb",
         ),
         (
             read::<RhombohedralSetting>("inverse"),
-            "\"inverse\" is not a setting of a rhombohedral lattice: obverse or reverse",
+            "RhombohedralSetting::from_str: \"inverse\" is not a setting of a rhombohedral \
+             lattice: obverse or reverse",
         ),
         (
             read::<CellParameter>("d"),
-            "\"d\" is not a cell parameter: a, b, c, α (alpha), β (beta) or γ (gamma)",
+            "CellParameter::from_str: \"d\" is not a cell parameter: a, b, c, α (alpha), β (beta) \
+             or γ (gamma)",
         ),
         (
             read::<CellAngle>("a"),
-            "\"a\" is not an angle of a cell: α (alpha), β (beta) or γ (gamma)",
+            "CellAngle::from_str: \"a\" is not an angle of a cell: α (alpha), β (beta) or γ \
+             (gamma)",
         ),
     ];
     check(&cases);
@@ -238,65 +248,70 @@ fn the_texts_of_indices_say_what_is_wrong_and_how_to_pass_it() {
         ),
         (
             read::<Hkl<3>>("(1)"),
-            "\"(1)\" is not one Miller index per axis (3 in all) in (), such as (1-10) or \
-             (10,-1,0)",
+            "Hkl::from_str: \"(1)\" is not one Miller index per axis (3 in all) in (), such as \
+             (1-10) or (10,-1,0)",
         ),
         (
             read::<Uvw<3>>("[1]"),
-            "\"[1]\" is not one index of a lattice direction per axis (3 in all) in [], such as \
-             [1-10] or [10,-1,0]",
+            "Uvw::from_str: \"[1]\" is not one index of a lattice direction per axis (3 in all) in \
+             [], such as [1-10] or [10,-1,0]",
         ),
         (
             read::<Hkl<2>>("(1)"),
-            "\"(1)\" is not one Miller index per axis (2 in all) in (), such as (1-1) or (10,-1)",
+            "Hkl::from_str: \"(1)\" is not one Miller index per axis (2 in all) in (), such as \
+             (1-1) or (10,-1)",
         ),
         (
             read::<Uvw<2>>("[1]"),
-            "\"[1]\" is not one index of a lattice direction per axis (2 in all) in [], such as \
-             [1-1] or [10,-1]",
+            "Uvw::from_str: \"[1]\" is not one index of a lattice direction per axis (2 in all) in \
+             [], such as [1-1] or [10,-1]",
         ),
         (
             read::<Hkl<1>>("(1,1)"),
-            "\"(1,1)\" is not one Miller index per axis (1 in all) in (), such as (1) or (10)",
+            "Hkl::from_str: \"(1,1)\" is not one Miller index per axis (1 in all) in (), such as \
+             (1) or (10)",
         ),
         (
             read::<Uvw<1>>("[1,1]"),
-            "\"[1,1]\" is not one index of a lattice direction per axis (1 in all) in [], such as \
-             [1] or [10]",
+            "Uvw::from_str: \"[1,1]\" is not one index of a lattice direction per axis (1 in all) \
+             in [], such as [1] or [10]",
         ),
         (
             read::<Hkil>("(100)"),
-            "\"(100)\" is not four Miller–Bravais indices of a face in (), such as (1-100) or \
-             (10,-10,0,0)",
+            "Hkil::from_str: \"(100)\" is not four Miller–Bravais indices of a face in (), such as \
+             (1-100) or (10,-10,0,0)",
         ),
         (
             read::<Uvtw>("[100]"),
-            "\"[100]\" is not four Miller–Bravais indices of a direction in [], such as [2-1-10] \
-             or [20,-10,-10,0]",
+            "Uvtw::from_str: \"[100]\" is not four Miller–Bravais indices of a direction in [], \
+             such as [2-1-10] or [20,-10,-10,0]",
         ),
         (
             read::<SymbolicIndex<3>>("x"),
-            "\"x\" is not a Miller index in the letters hkl and i = −(h + k), such as h, -2h, 0 \
-             or 2k-h",
+            "SymbolicIndex::from_str: \"x\" is not a Miller index in the letters hkl and i = −(h + \
+             k), such as h, -2h, 0 or 2k-h",
         ),
         (
             read::<SymbolicIndex<1>>("k"),
-            "\"k\" is not a Miller index in the letter h, such as h, -2h or 0",
+            "SymbolicIndex::from_str: \"k\" is not a Miller index in the letter h, such as h, -2h \
+             or 0",
         ),
         (
             read::<SymbolicIndices<3>>("hk"),
-            "\"hk\" is not one Miller index for each of the letters hkl, separated by commas, or \
-             with hexagonal axes i = −(h + k) third, such as h,k,l or h,k,i,l",
+            "SymbolicIndices::from_str: \"hk\" is not one Miller index for each of the letters \
+             hkl, separated by commas, or with hexagonal axes i = −(h + k) third, such as h,k,l or \
+             h,k,i,l",
         ),
         (
             read::<SymbolicIndices<2>>("hkl"),
-            "\"hkl\" is not one Miller index for each of the letters hk, separated by commas, or \
-             with hexagonal axes i = −(h + k) third, such as h,k or h,k,i",
+            "SymbolicIndices::from_str: \"hkl\" is not one Miller index for each of the letters \
+             hk, separated by commas, or with hexagonal axes i = −(h + k) third, such as h,k or \
+             h,k,i",
         ),
         (
             read::<SymbolicIndices<1>>("hk"),
-            "\"hk\" is not one Miller index for each of the letters h, separated by commas where \
-             there are several, such as h or -2h",
+            "SymbolicIndices::from_str: \"hk\" is not one Miller index for each of the letters h, \
+             separated by commas where there are several, such as h or -2h",
         ),
     ];
     check(&cases);
@@ -310,7 +325,7 @@ fn the_texts_of_settings_say_what_is_wrong_and_how_to_pass_it() {
                 CrystalClass::_32
                     .setting_with(SettingQuery::new().axes(AxialSystem::Hexagonal).symbol("2")),
             ),
-            "\"2\" is not the symbol of a setting of 32",
+            "CrystalClass::setting_with: \"2\" is not the symbol of a setting of 32",
         ),
         (
             text(CrystalClass::_2.setting_with(SettingQuery::new().axes(AxialSystem::Hexagonal))),
@@ -337,25 +352,28 @@ fn the_texts_of_settings_say_what_is_wrong_and_how_to_pass_it() {
                         .axes(AxialSystem::Rhombohedral),
                 ),
             ),
-            "\"321\" is not the symbol of a setting of 32 with rhombohedral axes",
+            "CrystalClass::setting_with: \"321\" is not the symbol of a setting of 32 with \
+             rhombohedral axes",
         ),
         (
             read::<Setting<CrystalClass>>("D3"),
-            "\"D3\" is not the symbol of a setting: a Schoenflies symbol names a group but none \
-             of its settings; write the Hermann–Mauguin symbol of the setting",
+            "Setting::from_str: \"D3\" is not the symbol of a setting: a Schoenflies symbol names \
+             a group but none of its settings; write the Hermann–Mauguin symbol of the setting",
         ),
         (
             read::<Setting<CrystalClass>>("5"),
-            "\"5\" is not the symbol of a crystal class",
+            "Setting::from_str: \"5\" is not the symbol of a crystal class",
         ),
         (
             read::<Setting<CrystalClass>>("32, monoclinic axes"),
-            "\"32, monoclinic axes\" is not a symbol, and after a comma a qualifier of the family: \
-             hexagonal axes, rhombohedral axes, unique axis a, unique axis b or unique axis c",
+            "Setting::from_str: \"32, monoclinic axes\" is not a symbol, and after a comma a \
+             qualifier of the family: hexagonal axes, rhombohedral axes, unique axis a, unique \
+             axis b or unique axis c",
         ),
         (
             read::<Setting<PlaneGroup>>("p2, axes"),
-            "\"p2, axes\" is not the symbol of a setting without a qualifier: the family has none",
+            "Setting::from_str: \"p2, axes\" is not the symbol of a setting without a qualifier: \
+             the family has none",
         ),
     ];
     check(&cases);
@@ -366,39 +384,40 @@ fn the_texts_that_refuse_shubnikov_symbols_say_what_to_write() {
     let cases = [
         (
             read::<MagneticPointGroup>("6\u{305}"),
-            "\"6\\u{305}\" is not a symbol of one group: it is -3 in Shubnikov's notation and -6 \
-             in Hermann–Mauguin's; write the symbol -3 or -6",
-        ),
-        (
-            read::<CrystalClass>("2\u{305}"),
-            "\"2\\u{305}\" is not a Hermann–Mauguin symbol: it is -1 in Shubnikov's notation, \
-             which is written but not read; write the symbol -1",
-        ),
-        (
-            read::<CrystalClass>("\\bar{6}"),
-            "\"\\\\bar{6}\" is not a symbol of one group: it is -3 in Shubnikov's notation and \
-             -6 in Hermann–Mauguin's; write the symbol -3 or -6",
-        ),
-        (
-            read::<Setting<CrystalClass>>("6\u{305}, rhombohedral axes"),
-            "\"6\\u{305}, rhombohedral axes\" is not a symbol of one group: it is -3 in \
+            "MagneticPointGroup::from_str: \"6\\u{305}\" is not a symbol of one group: it is -3 in \
              Shubnikov's notation and -6 in Hermann–Mauguin's; write the symbol -3 or -6",
         ),
         (
+            read::<CrystalClass>("2\u{305}"),
+            "CrystalClass::from_str: \"2\\u{305}\" is not a Hermann–Mauguin symbol: it is -1 in \
+             Shubnikov's notation, which is written but not read; write the symbol -1",
+        ),
+        (
+            read::<CrystalClass>("\\bar{6}"),
+            "CrystalClass::from_str: \"\\\\bar{6}\" is not a symbol of one group: it is -3 in \
+             Shubnikov's notation and -6 in Hermann–Mauguin's; write the symbol -3 or -6",
+        ),
+        (
+            read::<Setting<CrystalClass>>("6\u{305}, rhombohedral axes"),
+            "Setting::from_str: \"6\\u{305}, rhombohedral axes\" is not a symbol of one group: it \
+             is -3 in Shubnikov's notation and -6 in Hermann–Mauguin's; write the symbol -3 or -6",
+        ),
+        (
             read::<CrystalClass>("4:2"),
-            "\"4:2\" is not a Hermann–Mauguin symbol: it is 422 in Shubnikov's notation, which \
-             is written but not read; write the symbol 422",
+            "CrystalClass::from_str: \"4:2\" is not a Hermann–Mauguin symbol: it is 422 in \
+             Shubnikov's notation, which is written but not read; write the symbol 422",
         ),
         (
             read::<CrystalClass>("4:5"),
-            "\"4:5\" is not a Hermann–Mauguin symbol: an underline, a colon and a middle dot \
-             belong to Shubnikov's notation, which is written but not read; write the symbol of a \
-             crystal class in Hermann–Mauguin's",
+            "CrystalClass::from_str: \"4:5\" is not a Hermann–Mauguin symbol: an underline, a \
+             colon and a middle dot belong to Shubnikov's notation, which is written but not read; \
+             write the symbol of a crystal class in Hermann–Mauguin's",
         ),
         (
             read::<MagneticPointGroup>("6\u{305}\u{332}"),
-            "\"6\\u{305}\\u{332}\" is not a Hermann–Mauguin symbol: it is -3' in Shubnikov's \
-             notation, which is written but not read; write the symbol -3'",
+            "MagneticPointGroup::from_str: \"6\\u{305}\\u{332}\" is not a Hermann–Mauguin symbol: \
+             it is -3' in Shubnikov's notation, which is written but not read; write the symbol \
+             -3'",
         ),
     ];
     check(&cases);
@@ -458,30 +477,30 @@ fn the_texts_of_operations_say_what_is_wrong_and_how_to_pass_it() {
         ),
         (
             read::<Rational>("1/x"),
-            "\"1/x\" is not an integer n or a fraction n/d of integers",
+            "Rational::from_str: \"1/x\" is not an integer n or a fraction n/d of integers",
         ),
         (
             read::<Coordinates<1>>("x,y"),
-            "\"x,y\" is not one coordinate for each of the parameters \
+            "Coordinates::from_str: \"x,y\" is not one coordinate for each of the parameters \
                                          x, each a sum of terms in them and a constant, separated \
                                          by commas where there are several, such as -x+1/2",
         ),
         (
             read::<Coordinates<2>>("x"),
-            "\"x\" is not one coordinate for each of the parameters x, \
+            "Coordinates::from_str: \"x\" is not one coordinate for each of the parameters x, \
                                        y, each a sum of terms in them and a constant, separated by \
                                        commas where there are several, such as -x+1/2,y",
         ),
         (
             read::<Coordinates<3>>("x,y"),
-            "\"x,y\" is not one coordinate for each of the parameters x, y, z, each a sum of terms \
-             in them and a constant, separated by commas where there are several, such as \
-             -x+1/2,y,z",
+            "Coordinates::from_str: \"x,y\" is not one coordinate for each of the parameters x, y, \
+             z, each a sum of terms in them and a constant, separated by commas where there are \
+             several, such as -x+1/2,y,z",
         ),
         (
             read::<OperationDescription<3>>("5"),
-            "\"5\" is not a Seitz symbol of a point operation of dimension 3, such as 1, 1' or \
-             m_100",
+            "OperationDescription::from_str: \"5\" is not a Seitz symbol of a point operation of \
+             dimension 3, such as 1, 1' or m_100",
         ),
     ];
     check(&cases);
@@ -492,32 +511,34 @@ fn the_texts_of_operations_read_from_text_say_what_is_read() {
     let cases = [
         (
             read::<PointOp<3>>("x,y"),
-            "\"x,y\" is not an operation: the coordinates, without constant terms, of the image \
-             of the point x, y, z, separated by commas where there are several, such as -x,y,-z",
+            "SymOp::from_str: \"x,y\" is not an operation: the coordinates, without constant \
+             terms, of the image of the point x, y, z, separated by commas where there are \
+             several, such as -x,y,-z",
         ),
         (
             read::<AffineOp<1, Magnetic>>("x"),
-            "\"x\" is not an operation of a magnetic group: the coordinates of the image of the \
-             point x, separated by commas where there are several, then in brackets the image of \
-             the magnetic moment u, such as -x+1/2 [u] or -x+1/2 [-u]; or the coordinates \
-             followed by a last entry +1 or -1 for time reversal, such as -x+1/2,-1",
+            "SymOp::from_str: \"x\" is not an operation of a magnetic group: the coordinates of \
+             the image of the point x, separated by commas where there are several, then in \
+             brackets the image of the magnetic moment u, such as -x+1/2 [u] or -x+1/2 [-u]; or \
+             the coordinates followed by a last entry +1 or -1 for time reversal, such as \
+             -x+1/2,-1",
         ),
         (
             read::<AffineOp<3>>("-x,y,-z [u,-v,w]"),
-            "\"-x,y,-z [u,-v,w]\" is not an operation of a group without time reversal, which \
-             has no magnetic moment and no entry for time reversal: the coordinates alone, such \
-             as -x,y,-z+1/2",
+            "SymOp::from_str: \"-x,y,-z [u,-v,w]\" is not an operation of a group without time \
+             reversal, which has no magnetic moment and no entry for time reversal: the \
+             coordinates alone, such as -x,y,-z+1/2",
         ),
         (
             read::<PointOp<3>>("x+1/2,y,z"),
-            "\"x+1/2,y,z\" is not a point operation, which has no translation: the coordinates \
-             without constant terms, such as -x,y,-z",
+            "SymOp::from_str: \"x+1/2,y,z\" is not a point operation, which has no translation: \
+             the coordinates without constant terms, such as -x,y,-z",
         ),
         (
             read::<PointOp<3, Magnetic>>("-x,y,-z [u,v,w]"),
-            "\"-x,y,-z [u,v,w]\" is not an operation whose magnetic moment, an axial time-odd \
-             vector, is carried by W times its determinant without time reversal and by minus \
-             that with it: after -x,y,-z the moment is [-u,v,-w] or [u,-v,w]",
+            "SymOp::from_str: \"-x,y,-z [u,v,w]\" is not an operation whose magnetic moment, an \
+             axial time-odd vector, is carried by W times its determinant without time reversal \
+             and by minus that with it: after -x,y,-z the moment is [-u,v,-w] or [u,-v,w]",
         ),
     ];
     check(&cases);
@@ -565,8 +586,8 @@ fn the_texts_of_tensors_say_what_is_wrong_and_how_to_pass_it() {
                 TensorKind::Polar,
                 IntrinsicSymmetry::Antisymmetric,
             )),
-            "TensorSpec::new: the intrinsic symmetry does not apply at the rank: a symmetric pair or \
-             total symmetry needs rank 2 or more, symmetric pairs rank 4, antisymmetry rank 2; \
+            "TensorSpec::new: the intrinsic symmetry does not apply at the rank: a symmetric pair \
+             or total symmetry needs rank 2 or more, symmetric pairs rank 4, antisymmetry rank 2; \
              pass one that applies",
         ),
         (
@@ -613,26 +634,28 @@ fn the_texts_of_the_names_of_tensors_list_what_is_read() {
     let cases = [
         (
             read::<TensorKind>("x"),
-            "\"x\" is not a kind of tensor: polar or axial",
+            "TensorKind::from_str: \"x\" is not a kind of tensor: polar or axial",
         ),
         (
             read::<TimeParity>("x"),
-            "\"x\" is not a parity under time reversal: even or odd",
+            "TimeParity::from_str: \"x\" is not a parity under time reversal: even or odd",
         ),
         (
             read::<IntrinsicSymmetry>("x"),
-            "\"x\" is not an intrinsic symmetry: general, symmetric-first-pair, symmetric-last-pair, \
-             totally-symmetric, antisymmetric, symmetric-pairs or symmetric-pairs-exchangeable",
+            "IntrinsicSymmetry::from_str: \"x\" is not an intrinsic symmetry: general, \
+             symmetric-first-pair, symmetric-last-pair, totally-symmetric, antisymmetric, \
+             symmetric-pairs or symmetric-pairs-exchangeable",
         ),
         (
             read::<TensorProperty>("x"),
-            "\"x\" is not a time-even tensor property: pyroelectric, ferroaxial, gyrotropic or \
-             piezoelectric",
+            "TensorProperty::from_str: \"x\" is not a time-even tensor property: pyroelectric, \
+             ferroaxial, gyrotropic or piezoelectric",
         ),
         (
             read::<MagneticTensorProperty>("x"),
-            "\"x\" is not a tensor property: pyroelectric, ferroaxial, gyrotropic, piezoelectric, \
-             ferrotoroidic, ferromagnetic, magnetoelectric or piezomagnetic",
+            "MagneticTensorProperty::from_str: \"x\" is not a tensor property: pyroelectric, \
+             ferroaxial, gyrotropic, piezoelectric, ferrotoroidic, ferromagnetic, magnetoelectric \
+             or piezomagnetic",
         ),
     ];
     check(&cases);
@@ -643,23 +666,28 @@ fn the_texts_of_crystal_forms_list_what_is_read() {
     let cases = [
         (
             read::<CrystalFormType>("prism"),
-            "\"prism\" is not the key of a type of crystal form, such as tetragonal-prism",
+            "CrystalFormType::from_str: \"prism\" is not the key of a type of crystal form, such \
+             as tetragonal-prism",
         ),
         (
             read::<PlaneCrystalFormType>("prism"),
-            "\"prism\" is not the key of a type of edge form, such as pair-of-parallel-edges",
+            "PlaneCrystalFormType::from_str: \"prism\" is not the key of a type of edge form, such \
+             as pair-of-parallel-edges",
         ),
         (
             read::<LineCrystalFormType>("prism"),
-            "\"prism\" is not the key of a type of crystal form of the line: pedion or pinacoid",
+            "LineCrystalFormType::from_str: \"prism\" is not the key of a type of crystal form of \
+             the line: pedion or pinacoid",
         ),
         (
             read::<Eigensymmetry>("∞"),
-            "\"∞\" is not an eigensymmetry: ∞m, ∞/mm or the symbol of a crystal class",
+            "Eigensymmetry::from_str: \"∞\" is not an eigensymmetry: ∞m, ∞/mm or the symbol of a \
+             crystal class",
         ),
         (
             read::<HhlCondition>("|h|=|l|"),
-            "\"|h|=|l|\" is not a condition on the indices of (hhl): |h|<|l| or |h|>|l|",
+            "HhlCondition::from_str: \"|h|=|l|\" is not a condition on the indices of (hhl): \
+             |h|<|l| or |h|>|l|",
         ),
     ];
     check(&cases);
@@ -670,40 +698,43 @@ fn the_texts_of_the_families_list_what_is_read() {
     let cases = [
         (
             read::<CrystalClass>("5"),
-            "\"5\" is not the symbol of a crystal class",
+            "CrystalClass::from_str: \"5\" is not the symbol of a crystal class",
         ),
         (
             read::<MagneticPointGroup>("5"),
-            "\"5\" is not the symbol of a magnetic point group",
+            "MagneticPointGroup::from_str: \"5\" is not the symbol of a magnetic point group",
         ),
         (
             read::<BlackWhitePointGroup>("4"),
-            "\"4\" is not the symbol of a black-and-white point group",
+            "BlackWhitePointGroup::from_str: \"4\" is not the symbol of a black-and-white point \
+             group",
         ),
         (
             read::<PlaneGroup>("p5"),
-            "\"p5\" is not the symbol of a plane group: its lattice letter lower case, then the \
-             full or short symbol (p2mg, p 2 m g, pm), or a short symbol of 1952 (pmg)",
+            "PlaneGroup::from_str: \"p5\" is not the symbol of a plane group: its lattice letter \
+             lower case, then the full or short symbol (p2mg, p 2 m g, pm), or a short symbol of \
+             1952 (pmg)",
         ),
         (
             read::<PlanePointGroup>("5"),
-            "\"5\" is not the symbol of a plane point group or of a setting of one, without a \
-             lattice letter (2mm, 3m, 3m1, 31m)",
+            "PlanePointGroup::from_str: \"5\" is not the symbol of a plane point group or of a \
+             setting of one, without a lattice letter (2mm, 3m, 3m1, 31m)",
         ),
         (
             read::<FriezeGroup>("p5"),
-            "\"p5\" is not the symbol of a frieze group in the setting (ab): the lattice letter p, \
-             or pa, then the rotation and the characters of [10] and [01] (p1, p211, p1m1, p11m, \
-             p11g, p2mm, p2mg; p 2 m g, pa2mg)",
+            "FriezeGroup::from_str: \"p5\" is not the symbol of a frieze group in the setting \
+             (ab): the lattice letter p, or pa, then the rotation and the characters of [10] and \
+             [01] (p1, p211, p1m1, p11m, p11g, p2mm, p2mg; p 2 m g, pa2mg)",
         ),
         (
             read::<LinePointGroup>("2"),
-            "\"2\" is not the symbol of a point group of one dimension: 1, or m, which is also \
-             written -1",
+            "LinePointGroup::from_str: \"2\" is not the symbol of a point group of one dimension: \
+             1, or m, which is also written -1",
         ),
         (
             read::<LineGroup>("p2"),
-            "\"p2\" is not the symbol of a line group: p1, or pm, which is also written p-1",
+            "LineGroup::from_str: \"p2\" is not the symbol of a line group: p1, or pm, which is \
+             also written p-1",
         ),
     ];
     check(&cases);
@@ -729,13 +760,13 @@ fn the_examples_of_a_seitz_symbol_are_read_in_every_dimension() {
     examples::<3>();
 }
 
-/// The operation of an error, where its kind names one.
+/// The operation of an error, of the variants these cases meet.
 fn operation<T: Debug>(result: Result<T, symcrys::Error>) -> &'static str {
     match result.expect_err("the input is refused") {
         symcrys::Error::Overflow { operation }
         | symcrys::Error::Singular { operation }
         | symcrys::Error::InvalidInput { operation, .. } => operation,
-        other => panic!("an error without an operation: {other:?}"),
+        other => panic!("a variant the cases do not meet: {other:?}"),
     }
 }
 

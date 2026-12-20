@@ -328,8 +328,14 @@ proptest! {
                 prop_assert!(lattice);
                 prop_assert_eq!(found.key(), group);
             }
-            Err(Error::NotConventional(ConventionalDefect::LinearParts)) => prop_assert!(!admitted),
-            Err(Error::NotConventional(ConventionalDefect::Translation { index })) => {
+            Err(Error::NotConventional {
+                conventional_defect: ConventionalDefect::LinearParts,
+                ..
+            }) => prop_assert!(!admitted),
+            Err(Error::NotConventional {
+                conventional_defect: ConventionalDefect::Translation { index },
+                ..
+            }) => {
                 prop_assert!(admitted && !lattice);
                 let element = &caller.reduced_operations()[index];
                 prop_assert!(element.linear_part() == &Matrix::identity());

@@ -120,6 +120,7 @@ fn a_tolerance_between_two_distortions_is_refused() {
         left,
         right,
         product,
+        ..
     } = error
     else {
         panic!("{error:?}")

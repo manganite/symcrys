@@ -24,21 +24,6 @@ fn module(py: Python<'_>) -> PyResult<&Bound<'_, PyModule>> {
         .map(|m| m.bind(py))
 }
 
-/// The error with `operation` as the name of its operation, where its variant names one: the
-/// public function of the package as the caller called it (rule X).
-fn named(error: Error, operation: &'static str) -> Error {
-    match error {
-        Error::Overflow { .. } => Error::Overflow { operation },
-        Error::Singular { .. } => Error::Singular { operation },
-        Error::NotFinite { .. } => Error::NotFinite { operation },
-        Error::OutOfRange { .. } => Error::OutOfRange { operation },
-        Error::ZeroVector { .. } => Error::ZeroVector { operation },
-        Error::InvalidInput { reason, .. } => Error::InvalidInput { operation, reason },
-        Error::DivisionByZero { .. } => Error::DivisionByZero { operation },
-        other => other,
-    }
-}
-
 /// The exception of the error `error` of the crate, refused in the public function `operation` of
 /// the package: the class of its variant, made with the crate's text, the operation named as the
 /// caller called it, followed by the binding's sentence on a remedy where there is one, and the
@@ -49,7 +34,7 @@ pub(crate) fn raised(
     operation: &'static str,
     remedy: Option<&str>,
 ) -> PyErr {
-    let error = named(error, operation);
+    let error = error.with_operation(operation);
     let message = match remedy {
         Some(remedy) => format!("{error}; {remedy}"),
         None => error.to_string(),
@@ -65,10 +50,13 @@ pub(crate) fn overflow(py: Python<'_>, operation: &'static str, message: String)
 
 /// The exception of the class of the variant of `error`, with the text `message` and the fields of
 /// the variant. A variant of the error or of a defect in it that the crate adds (both are
-/// `#[non_exhaustive]`) before the package has its class is a `SymcrysError` with the text alone,
-/// one scheme for both, which the coverage test then asks for.
+/// `#[non_exhaustive]`) before the package has its class is a `SymcrysError` with the text and
+/// the operation, one scheme for both, which the coverage test then asks for.
 fn exception(py: Python<'_>, error: &Error, message: String) -> PyResult<PyErr> {
-    let (class, fields) = fields(py, error)?.unwrap_or(("SymcrysError", Vec::new()));
+    let (class, fields) = match fields(py, error)? {
+        Some(variant) => variant,
+        None => ("SymcrysError", vec![object(py, error.operation())?]),
+    };
     let mut arguments = vec![object(py, message).map_err(PyErr::from)?];
     arguments.extend(fields);
     let instance = module(py)?
@@ -101,88 +89,157 @@ fn fields<'py>(py: Python<'py>, error: &Error) -> PyResult<Option<Variant<'py>>>
         Error::InvalidInput { operation, reason } => {
             ("InvalidInputError", of![*operation, *reason])
         }
-        Error::NotUnimodular { determinant } => ("NotUnimodularError", of![determinant.as_str()]),
+        Error::NotUnimodular {
+            operation,
+            determinant,
+        } => ("NotUnimodularError", of![*operation, determinant.as_str()]),
         Error::NotRational {
+            operation,
             entry,
             tolerance,
             largest_denominator,
         } => (
             "NotRationalError",
-            of![*entry, *tolerance, *largest_denominator],
+            of![*operation, *entry, *tolerance, *largest_denominator],
         ),
-        Error::NotInteger { row, column, entry } => (
+        Error::NotInteger {
+            operation,
+            row,
+            column,
+            entry,
+        } => (
             "NotIntegerError",
             vec![
+                object(py, *operation)?,
                 object(py, *row)?,
                 object(py, *column)?,
                 fraction(py, *entry)?,
             ],
         ),
-        Error::NotChangeOfBasis => ("NotChangeOfBasisError", vec![]),
-        Error::NotWrittenFraction { component, value } => {
-            ("NotWrittenFractionError", of![*component, *value])
-        }
-        Error::InvalidTolerance { value, kind, bound } => {
-            ("InvalidToleranceError", of![*value, *kind, *bound])
-        }
-        Error::Parse { input, expected } => ("ParseError", of![input.as_str(), expected.as_ref()]),
-        Error::NotGroup(defect) => match group_defect(py, *defect)? {
-            Some(d) => ("NotGroupError", vec![d]),
+        Error::NotChangeOfBasis { operation } => ("NotChangeOfBasisError", of![*operation]),
+        Error::NotWrittenFraction {
+            operation,
+            component,
+            value,
+        } => (
+            "NotWrittenFractionError",
+            of![*operation, *component, *value],
+        ),
+        Error::InvalidTolerance {
+            operation,
+            value,
+            kind,
+            bound,
+        } => (
+            "InvalidToleranceError",
+            of![*operation, *value, *kind, *bound],
+        ),
+        Error::Parse {
+            operation,
+            input,
+            expected,
+        } => (
+            "ParseError",
+            of![*operation, input.as_str(), expected.as_ref()],
+        ),
+        Error::NotGroup {
+            operation,
+            group_defect: defect,
+        } => match group_defect(py, *defect)? {
+            Some(d) => ("NotGroupError", vec![object(py, *operation)?, d]),
             None => return Ok(None),
         },
-        Error::OrderExceeded { bound } => ("OrderExceededError", of![*bound]),
-        Error::MetricNotKept { index, deviation } => {
-            ("MetricNotKeptError", of![*index, *deviation])
+        Error::OrderExceeded { operation, bound } => {
+            ("OrderExceededError", of![*operation, *bound])
         }
-        Error::SymmetryElementsExceeded { count, bound } => {
-            ("SymmetryElementsExceededError", of![*count, *bound])
-        }
-        Error::Ambiguous { input, candidates } => {
-            ("AmbiguousError", of![input.as_str(), candidates.clone()])
-        }
-        Error::UnknownSetting { number, count } => ("UnknownSettingError", of![*number, *count]),
-        Error::NotOrthogonal { index, deviation } => {
-            ("NotOrthogonalError", of![*index, *deviation])
-        }
-        Error::NotCrystallographic { index, deviation } => {
-            ("NotCrystallographicError", of![*index, *deviation])
-        }
-        Error::NotCrystallographicOrder { index, deviation } => {
-            ("NotCrystallographicOrderError", of![*index, *deviation])
-        }
-        Error::NoGroupWithin(defect) => match tolerance_defect(py, *defect)? {
-            Some(d) => ("NoGroupWithinError", vec![d]),
+        Error::MetricNotKept {
+            operation,
+            index,
+            deviation,
+        } => ("MetricNotKeptError", of![*operation, *index, *deviation]),
+        Error::SymmetryElementsExceeded {
+            operation,
+            count,
+            bound,
+        } => (
+            "SymmetryElementsExceededError",
+            of![*operation, *count, *bound],
+        ),
+        Error::Ambiguous {
+            operation,
+            input,
+            candidates,
+        } => (
+            "AmbiguousError",
+            of![*operation, input.as_str(), candidates.clone()],
+        ),
+        Error::UnknownSetting {
+            operation,
+            number,
+            count,
+        } => ("UnknownSettingError", of![*operation, *number, *count]),
+        Error::NotOrthogonal {
+            operation,
+            index,
+            deviation,
+        } => ("NotOrthogonalError", of![*operation, *index, *deviation]),
+        Error::NotCrystallographic {
+            operation,
+            index,
+            deviation,
+        } => (
+            "NotCrystallographicError",
+            of![*operation, *index, *deviation],
+        ),
+        Error::NotCrystallographicOrder {
+            operation,
+            index,
+            deviation,
+        } => (
+            "NotCrystallographicOrderError",
+            of![*operation, *index, *deviation],
+        ),
+        Error::NoGroupWithin {
+            operation,
+            tolerance_defect: defect,
+        } => match tolerance_defect(py, *defect)? {
+            Some(d) => ("NoGroupWithinError", vec![object(py, *operation)?, d]),
             None => return Ok(None),
         },
         Error::ToleranceBelowDeviation {
+            operation,
             tolerance,
             operator_deviation,
         } => (
             "ToleranceBelowDeviationError",
-            of![*tolerance, *operator_deviation],
+            of![*operation, *tolerance, *operator_deviation],
         ),
-        Error::NotConventional(defect) => (
-            "NotConventionalError",
-            vec![match conventional_defect(py, *defect)? {
-                Some(d) => d,
-                None => return Ok(None),
-            }],
-        ),
+        Error::NotConventional {
+            operation,
+            conventional_defect: defect,
+        } => match conventional_defect(py, *defect)? {
+            Some(d) => ("NotConventionalError", vec![object(py, *operation)?, d]),
+            None => return Ok(None),
+        },
         Error::NotClosed {
+            operation,
             left,
             right,
             product,
-        } => ("NotClosedError", of![*left, *right, *product]),
-        Error::FormUnresolved { dimension, pivots } => {
-            ("FormUnresolvedError", of![*dimension, *pivots])
-        }
+        } => ("NotClosedError", of![*operation, *left, *right, *product]),
+        Error::FormUnresolved {
+            operation,
+            dimension,
+            pivots,
+        } => ("FormUnresolvedError", of![*operation, *dimension, *pivots]),
         Error::NotIntrinsicallySymmetric {
+            operation,
             component,
             partner,
             deviation,
         } => (
             "NotIntrinsicallySymmetricError",
-            of![*component, *partner, *deviation],
+            of![*operation, *component, *partner, *deviation],
         ),
         _ => return Ok(None),
     }))

@@ -15,9 +15,7 @@ use symcrys::{Error, Rational};
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
 
-use crate::conversion::{
-    Data, LARGEST_SAFE_INTEGER, Parts, exact, fields, js_number, named, variant,
-};
+use crate::conversion::{Data, LARGEST_SAFE_INTEGER, Parts, exact, fields, js_number, variant};
 
 #[wasm_bindgen(typescript_custom_section)]
 const REFUSAL: &str = r#"
@@ -178,7 +176,7 @@ enum Thrown {
 /// beyond ±(2⁵³ − 1) is refused as an overflow of the operation (rule N), whose text quotes the
 /// crate's.
 fn thrown(error: Error, operation: &'static str, remedy: Option<&str>) -> Thrown {
-    let error = named(error, operation);
+    let error = error.with_operation(operation);
     let message = |text: String| match remedy {
         Some(remedy) => format!("{text}; {remedy}"),
         None => text,
@@ -191,7 +189,9 @@ fn thrown(error: Error, operation: &'static str, remedy: Option<&str>) -> Thrown
         },
         Ok(None) => Thrown::SymcrysError {
             kind: variant(&error).into(),
-            data: Data::None {},
+            data: Data::Operation {
+                operation: error.operation(),
+            },
             message: message(error.to_string()),
         },
         Err(_) => Thrown::SymcrysError {

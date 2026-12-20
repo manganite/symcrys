@@ -237,14 +237,18 @@ fn a_site_symmetry_whose_operations_are_no_group_is_refused() {
     let _ = site.group.remove(0);
     assert!(matches!(
         site.point_group(),
-        Err(Error::NotGroup(crate::error::GroupDefect::IdentityMissing))
+        Err(Error::NotGroup {
+            group_defect: crate::error::GroupDefect::IdentityMissing,
+            ..
+        })
     ));
     // Beyond the largest order of a crystal class, the family of its point group.
     site.group = vec![PointOp::identity(); CRYSTAL_CLASS_ORDER + 1];
     assert!(matches!(
         site.point_group(),
         Err(Error::OrderExceeded {
-            bound: CRYSTAL_CLASS_ORDER
+            bound: CRYSTAL_CLASS_ORDER,
+            ..
         })
     ));
     // A site of the line is bounded by the order of a point group of one dimension.
@@ -254,7 +258,8 @@ fn a_site_symmetry_whose_operations_are_no_group_is_refused() {
     assert!(matches!(
         site.point_group(),
         Err(Error::OrderExceeded {
-            bound: LINE_POINT_GROUP_ORDER
+            bound: LINE_POINT_GROUP_ORDER,
+            ..
         })
     ));
 }

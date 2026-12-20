@@ -16,6 +16,10 @@ use super::wide::{Wide256, Wide832};
 use crate::error::{Error, Result};
 use crate::tolerances::LARGEST_DIMENSION;
 
+/// The operation of an error made in this module, which the public method that the caller
+/// called names after itself.
+const OPERATION: &str = "arithmetic of matrices and vectors";
+
 /// A square matrix of `N` rows of `N` entries.
 ///
 /// Every `N` holds construction, conversion from and into arrays, indexing, transposition and
@@ -525,7 +529,7 @@ impl<const N: usize> Matrix<i64, N> {
             for (row, out_row) in self.0.iter().zip(&mut out) {
                 for (column, entry) in columns.iter().zip(out_row.iter_mut()) {
                     *entry = dot_i64(row, column).ok_or(Error::Overflow {
-                        operation: "Matrix::checked_mul",
+                        operation: OPERATION,
                     })?;
                 }
             }
@@ -543,7 +547,7 @@ impl<const N: usize> Matrix<i64, N> {
             let mut out = [0; N];
             for (row, component) in self.0.iter().zip(&mut out) {
                 *component = dot_i64(row, &v.0).ok_or(Error::Overflow {
-                    operation: "Matrix::checked_apply",
+                    operation: OPERATION,
                 })?;
             }
             Ok(Vector(out))
@@ -563,7 +567,7 @@ impl<const N: usize> Matrix<i64, N> {
                 })
                 .to_i64()
                 .ok_or(Error::Overflow {
-                    operation: "Matrix::trace",
+                    operation: OPERATION,
                 })
         })
     }
@@ -596,7 +600,7 @@ impl<const N: usize> Matrix<i64, N> {
     pub fn det(&self) -> Result<i64> {
         crate::error::named("Matrix::det", || {
             self.det_wide().to_i64().ok_or(Error::Overflow {
-                operation: "Matrix::det",
+                operation: OPERATION,
             })
         })
     }
@@ -633,14 +637,14 @@ impl<const N: usize> Matrix<i64, N> {
             let det = self.det_wide();
             if det.is_zero() {
                 return Err(Error::Singular {
-                    operation: "Matrix::inverse",
+                    operation: OPERATION,
                 });
             }
             let mut out = [[Rational::ZERO; N]; N];
             for (i, row) in out.iter_mut().enumerate() {
                 for (j, entry) in row.iter_mut().enumerate() {
                     let cofactor = Wide256::from_i128(self.cofactor(j, i));
-                    *entry = Rational::from_wide(cofactor, det, "Matrix::inverse")?;
+                    *entry = Rational::from_wide(cofactor, det, OPERATION)?;
                 }
             }
             Ok(Matrix(out))
@@ -663,7 +667,7 @@ impl<const N: usize> Matrix<i64, N> {
                 Some(d @ (1 | -1)) => i128::from(d),
                 _ => {
                     return Err(Error::Singular {
-                        operation: "Matrix::unimodular_inverse",
+                        operation: OPERATION,
                     });
                 }
             };
@@ -674,7 +678,7 @@ impl<const N: usize> Matrix<i64, N> {
                         .ok()
                         .filter(|&v| v != i64::MIN)
                         .ok_or(Error::Overflow {
-                            operation: "Matrix::unimodular_inverse",
+                            operation: OPERATION,
                         })?;
                 }
             }
@@ -696,7 +700,7 @@ impl<const N: usize> Matrix<i64, N> {
                         a.checked_add(b)
                             .filter(|&v| v != i64::MIN)
                             .ok_or(Error::Overflow {
-                                operation: "Matrix::checked_add",
+                                operation: OPERATION,
                             })?;
                 }
             }
@@ -716,7 +720,7 @@ impl<const N: usize> Matrix<i64, N> {
                 .checked_sub(1)
                 .filter(|&v| v != i64::MIN)
                 .ok_or(Error::Overflow {
-                    operation: "Matrix::checked_minus_identity",
+                    operation: OPERATION,
                 })?;
         }
         Ok(Self(out))
@@ -736,7 +740,7 @@ impl<const N: usize> Matrix<i64, N> {
                         .checked_neg()
                         .filter(|&v| v != i64::MIN)
                         .ok_or(Error::Overflow {
-                            operation: "Matrix::checked_neg",
+                            operation: OPERATION,
                         })?;
                 }
             }
@@ -771,7 +775,7 @@ impl<const N: usize> Vector<i64, N> {
     pub fn dot(&self, other: &Self) -> Result<i64> {
         crate::error::named("Vector::dot", || {
             dot_i64(&self.0, &other.0).ok_or(Error::Overflow {
-                operation: "Vector::dot",
+                operation: OPERATION,
             })
         })
     }
@@ -789,7 +793,7 @@ impl<const N: usize> Vector<i64, N> {
                     .checked_add(b)
                     .filter(|&v| v != i64::MIN)
                     .ok_or(Error::Overflow {
-                        operation: "Vector::checked_add",
+                        operation: OPERATION,
                     })?;
             }
             Ok(Self(out))
@@ -809,7 +813,7 @@ impl<const N: usize> Vector<i64, N> {
                     .checked_sub(b)
                     .filter(|&v| v != i64::MIN)
                     .ok_or(Error::Overflow {
-                        operation: "Vector::checked_sub",
+                        operation: OPERATION,
                     })?;
             }
             Ok(Self(out))
@@ -824,7 +828,7 @@ impl<const N: usize> Vector<i64, N> {
     pub fn checked_neg(&self) -> Result<Self> {
         crate::error::named("Vector::checked_neg", || {
             Self::zero().checked_sub(self).map_err(|_| Error::Overflow {
-                operation: "Vector::checked_neg",
+                operation: OPERATION,
             })
         })
     }
@@ -857,7 +861,7 @@ impl Vector<i64, 3> {
             let mut out = [0; 3];
             for (o, x) in out.iter_mut().zip(c) {
                 *o = fit_i64(x).ok_or(Error::Overflow {
-                    operation: "Vector::cross",
+                    operation: OPERATION,
                 })?;
             }
             Ok(Self(out))
@@ -873,7 +877,7 @@ impl<const N: usize> Matrix<Rational, N> {
     /// [`Error::Overflow`] when an entry does not fit.
     pub fn checked_mul(&self, other: &Self) -> Result<Self> {
         crate::error::named("Matrix::checked_mul", || {
-            let operation = "Matrix::checked_mul";
+            let operation = OPERATION;
             exactly(
                 || {
                     let mut out = [[Rational::ZERO; N]; N];
@@ -903,7 +907,7 @@ impl<const N: usize> Matrix<Rational, N> {
     /// [`Error::Overflow`] when a component does not fit.
     pub fn checked_apply(&self, v: &Vector<Rational, N>) -> Result<Vector<Rational, N>> {
         crate::error::named("Matrix::checked_apply", || {
-            let operation = "Matrix::checked_apply";
+            let operation = OPERATION;
             exactly(
                 || {
                     let mut out = [Rational::ZERO; N];
@@ -987,7 +991,7 @@ impl<const N: usize> Matrix<Rational, N> {
         crate::error::named("Matrix::det", || {
             assert_small::<N>();
             if let Some((k, l)) = self.scaled_to_small_integers() {
-                return Rational::from_wide(k.det_wide(), Wide256::product(&l), "Matrix::det");
+                return Rational::from_wide(k.det_wide(), Wide256::product(&l), OPERATION);
             }
             self.det_in_832_bits()
         })
@@ -998,7 +1002,7 @@ impl<const N: usize> Matrix<Rational, N> {
         let (k, l) = self.scaled_to_integers();
         let det = leibniz(N, |r, c| k[r][c]);
         let product = l.iter().fold(Wide832::from_i64(1), |p, &x| p.mul(x));
-        Rational::from_wide(det, product, "Matrix::det")
+        Rational::from_wide(det, product, OPERATION)
     }
 
     /// The exact inverse: entry `(i, j)` is `C_ji(K) · L_j / det K` for the cofactors `C` of the
@@ -1012,7 +1016,7 @@ impl<const N: usize> Matrix<Rational, N> {
     pub fn inverse(&self) -> Result<Self> {
         crate::error::named("Matrix::inverse", || {
             assert_small::<N>();
-            let operation = "Matrix::inverse";
+            let operation = OPERATION;
             if let Some((k, l)) = self.scaled_to_small_integers() {
                 let det = k.det_wide();
                 if det.is_zero() {
@@ -1033,7 +1037,7 @@ impl<const N: usize> Matrix<Rational, N> {
 
     /// [`inverse`](Self::inverse) without the narrow path.
     fn inverse_in_832_bits(&self) -> Result<Self> {
-        let operation = "Matrix::inverse";
+        let operation = OPERATION;
         let (k, l) = self.scaled_to_integers();
         let det = leibniz(N, |r, c| k[r][c]);
         if det.is_zero() {
@@ -1075,6 +1079,7 @@ impl<const N: usize> Matrix<Rational, N> {
                 for (column, (o, &x)) in o.iter_mut().zip(entries).enumerate() {
                     if !x.is_integer() {
                         return Err(Error::NotInteger {
+                            operation: OPERATION,
                             row,
                             column,
                             entry: x,
@@ -1170,6 +1175,7 @@ mod tests {
         assert_eq!(
             refused,
             Error::NotInteger {
+                operation: "Matrix::to_integer",
                 row: 0,
                 column: 1,
                 entry: r(1, 2)
@@ -1177,8 +1183,8 @@ mod tests {
         );
         assert_eq!(
             refused.to_string(),
-            "the entry 1/2 in row 0 and column 1 (counted from 0) is not an integer: only a \
-             matrix of integers converts to one"
+            "Matrix::to_integer: the entry 1/2 in row 0 and column 1 (counted from 0) is not an \
+             integer: only a matrix of integers converts to one"
         );
     }
 

@@ -20,6 +20,10 @@ use crate::notation::symbols::{
     SettingSymbols, SymbolFamily, Symbols, entries, full, key, setting_positions, short,
 };
 
+/// The operation of an error made in this module, which the public method that the caller
+/// called names after itself.
+const OPERATION: &str = "reading of a symbol";
+
 static SYMBOLS: Cache<MagneticPointGroup, Symbols> = Cache::new();
 static SCHOENFLIES: Cache<MagneticPointGroup, Box<str>> = Cache::new();
 static SHUBNIKOV: Cache<MagneticPointGroup, Box<str>> = Cache::new();
@@ -246,6 +250,7 @@ impl FromStr for BlackWhitePointGroup {
         {
             MagneticPointGroup::BlackWhite(g) => Ok(g),
             _ => Err(Error::Parse {
+                operation: OPERATION,
                 input: text.to_string(),
                 expected: "the symbol of a black-and-white point group".into(),
             }),

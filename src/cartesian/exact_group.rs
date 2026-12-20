@@ -13,6 +13,10 @@ use crate::tolerances::{
     HALF_LEAST_DISTANCE, NEAR_COPIES_FACTOR, exact_group_settled,
 };
 
+/// The operation of an error of the group made exact, which the public method that makes it names
+/// after itself.
+const OPERATION: &str = "group made exact of Cartesian operations";
+
 /// Rounded trace, sign of the determinant, time reversal.
 type Kind = (i64, bool, bool);
 
@@ -106,6 +110,7 @@ pub(crate) fn close<const N: usize, T: TimeReversal>(
                 check_crystallographic_order(product.matrix(), None, bound)?;
                 if group.len() >= CALLER_GROUP_ORDER {
                     return Err(Error::OrderExceeded {
+                        operation: OPERATION,
                         bound: CALLER_GROUP_ORDER,
                     });
                 }
@@ -116,10 +121,13 @@ pub(crate) fn close<const N: usize, T: TimeReversal>(
     }
     for (i, a) in group.iter().enumerate() {
         if let Some(j) = (i + 1..group.len()).find(|&j| same_within(a, &group[j], near)) {
-            return Err(Error::NoGroupWithin(ToleranceDefect::NearCopies {
-                first: i,
-                second: j,
-            }));
+            return Err(Error::NoGroupWithin {
+                operation: OPERATION,
+                tolerance_defect: ToleranceDefect::NearCopies {
+                    first: i,
+                    second: j,
+                },
+            });
         }
     }
     Ok(group)
@@ -147,7 +155,10 @@ fn square_roots<const N: usize>(
             return Ok((y, z, pass));
         }
     }
-    Err(Error::NoGroupWithin(ToleranceDefect::Unsettled))
+    Err(Error::NoGroupWithin {
+        operation: OPERATION,
+        tolerance_defect: ToleranceDefect::Unsettled,
+    })
 }
 
 /// An entry within [`EXACT_GROUP_SNAP`] of 0, ±1/2, ±√2/2, ±√3/2 or ±1 set to it.
@@ -208,7 +219,10 @@ pub(crate) fn make_exact<const N: usize, T: TimeReversal>(
     tolerance: f64,
 ) -> Result<ExactGroup<N, T>> {
     let n = group.len();
-    let unsettled = || Error::NoGroupWithin(ToleranceDefect::Unsettled);
+    let unsettled = || Error::NoGroupWithin {
+        operation: OPERATION,
+        tolerance_defect: ToleranceDefect::Unsettled,
+    };
     let matrices: Vec<Matrix<f64, N>> = group.iter().map(|g| *g.matrix()).collect();
     // The elements by kind, each list in the order of the group, the kind of each computed once.
     let mut by_kind: ByKind = Vec::new();
@@ -357,20 +371,26 @@ pub(crate) fn make_exact<const N: usize, T: TimeReversal>(
         || orthogonality.is_nan()
         || closure.is_nan()
     {
-        return Err(Error::NoGroupWithin(ToleranceDefect::Residual {
-            orthogonality,
-            closure,
-        }));
+        return Err(Error::NoGroupWithin {
+            operation: OPERATION,
+            tolerance_defect: ToleranceDefect::Residual {
+                orthogonality,
+                closure,
+            },
+        });
     }
     for x in 0..n {
         for y in x + 1..n {
             if group[x].time_reversal() == group[y].time_reversal()
                 && exact[x].max_deviation_below(&exact[y], tolerance).is_some()
             {
-                return Err(Error::NoGroupWithin(ToleranceDefect::NearCopies {
-                    first: x,
-                    second: y,
-                }));
+                return Err(Error::NoGroupWithin {
+                    operation: OPERATION,
+                    tolerance_defect: ToleranceDefect::NearCopies {
+                        first: x,
+                        second: y,
+                    },
+                });
             }
         }
     }
@@ -395,10 +415,10 @@ pub(crate) fn make_exact<const N: usize, T: TimeReversal>(
         let deviation = candidates()
             .map(|e| e.matrix().max_deviation(o.matrix()))
             .fold(f64::INFINITY, f64::min);
-        return Err(Error::NoGroupWithin(ToleranceDefect::FarFrom {
-            index,
-            deviation,
-        }));
+        return Err(Error::NoGroupWithin {
+            operation: OPERATION,
+            tolerance_defect: ToleranceDefect::FarFrom { index, deviation },
+        });
     }
     let deviation = exact
         .iter()

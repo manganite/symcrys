@@ -36,6 +36,7 @@ fn every_group_of_one_dimension_has_one_setting() {
         assert_eq!(
             p.setting(2),
             Err(Error::UnknownSetting {
+                operation: "LinePointGroup::setting",
                 number: 2,
                 count: 1
             })
@@ -46,6 +47,7 @@ fn every_group_of_one_dimension_has_one_setting() {
         assert_eq!(
             g.setting(0),
             Err(Error::UnknownSetting {
+                operation: "LineGroup::setting",
                 number: 0,
                 count: 1
             })

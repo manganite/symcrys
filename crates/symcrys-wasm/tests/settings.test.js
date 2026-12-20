@@ -163,8 +163,8 @@ test('a query selects a setting by its symbol and the choices of the family', ()
 
 test('a number of no setting is refused', () => {
   const m = CrystalClass.of('m');
-  throwsKind(() => m.setting(4), 'UnknownSetting', { number: 4, count: 3 });
-  throwsKind(() => m.setting(0), 'UnknownSetting', { number: 0, count: 3 });
+  throwsKind(() => m.setting(4), 'UnknownSetting', { operation: 'CrystalClass.setting', number: 4, count: 3 });
+  throwsKind(() => m.setting(0), 'UnknownSetting', { operation: 'CrystalClass.setting', number: 0, count: 3 });
   throwsError(() => m.setting(-1), RangeError);
   throwsError(() => m.setting(1.5), TypeError, 'CrystalClass.setting: the number of the setting must be an integer, not 1.5');
   throwsError(

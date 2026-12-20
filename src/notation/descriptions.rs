@@ -11,6 +11,10 @@ use crate::math::Matrix;
 use crate::math::matrix::assert_small;
 use crate::tolerances::LARGEST_DIMENSION;
 
+/// The operation of an error made in this module, which the public method that the caller
+/// called names after itself.
+const OPERATION: &str = "reading of a Seitz symbol";
+
 impl<const N: usize> fmt::Display for OperationDescription<N> {
     /// The Seitz symbol (ITA 2016 § 1.4.2.2, pp. 51–53) written plainly: the symbol, the sense as
     /// `+` or `-`, a prime for time reversal, the axis after `_` with a minus sign for the overbar:
@@ -142,6 +146,7 @@ impl<const N: usize> FromStr for OperationDescription<N> {
         crate::error::named("OperationDescription::from_str", || {
             let text = text.trim();
             let error = || Error::Parse {
+                operation: OPERATION,
                 input: text.to_string(),
                 expected: format!(
                     "a Seitz symbol of a point operation of dimension {N}, such as 1, 1' or m_1{}",

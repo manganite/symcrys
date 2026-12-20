@@ -365,7 +365,7 @@ test('the refusals of Cartesian operations and groups name the operation called'
   throwsError(() => new CartesianGroup(new CartesianOp([[1]])), TypeError, 'CartesianGroup');
   throwsError(() => new CartesianGroup([new CartesianOp([[1]])], { tolerance: '1' }), TypeError, 'CartesianGroup');
   throwsKind(() => new CartesianGroup([new CartesianOp([[1]])], { tolerance: -1 }), 'InvalidTolerance');
-  throwsKind(() => new CartesianGroup([new CartesianOp([[1, 0.1], [0, 1]])]), 'NotOrthogonal', { index: 0, deviation: 0.1 });
+  throwsKind(() => new CartesianGroup([new CartesianOp([[1, 0.1], [0, 1]])]), 'NotOrthogonal', { operation: 'CartesianGroup', index: 0, deviation: 0.1 });
   const s = (2 * Math.PI) / 7;
   throwsKind(() => new CartesianGroup([new CartesianOp([[Math.cos(s), -Math.sin(s)], [Math.sin(s), Math.cos(s)]])]), 'NotCrystallographicOrder');
   const group = CrystalClass.of('mmm').defaultSetting().cartesianGroup();

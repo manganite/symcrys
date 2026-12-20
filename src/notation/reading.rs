@@ -386,12 +386,14 @@ fn find<K: ReadingFamily>(text: &str, index: &Index<K>) -> Result<Option<Found<K
                 ),
             };
             return Err(Error::Parse {
+                operation: OPERATION,
                 input: text.to_string(),
                 expected: Cow::Owned(expected),
             });
         }
         None if only_shubnikov => {
             return Err(Error::Parse {
+                operation: OPERATION,
                 input: text.to_string(),
                 expected: Cow::Owned(format!(
                     "a Hermann–Mauguin symbol: an underline, a colon and a middle dot belong to \
@@ -429,6 +431,7 @@ fn find_in<K: ReadingFamily>(
         0 => Ok(None),
         1 => Ok(found.pop()),
         _ => Err(Error::Ambiguous {
+            operation: OPERATION,
             input: text.to_string(),
             candidates: found.iter().map(|f| f.group().to_string()).collect(),
         }),
@@ -437,10 +440,15 @@ fn find_in<K: ReadingFamily>(
 
 fn not_found(text: &str, expected: &'static str) -> Error {
     Error::Parse {
+        operation: OPERATION,
         input: text.to_string(),
         expected: expected.into(),
     }
 }
+
+/// The operation of an error of reading a symbol, which the public method that reads it names
+/// after itself.
+const OPERATION: &str = "reading of a symbol";
 
 const NO_SETTING: &str = "the symbol of a setting: a Schoenflies symbol names a group but none of \
                           its settings; write the Hermann–Mauguin symbol of the setting";
@@ -457,6 +465,7 @@ pub(crate) fn settings_named<K: ReadingFamily>(text: &str, group: K) -> Result<V
     match find(text, K::index())? {
         Some(Found::Settings(g, named)) if g == group => Ok(named),
         Some(Found::Settings(..)) => Err(Error::Parse {
+            operation: OPERATION,
             input: text.to_string(),
             expected: format!("the symbol of a setting of {group}").into(),
         }),
@@ -489,6 +498,7 @@ fn read_setting<K: ReadingFamily>(text: &str) -> Result<Setting<K>> {
         Some((symbol, qualifier)) => (
             symbol,
             K::Choice::read(qualifier).ok_or_else(|| Error::Parse {
+                operation: OPERATION,
                 input: text.to_string(),
                 expected: match K::Choice::QUALIFIERS {
                     Some(qualifiers) => format!(
@@ -504,11 +514,21 @@ fn read_setting<K: ReadingFamily>(text: &str) -> Result<Setting<K>> {
     };
     // An error of the symbol names the whole text the caller passed.
     let found = find(symbol, K::index()).map_err(|e| match e {
-        Error::Parse { expected, .. } => Error::Parse {
+        Error::Parse {
+            operation,
+            expected,
+            ..
+        } => Error::Parse {
+            operation,
             input: text.to_string(),
             expected,
         },
-        Error::Ambiguous { candidates, .. } => Error::Ambiguous {
+        Error::Ambiguous {
+            operation,
+            candidates,
+            ..
+        } => Error::Ambiguous {
+            operation,
             input: text.to_string(),
             candidates,
         },

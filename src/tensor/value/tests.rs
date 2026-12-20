@@ -351,6 +351,7 @@ fn deviations_along_several_swaps_of_the_indices_do_not_add_up_past_the_toleranc
         component,
         partner,
         deviation,
+        ..
     }) = refused
     else {
         panic!("{refused:?}")
