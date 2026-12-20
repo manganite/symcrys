@@ -234,6 +234,9 @@ pub(crate) fn place<'a, const N: usize, T: TimeReversal, W: TranslationPart<N>, 
     lattice: &TranslationLattice<N>,
 ) -> Result<(Found<N>, Option<L>)> {
     let (order, on, label) = choose(candidates, p, tolerance, lattice)?;
+    // In lowest terms, the cheaper form of the same value, in the general position as on an
+    // element.
+    let on = on.map(|c| c.lowest());
     if order == 1 {
         // The general position: the operations that fix every point, the identity, and in a grey
         // group the identity combined with time reversal.
@@ -248,7 +251,7 @@ pub(crate) fn place<'a, const N: usize, T: TimeReversal, W: TranslationPart<N>, 
         };
         return Ok((found, label));
     }
-    Ok((exactly_at(ops, on.map(|c| c.lowest()), lattice)?, label))
+    Ok((exactly_at(ops, on, lattice)?, label))
 }
 
 /// The point in floating point set onto its symmetry element (`docs/conventions.md`, "Points in

@@ -667,7 +667,7 @@ fn cases() -> Vec<Case> {
         },
         Case {
             group: "Points in floating point",
-            label: "Fm-3m of a caller, site symmetry, generic point",
+            label: "Fm-3m of a caller, site symmetry, point on a mirror (0.1, 0.2, 0.3)",
             setup: || {
                 let group = face_centred_cubic();
                 call(move || {

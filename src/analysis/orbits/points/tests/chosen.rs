@@ -105,7 +105,7 @@ fn check<const N: usize, T: TimeReversal, W: TranslationPart<N>>(
 }
 
 /// Checks the points near the fixed sets of every setting, at the default tolerance and at one
-/// large enough to set many points onto a more special set than the one they are near. Returns
+/// large enough that a point may be set onto a more special set than the one it is near. Returns
 /// the number of points set onto an element.
 fn check_all<const N: usize, T: TimeReversal, W: TranslationPart<N>>(
     settings: &[(String, Of<N, T, W>)],
@@ -147,10 +147,11 @@ fn the_position_of_the_set_chosen_is_the_position_solved_on_every_setting() {
 #[test]
 fn a_point_set_onto_an_element_is_decided_alike_where_it_does_not_fit_in_rationals() {
     // Each point lies on a mirror within the default tolerance and keeps a coordinate along it
-    // whose lowest terms do not fit in rationals: 10⁻⁵ has the denominator 2⁶⁹; 10³⁰ is an
-    // integer beyond 2⁶³ along a direction without translations. Beside each, a point whose
-    // lowest terms fit: 1/3 and 2/3 as written in floating point, and 0.3 with the denominator
-    // 2⁵⁴.
+    // whose lowest terms do not fit in rationals: 10⁻⁵ has the denominator 2⁶⁹ and 10⁻³⁰ the
+    // denominator 2¹⁵², beyond the 128 bits of the small form of the exact integers; 10³⁰ is an
+    // integer beyond 2⁶³ and 10⁴⁰ one beyond 2¹²⁷ along a direction without translations. Beside
+    // them, points whose lowest terms fit: 1/3 and 2/3 as written in floating point, and 0.3 with
+    // the denominator 2⁵⁴.
     let tolerance = Tolerance::default();
     let cases = |fits: bool| -> Vec<(bool, bool)> {
         let p2mm = <AffineOp<2> as PointsOf<_, 2>>::of(PlaneGroup::P2mm.default_setting());
@@ -171,6 +172,8 @@ fn a_point_set_onto_an_element_is_decided_alike_where_it_does_not_fit_in_rationa
                 check("p6mm", p6mm, Vector::new([1e-5, 1e-9]), tolerance),
                 check("p1m1", p1m1, Vector::new([1e-7, 1e30]), tolerance),
                 check("mmm", mmm, Vector::new([1e-7, 1e30, 0.3]), tolerance),
+                check("p1m1", p1m1, Vector::new([1e-7, 1e-30]), tolerance),
+                check("mmm", mmm, Vector::new([1e-7, 1e40, 0.3]), tolerance),
             ]
         }
     };

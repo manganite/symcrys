@@ -337,7 +337,7 @@ impl<const N: usize> sealed::Point<N> for Vector<f64, N> {
         // The position of the fixed set the point is set onto, which `position` would find again
         // from the site symmetry: the site symmetry S of the point is that of the set. It holds
         // the group H that fixes the set pointwise; a larger S would fix a set of a site-symmetry
-        // group of higher order through the point, which lies as near to the given one and would
+        // group of higher order through the point, which lies no farther from the given point and would
         // have been chosen instead (`choose`). So S = H, its fixed set is the set chosen, and the
         // position whose orbit holds it is the position of the set. A magnetic group decides on
         // the sets of its family group F, whose time reversal moves no point: the linear parts of
