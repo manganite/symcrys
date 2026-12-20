@@ -340,6 +340,17 @@ test('a tensor is checked within the tolerance and turned into another frame', (
   throwsError(() => held.equals(json), TypeError, 'Tensor.equals');
 });
 
+test('a rotated tensor reads back from its JSON form', () => {
+  // t₀₁ = 1.8·10⁻⁵ against t₁₀ = 0, within the default tolerance of the largest component 2;
+  // turned by 45°, the result has the intrinsic symmetry exactly.
+  const c = Math.sqrt(0.5);
+  const tensor = new Tensor(new TensorSpec('Two', 'Polar', 'TotallySymmetric'), [2, 1.8e-5, 0, 0]);
+  const rotated = tensor.rotated(new OrthogonalMatrix([[c, -c], [c, c]]));
+  const [, xy, yx] = rotated.components();
+  assert.equal(xy, yx);
+  assert.ok(Tensor.fromJSON(JSON.parse(JSON.stringify(rotated))).equals(rotated));
+});
+
 test("Voigt's notation is that of print", () => {
   // The strain with the factor 2: S4 = 2S23, S5 = 2S31, S6 = 2S12 (ITC Vol. D § 1.1.4.10.2,
   // p. 24), the stress with the factor 1.

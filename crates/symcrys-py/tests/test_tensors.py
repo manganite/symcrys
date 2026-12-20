@@ -382,8 +382,6 @@ def test_a_tensor_turns_into_another_frame_as_its_kind_says() -> None:
     assert pickle.loads(pickle.dumps(rotated)) == rotated
 
 
-# Marked until the crate projects a rotated tensor onto its intrinsic symmetry (#282).
-@pytest.mark.xfail(strict=True, reason="#282")
 def test_a_rotated_tensor_survives_pickle() -> None:
     c = math.sqrt(0.5)
     tensor = Tensor(SYMMETRIC, [2.0, 1.8e-5, 0.0, 0.0])

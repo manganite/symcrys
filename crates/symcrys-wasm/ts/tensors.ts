@@ -1138,7 +1138,10 @@ export class Tensor {
    * The tensor in the frame of an orthogonal matrix R of its dimension, whose rows are the new
    * axes in the old frame: `t′_i… = f · Σ R_ia … t_a…`, f = det R for an axial tensor and 1 for a
    * polar one (ITC Vol. D § 1.1.3.2, eq. (1.1.3.2), p. 7; the sign of an axial tensor,
-   * § 1.1.4.5.3.3, p. 14).
+   * § 1.1.4.5.3.3, p. 14). The result has the intrinsic symmetry of its specification exactly:
+   * the rotated components are projected onto it, each set of components that the symmetry
+   * relates set to their mean, with their signs, and a component that it forbids to zero, so that
+   * `new Tensor` and `Tensor.fromJSON` accept them again at every tolerance.
    *
    * @throws TypeError where `matrix` is no `OrthogonalMatrix`; a `RangeError` for a matrix of
    * another dimension; a {@link SymcrysError} of the kind `OutOfRange` for a component beyond
