@@ -658,7 +658,7 @@ the note of each row names the families, found by compiling every method for eve
 | `WyckoffDistance::point` | `point: P` | `readonly point: P` |  |
 | `WyckoffDistance::distance` | `distance: Fraction \| float` | `readonly distance: Rational \| number` | By `P`, as above. |
 | `WyckoffDistanceOptions` | — | — | **Folded:** into the keyword arguments (options) of `wyckoff_distances` (rule O). |
-| `Coordinates` | `class Coordinates` | `class Coordinates` | Fields with a text form (`x,-x,z`): a value class (rule R); the text gives `N`. Made of the object of its fields, as the crate's struct (decision 21): TypeScript `new Coordinates({ linear, constant })`. Traits: Display, FromStr, Eq, Hash. |
+| `Coordinates` | `class Coordinates` | `class Coordinates` | Fields with a text form (`x,-x,z`): a value class (rule R); the text gives `N`. Made of the object of its fields, as the crate's struct (decision 21): TypeScript `new Coordinates({ linear, constant })`; Python of its fields, `Coordinates(linear: IntArrayLike, constant: FractionArrayLike)`, so that its text is read by `Coordinates.parse(text)` (rule T). Traits: Display, FromStr, Eq, Hash. |
 | `Coordinates::linear` | `linear: IntArray` | `readonly linear: number[][]` |  |
 | `Coordinates::constant` | `constant: FractionArray` | `readonly constant: Rational[]` |  |
 | `Coordinates::from_linear` | `static from_linear(linear: IntArrayLike) -> Coordinates` | `static fromLinear(linear: number[][]): Coordinates` |  |

@@ -64,11 +64,16 @@ from symcrys._errors import (
 )
 from symcrys._errors import OverflowError as OverflowError
 from symcrys._native import (
+    AffineOperationDescription,
+    AsymmetricUnit,
     CoordinateChange,
+    Coordinates,
     CrystalForm,
     DirectionElements,
+    Facet,
     Hkl,
     Identified,
+    Inequality,
     OperationDescription,
     OrbitEntry,
     Setting,
@@ -76,13 +81,31 @@ from symcrys._native import (
     SymbolicIndex,
     SymbolicIndices,
     SymbolPosition,
+    SymmetryElement,
     SymOp,
     Uvw,
+    WyckoffDistance,
+    WyckoffPosition,
 )
 from symcrys._native import EPSILON as EPSILON
 from symcrys._native import __version__ as __version__
-from symcrys._types import AffineOp, CatalogueKey, Direction, PointGroupKey, PointOp
-from symcrys._vocabulary import OperationKind, Sense, TensorProperty
+from symcrys._types import (
+    AffineGroupKey,
+    AffineOp,
+    CatalogueKey,
+    Direction,
+    Point,
+    PointGroupKey,
+    PointOp,
+    Site,
+)
+from symcrys._vocabulary import (
+    AffineOperationKind,
+    OperationKind,
+    Sense,
+    SymmetryElementKind,
+    TensorProperty,
+)
 
 # The modules of the families, of the lattices and of the bounds, attributes of the package as the
 # modules of the crate are paths of it.
@@ -102,15 +125,21 @@ from symcrys import (
 # `from symcrys import *` does not hide Python's own (crates/MAPPING.md, rule X).
 __all__ = [
     "EPSILON",
+    "AffineGroupKey",
     "AffineOp",
+    "AffineOperationDescription",
+    "AffineOperationKind",
     "AmbiguousError",
+    "AsymmetricUnit",
     "CatalogueKey",
     "ConventionalDefect",
     "CoordinateChange",
+    "Coordinates",
     "CrystalForm",
     "Direction",
     "DirectionElements",
     "DivisionByZeroError",
+    "Facet",
     "FloatArray",
     "FloatArrayLike",
     "FormUnresolvedError",
@@ -119,6 +148,7 @@ __all__ = [
     "GroupDefect",
     "Hkl",
     "Identified",
+    "Inequality",
     "IntArray",
     "IntArrayLike",
     "InvalidInputError",
@@ -144,22 +174,28 @@ __all__ = [
     "OrderExceededError",
     "OutOfRangeError",
     "ParseError",
+    "Point",
     "PointGroupKey",
     "PointOp",
     "Sense",
     "Setting",
     "SingularError",
+    "Site",
     "SiteSymmetry",
     "SymOp",
     "SymbolPosition",
     "SymbolicIndex",
     "SymbolicIndices",
     "SymcrysError",
+    "SymmetryElement",
+    "SymmetryElementKind",
     "SymmetryElementsExceededError",
     "TensorProperty",
     "ToleranceBelowDeviationError",
     "ToleranceDefect",
     "UnknownSettingError",
     "Uvw",
+    "WyckoffDistance",
+    "WyckoffPosition",
     "ZeroVectorError",
 ]

@@ -14,6 +14,7 @@ use crate::boundary::{
     flag, matrix_result, object, reduced, remedy, text, vector_result,
 };
 use crate::change::{Any as AnyChange, CoordinateChange, OfDimension};
+use crate::descriptions::AffineOperationDescription;
 use crate::dimensions::Pick;
 use crate::indices::{AnyHkl, AnyUvw, Hkl, Uvw};
 
@@ -635,6 +636,46 @@ impl SymOp {
             Hkl::result(py, op.face(hkl).of(OPERATION)?)
         }
         with_op!(&self.0, of(py, hkl))
+    }
+
+    /// The description of an affine operation without time reversal as ITA describes the
+    /// symmetry operations (ITA 2016 § 1.2.2.4, pp. 15–17), without a setting: its kind, its
+    /// linear part with the axis or normal of its own, its intrinsic translation and the location
+    /// of its symmetry element, exact.
+    ///
+    /// Raises `TypeError` for an operation of another kind, `InvalidInputError` where the linear
+    /// part is no operation of a crystallographic point group, and `OverflowError` where a part
+    /// of the description does not fit.
+    ///
+    /// >>> glide = SymOp.parse("-x+1,y+1/2", affine=True).describe()
+    /// >>> glide.kind, str(glide.location)
+    /// (<AffineOperationKind.GlideReflection: 'GlideReflection'>, '1/2,y')
+    fn describe<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+        const OPERATION: &str = "SymOp.describe";
+        match &self.0 {
+            AnyOp::Affine1(op) => {
+                AffineOperationDescription::result(py, op.describe().of(OPERATION)?)
+            }
+            AnyOp::Affine2(op) => {
+                AffineOperationDescription::result(py, op.describe().of(OPERATION)?)
+            }
+            AnyOp::Affine3(op) => {
+                AffineOperationDescription::result(py, op.describe().of(OPERATION)?)
+            }
+            other => {
+                fn of<const N: usize, T: Reversal, W: Translation<N>>(
+                    op: &Op<N, T, W>,
+                ) -> (usize, bool, bool) {
+                    kind_of(op)
+                }
+                let (_, magnetic, affine) = with_op!(other, of());
+                Err(Refusal::Type(format!(
+                    "{OPERATION}: the crate describes {}, where this one is {}",
+                    kind_text(false, true),
+                    kind_text(magnetic, affine)
+                )))
+            }
+        }
     }
 
     /// The operation in the coordinate system that the change of coordinates `change` (P, p)

@@ -249,13 +249,13 @@ static NUMPY_FLOATING: PyOnceLock<Py<PyType>> = PyOnceLock::new();
 static ASARRAY: PyOnceLock<Py<PyAny>> = PyOnceLock::new();
 
 /// Whether `value` is a number of Python or of `NumPy` (`numbers.Number`), of any type.
-fn is_number(value: &Bound<'_, PyAny>) -> Result<bool> {
+pub(crate) fn is_number(value: &Bound<'_, PyAny>) -> Result<bool> {
     Ok(value.is_instance(NUMBER.import(value.py(), "numbers", "Number")?)?)
 }
 
 /// Whether `value` is a sequence or an object that `NumPy` reads as an array (`__array__`), not a
 /// text or a number.
-fn is_sequence(value: &Bound<'_, PyAny>) -> Result<bool> {
+pub(crate) fn is_sequence(value: &Bound<'_, PyAny>) -> Result<bool> {
     if value.is_instance_of::<PyString>() || value.is_instance_of::<PyBytes>() || is_number(value)?
     {
         return Ok(false);

@@ -1,8 +1,8 @@
 """The type aliases of the package (``crates/MAPPING.md``, rules G, S and T): the unions of the key
-types that the sealed traits of the crate bound, the union of the kinds of a direction, and the
-kinds of a symmetry operation, ``PointOp`` and ``AffineOp``, whose time reversal is ``None`` where
-it is not given (PEP 696, for type checkers, of ``typing_extensions``). The package exports them at
-its root, for the annotations of a caller.
+types that the sealed traits of the crate bound, the unions of the kinds of a direction, a point
+and a site, and the kinds of a symmetry operation, ``PointOp`` and ``AffineOp``, whose time
+reversal is ``None`` where it is not given (PEP 696, for type checkers, of ``typing_extensions``).
+The package exports them at its root, for the annotations of a caller.
 """
 
 from __future__ import annotations
@@ -10,7 +10,7 @@ from __future__ import annotations
 import typing
 from typing import TYPE_CHECKING, TypeAlias
 
-from symcrys._arrays import FractionArray
+from symcrys._arrays import FloatArrayLike, FractionArray, FractionArrayLike
 from symcrys._native import Hkl, SymOp, Uvw
 from symcrys.crystal_classes import CrystalClass
 from symcrys.frieze_groups import FriezeGroup
@@ -20,7 +20,16 @@ from symcrys.magnetic_point_groups import BlackWhitePointGroup, MagneticPointGro
 from symcrys.plane_groups import PlaneGroup
 from symcrys.plane_point_groups import PlanePointGroup
 
-__all__ = ["AffineOp", "CatalogueKey", "Direction", "PointGroupKey", "PointOp"]
+__all__ = [
+    "AffineGroupKey",
+    "AffineOp",
+    "CatalogueKey",
+    "Direction",
+    "Point",
+    "PointGroupKey",
+    "PointOp",
+    "Site",
+]
 
 # The default of the time reversal is for type checkers, which read the type variable of
 # `typing_extensions` (PEP 696); at run time the alias takes any parameter, as `typing.TypeVar`
@@ -43,6 +52,9 @@ CatalogueKey: TypeAlias = (
     | LineGroup
 )
 PointGroupKey: TypeAlias = CrystalClass | MagneticPointGroup | PlanePointGroup | LinePointGroup
+AffineGroupKey: TypeAlias = PlaneGroup | FriezeGroup | LineGroup
 Direction: TypeAlias = Uvw | Hkl
+Point: TypeAlias = FractionArrayLike | FloatArrayLike
+Site: TypeAlias = Uvw | Hkl | Point
 PointOp: TypeAlias = SymOp[_T, None]
 AffineOp: TypeAlias = SymOp[_T, FractionArray]

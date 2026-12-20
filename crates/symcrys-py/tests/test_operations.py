@@ -157,14 +157,15 @@ def test_numpy_s_bool_is_a_flag_and_no_number() -> None:
 
 
 def test_the_settings_of_the_families_not_bound_are_refused() -> None:
-    # The package binds the settings of the point groups without time reversal.
-    bound = "Setting: the package binds the settings of CrystalClass, PlanePointGroup and "
+    # The package binds the settings of the families without time reversal.
+    bound = (
+        "Setting: the package binds the settings of CrystalClass, PlanePointGroup, "
+        "LinePointGroup, PlaneGroup, FriezeGroup and LineGroup"
+    )
     with pytest.raises(TypeError) as magnetic:
         Setting(MagneticPointGroup, "4'/m")
-    assert str(magnetic.value) == bound + "LinePointGroup, not those of MagneticPointGroup"
-    with pytest.raises(TypeError) as plane:
-        Setting(PlaneGroup, "p2mg")
-    assert str(plane.value) == bound + "LinePointGroup, not those of PlaneGroup"
+    assert str(magnetic.value) == bound + ", not those of MagneticPointGroup"
+    assert Setting(PlaneGroup, "p2mg").key() is PlaneGroup.P2mg
 
 
 def test_the_refusals_of_an_operation() -> None:
@@ -388,8 +389,9 @@ def test_a_question_for_another_family_is_refused() -> None:
                                              "CrystalClass, not of"):
             question()
     s = CrystalClass.Mmm.default_setting()
-    with pytest.raises(TypeError, match="x must be a Uvw or an Hkl, not list"):
-        s.site_symmetry([0, 0, 1])  # type: ignore[call-overload]
+    with pytest.raises(TypeError, match="x must be a Uvw, an Hkl or a point, a sequence or an "
+                                         "array, not str"):
+        s.site_symmetry("001")  # type: ignore[arg-type]
     with pytest.raises(ValueError, match="x is of dimension 2, where the setting is of dimen"):
         s.orbit(Uvw(1, 0))
     with pytest.raises(symcrys.ZeroVectorError):
@@ -481,7 +483,7 @@ def test_the_enumerations_read_and_order_their_members_as_the_crate() -> None:
         and issubclass(value, (_Read, _Ordered))
         and not value.__name__.startswith("_")
     }
-    assert len(classes) == 12
+    assert len(classes) == 14
     for cls in classes:
         members = list(cls)
         if issubclass(cls, _Read):

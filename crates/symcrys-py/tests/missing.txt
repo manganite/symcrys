@@ -9,27 +9,11 @@ AffineGroup::point_group_map
 AffineGroup::reduced_operations
 AffineGroup::site_symmetry
 AffineGroup::space_group
-AffineGroupKey
 AffineIdentified
 AffineIdentified::change
 AffineIdentified::correspondence
 AffineIdentified::key
 AffineIdentified::setting
-AffineOperationDescription
-AffineOperationDescription::intrinsic_translation
-AffineOperationDescription::inversion_point
-AffineOperationDescription::kind
-AffineOperationDescription::line_direction
-AffineOperationDescription::linear
-AffineOperationDescription::location
-AffineOperationDescription::translation
-AffineOperationKind
-AsymmetricUnit
-AsymmetricUnit::directions
-AsymmetricUnit::edges
-AsymmetricUnit::facets
-AsymmetricUnit::inequalities
-AsymmetricUnit::vertices
 CartesianGroup
 CartesianGroup::allowed_properties
 CartesianGroup::allows_property
@@ -65,14 +49,7 @@ CartesianOperationDescription::n
 CartesianOperationDescription::sense
 CoordinateChange::direction
 CoordinateChange::face
-Coordinates
-Coordinates::constant
-Coordinates::from_linear
-Coordinates::linear
 DirectVector
-Facet
-Facet::inequality
-Facet::vertices
 FamilyGroupMap
 FamilyGroupMap::correspondence
 FamilyGroupMap::setting
@@ -83,9 +60,6 @@ Hkil::to_hkl
 Hkl::reduced
 Hkl::to_hkil
 Hkl::zone_axis
-Inequality
-Inequality::bound
-Inequality::coefficients
 IntrinsicSymmetry
 IntrinsicSymmetry::applies_at
 MagneticGroupKey
@@ -107,7 +81,6 @@ OrthogonalMatrix
 OrthogonalMatrix::is_proper
 OrthogonalMatrix::matrix
 OrthogonalMatrix::new
-Point
 PointGroupMap
 PointGroupMap::correspondence
 PointGroupMap::coset
@@ -115,61 +88,40 @@ PointGroupMap::operations
 PointGroupMap::orbit
 PointGroupMap::site_symmetry
 ReciprocalVector
-Setting::asymmetric_unit
 Setting::cartesian_generators
 Setting::cartesian_group
 Setting::cartesian_operations
 Setting::cell_restrictions
-Setting::describe_operations (overload: affine)
 Setting::describe_operations (overload: any family)
 Setting::family_group_map
-Setting::generators (overload: affine)
 Setting::generators (overload: any family)
 Setting::generators (overload: magnetic)
 Setting::lattice_basis
-Setting::operations (overload: affine)
 Setting::operations (overload: any family)
 Setting::operations (overload: magnetic)
-Setting::orbit (overload: exact point)
-Setting::orbit (overload: point in floating point)
-Setting::point_group
 Setting::point_group_map
-Setting::site_symmetry (overload: affine, exact point)
-Setting::site_symmetry (overload: affine, point in floating point)
 Setting::site_symmetry (overload: any family, exact point)
 Setting::site_symmetry (overload: any family, point in floating point)
 Setting::site_symmetry (overload: any point group, Hkl)
 Setting::site_symmetry (overload: any point group, Uvw)
-Setting::site_symmetry (overload: exact point)
 Setting::site_symmetry (overload: magnetic, Hkl)
 Setting::site_symmetry (overload: magnetic, Uvw)
 Setting::site_symmetry (overload: magnetic, exact point)
 Setting::site_symmetry (overload: magnetic, point in floating point)
-Setting::site_symmetry (overload: point in floating point)
-Setting::symmetry_elements
-Setting::symmetry_elements_in
 Setting::tensor_form
 Setting::unitary_subgroup
-Setting::wyckoff_distances
-Setting::wyckoff_position
-Setting::wyckoff_positions
-Site
+Setting::wyckoff_distances (overload: point in floating point)
+Setting::wyckoff_position (overload: any family, exact point)
+Setting::wyckoff_position (overload: any family, point in floating point)
+Setting::wyckoff_position (overload: magnetic, exact point)
+Setting::wyckoff_position (overload: magnetic, point in floating point)
+Setting::wyckoff_positions (overload: any family)
+Setting::wyckoff_positions (overload: magnetic)
 SiteSymmetry::point_group (overload: Cartesian)
 SiteSymmetry::point_group (overload: Cartesian, either kind)
 SiteSymmetry::point_group (overload: Cartesian, magnetic)
 SiteSymmetry::point_group (overload: either kind)
 SiteSymmetry::point_group (overload: magnetic)
-SymOp::describe
-SymmetryElement
-SymmetryElement::axis
-SymmetryElement::dimension
-SymmetryElement::has_time_reversal
-SymmetryElement::intrinsic_translation
-SymmetryElement::inversion_point
-SymmetryElement::kind
-SymmetryElement::location
-SymmetryElement::n
-SymmetryElementKind
 Tensor
 Tensor::components
 Tensor::new
@@ -200,25 +152,7 @@ Uvw::reduced
 Uvw::to_uvtw
 VoigtFactor
 VoigtFactor::factor
-WyckoffDistance
-WyckoffDistance::distance
-WyckoffDistance::point
-WyckoffDistance::position
-WyckoffPosition
-WyckoffPosition::coordinates
-WyckoffPosition::letter
-WyckoffPosition::multiplicity
-WyckoffPosition::site_symmetry_operations
-WyckoffPosition::site_symmetry_symbol
 [only] symcrys.magnetic_point_groups:MagneticPointGroup.kind
-frieze_groups::FriezeGroup::crystal_system
-frieze_groups::FriezeGroup::default_setting
-frieze_groups::FriezeGroup::number
-frieze_groups::FriezeGroup::patterson_symmetry
-frieze_groups::FriezeGroup::setting
-frieze_groups::FriezeGroup::setting_with
-frieze_groups::FriezeGroup::settings
-frieze_groups::FriezeGroup::symbol
 impl From<TensorProperty> for MagneticTensorProperty
 impl From<TensorSpec> for MagneticTensorSpec
 impl From<crystal_classes::CrystalClass> for magnetic_point_groups::MagneticPointGroup
@@ -296,9 +230,6 @@ lattices::MonoclinicCell::unique_axis
 lattices::OrthorhombicSetting
 lattices::OrthorhombicSetting::basis
 lattices::OrthorhombicSetting::symbol
-lattices::PlaneBravaisLattice
-lattices::PlaneBravaisLattice::is_centred
-lattices::PlaneBravaisLattice::symbol
 lattices::PlaneCellParameters
 lattices::PlaneCellParameters::a
 lattices::PlaneCellParameters::b
@@ -317,13 +248,6 @@ lattices::RhombohedralCell::Hexagonal
 lattices::RhombohedralCell::Rhombohedral
 lattices::RhombohedralSetting
 lattices::TripleHexagonalCell
-line_groups::LineGroup::default_setting
-line_groups::LineGroup::number
-line_groups::LineGroup::patterson_symmetry
-line_groups::LineGroup::setting
-line_groups::LineGroup::setting_with
-line_groups::LineGroup::settings
-line_groups::LineGroup::symbol
 magnetic_point_groups::BlackWhitePointGroup::crystal_class
 magnetic_point_groups::BlackWhitePointGroup::symbol
 magnetic_point_groups::MagneticPointGroup::BlackWhite
@@ -347,13 +271,3 @@ magnetic_point_groups::MagneticPointGroup::setting_with
 magnetic_point_groups::MagneticPointGroup::settings
 magnetic_point_groups::MagneticPointGroup::shubnikov_symbol
 magnetic_point_groups::MagneticPointGroup::symbol
-plane_groups::PlaneGroup::bravais_lattice
-plane_groups::PlaneGroup::centring_translations
-plane_groups::PlaneGroup::crystal_system
-plane_groups::PlaneGroup::default_setting
-plane_groups::PlaneGroup::number
-plane_groups::PlaneGroup::patterson_symmetry
-plane_groups::PlaneGroup::setting
-plane_groups::PlaneGroup::setting_with
-plane_groups::PlaneGroup::settings
-plane_groups::PlaneGroup::symbol

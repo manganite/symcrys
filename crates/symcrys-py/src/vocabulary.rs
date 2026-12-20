@@ -16,10 +16,12 @@ use pyo3::types::PyTypeMethods;
 use symcrys::crystal_classes::{
     CrystalFamily, CrystalFormType, CrystalSystem, Eigensymmetry, HhlCondition,
 };
-use symcrys::lattices::{AxialSystem, LatticeSystem, PlaneLatticeSystem, UniqueAxis};
+use symcrys::lattices::{
+    AxialSystem, LatticeSystem, PlaneBravaisLattice, PlaneLatticeSystem, UniqueAxis,
+};
 use symcrys::line_point_groups::LineCrystalFormType;
 use symcrys::plane_point_groups::{PlaneCrystalFamily, PlaneCrystalFormType, PlaneCrystalSystem};
-use symcrys::{OperationKind, Sense, TensorProperty};
+use symcrys::{AffineOperationKind, OperationKind, Sense, SymmetryElementKind, TensorProperty};
 
 use crate::boundary::{Of, Place, Refusal, Result, list, object, text, type_name};
 use crate::keys::Key;
@@ -87,6 +89,13 @@ named!(OperationKind in "symcrys" {
     Identity, Inversion, Rotation, Rotoinversion, Reflection,
 });
 named!(Sense in "symcrys" { Plus, Minus });
+named!(AffineOperationKind in "symcrys" {
+    Identity, Translation, Rotation, ScrewRotation, Inversion, Rotoinversion, Reflection,
+    GlideReflection,
+});
+named!(SymmetryElementKind in "symcrys" {
+    Mirror, Glide, Rotation, Screw, Rotoinversion, Centre,
+});
 named!(TensorProperty in "symcrys" { Pyroelectric, Ferroaxial, Gyrotropic, Piezoelectric });
 named!(CrystalSystem in "symcrys.crystal_classes" {
     Triclinic, Monoclinic, Orthorhombic, Tetragonal, Trigonal, Hexagonal, Cubic,
@@ -125,6 +134,7 @@ named!(LatticeSystem in "symcrys.lattices" {
     Triclinic, Monoclinic, Orthorhombic, Tetragonal, Hexagonal, Rhombohedral, Cubic,
 });
 named!(PlaneLatticeSystem in "symcrys.lattices" { Oblique, Rectangular, Square, Hexagonal });
+named!(PlaneBravaisLattice in "symcrys.lattices" { Mp, Op, Oc, Tp, Hp });
 
 /// The members of a list of a result as a `list` of the members of the layer.
 pub(crate) fn members<'py, T: Member>(py: Python<'py>, values: &[T]) -> Result<Bound<'py, PyAny>> {
@@ -168,6 +178,10 @@ macro_rules! by_read_type {
             }
             "UniqueAxis" => {
                 type $T = UniqueAxis;
+                $body
+            }
+            "PlaneBravaisLattice" => {
+                type $T = PlaneBravaisLattice;
                 $body
             }
             other => Err(PyTypeError::new_err(format!(
@@ -216,6 +230,10 @@ macro_rules! by_ordered_type {
             }
             "PlaneLatticeSystem" => {
                 type $T = PlaneLatticeSystem;
+                $body
+            }
+            "SymmetryElementKind" => {
+                type $T = SymmetryElementKind;
                 $body
             }
             other => Err(PyTypeError::new_err(format!(
@@ -308,6 +326,10 @@ member_functions! {
     lattice_system_holohedry(LatticeSystem) |py, x| x.holohedry().object(py);
     /// `PlaneLatticeSystem.holohedry()`.
     plane_lattice_system_holohedry(PlaneLatticeSystem) |py, x| x.holohedry().object(py);
+    /// `PlaneBravaisLattice.symbol()`.
+    plane_bravais_lattice_symbol(PlaneBravaisLattice) |py, x| object(py, x.symbol());
+    /// `PlaneBravaisLattice.is_centred()`.
+    plane_bravais_lattice_is_centred(PlaneBravaisLattice) |py, x| object(py, x.is_centred());
 }
 
 /// `UniqueAxis.default()`: the crate's default unique axis (`Default`).

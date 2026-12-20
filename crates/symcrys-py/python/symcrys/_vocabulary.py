@@ -1,15 +1,69 @@
-"""The enumerations of the generic results of the crate that a point group gives
-(``crates/MAPPING.md``, rule E): the kinds and senses of the descriptions of operations and the
-tensor properties. The package exports them at its root.
+"""The enumerations of the generic results of the crate (``crates/MAPPING.md``, rule E): the kinds
+and senses of the descriptions of operations, the kinds of the symmetry elements and the tensor
+properties. The package exports them at its root.
 """
 
 from __future__ import annotations
 
 import enum
 
-from symcrys._enumerations import _Read, _Written
+from symcrys._enumerations import _Ordered, _Read, _Written
 
-__all__ = ["OperationKind", "Sense", "TensorProperty"]
+__all__ = [
+    "AffineOperationKind",
+    "OperationKind",
+    "Sense",
+    "SymmetryElementKind",
+    "TensorProperty",
+]
+
+
+class AffineOperationKind(enum.Enum):
+    """The kind of an operation with a translation part, as ITA names the symmetry operations
+    (ITA 2016 Table 2.1.2.1, p. 145): the identity, a translation, a rotation, a screw rotation,
+    the inversion, a rotoinversion, a reflection or a glide reflection. On a line the reflection
+    through a point is a reflection; in the plane the inversion is the rotation 2.
+
+    The crate's ``AffineOperationKind``: <https://docs.rs/symcrys/latest/symcrys/enum.AffineOperationKind.html>.
+
+    >>> from symcrys.plane_groups import PlaneGroup
+    >>> PlaneGroup.Pg.default_setting().describe_operations()[1].kind
+    <AffineOperationKind.GlideReflection: 'GlideReflection'>
+    """
+
+    _value_: str
+
+    # The members, written by scripts/members.py from crates/members.txt.
+    Identity = "Identity"
+    Translation = "Translation"
+    Rotation = "Rotation"
+    ScrewRotation = "ScrewRotation"
+    Inversion = "Inversion"
+    Rotoinversion = "Rotoinversion"
+    Reflection = "Reflection"
+    GlideReflection = "GlideReflection"
+
+
+class SymmetryElementKind(_Ordered):
+    """The kind of a symmetry element, named after its defining operation (ITA 2016 Table
+    1.2.3.1, pp. 20–21): a mirror, a glide line or plane, a rotation point or axis, a screw axis,
+    a rotoinversion axis or a centre of inversion, in this order.
+
+    The crate's ``SymmetryElementKind``: <https://docs.rs/symcrys/latest/symcrys/enum.SymmetryElementKind.html>.
+
+    >>> SymmetryElementKind.Mirror < SymmetryElementKind.Centre
+    True
+    """
+
+    _value_: str
+
+    # The members, written by scripts/members.py from crates/members.txt.
+    Mirror = "Mirror"
+    Glide = "Glide"
+    Rotation = "Rotation"
+    Screw = "Screw"
+    Rotoinversion = "Rotoinversion"
+    Centre = "Centre"
 
 
 class OperationKind(enum.Enum):

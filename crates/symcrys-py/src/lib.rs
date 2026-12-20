@@ -9,11 +9,13 @@ mod boundary;
 mod change;
 mod descriptions;
 mod dimensions;
+mod elements;
 mod errors;
 mod forms;
 mod indices;
 mod keys;
 mod operations;
+mod positions;
 mod settings;
 mod sites;
 mod vocabulary;
@@ -31,7 +33,11 @@ mod _native {
     #[pymodule_export]
     use crate::change::CoordinateChange;
     #[pymodule_export]
-    use crate::descriptions::{DirectionElements, OperationDescription, SymbolPosition};
+    use crate::descriptions::{
+        AffineOperationDescription, DirectionElements, OperationDescription, SymbolPosition,
+    };
+    #[pymodule_export]
+    use crate::elements::{AsymmetricUnit, Facet, Inequality, SymmetryElement};
     #[pymodule_export]
     use crate::errors::defect_text;
     #[pymodule_export]
@@ -40,13 +46,17 @@ mod _native {
     use crate::indices::{Hkl, SymbolicIndex, SymbolicIndices, Uvw};
     #[pymodule_export]
     use crate::keys::{
-        key_allowed_properties, key_allows_property, key_compare, key_crystal_system,
-        key_default_setting, key_is_centrosymmetric, key_is_enantiomorphic, key_is_polar,
-        key_lattice_systems, key_laue_class, key_order, key_ordinal, key_schoenflies_symbol,
-        key_setting, key_setting_with, key_settings, key_shubnikov_symbol, key_symbol, read_key,
+        key_allowed_properties, key_allows_property, key_bravais_lattice,
+        key_centring_translations, key_compare, key_crystal_system, key_default_setting,
+        key_is_centrosymmetric, key_is_enantiomorphic, key_is_polar, key_lattice_systems,
+        key_laue_class, key_number, key_order, key_ordinal, key_patterson_symmetry,
+        key_schoenflies_symbol, key_setting, key_setting_with, key_settings, key_shubnikov_symbol,
+        key_symbol, read_key,
     };
     #[pymodule_export]
     use crate::operations::SymOp;
+    #[pymodule_export]
+    use crate::positions::{Coordinates, WyckoffDistance, WyckoffPosition};
     #[pymodule_export]
     use crate::settings::Setting;
     #[pymodule_export]
@@ -57,7 +67,8 @@ mod _native {
         crystal_form_type_names, crystal_system_crystal_family, crystal_system_lattice_systems,
         eigensymmetry_hash, eigensymmetry_read, eigensymmetry_text, lattice_system_holohedry,
         line_crystal_form_type_eigensymmetry, line_crystal_form_type_faces,
-        line_crystal_form_type_names, member_compare, plane_crystal_form_type_edges,
+        line_crystal_form_type_names, member_compare, plane_bravais_lattice_is_centred,
+        plane_bravais_lattice_symbol, plane_crystal_form_type_edges,
         plane_crystal_form_type_eigensymmetry, plane_crystal_form_type_names,
         plane_crystal_system_crystal_family, plane_crystal_system_lattice_systems,
         plane_lattice_system_holohedry, read_member, unique_axis_default, unique_axis_letter,
