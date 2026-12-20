@@ -500,3 +500,54 @@ fn the_projection_of_a_rotated_tensor_is_finite_and_zero_where_the_symmetry_forb
     let t = Tensor::<3>::new(antisymmetric, x.clone()).unwrap();
     assert_eq!(t.rotated(&identity).unwrap().components(), &x[..]);
 }
+
+#[test]
+fn a_projected_component_below_the_subnormal_range_is_zero() {
+    let tiny = f64::from_bits(1);
+    let totally = |rank| {
+        spec(
+            TensorRank::try_from(rank).unwrap(),
+            TensorKind::Polar,
+            IntrinsicSymmetry::TotallySymmetric,
+        )
+    };
+    let identity = OrthogonalMatrix::new([[1.0, 0.0], [0.0, 1.0]]).unwrap();
+    let swap = OrthogonalMatrix::new([[0.0, 1.0], [1.0, 0.0]]).unwrap();
+    // Rank 2: t₀₁ = 2⁻¹⁰⁷⁴ against t₁₀ = 0, accepted within the tolerance; their mean, 2⁻¹⁰⁷⁵, is
+    // a tie between 0 and 2⁻¹⁰⁷⁴ and rounds to even, 0. The swap takes t₀₀ to t₁₁.
+    let t = Tensor::<2>::new(totally(2), vec![1.0, tiny, 0.0, 0.0]).unwrap();
+    for (m, expected) in [
+        (&identity, [1.0, 0.0, 0.0, 0.0]),
+        (&swap, [0.0, 0.0, 0.0, 1.0]),
+    ] {
+        let rotated = t.rotated(m).unwrap();
+        assert_eq!(rotated.components(), &expected[..]);
+        assert!(
+            rotated
+                .components()
+                .iter()
+                .all(|x| x.to_bits() == 0 || *x == 1.0)
+        );
+        let least = Tolerance::<Components>::new(tiny).unwrap();
+        assert_eq!(
+            Tensor::<2>::new_with(totally(2), expected.to_vec(), least).as_ref(),
+            Ok(&rotated)
+        );
+    }
+    // Rank 3: t₀₀₁ = 2⁻¹⁰⁷⁴ against t₀₁₀ = t₁₀₀ = 0; their mean, 2⁻¹⁰⁷⁴/3, is below half the least
+    // subnormal number and rounds to 0.
+    let mut c = vec![0.0; 8];
+    c[0] = 1.0;
+    c[1] = tiny;
+    let t = Tensor::<2>::new(totally(3), c).unwrap();
+    for (m, one) in [(&identity, 0), (&swap, 7)] {
+        let rotated = t.rotated(m).unwrap();
+        let mut expected = vec![0.0; 8];
+        expected[one] = 1.0;
+        assert_eq!(rotated.components(), &expected[..]);
+        assert_eq!(
+            Tensor::<2>::new_with(totally(3), expected, Tolerance::default()).as_ref(),
+            Ok(&rotated)
+        );
+    }
+}

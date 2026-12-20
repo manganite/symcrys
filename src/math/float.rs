@@ -552,16 +552,14 @@ pub(crate) fn transform_tensor<const N: usize>(
 
 /// The mean of finite numbers v₁, …, vₖ (k ≥ 1): `v₁ + ((v₂ − v₁) + … + (vₖ − v₁)) / k` in this
 /// order, set within the least and the greatest of them where rounding has carried it past one,
-/// so that numbers that are all equal give themselves and the mean of finite numbers is finite.
+/// so that numbers that are all equal give themselves and the mean of finite numbers is finite. A
+/// mean in the subnormal range is rounded once, and one below it becomes zero: it is a component
+/// of a tensor projected onto its intrinsic symmetry, a result that is rounded, not refused.
 /// Computed in `f64` where every number is plain: each is then zero or a multiple of 2⁻³⁵², and so
 /// is every difference and sum on the way, below 2³³⁴ in magnitude, and the quotient and the result
 /// are zero or between 2⁻⁴³⁶ and 2³³⁵, all in the normal range, the same bits as on [`Ext`], on
 /// which it is computed otherwise.
-///
-/// # Errors
-///
-/// [`Error::OutOfRange`] for a mean that is not zero and underflows to zero.
-pub(crate) fn mean(values: &[f64], operation: &'static str) -> Result<f64> {
+pub(crate) fn mean(values: &[f64]) -> f64 {
     let (&first, rest) = values
         .split_first()
         .expect("a mean is taken of at least one number");
@@ -570,9 +568,9 @@ pub(crate) fn mean(values: &[f64], operation: &'static str) -> Result<f64> {
     let m = if plain(values) {
         mean_plain(first, rest)
     } else {
-        mean_ext(first, rest, operation)?
+        mean_ext(first, rest)
     };
-    Ok(m.clamp(lowest, highest) + 0.0)
+    m.clamp(lowest, highest) + 0.0
 }
 
 /// The number of values of a mean, with the first.
@@ -586,19 +584,14 @@ fn mean_plain(first: f64, rest: &[f64]) -> f64 {
     first + sum / count_of(rest) + 0.0
 }
 
-/// The formula of [`mean`] on [`Ext`], before it is set within the numbers: infinite beyond
-/// `f64::MAX`, refused where it is not zero and underflows to zero.
-fn mean_ext(first: f64, rest: &[f64], operation: &'static str) -> Result<f64> {
+/// The formula of [`mean`] on [`Ext`], before it is set within the numbers: zero below the
+/// subnormal range, infinite beyond `f64::MAX`.
+fn mean_ext(first: f64, rest: &[f64]) -> f64 {
     let a = Ext::new(first);
     let sum = rest
         .iter()
         .fold(Ext::ZERO, |s, &v| s.add(Ext::new(v).sub(a)));
-    let m = a.add(sum.div(Ext::new(count_of(rest))));
-    let y = m.to_f64_saturating();
-    if y == 0.0 && !m.is_zero() {
-        return Err(Error::OutOfRange { operation });
-    }
-    Ok(y)
+    a.add(sum.div(Ext::new(count_of(rest)))).to_f64_saturating()
 }
 
 impl<const N: usize> Vector<f64, N> {
@@ -1758,23 +1751,19 @@ mod tests {
                 .collect();
             assert!(plain(&values));
             let (&first, rest) = values.split_first().unwrap();
-            let on_ext = mean_ext(first, rest, "mean").unwrap();
+            let on_ext = mean_ext(first, rest);
             assert_eq!(
                 mean_plain(first, rest).to_bits(),
                 on_ext.to_bits(),
                 "{values:?}"
             );
-            let m = mean(&values, "mean").unwrap();
+            let m = mean(&values);
             assert!(values.iter().any(|&v| v <= m) && values.iter().any(|&v| v >= m));
             // Off the plain path, scaled by a power of two while the results stay normal.
             for k in [700, -700] {
                 let scaled: Vec<f64> = values.iter().map(|&v| scale2(v, k)).collect();
                 assert!(!plain(&scaled));
-                assert_eq!(
-                    mean(&scaled, "mean").unwrap(),
-                    scale2(m, k),
-                    "{values:?} {k}"
-                );
+                assert_eq!(mean(&scaled), scale2(m, k), "{values:?} {k}");
             }
         }
     }
@@ -1792,31 +1781,25 @@ mod tests {
             f64::MIN_POSITIVE,
         ] {
             for k in 1..=12 {
-                assert_eq!(mean(&vec![x; k], "mean").unwrap(), x, "{x:e} {k}");
+                assert_eq!(mean(&vec![x; k]), x, "{x:e} {k}");
             }
         }
         // A sum beyond f64::MAX on the way to a mean that is not.
         let below = f64::MAX.next_down();
-        let m = mean(&[f64::MAX, below, f64::MAX, below], "mean").unwrap();
+        let m = mean(&[f64::MAX, below, f64::MAX, below]);
         assert!(m == f64::MAX || m == below);
-        assert_eq!(mean(&[f64::MAX, -f64::MAX], "mean").unwrap(), 0.0);
-        assert_eq!(
-            mean(&[-f64::MAX, -f64::MAX, -below], "mean").unwrap(),
-            -f64::MAX
-        );
-        // The subnormal range: rounded once, as IEEE rounds the quotient; a mean that is not zero
-        // and underflows to zero is refused.
-        assert_eq!(
-            mean(&[f64::from_bits(3), tiny], "mean").unwrap(),
-            f64::from_bits(2)
-        );
-        assert_eq!(
-            mean(&[tiny, 0.0], "mean"),
-            Err(Error::OutOfRange { operation: "mean" })
-        );
-        assert_eq!(mean(&[tiny, -tiny], "mean").unwrap(), 0.0);
+        assert_eq!(mean(&[f64::MAX, -f64::MAX]), 0.0);
+        assert_eq!(mean(&[-f64::MAX, -f64::MAX, -below]), -f64::MAX);
+        // The subnormal range: rounded once, as IEEE rounds the quotient; below it, zero, and
+        // 1.5 · 2⁻¹⁰⁷⁴ (a tie) to even.
+        assert_eq!(mean(&[f64::from_bits(3), tiny]), f64::from_bits(2));
+        assert_eq!(mean(&[tiny, 0.0]).to_bits(), 0);
+        assert_eq!(mean(&[0.0, -tiny]).to_bits(), 0);
+        assert_eq!(mean(&[tiny, tiny, 0.0, 0.0, 0.0]).to_bits(), 0);
+        assert_eq!(mean(&[f64::from_bits(2), tiny]), f64::from_bits(2));
+        assert_eq!(mean(&[tiny, -tiny]), 0.0);
         // Zero is positive.
-        assert_eq!(mean(&[-0.0, -0.0], "mean").unwrap().to_bits(), 0);
-        assert_eq!(mean(&[-1.0, 1.0], "mean").unwrap().to_bits(), 0);
+        assert_eq!(mean(&[-0.0, -0.0]).to_bits(), 0);
+        assert_eq!(mean(&[-1.0, 1.0]).to_bits(), 0);
     }
 }

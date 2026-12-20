@@ -407,13 +407,15 @@ bug, which an issue or the epic of a plan lists.
 - **A floating-point result is finite or refused**: an input that is not finite is
   `Error::NotFinite`, a result above `f64::MAX` in magnitude or a non-zero result that would
   underflow to zero is `Error::OutOfRange`, the zero vector where a direction is needed
-  `Error::ZeroVector`, a zero determinant where an inverse is needed `Error::Singular`. Three kinds
+  `Error::ZeroVector`, a zero determinant where an inverse is needed `Error::Singular`. Four kinds
   of result are rounded instead: a component of a unit vector, which is below 1 and becomes zero
   below the subnormal range; a coordinate of a point in floating point set onto a symmetry element
-  (a site, a nearest point), which becomes zero below the subnormal range; and a measure compared
-  with a tolerance (a deviation, an orthogonality deviation), which becomes zero below the subnormal
-  range and infinite above `f64::MAX`. Whether a matrix is conditioned well enough for its purpose
-  is judged where that purpose is known, not by the inverse.
+  (a site, a nearest point), which becomes zero below the subnormal range; a component of a tensor
+  projected onto its intrinsic symmetry (a rotated tensor), which becomes zero below the subnormal
+  range; and a measure compared with a tolerance (a deviation, an orthogonality deviation), which
+  becomes zero below the subnormal range and infinite above `f64::MAX`. Whether a matrix is
+  conditioned well enough for its purpose is judged where that purpose is known, not by the
+  inverse.
 - **Angles are `f64` in degrees** at the API: cell parameters and the results of angles between
   directions and planes.
 - Indices into lists are 0-based; numbers that ITA or the crate assigns (settings, positions of a

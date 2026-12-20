@@ -2,17 +2,23 @@
 //! rank and dimension and generated orthogonal matrices: a tensor that `Tensor::new_with` accepts
 //! within a tolerance, exactly symmetric or with deviations within it, turned by `rotated`, is
 //! accepted by `new_with` again within the same tolerance, at tolerances below the internal
-//! constants of the crate as well as at the public ones; and the identity keeps a rotated tensor.
+//! constants of the crate as well as at the public ones; the result is R applied to the symmetric
+//! part of the tensor, within a bound of rounding; and the identity keeps a rotated tensor.
 //!
 //! The tensors with an intrinsic symmetry are built here from its definition (Gallego et al.,
 //! _Acta Cryst._ A75, 438 (2019), pp. 439–440): each component is the value of its index tuple
 //! with the exchangeable indices sorted, times −1 for an odd exchange of an antisymmetric pair,
-//! and zero for an antisymmetric pair of equal indices.
+//! and zero for an antisymmetric pair of equal indices. The symmetric part of a tensor is the mean
+//! of each class of components with one representative, each with its sign, and zero where the
+//! component vanishes; it is rotated here by the sum over all index tuples, independently of the
+//! crate.
+
+use std::collections::HashMap;
 
 use proptest::prelude::*;
 use symcrys::{
-    Components, EPSILON, Error, IntrinsicSymmetry, OrthogonalMatrix, Tensor, TensorKind,
-    TensorRank, TensorSpec, Tolerance,
+    Components, EPSILON, IntrinsicSymmetry, OrthogonalMatrix, Tensor, TensorKind, TensorRank,
+    TensorSpec, Tolerance,
 };
 
 /// The index tuple whose value a component takes under the intrinsic symmetry, with its sign;
@@ -107,11 +113,67 @@ fn components<const N: usize>(
         )
         .collect();
     let largest = exact.iter().fold(0.0_f64, |m, x| m.max(x.abs()));
+    // The sum x + d·0.3·tolerance·largest errs by up to 2⁻⁵³ of the largest, which for a tolerance
+    // below 0.4 · 2⁻⁵⁰ could carry two partners apart by more than it: there they are exact.
+    let step = if 0.3 * tolerance >= 2f64.powi(-50) {
+        0.3 * tolerance * largest
+    } else {
+        0.0
+    };
     exact
         .iter()
         .zip(noise)
-        .map(|(x, d)| (x + d * 0.3 * tolerance * largest) * 2f64.powi(scale))
+        .map(|(x, d)| (x + d * step) * 2f64.powi(scale))
         .collect()
+}
+
+/// The symmetric part of the components `t` under the intrinsic symmetry of `spec`, with, per
+/// component, the largest magnitude of a component of its class.
+fn symmetric_part<const N: usize>(spec: TensorSpec, t: &[f64]) -> (Vec<f64>, Vec<f64>) {
+    let rank = spec.rank().number();
+    let keys: Vec<Option<(Vec<usize>, f64)>> = (0..t.len())
+        .map(|c| representative(spec.intrinsic_symmetry(), &digits::<N>(c, rank)))
+        .collect();
+    let mut classes: HashMap<&[usize], Vec<usize>> = HashMap::new();
+    for (c, key) in keys.iter().enumerate() {
+        if let Some((key, _)) = key {
+            classes.entry(key).or_default().push(c);
+        }
+    }
+    let sign = |c: usize| keys[c].as_ref().map_or(0.0, |k| k.1);
+    let mut sym = vec![0.0; t.len()];
+    let mut largest: Vec<f64> = t.iter().map(|x| x.abs()).collect();
+    for members in classes.values() {
+        #[allow(clippy::cast_precision_loss)]
+        let mean = members.iter().map(|&c| sign(c) * t[c]).sum::<f64>() / members.len() as f64;
+        let most = members.iter().fold(0.0_f64, |m, &c| m.max(t[c].abs()));
+        for &c in members {
+            sym[c] = sign(c) * mean;
+            largest[c] = most;
+        }
+    }
+    (sym, largest)
+}
+
+/// `f · R ⊗ … ⊗ R` applied to the components `t`, each output the sum over all index tuples, and
+/// the same sum of the magnitudes of the products with the magnitudes `sizes`.
+fn turned<const N: usize>(
+    m: &[[f64; N]; N],
+    f: f64,
+    rank: usize,
+    t: &[f64],
+    sizes: &[f64],
+) -> (Vec<f64>, Vec<f64>) {
+    (0..t.len())
+        .map(|out| {
+            let i = digits::<N>(out, rank);
+            (0..t.len()).fold((0.0, 0.0), |(sum, size), a| {
+                let j = digits::<N>(a, rank);
+                let r: f64 = (0..rank).map(|k| m[i[k]][j[k]]).product();
+                (sum + f * r * t[a], size + r.abs() * sizes[a])
+            })
+        })
+        .unzip()
 }
 
 fn law<const N: usize>(
@@ -125,13 +187,9 @@ fn law<const N: usize>(
 ) {
     let t = Tolerance::<Components>::new(tolerance).unwrap();
     let given = components::<N>(spec, raw, noise, tolerance, scale);
-    let tensor = Tensor::<N>::new_with(spec, given, t).unwrap();
-    let rotated = match tensor.rotated(&orthogonal::<N>(angles, proper)) {
-        Ok(rotated) => rotated,
-        // A component of a tensor near the end of the range that underflows.
-        Err(Error::OutOfRange { .. }) if scale < 0 => return,
-        Err(e) => panic!("{e}"),
-    };
+    let tensor = Tensor::<N>::new_with(spec, given.clone(), t).unwrap();
+    let r = orthogonal::<N>(angles, proper);
+    let rotated = tensor.rotated(&r).unwrap();
     let again = Tensor::<N>::new_with(spec, rotated.components().to_vec(), t);
     assert_eq!(
         again.as_ref(),
@@ -140,6 +198,29 @@ fn law<const N: usize>(
     );
     let identity = orthogonal::<N>(&[0.0; 3], true);
     assert_eq!(rotated.rotated(&identity).as_ref(), Ok(&rotated));
+    // R applied to the symmetric part. The crate's n contractions of N products and its mean of
+    // an orbit of at most 12 members, and here the sum of Nⁿ products of n + 1 factors and the
+    // mean of a class, each err by at most their number of operations in units of 2⁻⁵³ of the
+    // sum M of the magnitudes of their terms (each component of a class at most the largest of
+    // it); a term below the normal range errs by at most 2⁻¹⁰⁷⁴ more.
+    let rank = spec.rank().number();
+    let f = if spec.kind() == TensorKind::Axial && !r.is_proper() {
+        -1.0
+    } else {
+        1.0
+    };
+    let (sym, largest) = symmetric_part::<N>(spec, &given);
+    let (expected, sizes) = turned::<N>(r.matrix().rows(), f, rank, &sym, &largest);
+    let m = sizes.iter().fold(0.0_f64, |a, &b| a.max(b));
+    #[allow(clippy::cast_precision_loss)]
+    let units = (2 * (rank * (N + 2) + given.len() + 16)) as f64;
+    let bound = units * f64::EPSILON / 2.0 * m + 200.0 * f64::from_bits(1);
+    for (c, (x, y)) in rotated.components().iter().zip(&expected).enumerate() {
+        assert!(
+            (x - y).abs() <= bound,
+            "{spec:?} N = {N} component {c}: {x:e} against {y:e}, bound {bound:e}"
+        );
+    }
 }
 
 fn specs() -> Vec<TensorSpec> {
@@ -199,5 +280,30 @@ fn an_exactly_symmetric_tensor_is_accepted_after_every_rotation_at_the_least_tol
         let a = f64::from(k);
         let angles = [0.37 * a, -1.3 * a + 0.2, 2.1 * a - 0.4];
         law::<3>(spec, &raw, &[0.0; 81], least, 0, &angles, k % 2 == 0);
+    }
+}
+
+#[test]
+fn the_orbits_of_eight_and_twelve_components_take_their_mean() {
+    // Rank 4 in space with deviations within the tolerance: under the exchange of all indices the
+    // class of (0, 0, 1, 2) has 12 members, under the exchange of the symmetric pairs that of
+    // (0, 1, 0, 2) has 8; a deviation of 0.3·10⁻⁵ of the largest component is far above the bound
+    // of rounding, so that the law tells the mean from any other value of the class.
+    let raw: Vec<f64> = (0..81).map(|n| (1.7 * f64::from(n) + 0.3).sin()).collect();
+    let noise: Vec<f64> = (0..81).map(|n| (2.3 * f64::from(n) + 0.1).cos()).collect();
+    for symmetry in [
+        IntrinsicSymmetry::TotallySymmetric,
+        IntrinsicSymmetry::SymmetricPairsExchangeable,
+    ] {
+        for kind in [TensorKind::Polar, TensorKind::Axial] {
+            let spec = TensorSpec::new(TensorRank::Four, kind, symmetry).unwrap();
+            for k in 0..50 {
+                let a = f64::from(k);
+                let angles = [0.37 * a + 0.1, -1.3 * a + 0.2, 2.1 * a - 0.4];
+                for scale in [0, 700, -700] {
+                    law::<3>(spec, &raw, &noise, EPSILON, scale, &angles, k % 2 == 0);
+                }
+            }
+        }
     }
 }

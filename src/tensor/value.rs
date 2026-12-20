@@ -12,9 +12,9 @@ use crate::tolerances::{Components, Tolerance};
 /// as [`TensorForm::basis`](super::TensorForm::basis) gives a basis tensor. The components are
 /// finite. The intrinsic symmetry of the specification is checked by [`new`](Self::new), within
 /// the tolerance given there, which keeps the components as given; a rotated tensor has it
-/// exactly, so that [`new`](Self::new) accepts its components at every tolerance, and a tensor
-/// read with the feature `serde` is read by its form and may lack it. Time parity plays no part in
-/// a value.
+/// exactly, so that [`new_with`](Self::new_with) accepts its components at every tolerance, and a
+/// tensor read with the feature `serde` is read by its form and may lack it. Time parity plays no
+/// part in a value.
 #[derive(Debug, Clone, PartialEq)]
 #[must_use]
 pub struct Tensor<const N: usize> {
@@ -57,15 +57,12 @@ pub(crate) fn check_intrinsic_symmetry<const N: usize>(
 /// v₁, …, vₖ, each times its sign relative to the first, are replaced by their [`mean`] m, each
 /// member by its sign times m; the components of an orbit that meets both signs are zero. This is
 /// the mean over the group of the signed permutations, the orthogonal projection onto the tensors
-/// with the intrinsic symmetry, which commutes with every rotation.
-fn project_onto_intrinsic_symmetry<const N: usize>(
-    spec: TensorSpec,
-    components: &mut [f64],
-    operation: &'static str,
-) -> Result<()> {
+/// with the intrinsic symmetry, which commutes with every rotation. A projected component is
+/// rounded, not refused: one in the subnormal range is rounded once, and one below it is zero.
+fn project_onto_intrinsic_symmetry<const N: usize>(spec: TensorSpec, components: &mut [f64]) {
     let perms = spec.intrinsic_symmetry().permutations(spec.rank());
     if perms.is_empty() {
-        return Ok(());
+        return;
     }
     let rank = spec.rank().number();
     let mut done = vec![false; components.len()];
@@ -89,12 +86,11 @@ fn project_onto_intrinsic_symmetry<const N: usize>(
         values.clear();
         // The signs are ±1 exactly.
         values.extend(members.iter().map(|&(flat, sign)| sign * components[flat]));
-        let m = mean(&values, operation)?;
+        let m = mean(&values);
         for &(flat, sign) in &members {
             components[flat] = sign * m + 0.0;
         }
     }
-    Ok(())
 }
 
 impl<const N: usize> Tensor<N> {
@@ -178,14 +174,15 @@ impl<const N: usize> Tensor<N> {
     /// that meets both signs to zero. The projection is the orthogonal one onto the tensors with
     /// the intrinsic symmetry and commutes with the rotation: a tensor that
     /// [`new_with`](Self::new_with) accepted within a tolerance turns into the rotation of its
-    /// symmetric part, up to rounding, and [`new`](Self::new) accepts the result at every
-    /// tolerance. A tensor
-    /// without intrinsic symmetry is only rotated.
+    /// symmetric part, up to rounding, and [`new_with`](Self::new_with) accepts the result at
+    /// every tolerance. A projected component is rounded, not refused: one in the subnormal range
+    /// is rounded once, and one below it is zero. A tensor without intrinsic symmetry is only
+    /// rotated.
     ///
     /// # Errors
     ///
-    /// [`Error::OutOfRange`] for a component beyond `f64::MAX`, or one that is not zero and
-    /// underflows to zero, before or after the projection.
+    /// [`Error::OutOfRange`] for a rotated component beyond `f64::MAX`, or one that is not zero
+    /// and underflows to zero, before the projection.
     pub fn rotated(&self, matrix: &OrthogonalMatrix<N>) -> Result<Self> {
         crate::error::named("Tensor::rotated", || {
             let sign = if self.spec.kind() == TensorKind::Axial && !matrix.is_proper() {
@@ -200,7 +197,7 @@ impl<const N: usize> Tensor<N> {
                 sign,
                 "tensor rotation",
             )?;
-            project_onto_intrinsic_symmetry::<N>(self.spec, &mut components, "tensor rotation")?;
+            project_onto_intrinsic_symmetry::<N>(self.spec, &mut components);
             Ok(Self::unchecked(self.spec, components))
         })
     }
