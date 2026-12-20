@@ -258,6 +258,81 @@ def value(component: str, parameters: dict[str, Fraction]) -> Fraction:
     return sum((c * (parameters[k] if k else 1) for k, c in terms.items()), Fraction(0))
 
 
+# The crystal systems and their lattices, and the properties of the crystal classes: ITA 2016
+# Tables 1.3.4.1, 2.1.1.1 and 3.2.2.1.
+
+SYSTEMS = "itc/vol-a-table-2.1.1.1.md"
+SYSTEMS_HEAD = [
+    "Crystal family",
+    "Symbol",
+    "Crystal system",
+    "Crystallographic point groups",
+    "No. of space groups",
+    "Restrictions on cell parameters",
+    "Parameters to be determined",
+    "Bravais lattices",
+]
+LATTICE_SYSTEMS = "itc/vol-a-table-1.3.4.1.md"
+PROPERTIES = "itc/vol-a-table-3.2.2.1.md"
+PROPERTIES_HEAD = [
+    "System",
+    "Laue class",
+    "Group",
+    "Rank-1 (pyroelectricity)",
+    "Rank-3 (piezo/SHG)",
+    "Enantiomorphism",
+    "Axial rank-2 (optical activity)",
+]
+
+
+def lattice_systems_of_crystal_systems() -> dict[str, set[str]]:
+    """The lattice systems of each crystal system of space, by their names: those of its Bravais
+    lattices in ITA 2016 Table 2.1.1.1 (p. 143), each of the lattice system that Table 1.3.4.1
+    (p. 33) gives it."""
+    lattice_of: dict[str, str] = {}
+    for name, bravais, _ in table(LATTICE_SYSTEMS, ["Lattice system", "Bravais types of lattices",
+                                                    "Holohedry"]):
+        lattice_of.update({b: name.split()[0] for b in bravais.split(", ")})
+    found: dict[str, set[str]] = {}
+    system = ""
+    for row in table(text(SYSTEMS).split("## Two dimensions")[0], SYSTEMS_HEAD):
+        system = row[2] or system
+        for b in re.findall(r"\b([a-z][A-Z])\b", re.sub(r"\(.*?\)", "", row[7])):
+            found.setdefault(system, set()).add(lattice_of[b])
+    return found
+
+
+@dataclass(frozen=True)
+class ClassProperties:
+    """What ITA 2016 Table 3.2.2.1 (p. 738) prints of a noncentrosymmetric crystal class: its
+    Laue class, whether it is polar (pyroelectric) and enantiomorphic, and the cells of its
+    numbers of pyroelectric, piezoelectric and optically active components."""
+
+    laue_class: str
+    polar: bool
+    enantiomorphic: bool
+    pyroelectric: str
+    piezoelectric: str
+    gyrotropic: str
+
+
+def noncentrosymmetric_classes() -> dict[str, ClassProperties]:
+    """The 21 noncentrosymmetric crystal classes of ITA 2016 Table 3.2.2.1 (p. 738), by their
+    printed symbols, the Laue class of a row the last one printed above it."""
+    found = {}
+    laue = ""
+    for system, laue_class, group, pyro, piezo, enantiomorphic, optical in table(
+        PROPERTIES, PROPERTIES_HEAD
+    ):
+        if system in ("Icosahedral", "Spherical"):
+            continue
+        laue = laue_class or laue
+        found[group] = ClassProperties(laue, pyro.startswith("+"), enantiomorphic == "+", pyro,
+                                       piezo, optical)
+    assert len(found) == 21
+    return found
+
+
 # The magnetic point groups and the property tensors: ITC Vol. D Chapters 1.1 and 1.5, ITA 2016
 # Table 3.2.2.1, Litvin 2007 and Yariv 1975, each as its transcription writes it.
 

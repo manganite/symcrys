@@ -21,11 +21,15 @@ import pytest
 from printed import (
     MAGNETIC_GROUPS,
     MAGNETIC_HEAD,
+    VOIGT_PAIRS,
+    lattice_systems_of_crystal_systems,
     moment,
+    noncentrosymmetric_classes,
     operator_count,
     section,
     shubnikov,
     table,
+    text,
 )
 
 import symcrys
@@ -35,14 +39,18 @@ from symcrys import (
     FamilyGroupMap,
     Hkl,
     Identified,
+    IntrinsicSymmetry,
     MagneticTensorProperty,
     MagneticTensorSpec,
     MagneticWyckoffPosition,
     Setting,
+    TensorKind,
     TensorProperty,
+    TensorRank,
+    TimeParity,
     Uvw,
 )
-from symcrys.crystal_classes import CrystalClass
+from symcrys.crystal_classes import CrystalClass, CrystalSystem
 from symcrys.lattices import AxialSystem, UniqueAxis
 from symcrys.magnetic_point_groups import BlackWhitePointGroup, MagneticPointGroup
 
@@ -52,6 +60,7 @@ FERROMAGNETIC = "itc/vol-d-table-1.5.2.4.md"
 PIEZOMAGNETIC = "itc/vol-d-table-1.5.7.1.md"
 MAGNETOELECTRIC = "itc/vol-d-table-1.5.8.1.md"
 LITVIN = "litvin/magnetic-space-groups-2007-positions.md"
+VOIGT = "itc/vol-d-1.1.4.10-voigt.md"
 
 
 def magnetic_groups() -> list[list[str]]:
@@ -145,15 +154,45 @@ def test_a_grey_group_has_its_printed_symbols() -> None:
     assert grey.default_setting().unitary_subgroup().key() is CrystalClass("422")
 
 
+def test_the_systems_and_properties_of_a_group_are_those_printed() -> None:
+    # The crystal system of each of the 90 groups of types 2 and 3 (ITC Vol. D Table 1.5.2.3,
+    # pp. 111–112), and of the grey group of a class that of its class, in one row of Table
+    # 1.2.6.12 (p. 66); the lattice systems of each crystal system those of its Bravais lattices
+    # (ITA 2016 Tables 2.1.1.1, p. 143, and 1.3.4.1, p. 33).
+    system = {MagneticPointGroup(r[3]): r[0] for r in magnetic_groups()}
+    for white, grey, _ in table(CATALOGUE, ["Type I", "Type II", "Type III"]):
+        system[MagneticPointGroup(grey)] = system[MagneticPointGroup(white)]
+    assert len(system) == 122
+    lattices = lattice_systems_of_crystal_systems()
+    # The Laue class, polarity and enantiomorphism of a crystal class as ITA 2016 Table 3.2.2.1
+    # (p. 738) prints them for the 21 noncentrosymmetric classes; a centrosymmetric class, which
+    # holds −I, is its own Laue class, and −I reverses every vector and is improper.
+    printed = {CrystalClass(k): v for k, v in noncentrosymmetric_classes().items()}
+    for group, name in system.items():
+        assert group.crystal_system() is CrystalSystem[name], str(group)
+        assert {s.name for s in group.lattice_systems()} == lattices[name], str(group)
+        c = group.crystal_class()
+        properties = printed.get(c)
+        if properties is None:
+            assert (group.laue_class(), group.is_polar(), group.is_enantiomorphic()) == \
+                (c, False, False), str(group)
+        else:
+            assert group.laue_class() is CrystalClass(properties.laue_class), str(group)
+            assert group.is_polar() == properties.polar, str(group)
+            assert group.is_enantiomorphic() == properties.enantiomorphic, str(group)
+    assert MagneticPointGroup("mmm1'").is_centrosymmetric()
+
+
 def test_the_properties_of_a_group_are_those_of_its_class_time_reversal_aside() -> None:
+    # A consistency check beside the printed values above: the questions that time reversal
+    # does not change are those of the crystal class.
     for group in MagneticPointGroup:
         c = group.crystal_class()
         assert group.crystal_system() is c.crystal_system()
         assert group.lattice_systems() == c.lattice_systems()
         assert group.laue_class() is c.laue_class()
-        assert group.is_polar() == c.is_polar() and group.is_enantiomorphic() == \
-            c.is_enantiomorphic()
-    assert MagneticPointGroup("mmm1'").is_centrosymmetric()
+        assert group.is_polar() == c.is_polar()
+        assert group.is_enantiomorphic() == c.is_enantiomorphic()
 
 
 def test_the_keys_are_refused_as_the_crate_refuses_them() -> None:
@@ -192,6 +231,8 @@ def test_the_groups_that_admit_ferromagnetism_are_those_printed() -> None:
     for group in MagneticPointGroup:
         assert group.allows_property(ferromagnetic) == (group in allowing), str(group)
         assert (ferromagnetic in group.allowed_properties()) == (group in allowing)
+        cartesian = group.default_setting().cartesian_group()
+        assert cartesian.allows_property(ferromagnetic) == (group in allowing), str(group)
     components = {"Any": 3, "∥ m'": 2, "∥": 1, "⊥ m": 1, "⊥ 2'": 2}
     for _, _, symbol, direction in rows:
         setting = MagneticPointGroup(symbol).setting_with(symbol=symbol)
@@ -224,7 +265,10 @@ def test_the_groups_with_the_magnetoelectric_effect_have_the_printed_forms() -> 
                      if np.count_nonzero(r) == 1]
         assert vanishing == zeros, printed
     assert len(groups) == 58
-    assert sum(g.allows_property(alpha) for g in MagneticPointGroup) == 58
+    allowing = {MagneticPointGroup(printed_symbol(r[2])) for r in groups}
+    for g in MagneticPointGroup:
+        assert g.allows_property(alpha) == (g in allowing), str(g)
+        assert g.default_setting().cartesian_group().allows_property(alpha) == (g in allowing)
 
 
 def test_the_groups_with_the_piezomagnetic_effect_are_those_printed() -> None:
@@ -246,16 +290,33 @@ def test_the_groups_with_the_piezomagnetic_effect_are_those_printed() -> None:
         allowing.add(group)
     assert len(groups) == 66
     assert {g for g in MagneticPointGroup if g.allows_property(piezomagnetic)} == allowing
+    assert {
+        g for g in MagneticPointGroup
+        if g.default_setting().cartesian_group().allows_property(piezomagnetic)
+    } == allowing
 
 
 def test_the_tensor_forms_of_a_magnetic_group_take_a_magnetic_specification() -> None:
-    setting = MagneticPointGroup("4/mm'm'").default_setting()
-    # A time-even tensor has the form of the class.
+    # Time reversal does not act on a time-even tensor: under 4'mm' the piezoelectric tensor has
+    # the printed number of components of its class 4mm (ITA 2016 Table 3.2.2.1, p. 738).
     even = MagneticTensorSpec(TensorProperty.Piezoelectric.spec())
-    assert len(setting.tensor_form(even).parameters()) == len(
-        CrystalClass("4/mmm").default_setting().tensor_form(TensorProperty.Piezoelectric.spec())
+    four_mm = noncentrosymmetric_classes()["4mm"]
+    count = re.match(r"\+ \((\d+)\)", four_mm.piezoelectric)
+    assert count is not None
+    piezoelectric_form = MagneticPointGroup("4'mm'").default_setting().tensor_form(even)
+    assert len(piezoelectric_form.parameters()) == int(count.group(1))
+    # A consistency check beside it: the form of the class.
+    assert len(piezoelectric_form.parameters()) == len(
+        CrystalClass("4mm").default_setting().tensor_form(TensorProperty.Piezoelectric.spec())
         .parameters()
     )
+    # The magnetization of 4/mm'm' along the fourfold axis, z (ITC Vol. D Table 1.5.2.4, p. 113).
+    setting = MagneticPointGroup("4/mm'm'").default_setting()
+    [row] = [r for r in table(FERROMAGNETIC, ["System", "Schoenflies", "Hermann–Mauguin",
+                                              "Allowed direction of M_s"]) if r[2] == "4/mm'm'"]
+    assert row[3] == "∥ 4"
+    ferromagnetic = MagneticTensorProperty.Ferromagnetic.spec()
+    assert setting.tensor_form(ferromagnetic).parameters() == [[2]]
     message = ("a group with time reversal takes a MagneticTensorSpec, with a time parity: pass "
                "MagneticTensorSpec(spec) for a time-even tensor")
     with pytest.raises(TypeError, match=f"^Setting.tensor_form: {re.escape(message)}$"):
@@ -265,7 +326,56 @@ def test_the_tensor_forms_of_a_magnetic_group_take_a_magnetic_specification() ->
         setting.cartesian_group().tensor_form(piezoelectric)  # type: ignore[arg-type]
     with pytest.raises(TypeError, match="^Setting.tensor_form: spec must be a MagneticTensorSpec"):
         setting.tensor_form(MagneticTensorProperty.Ferromagnetic)  # type: ignore[arg-type]
-    assert setting.cartesian_group().allowed_properties() == setting.key().allowed_properties()
+    # A consistency check beside the printed groups of each property (above): the properties of
+    # the Cartesian group of a setting are those of its key.
+    for group in MagneticPointGroup:
+        assert group.default_setting().cartesian_group().allowed_properties() == \
+            group.allowed_properties(), str(group)
+
+
+def test_the_time_odd_properties_have_the_printed_tensors() -> None:
+    # The magnetoelectric α_ij: an axial tensor of rank 2, time-odd (ITC Vol. D § 1.5.8.1,
+    # p. 140), its nine components free under 1 (block 1 of Table 1.5.8.1, p. 139).
+    words = " ".join(text(MAGNETOELECTRIC).split())
+    assert "α_ij is an axial tensor of second rank whose components all change sign under time " \
+        "inversion" in words
+    alpha = MagneticTensorProperty.Magnetoelectric.spec()
+    assert (alpha.spec().rank(), alpha.spec().kind(), alpha.time_parity()) == \
+        (TensorRank.Two, TensorKind.Axial, TimeParity.Odd)
+    block_1 = table(section(MAGNETOELECTRIC, "Matrices"), ["Block", "Row 1", "Row 2", "Row 3"])[0]
+    assert len(set(" ".join(block_1[1:]).split()) - {"0"}) == 9
+    assert alpha.spec().intrinsic_symmetry() is IntrinsicSymmetry.General
+    # The piezomagnetic Λ_ijk of three indices, its last pair contracted in Voigt's notation,
+    # Λ_i4 = 2Λ_i23 (eq. (1.5.7.4), p. 134); its kind and time parity are anchored by its 66
+    # groups (Table 1.5.7.1, above).
+    rows = table(section(VOIGT, "The piezomagnetic tensor"), ["Quantity", "Relation"])
+    assert any("Λ_ijk T_jk" in q for q, _ in rows)
+    assert any(r == "Λ_i4 = 2Λ_i23" for _, r in rows)
+    assert VOIGT_PAIRS[3] == (1, 2)
+    lam = MagneticTensorProperty.Piezomagnetic.spec()
+    assert (lam.spec().rank(), lam.spec().intrinsic_symmetry(), lam.time_parity()) == \
+        (TensorRank.Three, IntrinsicSymmetry.SymmetricLastPair, TimeParity.Odd)
+    # The magnetization M_s, a direction (Table 1.5.2.4, p. 113): a vector; its kind and time
+    # parity are anchored by its 31 groups (above).
+    assert MagneticTensorProperty.Ferromagnetic.spec().spec().rank() is TensorRank.One
+    # The toroidal moment: footnote 3 of § 1.5.8.1 (p. 140), the groups whose printed α_ij need
+    # not be symmetric, 31 of the 58, admit it.
+    m = re.search(r"does not need to be symmetric for (\d+) of the 58", words)
+    assert m is not None
+    matrices = {
+        r[0]: [row.split() for row in r[1:]]
+        for r in table(section(MAGNETOELECTRIC, "Matrices"), ["Block", "Row 1", "Row 2", "Row 3"])
+    }
+    asymmetric = {
+        block for block, a in matrices.items()
+        if any(a[i][j] != a[j][i] for i in range(3) for j in range(3))
+    }
+    groups = table(section(MAGNETOELECTRIC, "Groups\n"),
+                   ["Block", "Schoenflies", "Hermann–Mauguin"])
+    toroidal = {MagneticPointGroup(printed_symbol(r[2])) for r in groups if r[0] in asymmetric}
+    assert len(toroidal) == int(m.group(1))
+    ferrotoroidic = MagneticTensorProperty.Ferrotoroidic
+    assert {g for g in MagneticPointGroup if g.allows_property(ferrotoroidic)} == toroidal
 
 
 # The settings and their questions.
