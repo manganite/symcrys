@@ -9,7 +9,7 @@ import * as native from '../pkg/symcrys_wasm.js';
 import type { HeldAffineGroup, HeldPointGroupMap } from '../pkg/symcrys_wasm.js';
 import { entriesOf, options as optionsOf } from './arguments.js';
 import { changeOfFamily, correspondenceOf, keyAndSetting } from './cartesian.js';
-import { CoordinateChange, readChange } from './change.js';
+import { CoordinateChange } from './change.js';
 import { affineDescriptionsOf } from './descriptions.js';
 import type { AffineOperationDescription } from './descriptions.js';
 import { call, within } from './errors.js';
@@ -23,15 +23,14 @@ import type {
   PlaneGroup,
   PlanePointGroup,
 } from './keys.js';
-import { AFFINE_FAMILIES, familyOf, familyOfType, keyOf } from './keys.js';
+import { AFFINE_FAMILIES, familyOf, familyOfType } from './keys.js';
 import { SymOp, operationsArgument, operationsInput, operationsOf } from './operations.js';
 import type { AffineOp, PointOp } from './operations.js';
 import type { Rational } from './rational.js';
-import { settingOf } from './setting.js';
 import type { Setting } from './setting.js';
-import { identifiedOf, orbitOf, siteSymmetryOf } from './sites.js';
-import type { Identified, OrbitEntry, Point, SiteSymmetry } from './sites.js';
-import { GIVEN, describe, given, instance, jsonObject, sameNumbers } from './values.js';
+import { Identified, identifiedOf, orbitOf, siteSymmetryOf } from './sites.js';
+import type { OrbitEntry, Point, SiteSymmetry } from './sites.js';
+import { GIVEN, describe, given, instance, jsonObject, optional, sameNumbers, sameOptional } from './values.js';
 import { pointInput, vectorInput } from './vectors.js';
 
 /**
@@ -208,7 +207,7 @@ export class AffineGroup {
    * ```
    */
   pointGroup(): Identified<CrystalClass> | Identified<PlanePointGroup> | Identified<LinePointGroup> {
-    return identifiedOf(call(() => this.#held.point_group())) as
+    return identifiedOf(Identified, call(() => this.#held.point_group())) as
       | Identified<CrystalClass>
       | Identified<PlanePointGroup>
       | Identified<LinePointGroup>;
@@ -236,7 +235,7 @@ export class AffineGroup {
    * ```
    */
   spaceGroup(): AffineIdentified<PlaneGroup> | AffineIdentified<LineGroup> {
-    return affineIdentifiedOf(call(() => this.#held.space_group())) as
+    return identifiedOf(AffineIdentified, call(() => this.#held.space_group())) as
       | AffineIdentified<PlaneGroup>
       | AffineIdentified<LineGroup>;
   }
@@ -564,23 +563,6 @@ function directionKind(direction: unknown, operation: string): ['uvw', 'Uvw'] | 
   throw new TypeError(`${operation}: the direction must be an instance of Uvw or of Hkl, not ${describe(direction)}`);
 }
 
-/** The group identified of a result of the crate: its family, the ordinal of its key, the number
- * of its setting where it has one, the change and the correspondence. */
-export function affineIdentifiedOf(data: Float64Array): AffineIdentified<AffineGroupKey> {
-  return Flat.read(data, (r) => {
-    const key = keyOf(r.text(), r.number()) as AffineGroupKey;
-    const setting = r.option((t) => t.number());
-    const change = readChange(r);
-    return given(
-      AffineIdentified,
-      key,
-      setting === undefined ? undefined : settingOf(key, setting),
-      change,
-      r.numbers(),
-    ) as AffineIdentified<AffineGroupKey>;
-  });
-}
-
 /**
  * A group with translations of the catalogue identified from a caller's operations in the basis
  * of a lattice: its key, the setting whose operations the group's are modulo the lattice, the
@@ -643,10 +625,7 @@ export class AffineIdentified<K extends AffineGroupKey> {
   static fromJSON<K extends AffineGroupKey>(type: { readonly prototype: K }, json: unknown): AffineIdentified<K> {
     const operation = 'AffineIdentified.fromJSON';
     return within(operation, () => {
-      const family = familyOfType(type, 'the class of keys', operation);
-      if (!AFFINE_FAMILIES.includes(family)) {
-        throw new TypeError(`${operation}: the class of keys is one of groups with translations, not ${family}`);
-      }
+      const family = familyOfType(type, AFFINE_FAMILIES, operation);
       const fields = jsonObject(json, 'AffineIdentified', '{ key, setting?, change, correspondence }', operation);
       const { key, setting } = keyAndSetting<K>(type, family, fields, operation);
       const change = changeOfFamily(fields['change'], family, operation);
@@ -731,7 +710,7 @@ export class AffineIdentified<K extends AffineGroupKey> {
   toJSON(): { key: K; setting?: Setting<K>; change: CoordinateChange; correspondence: readonly number[] } {
     return {
       key: this.#key,
-      ...(this.#setting === undefined ? {} : { setting: this.#setting }),
+      ...optional('setting', this.#setting),
       change: this.#change,
       correspondence: this.#correspondence,
     };
@@ -753,14 +732,10 @@ export class AffineIdentified<K extends AffineGroupKey> {
    */
   equals(other: AffineIdentified<AffineGroupKey>): boolean {
     const o = instance(other, AffineIdentified, 'other', 'AffineIdentified.equals') as AffineIdentified<AffineGroupKey>;
-    const sameSetting =
-      this.#setting === undefined
-        ? o.#setting === undefined
-        : o.#setting !== undefined && this.#setting.equals(o.#setting);
     return (
       familyOf(o.#key) === familyOf(this.#key) &&
       o.#key === this.#key &&
-      sameSetting &&
+      sameOptional(this.#setting, o.#setting, (a, b) => a.equals(b)) &&
       this.#change.equals(o.#change) &&
       sameNumbers(this.#correspondence, o.#correspondence)
     );

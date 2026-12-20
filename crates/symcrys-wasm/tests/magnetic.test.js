@@ -463,6 +463,7 @@ test('a method of the groups without time reversal is refused for a magnetic one
   throwsError(() => s.pointGroup(), TypeError, 'Setting.pointGroup');
   throwsError(() => s.pointGroupMap(), TypeError, 'Setting.pointGroupMap');
   throwsError(() => Setting.parse(BlackWhitePointGroup, "4'"), TypeError, 'Setting.parse');
+  throwsError(() => Setting.fromJSON(BlackWhitePointGroup, "4'"), TypeError, 'Setting.fromJSON');
   // The Cartesian group of a magnetic setting identifies its magnetic group, a caller's group too.
   const caller = new CartesianGroup(s.cartesianOperations());
   assert.equal(caller.pointGroup()?.key(), MagneticPointGroup.of("4'"));

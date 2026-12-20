@@ -591,9 +591,10 @@ export const CellChoice: {
   /**
    * The cell choice of a number 1, 2 or 3.
    *
-   * @throws TypeError where `n` is no integer; a `RangeError` for a number below 0 or above 255,
-   * and a {@link SymcrysError} of the kind `InvalidInput` for any other number that is no cell
-   * choice: the cell choices are numbered 1, 2 and 3.
+   * @throws TypeError where `n` is no integer; a {@link SymcrysError} of the kind `Overflow` for an
+   * integer beyond ±(2⁵³ − 1); for any other integer than 1, 2 and 3 an error whose text names the
+   * cell choices 1, 2 and 3: a {@link SymcrysError} of the kind `InvalidInput` where the crate reads
+   * the number, a `RangeError` otherwise.
    * @example
    * ```ts
    * import { CellChoice } from 'symcrys';

@@ -13,7 +13,7 @@ import { call } from './errors.js';
 import { Flat, Input } from './flat.js';
 import { Hkl, Uvw } from './indices.js';
 import type { Rational } from './rational.js';
-import { GIVEN, describe, given, instance, jsonObject } from './values.js';
+import { GIVEN, describe, given, instance, jsonObject, optional } from './values.js';
 import { imageOf, pointInput, vectorInput } from './vectors.js';
 
 /** Any operation: of any kind of time reversal and translation part. The layer's own name: a
@@ -598,8 +598,8 @@ export class SymOp<
   } {
     return {
       linear: this.#linear,
-      ...(this.#translation === undefined ? {} : { translation: this.#translation }),
-      ...(this.#timeReversal === undefined ? {} : { timeReversal: this.#timeReversal }),
+      ...optional<'translation', readonly Rational[]>('translation', this.#translation),
+      ...optional('timeReversal', this.#timeReversal),
     };
   }
 

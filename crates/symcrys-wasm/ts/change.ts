@@ -221,6 +221,7 @@ export class CoordinateChange {
   /**
    * Q = P⁻¹, the old basis vectors in the new basis as columns.
    *
+   * @throws a {@link SymcrysError} of the kind `Overflow` where an entry of Q does not fit.
    * @example
    * ```ts
    * import { CoordinateChange, Rational } from 'symcrys';
@@ -253,7 +254,8 @@ export class CoordinateChange {
   /**
    * The change back, (Q, q) = (P⁻¹, −P⁻¹p) (ITA 2016 § 1.5.1.3, p. 83).
    *
-   * @throws a {@link SymcrysError} of the kind `Overflow` where a component of q does not fit.
+   * @throws a {@link SymcrysError} of the kind `Overflow` where an entry of Q or a component of q
+   * does not fit.
    * @example
    * ```ts
    * import { CoordinateChange, Rational } from 'symcrys';

@@ -201,7 +201,7 @@ test('a JSON form of an element that the crate never gives is refused', () => {
   const axis = CrystalClass.of('2').defaultSetting().symmetryElements().find(rotation);
   throwsError(read({ ...json(axis), axis: undefined }), RangeError, missing('Rotation', 3));
   throwsError(read({ ...json(mirror), axis: { indices: [1, 0, 0] } }), RangeError,
-    'SymmetryElement.fromJSON: axis is not of the dimension 2 of the location');
+    'SymmetryElement.fromJSON: axis is not of the dimension 2 of location');
   throwsError(read({ ...json(mirror), axis: { indices: [0, 0] } }), RangeError, 'SymmetryElement.fromJSON: axis is the zero vector, which is no direction');
   throwsError(read({ ...json(mirror), kind: 'Plane' }), TypeError);
   throwsError(read({ ...json(mirror), n: '2' }), TypeError);
