@@ -43,6 +43,8 @@ PACKAGE = "symcrys"
 ONLY = "[only] "
 # The line of a signature of a bound row that the package does not declare yet.
 OVERLOAD = re.compile(r"^(.+) \(overload: ([^()]+)\)$")
+# The cell of a type alias, `X = …`.
+ALIAS = re.compile(r"`(\w+) = ")
 # The methods of the order of rule T, the rich comparisons, and the constructors.
 ORDER = ("__lt__", "__le__", "__gt__", "__ge__")
 RICH_COMPARISONS = ("__eq__", "__ne__", *ORDER)
@@ -722,6 +724,8 @@ def test_every_export_is_a_counterpart() -> None:
                 not name.startswith("_")
                 and getattr(value, "__module__", None) == module.__name__
                 and name not in names
+                # The one name of a builtin, `OverflowError`, is an attribute only (rule X).
+                and not hasattr(builtins, name)
             ):
                 errors.append(f"{module.__name__}.{name} is the module's own but not in __all__")
         for name in names:
@@ -774,11 +778,10 @@ def test_a_protocol_only_where_the_crate_has_the_trait() -> None:
             continue
         # An alias of a generic type (`PointOp`) is no class, though Python 3.10 says so.
         is_class = isinstance(cls, type) and not isinstance(cls, types.GenericAlias)
-        # An alias of a class (`MagneticGroupKey`) has the protocols of the row of the class.
-        if is_class and is_package_class(cls):
+        # An alias of a class (`MagneticGroupKey = MagneticPointGroup`) has the protocols of the
+        # row of the class.
+        if is_class and is_package_class(cls) and not ALIAS.match(row.cell):
             assert isinstance(cls, type)
-            if cls.__name__ != read_cell(row.cell)[0][1]:
-                continue
             for protocol in protocols_without_trait(cls, row.traits):
                 errors.append(f"`{row.rust}`: {cls.__name__}.{protocol} without the trait")
     assert not errors, "\n".join(errors)

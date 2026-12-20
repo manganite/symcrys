@@ -295,7 +295,8 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     variant (`kind`) and its constructors `white`, `grey` and `black_white`, the inverse of
     `black_white_point_group`, its symbols, crystal class, properties and settings
     (`setting_with(symbol=…, axes=…, unique_axis=…)`), and `BlackWhitePointGroup` with its symbol
-    and crystal class (`MagneticGroupKey`). A setting of a magnetic point group
+    and crystal class; the union of the keys of the magnetic groups, `MagneticGroupKey`, at the
+    root of the package. A setting of a magnetic point group
     (`Setting(MagneticPointGroup, "4'/m")`) gives its operations and generators with their time
     reversal, the descriptions of its operations, the positions of its symbol, the site symmetry
     and the orbit of a direction, a face or a point and the magnetic point group of a site

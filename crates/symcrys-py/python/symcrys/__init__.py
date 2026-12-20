@@ -249,3 +249,20 @@ __all__ = [
     "WyckoffPosition",
     "ZeroVectorError",
 ]
+
+
+def _exported_here(cls: type) -> None:
+    """Names the package as the module of the class `cls` that a private module of the package
+    defines and the package exports, and of the variants nested in it, so that its messages, its
+    ``repr`` and ``pickle`` name it where a caller imports it (``symcrys.TensorProperty``,
+    ``symcrys.GroupDefect.Duplicate``), not where it is defined."""
+    cls.__module__ = __name__
+    for nested in vars(cls).values():
+        if isinstance(nested, type) and nested.__qualname__.startswith(cls.__qualname__ + "."):
+            nested.__module__ = __name__
+
+
+for _value in [*(globals()[_name] for _name in __all__), OverflowError]:
+    if isinstance(_value, type) and _value.__module__.startswith(__name__ + "._"):
+        _exported_here(_value)
+del _value

@@ -730,10 +730,10 @@ impl Setting {
     /// distance or a coordinate in floating point beyond its range or a distance that is not zero
     /// and rounds to zero, `InvalidToleranceError` for a tolerance that cannot hold,
     /// `TypeError` for a point that is no array-like, a basis that is no `LatticeBasis`, or an
-    /// exact point with a basis or a tolerance or a setting of a magnetic point group, of which the
-    /// crate has no distances, `ValueError` for a point or a basis of another dimension, and
-    /// `OverflowError` where an exact distance or point does not fit, or, with a basis, an image
-    /// of a lattice vector under the normals of a position.
+    /// exact point with a basis or a tolerance, `ValueError` for a point or a basis of another
+    /// dimension, and `OverflowError` where an exact distance or point does not fit, or, with a
+    /// basis, an image of a lattice vector under the normals of a position. Raises `TypeError` as
+    /// well for a setting of a magnetic point group, of which the crate has no distances.
     ///
     /// >>> from fractions import Fraction
     /// >>> from symcrys.frieze_groups import FriezeGroup
