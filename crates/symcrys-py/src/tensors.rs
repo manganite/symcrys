@@ -388,10 +388,18 @@ impl TensorForm {
 }
 
 impl TensorForm {
-    /// The number of the components, 3ⁿ of the rank n: the length of each row of the basis and of
-    /// the relations.
+    /// The number of the components, the length of each row of the basis and of the relations, as
+    /// the crate gives the rows: a component is a parameter, with its row of the basis, or not,
+    /// with its row of the relations, so that the two lists together have a row per component
+    /// and one of them is never empty.
     fn width(&self) -> usize {
-        3_usize.pow(u32::try_from(self.0.rank().number()).unwrap_or(0))
+        self.0
+            .basis()
+            .iter()
+            .chain(self.0.relations())
+            .next()
+            .expect("a form has a row of its basis or of its relations for each component")
+            .len()
     }
 
     /// The object of a form of the catalogue, static data of the crate.
@@ -468,8 +476,8 @@ fn tensor_dimension(
     }
     if rank == 0 {
         return Err(Refusal::Value(format!(
-            "{operation}: a tensor of rank 0 has one component in every dimension: pass its \
-             dimension, 1, 2 or 3, as dimension"
+            "{operation}: a tensor of rank 0 has one component in every dimension: pass \
+             dimension=1, 2 or 3"
         )));
     }
     (1..=3_usize)

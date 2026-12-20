@@ -9,21 +9,18 @@ The crate's module ``line_point_groups``: <https://docs.rs/symcrys/latest/symcry
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Literal, TypeAlias, cast
+from typing import Literal, TypeAlias, cast
 
 from symcrys import _native
 from symcrys._enumerations import _Ordered, _Read, _Written
-from symcrys._keys import _PlainPointGroupKey
-
-if TYPE_CHECKING:
-    from symcrys._native import Setting
+from symcrys._keys import _PlainPointGroupKey, _SymbolQueryKey
 
 __all__ = ["LineCrystalFormType", "LinePointGroup", "LinePointGroupSymbol"]
 
 LinePointGroupSymbol: TypeAlias = Literal["1"] | Literal["m"]
 
 
-class LinePointGroup(_PlainPointGroupKey):
+class LinePointGroup(_PlainPointGroupKey, _SymbolQueryKey):
     """A one-dimensional point group: ``1`` or ``m`` ≡ ``-1`` (ITA 2016 § 2.1.3.16, p. 172), in
     that order. A member is named after the symbol of the group, and its value is that symbol;
     the class makes the member from any text that the crate reads as such a group, and ``str()``
@@ -42,21 +39,6 @@ class LinePointGroup(_PlainPointGroupKey):
     # The members, written by scripts/members.py from crates/members.txt.
     One = "1"
     M = "m"
-
-    def setting_with(self, *, symbol: str | None = None) -> Setting[LinePointGroup]:
-        """The setting that the symbol `symbol` names (the key, the short or the full symbol of a
-        setting), the default setting where it is not given.
-
-        Raises `ParseError` for a symbol of no setting of the group and `TypeError` for a symbol
-        that is no `str`.
-
-        >>> LinePointGroup.M.setting_with(symbol="-1").is_default()
-        True
-        """
-        return cast(
-            "Setting[LinePointGroup]",
-            _native.key_setting_with(type(self).__name__, self._position(), symbol),
-        )
 
 
 class LineCrystalFormType(_Written, _Read, _Ordered):
