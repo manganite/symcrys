@@ -256,9 +256,12 @@ bug, which an issue or the epic of a plan lists.
   random orientations. Public are `EPSILON`,
   `Tolerance` with its kinds, and the bounds a caller meets in a result or an error; the others
   are `pub(crate)` in the same module.
-- **One cache mechanism** for resolved settings and other expensive catalogue results. Performance
-  work is driven by the benchmarks in `benches/`; a change gives up a timing they measure only
-  as `CLAUDE.md` says ("Making a change").
+- **One cache per kind of result.** An expensive result that the crate computes again for the same
+  input is cached once: the resolved settings and the other results of the catalogue in one cache
+  keyed by the catalogue, a result of another kind (the orbits of the places of a tensor) in a
+  cache of its own keyed by its input. No result is cached twice, and no two caches compete for
+  one result. Performance work is driven by the benchmarks in `benches/`; a change gives up a
+  timing they measure only as `CLAUDE.md` says ("Making a change").
 - `clippy::pedantic` is clean; every public item has rustdoc (`#![warn(missing_docs)]`).
 
 ## 5. The API
