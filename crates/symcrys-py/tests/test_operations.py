@@ -156,16 +156,13 @@ def test_numpy_s_bool_is_a_flag_and_no_number() -> None:
         SymOp([[np.bool_(True)]])  # type: ignore[list-item]
 
 
-def test_the_settings_of_the_families_not_bound_are_refused() -> None:
-    # The package binds the settings of the families without time reversal.
-    bound = (
-        "Setting: the package binds the settings of CrystalClass, PlanePointGroup, "
-        "LinePointGroup, PlaneGroup, FriezeGroup and LineGroup"
-    )
-    with pytest.raises(TypeError) as magnetic:
-        Setting(MagneticPointGroup, "4'/m")
-    assert str(magnetic.value) == bound + ", not those of MagneticPointGroup"
+def test_a_setting_is_read_in_every_family_with_settings() -> None:
+    assert Setting(MagneticPointGroup, "4'/m").key() is MagneticPointGroup.FourPOverM
     assert Setting(PlaneGroup, "p2mg").key() is PlaneGroup.P2mg
+    # A family without settings, and a value that is no family.
+    with pytest.raises(TypeError, match="^Setting: family must be the class of a family with "
+                                        "settings \\(CrystalClass, MagneticPointGroup, "):
+        Setting(int, "1")  # type: ignore[type-var]
 
 
 def test_the_refusals_of_an_operation() -> None:
@@ -349,7 +346,8 @@ def test_the_refusals_of_a_setting_and_of_a_key() -> None:
     with pytest.raises(symcrys.ParseError) as raised:
         Setting(PlanePointGroup, "-3m")
     assert str(raised.value).endswith(
-        "; the crate reads it in the family CrystalClass: pass CrystalClass as the family"
+        "; the crate reads it in the family CrystalClass or MagneticPointGroup: pass one of them "
+        "as the family"
     )
     with pytest.raises(TypeError, match="a value of symcrys.crystal_classes.CrystalClass"):
         Setting(CrystalClass.Mmm, "mmm")  # type: ignore[arg-type]
@@ -386,7 +384,7 @@ def test_a_question_for_another_family_is_refused() -> None:
         Setting(LinePointGroup, "m").unique_axis,  # type: ignore[misc]
     ):
         with pytest.raises(TypeError, match="the package answers it for the settings of "
-                                             "CrystalClass, not of"):
+                                             "CrystalClass and MagneticPointGroup, not of"):
             question()
     s = CrystalClass.Mmm.default_setting()
     with pytest.raises(TypeError, match="x must be a Uvw, an Hkl or a point, a sequence or an "
@@ -483,7 +481,7 @@ def test_the_enumerations_read_and_order_their_members_as_the_crate() -> None:
         and issubclass(value, (_Read, _Ordered))
         and not value.__name__.startswith("_")
     }
-    assert len(classes) == 20
+    assert len(classes) == 25
     for cls in classes:
         members = list(cls)
         if issubclass(cls, _Read):

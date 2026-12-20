@@ -774,8 +774,11 @@ def test_a_protocol_only_where_the_crate_has_the_trait() -> None:
             continue
         # An alias of a generic type (`PointOp`) is no class, though Python 3.10 says so.
         is_class = isinstance(cls, type) and not isinstance(cls, types.GenericAlias)
+        # An alias of a class (`MagneticGroupKey`) has the protocols of the row of the class.
         if is_class and is_package_class(cls):
             assert isinstance(cls, type)
+            if cls.__name__ != read_cell(row.cell)[0][1]:
+                continue
             for protocol in protocols_without_trait(cls, row.traits):
                 errors.append(f"`{row.rust}`: {cls.__name__}.{protocol} without the trait")
     assert not errors, "\n".join(errors)

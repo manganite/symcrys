@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING, Literal, TypeAlias, cast, final
 
 from symcrys import _native
 from symcrys._enumerations import _Ordered, _Read, _Written
-from symcrys._keys import _PointGroupKey
+from symcrys._keys import _PlainPointGroupKey
 from symcrys._variants import _nest, _Variant
 
 if TYPE_CHECKING:
@@ -43,7 +43,7 @@ CrystalClassSymbol: TypeAlias = (
 )
 
 
-class CrystalClass(_PointGroupKey):
+class CrystalClass(_PlainPointGroupKey):
     """A crystal class: one of the 32 crystallographic point groups, in the order of ITA 2016
     Table 3.2.3.2 (pp. 745–769). A member is named after the short Hermann–Mauguin symbol of the
     class, and its value is that symbol; the class makes the member from any text that the crate

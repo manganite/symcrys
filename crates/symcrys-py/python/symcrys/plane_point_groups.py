@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, Literal, TypeAlias, cast
 
 from symcrys import _native
 from symcrys._enumerations import _Ordered, _Read, _Written
-from symcrys._keys import _PointGroupKey
+from symcrys._keys import _PlainPointGroupKey
 
 if TYPE_CHECKING:
     from symcrys._native import Setting
@@ -34,7 +34,7 @@ PlanePointGroupSymbol: TypeAlias = (
 )
 
 
-class PlanePointGroup(_PointGroupKey):
+class PlanePointGroup(_PlainPointGroupKey):
     """A plane point group: one of the 10 two-dimensional crystallographic point groups, in the
     order of ITA 2016 Table 3.2.1.1 (p. 720). A member is named after the symbol of the group,
     and its value is that symbol; the class makes the member from any text that the crate reads

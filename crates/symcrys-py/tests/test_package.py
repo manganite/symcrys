@@ -67,6 +67,8 @@ def documented() -> list[tuple[str, object, types.ModuleType]]:
             is_class = isinstance(item, type) and not isinstance(item, types.GenericAlias)
             if not (is_class or inspect.isroutine(item)):
                 continue  # a constant or an alias has no docstring of its own
+            if is_class and item.__name__ != name:
+                continue  # an alias of a class, documented under the name of the class
             found.append((f"{module.__name__}.{name}", item, module))
             if not isinstance(item, type):
                 continue

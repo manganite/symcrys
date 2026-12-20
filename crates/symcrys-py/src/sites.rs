@@ -13,9 +13,9 @@ use pyo3::basic::CompareOp;
 use pyo3::prelude::{Bound, Py, PyAny, PyAnyMethods, PyResult, Python, pyclass, pymethods};
 use symcrys::{
     AffineGroupKey, AffineIdentified as CrateAffineIdentified, CartesianOp as CrateCartesianOp,
-    CoordinateChange as Change, Hkl as CrateHkl, Identified as CrateIdentified, NonMagnetic,
-    OrbitEntry as CrateEntry, PointGroupKey, Site, SiteSymmetry as CrateSite, SymOp as Op,
-    TranslationPart, Uvw as CrateUvw, Vector,
+    CoordinateChange as Change, Hkl as CrateHkl, Identified as CrateIdentified, Magnetic,
+    NonMagnetic, OrbitEntry as CrateEntry, PointGroupKey, Site, SiteSymmetry as CrateSite,
+    SymOp as Op, TranslationPart, Uvw as CrateUvw, Vector,
 };
 
 use crate::boundary::{Of, Result, ToEntry, list, vector_result};
@@ -62,9 +62,9 @@ where
 
 /// The point group of a site symmetry, identified as a point group of the catalogue of its
 /// family, by the time reversal of its operations and its dimension: a crystal class, a plane
-/// point group or a point group of the line, of operations without time reversal (the point
-/// groups whose settings the package binds), whether the operations of the site-symmetry group
-/// are point operations or affine ones.
+/// point group or a point group of the line of operations without time reversal, a magnetic point
+/// group of operations of space with time reversal, whether the operations of the site-symmetry
+/// group are point operations or affine ones.
 pub(crate) trait PointGroupOfSite<const N: usize>: Sized {
     /// The identified point group of the site symmetry `site`, as an object of the package.
     fn point_group<'py, X: Site, W: TranslationPart<N>>(
@@ -86,7 +86,7 @@ macro_rules! point_group_of_site {
         }
     )*};
 }
-point_group_of_site!(NonMagnetic: 1, NonMagnetic: 2, NonMagnetic: 3);
+point_group_of_site!(NonMagnetic: 1, NonMagnetic: 2, NonMagnetic: 3, Magnetic: 3);
 
 /// A site symmetry of the crate of whichever site, operation and dimension.
 pub(crate) trait SiteData: Send + Sync + 'static {
@@ -281,16 +281,17 @@ impl SiteSymmetry {
     }
 
     /// The point group of the site-symmetry group, identified as a setting of a point group of
-    /// the catalogue of its dimension (a crystal class, a plane point group, a point group of the
-    /// line): of a direction, a face or a point an `Identified`, with the change of basis from its
-    /// default setting; of a Cartesian direction under a `CartesianGroup` a `CartesianIdentified`,
-    /// with the orientation that turns its default setting onto the operations, or `None` for a
-    /// group that is no crystallographic point group.
+    /// the catalogue: of operations without time reversal a point group of their dimension (a
+    /// crystal class, a plane point group, a point group of the line), of operations with time
+    /// reversal, of space, a magnetic point group. Of a direction, a face or a point an
+    /// `Identified`, with the change of basis from its default setting; of a Cartesian direction
+    /// under a `CartesianGroup` a `CartesianIdentified`, with the orientation that turns its
+    /// default setting onto the operations, or `None` for a group that is no crystallographic
+    /// point group.
     ///
-    /// Raises `OverflowError` where an entry of the change does not fit; of a Cartesian direction
-    /// under operations with time reversal, whose point group is a magnetic point group,
-    /// `TypeError` in space, which the package does not identify, and `ValueError` on the line
-    /// and in the plane, where the crate has no magnetic point groups.
+    /// Raises `OverflowError` where an entry of the change does not fit, and `ValueError` for
+    /// operations with time reversal on the line and in the plane, where the crate has no
+    /// magnetic point groups.
     ///
     /// >>> CartesianGroup([CartesianOp([[-1.0, 0.0], [0.0, 1.0]])]).site_symmetry([0.0, 1.0]).point_group().key()
     /// <PlanePointGroup.M: 'm'>
@@ -299,6 +300,9 @@ impl SiteSymmetry {
     /// >>> site = CrystalClass.FourOverMmm.default_setting().site_symmetry(Hkl(1, 1, 0))
     /// >>> site.point_group().key()
     /// <CrystalClass.Mm2: 'mm2'>
+    /// >>> from symcrys.magnetic_point_groups import MagneticPointGroup
+    /// >>> Setting(MagneticPointGroup, "m'm'm").site_symmetry(Hkl(0, 0, 1)).point_group().key()
+    /// <MagneticPointGroup.MPMP2: "m'm'2">
     fn point_group<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
         self.0.point_group(py)
     }

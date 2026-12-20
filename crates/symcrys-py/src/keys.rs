@@ -19,7 +19,7 @@ use symcrys::line_point_groups::LinePointGroup;
 use symcrys::magnetic_point_groups::{BlackWhitePointGroup, MagneticPointGroup};
 use symcrys::plane_groups::PlaneGroup;
 use symcrys::plane_point_groups::PlanePointGroup;
-use symcrys::{CatalogueKey, SettingQuery, TensorProperty};
+use symcrys::{CatalogueKey, MagneticTensorProperty, SettingQuery, TensorProperty};
 
 use crate::boundary::{Of, Place, Refusal, Result, count, list, text, type_name, vector_result};
 use crate::settings::Setting;
@@ -126,13 +126,18 @@ macro_rules! every_family {
     };
 }
 
-/// The point groups without time reversal, of which the package binds the methods of the keys.
+/// The point groups of every family, of which the package binds the methods of the keys.
 macro_rules! point_groups {
     ($family:expr, $method:literal, |$K:ident, $OPERATION:ident| $body:expr) => {
         on_family!(
             $family,
             $method,
-            [CrystalClass, PlanePointGroup, LinePointGroup],
+            [
+                CrystalClass,
+                MagneticPointGroup,
+                PlanePointGroup,
+                LinePointGroup
+            ],
             |$K, $OPERATION| $body
         )
     };
@@ -150,9 +155,8 @@ macro_rules! affine_groups {
     };
 }
 
-/// The families without time reversal, the point groups and the groups with translations, of
-/// which the package binds the settings and the methods of the keys that every family with
-/// settings has.
+/// The families with settings, the point groups and the groups with translations, of which the
+/// package binds the settings and the methods of the keys that every family with settings has.
 macro_rules! with_settings {
     ($family:expr, $method:literal, |$K:ident, $OPERATION:ident| $body:expr) => {
         on_family!(
@@ -160,6 +164,7 @@ macro_rules! with_settings {
             $method,
             [
                 CrystalClass,
+                MagneticPointGroup,
                 PlanePointGroup,
                 LinePointGroup,
                 PlaneGroup,
@@ -222,7 +227,7 @@ pub(crate) fn key_ordinal(family: &str, position: usize) -> PyResult<usize> {
 /// `symbol()` of a key: the symbol the crate writes.
 #[pyfunction]
 pub(crate) fn key_symbol(family: &str, position: usize) -> PyResult<&'static str> {
-    with_settings!(family, "symbol", |K, _OPERATION| Ok(
+    every_family!(family, "symbol", |K, _OPERATION| Ok(
         at::<K>(position)?.symbol()
     ))
 }
@@ -233,7 +238,7 @@ pub(crate) fn key_schoenflies_symbol(family: &str, position: usize) -> PyResult<
     on_family!(
         family,
         "schoenflies_symbol",
-        [CrystalClass],
+        [CrystalClass, MagneticPointGroup],
         |K, _OPERATION| Ok(at::<K>(position)?.schoenflies_symbol())
     )
 }
@@ -244,23 +249,61 @@ pub(crate) fn key_shubnikov_symbol(family: &str, position: usize) -> PyResult<&'
     on_family!(
         family,
         "shubnikov_symbol",
-        [CrystalClass],
+        [CrystalClass, MagneticPointGroup],
         |K, _OPERATION| Ok(at::<K>(position)?.shubnikov_symbol())
     )
 }
 
+/// The tensor properties of the keys of a family: those of the crystal classes, time-even, and
+/// those of the magnetic point groups, of either time parity.
+trait Properties: Copy {
+    /// The enumeration of the properties.
+    type Property: Member;
+    /// Whether the group allows the property.
+    fn allows(self, property: Self::Property) -> bool;
+    /// The properties the group allows.
+    fn allowed(self) -> &'static [Self::Property];
+}
+
+impl Properties for CrystalClass {
+    type Property = TensorProperty;
+    fn allows(self, property: TensorProperty) -> bool {
+        self.allows_property(property)
+    }
+    fn allowed(self) -> &'static [TensorProperty] {
+        self.allowed_properties()
+    }
+}
+
+impl Properties for MagneticPointGroup {
+    type Property = MagneticTensorProperty;
+    fn allows(self, property: MagneticTensorProperty) -> bool {
+        self.allows_property(property)
+    }
+    fn allowed(self) -> &'static [MagneticTensorProperty] {
+        self.allowed_properties()
+    }
+}
+
 /// `allows_property(property)` of a key: whether the group allows the tensor property, a member
-/// of `TensorProperty`.
+/// of `TensorProperty` for a crystal class and of `MagneticTensorProperty` for a magnetic point
+/// group.
 #[pyfunction]
 pub(crate) fn key_allows_property(
     family: &str,
     position: usize,
     property: &Bound<'_, PyAny>,
 ) -> PyResult<bool> {
-    on_family!(family, "allows_property", [CrystalClass], |K, OPERATION| {
-        let property = TensorProperty::from_py(property, Place::argument(OPERATION, "property"))?;
-        Ok(at::<K>(position)?.allows_property(property))
-    })
+    on_family!(
+        family,
+        "allows_property",
+        [CrystalClass, MagneticPointGroup],
+        |K, OPERATION| {
+            let place = Place::argument(OPERATION, "property");
+            let property = <K as Properties>::Property::from_py(property, place)?;
+            Ok(at::<K>(position)?.allows(property))
+        }
+    )
 }
 
 /// `allowed_properties()` of a key: the tensor properties the group allows.
@@ -273,8 +316,8 @@ pub(crate) fn key_allowed_properties<'py>(
     on_family!(
         family,
         "allowed_properties",
-        [CrystalClass],
-        |K, _OPERATION| Ok(members(py, at::<K>(position)?.allowed_properties())?)
+        [CrystalClass, MagneticPointGroup],
+        |K, _OPERATION| Ok(members(py, at::<K>(position)?.allowed())?)
     )
 }
 
@@ -334,7 +377,8 @@ fn query_symbol(value: Option<&Bound<'_, PyAny>>, place: Place<'_>) -> Result<Op
 
 /// `setting_with(*, symbol, axes, unique_axis)` of a key: the setting that the query of the
 /// criteria given selects, each optional, the criteria of the family only (rule K): the axes and
-/// the unique axis of the crystal classes, members of `AxialSystem` and `UniqueAxis`.
+/// the unique axis of the crystal classes and of the magnetic point groups, members of
+/// `AxialSystem` and `UniqueAxis`.
 #[pyfunction]
 #[pyo3(signature = (family, position, symbol = None, axes = None, unique_axis = None))]
 pub(crate) fn key_setting_with<'py>(
@@ -346,26 +390,30 @@ pub(crate) fn key_setting_with<'py>(
     unique_axis: Option<&Bound<'_, PyAny>>,
 ) -> PyResult<Bound<'py, PyAny>> {
     match family {
-        "CrystalClass" => {
-            const OPERATION: &str = "CrystalClass.setting_with";
-            let symbol = query_symbol(symbol, Place::argument(OPERATION, "symbol"))?;
-            let mut query = SettingQuery::<CrystalClass>::new();
-            if let Some(s) = symbol.as_deref() {
-                query = query.symbol(s);
+        "CrystalClass" | "MagneticPointGroup" => on_family!(
+            family,
+            "setting_with",
+            [CrystalClass, MagneticPointGroup],
+            |K, OPERATION| {
+                let symbol = query_symbol(symbol, Place::argument(OPERATION, "symbol"))?;
+                let mut query = SettingQuery::<K>::new();
+                if let Some(s) = symbol.as_deref() {
+                    query = query.symbol(s);
+                }
+                if let Some(axes) = axes.filter(|v| !v.is_none()) {
+                    query = query.axes(AxialSystem::from_py(
+                        axes,
+                        Place::argument(OPERATION, "axes"),
+                    )?);
+                }
+                if let Some(axis) = unique_axis.filter(|v| !v.is_none()) {
+                    let place = Place::argument(OPERATION, "unique_axis");
+                    query = query.unique_axis(UniqueAxis::from_py(axis, place)?);
+                }
+                let key = at::<K>(position)?;
+                Ok(Setting::result(py, key.setting_with(query).of(OPERATION)?)?)
             }
-            if let Some(axes) = axes.filter(|v| !v.is_none()) {
-                query = query.axes(AxialSystem::from_py(
-                    axes,
-                    Place::argument(OPERATION, "axes"),
-                )?);
-            }
-            if let Some(axis) = unique_axis.filter(|v| !v.is_none()) {
-                let place = Place::argument(OPERATION, "unique_axis");
-                query = query.unique_axis(UniqueAxis::from_py(axis, place)?);
-            }
-            let key = at::<CrystalClass>(position)?;
-            Ok(Setting::result(py, key.setting_with(query).of(OPERATION)?)?)
-        }
+        ),
         _ => on_family!(
             family,
             "setting_with",
@@ -443,7 +491,13 @@ pub(crate) fn key_crystal_system<'py>(
     on_family!(
         family,
         "crystal_system",
-        [CrystalClass, PlanePointGroup, PlaneGroup, FriezeGroup],
+        [
+            CrystalClass,
+            MagneticPointGroup,
+            PlanePointGroup,
+            PlaneGroup,
+            FriezeGroup
+        ],
         |K, _OPERATION| Ok(at::<K>(position)?.crystal_system().object(py)?)
     )
 }
@@ -458,7 +512,7 @@ pub(crate) fn key_lattice_systems<'py>(
     on_family!(
         family,
         "lattice_systems",
-        [CrystalClass, PlanePointGroup],
+        [CrystalClass, MagneticPointGroup, PlanePointGroup],
         |K, _OPERATION| Ok(members(py, at::<K>(position)?.lattice_systems())?)
     )
 }
@@ -515,4 +569,81 @@ pub(crate) fn key_centring_translations<'py>(
             )?)
         }
     )
+}
+
+/// `crystal_class()` of a key: the crystal class of a magnetic point group or of a
+/// black-and-white point group, its operations without time reversal.
+#[pyfunction]
+pub(crate) fn key_crystal_class<'py>(
+    py: Python<'py>,
+    family: &str,
+    position: usize,
+) -> PyResult<Bound<'py, PyAny>> {
+    on_family!(
+        family,
+        "crystal_class",
+        [MagneticPointGroup, BlackWhitePointGroup],
+        |K, _OPERATION| Ok(at::<K>(position)?.crystal_class().object(py)?)
+    )
+}
+
+/// `black_white_point_group()` of a magnetic point group: the key of a black-and-white group,
+/// `None` for a white or a grey one.
+#[pyfunction]
+pub(crate) fn key_black_white_point_group(
+    py: Python<'_>,
+    position: usize,
+) -> PyResult<Option<Bound<'_, PyAny>>> {
+    let group = at::<MagneticPointGroup>(position)?;
+    Ok(group
+        .black_white_point_group()
+        .map(|g| g.object(py))
+        .transpose()?)
+}
+
+/// The attribute `kind` of a magnetic point group: the name of its variant, `White`, `Grey` or
+/// `BlackWhite` (decision 5).
+#[pyfunction]
+pub(crate) fn magnetic_point_group_kind(position: usize) -> PyResult<&'static str> {
+    Ok(match at::<MagneticPointGroup>(position)? {
+        MagneticPointGroup::White(_) => "White",
+        MagneticPointGroup::Grey(_) => "Grey",
+        MagneticPointGroup::BlackWhite(_) => "BlackWhite",
+    })
+}
+
+/// `MagneticPointGroup.white(crystal_class)`: the white group of a crystal class, the variant
+/// `White` of the crate, which is also its conversion of a crystal class.
+#[pyfunction]
+pub(crate) fn magnetic_point_group_white<'py>(
+    py: Python<'py>,
+    crystal_class: &Bound<'_, PyAny>,
+) -> PyResult<Bound<'py, PyAny>> {
+    let place = Place::argument("MagneticPointGroup.white", "crystal_class");
+    let class = CrystalClass::from_py(crystal_class, place)?;
+    Ok(MagneticPointGroup::White(class).object(py)?)
+}
+
+/// `MagneticPointGroup.grey(crystal_class)`: the grey group of a crystal class, the variant
+/// `Grey` of the crate.
+#[pyfunction]
+pub(crate) fn magnetic_point_group_grey<'py>(
+    py: Python<'py>,
+    crystal_class: &Bound<'_, PyAny>,
+) -> PyResult<Bound<'py, PyAny>> {
+    let place = Place::argument("MagneticPointGroup.grey", "crystal_class");
+    let class = CrystalClass::from_py(crystal_class, place)?;
+    Ok(MagneticPointGroup::Grey(class).object(py)?)
+}
+
+/// `MagneticPointGroup.black_white(group)`: the magnetic point group of a black-and-white point
+/// group, the variant `BlackWhite` of the crate, which is also its conversion of the key.
+#[pyfunction]
+pub(crate) fn magnetic_point_group_black_white<'py>(
+    py: Python<'py>,
+    group: &Bound<'_, PyAny>,
+) -> PyResult<Bound<'py, PyAny>> {
+    let place = Place::argument("MagneticPointGroup.black_white", "group");
+    let group = BlackWhitePointGroup::from_py(group, place)?;
+    Ok(MagneticPointGroup::BlackWhite(group).object(py)?)
 }

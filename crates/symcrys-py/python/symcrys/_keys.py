@@ -22,7 +22,7 @@ if TYPE_CHECKING:
 
 _K = TypeVar("_K", bound="_Key")
 _S = TypeVar("_S", bound="_KeyWithSettings")
-_P = TypeVar("_P", bound="_PointGroupKey")
+_P = TypeVar("_P", bound="_PlainPointGroupKey")
 _A = TypeVar("_A", bound="_AffineGroupKey")
 
 
@@ -61,6 +61,15 @@ class _Key(enum.Enum):
         """
         return _native.key_ordinal(type(self).__name__, self._position())
 
+    def symbol(self) -> str:
+        """The short Hermann–Mauguin symbol of the group, the text that ``str()`` writes.
+
+        >>> from symcrys.crystal_classes import CrystalClass
+        >>> CrystalClass.MBar3M.symbol()
+        'm-3m'
+        """
+        return _native.key_symbol(type(self).__name__, self._position())
+
     def __str__(self) -> str:
         return str(self.value)
 
@@ -82,22 +91,13 @@ class _Key(enum.Enum):
 
 
 class _KeyWithSettings(_Key):
-    """A key of a family with settings whose settings the package binds (the point groups and
-    the groups with translations without time reversal): the methods that they have alike."""
+    """A key of a family with settings (the point groups of every family and the groups with
+    translations): the methods that they have alike."""
 
     def _call(self, function: str) -> object:
         """The native function `function` of the key, as the crate answers it."""
         answer: object = getattr(_native, function)(type(self).__name__, self._position())
         return answer
-
-    def symbol(self) -> str:
-        """The short Hermann–Mauguin symbol of the group, the text that ``str()`` writes.
-
-        >>> from symcrys.crystal_classes import CrystalClass
-        >>> CrystalClass.MBar3M.symbol()
-        'm-3m'
-        """
-        return _native.key_symbol(type(self).__name__, self._position())
 
     def settings(self: _S) -> list[Setting[_S]]:
         """The settings of the group, in their order, setting 1 the ITC default (ITA 2016
@@ -182,8 +182,8 @@ class _AffineGroupKey(_KeyWithSettings):
 
 
 class _PointGroupKey(_KeyWithSettings):
-    """A key of a family of point groups without time reversal (the crystal classes, the plane
-    point groups and the point groups of the line): the methods that the three have alike."""
+    """A key of a family of point groups (the crystal classes, the magnetic point groups, the plane
+    point groups and the point groups of the line): the methods that the four have alike."""
 
     def order(self) -> int:
         """The order of the group, the number of its operations.
@@ -195,8 +195,9 @@ class _PointGroupKey(_KeyWithSettings):
         return _native.key_order(type(self).__name__, self._position())
 
     def is_centrosymmetric(self) -> bool:
-        """Whether the group contains −I, the symmetry centre of its space: the inversion in
-        space, the twofold rotation in the plane, the reflection through the origin on the line.
+        """Whether the group contains −I, the symmetry centre of its space, without time
+        reversal: the inversion in space, the twofold rotation in the plane, the reflection
+        through the origin on the line.
 
         >>> from symcrys.crystal_classes import CrystalClass
         >>> CrystalClass.TwoOverM.is_centrosymmetric()
@@ -224,6 +225,11 @@ class _PointGroupKey(_KeyWithSettings):
         True
         """
         return _native.key_is_enantiomorphic(type(self).__name__, self._position())
+
+
+class _PlainPointGroupKey(_PointGroupKey):
+    """A key of a family of point groups without time reversal (the crystal classes, the plane
+    point groups and the point groups of the line): the methods that the three have alike."""
 
     def laue_class(self: _P) -> _P:
         """The Laue class: the group, a key of the same family, one of whose settings has the

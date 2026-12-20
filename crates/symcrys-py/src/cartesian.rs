@@ -14,8 +14,8 @@ use pyo3::basic::CompareOp;
 use pyo3::prelude::{Bound, Py, PyAny, PyAnyMethods, PyResult, Python, pyclass, pymethods};
 use symcrys::{
     CartesianGroup as Group, CartesianIdentified as CrateIdentified, CartesianOp as Op,
-    CartesianOperationDescription as Description, Magnetic, NonMagnetic, PointGroupKey,
-    SiteSymmetry as CrateSite, Tolerance, Vector,
+    CartesianOperationDescription as Description, Magnetic, MagneticTensorProperty, NonMagnetic,
+    PointGroupKey, SiteSymmetry as CrateSite, TensorProperty, Tolerance, Vector,
 };
 
 use crate::boundary::{
@@ -25,11 +25,14 @@ use crate::boundary::{
 };
 use crate::descriptions::optional_repr;
 use crate::dimensions::{Pick, dimensional, with_dimension};
+use crate::indices::not_of_space;
 use crate::keys::Key;
 use crate::operations::Reversal;
 use crate::settings::{AnySetting, Setting};
 use crate::sites::{OrbitEntry, SiteSymmetry, equal_or_not};
+use crate::tensors::{TakesSpec, TensorForm};
 use crate::vocabulary::Member;
+use crate::vocabulary::members;
 
 /// A Cartesian operation of the crate of every dimension and time reversal.
 #[derive(Clone, Copy, PartialEq)]
@@ -509,9 +512,9 @@ macro_rules! with_group {
 }
 
 /// The identification of the Cartesian groups of the dimension `N` with the time reversal of this
-/// type, and of the site-symmetry groups of their directions: as a point group of the catalogue
-/// of its dimension, for a group without time reversal; a group with time reversal is a magnetic
-/// point group, of space only, which the package does not bind.
+/// type, and of the site-symmetry groups of their directions, as a point group of the catalogue:
+/// of a group without time reversal a point group of its dimension, of a group with time reversal
+/// a magnetic point group, of space only.
 pub(crate) trait Identifies<const N: usize>:
     Reversal + Send + Sync + Sized + 'static
 {
@@ -531,12 +534,13 @@ pub(crate) trait Identifies<const N: usize>:
     ) -> Result<Option<Bound<'py, PyAny>>>;
 }
 
-/// [`Identifies`] of the groups without time reversal in the dimension `$n`.
+/// [`Identifies`] of the time reversal `$t` in the dimension `$n`, of which the crate has point
+/// groups.
 macro_rules! identifies {
-    ($($n:literal),*) => {$(
-        impl Identifies<$n> for NonMagnetic {
+    ($($t:ty: $n:literal),*) => {$(
+        impl Identifies<$n> for $t {
             fn point_group<'py>(
-                group: &Group<$n>,
+                group: &Group<$n, $t>,
                 py: Python<'py>,
                 _: &'static str,
             ) -> Result<Option<Bound<'py, PyAny>>> {
@@ -544,7 +548,7 @@ macro_rules! identifies {
             }
 
             fn site_point_group<'py>(
-                site: &CrateSite<Vector<f64, $n>, Op<$n>>,
+                site: &CrateSite<Vector<f64, $n>, Op<$n, $t>>,
                 py: Python<'py>,
                 operation: &'static str,
             ) -> Result<Option<Bound<'py, PyAny>>> {
@@ -554,7 +558,14 @@ macro_rules! identifies {
                     .transpose()
             }
         }
+    )*};
+}
+identifies!(NonMagnetic: 1, NonMagnetic: 2, NonMagnetic: 3, Magnetic: 3);
 
+/// [`Identifies`] of the groups with time reversal in the dimension `$n`, of which the crate has
+/// no magnetic point groups: a `ValueError` (decision 17).
+macro_rules! not_identified {
+    ($($n:literal),*) => {$(
         impl Identifies<$n> for Magnetic {
             fn point_group<'py>(
                 _: &Group<$n, Magnetic>,
@@ -574,24 +585,109 @@ macro_rules! identifies {
         }
     )*};
 }
-identifies!(1, 2, 3);
+not_identified!(1, 2);
 
-/// The refusal of the point group of operations with time reversal of the dimension `n`, asked of
-/// `operation`: a magnetic point group, of space only, which the package does not bind; in
-/// another dimension a `ValueError`, as the crate has no magnetic point groups there.
+/// The refusal of the point group of operations with time reversal of the dimension `n`, other
+/// than 3, asked of `operation`: a `ValueError`, as the crate has magnetic point groups of space
+/// only (decision 17).
 fn magnetic_refused(n: usize, operation: &'static str) -> Refusal {
-    if n == 3 {
-        Refusal::Type(format!(
-            "{operation}: the package identifies groups without time reversal, not those with \
-             time reversal, whose point groups are magnetic point groups"
-        ))
-    } else {
-        Refusal::Value(format!(
-            "{operation}: a question of the groups with time reversal of space, of dimension 3, \
-             the magnetic point groups, where this one is of dimension {n}"
-        ))
-    }
+    Refusal::Value(format!(
+        "{operation}: a question of the groups with time reversal of space, of dimension 3, the \
+         magnetic point groups, where this one is of dimension {n}"
+    ))
 }
+
+/// The tensors of the Cartesian groups of the dimension `N` with the time reversal of this type:
+/// of space, the property tensors of a group without time reversal and of a magnetic one; in
+/// another dimension a `ValueError`, as property tensors are of space (decision 17).
+pub(crate) trait GroupTensors<const N: usize>: Reversal + Sized {
+    /// `tensor_form(spec)` of `group`.
+    fn tensor_form<'py>(
+        group: &Group<N, Self>,
+        py: Python<'py>,
+        spec: &Bound<'_, PyAny>,
+    ) -> Result<Bound<'py, PyAny>>;
+
+    /// `allows_property(property)` of `group`.
+    fn allows_property(group: &Group<N, Self>, property: &Bound<'_, PyAny>) -> Result<bool>;
+
+    /// `allowed_properties()` of `group`.
+    fn allowed_properties<'py>(
+        group: &Group<N, Self>,
+        py: Python<'py>,
+    ) -> Result<Bound<'py, PyAny>>;
+}
+
+/// The operations of the tensors of a `CartesianGroup`, as the caller called them.
+const TENSOR_FORM: &str = "CartesianGroup.tensor_form";
+const ALLOWS_PROPERTY: &str = "CartesianGroup.allows_property";
+const ALLOWED_PROPERTIES: &str = "CartesianGroup.allowed_properties";
+
+/// [`GroupTensors`] of the groups of space without and with time reversal, each with the
+/// enumeration `$property` of its properties.
+macro_rules! group_tensors {
+    ($($t:ty: $property:ty),*) => {$(
+        impl GroupTensors<3> for $t {
+            fn tensor_form<'py>(
+                group: &Group<3, $t>,
+                py: Python<'py>,
+                spec: &Bound<'_, PyAny>,
+            ) -> Result<Bound<'py, PyAny>> {
+                let spec = <$t as TakesSpec>::spec_of(spec, Place::argument(TENSOR_FORM, "spec"))?;
+                TensorForm::of_group(py, group.tensor_form(spec).of(TENSOR_FORM)?)
+            }
+
+            fn allows_property(
+                group: &Group<3, $t>,
+                property: &Bound<'_, PyAny>,
+            ) -> Result<bool> {
+                let place = Place::argument(ALLOWS_PROPERTY, "property");
+                Ok(group.allows_property(<$property>::from_py(property, place)?))
+            }
+
+            fn allowed_properties<'py>(
+                group: &Group<3, $t>,
+                py: Python<'py>,
+            ) -> Result<Bound<'py, PyAny>> {
+                members(py, group.allowed_properties())
+            }
+        }
+    )*};
+}
+group_tensors!(NonMagnetic: TensorProperty, Magnetic: MagneticTensorProperty);
+
+/// [`GroupTensors`] of the groups of the line and of the plane, which have no property tensors:
+/// a `ValueError` (decision 17).
+macro_rules! no_group_tensors {
+    ($($t:ty: $n:literal),*) => {$(
+        impl GroupTensors<$n> for $t {
+            fn tensor_form<'py>(
+                _: &Group<$n, $t>,
+                _: Python<'py>,
+                _: &Bound<'_, PyAny>,
+            ) -> Result<Bound<'py, PyAny>> {
+                Err(not_of_space(TENSOR_FORM, "groups", $n))
+            }
+
+            fn allows_property(_: &Group<$n, $t>, _: &Bound<'_, PyAny>) -> Result<bool> {
+                Err(not_of_space(ALLOWS_PROPERTY, "groups", $n))
+            }
+
+            fn allowed_properties<'py>(
+                _: &Group<$n, $t>,
+                _: Python<'py>,
+            ) -> Result<Bound<'py, PyAny>> {
+                Err(not_of_space(ALLOWED_PROPERTIES, "groups", $n))
+            }
+        }
+    )*};
+}
+no_group_tensors!(
+    NonMagnetic: 1,
+    NonMagnetic: 2,
+    Magnetic: 1,
+    Magnetic: 2
+);
 
 /// The Cartesian operations of a caller as a group (`crates/MAPPING.md`, rule Q): each checked to
 /// be orthogonal within `tolerance`, the list closed within it into a crystallographic point group
@@ -809,15 +905,17 @@ impl CartesianGroup {
     /// with the orientation that turns its default setting onto the operations; `None` for a
     /// group that is no crystallographic point group (a fivefold rotation). Of a group without
     /// time reversal, a point group of its dimension: a crystal class, a plane point group or a
-    /// point group of the line.
+    /// point group of the line; of a group with time reversal, of space, a magnetic point group.
     ///
-    /// Raises `TypeError` for a group with time reversal, a magnetic point group, which the
-    /// package does not bind, and `ValueError` for one of another dimension than 3, where the
+    /// Raises `ValueError` for a group with time reversal of another dimension than 3, where the
     /// crate has no magnetic point groups.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> CrystalClass.FourMm.default_setting().cartesian_group().point_group().key()
     /// <CrystalClass.FourMm: '4mm'>
+    /// >>> two = CartesianOp([[-1.0, 0.0, 0.0], [0.0, -1.0, 0.0], [0.0, 0.0, 1.0]], time_reversal=True)
+    /// >>> CartesianGroup([two]).point_group().key()
+    /// <MagneticPointGroup.TwoP: "2'">
     fn point_group<'py>(&self, py: Python<'py>) -> Result<Option<Bound<'py, PyAny>>> {
         const OPERATION: &str = "CartesianGroup.point_group";
         fn of<'py, const N: usize, T: Identifies<N>>(
@@ -920,6 +1018,76 @@ impl CartesianGroup {
             Takes::Real,
         )?;
         with_group!(&self.group, of(py, direction, tolerance))
+    }
+
+    /// The form of a property tensor under the group made exact, in the caller's frame, a
+    /// `TensorForm`, computed once and kept with the group: of a group without time reversal of
+    /// the specification `spec`, a `TensorSpec`; of a group with time reversal of a
+    /// `MagneticTensorSpec`, whose time-odd tensor changes sign under an operation with time
+    /// reversal. A component is a parameter where its remainder after the parameters before it
+    /// lies above a threshold derived from the deviation of the caller's operations from the
+    /// group made exact. Of a group of space only.
+    ///
+    /// Raises `FormUnresolvedError` where the parameters are not as many as the invariant tensors
+    /// have dimensions, `ValueError` for a group of another dimension than 3, and `TypeError` for
+    /// a specification of the other kind or a value that is no specification.
+    ///
+    /// >>> two = CartesianOp([[-1.0, 0.0, 0.0], [0.0, -1.0, 0.0], [0.0, 0.0, 1.0]], time_reversal=True)
+    /// >>> CartesianGroup([two]).tensor_form(MagneticTensorProperty.Ferromagnetic.spec()).parameters()
+    /// [[0], [1]]
+    fn tensor_form<'py>(
+        &self,
+        py: Python<'py>,
+        spec: &Bound<'_, PyAny>,
+    ) -> Result<Bound<'py, PyAny>> {
+        fn of<'py, const N: usize, T: GroupTensors<N>>(
+            g: &Group<N, T>,
+            py: Python<'py>,
+            spec: &Bound<'_, PyAny>,
+        ) -> Result<Bound<'py, PyAny>> {
+            T::tensor_form(g, py, spec)
+        }
+        with_group!(&self.group, of(py, spec))
+    }
+
+    /// Whether the group made exact allows the tensor property `property`, a non-zero tensor of
+    /// its specification: of a group without time reversal a member of `TensorProperty`, of a
+    /// group with time reversal one of `MagneticTensorProperty`. Of a group of space only.
+    ///
+    /// Raises `ValueError` for a group of another dimension than 3, and `TypeError` for a property
+    /// of the other kind.
+    ///
+    /// >>> from symcrys.crystal_classes import CrystalClass
+    /// >>> CrystalClass.FourMm.default_setting().cartesian_group().allows_property(TensorProperty.Pyroelectric)
+    /// True
+    fn allows_property(&self, property: &Bound<'_, PyAny>) -> Result<bool> {
+        fn of<const N: usize, T: GroupTensors<N>>(
+            g: &Group<N, T>,
+            property: &Bound<'_, PyAny>,
+        ) -> Result<bool> {
+            T::allows_property(g, property)
+        }
+        with_group!(&self.group, of(property))
+    }
+
+    /// The tensor properties the group made exact allows, computed once and kept with the group:
+    /// of a group without time reversal members of `TensorProperty`, of a group with time
+    /// reversal of `MagneticTensorProperty`, in the order of their members. Of a group of space
+    /// only.
+    ///
+    /// Raises `ValueError` for a group of another dimension than 3.
+    ///
+    /// >>> from symcrys.crystal_classes import CrystalClass
+    /// >>> [str(p) for p in CrystalClass.Four22.default_setting().cartesian_group().allowed_properties()]
+    /// ['gyrotropic', 'piezoelectric']
+    fn allowed_properties<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+        fn of<'py, const N: usize, T: GroupTensors<N>>(
+            g: &Group<N, T>,
+            py: Python<'py>,
+        ) -> Result<Bound<'py, PyAny>> {
+            T::allowed_properties(g, py)
+        }
+        with_group!(&self.group, of(py))
     }
 
     /// The group itself, which is immutable, for `copy.copy`.

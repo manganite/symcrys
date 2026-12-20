@@ -811,8 +811,9 @@ def test_the_lattice_basis_of_a_setting_keeps_its_operations() -> None:
         assert not np.allclose(rhombohedral, hexagonal_axes @ reverse, atol=1e-3)
     for name in ("lattice_basis", "cell_restrictions"):
         with pytest.raises(TypeError, match=f"^Setting.{name}: the package answers it for the "
-                                            "settings of CrystalClass, PlanePointGroup and "
-                                            "LinePointGroup, not of PlaneGroup$"):
+                                            "settings of CrystalClass, MagneticPointGroup, "
+                                            "PlanePointGroup and LinePointGroup, not of "
+                                            "PlaneGroup$"):
             getattr(PlaneGroup.P4mm.default_setting(), name)()
 
 
