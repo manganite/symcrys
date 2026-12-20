@@ -159,23 +159,25 @@ pub(crate) struct MagneticTensorSpec(pub(crate) CrateMagneticSpec);
 #[pymethods]
 impl MagneticTensorSpec {
     /// The specification `spec`, a `TensorSpec`, with the time parity `time_parity`, a member of
-    /// `TimeParity`; without a time parity (``None``), the time-even specification of `spec`, the
-    /// crate's conversion of a `TensorSpec`.
+    /// `TimeParity`; of `spec` alone, the time-even specification of `spec`, the crate's
+    /// conversion of a `TensorSpec`.
     ///
     /// Raises `TypeError` for a specification that is no `TensorSpec` or a time parity that is no
-    /// member of `TimeParity`.
+    /// member of `TimeParity`, ``None`` included.
     ///
     /// >>> MagneticTensorSpec(TensorProperty.Pyroelectric.spec(), TimeParity.Odd).time_parity()
     /// <TimeParity.Odd: 'odd'>
+    /// >>> MagneticTensorSpec(TensorProperty.Pyroelectric.spec()).time_parity()
+    /// <TimeParity.Even: 'even'>
     #[new]
-    #[pyo3(signature = (spec, time_parity = None))]
-    fn new(spec: &Bound<'_, PyAny>, time_parity: Option<&Bound<'_, PyAny>>) -> Result<Self> {
+    #[pyo3(signature = (spec, time_parity = Keyword::default()))]
+    fn new(spec: &Bound<'_, PyAny>, time_parity: Keyword<'_>) -> Result<Self> {
         const OPERATION: &str = "MagneticTensorSpec";
         let spec = TensorSpec::given(spec, Place::argument(OPERATION, "spec"))?;
-        Ok(Self(match time_parity.filter(|t| !t.is_none()) {
+        Ok(Self(match time_parity.0 {
             Some(t) => CrateMagneticSpec::new(
                 spec,
-                Member::from_py(t, Place::argument(OPERATION, "time_parity"))?,
+                Member::from_py(&t, Place::argument(OPERATION, "time_parity"))?,
             ),
             None => CrateMagneticSpec::from(spec),
         }))

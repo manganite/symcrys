@@ -218,17 +218,14 @@ POINTS_TOLERANCE_BOUND: float
 METRIC_TENSORS_TOLERANCE_BOUND: float
 COMPONENTS_TOLERANCE_BOUND: float
 
-# The keys of the families with settings (`CatalogueKey` but `BlackWhitePointGroup`, MAPPING.md
-# decision 23), the bound of `Setting`, which the stubs write where the mapping writes
-# `CatalogueKey` for a setting whose family the type does not tell; the keys of the point groups
-# without time reversal (`_Plain`) and of every family without it (`_PlainOrAffine`), which the
-# package names in no alias of its own. The keys with settings hold the base of their families,
-# so that the methods they have alike type their settings by their own class (`_keys.py`).
-_SettingKey: TypeAlias = _KeyWithSettings
+# The keys of the point groups without time reversal (`_Plain`) and of every family without it
+# (`_PlainOrAffine`), which the package names in no alias of its own. The bound of `Setting` is
+# the base of the keys with settings, so that the methods they have alike type their settings by
+# their own class (`_keys.py`).
 _Plain: TypeAlias = CrystalClass | PlanePointGroup | LinePointGroup
 _PlainOrAffine: TypeAlias = _Plain | AffineGroupKey
 
-_K = TypeVar("_K", covariant=True, bound=_SettingKey)
+_K = TypeVar("_K", covariant=True, bound=_KeyWithSettings)
 _I = TypeVar("_I", covariant=True, bound=PointGroupKey)
 _A = TypeVar("_A", covariant=True, bound=AffineGroupKey)
 _T = TypeVar("_T", covariant=True, default=None)
@@ -237,7 +234,7 @@ _X = TypeVar("_X", covariant=True)
 _O = TypeVar("_O", covariant=True)
 _F = TypeVar("_F", covariant=True)
 _P = TypeVar("_P", covariant=True)
-_G = TypeVar("_G", covariant=True, bound=_SettingKey)
+_G = TypeVar("_G", covariant=True, bound=_KeyWithSettings)
 
 def read_key(family: str, text: object) -> int: ...
 def key_compare(family: str, a: int, b: int) -> int: ...
@@ -1089,7 +1086,7 @@ class Setting(Generic[_K]):
     def operations(self: Setting[AffineGroupKey]) -> list[SymOp[None, FractionArray]]: ...
     @overload
     def operations(
-        self: Setting[_SettingKey],
+        self: Setting[PointGroupKey | AffineGroupKey],
     ) -> list[SymOp[bool | None, FractionArray | None]]: ...
     @overload
     def generators(self: Setting[_Plain]) -> list[SymOp[None, None]]: ...
@@ -1099,7 +1096,7 @@ class Setting(Generic[_K]):
     def generators(self: Setting[AffineGroupKey]) -> list[SymOp[None, FractionArray]]: ...
     @overload
     def generators(
-        self: Setting[_SettingKey],
+        self: Setting[PointGroupKey | AffineGroupKey],
     ) -> list[SymOp[bool | None, FractionArray | None]]: ...
     @overload
     def describe_operations(self: Setting[PointGroupKey]) -> list[OperationDescription]: ...
@@ -1109,7 +1106,7 @@ class Setting(Generic[_K]):
     ) -> list[AffineOperationDescription]: ...
     @overload
     def describe_operations(
-        self: Setting[_SettingKey],
+        self: Setting[PointGroupKey | AffineGroupKey],
     ) -> list[OperationDescription] | list[AffineOperationDescription]: ...
     def symbol_positions(self: Setting[PointGroupKey]) -> list[SymbolPosition]: ...
     @overload
@@ -1158,11 +1155,11 @@ class Setting(Generic[_K]):
     ) -> SiteSymmetry[Hkl, SymOp[bool | None, None]]: ...
     @overload
     def site_symmetry(  # type: ignore[overload-overlap]
-        self: Setting[_SettingKey], x: FractionArrayLike
+        self: Setting[PointGroupKey | AffineGroupKey], x: FractionArrayLike
     ) -> SiteSymmetry[FractionArray, SymOp[bool | None, None] | SymOp[None, FractionArray]]: ...
     @overload
     def site_symmetry(
-        self: Setting[_SettingKey], x: FloatArrayLike, *, tolerance: float = ...
+        self: Setting[PointGroupKey | AffineGroupKey], x: FloatArrayLike, *, tolerance: float = ...
     ) -> SiteSymmetry[FloatArray, SymOp[bool | None, None] | SymOp[None, FractionArray]]: ...
     @overload
     def orbit(self: Setting[PointGroupKey], x: Uvw) -> list[OrbitEntry[Uvw]]: ...
@@ -1194,11 +1191,11 @@ class Setting(Generic[_K]):
     ) -> WyckoffPosition: ...
     @overload
     def wyckoff_position(
-        self: Setting[_SettingKey], x: FractionArrayLike
+        self: Setting[PointGroupKey | AffineGroupKey], x: FractionArrayLike
     ) -> WyckoffPosition | MagneticWyckoffPosition: ...
     @overload
     def wyckoff_position(
-        self: Setting[_SettingKey], x: FloatArrayLike, *, tolerance: float = ...
+        self: Setting[PointGroupKey | AffineGroupKey], x: FloatArrayLike, *, tolerance: float = ...
     ) -> WyckoffPosition | MagneticWyckoffPosition: ...
     @overload
     def wyckoff_positions(
@@ -1208,7 +1205,7 @@ class Setting(Generic[_K]):
     def wyckoff_positions(self: Setting[_PlainOrAffine]) -> list[WyckoffPosition]: ...
     @overload
     def wyckoff_positions(
-        self: Setting[_SettingKey],
+        self: Setting[PointGroupKey | AffineGroupKey],
     ) -> list[WyckoffPosition] | list[MagneticWyckoffPosition]: ...
     @overload
     def wyckoff_distances(  # type: ignore[overload-overlap]
@@ -1322,9 +1319,10 @@ class TensorSpec:
     def __reduce__(self) -> tuple[object, tuple[object, ...]]: ...
 @final
 class MagneticTensorSpec:
-    def __new__(
-        cls, spec: TensorSpec, time_parity: TimeParity | None = None
-    ) -> MagneticTensorSpec: ...
+    @overload
+    def __new__(cls, spec: TensorSpec, time_parity: TimeParity) -> MagneticTensorSpec: ...
+    @overload
+    def __new__(cls, spec: TensorSpec) -> MagneticTensorSpec: ...
     def spec(self) -> TensorSpec: ...
     def time_parity(self) -> TimeParity: ...
     def __eq__(self, value: object, /) -> bool: ...

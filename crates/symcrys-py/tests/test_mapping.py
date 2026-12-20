@@ -593,7 +593,11 @@ def test_every_counterpart_is_bound_or_listed_as_missing() -> None:
             if not package.exists(row):
                 missing.add(row.rust)
                 continue
-            # Every row of a member or a constructor: a cell of one signature has no more declared.
+            # Every row of a member or a constructor: a cell of one signature has no more declared;
+            # a conversion that is one signature of a constructor leaves the signatures to the
+            # row of the constructor.
+            if row.rust.startswith("impl ") and re.match(r"`[A-Z]\w*\(", row.cell):
+                continue
             named = signatures_of(row.cell)
             try:
                 overloaded[row.rust] = (named, package.signature_count(row))

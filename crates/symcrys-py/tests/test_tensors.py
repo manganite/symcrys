@@ -284,10 +284,17 @@ def test_the_specifications_are_values_checked_by_the_crate() -> None:
     assert repr(odd).startswith("MagneticTensorSpec(TensorSpec(") and \
         repr(odd).endswith(", <TimeParity.Odd: 'odd'>)")
     with pytest.raises(TypeError, match="^MagneticTensorSpec: spec must be a TensorSpec, not "):
-        MagneticTensorSpec(odd)  # type: ignore[arg-type]
+        MagneticTensorSpec(odd)  # type: ignore[call-overload]
     with pytest.raises(TypeError, match="^MagneticTensorSpec: time_parity must be a member of "
                                         "TimeParity, not str$"):
-        MagneticTensorSpec(spec, "odd")  # type: ignore[arg-type]
+        MagneticTensorSpec(spec, "odd")  # type: ignore[call-overload]
+    # The time-even specification is that of `spec` alone; `None` names no time parity.
+    with pytest.raises(TypeError, match="^MagneticTensorSpec: time_parity must be a member of "
+                                        "TimeParity, not NoneType$"):
+        MagneticTensorSpec(spec, None)  # type: ignore[call-overload]
+    with pytest.raises(TypeError, match="^MagneticTensorSpec: time_parity must be a member of "
+                                        "TimeParity, not NoneType$"):
+        MagneticTensorSpec(spec, time_parity=None)  # type: ignore[call-overload]
     # The time-even properties of a magnetic point group have the specifications of the classes,
     # time-even; the voigt factors of the piezomagnetic tensor are printed below.
     for p in TensorProperty:
@@ -372,6 +379,15 @@ def test_a_tensor_turns_into_another_frame_as_its_kind_says() -> None:
     # A rotated tensor keeps the tolerance of its source, with which it is pickled.
     held = Tensor(SYMMETRIC, [1, 2, 2 + 1e-4, 3], tolerance=1e-3)
     rotated = held.rotated(OrthogonalMatrix([[0, 1], [-1, 0]]))
+    assert pickle.loads(pickle.dumps(rotated)) == rotated
+
+
+# Marked until the crate projects a rotated tensor onto its intrinsic symmetry (#282).
+@pytest.mark.xfail(strict=True, reason="#282")
+def test_a_rotated_tensor_survives_pickle() -> None:
+    c = math.sqrt(0.5)
+    tensor = Tensor(SYMMETRIC, [2.0, 1.8e-5, 0.0, 0.0])
+    rotated = tensor.rotated(OrthogonalMatrix([[c, -c], [c, c]]))
     assert pickle.loads(pickle.dumps(rotated)) == rotated
 
 
