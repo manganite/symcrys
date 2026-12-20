@@ -759,7 +759,7 @@ impl FormMargins {
         let dim = (0..rank).fold(1, |k, _| k * N);
         let mut image: Vec<Option<(usize, f64)>> = vec![None; dim];
         for (i, (seed, _)) in columns.iter().enumerate() {
-            for (c, sign) in super::form::signed_orbit::<N>(*seed, rank, &perms) {
+            for (c, sign) in super::orbits::signed_orbit::<N>(*seed, rank, &perms) {
                 image[c] = Some((i, sign));
             }
         }
@@ -914,7 +914,7 @@ fn projection_over_every_output<const N: usize>(
     let mut columns = Vec::new();
     let mut trace = 0.0;
     for seed in 0..dim {
-        let members = super::form::signed_orbit::<N>(seed, rank, &perms);
+        let members = super::orbits::signed_orbit::<N>(seed, rank, &perms);
         let vanishes = members
             .iter()
             .enumerate()
