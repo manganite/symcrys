@@ -313,11 +313,11 @@ fn position<const N: usize, T: TimeReversal, W: TranslationPart<N>>(
 }
 
 /// The fixed sets of the site-symmetry groups of a setting, the orbits of its special positions,
-/// each with the order of its site-symmetry group.
+/// each with the order of its site-symmetry group and the index of its position.
 fn candidates<const N: usize, T, W>(
     setting: Of<N, T, W>,
-) -> impl Iterator<Item = (&'static FixedSet<N>, usize)> {
-    fixed_sets(setting.wyckoff_positions()).map(|(_, e, order)| (e, order))
+) -> impl Iterator<Item = (&'static FixedSet<N>, usize, usize)> {
+    fixed_sets(setting.wyckoff_positions()).map(|(i, e, order)| (e, order, i))
 }
 
 impl<const N: usize> sealed::Point<N> for Vector<f64, N> {
@@ -327,14 +327,23 @@ impl<const N: usize> sealed::Point<N> for Vector<f64, N> {
         tolerance: Tolerance<Points>,
     ) -> Result<Placed<Self, N>> {
         let t = setting.translations();
-        let found = place(
+        let (found, chosen) = place(
             setting.operations(),
             candidates(setting),
             &self,
             tolerance,
             t,
         )?;
-        let position = position(setting, &found.operations, &found.translations)?;
+        // The position of the fixed set the point is set onto, which `position` would find again
+        // from the site symmetry: the site symmetry S of the point is that of the set. It holds
+        // the group H that fixes the set pointwise; a larger S would fix a set of a site-symmetry
+        // group of higher order through the point, which lies as near to the given one and would
+        // have been chosen instead (`choose`). So S = H, its fixed set is the set chosen, and the
+        // position whose orbit holds it is the position of the set. A magnetic group decides on
+        // the sets of its family group F, whose time reversal moves no point: the linear parts of
+        // its S are those of the site symmetry in F. Set onto the whole space, the point lies in
+        // the general position, the first.
+        let position = chosen.unwrap_or(0);
         let written = located_f64(setting.operations(), found, t)?;
         Ok(Placed {
             position,
@@ -350,7 +359,7 @@ impl<const N: usize> sealed::Point<N> for Vector<f64, N> {
         tolerance: Tolerance<Points>,
     ) -> Result<Vec<OrbitEntry<Self>>> {
         let t = setting.translations();
-        let found = place(
+        let (found, _) = place(
             setting.operations(),
             candidates(setting),
             &self,
