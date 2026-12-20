@@ -236,6 +236,18 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     along the symmetry directions, the site symmetry and the orbit of a direction or a face, the
     point group that a site symmetry is, and its crystal forms. A result is immutable: copied, it
     is itself; a value with a constructor is pickled and copied as it is made again.
+  - The groups with translations: the plane, frieze and line groups with their numbers, crystal
+    systems, Patterson symmetries, the Bravais lattices and centring translations of the plane
+    groups (`PlaneBravaisLattice` in `symcrys.lattices`), and their settings (`AffineGroupKey`);
+    the operations and generators of a setting as affine operations, the descriptions of its
+    operations (`AffineOperationDescription`, also of one operation, `SymOp.describe`), its point
+    group as a setting of a point group, its symmetry elements (`SymmetryElement`, also within a
+    box, `symmetry_elements_in`) and its asymmetric unit (`AsymmetricUnit`, with its
+    `Inequality`s and `Facet`s). The Wyckoff positions of every family without time reversal
+    (`WyckoffPosition`, written as `Coordinates`), the position, the site symmetry and the orbit
+    of a point, exact for `int` and `Fraction` entries and in floating point within the keyword
+    argument `tolerance` for `float` entries (`Point`, `Site`), and the distances of a point to
+    the positions (`WyckoffDistance`).
   - Operations: `SymOp`, one class generic over its time reversal and its translation part, made
     of its parts or read from the crate's text with the kind its options state
     (`SymOp.parse("x,-y,-1", magnetic=True)`); a text of another kind is refused with the options
