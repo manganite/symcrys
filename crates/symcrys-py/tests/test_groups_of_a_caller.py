@@ -802,6 +802,28 @@ def test_the_refusals_of_the_map_onto_the_point_group() -> None:
         m.coset(2**63)
 
 
+def test_a_group_keeps_the_tolerance_it_was_made_within() -> None:
+    # The printed general position of 6/mmm written to three decimals: not orthogonal within the
+    # default tolerance, a group within 10⁻³ whose operations made exact are those of the setting.
+    setting = CrystalClass.SixOverMmm.default_setting()
+    three_decimals = [CartesianOp(np.round(op.matrix(), 3)) for op in setting.cartesian_operations()]
+    with pytest.raises(symcrys.NotOrthogonalError):
+        CartesianGroup(three_decimals)
+    group = CartesianGroup(three_decimals, tolerance=1e-3)
+    assert group.tolerance() == 1e-3
+    assert group.exact_operations() == setting.cartesian_operations()
+    # Made again within it by `pickle`, and copied as itself.
+    again = pickle.loads(pickle.dumps(group))
+    assert again.tolerance() == 1e-3
+    assert again.operations() == group.operations()
+    assert again.exact_operations() == group.exact_operations()
+    assert copy.copy(group) is group and copy.deepcopy(group) is group
+    # The default where none is given, and for the group of a setting, whose operations are exact.
+    assert CartesianGroup(setting.cartesian_operations()).tolerance() == symcrys.EPSILON
+    assert setting.cartesian_group().tolerance() == symcrys.EPSILON
+    assert pickle.loads(pickle.dumps(setting.cartesian_group())).tolerance() == symcrys.EPSILON
+
+
 def test_the_groups_and_results_are_values() -> None:
     ops = PlaneGroup.C2mm.default_setting().generators()
     affine = AffineGroup(ops)
@@ -810,22 +832,17 @@ def test_the_groups_and_results_are_values() -> None:
     of_setting = CrystalClass.FourMm.default_setting().cartesian_group()
     magnetic = CartesianOp([[-1, 0], [0, 1]], time_reversal=True)
     # Made again by their constructors: the operations, the tolerance and the time reversal the
-    # caller gave; the group of a setting of the operations of the setting.
+    # caller gave; the group of a setting of the operations of the setting, within its tolerance.
     assert pickle.loads(pickle.dumps(affine)) == affine
     assert pickle.loads(pickle.dumps(magnetic)) == magnetic
     for group in (caller, of_setting):
         again = pickle.loads(pickle.dumps(group))
         assert isinstance(again, CartesianGroup) and again.operations() == group.operations()
         assert again.exact_operations() == group.exact_operations()
-    assert "tolerance=0.0001" in repr(caller) and repr(of_setting).startswith("CartesianGroup([")
-    # The tolerance survives: a fourfold rotation 5·10⁻⁵ off, a group within 10⁻⁴ only, is made
-    # again within it.
-    loose = CartesianGroup([CartesianOp([[0, -1 + 5e-5], [1, 0]])], tolerance=1e-4)
-    with pytest.raises(symcrys.NotOrthogonalError):
-        CartesianGroup(loose.operations())
-    again_loose = pickle.loads(pickle.dumps(loose))
-    assert "tolerance=0.0001" in repr(again_loose)
-    assert again_loose.exact_operations() == loose.exact_operations()
+    assert repr(caller).endswith("], tolerance=0.0001)")
+    assert repr(of_setting).startswith("CartesianGroup([") and repr(of_setting).endswith(
+        "], tolerance=1e-05)"
+    )
     assert repr(magnetic) == "CartesianOp([[-1.0, 0.0], [0.0, 1.0]], time_reversal=True)"
     assert repr(affine).startswith("AffineGroup([SymOp(")
     # Equal where the crate's values are: a group of a caller by the operations given; no equality

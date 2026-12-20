@@ -808,6 +808,7 @@ the note of each row names the families, found by compiling every method for eve
 | `CartesianGroup::exact_operations` | `exact_operations() -> list[CartesianOp[T]]` | `exactOperations(): CartesianOp<T>[]` |  |
 | `CartesianGroup::max_deviation` | `max_deviation() -> float` | `maxDeviation(): number` |  |
 | `CartesianGroup::operator_deviation` | `operator_deviation() -> float` | `operatorDeviation(): number` |  |
+| `CartesianGroup::tolerance` | `tolerance() -> float` | `tolerance(): number` | The tolerance the group was made within, which `pickle` and the JSON form pass to the constructor again (rule R, decision 16). |
 | `CartesianGroup::describe_operations` | `describe_operations() -> list[CartesianOperationDescription]` | `describeOperations(): CartesianOperationDescription[]` |  |
 | `CartesianGroup::is_centrosymmetric` | `is_centrosymmetric() -> bool` | `isCentrosymmetric(): boolean` |  |
 | `CartesianGroup::is_polar` | `is_polar() -> bool` | `isPolar(): boolean` |  |
@@ -1360,13 +1361,16 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
     the caller, `{ operations }`; a `Tensor` its specification, its components, its dimension and
     the tolerance where the caller gave one, `{ spec, components, dimension, tolerance? }` (a
     tensor read from Voigt's notation its components and the tolerance it was read with, a rotated
-    tensor the tolerance of the tensor it was rotated from); a `CartesianGroup` the operations of the caller and the
-    tolerance where the caller gave one, `{ operations, tolerance? }`; an `OrthogonalMatrix` its
-    matrix and the tolerance likewise, `{ matrix, tolerance? }`; a `PointGroupMap`, which the
-    crate makes of a group only, the elements of that group, `{ group }`, of whose `AffineGroup`
-    `fromJSON` asks the map. The Cartesian group and the map of a setting, handles to static data
-    of the crate, write the Cartesian operations of the setting without a tolerance and the
-    operations of the setting, and read back as the groups of a caller made of them.
+    tensor the tolerance of the tensor it was rotated from); an `OrthogonalMatrix` its matrix and
+    the tolerance likewise, `{ matrix, tolerance? }`; a `CartesianGroup` the operations of the
+    caller and the tolerance it was made within, `{ operations, tolerance }`, which the crate
+    holds and gives (`CartesianGroup::tolerance`), where it gives none of a tensor or a matrix;
+    a `PointGroupMap`, which the crate makes of a group only, the elements of that group,
+    `{ group }`, of whose `AffineGroup` `fromJSON` asks the map. `fromJSON` reads a missing
+    tolerance as the default, as the constructor does. The Cartesian group of a setting, a handle
+    to static data of the crate, writes the Cartesian operations of the setting and the tolerance
+    the crate holds for it; the map of a setting writes the operations of the setting. Both read
+    back as the groups of a caller made of them.
 17. **Errors** (rule X). A wrong type is a `TypeError`; a wrong shape, length or dimension a
     `ValueError` (Python) or `RangeError` (TypeScript) with the binding's text; a value refused by
     the crate or as an overflow at the boundary is `SymcrysError` of the crate's variant (Python:

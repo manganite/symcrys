@@ -571,8 +571,9 @@ export class CartesianGroup<
   }
 
   /**
-   * Reads the JSON form that {@link CartesianGroup.toJSON} writes, `{ operations, tolerance? }`,
-   * the data the group was made from, and makes the group again, as the constructor does.
+   * Reads the JSON form that {@link CartesianGroup.toJSON} writes, `{ operations, tolerance }`,
+   * the data the group was made from, and makes the group again, as the constructor does: within
+   * the default tolerance where `tolerance` is missing.
    *
    * @throws TypeError where `json` is no object of the operations and the tolerance; the errors
    * of {@link CartesianOp.fromJSON} and of the constructor.
@@ -663,6 +664,26 @@ export class CartesianGroup<
    */
   operatorDeviation(): number {
     return this.#held.operator_deviation();
+  }
+
+  /**
+   * The tolerance of operations the group was made within: the one given to the constructor,
+   * {@link EPSILON} where none was given, and {@link EPSILON} for the Cartesian group of a
+   * setting, whose operations are exact. Making the group again of its operations within it
+   * gives the same group, as {@link CartesianGroup.fromJSON} does.
+   *
+   * @example
+   * ```ts
+   * import { CartesianGroup, CartesianOp, EPSILON } from 'symcrys';
+   *
+   * // A threefold rotation about z written to three decimals, a group within 10⁻³.
+   * const three = new CartesianOp([[-0.5, -0.866, 0], [0.866, -0.5, 0], [0, 0, 1]]);
+   * new CartesianGroup([three], { tolerance: 1e-3 }).tolerance(); // => 0.001
+   * new CartesianGroup([new CartesianOp([[-1]])]).tolerance() === EPSILON; // => true
+   * ```
+   */
+  tolerance(): number {
+    return this.#held.tolerance();
   }
 
   /**
@@ -903,20 +924,19 @@ export class CartesianGroup<
 
   /**
    * The JSON form: the operations as the caller gave them, and the tolerance the group was made
-   * with, where one was given, which {@link CartesianGroup.fromJSON} reads.
+   * within ({@link CartesianGroup.tolerance}), which {@link CartesianGroup.fromJSON} reads; the
+   * group of a setting writes the Cartesian operations of the setting and its tolerance.
    *
    * @example
    * ```ts
    * import { CartesianGroup, CartesianOp } from 'symcrys';
    *
    * JSON.stringify(new CartesianGroup([new CartesianOp([[-1]])], { tolerance: 0.001 })); // => '{"operations":[{"matrix":[[-1]]}],"tolerance":0.001}'
+   * JSON.stringify(new CartesianGroup([new CartesianOp([[-1]])])); // => '{"operations":[{"matrix":[[-1]]}],"tolerance":0.00001}'
    * ```
    */
-  toJSON(): { operations: readonly CartesianOp<T>[]; tolerance?: number } {
-    const tolerance = this.#held.tolerance();
-    return tolerance === undefined
-      ? { operations: this.operations() }
-      : { operations: this.operations(), tolerance };
+  toJSON(): { operations: readonly CartesianOp<T>[]; tolerance: number } {
+    return { operations: this.operations(), tolerance: this.tolerance() };
   }
 }
 

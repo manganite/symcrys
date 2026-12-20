@@ -1524,6 +1524,8 @@ fn a_product_far_from_its_entry_of_the_derived_table_is_unsettled() {
 /// group [`CartesianGroup::new`] makes of them: the same elements, bit for bit, in the same order,
 /// the same counterparts of the operations and the same deviations.
 fn same_as_new<const N: usize, T: TimeReversal>(g: &CartesianGroup<N, T>, name: &str) {
+    // Made within the default tolerance, which `new` uses.
+    assert_eq!(g.tolerance(), Tolerance::default(), "{name}");
     let made = CartesianGroup::new(g.operations()).unwrap();
     let bits = |ops: &[CartesianOp<N, T>]| -> Vec<(Vec<u64>, T)> {
         ops.iter()
