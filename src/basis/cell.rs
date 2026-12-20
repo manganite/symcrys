@@ -13,6 +13,10 @@ use crate::math::trig::{atan2_deg, cos_deg, sin_deg};
 use crate::math::{Ext, Matrix, Vector, dot_ext, ext, unit_ext};
 use crate::tolerances::{FLAT_CELL_RADICAND, FLAT_CELL_RATIO};
 
+/// The operation of an error made in this module, which the public method that the caller
+/// called names after itself.
+const OPERATION: &str = "lattice basis";
+
 /// A basis of a lattice: `N` edge vectors, the columns of a Cartesian matrix, of finite entries and
 /// not degenerate (the ratio of the determinant to the product of the edge lengths, V/(abc), above
 /// [`FLAT_CELL_RATIO`], as for a cell given by its parameters). A lattice of two or three
@@ -131,7 +135,7 @@ impl CellAngles {
     /// [`Error::NotFinite`] for an angle that is not finite.
     pub fn is_cell(&self) -> Result<bool> {
         crate::error::named("CellAngles::is_cell", || {
-            let operation = "CellAngles::is_cell";
+            let operation = OPERATION;
             if ![self.alpha, self.beta, self.gamma]
                 .iter()
                 .all(|x| x.is_finite())
@@ -214,7 +218,7 @@ impl<const N: usize> LatticeBasis<N> {
     /// determinant to the product of the edge lengths is at most [`FLAT_CELL_RATIO`].
     pub fn new(basis: impl Into<Matrix<f64, N>>) -> Result<Self> {
         crate::error::named("LatticeBasis::new", || {
-            Self::checked(basis.into(), "LatticeBasis::new")
+            Self::checked(basis.into(), OPERATION)
         })
     }
 
@@ -262,7 +266,7 @@ impl<const N: usize> LatticeBasis<N> {
     /// the smallest subnormal number.
     pub fn metric(&self) -> Result<Matrix<f64, N>> {
         crate::error::named("LatticeBasis::metric", || {
-            let operation = "LatticeBasis::metric";
+            let operation = OPERATION;
             let a = self.ext_basis();
             let column = |j: usize| -> [Ext; N] { std::array::from_fn(|i| a[i][j]) };
             let mut g = [[0.0; N]; N];
@@ -287,7 +291,7 @@ impl<const N: usize> LatticeBasis<N> {
                 .map(|inverse| inverse.transpose())
                 .map_err(|e| match e {
                     Error::OutOfRange { .. } => Error::OutOfRange {
-                        operation: "LatticeBasis::reciprocal",
+                        operation: OPERATION,
                     },
                     other => other,
                 })
@@ -305,7 +309,7 @@ impl<const N: usize> LatticeBasis<N> {
     /// [`Error::ZeroVector`] for the zero vector.
     pub fn direction<U: DirectVector<N>>(&self, uvw: U) -> Result<Vector<f64, N>> {
         crate::error::named("LatticeBasis::direction", || {
-            let operation = "LatticeBasis::direction";
+            let operation = OPERATION;
             let u = ext(&uvw.to_f64(), operation)?;
             let a = self.ext_basis();
             unit_ext(std::array::from_fn(|i| dot_ext(&a[i], &u)), operation)
@@ -324,7 +328,7 @@ impl<const N: usize> LatticeBasis<N> {
     /// [`Error::ZeroVector`] for the zero vector.
     pub fn face_normal<H: ReciprocalVector<N>>(&self, hkl: H) -> Result<Vector<f64, N>> {
         crate::error::named("LatticeBasis::face_normal", || {
-            let operation = "LatticeBasis::face_normal";
+            let operation = OPERATION;
             let h = ext(&hkl.to_f64(), operation)?;
             let a = self.ext_basis();
             // A⁻ᵀ = cof(A) / det A: the cofactor matrix gives the direction without a division.
@@ -421,7 +425,7 @@ impl LatticeBasis<3> {
     ///
     /// As [`CellParameters::lattice_basis`].
     fn from_parameters(p: &CellParameters) -> Result<Self> {
-        let operation = "CellParameters::lattice_basis";
+        let operation = OPERATION;
         check_edges(&[p.a, p.b, p.c], operation)?;
         if !p.angles().is_cell()? {
             return Err(Error::InvalidInput {
@@ -483,7 +487,7 @@ impl LatticeBasis<2> {
     ///
     /// As [`PlaneCellParameters::lattice_basis`].
     fn from_plane_parameters(p: &PlaneCellParameters) -> Result<Self> {
-        let operation = "PlaneCellParameters::lattice_basis";
+        let operation = OPERATION;
         check_edges(&[p.a, p.b], operation)?;
         if !p.gamma.is_finite() {
             return Err(Error::NotFinite { operation });

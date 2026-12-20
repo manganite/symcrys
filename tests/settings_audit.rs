@@ -124,7 +124,8 @@ fn every_qualifier_is_read_and_one_that_no_named_setting_meets_is_refused() {
     }
     assert_eq!(
         class("3 1 2, rhombohedral axes").unwrap_err().to_string(),
-        "\"3 1 2, rhombohedral axes\" is not the symbol of a setting of 32 with rhombohedral axes"
+        "Setting::from_str: \"3 1 2, rhombohedral axes\" is not the symbol of a setting of 32 with \
+         rhombohedral axes"
     );
     // The magnetic point groups read the qualifiers of their settings of the class.
     let grey: MagneticPointGroup = "321'".parse().unwrap();

@@ -39,13 +39,14 @@ export function describe(caught: unknown): string {
       const index: number | undefined = caught.data.index;
       return `${index ?? 'generated'}`;
     }
-    case 'NotChangeOfBasis': {
-      // @ts-expect-error: the variant has no fields.
+    case 'NotChangeOfBasis':
       return caught.data.operation;
+    default: {
+      // Every kind names the operation, so that `data` of a kind not narrowed has it.
+      const operation: string = caught.data.operation;
+      // @ts-expect-error: `data` of a kind not narrowed has no other common field.
+      return `${operation} ${caught.data.index}`;
     }
-    default:
-      // @ts-expect-error: `data` of a kind not narrowed has no common field `operation`.
-      return caught.data.operation;
   }
 }
 

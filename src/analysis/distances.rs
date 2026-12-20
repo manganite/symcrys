@@ -257,6 +257,7 @@ fn distances_with<const N: usize, W: TranslationPart<N>>(
     for (index, op) in setting.operations().iter().enumerate() {
         if !metric.keeps_within(op.linear_part(), options.tolerance) {
             return Err(Error::MetricNotKept {
+                operation: OPERATION,
                 index,
                 deviation: metric.deviation(op.linear_part()),
             });

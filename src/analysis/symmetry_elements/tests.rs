@@ -1123,6 +1123,7 @@ fn a_box_that_meets_more_elements_than_the_bound_is_refused_and_one_at_it_is_not
     assert_eq!(
         lines(r(500_000, 1)),
         Err(Error::SymmetryElementsExceeded {
+            operation: "Setting::symmetry_elements_in",
             count: 1_000_001,
             bound: SYMMETRY_ELEMENT_COUNT
         })
@@ -1135,6 +1136,7 @@ fn a_box_that_meets_more_elements_than_the_bound_is_refused_and_one_at_it_is_not
             .default_setting()
             .symmetry_elements_in(point(-huge, -huge), point(huge, huge)),
         Err(Error::SymmetryElementsExceeded {
+            operation: "Setting::symmetry_elements_in",
             count: LARGEST_EXACT_COUNT,
             bound: SYMMETRY_ELEMENT_COUNT
         })
@@ -1188,7 +1190,7 @@ fn the_count_of_a_refused_box_is_exact_up_to_2_pow_53_minus_1_and_saturates_beyo
     // of them.
     let pm = PlaneGroup::Pm.default_setting();
     let count = |x: Rational| match pm.symmetry_elements_in(Vector::zero(), point(x, r(1, 1))) {
-        Err(Error::SymmetryElementsExceeded { count, bound }) => {
+        Err(Error::SymmetryElementsExceeded { count, bound, .. }) => {
             assert_eq!(bound, SYMMETRY_ELEMENT_COUNT);
             count
         }
@@ -1206,6 +1208,7 @@ fn the_count_of_a_refused_box_is_exact_up_to_2_pow_53_minus_1_and_saturates_beyo
     // The text says "at least" at the bound and beyond, not below.
     let text = |count| {
         Error::SymmetryElementsExceeded {
+            operation: "Setting::symmetry_elements_in",
             count,
             bound: SYMMETRY_ELEMENT_COUNT,
         }
@@ -1232,6 +1235,7 @@ fn rotation_points_and_lines_are_counted_together_against_the_bound() {
             .default_setting()
             .symmetry_elements_in(Vector::zero(), point(r(83_331, 1), r(0, 1))),
         Err(Error::SymmetryElementsExceeded {
+            operation: "Setting::symmetry_elements_in",
             count: 1_166_641,
             bound: SYMMETRY_ELEMENT_COUNT
         })

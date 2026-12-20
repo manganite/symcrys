@@ -9,6 +9,10 @@ use crate::tensor::{
     IntrinsicSymmetry, MagneticTensorProperty, TensorKind, TensorProperty, TimeParity,
 };
 
+/// The operation of an error made in this module, which the public method that the caller
+/// called names after itself.
+const OPERATION: &str = "reading of a name of tensors";
+
 /// `what` followed by the names it may be: `a kind of tensor: polar or axial`.
 fn one_of(what: &str, names: &[&str]) -> String {
     match names {
@@ -37,13 +41,14 @@ macro_rules! names {
             ///
             /// [`Error::Parse`] for any other text.
             fn from_str(text: &str) -> Result<Self> {
-                match text.trim() {
+                crate::error::named(concat!(stringify!($t), "::from_str"), || match text.trim() {
                     $($name => Ok($v),)*
                     _ => Err(Error::Parse {
+                        operation: OPERATION,
                         input: text.to_string(),
                         expected: one_of($what, &[$($name),*]).into(),
                     }),
-                }
+                })
             }
         }
     };

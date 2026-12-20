@@ -481,6 +481,7 @@ fn a_form_whose_pivots_are_not_the_dimension_is_refused() {
     assert_eq!(
         super::form::form_of(&ops, spec, 1e-3, Computed),
         Err(Error::FormUnresolved {
+            operation: "tensor form",
             dimension: 2,
             pivots: 3
         })
@@ -491,6 +492,7 @@ fn a_form_whose_pivots_are_not_the_dimension_is_refused() {
     assert_eq!(
         super::form::form_of(&[(identity, 1.0)], spec, 1.0 / 3.0, Computed),
         Err(Error::FormUnresolved {
+            operation: "tensor form",
             dimension: 3,
             pivots: 0
         })

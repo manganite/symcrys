@@ -212,21 +212,32 @@ export interface SymcrysErrorData {
   /** Input outside the domain of an operation, for the reason given. */
   readonly InvalidInput: { readonly operation: string; readonly reason: string };
   /** A linear part in a lattice basis whose determinant, in decimal digits, is not 1 or -1. */
-  readonly NotUnimodular: { readonly determinant: string };
+  readonly NotUnimodular: { readonly operation: string; readonly determinant: string };
   /** An entry of a change of basis that is no fraction within the tolerance. */
   readonly NotRational: {
+    readonly operation: string;
     readonly entry: number;
     readonly tolerance: number;
     readonly largestDenominator: number;
   };
   /** An entry of a rational matrix that is not an integer where an integer matrix is asked for. */
-  readonly NotInteger: { readonly row: number; readonly column: number; readonly entry: Rational };
+  readonly NotInteger: {
+    readonly operation: string;
+    readonly row: number;
+    readonly column: number;
+    readonly entry: Rational;
+  };
   /** A change of coordinates with a shift of origin applied to a point operation. */
-  readonly NotChangeOfBasis: Readonly<Record<never, never>>;
+  readonly NotChangeOfBasis: { readonly operation: string };
   /** A component of an origin shift that is no fraction written to rounding. */
-  readonly NotWrittenFraction: { readonly component: number; readonly value: number };
+  readonly NotWrittenFraction: {
+    readonly operation: string;
+    readonly component: number;
+    readonly value: number;
+  };
   /** A tolerance that is not finite, not above 0 or not below the bound of its kind. */
   readonly InvalidTolerance: {
+    readonly operation: string;
     readonly value: number;
     readonly kind:
       | 'operations'
@@ -239,38 +250,83 @@ export interface SymcrysErrorData {
   /** A division by zero. */
   readonly DivisionByZero: { readonly operation: string };
   /** Text that does not have the expected form. */
-  readonly Parse: { readonly input: string; readonly expected: string };
+  readonly Parse: { readonly operation: string; readonly input: string; readonly expected: string };
   /** A list of operations that is not a group, for the reason given. */
-  readonly NotGroup: { readonly groupDefect: GroupDefect };
+  readonly NotGroup: { readonly operation: string; readonly groupDefect: GroupDefect };
   /** A group with more elements than the bound of its kind. */
-  readonly OrderExceeded: { readonly bound: number };
+  readonly OrderExceeded: { readonly operation: string; readonly bound: number };
   /** A basis whose metric an operation of a group does not keep within the tolerance. */
-  readonly MetricNotKept: { readonly index: number; readonly deviation: number };
+  readonly MetricNotKept: {
+    readonly operation: string;
+    readonly index: number;
+    readonly deviation: number;
+  };
   /** A box that meets more symmetry elements than the bound. */
-  readonly SymmetryElementsExceeded: { readonly count: number; readonly bound: number };
+  readonly SymmetryElementsExceeded: {
+    readonly operation: string;
+    readonly count: number;
+    readonly bound: number;
+  };
   /** A symbol that names more than one group or setting, where one is needed. */
-  readonly Ambiguous: { readonly input: string; readonly candidates: readonly string[] };
+  readonly Ambiguous: {
+    readonly operation: string;
+    readonly input: string;
+    readonly candidates: readonly string[];
+  };
   /** A setting number that the group does not have. */
-  readonly UnknownSetting: { readonly number: number; readonly count: number };
+  readonly UnknownSetting: {
+    readonly operation: string;
+    readonly number: number;
+    readonly count: number;
+  };
   /** A Cartesian matrix that is not orthogonal within the tolerance. */
-  readonly NotOrthogonal: { readonly index: number; readonly deviation: number };
+  readonly NotOrthogonal: {
+    readonly operation: string;
+    readonly index: number;
+    readonly deviation: number;
+  };
   /** A Cartesian matrix that is no crystallographic point operation within the tolerance. */
-  readonly NotCrystallographic: { readonly index: number; readonly deviation: number };
+  readonly NotCrystallographic: {
+    readonly operation: string;
+    readonly index: number;
+    readonly deviation: number;
+  };
   /** A Cartesian operation whose rotation part has an order other than 1 to 6. */
-  readonly NotCrystallographicOrder: { readonly index: number | undefined; readonly deviation: number };
+  readonly NotCrystallographicOrder: {
+    readonly operation: string;
+    readonly index: number | undefined;
+    readonly deviation: number;
+  };
   /** Cartesian operations that do not settle into a group within the tolerance. */
-  readonly NoGroupWithin: { readonly toleranceDefect: ToleranceDefect };
+  readonly NoGroupWithin: { readonly operation: string; readonly toleranceDefect: ToleranceDefect };
   /** A tolerance for directions below the deviation of the operations from the group made
    * exact. */
-  readonly ToleranceBelowDeviation: { readonly tolerance: number; readonly operatorDeviation: number };
+  readonly ToleranceBelowDeviation: {
+    readonly operation: string;
+    readonly tolerance: number;
+    readonly operatorDeviation: number;
+  };
   /** Operations in a basis that no change of basis tried reaches from a conventional cell. */
-  readonly NotConventional: { readonly conventionalDefect: ConventionalDefect };
+  readonly NotConventional: {
+    readonly operation: string;
+    readonly conventionalDefect: ConventionalDefect;
+  };
   /** The operations of a list that a tolerance keeps form no group. */
-  readonly NotClosed: { readonly left: number; readonly right: number; readonly product: number };
+  readonly NotClosed: {
+    readonly operation: string;
+    readonly left: number;
+    readonly right: number;
+    readonly product: number;
+  };
   /** A tensor form that is not resolved beyond the deviation of the operations. */
-  readonly FormUnresolved: { readonly dimension: number; readonly pivots: number };
+  readonly FormUnresolved: {
+    readonly operation: string;
+    readonly dimension: number;
+    readonly pivots: number;
+  };
   /** A tensor that lacks the intrinsic symmetry of its specification. */
   readonly NotIntrinsicallySymmetric: {
+    readonly operation: string;
     readonly component: number;
     readonly partner: number;
     readonly deviation: number;
@@ -335,7 +391,8 @@ export interface SymcrysErrorOf<K extends SymcrysErrorKind> extends RangeError {
   readonly kind: K;
   /**
    * The fields of the variant of the crate's error, a readonly plain object, named in
-   * `camelCase`.
+   * `camelCase`. Every kind has `operation`, the function as the caller called it, with which the
+   * message begins, so that it is read without narrowing `kind`.
    *
    * @example
    * ```ts
@@ -349,9 +406,10 @@ export interface SymcrysErrorOf<K extends SymcrysErrorKind> extends RangeError {
    * }
    * const error = caught instanceof SymcrysError ? caught : undefined;
    * error?.kind === 'Parse' && error.data.input; // => 'one half'
+   * error?.data.operation; // => 'Rational.parse'
    * ```
    */
-  readonly data: SymcrysErrorData[K];
+  readonly data: SymcrysErrorData[K] & { readonly operation: string };
 }
 
 /**
@@ -461,14 +519,13 @@ export function call<T>(f: () => T): T {
 /** The prefix of a message that names its operation, `Class.method: `. */
 const NAMED = /^([A-Z]\w*(?:\.\w+)?): /;
 
-/** The error with `operation` as the name of the operation it names, where it names one: the
- * operation of a `SymcrysError` and the prefix of its message, or the prefix of the message of a
- * refusal of the boundary; any other value as it is. */
+/** The error with `operation` as the name of its operation: the operation of a `SymcrysError`
+ * and the prefix of its message, or the prefix of the message of a refusal of the boundary; any
+ * other value as it is. */
 function renamed(thrown: unknown, operation: string): unknown {
   if (thrown instanceof SymcrysErrorClass) {
-    const data = thrown.data as Readonly<Record<string, unknown>>;
-    const inner = data['operation'];
-    if (typeof inner !== 'string') return thrown;
+    const data = thrown.data;
+    const inner = data.operation;
     const message = thrown.message.startsWith(`${inner}: `)
       ? `${operation}: ${thrown.message.slice(inner.length + 2)}`
       : thrown.message;

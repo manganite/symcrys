@@ -1034,7 +1034,7 @@ pub(crate) fn elements_in<const N: usize>(
 ) -> Result<Vec<SymmetryElement<N>>> {
     if (0..N).any(|j| lower[j] > upper[j]) {
         return Err(Error::InvalidInput {
-            operation: "Setting::symmetry_elements_in",
+            operation: OPERATION,
             reason: "the box is empty: its lower corner lies above its upper corner in a \
                      coordinate; pass the corners in order",
         });
@@ -1051,6 +1051,7 @@ pub(crate) fn elements_in<const N: usize>(
     let excess = total.sub(&big(SYMMETRY_ELEMENT_COUNT as u128));
     if !excess.is_negative() && !excess.is_zero() {
         return Err(Error::SymmetryElementsExceeded {
+            operation: OPERATION,
             count: total
                 .magnitude_u128()
                 .and_then(|count| u64::try_from(count).ok())

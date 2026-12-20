@@ -390,16 +390,20 @@ where
                 }
             }
             if !admitted {
-                return Err(Error::NotConventional(ConventionalDefect::LinearParts));
+                return Err(Error::NotConventional {
+                    operation: OPERATION,
+                    conventional_defect: ConventionalDefect::LinearParts,
+                });
             }
             if !lattice {
                 let at = latest.expect(
                     "a group of each point group has no centring, so that it carries no \
                      translation besides the lattice",
                 );
-                return Err(Error::NotConventional(ConventionalDefect::Translation {
-                    index: pure[at],
-                }));
+                return Err(Error::NotConventional {
+                    operation: OPERATION,
+                    conventional_defect: ConventionalDefect::Translation { index: pure[at] },
+                });
             }
             panic!(
                 "every group of the family in a conventional cell is a group of the catalogue with \

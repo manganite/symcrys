@@ -196,6 +196,7 @@ test('the keys read and write their symbols and compare by the crate order', () 
   assert.equal(BlackWhitePointGroup.compare(BlackWhitePointGroup.of("m'"), BlackWhitePointGroup.of("2'")), 1);
   assert.ok(Object.isFrozen(g) && Object.isFrozen(MagneticPointGroup.ALL));
   throwsKind(() => MagneticPointGroup.of('q'), 'Parse', {
+    operation: 'MagneticPointGroup.of',
     input: 'q',
     expected: 'the symbol of a magnetic point group',
   });
@@ -310,7 +311,7 @@ test('the settings of a group are those of its class with its time reversal', ()
   assert.equal(MagneticPointGroup.of("32'").settingWith({ symbol: "3 1 2'" }).symbol(), "312'");
   throwsKind(() => MagneticPointGroup.of("4'").settingWith({ uniqueAxis: 'C' }), 'InvalidInput');
   throwsKind(() => MagneticPointGroup.of("4'").settingWith({ symbol: 'q' }), 'Parse');
-  throwsKind(() => MagneticPointGroup.of("4'").setting(9), 'UnknownSetting', { number: 9, count: 1 });
+  throwsKind(() => MagneticPointGroup.of("4'").setting(9), 'UnknownSetting', { operation: 'MagneticPointGroup.setting', number: 9, count: 1 });
   throwsError(() => MagneticPointGroup.of("4'").settingWith({ order: 4 }), TypeError, 'MagneticPointGroup.settingWith');
   throwsError(() => MagneticPointGroup.of("4'").settingWith({ axes: 'Cubic' }), TypeError, 'MagneticPointGroup.settingWith');
 });

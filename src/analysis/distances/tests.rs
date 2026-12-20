@@ -78,8 +78,9 @@ fn a_basis_that_contradicts_the_cell_restrictions_is_refused_with_the_operation(
     let p4mm = PlaneGroup::P4mm.default_setting();
     let rectangular = LatticeBasis::new(Matrix::new([[1.0, 0.0], [0.0, 1.5]])).unwrap();
     let options = WyckoffDistanceOptions::default().lattice_basis(rectangular);
-    let Err(Error::MetricNotKept { index, deviation }) =
-        p4mm.wyckoff_distances_with(Vector::new([0.1, 0.2]), options)
+    let Err(Error::MetricNotKept {
+        index, deviation, ..
+    }) = p4mm.wyckoff_distances_with(Vector::new([0.1, 0.2]), options)
     else {
         panic!("a rectangular cell does not keep a fourfold rotation");
     };
@@ -669,7 +670,10 @@ fn a_frieze_basis_is_refused_exactly_where_an_operation_leaves_the_bravais_group
                     assert!(result.is_ok(), "{label}");
                     assert!(tolerance > 2.0 * delta, "{label}");
                 } else {
-                    let Err(Error::MetricNotKept { index, deviation }) = result else {
+                    let Err(Error::MetricNotKept {
+                        index, deviation, ..
+                    }) = result
+                    else {
                         panic!("{label}: {result:?}");
                     };
                     assert_eq!(index, first, "{label}");

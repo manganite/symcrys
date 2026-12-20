@@ -58,8 +58,13 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     `Tolerance<Directions>`, `Tolerance<Points>`, `Tolerance<MetricTensors>`, and
     `Tolerance<Components>` for the components of a tensor under its intrinsic symmetry), each
     validated against the bound of its kind.
+  - Errors: one enumeration `Error` with a variant per kind of failure and the data that describe
+    it; every variant names the operation the caller called (`Error::operation`), with which its
+    text begins (`CrystalClass::from_str: "4/mmmm" is not …`), and `Error::with_operation` gives
+    an error the name of another operation.
   - The optional feature `serde`: `Serialize` and `Deserialize` for the value types, keys and
-    numbers in their text forms, every value with an invariant read through its constructor.
+    numbers in their text forms, every value with an invariant read through its constructor; an
+    error of the crate names the deserialization (`Setting::deserialize`).
 
   The computed results are checked against all 9006 API pins of symcrys 0.17.0, its predecessor,
   as a regression test; deliberate differences are listed in `tests/pins/DEVIATIONS.md`. Rust
@@ -87,23 +92,23 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     resolves, and in Node it is read synchronously, for `import` and `require` alike; every
     function is synchronous. Node 22.12 or later.
   - Errors: a value the crate refuses is a `SymcrysError`, a `RangeError` whose `kind` is the
-    variant of the crate's error and whose `data` holds its fields, the message the crate's with
-    the operation named as the caller called it, followed, where the crate reads the input with
-    another value of an option or argument of the package (the kind of `SymOp.parse`, the
-    dimension of `parse(text, dimension)`, the family of `Setting.parse`, `Setting.fromJSON` and
-    the readers of an identified group), by a sentence that names it; the types
-    `SymcrysErrorKind`, `SymcrysErrorData` and `SymcrysErrorOf<K>` name its kinds, the data of
-    each kind and the error of a kind; the reasons of a list that is no group, of operations that
-    settle into no group and of operations in no conventional basis are unions told apart by
-    `kind` (`GroupDefect`, `ToleranceDefect`, `ConventionalDefect`), written by the functions of
-    a frozen object of their names, as every union is. A value of the wrong type is a
-    `TypeError`, an instance of a class of keys that is none of its singletons included; one of
-    the wrong shape or dimension a `RangeError`: a plain array of another length in the text of
-    its entries, a value of the package (indices, an operation, a change, an orthogonal matrix, a
-    lattice basis) of another dimension than the one it is passed with in one text for every
-    such value, and a method of other dimensions in one text for every such method; a negative
-    count or index, and a number counted from 1 below 1, in one text that states what it is
-    below (`the number of the setting is -1, below every count and index`).
+    variant of the crate's error and whose `data` holds its fields, among them, for every kind,
+    `operation`, the function as the caller called it, with which the message, the crate's, begins,
+    followed, where the crate reads the input with another value of an option or argument of the
+    package (the kind of `SymOp.parse`, the dimension of `parse(text, dimension)`, the family of
+    `Setting.parse`, `Setting.fromJSON` and the readers of an identified group), by a sentence that
+    names it; the types `SymcrysErrorKind`, `SymcrysErrorData` and `SymcrysErrorOf<K>` name its
+    kinds, the data of each kind and the error of a kind; the reasons of a list that is no group, of
+    operations that settle into no group and of operations in no conventional basis are unions told
+    apart by `kind` (`GroupDefect`, `ToleranceDefect`, `ConventionalDefect`), written by the
+    functions of a frozen object of their names, as every union is. A value of the wrong type is a
+    `TypeError`, an instance of a class of keys that is none of its singletons included; one of the
+    wrong shape or dimension a `RangeError`: a plain array of another length in the text of its
+    entries, a value of the package (indices, an operation, a change, an orthogonal matrix, a
+    lattice basis) of another dimension than the one it is passed with in one text for every such
+    value, and a method of other dimensions in one text for every such method; a negative count or
+    index, and a number counted from 1 below 1, in one text that states what it is below (`the
+    number of the setting is -1, below every count and index`).
   - Numbers: integers within ±(2⁵³ − 1), any beyond refused as an overflow, never rounded; exact
     numbers as the immutable class `Rational`.
   - Options: a plain object of the options a function names, the query of `settingWith`
@@ -204,14 +209,14 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
   is the crate's. Its boundary and first values:
   - Errors: a value the crate refuses raises the exception of the variant of the crate's error,
     `<Variant>Error`, a subclass of `SymcrysError`, itself a subclass of `ValueError`, with the
-    fields of the variant as attributes and the crate's message, the function named as the caller
-    called it; `symcrys.OverflowError` is also a subclass of Python's own, which
-    `from symcrys import *` does not hide. The reasons of a list that is no group, of operations
-    that settle into no group and of operations in no conventional basis are classes with one
-    immutable class per reason nested in them (`GroupDefect.Duplicate(0, 2)`), matched with
-    `match` and written as the crate writes them. A value of the wrong type is a `TypeError`, one
-    of the wrong shape, length or dimension a `ValueError`, each with a text that names the
-    argument and the entry as the caller passed them.
+    fields of the variant as attributes, the first of them `operation`, the function as the caller
+    called it, which `SymcrysError` declares, and the crate's message, which begins with it;
+    `symcrys.OverflowError` is also a subclass of Python's own, which `from symcrys import *` does
+    not hide. The reasons of a list that is no group, of operations that settle into no group and of
+    operations in no conventional basis are classes with one immutable class per reason nested in
+    them (`GroupDefect.Duplicate(0, 2)`), matched with `match` and written as the crate writes them.
+    A value of the wrong type is a `TypeError`, one of the wrong shape, length or dimension a
+    `ValueError`, each with a text that names the argument and the entry as the caller passed them.
   - Numbers: integers are `int`, refused beyond −2⁶³ to 2⁶³ − 1 as an `OverflowError`, never
     rounded; exact numbers are `fractions.Fraction`, refused where a part reaches 2⁶³ in
     magnitude; matrices and vectors are NumPy arrays that are not writeable, of `int64`, `float64`

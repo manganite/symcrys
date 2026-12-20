@@ -3,6 +3,10 @@
 
 use crate::error::{Error, Result};
 
+/// The operation of an error made in this module, which the public method that the caller
+/// called names after itself.
+const OPERATION: &str = "tensor specification";
+
 /// The number of indices of a tensor, 0 to 4.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[must_use]
@@ -41,7 +45,7 @@ impl TryFrom<usize> for TensorRank {
     fn try_from(indices: usize) -> Result<Self> {
         crate::error::named("TensorRank::try_from", || {
             Self::ALL.get(indices).copied().ok_or(Error::InvalidInput {
-                operation: "TensorRank::try_from",
+                operation: OPERATION,
                 reason: "a tensor of the crate has 0 to 4 indices: pass a rank of 0 to 4",
             })
         })
@@ -175,7 +179,7 @@ impl TensorSpec {
         crate::error::named("TensorSpec::new", || {
             if !intrinsic_symmetry.applies_at(rank) {
                 return Err(Error::InvalidInput {
-                    operation: "TensorSpec::new",
+                    operation: OPERATION,
                     reason: "the intrinsic symmetry does not apply at the rank: a symmetric pair or total \
                              symmetry needs rank 2 or more, symmetric pairs rank 4, antisymmetry \
                              rank 2; pass one that applies",

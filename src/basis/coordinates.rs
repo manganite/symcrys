@@ -7,6 +7,10 @@ use std::str::FromStr;
 use crate::error::{Error, Result};
 use crate::math::{Matrix, Rational, Vector};
 
+/// The operation of an error made in this module, which the public method that the caller
+/// called names after itself.
+const OPERATION: &str = "reading of coordinates";
+
 /// The coordinates of ITA in `N` dimensions, such as `x,-x,z`, `-x+y,-x,0` or, in the plane,
 /// `x+1/2,-x` and `1/4,1/4`: each coordinate a linear form in the parameters x, y (and z) with
 /// integer coefficients plus a rational constant term; the point M·(x, y, z) + c, where the rows
@@ -232,6 +236,7 @@ impl<const N: usize> FromStr for Coordinates<N> {
         crate::error::named("Coordinates::from_str", || {
             assert_letters::<N>();
             let error = || Error::Parse {
+                operation: OPERATION,
                 input: text.to_string(),
                 expected: format!(
                     "one coordinate for each of the parameters {}, each a sum of terms in them \

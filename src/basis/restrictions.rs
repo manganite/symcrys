@@ -7,6 +7,10 @@ use std::str::FromStr;
 use crate::error::{Error, Result};
 use crate::math::Matrix;
 
+/// The operation of an error made in this module, which the public method that the caller
+/// called names after itself.
+const OPERATION: &str = "restrictions of a cell";
+
 /// A parameter of a cell: an edge length or an angle, in the order of ITA 2016 Table 2.1.1.1
 /// (p. 143). Its text form is ITA's symbol: `a`, `b`, `c`, `α`, `β`, `γ`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -126,6 +130,7 @@ impl FromStr for CellParameter {
             other => angle(other)
                 .map(Self::from_angle)
                 .ok_or_else(|| Error::Parse {
+                    operation: OPERATION,
                     input: s.to_string(),
                     expected: "a cell parameter: a, b, c, α (alpha), β (beta) or γ (gamma)".into(),
                 }),
@@ -141,6 +146,7 @@ impl FromStr for CellAngle {
     fn from_str(s: &str) -> Result<Self> {
         crate::error::named("CellAngle::from_str", || {
             angle(s.trim()).ok_or_else(|| Error::Parse {
+                operation: OPERATION,
                 input: s.to_string(),
                 expected: "an angle of a cell: α (alpha), β (beta) or γ (gamma)".into(),
             })

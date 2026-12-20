@@ -19,6 +19,10 @@ use crate::tolerances::{
 };
 use family::Tensors as _;
 
+/// The operation of an error of a tensor form, which the public method that asks for it names
+/// after itself.
+const OPERATION: &str = "tensor form";
+
 /// The form of a tensor under a point group of space: which Cartesian components it may have and
 /// how they depend on each other (`docs/conventions.md`, "Tensors"). A component is named by its
 /// flat index in base 3, i₁·3ⁿ⁻¹ + … + iₙ with the indices x, y, z = 0, 1, 2, the first index
@@ -197,14 +201,18 @@ pub(crate) fn resolved_form<const N: usize>(
     let pivots = pivots_of(&columns, threshold);
     if pivots.len() != dimension {
         return Err(Error::FormUnresolved {
+            operation: OPERATION,
             dimension,
             pivots: pivots.len(),
         });
     }
     let components: Vec<usize> = pivots.iter().map(|&i| columns[i].0).collect();
     let rows: Vec<Vec<f64>> = pivots.iter().map(|&i| columns[i].1.clone()).collect();
-    let rows =
-        reduce(rows, &components).map_err(|pivots| Error::FormUnresolved { dimension, pivots })?;
+    let rows = reduce(rows, &components).map_err(|pivots| Error::FormUnresolved {
+        operation: OPERATION,
+        dimension,
+        pivots,
+    })?;
     Ok((rows, components))
 }
 

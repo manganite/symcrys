@@ -20,6 +20,10 @@ use crate::tolerances::{
     JACOBI_SETTLED, JACOBI_SWEEPS, Operations, PLAIN_EXPONENT, PLAIN_ROTATION_EXPONENT, Tolerance,
 };
 
+/// The operation of an error made in this module, which the public method that the caller
+/// called names after itself.
+const OPERATION: &str = "floating-point arithmetic";
+
 /// The binary exponent `e` of a finite non-zero `x`: `2^e <= |x| < 2^(e + 1)`.
 #[allow(clippy::cast_possible_wrap, clippy::cast_possible_truncation)]
 fn exponent(x: f64) -> i32 {
@@ -610,7 +614,7 @@ impl<const N: usize> Vector<f64, N> {
     /// norm exceeds `f64::MAX` or a non-zero norm underflows to zero.
     pub fn norm(&self) -> Result<f64> {
         crate::error::named("Vector::norm", || {
-            let operation = "Vector::norm";
+            let operation = OPERATION;
             let x = ext(self.components(), operation)?;
             let Some((w, e)) = scaled_by_largest(&x) else {
                 return Ok(0.0);
@@ -630,7 +634,7 @@ impl<const N: usize> Vector<f64, N> {
     /// finite.
     pub fn normalised(&self) -> Result<Self> {
         crate::error::named("Vector::normalised", || {
-            let operation = "Vector::normalised";
+            let operation = OPERATION;
             unit_ext(ext(self.components(), operation)?, operation)
         })
     }
@@ -643,7 +647,7 @@ impl<const N: usize> Vector<f64, N> {
     /// product exceeds `f64::MAX` or a non-zero product underflows to zero.
     pub fn dot(&self, other: &Self) -> Result<f64> {
         crate::error::named("Vector::dot", || {
-            let operation = "Vector::dot";
+            let operation = OPERATION;
             self.dot_with(other, operation, Rounding::Refused(operation))
         })
     }
@@ -666,7 +670,7 @@ impl<const N: usize> Vector<f64, N> {
     /// component exceeds `f64::MAX` or a non-zero component underflows to zero.
     pub fn checked_add(&self, other: &Self) -> Result<Self> {
         crate::error::named("Vector::checked_add", || {
-            let operation = "Vector::checked_add";
+            let operation = OPERATION;
             self.zip_with(other, Combine::Add, operation, Rounding::Refused(operation))
         })
     }
@@ -679,7 +683,7 @@ impl<const N: usize> Vector<f64, N> {
     /// component exceeds `f64::MAX` or a non-zero component underflows to zero.
     pub fn checked_sub(&self, other: &Self) -> Result<Self> {
         crate::error::named("Vector::checked_sub", || {
-            let operation = "Vector::checked_sub";
+            let operation = OPERATION;
             self.zip_with(other, Combine::Sub, operation, Rounding::Refused(operation))
         })
     }
@@ -692,7 +696,7 @@ impl<const N: usize> Vector<f64, N> {
     /// component exceeds `f64::MAX` or a non-zero component underflows to zero.
     pub fn checked_scale(&self, factor: f64) -> Result<Self> {
         crate::error::named("Vector::checked_scale", || {
-            let operation = "Vector::checked_scale";
+            let operation = OPERATION;
             self.scale_with(factor, operation, Rounding::Refused(operation))
         })
     }
@@ -759,7 +763,7 @@ impl Vector<f64, 3> {
     /// component exceeds `f64::MAX` or a non-zero component underflows to zero.
     pub fn cross(&self, other: &Self) -> Result<Self> {
         crate::error::named("Vector::cross", || {
-            let operation = "Vector::cross";
+            let operation = OPERATION;
             if plain(self.components()) && plain(other.components()) {
                 let (a, b) = (self, other);
                 return Ok(Self::new([
@@ -809,7 +813,7 @@ impl<const N: usize> Matrix<f64, N> {
     /// exceeds `f64::MAX` or a non-zero entry underflows to zero.
     pub fn checked_mul(&self, other: &Self) -> Result<Self> {
         crate::error::named("Matrix::checked_mul", || {
-            let operation = "Matrix::checked_mul";
+            let operation = OPERATION;
             self.mul_with(other, operation, Rounding::Refused(operation))
         })
     }
@@ -837,7 +841,7 @@ impl<const N: usize> Matrix<f64, N> {
     /// component exceeds `f64::MAX` or a non-zero component underflows to zero.
     pub fn checked_apply(&self, v: &Vector<f64, N>) -> Result<Vector<f64, N>> {
         crate::error::named("Matrix::checked_apply", || {
-            let operation = "Matrix::checked_apply";
+            let operation = OPERATION;
             self.apply_with(v, operation, Rounding::Refused(operation))
         })
     }
@@ -867,7 +871,7 @@ impl<const N: usize> Matrix<f64, N> {
     /// exceeds `f64::MAX` or a non-zero entry underflows to zero.
     pub fn checked_add(&self, other: &Self) -> Result<Self> {
         crate::error::named("Matrix::checked_add", || {
-            let operation = "Matrix::checked_add";
+            let operation = OPERATION;
             self.rows_with(
                 |a, b| a.zip_with(b, Combine::Add, operation, Rounding::Refused(operation)),
                 other,
@@ -896,7 +900,7 @@ impl<const N: usize> Matrix<f64, N> {
     /// exceeds `f64::MAX` or a non-zero entry underflows to zero.
     pub fn checked_sub(&self, other: &Self) -> Result<Self> {
         crate::error::named("Matrix::checked_sub", || {
-            let operation = "Matrix::checked_sub";
+            let operation = OPERATION;
             self.rows_with(
                 |a, b| a.zip_with(b, Combine::Sub, operation, Rounding::Refused(operation)),
                 other,
@@ -912,7 +916,7 @@ impl<const N: usize> Matrix<f64, N> {
     /// exceeds `f64::MAX` or a non-zero entry underflows to zero.
     pub fn checked_scale(&self, factor: f64) -> Result<Self> {
         crate::error::named("Matrix::checked_scale", || {
-            let operation = "Matrix::checked_scale";
+            let operation = OPERATION;
             self.rows_with(
                 |a, _| a.scale_with(factor, operation, Rounding::Refused(operation)),
                 self,
@@ -962,7 +966,7 @@ impl<const N: usize> Matrix<f64, N> {
             let d = leibniz(N, |r, c| rows[r][c]);
             if d == 0.0 {
                 return Err(Error::Singular {
-                    operation: "Matrix::inverse",
+                    operation: OPERATION,
                 });
             }
             let inv: [[Option<f64>; N]; N] = std::array::from_fn(|i| {
@@ -976,7 +980,7 @@ impl<const N: usize> Matrix<f64, N> {
     }
 
     fn inverse_ext(&self, rounding: Rounding) -> Result<Self> {
-        let operation = "Matrix::inverse";
+        let operation = OPERATION;
         let a = self.ext_rows(operation)?;
         let d = leibniz(N, |r, c| a[r][c]);
         if d.is_zero() {
@@ -1064,7 +1068,7 @@ impl<const N: usize> Matrix<f64, N> {
             }
             return d;
         }
-        let Ok(a) = self.ext_rows("Matrix::orthogonality_deviation") else {
+        let Ok(a) = self.ext_rows(OPERATION) else {
             return f64::NAN;
         };
         let mut d = Ext::ZERO;

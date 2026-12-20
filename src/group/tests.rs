@@ -125,13 +125,19 @@ fn a_list_without_the_identity_is_reported_as_such() {
     let _identity = ops.remove(0);
     assert_eq!(
         Group::from_elements(PointLaw::default(), &ops, 48).map(|_| ()),
-        Err(Error::NotGroup(GroupDefect::IdentityMissing))
+        Err(Error::NotGroup {
+            operation: "group of operations",
+            group_defect: GroupDefect::IdentityMissing
+        })
     );
     // Only the identity missing from a closed list.
     let two = [point(Matrix::new([[-1, 0, 0], [0, -1, 0], [0, 0, 1]]))];
     assert_eq!(
         Group::from_elements(PointLaw::default(), &two, 48).map(|_| ()),
-        Err(Error::NotGroup(GroupDefect::IdentityMissing))
+        Err(Error::NotGroup {
+            operation: "group of operations",
+            group_defect: GroupDefect::IdentityMissing
+        })
     );
 }
 
@@ -142,20 +148,23 @@ fn duplicates_and_missing_products_are_reported_with_their_indices() {
     twice.push(ops[2]);
     assert_eq!(
         Group::from_elements(PointLaw::default(), &twice, 48).map(|_| ()),
-        Err(Error::NotGroup(GroupDefect::Duplicate {
-            first: 2,
-            second: 4
-        }))
+        Err(Error::NotGroup {
+            operation: "group of operations",
+            group_defect: GroupDefect::Duplicate {
+                first: 2,
+                second: 4
+            }
+        })
     );
     // 1, 2 along z, 4⁺: the first missing product is 2 · 4⁺ = 4⁻.
     let four = point(Matrix::new([[0, -1, 0], [1, 0, 0], [0, 0, 1]]));
     let list = [ops[0], ops[1], four];
     assert_eq!(
         Group::from_elements(PointLaw::default(), &list, 48).map(|_| ()),
-        Err(Error::NotGroup(GroupDefect::ProductMissing {
-            left: 1,
-            right: 2
-        }))
+        Err(Error::NotGroup {
+            operation: "group of operations",
+            group_defect: GroupDefect::ProductMissing { left: 1, right: 2 }
+        })
     );
 }
 
@@ -164,18 +173,25 @@ fn the_bound_of_the_order_is_kept() {
     let ops = m_3m();
     assert_eq!(
         Group::from_elements(PointLaw::default(), &ops, 47).map(|_| ()),
-        Err(Error::OrderExceeded { bound: 47 })
+        Err(Error::OrderExceeded {
+            operation: "group of operations",
+            bound: 47
+        })
     );
     let generators = [ops[1], ops[2], ops[4], ops[12], ops[24]];
     assert_eq!(
         Group::from_generators(PointLaw::default(), &generators, 47).map(|_| ()),
-        Err(Error::OrderExceeded { bound: 47 })
+        Err(Error::OrderExceeded {
+            operation: "group of operations",
+            bound: 47
+        })
     );
     // A shear has infinite order: its powers exceed any bound.
     let shear = point(Matrix::new([[1, 1, 0], [0, 1, 0], [0, 0, 1]]));
     assert_eq!(
         Group::from_generators(PointLaw::default(), &[shear], CALLER_GROUP_ORDER).map(|_| ()),
         Err(Error::OrderExceeded {
+            operation: "group of operations",
             bound: CALLER_GROUP_ORDER
         })
     );
@@ -315,7 +331,10 @@ fn reduction_modulo_the_lattice_makes_affine_groups_finite() {
     let unreduced = AffineLaw::new(TranslationLattice::zero());
     assert_eq!(
         Group::from_generators(unreduced, &[rotation, glide], 12).map(|_| ()),
-        Err(Error::OrderExceeded { bound: 12 })
+        Err(Error::OrderExceeded {
+            operation: "group of operations",
+            bound: 12
+        })
     );
     // Modulo ℤ², a translation by a lattice vector is the identity.
     let law = AffineLaw::new(TranslationLattice::full());
@@ -342,9 +361,8 @@ fn an_operation_that_does_not_keep_the_lattice_is_refused() {
             .map(|_| ())
             .map_err(|e| e.to_string()),
         Err(
-            "group of affine operations: the linear part of an operation does not map the \
-             lattice of translations onto itself: pass operations whose linear parts keep that \
-             lattice"
+            "group of operations: the linear part of an operation does not map the lattice of \
+             translations onto itself: pass operations whose linear parts keep that lattice"
                 .to_string()
         )
     );
@@ -356,7 +374,10 @@ fn an_operation_that_does_not_keep_the_lattice_is_refused() {
     // A bound of 0 admits no group, not even the trivial one.
     assert_eq!(
         Group::from_generators(PointLaw::<3, NonMagnetic>::default(), &[], 0).map(|_| ()),
-        Err(Error::OrderExceeded { bound: 0 })
+        Err(Error::OrderExceeded {
+            operation: "group of operations",
+            bound: 0
+        })
     );
 }
 
@@ -401,7 +422,7 @@ fn subgroups_cosets_and_stabilisers_of_m_3m_have_the_orders_of_their_point_group
     assert!(matches!(
         group.left_coset_representatives(&c4[..3]),
         Err(Error::InvalidInput {
-            operation: "cosets",
+            operation: "group of operations",
             reason: "the elements given form no subgroup",
         })
     ));

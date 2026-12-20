@@ -46,6 +46,10 @@ use std::hash::Hash;
 use std::marker::PhantomData;
 use std::sync::OnceLock;
 
+/// The operation of an error of the selection of a setting, which the public method that selects
+/// it names after itself.
+const OPERATION: &str = "selection of a setting";
+
 pub(crate) mod sealed {
     use super::Setting;
 
@@ -301,6 +305,7 @@ pub(crate) fn select<K: CatalogueKey>(
         .and_then(|i| settings.get(i))
         .copied()
         .ok_or(Error::UnknownSetting {
+            operation: OPERATION,
             number,
             count: settings.len(),
         })
@@ -384,7 +389,6 @@ pub(crate) fn setting_with<K: ReadingFamily>(
     key: K,
     query: SettingQuery<'_, K>,
 ) -> Result<Setting<K>> {
-    const OPERATION: &str = "selection of a setting";
     let choice = query.choice;
     if let Some(reason) = choice.refusal(key) {
         return Err(Error::InvalidInput {
@@ -437,6 +441,7 @@ pub(crate) fn chosen<K: ReadingFamily>(
     match met[..] {
         [s] => Ok(s),
         [] => Err(Error::Parse {
+            operation: OPERATION,
             input: text.to_string(),
             expected: match choice.text() {
                 Some(criterion) => format!("the symbol of a setting of {group} with {criterion}"),
@@ -449,6 +454,7 @@ pub(crate) fn chosen<K: ReadingFamily>(
             .copied()
             .find(|s| s.is_default())
             .ok_or_else(|| Error::Ambiguous {
+                operation: OPERATION,
                 input: text.to_string(),
                 candidates: met
                     .iter()
