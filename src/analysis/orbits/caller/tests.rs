@@ -171,6 +171,7 @@ fn a_whole_group_of_more_elements_than_the_bound_is_refused() {
     assert_eq!(
         AffineGroup::new(&list).map(|_| ()),
         Err(Error::OrderExceeded {
+            operation: "AffineGroup::new",
             bound: CALLER_GROUP_ORDER
         })
     );

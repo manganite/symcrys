@@ -37,13 +37,14 @@ macro_rules! names {
             ///
             /// [`Error::Parse`] for any other text.
             fn from_str(text: &str) -> Result<Self> {
-                match text.trim() {
+                crate::error::named(concat!(stringify!($t), "::from_str"), || match text.trim() {
                     $($name => Ok($v),)*
                     _ => Err(Error::Parse {
+                        operation: concat!(stringify!($t), "::from_str"),
                         input: text.to_string(),
                         expected: one_of($what, &[$($name),*]).into(),
                     }),
-                }
+                })
             }
         }
     };

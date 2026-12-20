@@ -103,6 +103,7 @@ impl<const N: usize> CoordinateChange<N> {
             let operation = OPERATION;
             let largest = largest_denominator(tolerance.value());
             let not_rational = |entry: f64| Error::NotRational {
+                operation: "CoordinateChange::read_with",
                 entry,
                 tolerance: tolerance.value(),
                 largest_denominator: largest,
@@ -142,6 +143,7 @@ impl<const N: usize> CoordinateChange<N> {
                     return Err(Error::Overflow { operation });
                 }
                 change.shift[i] = written_fraction(value).ok_or(Error::NotWrittenFraction {
+                    operation: "CoordinateChange::read_with",
                     component: i,
                     value,
                 })?;
@@ -687,6 +689,7 @@ mod tests {
         let Err(Error::NotWrittenFraction {
             component: 0,
             value,
+            ..
         }) = refused
         else {
             panic!("{refused:?}")

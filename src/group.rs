@@ -30,6 +30,10 @@ use crate::math::exact::{self, BigFraction, exactly};
 use crate::op::{AffineOp, PointOp, SymOp, TimeReversal, time_reversal_product};
 use translations::TranslationLattice;
 
+/// The operation of an error of a group, which the public method that builds it names after
+/// itself.
+const OPERATION: &str = "group of operations";
+
 /// The law of a group: its identity, the canonical form of an element (the representative that
 /// stands for it in the group) and the product of two canonical elements.
 pub(crate) trait Law {
@@ -238,7 +242,10 @@ impl<L: Law> Group<L> {
     pub(crate) fn from_generators(law: L, generators: &[L::Element], bound: usize) -> Result<Self> {
         assert!(bound < INDEX_LIMIT, "group indices are u16");
         if bound == 0 {
-            return Err(Error::OrderExceeded { bound });
+            return Err(Error::OrderExceeded {
+                operation: OPERATION,
+                bound,
+            });
         }
         let generators = generators
             .iter()
@@ -263,7 +270,10 @@ impl<L: Law> Group<L> {
                     continue;
                 }
                 if elements.len() + subgroup.len() > bound {
-                    return Err(Error::OrderExceeded { bound });
+                    return Err(Error::OrderExceeded {
+                        operation: OPERATION,
+                        bound,
+                    });
                 }
                 // r·H is disjoint from the list, which is a union of left cosets of H.
                 for h in &subgroup {
@@ -300,7 +310,10 @@ impl<L: Law> Group<L> {
     pub(crate) fn from_elements(law: L, elements: &[L::Element], bound: usize) -> Result<Self> {
         assert!(bound < INDEX_LIMIT, "group indices are u16");
         if elements.len() > bound {
-            return Err(Error::OrderExceeded { bound });
+            return Err(Error::OrderExceeded {
+                operation: OPERATION,
+                bound,
+            });
         }
         let elements = elements
             .iter()
@@ -311,16 +324,22 @@ impl<L: Law> Group<L> {
             .collect::<Result<Vec<_>>>()?;
         let identity = law.identity();
         let Some(identity) = elements.iter().position(|e| *e == identity) else {
-            return Err(Error::NotGroup(GroupDefect::IdentityMissing));
+            return Err(Error::NotGroup {
+                operation: OPERATION,
+                group_defect: GroupDefect::IdentityMissing,
+            });
         };
         let mut index = HashMap::with_capacity(elements.len());
         for (i, e) in elements.iter().enumerate() {
             let i = u16::try_from(i).expect("the bound is below 2¹⁶");
             if let Some(&first) = index.get(e) {
-                return Err(Error::NotGroup(GroupDefect::Duplicate {
-                    first: usize::from(first),
-                    second: usize::from(i),
-                }));
+                return Err(Error::NotGroup {
+                    operation: OPERATION,
+                    group_defect: GroupDefect::Duplicate {
+                        first: usize::from(first),
+                        second: usize::from(i),
+                    },
+                });
             }
             index.insert(e.clone(), i);
         }
@@ -328,7 +347,10 @@ impl<L: Law> Group<L> {
         for (left, a) in elements.iter().enumerate() {
             for (right, b) in elements.iter().enumerate() {
                 let Some(&p) = index.get(&law.product(a, b)?) else {
-                    return Err(Error::NotGroup(GroupDefect::ProductMissing { left, right }));
+                    return Err(Error::NotGroup {
+                        operation: OPERATION,
+                        group_defect: GroupDefect::ProductMissing { left, right },
+                    });
                 };
                 table.push(p);
             }

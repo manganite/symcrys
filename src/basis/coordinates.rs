@@ -232,6 +232,7 @@ impl<const N: usize> FromStr for Coordinates<N> {
         crate::error::named("Coordinates::from_str", || {
             assert_letters::<N>();
             let error = || Error::Parse {
+                operation: "Coordinates::from_str",
                 input: text.to_string(),
                 expected: format!(
                     "one coordinate for each of the parameters {}, each a sum of terms in them \

@@ -7,6 +7,10 @@ use crate::math::{Matrix, Vector};
 use crate::op::{NonMagnetic, TimeReversal, reverses};
 use crate::tolerances::{EXACT_GROUP_MATCH, Operations, Tolerance};
 
+/// The operation of an error of the checks of Cartesian operations, which the public method that
+/// checks them names after itself.
+const OPERATION: &str = "check of Cartesian operations";
+
 /// A point operation of N-dimensional space as an orthogonal matrix in a right-handed orthonormal
 /// frame, acting on column vectors, with its time reversal: as a caller gives the operations of a
 /// crystal, for instance of a distorted one, with rounding errors.
@@ -293,6 +297,7 @@ pub(crate) fn check_crystallographic_order<const N: usize>(
         Ok(())
     } else {
         Err(Error::NotCrystallographicOrder {
+            operation: OPERATION,
             index,
             deviation: crystallographic.min(fivefold),
         })
@@ -309,7 +314,11 @@ pub(crate) fn check_orthogonal<const N: usize>(
     if deviation < tolerance {
         Ok(())
     } else {
-        Err(Error::NotOrthogonal { index, deviation })
+        Err(Error::NotOrthogonal {
+            operation: OPERATION,
+            index,
+            deviation,
+        })
     }
 }
 
@@ -344,7 +353,11 @@ pub(crate) fn describe<const N: usize, T: TimeReversal>(
     #[allow(clippy::cast_precision_loss)]
     let bound = N as f64 * t;
     let has_time_reversal = op.has_time_reversal();
-    let not_crystallographic = |deviation| Error::NotCrystallographic { index, deviation };
+    let not_crystallographic = |deviation| Error::NotCrystallographic {
+        operation: OPERATION,
+        index,
+        deviation,
+    };
     let near = |r: &Matrix<f64, N>, exact: &Matrix<f64, N>| {
         let deviation = r.max_deviation(exact);
         if deviation < bound {

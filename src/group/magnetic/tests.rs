@@ -544,7 +544,7 @@ fn a_lattice_without_its_translations_among_the_generators_or_a_group_above_the_
     let family = [line_operation(1, 1), reflection];
     assert!(matches!(
         with_translations(&family, &lattice, Member::Grey, 3),
-        Err(Error::OrderExceeded { bound: 3 })
+        Err(Error::OrderExceeded { bound: 3, .. })
     ));
 }
 

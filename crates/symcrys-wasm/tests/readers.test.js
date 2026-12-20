@@ -49,17 +49,14 @@ import {
 const form = (value) => JSON.parse(JSON.stringify(value));
 
 /** Asserts that `f` throws an error of the class whose message names `operation`, and, for a
- * `SymcrysError`, of the kind with `operation` in its data where its variant has one. */
+ * `SymcrysError`, of the kind with `operation` in its data. */
 function refused(f, type, operation, kind) {
   assert.throws(f, (e) => {
     assert.ok(e instanceof type, String(e));
     if (e instanceof SymcrysError) {
       if (kind !== undefined) assert.equal(e.kind, kind, e.message);
-      // A variant without an operation (`Parse`, `NotUnimodular`) names none.
-      if ('operation' in e.data) {
-        assert.equal(e.data.operation, operation);
-        assert.ok(e.message.startsWith(`${operation}: `), e.message);
-      }
+      assert.equal(e.data.operation, operation);
+      assert.ok(e.message.startsWith(`${operation}: `), e.message);
     } else {
       assert.ok(e.message.startsWith(`${operation}: `), e.message);
     }

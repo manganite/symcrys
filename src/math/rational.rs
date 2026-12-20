@@ -362,6 +362,7 @@ impl FromStr for Rational {
     fn from_str(s: &str) -> Result<Self> {
         crate::error::named("Rational::from_str", || {
             let parse_error = || Error::Parse {
+                operation: "Rational::from_str",
                 input: s.to_string(),
                 expected: "an integer n or a fraction n/d of integers".into(),
             };

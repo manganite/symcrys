@@ -257,12 +257,15 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
             for (j, op) in made.operations.iter().enumerate() {
                 check_crystallographic_order(op.matrix(), None, dimension * EXACT_GROUP_MATCH)
                     .map_err(|error| match error {
-                        Error::NotCrystallographicOrder { deviation, .. } => {
-                            Error::NotCrystallographicOrder {
-                                index: counterparts.iter().position(|&c| c == j),
-                                deviation,
-                            }
-                        }
+                        Error::NotCrystallographicOrder {
+                            operation,
+                            deviation,
+                            ..
+                        } => Error::NotCrystallographicOrder {
+                            operation,
+                            index: counterparts.iter().position(|&c| c == j),
+                            deviation,
+                        },
                         other => other,
                     })?;
             }

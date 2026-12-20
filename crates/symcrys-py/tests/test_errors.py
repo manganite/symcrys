@@ -52,18 +52,35 @@ def test_each_variant_has_a_subclass_of_symcrys_error() -> None:
     assert "OverflowError" not in namespace
 
 
+def test_every_error_names_the_function_the_caller_called() -> None:
+    # The first field of every class is the operation, the function as the caller called it, with
+    # which the message begins.
+    for cls in error_classes():
+        assert cls._fields[0] == "operation", cls
+    with pytest.raises(symcrys.ParseError) as parse:
+        CrystalClass("4/mmmm")
+    assert parse.value.operation == "CrystalClass"
+    assert str(parse.value).startswith('CrystalClass: "4/mmmm" is not ')
+    with pytest.raises(symcrys.UnknownSettingError) as unknown:
+        CrystalClass.Two.setting(4)
+    assert unknown.value.operation == "CrystalClass.setting"
+    assert str(unknown.value).startswith("CrystalClass.setting: setting 4 does not exist")
+
+
 def test_an_error_holds_the_fields_of_its_variant_and_pickles() -> None:
     with pytest.raises(symcrys.NotRationalError) as raised:
         symcrys.CoordinateChange.read([[0.123456]], [0.0])
     error = raised.value
     copy = pickle.loads(pickle.dumps(error))
     assert type(copy) is symcrys.NotRationalError and str(copy) == str(error)
+    assert copy.operation == "CoordinateChange.read"
     assert (copy.entry, copy.tolerance, copy.largest_denominator) == (0.123456, 1e-5, 46)
     # A field that is a fraction is a `Fraction`, a defect a value of its class.
-    not_integer = symcrys.NotIntegerError("text", 0, 1, Fraction(1, 2))
+    not_integer = symcrys.NotIntegerError("text", "f", 0, 1, Fraction(1, 2))
     assert not_integer.entry == Fraction(1, 2) and str(not_integer) == "text"
-    not_group = symcrys.NotGroupError("text", GroupDefect.Duplicate(0, 2))
-    assert pickle.loads(pickle.dumps(not_group)).group_defect == GroupDefect.Duplicate(0, 2)
+    not_group = symcrys.NotGroupError("text", "f", GroupDefect.Duplicate(0, 2))
+    copied = pickle.loads(pickle.dumps(not_group))
+    assert copied.operation == "f" and copied.group_defect == GroupDefect.Duplicate(0, 2)
 
 
 def test_the_defects_are_classes_nested_in_their_class() -> None:

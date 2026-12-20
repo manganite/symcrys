@@ -76,6 +76,7 @@ fn setting_indices_outside_the_range_are_refused() {
     assert_eq!(
         group.setting(7),
         Err(Error::UnknownSetting {
+            operation: "MagneticPointGroup::setting",
             number: 7,
             count: 6
         })
@@ -83,6 +84,7 @@ fn setting_indices_outside_the_range_are_refused() {
     assert_eq!(
         group.setting(0),
         Err(Error::UnknownSetting {
+            operation: "MagneticPointGroup::setting",
             number: 0,
             count: 6
         })

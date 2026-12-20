@@ -143,6 +143,7 @@ impl FromStr for BravaisLattice {
                 .into_iter()
                 .find(|l| l.symbol() == t)
                 .ok_or_else(|| Error::Parse {
+                    operation: "BravaisLattice::from_str",
                     input: s.to_string(),
                     expected: "a Bravais lattice: aP, mP, mS, oP, oS, oI, oF, tP, tI, hP, hR, cP, \
                                cI or cF"
@@ -210,6 +211,7 @@ impl FromStr for PlaneBravaisLattice {
                 .into_iter()
                 .find(|l| l.symbol() == t)
                 .ok_or_else(|| Error::Parse {
+                    operation: "PlaneBravaisLattice::from_str",
                     input: s.to_string(),
                     expected: "a Bravais lattice of the plane: mp, op, oc, tp or hp".into(),
                 })
@@ -258,6 +260,7 @@ impl FromStr for UniqueAxis {
             "b" => Ok(Self::B),
             "c" => Ok(Self::C),
             _ => Err(Error::Parse {
+                operation: "UniqueAxis::from_str",
                 input: s.to_string(),
                 expected: "a unique axis: a, b or c".into(),
             }),
@@ -307,6 +310,7 @@ impl FromStr for CellChoice {
             "2" => Ok(Self::Two),
             "3" => Ok(Self::Three),
             _ => Err(Error::Parse {
+                operation: "CellChoice::from_str",
                 input: s.to_string(),
                 expected: "a cell choice: 1, 2 or 3".into(),
             }),
@@ -430,6 +434,7 @@ impl FromStr for OrthorhombicSetting {
                 .into_iter()
                 .find(|x| x.symbol() == t)
                 .ok_or_else(|| Error::Parse {
+                    operation: "OrthorhombicSetting::from_str",
                     input: s.to_string(),
                     expected: "an orthorhombic setting: abc, ba-c, cab, -cba, bca or a-cb".into(),
                 })
@@ -543,6 +548,7 @@ impl FromStr for RhombohedralSetting {
             "obverse" => Ok(Self::Obverse),
             "reverse" => Ok(Self::Reverse),
             _ => Err(Error::Parse {
+                operation: "RhombohedralSetting::from_str",
                 input: s.to_string(),
                 expected: "a setting of a rhombohedral lattice: obverse or reverse".into(),
             }),

@@ -1075,6 +1075,7 @@ impl<const N: usize> Matrix<Rational, N> {
                 for (column, (o, &x)) in o.iter_mut().zip(entries).enumerate() {
                     if !x.is_integer() {
                         return Err(Error::NotInteger {
+                            operation: "Matrix::to_integer",
                             row,
                             column,
                             entry: x,
@@ -1170,6 +1171,7 @@ mod tests {
         assert_eq!(
             refused,
             Error::NotInteger {
+                operation: "Matrix::to_integer",
                 row: 0,
                 column: 1,
                 entry: r(1, 2)
@@ -1177,8 +1179,8 @@ mod tests {
         );
         assert_eq!(
             refused.to_string(),
-            "the entry 1/2 in row 0 and column 1 (counted from 0) is not an integer: only a \
-             matrix of integers converts to one"
+            "Matrix::to_integer: the entry 1/2 in row 0 and column 1 (counted from 0) is not an \
+             integer: only a matrix of integers converts to one"
         );
     }
 

@@ -273,6 +273,7 @@ test('a tensor is checked within the tolerance and turned into another frame', (
   const symmetric = new TensorSpec('Two', 'Polar', 'TotallySymmetric');
   assert.deepEqual(new Tensor(symmetric, [1, 2, 2, 3]).components(), [1, 2, 2, 3]);
   throwsKind(() => new Tensor(symmetric, [1, 2, 2.5, 3]), 'NotIntrinsicallySymmetric', {
+    operation: 'Tensor',
     component: 1,
     partner: 2,
     // Each component relative to the largest, as the crate compares them.
@@ -336,6 +337,7 @@ test('a tensor is checked within the tolerance and turned into another frame', (
   assert.equal(JSON.parse(JSON.stringify(rotated)).tolerance, 1e-3);
   assert.ok(Tensor.fromJSON(JSON.parse(JSON.stringify(rotated))).equals(rotated));
   throwsKind(() => Tensor.fromJSON({ ...json, tolerance: undefined }), 'NotIntrinsicallySymmetric', {
+    operation: 'Tensor.fromJSON',
     component: 1,
     partner: 2,
     deviation: Math.abs(2 / 3 - (2 + 1e-4) / 3),

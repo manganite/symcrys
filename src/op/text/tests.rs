@@ -199,12 +199,14 @@ fn other_texts_and_operations_of_another_kind_are_refused() {
     assert_eq!(
         "2x,y,z".parse::<PointOp<3>>(),
         Err(Error::NotUnimodular {
+            operation: "SymOp::from_str",
             determinant: "2".into()
         })
     );
     assert_eq!(
         "x,x,z [u,u,w]".parse::<PointOp<3, Magnetic>>(),
         Err(Error::NotUnimodular {
+            operation: "SymOp::from_str",
             determinant: "0".into()
         })
     );

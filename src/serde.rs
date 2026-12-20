@@ -263,7 +263,11 @@ where
             setting: usize,
         }
         let raw = Raw::<K>::deserialize(deserializer)?;
-        select(K::settings_of(raw.key), raw.setting).map_err(de::Error::custom)
+        // The number is that of a setting of the key, as the `setting` of each family reads it.
+        crate::error::named("Setting::deserialize", || {
+            select(K::settings_of(raw.key), raw.setting)
+        })
+        .map_err(de::Error::custom)
     }
 }
 

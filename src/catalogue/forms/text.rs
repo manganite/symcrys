@@ -21,6 +21,7 @@ fn kind_of_key<T: Copy>(
         .copied()
         .find(|&t| key(t) == normal)
         .ok_or_else(|| Error::Parse {
+            operation: "reading of a type of forms",
             input: text.to_string(),
             expected: expected.into(),
         })
@@ -138,6 +139,7 @@ impl FromStr for Eigensymmetry {
                 "∞m" => Ok(Self::Cone),
                 "∞/mm" => Ok(Self::Cylinder),
                 _ => compact.parse().map(Self::Class).map_err(|_| Error::Parse {
+                    operation: "Eigensymmetry::from_str",
                     input: text.to_string(),
                     expected: "an eigensymmetry: ∞m, ∞/mm or the symbol of a crystal class".into(),
                 }),
@@ -171,6 +173,7 @@ impl FromStr for HhlCondition {
                 "|h|<|l|" => Ok(Self::HSmaller),
                 "|h|>|l|" => Ok(Self::HLarger),
                 _ => Err(Error::Parse {
+                    operation: "HhlCondition::from_str",
                     input: text.to_string(),
                     expected: "a condition on the indices of (hhl): |h|<|l| or |h|>|l|".into(),
                 }),

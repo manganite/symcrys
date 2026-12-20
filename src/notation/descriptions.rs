@@ -142,6 +142,7 @@ impl<const N: usize> FromStr for OperationDescription<N> {
         crate::error::named("OperationDescription::from_str", || {
             let text = text.trim();
             let error = || Error::Parse {
+                operation: "OperationDescription::from_str",
                 input: text.to_string(),
                 expected: format!(
                     "a Seitz symbol of a point operation of dimension {N}, such as 1, 1' or m_1{}",

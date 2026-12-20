@@ -199,6 +199,7 @@ fn read<const N: usize, T: TimeReversal, W: TranslationPart<N>>(
     text: &str,
 ) -> Result<SymOp<N, T, W>> {
     let refused = |expected: String| Error::Parse {
+        operation: "reading of an operation",
         input: text.to_string(),
         expected: expected.into(),
     };

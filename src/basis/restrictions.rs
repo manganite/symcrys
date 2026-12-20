@@ -126,6 +126,7 @@ impl FromStr for CellParameter {
             other => angle(other)
                 .map(Self::from_angle)
                 .ok_or_else(|| Error::Parse {
+                    operation: "CellParameter::from_str",
                     input: s.to_string(),
                     expected: "a cell parameter: a, b, c, α (alpha), β (beta) or γ (gamma)".into(),
                 }),
@@ -141,6 +142,7 @@ impl FromStr for CellAngle {
     fn from_str(s: &str) -> Result<Self> {
         crate::error::named("CellAngle::from_str", || {
             angle(s.trim()).ok_or_else(|| Error::Parse {
+                operation: "CellAngle::from_str",
                 input: s.to_string(),
                 expected: "an angle of a cell: α (alpha), β (beta) or γ (gamma)".into(),
             })

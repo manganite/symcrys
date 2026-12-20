@@ -73,6 +73,7 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
         let operator_deviation = self.operator_deviation();
         if tolerance.value() < operator_deviation {
             return Err(Error::ToleranceBelowDeviation {
+                operation: "check of a tolerance for directions",
                 tolerance: tolerance.value(),
                 operator_deviation,
             });

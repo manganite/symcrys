@@ -125,7 +125,7 @@ pub(crate) fn with_translations<const N: usize>(
         coarse_bound,
     )
     .map_err(|e| match e {
-        Error::OrderExceeded { .. } => Error::OrderExceeded { bound },
+        Error::OrderExceeded { operation, .. } => Error::OrderExceeded { operation, bound },
         other => other,
     })?;
     for b in lattice.basis() {

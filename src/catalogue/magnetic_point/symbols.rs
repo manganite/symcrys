@@ -246,6 +246,7 @@ impl FromStr for BlackWhitePointGroup {
         {
             MagneticPointGroup::BlackWhite(g) => Ok(g),
             _ => Err(Error::Parse {
+                operation: "BlackWhitePointGroup::from_str",
                 input: text.to_string(),
                 expected: "the symbol of a black-and-white point group".into(),
             }),

@@ -102,6 +102,7 @@ fn read_indices<const N: usize>(
     expected: impl Fn() -> String,
 ) -> Result<[i64; N]> {
     let error = || Error::Parse {
+        operation: "reading of indices",
         input: text.to_string(),
         expected: expected().into(),
     };
@@ -678,6 +679,7 @@ impl<const N: usize> FromStr for SymbolicIndex<N> {
             let letters = index_letters::<N>();
             let i = Self::letter_i();
             let parse_error = || Error::Parse {
+                operation: "SymbolicIndex::from_str",
                 input: s.to_string(),
                 expected: expected_form(letters, i.is_some()).into(),
             };
@@ -891,6 +893,7 @@ impl<const N: usize> FromStr for SymbolicIndices<N> {
             // Hexagonal axes have an index i = −(h + k) where there are h and k.
             let hexagonal = SymbolicIndex::<N>::letter_i().is_some();
             let parse_error = || Error::Parse {
+                operation: "SymbolicIndices::from_str",
                 input: s.to_string(),
                 expected: expected_indices(letters, hexagonal).into(),
             };

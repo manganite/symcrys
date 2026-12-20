@@ -12,6 +12,10 @@ use crate::tolerances::CALLER_GROUP_ORDER;
 use std::collections::HashSet;
 use std::sync::OnceLock;
 
+/// The operation of an error of a caller's group, which the public method that builds it names
+/// after itself.
+const OPERATION: &str = "group of a caller";
+
 /// A group with translations given by a caller: a group of affine operations (W, w), the
 /// matrix–column pairs of ITA 2016 § 1.2.2.1 (p. 13), whose translations are those of a lattice of
 /// full rank, ℤᴺ in the basis of the operations, held as a group modulo ℤᴺ. On the line it is a
@@ -104,7 +108,7 @@ impl<const N: usize> AffineGroup<N> {
                         special: OnceLock::new(),
                     });
                 }
-                Err(Error::NotGroup(_) | Error::OrderExceeded { .. }) => {}
+                Err(Error::NotGroup { .. } | Error::OrderExceeded { .. }) => {}
                 Err(e) => return Err(e),
             }
             let elements = close(&law, operations)?;
@@ -173,6 +177,7 @@ impl<const N: usize> AffineGroup<N> {
 /// matrix of finite order are among its first five, which fit where the group does.
 fn finite_order<const N: usize>(w: &Matrix<i64, N>) -> Result<()> {
     let infinite = Error::OrderExceeded {
+        operation: OPERATION,
         bound: CALLER_GROUP_ORDER,
     };
     let mut power = *w;
@@ -233,6 +238,7 @@ fn push_within_bound<const N: usize>(
 ) -> Result<()> {
     if elements.len() >= CALLER_GROUP_ORDER {
         return Err(Error::OrderExceeded {
+            operation: OPERATION,
             bound: CALLER_GROUP_ORDER,
         });
     }
@@ -309,6 +315,7 @@ mod tests {
         assert_eq!(
             AffineGroup::new(&[fine]).map(|_| ()),
             Err(Error::OrderExceeded {
+                operation: "AffineGroup::new",
                 bound: CALLER_GROUP_ORDER
             })
         );
@@ -323,6 +330,7 @@ mod tests {
             assert_eq!(
                 AffineGroup::new(&[op(infinite, [(0, 1), (0, 1)])]).map(|_| ()),
                 Err(Error::OrderExceeded {
+                    operation: "AffineGroup::new",
                     bound: CALLER_GROUP_ORDER
                 }),
                 "{infinite:?}"
@@ -336,6 +344,7 @@ mod tests {
         assert_eq!(
             AffineGroup::new(&reflections).map(|_| ()),
             Err(Error::OrderExceeded {
+                operation: "AffineGroup::new",
                 bound: CALLER_GROUP_ORDER
             })
         );
@@ -343,6 +352,7 @@ mod tests {
         assert_eq!(
             AffineGroup::new(&[shear]).map(|_| ()),
             Err(Error::OrderExceeded {
+                operation: "AffineGroup::new",
                 bound: CALLER_GROUP_ORDER
             })
         );
@@ -358,6 +368,7 @@ mod tests {
         assert_eq!(
             AffineGroup::new(&list).map(|_| ()),
             Err(Error::OrderExceeded {
+                operation: "AffineGroup::new",
                 bound: CALLER_GROUP_ORDER
             })
         );

@@ -366,10 +366,11 @@ to them.
   variant's fields as attributes (`OverflowError` also a subclass of Python's own); in TypeScript
   a `SymcrysError`, a subclass of `RangeError`, with `kind` the name of the variant and `data` a
   readonly object of its fields, typed as a union told apart by the error's `kind`
-  (decision 15). The message is the crate's `Display`, with the operation named as the caller
-  called it in the case of its language (`CrystalClass.setting_with`,
-  `CrystalClass.settingWith`; the class for a constructor): the binding rebuilds the variant with
-  that name in `operation` and uses the crate's `Display`. Where the remedy of a refusal of the
+  (decision 15). Every variant names the operation, the function as the caller called it in the
+  case of its language (`CrystalClass.setting_with`, `CrystalClass.settingWith`; the class for a
+  constructor), in its first field `operation`, and the message, the crate's `Display`, begins
+  with it: the binding rebuilds the variant with that name in `operation` and uses the crate's
+  `Display`. Where the remedy of a refusal of the
   crate lies in the binding's own API, an option or an argument by which the binding chooses
   what the crate chooses by a type (the kind of `SymOp.parse`, the dimension of
   `parse(text, dimension)`, the family of `Setting.parse`), the binding asks the crate whether it
@@ -404,36 +405,36 @@ to them.
 
 | Rust | Python | TypeScript | Note |
 | --- | --- | --- | --- |
-| `Error` | `class SymcrysError(ValueError)` | `class SymcrysError extends RangeError` | A value the crate refuses: one subclass `<Variant>Error` per variant in Python; in TypeScript `kind` is the variant and `data` a readonly object of its fields, narrowed by `kind` (decision 15). The message is the crate's `Display`, with the operation named as the caller called it (rule X). Traits: Display, Error, PartialEq (Python, TypeScript: no PartialEq — an exception compares by identity; a caller compares its variant and fields). |
+| `Error` | `class SymcrysError(ValueError)` | `class SymcrysError extends RangeError` | A value the crate refuses: one subclass `<Variant>Error` per variant in Python; in TypeScript `kind` is the variant and `data` a readonly object of its fields, narrowed by `kind` (decision 15). Every variant holds `operation`, the function as the caller called it, with which the message, the crate's `Display`, begins (rule X). Traits: Display, Error, PartialEq (Python, TypeScript: no PartialEq — an exception compares by identity; a caller compares its variant and fields). |
 | `Error::Overflow` | `class OverflowError(SymcrysError, builtins.OverflowError): operation: str` | `kind: 'Overflow', data: { operation: string }` | Rule X; also an integer beyond the range of `i64`, in TypeScript one beyond ±(2⁵³ − 1), and a `Fraction` with a part of 2⁶³ or more, refused by the binding (rule N). |
 | `Error::Singular` | `class SingularError(SymcrysError): operation: str` | `kind: 'Singular', data: { operation: string }` | Rule X. |
 | `Error::NotFinite` | `class NotFiniteError(SymcrysError): operation: str` | `kind: 'NotFinite', data: { operation: string }` | Rule X. |
 | `Error::OutOfRange` | `class OutOfRangeError(SymcrysError): operation: str` | `kind: 'OutOfRange', data: { operation: string }` | Rule X. |
 | `Error::ZeroVector` | `class ZeroVectorError(SymcrysError): operation: str` | `kind: 'ZeroVector', data: { operation: string }` | Rule X. |
 | `Error::InvalidInput` | `class InvalidInputError(SymcrysError): operation: str, reason: str` | `kind: 'InvalidInput', data: { operation: string; reason: string }` | Rule X. |
-| `Error::NotUnimodular` | `class NotUnimodularError(SymcrysError): determinant: str` | `kind: 'NotUnimodular', data: { determinant: string }` | Rule X. |
-| `Error::NotRational` | `class NotRationalError(SymcrysError): entry: float, tolerance: float, largest_denominator: int` | `kind: 'NotRational', data: { entry: number; tolerance: number; largestDenominator: number }` | Rule X. |
-| `Error::NotInteger` | `class NotIntegerError(SymcrysError): row: int, column: int, entry: Fraction` | `kind: 'NotInteger', data: { row: number; column: number; entry: Rational }` | Rule X. |
-| `Error::NotChangeOfBasis` | `class NotChangeOfBasisError(SymcrysError)` | `kind: 'NotChangeOfBasis', data: {}` | Rule X. |
-| `Error::NotWrittenFraction` | `class NotWrittenFractionError(SymcrysError): component: int, value: float` | `kind: 'NotWrittenFraction', data: { component: number; value: number }` | Rule X. |
-| `Error::InvalidTolerance` | `class InvalidToleranceError(SymcrysError): value: float, kind: str, bound: float` | `kind: 'InvalidTolerance', data: { value: number; kind: 'operations' \| 'directions' \| 'points' \| 'metric tensors' \| 'components of tensors'; bound: number }` | Rule X; `kind` the crate's text of the kind of tolerance, a union of literals in TypeScript. |
+| `Error::NotUnimodular` | `class NotUnimodularError(SymcrysError): operation: str, determinant: str` | `kind: 'NotUnimodular', data: { operation: string; determinant: string }` | Rule X. |
+| `Error::NotRational` | `class NotRationalError(SymcrysError): operation: str, entry: float, tolerance: float, largest_denominator: int` | `kind: 'NotRational', data: { operation: string; entry: number; tolerance: number; largestDenominator: number }` | Rule X. |
+| `Error::NotInteger` | `class NotIntegerError(SymcrysError): operation: str, row: int, column: int, entry: Fraction` | `kind: 'NotInteger', data: { operation: string; row: number; column: number; entry: Rational }` | Rule X. |
+| `Error::NotChangeOfBasis` | `class NotChangeOfBasisError(SymcrysError): operation: str` | `kind: 'NotChangeOfBasis', data: { operation: string }` | Rule X. |
+| `Error::NotWrittenFraction` | `class NotWrittenFractionError(SymcrysError): operation: str, component: int, value: float` | `kind: 'NotWrittenFraction', data: { operation: string; component: number; value: number }` | Rule X. |
+| `Error::InvalidTolerance` | `class InvalidToleranceError(SymcrysError): operation: str, value: float, kind: str, bound: float` | `kind: 'InvalidTolerance', data: { operation: string; value: number; kind: 'operations' \| 'directions' \| 'points' \| 'metric tensors' \| 'components of tensors'; bound: number }` | Rule X; `kind` the crate's text of the kind of tolerance, a union of literals in TypeScript. |
 | `Error::DivisionByZero` | `class DivisionByZeroError(SymcrysError): operation: str` | `kind: 'DivisionByZero', data: { operation: string }` | Rule X. |
-| `Error::Parse` | `class ParseError(SymcrysError): input: str, expected: str` | `kind: 'Parse', data: { input: string; expected: string }` | Rule X. |
-| `Error::NotGroup` | `class NotGroupError(SymcrysError): group_defect: GroupDefect` | `kind: 'NotGroup', data: { groupDefect: GroupDefect }` | Rule X. |
-| `Error::OrderExceeded` | `class OrderExceededError(SymcrysError): bound: int` | `kind: 'OrderExceeded', data: { bound: number }` | Rule X. |
-| `Error::MetricNotKept` | `class MetricNotKeptError(SymcrysError): index: int, deviation: float` | `kind: 'MetricNotKept', data: { index: number; deviation: number }` | Rule X. |
-| `Error::SymmetryElementsExceeded` | `class SymmetryElementsExceededError(SymcrysError): count: int, bound: int` | `kind: 'SymmetryElementsExceeded', data: { count: number; bound: number }` | Rule X; `count` saturates at `LARGEST_EXACT_COUNT`, 2⁵³ − 1 (decision 14). |
-| `Error::Ambiguous` | `class AmbiguousError(SymcrysError): input: str, candidates: list[str]` | `kind: 'Ambiguous', data: { input: string; candidates: string[] }` | Rule X. |
-| `Error::UnknownSetting` | `class UnknownSettingError(SymcrysError): number: int, count: int` | `kind: 'UnknownSetting', data: { number: number; count: number }` | Rule X. |
-| `Error::NotOrthogonal` | `class NotOrthogonalError(SymcrysError): index: int, deviation: float` | `kind: 'NotOrthogonal', data: { index: number; deviation: number }` | Rule X. |
-| `Error::NotCrystallographic` | `class NotCrystallographicError(SymcrysError): index: int, deviation: float` | `kind: 'NotCrystallographic', data: { index: number; deviation: number }` | Rule X. |
-| `Error::NotCrystallographicOrder` | `class NotCrystallographicOrderError(SymcrysError): index: int \| None, deviation: float` | `kind: 'NotCrystallographicOrder', data: { index: number \| undefined; deviation: number }` | Rule X. |
-| `Error::NoGroupWithin` | `class NoGroupWithinError(SymcrysError): tolerance_defect: ToleranceDefect` | `kind: 'NoGroupWithin', data: { toleranceDefect: ToleranceDefect }` | Rule X. |
-| `Error::ToleranceBelowDeviation` | `class ToleranceBelowDeviationError(SymcrysError): tolerance: float, operator_deviation: float` | `kind: 'ToleranceBelowDeviation', data: { tolerance: number; operatorDeviation: number }` | Rule X. |
-| `Error::NotConventional` | `class NotConventionalError(SymcrysError): conventional_defect: ConventionalDefect` | `kind: 'NotConventional', data: { conventionalDefect: ConventionalDefect }` | Rule X. |
-| `Error::NotClosed` | `class NotClosedError(SymcrysError): left: int, right: int, product: int` | `kind: 'NotClosed', data: { left: number; right: number; product: number }` | Rule X. |
-| `Error::FormUnresolved` | `class FormUnresolvedError(SymcrysError): dimension: int, pivots: int` | `kind: 'FormUnresolved', data: { dimension: number; pivots: number }` | Rule X. |
-| `Error::NotIntrinsicallySymmetric` | `class NotIntrinsicallySymmetricError(SymcrysError): component: int, partner: int, deviation: float` | `kind: 'NotIntrinsicallySymmetric', data: { component: number; partner: number; deviation: number }` | Rule X. |
+| `Error::Parse` | `class ParseError(SymcrysError): operation: str, input: str, expected: str` | `kind: 'Parse', data: { operation: string; input: string; expected: string }` | Rule X. |
+| `Error::NotGroup` | `class NotGroupError(SymcrysError): operation: str, group_defect: GroupDefect` | `kind: 'NotGroup', data: { operation: string; groupDefect: GroupDefect }` | Rule X. |
+| `Error::OrderExceeded` | `class OrderExceededError(SymcrysError): operation: str, bound: int` | `kind: 'OrderExceeded', data: { operation: string; bound: number }` | Rule X. |
+| `Error::MetricNotKept` | `class MetricNotKeptError(SymcrysError): operation: str, index: int, deviation: float` | `kind: 'MetricNotKept', data: { operation: string; index: number; deviation: number }` | Rule X. |
+| `Error::SymmetryElementsExceeded` | `class SymmetryElementsExceededError(SymcrysError): operation: str, count: int, bound: int` | `kind: 'SymmetryElementsExceeded', data: { operation: string; count: number; bound: number }` | Rule X; `count` saturates at `LARGEST_EXACT_COUNT`, 2⁵³ − 1 (decision 14). |
+| `Error::Ambiguous` | `class AmbiguousError(SymcrysError): operation: str, input: str, candidates: list[str]` | `kind: 'Ambiguous', data: { operation: string; input: string; candidates: string[] }` | Rule X. |
+| `Error::UnknownSetting` | `class UnknownSettingError(SymcrysError): operation: str, number: int, count: int` | `kind: 'UnknownSetting', data: { operation: string; number: number; count: number }` | Rule X. |
+| `Error::NotOrthogonal` | `class NotOrthogonalError(SymcrysError): operation: str, index: int, deviation: float` | `kind: 'NotOrthogonal', data: { operation: string; index: number; deviation: number }` | Rule X. |
+| `Error::NotCrystallographic` | `class NotCrystallographicError(SymcrysError): operation: str, index: int, deviation: float` | `kind: 'NotCrystallographic', data: { operation: string; index: number; deviation: number }` | Rule X. |
+| `Error::NotCrystallographicOrder` | `class NotCrystallographicOrderError(SymcrysError): operation: str, index: int \| None, deviation: float` | `kind: 'NotCrystallographicOrder', data: { operation: string; index: number \| undefined; deviation: number }` | Rule X. |
+| `Error::NoGroupWithin` | `class NoGroupWithinError(SymcrysError): operation: str, tolerance_defect: ToleranceDefect` | `kind: 'NoGroupWithin', data: { operation: string; toleranceDefect: ToleranceDefect }` | Rule X. |
+| `Error::ToleranceBelowDeviation` | `class ToleranceBelowDeviationError(SymcrysError): operation: str, tolerance: float, operator_deviation: float` | `kind: 'ToleranceBelowDeviation', data: { operation: string; tolerance: number; operatorDeviation: number }` | Rule X. |
+| `Error::NotConventional` | `class NotConventionalError(SymcrysError): operation: str, conventional_defect: ConventionalDefect` | `kind: 'NotConventional', data: { operation: string; conventionalDefect: ConventionalDefect }` | Rule X. |
+| `Error::NotClosed` | `class NotClosedError(SymcrysError): operation: str, left: int, right: int, product: int` | `kind: 'NotClosed', data: { operation: string; left: number; right: number; product: number }` | Rule X. |
+| `Error::FormUnresolved` | `class FormUnresolvedError(SymcrysError): operation: str, dimension: int, pivots: int` | `kind: 'FormUnresolved', data: { operation: string; dimension: number; pivots: number }` | Rule X. |
+| `Error::NotIntrinsicallySymmetric` | `class NotIntrinsicallySymmetricError(SymcrysError): operation: str, component: int, partner: int, deviation: float` | `kind: 'NotIntrinsicallySymmetric', data: { operation: string; component: number; partner: number; deviation: number }` | Rule X. |
 | `Result` | — | — | **Excluded:** an `Err` is raised or thrown; `Result<T>` is `T`. |
 | `GroupDefect` | `class GroupDefect` | `type GroupDefect = { kind: … } \| …` | Data enum (rule D). Traits: Display, Eq. |
 | `GroupDefect::IdentityMissing` | `GroupDefect.IdentityMissing()` | `{ kind: 'IdentityMissing' }` | A variant (rule D). |

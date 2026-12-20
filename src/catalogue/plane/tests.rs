@@ -52,6 +52,7 @@ fn setting_indices_outside_the_range_are_refused() {
     assert_eq!(
         PlaneGroup::P2mg.setting(2),
         Err(Error::UnknownSetting {
+            operation: "PlaneGroup::setting",
             number: 2,
             count: 1
         })
@@ -59,6 +60,7 @@ fn setting_indices_outside_the_range_are_refused() {
     assert_eq!(
         PlaneGroup::P1.setting(0),
         Err(Error::UnknownSetting {
+            operation: "PlaneGroup::setting",
             number: 0,
             count: 1
         })
@@ -66,6 +68,7 @@ fn setting_indices_outside_the_range_are_refused() {
     assert_eq!(
         PlanePointGroup::_3M.setting(3),
         Err(Error::UnknownSetting {
+            operation: "PlanePointGroup::setting",
             number: 3,
             count: 2
         })
@@ -73,6 +76,7 @@ fn setting_indices_outside_the_range_are_refused() {
     assert_eq!(
         PlanePointGroup::_6Mm.setting(usize::MAX),
         Err(Error::UnknownSetting {
+            operation: "PlanePointGroup::setting",
             number: usize::MAX,
             count: 1
         })

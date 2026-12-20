@@ -204,6 +204,7 @@ test('the text forms are those of the crate, for every member', async () => {
   assert.deepEqual(['Gamma', 'Alpha', 'Beta'].sort(CellAngle.compare), ['Alpha', 'Beta', 'Gamma']);
   assert.equal(CellParameter.compare('C', 'Alpha'), -1);
   throwsKind(() => BravaisLattice.parse('hX'), 'Parse', {
+    operation: 'BravaisLattice.parse',
     input: 'hX',
     expected: 'a Bravais lattice: aP, mP, mS, oP, oS, oI, oF, tP, tI, hP, hR, cP, cI or cF',
   });

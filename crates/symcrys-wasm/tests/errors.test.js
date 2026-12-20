@@ -73,10 +73,14 @@ test('the data of an error holds the fields of its variant, named in camelCase',
   const parse = caught(() => Rational.parse('one half'));
   assert.equal(parse.kind, 'Parse');
   assert.deepEqual({ ...parse.data }, {
+    operation: 'Rational.parse',
     input: 'one half',
     expected: 'an integer n or a fraction n/d of integers',
   });
-  assert.equal(parse.message, '"one half" is not an integer n or a fraction n/d of integers');
+  assert.equal(
+    parse.message,
+    'Rational.parse: "one half" is not an integer n or a fraction n/d of integers',
+  );
   const notFinite = caught(() => Rational.fromNumber(NaN));
   assert.equal(notFinite.kind, 'NotFinite');
   assert.deepEqual({ ...notFinite.data }, { operation: 'Rational.fromNumber' });
@@ -93,6 +97,11 @@ test('an error names the operation as the caller called it', () => {
   assert.equal(caught(() => Rational.from(2 ** 53)).data.operation, 'Rational.from');
   assert.equal(caught(() => Rational.fromJSON({ numerator: 1, denominator: 0 })).data.operation, 'Rational.fromJSON');
   assert.ok(caught(() => Rational.parse('1/0')).message.startsWith('Rational.parse: '));
+  // Every kind names it, those whose data hold other fields as well.
+  const unknown = caught(() => CrystalClass.of('2').setting(4));
+  assert.equal(unknown.kind, 'UnknownSetting');
+  assert.equal(unknown.data.operation, 'CrystalClass.setting');
+  assert.ok(unknown.message.startsWith('CrystalClass.setting: setting 4 does not exist'), unknown.message);
 });
 
 test('a refusal of the boundary is an error of the language, not of the crate', () => {
@@ -231,7 +240,10 @@ test('a refusal of the crate whose remedy lies in an option or an argument of th
     assert.ok(e instanceof SymcrysError, String(e));
     assert.equal(e.kind, 'Parse', e.message);
     // The crate's text of the variant, written of its data, then the sentence.
-    assert.equal(e.message, `${JSON.stringify(e.data.input)} is not ${e.data.expected}; ${sentence}`);
+    assert.equal(
+      e.message,
+      `${e.data.operation}: ${JSON.stringify(e.data.input)} is not ${e.data.expected}; ${sentence}`,
+    );
   }
   // No sentence where the crate reads the input in no other kind, dimension or family.
   for (const f of [
@@ -383,7 +395,7 @@ test('the kinds of error that only groups and tensors far from the crate give ar
   assert.equal(turned.pointGroup()?.key(), CrystalClass.of('1'));
   const unresolved = caught(() => turned.tensorForm(TensorProperty.spec('Gyrotropic')));
   assert.equal(unresolved.kind, 'FormUnresolved');
-  assert.deepEqual({ ...unresolved.data }, { dimension: 6, pivots: 0 });
+  assert.deepEqual({ ...unresolved.data }, { operation: 'CartesianGroup.tensorForm', dimension: 6, pivots: 0 });
   // `NotInteger` is the refusal of `Matrix::to_integer` alone, a method of the crate's matrices,
   // which are arrays in the package (rule N); `Ambiguous` that of a symbol of several groups or
   // of several settings without the default, which no symbol of the crate is (the crate's test of

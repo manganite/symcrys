@@ -39,6 +39,7 @@ pub(crate) fn check_intrinsic_symmetry<const N: usize>(
             let deviation = (x / scale - sign * (components[partner] / scale)).abs();
             if deviation != 0.0 && deviation >= tolerance.value() {
                 return Err(Error::NotIntrinsicallySymmetric {
+                    operation: "check of the intrinsic symmetry of a tensor",
                     component,
                     partner,
                     deviation,

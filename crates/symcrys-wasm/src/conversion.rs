@@ -18,18 +18,89 @@ pub(crate) const LARGEST_SAFE_INTEGER: u64 = (1 << 53) - 1;
 #[derive(Debug, PartialEq)]
 pub(crate) struct Unsafe;
 
-/// The error with `operation` as the name of its operation, where its variant names one.
+/// The error with `operation` as the name of its operation: the public function of the package as
+/// the caller called it (rule X).
 pub(crate) fn named(error: Error, operation: &'static str) -> Error {
-    match error {
-        Error::Overflow { .. } => Error::Overflow { operation },
-        Error::Singular { .. } => Error::Singular { operation },
-        Error::NotFinite { .. } => Error::NotFinite { operation },
-        Error::OutOfRange { .. } => Error::OutOfRange { operation },
-        Error::ZeroVector { .. } => Error::ZeroVector { operation },
-        Error::InvalidInput { reason, .. } => Error::InvalidInput { operation, reason },
-        Error::DivisionByZero { .. } => Error::DivisionByZero { operation },
-        other => other,
+    let mut error = error;
+    match &mut error {
+        Error::Overflow { operation: named }
+        | Error::Singular { operation: named }
+        | Error::NotFinite { operation: named }
+        | Error::OutOfRange { operation: named }
+        | Error::ZeroVector { operation: named }
+        | Error::InvalidInput {
+            operation: named, ..
+        }
+        | Error::NotUnimodular {
+            operation: named, ..
+        }
+        | Error::NotRational {
+            operation: named, ..
+        }
+        | Error::NotInteger {
+            operation: named, ..
+        }
+        | Error::NotChangeOfBasis { operation: named }
+        | Error::NotWrittenFraction {
+            operation: named, ..
+        }
+        | Error::InvalidTolerance {
+            operation: named, ..
+        }
+        | Error::DivisionByZero { operation: named }
+        | Error::Parse {
+            operation: named, ..
+        }
+        | Error::NotGroup {
+            operation: named, ..
+        }
+        | Error::OrderExceeded {
+            operation: named, ..
+        }
+        | Error::MetricNotKept {
+            operation: named, ..
+        }
+        | Error::SymmetryElementsExceeded {
+            operation: named, ..
+        }
+        | Error::Ambiguous {
+            operation: named, ..
+        }
+        | Error::UnknownSetting {
+            operation: named, ..
+        }
+        | Error::NotOrthogonal {
+            operation: named, ..
+        }
+        | Error::NotCrystallographic {
+            operation: named, ..
+        }
+        | Error::NotCrystallographicOrder {
+            operation: named, ..
+        }
+        | Error::NoGroupWithin {
+            operation: named, ..
+        }
+        | Error::ToleranceBelowDeviation {
+            operation: named, ..
+        }
+        | Error::NotConventional {
+            operation: named, ..
+        }
+        | Error::NotClosed {
+            operation: named, ..
+        }
+        | Error::FormUnresolved {
+            operation: named, ..
+        }
+        | Error::NotIntrinsicallySymmetric {
+            operation: named, ..
+        } => *named = operation,
+        // A variant that the crate adds later (`Error` is `#[non_exhaustive]`) keeps the crate's
+        // name of the operation until it has its arm here.
+        _ => {}
     }
+    error
 }
 
 /// The fields of a variant of [`Error`], named as in TypeScript (`camelCase`), each number a
@@ -45,77 +116,96 @@ pub(crate) enum Data {
         reason: &'static str,
     },
     NotUnimodular {
+        operation: &'static str,
         determinant: String,
     },
     NotRational {
+        operation: &'static str,
         entry: f64,
         tolerance: f64,
         largest_denominator: f64,
     },
     NotInteger {
+        operation: &'static str,
         row: f64,
         column: f64,
         entry: Parts,
     },
     NotWrittenFraction {
+        operation: &'static str,
         component: f64,
         value: f64,
     },
     InvalidTolerance {
+        operation: &'static str,
         value: f64,
         kind: &'static str,
         bound: f64,
     },
     Parse {
+        operation: &'static str,
         input: String,
         expected: String,
     },
     NotGroup {
+        operation: &'static str,
         group_defect: Defect,
     },
     OrderExceeded {
+        operation: &'static str,
         bound: f64,
     },
     Deviation {
+        operation: &'static str,
         index: f64,
         deviation: f64,
     },
     SymmetryElementsExceeded {
+        operation: &'static str,
         count: f64,
         bound: f64,
     },
     Ambiguous {
+        operation: &'static str,
         input: String,
         candidates: Vec<String>,
     },
     UnknownSetting {
+        operation: &'static str,
         number: f64,
         count: f64,
     },
     NotCrystallographicOrder {
+        operation: &'static str,
         index: Option<f64>,
         deviation: f64,
     },
     NoGroupWithin {
+        operation: &'static str,
         tolerance_defect: Defect,
     },
     ToleranceBelowDeviation {
+        operation: &'static str,
         tolerance: f64,
         operator_deviation: f64,
     },
     NotConventional {
+        operation: &'static str,
         conventional_defect: Defect,
     },
     NotClosed {
+        operation: &'static str,
         left: f64,
         right: f64,
         product: f64,
     },
     FormUnresolved {
+        operation: &'static str,
         dimension: f64,
         pivots: f64,
     },
     NotIntrinsicallySymmetric {
+        operation: &'static str,
         component: f64,
         partner: f64,
         deviation: f64,
@@ -211,164 +301,253 @@ pub(crate) fn fields(error: &Error) -> Result<Option<(&'static str, Data)>, Unsa
         Error::InvalidInput { operation, reason } => {
             ("InvalidInput", Data::InvalidInput { operation, reason })
         }
-        Error::NotUnimodular { determinant } => (
+        Error::NotUnimodular {
+            operation,
+            determinant,
+        } => (
             "NotUnimodular",
             Data::NotUnimodular {
+                operation,
                 determinant: determinant.clone(),
             },
         ),
         Error::NotRational {
+            operation,
             entry,
             tolerance,
             largest_denominator,
         } => (
             "NotRational",
             Data::NotRational {
+                operation,
                 entry: *entry,
                 tolerance: *tolerance,
                 largest_denominator: exact(*largest_denominator)?,
             },
         ),
-        Error::NotInteger { row, column, entry } => (
+        Error::NotInteger {
+            operation,
+            row,
+            column,
+            entry,
+        } => (
             "NotInteger",
             Data::NotInteger {
+                operation,
                 row: count(*row)?,
                 column: count(*column)?,
                 entry: Parts::of(*entry)?,
             },
         ),
-        Error::NotChangeOfBasis => ("NotChangeOfBasis", Data::None {}),
-        Error::NotWrittenFraction { component, value } => (
+        Error::NotChangeOfBasis { operation } => {
+            ("NotChangeOfBasis", Data::Operation { operation })
+        }
+        Error::NotWrittenFraction {
+            operation,
+            component,
+            value,
+        } => (
             "NotWrittenFraction",
             Data::NotWrittenFraction {
+                operation,
                 component: count(*component)?,
                 value: *value,
             },
         ),
-        Error::InvalidTolerance { value, kind, bound } => (
+        Error::InvalidTolerance {
+            operation,
+            value,
+            kind,
+            bound,
+        } => (
             "InvalidTolerance",
             Data::InvalidTolerance {
+                operation,
                 value: *value,
                 kind,
                 bound: *bound,
             },
         ),
-        Error::Parse { input, expected } => (
+        Error::Parse {
+            operation,
+            input,
+            expected,
+        } => (
             "Parse",
             Data::Parse {
+                operation,
                 input: input.clone(),
                 expected: expected.to_string(),
             },
         ),
-        Error::NotGroup(defect) => (
+        Error::NotGroup {
+            operation,
+            group_defect: defect,
+        } => (
             "NotGroup",
             Data::NotGroup {
+                operation,
                 group_defect: Defect::of_group(*defect)?,
             },
         ),
-        Error::OrderExceeded { bound } => (
+        Error::OrderExceeded { operation, bound } => (
             "OrderExceeded",
             Data::OrderExceeded {
+                operation,
                 bound: count(*bound)?,
             },
         ),
-        Error::MetricNotKept { index, deviation } => (
+        Error::MetricNotKept {
+            operation,
+            index,
+            deviation,
+        } => (
             "MetricNotKept",
             Data::Deviation {
+                operation,
                 index: count(*index)?,
                 deviation: *deviation,
             },
         ),
-        Error::SymmetryElementsExceeded { count: n, bound } => (
+        Error::SymmetryElementsExceeded {
+            operation,
+            count: n,
+            bound,
+        } => (
             "SymmetryElementsExceeded",
             Data::SymmetryElementsExceeded {
+                operation,
                 count: count_u64(*n)?,
                 bound: count(*bound)?,
             },
         ),
-        Error::Ambiguous { input, candidates } => (
+        Error::Ambiguous {
+            operation,
+            input,
+            candidates,
+        } => (
             "Ambiguous",
             Data::Ambiguous {
+                operation,
                 input: input.clone(),
                 candidates: candidates.clone(),
             },
         ),
-        Error::UnknownSetting { number, count: n } => (
+        Error::UnknownSetting {
+            operation,
+            number,
+            count: n,
+        } => (
             "UnknownSetting",
             Data::UnknownSetting {
+                operation,
                 number: count(*number)?,
                 count: count(*n)?,
             },
         ),
-        Error::NotOrthogonal { index, deviation } => (
+        Error::NotOrthogonal {
+            operation,
+            index,
+            deviation,
+        } => (
             "NotOrthogonal",
             Data::Deviation {
+                operation,
                 index: count(*index)?,
                 deviation: *deviation,
             },
         ),
-        Error::NotCrystallographic { index, deviation } => (
+        Error::NotCrystallographic {
+            operation,
+            index,
+            deviation,
+        } => (
             "NotCrystallographic",
             Data::Deviation {
+                operation,
                 index: count(*index)?,
                 deviation: *deviation,
             },
         ),
-        Error::NotCrystallographicOrder { index, deviation } => (
+        Error::NotCrystallographicOrder {
+            operation,
+            index,
+            deviation,
+        } => (
             "NotCrystallographicOrder",
             Data::NotCrystallographicOrder {
+                operation,
                 index: index.map(count).transpose()?,
                 deviation: *deviation,
             },
         ),
-        Error::NoGroupWithin(defect) => (
+        Error::NoGroupWithin {
+            operation,
+            tolerance_defect: defect,
+        } => (
             "NoGroupWithin",
             Data::NoGroupWithin {
+                operation,
                 tolerance_defect: Defect::of_tolerance(*defect)?,
             },
         ),
         Error::ToleranceBelowDeviation {
+            operation,
             tolerance,
             operator_deviation,
         } => (
             "ToleranceBelowDeviation",
             Data::ToleranceBelowDeviation {
+                operation,
                 tolerance: *tolerance,
                 operator_deviation: *operator_deviation,
             },
         ),
-        Error::NotConventional(defect) => (
+        Error::NotConventional {
+            operation,
+            conventional_defect: defect,
+        } => (
             "NotConventional",
             Data::NotConventional {
+                operation,
                 conventional_defect: Defect::of_conventional(*defect)?,
             },
         ),
         Error::NotClosed {
+            operation,
             left,
             right,
             product,
         } => (
             "NotClosed",
             Data::NotClosed {
+                operation,
                 left: count(*left)?,
                 right: count(*right)?,
                 product: count(*product)?,
             },
         ),
-        Error::FormUnresolved { dimension, pivots } => (
+        Error::FormUnresolved {
+            operation,
+            dimension,
+            pivots,
+        } => (
             "FormUnresolved",
             Data::FormUnresolved {
+                operation,
                 dimension: count(*dimension)?,
                 pivots: count(*pivots)?,
             },
         ),
         Error::NotIntrinsicallySymmetric {
+            operation,
             component,
             partner,
             deviation,
         } => (
             "NotIntrinsicallySymmetric",
             Data::NotIntrinsicallySymmetric {
+                operation,
                 component: count(*component)?,
                 partner: count(*partner)?,
                 deviation: *deviation,
@@ -589,42 +768,50 @@ mod tests {
             ),
             (
                 Error::NotUnimodular {
+                    operation: "h",
                     determinant: "-9223372036854775808".into(),
                 },
-                json!({ "determinant": "-9223372036854775808" }),
+                json!({ "operation": "h", "determinant": "-9223372036854775808" }),
             ),
             (
                 Error::NotRational {
+                    operation: "i",
                     entry: 0.7363,
                     tolerance: 1e-5,
                     largest_denominator: 46,
                 },
-                json!({ "entry": 0.7363, "tolerance": 1e-5, "largestDenominator": 46.0 }),
+                json!({ "operation": "i", "entry": 0.7363, "tolerance": 1e-5, "largestDenominator": 46.0 }),
             ),
             (
                 Error::NotInteger {
+                    operation: "j",
                     row: 1,
                     column: 2,
                     entry: half,
                 },
-                json!({ "row": 1.0, "column": 2.0,
+                json!({ "operation": "j", "row": 1.0, "column": 2.0,
                         "entry": { "numerator": -1.0, "denominator": 2.0 } }),
             ),
-            (Error::NotChangeOfBasis, json!({})),
+            (
+                Error::NotChangeOfBasis { operation: "NCB" },
+                json!({ "operation": "NCB" }),
+            ),
             (
                 Error::NotWrittenFraction {
+                    operation: "k",
                     component: 1,
                     value: 0.414,
                 },
-                json!({ "component": 1.0, "value": 0.414 }),
+                json!({ "operation": "k", "component": 1.0, "value": 0.414 }),
             ),
             (
                 Error::InvalidTolerance {
+                    operation: "l",
                     value: -1.0,
                     kind: "metric tensors",
                     bound: 1.0,
                 },
-                json!({ "value": -1.0, "kind": "metric tensors", "bound": 1.0 }),
+                json!({ "operation": "l", "value": -1.0, "kind": "metric tensors", "bound": 1.0 }),
             ),
             (
                 Error::DivisionByZero { operation: "g" },
@@ -632,112 +819,136 @@ mod tests {
             ),
             (
                 Error::Parse {
+                    operation: "m",
                     input: "1/x".into(),
                     expected: "a fraction".into(),
                 },
-                json!({ "input": "1/x", "expected": "a fraction" }),
+                json!({ "operation": "m", "input": "1/x", "expected": "a fraction" }),
             ),
             (
-                Error::NotGroup(GroupDefect::Duplicate {
-                    first: 1,
-                    second: 3,
-                }),
-                json!({ "groupDefect": { "kind": "Duplicate", "first": 1.0, "second": 3.0 } }),
+                Error::NotGroup {
+                    operation: "NG",
+                    group_defect: GroupDefect::Duplicate {
+                        first: 1,
+                        second: 3,
+                    },
+                },
+                json!({ "operation": "NG", "groupDefect": { "kind": "Duplicate", "first": 1.0, "second": 3.0 } }),
             ),
             (
-                Error::OrderExceeded { bound: 240 },
-                json!({ "bound": 240.0 }),
+                Error::OrderExceeded {
+                    operation: "n",
+                    bound: 240,
+                },
+                json!({ "operation": "n", "bound": 240.0 }),
             ),
             (
                 Error::MetricNotKept {
+                    operation: "o",
                     index: 3,
                     deviation: 0.02,
                 },
-                json!({ "index": 3.0, "deviation": 0.02 }),
+                json!({ "operation": "o", "index": 3.0, "deviation": 0.02 }),
             ),
             (
                 Error::SymmetryElementsExceeded {
+                    operation: "p",
                     count: LARGEST_EXACT_COUNT,
                     bound: 1_000_000,
                 },
-                json!({ "count": 9_007_199_254_740_991.0, "bound": 1_000_000.0 }),
+                json!({ "operation": "p", "count": 9_007_199_254_740_991.0, "bound": 1_000_000.0 }),
             ),
             (
                 Error::Ambiguous {
+                    operation: "q",
                     input: "2".into(),
                     candidates: vec!["2 setting 1".into(), "2 setting 2".into()],
                 },
-                json!({ "input": "2", "candidates": ["2 setting 1", "2 setting 2"] }),
+                json!({ "operation": "q", "input": "2", "candidates": ["2 setting 1", "2 setting 2"] }),
             ),
             (
                 Error::UnknownSetting {
+                    operation: "r",
                     number: 4,
                     count: 3,
                 },
-                json!({ "number": 4.0, "count": 3.0 }),
+                json!({ "operation": "r", "number": 4.0, "count": 3.0 }),
             ),
             (
                 Error::NotOrthogonal {
+                    operation: "s",
                     index: 5,
                     deviation: 0.5,
                 },
-                json!({ "index": 5.0, "deviation": 0.5 }),
+                json!({ "operation": "s", "index": 5.0, "deviation": 0.5 }),
             ),
             (
                 Error::NotCrystallographic {
+                    operation: "t",
                     index: 2,
                     deviation: 0.125,
                 },
-                json!({ "index": 2.0, "deviation": 0.125 }),
+                json!({ "operation": "t", "index": 2.0, "deviation": 0.125 }),
             ),
             (
                 Error::NotCrystallographicOrder {
+                    operation: "u",
                     index: None,
                     deviation: 0.25,
                 },
-                json!({ "index": null, "deviation": 0.25 }),
+                json!({ "operation": "u", "index": null, "deviation": 0.25 }),
             ),
             (
-                Error::NoGroupWithin(ToleranceDefect::Residual {
-                    orthogonality: 3e-8,
-                    closure: 5e-9,
-                }),
-                json!({ "toleranceDefect":
+                Error::NoGroupWithin {
+                    operation: "NGW",
+                    tolerance_defect: ToleranceDefect::Residual {
+                        orthogonality: 3e-8,
+                        closure: 5e-9,
+                    },
+                },
+                json!({ "operation": "NGW", "toleranceDefect":
                         { "kind": "Residual", "orthogonality": 3e-8, "closure": 5e-9 } }),
             ),
             (
                 Error::ToleranceBelowDeviation {
+                    operation: "v",
                     tolerance: 1e-7,
                     operator_deviation: 2e-6,
                 },
-                json!({ "tolerance": 1e-7, "operatorDeviation": 2e-6 }),
+                json!({ "operation": "v", "tolerance": 1e-7, "operatorDeviation": 2e-6 }),
             ),
             (
-                Error::NotConventional(ConventionalDefect::Translation { index: 2 }),
-                json!({ "conventionalDefect": { "kind": "Translation", "index": 2.0 } }),
+                Error::NotConventional {
+                    operation: "NC",
+                    conventional_defect: ConventionalDefect::Translation { index: 2 },
+                },
+                json!({ "operation": "NC", "conventionalDefect": { "kind": "Translation", "index": 2.0 } }),
             ),
             (
                 Error::NotClosed {
+                    operation: "w",
                     left: 1,
                     right: 2,
                     product: 6,
                 },
-                json!({ "left": 1.0, "right": 2.0, "product": 6.0 }),
+                json!({ "operation": "w", "left": 1.0, "right": 2.0, "product": 6.0 }),
             ),
             (
                 Error::FormUnresolved {
+                    operation: "x",
                     dimension: 2,
                     pivots: 3,
                 },
-                json!({ "dimension": 2.0, "pivots": 3.0 }),
+                json!({ "operation": "x", "dimension": 2.0, "pivots": 3.0 }),
             ),
             (
                 Error::NotIntrinsicallySymmetric {
+                    operation: "y",
                     component: 5,
                     partner: 7,
                     deviation: 0.25,
                 },
-                json!({ "component": 5.0, "partner": 7.0, "deviation": 0.25 }),
+                json!({ "operation": "y", "component": 5.0, "partner": 7.0, "deviation": 0.25 }),
             ),
         ]
     }
@@ -850,21 +1061,18 @@ mod tests {
     }
 
     #[test]
-    fn an_error_names_the_operation_of_the_caller_where_its_variant_has_one() {
+    fn every_error_names_the_operation_of_the_caller() {
         let rows = rows("Error::");
         for (error, _) in samples() {
             let kind = variant(&error);
-            let renamed = named(error.clone(), "Caller.method");
-            if rows[&kind].contains("operation") {
-                let (_, data) = fields(&renamed).expect("numbers").expect("an arm");
-                assert_eq!(json_of(&data)["operation"], "Caller.method", "{kind}");
-                assert!(
-                    renamed.to_string().starts_with("Caller.method: "),
-                    "{renamed}"
-                );
-            } else {
-                assert_eq!(renamed, error, "{kind} names no operation");
-            }
+            assert!(rows[&kind].contains("operation"), "{kind}");
+            let renamed = named(error, "Caller.method");
+            let (_, data) = fields(&renamed).expect("numbers").expect("an arm");
+            assert_eq!(json_of(&data)["operation"], "Caller.method", "{kind}");
+            assert!(
+                renamed.to_string().starts_with("Caller.method: "),
+                "{renamed}"
+            );
         }
     }
 
@@ -872,6 +1080,7 @@ mod tests {
     fn an_integer_of_the_data_beyond_two_to_the_53_is_refused() {
         let largest = i64::try_from(LARGEST_SAFE_INTEGER).expect("below 2⁶³");
         let not_rational = |largest_denominator| Error::NotRational {
+            operation: "a",
             entry: 0.5,
             tolerance: 1e-60,
             largest_denominator,
@@ -880,13 +1089,18 @@ mod tests {
         assert_eq!(fields(&not_rational(largest + 1)).err(), Some(Unsafe));
         let entry = Rational::new(1, 1 << 60).expect("a rational");
         let not_integer = Error::NotInteger {
+            operation: "a",
             row: 0,
             column: 0,
             entry,
         };
         assert_eq!(fields(&not_integer).err(), Some(Unsafe));
         assert_eq!(
-            fields(&Error::OrderExceeded { bound: 1 << 53 }).err(),
+            fields(&Error::OrderExceeded {
+                operation: "a",
+                bound: 1 << 53
+            })
+            .err(),
             Some(Unsafe)
         );
         assert_eq!(exact(-largest), Ok(-9_007_199_254_740_991.0));

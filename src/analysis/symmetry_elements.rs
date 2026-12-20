@@ -1051,6 +1051,7 @@ pub(crate) fn elements_in<const N: usize>(
     let excess = total.sub(&big(SYMMETRY_ELEMENT_COUNT as u128));
     if !excess.is_negative() && !excess.is_zero() {
         return Err(Error::SymmetryElementsExceeded {
+            operation: OPERATION,
             count: total
                 .magnitude_u128()
                 .and_then(|count| u64::try_from(count).ok())

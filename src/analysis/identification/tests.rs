@@ -106,7 +106,10 @@ fn a_reflection_that_interchanges_the_basis_vectors_is_m_in_another_basis_and_in
     assert_eq!(q.det(), Ok(Rational::from(2)));
     assert_eq!(
         group.space_group(),
-        Err(Error::NotConventional(ConventionalDefect::LinearParts))
+        Err(Error::NotConventional {
+            operation: "AffineGroup::space_group",
+            conventional_defect: ConventionalDefect::LinearParts
+        })
     );
 }
 
@@ -118,8 +121,10 @@ fn a_translation_besides_the_lattice_and_the_centring_is_named() {
         op([[1, 0], [0, 1]], [(1, 2), (0, 1)]),
     ];
     let group = AffineGroup::new(&ops).unwrap();
-    let Err(Error::NotConventional(ConventionalDefect::Translation { index })) =
-        group.space_group()
+    let Err(Error::NotConventional {
+        conventional_defect: ConventionalDefect::Translation { index },
+        ..
+    }) = group.space_group()
     else {
         panic!("a supercell is no conventional cell");
     };
@@ -138,8 +143,10 @@ fn a_translation_besides_the_lattice_and_the_centring_is_named() {
         op([[1, 0], [0, 1]], [(1, 2), (0, 1)]),
     ];
     let group = AffineGroup::new(&centred_p2).unwrap();
-    let Err(Error::NotConventional(ConventionalDefect::Translation { index })) =
-        group.space_group()
+    let Err(Error::NotConventional {
+        conventional_defect: ConventionalDefect::Translation { index },
+        ..
+    }) = group.space_group()
     else {
         panic!("a centred oblique group is in no conventional cell");
     };
@@ -148,9 +155,10 @@ fn a_translation_besides_the_lattice_and_the_centring_is_named() {
     let centred_p2 = [op([[-1, 0], [0, -1]], [(0, 1), (0, 1)]), centring];
     assert!(matches!(
         AffineGroup::new(&centred_p2).unwrap().space_group(),
-        Err(Error::NotConventional(
-            ConventionalDefect::Translation { .. }
-        ))
+        Err(Error::NotConventional {
+            conventional_defect: ConventionalDefect::Translation { .. },
+            ..
+        })
     ));
 }
 
@@ -359,7 +367,7 @@ fn a_plane_group_in_another_basis_is_found_by_the_first_basis_and_least_origin_t
                     assert_eq!(found.change().origin_shift(), &p, "{key:?} {made:?}");
                     found_by.insert(<[[i64; 2]; 2]>::from(basis));
                 }
-                (Err(Error::NotConventional(_)), None) => refused += 1,
+                (Err(Error::NotConventional { .. }), None) => refused += 1,
                 (result, expected) => panic!("{key:?} {made:?}: {result:?}, {expected:?}"),
             }
         }
@@ -427,8 +435,10 @@ fn every_line_group_is_found_in_its_setting_and_a_shift_of_pm_by_its_least_origi
     )
     .unwrap();
     let group = AffineGroup::new(&[reflection, half]).unwrap();
-    let Err(Error::NotConventional(ConventionalDefect::Translation { index })) =
-        group.space_group()
+    let Err(Error::NotConventional {
+        conventional_defect: ConventionalDefect::Translation { index },
+        ..
+    }) = group.space_group()
     else {
         panic!("a supercell of a line is no conventional cell");
     };

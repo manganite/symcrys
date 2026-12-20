@@ -57,6 +57,7 @@ test('text reads and writes the lowest terms', () => {
 test('a text of another form is refused as the crate refuses it', () => {
   for (const text of ['1/x', '1/', '--1', '\u{3000}1/2', '']) {
     throwsKind(() => Rational.parse(text), 'Parse', {
+      operation: 'Rational.parse',
       input: text,
       expected: 'an integer n or a fraction n/d of integers',
     });

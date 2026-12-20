@@ -79,6 +79,7 @@ test('the text forms read and write the indices', () => {
     assert.ok(Hkil.parse(value.toString()).equals(value));
   }
   throwsKind(() => Hkl.parse('(1-1)', 3), 'Parse', {
+    operation: 'Hkl.parse',
     input: '(1-1)',
     expected: 'one Miller index per axis (3 in all) in (), such as (1-10) or (10,-1,0)',
   });

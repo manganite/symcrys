@@ -277,7 +277,10 @@ fn lists_that_are_no_group_within_the_tolerance_are_refused() {
     ));
     assert!(matches!(
         CartesianGroup::new_with(&rough, t(0.002)),
-        Err(Error::NoGroupWithin(ToleranceDefect::NearCopies { .. }))
+        Err(Error::NoGroupWithin {
+            tolerance_defect: ToleranceDefect::NearCopies { .. },
+            ..
+        })
     ));
     let g = CartesianGroup::new_with(&rough, t(1e-2)).unwrap();
     assert_eq!(g.point_group().map(|p| p.key()), Some(CrystalClass::MBar3M));
@@ -1456,11 +1459,17 @@ fn a_cartesian_group_has_rotations_of_order_one_to_six_only() {
     let tiny = 3e-5_f64.to_degrees();
     assert_eq!(
         CartesianGroup::new(&[plane_turn(tiny)]).map(|g| g.exact_operations().len()),
-        Err(Error::OrderExceeded { bound: 240 })
+        Err(Error::OrderExceeded {
+            operation: "CartesianGroup::new",
+            bound: 240
+        })
     );
     assert_eq!(
         CartesianGroup::new(&[space_turns(tiny).0]).map(|g| g.exact_operations().len()),
-        Err(Error::OrderExceeded { bound: 240 })
+        Err(Error::OrderExceeded {
+            operation: "CartesianGroup::new",
+            bound: 240
+        })
     );
 }
 
@@ -1516,7 +1525,10 @@ fn a_product_far_from_its_entry_of_the_derived_table_is_unsettled() {
     ];
     assert!(matches!(
         super::exact_group::make_exact(&ops, &ops, 1e-3),
-        Err(Error::NoGroupWithin(ToleranceDefect::Unsettled))
+        Err(Error::NoGroupWithin {
+            tolerance_defect: ToleranceDefect::Unsettled,
+            ..
+        })
     ));
 }
 

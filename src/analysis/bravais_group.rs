@@ -212,6 +212,7 @@ impl<const N: usize> LatticeBasis<N> {
                         && !kept[c]
                     {
                         return Err(Error::NotClosed {
+                            operation: "LatticeBasis::operations_in_bravais_group_with",
                             left: a,
                             right: b,
                             product: c,

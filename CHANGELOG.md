@@ -327,4 +327,16 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     whose members are named as the crate's variants, written, read and ordered as the crate does
     where it does.
 
+### Changed
+
+- Every error names the operation the caller called, whatever its kind: each variant of `Error`
+  holds it in its first field, `operation`, and its text begins with it
+  (`CrystalClass::from_str: "4/mmmm" is not …`), as the variants of arithmetic and of input outside
+  a domain did. The variants whose one field was a reason, `NotGroup`, `NoGroupWithin` and
+  `NotConventional`, hold the reason beside it in a named field (`group_defect`,
+  `tolerance_defect`, `conventional_defect`), and `NotChangeOfBasis` holds the operation alone. In the bindings every
+  exception class of Python has the attribute `operation`, its first, and the `data` of every kind
+  of `SymcrysError` in TypeScript has `operation`, each the function as the caller called it in
+  its language, with which the message begins.
+
 [Unreleased]: https://github.com/manganite/symcrys_rust/commits/main
