@@ -18,6 +18,7 @@ use crate::boundary::{
     is_sequence, list, object, quoted, reduced, remedy_of_argument, text, tolerance_of, type_name,
 };
 use crate::cartesian::{CartesianGroup, CartesianOp};
+use crate::change::CoordinateChange;
 use crate::descriptions::{Described, SymbolPosition};
 use crate::elements::{AsymmetricUnit, SymmetryElement};
 use crate::families::every_family;
@@ -418,6 +419,28 @@ impl Setting {
     /// ['x+1/2,y+1/2', '-x,-y', '-x,y']
     fn generators<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
         every_setting!(&self.0, |s, K| SymOp::list(py, s.generators()))
+    }
+
+    /// The change of coordinates (P, p) from the standard setting of the group to this setting, a
+    /// `CoordinateChange`, exact: the basis from which the crate builds the setting, the change
+    /// ITA prints (ITA 2016 Table 1.5.1.1, pp. 77–80). The columns of P are the basis vectors of
+    /// this setting in the basis of the standard one and p is its origin, so that the operations
+    /// of the standard setting changed by it (`SymOp.transformed`) are the operations of this
+    /// setting; the identity for the standard setting. The point group of the operations of a
+    /// setting (`AffineGroup.point_group`, `SiteSymmetry.point_group`) has this change.
+    ///
+    /// >>> from symcrys.crystal_classes import CrystalClass
+    /// >>> # 312: a′ = a − b, b′ = a + 2b, c′ = c, the triple hexagonal cell H₁.
+    /// >>> CrystalClass.Three2.setting(2).change_from_standard().linear_part()
+    /// array([[Fraction(1, 1), Fraction(1, 1), Fraction(0, 1)],
+    ///        [Fraction(-1, 1), Fraction(2, 1), Fraction(0, 1)],
+    ///        [Fraction(0, 1), Fraction(0, 1), Fraction(1, 1)]], dtype=object)
+    /// >>> CrystalClass.Mmm.standard_setting().change_from_standard() == CoordinateChange.identity(3)
+    /// True
+    fn change_from_standard<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+        on_setting!(&self.0, "change_from_standard", every, |s, K, N| {
+            CoordinateChange::result(py, *s.change_from_standard::<N>())
+        })
     }
 
     /// The descriptions of the operations, in their order: of a point group an

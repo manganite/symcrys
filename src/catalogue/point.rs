@@ -13,7 +13,7 @@ mod tensors;
 
 use super::point_group::{self, PointGroupKey, PointSetting, Properties, Requirement};
 use super::{Cache, CatalogueKey, CoordinateSystems, Setting, SettingQuery, sealed, select};
-use crate::basis::{BravaisLattice, UniqueAxis};
+use crate::basis::{BravaisLattice, CoordinateChange, UniqueAxis};
 use crate::error::Result;
 use crate::group::{Group, PointLaw};
 use crate::math::Matrix;
@@ -156,6 +156,36 @@ impl sealed::Operations for CrystalClass {
 
     fn settings_of(key: Self) -> &'static [Setting<Self>] {
         key.settings()
+    }
+
+    fn change_from_standard_of(
+        setting: Setting<Self>,
+    ) -> &'static <Self::Operation as sealed::Changes>::Change {
+        // The change of the data, computed on first use: the identity for the standard setting,
+        // the basis of the cell of a printed setting, and for a setting derived from another the
+        // change of that one followed by the basis of the derivation.
+        setting.entry().point.change(|| {
+            match data::settings(setting.key)[usize::from(setting.number) - 1] {
+                Source::Printed { basis, .. } => {
+                    basis.map_or_else(CoordinateChange::identity, |cell| {
+                        CoordinateChange::from_linear(cell.basis())
+                            .expect("the basis of a cell is invertible")
+                    })
+                }
+                Source::Changed { .. } => {
+                    let (from, basis) = setting
+                        .derivation()
+                        .expect("a setting derived from another has its derivation");
+                    let basis = CoordinateChange::from_linear(
+                        basis.to_rational().expect("a setting basis has entries ±1"),
+                    )
+                    .expect("a setting basis is invertible");
+                    from.change_from_standard()
+                        .then(&basis)
+                        .expect("the changes between the settings have small entries")
+                }
+            }
+        })
     }
 }
 
@@ -816,7 +846,7 @@ impl Setting<CrystalClass> {
     /// that one (a vector x′ here is P·x′ there); none for a setting ITA prints.
     pub(crate) fn derivation(self) -> Option<(Setting<CrystalClass>, Matrix<i64, 3>)> {
         match data::settings(self.key)[usize::from(self.number) - 1] {
-            Source::Printed(_) => None,
+            Source::Printed { .. } => None,
             Source::Changed { from, basis } => Some((
                 self.key
                     .setting(from)
@@ -864,7 +894,10 @@ impl ClassEntry {
         let mut generators: Vec<Box<[PointOp<3>]>> = Vec::with_capacity(data.len());
         for setting in data {
             let list = match *setting {
-                Source::Printed(matrices) => matrices.iter().map(|&w| operation(w)).collect(),
+                Source::Printed {
+                    generators: matrices,
+                    ..
+                } => matrices.iter().map(|&w| operation(w)).collect(),
                 Source::Changed { from, basis } => point_group::carried(
                     &generators[from - 1],
                     basis

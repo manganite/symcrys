@@ -58,6 +58,8 @@ import { formsOf } from './forms.js';
 import type { CrystalForm } from './forms.js';
 import { Hkl, Uvw } from './indices.js';
 import { LatticeBasis } from './lattice.js';
+import { readChange } from './change.js';
+import type { CoordinateChange } from './change.js';
 import {
   distancesOf,
   magneticWyckoffPositionOf,
@@ -319,6 +321,37 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
   generators(this: Setting<Exclude<CatalogueKey, BlackWhitePointGroup>>): readonly SymOp<boolean | undefined, readonly Rational[] | undefined>[] {
     return operationsOf(
       call(() => native.setting_generators(this.#family(), this.#ordinal(), this.#number)),
+    );
+  }
+
+  /**
+   * The change of coordinates (P, p) from the standard setting of the group to this setting,
+   * exact: the basis from which the crate builds the setting, the change ITA prints (ITA 2016
+   * Table 1.5.1.1, pp. 77–80). The columns of P are the basis vectors of this setting in the basis
+   * of the standard one and p is its origin, so that the operations of the standard setting changed
+   * by it ({@link SymOp.transformed}) are the operations of this setting; the identity for the
+   * standard setting. The point group of the operations of a setting
+   * (`AffineGroup.pointGroup`, `SiteSymmetry.pointGroup`) has this change.
+   *
+   * @example
+   * ```ts
+   * import { CrystalClass } from 'symcrys';
+   *
+   * // 312: a′ = a − b, b′ = a + 2b, c′ = c, the triple hexagonal cell H₁.
+   * const change = CrystalClass.of('32').setting(2).changeFromStandard();
+   * change.linearPart().map((row) => row.map(String)); // => [['1', '1', '0'], ['-1', '2', '0'], ['0', '0', '1']]
+   * ```
+   * @example
+   * ```ts
+   * import { CoordinateChange, CrystalClass } from 'symcrys';
+   *
+   * CrystalClass.of('mmm').standardSetting().changeFromStandard().equals(CoordinateChange.identity(3)); // => true
+   * ```
+   */
+  changeFromStandard(): CoordinateChange {
+    return Flat.read(
+      call(() => native.setting_change_from_standard(this.#family(), this.#ordinal(), this.#number)),
+      readChange,
     );
   }
 

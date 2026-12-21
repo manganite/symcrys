@@ -456,6 +456,24 @@ pub fn setting_generators(
     ))
 }
 
+/// `changeFromStandard()` of `Setting`: the change of coordinates from the standard setting of the
+/// group, the rows of P and the components of p.
+///
+/// # Errors
+///
+/// The refusals of the boundary for the key and the number of an instance that is none.
+#[wasm_bindgen]
+pub fn setting_change_from_standard(
+    #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] number: &JsValue,
+) -> Result<Vec<f64>, JsValue> {
+    by_setting!(family, "changeFromStandard", every, |K, N, OPERATION| {
+        let change = setting_of!(K, key, number, OPERATION).change_from_standard::<N>();
+        Ok(Flat::of(change, OPERATION)?)
+    })
+}
+
 /// `pointGroup()` of a setting of a group with translations: the key and the number of the setting
 /// of its point group.
 ///

@@ -7,6 +7,7 @@ use super::point_group::{PointGroupKey, same_set, setting_of_operations, with_ce
 use super::{CatalogueKey, CoordinateSystems, Setting};
 use crate::analysis::wyckoff::{Conventions, WyckoffPosition};
 use crate::analysis::{AffineOperationDescription, AsymmetricUnit, SymmetryElement};
+use crate::basis::CoordinateChange;
 use crate::group::translations::TranslationLattice;
 use crate::group::{AffineLaw, Group, Law, PointGroupMap};
 use crate::math::{Matrix, Rational, Vector};
@@ -149,6 +150,9 @@ pub struct AffineSetting<const N: usize> {
     pub(crate) centring: Box<[Vector<Rational, N>]>,
     /// The point group and the map of the operations onto it.
     pub(crate) point_group_map: PointGroupMap<N>,
+    /// The change from the standard setting: the identity, since a group with translations of the
+    /// catalogue has one setting, its standard (`docs/conventions.md`, "Settings").
+    pub(crate) change: CoordinateChange<N>,
     /// The descriptions of the operations, computed on first use.
     pub(crate) descriptions: OnceLock<Box<[AffineOperationDescription<N>]>>,
     /// The symmetry elements, computed on first use.
@@ -185,6 +189,7 @@ impl<const N: usize> AffineSetting<N> {
             return Self {
                 generators: selected.into(),
                 point_group_map: PointGroupMap::of(general.elements()),
+                change: CoordinateChange::identity(),
                 group: general,
                 centring: Box::new([]),
                 descriptions: OnceLock::new(),
@@ -208,6 +213,7 @@ impl<const N: usize> AffineSetting<N> {
         Self {
             generators: shifts.into_iter().chain(selected.iter().copied()).collect(),
             point_group_map: PointGroupMap::of(group.elements()),
+            change: CoordinateChange::identity(),
             group,
             centring: centring.into(),
             descriptions: OnceLock::new(),

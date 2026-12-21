@@ -29,6 +29,7 @@ use crate::analysis::wyckoff::{
     Conventions, Family, Frame, Letters, PointConventions, SetOrder, Symbol, WyckoffPosition,
 };
 use crate::analysis::{AsymmetricUnit, CrystalForm, Inequality};
+use crate::basis::CoordinateChange;
 use crate::catalogue::LineCrystalFormType;
 use crate::error::Result;
 use crate::group::translations::TranslationLattice;
@@ -95,6 +96,13 @@ impl sealed::Operations for LinePointGroup {
     fn settings_of(key: Self) -> &'static [Setting<Self>] {
         key.settings()
     }
+
+    fn change_from_standard_of(
+        setting: Setting<Self>,
+    ) -> &'static <Self::Operation as sealed::Changes>::Change {
+        // The one setting, the standard.
+        setting.key.entry().group.change(CoordinateChange::identity)
+    }
 }
 
 impl PointGroupKey for LinePointGroup {}
@@ -143,6 +151,12 @@ impl sealed::Operations for LineGroup {
 
     fn settings_of(key: Self) -> &'static [Setting<Self>] {
         key.settings()
+    }
+
+    fn change_from_standard_of(
+        setting: Setting<Self>,
+    ) -> &'static <Self::Operation as sealed::Changes>::Change {
+        &setting.key.entry().affine.change
     }
 }
 
