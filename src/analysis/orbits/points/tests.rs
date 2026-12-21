@@ -476,6 +476,7 @@ fn made() -> SpaceGroupSettings {
             let affine: &'static AffineSetting<3> = Box::leak(Box::new(AffineSetting {
                 generators: group.ops.clone().into(),
                 point_group_map: PointGroupMap::of(all.elements()),
+                change: crate::basis::CoordinateChange::identity(),
                 group: all,
                 centring: group.centring.clone().into(),
                 descriptions: OnceLock::new(),

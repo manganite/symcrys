@@ -67,23 +67,76 @@ impl<K: PointGroupKey> Setting<K> {
     }
 }
 
-/// The generators of a setting of a point group and the group they generate.
+/// A setting of a point group as data: its selected generators, as matrices W, and its basis in
+/// the standard setting, the columns of P with (a′, b′) = (a, b)·P; none for the standard setting.
+/// The basis is convention data (`docs/conventions.md`, "Settings"). Used where the family names
+/// no cells of its lattices for the bases, as the crystal classes do (`LatticeCell`).
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct SettingData<const N: usize> {
+    pub(crate) generators: &'static [Matrix<i64, N>],
+    pub(crate) basis: Option<Matrix<i64, N>>,
+}
+
+impl<const N: usize> SettingData<N> {
+    /// The setting of the generators `generators` in the basis of the standard setting.
+    pub(crate) const fn standard(generators: &'static [Matrix<i64, N>]) -> Self {
+        Self {
+            generators,
+            basis: None,
+        }
+    }
+
+    /// The setting in the basis `basis` of the standard setting.
+    pub(crate) const fn in_basis(self, basis: Matrix<i64, N>) -> Self {
+        Self {
+            generators: self.generators,
+            basis: Some(basis),
+        }
+    }
+
+    /// The change of coordinates from the standard setting to the setting.
+    ///
+    /// # Panics
+    ///
+    /// Where the basis is singular, a fault of the crate's data.
+    pub(crate) fn change(self) -> CoordinateChange<N> {
+        self.basis.map_or_else(CoordinateChange::identity, |basis| {
+            CoordinateChange::from_linear(basis.to_rational().expect(SMALL))
+                .expect("the basis of a setting is invertible")
+        })
+    }
+}
+
+/// The bases of the settings have small entries.
+const SMALL: &str = "the basis of a setting has small entries";
+
+/// The generators of a setting of a point group, the group they generate, and the change of
+/// coordinates from the standard setting of the group to the setting.
 pub(crate) struct PointSetting<const N: usize, T: TimeReversal> {
     pub(crate) generators: Box<[PointOp<N, T>]>,
     pub(crate) group: Group<PointLaw<N, T>>,
+    pub(crate) change: CoordinateChange<N>,
 }
 
 impl<const N: usize, T: TimeReversal> PointSetting<N, T> {
     /// The group of `generators`, in ITA's order of the general position, of at most `bound`
-    /// operations.
+    /// operations, in the setting that `change` leads to from the standard setting.
     ///
     /// # Panics
     ///
     /// Where the generators generate no point group of that bound, a fault of the crate's data.
-    pub(crate) fn generated(generators: Box<[PointOp<N, T>]>, bound: usize) -> Self {
+    pub(crate) fn generated(
+        generators: Box<[PointOp<N, T>]>,
+        change: CoordinateChange<N>,
+        bound: usize,
+    ) -> Self {
         let group = Group::from_generators(PointLaw::default(), &generators, bound)
             .expect("ITA's selected generators generate a crystallographic point group");
-        Self { generators, group }
+        Self {
+            generators,
+            group,
+            change,
+        }
     }
 
     /// The matrices W of the operations, in their order.
@@ -96,7 +149,8 @@ impl<const N: usize> PointSetting<N, Magnetic> {
     /// The group `member` of the magnetic superfamily of the group of `setting`, generated from
     /// the generators of the setting with their time reversal ([`magnetic::generators`]), so that
     /// operation k of a white or black-and-white group is operation k of the setting with its time
-    /// reversal (`docs/conventions.md`, "Operations and their order").
+    /// reversal (`docs/conventions.md`, "Operations and their order"), in the setting of the
+    /// magnetic group that `change` leads to from its standard setting.
     ///
     /// # Panics
     ///
@@ -104,11 +158,20 @@ impl<const N: usize> PointSetting<N, Magnetic> {
     /// generator, where the group exceeds `bound`, and where it does not have the order of
     /// `member`, |F| or 2|F|, which only a black-and-white group can miss: its assignment then
     /// defines no homomorphism onto {1, 1′}. Each is a fault of the crate's data.
-    pub(crate) fn magnetic<K>(setting: Setting<K>, member: Member<'_>, bound: usize) -> Self
+    pub(crate) fn magnetic<K>(
+        setting: Setting<K>,
+        member: Member<'_>,
+        change: CoordinateChange<N>,
+        bound: usize,
+    ) -> Self
     where
         K: PointGroupKey<Operation = PointOp<N>>,
     {
-        let point = Self::generated(magnetic::generators(setting.generators(), member), bound);
+        let point = Self::generated(
+            magnetic::generators(setting.generators(), member),
+            change,
+            bound,
+        );
         assert_eq!(
             point.group.elements().len(),
             member.order(setting.operations().len()),
@@ -178,7 +241,8 @@ where
 /// the time reversal `reversed`: `standard` with `reversed`, then the setting with the time
 /// reversal of its generators that the operations of that group are in each of `bases`, the
 /// columns of each the vectors of the basis in the current one, each setting once, in the order
-/// of the bases.
+/// of the bases, each with the change from the first: the identity, then the first basis that
+/// leads to it.
 ///
 /// # Panics
 ///
@@ -190,20 +254,27 @@ pub(crate) fn settings_in_bases<const N: usize, K>(
     reversed: &[bool],
     bases: &[Matrix<Rational, N>],
     bound: usize,
-) -> Vec<(Setting<K>, Box<[bool]>)>
+) -> Vec<(Setting<K>, Box<[bool]>, CoordinateChange<N>)>
 where
     K: PointGroupKey<Operation = PointOp<N>>,
 {
-    let operations = PointSetting::magnetic(standard, Member::BlackWhite(reversed), bound)
-        .group
-        .elements()
-        .to_vec();
-    let mut settings = vec![(standard, reversed.into())];
+    let identity = CoordinateChange::identity();
+    let operations =
+        PointSetting::magnetic(standard, Member::BlackWhite(reversed), identity, bound)
+            .group
+            .elements()
+            .to_vec();
+    let mut settings = vec![(standard, reversed.into(), identity)];
     for &basis in bases {
-        let setting = assignment_in(standard.key(), &carried(&operations, basis))
+        let (setting, time_reversal) = assignment_in(standard.key(), &carried(&operations, basis))
             .expect("a black-and-white group in the basis of a setting is a setting of its group");
-        if !settings.contains(&setting) {
-            settings.push(setting);
+        if !settings
+            .iter()
+            .any(|(s, t, _)| *s == setting && *t == time_reversal)
+        {
+            let change =
+                CoordinateChange::from_linear(basis).expect("the basis of a setting is invertible");
+            settings.push((setting, time_reversal, change));
         }
     }
     settings

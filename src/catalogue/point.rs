@@ -13,7 +13,7 @@ mod tensors;
 
 use super::point_group::{self, PointGroupKey, PointSetting, Properties, Requirement};
 use super::{Cache, CatalogueKey, CoordinateSystems, Setting, SettingQuery, sealed, select};
-use crate::basis::{BravaisLattice, UniqueAxis};
+use crate::basis::{BravaisLattice, CoordinateChange, UniqueAxis};
 use crate::error::Result;
 use crate::group::{Group, PointLaw};
 use crate::math::Matrix;
@@ -156,6 +156,12 @@ impl sealed::Operations for CrystalClass {
 
     fn settings_of(key: Self) -> &'static [Setting<Self>] {
         key.settings()
+    }
+
+    fn change_from_standard_of(
+        setting: Setting<Self>,
+    ) -> &'static <Self::Operation as sealed::Changes>::Change {
+        &setting.entry().point.change
     }
 }
 
@@ -816,7 +822,7 @@ impl Setting<CrystalClass> {
     /// that one (a vector x′ here is P·x′ there); none for a setting ITA prints.
     pub(crate) fn derivation(self) -> Option<(Setting<CrystalClass>, Matrix<i64, 3>)> {
         match data::settings(self.key)[usize::from(self.number) - 1] {
-            Source::Printed(_) => None,
+            Source::Printed { .. } => None,
             Source::Changed { from, basis } => Some((
                 self.key
                     .setting(from)
@@ -862,23 +868,44 @@ impl ClassEntry {
     fn new(class: CrystalClass) -> Self {
         let data = data::settings(class);
         let mut generators: Vec<Box<[PointOp<3>]>> = Vec::with_capacity(data.len());
+        let mut changes: Vec<CoordinateChange<_>> = Vec::with_capacity(data.len());
         for setting in data {
-            let list = match *setting {
-                Source::Printed(matrices) => matrices.iter().map(|&w| operation(w)).collect(),
-                Source::Changed { from, basis } => point_group::carried(
-                    &generators[from - 1],
-                    basis
+            let (list, change) = match *setting {
+                Source::Printed {
+                    generators: matrices,
+                    basis,
+                } => (
+                    matrices.iter().map(|&w| operation(w)).collect(),
+                    basis.map_or_else(CoordinateChange::identity, |cell| {
+                        CoordinateChange::from_linear(cell.basis())
+                            .expect("the basis of a cell is invertible")
+                    }),
+                ),
+                Source::Changed { from, basis } => {
+                    let basis = basis
                         .basis()
                         .to_rational()
-                        .expect("a setting basis has entries ±1"),
-                )
-                .into_boxed_slice(),
+                        .expect("a setting basis has entries ±1");
+                    (
+                        point_group::carried(&generators[from - 1], basis).into_boxed_slice(),
+                        changes[from - 1]
+                            .then(
+                                &CoordinateChange::from_linear(basis)
+                                    .expect("a setting basis is invertible"),
+                            )
+                            .expect("the changes between the settings have small entries"),
+                    )
+                }
             };
             generators.push(list);
+            changes.push(change);
         }
         let points: Vec<_> = generators
             .into_iter()
-            .map(|generators| PointSetting::generated(generators, CRYSTAL_CLASS_ORDER))
+            .zip(changes)
+            .map(|(generators, change)| {
+                PointSetting::generated(generators, change, CRYSTAL_CLASS_ORDER)
+            })
             .collect();
         // The crystal system is that of the class, the same in each of its settings.
         let properties = Properties::of(&points[0], SYSTEMS);

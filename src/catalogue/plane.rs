@@ -98,6 +98,12 @@ impl sealed::Operations for PlaneGroup {
     fn settings_of(key: Self) -> &'static [Setting<Self>] {
         key.settings()
     }
+
+    fn change_from_standard_of(
+        setting: Setting<Self>,
+    ) -> &'static <Self::Operation as sealed::Changes>::Change {
+        &setting.entry().affine.change
+    }
 }
 
 impl affine_group::sealed::Affine for PlaneGroup {
@@ -222,6 +228,12 @@ impl sealed::Operations for PlanePointGroup {
 
     fn settings_of(key: Self) -> &'static [Setting<Self>] {
         key.settings()
+    }
+
+    fn change_from_standard_of(
+        setting: Setting<Self>,
+    ) -> &'static <Self::Operation as sealed::Changes>::Change {
+        &setting.entry().change
     }
 }
 
@@ -771,12 +783,13 @@ impl PointEntry {
     fn new(key: PlanePointGroup) -> Self {
         let groups: Box<[_]> = data::plane_point_group(key)
             .iter()
-            .map(|generators| {
-                let generators = generators
+            .map(|setting| {
+                let generators = setting
+                    .generators
                     .iter()
                     .map(|&w| PointOp::new(w, (), NonMagnetic).expect(DATA))
                     .collect();
-                PointSetting::generated(generators, PLANE_POINT_GROUP_ORDER)
+                PointSetting::generated(generators, setting.change(), PLANE_POINT_GROUP_ORDER)
             })
             .collect();
         let settings = (1..=groups.len())

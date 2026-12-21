@@ -297,7 +297,7 @@ fixed-dimension catalogue/plane/cartesian.rs the plane point groups, a family of
     fn cartesian_settings() -> &'static Cache<Self, Box<[CartesianSetting<2, NonMagnetic>]>> {
 
 fixed-dimension catalogue/plane/data.rs the selected generators, centrings and asymmetric units of the plane groups and the selected generators of the plane point groups, of two dimensions (data)
-    ) -> &'static [&'static [Matrix<i64, 2>]] {
+    pub(super) const fn plane_point_group(group: PlanePointGroup) -> &'static [SettingData<2>] {
     pub(super) linear: Matrix<i64, 2>,
     pub(super) translation: [Fraction; 2],
     pub(super) type Bound = [i64; 3];
@@ -366,7 +366,7 @@ fixed-dimension catalogue/point/data.rs the selected generators of the crystal c
     const THREEFOLD_111: Matrix<i64, 3> = Matrix::new([[0, 0, 1], [1, 0, 0], [0, 1, 0]]);
     const TWOFOLD_RHOMBOHEDRAL: Matrix<i64, 3> = Matrix::new([[0, 0, -1], [0, -1, 0], [-1, 0, 0]]);
     const MIRROR_RHOMBOHEDRAL: Matrix<i64, 3> = Matrix::new([[0, 0, 1], [0, 1, 0], [1, 0, 0]]);
-    Printed(&'static [Matrix<i64, 3>]),
+    generators: &'static [Matrix<i64, 3>],
     const fn printed(generators: &'static [Matrix<i64, 3>]) -> Source {
     const fn monoclinic(b: &'static [Matrix<i64, 3>], c: &'static [Matrix<i64, 3>]) -> [Source; 3] {
     const TWO: [Source; 3] = monoclinic(&[TWOFOLD_Y], &[TWOFOLD_Z]);

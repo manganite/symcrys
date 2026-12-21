@@ -340,6 +340,12 @@ impl sealed::Operations for MagneticPointGroup {
     fn settings_of(key: Self) -> &'static [Setting<Self>] {
         key.settings()
     }
+
+    fn change_from_standard_of(
+        setting: Setting<Self>,
+    ) -> &'static <Self::Operation as sealed::Changes>::Change {
+        &setting.entry().point.change
+    }
 }
 
 impl PointGroupKey for MagneticPointGroup {}
@@ -405,6 +411,10 @@ struct SettingEntry {
 }
 
 static GROUPS: Cache<MagneticPointGroup, GroupEntry> = Cache::new();
+
+/// The change of coordinates between the settings of a magnetic point group, that of its
+/// operations.
+type Change = <<MagneticPointGroup as sealed::Operations>::Operation as sealed::Changes>::Change;
 
 impl MagneticPointGroup {
     fn entry(self) -> &'static GroupEntry {
@@ -573,16 +583,18 @@ impl GroupEntry {
             MagneticPointGroup::White(class) => class
                 .settings()
                 .iter()
-                .map(|&s| SettingEntry::new(s, Member::White))
+                .map(|&s| SettingEntry::new(s, Member::White, *s.change_from_standard()))
                 .collect(),
             MagneticPointGroup::Grey(class) => class
                 .settings()
                 .iter()
-                .map(|&s| SettingEntry::new(s, Member::Grey))
+                .map(|&s| SettingEntry::new(s, Member::Grey, *s.change_from_standard()))
                 .collect(),
             MagneticPointGroup::BlackWhite(group) => black_white_settings(group)
                 .iter()
-                .map(|(s, reversed)| SettingEntry::new(*s, Member::BlackWhite(reversed)))
+                .map(|(s, reversed, change)| {
+                    SettingEntry::new(*s, Member::BlackWhite(reversed), *change)
+                })
                 .collect(),
         };
         let settings = (1..=groups.len())
@@ -597,8 +609,11 @@ impl GroupEntry {
 }
 
 impl SettingEntry {
-    fn new(class_setting: Setting<CrystalClass>, member: Member<'_>) -> Self {
-        let point = PointSetting::magnetic(class_setting, member, MAGNETIC_POINT_GROUP_ORDER);
+    /// The setting of the group `member` of the magnetic superfamily of the group of
+    /// `class_setting`, to which `change` leads from the standard setting of the magnetic group.
+    fn new(class_setting: Setting<CrystalClass>, member: Member<'_>, change: Change) -> Self {
+        let point =
+            PointSetting::magnetic(class_setting, member, change, MAGNETIC_POINT_GROUP_ORDER);
         Self {
             family: FamilyGroupMap::new(class_setting, point.group.elements()),
             point,
@@ -611,7 +626,9 @@ impl SettingEntry {
 /// The settings of a black-and-white group, each a setting of its class with the time reversal
 /// of each of its generators, computed from its standard setting as
 /// [`MagneticPointGroup::settings`] describes.
-fn black_white_settings(group: BlackWhitePointGroup) -> Vec<(Setting<CrystalClass>, Box<[bool]>)> {
+fn black_white_settings(
+    group: BlackWhitePointGroup,
+) -> Vec<(Setting<CrystalClass>, Box<[bool]>, Change)> {
     let assignment = data::assignment(group);
     let class = assignment.class;
     let standard = class
@@ -620,11 +637,22 @@ fn black_white_settings(group: BlackWhitePointGroup) -> Vec<(Setting<CrystalClas
     // The further bases by the conventional coordinate system of the standard setting.
     let turns: Vec<Matrix<Rational, 3>> = match standard.coordinate_system() {
         CoordinateSystem::Monoclinic => {
-            // Unique axis b, c and a: the settings of the class, whose generators correspond.
+            // Unique axis b, c and a: the settings of the class, whose generators correspond, with
+            // their changes from the standard setting of the class, that of the group.
+            assert!(
+                standard.is_standard(),
+                "a monoclinic black-and-white group has the standard setting of its class"
+            );
             return class
                 .settings()
                 .iter()
-                .map(|&setting| (setting, assignment.reversed.into()))
+                .map(|&setting| {
+                    (
+                        setting,
+                        assignment.reversed.into(),
+                        *setting.change_from_standard(),
+                    )
+                })
                 .collect();
         }
         CoordinateSystem::Orthorhombic => OrthorhombicSetting::ALL[1..]
