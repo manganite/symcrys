@@ -33,6 +33,80 @@ const LINE_GROUPS: &str =
 /// ITA 2016 Table 2.1.1.1, p. 143.
 const TABLE_2_1_1_1: &str = include_str!("../references/itc/vol-a-table-2.1.1.1.md");
 
+/// An entry of ITA 2016 Table 3.2.3.2 (pp. 745–769), a crystal class in one setting, with its
+/// general position.
+#[derive(Debug)]
+pub(crate) struct GeneralPosition {
+    /// The short symbol, as printed.
+    pub(crate) short: String,
+    /// The axes of the entry where the table prints them (`unique axis b`, `hexagonal axes`),
+    /// else empty.
+    pub(crate) axes: String,
+    /// The coordinate triplets, in printed order.
+    pub(crate) triplets: Vec<Coordinates<3>>,
+}
+
+impl GeneralPosition {
+    /// The name of the entry in the transcription of the symmetry operations: the short symbol,
+    /// with its axes after a comma where they are not the standard ones.
+    pub(crate) fn name(&self) -> String {
+        match self.axes.as_str() {
+            "" | "hexagonal axes" => self.short.clone(),
+            axes => format!("{}, {axes}", self.short),
+        }
+    }
+}
+
+/// The general positions of the 32 crystal classes, ITA 2016 Table 3.2.3.2 (pp. 745–769), each
+/// entry in printed order.
+pub(crate) fn general_positions() -> Vec<GeneralPosition> {
+    let mut tables = Document::parse(include_str!(
+        "../references/itc/vol-a-table-3.2.3.2-general-positions.md"
+    ))
+    .tables()
+    .unwrap();
+    assert_eq!(tables.len(), 1, "one table of general positions");
+    let table = tables.remove(0);
+    let column = |name: &str| {
+        table
+            .column(name)
+            .unwrap_or_else(|| panic!("no column {name}"))
+    };
+    let (short, axes, position) = (column("Short"), column("Axes"), column("General position"));
+    let entries: Vec<GeneralPosition> = table
+        .rows
+        .iter()
+        .map(|r| GeneralPosition {
+            short: r[short].clone(),
+            axes: r[axes].clone(),
+            triplets: r[position]
+                .split_whitespace()
+                .map(|t| t.parse().unwrap())
+                .collect(),
+        })
+        .collect();
+    assert!(!entries.is_empty(), "no general positions");
+    entries
+}
+
+/// The entry `name` (its heading up to ` — `) of the symmetry operations of the symmorphic space
+/// groups with a primitive lattice, one entry for each setting of a crystal class, all through the
+/// origin (ITA 2006, Part 7, `references/itc/vol-a-2006-symmetry-operations.md`).
+pub(crate) fn symmetry_operations_entry(name: &str) -> Section<'static> {
+    static DOCUMENT: OnceLock<Document> = OnceLock::new();
+    let document = DOCUMENT.get_or_init(|| {
+        Document::parse(include_str!(
+            "../references/itc/vol-a-2006-symmetry-operations.md"
+        ))
+    });
+    let heading = format!("{name} — ");
+    document
+        .sections()
+        .into_iter()
+        .find(|s| s.level == 2 && s.heading.starts_with(&heading))
+        .unwrap_or_else(|| panic!("no entry {name}"))
+}
+
 /// ITA 2006 Part 7: the asymmetric units, positions and symmetry operations of Pnma, P4₂/mnm,
 /// P6₃/mmc and Ia3̄d (pp. 298–299, 468–469, 600–601, 715–717), and the special positions of Pm3̄m
 /// (p. 673).

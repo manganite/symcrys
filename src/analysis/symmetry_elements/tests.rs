@@ -22,7 +22,6 @@ use crate::math::exact::{self, BigFraction};
 use crate::math::normal_form::nullspace;
 use crate::math::{Matrix, Rational, Vector};
 use crate::op::{AffineOp, NonMagnetic, PointOp};
-use crate::tests::markdown::Document;
 use crate::tolerances::{LARGEST_EXACT_COUNT, SYMMETRY_ELEMENT_COUNT};
 
 mod magnetic;
@@ -1656,28 +1655,11 @@ fn a_point_group_has_the_symmetry_elements_through_the_origin_of_its_symmorphic_
     assert_eq!(plane, printed(&plane_symbols));
 }
 
-/// The general positions of the crystal classes, ITA 2016 Table 3.2.3.2, pp. 745–769.
-const GENERAL_POSITIONS: &str =
-    include_str!("../../../references/itc/vol-a-table-3.2.3.2-general-positions.md");
-
 /// The printed symmetry operations of the entry `name` (its heading up to ` — `) of the symmorphic
-/// space groups with a primitive lattice, one entry for each setting of a crystal class, all
-/// through the origin (ITA 2006, Part 7, `references/itc/vol-a-2006-symmetry-operations.md`):
-/// the text of each numbered line `(n) text`.
+/// space groups with a primitive lattice, ITA 2006 Part 7
+/// (`crate::tests::symmetry_operations_entry`): the text of each numbered line `(n) text`.
 fn symmetry_operations(name: &str) -> Vec<&'static str> {
-    static DOCUMENT: std::sync::OnceLock<Document> = std::sync::OnceLock::new();
-    let document = DOCUMENT.get_or_init(|| {
-        Document::parse(include_str!(
-            "../../../references/itc/vol-a-2006-symmetry-operations.md"
-        ))
-    });
-    let heading = format!("{name} — ");
-    let section = document
-        .sections()
-        .into_iter()
-        .find(|s| s.level == 2 && s.heading.starts_with(&heading))
-        .unwrap_or_else(|| panic!("no entry {name}"));
-    section
+    crate::tests::symmetry_operations_entry(name)
         .lines
         .iter()
         .filter(|l| l.starts_with('('))
@@ -1728,16 +1710,9 @@ fn printed_elements(entries: &[&str]) -> Vec<(SymmetryElementKind, u8, Vec<[i64;
 #[test]
 fn the_symmetry_elements_of_the_crystal_classes_are_those_of_the_printed_operations() {
     let mut entries = 0;
-    for row in GENERAL_POSITIONS
-        .lines()
-        .filter(|l| l.starts_with("| ") && !l.starts_with("| Short"))
-    {
-        let cells: Vec<&str> = row.trim_matches('|').split('|').map(str::trim).collect();
-        let (short, axes) = (cells[0], cells[1]);
-        let linear: Vec<Matrix<i64, 3>> = cells[4]
-            .split_whitespace()
-            .map(|t| t.parse::<Coordinates<3>>().unwrap().linear)
-            .collect();
+    for entry in crate::tests::general_positions() {
+        let (short, axes) = (entry.short.as_str(), entry.axes.as_str());
+        let linear: Vec<Matrix<i64, 3>> = entry.triplets.iter().map(|t| t.linear).collect();
         let setting = CrystalClass::ALL
             .iter()
             .flat_map(|g| g.settings())
@@ -1748,10 +1723,7 @@ fn the_symmetry_elements_of_the_crystal_classes_are_those_of_the_printed_operati
                         .all(|op| linear.contains(op.linear_part()))
             })
             .unwrap_or_else(|| panic!("no setting of {short} {axes}"));
-        let name = match axes {
-            "" | "hexagonal axes" => short.to_string(),
-            _ => format!("{short}, {axes}"),
-        };
+        let name = entry.name();
         matched(
             &format!("{short} {axes}"),
             &printed_elements(&symmetry_operations(&name)),
