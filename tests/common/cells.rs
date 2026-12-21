@@ -61,16 +61,19 @@ pub fn cell_changes() -> Vec<CellChange> {
     rows
 }
 
-/// A matrix of Table 1.5.1.1 as printed, rows separated by `;`, entries by spaces
-/// (`2/3 -1/3 -1/3; 1/3 1/3 -2/3; 1/3 1/3 1/3`).
-pub fn matrix(text: &str) -> Matrix<Rational, 3> {
-    let rows: Vec<Vec<Rational>> = text
+/// The entries of a matrix of Table 1.5.1.1 as printed, rows separated by `;`, entries by spaces
+/// (`2/3 -1/3 -1/3; 1/3 1/3 -2/3; 1/3 1/3 1/3`): each the numerator and the denominator it is
+/// printed with, read without the crate.
+pub fn fractions(text: &str) -> [[(i64, i64); 3]; 3] {
+    let rows: Vec<Vec<(i64, i64)>> = text
         .split(';')
         .map(|row| {
             row.split_whitespace()
                 .map(|x| {
                     let (n, d) = x.split_once('/').unwrap_or((x, "1"));
-                    Rational::new(n.parse().unwrap(), d.parse().unwrap()).unwrap()
+                    let (n, d): (i64, i64) = (n.parse().unwrap(), d.parse().unwrap());
+                    assert!(d > 0, "a positive denominator: {text}");
+                    (n, d)
                 })
                 .collect()
         })
@@ -79,7 +82,12 @@ pub fn matrix(text: &str) -> Matrix<Rational, 3> {
         rows.len() == 3 && rows.iter().all(|r| r.len() == 3),
         "a matrix of order 3: {text}"
     );
-    Matrix::new(std::array::from_fn(|i| std::array::from_fn(|j| rows[i][j])))
+    std::array::from_fn(|i| std::array::from_fn(|j| rows[i][j]))
+}
+
+/// A matrix of Table 1.5.1.1 as printed, its entries exact.
+pub fn matrix(text: &str) -> Matrix<Rational, 3> {
+    Matrix::new(fractions(text).map(|row| row.map(|(n, d)| Rational::new(n, d).unwrap())))
 }
 
 /// The row of Table 1.5.1.1 with the number `number`.

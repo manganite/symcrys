@@ -20,7 +20,6 @@ use common::markdown::{Document, Table};
 use symcrys::{AffineOp, Magnetic, Matrix, PointOp, Rational, SymOp, Vector};
 
 const POSITIONS: &str = "references/itc/vol-a-2016-tables-3.6.3.1-3.6.3.2.md";
-const SEITZ: &str = "references/itc/vol-a-2016-tables-1.4.2-seitz.md";
 const LITVIN: &str = "references/litvin/magnetic-space-groups-2007-general-positions.md";
 const LINE: &str = "references/litvin/magnetic-space-groups-2007-magnetic-line-groups.md";
 
@@ -158,19 +157,15 @@ fn cells<'t>(table: &'t Table, header: &str) -> Vec<&'t str> {
         .unwrap_or_else(|| panic!("the column {header}"))
 }
 
-/// The coordinate triplet of the Seitz symbol `R` of a linear part, from ITA 2016 Table 1.4.2.1.
-fn seitz_triplet(r: &str) -> String {
-    let doc = Document::parse(&common::read(SEITZ));
-    let table = &doc.section("Table 1.4.2.1").unwrap().tables().unwrap()[0];
-    let (symbols, triplets) = (
-        cells(table, "Seitz symbol"),
-        cells(table, "Coordinate triplet"),
-    );
-    let i = symbols
+/// The linear part of the Seitz symbol `R`, from the coordinate triplet that ITA 2016 Table 1.4.2.1
+/// prints for it.
+fn seitz_linear(r: &str) -> Matrix<i64, 3> {
+    let rows = common::seitz::rows("Table 1.4.2.1");
+    let row = rows
         .iter()
-        .position(|s| *s == r)
+        .find(|row| row.symbol == r)
         .unwrap_or_else(|| panic!("the Seitz symbol {r} in Table 1.4.2.1"));
-    triplets[i].to_string()
+    common::seitz::linear(&row.coordinates)
 }
 
 /// A printed vector `1/2,1,0`, or `0` for the zero vector.
@@ -194,12 +189,7 @@ fn seitz(symbol: &str) -> AffineOp<3, Magnetic> {
         .and_then(|b| b.strip_suffix('}'))
         .and_then(|b| b.split_once('|'))
         .unwrap_or_else(|| panic!("a Seitz symbol {{R|t}}: {symbol}"));
-    SymOp::new(
-        Matrix::new(linear(&seitz_triplet(r), "xyz")),
-        vector(t),
-        Magnetic(primed),
-    )
-    .unwrap()
+    SymOp::new(seitz_linear(r), vector(t), Magnetic(primed)).unwrap()
 }
 
 #[test]

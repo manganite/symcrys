@@ -242,17 +242,16 @@ fn plane_point_setting(headline: &str) -> Setting<PlanePointGroup> {
 
 #[test]
 fn every_point_direction_and_edge_of_a_plane_point_group_has_the_printed_site_symmetry_group() {
-    let doc = Document::parse(&common::read("references/itc/vol-a-table-3.2.3.1.md"));
-    let tables = doc.tables().unwrap();
-    let (positions, forms) = (&tables[0].rows, &tables[1].rows);
+    let positions = common::plane_point_groups::positions();
+    let forms = common::plane_point_groups::forms();
     let values = VALUES.map(|v| Rational::try_from(v).unwrap());
     let mut sites = 0;
-    for row in positions {
-        let (headline, letter, oriented) = (&row[0], &row[3], &row[4]);
+    for row in &positions {
+        let (headline, letter, oriented) = (&row.group, &row.letter, &row.site);
         let s = plane_point_setting(headline);
         let expected = plane_group_of(oriented);
         let what = format!("{headline} {letter} {oriented}");
-        let first = row[5].split("; ").next().unwrap();
+        let first = row.coordinates.split("; ").next().unwrap();
         let x = point::<2>(first, &values);
         let site = s.site_symmetry(x).unwrap();
         let found = site.point_group().unwrap();
@@ -270,9 +269,9 @@ fn every_point_direction_and_edge_of_a_plane_point_group_has_the_printed_site_sy
         // The first edge of each edge form of the position.
         for form in forms
             .iter()
-            .filter(|f| f[0] == *headline && f[1] == *letter)
+            .filter(|f| f.group == *headline && f.letter == *letter)
         {
-            let edge = Hkl(integers::<2>(form[5].split("; ").next().unwrap()));
+            let edge = Hkl(integers::<2>(form.edges.split("; ").next().unwrap()));
             let site = s.site_symmetry(edge).unwrap();
             let found = site.point_group().unwrap();
             assert_eq!(found.key(), expected, "{what}: edge {edge:?}");
@@ -281,7 +280,8 @@ fn every_point_direction_and_edge_of_a_plane_point_group_has_the_printed_site_sy
         }
         sites += 1;
     }
-    // 29 positions, 9 of them the origin o; 23 edge forms of the others.
+    // 29 positions, 9 of them the origin o; 23 edge forms of the others: counts of the rows of
+    // the transcription, not printed numbers.
     assert_eq!(positions.len(), 29);
     assert_eq!(sites, 29 + (29 - 9) + 23);
 }
@@ -323,6 +323,7 @@ fn every_position_of_a_plane_group_has_the_printed_site_symmetry_group() {
             rows += 1;
         }
     }
+    // The rows of the transcription, a count of the file, not a printed number.
     assert_eq!(rows, 72);
 }
 

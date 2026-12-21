@@ -10,7 +10,7 @@
 
 mod common;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use common::cells::{self, CellChange, Figure, FigureCell, centring_type, subscript};
 use symcrys::lattices::{
@@ -48,12 +48,9 @@ fn fraction(s: &str) -> Q {
     }
 }
 
+/// A printed matrix of Table 1.5.1.1 in the test's own fractions.
 fn parse(s: &str) -> [[Q; 3]; 3] {
-    let rows: Vec<Vec<Q>> = s
-        .split(';')
-        .map(|r| r.split_whitespace().map(fraction).collect())
-        .collect();
-    std::array::from_fn(|i| std::array::from_fn(|j| rows[i][j]))
+    cells::fractions(s).map(|row| row.map(|(n, d)| q(n, d)))
 }
 
 fn product(a: &[[Q; 3]; 3], b: &[[Q; 3]; 3]) -> [[Q; 3]; 3] {
@@ -527,6 +524,7 @@ fn described_points(figure: &Figure, cell: &FigureCell) -> Vec<Point> {
     }
     let letter = match words.split_once("-centred") {
         Some(("body", _)) => "I".to_string(),
+        Some(("face", _)) => "F".to_string(),
         Some((letter, _)) => letter.to_uppercase(),
         // A cell that the words do not call centred, its symbol a centring type of Table 2.1.1.2
         // (the triple hexagonal cell H).
@@ -545,11 +543,11 @@ fn cell_number(cell: &FigureCell) -> String {
 }
 
 /// The comparisons of the cells of the figures: for each figure the number of its cells that the
-/// test reads, and the number compared.
+/// test reads, and the cells compared, each by its part and basis.
 #[derive(Default)]
 struct Figures {
     selected: BTreeMap<String, usize>,
-    compared: BTreeMap<String, usize>,
+    compared: BTreeMap<String, BTreeSet<String>>,
 }
 
 impl Figures {
@@ -581,7 +579,10 @@ impl Figures {
             "{name} {to:?}: {}",
             cell.described_as
         );
-        *self.compared.entry(name.to_string()).or_default() += 1;
+        self.compared
+            .entry(name.to_string())
+            .or_default()
+            .insert(format!("{} {}", cell.part, cell.basis.join(", ")));
     }
 }
 
@@ -661,18 +662,36 @@ fn tetragonal_and_hexagonal_figures(figures: &mut Figures) {
     }
 }
 
-/// Figs. 1.5.1.3 and 1.5.1.4 (p. 80): the primitive cell of each I and F lattice.
+/// Figs. 1.5.1.3 and 1.5.1.4 (p. 80): the centred cell of each I and F lattice, its lattice points
+/// those its words name, and the primitive cell P beside it.
 fn centred_figures(figures: &mut Figures) {
     for name in ["Fig. 1.5.1.3", "Fig. 1.5.1.4"] {
         let figure = cells::figure(name);
-        let (centred, primitive) = (&figure.cells[0], &figure.cells[1]);
-        assert_eq!(primitive.symbol, "P", "{name}");
-        let letter = centred.symbol.as_str();
+        let cells = figures.select(name, &figure, |_| true);
+        let named = |symbol: &str| -> &FigureCell {
+            let mut found = cells.iter().filter(|c| c.symbol == symbol);
+            let cell = found
+                .next()
+                .unwrap_or_else(|| panic!("{name}: no cell {symbol}"));
+            assert!(found.next().is_none(), "{name}: two cells {symbol}");
+            cell
+        };
+        let primitive = named("P");
+        let letters: Vec<&str> = cells
+            .iter()
+            .map(|c| c.symbol.as_str())
+            .filter(|s| *s != "P")
+            .collect();
+        let [letter] = letters[..] else {
+            panic!("{name}: one centred cell")
+        };
+        let centred = named(letter);
         let systems = ["Orthorhombic", "Tetragonal", "Cubic"].map(String::from);
         let changes = primitive_cells(letter, &systems);
-        figures.selected.insert(name.to_string(), changes.len());
+        assert!(!changes.is_empty(), "{name}");
         let vectors = centrings(letter, None, None);
         for (from, to) in changes {
+            figures.compare(name, &figure, centred, (from, &vectors), from);
             figures.compare(name, &figure, primitive, (from, &vectors), to);
         }
     }
@@ -692,5 +711,10 @@ fn the_cells_are_centred_as_the_figures_print() {
     for (name, n) in &figures.selected {
         assert!(*n > 0, "{name}: no cells read");
     }
-    assert_eq!(figures.compared, figures.selected);
+    let compared: BTreeMap<String, usize> = figures
+        .compared
+        .iter()
+        .map(|(name, cells)| (name.clone(), cells.len()))
+        .collect();
+    assert_eq!(compared, figures.selected);
 }

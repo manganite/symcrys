@@ -217,29 +217,22 @@ fn the_symbols_of_1952_name_the_plane_groups_of_table_2_1_3_2_and_mm_and_p211_na
 /// The groups of a cell of point groups, "3, 6 (L), 3m, 6mm (H)": each with whether it is marked
 /// as a Laue group.
 fn marked_groups(cell: &str) -> Vec<(PlanePointGroup, bool)> {
-    cell.split(", ")
+    common::systems::marked_groups(cell)
+        .into_iter()
         .map(|g| {
-            let (name, laue) = match g.split_once(' ') {
-                Some((name, "(L)" | "(H)")) => (name, true),
-                None => (g, false),
-                _ => panic!("a point group with a mark: {g}"),
-            };
-            (plane_point_group(name).expect("a plane point group"), laue)
+            (
+                plane_point_group(&g.symbol).expect("a plane point group"),
+                g.is_laue(),
+            )
         })
         .collect()
 }
 
 #[test]
 fn the_crystal_systems_of_the_plane_are_as_table_2_1_1_1_prints_them() {
-    let text = common::read("references/itc/vol-a-table-2.1.1.1.md");
-    let document = Document::parse(&text);
-    let table = document
-        .section("Two dimensions")
-        .unwrap()
-        .tables()
-        .unwrap()
-        .remove(0);
+    let table = common::systems::block(2);
     let column = |name: &str| table.column(name).unwrap();
+    // The rows of the block, a count of the file, not a printed number.
     assert_eq!(table.rows.len(), 4);
     for row in &table.rows {
         let s = system(&row[column("Crystal system")]);
@@ -290,22 +283,14 @@ fn the_crystal_systems_of_the_plane_are_as_table_2_1_1_1_prints_them() {
 
 #[test]
 fn the_plane_point_groups_have_the_settings_and_general_positions_of_table_3_2_3_1() {
-    let text = common::read("references/itc/vol-a-table-3.2.3.1.md");
-    let document = Document::parse(&text);
-    let table = document
-        .section("Positions")
-        .unwrap()
-        .tables()
-        .unwrap()
-        .remove(0);
-    let column = |name: &str| table.column(name).unwrap();
+    let positions = common::plane_point_groups::positions();
     // The headline symbols in printed order, each with its general position, the first row.
     let mut headlines: Vec<(&str, &str, usize)> = Vec::new();
-    for row in &table.rows {
-        let symbol = row[column("Group")].as_str();
+    for row in &positions {
+        let symbol = row.group.as_str();
         if headlines.last().is_none_or(|h| h.0 != symbol) {
-            let multiplicity = row[column("Multiplicity")].parse().unwrap();
-            headlines.push((symbol, &row[column("Coordinates")], multiplicity));
+            let multiplicity = row.multiplicity.parse().unwrap();
+            headlines.push((symbol, &row.coordinates, multiplicity));
         }
     }
     // Every setting but `11m`, the setting of `m` of the frieze groups `p11m` and `p11g` (ITC
@@ -353,14 +338,7 @@ fn the_plane_point_groups_have_the_settings_and_general_positions_of_table_3_2_3
 fn the_properties_of_the_plane_point_groups_follow_from_tables_3_2_3_1_and_2_1_1_1() {
     // Centrosymmetric: holding −I, the twofold rotation, the group is its own Laue class, as Table
     // 2.1.1.1 marks it.
-    let text = common::read("references/itc/vol-a-table-2.1.1.1.md");
-    let document = Document::parse(&text);
-    let table = document
-        .section("Two dimensions")
-        .unwrap()
-        .tables()
-        .unwrap()
-        .remove(0);
+    let table = common::systems::block(2);
     let column = table.column("Crystallographic point groups").unwrap();
     let laue: BTreeSet<PlanePointGroup> = table
         .rows
@@ -378,29 +356,16 @@ fn the_properties_of_the_plane_point_groups_follow_from_tables_3_2_3_1_and_2_1_1
     // Polar: a direction fixed by every operation is a line of points of multiplicity 1, a
     // position of multiplicity 1 with a free coordinate. Enantiomorphic: without a reflection,
     // which fixes the points of its line, no site symmetry holds `m`.
-    let text = common::read("references/itc/vol-a-table-3.2.3.1.md");
-    let document = Document::parse(&text);
-    let table = document
-        .section("Positions")
-        .unwrap()
-        .tables()
-        .unwrap()
-        .remove(0);
-    let column = |name: &str| table.column(name).unwrap();
+    let positions = common::plane_point_groups::positions();
     for &p in PlanePointGroup::ALL {
         let symbol = p.standard_setting().symbol();
-        let rows: Vec<&Vec<String>> = table
-            .rows
-            .iter()
-            .filter(|row| row[column("Group")] == symbol)
-            .collect();
+        let rows: Vec<&common::plane_point_groups::PlanePosition> =
+            positions.iter().filter(|row| row.group == symbol).collect();
         assert!(!rows.is_empty(), "{symbol}");
-        let polar = rows.iter().any(|row| {
-            row[column("Multiplicity")] == "1" && row[column("Coordinates")].contains(['x', 'y'])
-        });
-        let reflection = rows
+        let polar = rows
             .iter()
-            .any(|row| row[column("Site symmetry")].contains('m'));
+            .any(|row| row.multiplicity == "1" && row.coordinates.contains(['x', 'y']));
+        let reflection = rows.iter().any(|row| row.site.contains('m'));
         assert_eq!(p.is_polar(), polar, "{symbol}");
         assert_eq!(p.is_enantiomorphic(), !reflection, "{symbol}");
     }

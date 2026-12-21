@@ -19,8 +19,12 @@ pub mod markdown;
 pub mod pins;
 pub mod plane;
 pub mod plane_groups;
+pub mod plane_point_groups;
 pub mod point_positions;
 pub mod results;
+pub mod seitz;
+pub mod systems;
+pub mod triplets;
 
 use std::path::{Path, PathBuf};
 

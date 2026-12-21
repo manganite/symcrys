@@ -445,8 +445,7 @@ fn transcribed(shubnikov: &str) -> String {
 
 #[test]
 fn every_group_of_the_table_has_its_printed_symbols() {
-    let doc = Document::parse(&common::read("references/itc/vol-d-table-1.5.2.3.md"));
-    let table = &doc.tables().unwrap()[0];
+    let table = &common::magnetic::table_1_5_2_3();
     let column = |name: &str| table.column(name).unwrap();
     let (schoenflies, shubnikov, short, full) = (
         column("Schoenflies"),

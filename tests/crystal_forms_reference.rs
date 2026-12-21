@@ -69,6 +69,7 @@ fn tables() -> Vec<Vec<Vec<String>>> {
 #[test]
 fn every_kind_has_its_printed_names_faces_and_eigensymmetry() {
     let rows = tables().remove(0);
+    // The rows of the transcription, a count of the file, not a printed number.
     assert_eq!(rows.len(), 47);
     for (row, t) in rows.iter().zip(CrystalFormType::ALL) {
         assert_eq!(t.names(), names(&row[1]), "{}", row[0]);

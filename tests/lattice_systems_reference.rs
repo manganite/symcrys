@@ -74,7 +74,7 @@ fn table(path: &str) -> Table {
 /// The rows of Table 2.1.1.1 in three dimensions with the family and the system of the rows they
 /// continue, which leave those cells empty.
 fn rows_2_1_1_1() -> Vec<(CrystalFamily, CrystalSystem, String, Vec<String>)> {
-    let t = table("references/itc/vol-a-table-2.1.1.1.md");
+    let t = common::systems::block(3);
     let (f, s, p, b) = (
         t.column("Crystal family").unwrap(),
         t.column("Crystal system").unwrap(),
@@ -144,8 +144,10 @@ fn the_lattice_systems_have_the_holohedries_of_table_1_3_4_1_marked_h_in_table_2
     // The classes marked (H) in Table 2.1.1.1 are the holohedries, each once.
     let marked: BTreeSet<CrystalClass> = rows_2_1_1_1()
         .iter()
-        .flat_map(|r| r.2.split(", ").map(str::to_string).collect::<Vec<_>>())
-        .filter_map(|g| g.strip_suffix(" (H)").map(|n| class(n).unwrap()))
+        .filter(|r| !r.2.is_empty())
+        .flat_map(|r| common::systems::marked_groups(&r.2))
+        .filter(common::systems::MarkedGroup::is_holohedry)
+        .map(|g| class(&g.symbol).unwrap())
         .collect();
     let holohedries: BTreeSet<CrystalClass> = printed.iter().map(|p| p.1).collect();
     assert_eq!(marked, holohedries);
@@ -263,7 +265,7 @@ fn plane_system(name: &str) -> PlaneCrystalSystem {
 
 #[test]
 fn every_crystal_system_of_the_plane_has_the_family_table_2_1_1_1_prints() {
-    let t = section_table("references/itc/vol-a-table-2.1.1.1.md", "Two dimensions");
+    let t = common::systems::block(2);
     let (f, s) = (
         t.column("Crystal family").unwrap(),
         t.column("Crystal system").unwrap(),
@@ -336,7 +338,7 @@ fn the_lattice_systems_have_the_lattice_point_groups_of_table_3_1_1_1() {
 
 #[test]
 fn the_lattice_systems_of_the_plane_are_those_of_the_bravais_lattices_of_table_2_1_1_1() {
-    let t = section_table("references/itc/vol-a-table-2.1.1.1.md", "Two dimensions");
+    let t = common::systems::block(2);
     let (s, p, b) = (
         t.column("Crystal system").unwrap(),
         t.column("Crystallographic point groups").unwrap(),
@@ -381,7 +383,7 @@ fn the_lattice_systems_of_the_plane_are_those_of_the_bravais_lattices_of_table_2
 
 #[test]
 fn every_crystal_family_has_the_symbol_table_2_1_1_1_prints() {
-    let t = table("references/itc/vol-a-table-2.1.1.1.md");
+    let t = common::systems::block(3);
     let (f, s) = (
         t.column("Crystal family").unwrap(),
         t.column("Symbol").unwrap(),
@@ -401,7 +403,7 @@ fn every_crystal_family_has_the_symbol_table_2_1_1_1_prints() {
 
 #[test]
 fn every_crystal_family_of_the_plane_has_the_symbol_table_2_1_1_1_prints() {
-    let t = section_table("references/itc/vol-a-table-2.1.1.1.md", "Two dimensions");
+    let t = common::systems::block(2);
     let (f, s) = (
         t.column("Crystal family").unwrap(),
         t.column("Symbol").unwrap(),
@@ -431,7 +433,7 @@ fn every_crystal_family_of_the_plane_has_the_symbol_table_2_1_1_1_prints() {
 /// columns of its one row, and the crate has no crystal family of the line.
 #[test]
 fn the_line_has_no_crystal_family_symbol_in_table_2_1_1_1() {
-    let t = section_table("references/itc/vol-a-table-2.1.1.1.md", "One dimension");
+    let t = common::systems::block(1);
     let (f, s) = (
         t.column("Crystal family").unwrap(),
         t.column("Symbol").unwrap(),
@@ -453,7 +455,7 @@ fn centring_points(section: &str) -> Vec<(String, String, usize)> {
 /// The centrings in brackets after a lattice `S` in its cell of Table 2.1.1.1: `mC`, `mA`, `mI`
 /// of "mP, mS (d) (mC, mA, mI)".
 fn centrings_of_s(lattice: BravaisLattice) -> Vec<String> {
-    let t = table("references/itc/vol-a-table-2.1.1.1.md");
+    let t = common::systems::block(3);
     let b = t.column("Bravais lattices").unwrap();
     let cell = t
         .rows

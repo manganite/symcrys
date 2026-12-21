@@ -33,26 +33,7 @@ fn entry_setting(short: &str, axes: &str) -> (CrystalClass, usize) {
 
 /// A coordinate triplet such as `-x+y,-x,z` as the matrix whose rows are its components.
 fn triplet(s: &str) -> Matrix<i64, 3> {
-    let rows: Vec<[i64; 3]> = s
-        .split(',')
-        .map(|component| {
-            let mut row = [0; 3];
-            let mut sign = 1;
-            for c in component.chars() {
-                match c {
-                    '-' => sign = -1,
-                    '+' => sign = 1,
-                    'x' | 'y' | 'z' => {
-                        row[usize::from(c as u8 - b'x')] += sign;
-                        sign = 1;
-                    }
-                    _ => panic!("a triplet of x, y, z: {s}"),
-                }
-            }
-            row
-        })
-        .collect();
-    Matrix::new(rows.try_into().expect("three components"))
+    Matrix::new(common::triplets::linear(s))
 }
 
 /// The rows of the first table of a transcription.

@@ -7,8 +7,9 @@ use symcrys::{Matrix, Rational, Vector};
 pub fn coordinates(s: &str) -> (Matrix<i64, 2>, Vector<Rational, 2>) {
     let mut w = [[0; 2]; 2];
     let mut t = [Rational::ZERO; 2];
-    for (i, component) in s.split(',').enumerate() {
-        assert!(i < 2, "two coordinates: {s}");
+    let components: Vec<&str> = s.split(',').collect();
+    assert_eq!(components.len(), 2, "two coordinates: {s}");
+    for (i, component) in components.into_iter().enumerate() {
         let mut terms: Vec<String> = Vec::new();
         for c in component.chars() {
             if (c == '+' || c == '-') && terms.last().is_some_and(|t| !t.is_empty()) {
@@ -25,7 +26,14 @@ pub fn coordinates(s: &str) -> (Matrix<i64, 2>, Vector<Rational, 2>) {
                 None => (1, term.trim_start_matches('+')),
             };
             let (coefficient, letter) = match body.char_indices().find(|(_, c)| c.is_alphabetic()) {
-                Some((at, c)) => (body[..at].parse::<i64>().unwrap_or(1), Some(c)),
+                // A coefficient printed before the letter, 1 where none is printed.
+                Some((0, c)) => (1, Some(c)),
+                Some((at, c)) => (
+                    body[..at]
+                        .parse::<i64>()
+                        .unwrap_or_else(|_| panic!("a coefficient: {s}")),
+                    Some(c),
+                ),
                 None => (0, None),
             };
             match letter {
