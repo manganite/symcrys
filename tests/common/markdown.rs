@@ -1,7 +1,8 @@
 //! The Markdown of the transcriptions in `references/`: a title, a head note with the source,
-//! sections under headings, `name: value` fields, and pipe tables with a header row and a separator
-//! row, in which `\|` is a literal bar. Lines inside code fences (three backticks) are neither headings nor
-//! table rows.
+//! sections under headings, `name: value` fields, blocks of lines under a title line that ends
+//! with `:`, and pipe tables with a header row and a separator row, in which `\|` is a literal
+//! bar. Lines inside code fences (three backticks) are neither headings, block titles nor table
+//! rows.
 
 /// A transcription: its lines, with the headings indexed.
 pub struct Document {
@@ -15,6 +16,15 @@ pub struct Section<'a> {
     /// The number of `#` marks.
     pub level: usize,
     /// The lines after the heading.
+    pub lines: &'a [String],
+}
+
+/// A block of a section: a title line that ends with `:` and the lines from the first line after
+/// it that is not blank up to the next blank line or the end of the section.
+pub struct Block<'a> {
+    /// The title line without its `:`.
+    pub title: &'a str,
+    /// The lines of the block.
     pub lines: &'a [String],
 }
 
@@ -138,6 +148,39 @@ impl<'a> Section<'a> {
     /// The tables of the section, in order.
     pub fn tables(&self) -> Result<Vec<Table>, String> {
         tables(self.lines)
+    }
+
+    /// The blocks of the section, in order.
+    pub fn blocks(&self) -> Vec<Block<'a>> {
+        let lines = self.lines;
+        let code = in_code(lines);
+        let blank = |j: &usize| lines[*j].trim().is_empty();
+        (0..lines.len())
+            .filter(|&i| !code[i])
+            .filter_map(|i| {
+                let title = lines[i].trim_end().strip_suffix(':')?;
+                let start = (i + 1..lines.len())
+                    .find(|j| !blank(j))
+                    .unwrap_or(lines.len());
+                let end = (start..lines.len()).find(blank).unwrap_or(lines.len());
+                Some(Block {
+                    title,
+                    lines: &lines[start..end],
+                })
+            })
+            .collect()
+    }
+
+    /// The blocks whose title begins with `name`, in order.
+    pub fn blocks_named(&self, name: &str) -> Vec<Block<'a>> {
+        let mut blocks = self.blocks();
+        blocks.retain(|b| b.title.starts_with(name));
+        blocks
+    }
+
+    /// The first block whose title begins with `name`.
+    pub fn block(&self, name: &str) -> Option<Block<'a>> {
+        self.blocks_named(name).into_iter().next()
     }
 }
 

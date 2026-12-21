@@ -13,6 +13,8 @@
 
 mod common;
 
+use common::markdown::Document;
+
 use symcrys::{
     AffineOp, AffineOperationDescription, AffineOperationKind, Coordinates, Matrix, NonMagnetic,
     Rational, Sense, Vector,
@@ -41,7 +43,8 @@ fn coordinates(text: &str) -> Coordinates<3> {
         .unwrap_or_else(|_| panic!("printed coordinates: {text}"))
 }
 
-/// The groups of the transcription: their general positions and their blocks of operations, the
+/// The groups of the transcription, its sections with a general position (the section of Pm3̄m
+/// holds its special positions only): their general positions and their blocks of operations, the
 /// second block of Ia3̄d with the centring that follows its operations.
 struct Group {
     heading: String,
@@ -51,50 +54,46 @@ struct Group {
 
 fn groups() -> Vec<Group> {
     let text = common::read(OPERATIONS);
-    let mut groups: Vec<Group> = Vec::new();
-    // 0: none, 1: general position, 2: symmetry operations.
-    let mut block = 0;
-    for line in text.lines() {
-        if let Some(heading) = line.strip_prefix("## ") {
-            groups.push(Group {
-                heading: heading.to_string(),
-                general: Vec::new(),
-                blocks: Vec::new(),
-            });
-            block = 0;
-        } else if line.starts_with("General position") {
-            block = 1;
-        } else if line.starts_with("Symmetry operations") {
-            let centring = if line.contains("(1/2,1/2,1/2)+ set") {
-                vector("1/2,1/2,1/2")
-            } else {
-                Vector::new([Rational::ZERO; 3])
-            };
-            groups
-                .last_mut()
-                .expect("a group")
-                .blocks
-                .push((centring, Vec::new()));
-            block = 2;
-        } else if let Some((_, body)) = line
-            .strip_prefix('(')
-            .and_then(|rest| rest.split_once(") "))
-            .filter(|(n, _)| n.bytes().all(|b| b.is_ascii_digit()))
-        {
-            let group = groups.last_mut().expect("a group");
-            match block {
-                1 => group.general.push(coordinates(body)),
-                2 => group
-                    .blocks
-                    .last_mut()
-                    .expect("a block")
-                    .1
-                    .push(body.to_string()),
-                _ => panic!("an entry outside a block: {line}"),
-            }
-        }
-    }
-    groups
+    let document = Document::parse(&text);
+    document
+        .sections()
+        .iter()
+        .filter(|s| s.level == 2)
+        .filter_map(|section| {
+            let general = section.block("General position")?;
+            let blocks = section
+                .blocks_named("Symmetry operations")
+                .iter()
+                .map(|block| {
+                    let centring = if block.title.contains("(1/2,1/2,1/2)+ set") {
+                        vector("1/2,1/2,1/2")
+                    } else {
+                        Vector::new([Rational::ZERO; 3])
+                    };
+                    let entries = block.lines.iter().map(|l| entry(l).to_string()).collect();
+                    (centring, entries)
+                })
+                .collect();
+            Some(Group {
+                heading: section.heading.to_string(),
+                general: general
+                    .lines
+                    .iter()
+                    .map(|l| coordinates(entry(l)))
+                    .collect(),
+                blocks,
+            })
+        })
+        .collect()
+}
+
+/// The text of a numbered entry `(n) text` of a block.
+fn entry(line: &str) -> &str {
+    line.strip_prefix('(')
+        .and_then(|rest| rest.split_once(") "))
+        .filter(|(n, _)| n.bytes().all(|b| b.is_ascii_digit()))
+        .unwrap_or_else(|| panic!("a numbered entry: {line}"))
+        .1
 }
 
 /// What one printed entry says: kind, n, sense, screw or glide vector, the operation for a

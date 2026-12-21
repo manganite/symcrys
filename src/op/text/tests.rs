@@ -1,6 +1,10 @@
 use super::*;
 use crate::op::{AffineOp, Magnetic, NonMagnetic, PointOp};
 
+/// ITA 2016 Tables 3.6.3.1–3.6.3.2, pp. 861–862.
+const TABLES_3_6_3: &str =
+    include_str!("../../../references/itc/vol-a-2016-tables-3.6.3.1-3.6.3.2.md");
+
 fn r(n: i64, d: i64) -> Rational {
     Rational::new(n, d).unwrap()
 }
@@ -32,20 +36,31 @@ fn refusal<T: FromStr<Err = Error> + fmt::Debug>(text: &str) -> String {
 #[test]
 fn operations_are_written_as_coordinates_and_magnetic_ones_with_the_image_of_the_moment() {
     let zero = Rational::ZERO;
-    // The rotation 3⁺ of hexagonal axes and the screw rotation 6₁ (ITA 2016 Table 1.4.2.3, p. 52).
+    // The rotation 3⁺ of hexagonal axes is written as the row of ITA 2016 Table 1.4.2.2 (p. 52)
+    // that prints it; the screw rotation 6₁, the 6⁺ of the row x-y,x,z of the same table with the
+    // translation 1/6 along c, with its translation (the table prints no translations).
     let three = PointOp::<3>::new(
         Matrix::new([[0, -1, 0], [1, -1, 0], [0, 0, 1]]),
         (),
         NonMagnetic,
     )
     .unwrap();
-    assert_eq!(three.to_string(), "-y,x-y,z");
-    let screw = AffineOp::<3>::new(
-        Matrix::new([[1, -1, 0], [1, 0, 0], [0, 0, 1]]),
-        Vector::new([zero, zero, r(1, 6)]),
-        NonMagnetic,
-    )
-    .unwrap();
+    let row = crate::tests::seitz::<3>("1.4.2.2", &three.to_string());
+    assert_eq!(
+        (row.linear, row.symbol.as_str(), row.sense),
+        (
+            *three.linear_part(),
+            "3",
+            Some(crate::analysis::Sense::Plus)
+        )
+    );
+    let six = crate::tests::seitz::<3>("1.4.2.2", "x-y,x,z");
+    assert_eq!(
+        (six.symbol.as_str(), six.sense),
+        ("6", Some(crate::analysis::Sense::Plus))
+    );
+    let screw =
+        AffineOp::<3>::new(six.linear, Vector::new([zero, zero, r(1, 6)]), NonMagnetic).unwrap();
     assert_eq!(screw.to_string(), "x-y,x,z+1/6");
     // det(W)·W, negated with time reversal: the moment shows the prime.
     for (rows, reverses, text) in [
@@ -102,10 +117,15 @@ fn the_spellings_of_print_are_read_as_the_operation() {
         [r(1, 2), zero, zero],
         false,
     );
-    // As ITA 2016 Table 3.6.3.2 (p. 862) prints it, the overbars combining (U+0304, U+0305),
-    // a macron (U+00AF) and precomposed (ȳ U+0233, ū U+016B), with spaces.
+    // The row -x+1/2,-y,z of ITA 2016 Table 3.6.3.2 (p. 862), as transcribed, and spelled as
+    // print writes it: the overbars combining (U+0304, U+0305), a macron (U+00AF) and
+    // precomposed (ȳ U+0233, ū U+016B), with spaces.
+    let general = crate::tests::table(TABLES_3_6_3, "Table 3.6.3.2");
+    let printed = crate::tests::row(&general, "Coordinate triplet", "-x+1/2,-y,z");
+    let moment = &printed[general.column("Moment").unwrap()];
+    let transcribed = format!("{} {moment}", printed[1]);
+    assert_eq!(transcribed.parse::<AffineOp<3, Magnetic>>(), Ok(two));
     for text in [
-        "-x+1/2,-y,z [-u,-v,w]",
         "-x+1/2,-y,z[-u,-v,w]",
         "x\u{304}+1/2, \u{233}, z [\u{16b}, v\u{305}, w]",
         "x\u{af}+1/2,y\u{304},z [u\u{304},v\u{304},w]",

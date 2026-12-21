@@ -232,15 +232,26 @@ fn the_most_special_position_within_the_tolerance_wins_and_the_nearest_of_equal_
 
 #[test]
 fn the_wyckoff_position_of_the_origin_has_the_printed_site_symmetry() {
-    for (group, symbol) in [
-        (PlaneGroup::P4gm, "4.."),
-        (PlaneGroup::Pg, "1"),
-        (PlaneGroup::C2mm, "2mm"),
-        (PlaneGroup::P31m, "3.m"),
+    // The printed position whose coordinates hold 0,0, or the general position where none does
+    // (ITA 2016 Chapter 2.2, pp. 176–192).
+    let printed = crate::tests::plane_groups();
+    for group in [
+        PlaneGroup::P4gm,
+        PlaneGroup::Pg,
+        PlaneGroup::C2mm,
+        PlaneGroup::P31m,
     ] {
+        let k = PlaneGroup::ALL.iter().position(|&g| g == group).unwrap();
+        let positions = &printed[k].positions;
+        let site = positions
+            .iter()
+            .find(|p| p.coordinates.iter().any(|c| c == "0,0"))
+            .unwrap_or(&positions[0])
+            .site
+            .as_str();
         let origin = Vector::<Rational, 2>::zero();
         let position = group.standard_setting().wyckoff_position(origin).unwrap();
-        assert_eq!(position.site_symmetry_symbol(), symbol, "{group:?}");
+        assert_eq!(position.site_symmetry_symbol(), site, "{group:?}");
     }
 }
 
@@ -411,41 +422,49 @@ fn a_point_of_a_setting_written_as_0_where_its_coordinate_rounds_to_1_has_the_tr
     }
 }
 
+/// The point x of the line where printed coordinates are a number, 1/3 for x; and the images
+/// those coordinates give it, modulo 1, sorted.
+fn printed_point(coordinates: &[String]) -> (Rational, Vec<Rational>) {
+    let at = |c: &str| -> Rational {
+        let c: Coordinates<1> = c.parse().unwrap();
+        let x = Vector::new([r(1, 3)]);
+        let image = c.linear.to_rational().unwrap().checked_apply(&x).unwrap();
+        image.checked_add(&c.constant).unwrap()[0].fract()
+    };
+    let mut images: Vec<Rational> = coordinates.iter().map(|c| at(c)).collect();
+    images.sort();
+    (at(&coordinates[0]), images)
+}
+
 #[test]
 fn the_points_of_the_line_groups_have_the_positions_printed() {
-    // ITA 2016 § 2.1.3.16, p. 172: p1 has the general position x alone; pm the general
-    // position x, -x and the special positions 0 and 1/2 with site symmetry m.
-    let p1 = LineGroup::P1.standard_setting();
-    let third = Vector::new([r(1, 3)]);
-    let position = p1.wyckoff_position(third).unwrap();
-    assert_eq!(
-        (position.multiplicity(), position.site_symmetry_symbol()),
-        (1, "1")
-    );
-    assert_eq!(p1.orbit(third).unwrap().len(), 1);
-    let pm = LineGroup::Pm.standard_setting();
-    for (x, multiplicity, site) in [(r(0, 1), 1, "m"), (r(1, 2), 1, "m"), (r(1, 3), 2, "1")] {
-        let point = Vector::new([x]);
-        let position = pm.wyckoff_position(point).unwrap();
-        assert_eq!(
-            (position.multiplicity(), position.site_symmetry_symbol()),
-            (multiplicity, site),
-            "{x}"
-        );
-        let symmetry = pm.site_symmetry(point).unwrap();
-        assert_eq!(symmetry.multiplicity, multiplicity, "{x}");
-        let mut images: Vec<Rational> = pm
-            .orbit(point)
-            .unwrap()
-            .iter()
-            .map(|e| e.image[0])
-            .collect();
-        images.sort();
-        let mut expected = vec![x, (-x).checked_add(Rational::ONE).unwrap()];
-        expected.retain(|y| *y < Rational::ONE);
-        expected.sort();
-        expected.dedup();
-        assert_eq!(images, expected, "{x}");
+    // Litvin (2007), Table 3 - 1D, the positions of p1 and pm (≡ p-1): a point of each, the
+    // point printed or 1/3 for x, has the printed multiplicity and site symmetry, and its orbit
+    // is the printed coordinates.
+    let printed = crate::analysis::wyckoff::tests::printed_line_group_positions();
+    assert_eq!(printed.len(), LineGroup::ALL.len());
+    for (&group, rows) in LineGroup::ALL.iter().zip(&printed) {
+        let setting = group.standard_setting();
+        for (multiplicity, _, site, coordinates) in rows {
+            let (x, expected) = printed_point(coordinates);
+            let point = Vector::new([x]);
+            let position = setting.wyckoff_position(point).unwrap();
+            assert_eq!(
+                (position.multiplicity(), position.site_symmetry_symbol()),
+                (*multiplicity, site.as_str()),
+                "{group:?} {x}"
+            );
+            let symmetry = setting.site_symmetry(point).unwrap();
+            assert_eq!(symmetry.multiplicity, *multiplicity, "{group:?} {x}");
+            let mut images: Vec<Rational> = setting
+                .orbit(point)
+                .unwrap()
+                .iter()
+                .map(|e| e.image[0])
+                .collect();
+            images.sort();
+            assert_eq!(images, expected, "{group:?} {x}");
+        }
     }
 }
 
@@ -470,7 +489,8 @@ fn made() -> SpaceGroupSettings {
         .into_iter()
         .zip(printed_special_positions())
         .zip(SYSTEMS)
-        .map(|((group, printed), system)| {
+        .map(|((group, (heading, printed)), system)| {
+            assert_eq!(heading, group.heading);
             let law = AffineLaw::new(TranslationLattice::full());
             let all = Group::from_elements(law, &group.ops, group.ops.len()).unwrap();
             let affine: &'static AffineSetting<3> = Box::leak(Box::new(AffineSetting {
@@ -616,15 +636,30 @@ fn a_point_in_floating_point_near_a_printed_special_position_of_a_space_group_li
 
 #[test]
 fn a_point_of_a_line_group_in_floating_point_is_set_onto_its_reflection_point() {
-    // pm (ITA 2016 § 2.1.3.16, p. 172): the reflection points 0 and 1/2 hold the site symmetry m;
-    // a point within the tolerance of one is set onto it, −10⁻⁷ onto 0 modulo 1.
+    // pm (Litvin (2007), Table 3 - 1D): the reflection points of its special positions, 0 and
+    // 1/2, hold the site symmetry m; a point within the tolerance of one, on either side and
+    // modulo 1, is set onto it; 1/3 of the general position stays.
     let pm = LineGroup::Pm.standard_setting();
-    for (x, point, multiplicity) in [
-        (0.5 + 1e-7, 0.5, 1),
-        (-1e-7, 0.0, 1),
-        (1.0 - 1e-7, 0.0, 1),
-        (1.0 / 3.0, 1.0 / 3.0, 2),
-    ] {
+    let k = LineGroup::ALL
+        .iter()
+        .position(|&g| g == LineGroup::Pm)
+        .unwrap();
+    let mut cases: Vec<(f64, f64, usize)> = Vec::new();
+    for (multiplicity, _, _, coordinates) in
+        &crate::analysis::wyckoff::tests::printed_line_group_positions()[k]
+    {
+        match coordinates[0].parse::<Rational>() {
+            Ok(p) => {
+                let p = p.to_f64();
+                for x in [p + 1e-7, p - 1e-7, p + 1.0 - 1e-7] {
+                    cases.push((x, p, *multiplicity));
+                }
+            }
+            Err(_) => cases.push((1.0 / 3.0, 1.0 / 3.0, *multiplicity)),
+        }
+    }
+    assert_ne!(cases, []);
+    for (x, point, multiplicity) in cases {
         let site = pm
             .site_symmetry_with(Vector::new([x]), Tolerance::default())
             .unwrap();

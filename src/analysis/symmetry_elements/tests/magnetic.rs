@@ -5,7 +5,9 @@
 //! built from the generators of F.
 
 use super::super::elements_of;
+use super::{Kind, printed, symmetry_operations};
 use crate::analysis::descriptions::family::Described;
+use crate::analysis::elements::fixed::directions;
 use crate::analysis::{OperationDescription, SymmetryElement, SymmetryElementKind};
 use crate::catalogue::line::LinePointGroup;
 use crate::catalogue::{CatalogueKey, MagneticPointGroup, PlanePointGroup, PointGroupKey};
@@ -13,6 +15,7 @@ use crate::group::magnetic::{self, Member};
 use crate::group::translations::TranslationLattice;
 use crate::group::{Group, PointLaw};
 use crate::math::Matrix;
+use crate::math::normal_form::nullspace;
 use crate::op::PointOp;
 
 type Rows = [[i64; 3]; 3];
@@ -162,93 +165,223 @@ fn written(group: &str) -> Vec<String> {
     out
 }
 
-fn sorted(printed: &[&str]) -> Vec<String> {
-    let mut out: Vec<String> = printed.iter().map(|&s| s.to_owned()).collect();
+/// ITC Vol. D Table 1.5.2.3, pp. 111–112.
+const MAGNETIC_POINT_GROUPS: &str =
+    include_str!("../../../../references/itc/vol-d-table-1.5.2.3.md");
+
+/// A printed point operation other than 1: its kind and n, whether it has a sense, its axis (of
+/// a reflection its normal) and its location written with the first non-zero component of each
+/// of its directions positive (`docs/conventions.md`, "Locations of operations with
+/// translations").
+struct PrintedOperation {
+    kind: Kind,
+    n: u8,
+    signed: bool,
+    axis: Option<[i64; 3]>,
+    location: String,
+}
+
+/// The printed operations of the symmorphic space group of a family (ITA 2006, Part 7,
+/// `references/itc/vol-a-2006-symmetry-operations.md`), by the heading of its entry.
+fn printed_operations(heading: &str) -> Vec<PrintedOperation> {
+    symmetry_operations(heading)
+        .into_iter()
+        .filter_map(printed::<3>)
+        .map(|op| {
+            let mut location = op.location;
+            let mut lines = directions(&location);
+            for (j, line) in lines.iter_mut().enumerate() {
+                if line.iter().find(|&&x| x != 0).is_some_and(|&x| x < 0) {
+                    *line = line.map(|x| -x);
+                    let mut rows = *location.linear.rows();
+                    for row in &mut rows {
+                        row[j] = -row[j];
+                    }
+                    location.linear = Matrix::new(rows);
+                }
+            }
+            let axis = match op.kind {
+                Kind::Inversion => None,
+                Kind::Reflection => Some(nullspace(&lines)[0]),
+                Kind::Rotation | Kind::Rotoinversion => Some(lines[0]),
+            };
+            PrintedOperation {
+                kind: op.kind,
+                n: op.n,
+                signed: op.n > 2,
+                axis,
+                location: location.to_string(),
+            }
+        })
+        .collect()
+}
+
+/// Whether two directions lie on one line.
+fn parallel(a: &[i64; 3], b: &[i64; 3]) -> bool {
+    (0..3).all(|i| a[(i + 1) % 3] * b[(i + 2) % 3] == a[(i + 2) % 3] * b[(i + 1) % 3])
+}
+
+/// The number of axes, each line once, of the operations given.
+fn axes(operations: &[PrintedOperation], named: &[usize]) -> usize {
+    let mut found: Vec<[i64; 3]> = Vec::new();
+    for &i in named {
+        let axis = operations[i].axis.unwrap();
+        if !found.iter().any(|a| parallel(a, &axis)) {
+            found.push(axis);
+        }
+    }
+    found.len()
+}
+
+/// The primes that the column "Symmetry operators" of Table 1.5.2.3 gives the printed
+/// operations of the family, in their order: each operator (`2'_y`, `±-6'_z`, `3(2'_⊥)`,
+/// `4(±-3')`) names the operations of its symbol, of its sense ± and of its subscript (`x`, `y`,
+/// `z`, `xy`, `-xy`, or `⊥`, perpendicular to the principal axis c), the count k the number of
+/// their axes; a count without a subscript, as the cubic rows print it, names the operations
+/// about the k axes of one kind, those whose directions have one, two or three non-zero
+/// components, or about all axes of its symbol where they are k.
+fn primes(operations: &[PrintedOperation], operators: &str) -> Vec<bool> {
+    let mut primes: Vec<Option<bool>> = vec![None; operations.len()];
+    for operator in operators.split(", ").filter(|&o| o != "1") {
+        let (count, rest) = match operator.split_once('(') {
+            Some((k, rest)) => (
+                Some(k.parse::<usize>().unwrap()),
+                rest.trim_end_matches(')'),
+            ),
+            None => (None, operator),
+        };
+        let (signed, rest) = match rest.strip_prefix('±') {
+            Some(rest) => (true, rest),
+            None => (false, rest),
+        };
+        let (rest, subscript) = match rest.split_once('_') {
+            Some((o, s)) => (o, Some(s)),
+            None => (rest, None),
+        };
+        let (symbol, prime) = match rest.strip_suffix('\'') {
+            Some(o) => (o, true),
+            None => (rest, false),
+        };
+        let (kind, n) = match (symbol.strip_prefix('-'), symbol) {
+            (Some("1"), _) => (Kind::Inversion, 1),
+            (Some(n), _) => (Kind::Rotoinversion, n.parse().unwrap()),
+            (None, "m") => (Kind::Reflection, 2),
+            (None, n) => (Kind::Rotation, n.parse().unwrap()),
+        };
+        let along = |axis: &[i64; 3]| match subscript {
+            None => true,
+            Some("x") => parallel(axis, &[1, 0, 0]),
+            Some("y") => parallel(axis, &[0, 1, 0]),
+            Some("z") => parallel(axis, &[0, 0, 1]),
+            Some("xy") => parallel(axis, &[1, 1, 0]),
+            Some("-xy") => parallel(axis, &[1, -1, 0]),
+            Some("⊥") => axis[2] == 0,
+            Some(other) => panic!("no subscript {other}"),
+        };
+        let mut named: Vec<usize> = (0..operations.len())
+            .filter(|&i| {
+                let op = &operations[i];
+                op.kind == kind
+                    && op.n == n
+                    && op.signed == signed
+                    && op.axis.as_ref().is_none_or(along)
+            })
+            .collect();
+        if let Some(k) = count {
+            if subscript.is_none() && axes(operations, &named) != k {
+                let kind_of = |i: usize| {
+                    operations[i]
+                        .axis
+                        .unwrap()
+                        .iter()
+                        .filter(|&&x| x != 0)
+                        .count()
+                };
+                let of_k: Vec<usize> = (1..=3)
+                    .filter(|&c| {
+                        let ops: Vec<usize> =
+                            named.iter().copied().filter(|&i| kind_of(i) == c).collect();
+                        !ops.is_empty() && axes(operations, &ops) == k
+                    })
+                    .collect();
+                assert_eq!(of_k.len(), 1, "{operator}: one kind of axes");
+                named.retain(|&i| kind_of(i) == of_k[0]);
+            }
+            assert_eq!(axes(operations, &named), k, "{operator}");
+        }
+        assert!(!named.is_empty(), "{operator} names no printed operation");
+        for i in named {
+            assert!(primes[i].is_none(), "{operator}: an operation named twice");
+            primes[i] = Some(prime);
+        }
+    }
+    primes
+        .into_iter()
+        .map(|p| p.expect("each printed operation is named"))
+        .collect()
+}
+
+/// The elements of the printed operations, each operation with the primes `reversals` gives it,
+/// written as `written` writes them: about each axis the rotation named after the highest n,
+/// with the primes of its operations of that n; the rotoinversion n̄ of each n > 2; each mirror
+/// (2̄) and the centre (1̄), each with the primes of its operations.
+fn expected(operations: &[PrintedOperation], reversals: &[Vec<bool>]) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for (op, primes) in operations.iter().zip(reversals) {
+        let symbol = match op.kind {
+            Kind::Rotation => {
+                let highest = operations
+                    .iter()
+                    .filter(|o| o.kind == Kind::Rotation)
+                    .filter(|o| parallel(&o.axis.unwrap(), &op.axis.unwrap()))
+                    .map(|o| o.n)
+                    .max()
+                    .unwrap();
+                if op.n != highest {
+                    continue;
+                }
+                op.n.to_string()
+            }
+            Kind::Rotoinversion => format!("-{}", op.n),
+            Kind::Reflection => "m".to_owned(),
+            Kind::Inversion => "-1".to_owned(),
+        };
+        for &prime in primes {
+            let prime = if prime { "'" } else { "" };
+            let text = format!("{symbol}{prime} {}", op.location);
+            if !out.contains(&text) {
+                out.push(text);
+            }
+        }
+    }
     out.sort();
     out
 }
 
-/// The elements read from the printed symbols (ITC Vol. D Table 1.5.2.3, pp. 111–112): the primes
-/// of their entries, and those of the products of the operations the entries name. Of `2'/m` the
-/// centre −1′ = 2′·m. Of `-6'm2'` the powers of −6′ alternate, (−6′)² = 3 and (−6′)³ = m′. Of
-/// `6'/m` the axis 6′ holds 3 = (6′)² and 2′ = (6′)³, so −1′ = 2′·m, −3′ = −1′·3 and −6 = −1′·6′.
-/// Of `m'-3'm` the centre −1′ = (−3′)³, the axis 4′ = m′·m of the mirrors at 45° with 2 = (4′)²,
-/// −4 = −1′·4′, 3 = (−3′)², and 2′ = −1′·m along ⟨110⟩. The locations are those of the
-/// operations of P12/m1, P−6m2, P6/m and Pm−3m (ITA 2006, Part 7, pp. 160, 586, 562, 674;
-/// `references/itc/vol-a-2006-symmetry-operations.md`), each written with the first non-zero
-/// component of its direction positive (`docs/conventions.md`, "Locations of operations with
-/// translations"): the printed `-x,x,-x`, `-x,-x,x`, `-x,0,x` and `-x,y,x` as `x,-x,x`, `x,x,-x`,
-/// `x,0,-x` and `x,y,-x`.
+/// The elements read from ITC Vol. D Table 1.5.2.3 (pp. 111–112), whose column "Symmetry
+/// operators" gives the prime of each operation, at the locations of the operations of P12/m1,
+/// P−6m2, P6/m and Pm−3m (ITA 2006, Part 7, pp. 160, 586, 562, 674); of the grey group 2/m1′
+/// the operations of 2/m, each without and with time reversal (Vol. D § 1.5.2.1,
+/// eq. (1.5.2.1)).
 #[test]
 fn the_elements_carry_the_primes_of_the_printed_symbols() {
-    assert_eq!(
-        written("2'/m"),
-        sorted(&["-1' 0,0,0", "2' 0,y,0", "m x,0,z"])
-    );
-    assert_eq!(
-        written("-6'm2'"),
-        sorted(&[
-            "-6' 0,0,z",
-            "3 0,0,z",
-            "m' x,y,0",
-            "m x,-x,z",
-            "m x,2x,z",
-            "m 2x,x,z",
-            "2' x,-x,0",
-            "2' x,2x,0",
-            "2' 2x,x,0",
-        ])
-    );
-    assert_eq!(
-        written("6'/m"),
-        sorted(&["6' 0,0,z", "-6 0,0,z", "-3' 0,0,z", "m x,y,0", "-1' 0,0,0"])
-    );
-    assert_eq!(
-        written("m'-3'm"),
-        sorted(&[
-            "-1' 0,0,0",
-            "4' 0,0,z",
-            "4' 0,y,0",
-            "4' x,0,0",
-            "-4 0,0,z",
-            "-4 0,y,0",
-            "-4 x,0,0",
-            "3 x,x,x",
-            "3 x,-x,x",
-            "3 x,-x,-x",
-            "3 x,x,-x",
-            "-3' x,x,x",
-            "-3' x,-x,x",
-            "-3' x,-x,-x",
-            "-3' x,x,-x",
-            "2' x,x,0",
-            "2' x,-x,0",
-            "2' 0,y,y",
-            "2' 0,y,-y",
-            "2' x,0,x",
-            "2' x,0,-x",
-            "m' x,y,0",
-            "m' x,0,z",
-            "m' 0,y,z",
-            "m x,-x,z",
-            "m x,x,z",
-            "m x,y,-y",
-            "m x,y,y",
-            "m x,y,-x",
-            "m x,y,x",
-        ])
-    );
-    assert_eq!(
-        written("2/m1'"),
-        sorted(&[
-            "-1 0,0,0",
-            "-1' 0,0,0",
-            "2 0,y,0",
-            "2' 0,y,0",
-            "m x,0,z",
-            "m' x,0,z",
-        ])
-    );
+    let table = crate::tests::table(MAGNETIC_POINT_GROUPS, "ITC Vol. D Table 1.5.2.3");
+    let column = table.column("Symmetry operators").unwrap();
+    for (group, family, short, grey) in [
+        ("2'/m", "2/m, unique axis b", "2'/m", false),
+        ("-6'm2'", "-6m2", "-6'm2'", false),
+        ("6'/m", "6/m", "6'/m", false),
+        ("m'-3'm", "m-3m", "m'-3'm", false),
+        ("2/m1'", "2/m, unique axis b", "2/m", true),
+    ] {
+        let operations = printed_operations(family);
+        let operators = &crate::tests::row(&table, "Short", short)[column];
+        let reversals: Vec<Vec<bool>> = primes(&operations, operators)
+            .into_iter()
+            .map(|p| if grey { vec![false, true] } else { vec![p] })
+            .collect();
+        assert_eq!(written(group), expected(&operations, &reversals), "{group}");
+    }
 }
 
 /// Whether W of dimension 1 or 2 is an operation an element of a point group is named after, by

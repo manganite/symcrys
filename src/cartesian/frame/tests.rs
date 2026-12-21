@@ -133,40 +133,76 @@ fn the_cartesian_generators_of_every_setting_are_its_cartesian_operations_and_ge
     assert_eq!(check_generators::<_, 3, _>(MagneticPointGroup::ALL), 206);
 }
 
-/// The hexagonal basis has edges of length 1 at 120° (ITA 2016 Table 2.1.1.1, p. 143): its
-/// metric `Bᵀ·B` is [[1, −1/2], [−1/2, 1]] in the plane and has c ⊥ a, b of length 1 in space.
+/// The angles that the restrictions on the cell parameters of the row of `system` fix, in
+/// degrees, by name (`alpha = beta = 90 deg, gamma = 120 deg`).
+fn fixed_angles(table: &crate::tests::markdown::Table, system: &str) -> Vec<(String, i64)> {
+    let row = crate::tests::row(table, "Crystal system", system);
+    let restrictions = &row[table.column("Restrictions on cell parameters").unwrap()];
+    restrictions
+        .split([';', ','])
+        .filter_map(|part| part.trim().strip_suffix(" deg"))
+        .flat_map(|equation| {
+            let names: Vec<&str> = equation.split(" = ").collect();
+            let degrees: i64 = names[names.len() - 1].parse().unwrap();
+            names[..names.len() - 1]
+                .iter()
+                .map(move |n| ((*n).to_string(), degrees))
+                .collect::<Vec<_>>()
+        })
+        .collect()
+}
+
+/// The cosine of an angle of 60°, 90° or 120°.
+fn cosine(degrees: i64) -> Root3 {
+    match degrees {
+        60 => Root3::rational(r(1, 2)),
+        90 => Root3::zero(),
+        120 => Root3::rational(r(-1, 2)),
+        _ => panic!("no angle {degrees} here"),
+    }
+}
+
+/// The hexagonal basis has edges of length 1 at the angles of hexagonal axes, ITA 2016 Table
+/// 2.1.1.1 (p. 143): its metric `Bᵀ·B` has the cosines of the printed angles off the diagonal, in
+/// the plane (γ) and in space (α, β and γ).
 #[test]
 fn the_hexagonal_basis_has_the_metric_of_hexagonal_axes() {
-    let g2: Basis<2> = [
-        [Root3::one(), Root3::rational(r(-1, 2))],
-        [Root3::rational(r(-1, 2)), Root3::one()],
-    ];
+    let space = fixed_angles(&crate::tests::table_2_1_1_1(3), "Hexagonal");
+    let plane = fixed_angles(&crate::tests::table_2_1_1_1(2), "Hexagonal");
+    let angle =
+        |angles: &[(String, i64)], name: &str| angles.iter().find(|(n, _)| n == name).unwrap().1;
+    // The angle between the edges i and j: γ between a and b, β between a and c, α between b
+    // and c.
+    let between = |i: usize, j: usize| match (i.min(j), i.max(j)) {
+        (0, 1) => "gamma",
+        (0, 2) => "beta",
+        _ => "alpha",
+    };
+    let metric = |angles: &[(String, i64)], i: usize, j: usize| {
+        if i == j {
+            Root3::one()
+        } else {
+            cosine(angle(angles, between(i, j)))
+        }
+    };
+    let g2: Basis<2> = std::array::from_fn(|i| std::array::from_fn(|j| metric(&plane, i, j)));
     let b2 = hexagonal::<2>();
     assert!(same(&product(&transpose(&b2), &b2), &g2));
     let b3 = hexagonal::<3>();
-    let g3: Basis<3> = std::array::from_fn(|i| {
-        std::array::from_fn(|j| match (i, j) {
-            (2, 2) | (0, 0) | (1, 1) => Root3::one(),
-            (0, 1) | (1, 0) => Root3::rational(r(-1, 2)),
-            _ => Root3::zero(),
-        })
-    });
+    let g3: Basis<3> = std::array::from_fn(|i| std::array::from_fn(|j| metric(&space, i, j)));
     assert!(same(&product(&transpose(&b3), &b3), &g3));
     // a along x.
     assert!(b2[1][0].is_zero() && b3[1][0].is_zero() && b3[2][0].is_zero());
 }
 
-/// The basis of rhombohedral axes is the obverse one of the hexagonal cell (ITA 2016
-/// Table 1.5.1.1, p. 78): `a_R` = (2a + b + c)/3, `b_R` = (−a + b + c)/3,
-/// `c_R` = (−a − 2b + c)/3, the columns of P.
+/// The basis of rhombohedral axes is the obverse one of the hexagonal cell: the columns of Q of
+/// ITA 2016 Table 1.5.1.1, row 16 (p. 78), P of the change from the triple hexagonal cell R₁,
+/// obverse setting, to the primitive rhombohedral cell, `a_R` = (2a + b + c)/3,
+/// `b_R` = (−a + b + c)/3, `c_R` = (−a − 2b + c)/3.
 #[test]
 fn the_rhombohedral_basis_is_the_obverse_one_of_the_hexagonal_cell() {
-    let p = [
-        [r(2, 3), r(-1, 3), r(-1, 3)],
-        [r(1, 3), r(1, 3), r(-2, 3)],
-        [r(1, 3), r(1, 3), r(1, 3)],
-    ];
-    let p = p.map(|row| row.map(Root3::rational));
+    let (_, q) = crate::tests::table_1_5_1_1(16);
+    let p: Basis<3> = (*q.rows()).map(|row| row.map(Root3::rational));
     let expected = product(&hexagonal::<3>(), &p);
     let setting = CrystalClass::_3
         .setting_with(crate::SettingQuery::new().axes(AxialSystem::Rhombohedral))
