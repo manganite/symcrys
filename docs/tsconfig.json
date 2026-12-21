@@ -1,0 +1,20 @@
+// The TypeScript examples of the guide (`examples/*.ts`), compiled under `strict` against the
+// declarations of the npm package as built from this checkout, as a caller's modules: with the
+// libraries of the package's own examples (`console` from the DOM), without the types of Node. The
+// site runs what they compile to (`_ext/examples.py`). TypeDoc reads the declarations of the
+// package, the file named here, with the same options (`typedoc.json`).
+{
+  "compilerOptions": {
+    "strict": true,
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "target": "es2022",
+    "lib": ["es2022", "dom"],
+    "types": [],
+    "skipLibCheck": false,
+    "rootDir": "examples",
+    "outDir": "_build/examples"
+  },
+  "files": ["node_modules/symcrys/dist/index.d.ts"],
+  "include": ["examples/*.ts"]
+}

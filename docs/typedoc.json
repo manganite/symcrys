@@ -1,0 +1,20 @@
+// The reference of the npm package, made by TypeDoc from its declarations as built from this
+// checkout and written under `ts/` of the site (`_ext/references.py`). A link of a doc comment that
+// does not resolve, or a type that the declarations name without exporting it, is an error.
+{
+  "$schema": "https://typedoc.org/schema.json",
+  "name": "symcrys",
+  "entryPoints": ["node_modules/symcrys/dist/index.d.ts"],
+  "tsconfig": "tsconfig.json",
+  "readme": "none",
+  "disableSources": true,
+  "excludePrivate": true,
+  "treatWarningsAsErrors": true,
+  "validation": {
+    "notExported": true,
+    "invalidLink": true,
+    "rewrittenLink": true,
+    "notDocumented": false,
+    "unusedMergeModuleWith": true
+  }
+}

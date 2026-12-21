@@ -434,6 +434,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "symcrys-guide"
+version = "0.1.0"
+dependencies = [
+ "symcrys",
+]
+
+[[package]]
 name = "symcrys-py"
 version = "0.1.0"
 dependencies = [

@@ -1,0 +1,41 @@
+# The Rust examples of the guide of the documentation site (`docs/`), one example target per
+# example, beside the Python and TypeScript files of the same name. A member of the workspace, so
+# that the gates lint them (`clippy --all-targets`) and run them (`cargo test`: each target is a
+# test without the harness of libtest, whose `main` succeeds or fails), and the site runs them for
+# the output it shows (`docs/_ext/examples.py`). Not published, and outside the package `symcrys`,
+# which leaves out a directory with a manifest of its own.
+[package]
+name = "symcrys-guide"
+description = "The Rust examples of the guide of the documentation site of `symcrys`."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+# Each example is listed below: its file lies beside this manifest, not in `examples/`.
+autobins = false
+autoexamples = false
+autotests = false
+autobenches = false
+
+[dependencies]
+symcrys = { path = "../.." }
+
+# The lints of the workspace but `missing_docs`: an example is a program that the guide shows, with
+# no item to document (`[lints] workspace = true` admits no exception).
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+many_single_char_names = "allow"
+module_name_repetitions = "allow"
+similar_names = "allow"
+
+[[example]]
+name = "getting_started"
+path = "getting_started.rs"
+test = true
+harness = false
