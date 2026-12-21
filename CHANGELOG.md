@@ -114,6 +114,13 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
   its symbol of that table (`CrystalFamily::symbol`, `PlaneCrystalFamily::symbol`), `a` to `c` in
   space and `m` to `h` in the plane; the line has none.
 
+- A text form of the axial system of a trigonal or hexagonal setting (`AxialSystem`: `Display`
+  and `FromStr`), `hexagonal axes` or `rhombohedral axes`, the text that the text of a setting
+  writes as its qualifier (`3 2, rhombohedral axes`) and read as it reads that qualifier, in any
+  case and with any white space between and around the words. In Python the value of each member
+  of `AxialSystem` is its text, which `str()` writes and the class reads; in TypeScript
+  `AxialSystem.format` and `AxialSystem.parse`.
+
 - The npm package `symcrys`, the crate in WebAssembly with an API in TypeScript, for browsers,
   bundlers and Node: it computes nothing of its own, and every result is the crate's.
   - Loading: in browsers, bundlers and from a CDN the module initialises itself before its import

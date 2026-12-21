@@ -909,7 +909,7 @@ the note of each row names the families, found by compiling every method for eve
 | Rust | Python | TypeScript | Note |
 | --- | --- | --- | --- |
 | `lattices` | `module symcrys.lattices` | `symcrys` | The module of the lattices, the second building block beside the point groups; TypeScript exports it flat from `symcrys` (decision 1). |
-| `lattices::AxialSystem` | `class AxialSystem(enum.Enum)` | `type AxialSystem = 'Hexagonal' \| 'Rhombohedral'` | Rule E. Traits: Eq, Hash. |
+| `lattices::AxialSystem` | `class AxialSystem(enum.Enum)` | `type AxialSystem = 'Hexagonal' \| 'Rhombohedral'` | Rule E. Traits: Display, FromStr, Eq, Hash. |
 | `lattices::AxialSystem::ALL` | `list(AxialSystem)` | `AxialSystem.ALL: AxialSystem[]` | **Native:** Python: the iteration of the enum, defined in the order of `ALL`. |
 | `lattices::BodyCentredTetragonalCell` | `class BodyCentredTetragonalCell(enum.Enum)` | `type BodyCentredTetragonalCell = 'Conventional' \| 'F1' \| 'F2' \| 'Primitive'` | Rule E. Traits: Eq, Hash, Default. |
 | `lattices::BodyCentredTetragonalCell::ALL` | `list(BodyCentredTetragonalCell)` | `BodyCentredTetragonalCell.ALL: BodyCentredTetragonalCell[]` | **Native:** Python: the iteration of the enum, defined in the order of `ALL`. |

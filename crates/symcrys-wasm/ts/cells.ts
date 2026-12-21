@@ -443,7 +443,7 @@ export const PlaneBravaisLattice: {
  */
 export type AxialSystem = 'Hexagonal' | 'Rhombohedral';
 
-/** The constants of {@link AxialSystem}, each the crate's. */
+/** The functions of {@link AxialSystem}, each the crate's. */
 export const AxialSystem: {
   /**
    * The two axial systems, hexagonal and rhombohedral axes.
@@ -456,8 +456,37 @@ export const AxialSystem: {
    * ```
    */
   readonly ALL: readonly AxialSystem[];
+  /**
+   * The text form, `hexagonal axes` or `rhombohedral axes`, the qualifier of the text of a
+   * setting, which {@link AxialSystem.parse} reads.
+   *
+   * @throws TypeError where `x` is no `AxialSystem`.
+   * @example
+   * ```ts
+   * import { AxialSystem } from 'symcrys';
+   *
+   * AxialSystem.format('Rhombohedral'); // => 'rhombohedral axes'
+   * ```
+   */
+  format(x: AxialSystem): string;
+  /**
+   * The axial system of `hexagonal axes` or `rhombohedral axes`, in any case and with any spaces
+   * between and around the words, as the text of a setting reads its qualifier.
+   *
+   * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
+   * any other text.
+   * @example
+   * ```ts
+   * import { AxialSystem } from 'symcrys';
+   *
+   * AxialSystem.parse(' Hexagonal  Axes '); // => 'Hexagonal'
+   * ```
+   */
+  parse(text: string): AxialSystem;
 } = Object.freeze({
   ALL: members.AxialSystem,
+  format: (x: AxialSystem) => call(() => native.axial_system_format(x)),
+  parse: (text: string) => call(() => native.axial_system_parse(text)) as AxialSystem,
 });
 
 /**

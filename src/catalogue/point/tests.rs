@@ -191,3 +191,65 @@ fn the_printed_spellings_of_a_key_are_the_key() {
     assert_eq!(symbols::schoenflies_in_vol_d("D3d(C3i)"), "D3d(S6)");
     assert_eq!(symbols::schoenflies_in_ita("S6R"), "C3iR");
 }
+
+#[test]
+fn every_axial_system_reads_back_from_its_text() {
+    for axes in AxialSystem::ALL {
+        assert_eq!(axes.to_string().parse::<AxialSystem>(), Ok(axes), "{axes}");
+    }
+    assert_eq!(AxialSystem::Hexagonal.to_string(), "hexagonal axes");
+    assert_eq!(AxialSystem::Rhombohedral.to_string(), "rhombohedral axes");
+    // Any white space between and around the words, in any case, as a qualifier is read.
+    assert_eq!(
+        "\tHexagonal \n AXES ".parse::<AxialSystem>(),
+        Ok(AxialSystem::Hexagonal)
+    );
+}
+
+#[test]
+fn a_text_of_no_axial_system_is_refused() {
+    for text in [
+        "",
+        "hexagonal",
+        "rhombohedral",
+        "hexagonal-axes",
+        "hexagonalaxes",
+        "rhombohedral axes axes",
+        "unique axis c",
+        "Hexagonal",
+    ] {
+        let error = text.parse::<AxialSystem>().unwrap_err();
+        assert!(
+            matches!(
+                &error,
+                Error::Parse {
+                    operation: "AxialSystem::from_str",
+                    input,
+                    ..
+                } if input == text
+            ),
+            "{text:?}: {error}"
+        );
+    }
+}
+
+#[test]
+fn the_qualifier_of_the_text_of_a_setting_is_the_text_of_its_axial_system() {
+    let mut qualified = 0;
+    for class in CrystalClass::ALL {
+        for &setting in class.settings() {
+            let text = setting.to_string();
+            if let Some(axes) = setting.axes()
+                && let Some((_, qualifier)) = text.split_once(", ")
+            {
+                assert_eq!(qualifier, axes.to_string(), "{text}");
+                assert_eq!(qualifier.parse::<AxialSystem>(), Ok(axes), "{text}");
+                qualified += 1;
+            }
+        }
+    }
+    assert!(qualified > 0);
+    // The qualifier is read as the axial system reads its text.
+    let setting: Setting<CrystalClass> = "3 2,  Rhombohedral\tAxes".parse().unwrap();
+    assert_eq!(setting.axes(), Some(AxialSystem::Rhombohedral));
+}
