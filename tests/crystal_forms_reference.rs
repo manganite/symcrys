@@ -91,6 +91,7 @@ fn every_printed_setting_has_the_printed_face_forms() {
             _ => entries.push((id, vec![row])),
         }
     }
+    // The entries of the transcription, a count of the file, not a printed number.
     assert_eq!(entries.len(), 45);
     for ((short, axes), printed) in entries {
         let forms = setting(&short, &axes).crystal_forms();

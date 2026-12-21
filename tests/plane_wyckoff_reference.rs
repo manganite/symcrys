@@ -86,6 +86,7 @@ fn every_plane_group_has_the_positions_its_page_prints() {
         }
         groups += 1;
     }
+    // The pages and rows of the transcription, counts of the file, not printed numbers.
     assert_eq!((groups, rows), (17, 72));
 }
 

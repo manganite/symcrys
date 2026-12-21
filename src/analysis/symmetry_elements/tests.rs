@@ -1731,5 +1731,6 @@ fn the_symmetry_elements_of_the_crystal_classes_are_those_of_the_printed_operati
         );
         entries += 1;
     }
+    // The entries of the transcription, a count of the file, not a printed number.
     assert_eq!(entries, 45);
 }

@@ -116,3 +116,26 @@ line, each has its own row here. `L14` is Λ_14; a coefficient is written before
 | 14 | L11 -L11 0 0 0 -2L22 | -L22 L22 0 0 0 -2L11 | 0 0 0 0 0 0 |
 | 15 | L11 -L11 0 0 0 0 | 0 0 0 0 0 -2L11 | 0 0 0 0 0 0 |
 | 16 | 0 0 0 L14 0 0 | 0 0 0 0 L14 0 | 0 0 0 0 0 L14 |
+
+## The tensor as § 1.5.7.1 prints it, p. 134
+
+The sentences of § 1.5.7.1 that state the rank, the kind, the behaviour under time inversion R and
+the symmetry of Λ_ijk, transcribed from the page image on 2026-12-21; bold vectors as plain
+letters, subscripts after `_`. "Statement" names what the sentence states, in the words of this
+file.
+
+| Statement | As printed |
+|---|---|
+| Rank and kind | From equation (1.5.7.1) it follows that Λ_ijk is an axial tensor of third rank. |
+| Time inversion | The transformation R changes the sign of the magnetic vectors H, L, M. Hence, for such crystals all values of Λ_ijk vanish and piezomagnetism is forbidden. |
+| Symmetry | The stress tensor T_jk is symmetrical (T_jk = T_kj); see Section 1.3.2.4. Thus the tensor Λ_ijk is symmetrical in its last two indices. |
+
+## Numbers printed in § 1.5.7.1, p. 134
+
+The numbers that the text of § 1.5.7.1 prints, with the words they are printed in; transcribed
+from the page image on 2026-12-21. "Count" names what a number counts, in the words of this file.
+
+| Count | Number | As printed |
+|---|---|---|
+| Groups of the table | 66 | "The remaining 66 magnetic point groups were found by Tavger (1958), who also constructed the 16 corresponding forms of the piezomagnetic tensors appropriate to each point group." |
+| Forms of the table | 16 | "The remaining 66 magnetic point groups were found by Tavger (1958), who also constructed the 16 corresponding forms of the piezomagnetic tensors appropriate to each point group." |

@@ -226,7 +226,8 @@ fn every_point_direction_and_face_of_a_crystal_class_has_the_printed_site_symmet
         check_change(&found, standard.operations(), &site.group, &what);
         sites += 2;
     }
-    // 183 positions, 30 of them the origin o, which has no direction and no face.
+    // 183 positions, 30 of them the origin o, which has no direction and no face: counts of the
+    // rows of the transcription, not printed numbers.
     assert_eq!(rows.len(), 183);
     assert_eq!(sites, 183 + 2 * (183 - 30));
 }
@@ -359,6 +360,7 @@ fn every_position_of_a_frieze_group_has_the_printed_site_symmetry_group() {
             rows += 1;
         }
     }
+    // The rows of the transcription, a count of the file, not a printed number.
     assert_eq!(rows, 1 + 3 + 3 + 2 + 1 + 6 + 3);
 }
 

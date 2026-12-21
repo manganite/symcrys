@@ -158,3 +158,15 @@ what it counts in the words of this file.
 | Groups of the table | 58 | "All remaining 58 magnetic point groups in which the linear magnetoelectric effect is possible are listed in Table 1.5.8.1." |
 | Forms of the table | 11 | "The 11 forms of tensors that describe this effect are also listed in this table." |
 | Groups whose tensor need not be symmetric | 31 | "Table 1.5.8.1 shows that the tensor α_ij describing the magnetoelectric effect does not need to be symmetric for 31 of the 58 point groups." (footnote 3) |
+
+## The tensor as § 1.5.8.1 prints it, p. 140
+
+The sentences of § 1.5.8.1 and its footnote 3 that state the rank, the kind, the behaviour under
+time inversion R and the symmetry of α_ij, transcribed from the page image on 2026-12-21; bold
+vectors as plain letters, subscripts after `_`.
+
+| Statement | As printed |
+|---|---|
+| Rank and kind | Since H is an axial vector that changes sign under R and E is a polar vector that is invariant under time inversion, α_ij is an axial tensor of second rank, the components of which all change sign under time inversion (R). |
+| Time inversion | Since H is an axial vector that changes sign under R and E is a polar vector that is invariant under time inversion, α_ij is an axial tensor of second rank, the components of which all change sign under time inversion (R). |
+| Symmetry | Table 1.5.8.1 shows that the tensor α_ij describing the magnetoelectric effect does not need to be symmetric for 31 of the 58 point groups. |

@@ -55,6 +55,13 @@ fn pair(s: &str) -> AffineOp<2> {
     AffineOp::new(Matrix::new(w), Vector::new(t), NonMagnetic).unwrap()
 }
 
+/// A printed vector `1/2,1/2`.
+fn vector(s: &str) -> [Rational; 2] {
+    let (w, t) = common::frieze::coordinates(s);
+    assert_eq!(w, Matrix::new([[0; 2]; 2]), "a vector: {s}");
+    [t[0], t[1]]
+}
+
 /// An operation with its translation reduced into [0, 1).
 fn reduced(op: &AffineOp<2>) -> AffineOp<2> {
     AffineOp::new(
@@ -125,22 +132,29 @@ fn every_plane_group_is_as_its_page_of_chapter_2_2_prints_it() {
         let table: Table = p.section.tables().unwrap().remove(0);
         let coordinates = &table.rows[0][table.column("Coordinates").unwrap()];
         let general: Vec<AffineOp<2>> = coordinates.split("; ").map(pair).collect();
-        let centred = p.section.field("Centring") == Some("(0,0)+ (1/2,1/2)+");
-        let h = r(1, 2);
         let mut expected: Vec<AffineOp<2>> = general.iter().map(reduced).collect();
-        if centred {
-            assert_eq!(
-                operation_count(field("Symmetry operations for (0,0)+ set")),
-                general.len()
-            );
-            assert_eq!(
-                operation_count(field("Symmetry operations for (1/2,1/2)+ set")),
-                general.len()
-            );
-            expected.extend(general.iter().map(|op| shifted(op, [h, h])));
+        if let Some(centring) = p.section.field("Centring") {
+            // The printed centrings, `(0,0)+ (1/2,1/2)+`: the general position with each added,
+            // each with its block of symmetry operations; the crate's centring translations are
+            // those other than the zero vector.
+            let mut translations = Vec::new();
+            for set in centring.split_whitespace() {
+                assert_eq!(
+                    operation_count(field(&format!("Symmetry operations for {set} set"))),
+                    general.len(),
+                    "{}: {set}",
+                    p.symbol
+                );
+                let t = vector(set.trim_start_matches('(').trim_end_matches(")+"));
+                if t != [Rational::ZERO; 2] {
+                    expected.extend(general.iter().map(|op| shifted(op, t)));
+                    translations.push(Vector::new(t));
+                }
+            }
+            assert!(!translations.is_empty(), "{}: a centring", p.symbol);
             assert_eq!(
                 g.centring_translations(),
-                &[Vector::new([h, h])],
+                translations.as_slice(),
                 "{}",
                 p.symbol
             );
@@ -156,9 +170,11 @@ fn every_plane_group_is_as_its_page_of_chapter_2_2_prints_it() {
             Vec::new()
         } else {
             line.split("; ")
-                .map(|n| match n {
-                    "t(1/2,1/2)" => shifted(&AffineOp::identity(), [h, h]),
-                    n => {
+                .map(|n| {
+                    if let Some(t) = n.strip_prefix("t(") {
+                        // A translation `t(1/2,1/2)` as printed.
+                        shifted(&AffineOp::identity(), vector(t.trim_end_matches(')')))
+                    } else {
                         let i: usize = n.trim_matches(|c| c == '(' || c == ')').parse().unwrap();
                         general[i - 1]
                     }

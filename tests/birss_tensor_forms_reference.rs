@@ -461,6 +461,7 @@ fn the_axes_of_table_4a_are_those_of_the_operations_of_table_3() {
             checked += 1;
         }
     }
+    // The comparisons made, a count of the transcription, not a printed number.
     assert_eq!(checked, 49);
 }
 
@@ -529,6 +530,7 @@ fn the_tensors_of_the_32_classes_have_the_forms_of_tables_4b_to_4f() {
             }
         }
     }
+    // The comparisons made, a count of the transcription, not a printed number.
     assert_eq!(checked, 320);
 }
 

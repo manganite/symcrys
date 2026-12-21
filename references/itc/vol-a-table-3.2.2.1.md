@@ -10,8 +10,7 @@ Numbers in parentheses are the numbers of independent nonzero tensor components 
 the property occurs; `-`: it is forbidden. `(a)`, `(b)`: printed footnotes.
 
 Printed header notes: for first-rank tensors the direction [uvw] of the property vector is given.
-There are 10 pyroelectric, 20 piezoelectric, 11 enantiomorphic and 15 optically active crystal
-classes.
+The numbers of classes that the caption prints are in the last section.
 
 | System       | Laue class   | Group | Rank-1 (pyroelectricity)   | Rank-3 (piezo/SHG) | Enantiomorphism | Axial rank-2 (optical activity) |
 |--------------|--------------|-------|----------------------------|--------------------|-----------------|---------------------------------|
@@ -41,3 +40,16 @@ classes.
 
 Printed footnotes: (a) = dagger: unique axis b. (b) = double dagger:
 hexagonal axes.
+
+## Numbers printed in the caption, p. 738
+
+The numbers of crystal classes that the caption of the table prints, each with the property it
+counts; transcribed from the page image on 2026-12-21. The sentence as printed: "There are 10
+pyroelectric, 20 piezoelectric, 11 enantiomorphic and 15 optically active crystal classes."
+
+| Classes | Number |
+|---|---|
+| pyroelectric | 10 |
+| piezoelectric | 20 |
+| enantiomorphic | 11 |
+| optically active | 15 |

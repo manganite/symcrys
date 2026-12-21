@@ -51,6 +51,7 @@ fn point(w: Matrix<i64, 3>) -> PointOp<3> {
 #[test]
 fn ita_generators_give_the_general_positions_in_printed_order() {
     let entries = crate::tests::general_positions();
+    // The entries of the transcription, a count of the file, not a printed number.
     assert_eq!(entries.len(), 45);
     for (entry, (short, axes, triplets)) in entries.iter().zip(general_positions()) {
         let name = entry.name();

@@ -43,6 +43,7 @@ fn every_printed_setting_has_the_printed_wyckoff_positions() {
             _ => entries.push((id, vec![row])),
         }
     }
+    // The entries of the transcription, a count of the file, not a printed number.
     assert_eq!(entries.len(), 45);
     for ((short, axes), printed) in entries {
         let s = setting(&short, &axes);

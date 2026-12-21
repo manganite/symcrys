@@ -118,24 +118,35 @@ fn the_noncentrosymmetric_classes_have_the_printed_properties_and_numbers_of_com
         checked += 1;
     }
     assert_eq!(checked, 21);
-    // The printed totals over the 32 classes: 10 pyroelectric, 20 piezoelectric, 15 optically
-    // active, 11 enantiomorphic.
+    // The totals over the 32 classes that the caption prints (p. 738), each read as the
+    // property of the column it counts.
     let count = |p: TensorProperty| {
         CrystalClass::ALL
             .iter()
             .filter(|c| c.allows_property(p))
             .count()
     };
-    assert_eq!(count(TensorProperty::Pyroelectric), 10);
-    assert_eq!(count(TensorProperty::Piezoelectric), 20);
-    assert_eq!(count(TensorProperty::Gyrotropic), 15);
-    assert_eq!(
-        CrystalClass::ALL
-            .iter()
-            .filter(|c| c.is_enantiomorphic())
-            .count(),
-        11
-    );
+    let totals = doc
+        .section("Numbers printed in the caption")
+        .expect("the numbers of the caption")
+        .tables()
+        .unwrap()
+        .remove(0);
+    assert_eq!(totals.header, ["Classes", "Number"]);
+    assert!(!totals.rows.is_empty(), "no totals");
+    for row in &totals.rows {
+        let counted = match row[0].as_str() {
+            "pyroelectric" => count(TensorProperty::Pyroelectric),
+            "piezoelectric" => count(TensorProperty::Piezoelectric),
+            "optically active" => count(TensorProperty::Gyrotropic),
+            "enantiomorphic" => CrystalClass::ALL
+                .iter()
+                .filter(|c| c.is_enantiomorphic())
+                .count(),
+            other => panic!("no property of the classes {other}"),
+        };
+        assert_eq!(counted.to_string(), row[1], "{}", row[0]);
+    }
 }
 
 /// R. E. Newnham, _Properties of Materials_ (2005), Table 30.2 (p. 332): the classes printed are
@@ -223,24 +234,40 @@ fn the_magnetic_point_groups_have_the_printed_properties() {
             .collect()
     };
     let ferromagnetic = printed_groups("references/itc/vol-d-table-1.5.2.4.md", 2);
-    assert_eq!(ferromagnetic.len(), 31);
+    let number = |file: &str| common::magnetic::printed_number(file, "Groups of the table");
+    assert_eq!(
+        ferromagnetic.len(),
+        number("references/itc/vol-d-table-1.5.2.4.md")
+    );
     assert_eq!(
         allowing(MagneticTensorProperty::Ferromagnetic),
         ferromagnetic
     );
     let piezomagnetic = printed_groups("references/itc/vol-d-table-1.5.7.1.md", 2);
-    assert_eq!(piezomagnetic.len(), 66);
+    assert_eq!(
+        piezomagnetic.len(),
+        number("references/itc/vol-d-table-1.5.7.1.md")
+    );
     assert_eq!(
         allowing(MagneticTensorProperty::Piezomagnetic),
         piezomagnetic
     );
     let magnetoelectric = printed_groups("references/itc/vol-d-table-1.5.8.1.md", 2);
-    assert_eq!(magnetoelectric.len(), 58);
+    assert_eq!(
+        magnetoelectric.len(),
+        number("references/itc/vol-d-table-1.5.8.1.md")
+    );
     assert_eq!(
         allowing(MagneticTensorProperty::Magnetoelectric),
         magnetoelectric
     );
-    // Footnote 3: the 31 groups whose magnetoelectric tensor need not be symmetric are those that
-    // allow ferrotoroidic order.
-    assert_eq!(allowing(MagneticTensorProperty::Ferrotoroidic).len(), 31);
+    // Footnote 3: the groups whose magnetoelectric tensor need not be symmetric, as many as allow
+    // ferrotoroidic order.
+    assert_eq!(
+        allowing(MagneticTensorProperty::Ferrotoroidic).len(),
+        common::magnetic::printed_number(
+            "references/itc/vol-d-table-1.5.8.1.md",
+            "Groups whose tensor need not be symmetric"
+        )
+    );
 }

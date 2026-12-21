@@ -1,5 +1,6 @@
-//! ITC Vol. D Table 1.5.2.3 (pp. 111–112), the 32 crystallographic point groups and the 58
-//! black-and-white groups, as several tests read it.
+//! The transcriptions of ITC Vol. D Chapter 1.5 that several tests read alike: Table 1.5.2.3
+//! (pp. 111–112), the crystallographic point groups and the black-and-white groups, and the
+//! numbers that the text beside a table prints.
 
 use super::markdown::{Document, Table};
 
@@ -15,6 +16,29 @@ pub fn table_1_5_2_3() -> Table {
     let table = tables.remove(0);
     assert!(!table.rows.is_empty(), "Table 1.5.2.3: no rows");
     table
+}
+
+/// A number that the text beside a table prints, by what it counts: the row `count` of the
+/// section "Numbers printed …" of the transcription `file`, whose number is in its printed words.
+pub fn printed_number(file: &str, count: &str) -> usize {
+    let doc = Document::parse(&super::read(file));
+    let section = doc
+        .sections()
+        .into_iter()
+        .find(|s| s.heading.starts_with("Numbers printed"))
+        .unwrap_or_else(|| panic!("{file}: no section of printed numbers"));
+    let table = section.tables().unwrap().remove(0);
+    assert_eq!(table.header, ["Count", "Number", "As printed"], "{file}");
+    let row = table
+        .rows
+        .iter()
+        .find(|r| r[0] == count)
+        .unwrap_or_else(|| panic!("{file}: no number of {count}"));
+    assert!(
+        row[2].contains(&row[1]),
+        "{count}: the number is in the words"
+    );
+    row[1].parse().unwrap()
 }
 
 /// Whether a printed Schoenflies symbol names a black-and-white group: `G(H)`, the group G with

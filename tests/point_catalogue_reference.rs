@@ -55,17 +55,13 @@ fn triplet(s: &str) -> Matrix<i64, 3> {
     Matrix::new(rows.try_into().expect("three components"))
 }
 
+/// The rows of the first table of a transcription.
 fn table_rows(text: &str) -> Vec<Vec<String>> {
-    text.lines()
-        .filter(|l| l.starts_with('|') && !l.starts_with("|--") && !l.starts_with("|---"))
-        .skip(1)
-        .map(|l| {
-            l.trim_matches('|')
-                .split('|')
-                .map(|c| c.trim().to_string())
-                .collect()
-        })
-        .collect()
+    common::markdown::Document::parse(text)
+        .tables()
+        .unwrap()
+        .remove(0)
+        .rows
 }
 
 /// The numbers of ITA's selected generators of the entry with this short symbol and axes.
