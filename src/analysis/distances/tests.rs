@@ -575,15 +575,29 @@ fn a_frieze_distance_or_nearest_point_beyond_the_range_of_doubles_is_refused() {
 
 #[test]
 fn of_points_of_a_position_equally_near_per_coordinate_the_euclidean_nearer_is_named() {
-    // p2mg 2a: 0,0 and 1/2,0 (ITC Vol. E, 2nd ed. (2010), p. 38). From 2/5,7/3 both are 7/3
-    // away per coordinate (along b); along a 1/10 to 1/2,0 and 2/5 to 0,0, so 1/2,0 is named.
+    // p2mg 2a (ITC Vol. E, 2nd ed. (2010), p. 38), its two printed points 0,0 and 1/2,0. From
+    // 2/5,7/3 both are 7/3 away per coordinate (along b); along a 1/10 to the second and 2/5 to
+    // the first, so the second is named.
+    let printed = crate::tests::frieze_groups()
+        .into_iter()
+        .find(|g| g.symbol == "p2mg")
+        .unwrap();
+    let points: Vec<Vector<Rational, 2>> = printed
+        .positions
+        .iter()
+        .find(|p| p.letter == 'a')
+        .unwrap()
+        .coordinates
+        .iter()
+        .map(|c| c.parse::<Coordinates<2>>().unwrap().constant)
+        .collect();
     let p2mg = frieze(FriezeGroup::P2mg);
     let found = p2mg
         .wyckoff_distances(Vector::new([r(2, 5), r(7, 3)]))
         .unwrap();
     let a = found.iter().find(|d| d.position.letter() == 'a').unwrap();
     assert_eq!(a.distance, r(7, 3));
-    assert_eq!(a.point, Vector::new([r(1, 2), Rational::ZERO]));
+    assert_eq!(a.point, points[1]);
 }
 
 #[test]
@@ -728,14 +742,24 @@ fn both_translates_along_a_of_a_frieze_line_halfway_between_them_are_candidates(
 
 #[test]
 fn the_distances_of_a_line_group_are_those_to_its_reflection_points() {
-    // pm (ITA 2016 § 2.1.3.16, p. 172): a 0, b 1/2, c the general position x, −x. The point 0.8
+    // pm (Litvin (2007), Table 3 - 1D): a 0, b 1/2, c the general position x, −x. The point 0.8
     // is 1/5 from 0 (the translate 1) and 3/10 from 1/2.
-    let pm = crate::catalogue::LineGroup::Pm.standard_setting();
+    use crate::catalogue::LineGroup;
+    let k = LineGroup::ALL
+        .iter()
+        .position(|&g| g == LineGroup::Pm)
+        .unwrap();
+    let printed = &crate::analysis::wyckoff::tests::printed_line_group_positions()[k];
+    let point_of = |letter: char| {
+        let (_, _, _, coordinates) = printed.iter().find(|row| row.1 == letter).unwrap();
+        Vector::new([coordinates[0].parse::<Rational>().unwrap()])
+    };
+    let pm = LineGroup::Pm.standard_setting();
     let found = pm.wyckoff_distances(Vector::new([r(4, 5)])).unwrap();
     assert_eq!(letter_of(&found, 'a').distance, r(1, 5));
-    assert_eq!(letter_of(&found, 'a').point, Vector::new([Rational::ZERO]));
+    assert_eq!(letter_of(&found, 'a').point, point_of('a'));
     assert_eq!(letter_of(&found, 'b').distance, r(3, 10));
-    assert_eq!(letter_of(&found, 'b').point, Vector::new([r(1, 2)]));
+    assert_eq!(letter_of(&found, 'b').point, point_of('b'));
     assert_eq!(letter_of(&found, 'c').distance, Rational::ZERO);
     // In a basis of length 3 the distances are three times as long.
     let options = WyckoffDistanceOptions::default()

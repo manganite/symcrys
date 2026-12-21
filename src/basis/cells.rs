@@ -1080,21 +1080,46 @@ mod tests {
                 || det == -Rational::new(1, points).unwrap())
     }
 
-    fn vector<const N: usize>(numerators: [i64; N], denominator: i64) -> Vector<Rational, N> {
-        Vector::new(numerators.map(|n| Rational::new(n, denominator).unwrap()))
+    /// ITA 2016 Table 2.1.1.2, p. 144.
+    const TABLE_2_1_1_2: &str = include_str!("../../references/itc/vol-a-2016-table-2.1.1.2.md");
+
+    /// The centring vectors of the cell `symbol` of the block `block` of Table 2.1.1.2, the row
+    /// of the centring type `centring` (the table has two rows R): its printed lattice points
+    /// other than the origin, for R those of the obverse setting.
+    fn centrings<const N: usize>(
+        block: &str,
+        symbol: &str,
+        centring: &str,
+    ) -> Vec<Vector<Rational, N>> {
+        let table = crate::tests::table(TABLE_2_1_1_2, block);
+        let found = crate::tests::row(&table, "Centring type of cell", centring);
+        assert_eq!(found[table.column("Symbol").unwrap()], symbol, "{centring}");
+        let printed = &found[table
+            .column("Coordinates of lattice points within cell")
+            .unwrap()];
+        let obverse = printed.split(" / ").next().unwrap();
+        let obverse = obverse.trim_end_matches(" ('obverse setting')");
+        obverse
+            .split("; ")
+            .skip(1)
+            .map(|point| {
+                let parts: Vec<Rational> = point.split(", ").map(|x| x.parse().unwrap()).collect();
+                Vector::new(std::array::from_fn(|i| parts[i]))
+            })
+            .collect()
     }
 
     #[test]
     fn each_primitive_cell_spans_the_lattice_of_its_centring_vectors() {
         // The centring vectors of I, F and R in the obverse triple hexagonal cell (ITA 2016 Table
         // 2.1.1.2, p. 144).
-        let body = [vector([1, 1, 1], 2)];
-        let faces = [
-            vector([0, 1, 1], 2),
-            vector([1, 0, 1], 2),
-            vector([1, 1, 0], 2),
-        ];
-        let obverse = [vector([2, 1, 1], 3), vector([1, 2, 2], 3)];
+        let body = centrings::<3>("Three dimensions", "I", "Body centred");
+        let faces = centrings::<3>("Three dimensions", "F", "All-face centred");
+        let obverse = centrings::<3>(
+            "Three dimensions",
+            "R",
+            "Rhombohedrally centred (description with 'hexagonal axes')",
+        );
         assert!(spans_the_centred_lattice(&body_centred_primitive(), &body));
         assert!(spans_the_centred_lattice(&face_centred_primitive(), &faces));
         assert!(spans_the_centred_lattice(
@@ -1108,10 +1133,13 @@ mod tests {
         ));
         assert!(!spans_the_centred_lattice(&face_centred_primitive(), &body));
         // In the plane: the c-centred lattice, (a − b)/2 and (a + b)/2 (ITA 2016 Table 2.1.1.2,
-        // p. 144, centring 1/2, 1/2).
+        // p. 144, centring c).
         let half = |n: i64| Rational::new(n, 2).unwrap();
         let rhombic = Matrix::new([[half(1), half(1)], [half(-1), half(1)]]);
-        assert!(spans_the_centred_lattice(&rhombic, &[vector([1, 1], 2)]));
+        assert!(spans_the_centred_lattice(
+            &rhombic,
+            &centrings::<2>("Two dimensions", "c", "Centred")
+        ));
     }
 
     #[test]
