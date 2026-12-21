@@ -796,11 +796,12 @@ fn least_by_trial<const N: usize>(
     best.map(|b| b.2)
 }
 
-/// For each setting of a family in each of the bases `bases` (those whose matrices are integers)
-/// where the operations are those of no setting, the change found is that of the least cell, then of the shortest columns, then the first in
-/// reading order, among all matrices Q with entries within `bound`: where its own entries are
-/// within the bound it is the change the trial finds, and else it comes before the trial's, where
-/// the trial finds one. The number of cases compared.
+/// For each setting of a family in each of the bases `bases` (those whose matrices are
+/// integers) where the operations are those of no setting, the change found is that of the
+/// least cell, then of the shortest columns, then the first in reading order, among all
+/// matrices Q with entries within `bound`: where its own entries are within the bound it is the
+/// change the trial finds, and else it comes before the trial's, where the trial finds one. The
+/// number of cases compared.
 ///
 /// # Panics
 ///
@@ -1058,4 +1059,60 @@ fn every_crystal_class_in_a_basis_of_large_entries_has_a_cell_of_one_lattice_poi
         }
     }
     assert!(compared >= 64, "{compared}");
+}
+
+#[test]
+fn the_operations_of_a_magnetic_setting_have_its_change_and_in_another_basis_the_smallest_cell() {
+    use crate::catalogue::MagneticPointGroup;
+    use crate::op::Magnetic;
+    // The skewed basis (a, a + b, c) of every lattice.
+    let skew = CoordinateChange::from_linear(
+        Matrix::new([[1, 1, 0], [0, 1, 0], [0, 0, 1]])
+            .to_rational()
+            .unwrap(),
+    )
+    .unwrap();
+    let mut smallest_cell = 0;
+    for &group in MagneticPointGroup::ALL {
+        let standard = group.standard_setting().operations();
+        for &setting in group.settings() {
+            let own = super::identified(setting.operations()).unwrap();
+            assert_eq!(own.setting(), Some(setting), "{setting:?}");
+            assert_eq!(
+                own.change_from_standard(),
+                setting.change_from_standard(),
+                "{setting:?}"
+            );
+            let skewed: Vec<PointOp<3, Magnetic>> = setting
+                .operations()
+                .iter()
+                .map(|op| op.transformed(&skew).unwrap())
+                .collect();
+            let found = super::identified(&skewed).unwrap();
+            assert_eq!(found.key(), group, "{setting:?}");
+            let any = group.settings().iter().copied().find(|s| {
+                s.operations().len() == skewed.len()
+                    && skewed.iter().all(|op| s.operations().contains(op))
+            });
+            assert_eq!(found.setting(), any, "{setting:?}");
+            if any.is_none() {
+                // The standard setting and its smallest cell in the lattice: Q an integer matrix
+                // of positive determinant that carries the standard setting onto the operations.
+                let q = found.change_from_standard().inverse_linear_part();
+                assert!(q.to_integer().is_ok(), "{setting:?}: {q:?}");
+                assert!(q.det().unwrap() > Rational::ZERO, "{setting:?}");
+                for (op, &k) in skewed.iter().zip(found.correspondence()) {
+                    assert_eq!(
+                        standard[k]
+                            .transformed(found.change_from_standard())
+                            .unwrap(),
+                        *op,
+                        "{setting:?}"
+                    );
+                }
+                smallest_cell += 1;
+            }
+        }
+    }
+    assert!(smallest_cell > 100, "{smallest_cell}");
 }

@@ -80,8 +80,9 @@ pub(crate) struct SettingData<const N: usize> {
 }
 
 impl<const N: usize> SettingData<N> {
-    /// The setting of the generators `generators` in the basis of the standard setting.
-    pub(crate) const fn standard(generators: &'static [Matrix<i64, N>]) -> Self {
+    /// The setting of the generators `generators`, in the basis of the standard setting until
+    /// [`in_basis`](Self::in_basis) gives another.
+    pub(crate) const fn of(generators: &'static [Matrix<i64, N>]) -> Self {
         Self {
             generators,
             basis: None,
@@ -147,13 +148,6 @@ impl<const N: usize, T: TimeReversal> PointSetting<N, T> {
         self.change.get_or_init(|| Box::new(init()))
     }
 
-    /// The setting with its change of coordinates from the standard setting given.
-    pub(crate) fn with_change(self, change: CoordinateChange<N>) -> Self {
-        // A new setting has no change yet.
-        let _ = self.change.set(Box::new(change));
-        self
-    }
-
     /// The matrices W of the operations, in their order.
     pub(crate) fn matrices(&self) -> impl Iterator<Item = Matrix<i64, N>> + '_ {
         self.group.elements().iter().map(|op| *op.linear_part())
@@ -198,21 +192,12 @@ pub(crate) fn carried<const N: usize, T: TimeReversal>(
     operations: &[PointOp<N, T>],
     basis: Matrix<Rational, N>,
 ) -> Vec<PointOp<N, T>> {
-    carried_by(
-        operations,
-        &CoordinateChange::from_linear(basis).expect("the basis of a setting is invertible"),
-    )
-}
-
-/// The operations changed by `change`, each with its time reversal, as [`carried`] gives them.
-fn carried_by<const N: usize, T: TimeReversal>(
-    operations: &[PointOp<N, T>],
-    change: &CoordinateChange<N>,
-) -> Vec<PointOp<N, T>> {
+    let change =
+        CoordinateChange::from_linear(basis).expect("the basis of a setting is invertible");
     operations
         .iter()
         .map(|op| {
-            op.transformed(change)
+            op.transformed(&change)
                 .expect("the basis of a setting keeps the lattice of the group")
         })
         .collect()
@@ -251,12 +236,16 @@ where
     Some((setting, reversed))
 }
 
+/// A setting of a black-and-white group: the setting of its family group, the time reversal of each
+/// generator, and the index of the basis that leads to it from the standard setting, none for the
+/// standard setting ([`settings_in_bases`]).
+pub(crate) type BlackWhiteSetting<K> = (Setting<K>, Box<[bool]>, Option<usize>);
+
 /// The settings of the black-and-white group of the group of `standard` whose generators carry
 /// the time reversal `reversed`: `standard` with `reversed`, then the setting with the time
 /// reversal of its generators that the operations of that group are in each of `bases`, the
 /// columns of each the vectors of the basis in the current one, each setting once, in the order
-/// of the bases, each with the change from the first: the identity, then the first basis that
-/// leads to it.
+/// of the bases, each with the index of the first basis that leads to it (none for `standard`).
 ///
 /// # Panics
 ///
@@ -268,7 +257,7 @@ pub(crate) fn settings_in_bases<const N: usize, K>(
     reversed: &[bool],
     bases: &[Matrix<Rational, N>],
     bound: usize,
-) -> Vec<(Setting<K>, Box<[bool]>, CoordinateChange<N>)>
+) -> Vec<BlackWhiteSetting<K>>
 where
     K: PointGroupKey<Operation = PointOp<N>>,
 {
@@ -276,19 +265,15 @@ where
         .group
         .elements()
         .to_vec();
-    let mut settings = vec![(standard, reversed.into(), CoordinateChange::identity())];
-    for &basis in bases {
-        let change =
-            CoordinateChange::from_linear(basis).expect("the basis of a setting is invertible");
-        let (setting, time_reversal) =
-            assignment_in(standard.key(), &carried_by(&operations, &change)).expect(
-                "a black-and-white group in the basis of a setting is a setting of its group",
-            );
+    let mut settings = vec![(standard, reversed.into(), None)];
+    for (i, &basis) in bases.iter().enumerate() {
+        let (setting, time_reversal) = assignment_in(standard.key(), &carried(&operations, basis))
+            .expect("a black-and-white group in the basis of a setting is a setting of its group");
         if !settings
             .iter()
             .any(|(s, t, _)| *s == setting && *t == time_reversal)
         {
-            settings.push((setting, time_reversal, change));
+            settings.push((setting, time_reversal, Some(i)));
         }
     }
     settings

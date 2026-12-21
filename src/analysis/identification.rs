@@ -259,13 +259,13 @@ fn identified_with<const N: usize, T: PointGroups<N>>(
 ) -> Result<Identified<T::Key, N>> {
     let key = point_group_key(linear);
     let standard = Operations::settings_of(key)[0];
-    // A lookup over the settings of the catalogue (GUIDE.md §4, "No duplicates"; the rule of
-    // `docs/conventions.md`, "Groups of a list of operations"): operations that are those of a
-    // setting have the change of that setting from the standard setting, the basis from which the
-    // crate builds it and which ITA prints, so that a setting and the identification of its
-    // operations agree. The smallest cell of the standard setting would give them another change
-    // of the same group, which differs from the printed one by an element of its normaliser. Every
-    // other input takes the smallest cell of the standard setting.
+    // The operations of a setting of the catalogue are a case of their own, by the convention of
+    // `docs/conventions.md`, "Groups of a list of operations": they have the change of that
+    // setting from the standard setting, the basis from which the crate builds it and which ITA
+    // prints, so that a setting and the identification of its operations agree. The smallest cell
+    // of the standard setting would give them another change of the same group, which differs
+    // from the printed one by an element of its normaliser. Every other input takes the smallest
+    // cell of the standard setting.
     if let Some(setting) = setting_in(key, linear) {
         let change = *setting.change_from_standard();
         let carried = standard

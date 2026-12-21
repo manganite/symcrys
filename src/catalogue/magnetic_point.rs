@@ -22,13 +22,12 @@ use crate::analysis::Identified;
 use crate::analysis::orbits::points::{MagneticPoints, magnetic_point_positions};
 use crate::analysis::wyckoff::MagneticWyckoffPosition;
 use crate::basis::{
-    HexagonalCell, LatticeCell, OrthorhombicSetting, PrimitiveTetragonalCell, RhombohedralCell,
-    UniqueAxis,
+    CoordinateChange, HexagonalCell, LatticeCell, OrthorhombicSetting, PrimitiveTetragonalCell,
+    RhombohedralCell, UniqueAxis,
 };
 use crate::error::Result;
 use crate::group::Products;
 use crate::group::magnetic::Member;
-use crate::math::{Matrix, Rational};
 use crate::op::{Magnetic, PointOp};
 use crate::tolerances::MAGNETIC_POINT_GROUP_ORDER;
 use std::sync::OnceLock;
@@ -344,14 +343,16 @@ impl sealed::Operations for MagneticPointGroup {
     fn change_from_standard_of(
         setting: Setting<Self>,
     ) -> &'static <Self::Operation as sealed::Changes>::Change {
-        // A black-and-white setting other than monoclinic has its change from when it is built,
-        // the basis that turns its standard setting into it; a white, grey or monoclinic one,
-        // computed on first use, the change of the setting of its class, whose standard setting
-        // the group has.
-        setting
-            .entry()
-            .point
-            .change(|| *setting.family_group_map().setting().change_from_standard())
+        let entry = setting.entry();
+        match entry.change {
+            SettingChange::OfClass => setting.family_group_map().setting().change_from_standard(),
+            // Computed on first use.
+            SettingChange::Standard => entry.point.change(CoordinateChange::identity),
+            SettingChange::InCell(cell) => entry.point.change(|| {
+                CoordinateChange::from_linear(cell.basis())
+                    .expect("the basis of a cell is invertible")
+            }),
+        }
     }
 }
 
@@ -412,6 +413,7 @@ struct GroupEntry {
 /// unitary subgroup, identified on first use.
 struct SettingEntry {
     point: PointSetting<3, Magnetic>,
+    change: SettingChange,
     family: FamilyGroupMap<CrystalClass>,
     unitary: OnceLock<<MagneticPointGroup as sealed::MagneticMaps>::Identified>,
     wyckoff: OnceLock<Box<[MagneticWyckoffPosition<3>]>>,
@@ -419,14 +421,24 @@ struct SettingEntry {
 
 static GROUPS: Cache<MagneticPointGroup, GroupEntry> = Cache::new();
 
-/// The change of coordinates between the settings of a magnetic point group, that of its
-/// operations.
-type Change = <<MagneticPointGroup as sealed::Operations>::Operation as sealed::Changes>::Change;
+/// Where the change of a setting of a magnetic point group from its standard setting comes from.
+#[derive(Debug, Clone, Copy)]
+enum SettingChange {
+    /// The change of the setting of the class, whose standard setting the group has: of a white,
+    /// grey or monoclinic black-and-white group.
+    OfClass,
+    /// The identity: the standard setting of a black-and-white group of another system, which may
+    /// be another setting of its class.
+    Standard,
+    /// The basis of a cell, the one that turns the standard setting of a black-and-white group
+    /// into the setting.
+    InCell(LatticeCell),
+}
 
 /// A setting of a black-and-white group: the setting of its class, the time reversal of each of
-/// its generators, and its change from the standard setting where that of the setting of the
-/// class does not give it ([`black_white_settings`]).
-type BlackWhiteSetting = (Setting<CrystalClass>, Box<[bool]>, Option<Change>);
+/// its generators, and where its change from the standard setting comes from
+/// ([`black_white_settings`]).
+type BlackWhiteSetting = (Setting<CrystalClass>, Box<[bool]>, SettingChange);
 
 impl MagneticPointGroup {
     fn entry(self) -> &'static GroupEntry {
@@ -595,17 +607,17 @@ impl GroupEntry {
             MagneticPointGroup::White(class) => class
                 .settings()
                 .iter()
-                .map(|&s| SettingEntry::new(s, Member::White, None))
+                .map(|&s| SettingEntry::new(s, Member::White, SettingChange::OfClass))
                 .collect(),
             MagneticPointGroup::Grey(class) => class
                 .settings()
                 .iter()
-                .map(|&s| SettingEntry::new(s, Member::Grey, None))
+                .map(|&s| SettingEntry::new(s, Member::Grey, SettingChange::OfClass))
                 .collect(),
             MagneticPointGroup::BlackWhite(group) => black_white_settings(group)
                 .iter()
                 .map(|(s, reversed, change)| {
-                    SettingEntry::new(*s, Member::BlackWhite(reversed), change.as_ref())
+                    SettingEntry::new(*s, Member::BlackWhite(reversed), *change)
                 })
                 .collect(),
         };
@@ -622,20 +634,18 @@ impl GroupEntry {
 
 impl SettingEntry {
     /// The setting of the group `member` of the magnetic superfamily of the group of
-    /// `class_setting`, with the change from the standard setting of the magnetic group where the
-    /// change of the setting of the class does not give it.
+    /// `class_setting`, whose change from the standard setting of the magnetic group comes from
+    /// `change`.
     fn new(
         class_setting: Setting<CrystalClass>,
         member: Member<'_>,
-        change: Option<&Change>,
+        change: SettingChange,
     ) -> Self {
-        let mut point = PointSetting::magnetic(class_setting, member, MAGNETIC_POINT_GROUP_ORDER);
-        if let Some(change) = change {
-            point = point.with_change(*change);
-        }
+        let point = PointSetting::magnetic(class_setting, member, MAGNETIC_POINT_GROUP_ORDER);
         Self {
             family: FamilyGroupMap::new(class_setting, point.group.elements()),
             point,
+            change,
             unitary: OnceLock::new(),
             wyckoff: OnceLock::new(),
         }
@@ -644,17 +654,17 @@ impl SettingEntry {
 
 /// The settings of a black-and-white group, each a setting of its class with the time reversal
 /// of each of its generators, computed from its standard setting as
-/// [`MagneticPointGroup::settings`] describes, each with the basis that turns the standard setting
-/// into it as its change; none for a monoclinic group, whose settings have the changes of the
-/// settings of the class.
+/// [`MagneticPointGroup::settings`] describes, each with where its change from the standard setting
+/// comes from: the cell that turns the standard setting into it, the identity for the standard
+/// setting, and for a monoclinic group the changes of the settings of the class.
 fn black_white_settings(group: BlackWhitePointGroup) -> Vec<BlackWhiteSetting> {
     let assignment = data::assignment(group);
     let class = assignment.class;
     let standard = class
         .setting(assignment.setting)
         .expect("the standard setting of a black-and-white group is a setting of its class");
-    // The further bases by the conventional coordinate system of the standard setting.
-    let turns: Vec<Matrix<Rational, 3>> = match standard.coordinate_system() {
+    // The cells of the further bases by the conventional coordinate system of the standard setting.
+    let turns: Vec<LatticeCell> = match standard.coordinate_system() {
         CoordinateSystem::Monoclinic => {
             // Unique axis b, c and a: the settings of the class, whose generators correspond; their
             // changes are those of the settings of the class, whose standard setting the group has.
@@ -665,21 +675,17 @@ fn black_white_settings(group: BlackWhitePointGroup) -> Vec<BlackWhiteSetting> {
             return class
                 .settings()
                 .iter()
-                .map(|&setting| (setting, assignment.reversed.into(), None))
+                .map(|&setting| (setting, assignment.reversed.into(), SettingChange::OfClass))
                 .collect();
         }
         CoordinateSystem::Orthorhombic => OrthorhombicSetting::ALL[1..]
             .iter()
-            .map(|s| {
-                s.basis()
-                    .to_rational()
-                    .expect("a setting basis has entries ±1")
-            })
+            .map(|&s| LatticeCell::OP(s))
             .collect(),
         // The cell C₁ of tP, a′ = a − b, b′ = a + b: the basis turned by 45° about c.
-        CoordinateSystem::Tetragonal => vec![LatticeCell::TP(PrimitiveTetragonalCell::C1).basis()],
+        CoordinateSystem::Tetragonal => vec![LatticeCell::TP(PrimitiveTetragonalCell::C1)],
         // The cell H₁ of hP, a′ = a − b, b′ = a + 2b: the basis turned by 30° about c.
-        CoordinateSystem::Hexagonal => vec![LatticeCell::HP(HexagonalCell::H1).basis()],
+        CoordinateSystem::Hexagonal => vec![LatticeCell::HP(HexagonalCell::H1)],
         CoordinateSystem::Triclinic | CoordinateSystem::Cubic => Vec::new(),
         CoordinateSystem::Rhombohedral => {
             unreachable!("the standard setting of a black-and-white group has hexagonal axes")
@@ -687,8 +693,9 @@ fn black_white_settings(group: BlackWhitePointGroup) -> Vec<BlackWhiteSetting> {
     };
     // A group of the trigonal crystal system on rhombohedral axes as well.
     let rhombohedral = (class.crystal_system() == CrystalSystem::Trigonal)
-        .then(|| LatticeCell::HR(RhombohedralCell::Rhombohedral).basis());
-    let bases: Vec<_> = turns.into_iter().chain(rhombohedral).collect();
+        .then_some(LatticeCell::HR(RhombohedralCell::Rhombohedral));
+    let cells: Vec<LatticeCell> = turns.into_iter().chain(rhombohedral).collect();
+    let bases: Vec<_> = cells.iter().map(|cell| cell.basis()).collect();
     point_group::settings_in_bases(
         standard,
         assignment.reversed,
@@ -696,7 +703,10 @@ fn black_white_settings(group: BlackWhitePointGroup) -> Vec<BlackWhiteSetting> {
         MAGNETIC_POINT_GROUP_ORDER,
     )
     .into_iter()
-    .map(|(setting, reversed, change)| (setting, reversed, Some(change)))
+    .map(|(setting, reversed, basis)| {
+        let change = basis.map_or(SettingChange::Standard, |i| SettingChange::InCell(cells[i]));
+        (setting, reversed, change)
+    })
     .collect()
 }
 

@@ -1,8 +1,8 @@
 //! The change of every setting of every family from the standard setting of its group
 //! (`Setting::change_from_standard`): it is the identity for the standard setting, it carries the
 //! operations of the standard setting onto those of the setting, and it is the change that the
-//! identification of the operations of the setting gives, a lookup over the settings of the
-//! catalogue (`docs/conventions.md`, "Groups of a list of operations"). Next to that domain, the
+//! identification of the operations of the setting gives, a case of its own by the convention of
+//! `docs/conventions.md`, "Groups of a list of operations". Next to that case, the
 //! operations of a setting in another basis of their lattice are those of no setting, or of
 //! another setting whose change they get, and otherwise take the smallest cell of the standard
 //! setting. The frieze groups, which the crate does not identify from operations, have one setting

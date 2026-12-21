@@ -151,7 +151,9 @@ fn the_setting_31m_is_the_standard_setting_3m1_in_the_triple_hexagonal_cell() {
     assert_eq!(found.change_from_standard().linear_part(), &h);
     assert_eq!(setting.change_from_standard(), found.change_from_standard());
     // 31m in another basis of its lattice, (a, a + b, c): no setting, and the smallest cell of the
-    // form of 3m1 in that lattice, a triple hexagonal cell of three lattice points.
+    // form of 3m1 in that lattice, a triple hexagonal cell of three lattice points: the lattice of
+    // H, the basis of 3m1 in that of 31m (rows 25 to 27 span one lattice), written in the skewed
+    // basis.
     let skew = Matrix::new([[1, 1, 0], [0, 1, 0], [0, 0, 1]])
         .to_rational()
         .unwrap();
@@ -164,4 +166,6 @@ fn the_setting_31m_is_the_standard_setting_3m1_in_the_triple_hexagonal_cell() {
     let cell = found.change_from_standard().inverse_linear_part();
     assert!(cell.to_integer().is_ok(), "{cell:?}");
     assert_eq!(cell.det().unwrap(), Rational::from(3));
+    let h_skewed = skewed.inverse_linear_part().checked_mul(&h).unwrap();
+    assert!(same_lattice(cell, &h_skewed), "{cell:?}");
 }

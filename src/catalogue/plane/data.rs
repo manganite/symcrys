@@ -141,37 +141,37 @@ pub(super) const fn plane_group(group: PlaneGroup) -> PlaneGroupData {
 /// their indices, each with its basis in the standard setting: convention data, as
 /// `docs/conventions.md`, "Settings", states it. `31m` is `3m1` in the triple hexagonal cell H₁
 /// of the plane, a′ = a − b, b′ = a + 2b (the cell of ITA 2016 Table 1.5.1.1, row 25, p. 79, whose
-/// c is invariant); `11m` is `m` in the basis turned by a quarter turn, a′ = b, b′ = −a, as the
-/// space group of a rectangular group with its axes exchanged is found
-/// ([`AffineGroup::space_group`](crate::AffineGroup::space_group)).
+/// c is invariant); `11m` is `m` in the basis turned by a quarter turn, a′ = b, b′ = −a, whose
+/// matrix P is that of the fourfold rotation, as the space group of a rectangular group with its
+/// axes exchanged is found ([`AffineGroup::space_group`](crate::AffineGroup::space_group)).
 pub(super) const fn plane_point_group(group: PlanePointGroup) -> &'static [SettingData<2>] {
     use PlanePointGroup as G;
     match group {
-        G::_1 => const { &[SettingData::standard(&[])] },
-        G::_2 => const { &[SettingData::standard(&[TWOFOLD])] },
+        G::_1 => const { &[SettingData::of(&[])] },
+        G::_2 => const { &[SettingData::of(&[TWOFOLD])] },
         G::M => {
             const {
                 &[
-                    SettingData::standard(&[MIRROR_X]),
-                    SettingData::standard(&[MIRROR_Y]).in_basis(Matrix::new([[0, -1], [1, 0]])),
+                    SettingData::of(&[MIRROR_X]),
+                    SettingData::of(&[MIRROR_Y]).in_basis(FOURFOLD),
                 ]
             }
         }
-        G::_2Mm => const { &[SettingData::standard(&[TWOFOLD, MIRROR_X])] },
-        G::_4 => const { &[SettingData::standard(&[TWOFOLD, FOURFOLD])] },
-        G::_4Mm => const { &[SettingData::standard(&[TWOFOLD, FOURFOLD, MIRROR_X])] },
-        G::_3 => const { &[SettingData::standard(&[THREEFOLD])] },
+        G::_2Mm => const { &[SettingData::of(&[TWOFOLD, MIRROR_X])] },
+        G::_4 => const { &[SettingData::of(&[TWOFOLD, FOURFOLD])] },
+        G::_4Mm => const { &[SettingData::of(&[TWOFOLD, FOURFOLD, MIRROR_X])] },
+        G::_3 => const { &[SettingData::of(&[THREEFOLD])] },
         G::_3M => {
             const {
                 &[
-                    SettingData::standard(&[THREEFOLD, MIRROR_X_BAR_X]),
-                    SettingData::standard(&[THREEFOLD, MIRROR_X_X])
+                    SettingData::of(&[THREEFOLD, MIRROR_X_BAR_X]),
+                    SettingData::of(&[THREEFOLD, MIRROR_X_X])
                         .in_basis(Matrix::new([[1, 1], [-1, 2]])),
                 ]
             }
         }
-        G::_6 => const { &[SettingData::standard(&[THREEFOLD, TWOFOLD])] },
-        G::_6Mm => const { &[SettingData::standard(&[THREEFOLD, TWOFOLD, MIRROR_X_BAR_X])] },
+        G::_6 => const { &[SettingData::of(&[THREEFOLD, TWOFOLD])] },
+        G::_6Mm => const { &[SettingData::of(&[THREEFOLD, TWOFOLD, MIRROR_X_BAR_X])] },
     }
 }
 

@@ -13,16 +13,15 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
   - The 32 crystal classes (`symcrys::crystal_classes`), the 122 magnetic point groups
     (`symcrys::magnetic_point_groups`; the 58 black-and-white ones also with a key of their own,
     `BlackWhitePointGroup`, which `MagneticPointGroup::black_white_point_group` gives back), the 10
-    plane point groups and 17 plane groups (`symcrys::plane_point_groups`,
-    `symcrys::plane_groups`), the 7 frieze groups (`symcrys::frieze_groups`), and the 2 point
-    groups and 2 space groups of one dimension (`symcrys::line_point_groups`,
-    `symcrys::line_groups`), each with the settings, operations, generators and symbols as ITC
-    prints them, and for one dimension as Litvin's tables print them; each setting gives its
-    change of coordinates from the standard setting of its group (`Setting::change_from_standard`),
-    the basis from which the crate builds it, the change ITA prints (ITA 2016 Table 1.5.1.1). Every
-    key writes its symbol
-    (`symbol()`, the text of its `Display`), the crystal classes and the magnetic point groups also
-    their Schoenflies and Shubnikov symbols (`schoenflies_symbol`, `shubnikov_symbol`).
+    plane point groups and 17 plane groups (`symcrys::plane_point_groups`, `symcrys::plane_groups`),
+    the 7 frieze groups (`symcrys::frieze_groups`), and the 2 point groups and 2 space groups of one
+    dimension (`symcrys::line_point_groups`, `symcrys::line_groups`), each with the settings,
+    operations, generators and symbols as ITC prints them, and for one dimension as Litvin's tables
+    print them; each setting gives its change of coordinates from the standard setting of its group
+    (`Setting::change_from_standard`), the basis from which the crate builds it, the change ITA
+    prints (ITA 2016 Table 1.5.1.1). Every key writes its symbol (`symbol()`, the text of its
+    `Display`), the crystal classes and the magnetic point groups also their Schoenflies and
+    Shubnikov symbols (`schoenflies_symbol`, `shubnikov_symbol`).
   - Wyckoff positions, site symmetry, orbits and crystal forms of directions, faces and points,
     for point groups and groups with translations alike, a Wyckoff position with the operations of
     its site symmetry and a crystal form with those of its face symmetry
@@ -69,13 +68,13 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     tolerance it was made within (`CartesianGroup::tolerance`), so that it can be made again of
     its operations. The point group of operations that are those of a setting
     (`AffineGroup::point_group`, `SiteSymmetry::point_group`, `Setting::unitary_subgroup`) has the
-    change of that setting from the standard setting (`Identified::change_from_standard`), so that
-    a setting and the identification of its operations agree: unique axis c a′ = c, b′ = a,
-    c′ = b and unique axis a `bca`, `2mm` `cab` and `m2m` `bca`, `-4m2` the cell C₁, `312`, `31m`,
-    `-31m` and `-62m` the cell H₁, rhombohedral axes the obverse cell, in the plane `31m` the cell
-    H₁ and `11m` a′ = b, b′ = −a, and the settings of the magnetic point groups alike, where the
-    smallest cell of the standard setting gave another change of the same group; other operations
-    keep the smallest cell of the standard setting.
+    change of that setting from the standard setting (`Identified::change_from_standard`), so that a
+    setting and the identification of its operations agree. Where the smallest cell of the standard
+    setting gave another change of the same group, the result changes: unique axis c, now a′ = c, b′
+    = a, c′ = b; unique axis a and `m2m`, now `bca`; `-4m2`, now the cell C₁; `312`, `31m`, `-31m`
+    and `-62m`, now the cell H₁; rhombohedral axes, now the obverse cell; in the plane `31m`, now
+    the cell H₁, and `11m`, now a′ = b, b′ = −a; and the settings of the magnetic point groups alike
+    (`2mm` keeps `cab`). Other operations keep the smallest cell of the standard setting.
   - The forms of property tensors of rank 0 to 4, with a time parity for the magnetic point groups,
     their rotation, which gives a tensor with exactly its intrinsic symmetry, and Voigt's notation.
   - Tolerances typed by the kind of what they compare (`Tolerance<Operations>`,
@@ -270,19 +269,19 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     floating point, and metrics, read from floating point within a tolerance, the keyword
     argument `tolerance`; pickled and copied as its fields.
   - Tolerances: `EPSILON` and the bounds of the crate in `symcrys.tolerances`.
-  - The point groups without time reversal of every dimension: the crystal classes, the plane
-    point groups and the point groups of the line with their symbols, orders, crystal systems, lattice systems, Laue classes,
-    polarity, centrosymmetry, enantiomorphism and the tensor properties they allow
-    (`TensorProperty`); their settings (`settings()`, `standard_setting()`, `setting(number)` and
-    `setting_with(symbol=…, axes=…, unique_axis=…)`, the criteria of each family as keyword
+  - The point groups without time reversal of every dimension: the crystal classes, the plane point
+    groups and the point groups of the line with their symbols, orders, crystal systems, lattice
+    systems, Laue classes, polarity, centrosymmetry, enantiomorphism and the tensor properties they
+    allow (`TensorProperty`); their settings (`settings()`, `standard_setting()`, `setting(number)`
+    and `setting_with(symbol=…, axes=…, unique_axis=…)`, the criteria of each family as keyword
     arguments) as `Setting`, one class generic over its key (`Setting[CrystalClass]`), made of the
-    class of its family and the crate's text (`Setting(CrystalClass, "-3 2/m")`); its operations
-    and generators, its change of coordinates from the standard setting
-    (`change_from_standard()`, of the settings of every family), its symbols, the descriptions of its operations, the positions of its symbol
-    along the symmetry directions, the site symmetry and the orbit of a direction or a face, the
-    point group that a site symmetry is, and its crystal forms with the operations of their face
-    symmetry (`CrystalForm.face_symmetry_operations`); the crystal families with their symbols
-    (`CrystalFamily.symbol`, `PlaneCrystalFamily.symbol`). A result is immutable: copied, it
+    class of its family and the crate's text (`Setting(CrystalClass, "-3 2/m")`); its operations and
+    generators, its change of coordinates from the standard setting (`change_from_standard()`, of
+    the settings of every family), its symbols, the descriptions of its operations, the positions of
+    its symbol along the symmetry directions, the site symmetry and the orbit of a direction or a
+    face, the point group that a site symmetry is, and its crystal forms with the operations of
+    their face symmetry (`CrystalForm.face_symmetry_operations`); the crystal families with their
+    symbols (`CrystalFamily.symbol`, `PlaneCrystalFamily.symbol`). A result is immutable: copied, it
     is itself; a value with a constructor is pickled and copied as it is made again.
   - The groups with translations: the plane, frieze and line groups with their numbers, crystal
     systems, Patterson symmetries, the Bravais lattices and centring translations of the plane

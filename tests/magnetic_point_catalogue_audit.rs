@@ -98,6 +98,14 @@ fn every_setting_maps_onto_its_family_group_and_its_unitary_subgroup() {
                     && s.operations().iter().all(|op| unitary.contains(op))
             });
             assert_eq!(d.setting(), found.copied(), "{setting:?}");
+            // Where there is one, D has its change from the standard setting of its class.
+            if let Some(found) = found {
+                assert_eq!(
+                    d.change_from_standard(),
+                    found.change_from_standard(),
+                    "{setting:?}"
+                );
+            }
             match group {
                 MagneticPointGroup::White(c) | MagneticPointGroup::Grey(c) => {
                     assert_eq!(d.key(), c, "{setting:?}");
