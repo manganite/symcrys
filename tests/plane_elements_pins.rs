@@ -58,7 +58,7 @@ fn every_symmetry_element_in_the_itc_baseline_gives_what_symcrys_gives() {
         // The baseline asks for the elements in the box [0, 1]².
         let one = Vector::new([Rational::from(1); 2]);
         let elements = group
-            .default_setting()
+            .standard_setting()
             .symmetry_elements_in(Vector::zero(), one)
             .unwrap();
         assert_eq!(record(&elements), pin["value"], "{id}");
@@ -74,7 +74,7 @@ fn an_element_just_outside_a_box_is_not_listed() {
     // four, comparing within a small epsilon (tests/pins/DEVIATIONS.md).
     let corner = Rational::from_f64(0.5 - 1e-13).unwrap();
     let elements = PlaneGroup::P2
-        .default_setting()
+        .standard_setting()
         .symmetry_elements_in(Vector::zero(), Vector::new([corner; 2]))
         .unwrap();
     let points: Vec<_> = elements.iter().map(|p| p.location.constant).collect();

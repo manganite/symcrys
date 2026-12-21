@@ -50,9 +50,9 @@ def six_decimals(matrix: Any) -> Any:
 
 
 def m3m_rounded(package: Any) -> list[Any]:
-    """The Cartesian operations of the default setting of m-3m, each entry written to six
+    """The Cartesian operations of the standard setting of m-3m, each entry written to six
     decimals, as a caller gives them."""
-    setting = package.crystal_classes.CrystalClass("m-3m").default_setting()
+    setting = package.crystal_classes.CrystalClass("m-3m").standard_setting()
     return [package.CartesianOp(six_decimals(op.matrix())) for op in setting.cartesian_operations()]
 
 
@@ -111,13 +111,13 @@ def old_site_and_orbit(old: Any) -> Call:
 
 
 def m3m(package: Any) -> Any:
-    """The default setting of m-3m."""
-    return package.crystal_classes.CrystalClass("m-3m").default_setting()
+    """The standard setting of m-3m."""
+    return package.crystal_classes.CrystalClass("m-3m").standard_setting()
 
 
 def p6mm(package: Any) -> Any:
-    """The default setting of p6mm."""
-    return package.plane_groups.PlaneGroup("p6mm").default_setting()
+    """The standard setting of p6mm."""
+    return package.plane_groups.PlaneGroup("p6mm").standard_setting()
 
 
 THIRDS = [Fraction(1, 3), Fraction(2, 3)]
@@ -151,9 +151,9 @@ def spec_of(package: Any, rank: int, intrinsic: str) -> Any:
 
 
 def rounded(package: Any, key: Any) -> list[Any]:
-    """The Cartesian operations of the default setting of a key of the package, each entry written
+    """The Cartesian operations of the standard setting of a key of the package, each entry written
     to six decimals, with their time reversal."""
-    ops = key.default_setting().cartesian_operations()
+    ops = key.standard_setting().cartesian_operations()
     return [
         package.CartesianOp(six_decimals(op.matrix()))
         if op.time_reversal() is None

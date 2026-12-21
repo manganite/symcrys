@@ -25,7 +25,7 @@ ITA means Vol. A, 6th edition (2016), unless the 5th edition (2006) is named.
 ## Keys
 
 - **Crystal classes.** The 32 classes in the order of ITA Table 3.2.3.2 (pp. 745–769), each keyed
-  by the short Hermann–Mauguin symbol of its default setting without the `1` that fixes an
+  by the short Hermann–Mauguin symbol of its standard setting without the `1` that fixes an
   orientation (`32`, `-3m`), as ITC Vol. D Table 1.5.2.3 (pp. 111–112) writes the classes. In
   text an overbar is `-` before its digit (`-6m2`, `m-3m`), a spelling of the crate.
 - **Magnetic point groups.** The 122 groups of types I, II and III (ITC Vol. D Table 1.2.6.12,
@@ -173,10 +173,10 @@ Examples, each a result of the crate:
   `31m`, `-3m1`), and has none with rhombohedral axes (`32`). A magnetic group: that of the class
   setting for a white group; for a black-and-white group each element with a prime where the
   operation it names is combined with time reversal (ITC Vol. D § 1.5.2.1, p. 111); for a grey
-  group followed by `1'`. The default of a grey or black-and-white group has its key, without the
-  `1` that fixes the orientation (`321'`, `32'`), so that the default of a trigonal one and its
-  setting with rhombohedral axes have the same short symbol; the other settings keep the `1`
-  (`31m'`).
+  group followed by `1'`. The standard setting of a grey or black-and-white group has its key,
+  without the `1` that fixes the orientation (`321'`, `32'`), so that the standard setting of a
+  trigonal one and its setting with rhombohedral axes have the same short symbol; the other settings
+  keep the `1` (`31m'`).
 - **Schoenflies symbols**, subscripts inline (`C3v`, `D2d`), name no orientation. Of a crystal
   class as ITA Table 3.2.3.2 prints them, `C3i` for `-3`: vocabulary, one per class. Of a
   magnetic group as ITC Vol. D writes them: that of the class for a white group, `S6` for `-3`;
@@ -186,9 +186,9 @@ Examples, each a result of the crate:
   Belov, _Colored Symmetry_ (1964), pp. 113–114, write it (`3:2·1̲`).
 - **Reading** is tolerant (`GUIDE.md` §5): every spelling of print and the Schoenflies symbols
   (`C3i` and `S6` alike) are read; the short symbols of International Tables (1952) still in use
-  for the plane groups are vocabulary. The default of a grey or black-and-white group is read by
-  its key and also by its short symbol with the `1` that fixes the orientation, as the rule above
-  gives it to the other settings with hexagonal axes (`-3m'1` beside `-3m'`, as `-31m'` of the
+  for the plane groups are vocabulary. The standard setting of a grey or black-and-white group is
+  read by its key and also by its short symbol with the `1` that fixes the orientation, as the rule
+  above gives it to the other settings with hexagonal axes (`-3m'1` beside `-3m'`, as `-31m'` of the
   second setting and `-3m1` of the class), a rule of the crate.
 - **Spellings read**, a rule of the crate: the characters with which print and typesetting write a
   symbol, and the characters Unicode makes canonically equivalent to them; no others. The overbar,
@@ -228,17 +228,17 @@ Table 1.5.1.1, pp. 77–80) is no setting of its own: it is a change of coordina
 prints, so that an origin is no criterion of a setting.
 
 The settings of a group are those that ITC prints (`GUIDE.md` §2), numbered from 1; setting 1 is the
-ITC default. It is selected by its ITC symbol, with its number as a second handle. That a symbol
-several settings share, read without a qualifier, names the default, and the order of the further
-settings, are the crate's.
+ITC standard setting. It is selected by its ITC symbol, with its number as a second handle. That a
+symbol several settings share, read without a qualifier, names the standard setting, and the order
+of the further settings, are the crate's.
 
 - **The text of a setting** is its full symbol, followed after a comma by a qualifier exactly
   where the full symbol read without one names another setting (`3 2, rhombohedral axes`, since
-  `3 2` reads as the default `3 2 1`); the default is written without one. The qualifiers are
-  those of ITA's headings, `unique axis b`, `unique axis c`, `hexagonal axes` and `rhombohedral
-  axes` (ITA 2006 Part 7; ITA 2016 Table 3.2.3.2, pp. 745–769), and `unique axis a` for the
-  settings that ITA does not print, alike. Every qualifier is read; the text is read back as the
-  same setting. The comma and where a qualifier is written are the crate's.
+  `3 2` reads as the standard setting `3 2 1`); the standard setting is written without one. The
+  qualifiers are those of ITA's headings, `unique axis b`, `unique axis c`, `hexagonal axes` and
+  `rhombohedral axes` (ITA 2006 Part 7; ITA 2016 Table 3.2.3.2, pp. 745–769), and `unique axis a`
+  for the settings that ITA does not print, alike. Every qualifier is read; the text is read back as
+  the same setting. The comma and where a qualifier is written are the crate's.
 
 | Groups                                   | Settings, in the order of their indices                                                       |
 | ---------------------------------------- | ------------------------------------------------------------------------------------------- |
@@ -264,16 +264,16 @@ settings, are the crate's.
   Ch. 2.2 (pp. 176–192; `p3m1` for `3m1`, `p31m` for `31m`), in their order; of `11m`, which no
   plane group has, the matrix W of the selected generator of the frieze group `p11m`, x,ȳ (ITC
   Vol. E, p. 35).
-- **Black-and-white groups.** The default is the setting of the class in which the short symbol
-  of ITC Vol. D Table 1.5.2.3, read along the symmetry directions of ITA Table 2.1.3.1, describes
-  the group. The further settings: unique axis b, c and a for a monoclinic group; for an
-  orthorhombic one the distinct images of the default under the six orientations of ITA Table
-  1.5.4.4 (p. 98), in its column order (the six of `2'm'm`); for a tetragonal one the default
-  turned by 45° about c, in the cell C₁ of tP (a′ = a − b, b′ = a + b; ITA Table 1.5.1.1, p. 78),
-  for a trigonal or hexagonal one by 30°, in the cell H₁ of hP (p. 79), where the two differ; for
-  a trigonal one, last, the default with rhombohedral axes, obverse (p. 78). Each of them is a
-  setting of the class in the table above, printed in ITA Table 3.2.3.2 or derived from it as
-  stated there, with the time reversal of the default.
+- **Black-and-white groups.** The standard setting is the setting of the class in which the short
+  symbol of ITC Vol. D Table 1.5.2.3, read along the symmetry directions of ITA Table 2.1.3.1,
+  describes the group. The further settings: unique axis b, c and a for a monoclinic group; for an
+  orthorhombic one the distinct images of the standard setting under the six orientations of ITA
+  Table 1.5.4.4 (p. 98), in its column order (the six of `2'm'm`); for a tetragonal one the standard
+  setting turned by 45° about c, in the cell C₁ of tP (a′ = a − b, b′ = a + b; ITA Table 1.5.1.1,
+  p. 78), for a trigonal or hexagonal one by 30°, in the cell H₁ of hP (p. 79), where the two
+  differ; for a trigonal one, last, the standard setting with rhombohedral axes, obverse (p. 78).
+  Each of them is a setting of the class in the table above, printed in ITA Table 3.2.3.2 or derived
+  from it as stated there, with the time reversal of the standard setting.
   Which of these images are further settings, and their order, is the crate's: a black-and-white
   group has a setting in every orientation in which its class has one. Each group is given by its
   class setting and the time reversal of each of its generators (`GUIDE.md` §3).
@@ -738,26 +738,26 @@ one, `6/mmm`, not `-3m`: "for the trigonal point groups, the hexagonal holohedry
   operations their linear parts are, each with its time reversal, and none where no setting has
   them, a rule of the crate.
 - **The change of basis** P of the point group of operations in the basis of a lattice ℤᴺ, with
-  P⁻¹WP their linear parts for the matrices W of the default setting, is that of the smallest
-  cell of the form of the default setting in their lattice, a rule of the crate: the columns of
-  Q = P⁻¹ are the basis vectors of the default setting in the caller's basis, lattice vectors,
+  P⁻¹WP their linear parts for the matrices W of the standard setting, is that of the smallest
+  cell of the form of the standard setting in their lattice, a rule of the crate: the columns of
+  Q = P⁻¹ are the basis vectors of the standard setting in the caller's basis, lattice vectors,
   so that Q is an integer matrix, and det Q > 0, so that the handedness is kept. P is the
-  identity where the linear parts are those of the default setting; else Q has the least
+  identity where the linear parts are those of the standard setting; else Q has the least
   determinant, the number of lattice points in the cell, and of those its columns, one after
   another, are each the shortest (the least sum of the squares of its entries), then the first in
   reading order with 1 before 0 before −1: `m` in the basis (a, −10a + b, c) has Q with the
   columns (1, 0, 0), (10, 1, 0), (0, 0, 1). So a group in a primitive basis of a centred lattice
   has the conventional cell of ITA Table 1.5.1.1 (pp. 77–80): 2 lattice points for I, C, A and B,
-  3 for R in hexagonal axes, 4 for F; and `31m` in the plane or in space, whose default setting
+  3 for R in hexagonal axes, 4 for F; and `31m` in the plane or in space, whose standard setting
   is `3m1`, the triple hexagonal cell H (Table 1.5.1.1, rows 25 to 27). Such a P exists for every
   group, since two rational representations of a finite group with one character are equivalent
   over ℚ.
 - **The orientation** R of a caller's Cartesian group, with R·C·Rᵀ its operations for the
-  operations C of the default setting, is found from axes, a rule of the crate: the axis of an
+  operations C of the standard setting, is found from axes, a rule of the crate: the axis of an
   operation W is the line that det(W)·W fixes where that has order 2 or more and fixes a line (in
   space the axis of the rotation part, for a reflection its normal; in the plane the normal of a
   reflection), turned for order n ≥ 3 so that the rotation is by +360°/n about it ("Axes of
-  operations"). The last axis of highest order among the operations of the default setting and
+  operations"). The last axis of highest order among the operations of the standard setting and
   the last of highest order not parallel to it are matched with axes of the same kind of the
   caller's group at the same angle, in the order of its elements, each twofold one with both
   signs. R carries the orthonormal frame of the one pair onto that of the other, each with its
@@ -770,9 +770,9 @@ one, `6/mmm`, not `-3m`: "for the trigonal point groups, the hexagonal holohedry
   catalogue with a lattice of full rank (a line group, a plane group), is read in a conventional
   cell of their lattice (for the plane ITA Table 2.1.1.1, p. 143), or in another basis that the
   changes below reach, independently of the origin: it is the group of their point group whose
-  default setting a change of coordinates (P, p) carries onto the operations modulo ℤᴺ. P is the
+  standard setting a change of coordinates (P, p) carries onto the operations modulo ℤᴺ. P is the
   identity or else the first matrix of determinant 1 with entries from {−1, 0, 1}, in reading
-  order (−1 < 0 < 1), with which some origin carries the default setting onto the operations; p
+  order (−1 < 0 < 1), with which some origin carries the standard setting onto the operations; p
   is the least such origin in [0, 1)ᴺ, by its coordinates in order. Two groups of the catalogue
   differ by more than a change of determinant 1, so that one group at most is carried. Its
   setting is given where the change is the identity. In the plane a rectangular group with its
@@ -786,12 +786,12 @@ one, `6/mmm`, not `-3m`: "for the trigonal point groups, the hexagonal holohedry
   (P, 0). The point group acts about the point, which the site symmetry gives, not about an origin
   moved into the change: a point operation with a shift of origin would gain a translation part
   (ITA § 1.5.2, p. 84) and be no point operation. The change (P, −P·x), with x the point, carries
-  the default setting written as affine operations (W, 0) onto the site-symmetry group. The point group of a site of a frieze group is a
+  the standard setting written as affine operations (W, 0) onto the site-symmetry group. The point group of a site of a frieze group is a
   plane point group, that of a point of the line a point group of one dimension.
 - **Two rules of change**, since the point group and the space group compare different things. The
   point group compares linear parts only, which do not see the lattice: every cell of it carries
   them alike, a centred one of several lattice points included, and the smallest cell of the form
-  of the default setting is taken: the conventional cell, primitive or of a centred lattice (I, C,
+  of the standard setting is taken: the conventional cell, primitive or of a centred lattice (I, C,
   A, B, F, R), or another cell of ITA Table 1.5.1.1 such as H. The space group compares
   translations modulo the lattice ℤᴺ of the caller's basis and has an origin: a change that keeps
   ℤᴺ has an integer P of determinant ±1 (1, so that the handedness is kept), and the origin p is

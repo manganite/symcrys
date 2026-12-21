@@ -239,14 +239,14 @@ where
     /// of a group made exact, as their [`CartesianGroup`] identifies them
     /// ([`CartesianGroup::point_group`]), each with its time reversal, so that a magnetic group gives
     /// a magnetic point group; none for a group that is not crystallographic (a fivefold rotation).
-    /// The orientation turns the default setting onto the operations in the caller's frame.
+    /// The orientation turns the standard setting onto the operations in the caller's frame.
     ///
     /// ```
     /// use symcrys::crystal_classes::CrystalClass;
     /// use symcrys::Vector;
     ///
     /// // The Cartesian group of m-3m: the direction (1, 1, 1) has the site symmetry 3m.
-    /// let group = CrystalClass::MBar3M.default_setting().cartesian_group();
+    /// let group = CrystalClass::MBar3M.standard_setting().cartesian_group();
     /// let site = group.site_symmetry(Vector::new([1.0, 1.0, 1.0]))?;
     /// let found = site.point_group()?.expect("a crystallographic group");
     /// assert_eq!(found.key(), CrystalClass::_3M);

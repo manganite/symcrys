@@ -64,17 +64,17 @@ fn three_positions(full: &str) -> String {
 
 /// The settings by their symbols: the short symbol, the full one without spaces, and for a
 /// trigonal group the short one with all three positions. A setting with rhombohedral axes has the
-/// Cartesian operations, so the tensor forms, of the default; its symbol is the key, which the
-/// tables use for the default setting.
+/// Cartesian operations, so the tensor forms, of the standard setting; its symbol is the key, which
+/// the tables use for the standard setting.
 struct Symbols {
     by_symbol: BTreeMap<String, Vec<Orientation>>,
-    default_by_key: BTreeMap<String, Orientation>,
+    standard_by_key: BTreeMap<String, Orientation>,
 }
 
 impl Symbols {
     fn new() -> Self {
         let mut by_symbol: BTreeMap<String, Vec<Orientation>> = BTreeMap::new();
-        let mut default_by_key = BTreeMap::new();
+        let mut standard_by_key = BTreeMap::new();
         for g in groups() {
             let trigonal = g.crystal_system() == CrystalSystem::Trigonal;
             for &s in g
@@ -90,19 +90,19 @@ impl Symbols {
                     by_symbol.entry(name).or_default().push(s);
                 }
             }
-            default_by_key.insert(g.to_string(), g.default_setting());
+            standard_by_key.insert(g.to_string(), g.standard_setting());
         }
         Self {
             by_symbol,
-            default_by_key,
+            standard_by_key,
         }
     }
 
     /// The orientation a printed symbol names: the setting with this symbol. The monoclinic short
-    /// symbols (`2`, `m'`) belong to all settings of their group and stand for the default one,
-    /// unique axis y, as the tables say. A trigonal symbol without its third entry (`32`, `-3'm`)
-    /// is no symbol of a setting: it is the key of the group and stands for its default setting,
-    /// the orientation ITC means by it (Table 1.5.7.1: 32 = 321; the text of § 1.5.8.1).
+    /// symbols (`2`, `m'`) belong to all settings of their group and stand for the standard
+    /// setting, unique axis y, as the tables say. A trigonal symbol without its third entry (`32`,
+    /// `-3'm`) is no symbol of a setting: it is the key of the group and stands for its standard
+    /// setting, the orientation ITC means by it (Table 1.5.7.1: 32 = 321; the text of § 1.5.8.1).
     fn orientation(&self, printed: &str) -> Option<Orientation> {
         let found = self
             .by_symbol
@@ -119,10 +119,10 @@ impl Symbols {
                     CrystalSystem::Monoclinic,
                     "{printed}: several settings"
                 );
-                Some(first.key().default_setting())
+                Some(first.key().standard_setting())
             }
             [] => {
-                let by_key = self.default_by_key.get(printed).copied();
+                let by_key = self.standard_by_key.get(printed).copied();
                 if let Some(o) = by_key {
                     assert_eq!(
                         o.key().crystal_system(),
@@ -410,14 +410,17 @@ fn the_magnetoelectric_tensor_has_the_printed_forms() {
 
 /// Whether the group has the inversion without time reversal among its operations.
 fn has_centre(g: MagneticPointGroup) -> bool {
-    g.default_setting().cartesian_operations().iter().any(|op| {
-        !op.has_time_reversal()
-            && op.matrix().rows().iter().enumerate().all(|(i, row)| {
-                row.iter()
-                    .enumerate()
-                    .all(|(j, &x)| (x - if i == j { -1.0 } else { 0.0 }).abs() < 1e-12)
-            })
-    })
+    g.standard_setting()
+        .cartesian_operations()
+        .iter()
+        .any(|op| {
+            !op.has_time_reversal()
+                && op.matrix().rows().iter().enumerate().all(|(i, row)| {
+                    row.iter()
+                        .enumerate()
+                        .all(|(j, &x)| (x - if i == j { -1.0 } else { 0.0 }).abs() < 1e-12)
+                })
+        })
 }
 
 /// ITC Vol. D § 1.5.8.1 (p. 140): "There are 21 magnetic point groups that possess a centre of

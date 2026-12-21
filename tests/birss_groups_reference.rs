@@ -5,7 +5,7 @@
 //!
 //! Each group is generated from its printed generating matrices in Birss's Cartesian frame, has
 //! the printed order and the printed operations, and is carried into the Cartesian frame of the
-//! crate's default setting by a proper orthogonal change of frame Q found from the operations
+//! crate's standard setting by a proper orthogonal change of frame Q found from the operations
 //! alone (`common::birss::candidate_frames`): Q·W·Qᵀ, for the operations W of Birss, are exactly
 //! the Cartesian operations of that setting, with their time reversal. Birss's frame itself is
 //! the frame of one setting of the crate for every group (Q the identity). Its symbols are read
@@ -171,7 +171,7 @@ fn the_32_classes_have_the_printed_operations_and_orders() {
 }
 
 /// The crystal class a row of Table 3 names: its abbreviated and its full symbol name it, and the
-/// full symbol is the crate's of the default setting as Birss writes full symbols, without spaces
+/// full symbol is the crate's of the standard setting as Birss writes full symbols, without spaces
 /// and entries `1` (`without_ones`). Birss's symbol names the class, not his frame: the class -6m2
 /// has his frame in the setting -62m.
 fn class_of_row(c: &Class3) -> CrystalClass {
@@ -185,7 +185,7 @@ fn class_of_row(c: &Class3) -> CrystalClass {
         c.full
     );
     assert_eq!(
-        without_ones(class.default_setting().full_symbol()),
+        without_ones(class.standard_setting().full_symbol()),
         c.full.replace(' ', ""),
         "{}: the full symbol",
         c.short
@@ -195,7 +195,7 @@ fn class_of_row(c: &Class3) -> CrystalClass {
 
 /// Birss Table 3 (pp. 36–38): each row is a crystal class of the crate, once each. A change of
 /// frame found from the operations carries Birss's group onto the Cartesian operations of the
-/// default setting, and Birss's frame is that of a setting of the class: the monoclinic classes
+/// standard setting, and Birss's frame is that of a setting of the class: the monoclinic classes
 /// have their axis along z (unique axis c), 32, 3m and -3m their twofold axes and mirror normals
 /// along y (the settings 312, 31m, -31m), -6m2 its twofold axes along x (the setting -62m), as
 /// Table 4a states the axes. Its system, order, Schoenflies symbol (without the alternatives Birss
@@ -227,10 +227,10 @@ fn the_32_classes_are_the_crystal_classes_in_a_frame_found_from_their_operations
             "{}",
             c.short
         );
-        let target = ops_of(class.default_setting().cartesian_operations());
+        let target = ops_of(class.standard_setting().cartesian_operations());
         assert!(
             frame_onto(&c.group, &target).is_some(),
-            "{}: no frame onto the default setting",
+            "{}: no frame onto the standard setting",
             c.short
         );
         let own = class
@@ -238,12 +238,12 @@ fn the_32_classes_are_the_crystal_classes_in_a_frame_found_from_their_operations
             .iter()
             .find(|s| same_group(&c.group, &ops_of(s.cartesian_operations())))
             .unwrap_or_else(|| panic!("{}: Birss's frame is no setting", c.short));
-        if !own.is_default() {
+        if !own.is_standard() {
             own_frame.push(format!("{} {own}", c.short));
         }
     }
     assert_eq!(seen.len(), 32);
-    // The classes whose frame in Birss is not that of the default setting.
+    // The classes whose frame in Birss is not that of the standard setting.
     assert_eq!(
         own_frame,
         [
@@ -329,13 +329,14 @@ fn group_of_row(g: &Magnetic6) -> MagneticPointGroup {
 
 /// Birss Table 6 (pp. 91–98): each row is a white or black-and-white group of the crate, the 90
 /// once each. A change of frame found from the operations carries Birss's group, with its time
-/// reversal, onto the Cartesian operations of the default setting, and Birss's frame is that of a
+/// reversal, onto the Cartesian operations of the standard setting, and Birss's frame is that of a
 /// setting of the group: as for the classes, the monoclinic groups have their axis along z, the
 /// trigonal and hexagonal ones the elements of the second position of Birss's symbol along y and
 /// those of the third along x, so that a symbol of Birss read along ITC's symmetry directions
 /// names the setting turned by 30° (`-6'2m'` is in the frame of `-6' m' 2`; `6'/mm'm`, the
-/// crate's `6'/mmm'`, in that of its default `6'/m 2'/m 2/m'`). Its system and Shubnikov symbol
-/// are the crate's; its classical subgroup, by both its symbols, is the crate's unitary subgroup.
+/// crate's `6'/mmm'`, in that of its standard setting `6'/m 2'/m 2/m'`). Its system and Shubnikov
+/// symbol are the crate's; its classical subgroup, by both its symbols, is the crate's unitary
+/// subgroup.
 #[test]
 fn the_90_magnetic_point_groups_are_the_crates_in_a_frame_found_from_their_operations() {
     let groups = table_6();
@@ -352,20 +353,20 @@ fn the_90_magnetic_point_groups_are_the_crates_in_a_frame_found_from_their_opera
         assert_eq!(group.crystal_system(), birss::system(&g.system), "{what}");
         assert_eq!(group.order(), g.group.len(), "{what}");
         assert_eq!(shubnikov(&g.shubnikov), group.shubnikov_symbol(), "{what}");
-        let target = ops_of(group.default_setting().cartesian_operations());
+        let target = ops_of(group.standard_setting().cartesian_operations());
         assert!(
             frame_onto(&g.group, &target).is_some(),
-            "{what}: no frame onto the default setting"
+            "{what}: no frame onto the standard setting"
         );
         let own = group
             .settings()
             .iter()
             .find(|s| same_group(&g.group, &ops_of(s.cartesian_operations())))
             .unwrap_or_else(|| panic!("{what}: Birss's frame is no setting"));
-        if !own.is_default() {
+        if !own.is_standard() {
             own_frame.push(format!("{what} {own}"));
         }
-        let unitary = group.default_setting().unitary_subgroup().key();
+        let unitary = group.standard_setting().unitary_subgroup().key();
         if g.additional.is_some() {
             let printed = CrystalClass::from_str(&g.subgroup_symbol)
                 .unwrap_or_else(|e| panic!("{what}: {e}"));
@@ -380,7 +381,7 @@ fn the_90_magnetic_point_groups_are_the_crates_in_a_frame_found_from_their_opera
         }
     }
     assert_eq!(seen.len(), 90);
-    // The groups whose frame in Birss is not that of the default setting.
+    // The groups whose frame in Birss is not that of the standard setting.
     assert_eq!(
         own_frame,
         [

@@ -23,7 +23,7 @@ use symcrys::plane_point_groups::PlanePointGroup;
 use symcrys::{CatalogueKey, OperationDescription, Setting};
 
 fn plane_group_records(g: PlaneGroup) -> Value {
-    g.default_setting()
+    g.standard_setting()
         .describe_operations()
         .iter()
         .map(record)
@@ -37,8 +37,8 @@ fn without_translations(s: Setting<PlanePointGroup>) -> PlaneGroup {
         .iter()
         .copied()
         .filter(|g| {
-            g.default_setting().point_group() == s
-                && g.default_setting().operations().iter().all(|op| {
+            g.standard_setting().point_group() == s
+                && g.standard_setting().operations().iter().all(|op| {
                     op.translation_part()
                         .components()
                         .iter()
@@ -53,7 +53,7 @@ fn without_translations(s: Setting<PlanePointGroup>) -> PlaneGroup {
 /// The records of a setting of a plane point group: its own descriptions, with the location and
 /// direction of the plane group of the same operations.
 fn point_group_records(s: Setting<PlanePointGroup>) -> Value {
-    let g = without_translations(s).default_setting();
+    let g = without_translations(s).standard_setting();
     let own: &[OperationDescription<2>] = s.describe_operations();
     assert_eq!(own.len(), g.operations().len());
     own.iter()

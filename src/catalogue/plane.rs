@@ -524,7 +524,7 @@ impl PlaneGroup {
     }
 
     /// The setting ITA prints, setting 1.
-    pub fn default_setting(self) -> Setting<Self> {
+    pub fn standard_setting(self) -> Setting<Self> {
         Setting {
             key: self,
             number: 1,
@@ -540,8 +540,8 @@ impl PlaneGroup {
         crate::error::named("PlaneGroup::setting", || select(self.settings(), number))
     }
 
-    /// The setting `query` selects: the one its symbol names, or the default where it names
-    /// several or the query has no symbol.
+    /// The setting `query` selects: the one its symbol names, or the standard setting where it
+    /// names several or the query has no symbol.
     ///
     /// # Errors
     ///
@@ -562,7 +562,7 @@ impl PlaneGroup {
     /// rotation, square with a fourfold one, rectangular with a reflection or glide reflection,
     /// oblique otherwise.
     pub fn crystal_system(self) -> PlaneCrystalSystem {
-        self.default_setting().point_group().key().crystal_system()
+        self.standard_setting().point_group().key().crystal_system()
     }
 
     /// The Bravais lattice: of the Bravais lattices of the one lattice system of its crystal system
@@ -598,7 +598,7 @@ impl PlaneGroup {
     /// others.
     #[must_use]
     pub fn centring_translations(self) -> &'static [Vector<Rational, 2>] {
-        self.default_setting().centring()
+        self.standard_setting().centring()
     }
 }
 
@@ -632,18 +632,18 @@ impl PlanePointGroup {
 
     /// The settings, in the order of their indices: one per symmorphic plane group with a primitive
     /// lattice whose linear parts are the group, in ITA's order of the plane groups, then for `m`
-    /// that of the frieze groups with the reflection x, −y. `3m` has two, `3m1` (the default, after
-    /// `p3m1`) and `31m` (after `p31m`), the two orientations ITA prints (ITA 2016 Chapter 3.2,
-    /// p. 721, item (d)). `m` has two, `m` (the default, after `pm`, with the reflection −x, y) and
-    /// `11m` (with the reflection x, −y, that of the frieze groups `p11m` and `p11g`, ITC Vol. E,
-    /// 2nd ed. (2010), pp. 35–36); the others one.
+    /// that of the frieze groups with the reflection x, −y. `3m` has two, `3m1` (the standard
+    /// setting, after `p3m1`) and `31m` (after `p31m`), the two orientations ITA prints (ITA 2016
+    /// Chapter 3.2, p. 721, item (d)). `m` has two, `m` (the standard setting, after `pm`, with the
+    /// reflection −x, y) and `11m` (with the reflection x, −y, that of the frieze groups `p11m` and
+    /// `p11g`, ITC Vol. E, 2nd ed. (2010), pp. 35–36); the others one.
     #[must_use]
     pub fn settings(self) -> &'static [Setting<Self>] {
         &self.entry().settings
     }
 
-    /// The default setting, setting 1.
-    pub fn default_setting(self) -> Setting<Self> {
+    /// The standard setting, setting 1.
+    pub fn standard_setting(self) -> Setting<Self> {
         Setting {
             key: self,
             number: 1,
@@ -662,8 +662,8 @@ impl PlanePointGroup {
         })
     }
 
-    /// The setting `query` selects: the one its symbol names, or the default where it names
-    /// several or the query has no symbol.
+    /// The setting `query` selects: the one its symbol names, or the standard setting where it
+    /// names several or the query has no symbol.
     ///
     /// # Errors
     ///
@@ -715,7 +715,7 @@ impl PlanePointGroup {
         self.entry().properties.enantiomorphic
     }
 
-    /// The Laue class: the group one of whose settings has the operations of the default setting
+    /// The Laue class: the group one of whose settings has the operations of the standard setting
     /// together with their products with −I, the twofold rotation (ITA 2016 § 3.2.1.1, p. 720):
     /// one of `2`, `2mm`, `4`, `4mm`, `6`, `6mm`.
     ///
@@ -761,7 +761,7 @@ impl GroupEntry {
             PLANE_GROUP_ORDER,
         );
         Self {
-            settings: [key.default_setting()],
+            settings: [key.standard_setting()],
             affine,
         }
     }

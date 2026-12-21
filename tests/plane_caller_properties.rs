@@ -67,7 +67,7 @@ fn linear_parts(ops: &[AffineOp<2>]) -> Vec<[[i64; 2]; 2]> {
 }
 
 /// Whether a matrix P of determinant 1 with entries from {−1, 0, 1} carries the linear parts of
-/// the default setting of a plane group of the point group of the group onto its own (P⁻¹WP),
+/// the standard setting of a plane group of the point group of the group onto its own (P⁻¹WP),
 /// and whether one of these also carries the translations of the group besides ℤ² onto the
 /// centring translations of that plane group (P·t modulo ℤ²).
 fn reached(caller: &AffineGroup<2>) -> (bool, bool) {
@@ -84,7 +84,7 @@ fn reached(caller: &AffineGroup<2>) -> (bool, bool) {
     let mut admitted = false;
     let mut lattice = false;
     for &key in PlaneGroup::ALL {
-        let setting = key.default_setting();
+        let setting = key.standard_setting();
         if setting.point_group().key() != point {
             continue;
         }
@@ -110,10 +110,10 @@ fn reached(caller: &AffineGroup<2>) -> (bool, bool) {
     (admitted, lattice)
 }
 
-/// The operations of the default setting changed by (P, p).
+/// The operations of the standard setting changed by (P, p).
 fn changed(group: PlaneGroup, change: &CoordinateChange<2>) -> Vec<AffineOp<2>> {
     group
-        .default_setting()
+        .standard_setting()
         .operations()
         .iter()
         .map(|op| op.transformed(change).unwrap())
@@ -154,17 +154,17 @@ proptest! {
         let elements = caller.reduced_operations();
         let found = caller.space_group().unwrap();
         prop_assert_eq!(found.key(), group);
-        let own = group.default_setting().operations();
+        let own = group.standard_setting().operations();
         for (i, &j) in found.correspondence().iter().enumerate() {
-            let image = own[j].transformed(found.change()).unwrap();
+            let image = own[j].transformed(found.change_from_standard()).unwrap();
             prop_assert!(same_coset(&image, &elements[i]), "{:?} {:?}", image, elements[i]);
         }
-        let identity = *found.change() == CoordinateChange::identity();
+        let identity = *found.change_from_standard() == CoordinateChange::identity();
         prop_assert_eq!(found.setting().is_some(), identity);
         if linear == Matrix::identity() && p == Vector::zero() {
             prop_assert!(identity);
         }
-        let shift = found.change().origin_shift();
+        let shift = found.change_from_standard().origin_shift();
         prop_assert!(shift.components().iter().all(|c| *c >= Rational::ZERO && *c < Rational::from(1)));
     }
 
@@ -177,7 +177,7 @@ proptest! {
         let change = CoordinateChange::new(Matrix::identity(), p).unwrap();
         let caller = AffineGroup::new(&changed(group, &change)).unwrap();
         let found = caller.space_group().unwrap();
-        let setting = group.default_setting();
+        let setting = group.standard_setting();
         let own = setting.site_symmetry(x).unwrap();
         // x in the new coordinates.
         let image = change.point(x).unwrap();
@@ -186,7 +186,7 @@ proptest! {
         prop_assert_eq!(site.multiplicity, own.multiplicity);
         // The change found carries the catalogue's coordinates y onto those of the group: the site
         // of the image is that of y, element for element through the correspondence.
-        let y = found.change().inverse().unwrap().point(image).unwrap();
+        let y = found.change_from_standard().inverse().unwrap().point(image).unwrap();
         let at_y = setting.site_symmetry(y).unwrap();
         let mut mapped: Vec<usize> =
             site.operations.iter().map(|&i| found.correspondence()[i]).collect();
@@ -241,7 +241,7 @@ proptest! {
         x in prop::array::uniform2(-2.0..2.0f64),
         tolerance in prop_oneof![Just(1e-5), 1e-4..0.05f64],
     ) {
-        let setting = group.default_setting();
+        let setting = group.standard_setting();
         let caller = AffineGroup::new(setting.operations()).unwrap();
         let point = Vector::new(x);
         let t = Tolerance::<Points>::new(tolerance).unwrap();
@@ -267,7 +267,7 @@ proptest! {
         let linear = Matrix::new([[n, n + 1], [n - 1, n]]).to_rational().unwrap();
         let change = CoordinateChange::new(linear, origin).unwrap();
         let ops = match group
-            .default_setting()
+            .standard_setting()
             .operations()
             .iter()
             .map(|op| op.transformed(&change))
@@ -287,8 +287,8 @@ proptest! {
             }
         };
         prop_assert_eq!(caller.reduced_operations().len(), ops.len());
-        prop_assert_eq!(caller.point_group().unwrap().key(), group.default_setting().point_group().key());
-        let own = group.default_setting().site_symmetry(x).unwrap();
+        prop_assert_eq!(caller.point_group().unwrap().key(), group.standard_setting().point_group().key());
+        let own = group.standard_setting().site_symmetry(x).unwrap();
         match caller.site_symmetry(change.point(x).unwrap()) {
             Ok(site) => {
                 // The group lists the catalogue's operations changed, in their order.

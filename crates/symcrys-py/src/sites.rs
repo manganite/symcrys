@@ -198,7 +198,7 @@ pub(crate) fn equal_or_not(
 /// <https://docs.rs/symcrys/latest/symcrys/struct.SiteSymmetry.html>.
 ///
 /// >>> from symcrys.crystal_classes import CrystalClass
-/// >>> site = CrystalClass.MBar3M.default_setting().site_symmetry(Uvw(1, 1, 1))
+/// >>> site = CrystalClass.MBar3M.standard_setting().site_symmetry(Uvw(1, 1, 1))
 /// >>> site.multiplicity, site.is_general
 /// (8, False)
 /// >>> str(site.point_group().key())
@@ -216,10 +216,10 @@ impl SiteSymmetry {
     /// the lattice, a point in floating point as it is set onto its symmetry element.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
-    /// >>> CrystalClass.Mmm.default_setting().site_symmetry(Hkl(1, 0, 0)).site
+    /// >>> CrystalClass.Mmm.standard_setting().site_symmetry(Hkl(1, 0, 0)).site
     /// Hkl(1, 0, 0)
     /// >>> from symcrys.plane_groups import PlaneGroup
-    /// >>> PlaneGroup.Pm.default_setting().site_symmetry([0.5 + 1e-9, 0.25]).site
+    /// >>> PlaneGroup.Pm.standard_setting().site_symmetry([0.5 + 1e-9, 0.25]).site
     /// array([0.5 , 0.25])
     #[getter]
     fn site<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
@@ -229,7 +229,7 @@ impl SiteSymmetry {
     /// The 0-based indices of the operations of the group that fix the site, ascending.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
-    /// >>> CrystalClass.Mmm.default_setting().site_symmetry(Hkl(1, 0, 0)).operations
+    /// >>> CrystalClass.Mmm.standard_setting().site_symmetry(Hkl(1, 0, 0)).operations
     /// [0, 3, 5, 6]
     #[getter]
     fn operations(&self) -> Vec<usize> {
@@ -239,7 +239,7 @@ impl SiteSymmetry {
     /// The operations of the site-symmetry group, those of the group that fix the site.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
-    /// >>> site = CrystalClass.Mm2.default_setting().site_symmetry(Uvw(1, 0, 0))
+    /// >>> site = CrystalClass.Mm2.standard_setting().site_symmetry(Uvw(1, 0, 0))
     /// >>> [str(op) for op in site.group]
     /// ['x,y,z', 'x,-y,z']
     #[getter]
@@ -252,7 +252,7 @@ impl SiteSymmetry {
     /// the operation (W, w + t) of the group; zero for a direction or a face.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
-    /// >>> CrystalClass.Mm2.default_setting().site_symmetry(Uvw(1, 0, 0)).translations
+    /// >>> CrystalClass.Mm2.standard_setting().site_symmetry(Uvw(1, 0, 0)).translations
     /// [array([0, 0, 0]), array([0, 0, 0])]
     #[getter]
     fn translations<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
@@ -263,7 +263,7 @@ impl SiteSymmetry {
     /// the site-symmetry group.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
-    /// >>> CrystalClass.MBar3M.default_setting().site_symmetry(Hkl(1, 2, 3)).multiplicity
+    /// >>> CrystalClass.MBar3M.standard_setting().site_symmetry(Hkl(1, 2, 3)).multiplicity
     /// 48
     #[getter]
     fn multiplicity(&self) -> usize {
@@ -273,7 +273,7 @@ impl SiteSymmetry {
     /// Whether the site is general, fixed by the identity only.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
-    /// >>> CrystalClass.MBar3M.default_setting().site_symmetry(Hkl(1, 2, 3)).is_general
+    /// >>> CrystalClass.MBar3M.standard_setting().site_symmetry(Hkl(1, 2, 3)).is_general
     /// True
     #[getter]
     fn is_general(&self) -> bool {
@@ -284,9 +284,9 @@ impl SiteSymmetry {
     /// the catalogue: of operations without time reversal a point group of their dimension (a
     /// crystal class, a plane point group, a point group of the line), of operations with time
     /// reversal, of space, a magnetic point group. Of a direction, a face or a point an
-    /// `Identified`, with the change of basis from its default setting; of a Cartesian direction
+    /// `Identified`, with the change of basis from its standard setting; of a Cartesian direction
     /// under a `CartesianGroup` a `CartesianIdentified`, with the orientation that turns its
-    /// default setting onto the operations, or `None` for a group that is no crystallographic
+    /// standard setting onto the operations, or `None` for a group that is no crystallographic
     /// point group.
     ///
     /// Raises `OverflowError` where an entry of the change does not fit, and `ValueError` for
@@ -297,7 +297,7 @@ impl SiteSymmetry {
     /// <PlanePointGroup.M: 'm'>
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
-    /// >>> site = CrystalClass.FourOverMmm.default_setting().site_symmetry(Hkl(1, 1, 0))
+    /// >>> site = CrystalClass.FourOverMmm.standard_setting().site_symmetry(Hkl(1, 1, 0))
     /// >>> site.point_group().key()
     /// <CrystalClass.Mm2: 'mm2'>
     /// >>> from symcrys.magnetic_point_groups import MagneticPointGroup
@@ -377,7 +377,7 @@ impl<X: SiteValue> OrbitData for CrateEntry<X> {
 /// sources: <https://docs.rs/symcrys/latest/symcrys/struct.OrbitEntry.html>.
 ///
 /// >>> from symcrys.crystal_classes import CrystalClass
-/// >>> entry = CrystalClass.Mm2.default_setting().orbit(Uvw(1, 0, 0))[1]
+/// >>> entry = CrystalClass.Mm2.standard_setting().orbit(Uvw(1, 0, 0))[1]
 /// >>> entry.image, entry.operations
 /// (Uvw(-1, 0, 0), [1, 3])
 // A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
@@ -392,7 +392,7 @@ impl OrbitEntry {
     /// The image of the site.
     ///
     /// >>> from symcrys.plane_point_groups import PlanePointGroup
-    /// >>> PlanePointGroup.Four.default_setting().orbit(Uvw(1, 0))[2].image
+    /// >>> PlanePointGroup.Four.standard_setting().orbit(Uvw(1, 0))[2].image
     /// Uvw(0, 1)
     #[getter]
     fn image<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
@@ -402,7 +402,7 @@ impl OrbitEntry {
     /// The 0-based indices of the operations that map the site onto the image, ascending.
     ///
     /// >>> from symcrys.plane_point_groups import PlanePointGroup
-    /// >>> PlanePointGroup.Four.default_setting().orbit(Uvw(1, 0))[2].operations
+    /// >>> PlanePointGroup.Four.standard_setting().orbit(Uvw(1, 0))[2].operations
     /// [2]
     #[getter]
     fn operations(&self) -> Vec<usize> {
@@ -453,7 +453,7 @@ impl OrbitEntry {
 pub(crate) trait IdentifiedData: Send + Sync + 'static {
     fn key<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>>;
     fn setting<'py>(&self, py: Python<'py>) -> Result<Option<Bound<'py, PyAny>>>;
-    fn change<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>>;
+    fn change_from_standard<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>>;
     fn correspondence(&self) -> Vec<usize>;
     fn as_any(&self) -> &dyn Any;
     /// Whether `other` is an identification of the same type of the crate, equal to this one.
@@ -472,8 +472,8 @@ where
     fn setting<'py>(&self, py: Python<'py>) -> Result<Option<Bound<'py, PyAny>>> {
         self.setting().map(|s| Setting::result(py, s)).transpose()
     }
-    fn change<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
-        CoordinateChange::result(py, *self.change())
+    fn change_from_standard<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+        CoordinateChange::result(py, *self.change_from_standard())
     }
     fn correspondence(&self) -> Vec<usize> {
         self.correspondence().to_vec()
@@ -488,13 +488,13 @@ where
 
 /// A group of point operations identified as a point group of the catalogue: its key, the setting
 /// whose operations they are, where they are those of one, the change of basis (P, 0) that carries
-/// the default setting onto them, and the correspondence, the operation of the default setting
+/// the standard setting onto them, and the correspondence, the operation of the standard setting
 /// that the change carries onto each. Generic over the key `K` of its family. A result that only
 /// the crate makes. The crate's ``Identified``, with its print sources:
 /// <https://docs.rs/symcrys/latest/symcrys/struct.Identified.html>.
 ///
 /// >>> from symcrys.crystal_classes import CrystalClass
-/// >>> identified = CrystalClass.Mmm.default_setting().site_symmetry(Uvw(0, 0, 1)).point_group()
+/// >>> identified = CrystalClass.Mmm.standard_setting().site_symmetry(Uvw(0, 0, 1)).point_group()
 /// >>> identified.key(), str(identified.setting())
 /// (<CrystalClass.Mm2: 'mm2'>, 'm m 2')
 // A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
@@ -509,7 +509,7 @@ impl Identified {
     /// The key of the point group.
     ///
     /// >>> from symcrys.plane_point_groups import PlanePointGroup
-    /// >>> site = PlanePointGroup.FourMm.default_setting().site_symmetry(Uvw(1, 1))
+    /// >>> site = PlanePointGroup.FourMm.standard_setting().site_symmetry(Uvw(1, 1))
     /// >>> site.point_group().key()
     /// <PlanePointGroup.M: 'm'>
     fn key<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
@@ -520,29 +520,29 @@ impl Identified {
     /// `None` for operations of the group in another basis of the lattice.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
-    /// >>> site = CrystalClass.FourOverMmm.default_setting().site_symmetry(Uvw(1, 1, 0))
+    /// >>> site = CrystalClass.FourOverMmm.standard_setting().site_symmetry(Uvw(1, 1, 0))
     /// >>> site.point_group().setting() is None
     /// True
     fn setting<'py>(&self, py: Python<'py>) -> Result<Option<Bound<'py, PyAny>>> {
         self.0.setting(py)
     }
 
-    /// The change of basis (P, 0) that carries the default setting onto the operations identified:
-    /// each is P⁻¹WP for an operation W of the default setting, with its time reversal.
+    /// The change of basis (P, 0) that carries the standard setting onto the operations identified:
+    /// each is P⁻¹WP for an operation W of the standard setting, with its time reversal.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
-    /// >>> site = CrystalClass.Mmm.default_setting().site_symmetry(Uvw(0, 0, 1))
-    /// >>> site.point_group().change() == CoordinateChange.identity(3)
+    /// >>> site = CrystalClass.Mmm.standard_setting().site_symmetry(Uvw(0, 0, 1))
+    /// >>> site.point_group().change_from_standard() == CoordinateChange.identity(3)
     /// True
-    fn change<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
-        self.0.change(py)
+    fn change_from_standard<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+        self.0.change_from_standard(py)
     }
 
     /// For each operation identified, in their order, the 0-based index of the operation of the
-    /// default setting that the change carries onto it.
+    /// standard setting that the change carries onto it.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
-    /// >>> site = CrystalClass.Mmm.default_setting().site_symmetry(Uvw(0, 0, 1))
+    /// >>> site = CrystalClass.Mmm.standard_setting().site_symmetry(Uvw(0, 0, 1))
     /// >>> site.point_group().correspondence()
     /// [0, 1, 2, 3]
     fn correspondence(&self) -> Vec<usize> {
@@ -574,9 +574,9 @@ impl Identified {
             None => "None".to_owned(),
         };
         Ok(format!(
-            "Identified(key={}, setting={setting}, change={}, correspondence={:?})",
+            "Identified(key={}, setting={setting}, change_from_standard={}, correspondence={:?})",
             self.key(py)?.repr()?,
-            self.change(py)?.repr()?,
+            self.change_from_standard(py)?.repr()?,
             self.correspondence()
         ))
     }
@@ -604,8 +604,8 @@ where
     fn setting<'py>(&self, py: Python<'py>) -> Result<Option<Bound<'py, PyAny>>> {
         self.setting().map(|s| Setting::result(py, s)).transpose()
     }
-    fn change<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
-        CoordinateChange::result(py, *self.change())
+    fn change_from_standard<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+        CoordinateChange::result(py, *self.change_from_standard())
     }
     fn correspondence(&self) -> Vec<usize> {
         self.correspondence().to_vec()
@@ -620,14 +620,14 @@ where
 
 /// A group with translations of a caller identified as a group of the catalogue with a lattice of
 /// full rank: its key, the setting whose operations the group's are modulo the lattice, where they
-/// are those of one, the change of coordinates (P, p) that carries the default setting onto the
-/// caller's operations, and the correspondence, the operation of the default setting that the
+/// are those of one, the change of coordinates (P, p) that carries the standard setting onto the
+/// caller's operations, and the correspondence, the operation of the standard setting that the
 /// change carries onto each element of the group. Generic over the key `K` of its family. A
 /// result that only the crate makes. The crate's ``AffineIdentified``, with its print sources:
 /// <https://docs.rs/symcrys/latest/symcrys/struct.AffineIdentified.html>.
 ///
 /// >>> from symcrys.plane_groups import PlaneGroup
-/// >>> found = AffineGroup(PlaneGroup.P2mg.default_setting().operations()).space_group()
+/// >>> found = AffineGroup(PlaneGroup.P2mg.standard_setting().operations()).space_group()
 /// >>> found.key(), str(found.setting())
 /// (<PlaneGroup.P2mg: 'p2mg'>, 'p 2 m g')
 // A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
@@ -642,7 +642,7 @@ impl AffineIdentified {
     /// The key of the group.
     ///
     /// >>> from symcrys.line_groups import LineGroup
-    /// >>> AffineGroup(LineGroup.Pm.default_setting().operations()).space_group().key()
+    /// >>> AffineGroup(LineGroup.Pm.standard_setting().operations()).space_group().key()
     /// <LineGroup.Pm: 'pm'>
     fn key<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
         self.0.key(py)
@@ -659,24 +659,24 @@ impl AffineIdentified {
         self.0.setting(py)
     }
 
-    /// A change of coordinates (P, p) that carries the default setting onto the caller's
-    /// operations: each element of the group is, modulo the lattice, an operation of the default
+    /// A change of coordinates (P, p) that carries the standard setting onto the caller's
+    /// operations: each element of the group is, modulo the lattice, an operation of the standard
     /// setting changed by it (`SymOp.transformed`). It is unique only up to an element of the
     /// affine normaliser of the group.
     ///
     /// >>> from fractions import Fraction
     /// >>> moved = SymOp([[-1, 0], [0, 1]], [Fraction(1, 2), 0])
-    /// >>> AffineGroup([moved]).space_group().change().origin_shift()
+    /// >>> AffineGroup([moved]).space_group().change_from_standard().origin_shift()
     /// array([Fraction(1, 4), Fraction(0, 1)], dtype=object)
-    fn change<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
-        self.0.change(py)
+    fn change_from_standard<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+        self.0.change_from_standard(py)
     }
 
     /// For each element of the group, in the order of `AffineGroup.reduced_operations`, the
-    /// 0-based index of the operation of the default setting that the change carries onto it.
+    /// 0-based index of the operation of the standard setting that the change carries onto it.
     ///
     /// >>> from symcrys.plane_groups import PlaneGroup
-    /// >>> AffineGroup(PlaneGroup.P2.default_setting().operations()).space_group().correspondence()
+    /// >>> AffineGroup(PlaneGroup.P2.standard_setting().operations()).space_group().correspondence()
     /// [0, 1]
     fn correspondence(&self) -> Vec<usize> {
         self.0.correspondence()
@@ -707,9 +707,9 @@ impl AffineIdentified {
             None => "None".to_owned(),
         };
         Ok(format!(
-            "AffineIdentified(key={}, setting={setting}, change={}, correspondence={:?})",
+            "AffineIdentified(key={}, setting={setting}, change_from_standard={}, correspondence={:?})",
             self.key(py)?.repr()?,
-            self.change(py)?.repr()?,
+            self.change_from_standard(py)?.repr()?,
             self.correspondence()
         ))
     }

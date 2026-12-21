@@ -638,7 +638,7 @@ export class SymOp<
  * import { CrystalClass } from 'symcrys';
  * import type { PointOp } from 'symcrys';
  *
- * const ops: readonly PointOp[] = CrystalClass.of('2/m').defaultSetting().operations();
+ * const ops: readonly PointOp[] = CrystalClass.of('2/m').standardSetting().operations();
  * ops.map(String); // => ['x,y,z', '-x,y,-z', '-x,-y,-z', 'x,-y,z']
  * ```
  */

@@ -287,7 +287,7 @@ impl TakesSpec for Magnetic {
 /// <https://docs.rs/symcrys/latest/symcrys/struct.TensorForm.html>.
 ///
 /// >>> from symcrys.crystal_classes import CrystalClass
-/// >>> form = CrystalClass.SixMm.default_setting().tensor_form(TensorProperty.Pyroelectric.spec())
+/// >>> form = CrystalClass.SixMm.standard_setting().tensor_form(TensorProperty.Pyroelectric.spec())
 /// >>> form.basis(), form.parameters()
 /// (array([[0., 0., 1.]]), [[2]])
 // A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
@@ -316,7 +316,7 @@ impl TensorForm {
     /// The rank, a member of `TensorRank`.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
-    /// >>> CrystalClass.Mm2.default_setting().tensor_form(TensorProperty.Piezoelectric.spec()).rank()
+    /// >>> CrystalClass.Mm2.standard_setting().tensor_form(TensorProperty.Piezoelectric.spec()).rank()
     /// <TensorRank.Three: 'Three'>
     fn rank<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
         self.0.rank().object(py)
@@ -328,7 +328,7 @@ impl TensorForm {
     /// No row where the tensor vanishes.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
-    /// >>> CrystalClass.Four.default_setting().tensor_form(TensorProperty.Ferroaxial.spec()).basis()
+    /// >>> CrystalClass.Four.standard_setting().tensor_form(TensorProperty.Ferroaxial.spec()).basis()
     /// array([[0., 0., 1.]])
     fn basis<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
         rows_result(py, self.0.basis(), self.width())
@@ -338,7 +338,7 @@ impl TensorForm {
     /// (``[0, 1, 1]`` for xyy): each the lowest component independent of those before it.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
-    /// >>> CrystalClass.Two22.default_setting().tensor_form(TensorProperty.Gyrotropic.spec()).parameters()
+    /// >>> CrystalClass.Two22.standard_setting().tensor_form(TensorProperty.Gyrotropic.spec()).parameters()
     /// [[0, 0], [1, 1], [2, 2]]
     fn parameters(&self) -> Vec<Vec<usize>> {
         self.0
@@ -353,7 +353,7 @@ impl TensorForm {
     /// single 1 says that the component vanishes.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
-    /// >>> CrystalClass.SixMm.default_setting().tensor_form(TensorProperty.Pyroelectric.spec()).relations()
+    /// >>> CrystalClass.SixMm.standard_setting().tensor_form(TensorProperty.Pyroelectric.spec()).relations()
     /// array([[1., 0., 0.],
     ///        [0., 1., 0.]])
     fn relations<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {

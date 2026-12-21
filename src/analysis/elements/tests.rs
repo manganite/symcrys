@@ -8,7 +8,7 @@ use crate::math::Matrix;
 
 #[test]
 fn the_axis_of_an_element_is_a_symmetry_direction_up_to_sign() {
-    let ops = CrystalClass::_6OverMmm.default_setting().operations();
+    let ops = CrystalClass::_6OverMmm.standard_setting().operations();
     let all: Vec<[i64; 3]> = CoordinateSystem::Hexagonal
         .symmetry_directions()
         .iter()
@@ -42,7 +42,7 @@ fn the_elements_of_point_groups_of_one_two_and_three_dimensions() {
         .iter()
         .find(|g| g.to_string() == "4mm")
         .unwrap();
-    let plane = elements(group.default_setting().operations());
+    let plane = elements(group.standard_setting().operations());
     assert_eq!(
         kinds(&plane),
         [
@@ -63,7 +63,7 @@ fn the_elements_of_point_groups_of_one_two_and_three_dimensions() {
             .all(|e| e.axis().is_none())
     );
     // m-3m: 48 operations, among them the inversion and six fourfold rotoinversions.
-    let space = elements(CrystalClass::MBar3M.default_setting().operations());
+    let space = elements(CrystalClass::MBar3M.standard_setting().operations());
     assert_eq!(space.len(), 48);
     assert_eq!(
         space

@@ -15,7 +15,7 @@ impl FormFamily<2> for PlanePointGroup {
 
     fn form_frame(setting: Setting<Self>) -> FormFrame<Self, 2> {
         FormFrame {
-            holohedry: Self::holohedry_of(setting.key()).default_setting(),
+            holohedry: Self::holohedry_of(setting.key()).standard_setting(),
             change: None,
             // The order of ITA's tables, by crystal system as in space.
             order: if setting.key().crystal_system() == PlaneCrystalSystem::Hexagonal {

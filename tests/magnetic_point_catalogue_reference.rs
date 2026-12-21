@@ -1,4 +1,4 @@
-//! The magnetic point groups are as ITC prints them: the default setting of every white and
+//! The magnetic point groups are as ITC prints them: the standard setting of every white and
 //! black-and-white group has the operators of ITC Vol. D Table 1.5.2.3 (pp. 111–112) with their
 //! primes, and its key, full, Schoenflies and Shubnikov symbols as the table prints them; every
 //! orientation that ITC prints of a black-and-white or grey group (`references/itc/orientations.md`)
@@ -189,7 +189,7 @@ fn has_operators(setting: Setting<MagneticPointGroup>, operators: &str) -> Resul
 }
 
 #[test]
-fn every_default_has_the_operators_of_the_table_of_magnetic_point_groups() {
+fn every_standard_setting_has_the_operators_of_the_table_of_magnetic_point_groups() {
     let doc = Document::parse(&common::read("references/itc/vol-d-table-1.5.2.3.md"));
     let table = &doc.tables().unwrap()[0];
     let short = table.column("Short").unwrap();
@@ -197,7 +197,7 @@ fn every_default_has_the_operators_of_the_table_of_magnetic_point_groups() {
     let mut seen = Vec::new();
     for row in &table.rows {
         let g = group(&row[short]);
-        if let Err(e) = has_operators(g.default_setting(), &row[operators]) {
+        if let Err(e) = has_operators(g.standard_setting(), &row[operators]) {
             panic!("{}: {e}", row[short]);
         }
         seen.push(g);
@@ -309,14 +309,14 @@ fn every_printed_orientation_is_one_further_setting_and_every_further_setting_is
             .filter(|&s| reads_as(s, &row[full]))
             .collect();
         assert_eq!(matching.len(), 1, "{} {}", row[key], row[full]);
-        assert!(!matching[0].is_default(), "{} {}", row[key], row[full]);
+        assert!(!matching[0].is_standard(), "{} {}", row[key], row[full]);
         // The setting writes the printed orientation as its full symbol.
         assert_eq!(matching[0].full_symbol(), row[full], "{}", row[key]);
         printed.push(matching[0]);
     }
     for &g in BlackWhitePointGroup::ALL {
         for &s in MagneticPointGroup::BlackWhite(g).settings() {
-            if !s.is_default() && s.axes() != Some(AxialSystem::Rhombohedral) {
+            if !s.is_standard() && s.axes() != Some(AxialSystem::Rhombohedral) {
                 assert!(printed.contains(&s), "{g:?} setting {}", s.number());
             }
         }
@@ -442,11 +442,11 @@ fn every_group_of_the_table_has_its_printed_symbols() {
     );
     for row in &table.rows {
         let g = group(&row[short]);
-        let default = g.default_setting();
+        let standard = g.standard_setting();
         assert_eq!(g.to_string(), row[short]);
-        assert_eq!(default.full_symbol(), row[full], "{}", row[short]);
+        assert_eq!(standard.full_symbol(), row[full], "{}", row[short]);
         if let MagneticPointGroup::BlackWhite(_) = g {
-            assert_eq!(default.symbol(), row[short]);
+            assert_eq!(standard.symbol(), row[short]);
         }
         assert_eq!(g.schoenflies_symbol(), row[schoenflies], "{}", row[short]);
         assert_eq!(
@@ -483,7 +483,7 @@ fn a_grey_group_has_the_shubnikov_symbol_of_its_class_with_an_underlined_1() {
             grey.shubnikov_symbol(),
             format!("{}\u{b7}1\u{332}", c.shubnikov_symbol())
         );
-        assert_eq!(grey.default_setting().symbol(), format!("{c}1'"));
+        assert_eq!(grey.standard_setting().symbol(), format!("{c}1'"));
     }
 }
 
@@ -504,7 +504,7 @@ fn printed_group(symbol: &str) -> MagneticPointGroup {
         found = named(&|g| {
             g.settings()
                 .iter()
-                .any(|s| !s.is_default() && s.symbol() == symbol)
+                .any(|s| !s.is_standard() && s.symbol() == symbol)
         });
     }
     assert_eq!(found.len(), 1, "{symbol}: {found:?}");
@@ -526,7 +526,7 @@ fn magnetoelectric_types() -> Vec<Vec<String>> {
 fn inversions(group: MagneticPointGroup) -> Vec<&'static str> {
     let identity = Matrix::<i64, 3>::identity();
     let mut found: Vec<&'static str> = group
-        .default_setting()
+        .standard_setting()
         .operations()
         .iter()
         .filter_map(|op| {

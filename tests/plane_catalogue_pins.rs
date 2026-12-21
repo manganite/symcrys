@@ -58,7 +58,7 @@ fn linear(ops: &[PointOp<2>]) -> Value {
 
 /// `planeGroup` of symcrys.
 fn plane_group_record(g: PlaneGroup) -> Value {
-    let point = g.default_setting().point_group();
+    let point = g.standard_setting().point_group();
     json!({
         "key": g.to_string(),
         "number": g.number(),
@@ -73,7 +73,7 @@ fn plane_group_record(g: PlaneGroup) -> Value {
             .map(|t| t.components().map(number).to_vec())
             .collect::<Vec<_>>(),
         "originSiteSymmetry": g
-            .default_setting()
+            .standard_setting()
             .wyckoff_position(Vector::<Rational, 2>::zero())
             .expect("the origin has a Wyckoff position")
             .site_symmetry_symbol(),
@@ -95,7 +95,7 @@ fn settings_list<K: CatalogueKey>(
 ) -> Value {
     settings
         .iter()
-        .map(|&s| json!({ "index": s.number(), "symbol": symbol(s), "isDefault": s.is_default() }))
+        .map(|&s| json!({ "index": s.number(), "symbol": symbol(s), "isDefault": s.is_standard() }))
         .collect()
 }
 
@@ -115,7 +115,7 @@ fn the_keys_follow_from_their_symbols_by_the_naming_rule() {
 fn baseline_answer(id: &str, settings: &BTreeMap<String, usize>) -> Option<Value> {
     let (subject, question) = id.split_once(": ")?;
     if let Some(g) = plane_group(subject) {
-        let s = g.default_setting();
+        let s = g.standard_setting();
         return match question {
             "planeGroup" => Some(plane_group_record(g)),
             "symbol full" => Some(s.full_symbol().into()),

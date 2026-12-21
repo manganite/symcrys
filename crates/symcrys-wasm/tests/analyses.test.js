@@ -74,9 +74,9 @@ const pairs = (table) => table.split(/\s+/).map((p) => p.split('='));
 
 test('the descriptions of the operations are the Seitz symbols ITA prints', () => {
   const cases = [
-    [CrystalClass.of('m-3m').defaultSetting(), CUBIC, 48],
-    [CrystalClass.of('6/mmm').defaultSetting(), HEXAGONAL, 24],
-    [PlanePointGroup.of('4mm').defaultSetting(), SQUARE, 8],
+    [CrystalClass.of('m-3m').standardSetting(), CUBIC, 48],
+    [CrystalClass.of('6/mmm').standardSetting(), HEXAGONAL, 24],
+    [PlanePointGroup.of('4mm').standardSetting(), SQUARE, 8],
   ];
   for (const [setting, table, order] of cases) {
     const operations = setting.operations().map(String);
@@ -89,14 +89,14 @@ test('the descriptions of the operations are the Seitz symbols ITA prints', () =
       assert.equal(String(descriptions[k]), expected, triplet);
     }
   }
-  const [, , four] = PlanePointGroup.of('4mm').defaultSetting().describeOperations();
+  const [, , four] = PlanePointGroup.of('4mm').standardSetting().describeOperations();
   assert.deepEqual([four.kind, four.n, four.axis, four.sense, four.hasTimeReversal], ['Rotation', 4, undefined, 'Plus', false]);
-  const m = LinePointGroup.of('m').defaultSetting().describeOperations();
+  const m = LinePointGroup.of('m').standardSetting().describeOperations();
   assert.deepEqual(m.map(String), ['1', 'm_1']);
 });
 
 test('a description reads back from its Seitz symbol and its JSON form', () => {
-  for (const setting of [CrystalClass.of('m-3m').defaultSetting(), CrystalClass.of('6/mmm').defaultSetting(), PlanePointGroup.of('6mm').defaultSetting()]) {
+  for (const setting of [CrystalClass.of('m-3m').standardSetting(), CrystalClass.of('6/mmm').standardSetting(), PlanePointGroup.of('6mm').standardSetting()]) {
     const dimension = setting.operations()[0].linearPart().length;
     for (const d of setting.describeOperations()) {
       assert.ok(OperationDescription.parse(String(d), dimension).equals(d), String(d));
@@ -133,26 +133,26 @@ test('the symmetry directions are those of ITA', () => {
   // ITA 2016 Table 2.1.3.1 (p. 151): the tetragonal lattice, [001]; [100], [010]; [1-10], [110];
   // the cubic one, [001], [100], [010]; [111], …; [1-10], …; the plane, Table 2.1.3.1 (two
   // dimensions), the hexagonal lattice [10], [01], [-1-1]; [1-1], [12], [-2-1].
-  const tetragonal = CrystalClass.of('4/mmm').defaultSetting().symbolPositions();
+  const tetragonal = CrystalClass.of('4/mmm').standardSetting().symbolPositions();
   assert.deepEqual(tetragonal.map((p) => p.directions.map((e) => String(e.direction()))), [['[001]'], ['[100]', '[010]'], ['[1-10]', '[110]']]);
   assert.deepEqual(tetragonal.map((p) => p.symbol), ['4/m', '2/m', '2/m']);
   assert.deepEqual(tetragonal.map((p) => p.position), [1, 2, 3]);
   assert.deepEqual([tetragonal[0].directions[0].rotation(), tetragonal[0].directions[0].rotoinversion(), tetragonal[0].directions[0].hasMirror()], [4, 4, true]);
-  const cubic = CrystalClass.of('m-3m').defaultSetting().symbolPositions();
+  const cubic = CrystalClass.of('m-3m').standardSetting().symbolPositions();
   assert.deepEqual(cubic.map((p) => p.directions.length), [3, 4, 6]);
   assert.equal(String(cubic[1].directions[0].direction()), '[111]');
-  const hexagonal = PlanePointGroup.of('6mm').defaultSetting().symbolPositions();
+  const hexagonal = PlanePointGroup.of('6mm').standardSetting().symbolPositions();
   assert.deepEqual(hexagonal.map((p) => p.directions.map((e) => String(e.direction()))), [['[10]', '[01]', '[-1-1]'], ['[1-1]', '[12]', '[-2-1]']]);
   // A triclinic class has none; the class 4 leaves positions 2 and 3 out of its symbol.
-  assert.deepEqual(CrystalClass.of('-1').defaultSetting().symbolPositions(), []);
-  assert.deepEqual(CrystalClass.of('4').defaultSetting().symbolPositions().map((p) => p.symbol), ['4', undefined, undefined]);
+  assert.deepEqual(CrystalClass.of('-1').standardSetting().symbolPositions(), []);
+  assert.deepEqual(CrystalClass.of('4').standardSetting().symbolPositions().map((p) => p.symbol), ['4', undefined, undefined]);
   // The rotations are of space only.
   throwsError(() => hexagonal[0].directions[0].rotation(), RangeError, 'DirectionElements.rotation: the crate has this for directions of dimension 3 only, not of dimension 2');
   throwsError(() => hexagonal[0].directions[0].rotoinversion(), RangeError);
 });
 
 test('the positions and elements compare field by field and read back from JSON', () => {
-  for (const setting of [CrystalClass.of('m-3m').defaultSetting(), PlanePointGroup.of('3m').setting(2), LinePointGroup.of('m').defaultSetting()]) {
+  for (const setting of [CrystalClass.of('m-3m').standardSetting(), PlanePointGroup.of('3m').setting(2), LinePointGroup.of('m').standardSetting()]) {
     const positions = setting.symbolPositions();
     for (const p of positions) {
       assert.ok(SymbolPosition.fromJSON(JSON.parse(JSON.stringify(p))).equals(p));
@@ -160,7 +160,7 @@ test('the positions and elements compare field by field and read back from JSON'
       for (const e of p.directions) assert.ok(DirectionElements.fromJSON(JSON.parse(JSON.stringify(e))).equals(e));
     }
   }
-  const [a, b] = CrystalClass.of('mmm').defaultSetting().symbolPositions();
+  const [a, b] = CrystalClass.of('mmm').standardSetting().symbolPositions();
   assert.equal(a.equals(b), false);
   assert.equal(a.directions[0].equals(b.directions[0]), false);
   throwsError(() => DirectionElements.fromJSON({ direction: { indices: [1, 0] }, hasMirror: true, rotation: 2 }), RangeError);
@@ -179,7 +179,7 @@ test('the site symmetry of a face is that of its face form in ITA', () => {
     ['4/mmm', [0, 0, 1], 2, 8], ['-42m', [1, 1, 0], 4, 2], ['m-3m', [1, 2, 3], 48, 1],
   ];
   for (const [symbol, indices, multiplicity, order] of cases) {
-    const setting = CrystalClass.of(symbol).defaultSetting();
+    const setting = CrystalClass.of(symbol).standardSetting();
     const site = setting.siteSymmetry(new Hkl(...indices));
     assert.equal(site.multiplicity, multiplicity);
     assert.equal(site.operations.length, order);
@@ -191,23 +191,23 @@ test('the site symmetry of a face is that of its face form in ITA', () => {
     assert.equal(setting.orbit(new Hkl(...indices)).length, multiplicity);
   }
   // ITA 2016 Table 3.2.3.1 (p. 743): the edge forms of 4mm, the squares (10) and (11) of 4 edges.
-  const square = PlanePointGroup.of('4mm').defaultSetting();
+  const square = PlanePointGroup.of('4mm').standardSetting();
   assert.deepEqual([square.siteSymmetry(new Hkl(1, 0)).multiplicity, square.siteSymmetry(new Hkl(1, 1)).multiplicity], [4, 4]);
   // The pinacoid of the line m.
-  assert.equal(LinePointGroup.of('m').defaultSetting().siteSymmetry(new Hkl(1)).multiplicity, 2);
+  assert.equal(LinePointGroup.of('m').standardSetting().siteSymmetry(new Hkl(1)).multiplicity, 2);
 });
 
 test('the orbit of a face is its form, the images in the order of the operations', () => {
   // ITA 2016 Table 3.2.3.2 (p. 752), 4/mmm: the tetragonal prism (100), (-100), (010), (0-10).
-  const prism = CrystalClass.of('4/mmm').defaultSetting().orbit(new Hkl(1, 0, 0));
+  const prism = CrystalClass.of('4/mmm').standardSetting().orbit(new Hkl(1, 0, 0));
   assert.deepEqual(prism.map((e) => String(e.image)), ['(100)', '(-100)', '(010)', '(0-10)']);
   assert.ok(prism.every((e) => e.operations.length === 4));
   // ITA 2016 Table 3.2.3.1 (p. 744), 3m1: the trigon of the edge (10), the edges (1,0), (-1,1),
   // (0,-1) of the indices (hki) without i.
-  const trigon = PlanePointGroup.of('3m').defaultSetting().orbit(new Hkl(1, 0));
+  const trigon = PlanePointGroup.of('3m').standardSetting().orbit(new Hkl(1, 0));
   assert.deepEqual(trigon.map((e) => String(e.image)), ['(10)', '(-11)', '(0-1)']);
   // A lattice direction: [001] of mmm.
-  const axis = CrystalClass.of('mmm').defaultSetting().orbit(new Uvw(0, 0, 1));
+  const axis = CrystalClass.of('mmm').standardSetting().orbit(new Uvw(0, 0, 1));
   assert.deepEqual(axis.map((e) => [String(e.image), e.operations]), [['[001]', [0, 1, 6, 7]], ['[00-1]', [2, 3, 4, 5]]]);
   for (const entry of [...prism, ...trigon, ...axis]) {
     assert.ok(OrbitEntry.fromJSON(JSON.parse(JSON.stringify(entry))).equals(entry));
@@ -222,28 +222,28 @@ test('the orbit of a face is its form, the images in the order of the operations
 test('the point group of the site symmetry of a face is identified', () => {
   // The site symmetries of the faces of m-3m (ITA 2016 Table 3.2.3.2, p. 769): 4m.m of {100},
   // .3m of {111}, ..m of {011}, as point groups 4mm, 3m and mm2.
-  const setting = CrystalClass.of('m-3m').defaultSetting();
+  const setting = CrystalClass.of('m-3m').standardSetting();
   const groups = [[0, 0, 1], [1, 1, 1], [0, 1, 1]].map((h) => setting.siteSymmetry(new Hkl(...h)).pointGroup());
   assert.deepEqual(groups.map((g) => String(g.key())), ['4mm', '3m', 'mm2']);
-  assert.ok(groups[0].setting().isDefault());
+  assert.ok(groups[0].setting().isStandard());
   assert.deepEqual(groups[0].correspondence().length, 8);
   // The edge (10) of the plane group 4mm keeps one reflection: m of the line.
-  const edge = PlanePointGroup.of('4mm').defaultSetting().siteSymmetry(new Hkl(1, 0)).pointGroup();
+  const edge = PlanePointGroup.of('4mm').standardSetting().siteSymmetry(new Hkl(1, 0)).pointGroup();
   assert.equal(edge.key(), PlanePointGroup.of('m'));
   // The reflection of the line reverses its direction [1], which keeps the identity only.
-  assert.equal(LinePointGroup.of('m').defaultSetting().siteSymmetry(new Uvw(1)).pointGroup().key(), LinePointGroup.of('1'));
+  assert.equal(LinePointGroup.of('m').standardSetting().siteSymmetry(new Uvw(1)).pointGroup().key(), LinePointGroup.of('1'));
   for (const g of groups) {
     assert.ok(Identified.fromJSON(CrystalClass, JSON.parse(JSON.stringify(g))).equals(g));
     assert.ok(Object.isFrozen(g));
   }
   assert.equal(groups[0].equals(groups[1]), false);
   throwsError(() => Identified.fromJSON(Uvw, {}), TypeError);
-  throwsKind(() => Identified.fromJSON(CrystalClass, { key: 'x', change: {}, correspondence: [] }), 'Parse');
+  throwsKind(() => Identified.fromJSON(CrystalClass, { key: 'x', changeFromStandard: {}, correspondence: [] }), 'Parse');
   throwsError(() => groups[0].equals('4mm'), TypeError);
 });
 
 test('a site symmetry reads back from its JSON form and compares field by field', () => {
-  const s = CrystalClass.of('-42m').defaultSetting();
+  const s = CrystalClass.of('-42m').standardSetting();
   const face = s.siteSymmetry(new Hkl(1, 1, 0));
   const back = SiteSymmetry.fromJSON(JSON.parse(JSON.stringify(face)));
   assert.ok(back.equals(face));
@@ -264,19 +264,19 @@ test('a site symmetry reads back from its JSON form and compares field by field'
 });
 
 test('a site that is no direction or face, or of another dimension, is refused', () => {
-  const s = CrystalClass.of('4mm').defaultSetting();
+  const s = CrystalClass.of('4mm').standardSetting();
   throwsKind(() => s.siteSymmetry(new Uvw(0, 0, 0)), 'ZeroVector', { operation: 'Setting.siteSymmetry' });
   throwsKind(() => s.orbit(new Hkl(0, 0, 0)), 'ZeroVector', { operation: 'Setting.orbit' });
   throwsError(() => s.siteSymmetry(new Uvw(1, 0)), RangeError);
   throwsError(() => s.orbit('[100]'), TypeError, 'Setting.orbit: the point must be an array of numbers or Rationals, not string');
   // An image beyond the safe integers is refused as an overflow.
-  throwsKind(() => CrystalClass.of('6mm').defaultSetting().orbit(new Uvw(2 ** 53 - 1, -1, 0)), 'Overflow', { operation: 'Setting.orbit' });
+  throwsKind(() => CrystalClass.of('6mm').standardSetting().orbit(new Uvw(2 ** 53 - 1, -1, 0)), 'Overflow', { operation: 'Setting.orbit' });
 });
 
 test('the crystal forms are the face forms of ITA', () => {
   // ITA 2016 Table 3.2.3.2: 4/mmm (p. 752) and -42m (p. 751), the forms of each position in
   // printed order, the basic before the limiting ones; the multiplicities of the positions.
-  const tetragonal = CrystalClass.of('4/mmm').defaultSetting().crystalForms();
+  const tetragonal = CrystalClass.of('4/mmm').standardSetting().crystalForms();
   assert.deepEqual(tetragonal.map((f) => [f.letter(), f.multiplicity(), f.formType(), String(f.millerIndices())]), [
     ['g', 16, 'DitetragonalDipyramid', 'h,k,l'], ['f', 8, 'TetragonalDipyramid', 'h,0,l'],
     ['e', 8, 'TetragonalDipyramid', 'h,h,l'], ['d', 8, 'DitetragonalPrism', 'h,k,0'],
@@ -285,7 +285,7 @@ test('the crystal forms are the face forms of ITA', () => {
   assert.equal(tetragonal.at(-1).faceSymmetrySymbol(), '4mm');
   // The face symmetry of each form: the operations that fix its printed first face at general
   // values of its letters, as many as the order of the group over the multiplicity.
-  const operations = CrystalClass.of('4/mmm').defaultSetting().operations();
+  const operations = CrystalClass.of('4/mmm').standardSetting().operations();
   const values = { h: 7, k: 3, l: 1 };
   for (const f of tetragonal) {
     const face = String(f.millerIndices()).split(',').map((x) => values[x] ?? Number(x));
@@ -296,29 +296,29 @@ test('the crystal forms are the face forms of ITA', () => {
     assert.deepEqual(f.faceSymmetryOperations(), fixing, f.letter());
     assert.equal(fixing.length * f.multiplicity(), 16, f.letter());
   }
-  const scalenohedral = CrystalClass.of('-42m').defaultSetting().crystalForms();
+  const scalenohedral = CrystalClass.of('-42m').standardSetting().crystalForms();
   assert.deepEqual(scalenohedral.map((f) => [f.letter(), f.isBasic(), f.formType()]), [
     ['d', true, 'TetragonalScalenohedron'], ['d', false, 'DitetragonalPrism'], ['d', false, 'TetragonalDipyramid'],
     ['c', true, 'TetragonalDisphenoid'], ['c', false, 'TetragonalPrism'], ['b', true, 'TetragonalPrism'], ['a', true, 'Pinacoid'],
   ]);
   // The cubic forms of (hhl), told apart by |h| < |l| and |h| > |l| (p. 769).
-  assert.deepEqual(CrystalClass.of('m-3m').defaultSetting().crystalForms().map((f) => f.formType()), [
+  assert.deepEqual(CrystalClass.of('m-3m').standardSetting().crystalForms().map((f) => f.formType()), [
     'Hexaoctahedron', 'TetragonTrioctahedron', 'TrigonTrioctahedron', 'Tetrahexahedron', 'RhombDodecahedron', 'Octahedron', 'Cube',
   ]);
   // ITA 2016 Table 3.2.3.1 (p. 743): the edge forms of 2mm, a rhomb and two pairs of parallel
   // edges; on the line, the pinacoid of m.
-  assert.deepEqual(PlanePointGroup.of('2mm').defaultSetting().crystalForms().map((f) => f.formType()), ['Rhomb', 'PairOfParallelEdges', 'PairOfParallelEdges']);
-  assert.deepEqual(LinePointGroup.of('m').defaultSetting().crystalForms().map((f) => f.formType()), ['Pinacoid']);
+  assert.deepEqual(PlanePointGroup.of('2mm').standardSetting().crystalForms().map((f) => f.formType()), ['Rhomb', 'PairOfParallelEdges', 'PairOfParallelEdges']);
+  assert.deepEqual(LinePointGroup.of('m').standardSetting().crystalForms().map((f) => f.formType()), ['Pinacoid']);
 });
 
 test('a crystal form reads back from its JSON form and compares field by field', () => {
-  for (const setting of [CrystalClass.of('-43m').defaultSetting(), PlanePointGroup.of('6mm').defaultSetting(), LinePointGroup.of('1').defaultSetting()]) {
+  for (const setting of [CrystalClass.of('-43m').standardSetting(), PlanePointGroup.of('6mm').standardSetting(), LinePointGroup.of('1').standardSetting()]) {
     for (const form of setting.crystalForms()) {
       assert.ok(CrystalForm.fromJSON(JSON.parse(JSON.stringify(form))).equals(form));
       assert.ok(Object.isFrozen(form));
     }
   }
-  const [a, b] = CrystalClass.of('mmm').defaultSetting().crystalForms();
+  const [a, b] = CrystalClass.of('mmm').standardSetting().crystalForms();
   assert.equal(a.equals(b), false);
   const json = JSON.parse(JSON.stringify(a));
   throwsError(() => CrystalForm.fromJSON({ ...json, formType: 'Square' }), TypeError);

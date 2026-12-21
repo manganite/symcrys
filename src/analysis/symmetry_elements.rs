@@ -947,16 +947,16 @@ impl<K: CatalogueKey + Operations> Setting<K> {
     /// use symcrys::magnetic_point_groups::MagneticPointGroup;
     /// use symcrys::plane_groups::PlaneGroup;
     ///
-    /// let cm = PlaneGroup::Cm.default_setting().symmetry_elements();
+    /// let cm = PlaneGroup::Cm.standard_setting().symmetry_elements();
     /// let lines: Vec<String> = cm.iter().map(|e| e.location.to_string()).collect();
     /// assert_eq!(lines, ["0,y", "1/4,y"]);
     /// assert_eq!(cm[1].kind, SymmetryElementKind::Glide);
     ///
-    /// let mmm = CrystalClass::Mmm.default_setting().symmetry_elements();
+    /// let mmm = CrystalClass::Mmm.standard_setting().symmetry_elements();
     /// let at: Vec<String> = mmm.iter().map(|e| e.location.to_string()).collect();
     /// assert_eq!(at, ["0,0,0", "0,0,z", "0,y,0", "x,0,0", "0,y,z", "x,0,z", "x,y,0"]);
     ///
-    /// let m = "4'mm'".parse::<MagneticPointGroup>()?.default_setting();
+    /// let m = "4'mm'".parse::<MagneticPointGroup>()?.standard_setting();
     /// let primed: Vec<String> = m
     ///     .symmetry_elements()
     ///     .iter()
@@ -1003,7 +1003,7 @@ impl<K: AffineGroupKey> Setting<K> {
     /// use symcrys::{Rational, Vector};
     /// use symcrys::plane_groups::PlaneGroup;
     ///
-    /// let p4 = PlaneGroup::P4.default_setting();
+    /// let p4 = PlaneGroup::P4.standard_setting();
     /// let one = Vector::new([Rational::from(1); 2]);
     /// let cell = p4.symmetry_elements_in(Vector::zero(), one)?;
     /// // The fourfold points at the corners and the centre, the twofold ones on the edges.

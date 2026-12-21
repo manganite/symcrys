@@ -34,7 +34,7 @@ fn the_orbit_and_the_site_symmetry_fit_together_for_every_setting() {
 #[test]
 fn a_face_and_a_direction_differ_in_hexagonal_axes() {
     // Under the threefold rotation of 3, [100] goes to [010], (100) to (-110).
-    let s = CrystalClass::_3.default_setting();
+    let s = CrystalClass::_3.standard_setting();
     let directions: Vec<Uvw<3>> = s
         .orbit(Uvw([1, 0, 0]))
         .unwrap()
@@ -53,7 +53,7 @@ fn a_face_and_a_direction_differ_in_hexagonal_axes() {
 
 #[test]
 fn the_zero_vector_and_an_index_without_negation_are_refused() {
-    let s = CrystalClass::MBar3M.default_setting();
+    let s = CrystalClass::MBar3M.standard_setting();
     assert!(matches!(
         s.site_symmetry(Uvw([0, 0, 0])),
         Err(Error::ZeroVector { .. })
@@ -79,7 +79,7 @@ fn the_zero_vector_and_an_index_without_negation_are_refused() {
 fn the_site_symmetry_is_decided_where_an_image_would_not_fit() {
     // Under the sixfold rotation of 6, [x, -1, 0] goes to [x + 1, x, 0]: beyond the range for
     // x = i64::MAX, but only the identity fixes it.
-    let s = CrystalClass::_6.default_setting();
+    let s = CrystalClass::_6.standard_setting();
     let site = s.site_symmetry(Uvw([i64::MAX, -1, 0])).unwrap();
     assert_eq!(
         (site.operations, site.multiplicity, site.is_general),
@@ -130,7 +130,7 @@ fn images<D>(orbit: Vec<OrbitEntry<D>>) -> Vec<D> {
 fn the_directions_and_edges_of_the_plane_are_decided_by_the_same_rule() {
     use crate::catalogue::PlanePointGroup;
     // In 3: [10] goes to [01] and [-1-1]; the edge (10) to (-11) and (0-1), as W⁻ᵀ carries it.
-    let group = PlanePointGroup::_3.default_setting().operations();
+    let group = PlanePointGroup::_3.standard_setting().operations();
     assert_eq!(
         images(orbit(group, Uvw([1, 0])).unwrap()),
         [Uvw([1, 0]), Uvw([0, 1]), Uvw([-1, -1])]
@@ -140,7 +140,7 @@ fn the_directions_and_edges_of_the_plane_are_decided_by_the_same_rule() {
         [Hkl([1, 0]), Hkl([-1, 1]), Hkl([0, -1])]
     );
     // In 4mm the direction [11] lies on a mirror line, and so does the edge (11).
-    let group = PlanePointGroup::_4Mm.default_setting().operations();
+    let group = PlanePointGroup::_4Mm.standard_setting().operations();
     let direction = site_symmetry(group, Uvw([1, 1])).unwrap();
     let edge = site_symmetry(group, Hkl([1, 1])).unwrap();
     for (operations, multiplicity, is_general) in [
@@ -171,7 +171,7 @@ fn the_directions_and_edges_of_the_plane_are_decided_by_the_same_rule() {
     assert_eq!(orbit(group, Uvw([2, 1])).unwrap().len(), 8);
     // Under the threefold rotation of 3, [x, -x] goes to [x, 2x]: beyond the range for
     // x = i64::MAX, while its site symmetry is still decided.
-    let group = PlanePointGroup::_3.default_setting().operations();
+    let group = PlanePointGroup::_3.standard_setting().operations();
     let far = Uvw([i64::MAX, -i64::MAX]);
     assert_eq!(site_symmetry(group, far).unwrap().multiplicity, 3);
     assert!(matches!(orbit(group, far), Err(Error::Overflow { .. })));
@@ -181,7 +181,7 @@ fn the_directions_and_edges_of_the_plane_are_decided_by_the_same_rule() {
 fn the_zero_vector_is_no_direction_and_no_edge_of_a_plane_point_group() {
     use crate::catalogue::PlanePointGroup;
     for &group in PlanePointGroup::ALL {
-        let s = group.default_setting();
+        let s = group.standard_setting();
         assert!(matches!(
             s.site_symmetry(Uvw([0, 0])),
             Err(Error::ZeroVector { .. })
@@ -194,15 +194,15 @@ fn the_zero_vector_is_no_direction_and_no_edge_of_a_plane_point_group() {
 }
 
 /// Checks the point group of the site of `d` in the magnetic setting `s`: its change carries the
-/// default setting onto the operations of the site, time reversal included, and time reversal
+/// standard setting onto the operations of the site, time reversal included, and time reversal
 /// dropped it is the point group of the site in the family group F.
 fn check_magnetic_site<D: Direction<3>>(s: Setting<MagneticPointGroup>, d: D) {
     let site = s.site_symmetry(d).unwrap();
     let found = site.point_group().unwrap();
-    let default = found.key().default_setting();
-    assert_eq!(default.operations().len(), site.group.len(), "{s:?} {d:?}");
+    let standard = found.key().standard_setting();
+    assert_eq!(standard.operations().len(), site.group.len(), "{s:?} {d:?}");
     for (op, &j) in site.group.iter().zip(found.correspondence()) {
-        let carried = default.operations()[j].transformed(found.change());
+        let carried = standard.operations()[j].transformed(found.change_from_standard());
         assert_eq!(carried.unwrap(), *op, "{s:?} {d:?}");
     }
     let of_family = s.family_group_map().setting().site_symmetry(d).unwrap();
@@ -231,7 +231,7 @@ fn the_point_group_of_a_site_of_every_magnetic_setting_is_carried_onto_its_opera
 
 #[test]
 fn a_site_symmetry_whose_operations_are_no_group_is_refused() {
-    let s = CrystalClass::Mmm.default_setting();
+    let s = CrystalClass::Mmm.standard_setting();
     let mut site = s.site_symmetry(Hkl([0, 0, 1])).unwrap();
     // The identity removed.
     let _ = site.group.remove(0);
@@ -252,7 +252,7 @@ fn a_site_symmetry_whose_operations_are_no_group_is_refused() {
         })
     ));
     // A site of the line is bounded by the order of a point group of one dimension.
-    let line = crate::catalogue::LinePointGroup::M.default_setting();
+    let line = crate::catalogue::LinePointGroup::M.standard_setting();
     let mut site = line.site_symmetry(Uvw([1])).unwrap();
     site.group = vec![PointOp::identity(); LINE_POINT_GROUP_ORDER + 1];
     assert!(matches!(

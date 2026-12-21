@@ -256,5 +256,5 @@ test('a forged key is a value of the wrong type wherever it is passed', () => {
     'MagneticPointGroup.blackWhite: the black-and-white group must be a key of BlackWhitePointGroup, one of ' +
       'its singletons, not another instance of BlackWhitePointGroup');
   assert.throws(() => forged.order(), TypeError);
-  assert.throws(() => forged.defaultSetting(), TypeError);
+  assert.throws(() => forged.standardSetting(), TypeError);
 });

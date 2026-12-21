@@ -55,7 +55,7 @@ fn every_operation_of_the_plane_is_described_along_a_symmetry_direction_as_witho
 
 #[test]
 fn the_fourfold_rotation_about_c_is_positive_and_its_inverse_negative() {
-    let s = CrystalClass::_4.default_setting();
+    let s = CrystalClass::_4.standard_setting();
     let d = s.describe_operations();
     // ITA's general position of 4: x,y,z; -x,-y,z; -y,x,z (4+); y,-x,z (4-).
     assert_eq!(d[2].sense, Some(Sense::Plus));
@@ -91,13 +91,13 @@ fn a_point_operation_is_described_in_one_two_and_three_dimensions() {
 
 #[test]
 fn a_position_left_out_of_the_full_symbol_has_no_entry() {
-    let s = CrystalClass::_4.default_setting();
+    let s = CrystalClass::_4.standard_setting();
     let positions = s.symbol_positions();
     assert_eq!(positions.len(), 3);
     assert_eq!(positions[0].symbol, Some("4"));
     assert_eq!((positions[1].symbol, positions[2].symbol), (None, None));
     assert_eq!(
-        CrystalClass::_1.default_setting().symbol_positions(),
+        CrystalClass::_1.standard_setting().symbol_positions(),
         &[] as &[SymbolPosition<3>]
     );
 }
@@ -169,7 +169,7 @@ fn the_elements_along_the_directions_of_bar3m1_are_those_of_its_full_symbol() {
     // The full symbol 3̄ 2/m 1 of 3̄m1 (ITA 2016 Table 3.2.3.2, p. 758), hexagonal axes: along
     // [001] the rotation 3 and the rotoinversion 3̄, along [100] the rotation 2 with its mirror,
     // along [1-10] nothing.
-    let s = CrystalClass::Bar3M.default_setting();
+    let s = CrystalClass::Bar3M.standard_setting();
     let positions = s.symbol_positions();
     let first = |k: usize| {
         let d = &positions[k].directions[0];

@@ -136,24 +136,24 @@ group.siteSymmetry(new Uvw(1, 0));
 new CartesianIdentified();
 
 /** The Cartesian operations, generators and group of a setting of a point group. */
-const cubic = CrystalClass.of('m-3m').defaultSetting();
+const cubic = CrystalClass.of('m-3m').standardSetting();
 export const cubicOps: readonly CartesianOp[] = cubic.cartesianOperations();
 export const cubicGenerators = cubic.cartesianGenerators();
 export const cubicGeneratorsType: Equal<typeof cubicGenerators, readonly CartesianOp[]> = true;
 export const cubicGroup: CartesianGroup = cubic.cartesianGroup();
 // @ts-expect-error: the Cartesian group is one of a point group.
-PlaneGroup.of('p2').defaultSetting().cartesianGroup();
+PlaneGroup.of('p2').standardSetting().cartesianGroup();
 // @ts-expect-error: as are its Cartesian operations.
-LineGroup.of('pm').defaultSetting().cartesianOperations();
+LineGroup.of('pm').standardSetting().cartesianOperations();
 // @ts-expect-error: and its Cartesian generators.
-PlaneGroup.of('p2').defaultSetting().cartesianGenerators();
+PlaneGroup.of('p2').standardSetting().cartesianGenerators();
 
 /** An orthogonal matrix, checked once. */
 export const turn: OrthogonalMatrix = new OrthogonalMatrix([[0, -1], [1, 0]], { tolerance: 1e-9 });
 export const proper: boolean = turn.isProper() && turn.equals(OrthogonalMatrix.fromJSON(turn.toJSON()));
 
 /** A group with translations of a caller. */
-const p4mm = PlaneGroup.of('p4mm').defaultSetting();
+const p4mm = PlaneGroup.of('p4mm').standardSetting();
 export const affine: AffineGroup = new AffineGroup(p4mm.operations());
 export const reduced: readonly AffineOp[] = affine.reducedOperations();
 export const complete: boolean = affine.isComplete() && affine.equals(AffineGroup.fromJSON(affine.toJSON()));

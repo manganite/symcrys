@@ -111,12 +111,12 @@ def test_the_magnetic_point_groups_are_the_122_of_itc() -> None:
 
 def test_the_groups_of_types_2_and_3_have_the_printed_symbols_and_operations() -> None:
     # ITC Vol. D Table 1.5.2.3 (pp. 111–112): the Schoenflies, Shubnikov, short and full symbols of
-    # the 90 groups, the full one that of the default setting, and the operators, the primed ones
+    # the 90 groups, the full one that of the standard setting, and the operators, the primed ones
     # with time reversal.
     for _, schoenflies, printed_shubnikov, short, full, operators in magnetic_groups():
         group = MagneticPointGroup(full)
         assert group is MagneticPointGroup(short) and group.symbol() == short == str(group)
-        setting = group.default_setting()
+        setting = group.standard_setting()
         assert setting.full_symbol() == full, short
         assert group.schoenflies_symbol() == schoenflies, short
         assert group.shubnikov_symbol() == shubnikov(printed_shubnikov), short
@@ -151,7 +151,7 @@ def test_a_grey_group_has_its_printed_symbols() -> None:
     grey = MagneticPointGroup.grey(CrystalClass("422"))
     assert str(grey) == row[1] and grey.schoenflies_symbol() == row[0]
     assert grey.order() == 2 * CrystalClass("422").order()
-    assert grey.default_setting().unitary_subgroup().key() is CrystalClass("422")
+    assert grey.standard_setting().unitary_subgroup().key() is CrystalClass("422")
 
 
 def test_the_systems_and_properties_of_a_group_are_those_printed() -> None:
@@ -231,7 +231,7 @@ def test_the_groups_that_admit_ferromagnetism_are_those_printed() -> None:
     for group in MagneticPointGroup:
         assert group.allows_property(ferromagnetic) == (group in allowing), str(group)
         assert (ferromagnetic in group.allowed_properties()) == (group in allowing)
-        cartesian = group.default_setting().cartesian_group()
+        cartesian = group.standard_setting().cartesian_group()
         assert cartesian.allows_property(ferromagnetic) == (group in allowing), str(group)
     components = {"Any": 3, "∥ m'": 2, "∥": 1, "⊥ m": 1, "⊥ 2'": 2}
     for _, _, symbol, direction in rows:
@@ -268,7 +268,7 @@ def test_the_groups_with_the_magnetoelectric_effect_have_the_printed_forms() -> 
     allowing = {MagneticPointGroup(printed_symbol(r[2])) for r in groups}
     for g in MagneticPointGroup:
         assert g.allows_property(alpha) == (g in allowing), str(g)
-        assert g.default_setting().cartesian_group().allows_property(alpha) == (g in allowing)
+        assert g.standard_setting().cartesian_group().allows_property(alpha) == (g in allowing)
 
 
 def test_the_groups_with_the_piezomagnetic_effect_are_those_printed() -> None:
@@ -292,7 +292,7 @@ def test_the_groups_with_the_piezomagnetic_effect_are_those_printed() -> None:
     assert {g for g in MagneticPointGroup if g.allows_property(piezomagnetic)} == allowing
     assert {
         g for g in MagneticPointGroup
-        if g.default_setting().cartesian_group().allows_property(piezomagnetic)
+        if g.standard_setting().cartesian_group().allows_property(piezomagnetic)
     } == allowing
 
 
@@ -303,15 +303,15 @@ def test_the_tensor_forms_of_a_magnetic_group_take_a_magnetic_specification() ->
     four_mm = noncentrosymmetric_classes()["4mm"]
     count = re.match(r"\+ \((\d+)\)", four_mm.piezoelectric)
     assert count is not None
-    piezoelectric_form = MagneticPointGroup("4'mm'").default_setting().tensor_form(even)
+    piezoelectric_form = MagneticPointGroup("4'mm'").standard_setting().tensor_form(even)
     assert len(piezoelectric_form.parameters()) == int(count.group(1))
     # A consistency check beside it: the form of the class.
     assert len(piezoelectric_form.parameters()) == len(
-        CrystalClass("4mm").default_setting().tensor_form(TensorProperty.Piezoelectric.spec())
+        CrystalClass("4mm").standard_setting().tensor_form(TensorProperty.Piezoelectric.spec())
         .parameters()
     )
     # The magnetization of 4/mm'm' along the fourfold axis, z (ITC Vol. D Table 1.5.2.4, p. 113).
-    setting = MagneticPointGroup("4/mm'm'").default_setting()
+    setting = MagneticPointGroup("4/mm'm'").standard_setting()
     [row] = [r for r in table(FERROMAGNETIC, ["System", "Schoenflies", "Hermann–Mauguin",
                                               "Allowed direction of M_s"]) if r[2] == "4/mm'm'"]
     assert row[3] == "∥ 4"
@@ -329,7 +329,7 @@ def test_the_tensor_forms_of_a_magnetic_group_take_a_magnetic_specification() ->
     # A consistency check beside the printed groups of each property (above): the properties of
     # the Cartesian group of a setting are those of its key.
     for group in MagneticPointGroup:
-        assert group.default_setting().cartesian_group().allowed_properties() == \
+        assert group.standard_setting().cartesian_group().allowed_properties() == \
             group.allowed_properties(), str(group)
 
 
@@ -396,9 +396,9 @@ def test_the_settings_of_a_group_read_back_and_map_onto_its_class() -> None:
             own = family.setting().operations()
             for op, k in zip(s.operations(), family.correspondence(), strict=True):
                 assert np.array_equal(op.linear_part(), own[k].linear_part()), str(s)
-    grey = MagneticPointGroup("41'").default_setting().family_group_map()
-    assert grey == MagneticPointGroup("41'").default_setting().family_group_map()
-    assert grey != MagneticPointGroup("4'").default_setting().family_group_map() != object()
+    grey = MagneticPointGroup("41'").standard_setting().family_group_map()
+    assert grey == MagneticPointGroup("41'").standard_setting().family_group_map()
+    assert grey != MagneticPointGroup("4'").standard_setting().family_group_map() != object()
     assert copy.copy(grey) is grey and copy.deepcopy(grey) is grey
     assert repr(grey) == ("FamilyGroupMap(setting=Setting(CrystalClass, '4'), "
                           "correspondence=[0, 1, 2, 3, 0, 1, 2, 3])")
@@ -410,7 +410,7 @@ def test_a_setting_is_selected_by_its_symbol_axes_and_unique_axis() -> None:
     assert MagneticPointGroup("32'").setting_with(axes=AxialSystem.Rhombohedral).axes() is \
         AxialSystem.Rhombohedral
     assert MagneticPointGroup("32'").setting_with(symbol="3 1 2'").symbol() == "312'"
-    assert MagneticPointGroup("4'").default_setting().unique_axis() is None
+    assert MagneticPointGroup("4'").standard_setting().unique_axis() is None
     with pytest.raises(symcrys.InvalidInputError) as raised:
         MagneticPointGroup("4'").setting_with(unique_axis=UniqueAxis.C)
     assert raised.value.operation == "MagneticPointGroup.setting_with"
@@ -429,7 +429,7 @@ def test_a_setting_is_selected_by_its_symbol_axes_and_unique_axis() -> None:
 
 
 def test_the_operations_of_a_setting_have_their_time_reversal_in_every_frame() -> None:
-    setting = MagneticPointGroup("4'/mmm'").default_setting()
+    setting = MagneticPointGroup("4'/mmm'").standard_setting()
     assert setting.lattice_basis().basis().tolist() == np.eye(3).tolist()
     assert len(setting.cell_restrictions().equal_parameters) == 1
     assert any(e.has_time_reversal for e in setting.symmetry_elements())
@@ -438,10 +438,10 @@ def test_the_operations_of_a_setting_have_their_time_reversal_in_every_frame() -
         [op.time_reversal() for op in setting.generators()]
     # The Cartesian group of each setting is identified as its group, in its setting.
     for group in MagneticPointGroup:
-        found = group.default_setting().cartesian_group().point_group()
+        found = group.standard_setting().cartesian_group().point_group()
         assert found is not None and found.key() is group, str(group)
         found_setting = found.setting()
-        assert found_setting is not None and found_setting.is_default()
+        assert found_setting is not None and found_setting.is_standard()
     # A method of the groups without time reversal is refused for a magnetic one.
     for name, args in (("crystal_forms", ()), ("wyckoff_distances", ([0, 0, 0],)),
                        ("point_group", ()), ("point_group_map", ()), ("asymmetric_unit", ())):
@@ -452,7 +452,7 @@ def test_the_operations_of_a_setting_have_their_time_reversal_in_every_frame() -
         with pytest.raises(TypeError, match=f"^Setting.{name}: the package answers it for the "
                                             "settings of MagneticPointGroup, not of "
                                             "CrystalClass$"):
-            getattr(CrystalClass.Four.default_setting(), name)()
+            getattr(CrystalClass.Four.standard_setting(), name)()
 
 
 def test_the_site_symmetry_of_a_magnetic_group_is_magnetic_and_so_is_its_point_group() -> None:
@@ -519,7 +519,7 @@ def test_the_wyckoff_positions_carry_the_printed_moments() -> None:
     with pytest.raises(ValueError, match="^Setting.wyckoff_position: x has 2 entries"):
         setting.wyckoff_position([0, 0])
     # A grey group holds time reversal itself, which reverses every moment: none is allowed.
-    grey = MagneticPointGroup("6mm1'").default_setting()
+    grey = MagneticPointGroup("6mm1'").standard_setting()
     assert all(not m.any() for p in grey.wyckoff_positions() for m in p.moments())
 
 
@@ -539,7 +539,7 @@ def test_a_caller_s_magnetic_group_is_identified_with_its_tensors() -> None:
     site_group = group.site_symmetry([0.0, 0.0, 1.0]).point_group()
     assert site_group is not None and site_group.key() is MagneticPointGroup("2'")
     # The operations of a magnetic setting as a caller's group, identified as their group.
-    caller = CartesianGroup(MagneticPointGroup("4'").default_setting().cartesian_operations())
+    caller = CartesianGroup(MagneticPointGroup("4'").standard_setting().cartesian_operations())
     identified = caller.point_group()
     assert identified is not None and identified.key() is MagneticPointGroup("4'")
     with pytest.raises(TypeError, match="^CartesianGroup.allows_property: property must be a "

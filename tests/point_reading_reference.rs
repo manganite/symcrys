@@ -199,7 +199,7 @@ fn a_symbol_of_no_group_is_refused() {
 
 #[test]
 fn a_schoenflies_symbol_names_a_group_and_no_setting() {
-    // The group is read; the setting is refused, and the default setting is that of the group.
+    // The group is read; the setting is refused, and the standard setting is that of the group.
     assert_eq!("D3".parse::<CrystalClass>(), Ok(CrystalClass::_32));
     assert!(matches!(
         "D3".parse::<symcrys::Setting<CrystalClass>>(),
@@ -207,7 +207,7 @@ fn a_schoenflies_symbol_names_a_group_and_no_setting() {
     ));
     assert_eq!(
         "D3".parse::<CrystalClass>()
-            .map(|c| c.default_setting().number()),
+            .map(|c| c.standard_setting().number()),
         Ok(1)
     );
 }

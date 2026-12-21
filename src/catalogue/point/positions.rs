@@ -1,6 +1,6 @@
 //! What the crystal classes give the computation of their Wyckoff positions: the frame of each
 //! setting and the convention data where ITA's choice follows no rule (GUIDE.md §3). Each entry of
-//! the data names the setting by its class and number; where that is not the default setting, a
+//! the data names the setting by its class and number; where that is not the standard setting, a
 //! comment gives its short symbol.
 
 use super::{CrystalClass, CrystalSystem};

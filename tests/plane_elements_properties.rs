@@ -141,7 +141,7 @@ proptest! {
         size in prop::array::uniform2(size()),
     ) {
         let (lower, upper) = corners(a, size);
-        let setting = group.default_setting();
+        let setting = group.standard_setting();
         let got = setting.symmetry_elements_in(lower, upper).unwrap();
         let expected = brute_force(
             setting.symmetry_elements(),
@@ -160,7 +160,7 @@ proptest! {
         size in prop::array::uniform2(size()),
     ) {
         let (lower, upper) = corners(a, size);
-        let setting = group.default_setting();
+        let setting = group.standard_setting();
         let got = setting.symmetry_elements_in(lower, upper).unwrap();
         let expected = brute_force(setting.symmetry_elements(), &[], false, lower, upper);
         same(&got, &expected)?;

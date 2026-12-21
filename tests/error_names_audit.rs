@@ -348,7 +348,7 @@ mod every_variant {
     fn turned(class: CrystalClass, r: &Rows, decimals: i32) -> Vec<CartesianOp<3>> {
         let f = 10f64.powi(decimals);
         class
-            .default_setting()
+            .standard_setting()
             .cartesian_operations()
             .iter()
             .map(|o| {
@@ -394,7 +394,7 @@ mod every_variant {
         let rough_hexagonal =
             CartesianGroup::new(&turned(CrystalClass::_6OverMmm, &r3, 6)).unwrap();
         let mut site = CrystalClass::Mmm
-            .default_setting()
+            .standard_setting()
             .site_symmetry(Hkl([0, 0, 1]))
             .unwrap();
         let _ = site.group.remove(0);
@@ -517,7 +517,7 @@ mod every_variant {
             (
                 "Setting::wyckoff_distances_with",
                 err(PlaneGroup::P4
-                    .default_setting()
+                    .standard_setting()
                     .wyckoff_distances_with(
                         Vector::new([0.1, 0.2]),
                         WyckoffDistanceOptions::default().lattice_basis(oblique),
@@ -527,7 +527,7 @@ mod every_variant {
             (
                 "Setting::symmetry_elements_in",
                 err(PlaneGroup::P2
-                    .default_setting()
+                    .standard_setting()
                     .symmetry_elements_in(Vector::zero(), Vector::new([r(0, 1), r(500_000, 1)]))
                     .err()),
             ),
@@ -572,7 +572,7 @@ mod every_variant {
                 "LatticeBasis::operations_in_bravais_group_with",
                 err(near_cubic
                     .operations_in_bravais_group_with(
-                        CrystalClass::MBar3M.default_setting().operations(),
+                        CrystalClass::MBar3M.standard_setting().operations(),
                         Tolerance::<MetricTensors>::new(1e-5).unwrap(),
                     )
                     .err()),
@@ -597,7 +597,7 @@ mod every_variant {
     /// hold their texts, and the match of its operation names them.
     const NOT_REACHED: [&str; 1] = [
         // No symbol of the catalogue names several groups, nor several settings of one group
-        // that a query meets without the default.
+        // that a query meets without the standard setting.
         "Ambiguous",
     ];
 

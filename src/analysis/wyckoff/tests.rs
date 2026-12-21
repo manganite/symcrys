@@ -52,7 +52,7 @@ fn a_periodic_coordinate_is_centred_and_another_kept() {
 /// The positions of a plane group with the given conventions.
 fn plane_positions(group: PlaneGroup, conventions: &Conventions<2>) -> Box<[WyckoffPosition<2>]> {
     positions(
-        &PlaneGroup::affine_of(group.default_setting()).group,
+        &PlaneGroup::affine_of(group.standard_setting()).group,
         group.centring_translations(),
         &TranslationLattice::full(),
         conventions,
@@ -62,7 +62,7 @@ fn plane_positions(group: PlaneGroup, conventions: &Conventions<2>) -> Box<[Wyck
 #[test]
 fn without_the_convention_data_c2mm_prints_other_first_points() {
     for &group in PlaneGroup::ALL {
-        let with = <PlaneGroup as Affine>::wyckoff_conventions(group.default_setting());
+        let with = <PlaneGroup as Affine>::wyckoff_conventions(group.standard_setting());
         if with.first.is_empty() {
             continue;
         }
@@ -86,7 +86,7 @@ fn without_the_convention_data_c2mm_prints_other_first_points() {
 #[test]
 fn every_position_lists_its_multiplicity_of_points_with_the_centring() {
     for &group in PlaneGroup::ALL {
-        let setting = group.default_setting();
+        let setting = group.standard_setting();
         let centrings = 1 + group.centring_translations().len();
         let order = setting.operations().len();
         for p in setting.wyckoff_positions() {
@@ -249,7 +249,7 @@ fn the_line_groups_have_the_positions_printed() {
     assert_eq!(printed.len(), LineGroup::ALL.len());
     for (&group, printed) in LineGroup::ALL.iter().zip(printed) {
         let rows: Vec<Row> = group
-            .default_setting()
+            .standard_setting()
             .wyckoff_positions()
             .iter()
             .map(|p| {

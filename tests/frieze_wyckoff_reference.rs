@@ -41,7 +41,7 @@ fn every_frieze_group_has_the_positions_its_page_prints() {
     let mut rows = 0;
     for (group, section) in pages(&document) {
         let table = section.tables().unwrap().remove(0);
-        let got = group.default_setting().wyckoff_positions();
+        let got = group.standard_setting().wyckoff_positions();
         assert_eq!(got.len(), table.rows.len(), "{group}");
         for (position, row) in got.iter().zip(&table.rows) {
             assert_eq!(position.multiplicity().to_string(), row[0], "{group}");
@@ -72,7 +72,7 @@ fn every_printed_position_holds_the_points_its_coordinates_name_with_their_orbit
     let document = Document::parse(&text);
     let mut points = 0;
     for (group, section) in pages(&document) {
-        let setting = group.default_setting();
+        let setting = group.standard_setting();
         let table = section.tables().unwrap().remove(0);
         for row in &table.rows {
             let printed: Vec<Vector<Rational, 2>> = row[3]
@@ -158,7 +158,7 @@ fn the_site_symmetry_of_the_origin_is_that_of_the_line_origin() {
     for (group, section) in pages(&document) {
         let (elements, oriented) = origin(section.field("Origin").unwrap());
         let own = group
-            .default_setting()
+            .standard_setting()
             .wyckoff_position(Vector::<Rational, 2>::zero())
             .expect("the origin has a Wyckoff position")
             .site_symmetry_symbol();

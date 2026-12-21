@@ -71,8 +71,8 @@ const MM2: [Source; 3] = [
     changed(1, OrthorhombicSetting::Bca),
 ];
 
-/// The settings of a class, setting 1 the ITC default, in the order of their indices: for a
-/// trigonal class those with hexagonal axes, then the one with rhombohedral axes.
+/// The settings of a class, setting 1 the ITC standard setting, in the order of their indices: for
+/// a trigonal class those with hexagonal axes, then the one with rhombohedral axes.
 pub(super) fn settings(class: CrystalClass) -> &'static [Source] {
     use CrystalClass as C;
     match class {

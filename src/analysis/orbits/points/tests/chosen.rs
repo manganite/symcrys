@@ -154,10 +154,10 @@ fn a_point_set_onto_an_element_is_decided_alike_where_it_does_not_fit_in_rationa
     // the denominator 2⁵⁴.
     let tolerance = Tolerance::default();
     let cases = |fits: bool| -> Vec<(bool, bool)> {
-        let p2mm = <AffineOp<2> as PointsOf<_, 2>>::of(PlaneGroup::P2mm.default_setting());
-        let p6mm = <AffineOp<2> as PointsOf<_, 2>>::of(PlaneGroup::P6mm.default_setting());
-        let p1m1 = <AffineOp<2> as PointsOf<_, 2>>::of(FriezeGroup::P1m1.default_setting());
-        let mmm = <PointOp<3> as PointsOf<_, 3>>::of(CrystalClass::Mmm.default_setting());
+        let p2mm = <AffineOp<2> as PointsOf<_, 2>>::of(PlaneGroup::P2mm.standard_setting());
+        let p6mm = <AffineOp<2> as PointsOf<_, 2>>::of(PlaneGroup::P6mm.standard_setting());
+        let p1m1 = <AffineOp<2> as PointsOf<_, 2>>::of(FriezeGroup::P1m1.standard_setting());
+        let mmm = <PointOp<3> as PointsOf<_, 3>>::of(CrystalClass::Mmm.standard_setting());
         if fits {
             vec![
                 check("p2mm", p2mm, Vector::new([1e-7, 0.3]), tolerance),

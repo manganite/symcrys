@@ -1,8 +1,8 @@
 //! Every setting of every family: its text is its full symbol, followed after a comma by a
 //! qualifier exactly where the full symbol alone names another setting, and reads back as the same
 //! setting (`docs/conventions.md`, "Settings"); a query of its full symbol and of its axes and
-//! unique axis selects it; a query without a symbol and choices selects the default; and the
-//! readers of a setting answer the criterion of every query that selects it.
+//! unique axis selects it; a query without a symbol and choices selects the standard setting; and
+//! the readers of a setting answer the criterion of every query that selects it.
 
 use symcrys::crystal_classes::{CrystalClass, CrystalSystem};
 use symcrys::frieze_groups::FriezeGroup;
@@ -57,11 +57,12 @@ fn the_text_of_every_setting_reads_back_as_the_setting() {
 /// ITA 2016 Table 3.2.3.2 (pp. 753–759; `references/itc/vol-a-table-3.2.3.2-headlines.md`) prints
 /// the trigonal classes `3`, `-3`, `32`, `3m` and `-3m` also with rhombohedral axes, the last with
 /// the full symbol `-3 2/m`, the others with none, as their full symbol is the short one. The full
-/// symbols of the first four are, spaces aside, the keys of their classes, which name the default
+/// symbols of the first four are, spaces aside, the keys of their classes, which name the standard
 /// setting, with hexagonal axes; so the text of each of them carries the qualifier of its
 /// heading, and that of `-3 2/m` none.
 #[test]
-fn the_settings_with_rhombohedral_axes_whose_full_symbol_names_the_default_are_qualified() {
+fn the_settings_with_rhombohedral_axes_whose_full_symbol_names_the_standard_setting_are_qualified()
+{
     let qualified: Vec<String> = texts!(CrystalClass)
         .into_iter()
         .filter(|(_, qualified, _)| *qualified)
@@ -107,7 +108,7 @@ fn every_qualifier_is_read_and_one_that_no_named_setting_meets_is_refused() {
     assert_eq!(class("3 2 1, hexagonal axes"), Ok(thirty_two[0]));
     assert_eq!(
         class("6/mmm, hexagonal axes"),
-        Ok(CrystalClass::_6OverMmm.default_setting())
+        Ok(CrystalClass::_6OverMmm.standard_setting())
     );
     // A qualifier of a setting the symbol does not name, of no setting of the group, or that the
     // family does not read.
@@ -195,15 +196,15 @@ fn a_query_of_the_full_symbol_and_the_criteria_of_a_setting_selects_it() {
 }
 
 #[test]
-fn a_query_without_a_symbol_and_choices_selects_the_default() {
-    macro_rules! default {
+fn a_query_without_a_symbol_and_choices_selects_the_standard_setting() {
+    macro_rules! standard {
         ($($family:ty),*) => {$(
             for &key in <$family as CatalogueKey>::ALL {
-                assert_eq!(key.setting_with(SettingQuery::new()), Ok(key.default_setting()));
+                assert_eq!(key.setting_with(SettingQuery::new()), Ok(key.standard_setting()));
             }
         )*};
     }
-    default!(
+    standard!(
         CrystalClass,
         MagneticPointGroup,
         PlanePointGroup,

@@ -74,7 +74,7 @@
 //!
 //! let class: CrystalClass = "m-3m".parse()?;
 //! assert_eq!(class.order(), 48);
-//! let setting = class.default_setting();
+//! let setting = class.standard_setting();
 //! let site = setting.site_symmetry(Uvw([1, 1, 0]))?;
 //! assert_eq!(site.multiplicity, 12);
 //! # Ok::<(), symcrys::Error>(())

@@ -268,7 +268,7 @@ test('a refusal of the crate whose remedy lies in an option or an argument of th
 });
 
 test('an option of a name the function does not take is refused, with the options it takes', () => {
-  const m = CrystalClass.of('m').defaultSetting();
+  const m = CrystalClass.of('m').standardSetting();
   const cartesian = new CartesianGroup([new CartesianOp([[-1]])]);
   const affine = new AffineGroup([SymOp.identity(1, { affine: true })]);
   const cases = [
@@ -326,7 +326,7 @@ test('an option of a name the function does not take is refused, with the option
 test('a hole in a list of a caller is refused as undefined, naming the operation', () => {
   // The iterating methods of arrays skip holes: every list is read by index.
   const op = SymOp.parse('x,y', { affine: true });
-  const p1m = LineGroup.of('pm').defaultSetting();
+  const p1m = LineGroup.of('pm').standardSetting();
   const cases = [
     [() => new AffineGroup([, op]), 'AffineGroup: operation 0 of the operations must be an instance of SymOp, not undefined'],
     [() => new CartesianGroup([, new CartesianOp([[1]])]), 'CartesianGroup: operation 0 of the operations must be an instance of CartesianOp, not undefined'],
@@ -364,7 +364,7 @@ test('the kinds of error that only groups and tensors far from the crate give ar
   const r = turn([1, 2, 3], 0.7);
   const rt = r[0].map((_, j) => r.map((row) => row[j]));
   const rough = CrystalClass.of('m-3m')
-    .defaultSetting()
+    .standardSetting()
     .cartesianOperations()
     .map((op) => new CartesianOp(product(product(r, op.matrix()), rt).map((row) => row.map((x) => Math.round(x * 1000) / 1000))));
   const near = caught(() => new CartesianGroup(rough, { tolerance: 0.002 }));
@@ -387,7 +387,7 @@ test('the kinds of error that only groups and tensors far from the crate give ar
   const swap = new AffineGroup([new SymOp([[0, 1], [1, 0]], [Rational.ZERO, Rational.ZERO])]);
   assert.deepEqual({ ...caught(() => swap.spaceGroup()).data.conventionalDefect }, { kind: 'LinearParts' });
   // NotClosed: a, b, c in the ratio 1 : 1 + 3·10⁻⁶ : 1 + 6·10⁻⁶, between two distortions of m-3m.
-  const ops = CrystalClass.of('m-3m').defaultSetting().operations();
+  const ops = CrystalClass.of('m-3m').standardSetting().operations();
   const cell = new LatticeBasis([[1, 0, 0], [0, 1.000003, 0], [0, 0, 1.000006]]);
   const open = caught(() => cell.operationsInBravaisGroup(ops, { tolerance: 1e-5 }));
   assert.equal(open.kind, 'NotClosed');
@@ -404,13 +404,13 @@ test('the kinds of error that only groups and tensors far from the crate give ar
   assert.deepEqual({ ...unresolved.data }, { operation: 'CartesianGroup.tensorForm', dimension: 6, pivots: 0 });
   // `NotInteger` is the refusal of `Matrix::to_integer` alone, a method of the crate's matrices,
   // which are arrays in the package (rule N); `Ambiguous` that of a symbol of several groups or
-  // of several settings without the default, which no symbol of the crate is (the crate's test of
-  // its readings): no function of the package raises either.
+  // of several settings without the standard setting, which no symbol of the crate is (the crate's
+  // test of its readings): no function of the package raises either.
 });
 
 test('a refusal of one kind of argument has one text in every function that takes it', () => {
   // A point that is no array.
-  const p1m = LineGroup.of('pm').defaultSetting();
+  const p1m = LineGroup.of('pm').standardSetting();
   for (const [f, operation] of [
     [(x) => SymOp.parse('-x').point(x), 'SymOp.point'],
     [(x) => CoordinateChange.identity(1).point(x), 'CoordinateChange.point'],
@@ -483,8 +483,8 @@ test('a value of the package of another dimension is refused in one text, of eve
   for (const [f, message] of [
     [() => plane.face(new Hkl(1, 0, 0)), text('SymOp.face', 'the face', 3, 2)],
     [() => plane.direction(new Uvw(1, 0, 0)), text('SymOp.direction', 'the direction', 3, 2)],
-    [() => CrystalClass.of('m').defaultSetting().siteSymmetry(new Hkl(1, 0)), text('Setting.siteSymmetry', 'the site', 2, 3)],
-    [() => CrystalClass.of('m').defaultSetting().orbit(new Uvw(1, 0)), text('Setting.orbit', 'the site', 2, 3)],
+    [() => CrystalClass.of('m').standardSetting().siteSymmetry(new Hkl(1, 0)), text('Setting.siteSymmetry', 'the site', 2, 3)],
+    [() => CrystalClass.of('m').standardSetting().orbit(new Uvw(1, 0)), text('Setting.orbit', 'the site', 2, 3)],
     [() => SymbolicIndices.parse('h,k,l', 3).substitute(new Hkl(1, 0)), text('SymbolicIndices.substitute', 'the face of the values', 2, 3)],
     [() => Hkl.compare(new Hkl(1, 0, 0), new Hkl(1, 0)), text('Hkl.compare', 'b', 2, 3)],
     [() => plane.compose(SymOp.parse('x,y,z')), text('SymOp.compose', 'the other operation', 3, 2)],
@@ -493,7 +493,7 @@ test('a value of the package of another dimension is refused in one text, of eve
     [() => CoordinateChange.identity(2).then(CoordinateChange.identity(3)), text('CoordinateChange.then', 'the next change', 3, 2)],
     [() => plane.transformed(CoordinateChange.identity(3)), text('SymOp.transformed', 'the change', 3, 2)],
     [() => CoordinateChange.identity(2).face(new Hkl(1, 0, 0)), text('CoordinateChange.face', 'the face', 3, 2)],
-    [() => LineGroup.of('pm').defaultSetting().wyckoffDistances([0.2], { latticeBasis: new LatticeBasis([[1, 0], [0, 1]]) }),
+    [() => LineGroup.of('pm').standardSetting().wyckoffDistances([0.2], { latticeBasis: new LatticeBasis([[1, 0], [0, 1]]) }),
       text('Setting.wyckoffDistances', 'the lattice basis', 2, 1)],
   ]) {
     assert.throws(f, new RangeError(message));
@@ -505,7 +505,7 @@ test('a value of the package of another dimension is refused in one text, of eve
 });
 
 test('the change and the correspondence of an identification read from JSON are refused in one text each', () => {
-  const identified = CrystalClass.of('mmm').defaultSetting().siteSymmetry(new Hkl(1, 1, 0)).pointGroup();
+  const identified = CrystalClass.of('mmm').standardSetting().siteSymmetry(new Hkl(1, 1, 0)).pointGroup();
   const key = identified.key();
   const order = key.order();
   const json = JSON.parse(JSON.stringify(identified));
@@ -513,19 +513,19 @@ test('the change and the correspondence of an identification read from JSON are 
     () => Identified.fromJSON(CrystalClass, { ...json, correspondence: json.correspondence.slice(1) }),
     new RangeError(
       `Identified.fromJSON: the correspondence holds ${order} indices, one per operation of ${key}, each that of ` +
-        `an operation of the default setting of ${key}, from 0 to ${order - 1}`,
+        `an operation of the standard setting of ${key}, from 0 to ${order - 1}`,
     ),
   );
   assert.throws(
-    () => Identified.fromJSON(CrystalClass, { ...json, change: JSON.parse(JSON.stringify(CoordinateChange.identity(2))) }),
-    new RangeError('Identified.fromJSON: change is not of the dimension 3 of the family'),
+    () => Identified.fromJSON(CrystalClass, { ...json, changeFromStandard: JSON.parse(JSON.stringify(CoordinateChange.identity(2))) }),
+    new RangeError('Identified.fromJSON: changeFromStandard is not of the dimension 3 of the family'),
   );
-  const cartesian = CrystalClass.of('2').defaultSetting().cartesianGroup().pointGroup();
+  const cartesian = CrystalClass.of('2').standardSetting().cartesianGroup().pointGroup();
   assert.throws(
     () => CartesianIdentified.fromJSON(CrystalClass, { ...JSON.parse(JSON.stringify(cartesian)), correspondence: [] }),
     new RangeError(
       'CartesianIdentified.fromJSON: the correspondence holds one index per operation identified, each that of an ' +
-        'operation of the default setting of 2, from 0 to 1',
+        'operation of the standard setting of 2, from 0 to 1',
     ),
   );
 });

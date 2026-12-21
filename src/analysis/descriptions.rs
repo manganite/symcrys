@@ -431,11 +431,11 @@ impl<K: CatalogueKey + crate::catalogue::sealed::Operations> Setting<K> {
     /// use symcrys::frieze_groups::FriezeGroup;
     /// use symcrys::plane_point_groups::PlanePointGroup;
     ///
-    /// let m3m = CrystalClass::MBar3M.default_setting().describe_operations();
+    /// let m3m = CrystalClass::MBar3M.standard_setting().describe_operations();
     /// assert_eq!(m3m[4].to_string(), "3+_111");
-    /// let p4mm = PlanePointGroup::_4Mm.default_setting().describe_operations();
+    /// let p4mm = PlanePointGroup::_4Mm.standard_setting().describe_operations();
     /// assert_eq!(p4mm[2].to_string(), "4+");
-    /// let p2mg = FriezeGroup::P2mg.default_setting().describe_operations();
+    /// let p2mg = FriezeGroup::P2mg.standard_setting().describe_operations();
     /// assert_eq!(p2mg[2].location.unwrap().to_string(), "1/4,y");
     /// assert_eq!(p2mg[3].location.unwrap().to_string(), "x,0");
     /// ```
@@ -468,10 +468,10 @@ impl<K: PointGroupKey> Setting<K> {
     /// use symcrys::crystal_classes::CrystalClass;
     /// use symcrys::plane_point_groups::PlanePointGroup;
     ///
-    /// let positions = CrystalClass::_4OverMmm.default_setting().symbol_positions();
+    /// let positions = CrystalClass::_4OverMmm.standard_setting().symbol_positions();
     /// assert_eq!(positions[0].symbol, Some("4/m"));
     /// assert_eq!(positions[0].directions[0].rotation(), Some(4));
-    /// let positions = PlanePointGroup::_3M.default_setting().symbol_positions();
+    /// let positions = PlanePointGroup::_3M.standard_setting().symbol_positions();
     /// assert_eq!(positions[0].symbol, Some("m"));
     /// assert!(positions[0].directions[0].has_mirror());
     /// ```

@@ -68,7 +68,7 @@ fn plane_groups() -> Vec<Group<2>> {
         .iter()
         .map(|&g| Group {
             name: format!("{g:?}"),
-            ops: g.default_setting().operations().to_vec(),
+            ops: g.standard_setting().operations().to_vec(),
             lattice: TranslationLattice::full(),
             centring: g.centring_translations().to_vec(),
         })
@@ -80,7 +80,7 @@ fn frieze_groups() -> Vec<Group<2>> {
         .iter()
         .map(|&g| Group {
             name: format!("{g:?}"),
-            ops: g.default_setting().operations().to_vec(),
+            ops: g.standard_setting().operations().to_vec(),
             lattice: FriezeGroup::lattice(),
             centring: Vec::new(),
         })
@@ -92,7 +92,7 @@ fn line_groups() -> Vec<Group<1>> {
         .iter()
         .map(|&g| Group {
             name: format!("{g:?}"),
-            ops: g.default_setting().operations().to_vec(),
+            ops: g.standard_setting().operations().to_vec(),
             lattice: TranslationLattice::full(),
             centring: Vec::new(),
         })
@@ -552,13 +552,13 @@ fn the_symmetry_elements_are_those_of_the_operations_each_once_in_every_dimensio
 #[test]
 fn the_symmetry_elements_of_the_catalogue_are_those_of_its_operations() {
     for (&g, group) in PlaneGroup::ALL.iter().zip(plane_groups()) {
-        assert_eq!(g.default_setting().symmetry_elements(), group.elements());
+        assert_eq!(g.standard_setting().symmetry_elements(), group.elements());
     }
     for (&g, group) in FriezeGroup::ALL.iter().zip(frieze_groups()) {
-        assert_eq!(g.default_setting().symmetry_elements(), group.elements());
+        assert_eq!(g.standard_setting().symmetry_elements(), group.elements());
     }
     for (&g, group) in LineGroup::ALL.iter().zip(line_groups()) {
-        assert_eq!(g.default_setting().symmetry_elements(), group.elements());
+        assert_eq!(g.standard_setting().symmetry_elements(), group.elements());
     }
 }
 
@@ -690,7 +690,7 @@ fn a_glide_vector_is_reduced_by_the_centring_along_the_plane() {
 fn the_symmetry_elements_of_a_frieze_group_are_taken_modulo_za() {
     // p2mg (ITC Vol. E (2010) p. 38): 2 0,0, m 1/4,y, g x,0; modulo ℤa the twofold points 0,0
     // and 1/2,0, the mirror lines 1/4,y and 3/4,y and the one glide line x,0.
-    let p2mg = FriezeGroup::P2mg.default_setting().symmetry_elements();
+    let p2mg = FriezeGroup::P2mg.standard_setting().symmetry_elements();
     assert_eq!(
         written(p2mg),
         [
@@ -706,15 +706,15 @@ fn the_symmetry_elements_of_a_frieze_group_are_taken_modulo_za() {
 #[test]
 fn the_symmetry_elements_of_a_line_group_are_its_mirror_points() {
     // pm, which is p1̄, on a line: the points 0 and 1/2.
-    let pm = LineGroup::Pm.default_setting().symmetry_elements();
+    let pm = LineGroup::Pm.standard_setting().symmetry_elements();
     assert_eq!(written(pm), ["Mirror 2 0", "Mirror 2 1/2"]);
-    assert_eq!(LineGroup::P1.default_setting().symmetry_elements(), []);
+    assert_eq!(LineGroup::P1.standard_setting().symmetry_elements(), []);
 }
 
 #[test]
 fn each_rotation_point_has_the_highest_order_of_a_rotation_about_it() {
     for &group in PlaneGroup::ALL {
-        let setting = group.default_setting();
+        let setting = group.standard_setting();
         for p in setting
             .symmetry_elements()
             .iter()
@@ -746,7 +746,7 @@ fn the_rotation_points_and_mirror_lines_are_the_fixed_sets_the_wyckoff_positions
     // The fixed sets modulo ℤ², computed apart, against the rotation points and mirror lines with
     // their centred translates.
     for &group in PlaneGroup::ALL {
-        let setting = group.default_setting();
+        let setting = group.standard_setting();
         let full = TranslationLattice::full();
         let own = fixed_sets(setting.operations(), &full).unwrap();
         let mut taus = vec![Vector::zero()];
@@ -1012,7 +1012,7 @@ fn the_elements_in_a_box_are_the_translates_that_meet_it_in_every_dimension() {
 #[test]
 fn a_box_far_from_the_origin_gives_distinct_exact_points() {
     // p2 in the cell at 10¹⁷: its nine twofold points, distinct.
-    let p2 = PlaneGroup::P2.default_setting();
+    let p2 = PlaneGroup::P2.standard_setting();
     let far = r(100_000_000_000_000_000, 1);
     let elements = p2
         .symmetry_elements_in(
@@ -1033,7 +1033,7 @@ fn a_box_far_from_the_origin_gives_distinct_exact_points() {
     // values on the way to the count do not fit an i64.
     let two62 = r(1 << 62, 1);
     let p6 = PlaneGroup::P6
-        .default_setting()
+        .standard_setting()
         .symmetry_elements_in(point(two62, two62), point(two62, two62))
         .unwrap();
     assert_eq!(p6.len(), 1);
@@ -1046,7 +1046,7 @@ fn a_box_far_from_the_origin_gives_distinct_exact_points() {
         PlaneGroup::P3,
     ] {
         let found = group
-            .default_setting()
+            .standard_setting()
             .symmetry_elements_in(point(near, near), point(near, near))
             .unwrap();
         for p in found.iter().filter(|e| e.dimension() == 0) {
@@ -1054,7 +1054,7 @@ fn a_box_far_from_the_origin_gives_distinct_exact_points() {
         }
     }
     let p2mm = PlaneGroup::P2mm
-        .default_setting()
+        .standard_setting()
         .symmetry_elements_in(point(near, near), point(near, near))
         .unwrap();
     let points = p2mm.iter().filter(|e| e.dimension() == 0).count();
@@ -1063,7 +1063,7 @@ fn a_box_far_from_the_origin_gives_distinct_exact_points() {
     let last = r(i64::MAX, 1);
     assert!(matches!(
         PlaneGroup::P2
-            .default_setting()
+            .standard_setting()
             .symmetry_elements_in(point(near, near), point(last, last)),
         Err(Error::Overflow { .. })
     ));
@@ -1076,13 +1076,13 @@ fn an_element_that_fits_is_given_where_its_offset_or_translation_does_not() {
     let x = r(3 << 61, 1);
     let at = point(x, Rational::ZERO);
     let p6mm = PlaneGroup::P6mm
-        .default_setting()
+        .standard_setting()
         .symmetry_elements_in(at, at)
         .unwrap();
     assert_eq!(p6mm.len(), 7);
     assert_eq!((p6mm[0].dimension(), p6mm[0].n), (0, 6));
     let small = PlaneGroup::P6mm
-        .default_setting()
+        .standard_setting()
         .symmetry_elements_in(
             point(r(6, 1), Rational::ZERO),
             point(r(6, 1), Rational::ZERO),
@@ -1093,7 +1093,7 @@ fn an_element_that_fits_is_given_where_its_offset_or_translation_does_not() {
     let min = r(-i64::MAX, 1);
     let at = point(min, r(1, 2));
     let c2mm = PlaneGroup::C2mm
-        .default_setting()
+        .standard_setting()
         .symmetry_elements_in(at, at)
         .unwrap();
     let points: Vec<&SymmetryElement<2>> = c2mm.iter().filter(|e| e.dimension() == 0).collect();
@@ -1105,7 +1105,7 @@ fn an_element_that_fits_is_given_where_its_offset_or_translation_does_not() {
 fn an_empty_range_of_one_coordinate_is_not_walked() {
     // p2 on a segment y = 1/3 of length 2·10¹⁸ meets no twofold point; the range of x is long,
     // the range of y empty, and the call returns at once.
-    let p2 = PlaneGroup::P2.default_setting();
+    let p2 = PlaneGroup::P2.standard_setting();
     let far = r(1_000_000_000_000_000_000, 1);
     let found = p2
         .symmetry_elements_in(point(-far, r(1, 3)), point(far, r(1, 3)))
@@ -1116,7 +1116,7 @@ fn an_empty_range_of_one_coordinate_is_not_walked() {
 #[test]
 fn a_box_that_meets_more_elements_than_the_bound_is_refused_and_one_at_it_is_not() {
     // pm: mirror lines x = k/2. The box [0, X] × [0, 1] meets 2X + 1 of them.
-    let pm = PlaneGroup::Pm.default_setting();
+    let pm = PlaneGroup::Pm.standard_setting();
     let lines = |x: Rational| pm.symmetry_elements_in(Vector::zero(), point(x, r(1, 1)));
     let at = lines(r(999_999, 2)).unwrap();
     assert_eq!(at.len(), SYMMETRY_ELEMENT_COUNT);
@@ -1133,7 +1133,7 @@ fn a_box_that_meets_more_elements_than_the_bound_is_refused_and_one_at_it_is_not
     let huge = r(1_000_000_000_000_000_000, 1);
     assert_eq!(
         PlaneGroup::P6mm
-            .default_setting()
+            .standard_setting()
             .symmetry_elements_in(point(-huge, -huge), point(huge, huge)),
         Err(Error::SymmetryElementsExceeded {
             operation: "Setting::symmetry_elements_in",
@@ -1153,7 +1153,7 @@ fn a_box_that_meets_more_elements_than_the_bound_is_refused_and_one_at_it_is_not
         assert!(
             matches!(
                 group
-                    .default_setting()
+                    .standard_setting()
                     .symmetry_elements_in(point(-max, -max), point(max, max)),
                 Err(Error::SymmetryElementsExceeded { .. })
             ),
@@ -1162,7 +1162,7 @@ fn a_box_that_meets_more_elements_than_the_bound_is_refused_and_one_at_it_is_not
     }
     assert!(matches!(
         LineGroup::Pm
-            .default_setting()
+            .standard_setting()
             .symmetry_elements_in(Vector::new([-max]), Vector::new([max])),
         Err(Error::SymmetryElementsExceeded { .. })
     ));
@@ -1188,7 +1188,7 @@ fn a_box_that_meets_more_elements_than_the_bound_is_refused_and_one_at_it_is_not
 fn the_count_of_a_refused_box_is_exact_up_to_2_pow_53_minus_1_and_saturates_beyond() {
     // pm: the box [0, X] × [0, 1] meets the mirror lines x = k/2 for k = 0, …, ⌊2X⌋, ⌊2X⌋ + 1
     // of them.
-    let pm = PlaneGroup::Pm.default_setting();
+    let pm = PlaneGroup::Pm.standard_setting();
     let count = |x: Rational| match pm.symmetry_elements_in(Vector::zero(), point(x, r(1, 1))) {
         Err(Error::SymmetryElementsExceeded { count, bound, .. }) => {
             assert_eq!(bound, SYMMETRY_ELEMENT_COUNT);
@@ -1222,7 +1222,7 @@ fn the_count_of_a_refused_box_is_exact_up_to_2_pow_53_minus_1_and_saturates_beyo
 fn rotation_points_and_lines_are_counted_together_against_the_bound() {
     // p2 on the segment from 0,0 to 0,250000: 500 001 twofold points, listed: the bound counts
     // the elements found, not the area of the box.
-    let p2 = PlaneGroup::P2.default_setting();
+    let p2 = PlaneGroup::P2.standard_setting();
     let found = p2
         .symmetry_elements_in(Vector::zero(), point(r(0, 1), r(250_000, 1)))
         .unwrap();
@@ -1232,7 +1232,7 @@ fn rotation_points_and_lines_are_counted_together_against_the_bound() {
     // each kind alone does not; refused.
     assert_eq!(
         PlaneGroup::P6mm
-            .default_setting()
+            .standard_setting()
             .symmetry_elements_in(Vector::zero(), point(r(83_331, 1), r(0, 1))),
         Err(Error::SymmetryElementsExceeded {
             operation: "Setting::symmetry_elements_in",
@@ -1244,7 +1244,7 @@ fn rotation_points_and_lines_are_counted_together_against_the_bound() {
 
 #[test]
 fn a_box_is_two_ordered_corners_and_may_be_a_line_or_a_point() {
-    let p4mm = PlaneGroup::P4mm.default_setting();
+    let p4mm = PlaneGroup::P4mm.standard_setting();
     assert!(matches!(
         p4mm.symmetry_elements_in(point(r(1, 1), r(0, 1)), point(r(0, 1), r(1, 1))),
         Err(Error::InvalidInput { .. })
@@ -1506,17 +1506,17 @@ fn a_point_group_has_the_symmetry_elements_through_the_origin_of_its_symmorphic_
     let line = LineGroup::ALL
         .iter()
         .zip(line_groups())
-        .filter(|(g, group)| through_the_origin(g.default_setting(), group))
+        .filter(|(g, group)| through_the_origin(g.standard_setting(), group))
         .count();
     let frieze = FriezeGroup::ALL
         .iter()
         .zip(frieze_groups())
-        .filter(|(g, group)| through_the_origin(g.default_setting(), group))
+        .filter(|(g, group)| through_the_origin(g.standard_setting(), group))
         .count();
     let plane = PlaneGroup::ALL
         .iter()
         .zip(plane_groups())
-        .filter(|(g, group)| through_the_origin(g.default_setting(), group))
+        .filter(|(g, group)| through_the_origin(g.standard_setting(), group))
         .count();
     // The symmorphic groups: p1 and p1m of the line (Litvin 2007, Table 3-1D); p1, p2, p1m1,
     // p11m and p2mm of the frieze groups (ITC Vol. E (2010), pp. 32–38); p1, p2, pm, cm, p2mm,

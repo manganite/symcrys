@@ -65,8 +65,8 @@ fn check(table: &str, setting: Setting<CrystalClass>) {
 
 #[test]
 fn every_operation_of_the_tables_of_seitz_symbols_has_its_printed_symbol() {
-    check("Table 1.4.2.1", CrystalClass::MBar3M.default_setting());
-    check("Table 1.4.2.2", CrystalClass::_6OverMmm.default_setting());
+    check("Table 1.4.2.1", CrystalClass::MBar3M.standard_setting());
+    check("Table 1.4.2.2", CrystalClass::_6OverMmm.standard_setting());
     check(
         "Table 1.4.2.3",
         CrystalClass::Bar3M

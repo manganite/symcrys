@@ -445,17 +445,18 @@ impl MagneticPointGroup {
     ///
     /// A white or grey group has the settings of its class. A black-and-white group has those of
     /// `docs/conventions.md`, "Settings": unique axis b, c and a for a monoclinic group; for an
-    /// orthorhombic one the distinct images of the default under the six orientations of ITA 2016
-    /// Table 1.5.4.4 (p. 98), in its column order; for a tetragonal one the default and the
-    /// default turned by 45° about c, for a trigonal or hexagonal one by 30°, where the two
-    /// differ; and for a trigonal one, last, the default in rhombohedral axes.
+    /// orthorhombic one the distinct images of the standard setting under the six orientations of
+    /// ITA 2016 Table 1.5.4.4 (p. 98), in its column order; for a tetragonal one the standard
+    /// setting and the standard setting turned by 45° about c, for a trigonal or hexagonal one by
+    /// 30°, where the two differ; and for a trigonal one, last, the standard setting in
+    /// rhombohedral axes.
     #[must_use]
     pub fn settings(self) -> &'static [Setting<Self>] {
         &self.entry().settings
     }
 
-    /// The ITC default, setting 1.
-    pub fn default_setting(self) -> Setting<Self> {
+    /// The ITC standard setting, setting 1.
+    pub fn standard_setting(self) -> Setting<Self> {
         Setting {
             key: self,
             number: 1,
@@ -475,7 +476,8 @@ impl MagneticPointGroup {
     }
 
     /// The setting `query` selects: of the settings its symbol names (every setting where it has
-    /// none), the only one with its axes and unique axis, or the default where several have them.
+    /// none), the only one with its axes and unique axis, or the standard setting where several
+    /// have them.
     ///
     /// # Errors
     ///
@@ -512,7 +514,7 @@ impl MagneticPointGroup {
     /// inversion only combined with time reversal, is not centrosymmetric; its class `mmm` is.
     #[must_use]
     pub fn is_centrosymmetric(self) -> bool {
-        self.default_setting()
+        self.standard_setting()
             .unitary_subgroup()
             .key()
             .is_centrosymmetric()
@@ -607,16 +609,16 @@ impl SettingEntry {
 }
 
 /// The settings of a black-and-white group, each a setting of its class with the time reversal
-/// of each of its generators, computed from its default as [`MagneticPointGroup::settings`]
-/// describes.
+/// of each of its generators, computed from its standard setting as
+/// [`MagneticPointGroup::settings`] describes.
 fn black_white_settings(group: BlackWhitePointGroup) -> Vec<(Setting<CrystalClass>, Box<[bool]>)> {
     let assignment = data::assignment(group);
     let class = assignment.class;
-    let default = class
+    let standard = class
         .setting(assignment.setting)
-        .expect("the default of a black-and-white group is a setting of its class");
-    // The further bases by the conventional coordinate system of the default.
-    let turns: Vec<Matrix<Rational, 3>> = match default.coordinate_system() {
+        .expect("the standard setting of a black-and-white group is a setting of its class");
+    // The further bases by the conventional coordinate system of the standard setting.
+    let turns: Vec<Matrix<Rational, 3>> = match standard.coordinate_system() {
         CoordinateSystem::Monoclinic => {
             // Unique axis b, c and a: the settings of the class, whose generators correspond.
             return class
@@ -639,7 +641,7 @@ fn black_white_settings(group: BlackWhitePointGroup) -> Vec<(Setting<CrystalClas
         CoordinateSystem::Hexagonal => vec![LatticeCell::HP(HexagonalCell::H1).basis()],
         CoordinateSystem::Triclinic | CoordinateSystem::Cubic => Vec::new(),
         CoordinateSystem::Rhombohedral => {
-            unreachable!("the default of a black-and-white group has hexagonal axes")
+            unreachable!("the standard setting of a black-and-white group has hexagonal axes")
         }
     };
     // A group of the trigonal crystal system on rhombohedral axes as well.
@@ -647,7 +649,7 @@ fn black_white_settings(group: BlackWhitePointGroup) -> Vec<(Setting<CrystalClas
         .then(|| LatticeCell::HR(RhombohedralCell::Rhombohedral).basis());
     let bases: Vec<_> = turns.into_iter().chain(rhombohedral).collect();
     point_group::settings_in_bases(
-        default,
+        standard,
         assignment.reversed,
         &bases,
         MAGNETIC_POINT_GROUP_ORDER,

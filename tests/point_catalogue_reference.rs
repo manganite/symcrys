@@ -215,7 +215,7 @@ fn the_further_settings_have_the_operations_their_symbols_name() {
             "{class:?} setting {number}"
         );
         assert_eq!(setting.axes(), None);
-        assert!(!setting.is_default());
+        assert!(!setting.is_standard());
     }
     let counts: Vec<usize> = CrystalClass::ALL
         .iter()

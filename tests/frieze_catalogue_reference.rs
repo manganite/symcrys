@@ -186,13 +186,13 @@ fn the_point_group_of_every_frieze_group_is_the_setting_its_page_prints() {
     for (p, &g) in printed_groups(&document).iter().zip(FriezeGroup::ALL) {
         // The headline names the group; its setting has the linear parts of the group as its
         // operations: x, −y for `p11m` and `p11g`, the setting `11m`.
-        let point = g.default_setting().point_group();
+        let point = g.standard_setting().point_group();
         assert_eq!(
             point.key().to_string(),
             p.section.field("Point group").expect("Point group")
         );
         let linear: BTreeSet<_> = g
-            .default_setting()
+            .standard_setting()
             .operations()
             .iter()
             .map(|op| *op.linear_part().rows())
@@ -269,7 +269,7 @@ fn every_frieze_group_is_as_its_page_of_part_2_prints_it() {
         let coordinates = &table.rows[0][table.column("Coordinates").unwrap()];
         let general: Vec<AffineOp<2>> = coordinates.split("; ").map(pair).collect();
         let expected: Vec<AffineOp<2>> = general.iter().map(reduced).collect();
-        let setting = g.default_setting();
+        let setting = g.standard_setting();
         assert_eq!(setting.operations(), expected.as_slice(), "{}", p.symbol);
         operations_compared += expected.len();
         // The symmetry operations, as their block prints them.
@@ -362,7 +362,7 @@ fn the_crystal_systems_and_symbols_of_the_frieze_groups_are_as_the_tables_of_cha
         );
         let own: BTreeSet<String> = members
             .iter()
-            .map(|g| g.default_setting().point_group().key().to_string())
+            .map(|g| g.standard_setting().point_group().key().to_string())
             .collect();
         assert_eq!(own, points, "{}", row[0]);
     }
@@ -376,7 +376,7 @@ fn the_crystal_systems_and_symbols_of_the_frieze_groups_are_as_the_tables_of_cha
     let mut classes = BTreeSet::new();
     for &g in FriezeGroup::ALL {
         let laue = g
-            .default_setting()
+            .standard_setting()
             .point_group()
             .key()
             .laue_class()
@@ -425,6 +425,6 @@ fn the_crystal_systems_and_symbols_of_the_frieze_groups_are_as_the_tables_of_cha
         // Vol. E prints one symbol of a frieze group; its full symbol is that one with its
         // positions, of one character each, separated by single spaces.
         let spaced: Vec<String> = row[2].chars().map(String::from).collect();
-        assert_eq!(g.default_setting().full_symbol(), spaced.join(" "));
+        assert_eq!(g.standard_setting().full_symbol(), spaced.join(" "));
     }
 }

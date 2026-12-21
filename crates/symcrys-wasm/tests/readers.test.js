@@ -64,7 +64,7 @@ function refused(f, type, operation, kind) {
   });
 }
 
-const cubic = CrystalClass.of('m-3m').defaultSetting();
+const cubic = CrystalClass.of('m-3m').standardSetting();
 
 test('a description is unequal to one that differs in one field, the dimension included', () => {
   const d = OperationDescription.parse('3+_111', 3);
@@ -134,12 +134,12 @@ test('an entry of an orbit is unequal to one that differs in one field', () => {
 });
 
 test('an identified group is unequal to one that differs in one field', () => {
-  // The face (001) of m-3m has the site symmetry 4mm, in its default setting.
+  // The face (001) of m-3m has the site symmetry 4mm, in its standard setting.
   const g = cubic.siteSymmetry(new Hkl(0, 0, 1)).pointGroup();
   const json = form(g);
   assert.ok(Identified.fromJSON(CrystalClass, json).equals(g));
-  const swap = { linear: [[{ numerator: 0, denominator: 1 }, { numerator: 1, denominator: 1 }, { numerator: 0, denominator: 1 }], [{ numerator: 1, denominator: 1 }, { numerator: 0, denominator: 1 }, { numerator: 0, denominator: 1 }], [{ numerator: 0, denominator: 1 }, { numerator: 0, denominator: 1 }, { numerator: 1, denominator: 1 }]], shift: json.change.shift };
-  const changes = [{ change: swap }, { correspondence: [...json.correspondence].reverse() }];
+  const swap = { linear: [[{ numerator: 0, denominator: 1 }, { numerator: 1, denominator: 1 }, { numerator: 0, denominator: 1 }], [{ numerator: 1, denominator: 1 }, { numerator: 0, denominator: 1 }, { numerator: 0, denominator: 1 }], [{ numerator: 0, denominator: 1 }, { numerator: 0, denominator: 1 }, { numerator: 1, denominator: 1 }]], shift: json.changeFromStandard.shift };
+  const changes = [{ changeFromStandard: swap }, { correspondence: [...json.correspondence].reverse() }];
   for (const change of changes) {
     assert.equal(Identified.fromJSON(CrystalClass, { ...json, ...change }).equals(g), false, JSON.stringify(change));
   }
@@ -151,7 +151,7 @@ test('an identified group is unequal to one that differs in one field', () => {
 });
 
 test('a crystal form is unequal to one that differs in one field', () => {
-  const f = CrystalClass.of('4/mmm').defaultSetting().crystalForms()[1];
+  const f = CrystalClass.of('4/mmm').standardSetting().crystalForms()[1];
   const json = form(f);
   assert.ok(CrystalForm.fromJSON(json).equals(f));
   const changes = [
@@ -177,7 +177,7 @@ test('the readers refuse forms of different dimensions and values the crate neve
   refused(() => DirectionElements.fromJSON({ ...e, direction: { indices: [0, 0, 0] } }), RangeError, 'DirectionElements.fromJSON');
   // A position of directions of two dimensions.
   const p = form(cubic.symbolPositions()[0]);
-  const plane = form(PlanePointGroup.of('4mm').defaultSetting().symbolPositions()[0].directions[0]);
+  const plane = form(PlanePointGroup.of('4mm').standardSetting().symbolPositions()[0].directions[0]);
   refused(() => SymbolPosition.fromJSON({ ...p, directions: [...p.directions, plane] }), RangeError, 'SymbolPosition.fromJSON');
   // A site symmetry whose parts are of different dimensions or counts, or whose group is of
   // operations of other kinds.
@@ -200,7 +200,7 @@ test('the readers refuse forms of different dimensions and values the crate neve
   // dimension, or whose correspondence is no list of the operations of the group.
   const g = form(cubic.siteSymmetry(new Hkl(0, 0, 1)).pointGroup());
   refused(() => Identified.fromJSON(CrystalClass, { ...g, setting: '1 m 1' }), RangeError, 'Identified.fromJSON');
-  refused(() => Identified.fromJSON(CrystalClass, { ...g, change: { linear: [[{ numerator: 1, denominator: 1 }]], shift: [{ numerator: 0, denominator: 1 }] } }), RangeError, 'Identified.fromJSON');
+  refused(() => Identified.fromJSON(CrystalClass, { ...g, changeFromStandard: { linear: [[{ numerator: 1, denominator: 1 }]], shift: [{ numerator: 0, denominator: 1 }] } }), RangeError, 'Identified.fromJSON');
   refused(() => Identified.fromJSON(CrystalClass, { ...g, correspondence: [0, 1] }), RangeError, 'Identified.fromJSON');
   refused(() => Identified.fromJSON(CrystalClass, { ...g, correspondence: g.correspondence.map(() => 8) }), RangeError, 'Identified.fromJSON');
   refused(() => Identified.fromJSON(LinePointGroup, g), SymcrysError, 'Identified.fromJSON', 'Parse');
@@ -209,8 +209,8 @@ test('the readers refuse forms of different dimensions and values the crate neve
 test('every reader refuses parts of different dimensions in one text', () => {
   // `${operation}: ${part} is not of the dimension ${n} of ${other}`, in each reader of a form
   // whose parts are of one dimension.
-  const p2mg = PlaneGroup.of('p2mg').defaultSetting();
-  const plane = PlanePointGroup.of('4mm').defaultSetting();
+  const p2mg = PlaneGroup.of('p2mg').standardSetting();
+  const plane = PlanePointGroup.of('4mm').standardSetting();
   const site = form(cubic.siteSymmetry(new Hkl(0, 0, 1)));
   const position = form(cubic.symbolPositions()[0]);
   const direction = form(plane.symbolPositions()[0].directions[0]);
@@ -218,7 +218,7 @@ test('every reader refuses parts of different dimensions in one text', () => {
   const unit = form(p2mg.asymmetricUnit());
   const identified = form(cubic.cartesianGroup().pointGroup());
   const wyckoff = form(p2mg.wyckoffPositions()[2]);
-  const magnetic = form(MagneticPointGroup.of("4'").defaultSetting().wyckoffPositions()[0]);
+  const magnetic = form(MagneticPointGroup.of("4'").standardSetting().wyckoffPositions()[0]);
   const pointGroup = form(cubic.siteSymmetry(new Hkl(0, 0, 1)).pointGroup());
   const spaceGroup = form(new AffineGroup(p2mg.operations()).spaceGroup());
   const description = form(p2mg.describeOperations().find((d) => d.location !== undefined));
@@ -266,12 +266,12 @@ test('every reader refuses parts of different dimensions in one text', () => {
       'CartesianIdentified.fromJSON: orientation is not of the dimension 3 of the family',
     ],
     [
-      () => Identified.fromJSON(CrystalClass, { ...pointGroup, change: change(2) }),
-      'Identified.fromJSON: change is not of the dimension 3 of the family',
+      () => Identified.fromJSON(CrystalClass, { ...pointGroup, changeFromStandard: change(2) }),
+      'Identified.fromJSON: changeFromStandard is not of the dimension 3 of the family',
     ],
     [
-      () => AffineIdentified.fromJSON(PlaneGroup, { ...spaceGroup, change: change(3) }),
-      'AffineIdentified.fromJSON: change is not of the dimension 2 of the family',
+      () => AffineIdentified.fromJSON(PlaneGroup, { ...spaceGroup, changeFromStandard: change(3) }),
+      'AffineIdentified.fromJSON: changeFromStandard is not of the dimension 2 of the family',
     ],
   ]) {
     assert.throws(f, new RangeError(message));
@@ -285,10 +285,10 @@ test('every reader refuses parts of different dimensions in one text', () => {
 });
 
 test('the readers refuse lists without entries or of other counts, and parts of no dimension', () => {
-  const p2mg = PlaneGroup.of('p2mg').defaultSetting();
+  const p2mg = PlaneGroup.of('p2mg').standardSetting();
   const unit = form(p2mg.asymmetricUnit());
   const wyckoff = form(p2mg.wyckoffPositions()[2]);
-  const magnetic = form(MagneticPointGroup.of("4'").defaultSetting().wyckoffPositions()[0]);
+  const magnetic = form(MagneticPointGroup.of("4'").standardSetting().wyckoffPositions()[0]);
   const n = magnetic.coordinates.length;
   for (const [f, message] of [
     [() => WyckoffPosition.fromJSON({ ...wyckoff, coordinates: [] }), 'WyckoffPosition.fromJSON: coordinates holds at least one entry'],
@@ -337,8 +337,8 @@ test('every reader names itself in the errors of the values it holds', () => {
   // refuses it; the error names the reader the caller called.
   const g = form(cubic.siteSymmetry(new Hkl(0, 0, 1)).pointGroup());
   refused(() => Identified.fromJSON(CrystalClass, { ...g, key: 3 }), TypeError, 'Identified.fromJSON');
-  refused(() => Identified.fromJSON(CrystalClass, { ...g, change: 'P' }), TypeError, 'Identified.fromJSON');
-  refused(() => Identified.fromJSON(CrystalClass, { ...g, change: { linear: [[{ numerator: 1, denominator: 0 }]], shift: [] } }), SymcrysError, 'Identified.fromJSON', 'DivisionByZero');
+  refused(() => Identified.fromJSON(CrystalClass, { ...g, changeFromStandard: 'P' }), TypeError, 'Identified.fromJSON');
+  refused(() => Identified.fromJSON(CrystalClass, { ...g, changeFromStandard: { linear: [[{ numerator: 1, denominator: 0 }]], shift: [] } }), SymcrysError, 'Identified.fromJSON', 'DivisionByZero');
   const s = form(cubic.siteSymmetry(new Hkl(0, 0, 1)));
   refused(() => SiteSymmetry.fromJSON({ ...s, site: { indices: [0, 0, 2 ** 53] } }), SymcrysError, 'SiteSymmetry.fromJSON', 'Overflow');
   refused(() => SiteSymmetry.fromJSON({ ...s, site: 'x' }), TypeError, 'SiteSymmetry.fromJSON');
@@ -404,7 +404,7 @@ function withHole(json, path) {
 
 test('a hole in a list of a JSON form is refused as undefined, naming the reader', () => {
   // The iterating methods of arrays skip holes: every list is read by index.
-  const p2mg = PlaneGroup.of('p2mg').defaultSetting();
+  const p2mg = PlaneGroup.of('p2mg').standardSetting();
   const point = [new Rational(1, 4), new Rational(1, 3)];
   const op = SymOp.parse('x,y', { affine: true });
   const cases = [
@@ -448,14 +448,14 @@ test('null for an optional field of a JSON form is refused, as the constructors 
     [() => OperationDescription.fromJSON({ kind: 'Rotation', n: 2, axis: null, hasTimeReversal: false, dimension: 3 }), 'OperationDescription.fromJSON: the JSON form of Uvw is an object { indices }, not null'],
   ];
   // Nested: the time reversal of an operation of the group of a site symmetry.
-  const site = form(MagneticPointGroup.of("2'").defaultSetting().siteSymmetry(new Uvw(0, 0, 1)));
+  const site = form(MagneticPointGroup.of("2'").standardSetting().siteSymmetry(new Uvw(0, 0, 1)));
   site.group[0].timeReversal = null;
   cases.push([() => SiteSymmetry.fromJSON(site), 'SiteSymmetry.fromJSON: the time reversal of the JSON form must be a boolean, not null']);
   for (const [f, message] of cases) assert.throws(f, (e) => e instanceof TypeError && e.message === message, message);
 });
 
 test('the readers check the range of the type of n, no value of the domain, and indices ascending', () => {
-  const p4mm = PlaneGroup.of('p4mm').defaultSetting();
+  const p4mm = PlaneGroup.of('p4mm').standardSetting();
   const element = form(p4mm.symmetryElements().find((e) => e.kind === 'Rotation' && e.n === 4));
   assert.ok(SymmetryElement.fromJSON(element).equals(SymmetryElement.fromJSON(element)));
   assert.equal(SymmetryElement.fromJSON({ ...element, n: 5 }).n, 5);
@@ -475,19 +475,19 @@ test('the readers check the range of the type of n, no value of the domain, and 
   assert.equal(SymmetryElement.fromJSON(element).dimension(), 0);
   // The crate gives the indices of the operations of a site symmetry and of an entry of an orbit,
   // and the vertices of a facet, ascending.
-  const site = form(CrystalClass.of('mm2').defaultSetting().siteSymmetry(new Uvw(0, 0, 1)));
+  const site = form(CrystalClass.of('mm2').standardSetting().siteSymmetry(new Uvw(0, 0, 1)));
   const reversed = { ...site, operations: [...site.operations].reverse(), group: [...site.group].reverse() };
   assert.throws(
     () => SiteSymmetry.fromJSON(reversed),
     new RangeError('SiteSymmetry.fromJSON: operations must be ascending, each index once'),
   );
-  const entry = form(CrystalClass.of('mm2').defaultSetting().orbit(new Uvw(1, 0, 0))[0]);
+  const entry = form(CrystalClass.of('mm2').standardSetting().orbit(new Uvw(1, 0, 0))[0]);
   assert.deepEqual(entry.operations, [0, 2]);
   assert.throws(
     () => OrbitEntry.fromJSON({ ...entry, operations: [2, 0] }),
     new RangeError('OrbitEntry.fromJSON: operations must be ascending, each index once'),
   );
-  const unit = form(PlaneGroup.of('p2mm').defaultSetting().asymmetricUnit());
+  const unit = form(PlaneGroup.of('p2mm').standardSetting().asymmetricUnit());
   const facets = unit.facets.map((f, i) => (i === 0 ? { ...f, vertices: [...f.vertices].reverse() } : f));
   assert.throws(
     () => AsymmetricUnit.fromJSON({ ...unit, facets }),
@@ -496,7 +496,7 @@ test('the readers check the range of the type of n, no value of the domain, and 
 });
 
 test('a field that its kind has or has not is refused as the fault is', () => {
-  const rotation = form(PlaneGroup.of('p2mm').defaultSetting().describeOperations()[1]);
+  const rotation = form(PlaneGroup.of('p2mm').standardSetting().describeOperations()[1]);
   assert.equal(rotation.kind, 'Rotation');
   assert.throws(
     () => AffineOperationDescription.fromJSON({ ...rotation, location: undefined }),
@@ -510,7 +510,7 @@ test('a field that its kind has or has not is refused as the fault is', () => {
 });
 
 test('the integers, indices and letters of a JSON form are refused in the voice of the language', () => {
-  const position = form(PlaneGroup.of('p2mm').defaultSetting().wyckoffPositions()[0]);
+  const position = form(PlaneGroup.of('p2mm').standardSetting().wyckoffPositions()[0]);
   assert.throws(
     () => WyckoffPosition.fromJSON({ ...position, multiplicity: 0 }),
     new RangeError('WyckoffPosition.fromJSON: multiplicity is 0, below every number counted from 1'),
@@ -523,7 +523,7 @@ test('the integers, indices and letters of a JSON form are refused in the voice 
     () => WyckoffPosition.fromJSON({ ...position, letter: '' }),
     new RangeError("WyckoffPosition.fromJSON: letter must be one character, not '' of 0"),
   );
-  const unit = form(PlaneGroup.of('p2mm').defaultSetting().asymmetricUnit());
+  const unit = form(PlaneGroup.of('p2mm').standardSetting().asymmetricUnit());
   assert.throws(
     () => AsymmetricUnit.fromJSON({ ...unit, facets: [{ inequality: 99, vertices: [0] }] }),
     new RangeError('AsymmetricUnit.fromJSON: the inequality of a facet must be below 4, the number of the entries it indexes, not 99'),
@@ -531,7 +531,7 @@ test('the integers, indices and letters of a JSON form are refused in the voice 
 });
 
 test('a point of a JSON form is read by one reader, in every reader of a point', () => {
-  const p2mg = PlaneGroup.of('p2mg').defaultSetting();
+  const p2mg = PlaneGroup.of('p2mg').standardSetting();
   const site = form(p2mg.siteSymmetry([0.25, 0.3]));
   const distance = form(p2mg.wyckoffDistances([0.26, 0.3])[0]);
   const half = { numerator: 1, denominator: 2 };
@@ -569,7 +569,7 @@ test('the rows of a JSON form are read by one reader', () => {
 });
 
 test('a member in a JSON form is read by its name in the native module, in one text', () => {
-  const p2mg = PlaneGroup.of('p2mg').defaultSetting();
+  const p2mg = PlaneGroup.of('p2mg').standardSetting();
   const element = form(p2mg.symmetryElements()[0]);
   assert.throws(
     () => SymmetryElement.fromJSON({ ...element, kind: 'Axis' }),
@@ -589,7 +589,7 @@ test('a member in a JSON form is read by its name in the native module, in one t
     () => CrystalForm.fromJSON({ ...face, formType: 'Edge' }),
     (e) => e instanceof TypeError && e.message.startsWith('CrystalForm.fromJSON: formType must be a member of CrystalFormType, one of ') && e.message.endsWith(", not 'Edge'"),
   );
-  const pedion = form(LinePointGroup.of('m').defaultSetting().crystalForms()[0]);
+  const pedion = form(LinePointGroup.of('m').standardSetting().crystalForms()[0]);
   assert.equal(CrystalForm.fromJSON(pedion).formType(), pedion.formType);
   assert.throws(
     () => CrystalForm.fromJSON({ ...pedion, formType: 'Cube' }),

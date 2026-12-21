@@ -293,7 +293,7 @@ fn decided_exactly(operation: &str, what: &str) -> Refusal {
 
 /// A setting of a group of the catalogue: the group placed in a coordinate system, one of those
 /// ITC prints, or for a grey group one of its class (ITC Vol. D eq. (1.5.2.1), p. 110), numbered
-/// from 1, setting 1 the ITC default. One class for every family, generic over its key: a
+/// from 1, setting 1 the ITC standard setting. One class for every family, generic over its key: a
 /// `Setting[CrystalClass]` is a setting of a crystal class. Made of the class of the family and
 /// the crate's text of the setting, which ``str()`` writes; a method that the crate gives some
 /// families only is typed on its receiver and raises `TypeError` for another. The crate's
@@ -322,12 +322,12 @@ impl Setting {
     /// …), that the crate reads in the text `text`: the key, the short or the full symbol of a
     /// setting, followed by a qualifier where the symbol names several (``2 (unique axis c)``,
     /// ``-3m (rhombohedral axes)``); a symbol that several settings share, without a qualifier,
-    /// is the default setting.
+    /// is the standard setting.
     ///
     /// Raises `ParseError` for a text that is no setting of the family, followed by the families
     /// in which the crate reads it where it reads it in others, `AmbiguousError` for a text that
-    /// names several settings none of which is the default, and `TypeError` for a family that is
-    /// no class of a family with settings or a text that is no `str`.
+    /// names several settings none of which is the standard setting, and `TypeError` for a family
+    /// that is no class of a family with settings or a text that is no `str`.
     ///
     /// >>> from symcrys.plane_point_groups import PlanePointGroup
     /// >>> Setting(PlanePointGroup, "31m").number()
@@ -345,7 +345,7 @@ impl Setting {
     /// The key of the group, a member of the class of its family.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
-    /// >>> CrystalClass.MBar3M.default_setting().key()
+    /// >>> CrystalClass.MBar3M.standard_setting().key()
     /// <CrystalClass.MBar3M: 'm-3m'>
     fn key<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
         every_setting!(&self.0, |s, K| s.key().object(py))
@@ -360,20 +360,20 @@ impl Setting {
         every_setting!(&self.0, |s, K| s.number())
     }
 
-    /// Whether this is the ITC default, setting 1.
+    /// Whether this is the ITC standard setting, setting 1.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
-    /// >>> CrystalClass.Mmm.default_setting().is_default()
+    /// >>> CrystalClass.Mmm.standard_setting().is_standard()
     /// True
-    fn is_default(&self) -> bool {
-        every_setting!(&self.0, |s, K| s.is_default())
+    fn is_standard(&self) -> bool {
+        every_setting!(&self.0, |s, K| s.is_standard())
     }
 
     /// The short Hermann–Mauguin symbol of the setting, along the symmetry directions of its
     /// coordinate system (ITA 2016 § 2.1.3.4, pp. 151–152): ``-3m1``, ``31m``, ``pm``.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
-    /// >>> CrystalClass.Bar3M.default_setting().symbol()
+    /// >>> CrystalClass.Bar3M.standard_setting().symbol()
     /// '-3m1'
     fn symbol(&self) -> &'static str {
         every_setting!(&self.0, |s, K| s.symbol())
@@ -383,7 +383,7 @@ impl Setting {
     /// (ITA 2016 § 2.1.3.4, pp. 151–152): ``-3 2/m 1``, ``1 2 1``, ``p 1 m 1``.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
-    /// >>> CrystalClass.Bar3M.default_setting().full_symbol()
+    /// >>> CrystalClass.Bar3M.standard_setting().full_symbol()
     /// '-3 2/m 1'
     fn full_symbol(&self) -> &'static str {
         every_setting!(&self.0, |s, K| s.full_symbol())
@@ -397,10 +397,10 @@ impl Setting {
     /// 2016 Chapter 2.2, pp. 176–192; ITC Vol. E Part 2, pp. 32–38).
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
-    /// >>> [str(op) for op in CrystalClass.Two22.default_setting().operations()]
+    /// >>> [str(op) for op in CrystalClass.Two22.standard_setting().operations()]
     /// ['x,y,z', '-x,-y,z', '-x,y,-z', 'x,-y,-z']
     /// >>> from symcrys.plane_groups import PlaneGroup
-    /// >>> [str(op) for op in PlaneGroup.P2mg.default_setting().operations()]
+    /// >>> [str(op) for op in PlaneGroup.P2mg.standard_setting().operations()]
     /// ['x,y', '-x,-y', '-x+1/2,y', 'x+1/2,-y']
     fn operations<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
         every_setting!(&self.0, |s, K| SymOp::list(py, s.operations()))
@@ -411,10 +411,10 @@ impl Setting {
     /// those it selects, the centring translation first.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
-    /// >>> [str(op) for op in CrystalClass.FourOverMmm.default_setting().generators()]
+    /// >>> [str(op) for op in CrystalClass.FourOverMmm.standard_setting().generators()]
     /// ['-x,-y,z', '-y,x,z', '-x,y,-z', '-x,-y,-z']
     /// >>> from symcrys.plane_groups import PlaneGroup
-    /// >>> [str(op) for op in PlaneGroup.C2mm.default_setting().generators()]
+    /// >>> [str(op) for op in PlaneGroup.C2mm.standard_setting().generators()]
     /// ['x+1/2,y+1/2', '-x,-y', '-x,y']
     fn generators<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
         every_setting!(&self.0, |s, K| SymOp::list(py, s.generators()))
@@ -428,10 +428,10 @@ impl Setting {
     /// centred group; ITC Vol. E Part 2, pp. 32–38).
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
-    /// >>> str(CrystalClass.MBar3M.default_setting().describe_operations()[4])
+    /// >>> str(CrystalClass.MBar3M.standard_setting().describe_operations()[4])
     /// '3+_111'
     /// >>> from symcrys.frieze_groups import FriezeGroup
-    /// >>> str(FriezeGroup.P2mg.default_setting().describe_operations()[2].location)
+    /// >>> str(FriezeGroup.P2mg.standard_setting().describe_operations()[2].location)
     /// '1/4,y'
     fn describe_operations<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
         on_setting!(&self.0, "describe_operations", every, |s, K, N| list(
@@ -448,7 +448,7 @@ impl Setting {
     /// Raises `TypeError` for a setting of a group with translations.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
-    /// >>> positions = CrystalClass.FourOverMmm.default_setting().symbol_positions()
+    /// >>> positions = CrystalClass.FourOverMmm.standard_setting().symbol_positions()
     /// >>> positions[0].symbol, positions[0].directions[0].rotation()
     /// ('4/m', 4)
     fn symbol_positions<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
@@ -476,12 +476,12 @@ impl Setting {
     /// and `OverflowError` for an index or a coordinate that the crate does not take.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
-    /// >>> site = CrystalClass.FourMm.default_setting().site_symmetry(Uvw(0, 0, 1))
+    /// >>> site = CrystalClass.FourMm.standard_setting().site_symmetry(Uvw(0, 0, 1))
     /// >>> site.multiplicity, site.operations
     /// (1, [0, 1, 2, 3, 4, 5, 6, 7])
     /// >>> from fractions import Fraction
     /// >>> from symcrys.plane_groups import PlaneGroup
-    /// >>> site = PlaneGroup.P4mm.default_setting().site_symmetry([Fraction(1, 3), Fraction(2, 3)])
+    /// >>> site = PlaneGroup.P4mm.standard_setting().site_symmetry([Fraction(1, 3), Fraction(2, 3)])
     /// >>> site.operations, site.translations[1], site.multiplicity
     /// ([0, 7], array([1, 1]), 4)
     #[pyo3(signature = (x, *, tolerance = Keyword::default()))]
@@ -551,11 +551,11 @@ impl Setting {
     /// `OutOfRangeError` where a coordinate of an image in floating point exceeds its range.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
-    /// >>> orbit = CrystalClass.FourMm.default_setting().orbit(Hkl(1, 0, 0))
+    /// >>> orbit = CrystalClass.FourMm.standard_setting().orbit(Hkl(1, 0, 0))
     /// >>> [str(entry.image) for entry in orbit]
     /// ['(100)', '(-100)', '(010)', '(0-10)']
     /// >>> from symcrys.line_groups import LineGroup
-    /// >>> [entry.image.tolist() for entry in LineGroup.Pm.default_setting().orbit([0.25])]
+    /// >>> [entry.image.tolist() for entry in LineGroup.Pm.standard_setting().orbit([0.25])]
     /// [[0.25], [0.75]]
     #[pyo3(signature = (x, *, tolerance = Keyword::default()))]
     fn orbit<'py>(
@@ -623,11 +623,11 @@ impl Setting {
     ///
     /// >>> from fractions import Fraction
     /// >>> from symcrys.line_groups import LineGroup
-    /// >>> b = LineGroup.Pm.default_setting().wyckoff_position([Fraction(1, 2)])
+    /// >>> b = LineGroup.Pm.standard_setting().wyckoff_position([Fraction(1, 2)])
     /// >>> b.letter(), b.site_symmetry_symbol()
     /// ('b', 'm')
     /// >>> from symcrys.crystal_classes import CrystalClass
-    /// >>> CrystalClass.MBar3M.default_setting().wyckoff_position([1.0, 1.0, 1e-6]).letter()
+    /// >>> CrystalClass.MBar3M.standard_setting().wyckoff_position([1.0, 1.0, 1e-6]).letter()
     /// 'c'
     #[pyo3(signature = (x, *, tolerance = Keyword::default()))]
     fn wyckoff_position<'py>(
@@ -660,7 +660,7 @@ impl Setting {
     /// family group, each a `MagneticWyckoffPosition` with the magnetic moments.
     ///
     /// >>> from symcrys.plane_groups import PlaneGroup
-    /// >>> [p.letter() for p in PlaneGroup.P2mg.default_setting().wyckoff_positions()]
+    /// >>> [p.letter() for p in PlaneGroup.P2mg.standard_setting().wyckoff_positions()]
     /// ['d', 'c', 'b', 'a']
     fn wyckoff_positions<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
         on_setting!(&self.0, "wyckoff_positions", every, |s, K, N| list(
@@ -693,12 +693,12 @@ impl Setting {
     ///
     /// >>> from fractions import Fraction
     /// >>> from symcrys.frieze_groups import FriezeGroup
-    /// >>> p2mg = FriezeGroup.P2mg.default_setting()
+    /// >>> p2mg = FriezeGroup.P2mg.standard_setting()
     /// >>> [d.distance for d in p2mg.wyckoff_distances([Fraction(1, 10), Fraction(7, 3)])]
     /// [Fraction(0, 1), Fraction(3, 20), Fraction(7, 3)]
     /// >>> from symcrys.lattices import LatticeBasis
     /// >>> basis = LatticeBasis([[2.0, 0.0], [0.0, 3.0]])
-    /// >>> distances = FriezeGroup.P2mm.default_setting().wyckoff_distances([0.2, 0.5], lattice_basis=basis)
+    /// >>> distances = FriezeGroup.P2mm.standard_setting().wyckoff_distances([0.2, 0.5], lattice_basis=basis)
     /// >>> by_letter = {d.position.letter(): d.distance for d in distances}
     /// >>> by_letter["d"], by_letter["c"]
     /// (0.4, 1.5)
@@ -756,7 +756,7 @@ impl Setting {
     /// dimension of the location, then by kind and location.
     ///
     /// >>> from symcrys.plane_groups import PlaneGroup
-    /// >>> [str(e.location) for e in PlaneGroup.Cm.default_setting().symmetry_elements()]
+    /// >>> [str(e.location) for e in PlaneGroup.Cm.standard_setting().symmetry_elements()]
     /// ['0,y', '1/4,y']
     fn symmetry_elements<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
         on_setting!(&self.0, "symmetry_elements", every, |s, K, N| {
@@ -776,7 +776,7 @@ impl Setting {
     /// elements than the crate lists, and `OverflowError` where a coordinate does not fit.
     ///
     /// >>> from symcrys.plane_groups import PlaneGroup
-    /// >>> cell = PlaneGroup.P4.default_setting().symmetry_elements_in([0, 0], [1, 1])
+    /// >>> cell = PlaneGroup.P4.standard_setting().symmetry_elements_in([0, 0], [1, 1])
     /// >>> len([e for e in cell if e.n == 4]), len([e for e in cell if e.n == 2])
     /// (5, 4)
     fn symmetry_elements_in<'py>(
@@ -805,7 +805,7 @@ impl Setting {
     /// unbounded cone, which no print gives.
     ///
     /// >>> from symcrys.frieze_groups import FriezeGroup
-    /// >>> FriezeGroup.P2mm.default_setting().asymmetric_unit().directions()
+    /// >>> FriezeGroup.P2mm.standard_setting().asymmetric_unit().directions()
     /// [array([0, 1])]
     fn asymmetric_unit<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
         on_setting!(&self.0, "asymmetric_unit", affine, |s, K, N| {
@@ -821,7 +821,7 @@ impl Setting {
     /// Raises `TypeError` for a setting of a point group.
     ///
     /// >>> from symcrys.frieze_groups import FriezeGroup
-    /// >>> FriezeGroup.P11m.default_setting().point_group().symbol()
+    /// >>> FriezeGroup.P11m.standard_setting().point_group().symbol()
     /// '11m'
     fn point_group<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
         on_setting!(&self.0, "point_group", affine, |s, K, N| {
@@ -837,7 +837,7 @@ impl Setting {
     /// Raises `TypeError` for a setting of a group with translations.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
-    /// >>> forms = CrystalClass.FourMm.default_setting().crystal_forms()
+    /// >>> forms = CrystalClass.FourMm.standard_setting().crystal_forms()
     /// >>> forms[0].form_type(), str(forms[0].miller_indices())
     /// (<CrystalFormType.DitetragonalPyramid: 'ditetragonal-pyramid'>, 'h,k,l')
     fn crystal_forms<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
@@ -891,7 +891,7 @@ impl Setting {
     /// Raises `TypeError` for a setting of a family other than the point groups.
     ///
     /// >>> from symcrys.plane_point_groups import PlanePointGroup
-    /// >>> PlanePointGroup.FourMm.default_setting().lattice_basis().basis()
+    /// >>> PlanePointGroup.FourMm.standard_setting().lattice_basis().basis()
     /// array([[1., 0.],
     ///        [0., 1.]])
     fn lattice_basis<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
@@ -925,7 +925,7 @@ impl Setting {
     /// Raises `TypeError` for a setting of a group with translations.
     ///
     /// >>> from symcrys.plane_point_groups import PlanePointGroup
-    /// >>> PlanePointGroup.Three.default_setting().cartesian_operations()[1].matrix()
+    /// >>> PlanePointGroup.Three.standard_setting().cartesian_operations()[1].matrix()
     /// array([[-0.5      , -0.8660254],
     ///        [ 0.8660254, -0.5      ]])
     fn cartesian_operations<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
@@ -942,7 +942,7 @@ impl Setting {
     /// Raises `TypeError` for a setting of a group with translations.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
-    /// >>> [op.matrix().tolist() for op in CrystalClass.Two.default_setting().cartesian_generators()]
+    /// >>> [op.matrix().tolist() for op in CrystalClass.Two.standard_setting().cartesian_generators()]
     /// [[[-1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, -1.0]]]
     fn cartesian_generators<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
         on_setting!(&self.0, "cartesian_generators", point, |s, K, N| {
@@ -957,7 +957,7 @@ impl Setting {
     /// Raises `TypeError` for a setting of a group with translations.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
-    /// >>> group = CrystalClass.Mmm.default_setting().cartesian_group()
+    /// >>> group = CrystalClass.Mmm.standard_setting().cartesian_group()
     /// >>> site = group.site_symmetry([1e-6, 0.0, 1.0])
     /// >>> len(site.operations), site.multiplicity
     /// (4, 2)
@@ -974,7 +974,7 @@ impl Setting {
     /// Raises `TypeError` for a setting of a point group.
     ///
     /// >>> from symcrys.plane_groups import PlaneGroup
-    /// >>> PlaneGroup.P2mg.default_setting().point_group_map().correspondence()
+    /// >>> PlaneGroup.P2mg.standard_setting().point_group_map().correspondence()
     /// [0, 1, 2, 3]
     fn point_group_map<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
         on_setting!(&self.0, "point_group_map", affine, |s, K, N| {
@@ -989,7 +989,7 @@ impl Setting {
     /// Raises `TypeError` for a setting of a family without time reversal.
     ///
     /// >>> from symcrys.magnetic_point_groups import MagneticPointGroup
-    /// >>> grey = MagneticPointGroup("41'").default_setting().family_group_map()
+    /// >>> grey = MagneticPointGroup("41'").standard_setting().family_group_map()
     /// >>> str(grey.setting()), grey.correspondence()
     /// ('4', [0, 1, 2, 3, 0, 1, 2, 3])
     fn family_group_map<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
@@ -999,14 +999,14 @@ impl Setting {
     }
 
     /// The unitary subgroup D of a magnetic point group, its operations without time reversal,
-    /// identified as a crystal class, an `Identified` with the change of basis from its default
+    /// identified as a crystal class, an `Identified` with the change of basis from its standard
     /// setting (ITA 2016 § 3.6.2.1, p. 852): D of a white or a grey group is its class, D of a
     /// black-and-white group a subgroup of index 2.
     ///
     /// Raises `TypeError` for a setting of a family without time reversal.
     ///
     /// >>> from symcrys.magnetic_point_groups import MagneticPointGroup
-    /// >>> MagneticPointGroup("4'/mmm'").default_setting().unitary_subgroup().key()
+    /// >>> MagneticPointGroup("4'/mmm'").standard_setting().unitary_subgroup().key()
     /// <CrystalClass.Mmm: 'mmm'>
     fn unitary_subgroup<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
         on_setting!(&self.0, "unitary_subgroup", magnetic, |s, K, N| {
@@ -1023,10 +1023,10 @@ impl Setting {
     /// specification, or a setting of a family without property tensors.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
-    /// >>> CrystalClass.FourMm.default_setting().tensor_form(TensorProperty.Pyroelectric.spec()).parameters()
+    /// >>> CrystalClass.FourMm.standard_setting().tensor_form(TensorProperty.Pyroelectric.spec()).parameters()
     /// [[2]]
     /// >>> from symcrys.magnetic_point_groups import MagneticPointGroup
-    /// >>> setting = MagneticPointGroup("4/mm'm'").default_setting()
+    /// >>> setting = MagneticPointGroup("4/mm'm'").standard_setting()
     /// >>> setting.tensor_form(MagneticTensorProperty.Ferromagnetic.spec()).parameters()
     /// [[2]]
     fn tensor_form<'py>(
@@ -1184,7 +1184,7 @@ where
 /// <https://docs.rs/symcrys/latest/symcrys/struct.FamilyGroupMap.html>.
 ///
 /// >>> from symcrys.magnetic_point_groups import MagneticPointGroup
-/// >>> map = MagneticPointGroup("4'").default_setting().family_group_map()
+/// >>> map = MagneticPointGroup("4'").standard_setting().family_group_map()
 /// >>> map.setting().key(), map.correspondence()
 /// (<CrystalClass.Four: '4'>, [0, 1, 2, 3])
 // A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
@@ -1200,7 +1200,7 @@ impl FamilyGroupMap {
     /// operations, time reversal dropped.
     ///
     /// >>> from symcrys.magnetic_point_groups import MagneticPointGroup
-    /// >>> str(MagneticPointGroup("m'm2'").default_setting().family_group_map().setting())
+    /// >>> str(MagneticPointGroup("m'm2'").standard_setting().family_group_map().setting())
     /// '2 m m'
     fn setting<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
         self.0.setting(py)
@@ -1212,7 +1212,7 @@ impl FamilyGroupMap {
     /// both onto the one of F.
     ///
     /// >>> from symcrys.magnetic_point_groups import MagneticPointGroup
-    /// >>> MagneticPointGroup("-11'").default_setting().family_group_map().correspondence()
+    /// >>> MagneticPointGroup("-11'").standard_setting().family_group_map().correspondence()
     /// [0, 1, 0, 1]
     fn correspondence(&self) -> Vec<usize> {
         self.0.correspondence()

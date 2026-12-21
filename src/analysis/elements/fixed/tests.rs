@@ -345,7 +345,7 @@ fn one_representative_per_class_of_the_operations_of_a_coset() {
 
 fn found(group: PlaneGroup) -> Vec<FixedSet<2>> {
     fixed_sets(
-        group.default_setting().operations(),
+        group.standard_setting().operations(),
         &TranslationLattice::full(),
     )
     .unwrap()
@@ -463,7 +463,7 @@ fn the_image_of_a_line_is_the_line_moved_by_the_operation() {
 #[test]
 fn every_fixed_set_is_fixed_by_an_operation_and_its_images_are_fixed_sets() {
     for &group in PlaneGroup::ALL {
-        let ops = group.default_setting().operations();
+        let ops = group.standard_setting().operations();
         let all = found(group);
         for e in &all {
             assert!(
@@ -483,7 +483,7 @@ fn every_fixed_set_is_fixed_by_an_operation_and_its_images_are_fixed_sets() {
 
 fn frieze(group: FriezeGroup) -> Vec<FixedSet<2>> {
     fixed_sets(
-        group.default_setting().operations(),
+        group.standard_setting().operations(),
         &FriezeGroup::lattice(),
     )
     .unwrap()
@@ -521,7 +521,7 @@ fn modulo_za_the_mirror_line_y_0_has_no_translates_and_x_0_has_them_along_a() {
 
 #[test]
 fn modulo_za_an_operation_fixes_a_point_only_with_a_translation_along_a() {
-    let p11m = FriezeGroup::P11m.default_setting().operations();
+    let p11m = FriezeGroup::P11m.standard_setting().operations();
     let up = exact::components(&[r(0, 1), r(1, 2)]);
     // x,-y maps 0,1/2 onto 0,-1/2: a translation along b, which ℤa does not hold.
     assert_eq!(fixing(&p11m[1], &up, &FriezeGroup::lattice()), Ok(None));
@@ -530,7 +530,7 @@ fn modulo_za_an_operation_fixes_a_point_only_with_a_translation_along_a() {
         Ok(Some(Vector::new([0, 1])))
     );
     // -x,-y fixes 1/2,0 with the translation (1, 0).
-    let p211 = FriezeGroup::P211.default_setting().operations();
+    let p211 = FriezeGroup::P211.standard_setting().operations();
     let half = exact::components(&[r(1, 2), r(0, 1)]);
     assert_eq!(
         fixing(&p211[1], &half, &FriezeGroup::lattice()),
@@ -541,7 +541,7 @@ fn modulo_za_an_operation_fixes_a_point_only_with_a_translation_along_a() {
 #[test]
 fn every_fixed_set_of_a_frieze_group_is_fixed_by_an_operation_and_its_images_are_fixed_sets() {
     for &group in FriezeGroup::ALL {
-        let ops = group.default_setting().operations();
+        let ops = group.standard_setting().operations();
         let all = frieze(group);
         for e in &all {
             assert!(
@@ -560,15 +560,15 @@ fn every_fixed_set_of_a_frieze_group_is_fixed_by_an_operation_and_its_images_are
 #[test]
 fn the_fixed_sets_are_those_found_by_brute_force_in_every_dimension() {
     for &group in PlaneGroup::ALL {
-        let ops = group.default_setting().operations();
+        let ops = group.standard_setting().operations();
         agrees(ops, &TranslationLattice::full(), &format!("{group:?}"));
     }
     for &group in FriezeGroup::ALL {
-        let ops = group.default_setting().operations();
+        let ops = group.standard_setting().operations();
         agrees(ops, &FriezeGroup::lattice(), &format!("{group:?}"));
     }
     for &group in LineGroup::ALL {
-        let ops = group.default_setting().operations();
+        let ops = group.standard_setting().operations();
         agrees(ops, &TranslationLattice::full(), &format!("{group:?}"));
     }
     for group in space_groups() {
@@ -596,7 +596,7 @@ fn the_fixed_sets_of_pnma_are_its_eight_centres_and_two_mirror_planes() {
 #[test]
 fn the_fixed_sets_on_a_line_are_its_mirror_points() {
     // pm (p1̄) on a line: the points 0 and 1/2.
-    let ops = LineGroup::Pm.default_setting().operations();
+    let ops = LineGroup::Pm.standard_setting().operations();
     let mut points: Vec<Rational> = fixed_sets(ops, &TranslationLattice::full())
         .unwrap()
         .iter()
@@ -614,21 +614,21 @@ type NamedWithLattice<const N: usize> = Vec<(String, Vec<AffineOp<N>>, Translati
 fn groups_of_every_dimension() -> (Named<1>, NamedWithLattice<2>, Named<3>) {
     let lines = LineGroup::ALL
         .iter()
-        .map(|g| (format!("{g:?}"), g.default_setting().operations().to_vec()))
+        .map(|g| (format!("{g:?}"), g.standard_setting().operations().to_vec()))
         .collect();
     let planes = PlaneGroup::ALL
         .iter()
         .map(|g| {
             (
                 format!("{g:?}"),
-                g.default_setting().operations().to_vec(),
+                g.standard_setting().operations().to_vec(),
                 TranslationLattice::full(),
             )
         })
         .chain(FriezeGroup::ALL.iter().map(|g| {
             (
                 format!("{g:?}"),
-                g.default_setting().operations().to_vec(),
+                g.standard_setting().operations().to_vec(),
                 FriezeGroup::lattice(),
             )
         }))

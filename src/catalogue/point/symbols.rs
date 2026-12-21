@@ -71,13 +71,13 @@ impl CrystalClass {
     #[must_use]
     pub fn shubnikov_symbol(self) -> &'static str {
         SHUBNIKOV.get(self, |c| {
-            shubnikov(&elements(c.default_setting().operations())).into()
+            shubnikov(&elements(c.standard_setting().operations())).into()
         })
     }
 }
 
 impl CrystalClass {
-    /// The key as text: the short symbol of the default setting without the `1` that fixes an
+    /// The key as text: the short symbol of the standard setting without the `1` that fixes an
     /// orientation (`32`, `-3m`, `m-3m`), as ITC Vol. D Table 1.5.2.3 writes the classes. It is the text that
     /// [`Display`](fmt::Display) writes and [`FromStr`] reads back as the group.
     ///

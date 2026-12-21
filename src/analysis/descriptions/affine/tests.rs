@@ -36,7 +36,7 @@ fn every_operation_of_a_plane_group_obeys_the_law_of_its_kind() {
     let zero = Vector::new([Rational::ZERO; 2]);
     let mut counted = 0;
     for &g in PlaneGroup::ALL {
-        let s = g.default_setting();
+        let s = g.standard_setting();
         for (op, d) in s.operations().iter().zip(s.describe_operations()) {
             let w = op.linear_part();
             let t = *op.translation_part();
@@ -309,14 +309,14 @@ fn every_operation_of_every_dimension_obeys_the_law_of_its_kind() {
 #[test]
 fn the_linear_part_of_a_plane_group_is_described_as_its_point_group_describes_it() {
     for &g in PlaneGroup::ALL {
-        let point_group = g.default_setting().point_group();
+        let point_group = g.standard_setting().point_group();
         let ops = point_group.operations();
         let descriptions = point_group.describe_operations();
         for (op, d) in g
-            .default_setting()
+            .standard_setting()
             .operations()
             .iter()
-            .zip(g.default_setting().describe_operations())
+            .zip(g.standard_setting().describe_operations())
         {
             let i = ops
                 .iter()

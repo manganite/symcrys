@@ -39,7 +39,7 @@ fn length(v: [f64; 2]) -> f64 {
 /// The least Euclidean distance of q to the points or lines of a position, over the translates
 /// by |tᵢ| ≤ `reach` and the centrings.
 fn brute_force(group: PlaneGroup, m: &[[f64; 2]; 2], q: [f64; 2], index: usize, reach: i32) -> f64 {
-    let position = &group.default_setting().wyckoff_positions()[index];
+    let position = &group.standard_setting().wyckoff_positions()[index];
     let mut shifts = vec![[0.0, 0.0]];
     shifts.extend(
         group
@@ -90,7 +90,7 @@ fn least_over_the_translates(
     let lattice = LatticeBasis::new(Matrix::new(m)).unwrap();
     let options = WyckoffDistanceOptions::default().lattice_basis(lattice);
     let found = group
-        .default_setting()
+        .standard_setting()
         .wyckoff_distances_with(Vector::new(q), options)
         .unwrap();
     for (index, d) in found.iter().enumerate() {
@@ -147,7 +147,7 @@ fn same_for_another_basis(
         inverse[0][0] * q[0] + inverse[0][1] * q[1],
         inverse[1][0] * q[0] + inverse[1][1] * q[1],
     ];
-    let setting = group.default_setting();
+    let setting = group.standard_setting();
     let one = setting
         .wyckoff_distances_with(
             Vector::new(q),
@@ -191,7 +191,7 @@ fn oblique_least(
     let lattice = LatticeBasis::new(Matrix::new(m)).unwrap();
     let options = WyckoffDistanceOptions::default().lattice_basis(lattice);
     let found = group
-        .default_setting()
+        .standard_setting()
         .wyckoff_distances_with(Vector::new(q), options)
         .unwrap();
     for (index, d) in found.iter().enumerate() {
@@ -267,7 +267,7 @@ fn of_two_points_of_a_position_equally_near_the_least_is_named() {
         (PlaneGroup::P6mm, 'b', [r(1, 3), r(2, 3)], r(1, 3)),
     ] {
         let found = group
-            .default_setting()
+            .standard_setting()
             .wyckoff_distances(x)
             .unwrap()
             .into_iter()
@@ -286,7 +286,7 @@ fn a_basis_too_oblique_for_a_reduction_in_doubles_is_reduced_exactly() {
     let basis = LatticeBasis::new(Matrix::new([[1e-10, 1e6], [0.0, 1e6]])).unwrap();
     let options = WyckoffDistanceOptions::default().lattice_basis(basis);
     let distances: Vec<(char, f64)> = PlaneGroup::P2
-        .default_setting()
+        .standard_setting()
         .wyckoff_distances_with(Vector::new([0.1, 0.2]), options)
         .unwrap()
         .iter()

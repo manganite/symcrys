@@ -54,7 +54,7 @@ const ELEMENT = { Rotation: 'Rotation', Reflection: 'Mirror', GlideReflection: '
 test('every symmetry operation of print lies on an element of its kind and location', () => {
   for (const [type, printed] of FAMILIES) {
     for (const g of printed) {
-      const elements = type.of(g.symbol).defaultSetting().symmetryElements();
+      const elements = type.of(g.symbol).standardSetting().symmetryElements();
       for (const { symbol, location } of g.operations) {
         const kind = ELEMENT[kindOf(symbol)];
         if (kind === undefined) continue;
@@ -75,45 +75,45 @@ test('every symmetry operation of print lies on an element of its kind and locat
 
 test('the elements are those ITA draws, with their n, axes and glide vectors', () => {
   // cm: the mirror line 0,y and the glide line 1/4,y (ITA 2016, p. 180).
-  const cm = PlaneGroup.of('cm').defaultSetting().symmetryElements();
+  const cm = PlaneGroup.of('cm').standardSetting().symmetryElements();
   assert.deepEqual(cm.map((e) => `${e.kind} ${e.location}`), ['Mirror 0,y', 'Glide 1/4,y']);
   assert.deepEqual(cm[1].intrinsicTranslation.map(String), ['0', '1/2']);
   assert.equal(String(cm[0].axis), '[10]');
   // p4: the fourfold points 0,0 and 1/2,1/2, the twofold points 1/2,0 and 0,1/2 (p. 185).
-  assert.deepEqual(PlaneGroup.of('p4').defaultSetting().symmetryElements().map((e) => `${e.n} ${e.location}`), ['4 0,0', '4 1/2,1/2', '2 1/2,0', '2 0,1/2']);
+  assert.deepEqual(PlaneGroup.of('p4').standardSetting().symmetryElements().map((e) => `${e.n} ${e.location}`), ['4 0,0', '4 1/2,1/2', '2 1/2,0', '2 0,1/2']);
   // p6: one sixfold, two threefold and three twofold points (p. 191).
-  assert.deepEqual(PlaneGroup.of('p6').defaultSetting().symmetryElements().map((e) => e.n), [6, 3, 3, 2, 2, 2]);
+  assert.deepEqual(PlaneGroup.of('p6').standardSetting().symmetryElements().map((e) => e.n), [6, 3, 3, 2, 2, 2]);
   // The line: pm has the reflection points 0 and 1/2.
-  assert.deepEqual(LineGroup.of('pm').defaultSetting().symmetryElements().map((e) => String(e.location)), ['0', '1/2']);
-  assert.deepEqual(LineGroup.of('p1').defaultSetting().symmetryElements(), []);
+  assert.deepEqual(LineGroup.of('pm').standardSetting().symmetryElements().map((e) => String(e.location)), ['0', '1/2']);
+  assert.deepEqual(LineGroup.of('p1').standardSetting().symmetryElements(), []);
   // The point groups: the elements through the origin; -4 with its inversion point.
-  const [axis, two] = CrystalClass.of('-4').defaultSetting().symmetryElements();
+  const [axis, two] = CrystalClass.of('-4').standardSetting().symmetryElements();
   assert.deepEqual([axis.kind, axis.n, String(axis.location), String(axis.axis)], ['Rotoinversion', 4, '0,0,z', '[001]']);
   assert.deepEqual(axis.inversionPoint.map(String), ['0', '0', '0']);
   assert.equal(axis.dimension(), 1);
   assert.deepEqual([two.kind, two.n, two.inversionPoint], ['Rotation', 2, undefined]);
-  assert.deepEqual(CrystalClass.of('mmm').defaultSetting().symmetryElements().map((e) => String(e.location)), ['0,0,0', '0,0,z', '0,y,0', 'x,0,0', '0,y,z', 'x,0,z', 'x,y,0']);
-  assert.deepEqual(PlanePointGroup.of('2mm').defaultSetting().symmetryElements().map((e) => e.kind), ['Rotation', 'Mirror', 'Mirror']);
-  assert.deepEqual(LinePointGroup.of('m').defaultSetting().symmetryElements().map((e) => e.kind), ['Mirror']);
+  assert.deepEqual(CrystalClass.of('mmm').standardSetting().symmetryElements().map((e) => String(e.location)), ['0,0,0', '0,0,z', '0,y,0', 'x,0,0', '0,y,z', 'x,0,z', 'x,y,0']);
+  assert.deepEqual(PlanePointGroup.of('2mm').standardSetting().symmetryElements().map((e) => e.kind), ['Rotation', 'Mirror', 'Mirror']);
+  assert.deepEqual(LinePointGroup.of('m').standardSetting().symmetryElements().map((e) => e.kind), ['Mirror']);
 });
 
 test('the elements that meet a box are the translates of those of the cell', () => {
   const [zero, one] = [Rational.ZERO, Rational.ONE];
-  const cell = PlaneGroup.of('p4').defaultSetting().symmetryElementsIn([zero, zero], [one, one]);
+  const cell = PlaneGroup.of('p4').standardSetting().symmetryElementsIn([zero, zero], [one, one]);
   assert.deepEqual([cell.filter((e) => e.n === 4).length, cell.filter((e) => e.n === 2).length], [5, 4]);
   // The mirror points of pm in [0, 1]: 0, 1/2 and 1.
-  const line = LineGroup.of('pm').defaultSetting().symmetryElementsIn([zero], [one]);
+  const line = LineGroup.of('pm').standardSetting().symmetryElementsIn([zero], [one]);
   assert.deepEqual(line.map((e) => String(e.location)), ['0', '1/2', '1']);
   // A frieze has no translates along b: the glide line x,0 of p11g meets a box once.
-  const glide = FriezeGroup.of('p11g').defaultSetting().symmetryElementsIn([zero, Rational.from(-5)], [Rational.from(3), Rational.from(5)]);
+  const glide = FriezeGroup.of('p11g').standardSetting().symmetryElementsIn([zero, Rational.from(-5)], [Rational.from(3), Rational.from(5)]);
   assert.deepEqual(glide.map((e) => `${e.kind} ${e.location}`), ['Glide x,0']);
   // The box is closed: a point on its boundary meets it.
   const half = new Rational(1, 2);
-  assert.equal(LineGroup.of('pm').defaultSetting().symmetryElementsIn([half], [half]).length, 1);
+  assert.equal(LineGroup.of('pm').standardSetting().symmetryElementsIn([half], [half]).length, 1);
 });
 
 test('a box that cannot be counted or is upside down is refused', () => {
-  const s = PlaneGroup.of('p2').defaultSetting();
+  const s = PlaneGroup.of('p2').standardSetting();
   const [zero, one] = [Rational.ZERO, Rational.ONE];
   throwsKind(() => s.symmetryElementsIn([one, zero], [zero, one]), 'InvalidInput');
   const big = Rational.from(2 ** 40);
@@ -126,14 +126,14 @@ test('a box that cannot be counted or is upside down is refused', () => {
   });
   throwsError(() => s.symmetryElementsIn([0, 0], [1, 1]), TypeError, 'Setting.symmetryElementsIn: entry 0 of lower must be an instance of Rational, not number');
   throwsError(
-    () => PlanePointGroup.of('2').defaultSetting().symmetryElementsIn([zero, zero], [one, one]),
+    () => PlanePointGroup.of('2').standardSetting().symmetryElementsIn([zero, zero], [one, one]),
     TypeError,
     'Setting.symmetryElementsIn: is asked of the settings of a group with translations; this is a setting of the family PlanePointGroup',
   );
   // A box at 2⁵³ − 2: the twofold points at x = 2⁵³ − 3/2 have a numerator beyond 2⁵³ − 1.
   const far = [Rational.from(2 ** 53 - 2), Rational.from(2 ** 53 - 1)];
   throwsKind(() => s.symmetryElementsIn([far[0], zero], [far[1], one]), 'Overflow', { operation: 'Setting.symmetryElementsIn' });
-  throwsKind(() => LineGroup.of('pm').defaultSetting().symmetryElementsIn([far[0]], [far[1]]), 'Overflow');
+  throwsKind(() => LineGroup.of('pm').standardSetting().symmetryElementsIn([far[0]], [far[1]]), 'Overflow');
   throwsError(() => s.symmetryElementsIn([zero], [one]), RangeError);
   throwsError(() => s.symmetryElementsIn('0,0', [one, one]), TypeError);
 });
@@ -150,14 +150,14 @@ test('the kinds of element are ordered as the crate orders them', () => {
 test('an element reads back from its JSON form and compares field by field', () => {
   for (const type of [PlaneGroup, FriezeGroup, LineGroup, CrystalClass, PlanePointGroup, LinePointGroup]) {
     for (const k of type.ALL) {
-      for (const e of k.defaultSetting().symmetryElements()) {
+      for (const e of k.standardSetting().symmetryElements()) {
         const back = SymmetryElement.fromJSON(JSON.parse(JSON.stringify(e)));
         assert.ok(back.equals(e) && e.equals(back), String(k));
         assert.equal(back.dimension(), e.dimension());
       }
     }
   }
-  const [mirror, glide] = PlaneGroup.of('cm').defaultSetting().symmetryElements();
+  const [mirror, glide] = PlaneGroup.of('cm').standardSetting().symmetryElements();
   const json = JSON.parse(JSON.stringify(glide));
   const r = (n, d = 1) => ({ numerator: n, denominator: d });
   const changes = [
@@ -171,14 +171,14 @@ test('an element reads back from its JSON form and compares field by field', () 
   }
   assert.equal(mirror.equals(glide), false);
   // Elements of different dimensions never are equal.
-  const line = LineGroup.of('pm').defaultSetting().symmetryElements()[0];
-  const point = LinePointGroup.of('m').defaultSetting().symmetryElements()[0];
+  const line = LineGroup.of('pm').standardSetting().symmetryElements()[0];
+  const point = LinePointGroup.of('m').standardSetting().symmetryElements()[0];
   assert.ok(line.equals(point));
-  assert.equal(line.equals(PlaneGroup.of('pm').defaultSetting().symmetryElements()[0]), false);
+  assert.equal(line.equals(PlaneGroup.of('pm').standardSetting().symmetryElements()[0]), false);
 });
 
 test('a JSON form of an element that the crate never gives is refused', () => {
-  const [mirror, glide] = PlaneGroup.of('cm').defaultSetting().symmetryElements();
+  const [mirror, glide] = PlaneGroup.of('cm').standardSetting().symmetryElements();
   const json = (e) => JSON.parse(JSON.stringify(e));
   const read = (value) => () => SymmetryElement.fromJSON(value);
   const r = (n, d = 1) => ({ numerator: n, denominator: d });
@@ -195,10 +195,10 @@ test('a JSON form of an element that the crate never gives is refused', () => {
   throwsError(read({ ...json(mirror), axis: undefined }), RangeError, missing('Mirror', 2));
   throwsError(read({ ...json(glide), axis: undefined }), RangeError, missing('Glide', 2));
   const rotation = (e) => e.kind === 'Rotation';
-  const point = PlaneGroup.of('p2').defaultSetting().symmetryElements().find(rotation);
+  const point = PlaneGroup.of('p2').standardSetting().symmetryElements().find(rotation);
   throwsError(read({ ...json(point), axis: { indices: [1, 0] } }), RangeError,
     'SymmetryElement.fromJSON: axis is given, but an element of the kind Rotation of dimension 2 has none');
-  const axis = CrystalClass.of('2').defaultSetting().symmetryElements().find(rotation);
+  const axis = CrystalClass.of('2').standardSetting().symmetryElements().find(rotation);
   throwsError(read({ ...json(axis), axis: undefined }), RangeError, missing('Rotation', 3));
   throwsError(read({ ...json(mirror), axis: { indices: [1, 0, 0] } }), RangeError,
     'SymmetryElement.fromJSON: axis is not of the dimension 2 of location');
@@ -238,7 +238,7 @@ function inequalitiesOf(text, dimension) {
 test('the asymmetric units are those printed', () => {
   for (const [type, printed] of FAMILIES) {
     for (const g of printed) {
-      const unit = type.of(g.symbol).defaultSetting().asymmetricUnit();
+      const unit = type.of(g.symbol).standardSetting().asymmetricUnit();
       assert.ok(unit instanceof AsymmetricUnit && Object.isFrozen(unit));
       const inequalities = inequalitiesOf(g.unit, type === LineGroup ? 1 : 2);
       if (inequalities !== undefined) {
@@ -254,27 +254,27 @@ test('the asymmetric units are those printed', () => {
     }
   }
   // p4mm: the triangle 0,0; 1/2,1/2; 0,1/2, counter-clockwise (ITA 2016, p. 186).
-  const p4mm = PlaneGroup.of('p4mm').defaultSetting().asymmetricUnit();
+  const p4mm = PlaneGroup.of('p4mm').standardSetting().asymmetricUnit();
   assert.deepEqual(p4mm.vertices().map((v) => v.map(String).join(',')), ['0,0', '1/2,1/2', '0,1/2']);
   assert.deepEqual(p4mm.edges(), [4, 3, 0]);
   assert.deepEqual(p4mm.directions(), []);
   // The half-strip of p2mm of the frieze, unbounded along b (ITC Vol. E, p. 37).
-  assert.deepEqual(FriezeGroup.of('p2mm').defaultSetting().asymmetricUnit().directions(), [[0, 1]]);
-  assert.deepEqual(LineGroup.of('pm').defaultSetting().asymmetricUnit().vertices().map((v) => v.map(String)), [['0'], ['1/2']]);
+  assert.deepEqual(FriezeGroup.of('p2mm').standardSetting().asymmetricUnit().directions(), [[0, 1]]);
+  assert.deepEqual(LineGroup.of('pm').standardSetting().asymmetricUnit().vertices().map((v) => v.map(String)), [['0'], ['1/2']]);
 });
 
 test('the edges are of the plane only', () => {
-  throwsError(() => LineGroup.of('pm').defaultSetting().asymmetricUnit().edges(), RangeError, 'AsymmetricUnit.edges: the crate has this for units of dimension 2 only, not of dimension 1');
+  throwsError(() => LineGroup.of('pm').standardSetting().asymmetricUnit().edges(), RangeError, 'AsymmetricUnit.edges: the crate has this for units of dimension 2 only, not of dimension 1');
 });
 
 test('an asymmetric unit reads back from its JSON form and compares field by field', () => {
   for (const type of [PlaneGroup, FriezeGroup, LineGroup]) {
     for (const k of type.ALL) {
-      const unit = k.defaultSetting().asymmetricUnit();
+      const unit = k.standardSetting().asymmetricUnit();
       assert.ok(AsymmetricUnit.fromJSON(JSON.parse(JSON.stringify(unit))).equals(unit), String(k));
     }
   }
-  const unit = PlaneGroup.of('p4mm').defaultSetting().asymmetricUnit();
+  const unit = PlaneGroup.of('p4mm').standardSetting().asymmetricUnit();
   const json = JSON.parse(JSON.stringify(unit));
   const r = (n, d = 1) => ({ numerator: n, denominator: d });
   const changes = [
@@ -286,14 +286,14 @@ test('an asymmetric unit reads back from its JSON form and compares field by fie
   for (const change of changes) {
     assert.equal(AsymmetricUnit.fromJSON({ ...json, ...change }).equals(unit), false, JSON.stringify(change));
   }
-  const strip = FriezeGroup.of('p2mm').defaultSetting().asymmetricUnit();
+  const strip = FriezeGroup.of('p2mm').standardSetting().asymmetricUnit();
   assert.equal(AsymmetricUnit.fromJSON({ ...JSON.parse(JSON.stringify(strip)), directions: [[0, -1]] }).equals(strip), false);
   assert.equal(unit.equals(strip), false);
 });
 
 test('a JSON form of an asymmetric unit that the crate never gives is refused', () => {
-  const json = JSON.parse(JSON.stringify(PlaneGroup.of('p4mm').defaultSetting().asymmetricUnit()));
-  const line = JSON.parse(JSON.stringify(LineGroup.of('pm').defaultSetting().asymmetricUnit()));
+  const json = JSON.parse(JSON.stringify(PlaneGroup.of('p4mm').standardSetting().asymmetricUnit()));
+  const line = JSON.parse(JSON.stringify(LineGroup.of('pm').standardSetting().asymmetricUnit()));
   const read = (value) => () => AsymmetricUnit.fromJSON(value);
   throwsError(read({ ...json, edges: undefined }), RangeError);
   throwsError(read({ ...line, edges: [0] }), RangeError);
@@ -318,8 +318,8 @@ test('no element or asymmetric unit is made by a caller', () => {
 
 test('an integer of the JSON form of a unit or an element beyond ±(2⁵³ − 1) is an overflow', () => {
   const big = 2 ** 53;
-  const unit = JSON.parse(JSON.stringify(PlaneGroup.of('p4mm').defaultSetting().asymmetricUnit()));
-  const strip = JSON.parse(JSON.stringify(FriezeGroup.of('p2mm').defaultSetting().asymmetricUnit()));
+  const unit = JSON.parse(JSON.stringify(PlaneGroup.of('p4mm').standardSetting().asymmetricUnit()));
+  const strip = JSON.parse(JSON.stringify(FriezeGroup.of('p2mm').standardSetting().asymmetricUnit()));
   const changes = [
     [unit, { inequalities: [{ coefficients: [-1, 0], bound: big }, ...unit.inequalities.slice(1)] }],
     [unit, { inequalities: [{ coefficients: [-big, 0], bound: 0 }, ...unit.inequalities.slice(1)] }],
@@ -336,7 +336,7 @@ test('an integer of the JSON form of a unit or an element beyond ±(2⁵³ − 1
     });
   }
   throwsError(() => AsymmetricUnit.fromJSON({ ...unit, edges: [-1, 3, 0] }), RangeError);
-  const element = JSON.parse(JSON.stringify(PlaneGroup.of('p4').defaultSetting().symmetryElements()[0]));
+  const element = JSON.parse(JSON.stringify(PlaneGroup.of('p4').standardSetting().symmetryElements()[0]));
   throwsKind(() => SymmetryElement.fromJSON({ ...element, n: big }), 'Overflow', { operation: 'SymmetryElement.fromJSON' });
   throwsError(() => SymmetryElement.fromJSON({ ...element, n: 4.5 }), TypeError);
 });

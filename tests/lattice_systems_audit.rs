@@ -26,14 +26,14 @@ fn the_trigonal_and_the_hexagonal_system_have_the_same_lattice_symmetry_directio
     );
 }
 
-/// The symmetry directions of the default settings of the classes of a system, by position, which
+/// The symmetry directions of the standard settings of the classes of a system, by position, which
 /// are those of its lattices.
 fn directions(system: CrystalSystem) -> Vec<Vec<Uvw<3>>> {
     let mut all = CrystalClass::ALL
         .iter()
         .filter(|c| c.crystal_system() == system)
         .map(|c| {
-            c.default_setting()
+            c.standard_setting()
                 .symbol_positions()
                 .iter()
                 .map(|p| {

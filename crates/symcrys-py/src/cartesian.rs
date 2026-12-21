@@ -915,7 +915,7 @@ impl CartesianGroup {
     }
 
     /// The point group of the catalogue that the group made exact is, a `CartesianIdentified`
-    /// with the orientation that turns its default setting onto the operations; `None` for a
+    /// with the orientation that turns its standard setting onto the operations; `None` for a
     /// group that is no crystallographic point group (a fivefold rotation). Of a group without
     /// time reversal, a point group of its dimension: a crystal class, a plane point group or a
     /// point group of the line; of a group with time reversal, of space, a magnetic point group.
@@ -924,7 +924,7 @@ impl CartesianGroup {
     /// crate has no magnetic point groups.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
-    /// >>> CrystalClass.FourMm.default_setting().cartesian_group().point_group().key()
+    /// >>> CrystalClass.FourMm.standard_setting().cartesian_group().point_group().key()
     /// <CrystalClass.FourMm: '4mm'>
     /// >>> two = CartesianOp([[-1.0, 0.0, 0.0], [0.0, -1.0, 0.0], [0.0, 0.0, 1.0]], time_reversal=True)
     /// >>> CartesianGroup([two]).point_group().key()
@@ -954,7 +954,7 @@ impl CartesianGroup {
     /// array-like of numbers.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
-    /// >>> group = CrystalClass.Mmm.default_setting().cartesian_group()
+    /// >>> group = CrystalClass.Mmm.standard_setting().cartesian_group()
     /// >>> site = group.site_symmetry([1e-6, 0.0, 1.0])
     /// >>> site.operations, site.multiplicity, site.site
     /// ([0, 1, 6, 7], 2, array([0., 0., 1.]))
@@ -1000,7 +1000,7 @@ impl CartesianGroup {
     /// Raises as `site_symmetry`.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
-    /// >>> orbit = CrystalClass.FourMm.default_setting().cartesian_group().orbit([1.0, 0.0, 0.0])
+    /// >>> orbit = CrystalClass.FourMm.standard_setting().cartesian_group().orbit([1.0, 0.0, 0.0])
     /// >>> [entry.image.tolist() for entry in orbit]
     /// [[1.0, 0.0, 0.0], [-1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, -1.0, 0.0]]
     #[pyo3(signature = (direction, *, tolerance = Keyword::default()))]
@@ -1071,7 +1071,7 @@ impl CartesianGroup {
     /// of the other kind.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
-    /// >>> CrystalClass.FourMm.default_setting().cartesian_group().allows_property(TensorProperty.Pyroelectric)
+    /// >>> CrystalClass.FourMm.standard_setting().cartesian_group().allows_property(TensorProperty.Pyroelectric)
     /// True
     fn allows_property(&self, property: &Bound<'_, PyAny>) -> Result<bool> {
         fn of<const N: usize, T: GroupTensors<N>>(
@@ -1091,7 +1091,7 @@ impl CartesianGroup {
     /// Raises `ValueError` for a group of another dimension than 3.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
-    /// >>> [str(p) for p in CrystalClass.Four22.default_setting().cartesian_group().allowed_properties()]
+    /// >>> [str(p) for p in CrystalClass.Four22.standard_setting().cartesian_group().allowed_properties()]
     /// ['gyrotropic', 'piezoelectric']
     fn allowed_properties<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
         fn of<'py, const N: usize, T: GroupTensors<N>>(
@@ -1184,13 +1184,13 @@ where
 
 /// A point group of the catalogue identified from Cartesian operations: its key, the setting whose
 /// operations the group equals in the Cartesian frame of the crate, within the tolerance, where it
-/// is one, the orientation R, a rotation that turns the default setting onto the operations, and
+/// is one, the orientation R, a rotation that turns the standard setting onto the operations, and
 /// the correspondence. Generic over the key `K` of its family. A result that only the crate makes.
 /// The crate's ``CartesianIdentified``, with its print sources:
 /// <https://docs.rs/symcrys/latest/symcrys/struct.CartesianIdentified.html>.
 ///
 /// >>> from symcrys.crystal_classes import CrystalClass
-/// >>> found = CrystalClass.Mmm.default_setting().cartesian_group().point_group()
+/// >>> found = CrystalClass.Mmm.standard_setting().cartesian_group().point_group()
 /// >>> found.key(), str(found.setting())
 /// (<CrystalClass.Mmm: 'mmm'>, '2/m 2/m 2/m')
 // A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
@@ -1223,9 +1223,9 @@ impl CartesianIdentified {
         self.0.setting(py)
     }
 
-    /// An orthogonal matrix R of determinant 1 that turns the default setting onto the caller's
+    /// An orthogonal matrix R of determinant 1 that turns the standard setting onto the caller's
     /// frame: each operation of the group made exact is R·C·Rᵀ for a Cartesian operation C of
-    /// the default setting. R is unique only up to an element of the normaliser of the group.
+    /// the standard setting. R is unique only up to an element of the normaliser of the group.
     ///
     /// >>> CartesianGroup([CartesianOp([[-1.0]])]).point_group().orientation()
     /// array([[1.]])
@@ -1234,7 +1234,7 @@ impl CartesianIdentified {
     }
 
     /// For each operation of the caller, in its order, the 0-based index of the Cartesian
-    /// operation of the default setting that the orientation turns onto it.
+    /// operation of the standard setting that the orientation turns onto it.
     ///
     /// >>> CartesianGroup([CartesianOp([[-1.0]])]).point_group().correspondence()
     /// [1]

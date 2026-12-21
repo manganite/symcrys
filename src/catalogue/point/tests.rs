@@ -69,7 +69,7 @@ fn setting_indices_outside_the_range_are_refused() {
     );
     let s = CrystalClass::_32.setting(3).unwrap();
     assert_eq!(
-        (s.key(), s.number(), s.is_default()),
+        (s.key(), s.number(), s.is_standard()),
         (CrystalClass::_32, 3, false)
     );
     assert_eq!(s.axes(), Some(AxialSystem::Rhombohedral));
@@ -79,13 +79,13 @@ fn setting_indices_outside_the_range_are_refused() {
 fn a_symbol_names_a_setting_of_its_class_among_those_with_the_criterion() {
     use crate::basis::UniqueAxis;
     let m = CrystalClass::Bar3M;
-    // −3m is the symbol of the default (hexagonal axes) and of the setting with rhombohedral
-    // axes; each spelling of the overbar is read.
+    // −3m is the symbol of the standard setting (hexagonal axes) and of the setting with
+    // rhombohedral axes; each spelling of the overbar is read.
     for symbol in ["-3m", "−3m", "-3 m"] {
         assert!(
             m.setting_with(SettingQuery::new().symbol(symbol))
                 .unwrap()
-                .is_default(),
+                .is_standard(),
             "{symbol}"
         );
         let r = m
@@ -102,7 +102,7 @@ fn a_symbol_names_a_setting_of_its_class_among_those_with_the_criterion() {
                     .symbol(symbol)
                     .axes(AxialSystem::Hexagonal)
             ),
-            Ok(m.default_setting()),
+            Ok(m.standard_setting()),
             "{symbol}"
         );
     }

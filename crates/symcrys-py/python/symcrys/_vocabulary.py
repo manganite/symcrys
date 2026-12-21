@@ -39,7 +39,7 @@ class AffineOperationKind(enum.Enum):
     The crate's ``AffineOperationKind``: <https://docs.rs/symcrys/latest/symcrys/enum.AffineOperationKind.html>.
 
     >>> from symcrys.plane_groups import PlaneGroup
-    >>> PlaneGroup.Pg.default_setting().describe_operations()[1].kind
+    >>> PlaneGroup.Pg.standard_setting().describe_operations()[1].kind
     <AffineOperationKind.GlideReflection: 'GlideReflection'>
     """
 

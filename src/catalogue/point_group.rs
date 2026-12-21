@@ -41,7 +41,7 @@ impl<K: PointGroupKey> Setting<K> {
     /// use symcrys::plane_point_groups::PlanePointGroup;
     /// use CellParameter::{A, Alpha, B, Beta, C, Gamma};
     ///
-    /// let restrictions = CrystalClass::Bar3M.default_setting().cell_restrictions(); // -3m1
+    /// let restrictions = CrystalClass::Bar3M.standard_setting().cell_restrictions(); // -3m1
     /// assert_eq!(restrictions.parameters, [A, C]);
     /// assert_eq!(restrictions.equal_parameters, [vec![A, B]]);
     /// assert_eq!(
@@ -54,7 +54,7 @@ impl<K: PointGroupKey> Setting<K> {
     /// assert_eq!(restrictions.equal_parameters, [vec![A, B, C], vec![Alpha, Beta, Gamma]]);
     /// assert!(restrictions.fixed_angles.is_empty());
     ///
-    /// let oblique = PlanePointGroup::_2.default_setting().cell_restrictions();
+    /// let oblique = PlanePointGroup::_2.standard_setting().cell_restrictions();
     /// assert_eq!(oblique.parameters, [A, B, Gamma]);
     /// assert_eq!(oblique.non_acute_angles, [CellAngle::Gamma]);
     /// # Ok::<(), symcrys::Error>(())
@@ -174,8 +174,8 @@ where
     Some((setting, reversed))
 }
 
-/// The settings of the black-and-white group of the group of `default` whose generators carry
-/// the time reversal `reversed`: `default` with `reversed`, then the setting with the time
+/// The settings of the black-and-white group of the group of `standard` whose generators carry
+/// the time reversal `reversed`: `standard` with `reversed`, then the setting with the time
 /// reversal of its generators that the operations of that group are in each of `bases`, the
 /// columns of each the vectors of the basis in the current one, each setting once, in the order
 /// of the bases.
@@ -186,7 +186,7 @@ where
 /// operations in a basis are no setting of the group, a fault of the crate's data: the bases are
 /// those of settings of the group.
 pub(crate) fn settings_in_bases<const N: usize, K>(
-    default: Setting<K>,
+    standard: Setting<K>,
     reversed: &[bool],
     bases: &[Matrix<Rational, N>],
     bound: usize,
@@ -194,13 +194,13 @@ pub(crate) fn settings_in_bases<const N: usize, K>(
 where
     K: PointGroupKey<Operation = PointOp<N>>,
 {
-    let operations = PointSetting::magnetic(default, Member::BlackWhite(reversed), bound)
+    let operations = PointSetting::magnetic(standard, Member::BlackWhite(reversed), bound)
         .group
         .elements()
         .to_vec();
-    let mut settings = vec![(default, reversed.into())];
+    let mut settings = vec![(standard, reversed.into())];
     for &basis in bases {
-        let setting = assignment_in(default.key(), &carried(&operations, basis))
+        let setting = assignment_in(standard.key(), &carried(&operations, basis))
             .expect("a black-and-white group in the basis of a setting is a setting of its group");
         if !settings.contains(&setting) {
             settings.push(setting);
@@ -334,7 +334,7 @@ pub(crate) fn fixes_a_vector<const N: usize>(
 }
 
 /// The Laue class of a point group: the group of the family one of whose settings has the
-/// operations of the default setting of `key` together with their products with −I (ITA 2016
+/// operations of the standard setting of `key` together with their products with −I (ITA 2016
 /// § 3.2.1.1, p. 720). The matrices are a group of one type, so that one group of the family has
 /// a setting of them; the search begins at `key`, which is its own Laue class where it holds −I,
 /// so that the groups before it are built only where it needs them. This search is a fast path
@@ -352,9 +352,11 @@ pub(crate) fn laue_class<const N: usize, K>(key: K) -> K
 where
     K: PointGroupKey<Operation = PointOp<N>>,
 {
-    let default = K::settings_of(key)[0];
+    let standard = K::settings_of(key)[0];
     let laue: Vec<PointOp<N>> = with_centre(&linear_parts(
-        K::operations_of(default).iter().map(|op| *op.linear_part()),
+        K::operations_of(standard)
+            .iter()
+            .map(|op| *op.linear_part()),
     ))
     .into_iter()
     .map(|w| PointOp::new(w, (), NonMagnetic).expect("−W of a point operation W is one"))
@@ -570,7 +572,7 @@ pub(crate) fn signature_of_kinds(
     kinds
 }
 
-/// The group of a family whose default setting has the [`signature`], none where no group has
+/// The group of a family whose standard setting has the [`signature`], none where no group has
 /// it.
 pub(crate) fn with_signature<K, const N: usize, T>(kinds: &[(i64, i64, bool)]) -> Option<K>
 where

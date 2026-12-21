@@ -100,7 +100,7 @@ fn every_line_group_has_the_printed_operations_point_group_and_number() {
         let section = section(&document, group);
         assert!(section.heading.starts_with(number), "{group}");
         assert_eq!(group.number(), number.as_bytes()[0] - b'0');
-        let setting = group.default_setting();
+        let setting = group.standard_setting();
         assert_eq!(setting.symbol(), group.to_string());
         let point_group: LinePointGroup = section
             .field("Point group")
@@ -146,7 +146,7 @@ fn every_position_of_a_line_group_has_the_printed_site_symmetry_and_multiplicity
     let document = document();
     for &group in LineGroup::ALL {
         let section = section(&document, group);
-        let operations = group.default_setting().operations();
+        let operations = group.standard_setting().operations();
         let caller = AffineGroup::new(operations).unwrap();
         let table = &section.tables().unwrap()[1];
         let multiplicities = table.column_cells("Multiplicity").unwrap();
@@ -206,7 +206,7 @@ fn every_operation_of_a_line_group_is_described_as_its_symbol_prints_it() {
             .map(printed_description)
             .collect();
         let described: Vec<(AffineOperationKind, Option<String>)> = group
-            .default_setting()
+            .standard_setting()
             .describe_operations()
             .iter()
             .map(|d| {

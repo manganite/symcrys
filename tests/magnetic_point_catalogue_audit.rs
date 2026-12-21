@@ -75,7 +75,7 @@ fn every_setting_maps_onto_its_family_group_and_its_unitary_subgroup() {
             for (op, &k) in ops.iter().zip(family.correspondence()) {
                 assert_eq!(op.linear_part(), f[k].linear_part(), "{setting:?}");
             }
-            // D: the operations without time reversal, carried from the default setting of its
+            // D: the operations without time reversal, carried from the standard setting of its
             // class by the change, operation by operation.
             let unitary: Vec<PointOp<3>> = ops
                 .iter()
@@ -83,11 +83,11 @@ fn every_setting_maps_onto_its_family_group_and_its_unitary_subgroup() {
                 .map(|op| PointOp::new(*op.linear_part(), (), NonMagnetic).unwrap())
                 .collect();
             let d = setting.unitary_subgroup();
-            let default = d.key().default_setting().operations();
+            let standard = d.key().standard_setting().operations();
             assert_eq!(d.correspondence().len(), unitary.len(), "{setting:?}");
             for (op, &k) in unitary.iter().zip(d.correspondence()) {
                 assert_eq!(
-                    default[k].transformed(d.change()).unwrap(),
+                    standard[k].transformed(d.change_from_standard()).unwrap(),
                     *op,
                     "{setting:?}"
                 );
@@ -110,7 +110,7 @@ fn every_setting_maps_onto_its_family_group_and_its_unitary_subgroup() {
             // D is of one class in every setting of the group.
             assert_eq!(
                 d.key(),
-                group.default_setting().unitary_subgroup().key(),
+                group.standard_setting().unitary_subgroup().key(),
                 "{setting:?}"
             );
         }
@@ -144,7 +144,7 @@ fn the_black_white_point_group_is_given_exactly_for_the_groups_of_type_iii() {
     let mut black_white = Vec::new();
     let (mut white, mut grey) = (0, 0);
     for &group in MagneticPointGroup::ALL {
-        let ops = group.default_setting().operations();
+        let ops = group.standard_setting().operations();
         let reverses = ops.iter().any(PointOp::has_time_reversal);
         let class_order = group.crystal_class().order();
         match group.black_white_point_group() {

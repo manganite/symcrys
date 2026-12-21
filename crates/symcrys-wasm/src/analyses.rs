@@ -553,7 +553,7 @@ impl<const N: usize> IdentifiedParts<N> {
         Self::of_fields(
             identified.key(),
             identified.setting().map(symcrys::Setting::number),
-            identified.change(),
+            identified.change_from_standard(),
             identified.correspondence(),
             operation,
         )
@@ -568,7 +568,7 @@ impl<const N: usize> IdentifiedParts<N> {
         Self::of_fields(
             identified.key(),
             identified.setting().map(symcrys::Setting::number),
-            identified.change(),
+            identified.change_from_standard(),
             identified.correspondence(),
             operation,
         )

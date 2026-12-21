@@ -126,15 +126,15 @@ fn only_point_group(v: &Value) -> Result<PlanePointGroup, Answer> {
     point_key(v).ok_or_else(not_compared)
 }
 
-/// The setting of a key the option `setting` chooses: the default where it is absent, by its
-/// 1-based index, or by a symbol, read by the crate as a setting of the same group.
+/// The setting of a key the option `setting` chooses: the standard setting where it is absent, by
+/// its 1-based index, or by a symbol, read by the crate as a setting of the same group.
 fn setting_of<K>(k: K, options: &Value) -> Result<Setting<K>, Answer>
 where
     K: CatalogueKey + std::fmt::Display + Settings,
     Setting<K>: std::str::FromStr,
 {
     match options.get("setting") {
-        None => Ok(k.default_setting()),
+        None => Ok(k.standard_setting()),
         Some(Value::String(symbol)) => symbol
             .parse::<Setting<K>>()
             .ok()
@@ -152,15 +152,15 @@ where
 
 /// The settings of a key of the plane, as the catalogue gives them.
 trait Settings: Sized {
-    /// The default setting.
-    fn default_setting(self) -> Setting<Self>;
+    /// The standard setting.
+    fn standard_setting(self) -> Setting<Self>;
     /// The setting with the 1-based index.
     fn setting(self, index: usize) -> symcrys::Result<Setting<Self>>;
 }
 
 impl Settings for PlaneGroup {
-    fn default_setting(self) -> Setting<Self> {
-        PlaneGroup::default_setting(self)
+    fn standard_setting(self) -> Setting<Self> {
+        PlaneGroup::standard_setting(self)
     }
     fn setting(self, index: usize) -> symcrys::Result<Setting<Self>> {
         PlaneGroup::setting(self, index)
@@ -168,8 +168,8 @@ impl Settings for PlaneGroup {
 }
 
 impl Settings for PlanePointGroup {
-    fn default_setting(self) -> Setting<Self> {
-        PlanePointGroup::default_setting(self)
+    fn standard_setting(self) -> Setting<Self> {
+        PlanePointGroup::standard_setting(self)
     }
     fn setting(self, index: usize) -> symcrys::Result<Setting<Self>> {
         PlanePointGroup::setting(self, index)
@@ -229,7 +229,7 @@ fn rational(v: &Vector<Rational, 2>) -> Value {
 }
 
 fn plane_group(g: PlaneGroup) -> Value {
-    let point = g.default_setting().point_group();
+    let point = g.standard_setting().point_group();
     json!({
         "key": g.to_string(),
         "number": g.number(),
@@ -240,7 +240,7 @@ fn plane_group(g: PlaneGroup) -> Value {
         "pattersonSymmetry": g.patterson_symmetry().to_string(),
         "centringTranslations": g.centring_translations().iter().map(rational).collect::<Vec<_>>(),
         "originSiteSymmetry": g
-            .default_setting()
+            .standard_setting()
             .wyckoff_position(Vector::<Rational, 2>::zero())
             .expect("the origin has a Wyckoff position")
             .site_symmetry_symbol(),
@@ -257,18 +257,18 @@ fn point_group(p: PlanePointGroup) -> Value {
 }
 
 fn settings(k: &Value) -> Reply {
-    let list = |index: usize, symbol: &str, default: bool| json!({ "index": index, "symbol": symbol, "isDefault": default });
+    let list = |index: usize, symbol: &str, standard: bool| json!({ "index": index, "symbol": symbol, "isDefault": standard });
     if let Some(g) = group_key(k) {
         return Ok(g
             .settings()
             .iter()
-            .map(|s| list(s.number(), s.symbol(), s.is_default()))
+            .map(|s| list(s.number(), s.symbol(), s.is_standard()))
             .collect());
     }
     Ok(only_point_group(k)?
         .settings()
         .iter()
-        .map(|s| list(s.number(), s.symbol(), s.is_default()))
+        .map(|s| list(s.number(), s.symbol(), s.is_standard()))
         .collect())
 }
 
@@ -606,7 +606,7 @@ fn distance_record(d: &WyckoffDistance<2, Vector<f64, 2>, f64>) -> Value {
 fn wyckoff_distances(k: &Value, input: &Value, options: &Value) -> Reply {
     let g = only_group(k)?;
     let t: Tolerance<MetricTensors> = tolerance(options)?;
-    let s = g.default_setting();
+    let s = g.standard_setting();
     let mut with = WyckoffDistanceOptions::default().tolerance(t);
     if let Some(b) = options.get("basis") {
         with = with.lattice_basis(basis(b)?);
@@ -652,7 +652,7 @@ fn elements(e: &[SymmetryElement<2>]) -> Value {
 /// point read as the fractions they are.
 fn symmetry_elements(k: &Value, options: &Value) -> Reply {
     let g = only_group(k)?;
-    let s = g.default_setting();
+    let s = g.standard_setting();
     let Some(b) = options.get("box") else {
         return Ok(elements(s.symmetry_elements()));
     };
@@ -670,7 +670,7 @@ fn symmetry_elements(k: &Value, options: &Value) -> Reply {
 }
 
 fn asymmetric_unit(g: PlaneGroup) -> Value {
-    let unit = g.default_setting().asymmetric_unit();
+    let unit = g.standard_setting().asymmetric_unit();
     json!({
         "inequalities": unit
             .inequalities()
@@ -856,7 +856,7 @@ fn cell_restrictions(system: &Value) -> Reply {
         .iter()
         .find(|g| g.crystal_system() == s)
         .expect("every crystal system of the plane has a plane point group")
-        .default_setting()
+        .standard_setting()
         .cell_restrictions();
     let names = |ps: &[CellParameter]| ps.iter().map(|&p| parameter_name(p)).collect::<Vec<_>>();
     Ok(json!({

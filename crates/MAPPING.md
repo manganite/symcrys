@@ -593,7 +593,7 @@ the note of each row names the families, found by compiling every method for eve
 | `Setting::cell_restrictions` | `cell_restrictions(self: Setting[PointGroupKey]) -> CellRestrictions` | `cellRestrictions(this: Setting<PointGroupKey>): CellRestrictions` | CC, MPG, PPG, LPG. |
 | `Setting::key` | `key() -> K` | `key(): K` | All families. |
 | `Setting::number` | `number() -> int` | `number(): number` | All families. |
-| `Setting::is_default` | `is_default() -> bool` | `isDefault(): boolean` | All families. |
+| `Setting::is_standard` | `is_standard() -> bool` | `isStandard(): boolean` | All families. |
 | `Setting::operations` | `operations(self: Setting[CrystalClass \| PlanePointGroup \| LinePointGroup]) -> list[PointOp]; operations(self: Setting[MagneticPointGroup]) -> list[PointOp[bool]]; operations(self: Setting[AffineGroupKey]) -> list[AffineOp]; operations(self: Setting[PointGroupKey \| AffineGroupKey]) -> list[SymOp[bool \| None, FractionArray \| None]]` | `operations(this: Setting<CrystalClass \| PlanePointGroup \| LinePointGroup>): PointOp[]; operations(this: Setting<MagneticPointGroup>): PointOp<boolean>[]; operations(this: Setting<AffineGroupKey>): AffineOp[]; operations(this: Setting<Exclude<CatalogueKey, BlackWhitePointGroup>>): SymOp<boolean \| undefined, Rational[] \| undefined>[]` | All families; overloads per family, and one for a setting whose family the type does not tell. |
 | `Setting::generators` | `generators(self: Setting[CrystalClass \| PlanePointGroup \| LinePointGroup]) -> list[PointOp]; generators(self: Setting[MagneticPointGroup]) -> list[PointOp[bool]]; generators(self: Setting[AffineGroupKey]) -> list[AffineOp]; generators(self: Setting[PointGroupKey \| AffineGroupKey]) -> list[SymOp[bool \| None, FractionArray \| None]]` | `generators(this: Setting<CrystalClass \| PlanePointGroup \| LinePointGroup>): PointOp[]; generators(this: Setting<MagneticPointGroup>): PointOp<boolean>[]; generators(this: Setting<AffineGroupKey>): AffineOp[]; generators(this: Setting<Exclude<CatalogueKey, BlackWhitePointGroup>>): SymOp<boolean \| undefined, Rational[] \| undefined>[]` | All families; overloads as `operations`. |
 | `Setting::symbol` | `symbol() -> str` | `symbol(): string` | All families. |
@@ -800,12 +800,12 @@ the note of each row names the families, found by compiling every method for eve
 | `Identified` | `class Identified(Generic[K])` | `class Identified<K>` | One generic type (rule G), `K` covariant; a result value with methods. Traits: PartialEq. |
 | `Identified::key` | `key() -> K` | `key(): K` |  |
 | `Identified::setting` | `setting() -> Setting[K] \| None` | `setting(): Setting<K> \| undefined` |  |
-| `Identified::change` | `change() -> CoordinateChange` | `change(): CoordinateChange` |  |
+| `Identified::change_from_standard` | `change_from_standard() -> CoordinateChange` | `changeFromStandard(): CoordinateChange` |  |
 | `Identified::correspondence` | `correspondence() -> list[int]` | `correspondence(): number[]` |  |
 | `AffineIdentified` | `class AffineIdentified(Generic[K])` | `class AffineIdentified<K>` | One generic type (rule G), `K` covariant; a result value with methods. Traits: PartialEq. |
 | `AffineIdentified::key` | `key() -> K` | `key(): K` |  |
 | `AffineIdentified::setting` | `setting() -> Setting[K] \| None` | `setting(): Setting<K> \| undefined` |  |
-| `AffineIdentified::change` | `change() -> CoordinateChange` | `change(): CoordinateChange` |  |
+| `AffineIdentified::change_from_standard` | `change_from_standard() -> CoordinateChange` | `changeFromStandard(): CoordinateChange` |  |
 | `AffineIdentified::correspondence` | `correspondence() -> list[int]` | `correspondence(): number[]` |  |
 | `CartesianGroup` | `class CartesianGroup(Generic[T])` | `class CartesianGroup<T>` | One generic type (rule G), `T` that of the time reversal of its operations, as of `CartesianOp`: a group of a caller (rule Q), magnetic where its operations carry a time-reversal part (decision 4): in TypeScript it holds the crate's prepared group in the WebAssembly module. No equality: the crate has none (decision 11). |
 | `CartesianGroup::site_symmetry` | `site_symmetry(direction: FloatArrayLike, *, tolerance: float = EPSILON) -> SiteSymmetry[FloatArray, CartesianOp[T]]` | `siteSymmetry(direction: number[], options?: { tolerance?: number }): SiteSymmetry<number[], CartesianOp<T>>` |  |
@@ -1042,7 +1042,7 @@ the note of each row names the families, found by compiling every method for eve
 | `crystal_classes::CrystalClass::allows_property` | `allows_property(property: TensorProperty) -> bool` | `allowsProperty(property: TensorProperty): boolean` |  |
 | `crystal_classes::CrystalClass::allowed_properties` | `allowed_properties() -> list[TensorProperty]` | `allowedProperties(): TensorProperty[]` |  |
 | `crystal_classes::CrystalClass::settings` | `settings() -> list[Setting[CrystalClass]]` | `settings(): Setting<CrystalClass>[]` |  |
-| `crystal_classes::CrystalClass::default_setting` | `default_setting() -> Setting[CrystalClass]` | `defaultSetting(): Setting<CrystalClass>` |  |
+| `crystal_classes::CrystalClass::standard_setting` | `standard_setting() -> Setting[CrystalClass]` | `standardSetting(): Setting<CrystalClass>` |  |
 | `crystal_classes::CrystalClass::setting` | `setting(number: int) -> Setting[CrystalClass]` | `setting(number: number): Setting<CrystalClass>` |  |
 | `crystal_classes::CrystalClass::setting_with` | `setting_with(*, symbol: str \| None = None, axes: AxialSystem \| None = None, unique_axis: UniqueAxis \| None = None) -> Setting[CrystalClass]` | `settingWith(query?: { symbol?: string; axes?: AxialSystem; uniqueAxis?: UniqueAxis }): Setting<CrystalClass>` | The query as keywords (options), the criteria of the family only (rule K). |
 | `crystal_classes::CrystalClass::order` | `order() -> int` | `order(): number` |  |
@@ -1089,7 +1089,7 @@ the note of each row names the families, found by compiling every method for eve
 | `magnetic_point_groups::MagneticPointGroup::crystal_class` | `crystal_class() -> CrystalClass` | `crystalClass(): CrystalClass` |  |
 | `magnetic_point_groups::MagneticPointGroup::black_white_point_group` | `black_white_point_group() -> BlackWhitePointGroup \| None` | `blackWhitePointGroup(): BlackWhitePointGroup \| undefined` | The key of a black-and-white group, `None` (`undefined`) for a white or grey group; the inverse of the constructor `black_white` (`blackWhite`) (decision 5). |
 | `magnetic_point_groups::MagneticPointGroup::settings` | `settings() -> list[Setting[MagneticPointGroup]]` | `settings(): Setting<MagneticPointGroup>[]` |  |
-| `magnetic_point_groups::MagneticPointGroup::default_setting` | `default_setting() -> Setting[MagneticPointGroup]` | `defaultSetting(): Setting<MagneticPointGroup>` |  |
+| `magnetic_point_groups::MagneticPointGroup::standard_setting` | `standard_setting() -> Setting[MagneticPointGroup]` | `standardSetting(): Setting<MagneticPointGroup>` |  |
 | `magnetic_point_groups::MagneticPointGroup::setting` | `setting(number: int) -> Setting[MagneticPointGroup]` | `setting(number: number): Setting<MagneticPointGroup>` |  |
 | `magnetic_point_groups::MagneticPointGroup::setting_with` | `setting_with(*, symbol: str \| None = None, axes: AxialSystem \| None = None, unique_axis: UniqueAxis \| None = None) -> Setting[MagneticPointGroup]` | `settingWith(query?: { symbol?: string; axes?: AxialSystem; uniqueAxis?: UniqueAxis }): Setting<MagneticPointGroup>` | The query as keywords (options), the criteria of the family only (rule K). |
 | `magnetic_point_groups::MagneticPointGroup::order` | `order() -> int` | `order(): number` |  |
@@ -1125,7 +1125,7 @@ the note of each row names the families, found by compiling every method for eve
 | `plane_point_groups::PlanePointGroup` | `class PlanePointGroup(enum.Enum)` | `class PlanePointGroup` | A key (rule K): 10 members named as the variants, made from the symbol; TypeScript `PlanePointGroup.of(symbol: string)`, `toString(): PlanePointGroupSymbol`. Traits: Display, FromStr, Eq, Hash, Ord. |
 | `plane_point_groups::PlanePointGroup::symbol` | `symbol() -> str` | `symbol(): PlanePointGroupSymbol` | The text that `Display` writes, the value of the member in Python. |
 | `plane_point_groups::PlanePointGroup::settings` | `settings() -> list[Setting[PlanePointGroup]]` | `settings(): Setting<PlanePointGroup>[]` |  |
-| `plane_point_groups::PlanePointGroup::default_setting` | `default_setting() -> Setting[PlanePointGroup]` | `defaultSetting(): Setting<PlanePointGroup>` |  |
+| `plane_point_groups::PlanePointGroup::standard_setting` | `standard_setting() -> Setting[PlanePointGroup]` | `standardSetting(): Setting<PlanePointGroup>` |  |
 | `plane_point_groups::PlanePointGroup::setting` | `setting(number: int) -> Setting[PlanePointGroup]` | `setting(number: number): Setting<PlanePointGroup>` |  |
 | `plane_point_groups::PlanePointGroup::setting_with` | `setting_with(*, symbol: str \| None = None) -> Setting[PlanePointGroup]` | `settingWith(query?: { symbol?: string }): Setting<PlanePointGroup>` | The query as keywords (options), the criteria of the family only (rule K). |
 | `plane_point_groups::PlanePointGroup::order` | `order() -> int` | `order(): number` |  |
@@ -1144,7 +1144,7 @@ the note of each row names the families, found by compiling every method for eve
 | `plane_groups::PlaneGroup` | `class PlaneGroup(enum.Enum)` | `class PlaneGroup` | A key (rule K): 17 members named as the variants, made from the symbol; TypeScript `PlaneGroup.of(symbol: string)`, `toString(): PlaneGroupSymbol`. Traits: Display, FromStr, Eq, Hash, Ord. |
 | `plane_groups::PlaneGroup::symbol` | `symbol() -> str` | `symbol(): PlaneGroupSymbol` | The text that `Display` writes, the value of the member in Python. |
 | `plane_groups::PlaneGroup::settings` | `settings() -> list[Setting[PlaneGroup]]` | `settings(): Setting<PlaneGroup>[]` |  |
-| `plane_groups::PlaneGroup::default_setting` | `default_setting() -> Setting[PlaneGroup]` | `defaultSetting(): Setting<PlaneGroup>` |  |
+| `plane_groups::PlaneGroup::standard_setting` | `standard_setting() -> Setting[PlaneGroup]` | `standardSetting(): Setting<PlaneGroup>` |  |
 | `plane_groups::PlaneGroup::setting` | `setting(number: int) -> Setting[PlaneGroup]` | `setting(number: number): Setting<PlaneGroup>` |  |
 | `plane_groups::PlaneGroup::setting_with` | `setting_with(*, symbol: str \| None = None) -> Setting[PlaneGroup]` | `settingWith(query?: { symbol?: string }): Setting<PlaneGroup>` | The query as keywords (options), the criteria of the family only (rule K). |
 | `plane_groups::PlaneGroup::number` | `number() -> int` | `number(): number` |  |
@@ -1161,7 +1161,7 @@ the note of each row names the families, found by compiling every method for eve
 | `frieze_groups::FriezeGroup` | `class FriezeGroup(enum.Enum)` | `class FriezeGroup` | A key (rule K): 7 members named as the variants, made from the symbol; TypeScript `FriezeGroup.of(symbol: string)`, `toString(): FriezeGroupSymbol`. Traits: Display, FromStr, Eq, Hash, Ord. |
 | `frieze_groups::FriezeGroup::symbol` | `symbol() -> str` | `symbol(): FriezeGroupSymbol` | The text that `Display` writes, the value of the member in Python. |
 | `frieze_groups::FriezeGroup::settings` | `settings() -> list[Setting[FriezeGroup]]` | `settings(): Setting<FriezeGroup>[]` |  |
-| `frieze_groups::FriezeGroup::default_setting` | `default_setting() -> Setting[FriezeGroup]` | `defaultSetting(): Setting<FriezeGroup>` |  |
+| `frieze_groups::FriezeGroup::standard_setting` | `standard_setting() -> Setting[FriezeGroup]` | `standardSetting(): Setting<FriezeGroup>` |  |
 | `frieze_groups::FriezeGroup::setting` | `setting(number: int) -> Setting[FriezeGroup]` | `setting(number: number): Setting<FriezeGroup>` |  |
 | `frieze_groups::FriezeGroup::setting_with` | `setting_with(*, symbol: str \| None = None) -> Setting[FriezeGroup]` | `settingWith(query?: { symbol?: string }): Setting<FriezeGroup>` | The query as keywords (options), the criteria of the family only (rule K). |
 | `frieze_groups::FriezeGroup::number` | `number() -> int` | `number(): number` |  |
@@ -1181,7 +1181,7 @@ the note of each row names the families, found by compiling every method for eve
 | `line_point_groups::LinePointGroup` | `class LinePointGroup(enum.Enum)` | `class LinePointGroup` | A key (rule K): 2 members named as the variants, made from the symbol; TypeScript `LinePointGroup.of(symbol: string)`, `toString(): LinePointGroupSymbol`. Traits: Display, FromStr, Eq, Hash, Ord. |
 | `line_point_groups::LinePointGroup::symbol` | `symbol() -> str` | `symbol(): LinePointGroupSymbol` | The text that `Display` writes, the value of the member in Python. |
 | `line_point_groups::LinePointGroup::settings` | `settings() -> list[Setting[LinePointGroup]]` | `settings(): Setting<LinePointGroup>[]` |  |
-| `line_point_groups::LinePointGroup::default_setting` | `default_setting() -> Setting[LinePointGroup]` | `defaultSetting(): Setting<LinePointGroup>` |  |
+| `line_point_groups::LinePointGroup::standard_setting` | `standard_setting() -> Setting[LinePointGroup]` | `standardSetting(): Setting<LinePointGroup>` |  |
 | `line_point_groups::LinePointGroup::setting` | `setting(number: int) -> Setting[LinePointGroup]` | `setting(number: number): Setting<LinePointGroup>` |  |
 | `line_point_groups::LinePointGroup::setting_with` | `setting_with(*, symbol: str \| None = None) -> Setting[LinePointGroup]` | `settingWith(query?: { symbol?: string }): Setting<LinePointGroup>` | The query as keywords (options), the criteria of the family only (rule K). |
 | `line_point_groups::LinePointGroup::order` | `order() -> int` | `order(): number` |  |
@@ -1198,7 +1198,7 @@ the note of each row names the families, found by compiling every method for eve
 | `line_groups::LineGroup` | `class LineGroup(enum.Enum)` | `class LineGroup` | A key (rule K): 2 members named as the variants, made from the symbol; TypeScript `LineGroup.of(symbol: string)`, `toString(): LineGroupSymbol`. Traits: Display, FromStr, Eq, Hash, Ord. |
 | `line_groups::LineGroup::symbol` | `symbol() -> str` | `symbol(): LineGroupSymbol` | The text that `Display` writes, the value of the member in Python. |
 | `line_groups::LineGroup::settings` | `settings() -> list[Setting[LineGroup]]` | `settings(): Setting<LineGroup>[]` |  |
-| `line_groups::LineGroup::default_setting` | `default_setting() -> Setting[LineGroup]` | `defaultSetting(): Setting<LineGroup>` |  |
+| `line_groups::LineGroup::standard_setting` | `standard_setting() -> Setting[LineGroup]` | `standardSetting(): Setting<LineGroup>` |  |
 | `line_groups::LineGroup::setting` | `setting(number: int) -> Setting[LineGroup]` | `setting(number: number): Setting<LineGroup>` |  |
 | `line_groups::LineGroup::setting_with` | `setting_with(*, symbol: str \| None = None) -> Setting[LineGroup]` | `settingWith(query?: { symbol?: string }): Setting<LineGroup>` | The query as keywords (options), the criteria of the family only (rule K). |
 | `line_groups::LineGroup::number` | `number() -> int` | `number(): number` |  |

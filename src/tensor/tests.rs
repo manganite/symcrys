@@ -300,7 +300,7 @@ fn same_form(a: &TensorForm, b: &TensorForm) -> bool {
             .all(|(x, y)| x.iter().zip(y.iter()).all(|(p, q)| (p - q).abs() < 1e-9))
 }
 
-/// Ranks 0 to 3 in the default setting of every group, the properties in every setting.
+/// Ranks 0 to 3 in the standard setting of every group, the properties in every setting.
 #[test]
 fn a_callers_rounded_operations_give_the_forms_and_properties_of_the_setting() {
     use crate::cartesian::CartesianGroup;
@@ -336,7 +336,7 @@ fn a_callers_rounded_operations_give_the_forms_and_properties_of_the_setting() {
         }
     }
     for &class in CrystalClass::ALL {
-        let s = class.default_setting();
+        let s = class.standard_setting();
         let g = CartesianGroup::new_with(&rounded(s.cartesian_operations()), tolerance).unwrap();
         for spec in specs().into_iter().filter(|s| s.rank().number() <= 3) {
             assert!(
@@ -399,7 +399,7 @@ fn a_turned_frame_gives_the_turned_forms() {
         for (class, rank, intrinsic) in cases {
             for kind in [TensorKind::Polar, TensorKind::Axial] {
                 let spec = TensorSpec::new(rank, kind, intrinsic).unwrap();
-                let setting = class.default_setting();
+                let setting = class.standard_setting();
                 let ops: Vec<CartesianOp<3>> = setting
                     .cartesian_operations()
                     .iter()
@@ -448,7 +448,7 @@ fn shareable<G: Send + Sync + std::panic::UnwindSafe + std::panic::RefUnwindSafe
 #[test]
 fn a_callers_group_computes_each_form_once_and_a_clone_anew() {
     use crate::cartesian::CartesianGroup;
-    let ops = CrystalClass::_4Mm.default_setting().cartesian_operations();
+    let ops = CrystalClass::_4Mm.standard_setting().cartesian_operations();
     let g = CartesianGroup::new(ops).unwrap();
     let spec = TensorProperty::Piezoelectric.spec();
     let first = g.tensor_form(spec).unwrap();
@@ -691,7 +691,7 @@ fn forms_are_computed_in_one_two_and_three_dimensions() {
     assert_eq!(along.basis().len(), 1);
     assert_eq!(&*along.basis()[0], &[0.0, 1.0]);
     // Three dimensions: the operations of a setting give the form of the catalogue.
-    let s = CrystalClass::_4.default_setting();
+    let s = CrystalClass::_4.standard_setting();
     let ops = super::form::signed(s.cartesian_operations(), symmetric, false);
     assert_eq!(
         &form_of(&ops, symmetric, 0.0, Exact).unwrap(),
@@ -794,7 +794,7 @@ fn denominator(x: f64) -> Option<i64> {
 }
 
 /// Every specification in every setting of the point groups of one, two and three dimensions,
-/// with both time parities for the 122 magnetic point groups, and in the default setting of
+/// with both time parities for the 122 magnetic point groups, and in the standard setting of
 /// these turned into two random orientations, exact and rounded to six decimals: the pivots lie
 /// far above the threshold of the remainders, the other seeds far below it, every row of a basis
 /// is kept by the projection, and the entries of the forms of the catalogue lie within 10⁻¹⁵ of
@@ -856,7 +856,7 @@ fn the_bounds_of_the_tensor_forms_have_their_margins() {
     let mut exact = FormMargins::new();
     let mut rounded = FormMargins::new();
     for &group in MagneticPointGroup::ALL {
-        let s = group.default_setting();
+        let s = group.standard_setting();
         for r in &orientations {
             for (decimals, tolerance) in [(None, 1e-9), (Some(6), 1e-5)] {
                 let turned = if decimals.is_none() {
@@ -985,7 +985,7 @@ fn the_projection_over_the_entries_other_than_zero_is_that_over_every_output() {
             }
         }
     }
-    let grey = MagneticPointGroup::Grey(CrystalClass::MBar3M).default_setting();
+    let grey = MagneticPointGroup::Grey(CrystalClass::MBar3M).standard_setting();
     for spec in specs() {
         let ops = super::form::signed(grey.cartesian_operations(), spec, true);
         same_projection(&ops, spec, &format!("{grey:?}"));
@@ -1014,7 +1014,7 @@ fn the_projection_over_the_entries_other_than_zero_is_that_over_every_output() {
         CrystalClass::_6OverMmm,
         CrystalClass::Bar3M,
     ] {
-        let s = MagneticPointGroup::from(group).default_setting();
+        let s = MagneticPointGroup::from(group).standard_setting();
         for (decimals, tolerance) in [(None, 1e-9), (Some(6), 1e-5)] {
             let ops = turned_rounded(s.cartesian_operations(), &r, decimals);
             let g = CartesianGroup::new_with(&ops, Tolerance::new(tolerance).unwrap()).unwrap();

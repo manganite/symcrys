@@ -30,9 +30,10 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     (`WyckoffDistanceOptions::lattice_basis`).
   - The group of a site symmetry: `SiteSymmetry` holds the operations of its site-symmetry group
     (`group`), and `SiteSymmetry::point_group` identifies it as a point group of the catalogue,
-    magnetic included, with the change of basis from its default setting: the magnetic point
-    group of a face (hkl), whose tensor forms are those of the surface. The largest orders of the
-    families of point groups, which bound it, are public in `tolerances`.
+    magnetic included, with the change of basis from its standard setting
+    (`Identified::change_from_standard`): the magnetic point group of a face (hkl), whose tensor
+    forms are those of the surface. The largest orders of the families of point groups, which bound
+    it, are public in `tolerances`.
   - The lattices, the second building block of the groups with translations beside the point groups,
     in the module `symcrys::lattices` for every dimension: the basis of a lattice
     (`LatticeBasis<N>`, also of a cell, `CellParameters::lattice_basis`, and of a setting,
@@ -147,7 +148,7 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     `PlanePointGroup` and `LinePointGroup`, singletons compared by `===` and made from their symbols
     by `of` and written by `symbol()`, with their symbols as unions (`CrystalClassSymbol`, …), their
     orders, systems, Laue classes, polarity, centrosymmetry, enantiomorphism and the tensor
-    properties a crystal class allows; their settings (`settings()`, `defaultSetting()`,
+    properties a crystal class allows; their settings (`settings()`, `standardSetting()`,
     `setting(number)`, `settingWith({ … })` with the criteria of the family) as `Setting`, with its
     symbols, operations, generators, cell restrictions and lattice basis, written and read back as
     its text.
@@ -187,14 +188,14 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     group of that site, and its polarity, centrosymmetry and enantiomorphism; `OrthogonalMatrix`,
     checked once; `AffineGroup`, exact operations with translations closed modulo the lattice,
     with its point group and its plane or line group identified with the change of coordinates
-    (`AffineIdentified`), the site symmetry and the orbit of points and the descriptions of its
-    operations; `PointGroupMap`, the map of a group with translations onto its point group, which
-    answers the questions of directions and faces; and the Cartesian operations and generators,
-    the Cartesian group and the point-group map of a setting. A group, an orthogonal matrix and a
-    map are made and checked once and held in the WebAssembly module, released by the garbage
-    collector; their JSON forms write the data they were made from, a `CartesianGroup` its
-    operations and the tolerance it was made within (`tolerance()`), which `fromJSON` makes it
-    again within.
+    from the standard setting (`AffineIdentified`, `changeFromStandard()`), the site symmetry and
+    the orbit of points and the descriptions of its operations; `PointGroupMap`, the map of a group
+    with translations onto its point group, which answers the questions of directions and faces; and
+    the Cartesian operations and generators, the Cartesian group and the point-group map of a
+    setting. A group, an orthogonal matrix and a map are made and checked once and held in the
+    WebAssembly module, released by the garbage collector; their JSON forms write the data they were
+    made from, a `CartesianGroup` its operations and the tolerance it was made within
+    (`tolerance()`), which `fromJSON` makes it again within.
   - The magnetic point groups: the keys `MagneticPointGroup`, with its variant as `kind`, the
     constructors `white`, `grey` and `blackWhite` and the black-and-white group of a group
     (`blackWhitePointGroup()`, `undefined` for a white or a grey group), and `BlackWhitePointGroup`,
@@ -260,7 +261,7 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
   - The point groups without time reversal of every dimension: the crystal classes, the plane
     point groups and the point groups of the line with their symbols, orders, crystal systems, lattice systems, Laue classes,
     polarity, centrosymmetry, enantiomorphism and the tensor properties they allow
-    (`TensorProperty`); their settings (`settings()`, `default_setting()`, `setting(number)` and
+    (`TensorProperty`); their settings (`settings()`, `standard_setting()`, `setting(number)` and
     `setting_with(symbol=…, axes=…, unique_axis=…)`, the criteria of each family as keyword
     arguments) as `Setting`, one class generic over its key (`Setting[CrystalClass]`), made of the
     class of its family and the crate's text (`Setting(CrystalClass, "-3 2/m")`); its operations
@@ -313,19 +314,19 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     with its deviations, the tolerance it was made within (`tolerance()`), the descriptions of its
     operations, its polarity, centrosymmetry and enantiomorphism, the site symmetry and the orbit of
     a Cartesian direction, and its point group (`CartesianIdentified`, with the orientation that
-    turns the default setting onto the operations); `AffineGroup`, the affine operations of a caller
-    closed modulo the lattice, with the descriptions of its elements, its point group
+    turns the standard setting onto the operations); `AffineGroup`, the affine operations of a
+    caller closed modulo the lattice, with the descriptions of its elements, its point group
     (`Identified`), its plane or line group (`AffineIdentified`, with the change of coordinates from
-    the default setting), and the site symmetry and the orbit of a point, exact or in floating
-    point; and `PointGroupMap`, the map of a group with translations onto its point group, of a
-    group of a caller or of a setting (`Setting.point_group_map`), with the site symmetry and the
-    orbit of a direction or a face. A setting of a point group gives its operations, its generators
-    and its group in the Cartesian frame (`Setting.cartesian_operations`, `cartesian_generators`,
-    `cartesian_group`), and the site symmetry of a Cartesian direction its point group. A group of a
-    caller and a Cartesian operation are pickled as their constructors make them, a `CartesianGroup`
-    within its tolerance. A group with time reversal of space is identified as a magnetic point
-    group; on the line and in the plane, where the crate has no magnetic point groups, it is
-    refused.
+    the standard setting, `change_from_standard()`), and the site symmetry and the orbit of a point,
+    exact or in floating point; and `PointGroupMap`, the map of a group with translations onto its
+    point group, of a group of a caller or of a setting (`Setting.point_group_map`), with the site
+    symmetry and the orbit of a direction or a face. A setting of a point group gives its
+    operations, its generators and its group in the Cartesian frame (`Setting.cartesian_operations`,
+    `cartesian_generators`, `cartesian_group`), and the site symmetry of a Cartesian direction its
+    point group. A group of a caller and a Cartesian operation are pickled as their constructors
+    make them, a `CartesianGroup` within its tolerance. A group with time reversal of space is
+    identified as a magnetic point group; on the line and in the plane, where the crate has no
+    magnetic point groups, it is refused.
   - The magnetic point groups, in `symcrys.magnetic_point_groups`: `MagneticPointGroup` with its
     variant (`kind`) and its constructors `white`, `grey` and `black_white`, the inverse of
     `black_white_point_group`, its symbols, crystal class, properties and settings

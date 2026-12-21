@@ -37,9 +37,9 @@ function deeplyFrozen(value, path, seen = new Set()) {
 }
 
 test('every list of a result is frozen, lists of objects included', () => {
-  const cubic = CrystalClass.of('m-3m').defaultSetting();
-  const p4mm = PlaneGroup.of('p4mm').defaultSetting();
-  const magnetic = MagneticPointGroup.of("4'/mmm'").defaultSetting();
+  const cubic = CrystalClass.of('m-3m').standardSetting();
+  const p4mm = PlaneGroup.of('p4mm').standardSetting();
+  const magnetic = MagneticPointGroup.of("4'/mmm'").standardSetting();
   const half = new Rational(1, 2);
   const group = new AffineGroup(p4mm.operations());
   const cartesian = cubic.cartesianGroup();
@@ -81,7 +81,7 @@ test('every list of a result is frozen, lists of objects included', () => {
     tensorForm: cubic.tensorForm(TensorProperty.spec('Gyrotropic')),
     components: new Tensor(TensorProperty.spec('Pyroelectric'), [0, 0, 1]).components(),
     millerIndices: cubic.crystalForms()[0]?.millerIndices().indices(),
-    planeForms: PlanePointGroup.of('4mm').defaultSetting().crystalForms(),
+    planeForms: PlanePointGroup.of('4mm').standardSetting().crystalForms(),
     pointGroupOf: new CartesianGroup(cubic.cartesianOperations()).pointGroup(),
     coordinates: p4mm.wyckoffPositions()[0]?.coordinates(),
     moments: magnetic.wyckoffPositions()[0]?.moments(),

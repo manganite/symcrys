@@ -1,7 +1,7 @@
 //! The maps onto the family group and the unitary subgroup in one, two and three dimensions, on
 //! the magnetic superfamilies of the point groups of each, built as test data by the construction
 //! of `group::magnetic`: each operation is mapped onto its operation of F, and D, the operations
-//! without time reversal, is identified with a change that carries the default setting of its
+//! without time reversal, is identified with a change that carries the standard setting of its
 //! class onto it operation by operation.
 
 use super::*;
@@ -29,7 +29,7 @@ where
 }
 
 /// The unitary subgroup of a magnetic group, identified, after checking that it is the
-/// operations without time reversal and that the change carries the default setting of its key
+/// operations without time reversal and that the change carries the standard setting of its key
 /// onto them operation by operation.
 fn unitary<const N: usize, K>(operations: &[PointOp<N, Magnetic>]) -> K
 where
@@ -42,10 +42,15 @@ where
         .map(|op| op.with_time_reversal(NonMagnetic))
         .collect();
     let found = unitary_subgroup(operations).unwrap();
-    let default = K::operations_of(K::settings_of(found.key())[0]);
+    let standard = K::operations_of(K::settings_of(found.key())[0]);
     assert_eq!(found.correspondence().len(), d.len());
     for (op, &k) in d.iter().zip(found.correspondence()) {
-        assert_eq!(default[k].transformed(found.change()).unwrap(), *op);
+        assert_eq!(
+            standard[k]
+                .transformed(found.change_from_standard())
+                .unwrap(),
+            *op
+        );
     }
     found.key()
 }

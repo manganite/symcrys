@@ -2,11 +2,11 @@
 //! `references/itc/`:
 //!
 //! - § 1.1.4.10.7 (pp. 29–31): the full forms (cells, links, signs) of axial tensors of rank 2,
-//!   general and symmetric, in the frame ITC draws them: in the ITC default setting, and for the
+//!   general and symmetric, in the frame ITC draws them: in the ITC standard setting, and for the
 //!   monoclinic classes also with the axis parallel to Ox3 (unique axis c);
 //! - § 1.1.4.10.6 (pp. 27–29): the full forms (cells, links, signs and factors of the 6 × 6
 //!   matrices) of the 29 diagrams of fourth-rank tensors for crystal classes, with both index pairs
-//!   symmetric (p, π, Q) and with the pairs also exchangeable (c, s), in the ITC default
+//!   symmetric (p, π, Q) and with the pairs also exchangeable (c, s), in the ITC standard
 //!   setting, from the basis directly and through `to_voigt` with the factors of each tensor. The
 //!   diagram of the spherical system, for which there is no class, is compared with the two
 //!   isotropic tensors written out by hand. The numbers of independent components alone are
@@ -216,11 +216,11 @@ fn panels() -> Vec<Panel> {
     .collect()
 }
 
-/// The setting a panel is drawn in: the ITC default, or the monoclinic setting with the axis
-/// parallel to Ox3 (unique axis c) or Ox2 (unique axis b).
+/// The setting a panel is drawn in: the ITC standard setting, or the monoclinic setting with the
+/// axis parallel to Ox3 (unique axis c) or Ox2 (unique axis b).
 fn setting_of(class: CrystalClass, frame: &str) -> Setting<CrystalClass> {
     let axis = match frame {
-        "" => return class.default_setting(),
+        "" => return class.standard_setting(),
         "parallel to Ox3" => UniqueAxis::C,
         "parallel to Ox2" => UniqueAxis::B,
         _ => panic!("{class:?}: unread frame {frame}"),
@@ -294,13 +294,13 @@ fn axial_tensors_of_rank_2_have_the_printed_forms() {
 }
 
 /// ITC Vol. D § 1.1.4.10.7 (p. 29): the monoclinic panels drawn with the axis parallel to Ox2 are
-/// those of the ITC default setting, unique axis b.
+/// those of the ITC standard setting, unique axis b.
 #[test]
-fn the_monoclinic_axial_panels_parallel_to_ox2_are_the_default_setting() {
+fn the_monoclinic_axial_panels_parallel_to_ox2_are_the_standard_setting() {
     for class in [CrystalClass::_2, CrystalClass::M] {
         assert_eq!(
             setting_of(class, "parallel to Ox2"),
-            class.default_setting()
+            class.standard_setting()
         );
     }
 }
@@ -593,7 +593,7 @@ fn every_section_draws_each_fourth_rank_tensor_once() {
 }
 
 /// ITC Vol. D § 1.1.4.10.6 (pp. 27–29): every fourth-rank tensor of every class has the printed
-/// form (cells, links, signs and factors of the 6 × 6 matrix, ⊗) in the ITC default setting, read
+/// form (cells, links, signs and factors of the 6 × 6 matrix, ⊗) in the ITC standard setting, read
 /// from the basis with the factors of p. 27 and through `to_voigt` with the factors of the tensor.
 #[test]
 fn fourth_rank_tensors_have_the_printed_forms() {
@@ -609,7 +609,7 @@ fn fourth_rank_tensors_have_the_printed_forms() {
             for &class in &groups {
                 let what = format!("{} {class:?} {tensor:?}", d.section);
                 let basis: Vec<Vec<f64>> = class
-                    .default_setting()
+                    .standard_setting()
                     .tensor_form(spec)
                     .basis()
                     .iter()
@@ -678,23 +678,23 @@ fn the_isotropic_tensors_have_the_printed_spherical_form() {
 }
 
 /// ITC Vol. D § 1.1.4.10.4.4 (p. 25): 32, 3m and -3m are drawn with the twofold axis along Ox1 and
-/// the mirror normal to it, the ITC default settings 321, 3m1 and -3m1.
+/// the mirror normal to it, the ITC standard settings 321, 3m1 and -3m1.
 #[test]
-fn the_trigonal_diagrams_are_the_default_settings() {
+fn the_trigonal_diagrams_are_the_standard_settings() {
     let symbols: Vec<&str> = ["32", "3m", "-3m"]
         .iter()
-        .map(|g| class_of(g, false).default_setting().symbol())
+        .map(|g| class_of(g, false).standard_setting().symbol())
         .collect();
     assert_eq!(symbols, ["321", "3m1", "-3m1"]);
 }
 
 /// ITC Vol. D § 1.1.4.10.6.2 (p. 27): the monoclinic diagrams ("twofold axis parallel to Ox2") are
-/// the ITC default setting, unique axis b.
+/// the ITC standard setting, unique axis b.
 #[test]
-fn the_monoclinic_diagrams_are_the_default_setting() {
+fn the_monoclinic_diagrams_are_the_standard_setting() {
     for g in ["2", "m", "2/m"] {
         assert_eq!(
-            class_of(g, false).default_setting().unique_axis(),
+            class_of(g, false).standard_setting().unique_axis(),
             Some(UniqueAxis::B),
             "{g}"
         );
@@ -730,13 +730,13 @@ fn yariv_panels() -> Vec<YarivPanel> {
 
 /// The setting a panel of Yariv is drawn in: the one with the twofold axis along `x_n` (`2∥xn`) or
 /// the mirror normal to it (`m-perp-xn`) that the panel names, found from the Cartesian
-/// operations; the ITC default setting where the panel names no orientation. A panel marked
-/// "(standard orientation)" is drawn in the default setting. The settings with rhombohedral axes
+/// operations; the ITC standard setting where the panel names no orientation. A panel marked
+/// "(standard orientation)" is drawn in the standard setting. The settings with rhombohedral axes
 /// are left out: their basis is the obverse one of the same hexagonal cell, so that they have the
 /// Cartesian operations of the setting with hexagonal axes and cannot be told from it.
 fn yariv_setting(class: CrystalClass, panel: &str) -> Setting<CrystalClass> {
     let Some((_, orientation)) = panel.split_once(", ") else {
-        return class.default_setting();
+        return class.standard_setting();
     };
     let (element, standard) = match orientation.split_once(" (") {
         Some((element, rest)) => {
@@ -763,7 +763,7 @@ fn yariv_setting(class: CrystalClass, panel: &str) -> Setting<CrystalClass> {
         .collect();
     assert_eq!(found.len(), 1, "{panel}: the settings of the orientation");
     if standard {
-        assert_eq!(found[0], class.default_setting(), "{panel}");
+        assert_eq!(found[0], class.standard_setting(), "{panel}");
     }
     found[0]
 }

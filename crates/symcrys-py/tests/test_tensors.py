@@ -66,11 +66,11 @@ def count(printed: str) -> int:
 
 
 def rounded(group: CrystalClass) -> list[CartesianOp]:
-    """The Cartesian operations of the default setting of a class, each entry written to six
+    """The Cartesian operations of the standard setting of a class, each entry written to six
     decimals, as a caller gives them."""
     return [
         CartesianOp(np.round(op.matrix(), 6))
-        for op in group.default_setting().cartesian_operations()
+        for op in group.standard_setting().cartesian_operations()
     ]
 
 
@@ -91,7 +91,7 @@ def test_the_crystal_classes_have_the_printed_numbers_of_components() -> None:
     assert len(rows) == 21
     for _, _, group, pyro, piezo, _, gyro in rows:
         key = CrystalClass(group)
-        setting = key.default_setting()
+        setting = key.standard_setting()
         cartesian = setting.cartesian_group()
         for spec, prop, printed in ((PYROELECTRIC, TensorProperty.Pyroelectric, pyro),
                                     (PIEZOELECTRIC, TensorProperty.Piezoelectric, piezo),
@@ -161,7 +161,7 @@ def test_the_piezoelectric_tensor_of_the_cubic_classes_is_yariv_s() -> None:
         j, k = VOIGT_PAIRS[int(mu) - 1]
         nonzero |= {component(int(i) - 1, j, k), component(int(i) - 1, k, j)}
     for group in (CrystalClass.Bar43M, CrystalClass.Two3):
-        form = group.default_setting().tensor_form(PIEZOELECTRIC)
+        form = group.standard_setting().tensor_form(PIEZOELECTRIC)
         assert len(form.parameters()) == int(row[3])
         basis = form.basis()
         assert basis.shape == (1, 27)
@@ -172,14 +172,14 @@ def test_the_piezoelectric_tensor_of_the_cubic_classes_is_yariv_s() -> None:
     # The same form from the operations of -43m written to six decimals, a caller's group.
     caller = CartesianGroup(rounded(CrystalClass.Bar43M), tolerance=1e-5)
     assert caller.tensor_form(PIEZOELECTRIC) == \
-        CrystalClass.Bar43M.default_setting().tensor_form(PIEZOELECTRIC)
+        CrystalClass.Bar43M.standard_setting().tensor_form(PIEZOELECTRIC)
     assert caller.allowed_properties() == [TensorProperty.Piezoelectric]
 
 
 def test_a_tensor_form_is_a_value() -> None:
-    form = CrystalClass.Mm2.default_setting().tensor_form(PIEZOELECTRIC)
-    assert form == CrystalClass.Mm2.default_setting().tensor_form(PIEZOELECTRIC)
-    assert form != CrystalClass.Two22.default_setting().tensor_form(PIEZOELECTRIC)
+    form = CrystalClass.Mm2.standard_setting().tensor_form(PIEZOELECTRIC)
+    assert form == CrystalClass.Mm2.standard_setting().tensor_form(PIEZOELECTRIC)
+    assert form != CrystalClass.Two22.standard_setting().tensor_form(PIEZOELECTRIC)
     assert form != object()
     assert copy.copy(form) is form and copy.deepcopy(form) is form
     assert repr(form).startswith("TensorForm(rank=<TensorRank.Three: 'Three'>, basis=array(")
@@ -190,7 +190,7 @@ def test_a_tensor_form_is_a_value() -> None:
 
 
 def test_the_tensor_forms_take_the_specification_of_the_group() -> None:
-    setting = CrystalClass.SixMm.default_setting()
+    setting = CrystalClass.SixMm.standard_setting()
     with pytest.raises(TypeError, match="^Setting.tensor_form: a group without time reversal "
                                         "takes a TensorSpec, without a time parity$"):
         setting.tensor_form(MagneticTensorSpec(PYROELECTRIC))  # type: ignore[arg-type]
@@ -199,7 +199,7 @@ def test_the_tensor_forms_take_the_specification_of_the_group() -> None:
     with pytest.raises(TypeError, match="^Setting.tensor_form: the package answers it for the "
                                         "settings of CrystalClass and MagneticPointGroup, not of "
                                         "PlanePointGroup$"):
-        PlanePointGroup.FourMm.default_setting().tensor_form(PYROELECTRIC)  # type: ignore[misc]
+        PlanePointGroup.FourMm.standard_setting().tensor_form(PYROELECTRIC)  # type: ignore[misc]
     group = setting.cartesian_group()
     with pytest.raises(TypeError, match="^CartesianGroup.tensor_form: a group without time "
                                         "reversal takes a TensorSpec"):
@@ -208,7 +208,7 @@ def test_the_tensor_forms_take_the_specification_of_the_group() -> None:
                                         "member of TensorProperty, not "):
         group.allows_property(MagneticTensorProperty.Ferromagnetic)  # type: ignore[arg-type]
     # Property tensors are of space: a group of the plane has none.
-    plane = PlanePointGroup.FourMm.default_setting().cartesian_group()
+    plane = PlanePointGroup.FourMm.standard_setting().cartesian_group()
     for name, args in (("tensor_form", (PYROELECTRIC,)),
                        ("allows_property", (TensorProperty.Pyroelectric,)),
                        ("allowed_properties", ())):

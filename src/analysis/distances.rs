@@ -300,7 +300,7 @@ impl<K: CatalogueKey + Operations> Setting<K> {
     /// use symcrys::frieze_groups::FriezeGroup;
     /// use symcrys::plane_groups::PlaneGroup;
     ///
-    /// let pm = PlaneGroup::Pm.default_setting();
+    /// let pm = PlaneGroup::Pm.standard_setting();
     /// let q = Vector::new([Rational::new(1, 10)?, Rational::new(1, 3)?]);
     /// let distances = pm.wyckoff_distances(q)?;
     /// // c: the general position, then b: 1/2,y, then a: 0,y.
@@ -311,7 +311,7 @@ impl<K: CatalogueKey + Operations> Setting<K> {
     ///
     /// // A frieze group has translations along a only: y is not reduced, and the twofold points
     /// // of p2mg on y = 0 are 7/3 away from a point at y = 7/3.
-    /// let p2mg = FriezeGroup::P2mg.default_setting();
+    /// let p2mg = FriezeGroup::P2mg.standard_setting();
     /// let q = Vector::new([Rational::new(1, 10)?, Rational::new(7, 3)?]);
     /// let distances = p2mg.wyckoff_distances(q)?;
     /// // c: the general position, then b: 1/4,y; 3/4,-y, then a: 0,0; 1/2,0.
@@ -365,7 +365,7 @@ impl<K: CatalogueKey + Operations> Setting<K> {
     ///
     /// // p2mm with a = 2 and b = 3: the point 0.2,0.5 lies 0.4 from the mirror line 0,y (d) and
     /// // 1.5 from the mirror line x,0 (c).
-    /// let p2mm = FriezeGroup::P2mm.default_setting();
+    /// let p2mm = FriezeGroup::P2mm.standard_setting();
     /// let basis = LatticeBasis::new(Matrix::new([[2.0, 0.0], [0.0, 3.0]]))?;
     /// let options = WyckoffDistanceOptions::default().lattice_basis(basis);
     /// let distances = p2mm.wyckoff_distances_with(Vector::new([0.2, 0.5]), options)?;

@@ -222,7 +222,7 @@ fn rotations_compose_and_axial_tensors_take_the_determinant() {
 #[test]
 fn a_basis_tensor_of_a_form_is_kept_by_each_operation_of_its_group() {
     for &class in CrystalClass::ALL {
-        let s = class.default_setting();
+        let s = class.standard_setting();
         for rank in [TensorRank::One, TensorRank::Two, TensorRank::Three] {
             for kind in [TensorKind::Polar, TensorKind::Axial] {
                 let spec = general(rank, kind);

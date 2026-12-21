@@ -24,7 +24,7 @@ import { CrystalClass, Uvw } from 'symcrys';
 
 const m3m = CrystalClass.of('m-3m');
 m3m.order(); // => 48
-m3m.defaultSetting().siteSymmetry(new Uvw(1, 1, 0)).multiplicity; // => 12
+m3m.standardSetting().siteSymmetry(new Uvw(1, 1, 0)).multiplicity; // => 12
 ```
 
 ## Loading

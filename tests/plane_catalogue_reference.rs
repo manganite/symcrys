@@ -131,11 +131,11 @@ fn every_plane_group_is_as_its_page_of_chapter_2_2_prints_it() {
         assert_eq!(plane_group(p.symbol), Some(g), "{}", p.symbol);
         assert_eq!(g.number(), p.number);
         assert_eq!(g.to_string(), p.symbol);
-        let setting = g.default_setting();
+        let setting = g.standard_setting();
         assert_eq!(setting.symbol(), p.symbol);
         assert_eq!(setting.full_symbol().replace(' ', ""), field("Full symbol"));
         assert_eq!(
-            g.default_setting().point_group().key().to_string(),
+            g.standard_setting().point_group().key().to_string(),
             field("Point group")
         );
         assert_eq!(g.crystal_system(), system(field("System")));
@@ -194,7 +194,7 @@ fn every_plane_group_is_as_its_page_of_chapter_2_2_prints_it() {
         let linear: BTreeSet<[[i64; 2]; 2]> =
             general.iter().map(|op| *op.linear_part().rows()).collect();
         let point: BTreeSet<[[i64; 2]; 2]> = g
-            .default_setting()
+            .standard_setting()
             .point_group()
             .operations()
             .iter()
@@ -202,7 +202,7 @@ fn every_plane_group_is_as_its_page_of_chapter_2_2_prints_it() {
             .collect();
         assert_eq!(point, linear, "{}", p.symbol);
         assert_eq!(
-            g.default_setting().point_group().operations().len(),
+            g.standard_setting().point_group().operations().len(),
             linear.len()
         );
     }
@@ -234,7 +234,7 @@ fn the_symbols_of_1952_name_the_plane_groups_of_table_2_1_3_2_and_mm_and_p211_na
         assert_eq!(former.parse::<PlaneGroup>(), Ok(g), "{former}");
         assert_eq!(
             former.parse::<Setting<PlaneGroup>>(),
-            Ok(g.default_setting()),
+            Ok(g.standard_setting()),
             "{former}"
         );
     }
@@ -327,7 +327,7 @@ fn the_crystal_systems_of_the_plane_are_as_table_2_1_1_1_prints_them() {
         }
         // A plane group lies in the system of its point group.
         for g in plane {
-            assert_eq!(g.default_setting().point_group().key().crystal_system(), s);
+            assert_eq!(g.standard_setting().point_group().key().crystal_system(), s);
         }
     }
 }
@@ -432,7 +432,7 @@ fn the_properties_of_the_plane_point_groups_follow_from_tables_3_2_3_1_and_2_1_1
         .remove(0);
     let column = |name: &str| table.column(name).unwrap();
     for &p in PlanePointGroup::ALL {
-        let symbol = p.default_setting().symbol();
+        let symbol = p.standard_setting().symbol();
         let rows: Vec<&Vec<String>> = table
             .rows
             .iter()

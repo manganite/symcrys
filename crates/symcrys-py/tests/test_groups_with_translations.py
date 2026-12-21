@@ -81,7 +81,7 @@ PARAMETERS = {"x": Fraction(1, 7), "y": Fraction(2, 9), "z": Fraction(3, 11)}
 
 def setting_of(key: Any) -> Any:
     """The one setting of a group with translations."""
-    return key.default_setting()
+    return key.standard_setting()
 
 
 def point(coordinates: str) -> list[Fraction]:
@@ -141,8 +141,8 @@ def test_the_keys_are_the_printed_groups_in_the_order_of_their_numbers() -> None
             assert key_type(g.symbol) is k and k.number() == g.number and k.symbol() == g.symbol
             assert k.ordinal() == g.number - 1
             [s] = k.settings()
-            assert s == k.default_setting() == k.setting(1) == k.setting_with()
-            assert s.is_default() and s.symbol() == g.symbol
+            assert s == k.standard_setting() == k.setting(1) == k.setting_with()
+            assert s.is_standard() and s.symbol() == g.symbol
             assert k.setting_with(symbol=g.symbol) == s
             full = g.fields.get("Full symbol", g.symbol)
             assert s.full_symbol().replace(" ", "") == full
@@ -157,7 +157,7 @@ def test_the_keys_are_the_printed_groups_in_the_order_of_their_numbers() -> None
     # ITC Vol. E prints for p11m (p. 35), x,y and x,-y: a setting of a point group that ITC
     # prints as the linear parts of a group of another family counts as printed (GUIDE.md §2).
     [p11m] = [g for g in FAMILIES[1][1] if g.symbol == "p11m"]
-    m = FriezeGroup.P11m.default_setting().point_group()
+    m = FriezeGroup.P11m.standard_setting().point_group()
     assert m.key() is PlanePointGroup(p11m.fields["Point group"])
     assert [str(op) for op in m.operations()] == p11m.positions[0].coordinates
 
@@ -308,11 +308,11 @@ def test_the_descriptions_are_the_printed_symmetry_operations() -> None:
                 assert op.describe().location == d.location
                 assert d.inversion_point is None
     # The lines of the reflections and glide reflections.
-    [_, _, mirror, glide_reflection] = FriezeGroup.P2mg.default_setting().describe_operations()
+    [_, _, mirror, glide_reflection] = FriezeGroup.P2mg.standard_setting().describe_operations()
     assert mirror.line_direction() == Uvw(0, 1)
     assert glide_reflection.line_direction() == Uvw(1, 0)
     assert mirror.intrinsic_translation is None
-    assert PlaneGroup.P2.default_setting().describe_operations()[1].line_direction() is None
+    assert PlaneGroup.P2.standard_setting().describe_operations()[1].line_direction() is None
 
 
 def test_describe_is_asked_of_an_affine_operation_without_time_reversal() -> None:
@@ -402,7 +402,7 @@ def test_a_point_in_floating_point_is_set_onto_its_position_within_the_tolerance
     q = [Fraction(1, 4), Fraction(1)]
     holding = [p for p in p11m.positions if printed_distance(q, p11m, p, 1) == 0]
     expected = min(holding, key=lambda p: p.multiplicity)
-    assert FriezeGroup.P11m.default_setting().wyckoff_position([0.25, 1.0]).letter() == (
+    assert FriezeGroup.P11m.standard_setting().wyckoff_position([0.25, 1.0]).letter() == (
         expected.letter
     )
 
@@ -482,7 +482,7 @@ def test_the_distances_to_the_positions_are_those_of_their_printed_coordinates()
                     assert d.distance == printed_distance(x, g, p, periodic), (g.symbol, p.letter)
     # The points and distances are exact, the points arrays that are not writeable; of a point in
     # floating point in floating point (`tests/test_lattices.py` holds them to print).
-    s = PlaneGroup.P2mm.default_setting()
+    s = PlaneGroup.P2mm.standard_setting()
     for d in s.wyckoff_distances([Fraction(1, 8), Fraction(3, 8)]):
         assert d.point.dtype == object and not d.point.flags.writeable
     for e in s.wyckoff_distances([0.125, 0.375]):
@@ -562,9 +562,9 @@ def test_the_rotation_points_in_a_cell_are_the_printed_special_points() -> None:
             cell = s.symmetry_elements_in([0] * n, [1] * n)
             assert all(e in cell for e in s.symmetry_elements())
     # A box that meets more elements than the crate lists, and the refusals.
-    p4 = PlaneGroup.P4.default_setting()
+    p4 = PlaneGroup.P4.standard_setting()
     with pytest.raises(symcrys.SymmetryElementsExceededError):
-        PlaneGroup.P6mm.default_setting().symmetry_elements_in([0, 0], [10**6, 10**6])
+        PlaneGroup.P6mm.standard_setting().symmetry_elements_in([0, 0], [10**6, 10**6])
     with pytest.raises(symcrys.InvalidInputError, match="Setting.symmetry_elements_in"):
         p4.symmetry_elements_in([1, 0], [0, 1])
     with pytest.raises(TypeError, match="lower must be an int or a Fraction, not float"):
@@ -583,7 +583,7 @@ def test_the_symmetry_elements_of_a_point_group() -> None:
     head = ["Short", "Axes", "Page", "Multiplicity", "Letter", "Site symmetry", "Coordinates",
             "Miller indices"]
     rows = [r for r in table(WYCKOFF_POSITIONS, head) if r[0] == "mmm" and not r[1]]
-    elements = CrystalClass.Mmm.default_setting().symmetry_elements()
+    elements = CrystalClass.Mmm.standard_setting().symmetry_elements()
     assert {str(e.location) for e in elements} == {r[6].split()[0] for r in rows if r[5] != "1"}
     centre = [e for e in elements if e.kind is SymmetryElementKind.Centre]
     assert [(str(e.location), e.n, e.dimension()) for e in centre] == [("0,0,0", 1, 0)]
@@ -681,7 +681,7 @@ def test_coordinates_are_read_and_written_as_print_writes_them() -> None:
 
 
 def test_the_results_are_values() -> None:
-    s = PlaneGroup.P4gm.default_setting()
+    s = PlaneGroup.P4gm.standard_setting()
     results: list[Any] = [
         s.describe_operations()[7],
         s.wyckoff_positions()[1],
@@ -713,14 +713,14 @@ def test_the_results_are_values() -> None:
     assert results[1] == s.wyckoff_positions()[1] != s.wyckoff_positions()[0]
     assert results[2] == s.wyckoff_distances([Fraction(1, 3), Fraction(1, 5)])[1]
     assert results[2] != results[3]
-    assert results[5] == s.asymmetric_unit() != PlaneGroup.P4.default_setting().asymmetric_unit()
+    assert results[5] == s.asymmetric_unit() != PlaneGroup.P4.standard_setting().asymmetric_unit()
     # The arrays of the results are not writeable.
     assert not results[8].site.flags.writeable and results[8].site.dtype == object
     assert not results[9].image.flags.writeable and results[9].image.dtype == np.float64
 
 
 def test_the_refusals_of_the_questions_of_points() -> None:
-    p4mm = PlaneGroup.P4mm.default_setting()
+    p4mm = PlaneGroup.P4mm.standard_setting()
     m = Setting(PlanePointGroup, "m")
     with pytest.raises(TypeError) as direction:
         p4mm.site_symmetry(Uvw(1, 0))  # type: ignore[call-overload]
@@ -762,13 +762,13 @@ def test_the_refusals_of_the_questions_of_points() -> None:
     # The image -y,x-y of 1.7·10³⁰⁸,-1.7·10³⁰⁸ under the threefold rotation exceeds the range of
     # floating point.
     with pytest.raises(symcrys.OutOfRangeError, match="Setting.orbit"):
-        PlanePointGroup.Three.default_setting().orbit([1.7e308, -1.7e308])
+        PlanePointGroup.Three.standard_setting().orbit([1.7e308, -1.7e308])
     # The distances.
     with pytest.raises(TypeError, match="point must be a vector, a sequence or an array, not "
                                          "symcrys.Uvw"):
         p4mm.wyckoff_distances(Uvw(0, 0))  # type: ignore[call-overload]
     with pytest.raises(symcrys.OverflowError, match="Setting.wyckoff_distances"):
-        LineGroup.Pm.default_setting().wyckoff_distances([Fraction(1, 2**62 + 1)])
+        LineGroup.Pm.standard_setting().wyckoff_distances([Fraction(1, 2**62 + 1)])
     with pytest.raises(ValueError, match="point has 1 entry, where the setting is of dimension 2"):
         p4mm.wyckoff_distances([0])
     # A question of one kind of family asked of another.
