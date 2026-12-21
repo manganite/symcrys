@@ -293,9 +293,9 @@ def test_the_operations_of_m3m_written_to_six_decimals_are_m3m_with_its_printed_
     # operation C of the standard setting that the correspondence names.
     r = found.orientation()
     assert is_rotation(r)
-    defaults = s.cartesian_operations()
+    standard = s.cartesian_operations()
     for i, j in enumerate(found.correspondence()):
-        turned = r @ defaults[j].matrix() @ r.T
+        turned = r @ standard[j].matrix() @ r.T
         assert np.allclose(turned, group.exact_operations()[i].matrix(), atol=1e-12)
     assert described(group) == properties()[CrystalClass.MBar3M]
     for _, _, _, multiplicity, letter, site, _, miller in rows:
@@ -332,9 +332,9 @@ def test_a_group_in_another_orientation_is_identified_without_a_setting() -> Non
     assert found is not None and found.key() is PlanePointGroup.FourMm and found.setting() is None
     r = found.orientation()
     assert is_rotation(r)
-    defaults = PlanePointGroup.FourMm.standard_setting().cartesian_operations()
+    standard = PlanePointGroup.FourMm.standard_setting().cartesian_operations()
     for i, j in enumerate(found.correspondence()):
-        turned = r @ defaults[j].matrix() @ r.T
+        turned = r @ standard[j].matrix() @ r.T
         assert np.allclose(turned, plane.operations()[i].matrix(), atol=1e-12)
     # The line: the reflection, m, in the one orientation of the line.
     line = CartesianGroup([CartesianOp([[-1]])]).point_group()
@@ -622,9 +622,9 @@ def test_a_group_in_another_origin_or_basis_is_identified_with_its_change() -> N
     assert found.key() is PlaneGroup.P2mg and found.setting() is None
     change = found.change_from_standard()
     assert all(0 <= p < 1 for p in change.origin_shift())
-    defaults = s.operations()
+    standard = s.operations()
     for element, j in zip(moved.reduced_operations(), found.correspondence()):
-        carried = defaults[j].transformed(change)
+        carried = standard[j].transformed(change)
         assert carried.linear_part().tolist() == element.linear_part().tolist()
         difference = carried.translation_part() - element.translation_part()
         assert all(d.denominator == 1 for d in difference)

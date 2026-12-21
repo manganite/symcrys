@@ -137,7 +137,7 @@ def test_every_printed_entry_is_a_setting_with_its_symbols_system_and_axes() -> 
     assert {c.standard_setting() for c in CrystalClass} <= printed
 
 
-def test_the_settings_of_a_key_are_numbered_from_one_the_first_the_default() -> None:
+def test_the_settings_of_a_key_are_numbered_from_one_the_first_the_standard_setting() -> None:
     for key in [*CrystalClass, *PlanePointGroup, *LinePointGroup]:
         settings = key.settings()
         assert [s.number() for s in settings] == list(range(1, len(settings) + 1))

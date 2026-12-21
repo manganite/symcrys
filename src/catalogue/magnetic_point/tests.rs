@@ -58,7 +58,7 @@ fn every_assignment_reverses_time_on_half_of_the_operations_of_the_class() {
 }
 
 #[test]
-fn no_two_groups_have_the_same_default() {
+fn no_two_groups_have_the_same_standard_setting() {
     for (i, &a) in BlackWhitePointGroup::ALL.iter().enumerate() {
         for &b in &BlackWhitePointGroup::ALL[i + 1..] {
             let (x, y) = (data::assignment(a), data::assignment(b));

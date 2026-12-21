@@ -242,8 +242,8 @@ test('the groups of a caller in any orientation are identified, without a settin
   const r = found.orientation();
   assert.ok(distance(product(r, transpose(r)), identity(2)) < 1e-12);
   assert.ok(Math.abs(r[0][0] * r[1][1] - r[0][1] * r[1][0] - 1) < 1e-12);
-  const defaults = PlanePointGroup.of('4mm').standardSetting().cartesianOperations();
-  const turned = defaults.map((c) => product(product(r, c.matrix()), transpose(r)));
+  const standard = PlanePointGroup.of('4mm').standardSetting().cartesianOperations();
+  const turned = standard.map((c) => product(product(r, c.matrix()), transpose(r)));
   for (const [i, j] of found.correspondence().entries()) {
     assert.ok(distance(turned[j], plane.operations()[i].matrix()) < 1e-12, `operation ${i}`);
   }
