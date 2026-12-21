@@ -275,21 +275,30 @@ fn properties_are_those_of_the_table_of_laue_classes() {
         assert_eq!(laue.crystal_system(), s, "{laue:?}");
         printed.push(group);
     }
-    // The table lists the 21 noncentrosymmetric classes; the others are the 11 Laue classes.
-    assert_eq!(printed.len(), 21);
+    // The table lists the noncentrosymmetric classes; the others are the Laue classes, as many as
+    // the title prints (p. 738).
+    let number =
+        |count: &str| common::printed_number("references/itc/vol-a-table-3.2.2.1.md", count);
+    assert_eq!(printed.len(), number("Noncentrosymmetric classes"));
     let others: Vec<CrystalClass> = CrystalClass::ALL
         .iter()
         .copied()
         .filter(|c| !printed.contains(c))
         .collect();
-    assert_eq!(others.len(), 11);
+    assert_eq!(others.len(), number("Laue classes"));
     for c in others {
         assert!(c.is_centrosymmetric(), "{c:?}");
         assert_eq!(c.laue_class(), c, "{c:?}");
         assert!(!c.is_polar() && !c.is_enantiomorphic(), "{c:?}");
     }
-    // The header of the table: 10 pyroelectric (polar) and 11 enantiomorphic classes.
+    // The caption of the table: the pyroelectric (polar) and the enantiomorphic classes.
     let count = |f: fn(CrystalClass) -> bool| CrystalClass::ALL.iter().filter(|&&c| f(c)).count();
-    assert_eq!(count(CrystalClass::is_polar), 10);
-    assert_eq!(count(CrystalClass::is_enantiomorphic), 11);
+    assert_eq!(
+        count(CrystalClass::is_polar),
+        number("Pyroelectric classes")
+    );
+    assert_eq!(
+        count(CrystalClass::is_enantiomorphic),
+        number("Enantiomorphic classes")
+    );
 }

@@ -19,8 +19,8 @@ mod common;
 use std::collections::{BTreeMap, BTreeSet};
 
 use common::forms::{matrix_rank, same_space};
-use common::magnetic::printed_number;
 use common::markdown::{Document, Table};
+use common::printed_number;
 use symcrys::crystal_classes::CrystalSystem;
 use symcrys::lattices::AxialSystem;
 use symcrys::magnetic_point_groups::MagneticPointGroup;
@@ -32,6 +32,7 @@ use symcrys::{
 const PIEZOMAGNETIC: &str = "references/itc/vol-d-table-1.5.7.1.md";
 const MAGNETOELECTRIC: &str = "references/itc/vol-d-table-1.5.8.1.md";
 const FERROMAGNETIC: &str = "references/itc/vol-d-table-1.5.2.4.md";
+const MAGNETIC_VECTORS: &str = "references/itc/vol-d-1.5.1.1-magnetic-vectors.md";
 
 type Orientation = Setting<MagneticPointGroup>;
 
@@ -833,14 +834,16 @@ fn a_moment_at_a_point_fixed_by_the_whole_group_is_allowed_in_the_printed_groups
 }
 
 /// A statement of a transcription on a tensor, by what it states: its section "The tensor as …" or
-/// "The magnetization as …", the row `statement`.
+/// "The magnetic vectors as …", the row `statement`.
 fn statement(file: &str, statement: &str) -> String {
     let doc = Document::parse(&common::read(file));
     let section = doc
         .sections()
         .into_iter()
         .find(|s| {
-            s.heading.starts_with("The tensor as") || s.heading.starts_with("The magnetization as")
+            ["The tensor as", "The magnetic vectors as"]
+                .iter()
+                .any(|h| s.heading.starts_with(h))
         })
         .unwrap_or_else(|| panic!("{file}: no section of the tensor"));
     let table = section.tables().unwrap().remove(0);
@@ -914,7 +917,7 @@ fn the_compared_tensors_are_those_of_the_properties() {
         .split(", ")
         .collect();
     let m = spec(
-        rank_and_kind(&statement(FERROMAGNETIC, "Rank and kind"), "M"),
+        rank_and_kind(&statement(MAGNETIC_VECTORS, "Rank and kind"), "M"),
         IntrinsicSymmetry::General,
         magnetic.contains(&"M"),
     );

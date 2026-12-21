@@ -106,7 +106,7 @@ fn translated(coordinates: &[&str], centrings: &[[Rational; 2]], periodic: usize
     let mut count = 0;
     for c in centrings {
         for text in coordinates {
-            let (_, t) = common::frieze::coordinates(text);
+            let (_, t) = common::coordinates::coordinates(text);
             let nonzero = (0..2).any(|i| {
                 let x = t[i].checked_add(c[i]).unwrap();
                 let reduced = if i < periodic { x.fract() } else { x };
@@ -133,7 +133,7 @@ fn printed_translated() -> usize {
                 .split_whitespace()
                 .map(|c| {
                     let inner = c.trim_start_matches('(').trim_end_matches(")+");
-                    let (_, t) = common::frieze::coordinates(inner);
+                    let (_, t) = common::coordinates::coordinates(inner);
                     [t[0], t[1]]
                 })
                 .collect(),

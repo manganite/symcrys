@@ -42,8 +42,9 @@ pub(crate) struct GeneralPosition {
     /// The axes of the entry where the table prints them (`unique axis b`, `hexagonal axes`),
     /// else empty.
     pub(crate) axes: String,
-    /// The coordinate triplets, in printed order.
-    pub(crate) triplets: Vec<Coordinates<3>>,
+    /// The coordinate triplets, in printed order, as the matrices whose rows are their components:
+    /// the general position of a point group has no constant terms.
+    pub(crate) triplets: Vec<Matrix<i64, 3>>,
 }
 
 impl GeneralPosition {
@@ -55,6 +56,30 @@ impl GeneralPosition {
             axes => format!("{}, {axes}", self.short),
         }
     }
+}
+
+/// A printed coordinate triplet without constant terms, such as `-x+y,-x,z`, read independently
+/// of the crate: the matrix whose rows are its components.
+pub(crate) fn triplet(s: &str) -> Matrix<i64, 3> {
+    let rows: Vec<[i64; 3]> = s
+        .split(',')
+        .map(|component| {
+            let mut row = [0; 3];
+            let mut sign = 1;
+            for c in component.chars() {
+                match c {
+                    '-' => sign = -1,
+                    '+' => sign = 1,
+                    'x' => (row[0], sign) = (row[0] + sign, 1),
+                    'y' => (row[1], sign) = (row[1] + sign, 1),
+                    'z' => (row[2], sign) = (row[2] + sign, 1),
+                    _ => panic!("a triplet of x, y, z: {s}"),
+                }
+            }
+            row
+        })
+        .collect();
+    Matrix::new(rows.try_into().expect("three components"))
 }
 
 /// The general positions of the 32 crystal classes, ITA 2016 Table 3.2.3.2 (pp. 745–769), each
@@ -79,10 +104,7 @@ pub(crate) fn general_positions() -> Vec<GeneralPosition> {
         .map(|r| GeneralPosition {
             short: r[short].clone(),
             axes: r[axes].clone(),
-            triplets: r[position]
-                .split_whitespace()
-                .map(|t| t.parse().unwrap())
-                .collect(),
+            triplets: r[position].split_whitespace().map(triplet).collect(),
         })
         .collect();
     assert!(!entries.is_empty(), "no general positions");

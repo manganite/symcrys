@@ -11,7 +11,8 @@
 
 mod common;
 
-use common::frieze::{FRIEZE_GROUPS, coordinates, pages};
+use common::coordinates::coordinates;
+use common::frieze::{FRIEZE_GROUPS, pages};
 use common::markdown::Document;
 use symcrys::frieze_groups::FriezeGroup;
 use symcrys::lattices::LatticeBasis;

@@ -528,6 +528,9 @@ fn described_points(figure: &Figure, cell: &FigureCell) -> Vec<Point> {
     let letter = match words.split_once("-centred") {
         Some(("body", _)) => "I".to_string(),
         Some((letter, _)) => letter.to_uppercase(),
+        // A cell that the words do not call centred, its symbol a centring type of Table 2.1.1.2
+        // (the triple hexagonal cell H).
+        None if !cell.symbol.is_empty() => cell.symbol.clone(),
         None => panic!("no centring in {}", cell.described_as),
     };
     printed_points(&letter, None, None)
@@ -541,39 +544,64 @@ fn cell_number(cell: &FigureCell) -> String {
     k.to_string()
 }
 
-#[test]
-fn the_cells_are_centred_as_the_figures_print() {
-    let mut compared = 0;
-    let mut compare = |figure: &Figure,
-                       cell: &FigureCell,
-                       from: LatticeCell,
-                       centrings: &[Point],
-                       to: LatticeCell| {
+/// The comparisons of the cells of the figures: for each figure the number of its cells that the
+/// test reads, and the number compared.
+#[derive(Default)]
+struct Figures {
+    selected: BTreeMap<String, usize>,
+    compared: BTreeMap<String, usize>,
+}
+
+impl Figures {
+    /// The cells of the figure `name` that the test reads.
+    fn select<'a>(
+        &mut self,
+        name: &str,
+        figure: &'a Figure,
+        read: impl Fn(&FigureCell) -> bool,
+    ) -> Vec<&'a FigureCell> {
+        let cells: Vec<&FigureCell> = figure.cells.iter().filter(|c| read(c)).collect();
+        self.selected.insert(name.to_string(), cells.len());
+        cells
+    }
+
+    /// The lattice points of the cell `to`, reached from the cell `from` with the given
+    /// centrings, are those the figure prints for `cell`.
+    fn compare(
+        &mut self,
+        name: &str,
+        figure: &Figure,
+        cell: &FigureCell,
+        (from, centrings): (LatticeCell, &[Point]),
+        to: LatticeCell,
+    ) {
         assert_eq!(
             points_of(from, centrings, to),
             described_points(figure, cell),
-            "{to:?}: {}",
+            "{name} {to:?}: {}",
             cell.described_as
         );
-        compared += 1;
-    };
-    // Fig. 1.5.1.6 (p. 81): the triple hexagonal cells in obverse and reverse setting and the
-    // primitive rhombohedral cell, from the conventional cell hR, whose centrings are the lattice
-    // points of the obverse setting, as Table 2.1.1.2 prints them too.
-    let figure = cells::figure("Fig. 1.5.1.6");
+        *self.compared.entry(name.to_string()).or_default() += 1;
+    }
+}
+
+/// Figs. 1.5.1.6 (p. 81) and 1.5.1.9 (p. 82): the cells of the rhombohedral lattice, from the
+/// conventional cell hR, whose centrings are the lattice points of the obverse setting, as Table
+/// 2.1.1.2 prints them too.
+fn rhombohedral_figures(figures: &mut Figures) {
     let hr = LatticeCell::HR(Hr::default());
     let obverse = centrings("R", Some("hexagonal"), Some("obverse"));
+    // Fig. 1.5.1.6: the triple hexagonal cells in obverse and reverse setting and the primitive
+    // rhombohedral cell.
+    let name = "Fig. 1.5.1.6";
+    let figure = cells::figure(name);
     let mut printed: Vec<Point> = points(&cells::lattice_points(
         figure.field("Lattice points, obverse setting"),
     ));
     printed.retain(|p| *p != [(0, 1); 3]);
     printed.sort_unstable();
     assert_eq!(printed, obverse);
-    for cell in figure
-        .cells
-        .iter()
-        .filter(|c| ["(c)", "(d)"].contains(&c.part.as_str()))
-    {
+    for cell in figures.select(name, &figure, |c| ["(c)", "(d)"].contains(&c.part.as_str())) {
         let words = cell.described_as.to_lowercase();
         let to = if words.contains("primitive rhombohedral") {
             Hr::Rhombohedral
@@ -589,39 +617,52 @@ fn the_cells_are_centred_as_the_figures_print() {
             );
             Hr::Hexagonal(r, setting)
         };
-        compare(&figure, cell, hr, &obverse, LatticeCell::HR(to));
+        figures.compare(name, &figure, cell, (hr, &obverse), LatticeCell::HR(to));
     }
-    // Fig. 1.5.1.9 (p. 82): the C- and A-centred monoclinic cells of the rhombohedral lattice.
-    let figure = cells::figure("Fig. 1.5.1.9");
+    // Fig. 1.5.1.9: the C- and A-centred monoclinic cells.
+    let name = "Fig. 1.5.1.9";
+    let figure = cells::figure(name);
     let all = [Hr::C1, Hr::C2, Hr::C3, Hr::A1, Hr::A2, Hr::A3];
-    for cell in figure.cells.iter().filter(|c| !c.symbol.is_empty()) {
+    for cell in figures.select(name, &figure, |c| !c.symbol.is_empty()) {
         let to = variant(&all, &cell.symbol);
-        compare(&figure, cell, hr, &obverse, LatticeCell::HR(to));
+        figures.compare(name, &figure, cell, (hr, &obverse), LatticeCell::HR(to));
     }
-    // Fig. 1.5.1.5 (p. 81): the C-centred cells of tP, (a), and the F-centred cells of tI, (b).
-    let figure = cells::figure("Fig. 1.5.1.5");
+}
+
+/// Figs. 1.5.1.5 (p. 81), 1.5.1.7 and 1.5.1.8 (p. 82): the C-centred cells of tP and the F-centred
+/// cells of tI, the C-centred orthohexagonal cells and the triple hexagonal cells H of hP.
+fn tetragonal_and_hexagonal_figures(figures: &mut Figures) {
+    let name = "Fig. 1.5.1.5";
+    let figure = cells::figure(name);
     let body = centrings("I", None, None);
-    for cell in figure
-        .cells
-        .iter()
-        .filter(|c| subscript(&c.symbol).is_some())
-    {
+    for cell in figures.select(name, &figure, |c| subscript(&c.symbol).is_some()) {
         if cell.part == "(a)" {
             let to = LatticeCell::TP(variant(&Tp::ALL, &cell.symbol));
-            compare(&figure, cell, LatticeCell::TP(Tp::Conventional), &[], to);
+            let from = LatticeCell::TP(Tp::Conventional);
+            figures.compare(name, &figure, cell, (from, &[]), to);
         } else {
             let to = LatticeCell::TI(variant(&Ti::ALL, &cell.symbol));
-            compare(&figure, cell, LatticeCell::TI(Ti::Conventional), &body, to);
+            let from = LatticeCell::TI(Ti::Conventional);
+            figures.compare(name, &figure, cell, (from, &body), to);
         }
     }
-    // Fig. 1.5.1.7 (p. 82): the C-centred orthohexagonal cells of hP.
-    let figure = cells::figure("Fig. 1.5.1.7");
     let hp = LatticeCell::HP(Hp::Conventional);
-    for cell in figure.cells.iter().filter(|c| c.symbol.is_empty()) {
+    let name = "Fig. 1.5.1.7";
+    let figure = cells::figure(name);
+    for cell in figures.select(name, &figure, |c| c.symbol.is_empty()) {
         let to = variant(&Hp::ALL, &format!("C{}", cell_number(cell)));
-        compare(&figure, cell, hp, &[], LatticeCell::HP(to));
+        figures.compare(name, &figure, cell, (hp, &[]), LatticeCell::HP(to));
     }
-    // Figs. 1.5.1.3 and 1.5.1.4 (p. 80): the primitive cells of the I and F lattices.
+    let name = "Fig. 1.5.1.8";
+    let figure = cells::figure(name);
+    for cell in figures.select(name, &figure, |c| c.symbol == "H") {
+        let to = variant(&Hp::ALL, &format!("H{}", cell_number(cell)));
+        figures.compare(name, &figure, cell, (hp, &[]), LatticeCell::HP(to));
+    }
+}
+
+/// Figs. 1.5.1.3 and 1.5.1.4 (p. 80): the primitive cell of each I and F lattice.
+fn centred_figures(figures: &mut Figures) {
     for name in ["Fig. 1.5.1.3", "Fig. 1.5.1.4"] {
         let figure = cells::figure(name);
         let (centred, primitive) = (&figure.cells[0], &figure.cells[1]);
@@ -629,10 +670,27 @@ fn the_cells_are_centred_as_the_figures_print() {
         let letter = centred.symbol.as_str();
         let systems = ["Orthorhombic", "Tetragonal", "Cubic"].map(String::from);
         let changes = primitive_cells(letter, &systems);
-        assert!(!changes.is_empty(), "{name}");
+        figures.selected.insert(name.to_string(), changes.len());
+        let vectors = centrings(letter, None, None);
         for (from, to) in changes {
-            compare(&figure, primitive, from, &centrings(letter, None, None), to);
+            figures.compare(name, &figure, primitive, (from, &vectors), to);
         }
     }
-    assert!(compared > 0);
+}
+
+#[test]
+fn the_cells_are_centred_as_the_figures_print() {
+    let mut figures = Figures::default();
+    rhombohedral_figures(&mut figures);
+    tetragonal_and_hexagonal_figures(&mut figures);
+    centred_figures(&mut figures);
+    // Every figure of the transcription is read, each with cells, and each cell read compared.
+    let names: Vec<String> = figures.selected.keys().cloned().collect();
+    let mut all_figures = cells::figure_names();
+    all_figures.sort();
+    assert_eq!(names, all_figures);
+    for (name, n) in &figures.selected {
+        assert!(*n > 0, "{name}: no cells read");
+    }
+    assert_eq!(figures.compared, figures.selected);
 }

@@ -216,8 +216,11 @@ fn every_standard_setting_has_the_operators_of_the_table_of_magnetic_point_group
     }
     assert!(!black_white.is_empty(), "no black-and-white groups");
     // The table lists the black-and-white groups in the order of their keys.
-    let ordinals: Vec<usize> = black_white.iter().map(|g| g.ordinal()).collect();
-    assert_eq!(ordinals, (64..122).collect::<Vec<_>>());
+    let keys: Vec<MagneticPointGroup> = BlackWhitePointGroup::ALL
+        .iter()
+        .map(|&k| MagneticPointGroup::from(k))
+        .collect();
+    assert_eq!(black_white, keys);
 }
 
 #[test]
@@ -524,13 +527,7 @@ fn printed_group(symbol: &str) -> MagneticPointGroup {
 
 /// The rows of Table 1.5.8.3.
 fn magnetoelectric_types() -> Vec<Vec<String>> {
-    let doc = Document::parse(&common::read("references/itc/vol-d-table-1.5.8.3.md"));
-    let table = doc.tables().unwrap().remove(0);
-    assert_eq!(
-        table.header,
-        ["Type", "Inversions", "Terms", "Groups", "Number"]
-    );
-    table.rows
+    common::magnetic::table_1_5_8_3().rows
 }
 
 /// The inversions a group contains: −1 without time reversal, 1′ and −1′ with it.
@@ -563,10 +560,16 @@ fn the_symbols_of_the_magnetoelectric_table_name_the_122_groups() {
         assert_eq!(symbols.len().to_string(), row[4], "type {}", row[0]);
         seen.extend(symbols.into_iter().map(printed_group));
     }
-    assert_eq!(seen.len(), 122);
+    // All the magnetic point groups, "The overall number of the magnetic point groups of all
+    // three types" (p. 113), once each.
+    let all = common::printed_number(
+        "references/itc/vol-d-table-1.5.2.4.md",
+        "Magnetic point groups",
+    );
+    assert_eq!(seen.len(), all);
     seen.sort();
     seen.dedup();
-    assert_eq!(seen.len(), 122);
+    assert_eq!(seen.len(), all);
 }
 
 #[test]

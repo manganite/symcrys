@@ -701,8 +701,13 @@ fn cartesian_axis(name: &str) -> [f64; 3] {
 }
 
 /// A printed orientation (`twofold axis parallel to Ox1`, `mirror perpendicular to Ox1`) as the
-/// element and its Cartesian axis, the normal of a mirror.
-fn orientation(text: &str) -> (Element, [f64; 3]) {
+/// element and its Cartesian axis, the normal of a mirror, with the remark printed after it in
+/// brackets (`twofold axis at 45°`), if any.
+fn orientation(text: &str) -> (Element, [f64; 3], Option<&str>) {
+    let (text, remark) = match text.split_once(" (") {
+        Some((text, remark)) => (text, Some(remark.trim_end_matches(')'))),
+        None => (text, None),
+    };
     let (element, axis) = if let Some(axis) = text.strip_prefix("twofold axis parallel to ") {
         ("2", axis)
     } else if let Some(axis) = text.strip_prefix("mirror perpendicular to ") {
@@ -710,16 +715,20 @@ fn orientation(text: &str) -> (Element, [f64; 3]) {
     } else {
         panic!("unread orientation {text}")
     };
-    (Element::parse(element), cartesian_axis(axis))
+    (Element::parse(element), cartesian_axis(axis), remark)
 }
 
-/// ITC Vol. D § 1.1.4.10.4 (p. 25) prints the orientation of the diagrams of 2, 32 and 3m; the
-/// diagrams of § 1.1.4.10.6 (pp. 27–29) draw them with the other groups of their diagrams, which
-/// § 1.1.4.10.6 gives no orientation of its own. The standard setting of each group of such a
-/// diagram holds the element in the printed orientation where it holds that element at all: 32,
-/// 3m and -3m are the ITC standard settings 321, 3m1 and -3m1.
+/// ITC Vol. D § 1.1.4.10.4 (pp. 25–26) prints the orientation of the diagrams of 2, 32, 3m and,
+/// twice, -42m. Each printed orientation names one setting of its group, the one that holds the
+/// element along the printed axis: of 2, 32 and 3m and the first of -42m the ITC standard
+/// setting, of the second of -42m, a mirror perpendicular to Ox1 with the twofold axis at 45°,
+/// the setting -4m2. Where print gives a group one orientation, the diagrams of § 1.1.4.10.6
+/// (pp. 27–29), which give their groups none, draw it with the other groups of their diagrams in
+/// that orientation: the standard setting of each group of such a diagram holds the element along
+/// the printed axis where it holds the element at all, so that 32, 3m and -3m are the standard
+/// settings 321, 3m1 and -3m1.
 #[test]
-fn the_diagrams_of_the_groups_with_a_printed_orientation_are_the_standard_settings() {
+fn every_printed_orientation_of_a_diagram_names_one_setting_of_its_group() {
     let doc = Document::parse(&common::read("references/itc/vol-d-1.1.4.10-voigt.md"));
     let printed = doc
         .section("Orientations of the diagrams of § 1.1.4.10.4")
@@ -728,17 +737,53 @@ fn the_diagrams_of_the_groups_with_a_printed_orientation_are_the_standard_settin
         .unwrap()
         .remove(0);
     assert_eq!(printed.header, ["Diagram", "Group", "Orientation"]);
+    let orientations_of = |group: &str| printed.rows.iter().filter(|r| r[1] == group).count();
     let diagrams = diagrams();
+    let mut named: Vec<(String, Setting<CrystalClass>)> = Vec::new();
     let mut checked = 0;
     for row in &printed.rows {
-        let (element, axis) = orientation(&row[2]);
-        let group = class_of(&row[1], false);
+        let (element, axis, remark) = orientation(&row[2]);
+        let class = class_of(&row[1], false);
+        let holding: Vec<Setting<CrystalClass>> = class
+            .settings()
+            .iter()
+            .copied()
+            // The axes of the standard setting: hexagonal axes for the trigonal groups.
+            .filter(|s| s.axes() == class.standard_setting().axes())
+            .filter(|&s| has_element(s, element, Some(axis)))
+            .collect();
+        assert_eq!(holding.len(), 1, "{} {}: one setting", row[0], row[2]);
+        let s = holding[0];
+        if let Some(remark) = remark {
+            // `twofold axis at 45°`: a twofold axis at that angle to Ox1, normal to Ox3.
+            let angle: f64 = remark
+                .strip_prefix("twofold axis at ")
+                .and_then(|a| a.strip_suffix('°'))
+                .unwrap_or_else(|| panic!("unread remark {remark}"))
+                .parse()
+                .unwrap();
+            let (c, d) = (angle.to_radians().cos(), angle.to_radians().sin());
+            assert!(
+                [[c, d, 0.0], [c, -d, 0.0]].iter().any(|&u| has_element(
+                    s,
+                    Element::parse("2"),
+                    Some(u)
+                )),
+                "{} {}: {remark}",
+                row[0],
+                row[2]
+            );
+        }
         assert!(
-            has_element(group.standard_setting(), element, Some(axis)),
-            "{}: {}",
-            row[1],
-            row[2]
+            !named.iter().any(|(_, other)| *other == s),
+            "{}: two orientations name {s}",
+            row[0]
         );
+        named.push((row[0].clone(), s));
+        if orientations_of(&row[1]) != 1 {
+            continue;
+        }
+        assert_eq!(s, class.standard_setting(), "{} {}", row[0], row[2]);
         for d in diagrams
             .iter()
             .filter(|d| d.printed_groups.split(", ").any(|g| g == row[1]))
@@ -758,6 +803,11 @@ fn the_diagrams_of_the_groups_with_a_printed_orientation_are_the_standard_settin
         }
     }
     assert!(checked > 0);
+    // Of a group with several printed orientations, one names the standard setting.
+    for row in printed.rows.iter().filter(|r| orientations_of(&r[1]) > 1) {
+        let standard = class_of(&row[1], false).standard_setting();
+        assert!(named.iter().any(|(_, s)| *s == standard), "{}", row[1]);
+    }
 }
 
 /// ITC Vol. D § 1.1.4.10.6.2 (p. 27): the monoclinic diagrams, drawn with the orientation their

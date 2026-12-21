@@ -9,7 +9,9 @@ mod common;
 
 use std::collections::BTreeSet;
 
-use common::markdown::{Document, Section};
+use common::coordinates::operation as pair;
+use common::frieze::printed_pages;
+use common::markdown::Document;
 use symcrys::frieze_groups::FriezeGroup;
 use symcrys::plane_point_groups::{PlaneCrystalSystem, PlanePointGroup};
 use symcrys::{
@@ -27,39 +29,6 @@ fn r(n: i64, d: i64) -> Rational {
 fn number(s: &str) -> Rational {
     let (n, d) = s.split_once('/').unwrap_or((s, "1"));
     r(n.parse().unwrap(), d.parse().unwrap())
-}
-
-/// A coordinate pair such as `-x+1/2,y` as the affine operation that maps x, y onto it.
-fn pair(s: &str) -> AffineOp<2> {
-    let mut w = [[0; 2]; 2];
-    let mut t = [Rational::ZERO; 2];
-    for (i, component) in s.split(',').enumerate() {
-        let mut terms: Vec<String> = Vec::new();
-        for c in component.chars() {
-            if (c == '+' || c == '-') && terms.last().is_some_and(|t| !t.is_empty()) {
-                terms.push(String::new());
-            }
-            if terms.is_empty() {
-                terms.push(String::new());
-            }
-            terms.last_mut().unwrap().push(c);
-        }
-        for term in terms {
-            let (sign, body) = match term.strip_prefix('-') {
-                Some(b) => (-1, b),
-                None => (1, term.trim_start_matches('+')),
-            };
-            match body {
-                "x" => w[i][0] += sign,
-                "y" => w[i][1] += sign,
-                f => {
-                    let v = number(f);
-                    t[i] = t[i].checked_add(if sign < 0 { -v } else { v }).unwrap();
-                }
-            }
-        }
-    }
-    AffineOp::new(Matrix::new(w), Vector::new(t), NonMagnetic).unwrap()
 }
 
 /// An operation with its translation along a reduced into [0, 1): modulo the lattice ℤa.
@@ -156,34 +125,11 @@ fn seitz(symbol: &str) -> AffineOp<2> {
     AffineOp::new(Matrix::new(w), Vector::new([t[0], t[1]]), NonMagnetic).unwrap()
 }
 
-struct Printed<'a> {
-    number: u8,
-    symbol: &'a str,
-    section: Section<'a>,
-}
-
-fn printed_groups(document: &Document) -> Vec<Printed<'_>> {
-    document
-        .sections()
-        .into_iter()
-        .filter(|s| s.level == 2 && !s.heading.starts_with("Table"))
-        .map(|section| {
-            let (number, rest) = section.heading.split_once(" — ").expect("n — symbol");
-            let symbol = rest.split_once(',').expect("symbol, page").0;
-            Printed {
-                number: number.parse().unwrap(),
-                symbol,
-                section,
-            }
-        })
-        .collect()
-}
-
 #[test]
 fn the_point_group_of_every_frieze_group_is_the_setting_its_page_prints() {
     let text = common::read(FRIEZE_GROUPS);
     let document = Document::parse(&text);
-    for (p, &g) in printed_groups(&document).iter().zip(FriezeGroup::ALL) {
+    for (p, &g) in printed_pages(&document).iter().zip(FriezeGroup::ALL) {
         // The headline names the group; its setting has the linear parts of the group as its
         // operations: x, −y for `p11m` and `p11g`, the setting `11m`.
         let point = g.standard_setting().point_group();
@@ -241,7 +187,8 @@ fn the_point_group_of_every_frieze_group_is_the_setting_its_page_prints() {
 fn every_frieze_group_is_as_its_page_of_part_2_prints_it() {
     let text = common::read(FRIEZE_GROUPS);
     let document = Document::parse(&text);
-    let printed = printed_groups(&document);
+    let printed = printed_pages(&document);
+    // The pages of the transcription, a count of the file, not a printed number.
     assert_eq!(printed.len(), 7);
     let mut operations_compared = 0;
     for (p, &g) in printed.iter().zip(FriezeGroup::ALL) {

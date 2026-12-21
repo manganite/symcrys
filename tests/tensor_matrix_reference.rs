@@ -589,7 +589,13 @@ fn the_pyromagnetic_vector_has_the_printed_forms() {
         Layout::Vector,
         MagneticTensorProperty::Ferromagnetic,
     );
-    assert_eq!(listed, 31);
+    assert_eq!(
+        listed,
+        common::printed_number(
+            "references/newnham/tables-8.1-9.1-13.1-14.3-14.4-14.5.md",
+            "Pyromagnetic groups"
+        )
+    );
 }
 
 /// Newnham Table 14.4 (p. 140) with its errata (see the transcription): the magnetoelectric tensor
@@ -604,7 +610,13 @@ fn the_magnetoelectric_tensor_has_the_printed_forms() {
         Layout::Square,
         MagneticTensorProperty::Magnetoelectric,
     );
-    assert_eq!(listed, 58);
+    assert_eq!(
+        listed,
+        common::printed_number(
+            "references/newnham/tables-8.1-9.1-13.1-14.3-14.4-14.5.md",
+            "Magnetoelectric groups"
+        )
+    );
 }
 
 /// Newnham Table 14.5 (pp. 144–145) with its errata (see the transcription): the piezomagnetic
@@ -619,7 +631,13 @@ fn the_piezomagnetic_matrix_has_the_printed_forms() {
         Layout::ThreeBySix,
         MagneticTensorProperty::Piezomagnetic,
     );
-    assert_eq!(listed, 66);
+    assert_eq!(
+        listed,
+        common::printed_number(
+            "references/newnham/tables-8.1-9.1-13.1-14.3-14.4-14.5.md",
+            "Piezomagnetic groups"
+        )
+    );
 }
 
 /// The printed entries are read as linear combinations of their coefficients, and a printed

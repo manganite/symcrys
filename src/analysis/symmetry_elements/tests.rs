@@ -1712,7 +1712,7 @@ fn the_symmetry_elements_of_the_crystal_classes_are_those_of_the_printed_operati
     let mut entries = 0;
     for entry in crate::tests::general_positions() {
         let (short, axes) = (entry.short.as_str(), entry.axes.as_str());
-        let linear: Vec<Matrix<i64, 3>> = entry.triplets.iter().map(|t| t.linear).collect();
+        let linear: Vec<Matrix<i64, 3>> = entry.triplets.clone();
         let setting = CrystalClass::ALL
             .iter()
             .flat_map(|g| g.settings())

@@ -135,7 +135,12 @@ fn every_symbol_of_the_table_of_magnetic_point_groups_is_read_as_its_group() {
             Ok(class_key)
         );
     }
-    assert_eq!((count, seen.len()), (122, 122));
+    // All the magnetic point groups (p. 113), once each.
+    let all = common::printed_number(
+        "references/itc/vol-d-table-1.5.2.4.md",
+        "Magnetic point groups",
+    );
+    assert_eq!((count, seen.len()), (all, all));
     // The erratum as printed names no group.
     assert!("2'2'".parse::<MagneticPointGroup>().is_err());
 }
@@ -143,14 +148,21 @@ fn every_symbol_of_the_table_of_magnetic_point_groups_is_read_as_its_group() {
 #[test]
 fn every_symbol_of_the_magnetoelectric_table_is_read_as_one_group() {
     let mut seen = BTreeSet::new();
-    for row in rows("references/itc/vol-d-table-1.5.8.3.md") {
+    for row in common::magnetic::table_1_5_8_3().rows {
         for symbol in row[3].split(", ") {
             let read: MagneticPointGroup =
                 symbol.parse().unwrap_or_else(|e| panic!("{symbol}: {e}"));
             seen.insert(read);
         }
     }
-    assert_eq!(seen.len(), 122);
+    // All the magnetic point groups (p. 113).
+    assert_eq!(
+        seen.len(),
+        common::printed_number(
+            "references/itc/vol-d-table-1.5.2.4.md",
+            "Magnetic point groups"
+        )
+    );
 }
 
 #[test]

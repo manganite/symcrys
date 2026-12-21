@@ -9,8 +9,8 @@ Transcription conventions: a leading minus sign is an overbar (`-4`); `inf` is t
 Numbers in parentheses are the numbers of independent nonzero tensor components as printed. `+`:
 the property occurs; `-`: it is forbidden. `(a)`, `(b)`: printed footnotes.
 
-Printed header notes: for first-rank tensors the direction [uvw] of the property vector is given.
-The numbers of classes that the caption prints are in the last section.
+The caption (p. 738): for first-rank tensors the direction [uvw] of the property vector is given.
+The numbers of classes that the title and the caption print are in the last section.
 
 | System       | Laue class   | Group | Rank-1 (pyroelectricity)   | Rank-3 (piezo/SHG) | Enantiomorphism | Axial rank-2 (optical activity) |
 |--------------|--------------|-------|----------------------------|--------------------|-----------------|---------------------------------|
@@ -41,15 +41,17 @@ The numbers of classes that the caption prints are in the last section.
 Printed footnotes: (a) = dagger: unique axis b. (b) = double dagger:
 hexagonal axes.
 
-## Numbers printed in the caption, p. 738
+## Numbers printed in the title and the caption, p. 738
 
-The numbers of crystal classes that the caption of the table prints, each with the property it
-counts; transcribed from the page image on 2026-12-21. The sentence as printed: "There are 10
-pyroelectric, 20 piezoelectric, 11 enantiomorphic and 15 optically active crystal classes."
+The numbers of classes that the title and the caption of the table print, with the words they are
+printed in; transcribed from the page image on 2026-12-21. "Count" names what a number counts, in
+the words of this file.
 
-| Classes | Number |
-|---|---|
-| pyroelectric | 10 |
-| piezoelectric | 20 |
-| enantiomorphic | 11 |
-| optically active | 15 |
+| Count | Number | As printed |
+|---|---|---|
+| Laue classes | 11 | "The 11 Laue classes, the 21 noncentrosymmetric crystallographic point groups (crystal classes) and the occurrence (+) of specific crystal properties" (title) |
+| Noncentrosymmetric classes | 21 | "The 11 Laue classes, the 21 noncentrosymmetric crystallographic point groups (crystal classes) and the occurrence (+) of specific crystal properties" (title) |
+| Pyroelectric classes | 10 | "There are 10 pyroelectric, 20 piezoelectric, 11 enantiomorphic and 15 optically active crystal classes." (caption) |
+| Piezoelectric classes | 20 | "There are 10 pyroelectric, 20 piezoelectric, 11 enantiomorphic and 15 optically active crystal classes." (caption) |
+| Enantiomorphic classes | 11 | "There are 10 pyroelectric, 20 piezoelectric, 11 enantiomorphic and 15 optically active crystal classes." (caption) |
+| Optically active classes | 15 | "There are 10 pyroelectric, 20 piezoelectric, 11 enantiomorphic and 15 optically active crystal classes." (caption) |

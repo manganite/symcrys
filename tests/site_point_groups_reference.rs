@@ -184,18 +184,15 @@ fn class_setting(short: &str, axes: &str) -> Setting<CrystalClass> {
 
 #[test]
 fn every_point_direction_and_face_of_a_crystal_class_has_the_printed_site_symmetry_group() {
-    let doc = Document::parse(&common::read(
-        "references/itc/vol-a-table-3.2.3.2-wyckoff-positions.md",
-    ));
-    let rows = doc.tables().unwrap().remove(0).rows;
+    let rows = common::point_positions::positions();
     let values = VALUES.map(|v| Rational::try_from(v).unwrap());
     let mut sites = 0;
     for row in &rows {
-        let (short, axes, letter, oriented) = (&row[0], &row[1], &row[4], &row[5]);
+        let (short, axes, letter, oriented) = (&row.short, &row.axes, &row.letter, &row.site);
         let s = class_setting(short, axes);
         let expected = class(&group_of(oriented)).unwrap_or_else(|| panic!("{oriented}"));
         let what = format!("{short} {axes} {letter} {oriented}");
-        let first = row[6].split(' ').next().unwrap();
+        let first = row.first();
         // The point of the first coordinates.
         let x = point::<3>(first, &values);
         let site = s.site_symmetry(x).unwrap();
@@ -216,7 +213,7 @@ fn every_point_direction_and_face_of_a_crystal_class_has_the_printed_site_symmet
         let found = site.point_group().unwrap();
         assert_eq!(found.key(), expected, "{what}: direction");
         check_change(&found, standard.operations(), &site.group, &what);
-        let hkl = Hkl(integers::<3>(&row[7]));
+        let hkl = Hkl(integers::<3>(&row.face));
         let site = s.site_symmetry(hkl).unwrap();
         for op in &site.group {
             assert_eq!(op.face(hkl).unwrap(), hkl, "{what}");
@@ -401,17 +398,10 @@ fn faces_and_points_of_magnetic_point_groups_have_the_derived_magnetic_site_symm
         ("-1'", "-1", "o", Site::Point, "-1'"),
         ("-1'", "-1", "a", Site::Face, "1"),
     ];
-    let doc = Document::parse(&common::read(
-        "references/itc/vol-a-table-3.2.3.2-wyckoff-positions.md",
-    ));
-    let rows = doc.tables().unwrap().remove(0).rows;
     let values = VALUES.map(|v| Rational::try_from(v).unwrap());
     for (symbol, family_symbol, letter, site, magnetic) in cases {
-        let row = rows
-            .iter()
-            .find(|r| r[0] == family_symbol && r[1].is_empty() && r[4] == letter)
-            .unwrap_or_else(|| panic!("no position {family_symbol} {letter}"));
-        let printed = &row[5];
+        let row = common::point_positions::position(family_symbol, "", letter);
+        let printed = &row.site;
         let s: Setting<MagneticPointGroup> = symbol.parse().unwrap();
         assert_eq!(
             s.key().crystal_class().to_string(),
@@ -421,7 +411,7 @@ fn faces_and_points_of_magnetic_point_groups_have_the_derived_magnetic_site_symm
         let what = format!("{symbol} {letter} {printed} {magnetic}");
         let (found, ops, family) = match site {
             Site::Face => {
-                let hkl = Hkl(integers::<3>(&row[7]));
+                let hkl = Hkl(integers::<3>(&row.face));
                 let site = s.site_symmetry(hkl).unwrap();
                 let family = s.family_group_map().setting().site_symmetry(hkl).unwrap();
                 (
@@ -431,7 +421,7 @@ fn faces_and_points_of_magnetic_point_groups_have_the_derived_magnetic_site_symm
                 )
             }
             Site::Point => {
-                let x = point::<3>(row[6].split(' ').next().unwrap(), &values);
+                let x = point::<3>(row.first(), &values);
                 let site = s.site_symmetry(x).unwrap();
                 let family = s.family_group_map().setting().site_symmetry(x).unwrap();
                 (

@@ -2,9 +2,8 @@
 
 Source: _International Tables for Crystallography_, Vol. D, 2nd edition (2013), Chapter 1.5
 (A. S. Borovik-Romanov, H. Grimmer, M. Kenzelmann, "Magnetic properties"), Table 1.5.2.4 "List of
-the magnetic classes in which ferromagnetism is admitted", printed p. 113, and the sentence of
-§ 1.5.1.1 (p. 107) on the magnetization M in the last section. Transcribed 2026-11-20, primes and
-overbars as printed.
+the magnetic classes in which ferromagnetism is admitted", printed p. 113, with the numbers that
+the text beside it prints. Transcribed 2026-11-20, primes and overbars as printed.
 
 The table has six parts, (a) triclinic to (f) hexagonal; no cubic group admits ferromagnetism. The
 number of groups that the text beside it prints is in the section "Numbers printed beside the
@@ -52,20 +51,10 @@ the axis 2'.
 
 ## Numbers printed beside the table, p. 113
 
-The number that the text of § 1.5.2.1 beside the table prints, with the words it is printed in;
-transcribed from the page image on 2026-12-21.
+The numbers that the text of § 1.5.2.1 beside the table prints, with the words they are printed
+in; transcribed from the page image on 2026-12-21.
 
 | Count | Number | As printed |
 |---|---|---|
 | Groups of the table | 31 | "Only 31 magnetic point groups allow ferromagnetism." |
-
-## The magnetization as § 1.5.1.1 prints it, p. 107
-
-The sentence of § 1.5.1.1 that states the kind of the magnetization M (the magnetic moment per unit
-volume), transcribed from the page image on 2026-12-21; bold vectors as plain letters. Its
-behaviour under time inversion is stated on p. 134 (`vol-d-table-1.5.7.1.md`, "The tensor as
-§ 1.5.7.1 prints it").
-
-| Statement | As printed |
-|---|---|
-| Rank and kind | All three vectors H, M and B are axial vectors (see Section 1.1.4.5.3), the symmetry of which is ∞/m. |
+| Magnetic point groups | 122 | "The overall number of the magnetic point groups of all three types is 122." |

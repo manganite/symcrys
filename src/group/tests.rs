@@ -12,17 +12,7 @@ use proptest::prelude::*;
 fn general_positions() -> Vec<(String, String, Vec<Matrix<i64, 3>>)> {
     crate::tests::general_positions()
         .into_iter()
-        .map(|e| {
-            let linear = e
-                .triplets
-                .iter()
-                .map(|t| {
-                    assert!(t.constant.is_zero(), "{} {}", e.short, e.axes);
-                    t.linear
-                })
-                .collect();
-            (e.short, e.axes, linear)
-        })
+        .map(|e| (e.short, e.axes, e.triplets))
         .collect()
 }
 

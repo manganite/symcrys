@@ -186,6 +186,24 @@ pub struct FigureCell {
     pub described_as: String,
 }
 
+/// The names of the figures of the transcription, `Fig. 1.5.1.3` to `Fig. 1.5.1.9`, in order.
+pub fn figure_names() -> Vec<String> {
+    let doc = Document::parse(&super::read(FIGURES));
+    let names: Vec<String> = doc
+        .sections()
+        .iter()
+        .filter(|s| s.level == 2 && s.heading.starts_with("Fig. "))
+        .map(|s| {
+            s.heading
+                .split_once(',')
+                .map_or(s.heading, |(n, _)| n)
+                .to_string()
+        })
+        .collect();
+    assert!(!names.is_empty(), "no figures");
+    names
+}
+
 /// The figure `name` (`"Fig. 1.5.1.6"`).
 pub fn figure(name: &str) -> Figure {
     let doc = Document::parse(&super::read(FIGURES));

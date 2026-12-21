@@ -9,6 +9,7 @@ mod common;
 
 use std::collections::BTreeSet;
 
+use common::coordinates::{coordinates, operation as pair};
 use common::keys::{plane_group, plane_point_group};
 use common::markdown::{Document, Table};
 use common::plane_groups::{PLANE_GROUPS, pages};
@@ -17,47 +18,9 @@ use symcrys::plane_groups::PlaneGroup;
 use symcrys::plane_point_groups::{PlaneCrystalSystem, PlanePointGroup};
 use symcrys::{AffineOp, CatalogueKey, Matrix, NonMagnetic, Rational, Setting, Vector};
 
-fn r(n: i64, d: i64) -> Rational {
-    Rational::new(n, d).unwrap()
-}
-
-/// A coordinate pair such as `-x+1/2,y+1/2` as the affine operation that maps x, y onto it.
-fn pair(s: &str) -> AffineOp<2> {
-    let mut w = [[0; 2]; 2];
-    let mut t = [Rational::ZERO; 2];
-    for (i, component) in s.split(',').enumerate() {
-        let mut terms: Vec<String> = Vec::new();
-        for c in component.chars() {
-            if (c == '+' || c == '-') && terms.last().is_some_and(|t| !t.is_empty()) {
-                terms.push(String::new());
-            }
-            if terms.is_empty() {
-                terms.push(String::new());
-            }
-            terms.last_mut().unwrap().push(c);
-        }
-        for term in terms {
-            let (sign, body) = match term.strip_prefix('-') {
-                Some(b) => (-1, b),
-                None => (1, term.trim_start_matches('+')),
-            };
-            match body {
-                "x" => w[i][0] += sign,
-                "y" => w[i][1] += sign,
-                f => {
-                    let (n, d) = f.split_once('/').unwrap_or((f, "1"));
-                    let v = r(sign * n.parse::<i64>().unwrap(), d.parse().unwrap());
-                    t[i] = t[i].checked_add(v).unwrap();
-                }
-            }
-        }
-    }
-    AffineOp::new(Matrix::new(w), Vector::new(t), NonMagnetic).unwrap()
-}
-
 /// A printed vector `1/2,1/2`.
 fn vector(s: &str) -> [Rational; 2] {
-    let (w, t) = common::frieze::coordinates(s);
+    let (w, t) = coordinates(s);
     assert_eq!(w, Matrix::new([[0; 2]; 2]), "a vector: {s}");
     [t[0], t[1]]
 }
