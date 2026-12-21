@@ -22,7 +22,7 @@ fn every_description_of_a_list_in_the_itc_baseline_gives_what_symcrys_gives() {
         };
         let group: PlaneGroup = plane_group(key).unwrap_or_else(|| panic!("no plane group {key}"));
         let got: Value = group
-            .default_setting()
+            .standard_setting()
             .operations()
             .iter()
             .map(|op| record(&op.describe().unwrap()))

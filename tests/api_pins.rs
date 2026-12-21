@@ -41,7 +41,7 @@ enum Expected {
         printed: &'static str,
         key: &'static str,
     },
-    /// The list of settings has one more after the pinned ones, `symbol`, not the default.
+    /// The list of settings has one more after the pinned ones, `symbol`, not the standard setting.
     AddedSetting { symbol: &'static str },
 }
 

@@ -8,6 +8,10 @@ use std::str::FromStr;
 use super::integer::gcd_u128 as gcd;
 use crate::error::{Error, Result};
 
+/// The operation of an error made in this module, which the public method that the caller
+/// called names after itself.
+const OPERATION: &str = "arithmetic of rationals";
+
 /// An exact rational number `n/d` in lowest terms.
 ///
 /// The denominator is positive, and numerator and denominator have a magnitude below 2⁶³ (so
@@ -36,14 +40,14 @@ impl Rational {
         crate::error::named("Rational::new", || {
             if den == 0 {
                 return Err(Error::DivisionByZero {
-                    operation: "Rational::new",
+                    operation: OPERATION,
                 });
             }
             Self::from_signed(
                 (num < 0) != (den < 0),
                 u128::from(num.unsigned_abs()),
                 u128::from(den.unsigned_abs()),
-                "Rational::new",
+                OPERATION,
             )
         })
     }
@@ -57,7 +61,7 @@ impl Rational {
     /// denominator does not fit (2⁶³ and more, 10⁻³⁰).
     pub fn from_f64(x: f64) -> Result<Self> {
         crate::error::named("Rational::from_f64", || {
-            super::fraction::exact_value(x, "Rational::from_f64")
+            super::fraction::exact_value(x, OPERATION)
         })
     }
 
@@ -162,7 +166,7 @@ impl Rational {
         crate::error::named("Rational::recip", || {
             if self.num == 0 {
                 return Err(Error::DivisionByZero {
-                    operation: "Rational::recip",
+                    operation: OPERATION,
                 });
             }
             Ok(Self {
@@ -196,7 +200,7 @@ impl Rational {
                 sum < 0,
                 sum.unsigned_abs(),
                 (b1 * d).unsigned_abs(),
-                "Rational::checked_add",
+                OPERATION,
             )
         })
     }
@@ -209,7 +213,7 @@ impl Rational {
     pub fn checked_sub(self, other: Self) -> Result<Self> {
         crate::error::named("Rational::checked_sub", || {
             self.checked_add(-other).map_err(|_| Error::Overflow {
-                operation: "Rational::checked_sub",
+                operation: OPERATION,
             })
         })
     }
@@ -233,7 +237,7 @@ impl Rational {
                 (self.num < 0) != (other.num < 0),
                 (a / g1) * (c / g2),
                 (b / g2) * (d / g1),
-                "Rational::checked_mul",
+                OPERATION,
             )
         })
     }
@@ -247,10 +251,10 @@ impl Rational {
     pub fn checked_div(self, other: Self) -> Result<Self> {
         crate::error::named("Rational::checked_div", || {
             let recip = other.recip().map_err(|_| Error::DivisionByZero {
-                operation: "Rational::checked_div",
+                operation: OPERATION,
             })?;
             self.checked_mul(recip).map_err(|_| Error::Overflow {
-                operation: "Rational::checked_div",
+                operation: OPERATION,
             })
         })
     }
@@ -313,7 +317,7 @@ impl TryFrom<i64> for Rational {
         crate::error::named("Rational::try_from", || {
             if n == i64::MIN {
                 return Err(Error::Overflow {
-                    operation: "Rational::try_from",
+                    operation: OPERATION,
                 });
             }
             Ok(Self { num: n, den: 1 })
@@ -362,6 +366,7 @@ impl FromStr for Rational {
     fn from_str(s: &str) -> Result<Self> {
         crate::error::named("Rational::from_str", || {
             let parse_error = || Error::Parse {
+                operation: OPERATION,
                 input: s.to_string(),
                 expected: "an integer n or a fraction n/d of integers".into(),
             };
@@ -373,7 +378,7 @@ impl FromStr for Rational {
                 }
                 // Only the size of the integer can fail here: the text is a sign and digits.
                 t.parse::<i128>().map_err(|_| Error::Overflow {
-                    operation: "Rational::from_str",
+                    operation: OPERATION,
                 })
             };
             let (num, den) = match s.split_once('/') {
@@ -382,7 +387,7 @@ impl FromStr for Rational {
             };
             if den == 0 {
                 return Err(Error::DivisionByZero {
-                    operation: "Rational::from_str",
+                    operation: OPERATION,
                 });
             }
             Self::from_signed(

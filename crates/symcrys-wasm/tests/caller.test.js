@@ -16,6 +16,7 @@ import {
   CartesianOp,
   CoordinateChange,
   CrystalClass,
+  EPSILON,
   FriezeGroup,
   Hkl,
   LineGroup,
@@ -103,7 +104,7 @@ const point = (text) => text.split(',').map((x) => Rational.parse(x));
 const written = (p) => p.map(String).join(',');
 
 test('the operations of m-3m written to six decimals are m-3m, with the face forms of print', () => {
-  const setting = CrystalClass.of('m-3m').defaultSetting();
+  const setting = CrystalClass.of('m-3m').standardSetting();
   const ops = rounded(setting);
   const group = new CartesianGroup(ops);
   assert.ok(Object.isFrozen(group));
@@ -148,7 +149,7 @@ test('the operations of m-3m written to six decimals are m-3m, with the face for
 });
 
 test('the Cartesian group of 4mm gives the face forms of print', () => {
-  const group = CrystalClass.of('4mm').defaultSetting().cartesianGroup();
+  const group = CrystalClass.of('4mm').standardSetting().cartesianGroup();
   for (const form of faces('4mm')) {
     const site = group.siteSymmetry(form.face);
     assert.equal(site.multiplicity, form.multiplicity, form.letter);
@@ -210,7 +211,7 @@ test('the Cartesian generators of every setting are its Cartesian operations at 
   // P4/mmm: (2) −x,−y,z; (3) −y,x,z; (5) −x,y,−z; (9) −x,−y,−z, in the orthonormal frame the
   // matrices W themselves.
   assert.deepEqual(
-    CrystalClass.of('4/mmm').defaultSetting().cartesianGenerators().map((op) => op.matrix()),
+    CrystalClass.of('4/mmm').standardSetting().cartesianGenerators().map((op) => op.matrix()),
     [
       [[-1, 0, 0], [0, -1, 0], [0, 0, 1]],
       [[0, -1, 0], [1, 0, 0], [0, 0, 1]],
@@ -219,10 +220,10 @@ test('the Cartesian generators of every setting are its Cartesian operations at 
     ],
   );
   // A grey group: the generators of its class, then time reversal 1′.
-  const grey = MagneticPointGroup.of("4/mmm1'").defaultSetting().cartesianGenerators();
+  const grey = MagneticPointGroup.of("4/mmm1'").standardSetting().cartesianGenerators();
   assert.deepEqual(grey.map((op) => op.timeReversal()), [false, false, false, false, true]);
   assert.deepEqual(grey[4].matrix(), [[1, 0, 0], [0, 1, 0], [0, 0, 1]]);
-  throwsError(() => PlaneGroup.of('p2').defaultSetting().cartesianGenerators(), TypeError, 'Setting.cartesianGenerators');
+  throwsError(() => PlaneGroup.of('p2').standardSetting().cartesianGenerators(), TypeError, 'Setting.cartesianGenerators');
 });
 
 test('the groups of a caller in any orientation are identified, without a setting', () => {
@@ -235,14 +236,14 @@ test('the groups of a caller in any orientation are identified, without a settin
   assert.equal(found.key(), PlanePointGroup.of('4mm'));
   assert.equal(found.setting(), undefined);
   assert.equal(found.correspondence().length, 2);
-  // The orientation R turns the default setting onto the caller's frame: each operation of the
-  // caller is R·C·Rᵀ of the operation C of the default setting that the correspondence names, and
+  // The orientation R turns the standard setting onto the caller's frame: each operation of the
+  // caller is R·C·Rᵀ of the operation C of the standard setting that the correspondence names, and
   // each operation of the group made exact is R·C·Rᵀ of one of them.
   const r = found.orientation();
   assert.ok(distance(product(r, transpose(r)), identity(2)) < 1e-12);
   assert.ok(Math.abs(r[0][0] * r[1][1] - r[0][1] * r[1][0] - 1) < 1e-12);
-  const defaults = PlanePointGroup.of('4mm').defaultSetting().cartesianOperations();
-  const turned = defaults.map((c) => product(product(r, c.matrix()), transpose(r)));
+  const standard = PlanePointGroup.of('4mm').standardSetting().cartesianOperations();
+  const turned = standard.map((c) => product(product(r, c.matrix()), transpose(r)));
   for (const [i, j] of found.correspondence().entries()) {
     assert.ok(distance(turned[j], plane.operations()[i].matrix()) < 1e-12, `operation ${i}`);
   }
@@ -252,9 +253,9 @@ test('the groups of a caller in any orientation are identified, without a settin
   // The line: the reflection, m, in the one orientation of the line.
   const line = new CartesianGroup([new CartesianOp([[-1]])]).pointGroup();
   assert.equal(line.key(), LinePointGroup.of('m'));
-  assert.ok(line.setting().isDefault());
+  assert.ok(line.setting().isStandard());
   // 6/mmm written to six decimals: √3/2 carries an error, which the default tolerance takes.
-  const hexagonal = new CartesianGroup(rounded(CrystalClass.of('6/mmm').defaultSetting()));
+  const hexagonal = new CartesianGroup(rounded(CrystalClass.of('6/mmm').standardSetting()));
   assert.ok(hexagonal.maxDeviation() > 0 && hexagonal.maxDeviation() < 1e-6);
   assert.ok(hexagonal.operatorDeviation() > 0);
   assert.equal(hexagonal.pointGroup().key(), CrystalClass.of('6/mmm'));
@@ -364,18 +365,43 @@ test('the refusals of Cartesian operations and groups name the operation called'
   throwsError(() => new CartesianGroup(new CartesianOp([[1]])), TypeError, 'CartesianGroup');
   throwsError(() => new CartesianGroup([new CartesianOp([[1]])], { tolerance: '1' }), TypeError, 'CartesianGroup');
   throwsKind(() => new CartesianGroup([new CartesianOp([[1]])], { tolerance: -1 }), 'InvalidTolerance');
-  throwsKind(() => new CartesianGroup([new CartesianOp([[1, 0.1], [0, 1]])]), 'NotOrthogonal', { index: 0, deviation: 0.1 });
+  throwsKind(() => new CartesianGroup([new CartesianOp([[1, 0.1], [0, 1]])]), 'NotOrthogonal', { operation: 'CartesianGroup', index: 0, deviation: 0.1 });
   const s = (2 * Math.PI) / 7;
   throwsKind(() => new CartesianGroup([new CartesianOp([[Math.cos(s), -Math.sin(s)], [Math.sin(s), Math.cos(s)]])]), 'NotCrystallographicOrder');
-  const group = CrystalClass.of('mmm').defaultSetting().cartesianGroup();
+  const group = CrystalClass.of('mmm').standardSetting().cartesianGroup();
   throwsKind(() => group.siteSymmetry([0, 0, 0]), 'ZeroVector', { operation: 'CartesianGroup.siteSymmetry' });
   throwsKind(() => group.orbit([NaN, 0, 1]), 'NotFinite', { operation: 'CartesianGroup.orbit' });
   throwsKind(() => group.orbit([0, 0, 1], { tolerance: 2 }), 'InvalidTolerance');
   throwsError(() => group.siteSymmetry([0, 1]), RangeError, 'CartesianGroup.siteSymmetry');
   throwsError(() => group.siteSymmetry([new Rational(1, 2), 0, 0]), TypeError, 'CartesianGroup.siteSymmetry');
   throwsError(() => group.orbit('001'), TypeError, 'CartesianGroup.orbit');
-  throwsError(() => PlaneGroup.of('p2').defaultSetting().cartesianGroup(), TypeError, 'Setting.cartesianGroup');
-  throwsError(() => PlaneGroup.of('p2').defaultSetting().cartesianOperations(), TypeError, 'Setting.cartesianOperations');
+  throwsError(() => PlaneGroup.of('p2').standardSetting().cartesianGroup(), TypeError, 'Setting.cartesianGroup');
+  throwsError(() => PlaneGroup.of('p2').standardSetting().cartesianOperations(), TypeError, 'Setting.cartesianOperations');
+});
+
+test('a group keeps the tolerance it was made within', () => {
+  // The printed general position of 6/mmm written to three decimals: not orthogonal within the
+  // default tolerance, a group within 10⁻³ whose operations made exact are those of the setting.
+  const setting = CrystalClass.of('6/mmm').standardSetting();
+  const threeDecimals = setting
+    .cartesianOperations()
+    .map((op) => new CartesianOp(op.matrix().map((row) => row.map((x) => Math.round(x * 1e3) / 1e3))));
+  throwsKind(() => new CartesianGroup(threeDecimals), 'NotOrthogonal');
+  const group = new CartesianGroup(threeDecimals, { tolerance: 1e-3 });
+  assert.equal(group.tolerance(), 1e-3);
+  assert.ok(group.exactOperations().every((o, i) => o.equals(setting.cartesianOperations()[i])));
+  // Made again within it by its JSON form.
+  const json = JSON.parse(JSON.stringify(group));
+  assert.equal(json.tolerance, 1e-3);
+  const back = CartesianGroup.fromJSON(json);
+  assert.equal(back.tolerance(), 1e-3);
+  assert.ok(back.operations().every((o, i) => o.equals(group.operations()[i])));
+  assert.ok(back.exactOperations().every((o, i) => o.equals(group.exactOperations()[i])));
+  // The default where none is given, in the constructor and in the JSON form, and for the group of
+  // a setting, whose operations are exact.
+  assert.equal(new CartesianGroup(setting.cartesianOperations()).tolerance(), EPSILON);
+  assert.equal(CartesianGroup.fromJSON({ operations: json.operations.slice(0, 1) }).tolerance(), EPSILON);
+  assert.equal(setting.cartesianGroup().tolerance(), EPSILON);
 });
 
 test('the JSON forms of the Cartesian values read back as the values', () => {
@@ -387,7 +413,7 @@ test('the JSON forms of the Cartesian values read back as the values', () => {
   throwsError(() => CartesianOp.fromJSON({ matrix: [[1, 0]] }), RangeError, 'CartesianOp.fromJSON');
 
   // A group writes the operations it was made from and its tolerance, and is made again of them.
-  const ops = rounded(CrystalClass.of('6/mmm').defaultSetting());
+  const ops = rounded(CrystalClass.of('6/mmm').standardSetting());
   const group = new CartesianGroup(ops, { tolerance: 1e-5 });
   const json = JSON.parse(JSON.stringify(group));
   assert.equal(json.tolerance, 1e-5);
@@ -395,9 +421,10 @@ test('the JSON forms of the Cartesian values read back as the values', () => {
   assert.ok(back.operations().every((o, i) => o.equals(ops[i])));
   assert.ok(back.exactOperations().every((o, i) => o.equals(group.exactOperations()[i])));
   assert.equal(back.maxDeviation(), group.maxDeviation());
-  // The group of a setting writes its operations without a tolerance.
-  const setting = PlanePointGroup.of('3m').defaultSetting().cartesianGroup();
-  assert.equal(JSON.parse(JSON.stringify(setting)).tolerance, undefined);
+  assert.equal(back.tolerance(), 1e-5);
+  // The group of a setting writes its operations and the tolerance the crate holds for it.
+  const setting = PlanePointGroup.of('3m').standardSetting().cartesianGroup();
+  assert.equal(JSON.parse(JSON.stringify(setting)).tolerance, EPSILON);
   assert.equal(CartesianGroup.fromJSON(JSON.parse(JSON.stringify(setting))).pointGroup().key(), PlanePointGroup.of('3m'));
   throwsError(() => CartesianGroup.fromJSON({ operations: 1 }), TypeError, 'CartesianGroup.fromJSON');
   throwsError(() => CartesianGroup.fromJSON({ operations: [{ matrix: 1 }] }), TypeError, 'CartesianGroup.fromJSON');
@@ -425,16 +452,16 @@ test('the JSON forms of the Cartesian values read back as the values', () => {
   throwsError(read({ setting: '6mm' }), RangeError, 'CartesianIdentified.fromJSON');
   throwsKind(read({ key: '7' }), 'Parse');
   throwsError(read({ key: 6 }), TypeError, 'CartesianIdentified.fromJSON');
-  throwsError(() => found.equals(CrystalClass.of('6/mmm').defaultSetting().siteSymmetry(new Hkl(0, 0, 1)).pointGroup()), TypeError, 'CartesianIdentified.equals');
+  throwsError(() => found.equals(CrystalClass.of('6/mmm').standardSetting().siteSymmetry(new Hkl(0, 0, 1)).pointGroup()), TypeError, 'CartesianIdentified.equals');
 
   // The site symmetry of a Cartesian direction reads back with its Cartesian operations.
-  const site = CrystalClass.of('m-3m').defaultSetting().cartesianGroup().siteSymmetry([1, 1, 0]);
+  const site = CrystalClass.of('m-3m').standardSetting().cartesianGroup().siteSymmetry([1, 1, 0]);
   const siteJSON = JSON.parse(JSON.stringify(site));
   const siteBack = SiteSymmetry.fromJSON(siteJSON);
   assert.ok(siteBack.equals(site));
   assert.ok(siteBack.group.every((o) => o instanceof CartesianOp));
   assert.equal(siteBack.pointGroup().key(), CrystalClass.of('mm2'));
-  const exactSite = CrystalClass.of('m-3m').defaultSetting().siteSymmetry(new Hkl(1, 1, 0));
+  const exactSite = CrystalClass.of('m-3m').standardSetting().siteSymmetry(new Hkl(1, 1, 0));
   assert.equal(site.equals(exactSite), false);
   const readSite = (change) => () => SiteSymmetry.fromJSON({ ...siteJSON, ...change });
   throwsError(readSite({ group: [siteJSON.group[0], { linear: identity(3) }, ...siteJSON.group.slice(2)] }), TypeError, 'SiteSymmetry.fromJSON');
@@ -461,7 +488,7 @@ test('a caller group of the operations of a plane or line group is that group, i
   ]) {
     for (const g of printed) {
       const key = type.of(g.symbol);
-      const setting = key.defaultSetting();
+      const setting = key.standardSetting();
       const ops = setting.operations();
       const group = new AffineGroup(ops);
       assert.ok(Object.isFrozen(group) && !('free' in group));
@@ -503,24 +530,24 @@ test('a group in another origin or basis is identified with its change', () => {
   // maps p2mg onto itself.
   const zero = Rational.ZERO;
   const shift = new CoordinateChange([[Rational.ONE, zero], [zero, Rational.ONE]], [new Rational(3, 4), zero]);
-  const moved = PlaneGroup.of('p2mg').defaultSetting().operations().map((op) => op.transformed(shift));
+  const moved = PlaneGroup.of('p2mg').standardSetting().operations().map((op) => op.transformed(shift));
   const found = new AffineGroup(moved).spaceGroup();
   assert.equal(found.key(), PlaneGroup.of('p2mg'));
   assert.equal(found.setting(), undefined);
-  assert.deepEqual(found.change().originShift().map(String), ['1/4', '0']);
+  assert.deepEqual(found.changeFromStandard().originShift().map(String), ['1/4', '0']);
   // m-3m in the primitive basis of the lattice F (ITA 2016 Table 1.5.1.1, row 8, F → P, p. 77):
-  // the change of the default setting has det P = 1/4, four lattice points in the cubic cell.
+  // the change of the standard setting has det P = 1/4, four lattice points in the cubic cell.
   const half = new Rational(1, 2);
   const primitive = CoordinateChange.fromLinear([[zero, half, half], [half, zero, half], [half, half, zero]]);
   const ops = CrystalClass.of('m-3m')
-    .defaultSetting()
+    .standardSetting()
     .operations()
     .map((op) => new SymOp(op.transformed(primitive).linearPart(), [zero, zero, zero]));
   const space = new AffineGroup(ops);
   const point = space.pointGroup();
   assert.equal(point.key(), CrystalClass.of('m-3m'));
   assert.equal(point.setting(), undefined);
-  const p = point.change().linearPart().map((row) => row.map((x) => x.toNumber()));
+  const p = point.changeFromStandard().linearPart().map((row) => row.map((x) => x.toNumber()));
   const det = p[0][0] * (p[1][1] * p[2][2] - p[1][2] * p[2][1]) - p[0][1] * (p[1][0] * p[2][2] - p[1][2] * p[2][0]) + p[0][2] * (p[1][0] * p[2][1] - p[1][1] * p[2][0]);
   assert.equal(Math.abs(det), 0.25);
   throwsError(() => space.spaceGroup(), RangeError, 'AffineGroup.spaceGroup');
@@ -535,7 +562,7 @@ test('a group in another origin or basis is identified with its change', () => {
   assert.equal(pg.spaceGroup().key(), PlaneGroup.of('pg'));
   assert.deepEqual(pg.describeOperations().map((d) => d.kind), ['Identity', 'GlideReflection']);
   // A point in floating point is set onto its element within the tolerance.
-  const pm = new AffineGroup(PlaneGroup.of('pm').defaultSetting().operations());
+  const pm = new AffineGroup(PlaneGroup.of('pm').standardSetting().operations());
   assert.deepEqual(pm.siteSymmetry([1e-9, 0.3]).site, [0, 0.3]);
   assert.equal(pm.siteSymmetry([1e-9, 0.3], { tolerance: 1e-12 }).isGeneral, true);
   assert.deepEqual(pm.orbit([1e-9, 0.3]).map((e) => e.image), [[0, 0.3]]);
@@ -552,28 +579,28 @@ test('the refusals of a group with translations name the operation called', () =
   // A shear generates an infinite group, a translation of a large denominator too many.
   throwsKind(() => new AffineGroup([new SymOp([[1, 1], [0, 1]], [zero, zero])]), 'OrderExceeded');
   throwsKind(() => new AffineGroup([new SymOp([[1]], [new Rational(1, 1000)])]), 'OrderExceeded');
-  const group = new AffineGroup(PlaneGroup.of('p4mm').defaultSetting().operations());
+  const group = new AffineGroup(PlaneGroup.of('p4mm').standardSetting().operations());
   throwsError(() => group.siteSymmetry([new Rational(1, 2), zero], { tolerance: 1e-3 }), TypeError, 'AffineGroup.siteSymmetry');
   throwsError(() => group.siteSymmetry([new Rational(1, 2), 0]), TypeError, 'AffineGroup.siteSymmetry');
   throwsError(() => group.siteSymmetry([0.5]), RangeError, 'AffineGroup.siteSymmetry');
   throwsError(() => group.orbit(new Uvw(1, 0)), TypeError, 'AffineGroup.orbit');
   throwsKind(() => group.siteSymmetry([NaN, 0]), 'NotFinite', { operation: 'AffineGroup.siteSymmetry' });
   throwsKind(() => group.orbit([0.5, 0], { tolerance: -1 }), 'InvalidTolerance');
-  throwsError(() => group.equals(PlaneGroup.of('p4mm').defaultSetting()), TypeError, 'AffineGroup.equals');
+  throwsError(() => group.equals(PlaneGroup.of('p4mm').standardSetting()), TypeError, 'AffineGroup.equals');
   // An integer beyond ±(2⁵³ − 1) in a JSON form is an overflow of the reader.
   throwsKind(() => AffineGroup.fromJSON({ operations: [{ linear: [[2 ** 53]], translation: [{ numerator: 0, denominator: 1 }] }] }), 'Overflow', { operation: 'AffineGroup.fromJSON' });
   throwsError(() => AffineGroup.fromJSON({ operations: 'x' }), TypeError, 'AffineGroup.fromJSON');
   throwsError(() => AffineGroup.fromJSON(null), TypeError, 'AffineGroup.fromJSON');
-  throwsError(() => CrystalClass.of('mmm').defaultSetting().pointGroupMap(), TypeError, 'Setting.pointGroupMap');
+  throwsError(() => CrystalClass.of('mmm').standardSetting().pointGroupMap(), TypeError, 'Setting.pointGroupMap');
 });
 
 test('the JSON forms of a group with translations and its identification read back', () => {
-  const group = new AffineGroup(PlaneGroup.of('c2mm').defaultSetting().generators());
+  const group = new AffineGroup(PlaneGroup.of('c2mm').standardSetting().generators());
   const json = JSON.parse(JSON.stringify(group));
   assert.equal(json.operations.length, 3);
   const back = AffineGroup.fromJSON(json);
   assert.ok(back.equals(group));
-  assert.equal(back.equals(new AffineGroup(PlaneGroup.of('c2mm').defaultSetting().operations())), false);
+  assert.equal(back.equals(new AffineGroup(PlaneGroup.of('c2mm').standardSetting().operations())), false);
   assert.equal(new AffineGroup([SymOp.identity(1, { affine: true })]).equals(new AffineGroup([SymOp.identity(2, { affine: true })])), false);
   const found = group.spaceGroup();
   const identified = JSON.parse(JSON.stringify(found));
@@ -581,19 +608,19 @@ test('the JSON forms of a group with translations and its identification read ba
   const read = (change) => () => AffineIdentified.fromJSON(PlaneGroup, { ...identified, ...change });
   assert.equal(read({ correspondence: [0] })().equals(found), false);
   throwsError(() => AffineIdentified.fromJSON(CrystalClass, identified), TypeError, 'AffineIdentified.fromJSON');
-  throwsError(read({ change: JSON.parse(JSON.stringify(CoordinateChange.identity(1))) }), RangeError, 'AffineIdentified.fromJSON');
+  throwsError(read({ changeFromStandard: JSON.parse(JSON.stringify(CoordinateChange.identity(1))) }), RangeError, 'AffineIdentified.fromJSON');
   throwsError(read({ correspondence: [8] }), RangeError, 'AffineIdentified.fromJSON');
   throwsError(read({ correspondence: [] }), RangeError, 'AffineIdentified.fromJSON');
   throwsError(read({ setting: 'p 2 m m' }), RangeError, 'AffineIdentified.fromJSON');
   throwsKind(read({ correspondence: [2 ** 53] }), 'Overflow', { operation: 'AffineIdentified.fromJSON' });
-  throwsKind(read({ change: { linear: [[{ numerator: 2 ** 53, denominator: 1 }, { numerator: 0, denominator: 1 }], [{ numerator: 0, denominator: 1 }, { numerator: 1, denominator: 1 }]], shift: identified.change.shift } }), 'Overflow', { operation: 'AffineIdentified.fromJSON' });
+  throwsKind(read({ changeFromStandard: { linear: [[{ numerator: 2 ** 53, denominator: 1 }, { numerator: 0, denominator: 1 }], [{ numerator: 0, denominator: 1 }, { numerator: 1, denominator: 1 }]], shift: identified.changeFromStandard.shift } }), 'Overflow', { operation: 'AffineIdentified.fromJSON' });
   throwsError(() => found.equals(group.pointGroup()), TypeError, 'AffineIdentified.equals');
 });
 
 test('the map of a group onto its point group answers the questions of directions', () => {
   for (const type of [PlaneGroup, FriezeGroup, LineGroup]) {
     for (const key of type.ALL) {
-      const setting = key.defaultSetting();
+      const setting = key.standardSetting();
       const map = setting.pointGroupMap();
       assert.ok(map instanceof PointGroupMap && Object.isFrozen(map) && !('free' in map));
       const caller = new AffineGroup(setting.operations()).pointGroupMap();
@@ -617,8 +644,8 @@ test('the map of a group onto its point group answers the questions of direction
       assert.ok(PointGroupMap.fromJSON(JSON.parse(JSON.stringify(caller))).equals(caller), String(key));
     }
   }
-  const map = PlaneGroup.of('p4mm').defaultSetting().pointGroupMap();
-  assert.equal(map.equals(LineGroup.of('pm').defaultSetting().pointGroupMap()), false);
+  const map = PlaneGroup.of('p4mm').standardSetting().pointGroupMap();
+  assert.equal(map.equals(LineGroup.of('pm').standardSetting().pointGroupMap()), false);
   // The edge (10) of p4mm: on the mirror line, two operations of eight.
   const edge = map.siteSymmetry(new Hkl(1, 0));
   assert.deepEqual([edge.operations.length, edge.multiplicity], [2, 4]);

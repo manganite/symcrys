@@ -63,6 +63,25 @@ pub enum SymmetryElementKind {
     Centre,
 }
 
+impl SymmetryElementKind {
+    /// The six kinds, in the order of the variants, which `Ord` follows.
+    ///
+    /// ```
+    /// use symcrys::SymmetryElementKind;
+    ///
+    /// assert_eq!(SymmetryElementKind::ALL.len(), 6);
+    /// assert_eq!(SymmetryElementKind::ALL[0], SymmetryElementKind::Mirror);
+    /// ```
+    pub const ALL: [Self; 6] = [
+        Self::Mirror,
+        Self::Glide,
+        Self::Rotation,
+        Self::Screw,
+        Self::Rotoinversion,
+        Self::Centre,
+    ];
+}
+
 /// A symmetry element of a group with translations or of a point group (ITA 2016 § 1.2.3, Table
 /// 1.2.3.1, pp. 20–21): its geometric element, the [`location`](Self::location), with the
 /// operations of its element set as its kind, n, axis and intrinsic translation give them, and the
@@ -928,16 +947,16 @@ impl<K: CatalogueKey + Operations> Setting<K> {
     /// use symcrys::magnetic_point_groups::MagneticPointGroup;
     /// use symcrys::plane_groups::PlaneGroup;
     ///
-    /// let cm = PlaneGroup::Cm.default_setting().symmetry_elements();
+    /// let cm = PlaneGroup::Cm.standard_setting().symmetry_elements();
     /// let lines: Vec<String> = cm.iter().map(|e| e.location.to_string()).collect();
     /// assert_eq!(lines, ["0,y", "1/4,y"]);
     /// assert_eq!(cm[1].kind, SymmetryElementKind::Glide);
     ///
-    /// let mmm = CrystalClass::Mmm.default_setting().symmetry_elements();
+    /// let mmm = CrystalClass::Mmm.standard_setting().symmetry_elements();
     /// let at: Vec<String> = mmm.iter().map(|e| e.location.to_string()).collect();
     /// assert_eq!(at, ["0,0,0", "0,0,z", "0,y,0", "x,0,0", "0,y,z", "x,0,z", "x,y,0"]);
     ///
-    /// let m = "4'mm'".parse::<MagneticPointGroup>()?.default_setting();
+    /// let m = "4'mm'".parse::<MagneticPointGroup>()?.standard_setting();
     /// let primed: Vec<String> = m
     ///     .symmetry_elements()
     ///     .iter()
@@ -984,7 +1003,7 @@ impl<K: AffineGroupKey> Setting<K> {
     /// use symcrys::{Rational, Vector};
     /// use symcrys::plane_groups::PlaneGroup;
     ///
-    /// let p4 = PlaneGroup::P4.default_setting();
+    /// let p4 = PlaneGroup::P4.standard_setting();
     /// let one = Vector::new([Rational::from(1); 2]);
     /// let cell = p4.symmetry_elements_in(Vector::zero(), one)?;
     /// // The fourfold points at the corners and the centre, the twofold ones on the edges.
@@ -1034,7 +1053,7 @@ pub(crate) fn elements_in<const N: usize>(
 ) -> Result<Vec<SymmetryElement<N>>> {
     if (0..N).any(|j| lower[j] > upper[j]) {
         return Err(Error::InvalidInput {
-            operation: "Setting::symmetry_elements_in",
+            operation: OPERATION,
             reason: "the box is empty: its lower corner lies above its upper corner in a \
                      coordinate; pass the corners in order",
         });
@@ -1051,6 +1070,7 @@ pub(crate) fn elements_in<const N: usize>(
     let excess = total.sub(&big(SYMMETRY_ELEMENT_COUNT as u128));
     if !excess.is_negative() && !excess.is_zero() {
         return Err(Error::SymmetryElementsExceeded {
+            operation: OPERATION,
             count: total
                 .magnitude_u128()
                 .and_then(|count| u64::try_from(count).ok())

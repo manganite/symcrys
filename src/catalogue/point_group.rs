@@ -5,6 +5,7 @@
 //! class).
 
 use std::fmt::Debug;
+use std::sync::OnceLock;
 
 use super::{CatalogueKey, Setting, sealed};
 use crate::analysis::classification::classify;
@@ -41,7 +42,7 @@ impl<K: PointGroupKey> Setting<K> {
     /// use symcrys::plane_point_groups::PlanePointGroup;
     /// use CellParameter::{A, Alpha, B, Beta, C, Gamma};
     ///
-    /// let restrictions = CrystalClass::Bar3M.default_setting().cell_restrictions(); // -3m1
+    /// let restrictions = CrystalClass::Bar3M.standard_setting().cell_restrictions(); // -3m1
     /// assert_eq!(restrictions.parameters, [A, C]);
     /// assert_eq!(restrictions.equal_parameters, [vec![A, B]]);
     /// assert_eq!(
@@ -54,7 +55,7 @@ impl<K: PointGroupKey> Setting<K> {
     /// assert_eq!(restrictions.equal_parameters, [vec![A, B, C], vec![Alpha, Beta, Gamma]]);
     /// assert!(restrictions.fixed_angles.is_empty());
     ///
-    /// let oblique = PlanePointGroup::_2.default_setting().cell_restrictions();
+    /// let oblique = PlanePointGroup::_2.standard_setting().cell_restrictions();
     /// assert_eq!(oblique.parameters, [A, B, Gamma]);
     /// assert_eq!(oblique.non_acute_angles, [CellAngle::Gamma]);
     /// # Ok::<(), symcrys::Error>(())
@@ -67,10 +68,58 @@ impl<K: PointGroupKey> Setting<K> {
     }
 }
 
-/// The generators of a setting of a point group and the group they generate.
+/// A setting of a point group as data: its selected generators, as matrices W, and its basis in
+/// the standard setting, the columns of P with (a′, b′) = (a, b)·P; none for the standard setting.
+/// The basis is convention data (`docs/conventions.md`, "Settings"). The plane point groups hold
+/// their settings so; the crystal classes name their bases by cells of a lattice
+/// (`LatticeCell`), which the crate has for space only.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct SettingData<const N: usize> {
+    pub(crate) generators: &'static [Matrix<i64, N>],
+    pub(crate) basis: Option<Matrix<i64, N>>,
+}
+
+impl<const N: usize> SettingData<N> {
+    /// The setting of the generators `generators`, in the basis of the standard setting until
+    /// [`in_basis`](Self::in_basis) gives another.
+    pub(crate) const fn of(generators: &'static [Matrix<i64, N>]) -> Self {
+        Self {
+            generators,
+            basis: None,
+        }
+    }
+
+    /// The setting in the basis `basis` of the standard setting.
+    pub(crate) const fn in_basis(self, basis: Matrix<i64, N>) -> Self {
+        Self {
+            generators: self.generators,
+            basis: Some(basis),
+        }
+    }
+
+    /// The change of coordinates from the standard setting to the setting.
+    ///
+    /// # Panics
+    ///
+    /// Where the basis is singular, a fault of the crate's data.
+    pub(crate) fn change(self) -> CoordinateChange<N> {
+        self.basis.map_or_else(CoordinateChange::identity, |basis| {
+            CoordinateChange::from_linear(basis.to_rational().expect(SMALL))
+                .expect("the basis of a setting is invertible")
+        })
+    }
+}
+
+/// The bases of the settings have small entries.
+const SMALL: &str = "the basis of a setting has small entries";
+
+/// The generators of a setting of a point group, the group they generate, and, computed on first
+/// use, the change of coordinates from the standard setting of the group to the setting.
 pub(crate) struct PointSetting<const N: usize, T: TimeReversal> {
     pub(crate) generators: Box<[PointOp<N, T>]>,
     pub(crate) group: Group<PointLaw<N, T>>,
+    /// Boxed, so that the settings the catalogue holds side by side stay small.
+    change: OnceLock<Box<CoordinateChange<N>>>,
 }
 
 impl<const N: usize, T: TimeReversal> PointSetting<N, T> {
@@ -83,7 +132,20 @@ impl<const N: usize, T: TimeReversal> PointSetting<N, T> {
     pub(crate) fn generated(generators: Box<[PointOp<N, T>]>, bound: usize) -> Self {
         let group = Group::from_generators(PointLaw::default(), &generators, bound)
             .expect("ITA's selected generators generate a crystallographic point group");
-        Self { generators, group }
+        Self {
+            generators,
+            group,
+            change: OnceLock::new(),
+        }
+    }
+
+    /// The change of coordinates from the standard setting of the group to the setting, computed
+    /// by `init` on first use.
+    pub(crate) fn change(
+        &self,
+        init: impl FnOnce() -> CoordinateChange<N>,
+    ) -> &CoordinateChange<N> {
+        self.change.get_or_init(|| Box::new(init()))
     }
 
     /// The matrices W of the operations, in their order.
@@ -174,11 +236,16 @@ where
     Some((setting, reversed))
 }
 
-/// The settings of the black-and-white group of the group of `default` whose generators carry
-/// the time reversal `reversed`: `default` with `reversed`, then the setting with the time
+/// A setting of a black-and-white group: the setting of its family group, the time reversal of each
+/// generator, and the index of the basis that leads to it from the standard setting, none for the
+/// standard setting ([`settings_in_bases`]).
+pub(crate) type BlackWhiteSetting<K> = (Setting<K>, Box<[bool]>, Option<usize>);
+
+/// The settings of the black-and-white group of the group of `standard` whose generators carry
+/// the time reversal `reversed`: `standard` with `reversed`, then the setting with the time
 /// reversal of its generators that the operations of that group are in each of `bases`, the
 /// columns of each the vectors of the basis in the current one, each setting once, in the order
-/// of the bases.
+/// of the bases, each with the index of the first basis that leads to it (none for `standard`).
 ///
 /// # Panics
 ///
@@ -186,24 +253,27 @@ where
 /// operations in a basis are no setting of the group, a fault of the crate's data: the bases are
 /// those of settings of the group.
 pub(crate) fn settings_in_bases<const N: usize, K>(
-    default: Setting<K>,
+    standard: Setting<K>,
     reversed: &[bool],
     bases: &[Matrix<Rational, N>],
     bound: usize,
-) -> Vec<(Setting<K>, Box<[bool]>)>
+) -> Vec<BlackWhiteSetting<K>>
 where
     K: PointGroupKey<Operation = PointOp<N>>,
 {
-    let operations = PointSetting::magnetic(default, Member::BlackWhite(reversed), bound)
+    let operations = PointSetting::magnetic(standard, Member::BlackWhite(reversed), bound)
         .group
         .elements()
         .to_vec();
-    let mut settings = vec![(default, reversed.into())];
-    for &basis in bases {
-        let setting = assignment_in(default.key(), &carried(&operations, basis))
+    let mut settings = vec![(standard, reversed.into(), None)];
+    for (i, &basis) in bases.iter().enumerate() {
+        let (setting, time_reversal) = assignment_in(standard.key(), &carried(&operations, basis))
             .expect("a black-and-white group in the basis of a setting is a setting of its group");
-        if !settings.contains(&setting) {
-            settings.push(setting);
+        if !settings
+            .iter()
+            .any(|(s, t, _)| *s == setting && *t == time_reversal)
+        {
+            settings.push((setting, time_reversal, Some(i)));
         }
     }
     settings
@@ -334,7 +404,7 @@ pub(crate) fn fixes_a_vector<const N: usize>(
 }
 
 /// The Laue class of a point group: the group of the family one of whose settings has the
-/// operations of the default setting of `key` together with their products with −I (ITA 2016
+/// operations of the standard setting of `key` together with their products with −I (ITA 2016
 /// § 3.2.1.1, p. 720). The matrices are a group of one type, so that one group of the family has
 /// a setting of them; the search begins at `key`, which is its own Laue class where it holds −I,
 /// so that the groups before it are built only where it needs them. This search is a fast path
@@ -352,9 +422,11 @@ pub(crate) fn laue_class<const N: usize, K>(key: K) -> K
 where
     K: PointGroupKey<Operation = PointOp<N>>,
 {
-    let default = K::settings_of(key)[0];
+    let standard = K::settings_of(key)[0];
     let laue: Vec<PointOp<N>> = with_centre(&linear_parts(
-        K::operations_of(default).iter().map(|op| *op.linear_part()),
+        K::operations_of(standard)
+            .iter()
+            .map(|op| *op.linear_part()),
     ))
     .into_iter()
     .map(|w| PointOp::new(w, (), NonMagnetic).expect("−W of a point operation W is one"))
@@ -570,7 +642,7 @@ pub(crate) fn signature_of_kinds(
     kinds
 }
 
-/// The group of a family whose default setting has the [`signature`], none where no group has
+/// The group of a family whose standard setting has the [`signature`], none where no group has
 /// it.
 pub(crate) fn with_signature<K, const N: usize, T>(kinds: &[(i64, i64, bool)]) -> Option<K>
 where

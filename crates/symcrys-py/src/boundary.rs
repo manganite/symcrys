@@ -172,7 +172,7 @@ impl<'a> Place<'a> {
     }
 
     /// The entry `entry` of the argument or of its row.
-    const fn entry(self, entry: usize) -> Self {
+    pub(crate) const fn entry(self, entry: usize) -> Self {
         Self {
             entry: Some(entry),
             ..self
@@ -212,10 +212,18 @@ const LARGEST_PART: i64 = i64::MAX;
 /// A text on the integers the crate holds, for the refusal of an integer beyond them.
 const INTEGERS: &str = "beyond −2⁶³ to 2⁶³ − 1, the integers that the crate holds";
 
-/// A text on the fractions the crate holds, for the refusal of a fraction beyond them.
+/// A text on the fractions the crate holds, for the refusal of an integer beyond them where a
+/// fraction is asked.
 const FRACTIONS: &str = concat!(
     "beyond the fractions that the crate holds, ",
     "whose numerator and denominator lie below 2⁶³ in magnitude"
+);
+
+/// A text on the parts of the fractions the crate holds, for the refusal of the numerator or the
+/// denominator of a `Fraction` beyond them.
+const PARTS: &str = concat!(
+    "beyond −(2⁶³ − 1) to 2⁶³ − 1, ",
+    "the numerators and denominators of the fractions that the crate holds"
 );
 
 /// `n` and the noun of what it counts, in the singular for 1 (`1 entry`, `2 rows`).
@@ -249,13 +257,13 @@ static NUMPY_FLOATING: PyOnceLock<Py<PyType>> = PyOnceLock::new();
 static ASARRAY: PyOnceLock<Py<PyAny>> = PyOnceLock::new();
 
 /// Whether `value` is a number of Python or of `NumPy` (`numbers.Number`), of any type.
-fn is_number(value: &Bound<'_, PyAny>) -> Result<bool> {
+pub(crate) fn is_number(value: &Bound<'_, PyAny>) -> Result<bool> {
     Ok(value.is_instance(NUMBER.import(value.py(), "numbers", "Number")?)?)
 }
 
 /// Whether `value` is a sequence or an object that `NumPy` reads as an array (`__array__`), not a
 /// text or a number.
-fn is_sequence(value: &Bound<'_, PyAny>) -> Result<bool> {
+pub(crate) fn is_sequence(value: &Bound<'_, PyAny>) -> Result<bool> {
     if value.is_instance_of::<PyString>() || value.is_instance_of::<PyBytes>() || is_number(value)?
     {
         return Ok(false);
@@ -287,14 +295,18 @@ impl Takes {
         }
     }
 
+    /// Whether the input takes fractions.
+    const fn admits_fractions(self) -> bool {
+        matches!(self, Takes::Exact | Takes::Number)
+    }
+
     /// Whether the input takes `entry`.
     const fn admits(self, entry: &Entry) -> bool {
-        matches!(
-            (self, entry),
-            (_, Entry::Integer(_))
-                | (Takes::Real | Takes::Number, Entry::Float(_))
-                | (Takes::Exact | Takes::Number, Entry::Fraction(_))
-        )
+        match entry {
+            Entry::Integer(_) => true,
+            Entry::Float(_) => matches!(self, Takes::Real | Takes::Number),
+            Entry::Fraction(_) => self.admits_fractions(),
+        }
     }
 }
 
@@ -334,6 +346,23 @@ impl<'a, 'py> FromPyObject<'a, 'py> for Keyword<'py> {
     }
 }
 
+/// The tolerance that a caller passes to `operation` as the keyword `tolerance`, a number; `None`
+/// where it passes none, so that the crate applies its default (rule O).
+pub(crate) fn tolerance_of(tolerance: Keyword<'_>, operation: &'static str) -> Result<Option<f64>> {
+    tolerance
+        .0
+        .map(|t| float(&t, Place::argument(operation, "tolerance")))
+        .transpose()
+}
+
+/// The hash of a value of the crate, `hash()` of the object that holds it: equal for equal values.
+pub(crate) fn hashed(value: &impl std::hash::Hash) -> u64 {
+    use std::hash::Hasher;
+    let mut hasher = std::hash::DefaultHasher::new();
+    value.hash(&mut hasher);
+    hasher.finish()
+}
+
 /// A number of a caller at `place`: a `float` of any precision or an integer, as a
 /// floating-point number.
 pub(crate) fn float(value: &Bound<'_, PyAny>, place: Place<'_>) -> Result<f64> {
@@ -351,11 +380,34 @@ pub(crate) enum Entry {
     Float(f64),
 }
 
+/// Whether `value` is a boolean, a `bool` or `NumPy`'s `numpy.bool_`, which Python also reads as
+/// an integer and the package reads as no number.
+fn is_boolean(value: &Bound<'_, PyAny>) -> Result<bool> {
+    Ok(value.is_instance_of::<PyBool>() || value.is_instance(numpy_bool(value.py())?)?)
+}
+
+/// The integer that `value`, no boolean ([`is_boolean`]), is, as an `int`: an `int`, or an object
+/// whose `__index__` gives an `int` that is no `bool` (`numpy.int64`); `None` for any other type,
+/// and where `__index__` gives no such `int`, of which Python's `operator.index` refuses the most.
+fn integer_of<'py>(value: &Bound<'py, PyAny>) -> Result<Option<Bound<'py, PyAny>>> {
+    if value.is_instance_of::<PyInt>() {
+        return Ok(Some(value.clone()));
+    }
+    if !value.hasattr("__index__")? {
+        return Ok(None);
+    }
+    let index = value.call_method0("__index__")?;
+    Ok((index.is_instance_of::<PyInt>() && !index.is_instance_of::<PyBool>()).then_some(index))
+}
+
 /// The number `value` at `place`, of the types that the input `takes`: another type is a
 /// `TypeError` that names them, a sequence where a number is asked a `ValueError` (a wrong
 /// shape), an integer or a fraction beyond those the crate holds an overflow (rule N); `bool`
 /// (also `NumPy`'s) is no number. A floating-point scalar of `NumPy` is converted as Python
-/// converts it to a `float` (exactly from `numpy.float32`).
+/// converts it to a `float` (exactly from `numpy.float32`). A `Fraction` where the input takes
+/// none is of the wrong type, whatever its parts. The parts of a `Fraction`, which a subclass
+/// gives through its own properties, are integers as [`integer_of`] reads them, no boolean; a part
+/// of another type is a `TypeError`, and one beyond the crate an overflow, each naming the part.
 fn read_entry(value: &Bound<'_, PyAny>, place: Place<'_>, takes: Takes) -> Result<Entry> {
     let py = value.py();
     let wrong_type = || {
@@ -366,7 +418,7 @@ fn read_entry(value: &Bound<'_, PyAny>, place: Place<'_>, takes: Takes) -> Resul
             type_name(value)
         ))
     };
-    if value.is_instance_of::<PyBool>() || value.is_instance(numpy_bool(py)?)? {
+    if is_boolean(value)? {
         return Err(wrong_type());
     }
     if is_sequence(value)? {
@@ -380,16 +432,33 @@ fn read_entry(value: &Bound<'_, PyAny>, place: Place<'_>, takes: Takes) -> Resul
     } else if value.is_instance(NUMPY_FLOATING.import(py, "numpy", "floating")?)? {
         Entry::Float(value.call_method0("__float__")?.extract::<f64>()?)
     } else if value.is_instance(fraction_class(py)?)? {
+        // A fraction where none is taken is of the wrong type, whatever its parts.
+        if !takes.admits_fractions() {
+            return Err(wrong_type());
+        }
         let part = |name: &str| -> Result<i64> {
             let part = value.getattr(name)?;
-            part.extract::<i64>()
+            let integer = if is_boolean(&part)? {
+                None
+            } else {
+                integer_of(&part)?
+            };
+            let Some(integer) = integer else {
+                return Err(Refusal::Type(format!(
+                    "{}: the {name} of {place} must be an int, not {}",
+                    place.operation,
+                    type_name(&part)
+                )));
+            };
+            integer
+                .extract::<i64>()
                 .ok()
                 .filter(|n| n.unsigned_abs() <= LARGEST_PART.unsigned_abs())
                 .ok_or_else(|| Refusal::Overflow {
                     operation: place.operation,
                     message: format!(
-                        "{}: {place} is {value}, {FRACTIONS}: pass a fraction whose parts lie \
-                         below it",
+                        "{}: the {name} of {place} is {integer}, {PARTS}: pass a fraction whose \
+                         parts lie within them",
                         place.operation
                     ),
                 })
@@ -397,11 +466,7 @@ fn read_entry(value: &Bound<'_, PyAny>, place: Place<'_>, takes: Takes) -> Resul
         let (numerator, denominator) = (part("numerator")?, part("denominator")?);
         Entry::Fraction(Rational::new(numerator, denominator).of(place.operation)?)
     } else {
-        let integer = if value.is_instance_of::<PyInt>() {
-            value.clone()
-        } else if value.hasattr("__index__")? {
-            value.call_method0("__index__")?
-        } else {
+        let Some(integer) = integer_of(value)? else {
             return Err(wrong_type());
         };
         Entry::Integer(integer.extract::<i64>().map_err(|_| Refusal::Overflow {
@@ -651,6 +716,16 @@ impl<'a> VectorInput<'a> {
         kind_of(&self.entries, self.place)
     }
 
+    /// The entries as values of the type `T`, as many as there are (the components of a tensor).
+    pub(crate) fn values<T: FromEntry>(self) -> Result<Vec<T>> {
+        let place = self.place;
+        self.entries
+            .into_iter()
+            .enumerate()
+            .map(|(i, e)| T::from_entry(e, place.entry(i)))
+            .collect()
+    }
+
     /// The vector of the dimension `N` with entries of the type `T`; another number of entries is
     /// refused, a `ValueError` that names `what` as of the dimension `N`.
     pub(crate) fn vector<T: FromEntry, const N: usize>(self, what: &str) -> Result<Vector<T, N>> {
@@ -673,6 +748,66 @@ impl<'a> VectorInput<'a> {
             .unwrap_or_else(|_| unreachable!("the length is checked above"));
         Ok(Vector::from(array))
     }
+}
+
+/// An array-like of floating-point numbers of a caller of one or of two dimensions, as the caller
+/// shaped it (the array of Voigt's notation, decision 9).
+pub(crate) enum RealArray {
+    /// One dimension: the entries.
+    Vector(Vec<f64>),
+    /// Two dimensions: the rows, each of its own length, which the function that reads it checks.
+    Rows(Vec<Vec<f64>>),
+}
+
+/// The array-like `value` at `place` of `float` (`int` entries allowed) of one or two dimensions:
+/// an array of the number of dimensions it has, a sequence of two where its first entry is a
+/// sequence; an array of another number of dimensions is a `ValueError`.
+pub(crate) fn real_array(value: &Bound<'_, PyAny>, place: Place<'_>) -> Result<RealArray> {
+    let rows = |sequence: &Bound<'_, PySequence>| -> Result<RealArray> {
+        (0..sequence.len()?)
+            .map(|i| {
+                vector_entries(
+                    &sequence.get_item(i)?,
+                    place.row(i),
+                    Shape::Row,
+                    Takes::Real,
+                )?
+                .into_iter()
+                .enumerate()
+                .map(|(j, e)| f64::from_entry(e, place.row(i).entry(j)))
+                .collect::<Result<Vec<f64>>>()
+            })
+            .collect::<Result<Vec<_>>>()
+            .map(RealArray::Rows)
+    };
+    let vector = |value: &Bound<'_, PyAny>| -> Result<RealArray> {
+        Ok(RealArray::Vector(
+            VectorInput::read(value, place, Takes::Real)?.values::<f64>()?,
+        ))
+    };
+    if is_sequence(value)? && value.cast::<PySequence>().is_err() {
+        let array = ASARRAY
+            .import(value.py(), "numpy", "asarray")?
+            .call1((value,))?;
+        let dimensions: usize = array.getattr("ndim")?.extract()?;
+        return match dimensions {
+            1 => vector(value),
+            2 => rows(&sequence(value, place, Shape::Matrix)?),
+            n => Err(Refusal::Value(format!(
+                "{}: {place} is an array of {}, where an array of 1 or 2 dimensions is asked",
+                place.operation,
+                counted(n, "dimension", "dimensions"),
+            ))),
+        };
+    }
+    if let Ok(sequence) = value.cast::<PySequence>()
+        && !value.is_instance_of::<PyString>()
+        && sequence.len()? > 0
+        && is_sequence(&sequence.get_item(0)?)?
+    {
+        return rows(sequence);
+    }
+    vector(value)
 }
 
 /// A square two-dimensional array-like of a caller, read as its entries give it.
@@ -808,7 +943,7 @@ pub(crate) fn fraction(py: Python<'_>, r: Rational) -> Result<Bound<'_, PyAny>> 
 }
 
 /// The entries as a `NumPy` array of the shape `shape`, not writeable (rule N).
-fn array<'py, T: ToEntry>(
+pub(crate) fn array<'py, T: ToEntry>(
     py: Python<'py>,
     entries: impl IntoIterator<Item = T>,
     shape: &[usize],
@@ -900,6 +1035,64 @@ pub(crate) fn instance<'a, 'py, T: pyo3::PyClass>(
             type_name(value)
         ))
     })
+}
+
+/// The objects of the class `T` of the package in the sequence `value` that a caller passes at
+/// `place`, whose name in Python is `class`, each as `value_of` gives it: a text or a value that
+/// is no sequence is a `TypeError`, and so is an entry of another class.
+pub(crate) fn instances<
+    T: pyo3::PyClass<Frozen = pyo3::pyclass::boolean_struct::True> + Sync,
+    V,
+>(
+    value: &Bound<'_, PyAny>,
+    place: Place<'_>,
+    class: &str,
+    value_of: impl Fn(&T) -> V,
+) -> Result<Vec<V>> {
+    let refused = || {
+        Refusal::Type(format!(
+            "{}: {place} must be a sequence of {class}, not {}",
+            place.operation,
+            type_name(value)
+        ))
+    };
+    if value.is_instance_of::<PyString>() || value.is_instance_of::<PyBytes>() {
+        return Err(refused());
+    }
+    let sequence = value.cast::<PySequence>().map_err(|_| refused())?;
+    (0..sequence.len()?)
+        .map(|i| {
+            let item = sequence.get_item(i)?;
+            Ok(value_of(instance::<T>(&item, place.entry(i), class)?.get()))
+        })
+        .collect()
+}
+
+/// The dimension of the operations at `place` that a group of a caller is made of, all of one,
+/// each of the dimension that `dimensions` gives in their order: an empty list, which gives none,
+/// and operations of different dimensions are a `ValueError` (decision 2).
+pub(crate) fn dimension_of_list(
+    dimensions: impl IntoIterator<Item = usize>,
+    place: Place<'_>,
+) -> Result<usize> {
+    let mut dimensions = dimensions.into_iter();
+    let Some(n) = dimensions.next() else {
+        return Err(Refusal::Value(format!(
+            "{}: {place} is empty, and the dimension of a group is that of its operations: pass \
+             at least the identity",
+            place.operation
+        )));
+    };
+    match dimensions.position(|m| m != n) {
+        None => Ok(n),
+        Some(i) => Err(Refusal::Value(format!(
+            "{}: {} is of another dimension than {}, of dimension {n}: the operations of a group \
+             are of one dimension",
+            place.operation,
+            place.entry(i + 1),
+            place.entry(0)
+        ))),
+    }
 }
 
 /// The indefinite article of a name (`an Hkl`, `a Uvw`), as it is spoken: `an` before a vowel

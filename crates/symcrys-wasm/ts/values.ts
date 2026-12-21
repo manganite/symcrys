@@ -1,8 +1,8 @@
 // What the classes of the layer share and no caller sees: the description of a value in a
 // refusal, the refusal of an argument that is no instance of its class, of a method of other
 // dimensions and of a JSON form that is no object, the token by which the layer makes an instance
-// of the data the crate gave, the freezing of the data an instance holds, and the equality of the
-// arrays it holds. The module
+// of the data the crate gave, the freezing of the data an instance holds, the equality of the
+// arrays and points it holds, and the optional fields of its JSON form. The module
 // imports nothing at run time (the type `Rational` only), so that every module, `Rational`
 // included, imports these from here without a cycle.
 
@@ -87,9 +87,33 @@ export function sameNumbers(a: readonly unknown[], b: readonly unknown[]): boole
   );
 }
 
+/** Whether two coordinates of points, or two distances, each a `number` in floating point or an
+ * exact `Rational`, are equal: of one kind, and equal as it compares. */
+export function sameCoordinate(x: unknown, y: unknown): boolean {
+  return typeof x === 'number' || typeof y === 'number' ? x === y : (x as Rational).equals(y as Rational);
+}
+
+/** Whether two points are equal: of one dimension, coordinate by coordinate as
+ * {@link sameCoordinate} compares them, so that points of different kinds never are. Every
+ * equality of points compares them here. */
+export function samePoint(a: readonly unknown[], b: readonly unknown[]): boolean {
+  return a.length === b.length && a.every((x, i) => sameCoordinate(x, b[i]));
+}
+
+/** A property `name` of the value, or none where it is `undefined`: an optional field of a JSON
+ * form, which is absent where the value has none. Every optional field of a JSON form is written
+ * here. */
+export function optional<K extends string, V>(name: K, value: V | undefined): { [P in K]?: V } {
+  return (value === undefined ? {} : { [name]: value }) as { [P in K]?: V };
+}
+
+/** Whether two optional values are equal: both absent, or both present and equal as `same`
+ * compares them. Every equality of an optional field compares it here. */
+export function sameOptional<T>(a: T | undefined, b: T | undefined, same: (x: T, y: T) => boolean): boolean {
+  return a === undefined || b === undefined ? a === b : same(a, b);
+}
+
 /** Whether two optional arrays of rationals are equal, each rational by its `equals`. */
 export function sameRationals(a: readonly Rational[] | undefined, b: readonly Rational[] | undefined): boolean {
-  return a === undefined || b === undefined
-    ? a === b
-    : a.length === b.length && a.every((x, i) => x.equals(b[i] as Rational));
+  return sameOptional(a, b, (x, y) => x.length === y.length && x.every((r, i) => r.equals(y[i] as Rational)));
 }

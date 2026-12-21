@@ -1,8 +1,8 @@
 //! Every symbol the crate writes reads back: the short, full and Schoenflies symbol of every
 //! setting of every crystal class and magnetic point group as its group, the short and full symbol
-//! as its setting (or, where several settings share it, as the default, from which the axes or
-//! the unique axis of the setting choose it); a Shubnikov symbol is refused or read as its own
-//! group; and no symbol is read as another group. The crystal classes read no symbol with time
+//! as its setting (or, where several settings share it, as the standard setting, from which the
+//! axes or the unique axis of the setting choose it); a Shubnikov symbol is refused or read as its
+//! own group; and no symbol is read as another group. The crystal classes read no symbol with time
 //! reversal.
 
 use symcrys::crystal_classes::CrystalClass;
@@ -25,7 +25,10 @@ fn every_symbol_of_a_crystal_class_reads_back_as_its_class_and_setting() {
                         .unwrap(),
                     _ => s,
                 };
-                assert!(read == s || (read.is_default() && chosen == s), "{written}");
+                assert!(
+                    read == s || (read.is_standard() && chosen == s),
+                    "{written}"
+                );
             }
             assert!(
                 matches!(
@@ -62,7 +65,10 @@ fn every_symbol_of_a_magnetic_point_group_reads_back_as_its_group_and_setting() 
                         .unwrap(),
                     _ => s,
                 };
-                assert!(read == s || (read.is_default() && chosen == s), "{written}");
+                assert!(
+                    read == s || (read.is_standard() && chosen == s),
+                    "{written}"
+                );
             }
             match group.shubnikov_symbol().parse::<MagneticPointGroup>() {
                 Ok(read) => assert_eq!(read, group, "{}", group.shubnikov_symbol()),

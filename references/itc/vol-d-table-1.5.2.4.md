@@ -2,12 +2,12 @@
 
 Source: _International Tables for Crystallography_, Vol. D, 2nd edition (2013), Chapter 1.5
 (A. S. Borovik-Romanov, H. Grimmer, M. Kenzelmann, "Magnetic properties"), Table 1.5.2.4 "List of
-the magnetic classes in which ferromagnetism is admitted", printed p. 113. Transcribed 2026-11-20,
-primes and overbars as printed.
+the magnetic classes in which ferromagnetism is admitted", printed p. 113, with the numbers that
+the text beside it prints. Transcribed 2026-11-20, primes and overbars as printed.
 
-The table has six parts, (a) triclinic to (f) hexagonal, with 31 groups in all; no cubic group
-admits ferromagnetism. The text beside it (p. 113): "Only 31 magnetic point groups allow
-ferromagnetism."
+The table has six parts, (a) triclinic to (f) hexagonal; no cubic group admits ferromagnetism. The
+number of groups that the text beside it prints is in the section "Numbers printed beside the
+table".
 
 Transcription conventions: a leading minus sign for the overbar (`-4`), an apostrophe for the prime
 (`2'`). The Schoenflies column is as printed (`D2(C2)`: the group D2 with its subgroup C2 of
@@ -48,3 +48,13 @@ the axis 2'.
 | Hexagonal | C6v(C6) | 6m'm' | ∥ 6 |
 | Hexagonal | D3h(C3h) | -6m'2' | ∥ -6 |
 | Hexagonal | D6h(C6h) | 6/mm'm' | ∥ 6 |
+
+## Numbers printed beside the table, p. 113
+
+The numbers that the text of § 1.5.2.1 beside the table prints, with the words they are printed
+in; transcribed from the page image on 2026-12-21.
+
+| Count | Number | As printed |
+|---|---|---|
+| Groups of the table | 31 | "Only 31 magnetic point groups allow ferromagnetism." |
+| Magnetic point groups | 122 | "The overall number of the magnetic point groups of all three types is 122." |

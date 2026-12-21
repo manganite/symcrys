@@ -507,11 +507,10 @@ macro_rules! with_group {
 }
 
 /// A Cartesian group, closed and made exact once when it is made, held in the native module for
-/// the class `CartesianGroup` of the layer (rule Q), with the tolerance a caller gave.
+/// the class `CartesianGroup` of the layer (rule Q).
 #[wasm_bindgen]
 pub struct HeldCartesianGroup {
     group: Groups,
-    tolerance: Option<f64>,
 }
 
 /// The group the operations generate within the tolerance.
@@ -553,12 +552,9 @@ pub fn cartesian_group_new(
     };
     let ops = GivenOp::list(operations, "the operations", operation)?;
     let (n, magnetic) = kind_of_list(&ops, operation)?;
-    let (t, given) = operations_tolerance(options_tolerance, operation)?;
+    let (t, _) = operations_tolerance(options_tolerance, operation)?;
     let group = by_op_kind!(n, magnetic, group_made(ops, t, operation))?;
-    Ok(HeldCartesianGroup {
-        group,
-        tolerance: given,
-    })
+    Ok(HeldCartesianGroup { group })
 }
 
 /// The tolerance of directions that a caller passes to `operation`, the crate's default for none.
@@ -727,10 +723,10 @@ impl HeldCartesianGroup {
         with_group!(&self.group, |g| g.is_enantiomorphic())
     }
 
-    /// The tolerance a caller gave when it made the group, which its JSON form writes.
+    /// `tolerance()`: the tolerance the group was made within, which its JSON form writes.
     #[must_use]
-    pub fn tolerance(&self) -> Option<f64> {
-        self.tolerance
+    pub fn tolerance(&self) -> f64 {
+        with_group!(&self.group, |g| g.tolerance().value())
     }
 
     /// `describeOperations()`: the descriptions of the operations of the group made exact.
@@ -945,7 +941,6 @@ pub fn setting_cartesian_group(
         let setting = setting_of!(K, key, number, OPERATION);
         Ok(HeldCartesianGroup {
             group: Wrap::wrap(Held::Static(setting.cartesian_group())),
-            tolerance: None,
         })
     })
 }

@@ -8,6 +8,10 @@ use super::value::{Tensor, check_intrinsic_symmetry};
 use crate::error::{Error, Result};
 use crate::tolerances::{Components, Tolerance};
 
+/// The operation of an error made in this module, which the public method that the caller
+/// called names after itself.
+const OPERATION: &str = "Voigt's notation";
+
 /// The factor of the components of a Voigt index α = 4, 5, 6 of one index pair: two where ITC
 /// defines the Voigt component as the sum of the two symmetric components (the strain
 /// S₄ = 2S₂₃, the piezoelectric d, the compliances s), one where it is the component itself (the
@@ -26,6 +30,16 @@ pub enum VoigtFactor {
 }
 
 impl VoigtFactor {
+    /// The two factors, 1 and 2.
+    ///
+    /// ```
+    /// use symcrys::VoigtFactor;
+    ///
+    /// assert_eq!(VoigtFactor::ALL.len(), 2);
+    /// assert_eq!(VoigtFactor::ALL[0], VoigtFactor::One);
+    /// ```
+    pub const ALL: [Self; 2] = [Self::One, Self::Two];
+
     /// The factor as a number, 1 or 2.
     #[must_use]
     pub const fn factor(self) -> f64 {
@@ -175,7 +189,7 @@ impl Tensor<3> {
                 let value = factor * x + 0.0;
                 if !value.is_finite() {
                     return Err(Error::OutOfRange {
-                        operation: "Tensor::to_voigt",
+                        operation: OPERATION,
                     });
                 }
                 match shape {
@@ -228,7 +242,7 @@ impl Tensor<3> {
         tolerance: Tolerance<Components>,
     ) -> Result<Self> {
         crate::error::named("Tensor::read_voigt_with", || {
-            let operation = "Tensor::read_voigt_with";
+            let operation = OPERATION;
             let (pairs, shape) = layout(spec)?;
             check_factors(pairs, factors)?;
             let entry: Box<dyn Fn([usize; 2]) -> f64> = match (shape, voigt) {

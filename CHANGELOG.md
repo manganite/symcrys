@@ -13,51 +13,83 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
   - The 32 crystal classes (`symcrys::crystal_classes`), the 122 magnetic point groups
     (`symcrys::magnetic_point_groups`; the 58 black-and-white ones also with a key of their own,
     `BlackWhitePointGroup`, which `MagneticPointGroup::black_white_point_group` gives back), the 10
-    plane point groups and 17 plane groups (`symcrys::plane_point_groups`,
-    `symcrys::plane_groups`), the 7 frieze groups (`symcrys::frieze_groups`), and the 2 point
-    groups and 2 space groups of one dimension (`symcrys::line_point_groups`,
-    `symcrys::line_groups`), each with the settings, operations, generators and symbols as ITC
-    prints them, and for one dimension as Litvin's tables print them. Every key writes its symbol
-    (`symbol()`, the text of its `Display`), the crystal classes and the magnetic point groups also
-    their Schoenflies and Shubnikov symbols (`schoenflies_symbol`, `shubnikov_symbol`).
+    plane point groups and 17 plane groups (`symcrys::plane_point_groups`, `symcrys::plane_groups`),
+    the 7 frieze groups (`symcrys::frieze_groups`), and the 2 point groups and 2 space groups of one
+    dimension (`symcrys::line_point_groups`, `symcrys::line_groups`), each with the settings,
+    operations, generators and symbols as ITC prints them, and for one dimension as Litvin's tables
+    print them; each setting gives its change of coordinates from the standard setting of its group
+    (`Setting::change_from_standard`), the basis from which the crate builds it, the change ITA
+    prints (ITA 2016 Table 1.5.1.1). Every key writes its symbol (`symbol()`, the text of its
+    `Display`), the crystal classes and the magnetic point groups also their Schoenflies and
+    Shubnikov symbols (`schoenflies_symbol`, `shubnikov_symbol`).
   - Wyckoff positions, site symmetry, orbits and crystal forms of directions, faces and points,
-    for point groups and groups with translations alike; the magnetic Wyckoff positions with their
-    moments; descriptions of operations and the positions of the Hermann–Mauguin symbol along
-    the symmetry directions (`Setting::symbol_positions`); symmetry elements, asymmetric units,
-    cell restrictions and Wyckoff distances, per coordinate or in the metric of a lattice basis
+    for point groups and groups with translations alike, a Wyckoff position with the operations of
+    its site symmetry and a crystal form with those of its face symmetry
+    (`CrystalForm::face_symmetry_operations`); the magnetic Wyckoff positions with their
+    moments; descriptions of operations and the positions of the Hermann–Mauguin symbol along the
+    symmetry directions (`Setting::symbol_positions`); symmetry elements, asymmetric units, cell
+    restrictions and Wyckoff distances, per coordinate or in the metric of a lattice basis
     (`WyckoffDistanceOptions::lattice_basis`).
   - The group of a site symmetry: `SiteSymmetry` holds the operations of its site-symmetry group
     (`group`), and `SiteSymmetry::point_group` identifies it as a point group of the catalogue,
-    magnetic included, with the change of basis from its default setting: the magnetic point
-    group of a face (hkl), whose tensor forms are those of the surface. The largest orders of the
-    families of point groups, which bound it, are public in `tolerances`.
+    magnetic included, with the change of basis from its standard setting
+    (`Identified::change_from_standard`): the magnetic point group of a face (hkl), whose tensor
+    forms are those of the surface. The largest orders of the families of point groups, which bound
+    it, are public in `tolerances`.
   - The lattices, the second building block of the groups with translations beside the point groups,
     in the module `symcrys::lattices` for every dimension: the basis of a lattice
     (`LatticeBasis<N>`, also of a cell, `CellParameters::lattice_basis`, and of a setting,
     `Setting::lattice_basis`) with its metric, reciprocal basis, directions, face normals, angles
     and Bravais group; the parameters of a cell and the restrictions a setting puts on them; the
-    Bravais lattices with the cells of those of space and the changes between them; the lattice
-    systems with their holohedries; and the axial systems of the trigonal and hexagonal settings
-    (`AxialSystem`).
+    Bravais lattices of space and of the plane, each telling whether it is centred
+    (`BravaisLattice::is_centred`, `PlaneBravaisLattice::is_centred`, by the centring types of
+    ITA 2016 Table 2.1.1.2), with the cells of those of space and the changes between them; the
+    lattice systems with their holohedries; and the axial systems of the trigonal and hexagonal
+    settings (`AxialSystem`).
   - Miller indices and four-index notation, cell transformations and changes of coordinates,
-    exact in rationals wherever the input is.
+    exact in rationals wherever the input is. Indices are read back as they are written; an index
+    0 with a sign (`[-0]`, `[1-0]`) is refused, and so, on a line, is a single index of several
+    digits that begins with 0 (`[001]`, the axis of `m_001`), the text of indices of more
+    dimensions.
   - Symbolic Miller indices of faces and edges (`SymbolicIndices<N>`), as ITA writes them, with
     i = −(h + k) of hexagonal axes: each index (`SymbolicIndex<N>`) a linear form in the letters
     of its dimension, h, k, l in space, h, k in the plane and h on the line, with its
-    coefficients and a constant.
+    coefficients and a constant. Indices and the coordinates of ITA (`Coordinates`) are read by
+    one reader of linear forms, with the terms in any order (`-h+2k` as `2k-h`, `1/2-x` as
+    `-x+1/2`); a letter or the constant that stands twice, a term that is zero and a letter of
+    another dimension are refused with what is wrong. Every number is read as the value it
+    denotes, and a value that does not fit its type, a written coefficient among them, is an
+    overflow.
   - The Cartesian frame of the point groups of every family: the operations and the generators
     of each setting as Cartesian matrices (`Setting::cartesian_operations`,
     `Setting::cartesian_generators`), its lattice basis and its Cartesian group.
   - Groups of affine and Cartesian operations given by a caller: identification, site symmetry,
-    orbits, and the operations of the Bravais group of a lattice.
+    orbits, and the operations of the Bravais group of a lattice; a Cartesian group gives the
+    tolerance it was made within (`CartesianGroup::tolerance`), so that it can be made again of
+    its operations. The point group of operations that are those of a setting
+    (`AffineGroup::point_group`, `SiteSymmetry::point_group`, `Setting::unitary_subgroup`) has the
+    change of that setting from the standard setting (`Identified::change_from_standard`), so that a
+    setting and the identification of its operations agree. Where the smallest cell of the standard
+    setting gave another change of the same group, the result changes: unique axis c, now a′ = c,
+    b′ = a, c′ = b; unique axis a and `m2m`, now `bca`; `-4m2`, now the cell C₁; `312`, `31m`,
+    `-31m` and `-62m`, now the cell H₁; rhombohedral axes, now the obverse cell; in the plane `31m`,
+    now the cell H₁, and `11m`, now a′ = b, b′ = −a; and the settings of the magnetic point groups
+    alike (`2mm` keeps `cab`). Other operations keep the smallest cell of the standard setting.
   - The forms of property tensors of rank 0 to 4, with a time parity for the magnetic point groups,
-    their rotation and Voigt's notation.
+    their rotation, which gives a tensor with exactly its intrinsic symmetry, and Voigt's notation.
   - Tolerances typed by the kind of what they compare (`Tolerance<Operations>`,
     `Tolerance<Directions>`, `Tolerance<Points>`, `Tolerance<MetricTensors>`, and
     `Tolerance<Components>` for the components of a tensor under its intrinsic symmetry), each
     validated against the bound of its kind.
+  - Every enumeration without data lists its members in their order as an array, `ALL`; the keys
+    of a family as the slice `CatalogueKey::ALL`.
+  - Errors: one enumeration `Error` with a variant per kind of failure and the data that describe
+    it; every variant names the operation the caller called (`Error::operation`), with which its
+    text begins (`CrystalClass::from_str: "4/mmmm" is not …`), and `Error::with_operation` gives
+    an error the name of another operation.
   - The optional feature `serde`: `Serialize` and `Deserialize` for the value types, keys and
-    numbers in their text forms, every value with an invariant read through its constructor.
+    numbers in their text forms, every value with an invariant read through its constructor; an
+    error of the crate names the deserialization (`Setting::deserialize`).
 
   The computed results are checked against all 9006 API pins of symcrys 0.17.0, its predecessor,
   as a regression test; deliberate differences are listed in `tests/pins/DEVIATIONS.md`. Rust
@@ -67,7 +99,8 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
   in one, two and three dimensions: the coordinates of the image of a point as ITA writes a
   general position (`-x,y,-z+1/2`), and for an operation of a magnetic group after them the image
   of the magnetic moment, as ITA 2016 Table 3.6.3.2 prints it (`-x,y,-z [u,-v,w]` for 2′ along
-  b). Read also with the overbars of print (`x̄, y, z̄ [u, v̄, w]`) and with the time reversal as a
+  b). Read also with the overbars of print (`x̄, y, z̄ [u, v̄, w]`), with the terms of the
+  coordinates and of the moment in any order (`1/2-x,y,-z`), and with the time reversal as a
   last entry ±1 (`-x,y,-z,-1`); a moment that is not the image of `[u,v,w]` is refused.
 
 - The lattice systems of the plane, `PlaneLatticeSystem`, the counterpart of `LatticeSystem`: the
@@ -77,7 +110,9 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
   gives the holohedries of every dimension, those of the crystal forms included, with the same
   results. The crystal families of the plane, `PlaneCrystalFamily`, the counterpart of
   `CrystalFamily`: the four crystal families of ITA 2016 Table 2.1.1.1, one per crystal system
-  (`PlaneCrystalSystem::crystal_family`).
+  (`PlaneCrystalSystem::crystal_family`). Every crystal family of space and of the plane writes
+  its symbol of that table (`CrystalFamily::symbol`, `PlaneCrystalFamily::symbol`), `a` to `c` in
+  space and `m` to `h` in the plane; the line has none.
 
 - The npm package `symcrys`, the crate in WebAssembly with an API in TypeScript, for browsers,
   bundlers and Node: it computes nothing of its own, and every result is the crate's.
@@ -85,23 +120,23 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     resolves, and in Node it is read synchronously, for `import` and `require` alike; every
     function is synchronous. Node 22.12 or later.
   - Errors: a value the crate refuses is a `SymcrysError`, a `RangeError` whose `kind` is the
-    variant of the crate's error and whose `data` holds its fields, the message the crate's with
-    the operation named as the caller called it, followed, where the crate reads the input with
-    another value of an option or argument of the package (the kind of `SymOp.parse`, the
-    dimension of `parse(text, dimension)`, the family of `Setting.parse`, `Setting.fromJSON` and
-    the readers of an identified group), by a sentence that names it; the types
-    `SymcrysErrorKind`, `SymcrysErrorData` and `SymcrysErrorOf<K>` name its kinds, the data of
-    each kind and the error of a kind; the reasons of a list that is no group, of operations that
-    settle into no group and of operations in no conventional basis are unions told apart by
-    `kind` (`GroupDefect`, `ToleranceDefect`, `ConventionalDefect`), written by the functions of
-    a frozen object of their names, as every union is. A value of the wrong type is a
-    `TypeError`, an instance of a class of keys that is none of its singletons included; one of
-    the wrong shape or dimension a `RangeError`: a plain array of another length in the text of
-    its entries, a value of the package (indices, an operation, a change, an orthogonal matrix, a
-    lattice basis) of another dimension than the one it is passed with in one text for every
-    such value, and a method of other dimensions in one text for every such method; a negative
-    count or index, and a number counted from 1 below 1, in one text that states what it is
-    below (`the number of the setting is -1, below every count and index`).
+    variant of the crate's error and whose `data` holds its fields, among them, for every kind,
+    `operation`, the function as the caller called it, with which the message, the crate's, begins,
+    followed, where the crate reads the input with another value of an option or argument of the
+    package (the kind of `SymOp.parse`, the dimension of `parse(text, dimension)`, the family of
+    `Setting.parse`, `Setting.fromJSON` and the readers of an identified group), by a sentence that
+    names it; the types `SymcrysErrorKind`, `SymcrysErrorData` and `SymcrysErrorOf<K>` name its
+    kinds, the data of each kind and the error of a kind; the reasons of a list that is no group, of
+    operations that settle into no group and of operations in no conventional basis are unions told
+    apart by `kind` (`GroupDefect`, `ToleranceDefect`, `ConventionalDefect`), written by the
+    functions of a frozen object of their names, as every union is. A value of the wrong type is a
+    `TypeError`, an instance of a class of keys that is none of its singletons included; one of the
+    wrong shape or dimension a `RangeError`: a plain array of another length in the text of its
+    entries, a value of the package (indices, an operation, a change, an orthogonal matrix, a
+    lattice basis) of another dimension than the one it is passed with in one text for every such
+    value, and a method of other dimensions in one text for every such method; a negative count or
+    index, and a number counted from 1 below 1, in one text that states what it is below (`the
+    number of the setting is -1, below every count and index`).
   - Numbers: integers within ±(2⁵³ − 1), any beyond refused as an overflow, never rounded; exact
     numbers as the immutable class `Rational`.
   - Options: a plain object of the options a function names, the query of `settingWith`
@@ -110,8 +145,9 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     `Map`, an instance of a class or options inherited through a prototype, is a `TypeError`.
   - Lattices and cells: `LatticeBasis` with its metric, reciprocal basis, directions, face normals
     and angles; the parameters of a cell of space and of the plane; the Bravais lattices, lattice
-    systems and the cells of the Bravais lattices with the changes between them, and their
-    vocabulary, the axial systems included (`AxialSystem`), as unions of names.
+    systems and the cells of the Bravais lattices with the changes between them, whether a Bravais
+    lattice is centred (`BravaisLattice.isCentred`), and their vocabulary, the axial systems
+    included (`AxialSystem`), as unions of names.
   - Indices: `Hkl`, `Uvw`, `Hkil`, `Uvtw`, symbolic Miller indices and each of their indices
     (`SymbolicIndex`, of the dimension of its coefficients, read in the dimension given), and the
     coordinates of ITA (`Coordinates`).
@@ -122,10 +158,11 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     `PlanePointGroup` and `LinePointGroup`, singletons compared by `===` and made from their symbols
     by `of` and written by `symbol()`, with their symbols as unions (`CrystalClassSymbol`, …), their
     orders, systems, Laue classes, polarity, centrosymmetry, enantiomorphism and the tensor
-    properties a crystal class allows; their settings (`settings()`, `defaultSetting()`,
+    properties a crystal class allows; their settings (`settings()`, `standardSetting()`,
     `setting(number)`, `settingWith({ … })` with the criteria of the family) as `Setting`, with its
-    symbols, operations, generators, cell restrictions and lattice basis, written and read back as
-    its text.
+    symbols, operations, generators, cell restrictions, lattice basis and change of coordinates
+    from the standard setting (`changeFromStandard()`, of the settings of every family), written
+    and read back as its text.
   - Operations: `SymOp` of one, two and three dimensions, point and affine, with and without time
     reversal, written and read as ITA writes a general position, of the kind that the options
     `affine` and `magnetic` of `SymOp.parse` and `SymOp.identity` state (absent, a point operation
@@ -137,10 +174,11 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     lattice (`LatticeBasis.operationsInBravaisGroup`).
   - The site symmetry and the orbit of a lattice direction or a face under a point group
     (`SiteSymmetry`, `OrbitEntry`), the point group of the site identified (`Identified`), and the
-    crystal forms of a point group (`CrystalForm`), with the vocabulary of crystal systems and
-    crystal families of space and of the plane, types of crystal form, eigensymmetries and tensor
-    properties as unions of names, and the lattice systems of space and of the plane with their
-    holohedries.
+    crystal forms of a point group (`CrystalForm`) and the operations of their face symmetry
+    (`faceSymmetryOperations()`); the vocabulary of crystal systems and crystal families of space
+    and of the plane, the symbols of the crystal families included (`CrystalFamily.symbol`), types
+    of crystal form, eigensymmetries and tensor properties as unions of names, and the lattice
+    systems of space and of the plane with their holohedries.
   - The groups with translations: the keys `PlaneGroup`, `FriezeGroup` and `LineGroup` with their
     symbols as unions, numbers, crystal systems, Bravais lattices, centrings and Patterson
     symmetries, and their settings, whose operations and generators are affine and whose point group
@@ -161,12 +199,14 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     group of that site, and its polarity, centrosymmetry and enantiomorphism; `OrthogonalMatrix`,
     checked once; `AffineGroup`, exact operations with translations closed modulo the lattice,
     with its point group and its plane or line group identified with the change of coordinates
-    (`AffineIdentified`), the site symmetry and the orbit of points and the descriptions of its
-    operations; `PointGroupMap`, the map of a group with translations onto its point group, which
-    answers the questions of directions and faces; and the Cartesian operations and generators,
-    the Cartesian group and the point-group map of a setting. A group, an orthogonal matrix and a
-    map are made and checked once and held in the WebAssembly module, released by the garbage
-    collector; their JSON forms write the data they were made from.
+    from the standard setting (`AffineIdentified`, `changeFromStandard()`), the site symmetry and
+    the orbit of points and the descriptions of its operations; `PointGroupMap`, the map of a group
+    with translations onto its point group, which answers the questions of directions and faces; and
+    the Cartesian operations and generators, the Cartesian group and the point-group map of a
+    setting. A group, an orthogonal matrix and a map are made and checked once and held in the
+    WebAssembly module, released by the garbage collector; their JSON forms write the data they were
+    made from, a `CartesianGroup` its operations and the tolerance it was made within
+    (`tolerance()`), which `fromJSON` makes it again within.
   - The magnetic point groups: the keys `MagneticPointGroup`, with its variant as `kind`, the
     constructors `white`, `grey` and `blackWhite` and the black-and-white group of a group
     (`blackWhitePointGroup()`, `undefined` for a white or a grey group), and `BlackWhitePointGroup`,
@@ -184,14 +224,18 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     `MagneticTensorProperty`, `VoigtFactor`) as unions of names, the forms of a tensor under the
     settings of the crystal classes and the magnetic point groups and under a Cartesian group of
     space (`TensorForm`), the properties a Cartesian group allows, and `Tensor`, checked once and
-    held in the WebAssembly module, turned into the frame of an `OrthogonalMatrix` and written and
-    read in Voigt's notation; the dimension of a tensor of rank 0, one component in every
-    dimension, is the option `dimension`.
+    held in the WebAssembly module, turned into the frame of an `OrthogonalMatrix` (a tensor with
+    exactly its intrinsic symmetry) and written and read in Voigt's notation; the dimension of a
+    tensor of rank 0, one component in every dimension, is the option `dimension`.
 
+  Every union of the names of an enumeration has its members, in their order, as the frozen array
+  `ALL` of the object of its name (`CrystalFamily.ALL`, `TensorKind.ALL`, `UniqueAxis.ALL`), so that
+  `OperationKind`, `Sense`, `AffineOperationKind` and `AxialSystem` are values as well as types.
   Each value is immutable, every list of a result frozen and typed `readonly`, and each value has
   a JSON form that reads back as the value; a reader of a JSON form checks its shape and types and
   refuses what the crate never gives (a zero direction, a field that the kind of the value does
-  not have or lacks), never a value of the domain; every function has an example that runs.
+  not have or lacks, parts of different dimensions, in one text), never a value of the domain;
+  every function has an example that runs.
   Every type that the declarations use is one the package exports or one of TypeScript.
 
 - The Python package `symcrys`, the crate with an API in Python, for Python 3.10 and later, one
@@ -199,14 +243,14 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
   is the crate's. Its boundary and first values:
   - Errors: a value the crate refuses raises the exception of the variant of the crate's error,
     `<Variant>Error`, a subclass of `SymcrysError`, itself a subclass of `ValueError`, with the
-    fields of the variant as attributes and the crate's message, the function named as the caller
-    called it; `symcrys.OverflowError` is also a subclass of Python's own, which
-    `from symcrys import *` does not hide. The reasons of a list that is no group, of operations
-    that settle into no group and of operations in no conventional basis are classes with one
-    immutable class per reason nested in them (`GroupDefect.Duplicate(0, 2)`), matched with
-    `match` and written as the crate writes them. A value of the wrong type is a `TypeError`, one
-    of the wrong shape, length or dimension a `ValueError`, each with a text that names the
-    argument and the entry as the caller passed them.
+    fields of the variant as attributes, the first of them `operation`, the function as the caller
+    called it, which `SymcrysError` declares, and the crate's message, which begins with it;
+    `symcrys.OverflowError` is also a subclass of Python's own, which `from symcrys import *` does
+    not hide. The reasons of a list that is no group, of operations that settle into no group and of
+    operations in no conventional basis are classes with one immutable class per reason nested in
+    them (`GroupDefect.Duplicate(0, 2)`), matched with `match` and written as the crate writes them.
+    A value of the wrong type is a `TypeError`, one of the wrong shape, length or dimension a
+    `ValueError`, each with a text that names the argument and the entry as the caller passed them.
   - Numbers: integers are `int`, refused beyond −2⁶³ to 2⁶³ − 1 as an `OverflowError`, never
     rounded; exact numbers are `fractions.Fraction`, refused where a part reaches 2⁶³ in
     magnitude; matrices and vectors are NumPy arrays that are not writeable, of `int64`, `float64`
@@ -225,24 +269,99 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     floating point, and metrics, read from floating point within a tolerance, the keyword
     argument `tolerance`; pickled and copied as its fields.
   - Tolerances: `EPSILON` and the bounds of the crate in `symcrys.tolerances`.
-  - The point groups without time reversal of every dimension: the crystal classes, the plane
-    point groups and the point groups of the line with their symbols, orders, crystal systems, lattice systems, Laue classes,
-    polarity, centrosymmetry, enantiomorphism and the tensor properties they allow
-    (`TensorProperty`); their settings (`settings()`, `default_setting()`, `setting(number)` and
-    `setting_with(symbol=…, axes=…, unique_axis=…)`, the criteria of each family as keyword
+  - The point groups without time reversal of every dimension: the crystal classes, the plane point
+    groups and the point groups of the line with their symbols, orders, crystal systems, lattice
+    systems, Laue classes, polarity, centrosymmetry, enantiomorphism and the tensor properties they
+    allow (`TensorProperty`); their settings (`settings()`, `standard_setting()`, `setting(number)`
+    and `setting_with(symbol=…, axes=…, unique_axis=…)`, the criteria of each family as keyword
     arguments) as `Setting`, one class generic over its key (`Setting[CrystalClass]`), made of the
-    class of its family and the crate's text (`Setting(CrystalClass, "-3 2/m")`); its operations
-    and generators, its symbols, the descriptions of its operations, the positions of its symbol
-    along the symmetry directions, the site symmetry and the orbit of a direction or a face, the
-    point group that a site symmetry is, and its crystal forms. A result is immutable: copied, it
+    class of its family and the crate's text (`Setting(CrystalClass, "-3 2/m")`); its operations and
+    generators, its change of coordinates from the standard setting (`change_from_standard()`, of
+    the settings of every family), its symbols, the descriptions of its operations, the positions of
+    its symbol along the symmetry directions, the site symmetry and the orbit of a direction or a
+    face, the point group that a site symmetry is, and its crystal forms with the operations of
+    their face symmetry (`CrystalForm.face_symmetry_operations`); the crystal families with their
+    symbols (`CrystalFamily.symbol`, `PlaneCrystalFamily.symbol`). A result is immutable: copied, it
     is itself; a value with a constructor is pickled and copied as it is made again.
+  - The groups with translations: the plane, frieze and line groups with their numbers, crystal
+    systems, Patterson symmetries, the Bravais lattices and centring translations of the plane
+    groups (`PlaneBravaisLattice` in `symcrys.lattices`), and their settings (`AffineGroupKey`);
+    the operations and generators of a setting as affine operations, the descriptions of its
+    operations (`AffineOperationDescription`, also of one operation, `SymOp.describe`), its point
+    group as a setting of a point group, its symmetry elements (`SymmetryElement`, also within a
+    box, `symmetry_elements_in`) and its asymmetric unit (`AsymmetricUnit`, with its
+    `Inequality`s and `Facet`s). The Wyckoff positions of every family without time reversal
+    (`WyckoffPosition`, written as `Coordinates`), the position, the site symmetry and the orbit
+    of a point, exact for `int` and `Fraction` entries and in floating point within the keyword
+    argument `tolerance` for `float` entries (`Point`, `Site`), and the distances of a point to
+    the positions (`WyckoffDistance`), exact, or in floating point per coordinate or in the metric
+    of a lattice basis (the keyword argument `lattice_basis`).
   - Operations: `SymOp`, one class generic over its time reversal and its translation part, made
     of its parts or read from the crate's text with the kind its options state
     (`SymOp.parse("x,-y,-1", magnetic=True)`); a text of another kind is refused with the options
     under which the crate reads it. `PointOp` and `AffineOp` name the kinds.
   - Indices: `Uvw` and `Hkl`, made of their indices or of a text with its dimension, ordered within
-    a dimension; `SymbolicIndex` and `SymbolicIndices`, the indices of a crystal form; a text read
-    in another dimension is refused with the dimensions in which the crate reads it.
+    a dimension, reduced, and the zone axis of two faces; `Hkil` and `Uvtw`, the four indices of
+    hexagonal axes, made of their indices or of a text, to and from the three; `SymbolicIndex` and
+    `SymbolicIndices`, the indices of a crystal form; a text read in another dimension is refused
+    with the dimensions in which the crate reads it. A change of coordinates gives the
+    coefficients of a direction and of a face in the new basis (`direction`, `face`), of a `Uvw`
+    or an `Hkl` or of a vector, exact or in floating point (`DirectVector`, `ReciprocalVector`).
+  - Lattices, in `symcrys.lattices`: `LatticeBasis`, the basis of a lattice of any dimension,
+    with its metric, its reciprocal basis, the Cartesian vectors of directions and of the normals
+    of faces and their angles, and the operations of a list in its Bravais group; the parameters
+    of a cell (`CellParameters`, `PlaneCellParameters`, `CellAngles`), made of their fields, with
+    their lattice bases; the restrictions a setting of a point group puts on them
+    (`Setting.cell_restrictions`, `CellRestrictions`, of `CellParameter`s and `CellAngle`s) and
+    its lattice basis (`Setting.lattice_basis`); the Bravais lattices of space (`BravaisLattice`,
+    with `is_centred`) and those of each lattice system; and the cells of the Bravais lattices of
+    space and the changes between them (`LatticeCell`, `CentredOrthorhombicCell` and
+    `RhombohedralCell`, each a class with one class per variant, `MonoclinicCell`, and the
+    enumerations that name the cells, `CellChoice` also made of its number), each enumeration with
+    a default giving it by `default()`.
+  - Groups of a caller: `CartesianOp`, an orthogonal matrix with or without time reversal
+    (`time_reversal`), described as ITA names it (`describe`, `CartesianOperationDescription`);
+    `CartesianGroup`, one class generic over the time reversal of its operations, the operations of
+    a caller closed within the keyword argument `tolerance` and made exact once when it is made,
+    with its deviations, the tolerance it was made within (`tolerance()`), the descriptions of its
+    operations, its polarity, centrosymmetry and enantiomorphism, the site symmetry and the orbit of
+    a Cartesian direction, and its point group (`CartesianIdentified`, with the orientation that
+    turns the standard setting onto the operations); `AffineGroup`, the affine operations of a
+    caller closed modulo the lattice, with the descriptions of its elements, its point group
+    (`Identified`), its plane or line group (`AffineIdentified`, with the change of coordinates from
+    the standard setting, `change_from_standard()`), and the site symmetry and the orbit of a point,
+    exact or in floating point; and `PointGroupMap`, the map of a group with translations onto its
+    point group, of a group of a caller or of a setting (`Setting.point_group_map`), with the site
+    symmetry and the orbit of a direction or a face. A setting of a point group gives its
+    operations, its generators and its group in the Cartesian frame (`Setting.cartesian_operations`,
+    `cartesian_generators`, `cartesian_group`), and the site symmetry of a Cartesian direction its
+    point group. A group of a caller and a Cartesian operation are pickled as their constructors
+    make them, a `CartesianGroup` within its tolerance. A group with time reversal of space is
+    identified as a magnetic point group; on the line and in the plane, where the crate has no
+    magnetic point groups, it is refused.
+  - The magnetic point groups, in `symcrys.magnetic_point_groups`: `MagneticPointGroup` with its
+    variant (`kind`) and its constructors `white`, `grey` and `black_white`, the inverse of
+    `black_white_point_group`, its symbols, crystal class, properties and settings
+    (`setting_with(symbol=…, axes=…, unique_axis=…)`), and `BlackWhitePointGroup` with its symbol
+    and crystal class; the union of the keys of the magnetic groups, `MagneticGroupKey`, at the
+    root of the package. A setting of a magnetic point group
+    (`Setting(MagneticPointGroup, "4'/m")`) gives its operations and generators with their time
+    reversal, the descriptions of its operations, the positions of its symbol, the site symmetry
+    and the orbit of a direction, a face or a point and the magnetic point group of a site
+    symmetry, its Wyckoff positions with the magnetic moment at each coordinate
+    (`MagneticWyckoffPosition`), its symmetry elements, its Cartesian frame, the map onto its
+    family group (`family_group_map`, `FamilyGroupMap`) and its unitary subgroup
+    (`unitary_subgroup`).
+  - Tensors: the specification of a property tensor (`TensorSpec`, of `TensorRank`, `TensorKind`
+    and `IntrinsicSymmetry`; `MagneticTensorSpec` with its `TimeParity`), the specification of each
+    property (`TensorProperty.spec`, `MagneticTensorProperty.spec`), the form of a tensor under a
+    crystal class or a magnetic point group in a setting and under a `CartesianGroup` of space
+    (`tensor_form`, `TensorForm`) with the properties it allows (`allows_property`,
+    `allowed_properties`), and `Tensor`, checked against its intrinsic symmetry within the keyword
+    argument `tolerance`, turned into another frame by an `OrthogonalMatrix` (`rotated`, a tensor
+    with exactly its intrinsic symmetry) and of space written in and read from Voigt's notation
+    with its factors (`to_voigt`, `read_voigt`, `VoigtFactor`). A tensor, an orthogonal matrix and
+    a specification are pickled as their constructors make them.
   - Vocabulary: `CrystalSystem`, `CrystalFamily`, the types of crystal forms of each dimension
     with their names, faces or edges and eigensymmetries (`Eigensymmetry`, a class with one class
     per variant), `HhlCondition`, the systems of the plane, and in `symcrys.lattices` the axial

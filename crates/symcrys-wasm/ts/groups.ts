@@ -9,7 +9,7 @@ import * as native from '../pkg/symcrys_wasm.js';
 import type { HeldAffineGroup, HeldPointGroupMap } from '../pkg/symcrys_wasm.js';
 import { entriesOf, options as optionsOf } from './arguments.js';
 import { changeOfFamily, correspondenceOf, keyAndSetting } from './cartesian.js';
-import { CoordinateChange, readChange } from './change.js';
+import { CoordinateChange } from './change.js';
 import { affineDescriptionsOf } from './descriptions.js';
 import type { AffineOperationDescription } from './descriptions.js';
 import { call, within } from './errors.js';
@@ -23,15 +23,14 @@ import type {
   PlaneGroup,
   PlanePointGroup,
 } from './keys.js';
-import { AFFINE_FAMILIES, familyOf, familyOfType, keyOf } from './keys.js';
+import { AFFINE_FAMILIES, familyOf, familyOfType } from './keys.js';
 import { SymOp, operationsArgument, operationsInput, operationsOf } from './operations.js';
 import type { AffineOp, PointOp } from './operations.js';
 import type { Rational } from './rational.js';
-import { settingOf } from './setting.js';
 import type { Setting } from './setting.js';
-import { identifiedOf, orbitOf, siteSymmetryOf } from './sites.js';
-import type { Identified, OrbitEntry, Point, SiteSymmetry } from './sites.js';
-import { GIVEN, describe, given, instance, jsonObject, sameNumbers } from './values.js';
+import { Identified, identifiedOf, orbitOf, siteSymmetryOf } from './sites.js';
+import type { OrbitEntry, Point, SiteSymmetry } from './sites.js';
+import { GIVEN, describe, given, instance, jsonObject, optional, sameNumbers, sameOptional } from './values.js';
 import { pointInput, vectorInput } from './vectors.js';
 
 /**
@@ -76,7 +75,7 @@ export class AffineGroup {
    * import { AffineGroup, PlaneGroup } from 'symcrys';
    *
    * // The operations of p4mm (ITA 2016, p. 187), the whole group.
-   * const group = new AffineGroup(PlaneGroup.of('p4mm').defaultSetting().operations());
+   * const group = new AffineGroup(PlaneGroup.of('p4mm').standardSetting().operations());
    * [group.isComplete(), group.reducedOperations().length]; // => [true, 8]
    * ```
    * @example
@@ -84,7 +83,7 @@ export class AffineGroup {
    * import { AffineGroup, PlaneGroup, SymOp } from 'symcrys';
    *
    * // p1 has no generators: its group is made of the identity.
-   * PlaneGroup.of('p1').defaultSetting().generators().length; // => 0
+   * PlaneGroup.of('p1').standardSetting().generators().length; // => 0
    * new AffineGroup([SymOp.identity(2, { affine: true })]).spaceGroup().key().toString(); // => 'p1'
    * ```
    */
@@ -107,7 +106,7 @@ export class AffineGroup {
    * ```ts
    * import { AffineGroup, PlaneGroup } from 'symcrys';
    *
-   * const group = new AffineGroup(PlaneGroup.of('p2mg').defaultSetting().generators());
+   * const group = new AffineGroup(PlaneGroup.of('p2mg').standardSetting().generators());
    * AffineGroup.fromJSON(JSON.parse(JSON.stringify(group))).equals(group); // => true
    * ```
    */
@@ -183,7 +182,7 @@ export class AffineGroup {
    * import { AffineGroup, PlaneGroup } from 'symcrys';
    *
    * // p2mg: (3) m 1/4,y and (4) a x,0 (ITA 2016, p. 182).
-   * const group = new AffineGroup(PlaneGroup.of('p2mg').defaultSetting().operations());
+   * const group = new AffineGroup(PlaneGroup.of('p2mg').standardSetting().operations());
    * group.describeOperations().map((d) => [d.kind, String(d.location)]); // => [['Identity', 'undefined'], ['Rotation', '0,0'], ['Reflection', '1/4,y'], ['GlideReflection', 'x,0']]
    * ```
    */
@@ -193,7 +192,7 @@ export class AffineGroup {
 
   /**
    * The point group of the linear parts, identified as a point group of the catalogue of the
-   * dimension, with the change of basis (P, 0) that carries its default setting onto them and
+   * dimension, with the change of basis (P, 0) that carries its standard setting onto them and
    * the correspondence of the operations of the point group (those of
    * {@link AffineGroup.pointGroupMap}).
    *
@@ -208,7 +207,7 @@ export class AffineGroup {
    * ```
    */
   pointGroup(): Identified<CrystalClass> | Identified<PlanePointGroup> | Identified<LinePointGroup> {
-    return identifiedOf(call(() => this.#held.point_group())) as
+    return identifiedOf(Identified, call(() => this.#held.point_group())) as
       | Identified<CrystalClass>
       | Identified<PlanePointGroup>
       | Identified<LinePointGroup>;
@@ -216,7 +215,7 @@ export class AffineGroup {
 
   /**
    * The group of the catalogue with the lattice of full rank, a plane group or a group of the
-   * line, with the change of coordinates (P, p) that carries its default setting onto the
+   * line, with the change of coordinates (P, p) that carries its standard setting onto the
    * operations and the correspondence of the elements.
    *
    * @throws a `RangeError` for a group of space, of which the crate has no family yet; a
@@ -229,14 +228,14 @@ export class AffineGroup {
    * // p2mg with its origin moved to 3/4,0, on a mirror line; the translation (1/2, 0) maps p2mg
    * // onto itself, so that the least origin is 1/4,0.
    * const change = new CoordinateChange([[Rational.ONE, Rational.ZERO], [Rational.ZERO, Rational.ONE]], [new Rational(3, 4), Rational.ZERO]);
-   * const ops = PlaneGroup.of('p2mg').defaultSetting().operations().map((op) => op.transformed(change));
+   * const ops = PlaneGroup.of('p2mg').standardSetting().operations().map((op) => op.transformed(change));
    * const found = new AffineGroup(ops).spaceGroup();
    * [found.key().toString(), found.setting()]; // => ['p2mg', undefined]
-   * found.change().originShift().map(String); // => ['1/4', '0']
+   * found.changeFromStandard().originShift().map(String); // => ['1/4', '0']
    * ```
    */
   spaceGroup(): AffineIdentified<PlaneGroup> | AffineIdentified<LineGroup> {
-    return affineIdentifiedOf(call(() => this.#held.space_group())) as
+    return identifiedOf(AffineIdentified, call(() => this.#held.space_group())) as
       | AffineIdentified<PlaneGroup>
       | AffineIdentified<LineGroup>;
   }
@@ -257,7 +256,7 @@ export class AffineGroup {
    * import { AffineGroup, PlaneGroup, Rational } from 'symcrys';
    *
    * // The point 1/2,0 of p4mm: the position c of site symmetry 2mm. (ITA 2016, p. 186.)
-   * const group = new AffineGroup(PlaneGroup.of('p4mm').defaultSetting().operations());
+   * const group = new AffineGroup(PlaneGroup.of('p4mm').standardSetting().operations());
    * const site = group.siteSymmetry([new Rational(1, 2), Rational.ZERO]);
    * [site.multiplicity, site.pointGroup().key().toString()]; // => [2, '2mm']
    * ```
@@ -286,7 +285,7 @@ export class AffineGroup {
    * import { AffineGroup, PlaneGroup, Rational } from 'symcrys';
    *
    * // The position c of p2mg, 1/4,y; 3/4,-y (ITA 2016, p. 182), at y = 1/3.
-   * const group = new AffineGroup(PlaneGroup.of('p2mg').defaultSetting().operations());
+   * const group = new AffineGroup(PlaneGroup.of('p2mg').standardSetting().operations());
    * group.orbit([new Rational(1, 4), new Rational(1, 3)]).map((e) => e.image.map(String).join(',')); // => ['1/4,1/3', '3/4,2/3']
    * ```
    */
@@ -308,7 +307,7 @@ export class AffineGroup {
    * import { AffineGroup, PlaneGroup } from 'symcrys';
    *
    * // c2mm: four linear parts, each the part of two elements modulo ℤ².
-   * const map = new AffineGroup(PlaneGroup.of('c2mm').defaultSetting().operations()).pointGroupMap();
+   * const map = new AffineGroup(PlaneGroup.of('c2mm').standardSetting().operations()).pointGroupMap();
    * map.correspondence(); // => [0, 1, 2, 3, 0, 1, 2, 3]
    * ```
    */
@@ -373,7 +372,7 @@ export function pointGroupMapOf(held: unknown, group: () => readonly AffineOp[])
  * import { PlaneGroup, Uvw } from 'symcrys';
  *
  * // c2mm: the direction [01] lies on the mirror line x = 0, the operation -x,y.
- * const map = PlaneGroup.of('c2mm').defaultSetting().pointGroupMap();
+ * const map = PlaneGroup.of('c2mm').standardSetting().pointGroupMap();
  * map.siteSymmetry(new Uvw(0, 1)).operations; // => [0, 2]
  * ```
  */
@@ -402,7 +401,7 @@ export class PointGroupMap {
    * ```ts
    * import { PlaneGroup, PointGroupMap } from 'symcrys';
    *
-   * const map = PlaneGroup.of('p4gm').defaultSetting().pointGroupMap();
+   * const map = PlaneGroup.of('p4gm').standardSetting().pointGroupMap();
    * PointGroupMap.fromJSON(JSON.parse(JSON.stringify(map))).equals(map); // => true
    * ```
    */
@@ -434,7 +433,7 @@ export class PointGroupMap {
    * import { Hkl, PlaneGroup } from 'symcrys';
    *
    * // The edge (10) of p4mm: on the mirror line, two operations of eight, four edges.
-   * const site = PlaneGroup.of('p4mm').defaultSetting().pointGroupMap().siteSymmetry(new Hkl(1, 0));
+   * const site = PlaneGroup.of('p4mm').standardSetting().pointGroupMap().siteSymmetry(new Hkl(1, 0));
    * [site.operations.length, site.multiplicity]; // => [2, 4]
    * ```
    */
@@ -461,7 +460,7 @@ export class PointGroupMap {
    * ```ts
    * import { LineGroup, Uvw } from 'symcrys';
    *
-   * LineGroup.of('pm').defaultSetting().pointGroupMap().orbit(new Uvw(1)).map((e) => String(e.image)); // => ['[1]', '[-1]']
+   * LineGroup.of('pm').standardSetting().pointGroupMap().orbit(new Uvw(1)).map((e) => String(e.image)); // => ['[1]', '[-1]']
    * ```
    */
   orbit(direction: Uvw): readonly OrbitEntry<Uvw>[];
@@ -482,7 +481,7 @@ export class PointGroupMap {
    * ```ts
    * import { PlaneGroup } from 'symcrys';
    *
-   * PlaneGroup.of('p2mg').defaultSetting().pointGroupMap().operations().map(String); // => ['x,y', '-x,-y', '-x,y', 'x,-y']
+   * PlaneGroup.of('p2mg').standardSetting().pointGroupMap().operations().map(String); // => ['x,y', '-x,-y', '-x,y', 'x,-y']
    * ```
    */
   operations(): readonly PointOp[] {
@@ -497,7 +496,7 @@ export class PointGroupMap {
    * ```ts
    * import { PlaneGroup } from 'symcrys';
    *
-   * PlaneGroup.of('cm').defaultSetting().pointGroupMap().correspondence(); // => [0, 1, 0, 1]
+   * PlaneGroup.of('cm').standardSetting().pointGroupMap().correspondence(); // => [0, 1, 0, 1]
    * ```
    */
   correspondence(): readonly number[] {
@@ -515,7 +514,7 @@ export class PointGroupMap {
    * ```ts
    * import { PlaneGroup } from 'symcrys';
    *
-   * PlaneGroup.of('c2mm').defaultSetting().pointGroupMap().coset(2); // => [2, 6]
+   * PlaneGroup.of('c2mm').standardSetting().pointGroupMap().coset(2); // => [2, 6]
    * ```
    */
   coset(index: number): readonly number[] {
@@ -530,7 +529,7 @@ export class PointGroupMap {
    * ```ts
    * import { LineGroup } from 'symcrys';
    *
-   * JSON.stringify(LineGroup.of('p1').defaultSetting().pointGroupMap()); // => '{"group":[{"linear":[[1]],"translation":[{"numerator":0,"denominator":1}]}]}'
+   * JSON.stringify(LineGroup.of('p1').standardSetting().pointGroupMap()); // => '{"group":[{"linear":[[1]],"translation":[{"numerator":0,"denominator":1}]}]}'
    * ```
    */
   toJSON(): { group: readonly AffineOp[] } {
@@ -546,7 +545,7 @@ export class PointGroupMap {
    * ```ts
    * import { AffineGroup, PlaneGroup } from 'symcrys';
    *
-   * const setting = PlaneGroup.of('p6mm').defaultSetting();
+   * const setting = PlaneGroup.of('p6mm').standardSetting();
    * setting.pointGroupMap().equals(new AffineGroup(setting.operations()).pointGroupMap()); // => true
    * ```
    */
@@ -564,27 +563,10 @@ function directionKind(direction: unknown, operation: string): ['uvw', 'Uvw'] | 
   throw new TypeError(`${operation}: the direction must be an instance of Uvw or of Hkl, not ${describe(direction)}`);
 }
 
-/** The group identified of a result of the crate: its family, the ordinal of its key, the number
- * of its setting where it has one, the change and the correspondence. */
-export function affineIdentifiedOf(data: Float64Array): AffineIdentified<AffineGroupKey> {
-  return Flat.read(data, (r) => {
-    const key = keyOf(r.text(), r.number()) as AffineGroupKey;
-    const setting = r.option((t) => t.number());
-    const change = readChange(r);
-    return given(
-      AffineIdentified,
-      key,
-      setting === undefined ? undefined : settingOf(key, setting),
-      change,
-      r.numbers(),
-    ) as AffineIdentified<AffineGroupKey>;
-  });
-}
-
 /**
  * A group with translations of the catalogue identified from a caller's operations in the basis
  * of a lattice: its key, the setting whose operations the group's are modulo the lattice, the
- * change of coordinates (P, p) that carries the default setting onto them, and the
+ * change of coordinates (P, p) that carries the standard setting onto them, and the
  * correspondence of the elements. `K` is the type of the key. A result that holds the data the
  * crate gave.
  *
@@ -594,14 +576,14 @@ export function affineIdentifiedOf(data: Float64Array): AffineIdentified<AffineG
  * ```ts
  * import { AffineGroup, PlaneGroup } from 'symcrys';
  *
- * const found = new AffineGroup(PlaneGroup.of('p4gm').defaultSetting().operations()).spaceGroup();
- * [found.key().toString(), found.setting()?.isDefault()]; // => ['p4gm', true]
+ * const found = new AffineGroup(PlaneGroup.of('p4gm').standardSetting().operations()).spaceGroup();
+ * [found.key().toString(), found.setting()?.isStandard()]; // => ['p4gm', true]
  * ```
  */
 export class AffineIdentified<K extends AffineGroupKey> {
   readonly #key: K;
   readonly #setting: Setting<K> | undefined;
-  readonly #change: CoordinateChange;
+  readonly #changeFromStandard: CoordinateChange;
   readonly #correspondence: readonly number[];
 
   private constructor(
@@ -616,40 +598,37 @@ export class AffineIdentified<K extends AffineGroupKey> {
     }
     this.#key = key;
     this.#setting = setting;
-    this.#change = change;
+    this.#changeFromStandard = change;
     this.#correspondence = correspondence;
     Object.freeze(this);
   }
 
   /**
-   * Reads the JSON form that {@link AffineIdentified.toJSON} writes, `{ key, setting?, change,
-   * correspondence }`, in the family `type`: the key and the setting as their JSON forms, the
-   * change as that of a `CoordinateChange`.
+   * Reads the JSON form that {@link AffineIdentified.toJSON} writes,
+   * `{ key, setting?, changeFromStandard, correspondence }`, in the family `type`: the key and the
+   * setting as their JSON forms, the change as that of a `CoordinateChange`.
    *
    * @throws TypeError where `type` is no class of keys of groups with translations or `json` no
    * object of the fields of their types; a `RangeError` for a change of another dimension than
    * the family, a setting of another key, a correspondence that is no list of operations of the
-   * default setting; a {@link SymcrysError} of the kind `Overflow` for an index beyond 2⁵³ − 1;
+   * standard setting; a {@link SymcrysError} of the kind `Overflow` for an index beyond 2⁵³ − 1;
    * the errors of the `fromJSON` of the key, {@link Setting.fromJSON} and
    * {@link CoordinateChange.fromJSON}.
    * @example
    * ```ts
    * import { AffineGroup, AffineIdentified, LineGroup } from 'symcrys';
    *
-   * const found = new AffineGroup(LineGroup.of('pm').defaultSetting().operations()).spaceGroup();
+   * const found = new AffineGroup(LineGroup.of('pm').standardSetting().operations()).spaceGroup();
    * AffineIdentified.fromJSON(LineGroup, JSON.parse(JSON.stringify(found))).equals(found); // => true
    * ```
    */
   static fromJSON<K extends AffineGroupKey>(type: { readonly prototype: K }, json: unknown): AffineIdentified<K> {
     const operation = 'AffineIdentified.fromJSON';
     return within(operation, () => {
-      const family = familyOfType(type, 'the class of keys', operation);
-      if (!AFFINE_FAMILIES.includes(family)) {
-        throw new TypeError(`${operation}: the class of keys is one of groups with translations, not ${family}`);
-      }
-      const fields = jsonObject(json, 'AffineIdentified', '{ key, setting?, change, correspondence }', operation);
+      const family = familyOfType(type, AFFINE_FAMILIES, operation);
+      const fields = jsonObject(json, 'AffineIdentified', '{ key, setting?, changeFromStandard, correspondence }', operation);
       const { key, setting } = keyAndSetting<K>(type, family, fields, operation);
-      const change = changeOfFamily(fields['change'], family, operation);
+      const change = changeOfFamily(fields['changeFromStandard'], family, operation);
       const correspondence = correspondenceOf(fields['correspondence'], key, false, operation);
       return given(AffineIdentified, key, setting, change, correspondence) as AffineIdentified<K>;
     });
@@ -662,7 +641,7 @@ export class AffineIdentified<K extends AffineGroupKey> {
    * ```ts
    * import { AffineGroup, LineGroup } from 'symcrys';
    *
-   * new AffineGroup(LineGroup.of('pm').defaultSetting().operations()).spaceGroup().key().toString(); // => 'pm'
+   * new AffineGroup(LineGroup.of('pm').standardSetting().operations()).spaceGroup().key().toString(); // => 'pm'
    * ```
    */
   key(): K {
@@ -677,7 +656,7 @@ export class AffineIdentified<K extends AffineGroupKey> {
    * ```ts
    * import { AffineGroup, PlaneGroup } from 'symcrys';
    *
-   * new AffineGroup(PlaneGroup.of('p31m').defaultSetting().operations()).spaceGroup().setting()?.toString(); // => 'p 3 1 m'
+   * new AffineGroup(PlaneGroup.of('p31m').standardSetting().operations()).spaceGroup().setting()?.toString(); // => 'p 3 1 m'
    * ```
    */
   setting(): Setting<K> | undefined {
@@ -685,8 +664,8 @@ export class AffineIdentified<K extends AffineGroupKey> {
   }
 
   /**
-   * A change of coordinates (P, p) that carries the default setting onto the caller's
-   * operations: each element of the group is, modulo the lattice, an operation of the default
+   * A change of coordinates (P, p) that carries the standard setting onto the caller's
+   * operations: each element of the group is, modulo the lattice, an operation of the standard
    * setting changed by it. It is unique only up to an element of the affine normaliser of the
    * group.
    *
@@ -694,22 +673,22 @@ export class AffineIdentified<K extends AffineGroupKey> {
    * ```ts
    * import { AffineGroup, PlaneGroup } from 'symcrys';
    *
-   * new AffineGroup(PlaneGroup.of('p2').defaultSetting().operations()).spaceGroup().change().originShift().map(String); // => ['0', '0']
+   * new AffineGroup(PlaneGroup.of('p2').standardSetting().operations()).spaceGroup().changeFromStandard().originShift().map(String); // => ['0', '0']
    * ```
    */
-  change(): CoordinateChange {
-    return this.#change;
+  changeFromStandard(): CoordinateChange {
+    return this.#changeFromStandard;
   }
 
   /**
    * For each element of the group, in the order of {@link AffineGroup.reducedOperations}, the
-   * 0-based index of the operation of the default setting that the change carries onto it.
+   * 0-based index of the operation of the standard setting that the change carries onto it.
    *
    * @example
    * ```ts
    * import { AffineGroup, PlaneGroup } from 'symcrys';
    *
-   * new AffineGroup(PlaneGroup.of('pm').defaultSetting().operations()).spaceGroup().correspondence(); // => [0, 1]
+   * new AffineGroup(PlaneGroup.of('pm').standardSetting().operations()).spaceGroup().correspondence(); // => [0, 1]
    * ```
    */
   correspondence(): readonly number[] {
@@ -725,14 +704,14 @@ export class AffineIdentified<K extends AffineGroupKey> {
    * ```ts
    * import { AffineGroup, LineGroup } from 'symcrys';
    *
-   * JSON.stringify(new AffineGroup(LineGroup.of('p1').defaultSetting().operations()).spaceGroup()); // => '{"key":"p1","setting":"p 1","change":{"linear":[[{"numerator":1,"denominator":1}]],"shift":[{"numerator":0,"denominator":1}]},"correspondence":[0]}'
+   * JSON.stringify(new AffineGroup(LineGroup.of('p1').standardSetting().operations()).spaceGroup()); // => '{"key":"p1","setting":"p 1","changeFromStandard":{"linear":[[{"numerator":1,"denominator":1}]],"shift":[{"numerator":0,"denominator":1}]},"correspondence":[0]}'
    * ```
    */
-  toJSON(): { key: K; setting?: Setting<K>; change: CoordinateChange; correspondence: readonly number[] } {
+  toJSON(): { key: K; setting?: Setting<K>; changeFromStandard: CoordinateChange; correspondence: readonly number[] } {
     return {
       key: this.#key,
-      ...(this.#setting === undefined ? {} : { setting: this.#setting }),
-      change: this.#change,
+      ...optional('setting', this.#setting),
+      changeFromStandard: this.#changeFromStandard,
       correspondence: this.#correspondence,
     };
   }
@@ -746,22 +725,18 @@ export class AffineIdentified<K extends AffineGroupKey> {
    * ```ts
    * import { AffineGroup, PlaneGroup } from 'symcrys';
    *
-   * const a = new AffineGroup(PlaneGroup.of('p2').defaultSetting().operations()).spaceGroup();
-   * const b = new AffineGroup(PlaneGroup.of('p4').defaultSetting().operations()).spaceGroup();
+   * const a = new AffineGroup(PlaneGroup.of('p2').standardSetting().operations()).spaceGroup();
+   * const b = new AffineGroup(PlaneGroup.of('p4').standardSetting().operations()).spaceGroup();
    * [a.equals(a), a.equals(b)]; // => [true, false]
    * ```
    */
   equals(other: AffineIdentified<AffineGroupKey>): boolean {
     const o = instance(other, AffineIdentified, 'other', 'AffineIdentified.equals') as AffineIdentified<AffineGroupKey>;
-    const sameSetting =
-      this.#setting === undefined
-        ? o.#setting === undefined
-        : o.#setting !== undefined && this.#setting.equals(o.#setting);
     return (
       familyOf(o.#key) === familyOf(this.#key) &&
       o.#key === this.#key &&
-      sameSetting &&
-      this.#change.equals(o.#change) &&
+      sameOptional(this.#setting, o.#setting, (a, b) => a.equals(b)) &&
+      this.#changeFromStandard.equals(o.#changeFromStandard) &&
       sameNumbers(this.#correspondence, o.#correspondence)
     );
   }

@@ -6,6 +6,7 @@ import {
   CartesianGroup,
   CartesianIdentified,
   CartesianOp,
+  CoordinateChange,
   FamilyGroupMap,
   PlaneCrystalSystem,
   PlaneGroup,
@@ -63,7 +64,7 @@ export const keys: readonly CatalogueKey[] = [CrystalClass.of('m'), PlanePointGr
 export const all: readonly PlanePointGroup[] = PlanePointGroup.ALL;
 
 /** A setting is generic in its key, its methods typed on their receiver. */
-const cubic: Setting<CrystalClass> = CrystalClass.of('m-3m').defaultSetting();
+const cubic: Setting<CrystalClass> = CrystalClass.of('m-3m').standardSetting();
 export const general: Setting<PointGroupKey> = cubic;
 export const parsed: Setting<PlanePointGroup> = Setting.parse(PlanePointGroup, '3 1 m');
 export const axes: AxialSystem | undefined = cubic.axes();
@@ -79,7 +80,7 @@ Setting.parse(LatticeBasis, 'm');
 /** The overloads of the families give the type of a crystal form. */
 export const forms: readonly CrystalForm<CrystalFormType>[] = cubic.crystalForms();
 export const edges: readonly CrystalForm<PlaneCrystalFormType>[] = parsed.crystalForms();
-export const line: readonly CrystalForm<LineCrystalFormType>[] = LinePointGroup.of('m').defaultSetting().crystalForms();
+export const line: readonly CrystalForm<LineCrystalFormType>[] = LinePointGroup.of('m').standardSetting().crystalForms();
 // @ts-expect-error: the forms of a crystal class are of the kinds of space.
 export const wrongForms: readonly CrystalForm<PlaneCrystalFormType>[] = cubic.crystalForms();
 
@@ -94,7 +95,7 @@ export const directions: readonly Direction[] = [new Uvw(1, 0), new Hkl(1, 0)];
 export const identified: Identified<CrystalClass> | Identified<PlanePointGroup> | Identified<LinePointGroup> = face.pointGroup();
 // The site symmetry of a magnetic point group has a magnetic point group.
 export const magneticSurface: Identified<MagneticPointGroup> = MagneticPointGroup.of("m'm'm")
-  .defaultSetting()
+  .standardSetting()
   .siteSymmetry(new Hkl(0, 0, 1))
   .pointGroup();
 // @ts-expect-error: the results are readonly.
@@ -173,7 +174,7 @@ export const everyFloatPointType: Equal<
 > = true;
 /** Of a group with translations whose family the type does not tell: the union of the settings
  * of the point groups. */
-const anyAffine: Setting<AffineGroupKey> = PlaneGroup.of('p2').defaultSetting();
+const anyAffine: Setting<AffineGroupKey> = PlaneGroup.of('p2').standardSetting();
 export const anyAffinePointGroup = anyAffine.pointGroup();
 export const anyAffinePointGroupType: Equal<
   typeof anyAffinePointGroup,
@@ -181,7 +182,7 @@ export const anyAffinePointGroupType: Equal<
 > = true;
 /** Of a group of space whose family the type does not tell no tensor form: its argument depends on
  * the family. */
-const anySpace: Setting<CrystalClass | MagneticPointGroup> = CrystalClass.of('m').defaultSetting();
+const anySpace: Setting<CrystalClass | MagneticPointGroup> = CrystalClass.of('m').standardSetting();
 // @ts-expect-error: the specification of a crystal class or of a magnetic point group.
 anySpace.tensorForm(TensorProperty.spec('Pyroelectric'));
 // @ts-expect-error: the black-and-white point groups, a subset of a family, have no settings.
@@ -193,6 +194,8 @@ Setting.fromJSON(BlackWhitePointGroup, "4'");
 // @ts-expect-error: nor is a map onto a family group.
 FamilyGroupMap.fromJSON(BlackWhitePointGroup, { setting: "4'", correspondence: [0] });
 export const anyBasis: LatticeBasis = anyFamily.latticeBasis();
+export const anyChange: CoordinateChange = anyFamily.changeFromStandard();
+export const affineChange: CoordinateChange = anyAffine.changeFromStandard();
 export const anyDirections = anyFamily.symbolPositions();
 export const anyRestrictions = anyFamily.cellRestrictions();
 // @ts-expect-error: the axes are a choice of the crystal classes, which the union does not tell.
@@ -215,7 +218,7 @@ new SymOp([[1]], [0.5]);
 // @ts-expect-error: an operation composes with one of its kind.
 op.compose(affine);
 export const ops: readonly PointOp[] = cubic.operations();
-export const kept: readonly number[] = new LatticeBasis([[1, 0], [0, 1]]).operationsInBravaisGroup(PlanePointGroup.of('4mm').defaultSetting().operations());
+export const kept: readonly number[] = new LatticeBasis([[1, 0], [0, 1]]).operationsInBravaisGroup(PlanePointGroup.of('4mm').standardSetting().operations());
 
 /** The descriptions and the vocabulary. */
 export const description: OperationDescription = OperationDescription.parse('3+_111', 3);

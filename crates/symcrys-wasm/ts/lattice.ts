@@ -338,7 +338,7 @@ export class LatticeBasis {
    *
    * // A tetragonal lattice keeps the 16 operations of 4/mmm of the 48 of m-3m.
    * const tetragonal = new LatticeBasis([[1, 0, 0], [0, 1, 0], [0, 0, 2]]);
-   * tetragonal.operationsInBravaisGroup(CrystalClass.of('m-3m').defaultSetting().operations()).length; // => 16
+   * tetragonal.operationsInBravaisGroup(CrystalClass.of('m-3m').standardSetting().operations()).length; // => 16
    * ```
    */
   operationsInBravaisGroup(

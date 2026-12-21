@@ -122,16 +122,19 @@ test('a change is read from floating point as the crate reads it', () => {
   assert.deepEqual(written(CoordinateChange.read([[0.3333333]], [0]).linearPart()), [['1/3']]);
   throwsKind(() => CoordinateChange.read([[0.3333333]], [0], { tolerance: 1e-9 }), 'NotRational');
   throwsKind(() => CoordinateChange.read([[Math.cos(Math.PI / 6), 0], [0, 1]], [0, 0]), 'NotRational', {
+    operation: 'CoordinateChange.read',
     entry: Math.cos(Math.PI / 6),
     tolerance: 1e-5,
     largestDenominator: 46,
   });
   throwsKind(() => CoordinateChange.read([[1, 0], [0, 1]], [0.1234567, 0]), 'NotWrittenFraction', {
+    operation: 'CoordinateChange.read',
     component: 0,
     value: 0.1234567,
   });
   throwsKind(() => CoordinateChange.read([[NaN]], [0]), 'NotFinite', { operation: 'CoordinateChange.read' });
   throwsKind(() => CoordinateChange.read([[1]], [0], { tolerance: tolerances.OPERATIONS_TOLERANCE_BOUND }), 'InvalidTolerance', {
+    operation: 'CoordinateChange.read',
     value: tolerances.OPERATIONS_TOLERANCE_BOUND,
     kind: 'operations',
     bound: tolerances.OPERATIONS_TOLERANCE_BOUND,

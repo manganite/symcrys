@@ -6,16 +6,25 @@
 //! the API of the crate.
 
 mod boundary;
+mod cartesian;
+mod cells;
 mod change;
 mod descriptions;
 mod dimensions;
+mod elements;
 mod errors;
+mod families;
 mod forms;
+mod groups;
 mod indices;
 mod keys;
+mod lattice;
 mod operations;
+mod positions;
 mod settings;
 mod sites;
+mod tensors;
+mod vectors;
 mod vocabulary;
 
 use pyo3::pymodule;
@@ -29,38 +38,77 @@ mod _native {
     };
 
     #[pymodule_export]
+    use crate::cartesian::{
+        CartesianGroup, CartesianIdentified, CartesianOp, CartesianOperationDescription,
+    };
+    #[pymodule_export]
+    use crate::cells::{
+        MonoclinicCell, centred_orthorhombic_cell_default, centred_orthorhombic_cell_hash,
+        lattice_cell_basis, lattice_cell_change_to, lattice_cell_hash, lattice_cell_lattice,
+        rhombohedral_cell_default, rhombohedral_cell_hash,
+    };
+    #[pymodule_export]
     use crate::change::CoordinateChange;
     #[pymodule_export]
-    use crate::descriptions::{DirectionElements, OperationDescription, SymbolPosition};
+    use crate::descriptions::{
+        AffineOperationDescription, DirectionElements, OperationDescription, SymbolPosition,
+    };
+    #[pymodule_export]
+    use crate::elements::{AsymmetricUnit, Facet, Inequality, SymmetryElement};
     #[pymodule_export]
     use crate::errors::defect_text;
     #[pymodule_export]
     use crate::forms::CrystalForm;
     #[pymodule_export]
-    use crate::indices::{Hkl, SymbolicIndex, SymbolicIndices, Uvw};
+    use crate::groups::{AffineGroup, PointGroupMap};
+    #[pymodule_export]
+    use crate::indices::{Hkil, Hkl, SymbolicIndex, SymbolicIndices, Uvtw, Uvw};
     #[pymodule_export]
     use crate::keys::{
-        key_allowed_properties, key_allows_property, key_compare, key_crystal_system,
-        key_default_setting, key_is_centrosymmetric, key_is_enantiomorphic, key_is_polar,
-        key_lattice_systems, key_laue_class, key_order, key_ordinal, key_schoenflies_symbol,
-        key_setting, key_setting_with, key_settings, key_shubnikov_symbol, key_symbol, read_key,
+        key_allowed_properties, key_allows_property, key_compare, key_crystal_class,
+        key_crystal_system, key_is_centrosymmetric, key_is_enantiomorphic, key_is_polar,
+        key_lattice_systems, key_laue_class, key_number, key_order, key_ordinal,
+        key_patterson_symmetry, key_schoenflies_symbol, key_setting, key_setting_with,
+        key_settings, key_shubnikov_symbol, key_standard_setting, key_symbol,
+        magnetic_point_group_black_white, magnetic_point_group_black_white_point_group,
+        magnetic_point_group_grey, magnetic_point_group_kind, magnetic_point_group_white,
+        plane_group_bravais_lattice, plane_group_centring_translations, read_key,
+    };
+    #[pymodule_export]
+    use crate::lattice::{
+        CellAngles, CellParameters, CellRestrictions, LatticeBasis, PlaneCellParameters,
     };
     #[pymodule_export]
     use crate::operations::SymOp;
     #[pymodule_export]
-    use crate::settings::Setting;
+    use crate::positions::{
+        Coordinates, MagneticWyckoffPosition, WyckoffDistance, WyckoffPosition,
+    };
     #[pymodule_export]
-    use crate::sites::{Identified, OrbitEntry, SiteSymmetry};
+    use crate::settings::{FamilyGroupMap, Setting};
+    #[pymodule_export]
+    use crate::sites::{AffineIdentified, Identified, OrbitEntry, SiteSymmetry};
+    #[pymodule_export]
+    use crate::tensors::{MagneticTensorSpec, OrthogonalMatrix, Tensor, TensorForm, TensorSpec};
     #[pymodule_export]
     use crate::vocabulary::{
-        crystal_form_type_eigensymmetry, crystal_form_type_faces, crystal_form_type_hhl_condition,
-        crystal_form_type_names, crystal_system_crystal_family, crystal_system_lattice_systems,
-        eigensymmetry_hash, eigensymmetry_read, eigensymmetry_text, lattice_system_holohedry,
+        bravais_lattice_conventional_cell, bravais_lattice_is_centred, bravais_lattice_symbol,
+        cell_angle_symbol, cell_choice_number, cell_choice_read, cell_parameter_read,
+        cell_parameter_symbol, crystal_family_symbol, crystal_form_type_eigensymmetry,
+        crystal_form_type_faces, crystal_form_type_hhl_condition, crystal_form_type_names,
+        crystal_system_crystal_family, crystal_system_lattice_systems, eigensymmetry_hash,
+        eigensymmetry_read, eigensymmetry_text, intrinsic_symmetry_applies_at,
+        lattice_system_bravais_lattices, lattice_system_holohedry,
         line_crystal_form_type_eigensymmetry, line_crystal_form_type_faces,
-        line_crystal_form_type_names, member_compare, plane_crystal_form_type_edges,
+        line_crystal_form_type_names, magnetic_tensor_property_read, magnetic_tensor_property_spec,
+        magnetic_tensor_property_voigt_factors, member_compare, member_default,
+        orthorhombic_setting_basis, orthorhombic_setting_symbol, plane_bravais_lattice_is_centred,
+        plane_bravais_lattice_symbol, plane_crystal_family_symbol, plane_crystal_form_type_edges,
         plane_crystal_form_type_eigensymmetry, plane_crystal_form_type_names,
         plane_crystal_system_crystal_family, plane_crystal_system_lattice_systems,
-        plane_lattice_system_holohedry, read_member, unique_axis_default, unique_axis_letter,
+        plane_lattice_system_bravais_lattices, plane_lattice_system_holohedry, read_member,
+        tensor_property_spec, tensor_rank_number, tensor_rank_read, unique_axis_letter,
+        voigt_factor_factor,
     };
 
     /// Adds `__version__`, the version of the package, which is that of the crate `symcrys`, and

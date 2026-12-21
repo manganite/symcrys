@@ -113,7 +113,7 @@ impl<K: PointGroupKey> Setting<K> {
     /// use symcrys::plane_point_groups::PlanePointGroup;
     ///
     /// // The threefold rotation of the plane, by +120°.
-    /// let three = PlanePointGroup::_3.default_setting().cartesian_operations()[1];
+    /// let three = PlanePointGroup::_3.standard_setting().cartesian_operations()[1];
     /// let half = 3.0_f64.sqrt() / 2.0;
     /// assert_eq!(three.matrix().rows(), &[[-0.5, -half], [half, -0.5]]);
     /// ```
@@ -140,7 +140,7 @@ impl<K: PointGroupKey> Setting<K> {
     /// use symcrys::crystal_classes::CrystalClass;
     ///
     /// // 3 with hexagonal axes: its one generator, 3⁺ along c, the rotation by +120° about z.
-    /// let three = CrystalClass::_3.default_setting();
+    /// let three = CrystalClass::_3.standard_setting();
     /// assert_eq!(three.generators()[0].to_string(), "-y,x-y,z");
     /// let half = 3.0_f64.sqrt() / 2.0;
     /// assert_eq!(

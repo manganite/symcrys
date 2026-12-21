@@ -6,14 +6,18 @@ the texts the crate writes (``Display``) where it has a text form, else the name
 written into the module of its class by ``scripts/members.py`` from ``crates/members.txt``. A
 member crosses into the native module as its name. A class has, by its bases here, the protocols
 of the traits its type has (rule T): ``str()`` of a text form (`_Written`), the class made from any
-text the crate reads (`_Read`), and the crate's order (`_Ordered`); the others it has not.
+text the crate reads (`_Read`), the crate's order (`_Ordered`) and the crate's default member
+(`_Default`); the others it has not.
 """
 
 from __future__ import annotations
 
 import enum
+from typing import TypeVar
 
 from symcrys import _native
+
+_D = TypeVar("_D", bound="_Default")
 
 
 class _Written(enum.Enum):
@@ -63,3 +67,18 @@ class _Ordered(enum.Enum):
     def __ge__(self, other: object) -> bool:
         order = self._compare(other)
         return NotImplemented if order is None else order >= 0
+
+
+class _Default(enum.Enum):
+    """An enumeration with a default member: `default` gives the one the crate takes where none is
+    given."""
+
+    @classmethod
+    def default(cls: type[_D]) -> _D:
+        """The default member, the one the crate takes where none is given.
+
+        >>> from symcrys.lattices import UniqueAxis
+        >>> UniqueAxis.default()
+        <UniqueAxis.B: 'b'>
+        """
+        return cls[_native.member_default(cls.__name__)]

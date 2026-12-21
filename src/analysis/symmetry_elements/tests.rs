@@ -3,7 +3,7 @@ use std::fmt::Write;
 use super::{SymmetryElement, SymmetryElementKind, elements_in, elements_of, order};
 use crate::analysis::descriptions::family::Described;
 use crate::analysis::elements::fixed::tests::{
-    fixed_sets, printed_vector, r, space_groups, translations_near, whole,
+    fixed_sets, numbered_entry, printed_vector, r, space_groups, translations_near, whole,
 };
 use crate::analysis::elements::fixed::{FixedSet, directions, flat};
 use crate::analysis::orbits::caller::fixing;
@@ -68,7 +68,7 @@ fn plane_groups() -> Vec<Group<2>> {
         .iter()
         .map(|&g| Group {
             name: format!("{g:?}"),
-            ops: g.default_setting().operations().to_vec(),
+            ops: g.standard_setting().operations().to_vec(),
             lattice: TranslationLattice::full(),
             centring: g.centring_translations().to_vec(),
         })
@@ -80,7 +80,7 @@ fn frieze_groups() -> Vec<Group<2>> {
         .iter()
         .map(|&g| Group {
             name: format!("{g:?}"),
-            ops: g.default_setting().operations().to_vec(),
+            ops: g.standard_setting().operations().to_vec(),
             lattice: FriezeGroup::lattice(),
             centring: Vec::new(),
         })
@@ -92,7 +92,7 @@ fn line_groups() -> Vec<Group<1>> {
         .iter()
         .map(|&g| Group {
             name: format!("{g:?}"),
-            ops: g.default_setting().operations().to_vec(),
+            ops: g.standard_setting().operations().to_vec(),
             lattice: TranslationLattice::full(),
             centring: Vec::new(),
         })
@@ -425,15 +425,12 @@ fn each_printed_symmetry_operation_belongs_to_a_symmetry_element() {
             );
         }
     }
-    let frieze = include_str!("../../../references/itc/vol-e-2010-frieze-groups.md");
-    let lines: Vec<&str> = frieze
-        .lines()
-        .filter_map(|l| l.strip_prefix("Symmetry operations: "))
-        .collect();
-    for (group, line) in frieze_groups().iter().zip(&lines) {
+    let pages = crate::tests::frieze_groups();
+    assert_eq!(pages.len(), frieze_groups().len());
+    for (group, page) in frieze_groups().iter().zip(&pages) {
         let elements = group.elements();
         let shifts = group.shifts(2);
-        for entry in line.trim().split("; ") {
+        for entry in page.field("Symmetry operations").unwrap().split("; ") {
             let body = entry.split_once(") ").unwrap().1;
             let Some(op) = printed::<2>(body) else {
                 continue;
@@ -552,13 +549,13 @@ fn the_symmetry_elements_are_those_of_the_operations_each_once_in_every_dimensio
 #[test]
 fn the_symmetry_elements_of_the_catalogue_are_those_of_its_operations() {
     for (&g, group) in PlaneGroup::ALL.iter().zip(plane_groups()) {
-        assert_eq!(g.default_setting().symmetry_elements(), group.elements());
+        assert_eq!(g.standard_setting().symmetry_elements(), group.elements());
     }
     for (&g, group) in FriezeGroup::ALL.iter().zip(frieze_groups()) {
-        assert_eq!(g.default_setting().symmetry_elements(), group.elements());
+        assert_eq!(g.standard_setting().symmetry_elements(), group.elements());
     }
     for (&g, group) in LineGroup::ALL.iter().zip(line_groups()) {
-        assert_eq!(g.default_setting().symmetry_elements(), group.elements());
+        assert_eq!(g.standard_setting().symmetry_elements(), group.elements());
     }
 }
 
@@ -578,93 +575,178 @@ fn written<const N: usize>(elements: &[SymmetryElement<N>]) -> Vec<String> {
         .collect()
 }
 
+/// The elements of printed operations of order two whose linear parts are diagonal, with their
+/// translates, written as `written` writes elements: the operation (W, w + t) of such an
+/// operation, t a lattice vector, has the location of (W, w) with each coordinate it fixes moved
+/// by half the component of t, and along the location the same screw or glide vector modulo the
+/// lattice. `shifts` are the lattice vectors with components 0 and 1.
+fn printed_translates<const N: usize>(
+    bodies: &[&str],
+    shifts: &[Vector<Rational, N>],
+) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for body in bodies {
+        let Some(op) = printed::<N>(body) else {
+            continue;
+        };
+        assert!(op.n <= 2, "{body}: of order two");
+        let screw_or_glide = !op.vector.is_zero();
+        let kind = match (op.kind, screw_or_glide) {
+            (Kind::Inversion, _) => SymmetryElementKind::Centre,
+            (Kind::Rotation, false) => SymmetryElementKind::Rotation,
+            (Kind::Rotation, true) => SymmetryElementKind::Screw,
+            (Kind::Reflection, false) => SymmetryElementKind::Mirror,
+            (Kind::Reflection, true) => SymmetryElementKind::Glide,
+            (Kind::Rotoinversion, _) => unreachable!("of order two"),
+        };
+        for t in shifts {
+            let mut location = op.location;
+            for i in 0..N {
+                if location.linear.rows()[i].iter().all(|&x| x == 0) {
+                    location.constant[i] = location.constant[i]
+                        .checked_add(t[i].checked_mul(r(1, 2)).unwrap())
+                        .unwrap()
+                        .fract();
+                }
+            }
+            let mut text = format!("{kind:?} {} {location}", op.n);
+            if screw_or_glide {
+                write!(text, " {:?}", op.vector.components().map(|x| x.to_string())).unwrap();
+            }
+            out.push(text);
+        }
+    }
+    out.sort();
+    out.dedup();
+    out
+}
+
+/// The lattice vectors with components 0 and 1 along the axes given.
+fn zero_or_one<const N: usize>(axes: &[usize]) -> Vec<Vector<Rational, N>> {
+    let mut out = vec![Vector::zero()];
+    for &j in axes {
+        out = out
+            .into_iter()
+            .flat_map(|v: Vector<Rational, N>| {
+                let mut w = v;
+                w[j] = Rational::ONE;
+                [v, w]
+            })
+            .collect();
+    }
+    out
+}
+
+fn sorted(mut written: Vec<String>) -> Vec<String> {
+    written.sort();
+    written
+}
+
+/// Whether symmetry elements are in the order that [`Setting::symmetry_elements`] states, each
+/// once: by dimension, descending n, directions, the constant from its last coordinate backwards,
+/// kind, and the element without time reversal first.
+fn in_the_stated_order<const N: usize>(elements: &[SymmetryElement<N>]) -> bool {
+    elements.is_sorted_by(|a, b| order(a, b).is_lt())
+}
+
 #[test]
 fn the_symmetry_elements_of_pnma_once_modulo_the_lattice() {
-    // ITA 2006 p. 298: 1̄ at 0,0,0, the screw axes 2(0,0,1/2) 1/4,0,z, 2(0,1/2,0) 0,y,0 and
-    // 2(1/2,0,0) x,1/4,1/4, the glide plane a x,y,1/4, the mirror x,1/4,z and the glide plane
-    // n(0,1/2,1/2) 1/4,y,z; with their translates modulo ℤ³: the eight centres of the halves of
-    // the cell, four axes in each direction, two planes in each.
-    let pnma = &space_groups_with_translations()[0].0;
-    let z = "[\"0\", \"0\", \"1/2\"]";
-    let y = "[\"0\", \"1/2\", \"0\"]";
-    let x = "[\"1/2\", \"0\", \"0\"]";
-    let n = "[\"0\", \"1/2\", \"1/2\"]";
-    let mut expected: Vec<String> = [
-        "0,0,0",
-        "1/2,0,0",
-        "0,1/2,0",
-        "1/2,1/2,0",
-        "0,0,1/2",
-        "1/2,0,1/2",
-        "0,1/2,1/2",
-        "1/2,1/2,1/2",
-    ]
-    .iter()
-    .map(|p| format!("Centre 1 {p}"))
-    .collect();
-    for at in ["1/4,0,z", "3/4,0,z", "1/4,1/2,z", "3/4,1/2,z"] {
-        expected.push(format!("Screw 2 {at} {z}"));
-    }
-    for at in ["0,y,0", "1/2,y,0", "0,y,1/2", "1/2,y,1/2"] {
-        expected.push(format!("Screw 2 {at} {y}"));
-    }
-    for at in ["x,1/4,1/4", "x,3/4,1/4", "x,1/4,3/4", "x,3/4,3/4"] {
-        expected.push(format!("Screw 2 {at} {x}"));
-    }
-    for at in ["1/4,y,z", "3/4,y,z"] {
-        expected.push(format!("Glide 2 {at} {n}"));
-    }
-    for at in ["x,1/4,z", "x,3/4,z"] {
-        expected.push(format!("Mirror 2 {at}"));
-    }
-    for at in ["x,y,1/4", "x,y,3/4"] {
-        expected.push(format!("Glide 2 {at} {x}"));
-    }
-    assert_eq!(written(&pnma.elements()), expected);
+    // The printed symmetry operations of Pnma (ITA 2006 p. 298) with their translates modulo ℤ³:
+    // the eight centres of the halves of the cell, four axes in each direction, two planes in
+    // each.
+    let (pnma, entries) = &space_groups_with_translations()[0];
+    let bodies: Vec<&str> = entries.iter().map(|(_, body)| body.as_str()).collect();
+    let expected = printed_translates::<3>(&bodies, &zero_or_one(&[0, 1, 2]));
+    assert_eq!(expected.len(), 26);
+    // The elements as a set are those of print; the list as the crate gives it is in its order.
+    let found = pnma.elements();
+    assert_eq!(sorted(written(&found)), expected);
+    assert!(in_the_stated_order(&found));
 }
 
 #[test]
 fn a_screw_vector_is_that_of_n_plus_about_the_direction_of_the_axis() {
-    // P4₂/mnm (ITA 2006 p. 468): 4⁺(0,0,1/2) at 0,1/2,z and 4⁻(0,0,1/2) at 1/2,0,z, both 4₂: the
-    // power 4⁺ of the one is the power 4⁻ of the other moved by the cell.
-    let group = &space_groups_with_translations()[1].0;
+    // P4₂/mnm (ITA 2006 p. 468): 4⁺(0,0,1/2) and 4⁻(0,0,1/2), both 4₂: the screw vector of an
+    // element is that of its n⁺, of 4⁻(v) the power (4⁻)³ = 4⁺ with the vector 3v.
+    let (group, entries) = &space_groups_with_translations()[1];
+    let mut expected: Vec<String> = Vec::new();
+    for (_, body) in entries {
+        let Some(op) = printed::<3>(body).filter(|op| op.n == 4 && op.kind == Kind::Rotation)
+        else {
+            continue;
+        };
+        let power = if op.sense > 0 { 1 } else { 3 };
+        let vector = scaled(&op.vector, power).fract();
+        expected.push(format!(
+            "Screw 4 {} {:?}",
+            op.location,
+            vector.components().map(|x| x.to_string())
+        ));
+    }
+    expected.sort();
     let fourfold: Vec<String> = written(&group.elements())
         .into_iter()
         .filter(|e| e.starts_with("Screw 4"))
         .collect();
-    assert_eq!(
-        fourfold,
-        [
-            "Screw 4 1/2,0,z [\"0\", \"0\", \"1/2\"]",
-            "Screw 4 0,1/2,z [\"0\", \"0\", \"1/2\"]"
-        ]
+    assert_eq!(sorted(fourfold), expected);
+    // P6₃/mmc (ITA 2006 pp. 600–601): the printed 6⁺(0,0,1/2) at 0,0,z, the axis 6₃; and the
+    // rotoinversion 6̄ of the site symmetry -6m2 of 2c, along c through its first point, which
+    // lies on the mirror z = 1/4.
+    let (group, entries) = &space_groups_with_translations()[2];
+    let six = entries
+        .iter()
+        .find_map(|(_, body)| body.strip_prefix("6+"))
+        .unwrap();
+    let (vector, location) = six.split_once(' ').unwrap();
+    let screw = format!(
+        "Screw 6 {location} {:?}",
+        printed_vector(vector.trim_matches(['(', ')']))
+            .components()
+            .map(|x| x.to_string())
     );
-    // P6₃/mmc (ITA 2006 p. 600): 6⁺(0,0,1/2) at 0,0,z, the axis 6₃; the threefold axes at
-    // 1/3,2/3,z and 2/3,1/3,z with the rotoinversion 6̄ there, its point on the mirror z = 1/4.
-    let group = &space_groups_with_translations()[2].0;
+    let (_, site, points) = crate::analysis::wyckoff::tests::printed_special_positions()
+        .into_iter()
+        .find(|(heading, _)| heading.starts_with("194 "))
+        .unwrap()
+        .1
+        .iter()
+        .find(|(label, _, _)| label == "2c")
+        .cloned()
+        .unwrap();
+    assert!(site.starts_with("-6"), "{site}");
+    let point = printed_vector(&points[0]);
+    let along_c = Coordinates {
+        linear: Matrix::new([[0, 0, 0], [0, 0, 0], [0, 0, 1]]),
+        constant: Vector::new([point[0], point[1], Rational::ZERO]),
+    };
+    let rotoinversion = format!(
+        "Rotoinversion 6 {along_c} ; {:?}",
+        point.components().map(|x| x.to_string())
+    );
     let axes: Vec<String> = written(&group.elements())
         .into_iter()
         .filter(|e| e.contains(",z") && !e.starts_with("Mirror") && !e.starts_with("Glide"))
         .collect();
-    assert!(
-        axes.contains(&"Screw 6 0,0,z [\"0\", \"0\", \"1/2\"]".to_string()),
-        "{axes:?}"
-    );
-    assert!(
-        axes.contains(&"Rotoinversion 6 1/3,2/3,z ; [\"1/3\", \"2/3\", \"1/4\"]".to_string()),
-        "{axes:?}"
-    );
+    assert!(axes.contains(&screw), "{axes:?} {screw}");
+    assert!(axes.contains(&rotoinversion), "{axes:?} {rotoinversion}");
 }
 
 #[test]
 fn a_glide_vector_is_reduced_by_the_centring_along_the_plane() {
-    // Ia3̄d (ITA 2006 p. 715): d(1/4,1/4,1/4) x,x,z, and d(3/4,3/4,3/4) x,x,z of the
-    // (1/2,1/2,1/2)+ set, which differs from it by the centring. The translations along the
-    // planes x − y = c have the basis (1/2,1/2,1/2), (0,0,1). The operation (38) with its
-    // translation increased by (1, 0, 0) has the plane x+1/2,x,z and the glide vector
-    // (1/4,1/4,1/4) + (1/2,1/2,0), whose coefficients in that basis, 3/2 and −1/2, become 1/2
-    // and 1/2: the vector (1/4,1/4,3/4).
-    let (group, _) = &space_groups_with_translations()[3];
+    // Ia3̄d (ITA 2006 p. 715): the operation (38) of the (0,0,0)+ set, d(1/4,1/4,1/4) x,x,z, and
+    // of the (1/2,1/2,1/2)+ set, d(3/4,3/4,3/4) x,x,z, which differs from it by the centring. The
+    // translations along the planes x − y = c have the basis (1/2,1/2,1/2), (0,0,1). The
+    // operation (38) with its translation increased by (1, 0, 0) has the plane x+1/2,x,z and the
+    // glide vector (1/4,1/4,1/4) + (1/2,1/2,0), whose coefficients in that basis, 3/2 and −1/2,
+    // become 1/2 and 1/2: the vector (1/4,1/4,3/4).
+    let (group, entries) = &space_groups_with_translations()[3];
+    let thirty_eighth: Vec<Operation<3>> = entries
+        .iter()
+        .filter_map(|(_, body)| printed::<3>(body))
+        .filter(|op| op.location.to_string() == "x,x,z")
+        .collect();
+    assert_eq!(thirty_eighth.len(), 2);
+    let own = &thirty_eighth[0];
     let along: Vec<SymmetryElement<3>> = group
         .elements()
         .into_iter()
@@ -673,14 +755,19 @@ fn a_glide_vector_is_reduced_by_the_centring_along_the_plane() {
     assert_eq!(
         written(&along),
         [
-            "Glide 2 x,x,z [\"1/4\", \"1/4\", \"1/4\"]",
-            "Glide 2 x+1/2,x,z [\"1/4\", \"1/4\", \"3/4\"]",
+            format!(
+                "Glide 2 {} {:?}",
+                own.location,
+                own.vector.components().map(|x| x.to_string())
+            ),
+            "Glide 2 x+1/2,x,z [\"1/4\", \"1/4\", \"3/4\"]".to_string(),
         ]
     );
     assert!(
         group.translation(
-            &printed_vector("3/4,3/4,3/4")
-                .checked_sub(&printed_vector("1/4,1/4,1/4"))
+            &thirty_eighth[1]
+                .vector
+                .checked_sub(&thirty_eighth[0].vector)
                 .unwrap()
         )
     );
@@ -688,33 +775,49 @@ fn a_glide_vector_is_reduced_by_the_centring_along_the_plane() {
 
 #[test]
 fn the_symmetry_elements_of_a_frieze_group_are_taken_modulo_za() {
-    // p2mg (ITC Vol. E (2010) p. 38): 2 0,0, m 1/4,y, g x,0; modulo ℤa the twofold points 0,0
-    // and 1/2,0, the mirror lines 1/4,y and 3/4,y and the one glide line x,0.
-    let p2mg = FriezeGroup::P2mg.default_setting().symmetry_elements();
-    assert_eq!(
-        written(p2mg),
-        [
-            "Rotation 2 0,0",
-            "Rotation 2 1/2,0",
-            "Mirror 2 1/4,y",
-            "Mirror 2 3/4,y",
-            "Glide 2 x,0 [\"1/2\", \"0\"]",
-        ]
-    );
+    // p2mg (ITC Vol. E (2010) p. 38): its printed operations with their translates modulo ℤa,
+    // the twofold points 0,0 and 1/2,0, the mirror lines 1/4,y and 3/4,y and the one glide line
+    // x,0.
+    let printed = crate::tests::frieze_groups()
+        .into_iter()
+        .find(|g| g.symbol == "p2mg")
+        .unwrap();
+    let bodies: Vec<&str> = printed
+        .field("Symmetry operations")
+        .unwrap()
+        .split("; ")
+        .map(|entry| entry.split_once(") ").unwrap().1)
+        .collect();
+    let expected = printed_translates::<2>(&bodies, &zero_or_one(&[0]));
+    // The elements as a set are those of print; the list as the crate gives it is in its order.
+    let p2mg = FriezeGroup::P2mg.standard_setting().symmetry_elements();
+    assert_eq!(sorted(written(p2mg)), expected);
+    assert!(in_the_stated_order(p2mg));
 }
 
 #[test]
 fn the_symmetry_elements_of_a_line_group_are_its_mirror_points() {
-    // pm, which is p1̄, on a line: the points 0 and 1/2.
-    let pm = LineGroup::Pm.default_setting().symmetry_elements();
-    assert_eq!(written(pm), ["Mirror 2 0", "Mirror 2 1/2"]);
-    assert_eq!(LineGroup::P1.default_setting().symmetry_elements(), []);
+    // The symmetry elements of a line group are its mirror points, the points of its positions
+    // of site symmetry m (Litvin (2007), Table 3 - 1D): in pm (p1̄) 1a at 0 and 1b at 1/2, in p1
+    // none. A reflection has order 2.
+    let printed = crate::analysis::wyckoff::tests::printed_line_group_positions();
+    assert_eq!(printed.len(), LineGroup::ALL.len());
+    for (&group, rows) in LineGroup::ALL.iter().zip(&printed) {
+        let mut expected: Vec<String> = rows
+            .iter()
+            .filter(|(_, _, site, _)| site == "m")
+            .map(|(_, _, _, coordinates)| format!("Mirror 2 {}", coordinates[0]))
+            .collect();
+        expected.sort();
+        let found = written(group.standard_setting().symmetry_elements());
+        assert_eq!(found, expected, "{group:?}");
+    }
 }
 
 #[test]
 fn each_rotation_point_has_the_highest_order_of_a_rotation_about_it() {
     for &group in PlaneGroup::ALL {
-        let setting = group.default_setting();
+        let setting = group.standard_setting();
         for p in setting
             .symmetry_elements()
             .iter()
@@ -746,7 +849,7 @@ fn the_rotation_points_and_mirror_lines_are_the_fixed_sets_the_wyckoff_positions
     // The fixed sets modulo ℤ², computed apart, against the rotation points and mirror lines with
     // their centred translates.
     for &group in PlaneGroup::ALL {
-        let setting = group.default_setting();
+        let setting = group.standard_setting();
         let full = TranslationLattice::full();
         let own = fixed_sets(setting.operations(), &full).unwrap();
         let mut taus = vec![Vector::zero()];
@@ -1012,7 +1115,7 @@ fn the_elements_in_a_box_are_the_translates_that_meet_it_in_every_dimension() {
 #[test]
 fn a_box_far_from_the_origin_gives_distinct_exact_points() {
     // p2 in the cell at 10¹⁷: its nine twofold points, distinct.
-    let p2 = PlaneGroup::P2.default_setting();
+    let p2 = PlaneGroup::P2.standard_setting();
     let far = r(100_000_000_000_000_000, 1);
     let elements = p2
         .symmetry_elements_in(
@@ -1033,7 +1136,7 @@ fn a_box_far_from_the_origin_gives_distinct_exact_points() {
     // values on the way to the count do not fit an i64.
     let two62 = r(1 << 62, 1);
     let p6 = PlaneGroup::P6
-        .default_setting()
+        .standard_setting()
         .symmetry_elements_in(point(two62, two62), point(two62, two62))
         .unwrap();
     assert_eq!(p6.len(), 1);
@@ -1046,7 +1149,7 @@ fn a_box_far_from_the_origin_gives_distinct_exact_points() {
         PlaneGroup::P3,
     ] {
         let found = group
-            .default_setting()
+            .standard_setting()
             .symmetry_elements_in(point(near, near), point(near, near))
             .unwrap();
         for p in found.iter().filter(|e| e.dimension() == 0) {
@@ -1054,7 +1157,7 @@ fn a_box_far_from_the_origin_gives_distinct_exact_points() {
         }
     }
     let p2mm = PlaneGroup::P2mm
-        .default_setting()
+        .standard_setting()
         .symmetry_elements_in(point(near, near), point(near, near))
         .unwrap();
     let points = p2mm.iter().filter(|e| e.dimension() == 0).count();
@@ -1063,7 +1166,7 @@ fn a_box_far_from_the_origin_gives_distinct_exact_points() {
     let last = r(i64::MAX, 1);
     assert!(matches!(
         PlaneGroup::P2
-            .default_setting()
+            .standard_setting()
             .symmetry_elements_in(point(near, near), point(last, last)),
         Err(Error::Overflow { .. })
     ));
@@ -1076,13 +1179,13 @@ fn an_element_that_fits_is_given_where_its_offset_or_translation_does_not() {
     let x = r(3 << 61, 1);
     let at = point(x, Rational::ZERO);
     let p6mm = PlaneGroup::P6mm
-        .default_setting()
+        .standard_setting()
         .symmetry_elements_in(at, at)
         .unwrap();
     assert_eq!(p6mm.len(), 7);
     assert_eq!((p6mm[0].dimension(), p6mm[0].n), (0, 6));
     let small = PlaneGroup::P6mm
-        .default_setting()
+        .standard_setting()
         .symmetry_elements_in(
             point(r(6, 1), Rational::ZERO),
             point(r(6, 1), Rational::ZERO),
@@ -1093,7 +1196,7 @@ fn an_element_that_fits_is_given_where_its_offset_or_translation_does_not() {
     let min = r(-i64::MAX, 1);
     let at = point(min, r(1, 2));
     let c2mm = PlaneGroup::C2mm
-        .default_setting()
+        .standard_setting()
         .symmetry_elements_in(at, at)
         .unwrap();
     let points: Vec<&SymmetryElement<2>> = c2mm.iter().filter(|e| e.dimension() == 0).collect();
@@ -1105,7 +1208,7 @@ fn an_element_that_fits_is_given_where_its_offset_or_translation_does_not() {
 fn an_empty_range_of_one_coordinate_is_not_walked() {
     // p2 on a segment y = 1/3 of length 2·10¹⁸ meets no twofold point; the range of x is long,
     // the range of y empty, and the call returns at once.
-    let p2 = PlaneGroup::P2.default_setting();
+    let p2 = PlaneGroup::P2.standard_setting();
     let far = r(1_000_000_000_000_000_000, 1);
     let found = p2
         .symmetry_elements_in(point(-far, r(1, 3)), point(far, r(1, 3)))
@@ -1116,13 +1219,14 @@ fn an_empty_range_of_one_coordinate_is_not_walked() {
 #[test]
 fn a_box_that_meets_more_elements_than_the_bound_is_refused_and_one_at_it_is_not() {
     // pm: mirror lines x = k/2. The box [0, X] × [0, 1] meets 2X + 1 of them.
-    let pm = PlaneGroup::Pm.default_setting();
+    let pm = PlaneGroup::Pm.standard_setting();
     let lines = |x: Rational| pm.symmetry_elements_in(Vector::zero(), point(x, r(1, 1)));
     let at = lines(r(999_999, 2)).unwrap();
     assert_eq!(at.len(), SYMMETRY_ELEMENT_COUNT);
     assert_eq!(
         lines(r(500_000, 1)),
         Err(Error::SymmetryElementsExceeded {
+            operation: "Setting::symmetry_elements_in",
             count: 1_000_001,
             bound: SYMMETRY_ELEMENT_COUNT
         })
@@ -1132,9 +1236,10 @@ fn a_box_that_meets_more_elements_than_the_bound_is_refused_and_one_at_it_is_not
     let huge = r(1_000_000_000_000_000_000, 1);
     assert_eq!(
         PlaneGroup::P6mm
-            .default_setting()
+            .standard_setting()
             .symmetry_elements_in(point(-huge, -huge), point(huge, huge)),
         Err(Error::SymmetryElementsExceeded {
+            operation: "Setting::symmetry_elements_in",
             count: LARGEST_EXACT_COUNT,
             bound: SYMMETRY_ELEMENT_COUNT
         })
@@ -1151,7 +1256,7 @@ fn a_box_that_meets_more_elements_than_the_bound_is_refused_and_one_at_it_is_not
         assert!(
             matches!(
                 group
-                    .default_setting()
+                    .standard_setting()
                     .symmetry_elements_in(point(-max, -max), point(max, max)),
                 Err(Error::SymmetryElementsExceeded { .. })
             ),
@@ -1160,7 +1265,7 @@ fn a_box_that_meets_more_elements_than_the_bound_is_refused_and_one_at_it_is_not
     }
     assert!(matches!(
         LineGroup::Pm
-            .default_setting()
+            .standard_setting()
             .symmetry_elements_in(Vector::new([-max]), Vector::new([max])),
         Err(Error::SymmetryElementsExceeded { .. })
     ));
@@ -1186,9 +1291,9 @@ fn a_box_that_meets_more_elements_than_the_bound_is_refused_and_one_at_it_is_not
 fn the_count_of_a_refused_box_is_exact_up_to_2_pow_53_minus_1_and_saturates_beyond() {
     // pm: the box [0, X] × [0, 1] meets the mirror lines x = k/2 for k = 0, …, ⌊2X⌋, ⌊2X⌋ + 1
     // of them.
-    let pm = PlaneGroup::Pm.default_setting();
+    let pm = PlaneGroup::Pm.standard_setting();
     let count = |x: Rational| match pm.symmetry_elements_in(Vector::zero(), point(x, r(1, 1))) {
-        Err(Error::SymmetryElementsExceeded { count, bound }) => {
+        Err(Error::SymmetryElementsExceeded { count, bound, .. }) => {
             assert_eq!(bound, SYMMETRY_ELEMENT_COUNT);
             count
         }
@@ -1206,6 +1311,7 @@ fn the_count_of_a_refused_box_is_exact_up_to_2_pow_53_minus_1_and_saturates_beyo
     // The text says "at least" at the bound and beyond, not below.
     let text = |count| {
         Error::SymmetryElementsExceeded {
+            operation: "Setting::symmetry_elements_in",
             count,
             bound: SYMMETRY_ELEMENT_COUNT,
         }
@@ -1219,7 +1325,7 @@ fn the_count_of_a_refused_box_is_exact_up_to_2_pow_53_minus_1_and_saturates_beyo
 fn rotation_points_and_lines_are_counted_together_against_the_bound() {
     // p2 on the segment from 0,0 to 0,250000: 500 001 twofold points, listed: the bound counts
     // the elements found, not the area of the box.
-    let p2 = PlaneGroup::P2.default_setting();
+    let p2 = PlaneGroup::P2.standard_setting();
     let found = p2
         .symmetry_elements_in(Vector::zero(), point(r(0, 1), r(250_000, 1)))
         .unwrap();
@@ -1229,9 +1335,10 @@ fn rotation_points_and_lines_are_counted_together_against_the_bound() {
     // each kind alone does not; refused.
     assert_eq!(
         PlaneGroup::P6mm
-            .default_setting()
+            .standard_setting()
             .symmetry_elements_in(Vector::zero(), point(r(83_331, 1), r(0, 1))),
         Err(Error::SymmetryElementsExceeded {
+            operation: "Setting::symmetry_elements_in",
             count: 1_166_641,
             bound: SYMMETRY_ELEMENT_COUNT
         })
@@ -1240,7 +1347,7 @@ fn rotation_points_and_lines_are_counted_together_against_the_bound() {
 
 #[test]
 fn a_box_is_two_ordered_corners_and_may_be_a_line_or_a_point() {
-    let p4mm = PlaneGroup::P4mm.default_setting();
+    let p4mm = PlaneGroup::P4mm.standard_setting();
     assert!(matches!(
         p4mm.symmetry_elements_in(point(r(1, 1), r(0, 1)), point(r(0, 1), r(1, 1))),
         Err(Error::InvalidInput { .. })
@@ -1497,47 +1604,77 @@ where
     true
 }
 
-#[test]
-fn a_point_group_has_the_symmetry_elements_through_the_origin_of_its_symmorphic_groups() {
-    let line = LineGroup::ALL
-        .iter()
-        .zip(line_groups())
-        .filter(|(g, group)| through_the_origin(g.default_setting(), group))
-        .count();
-    let frieze = FriezeGroup::ALL
-        .iter()
-        .zip(frieze_groups())
-        .filter(|(g, group)| through_the_origin(g.default_setting(), group))
-        .count();
-    let plane = PlaneGroup::ALL
-        .iter()
-        .zip(plane_groups())
-        .filter(|(g, group)| through_the_origin(g.default_setting(), group))
-        .count();
-    // The symmorphic groups: p1 and p1m of the line (Litvin 2007, Table 3-1D); p1, p2, p1m1,
-    // p11m and p2mm of the frieze groups (ITC Vol. E (2010), pp. 32–38); p1, p2, pm, cm, p2mm,
-    // c2mm, p4, p4mm, p3, p3m1, p31m, p6 and p6mm of the plane groups (ITA 2016 § 2.2,
-    // pp. 176–192).
-    assert_eq!((line, frieze, plane), (2, 5, 13));
+/// Whether a printed Hermann–Mauguin symbol is that of a symmorphic group: no symbol of a screw
+/// rotation and none of a glide reflection in it, which the symbol of the symmorphic group of a
+/// space group replaces by those of the rotation and the reflection (ITA 2016 § 1.3.3.3, p. 31);
+/// `g` is the glide line of the plane.
+fn symmorphic(symbol: &str) -> bool {
+    !symbol
+        .chars()
+        .skip(1)
+        .any(|c| matches!(c, 'a' | 'b' | 'c' | 'd' | 'e' | 'g' | 'n' | '_'))
 }
 
-/// The general positions of the crystal classes, ITA 2016 Table 3.2.3.2, pp. 745–769.
-const GENERAL_POSITIONS: &str =
-    include_str!("../../../references/itc/vol-a-table-3.2.3.2-general-positions.md");
+#[test]
+fn a_point_group_has_the_symmetry_elements_through_the_origin_of_its_symmorphic_groups() {
+    // The groups through whose origin the elements of their point group pass are the symmorphic
+    // ones, by the symbols of print: of the line groups (Litvin 2007, Table 3-1D), the frieze
+    // groups (ITC Vol. E (2010), pp. 32–38) and the plane groups (ITA 2016 § 2.2, pp. 176–192),
+    // each by its full symbol, in the order of the catalogue.
+    let line_symbols: Vec<String> = crate::tests::line_groups()
+        .into_iter()
+        .map(|g| g.symbol)
+        .collect();
+    let frieze_symbols: Vec<String> = crate::tests::frieze_groups()
+        .into_iter()
+        .map(|g| g.symbol)
+        .collect();
+    let plane_symbols: Vec<String> = crate::tests::plane_groups()
+        .iter()
+        .map(|g| g.field("Full symbol").unwrap().to_string())
+        .collect();
+    let line: Vec<bool> = LineGroup::ALL
+        .iter()
+        .zip(line_groups())
+        .map(|(g, group)| through_the_origin(g.standard_setting(), &group))
+        .collect();
+    let frieze: Vec<bool> = FriezeGroup::ALL
+        .iter()
+        .zip(frieze_groups())
+        .map(|(g, group)| through_the_origin(g.standard_setting(), &group))
+        .collect();
+    let plane: Vec<bool> = PlaneGroup::ALL
+        .iter()
+        .zip(plane_groups())
+        .map(|(g, group)| through_the_origin(g.standard_setting(), &group))
+        .collect();
+    let printed =
+        |symbols: &[String]| -> Vec<bool> { symbols.iter().map(|s| symmorphic(s)).collect() };
+    assert_eq!(line, printed(&line_symbols));
+    assert_eq!(frieze, printed(&frieze_symbols));
+    assert_eq!(plane, printed(&plane_symbols));
+}
 
-/// The symmetry operations of the symmorphic space groups with a primitive lattice, one for each
-/// setting of a crystal class, all through the origin (ITA 2006, Part 7).
-const SYMMETRY_OPERATIONS: &str =
-    include_str!("../../../references/itc/vol-a-2006-symmetry-operations.md");
+/// The printed symmetry operations of the entry `name` (its heading up to ` — `) of the symmorphic
+/// space groups with a primitive lattice, ITA 2006 Part 7
+/// (`crate::tests::symmetry_operations_entry`): the text of each numbered line `(n) text`.
+fn symmetry_operations(name: &str) -> Vec<&'static str> {
+    crate::tests::symmetry_operations_entry(name)
+        .lines
+        .iter()
+        .filter(|l| l.starts_with('('))
+        .map(|l| numbered_entry(l))
+        .collect()
+}
 
 /// The symmetry elements of the printed operations (other than 1) of one entry: a rotation axis
 /// named after the highest n about it, a rotoinversion axis n̄ for each n, a mirror, a centre,
 /// each with the directions of its printed location; their locations pass through the origin.
-fn printed_elements(block: &str) -> Vec<(SymmetryElementKind, u8, Vec<[i64; 3]>)> {
+fn printed_elements(entries: &[&str]) -> Vec<(SymmetryElementKind, u8, Vec<[i64; 3]>)> {
     use SymmetryElementKind as E;
     let mut found: Vec<(E, u8, Vec<[i64; 3]>)> = Vec::new();
-    for line in block.lines().filter(|l| l.starts_with('(')) {
-        let body = line.split_once(") ").unwrap().1;
+    for &line in entries {
+        let body = line;
         let Some((symbol, rest)) = body.split_once(' ') else {
             assert_eq!(body, "1");
             continue;
@@ -1573,16 +1710,9 @@ fn printed_elements(block: &str) -> Vec<(SymmetryElementKind, u8, Vec<[i64; 3]>)
 #[test]
 fn the_symmetry_elements_of_the_crystal_classes_are_those_of_the_printed_operations() {
     let mut entries = 0;
-    for row in GENERAL_POSITIONS
-        .lines()
-        .filter(|l| l.starts_with("| ") && !l.starts_with("| Short"))
-    {
-        let cells: Vec<&str> = row.trim_matches('|').split('|').map(str::trim).collect();
-        let (short, axes) = (cells[0], cells[1]);
-        let linear: Vec<Matrix<i64, 3>> = cells[4]
-            .split_whitespace()
-            .map(|t| t.parse::<Coordinates<3>>().unwrap().linear)
-            .collect();
+    for entry in crate::tests::general_positions() {
+        let (short, axes) = (entry.short.as_str(), entry.axes.as_str());
+        let linear: Vec<Matrix<i64, 3>> = entry.triplets.clone();
         let setting = CrystalClass::ALL
             .iter()
             .flat_map(|g| g.settings())
@@ -1593,21 +1723,14 @@ fn the_symmetry_elements_of_the_crystal_classes_are_those_of_the_printed_operati
                         .all(|op| linear.contains(op.linear_part()))
             })
             .unwrap_or_else(|| panic!("no setting of {short} {axes}"));
-        let heading = match axes {
-            "" | "hexagonal axes" => format!("## {short} — "),
-            _ => format!("## {short}, {axes} — "),
-        };
-        let start = SYMMETRY_OPERATIONS
-            .find(&heading)
-            .unwrap_or_else(|| panic!("no entry {heading}"));
-        let block = &SYMMETRY_OPERATIONS[start + heading.len()..];
-        let block = &block[..block.find("\n## ").unwrap_or(block.len())];
+        let name = entry.name();
         matched(
             &format!("{short} {axes}"),
-            &printed_elements(block),
+            &printed_elements(&symmetry_operations(&name)),
             setting.symmetry_elements(),
         );
         entries += 1;
     }
+    // The entries of the transcription, a count of the file, not a printed number.
     assert_eq!(entries, 45);
 }

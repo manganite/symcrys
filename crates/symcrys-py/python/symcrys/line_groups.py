@@ -12,14 +12,14 @@ from __future__ import annotations
 
 from typing import Literal, TypeAlias
 
-from symcrys._keys import _Key
+from symcrys._keys import _AffineGroupKey
 
 __all__ = ["LineGroup", "LineGroupSymbol"]
 
 LineGroupSymbol: TypeAlias = Literal["p1"] | Literal["pm"]
 
 
-class LineGroup(_Key):
+class LineGroup(_AffineGroupKey):
     """A line group: one of the 2 one-dimensional space groups, ``p1`` and ``pm`` ≡ ``p-1``
     (ITA 2016 § 2.1.3.16, p. 172), in the order of the numbers of their families in D. B.
     Litvin, *Magnetic Space Groups* (2007), Table 3-1D. A member is named after the symbol of

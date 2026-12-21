@@ -1,5 +1,6 @@
 //! The library data of the crystal classes: ITA's selected generators of every setting ITA prints,
-//! and the change of basis that leads to each further setting.
+//! with the cell of the lattice of the standard setting in whose basis the setting describes the
+//! group, and the change of basis that leads to each further setting.
 //!
 //! The selected generators are those of the line "Generators selected" of the symmorphic space
 //! group of each class in ITA 5th ed. (2006) Part 7 (P1 to Pm-3m; R3, R-3, R32, R3m and R-3m for
@@ -7,7 +8,10 @@
 //! the conventional coordinate system.
 
 use super::CrystalClass;
-use crate::basis::OrthorhombicSetting;
+use crate::basis::{
+    CellChoice, HexagonalCell, LatticeCell, MonoclinicCell, OrthorhombicSetting,
+    PrimitiveTetragonalCell, RhombohedralCell, UniqueAxis,
+};
 use crate::math::Matrix;
 
 const INVERSION: Matrix<i64, 3> = Matrix::new([[-1, 0, 0], [0, -1, 0], [0, 0, -1]]);
@@ -34,10 +38,33 @@ const TWOFOLD_RHOMBOHEDRAL: Matrix<i64, 3> = Matrix::new([[0, 0, -1], [0, -1, 0]
 /// The reflection in the plane normal to \[-101\] in rhombohedral axes.
 const MIRROR_RHOMBOHEDRAL: Matrix<i64, 3> = Matrix::new([[0, 0, 1], [0, 1, 0], [1, 0, 0]]);
 
-/// Where the generators of a setting come from.
+/// Unique axis b → unique axis c: a′ = c, b′ = a, c′ = b, the orientation `cab` (ITA 2016
+/// Table 1.5.1.1, row 4, p. 77).
+const UNIQUE_AXIS_C: LatticeCell = LatticeCell::MP(MonoclinicCell {
+    unique_axis: UniqueAxis::C,
+    cell_choice: CellChoice::One,
+});
+/// The cell C₁ of tP, a′ = a − b, b′ = a + b: the basis turned by 45° about c (ITA 2016
+/// Table 1.5.1.1, row 14, p. 78).
+const TETRAGONAL_C1: LatticeCell = LatticeCell::TP(PrimitiveTetragonalCell::C1);
+/// The triple hexagonal cell H₁ of hP, a′ = a − b, b′ = a + 2b: the basis turned by 30° about c
+/// (ITA 2016 Table 1.5.1.1, row 25, p. 79).
+const HEXAGONAL_H1: LatticeCell = LatticeCell::HP(HexagonalCell::H1);
+/// The primitive rhombohedral cell of the triple hexagonal cell R₁, obverse (ITA 2016
+/// Table 1.5.1.1, row 16, p. 78, against the arrow): rhombohedral axes.
+const RHOMBOHEDRAL: LatticeCell = LatticeCell::HR(RhombohedralCell::Rhombohedral);
+
+/// Where the generators of a setting come from, and its basis in the standard setting.
+#[derive(Clone, Copy)]
 pub(super) enum Source {
-    /// ITA's selected generators.
-    Printed(&'static [Matrix<i64, 3>]),
+    /// ITA's selected generators, in the basis of the cell `basis` of the lattice of the standard
+    /// setting; none for the standard setting. The cell is convention data, the change ITA prints
+    /// between the two settings (ITA 2016 Table 1.5.1.1, pp. 77–80; `docs/conventions.md`,
+    /// "Settings"), which carries the operations of the standard setting onto the printed ones.
+    Printed {
+        generators: &'static [Matrix<i64, 3>],
+        basis: Option<LatticeCell>,
+    },
     /// The generators of the setting numbered `from`, in the basis of the
     /// setting `basis` of it (ITA 2016 Table 1.5.4.4, pp. 97–98).
     Changed {
@@ -46,19 +73,40 @@ pub(super) enum Source {
     },
 }
 
+/// ITA's selected generators of the standard setting.
 const fn printed(generators: &'static [Matrix<i64, 3>]) -> Source {
-    Source::Printed(generators)
+    Source::Printed {
+        generators,
+        basis: None,
+    }
+}
+
+impl Source {
+    /// The printed setting in the basis of the cell `cell` of the lattice of the standard setting.
+    const fn in_cell(self, cell: LatticeCell) -> Self {
+        match self {
+            Self::Printed { generators, .. } => Self::Printed {
+                generators,
+                basis: Some(cell),
+            },
+            Self::Changed { .. } => panic!("a setting derived from another has its basis"),
+        }
+    }
 }
 
 const fn changed(from: usize, basis: OrthorhombicSetting) -> Source {
     Source::Changed { from, basis }
 }
 
-/// Unique axis b and c from ITA's generators; unique axis a from b by a′ = b, b′ = c, c′ = a,
-/// whose column abc in the monoclinic part of ITA 2016 Table 1.5.4.4 (p. 97) is that of unique
-/// axis b.
+/// Unique axis b and c from ITA's generators, c in the orientation `cab` of b; unique axis a from b
+/// by a′ = b, b′ = c, c′ = a, whose column abc in the monoclinic part of ITA 2016 Table 1.5.4.4
+/// (p. 97) is that of unique axis b.
 const fn monoclinic(b: &'static [Matrix<i64, 3>], c: &'static [Matrix<i64, 3>]) -> [Source; 3] {
-    [printed(b), printed(c), changed(1, OrthorhombicSetting::Bca)]
+    [
+        printed(b),
+        printed(c).in_cell(UNIQUE_AXIS_C),
+        changed(1, OrthorhombicSetting::Bca),
+    ]
 }
 
 const TWO: [Source; 3] = monoclinic(&[TWOFOLD_Y], &[TWOFOLD_Z]);
@@ -71,8 +119,8 @@ const MM2: [Source; 3] = [
     changed(1, OrthorhombicSetting::Bca),
 ];
 
-/// The settings of a class, setting 1 the ITC default, in the order of their indices: for a
-/// trigonal class those with hexagonal axes, then the one with rhombohedral axes.
+/// The settings of a class, setting 1 the ITC standard setting, in the order of their indices: for
+/// a trigonal class those with hexagonal axes, then the one with rhombohedral axes.
 pub(super) fn settings(class: CrystalClass) -> &'static [Source] {
     use CrystalClass as C;
     match class {
@@ -93,17 +141,24 @@ pub(super) fn settings(class: CrystalClass) -> &'static [Source] {
             const {
                 &[
                     printed(&[TWOFOLD_Z, ROTOINVERSION_4_Z, TWOFOLD_Y]),
-                    printed(&[TWOFOLD_Z, ROTOINVERSION_4_Z, MIRROR_Y]),
+                    printed(&[TWOFOLD_Z, ROTOINVERSION_4_Z, MIRROR_Y]).in_cell(TETRAGONAL_C1),
                 ]
             }
         }
         C::_4OverMmm => const { &[printed(&[TWOFOLD_Z, FOURFOLD_Z, TWOFOLD_Y, INVERSION])] },
-        C::_3 => const { &[printed(&[THREEFOLD_C]), printed(&[THREEFOLD_111])] },
+        C::_3 => {
+            const {
+                &[
+                    printed(&[THREEFOLD_C]),
+                    printed(&[THREEFOLD_111]).in_cell(RHOMBOHEDRAL),
+                ]
+            }
+        }
         C::Bar3 => {
             const {
                 &[
                     printed(&[THREEFOLD_C, INVERSION]),
-                    printed(&[THREEFOLD_111, INVERSION]),
+                    printed(&[THREEFOLD_111, INVERSION]).in_cell(RHOMBOHEDRAL),
                 ]
             }
         }
@@ -111,8 +166,8 @@ pub(super) fn settings(class: CrystalClass) -> &'static [Source] {
             const {
                 &[
                     printed(&[THREEFOLD_C, TWOFOLD_110]),
-                    printed(&[THREEFOLD_C, TWOFOLD_1_10]),
-                    printed(&[THREEFOLD_111, TWOFOLD_RHOMBOHEDRAL]),
+                    printed(&[THREEFOLD_C, TWOFOLD_1_10]).in_cell(HEXAGONAL_H1),
+                    printed(&[THREEFOLD_111, TWOFOLD_RHOMBOHEDRAL]).in_cell(RHOMBOHEDRAL),
                 ]
             }
         }
@@ -120,8 +175,8 @@ pub(super) fn settings(class: CrystalClass) -> &'static [Source] {
             const {
                 &[
                     printed(&[THREEFOLD_C, MIRROR_110]),
-                    printed(&[THREEFOLD_C, MIRROR_1_10]),
-                    printed(&[THREEFOLD_111, MIRROR_RHOMBOHEDRAL]),
+                    printed(&[THREEFOLD_C, MIRROR_1_10]).in_cell(HEXAGONAL_H1),
+                    printed(&[THREEFOLD_111, MIRROR_RHOMBOHEDRAL]).in_cell(RHOMBOHEDRAL),
                 ]
             }
         }
@@ -129,8 +184,9 @@ pub(super) fn settings(class: CrystalClass) -> &'static [Source] {
             const {
                 &[
                     printed(&[THREEFOLD_C, TWOFOLD_110, INVERSION]),
-                    printed(&[THREEFOLD_C, TWOFOLD_1_10, INVERSION]),
-                    printed(&[THREEFOLD_111, TWOFOLD_RHOMBOHEDRAL, INVERSION]),
+                    printed(&[THREEFOLD_C, TWOFOLD_1_10, INVERSION]).in_cell(HEXAGONAL_H1),
+                    printed(&[THREEFOLD_111, TWOFOLD_RHOMBOHEDRAL, INVERSION])
+                        .in_cell(RHOMBOHEDRAL),
                 ]
             }
         }
@@ -143,7 +199,7 @@ pub(super) fn settings(class: CrystalClass) -> &'static [Source] {
             const {
                 &[
                     printed(&[THREEFOLD_C, MIRROR_Z, MIRROR_110]),
-                    printed(&[THREEFOLD_C, MIRROR_Z, TWOFOLD_110]),
+                    printed(&[THREEFOLD_C, MIRROR_Z, TWOFOLD_110]).in_cell(HEXAGONAL_H1),
                 ]
             }
         }

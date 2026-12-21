@@ -13,10 +13,11 @@ impl CartesianFamily<2, NonMagnetic> for PlanePointGroup {
     /// By the conventional coordinate system of the setting: the hexagonal basis for the
     /// hexagonal one, the orthonormal basis otherwise.
     fn exact_basis_of(setting: Setting<Self>) -> Basis<2> {
-        if setting.coordinate_system() == PlaneCoordinateSystem::Hexagonal {
-            hexagonal()
-        } else {
-            orthonormal()
+        match setting.coordinate_system() {
+            PlaneCoordinateSystem::Hexagonal => hexagonal(),
+            PlaneCoordinateSystem::Oblique
+            | PlaneCoordinateSystem::Rectangular
+            | PlaneCoordinateSystem::Square => orthonormal(),
         }
     }
 

@@ -159,23 +159,23 @@ test('a black-and-white group gives back its key, a white or a grey group none',
 
 test('the groups of types 2 and 3 have the printed symbols and operations', () => {
   // ITC Vol. D Table 1.5.2.3 (pp. 111–112): the Schoenflies, Shubnikov, short and full symbols of
-  // the 90 groups, the full one that of the default setting, and the operations.
+  // the 90 groups, the full one that of the standard setting, and the operations.
   let blackWhite = 0;
   for (const [schoenflies, printedShubnikov, short, full, operators] of lines(MAGNETIC_GROUPS)) {
     const group = MagneticPointGroup.of(full);
     assert.equal(group.toString(), short, full);
     assert.equal(MagneticPointGroup.of(short), group, short);
-    assert.equal(group.defaultSetting().fullSymbol(), full, short);
+    assert.equal(group.standardSetting().fullSymbol(), full, short);
     assert.equal(group.schoenfliesSymbol(), schoenflies, short);
     assert.equal(group.shubnikovSymbol(), shubnikov(printedShubnikov), short);
     assert.equal(group.order(), count(operators), short);
-    assert.equal(group.defaultSetting().operations().length, count(operators), short);
+    assert.equal(group.standardSetting().operations().length, count(operators), short);
     // The primed operations of print are those with time reversal.
     const primed = operators.split(', ').filter((op) => op.includes("'")).length > 0;
     assert.equal(group.kind, primed ? 'BlackWhite' : 'White', short);
     // D of G(H) is H, of a white group G itself.
     const unitary = /\((\w+)\)$/.exec(schoenflies)?.[1] ?? schoenflies;
-    const d = group.defaultSetting().unitarySubgroup();
+    const d = group.standardSetting().unitarySubgroup();
     assert.equal(d.key(), CrystalClass.of(unitary), short);
     if (primed) {
       blackWhite += 1;
@@ -196,6 +196,7 @@ test('the keys read and write their symbols and compare by the crate order', () 
   assert.equal(BlackWhitePointGroup.compare(BlackWhitePointGroup.of("m'"), BlackWhitePointGroup.of("2'")), 1);
   assert.ok(Object.isFrozen(g) && Object.isFrozen(MagneticPointGroup.ALL));
   throwsKind(() => MagneticPointGroup.of('q'), 'Parse', {
+    operation: 'MagneticPointGroup.of',
     input: 'q',
     expected: 'the symbol of a magnetic point group',
   });
@@ -260,14 +261,14 @@ test('the groups that admit ferromagnetism and the magnetoelectric effect are th
 });
 
 test('the tensor forms of a magnetic point group take a magnetic specification', () => {
-  const setting = MagneticPointGroup.of("4/mm'm'").defaultSetting();
+  const setting = MagneticPointGroup.of("4/mm'm'").standardSetting();
   // A time-even tensor has the form of the class.
   const even = MagneticTensorSpec.from(TensorProperty.spec('Piezoelectric'));
-  assert.ok(setting.tensorForm(even).equals(CrystalClass.of('4/mmm').defaultSetting().tensorForm(TensorProperty.spec('Piezoelectric'))));
+  assert.ok(setting.tensorForm(even).equals(CrystalClass.of('4/mmm').standardSetting().tensorForm(TensorProperty.spec('Piezoelectric'))));
   // The magnetization along the fourfold axis (ITC Vol. D Table 1.5.2.4, p. 113).
   assert.deepEqual(setting.tensorForm(MagneticTensorProperty.spec('Ferromagnetic')).parameters(), [[2]]);
   throwsError(() => setting.tensorForm(TensorProperty.spec('Piezoelectric')), TypeError, 'Setting.tensorForm');
-  throwsError(() => CrystalClass.of('m').defaultSetting().tensorForm(even), TypeError, 'Setting.tensorForm');
+  throwsError(() => CrystalClass.of('m').standardSetting().tensorForm(even), TypeError, 'Setting.tensorForm');
   // One refusal of a specification of the other kind, of a setting and of a Cartesian group.
   const after = (f) => {
     try {
@@ -283,7 +284,7 @@ test('the tensor forms of a magnetic point group take a magnetic specification',
     after(() => setting.tensorForm(piezo)),
     'a group with time reversal takes a MagneticTensorSpec, with a time parity: pass MagneticTensorSpec.from(spec) for a time-even tensor',
   );
-  const plain = CrystalClass.of('m').defaultSetting();
+  const plain = CrystalClass.of('m').standardSetting();
   assert.equal(after(() => plain.tensorForm(even)), after(() => plain.cartesianGroup().tensorForm(even)));
   // The tensor forms of the Cartesian group of a setting are those of the setting.
   assert.ok(setting.cartesianGroup().tensorForm(even).equals(setting.tensorForm(even)));
@@ -310,13 +311,13 @@ test('the settings of a group are those of its class with its time reversal', ()
   assert.equal(MagneticPointGroup.of("32'").settingWith({ symbol: "3 1 2'" }).symbol(), "312'");
   throwsKind(() => MagneticPointGroup.of("4'").settingWith({ uniqueAxis: 'C' }), 'InvalidInput');
   throwsKind(() => MagneticPointGroup.of("4'").settingWith({ symbol: 'q' }), 'Parse');
-  throwsKind(() => MagneticPointGroup.of("4'").setting(9), 'UnknownSetting', { number: 9, count: 1 });
+  throwsKind(() => MagneticPointGroup.of("4'").setting(9), 'UnknownSetting', { operation: 'MagneticPointGroup.setting', number: 9, count: 1 });
   throwsError(() => MagneticPointGroup.of("4'").settingWith({ order: 4 }), TypeError, 'MagneticPointGroup.settingWith');
   throwsError(() => MagneticPointGroup.of("4'").settingWith({ axes: 'Cubic' }), TypeError, 'MagneticPointGroup.settingWith');
 });
 
 test('the operations carry their time reversal and the image of a moment', () => {
-  const setting = MagneticPointGroup.of("4'/mmm'").defaultSetting();
+  const setting = MagneticPointGroup.of("4'/mmm'").standardSetting();
   // 4'/mmm' = D4h(D2h): 1, -1, 2_x, 2_y, 2_z, m_x, m_y, m_z and the eight others primed (ITC
   // Vol. D Table 1.5.2.3, p. 111).
   const ops = setting.operations();
@@ -332,18 +333,18 @@ test('the operations carry their time reversal and the image of a moment', () =>
   assert.ok(setting.symbolPositions().length > 0);
   // The Cartesian group of each setting is identified as its group, in its setting.
   for (const group of MagneticPointGroup.ALL) {
-    const found = group.defaultSetting().cartesianGroup().pointGroup();
+    const found = group.standardSetting().cartesianGroup().pointGroup();
     assert.equal(found?.key(), group, String(group));
-    assert.ok(found?.setting()?.isDefault(), String(group));
+    assert.ok(found?.setting()?.isStandard(), String(group));
   }
 });
 
 test('the family group and the unitary subgroup are the maps of ITA', () => {
   // ITA 2016 § 3.6.2.1 (p. 852): F1' = F + F·1', each operation of F twice.
-  const grey = MagneticPointGroup.of("41'").defaultSetting().familyGroupMap();
+  const grey = MagneticPointGroup.of("41'").standardSetting().familyGroupMap();
   assert.equal(String(grey.setting()), '4');
   assert.deepEqual(grey.correspondence(), [0, 1, 2, 3, 0, 1, 2, 3]);
-  const bw = MagneticPointGroup.of("4'").defaultSetting().familyGroupMap();
+  const bw = MagneticPointGroup.of("4'").standardSetting().familyGroupMap();
   assert.deepEqual(bw.correspondence(), [0, 1, 2, 3]);
   assert.ok(!bw.equals(grey));
   assert.ok(FamilyGroupMap.fromJSON(CrystalClass, JSON.parse(JSON.stringify(grey))).equals(grey));
@@ -377,13 +378,13 @@ test('the family group and the unitary subgroup are the maps of ITA', () => {
   throwsError(() => grey.equals({}), TypeError, 'FamilyGroupMap.equals');
   // D of the grey group is its class, of the black-and-white 4'/mmm' the class mmm in the
   // orientation of its operations.
-  const d = MagneticPointGroup.of("4'/mmm'").defaultSetting().unitarySubgroup();
+  const d = MagneticPointGroup.of("4'/mmm'").standardSetting().unitarySubgroup();
   assert.equal(String(d.key()), 'mmm');
   assert.ok(Identified.fromJSON(CrystalClass, JSON.parse(JSON.stringify(d))).equals(d));
-  assert.equal(MagneticPointGroup.of("41'").defaultSetting().unitarySubgroup().key(), CrystalClass.of('4'));
+  assert.equal(MagneticPointGroup.of("41'").standardSetting().unitarySubgroup().key(), CrystalClass.of('4'));
   // Of a family without magnetic groups, the maps are refused.
-  throwsError(() => CrystalClass.of('4').defaultSetting().familyGroupMap(), TypeError, 'Setting.familyGroupMap');
-  throwsError(() => CrystalClass.of('4').defaultSetting().unitarySubgroup(), TypeError, 'Setting.unitarySubgroup');
+  throwsError(() => CrystalClass.of('4').standardSetting().familyGroupMap(), TypeError, 'Setting.familyGroupMap');
+  throwsError(() => CrystalClass.of('4').standardSetting().unitarySubgroup(), TypeError, 'Setting.unitarySubgroup');
 });
 
 test('the Wyckoff positions carry the printed moments', () => {
@@ -418,7 +419,7 @@ test('the Wyckoff positions carry the printed moments', () => {
   throwsError(() => setting.wyckoffPosition([Rational.ZERO, Rational.ZERO, Rational.ZERO], { tolerance: 1e-3 }), TypeError, 'Setting.wyckoffPosition');
   throwsError(() => setting.wyckoffPosition([0, 0]), RangeError, 'Setting.wyckoffPosition');
   // A grey group admits no moment.
-  assert.ok(MagneticPointGroup.of("6mm1'").defaultSetting().wyckoffPositions().every((p) => p.moments().every((m) => m.every((row) => row.every((x) => x === 0)))));
+  assert.ok(MagneticPointGroup.of("6mm1'").standardSetting().wyckoffPositions().every((p) => p.moments().every((m) => m.every((row) => row.every((x) => x === 0)))));
 });
 
 test('the site symmetry of a magnetic point group is magnetic, and so is its point group', () => {
@@ -429,7 +430,7 @@ test('the site symmetry of a magnetic point group is magnetic, and so is its poi
   assert.ok(surface.group.every((op) => typeof op.timeReversal() === 'boolean'));
   const found = surface.pointGroup();
   assert.equal(found.key(), MagneticPointGroup.of("m'm'2"));
-  assert.ok(found.setting()?.isDefault());
+  assert.ok(found.setting()?.isStandard());
   assert.ok(found.key().allowsProperty('Piezoelectric') && found.key().allowsProperty('Ferromagnetic'));
   assert.ok(Identified.fromJSON(MagneticPointGroup, JSON.parse(JSON.stringify(found))).equals(found));
   // Read back from its JSON form, the site symmetry is that of the crate, and so is its group.
@@ -439,13 +440,13 @@ test('the site symmetry of a magnetic point group is magnetic, and so is its poi
   // A lattice direction, a point exact and in floating point, and orbits.
   assert.equal(s.siteSymmetry(new Uvw(0, 0, 1)).multiplicity, 2);
   const half = new Rational(1, 2);
-  assert.equal(MagneticPointGroup.of("4'/m").defaultSetting().siteSymmetry([Rational.ZERO, Rational.ZERO, half]).multiplicity, 2);
+  assert.equal(MagneticPointGroup.of("4'/m").standardSetting().siteSymmetry([Rational.ZERO, Rational.ZERO, half]).multiplicity, 2);
   assert.equal(s.siteSymmetry([0, 0, 0.3]).pointGroup().key(), MagneticPointGroup.of("m'm'2"));
   assert.equal(s.orbit(new Hkl(1, 0, 0)).length, 2);
   assert.equal(s.orbit([0.1, 0.2, 0.3]).length, 8);
   // In the plane, of which the crate has no magnetic family, operations with time reversal have no
   // point group.
-  const plane = { ...JSON.parse(JSON.stringify(PlanePointGroup.of('2').defaultSetting().siteSymmetry([Rational.ZERO, Rational.ZERO]))) };
+  const plane = { ...JSON.parse(JSON.stringify(PlanePointGroup.of('2').standardSetting().siteSymmetry([Rational.ZERO, Rational.ZERO]))) };
   plane.group = plane.group.map((op) => ({ ...op, timeReversal: false }));
   throwsError(() => SiteSymmetry.fromJSON(plane).pointGroup(), RangeError, 'SiteSymmetry.pointGroup');
   // In the text of the Cartesian groups with time reversal, the one of the methods of one
@@ -457,12 +458,13 @@ test('the site symmetry of a magnetic point group is magnetic, and so is its poi
 });
 
 test('a method of the groups without time reversal is refused for a magnetic one', () => {
-  const s = MagneticPointGroup.of("4'").defaultSetting();
+  const s = MagneticPointGroup.of("4'").standardSetting();
   throwsError(() => s.crystalForms(), TypeError, 'Setting.crystalForms');
   throwsError(() => s.wyckoffDistances([0, 0, 0]), TypeError, 'Setting.wyckoffDistances');
   throwsError(() => s.pointGroup(), TypeError, 'Setting.pointGroup');
   throwsError(() => s.pointGroupMap(), TypeError, 'Setting.pointGroupMap');
   throwsError(() => Setting.parse(BlackWhitePointGroup, "4'"), TypeError, 'Setting.parse');
+  throwsError(() => Setting.fromJSON(BlackWhitePointGroup, "4'"), TypeError, 'Setting.fromJSON');
   // The Cartesian group of a magnetic setting identifies its magnetic group, a caller's group too.
   const caller = new CartesianGroup(s.cartesianOperations());
   assert.equal(caller.pointGroup()?.key(), MagneticPointGroup.of("4'"));

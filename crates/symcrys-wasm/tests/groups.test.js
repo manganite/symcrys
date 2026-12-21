@@ -123,7 +123,7 @@ test('every setting has the symbols of the headline and reads back from its text
       const settings = key.settings();
       assert.equal(settings.length, 1);
       const [s] = settings;
-      assert.ok(s.isDefault() && s.equals(key.defaultSetting()) && s.equals(key.setting(1)));
+      assert.ok(s.isStandard() && s.equals(key.standardSetting()) && s.equals(key.setting(1)));
       assert.equal(s.symbol(), g.symbol);
       assert.equal(s.fullSymbol().replaceAll(' ', ''), (type === PlaneGroup && FULL[g.symbol]) || g.symbol, g.symbol);
       assert.ok(Setting.parse(type, String(s)).equals(s));
@@ -132,7 +132,7 @@ test('every setting has the symbols of the headline and reads back from its text
       assert.ok(key.settingWith().equals(s));
     }
   }
-  throwsKind(() => PlaneGroup.of('p2').setting(2), 'UnknownSetting', { number: 2, count: 1 });
+  throwsKind(() => PlaneGroup.of('p2').setting(2), 'UnknownSetting', { operation: 'PlaneGroup.setting', number: 2, count: 1 });
   throwsError(() => PlaneGroup.of('p2').settingWith({ axes: 'Hexagonal' }), TypeError);
   throwsKind(() => FriezeGroup.of('p2mm').settingWith({ symbol: 'p2mg' }), 'Parse');
   assert.equal(Setting.parse(PlaneGroup, 'p 2 m g').equals(Setting.parse(FriezeGroup, 'p 2 m g')), false);
@@ -141,7 +141,7 @@ test('every setting has the symbols of the headline and reads back from its text
 test('the operations are the general positions of print, the generators those it selects', () => {
   for (const [type, printed] of FAMILIES) {
     for (const g of printed) {
-      const s = type.of(g.symbol).defaultSetting();
+      const s = type.of(g.symbol).standardSetting();
       const ops = s.operations();
       const general = g.positions[0];
       // The general position, with the operations of the centring for a centred group.
@@ -157,14 +157,14 @@ test('the operations are the general positions of print, the generators those it
     }
   }
   // c2mm with the (1/2,1/2)+ set (ITA 2016, p. 184).
-  assert.equal(PlaneGroup.of('c2mm').defaultSetting().operations().length, 8);
-  assert.equal(String(PlaneGroup.of('c2mm').defaultSetting().operations()[4]), 'x+1/2,y+1/2');
+  assert.equal(PlaneGroup.of('c2mm').standardSetting().operations().length, 8);
+  assert.equal(String(PlaneGroup.of('c2mm').standardSetting().operations()[4]), 'x+1/2,y+1/2');
 });
 
 test('the descriptions of the operations are the symmetry operations of print', () => {
   for (const [type, printed] of FAMILIES) {
     for (const g of printed) {
-      const s = type.of(g.symbol).defaultSetting();
+      const s = type.of(g.symbol).standardSetting();
       const described = s.describeOperations();
       const ops = [...g.operations, ...(CENTRED_SETS[g.symbol] ? operationsOf(CENTRED_SETS[g.symbol]) : [])];
       assert.equal(described.length, ops.length, g.symbol);
@@ -187,13 +187,13 @@ test('the descriptions of the operations are the symmetry operations of print', 
 });
 
 test('the glide vectors and the line directions are those of the operations', () => {
-  const [, , m, g] = FriezeGroup.of('p2mg').defaultSetting().describeOperations();
+  const [, , m, g] = FriezeGroup.of('p2mg').standardSetting().describeOperations();
   assert.equal(m.intrinsicTranslation, undefined);
   assert.deepEqual(g.intrinsicTranslation.map(String), ['1/2', '0']);
   assert.equal(String(m.lineDirection()), '[01]');
   assert.equal(String(g.lineDirection()), '[10]');
   // The rotation and the identity have no line.
-  const [one, two] = PlaneGroup.of('p2').defaultSetting().describeOperations();
+  const [one, two] = PlaneGroup.of('p2').standardSetting().describeOperations();
   assert.equal(one.lineDirection(), undefined);
   assert.equal(two.lineDirection(), undefined);
   // A rotoinversion of space and its inversion point, -4 with the translation 1/2 along c.
@@ -212,14 +212,14 @@ test('the glide vectors and the line directions are those of the operations', ()
 test('a description compares field by field and reads back from its JSON form', () => {
   for (const type of [PlaneGroup, FriezeGroup, LineGroup]) {
     for (const k of type.ALL) {
-      for (const d of k.defaultSetting().describeOperations()) {
+      for (const d of k.standardSetting().describeOperations()) {
         const back = AffineOperationDescription.fromJSON(JSON.parse(JSON.stringify(d)));
         assert.ok(back.equals(d) && d.equals(back), String(k));
         assert.ok(Object.isFrozen(d));
       }
     }
   }
-  const [, two, m, glide] = PlaneGroup.of('p2mg').defaultSetting().describeOperations();
+  const [, two, m, glide] = PlaneGroup.of('p2mg').standardSetting().describeOperations();
   const json = JSON.parse(JSON.stringify(glide));
   // Each field differs alone: the location, the glide vector, the linear part.
   const changes = [
@@ -232,14 +232,14 @@ test('a description compares field by field and reads back from its JSON form', 
   }
   assert.equal(two.equals(m), false);
   // A description of another dimension is never equal.
-  const line = LineGroup.of('pm').defaultSetting().describeOperations()[1];
-  const plane = PlaneGroup.of('pm').defaultSetting().describeOperations()[1];
+  const line = LineGroup.of('pm').standardSetting().describeOperations()[1];
+  const plane = PlaneGroup.of('pm').standardSetting().describeOperations()[1];
   assert.equal(line.equals(plane), false);
   throwsError(() => glide.equals(json), TypeError);
 });
 
 test('a JSON form of parts the crate never gives together is refused', () => {
-  const [, two, m, glide] = PlaneGroup.of('p2mg').defaultSetting().describeOperations();
+  const [, two, m, glide] = PlaneGroup.of('p2mg').standardSetting().describeOperations();
   const json = (d) => JSON.parse(JSON.stringify(d));
   const read = (value) => () => AffineOperationDescription.fromJSON(value);
   // A rotation with a glide vector, a reflection without a location, a glide without its vector.
@@ -277,21 +277,21 @@ test('describe is asked of an affine operation without time reversal', () => {
 test('the point group of a group with translations is the setting of its linear parts', () => {
   for (const [type, printed, pointType] of FAMILIES) {
     for (const g of printed) {
-      const s = type.of(g.symbol).defaultSetting();
+      const s = type.of(g.symbol).standardSetting();
       const p = s.pointGroup();
       assert.equal(p.key(), pointType.of(g.pointGroup), g.symbol);
       assert.deepEqual(p.operations().map((op) => op.linearPart()), s.operations().slice(0, p.operations().length).map((op) => op.linearPart()));
     }
   }
   // The settings of the point groups of the frieze groups (ITC Vol. E Table 1.2.1.3, p. 6).
-  assert.equal(FriezeGroup.of('p1m1').defaultSetting().pointGroup().symbol(), 'm');
-  assert.equal(FriezeGroup.of('p11m').defaultSetting().pointGroup().symbol(), '11m');
-  assert.equal(PlaneGroup.of('p31m').defaultSetting().pointGroup().symbol(), '31m');
-  assert.equal(PlaneGroup.of('p3m1').defaultSetting().pointGroup().symbol(), '3m1');
+  assert.equal(FriezeGroup.of('p1m1').standardSetting().pointGroup().symbol(), 'm');
+  assert.equal(FriezeGroup.of('p11m').standardSetting().pointGroup().symbol(), '11m');
+  assert.equal(PlaneGroup.of('p31m').standardSetting().pointGroup().symbol(), '31m');
+  assert.equal(PlaneGroup.of('p3m1').standardSetting().pointGroup().symbol(), '3m1');
 });
 
 test('a method of the point groups is refused for a group with translations, and conversely', () => {
-  const p2mm = PlaneGroup.of('p2mm').defaultSetting();
+  const p2mm = PlaneGroup.of('p2mm').standardSetting();
   const operation = (name) => `Setting.${name}: is asked of the settings of a point group; this is a setting of the family PlaneGroup`;
   for (const name of ['latticeBasis', 'cellRestrictions', 'symbolPositions']) {
     throwsError(() => p2mm[name](), TypeError, operation(name));
@@ -303,8 +303,8 @@ test('a method of the point groups is refused for a group with translations, and
   );
   throwsError(() => p2mm.siteSymmetry(new Uvw(1, 0)), TypeError, operation('siteSymmetry'));
   throwsError(() => p2mm.orbit(new Uvw(1, 0)), TypeError, operation('orbit'));
-  throwsError(() => CrystalClass.of('m').defaultSetting().pointGroup(), TypeError);
-  const mm2 = PlanePointGroup.of('2mm').defaultSetting();
+  throwsError(() => CrystalClass.of('m').standardSetting().pointGroup(), TypeError);
+  const mm2 = PlanePointGroup.of('2mm').standardSetting();
   for (const name of ['asymmetricUnit', 'pointGroup', 'symmetryElementsIn']) {
     throwsError(() => mm2[name]([Rational.ZERO, Rational.ZERO], [Rational.ONE, Rational.ONE]), TypeError);
   }

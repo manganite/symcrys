@@ -11,8 +11,8 @@
 //! 4b–4f states each component as 0, as itself (free), or as a sum of components; the form is the
 //! space of the tensors that satisfy these relations. It is in Birss's frame, the frame of the
 //! operations of Tables 3 and 6 (`birss_groups_reference.rs`), whose axes Table 4a states. Each
-//! form is carried into the Cartesian frame of the crate's default setting by the change of frame Q
-//! found from the operations alone (`common::birss::frame_onto`), never from a tensor form of the
+//! form is carried into the Cartesian frame of the crate's standard setting by the change of frame
+//! Q found from the operations alone (`common::birss::frame_onto`), never from a tensor form of the
 //! crate, and is there the crate's form: the same space.
 //!
 //! A symbol of Table 7 in parentheses is the form of its symbol class in other axes (p. 110). The
@@ -461,24 +461,40 @@ fn the_axes_of_table_4a_are_those_of_the_operations_of_table_3() {
             checked += 1;
         }
     }
+    // The comparisons made, a count of the transcription, not a printed number.
     assert_eq!(checked, 49);
 }
 
-/// Birss Table 4a (pp. 56–57): -1 has the axial tensors of odd rank of the symbol class A and no
-/// axial tensors of even rank, the polar ones the other way round. Under the inversion
-/// det(W)·W⊗…⊗W is (−1)ⁿ⁺¹ and W⊗…⊗W is (−1)ⁿ, so Birss's axial tensors take the factor det(W)
-/// and his polar ones do not, as the crate's of the same name.
+/// Birss Table 4a (pp. 56–57): the row of -1 prints a symbol class for the tensors that do not
+/// vanish and `-` for those that do. Under the inversion det(W)·W⊗…⊗W is (−1)ⁿ⁺¹ and W⊗…⊗W is
+/// (−1)ⁿ: Birss's axial tensors take the factor det(W) and his polar ones do not, as the crate's
+/// of the same name do, where -1 leaves the tensors of each kind and parity of rank that do not
+/// vanish.
 #[test]
 fn birss_axial_tensors_take_the_determinant_as_the_crates() {
     let row = table_4a()
         .into_iter()
         .find(|r| r.symbol == "-1")
         .expect("a row -1");
-    assert_eq!(row.letters, [Some('A'), None, None, Some('A')]);
+    let inversion = CrystalClass::from_str("-1").unwrap().standard_setting();
+    let mut vanishing = [false, false];
+    for (k, &(kind, even)) in KINDS.iter().enumerate() {
+        for &rank in ranks(even) {
+            let vanishes = inversion.tensor_form(spec(rank, kind)).basis().is_empty();
+            assert_eq!(
+                row.letters[k].is_none(),
+                vanishes,
+                "-1: {kind:?} of rank {rank}"
+            );
+            vanishing[usize::from(vanishes)] = true;
+        }
+    }
+    // Both cases occur.
+    assert_eq!(vanishing, [true, true]);
 }
 
 /// Birss Tables 4a–4f (pp. 56–66): every tensor of rank 0 to 4, polar and axial, of every class,
-/// in Birss's frame and carried into the frame of the crate's default setting, is the crate's
+/// in Birss's frame and carried into the frame of the crate's standard setting, is the crate's
 /// form there (the crate's tensors of no intrinsic symmetry).
 #[test]
 fn the_tensors_of_the_32_classes_have_the_forms_of_tables_4b_to_4f() {
@@ -490,15 +506,15 @@ fn the_tensors_of_the_32_classes_have_the_forms_of_tables_4b_to_4f() {
         let class = CrystalClass::from_str(&c.short).unwrap();
         let q = frame_onto(
             &c.group,
-            &ops_of(class.default_setting().cartesian_operations()),
+            &ops_of(class.standard_setting().cartesian_operations()),
         )
-        .unwrap_or_else(|| panic!("{}: no frame onto the default setting", c.short));
+        .unwrap_or_else(|| panic!("{}: no frame onto the standard setting", c.short));
         for (k, &(kind, even)) in KINDS.iter().enumerate() {
             for &rank in ranks(even) {
                 let what = format!("{} {kind:?} rank {rank} ({:?})", c.short, r.letters[k]);
                 let birss = carried(&forms.get(r.letters[k], rank), &q, rank, kind);
                 let own: Vec<Vec<f64>> = class
-                    .default_setting()
+                    .standard_setting()
                     .tensor_form(spec(rank, kind))
                     .basis()
                     .iter()
@@ -514,6 +530,7 @@ fn the_tensors_of_the_32_classes_have_the_forms_of_tables_4b_to_4f() {
             }
         }
     }
+    // The comparisons made, a count of the transcription, not a printed number.
     assert_eq!(checked, 320);
 }
 
@@ -774,7 +791,7 @@ fn the_printed_entries_the_errata_of_table_7_correct_contradict_the_associated_g
 
 /// Birss Tables 7 and 4b–4f (pp. 58–66, 103–108): every i- and c-tensor of rank 0 to 4, polar and
 /// axial, of the 90 groups, the form of its symbol class carried from the axes of its class onto
-/// its source and from Birss's frame into the frame of the crate's default setting, is the crate's
+/// its source and from Birss's frame into the frame of the crate's standard setting, is the crate's
 /// form there: time-even for i-tensors, time-odd for c-tensors.
 #[test]
 fn the_tensors_of_the_90_magnetic_point_groups_have_the_forms_of_table_7() {
@@ -785,9 +802,9 @@ fn the_tensors_of_the_90_magnetic_point_groups_have_the_forms_of_table_7() {
     for r in &table_7() {
         let g = row_6(&groups, &r[1]);
         let group = MagneticPointGroup::from_str(&g.symbol).unwrap();
-        let target = ops_of(group.default_setting().cartesian_operations());
+        let target = ops_of(group.standard_setting().cartesian_operations());
         let q = frame_onto(&g.group, &target)
-            .unwrap_or_else(|| panic!("{}: no frame onto the default setting", g.symbol));
+            .unwrap_or_else(|| panic!("{}: no frame onto the standard setting", g.symbol));
         for (k, &(parity, kind, even)) in TENSORS.iter().enumerate() {
             let source = if g.additional.is_none() && parity == TimeParity::Odd {
                 Source::Family
@@ -800,7 +817,7 @@ fn the_tensors_of_the_90_magnetic_point_groups_have_the_forms_of_table_7() {
                 let in_birss = carried(&forms.get(l, rank), &p, rank, kind);
                 let birss = carried(&in_birss, &q, rank, kind);
                 let own: Vec<Vec<f64>> = group
-                    .default_setting()
+                    .standard_setting()
                     .tensor_form(MagneticTensorSpec::new(spec(rank, kind), parity))
                     .basis()
                     .iter()

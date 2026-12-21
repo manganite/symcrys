@@ -199,7 +199,7 @@ test('the JSON form of a key is its symbol, read back as the singleton', () => {
 });
 
 test('a text of no key is refused by the crate, any other value by the boundary', () => {
-  throwsKind(() => CrystalClass.of('7'), 'Parse', { input: '7', expected: 'the symbol of a crystal class' });
+  throwsKind(() => CrystalClass.of('7'), 'Parse', { operation: 'CrystalClass.of', input: '7', expected: 'the symbol of a crystal class' });
   throwsKind(() => PlanePointGroup.of('m-3m'), 'Parse');
   throwsKind(() => LinePointGroup.of('2'), 'Parse');
   throwsError(() => CrystalClass.of(4), TypeError, 'CrystalClass.of: the symbol must be a string, not number');
@@ -256,5 +256,5 @@ test('a forged key is a value of the wrong type wherever it is passed', () => {
     'MagneticPointGroup.blackWhite: the black-and-white group must be a key of BlackWhitePointGroup, one of ' +
       'its singletons, not another instance of BlackWhitePointGroup');
   assert.throws(() => forged.order(), TypeError);
-  assert.throws(() => forged.defaultSetting(), TypeError);
+  assert.throws(() => forged.standardSetting(), TypeError);
 });

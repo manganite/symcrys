@@ -98,6 +98,12 @@ impl sealed::Operations for PlaneGroup {
     fn settings_of(key: Self) -> &'static [Setting<Self>] {
         key.settings()
     }
+
+    fn change_from_standard_of(
+        setting: Setting<Self>,
+    ) -> &'static <Self::Operation as sealed::Changes>::Change {
+        &setting.entry().affine.change
+    }
 }
 
 impl affine_group::sealed::Affine for PlaneGroup {
@@ -223,6 +229,15 @@ impl sealed::Operations for PlanePointGroup {
     fn settings_of(key: Self) -> &'static [Setting<Self>] {
         key.settings()
     }
+
+    fn change_from_standard_of(
+        setting: Setting<Self>,
+    ) -> &'static <Self::Operation as sealed::Changes>::Change {
+        // The change of the data, computed on first use.
+        setting.entry().change(|| {
+            data::plane_point_group(setting.key)[usize::from(setting.number) - 1].change()
+        })
+    }
 }
 
 impl PointGroupKey for PlanePointGroup {}
@@ -267,6 +282,22 @@ pub enum PlaneCrystalSystem {
 }
 
 impl PlaneCrystalSystem {
+    /// The four crystal systems of the plane, in the order of ITA 2016 Table 2.1.1.1 (p. 143, block
+    /// "Two dimensions"), which `Ord` follows.
+    ///
+    /// ```
+    /// use symcrys::plane_point_groups::PlaneCrystalSystem;
+    ///
+    /// assert_eq!(PlaneCrystalSystem::ALL.len(), 4);
+    /// assert_eq!(PlaneCrystalSystem::ALL[0], PlaneCrystalSystem::Oblique);
+    /// ```
+    pub const ALL: [Self; 4] = [
+        Self::Oblique,
+        Self::Rectangular,
+        Self::Square,
+        Self::Hexagonal,
+    ];
+
     /// The crystal family (ITA 2016 Table 2.1.1.1, p. 143): in the plane every crystal system forms
     /// the crystal family of its name (ITA 2016 § 1.3.4.4.4, p. 40). Convention data: the
     /// classification of that table.
@@ -341,6 +372,44 @@ pub enum PlaneCrystalFamily {
     Square,
     /// Hexagonal, h.
     Hexagonal,
+}
+
+impl PlaneCrystalFamily {
+    /// The four crystal families of the plane, in the order of ITA 2016 Table 2.1.1.1 (p. 143,
+    /// block "Two dimensions"), which `Ord` follows.
+    ///
+    /// ```
+    /// use symcrys::plane_point_groups::PlaneCrystalFamily;
+    ///
+    /// assert_eq!(PlaneCrystalFamily::ALL.len(), 4);
+    /// assert_eq!(PlaneCrystalFamily::ALL[0], PlaneCrystalFamily::Oblique);
+    /// ```
+    pub const ALL: [Self; 4] = [
+        Self::Oblique,
+        Self::Rectangular,
+        Self::Square,
+        Self::Hexagonal,
+    ];
+
+    /// The symbol (ITA 2016 Table 2.1.1.1, p. 143, block "Two dimensions"): `m`, `o`, `t` or
+    /// `h`, the first letter of the symbols of its Bravais lattices
+    /// ([`PlaneBravaisLattice::symbol`]). Vocabulary: the symbols of that table.
+    ///
+    /// ```
+    /// use symcrys::plane_point_groups::PlaneCrystalFamily;
+    ///
+    /// assert_eq!(PlaneCrystalFamily::Oblique.symbol(), "m");
+    /// assert_eq!(PlaneCrystalFamily::Square.symbol(), "t");
+    /// ```
+    #[must_use]
+    pub const fn symbol(self) -> &'static str {
+        match self {
+            Self::Oblique => "m",
+            Self::Rectangular => "o",
+            Self::Square => "t",
+            Self::Hexagonal => "h",
+        }
+    }
 }
 
 /// A lattice system of the plane: the Bravais lattices of one holohedry, four in two dimensions
@@ -470,7 +539,7 @@ impl PlaneGroup {
     }
 
     /// The setting ITA prints, setting 1.
-    pub fn default_setting(self) -> Setting<Self> {
+    pub fn standard_setting(self) -> Setting<Self> {
         Setting {
             key: self,
             number: 1,
@@ -486,8 +555,8 @@ impl PlaneGroup {
         crate::error::named("PlaneGroup::setting", || select(self.settings(), number))
     }
 
-    /// The setting `query` selects: the one its symbol names, or the default where it names
-    /// several or the query has no symbol.
+    /// The setting `query` selects: the one its symbol names, or the standard setting where it
+    /// names several or the query has no symbol.
     ///
     /// # Errors
     ///
@@ -508,7 +577,7 @@ impl PlaneGroup {
     /// rotation, square with a fourfold one, rectangular with a reflection or glide reflection,
     /// oblique otherwise.
     pub fn crystal_system(self) -> PlaneCrystalSystem {
-        self.default_setting().point_group().key().crystal_system()
+        self.standard_setting().point_group().key().crystal_system()
     }
 
     /// The Bravais lattice: of the Bravais lattices of the one lattice system of its crystal system
@@ -544,7 +613,7 @@ impl PlaneGroup {
     /// others.
     #[must_use]
     pub fn centring_translations(self) -> &'static [Vector<Rational, 2>] {
-        self.default_setting().centring()
+        self.standard_setting().centring()
     }
 }
 
@@ -578,18 +647,18 @@ impl PlanePointGroup {
 
     /// The settings, in the order of their indices: one per symmorphic plane group with a primitive
     /// lattice whose linear parts are the group, in ITA's order of the plane groups, then for `m`
-    /// that of the frieze groups with the reflection x, −y. `3m` has two, `3m1` (the default, after
-    /// `p3m1`) and `31m` (after `p31m`), the two orientations ITA prints (ITA 2016 Chapter 3.2,
-    /// p. 721, item (d)). `m` has two, `m` (the default, after `pm`, with the reflection −x, y) and
-    /// `11m` (with the reflection x, −y, that of the frieze groups `p11m` and `p11g`, ITC Vol. E,
-    /// 2nd ed. (2010), pp. 35–36); the others one.
+    /// that of the frieze groups with the reflection x, −y. `3m` has two, `3m1` (the standard
+    /// setting, after `p3m1`) and `31m` (after `p31m`), the two orientations ITA prints (ITA 2016
+    /// Chapter 3.2, p. 721, item (d)). `m` has two, `m` (the standard setting, after `pm`, with the
+    /// reflection −x, y) and `11m` (with the reflection x, −y, that of the frieze groups `p11m` and
+    /// `p11g`, ITC Vol. E, 2nd ed. (2010), pp. 35–36); the others one.
     #[must_use]
     pub fn settings(self) -> &'static [Setting<Self>] {
         &self.entry().settings
     }
 
-    /// The default setting, setting 1.
-    pub fn default_setting(self) -> Setting<Self> {
+    /// The standard setting, setting 1.
+    pub fn standard_setting(self) -> Setting<Self> {
         Setting {
             key: self,
             number: 1,
@@ -608,8 +677,8 @@ impl PlanePointGroup {
         })
     }
 
-    /// The setting `query` selects: the one its symbol names, or the default where it names
-    /// several or the query has no symbol.
+    /// The setting `query` selects: the one its symbol names, or the standard setting where it
+    /// names several or the query has no symbol.
     ///
     /// # Errors
     ///
@@ -661,7 +730,7 @@ impl PlanePointGroup {
         self.entry().properties.enantiomorphic
     }
 
-    /// The Laue class: the group one of whose settings has the operations of the default setting
+    /// The Laue class: the group one of whose settings has the operations of the standard setting
     /// together with their products with −I, the twofold rotation (ITA 2016 § 3.2.1.1, p. 720):
     /// one of `2`, `2mm`, `4`, `4mm`, `6`, `6mm`.
     ///
@@ -707,7 +776,7 @@ impl GroupEntry {
             PLANE_GROUP_ORDER,
         );
         Self {
-            settings: [key.default_setting()],
+            settings: [key.standard_setting()],
             affine,
         }
     }
@@ -717,8 +786,9 @@ impl PointEntry {
     fn new(key: PlanePointGroup) -> Self {
         let groups: Box<[_]> = data::plane_point_group(key)
             .iter()
-            .map(|generators| {
-                let generators = generators
+            .map(|setting| {
+                let generators = setting
+                    .generators
                     .iter()
                     .map(|&w| PointOp::new(w, (), NonMagnetic).expect(DATA))
                     .collect();

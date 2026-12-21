@@ -37,7 +37,7 @@ pub use point::{
 };
 pub use point_group::PointGroupKey;
 
-use crate::basis::Uvw;
+use crate::basis::{CoordinateChange, Uvw};
 use crate::error::{Error, Result};
 use crate::notation::reading::ReadingFamily;
 use sealed::Choice as _;
@@ -45,6 +45,10 @@ use std::fmt::Debug;
 use std::hash::Hash;
 use std::marker::PhantomData;
 use std::sync::OnceLock;
+
+/// The operation of an error of the selection of a setting, which the public method that selects
+/// it names after itself.
+const OPERATION: &str = "selection of a setting";
 
 pub(crate) mod sealed {
     use super::Setting;
@@ -55,7 +59,7 @@ pub(crate) mod sealed {
     pub trait Operations: Sized {
         /// The operations of the family: point operations of its dimension, with time reversal
         /// where the family is magnetic, or affine operations of its dimension.
-        type Operation: Copy + PartialEq + std::fmt::Debug + 'static;
+        type Operation: Copy + PartialEq + std::fmt::Debug + Changes + 'static;
 
         /// The operations of a setting.
         fn operations_of(setting: Setting<Self>) -> &'static [Self::Operation];
@@ -65,6 +69,27 @@ pub(crate) mod sealed {
 
         /// The settings of a group.
         fn settings_of(key: Self) -> &'static [Setting<Self>];
+
+        /// The change of coordinates from the standard setting of the group to a setting
+        /// ([`Setting::change_from_standard`]).
+        fn change_from_standard_of(
+            setting: Setting<Self>,
+        ) -> &'static <Self::Operation as Changes>::Change;
+    }
+
+    /// What an operation brings along for the settings of its family: the change of coordinates of
+    /// its dimension.
+    pub trait Changes {
+        /// The change of coordinates of the dimension of the operation.
+        type Change: 'static;
+    }
+
+    impl<const N: usize, T: crate::op::TimeReversal> Changes for crate::op::PointOp<N, T> {
+        type Change = crate::basis::CoordinateChange<N>;
+    }
+
+    impl<const N: usize> Changes for crate::op::AffineOp<N> {
+        type Change = crate::basis::CoordinateChange<N>;
     }
 
     /// The choices of a setting of the family `K` beyond its symbol, the criteria of a
@@ -147,6 +172,9 @@ pub(crate) mod sealed {
 /// The trait is sealed: the families are those of the crate.
 pub trait CatalogueKey: sealed::Key + Copy + Eq + Hash + Debug + 'static {
     /// Every key of the family, in its order.
+    ///
+    /// A slice, where the `ALL` of an enumeration of its own is an array `[Self; N]`: a constant
+    /// of a trait has one type for every implementor, and the number of keys differs by family.
     const ALL: &'static [Self];
 
     /// The 0-based position of the key in [`ALL`](Self::ALL).
@@ -155,7 +183,7 @@ pub trait CatalogueKey: sealed::Key + Copy + Eq + Hash + Debug + 'static {
 
 /// A setting of a group of a catalogue: the group placed in a coordinate system, one of those ITC
 /// prints, or for a grey group one of its class (ITC Vol. D eq. (1.5.2.1), p. 110). Settings are
-/// numbered from 1; setting 1 is the ITC default.
+/// numbered from 1; setting 1 is the ITC standard setting.
 ///
 /// A setting is a handle: what it gives is computed once per group and handed out by reference.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -177,9 +205,9 @@ impl<K: CatalogueKey> Setting<K> {
         usize::from(self.number)
     }
 
-    /// Whether this is the ITC default, setting 1.
+    /// Whether this is the ITC standard setting, setting 1.
     #[must_use]
-    pub fn is_default(self) -> bool {
+    pub fn is_standard(self) -> bool {
         self.number == 1
     }
 }
@@ -209,7 +237,7 @@ impl<K: CatalogueKey + sealed::Operations> Setting<K> {
     /// ```
     /// use symcrys::frieze_groups::FriezeGroup;
     ///
-    /// let p2mg = FriezeGroup::P2mg.default_setting();
+    /// let p2mg = FriezeGroup::P2mg.standard_setting();
     /// let ops = p2mg.operations();
     /// // −x+1/2, y and x+1/2, −y: the reflection in x = 1/4 and the glide reflection in y = 0.
     /// assert_eq!(ops[3].translation_part().components()[0].to_string(), "1/2");
@@ -236,6 +264,59 @@ impl<K: CatalogueKey + sealed::Operations> Setting<K> {
     #[must_use]
     pub fn generators(self) -> &'static [K::Operation] {
         K::generators_of(self)
+    }
+
+    /// The change of coordinates (P, p) from the standard setting of the group to this setting,
+    /// exact: the basis from which the crate builds the setting, the change ITA prints (ITA 2016
+    /// Table 1.5.1.1, pp. 77–80; `docs/conventions.md`, "Settings"). The columns of P are the basis
+    /// vectors of this setting in the basis of the standard one, (a′, b′, c′) = (a, b, c)·P, and p
+    /// is its origin in the coordinates of the standard one (ITA 2016 § 1.5.1.3, p. 83;
+    /// [`CoordinateChange`]), so that the operations of the standard setting changed by it
+    /// ([`PointOp::transformed`](crate::PointOp::transformed),
+    /// [`AffineOp::transformed`](crate::AffineOp::transformed)) are the operations of this
+    /// setting. The identity for the standard setting.
+    ///
+    /// - **A crystal class:** unique axis b → c and b → a (ITA 2016 Table 1.5.1.1, rows 4 and 5),
+    ///   the orientations `cab` and `bca` of `mm2` (rows 10 and 12, against the arrow), the
+    ///   tetragonal setting turned by 45° in the cell C₁ (a′ = a − b, b′ = a + b; row 14), a
+    ///   trigonal or hexagonal setting turned by 30° in the triple hexagonal cell H₁ (a′ = a − b,
+    ///   b′ = a + 2b; row 25), and rhombohedral axes, the obverse cell (row 16, against the
+    ///   arrow).
+    /// - **A plane point group:** `31m` in the cell H₁ of the plane, a′ = a − b, b′ = a + 2b; `11m`
+    ///   in the basis turned by a quarter turn, a′ = b, b′ = −a.
+    /// - **A magnetic point group:** a white or grey group the change of the setting of its class;
+    ///   a black-and-white group the basis that turns its standard setting into the setting
+    ///   (`docs/conventions.md`, "Settings").
+    /// - **A point group of one dimension and a group with translations:** one setting, the
+    ///   standard, whose change is the identity.
+    ///
+    /// The identification of the operations of a point-group setting gives this change
+    /// ([`Identified::change_from_standard`](crate::Identified::change_from_standard)), and so
+    /// does that of a group with translations, whose one setting has the identity
+    /// ([`AffineIdentified::change_from_standard`](crate::AffineIdentified::change_from_standard)).
+    ///
+    /// ```
+    /// use symcrys::crystal_classes::CrystalClass;
+    /// use symcrys::{CoordinateChange, Matrix, Rational};
+    ///
+    /// // 312, setting 2 of 32: a′ = a − b, b′ = a + 2b, c′ = c, the triple hexagonal cell H₁.
+    /// let p312 = CrystalClass::_32.setting(2)?;
+    /// let change = p312.change_from_standard();
+    /// let h1 = Matrix::new([[1, 1, 0], [-1, 2, 0], [0, 0, 1]]).to_rational()?;
+    /// assert_eq!(change.linear_part(), &h1);
+    /// for op in CrystalClass::_32.standard_setting().operations() {
+    ///     assert!(p312.operations().contains(&op.transformed(change)?));
+    /// }
+    ///
+    /// let standard = CrystalClass::_32.standard_setting();
+    /// assert_eq!(standard.change_from_standard(), &CoordinateChange::identity());
+    /// # Ok::<(), symcrys::Error>(())
+    /// ```
+    pub fn change_from_standard<const N: usize>(self) -> &'static CoordinateChange<N>
+    where
+        K::Operation: sealed::Changes<Change = CoordinateChange<N>>,
+    {
+        K::change_from_standard_of(self)
     }
 }
 
@@ -301,6 +382,7 @@ pub(crate) fn select<K: CatalogueKey>(
         .and_then(|i| settings.get(i))
         .copied()
         .ok_or(Error::UnknownSetting {
+            operation: OPERATION,
             number,
             count: settings.len(),
         })
@@ -309,7 +391,8 @@ pub(crate) fn select<K: CatalogueKey>(
 /// What selects a setting of a group (`setting_with` of each family): a symbol of the setting and
 /// the choices of the family beyond it, each optional. Of the settings the symbol names (every
 /// setting of the group where there is none), the query selects the only one that meets the
-/// choices, or the default where several do; without a symbol and choices, the default setting.
+/// choices, or the standard setting where several do; without a symbol and choices, the standard
+/// setting.
 ///
 /// The choices are those of the family: the crystal classes and the magnetic point groups choose
 /// the axes and the unique axis, as the headings of ITA 2016 Table 3.2.3.2 (pp. 745–769) name them
@@ -330,7 +413,7 @@ pub(crate) fn select<K: CatalogueKey>(
 /// use symcrys::lattices::AxialSystem;
 ///
 /// let m = CrystalClass::Bar3M;
-/// assert!(m.setting_with(SettingQuery::new().symbol("-3m"))?.is_default());
+/// assert!(m.setting_with(SettingQuery::new().symbol("-3m"))?.is_standard());
 /// let query = SettingQuery::new().symbol("−3m").axes(AxialSystem::Rhombohedral);
 /// let rhombohedral = m.setting_with(query)?;
 /// assert_eq!(rhombohedral.axes(), Some(AxialSystem::Rhombohedral));
@@ -355,7 +438,7 @@ impl<K: sealed::Choices> Default for SettingQuery<'_, K> {
 }
 
 impl<'a, K: sealed::Choices> SettingQuery<'a, K> {
-    /// The query without a symbol and choices, which selects the default setting.
+    /// The query without a symbol and choices, which selects the standard setting.
     pub fn new() -> Self {
         Self::default()
     }
@@ -384,7 +467,6 @@ pub(crate) fn setting_with<K: ReadingFamily>(
     key: K,
     query: SettingQuery<'_, K>,
 ) -> Result<Setting<K>> {
-    const OPERATION: &str = "selection of a setting";
     let choice = query.choice;
     if let Some(reason) = choice.refusal(key) {
         return Err(Error::InvalidInput {
@@ -416,13 +498,13 @@ pub(crate) fn setting_with<K: ReadingFamily>(
 }
 
 /// The setting of `group` among `named` (the indices of the settings that `text` names) that meets
-/// `choice`: the only one, or the default where several meet it.
+/// `choice`: the only one, or the standard setting where several meet it.
 ///
 /// # Errors
 ///
 /// [`Error::Parse`] where none meets it; [`Error::Ambiguous`] where several meet it without the
-/// default, each listed with its number and full symbol (no symbol of the catalogue names such
-/// settings).
+/// standard setting, each listed with its number and full symbol (no symbol of the catalogue names
+/// such settings).
 pub(crate) fn chosen<K: ReadingFamily>(
     group: K,
     text: &str,
@@ -437,6 +519,7 @@ pub(crate) fn chosen<K: ReadingFamily>(
     match met[..] {
         [s] => Ok(s),
         [] => Err(Error::Parse {
+            operation: OPERATION,
             input: text.to_string(),
             expected: match choice.text() {
                 Some(criterion) => format!("the symbol of a setting of {group} with {criterion}"),
@@ -447,8 +530,9 @@ pub(crate) fn chosen<K: ReadingFamily>(
         _ => met
             .iter()
             .copied()
-            .find(|s| s.is_default())
+            .find(|s| s.is_standard())
             .ok_or_else(|| Error::Ambiguous {
+                operation: OPERATION,
                 input: text.to_string(),
                 candidates: met
                     .iter()

@@ -9,7 +9,6 @@
 //! crystal class of an `Eigensymmetry`) is its symbol, read back exactly ([`key_of_symbol`]).
 //! Every answer is the crate's.
 
-use symcrys::crystal_classes::CrystalClass;
 use symcrys::lattices::{AxialSystem, UniqueAxis};
 use symcrys::magnetic_point_groups::MagneticPointGroup;
 use symcrys::plane_groups::PlaneGroup;
@@ -18,7 +17,10 @@ use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
 
 use crate::arrays::rationals_result;
-use crate::boundary::{Refusal, count_result, index_of, number, order, remedy_of_argument, text};
+use crate::boundary::{
+    Refusal, count_result, index_of, number, order, remedy_of_argument, text, type_of,
+};
+use crate::conversion::js_number;
 use crate::flat::Flat;
 use crate::names::{Named, member};
 use crate::settings::every_family;
@@ -29,7 +31,7 @@ use crate::settings::every_family;
 macro_rules! by_key {
     ($family:expr, $method:literal, $families:ident, |$K:ident, $op:ident| $body:expr) => {
         $crate::settings::every_family!(
-            by_family,
+            settings::by_family,
             key,
             $method,
             $families,
@@ -39,29 +41,46 @@ macro_rules! by_key {
     };
 }
 
-/// A family that the call does not serve: the layer passes the family of the key it holds, so
-/// that this names a key of a family whose question the crate does not ask.
+/// A family that the call does not serve: the layer passes the family of the key it holds and
+/// refuses a method that the family lacks before it calls (decision 23), so that this is a
+/// mismatch, which no caller causes.
 pub(crate) fn not_of(family: &str, operation: &str) -> Refusal {
-    Refusal::Type(format!(
-        "{operation}: the crate asks this of no group of the family {family}"
-    ))
+    Refusal::mismatch(
+        operation,
+        format!("the crate asks this of no group of the family {family}"),
+    )
 }
 
 /// The key whose ordinal, its 0-based position in `ALL`, an instance passes as `name`: the layer
-/// passes the position of a singleton it holds, made in the order of `ALL`. A `TypeError` for a
-/// value that is no integer, a `RangeError` for a position beyond `ALL`.
+/// passes the position of a singleton it holds, made in the order of `ALL`, so that a value that
+/// is no position in `ALL` is a mismatch, which no caller causes.
 pub(crate) fn key<K: CatalogueKey>(
     value: &JsValue,
     name: &str,
     operation: &'static str,
 ) -> Result<K, Refusal> {
-    let position = index_of(number(value, name, operation)?, name, operation)?;
-    K::ALL.get(position).copied().ok_or_else(|| {
-        Refusal::Range(format!(
-            "{operation}: {name} is {position}, the position of no key of the family, which has {}",
-            K::ALL.len()
-        ))
-    })
+    let Some(x) = value.as_f64() else {
+        return Err(Refusal::mismatch(
+            operation,
+            format!(
+                "the position of {name} must be a number, not {}",
+                type_of(value)
+            ),
+        ));
+    };
+    index_of(x, name, operation)
+        .ok()
+        .and_then(|position| K::ALL.get(position).copied())
+        .ok_or_else(|| {
+            Refusal::mismatch(
+                operation,
+                format!(
+                    "the position of {name} is {}, and the family has {} keys",
+                    js_number(x),
+                    K::ALL.len()
+                ),
+            )
+        })
 }
 
 /// The key whose symbol, as the crate writes it, a caller passes as `name` in a value of fields
@@ -129,7 +148,7 @@ pub fn key_of(
 ///
 /// # Errors
 ///
-/// A `TypeError` for an ordinal that is no integer, a `RangeError` for one of no key.
+/// An `Error` for an ordinal of no key, which the layer never passes.
 #[wasm_bindgen(unchecked_return_type = "-1 | 0 | 1")]
 pub fn key_compare(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
@@ -147,7 +166,7 @@ pub fn key_compare(
 ///
 /// # Errors
 ///
-/// A `TypeError` for an ordinal that is no integer, a `RangeError` for one of no key.
+/// An `Error` for an ordinal of no key, which the layer never passes.
 #[wasm_bindgen]
 pub fn key_ordinal(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
@@ -163,7 +182,7 @@ pub fn key_ordinal(
 ///
 /// # Errors
 ///
-/// A `TypeError` for an ordinal that is no integer, a `RangeError` for one of no key.
+/// An `Error` for an ordinal of no key, which the layer never passes.
 #[wasm_bindgen]
 pub fn key_order(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
@@ -182,7 +201,7 @@ macro_rules! predicate {
         ///
         /// # Errors
         ///
-        /// A `TypeError` for an ordinal that is no integer, a `RangeError` for one of no key.
+        /// An `Error` for an ordinal of no key, which the layer never passes.
         #[wasm_bindgen]
         pub fn $f(
             #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
@@ -208,7 +227,7 @@ predicate!(key_is_enantiomorphic, is_enantiomorphic, "isEnantiomorphic");
 ///
 /// # Errors
 ///
-/// A `TypeError` for an ordinal that is no integer, a `RangeError` for one of no key.
+/// An `Error` for an ordinal of no key, which the layer never passes.
 #[wasm_bindgen]
 pub fn key_laue_class(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
@@ -224,7 +243,7 @@ pub fn key_laue_class(
 ///
 /// # Errors
 ///
-/// A `TypeError` for an ordinal that is no integer, a `RangeError` for one of no key.
+/// An `Error` for an ordinal of no key, which the layer never passes.
 #[wasm_bindgen]
 pub fn key_settings(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
@@ -241,19 +260,19 @@ pub fn key_settings(
     })
 }
 
-/// `defaultSetting()`: the number of the default setting, 1.
+/// `standardSetting()`: the number of the standard setting, 1.
 ///
 /// # Errors
 ///
-/// A `TypeError` for an ordinal that is no integer, a `RangeError` for one of no key.
+/// An `Error` for an ordinal of no key, which the layer never passes.
 #[wasm_bindgen]
-pub fn key_default_setting(
+pub fn key_standard_setting(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] ordinal: &JsValue,
 ) -> Result<f64, JsValue> {
-    by_key!(family, "defaultSetting", every, |K, OPERATION| {
+    by_key!(family, "standardSetting", every, |K, OPERATION| {
         let k: K = key(ordinal, "the key", OPERATION)?;
-        Ok(number_result(k.default_setting(), OPERATION)?)
+        Ok(number_result(k.standard_setting(), OPERATION)?)
     })
 }
 
@@ -261,8 +280,9 @@ pub fn key_default_setting(
 ///
 /// # Errors
 ///
-/// A `TypeError` for an ordinal or a number that is no integer; a `RangeError` for an ordinal of
-/// no key or a negative number; the crate's refusal of a number of no setting.
+/// A `TypeError` for a number that is no integer; a `RangeError` for a negative number; the
+/// crate's refusal of a number of no setting; an `Error` for an ordinal of no key, which the
+/// layer never passes.
 #[wasm_bindgen]
 pub fn key_setting(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
@@ -305,8 +325,8 @@ fn member_option<T: Named>(
 ///
 /// # Errors
 ///
-/// A `TypeError` for an ordinal that is no integer or an option of the wrong type; a
-/// `RangeError` for an ordinal of no key; the crate's refusals of the selection.
+/// A `TypeError` for an option of the wrong type; the crate's refusals of the selection; an
+/// `Error` for an ordinal of no key, which the layer never passes.
 #[wasm_bindgen]
 pub fn key_setting_with_axes(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
@@ -339,8 +359,8 @@ pub fn key_setting_with_axes(
 ///
 /// # Errors
 ///
-/// A `TypeError` for an ordinal that is no integer or a symbol that is no string; a `RangeError`
-/// for an ordinal of no key; the crate's refusals of the selection.
+/// A `TypeError` for a symbol that is no string; the crate's refusals of the selection; an
+/// `Error` for an ordinal of no key, which the layer never passes.
 #[wasm_bindgen]
 pub fn key_setting_with(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
@@ -371,31 +391,47 @@ trait Properties: Copy {
     fn allowed(self) -> &'static [Self::Property];
 }
 
-impl Properties for CrystalClass {
-    type Property = symcrys::TensorProperty;
-    fn allows(self, property: Self::Property) -> bool {
-        self.allows_property(property)
-    }
-    fn allowed(self) -> &'static [Self::Property] {
-        self.allowed_properties()
-    }
+/// [`Properties`] of the point groups of space of the list, by their kind.
+macro_rules! properties {
+    ([$($name:ident => $T:ty, $n:tt, $kind:ident $(of $whole:ident)?, $query:ident;)+]) => {
+        $($crate::keys::property!($kind $(of $whole)?, $n, $T);)+
+    };
 }
+pub(crate) use properties;
 
-impl Properties for MagneticPointGroup {
-    type Property = symcrys::MagneticTensorProperty;
-    fn allows(self, property: Self::Property) -> bool {
-        self.allows_property(property)
-    }
-    fn allowed(self) -> &'static [Self::Property] {
-        self.allowed_properties()
-    }
+/// [`Properties`] of the key type `$T` of a family of the kind `$kind` and the dimension `$n`:
+/// [`TensorProperty`](symcrys::TensorProperty) of the point groups of space without time
+/// reversal, [`MagneticTensorProperty`](symcrys::MagneticTensorProperty) of the magnetic ones,
+/// none of another family.
+macro_rules! property {
+    (point, 3, $T:ty) => {
+        $crate::keys::property!(@ symcrys::TensorProperty, $T);
+    };
+    (magnetic, 3, $T:ty) => {
+        $crate::keys::property!(@ symcrys::MagneticTensorProperty, $T);
+    };
+    (@ $P:ty, $T:ty) => {
+        impl Properties for $T {
+            type Property = $P;
+            fn allows(self, property: Self::Property) -> bool {
+                self.allows_property(property)
+            }
+            fn allowed(self) -> &'static [Self::Property] {
+                self.allowed_properties()
+            }
+        }
+    };
+    ($kind:ident $(of $whole:ident)?, $n:tt, $T:ty) => {};
 }
+pub(crate) use property;
+
+every_family!(keys::properties);
 
 /// `schoenfliesSymbol()` of a crystal class or a magnetic point group.
 ///
 /// # Errors
 ///
-/// A `TypeError` for an ordinal that is no integer, a `RangeError` for one of no key.
+/// An `Error` for an ordinal of no key, which the layer never passes.
 #[wasm_bindgen]
 pub fn space_schoenflies_symbol(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
@@ -411,7 +447,7 @@ pub fn space_schoenflies_symbol(
 ///
 /// # Errors
 ///
-/// A `TypeError` for an ordinal that is no integer, a `RangeError` for one of no key.
+/// An `Error` for an ordinal of no key, which the layer never passes.
 #[wasm_bindgen]
 pub fn space_shubnikov_symbol(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
@@ -428,8 +464,8 @@ pub fn space_shubnikov_symbol(
 ///
 /// # Errors
 ///
-/// A `TypeError` for an ordinal that is no integer or a property of no member of the type of the
-/// family; a `RangeError` for an ordinal of no key.
+/// A `TypeError` for a property of no member of the type of the family; an `Error` for an
+/// ordinal of no key, which the layer never passes.
 #[wasm_bindgen]
 pub fn space_allows_property(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
@@ -447,7 +483,7 @@ pub fn space_allows_property(
 ///
 /// # Errors
 ///
-/// A `TypeError` for an ordinal that is no integer, a `RangeError` for one of no key.
+/// An `Error` for an ordinal of no key, which the layer never passes.
 #[wasm_bindgen]
 pub fn space_allowed_properties(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
@@ -463,7 +499,7 @@ pub fn space_allowed_properties(
 ///
 /// # Errors
 ///
-/// A `TypeError` for an ordinal that is no integer, a `RangeError` for one of no key.
+/// An `Error` for an ordinal of no key, which the layer never passes.
 #[wasm_bindgen]
 pub fn space_crystal_system(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
@@ -479,7 +515,7 @@ pub fn space_crystal_system(
 ///
 /// # Errors
 ///
-/// A `TypeError` for an ordinal that is no integer, a `RangeError` for one of no key.
+/// An `Error` for an ordinal of no key, which the layer never passes.
 #[wasm_bindgen]
 pub fn space_lattice_systems(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
@@ -499,7 +535,7 @@ pub fn space_lattice_systems(
 ///
 /// # Errors
 ///
-/// A `TypeError` for an ordinal that is no integer, a `RangeError` for one of no key.
+/// An `Error` for an ordinal of no key, which the layer never passes.
 #[wasm_bindgen]
 pub fn key_crystal_class(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
@@ -515,7 +551,7 @@ pub fn key_crystal_class(
 ///
 /// # Errors
 ///
-/// A `TypeError` for an ordinal that is no integer, a `RangeError` for one of no key.
+/// An `Error` for an ordinal of no key, which the layer never passes.
 #[wasm_bindgen]
 pub fn magnetic_point_group_kind(
     #[wasm_bindgen(unchecked_param_type = "number")] ordinal: &JsValue,
@@ -535,7 +571,7 @@ pub fn magnetic_point_group_kind(
 ///
 /// # Errors
 ///
-/// A `TypeError` for an ordinal that is no integer, a `RangeError` for one of no crystal class.
+/// An `Error` for an ordinal of no crystal class, which the layer never passes.
 #[wasm_bindgen]
 pub fn magnetic_point_group_of_class(
     #[wasm_bindgen(unchecked_param_type = "number")] crystal_class: &JsValue,
@@ -561,8 +597,7 @@ pub fn magnetic_point_group_of_class(
 ///
 /// # Errors
 ///
-/// A `TypeError` for an ordinal that is no integer, a `RangeError` for one of no
-/// black-and-white group.
+/// An `Error` for an ordinal of no black-and-white group, which the layer never passes.
 #[wasm_bindgen]
 pub fn magnetic_point_group_black_white(
     #[wasm_bindgen(unchecked_param_type = "number")] group: &JsValue,
@@ -578,7 +613,7 @@ pub fn magnetic_point_group_black_white(
 ///
 /// # Errors
 ///
-/// A `TypeError` for an ordinal that is no integer, a `RangeError` for one of no key.
+/// An `Error` for an ordinal of no key, which the layer never passes.
 #[wasm_bindgen]
 pub fn magnetic_point_group_black_white_point_group(
     #[wasm_bindgen(unchecked_param_type = "number")] ordinal: &JsValue,
@@ -629,7 +664,9 @@ pub fn key_of_result_from_json(
             Refusal::of(OPERATION)(e).remedied(|| {
                 remedy_of_argument(
                     "the family",
-                    &every_family!(families_where, every, |F| input.parse::<F>().is_ok()),
+                    &every_family!(settings::families_where, every, |F| input
+                        .parse::<F>()
+                        .is_ok()),
                 )
             })
         })?;
@@ -642,7 +679,7 @@ pub fn key_of_result_from_json(
 ///
 /// # Errors
 ///
-/// A `TypeError` for an ordinal that is no integer, a `RangeError` for one of no key.
+/// An `Error` for an ordinal of no key, which the layer never passes.
 #[wasm_bindgen]
 pub fn plane_crystal_system(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
@@ -658,7 +695,7 @@ pub fn plane_crystal_system(
 ///
 /// # Errors
 ///
-/// A `TypeError` for an ordinal that is no integer, a `RangeError` for one of no key.
+/// An `Error` for an ordinal of no key, which the layer never passes.
 #[wasm_bindgen]
 pub fn plane_lattice_systems(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
@@ -677,7 +714,7 @@ pub fn plane_lattice_systems(
 ///
 /// # Errors
 ///
-/// A `TypeError` for an ordinal that is no integer, a `RangeError` for one of no key.
+/// An `Error` for an ordinal of no key, which the layer never passes.
 #[wasm_bindgen]
 pub fn key_number(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
@@ -693,7 +730,7 @@ pub fn key_number(
 ///
 /// # Errors
 ///
-/// A `TypeError` for an ordinal that is no integer, a `RangeError` for one of no key.
+/// An `Error` for an ordinal of no key, which the layer never passes.
 #[wasm_bindgen]
 pub fn key_patterson_symmetry(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
@@ -709,7 +746,7 @@ pub fn key_patterson_symmetry(
 ///
 /// # Errors
 ///
-/// A `TypeError` for an ordinal that is no integer, a `RangeError` for one of no plane group.
+/// An `Error` for an ordinal of no plane group, which the layer never passes.
 #[wasm_bindgen]
 pub fn plane_group_bravais_lattice(
     #[wasm_bindgen(unchecked_param_type = "number")] ordinal: &JsValue,
@@ -722,7 +759,7 @@ pub fn plane_group_bravais_lattice(
 ///
 /// # Errors
 ///
-/// A `TypeError` for an ordinal that is no integer, a `RangeError` for one of no plane group.
+/// An `Error` for an ordinal of no plane group, which the layer never passes.
 #[wasm_bindgen]
 pub fn plane_group_centring_translations(
     #[wasm_bindgen(unchecked_param_type = "number")] ordinal: &JsValue,

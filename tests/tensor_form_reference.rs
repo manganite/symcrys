@@ -2,11 +2,11 @@
 //! `references/itc/`:
 //!
 //! - § 1.1.4.10.7 (pp. 29–31): the full forms (cells, links, signs) of axial tensors of rank 2,
-//!   general and symmetric, in the frame ITC draws them: in the ITC default setting, and for the
+//!   general and symmetric, in the frame ITC draws them: in the ITC standard setting, and for the
 //!   monoclinic classes also with the axis parallel to Ox3 (unique axis c);
 //! - § 1.1.4.10.6 (pp. 27–29): the full forms (cells, links, signs and factors of the 6 × 6
 //!   matrices) of the 29 diagrams of fourth-rank tensors for crystal classes, with both index pairs
-//!   symmetric (p, π, Q) and with the pairs also exchangeable (c, s), in the ITC default
+//!   symmetric (p, π, Q) and with the pairs also exchangeable (c, s), in the ITC standard
 //!   setting, from the basis directly and through `to_voigt` with the factors of each tensor. The
 //!   diagram of the spherical system, for which there is no class, is compared with the two
 //!   isotropic tensors written out by hand. The numbers of independent components alone are
@@ -21,7 +21,7 @@ mod common;
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use common::forms::has_diagonal_operation;
+use common::forms::{Element, has_diagonal_operation, has_element};
 use common::keys;
 use common::markdown::{Document, Table};
 use symcrys::crystal_classes::CrystalClass;
@@ -216,11 +216,11 @@ fn panels() -> Vec<Panel> {
     .collect()
 }
 
-/// The setting a panel is drawn in: the ITC default, or the monoclinic setting with the axis
-/// parallel to Ox3 (unique axis c) or Ox2 (unique axis b).
+/// The setting a panel is drawn in: the ITC standard setting, or the monoclinic setting with the
+/// axis parallel to Ox3 (unique axis c) or Ox2 (unique axis b).
 fn setting_of(class: CrystalClass, frame: &str) -> Setting<CrystalClass> {
     let axis = match frame {
-        "" => return class.default_setting(),
+        "" => return class.standard_setting(),
         "parallel to Ox3" => UniqueAxis::C,
         "parallel to Ox2" => UniqueAxis::B,
         _ => panic!("{class:?}: unread frame {frame}"),
@@ -238,23 +238,35 @@ fn setting_of(class: CrystalClass, frame: &str) -> Setting<CrystalClass> {
     *found[0]
 }
 
-/// ITC Vol. D § 1.1.4.10.7 (pp. 29–31): the transcription covers the 32 classes in both parts,
-/// except those the section leaves out (-6 and 6/m in § 1.1.4.10.7.1, 6/m and 6mm in
-/// § 1.1.4.10.7.2).
+/// ITC Vol. D § 1.1.4.10.7 (pp. 29–31): the panels of each part cover the 32 classes, except
+/// those the section leaves out, which the transcription lists.
 #[test]
 fn the_axial_rank_2_panels_cover_the_classes_the_section_names() {
     let panels = panels();
-    assert_eq!(panels.len(), 34);
-    for (symmetric, left_out) in [(false, ["-6", "6/m"]), (true, ["6/m", "6mm"])] {
-        let covered: BTreeSet<CrystalClass> = panels
+    let doc = Document::parse(&common::read(
+        "references/itc/vol-d-1.1.4.10.7-axial-rank-2.md",
+    ));
+    let not_listed = doc
+        .section("Classes the section does not list")
+        .expect("the classes not listed");
+    for (symmetric, part) in [(false, "1.1.4.10.7.1"), (true, "1.1.4.10.7.2")] {
+        let mut covered: BTreeSet<CrystalClass> = panels
             .iter()
             .filter(|p| p.symmetric == symmetric)
             .flat_map(|p| p.groups.iter().copied())
             .collect();
-        assert_eq!(covered.len(), 30, "symmetric: {symmetric}");
-        for g in left_out {
-            assert!(!covered.contains(&class_of(g, false)), "{g}");
+        let left_out: Vec<CrystalClass> = not_listed
+            .field(part)
+            .unwrap_or_else(|| panic!("no classes not listed in {part}"))
+            .split(", ")
+            .map(|g| class_of(g, false))
+            .collect();
+        for g in &left_out {
+            assert!(!covered.contains(g), "{part}: {g}");
         }
+        covered.extend(left_out);
+        let all: BTreeSet<CrystalClass> = CrystalClass::ALL.iter().copied().collect();
+        assert_eq!(covered, all, "{part}: every class");
     }
 }
 
@@ -290,17 +302,17 @@ fn axial_tensors_of_rank_2_have_the_printed_forms() {
             checked += 1;
         }
     }
-    assert_eq!(checked, 64);
+    assert!(checked > 0);
 }
 
 /// ITC Vol. D § 1.1.4.10.7 (p. 29): the monoclinic panels drawn with the axis parallel to Ox2 are
-/// those of the ITC default setting, unique axis b.
+/// those of the ITC standard setting, unique axis b.
 #[test]
-fn the_monoclinic_axial_panels_parallel_to_ox2_are_the_default_setting() {
+fn the_monoclinic_axial_panels_parallel_to_ox2_are_the_standard_setting() {
     for class in [CrystalClass::_2, CrystalClass::M] {
         assert_eq!(
             setting_of(class, "parallel to Ox2"),
-            class.default_setting()
+            class.standard_setting()
         );
     }
 }
@@ -378,6 +390,7 @@ struct Diagram {
     count: usize,
     links: Vec<Vec<(String, f64)>>,
     cross: Vec<String>,
+    note: String,
 }
 
 /// The factor of a printed mark relative to the heavy dot it is linked to (key on p. 28): heavy
@@ -410,6 +423,7 @@ fn diagrams() -> Vec<Diagram> {
         cross: r[5].split_whitespace().map(str::to_string).collect(),
         section: r[0].clone(),
         printed_groups: r[1].clone(),
+        note: r[6].clone(),
     })
     .collect()
 }
@@ -593,7 +607,7 @@ fn every_section_draws_each_fourth_rank_tensor_once() {
 }
 
 /// ITC Vol. D § 1.1.4.10.6 (pp. 27–29): every fourth-rank tensor of every class has the printed
-/// form (cells, links, signs and factors of the 6 × 6 matrix, ⊗) in the ITC default setting, read
+/// form (cells, links, signs and factors of the 6 × 6 matrix, ⊗) in the ITC standard setting, read
 /// from the basis with the factors of p. 27 and through `to_voigt` with the factors of the tensor.
 #[test]
 fn fourth_rank_tensors_have_the_printed_forms() {
@@ -609,7 +623,7 @@ fn fourth_rank_tensors_have_the_printed_forms() {
             for &class in &groups {
                 let what = format!("{} {class:?} {tensor:?}", d.section);
                 let basis: Vec<Vec<f64>> = class
-                    .default_setting()
+                    .standard_setting()
                     .tensor_form(spec)
                     .basis()
                     .iter()
@@ -677,28 +691,146 @@ fn the_isotropic_tensors_have_the_printed_spherical_form() {
     }
 }
 
-/// ITC Vol. D § 1.1.4.10.4.4 (p. 25): 32, 3m and -3m are drawn with the twofold axis along Ox1 and
-/// the mirror normal to it, the ITC default settings 321, 3m1 and -3m1.
-#[test]
-fn the_trigonal_diagrams_are_the_default_settings() {
-    let symbols: Vec<&str> = ["32", "3m", "-3m"]
-        .iter()
-        .map(|g| class_of(g, false).default_setting().symbol())
-        .collect();
-    assert_eq!(symbols, ["321", "3m1", "-3m1"]);
+/// The Cartesian axis of a printed `Oxk`.
+fn cartesian_axis(name: &str) -> [f64; 3] {
+    let k: usize = name
+        .strip_prefix("Ox")
+        .and_then(|k| k.parse().ok())
+        .unwrap_or_else(|| panic!("an axis Oxk: {name}"));
+    std::array::from_fn(|i| if i + 1 == k { 1.0 } else { 0.0 })
 }
 
-/// ITC Vol. D § 1.1.4.10.6.2 (p. 27): the monoclinic diagrams ("twofold axis parallel to Ox2") are
-/// the ITC default setting, unique axis b.
+/// A printed orientation (`twofold axis parallel to Ox1`, `mirror perpendicular to Ox1`) as the
+/// element and its Cartesian axis, the normal of a mirror, with the remark printed after it in
+/// brackets (`twofold axis at 45°`), if any.
+fn orientation(text: &str) -> (Element, [f64; 3], Option<&str>) {
+    let (text, remark) = match text.split_once(" (") {
+        Some((text, remark)) => (text, Some(remark.trim_end_matches(')'))),
+        None => (text, None),
+    };
+    let (element, axis) = if let Some(axis) = text.strip_prefix("twofold axis parallel to ") {
+        ("2", axis)
+    } else if let Some(axis) = text.strip_prefix("mirror perpendicular to ") {
+        ("m", axis)
+    } else {
+        panic!("unread orientation {text}")
+    };
+    (Element::parse(element), cartesian_axis(axis), remark)
+}
+
+/// ITC Vol. D § 1.1.4.10.4 (pp. 25–26) prints the orientation of the diagrams of 2, 32, 3m and,
+/// twice, -42m. Each printed orientation names one setting of its group, the one that holds the
+/// element along the printed axis: of 2, 32 and 3m and the first of -42m the ITC standard
+/// setting, of the second of -42m, a mirror perpendicular to Ox1 with the twofold axis at 45°,
+/// the setting -4m2. Where print gives a group one orientation, the diagrams of § 1.1.4.10.6
+/// (pp. 27–29), which give their groups none, draw it with the other groups of their diagrams in
+/// that orientation: the standard setting of each group of such a diagram holds the element along
+/// the printed axis where it holds the element at all, so that 32, 3m and -3m are the standard
+/// settings 321, 3m1 and -3m1.
 #[test]
-fn the_monoclinic_diagrams_are_the_default_setting() {
-    for g in ["2", "m", "2/m"] {
-        assert_eq!(
-            class_of(g, false).default_setting().unique_axis(),
-            Some(UniqueAxis::B),
-            "{g}"
+fn every_printed_orientation_of_a_diagram_names_one_setting_of_its_group() {
+    let doc = Document::parse(&common::read("references/itc/vol-d-1.1.4.10-voigt.md"));
+    let printed = doc
+        .section("Orientations of the diagrams of § 1.1.4.10.4")
+        .expect("the orientations of § 1.1.4.10.4")
+        .tables()
+        .unwrap()
+        .remove(0);
+    assert_eq!(printed.header, ["Diagram", "Group", "Orientation"]);
+    let orientations_of = |group: &str| printed.rows.iter().filter(|r| r[1] == group).count();
+    let diagrams = diagrams();
+    let mut named: Vec<(String, Setting<CrystalClass>)> = Vec::new();
+    let mut checked = 0;
+    for row in &printed.rows {
+        let (element, axis, remark) = orientation(&row[2]);
+        let class = class_of(&row[1], false);
+        let holding: Vec<Setting<CrystalClass>> = class
+            .settings()
+            .iter()
+            .copied()
+            // The axes of the standard setting: hexagonal axes for the trigonal groups.
+            .filter(|s| s.axes() == class.standard_setting().axes())
+            .filter(|&s| has_element(s, element, Some(axis)))
+            .collect();
+        assert_eq!(holding.len(), 1, "{} {}: one setting", row[0], row[2]);
+        let s = holding[0];
+        if let Some(remark) = remark {
+            // `twofold axis at 45°`: a twofold axis at that angle to Ox1, normal to Ox3.
+            let angle: f64 = remark
+                .strip_prefix("twofold axis at ")
+                .and_then(|a| a.strip_suffix('°'))
+                .unwrap_or_else(|| panic!("unread remark {remark}"))
+                .parse()
+                .unwrap();
+            let (c, d) = (angle.to_radians().cos(), angle.to_radians().sin());
+            assert!(
+                [[c, d, 0.0], [c, -d, 0.0]].iter().any(|&u| has_element(
+                    s,
+                    Element::parse("2"),
+                    Some(u)
+                )),
+                "{} {}: {remark}",
+                row[0],
+                row[2]
+            );
+        }
+        assert!(
+            !named.iter().any(|(_, other)| *other == s),
+            "{}: two orientations name {s}",
+            row[0]
         );
+        named.push((row[0].clone(), s));
+        if orientations_of(&row[1]) != 1 {
+            continue;
+        }
+        assert_eq!(s, class.standard_setting(), "{} {}", row[0], row[2]);
+        for d in diagrams
+            .iter()
+            .filter(|d| d.printed_groups.split(", ").any(|g| g == row[1]))
+        {
+            for g in d.printed_groups.split(", ") {
+                let s = class_of(g, false).standard_setting();
+                if has_element(s, element, None) {
+                    assert!(
+                        has_element(s, element, Some(axis)),
+                        "{} {g}: {}",
+                        d.section,
+                        row[2]
+                    );
+                    checked += 1;
+                }
+            }
+        }
     }
+    assert!(checked > 0);
+    // Of a group with several printed orientations, one names the standard setting.
+    for row in printed.rows.iter().filter(|r| orientations_of(&r[1]) > 1) {
+        let standard = class_of(&row[1], false).standard_setting();
+        assert!(named.iter().any(|(_, s)| *s == standard), "{}", row[1]);
+    }
+}
+
+/// ITC Vol. D § 1.1.4.10.6.2 (p. 27): the monoclinic diagrams, drawn with the orientation their
+/// note prints ("twofold axis parallel to Ox2"), are the ITC standard setting of that frame.
+#[test]
+fn the_monoclinic_diagrams_are_the_standard_setting() {
+    let mut checked = 0;
+    for d in diagrams() {
+        let Some(frame) = d.note.strip_prefix("twofold axis ") else {
+            continue;
+        };
+        for g in d.printed_groups.split(", ") {
+            let class = class_of(g, false);
+            assert_eq!(
+                setting_of(class, frame),
+                class.standard_setting(),
+                "{} {g}",
+                d.section
+            );
+            checked += 1;
+        }
+    }
+    assert!(checked > 0);
 }
 
 // --- Yariv Table 16.1: the nonlinear optical tensor ----------------------------------------------
@@ -730,13 +862,13 @@ fn yariv_panels() -> Vec<YarivPanel> {
 
 /// The setting a panel of Yariv is drawn in: the one with the twofold axis along `x_n` (`2∥xn`) or
 /// the mirror normal to it (`m-perp-xn`) that the panel names, found from the Cartesian
-/// operations; the ITC default setting where the panel names no orientation. A panel marked
-/// "(standard orientation)" is drawn in the default setting. The settings with rhombohedral axes
+/// operations; the ITC standard setting where the panel names no orientation. A panel marked
+/// "(standard orientation)" is drawn in the standard setting. The settings with rhombohedral axes
 /// are left out: their basis is the obverse one of the same hexagonal cell, so that they have the
 /// Cartesian operations of the setting with hexagonal axes and cannot be told from it.
 fn yariv_setting(class: CrystalClass, panel: &str) -> Setting<CrystalClass> {
     let Some((_, orientation)) = panel.split_once(", ") else {
-        return class.default_setting();
+        return class.standard_setting();
     };
     let (element, standard) = match orientation.split_once(" (") {
         Some((element, rest)) => {
@@ -763,7 +895,7 @@ fn yariv_setting(class: CrystalClass, panel: &str) -> Setting<CrystalClass> {
         .collect();
     assert_eq!(found.len(), 1, "{panel}: the settings of the orientation");
     if standard {
-        assert_eq!(found[0], class.default_setting(), "{panel}");
+        assert_eq!(found[0], class.standard_setting(), "{panel}");
     }
     found[0]
 }

@@ -222,7 +222,7 @@ fn rotations_compose_and_axial_tensors_take_the_determinant() {
 #[test]
 fn a_basis_tensor_of_a_form_is_kept_by_each_operation_of_its_group() {
     for &class in CrystalClass::ALL {
-        let s = class.default_setting();
+        let s = class.standard_setting();
         for rank in [TensorRank::One, TensorRank::Two, TensorRank::Three] {
             for kind in [TensorKind::Polar, TensorKind::Axial] {
                 let spec = general(rank, kind);
@@ -351,6 +351,7 @@ fn deviations_along_several_swaps_of_the_indices_do_not_add_up_past_the_toleranc
         component,
         partner,
         deviation,
+        ..
     }) = refused
     else {
         panic!("{refused:?}")
@@ -428,4 +429,164 @@ fn tensors_of_one_dimension_are_checked_and_rotated() {
         Tensor::<1>::new_with(general, vec![1.0, 2.0], t),
         Err(Error::InvalidInput { .. })
     ));
+}
+
+#[test]
+fn a_rotated_tensor_is_accepted_again_at_the_tolerance_it_was_accepted_at() {
+    // Totally symmetric of rank 2 in the plane with t₀₁ = 1.8·10⁻⁵ and t₁₀ = 0, within 10⁻⁵ of
+    // the largest component 2, turned by 45°: the result is the rotation of its symmetric
+    // part, t₀₁ = t₁₀ = 0.9·10⁻⁵, and has the intrinsic symmetry exactly.
+    let symmetric = spec(
+        TensorRank::Two,
+        TensorKind::Polar,
+        IntrinsicSymmetry::TotallySymmetric,
+    );
+    let t = Tensor::<2>::new(symmetric, vec![2.0, 1.8e-5, 0.0, 0.0]).unwrap();
+    let c = std::f64::consts::FRAC_1_SQRT_2;
+    let r = OrthogonalMatrix::new([[c, -c], [c, c]]).unwrap();
+    let rotated = t.rotated(&r).unwrap();
+    let x = rotated.components();
+    assert_eq!(x[1], x[2]);
+    // R S Rᵀ for S = [[2, a], [a, 0]], a = 0.9·10⁻⁵: [[1 − a, 1], [1, 1 + a]].
+    let a = 0.9e-5;
+    for (y, expected) in x.iter().zip([1.0 - a, 1.0, 1.0, 1.0 + a]) {
+        assert!((y - expected).abs() < 1e-15, "{x:?}");
+    }
+    let least = Tolerance::<Components>::new(f64::from_bits(1)).unwrap();
+    assert_eq!(
+        Tensor::<2>::new_with(symmetric, x.to_vec(), least).as_ref(),
+        Ok(&rotated)
+    );
+    // The constructor keeps a caller's components as given.
+    assert_eq!(t.components(), &[2.0, 1.8e-5, 0.0, 0.0]);
+}
+
+#[test]
+fn a_rotated_symmetric_tensor_is_symmetric_bit_for_bit_where_the_contraction_is_not() {
+    // The totally symmetric polar tensor of rank 2 with the rows (1, 2, 3), (2, 4, 5), (3, 5, 6),
+    // turned by 30° about z. Mathematically t′₀₁ = t′₁₀ = 1 − 3√3/4; the contraction alone, the
+    // rotation of the same components without intrinsic symmetry, gives two neighbouring
+    // numbers. The rotated tensor gives one of them, the same bits for both, and keeps every
+    // component that the contraction gives symmetric already.
+    let h = 3f64.sqrt() / 2.0;
+    let r = orthogonal([[h, -0.5, 0.0], [0.5, h, 0.0], [0.0, 0.0, 1.0]]);
+    let c = vec![1.0, 2.0, 3.0, 2.0, 4.0, 5.0, 3.0, 5.0, 6.0];
+    let symmetric = spec(
+        TensorRank::Two,
+        TensorKind::Polar,
+        IntrinsicSymmetry::TotallySymmetric,
+    );
+    let rotated = Tensor::<3>::new(symmetric, c.clone())
+        .unwrap()
+        .rotated(&r)
+        .unwrap();
+    let contracted = Tensor::<3>::new(general(TensorRank::Two, TensorKind::Polar), c)
+        .unwrap()
+        .rotated(&r)
+        .unwrap();
+    let (x, y) = (rotated.components(), contracted.components());
+    assert_eq!(y[1].to_bits().abs_diff(y[3].to_bits()), 1, "{y:?}");
+    assert_eq!(x[1].to_bits(), x[3].to_bits(), "{x:?}");
+    assert!(x[1] == y[1] || x[1] == y[3], "{x:?} {y:?}");
+    assert!((x[1] - (1.0 - 0.75 * 3f64.sqrt())).abs() < 1e-15, "{x:?}");
+    for i in 0..3 {
+        for j in 0..3 {
+            let (ij, ji) = (3 * i + j, 3 * j + i);
+            if y[ij].to_bits() == y[ji].to_bits() {
+                assert_eq!(x[ij].to_bits(), y[ij].to_bits(), "{x:?} {y:?}");
+            }
+        }
+    }
+}
+
+#[test]
+fn the_projection_of_a_rotated_tensor_is_finite_and_zero_where_the_symmetry_forbids() {
+    let identity = orthogonal([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]);
+    // A symmetric pair near f64::MAX, whose sum overflows: the mean lies between them.
+    let symmetric = spec(
+        TensorRank::Two,
+        TensorKind::Polar,
+        IntrinsicSymmetry::SymmetricFirstPair,
+    );
+    let below = f64::MAX * (1.0 - 1e-6);
+    let mut c = vec![0.0; 9];
+    c[1] = f64::MAX;
+    c[3] = below;
+    let t = Tensor::<3>::new(symmetric, c).unwrap();
+    let x = t.rotated(&identity).unwrap().components().to_vec();
+    assert_eq!(x[1], x[3]);
+    assert!(x[1] > below && x[1] < f64::MAX, "{x:?}");
+    // An antisymmetric tensor: the diagonal is zero, the pairs opposite.
+    let antisymmetric = spec(
+        TensorRank::Two,
+        TensorKind::Axial,
+        IntrinsicSymmetry::Antisymmetric,
+    );
+    let t = Tensor::<3>::new(
+        antisymmetric,
+        vec![0.0, 1.0, -2.0, -1.0, 0.0, 3.0, 2.0, -3.0, 0.0],
+    )
+    .unwrap();
+    let r = orthogonal(rotation([0.48, 0.6, 0.64], 1.1, -1.0));
+    let x = t.rotated(&r).unwrap().components().to_vec();
+    for i in 0..3 {
+        assert_eq!(x[4 * i].to_bits(), 0, "{x:?}");
+        for j in 0..3 {
+            assert_eq!(x[3 * i + j], -x[3 * j + i]);
+        }
+    }
+    // A tensor with the intrinsic symmetry exactly is kept whole by the identity.
+    let t = Tensor::<3>::new(antisymmetric, x.clone()).unwrap();
+    assert_eq!(t.rotated(&identity).unwrap().components(), &x[..]);
+}
+
+#[test]
+fn a_projected_component_below_the_subnormal_range_is_zero() {
+    let tiny = f64::from_bits(1);
+    let totally = |rank| {
+        spec(
+            TensorRank::try_from(rank).unwrap(),
+            TensorKind::Polar,
+            IntrinsicSymmetry::TotallySymmetric,
+        )
+    };
+    let identity = OrthogonalMatrix::new([[1.0, 0.0], [0.0, 1.0]]).unwrap();
+    let swap = OrthogonalMatrix::new([[0.0, 1.0], [1.0, 0.0]]).unwrap();
+    // Rank 2: t₀₁ = 2⁻¹⁰⁷⁴ against t₁₀ = 0, accepted within the tolerance; their mean, 2⁻¹⁰⁷⁵, is
+    // a tie between 0 and 2⁻¹⁰⁷⁴ and rounds to even, 0. The swap takes t₀₀ to t₁₁.
+    let t = Tensor::<2>::new(totally(2), vec![1.0, tiny, 0.0, 0.0]).unwrap();
+    for (m, expected) in [
+        (&identity, [1.0, 0.0, 0.0, 0.0]),
+        (&swap, [0.0, 0.0, 0.0, 1.0]),
+    ] {
+        let rotated = t.rotated(m).unwrap();
+        assert_eq!(rotated.components(), &expected[..]);
+        assert!(
+            rotated
+                .components()
+                .iter()
+                .all(|x| x.to_bits() == 0 || *x == 1.0)
+        );
+        let least = Tolerance::<Components>::new(tiny).unwrap();
+        assert_eq!(
+            Tensor::<2>::new_with(totally(2), expected.to_vec(), least).as_ref(),
+            Ok(&rotated)
+        );
+    }
+    // Rank 3: t₀₀₁ = 2⁻¹⁰⁷⁴ against t₀₁₀ = t₁₀₀ = 0; their mean, 2⁻¹⁰⁷⁴/3, is below half the least
+    // subnormal number and rounds to 0.
+    let mut c = vec![0.0; 8];
+    c[0] = 1.0;
+    c[1] = tiny;
+    let t = Tensor::<2>::new(totally(3), c).unwrap();
+    for (m, one) in [(&identity, 0), (&swap, 7)] {
+        let rotated = t.rotated(m).unwrap();
+        let mut expected = vec![0.0; 8];
+        expected[one] = 1.0;
+        assert_eq!(rotated.components(), &expected[..]);
+        assert_eq!(
+            Tensor::<2>::new_with(totally(3), expected, Tolerance::default()).as_ref(),
+            Ok(&rotated)
+        );
+    }
 }

@@ -225,19 +225,21 @@ fn a_unit_of_the_line_is_its_interval_and_the_length_is_one_over_the_operations(
     // Litvin, Magnetic Space Groups (2007), Table 3-1D: p1 "0 <= z <= 1" (z the coordinate of the
     // line), pm "0 <= x <= 1/2": the vertices are the ends, each a facet, and the length is 1
     // over the number of operations of the group.
-    let litvin =
-        include_str!("../../../references/litvin/magnetic-space-groups-2007-line-groups.md");
-    let printed_units: Vec<&str> = litvin
-        .lines()
-        .filter_map(|l| l.strip_prefix("Asymmetric unit: "))
-        .map(|l| l.trim_end_matches(" (printed with z)"))
+    let printed_groups = crate::tests::line_groups();
+    let printed_units: Vec<&str> = printed_groups
+        .iter()
+        .map(|g| {
+            g.field("Asymmetric unit")
+                .unwrap()
+                .trim_end_matches(" (printed with z)")
+        })
         .collect();
     let line = |c: char| (c == 'x' || c == 'z').then_some(0);
     for (group, text) in [LineGroup::P1, LineGroup::Pm]
         .into_iter()
         .zip(printed_units)
     {
-        let setting = group.default_setting();
+        let setting = group.standard_setting();
         let unit = setting.asymmetric_unit();
         assert_eq!(
             unit.inequalities(),
@@ -358,16 +360,15 @@ fn every_frieze_unit_is_its_printed_strip_or_half_strip() {
     // ITC Vol. E (2010) Part 2, pp. 32–38: "0 <= x <= u" bounds a strip, open both ways along b;
     // "0 <= x <= u; 0 <= y" a half-strip, open upwards. Either has the vertices 0,0 and u,0 (of
     // the strip those of its section y = 0); the half-strip has the edge on 0 ≤ y between them.
-    let vol_e = include_str!("../../../references/itc/vol-e-2010-frieze-groups.md");
-    let units: Vec<&str> = vol_e
-        .lines()
-        .filter_map(|l| l.strip_prefix("Asymmetric unit: "))
-        .map(str::trim_end)
+    let printed_groups = crate::tests::frieze_groups();
+    let units: Vec<&str> = printed_groups
+        .iter()
+        .map(|g| g.field("Asymmetric unit").unwrap())
         .collect();
     assert_eq!(units.len(), FriezeGroup::ALL.len());
     let xy = |c: char| "xy".find(c);
     for (&group, text) in FriezeGroup::ALL.iter().zip(units) {
-        let unit = group.default_setting().asymmetric_unit();
+        let unit = group.standard_setting().asymmetric_unit();
         let inequalities = printed::<2>(text, &xy);
         assert_eq!(unit.inequalities(), &*inequalities, "{group:?}");
         let upper = r(inequalities[1].bound, inequalities[1].coefficients[0]);
@@ -407,7 +408,7 @@ fn twice_area(vertices: &[Vector<Rational, 2>]) -> Rational {
 #[test]
 fn every_asymmetric_unit_is_a_convex_polygon_on_its_inequalities() {
     for group in PlaneGroup::ALL {
-        let unit = group.default_setting().asymmetric_unit();
+        let unit = group.standard_setting().asymmetric_unit();
         let v = unit.vertices();
         let n = v.len();
         assert!(n >= 3, "{group:?}");
@@ -446,7 +447,7 @@ fn every_asymmetric_unit_has_the_area_of_the_cell_over_the_number_of_operations(
     // An asymmetric unit with its images under the operations of one cell fills the cell once, so
     // that its area is 1 over their number (p3: 1/3, c2mm with the centring: 1/8).
     for group in PlaneGroup::ALL {
-        let setting = group.default_setting();
+        let setting = group.standard_setting();
         let count = i64::try_from(setting.operations().len()).unwrap();
         let area = twice_area(setting.asymmetric_unit().vertices())
             .checked_mul(r(count, 2))
@@ -458,7 +459,7 @@ fn every_asymmetric_unit_has_the_area_of_the_cell_over_the_number_of_operations(
 #[test]
 fn every_inequality_of_the_data_has_integers_without_a_common_factor() {
     for group in PlaneGroup::ALL {
-        for e in group.default_setting().asymmetric_unit().inequalities() {
+        for e in group.standard_setting().asymmetric_unit().inequalities() {
             let [a, b] = e.coefficients;
             let g = [b, e.bound]
                 .iter()
@@ -497,7 +498,7 @@ fn the_images_of_an_asymmetric_unit_under_the_other_operations_do_not_overlap_it
     // a unit in [0, 1]² lie in [−2, 3)², so translations in [−3, 3]² reach every image that can
     // meet it.
     for group in PlaneGroup::ALL {
-        let setting = group.default_setting();
+        let setting = group.standard_setting();
         let unit = setting.asymmetric_unit().vertices();
         assert_eq!(setting.operations()[0], crate::op::AffineOp::identity());
         for (k, op) in setting.operations().iter().enumerate() {
@@ -558,9 +559,8 @@ fn the_asymmetric_units_of_four_space_groups_have_the_vertices_and_facets_of_pri
     // hand. Every facet holds three vertices or more, all on its inequality, and every vertex lies
     // on three facets or more: the facets are 6, 5, 5 and 9 (Ia-3d: the four sides x, y = ±1/8,
     // the top z = 1/4 and the four slopes ±x, ±y = z).
-    let ita = include_str!("../../../references/itc/vol-a-2006-space-group-operations.md");
     let xyz = |c: char| "xyz".find(c);
-    let mut sections = ita.split("\n## ").skip(1);
+    let mut sections = crate::tests::space_group_sections().into_iter();
     let by_hand = [
         "0,0,0; 1/2,0,0; 0,1/4,0; 1/2,1/4,0; 0,0,1; 1/2,0,1; 0,1/4,1; 1/2,1/4,1",
         "0,0,0; 0,1/2,0; 1/2,1/2,0; 0,0,1/2; 0,1/2,1/2; 1/2,1/2,1/2",
@@ -568,10 +568,11 @@ fn the_asymmetric_units_of_four_space_groups_have_the_vertices_and_facets_of_pri
     let facets = [6, 5, 5, 9];
     for (k, count) in facets.into_iter().enumerate() {
         let section = sections.next().unwrap();
-        let heading = section.lines().next().unwrap();
+        let heading = section.heading;
         let field = |name: &str| {
             section
-                .lines()
+                .lines
+                .iter()
                 .find_map(|l| l.strip_prefix(name))
                 .map(|l| l.split_once("): ").unwrap().1)
         };

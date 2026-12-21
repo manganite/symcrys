@@ -23,7 +23,7 @@ use symcrys::crystal_classes::CrystalClass;
 fn main() -> Result<(), symcrys::Error> {
     let class: CrystalClass = "m-3m".parse()?;
     assert_eq!(class.order(), 48);
-    let setting = class.default_setting();
+    let setting = class.standard_setting();
     let site = setting.site_symmetry(Uvw([1, 1, 0]))?;
     assert_eq!(site.multiplicity, 12);
     Ok(())
@@ -106,6 +106,10 @@ python -m pytest                           # with the package against crates/MAP
                                            #   the examples of the docs
 python -m mypy --strict python tests scripts
 python -m mypy.stubtest symcrys            # the stubs against the native module
+python scripts/benchmark.py --runs 3       # not a gate: the calls of the groups of a caller, of
+                                           #   the tensors and small calls of a setting timed, each
+                                           #   case in fresh processes; --symcrys PYTHON times those
+                                           #   of symcrys 0.17.0 installed for that interpreter
 ```
 
 maturin builds the Python package. A plain `cargo build` of `symcrys-py` (or of the workspace) links

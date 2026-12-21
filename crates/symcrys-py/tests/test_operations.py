@@ -156,15 +156,13 @@ def test_numpy_s_bool_is_a_flag_and_no_number() -> None:
         SymOp([[np.bool_(True)]])  # type: ignore[list-item]
 
 
-def test_the_settings_of_the_families_not_bound_are_refused() -> None:
-    # The package binds the settings of the point groups without time reversal.
-    bound = "Setting: the package binds the settings of CrystalClass, PlanePointGroup and "
-    with pytest.raises(TypeError) as magnetic:
-        Setting(MagneticPointGroup, "4'/m")
-    assert str(magnetic.value) == bound + "LinePointGroup, not those of MagneticPointGroup"
-    with pytest.raises(TypeError) as plane:
-        Setting(PlaneGroup, "p2mg")
-    assert str(plane.value) == bound + "LinePointGroup, not those of PlaneGroup"
+def test_a_setting_is_read_in_every_family_with_settings() -> None:
+    assert Setting(MagneticPointGroup, "4'/m").key() is MagneticPointGroup.FourPOverM
+    assert Setting(PlaneGroup, "p2mg").key() is PlaneGroup.P2mg
+    # A family without settings, and a value that is no family.
+    with pytest.raises(TypeError, match="^Setting: family must be the class of a family with "
+                                        "settings \\(CrystalClass, MagneticPointGroup, "):
+        Setting(int, "1")  # type: ignore[type-var]
 
 
 def test_the_refusals_of_an_operation() -> None:
@@ -254,6 +252,29 @@ def test_the_refusals_of_the_indices() -> None:
     assert str(raised.value).endswith(
         "; the crate reads it in the dimension 1 or 2: pass one of them as the dimension"
     )
+    # Digits side by side with a leading zero are indices of one digit each: no single index of
+    # a line, which the crate writes without it.
+    for refused, read in (
+        (lambda: Uvw("[001]", dimension=2), "in the dimension 3: pass 3 as the dimension"),
+        (lambda: Hkl("(010)", dimension=1), "in the dimension 3: pass 3 as the dimension"),
+        (
+            lambda: OperationDescription("m_001", dimension=2),
+            "in the dimension 3: pass 3 as the dimension",
+        ),
+        (
+            lambda: Uvw("[100]", dimension=2),
+            "in the dimension 1 or 3: pass one of them as the dimension",
+        ),
+    ):
+        with pytest.raises(symcrys.ParseError) as raised:
+            refused()
+        assert str(raised.value).endswith(f"; the crate reads it {read}")
+    assert Uvw("[100]", dimension=1) == Uvw(100) and Uvw("[001]", dimension=3) == Uvw(0, 0, 1)
+    # An index 0 with a sign is read in no dimension, so that no dimension is named.
+    for text in ("[-0]", "[1-0]"):
+        with pytest.raises(symcrys.ParseError) as raised:
+            Uvw(text, dimension=2)
+        assert str(raised.value).endswith("; an index 0 has no sign: write 0")
 
 
 def test_the_symbolic_indices_of_the_printed_forms_read_and_substitute() -> None:
@@ -322,13 +343,13 @@ def test_a_description_has_the_fields_of_its_seitz_symbol() -> None:
 
 
 def test_the_elements_of_a_direction_of_the_plane_have_no_rotation_of_space() -> None:
-    elements = PlanePointGroup.FourMm.default_setting().symbol_positions()[0].directions[0]
+    elements = PlanePointGroup.FourMm.standard_setting().symbol_positions()[0].directions[0]
     assert isinstance(elements, DirectionElements) and elements.has_mirror()
     with pytest.raises(ValueError, match="a question of the elements of space"):
         elements.rotation()
     with pytest.raises(ValueError, match="a question of the elements of space"):
         elements.rotoinversion()
-    again = PlanePointGroup.FourMm.default_setting().symbol_positions()[0].directions[0]
+    again = PlanePointGroup.FourMm.standard_setting().symbol_positions()[0].directions[0]
     assert elements == again and len({elements, again}) == 1
 
 
@@ -339,7 +360,7 @@ def test_a_setting_is_a_value_of_its_family_and_its_text() -> None:
     s = CrystalClass.Bar3M.setting_with(axes=AxialSystem.Rhombohedral)
     assert repr(s) == f"Setting(CrystalClass, {str(s)!r})"
     assert pickle.loads(pickle.dumps(s)) == s and hash(s) == hash(copy.copy(s))
-    assert s != CrystalClass.Bar3M.default_setting()
+    assert s != CrystalClass.Bar3M.standard_setting()
     assert Setting(PlanePointGroup, "m") != Setting(LinePointGroup, "m")
     assert Setting(LinePointGroup, "-1").key() is LinePointGroup.M
 
@@ -348,7 +369,8 @@ def test_the_refusals_of_a_setting_and_of_a_key() -> None:
     with pytest.raises(symcrys.ParseError) as raised:
         Setting(PlanePointGroup, "-3m")
     assert str(raised.value).endswith(
-        "; the crate reads it in the family CrystalClass: pass CrystalClass as the family"
+        "; the crate reads it in the family CrystalClass or MagneticPointGroup: pass one of them "
+        "as the family"
     )
     with pytest.raises(TypeError, match="a value of symcrys.crystal_classes.CrystalClass"):
         Setting(CrystalClass.Mmm, "mmm")  # type: ignore[arg-type]
@@ -385,11 +407,12 @@ def test_a_question_for_another_family_is_refused() -> None:
         Setting(LinePointGroup, "m").unique_axis,  # type: ignore[misc]
     ):
         with pytest.raises(TypeError, match="the package answers it for the settings of "
-                                             "CrystalClass, not of"):
+                                             "CrystalClass and MagneticPointGroup, not of"):
             question()
-    s = CrystalClass.Mmm.default_setting()
-    with pytest.raises(TypeError, match="x must be a Uvw or an Hkl, not list"):
-        s.site_symmetry([0, 0, 1])  # type: ignore[call-overload]
+    s = CrystalClass.Mmm.standard_setting()
+    with pytest.raises(TypeError, match="x must be a Uvw, an Hkl or a point, a sequence or an "
+                                         "array, not str"):
+        s.site_symmetry("001")  # type: ignore[arg-type]
     with pytest.raises(ValueError, match="x is of dimension 2, where the setting is of dimen"):
         s.orbit(Uvw(1, 0))
     with pytest.raises(symcrys.ZeroVectorError):
@@ -421,7 +444,7 @@ def test_the_vocabulary_reads_and_writes_the_crate_s_texts() -> None:
 
 
 def test_the_results_are_values() -> None:
-    s = CrystalClass.FourMm.default_setting()
+    s = CrystalClass.FourMm.standard_setting()
     site = s.site_symmetry(Hkl(1, 1, 0))
     assert site == s.site_symmetry(Hkl(1, 1, 0)) and site != s.site_symmetry(Hkl(1, 0, 0))
     assert site.point_group() == s.site_symmetry(Hkl(1, 1, 0)).point_group()
@@ -457,7 +480,7 @@ def test_numbers_beyond_those_the_crate_holds_are_refused() -> None:
         shear.point([1.7e308, 1.7e308])
     # The subnormal numbers are numbers of floating point.
     assert list(shear.point([5e-324, 0.0])) == [5e-324, 0.0]
-    with pytest.raises(symcrys.OverflowError, match="SymOp.point: entry 0 of x"):
+    with pytest.raises(symcrys.OverflowError, match="SymOp.point: the denominator of entry 0 of x"):
         SymOp([[1]]).point([Fraction(1, 2**63)])
     large = SymOp([[1, 1], [0, 1]], [Fraction(2**62), Fraction(2**62)])
     with pytest.raises(symcrys.OverflowError, match="SymOp.compose"):
@@ -481,7 +504,7 @@ def test_the_enumerations_read_and_order_their_members_as_the_crate() -> None:
         and issubclass(value, (_Read, _Ordered))
         and not value.__name__.startswith("_")
     }
-    assert len(classes) == 12
+    assert len(classes) == 25
     for cls in classes:
         members = list(cls)
         if issubclass(cls, _Read):

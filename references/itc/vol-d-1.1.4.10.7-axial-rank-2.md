@@ -59,5 +59,9 @@ Transcription conventions:
 | 1.1.4.10.7.2 (v)(a) | 23, 432 | | 11f 22f 33f |
 | 1.1.4.10.7.2 (v)(b) | m-3, -43m, m-3m | | — |
 
-Not listed in the section: in § 1.1.4.10.7.1 the classes -6 and 6/m, in § 1.1.4.10.7.2 the classes
-6/m and 6mm.
+## Classes the section does not list
+
+The crystal classes under no heading of the part, as the transcription found them.
+
+1.1.4.10.7.1: -6, 6/m
+1.1.4.10.7.2: 6/m, 6mm

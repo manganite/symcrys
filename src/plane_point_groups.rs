@@ -9,7 +9,7 @@
 //! use symcrys::plane_point_groups::PlanePointGroup;
 //!
 //! let group: PlanePointGroup = "4mm".parse()?;
-//! assert_eq!(group.default_setting().operations().len(), 8);
+//! assert_eq!(group.standard_setting().operations().len(), 8);
 //! # Ok::<(), symcrys::Error>(())
 //! ```
 

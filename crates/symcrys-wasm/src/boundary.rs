@@ -15,9 +15,7 @@ use symcrys::{Error, Rational};
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
 
-use crate::conversion::{
-    Data, LARGEST_SAFE_INTEGER, Parts, exact, fields, js_number, named, variant,
-};
+use crate::conversion::{Data, LARGEST_SAFE_INTEGER, Parts, exact, fields, js_number, variant};
 
 #[wasm_bindgen(typescript_custom_section)]
 const REFUSAL: &str = r#"
@@ -61,8 +59,9 @@ pub(crate) enum Refusal {
         /// The text of the binding.
         message: String,
     },
-    /// An input that the layer wrote and that is not read as written (`flat::Input`), which no
-    /// input of a caller causes: an `Error`, with the text of the binding.
+    /// An input that the layer wrote and that is not read as written (`flat::Input`, or a value
+    /// that only the layer passes), which no input of a caller causes: an `Error`, with the text
+    /// of the binding, made by [`Refusal::mismatch`] only.
     Mismatch(String),
 }
 
@@ -94,6 +93,15 @@ impl Refusal {
             },
             other => other,
         }
+    }
+
+    /// The refusal of a value that the layer passed to `operation` and that the native module
+    /// does not read as the layer wrote it, `what` saying which: an `Error`, which no input of a
+    /// caller causes (decision 20), in one text for every such value.
+    pub(crate) fn mismatch(operation: &str, what: impl std::fmt::Display) -> Self {
+        Self::Mismatch(format!(
+            "{operation}: {what}: the layer and the native module of the package do not match"
+        ))
     }
 
     /// An integer of a result of `operation` beyond ±(2⁵³ − 1).
@@ -168,7 +176,7 @@ enum Thrown {
 /// beyond ±(2⁵³ − 1) is refused as an overflow of the operation (rule N), whose text quotes the
 /// crate's.
 fn thrown(error: Error, operation: &'static str, remedy: Option<&str>) -> Thrown {
-    let error = named(error, operation);
+    let error = error.with_operation(operation);
     let message = |text: String| match remedy {
         Some(remedy) => format!("{text}; {remedy}"),
         None => text,
@@ -181,7 +189,9 @@ fn thrown(error: Error, operation: &'static str, remedy: Option<&str>) -> Thrown
         },
         Ok(None) => Thrown::SymcrysError {
             kind: variant(&error).into(),
-            data: Data::None {},
+            data: Data::Operation {
+                operation: error.operation(),
+            },
             message: message(error.to_string()),
         },
         Err(_) => Thrown::SymcrysError {
@@ -257,6 +267,17 @@ pub(crate) fn text(value: &JsValue, name: &str, operation: &str) -> Result<Strin
     })
 }
 
+/// A text that the layer passes as `name` to `operation`, never a caller (the family of a key, the
+/// kind of an argument): a mismatch ([`Refusal::mismatch`]) for a value that is no string.
+pub(crate) fn layer_text(value: &JsValue, name: &str, operation: &str) -> Result<String, Refusal> {
+    value.as_string().ok_or_else(|| {
+        Refusal::mismatch(
+            operation,
+            format!("{name} must be a string, not {}", type_of(value)),
+        )
+    })
+}
+
 /// A boolean the caller passes as the argument or option `name` of `operation`: `None` where it
 /// passes none (`undefined`), a `TypeError` for a value that is no boolean.
 pub(crate) fn flag(value: &JsValue, name: &str, operation: &str) -> Result<Option<bool>, Refusal> {
@@ -317,8 +338,8 @@ fn integer_of(x: f64, name: &str, operation: &'static str) -> Result<i64, Refusa
 }
 
 /// The integer `n`, the argument `name` of `operation`, as a value of a field that the crate holds
-/// as a `u8` (an n of a description or of a symmetry element, a number of a cell choice): a
-/// `RangeError` beyond 0 to 255, in one text for every such field.
+/// as a `u8` (an n of a description or of a symmetry element): a `RangeError` beyond 0 to 255, in
+/// one text for every such field.
 pub(crate) fn byte_of(n: i64, name: &str, operation: &str) -> Result<u8, Refusal> {
     u8::try_from(n).map_err(|_| {
         Refusal::Range(format!(

@@ -1,7 +1,9 @@
 //! The crystal forms are ITA's: the names, numbers of faces and eigensymmetries of the 47 kinds
 //! (ITA 2016 Table 3.2.1.3, pp. 724–726); for every setting ITA 2016 Table 3.2.3.2 (pp. 745–769)
 //! prints, the face forms of each position in printed order, basic and limiting, with their kinds,
-//! first faces and conditions; and for every kind the point groups that generate it, with the face
+//! first faces and conditions, and the face symmetry of each, the operations that fix its printed
+//! first face, as many as the order of the group over the printed multiplicity of its position;
+//! and for every kind the point groups that generate it, with the face
 //! symmetries of its positions, as basic or limiting form (Table 3.2.1.3, column 6), two printed
 //! errata corrected.
 
@@ -12,7 +14,7 @@ use std::collections::BTreeSet;
 use common::markdown::Document;
 use symcrys::crystal_classes::{CrystalClass, CrystalFormType, Eigensymmetry};
 use symcrys::lattices::{AxialSystem, UniqueAxis};
-use symcrys::{Setting, SettingQuery};
+use symcrys::{Hkl, Setting, SettingQuery, SymbolicIndices};
 
 /// An entry of Table 3.2.3.2: the short symbol and the axes.
 type Entry = (String, String);
@@ -67,8 +69,9 @@ fn tables() -> Vec<Vec<Vec<String>>> {
 #[test]
 fn every_kind_has_its_printed_names_faces_and_eigensymmetry() {
     let rows = tables().remove(0);
+    // The rows of the transcription, a count of the file, not a printed number.
     assert_eq!(rows.len(), 47);
-    for (row, &t) in rows.iter().zip(CrystalFormType::ALL) {
+    for (row, t) in rows.iter().zip(CrystalFormType::ALL) {
         assert_eq!(t.names(), names(&row[1]), "{}", row[0]);
         assert_eq!(t.faces().to_string(), row[2], "{}", row[0]);
         assert_eq!(t.eigensymmetry(), row[3].parse::<Eigensymmetry>().unwrap());
@@ -89,6 +92,7 @@ fn every_printed_setting_has_the_printed_face_forms() {
             _ => entries.push((id, vec![row])),
         }
     }
+    // The entries of the transcription, a count of the file, not a printed number.
     assert_eq!(entries.len(), 45);
     for ((short, axes), printed) in entries {
         let forms = setting(&short, &axes).crystal_forms();
@@ -108,6 +112,76 @@ fn every_printed_setting_has_the_printed_face_forms() {
             assert_eq!(condition, printed, "{what}");
         }
     }
+}
+
+/// The values of the letters h, k, l at which a printed face is read as a face of its kind: no
+/// two of them equal in magnitude and none zero, so that the face has no symmetry its letters do
+/// not state.
+const GENERAL_VALUES: [i64; 3] = [7, 3, 2];
+
+/// The face symmetry of every printed form is that of its printed first face: the operations W of
+/// the setting with h·W = h, the face read at [`GENERAL_VALUES`], as many as the order of the
+/// group over the multiplicity Table 3.2.3.2 prints for its position.
+#[test]
+fn every_printed_form_has_the_face_symmetry_of_its_printed_first_face() {
+    let forms = Document::parse(&common::read(
+        "references/itc/vol-a-table-3.2.3.2-face-forms.md",
+    ))
+    .tables()
+    .unwrap()
+    .remove(0)
+    .rows;
+    let positions = common::point_positions::positions();
+    let mut compared = 0;
+    let mut current: Option<(Entry, Setting<CrystalClass>, usize)> = None;
+    for row in &forms {
+        let id = (row[0].clone(), row[1].clone());
+        let (s, index) = match &mut current {
+            Some((last, s, index)) if *last == id => {
+                *index += 1;
+                (*s, *index)
+            }
+            _ => {
+                let s = setting(&row[0], &row[1]);
+                current = Some((id, s, 0));
+                (s, 0)
+            }
+        };
+        let what = format!("{} {} {} {}", row[0], row[1], row[3], row[5]);
+        let printed_multiplicity: usize = positions
+            .iter()
+            .find(|p| p.short == row[0] && p.axes == row[1] && p.letter == row[3])
+            .unwrap_or_else(|| panic!("{what}: a printed position"))
+            .multiplicity
+            .parse()
+            .unwrap();
+        let face = row[6]
+            .parse::<SymbolicIndices<3>>()
+            .unwrap()
+            .substitute(Hkl(GENERAL_VALUES))
+            .unwrap()
+            .0;
+        let fixing: Vec<usize> = s
+            .operations()
+            .iter()
+            .enumerate()
+            .filter(|(_, op)| {
+                let w = op.linear_part().rows();
+                (0..3).all(|j| (0..3).map(|i| face[i] * w[i][j]).sum::<i64>() == face[j])
+            })
+            .map(|(i, _)| i)
+            .collect();
+        assert_eq!(
+            fixing.len() * printed_multiplicity,
+            s.operations().len(),
+            "{what}"
+        );
+        let form = &s.crystal_forms()[index];
+        assert_eq!(form.miller_indices().to_string(), row[6], "{what}");
+        assert_eq!(form.face_symmetry_operations(), fixing, "{what}");
+        compared += 1;
+    }
+    assert_eq!(compared, forms.len());
 }
 
 /// A printed face symmetry and a computed site symmetry agree: as printed where print orients

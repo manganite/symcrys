@@ -2,7 +2,8 @@
 
 Source: _International Tables for Crystallography_, Vol. D, 2nd edition (2013): Chapter 1.1 (A.
 Authier, "Introduction to the properties of tensors"), § 1.1.4.10.2 (stress and strain, p. 24), §
-1.1.4.10.3 (third-rank tensors, pp. 24–25) and § 1.1.4.10.5 (fourth-rank tensors, pp. 26–27);
+1.1.4.10.3 (third-rank tensors, pp. 24–25), the headings of the diagrams of § 1.1.4.10.4 that
+print an orientation (pp. 25–26) and § 1.1.4.10.5 (fourth-rank tensors, pp. 26–27);
 Chapter 1.5 (A. S. Borovik-Romanov, H. Grimmer, M. Kenzelmann, "Magnetic properties"), § 1.5.7.1,
 eq. (1.5.7.4), p. 134; Chapter 1.7 ("Nonlinear optical properties"), § 1.7.2.2.1.3, p. 185.
 Transcribed on 2026-11-25; checked again against print on 2026-11-25, when p. 185 was added.
@@ -53,6 +54,21 @@ relation e_αk = e_ijk next to it does not give. Transcribed as printed; the tes
 The key to the diagrams of § 1.1.4.10.4, p. 25 (group 3): "⊙ means that the component is equal to
 twice minus the value of the component to which it is linked for d_ijk and to minus the value of
 the component to which it is linked for e_ijk".
+
+## Orientations of the diagrams of § 1.1.4.10.4, pp. 25–26
+
+The headings of the diagrams of third-rank polar tensors that print the orientation of the axes,
+transcribed from the page images on 2026-12-21: the subsection and item, the group, and the
+orientation as printed after it (`Ox1` for Ox₁, `-42m` for 4̄2m, a remark in brackets as printed).
+The other headings print a group alone.
+
+| Diagram | Group | Orientation |
+|---|---|---|
+| 1.1.4.10.4.2 (i) | 2 | twofold axis parallel to Ox2 |
+| 1.1.4.10.4.4 (ii) | 32 | twofold axis parallel to Ox1 |
+| 1.1.4.10.4.4 (iii) | 3m | mirror perpendicular to Ox1 |
+| 1.1.4.10.4.5 (vii) | -42m | twofold axis parallel to Ox1 |
+| 1.1.4.10.4.5 (viii) | -42m | mirror perpendicular to Ox1 (twofold axis at 45°) |
 
 ## Fourth-rank tensors, § 1.1.4.10.5, p. 27
 

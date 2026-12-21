@@ -10,9 +10,9 @@ Transcribed on 2026-11-25; every cell checked again against print on 2026-11-25.
 The axes are those of § 4.3 (p. 26), the IEEE standard settings: monoclinic Z₂ ∥ b (the twofold axis
 or the normal of the mirror), orthorhombic Z₁, Z₂, Z₃ along a, b, c, trigonal and hexagonal Z₁ ∥ a,
 Z₃ ∥ c, tetragonal and cubic Z₁, Z₂, Z₃ along a, b, c. Where the secondary elements lie, § 4.3
-refers to Table 4.2, "Minimum symmetry elements for the 32 crystal classes" (p. 25): 2 ∥ Z₂ and
-m ⊥ Z₂ in 2, m, 2/m; 2 ∥ Z₁ in 32, 422, −42m, 622; m ⊥ Z₁ in 3m, −3m, 4mm, 6mm, −6m2; in mm2
-m ⊥ Z₁, m ⊥ Z₂.
+refers to Table 4.2, "Minimum symmetry elements for the 32 crystal classes" (p. 25,
+`table-4.2.md`): 2 ∥ Z₂ and m ⊥ Z₂ in 2, m, 2/m; 2 ∥ Z₁ in 32, 422, −42m, 622; m ⊥ Z₁ in 3m,
+−3m, 4mm, 6mm, −6m2; in mm2 m ⊥ Z₁, m ⊥ Z₂.
 
 Transcription conventions: a matrix is written by rows, rows separated by `;`, entries by spaces; an
 entry is `0` or a coefficient as printed with its sign and factor (`d14`, `-d15`, `-2d22`, `g11`); a
@@ -83,9 +83,10 @@ The gyration tensor g_ij (symmetric, § 30.2).
 ## Table 30.2, p. 332
 
 The crystal classes as printed, with their marks: O optical activity, E enantiomorphism, P
-piezoelectricity, P* pyroelectricity. The table lists the 21 acentric classes; the summary beside it
-prints "Acentric symmetry 21", "Optical activity 15", "Piezoelectricity 20", "Enantiomorphism 11",
-"Pyroelectricity 10".
+piezoelectricity, P* pyroelectricity. The table lists the 21 acentric classes. Beside it the
+diagram "Crystal classes" prints a box for each property with its number of classes; the second
+table gives them in the order of the diagram, row by row, each with the mark the caption gives
+its property (transcribed from the page image on 2026-12-21).
 
 | Class | O | E | P | P* |
 |---|---|---|---|---|
@@ -110,3 +111,11 @@ prints "Acentric symmetry 21", "Optical activity 15", "Piezoelectricity 20", "En
 | 23 | O | E | P | |
 | 432 | O | E | | |
 | -43m | | | P | |
+
+| Property | Mark | Number |
+|---|---|---|
+| Acentric symmetry | | 21 |
+| Optical activity | O | 15 |
+| Piezoelectricity | P | 20 |
+| Enantiomorphism | E | 11 |
+| Pyroelectricity | P* | 10 |

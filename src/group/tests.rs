@@ -8,58 +8,21 @@ use crate::op::{Magnetic, NonMagnetic};
 use crate::tolerances::CALLER_GROUP_ORDER;
 use proptest::prelude::*;
 
-const POSITIONS: &str =
-    include_str!("../../references/itc/vol-a-table-3.2.3.2-general-positions.md");
-const OPERATIONS: &str = include_str!("../../references/itc/vol-a-2006-symmetry-operations.md");
-
-/// A coordinate triplet such as `-x+y,-x,z` as the matrix whose rows are its components.
-fn triplet(s: &str) -> Matrix<i64, 3> {
-    let rows: Vec<[i64; 3]> = s
-        .split(',')
-        .map(|component| {
-            let mut row = [0; 3];
-            let mut sign = 1;
-            for c in component.chars() {
-                match c {
-                    '-' => sign = -1,
-                    '+' => sign = 1,
-                    'x' | 'y' | 'z' => {
-                        row[usize::from(c as u8 - b'x')] += sign;
-                        sign = 1;
-                    }
-                    _ => panic!("a triplet of x, y, z: {s}"),
-                }
-            }
-            row
-        })
-        .collect();
-    Matrix::new(rows.try_into().expect("three components"))
-}
-
-/// The printed general positions: (short symbol, axes, triplets in order).
+/// The printed general positions: (short symbol, axes, the linear parts of the triplets in order).
 fn general_positions() -> Vec<(String, String, Vec<Matrix<i64, 3>>)> {
-    POSITIONS
-        .lines()
-        .filter(|l| l.starts_with("| ") && !l.starts_with("| Short"))
-        .map(|l| {
-            let cells: Vec<&str> = l.trim_matches('|').split('|').map(str::trim).collect();
-            let triplets = cells[4].split_whitespace().map(triplet).collect();
-            (cells[0].to_string(), cells[1].to_string(), triplets)
-        })
+    crate::tests::general_positions()
+        .into_iter()
+        .map(|e| (e.short, e.axes, e.triplets))
         .collect()
 }
 
-/// The numbers of ITA's selected generators of the entry with this short symbol and axes.
-fn selected_generators(short: &str, axes: &str) -> Vec<usize> {
-    let heading = match axes {
-        "" | "hexagonal axes" => format!("## {short} — "),
-        _ => format!("## {short}, {axes} — "),
-    };
-    let start = OPERATIONS
-        .find(&heading)
-        .unwrap_or_else(|| panic!("no entry {heading}"));
-    let line = OPERATIONS[start..]
-        .lines()
+/// The numbers of ITA's selected generators of the entry `name`: its line `Generators selected
+/// (p. N): (2); (3)`.
+fn selected_generators(name: &str) -> Vec<usize> {
+    let entry = crate::tests::symmetry_operations_entry(name);
+    let line = entry
+        .lines
+        .iter()
         .find(|l| l.starts_with("Generators selected"))
         .expect("a line of generators");
     let list = line.split_once(": ").expect("generators after the colon").1;
@@ -77,10 +40,12 @@ fn point(w: Matrix<i64, 3>) -> PointOp<3> {
 
 #[test]
 fn ita_generators_give_the_general_positions_in_printed_order() {
-    let entries = general_positions();
+    let entries = crate::tests::general_positions();
+    // The entries of the transcription, a count of the file, not a printed number.
     assert_eq!(entries.len(), 45);
-    for (short, axes, triplets) in entries {
-        let generators: Vec<PointOp<3>> = selected_generators(&short, &axes)
+    for (entry, (short, axes, triplets)) in entries.iter().zip(general_positions()) {
+        let name = entry.name();
+        let generators: Vec<PointOp<3>> = selected_generators(&name)
             .iter()
             .map(|&n| point(triplets[n - 1]))
             .collect();
@@ -93,11 +58,7 @@ fn ita_generators_give_the_general_positions_in_printed_order() {
             .iter()
             .map(|&i| usize::from(i) + 1)
             .collect();
-        assert_eq!(
-            numbers,
-            selected_generators(&short, &axes),
-            "{short} {axes}"
-        );
+        assert_eq!(numbers, selected_generators(&name), "{short} {axes}");
         // The printed list is a group, in the order given.
         let given: Vec<PointOp<3>> = triplets.iter().copied().map(point).collect();
         let complete = Group::from_elements(PointLaw::default(), &given, 48).unwrap();
@@ -125,13 +86,19 @@ fn a_list_without_the_identity_is_reported_as_such() {
     let _identity = ops.remove(0);
     assert_eq!(
         Group::from_elements(PointLaw::default(), &ops, 48).map(|_| ()),
-        Err(Error::NotGroup(GroupDefect::IdentityMissing))
+        Err(Error::NotGroup {
+            operation: "group of operations",
+            group_defect: GroupDefect::IdentityMissing
+        })
     );
     // Only the identity missing from a closed list.
     let two = [point(Matrix::new([[-1, 0, 0], [0, -1, 0], [0, 0, 1]]))];
     assert_eq!(
         Group::from_elements(PointLaw::default(), &two, 48).map(|_| ()),
-        Err(Error::NotGroup(GroupDefect::IdentityMissing))
+        Err(Error::NotGroup {
+            operation: "group of operations",
+            group_defect: GroupDefect::IdentityMissing
+        })
     );
 }
 
@@ -142,20 +109,23 @@ fn duplicates_and_missing_products_are_reported_with_their_indices() {
     twice.push(ops[2]);
     assert_eq!(
         Group::from_elements(PointLaw::default(), &twice, 48).map(|_| ()),
-        Err(Error::NotGroup(GroupDefect::Duplicate {
-            first: 2,
-            second: 4
-        }))
+        Err(Error::NotGroup {
+            operation: "group of operations",
+            group_defect: GroupDefect::Duplicate {
+                first: 2,
+                second: 4
+            }
+        })
     );
     // 1, 2 along z, 4⁺: the first missing product is 2 · 4⁺ = 4⁻.
     let four = point(Matrix::new([[0, -1, 0], [1, 0, 0], [0, 0, 1]]));
     let list = [ops[0], ops[1], four];
     assert_eq!(
         Group::from_elements(PointLaw::default(), &list, 48).map(|_| ()),
-        Err(Error::NotGroup(GroupDefect::ProductMissing {
-            left: 1,
-            right: 2
-        }))
+        Err(Error::NotGroup {
+            operation: "group of operations",
+            group_defect: GroupDefect::ProductMissing { left: 1, right: 2 }
+        })
     );
 }
 
@@ -164,18 +134,25 @@ fn the_bound_of_the_order_is_kept() {
     let ops = m_3m();
     assert_eq!(
         Group::from_elements(PointLaw::default(), &ops, 47).map(|_| ()),
-        Err(Error::OrderExceeded { bound: 47 })
+        Err(Error::OrderExceeded {
+            operation: "group of operations",
+            bound: 47
+        })
     );
     let generators = [ops[1], ops[2], ops[4], ops[12], ops[24]];
     assert_eq!(
         Group::from_generators(PointLaw::default(), &generators, 47).map(|_| ()),
-        Err(Error::OrderExceeded { bound: 47 })
+        Err(Error::OrderExceeded {
+            operation: "group of operations",
+            bound: 47
+        })
     );
     // A shear has infinite order: its powers exceed any bound.
     let shear = point(Matrix::new([[1, 1, 0], [0, 1, 0], [0, 0, 1]]));
     assert_eq!(
         Group::from_generators(PointLaw::default(), &[shear], CALLER_GROUP_ORDER).map(|_| ()),
         Err(Error::OrderExceeded {
+            operation: "group of operations",
             bound: CALLER_GROUP_ORDER
         })
     );
@@ -188,8 +165,6 @@ fn r(n: i64, d: i64) -> Rational {
 fn affine(w: [[i64; 2]; 2], t: [Rational; 2]) -> AffineOp<2> {
     SymOp::new(Matrix::new(w), Vector::new(t), NonMagnetic).unwrap()
 }
-
-const PLANE_GROUPS: &str = include_str!("../../references/itc/vol-a-2016-plane-groups.md");
 
 /// A coordinate pair such as `-x+1/2,y+1/2` as an affine operation of the plane.
 fn pair(s: &str) -> AffineOp<2> {
@@ -229,29 +204,16 @@ fn pair(s: &str) -> AffineOp<2> {
 /// The printed plane groups: (symbol, centred, general position of the (0,0)+ set, selected
 /// generators as operations).
 fn plane_groups() -> Vec<(String, bool, Vec<AffineOp<2>>, Vec<AffineOp<2>>)> {
-    PLANE_GROUPS
-        .split("\n## ")
-        .skip(1)
-        .map(|entry| {
-            let symbol = entry
-                .split(" — ")
-                .nth(1)
-                .unwrap()
-                .split(',')
-                .next()
-                .unwrap();
-            let centred = entry.contains("Centring: (0,0)+ (1/2,1/2)+");
-            let general = entry
-                .lines()
-                .find(|l| l.starts_with("| ") && !l.starts_with("| Multiplicity"))
-                .unwrap();
-            let coordinates = general.trim_matches('|').split('|').nth(3).unwrap().trim();
-            let positions: Vec<AffineOp<2>> = coordinates.split("; ").map(pair).collect();
-            let line = entry
-                .lines()
-                .find(|l| l.starts_with("Generators selected:"))
-                .unwrap();
-            let list = line.split_once(": ").unwrap().1;
+    crate::tests::plane_groups()
+        .into_iter()
+        .map(|group| {
+            let centred = group.field("Centring") == Some("(0,0)+ (1/2,1/2)+");
+            let positions: Vec<AffineOp<2>> = group.positions[0]
+                .coordinates
+                .iter()
+                .map(|c| pair(c))
+                .collect();
+            let list = group.field("Generators selected").unwrap();
             let h = r(1, 2);
             let generators = if list == "none" {
                 Vec::new()
@@ -269,7 +231,7 @@ fn plane_groups() -> Vec<(String, bool, Vec<AffineOp<2>>, Vec<AffineOp<2>>)> {
                     })
                     .collect()
             };
-            (symbol.to_string(), centred, positions, generators)
+            (group.symbol, centred, positions, generators)
         })
         .collect()
 }
@@ -315,7 +277,10 @@ fn reduction_modulo_the_lattice_makes_affine_groups_finite() {
     let unreduced = AffineLaw::new(TranslationLattice::zero());
     assert_eq!(
         Group::from_generators(unreduced, &[rotation, glide], 12).map(|_| ()),
-        Err(Error::OrderExceeded { bound: 12 })
+        Err(Error::OrderExceeded {
+            operation: "group of operations",
+            bound: 12
+        })
     );
     // Modulo ℤ², a translation by a lattice vector is the identity.
     let law = AffineLaw::new(TranslationLattice::full());
@@ -342,9 +307,8 @@ fn an_operation_that_does_not_keep_the_lattice_is_refused() {
             .map(|_| ())
             .map_err(|e| e.to_string()),
         Err(
-            "group of affine operations: the linear part of an operation does not map the \
-             lattice of translations onto itself: pass operations whose linear parts keep that \
-             lattice"
+            "group of operations: the linear part of an operation does not map the lattice of \
+             translations onto itself: pass operations whose linear parts keep that lattice"
                 .to_string()
         )
     );
@@ -356,7 +320,10 @@ fn an_operation_that_does_not_keep_the_lattice_is_refused() {
     // A bound of 0 admits no group, not even the trivial one.
     assert_eq!(
         Group::from_generators(PointLaw::<3, NonMagnetic>::default(), &[], 0).map(|_| ()),
-        Err(Error::OrderExceeded { bound: 0 })
+        Err(Error::OrderExceeded {
+            operation: "group of operations",
+            bound: 0
+        })
     );
 }
 
@@ -401,7 +368,7 @@ fn subgroups_cosets_and_stabilisers_of_m_3m_have_the_orders_of_their_point_group
     assert!(matches!(
         group.left_coset_representatives(&c4[..3]),
         Err(Error::InvalidInput {
-            operation: "cosets",
+            operation: "group of operations",
             reason: "the elements given form no subgroup",
         })
     ));

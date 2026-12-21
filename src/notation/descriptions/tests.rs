@@ -92,4 +92,34 @@ fn a_seitz_symbol_of_a_line_is_one_of_its_operations() {
     ] {
         assert!(bad.parse::<OperationDescription<1>>().is_err(), "{bad}");
     }
+    // An axis of several digits with a leading zero is a text of more dimensions: `m_001` is the
+    // reflection with the normal [001] in space, no symbol of the line.
+    for space in ["m_001", "m_01", "m'_001"] {
+        assert!(
+            matches!(
+                space.parse::<OperationDescription<1>>(),
+                Err(Error::Parse { .. })
+            ),
+            "{space}"
+        );
+    }
+    // The reason of the axis is kept.
+    assert_eq!(
+        "m_001"
+            .parse::<OperationDescription<1>>()
+            .unwrap_err()
+            .to_string(),
+        "OperationDescription::from_str: \"m_001\" is not a Seitz symbol of a point operation of \
+         dimension 1, such as 1, 1' or m_1; an index of several digits does not begin with 0, and \
+         001 are 3 indices of one digit each"
+    );
+    assert!(
+        "m_1-0"
+            .parse::<OperationDescription<2>>()
+            .unwrap_err()
+            .to_string()
+            .ends_with("; an index 0 has no sign: write 0")
+    );
+    assert!("m_001".parse::<OperationDescription<3>>().is_ok());
+    assert!("m_01".parse::<OperationDescription<2>>().is_ok());
 }

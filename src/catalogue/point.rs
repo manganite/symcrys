@@ -13,7 +13,7 @@ mod tensors;
 
 use super::point_group::{self, PointGroupKey, PointSetting, Properties, Requirement};
 use super::{Cache, CatalogueKey, CoordinateSystems, Setting, SettingQuery, sealed, select};
-use crate::basis::{BravaisLattice, UniqueAxis};
+use crate::basis::{BravaisLattice, CoordinateChange, UniqueAxis};
 use crate::error::Result;
 use crate::group::{Group, PointLaw};
 use crate::math::Matrix;
@@ -157,6 +157,36 @@ impl sealed::Operations for CrystalClass {
     fn settings_of(key: Self) -> &'static [Setting<Self>] {
         key.settings()
     }
+
+    fn change_from_standard_of(
+        setting: Setting<Self>,
+    ) -> &'static <Self::Operation as sealed::Changes>::Change {
+        // The change of the data, computed on first use: the identity for the standard setting,
+        // the basis of the cell of a printed setting, and for a setting derived from another the
+        // change of that one followed by the basis of the derivation.
+        setting.entry().point.change(|| {
+            match data::settings(setting.key)[usize::from(setting.number) - 1] {
+                Source::Printed { basis, .. } => {
+                    basis.map_or_else(CoordinateChange::identity, |cell| {
+                        CoordinateChange::from_linear(cell.basis())
+                            .expect("the basis of a cell is invertible")
+                    })
+                }
+                Source::Changed { .. } => {
+                    let (from, basis) = setting
+                        .derivation()
+                        .expect("a setting derived from another has its derivation");
+                    let basis = CoordinateChange::from_linear(
+                        basis.to_rational().expect("a setting basis has entries ±1"),
+                    )
+                    .expect("a setting basis is invertible");
+                    from.change_from_standard()
+                        .then(&basis)
+                        .expect("the changes between the settings have small entries")
+                }
+            }
+        })
+    }
 }
 
 impl PointGroupKey for CrystalClass {}
@@ -227,6 +257,25 @@ pub enum CrystalSystem {
 }
 
 impl CrystalSystem {
+    /// The seven crystal systems, in the order of ITA 2016 Table 3.2.2.1 (p. 738), which `Ord`
+    /// follows.
+    ///
+    /// ```
+    /// use symcrys::crystal_classes::CrystalSystem;
+    ///
+    /// assert_eq!(CrystalSystem::ALL.len(), 7);
+    /// assert_eq!(CrystalSystem::ALL[0], CrystalSystem::Triclinic);
+    /// ```
+    pub const ALL: [Self; 7] = [
+        Self::Triclinic,
+        Self::Monoclinic,
+        Self::Orthorhombic,
+        Self::Tetragonal,
+        Self::Trigonal,
+        Self::Hexagonal,
+        Self::Cubic,
+    ];
+
     /// The crystal family (ITA 2016 Table 2.1.1.1, p. 143): the trigonal and the hexagonal systems
     /// form the hexagonal crystal family, every other crystal system the crystal family of its
     /// name. Convention data: the classification of that table.
@@ -300,6 +349,49 @@ pub enum CrystalFamily {
     Hexagonal,
     /// Cubic, c.
     Cubic,
+}
+
+impl CrystalFamily {
+    /// The six crystal families of space, in the order of ITA 2016 Table 2.1.1.1 (p. 143), which
+    /// `Ord` follows.
+    ///
+    /// ```
+    /// use symcrys::crystal_classes::CrystalFamily;
+    ///
+    /// assert_eq!(CrystalFamily::ALL.len(), 6);
+    /// assert_eq!(CrystalFamily::ALL[0], CrystalFamily::Triclinic);
+    /// ```
+    pub const ALL: [Self; 6] = [
+        Self::Triclinic,
+        Self::Monoclinic,
+        Self::Orthorhombic,
+        Self::Tetragonal,
+        Self::Hexagonal,
+        Self::Cubic,
+    ];
+
+    /// The symbol (ITA 2016 Table 2.1.1.1, p. 143): `a`, `m`, `o`, `t`, `h` or `c`, the first
+    /// letter of the symbols of its Bravais lattices ([`BravaisLattice::symbol`]). Vocabulary: the
+    /// symbols of that table, which the International Union of Crystallography adopted in 1985
+    /// (de Wolff et al. (1985), as ITA 2016 Table 2.1.1.1, footnote †, cites them).
+    ///
+    /// ```
+    /// use symcrys::crystal_classes::CrystalFamily;
+    ///
+    /// assert_eq!(CrystalFamily::Triclinic.symbol(), "a");
+    /// assert_eq!(CrystalFamily::Hexagonal.symbol(), "h");
+    /// ```
+    #[must_use]
+    pub const fn symbol(self) -> &'static str {
+        match self {
+            Self::Triclinic => "a",
+            Self::Monoclinic => "m",
+            Self::Orthorhombic => "o",
+            Self::Tetragonal => "t",
+            Self::Hexagonal => "h",
+            Self::Cubic => "c",
+        }
+    }
 }
 
 /// A lattice system (ITA 2016 Table 1.3.4.1, p. 39): the Bravais lattices of one holohedry, a
@@ -404,7 +496,7 @@ impl LatticeSystem {
 /// use symcrys::crystal_classes::CrystalClass;
 /// use symcrys::lattices::AxialSystem;
 ///
-/// assert_eq!(CrystalClass::_3.default_setting().axes(), Some(AxialSystem::Hexagonal));
+/// assert_eq!(CrystalClass::_3.standard_setting().axes(), Some(AxialSystem::Hexagonal));
 /// assert_eq!(CrystalClass::_3.setting(2)?.axes(), Some(AxialSystem::Rhombohedral));
 /// # Ok::<(), symcrys::Error>(())
 /// ```
@@ -417,6 +509,18 @@ pub enum AxialSystem {
     Hexagonal,
     /// Rhombohedral axes.
     Rhombohedral,
+}
+
+impl AxialSystem {
+    /// The two axial systems, hexagonal and rhombohedral axes.
+    ///
+    /// ```
+    /// use symcrys::lattices::AxialSystem;
+    ///
+    /// assert_eq!(AxialSystem::ALL.len(), 2);
+    /// assert_eq!(AxialSystem::ALL[0], AxialSystem::Hexagonal);
+    /// ```
+    pub const ALL: [Self; 2] = [Self::Hexagonal, Self::Rhombohedral];
 }
 
 /// A kind of conventional coordinate system of space (ITA 2016 Table 2.1.1.1, p. 143, and
@@ -632,8 +736,8 @@ impl CrystalClass {
         &self.entry().settings
     }
 
-    /// The ITC default setting, setting 1.
-    pub fn default_setting(self) -> Setting<Self> {
+    /// The ITC standard setting, setting 1.
+    pub fn standard_setting(self) -> Setting<Self> {
         Setting {
             key: self,
             number: 1,
@@ -651,7 +755,8 @@ impl CrystalClass {
     }
 
     /// The setting `query` selects: of the settings its symbol names (every setting where it has
-    /// none), the only one with its axes and unique axis, or the default where several have them.
+    /// none), the only one with its axes and unique axis, or the standard setting where several
+    /// have them.
     ///
     /// # Errors
     ///
@@ -716,7 +821,7 @@ impl CrystalClass {
         self.entry().properties.enantiomorphic
     }
 
-    /// The Laue class: the class one of whose settings has the operations of the default setting
+    /// The Laue class: the class one of whose settings has the operations of the standard setting
     /// together with their products with the inversion −I (ITA 2016 § 3.2.1.1, p. 720).
     ///
     /// # Panics
@@ -741,7 +846,7 @@ impl Setting<CrystalClass> {
     /// that one (a vector x′ here is P·x′ there); none for a setting ITA prints.
     pub(crate) fn derivation(self) -> Option<(Setting<CrystalClass>, Matrix<i64, 3>)> {
         match data::settings(self.key)[usize::from(self.number) - 1] {
-            Source::Printed(_) => None,
+            Source::Printed { .. } => None,
             Source::Changed { from, basis } => Some((
                 self.key
                     .setting(from)
@@ -775,7 +880,7 @@ impl Setting<CrystalClass> {
     /// let hexagonal = Some(AxialSystem::Hexagonal);
     /// let rhombohedral = Some(AxialSystem::Rhombohedral);
     /// assert_eq!(axes, [hexagonal, hexagonal, rhombohedral]); // -3m1, -31m, -3m
-    /// assert_eq!(CrystalClass::_4OverMmm.default_setting().axes(), None);
+    /// assert_eq!(CrystalClass::_4OverMmm.standard_setting().axes(), None);
     /// ```
     #[must_use]
     pub fn axes(self) -> Option<AxialSystem> {
@@ -789,7 +894,10 @@ impl ClassEntry {
         let mut generators: Vec<Box<[PointOp<3>]>> = Vec::with_capacity(data.len());
         for setting in data {
             let list = match *setting {
-                Source::Printed(matrices) => matrices.iter().map(|&w| operation(w)).collect(),
+                Source::Printed {
+                    generators: matrices,
+                    ..
+                } => matrices.iter().map(|&w| operation(w)).collect(),
                 Source::Changed { from, basis } => point_group::carried(
                     &generators[from - 1],
                     basis

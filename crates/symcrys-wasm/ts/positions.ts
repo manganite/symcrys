@@ -10,13 +10,14 @@ import {
   jsonInteger,
   jsonIntegers,
   jsonLetter,
+  jsonOfDimension,
   jsonPoint,
 } from './arguments.js';
 import { Coordinates, readCoordinates } from './coordinates.js';
 import { within } from './errors.js';
 import { Flat } from './flat.js';
 import { Rational } from './rational.js';
-import { GIVEN, describe, given, instance, jsonObject, sameNumbers } from './values.js';
+import { GIVEN, describe, given, instance, jsonObject, sameCoordinate, sameNumbers, samePoint } from './values.js';
 
 /** The fields of the JSON form of a Wyckoff position, `fields`, that `operation` reads: its
  * letter, multiplicity, oriented symbol, coordinates and the operations of the site symmetry of
@@ -37,9 +38,10 @@ function positionFields(
   }
   const read = Object.freeze(entriesOf(coordinates).map((c) => Coordinates.fromJSON(c)));
   const dimension = read[0]?.linear.length;
-  if (dimension === undefined || read.some((c) => c.linear.length !== dimension)) {
-    throw new RangeError(`${operation}: the coordinates are at least one, all of one dimension`);
+  if (dimension === undefined) {
+    throw new RangeError(`${operation}: coordinates holds at least one entry`);
   }
+  read.forEach((c, i) => jsonOfDimension(c.linear.length, `entry ${i} of coordinates`, dimension, 'entry 0 of coordinates', operation));
   const operations = jsonAscending(fields['siteSymmetryOperations'], 'siteSymmetryOperations', operation);
   if (operations.length === 0) {
     throw new RangeError(`${operation}: the site symmetry holds at least one operation`);
@@ -80,7 +82,7 @@ export function wyckoffPositionsOf(data: Float64Array): readonly WyckoffPosition
  * import { PlaneGroup } from 'symcrys';
  *
  * // The position c of p4gm (ITA 2016, p. 187).
- * const c = PlaneGroup.of('p4gm').defaultSetting().wyckoffPositions()[1];
+ * const c = PlaneGroup.of('p4gm').standardSetting().wyckoffPositions()[1];
  * [c?.letter(), c?.multiplicity(), c?.siteSymmetrySymbol()]; // => ['c', 4, '..m']
  * c?.coordinates().map(String); // => ['x,x+1/2', '-x,-x+1/2', '-x+1/2,x', 'x+1/2,-x']
  * ```
@@ -128,7 +130,7 @@ export class WyckoffPosition {
    * ```ts
    * import { FriezeGroup, WyckoffPosition } from 'symcrys';
    *
-   * const b = FriezeGroup.of('p2mg').defaultSetting().wyckoffPositions()[1];
+   * const b = FriezeGroup.of('p2mg').standardSetting().wyckoffPositions()[1];
    * WyckoffPosition.fromJSON(JSON.parse(JSON.stringify(b))).equals(b!); // => true
    * ```
    */
@@ -153,7 +155,7 @@ export class WyckoffPosition {
    * ```ts
    * import { LineGroup } from 'symcrys';
    *
-   * LineGroup.of('pm').defaultSetting().wyckoffPositions().map((p) => p.letter()); // => ['c', 'b', 'a']
+   * LineGroup.of('pm').standardSetting().wyckoffPositions().map((p) => p.letter()); // => ['c', 'b', 'a']
    * ```
    */
   letter(): string {
@@ -170,7 +172,7 @@ export class WyckoffPosition {
    * import { PlaneGroup } from 'symcrys';
    *
    * // The general position of c2mm, with the centring (1/2,1/2)+ (ITA 2016, p. 184).
-   * PlaneGroup.of('c2mm').defaultSetting().wyckoffPositions()[0]?.multiplicity(); // => 8
+   * PlaneGroup.of('c2mm').standardSetting().wyckoffPositions()[0]?.multiplicity(); // => 8
    * ```
    */
   multiplicity(): number {
@@ -186,7 +188,7 @@ export class WyckoffPosition {
    * import { FriezeGroup } from 'symcrys';
    *
    * // p2mm (ITC Vol. E, p. 37).
-   * FriezeGroup.of('p2mm').defaultSetting().wyckoffPositions().map((p) => p.siteSymmetrySymbol()); // => ['1', '.m.', '.m.', '..m', '2mm', '2mm']
+   * FriezeGroup.of('p2mm').standardSetting().wyckoffPositions().map((p) => p.siteSymmetrySymbol()); // => ['1', '.m.', '.m.', '..m', '2mm', '2mm']
    * ```
    */
   siteSymmetrySymbol(): string {
@@ -200,7 +202,7 @@ export class WyckoffPosition {
    * ```ts
    * import { PlaneGroup } from 'symcrys';
    *
-   * PlaneGroup.of('p2').defaultSetting().wyckoffPositions()[0]?.coordinates().map(String); // => ['x,y', '-x,-y']
+   * PlaneGroup.of('p2').standardSetting().wyckoffPositions()[0]?.coordinates().map(String); // => ['x,y', '-x,-y']
    * ```
    */
   coordinates(): readonly Coordinates[] {
@@ -216,7 +218,7 @@ export class WyckoffPosition {
    * import { PlaneGroup } from 'symcrys';
    *
    * // 1/2,1/2 of p2 is fixed by 1 and by 2 with the translation (1, 1).
-   * PlaneGroup.of('p2').defaultSetting().wyckoffPositions()[1]?.siteSymmetryOperations(); // => [0, 1]
+   * PlaneGroup.of('p2').standardSetting().wyckoffPositions()[1]?.siteSymmetryOperations(); // => [0, 1]
    * ```
    */
   siteSymmetryOperations(): readonly number[] {
@@ -231,7 +233,7 @@ export class WyckoffPosition {
    * ```ts
    * import { LineGroup } from 'symcrys';
    *
-   * JSON.stringify(LineGroup.of('pm').defaultSetting().wyckoffPositions()[2]); // => '{"letter":"a","multiplicity":1,"siteSymmetrySymbol":"m","coordinates":[{"linear":[[0]],"constant":[{"numerator":0,"denominator":1}]}],"siteSymmetryOperations":[0,1]}'
+   * JSON.stringify(LineGroup.of('pm').standardSetting().wyckoffPositions()[2]); // => '{"letter":"a","multiplicity":1,"siteSymmetrySymbol":"m","coordinates":[{"linear":[[0]],"constant":[{"numerator":0,"denominator":1}]}],"siteSymmetryOperations":[0,1]}'
    * ```
    */
   toJSON(): {
@@ -259,7 +261,7 @@ export class WyckoffPosition {
    * import { PlaneGroup } from 'symcrys';
    *
    * // The last two positions, b and a, of the list from the general position i.
-   * const [b, a] = PlaneGroup.of('p2mm').defaultSetting().wyckoffPositions().slice(-2);
+   * const [b, a] = PlaneGroup.of('p2mm').standardSetting().wyckoffPositions().slice(-2);
    * a?.equals(a); // => true
    * a?.equals(b!); // => false
    * ```
@@ -371,7 +373,7 @@ export class MagneticWyckoffPosition {
    * ```ts
    * import { MagneticPointGroup, MagneticWyckoffPosition } from 'symcrys';
    *
-   * const a = MagneticPointGroup.of("4/mm'm'").defaultSetting().wyckoffPositions().at(-1);
+   * const a = MagneticPointGroup.of("4/mm'm'").standardSetting().wyckoffPositions().at(-1);
    * MagneticWyckoffPosition.fromJSON(JSON.parse(JSON.stringify(a))).equals(a!); // => true
    * ```
    */
@@ -385,7 +387,8 @@ export class MagneticWyckoffPosition {
         operation,
       );
       const [letter, multiplicity, siteSymmetrySymbol, read, operations] = positionFields(fields, operation);
-      const dimension = read[0]?.linear.length;
+      // `positionFields` refuses a position without coordinates.
+      const dimension = (read[0] as Coordinates).linear.length;
       const { moments } = fields;
       if (!Array.isArray(moments) || !entriesOf(moments).every((m) => Array.isArray(m))) {
         throw new TypeError(`${operation}: moments must be an array of integer matrices, not ${describe(moments)}`);
@@ -397,14 +400,18 @@ export class MagneticWyckoffPosition {
           ),
         ),
       );
-      if (
-        matrices.length !== read.length ||
-        matrices.some((m) => m.length !== dimension || m.some((row) => row.length !== dimension))
-      ) {
+      if (matrices.length !== read.length) {
         throw new RangeError(
-          `${operation}: there is one moment per coordinate, a square matrix of the dimension ${dimension} of the coordinates`,
+          `${operation}: moments holds one moment per entry of coordinates, ${read.length}, ` +
+            `not ${matrices.length}`,
         );
       }
+      matrices.forEach((m, k) => {
+        jsonOfDimension(m.length, `moment ${k}`, dimension, 'coordinates', operation);
+        m.forEach((row, i) =>
+          jsonOfDimension(row.length, `row ${i} of moment ${k}`, dimension, 'coordinates', operation),
+        );
+      });
       return given(MagneticWyckoffPosition, letter, multiplicity, siteSymmetrySymbol, read, operations, matrices);
     });
   }
@@ -416,7 +423,7 @@ export class MagneticWyckoffPosition {
    * ```ts
    * import { MagneticPointGroup } from 'symcrys';
    *
-   * MagneticPointGroup.of("4/mm'm'").defaultSetting().wyckoffPositions().map((p) => p.letter()); // => ['g', 'f', 'e', 'd', 'c', 'b', 'a', 'o']
+   * MagneticPointGroup.of("4/mm'm'").standardSetting().wyckoffPositions().map((p) => p.letter()); // => ['g', 'f', 'e', 'd', 'c', 'b', 'a', 'o']
    * ```
    */
   letter(): string {
@@ -430,7 +437,7 @@ export class MagneticWyckoffPosition {
    * ```ts
    * import { MagneticPointGroup } from 'symcrys';
    *
-   * MagneticPointGroup.of("4/mm'm'").defaultSetting().wyckoffPositions()[0]?.multiplicity(); // => 16
+   * MagneticPointGroup.of("4/mm'm'").standardSetting().wyckoffPositions()[0]?.multiplicity(); // => 16
    * ```
    */
   multiplicity(): number {
@@ -461,7 +468,7 @@ export class MagneticWyckoffPosition {
    * ```ts
    * import { MagneticPointGroup } from 'symcrys';
    *
-   * MagneticPointGroup.of("2'").defaultSetting().wyckoffPositions()[1]?.coordinates().map(String); // => ['0,y,0']
+   * MagneticPointGroup.of("2'").standardSetting().wyckoffPositions()[1]?.coordinates().map(String); // => ['0,y,0']
    * ```
    */
   coordinates(): readonly Coordinates[] {
@@ -477,7 +484,7 @@ export class MagneticWyckoffPosition {
    * import { MagneticPointGroup } from 'symcrys';
    *
    * // The axis of 2' is fixed by the identity and by 2'.
-   * MagneticPointGroup.of("2'").defaultSetting().wyckoffPositions()[1]?.siteSymmetryOperations(); // => [0, 1]
+   * MagneticPointGroup.of("2'").standardSetting().wyckoffPositions()[1]?.siteSymmetryOperations(); // => [0, 1]
    * ```
    */
   siteSymmetryOperations(): readonly number[] {
@@ -495,7 +502,7 @@ export class MagneticWyckoffPosition {
    * import { MagneticPointGroup } from 'symcrys';
    *
    * // 4/mm'm': the fourfold axis keeps a moment along it, 0,0,w.
-   * MagneticPointGroup.of("4/mm'm'").defaultSetting().wyckoffPosition([0, 0, 1]).moments()[0]; // => [[0, 0, 0], [0, 0, 0], [0, 0, 1]]
+   * MagneticPointGroup.of("4/mm'm'").standardSetting().wyckoffPosition([0, 0, 1]).moments()[0]; // => [[0, 0, 0], [0, 0, 0], [0, 0, 1]]
    * ```
    */
   moments(): readonly (readonly (readonly number[])[])[] {
@@ -510,7 +517,7 @@ export class MagneticWyckoffPosition {
    * ```ts
    * import { MagneticPointGroup } from 'symcrys';
    *
-   * JSON.parse(JSON.stringify(MagneticPointGroup.of("2'").defaultSetting().wyckoffPositions()[1])).moments; // => [[[1, 0, 0], [0, 0, 0], [0, 0, 1]]]
+   * JSON.parse(JSON.stringify(MagneticPointGroup.of("2'").standardSetting().wyckoffPositions()[1])).moments; // => [[[1, 0, 0], [0, 0, 0], [0, 0, 1]]]
    * ```
    */
   toJSON(): {
@@ -539,7 +546,7 @@ export class MagneticWyckoffPosition {
    * ```ts
    * import { MagneticPointGroup } from 'symcrys';
    *
-   * const [b, a] = MagneticPointGroup.of("2'").defaultSetting().wyckoffPositions().slice(-2);
+   * const [b, a] = MagneticPointGroup.of("2'").standardSetting().wyckoffPositions().slice(-2);
    * b?.equals(b); // => true
    * b?.equals(a!); // => false
    * ```
@@ -590,7 +597,7 @@ export function distancesOf(
  * import { PlaneGroup, Rational } from 'symcrys';
  *
  * // pm: the point 1/10,1/3 lies 1/10 from the mirror line 0,y, the position a.
- * const distances = PlaneGroup.of('pm').defaultSetting().wyckoffDistances([new Rational(1, 10), new Rational(1, 3)]);
+ * const distances = PlaneGroup.of('pm').standardSetting().wyckoffDistances([new Rational(1, 10), new Rational(1, 3)]);
  * const a = distances[2];
  * [a?.position.letter(), String(a?.distance)]; // => ['a', '1/10']
  * a?.point.map(String); // => ['0', '1/3']
@@ -604,7 +611,7 @@ export class WyckoffDistance<P> {
    * ```ts
    * import { LineGroup } from 'symcrys';
    *
-   * LineGroup.of('pm').defaultSetting().wyckoffDistances([0.3]).map((d) => d.position.letter()); // => ['c', 'b', 'a']
+   * LineGroup.of('pm').standardSetting().wyckoffDistances([0.3]).map((d) => d.position.letter()); // => ['c', 'b', 'a']
    * ```
    */
   readonly position: WyckoffPosition;
@@ -617,7 +624,7 @@ export class WyckoffDistance<P> {
    * ```ts
    * import { LineGroup } from 'symcrys';
    *
-   * LineGroup.of('pm').defaultSetting().wyckoffDistances([0.375])[1]?.point; // => [0.5]
+   * LineGroup.of('pm').standardSetting().wyckoffDistances([0.375])[1]?.point; // => [0.5]
    * ```
    */
   readonly point: P;
@@ -630,7 +637,7 @@ export class WyckoffDistance<P> {
    * ```ts
    * import { LineGroup } from 'symcrys';
    *
-   * LineGroup.of('pm').defaultSetting().wyckoffDistances([0.375]).map((d) => d.distance); // => [0, 0.125, 0.375]
+   * LineGroup.of('pm').standardSetting().wyckoffDistances([0.375]).map((d) => d.distance); // => [0, 0.125, 0.375]
    * ```
    */
   readonly distance: P extends readonly number[] ? number : Rational;
@@ -665,7 +672,7 @@ export class WyckoffDistance<P> {
    * ```ts
    * import { FriezeGroup, WyckoffDistance } from 'symcrys';
    *
-   * const [d] = FriezeGroup.of('p11m').defaultSetting().wyckoffDistances([0.25, 0.5]);
+   * const [d] = FriezeGroup.of('p11m').standardSetting().wyckoffDistances([0.25, 0.5]);
    * WyckoffDistance.fromJSON(JSON.parse(JSON.stringify(d))).equals(d!); // => true
    * ```
    */
@@ -675,12 +682,9 @@ export class WyckoffDistance<P> {
       const fields = jsonObject(json, 'WyckoffDistance', '{ position, point, distance }', operation);
       const position = WyckoffPosition.fromJSON(fields['position']);
       const point = jsonPoint(fields['point'], 'point', operation);
-      const dimension = position.coordinates()[0]?.linear.length;
-      if (point.length !== dimension) {
-        throw new RangeError(
-          `${operation}: point has ${point.length} coordinates, the position ${String(dimension)}`,
-        );
-      }
+      // `WyckoffPosition.fromJSON` refuses a position without coordinates.
+      const dimension = (position.coordinates()[0] as Coordinates).linear.length;
+      jsonOfDimension(point.length, 'point', dimension, 'position', operation);
       const distance = fields['distance'];
       if (point.every((x: unknown) => typeof x === 'number')) {
         if (typeof distance !== 'number') {
@@ -706,7 +710,7 @@ export class WyckoffDistance<P> {
    * ```ts
    * import { LineGroup } from 'symcrys';
    *
-   * JSON.stringify(LineGroup.of('p1').defaultSetting().wyckoffDistances([0.25])[0]); // => '{"position":{"letter":"a","multiplicity":1,"siteSymmetrySymbol":"1","coordinates":[{"linear":[[1]],"constant":[{"numerator":0,"denominator":1}]}],"siteSymmetryOperations":[0]},"point":[0.25],"distance":0}'
+   * JSON.stringify(LineGroup.of('p1').standardSetting().wyckoffDistances([0.25])[0]); // => '{"position":{"letter":"a","multiplicity":1,"siteSymmetrySymbol":"1","coordinates":[{"linear":[[1]],"constant":[{"numerator":0,"denominator":1}]}],"siteSymmetryOperations":[0]},"point":[0.25],"distance":0}'
    * ```
    */
   toJSON(): {
@@ -726,22 +730,17 @@ export class WyckoffDistance<P> {
    * ```ts
    * import { LineGroup, Rational } from 'symcrys';
    *
-   * const s = LineGroup.of('pm').defaultSetting();
+   * const s = LineGroup.of('pm').standardSetting();
    * s.wyckoffDistances([0.5])[1]?.equals(s.wyckoffDistances([0.5])[1]!); // => true
    * s.wyckoffDistances([0.5])[1]?.equals(s.wyckoffDistances([new Rational(1, 2)])[1]!); // => false
    * ```
    */
   equals(other: WyckoffDistance<unknown>): boolean {
     const o = instance(other, WyckoffDistance, 'other', 'WyckoffDistance.equals') as WyckoffDistance<unknown>;
-    const a = this.point as readonly unknown[];
-    const b = o.point as readonly unknown[];
-    const same = (x: unknown, y: unknown): boolean =>
-      x instanceof Rational ? y instanceof Rational && x.equals(y) : typeof y === 'number' && x === y;
     return (
       this.position.equals(o.position) &&
-      a.length === b.length &&
-      a.every((x, i) => same(x, b[i])) &&
-      same(this.distance, o.distance)
+      samePoint(this.point as readonly unknown[], o.point as readonly unknown[]) &&
+      sameCoordinate(this.distance, o.distance)
     );
   }
 }

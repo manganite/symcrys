@@ -45,7 +45,7 @@ LinePointGroup.of('m').settingWith({ symbol: absent });
 PlaneGroup.of('p2').settingWith({ symbol: absent });
 FriezeGroup.of('p2').settingWith({ symbol: absent });
 const pm = LineGroup.of('pm').settingWith({ symbol: absent });
-const setting = m.defaultSetting();
+const setting = m.standardSetting();
 setting.siteSymmetry([0.5, 0, 0], { tolerance: absent });
 setting.orbit([0.5, 0, 0], { tolerance: absent });
 setting.wyckoffPosition([0.5, 0, 0], { tolerance: absent });

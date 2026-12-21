@@ -22,6 +22,10 @@ use crate::math::wide::BigInt;
 use crate::op::{PointOp, TimeReversal};
 use crate::tolerances::{MetricTensors, Tolerance};
 
+/// The operation of an error made in this module, which the public method that the caller
+/// called names after itself.
+const OPERATION: &str = "Bravais group of a lattice";
+
 type Exact<const N: usize> = [[BigInt; N]; N];
 
 fn transpose<const N: usize>(a: &Exact<N>) -> Exact<N> {
@@ -212,6 +216,7 @@ impl<const N: usize> LatticeBasis<N> {
                         && !kept[c]
                     {
                         return Err(Error::NotClosed {
+                            operation: OPERATION,
                             left: a,
                             right: b,
                             product: c,

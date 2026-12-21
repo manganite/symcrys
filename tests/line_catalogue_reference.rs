@@ -57,13 +57,30 @@ fn section(document: &Document, group: LineGroup) -> Section<'_> {
         .unwrap_or_else(|| panic!("no section of {group}"))
 }
 
+/// The groups a field of the section of ITA names, `` `1`, `m` (≡ `-1`). ``: each symbol with the
+/// symbols it prints as the same group, in printed order.
+fn named_groups(field: &str) -> Vec<(String, Vec<String>)> {
+    let mut groups: Vec<(String, Vec<String>)> = Vec::new();
+    for part in field.trim_end_matches('.').split(", ") {
+        let (symbol, same) = match part.split_once(" (≡ ") {
+            Some((symbol, same)) => (symbol, Some(same.trim_end_matches(')'))),
+            None => (part, None),
+        };
+        let unquote = |s: &str| s.trim_matches('`').to_string();
+        groups.push((unquote(symbol), same.map(unquote).into_iter().collect()));
+    }
+    groups
+}
+
 #[test]
 fn the_groups_of_one_dimension_are_those_ita_names() {
     let document = document();
     let ita = document.section("ITA 2016").expect("the section of ITA");
-    let text = ita.lines.join("\n");
-    assert!(text.contains("Point groups: `1`, `m` (≡ `-1`)."));
-    assert!(text.contains("Line groups (one-dimensional space groups): `p1`, `pm` (≡ `p-1`)."));
+    let points = named_groups(ita.field("Point groups").expect("the point groups"));
+    let lines = named_groups(
+        ita.field("Line groups (one-dimensional space groups)")
+            .expect("the line groups"),
+    );
     let names = |all: Vec<String>| all.join(" ");
     assert_eq!(
         names(
@@ -72,16 +89,31 @@ fn the_groups_of_one_dimension_are_those_ita_names() {
                 .map(ToString::to_string)
                 .collect()
         ),
-        "1 m"
+        names(points.iter().map(|(s, _)| s.clone()).collect())
     );
     assert_eq!(
         names(LineGroup::ALL.iter().map(ToString::to_string).collect()),
-        "p1 pm"
+        names(lines.iter().map(|(s, _)| s.clone()).collect())
     );
     // m ≡ -1 and pm ≡ p-1: the printed spellings name the same groups.
-    assert_eq!("-1".parse::<LinePointGroup>(), Ok(LinePointGroup::M));
+    let mut same = 0;
+    for (symbol, others) in &points {
+        let group: LinePointGroup = symbol.parse().unwrap();
+        for other in others {
+            assert_eq!(other.parse::<LinePointGroup>(), Ok(group), "{other}");
+            same += 1;
+        }
+    }
+    for (symbol, others) in &lines {
+        let group: LineGroup = symbol.parse().unwrap();
+        for other in others {
+            assert_eq!(other.parse::<LineGroup>(), Ok(group), "{other}");
+            same += 1;
+        }
+    }
+    assert!(same > 0);
+    // The overbar of print, as the crate reads symbols.
     assert_eq!("1̄".parse::<LinePointGroup>(), Ok(LinePointGroup::M));
-    assert_eq!("p-1".parse::<LineGroup>(), Ok(LineGroup::Pm));
     for g in LinePointGroup::ALL {
         assert_eq!(g.to_string().parse::<LinePointGroup>(), Ok(*g));
     }
@@ -96,11 +128,17 @@ fn the_groups_of_one_dimension_are_those_ita_names() {
 #[test]
 fn every_line_group_has_the_printed_operations_point_group_and_number() {
     let document = document();
-    for (&group, number) in LineGroup::ALL.iter().zip(["1.1.1", "2.1.4"]) {
+    for &group in LineGroup::ALL {
         let section = section(&document, group);
-        assert!(section.heading.starts_with(number), "{group}");
-        assert_eq!(group.number(), number.as_bytes()[0] - b'0');
-        let setting = group.default_setting();
+        // The number of Litvin's tables, `1.1.1`: its first part the number of the family group.
+        let number = section
+            .heading
+            .split_once(" — ")
+            .expect("number — symbol")
+            .0;
+        let family = number.split('.').next().unwrap();
+        assert_eq!(group.number().to_string(), family, "{group}: {number}");
+        let setting = group.standard_setting();
         assert_eq!(setting.symbol(), group.to_string());
         let point_group: LinePointGroup = section
             .field("Point group")
@@ -146,7 +184,7 @@ fn every_position_of_a_line_group_has_the_printed_site_symmetry_and_multiplicity
     let document = document();
     for &group in LineGroup::ALL {
         let section = section(&document, group);
-        let operations = group.default_setting().operations();
+        let operations = group.standard_setting().operations();
         let caller = AffineGroup::new(operations).unwrap();
         let table = &section.tables().unwrap()[1];
         let multiplicities = table.column_cells("Multiplicity").unwrap();
@@ -206,7 +244,7 @@ fn every_operation_of_a_line_group_is_described_as_its_symbol_prints_it() {
             .map(printed_description)
             .collect();
         let described: Vec<(AffineOperationKind, Option<String>)> = group
-            .default_setting()
+            .standard_setting()
             .describe_operations()
             .iter()
             .map(|d| {

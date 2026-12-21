@@ -27,9 +27,9 @@ pub trait MagneticGroupKey: CatalogueKey + sealed::MagneticMaps {}
 /// use symcrys::magnetic_point_groups::MagneticPointGroup;
 ///
 /// // 41' maps each operation of 4 and the same one with time reversal onto it.
-/// let grey = MagneticPointGroup::Grey(CrystalClass::_4).default_setting();
+/// let grey = MagneticPointGroup::Grey(CrystalClass::_4).standard_setting();
 /// let map: &symcrys::FamilyGroupMap<CrystalClass> = grey.family_group_map();
-/// assert_eq!(map.setting(), CrystalClass::_4.default_setting());
+/// assert_eq!(map.setting(), CrystalClass::_4.standard_setting());
 /// assert_eq!(map.correspondence(), [0, 1, 2, 3, 0, 1, 2, 3]);
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -103,9 +103,9 @@ impl<K: MagneticGroupKey> Setting<K> {
 
     /// The unitary subgroup D, the operations without time reversal, identified as a group of the
     /// family of F ([`Identified`] for a magnetic point group), with the
-    /// change of basis that carries its default setting onto them: D of a white or grey group is
+    /// change of basis that carries its standard setting onto them: D of a white or grey group is
     /// F, D of a black-and-white group F(D) a subgroup of index 2. In a setting turned against the
-    /// default of F(D), D need not be a setting of the catalogue.
+    /// standard setting of F(D), D need not be a setting of the catalogue.
     ///
     /// ```
     /// use symcrys::magnetic_point_groups::{BlackWhitePointGroup, MagneticPointGroup};
@@ -113,7 +113,7 @@ impl<K: MagneticGroupKey> Setting<K> {
     ///
     /// // 4'/mmm': D = mmm, of the operations of 4/mmm without time reversal.
     /// let group = MagneticPointGroup::from(BlackWhitePointGroup::_4POverMmmP);
-    /// let d = group.default_setting().unitary_subgroup();
+    /// let d = group.standard_setting().unitary_subgroup();
     /// assert_eq!(d.key(), CrystalClass::Mmm);
     /// assert_eq!(d.correspondence().len(), 8);
     /// ```

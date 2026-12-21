@@ -102,6 +102,7 @@ impl<K: ToleranceKind> Tolerance<K> {
             })
         } else {
             Err(Error::InvalidTolerance {
+                operation: "Tolerance::new",
                 value,
                 kind: K::NAME,
                 bound: K::BOUND,
@@ -211,7 +212,7 @@ mod tests {
         ] {
             let refused = matches!(
                 Tolerance::<Operations>::new(bad),
-                Err(Error::InvalidTolerance { value, kind: "operations", bound })
+                Err(Error::InvalidTolerance { value, kind: "operations", bound, .. })
                     if bound == HALF_LEAST_DISTANCE
                         && (value == bad || value.is_nan() && bad.is_nan())
             );

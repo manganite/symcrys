@@ -7,7 +7,6 @@
 mod common;
 
 use common::keys::{class, plane_point_group};
-use common::markdown::{Document, Table};
 use symcrys::CatalogueKey;
 use symcrys::crystal_classes::CrystalClass;
 use symcrys::lattices::{AxialSystem, CellAngle, CellParameter, CellRestrictions, UniqueAxis};
@@ -110,27 +109,17 @@ fn turned(r: &CellRestrictions) -> CellRestrictions {
     }
 }
 
-/// The table of the block of a dimension: the first table of the file, or that of a section.
-fn table(section: Option<&str>) -> Table {
-    let text = common::read("references/itc/vol-a-table-2.1.1.1.md");
-    let document = Document::parse(&text);
-    let mut tables = match section {
-        Some(name) => document.section(name).unwrap().tables().unwrap(),
-        None => document.tables().unwrap(),
-    };
-    tables.remove(0)
-}
-
-/// The point groups of a printed list, "4, -4, 4/m (L), 422": the box markers dropped.
-fn symbols(list: &str) -> Vec<&str> {
-    list.split(", ")
-        .map(|s| s.trim_end_matches(" (L)").trim_end_matches(" (H)"))
+/// The point groups of a printed list, "4, -4, 4/m (L), 422", without their marks.
+fn symbols(list: &str) -> Vec<String> {
+    common::systems::marked_groups(list)
+        .into_iter()
+        .map(|g| g.symbol)
         .collect()
 }
 
 #[test]
 fn every_setting_of_a_crystal_class_has_the_restrictions_of_its_row_of_table_2_1_1_1() {
-    let table = table(None);
+    let table = common::systems::block(3);
     let column = |name: &str| table.column(name).unwrap();
     let mut classes: Vec<CrystalClass> = Vec::new();
     let mut checked = 0;
@@ -140,7 +129,7 @@ fn every_setting_of_a_crystal_class_has_the_restrictions_of_its_row_of_table_2_1
             classes = symbols(groups)
                 .into_iter()
                 .map(|s| {
-                    class(s)
+                    class(&s)
                         .or_else(|| s.parse().ok())
                         .unwrap_or_else(|| panic!("{s}"))
                 })
@@ -205,7 +194,7 @@ fn every_setting_of_a_crystal_class_has_the_restrictions_of_its_row_of_table_2_1
 
 #[test]
 fn every_setting_of_a_plane_point_group_has_the_restrictions_of_its_row_of_table_2_1_1_1() {
-    let table = table(Some("Two dimensions"));
+    let table = common::systems::block(2);
     let column = |name: &str| table.column(name).unwrap();
     let mut checked = 0;
     for row in &table.rows {
@@ -214,7 +203,7 @@ fn every_setting_of_a_plane_point_group_has_the_restrictions_of_its_row_of_table
             &row[column("Parameters to be determined")],
         );
         for symbol in symbols(&row[column("Crystallographic point groups")]) {
-            let g = plane_point_group(symbol).unwrap();
+            let g = plane_point_group(&symbol).unwrap();
             for s in g.settings() {
                 assert_eq!(s.cell_restrictions(), expected, "{g:?} {s:?}");
                 checked += 1;

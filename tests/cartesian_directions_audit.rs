@@ -181,7 +181,7 @@ fn a_magnetic_setting_decides_a_cartesian_direction_as_its_crystal_class() {
 
 #[test]
 fn a_direction_beyond_the_tolerance_from_an_axis_keeps_the_mirror_it_lies_in() {
-    let mmm = CrystalClass::Mmm.default_setting();
+    let mmm = CrystalClass::Mmm.standard_setting();
     let near = Vector::new([2e-5, 0.0, 1.0]);
     let small = Tolerance::<Directions>::new(1e-5).unwrap();
     let large = Tolerance::<Directions>::new(1e-4).unwrap();
@@ -213,7 +213,7 @@ fn a_direction_beyond_the_tolerance_from_an_axis_keeps_the_mirror_it_lies_in() {
 
 #[test]
 fn zero_and_non_finite_directions_are_refused_and_extreme_ones_decided() {
-    let mmm = CrystalClass::Mmm.default_setting();
+    let mmm = CrystalClass::Mmm.standard_setting();
     let small = Tolerance::<Directions>::new(1e-5).unwrap();
     for bad in [
         [0.0, 0.0, 0.0],
@@ -258,7 +258,7 @@ fn zero_and_non_finite_directions_are_refused_and_extreme_ones_decided() {
 fn a_direction_far_from_an_axis_by_a_tiny_amount_is_not_set_onto_it() {
     // [10⁻²⁰⁰, 0, 1] is 10⁻²⁰⁰ from the twofold axis along z: at the least normal tolerance it is
     // not on the axis but in the mirror y = 0, although the square of its distance underflows.
-    let mmm = CrystalClass::Mmm.default_setting();
+    let mmm = CrystalClass::Mmm.standard_setting();
     let tiny = Tolerance::<Directions>::new(f64::MIN_POSITIVE).unwrap();
     let site = mmm
         .cartesian_group()

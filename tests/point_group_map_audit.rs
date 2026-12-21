@@ -54,7 +54,7 @@ fn check<const N: usize>(
 #[test]
 fn the_point_group_of_every_plane_group_is_its_map_onto_the_linear_parts() {
     for &group in PlaneGroup::ALL {
-        let setting = group.default_setting();
+        let setting = group.standard_setting();
         check(
             &group.to_string(),
             setting.operations(),
@@ -71,7 +71,7 @@ fn the_point_group_of_every_plane_group_is_its_map_onto_the_linear_parts() {
 #[test]
 fn the_point_group_of_every_frieze_group_is_its_map_onto_the_linear_parts() {
     for &group in FriezeGroup::ALL {
-        let setting = group.default_setting();
+        let setting = group.standard_setting();
         check(
             &group.to_string(),
             setting.operations(),
@@ -89,7 +89,7 @@ fn the_point_group_of_every_frieze_group_is_its_map_onto_the_linear_parts() {
 #[test]
 fn the_point_group_of_every_line_group_is_its_map_onto_the_linear_parts() {
     for &group in LineGroup::ALL {
-        let setting = group.default_setting();
+        let setting = group.standard_setting();
         check(
             &group.to_string(),
             setting.operations(),

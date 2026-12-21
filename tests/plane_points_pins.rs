@@ -76,7 +76,7 @@ fn close(a: &Value, b: &Value) -> bool {
 /// The answer of the crate to a question about a point: `siteSymmetry`, `orbit` or
 /// `wyckoffPosition` of a plane group, with a tolerance or the default.
 fn answer(name: &str, group: PlaneGroup, point: [f64; 2], tolerance: Option<f64>) -> Value {
-    let setting = group.default_setting();
+    let setting = group.standard_setting();
     let point = Vector::new(point);
     let tolerance =
         tolerance.map_or_else(Tolerance::default, |t| Tolerance::<Points>::new(t).unwrap());
@@ -114,7 +114,7 @@ fn every_pinned_point_of_the_itc_baseline_gives_what_symcrys_gives() {
         };
         let got = if question == "wyckoffPositions" {
             group
-                .default_setting()
+                .standard_setting()
                 .wyckoff_positions()
                 .iter()
                 .map(position_record)

@@ -20,6 +20,10 @@ use crate::tolerances::{
     JACOBI_SETTLED, JACOBI_SWEEPS, Operations, PLAIN_EXPONENT, PLAIN_ROTATION_EXPONENT, Tolerance,
 };
 
+/// The operation of an error made in this module, which the public method that the caller
+/// called names after itself.
+const OPERATION: &str = "floating-point arithmetic";
+
 /// The binary exponent `e` of a finite non-zero `x`: `2^e <= |x| < 2^(e + 1)`.
 #[allow(clippy::cast_possible_wrap, clippy::cast_possible_truncation)]
 fn exponent(x: f64) -> i32 {
@@ -550,6 +554,50 @@ pub(crate) fn transform_tensor<const N: usize>(
         .collect()
 }
 
+/// The mean of finite numbers v₁, …, vₖ (k ≥ 1): `v₁ + ((v₂ − v₁) + … + (vₖ − v₁)) / k` in this
+/// order, set within the least and the greatest of them where rounding has carried it past one,
+/// so that numbers that are all equal give themselves and the mean of finite numbers is finite. A
+/// mean in the subnormal range is rounded once, and one below it becomes zero: it is a component
+/// of a tensor projected onto its intrinsic symmetry, a result that is rounded, not refused.
+/// Computed in `f64` where every number is plain: each is then zero or a multiple of 2⁻³⁵², and so
+/// is every difference and sum on the way, below 2³³⁴ in magnitude, and the quotient and the result
+/// are zero or between 2⁻⁴³⁶ and 2³³⁵, all in the normal range, the same bits as on [`Ext`], on
+/// which it is computed otherwise.
+pub(crate) fn mean(values: &[f64]) -> f64 {
+    let (&first, rest) = values
+        .split_first()
+        .expect("a mean is taken of at least one number");
+    let lowest = rest.iter().fold(first, |m, &v| m.min(v));
+    let highest = rest.iter().fold(first, |m, &v| m.max(v));
+    let m = if plain(values) {
+        mean_plain(first, rest)
+    } else {
+        mean_ext(first, rest)
+    };
+    m.clamp(lowest, highest) + 0.0
+}
+
+/// The number of values of a mean, with the first.
+fn count_of(rest: &[f64]) -> f64 {
+    f64::from(u32::try_from(rest.len() + 1).expect("a mean of fewer than 2³² numbers"))
+}
+
+/// The formula of [`mean`] in `f64`, before it is set within the numbers.
+fn mean_plain(first: f64, rest: &[f64]) -> f64 {
+    let sum = rest.iter().fold(0.0, |s, &v| s + (v - first));
+    first + sum / count_of(rest) + 0.0
+}
+
+/// The formula of [`mean`] on [`Ext`], before it is set within the numbers: zero below the
+/// subnormal range, infinite beyond `f64::MAX`.
+fn mean_ext(first: f64, rest: &[f64]) -> f64 {
+    let a = Ext::new(first);
+    let sum = rest
+        .iter()
+        .fold(Ext::ZERO, |s, &v| s.add(Ext::new(v).sub(a)));
+    a.add(sum.div(Ext::new(count_of(rest)))).to_f64_saturating()
+}
+
 impl<const N: usize> Vector<f64, N> {
     /// Whether every component is finite.
     #[must_use]
@@ -566,7 +614,7 @@ impl<const N: usize> Vector<f64, N> {
     /// norm exceeds `f64::MAX` or a non-zero norm underflows to zero.
     pub fn norm(&self) -> Result<f64> {
         crate::error::named("Vector::norm", || {
-            let operation = "Vector::norm";
+            let operation = OPERATION;
             let x = ext(self.components(), operation)?;
             let Some((w, e)) = scaled_by_largest(&x) else {
                 return Ok(0.0);
@@ -586,7 +634,7 @@ impl<const N: usize> Vector<f64, N> {
     /// finite.
     pub fn normalised(&self) -> Result<Self> {
         crate::error::named("Vector::normalised", || {
-            let operation = "Vector::normalised";
+            let operation = OPERATION;
             unit_ext(ext(self.components(), operation)?, operation)
         })
     }
@@ -599,7 +647,7 @@ impl<const N: usize> Vector<f64, N> {
     /// product exceeds `f64::MAX` or a non-zero product underflows to zero.
     pub fn dot(&self, other: &Self) -> Result<f64> {
         crate::error::named("Vector::dot", || {
-            let operation = "Vector::dot";
+            let operation = OPERATION;
             self.dot_with(other, operation, Rounding::Refused(operation))
         })
     }
@@ -622,7 +670,7 @@ impl<const N: usize> Vector<f64, N> {
     /// component exceeds `f64::MAX` or a non-zero component underflows to zero.
     pub fn checked_add(&self, other: &Self) -> Result<Self> {
         crate::error::named("Vector::checked_add", || {
-            let operation = "Vector::checked_add";
+            let operation = OPERATION;
             self.zip_with(other, Combine::Add, operation, Rounding::Refused(operation))
         })
     }
@@ -635,7 +683,7 @@ impl<const N: usize> Vector<f64, N> {
     /// component exceeds `f64::MAX` or a non-zero component underflows to zero.
     pub fn checked_sub(&self, other: &Self) -> Result<Self> {
         crate::error::named("Vector::checked_sub", || {
-            let operation = "Vector::checked_sub";
+            let operation = OPERATION;
             self.zip_with(other, Combine::Sub, operation, Rounding::Refused(operation))
         })
     }
@@ -648,7 +696,7 @@ impl<const N: usize> Vector<f64, N> {
     /// component exceeds `f64::MAX` or a non-zero component underflows to zero.
     pub fn checked_scale(&self, factor: f64) -> Result<Self> {
         crate::error::named("Vector::checked_scale", || {
-            let operation = "Vector::checked_scale";
+            let operation = OPERATION;
             self.scale_with(factor, operation, Rounding::Refused(operation))
         })
     }
@@ -715,7 +763,7 @@ impl Vector<f64, 3> {
     /// component exceeds `f64::MAX` or a non-zero component underflows to zero.
     pub fn cross(&self, other: &Self) -> Result<Self> {
         crate::error::named("Vector::cross", || {
-            let operation = "Vector::cross";
+            let operation = OPERATION;
             if plain(self.components()) && plain(other.components()) {
                 let (a, b) = (self, other);
                 return Ok(Self::new([
@@ -765,7 +813,7 @@ impl<const N: usize> Matrix<f64, N> {
     /// exceeds `f64::MAX` or a non-zero entry underflows to zero.
     pub fn checked_mul(&self, other: &Self) -> Result<Self> {
         crate::error::named("Matrix::checked_mul", || {
-            let operation = "Matrix::checked_mul";
+            let operation = OPERATION;
             self.mul_with(other, operation, Rounding::Refused(operation))
         })
     }
@@ -793,7 +841,7 @@ impl<const N: usize> Matrix<f64, N> {
     /// component exceeds `f64::MAX` or a non-zero component underflows to zero.
     pub fn checked_apply(&self, v: &Vector<f64, N>) -> Result<Vector<f64, N>> {
         crate::error::named("Matrix::checked_apply", || {
-            let operation = "Matrix::checked_apply";
+            let operation = OPERATION;
             self.apply_with(v, operation, Rounding::Refused(operation))
         })
     }
@@ -823,7 +871,7 @@ impl<const N: usize> Matrix<f64, N> {
     /// exceeds `f64::MAX` or a non-zero entry underflows to zero.
     pub fn checked_add(&self, other: &Self) -> Result<Self> {
         crate::error::named("Matrix::checked_add", || {
-            let operation = "Matrix::checked_add";
+            let operation = OPERATION;
             self.rows_with(
                 |a, b| a.zip_with(b, Combine::Add, operation, Rounding::Refused(operation)),
                 other,
@@ -852,7 +900,7 @@ impl<const N: usize> Matrix<f64, N> {
     /// exceeds `f64::MAX` or a non-zero entry underflows to zero.
     pub fn checked_sub(&self, other: &Self) -> Result<Self> {
         crate::error::named("Matrix::checked_sub", || {
-            let operation = "Matrix::checked_sub";
+            let operation = OPERATION;
             self.rows_with(
                 |a, b| a.zip_with(b, Combine::Sub, operation, Rounding::Refused(operation)),
                 other,
@@ -868,7 +916,7 @@ impl<const N: usize> Matrix<f64, N> {
     /// exceeds `f64::MAX` or a non-zero entry underflows to zero.
     pub fn checked_scale(&self, factor: f64) -> Result<Self> {
         crate::error::named("Matrix::checked_scale", || {
-            let operation = "Matrix::checked_scale";
+            let operation = OPERATION;
             self.rows_with(
                 |a, _| a.scale_with(factor, operation, Rounding::Refused(operation)),
                 self,
@@ -918,7 +966,7 @@ impl<const N: usize> Matrix<f64, N> {
             let d = leibniz(N, |r, c| rows[r][c]);
             if d == 0.0 {
                 return Err(Error::Singular {
-                    operation: "Matrix::inverse",
+                    operation: OPERATION,
                 });
             }
             let inv: [[Option<f64>; N]; N] = std::array::from_fn(|i| {
@@ -932,7 +980,7 @@ impl<const N: usize> Matrix<f64, N> {
     }
 
     fn inverse_ext(&self, rounding: Rounding) -> Result<Self> {
-        let operation = "Matrix::inverse";
+        let operation = OPERATION;
         let a = self.ext_rows(operation)?;
         let d = leibniz(N, |r, c| a[r][c]);
         if d.is_zero() {
@@ -1020,7 +1068,7 @@ impl<const N: usize> Matrix<f64, N> {
             }
             return d;
         }
-        let Ok(a) = self.ext_rows("Matrix::orthogonality_deviation") else {
+        let Ok(a) = self.ext_rows(OPERATION) else {
             return f64::NAN;
         };
         let mut d = Ext::ZERO;
@@ -1670,5 +1718,92 @@ mod tests {
             Matrix::new([[f64::INFINITY, 0.0], [0.0, 1.0]]).operator_norm(),
             f64::INFINITY
         );
+    }
+
+    #[test]
+    fn a_mean_is_the_same_bits_on_both_paths_and_scales_by_powers_of_two() {
+        let mut state = 0x2545_f491_4f6c_dd1d_u64;
+        let mut next = || {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            state
+        };
+        for i in 0..20_000 {
+            let mut random = || {
+                let s = next();
+                #[allow(clippy::cast_precision_loss)]
+                let m = 1.0 + (s >> 12) as f64 / (1_u64 << 52) as f64;
+                let e = i32::try_from(s % 601).unwrap() - 300;
+                let sign = if s & 2 == 0 { 1.0 } else { -1.0 };
+                (s, sign * scale2(m, e))
+            };
+            // Numbers close to one another, as the members of an orbit of a rotated tensor, or
+            // apart, with zeros and opposite signs among them.
+            let (s, base) = random();
+            let values: Vec<f64> = (0..=i % 12)
+                .map(|_| {
+                    let (t, x) = random();
+                    match t % 4 {
+                        0 => 0.0,
+                        1 => x,
+                        2 => -base,
+                        _ => f64::from_bits(base.to_bits() + (t >> 60)),
+                    }
+                })
+                .chain(std::iter::once(base + f64::from(u8::from(s & 1 == 0))))
+                .collect();
+            assert!(plain(&values));
+            let (&first, rest) = values.split_first().unwrap();
+            let on_ext = mean_ext(first, rest);
+            assert_eq!(
+                mean_plain(first, rest).to_bits(),
+                on_ext.to_bits(),
+                "{values:?}"
+            );
+            let m = mean(&values);
+            assert!(values.iter().any(|&v| v <= m) && values.iter().any(|&v| v >= m));
+            // Off the plain path, scaled by a power of two while the results stay normal.
+            for k in [700, -700] {
+                let scaled: Vec<f64> = values.iter().map(|&v| scale2(v, k)).collect();
+                assert!(!plain(&scaled));
+                assert_eq!(mean(&scaled), scale2(m, k), "{values:?} {k}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_mean_of_equal_numbers_is_the_number_and_a_mean_of_finite_numbers_is_finite() {
+        let tiny = f64::from_bits(1);
+        for x in [
+            1.1,
+            -0.7,
+            3e-300,
+            f64::MAX,
+            -f64::MAX,
+            tiny,
+            f64::MIN_POSITIVE,
+        ] {
+            for k in 1..=12 {
+                assert_eq!(mean(&vec![x; k]), x, "{x:e} {k}");
+            }
+        }
+        // A sum beyond f64::MAX on the way to a mean that is not.
+        let below = f64::MAX.next_down();
+        let m = mean(&[f64::MAX, below, f64::MAX, below]);
+        assert!(m == f64::MAX || m == below);
+        assert_eq!(mean(&[f64::MAX, -f64::MAX]), 0.0);
+        assert_eq!(mean(&[-f64::MAX, -f64::MAX, -below]), -f64::MAX);
+        // The subnormal range: rounded once, as IEEE rounds the quotient; below it, zero, and
+        // 1.5 · 2⁻¹⁰⁷⁴ (a tie) to even.
+        assert_eq!(mean(&[f64::from_bits(3), tiny]), f64::from_bits(2));
+        assert_eq!(mean(&[tiny, 0.0]).to_bits(), 0);
+        assert_eq!(mean(&[0.0, -tiny]).to_bits(), 0);
+        assert_eq!(mean(&[tiny, tiny, 0.0, 0.0, 0.0]).to_bits(), 0);
+        assert_eq!(mean(&[f64::from_bits(2), tiny]), f64::from_bits(2));
+        assert_eq!(mean(&[tiny, -tiny]), 0.0);
+        // Zero is positive.
+        assert_eq!(mean(&[-0.0, -0.0]).to_bits(), 0);
+        assert_eq!(mean(&[-1.0, 1.0]).to_bits(), 0);
     }
 }

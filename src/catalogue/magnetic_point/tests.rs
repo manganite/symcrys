@@ -27,7 +27,7 @@ fn every_assignment_reverses_time_on_half_of_the_operations_of_the_class() {
         let assignment = data::assignment(group);
         let class = assignment.class.setting(assignment.setting).unwrap();
         // The settings of a monoclinic group are those of its class from setting 1 on, so its
-        // default is setting 1 of the class.
+        // standard setting is setting 1 of the class.
         if assignment.class.crystal_system() == CrystalSystem::Monoclinic {
             assert_eq!(assignment.setting, 1, "{group:?}");
         }
@@ -58,7 +58,7 @@ fn every_assignment_reverses_time_on_half_of_the_operations_of_the_class() {
 }
 
 #[test]
-fn no_two_groups_have_the_same_default() {
+fn no_two_groups_have_the_same_standard_setting() {
     for (i, &a) in BlackWhitePointGroup::ALL.iter().enumerate() {
         for &b in &BlackWhitePointGroup::ALL[i + 1..] {
             let (x, y) = (data::assignment(a), data::assignment(b));
@@ -76,6 +76,7 @@ fn setting_indices_outside_the_range_are_refused() {
     assert_eq!(
         group.setting(7),
         Err(Error::UnknownSetting {
+            operation: "MagneticPointGroup::setting",
             number: 7,
             count: 6
         })
@@ -83,6 +84,7 @@ fn setting_indices_outside_the_range_are_refused() {
     assert_eq!(
         group.setting(0),
         Err(Error::UnknownSetting {
+            operation: "MagneticPointGroup::setting",
             number: 0,
             count: 6
         })
@@ -109,16 +111,16 @@ fn a_printed_spelling_of_a_key_names_every_setting_whose_symbol_the_key_is() {
     assert!(
         grey.setting_with(SettingQuery::new().symbol("21'/m"))
             .unwrap()
-            .is_default()
+            .is_standard()
     );
 }
 
 #[test]
-fn the_default_of_a_trigonal_group_is_also_read_by_its_symbol_with_three_positions() {
+fn the_standard_setting_of_a_trigonal_group_is_also_read_by_its_symbol_with_three_positions() {
     // The short symbol of a trigonal setting by the rule of ITA (the first position as it stands,
     // every other one by its element after the `/`) keeps the `1` that fixes the orientation: `-3m'1`
-    // of `-3 2'/m' 1`, as `-3m1` of the class (ITA Table 3.2.3.2). The default writes its key
-    // (`-3m'`) and is read by both.
+    // of `-3 2'/m' 1`, as `-3m1` of the class (ITA Table 3.2.3.2). The standard setting writes its
+    // key (`-3m'`) and is read by both.
     let three_positions = |full: &str| -> String {
         full.split(' ')
             .enumerate()
@@ -130,7 +132,7 @@ fn the_default_of_a_trigonal_group_is_also_read_by_its_symbol_with_three_positio
     };
     let mut counted = 0;
     for &group in MagneticPointGroup::ALL {
-        let s = group.default_setting();
+        let s = group.standard_setting();
         let positions = s.full_symbol().split(' ').count();
         let text = three_positions(s.full_symbol());
         // The trigonal groups of hexagonal axes: a `1` that fixes the orientation among three
@@ -154,6 +156,6 @@ fn the_default_of_a_trigonal_group_is_also_read_by_its_symbol_with_three_positio
     let bar3mp: MagneticPointGroup = "-3m'".parse().unwrap();
     assert_eq!(
         "-3m'1".parse::<Setting<MagneticPointGroup>>(),
-        Ok(bar3mp.default_setting())
+        Ok(bar3mp.standard_setting())
     );
 }

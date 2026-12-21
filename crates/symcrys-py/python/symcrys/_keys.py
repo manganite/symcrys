@@ -21,7 +21,10 @@ if TYPE_CHECKING:
     from symcrys._native import Setting
 
 _K = TypeVar("_K", bound="_Key")
-_P = TypeVar("_P", bound="_PointGroupKey")
+_S = TypeVar("_S", bound="_KeyWithSettings")
+_P = TypeVar("_P", bound="_PlainPointGroupKey")
+_A = TypeVar("_A", bound="_AffineGroupKey")
+_Q = TypeVar("_Q", bound="_SymbolQueryKey")
 
 
 class _Key(enum.Enum):
@@ -59,6 +62,15 @@ class _Key(enum.Enum):
         """
         return _native.key_ordinal(type(self).__name__, self._position())
 
+    def symbol(self) -> str:
+        """The short Hermann–Mauguin symbol of the group, the text that ``str()`` writes.
+
+        >>> from symcrys.crystal_classes import CrystalClass
+        >>> CrystalClass.MBar3M.symbol()
+        'm-3m'
+        """
+        return _native.key_symbol(type(self).__name__, self._position())
+
     def __str__(self) -> str:
         return str(self.value)
 
@@ -79,44 +91,56 @@ class _Key(enum.Enum):
         return NotImplemented if order is None else order >= 0
 
 
-class _PointGroupKey(_Key):
-    """A key of a family of point groups without time reversal (the crystal classes, the plane
-    point groups and the point groups of the line): the methods that the three have alike."""
+class _KeyWithSettings(_Key):
+    """A key of a family with settings (the point groups of every family and the groups with
+    translations): the methods that they have alike."""
 
     def _call(self, function: str) -> object:
         """The native function `function` of the key, as the crate answers it."""
         answer: object = getattr(_native, function)(type(self).__name__, self._position())
         return answer
 
-    def symbol(self) -> str:
-        """The short Hermann–Mauguin symbol of the group, the text that ``str()`` writes.
+    def settings(self: _S) -> list[Setting[_S]]:
+        """The settings of the group, in their order, setting 1 the ITC standard setting.
 
-        >>> from symcrys.crystal_classes import CrystalClass
-        >>> CrystalClass.MBar3M.symbol()
-        'm-3m'
-        """
-        return _native.key_symbol(type(self).__name__, self._position())
-
-    def settings(self: _P) -> list[Setting[_P]]:
-        """The settings of the group, in their order, setting 1 the ITC default (ITA 2016
-        Tables 3.2.3.1 and 3.2.3.2: each orientation and choice of axes it prints).
+        - Of a crystal class those ITA 2016 Table 3.2.3.2 prints, then those it does not print
+          (``2mm``, ``m2m``, unique axis a), the printed ones in the bases ``cab`` and ``bca`` of
+          Table 1.5.4.4 (pp. 97–98).
+        - Of a white or a grey group those of its crystal class.
+        - Of a black-and-white group: unique axis b, c and a for a monoclinic group; for an
+          orthorhombic one the distinct images of the standard setting under the six orientations of
+          ITA 2016 Table 1.5.4.4 (p. 98), in its column order (six for ``2'm'm``, whose class
+          ``mm2`` has three); for a tetragonal one the standard setting and the standard setting
+          turned by 45° about c, for a trigonal or hexagonal one by 30°, where the two differ; and
+          for a trigonal one, last, the standard setting in rhombohedral axes; one for the others
+          (``-1'`` and the cubic ones).
+        - Of a plane point group one per symmorphic plane group with a primitive lattice whose
+          linear parts are the group, then for ``m`` that of the frieze groups with the
+          reflection x, −y: two for ``3m`` (``3m1``, the standard setting, and ``31m``, the two
+          orientations ITA 2016 Chapter 3.2, p. 721, prints) and for ``m`` (``m``, the standard
+          setting, and ``11m``, ITC Vol. E, 2nd ed. (2010), pp. 35–36), one for the others.
+        - Of a point group of the line and of a line group one; of a plane group one, the
+          setting ITA prints; of a frieze group one, the setting (ab) that ITC Vol. E prints.
 
         >>> from symcrys.crystal_classes import CrystalClass
         >>> [str(s) for s in CrystalClass.Bar3M.settings()]
         ['-3 2/m 1', '-3 1 2/m', '-3 2/m']
+        >>> from symcrys.magnetic_point_groups import MagneticPointGroup
+        >>> [str(s) for s in MagneticPointGroup("2'm'm").settings()]
+        ["2' m' m", "m' 2' m", "m 2' m'", "m m' 2'", "m' m 2'", "2' m m'"]
         """
-        return cast("list[Setting[_P]]", self._call("key_settings"))
+        return cast("list[Setting[_S]]", self._call("key_settings"))
 
-    def default_setting(self: _P) -> Setting[_P]:
-        """The ITC default setting, setting 1.
+    def standard_setting(self: _S) -> Setting[_S]:
+        """The ITC standard setting, setting 1.
 
         >>> from symcrys.crystal_classes import CrystalClass
-        >>> CrystalClass.Mm2.default_setting().full_symbol()
+        >>> CrystalClass.Mm2.standard_setting().full_symbol()
         'm m 2'
         """
-        return cast("Setting[_P]", self._call("key_default_setting"))
+        return cast("Setting[_S]", self._call("key_standard_setting"))
 
-    def setting(self: _P, number: int) -> Setting[_P]:
+    def setting(self: _S, number: int) -> Setting[_S]:
         """The setting numbered `number`, counted from 1.
 
         Raises `UnknownSettingError` for a number of no setting of the group, `ValueError` for a
@@ -127,9 +151,68 @@ class _PointGroupKey(_Key):
         '3 1 m'
         """
         return cast(
-            "Setting[_P]",
+            "Setting[_S]",
             _native.key_setting(type(self).__name__, self._position(), number),
         )
+
+
+class _SymbolQueryKey(_KeyWithSettings):
+    """A key of a family whose query of a setting has the symbol as its only criterion (the plane
+    point groups, the point groups of the line and the groups with translations): its
+    `setting_with`."""
+
+    def setting_with(self: _Q, *, symbol: str | None = None) -> Setting[_Q]:
+        """The setting that the symbol `symbol` names (the key, the short or the full symbol of a
+        setting), the standard setting where several do or where it is not given.
+
+        Raises `ParseError` for a symbol of no setting of the group and `TypeError` for a symbol
+        that is no `str`.
+
+        >>> from symcrys.plane_point_groups import PlanePointGroup
+        >>> PlanePointGroup.ThreeM.setting_with(symbol="31m").number()
+        2
+        >>> from symcrys.plane_groups import PlaneGroup
+        >>> PlaneGroup.Pm.setting_with(symbol="p 1 m 1").is_standard()
+        True
+        """
+        return cast(
+            "Setting[_Q]",
+            _native.key_setting_with(type(self).__name__, self._position(), symbol),
+        )
+
+
+class _AffineGroupKey(_SymbolQueryKey):
+    """A key of a family of groups with translations (the plane, frieze and line groups): the
+    methods that the three have alike."""
+
+    def number(self) -> int:
+        """The number of the group in the tables of its family: of a plane group in ITA (1 to
+        17), of a frieze group in ITC Vol. E (1 to 7), of a line group that of its family in
+        D. B. Litvin, *Magnetic Space Groups* (2007), Table 3-1D (1 or 2).
+
+        >>> from symcrys.plane_groups import PlaneGroup
+        >>> PlaneGroup.P6mm.number()
+        17
+        """
+        return _native.key_number(type(self).__name__, self._position())
+
+    def patterson_symmetry(self: _A) -> _A:
+        """The Patterson symmetry: the symmorphic group of the family whose point group is the
+        Laue class of the group, with its lattice: of a plane group and of a line group as ITA
+        2016 § 2.1.3.5 (p. 152) defines it (``p2mm`` for ``p2mg``, ``c2mm`` for ``cm``, ``pm``
+        for both line groups); of a frieze group as ITC Vol. E § 1.2.5 and Table 1.2.5.1(c)
+        (p. 8) give it, ``p211`` for the oblique groups and ``p2mm`` for the rectangular ones.
+
+        >>> from symcrys.plane_groups import PlaneGroup
+        >>> PlaneGroup.P4gm.patterson_symmetry()
+        <PlaneGroup.P4mm: 'p4mm'>
+        """
+        return cast("_A", self._call("key_patterson_symmetry"))
+
+
+class _PointGroupKey(_KeyWithSettings):
+    """A key of a family of point groups (the crystal classes, the magnetic point groups, the plane
+    point groups and the point groups of the line): the methods that the four have alike."""
 
     def order(self) -> int:
         """The order of the group, the number of its operations.
@@ -141,8 +224,9 @@ class _PointGroupKey(_Key):
         return _native.key_order(type(self).__name__, self._position())
 
     def is_centrosymmetric(self) -> bool:
-        """Whether the group contains −I, the symmetry centre of its space: the inversion in
-        space, the twofold rotation in the plane, the reflection through the origin on the line.
+        """Whether the group contains −I, the symmetry centre of its space, without time
+        reversal: the inversion in space, the twofold rotation in the plane, the reflection
+        through the origin on the line.
 
         >>> from symcrys.crystal_classes import CrystalClass
         >>> CrystalClass.TwoOverM.is_centrosymmetric()
@@ -171,9 +255,14 @@ class _PointGroupKey(_Key):
         """
         return _native.key_is_enantiomorphic(type(self).__name__, self._position())
 
+
+class _PlainPointGroupKey(_PointGroupKey):
+    """A key of a family of point groups without time reversal (the crystal classes, the plane
+    point groups and the point groups of the line): the methods that the three have alike."""
+
     def laue_class(self: _P) -> _P:
         """The Laue class: the group, a key of the same family, one of whose settings has the
-        operations of the default setting together with their products with −I (ITA 2016
+        operations of the standard setting together with their products with −I (ITA 2016
         § 3.2.1.1, p. 720).
 
         >>> from symcrys.crystal_classes import CrystalClass

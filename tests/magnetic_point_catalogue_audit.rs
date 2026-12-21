@@ -2,6 +2,8 @@
 //! the operations of the setting of the class in the same order, and the maps onto the family
 //! group and the unitary subgroup.
 
+mod common;
+
 use symcrys::crystal_classes::CrystalClass;
 use symcrys::magnetic_point_groups::{BlackWhitePointGroup, MagneticPointGroup};
 use symcrys::{CatalogueKey, NonMagnetic, PointOp};
@@ -75,7 +77,7 @@ fn every_setting_maps_onto_its_family_group_and_its_unitary_subgroup() {
             for (op, &k) in ops.iter().zip(family.correspondence()) {
                 assert_eq!(op.linear_part(), f[k].linear_part(), "{setting:?}");
             }
-            // D: the operations without time reversal, carried from the default setting of its
+            // D: the operations without time reversal, carried from the standard setting of its
             // class by the change, operation by operation.
             let unitary: Vec<PointOp<3>> = ops
                 .iter()
@@ -83,11 +85,11 @@ fn every_setting_maps_onto_its_family_group_and_its_unitary_subgroup() {
                 .map(|op| PointOp::new(*op.linear_part(), (), NonMagnetic).unwrap())
                 .collect();
             let d = setting.unitary_subgroup();
-            let default = d.key().default_setting().operations();
+            let standard = d.key().standard_setting().operations();
             assert_eq!(d.correspondence().len(), unitary.len(), "{setting:?}");
             for (op, &k) in unitary.iter().zip(d.correspondence()) {
                 assert_eq!(
-                    default[k].transformed(d.change()).unwrap(),
+                    standard[k].transformed(d.change_from_standard()).unwrap(),
                     *op,
                     "{setting:?}"
                 );
@@ -98,6 +100,14 @@ fn every_setting_maps_onto_its_family_group_and_its_unitary_subgroup() {
                     && s.operations().iter().all(|op| unitary.contains(op))
             });
             assert_eq!(d.setting(), found.copied(), "{setting:?}");
+            // Where there is one, D has its change from the standard setting of its class.
+            if let Some(found) = found {
+                assert_eq!(
+                    d.change_from_standard(),
+                    found.change_from_standard(),
+                    "{setting:?}"
+                );
+            }
             match group {
                 MagneticPointGroup::White(c) | MagneticPointGroup::Grey(c) => {
                     assert_eq!(d.key(), c, "{setting:?}");
@@ -110,7 +120,7 @@ fn every_setting_maps_onto_its_family_group_and_its_unitary_subgroup() {
             // D is of one class in every setting of the group.
             assert_eq!(
                 d.key(),
-                group.default_setting().unitary_subgroup().key(),
+                group.standard_setting().unitary_subgroup().key(),
                 "{setting:?}"
             );
         }
@@ -138,13 +148,14 @@ fn the_keys_convert_into_magnetic_point_groups() {
 /// A magnetic point group is black-and-white (type III) where it has as many operations as its
 /// crystal class and reverses time in some of them; white (type I) where it reverses time in none,
 /// and grey (type II) where it has twice the operations of its class (ITA 2016 § 3.6.2.1, p. 852).
-/// ITC Vol. D Table 1.5.2.3 (pp. 111–112) prints 58 of type III beside the 32 classes.
+/// ITC Vol. D Table 1.5.2.3 (pp. 111–112) prints the groups of type III, `G(H)`, beside the
+/// classes, `G`; the grey groups are one for each class (eq. (1.5.2.1)).
 #[test]
 fn the_black_white_point_group_is_given_exactly_for_the_groups_of_type_iii() {
     let mut black_white = Vec::new();
     let (mut white, mut grey) = (0, 0);
     for &group in MagneticPointGroup::ALL {
-        let ops = group.default_setting().operations();
+        let ops = group.standard_setting().operations();
         let reverses = ops.iter().any(PointOp::has_time_reversal);
         let class_order = group.crystal_class().order();
         match group.black_white_point_group() {
@@ -161,6 +172,16 @@ fn the_black_white_point_group_is_given_exactly_for_the_groups_of_type_iii() {
             }
         }
     }
-    assert_eq!((white, grey, black_white.len()), (32, 32, 58));
+    let table = common::magnetic::table_1_5_2_3();
+    let schoenflies = table.column_cells("Schoenflies").unwrap();
+    let printed_black_white = schoenflies
+        .iter()
+        .filter(|s| common::magnetic::is_black_white(s))
+        .count();
+    let classes = schoenflies.len() - printed_black_white;
+    assert_eq!(
+        (white, grey, black_white.len()),
+        (classes, classes, printed_black_white)
+    );
     assert_eq!(black_white, BlackWhitePointGroup::ALL);
 }

@@ -1,4 +1,4 @@
-# ITA space-group tables: the asymmetric units, the positions and the symmetry operations of four space groups
+# ITA space-group tables: the asymmetric units, the positions and the symmetry operations of four space groups, and the special positions of Pm-3m
 
 Source: _International Tables for Crystallography_, Vol. A, 5th edition (2006), ed. Th. Hahn, Part 7
 (space-group tables), for each of the space groups No. 62 Pnma, No. 136 P4_2/mnm, No. 194 P6_3/mmc
@@ -17,7 +17,11 @@ images; for Ia-3d they are the coordinates of the (0,0,0)+ set. The asymmetric u
 "Vertices" for P6_3/mmc and Ia-3d, the two groups for which print lists them) were transcribed
 2026-12-08 from the page images, every inequality and every vertex checked a second time against
 a fresh render at another resolution; the vertices of the polytope that the transcribed
-inequalities bound, computed exactly, are the printed vertices.
+inequalities bound, computed exactly, are the printed vertices. Of No. 221 Pm-3m, after the four
+groups, only the special positions of the block "Positions" (p. 673) are transcribed, transcribed
+2026-12-21 from the page image at two resolutions, every coordinate triplet and every overbar
+checked; the triplets of each position, read as a set, are the orbit of its first triplet under
+the 48 signed permutations of the coordinates modulo 1.
 
 Symbols as defined in ITA § 11.1.2, pp. 810–811: `n+` / `n-` is a rotation by +360°/n / −360°/n,
 positive (counter-clockwise) when viewed along the axis in the direction of decreasing values of the
@@ -382,3 +386,21 @@ Symmetry operations (p. 715), for (1/2,1/2,1/2)+ set:
 (46) d(-1/4,1/4,1/4) -x+1/2,y,x
 (47) -4- 1/4,y,0; 1/4,3/8,0
 (48) d(3/4,3/4,3/4) x,y,x
+
+## 221 — Pm-3m, p. 673 (special positions only)
+
+Special positions (p. 673):
+
+24m ..m x,x,z; -x,-x,z; -x,x,-z; x,-x,-z; z,x,x; z,-x,-x; -z,-x,x; -z,x,-x; x,z,x; -x,z,-x; x,-z,-x; -x,-z,x; x,x,-z; -x,-x,-z; x,-x,z; -x,x,z; x,z,-x; -x,z,x; -x,-z,-x; x,-z,x; z,x,-x; z,-x,x; -z,x,x; -z,-x,-x
+24l m.. 1/2,y,z; 1/2,-y,z; 1/2,y,-z; 1/2,-y,-z; z,1/2,y; z,1/2,-y; -z,1/2,y; -z,1/2,-y; y,z,1/2; -y,z,1/2; y,-z,1/2; -y,-z,1/2; y,1/2,-z; -y,1/2,-z; y,1/2,z; -y,1/2,z; 1/2,z,-y; 1/2,z,y; 1/2,-z,-y; 1/2,-z,y; z,y,1/2; z,-y,1/2; -z,y,1/2; -z,-y,1/2
+24k m.. 0,y,z; 0,-y,z; 0,y,-z; 0,-y,-z; z,0,y; z,0,-y; -z,0,y; -z,0,-y; y,z,0; -y,z,0; y,-z,0; -y,-z,0; y,0,-z; -y,0,-z; y,0,z; -y,0,z; 0,z,-y; 0,z,y; 0,-z,-y; 0,-z,y; z,y,0; z,-y,0; -z,y,0; -z,-y,0
+12j m.m2 1/2,y,y; 1/2,-y,y; 1/2,y,-y; 1/2,-y,-y; y,1/2,y; y,1/2,-y; -y,1/2,y; -y,1/2,-y; y,y,1/2; -y,y,1/2; y,-y,1/2; -y,-y,1/2
+12i m.m2 0,y,y; 0,-y,y; 0,y,-y; 0,-y,-y; y,0,y; y,0,-y; -y,0,y; -y,0,-y; y,y,0; -y,y,0; y,-y,0; -y,-y,0
+12h mm2.. x,1/2,0; -x,1/2,0; 0,x,1/2; 0,-x,1/2; 1/2,0,x; 1/2,0,-x; 1/2,x,0; 1/2,-x,0; x,0,1/2; -x,0,1/2; 0,1/2,-x; 0,1/2,x
+8g .3m x,x,x; -x,-x,x; -x,x,-x; x,-x,-x; x,x,-x; -x,-x,-x; x,-x,x; -x,x,x
+6f 4m.m x,1/2,1/2; -x,1/2,1/2; 1/2,x,1/2; 1/2,-x,1/2; 1/2,1/2,x; 1/2,1/2,-x
+6e 4m.m x,0,0; -x,0,0; 0,x,0; 0,-x,0; 0,0,x; 0,0,-x
+3d 4/mm.m 1/2,0,0; 0,1/2,0; 0,0,1/2
+3c 4/mm.m 0,1/2,1/2; 1/2,0,1/2; 1/2,1/2,0
+1b m-3m 1/2,1/2,1/2
+1a m-3m 0,0,0

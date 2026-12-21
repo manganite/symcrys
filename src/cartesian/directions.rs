@@ -18,6 +18,10 @@ use crate::math::{Matrix, Vector};
 use crate::op::{TimeReversal, time_reversal_product};
 use crate::tolerances::{Directions, EXACT_GROUP_MATCH, Tolerance};
 
+/// The operation of an error made in this module, which the public method that the caller
+/// called names after itself.
+const OPERATION: &str = "question of Cartesian directions";
+
 /// The unit vector of a direction of a caller.
 fn unit_direction<const N: usize>(direction: Vector<f64, N>) -> Result<Vector<f64, N>> {
     let operation = "Cartesian direction";
@@ -73,6 +77,7 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
         let operator_deviation = self.operator_deviation();
         if tolerance.value() < operator_deviation {
             return Err(Error::ToleranceBelowDeviation {
+                operation: OPERATION,
                 tolerance: tolerance.value(),
                 operator_deviation,
             });
@@ -234,14 +239,14 @@ where
     /// of a group made exact, as their [`CartesianGroup`] identifies them
     /// ([`CartesianGroup::point_group`]), each with its time reversal, so that a magnetic group gives
     /// a magnetic point group; none for a group that is not crystallographic (a fivefold rotation).
-    /// The orientation turns the default setting onto the operations in the caller's frame.
+    /// The orientation turns the standard setting onto the operations in the caller's frame.
     ///
     /// ```
     /// use symcrys::crystal_classes::CrystalClass;
     /// use symcrys::Vector;
     ///
     /// // The Cartesian group of m-3m: the direction (1, 1, 1) has the site symmetry 3m.
-    /// let group = CrystalClass::MBar3M.default_setting().cartesian_group();
+    /// let group = CrystalClass::MBar3M.standard_setting().cartesian_group();
     /// let site = group.site_symmetry(Vector::new([1.0, 1.0, 1.0]))?;
     /// let found = site.point_group()?.expect("a crystallographic group");
     /// assert_eq!(found.key(), CrystalClass::_3M);

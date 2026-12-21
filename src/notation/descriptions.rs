@@ -6,10 +6,15 @@ use std::sync::OnceLock;
 
 use crate::analysis::descriptions::{OperationDescription, OperationKind, Sense, describe_point};
 use crate::basis::Uvw;
+use crate::basis::indices::read_bracketed;
 use crate::error::{Error, Result};
 use crate::math::Matrix;
 use crate::math::matrix::assert_small;
 use crate::tolerances::LARGEST_DIMENSION;
+
+/// The operation of an error made in this module, which the public method that the caller
+/// called names after itself.
+const OPERATION: &str = "reading of a Seitz symbol";
 
 impl<const N: usize> fmt::Display for OperationDescription<N> {
     /// The Seitz symbol (ITA 2016 § 1.4.2.2, pp. 51–53) written plainly: the symbol, the sense as
@@ -42,15 +47,24 @@ impl<const N: usize> fmt::Display for OperationDescription<N> {
 }
 
 /// The parts of a Seitz symbol as [`Display`](fmt::Display) writes it: kind, n, sense, time
-/// reversal and axis, checked only for their spelling.
+/// reversal and axis, checked only for their spelling; a text that is not `expected` refused, an
+/// axis that is no indices with what is wrong with it.
 fn seitz_parts<const N: usize>(
     text: &str,
-    error: &impl Fn() -> Error,
+    expected: &impl Fn() -> String,
 ) -> Result<OperationDescription<N>> {
+    let error = || Error::Parse {
+        operation: OPERATION,
+        input: text.to_string(),
+        expected: expected().into(),
+    };
     let (head, axis) = match text.split_once('_') {
         Some((head, axis)) => (
             head,
-            Some(format!("[{axis}]").parse::<Uvw<N>>().map_err(|_| error())?),
+            Some(Uvw(read_bracketed::<N>(&format!("[{axis}]"), '[', ']')
+                .map_err(|refusal| {
+                    refusal.into_error(OPERATION, text, expected)
+                })?)),
         ),
         None => (text, None),
     };
@@ -137,19 +151,23 @@ impl<const N: usize> FromStr for OperationDescription<N> {
     /// [`Error::Parse`] for any other text: a symbol of no point operation of the dimension (a
     /// sense for n = 2, no axis for a rotation in space, `-1` or an axis of a rotation in the
     /// plane, `-1` on a line), or an axis in another form (`2_002`, `4+_00-1` for `4-_001`,
-    /// `m_20`, `m_-1`).
+    /// `m_20`, `m_-1`); with what is wrong, an axis with an index 0 with a sign (`m_1-0`) and on
+    /// a line an axis of several digits that begins with 0 (`m_001`, the axis `[001]` of space).
     fn from_str(text: &str) -> Result<Self> {
         crate::error::named("OperationDescription::from_str", || {
             let text = text.trim();
-            let error = || Error::Parse {
-                input: text.to_string(),
-                expected: format!(
+            let expected = || {
+                format!(
                     "a Seitz symbol of a point operation of dimension {N}, such as 1, 1' or m_1{}",
                     "0".repeat(N.saturating_sub(1))
                 )
-                .into(),
             };
-            let d: Self = seitz_parts(text, &error)?;
+            let error = || Error::Parse {
+                operation: OPERATION,
+                input: text.to_string(),
+                expected: expected().into(),
+            };
+            let d: Self = seitz_parts(text, &expected)?;
             let positive = |a: Uvw<N>| {
                 a.0.iter().any(|&x| x > 0)
                     && crate::basis::indices::reduce_indices(a.0).is_ok_and(|r| r == a.0)

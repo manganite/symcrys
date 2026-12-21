@@ -8,6 +8,10 @@ use super::{
 };
 use crate::error::{Error, Result};
 
+/// The operation of an error made in this module, which the public method that the caller
+/// called names after itself.
+const OPERATION: &str = "reading of a type of forms";
+
 /// The type of `all` whose key is `text`, read in any case, with spaces for the `-` of a key of
 /// several words and spaces around it allowed; `expected` says what else would have been read.
 fn kind_of_key<T: Copy>(
@@ -21,6 +25,7 @@ fn kind_of_key<T: Copy>(
         .copied()
         .find(|&t| key(t) == normal)
         .ok_or_else(|| Error::Parse {
+            operation: OPERATION,
             input: text.to_string(),
             expected: expected.into(),
         })
@@ -47,7 +52,7 @@ impl FromStr for CrystalFormType {
         crate::error::named("CrystalFormType::from_str", || {
             kind_of_key(
                 text,
-                Self::ALL,
+                &Self::ALL,
                 Self::key,
                 "the key of a type of crystal form, such as tetragonal-prism",
             )
@@ -75,7 +80,7 @@ impl FromStr for PlaneCrystalFormType {
         crate::error::named("PlaneCrystalFormType::from_str", || {
             kind_of_key(
                 text,
-                Self::ALL,
+                &Self::ALL,
                 Self::key,
                 "the key of a type of edge form, such as pair-of-parallel-edges",
             )
@@ -103,7 +108,7 @@ impl FromStr for LineCrystalFormType {
         crate::error::named("LineCrystalFormType::from_str", || {
             kind_of_key(
                 text,
-                Self::ALL,
+                &Self::ALL,
                 Self::key,
                 "the key of a type of crystal form of the line: pedion or pinacoid",
             )
@@ -138,6 +143,7 @@ impl FromStr for Eigensymmetry {
                 "∞m" => Ok(Self::Cone),
                 "∞/mm" => Ok(Self::Cylinder),
                 _ => compact.parse().map(Self::Class).map_err(|_| Error::Parse {
+                    operation: OPERATION,
                     input: text.to_string(),
                     expected: "an eigensymmetry: ∞m, ∞/mm or the symbol of a crystal class".into(),
                 }),
@@ -171,6 +177,7 @@ impl FromStr for HhlCondition {
                 "|h|<|l|" => Ok(Self::HSmaller),
                 "|h|>|l|" => Ok(Self::HLarger),
                 _ => Err(Error::Parse {
+                    operation: OPERATION,
                     input: text.to_string(),
                     expected: "a condition on the indices of (hhl): |h|<|l| or |h|>|l|".into(),
                 }),
@@ -186,11 +193,11 @@ mod tests {
 
     #[test]
     fn every_text_form_reads_back() {
-        for &t in CrystalFormType::ALL {
+        for t in CrystalFormType::ALL {
             assert_eq!(t.to_string().parse(), Ok(t));
             assert_eq!(t.eigensymmetry().to_string().parse(), Ok(t.eigensymmetry()));
         }
-        for &t in PlaneCrystalFormType::ALL {
+        for t in PlaneCrystalFormType::ALL {
             assert_eq!(t.to_string().parse(), Ok(t));
         }
         assert_eq!(
@@ -200,7 +207,7 @@ mod tests {
         for bad in ["pair", "pedion", "pair_of_edges", ""] {
             assert!(bad.parse::<PlaneCrystalFormType>().is_err(), "{bad}");
         }
-        for &t in LineCrystalFormType::ALL {
+        for t in LineCrystalFormType::ALL {
             assert_eq!(t.to_string().parse(), Ok(t));
         }
         assert_eq!(" Pinacoid ".parse(), Ok(LineCrystalFormType::Pinacoid));

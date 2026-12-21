@@ -109,28 +109,27 @@ fn through_origin(rows: &[Vec<String>]) -> Vec<Printed> {
 #[test]
 fn the_moments_of_the_positions_are_the_printed_ones_along_the_basis_vectors() {
     let doc = Document::parse(&common::read(POSITIONS));
-    let groups = [
-        ("168.3.1341 P6'", "6'", 2),
-        ("156.3.1281 P3m'1", "3m'1", 3),
-        ("183.3.1417 P6'm'm", "6'm'm", 4),
-    ];
-    for (heading, point_group, through) in groups {
-        let section = doc
-            .section(heading)
-            .unwrap_or_else(|| panic!("no section {heading}"));
+    let mut groups = 0;
+    for section in doc.sections().into_iter().filter(|s| s.level == 2) {
+        let heading = section.heading;
+        let table = section.tables().unwrap().remove(0);
+        // The groups of three dimensions: their coordinates have three components.
+        let coordinates = table.column_cells("Coordinates").unwrap();
+        if coordinates[0].split(',').count() != 3 {
+            continue;
+        }
         // The headline names the point group of the origin, the setting compared.
-        assert!(
-            section
-                .field("Headline")
-                .unwrap()
-                .contains(&format!("point group {point_group} ")),
-            "{heading}"
-        );
+        let headline = section.field("Headline").expect("a headline");
+        let point_group = headline
+            .split(" | ")
+            .find_map(|part| part.strip_prefix("point group "))
+            .unwrap_or_else(|| panic!("{heading}: no point group in {headline}"));
         let setting: Setting<MagneticPointGroup> = point_group.parse().unwrap();
         let mut rows = general_position(heading);
-        rows.extend(section.tables().unwrap().remove(0).rows);
+        rows.extend(table.rows);
         let printed = through_origin(&rows);
-        assert_eq!(printed.len(), through, "{heading}");
+        assert!(!printed.is_empty(), "{heading}");
+        groups += 1;
         // Every position of the point group is printed, and every printed position through the
         // origin is one of the point group.
         let positions = setting.wyckoff_positions();
@@ -159,18 +158,26 @@ fn the_moments_of_the_positions_are_the_printed_ones_along_the_basis_vectors() {
             }
         }
     }
+    assert!(groups > 0);
 }
 
-/// The moment at the general position of 6′ at -y,x-y,z, [v̄,u−v,w], is the image of [u,v,w]
-/// under 3⁺ with hexagonal axes: in the basis a, b, c its components are no Cartesian ones, which
-/// would be rotated by 120° about z with entries ±√3/2.
+/// The moment at the second coordinates of the general position of P6′ as Litvin prints it,
+/// -y,x-y,z with [v̄,u−v,w], is the image of [u,v,w] under 3⁺ with hexagonal axes: in the basis
+/// a, b, c its components are no Cartesian ones, which would be rotated by 120° about z with
+/// entries ±√3/2.
 #[test]
 fn a_moment_in_hexagonal_axes_is_carried_by_the_integer_matrix_of_its_operation() {
     let setting: Setting<MagneticPointGroup> = "6'".parse().unwrap();
     let general = &setting.wyckoff_positions()[0];
-    assert_eq!(general.coordinates()[1].to_string(), "-y,x-y,z");
-    assert_eq!(
-        general.moments()[1],
-        Matrix::new([[0, -1, 0], [1, -1, 0], [0, 0, 1]])
-    );
+    let printed = general_position("168.3.1341 P6'");
+    let row = printed
+        .get(1)
+        .expect("the second coordinates of the general position");
+    let coordinates: Coordinates<3> = row[2].parse().unwrap();
+    assert_eq!(general.coordinates()[1], coordinates);
+    assert_eq!(general.moments()[1], moment(&row[3]));
+    // An integer matrix that is not orthogonal: the basis is not Cartesian.
+    let m = moment(&row[3]);
+    let rows = m.rows();
+    assert!((0..3).any(|i| rows[i].iter().map(|x| x * x).sum::<i64>() != 1));
 }

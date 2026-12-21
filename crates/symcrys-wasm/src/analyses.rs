@@ -22,7 +22,9 @@ use wasm_bindgen::prelude::wasm_bindgen;
 use crate::arrays::{
     array, dimension, dimension_given, dimensions_reading, integers, integers_result, of_value,
 };
-use crate::boundary::{Refusal, byte_of, count_given, count_result, remedy_of_argument, text};
+use crate::boundary::{
+    Refusal, byte_of, count_given, count_result, layer_text, remedy_of_argument, text,
+};
 use crate::cartesian::magnetic_refused;
 use crate::flat::{Encode, Flat, Input, encode_fields};
 use crate::indices::SymbolicParts;
@@ -446,14 +448,16 @@ pub(crate) fn entries<X: Encode>(
     Flat::of(orbit, operation)
 }
 
-/// Whether the site a caller passes is a face (`hkl`) or a lattice direction (`uvw`).
+/// Whether the site a caller passes is a face (`hkl`) or a lattice direction (`uvw`), as the
+/// layer tells them apart and names them: any other kind is a mismatch, which no caller causes.
 pub(crate) fn is_face(kind: &JsValue, operation: &'static str) -> Result<bool, Refusal> {
-    match text(kind, "the kind of the site", operation)?.as_str() {
+    match layer_text(kind, "the kind of the site", operation)?.as_str() {
         "uvw" => Ok(false),
         "hkl" => Ok(true),
-        other => Err(Refusal::Type(format!(
-            "{operation}: the kind of the site is uvw or hkl, not {other}"
-        ))),
+        other => Err(Refusal::mismatch(
+            operation,
+            format!("the kind of the site is uvw or hkl, not {other}"),
+        )),
     }
 }
 
@@ -549,7 +553,7 @@ impl<const N: usize> IdentifiedParts<N> {
         Self::of_fields(
             identified.key(),
             identified.setting().map(symcrys::Setting::number),
-            identified.change(),
+            identified.change_from_standard(),
             identified.correspondence(),
             operation,
         )
@@ -564,7 +568,7 @@ impl<const N: usize> IdentifiedParts<N> {
         Self::of_fields(
             identified.key(),
             identified.setting().map(symcrys::Setting::number),
-            identified.change(),
+            identified.change_from_standard(),
             identified.correspondence(),
             operation,
         )
@@ -642,16 +646,18 @@ enum SiteKind {
     Float,
 }
 
-/// The kind of the site of a site symmetry that an instance passes to `operation`.
+/// The kind of the site of a site symmetry that an instance passes to `operation`, as the layer
+/// names it: any other kind is a mismatch, which no caller causes.
 fn site_kind(kind: &JsValue, operation: &'static str) -> Result<SiteKind, Refusal> {
-    match text(kind, "the kind of the site", operation)?.as_str() {
+    match layer_text(kind, "the kind of the site", operation)?.as_str() {
         "uvw" => Ok(SiteKind::Uvw),
         "hkl" => Ok(SiteKind::Hkl),
         "exact" => Ok(SiteKind::Exact),
         "float" => Ok(SiteKind::Float),
-        other => Err(Refusal::Type(format!(
-            "{operation}: the kind of the site is uvw, hkl, exact or float, not {other}"
-        ))),
+        other => Err(Refusal::mismatch(
+            operation,
+            format!("the kind of the site is uvw, hkl, exact or float, not {other}"),
+        )),
     }
 }
 
@@ -812,6 +818,7 @@ struct FormParts {
     letter: String,
     multiplicity: f64,
     face_symmetry_symbol: String,
+    face_symmetry_operations: Vec<usize>,
     is_basic: bool,
     form_type: &'static str,
     miller_indices: SymbolicParts,
@@ -821,6 +828,7 @@ encode_fields!(FormParts {
     letter,
     multiplicity,
     face_symmetry_symbol,
+    face_symmetry_operations,
     is_basic,
     form_type,
     miller_indices
@@ -842,6 +850,7 @@ where
                 letter: f.letter().to_string(),
                 multiplicity: count_result(f.multiplicity(), operation)?,
                 face_symmetry_symbol: f.face_symmetry_symbol().to_owned(),
+                face_symmetry_operations: f.face_symmetry_operations().to_vec(),
                 is_basic: f.is_basic(),
                 form_type: f.form_type().type_name(),
                 miller_indices: SymbolicParts::of(f.miller_indices()),

@@ -36,7 +36,7 @@ fn every_operation_of_a_plane_group_obeys_the_law_of_its_kind() {
     let zero = Vector::new([Rational::ZERO; 2]);
     let mut counted = 0;
     for &g in PlaneGroup::ALL {
-        let s = g.default_setting();
+        let s = g.standard_setting();
         for (op, d) in s.operations().iter().zip(s.describe_operations()) {
             let w = op.linear_part();
             let t = *op.translation_part();
@@ -309,14 +309,14 @@ fn every_operation_of_every_dimension_obeys_the_law_of_its_kind() {
 #[test]
 fn the_linear_part_of_a_plane_group_is_described_as_its_point_group_describes_it() {
     for &g in PlaneGroup::ALL {
-        let point_group = g.default_setting().point_group();
+        let point_group = g.standard_setting().point_group();
         let ops = point_group.operations();
         let descriptions = point_group.describe_operations();
         for (op, d) in g
-            .default_setting()
+            .standard_setting()
             .operations()
             .iter()
-            .zip(g.default_setting().describe_operations())
+            .zip(g.standard_setting().describe_operations())
         {
             let i = ops
                 .iter()
@@ -455,19 +455,27 @@ fn a_location_of_space_that_does_not_fit_is_an_overflow_and_one_that_fits_is_giv
 
 #[test]
 fn an_operation_of_space_without_a_setting_has_the_axis_of_its_own() {
-    // z, −x, −y and −z, −x, y: ITA 2016 Table 1.4.2.1 (p. 52) prints 3+_{-11-1} and 3+_{1-1-1}
-    // along the symmetry directions of the cube; without them the axis has its first non-zero
-    // component positive, so the first is 3− about [1-11], the second as printed.
-    let space = |w: [[i64; 3]; 3]| {
-        AffineOp::new(
-            Matrix::new(w),
-            Vector::new([Rational::ZERO; 3]),
-            NonMagnetic,
-        )
-        .unwrap()
-    };
-    let d = describe_affine(&space([[0, 0, 1], [-1, 0, 0], [0, -1, 0]])).unwrap();
-    assert_eq!(d.linear.to_string(), "3-_1-11");
-    let d = describe_affine(&space([[0, 0, -1], [-1, 0, 0], [0, 1, 0]])).unwrap();
-    assert_eq!(d.linear.to_string(), "3+_1-1-1");
+    // The rows z,-x,-y and -z,-x,y of ITA 2016 Table 1.4.2.1 (p. 52) print their axes along the
+    // symmetry directions of the cube; without them the axis has its first non-zero component
+    // positive, so that an axis printed with its first component negative is reversed and its
+    // sense with it.
+    for triplet in ["z,-x,-y", "-z,-x,y"] {
+        let row = crate::tests::seitz::<3>("1.4.2.1", triplet);
+        let mut axis = row.direction.unwrap();
+        let mut sense = row.sense.unwrap();
+        if axis.iter().find(|&&x| x != 0).is_some_and(|&x| x < 0) {
+            axis = axis.map(|x| -x);
+            sense = match sense {
+                Sense::Plus => Sense::Minus,
+                Sense::Minus => Sense::Plus,
+            };
+        }
+        let op = AffineOp::new(row.linear, Vector::new([Rational::ZERO; 3]), NonMagnetic).unwrap();
+        let d = describe_affine(&op).unwrap();
+        assert_eq!(
+            ((d.linear.kind, d.linear.n), d.linear.axis, d.linear.sense),
+            (row.kind(), Some(Uvw(axis)), Some(sense)),
+            "{triplet}"
+        );
+    }
 }

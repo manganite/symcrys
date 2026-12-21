@@ -151,7 +151,7 @@ impl<K: PointGroupKey> Setting<K> {
     /// use symcrys::Vector;
     /// use symcrys::crystal_classes::CrystalClass;
     ///
-    /// let mmm = CrystalClass::Mmm.default_setting();
+    /// let mmm = CrystalClass::Mmm.standard_setting();
     /// // 10⁻⁶ from the twofold axis along z.
     /// let site = mmm
     ///     .cartesian_group()

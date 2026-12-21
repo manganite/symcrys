@@ -256,9 +256,12 @@ bug, which an issue or the epic of a plan lists.
   random orientations. Public are `EPSILON`,
   `Tolerance` with its kinds, and the bounds a caller meets in a result or an error; the others
   are `pub(crate)` in the same module.
-- **One cache mechanism** for resolved settings and other expensive catalogue results. Performance
-  work is driven by the benchmarks in `benches/`; a change gives up a timing they measure only
-  as `CLAUDE.md` says ("Making a change").
+- **One cache per kind of result.** An expensive result that the crate computes again for the same
+  input is cached once: the resolved settings and the other results of the catalogue in the caches
+  of the catalogue, one per kind of result and keyed by its keys, a result of another kind (the
+  orbits of the places of a tensor) in a cache of its own keyed by its input. No result is cached
+  twice, and no two caches compete for one result. Performance work is driven by the benchmarks in
+  `benches/`; a change gives up a timing they measure only as `CLAUDE.md` says ("Making a change").
 - `clippy::pedantic` is clean; every public item has rustdoc (`#![warn(missing_docs)]`).
 
 ## 5. The API
@@ -331,15 +334,15 @@ bug, which an issue or the epic of a plan lists.
   predicate of a notion exists on every carrier of the notion (`is_polar` of a key and of a
   `CartesianGroup`). A relation to an argument is named by its verb (`allows_property`,
   `approx_eq`, `applies_at`).
-- **Settings** of every family are listed by `settings()` and selected by `default_setting()`,
+- **Settings** of every family are listed by `settings()` and selected by `standard_setting()`,
   `setting(number)` and `setting_with(query)`, and by no other function: the query is the options of
-  the selection (a symbol, the axes, the unique axis, each optional), and `default_setting()` its
+  the selection (a symbol, the axes, the unique axis, each optional), and `standard_setting()` its
   form without them. The query is one type generic over the family, `SettingQuery<'a, K>`, with the
   criteria of the family only, so that a criterion the family does not know cannot be written; one
   that does not apply to the group is refused with an error that says so. `Setting<K>` implements
   `Display` and `FromStr`, `Display` written so that `FromStr` reads it back as the same setting
   (`docs/conventions.md`, "Settings"). Unlike other input ("Input" below), a symbol that several
-  settings share, read without a qualifier, is the default setting, not an error. The readers of a
+  settings share, read without a qualifier, is the standard setting, not an error. The readers of a
   setting (`axes`, `unique_axis`) exist for every family with these choices; a reader answers
   `Some(c)` for every setting that a query with the criterion c selects.
 - **Identification** of a caller's group is `None` where the group is valid but of no type of the
@@ -407,13 +410,15 @@ bug, which an issue or the epic of a plan lists.
 - **A floating-point result is finite or refused**: an input that is not finite is
   `Error::NotFinite`, a result above `f64::MAX` in magnitude or a non-zero result that would
   underflow to zero is `Error::OutOfRange`, the zero vector where a direction is needed
-  `Error::ZeroVector`, a zero determinant where an inverse is needed `Error::Singular`. Three kinds
+  `Error::ZeroVector`, a zero determinant where an inverse is needed `Error::Singular`. Four kinds
   of result are rounded instead: a component of a unit vector, which is below 1 and becomes zero
   below the subnormal range; a coordinate of a point in floating point set onto a symmetry element
-  (a site, a nearest point), which becomes zero below the subnormal range; and a measure compared
-  with a tolerance (a deviation, an orthogonality deviation), which becomes zero below the subnormal
-  range and infinite above `f64::MAX`. Whether a matrix is conditioned well enough for its purpose
-  is judged where that purpose is known, not by the inverse.
+  (a site, a nearest point), which becomes zero below the subnormal range; a component of a tensor
+  projected onto its intrinsic symmetry (a rotated tensor), which becomes zero below the subnormal
+  range; and a measure compared with a tolerance (a deviation, an orthogonality deviation), which
+  becomes zero below the subnormal range and infinite above `f64::MAX`. Whether a matrix is
+  conditioned well enough for its purpose is judged where that purpose is known, not by the
+  inverse.
 - **Angles are `f64` in degrees** at the API: cell parameters and the results of angles between
   directions and planes.
 - Indices into lists are 0-based; numbers that ITA or the crate assigns (settings, positions of a
@@ -480,7 +485,7 @@ say how the API is carried over.
   subclass per variant in Python and a union of readonly objects told apart by `kind` in
   TypeScript. The members, the symbols and the unions of symbols of the keys and enumerations in a
   binding are generated from the crate by a script, and a test holds them equal to the crate.
-- **Settings** are listed and selected by `settings()`, `default_setting()`, `setting(number)` and
+- **Settings** are listed and selected by `settings()`, `standard_setting()`, `setting(number)` and
   `setting_with(…)`, as in the crate; the criteria of the query are the keyword arguments or the
   options object of `setting_with`. `Setting` has the text form of the crate, read by the
   constructor or `parse` and written by `str()` or `toString()`, and the two round-trip.

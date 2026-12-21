@@ -20,6 +20,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use common::forms::{matrix_rank, same_space};
 use common::markdown::{Document, Table};
+use common::printed_number;
 use symcrys::crystal_classes::CrystalSystem;
 use symcrys::lattices::AxialSystem;
 use symcrys::magnetic_point_groups::MagneticPointGroup;
@@ -31,6 +32,7 @@ use symcrys::{
 const PIEZOMAGNETIC: &str = "references/itc/vol-d-table-1.5.7.1.md";
 const MAGNETOELECTRIC: &str = "references/itc/vol-d-table-1.5.8.1.md";
 const FERROMAGNETIC: &str = "references/itc/vol-d-table-1.5.2.4.md";
+const MAGNETIC_VECTORS: &str = "references/itc/vol-d-1.5.1.1-magnetic-vectors.md";
 
 type Orientation = Setting<MagneticPointGroup>;
 
@@ -64,17 +66,17 @@ fn three_positions(full: &str) -> String {
 
 /// The settings by their symbols: the short symbol, the full one without spaces, and for a
 /// trigonal group the short one with all three positions. A setting with rhombohedral axes has the
-/// Cartesian operations, so the tensor forms, of the default; its symbol is the key, which the
-/// tables use for the default setting.
+/// Cartesian operations, so the tensor forms, of the standard setting; its symbol is the key, which
+/// the tables use for the standard setting.
 struct Symbols {
     by_symbol: BTreeMap<String, Vec<Orientation>>,
-    default_by_key: BTreeMap<String, Orientation>,
+    standard_by_key: BTreeMap<String, Orientation>,
 }
 
 impl Symbols {
     fn new() -> Self {
         let mut by_symbol: BTreeMap<String, Vec<Orientation>> = BTreeMap::new();
-        let mut default_by_key = BTreeMap::new();
+        let mut standard_by_key = BTreeMap::new();
         for g in groups() {
             let trigonal = g.crystal_system() == CrystalSystem::Trigonal;
             for &s in g
@@ -90,19 +92,19 @@ impl Symbols {
                     by_symbol.entry(name).or_default().push(s);
                 }
             }
-            default_by_key.insert(g.to_string(), g.default_setting());
+            standard_by_key.insert(g.to_string(), g.standard_setting());
         }
         Self {
             by_symbol,
-            default_by_key,
+            standard_by_key,
         }
     }
 
     /// The orientation a printed symbol names: the setting with this symbol. The monoclinic short
-    /// symbols (`2`, `m'`) belong to all settings of their group and stand for the default one,
-    /// unique axis y, as the tables say. A trigonal symbol without its third entry (`32`, `-3'm`)
-    /// is no symbol of a setting: it is the key of the group and stands for its default setting,
-    /// the orientation ITC means by it (Table 1.5.7.1: 32 = 321; the text of § 1.5.8.1).
+    /// symbols (`2`, `m'`) belong to all settings of their group and stand for the standard
+    /// setting, unique axis y, as the tables say. A trigonal symbol without its third entry (`32`,
+    /// `-3'm`) is no symbol of a setting: it is the key of the group and stands for its standard
+    /// setting, the orientation ITC means by it (Table 1.5.7.1: 32 = 321; the text of § 1.5.8.1).
     fn orientation(&self, printed: &str) -> Option<Orientation> {
         let found = self
             .by_symbol
@@ -119,10 +121,10 @@ impl Symbols {
                     CrystalSystem::Monoclinic,
                     "{printed}: several settings"
                 );
-                Some(first.key().default_setting())
+                Some(first.key().standard_setting())
             }
             [] => {
-                let by_key = self.default_by_key.get(printed).copied();
+                let by_key = self.standard_by_key.get(printed).copied();
                 if let Some(o) = by_key {
                     assert_eq!(
                         o.key().crystal_system(),
@@ -343,7 +345,12 @@ fn the_piezomagnetic_table_names_settings_of_its_groups() {
     let doc = Document::parse(&common::read(PIEZOMAGNETIC));
     let symbols = Symbols::new();
     let printed = printed_groups(&doc, &symbols);
-    assert_eq!(printed.len(), 66);
+    assert_eq!(
+        printed.len(),
+        printed_number(PIEZOMAGNETIC, "Groups of the table")
+    );
+    // The printed symbols and orientations compared, a count of the transcription, not a printed
+    // number.
     assert_eq!(check_symbols(&printed, &symbols, PIEZOMAGNETIC), 73);
 }
 
@@ -354,7 +361,13 @@ fn the_piezomagnetic_tensor_has_the_printed_forms() {
     let doc = Document::parse(&common::read(PIEZOMAGNETIC));
     let symbols = Symbols::new();
     let form_of = |o| form(o, MagneticTensorProperty::Piezomagnetic);
+    // The printed symbols and orientations compared, a count of the transcription, not a printed
+    // number.
     assert_eq!(check_blocks(&doc, &symbols, 27, place_voigt, &form_of), 73);
+    assert_eq!(
+        printed_matrices(&doc).len(),
+        printed_number(PIEZOMAGNETIC, "Forms of the table")
+    );
 }
 
 /// ITC Vol. D Table 1.5.7.1 (p. 135) in Voigt's notation: the printed 3 × 6 matrices `Λ_iα` read as
@@ -394,7 +407,12 @@ fn the_magnetoelectric_table_names_settings_of_its_groups() {
     let doc = Document::parse(&common::read(MAGNETOELECTRIC));
     let symbols = Symbols::new();
     let printed = printed_groups(&doc, &symbols);
-    assert_eq!(printed.len(), 58);
+    assert_eq!(
+        printed.len(),
+        printed_number(MAGNETOELECTRIC, "Groups of the table")
+    );
+    // The printed symbols and orientations compared, a count of the transcription, not a printed
+    // number.
     assert_eq!(check_symbols(&printed, &symbols, MAGNETOELECTRIC), 65);
 }
 
@@ -405,24 +423,34 @@ fn the_magnetoelectric_tensor_has_the_printed_forms() {
     let doc = Document::parse(&common::read(MAGNETOELECTRIC));
     let symbols = Symbols::new();
     let form_of = |o| form(o, MagneticTensorProperty::Magnetoelectric);
+    // The printed symbols and orientations compared, a count of the transcription, not a printed
+    // number.
     assert_eq!(check_blocks(&doc, &symbols, 9, place_rank_2, &form_of), 65);
+    assert_eq!(
+        printed_matrices(&doc).len(),
+        printed_number(MAGNETOELECTRIC, "Forms of the table")
+    );
 }
 
 /// Whether the group has the inversion without time reversal among its operations.
 fn has_centre(g: MagneticPointGroup) -> bool {
-    g.default_setting().cartesian_operations().iter().any(|op| {
-        !op.has_time_reversal()
-            && op.matrix().rows().iter().enumerate().all(|(i, row)| {
-                row.iter()
-                    .enumerate()
-                    .all(|(j, &x)| (x - if i == j { -1.0 } else { 0.0 }).abs() < 1e-12)
-            })
-    })
+    g.standard_setting()
+        .cartesian_operations()
+        .iter()
+        .any(|op| {
+            !op.has_time_reversal()
+                && op.matrix().rows().iter().enumerate().all(|(i, row)| {
+                    row.iter()
+                        .enumerate()
+                        .all(|(j, &x)| (x - if i == j { -1.0 } else { 0.0 }).abs() < 1e-12)
+                })
+        })
 }
 
 /// ITC Vol. D § 1.5.8.1 (p. 140): "There are 21 magnetic point groups that possess a centre of
 /// symmetry" (not combined with time reversal), which forbid the effect; among the remaining 69,
-/// the 11 groups the text names forbid it too, and are the only ones.
+/// the 11 groups the text names forbid it too, and are the only ones. The numbers are read from
+/// the transcription.
 #[test]
 fn the_named_groups_without_a_centre_of_symmetry_forbid_the_magnetoelectric_effect() {
     let doc = Document::parse(&common::read(MAGNETOELECTRIC));
@@ -438,13 +466,18 @@ fn the_named_groups_without_a_centre_of_symmetry_forbid_the_magnetoelectric_effe
             o.key()
         })
         .collect();
-    assert_eq!(table.rows.len(), 11);
-    assert_eq!(named.len(), 11);
+    let forbidding = printed_number(MAGNETOELECTRIC, "Remaining groups that forbid the effect");
+    assert_eq!(table.rows.len(), forbidding);
+    assert_eq!(named.len(), forbidding);
     let allows = |g: MagneticPointGroup| g.allows_property(MagneticTensorProperty::Magnetoelectric);
     let groups = groups();
-    assert_eq!(groups.len(), 90);
+    let with_centre = printed_number(MAGNETOELECTRIC, "Groups with a centre of symmetry");
+    assert_eq!(
+        groups.len(),
+        with_centre + printed_number(MAGNETOELECTRIC, "Remaining groups")
+    );
     let centre: Vec<_> = groups.iter().copied().filter(|&g| has_centre(g)).collect();
-    assert_eq!(centre.len(), 21);
+    assert_eq!(centre.len(), with_centre);
     assert!(centre.iter().all(|&g| !allows(g)));
     let forbidden: BTreeSet<_> = groups
         .iter()
@@ -469,7 +502,10 @@ fn the_groups_with_a_printed_magnetoelectric_tensor_not_symmetric_are_the_ferrot
         .filter(|g| !symmetric(&matrices[&g.block]))
         .map(|g| symbols.must(&g.symbols[0]).key())
         .collect();
-    assert_eq!(not_symmetric.len(), 31);
+    assert_eq!(
+        not_symmetric.len(),
+        printed_number(MAGNETOELECTRIC, "Groups whose tensor need not be symmetric")
+    );
     let not_symmetric: BTreeSet<_> = not_symmetric.into_iter().collect();
     let ferrotoroidic: BTreeSet<_> = groups()
         .into_iter()
@@ -517,8 +553,18 @@ fn the_trigonal_orientations_the_text_names_have_the_printed_magnetoelectric_for
             );
         }
     }
-    // The six trigonal groups of the table with two settings.
-    assert_eq!(table.rows.len(), 6);
+    // As many rows as the quoted text names pairs of orientations, each joined by "and".
+    let quoted: String = doc
+        .section("Trigonal orientations with the same form")
+        .unwrap()
+        .lines
+        .iter()
+        .take_while(|l| !l.starts_with('|'))
+        .map(String::as_str)
+        .collect::<Vec<_>>()
+        .join(" ");
+    let quote = quoted.split('"').nth(1).expect("the quoted text");
+    assert_eq!(table.rows.len(), quote.matches(" and ").count());
 }
 
 // --- Table 1.5.2.4: ferromagnetism ---------------------------------------------------------------
@@ -716,7 +762,10 @@ fn the_ferromagnetic_moment_has_the_printed_directions() {
         check_moment_direction(o, hm, direction, &moment_at_full_site_symmetry(o));
         checked += 1;
     }
-    assert_eq!(checked, 31);
+    assert_eq!(
+        checked,
+        printed_number(FERROMAGNETIC, "Groups of the table")
+    );
 }
 
 /// Checks a form of an axial vector against a printed direction of `M_s`.
@@ -769,7 +818,10 @@ fn a_moment_at_a_point_fixed_by_the_whole_group_is_allowed_in_the_printed_groups
         .iter()
         .map(|r| (symbols.must(&r[2]).key(), (r[2].as_str(), r[3].as_str())))
         .collect();
-    assert_eq!(printed.len(), 31);
+    assert_eq!(
+        printed.len(),
+        printed_number(FERROMAGNETIC, "Groups of the table")
+    );
     for &group in MagneticPointGroup::ALL {
         for &o in group.settings() {
             let moment = moment_at_full_site_symmetry(o);
@@ -781,40 +833,116 @@ fn a_moment_at_a_point_fixed_by_the_whole_group_is_allowed_in_the_printed_groups
     }
 }
 
-/// The tensors these tables are compared with: ITC Vol. D § 1.5.1.1 and § 1.5.2 (`M_s`, an axial
-/// vector, p. 107, that time inversion reverses, p. 110), eq. (1.5.7.4) (`Λ_ijk`, axial,
-/// time-odd, rank 3, symmetric in j, k, p. 134) and § 1.5.8.1 (`α_ij`, an axial time-odd tensor
-/// of rank 2, p. 140).
+/// A statement of a transcription on a tensor, by what it states: its section "The tensor as …" or
+/// "The magnetic vectors as …", the row `statement`.
+fn statement(file: &str, statement: &str) -> String {
+    let doc = Document::parse(&common::read(file));
+    let section = doc
+        .sections()
+        .into_iter()
+        .find(|s| {
+            ["The tensor as", "The magnetic vectors as"]
+                .iter()
+                .any(|h| s.heading.starts_with(h))
+        })
+        .unwrap_or_else(|| panic!("{file}: no section of the tensor"));
+    let table = section.tables().unwrap().remove(0);
+    assert_eq!(table.header, ["Statement", "As printed"], "{file}");
+    table.rows.iter().find(|r| r[0] == statement).map_or_else(
+        || panic!("{file}: no statement {statement}"),
+        |r| r[1].clone(),
+    )
+}
+
+/// The rank and the kind that a printed sentence states of the quantity `symbol`: the clause after
+/// the symbol, up to the next comma, stop or bracket, names it axial or polar, and a vector, or a
+/// tensor of second or third rank.
+fn rank_and_kind(sentence: &str, symbol: &str) -> (TensorRank, TensorKind) {
+    let at = sentence
+        .find(&format!("{symbol} "))
+        .unwrap_or_else(|| panic!("{symbol} in: {sentence}"));
+    let clause = sentence[at + symbol.len()..]
+        .split([',', '.', '('])
+        .next()
+        .unwrap();
+    let kind = match (clause.contains("axial"), clause.contains("polar")) {
+        (true, false) => TensorKind::Axial,
+        (false, true) => TensorKind::Polar,
+        _ => panic!("no kind in: {clause}"),
+    };
+    let rank = if clause.contains("vector") {
+        TensorRank::One
+    } else if clause.contains("tensor of second rank") {
+        TensorRank::Two
+    } else if clause.contains("tensor of third rank") {
+        TensorRank::Three
+    } else {
+        panic!("no rank in: {clause}")
+    };
+    (rank, kind)
+}
+
+/// The tensors these tables are compared with, derived from the sentences of ITC Vol. D that the
+/// transcriptions give: the magnetization M (§ 1.5.1.1, p. 107) for the moments of Table 1.5.2.4,
+/// `Λ_ijk` (§ 1.5.7.1, p. 134) for Table 1.5.7.1 and `α_ij` (§ 1.5.8.1, p. 140) for Table 1.5.8.1.
+/// Rank and kind are those the sentences print. The time parity is derived, an independent
+/// derivation calibrated against print (GUIDE.md §6): M is odd because "R changes the sign of
+/// the magnetic vectors H, L, M"; `Λ_ijk` is odd because its values vanish in a group that holds
+/// R, where an even tensor would be invariant under R and need not vanish; the components of
+/// `α_ij` "all change sign under time inversion". The symmetry is that of the last two indices
+/// for `Λ_ijk`, which print states, and none for M and for `α_ij`, which "does not need to be
+/// symmetric".
 #[test]
 fn the_compared_tensors_are_those_of_the_properties() {
-    let spec = |rank, kind, intrinsic| {
+    let spec = |(rank, kind): (TensorRank, TensorKind), intrinsic, odd: bool| {
         MagneticTensorSpec::new(
             TensorSpec::new(rank, kind, intrinsic).unwrap(),
-            TimeParity::Odd,
+            if odd {
+                TimeParity::Odd
+            } else {
+                TimeParity::Even
+            },
         )
     };
-    assert_eq!(
-        MagneticTensorProperty::Ferromagnetic.spec(),
-        spec(
-            TensorRank::One,
-            TensorKind::Axial,
-            IntrinsicSymmetry::General
-        )
+    let time = statement(PIEZOMAGNETIC, "Time inversion");
+    let (changed, consequence) = time
+        .split_once(". ")
+        .expect("the change of sign and its consequence");
+    // The magnetic vectors whose sign R changes: `the magnetic vectors H, L, M`.
+    let magnetic: Vec<&str> = changed
+        .split_once("magnetic vectors ")
+        .expect("the magnetic vectors")
+        .1
+        .trim_end_matches('.')
+        .split(", ")
+        .collect();
+    let m = spec(
+        rank_and_kind(&statement(MAGNETIC_VECTORS, "Rank and kind"), "M"),
+        IntrinsicSymmetry::General,
+        magnetic.contains(&"M"),
     );
-    assert_eq!(
-        MagneticTensorProperty::Piezomagnetic.spec(),
-        spec(
-            TensorRank::Three,
-            TensorKind::Axial,
-            IntrinsicSymmetry::SymmetricLastPair
-        )
+    assert_eq!(MagneticTensorProperty::Ferromagnetic.spec(), m);
+    let symmetry = statement(PIEZOMAGNETIC, "Symmetry");
+    assert!(
+        symmetry.contains("symmetrical in its last two indices"),
+        "{symmetry}"
     );
-    assert_eq!(
-        MagneticTensorProperty::Magnetoelectric.spec(),
-        spec(
-            TensorRank::Two,
-            TensorKind::Axial,
-            IntrinsicSymmetry::General
-        )
+    let lambda = spec(
+        rank_and_kind(&statement(PIEZOMAGNETIC, "Rank and kind"), "Λ_ijk"),
+        IntrinsicSymmetry::SymmetricLastPair,
+        consequence.contains("values of Λ_ijk vanish"),
     );
+    assert_eq!(MagneticTensorProperty::Piezomagnetic.spec(), lambda);
+    let symmetry = statement(MAGNETOELECTRIC, "Symmetry");
+    assert!(
+        symmetry.contains("does not need to be symmetric"),
+        "{symmetry}"
+    );
+    let alpha = spec(
+        rank_and_kind(&statement(MAGNETOELECTRIC, "Rank and kind"), "α_ij"),
+        IntrinsicSymmetry::General,
+        statement(MAGNETOELECTRIC, "Time inversion")
+            .contains("all change sign under time inversion"),
+    );
+    assert_eq!(MagneticTensorProperty::Magnetoelectric.spec(), alpha);
 }

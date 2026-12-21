@@ -153,7 +153,7 @@ fn is_point_group_key(t: &Value) -> Value {
 }
 
 /// The class a symbol names, with the setting it and the criteria choose: a symbol of a setting,
-/// or a symbol of the class alone (Schoenflies), whose default setting the criteria may change;
+/// or a symbol of the class alone (Schoenflies), whose standard setting the criteria may change;
 /// `null` for a symbol of no class.
 fn find_point_group(symbol: &Value, options: &Value) -> Reply {
     let t = text(symbol)?;
@@ -198,7 +198,7 @@ fn settings(c: CrystalClass) -> Value {
                 "index": s.number(),
                 "symbol": s.symbol(),
                 "fullSymbol": s.full_symbol(),
-                "isDefault": s.is_default(),
+                "isDefault": s.is_standard(),
             });
             if let Some(u) = s.unique_axis() {
                 v["uniqueAxis"] = json!(unique_axis_name(u));
@@ -256,13 +256,13 @@ fn symbol(k: &Value, options: &Value) -> Reply {
 fn lattice_symmetry_directions_by_family() -> Reply {
     let mut by_family = Map::new();
     for system in CRYSTAL_SYSTEMS {
-        // The directions of the default setting of a class of the system, those of its lattices.
+        // The directions of the standard setting of a class of the system, those of its lattices.
         let class = CrystalClass::ALL
             .iter()
             .find(|c| c.crystal_system() == system)
             .expect("a system has classes");
         let directions: Value = class
-            .default_setting()
+            .standard_setting()
             .symbol_positions()
             .iter()
             .map(|p| {

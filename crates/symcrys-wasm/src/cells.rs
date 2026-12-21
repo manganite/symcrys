@@ -14,7 +14,7 @@ use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
 
 use crate::arrays::{integers_result, rationals_result};
-use crate::boundary::{Refusal, byte_of, integer, to_js};
+use crate::boundary::{Refusal, integer, to_js};
 use crate::flat::Flat;
 use crate::names::{
     Member, Named, compare_function, default_function, format_function, member, named,
@@ -225,6 +225,18 @@ pub fn bravais_lattice_symbol(
         .to_owned())
 }
 
+/// `BravaisLattice.isCentred(x)`: whether the lattice is centred.
+///
+/// # Errors
+///
+/// A `TypeError` for a value that is no member.
+#[wasm_bindgen]
+pub fn bravais_lattice_is_centred(
+    #[wasm_bindgen(unchecked_param_type = "string")] x: &JsValue,
+) -> Result<bool, JsValue> {
+    Ok(member::<BravaisLattice>(x, "x", "BravaisLattice.isCentred")?.is_centred())
+}
+
 /// `BravaisLattice.conventionalCell(x)`: the conventional cell in the standard setting.
 ///
 /// # Errors
@@ -317,15 +329,21 @@ pub fn cell_choice_number(
 ///
 /// # Errors
 ///
-/// The refusals of the boundary for `n`, a `RangeError` beyond the numbers of a `u8`, and the
-/// crate's refusal of a number that is no cell choice.
+/// The refusals of the boundary for `n` (a `TypeError` for no integer, an `Overflow` beyond
+/// ±(2⁵³ − 1)); for any other integer than 1, 2 and 3 a refusal whose text names the cell choices
+/// 1, 2 and 3: the crate's `InvalidInput` where the crate reads the number (as a `u8`), a
+/// `RangeError` of the binding otherwise.
 #[wasm_bindgen]
 pub fn cell_choice_from(
     #[wasm_bindgen(unchecked_param_type = "number")] n: &JsValue,
 ) -> Result<String, JsValue> {
     const OPERATION: &str = "CellChoice.from";
     let n = integer(n, "n", OPERATION)?;
-    let byte = byte_of(n, "n", OPERATION)?;
+    let byte = u8::try_from(n).map_err(|_| {
+        Refusal::Range(format!(
+            "{OPERATION}: n must be 1, 2 or 3, the numbers of the cell choices, not {n}"
+        ))
+    })?;
     let choice = CellChoice::try_from(byte).map_err(Refusal::of(OPERATION))?;
     Ok(choice.name().to_owned())
 }

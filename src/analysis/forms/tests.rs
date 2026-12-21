@@ -92,12 +92,29 @@ where
     assert_eq!(found.len(), <K::FormType as FormTypeData<N>>::ALL.len());
 }
 
-/// ITA 2016 § 3.2.1.2.2 (p. 723): 47 types of crystal forms; Table 3.2.3.1 (pp. 742–744): 10
-/// types of edge forms; on the line the pedion and the pinacoid.
+/// The types of crystal forms of ITA 2016 Table 3.2.1.3, pp. 724–726.
+const CRYSTAL_FORMS: &str =
+    include_str!("../../../references/itc/vol-a-table-3.2.1.3-crystal-forms.md");
+
+/// The edge forms of ITA 2016 Table 3.2.3.1, pp. 742–744.
+const PLANE_POINT_GROUPS: &str = include_str!("../../../references/itc/vol-a-table-3.2.3.1.md");
+
+/// The types of crystal forms that ITA 2016 Table 3.2.1.3 (pp. 724–726) lists, the types of edge
+/// forms that Table 3.2.3.1 (pp. 742–744) names; on the line the pedion and the pinacoid.
 #[test]
 fn every_kind_is_that_of_a_form_in_every_dimension() {
-    assert_eq!(CrystalFormType::ALL.len(), 47);
-    assert_eq!(PlaneCrystalFormType::ALL.len(), 10);
+    let forms = crate::tests::table(CRYSTAL_FORMS, "Forms");
+    assert_eq!(CrystalFormType::ALL.len(), forms.rows.len());
+    let plane = crate::tests::table(PLANE_POINT_GROUPS, "Forms");
+    let mut edge_forms: Vec<&str> = plane
+        .column_cells("Edge form")
+        .unwrap()
+        .into_iter()
+        .filter(|name| !name.is_empty())
+        .collect();
+    edge_forms.sort_unstable();
+    edge_forms.dedup();
+    assert_eq!(PlaneCrystalFormType::ALL.len(), edge_forms.len());
     assert_eq!(LineCrystalFormType::ALL.len(), 2);
     check_every_kind_occurs::<CrystalClass, 3>();
     check_every_kind_occurs::<PlanePointGroup, 2>();
@@ -172,14 +189,14 @@ fn no_small_face_is_special_by_the_metric_in_any_dimension() {
 /// are a square; in a general rectangular metric a rhomb.
 #[test]
 fn the_metric_has_no_special_ratio() {
-    let mut cell = work(CrystalClass::_4OverMmm.default_setting());
+    let mut cell = work(CrystalClass::_4OverMmm.standard_setting());
     let faces = cell.face_orbit([1, 1, 1]);
     let type_of = |w: &Work<3>| w.form_type::<CrystalClass>(&faces);
     assert_eq!(type_of(&cell), CrystalFormType::TetragonalDipyramid);
     cell.metric = Matrix::new([[1, 0, 0], [0, 1, 0], [0, 0, 1]]);
     assert_eq!(type_of(&cell), CrystalFormType::Octahedron);
 
-    let mut plane = work(PlanePointGroup::_2Mm.default_setting());
+    let mut plane = work(PlanePointGroup::_2Mm.standard_setting());
     let edges = plane.face_orbit([1, 1]);
     let type_of = |w: &Work<2>| w.form_type::<PlanePointGroup>(&edges);
     assert_eq!(type_of(&plane), PlaneCrystalFormType::Rhomb);
@@ -283,7 +300,7 @@ fn a_face_of_print_spans_its_subspace() {
 #[test]
 fn a_limiting_edge_form_needs_a_mirror_of_the_lattice_and_another_kind() {
     let limiting = |g: PlanePointGroup| -> Vec<String> {
-        g.default_setting()
+        g.standard_setting()
             .crystal_forms()
             .iter()
             .filter(|f| !f.is_basic())
@@ -301,7 +318,7 @@ fn a_limiting_edge_form_needs_a_mirror_of_the_lattice_and_another_kind() {
 #[test]
 fn the_forms_of_one_dimension_are_a_pedion_and_a_pinacoid() {
     let summary = |g: LinePointGroup| -> Vec<(char, usize, bool, LineCrystalFormType, String)> {
-        g.default_setting()
+        g.standard_setting()
             .crystal_forms()
             .iter()
             .map(|f| {

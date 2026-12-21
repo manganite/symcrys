@@ -8,10 +8,17 @@ use std::fmt;
 use std::str::FromStr;
 
 use super::{SymOp, TimeReversal, TranslationPart, sealed};
-use crate::basis::{Coordinates, MOMENT_LETTERS, POINT_LETTERS, read_forms, write_forms};
+use crate::basis::Coordinates;
+use crate::basis::linear_forms::{
+    FormLetters, FormRefusal, MOMENT_LETTERS, POINT_LETTERS, read_forms, write_forms,
+};
 use crate::error::{Error, Result};
 use crate::math::{Matrix, Rational, Vector};
 use crate::notation::reading::{is_minus, is_overbar_after};
+
+/// The operation of an error made in this module, which the public method that the caller
+/// called names after itself.
+const OPERATION: &str = "reading of an operation";
 
 /// The image of the moment `[u,v,w]` under a matrix, written as the coordinates are, in brackets.
 struct Moment<'a, const N: usize>(&'a Matrix<i64, N>);
@@ -186,9 +193,11 @@ impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> FromStr for SymOp<N
     /// constant term; for an operation without time reversal with a moment or a last entry
     /// `+1` or `-1`; for an operation of a magnetic group with neither; and where the moment is
     /// not the image of `[u,v,w]` under det(W)·W or −det(W)·W, which the text of the error gives.
-    /// [`Error::NotUnimodular`] where the linear part does not have determinant 1 or −1. A
-    /// coefficient or a numerator or denominator of magnitude 2⁶³ or more is no number the text
-    /// is read with: [`Error::Parse`].
+    /// [`Error::NotUnimodular`] where the linear part does not have determinant 1 or −1.
+    /// The coordinates and the moment are read as [`Coordinates`] reads coordinates, with its
+    /// refusals: terms in any order (`1/2-x` as `-x+1/2`), each letter and the constant once, no
+    /// term zero, each number read as the value it denotes; [`Error::Overflow`] where a written
+    /// coefficient or a coefficient does not fit an `i64`, or a constant a [`Rational`].
     fn from_str(text: &str) -> Result<Self> {
         crate::error::named("SymOp::from_str", || read(text))
     }
@@ -199,10 +208,12 @@ fn read<const N: usize, T: TimeReversal, W: TranslationPart<N>>(
     text: &str,
 ) -> Result<SymOp<N, T, W>> {
     let refused = |expected: String| Error::Parse {
+        operation: OPERATION,
         input: text.to_string(),
         expected: expected.into(),
     };
     let malformed = || refused(expected::<N, T, W>());
+    let unread = |refusal: FormRefusal| refusal.into_error(OPERATION, text, expected::<N, T, W>);
     let normal = normalised(text).ok_or_else(malformed)?;
     // The moment in brackets, or the time reversal as a last entry ±1, or neither.
     let (coordinates, moment, entry) = if let Some((coordinates, rest)) = normal.split_once('[') {
@@ -229,7 +240,8 @@ fn read<const N: usize, T: TimeReversal, W: TranslationPart<N>>(
         // for the moment or the last entry.
         return Err(malformed());
     }
-    let (linear, constant) = read_forms::<N>(coordinates, POINT_LETTERS, &malformed)?;
+    let (linear, constant) =
+        read_forms::<N>(coordinates, &FormLetters::new(POINT_LETTERS, None)).map_err(unread)?;
     let translation =
         <W as sealed::TranslationPart<N>>::from_vector(constant).ok_or_else(|| {
             refused(format!(
@@ -245,7 +257,8 @@ fn read<const N: usize, T: TimeReversal, W: TranslationPart<N>>(
     )?;
     let reverses = match (moment, entry) {
         (Some(moment), _) => {
-            let (image, constant) = read_forms::<N>(moment, MOMENT_LETTERS, &malformed)?;
+            let (image, constant) =
+                read_forms::<N>(moment, &FormLetters::new(MOMENT_LETTERS, None)).map_err(unread)?;
             if !constant.is_zero() {
                 return Err(malformed());
             }

@@ -31,6 +31,10 @@ use super::change::CoordinateChange;
 use crate::error::{Error, Result};
 use crate::math::{Matrix, Rational, Vector};
 
+/// The operation of an error made in this module, which the public method that the caller
+/// called names after itself.
+const OPERATION: &str = "cells of lattices";
+
 /// The 14 Bravais lattices of three dimensions, by their symbols (ITA 2016 Table 1.3.4.1, p. 39).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[must_use]
@@ -105,6 +109,30 @@ impl BravaisLattice {
         }
     }
 
+    /// Whether the lattice is centred: its conventional cell in the standard setting
+    /// ([`conventional_cell`](Self::conventional_cell)) holds lattice points besides its corners,
+    /// those of the centring type of the second letter of its symbol (ITA 2016 Table 2.1.1.2,
+    /// p. 144): `I`, `F`, `S`, which stands for C, A, B or I (Table 2.1.1.1, p. 143, footnote ¶),
+    /// and `R`. ITA gives `hR` two descriptions (Table 2.1.1.1); the conventional cell of the
+    /// crate is the triple obverse cell of hexagonal axes, rhombohedrally centred (Table 2.1.1.2,
+    /// p. 144, where hexagonal axes are "preferred"). Convention data: the centring types of
+    /// those tables.
+    ///
+    /// ```
+    /// use symcrys::lattices::BravaisLattice;
+    ///
+    /// assert!(BravaisLattice::OI.is_centred());
+    /// assert!(BravaisLattice::HR.is_centred());
+    /// assert!(!BravaisLattice::HP.is_centred());
+    /// ```
+    #[must_use]
+    pub const fn is_centred(self) -> bool {
+        !matches!(
+            self,
+            Self::AP | Self::MP | Self::OP | Self::TP | Self::HP | Self::CP
+        )
+    }
+
     /// The conventional cell in the standard setting.
     pub fn conventional_cell(self) -> LatticeCell {
         match self {
@@ -143,6 +171,7 @@ impl FromStr for BravaisLattice {
                 .into_iter()
                 .find(|l| l.symbol() == t)
                 .ok_or_else(|| Error::Parse {
+                    operation: OPERATION,
                     input: s.to_string(),
                     expected: "a Bravais lattice: aP, mP, mS, oP, oS, oI, oF, tP, tI, hP, hR, cP, \
                                cI or cF"
@@ -186,7 +215,16 @@ impl PlaneBravaisLattice {
         }
     }
 
-    /// Whether the lattice is centred: its conventional cell holds the centring (1/2, 1/2).
+    /// Whether the lattice is centred: its conventional cell holds the centring (1/2, 1/2), the
+    /// centring type `c` of the second letter of its symbol (ITA 2016 Table 2.1.1.2, p. 144).
+    /// Convention data: the centring types of that table.
+    ///
+    /// ```
+    /// use symcrys::lattices::PlaneBravaisLattice;
+    ///
+    /// assert!(PlaneBravaisLattice::Oc.is_centred());
+    /// assert!(!PlaneBravaisLattice::Op.is_centred());
+    /// ```
     #[must_use]
     pub const fn is_centred(self) -> bool {
         matches!(self, Self::Oc)
@@ -210,6 +248,7 @@ impl FromStr for PlaneBravaisLattice {
                 .into_iter()
                 .find(|l| l.symbol() == t)
                 .ok_or_else(|| Error::Parse {
+                    operation: OPERATION,
                     input: s.to_string(),
                     expected: "a Bravais lattice of the plane: mp, op, oc, tp or hp".into(),
                 })
@@ -231,6 +270,16 @@ pub enum UniqueAxis {
 }
 
 impl UniqueAxis {
+    /// The three unique axes, a, b and c.
+    ///
+    /// ```
+    /// use symcrys::lattices::UniqueAxis;
+    ///
+    /// assert_eq!(UniqueAxis::ALL.len(), 3);
+    /// assert_eq!(UniqueAxis::ALL[0], UniqueAxis::A);
+    /// ```
+    pub const ALL: [Self; 3] = [Self::A, Self::B, Self::C];
+
     /// The letter, `a`, `b` or `c`.
     #[must_use]
     pub const fn letter(self) -> char {
@@ -258,6 +307,7 @@ impl FromStr for UniqueAxis {
             "b" => Ok(Self::B),
             "c" => Ok(Self::C),
             _ => Err(Error::Parse {
+                operation: OPERATION,
                 input: s.to_string(),
                 expected: "a unique axis: a, b or c".into(),
             }),
@@ -280,6 +330,16 @@ pub enum CellChoice {
 }
 
 impl CellChoice {
+    /// The three cell choices, 1, 2 and 3.
+    ///
+    /// ```
+    /// use symcrys::lattices::CellChoice;
+    ///
+    /// assert_eq!(CellChoice::ALL.len(), 3);
+    /// assert_eq!(CellChoice::ALL[0], CellChoice::One);
+    /// ```
+    pub const ALL: [Self; 3] = [Self::One, Self::Two, Self::Three];
+
     /// The number, 1, 2 or 3.
     #[must_use]
     pub const fn number(self) -> u8 {
@@ -307,6 +367,7 @@ impl FromStr for CellChoice {
             "2" => Ok(Self::Two),
             "3" => Ok(Self::Three),
             _ => Err(Error::Parse {
+                operation: OPERATION,
                 input: s.to_string(),
                 expected: "a cell choice: 1, 2 or 3".into(),
             }),
@@ -324,7 +385,7 @@ impl TryFrom<u8> for CellChoice {
             2 => Ok(Self::Two),
             3 => Ok(Self::Three),
             _ => Err(Error::InvalidInput {
-                operation: "CellChoice::try_from",
+                operation: OPERATION,
                 reason: "the number is no cell choice: pass 1, 2 or 3",
             }),
         })
@@ -430,6 +491,7 @@ impl FromStr for OrthorhombicSetting {
                 .into_iter()
                 .find(|x| x.symbol() == t)
                 .ok_or_else(|| Error::Parse {
+                    operation: OPERATION,
                     input: s.to_string(),
                     expected: "an orthorhombic setting: abc, ba-c, cab, -cba, bca or a-cb".into(),
                 })
@@ -470,6 +532,18 @@ pub enum PrimitiveTetragonalCell {
     C2,
 }
 
+impl PrimitiveTetragonalCell {
+    /// The three cells, in the order of the variants.
+    ///
+    /// ```
+    /// use symcrys::lattices::PrimitiveTetragonalCell;
+    ///
+    /// assert_eq!(PrimitiveTetragonalCell::ALL.len(), 3);
+    /// assert_eq!(PrimitiveTetragonalCell::ALL[0], PrimitiveTetragonalCell::Conventional);
+    /// ```
+    pub const ALL: [Self; 3] = [Self::Conventional, Self::C1, Self::C2];
+}
+
 /// A cell of a `tI` lattice.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -485,6 +559,18 @@ pub enum BodyCentredTetragonalCell {
     F2,
     /// The primitive cell t − a, t − b, t − c with t = (a + b + c)/2.
     Primitive,
+}
+
+impl BodyCentredTetragonalCell {
+    /// The four cells, in the order of the variants.
+    ///
+    /// ```
+    /// use symcrys::lattices::BodyCentredTetragonalCell;
+    ///
+    /// assert_eq!(BodyCentredTetragonalCell::ALL.len(), 4);
+    /// assert_eq!(BodyCentredTetragonalCell::ALL[0], BodyCentredTetragonalCell::Conventional);
+    /// ```
+    pub const ALL: [Self; 4] = [Self::Conventional, Self::F1, Self::F2, Self::Primitive];
 }
 
 /// A cell of an `hP` lattice.
@@ -514,6 +600,28 @@ pub enum HexagonalCell {
     D2,
 }
 
+impl HexagonalCell {
+    /// The nine cells, in the order of the variants.
+    ///
+    /// ```
+    /// use symcrys::lattices::HexagonalCell;
+    ///
+    /// assert_eq!(HexagonalCell::ALL.len(), 9);
+    /// assert_eq!(HexagonalCell::ALL[0], HexagonalCell::Conventional);
+    /// ```
+    pub const ALL: [Self; 9] = [
+        Self::Conventional,
+        Self::C1,
+        Self::C2,
+        Self::C3,
+        Self::H1,
+        Self::H2,
+        Self::H3,
+        Self::D1,
+        Self::D2,
+    ];
+}
+
 /// The setting of the triple hexagonal cell of an `hR` lattice (ITA 2016 Fig. 1.5.1.6, p. 81).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 #[must_use]
@@ -523,6 +631,18 @@ pub enum RhombohedralSetting {
     Obverse,
     /// Reverse, lattice points 0, 0, 0; 1/3, 2/3, 1/3; 2/3, 1/3, 2/3.
     Reverse,
+}
+
+impl RhombohedralSetting {
+    /// The two settings, obverse and reverse.
+    ///
+    /// ```
+    /// use symcrys::lattices::RhombohedralSetting;
+    ///
+    /// assert_eq!(RhombohedralSetting::ALL.len(), 2);
+    /// assert_eq!(RhombohedralSetting::ALL[0], RhombohedralSetting::Obverse);
+    /// ```
+    pub const ALL: [Self; 2] = [Self::Obverse, Self::Reverse];
 }
 
 impl fmt::Display for RhombohedralSetting {
@@ -543,6 +663,7 @@ impl FromStr for RhombohedralSetting {
             "obverse" => Ok(Self::Obverse),
             "reverse" => Ok(Self::Reverse),
             _ => Err(Error::Parse {
+                operation: OPERATION,
                 input: s.to_string(),
                 expected: "a setting of a rhombohedral lattice: obverse or reverse".into(),
             }),
@@ -563,6 +684,18 @@ pub enum TripleHexagonalCell {
     R2,
     /// R₃, R₁ turned twice by the threefold rotation.
     R3,
+}
+
+impl TripleHexagonalCell {
+    /// The three cells R₁, R₂, R₃.
+    ///
+    /// ```
+    /// use symcrys::lattices::TripleHexagonalCell;
+    ///
+    /// assert_eq!(TripleHexagonalCell::ALL.len(), 3);
+    /// assert_eq!(TripleHexagonalCell::ALL[0], TripleHexagonalCell::R1);
+    /// ```
+    pub const ALL: [Self; 3] = [Self::R1, Self::R2, Self::R3];
 }
 
 /// A cell of an `hR` lattice.
@@ -611,6 +744,18 @@ pub enum CentredCubicCell {
     Conventional,
     /// The primitive cell, the one ITA gives for the conventional cell.
     Primitive,
+}
+
+impl CentredCubicCell {
+    /// The two cells, conventional and primitive.
+    ///
+    /// ```
+    /// use symcrys::lattices::CentredCubicCell;
+    ///
+    /// assert_eq!(CentredCubicCell::ALL.len(), 2);
+    /// assert_eq!(CentredCubicCell::ALL[0], CentredCubicCell::Conventional);
+    /// ```
+    pub const ALL: [Self; 2] = [Self::Conventional, Self::Primitive];
 }
 
 /// A cell of a Bravais lattice: the lattice and the cells it has (ITA 2016 Table 1.5.1.1,
@@ -863,7 +1008,7 @@ impl LatticeCell {
         crate::error::named("LatticeCell::change_to", || {
             if self.lattice() != to.lattice() {
                 return Err(Error::InvalidInput {
-                    operation: "LatticeCell::change_to",
+                    operation: OPERATION,
                     reason: "the two cells are cells of different Bravais lattices, and a change \
                              between cells is defined only for cells of one lattice: pass two \
                              cells of one Bravais lattice",
@@ -935,21 +1080,46 @@ mod tests {
                 || det == -Rational::new(1, points).unwrap())
     }
 
-    fn vector<const N: usize>(numerators: [i64; N], denominator: i64) -> Vector<Rational, N> {
-        Vector::new(numerators.map(|n| Rational::new(n, denominator).unwrap()))
+    /// ITA 2016 Table 2.1.1.2, p. 144.
+    const TABLE_2_1_1_2: &str = include_str!("../../references/itc/vol-a-2016-table-2.1.1.2.md");
+
+    /// The centring vectors of the cell `symbol` of the block `block` of Table 2.1.1.2, the row
+    /// of the centring type `centring` (the table has two rows R): its printed lattice points
+    /// other than the origin, for R those of the obverse setting.
+    fn centrings<const N: usize>(
+        block: &str,
+        symbol: &str,
+        centring: &str,
+    ) -> Vec<Vector<Rational, N>> {
+        let table = crate::tests::table(TABLE_2_1_1_2, block);
+        let found = crate::tests::row(&table, "Centring type of cell", centring);
+        assert_eq!(found[table.column("Symbol").unwrap()], symbol, "{centring}");
+        let printed = &found[table
+            .column("Coordinates of lattice points within cell")
+            .unwrap()];
+        let obverse = printed.split(" / ").next().unwrap();
+        let obverse = obverse.trim_end_matches(" ('obverse setting')");
+        obverse
+            .split("; ")
+            .skip(1)
+            .map(|point| {
+                let parts: Vec<Rational> = point.split(", ").map(|x| x.parse().unwrap()).collect();
+                Vector::new(std::array::from_fn(|i| parts[i]))
+            })
+            .collect()
     }
 
     #[test]
     fn each_primitive_cell_spans_the_lattice_of_its_centring_vectors() {
         // The centring vectors of I, F and R in the obverse triple hexagonal cell (ITA 2016 Table
         // 2.1.1.2, p. 144).
-        let body = [vector([1, 1, 1], 2)];
-        let faces = [
-            vector([0, 1, 1], 2),
-            vector([1, 0, 1], 2),
-            vector([1, 1, 0], 2),
-        ];
-        let obverse = [vector([2, 1, 1], 3), vector([1, 2, 2], 3)];
+        let body = centrings::<3>("Three dimensions", "I", "Body centred");
+        let faces = centrings::<3>("Three dimensions", "F", "All-face centred");
+        let obverse = centrings::<3>(
+            "Three dimensions",
+            "R",
+            "Rhombohedrally centred (description with 'hexagonal axes')",
+        );
         assert!(spans_the_centred_lattice(&body_centred_primitive(), &body));
         assert!(spans_the_centred_lattice(&face_centred_primitive(), &faces));
         assert!(spans_the_centred_lattice(
@@ -963,10 +1133,13 @@ mod tests {
         ));
         assert!(!spans_the_centred_lattice(&face_centred_primitive(), &body));
         // In the plane: the c-centred lattice, (a − b)/2 and (a + b)/2 (ITA 2016 Table 2.1.1.2,
-        // p. 144, centring 1/2, 1/2).
+        // p. 144, centring c).
         let half = |n: i64| Rational::new(n, 2).unwrap();
         let rhombic = Matrix::new([[half(1), half(1)], [half(-1), half(1)]]);
-        assert!(spans_the_centred_lattice(&rhombic, &[vector([1, 1], 2)]));
+        assert!(spans_the_centred_lattice(
+            &rhombic,
+            &centrings::<2>("Two dimensions", "c", "Centred")
+        ));
     }
 
     #[test]

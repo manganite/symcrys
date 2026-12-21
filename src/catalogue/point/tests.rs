@@ -46,6 +46,7 @@ fn setting_indices_outside_the_range_are_refused() {
     assert_eq!(
         CrystalClass::_32.setting(0),
         Err(Error::UnknownSetting {
+            operation: "CrystalClass::setting",
             number: 0,
             count: 3
         })
@@ -53,6 +54,7 @@ fn setting_indices_outside_the_range_are_refused() {
     assert_eq!(
         CrystalClass::_1.setting(2),
         Err(Error::UnknownSetting {
+            operation: "CrystalClass::setting",
             number: 2,
             count: 1
         })
@@ -60,13 +62,14 @@ fn setting_indices_outside_the_range_are_refused() {
     assert_eq!(
         CrystalClass::_32.setting(usize::MAX),
         Err(Error::UnknownSetting {
+            operation: "CrystalClass::setting",
             number: usize::MAX,
             count: 3
         })
     );
     let s = CrystalClass::_32.setting(3).unwrap();
     assert_eq!(
-        (s.key(), s.number(), s.is_default()),
+        (s.key(), s.number(), s.is_standard()),
         (CrystalClass::_32, 3, false)
     );
     assert_eq!(s.axes(), Some(AxialSystem::Rhombohedral));
@@ -76,13 +79,13 @@ fn setting_indices_outside_the_range_are_refused() {
 fn a_symbol_names_a_setting_of_its_class_among_those_with_the_criterion() {
     use crate::basis::UniqueAxis;
     let m = CrystalClass::Bar3M;
-    // −3m is the symbol of the default (hexagonal axes) and of the setting with rhombohedral
-    // axes; each spelling of the overbar is read.
+    // −3m is the symbol of the standard setting (hexagonal axes) and of the setting with
+    // rhombohedral axes; each spelling of the overbar is read.
     for symbol in ["-3m", "−3m", "-3 m"] {
         assert!(
             m.setting_with(SettingQuery::new().symbol(symbol))
                 .unwrap()
-                .is_default(),
+                .is_standard(),
             "{symbol}"
         );
         let r = m
@@ -99,7 +102,7 @@ fn a_symbol_names_a_setting_of_its_class_among_those_with_the_criterion() {
                     .symbol(symbol)
                     .axes(AxialSystem::Hexagonal)
             ),
-            Ok(m.default_setting()),
+            Ok(m.standard_setting()),
             "{symbol}"
         );
     }
@@ -135,7 +138,8 @@ fn a_symbol_names_a_setting_of_its_class_among_those_with_the_criterion() {
             )
             .unwrap_err()
             .to_string(),
-        "\"312\" is not the symbol of a setting of 32 with rhombohedral axes"
+        "CrystalClass::setting_with: \"312\" is not the symbol of a setting of 32 with \
+         rhombohedral axes"
     );
     assert!(matches!(
         CrystalClass::_6OverMmm.setting_with(
@@ -149,7 +153,7 @@ fn a_symbol_names_a_setting_of_its_class_among_those_with_the_criterion() {
         m.setting_with(SettingQuery::new().symbol("mm2"))
             .unwrap_err()
             .to_string(),
-        "\"mm2\" is not the symbol of a setting of -3m"
+        "CrystalClass::setting_with: \"mm2\" is not the symbol of a setting of -3m"
     );
     // A Shubnikov symbol that reads as another group in Hermann–Mauguin is refused, as reading
     // the class refuses it.

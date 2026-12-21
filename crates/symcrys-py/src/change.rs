@@ -3,12 +3,15 @@
 
 use pyo3::prelude::{Bound, PyAny, PyAnyMethods, PyResult, Python, pyclass, pymethods};
 use pyo3::types::PyType;
-use symcrys::{CoordinateChange as Change, Rational, Tolerance};
+use symcrys::{CoordinateChange as Change, Hkl as CrateHkl, Rational, Tolerance, Uvw as CrateUvw};
 
 use crate::boundary::{
     GivenAs, Keyword, Kind, MatrixInput, Of, Place, Refusal, Result, Takes, VectorInput,
-    by_dimension, count, dimension, float, matrix_result, type_name, vector_result,
+    by_dimension, count, dimension, matrix_result, tolerance_of, type_name, vector_result,
 };
+use crate::dimensions::Pick;
+use crate::indices::{AnyHkl, AnyUvw};
+use crate::vectors::{direct, reciprocal, with_coefficients};
 
 /// The crate's change of the dimension 1, 2 or 3.
 #[derive(Clone, Copy, PartialEq)]
@@ -191,10 +194,7 @@ impl CoordinateChange {
         let linear = MatrixInput::read(linear, place, Takes::Real)?;
         let n = dimension_of(&linear, place)?;
         let shift = VectorInput::read(shift, Place::argument(OPERATION, "shift"), Takes::Real)?;
-        let tolerance = tolerance
-            .0
-            .map(|t| float(&t, Place::argument(OPERATION, "tolerance")))
-            .transpose()?;
+        let tolerance = tolerance_of(tolerance, OPERATION)?;
         by_dimension!(n, read(linear, shift, tolerance, OPERATION)).map(Self)
     }
 
@@ -328,6 +328,65 @@ impl CoordinateChange {
         }
         let x = VectorInput::read(x, Place::argument(OPERATION, "x"), Takes::Number)?;
         with_change!(&self.0, of(py, x))
+    }
+
+    /// The coefficients [uvw]′ = Q[uvw] in the new basis of a vector of direct space `uvw`: a
+    /// lattice direction, a `Uvw`, or a vector by its coefficients, an array-like, of the
+    /// dimension of the change (ITA 2016 eq. (1.5.2.3), p. 83). The origin shift does not change
+    /// them. Of a `Uvw` and of an exact vector, of `int` and `Fraction`, exact, in general
+    /// fractions, neither scaled nor rounded; of a vector with a `float`, in floating point.
+    ///
+    /// Raises `OverflowError` where an exact coefficient does not fit, `NotFiniteError` for a
+    /// coefficient in floating point that is not finite, `OutOfRangeError` where one in floating
+    /// point exceeds the range of floating point or a non-zero one underflows to zero, `ValueError`
+    /// for a vector of another dimension, and `TypeError` for a value of another type.
+    ///
+    /// >>> from symcrys import Uvw
+    /// >>> doubled = CoordinateChange.from_linear([[2, 0], [0, 1]])
+    /// >>> doubled.direction(Uvw(1, 0))
+    /// array([Fraction(1, 2), Fraction(0, 1)], dtype=object)
+    /// >>> doubled.direction([1.0, 0.0])
+    /// array([0.5, 0. ])
+    fn direction<'py>(&self, py: Python<'py>, uvw: &Bound<'_, PyAny>) -> Result<Bound<'py, PyAny>> {
+        const OPERATION: &str = "CoordinateChange.direction";
+        fn of<'py, const N: usize>(
+            c: &Change<N>,
+            py: Python<'py>,
+            uvw: &Bound<'_, PyAny>,
+        ) -> Result<Bound<'py, PyAny>>
+        where
+            CrateUvw<N>: Pick<AnyUvw>,
+        {
+            let uvw = direct::<N>(uvw, Place::argument(OPERATION, "uvw"), THE_CHANGE)?;
+            with_coefficients!(uvw, |v| vector_result(py, &c.direction(v).of(OPERATION)?))
+        }
+        with_change!(&self.0, of(py, uvw))
+    }
+
+    /// The coefficients (hkl)′ = (hkl)P in the new reciprocal basis of a vector of reciprocal
+    /// space `hkl`: the Miller indices of a face, an `Hkl`, or a vector by its coefficients, an
+    /// array-like, of the dimension of the change (ITA 2016 eq. (1.5.2.2), p. 83), as `direction`
+    /// gives them.
+    ///
+    /// Raises as `direction`.
+    ///
+    /// >>> from symcrys import Hkl
+    /// >>> CoordinateChange.from_linear([[2, 0], [0, 1]]).face(Hkl(1, 0))
+    /// array([Fraction(2, 1), Fraction(0, 1)], dtype=object)
+    fn face<'py>(&self, py: Python<'py>, hkl: &Bound<'_, PyAny>) -> Result<Bound<'py, PyAny>> {
+        const OPERATION: &str = "CoordinateChange.face";
+        fn of<'py, const N: usize>(
+            c: &Change<N>,
+            py: Python<'py>,
+            hkl: &Bound<'_, PyAny>,
+        ) -> Result<Bound<'py, PyAny>>
+        where
+            CrateHkl<N>: Pick<AnyHkl>,
+        {
+            let hkl = reciprocal::<N>(hkl, Place::argument(OPERATION, "hkl"), THE_CHANGE)?;
+            with_coefficients!(hkl, |h| vector_result(py, &c.face(h).of(OPERATION)?))
+        }
+        with_change!(&self.0, of(py, hkl))
     }
 
     /// The metric tensor G′ = `PᵀGP` in the new basis of the metric tensor `g` in the old one, an

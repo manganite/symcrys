@@ -87,7 +87,8 @@ fn same_up_to_orientation(a: &str, b: &str, system: &str) -> bool {
 fn every_symbol_of_the_table_of_magnetic_point_groups_is_read_as_its_group() {
     // Table 1.5.2.3: the classes (Schoenflies G) and black-and-white groups (G(H)), each with its
     // short symbol, which is its key.
-    let groups: Vec<(String, String, String)> = rows("references/itc/vol-d-table-1.5.2.3.md")
+    let groups: Vec<(String, String, String)> = common::magnetic::table_1_5_2_3()
+        .rows
         .into_iter()
         .map(|r| (r[0].clone(), r[1].clone(), r[3].clone()))
         .collect();
@@ -134,7 +135,12 @@ fn every_symbol_of_the_table_of_magnetic_point_groups_is_read_as_its_group() {
             Ok(class_key)
         );
     }
-    assert_eq!((count, seen.len()), (122, 122));
+    // All the magnetic point groups (p. 113), once each.
+    let all = common::printed_number(
+        "references/itc/vol-d-table-1.5.2.4.md",
+        "Magnetic point groups",
+    );
+    assert_eq!((count, seen.len()), (all, all));
     // The erratum as printed names no group.
     assert!("2'2'".parse::<MagneticPointGroup>().is_err());
 }
@@ -142,14 +148,21 @@ fn every_symbol_of_the_table_of_magnetic_point_groups_is_read_as_its_group() {
 #[test]
 fn every_symbol_of_the_magnetoelectric_table_is_read_as_one_group() {
     let mut seen = BTreeSet::new();
-    for row in rows("references/itc/vol-d-table-1.5.8.3.md") {
+    for row in common::magnetic::table_1_5_8_3().rows {
         for symbol in row[3].split(", ") {
             let read: MagneticPointGroup =
                 symbol.parse().unwrap_or_else(|e| panic!("{symbol}: {e}"));
             seen.insert(read);
         }
     }
-    assert_eq!(seen.len(), 122);
+    // All the magnetic point groups (p. 113).
+    assert_eq!(
+        seen.len(),
+        common::printed_number(
+            "references/itc/vol-d-table-1.5.2.4.md",
+            "Magnetic point groups"
+        )
+    );
 }
 
 #[test]
@@ -199,7 +212,7 @@ fn a_symbol_of_no_group_is_refused() {
 
 #[test]
 fn a_schoenflies_symbol_names_a_group_and_no_setting() {
-    // The group is read; the setting is refused, and the default setting is that of the group.
+    // The group is read; the setting is refused, and the standard setting is that of the group.
     assert_eq!("D3".parse::<CrystalClass>(), Ok(CrystalClass::_32));
     assert!(matches!(
         "D3".parse::<symcrys::Setting<CrystalClass>>(),
@@ -207,7 +220,7 @@ fn a_schoenflies_symbol_names_a_group_and_no_setting() {
     ));
     assert_eq!(
         "D3".parse::<CrystalClass>()
-            .map(|c| c.default_setting().number()),
+            .map(|c| c.standard_setting().number()),
         Ok(1)
     );
 }

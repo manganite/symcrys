@@ -50,7 +50,7 @@ fn apart(p: &Vector<f64, 2>, q: &Vector<f64, 2>) -> f64 {
 proptest! {
     #[test]
     fn orbit_and_site_symmetry_divide_the_group(g in group(), x in exact_point()) {
-        let s = g.default_setting();
+        let s = g.standard_setting();
         let site = s.site_symmetry(x).unwrap();
         let orbit = s.orbit(x).unwrap();
         prop_assert_eq!(orbit.len() * site.operations.len(), s.operations().len());
@@ -60,7 +60,7 @@ proptest! {
 
     #[test]
     fn the_site_symmetry_of_an_image_is_the_conjugate(g in group(), x in exact_point()) {
-        let s = g.default_setting();
+        let s = g.standard_setting();
         let ops = s.operations();
         let site = s.site_symmetry(x).unwrap();
         let position = s.wyckoff_position(x).unwrap();
@@ -84,7 +84,7 @@ proptest! {
         x in exact_point(),
         shift in (-3..=3_i32, -3..=3_i32),
     ) {
-        let s = g.default_setting();
+        let s = g.standard_setting();
         let moved = x
             .checked_add(&Vector::new([Rational::from(shift.0), Rational::from(shift.1)]))
             .unwrap();
@@ -98,7 +98,7 @@ proptest! {
         p in (-2.0..2.0_f64, -2.0..2.0_f64),
         t in 1e-9..0.2_f64,
     ) {
-        let s = g.default_setting();
+        let s = g.standard_setting();
         let point = Vector::new([p.0, p.1]);
         let tolerance = Tolerance::<Points>::new(t).unwrap();
         let site = s.site_symmetry_with(point, tolerance).unwrap();
@@ -126,7 +126,7 @@ proptest! {
         t in 1e-6..0.1_f64,
         factor in 1.0..4.0_f64,
     ) {
-        let s = g.default_setting();
+        let s = g.standard_setting();
         let point = Vector::new([p.0, p.1]);
         let small = Tolerance::<Points>::new(t).unwrap();
         let large = Tolerance::<Points>::new(t * factor).unwrap();
@@ -142,7 +142,7 @@ fn a_point_within_rounding_of_its_tolerance_from_a_mirror_line_lies_on_it() {
     // In p4gm the point 0.50008,0.00006, as the binary numbers given, lies 10⁻⁵ minus about 10⁻¹⁷
     // from the mirror line x,x+1/2, per coordinate: on it at the tolerance 10⁻⁵, in the position
     // c of multiplicity 4, decided exactly.
-    let s = PlaneGroup::P4gm.default_setting();
+    let s = PlaneGroup::P4gm.standard_setting();
     let t = Tolerance::<Points>::new(1e-5).unwrap();
     let x = Vector::new([0.50008, 0.00006]);
     let c = s

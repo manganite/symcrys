@@ -107,7 +107,7 @@ test('the fourth-rank tensors of the crystal classes have the printed numbers of
 test('the piezoelectric tensor of -43m has d14 = d25 = d36 alone', () => {
   // Yariv 1975, Table 16.1 (pp. 410–411): d_xyz = d_xzy = d_yzx = d_yxz = d_zxy = d_zyx, the
   // components 5, 7, 11, 15, 19 and 21 in base 3.
-  const form = CrystalClass.of('-43m').defaultSetting().tensorForm(PIEZOELECTRIC);
+  const form = CrystalClass.of('-43m').standardSetting().tensorForm(PIEZOELECTRIC);
   assert.equal(form.rank(), 'Three');
   assert.deepEqual(form.parameters(), [[0, 1, 2]]);
   const nonZero = form.basis()[0].flatMap((x, i) => (x === 0 ? [] : [[i, x]]));
@@ -116,7 +116,7 @@ test('the piezoelectric tensor of -43m has d14 = d25 = d36 alone', () => {
   assert.equal(form.relations().length, 26);
   for (const row of form.relations()) assert.equal(row.length, 27);
   // The same form from the operations of the class written to six decimals.
-  const group = new CartesianGroup(rounded(CrystalClass.of('-43m').defaultSetting()), { tolerance: 1e-5 });
+  const group = new CartesianGroup(rounded(CrystalClass.of('-43m').standardSetting()), { tolerance: 1e-5 });
   assert.ok(group.tensorForm(PIEZOELECTRIC).equals(form));
 });
 
@@ -134,11 +134,11 @@ test('a magnetic Cartesian group has the printed time-odd form', () => {
   // A specification of the other kind, a property of the other kind, a group of the plane.
   throwsError(() => group.tensorForm(PYROELECTRIC), TypeError, 'CartesianGroup.tensorForm');
   throwsError(() => group.tensorForm('Pyroelectric'), TypeError, 'CartesianGroup.tensorForm');
-  const plain = CrystalClass.of('2').defaultSetting().cartesianGroup();
+  const plain = CrystalClass.of('2').standardSetting().cartesianGroup();
   throwsError(() => plain.tensorForm(ferromagnetic), TypeError, 'CartesianGroup.tensorForm');
   throwsError(() => plain.allowsProperty('Ferromagnetic'), TypeError, 'CartesianGroup.allowsProperty');
   throwsError(() => plain.allowsProperty(7), TypeError, 'CartesianGroup.allowsProperty');
-  const plane = PlanePointGroup.of('4mm').defaultSetting().cartesianGroup();
+  const plane = PlanePointGroup.of('4mm').standardSetting().cartesianGroup();
   throwsError(() => plane.tensorForm(PYROELECTRIC), RangeError, 'CartesianGroup.tensorForm');
   assert.throws(
     () => plane.tensorForm(PYROELECTRIC),
@@ -149,7 +149,7 @@ test('a magnetic Cartesian group has the printed time-odd form', () => {
 });
 
 test('the tensor forms of a setting take the specification of the family', () => {
-  const setting = CrystalClass.of('6mm').defaultSetting();
+  const setting = CrystalClass.of('6mm').standardSetting();
   const form = setting.tensorForm(PYROELECTRIC);
   // 6mm: a pyroelectric vector along [001] (ITA 2016 Table 3.2.2.1, p. 738).
   assert.deepEqual(form.basis(), [[0, 0, 1]]);
@@ -157,7 +157,7 @@ test('the tensor forms of a setting take the specification of the family', () =>
   throwsError(() => setting.tensorForm(MagneticTensorSpec.from(PYROELECTRIC)), TypeError, 'Setting.tensorForm');
   throwsError(() => setting.tensorForm({ rank: 'One' }), TypeError, 'Setting.tensorForm');
   throwsError(
-    () => PlanePointGroup.of('4mm').defaultSetting().tensorForm(PYROELECTRIC),
+    () => PlanePointGroup.of('4mm').standardSetting().tensorForm(PYROELECTRIC),
     TypeError,
     'Setting.tensorForm',
   );
@@ -249,10 +249,10 @@ test('a specification is checked by the crate, compared and read back from JSON'
 });
 
 test('a form reads back from JSON and refuses parts the crate never gives together', () => {
-  const form = CrystalClass.of('mm2').defaultSetting().tensorForm(PIEZOELECTRIC);
+  const form = CrystalClass.of('mm2').standardSetting().tensorForm(PIEZOELECTRIC);
   const json = JSON.parse(JSON.stringify(form));
   assert.ok(TensorForm.fromJSON(json).equals(form));
-  assert.ok(!form.equals(CrystalClass.of('222').defaultSetting().tensorForm(PIEZOELECTRIC)));
+  assert.ok(!form.equals(CrystalClass.of('222').standardSetting().tensorForm(PIEZOELECTRIC)));
   throwsError(() => form.equals(json), TypeError, 'TensorForm.equals');
   throwsError(() => TensorForm.fromJSON([]), TypeError, 'TensorForm.fromJSON');
   throwsError(() => TensorForm.fromJSON({ ...json, rank: 'Five' }), TypeError, 'TensorForm.fromJSON');
@@ -273,6 +273,7 @@ test('a tensor is checked within the tolerance and turned into another frame', (
   const symmetric = new TensorSpec('Two', 'Polar', 'TotallySymmetric');
   assert.deepEqual(new Tensor(symmetric, [1, 2, 2, 3]).components(), [1, 2, 2, 3]);
   throwsKind(() => new Tensor(symmetric, [1, 2, 2.5, 3]), 'NotIntrinsicallySymmetric', {
+    operation: 'Tensor',
     component: 1,
     partner: 2,
     // Each component relative to the largest, as the crate compares them.
@@ -295,7 +296,11 @@ test('a tensor is checked within the tolerance and turned into another frame', (
   throwsError(() => new Tensor('Two', [1]), TypeError, 'Tensor');
   // A tensor of rank 0 has one component in every dimension: the dimension is given.
   const scalar = new TensorSpec('Zero', 'Polar', 'General');
-  throwsError(() => new Tensor(scalar, [5]), RangeError, 'Tensor');
+  assert.throws(() => new Tensor(scalar, [5]), (e) => {
+    assert.equal(e.constructor, RangeError, String(e));
+    assert.equal(e.message, 'Tensor: a tensor of rank 0 has one component in every dimension: pass { dimension: 1, 2 or 3 }');
+    return true;
+  });
   const five = new Tensor(scalar, [5], { dimension: 2 });
   assert.equal(JSON.parse(JSON.stringify(five)).dimension, 2);
   assert.ok(!five.equals(new Tensor(scalar, [5], { dimension: 3 })));
@@ -332,12 +337,24 @@ test('a tensor is checked within the tolerance and turned into another frame', (
   assert.equal(JSON.parse(JSON.stringify(rotated)).tolerance, 1e-3);
   assert.ok(Tensor.fromJSON(JSON.parse(JSON.stringify(rotated))).equals(rotated));
   throwsKind(() => Tensor.fromJSON({ ...json, tolerance: undefined }), 'NotIntrinsicallySymmetric', {
+    operation: 'Tensor.fromJSON',
     component: 1,
     partner: 2,
     deviation: Math.abs(2 / 3 - (2 + 1e-4) / 3),
   });
   throwsError(() => Tensor.fromJSON(null), TypeError, 'Tensor.fromJSON');
   throwsError(() => held.equals(json), TypeError, 'Tensor.equals');
+});
+
+test('a rotated tensor reads back from its JSON form', () => {
+  // t₀₁ = 1.8·10⁻⁵ against t₁₀ = 0, within the default tolerance of the largest component 2;
+  // turned by 45°, the result has the intrinsic symmetry exactly.
+  const c = Math.sqrt(0.5);
+  const tensor = new Tensor(new TensorSpec('Two', 'Polar', 'TotallySymmetric'), [2, 1.8e-5, 0, 0]);
+  const rotated = tensor.rotated(new OrthogonalMatrix([[c, -c], [c, c]]));
+  const [, xy, yx] = rotated.components();
+  assert.equal(xy, yx);
+  assert.ok(Tensor.fromJSON(JSON.parse(JSON.stringify(rotated))).equals(rotated));
 });
 
 test("Voigt's notation is that of print", () => {

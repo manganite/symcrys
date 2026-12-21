@@ -9,11 +9,13 @@ import {
   entriesOf,
   jsonAscending,
   jsonByte,
+  jsonDimension,
   jsonDirection,
   jsonFieldsOfKind,
   jsonIndex,
   jsonInteger,
   jsonIntegers,
+  jsonOfDimension,
   jsonVector,
   numbers,
   rows,
@@ -22,8 +24,9 @@ import { Coordinates, readCoordinates, writeCoordinates } from './coordinates.js
 import { call, within } from './errors.js';
 import { Flat, Input } from './flat.js';
 import { Uvw } from './indices.js';
+import * as members from './members.js';
 import { Rational } from './rational.js';
-import { GIVEN, describe, frozen, given, instance, jsonObject, onlyOf, sameNumbers, sameRationals } from './values.js';
+import { GIVEN, describe, frozen, given, instance, jsonObject, onlyOf, optional, sameNumbers, sameOptional, sameRationals } from './values.js';
 
 /**
  * The kind of a symmetry element, named after its defining operation (ITA 2016 Table 1.2.3.1,
@@ -37,7 +40,7 @@ import { GIVEN, describe, frozen, given, instance, jsonObject, onlyOf, sameNumbe
  * import { PlaneGroup } from 'symcrys';
  * import type { SymmetryElementKind } from 'symcrys';
  *
- * const kinds: SymmetryElementKind[] = PlaneGroup.of('p2mg').defaultSetting().symmetryElements().map((e) => e.kind);
+ * const kinds: SymmetryElementKind[] = PlaneGroup.of('p2mg').standardSetting().symmetryElements().map((e) => e.kind);
  * kinds; // => ['Rotation', 'Rotation', 'Rotation', 'Rotation', 'Mirror', 'Mirror', 'Glide', 'Glide']
  * ```
  */
@@ -46,6 +49,18 @@ export type SymmetryElementKind =
 
 /** The functions of {@link SymmetryElementKind}, each the crate's. */
 export const SymmetryElementKind: {
+  /**
+   * The six kinds of symmetry element, in the order of the variants, which
+   * {@link SymmetryElementKind.compare} follows.
+   *
+   * @example
+   * ```ts
+   * import { SymmetryElementKind } from 'symcrys';
+   *
+   * SymmetryElementKind.ALL; // => ['Mirror', 'Glide', 'Rotation', 'Screw', 'Rotoinversion', 'Centre']
+   * ```
+   */
+  readonly ALL: readonly SymmetryElementKind[];
   /**
    * Compares two kinds in the order of the crate, that of their variants: -1, 0 or 1.
    *
@@ -59,6 +74,7 @@ export const SymmetryElementKind: {
    */
   compare(a: SymmetryElementKind, b: SymmetryElementKind): -1 | 0 | 1;
 } = Object.freeze({
+  ALL: members.SymmetryElementKind,
   compare: (a: SymmetryElementKind, b: SymmetryElementKind) =>
     call(() => native.symmetry_element_kind_compare(a, b)),
 });
@@ -125,7 +141,7 @@ function elementInput(e: SymmetryElement, operation: string): Float64Array {
  *
  * // p2mg: the twofold points 0,0 and 1/2,0, the mirror lines 1/4,y and 3/4,y and the glide line
  * // x,0 (ITC Vol. E, p. 38).
- * FriezeGroup.of('p2mg').defaultSetting().symmetryElements().map((e) => `${e.kind} ${e.location}`); // => ['Rotation 0,0', 'Rotation 1/2,0', 'Mirror 1/4,y', 'Mirror 3/4,y', 'Glide x,0']
+ * FriezeGroup.of('p2mg').standardSetting().symmetryElements().map((e) => `${e.kind} ${e.location}`); // => ['Rotation 0,0', 'Rotation 1/2,0', 'Mirror 1/4,y', 'Mirror 3/4,y', 'Glide x,0']
  * ```
  */
 export class SymmetryElement {
@@ -136,7 +152,7 @@ export class SymmetryElement {
    * ```ts
    * import { LineGroup } from 'symcrys';
    *
-   * LineGroup.of('pm').defaultSetting().symmetryElements()[0]?.kind; // => 'Mirror'
+   * LineGroup.of('pm').standardSetting().symmetryElements()[0]?.kind; // => 'Mirror'
    * ```
    */
   readonly kind: SymmetryElementKind;
@@ -149,7 +165,7 @@ export class SymmetryElement {
    * ```ts
    * import { PlaneGroup } from 'symcrys';
    *
-   * PlaneGroup.of('p6').defaultSetting().symmetryElements().map((e) => e.n); // => [6, 3, 3, 2, 2, 2]
+   * PlaneGroup.of('p6').standardSetting().symmetryElements().map((e) => e.n); // => [6, 3, 3, 2, 2, 2]
    * ```
    */
   readonly n: number;
@@ -162,7 +178,7 @@ export class SymmetryElement {
    * ```ts
    * import { PlaneGroup } from 'symcrys';
    *
-   * PlaneGroup.of('pg').defaultSetting().symmetryElements()[0]?.location.toString(); // => '0,y'
+   * PlaneGroup.of('pg').standardSetting().symmetryElements()[0]?.location.toString(); // => '0,y'
    * ```
    */
   readonly location: Coordinates;
@@ -176,7 +192,7 @@ export class SymmetryElement {
    * ```ts
    * import { PlaneGroup } from 'symcrys';
    *
-   * PlaneGroup.of('pm').defaultSetting().symmetryElements()[0]?.axis?.toString(); // => '[10]'
+   * PlaneGroup.of('pm').standardSetting().symmetryElements()[0]?.axis?.toString(); // => '[10]'
    * ```
    */
   readonly axis: Uvw | undefined;
@@ -189,7 +205,7 @@ export class SymmetryElement {
    * ```ts
    * import { PlaneGroup } from 'symcrys';
    *
-   * PlaneGroup.of('pg').defaultSetting().symmetryElements()[0]?.intrinsicTranslation?.map(String); // => ['0', '1/2']
+   * PlaneGroup.of('pg').standardSetting().symmetryElements()[0]?.intrinsicTranslation?.map(String); // => ['0', '1/2']
    * ```
    */
   readonly intrinsicTranslation: readonly Rational[] | undefined;
@@ -201,7 +217,7 @@ export class SymmetryElement {
    * ```ts
    * import { CrystalClass } from 'symcrys';
    *
-   * CrystalClass.of('-4').defaultSetting().symmetryElements()[0]?.inversionPoint?.map(String); // => ['0', '0', '0']
+   * CrystalClass.of('-4').standardSetting().symmetryElements()[0]?.inversionPoint?.map(String); // => ['0', '0', '0']
    * ```
    */
   readonly inversionPoint: readonly Rational[] | undefined;
@@ -214,7 +230,7 @@ export class SymmetryElement {
    * ```ts
    * import { PlaneGroup } from 'symcrys';
    *
-   * PlaneGroup.of('p4').defaultSetting().symmetryElements()[0]?.hasTimeReversal; // => false
+   * PlaneGroup.of('p4').standardSetting().symmetryElements()[0]?.hasTimeReversal; // => false
    * ```
    */
   readonly hasTimeReversal: boolean;
@@ -254,7 +270,7 @@ export class SymmetryElement {
    * ```ts
    * import { PlaneGroup, SymmetryElement } from 'symcrys';
    *
-   * const [glide] = PlaneGroup.of('pg').defaultSetting().symmetryElements();
+   * const [glide] = PlaneGroup.of('pg').standardSetting().symmetryElements();
    * SymmetryElement.fromJSON(JSON.parse(JSON.stringify(glide))).equals(glide!); // => true
    * ```
    */
@@ -280,11 +296,9 @@ export class SymmetryElement {
       const axis = fields['axis'] === undefined ? undefined : Uvw.fromJSON(fields['axis']);
       if (axis !== undefined) {
         jsonDirection(axis.indices, 'axis', operation);
-        if (axis.indices.length !== dimension) {
-          throw new RangeError(`${operation}: axis is not of the dimension ${dimension} of the location`);
-        }
+        jsonOfDimension(axis.indices.length, 'axis', dimension, 'location', operation);
       }
-      const vector = (name: string) => jsonVector(fields[name], name, dimension, 'the location', operation);
+      const vector = (name: string) => jsonVector(fields[name], name, dimension, 'location', operation);
       const intrinsicTranslation = vector('intrinsicTranslation');
       const inversionPoint = vector('inversionPoint');
       // The axis as the crate's `SymmetryElement::axis` has it: the normal of a mirror or glide,
@@ -319,7 +333,7 @@ export class SymmetryElement {
    * ```ts
    * import { PlaneGroup } from 'symcrys';
    *
-   * PlaneGroup.of('p2mm').defaultSetting().symmetryElements().map((e) => e.dimension()); // => [0, 0, 0, 0, 1, 1, 1, 1]
+   * PlaneGroup.of('p2mm').standardSetting().symmetryElements().map((e) => e.dimension()); // => [0, 0, 0, 0, 1, 1, 1, 1]
    * ```
    */
   dimension(): number {
@@ -336,7 +350,7 @@ export class SymmetryElement {
    * ```ts
    * import { LineGroup } from 'symcrys';
    *
-   * JSON.stringify(LineGroup.of('pm').defaultSetting().symmetryElements()[0]); // => '{"kind":"Mirror","n":2,"location":{"linear":[[0]],"constant":[{"numerator":0,"denominator":1}]},"axis":{"indices":[1]},"hasTimeReversal":false}'
+   * JSON.stringify(LineGroup.of('pm').standardSetting().symmetryElements()[0]); // => '{"kind":"Mirror","n":2,"location":{"linear":[[0]],"constant":[{"numerator":0,"denominator":1}]},"axis":{"indices":[1]},"hasTimeReversal":false}'
    * ```
    */
   toJSON(): {
@@ -352,9 +366,9 @@ export class SymmetryElement {
       kind: this.kind,
       n: this.n,
       location: this.location,
-      ...(this.axis === undefined ? {} : { axis: this.axis }),
-      ...(this.intrinsicTranslation === undefined ? {} : { intrinsicTranslation: this.intrinsicTranslation }),
-      ...(this.inversionPoint === undefined ? {} : { inversionPoint: this.inversionPoint }),
+      ...optional('axis', this.axis),
+      ...optional('intrinsicTranslation', this.intrinsicTranslation),
+      ...optional('inversionPoint', this.inversionPoint),
       hasTimeReversal: this.hasTimeReversal,
     };
   }
@@ -368,21 +382,19 @@ export class SymmetryElement {
    * ```ts
    * import { PlaneGroup } from 'symcrys';
    *
-   * const [a, b] = PlaneGroup.of('p2mm').defaultSetting().symmetryElements();
+   * const [a, b] = PlaneGroup.of('p2mm').standardSetting().symmetryElements();
    * a?.equals(a); // => true
    * a?.equals(b!); // => false
    * ```
    */
   equals(other: SymmetryElement): boolean {
     const o = instance(other, SymmetryElement, 'other', 'SymmetryElement.equals');
-    const sameAxis =
-      this.axis === undefined || o.axis === undefined ? this.axis === o.axis : this.axis.equals(o.axis);
     return (
       o.kind === this.kind &&
       o.n === this.n &&
       o.#dimension === this.#dimension &&
       o.location.equals(this.location) &&
-      sameAxis &&
+      sameOptional(this.axis, o.axis, (a, b) => a.equals(b)) &&
       sameRationals(o.intrinsicTranslation, this.intrinsicTranslation) &&
       sameRationals(o.inversionPoint, this.inversionPoint) &&
       o.hasTimeReversal === this.hasTimeReversal
@@ -402,7 +414,7 @@ export class SymmetryElement {
  * import type { Inequality } from 'symcrys';
  *
  * // 0 ≤ x ≤ 1/2 of p2mm: −x ≤ 0 and 2x ≤ 1.
- * const inequalities: readonly Inequality[] = FriezeGroup.of('p2mm').defaultSetting().asymmetricUnit().inequalities();
+ * const inequalities: readonly Inequality[] = FriezeGroup.of('p2mm').standardSetting().asymmetricUnit().inequalities();
  * inequalities.slice(0, 2); // => [{ coefficients: [-1, 0], bound: 0 }, { coefficients: [2, 0], bound: 1 }]
  * ```
  */
@@ -424,7 +436,7 @@ export interface Inequality {
  * import type { Facet } from 'symcrys';
  *
  * // The end points 0 and 1/2 of the asymmetric unit of pm.
- * const facets: readonly Facet[] = LineGroup.of('pm').defaultSetting().asymmetricUnit().facets();
+ * const facets: readonly Facet[] = LineGroup.of('pm').standardSetting().asymmetricUnit().facets();
  * facets; // => [{ inequality: 0, vertices: [0] }, { inequality: 1, vertices: [1] }]
  * ```
  */
@@ -465,7 +477,7 @@ export function unitOf(data: Float64Array): AsymmetricUnit {
  * import { PlaneGroup } from 'symcrys';
  *
  * // p4mm: 0 ≤ x ≤ 1/2; 0 ≤ y ≤ 1/2; x ≤ y (ITA 2016, p. 186), the triangle 0,0; 1/2,1/2; 0,1/2.
- * const unit = PlaneGroup.of('p4mm').defaultSetting().asymmetricUnit();
+ * const unit = PlaneGroup.of('p4mm').standardSetting().asymmetricUnit();
  * unit.vertices().map((v) => v.map(String).join(',')); // => ['0,0', '1/2,1/2', '0,1/2']
  * ```
  */
@@ -509,7 +521,7 @@ export class AsymmetricUnit {
    * ```ts
    * import { AsymmetricUnit, PlaneGroup } from 'symcrys';
    *
-   * const unit = PlaneGroup.of('p3m1').defaultSetting().asymmetricUnit();
+   * const unit = PlaneGroup.of('p3m1').standardSetting().asymmetricUnit();
    * AsymmetricUnit.fromJSON(JSON.parse(JSON.stringify(unit))).equals(unit); // => true
    * ```
    */
@@ -539,10 +551,11 @@ export class AsymmetricUnit {
           bound: jsonInteger(f['bound'], `the bound of inequality ${i}`, operation),
         };
       });
-      const dimension = inequalities[0]?.coefficients.length;
-      if (dimension === undefined || dimension < 1 || dimension > 3) {
-        throw new RangeError(`${operation}: the inequalities are at least one, of 1 to 3 coefficients`);
+      const first = inequalities[0];
+      if (first === undefined) {
+        throw new RangeError(`${operation}: inequalities holds at least one entry`);
       }
+      const dimension = jsonDimension(first.coefficients.length, 'the coefficients of inequality 0', operation);
       const vertices = array('vertices').map((v) => {
         if (!Array.isArray(v)) {
           throw new TypeError(`${operation}: a vertex must be an array, not ${describe(v)}`);
@@ -550,13 +563,12 @@ export class AsymmetricUnit {
         return Object.freeze(entriesOf(v).map((x) => Rational.fromJSON(x)));
       });
       const directions = array('directions').map((d) => integers(d, 'a direction'));
-      if (
-        inequalities.some((e) => e.coefficients.length !== dimension) ||
-        vertices.some((v) => v.length !== dimension) ||
-        directions.some((d) => d.length !== dimension)
-      ) {
-        throw new RangeError(`${operation}: the inequalities, vertices and directions are of one dimension`);
-      }
+      const of = 'the coefficients of inequality 0';
+      inequalities.forEach((e, i) =>
+        jsonOfDimension(e.coefficients.length, `the coefficients of inequality ${i}`, dimension, of, operation),
+      );
+      vertices.forEach((v, i) => jsonOfDimension(v.length, `vertex ${i}`, dimension, of, operation));
+      directions.forEach((d, i) => jsonOfDimension(d.length, `direction ${i}`, dimension, of, operation));
       const facets = array('facets').map((x) => {
         const f = jsonObject(x, 'Facet', '{ inequality, vertices }', operation);
         return {
@@ -592,7 +604,7 @@ export class AsymmetricUnit {
    * ```ts
    * import { PlaneGroup } from 'symcrys';
    *
-   * PlaneGroup.of('p4mm').defaultSetting().asymmetricUnit().edges(); // => [4, 3, 0]
+   * PlaneGroup.of('p4mm').standardSetting().asymmetricUnit().edges(); // => [4, 3, 0]
    * ```
    */
   edges(): readonly number[] {
@@ -609,7 +621,7 @@ export class AsymmetricUnit {
    * import { LineGroup } from 'symcrys';
    *
    * // 0 ≤ x ≤ 1/2 of pm (Litvin 2007, Table 3-1D).
-   * LineGroup.of('pm').defaultSetting().asymmetricUnit().inequalities(); // => [{ coefficients: [-1], bound: 0 }, { coefficients: [2], bound: 1 }]
+   * LineGroup.of('pm').standardSetting().asymmetricUnit().inequalities(); // => [{ coefficients: [-1], bound: 0 }, { coefficients: [2], bound: 1 }]
    * ```
    */
   inequalities(): readonly Inequality[] {
@@ -624,7 +636,7 @@ export class AsymmetricUnit {
    * ```ts
    * import { LineGroup } from 'symcrys';
    *
-   * LineGroup.of('pm').defaultSetting().asymmetricUnit().vertices().map((v) => v.map(String)); // => [['0'], ['1/2']]
+   * LineGroup.of('pm').standardSetting().asymmetricUnit().vertices().map((v) => v.map(String)); // => [['0'], ['1/2']]
    * ```
    */
   vertices(): readonly (readonly Rational[])[] {
@@ -639,7 +651,7 @@ export class AsymmetricUnit {
    * ```ts
    * import { PlaneGroup } from 'symcrys';
    *
-   * PlaneGroup.of('p4mm').defaultSetting().asymmetricUnit().facets().length; // => 3
+   * PlaneGroup.of('p4mm').standardSetting().asymmetricUnit().facets().length; // => 3
    * ```
    */
   facets(): readonly Facet[] {
@@ -655,7 +667,7 @@ export class AsymmetricUnit {
    * import { FriezeGroup } from 'symcrys';
    *
    * // The half-strip 0 ≤ x ≤ 1/2, 0 ≤ y of p2mm.
-   * FriezeGroup.of('p2mm').defaultSetting().asymmetricUnit().directions(); // => [[0, 1]]
+   * FriezeGroup.of('p2mm').standardSetting().asymmetricUnit().directions(); // => [[0, 1]]
    * ```
    */
   directions(): readonly (readonly number[])[] {
@@ -670,7 +682,7 @@ export class AsymmetricUnit {
    * ```ts
    * import { LineGroup } from 'symcrys';
    *
-   * JSON.stringify(LineGroup.of('p1').defaultSetting().asymmetricUnit()); // => '{"inequalities":[{"coefficients":[-1],"bound":0},{"coefficients":[1],"bound":1}],"vertices":[[{"numerator":0,"denominator":1}],[{"numerator":1,"denominator":1}]],"facets":[{"inequality":0,"vertices":[0]},{"inequality":1,"vertices":[1]}],"directions":[]}'
+   * JSON.stringify(LineGroup.of('p1').standardSetting().asymmetricUnit()); // => '{"inequalities":[{"coefficients":[-1],"bound":0},{"coefficients":[1],"bound":1}],"vertices":[[{"numerator":0,"denominator":1}],[{"numerator":1,"denominator":1}]],"facets":[{"inequality":0,"vertices":[0]},{"inequality":1,"vertices":[1]}],"directions":[]}'
    * ```
    */
   toJSON(): {
@@ -685,7 +697,7 @@ export class AsymmetricUnit {
       vertices: this.#vertices,
       facets: this.#facets,
       directions: this.#directions,
-      ...(this.#edges === undefined ? {} : { edges: this.#edges }),
+      ...optional('edges', this.#edges),
     };
   }
 
@@ -697,7 +709,7 @@ export class AsymmetricUnit {
    * ```ts
    * import { FriezeGroup } from 'symcrys';
    *
-   * const unit = (symbol: string) => FriezeGroup.of(symbol).defaultSetting().asymmetricUnit();
+   * const unit = (symbol: string) => FriezeGroup.of(symbol).standardSetting().asymmetricUnit();
    * unit('p11m').equals(unit('p11g')); // => true
    * unit('p11m').equals(unit('p1')); // => false
    * ```
@@ -716,7 +728,7 @@ export class AsymmetricUnit {
         o.#facets.map((f) => [f.inequality, ...f.vertices]),
       ) &&
       sameNumbers(this.#directions, o.#directions) &&
-      (this.#edges === undefined ? o.#edges === undefined : o.#edges !== undefined && sameNumbers(this.#edges, o.#edges))
+      sameOptional(this.#edges, o.#edges, sameNumbers)
     );
   }
 

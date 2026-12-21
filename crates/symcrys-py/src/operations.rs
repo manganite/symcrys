@@ -14,6 +14,7 @@ use crate::boundary::{
     flag, matrix_result, object, reduced, remedy, text, vector_result,
 };
 use crate::change::{Any as AnyChange, CoordinateChange, OfDimension};
+use crate::descriptions::AffineOperationDescription;
 use crate::dimensions::Pick;
 use crate::indices::{AnyHkl, AnyUvw, Hkl, Uvw};
 
@@ -169,8 +170,21 @@ impl<const N: usize> Translation<N> for Vector<Rational, N> {
     }
 }
 
+impl AnyOp {
+    /// The dimension of the operation, whether it carries time reversal and whether it has a
+    /// translation part.
+    pub(crate) fn kind(&self) -> (usize, bool, bool) {
+        fn of<const N: usize, T: Reversal, W: Translation<N>>(
+            op: &Op<N, T, W>,
+        ) -> (usize, bool, bool) {
+            kind_of(op)
+        }
+        with_op!(self, of())
+    }
+}
+
 /// The kind of an operation, as a refusal names it: `a point operation without time reversal`, …
-fn kind_text(magnetic: bool, affine: bool) -> String {
+pub(crate) fn kind_text(magnetic: bool, affine: bool) -> String {
     format!(
         "{} operation {}",
         if affine { "an affine" } else { "a point" },
@@ -637,6 +651,41 @@ impl SymOp {
         with_op!(&self.0, of(py, hkl))
     }
 
+    /// The description of an affine operation without time reversal as ITA describes the
+    /// symmetry operations (ITA 2016 § 1.2.2.4, pp. 15–17), without a setting: its kind, its
+    /// linear part with the axis or normal of its own, its intrinsic translation and the location
+    /// of its symmetry element, exact.
+    ///
+    /// Raises `TypeError` for an operation of another kind, `InvalidInputError` where the linear
+    /// part is no operation of a crystallographic point group, and `OverflowError` where a part
+    /// of the description does not fit.
+    ///
+    /// >>> glide = SymOp.parse("-x+1,y+1/2", affine=True).describe()
+    /// >>> glide.kind, str(glide.location)
+    /// (<AffineOperationKind.GlideReflection: 'GlideReflection'>, '1/2,y')
+    fn describe<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+        const OPERATION: &str = "SymOp.describe";
+        match &self.0 {
+            AnyOp::Affine1(op) => {
+                AffineOperationDescription::result(py, op.describe().of(OPERATION)?)
+            }
+            AnyOp::Affine2(op) => {
+                AffineOperationDescription::result(py, op.describe().of(OPERATION)?)
+            }
+            AnyOp::Affine3(op) => {
+                AffineOperationDescription::result(py, op.describe().of(OPERATION)?)
+            }
+            other => {
+                let (_, magnetic, affine) = other.kind();
+                Err(Refusal::Type(format!(
+                    "{OPERATION}: the crate describes {}, where this one is {}",
+                    kind_text(false, true),
+                    kind_text(magnetic, affine)
+                )))
+            }
+        }
+    }
+
     /// The operation in the coordinate system that the change of coordinates `change` (P, p)
     /// leads to, of the dimension of the operation: (P, p)⁻¹(W, w)(P, p), W′ = P⁻¹WP and
     /// w′ = P⁻¹(w + (W − I)p) (ITA 2016 eqs. (1.5.2.12) and (1.5.2.13), p. 84). A point operation
@@ -748,10 +797,7 @@ impl SymOp {
 /// The refusal of an operation `other` of another kind or dimension than `this`, `(N, magnetic,
 /// affine)`, in a product.
 fn other_kind(this: &(usize, bool, bool), other: &AnyOp) -> Refusal {
-    fn of<const N: usize, T: Reversal, W: Translation<N>>(op: &Op<N, T, W>) -> (usize, bool, bool) {
-        kind_of(op)
-    }
-    let (n, magnetic, affine) = with_op!(other, of());
+    let (n, magnetic, affine) = other.kind();
     if (magnetic, affine) == (this.1, this.2) {
         Refusal::Value(format!(
             "SymOp.compose: other is of dimension {n}, where this operation is of dimension {}",

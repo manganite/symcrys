@@ -21,7 +21,7 @@ fn an_exact_point_gives_the_exact_distances_whose_doubles_the_point_in_floating_
     let q = Vector::new([r(1, 10), r(2, 7)]);
     let f = Vector::new([0.1, 2.0 / 7.0]);
     for &group in PlaneGroup::ALL {
-        let setting = group.default_setting();
+        let setting = group.standard_setting();
         let exact = setting.wyckoff_distances(q).unwrap();
         let float = setting.wyckoff_distances(f).unwrap();
         for (e, d) in exact.iter().zip(&float) {
@@ -43,7 +43,7 @@ fn an_exact_point_gives_the_exact_distances_whose_doubles_the_point_in_floating_
 #[test]
 fn a_point_on_a_position_has_the_distance_zero_and_is_its_own_nearest_point() {
     for &group in PlaneGroup::ALL {
-        let setting = group.default_setting();
+        let setting = group.standard_setting();
         for position in setting.wyckoff_positions() {
             // The first coordinates at x = 1/5, y = 2/7, in the cell.
             let c = &position.coordinates()[0];
@@ -75,11 +75,12 @@ fn hexagonal(a: f64) -> LatticeBasis<2> {
 
 #[test]
 fn a_basis_that_contradicts_the_cell_restrictions_is_refused_with_the_operation() {
-    let p4mm = PlaneGroup::P4mm.default_setting();
+    let p4mm = PlaneGroup::P4mm.standard_setting();
     let rectangular = LatticeBasis::new(Matrix::new([[1.0, 0.0], [0.0, 1.5]])).unwrap();
     let options = WyckoffDistanceOptions::default().lattice_basis(rectangular);
-    let Err(Error::MetricNotKept { index, deviation }) =
-        p4mm.wyckoff_distances_with(Vector::new([0.1, 0.2]), options)
+    let Err(Error::MetricNotKept {
+        index, deviation, ..
+    }) = p4mm.wyckoff_distances_with(Vector::new([0.1, 0.2]), options)
     else {
         panic!("a rectangular cell does not keep a fourfold rotation");
     };
@@ -99,7 +100,7 @@ fn euclidean_distances_in_a_hexagonal_cell_are_those_of_its_geometry() {
     // p6mm in a cell of edge 2: the point 1/2,0, the midpoint of an edge, lies 1 from the sixfold
     // points at its ends, on the twofold point itself, and 1/√3 from the threefold points, the
     // centres of the two triangles of edge 2 on that edge (their inradius 2/(2√3)).
-    let p6mm = PlaneGroup::P6mm.default_setting();
+    let p6mm = PlaneGroup::P6mm.standard_setting();
     let options = WyckoffDistanceOptions::default().lattice_basis(hexagonal(2.0));
     let found = p6mm
         .wyckoff_distances_with(Vector::new([0.5, 0.0]), options)
@@ -118,7 +119,7 @@ fn euclidean_distances_in_a_hexagonal_cell_are_those_of_its_geometry() {
 #[test]
 fn a_basis_too_oblique_for_doubles_is_reduced_exactly() {
     // a = (10⁻¹⁰, 0), b = (10⁶, 10⁶): a basis too oblique for a reduction in doubles.
-    let p2 = PlaneGroup::P2.default_setting();
+    let p2 = PlaneGroup::P2.standard_setting();
     let oblique = LatticeBasis::new(Matrix::new([[1e-10, 1e6], [0.0, 1e6]])).unwrap();
     let options = WyckoffDistanceOptions::default().lattice_basis(oblique);
     let found = p2
@@ -142,7 +143,7 @@ fn edges_that_differ_by_more_than_two_to_the_two_thousand_give_their_distances()
     // a = 10³⁰⁸, b = 5·10⁻³²⁴, edges that differ beyond 2²⁰⁰⁰, for a group with more than the
     // general position. The distance to a twofold point is 10³⁰⁸·|Δx|: 0.1 to the
     // points on x = 0 (a, b), 0.4 to those on x = 1/2 (c, d).
-    let p2 = PlaneGroup::P2.default_setting();
+    let p2 = PlaneGroup::P2.standard_setting();
     let uneven = LatticeBasis::new(Matrix::new([[1e308, 0.0], [0.0, 5e-324]])).unwrap();
     let found = p2
         .wyckoff_distances_with(
@@ -170,7 +171,7 @@ fn edges_that_differ_by_more_than_two_to_the_two_thousand_give_their_distances()
 
 #[test]
 fn cells_of_edges_near_either_end_of_the_range_give_finite_distances() {
-    let p4 = PlaneGroup::P4.default_setting();
+    let p4 = PlaneGroup::P4.standard_setting();
     let point = Vector::new([0.3, 0.1]);
     let unit = p4
         .wyckoff_distances_with(
@@ -320,7 +321,7 @@ fn both_translates_of_a_line_halfway_between_them_are_candidates() {
 fn a_very_oblique_basis_gives_the_nearest_twofold_point_found_by_brute_force() {
     // p2 in the basis a = (1, 0), b = (7.3, 0.2): the reduced basis is far from (a, b), and the
     // nearest twofold point of each class lies many translates away in its coordinates.
-    let p2 = PlaneGroup::P2.default_setting();
+    let p2 = PlaneGroup::P2.standard_setting();
     let m = [[1.0, 7.3], [0.0, 0.2]];
     let lattice = LatticeBasis::new(Matrix::new(m)).unwrap();
     let q = [0.37, 0.81];
@@ -372,7 +373,7 @@ fn a_basis_of_fibonacci_shears_is_reduced_in_integers_without_growth() {
     // b = F(n)·a′ + …: the reduction takes about n steps; on an integer metric the numbers do not
     // grow from step to step, whatever the scale of the cell. At n = 25 the area over ab is about
     // 2.5·10⁻⁶, above the bound 10⁻⁶ of a degenerate basis; at n = 27 it is below.
-    let p2 = PlaneGroup::P2.default_setting();
+    let p2 = PlaneGroup::P2.standard_setting();
     let (mut f0, mut f1) = (0.0_f64, 1.0_f64);
     for _ in 0..25 {
         (f0, f1) = (f1, f0 + f1);
@@ -402,7 +403,7 @@ fn a_basis_of_fibonacci_shears_is_reduced_in_integers_without_growth() {
 #[test]
 fn a_basis_is_refused_exactly_where_an_operation_leaves_the_bravais_group() {
     // p4mm in a cell of edges 1 and 1 + 10⁻⁴: the fourfold rotation deviates by (1 + 10⁻⁴)² − 1.
-    let p4mm = PlaneGroup::P4mm.default_setting();
+    let p4mm = PlaneGroup::P4mm.standard_setting();
     let lattice = LatticeBasis::new(Matrix::new([[1.0, 0.0], [0.0, 1.0 + 1e-4]])).unwrap();
     let deviation = (1.0_f64 + 1e-4).powi(2) - 1.0;
     let point_ops: Vec<crate::op::PointOp<2>> = p4mm
@@ -435,7 +436,7 @@ fn a_basis_is_refused_exactly_where_an_operation_leaves_the_bravais_group() {
 }
 
 fn frieze(group: FriezeGroup) -> Setting<FriezeGroup> {
-    group.default_setting()
+    group.standard_setting()
 }
 
 fn letter_of<const N: usize, P, D>(
@@ -574,15 +575,29 @@ fn a_frieze_distance_or_nearest_point_beyond_the_range_of_doubles_is_refused() {
 
 #[test]
 fn of_points_of_a_position_equally_near_per_coordinate_the_euclidean_nearer_is_named() {
-    // p2mg 2a: 0,0 and 1/2,0 (ITC Vol. E, 2nd ed. (2010), p. 38). From 2/5,7/3 both are 7/3
-    // away per coordinate (along b); along a 1/10 to 1/2,0 and 2/5 to 0,0, so 1/2,0 is named.
+    // p2mg 2a (ITC Vol. E, 2nd ed. (2010), p. 38), its two printed points 0,0 and 1/2,0. From
+    // 2/5,7/3 both are 7/3 away per coordinate (along b); along a 1/10 to the second and 2/5 to
+    // the first, so the second is named.
+    let printed = crate::tests::frieze_groups()
+        .into_iter()
+        .find(|g| g.symbol == "p2mg")
+        .unwrap();
+    let points: Vec<Vector<Rational, 2>> = printed
+        .positions
+        .iter()
+        .find(|p| p.letter == 'a')
+        .unwrap()
+        .coordinates
+        .iter()
+        .map(|c| c.parse::<Coordinates<2>>().unwrap().constant)
+        .collect();
     let p2mg = frieze(FriezeGroup::P2mg);
     let found = p2mg
         .wyckoff_distances(Vector::new([r(2, 5), r(7, 3)]))
         .unwrap();
     let a = found.iter().find(|d| d.position.letter() == 'a').unwrap();
     assert_eq!(a.distance, r(7, 3));
-    assert_eq!(a.point, Vector::new([r(1, 2), Rational::ZERO]));
+    assert_eq!(a.point, points[1]);
 }
 
 #[test]
@@ -669,7 +684,10 @@ fn a_frieze_basis_is_refused_exactly_where_an_operation_leaves_the_bravais_group
                     assert!(result.is_ok(), "{label}");
                     assert!(tolerance > 2.0 * delta, "{label}");
                 } else {
-                    let Err(Error::MetricNotKept { index, deviation }) = result else {
+                    let Err(Error::MetricNotKept {
+                        index, deviation, ..
+                    }) = result
+                    else {
                         panic!("{label}: {result:?}");
                     };
                     assert_eq!(index, first, "{label}");
@@ -724,14 +742,24 @@ fn both_translates_along_a_of_a_frieze_line_halfway_between_them_are_candidates(
 
 #[test]
 fn the_distances_of_a_line_group_are_those_to_its_reflection_points() {
-    // pm (ITA 2016 § 2.1.3.16, p. 172): a 0, b 1/2, c the general position x, −x. The point 0.8
+    // pm (Litvin (2007), Table 3 - 1D): a 0, b 1/2, c the general position x, −x. The point 0.8
     // is 1/5 from 0 (the translate 1) and 3/10 from 1/2.
-    let pm = crate::catalogue::LineGroup::Pm.default_setting();
+    use crate::catalogue::LineGroup;
+    let k = LineGroup::ALL
+        .iter()
+        .position(|&g| g == LineGroup::Pm)
+        .unwrap();
+    let printed = &crate::analysis::wyckoff::tests::printed_line_group_positions()[k];
+    let point_of = |letter: char| {
+        let (_, _, _, coordinates) = printed.iter().find(|row| row.1 == letter).unwrap();
+        Vector::new([coordinates[0].parse::<Rational>().unwrap()])
+    };
+    let pm = LineGroup::Pm.standard_setting();
     let found = pm.wyckoff_distances(Vector::new([r(4, 5)])).unwrap();
     assert_eq!(letter_of(&found, 'a').distance, r(1, 5));
-    assert_eq!(letter_of(&found, 'a').point, Vector::new([Rational::ZERO]));
+    assert_eq!(letter_of(&found, 'a').point, point_of('a'));
     assert_eq!(letter_of(&found, 'b').distance, r(3, 10));
-    assert_eq!(letter_of(&found, 'b').point, Vector::new([r(1, 2)]));
+    assert_eq!(letter_of(&found, 'b').point, point_of('b'));
     assert_eq!(letter_of(&found, 'c').distance, Rational::ZERO);
     // In a basis of length 3 the distances are three times as long.
     let options = WyckoffDistanceOptions::default()
@@ -920,7 +948,7 @@ fn the_distances_to_the_positions_of_a_point_group_are_those_to_its_subspaces() 
     // coordinate, to a line or a plane through it the largest amount a coordinate moves onto it.
     let zero = Rational::ZERO;
     // m (x ↦ −x): 3/10 from the origin.
-    let m = by_symbol(LinePointGroup::M.default_setting(), [r(3, 10)]);
+    let m = by_symbol(LinePointGroup::M.standard_setting(), [r(3, 10)]);
     assert_eq!(
         m,
         [
@@ -929,7 +957,10 @@ fn the_distances_to_the_positions_of_a_point_group_are_those_to_its_subspaces() 
         ]
     );
     // 4mm at 1/10,1/3: the line x,x 7/60 away at 13/60,13/60, the line 0,y 1/10 away.
-    let p = by_symbol(PlanePointGroup::_4Mm.default_setting(), [r(1, 10), r(1, 3)]);
+    let p = by_symbol(
+        PlanePointGroup::_4Mm.standard_setting(),
+        [r(1, 10), r(1, 3)],
+    );
     assert_eq!(
         p,
         [
@@ -942,7 +973,7 @@ fn the_distances_to_the_positions_of_a_point_group_are_those_to_its_subspaces() 
     // mmm at 1/10,1/5,1/3: each plane the coordinate it fixes away, each axis the larger of the
     // two it fixes, the origin the largest.
     let q = [r(1, 10), r(1, 5), r(1, 3)];
-    let mmm = by_symbol(CrystalClass::Mmm.default_setting(), q);
+    let mmm = by_symbol(CrystalClass::Mmm.standard_setting(), q);
     let expected = [
         ("1", zero, q),
         ("..m", r(1, 3), [q[0], q[1], zero]),

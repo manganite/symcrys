@@ -29,6 +29,7 @@ use crate::analysis::wyckoff::{
     Conventions, Family, Frame, Letters, PointConventions, SetOrder, Symbol, WyckoffPosition,
 };
 use crate::analysis::{AsymmetricUnit, CrystalForm, Inequality};
+use crate::basis::CoordinateChange;
 use crate::catalogue::LineCrystalFormType;
 use crate::error::Result;
 use crate::group::translations::TranslationLattice;
@@ -95,6 +96,13 @@ impl sealed::Operations for LinePointGroup {
     fn settings_of(key: Self) -> &'static [Setting<Self>] {
         key.settings()
     }
+
+    fn change_from_standard_of(
+        setting: Setting<Self>,
+    ) -> &'static <Self::Operation as sealed::Changes>::Change {
+        // The one setting, the standard.
+        setting.key.entry().group.change(CoordinateChange::identity)
+    }
 }
 
 impl PointGroupKey for LinePointGroup {}
@@ -143,6 +151,12 @@ impl sealed::Operations for LineGroup {
 
     fn settings_of(key: Self) -> &'static [Setting<Self>] {
         key.settings()
+    }
+
+    fn change_from_standard_of(
+        setting: Setting<Self>,
+    ) -> &'static <Self::Operation as sealed::Changes>::Change {
+        &setting.key.entry().affine.change
     }
 }
 
@@ -261,7 +275,7 @@ impl PointEntry {
             .collect();
         let group = PointSetting::generated(generators, LINE_POINT_GROUP_ORDER);
         Self {
-            settings: [key.default_setting()],
+            settings: [key.standard_setting()],
             properties: Properties::of(&group, ONE_SYSTEM),
             group,
         }
@@ -277,7 +291,7 @@ impl GroupEntry {
             .map(|&w| AffineOp::new(Matrix::new(w), Vector::zero(), NonMagnetic).expect(DATA))
             .collect();
         Self {
-            settings: [key.default_setting()],
+            settings: [key.standard_setting()],
             affine: AffineSetting::generated(
                 TranslationLattice::full(),
                 &[],
@@ -300,7 +314,7 @@ impl LinePointGroup {
     }
 
     /// The setting, setting 1.
-    pub fn default_setting(self) -> Setting<Self> {
+    pub fn standard_setting(self) -> Setting<Self> {
         Setting {
             key: self,
             number: 1,
@@ -318,8 +332,8 @@ impl LinePointGroup {
         })
     }
 
-    /// The setting `query` selects: the one its symbol names, or the default where it names
-    /// several or the query has no symbol.
+    /// The setting `query` selects: the one its symbol names, or the standard setting where it
+    /// names several or the query has no symbol.
     ///
     /// # Errors
     ///
@@ -380,7 +394,7 @@ impl LineGroup {
     }
 
     /// The setting, setting 1.
-    pub fn default_setting(self) -> Setting<Self> {
+    pub fn standard_setting(self) -> Setting<Self> {
         Setting {
             key: self,
             number: 1,
@@ -396,8 +410,8 @@ impl LineGroup {
         crate::error::named("LineGroup::setting", || select(self.settings(), number))
     }
 
-    /// The setting `query` selects: the one its symbol names, or the default where it names
-    /// several or the query has no symbol.
+    /// The setting `query` selects: the one its symbol names, or the standard setting where it
+    /// names several or the query has no symbol.
     ///
     /// # Errors
     ///
@@ -463,7 +477,7 @@ impl FormFamily<1> for LinePointGroup {
 
     fn form_frame(setting: Setting<Self>) -> FormFrame<Self, 1> {
         FormFrame {
-            holohedry: Self::holohedry_of(setting.key()).default_setting(),
+            holohedry: Self::holohedry_of(setting.key()).standard_setting(),
             change: None,
             order: FaceOrder::EarliestPivots,
             bravais_miller: false,

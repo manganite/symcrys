@@ -8,15 +8,14 @@
 mod common;
 
 use common::keys::plane_group;
-use common::markdown::{Document, Section};
+use common::markdown::Document;
 use symcrys::plane_groups::PlaneGroup;
 use symcrys::plane_point_groups::{PlaneCrystalSystem, PlanePointGroup};
 use symcrys::{
     AffineOperationDescription, AffineOperationKind, CatalogueKey, Matrix, Rational, Sense, Vector,
 };
 
-const PLANE_GROUPS: &str = "references/itc/vol-a-2016-plane-groups.md";
-const SEITZ: &str = "references/itc/vol-a-2016-tables-1.4.2-seitz.md";
+use common::plane_groups::PLANE_GROUPS;
 
 fn rational(text: &str) -> Rational {
     text.parse()
@@ -27,24 +26,6 @@ fn rational(text: &str) -> Rational {
 fn vector(text: &str) -> Vector<Rational, 2> {
     let parts: Vec<Rational> = text.split(',').map(rational).collect();
     Vector::new([parts[0], parts[1]])
-}
-
-/// A printed coordinate doublet such as `-x+y,-x`: its linear part, the rows of W.
-fn linear_part(doublet: &str) -> [[i64; 2]; 2] {
-    let mut w = [[0; 2]; 2];
-    for (row, coordinate) in w.iter_mut().zip(doublet.split(',')) {
-        let mut sign = 1;
-        for c in coordinate.chars() {
-            match c {
-                '+' => sign = 1,
-                '-' => sign = -1,
-                'x' => row[0] = sign,
-                'y' => row[1] = sign,
-                other => panic!("no coordinate doublet of a linear part: {other} in {doublet}"),
-            }
-        }
-    }
-    w
 }
 
 /// What ITA prints for one symmetry operation, read from its entry.
@@ -134,27 +115,14 @@ fn entries(line: &str) -> Vec<Printed> {
     line.split("; ").map(printed).collect()
 }
 
-fn sections(document: &Document) -> Vec<Section<'_>> {
-    document
-        .sections()
-        .into_iter()
-        .filter(|s| s.level == 2)
-        .collect()
-}
-
 #[test]
 fn every_operation_of_a_plane_group_is_described_as_its_block_symmetry_operations_prints_it() {
     let text = common::read(PLANE_GROUPS);
     let document = Document::parse(&text);
     let mut compared = 0;
     let mut groups = 0;
-    for section in sections(&document) {
-        let symbol = section
-            .heading
-            .split_once(" — ")
-            .and_then(|(_, rest)| rest.split_once(','))
-            .expect("n — symbol, page")
-            .0;
+    for page in common::plane_groups::pages(&document) {
+        let (section, symbol) = (&page.section, page.symbol);
         let g = plane_group(symbol).unwrap_or_else(|| panic!("no plane group {symbol}"));
         let mut expected = Vec::new();
         if let Some(line) = section.field("Symmetry operations") {
@@ -168,7 +136,7 @@ fn every_operation_of_a_plane_group_is_described_as_its_block_symmetry_operation
             }
         }
         let got: Vec<Printed> = g
-            .default_setting()
+            .standard_setting()
             .describe_operations()
             .iter()
             .map(described)
@@ -177,54 +145,45 @@ fn every_operation_of_a_plane_group_is_described_as_its_block_symmetry_operation
         compared += expected.len();
         groups += 1;
     }
+    // The pages and the operations of the transcription, counts of the file, not printed numbers.
     assert_eq!((groups, compared), (17, 84));
 }
 
 /// The rows of a table of Seitz symbols: the linear part, the orientation and the Seitz symbol in
 /// the spelling of the crate (`m_{1-1}` as `m_1-1`, `4^+` as `4+`).
-fn seitz_rows(document: &Document, table: &str) -> Vec<([[i64; 2]; 2], String, String)> {
-    let section = document
-        .section(table)
-        .unwrap_or_else(|| panic!("no {table}"));
-    let t = section.tables().unwrap().remove(0);
-    let doublet = t.column("Coordinate doublet").unwrap();
-    let orientation = t.column("Orientation").unwrap();
-    let seitz = t.column("Seitz symbol").unwrap();
-    t.rows
-        .iter()
+fn seitz_rows(table: &str) -> Vec<(Matrix<i64, 2>, String, String)> {
+    common::seitz::rows(table)
+        .into_iter()
         .map(|row| {
-            let symbol = row[seitz].replace('^', "").replace(['{', '}'], "");
-            (linear_part(&row[doublet]), row[orientation].clone(), symbol)
+            (
+                common::seitz::linear(&row.coordinates),
+                row.orientation.clone(),
+                row.plain_symbol(),
+            )
         })
         .collect()
 }
 
 #[test]
 fn the_plane_point_groups_4mm_and_6mm_have_the_seitz_symbols_of_tables_1_4_2_4_and_1_4_2_5() {
-    let text = common::read(SEITZ);
-    let document = Document::parse(&text);
     let mut compared = 0;
     for (table, point_group, plane) in [
         ("Table 1.4.2.4", PlanePointGroup::_4Mm, PlaneGroup::P4mm),
         ("Table 1.4.2.5", PlanePointGroup::_6Mm, PlaneGroup::P6mm),
     ] {
-        let rows = seitz_rows(&document, table);
-        let s = point_group.default_setting();
-        let symmorphic = plane.default_setting();
+        let rows = seitz_rows(table);
+        let s = point_group.standard_setting();
+        let symmorphic = plane.standard_setting();
         let lines = symmorphic.describe_operations();
         assert_eq!(rows.len(), s.operations().len(), "{table}");
         assert_eq!(rows.len(), symmorphic.operations().len(), "{table}");
         for (i, (w, orientation, seitz)) in rows.iter().enumerate() {
             // The sequence is that of the general position of p4mm and p6mm.
-            assert_eq!(s.operations()[i].linear_part(), &Matrix::new(*w), "{table}");
+            assert_eq!(s.operations()[i].linear_part(), w, "{table}");
             assert_eq!(&s.describe_operations()[i].to_string(), seitz, "{table}");
             // The orientation of a mirror line is its location in the symmorphic plane group,
             // whose operation i has the same W.
-            assert_eq!(
-                symmorphic.operations()[i].linear_part(),
-                &Matrix::new(*w),
-                "{table}"
-            );
+            assert_eq!(symmorphic.operations()[i].linear_part(), w, "{table}");
             if !orientation.is_empty() {
                 let location = lines[i].location.expect("a mirror line has a location");
                 assert_eq!(&location.to_string(), orientation, "{table}");
@@ -232,15 +191,14 @@ fn the_plane_point_groups_4mm_and_6mm_have_the_seitz_symbols_of_tables_1_4_2_4_a
             compared += 1;
         }
     }
+    // The rows of the two tables, a count of the file, not a printed number.
     assert_eq!(compared, 20);
 }
 
 #[test]
 fn the_linear_part_of_every_operation_of_a_plane_group_has_its_printed_seitz_symbol() {
-    let text = common::read(SEITZ);
-    let document = Document::parse(&text);
-    let square = seitz_rows(&document, "Table 1.4.2.4");
-    let hexagonal = seitz_rows(&document, "Table 1.4.2.5");
+    let square = seitz_rows("Table 1.4.2.4");
+    let hexagonal = seitz_rows("Table 1.4.2.5");
     let mut compared = 0;
     for &g in PlaneGroup::ALL {
         let rows = if g.crystal_system() == PlaneCrystalSystem::Hexagonal {
@@ -248,15 +206,16 @@ fn the_linear_part_of_every_operation_of_a_plane_group_has_its_printed_seitz_sym
         } else {
             &square
         };
-        let s = g.default_setting();
+        let s = g.standard_setting();
         for (op, d) in s.operations().iter().zip(s.describe_operations()) {
             let (_, _, seitz) = rows
                 .iter()
-                .find(|(w, _, _)| &Matrix::new(*w) == op.linear_part())
+                .find(|(w, _, _)| w == op.linear_part())
                 .unwrap_or_else(|| panic!("{g:?}: no printed linear part {op:?}"));
             assert_eq!(&d.linear.to_string(), seitz, "{g:?}");
             compared += 1;
         }
     }
+    // The operations of the plane groups, a count of the crate's catalogue, not a printed number.
     assert_eq!(compared, 84);
 }

@@ -1,0 +1,639 @@
+//! The Wyckoff positions of a setting (`crates/MAPPING.md`, "Site symmetry, orbits and Wyckoff
+//! positions"): `Coordinates`, the coordinates of a point of a position as ITA writes them, a
+//! value with a text form; `WyckoffPosition`, `MagneticWyckoffPosition` and `WyckoffDistance`,
+//! results that only the crate makes. Each holds the crate's value of its dimension.
+
+use std::any::Any;
+
+use pyo3::basic::CompareOp;
+use pyo3::prelude::{Bound, Py, PyAny, PyAnyMethods, PyResult, Python, pyclass, pymethods};
+use symcrys::{
+    Coordinates as CrateCoordinates, MagneticWyckoffPosition as MagneticPosition, Rational,
+    WyckoffDistance as Distance, WyckoffPosition as Position,
+};
+
+use crate::boundary::{
+    GivenAs, MatrixInput, Of, Place, Result, Takes, VectorInput, by_dimension, dimension, list,
+    matrix_result, object, quoted, reduced, text, vector_result,
+};
+use crate::dimensions::{dimensional, with_dimension};
+use crate::sites::{SiteValue, equal_or_not};
+
+dimensional!(
+    /// The crate's `Coordinates` of the dimension 1, 2 or 3.
+    #[derive(Clone, Copy, PartialEq, Eq, Hash)]
+    AnyCoordinates(CrateCoordinates)
+);
+
+/// What a refusal of the length of the constant terms names as of the dimension of the
+/// coordinates: the argument `linear`, whose rows give it.
+const THE_COORDINATES: &str = "linear";
+
+/// The coordinates of the dimension `N` of the parts `linear` and `constant`, or of `linear`
+/// alone, without constant terms.
+fn made<const N: usize>(
+    linear: MatrixInput<'_>,
+    constant: Option<VectorInput<'_>>,
+) -> Result<AnyCoordinates>
+where
+    CrateCoordinates<N>: Into<AnyCoordinates>,
+{
+    let linear = linear.matrix::<i64, N>(THE_COORDINATES)?;
+    Ok(match constant {
+        Some(c) => CrateCoordinates {
+            linear,
+            constant: c.vector::<Rational, N>(THE_COORDINATES)?,
+        },
+        None => CrateCoordinates::from_linear(linear),
+    }
+    .into())
+}
+
+/// The coordinates of the dimension `N` that the crate reads from `text`.
+fn parsed<const N: usize>(text: &str) -> symcrys::Result<AnyCoordinates>
+where
+    CrateCoordinates<N>: Into<AnyCoordinates>,
+{
+    text.parse::<CrateCoordinates<N>>().map(Into::into)
+}
+
+/// The dimension in which the crate is asked for its refusal of a text that it reads in none:
+/// the number of the entries separated by commas, three where that number is not 1, 2 or 3
+/// (decision 4). It decides only the dimension of the error.
+fn entries_of(text: &str) -> usize {
+    match text.split(',').count() {
+        n @ 1..=3 => n,
+        _ => 3,
+    }
+}
+
+/// The coordinates of a point of a Wyckoff position as ITA writes them (ITA 2016 § 2.1.3.11,
+/// p. 162): one linear form in the parameters x, y, z per coordinate, its coefficients the rows of
+/// `linear` and its constant term the entry of `constant`, of the dimension 1, 2 or 3. Made of
+/// these two fields; ``str()`` writes the crate's text (``x,-x,z``, ``1/4,y``), which `parse`
+/// reads. The crate's ``Coordinates``, with its print sources:
+/// <https://docs.rs/symcrys/latest/symcrys/struct.Coordinates.html>.
+///
+/// >>> from fractions import Fraction
+/// >>> str(Coordinates([[0, 0], [0, 1]], [Fraction(1, 4), 0]))
+/// '1/4,y'
+/// >>> Coordinates.parse("1/4,y") == Coordinates([[0, 0], [0, 1]], [Fraction(1, 4), 0])
+/// True
+// A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
+#[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
+#[pyclass(module = "symcrys", frozen, eq, hash)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) struct Coordinates(AnyCoordinates);
+
+// A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
+#[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
+#[pymethods]
+impl Coordinates {
+    /// The coordinates of the coefficients `linear`, an integer square matrix of the dimension 1,
+    /// 2 or 3, one row per coordinate and one column per parameter, and the constant terms
+    /// `constant`, an array-like of `int` and `Fraction` of its dimension.
+    ///
+    /// Raises `ValueError` for a shape of another dimension, `TypeError` for an entry of another
+    /// type, and `OverflowError` for an integer or a fraction beyond those the crate holds.
+    ///
+    /// >>> str(Coordinates([[1, 0], [-1, 0]], [0, 0]))
+    /// 'x,-x'
+    #[new]
+    fn new(linear: &Bound<'_, PyAny>, constant: &Bound<'_, PyAny>) -> Result<Self> {
+        const OPERATION: &str = "Coordinates";
+        let place = Place::argument(OPERATION, "linear");
+        let linear = MatrixInput::read(linear, place, Takes::Integer)?;
+        let n = dimension(linear.len(), place, GivenAs::Rows)?;
+        let place = Place::argument(OPERATION, "constant");
+        let constant = VectorInput::read(constant, place, Takes::Exact)?;
+        by_dimension!(n, made(linear, Some(constant))).map(Self)
+    }
+
+    /// The coordinates of the coefficients `linear`, as the constructor takes them, without
+    /// constant terms.
+    ///
+    /// Raises as the constructor.
+    ///
+    /// >>> str(Coordinates.from_linear([[1, 0, 0], [1, 0, 0], [0, 0, 1]]))
+    /// 'x,x,z'
+    #[staticmethod]
+    fn from_linear(linear: &Bound<'_, PyAny>) -> Result<Self> {
+        let place = Place::argument("Coordinates.from_linear", "linear");
+        let linear = MatrixInput::read(linear, place, Takes::Integer)?;
+        let n = dimension(linear.len(), place, GivenAs::Rows)?;
+        by_dimension!(n, made(linear, None)).map(Self)
+    }
+
+    /// The coordinates that the crate reads from `text` (``x,-x,z``, ``1/4,y``, ``1/2``), of the
+    /// dimension of the text: the first of the dimensions 1, 2 and 3 in which the crate reads it.
+    ///
+    /// Raises `ParseError` for a text of another form, and `TypeError` for a text that is no
+    /// `str`.
+    ///
+    /// >>> Coordinates.parse("x,2x").linear
+    /// array([[1, 0],
+    ///        [2, 0]])
+    #[staticmethod]
+    fn parse(text: &Bound<'_, PyAny>) -> Result<Self> {
+        const OPERATION: &str = "Coordinates.parse";
+        let text = self::text(text, Place::argument(OPERATION, "text"))?;
+        for n in 1..=3 {
+            if let Ok(c) = by_dimension!(n, parsed(&text)) {
+                return Ok(Self(c));
+            }
+        }
+        by_dimension!(entries_of(&text), parsed(&text))
+            .of(OPERATION)
+            .map(Self)
+    }
+
+    /// The coefficients of the parameters, one row per coordinate.
+    ///
+    /// >>> Coordinates.parse("x,-x").linear
+    /// array([[ 1,  0],
+    ///        [-1,  0]])
+    #[getter]
+    fn linear<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+        with_dimension!(&self.0, AnyCoordinates, |c| matrix_result(py, &c.linear))
+    }
+
+    /// The constant terms, exact fractions.
+    ///
+    /// >>> Coordinates.parse("1/4,y").constant
+    /// array([Fraction(1, 4), Fraction(0, 1)], dtype=object)
+    #[getter]
+    fn constant<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+        with_dimension!(&self.0, AnyCoordinates, |c| vector_result(py, &c.constant))
+    }
+
+    fn __str__(&self) -> String {
+        with_dimension!(&self.0, AnyCoordinates, |c| c.to_string())
+    }
+
+    /// The parts, as the constructor takes them.
+    fn __repr__(slf: &Bound<'_, Self>) -> PyResult<String> {
+        let (linear, constant) = slf.get().parts(slf.py())?;
+        Ok(format!(
+            "Coordinates({}, {})",
+            linear.repr()?,
+            constant.repr()?
+        ))
+    }
+
+    /// The class and the parts, which its constructor takes, by which `pickle` and `copy` make
+    /// the value again.
+    fn __reduce__<'py>(slf: &Bound<'py, Self>) -> PyResult<Bound<'py, PyAny>> {
+        let (linear, constant) = slf.get().parts(slf.py())?;
+        reduced(&slf.get_type(), vec![linear, constant], &[])
+    }
+}
+
+impl Coordinates {
+    /// The coefficients and the constant terms as nested lists, as the constructor takes them.
+    fn parts<'py>(&self, py: Python<'py>) -> PyResult<(Bound<'py, PyAny>, Bound<'py, PyAny>)> {
+        Ok((
+            self.linear(py)?.call_method0("tolist")?,
+            self.constant(py)?.call_method0("tolist")?,
+        ))
+    }
+
+    /// The object of coordinates of a result.
+    pub(crate) fn result(
+        py: Python<'_>,
+        coordinates: impl Into<AnyCoordinates>,
+    ) -> Result<Bound<'_, PyAny>> {
+        Ok(Bound::new(py, Self(coordinates.into()))?.into_any())
+    }
+}
+
+/// A Wyckoff position of the crate, held where the crate holds it.
+type PositionOf<const N: usize> = &'static Position<N>;
+
+dimensional!(
+    /// A Wyckoff position of the crate of the dimension 1, 2 or 3.
+    #[derive(Clone, Copy, PartialEq, Eq)]
+    AnyPosition(PositionOf)
+);
+
+/// A Wyckoff position of a setting (ITA 2016 § 2.1.3.11, p. 162): its Wyckoff letter, its
+/// multiplicity, its oriented site-symmetry symbol, its coordinates (of a group with translations
+/// those of the (0,…,0)+ set) and the operations of the setting that fix its first coordinates.
+/// A result that only the crate makes. The crate's ``WyckoffPosition``, with its print sources:
+/// <https://docs.rs/symcrys/latest/symcrys/struct.WyckoffPosition.html>.
+///
+/// >>> from symcrys.plane_groups import PlaneGroup
+/// >>> c = PlaneGroup.P4gm.standard_setting().wyckoff_positions()[1]
+/// >>> c.letter(), c.multiplicity(), c.site_symmetry_symbol(), str(c.coordinates()[0])
+/// ('c', 4, '..m', 'x,x+1/2')
+// A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
+#[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
+#[pyclass(module = "symcrys", frozen, eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) struct WyckoffPosition(AnyPosition);
+
+// A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
+#[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
+#[pymethods]
+impl WyckoffPosition {
+    /// The Wyckoff letter, a string of one character: ``a``, ``b``, …, ``o`` for the origin of a
+    /// point group where it is a position of its own.
+    ///
+    /// >>> from symcrys.line_groups import LineGroup
+    /// >>> [p.letter() for p in LineGroup.Pm.standard_setting().wyckoff_positions()]
+    /// ['c', 'b', 'a']
+    fn letter(&self) -> String {
+        with_dimension!(&self.0, AnyPosition, |p| p.letter().to_string())
+    }
+
+    /// The multiplicity: the number of the equivalent points, of a group with translations those
+    /// in the conventional cell, the centring included, of a frieze group per period a.
+    ///
+    /// >>> from symcrys.plane_groups import PlaneGroup
+    /// >>> PlaneGroup.C2mm.standard_setting().wyckoff_positions()[0].multiplicity()
+    /// 8
+    fn multiplicity(&self) -> usize {
+        with_dimension!(&self.0, AnyPosition, |p| p.multiplicity())
+    }
+
+    /// The oriented site-symmetry symbol (ITA 2016 § 2.1.3.12, p. 163): ``2mm.``, ``..m``, ``1``
+    /// for the general position.
+    ///
+    /// >>> from symcrys.frieze_groups import FriezeGroup
+    /// >>> FriezeGroup.P2mg.standard_setting().wyckoff_positions()[1].site_symmetry_symbol()
+    /// '.m.'
+    fn site_symmetry_symbol(&self) -> String {
+        with_dimension!(&self.0, AnyPosition, |p| p
+            .site_symmetry_symbol()
+            .to_owned())
+    }
+
+    /// The coordinates as ITA writes them, the first the representative, each a `Coordinates`.
+    ///
+    /// >>> from symcrys.frieze_groups import FriezeGroup
+    /// >>> b = FriezeGroup.P2mg.standard_setting().wyckoff_positions()[1]
+    /// >>> [str(c) for c in b.coordinates()]
+    /// ['1/4,y', '3/4,-y']
+    fn coordinates<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+        with_dimension!(&self.0, AnyPosition, |p| list(
+            py,
+            p.coordinates().iter().copied(),
+            |c| Coordinates::result(py, c)
+        ))
+    }
+
+    /// The 0-based indices of the operations of the setting that fix the first coordinates for
+    /// every value of their parameters, ascending: the site symmetry of the position.
+    ///
+    /// >>> from symcrys.plane_groups import PlaneGroup
+    /// >>> PlaneGroup.P2mm.standard_setting().wyckoff_positions()[-1].site_symmetry_operations()
+    /// [0, 1, 2, 3]
+    fn site_symmetry_operations(&self) -> Vec<usize> {
+        with_dimension!(&self.0, AnyPosition, |p| p
+            .site_symmetry_operations()
+            .to_vec())
+    }
+
+    /// The value itself, which is immutable, for `copy.copy`.
+    fn __copy__(slf: Py<Self>) -> Py<Self> {
+        slf
+    }
+
+    /// The value itself, which is immutable, for `copy.deepcopy`.
+    fn __deepcopy__(slf: Py<Self>, _memo: &Bound<'_, PyAny>) -> Py<Self> {
+        slf
+    }
+
+    /// The fields, as the crate holds them.
+    fn __repr__(&self, py: Python<'_>) -> PyResult<String> {
+        Ok(format!(
+            "WyckoffPosition(letter={}, multiplicity={}, site_symmetry_symbol={}, \
+             coordinates={}, site_symmetry_operations={:?})",
+            quoted(&self.letter()),
+            self.multiplicity(),
+            quoted(&self.site_symmetry_symbol()),
+            self.coordinates(py)?.repr()?,
+            self.site_symmetry_operations()
+        ))
+    }
+}
+
+impl WyckoffPosition {
+    /// The object of a Wyckoff position of a result.
+    pub(crate) fn result(
+        py: Python<'_>,
+        position: impl Into<AnyPosition>,
+    ) -> Result<Bound<'_, PyAny>> {
+        Ok(Bound::new(py, Self(position.into()))?.into_any())
+    }
+}
+
+/// A magnetic Wyckoff position of the crate, held where the crate holds it.
+type MagneticPositionOf<const N: usize> = &'static MagneticPosition<N>;
+
+dimensional!(
+    /// A magnetic Wyckoff position of the crate of the dimension 1, 2 or 3.
+    #[derive(Clone, Copy, PartialEq)]
+    AnyMagneticPosition(MagneticPositionOf)
+);
+
+/// A Wyckoff position of a magnetic point group (ITA 2016 § 3.6.3.9, p. 862): that of its family
+/// group, with its letter, multiplicity and coordinates, since time reversal moves no point; its
+/// oriented site-symmetry symbol with a prime on each entry whose operation carries time reversal,
+/// the operations of the setting that fix its first coordinates with or without time reversal,
+/// and the magnetic moment allowed at each coordinate. A result that only the crate makes. The
+/// crate's ``MagneticWyckoffPosition``, with its print sources:
+/// <https://docs.rs/symcrys/latest/symcrys/struct.MagneticWyckoffPosition.html>.
+///
+/// >>> from symcrys.magnetic_point_groups import MagneticPointGroup
+/// >>> setting = Setting(MagneticPointGroup, "6'm'm")
+/// >>> b = next(p for p in setting.wyckoff_positions() if str(p.coordinates()[0]) == "x,0,z")
+/// >>> b.letter(), b.site_symmetry_symbol(), b.moments()[0].tolist()
+/// ('b', '..m', [[1, 0, 0], [2, 0, 0], [0, 0, 0]])
+// A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
+#[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
+#[pyclass(module = "symcrys", frozen, eq)]
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) struct MagneticWyckoffPosition(AnyMagneticPosition);
+
+// A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
+#[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
+#[pymethods]
+impl MagneticWyckoffPosition {
+    /// The Wyckoff letter, that of the position of the family group, a string of one character.
+    ///
+    /// >>> from symcrys.magnetic_point_groups import MagneticPointGroup
+    /// >>> [p.letter() for p in Setting(MagneticPointGroup, "4'").wyckoff_positions()]
+    /// ['b', 'a']
+    fn letter(&self) -> String {
+        with_dimension!(&self.0, AnyMagneticPosition, |p| p.letter().to_string())
+    }
+
+    /// The multiplicity, that of the position of the family group.
+    ///
+    /// >>> from symcrys.magnetic_point_groups import MagneticPointGroup
+    /// >>> Setting(MagneticPointGroup, "4'").wyckoff_positions()[0].multiplicity()
+    /// 4
+    fn multiplicity(&self) -> usize {
+        with_dimension!(&self.0, AnyMagneticPosition, |p| p.multiplicity())
+    }
+
+    /// The oriented site-symmetry symbol, that of the position of the family group with a prime
+    /// on each entry whose operation carries time reversal (``4'``, ``m'.m'2``); of a grey
+    /// site-symmetry group, which holds time reversal itself, the symbol of the family group with
+    /// ``1'`` appended.
+    ///
+    /// >>> from symcrys.magnetic_point_groups import MagneticPointGroup
+    /// >>> Setting(MagneticPointGroup, "4'").wyckoff_positions()[1].site_symmetry_symbol()
+    /// "4'.."
+    fn site_symmetry_symbol(&self) -> String {
+        with_dimension!(&self.0, AnyMagneticPosition, |p| p
+            .site_symmetry_symbol()
+            .to_owned())
+    }
+
+    /// The coordinates, those of the position of the family group, each a `Coordinates`.
+    ///
+    /// >>> from symcrys.magnetic_point_groups import MagneticPointGroup
+    /// >>> [str(c) for c in Setting(MagneticPointGroup, "4'").wyckoff_positions()[1].coordinates()]
+    /// ['0,0,z']
+    fn coordinates<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+        with_dimension!(&self.0, AnyMagneticPosition, |p| list(
+            py,
+            p.coordinates().iter().copied(),
+            |c| Coordinates::result(py, c)
+        ))
+    }
+
+    /// The 0-based indices of the operations of the setting that fix the first coordinates for
+    /// every value of their parameters, with or without time reversal, ascending.
+    ///
+    /// >>> from symcrys.magnetic_point_groups import MagneticPointGroup
+    /// >>> Setting(MagneticPointGroup, "4'").wyckoff_positions()[1].site_symmetry_operations()
+    /// [0, 1, 2, 3]
+    fn site_symmetry_operations(&self) -> Vec<usize> {
+        with_dimension!(&self.0, AnyMagneticPosition, |p| p
+            .site_symmetry_operations()
+            .to_vec())
+    }
+
+    /// The magnetic moments at the coordinates, one integer matrix M per coordinate, in their
+    /// order: the moment M·(u, v, w), its rows the components along the basis vectors of the
+    /// setting, its columns the coefficients of the parameters u, v, w, as D. B. Litvin, *Magnetic
+    /// Space Groups* (2007), prints them (``[u,2u,0]``); the zero matrix where the site symmetry
+    /// admits no moment, as in a grey group.
+    ///
+    /// >>> from symcrys.magnetic_point_groups import MagneticPointGroup
+    /// >>> Setting(MagneticPointGroup, "4'").wyckoff_positions()[1].moments()[0].tolist()
+    /// [[0, 0, 0], [0, 0, 0], [0, 0, 0]]
+    fn moments<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+        with_dimension!(&self.0, AnyMagneticPosition, |p| list(
+            py,
+            p.moments().iter(),
+            |m| matrix_result(py, m)
+        ))
+    }
+
+    /// The value itself, which is immutable, for `copy.copy`.
+    fn __copy__(slf: Py<Self>) -> Py<Self> {
+        slf
+    }
+
+    /// The value itself, which is immutable, for `copy.deepcopy`.
+    fn __deepcopy__(slf: Py<Self>, _memo: &Bound<'_, PyAny>) -> Py<Self> {
+        slf
+    }
+
+    /// The fields, as the crate holds them.
+    fn __repr__(&self, py: Python<'_>) -> PyResult<String> {
+        let moments = list(py, self.moments(py)?.try_iter()?, |m| {
+            Ok(m?.call_method0("tolist")?)
+        })?;
+        Ok(format!(
+            "MagneticWyckoffPosition(letter={}, multiplicity={}, site_symmetry_symbol={}, \
+             coordinates={}, site_symmetry_operations={:?}, moments={})",
+            quoted(&self.letter()),
+            self.multiplicity(),
+            quoted(&self.site_symmetry_symbol()),
+            self.coordinates(py)?.repr()?,
+            self.site_symmetry_operations(),
+            moments.repr()?
+        ))
+    }
+}
+
+/// A Wyckoff position of the crate held where the crate holds it, as an object of the package:
+/// a `WyckoffPosition` of a family without time reversal, a `MagneticWyckoffPosition` of a
+/// magnetic point group.
+pub(crate) trait PositionObject: 'static {
+    /// The object of the position.
+    fn object<'py>(&'static self, py: Python<'py>) -> Result<Bound<'py, PyAny>>;
+}
+
+impl<const N: usize> PositionObject for Position<N>
+where
+    PositionOf<N>: Into<AnyPosition>,
+{
+    fn object<'py>(&'static self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+        WyckoffPosition::result(py, self)
+    }
+}
+
+impl<const N: usize> PositionObject for MagneticPosition<N>
+where
+    MagneticPositionOf<N>: Into<AnyMagneticPosition>,
+{
+    fn object<'py>(&'static self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+        Ok(Bound::new(py, MagneticWyckoffPosition(self.into()))?.into_any())
+    }
+}
+
+/// A distance of the crate as an object of the package: a `Fraction` of an exact point, a
+/// `float` of a point in floating point.
+pub(crate) trait DistanceValue: Copy + PartialEq + Send + Sync + 'static {
+    /// The object of the distance.
+    fn object(self, py: Python<'_>) -> Result<Bound<'_, PyAny>>;
+}
+
+impl DistanceValue for Rational {
+    fn object(self, py: Python<'_>) -> Result<Bound<'_, PyAny>> {
+        crate::boundary::fraction(py, self)
+    }
+}
+
+impl DistanceValue for f64 {
+    fn object(self, py: Python<'_>) -> Result<Bound<'_, PyAny>> {
+        object(py, self)
+    }
+}
+
+/// A distance to a Wyckoff position of the crate of whichever kind of point and dimension.
+pub(crate) trait DistanceData: Send + Sync + 'static {
+    fn position<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>>;
+    fn point<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>>;
+    fn distance<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>>;
+    fn as_any(&self) -> &dyn Any;
+    /// Whether `other` is a distance of the same type of the crate, equal to this one.
+    fn equals(&self, other: &dyn DistanceData) -> bool;
+}
+
+impl<const N: usize, P, D> DistanceData for Distance<N, P, D>
+where
+    P: SiteValue + Copy,
+    D: DistanceValue,
+    PositionOf<N>: Into<AnyPosition>,
+{
+    fn position<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+        WyckoffPosition::result(py, self.position)
+    }
+    fn point<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+        self.point.object(py)
+    }
+    fn distance<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+        self.distance.object(py)
+    }
+    fn as_any(&self) -> &dyn Any {
+        self
+    }
+    fn equals(&self, other: &dyn DistanceData) -> bool {
+        other.as_any().downcast_ref::<Self>() == Some(self)
+    }
+}
+
+/// The distance of a point to a Wyckoff position of a setting, with the point of the position
+/// nearest to it, modulo the lattice: its periodic coordinates in [0, 1), the others as they are.
+/// Generic over the kind of the point `P`, `FractionArray` or `FloatArray`: the distance is a
+/// `Fraction` of an exact point and a `float` of a point in floating point. A result that only
+/// the crate makes. The crate's ``WyckoffDistance``, with its print sources:
+/// <https://docs.rs/symcrys/latest/symcrys/struct.WyckoffDistance.html>.
+///
+/// >>> from fractions import Fraction
+/// >>> from symcrys.plane_groups import PlaneGroup
+/// >>> to_a = PlaneGroup.Pm.standard_setting().wyckoff_distances([Fraction(1, 10), Fraction(1, 3)])[2]
+/// >>> to_a.position.letter(), to_a.distance, to_a.point
+/// ('a', Fraction(1, 10), array([Fraction(0, 1), Fraction(1, 3)], dtype=object))
+// A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
+#[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
+#[pyclass(module = "symcrys", frozen, generic)]
+pub(crate) struct WyckoffDistance(Box<dyn DistanceData>);
+
+// A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
+#[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
+#[pymethods]
+impl WyckoffDistance {
+    /// The Wyckoff position, as `wyckoff_positions` gives it.
+    ///
+    /// >>> from symcrys.line_groups import LineGroup
+    /// >>> from fractions import Fraction
+    /// >>> LineGroup.Pm.standard_setting().wyckoff_distances([Fraction(1, 4)])[1].position.letter()
+    /// 'b'
+    #[getter]
+    fn position<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+        self.0.position(py)
+    }
+
+    /// The point of the position nearest to the given one, modulo the lattice.
+    ///
+    /// >>> from symcrys.line_groups import LineGroup
+    /// >>> from fractions import Fraction
+    /// >>> LineGroup.Pm.standard_setting().wyckoff_distances([Fraction(3, 8)])[1].point
+    /// array([Fraction(1, 2)], dtype=object)
+    #[getter]
+    fn point<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+        self.0.point(py)
+    }
+
+    /// The distance of the given point to the position, per coordinate modulo the lattice: a
+    /// `Fraction` of an exact point, a `float` of a point in floating point.
+    ///
+    /// >>> from symcrys.line_groups import LineGroup
+    /// >>> from fractions import Fraction
+    /// >>> LineGroup.Pm.standard_setting().wyckoff_distances([Fraction(3, 8)])[1].distance
+    /// Fraction(1, 8)
+    #[getter]
+    fn distance<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+        self.0.distance(py)
+    }
+
+    fn __richcmp__(&self, other: &Bound<'_, PyAny>, op: CompareOp) -> PyResult<Py<PyAny>> {
+        let equal = other
+            .cast::<Self>()
+            .ok()
+            .map(|o| self.0.equals(&*o.get().0));
+        equal_or_not(other.py(), equal, op)
+    }
+
+    /// The value itself, which is immutable, for `copy.copy`.
+    fn __copy__(slf: Py<Self>) -> Py<Self> {
+        slf
+    }
+
+    /// The value itself, which is immutable, for `copy.deepcopy`.
+    fn __deepcopy__(slf: Py<Self>, _memo: &Bound<'_, PyAny>) -> Py<Self> {
+        slf
+    }
+
+    /// The fields, as the crate holds them.
+    fn __repr__(&self, py: Python<'_>) -> PyResult<String> {
+        Ok(format!(
+            "WyckoffDistance(position={}, point={}, distance={})",
+            self.position(py)?.repr()?,
+            self.point(py)?.repr()?,
+            self.distance(py)?.repr()?
+        ))
+    }
+}
+
+impl WyckoffDistance {
+    /// The distances of a result as a `list`.
+    pub(crate) fn list<const N: usize, P, D>(
+        py: Python<'_>,
+        distances: Vec<Distance<N, P, D>>,
+    ) -> Result<Bound<'_, PyAny>>
+    where
+        Distance<N, P, D>: DistanceData,
+    {
+        list(py, distances, |d| {
+            Ok(Bound::new(py, Self(Box::new(d)))?.into_any())
+        })
+    }
+}

@@ -6,13 +6,22 @@
 // own type compares (decision 22).
 
 import * as native from '../pkg/symcrys_wasm.js';
-import { entriesOf, jsonByte, jsonDirection, jsonFieldsOfKind, jsonInteger, jsonVector } from './arguments.js';
+import {
+  entriesOf,
+  jsonByte,
+  jsonDirection,
+  jsonFieldsOfKind,
+  jsonInteger,
+  jsonOfDimension,
+  jsonVector,
+} from './arguments.js';
 import { Coordinates, readCoordinates, writeCoordinates } from './coordinates.js';
 import { call, within } from './errors.js';
 import { Flat, Input } from './flat.js';
 import { Uvw } from './indices.js';
+import * as members from './members.js';
 import { Rational } from './rational.js';
-import { GIVEN, describe, given, instance, jsonObject, onlyOf, sameRationals } from './values.js';
+import { GIVEN, describe, given, instance, jsonObject, onlyOf, optional, sameOptional, sameRationals } from './values.js';
 
 /**
  * The kind of a point operation, by the name of its variant: the identity 1, the inversion 1̄, a
@@ -31,6 +40,23 @@ import { GIVEN, describe, given, instance, jsonObject, onlyOf, sameRationals } f
  */
 export type OperationKind = 'Identity' | 'Inversion' | 'Rotation' | 'Rotoinversion' | 'Reflection';
 
+/** The constants of {@link OperationKind}, each the crate's. */
+export const OperationKind: {
+  /**
+   * The five kinds of a point operation, in the order of the variants.
+   *
+   * @example
+   * ```ts
+   * import { OperationKind } from 'symcrys';
+   *
+   * OperationKind.ALL; // => ['Identity', 'Inversion', 'Rotation', 'Rotoinversion', 'Reflection']
+   * ```
+   */
+  readonly ALL: readonly OperationKind[];
+} = Object.freeze({
+  ALL: members.OperationKind,
+});
+
 /**
  * The sense of a rotation or rotoinversion of order 3, 4 or 6 about its axis, by the name of its
  * variant: `Plus`, counter-clockwise, or `Minus`, clockwise.
@@ -46,6 +72,23 @@ export type OperationKind = 'Identity' | 'Inversion' | 'Rotation' | 'Rotoinversi
  * ```
  */
 export type Sense = 'Plus' | 'Minus';
+
+/** The constants of {@link Sense}, each the crate's. */
+export const Sense: {
+  /**
+   * The two senses, `+` and `-`.
+   *
+   * @example
+   * ```ts
+   * import { Sense } from 'symcrys';
+   *
+   * Sense.ALL; // => ['Plus', 'Minus']
+   * ```
+   */
+  readonly ALL: readonly Sense[];
+} = Object.freeze({
+  ALL: members.Sense,
+});
 
 /** The fields of a description of an operation as the native module gives them. */
 interface DescriptionParts {
@@ -118,7 +161,7 @@ function descriptionInput(d: OperationDescription, operation: string): Float64Ar
  * ```ts
  * import { CrystalClass } from 'symcrys';
  *
- * const d = CrystalClass.of('m-3m').defaultSetting().describeOperations()[4];
+ * const d = CrystalClass.of('m-3m').standardSetting().describeOperations()[4];
  * d?.toString(); // => '3+_111'
  * d?.axis?.toString(); // => '[111]'
  * ```
@@ -287,8 +330,8 @@ export class OperationDescription {
     return {
       kind: this.kind,
       n: this.n,
-      ...(this.axis === undefined ? {} : { axis: this.axis }),
-      ...(this.sense === undefined ? {} : { sense: this.sense }),
+      ...optional('axis', this.axis),
+      ...optional('sense', this.sense),
       hasTimeReversal: this.hasTimeReversal,
       dimension: this.#dimension,
     };
@@ -302,7 +345,7 @@ export class OperationDescription {
    * ```ts
    * import { PlanePointGroup } from 'symcrys';
    *
-   * PlanePointGroup.of('4mm').defaultSetting().describeOperations().map(String); // => ['1', '2', '4+', '4-', 'm_10', 'm_01', 'm_1-1', 'm_11']
+   * PlanePointGroup.of('4mm').standardSetting().describeOperations().map(String); // => ['1', '2', '4+', '4-', 'm_10', 'm_01', 'm_1-1', 'm_11']
    * ```
    */
   toString(): string {
@@ -370,7 +413,7 @@ function readElements(r: Flat): DirectionElements {
  * ```ts
  * import { CrystalClass } from 'symcrys';
  *
- * const [first] = CrystalClass.of('4/mmm').defaultSetting().symbolPositions();
+ * const [first] = CrystalClass.of('4/mmm').standardSetting().symbolPositions();
  * const along = first?.directions[0];
  * along?.direction().toString(); // => '[001]'
  * [along?.rotation(), along?.hasMirror()]; // => [4, true]
@@ -454,7 +497,7 @@ export class DirectionElements {
    * ```ts
    * import { PlanePointGroup } from 'symcrys';
    *
-   * PlanePointGroup.of('3m').defaultSetting().symbolPositions()[0]?.directions.map((e) => String(e.direction())); // => ['[10]', '[01]', '[-1-1]']
+   * PlanePointGroup.of('3m').standardSetting().symbolPositions()[0]?.directions.map((e) => String(e.direction())); // => ['[10]', '[01]', '[-1-1]']
    * ```
    */
   direction(): Uvw {
@@ -468,7 +511,7 @@ export class DirectionElements {
    * ```ts
    * import { LinePointGroup } from 'symcrys';
    *
-   * LinePointGroup.of('m').defaultSetting().symbolPositions()[0]?.directions[0]?.hasMirror(); // => true
+   * LinePointGroup.of('m').standardSetting().symbolPositions()[0]?.directions[0]?.hasMirror(); // => true
    * ```
    */
   hasMirror(): boolean {
@@ -484,7 +527,7 @@ export class DirectionElements {
    * ```ts
    * import { CrystalClass } from 'symcrys';
    *
-   * CrystalClass.of('-3m').defaultSetting().symbolPositions()[0]?.directions[0]?.rotation(); // => 3
+   * CrystalClass.of('-3m').standardSetting().symbolPositions()[0]?.directions[0]?.rotation(); // => 3
    * ```
    */
   rotation(): number | undefined {
@@ -501,7 +544,7 @@ export class DirectionElements {
    * ```ts
    * import { CrystalClass } from 'symcrys';
    *
-   * CrystalClass.of('-3m').defaultSetting().symbolPositions()[0]?.directions[0]?.rotoinversion(); // => 3
+   * CrystalClass.of('-3m').standardSetting().symbolPositions()[0]?.directions[0]?.rotoinversion(); // => 3
    * ```
    */
   rotoinversion(): number | undefined {
@@ -516,7 +559,7 @@ export class DirectionElements {
    * ```ts
    * import { LinePointGroup } from 'symcrys';
    *
-   * JSON.stringify(LinePointGroup.of('m').defaultSetting().symbolPositions()[0]?.directions[0]); // => '{"direction":{"indices":[1]},"hasMirror":true}'
+   * JSON.stringify(LinePointGroup.of('m').standardSetting().symbolPositions()[0]?.directions[0]); // => '{"direction":{"indices":[1]},"hasMirror":true}'
    * ```
    */
   toJSON(): { direction: Uvw; hasMirror: boolean; rotation?: number; rotoinversion?: number } {
@@ -536,7 +579,7 @@ export class DirectionElements {
    * ```ts
    * import { CrystalClass } from 'symcrys';
    *
-   * const [a, b] = CrystalClass.of('mmm').defaultSetting().symbolPositions();
+   * const [a, b] = CrystalClass.of('mmm').standardSetting().symbolPositions();
    * a?.directions[0]?.equals(a.directions[0]); // => true
    * a?.directions[0]?.equals(b!.directions[0]!); // => false
    * ```
@@ -558,11 +601,6 @@ export class DirectionElements {
   }
 }
 
-/** A property `name` of the value, or none where it is `undefined`. */
-function optional<K extends string, V>(name: K, value: V | undefined): { [P in K]?: V } {
-  return (value === undefined ? {} : { [name]: value }) as { [P in K]?: V };
-}
-
 /**
  * One position of the full Hermann–Mauguin symbol of a setting along its symmetry directions
  * (ITA 2016 Table 2.1.3.1, p. 151), with the entry of the symbol at it and the elements along
@@ -574,7 +612,7 @@ function optional<K extends string, V>(name: K, value: V | undefined): { [P in K
  * ```ts
  * import { CrystalClass } from 'symcrys';
  *
- * const positions = CrystalClass.of('4/mmm').defaultSetting().symbolPositions();
+ * const positions = CrystalClass.of('4/mmm').standardSetting().symbolPositions();
  * positions.map((p) => p.symbol); // => ['4/m', '2/m', '2/m']
  * ```
  */
@@ -587,7 +625,7 @@ export class SymbolPosition {
    * ```ts
    * import { CrystalClass } from 'symcrys';
    *
-   * CrystalClass.of('m-3m').defaultSetting().symbolPositions().map((p) => p.position); // => [1, 2, 3]
+   * CrystalClass.of('m-3m').standardSetting().symbolPositions().map((p) => p.position); // => [1, 2, 3]
    * ```
    */
   readonly position: number;
@@ -600,7 +638,7 @@ export class SymbolPosition {
    * ```ts
    * import { CrystalClass } from 'symcrys';
    *
-   * CrystalClass.of('4').defaultSetting().symbolPositions().map((p) => p.symbol); // => ['4', undefined, undefined]
+   * CrystalClass.of('4').standardSetting().symbolPositions().map((p) => p.symbol); // => ['4', undefined, undefined]
    * ```
    */
   readonly symbol: string | undefined;
@@ -613,7 +651,7 @@ export class SymbolPosition {
    * ```ts
    * import { CrystalClass } from 'symcrys';
    *
-   * CrystalClass.of('m-3m').defaultSetting().symbolPositions()[1]?.directions.length; // => 4
+   * CrystalClass.of('m-3m').standardSetting().symbolPositions()[1]?.directions.length; // => 4
    * ```
    */
   readonly directions: readonly DirectionElements[];
@@ -644,7 +682,7 @@ export class SymbolPosition {
    * ```ts
    * import { CrystalClass, SymbolPosition } from 'symcrys';
    *
-   * const [p] = CrystalClass.of('6/mmm').defaultSetting().symbolPositions();
+   * const [p] = CrystalClass.of('6/mmm').standardSetting().symbolPositions();
    * SymbolPosition.fromJSON(JSON.parse(JSON.stringify(p))).equals(p!); // => true
    * ```
    */
@@ -668,9 +706,11 @@ export class SymbolPosition {
         );
       }
       const elements = entriesOf(directions).map((d) => DirectionElements.fromJSON(d));
-      const dimensions = new Set(elements.map((e) => e.direction().indices.length));
-      if (dimensions.size > 1) {
-        throw new RangeError(`${operation}: the directions are of different dimensions`);
+      const dimension = elements[0]?.direction().indices.length;
+      if (dimension !== undefined) {
+        elements.forEach((e, i) =>
+          jsonOfDimension(e.direction().indices.length, `direction ${i}`, dimension, 'direction 0', operation),
+        );
       }
       return given(SymbolPosition, position, symbol, elements);
     });
@@ -683,7 +723,7 @@ export class SymbolPosition {
    * ```ts
    * import { LinePointGroup } from 'symcrys';
    *
-   * JSON.stringify(LinePointGroup.of('1').defaultSetting().symbolPositions()); // => '[{"position":1,"symbol":"1","directions":[{"direction":{"indices":[1]},"hasMirror":false}]}]'
+   * JSON.stringify(LinePointGroup.of('1').standardSetting().symbolPositions()); // => '[{"position":1,"symbol":"1","directions":[{"direction":{"indices":[1]},"hasMirror":false}]}]'
    * ```
    */
   toJSON(): { position: number; symbol?: string; directions: readonly DirectionElements[] } {
@@ -702,7 +742,7 @@ export class SymbolPosition {
    * ```ts
    * import { CrystalClass } from 'symcrys';
    *
-   * const [a, b] = CrystalClass.of('mmm').defaultSetting().symbolPositions();
+   * const [a, b] = CrystalClass.of('mmm').standardSetting().symbolPositions();
    * a?.equals(b!); // => false
    * ```
    */
@@ -743,13 +783,31 @@ export function positionsOf(data: Float64Array): readonly SymbolPosition[] {
  * import type { AffineOperationKind } from 'symcrys';
  *
  * // The glide reflection -x,y+1/2 of pg (ITA 2016, p. 179).
- * const kind: AffineOperationKind | undefined = PlaneGroup.of('pg').defaultSetting().operations()[1]?.describe().kind;
+ * const kind: AffineOperationKind | undefined = PlaneGroup.of('pg').standardSetting().operations()[1]?.describe().kind;
  * kind; // => 'GlideReflection'
  * ```
  */
 export type AffineOperationKind =
   | 'Identity' | 'Translation' | 'Rotation' | 'ScrewRotation' | 'Inversion' | 'Rotoinversion'
   | 'Reflection' | 'GlideReflection';
+
+/** The constants of {@link AffineOperationKind}, each the crate's. */
+export const AffineOperationKind: {
+  /**
+   * The eight kinds of an operation with a translation part, in the order of the
+   * variants.
+   *
+   * @example
+   * ```ts
+   * import { AffineOperationKind } from 'symcrys';
+   *
+   * AffineOperationKind.ALL.length; // => 8
+   * ```
+   */
+  readonly ALL: readonly AffineOperationKind[];
+} = Object.freeze({
+  ALL: members.AffineOperationKind,
+});
 
 /** The description of an affine operation that the crate wrote next. */
 function readAffineDescription(r: Flat): AffineOperationDescription {
@@ -793,7 +851,7 @@ export function affineDescriptionsOf(data: Float64Array): readonly AffineOperati
  * import { FriezeGroup } from 'symcrys';
  *
  * // p2mg: (3) m 1/4,y and (4) g x,0 (ITC Vol. E, p. 38).
- * const [, , m, g] = FriezeGroup.of('p2mg').defaultSetting().describeOperations();
+ * const [, , m, g] = FriezeGroup.of('p2mg').standardSetting().describeOperations();
  * [m?.kind, String(m?.location)]; // => ['Reflection', '1/4,y']
  * [g?.kind, String(g?.location), g?.intrinsicTranslation?.map(String)]; // => ['GlideReflection', 'x,0', ['1/2', '0']]
  * ```
@@ -821,7 +879,7 @@ export class AffineOperationDescription {
    * ```ts
    * import { PlaneGroup } from 'symcrys';
    *
-   * PlaneGroup.of('p4mm').defaultSetting().describeOperations().map((d) => String(d.linear)); // => ['1', '2', '4+', '4-', 'm_10', 'm_01', 'm_1-1', 'm_11']
+   * PlaneGroup.of('p4mm').standardSetting().describeOperations().map((d) => String(d.linear)); // => ['1', '2', '4+', '4-', 'm_10', 'm_01', 'm_1-1', 'm_11']
    * ```
    */
   readonly linear: OperationDescription;
@@ -849,7 +907,7 @@ export class AffineOperationDescription {
    * import { PlaneGroup } from 'symcrys';
    *
    * // p2gg: (2) 2 0,0, (3) b 1/4,y, (4) a x,1/4 (ITA 2016, p. 183).
-   * PlaneGroup.of('p2gg').defaultSetting().describeOperations().map((d) => d.location?.toString()); // => [undefined, '0,0', '1/4,y', 'x,1/4']
+   * PlaneGroup.of('p2gg').standardSetting().describeOperations().map((d) => d.location?.toString()); // => [undefined, '0,0', '1/4,y', 'x,1/4']
    * ```
    */
   readonly location: Coordinates | undefined;
@@ -862,7 +920,7 @@ export class AffineOperationDescription {
    * ```ts
    * import { PlaneGroup } from 'symcrys';
    *
-   * PlaneGroup.of('pg').defaultSetting().describeOperations()[1]?.intrinsicTranslation?.map(String); // => ['0', '1/2']
+   * PlaneGroup.of('pg').standardSetting().describeOperations()[1]?.intrinsicTranslation?.map(String); // => ['0', '1/2']
    * ```
    */
   readonly intrinsicTranslation: readonly Rational[] | undefined;
@@ -920,7 +978,7 @@ export class AffineOperationDescription {
    * ```ts
    * import { AffineOperationDescription, PlaneGroup } from 'symcrys';
    *
-   * const [, , b] = PlaneGroup.of('p2gg').defaultSetting().describeOperations();
+   * const [, , b] = PlaneGroup.of('p2gg').standardSetting().describeOperations();
    * AffineOperationDescription.fromJSON(JSON.parse(JSON.stringify(b))).equals(b!); // => true
    * ```
    */
@@ -936,13 +994,13 @@ export class AffineOperationDescription {
       const k = call(() => native.affine_operation_kind_from_json(fields['kind'])) as AffineOperationKind;
       const linear = OperationDescription.fromJSON(fields['linear']);
       const dimension = linear.toJSON().dimension;
-      const vector = (name: string) => jsonVector(fields[name], name, dimension, 'the linear part', operation);
+      const vector = (name: string) => jsonVector(fields[name], name, dimension, 'linear', operation);
       const translation = vector('translation');
       const intrinsicTranslation = vector('intrinsicTranslation');
       const inversionPoint = vector('inversionPoint');
       const location = fields['location'] === undefined ? undefined : Coordinates.fromJSON(fields['location']);
-      if (location !== undefined && location.linear.length !== dimension) {
-        throw new RangeError(`${operation}: the location is not of the dimension ${dimension} of the linear part`);
+      if (location !== undefined) {
+        jsonOfDimension(location.linear.length, 'location', dimension, 'linear', operation);
       }
       jsonFieldsOfKind(
         [
@@ -976,7 +1034,7 @@ export class AffineOperationDescription {
    * import { PlaneGroup } from 'symcrys';
    *
    * // p4mm: the mirror lines (5) 0,y, (6) x,0, (7) x,x and (8) x,-x (ITA 2016, p. 186).
-   * PlaneGroup.of('p4mm').defaultSetting().describeOperations().slice(4).map((d) => String(d.lineDirection())); // => ['[01]', '[10]', '[11]', '[1-1]']
+   * PlaneGroup.of('p4mm').standardSetting().describeOperations().slice(4).map((d) => String(d.lineDirection())); // => ['[01]', '[10]', '[11]', '[1-1]']
    * ```
    */
   lineDirection(): Uvw | undefined {
@@ -1004,7 +1062,7 @@ export class AffineOperationDescription {
    * ```ts
    * import { LineGroup } from 'symcrys';
    *
-   * JSON.stringify(LineGroup.of('pm').defaultSetting().describeOperations()[1]); // => '{"kind":"Reflection","linear":{"kind":"Reflection","n":2,"axis":{"indices":[1]},"hasTimeReversal":false,"dimension":1},"location":{"linear":[[0]],"constant":[{"numerator":0,"denominator":1}]}}'
+   * JSON.stringify(LineGroup.of('pm').standardSetting().describeOperations()[1]); // => '{"kind":"Reflection","linear":{"kind":"Reflection","n":2,"axis":{"indices":[1]},"hasTimeReversal":false,"dimension":1},"location":{"linear":[[0]],"constant":[{"numerator":0,"denominator":1}]}}'
    * ```
    */
   toJSON(): {
@@ -1034,22 +1092,18 @@ export class AffineOperationDescription {
    * ```ts
    * import { PlaneGroup } from 'symcrys';
    *
-   * const [a, b] = PlaneGroup.of('p2').defaultSetting().describeOperations();
-   * a?.equals(PlaneGroup.of('p2').defaultSetting().describeOperations()[0]!); // => true
+   * const [a, b] = PlaneGroup.of('p2').standardSetting().describeOperations();
+   * a?.equals(PlaneGroup.of('p2').standardSetting().describeOperations()[0]!); // => true
    * a?.equals(b!); // => false
    * ```
    */
   equals(other: AffineOperationDescription): boolean {
     const o = instance(other, AffineOperationDescription, 'other', 'AffineOperationDescription.equals');
-    const sameLocation =
-      this.location === undefined || o.location === undefined
-        ? this.location === o.location
-        : this.location.equals(o.location);
     return (
       o.kind === this.kind &&
       o.linear.equals(this.linear) &&
       sameRationals(o.translation, this.translation) &&
-      sameLocation &&
+      sameOptional(this.location, o.location, (a, b) => a.equals(b)) &&
       sameRationals(o.intrinsicTranslation, this.intrinsicTranslation) &&
       sameRationals(o.inversionPoint, this.inversionPoint)
     );

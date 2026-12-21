@@ -52,7 +52,7 @@ fn a_periodic_coordinate_is_centred_and_another_kept() {
 /// The positions of a plane group with the given conventions.
 fn plane_positions(group: PlaneGroup, conventions: &Conventions<2>) -> Box<[WyckoffPosition<2>]> {
     positions(
-        &PlaneGroup::affine_of(group.default_setting()).group,
+        &PlaneGroup::affine_of(group.standard_setting()).group,
         group.centring_translations(),
         &TranslationLattice::full(),
         conventions,
@@ -62,7 +62,7 @@ fn plane_positions(group: PlaneGroup, conventions: &Conventions<2>) -> Box<[Wyck
 #[test]
 fn without_the_convention_data_c2mm_prints_other_first_points() {
     for &group in PlaneGroup::ALL {
-        let with = <PlaneGroup as Affine>::wyckoff_conventions(group.default_setting());
+        let with = <PlaneGroup as Affine>::wyckoff_conventions(group.standard_setting());
         if with.first.is_empty() {
             continue;
         }
@@ -86,7 +86,7 @@ fn without_the_convention_data_c2mm_prints_other_first_points() {
 #[test]
 fn every_position_lists_its_multiplicity_of_points_with_the_centring() {
     for &group in PlaneGroup::ALL {
-        let setting = group.default_setting();
+        let setting = group.standard_setting();
         let centrings = 1 + group.centring_translations().len();
         let order = setting.operations().len();
         for p in setting.wyckoff_positions() {
@@ -100,36 +100,40 @@ fn every_position_lists_its_multiplicity_of_points_with_the_centring() {
     }
 }
 
+/// The rows of a block of special positions as printed: label (multiplicity and letter), site
+/// symbol and coordinates.
+pub(crate) type SpecialPositions = Vec<(String, String, Vec<String>)>;
+
 /// The special positions of the space groups of the transcription, as printed: per group its
-/// rows, each letter with multiplicity, site symbol and the coordinates of the (0,0,0)+ set
-/// (ITA 2006, Part 7, pp. 299, 469, 601, 717).
-pub(crate) fn printed_special_positions() -> Vec<Vec<(String, String, Vec<String>)>> {
-    const OPERATIONS: &str =
-        include_str!("../../../references/itc/vol-a-2006-space-group-operations.md");
-    let mut groups: Vec<Vec<(String, String, Vec<String>)>> = Vec::new();
-    let mut reading = false;
-    for line in OPERATIONS.lines() {
-        if line.starts_with("## ") {
-            groups.push(Vec::new());
-            reading = false;
-        } else if line.starts_with("Special positions") {
-            reading = true;
-        } else if line.starts_with("Symmetry operations") {
-            reading = false;
-        } else if reading && !line.trim().is_empty() {
-            let mut parts = line.splitn(3, ' ');
-            let label = parts.next().unwrap().to_string();
-            let site = parts.next().unwrap().to_string();
-            let coordinates = parts
-                .next()
-                .unwrap()
-                .split("; ")
-                .map(str::to_string)
+/// heading and its rows, each letter with multiplicity, site symbol and the coordinates of the
+/// (0,0,0)+ set (ITA 2006, Part 7, pp. 299, 469, 601, 717, and of Pm3̄m p. 673), in the order of
+/// the transcription.
+pub(crate) fn printed_special_positions() -> Vec<(String, SpecialPositions)> {
+    crate::tests::space_group_operations()
+        .sections()
+        .iter()
+        .filter(|s| s.level == 2)
+        .filter_map(|section| {
+            let rows = section
+                .block("Special positions")?
+                .lines
+                .iter()
+                .map(|line| {
+                    let mut parts = line.splitn(3, ' ');
+                    let label = parts.next().unwrap().to_string();
+                    let site = parts.next().unwrap().to_string();
+                    let coordinates = parts
+                        .next()
+                        .unwrap()
+                        .split("; ")
+                        .map(str::to_string)
+                        .collect();
+                    (label, site, coordinates)
+                })
                 .collect();
-            groups.last_mut().unwrap().push((label, site, coordinates));
-        }
-    }
-    groups
+            Some((section.heading.to_string(), rows))
+        })
+        .collect()
 }
 
 /// The conventional coordinate systems of the four space groups of the transcription, in its
@@ -144,12 +148,13 @@ pub(crate) const SYSTEMS: [CoordinateSystem; 4] = [
 #[test]
 fn the_special_positions_of_four_space_groups_are_those_printed() {
     let lattice = TranslationLattice::<3>::full();
-    for ((group, printed), system) in space_groups()
+    for ((group, (heading, printed)), system) in space_groups()
         .into_iter()
         .zip(printed_special_positions())
         .zip(SYSTEMS)
     {
         let name = &group.heading;
+        assert_eq!(&heading, name);
         let conventions = Conventions {
             symbol: Symbol::oriented(system, SetOrder::Kind),
             letters: Letters::Rule,
@@ -213,33 +218,21 @@ fn the_special_positions_of_four_space_groups_are_those_printed() {
 }
 
 /// A row of a table of positions: multiplicity, letter, site symmetry and coordinates.
-type Row = (usize, char, String, Vec<String>);
+pub(crate) type Row = (usize, char, String, Vec<String>);
 
 /// The Wyckoff positions of the line groups as Litvin, _Magnetic Space Groups_ (2007), Table
 /// 3 - 1D prints them (pages "TABLE 3 - 1D -1" and "-4"): per group its rows of multiplicity,
 /// letter, site symmetry and coordinates.
-fn printed_line_group_positions() -> Vec<Vec<Row>> {
-    const LINE_GROUPS: &str =
-        include_str!("../../../references/litvin/magnetic-space-groups-2007-line-groups.md");
-    let mut groups = Vec::new();
-    let mut reading = false;
-    for line in LINE_GROUPS.lines() {
-        if line.starts_with("Positions:") {
-            groups.push(Vec::new());
-            reading = true;
-        } else if reading && line.starts_with("| ") && !line.starts_with("| Multiplicity") {
-            let cells: Vec<&str> = line.split('|').map(str::trim).collect();
-            groups.last_mut().unwrap().push((
-                cells[1].parse().unwrap(),
-                cells[2].chars().next().unwrap(),
-                cells[3].to_string(),
-                cells[4].split(", ").map(str::to_string).collect(),
-            ));
-        } else if line.starts_with("## ") {
-            reading = false;
-        }
-    }
-    groups
+pub(crate) fn printed_line_group_positions() -> Vec<Vec<Row>> {
+    crate::tests::line_groups()
+        .into_iter()
+        .map(|g| {
+            g.positions
+                .into_iter()
+                .map(|p| (p.multiplicity, p.letter, p.site, p.coordinates))
+                .collect()
+        })
+        .collect()
 }
 
 #[test]
@@ -249,7 +242,7 @@ fn the_line_groups_have_the_positions_printed() {
     assert_eq!(printed.len(), LineGroup::ALL.len());
     for (&group, printed) in LineGroup::ALL.iter().zip(printed) {
         let rows: Vec<Row> = group
-            .default_setting()
+            .standard_setting()
             .wyckoff_positions()
             .iter()
             .map(|p| {
@@ -297,9 +290,21 @@ fn signed_permutations(keep: impl Fn(&[[i64; 3]; 3]) -> bool) -> Vec<[[i64; 3]; 
 
 #[test]
 fn an_entry_n_over_m_is_shortened_as_the_short_symbol_of_the_site_group_writes_it() {
-    // Pm-3m (ITA 2006, No. 221, p. 673): 1a m-3m, a cubic site-symmetry group whose 4/m is written
-    // m; 3c 4/mm.m, a tetragonal site-symmetry group 4/mmm along x whose 4/m stays and whose 2/m is
-    // written m; 6e 4m.m, without an entry n/m.
+    // The site symbols of Pm-3m (ITA 2006, No. 221, p. 673): of 1a at 0,0,0, a cubic
+    // site-symmetry group whose 4/m is written m; of 3c at 0,1/2,1/2, a tetragonal site-symmetry
+    // group 4/mmm along x whose 4/m stays and whose 2/m is written m; of 6e at x,0,0, the group
+    // 4mm along x, without an entry n/m.
+    let pm3m = printed_special_positions()
+        .into_iter()
+        .find(|(heading, _)| heading.starts_with("221 "))
+        .unwrap()
+        .1;
+    let site = |label: &str| {
+        pm3m.iter()
+            .find(|(l, _, _)| l == label)
+            .map(|(_, site, _)| site.as_str())
+            .unwrap()
+    };
     let symbol = Symbol::oriented(CoordinateSystem::Cubic, SetOrder::Kind);
     let cubic = signed_permutations(|_| true);
     let along_x = signed_permutations(|w| w[0][0] != 0);
@@ -308,7 +313,7 @@ fn an_entry_n_over_m_is_shortened_as_the_short_symbol_of_the_site_group_writes_i
         (cubic.len(), along_x.len(), fourfold_along_x.len()),
         (48, 16, 8)
     );
-    assert_eq!(oriented_symbol(symbol, &cubic), "m-3m");
-    assert_eq!(oriented_symbol(symbol, &along_x), "4/mm.m");
-    assert_eq!(oriented_symbol(symbol, &fourfold_along_x), "4m.m");
+    assert_eq!(oriented_symbol(symbol, &cubic), site("1a"));
+    assert_eq!(oriented_symbol(symbol, &along_x), site("3c"));
+    assert_eq!(oriented_symbol(symbol, &fourfold_along_x), site("6e"));
 }

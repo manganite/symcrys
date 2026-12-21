@@ -11,7 +11,8 @@
 
 mod common;
 
-use common::frieze::{FRIEZE_GROUPS, coordinates, pages};
+use common::coordinates::coordinates;
+use common::frieze::{FRIEZE_GROUPS, pages};
 use common::markdown::Document;
 use symcrys::frieze_groups::FriezeGroup;
 use symcrys::lattices::LatticeBasis;
@@ -212,7 +213,7 @@ fn a_distance_per_coordinate_is_the_least_over_the_printed_coordinates_and_their
     let ys = [r(-5, 2), r(-1, 3), r(0, 1), r(3, 11), r(1, 2), r(7, 3)];
     let mut checked = 0;
     for (group, section) in pages(&document) {
-        let setting = group.default_setting();
+        let setting = group.standard_setting();
         let printed = positions(&section);
         for &x in &xs {
             for &y in &ys {
@@ -287,7 +288,7 @@ fn a_euclidean_distance_is_the_least_over_the_printed_coordinates_and_their_tran
     let ys = [r(-5, 2), r(-3, 8), r(0, 1), r(1, 4), r(1, 2), r(9, 4)];
     let mut checked = 0;
     for (group, section) in pages(&document) {
-        let setting = group.default_setting();
+        let setting = group.standard_setting();
         let printed = positions(&section);
         let unrestricted = restriction(&document, section.field("System").unwrap()) == "None";
         for m in bases(unrestricted) {
@@ -331,7 +332,7 @@ fn a_basis_is_taken_as_table_1_2_1_3_restricts_the_coordinate_system() {
     let rectangular = LatticeBasis::new(Matrix::new([[1.0, 0.0], [0.0, 1.5]])).unwrap();
     let oblique = LatticeBasis::new(Matrix::new([[1.0, 0.5], [0.0, 3f64.sqrt() / 2.0]])).unwrap();
     for (group, section) in pages(&document) {
-        let setting = group.default_setting();
+        let setting = group.standard_setting();
         let printed = restriction(&document, section.field("System").unwrap());
         let point = Vector::new([0.1, 0.2]);
         let at = |basis| {

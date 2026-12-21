@@ -36,6 +36,17 @@ export type TensorKind = 'Polar' | 'Axial';
 /** The functions of {@link TensorKind}, each the crate's. */
 export const TensorKind: {
   /**
+   * The two kinds, polar and axial.
+   *
+   * @example
+   * ```ts
+   * import { TensorKind } from 'symcrys';
+   *
+   * TensorKind.ALL; // => ['Polar', 'Axial']
+   * ```
+   */
+  readonly ALL: readonly TensorKind[];
+  /**
    * The text form, the name in lower case, which {@link TensorKind.parse} reads.
    *
    * @throws TypeError where `x` is no `TensorKind`.
@@ -61,6 +72,7 @@ export const TensorKind: {
    */
   parse(text: string): TensorKind;
 } = Object.freeze({
+  ALL: members.TensorKind,
   format: (x: TensorKind) => call(() => native.tensor_kind_format(x)),
   parse: (text: string) => call(() => native.tensor_kind_parse(text)) as TensorKind,
 });
@@ -236,6 +248,17 @@ export type TimeParity = 'Even' | 'Odd';
 /** The functions of {@link TimeParity}, each the crate's. */
 export const TimeParity: {
   /**
+   * The two parities, even and odd.
+   *
+   * @example
+   * ```ts
+   * import { TimeParity } from 'symcrys';
+   *
+   * TimeParity.ALL; // => ['Even', 'Odd']
+   * ```
+   */
+  readonly ALL: readonly TimeParity[];
+  /**
    * The text form, the name in lower case, which {@link TimeParity.parse} reads.
    *
    * @throws TypeError where `x` is no `TimeParity`.
@@ -261,6 +284,7 @@ export const TimeParity: {
    */
   parse(text: string): TimeParity;
 } = Object.freeze({
+  ALL: members.TimeParity,
   format: (x: TimeParity) => call(() => native.time_parity_format(x)),
   parse: (text: string) => call(() => native.time_parity_parse(text)) as TimeParity,
 });
@@ -386,6 +410,17 @@ export type VoigtFactor = 'One' | 'Two';
 /** The functions of {@link VoigtFactor}, each the crate's. */
 export const VoigtFactor: {
   /**
+   * The two factors, 1 and 2.
+   *
+   * @example
+   * ```ts
+   * import { VoigtFactor } from 'symcrys';
+   *
+   * VoigtFactor.ALL.map(VoigtFactor.factor); // => [1, 2]
+   * ```
+   */
+  readonly ALL: readonly VoigtFactor[];
+  /**
    * The factor as a number, 1 or 2.
    *
    * @throws TypeError where `x` is no `VoigtFactor`.
@@ -398,6 +433,7 @@ export const VoigtFactor: {
    */
   factor(x: VoigtFactor): number;
 } = Object.freeze({
+  ALL: members.VoigtFactor,
   factor: (x: VoigtFactor) => call(() => native.voigt_factor_factor(x)),
 });
 
@@ -446,7 +482,7 @@ export function specArgument(
  *
  * // The elastic stiffness c_ijkl of m-3m has c11, c12 and c44 (ITC Vol. D § 1.1.4.10.6.7, p. 29).
  * const elastic = new TensorSpec('Four', 'Polar', 'SymmetricPairsExchangeable');
- * CrystalClass.of('m-3m').defaultSetting().tensorForm(elastic).parameters().length; // => 3
+ * CrystalClass.of('m-3m').standardSetting().tensorForm(elastic).parameters().length; // => 3
  * ```
  */
 export class TensorSpec {
@@ -761,7 +797,7 @@ function componentRows(value: unknown, name: string, length: number, operation: 
  *
  * // The piezoelectric tensor of -43m has d14 = d25 = d36 alone, the one parameter d_xyz
  * // (Yariv 1975, Table 16.1, pp. 410–411).
- * const form = CrystalClass.of('-43m').defaultSetting().tensorForm(TensorProperty.spec('Piezoelectric'));
+ * const form = CrystalClass.of('-43m').standardSetting().tensorForm(TensorProperty.spec('Piezoelectric'));
  * form.parameters(); // => [[0, 1, 2]]
  * form.relations().length; // => 26
  * ```
@@ -803,7 +839,7 @@ export class TensorForm {
    * ```ts
    * import { CrystalClass, TensorForm, TensorProperty } from 'symcrys';
    *
-   * const form = CrystalClass.of('6mm').defaultSetting().tensorForm(TensorProperty.spec('Pyroelectric'));
+   * const form = CrystalClass.of('6mm').standardSetting().tensorForm(TensorProperty.spec('Pyroelectric'));
    * TensorForm.fromJSON(JSON.parse(JSON.stringify(form))).equals(form); // => true
    * ```
    */
@@ -850,7 +886,7 @@ export class TensorForm {
    * ```ts
    * import { CrystalClass, TensorProperty } from 'symcrys';
    *
-   * CrystalClass.of('1').defaultSetting().tensorForm(TensorProperty.spec('Gyrotropic')).rank(); // => 'Two'
+   * CrystalClass.of('1').standardSetting().tensorForm(TensorProperty.spec('Gyrotropic')).rank(); // => 'Two'
    * ```
    */
   rank(): TensorRank {
@@ -868,7 +904,7 @@ export class TensorForm {
    * import { CrystalClass, TensorProperty } from 'symcrys';
    *
    * // 6mm allows a pyroelectric vector along the sixfold axis z (ITA 2016 Table 3.2.2.1, p. 738).
-   * CrystalClass.of('6mm').defaultSetting().tensorForm(TensorProperty.spec('Pyroelectric')).basis(); // => [[0, 0, 1]]
+   * CrystalClass.of('6mm').standardSetting().tensorForm(TensorProperty.spec('Pyroelectric')).basis(); // => [[0, 0, 1]]
    * ```
    */
   basis(): readonly (readonly number[])[] {
@@ -883,7 +919,7 @@ export class TensorForm {
    * ```ts
    * import { CrystalClass, TensorProperty } from 'symcrys';
    *
-   * CrystalClass.of('6mm').defaultSetting().tensorForm(TensorProperty.spec('Pyroelectric')).parameters(); // => [[2]]
+   * CrystalClass.of('6mm').standardSetting().tensorForm(TensorProperty.spec('Pyroelectric')).parameters(); // => [[2]]
    * ```
    */
   parameters(): readonly (readonly number[])[] {
@@ -899,7 +935,7 @@ export class TensorForm {
    * import { CrystalClass, TensorProperty } from 'symcrys';
    *
    * // The components x and y of a pyroelectric vector of 6mm vanish.
-   * CrystalClass.of('6mm').defaultSetting().tensorForm(TensorProperty.spec('Pyroelectric')).relations(); // => [[1, 0, 0], [0, 1, 0]]
+   * CrystalClass.of('6mm').standardSetting().tensorForm(TensorProperty.spec('Pyroelectric')).relations(); // => [[1, 0, 0], [0, 1, 0]]
    * ```
    */
   relations(): readonly (readonly number[])[] {
@@ -913,7 +949,7 @@ export class TensorForm {
    * ```ts
    * import { CrystalClass, TensorProperty } from 'symcrys';
    *
-   * JSON.stringify(CrystalClass.of('m-3m').defaultSetting().tensorForm(TensorProperty.spec('Pyroelectric'))); // => '{"rank":"One","basis":[],"parameters":[],"relations":[[1,0,0],[0,1,0],[0,0,1]]}'
+   * JSON.stringify(CrystalClass.of('m-3m').standardSetting().tensorForm(TensorProperty.spec('Pyroelectric'))); // => '{"rank":"One","basis":[],"parameters":[],"relations":[[1,0,0],[0,1,0],[0,0,1]]}'
    * ```
    */
   toJSON(): {
@@ -934,9 +970,9 @@ export class TensorForm {
    * import { CrystalClass, TensorProperty } from 'symcrys';
    *
    * const spec = TensorProperty.spec('Piezoelectric');
-   * const a = CrystalClass.of('-43m').defaultSetting().tensorForm(spec);
-   * a.equals(CrystalClass.of('23').defaultSetting().tensorForm(spec)); // => true
-   * a.equals(CrystalClass.of('432').defaultSetting().tensorForm(spec)); // => false
+   * const a = CrystalClass.of('-43m').standardSetting().tensorForm(spec);
+   * a.equals(CrystalClass.of('23').standardSetting().tensorForm(spec)); // => true
+   * a.equals(CrystalClass.of('432').standardSetting().tensorForm(spec)); // => false
    * ```
    */
   equals(other: TensorForm): boolean {
@@ -1138,7 +1174,10 @@ export class Tensor {
    * The tensor in the frame of an orthogonal matrix R of its dimension, whose rows are the new
    * axes in the old frame: `t′_i… = f · Σ R_ia … t_a…`, f = det R for an axial tensor and 1 for a
    * polar one (ITC Vol. D § 1.1.3.2, eq. (1.1.3.2), p. 7; the sign of an axial tensor,
-   * § 1.1.4.5.3.3, p. 14).
+   * § 1.1.4.5.3.3, p. 14). The result has the intrinsic symmetry of its specification exactly:
+   * the rotated components are projected onto it, each set of components that the symmetry
+   * relates set to their mean, with their signs, and a component that it forbids to zero, so that
+   * `new Tensor` and `Tensor.fromJSON` accept them again at every tolerance.
    *
    * @throws TypeError where `matrix` is no `OrthogonalMatrix`; a `RangeError` for a matrix of
    * another dimension; a {@link SymcrysError} of the kind `OutOfRange` for a component beyond

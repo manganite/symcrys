@@ -262,6 +262,7 @@ impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> SymOp<N, T, W> {
             assert_small::<N>();
             if !linear.is_unimodular() {
                 return Err(Error::NotUnimodular {
+                    operation: OPERATION,
                     determinant: linear.det_decimal(),
                 });
             }
@@ -494,7 +495,9 @@ impl<const N: usize, T: TimeReversal> PointOp<N, T> {
     pub fn transformed(&self, change: &CoordinateChange<N>) -> Result<Self> {
         crate::error::named("PointOp::transformed", || {
             if !change.origin_shift().is_zero() {
-                return Err(Error::NotChangeOfBasis);
+                return Err(Error::NotChangeOfBasis {
+                    operation: OPERATION,
+                });
             }
             Ok(SymOp {
                 linear: self.changed_linear_part(change)?,
@@ -642,11 +645,13 @@ mod tests {
         ] {
             let refused = PointOp::<3>::new(Matrix::new(rows), (), NonMagnetic);
             let expected = Error::NotUnimodular {
+                operation: "SymOp::new",
                 determinant: determinant.into(),
             };
             assert_eq!(refused, Err(expected));
         }
         let message = Error::NotUnimodular {
+            operation: "SymOp::new",
             determinant: "0".into(),
         }
         .to_string();
@@ -655,6 +660,7 @@ mod tests {
             "{message}"
         );
         let message = Error::NotRational {
+            operation: "CoordinateChange::read",
             entry: 1e-7,
             tolerance: 0.25,
             largest_denominator: 2,
@@ -802,7 +808,12 @@ mod tests {
         );
         // A point operation stays one: a change that moves the origin is refused, and a change of
         // basis gives P⁻¹WP, here the twofold rotation in the basis (b, a, −c).
-        assert_eq!(two.transformed(&shift), Err(Error::NotChangeOfBasis));
+        assert_eq!(
+            two.transformed(&shift),
+            Err(Error::NotChangeOfBasis {
+                operation: "PointOp::transformed"
+            })
+        );
         let swap_basis = CoordinateChange::from_linear(Matrix::new([
             [Rational::ZERO, Rational::ONE, Rational::ZERO],
             [Rational::ONE, Rational::ZERO, Rational::ZERO],
@@ -823,7 +834,12 @@ mod tests {
         let doubled_line = CoordinateChange::from_linear(Matrix::new([[r(2, 1)]])).unwrap();
         assert_eq!(m.transformed(&doubled_line), Ok(m));
         let line_shift = CoordinateChange::new(Matrix::identity(), Vector::new([r(1, 2)])).unwrap();
-        assert_eq!(m.transformed(&line_shift), Err(Error::NotChangeOfBasis));
+        assert_eq!(
+            m.transformed(&line_shift),
+            Err(Error::NotChangeOfBasis {
+                operation: "PointOp::transformed"
+            })
+        );
         let four_plane = SymOp::new(Matrix::new([[0, -1], [1, 0]]), (), NonMagnetic).unwrap();
         let swap_plane = CoordinateChange::from_linear(Matrix::new([
             [Rational::ZERO, Rational::ONE],
@@ -839,7 +855,9 @@ mod tests {
                 .unwrap();
         assert_eq!(
             four_plane.transformed(&plane_shift),
-            Err(Error::NotChangeOfBasis)
+            Err(Error::NotChangeOfBasis {
+                operation: "PointOp::transformed"
+            })
         );
         // The swap of x and y does not keep the lattice of the doubled cell a′ = 2a: W′ is not
         // integral.

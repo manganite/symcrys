@@ -40,6 +40,24 @@ pub enum OperationKind {
     Reflection,
 }
 
+impl OperationKind {
+    /// The five kinds, in the order of the variants.
+    ///
+    /// ```
+    /// use symcrys::OperationKind;
+    ///
+    /// assert_eq!(OperationKind::ALL.len(), 5);
+    /// assert_eq!(OperationKind::ALL[0], OperationKind::Identity);
+    /// ```
+    pub const ALL: [Self; 5] = [
+        Self::Identity,
+        Self::Inversion,
+        Self::Rotation,
+        Self::Rotoinversion,
+        Self::Reflection,
+    ];
+}
+
 /// The sense of a rotation or rotoinversion of order 3, 4 or 6 (ITA 2016 § 1.4.2.1, p. 50): `+`
 /// for a rotation by +360°/n, counter-clockwise seen from the tip of the axis towards the origin;
 /// for a rotoinversion that of its rotation. In the plane `+` is the sense that turns a towards b.
@@ -52,6 +70,18 @@ pub enum Sense {
     Plus,
     /// `-`, clockwise.
     Minus,
+}
+
+impl Sense {
+    /// The two senses, `+` and `-`.
+    ///
+    /// ```
+    /// use symcrys::Sense;
+    ///
+    /// assert_eq!(Sense::ALL.len(), 2);
+    /// assert_eq!(Sense::ALL[0], Sense::Plus);
+    /// ```
+    pub const ALL: [Self; 2] = [Self::Plus, Self::Minus];
 }
 
 /// A point operation described as ITA names it: kind, order, axis and sense, the data of its Seitz
@@ -401,11 +431,11 @@ impl<K: CatalogueKey + crate::catalogue::sealed::Operations> Setting<K> {
     /// use symcrys::frieze_groups::FriezeGroup;
     /// use symcrys::plane_point_groups::PlanePointGroup;
     ///
-    /// let m3m = CrystalClass::MBar3M.default_setting().describe_operations();
+    /// let m3m = CrystalClass::MBar3M.standard_setting().describe_operations();
     /// assert_eq!(m3m[4].to_string(), "3+_111");
-    /// let p4mm = PlanePointGroup::_4Mm.default_setting().describe_operations();
+    /// let p4mm = PlanePointGroup::_4Mm.standard_setting().describe_operations();
     /// assert_eq!(p4mm[2].to_string(), "4+");
-    /// let p2mg = FriezeGroup::P2mg.default_setting().describe_operations();
+    /// let p2mg = FriezeGroup::P2mg.standard_setting().describe_operations();
     /// assert_eq!(p2mg[2].location.unwrap().to_string(), "1/4,y");
     /// assert_eq!(p2mg[3].location.unwrap().to_string(), "x,0");
     /// ```
@@ -438,10 +468,10 @@ impl<K: PointGroupKey> Setting<K> {
     /// use symcrys::crystal_classes::CrystalClass;
     /// use symcrys::plane_point_groups::PlanePointGroup;
     ///
-    /// let positions = CrystalClass::_4OverMmm.default_setting().symbol_positions();
+    /// let positions = CrystalClass::_4OverMmm.standard_setting().symbol_positions();
     /// assert_eq!(positions[0].symbol, Some("4/m"));
     /// assert_eq!(positions[0].directions[0].rotation(), Some(4));
-    /// let positions = PlanePointGroup::_3M.default_setting().symbol_positions();
+    /// let positions = PlanePointGroup::_3M.standard_setting().symbol_positions();
     /// assert_eq!(positions[0].symbol, Some("m"));
     /// assert!(positions[0].directions[0].has_mirror());
     /// ```

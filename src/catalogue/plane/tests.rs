@@ -18,10 +18,10 @@ fn symmorphic_plane_group(setting: Setting<PlanePointGroup>) -> Option<PlaneGrou
         .collect();
     PlaneGroup::ALL.iter().copied().find(|&plane| {
         !plane.bravais_lattice().is_centred()
-            && plane.default_setting().is_symmorphic()
+            && plane.standard_setting().is_symmorphic()
             && same_set(
                 plane
-                    .default_setting()
+                    .standard_setting()
                     .operations()
                     .iter()
                     .map(AffineOp::linear_part),
@@ -52,6 +52,7 @@ fn setting_indices_outside_the_range_are_refused() {
     assert_eq!(
         PlaneGroup::P2mg.setting(2),
         Err(Error::UnknownSetting {
+            operation: "PlaneGroup::setting",
             number: 2,
             count: 1
         })
@@ -59,6 +60,7 @@ fn setting_indices_outside_the_range_are_refused() {
     assert_eq!(
         PlaneGroup::P1.setting(0),
         Err(Error::UnknownSetting {
+            operation: "PlaneGroup::setting",
             number: 0,
             count: 1
         })
@@ -66,6 +68,7 @@ fn setting_indices_outside_the_range_are_refused() {
     assert_eq!(
         PlanePointGroup::_3M.setting(3),
         Err(Error::UnknownSetting {
+            operation: "PlanePointGroup::setting",
             number: 3,
             count: 2
         })
@@ -73,16 +76,17 @@ fn setting_indices_outside_the_range_are_refused() {
     assert_eq!(
         PlanePointGroup::_6Mm.setting(usize::MAX),
         Err(Error::UnknownSetting {
+            operation: "PlanePointGroup::setting",
             number: usize::MAX,
             count: 1
         })
     );
     let s = PlanePointGroup::_3M.setting(2).unwrap();
     assert_eq!(
-        (s.key(), s.number(), s.is_default()),
+        (s.key(), s.number(), s.is_standard()),
         (PlanePointGroup::_3M, 2, false)
     );
-    assert_eq!(PlaneGroup::P31m.default_setting().point_group(), s);
+    assert_eq!(PlaneGroup::P31m.standard_setting().point_group(), s);
 }
 
 #[test]
@@ -91,20 +95,20 @@ fn the_symmorphic_plane_group_of_a_setting_is_primitive_and_holds_each_linear_pa
         for &s in p.settings() {
             // `11m`, the setting of the frieze groups `p11m` and `p11g`, has none.
             let Some(g) = symmorphic_plane_group(s) else {
-                assert_eq!(s, FriezeGroup::P11m.default_setting().point_group());
+                assert_eq!(s, FriezeGroup::P11m.standard_setting().point_group());
                 continue;
             };
             assert!(g.centring_translations().is_empty(), "{g:?}");
-            assert!(g.default_setting().is_symmorphic(), "{g:?}");
+            assert!(g.standard_setting().is_symmorphic(), "{g:?}");
             assert!(
-                g.default_setting().operations().iter().all(|op| op
+                g.standard_setting().operations().iter().all(|op| op
                     .translation_part()
                     .components()
                     .iter()
                     .all(|t| t.is_zero())),
                 "{g:?}"
             );
-            assert_eq!(g.default_setting().point_group(), s);
+            assert_eq!(g.standard_setting().point_group(), s);
         }
     }
 }
@@ -113,7 +117,7 @@ fn the_symmorphic_plane_group_of_a_setting_is_primitive_and_holds_each_linear_pa
 fn a_centred_group_lists_its_centred_copies_after_the_general_position() {
     let h = r(1, 2);
     for g in [PlaneGroup::Cm, PlaneGroup::C2mm] {
-        let ops = g.default_setting().operations();
+        let ops = g.standard_setting().operations();
         let n = ops.len() / 2;
         for (op, copy) in ops[..n].iter().zip(&ops[n..]) {
             assert_eq!(copy.linear_part(), op.linear_part());
@@ -125,7 +129,7 @@ fn a_centred_group_lists_its_centred_copies_after_the_general_position() {
             assert_eq!(copy.translation_part(), &expected);
         }
         assert_eq!(
-            g.default_setting().generators()[0].translation_part(),
+            g.standard_setting().generators()[0].translation_part(),
             &Vector::new([h, h])
         );
         assert_eq!(g.bravais_lattice(), PlaneBravaisLattice::Oc);
@@ -135,7 +139,7 @@ fn a_centred_group_lists_its_centred_copies_after_the_general_position() {
 #[test]
 fn every_translation_is_reduced_into_the_unit_cell() {
     for &g in PlaneGroup::ALL {
-        for op in g.default_setting().operations() {
+        for op in g.standard_setting().operations() {
             for t in op.translation_part().components() {
                 assert!(*t >= Rational::ZERO && *t < Rational::ONE, "{g:?}");
             }
@@ -149,7 +153,7 @@ fn the_symmorphic_groups_are_those_with_each_linear_part_at_the_origin() {
     let symmorphic: Vec<PlaneGroup> = PlaneGroup::ALL
         .iter()
         .copied()
-        .filter(|&g| g.default_setting().is_symmorphic())
+        .filter(|&g| g.standard_setting().is_symmorphic())
         .collect();
     assert_eq!(
         symmorphic,
@@ -195,9 +199,9 @@ fn every_patterson_symmetry_is_symmorphic_centrosymmetric_and_of_the_same_lattic
         AffineOp::new(Matrix::new([[-1, 0], [0, -1]]), Vector::zero(), NonMagnetic).unwrap();
     for &g in PlaneGroup::ALL {
         let p = g.patterson_symmetry();
-        assert!(p.default_setting().is_symmorphic(), "{g:?}: {p:?}");
+        assert!(p.standard_setting().is_symmorphic(), "{g:?}: {p:?}");
         assert!(
-            p.default_setting().operations().contains(&inversion),
+            p.standard_setting().operations().contains(&inversion),
             "{g:?}: {p:?}"
         );
         assert_eq!(
@@ -207,8 +211,8 @@ fn every_patterson_symmetry_is_symmorphic_centrosymmetric_and_of_the_same_lattic
         );
         assert_eq!(p.patterson_symmetry(), p, "{g:?}");
         assert_eq!(
-            p.default_setting().point_group().key(),
-            g.default_setting().point_group().key().laue_class()
+            p.standard_setting().point_group().key(),
+            g.standard_setting().point_group().key().laue_class()
         );
     }
 }

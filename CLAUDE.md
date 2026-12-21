@@ -186,8 +186,8 @@ The rules are in `GUIDE.md`; here the commands and the places in the code.
   case before and after the change (`cargo bench --bench timings -- --case N`, N its place in the
   list of cases from 0), alternating, until each difference is within the scatter of the runs or
   stands out of it, and states the result in the pull request. A case that becomes slower beyond
-  its scatter is a timing given up: a question for the maintainer (`GUIDE.md` §4, "One cache
-  mechanism").
+  its scatter is a timing given up: a question for the maintainer (`GUIDE.md` §4, "One cache per
+  kind of result").
 - **A difference in a computed result from symcrys** gets its entry in `tests/pins/DEVIATIONS.md`
   and a test that shows it, in the same pull request.
 

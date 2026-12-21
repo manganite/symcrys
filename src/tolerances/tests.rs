@@ -117,7 +117,7 @@ fn half_the_least_distance_separates_the_operations_of_every_point_group() {
     }
     for &group in LinePointGroup::ALL {
         least = least.min(least_distance(
-            group.default_setting().cartesian_operations(),
+            group.standard_setting().cartesian_operations(),
         ));
     }
     assert!(least >= 2.0 * HALF_LEAST_DISTANCE, "{least}");

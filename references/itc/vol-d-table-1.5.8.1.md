@@ -17,10 +17,10 @@ What the print fixes (§§ 1.5.8 and 1.5.8.1):
   orientations of the same group with the same form. The trigonal groups are printed without the
   third entry; the text names the orientation meant and a second one with the same form (third
   table below).
-- Counts (p. 140): 21 magnetic point groups have a centre of symmetry and forbid the effect; among
-  the remaining 69 there are 11 more for which it is forbidden, named in the text (second table
-  below); the remaining 58 are those of the table. (The 32 groups with time reversal as an element
-  of its own are not among these 90.)
+- Counts (p. 140): the magnetic point groups with a centre of symmetry forbid the effect; among
+  the remaining ones some more forbid it, named in the text (second table below); the rest are
+  those of the table. The numbers are in the last section. (The 32 groups with time reversal as
+  an element of its own are not among these.)
 - Footnote 3 (p. 140), transcribed on 2026-11-24: "Table 1.5.8.1 shows that the
   tensor α_ij describing the magnetoelectric effect does not need to be symmetric for 31 of the 58
   point groups. Its trace α11 + α22 + α33 is a relativistic pseudoscalar (Hehl et al., 2009). These
@@ -143,3 +143,30 @@ and −3′1m."
 | 3m | 3m1 | 31m |
 | 32' | 32'1 | 312' |
 | -3'm | -3'm1 | -3'1m |
+
+## Numbers printed in § 1.5.8.1, p. 140
+
+The numbers that the text of § 1.5.8.1 and its footnote 3 print, each with the words it is printed
+in; transcribed from the page image on 2026-12-21. "Number" is the printed number; "Count" names
+what it counts in the words of this file.
+
+| Count | Number | As printed |
+|---|---|---|
+| Groups with a centre of symmetry | 21 | "There are 21 magnetic point groups that possess a centre of symmetry." |
+| Remaining groups | 69 | "The detailed analysis of the properties of the tensor α_ij shows that among the remaining 69 point groups there are 11 groups for which the linear magnetoelectric effect is also forbidden." |
+| Remaining groups that forbid the effect | 11 | "The detailed analysis of the properties of the tensor α_ij shows that among the remaining 69 point groups there are 11 groups for which the linear magnetoelectric effect is also forbidden." |
+| Groups of the table | 58 | "All remaining 58 magnetic point groups in which the linear magnetoelectric effect is possible are listed in Table 1.5.8.1." |
+| Forms of the table | 11 | "The 11 forms of tensors that describe this effect are also listed in this table." |
+| Groups whose tensor need not be symmetric | 31 | "Table 1.5.8.1 shows that the tensor α_ij describing the magnetoelectric effect does not need to be symmetric for 31 of the 58 point groups." (footnote 3) |
+
+## The tensor as § 1.5.8.1 prints it, p. 140
+
+The sentences of § 1.5.8.1 and its footnote 3 that state the rank, the kind, the behaviour under
+time inversion R and the symmetry of α_ij, transcribed from the page image on 2026-12-21; bold
+vectors as plain letters, subscripts after `_`.
+
+| Statement | As printed |
+|---|---|
+| Rank and kind | Since H is an axial vector that changes sign under R and E is a polar vector that is invariant under time inversion, α_ij is an axial tensor of second rank, the components of which all change sign under time inversion (R). |
+| Time inversion | Since H is an axial vector that changes sign under R and E is a polar vector that is invariant under time inversion, α_ij is an axial tensor of second rank, the components of which all change sign under time inversion (R). |
+| Symmetry | Table 1.5.8.1 shows that the tensor α_ij describing the magnetoelectric effect does not need to be symmetric for 31 of the 58 point groups. |

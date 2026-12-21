@@ -54,7 +54,7 @@ fn apart(p: &Vector<f64, 2>, q: &Vector<f64, 2>) -> f64 {
 }
 
 fn orbit_and_site_symmetry_divide_the_group(g: FriezeGroup, x: Vector<Rational, 2>) {
-    let s = g.default_setting();
+    let s = g.standard_setting();
     let site = s.site_symmetry(x).unwrap();
     let orbit = s.orbit(x).unwrap();
     assert_eq!(orbit.len() * site.operations.len(), s.operations().len());
@@ -67,7 +67,7 @@ fn orbit_and_site_symmetry_divide_the_group(g: FriezeGroup, x: Vector<Rational, 
 }
 
 fn the_site_symmetry_of_an_image_is_the_conjugate(g: FriezeGroup, x: Vector<Rational, 2>) {
-    let s = g.default_setting();
+    let s = g.standard_setting();
     let ops = s.operations();
     let site = s.site_symmetry(x).unwrap();
     let position = s.wyckoff_position(x).unwrap();
@@ -94,7 +94,7 @@ fn a_point_is_set_onto_its_position_by_less_than_the_tolerance(
     point: Vector<f64, 2>,
     t: f64,
 ) {
-    let s = g.default_setting();
+    let s = g.standard_setting();
     let tolerance = Tolerance::<Points>::new(t).unwrap();
     let site = s.site_symmetry_with(point, tolerance).unwrap();
     assert!(apart(&site.site, &point) < t + 1e-15, "{g} {point:?}");
@@ -141,7 +141,7 @@ proptest! {
         x in exact_point(),
         shift in -3..=3_i32,
     ) {
-        let s = g.default_setting();
+        let s = g.standard_setting();
         let moved = x
             .checked_add(&Vector::new([Rational::from(shift), Rational::ZERO]))
             .unwrap();
@@ -165,7 +165,7 @@ proptest! {
         t in 1e-6..0.1_f64,
         factor in 1.0..4.0_f64,
     ) {
-        let s = g.default_setting();
+        let s = g.standard_setting();
         let point = Vector::new([p.0, p.1]);
         let small = Tolerance::<Points>::new(t).unwrap();
         let large = Tolerance::<Points>::new(t * factor).unwrap();
@@ -182,7 +182,7 @@ fn an_exact_point_in_floating_point_is_decided_as_the_exact_point_at_any_toleran
     // the default the answer is that of the exact point.
     let tiny = Tolerance::<Points>::new(f64::MIN_POSITIVE).unwrap();
     for &g in FriezeGroup::ALL {
-        let s = g.default_setting();
+        let s = g.standard_setting();
         for k in -8..16 {
             for l in -8..8 {
                 let exact =

@@ -5,6 +5,7 @@
 
 use std::sync::OnceLock;
 
+use super::orbits::PlaceOrbits;
 use super::property::{MagneticTensorProperty, TensorProperty};
 use super::spec::{MagneticTensorSpec, TensorKind, TensorRank, TensorSpec, TimeParity};
 use crate::cartesian::{CartesianGroup, CartesianOp, is_proper};
@@ -17,6 +18,10 @@ use crate::tolerances::{
     form_pivot_threshold,
 };
 use family::Tensors as _;
+
+/// The operation of an error of a tensor form, which the public method that asks for it names
+/// after itself.
+const OPERATION: &str = "tensor form";
 
 /// The form of a tensor under a point group of space: which Cartesian components it may have and
 /// how they depend on each other (`docs/conventions.md`, "Tensors"). A component is named by its
@@ -86,54 +91,6 @@ pub(crate) fn index_flat<const N: usize>(digits: &[usize]) -> usize {
 /// The number of components of a tensor of rank `rank` in N dimensions, Nⁿ.
 pub(crate) fn component_count<const N: usize>(rank: usize) -> usize {
     N.pow(u32::try_from(rank).expect("a rank of at most 4"))
-}
-
-/// The flat indices in base N reached from `flat` by the signed permutations of the intrinsic
-/// symmetry, each with the product of the signs on the way, every pair of index and sign once,
-/// depth first: the orbit of a component under the intrinsic symmetry. A component reached with
-/// both signs vanishes.
-///
-/// It is not the engine of orbits of the symmetry groups (`group::action`), which takes a list of
-/// all elements: the intrinsic symmetry is no symmetry group of the crystal but signed permutations
-/// of the places of the tensor, given by generators.
-pub(crate) fn signed_orbit<const N: usize>(
-    flat: usize,
-    rank: usize,
-    perms: &[(Vec<usize>, f64)],
-) -> Vec<(usize, f64)> {
-    let mut seen: Vec<(usize, f64)> = vec![(flat, 1.0)];
-    let mut stack = vec![(flat, 1.0)];
-    while let Some((cur, cur_sign)) = stack.pop() {
-        let d = index_digits::<N>(cur, rank);
-        for (perm, sign) in perms {
-            let next = (0..rank).fold(0, |acc, k| acc * N + d[perm[k]]);
-            // The signs are ±1 exactly.
-            let entry = (next, cur_sign * sign);
-            if !seen
-                .iter()
-                .any(|e| e.0 == entry.0 && e.1.to_bits() == entry.1.to_bits())
-            {
-                seen.push(entry);
-                stack.push(entry);
-            }
-        }
-    }
-    seen
-}
-
-/// The orbit of `flat` under the intrinsic symmetry ([`signed_orbit`]); none if a component is
-/// reached with both signs (it vanishes).
-fn orbit<const N: usize>(
-    flat: usize,
-    rank: usize,
-    perms: &[(Vec<usize>, f64)],
-) -> Option<Vec<(usize, f64)>> {
-    let seen = signed_orbit::<N>(flat, rank, perms);
-    let conflict = seen
-        .iter()
-        .enumerate()
-        .any(|(i, a)| seen[..i].iter().any(|b| b.0 == a.0));
-    (!conflict).then_some(seen)
 }
 
 /// The matrices of a group with the sign each gives a tensor of the specification: det R for an
@@ -244,14 +201,18 @@ pub(crate) fn resolved_form<const N: usize>(
     let pivots = pivots_of(&columns, threshold);
     if pivots.len() != dimension {
         return Err(Error::FormUnresolved {
+            operation: OPERATION,
             dimension,
             pivots: pivots.len(),
         });
     }
     let components: Vec<usize> = pivots.iter().map(|&i| columns[i].0).collect();
     let rows: Vec<Vec<f64>> = pivots.iter().map(|&i| columns[i].1.clone()).collect();
-    let rows =
-        reduce(rows, &components).map_err(|pivots| Error::FormUnresolved { dimension, pivots })?;
+    let rows = reduce(rows, &components).map_err(|pivots| Error::FormUnresolved {
+        operation: OPERATION,
+        dimension,
+        pivots,
+    })?;
     Ok((rows, components))
 }
 
@@ -264,7 +225,7 @@ pub(super) fn projection<const N: usize>(
     let rank = spec.rank().number();
     let d = digits::<N>(rank);
     let dim = d.len();
-    let perms = spec.intrinsic_symmetry().permutations(spec.rank());
+    let orbits = PlaceOrbits::of::<N>(spec);
     #[allow(clippy::cast_precision_loss)]
     let order = ops.len() as f64;
     // The rows of the entries other than zero in each column of each matrix. A product with a
@@ -281,18 +242,17 @@ pub(super) fn projection<const N: usize>(
     let mut reached: Vec<usize> = Vec::new();
     let mut is_reached = vec![false; dim];
     let mut stack: Vec<(usize, usize, f64)> = Vec::new();
-    for seed in 0..dim {
-        let Some(members) = orbit::<N>(seed, rank, &perms) else {
-            continue;
-        };
-        if members.iter().any(|m| m.0 < seed) {
+    for &seed in orbits.seeds() {
+        let orbit = orbits.orbit(seed);
+        if orbit.vanishes() {
             continue;
         }
+        let members = orbit.members();
         // The products, the sums over the orbit and over the operations, and the divisions in
         // this order are those the rounding term of `form_pivot_threshold` counts.
         let mut averaged = vec![0.0; dim];
         for ((m, sign), support) in ops.iter().zip(&support) {
-            for &(flat, s) in &members {
+            for &(flat, s) in members {
                 let i = &d[flat];
                 // Each output o with m[o_r, i_r] other than zero at every place r, its product
                 // s·m[o₁, i₁]·…·m[oₙ, iₙ] in the order of the places.
@@ -489,23 +449,22 @@ fn allowed<const N: usize, T: TimeReversal, P: Copy, C: FromIterator<P>>(
 pub(crate) fn allows<const N: usize>(ops: &[(Matrix<f64, N>, f64)], spec: TensorSpec) -> bool {
     let rank = spec.rank().number();
     let d = digits::<N>(rank);
-    let perms = spec.intrinsic_symmetry().permutations(spec.rank());
+    let orbits = PlaceOrbits::of::<N>(spec);
     #[allow(clippy::cast_precision_loss)]
     let order = ops.len() as f64;
     let mut trace = 0.0;
-    for seed in 0..d.len() {
-        let Some(members) = orbit::<N>(seed, rank, &perms) else {
-            continue;
-        };
-        if members.iter().any(|m| m.0 < seed) {
+    for &seed in orbits.seeds() {
+        let orbit = orbits.orbit(seed);
+        if orbit.vanishes() {
             continue;
         }
+        let members = orbit.members();
         let mut diagonal = 0.0;
         for (m, sign) in ops {
-            for &(t_flat, t_sign) in &members {
+            for &(t_flat, t_sign) in members {
                 let o = &d[t_flat];
                 let mut acc = 0.0;
-                for &(s_flat, s_sign) in &members {
+                for &(s_flat, s_sign) in members {
                     let i = &d[s_flat];
                     let mut p = s_sign;
                     for r in 0..rank {

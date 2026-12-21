@@ -1,18 +1,18 @@
-//! The change of basis that carries the default setting of a point group onto a caller's linear
-//! parts: the smallest cell of the form of the default setting in the caller's lattice, its columns
-//! the shortest (`docs/conventions.md`, "Groups of a list of operations").
+//! The change of basis that carries the standard setting of a point group onto a caller's linear
+//! parts: the smallest cell of the form of the standard setting in the caller's lattice, its
+//! columns the shortest (`docs/conventions.md`, "Groups of a list of operations").
 //!
-//! The change is found through Q = P⁻¹, whose columns are the basis vectors of the default setting
-//! written in the caller's basis: W′ = P⁻¹WP is W′Q = QW. For an isomorphism φ of the default
-//! group onto the caller's that keeps determinant, trace and time reversal, the solutions Q of
-//! W′·Q = Q·W, for each operation W of the default setting and its image W′ under φ (the
-//! matrices of the operations of a magnetic group, time reversal aside), form a space over ℚ that
-//! holds an invertible Q, since two rational representations of a finite group with one character
-//! are equivalent over ℚ; its integer solutions, the cells of the form of the default setting whose
-//! basis vectors are lattice vectors, form a lattice, and |det Q| is the number of lattice points
-//! in such a cell.
+//! The change is found through Q = P⁻¹, whose columns are the basis vectors of the standard setting
+//! written in the caller's basis: W′ = P⁻¹WP is W′Q = QW. For an isomorphism φ of the group of the
+//! standard setting onto the caller's that keeps determinant, trace and time reversal, the
+//! solutions Q of W′·Q = Q·W, for each operation W of the standard setting and its image W′ under φ
+//! (the matrices of the operations of a magnetic group, time reversal aside), form a space over ℚ
+//! that holds an invertible Q, since two rational representations of a finite group with one
+//! character are equivalent over ℚ; its integer solutions, the cells of the form of the standard
+//! setting whose basis vectors are lattice vectors, form a lattice, and |det Q| is the number of
+//! lattice points in such a cell.
 //!
-//! The basis vectors of the default setting fall into parts. They fall into blocks, the classes of
+//! The basis vectors of the standard setting fall into parts. They fall into blocks, the classes of
 //! the indices that some generator couples (a non-zero entry in row j and column k couples j and
 //! k); the blocks of one vector, which every operation maps onto ±itself, with equal signs form one
 //! part, and each larger block is a part of its own. A part spans the space of a constituent of the
@@ -57,20 +57,20 @@ use crate::op::{PointOp, TimeReversal};
 /// The group of the operations of a point group, each with its time reversal.
 type Points<const N: usize, T> = Group<PointLaw<N, T>>;
 
-/// A column of Q: the coordinates of a basis vector of the default setting in the caller's basis.
+/// A column of Q: the coordinates of a basis vector of the standard setting in the caller's basis.
 type Column = Vec<BigInt>;
 
 /// The columns of one part of Q, in the order of its basis vectors.
 type Choice = Vec<Column>;
 
-/// A part of the basis vectors of the default setting: their indices, and the signs of the
+/// A part of the basis vectors of the standard setting: their indices, and the signs of the
 /// generators on them where each is a single vector that every operation maps onto ±itself.
 struct Part {
     columns: Vec<usize>,
     signs: Option<Vec<i64>>,
 }
 
-/// The parts of the basis of the default setting with the generators `generators`.
+/// The parts of the basis of the standard setting with the generators `generators`.
 fn parts<const N: usize>(generators: &[Matrix<i64, N>]) -> Vec<Part> {
     // The blocks: the classes of the indices some generator couples.
     let mut block: Vec<usize> = (0..N).collect();
@@ -151,19 +151,19 @@ fn kinds<const N: usize, T: TimeReversal>(group: &Points<N, T>) -> Vec<Kind> {
         .collect()
 }
 
-/// The isomorphisms of the default group onto the caller's that keep determinant, trace and time
-/// reversal: for each, the index of the caller's operation of each operation of the default
-/// group.
+/// The isomorphisms of the group of the standard setting onto the caller's that keep determinant,
+/// trace and time reversal: for each, the index of the caller's operation of each operation of the
+/// group of the standard setting.
 ///
 /// # Errors
 ///
 /// [`Error::Overflow`] where a product of the caller's matrices does not fit.
 fn isomorphisms<const N: usize, T: TimeReversal>(
-    default: &Points<N, T>,
+    standard: &Points<N, T>,
     generators: &[u16],
     caller: &Points<N, T>,
 ) -> Result<Vec<Vec<u16>>> {
-    let kinds = (kinds(default), kinds(caller));
+    let kinds = (kinds(standard), kinds(caller));
     let candidates: Vec<Vec<u16>> = generators
         .iter()
         .map(|&g| {
@@ -180,7 +180,7 @@ fn isomorphisms<const N: usize, T: TimeReversal>(
     let mut choice = vec![0_usize; generators.len()];
     loop {
         let images: Vec<u16> = choice.iter().zip(&candidates).map(|(&k, c)| c[k]).collect();
-        if let Some(map) = extended(default, generators, caller, &images, &kinds.0, &kinds.1)? {
+        if let Some(map) = extended(standard, generators, caller, &images, &kinds.0, &kinds.1)? {
             found.push(map);
         }
         // The next choice, the last generator counting fastest.
@@ -200,23 +200,23 @@ fn isomorphisms<const N: usize, T: TimeReversal>(
 }
 
 /// The isomorphism that maps the generators onto `images`, where it exists and keeps determinant,
-/// trace and time reversal (the kinds of the default group and of the caller's): φ(g·x) = φ(g)·φ(x) for each
+/// trace and time reversal (the kinds of the group of the standard setting and of the caller's): φ(g·x) = φ(g)·φ(x) for each
 /// generator g, from the identity on.
 fn extended<const N: usize, T: TimeReversal>(
-    default: &Points<N, T>,
+    standard: &Points<N, T>,
     generators: &[u16],
     caller: &Points<N, T>,
     images: &[u16],
-    default_kinds: &[Kind],
+    standard_kinds: &[Kind],
     caller_kinds: &[Kind],
 ) -> Result<Option<Vec<u16>>> {
-    let mut map: Vec<Option<u16>> = vec![None; default.order()];
-    map[usize::from(default.identity())] = Some(caller.identity());
-    let mut queue = vec![default.identity()];
+    let mut map: Vec<Option<u16>> = vec![None; standard.order()];
+    map[usize::from(standard.identity())] = Some(caller.identity());
+    let mut queue = vec![standard.identity()];
     while let Some(x) = queue.pop() {
         let image_of_x = map[usize::from(x)].expect("an element in the queue has its image");
         for (&g, &c) in generators.iter().zip(images) {
-            let gx = default.product(g, x)?;
+            let gx = standard.product(g, x)?;
             let image = caller.product(c, image_of_x)?;
             match map[usize::from(gx)] {
                 None => {
@@ -233,7 +233,7 @@ fn extended<const N: usize, T: TimeReversal>(
     for (d, image) in map.into_iter().enumerate() {
         let Some(c) = image else { return Ok(None) };
         let c_index = usize::from(c);
-        if seen[c_index] || caller_kinds[c_index] != default_kinds[d] {
+        if seen[c_index] || caller_kinds[c_index] != standard_kinds[d] {
             return Ok(None);
         }
         seen[c_index] = true;
@@ -313,8 +313,8 @@ fn eigenlattice<const N: usize>(matrices: &[Matrix<i64, N>], signs: &[i64]) -> V
 }
 
 /// The integer solutions X, of N rows and one column per index of `columns`, of W′·X = X·W
-/// restricted to those indices, for each pair of matrices (W of the default, W′ of the caller): a
-/// basis, each as its columns.
+/// restricted to those indices, for each pair of matrices (W of the standard setting, W′ of the
+/// caller): a basis, each as its columns.
 fn intertwiners<const N: usize>(
     pairs: &[(Matrix<i64, N>, Matrix<i64, N>)],
     columns: &[usize],
@@ -732,13 +732,13 @@ fn first_of<const N: usize>(
     (best, index)
 }
 
-/// The matrix Q = P⁻¹ of the smallest cell of the form of the default setting in the caller's
+/// The matrix Q = P⁻¹ of the smallest cell of the form of the standard setting in the caller's
 /// lattice, with the shortest columns, and for each of the caller's operations `linear`, in order,
-/// the index of the operation of the default setting, `default`, that P carries onto it:
-/// W′ = P⁻¹WP, with the same time reversal. `generators` are the generators of the default
+/// the index of the operation of the standard setting, `standard`, that P carries onto it:
+/// W′ = P⁻¹WP, with the same time reversal. `generators` are the generators of the standard
 /// setting; `group` is the group of `linear`, its elements in their order, where it is built.
 /// With time reversal the isomorphisms keep it, so that the change carries each operation of the
-/// default setting onto one of the same time reversal.
+/// standard setting onto one of the same time reversal.
 ///
 /// # Errors
 ///
@@ -746,24 +746,24 @@ fn first_of<const N: usize>(
 ///
 /// # Panics
 ///
-/// Where the caller's operations are no group of the point group of `default`, a fault of the
+/// Where the caller's operations are no group of the point group of `standard`, a fault of the
 /// crate.
 pub(super) fn smallest_cell<const N: usize, T: TimeReversal>(
-    default: &[PointOp<N, T>],
+    standard: &[PointOp<N, T>],
     generators: &[PointOp<N, T>],
     linear: &[PointOp<N, T>],
     group: Option<&Points<N, T>>,
 ) -> Result<(Matrix<i64, N>, Box<[usize]>)> {
     let position = |set: &[PointOp<N, T>], w: &PointOp<N, T>| set.iter().position(|x| x == w);
-    // The identity where it carries the default setting onto the caller's operations.
-    if default.len() == linear.len() && linear.iter().all(|w| position(default, w).is_some()) {
+    // The identity where it carries the standard setting onto the caller's operations.
+    if standard.len() == linear.len() && linear.iter().all(|w| position(standard, w).is_some()) {
         let correspondence = linear
             .iter()
-            .map(|w| position(default, w).expect("the sets are equal"))
+            .map(|w| position(standard, w).expect("the sets are equal"))
             .collect();
         return Ok((Matrix::identity(), correspondence));
     }
-    let default_group = group_of(default)?;
+    let standard_group = group_of(standard)?;
     let built;
     let caller = if let Some(group) = group {
         group
@@ -776,7 +776,7 @@ pub(super) fn smallest_cell<const N: usize, T: TimeReversal>(
     let generators: Vec<u16> = generators
         .iter()
         .map(|g| {
-            default_group
+            standard_group
                 .find(g)
                 .ok()
                 .flatten()
@@ -784,12 +784,12 @@ pub(super) fn smallest_cell<const N: usize, T: TimeReversal>(
         })
         .collect();
     let mut candidates: Vec<(Option<Vec<Column>>, BigInt, Vec<u16>)> = Vec::new();
-    for map in isomorphisms(&default_group, &generators, caller)? {
+    for map in isomorphisms(&standard_group, &generators, caller)? {
         let pairs: Vec<(Matrix<i64, N>, Matrix<i64, N>)> = generators
             .iter()
             .map(|&g| {
                 (
-                    *default_group.elements()[usize::from(g)].linear_part(),
+                    *standard_group.elements()[usize::from(g)].linear_part(),
                     *caller.elements()[usize::from(map[usize::from(g)])].linear_part(),
                 )
             })
@@ -801,14 +801,14 @@ pub(super) fn smallest_cell<const N: usize, T: TimeReversal>(
         .iter()
         .map(|(_, index, _)| index.clone())
         .min()
-        .expect("a group of a point group is the image of an isomorphism of its default setting");
+        .expect("a group of a point group is the image of an isomorphism of its standard setting");
     let (q, map) = candidates
         .into_iter()
         .filter_map(|(q, index, map)| q.filter(|_| index == least).map(|q| (q, map)))
         .min_by(|a, b| columns_order(&a.0, &b.0))
         .expect(
             "with each Q of the least index the isomorphisms hold one of the other sign: −Q in odd \
-             dimension, and in the plane Q times a reflection that normalises the default setting",
+             dimension, and in the plane Q times a reflection that normalises the standard setting",
         );
     let mut entries = [[0_i64; N]; N];
     for (j, column) in q.iter().enumerate() {

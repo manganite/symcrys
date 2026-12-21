@@ -3,6 +3,10 @@
 
 use crate::error::{Error, Result};
 
+/// The operation of an error made in this module, which the public method that the caller
+/// called names after itself.
+const OPERATION: &str = "tensor specification";
+
 /// The number of indices of a tensor, 0 to 4.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[must_use]
@@ -41,7 +45,7 @@ impl TryFrom<usize> for TensorRank {
     fn try_from(indices: usize) -> Result<Self> {
         crate::error::named("TensorRank::try_from", || {
             Self::ALL.get(indices).copied().ok_or(Error::InvalidInput {
-                operation: "TensorRank::try_from",
+                operation: OPERATION,
                 reason: "a tensor of the crate has 0 to 4 indices: pass a rank of 0 to 4",
             })
         })
@@ -59,6 +63,18 @@ pub enum TensorKind {
     Axial,
 }
 
+impl TensorKind {
+    /// The two kinds, polar and axial.
+    ///
+    /// ```
+    /// use symcrys::TensorKind;
+    ///
+    /// assert_eq!(TensorKind::ALL.len(), 2);
+    /// assert_eq!(TensorKind::ALL[0], TensorKind::Polar);
+    /// ```
+    pub const ALL: [Self; 2] = [Self::Polar, Self::Axial];
+}
+
 /// Whether time reversal changes the sign of a tensor (ITC Vol. D: time-even, time-odd).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[must_use]
@@ -67,6 +83,18 @@ pub enum TimeParity {
     Even,
     /// Changes sign under an operation with time reversal.
     Odd,
+}
+
+impl TimeParity {
+    /// The two parities, even and odd.
+    ///
+    /// ```
+    /// use symcrys::TimeParity;
+    ///
+    /// assert_eq!(TimeParity::ALL.len(), 2);
+    /// assert_eq!(TimeParity::ALL[0], TimeParity::Even);
+    /// ```
+    pub const ALL: [Self; 2] = [Self::Even, Self::Odd];
 }
 
 /// The symmetry of a tensor under permutation of its own indices, independent of the crystal,
@@ -119,6 +147,14 @@ impl IntrinsicSymmetry {
         }
     }
 
+    /// The 0-based position of the intrinsic symmetry in [`ALL`](Self::ALL), for the caches.
+    pub(crate) fn ordinal(self) -> usize {
+        Self::ALL
+            .iter()
+            .position(|&i| i == self)
+            .expect("every intrinsic symmetry is listed")
+    }
+
     /// The signed permutations of the indices (`out[k] = in[perm[k]]`) that generate it.
     pub(crate) fn permutations(self, rank: TensorRank) -> Vec<(Vec<usize>, f64)> {
         let n = rank.number();
@@ -167,7 +203,7 @@ impl TensorSpec {
         crate::error::named("TensorSpec::new", || {
             if !intrinsic_symmetry.applies_at(rank) {
                 return Err(Error::InvalidInput {
-                    operation: "TensorSpec::new",
+                    operation: OPERATION,
                     reason: "the intrinsic symmetry does not apply at the rank: a symmetric pair or total \
                              symmetry needs rank 2 or more, symmetric pairs rank 4, antisymmetry \
                              rank 2; pass one that applies",
@@ -196,17 +232,18 @@ impl TensorSpec {
         self.intrinsic_symmetry
     }
 
+    /// The number of kinds, polar and axial.
+    const KINDS: usize = 2;
+
     /// The 0-based position of the specification among all, for the caches.
     pub(crate) fn ordinal(self) -> usize {
-        let intrinsic = IntrinsicSymmetry::ALL
-            .iter()
-            .position(|&i| i == self.intrinsic_symmetry)
-            .expect("every intrinsic symmetry is listed");
-        (self.rank.number() * 2 + self.kind as usize) * 7 + intrinsic
+        (self.rank.number() * Self::KINDS + self.kind as usize) * IntrinsicSymmetry::ALL.len()
+            + self.intrinsic_symmetry.ordinal()
     }
 
     /// The number of specifications.
-    pub(crate) const COUNT: usize = 5 * 2 * 7;
+    pub(crate) const COUNT: usize =
+        TensorRank::ALL.len() * Self::KINDS * IntrinsicSymmetry::ALL.len();
 }
 
 /// The kind of a property tensor of a magnetic point group: a [`TensorSpec`] and whether time

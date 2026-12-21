@@ -96,8 +96,8 @@ fn a_basis_vector_is_told_by_its_index_and_no_other_vector_is_one() {
     assert_eq!(basis_vector(&[0, 0]), None);
 }
 
-/// The properties a setting decides are those of the default setting of its group.
-fn every_setting_agrees_with_its_default<K, const N: usize, S>(
+/// The properties a setting decides are those of the standard setting of its group.
+fn every_setting_agrees_with_its_standard_setting<K, const N: usize, S>(
     rules: &[(Requirement, S)],
     of_key: impl Fn(K) -> (S, bool, bool, bool),
 ) where
@@ -124,30 +124,39 @@ fn every_setting_agrees_with_its_default<K, const N: usize, S>(
 
 #[test]
 fn the_properties_of_every_setting_are_those_of_its_group() {
-    every_setting_agrees_with_its_default(super::super::point::SYSTEMS, |c: CrystalClass| {
-        (
-            c.crystal_system(),
-            c.is_centrosymmetric(),
-            c.is_polar(),
-            c.is_enantiomorphic(),
-        )
-    });
-    every_setting_agrees_with_its_default(super::super::plane::SYSTEMS, |p: PlanePointGroup| {
-        (
-            p.crystal_system(),
-            p.is_centrosymmetric(),
-            p.is_polar(),
-            p.is_enantiomorphic(),
-        )
-    });
-    every_setting_agrees_with_its_default(super::super::line::ONE_SYSTEM, |l: LinePointGroup| {
-        (
-            (),
-            l.is_centrosymmetric(),
-            l.is_polar(),
-            l.is_enantiomorphic(),
-        )
-    });
+    every_setting_agrees_with_its_standard_setting(
+        super::super::point::SYSTEMS,
+        |c: CrystalClass| {
+            (
+                c.crystal_system(),
+                c.is_centrosymmetric(),
+                c.is_polar(),
+                c.is_enantiomorphic(),
+            )
+        },
+    );
+    every_setting_agrees_with_its_standard_setting(
+        super::super::plane::SYSTEMS,
+        |p: PlanePointGroup| {
+            (
+                p.crystal_system(),
+                p.is_centrosymmetric(),
+                p.is_polar(),
+                p.is_enantiomorphic(),
+            )
+        },
+    );
+    every_setting_agrees_with_its_standard_setting(
+        super::super::line::ONE_SYSTEM,
+        |l: LinePointGroup| {
+            (
+                (),
+                l.is_centrosymmetric(),
+                l.is_polar(),
+                l.is_enantiomorphic(),
+            )
+        },
+    );
 }
 
 /// The Laue class of a group holds it, holds −I, is its own Laue class and has the order of the
@@ -186,7 +195,7 @@ fn the_laue_class_of_a_group_holds_it_and_minus_identity() {
 fn an_assignment_that_is_no_homomorphism_onto_time_reversal_is_a_fault_of_the_data() {
     // 4mm from 2z, 4z, m: 2z primed and 4z not contradicts 4z · 4z = 2z, so that the generators
     // close to the grey group, of twice the order.
-    let setting = CrystalClass::_4Mm.default_setting();
+    let setting = CrystalClass::_4Mm.standard_setting();
     let _ = PointSetting::magnetic(
         setting,
         Member::BlackWhite(&[true, false, false]),
@@ -196,7 +205,7 @@ fn an_assignment_that_is_no_homomorphism_onto_time_reversal_is_a_fault_of_the_da
 
 #[test]
 fn the_assignment_of_a_black_white_group_is_read_back_and_a_grey_group_has_none() {
-    let setting = CrystalClass::_4Mm.default_setting();
+    let setting = CrystalClass::_4Mm.standard_setting();
     let bound = crate::tolerances::MAGNETIC_POINT_GROUP_ORDER;
     // 4′m′m: 2z = 4z · 4z unprimed, 4z and the mirror m_y primed, the diagonal mirrors not.
     let reversed = [false, true, true];
@@ -269,9 +278,9 @@ where
 {
     type Key<const N: usize> = <NonMagnetic as family::PointGroups<N>>::Key;
     for &key in <Key<N> as CatalogueKey>::ALL {
-        let default = <Key<N> as sealed::Operations>::settings_of(key)[0];
+        let standard = <Key<N> as sealed::Operations>::settings_of(key)[0];
         let laue: Vec<PointOp<N>> = with_centre(&linear_parts(
-            default.operations().iter().map(|op| *op.linear_part()),
+            standard.operations().iter().map(|op| *op.linear_part()),
         ))
         .into_iter()
         .map(|w| PointOp::new(w, (), NonMagnetic).unwrap())
@@ -296,39 +305,33 @@ fn the_search_over_the_settings_and_the_signature_find_the_same_setting() {
     both_routes_find_every_laue_class::<1>();
 }
 
-const TABLE_2_1_1_1: &str = include_str!("../../../references/itc/vol-a-table-2.1.1.1.md");
+use crate::tests::markdown::Table;
+use crate::tests::table_2_1_1_1;
 
 /// The rows of a block of ITA 2016 Table 2.1.1.1 (p. 143): the crystal family of each, carried
 /// into the rows that continue it, and its point groups, each with whether it is in a full box, a
 /// holohedry.
-fn printed_groups(block: &str) -> Vec<(String, Vec<(String, bool)>)> {
-    let mut family = String::new();
-    let mut rows = Vec::new();
-    for line in block.lines() {
-        if !line.starts_with("| ") || line.starts_with("| Crystal family") {
-            continue;
-        }
-        let cells: Vec<&str> = line.split('|').map(str::trim).collect();
-        if !cells[1].is_empty() {
-            family = cells[1].to_string();
-        }
-        let groups = cells[4]
-            .split(", ")
-            .filter(|g| !g.is_empty())
-            .map(|g| match g.strip_suffix(" (H)") {
-                Some(name) => (name.to_string(), true),
-                None => (g.trim_end_matches(" (L)").to_string(), false),
-            })
-            .collect();
-        rows.push((family.clone(), groups));
-    }
-    rows
+fn printed_groups(block: &Table) -> Vec<(String, Vec<(String, bool)>)> {
+    rows_of(block)
+        .into_iter()
+        .map(|row| {
+            let groups = row[column("Crystallographic point groups")]
+                .split(", ")
+                .filter(|g| !g.is_empty())
+                .map(|g| match g.strip_suffix(" (H)") {
+                    Some(name) => (name.to_string(), true),
+                    None => (g.trim_end_matches(" (L)").to_string(), false),
+                })
+                .collect();
+            (row[column("Crystal family")].clone(), groups)
+        })
+        .collect()
 }
 
 /// The holohedries of the lattice systems of a family are the groups of a block of Table 2.1.1.1
 /// in full boxes; the holohedry of the lattice systems of a group is the one of the highest order
 /// in a full box of the rows of its crystal family.
-fn holohedries_are_the_groups_in_full_boxes<K>(block: &str)
+fn holohedries_are_the_groups_in_full_boxes<K>(block: &Table)
 where
     K: Holohedries + std::str::FromStr + std::fmt::Display,
 {
@@ -375,12 +378,9 @@ where
 
 #[test]
 fn the_holohedries_are_the_groups_in_full_boxes_of_table_2_1_1_1_in_every_dimension() {
-    let blocks: Vec<&str> = TABLE_2_1_1_1.split("\n## ").collect();
-    let block = |name: &str| *blocks.iter().find(|b| b.starts_with(name)).unwrap();
-    // The first block is that of three dimensions.
-    holohedries_are_the_groups_in_full_boxes::<CrystalClass>(blocks[0]);
-    holohedries_are_the_groups_in_full_boxes::<PlanePointGroup>(block("Two dimensions"));
-    holohedries_are_the_groups_in_full_boxes::<LinePointGroup>(block("One dimension"));
+    holohedries_are_the_groups_in_full_boxes::<CrystalClass>(&table_2_1_1_1(3));
+    holohedries_are_the_groups_in_full_boxes::<PlanePointGroup>(&table_2_1_1_1(2));
+    holohedries_are_the_groups_in_full_boxes::<LinePointGroup>(&table_2_1_1_1(1));
 }
 
 use crate::basis::{CellAngle, CellParameter, CellRestrictions, UniqueAxis};
@@ -391,43 +391,33 @@ use crate::catalogue::point::CoordinateSystem;
 
 /// The rows of a block of ITA 2016 Table 2.1.1.1 (p. 143) as their cells, the crystal family
 /// carried into the rows that continue it.
-fn rows_of(block: &str) -> Vec<Vec<String>> {
-    let mut family = String::new();
-    let mut rows = Vec::new();
-    for line in block.lines() {
-        if !line.starts_with("| ") || line.starts_with("| Crystal family") {
-            continue;
-        }
-        let mut cells: Vec<String> = line
-            .trim_matches('|')
-            .split('|')
-            .map(|c| c.trim().to_string())
-            .collect();
-        if cells[0].is_empty() {
-            cells[0].clone_from(&family);
-        } else {
-            family.clone_from(&cells[0]);
-        }
-        rows.push(cells);
-    }
-    rows
+fn rows_of(block: &Table) -> Vec<Vec<String>> {
+    let family = column("Crystal family");
+    let mut carried = String::new();
+    block
+        .rows
+        .iter()
+        .map(|row| {
+            let mut cells = row.clone();
+            if cells[family].is_empty() {
+                cells[family].clone_from(&carried);
+            } else {
+                carried.clone_from(&cells[family]);
+            }
+            cells
+        })
+        .collect()
 }
 
 /// The column of Table 2.1.1.1 of a heading, the same in each block.
 fn column(name: &str) -> usize {
-    [
-        "Crystal family",
-        "Symbol",
-        "Crystal system",
-        "Crystallographic point groups",
-        "No. of space groups",
-        "Restrictions on cell parameters",
-        "Parameters to be determined",
-        "Bravais lattices",
-    ]
-    .iter()
-    .position(|&c| c == name)
-    .expect("a column of the table")
+    let index = table_2_1_1_1(3)
+        .column(name)
+        .expect("a column of the table");
+    for n in [2, 1] {
+        assert_eq!(table_2_1_1_1(n).column(name), Some(index), "{name}");
+    }
+    index
 }
 
 /// The printed restrictions and parameters to be determined as the crate states them. The
@@ -528,12 +518,8 @@ fn keyed<Key: PartialEq + std::fmt::Debug>(
 /// unique axis of the monoclinic one: the hexagonal coordinate system those of hP, the
 /// rhombohedral one those of hR on rhombohedral axes; unique axis a turned from c.
 fn printed_in_space() -> Vec<((CoordinateSystem, Option<UniqueAxis>), CellRestrictions)> {
-    let block = TABLE_2_1_1_1
-        .split("\n## ")
-        .next()
-        .expect("the first block");
     let mut rows = Vec::new();
-    for row in rows_of(block) {
+    for row in rows_of(&table_2_1_1_1(3)) {
         let text = &row[column("Restrictions on cell parameters")];
         let parameters = &row[column("Parameters to be determined")];
         // The row of hR prints the rhombohedral axes before " -- OR -- ".
@@ -573,11 +559,7 @@ fn printed_in_space() -> Vec<((CoordinateSystem, Option<UniqueAxis>), CellRestri
 /// The restrictions of the block "Two dimensions" by conventional coordinate system, one for each
 /// crystal family.
 fn printed_in_the_plane() -> Vec<(PlaneCoordinateSystem, CellRestrictions)> {
-    let block = TABLE_2_1_1_1
-        .split("\n## ")
-        .find(|b| b.starts_with("Two dimensions"))
-        .expect("the block of two dimensions");
-    keyed(rows_of(block).into_iter().map(|row| {
+    keyed(rows_of(&table_2_1_1_1(2)).into_iter().map(|row| {
         let system = plane_coordinate_system(&row[column("Crystal family")]);
         let restrictions = printed(
             &row[column("Restrictions on cell parameters")],
@@ -589,11 +571,7 @@ fn printed_in_the_plane() -> Vec<(PlaneCoordinateSystem, CellRestrictions)> {
 
 /// The restrictions of the block "One dimension", its one row.
 fn printed_on_the_line() -> Vec<(LineCoordinateSystem, CellRestrictions)> {
-    let block = TABLE_2_1_1_1
-        .split("\n## ")
-        .find(|b| b.starts_with("One dimension"))
-        .expect("the block of one dimension");
-    keyed(rows_of(block).into_iter().map(|row| {
+    keyed(rows_of(&table_2_1_1_1(1)).into_iter().map(|row| {
         let restrictions = printed(
             &row[column("Restrictions on cell parameters")],
             &row[column("Parameters to be determined")],
@@ -653,8 +631,6 @@ fn the_restrictions_on_the_cell_of_a_setting_are_those_printed_for_its_coordinat
     }
 }
 
-const FRIEZE_GROUPS: &str = include_str!("../../../references/itc/vol-e-2010-frieze-groups.md");
-
 /// The kind of coordinate system of the plane that a crystal family or system of the plane is
 /// printed with, by the first word of its name (`Oblique (monoclinic)`).
 fn plane_coordinate_system(printed: &str) -> PlaneCoordinateSystem {
@@ -680,13 +656,9 @@ fn point_groups_of(list: &str) -> Vec<String> {
 
 #[test]
 fn a_plane_group_has_the_coordinate_system_of_the_crystal_family_of_table_2_1_1_1() {
-    let block = TABLE_2_1_1_1
-        .split("\n## ")
-        .find(|b| b.starts_with("Two dimensions"))
-        .expect("the block of two dimensions");
     // Each row with the number of plane-group types it prints, the plane groups of its point
     // groups.
-    for row in rows_of(block) {
+    for row in rows_of(&table_2_1_1_1(2)) {
         let system = plane_coordinate_system(&row[column("Crystal family")]);
         let groups = point_groups_of(&row[column("Crystallographic point groups")]);
         let mut checked = 0;
@@ -710,28 +682,13 @@ fn a_frieze_group_has_the_coordinate_system_of_its_crystal_system_of_vol_e_table
     // ITC Vol. E (2010) Table 1.2.1.3 (p. 6): the crystal system of the frieze groups of each
     // point group, and the restrictions on its conventional coordinate system, those of the row
     // of the plane of the same name in ITA 2016 Table 2.1.1.1.
-    let section = FRIEZE_GROUPS
-        .split("\n## ")
-        .find(|b| b.starts_with("Table 1.2.1.3"))
-        .expect("the section of Table 1.2.1.3");
-    let rows: Vec<Vec<String>> = section
-        .lines()
-        .filter(|l| l.starts_with("| ") && !l.starts_with("| Two-dimensional"))
-        .map(|l| {
-            l.trim_matches('|')
-                .split('|')
-                .map(|c| c.trim().to_string())
-                .collect()
-        })
-        .collect();
+    let frieze = crate::tests::frieze_table("Table 1.2.1.3");
+    let cell = |row: &[String], name: &str| row[frieze.column(name).unwrap()].clone();
+    let rows = &frieze.rows;
     assert_eq!(rows.len(), 2);
-    let plane = TABLE_2_1_1_1
-        .split("\n## ")
-        .find(|b| b.starts_with("Two dimensions"))
-        .expect("the block of two dimensions");
-    let plane = rows_of(plane);
-    for row in &rows {
-        let system = plane_coordinate_system(&row[0]);
+    let plane = rows_of(&table_2_1_1_1(2));
+    for row in rows {
+        let system = plane_coordinate_system(&cell(row, "Two-dimensional crystal system"));
         // The restrictions of the row of the plane of the same name, "γ = 90°" written there as
         // "gamma = 90 deg".
         let in_the_plane = plane
@@ -739,12 +696,14 @@ fn a_frieze_group_has_the_coordinate_system_of_its_crystal_system_of_vol_e_table
             .find(|r| plane_coordinate_system(&r[column("Crystal family")]) == system)
             .expect("a row of the plane");
         assert_eq!(
-            row[3].replace('γ', "gamma").replace('°', " deg"),
+            cell(row, "Restrictions on conventional coordinate system")
+                .replace('γ', "gamma")
+                .replace('°', " deg"),
             in_the_plane[column("Restrictions on cell parameters")],
             "{system:?}"
         );
         // The row with the number of frieze-group types it prints, those of its point groups.
-        let groups = point_groups_of(&row[1]);
+        let groups = point_groups_of(&cell(row, "Crystallographic point groups"));
         let mut checked = 0;
         for &group in FriezeGroup::ALL {
             for &s in group.settings() {
@@ -754,7 +713,9 @@ fn a_frieze_group_has_the_coordinate_system_of_its_crystal_system_of_vol_e_table
                 }
             }
         }
-        let printed: usize = row[2].parse().expect("a number of types");
+        let printed: usize = cell(row, "No. of frieze-group types")
+            .parse()
+            .expect("a number of types");
         assert_eq!(checked, printed, "{system:?}");
     }
 }

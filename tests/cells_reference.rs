@@ -1,14 +1,18 @@
 //! The changes of cell are those of ITA 2016 Table 1.5.1.1, pp. 77–80, re-parsed from
-//! `references/itc/vol-a-2016-table-1.5.1.1.md`: each printed row is written out here as the
-//! cells it joins (from its printed statements), and `LatticeCell::change_to` gives the printed P
-//! from the first cell to the second and the printed Q back, exactly. Checks that do not use the
-//! crate: Q = P⁻¹ for every printed row, det P the ratio of the volumes of the cells, the
-//! centrings that rows 1–3 print for the monoclinic cell choices, and the lattice points of the
-//! cells that the captions of Figs. 1.5.1.5–1.5.1.9 (pp. 81–82) print.
+//! `references/itc/vol-a-2016-table-1.5.1.1.md`: the statements of each printed row are read as
+//! the cells they join, and `LatticeCell::change_to` gives the printed P from the first cell to
+//! the second and the printed Q back, exactly. Checks that do not use the crate: Q = P⁻¹ for every
+//! printed row, and det P the ratio of the numbers of lattice points of the two cells, which
+//! Table 2.1.1.2 (p. 144) prints for each centring type. The monoclinic cell choices are centred
+//! as rows 1–6 print them, and the cells of the captions of Figs. 1.5.1.3–1.5.1.9 (pp. 80–82,
+//! `references/itc/vol-a-2016-figs-1.5.1.3-1.5.1.9.md`) have the lattice points the captions and
+//! Table 2.1.1.2 print.
 
 mod common;
 
-use common::markdown::Document;
+use std::collections::{BTreeMap, BTreeSet};
+
+use common::cells::{self, CellChange, Figure, FigureCell, centring_type, subscript};
 use symcrys::lattices::{
     BodyCentredTetragonalCell as Ti, CellChoice, CentredCubicCell as Cubic,
     CentredOrthorhombicCell as Centred, HexagonalCell as Hp, LatticeCell, MonoclinicCell,
@@ -44,12 +48,9 @@ fn fraction(s: &str) -> Q {
     }
 }
 
+/// A printed matrix of Table 1.5.1.1 in the test's own fractions.
 fn parse(s: &str) -> [[Q; 3]; 3] {
-    let rows: Vec<Vec<Q>> = s
-        .split(';')
-        .map(|r| r.split_whitespace().map(fraction).collect())
-        .collect();
-    std::array::from_fn(|i| std::array::from_fn(|j| rows[i][j]))
+    cells::fractions(s).map(|row| row.map(|(n, d)| q(n, d)))
 }
 
 fn product(a: &[[Q; 3]; 3], b: &[[Q; 3]; 3]) -> [[Q; 3]; 3] {
@@ -84,12 +85,47 @@ const UNIT: [[Q; 3]; 3] = [
     [(0, 1), (0, 1), (1, 1)],
 ];
 
+/// A point in coordinates of a cell, each reduced to [0, 1).
+type Point = [Q; 3];
+
+fn reduced(x: Q) -> Q {
+    q(x.0.rem_euclid(x.1), x.1)
+}
+
+/// Printed lattice points, each a list of three fractions.
+fn points(printed: &[Vec<String>]) -> Vec<Point> {
+    printed
+        .iter()
+        .map(|p| {
+            assert_eq!(p.len(), 3, "a point of three coordinates: {p:?}");
+            std::array::from_fn(|i| reduced(fraction(&p[i])))
+        })
+        .collect()
+}
+
+/// The lattice points of a centring type of Table 2.1.1.2 (`setting` for `R` with hexagonal
+/// axes), sorted.
+fn printed_points(symbol: &str, axes: Option<&str>, setting: Option<&str>) -> Vec<Point> {
+    let mut found = points(&centring_type(symbol, axes).lattice_points(setting));
+    found.sort_unstable();
+    found
+}
+
+/// The centring vectors of a centring type: its lattice points other than the origin.
+fn centrings(symbol: &str, axes: Option<&str>, setting: Option<&str>) -> Vec<Point> {
+    let mut found = printed_points(symbol, axes, setting);
+    let origin = [(0, 1); 3];
+    assert!(found.contains(&origin), "{symbol}: the origin is printed");
+    found.retain(|p| *p != origin);
+    found
+}
+
 type Change = (LatticeCell, LatticeCell);
 
-fn mono(unique_axis: UniqueAxis, k: u8) -> MonoclinicCell {
+fn mono(unique_axis: UniqueAxis, k: u32) -> MonoclinicCell {
     MonoclinicCell {
         unique_axis,
-        cell_choice: CellChoice::try_from(k).unwrap(),
+        cell_choice: CellChoice::try_from(u8::try_from(k).unwrap()).unwrap(),
     }
 }
 
@@ -100,272 +136,361 @@ fn both(from: MonoclinicCell, to: MonoclinicCell) -> [Change; 2] {
     ]
 }
 
-/// Cell choice 1 → 2, 2 → 3, 3 → 1 of one unique axis.
-fn cycle(axis: UniqueAxis) -> Vec<Change> {
-    (1..=3)
-        .flat_map(|k| both(mono(axis, k), mono(axis, k % 3 + 1)))
+/// A printed symbol with its subscript written as a digit: `C₁` is `C1`.
+fn name(symbol: &str) -> String {
+    symbol
+        .chars()
+        .map(|c| match subscript(&c.to_string()) {
+            Some(k) => char::from_digit(k, 10).unwrap(),
+            None => c,
+        })
         .collect()
 }
 
-/// One unique axis to another, the cell choice kept.
-fn invariant(from: UniqueAxis, to: UniqueAxis) -> Vec<Change> {
-    (1..=3)
-        .flat_map(|k| both(mono(from, k), mono(to, k)))
+/// A number of a printed statement, `1`.
+fn number(s: &str) -> u32 {
+    s.trim().parse().unwrap_or_else(|_| panic!("a number: {s}"))
+}
+
+/// The variant of `all` named as the printed symbol (`C₁` is `C1`).
+fn variant<T: Copy + std::fmt::Debug>(all: &[T], symbol: &str) -> T {
+    let name = name(symbol);
+    all.iter()
+        .copied()
+        .find(|v| format!("{v:?}") == name)
+        .unwrap_or_else(|| panic!("no cell {symbol}"))
+}
+
+/// The unique axis of a printed `Unique axis b` (`unique axis c`).
+fn unique_axis(text: &str) -> UniqueAxis {
+    let letter = text
+        .to_lowercase()
+        .strip_prefix("unique axis ")
+        .unwrap_or_else(|| panic!("a unique axis: {text}"))
+        .to_string();
+    letter.parse().unwrap()
+}
+
+/// What the printed statements of a row of Table 1.5.1.1 state, read without the crate.
+#[derive(Default)]
+struct Meaning {
+    /// The cells each change joins, the first the one P starts from.
+    changes: Vec<Change>,
+    /// The ratio of the volumes of the cells, new over old: of their numbers of lattice points
+    /// per cell, by their centring types in Table 2.1.1.2.
+    volumes: Vec<Q>,
+    /// The centring letters the statements give the monoclinic cells.
+    centred: Vec<(UniqueAxis, u32, String)>,
+}
+
+/// The number of lattice points per cell of a printed centring letter (`P`, `C`, `I`, …).
+fn lattice_points(letter: &str) -> i64 {
+    let axes = (letter == "R").then_some("hexagonal");
+    i64::try_from(centring_type(letter, axes).points).unwrap()
+}
+
+/// The ratio of the volumes new over old of two cells by their numbers of lattice points.
+fn volume(old: i64, new: i64) -> Q {
+    q(new, old)
+}
+
+/// A printed name of a cell of the rhombohedral lattice (`Primitive rhombohedral cell`, `Triple
+/// hexagonal cell R, obverse setting`, `triple hexagonal cell R₁, obverse setting`, `C-centred
+/// monoclinic cell, unique axis b, cell choice 1`) as the cell and its number of lattice points.
+fn rhombohedral_cell(name: &str) -> (Hr, i64) {
+    if name == "Primitive rhombohedral cell" {
+        let points = centring_type("R", Some("rhombohedral")).points;
+        return (Hr::Rhombohedral, i64::try_from(points).unwrap());
+    }
+    if let Some(rest) = name
+        .strip_prefix("Triple hexagonal cell R")
+        .or_else(|| name.strip_prefix("triple hexagonal cell R"))
+    {
+        let (r, setting) = rest.split_once(", ").unwrap();
+        let setting: RhombohedralSetting =
+            setting.strip_suffix(" setting").unwrap().parse().unwrap();
+        let r = if r.is_empty() {
+            TripleHexagonalCell::R1
+        } else {
+            variant(&TripleHexagonalCell::ALL, &format!("R{r}"))
+        };
+        return (Hr::Hexagonal(r, setting), lattice_points("R"));
+    }
+    let (centred, rest) = name
+        .split_once("-centred monoclinic cell, ")
+        .unwrap_or_else(|| panic!("no cell of the rhombohedral lattice: {name}"));
+    let (_, choice) = rest.split_once(", cell choice ").unwrap();
+    let all = [Hr::C1, Hr::C2, Hr::C3, Hr::A1, Hr::A2, Hr::A3];
+    (
+        variant(&all, &format!("{centred}{choice}")),
+        lattice_points(centred),
+    )
+}
+
+/// The centred cells of the orthorhombic, tetragonal and cubic lattices with the centring
+/// `letter` (`I` or `F`) of the printed systems, each with its primitive cell; the tetragonal
+/// lattice has no F cell of its own.
+fn primitive_cells(letter: &str, systems: &[String]) -> Vec<Change> {
+    systems
+        .iter()
+        .filter_map(|system| match (system.as_str(), letter) {
+            ("Orthorhombic", "I") => Some((
+                LatticeCell::OI(Centred::default()),
+                LatticeCell::OI(Centred::Primitive),
+            )),
+            ("Orthorhombic", "F") => Some((
+                LatticeCell::OF(Centred::default()),
+                LatticeCell::OF(Centred::Primitive),
+            )),
+            ("Tetragonal", "I") => Some((
+                LatticeCell::TI(Ti::Conventional),
+                LatticeCell::TI(Ti::Primitive),
+            )),
+            ("Tetragonal", "F") => None,
+            ("Cubic", "I") => Some((
+                LatticeCell::CI(Cubic::Conventional),
+                LatticeCell::CI(Cubic::Primitive),
+            )),
+            ("Cubic", "F") => Some((
+                LatticeCell::CF(Cubic::Conventional),
+                LatticeCell::CF(Cubic::Primitive),
+            )),
+            other => panic!("no centred cell {other:?}"),
+        })
         .collect()
 }
 
-/// A setting of the orthorhombic lattices to the standard one.
-fn orthorhombic(s: OrthorhombicSetting) -> Vec<Change> {
+/// A change of the monoclinic cell choice of rows 1–6, after `Cell choice `: `1 → cell choice 2:
+/// P → P, C → A` or `1: P → P, C → A`, the unique axes before and after it given.
+fn cell_choices(statement: &str, (from_axis, to_axis): (UniqueAxis, UniqueAxis), m: &mut Meaning) {
+    let (choices, centrings) = statement.split_once(": ").unwrap();
+    let (from_choice, to_choice) = match choices.split_once(" → cell choice ") {
+        Some((a, b)) => (number(a), number(b)),
+        None => (number(choices), number(choices)),
+    };
+    m.changes
+        .extend(both(mono(from_axis, from_choice), mono(to_axis, to_choice)));
+    for pair in centrings.split(", ") {
+        let (old, new) = pair.split_once(" → ").unwrap();
+        m.volumes
+            .push(volume(lattice_points(old), lattice_points(new)));
+        if old != "P" {
+            m.centred.push((from_axis, from_choice, old.to_string()));
+            m.centred.push((to_axis, to_choice, new.to_string()));
+        }
+    }
+}
+
+/// The conventional cells of the orthorhombic lattices in a setting, each to the standard one.
+fn orthorhombic(setting: OrthorhombicSetting) -> [Change; 4] {
     let abc = OrthorhombicSetting::Abc;
-    vec![
-        (LatticeCell::OP(s), LatticeCell::OP(abc)),
-        (LatticeCell::OS(s), LatticeCell::OS(abc)),
+    [
+        (LatticeCell::OP(setting), LatticeCell::OP(abc)),
+        (LatticeCell::OS(setting), LatticeCell::OS(abc)),
         (
-            LatticeCell::OI(Centred::Conventional(s)),
+            LatticeCell::OI(Centred::Conventional(setting)),
             LatticeCell::OI(Centred::default()),
         ),
         (
-            LatticeCell::OF(Centred::Conventional(s)),
+            LatticeCell::OF(Centred::Conventional(setting)),
             LatticeCell::OF(Centred::default()),
         ),
     ]
 }
 
-fn hr(from: Hr, to: Hr) -> Vec<Change> {
-    vec![(LatticeCell::HR(from), LatticeCell::HR(to))]
-}
-
-fn hp(to: Hp) -> Vec<Change> {
-    vec![(LatticeCell::HP(Hp::Conventional), LatticeCell::HP(to))]
-}
-
-fn triple(r: TripleHexagonalCell, setting: RhombohedralSetting) -> Hr {
-    Hr::Hexagonal(r, setting)
-}
-
-/// What each printed row states, as the cells it joins, and the ratio of the volumes of the two
-/// cells (new over old), read from their centrings: a primitive cell of an I lattice has 1/2 of
-/// the volume, of an F lattice 1/4, a C-centred cell of a P lattice twice, a triple cell three
-/// times.
-fn meaning() -> Vec<(Vec<Change>, Q)> {
-    use RhombohedralSetting::{Obverse, Reverse};
-    use TripleHexagonalCell::{R1, R2, R3};
-    use UniqueAxis::{A, B, C};
-    let rh = Hr::Rhombohedral;
-    let r1 = Hr::default();
-    vec![
-        (cycle(B), (1, 1)),
-        (cycle(C), (1, 1)),
-        (cycle(A), (1, 1)),
-        (invariant(B, C), (1, 1)),
-        (invariant(B, A), (1, 1)),
-        (invariant(C, A), (1, 1)),
-        (
-            vec![
-                (
-                    LatticeCell::OI(Centred::default()),
-                    LatticeCell::OI(Centred::Primitive),
+/// The statements of a row of Table 1.5.1.1 as the cells they join. A statement is the change of
+/// cell `old → new`, a remark on it (`Unique axis b invariant`, `Cell choice invariant`,
+/// `(Fig. …)`, `c axis invariant`), or for the monoclinic rows a change of cell choice or unique
+/// axis with the centrings of the cells after a colon.
+fn meaning(row: &CellChange) -> Meaning {
+    let mut m = Meaning::default();
+    // The unique axes of the monoclinic rows: `Unique axis b invariant`, or `Unique axis b →
+    // unique axis c`.
+    let mut axes: Option<(UniqueAxis, UniqueAxis)> = None;
+    for s in &row.statements {
+        if let Some(axis) = s
+            .strip_suffix(" invariant")
+            .filter(|a| a.starts_with("Unique axis"))
+        {
+            let axis = unique_axis(axis);
+            axes = Some((axis, axis));
+        } else if s.starts_with("Unique axis") {
+            let (from, to) = s.split_once(" → ").unwrap();
+            axes = Some((unique_axis(from), unique_axis(to)));
+        }
+    }
+    for s in &row.statements {
+        let s = match s.split_once(" (Fig.") {
+            Some((s, _)) => s,
+            None => s.as_str(),
+        };
+        if s.is_empty()
+            || s.starts_with("(Fig.")
+            || s.starts_with("Unique axis")
+            || s == "Cell choice invariant"
+        {
+            continue;
+        }
+        if let Some(rest) = s.strip_prefix("Cell choice ") {
+            cell_choices(
+                rest,
+                axes.expect("a unique axis for the cell choices"),
+                &mut m,
+            );
+            continue;
+        }
+        let (old, new) = s
+            .split_once(" → ")
+            .unwrap_or_else(|| panic!("row {}: unread statement {s}", row.number));
+        if let Some(rest) = old.strip_prefix('(') {
+            // `(b, a, -c) → (a, b, c)`: the conventional cells of a setting of the orthorhombic
+            // lattices to the standard one.
+            assert_eq!(new, "(a, b, c)", "row {}", row.number);
+            let setting: OrthorhombicSetting = rest
+                .trim_end_matches(')')
+                .replace([',', ' '], "")
+                .parse()
+                .unwrap();
+            m.changes.extend(orthorhombic(setting));
+            m.volumes.push((1, 1));
+        } else if let Some(cell) = old.strip_prefix("Hexagonal cell ") {
+            // `Hexagonal cell P → orthohexagonal centred cell C₁` (triple hexagonal cell H₁,
+            // triple rhombohedral cell D₁).
+            let (description, symbol) = new.rsplit_once(' ').unwrap();
+            let to = variant(&Hp::ALL, symbol);
+            // A triple cell has three lattice points; the D cell, a triple cell, is no centring
+            // type of Table 2.1.1.2.
+            let points = match description {
+                "triple rhombohedral cell" => 3,
+                _ => lattice_points(&symbol[..1]),
+            };
+            m.changes
+                .push((LatticeCell::HP(Hp::Conventional), LatticeCell::HP(to)));
+            m.volumes.push(volume(lattice_points(cell), points));
+        } else if old.contains("rhombohedral") || old.contains("hexagonal") {
+            let ((from, a), (to, b)) = (rhombohedral_cell(old), rhombohedral_cell(new));
+            m.changes.push((LatticeCell::HR(from), LatticeCell::HR(to)));
+            m.volumes.push(volume(a, b));
+        } else if new == "P" {
+            // `I → P`, `F → P`: the primitive cells of the centred lattices.
+            m.changes.extend(primitive_cells(old, &row.systems));
+            m.volumes.push(volume(lattice_points(old), 1));
+        } else {
+            // `P → C₁`, `I → F₁`: the cells of the tetragonal lattices.
+            let change = match old {
+                "P" => (
+                    LatticeCell::TP(Tp::Conventional),
+                    LatticeCell::TP(variant(&Tp::ALL, new)),
                 ),
-                (
+                "I" => (
                     LatticeCell::TI(Ti::Conventional),
-                    LatticeCell::TI(Ti::Primitive),
+                    LatticeCell::TI(variant(&Ti::ALL, new)),
                 ),
-                (
-                    LatticeCell::CI(Cubic::Conventional),
-                    LatticeCell::CI(Cubic::Primitive),
-                ),
-            ],
-            (1, 2),
-        ),
-        (
-            vec![
-                (
-                    LatticeCell::OF(Centred::default()),
-                    LatticeCell::OF(Centred::Primitive),
-                ),
-                (
-                    LatticeCell::CF(Cubic::Conventional),
-                    LatticeCell::CF(Cubic::Primitive),
-                ),
-            ],
-            (1, 4),
-        ),
-        (orthorhombic(OrthorhombicSetting::BaMinusC), (1, 1)),
-        (orthorhombic(OrthorhombicSetting::Cab), (1, 1)),
-        (orthorhombic(OrthorhombicSetting::MinusCba), (1, 1)),
-        (orthorhombic(OrthorhombicSetting::Bca), (1, 1)),
-        (orthorhombic(OrthorhombicSetting::AMinusCb), (1, 1)),
-        (
-            vec![
-                (LatticeCell::TP(Tp::Conventional), LatticeCell::TP(Tp::C1)),
-                (LatticeCell::TI(Ti::Conventional), LatticeCell::TI(Ti::F1)),
-            ],
-            (2, 1),
-        ),
-        (
-            vec![
-                (LatticeCell::TP(Tp::Conventional), LatticeCell::TP(Tp::C2)),
-                (LatticeCell::TI(Ti::Conventional), LatticeCell::TI(Ti::F2)),
-            ],
-            (2, 1),
-        ),
-        (hr(rh, r1), (3, 1)),
-        (hr(rh, triple(R2, Obverse)), (3, 1)),
-        (hr(rh, triple(R3, Obverse)), (3, 1)),
-        (hr(rh, triple(R1, Reverse)), (3, 1)),
-        (hr(rh, triple(R2, Reverse)), (3, 1)),
-        (hr(rh, triple(R3, Reverse)), (3, 1)),
-        (hp(Hp::C1), (2, 1)),
-        (hp(Hp::C2), (2, 1)),
-        (hp(Hp::C3), (2, 1)),
-        (hp(Hp::H1), (3, 1)),
-        (hp(Hp::H2), (3, 1)),
-        (hp(Hp::H3), (3, 1)),
-        (hp(Hp::D1), (3, 1)),
-        (hp(Hp::D2), (3, 1)),
-        (hr(r1, Hr::C1), (2, 3)),
-        (hr(r1, Hr::C2), (2, 3)),
-        (hr(r1, Hr::C3), (2, 3)),
-        (hr(r1, Hr::A1), (2, 3)),
-        (hr(r1, Hr::A2), (2, 3)),
-        (hr(r1, Hr::A3), (2, 3)),
-        (hr(rh, Hr::C1), (2, 1)),
-        (hr(rh, Hr::C2), (2, 1)),
-        (hr(rh, Hr::C3), (2, 1)),
-        (hr(rh, Hr::A1), (2, 1)),
-        (hr(rh, Hr::A2), (2, 1)),
-        (hr(rh, Hr::A3), (2, 1)),
-    ]
+                _ => panic!("row {}: unread statement {s}", row.number),
+            };
+            m.changes.push(change);
+            m.volumes
+                .push(volume(lattice_points(old), lattice_points(&new[..1])));
+        }
+    }
+    m
 }
 
-struct Row {
-    number: u32,
-    p: [[Q; 3]; 3],
-    q: [[Q; 3]; 3],
+#[test]
+fn every_printed_row_is_the_change_between_its_cells() {
+    let rows = cells::cell_changes();
+    for row in &rows {
+        let n = row.number;
+        let (p, q) = (parse(&row.p), parse(&row.q));
+        let meaning = meaning(row);
+        assert_ne!(meaning.changes.len(), 0, "row {n}: no change read");
+        assert_eq!(product(&p, &q), UNIT, "row {n}: Q = P⁻¹");
+        assert!(!meaning.volumes.is_empty(), "row {n}: no volume read");
+        for &volume in &meaning.volumes {
+            assert_eq!(det(&p), volume, "row {n}: det P");
+        }
+        for (from, to) in meaning.changes {
+            let forward = from.change_to(to).unwrap();
+            assert_eq!(
+                forward.linear_part(),
+                &exact(&p),
+                "row {n}: {from:?} → {to:?}"
+            );
+            assert!(forward.origin_shift().is_zero());
+            let back = to.change_to(from).unwrap();
+            assert_eq!(back.linear_part(), &exact(&q), "row {n}: {to:?} → {from:?}");
+        }
+    }
 }
 
-fn rows() -> Vec<Row> {
-    let doc = Document::parse(&common::read("references/itc/vol-a-2016-table-1.5.1.1.md"));
-    let table = doc.tables().unwrap().into_iter().next().expect("the table");
-    let (no, p, q) = (
-        table.column("No.").unwrap(),
-        table.column("P").unwrap(),
-        table.column("Q").unwrap(),
-    );
-    table
-        .rows
+/// The images of points under the inverse of the change from the cell `from` to the cell `to`:
+/// their coordinates in the cell `to`, each reduced to [0, 1).
+fn images(from: LatticeCell, to: LatticeCell, points: &[Point]) -> Vec<Point> {
+    let back = from.change_to(to).unwrap().inverse().unwrap();
+    let m = back.linear_part();
+    points
         .iter()
-        .map(|r| Row {
-            number: r[no].parse().unwrap(),
-            p: parse(&r[p]),
-            q: parse(&r[q]),
+        .map(|v| {
+            std::array::from_fn(|i| {
+                let x = (0..3).fold((0, 1), |s, k| {
+                    let e = m.get(i, k).unwrap();
+                    plus(s, times((e.numer(), e.denom()), v[k]))
+                });
+                reduced(x)
+            })
         })
         .collect()
 }
 
 #[test]
-fn every_printed_row_is_the_change_between_its_cells() {
-    let rows = rows();
-    assert_eq!(
-        rows.iter().map(|r| r.number).collect::<Vec<_>>(),
-        (1..=41).collect::<Vec<_>>()
-    );
-    let meaning = meaning();
-    assert_eq!(meaning.len(), 41);
-    for (row, (changes, volume)) in rows.iter().zip(meaning) {
-        let n = row.number;
-        assert_eq!(product(&row.p, &row.q), UNIT, "row {n}: Q = P⁻¹");
-        assert_eq!(det(&row.p), volume, "row {n}: det P");
-        assert_ne!(changes.len(), 0);
-        for (from, to) in changes {
-            let forward = from.change_to(to).unwrap();
-            assert_eq!(
-                forward.linear_part(),
-                &exact(&row.p),
-                "row {n}: {from:?} → {to:?}"
-            );
-            assert!(forward.origin_shift().is_zero());
-            let back = to.change_to(from).unwrap();
-            assert_eq!(
-                back.linear_part(),
-                &exact(&row.q),
-                "row {n}: {to:?} → {from:?}"
-            );
+fn the_monoclinic_cell_choices_are_centred_as_printed() {
+    // Rows 1–6 (p. 77) give each cell choice of each unique axis its centring: the letter of the
+    // mS cell in its statements.
+    let mut printed: BTreeMap<(char, u32), String> = BTreeMap::new();
+    for row in cells::cell_changes() {
+        for (axis, choice, letter) in meaning(&row).centred {
+            let known = printed
+                .entry((axis.letter(), choice))
+                .or_insert(letter.clone());
+            assert_eq!(*known, letter, "row {}: {axis} {choice}", row.number);
         }
     }
-}
-
-/// The centring vector of a cell, in its own coordinates, reduced to [0, 1).
-fn centring_in(cell: LatticeCell, vector: [Q; 3]) -> [Q; 3] {
-    let p = LatticeCell::MS(MonoclinicCell::default())
-        .change_to(cell)
-        .unwrap();
-    let back = p.inverse().unwrap();
-    let m = back.linear_part();
-    std::array::from_fn(|i| {
-        let x = (0..3).fold((0, 1), |s, k| {
-            let e = m.get(i, k).unwrap();
-            plus(s, times((e.numer(), e.denom()), vector[k]))
-        });
-        q(x.0.rem_euclid(x.1), x.1)
-    })
-}
-
-#[test]
-fn the_monoclinic_cell_choices_are_centred_as_printed() {
-    // Rows 1–3 (p. 77): cell choices 1, 2, 3 of unique axis b are C, A, I centred, of c A, B, I,
-    // of a B, C, I. The standard mS cell is C centred, (1/2, 1/2, 0).
-    let h = (1, 2);
-    let o = (0, 1);
-    let letter = |c: char| match c {
-        'A' => [o, h, h],
-        'B' => [h, o, h],
-        'C' => [h, h, o],
-        'I' => [h, h, h],
-        _ => unreachable!(),
-    };
-    for (axis, centrings) in [
-        (UniqueAxis::B, "CAI"),
-        (UniqueAxis::C, "ABI"),
-        (UniqueAxis::A, "BCI"),
-    ] {
-        for (k, c) in (1..=3).zip(centrings.chars()) {
+    let standard = MonoclinicCell::default();
+    let standard_letter = &printed[&(standard.unique_axis.letter(), 1)];
+    assert_eq!(standard.cell_choice, CellChoice::try_from(1).unwrap());
+    let vector = |letter: &str| centrings(letter, None, None);
+    for axis in UniqueAxis::ALL {
+        for k in 1..=3 {
+            let letter = printed
+                .get(&(axis.letter(), k))
+                .unwrap_or_else(|| panic!("no centring of {axis} {k}"));
             let cell = LatticeCell::MS(mono(axis, k));
-            assert_eq!(centring_in(cell, letter('C')), letter(c), "{axis} {k}");
+            let mut found = images(LatticeCell::MS(standard), cell, &vector(standard_letter));
+            found.sort_unstable();
+            assert_eq!(found, vector(letter), "{axis} {k}");
         }
     }
 }
 
 /// The lattice points of a cell in its own coordinates, reduced to [0, 1): the images of the unit
 /// vectors and the given centring vectors of the conventional cell, closed under addition.
-fn points_of(conventional: LatticeCell, centrings: &[[Q; 3]], cell: LatticeCell) -> Vec<[Q; 3]> {
-    let back = conventional.change_to(cell).unwrap().inverse().unwrap();
-    let m = back.linear_part();
-    let image = |v: [Q; 3]| -> [Q; 3] {
-        std::array::from_fn(|i| {
-            let x = (0..3).fold((0, 1), |s, k| {
-                let e = m.get(i, k).unwrap();
-                plus(s, times((e.numer(), e.denom()), v[k]))
-            });
-            q(x.0.rem_euclid(x.1), x.1)
-        })
-    };
+fn points_of(conventional: LatticeCell, centrings: &[Point], cell: LatticeCell) -> Vec<Point> {
     let o = (0, 1);
     let unit = |i: usize| std::array::from_fn(|k| if k == i { (1, 1) } else { o });
-    let generators: Vec<[Q; 3]> = (0..3)
-        .map(unit)
-        .chain(centrings.iter().copied())
-        .map(image)
-        .collect();
+    let generators: Vec<Point> = images(
+        conventional,
+        cell,
+        &(0..3)
+            .map(unit)
+            .chain(centrings.iter().copied())
+            .collect::<Vec<_>>(),
+    );
     let mut points = vec![[o; 3]];
     loop {
         let mut grown = points.clone();
         for p in &points {
             for g in &generators {
-                let sum: [Q; 3] = std::array::from_fn(|i| {
-                    let x = plus(p[i], g[i]);
-                    q(x.0.rem_euclid(x.1), x.1)
-                });
+                let sum: Point = std::array::from_fn(|i| reduced(plus(p[i], g[i])));
                 if !grown.contains(&sum) {
                     grown.push(sum);
                 }
@@ -380,83 +505,216 @@ fn points_of(conventional: LatticeCell, centrings: &[[Q; 3]], cell: LatticeCell)
     points
 }
 
-/// The lattice points 0, 0, 0 and the given ones, sorted.
-fn with_origin(given: &[[Q; 3]]) -> Vec<[Q; 3]> {
-    let mut points = vec![[(0, 1); 3]];
-    points.extend_from_slice(given);
-    points.sort_unstable();
-    points
+/// The lattice points that a figure prints for a cell, by the words that describe it: a
+/// primitive cell has the origin only, an `X-centred` cell those of the centring type X of
+/// Table 2.1.1.2, a triple hexagonal cell those of the setting the figure prints.
+fn described_points(figure: &Figure, cell: &FigureCell) -> Vec<Point> {
+    let words = cell.described_as.to_lowercase();
+    if words.contains("primitive") {
+        return printed_points("P", None, None);
+    }
+    for setting in ["obverse", "reverse"] {
+        if words.contains(setting) {
+            let mut found = points(&cells::lattice_points(
+                figure.field(&format!("Lattice points, {setting} setting")),
+            ));
+            found.sort_unstable();
+            return found;
+        }
+    }
+    let letter = match words.split_once("-centred") {
+        Some(("body", _)) => "I".to_string(),
+        Some(("face", _)) => "F".to_string(),
+        Some((letter, _)) => letter.to_uppercase(),
+        // A cell that the words do not call centred, its symbol a centring type of Table 2.1.1.2
+        // (the triple hexagonal cell H).
+        None if !cell.symbol.is_empty() => cell.symbol.clone(),
+        None => panic!("no centring in {}", cell.described_as),
+    };
+    printed_points(&letter, None, None)
+}
+
+/// The number of a cell of a figure: the subscript of its symbol, or else of its basis vectors.
+fn cell_number(cell: &FigureCell) -> String {
+    let k = subscript(&cell.symbol)
+        .or_else(|| cell.basis.iter().find_map(|v| subscript(v)))
+        .unwrap_or_else(|| panic!("no number of {cell:?}"));
+    k.to_string()
+}
+
+/// The comparisons of the cells of the figures: for each figure the number of its cells that the
+/// test reads, and the cells compared, each by its part and basis.
+#[derive(Default)]
+struct Figures {
+    selected: BTreeMap<String, usize>,
+    compared: BTreeMap<String, BTreeSet<String>>,
+}
+
+impl Figures {
+    /// The cells of the figure `name` that the test reads.
+    fn select<'a>(
+        &mut self,
+        name: &str,
+        figure: &'a Figure,
+        read: impl Fn(&FigureCell) -> bool,
+    ) -> Vec<&'a FigureCell> {
+        let cells: Vec<&FigureCell> = figure.cells.iter().filter(|c| read(c)).collect();
+        self.selected.insert(name.to_string(), cells.len());
+        cells
+    }
+
+    /// The lattice points of the cell `to`, reached from the cell `from` with the given
+    /// centrings, are those the figure prints for `cell`.
+    fn compare(
+        &mut self,
+        name: &str,
+        figure: &Figure,
+        cell: &FigureCell,
+        (from, centrings): (LatticeCell, &[Point]),
+        to: LatticeCell,
+    ) {
+        assert_eq!(
+            points_of(from, centrings, to),
+            described_points(figure, cell),
+            "{name} {to:?}: {}",
+            cell.described_as
+        );
+        self.compared
+            .entry(name.to_string())
+            .or_default()
+            .insert(format!("{} {}", cell.part, cell.basis.join(", ")));
+    }
+}
+
+/// Figs. 1.5.1.6 (p. 81) and 1.5.1.9 (p. 82): the cells of the rhombohedral lattice, from the
+/// conventional cell hR, whose centrings are the lattice points of the obverse setting, as Table
+/// 2.1.1.2 prints them too.
+fn rhombohedral_figures(figures: &mut Figures) {
+    let hr = LatticeCell::HR(Hr::default());
+    let obverse = centrings("R", Some("hexagonal"), Some("obverse"));
+    // Fig. 1.5.1.6: the triple hexagonal cells in obverse and reverse setting and the primitive
+    // rhombohedral cell.
+    let name = "Fig. 1.5.1.6";
+    let figure = cells::figure(name);
+    let mut printed: Vec<Point> = points(&cells::lattice_points(
+        figure.field("Lattice points, obverse setting"),
+    ));
+    printed.retain(|p| *p != [(0, 1); 3]);
+    printed.sort_unstable();
+    assert_eq!(printed, obverse);
+    for cell in figures.select(name, &figure, |c| ["(c)", "(d)"].contains(&c.part.as_str())) {
+        let words = cell.described_as.to_lowercase();
+        let to = if words.contains("primitive rhombohedral") {
+            Hr::Rhombohedral
+        } else {
+            let setting = if words.contains("obverse") {
+                RhombohedralSetting::Obverse
+            } else {
+                RhombohedralSetting::Reverse
+            };
+            let r = variant(
+                &TripleHexagonalCell::ALL,
+                &format!("R{}", cell_number(cell)),
+            );
+            Hr::Hexagonal(r, setting)
+        };
+        figures.compare(name, &figure, cell, (hr, &obverse), LatticeCell::HR(to));
+    }
+    // Fig. 1.5.1.9: the C- and A-centred monoclinic cells.
+    let name = "Fig. 1.5.1.9";
+    let figure = cells::figure(name);
+    let all = [Hr::C1, Hr::C2, Hr::C3, Hr::A1, Hr::A2, Hr::A3];
+    for cell in figures.select(name, &figure, |c| !c.symbol.is_empty()) {
+        let to = variant(&all, &cell.symbol);
+        figures.compare(name, &figure, cell, (hr, &obverse), LatticeCell::HR(to));
+    }
+}
+
+/// Figs. 1.5.1.5 (p. 81), 1.5.1.7 and 1.5.1.8 (p. 82): the C-centred cells of tP and the F-centred
+/// cells of tI, the C-centred orthohexagonal cells and the triple hexagonal cells H of hP.
+fn tetragonal_and_hexagonal_figures(figures: &mut Figures) {
+    let name = "Fig. 1.5.1.5";
+    let figure = cells::figure(name);
+    let body = centrings("I", None, None);
+    for cell in figures.select(name, &figure, |c| subscript(&c.symbol).is_some()) {
+        if cell.part == "(a)" {
+            let to = LatticeCell::TP(variant(&Tp::ALL, &cell.symbol));
+            let from = LatticeCell::TP(Tp::Conventional);
+            figures.compare(name, &figure, cell, (from, &[]), to);
+        } else {
+            let to = LatticeCell::TI(variant(&Ti::ALL, &cell.symbol));
+            let from = LatticeCell::TI(Ti::Conventional);
+            figures.compare(name, &figure, cell, (from, &body), to);
+        }
+    }
+    let hp = LatticeCell::HP(Hp::Conventional);
+    let name = "Fig. 1.5.1.7";
+    let figure = cells::figure(name);
+    for cell in figures.select(name, &figure, |c| c.symbol.is_empty()) {
+        let to = variant(&Hp::ALL, &format!("C{}", cell_number(cell)));
+        figures.compare(name, &figure, cell, (hp, &[]), LatticeCell::HP(to));
+    }
+    let name = "Fig. 1.5.1.8";
+    let figure = cells::figure(name);
+    for cell in figures.select(name, &figure, |c| c.symbol == "H") {
+        let to = variant(&Hp::ALL, &format!("H{}", cell_number(cell)));
+        figures.compare(name, &figure, cell, (hp, &[]), LatticeCell::HP(to));
+    }
+}
+
+/// Figs. 1.5.1.3 and 1.5.1.4 (p. 80): the centred cell of each I and F lattice, its lattice points
+/// those its words name, and the primitive cell P beside it.
+fn centred_figures(figures: &mut Figures) {
+    for name in ["Fig. 1.5.1.3", "Fig. 1.5.1.4"] {
+        let figure = cells::figure(name);
+        let cells = figures.select(name, &figure, |_| true);
+        let named = |symbol: &str| -> &FigureCell {
+            let mut found = cells.iter().filter(|c| c.symbol == symbol);
+            let cell = found
+                .next()
+                .unwrap_or_else(|| panic!("{name}: no cell {symbol}"));
+            assert!(found.next().is_none(), "{name}: two cells {symbol}");
+            cell
+        };
+        let primitive = named("P");
+        let letters: Vec<&str> = cells
+            .iter()
+            .map(|c| c.symbol.as_str())
+            .filter(|s| *s != "P")
+            .collect();
+        let [letter] = letters[..] else {
+            panic!("{name}: one centred cell")
+        };
+        let centred = named(letter);
+        let systems = ["Orthorhombic", "Tetragonal", "Cubic"].map(String::from);
+        let changes = primitive_cells(letter, &systems);
+        assert!(!changes.is_empty(), "{name}");
+        let vectors = centrings(letter, None, None);
+        for (from, to) in changes {
+            figures.compare(name, &figure, centred, (from, &vectors), from);
+            figures.compare(name, &figure, primitive, (from, &vectors), to);
+        }
+    }
 }
 
 #[test]
 fn the_cells_are_centred_as_the_figures_print() {
-    use RhombohedralSetting::{Obverse, Reverse};
-    use TripleHexagonalCell::{R1, R2, R3};
-    let (o, h, t, tt) = ((0, 1), (1, 2), (1, 3), (2, 3));
-    let c_centred = with_origin(&[[h, h, o]]);
-    let a_centred = with_origin(&[[o, h, h]]);
-    let f_centred = with_origin(&[[o, h, h], [h, o, h], [h, h, o]]);
-    let primitive = with_origin(&[]);
-    // Fig. 1.5.1.6 (p. 81): obverse 0,0,0; 2/3,1/3,1/3; 1/3,2/3,2/3, reverse 0,0,0; 1/3,2/3,1/3;
-    // 2/3,1/3,2/3.
-    let obverse = with_origin(&[[tt, t, t], [t, tt, tt]]);
-    let reverse = with_origin(&[[t, tt, t], [tt, t, tt]]);
-    let hr = LatticeCell::HR(Hr::default());
-    let hr_points = [[tt, t, t], [t, tt, tt]];
-    for r in [R1, R2, R3] {
-        let cell = LatticeCell::HR(Hr::Hexagonal(r, Obverse));
-        assert_eq!(points_of(hr, &hr_points, cell), obverse, "{cell:?}");
-        let cell = LatticeCell::HR(Hr::Hexagonal(r, Reverse));
-        assert_eq!(points_of(hr, &hr_points, cell), reverse, "{cell:?}");
+    let mut figures = Figures::default();
+    rhombohedral_figures(&mut figures);
+    tetragonal_and_hexagonal_figures(&mut figures);
+    centred_figures(&mut figures);
+    // Every figure of the transcription is read, each with cells, and each cell read compared.
+    let names: Vec<String> = figures.selected.keys().cloned().collect();
+    let mut all_figures = cells::figure_names();
+    all_figures.sort();
+    assert_eq!(names, all_figures);
+    for (name, n) in &figures.selected {
+        assert!(*n > 0, "{name}: no cells read");
     }
-    let rhombohedral = LatticeCell::HR(Hr::Rhombohedral);
-    assert_eq!(points_of(hr, &hr_points, rhombohedral), primitive);
-    // Fig. 1.5.1.9 (p. 82): C₁–C₃ C-centred, A₁–A₃ A-centred.
-    for cell in [Hr::C1, Hr::C2, Hr::C3] {
-        assert_eq!(
-            points_of(hr, &hr_points, LatticeCell::HR(cell)),
-            c_centred,
-            "{cell:?}"
-        );
-    }
-    for cell in [Hr::A1, Hr::A2, Hr::A3] {
-        assert_eq!(
-            points_of(hr, &hr_points, LatticeCell::HR(cell)),
-            a_centred,
-            "{cell:?}"
-        );
-    }
-    // Fig. 1.5.1.5 (p. 81): the C-centred cells of tP and the F-centred cells of tI.
-    let tp = LatticeCell::TP(Tp::Conventional);
-    let ti = LatticeCell::TI(Ti::Conventional);
-    let body = [[h, h, h]];
-    for (c, f) in [(Tp::C1, Ti::F1), (Tp::C2, Ti::F2)] {
-        assert_eq!(points_of(tp, &[], LatticeCell::TP(c)), c_centred, "{c:?}");
-        assert_eq!(points_of(ti, &body, LatticeCell::TI(f)), f_centred, "{f:?}");
-    }
-    assert_eq!(
-        points_of(ti, &body, LatticeCell::TI(Ti::Primitive)),
-        primitive
-    );
-    // Fig. 1.5.1.7 (p. 82): the C-centred orthohexagonal cells of hP.
-    let hp = LatticeCell::HP(Hp::Conventional);
-    for c in [Hp::C1, Hp::C2, Hp::C3] {
-        assert_eq!(points_of(hp, &[], LatticeCell::HP(c)), c_centred, "{c:?}");
-    }
-    // Figs. 1.5.1.3 and 1.5.1.4: the primitive cells of the I and F lattices.
-    let faces = [[o, h, h], [h, o, h], [h, h, o]];
-    for (lattice, centrings) in [
-        (LatticeCell::OI(Centred::default()), &body[..]),
-        (LatticeCell::CI(Cubic::Conventional), &body[..]),
-        (LatticeCell::OF(Centred::default()), &faces[..]),
-        (LatticeCell::CF(Cubic::Conventional), &faces[..]),
-    ] {
-        let cell = match lattice {
-            LatticeCell::OI(_) => LatticeCell::OI(Centred::Primitive),
-            LatticeCell::OF(_) => LatticeCell::OF(Centred::Primitive),
-            LatticeCell::CI(_) => LatticeCell::CI(Cubic::Primitive),
-            _ => LatticeCell::CF(Cubic::Primitive),
-        };
-        assert_eq!(points_of(lattice, centrings, cell), primitive, "{cell:?}");
-    }
+    let compared: BTreeMap<String, usize> = figures
+        .compared
+        .iter()
+        .map(|(name, cells)| (name.clone(), cells.len()))
+        .collect();
+    assert_eq!(compared, figures.selected);
 }

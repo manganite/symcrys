@@ -16,13 +16,26 @@ use pyo3::types::PyTypeMethods;
 use symcrys::crystal_classes::{
     CrystalFamily, CrystalFormType, CrystalSystem, Eigensymmetry, HhlCondition,
 };
-use symcrys::lattices::{AxialSystem, LatticeSystem, PlaneLatticeSystem, UniqueAxis};
+use symcrys::lattices::{
+    AxialSystem, BodyCentredTetragonalCell, BravaisLattice, CellAngle, CellChoice, CellParameter,
+    CentredCubicCell, HexagonalCell, LatticeSystem, OrthorhombicSetting, PlaneBravaisLattice,
+    PlaneLatticeSystem, PrimitiveTetragonalCell, RhombohedralSetting, TripleHexagonalCell,
+    UniqueAxis,
+};
 use symcrys::line_point_groups::LineCrystalFormType;
 use symcrys::plane_point_groups::{PlaneCrystalFamily, PlaneCrystalFormType, PlaneCrystalSystem};
-use symcrys::{OperationKind, Sense, TensorProperty};
+use symcrys::{
+    AffineOperationKind, IntrinsicSymmetry, MagneticTensorProperty, OperationKind, Sense,
+    SymmetryElementKind, TensorKind, TensorProperty, TensorRank, TimeParity, VoigtFactor,
+};
 
-use crate::boundary::{Of, Place, Refusal, Result, list, object, text, type_name};
+use crate::boundary::{
+    Of, Place, Refusal, Result, count, hashed, integer, is_number, list, matrix_result, object,
+    text, type_name,
+};
+use crate::cells::lattice_cell_object;
 use crate::keys::Key;
+use crate::tensors::{MagneticTensorSpec, TensorSpec};
 
 /// An enumeration of the crate whose members cross the boundary by the names of their variants,
 /// as the members of the class `CLASS` of the module `MODULE` of the package.
@@ -87,7 +100,26 @@ named!(OperationKind in "symcrys" {
     Identity, Inversion, Rotation, Rotoinversion, Reflection,
 });
 named!(Sense in "symcrys" { Plus, Minus });
+named!(AffineOperationKind in "symcrys" {
+    Identity, Translation, Rotation, ScrewRotation, Inversion, Rotoinversion, Reflection,
+    GlideReflection,
+});
+named!(SymmetryElementKind in "symcrys" {
+    Mirror, Glide, Rotation, Screw, Rotoinversion, Centre,
+});
 named!(TensorProperty in "symcrys" { Pyroelectric, Ferroaxial, Gyrotropic, Piezoelectric });
+named!(MagneticTensorProperty in "symcrys" {
+    Pyroelectric, Ferroaxial, Gyrotropic, Piezoelectric, Ferrotoroidic, Ferromagnetic,
+    Magnetoelectric, Piezomagnetic,
+});
+named!(TensorKind in "symcrys" { Polar, Axial });
+named!(TensorRank in "symcrys" { Zero, One, Two, Three, Four });
+named!(IntrinsicSymmetry in "symcrys" {
+    General, SymmetricFirstPair, SymmetricLastPair, TotallySymmetric, Antisymmetric,
+    SymmetricPairs, SymmetricPairsExchangeable,
+});
+named!(TimeParity in "symcrys" { Even, Odd });
+named!(VoigtFactor in "symcrys" { One, Two });
 named!(CrystalSystem in "symcrys.crystal_classes" {
     Triclinic, Monoclinic, Orthorhombic, Tetragonal, Trigonal, Hexagonal, Cubic,
 });
@@ -125,6 +157,24 @@ named!(LatticeSystem in "symcrys.lattices" {
     Triclinic, Monoclinic, Orthorhombic, Tetragonal, Hexagonal, Rhombohedral, Cubic,
 });
 named!(PlaneLatticeSystem in "symcrys.lattices" { Oblique, Rectangular, Square, Hexagonal });
+named!(PlaneBravaisLattice in "symcrys.lattices" { Mp, Op, Oc, Tp, Hp });
+named!(BravaisLattice in "symcrys.lattices" {
+    AP, MP, MS, OP, OS, OI, OF, TP, TI, HP, HR, CP, CI, CF,
+});
+named!(CellAngle in "symcrys.lattices" { Alpha, Beta, Gamma });
+named!(CellParameter in "symcrys.lattices" { A, B, C, Alpha, Beta, Gamma });
+named!(CellChoice in "symcrys.lattices" { One, Two, Three });
+named!(OrthorhombicSetting in "symcrys.lattices" {
+    Abc, BaMinusC, Cab, MinusCba, Bca, AMinusCb,
+});
+named!(RhombohedralSetting in "symcrys.lattices" { Obverse, Reverse });
+named!(TripleHexagonalCell in "symcrys.lattices" { R1, R2, R3 });
+named!(PrimitiveTetragonalCell in "symcrys.lattices" { Conventional, C1, C2 });
+named!(BodyCentredTetragonalCell in "symcrys.lattices" { Conventional, F1, F2, Primitive });
+named!(HexagonalCell in "symcrys.lattices" {
+    Conventional, C1, C2, C3, H1, H2, H3, D1, D2,
+});
+named!(CentredCubicCell in "symcrys.lattices" { Conventional, Primitive });
 
 /// The members of a list of a result as a `list` of the members of the layer.
 pub(crate) fn members<'py, T: Member>(py: Python<'py>, values: &[T]) -> Result<Bound<'py, PyAny>> {
@@ -150,6 +200,22 @@ macro_rules! by_read_type {
                 type $T = TensorProperty;
                 $body
             }
+            "MagneticTensorProperty" => {
+                type $T = MagneticTensorProperty;
+                $body
+            }
+            "TensorKind" => {
+                type $T = TensorKind;
+                $body
+            }
+            "IntrinsicSymmetry" => {
+                type $T = IntrinsicSymmetry;
+                $body
+            }
+            "TimeParity" => {
+                type $T = TimeParity;
+                $body
+            }
             "CrystalFormType" => {
                 type $T = CrystalFormType;
                 $body
@@ -168,6 +234,34 @@ macro_rules! by_read_type {
             }
             "UniqueAxis" => {
                 type $T = UniqueAxis;
+                $body
+            }
+            "PlaneBravaisLattice" => {
+                type $T = PlaneBravaisLattice;
+                $body
+            }
+            "BravaisLattice" => {
+                type $T = BravaisLattice;
+                $body
+            }
+            "CellAngle" => {
+                type $T = CellAngle;
+                $body
+            }
+            "CellParameter" => {
+                type $T = CellParameter;
+                $body
+            }
+            "CellChoice" => {
+                type $T = CellChoice;
+                $body
+            }
+            "OrthorhombicSetting" => {
+                type $T = OrthorhombicSetting;
+                $body
+            }
+            "RhombohedralSetting" => {
+                type $T = RhombohedralSetting;
                 $body
             }
             other => Err(PyTypeError::new_err(format!(
@@ -218,8 +312,72 @@ macro_rules! by_ordered_type {
                 type $T = PlaneLatticeSystem;
                 $body
             }
+            "SymmetryElementKind" => {
+                type $T = SymmetryElementKind;
+                $body
+            }
+            "TensorRank" => {
+                type $T = TensorRank;
+                $body
+            }
+            "CellAngle" => {
+                type $T = CellAngle;
+                $body
+            }
+            "CellParameter" => {
+                type $T = CellParameter;
+                $body
+            }
             other => Err(PyTypeError::new_err(format!(
                 "no enumeration with an order: {other}"
+            ))),
+        }
+    };
+}
+
+/// Runs `$body` with `$T` the enumeration named `$type`, the name of its class, among those with
+/// a default member (`Default`).
+macro_rules! by_default_type {
+    ($type:expr, |$T:ident| $body:expr) => {
+        match $type {
+            "UniqueAxis" => {
+                type $T = UniqueAxis;
+                $body
+            }
+            "CellChoice" => {
+                type $T = CellChoice;
+                $body
+            }
+            "OrthorhombicSetting" => {
+                type $T = OrthorhombicSetting;
+                $body
+            }
+            "RhombohedralSetting" => {
+                type $T = RhombohedralSetting;
+                $body
+            }
+            "TripleHexagonalCell" => {
+                type $T = TripleHexagonalCell;
+                $body
+            }
+            "PrimitiveTetragonalCell" => {
+                type $T = PrimitiveTetragonalCell;
+                $body
+            }
+            "BodyCentredTetragonalCell" => {
+                type $T = BodyCentredTetragonalCell;
+                $body
+            }
+            "HexagonalCell" => {
+                type $T = HexagonalCell;
+                $body
+            }
+            "CentredCubicCell" => {
+                type $T = CentredCubicCell;
+                $body
+            }
+            other => Err(PyTypeError::new_err(format!(
+                "no enumeration with a default member: {other}"
             ))),
         }
     };
@@ -236,6 +394,13 @@ pub(crate) fn read_member(type_: &str, value: &Bound<'_, PyAny>) -> PyResult<&'s
         let text = text(value, Place::argument(operation, "text"))?;
         Ok(text.parse::<T>().of(operation)?.name())
     })
+}
+
+/// The name of the default member of the enumeration `type_` (the name of its class), the
+/// crate's `Default`: `default()` of the class.
+#[pyfunction]
+pub(crate) fn member_default(type_: &str) -> PyResult<&'static str> {
+    by_default_type!(type_, |T| Ok(T::default().name()))
 }
 
 /// The crate's order of the members named `a` and `b` of the enumeration `type_`: -1, 0 or 1
@@ -271,6 +436,10 @@ member_functions! {
     crystal_system_lattice_systems(CrystalSystem) |py, x| members(py, x.lattice_systems());
     /// `PlaneCrystalSystem.crystal_family()`.
     plane_crystal_system_crystal_family(PlaneCrystalSystem) |py, x| x.crystal_family().object(py);
+    /// `CrystalFamily.symbol()`.
+    crystal_family_symbol(CrystalFamily) |py, x| object(py, x.symbol());
+    /// `PlaneCrystalFamily.symbol()`.
+    plane_crystal_family_symbol(PlaneCrystalFamily) |py, x| object(py, x.symbol());
     /// `PlaneCrystalSystem.lattice_systems()`.
     plane_crystal_system_lattice_systems(PlaneCrystalSystem) |py, x| {
         members(py, x.lattice_systems())
@@ -308,12 +477,144 @@ member_functions! {
     lattice_system_holohedry(LatticeSystem) |py, x| x.holohedry().object(py);
     /// `PlaneLatticeSystem.holohedry()`.
     plane_lattice_system_holohedry(PlaneLatticeSystem) |py, x| x.holohedry().object(py);
+    /// `PlaneBravaisLattice.symbol()`.
+    plane_bravais_lattice_symbol(PlaneBravaisLattice) |py, x| object(py, x.symbol());
+    /// `PlaneBravaisLattice.is_centred()`.
+    plane_bravais_lattice_is_centred(PlaneBravaisLattice) |py, x| object(py, x.is_centred());
+    /// `LatticeSystem.bravais_lattices()`.
+    lattice_system_bravais_lattices(LatticeSystem) |py, x| members(py, x.bravais_lattices());
+    /// `PlaneLatticeSystem.bravais_lattices()`.
+    plane_lattice_system_bravais_lattices(PlaneLatticeSystem) |py, x| {
+        members(py, x.bravais_lattices())
+    };
+    /// `BravaisLattice.symbol()`.
+    bravais_lattice_symbol(BravaisLattice) |py, x| object(py, x.symbol());
+    /// `BravaisLattice.is_centred()`.
+    bravais_lattice_is_centred(BravaisLattice) |py, x| object(py, x.is_centred());
+    /// `BravaisLattice.conventional_cell()`.
+    bravais_lattice_conventional_cell(BravaisLattice) |py, x| {
+        lattice_cell_object(py, x.conventional_cell())
+    };
+    /// `CellAngle.symbol()`.
+    cell_angle_symbol(CellAngle) |py, x| object(py, x.symbol());
+    /// `CellParameter.symbol()`.
+    cell_parameter_symbol(CellParameter) |py, x| object(py, x.symbol());
+    /// `CellChoice.number()`.
+    cell_choice_number(CellChoice) |py, x| object(py, x.number());
+    /// `OrthorhombicSetting.basis()`.
+    orthorhombic_setting_basis(OrthorhombicSetting) |py, x| matrix_result(py, &x.basis());
+    /// `OrthorhombicSetting.symbol()`.
+    orthorhombic_setting_symbol(OrthorhombicSetting) |py, x| object(py, x.symbol());
+    /// `TensorRank.number()`.
+    tensor_rank_number(TensorRank) |py, x| object(py, x.number());
+    /// `TensorProperty.spec()`.
+    tensor_property_spec(TensorProperty) |py, x| TensorSpec::result(py, x.spec());
+    /// `MagneticTensorProperty.spec()`.
+    magnetic_tensor_property_spec(MagneticTensorProperty) |py, x| {
+        MagneticTensorSpec::result(py, x.spec())
+    };
+    /// `MagneticTensorProperty.voigt_factors()`.
+    magnetic_tensor_property_voigt_factors(MagneticTensorProperty) |py, x| match x.voigt_factors() {
+        Some(factors) => members(py, factors),
+        None => Ok(py.None().into_bound(py)),
+    };
+    /// `VoigtFactor.factor()`.
+    voigt_factor_factor(VoigtFactor) |py, x| object(py, x.factor());
 }
 
-/// `UniqueAxis.default()`: the crate's default unique axis (`Default`).
+/// `IntrinsicSymmetry.applies_at(rank)`: whether the intrinsic symmetry named `x` applies at the
+/// rank `rank`, a member of `TensorRank`.
 #[pyfunction]
-pub(crate) fn unique_axis_default(py: Python<'_>) -> PyResult<Bound<'_, PyAny>> {
-    Ok(UniqueAxis::default().object(py)?)
+pub(crate) fn intrinsic_symmetry_applies_at(x: &str, rank: &Bound<'_, PyAny>) -> PyResult<bool> {
+    let place = Place::argument("IntrinsicSymmetry.applies_at", "rank");
+    Ok(variant::<IntrinsicSymmetry>(x)?.applies_at(TensorRank::from_py(rank, place)?))
+}
+
+/// The name of the member of `TensorRank` that the class makes of `value`: the rank of a number
+/// of indices, an `int` (`TryFrom`), which the crate refuses beyond its ranks; a negative number
+/// is no number of indices (a `ValueError`); the operation named as the class (a constructor,
+/// rule X).
+#[pyfunction]
+pub(crate) fn tensor_rank_read(value: &Bound<'_, PyAny>) -> PyResult<&'static str> {
+    const OPERATION: &str = "TensorRank";
+    let n = count(value, Place::argument(OPERATION, "indices"))?;
+    Ok(TensorRank::try_from(n).of(OPERATION)?.name())
+}
+
+/// The name of the member of `MagneticTensorProperty` that the class makes of `value`: the
+/// property that the crate reads in a text (`FromStr`), or the property of a member of
+/// `TensorProperty` (`From`); the operation named as the class (a constructor, rule X).
+#[pyfunction]
+pub(crate) fn magnetic_tensor_property_read(value: &Bound<'_, PyAny>) -> PyResult<&'static str> {
+    const OPERATION: &str = "MagneticTensorProperty";
+    if value.cast::<pyo3::types::PyString>().is_ok() {
+        return read_member(OPERATION, value);
+    }
+    let properties = value
+        .py()
+        .import(TensorProperty::MODULE)?
+        .getattr(TensorProperty::CLASS)?;
+    if !value.get_type().is(&properties) {
+        return Err(Refusal::Type(format!(
+            "{OPERATION}: value must be a str or a member of TensorProperty, not {}",
+            type_name(value)
+        ))
+        .into());
+    }
+    let property = TensorProperty::from_py(value, Place::argument(OPERATION, "property"))?;
+    Ok(MagneticTensorProperty::from(property).name())
+}
+
+/// The name of the member of `CellParameter` that the class makes of `value`: the parameter that
+/// the crate reads in a text (`FromStr`), or the parameter of an angle, a member of `CellAngle`
+/// (`From`); the operation named as the class (a constructor, rule X).
+#[pyfunction]
+pub(crate) fn cell_parameter_read(value: &Bound<'_, PyAny>) -> PyResult<&'static str> {
+    const OPERATION: &str = "CellParameter";
+    if value.cast::<pyo3::types::PyString>().is_ok() {
+        return read_member(OPERATION, value);
+    }
+    let angles = value
+        .py()
+        .import(CellAngle::MODULE)?
+        .getattr(CellAngle::CLASS)?;
+    if !value.get_type().is(&angles) {
+        return Err(Refusal::Type(format!(
+            "{OPERATION}: value must be a str or a member of CellAngle, not {}",
+            type_name(value)
+        ))
+        .into());
+    }
+    let angle = CellAngle::from_py(value, Place::argument(OPERATION, "angle"))?;
+    Ok(CellParameter::from(angle).name())
+}
+
+/// The name of the member of `CellChoice` that the class makes of `value`: the cell choice that
+/// the crate reads in a text (`FromStr`), or the cell choice of its number, an `int` (`TryFrom`),
+/// which the crate reads from 0 to 255, refusing one of no cell choice, and the binding refuses
+/// beyond (a `ValueError` that names the numbers of the cell choices); the operation named as the
+/// class (a constructor, rule X).
+#[pyfunction]
+pub(crate) fn cell_choice_read(value: &Bound<'_, PyAny>) -> PyResult<&'static str> {
+    const OPERATION: &str = "CellChoice";
+    if value.cast::<pyo3::types::PyString>().is_ok() {
+        return read_member(OPERATION, value);
+    }
+    if !is_number(value)? {
+        return Err(Refusal::Type(format!(
+            "{OPERATION}: value must be a str or an int, not {}",
+            type_name(value)
+        ))
+        .into());
+    }
+    let place = Place::argument(OPERATION, "number");
+    let n = integer(value, place)?;
+    let number = u8::try_from(n).map_err(|_| {
+        Refusal::Value(format!(
+            "{OPERATION}: {place} is {n}, where the cell choices are numbered 1, 2 and 3"
+        ))
+    })?;
+    Ok(CellChoice::try_from(number).of(OPERATION)?.name())
 }
 
 /// The class `Eigensymmetry` of the layer.
@@ -362,10 +663,7 @@ pub(crate) fn eigensymmetry_text(value: &Bound<'_, PyAny>) -> PyResult<String> {
 /// eigensymmetries.
 #[pyfunction]
 pub(crate) fn eigensymmetry_hash(value: &Bound<'_, PyAny>) -> PyResult<u64> {
-    use std::hash::{DefaultHasher, Hash, Hasher};
-    let mut hasher = DefaultHasher::new();
-    eigensymmetry_of(value)?.hash(&mut hasher);
-    Ok(hasher.finish())
+    Ok(hashed(&eigensymmetry_of(value)?))
 }
 
 /// The eigensymmetry that the crate reads in `text` (`FromStr`): `Eigensymmetry.parse(text)`.

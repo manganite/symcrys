@@ -129,7 +129,7 @@ test('an operation changes with the coordinate system', () => {
 });
 
 test('an operation of no determinant ±1 or of entries beyond the safe integers is refused', () => {
-  throwsKind(() => new SymOp([[2, 0], [0, 1]]), 'NotUnimodular', { determinant: '2' });
+  throwsKind(() => new SymOp([[2, 0], [0, 1]]), 'NotUnimodular', { operation: 'SymOp', determinant: '2' });
   throwsKind(() => new SymOp([[1, 2 ** 53], [0, 1]]), 'Overflow', { operation: 'SymOp' });
   throwsError(() => new SymOp([[1, 0.5], [0, 1]]), TypeError);
   throwsError(() => new SymOp([[1, 0], [0, 1], [0, 0]]), RangeError);
@@ -281,7 +281,7 @@ test('a text of no operation is refused as the crate reads it in the dimension o
   assert.ok(expected('x,q', { affine: true }).startsWith('an operation: the coordinates of the image of the point x, y,'));
   assert.ok(expected('x,q [u,v]', { affine: true, magnetic: true }).startsWith('an operation of a magnetic group: the coordinates of the image of the point x, y,'));
   // A linear part of no determinant ±1 is refused in the dimension of its coordinates.
-  throwsKind(() => SymOp.parse('2x,-1', { magnetic: true }), 'NotUnimodular', { determinant: '2' });
+  throwsKind(() => SymOp.parse('2x,-1', { magnetic: true }), 'NotUnimodular', { operation: 'SymOp.parse', determinant: '2' });
 });
 
 test('operations of different kinds or dimensions are told apart', () => {
@@ -305,13 +305,13 @@ test('operations of different kinds or dimensions are told apart', () => {
 test('the Bravais group of a lattice keeps the operations of its holohedry', () => {
   // ITA 2016 Table 1.3.4.1 (p. 39): the holohedry of the tetragonal lattices is 4/mmm, of order
   // 16, that of the hexagonal ones 6/mmm.
-  const cubic = CrystalClass.of('m-3m').defaultSetting().operations();
+  const cubic = CrystalClass.of('m-3m').standardSetting().operations();
   const tetragonal = new LatticeBasis([[1, 0, 0], [0, 1, 0], [0, 0, 2]]);
   const kept = tetragonal.operationsInBravaisGroup(cubic);
   assert.equal(kept.length, 16);
-  const holohedry = CrystalClass.of('4/mmm').defaultSetting().operations();
+  const holohedry = CrystalClass.of('4/mmm').standardSetting().operations();
   assert.ok(kept.every((i) => holohedry.some((op) => op.equals(cubic[i]))));
-  const hexagonal = CrystalClass.of('6/mmm').defaultSetting();
+  const hexagonal = CrystalClass.of('6/mmm').standardSetting();
   assert.equal(hexagonal.latticeBasis().operationsInBravaisGroup(hexagonal.operations()).length, 24);
   // A cell near the tetragonal one keeps its symmetry within a tolerance, and not without.
   const near = new LatticeBasis([[1, 0, 0], [0, 1 + 1e-9, 0], [0, 0, 2]]);

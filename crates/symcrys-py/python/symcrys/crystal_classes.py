@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING, Literal, TypeAlias, cast, final
 
 from symcrys import _native
 from symcrys._enumerations import _Ordered, _Read, _Written
-from symcrys._keys import _PointGroupKey
+from symcrys._keys import _PlainPointGroupKey
 from symcrys._variants import _nest, _Variant
 
 if TYPE_CHECKING:
@@ -43,7 +43,7 @@ CrystalClassSymbol: TypeAlias = (
 )
 
 
-class CrystalClass(_PointGroupKey):
+class CrystalClass(_PlainPointGroupKey):
     """A crystal class: one of the 32 crystallographic point groups, in the order of ITA 2016
     Table 3.2.3.2 (pp. 745–769). A member is named after the short Hermann–Mauguin symbol of the
     class, and its value is that symbol; the class makes the member from any text that the crate
@@ -150,13 +150,13 @@ class CrystalClass(_PointGroupKey):
         """The setting that the criteria given select, each optional: the settings `symbol` names
         (the key, the short or the full symbol of a setting, without a qualifier), and the `axes`
         of a trigonal setting or the `unique_axis` of a monoclinic one (ITA 2016 Table 3.2.3.2,
-        pp. 745–769); of the settings that meet them the only one, or the default where several
-        do. Without criteria, the default setting.
+        pp. 745–769); of the settings that meet them the only one, or the standard setting where
+        several do. Without criteria, the standard setting.
 
         Raises `InvalidInputError` for a criterion that does not apply to the class or that no
         setting meets, `ParseError` for a symbol of no setting of the class, `AmbiguousError` for
-        one of several settings none of which is the default, and `TypeError` for a criterion of
-        another type.
+        one of several settings none of which is the standard setting, and `TypeError` for a
+        criterion of another type.
 
         >>> from symcrys.lattices import AxialSystem, UniqueAxis
         >>> str(CrystalClass.Bar3M.setting_with(axes=AxialSystem.Rhombohedral))
@@ -257,6 +257,17 @@ class CrystalFamily(_Ordered):
     Tetragonal = "Tetragonal"
     Hexagonal = "Hexagonal"
     Cubic = "Cubic"
+
+    def symbol(self) -> str:
+        """The symbol (ITA 2016 Table 2.1.1.1, p. 143): ``a``, ``m``, ``o``, ``t``, ``h`` or
+        ``c``, the first letter of the symbols of its Bravais lattices.
+
+        >>> CrystalFamily.Triclinic.symbol()
+        'a'
+        >>> [f.symbol() for f in CrystalFamily]
+        ['a', 'm', 'o', 't', 'h', 'c']
+        """
+        return _native.crystal_family_symbol(self.name)
 
 
 class CrystalFormType(_Written, _Read, _Ordered):

@@ -6,36 +6,12 @@
 
 mod common;
 
-use common::markdown::Document;
 use symcrys::crystal_classes::CrystalClass;
 use symcrys::lattices::AxialSystem;
 use symcrys::{OperationDescription, Setting, SettingQuery};
 
-/// A coordinate triplet such as `-x+y,-x,z` as the rows of its matrix.
-fn triplet(s: &str) -> [[i64; 3]; 3] {
-    let mut rows = [[0; 3]; 3];
-    for (row, component) in rows.iter_mut().zip(s.split(',')) {
-        let mut sign = 1;
-        for c in component.chars() {
-            match c {
-                '-' => sign = -1,
-                '+' => sign = 1,
-                'x' | 'y' | 'z' => {
-                    row[usize::from(c as u8 - b'x')] += sign;
-                    sign = 1;
-                }
-                _ => panic!("a triplet of x, y, z: {s}"),
-            }
-        }
-    }
-    rows
-}
-
 fn check(table: &str, setting: Setting<CrystalClass>) {
-    let doc = Document::parse(&common::read(
-        "references/itc/vol-a-2016-tables-1.4.2-seitz.md",
-    ));
-    let rows = &doc.section(table).unwrap().tables().unwrap()[0].rows;
+    let rows = common::seitz::rows(table);
     assert_eq!(rows.len(), setting.operations().len(), "{table}");
     for ((row, op), d) in rows
         .iter()
@@ -43,30 +19,26 @@ fn check(table: &str, setting: Setting<CrystalClass>) {
         .zip(setting.describe_operations())
     {
         assert_eq!(
-            op.linear_part().rows(),
-            &triplet(&row[1]),
+            op.linear_part(),
+            &common::seitz::linear(&row.coordinates),
             "{table} No. {}",
-            row[0]
+            row.number
         );
         // The erratum of No. 32: 3^+ printed for the rotoinversion -3^+.
-        let printed = if table == "Table 1.4.2.1" && row[0] == "32" {
-            format!("-{}", row[4])
+        let plain = if table == "Table 1.4.2.1" && row.number == "32" {
+            format!("-{}", row.plain_symbol())
         } else {
-            row[4].clone()
+            row.plain_symbol()
         };
-        let plain: String = printed
-            .chars()
-            .filter(|c| !matches!(c, '^' | '{' | '}'))
-            .collect();
-        assert_eq!(d.to_string(), plain, "{table} No. {}", row[0]);
+        assert_eq!(d.to_string(), plain, "{table} No. {}", row.number);
         assert_eq!(plain.parse::<OperationDescription<3>>(), Ok(*d));
     }
 }
 
 #[test]
 fn every_operation_of_the_tables_of_seitz_symbols_has_its_printed_symbol() {
-    check("Table 1.4.2.1", CrystalClass::MBar3M.default_setting());
-    check("Table 1.4.2.2", CrystalClass::_6OverMmm.default_setting());
+    check("Table 1.4.2.1", CrystalClass::MBar3M.standard_setting());
+    check("Table 1.4.2.2", CrystalClass::_6OverMmm.standard_setting());
     check(
         "Table 1.4.2.3",
         CrystalClass::Bar3M

@@ -84,17 +84,23 @@ family-type basis/cells.rs the cells of the 14 Bravais lattices of three dimensi
     impl Default for CentredOrthorhombicCell {
     Self::Conventional(OrthorhombicSetting::Abc)
     pub enum PrimitiveTetragonalCell {
+    impl PrimitiveTetragonalCell {
     pub enum BodyCentredTetragonalCell {
+    impl BodyCentredTetragonalCell {
     pub enum HexagonalCell {
+    impl HexagonalCell {
     pub enum RhombohedralSetting {
+    impl RhombohedralSetting {
     impl fmt::Display for RhombohedralSetting {
     impl FromStr for RhombohedralSetting {
     pub enum TripleHexagonalCell {
+    impl TripleHexagonalCell {
     pub enum RhombohedralCell {
     Hexagonal(TripleHexagonalCell, RhombohedralSetting),
     impl Default for RhombohedralCell {
     Self::Hexagonal(TripleHexagonalCell::R1, RhombohedralSetting::Obverse)
     pub enum CentredCubicCell {
+    impl CentredCubicCell {
     pub enum LatticeCell {
     MP(MonoclinicCell),
     MS(MonoclinicCell),
@@ -251,9 +257,6 @@ fixed-dimension catalogue/magnetic_point.rs the magnetic point groups of three d
     fn wyckoff_positions(setting: Setting<Self>) -> &'static [MagneticWyckoffPosition<3>] {
     wyckoff: OnceLock<Box<[MagneticWyckoffPosition<3>]>>,
 
-fixed-dimension catalogue/magnetic_point.rs the orientations of the lattices of three dimensions (ITA Tables 1.5.1.1, 1.5.4.4), data: the bases that turn the default of a black-and-white point group into its further settings
-    let turns: Vec<Matrix<Rational, 3>> = match default.coordinate_system() {
-
 fixed-dimension catalogue/magnetic_point/cartesian.rs the magnetic point groups, a family of three dimensions: what they give the Cartesian frame of their settings, the basis of each, that of its class, and the cache of the Cartesian group and generators of each setting, the group answering the site symmetry and orbits of Cartesian directions
     static SETTINGS: Cache<MagneticPointGroup, Box<[CartesianSetting<3, Magnetic>]>> = Cache::new();
     impl CartesianFamily<3, Magnetic> for MagneticPointGroup {
@@ -291,7 +294,7 @@ fixed-dimension catalogue/plane/cartesian.rs the plane point groups, a family of
     fn cartesian_settings() -> &'static Cache<Self, Box<[CartesianSetting<2, NonMagnetic>]>> {
 
 fixed-dimension catalogue/plane/data.rs the selected generators, centrings and asymmetric units of the plane groups and the selected generators of the plane point groups, of two dimensions (data)
-    ) -> &'static [&'static [Matrix<i64, 2>]] {
+    pub(super) const fn plane_point_group(group: PlanePointGroup) -> &'static [SettingData<2>] {
     pub(super) linear: Matrix<i64, 2>,
     pub(super) translation: [Fraction; 2],
     pub(super) type Bound = [i64; 3];
@@ -360,7 +363,7 @@ fixed-dimension catalogue/point/data.rs the selected generators of the crystal c
     const THREEFOLD_111: Matrix<i64, 3> = Matrix::new([[0, 0, 1], [1, 0, 0], [0, 1, 0]]);
     const TWOFOLD_RHOMBOHEDRAL: Matrix<i64, 3> = Matrix::new([[0, 0, -1], [0, -1, 0], [-1, 0, 0]]);
     const MIRROR_RHOMBOHEDRAL: Matrix<i64, 3> = Matrix::new([[0, 0, 1], [0, 1, 0], [1, 0, 0]]);
-    Printed(&'static [Matrix<i64, 3>]),
+    generators: &'static [Matrix<i64, 3>],
     const fn printed(generators: &'static [Matrix<i64, 3>]) -> Source {
     const fn monoclinic(b: &'static [Matrix<i64, 3>], c: &'static [Matrix<i64, 3>]) -> [Source; 3] {
     const TWO: [Source; 3] = monoclinic(&[TWOFOLD_Y], &[TWOFOLD_Z]);

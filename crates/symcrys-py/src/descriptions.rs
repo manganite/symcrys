@@ -1,16 +1,19 @@
-//! The descriptions of the operations of a point group and the positions of its symbol
+//! The descriptions of the operations of a group and the positions of the symbol of a point group
 //! (`crates/MAPPING.md`, "Descriptions of operations", "Symmetry elements and asymmetric units"):
-//! `OperationDescription`, a value with a text form; `SymbolPosition` and `DirectionElements`,
-//! results that only the crate makes. Each holds the crate's value of its dimension.
+//! `OperationDescription`, a value with a text form; `AffineOperationDescription`,
+//! `SymbolPosition` and `DirectionElements`, results that only the crate makes. Each holds the
+//! crate's value of its dimension.
 
 use pyo3::prelude::{Bound, Py, PyAny, PyAnyMethods, PyResult, Python, pyclass, pymethods};
 use symcrys::{
-    DirectionElements as Elements, OperationDescription as Description, SymbolPosition as Position,
+    AffineOperationDescription as AffineDescription, DirectionElements as Elements,
+    OperationDescription as Description, Rational, SymbolPosition as Position, Vector,
 };
 
-use crate::boundary::{Place, Refusal, Result, list, object, quoted, reduced, text};
+use crate::boundary::{Place, Refusal, Result, list, object, quoted, reduced, text, vector_result};
 use crate::dimensions::{dimensional, with_dimension};
 use crate::indices::{Uvw, dimension_of_text, parsed_in};
+use crate::positions::Coordinates;
 use crate::vocabulary::Member;
 
 dimensional!(
@@ -18,6 +21,54 @@ dimensional!(
     #[derive(Clone, Copy, PartialEq, Eq, Hash)]
     AnyDescription(Description)
 );
+
+dimensional!(
+    /// The crate's `AffineOperationDescription` of the dimension 1, 2 or 3.
+    #[derive(Clone, Copy, PartialEq, Eq, Hash)]
+    AnyAffineDescription(AffineDescription)
+);
+
+/// A description of an operation of the crate as an object of the package: an
+/// `OperationDescription` of a point operation, an `AffineOperationDescription` of an operation
+/// with a translation part.
+pub(crate) trait Described: Copy {
+    /// The object of the description.
+    fn described(self, py: Python<'_>) -> Result<Bound<'_, PyAny>>;
+}
+
+impl<const N: usize> Described for Description<N>
+where
+    Description<N>: Into<AnyDescription>,
+{
+    fn described(self, py: Python<'_>) -> Result<Bound<'_, PyAny>> {
+        OperationDescription::result(py, self)
+    }
+}
+
+impl<const N: usize> Described for AffineDescription<N>
+where
+    AffineDescription<N>: Into<AnyAffineDescription>,
+{
+    fn described(self, py: Python<'_>) -> Result<Bound<'_, PyAny>> {
+        AffineOperationDescription::result(py, self)
+    }
+}
+
+/// An optional vector of a result as an array, or `None`.
+pub(crate) fn optional_vector<'py, const N: usize>(
+    py: Python<'py>,
+    v: Option<&Vector<Rational, N>>,
+) -> Result<Option<Bound<'py, PyAny>>> {
+    v.map(|v| vector_result(py, v)).transpose()
+}
+
+/// An optional value as its `repr` writes it, `None` for none.
+pub(crate) fn optional_repr(v: Option<Bound<'_, PyAny>>) -> PyResult<String> {
+    Ok(match v {
+        Some(v) => v.repr()?.to_string(),
+        None => "None".to_owned(),
+    })
+}
 
 dimensional!(
     /// The crate's `DirectionElements` of the dimension 1, 2 or 3.
@@ -165,6 +216,156 @@ impl OperationDescription {
     }
 }
 
+/// The description of an operation (W, w) of a group with translations as ITA describes it under
+/// "Symmetry operations" (ITA 2016 § 2.1.3.9, pp. 160–161), by the general procedure of ITA
+/// (§ 1.2.2.4, pp. 15–17): its kind, the description of its linear part W (the R of its Seitz
+/// symbol {R|w}), its translation vector, the location of its symmetry element, its intrinsic
+/// translation and its inversion point, exact and in the basis of the setting. A result that only
+/// the crate makes. The crate's ``AffineOperationDescription``, with its print sources:
+/// <https://docs.rs/symcrys/latest/symcrys/struct.AffineOperationDescription.html>.
+///
+/// >>> from symcrys.frieze_groups import FriezeGroup
+/// >>> glide = FriezeGroup.P2mg.standard_setting().describe_operations()[3]
+/// >>> glide.kind, str(glide.location), list(glide.intrinsic_translation)
+/// (<AffineOperationKind.GlideReflection: 'GlideReflection'>, 'x,0', [Fraction(1, 2), Fraction(0, 1)])
+// A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
+#[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
+#[pyclass(module = "symcrys", frozen, eq, hash)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) struct AffineOperationDescription(AnyAffineDescription);
+
+// A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
+#[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
+#[pymethods]
+impl AffineOperationDescription {
+    /// The kind of the operation, a member of `AffineOperationKind`.
+    ///
+    /// >>> from symcrys.plane_groups import PlaneGroup
+    /// >>> PlaneGroup.P2.standard_setting().describe_operations()[1].kind
+    /// <AffineOperationKind.Rotation: 'Rotation'>
+    #[getter]
+    fn kind<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+        with_dimension!(&self.0, AnyAffineDescription, |d| d.kind.object(py))
+    }
+
+    /// The linear part W described as a point operation, an `OperationDescription`: its n, sense
+    /// and axis, the R of the Seitz symbol {R|w}; of an operation of a setting along the symmetry
+    /// directions of the setting.
+    ///
+    /// >>> from symcrys.plane_groups import PlaneGroup
+    /// >>> str(PlaneGroup.P4.standard_setting().describe_operations()[2].linear)
+    /// '4+'
+    #[getter]
+    fn linear<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+        with_dimension!(&self.0, AnyAffineDescription, |d| {
+            OperationDescription::result(py, d.linear)
+        })
+    }
+
+    /// The translation vector w of a translation, exact fractions; `None` for the other kinds.
+    ///
+    /// >>> from symcrys.plane_groups import PlaneGroup
+    /// >>> list(PlaneGroup.Cm.standard_setting().describe_operations()[2].translation)
+    /// [Fraction(1, 2), Fraction(1, 2)]
+    #[getter]
+    fn translation<'py>(&self, py: Python<'py>) -> Result<Option<Bound<'py, PyAny>>> {
+        with_dimension!(&self.0, AnyAffineDescription, |d| optional_vector(
+            py,
+            d.translation.as_ref()
+        ))
+    }
+
+    /// The location of the symmetry element, a `Coordinates`, as ITA writes it after the symbol
+    /// (``1/4,y``, ``x+1/2,-x``); `None` for the identity and a translation.
+    ///
+    /// >>> from symcrys.plane_groups import PlaneGroup
+    /// >>> str(PlaneGroup.P4gm.standard_setting().describe_operations()[7].location)
+    /// 'x+1/2,-x'
+    #[getter]
+    fn location<'py>(&self, py: Python<'py>) -> Result<Option<Bound<'py, PyAny>>> {
+        with_dimension!(&self.0, AnyAffineDescription, |d| d
+            .location
+            .map(|c| Coordinates::result(py, c))
+            .transpose())
+    }
+
+    /// The intrinsic translation of a screw rotation or a glide reflection, its screw part or its
+    /// glide vector, exact fractions (ITA 2016 § 1.2.2.4, p. 16); `None` where it is zero.
+    ///
+    /// >>> from symcrys.plane_groups import PlaneGroup
+    /// >>> list(PlaneGroup.P4gm.standard_setting().describe_operations()[6].intrinsic_translation)
+    /// [Fraction(1, 2), Fraction(1, 2)]
+    #[getter]
+    fn intrinsic_translation<'py>(&self, py: Python<'py>) -> Result<Option<Bound<'py, PyAny>>> {
+        with_dimension!(&self.0, AnyAffineDescription, |d| optional_vector(
+            py,
+            d.intrinsic_translation.as_ref()
+        ))
+    }
+
+    /// The inversion point of a rotoinversion, the one point it fixes, exact fractions; `None`
+    /// for the other kinds.
+    ///
+    /// >>> from fractions import Fraction
+    /// >>> op = SymOp([[0, 1, 0], [-1, 0, 0], [0, 0, -1]], [0, 0, Fraction(1, 2)])
+    /// >>> list(op.describe().inversion_point)
+    /// [Fraction(0, 1), Fraction(0, 1), Fraction(1, 4)]
+    #[getter]
+    fn inversion_point<'py>(&self, py: Python<'py>) -> Result<Option<Bound<'py, PyAny>>> {
+        with_dimension!(&self.0, AnyAffineDescription, |d| optional_vector(
+            py,
+            d.inversion_point.as_ref()
+        ))
+    }
+
+    /// The direction of the line of a reflection or a glide reflection of the plane, a `Uvw`;
+    /// `None` for the other kinds and where the location is no line.
+    ///
+    /// >>> from symcrys.frieze_groups import FriezeGroup
+    /// >>> FriezeGroup.P2mg.standard_setting().describe_operations()[2].line_direction()
+    /// Uvw(0, 1)
+    fn line_direction<'py>(&self, py: Python<'py>) -> Result<Option<Bound<'py, PyAny>>> {
+        with_dimension!(&self.0, AnyAffineDescription, |d| d
+            .line_direction()
+            .map(|u| Uvw::result(py, u))
+            .transpose())
+    }
+
+    /// The value itself, which is immutable, for `copy.copy`.
+    fn __copy__(slf: Py<Self>) -> Py<Self> {
+        slf
+    }
+
+    /// The value itself, which is immutable, for `copy.deepcopy`.
+    fn __deepcopy__(slf: Py<Self>, _memo: &Bound<'_, PyAny>) -> Py<Self> {
+        slf
+    }
+
+    /// The fields, as the crate holds them.
+    fn __repr__(&self, py: Python<'_>) -> PyResult<String> {
+        Ok(format!(
+            "AffineOperationDescription(kind={}, linear={}, translation={}, location={}, \
+             intrinsic_translation={}, inversion_point={})",
+            self.kind(py)?.repr()?,
+            self.linear(py)?.repr()?,
+            optional_repr(self.translation(py)?)?,
+            optional_repr(self.location(py)?)?,
+            optional_repr(self.intrinsic_translation(py)?)?,
+            optional_repr(self.inversion_point(py)?)?
+        ))
+    }
+}
+
+impl AffineOperationDescription {
+    /// The object of a description of a result.
+    pub(crate) fn result(
+        py: Python<'_>,
+        description: impl Into<AnyAffineDescription>,
+    ) -> Result<Bound<'_, PyAny>> {
+        Ok(Bound::new(py, Self(description.into()))?.into_any())
+    }
+}
+
 /// The elements of a point group along one symmetry direction of its symbol: the direction,
 /// whether a mirror is normal to it and, in space, the highest rotation n and the highest
 /// rotoinversion n̄ (n = 3, 4, 6) about it. A result that only the crate makes. The crate's
@@ -172,7 +373,7 @@ impl OperationDescription {
 /// <https://docs.rs/symcrys/latest/symcrys/struct.DirectionElements.html>.
 ///
 /// >>> from symcrys.crystal_classes import CrystalClass
-/// >>> elements = CrystalClass.FourOverMmm.default_setting().symbol_positions()[0].directions[0]
+/// >>> elements = CrystalClass.FourOverMmm.standard_setting().symbol_positions()[0].directions[0]
 /// >>> elements.direction(), elements.rotation(), elements.has_mirror()
 /// (Uvw(0, 0, 1), 4, True)
 // A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
@@ -197,7 +398,7 @@ impl DirectionElements {
     /// The symmetry direction, a `Uvw`.
     ///
     /// >>> from symcrys.plane_point_groups import PlanePointGroup
-    /// >>> PlanePointGroup.FourMm.default_setting().symbol_positions()[0].directions[1].direction()
+    /// >>> PlanePointGroup.FourMm.standard_setting().symbol_positions()[0].directions[1].direction()
     /// Uvw(0, 1)
     fn direction<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
         with_dimension!(&self.0, AnyElements, |e| Uvw::result(py, e.direction()))
@@ -206,7 +407,7 @@ impl DirectionElements {
     /// Whether a mirror is normal to the direction.
     ///
     /// >>> from symcrys.plane_point_groups import PlanePointGroup
-    /// >>> positions = PlanePointGroup.ThreeM.default_setting().symbol_positions()
+    /// >>> positions = PlanePointGroup.ThreeM.standard_setting().symbol_positions()
     /// >>> positions[0].directions[0].has_mirror()
     /// True
     fn has_mirror(&self) -> bool {
@@ -219,7 +420,7 @@ impl DirectionElements {
     /// Raises `ValueError` for the elements of another dimension.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
-    /// >>> CrystalClass.Six22.default_setting().symbol_positions()[1].directions[0].rotation()
+    /// >>> CrystalClass.Six22.standard_setting().symbol_positions()[1].directions[0].rotation()
     /// 2
     fn rotation(&self) -> Result<Option<u8>> {
         match &self.0 {
@@ -234,7 +435,7 @@ impl DirectionElements {
     /// Raises `ValueError` for the elements of another dimension.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
-    /// >>> positions = CrystalClass.Bar43M.default_setting().symbol_positions()
+    /// >>> positions = CrystalClass.Bar43M.standard_setting().symbol_positions()
     /// >>> positions[0].directions[0].rotoinversion()
     /// 4
     fn rotoinversion(&self) -> Result<Option<u8>> {
@@ -310,7 +511,7 @@ impl SymbolPosition {
     /// The number of the position in the symbol, counted from 1.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
-    /// >>> CrystalClass.Mmm.default_setting().symbol_positions()[2].position
+    /// >>> CrystalClass.Mmm.standard_setting().symbol_positions()[2].position
     /// 3
     #[getter]
     fn position(&self) -> usize {
@@ -322,7 +523,7 @@ impl SymbolPosition {
     /// (positions 2 and 3 of the class 4).
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
-    /// >>> CrystalClass.Mm2.default_setting().symbol_positions()[2].symbol
+    /// >>> CrystalClass.Mm2.standard_setting().symbol_positions()[2].symbol
     /// '2'
     #[getter]
     fn symbol(&self) -> Option<&'static str> {
@@ -333,7 +534,7 @@ impl SymbolPosition {
     /// (ITA 2016 Table 2.1.3.1).
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
-    /// >>> len(CrystalClass.MBar3M.default_setting().symbol_positions()[1].directions)
+    /// >>> len(CrystalClass.MBar3M.standard_setting().symbol_positions()[1].directions)
     /// 4
     #[getter]
     fn directions<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {

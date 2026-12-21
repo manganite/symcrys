@@ -40,7 +40,7 @@ impl<const N: usize> CoordinateChange<N> {
         crate::error::named("CoordinateChange::new", || {
             let inverse = linear.inverse().map_err(|e| match e {
                 Error::Singular { .. } => Error::Singular {
-                    operation: "CoordinateChange::new",
+                    operation: OPERATION,
                 },
                 other => other,
             })?;
@@ -103,6 +103,7 @@ impl<const N: usize> CoordinateChange<N> {
             let operation = OPERATION;
             let largest = largest_denominator(tolerance.value());
             let not_rational = |entry: f64| Error::NotRational {
+                operation: OPERATION,
                 entry,
                 tolerance: tolerance.value(),
                 largest_denominator: largest,
@@ -142,6 +143,7 @@ impl<const N: usize> CoordinateChange<N> {
                     return Err(Error::Overflow { operation });
                 }
                 change.shift[i] = written_fraction(value).ok_or(Error::NotWrittenFraction {
+                    operation: OPERATION,
                     component: i,
                     value,
                 })?;
@@ -371,16 +373,13 @@ mod tests {
 
     #[test]
     fn a_change_and_its_inverse_compose_to_the_identity() {
-        // F → P with an origin shift (ITA 2016 Table 1.5.1.1, p. 77).
-        let h = r(1, 2);
+        // F → P (ITA 2016 Table 1.5.1.1, row 8, p. 77), with an origin shift: the change back has
+        // the printed Q.
+        let (p, q) = crate::tests::table_1_5_1_1(8);
         let z = Rational::ZERO;
-        let p = Matrix::new([[z, h, h], [h, z, h], [h, h, z]]);
         let change = CoordinateChange::new(p, Vector::new([r(1, 4), z, r(-1, 8)])).unwrap();
         let back = change.inverse().unwrap();
-        assert_eq!(
-            back.linear_part().map(Rational::numer),
-            Matrix::new([[-1, 1, 1], [1, -1, 1], [1, 1, -1]])
-        );
+        assert_eq!(back.linear_part(), &q);
         assert_eq!(change.then(&back).unwrap(), CoordinateChange::identity());
         assert_eq!(back.then(&change).unwrap(), CoordinateChange::identity());
     }
@@ -613,10 +612,9 @@ mod tests {
 
     #[test]
     fn quantities_change_exactly_and_in_floating_point() {
-        // P → C₁ of a hexagonal lattice with an origin shift (Table 1.5.1.1, row 22).
-        let p = Matrix::new([[1, 1, 0], [0, 2, 0], [0, 0, 1]])
-            .to_rational()
-            .unwrap();
+        // P → C₁ of a hexagonal lattice (ITA 2016 Table 1.5.1.1, row 22, p. 78) with an origin
+        // shift.
+        let (p, q) = crate::tests::table_1_5_1_1(22);
         let c = CoordinateChange::new(p, Vector::new([r(1, 2), z(), r(1, 4)])).unwrap();
         let x = Vector::new([r(1, 3), r(2, 3), r(1, 2)]);
         let x2 = c.point(x).unwrap();
@@ -646,17 +644,12 @@ mod tests {
             c.face(Vector::new([1.0, 1.0, 0.0])).unwrap(),
             Vector::new([1.0, 3.0, 0.0])
         );
-        // Indices give the exact vectors of their integers: Q[010] = [−1/2, 1/2, 0], since
-        // b = (−a′ + b′)/2, a lattice vector whose coefficients in the centred cell are fractions;
-        // (110)P = (130).
-        assert_eq!(
-            c.direction(Uvw([1, 0, 0])),
-            Ok(Vector::new([Rational::ONE, z(), z()]))
-        );
-        assert_eq!(
-            c.direction(Uvw([0, 1, 0])),
-            Ok(Vector::new([r(-1, 2), r(1, 2), z()]))
-        );
+        // Indices give the exact vectors of their integers, the columns of the printed Q: Q[010] =
+        // [−1/2, 1/2, 0], since b = (−a′ + b′)/2, a lattice vector whose coefficients in the
+        // centred cell are fractions; (110)P = (130).
+        let column = |j: usize| Vector::new(std::array::from_fn(|i| q.rows()[i][j]));
+        assert_eq!(c.direction(Uvw([1, 0, 0])), Ok(column(0)));
+        assert_eq!(c.direction(Uvw([0, 1, 0])), Ok(column(1)));
         assert_eq!(c.face(Hkl([1, 1, 0])), c.face(h));
         // The hexagonal metric (a = 1) becomes that of the orthohexagonal cell: a = 1, b = √3.
         let g = Matrix::new([[1.0, -0.5, 0.0], [-0.5, 1.0, 0.0], [0.0, 0.0, 1.0]]);
@@ -687,6 +680,7 @@ mod tests {
         let Err(Error::NotWrittenFraction {
             component: 0,
             value,
+            ..
         }) = refused
         else {
             panic!("{refused:?}")
