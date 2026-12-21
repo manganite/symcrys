@@ -500,7 +500,7 @@ fn read_setting<K: ReadingFamily>(text: &str) -> Result<Setting<K>> {
             K::Choice::read(qualifier).ok_or_else(|| Error::Parse {
                 operation: OPERATION,
                 input: text.to_string(),
-                expected: match K::Choice::QUALIFIERS {
+                expected: match qualifiers::<K>() {
                     Some(qualifiers) => format!(
                         "a symbol, and after a comma a qualifier of the family: {qualifiers}"
                     )
@@ -538,6 +538,19 @@ fn read_setting<K: ReadingFamily>(text: &str) -> Result<Setting<K>> {
         Some(Found::Settings(g, named)) => chosen(g, text, &named, choice),
         Some(Found::Group(_)) => Err(not_found(text, NO_SETTING)),
         None => Err(not_found(text, K::EXPECTED)),
+    }
+}
+
+/// The qualifiers of the family, for the message of an error (`hexagonal axes, …, unique axis b
+/// or unique axis c`); `None` for a family without qualifiers.
+fn qualifiers<K: ReadingFamily>() -> Option<String> {
+    let texts: Vec<String> = K::Choice::qualified()
+        .into_iter()
+        .filter_map(Choice::text)
+        .collect();
+    match texts.split_last()? {
+        (last, []) => Some(last.clone()),
+        (last, rest) => Some(format!("{} or {last}", rest.join(", "))),
     }
 }
 

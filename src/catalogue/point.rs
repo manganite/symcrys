@@ -528,23 +528,6 @@ impl AxialSystem {
     /// assert_eq!(AxialSystem::ALL[0], AxialSystem::Hexagonal);
     /// ```
     pub const ALL: [Self; 2] = [Self::Hexagonal, Self::Rhombohedral];
-
-    /// The text, `hexagonal axes` or `rhombohedral axes`: of [`Display`](fmt::Display) and of the
-    /// qualifier of the text of a setting.
-    const fn text(self) -> &'static str {
-        match self {
-            Self::Hexagonal => "hexagonal axes",
-            Self::Rhombohedral => "rhombohedral axes",
-        }
-    }
-
-    /// The axial system whose text `text` is, its words separated by any white space, in any
-    /// case: the reading of [`FromStr`] and of the qualifier of the text of a setting.
-    fn read(text: &str) -> Option<Self> {
-        let words: Vec<String> = text.split_whitespace().map(str::to_lowercase).collect();
-        let normal = words.join(" ");
-        Self::ALL.into_iter().find(|a| a.text() == normal)
-    }
 }
 
 impl fmt::Display for AxialSystem {
@@ -557,7 +540,10 @@ impl fmt::Display for AxialSystem {
     /// assert_eq!(AxialSystem::Rhombohedral.to_string(), "rhombohedral axes");
     /// ```
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.text())
+        f.write_str(match self {
+            Self::Hexagonal => "hexagonal axes",
+            Self::Rhombohedral => "rhombohedral axes",
+        })
     }
 }
 
@@ -565,7 +551,7 @@ impl FromStr for AxialSystem {
     type Err = Error;
 
     /// Reads the text as [`Display`](fmt::Display) writes it, its words separated by any white
-    /// space and in any case, as the text of a setting reads its qualifier.
+    /// space and in any case: the qualifier of the text of a setting, read by its reader.
     ///
     /// ```
     /// use symcrys::lattices::AxialSystem;
@@ -581,11 +567,13 @@ impl FromStr for AxialSystem {
     /// [`Error::Parse`] for any other text.
     fn from_str(text: &str) -> Result<Self> {
         crate::error::named("AxialSystem::from_str", || {
-            Self::read(text).ok_or_else(|| Error::Parse {
-                operation: OPERATION,
-                input: text.to_string(),
-                expected: "an axial system: hexagonal axes or rhombohedral axes".into(),
-            })
+            <AxesChoice as sealed::Choice<CrystalClass>>::read(text)
+                .and_then(|choice| choice.axes)
+                .ok_or_else(|| Error::Parse {
+                    operation: OPERATION,
+                    input: text.to_string(),
+                    expected: "an axial system: hexagonal axes or rhombohedral axes".into(),
+                })
         })
     }
 }
@@ -632,8 +620,17 @@ pub struct AxesChoice {
 }
 
 impl sealed::Choice<CrystalClass> for AxesChoice {
-    const QUALIFIERS: Option<&'static str> =
-        Some("hexagonal axes, rhombohedral axes, unique axis a, unique axis b or unique axis c");
+    fn qualified() -> Vec<Self> {
+        let axes = AxialSystem::ALL.map(|a| Self {
+            axes: Some(a),
+            unique_axis: None,
+        });
+        let unique_axes = UniqueAxis::ALL.map(|u| Self {
+            axes: None,
+            unique_axis: Some(u),
+        });
+        axes.into_iter().chain(unique_axes).collect()
+    }
 
     fn refusal(self, key: CrystalClass) -> Option<&'static str> {
         let system = key.crystal_system();
@@ -668,35 +665,12 @@ impl sealed::Choice<CrystalClass> for AxesChoice {
         }
     }
 
-    fn text(self) -> Option<&'static str> {
+    fn text(self) -> Option<String> {
         match (self.axes, self.unique_axis) {
-            (Some(axes), None) => Some(axes.text()),
-            (None, Some(UniqueAxis::A)) => Some("unique axis a"),
-            (None, Some(UniqueAxis::B)) => Some("unique axis b"),
-            (None, Some(UniqueAxis::C)) => Some("unique axis c"),
+            (Some(axes), None) => Some(axes.to_string()),
+            (None, Some(axis)) => Some(format!("unique axis {axis}")),
             _ => None,
         }
-    }
-
-    fn read(qualifier: &str) -> Option<Self> {
-        if let Some(axes) = AxialSystem::read(qualifier) {
-            return Some(Self {
-                axes: Some(axes),
-                unique_axis: None,
-            });
-        }
-        let words: Vec<String> = qualifier
-            .split_whitespace()
-            .map(str::to_lowercase)
-            .collect();
-        let words: Vec<&str> = words.iter().map(String::as_str).collect();
-        let (axes, unique_axis) = match words[..] {
-            ["unique", "axis", "a"] => (None, Some(UniqueAxis::A)),
-            ["unique", "axis", "b"] => (None, Some(UniqueAxis::B)),
-            ["unique", "axis", "c"] => (None, Some(UniqueAxis::C)),
-            _ => return None,
-        };
-        Some(Self { axes, unique_axis })
     }
 }
 

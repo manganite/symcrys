@@ -96,10 +96,6 @@ pub(crate) mod sealed {
     /// [`SettingQuery`](super::SettingQuery): `()` for a family whose settings their symbols tell
     /// apart.
     pub trait Choice<K>: Copy + Default + std::fmt::Debug + Eq + std::hash::Hash + 'static {
-        /// The qualifiers the family reads after the symbol of a setting, for the message of an
-        /// error; none for a family whose settings their symbols tell apart.
-        const QUALIFIERS: Option<&'static str>;
-
         /// Why no setting of `key` meets the choice, where one of its criteria does not apply to
         /// the group.
         fn refusal(self, key: K) -> Option<&'static str>;
@@ -111,11 +107,28 @@ pub(crate) mod sealed {
         /// answers.
         fn of(setting: Setting<K>) -> Self;
 
-        /// The qualifier that names the choice (`rhombohedral axes`), where it has one criterion.
-        fn text(self) -> Option<&'static str>;
+        /// The choices that a qualifier names, those with one criterion, in the order in which
+        /// the message of an error lists their qualifiers; none for a family whose settings their
+        /// symbols tell apart.
+        fn qualified() -> Vec<Self>;
 
-        /// The choice a qualifier names, its words separated by any white space, in any case.
-        fn read(qualifier: &str) -> Option<Self>;
+        /// The qualifier that names the choice (`rhombohedral axes`), where it has one criterion:
+        /// written with the text of the criterion (`Display` of
+        /// [`AxialSystem`](super::AxialSystem)).
+        fn text(self) -> Option<String>;
+
+        /// The choice a qualifier names, its words separated by any white space, in any case: the
+        /// one of [`qualified`](Self::qualified) whose [`text`](Self::text) it is.
+        fn read(qualifier: &str) -> Option<Self> {
+            let words: Vec<String> = qualifier
+                .split_whitespace()
+                .map(str::to_lowercase)
+                .collect();
+            let normal = words.join(" ");
+            Self::qualified()
+                .into_iter()
+                .find(|c| c.text().as_deref() == Some(normal.as_str()))
+        }
     }
 
     /// The maps of the settings of a magnetic family onto their family groups and their unitary
@@ -145,7 +158,9 @@ pub(crate) mod sealed {
     }
 
     impl<K> Choice<K> for () {
-        const QUALIFIERS: Option<&'static str> = None;
+        fn qualified() -> Vec<Self> {
+            Vec::new()
+        }
 
         fn refusal(self, _: K) -> Option<&'static str> {
             None
@@ -157,11 +172,7 @@ pub(crate) mod sealed {
 
         fn of(_: Setting<K>) -> Self {}
 
-        fn text(self) -> Option<&'static str> {
-            None
-        }
-
-        fn read(_: &str) -> Option<Self> {
+        fn text(self) -> Option<String> {
             None
         }
     }
