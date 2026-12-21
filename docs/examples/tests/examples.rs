@@ -24,6 +24,7 @@ const EXAMPLES: &[(&str, &str)] = &[
         "settings_of_a_group",
         env!("CARGO_BIN_EXE_settings_of_a_group"),
     ),
+    ("symbol_positions", env!("CARGO_BIN_EXE_symbol_positions")),
 ];
 
 #[test]

@@ -8,6 +8,8 @@ try {
 } catch (error) {
   if (error instanceof SymcrysError && error.kind === 'UnknownSetting') {
     console.log(`no setting ${error.data.number}: the group has ${error.data.count}`);
+  } else {
+    throw error;
   }
 }
 try {
@@ -15,6 +17,8 @@ try {
 } catch (error) {
   if (error instanceof SymcrysError && error.kind === 'InvalidInput') {
     console.log(`refused: ${error.data.reason}`);
+  } else {
+    throw error;
   }
 }
 try {
@@ -22,5 +26,7 @@ try {
 } catch (error) {
   if (error instanceof SymcrysError && error.kind === 'Parse') {
     console.log(`no setting ${error.data.input}: ${error.data.expected}`);
+  } else {
+    throw error;
   }
 }

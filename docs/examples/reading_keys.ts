@@ -12,5 +12,7 @@ try {
 } catch (error) {
   if (error instanceof SymcrysError && error.kind === 'Parse') {
     console.log(`refused: ${error.data.input}`);
+  } else {
+    throw error;
   }
 }

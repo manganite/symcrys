@@ -22,11 +22,9 @@ Writing an example: each of its three files begins with a line on what it shows 
 the docstring in Python, a comment in TypeScript); the Rust file is a ``[[bin]]`` of
 ``examples/Cargo.toml`` and an entry of ``EXAMPLES`` in ``examples/tests/examples.rs``. The
 programs print what the three languages write alike: the text forms of symcrys (``Display`` in
-Rust, ``str()`` in Python, ``toString()`` in TypeScript), integers and fractions, and an
-enumeration without a text form by the name of its member (``{:?}`` in Rust, ``.name`` in Python,
-the string in TypeScript). A boolean, which Python writes ``True``, and a floating-point number,
-which Python writes ``1.0`` where Rust and TypeScript write ``1``, are printed as a text of the
-program's own.
+Rust, ``str()`` in Python, ``toString()`` in TypeScript), integers and fractions. A boolean, which
+Python writes ``True``, and a floating-point number, which Python writes ``1.0`` where Rust and
+TypeScript write ``1``, are printed as a text of the program's own.
 """
 
 from __future__ import annotations

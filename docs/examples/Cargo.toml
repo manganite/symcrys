@@ -88,3 +88,9 @@ name = "setting_refusals"
 path = "setting_refusals.rs"
 test = false
 doctest = false
+
+[[bin]]
+name = "symbol_positions"
+path = "symbol_positions.rs"
+test = false
+doctest = false

@@ -18,8 +18,9 @@ fn main() -> Result<(), Error> {
         let class: CrystalClass = text.parse()?;
         println!("{text} reads as {class}");
     }
-    if let Err(Error::Parse { input, .. }) = "5m".parse::<CrystalClass>() {
-        println!("refused: {input}");
+    match "5m".parse::<CrystalClass>() {
+        Err(Error::Parse { input, .. }) => println!("refused: {input}"),
+        other => panic!("5m is refused as a text of no crystal class, not {other:?}"),
     }
     Ok(())
 }
