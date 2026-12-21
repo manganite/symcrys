@@ -10,7 +10,9 @@ use crate::math::{Matrix, Rational};
 #[path = "../tests/common/markdown.rs"]
 pub(crate) mod markdown;
 
-use markdown::{Document, Table};
+use std::sync::OnceLock;
+
+use markdown::{Document, Section, Table};
 
 /// ITA 2016 Tables 1.4.2.1–1.4.2.5, pp. 52–53.
 const SEITZ: &str = include_str!("../references/itc/vol-a-2016-tables-1.4.2-seitz.md");
@@ -23,6 +25,27 @@ const PLANE_GROUPS: &str = include_str!("../references/itc/vol-a-2016-plane-grou
 
 /// ITC Vol. E (2010) Part 2, the 7 frieze groups, pp. 32–38.
 const FRIEZE_GROUPS: &str = include_str!("../references/itc/vol-e-2010-frieze-groups.md");
+
+/// ITA 2006 Part 7: the asymmetric units, positions and symmetry operations of Pnma, P4₂/mnm,
+/// P6₃/mmc and Ia3̄d (pp. 298–299, 468–469, 600–601, 715–717), and the special positions of Pm3̄m
+/// (p. 673).
+pub(crate) fn space_group_operations() -> &'static Document {
+    static DOCUMENT: OnceLock<Document> = OnceLock::new();
+    DOCUMENT.get_or_init(|| {
+        Document::parse(include_str!(
+            "../references/itc/vol-a-2006-space-group-operations.md"
+        ))
+    })
+}
+
+/// The sections of that transcription that hold a group, those with a general position, in its
+/// order: Pnma, P4₂/mnm, P6₃/mmc and Ia3̄d. The section of Pm3̄m holds its special positions only.
+pub(crate) fn space_group_sections() -> Vec<Section<'static>> {
+    let mut sections = space_group_operations().sections();
+    sections.retain(|s| s.level == 2 && s.block("General position").is_some());
+    assert_eq!(sections.len(), 4, "four space groups");
+    sections
+}
 
 /// The one table under the heading `heading` of a transcription.
 pub(crate) fn table(text: &str, heading: &str) -> Table {

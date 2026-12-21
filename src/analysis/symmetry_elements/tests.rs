@@ -697,7 +697,10 @@ fn a_screw_vector_is_that_of_n_plus_about_the_direction_of_the_axis() {
             .components()
             .map(|x| x.to_string())
     );
-    let (_, site, points) = crate::analysis::wyckoff::tests::printed_special_positions()[2]
+    let (_, site, points) = crate::analysis::wyckoff::tests::printed_special_positions()
+        .into_iter()
+        .find(|(heading, _)| heading.starts_with("194 "))
+        .unwrap()
         .1
         .iter()
         .find(|(label, _, _)| label == "2c")
@@ -785,10 +788,21 @@ fn the_symmetry_elements_of_a_frieze_group_are_taken_modulo_za() {
 
 #[test]
 fn the_symmetry_elements_of_a_line_group_are_its_mirror_points() {
-    // pm, which is p1̄, on a line: the points 0 and 1/2.
-    let pm = LineGroup::Pm.standard_setting().symmetry_elements();
-    assert_eq!(written(pm), ["Mirror 2 0", "Mirror 2 1/2"]);
-    assert_eq!(LineGroup::P1.standard_setting().symmetry_elements(), []);
+    // The symmetry elements of a line group are its mirror points, the points of its positions
+    // of site symmetry m (Litvin (2007), Table 3 - 1D): in pm (p1̄) 1a at 0 and 1b at 1/2, in p1
+    // none. A reflection has order 2.
+    let printed = crate::analysis::wyckoff::tests::printed_line_group_positions();
+    assert_eq!(printed.len(), LineGroup::ALL.len());
+    for (&group, rows) in LineGroup::ALL.iter().zip(&printed) {
+        let mut expected: Vec<String> = rows
+            .iter()
+            .filter(|(_, _, site, _)| site == "m")
+            .map(|(_, _, _, coordinates)| format!("Mirror 2 {}", coordinates[0]))
+            .collect();
+        expected.sort();
+        let found = written(group.standard_setting().symmetry_elements());
+        assert_eq!(found, expected, "{group:?}");
+    }
 }
 
 #[test]

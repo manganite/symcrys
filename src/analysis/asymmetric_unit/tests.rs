@@ -558,9 +558,8 @@ fn the_asymmetric_units_of_four_space_groups_have_the_vertices_and_facets_of_pri
     // hand. Every facet holds three vertices or more, all on its inequality, and every vertex lies
     // on three facets or more: the facets are 6, 5, 5 and 9 (Ia-3d: the four sides x, y = ±1/8,
     // the top z = 1/4 and the four slopes ±x, ±y = z).
-    let ita = include_str!("../../../references/itc/vol-a-2006-space-group-operations.md");
     let xyz = |c: char| "xyz".find(c);
-    let mut sections = ita.split("\n## ").skip(1);
+    let mut sections = crate::tests::space_group_sections().into_iter();
     let by_hand = [
         "0,0,0; 1/2,0,0; 0,1/4,0; 1/2,1/4,0; 0,0,1; 1/2,0,1; 0,1/4,1; 1/2,1/4,1",
         "0,0,0; 0,1/2,0; 1/2,1/2,0; 0,0,1/2; 0,1/2,1/2; 1/2,1/2,1/2",
@@ -568,10 +567,11 @@ fn the_asymmetric_units_of_four_space_groups_have_the_vertices_and_facets_of_pri
     let facets = [6, 5, 5, 9];
     for (k, count) in facets.into_iter().enumerate() {
         let section = sections.next().unwrap();
-        let heading = section.lines().next().unwrap();
+        let heading = section.heading;
         let field = |name: &str| {
             section
-                .lines()
+                .lines
+                .iter()
                 .find_map(|l| l.strip_prefix(name))
                 .map(|l| l.split_once("): ").unwrap().1)
         };

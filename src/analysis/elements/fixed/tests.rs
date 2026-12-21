@@ -63,15 +63,10 @@ pub(crate) fn r(n: i64, d: i64) -> Rational {
     Rational::new(n, d).unwrap()
 }
 
-/// The general positions and the blocks "Symmetry operations" of Pnma, P4₂/mnm, P6₃/mmc and
-/// Ia3̄d (ITA 2006, Part 7, pp. 298–299, 468–469, 600–601, 715–717), and the special positions
-/// of Pm3̄m (p. 673).
-const OPERATIONS: &str =
-    include_str!("../../../../references/itc/vol-a-2006-space-group-operations.md");
-
-/// A space group of the transcription: its operations modulo ℤ³, the general position and for
-/// Ia3̄d its copy moved by the centring, the centring, and its printed entries of "Symmetry
-/// operations", each with the centring of its block.
+/// A space group of the transcription of ITA 2006 Part 7 (`crate::tests::space_group_sections`):
+/// its operations modulo ℤ³, the general position and for Ia3̄d its copy moved by the centring,
+/// the centring, and its printed entries of "Symmetry operations", each with the centring of its
+/// block.
 pub(crate) struct SpaceGroup {
     pub(crate) heading: String,
     pub(crate) ops: Vec<AffineOp<3>>,
@@ -84,67 +79,59 @@ pub(crate) fn printed_vector(text: &str) -> Vector<Rational, 3> {
     Vector::new([parts[0], parts[1], parts[2]])
 }
 
+/// The space groups of the transcription, Pnma, P4₂/mnm, P6₃/mmc and Ia3̄d, in its order.
 pub(crate) fn space_groups() -> Vec<SpaceGroup> {
-    let mut groups: Vec<SpaceGroup> = Vec::new();
-    let mut general: Vec<AffineOp<3>> = Vec::new();
-    let mut block: Option<Vector<Rational, 3>> = None;
-    let mut reading_general = false;
-    for line in OPERATIONS.lines() {
-        if let Some(heading) = line.strip_prefix("## ") {
-            general.clear();
-            groups.push(SpaceGroup {
-                heading: heading.to_string(),
-                ops: Vec::new(),
+    crate::tests::space_group_sections()
+        .iter()
+        .map(|section| {
+            let general: Vec<AffineOp<3>> = section
+                .block("General position")
+                .unwrap()
+                .lines
+                .iter()
+                .map(|line| {
+                    let c: Coordinates<3> = numbered_entry(line).parse().unwrap();
+                    AffineOp::new(c.linear, c.constant, NonMagnetic).unwrap()
+                })
+                .collect();
+            let mut group = SpaceGroup {
+                heading: section.heading.to_string(),
+                ops: general.clone(),
                 centring: Vec::new(),
                 printed: Vec::new(),
-            });
-            block = None;
-            reading_general = false;
-        } else if line.starts_with("General position") {
-            reading_general = true;
-        } else if line.starts_with("Symmetry operations") {
-            reading_general = false;
-            let tau = if line.contains("(1/2,1/2,1/2)+ set") {
-                printed_vector("1/2,1/2,1/2")
-            } else {
-                Vector::zero()
             };
-            let group = groups.last_mut().unwrap();
-            if !tau.is_zero() {
-                group.centring.push(tau);
+            for block in section.blocks_named("Symmetry operations") {
+                let tau = if block.title.contains("(1/2,1/2,1/2)+ set") {
+                    printed_vector("1/2,1/2,1/2")
+                } else {
+                    Vector::zero()
+                };
+                if !tau.is_zero() {
+                    group.centring.push(tau);
+                    group.ops.extend(general.iter().map(|op| {
+                        let w = op.translation_part().checked_add(&tau).unwrap().fract();
+                        AffineOp::new(*op.linear_part(), w, NonMagnetic).unwrap()
+                    }));
+                }
+                group.printed.extend(
+                    block
+                        .lines
+                        .iter()
+                        .map(|line| (tau, numbered_entry(line).to_string())),
+                );
             }
-            block = Some(tau);
-        } else if let Some((_, body)) = line
-            .strip_prefix('(')
-            .and_then(|rest| rest.split_once(") "))
-            .filter(|(n, _)| n.bytes().all(|b| b.is_ascii_digit()))
-        {
-            let group = groups.last_mut().unwrap();
-            if reading_general {
-                let c: Coordinates<3> = body.parse().unwrap();
-                general.push(AffineOp::new(c.linear, c.constant, NonMagnetic).unwrap());
-                group.ops = general.clone();
-            } else if let Some(tau) = block {
-                group.printed.push((tau, body.to_string()));
-            }
-        }
-    }
-    // The sections without a general position, Pm-3m with its special positions alone, are no
-    // groups of these.
-    groups.retain(|g| !g.ops.is_empty());
-    for group in &mut groups {
-        let own = group.ops.clone();
-        for tau in group.centring.clone() {
-            for op in &own {
-                let w = op.translation_part().checked_add(&tau).unwrap().fract();
-                group
-                    .ops
-                    .push(AffineOp::new(*op.linear_part(), w, NonMagnetic).unwrap());
-            }
-        }
-    }
-    assert_eq!(groups.len(), 4);
-    groups
+            group
+        })
+        .collect()
+}
+
+/// The text of a numbered entry `(n) text` of a block.
+pub(crate) fn numbered_entry(line: &str) -> &str {
+    line.strip_prefix('(')
+        .and_then(|rest| rest.split_once(") "))
+        .filter(|(n, _)| n.bytes().all(|b| b.is_ascii_digit()))
+        .unwrap_or_else(|| panic!("a numbered entry: {line}"))
+        .1
 }
 
 /// The translations of a group with the lattice ℤᴺ in its periodic coordinates and its
@@ -612,15 +599,26 @@ fn the_fixed_sets_of_pnma_are_the_sets_of_its_special_positions() {
 
 #[test]
 fn the_fixed_sets_on_a_line_are_its_mirror_points() {
-    // pm (p1̄) on a line: the points 0 and 1/2.
-    let ops = LineGroup::Pm.standard_setting().operations();
-    let mut points: Vec<Rational> = fixed_sets(ops, &TranslationLattice::full())
-        .unwrap()
-        .iter()
-        .map(|s| s.constant()[0])
-        .collect();
-    points.sort();
-    assert_eq!(points, [r(0, 1), r(1, 2)]);
+    // The fixed sets of a line group are the points of its special positions (Litvin (2007),
+    // Table 3 - 1D): in pm (p1̄) the mirror points 1a at 0 and 1b at 1/2, in p1 none.
+    let printed = crate::analysis::wyckoff::tests::printed_line_group_positions();
+    assert_eq!(printed.len(), LineGroup::ALL.len());
+    for (&group, rows) in LineGroup::ALL.iter().zip(&printed) {
+        let ops = group.standard_setting().operations();
+        let mut points: Vec<Rational> = fixed_sets(ops, &TranslationLattice::full())
+            .unwrap()
+            .iter()
+            .map(|s| s.constant()[0])
+            .collect();
+        points.sort();
+        let mut expected: Vec<Rational> = rows
+            .iter()
+            .filter(|(_, _, site, _)| site != "1")
+            .map(|(_, _, _, coordinates)| coordinates[0].parse().unwrap())
+            .collect();
+        expected.sort();
+        assert_eq!(points, expected, "{group:?}");
+    }
 }
 
 /// Groups by name with their operations, and with their lattice where it is not of full rank.

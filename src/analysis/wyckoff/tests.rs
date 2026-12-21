@@ -109,36 +109,31 @@ pub(crate) type SpecialPositions = Vec<(String, String, Vec<String>)>;
 /// (0,0,0)+ set (ITA 2006, Part 7, pp. 299, 469, 601, 717, and of Pm3̄m p. 673), in the order of
 /// the transcription.
 pub(crate) fn printed_special_positions() -> Vec<(String, SpecialPositions)> {
-    const OPERATIONS: &str =
-        include_str!("../../../references/itc/vol-a-2006-space-group-operations.md");
-    let mut groups: Vec<(String, SpecialPositions)> = Vec::new();
-    let mut reading = false;
-    for line in OPERATIONS.lines() {
-        if let Some(heading) = line.strip_prefix("## ") {
-            groups.push((heading.to_string(), Vec::new()));
-            reading = false;
-        } else if line.starts_with("Special positions") {
-            reading = true;
-        } else if line.starts_with("Symmetry operations") {
-            reading = false;
-        } else if reading && !line.trim().is_empty() {
-            let mut parts = line.splitn(3, ' ');
-            let label = parts.next().unwrap().to_string();
-            let site = parts.next().unwrap().to_string();
-            let coordinates = parts
-                .next()
-                .unwrap()
-                .split("; ")
-                .map(str::to_string)
+    crate::tests::space_group_operations()
+        .sections()
+        .iter()
+        .filter(|s| s.level == 2)
+        .filter_map(|section| {
+            let rows = section
+                .block("Special positions")?
+                .lines
+                .iter()
+                .map(|line| {
+                    let mut parts = line.splitn(3, ' ');
+                    let label = parts.next().unwrap().to_string();
+                    let site = parts.next().unwrap().to_string();
+                    let coordinates = parts
+                        .next()
+                        .unwrap()
+                        .split("; ")
+                        .map(str::to_string)
+                        .collect();
+                    (label, site, coordinates)
+                })
                 .collect();
-            groups
-                .last_mut()
-                .unwrap()
-                .1
-                .push((label, site, coordinates));
-        }
-    }
-    groups
+            Some((section.heading.to_string(), rows))
+        })
+        .collect()
 }
 
 /// The conventional coordinate systems of the four space groups of the transcription, in its
