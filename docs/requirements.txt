@@ -1,0 +1,43 @@
+# The tools of the documentation site in Python, at exact versions: they build the site and are no
+# dependencies of the crate or of its packages. The package `symcrys` that the site documents and
+# whose examples it runs is the one of this checkout, built by maturin and installed beside them
+# (`README.md`, "Development").
+furo==2025.12.19
+myst-parser==5.2.1
+sphinx==9.1.1
+sphinx-design==0.8.0
+# The types of docutils, of its version below, for `mypy --strict` on the code of the site; mypy is
+# that of the group `dev` of the Python package.
+types-docutils==0.22.3.20260724
+
+# What the tools depend on, pinned as well, so that a build of the site is repeatable.
+accessible-pygments==0.0.5
+alabaster==1.0.0
+babel==2.19.0
+beautifulsoup4==4.15.0
+certifi==2026.11.20
+charset-normalizer==3.5.3
+docutils==0.22.4
+idna==3.22
+imagesize==2.0.1
+jinja2==3.1.6
+markdown-it-py==4.4.0
+markupsafe==3.0.4
+mdit-py-plugins==0.8.0
+mdurl==0.1.2
+packaging==26.4
+pygments==2.21.0
+pyyaml==6.0.5
+requests==2.34.2
+roman-numerals==4.1.0
+snowballstemmer==3.2.1
+soupsieve==4.1.6
+sphinx-basic-ng==1.0.0b2
+sphinxcontrib-applehelp==2.0.0
+sphinxcontrib-devhelp==2.0.0
+sphinxcontrib-htmlhelp==2.1.0
+sphinxcontrib-jsmath==2.0.0
+sphinxcontrib-qthelp==2.0.0
+sphinxcontrib-serializinghtml==2.0.0
+typing-extensions==4.16.0
+urllib3==2.8.1

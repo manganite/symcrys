@@ -4,6 +4,8 @@
 /crates/symcrys-wasm/dist/
 /crates/symcrys-wasm/ts/members.ts
 /crates/symcrys-wasm/*.tgz
+# The build of the documentation site: its pages, the compiled examples in TypeScript.
+/docs/_build/
 node_modules/
 __pycache__/
 .mypy_cache/

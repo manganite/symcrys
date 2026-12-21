@@ -82,10 +82,10 @@ npm run build                              # the module (profile `wasm`) and its
                                            #   then the layer in TypeScript (ts/) compiled by
                                            #   tsc into dist/
 npm test                                   # node --test: the API, the declarations against the
-                                           #   exports, the examples of the docs and of the
-                                           #   package's README, the package
-                                           #   against crates/MAPPING.md, the size of the module
-                                           #   against its budget
+                                           #   exports, the examples of the docs, of the
+                                           #   package's README and of the guide of the site, the
+                                           #   package against crates/MAPPING.md, the size of the
+                                           #   module against its budget
 npm run typecheck                          # tsc on a caller of the declarations
 npm run test:package                       # tsc and node --test on the packed tarball, installed
 npm run benchmark -- --runs 3              # not a gate: the calls of the groups of a caller and
@@ -102,9 +102,10 @@ python -m pip install --group dev          # maturin, pytest, mypy (pip 25.1 or 
 rm -rf ../../target/wheels                 # so that the next line builds the one wheel there
 maturin build --release --locked --out ../../target/wheels
 python -m pip install --force-reinstall ../../target/wheels/symcrys-*.whl
-python -m pytest                           # with the package against crates/MAPPING.md and
-                                           #   the examples of the docs
-python -m mypy --strict python tests scripts
+python -m pytest                           # with the package against crates/MAPPING.md, the
+                                           #   examples of the docs and those of the guide of the
+                                           #   site
+python -m mypy --strict python tests scripts ../../docs/examples
 python -m mypy.stubtest symcrys            # the stubs against the native module
 python scripts/benchmark.py --runs 3       # not a gate: the calls of the groups of a caller, of
                                            #   the tensors and small calls of a setting timed, each
@@ -118,6 +119,35 @@ workflow `wheels` (`.github/workflows/wheels.yml`) builds and tests the wheel of
 package is published for, Linux in the manylinux container of its architecture
 (`maturin build --release --locked --manylinux 2_28`).
 
+The documentation site, `docs` (Sphinx, `docs/conf.py`), is built from the checkout with the two
+packages built as above and the tools of the site, which are no dependencies of the crate or of
+its packages: those in Python at the versions of `docs/requirements.txt`, in a virtual environment
+of the latest Python into which the wheel of the Python package and mypy of its group `dev` are
+installed as well, and those in TypeScript of `docs/package.json`, which link the npm package of
+the checkout. The examples of the guide, `docs/examples/<name>.rs`, `.py` and `.ts`, are run while
+the site is built, which fails where the three print different texts, and checked by the tools of
+their languages in the gates `test` and `clippy` (the binaries of the package `symcrys-guide` of
+`docs/examples/Cargo.toml`, run by its test `examples`), `python` and `wasm` (above):
+
+```bash
+python -m pip install -r docs/requirements.txt  # Sphinx, MyST, sphinx-design, Furo, docutils stubs
+python -m pip install --group crates/symcrys-py/pyproject.toml:dev  # mypy
+python -m pip install --force-reinstall target/wheels/symcrys-*.whl
+python -m mypy --strict docs/_ext docs/conf.py  # docs: the code of the site
+npm ci --prefix docs                       # tsc and TypeDoc, after `npm run build` of the package
+sphinx-build -W --keep-going -b html -d docs/_build/doctrees docs docs/_build/html
+                                           # docs: the pages, every example run, the reference of
+                                           #   Python (autodoc), of the crate (rustdoc, under
+                                           #   rust/) and of the npm package (TypeDoc, under ts/);
+                                           #   every reference and link resolves
+```
+
+The build reads the inventories of the references of Python and NumPy that its annotations link
+from `docs/_inventories/` and needs no network; with a new version of Python or NumPy to link,
+`curl -fL -o docs/_inventories/<name>.inv <base URL>/objects.inv` refreshes one, from the base URL
+of `intersphinx_mapping` in `docs/conf.py`, which names the version. The site is not published yet;
+CI keeps the build of each run as its artefact `site`.
+
 The rules for code and documentation: [`GUIDE.md`](GUIDE.md); the working process for
 contributors, human or agent: [`CLAUDE.md`](CLAUDE.md).
 
@@ -127,7 +157,8 @@ contributors, human or agent: [`CLAUDE.md`](CLAUDE.md).
    "Following symcrys"), their findings fixed or recorded in issues.
 2. Release pull request: `version` in `[workspace.package]` of `Cargo.toml` (and `Cargo.lock` by
    `cargo update --workspace`) and in `crates/symcrys-wasm/package.json` (and its
-   `package-lock.json` by `npm version X.Y.Z --no-git-tag-version` there);
+   `package-lock.json` by `npm version X.Y.Z --no-git-tag-version` there, and
+   `docs/package-lock.json`, which records the package it links, by `npm install` in `docs`);
    move the `Unreleased` entries of `CHANGELOG.md` under `## [X.Y.Z] - YYYY-MM-DD` and update the
    link definitions at the bottom.
 3. After the merge: `git fetch origin`, check that `origin/main` is the merge commit of the release

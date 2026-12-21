@@ -4,13 +4,14 @@ name: Wheels
 # wheel per platform, for Python 3.10 and later, built and tested on that platform; Linux in the
 # manylinux container of its architecture, so that the wheel runs on every Linux of glibc 2.28 or
 # later. It publishes nothing: the wheels are kept as artefacts of the run. Not a gate
-# (CLAUDE.md, "Git and pull requests"): on a pull request that changes the Python package or this
-# workflow, and on demand.
+# (CLAUDE.md, "Git and pull requests"): on a pull request that changes what the paths below list,
+# and on demand.
 on:
   pull_request:
     paths:
       # What the wheel is built of, and what its tests read: the crate, the lock of the
-      # workspace, the mapping and the members of the bindings, and the transcriptions of print.
+      # workspace, the mapping and the members of the bindings, the transcriptions of print, and
+      # the Python examples of the guide of the site.
       - 'crates/symcrys-py/**'
       - 'src/**'
       - 'Cargo.toml'
@@ -18,6 +19,7 @@ on:
       - 'crates/MAPPING.md'
       - 'crates/members.txt'
       - 'references/**'
+      - 'docs/examples/*.py'
       - '.github/workflows/wheels.yml'
   workflow_dispatch:
 

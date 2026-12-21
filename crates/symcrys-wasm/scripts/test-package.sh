@@ -3,17 +3,20 @@
 # empty project, and runs the tests there: `tsc` on the usage file and the tests of Node, which
 # import the package by its name, as a caller of the published package does, the usage files
 # also with `exactOptionalPropertyTypes`. The project lies at
-# `crates/symcrys-wasm` of a temporary directory, beside a copy of `crates/MAPPING.md` and
-# `crates/members.txt`, so that the test of the mapping finds them and `tests/missing.txt` where
-# it finds them in the checkout.
+# `crates/symcrys-wasm` of a temporary directory, beside a copy of `crates/MAPPING.md`,
+# `crates/members.txt`, the TypeScript examples of the guide (`docs/examples/*.ts`) and their
+# options (`docs/tsconfig.json`), so that the test of the mapping and that of the guide find them
+# and `tests/missing.txt` where they find them in the checkout.
 set -eu
 
 package=$(cd "$(dirname "$0")/.." && pwd)
 root=$(mktemp -d)
 trap 'rm -rf "$root"' EXIT
 project="$root/crates/symcrys-wasm"
-mkdir -p "$project/tests"
+mkdir -p "$project/tests" "$root/docs/examples"
 cp "$package/../MAPPING.md" "$package/../members.txt" "$root/crates/"
+cp "$package/../../docs/tsconfig.json" "$root/docs/"
+cp "$package"/../../docs/examples/*.ts "$root/docs/examples/"
 
 typescript=$(node -p "require('$package/package.json').devDependencies.typescript")
 tarball=$(cd "$package" && npm pack --silent --pack-destination "$project")

@@ -1,7 +1,8 @@
 # The bindings are members under `crates/` (GUIDE.md §1), of the one version of
-# `[workspace.package]` (GUIDE.md §8).
+# `[workspace.package]` (GUIDE.md §8); `docs/examples` holds the Rust examples of the guide of the
+# documentation site.
 [workspace]
-members = ["crates/symcrys-py", "crates/symcrys-wasm"]
+members = ["crates/symcrys-py", "crates/symcrys-wasm", "docs/examples"]
 
 [workspace.package]
 version = "0.1.0"
@@ -42,6 +43,9 @@ exclude = [
   "tests/",
   ".github/",
   "crates/",
+  # The documentation site, but the conventions, which the crate's documentation names.
+  "docs/*",
+  "!docs/conventions.md",
   "AGENTS.md",
   "CLAUDE.md",
   "GUIDE.md",

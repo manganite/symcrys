@@ -1,0 +1,36 @@
+# The Rust examples of the guide of the documentation site (`docs/`), one binary per example,
+# beside the Python and TypeScript files of the same name. A member of the workspace, so that the
+# gates lint them (`clippy --all-targets`) and run them (`cargo test`: `tests/examples.rs` runs
+# each binary, which succeeds without a word on its standard error), and the site runs them for the
+# output it shows (`docs/_ext/examples.py`). Not published, and outside the package `symcrys`,
+# which leaves out a directory with a manifest of its own.
+[package]
+name = "symcrys-guide"
+description = "The Rust examples of the guide of the documentation site of `symcrys`."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+# Each example is listed below: its file lies beside this manifest, not in `src/bin/`.
+autobins = false
+autoexamples = false
+autotests = false
+autobenches = false
+
+[dependencies]
+symcrys = { path = "../.." }
+
+[lints]
+workspace = true
+
+[[test]]
+name = "examples"
+path = "tests/examples.rs"
+
+[[bin]]
+name = "getting_started"
+path = "getting_started.rs"
+test = false
+doctest = false

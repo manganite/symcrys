@@ -1,0 +1,10 @@
+{
+  "private": true,
+  "description": "The tools of the documentation site in TypeScript: tsc for the examples of the guide, TypeDoc for the reference of the npm package; `symcrys` is the npm package of this checkout, as built there.",
+  "type": "module",
+  "devDependencies": {
+    "symcrys": "file:../crates/symcrys-wasm",
+    "typedoc": "0.28.20",
+    "typescript": "6.0.3"
+  }
+}
