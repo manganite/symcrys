@@ -14,46 +14,26 @@
 
 mod common;
 
-use common::markdown::{Document, Table};
+use common::cells::{CellChange, matrix};
 use symcrys::crystal_classes::{CrystalClass, CrystalSystem};
 use symcrys::lattices::{AxialSystem, UniqueAxis};
 use symcrys::magnetic_point_groups::MagneticPointGroup;
 use symcrys::plane_point_groups::PlanePointGroup;
 use symcrys::{CatalogueKey, CoordinateChange, Matrix, Rational};
 
-/// The table of the transcription.
-fn table() -> Table {
-    Document::parse(&common::read("references/itc/vol-a-2016-table-1.5.1.1.md"))
-        .tables()
-        .unwrap()
-        .remove(0)
-}
-
-/// A matrix printed as "2/3 -1/3 -1/3; 1/3 1/3 -2/3; 1/3 1/3 1/3".
-fn printed_matrix(cell: &str) -> Matrix<Rational, 3> {
-    let rows: Vec<Vec<Rational>> = cell
-        .split("; ")
-        .map(|row| {
-            row.split(' ')
-                .map(|x| {
-                    let (n, d) = x.split_once('/').unwrap_or((x, "1"));
-                    Rational::new(n.parse().unwrap(), d.parse().unwrap()).unwrap()
-                })
-                .collect()
-        })
-        .collect();
-    Matrix::new(std::array::from_fn(|i| std::array::from_fn(|j| rows[i][j])))
+/// The rows of the transcription.
+fn table() -> Vec<CellChange> {
+    common::cells::cell_changes()
 }
 
 /// The change of row `number` of the table: its P along the arrow, its Q against it.
-fn printed(t: &Table, number: &str, along: bool) -> CoordinateChange<3> {
+fn printed(t: &[CellChange], number: &str, along: bool) -> CoordinateChange<3> {
+    let number: usize = number.parse().unwrap();
     let row = t
-        .rows
         .iter()
-        .find(|r| r[0] == number)
+        .find(|r| r.number == number)
         .expect("a printed row");
-    let column = t.column(if along { "P" } else { "Q" }).unwrap();
-    CoordinateChange::from_linear(printed_matrix(&row[column])).unwrap()
+    CoordinateChange::from_linear(matrix(if along { &row.p } else { &row.q })).unwrap()
 }
 
 /// Whether `a` and `b` hold the same elements, each once.
@@ -67,7 +47,7 @@ fn same_set<T: PartialEq>(a: &[T], b: &[T]) -> bool {
 /// settings checked.
 macro_rules! settings_of_space {
     ($key:ty, $t:expr) => {{
-        let t: &Table = $t;
+        let t: &[CellChange] = $t;
         let mut checked = 0;
         for &key in <$key>::ALL {
             let standard = key.standard_setting();

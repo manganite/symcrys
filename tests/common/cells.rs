@@ -3,6 +3,7 @@
 //! Figs. 1.5.1.3–1.5.1.9 (pp. 80–82), the cells of the centred and the hexagonal lattices.
 
 use super::markdown::{Document, Table};
+use symcrys::{Matrix, Rational};
 
 /// ITA 2016 Table 1.5.1.1, pp. 77–80.
 pub const TABLE_1_5_1_1: &str = "references/itc/vol-a-2016-table-1.5.1.1.md";
@@ -58,6 +59,27 @@ pub fn cell_changes() -> Vec<CellChange> {
         assert_eq!(row.number, k + 1, "Table 1.5.1.1: the rows in their order");
     }
     rows
+}
+
+/// A matrix of Table 1.5.1.1 as printed, rows separated by `;`, entries by spaces
+/// (`2/3 -1/3 -1/3; 1/3 1/3 -2/3; 1/3 1/3 1/3`).
+pub fn matrix(text: &str) -> Matrix<Rational, 3> {
+    let rows: Vec<Vec<Rational>> = text
+        .split(';')
+        .map(|row| {
+            row.split_whitespace()
+                .map(|x| {
+                    let (n, d) = x.split_once('/').unwrap_or((x, "1"));
+                    Rational::new(n.parse().unwrap(), d.parse().unwrap()).unwrap()
+                })
+                .collect()
+        })
+        .collect();
+    assert!(
+        rows.len() == 3 && rows.iter().all(|r| r.len() == 3),
+        "a matrix of order 3: {text}"
+    );
+    Matrix::new(std::array::from_fn(|i| std::array::from_fn(|j| rows[i][j])))
 }
 
 /// The row of Table 1.5.1.1 with the number `number`.

@@ -211,29 +211,13 @@ fn the_lattice_systems_hold_the_bravais_lattices_of_table_1_3_4_1() {
     assert_eq!(all, BravaisLattice::ALL.len());
 }
 
-/// A matrix printed as "2/3 -1/3 -1/3; 1/3 1/3 -2/3; 1/3 1/3 1/3", its rows.
-fn printed_matrix(cell: &str) -> [[f64; 3]; 3] {
-    let rows: Vec<Vec<f64>> = cell
-        .split("; ")
-        .map(|row| {
-            row.split(' ')
-                .map(|x| {
-                    let (n, d) = x.split_once('/').unwrap_or((x, "1"));
-                    Rational::new(n.parse().unwrap(), d.parse().unwrap())
-                        .unwrap()
-                        .to_f64()
-                })
-                .collect()
-        })
-        .collect();
-    std::array::from_fn(|i| std::array::from_fn(|j| rows[i][j]))
-}
-
 #[test]
 fn the_rhombohedral_lattice_basis_is_the_obverse_cell_of_table_1_5_1_1() {
     // Row 16 (p. 78): rhombohedral cell → triple hexagonal cell R₁, obverse; the columns of Q are
     // the rhombohedral basis vectors in the hexagonal basis, so the rhombohedral basis is B·Q.
-    let q = printed_matrix(&common::cells::cell_change(16).q);
+    let q = common::cells::matrix(&common::cells::cell_change(16).q)
+        .rows()
+        .map(|r| r.map(Rational::to_f64));
     let mut compared = 0;
     for &c in CrystalClass::ALL {
         let (Ok(hexagonal), Ok(rhombohedral)) = (
