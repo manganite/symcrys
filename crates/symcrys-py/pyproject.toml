@@ -17,7 +17,7 @@ classifiers = [
 # The version of the crate (`[workspace.package]` of `Cargo.toml`), read by maturin.
 dynamic = ["version"]
 # NumPy arrays of matrices and vectors (`crates/MAPPING.md`, rule N).
-dependencies = ["numpy>=2"]
+dependencies = ["numpy>=2.2.6"]
 
 [project.urls]
 Repository = "https://github.com/manganite/symcrys_rust"
