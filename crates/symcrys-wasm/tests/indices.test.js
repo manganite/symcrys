@@ -212,7 +212,7 @@ test('an index form is its coefficients, of the letters of its dimension', () =>
   assert.equal(form.value(new Hkl(1, 2, 3)), 3);
   assert.ok(SymbolicIndex.parse('i', 3).equals(new SymbolicIndex([-1, -1, 0], 0)));
   assert.equal(new SymbolicIndex([1, -1, 0], 0).toString(), 'h-k');
-  assert.equal(SymbolicIndex.parse('h-h', 3).toString(), '0');
+  assert.ok(SymbolicIndex.parse('-h+2k', 3).equals(form));
   assert.ok(SymbolicIndex.default(3).equals(new SymbolicIndex([0, 0, 0], 0)));
   assert.equal(JSON.stringify(form), '{"coefficients":[-1,2,0],"constant":0}');
   assert.ok(SymbolicIndex.fromJSON(JSON.parse(JSON.stringify(form))).equals(form));
@@ -221,7 +221,7 @@ test('an index form is its coefficients, of the letters of its dimension', () =>
   assert.deepEqual(i.coefficients(), [-1, -1]);
   assert.equal(i.toString(), '-h-k');
   assert.equal(i.value(new Hkl(5, 2)), -7);
-  assert.ok(SymbolicIndex.default(2).equals(SymbolicIndex.parse('h-h', 2)));
+  assert.ok(SymbolicIndex.default(2).equals(SymbolicIndex.parse('0', 2)));
   assert.ok(!SymbolicIndex.parse('h', 2).equals(SymbolicIndex.parse('h', 3)));
   assert.deepEqual(SymbolicIndex.fromJSON({ coefficients: [1, 1], constant: 0 }).toJSON(), { coefficients: [1, 1], constant: 0 });
   // On the line one letter, h; no i, which needs h and k.
@@ -265,6 +265,24 @@ test('the coordinates are those that ITA prints', () => {
   assert.ok(!Coordinates.parse('x').equals(Coordinates.parse('x,0')));
   assert.ok(Coordinates.fromJSON(JSON.parse(JSON.stringify(c))).equals(c));
   throwsKind(() => Coordinates.parse('x,y,z,w'), 'Parse');
+  // The terms of a coordinate read in any order, each letter and the constant once.
+  assert.ok(Coordinates.parse('1/2-x,y').equals(Coordinates.parse('-x+1/2,y')));
+  assert.equal(Coordinates.parse('1/2-x,y').toString(), '-x+1/2,y');
+  // An index 0 with a sign is read in no dimension, so that no dimension is named.
+  for (const text of ['[-0]', '[1-0]']) {
+    assert.throws(() => Uvw.parse(text, 2), (e) => {
+      assert.ok(e instanceof SymcrysError, String(e));
+      assert.ok(e.message.endsWith('; an index 0 has no sign: write 0'), e.message);
+      return true;
+    });
+  }
+  throwsKind(() => Coordinates.parse('x+x,y'), 'Parse', {
+    operation: 'Coordinates.parse',
+    input: 'x+x,y',
+    expected: 'one coordinate for each of the parameters x, y, each a sum of terms in them and a constant, ' +
+      'separated by commas where there are several, such as -x+1/2,y; x stands twice in x+x, where each ' +
+      'letter stands once: write it once, with the sum of its coefficients, or leave it out where the sum is zero',
+  });
   throwsError(() => new Coordinates({ linear: [[1, 0], [0, 1]], constant: [Rational.ZERO, 0] }), TypeError,
     'Coordinates: entry 1 of constant must be an instance of Rational, not number');
   throwsError(() => new Coordinates({ linear: [[1, 0], [0, 1]], constant: [Rational.ZERO] }), RangeError,

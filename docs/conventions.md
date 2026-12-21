@@ -296,6 +296,36 @@ settings, are the crate's.
   indices are coordinates in the reciprocal basis and change as the basis vectors do (ITA
   eq. (1.5.2.2), p. 83).
 
+## Linear forms
+
+The coordinates of a position or of the location of a symmetry element (`x,-x,z`,
+`-x+y,-x,z+1/3`), the coordinates and the moment of an operation ("Text form of operations") and
+the symbolic Miller indices of a crystal form (`h,k,2k-h`) are linear forms in letters: x, y, z of
+a point, u, v, w of a magnetic moment, h, k, l of a face, the first N of them in N dimensions, and
+for indices i = −(h + k) where there are h and k. The constant of a coordinate is a fraction, that
+of an index an integer.
+
+- **Written** with a coefficient other than ±1 before its letter, each term after the first with
+  its sign, `0` for a form without terms, and no spaces. The terms of a coordinate stand in the
+  order of the letters, the constant last (`-x+y+1/2`), as ITA writes coordinates; those of an
+  index with a positive coefficient first, then the negative ones, each in the order of the
+  letters (`2k-h`), as ITA Tables 3.2.3.1 and 3.2.3.2 (pp. 742–769) write them. Print has no index
+  with a constant; that the constant of an index stands last among the terms of its sign
+  (`2k+1-h`, `1-2h`, `h-1`) is a rule of the crate.
+- **Read** with the terms in any order, the constant anywhere among them: `1/2-x` is `-x+1/2`,
+  `-h+2k` is `2k-h`; a spelling only, which changes no value, so that every form the crate writes
+  is read back as the same form. Equivalent spellings read as well: leading zeros in a coefficient
+  or a constant (`01h`, `x+01/2`), an explicit coefficient 1 (`1x`), a fraction not in lowest
+  terms (`x+2/4`), and letters whose sum is zero, each standing once (`h+k+i` is 0). Refused, with
+  what is wrong: a letter that stands twice (`x+x`, `h-h`, also `i+i`), two constants, a term that
+  is zero (`x+0`, `0y`, `-0`), and a letter of another dimension (`z` in the plane, `i` on the
+  line). Every number is read as the value it denotes, a fraction as a fraction is read (each part
+  as written below 2¹²⁷, the value reduced: `x+18446744073709551614/2` is x + 2⁶³ − 1); a value
+  that does not fit its type is an overflow: a written coefficient as the coefficient of its
+  letter (`9223372036854775808h` also where `i` would cancel it; `-9223372036854775808x` is a
+  coefficient of a coordinate, which holds every 64-bit integer), a coefficient or the constant
+  of the form. An index holds coefficients and constants of magnitude below 2⁶³.
+
 ## Text form of operations
 
 - **Written** as ITA writes a general position: the coordinates of the image Wx + w of the point
@@ -320,7 +350,8 @@ settings, are the crate's.
   plane, or along the line, of an axial vector whose reflection lines, or points, are mirror planes
   normal to the plane, or the line. The component normal to the plane, a pseudo-scalar of the plane,
   is not written.
-- **Read** in this form, the moment after the coordinates with a space or without, and tolerantly, a
+- **Read** in this form, the coordinates and the moment as linear forms ("Linear forms"), the
+  moment after the coordinates with a space or without, and tolerantly, a
   pure normalisation of the spelling (`GUIDE.md` §5): white space anywhere but between a digit and a
   digit or a letter, which it would join into one number or one term (`1 2`, `1 y`), and before an
   overbar, which would then mark the character before the space; the minus signs and hyphens of
@@ -466,6 +497,15 @@ Part 7, "Symmetry operations").
 
 ## Indices
 
+- **Text form.** Indices are written in brackets, `[uvw]` for a direction and `(hkl)` for a face,
+  as digits side by side with a minus sign for the overbar (`[1-10]`), separated by commas where an
+  index has more than one digit (`[10,-1,0]`), and a single index of a line as its integer
+  (`[12]`, `[-10]`). They are read in that form, spaces allowed; on a line a single index of
+  several digits that begins with 0 is refused (`[001]`, `(00)`, and the axis of `m_001`), since
+  digits side by side are indices of one digit each in more dimensions and the crate writes `[1]`
+  and `[0]`; an index 0 with a sign (`[-0]`, `[1-0]`, `[1,-0]`) is refused in every dimension, as
+  the crate writes `0`: every text is read back as the value it was written from, and none as
+  another.
 - **Hexagonal axes.** Planes and directions have three indices (hkl), [uvw]. Four indices are (hkil)
   with i = −(h + k), and [UVTW] with U = (2u − v)/3, V = (2v − u)/3, T = −(U + V), W = w, scaled to
   the smallest integers, and back u = U − T, v = V − T, w = W, reduced (Frank, _Acta Cryst._ **18**,

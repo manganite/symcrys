@@ -4,6 +4,7 @@
 use std::fmt;
 use std::str::FromStr;
 
+use super::linear_forms::{FormLetters, POINT_LETTERS, read_forms, write_forms};
 use crate::error::{Error, Result};
 use crate::math::{Matrix, Rational, Vector};
 
@@ -16,8 +17,7 @@ const OPERATION: &str = "reading of coordinates";
 /// integer coefficients plus a rational constant term; the point M·(x, y, z) + c, where the rows
 /// of M are the coefficients and c the constant terms. Without constant terms they are the
 /// positions of a point group; with them they are the positions and the locations of the symmetry
-/// elements of a group with translations. A coordinate with a coefficient `i64::MIN` is written but
-/// not read back.
+/// elements of a group with translations.
 ///
 /// `N` is 1, 2 or 3, the parameters the first N of x, y and z. The fields are public, so that
 /// coordinates of another dimension can be built,
@@ -53,14 +53,6 @@ pub struct Coordinates<const N: usize> {
     pub constant: Vector<Rational, N>,
 }
 
-/// The letters of the parameters of a point, in their order: those of a dimension N are the first N
-/// (ITA 2016 § 2.1.3.16 writes x alone on a line).
-pub(crate) const POINT_LETTERS: &str = "xyz";
-
-/// The letters of the components of a magnetic moment, in their order, as ITA 2016 Table 3.6.3.2
-/// (p. 862) writes the moment `[u,v,w]`: those of a dimension N are the first N.
-pub(crate) const MOMENT_LETTERS: &str = "uvw";
-
 /// Refuses, at compile time, a dimension without letters for its parameters: 0, or more than
 /// there are letters.
 const fn assert_letters<const N: usize>() {
@@ -75,65 +67,6 @@ const fn assert_letters<const N: usize>() {
 /// The letter of the parameter of column `j`.
 fn letter(j: usize) -> char {
     char::from(POINT_LETTERS.as_bytes()[j])
-}
-
-/// The linear forms M·(p₁, …, pₙ) + c as ITA writes coordinates, the parameters named by the first
-/// N of `letters`: the terms of each form in the order of the letters, a coefficient other than
-/// ±1 before its letter, then the constant term, `0` for a form without terms; the forms separated
-/// by commas.
-pub(crate) fn write_forms<const N: usize>(
-    f: &mut fmt::Formatter<'_>,
-    linear: &Matrix<i64, N>,
-    constant: &Vector<Rational, N>,
-    letters: &str,
-) -> fmt::Result {
-    for (i, (row, constant)) in linear.rows().iter().zip(constant.components()).enumerate() {
-        if i > 0 {
-            f.write_str(",")?;
-        }
-        let mut empty = true;
-        for (c, letter) in row.iter().zip(letters.chars()) {
-            match *c {
-                0 => continue,
-                1 if empty => write!(f, "{letter}")?,
-                1 => write!(f, "+{letter}")?,
-                -1 => write!(f, "-{letter}")?,
-                c if c > 0 && !empty => write!(f, "+{c}{letter}")?,
-                c => write!(f, "{c}{letter}")?,
-            }
-            empty = false;
-        }
-        if !constant.is_zero() {
-            if constant.signum() > 0 && !empty {
-                f.write_str("+")?;
-            }
-            write!(f, "{constant}")?;
-            empty = false;
-        }
-        if empty {
-            f.write_str("0")?;
-        }
-    }
-    Ok(())
-}
-
-/// The `N` linear forms that [`write_forms`] writes with `letters`, read back: forms separated by
-/// commas, spaces allowed around the commas. `error` is the error of any other text.
-pub(crate) fn read_forms<const N: usize>(
-    text: &str,
-    letters: &str,
-    error: &impl Fn() -> Error,
-) -> Result<(Matrix<i64, N>, Vector<Rational, N>)> {
-    let parts: Vec<&str> = text.split(',').map(str::trim).collect();
-    if parts.len() != N {
-        return Err(error());
-    }
-    let mut rows = [[0_i64; N]; N];
-    let mut constant = [Rational::default(); N];
-    for ((row, c), part) in rows.iter_mut().zip(constant.iter_mut()).zip(parts) {
-        (*row, *c) = read_coordinate(part, letters, error)?;
-    }
-    Ok((Matrix::new(rows), Vector::new(constant)))
 }
 
 impl<const N: usize> Coordinates<N> {
@@ -157,88 +90,28 @@ impl<const N: usize> fmt::Display for Coordinates<N> {
     }
 }
 
-/// One coordinate read, its parameters named by the first N of `letters`: the coefficients of the
-/// parameters and the constant term.
-fn read_coordinate<const N: usize>(
-    part: &str,
-    letters: &str,
-    error: &impl Fn() -> Error,
-) -> Result<([i64; N], Rational)> {
-    let mut row = [0_i64; N];
-    let mut constant: Option<Rational> = None;
-    if part == "0" {
-        return Ok((row, Rational::default()));
-    }
-    if part.is_empty() {
-        return Err(error());
-    }
-    let mut rest = part;
-    let mut first = true;
-    while !rest.is_empty() {
-        let (sign, after) = match rest.as_bytes()[0] {
-            b'-' => (-1, &rest[1..]),
-            b'+' if !first => (1, &rest[1..]),
-            _ if first => (1, rest),
-            _ => return Err(error()),
-        };
-        first = false;
-        let digits = after.bytes().take_while(u8::is_ascii_digit).count();
-        let next = after[digits..].chars().next();
-        if next == Some('/') || next.is_none() || matches!(next, Some('+' | '-')) {
-            // A constant term, an integer or a fraction n/d, ends the coordinate, as `Display`
-            // writes it: whatever follows it is refused.
-            let text = after;
-            let (numerator, denominator) = text.split_once('/').unwrap_or((text, "1"));
-            let decimal = |d: &str| !d.is_empty() && d.bytes().all(|b| b.is_ascii_digit());
-            if !decimal(numerator) || !decimal(denominator) {
-                return Err(error());
-            }
-            let value: Rational = text.parse().map_err(|_| error())?;
-            if value.is_zero() {
-                return Err(error());
-            }
-            constant = Some(if sign < 0 { -value } else { value });
-            rest = "";
-            continue;
-        }
-        let coefficient: i64 = if digits == 0 {
-            1
-        } else {
-            after[..digits].parse().map_err(|_| error())?
-        };
-        let letter = next.ok_or_else(error)?;
-        let column = letters
-            .chars()
-            .take(N)
-            .position(|l| l == letter)
-            .ok_or_else(error)?;
-        if coefficient == 0 || row[column] != 0 {
-            return Err(error());
-        }
-        row[column] = sign * coefficient;
-        rest = &after[digits + letter.len_utf8()..];
-    }
-    Ok((row, constant.unwrap_or_default()))
-}
-
 impl<const N: usize> FromStr for Coordinates<N> {
     type Err = Error;
 
     /// Reads coordinates as [`Display`](fmt::Display) writes them, spaces allowed around the
-    /// commas: `N` coordinates separated by commas, each a sum of terms such as `x`, `-2y` and at
-    /// most one constant term such as `1/2` or `-1/4`, last, or `0`. The parameters are the first
-    /// N of x, y and z.
+    /// commas: `N` coordinates separated by commas, each `0` or a sum of terms in any order, a
+    /// parameter with an integer coefficient (`x`, `-2y`) and at most one constant (`1/2`,
+    /// `-1/4`), each parameter once and no term zero, the terms after the first with their sign:
+    /// `-x+1/2` and `1/2-x` alike. The parameters are the first N of x, y and z.
     ///
     /// # Errors
     ///
-    /// [`Error::Parse`] for any other text.
+    /// [`Error::Parse`] for any other text, with what is wrong where a parameter or the constant
+    /// stands twice, a term is zero or a letter is a parameter of another dimension. Every number
+    /// is read as the value it denotes, a fraction as [`Rational`] reads it (each part as written
+    /// below 2¹²⁷, the value reduced: `x+18446744073709551614/2` is x + 2⁶³ − 1);
+    /// [`Error::Overflow`] where a value does not fit: a written coefficient or a coefficient
+    /// outside the range of `i64`, or a constant outside that of a [`Rational`].
     fn from_str(text: &str) -> Result<Self> {
         crate::error::named("Coordinates::from_str", || {
             assert_letters::<N>();
-            let error = || Error::Parse {
-                operation: OPERATION,
-                input: text.to_string(),
-                expected: format!(
+            let expected = || {
+                format!(
                     "one coordinate for each of the parameters {}, each a sum of terms in them \
                      and a constant, separated by commas where there are several, such as {}",
                     (0..N)
@@ -255,9 +128,9 @@ impl<const N: usize> FromStr for Coordinates<N> {
                         .collect::<Vec<_>>()
                         .join(",")
                 )
-                .into(),
             };
-            let (linear, constant) = read_forms(text, POINT_LETTERS, &error)?;
+            let (linear, constant) = read_forms(text, &FormLetters::new(POINT_LETTERS, None))
+                .map_err(|refusal| refusal.into_error(OPERATION, text, expected))?;
             Ok(Self { linear, constant })
         })
     }
@@ -313,15 +186,72 @@ mod tests {
             "x+-1/2,y",
             "x,y+1/-2",
             "+1/2,y",
-            "1-x,y",
-            "1+x,y",
-            "1/2-x,y",
-            "1/2+x,y",
-            "-1/4+y,x",
+            "x+x,y",
+            "y-x+2y,x",
+            "1/2+x+1/4,y",
+            "0x,y",
             "1/2 x,y",
         ] {
             assert!(bad.parse::<Coordinates<2>>().is_err(), "{bad}");
         }
+    }
+
+    #[test]
+    fn the_terms_of_a_coordinate_read_in_any_order() {
+        for (t, written) in [
+            ("1-x,y", "-x+1,y"),
+            ("1+x,y", "x+1,y"),
+            ("1/2-x,y", "-x+1/2,y"),
+            ("1/2+x,y", "x+1/2,y"),
+            ("-1/4+y,x", "y-1/4,x"),
+            ("y-x,1/2", "-x+y,1/2"),
+            ("1/3+y-x , -x", "-x+y+1/3,-x"),
+        ] {
+            let read: Coordinates<2> = t.parse().unwrap();
+            assert_eq!(read.to_string(), written, "{t}");
+            assert_eq!(written.parse(), Ok(read), "{t}");
+        }
+    }
+
+    #[test]
+    fn a_refusal_says_what_is_wrong() {
+        let refusal = |t: &str| t.parse::<Coordinates<2>>().unwrap_err().to_string();
+        let twice = refusal("x+x,y");
+        assert!(
+            twice.ends_with(
+                "; x stands twice in x+x, where each letter stands once: write it once, with \
+                 the sum of its coefficients, or leave it out where the sum is zero"
+            ),
+            "{twice}"
+        );
+        assert!(refusal("x+1/2-1/4,y").ends_with(
+            "; x+1/2-1/4 has two constants, where there is one at most: write their sum, or \
+             none where the sum is zero"
+        ));
+        assert!(refusal("x,y+0").ends_with(
+            "; y+0 has a term that is zero: leave it out, and write a form that is zero as 0"
+        ));
+        assert!(refusal("x,z").ends_with("; z is no letter of dimension 2"));
+        // Every coefficient that the type holds is read back, i64::MIN among them; beyond it, a
+        // coefficient is an overflow.
+        let least = Coordinates::<2> {
+            linear: Matrix::new([[i64::MIN, 0], [0, 1]]),
+            constant: Vector::new([Rational::new(-1, i64::MAX).unwrap(), Rational::default()]),
+        };
+        assert_eq!(least.to_string().parse(), Ok(least));
+        // A fraction is read as a fraction is read: each part as written below 2¹²⁷, the value
+        // reduced, here 2⁶³ − 1.
+        let max: Coordinates<1> = "x+18446744073709551614/2".parse().unwrap();
+        assert_eq!(
+            max.constant,
+            Vector::new([Rational::new(i64::MAX, 1).unwrap()])
+        );
+        assert!(matches!(
+            "9223372036854775808x,y".parse::<Coordinates<2>>(),
+            Err(Error::Overflow {
+                operation: "Coordinates::from_str"
+            })
+        ));
     }
 
     #[test]
