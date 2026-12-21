@@ -9,7 +9,7 @@
 //! use symcrys::frieze_groups::FriezeGroup;
 //!
 //! let p2mg: FriezeGroup = "p2mg".parse()?;
-//! assert_eq!(p2mg.default_setting().wyckoff_positions().len(), 3);
+//! assert_eq!(p2mg.standard_setting().wyckoff_positions().len(), 3);
 //! # Ok::<(), symcrys::Error>(())
 //! ```
 

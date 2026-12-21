@@ -168,7 +168,7 @@ fn every_operation_of_a_plane_group_is_described_as_its_block_symmetry_operation
             }
         }
         let got: Vec<Printed> = g
-            .default_setting()
+            .standard_setting()
             .describe_operations()
             .iter()
             .map(described)
@@ -209,8 +209,8 @@ fn the_plane_point_groups_4mm_and_6mm_have_the_seitz_symbols_of_tables_1_4_2_4_a
         ("Table 1.4.2.5", PlanePointGroup::_6Mm, PlaneGroup::P6mm),
     ] {
         let rows = seitz_rows(&document, table);
-        let s = point_group.default_setting();
-        let symmorphic = plane.default_setting();
+        let s = point_group.standard_setting();
+        let symmorphic = plane.standard_setting();
         let lines = symmorphic.describe_operations();
         assert_eq!(rows.len(), s.operations().len(), "{table}");
         assert_eq!(rows.len(), symmorphic.operations().len(), "{table}");
@@ -248,7 +248,7 @@ fn the_linear_part_of_every_operation_of_a_plane_group_has_its_printed_seitz_sym
         } else {
             &square
         };
-        let s = g.default_setting();
+        let s = g.standard_setting();
         for (op, d) in s.operations().iter().zip(s.describe_operations()) {
             let (_, _, seitz) = rows
                 .iter()

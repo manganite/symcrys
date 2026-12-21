@@ -160,7 +160,7 @@ def test_a_class_of_reasons_has_no_value_of_its_own() -> None:
 def test_operations_at_the_edge_of_a_tolerance_are_not_closed_or_unresolved() -> None:
     # NotClosed: a, b, c in the ratio 1 : 1 + 3·10⁻⁶ : 1 + 6·10⁻⁶, between two distortions of m-3m:
     # the tolerance 10⁻⁵ keeps two operations whose product distorts the cell beyond it.
-    operations = CrystalClass.MBar3M.default_setting().operations()
+    operations = CrystalClass.MBar3M.standard_setting().operations()
     cell = LatticeBasis([[1, 0, 0], [0, 1.000003, 0], [0, 0, 1.000006]])
     with pytest.raises(symcrys.NotClosedError) as not_closed:
         cell.operations_in_bravais_group(operations, tolerance=1e-5)
@@ -198,8 +198,8 @@ def test_a_fraction_whose_denominator_reads_zero_is_refused_by_the_crate() -> No
 # - `NotIntegerError` is the refusal of the crate's conversion of a matrix of fractions into one of
 #   integers alone, a method of the crate's matrices, which are arrays in the package (rule N).
 # - `AmbiguousError` is the refusal of a symbol that names several groups, or several settings
-#   without the default among those that meet the qualifier or the criteria of the query, which
-#   no symbol of the crate does (the crate's test of its readings).
+#   without the standard setting among those that meet the qualifier or the criteria of the query,
+#   which no symbol of the crate does (the crate's test of its readings).
 # - `NotGroupError` is the refusal of a site symmetry whose operations are no group, which only a
 #   site symmetry made of its fields can be, and a `SiteSymmetry` of the package is made by the
 #   crate only; a list of a caller that is no group is closed, not refused.

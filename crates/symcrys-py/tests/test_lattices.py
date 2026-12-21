@@ -497,8 +497,8 @@ def bravais_expected(operations: list[SymOp[Any, None]], g: np.ndarray[Any, Any]
 
 
 def test_the_operations_in_the_bravais_group_keep_the_metric() -> None:
-    cubic = CrystalClass.MBar3M.default_setting().operations()
-    hexagonal_ops = CrystalClass.SixOverMmm.default_setting().operations()
+    cubic = CrystalClass.MBar3M.standard_setting().operations()
+    hexagonal_ops = CrystalClass.SixOverMmm.standard_setting().operations()
     for operations, cell in [
         (cubic, (1.0, 1.0, 1.7, 90.0, 90.0, 90.0)),
         (cubic, (1.0, 1.3, 1.7, 90.0, 90.0, 90.0)),
@@ -520,11 +520,11 @@ def test_the_operations_in_the_bravais_group_keep_the_metric() -> None:
         square_prism.operations_in_bravais_group(cubic)
     assert square_prism.operations_in_bravais_group([]) == []
     # The plane and the line.
-    plane = PlanePointGroup.FourMm.default_setting().operations()
+    plane = PlanePointGroup.FourMm.standard_setting().operations()
     edges = np.array([[1.0, 0.0], [0.0, 2.0]])
     rectangle = LatticeBasis(edges)
     assert rectangle.operations_in_bravais_group(plane) == bravais_expected(plane, edges.T @ edges)
-    line = LinePointGroup.M.default_setting().operations()
+    line = LinePointGroup.M.standard_setting().operations()
     assert LatticeBasis([[5.0]]).operations_in_bravais_group(line) == [0, 1]
 
 
@@ -688,11 +688,11 @@ def test_lattices_and_cells_are_values() -> None:
                                         "CellChoice, not int$"):
         MonoclinicCell(UniqueAxis.B, 1)  # type: ignore[arg-type]
     # A restriction is a result that only the crate makes: copied it is itself, never pickled.
-    restrictions = CrystalClass.Mmm.default_setting().cell_restrictions()
+    restrictions = CrystalClass.Mmm.standard_setting().cell_restrictions()
     assert copy.copy(restrictions) is restrictions and copy.deepcopy(restrictions) is restrictions
     with pytest.raises(TypeError):
         pickle.dumps(restrictions)
-    assert restrictions == CrystalClass.Two22.default_setting().cell_restrictions()
+    assert restrictions == CrystalClass.Two22.standard_setting().cell_restrictions()
     assert repr(restrictions).startswith("CellRestrictions(parameters=[<CellParameter.A: 'a'>")
 
 
@@ -791,7 +791,7 @@ def test_the_lattice_basis_of_a_setting_keeps_its_operations() -> None:
                 for op in s.operations():
                     w = op.linear_part()
                     assert np.allclose(w.T @ g @ w, g, atol=1e-15), (str(s), str(op))
-    hexagonal = CrystalClass.Six.default_setting().lattice_basis()
+    hexagonal = CrystalClass.Six.standard_setting().lattice_basis()
     gamma = float(re.search(r"gamma = (\d+) deg", next(
         r[5] for r in rows_of_space() if r[7] == "hP")).group(1))  # type: ignore[union-attr]
     assert math.isclose(hexagonal.angle_between_directions(Uvw(1, 0, 0), Uvw(0, 1, 0)), gamma,
@@ -816,7 +816,7 @@ def test_the_lattice_basis_of_a_setting_keeps_its_operations() -> None:
                                             "settings of CrystalClass, MagneticPointGroup, "
                                             "PlanePointGroup and LinePointGroup, not of "
                                             "PlaneGroup$"):
-            getattr(PlaneGroup.P4mm.default_setting(), name)()
+            getattr(PlaneGroup.P4mm.standard_setting(), name)()
 
 
 # The Wyckoff distances in the metric of a lattice basis: the printed positions of the frieze
@@ -843,7 +843,7 @@ def test_the_distances_in_a_basis_are_those_to_the_printed_positions() -> None:
     x = [0.2, 0.37]
     checked = 0
     for g in groups(FRIEZE_GROUPS):
-        s = FriezeGroup(g.symbol).default_setting()
+        s = FriezeGroup(g.symbol).standard_setting()
         for a, b in ((2.0, 3.0), (1.0, 0.25)):
             basis = LatticeBasis([[a, 0.0], [0.0, b]])
             distances = s.wyckoff_distances(x, lattice_basis=basis)
@@ -887,7 +887,7 @@ def test_the_distances_per_coordinate_are_those_to_the_printed_positions() -> No
     x = [0.2, 0.37]
     checked = 0
     for g in groups(FRIEZE_GROUPS):
-        s = FriezeGroup(g.symbol).default_setting()
+        s = FriezeGroup(g.symbol).standard_setting()
         by_letter = {d.position.letter(): d for d in s.wyckoff_distances(x)}
         for p in g.positions:
             d = by_letter[p.letter]
@@ -898,7 +898,7 @@ def test_the_distances_per_coordinate_are_those_to_the_printed_positions() -> No
     assert checked > 10
     # A consistency check besides: a point in floating point has the distances of the exact point
     # it is, which `test_groups_with_translations.py` holds to print.
-    p2mg = FriezeGroup.P2mg.default_setting()
+    p2mg = FriezeGroup.P2mg.standard_setting()
     q = [Fraction(1, 8), Fraction(3, 8)]
     exact = p2mg.wyckoff_distances(q)
     floating = p2mg.wyckoff_distances([float(c) for c in q])
@@ -908,7 +908,7 @@ def test_the_distances_per_coordinate_are_those_to_the_printed_positions() -> No
 
 
 def test_the_options_of_the_distances_are_refused_where_they_do_not_apply() -> None:
-    p2mm = FriezeGroup.P2mm.default_setting()
+    p2mm = FriezeGroup.P2mm.standard_setting()
     question = "Setting.wyckoff_distances"
     with pytest.raises(TypeError, match=f"^{question}: the distances of an exact point are "
                                         "measured per coordinate: pass a lattice basis with a "

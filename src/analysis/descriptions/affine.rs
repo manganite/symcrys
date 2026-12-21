@@ -309,7 +309,7 @@ impl<const N: usize> AffineOp<N> {
     /// use symcrys::{AffineOp, AffineOperationKind, NonMagnetic, Rational, Vector};
     ///
     /// // The glide reflection -x,y+1/2 of pg, shifted by one cell along a: its line is x = 1/2.
-    /// let glide = PlaneGroup::Pg.default_setting().operations()[1];
+    /// let glide = PlaneGroup::Pg.standard_setting().operations()[1];
     /// let cell = Vector::new([Rational::from(1), Rational::ZERO]);
     /// let shifted = AffineOp::new(
     ///     *glide.linear_part(),

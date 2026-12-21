@@ -237,7 +237,7 @@ fn a_unit_of_the_line_is_its_interval_and_the_length_is_one_over_the_operations(
         .into_iter()
         .zip(printed_units)
     {
-        let setting = group.default_setting();
+        let setting = group.standard_setting();
         let unit = setting.asymmetric_unit();
         assert_eq!(
             unit.inequalities(),
@@ -367,7 +367,7 @@ fn every_frieze_unit_is_its_printed_strip_or_half_strip() {
     assert_eq!(units.len(), FriezeGroup::ALL.len());
     let xy = |c: char| "xy".find(c);
     for (&group, text) in FriezeGroup::ALL.iter().zip(units) {
-        let unit = group.default_setting().asymmetric_unit();
+        let unit = group.standard_setting().asymmetric_unit();
         let inequalities = printed::<2>(text, &xy);
         assert_eq!(unit.inequalities(), &*inequalities, "{group:?}");
         let upper = r(inequalities[1].bound, inequalities[1].coefficients[0]);
@@ -407,7 +407,7 @@ fn twice_area(vertices: &[Vector<Rational, 2>]) -> Rational {
 #[test]
 fn every_asymmetric_unit_is_a_convex_polygon_on_its_inequalities() {
     for group in PlaneGroup::ALL {
-        let unit = group.default_setting().asymmetric_unit();
+        let unit = group.standard_setting().asymmetric_unit();
         let v = unit.vertices();
         let n = v.len();
         assert!(n >= 3, "{group:?}");
@@ -446,7 +446,7 @@ fn every_asymmetric_unit_has_the_area_of_the_cell_over_the_number_of_operations(
     // An asymmetric unit with its images under the operations of one cell fills the cell once, so
     // that its area is 1 over their number (p3: 1/3, c2mm with the centring: 1/8).
     for group in PlaneGroup::ALL {
-        let setting = group.default_setting();
+        let setting = group.standard_setting();
         let count = i64::try_from(setting.operations().len()).unwrap();
         let area = twice_area(setting.asymmetric_unit().vertices())
             .checked_mul(r(count, 2))
@@ -458,7 +458,7 @@ fn every_asymmetric_unit_has_the_area_of_the_cell_over_the_number_of_operations(
 #[test]
 fn every_inequality_of_the_data_has_integers_without_a_common_factor() {
     for group in PlaneGroup::ALL {
-        for e in group.default_setting().asymmetric_unit().inequalities() {
+        for e in group.standard_setting().asymmetric_unit().inequalities() {
             let [a, b] = e.coefficients;
             let g = [b, e.bound]
                 .iter()
@@ -497,7 +497,7 @@ fn the_images_of_an_asymmetric_unit_under_the_other_operations_do_not_overlap_it
     // a unit in [0, 1]² lie in [−2, 3)², so translations in [−3, 3]² reach every image that can
     // meet it.
     for group in PlaneGroup::ALL {
-        let setting = group.default_setting();
+        let setting = group.standard_setting();
         let unit = setting.asymmetric_unit().vertices();
         assert_eq!(setting.operations()[0], crate::op::AffineOp::identity());
         for (k, op) in setting.operations().iter().enumerate() {

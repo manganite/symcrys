@@ -2,7 +2,7 @@
 //! (the holohedry of its class, for a trigonal class the hexagonal holohedry, with rhombohedral
 //! axes in the hexagonal basis, and the order of its faces) and the convention data where ITA's
 //! choice follows no rule (GUIDE.md §3). Each entry of the data names the setting by its class and
-//! number; where that is not the default setting, a comment gives its short symbol.
+//! number; where that is not the standard setting, a comment gives its short symbol.
 
 use super::{CoordinateSystem, CrystalClass, CrystalSystem};
 use crate::analysis::CrystalForm;
@@ -59,7 +59,7 @@ fn holohedry(setting: Setting<CrystalClass>) -> Setting<CrystalClass> {
         Some(axis) => class
             .setting_with(crate::SettingQuery::new().unique_axis(axis))
             .expect("2/m has a setting for every unique axis"),
-        None => class.default_setting(),
+        None => class.standard_setting(),
     }
 }
 

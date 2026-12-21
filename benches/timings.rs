@@ -179,7 +179,7 @@ fn cases() -> Vec<Case> {
             setup: || {
                 call(|| {
                     black_box(CrystalClass::MBar3M)
-                        .default_setting()
+                        .standard_setting()
                         .operations()
                 })
             },
@@ -212,7 +212,7 @@ fn cases() -> Vec<Case> {
             setup: || {
                 call(|| {
                     black_box(CrystalClass::MBar3M)
-                        .default_setting()
+                        .standard_setting()
                         .full_symbol()
                 })
             },
@@ -247,7 +247,7 @@ fn cases() -> Vec<Case> {
             setup: || {
                 call(|| {
                     MagneticPointGroup::BlackWhite(black_box(BlackWhitePointGroup::MPBar3PM))
-                        .default_setting()
+                        .standard_setting()
                         .operations()
                 })
             },
@@ -284,7 +284,7 @@ fn cases() -> Vec<Case> {
         Case {
             group: "Catalogue",
             label: "operations(p6mm)",
-            setup: || call(|| black_box(PlaneGroup::P6mm).default_setting().operations()),
+            setup: || call(|| black_box(PlaneGroup::P6mm).standard_setting().operations()),
         },
         Case {
             group: "Catalogue",
@@ -310,7 +310,7 @@ fn cases() -> Vec<Case> {
             setup: || {
                 call(|| {
                     black_box(CrystalClass::MBar3M)
-                        .default_setting()
+                        .standard_setting()
                         .wyckoff_positions()
                 })
             },
@@ -327,7 +327,7 @@ fn cases() -> Vec<Case> {
                 .expect("a cell");
                 call(move || {
                     black_box(&lattice).operations_in_bravais_group_with(
-                        CrystalClass::MBar3M.default_setting().operations(),
+                        CrystalClass::MBar3M.standard_setting().operations(),
                         symcrys::Tolerance::default(),
                     )
                 })
@@ -339,7 +339,7 @@ fn cases() -> Vec<Case> {
             setup: || {
                 call(|| {
                     black_box(CrystalClass::MBar3M)
-                        .default_setting()
+                        .standard_setting()
                         .crystal_forms()
                 })
             },
@@ -350,7 +350,7 @@ fn cases() -> Vec<Case> {
             setup: || {
                 call(|| {
                     CrystalClass::MBar3M
-                        .default_setting()
+                        .standard_setting()
                         .orbit(black_box(Hkl([3, 2, 1])))
                 })
             },
@@ -361,7 +361,7 @@ fn cases() -> Vec<Case> {
             setup: || {
                 call(|| {
                     CrystalClass::MBar3M
-                        .default_setting()
+                        .standard_setting()
                         .site_symmetry(black_box(Uvw([1, 1, 0])))
                 })
             },
@@ -372,7 +372,7 @@ fn cases() -> Vec<Case> {
             setup: || {
                 call(|| {
                     black_box(PlaneGroup::P6mm)
-                        .default_setting()
+                        .standard_setting()
                         .wyckoff_positions()
                 })
             },
@@ -390,7 +390,7 @@ fn cases() -> Vec<Case> {
                 .expect("a specification");
                 call(move || {
                     black_box(CrystalClass::MBar3M)
-                        .default_setting()
+                        .standard_setting()
                         .tensor_form(black_box(spec))
                         .parameters()
                         .len()
@@ -420,7 +420,7 @@ fn cases() -> Vec<Case> {
                 .expect("a specification");
                 call(move || {
                     black_box(CrystalClass::MBar3M)
-                        .default_setting()
+                        .standard_setting()
                         .tensor_form(black_box(spec))
                         .parameters()
                         .len()
@@ -440,7 +440,7 @@ fn cases() -> Vec<Case> {
                 .expect("a specification");
                 call(move || {
                     black_box(CrystalClass::_6OverMmm)
-                        .default_setting()
+                        .standard_setting()
                         .tensor_form(black_box(spec))
                         .parameters()
                         .len()
@@ -462,7 +462,7 @@ fn cases() -> Vec<Case> {
                 let spec = MagneticTensorSpec::new(spec, TimeParity::Odd);
                 call(move || {
                     black_box(MagneticPointGroup::Grey(CrystalClass::MBar3M))
-                        .default_setting()
+                        .standard_setting()
                         .tensor_form(black_box(spec))
                         .parameters()
                         .len()
@@ -476,7 +476,7 @@ fn cases() -> Vec<Case> {
                 use symcrys::TensorProperty;
                 call(|| {
                     black_box(CrystalClass::MBar3M)
-                        .default_setting()
+                        .standard_setting()
                         .tensor_form(TensorProperty::Piezoelectric.spec())
                         .parameters()
                         .len()
@@ -501,7 +501,7 @@ fn cases() -> Vec<Case> {
             label: "CartesianGroup::new(m-3m, exact)",
             setup: || {
                 let ops = CrystalClass::MBar3M
-                    .default_setting()
+                    .standard_setting()
                     .cartesian_operations()
                     .to_vec();
                 call(move || symcrys::CartesianGroup::new(black_box(&ops)).expect("a group"))
@@ -513,7 +513,7 @@ fn cases() -> Vec<Case> {
             setup: || {
                 use symcrys::TensorProperty;
                 let ops: Vec<symcrys::CartesianOp<3>> = CrystalClass::MBar3M
-                    .default_setting()
+                    .standard_setting()
                     .cartesian_operations()
                     .iter()
                     .map(|o| {
@@ -542,7 +542,7 @@ fn cases() -> Vec<Case> {
             label: "CartesianGroup::new + point_group(m-3m rounded to 6 decimals)",
             setup: || {
                 let ops: Vec<symcrys::CartesianOp<3>> = CrystalClass::MBar3M
-                    .default_setting()
+                    .standard_setting()
                     .cartesian_operations()
                     .iter()
                     .map(|o| {
@@ -568,7 +568,7 @@ fn cases() -> Vec<Case> {
             setup: || {
                 let group = symcrys::CartesianGroup::new(
                     CrystalClass::MBar3M
-                        .default_setting()
+                        .standard_setting()
                         .cartesian_operations(),
                 )
                 .expect("a group");
@@ -586,7 +586,7 @@ fn cases() -> Vec<Case> {
             setup: || {
                 let group = symcrys::CartesianGroup::new(
                     CrystalClass::MBar3M
-                        .default_setting()
+                        .standard_setting()
                         .cartesian_operations(),
                 )
                 .expect("a group");
@@ -598,7 +598,7 @@ fn cases() -> Vec<Case> {
             group: "Groups of a caller",
             label: "AffineGroup::new + space_group(p6mm)",
             setup: || {
-                let ops = PlaneGroup::P6mm.default_setting().operations();
+                let ops = PlaneGroup::P6mm.standard_setting().operations();
                 call(move || {
                     symcrys::AffineGroup::new(black_box(ops))
                         .expect("a group")
@@ -611,7 +611,7 @@ fn cases() -> Vec<Case> {
             group: "Points in floating point",
             label: "p6mm Wyckoff distances, generic point",
             setup: || {
-                let s = PlaneGroup::P6mm.default_setting();
+                let s = PlaneGroup::P6mm.standard_setting();
                 call(move || {
                     s.wyckoff_distances(Vector::new([0.123, 0.377]))
                         .expect("distances")
@@ -622,7 +622,7 @@ fn cases() -> Vec<Case> {
             group: "Points in floating point",
             label: "p6mm Wyckoff distances, subnormal point",
             setup: || {
-                let s = PlaneGroup::P6mm.default_setting();
+                let s = PlaneGroup::P6mm.standard_setting();
                 call(move || {
                     s.wyckoff_distances(Vector::new([1e-310, 3e-310]))
                         .expect("distances")
@@ -633,7 +633,7 @@ fn cases() -> Vec<Case> {
             group: "Points in floating point",
             label: "p6mm Wyckoff distances in a basis, subnormal point",
             setup: || {
-                let s = PlaneGroup::P6mm.default_setting();
+                let s = PlaneGroup::P6mm.standard_setting();
                 let basis = LatticeBasis::new(Matrix::new([[1.0, -0.5], [0.0, 3f64.sqrt() / 2.0]]))
                     .expect("a basis");
                 let options = WyckoffDistanceOptions::default().lattice_basis(basis);
@@ -647,7 +647,7 @@ fn cases() -> Vec<Case> {
             group: "Points in floating point",
             label: "p6mm site symmetry, generic point",
             setup: || {
-                let s = PlaneGroup::P6mm.default_setting();
+                let s = PlaneGroup::P6mm.standard_setting();
                 call(move || {
                     s.site_symmetry_with(Vector::new([0.123, 0.377]), Tolerance::default())
                         .expect("site")
@@ -658,7 +658,7 @@ fn cases() -> Vec<Case> {
             group: "Points in floating point",
             label: "p6mm site symmetry, subnormal point",
             setup: || {
-                let s = PlaneGroup::P6mm.default_setting();
+                let s = PlaneGroup::P6mm.standard_setting();
                 call(move || {
                     s.site_symmetry_with(Vector::new([1e-310, 3e-310]), Tolerance::default())
                         .expect("site")
@@ -703,7 +703,7 @@ fn cases() -> Vec<Case> {
             group: "Points in floating point",
             label: "p6mm site symmetry, special point (1/3, 2/3)",
             setup: || {
-                let s = PlaneGroup::P6mm.default_setting();
+                let s = PlaneGroup::P6mm.standard_setting();
                 call(move || {
                     s.site_symmetry(black_box(Vector::new([1.0 / 3.0, 2.0 / 3.0])))
                         .expect("site")
@@ -714,7 +714,7 @@ fn cases() -> Vec<Case> {
             group: "Points in floating point",
             label: "p6mm site symmetry, exact point (1/3, 2/3)",
             setup: || {
-                let s = PlaneGroup::P6mm.default_setting();
+                let s = PlaneGroup::P6mm.standard_setting();
                 let x = Vector::new([third(1), third(2)]);
                 call(move || s.site_symmetry(black_box(x)).expect("site"))
             },
@@ -723,7 +723,7 @@ fn cases() -> Vec<Case> {
             group: "Points in floating point",
             label: "p6mm orbit, special point (1/3, 2/3)",
             setup: || {
-                let s = PlaneGroup::P6mm.default_setting();
+                let s = PlaneGroup::P6mm.standard_setting();
                 call(move || {
                     s.orbit(black_box(Vector::new([1.0 / 3.0, 2.0 / 3.0])))
                         .expect("orbit")
@@ -734,7 +734,7 @@ fn cases() -> Vec<Case> {
             group: "Points in floating point",
             label: "p6mm orbit, exact point (1/3, 2/3)",
             setup: || {
-                let s = PlaneGroup::P6mm.default_setting();
+                let s = PlaneGroup::P6mm.standard_setting();
                 let x = Vector::new([third(1), third(2)]);
                 call(move || s.orbit(black_box(x)).expect("orbit"))
             },
@@ -743,7 +743,7 @@ fn cases() -> Vec<Case> {
             group: "Points in floating point",
             label: "p6mm Wyckoff position, point near the line (x, 0)",
             setup: || {
-                let s = PlaneGroup::P6mm.default_setting();
+                let s = PlaneGroup::P6mm.standard_setting();
                 call(move || {
                     s.wyckoff_position(black_box(Vector::new([0.3, 1e-9])))
                         .expect("position")
@@ -754,7 +754,7 @@ fn cases() -> Vec<Case> {
             group: "Points in floating point",
             label: "p6mm Wyckoff position, exact point (3/10, 0)",
             setup: || {
-                let s = PlaneGroup::P6mm.default_setting();
+                let s = PlaneGroup::P6mm.standard_setting();
                 let x = Vector::new([Rational::new(3, 10).expect("rational"), Rational::ZERO]);
                 call(move || s.wyckoff_position(black_box(x)).expect("position"))
             },
@@ -763,7 +763,7 @@ fn cases() -> Vec<Case> {
             group: "Points in floating point",
             label: "AffineGroup p6mm site symmetry, special point (1/3, 2/3)",
             setup: || {
-                let group = AffineGroup::new(PlaneGroup::P6mm.default_setting().operations())
+                let group = AffineGroup::new(PlaneGroup::P6mm.standard_setting().operations())
                     .expect("a group");
                 call(move || {
                     group

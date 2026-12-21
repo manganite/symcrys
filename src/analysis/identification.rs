@@ -22,7 +22,7 @@ use crate::op::{AffineOp, NonMagnetic, PointOp};
 use smallest_cell::smallest_cell;
 
 /// A group of the catalogue identified from a caller's operations in the basis of a lattice, with
-/// the change of coordinates that carries the default setting onto them. `N` is the dimension.
+/// the change of coordinates that carries the standard setting onto them. `N` is the dimension.
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[cfg_attr(
@@ -33,7 +33,7 @@ use smallest_cell::smallest_cell;
 pub struct AffineIdentified<K: AffineGroupKey, const N: usize> {
     key: K,
     setting: Option<Setting<K>>,
-    change: CoordinateChange<N>,
+    change_from_standard: CoordinateChange<N>,
     correspondence: Box<[usize]>,
 }
 
@@ -51,18 +51,19 @@ impl<K: AffineGroupKey, const N: usize> AffineIdentified<K, N> {
         self.setting
     }
 
-    /// A change of coordinates (P, p) that carries the default setting onto the caller's
-    /// operations: each element of the group is, modulo the lattice, an operation of the default
+    /// A change of coordinates (P, p) that carries the standard setting onto the caller's
+    /// operations: each element of the group is, modulo the lattice, an operation of the standard
     /// setting changed by it ([`AffineOp::transformed`]). It is unique only up to an element of
     /// the affine normaliser of the group; the one given is fixed by a rule stated where it is
     /// computed.
-    pub fn change(&self) -> &CoordinateChange<N> {
-        &self.change
+    pub fn change_from_standard(&self) -> &CoordinateChange<N> {
+        &self.change_from_standard
     }
 
     /// For each element of the group, in the order of
     /// [`reduced_operations`](AffineGroup::reduced_operations), the 0-based index of the
-    /// operation of the default setting that [`change`](Self::change) carries onto it.
+    /// operation of the standard setting that [`change_from_standard`](Self::change_from_standard)
+    /// carries onto it.
     #[must_use]
     pub fn correspondence(&self) -> &[usize] {
         &self.correspondence
@@ -70,7 +71,7 @@ impl<K: AffineGroupKey, const N: usize> AffineIdentified<K, N> {
 }
 
 /// A point group of the catalogue identified from point operations in the basis of a lattice,
-/// each with its time reversal, with the change of basis that carries the default setting onto
+/// each with its time reversal, with the change of basis that carries the standard setting onto
 /// them: the linear parts of a caller's operations, the operations of their
 /// [`PointGroupMap`](crate::PointGroupMap) ([`AffineGroup::point_group`]), the operations without
 /// time reversal of a magnetic group, its unitary subgroup ([`Setting::unitary_subgroup`]), or the
@@ -87,7 +88,7 @@ impl<K: AffineGroupKey, const N: usize> AffineIdentified<K, N> {
 pub struct Identified<K: PointGroupKey, const N: usize> {
     key: K,
     setting: Option<Setting<K>>,
-    change: CoordinateChange<N>,
+    change_from_standard: CoordinateChange<N>,
     correspondence: Box<[usize]>,
 }
 
@@ -106,23 +107,23 @@ impl<K: PointGroupKey, const N: usize> Identified<K, N> {
         self.setting
     }
 
-    /// A change of basis (P, 0) that carries the default setting onto the operations identified:
-    /// each is P⁻¹WP for an operation W of the default setting, with its time reversal
-    /// ([`PointOp::transformed`]). The columns of P⁻¹ are the basis vectors of the default
+    /// A change of basis (P, 0) that carries the standard setting onto the operations identified:
+    /// each is P⁻¹WP for an operation W of the standard setting, with its time reversal
+    /// ([`PointOp::transformed`]). The columns of P⁻¹ are the basis vectors of the standard
     /// setting in the basis of the operations (the caller's lattice, or the setting of the
-    /// magnetic group or of the site): P is that of the smallest cell of the form of the default
+    /// magnetic group or of the site): P is that of the smallest cell of the form of the standard
     /// setting whose basis vectors are lattice vectors, by the rule of `docs/conventions.md`,
     /// "Groups of a list of operations"; the identity where the operations are those of the
-    /// default setting.
-    pub fn change(&self) -> &CoordinateChange<N> {
-        &self.change
+    /// standard setting.
+    pub fn change_from_standard(&self) -> &CoordinateChange<N> {
+        &self.change_from_standard
     }
 
     /// For each operation identified, in its order, the 0-based index of the operation of the
-    /// default setting that [`change`](Self::change) carries onto it. For
-    /// [`AffineGroup::point_group`] they are the operations of the
+    /// standard setting that [`change_from_standard`](Self::change_from_standard) carries onto it.
+    /// For [`AffineGroup::point_group`] they are the operations of the
     /// [`point_group_map`](AffineGroup::point_group_map), and the element g of the group has the
-    /// operation `correspondence[map.correspondence()[g]]` of the default setting; for
+    /// operation `correspondence[map.correspondence()[g]]` of the standard setting; for
     /// [`Setting::unitary_subgroup`] they are the operations of the setting without time
     /// reversal, in their order; for
     /// [`SiteSymmetry::point_group`](crate::SiteSymmetry::point_group) the operations of the site
@@ -147,7 +148,7 @@ where
     /// [`point_group_map`](Self::point_group_map) (`docs/conventions.md`, "Groups of a list of
     /// operations"): a point group of one dimension, a plane point group or a crystal class,
     /// named by how often each combination of determinant and trace occurs, with the change of
-    /// basis that carries its default setting onto the linear parts, and the setting whose
+    /// basis that carries its standard setting onto the linear parts, and the setting whose
     /// matrices they are, in any basis of the lattice. Every finite group of integer matrices of
     /// one, two or three dimensions is one of these.
     ///
@@ -155,7 +156,7 @@ where
     /// use symcrys::crystal_classes::CrystalClass;
     /// use symcrys::{AffineGroup, AffineOp, Matrix, NonMagnetic, Rational, Vector};
     ///
-    /// // m-3m in a primitive basis of the lattice F: the default setting, in the cubic cell,
+    /// // m-3m in a primitive basis of the lattice F: the standard setting, in the cubic cell,
     /// // changed by P with the rows (0, 1/2, 1/2), (1/2, 0, 1/2), (1/2, 1/2, 0).
     /// let half = Rational::new(1, 2)?;
     /// let p = Matrix::new([
@@ -165,7 +166,7 @@ where
     /// ]);
     /// let primitive = symcrys::CoordinateChange::from_linear(p)?;
     /// let ops = CrystalClass::MBar3M
-    ///     .default_setting()
+    ///     .standard_setting()
     ///     .operations()
     ///     .iter()
     ///     .map(|op| AffineOp::new(*op.transformed(&primitive)?.linear_part(), Vector::zero(), NonMagnetic))
@@ -174,7 +175,7 @@ where
     /// assert_eq!(found.key(), CrystalClass::MBar3M);
     /// assert_eq!(found.setting(), None);
     /// // The cubic cell holds four lattice points: det P = 1/4.
-    /// assert_eq!(found.change().linear_part().det()?, Rational::new(1, 4)?);
+    /// assert_eq!(found.change_from_standard().linear_part().det()?, Rational::new(1, 4)?);
     /// # Ok::<(), symcrys::Error>(())
     /// ```
     ///
@@ -215,7 +216,7 @@ pub(crate) fn point_group_key<const N: usize, T: PointGroups<N>>(
 
 /// The point group of the catalogue whose operations are `linear`, a finite group of integer
 /// matrices, each with its time reversal, as [`AffineGroup::point_group`] describes it: its key
-/// by its signature, the change of basis to the smallest cell of the form of its default setting
+/// by its signature, the change of basis to the smallest cell of the form of its standard setting
 /// whose basis vectors are lattice vectors, and the setting whose operations they are.
 ///
 /// # Errors
@@ -253,10 +254,10 @@ fn identified_with<const N: usize, T: PointGroups<N>>(
     group: Option<&Group<PointLaw<N, T>>>,
 ) -> Result<Identified<T::Key, N>> {
     let key = point_group_key(linear);
-    let default = Operations::settings_of(key)[0];
+    let standard = Operations::settings_of(key)[0];
     let (q, correspondence) = smallest_cell(
-        default.operations(),
-        Operations::generators_of(default),
+        standard.operations(),
+        Operations::generators_of(standard),
         linear,
         group,
     )?;
@@ -265,7 +266,7 @@ fn identified_with<const N: usize, T: PointGroups<N>>(
     Ok(Identified {
         key,
         setting,
-        change,
+        change_from_standard: change,
         correspondence,
     })
 }
@@ -277,10 +278,10 @@ where
     /// The space group of the operations, the group of the catalogue with a lattice of full rank:
     /// a line group in one dimension, a plane group in two (`docs/conventions.md`, "Groups of a
     /// list of operations"). It is the group of the point group of the operations
-    /// ([`point_group`](Self::point_group)) whose default setting a change of coordinates (P, p)
+    /// ([`point_group`](Self::point_group)) whose standard setting a change of coordinates (P, p)
     /// carries onto them modulo ℤᴺ. P is the identity, or else the first matrix of determinant 1
     /// with entries from {−1, 0, 1}, in reading order (−1 < 0 < 1), with which some origin carries
-    /// the default setting onto the operations; p is the least such origin in [0, 1)ᴺ, by its
+    /// the standard setting onto the operations; p is the least such origin in [0, 1)ᴺ, by its
     /// coordinates in order. Two groups of the catalogue differ by more than a change of
     /// determinant 1, so that one group at most is carried. So operations in a conventional cell
     /// of their lattice are found, and those in another basis that such a P reaches; the change
@@ -296,7 +297,7 @@ where
     /// let shift = Vector::new([Rational::new(3, 4)?, Rational::ZERO]);
     /// let change = CoordinateChange::new(Matrix::identity(), shift)?;
     /// let ops = PlaneGroup::P2mg
-    ///     .default_setting()
+    ///     .standard_setting()
     ///     .operations()
     ///     .iter()
     ///     .map(|op| op.transformed(&change))
@@ -306,7 +307,7 @@ where
     /// assert_eq!(found.setting(), None);
     /// // The translation (1/2, 0) maps p2mg onto itself, so the least origin is (1/4, 0).
     /// let least = Vector::new([Rational::new(1, 4)?, Rational::ZERO]);
-    /// assert_eq!(found.change().origin_shift(), &least);
+    /// assert_eq!(found.change_from_standard().origin_shift(), &least);
     /// # Ok::<(), symcrys::Error>(())
     /// ```
     ///
@@ -383,7 +384,7 @@ where
                         return Ok(AffineIdentified {
                             key,
                             setting: identity.then_some(setting),
-                            change: found,
+                            change_from_standard: found,
                             correspondence,
                         });
                     }

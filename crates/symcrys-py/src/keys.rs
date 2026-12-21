@@ -313,15 +313,15 @@ pub(crate) fn key_settings<'py>(
     })
 }
 
-/// `default_setting()` of a key: the ITC default, setting 1.
+/// `standard_setting()` of a key: the ITC standard setting, setting 1.
 #[pyfunction]
-pub(crate) fn key_default_setting<'py>(
+pub(crate) fn key_standard_setting<'py>(
     py: Python<'py>,
     family: &str,
     position: usize,
 ) -> PyResult<Bound<'py, PyAny>> {
-    by_key!(family, "default_setting", every, |K, _OPERATION| {
-        Ok(Setting::result(py, at::<K>(position)?.default_setting())?)
+    by_key!(family, "standard_setting", every, |K, _OPERATION| {
+        Ok(Setting::result(py, at::<K>(position)?.standard_setting())?)
     })
 }
 

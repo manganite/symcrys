@@ -257,8 +257,8 @@ fixed-dimension catalogue/magnetic_point.rs the magnetic point groups of three d
     fn wyckoff_positions(setting: Setting<Self>) -> &'static [MagneticWyckoffPosition<3>] {
     wyckoff: OnceLock<Box<[MagneticWyckoffPosition<3>]>>,
 
-fixed-dimension catalogue/magnetic_point.rs the orientations of the lattices of three dimensions (ITA Tables 1.5.1.1, 1.5.4.4), data: the bases that turn the default of a black-and-white point group into its further settings
-    let turns: Vec<Matrix<Rational, 3>> = match default.coordinate_system() {
+fixed-dimension catalogue/magnetic_point.rs the orientations of the lattices of three dimensions (ITA Tables 1.5.1.1, 1.5.4.4), data: the bases that turn the standard setting of a black-and-white point group into its further settings
+    let turns: Vec<Matrix<Rational, 3>> = match standard.coordinate_system() {
 
 fixed-dimension catalogue/magnetic_point/cartesian.rs the magnetic point groups, a family of three dimensions: what they give the Cartesian frame of their settings, the basis of each, that of its class, and the cache of the Cartesian group and generators of each setting, the group answering the site symmetry and orbits of Cartesian directions
     static SETTINGS: Cache<MagneticPointGroup, Box<[CartesianSetting<3, Magnetic>]>> = Cache::new();

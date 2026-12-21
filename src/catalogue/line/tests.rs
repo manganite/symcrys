@@ -31,8 +31,8 @@ fn every_key_is_at_its_ordinal_and_every_line_group_has_its_number() {
 #[test]
 fn every_group_of_one_dimension_has_one_setting() {
     for &p in LinePointGroup::ALL {
-        assert_eq!(p.settings(), &[p.default_setting()]);
-        assert_eq!(p.setting(1), Ok(p.default_setting()));
+        assert_eq!(p.settings(), &[p.standard_setting()]);
+        assert_eq!(p.setting(1), Ok(p.standard_setting()));
         assert_eq!(
             p.setting(2),
             Err(Error::UnknownSetting {
@@ -43,7 +43,7 @@ fn every_group_of_one_dimension_has_one_setting() {
         );
     }
     for &g in LineGroup::ALL {
-        assert_eq!(g.settings(), &[g.default_setting()]);
+        assert_eq!(g.settings(), &[g.standard_setting()]);
         assert_eq!(
             g.setting(0),
             Err(Error::UnknownSetting {
@@ -57,7 +57,7 @@ fn every_group_of_one_dimension_has_one_setting() {
 
 #[test]
 fn the_point_groups_are_the_identity_and_the_reflection_through_the_origin() {
-    let one = LinePointGroup::_1.default_setting();
+    let one = LinePointGroup::_1.standard_setting();
     assert_eq!(
         one.operations()
             .iter()
@@ -66,7 +66,7 @@ fn the_point_groups_are_the_identity_and_the_reflection_through_the_origin() {
         [Matrix::identity()]
     );
     assert_eq!(one.generators(), &[]);
-    let m = LinePointGroup::M.default_setting();
+    let m = LinePointGroup::M.standard_setting();
     assert_eq!(
         m.operations()
             .iter()
@@ -99,10 +99,10 @@ fn the_reflection_is_the_centre_and_reverses_the_line() {
 #[test]
 fn the_point_group_of_a_line_group_is_that_of_its_symbol() {
     for (&g, &p) in LineGroup::ALL.iter().zip(LinePointGroup::ALL) {
-        let setting = g.default_setting();
-        assert_eq!(setting.point_group(), p.default_setting(), "{g}");
+        let setting = g.standard_setting();
+        assert_eq!(setting.point_group(), p.standard_setting(), "{g}");
         let map = setting.point_group_map();
-        assert_eq!(map.operations(), p.default_setting().operations());
+        assert_eq!(map.operations(), p.standard_setting().operations());
         assert_eq!(point_group_of_symbol(g), p);
     }
 }
@@ -115,7 +115,7 @@ fn both_line_groups_are_symmorphic_and_their_patterson_symmetry_is_pm() {
     // (ITA 2016 § 2.1.3.16, p. 172); its symmorphic group of the lattice is pm (ITA 2016
     // § 2.1.3.5, p. 152).
     for &g in LineGroup::ALL {
-        let setting = g.default_setting();
+        let setting = g.standard_setting();
         assert!(setting.is_symmorphic(), "{g}");
         assert!(
             setting
@@ -131,12 +131,12 @@ fn both_line_groups_are_symmorphic_and_their_patterson_symmetry_is_pm() {
 #[test]
 fn a_line_group_has_one_operation_per_coset_of_the_integer_translations() {
     // pm: (1|0) and (m|0); the reflection through 1/2 is (m|1) ≡ (m|0) modulo ℤ.
-    let pm = LineGroup::Pm.default_setting().operations();
+    let pm = LineGroup::Pm.standard_setting().operations();
     assert_eq!(pm.len(), 2);
     for op in pm {
         assert_eq!(op.translation_part(), &Vector::new([Rational::ZERO]));
     }
-    assert_eq!(LineGroup::P1.default_setting().operations().len(), 1);
+    assert_eq!(LineGroup::P1.standard_setting().operations().len(), 1);
     let reflection =
         AffineOp::new(Matrix::new(REFLECTION), Vector::new([r(1, 1)]), NonMagnetic).unwrap();
     let group = crate::group::AffineGroup::new(pm).unwrap();
@@ -152,10 +152,10 @@ fn the_symbols_are_written_and_read_with_the_printed_spellings() {
     assert_eq!(LineGroup::P1.to_string(), "p1");
     assert_eq!(LineGroup::Pm.to_string(), "pm");
     // The full symbol spaces the lattice letter; that of a point group is its symbol.
-    assert_eq!(LineGroup::P1.default_setting().full_symbol(), "p 1");
-    assert_eq!(LineGroup::Pm.default_setting().full_symbol(), "p m");
-    assert_eq!(LinePointGroup::M.default_setting().full_symbol(), "m");
-    assert_eq!(LinePointGroup::_1.default_setting().full_symbol(), "1");
+    assert_eq!(LineGroup::P1.standard_setting().full_symbol(), "p 1");
+    assert_eq!(LineGroup::Pm.standard_setting().full_symbol(), "p m");
+    assert_eq!(LinePointGroup::M.standard_setting().full_symbol(), "m");
+    assert_eq!(LinePointGroup::_1.standard_setting().full_symbol(), "1");
     for (text, key) in [
         ("1", LinePointGroup::_1),
         ("m", LinePointGroup::M),
@@ -185,7 +185,7 @@ fn the_symbols_are_written_and_read_with_the_printed_spellings() {
 
 #[test]
 fn the_one_symmetry_direction_is_the_line_and_m_is_its_reflection() {
-    let one = LinePointGroup::_1.default_setting();
+    let one = LinePointGroup::_1.standard_setting();
     let positions = one.symbol_positions();
     assert_eq!(positions.len(), 1);
     assert_eq!(positions[0].position, 1);
@@ -193,7 +193,7 @@ fn the_one_symmetry_direction_is_the_line_and_m_is_its_reflection() {
     assert_eq!(positions[0].directions.len(), 1);
     assert_eq!(positions[0].directions[0].direction(), Uvw([1]));
     assert!(!positions[0].directions[0].has_mirror());
-    let m = LinePointGroup::M.default_setting();
+    let m = LinePointGroup::M.standard_setting();
     let positions = m.symbol_positions();
     assert_eq!(positions[0].symbol, Some("m"));
     assert!(positions[0].directions[0].has_mirror());
@@ -201,7 +201,7 @@ fn the_one_symmetry_direction_is_the_line_and_m_is_its_reflection() {
 
 #[test]
 fn the_reflection_is_described_as_m_along_the_line() {
-    let descriptions = LinePointGroup::M.default_setting().describe_operations();
+    let descriptions = LinePointGroup::M.standard_setting().describe_operations();
     assert_eq!(descriptions.len(), 2);
     assert_eq!(descriptions[0].kind, OperationKind::Identity);
     assert_eq!(descriptions[0].axis, None);
@@ -209,7 +209,7 @@ fn the_reflection_is_described_as_m_along_the_line() {
     assert_eq!(descriptions[1].axis, Some(Uvw([1])));
     assert_eq!(descriptions[1].to_string(), "m_1");
     assert_eq!(
-        LinePointGroup::_1.default_setting().describe_operations()[0].to_string(),
+        LinePointGroup::_1.standard_setting().describe_operations()[0].to_string(),
         "1"
     );
 }
@@ -219,7 +219,7 @@ fn a_point_group_of_one_dimension_has_the_positions_of_its_points() {
     // 1: the general position x alone, every point fixed; m (x ↦ −x): 2a 1 at x, x̄, and the
     // origin, its only fixed point, the position o with the site symmetry m.
     let rows = |p: LinePointGroup| -> Vec<(usize, char, String, Vec<String>)> {
-        p.default_setting()
+        p.standard_setting()
             .wyckoff_positions()
             .iter()
             .map(|position| {
@@ -255,7 +255,7 @@ fn a_point_group_of_one_dimension_has_the_positions_of_its_points() {
 fn a_cell_of_one_dimension_has_its_length_alone() {
     // A line has the one parameter a, which no operation restricts.
     for &p in LinePointGroup::ALL {
-        let restrictions = p.default_setting().cell_restrictions();
+        let restrictions = p.standard_setting().cell_restrictions();
         assert_eq!(
             restrictions.parameters,
             [crate::lattices::CellParameter::A],

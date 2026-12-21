@@ -50,7 +50,7 @@ fn every_asymmetric_unit_in_the_itc_baseline_gives_what_symcrys_gives() {
         };
         let g = plane_group(symbol).expect("a plane group");
         assert_eq!(
-            unit_record(g.default_setting().asymmetric_unit()),
+            unit_record(g.standard_setting().asymmetric_unit()),
             pin["value"],
             "{id}"
         );

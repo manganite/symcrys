@@ -172,14 +172,14 @@ fn no_small_face_is_special_by_the_metric_in_any_dimension() {
 /// are a square; in a general rectangular metric a rhomb.
 #[test]
 fn the_metric_has_no_special_ratio() {
-    let mut cell = work(CrystalClass::_4OverMmm.default_setting());
+    let mut cell = work(CrystalClass::_4OverMmm.standard_setting());
     let faces = cell.face_orbit([1, 1, 1]);
     let type_of = |w: &Work<3>| w.form_type::<CrystalClass>(&faces);
     assert_eq!(type_of(&cell), CrystalFormType::TetragonalDipyramid);
     cell.metric = Matrix::new([[1, 0, 0], [0, 1, 0], [0, 0, 1]]);
     assert_eq!(type_of(&cell), CrystalFormType::Octahedron);
 
-    let mut plane = work(PlanePointGroup::_2Mm.default_setting());
+    let mut plane = work(PlanePointGroup::_2Mm.standard_setting());
     let edges = plane.face_orbit([1, 1]);
     let type_of = |w: &Work<2>| w.form_type::<PlanePointGroup>(&edges);
     assert_eq!(type_of(&plane), PlaneCrystalFormType::Rhomb);
@@ -283,7 +283,7 @@ fn a_face_of_print_spans_its_subspace() {
 #[test]
 fn a_limiting_edge_form_needs_a_mirror_of_the_lattice_and_another_kind() {
     let limiting = |g: PlanePointGroup| -> Vec<String> {
-        g.default_setting()
+        g.standard_setting()
             .crystal_forms()
             .iter()
             .filter(|f| !f.is_basic())
@@ -301,7 +301,7 @@ fn a_limiting_edge_form_needs_a_mirror_of_the_lattice_and_another_kind() {
 #[test]
 fn the_forms_of_one_dimension_are_a_pedion_and_a_pinacoid() {
     let summary = |g: LinePointGroup| -> Vec<(char, usize, bool, LineCrystalFormType, String)> {
-        g.default_setting()
+        g.standard_setting()
             .crystal_forms()
             .iter()
             .map(|f| {

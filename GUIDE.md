@@ -334,15 +334,15 @@ bug, which an issue or the epic of a plan lists.
   predicate of a notion exists on every carrier of the notion (`is_polar` of a key and of a
   `CartesianGroup`). A relation to an argument is named by its verb (`allows_property`,
   `approx_eq`, `applies_at`).
-- **Settings** of every family are listed by `settings()` and selected by `default_setting()`,
+- **Settings** of every family are listed by `settings()` and selected by `standard_setting()`,
   `setting(number)` and `setting_with(query)`, and by no other function: the query is the options of
-  the selection (a symbol, the axes, the unique axis, each optional), and `default_setting()` its
+  the selection (a symbol, the axes, the unique axis, each optional), and `standard_setting()` its
   form without them. The query is one type generic over the family, `SettingQuery<'a, K>`, with the
   criteria of the family only, so that a criterion the family does not know cannot be written; one
   that does not apply to the group is refused with an error that says so. `Setting<K>` implements
   `Display` and `FromStr`, `Display` written so that `FromStr` reads it back as the same setting
   (`docs/conventions.md`, "Settings"). Unlike other input ("Input" below), a symbol that several
-  settings share, read without a qualifier, is the default setting, not an error. The readers of a
+  settings share, read without a qualifier, is the standard setting, not an error. The readers of a
   setting (`axes`, `unique_axis`) exist for every family with these choices; a reader answers
   `Some(c)` for every setting that a query with the criterion c selects.
 - **Identification** of a caller's group is `None` where the group is valid but of no type of the
@@ -485,7 +485,7 @@ say how the API is carried over.
   subclass per variant in Python and a union of readonly objects told apart by `kind` in
   TypeScript. The members, the symbols and the unions of symbols of the keys and enumerations in a
   binding are generated from the crate by a script, and a test holds them equal to the crate.
-- **Settings** are listed and selected by `settings()`, `default_setting()`, `setting(number)` and
+- **Settings** are listed and selected by `settings()`, `standard_setting()`, `setting(number)` and
   `setting_with(…)`, as in the crate; the criteria of the query are the keyword arguments or the
   options object of `setting_with`. `Setting` has the text form of the crate, read by the
   constructor or `parse` and written by `str()` or `toString()`, and the two round-trip.

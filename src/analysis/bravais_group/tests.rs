@@ -31,7 +31,7 @@ fn tolerance(t: f64) -> Tolerance<MetricTensors> {
 }
 
 fn kept(class: CrystalClass, l: &LatticeBasis<3>, t: f64) -> Result<Vec<usize>> {
-    l.operations_in_bravais_group_with(class.default_setting().operations(), tolerance(t))
+    l.operations_in_bravais_group_with(class.standard_setting().operations(), tolerance(t))
 }
 
 #[test]
@@ -55,7 +55,7 @@ fn cubic_tetragonal_orthorhombic_and_hexagonal_cells_keep_their_operations() {
     // |a + b| = |b| (an exact computation in fractions gives these eight).
     let exact = kept(hexagonal_class, &hexagonal(1.0), 1e-300).unwrap();
     assert_eq!(exact, vec![0, 3, 7, 10, 12, 15, 19, 22]);
-    let ops = hexagonal_class.default_setting().operations();
+    let ops = hexagonal_class.standard_setting().operations();
     for i in exact {
         let w = ops[i].linear_part().rows();
         assert_eq!(w[2], [0, 0, w[2][2]]);
@@ -68,7 +68,7 @@ fn the_tolerance_decides_on_both_sides_of_the_deviation() {
     // b = s·a: swapping a and b deviates by s² − 1 in RᵀR.
     let s = 1.001_f64;
     let cell = diagonal(1.0, s, 1.0);
-    let ops = CrystalClass::MBar3M.default_setting().operations();
+    let ops = CrystalClass::MBar3M.standard_setting().operations();
     let swap = ops
         .iter()
         .position(|o| o.linear_part().rows() == &[[0, 1, 0], [1, 0, 0], [0, 0, 1]])
@@ -125,7 +125,7 @@ fn a_tolerance_between_two_distortions_is_refused() {
     else {
         panic!("{error:?}")
     };
-    let ops = CrystalClass::MBar3M.default_setting().operations();
+    let ops = CrystalClass::MBar3M.standard_setting().operations();
     assert_eq!(ops[left].compose(&ops[right]).unwrap(), ops[product]);
     assert!(
         error
@@ -139,7 +139,7 @@ fn a_product_is_found_by_its_linear_part_whatever_its_time_reversal() {
     // The operations of m-3m, the product of the refused pair alone carrying time reversal: the
     // list still holds the linear part of the product, which the cell does not keep.
     let cell = diagonal(1.0, 1.000_003, 1.000_006);
-    let ops = CrystalClass::MBar3M.default_setting().operations();
+    let ops = CrystalClass::MBar3M.standard_setting().operations();
     let Err(Error::NotClosed { product, .. }) = kept(CrystalClass::MBar3M, &cell, 1e-5) else {
         panic!("the cell lies between two distortions")
     };
@@ -193,7 +193,7 @@ fn the_basis_of_the_cell_does_not_matter() {
             })
         })))
         .unwrap();
-        let ops = CrystalClass::MBar3M.default_setting().operations();
+        let ops = CrystalClass::MBar3M.standard_setting().operations();
         let carried: Vec<PointOp<3>> = ops
             .iter()
             .map(|o| {
@@ -215,7 +215,7 @@ fn the_basis_of_the_cell_does_not_matter() {
 fn the_list_is_taken_as_it_is() {
     // Duplicates are kept or dropped together; time reversal makes an operation of its own and
     // enters the product.
-    let ops = CrystalClass::MBar3M.default_setting().operations();
+    let ops = CrystalClass::MBar3M.standard_setting().operations();
     let twice: Vec<PointOp<3>> = ops.iter().chain(ops).copied().collect();
     let cell = diagonal(2.0, 2.0, 3.0);
     let once = kept(CrystalClass::MBar3M, &cell, 1e-5).unwrap();
@@ -234,7 +234,7 @@ fn the_list_is_taken_as_it_is() {
     // operations, with and without time reversal.
     let mut n = 0;
     for &g in MagneticPointGroup::ALL {
-        let ops = g.default_setting().operations();
+        let ops = g.standard_setting().operations();
         let signed_permutation = ops.iter().all(|o| {
             o.linear_part().rows().iter().all(|r| {
                 r.iter().filter(|x| **x != 0).count() == 1 && r.iter().all(|x| x.abs() <= 1)

@@ -4,7 +4,7 @@
 //! Table 3.2.3.1 (pp. 742–744) as a point, a lattice direction and an edge, of the plane groups of
 //! ITA 2016 Chapter 2.2 (pp. 176–192) and of the frieze groups of ITC Vol. E (2nd ed., 2010)
 //! Part 2 (pp. 32–38) as a point; and of faces and points of magnetic point groups, derived from
-//! the printed symbols. Its change of basis carries the operations of the default setting onto
+//! the printed symbols. Its change of basis carries the operations of the standard setting onto
 //! those of the site, time reversal included, and every operation of the site-symmetry group fixes
 //! the site.
 
@@ -130,37 +130,37 @@ fn linear<const N: usize, T: TimeReversal, W: TranslationPart<N>>(
     PointOp::new(*op.linear_part(), (), op.time_reversal()).unwrap()
 }
 
-/// Checks that the change of `found` carries each operation of the default setting, `default`,
+/// Checks that the change of `found` carries each operation of the standard setting, `standard`,
 /// onto the operation of the site it corresponds to, matrix and time reversal.
 fn check_change<K: PointGroupKey, const N: usize, T: TimeReversal>(
     found: &Identified<K, N>,
-    default: &[PointOp<N, T>],
+    standard: &[PointOp<N, T>],
     site: &[PointOp<N, T>],
     what: &str,
 ) {
-    let change: &CoordinateChange<N> = found.change();
+    let change: &CoordinateChange<N> = found.change_from_standard();
     assert_eq!(found.correspondence().len(), site.len(), "{what}");
-    assert_eq!(default.len(), site.len(), "{what}");
+    assert_eq!(standard.len(), site.len(), "{what}");
     for (op, &j) in site.iter().zip(found.correspondence()) {
-        assert_eq!(default[j].transformed(change).unwrap(), *op, "{what}");
+        assert_eq!(standard[j].transformed(change).unwrap(), *op, "{what}");
     }
 }
 
 /// Checks that the change (P, −P·x), P that of `found` and x the exact point, carries each
-/// operation (W, 0) of the default setting, `default`, onto the affine operation of the
+/// operation (W, 0) of the standard setting, `standard`, onto the affine operation of the
 /// site-symmetry group it corresponds to: P⁻¹WP and P⁻¹(W − I)(−P·x) (ITA 2016 § 1.5.2, p. 84).
 fn check_affine_change<K: PointGroupKey>(
     found: &Identified<K, 2>,
-    default: &[PointOp<2>],
+    standard: &[PointOp<2>],
     x: &Vector<Rational, 2>,
     group: &[AffineOp<2>],
     what: &str,
 ) {
-    let p = found.change().linear_part();
+    let p = found.change_from_standard().linear_part();
     let shift = -p.checked_apply(x).unwrap();
     let change = CoordinateChange::new(*p, shift).unwrap();
     for (op, &j) in group.iter().zip(found.correspondence()) {
-        let w = AffineOp::new(*default[j].linear_part(), Vector::zero(), NonMagnetic).unwrap();
+        let w = AffineOp::new(*standard[j].linear_part(), Vector::zero(), NonMagnetic).unwrap();
         assert_eq!(w.transformed(&change).unwrap(), *op, "{what}");
     }
 }
@@ -204,8 +204,8 @@ fn every_point_direction_and_face_of_a_crystal_class_has_the_printed_site_symmet
         }
         let found = site.point_group().unwrap();
         assert_eq!(found.key(), expected, "{what}: point");
-        let default = found.key().default_setting();
-        check_change(&found, default.operations(), &site.group, &what);
+        let standard = found.key().standard_setting();
+        check_change(&found, standard.operations(), &site.group, &what);
         sites += 1;
         if letter == "o" {
             continue;
@@ -215,7 +215,7 @@ fn every_point_direction_and_face_of_a_crystal_class_has_the_printed_site_symmet
         let site = s.site_symmetry(uvw).unwrap();
         let found = site.point_group().unwrap();
         assert_eq!(found.key(), expected, "{what}: direction");
-        check_change(&found, default.operations(), &site.group, &what);
+        check_change(&found, standard.operations(), &site.group, &what);
         let hkl = Hkl(integers::<3>(&row[7]));
         let site = s.site_symmetry(hkl).unwrap();
         for op in &site.group {
@@ -223,7 +223,7 @@ fn every_point_direction_and_face_of_a_crystal_class_has_the_printed_site_symmet
         }
         let found = site.point_group().unwrap();
         assert_eq!(found.key(), expected, "{what}: face {hkl:?}");
-        check_change(&found, default.operations(), &site.group, &what);
+        check_change(&found, standard.operations(), &site.group, &what);
         sites += 2;
     }
     // 183 positions, 30 of them the origin o, which has no direction and no face.
@@ -259,8 +259,8 @@ fn every_point_direction_and_edge_of_a_plane_point_group_has_the_printed_site_sy
         let site = s.site_symmetry(x).unwrap();
         let found = site.point_group().unwrap();
         assert_eq!(found.key(), expected, "{what}: point");
-        let default = found.key().default_setting();
-        check_change(&found, default.operations(), &site.group, &what);
+        let standard = found.key().standard_setting();
+        check_change(&found, standard.operations(), &site.group, &what);
         sites += 1;
         if letter == "o" {
             continue;
@@ -268,7 +268,7 @@ fn every_point_direction_and_edge_of_a_plane_point_group_has_the_printed_site_sy
         let site = s.site_symmetry(Uvw(integers::<2>(first))).unwrap();
         let found = site.point_group().unwrap();
         assert_eq!(found.key(), expected, "{what}: direction");
-        check_change(&found, default.operations(), &site.group, &what);
+        check_change(&found, standard.operations(), &site.group, &what);
         // The first edge of each edge form of the position.
         for form in forms
             .iter()
@@ -278,7 +278,7 @@ fn every_point_direction_and_edge_of_a_plane_point_group_has_the_printed_site_sy
             let site = s.site_symmetry(edge).unwrap();
             let found = site.point_group().unwrap();
             assert_eq!(found.key(), expected, "{what}: edge {edge:?}");
-            check_change(&found, default.operations(), &site.group, &what);
+            check_change(&found, standard.operations(), &site.group, &what);
             sites += 1;
         }
         sites += 1;
@@ -302,7 +302,7 @@ fn every_position_of_a_plane_group_has_the_printed_site_symmetry_group() {
     for section in document.sections().into_iter().filter(|s| s.level == 2) {
         let (_, rest) = section.heading.split_once(" — ").expect("n — symbol");
         let symbol = rest.split_once(',').expect("symbol, page").0;
-        let s = plane_group(symbol).unwrap().default_setting();
+        let s = plane_group(symbol).unwrap().standard_setting();
         let tables = section.tables().unwrap();
         let table = tables
             .iter()
@@ -319,9 +319,15 @@ fn every_position_of_a_plane_group_has_the_printed_site_symmetry_group() {
             let found = site.point_group().unwrap();
             assert_eq!(found.key(), plane_group_of(&row[2]), "{what}");
             let linear: Vec<PointOp<2>> = site.group.iter().map(linear).collect();
-            let default = found.key().default_setting();
-            check_change(&found, default.operations(), &linear, &what);
-            check_affine_change(&found, default.operations(), &site.site, &site.group, &what);
+            let standard = found.key().standard_setting();
+            check_change(&found, standard.operations(), &linear, &what);
+            check_affine_change(
+                &found,
+                standard.operations(),
+                &site.site,
+                &site.group,
+                &what,
+            );
             rows += 1;
         }
     }
@@ -334,7 +340,7 @@ fn every_position_of_a_frieze_group_has_the_printed_site_symmetry_group() {
     let document = Document::parse(&text);
     let mut rows = 0;
     for (frieze, section) in pages(&document) {
-        let s = frieze.default_setting();
+        let s = frieze.standard_setting();
         let table = section.tables().unwrap().remove(0);
         for row in &table.rows {
             let what = format!("{frieze} {} {}", row[1], row[2]);
@@ -347,9 +353,15 @@ fn every_position_of_a_frieze_group_has_the_printed_site_symmetry_group() {
             let found = site.point_group().unwrap();
             assert_eq!(found.key(), plane_group_of(&row[2]), "{what}");
             let linear: Vec<PointOp<2>> = site.group.iter().map(linear).collect();
-            let default = found.key().default_setting();
-            check_change(&found, default.operations(), &linear, &what);
-            check_affine_change(&found, default.operations(), &site.site, &site.group, &what);
+            let standard = found.key().standard_setting();
+            check_change(&found, standard.operations(), &linear, &what);
+            check_affine_change(
+                &found,
+                standard.operations(),
+                &site.site,
+                &site.group,
+                &what,
+            );
             rows += 1;
         }
     }
@@ -377,7 +389,7 @@ fn faces_and_points_of_magnetic_point_groups_have_the_derived_magnetic_site_symm
         // The face (100): `2mm`, 2 along a, mirrors normal to b (primed) and c (not); 2 = m'·m
         // is primed: 2'm'm, the group of the type m'm2'.
         ("m'm'm", Site::Face([1, 0, 0]), "2mm", "2'm'm"),
-        // In the default setting mm'm' the face (001) keeps 2 along c, primed as m'·m', and the
+        // In the standard setting mm'm' the face (001) keeps 2 along c, primed as m'·m', and the
         // mirrors normal to a (unprimed) and b (primed).
         ("mm'm'", Site::Face([0, 0, 1]), "mm2", "2'm'm"),
         // 4/mmm (p. 752): the face (001) is fixed by `4mm`; in 4/mm'm' the 4 and the mirror normal
@@ -431,7 +443,7 @@ fn faces_and_points_of_magnetic_point_groups_have_the_derived_magnetic_site_symm
         // The site symmetry in the family group F is the printed one.
         assert_eq!(family, class(&group_of(printed)).unwrap(), "{what}");
         assert_eq!(found.key(), group(magnetic), "{what}");
-        let default = found.key().default_setting();
-        check_change(&found, default.operations(), &ops, &what);
+        let standard = found.key().standard_setting();
+        check_change(&found, standard.operations(), &ops, &what);
     }
 }

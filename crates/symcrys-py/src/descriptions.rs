@@ -225,7 +225,7 @@ impl OperationDescription {
 /// <https://docs.rs/symcrys/latest/symcrys/struct.AffineOperationDescription.html>.
 ///
 /// >>> from symcrys.frieze_groups import FriezeGroup
-/// >>> glide = FriezeGroup.P2mg.default_setting().describe_operations()[3]
+/// >>> glide = FriezeGroup.P2mg.standard_setting().describe_operations()[3]
 /// >>> glide.kind, str(glide.location), list(glide.intrinsic_translation)
 /// (<AffineOperationKind.GlideReflection: 'GlideReflection'>, 'x,0', [Fraction(1, 2), Fraction(0, 1)])
 // A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
@@ -241,7 +241,7 @@ impl AffineOperationDescription {
     /// The kind of the operation, a member of `AffineOperationKind`.
     ///
     /// >>> from symcrys.plane_groups import PlaneGroup
-    /// >>> PlaneGroup.P2.default_setting().describe_operations()[1].kind
+    /// >>> PlaneGroup.P2.standard_setting().describe_operations()[1].kind
     /// <AffineOperationKind.Rotation: 'Rotation'>
     #[getter]
     fn kind<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
@@ -253,7 +253,7 @@ impl AffineOperationDescription {
     /// directions of the setting.
     ///
     /// >>> from symcrys.plane_groups import PlaneGroup
-    /// >>> str(PlaneGroup.P4.default_setting().describe_operations()[2].linear)
+    /// >>> str(PlaneGroup.P4.standard_setting().describe_operations()[2].linear)
     /// '4+'
     #[getter]
     fn linear<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
@@ -265,7 +265,7 @@ impl AffineOperationDescription {
     /// The translation vector w of a translation, exact fractions; `None` for the other kinds.
     ///
     /// >>> from symcrys.plane_groups import PlaneGroup
-    /// >>> list(PlaneGroup.Cm.default_setting().describe_operations()[2].translation)
+    /// >>> list(PlaneGroup.Cm.standard_setting().describe_operations()[2].translation)
     /// [Fraction(1, 2), Fraction(1, 2)]
     #[getter]
     fn translation<'py>(&self, py: Python<'py>) -> Result<Option<Bound<'py, PyAny>>> {
@@ -279,7 +279,7 @@ impl AffineOperationDescription {
     /// (``1/4,y``, ``x+1/2,-x``); `None` for the identity and a translation.
     ///
     /// >>> from symcrys.plane_groups import PlaneGroup
-    /// >>> str(PlaneGroup.P4gm.default_setting().describe_operations()[7].location)
+    /// >>> str(PlaneGroup.P4gm.standard_setting().describe_operations()[7].location)
     /// 'x+1/2,-x'
     #[getter]
     fn location<'py>(&self, py: Python<'py>) -> Result<Option<Bound<'py, PyAny>>> {
@@ -293,7 +293,7 @@ impl AffineOperationDescription {
     /// glide vector, exact fractions (ITA 2016 § 1.2.2.4, p. 16); `None` where it is zero.
     ///
     /// >>> from symcrys.plane_groups import PlaneGroup
-    /// >>> list(PlaneGroup.P4gm.default_setting().describe_operations()[6].intrinsic_translation)
+    /// >>> list(PlaneGroup.P4gm.standard_setting().describe_operations()[6].intrinsic_translation)
     /// [Fraction(1, 2), Fraction(1, 2)]
     #[getter]
     fn intrinsic_translation<'py>(&self, py: Python<'py>) -> Result<Option<Bound<'py, PyAny>>> {
@@ -322,7 +322,7 @@ impl AffineOperationDescription {
     /// `None` for the other kinds and where the location is no line.
     ///
     /// >>> from symcrys.frieze_groups import FriezeGroup
-    /// >>> FriezeGroup.P2mg.default_setting().describe_operations()[2].line_direction()
+    /// >>> FriezeGroup.P2mg.standard_setting().describe_operations()[2].line_direction()
     /// Uvw(0, 1)
     fn line_direction<'py>(&self, py: Python<'py>) -> Result<Option<Bound<'py, PyAny>>> {
         with_dimension!(&self.0, AnyAffineDescription, |d| d
@@ -373,7 +373,7 @@ impl AffineOperationDescription {
 /// <https://docs.rs/symcrys/latest/symcrys/struct.DirectionElements.html>.
 ///
 /// >>> from symcrys.crystal_classes import CrystalClass
-/// >>> elements = CrystalClass.FourOverMmm.default_setting().symbol_positions()[0].directions[0]
+/// >>> elements = CrystalClass.FourOverMmm.standard_setting().symbol_positions()[0].directions[0]
 /// >>> elements.direction(), elements.rotation(), elements.has_mirror()
 /// (Uvw(0, 0, 1), 4, True)
 // A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
@@ -398,7 +398,7 @@ impl DirectionElements {
     /// The symmetry direction, a `Uvw`.
     ///
     /// >>> from symcrys.plane_point_groups import PlanePointGroup
-    /// >>> PlanePointGroup.FourMm.default_setting().symbol_positions()[0].directions[1].direction()
+    /// >>> PlanePointGroup.FourMm.standard_setting().symbol_positions()[0].directions[1].direction()
     /// Uvw(0, 1)
     fn direction<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
         with_dimension!(&self.0, AnyElements, |e| Uvw::result(py, e.direction()))
@@ -407,7 +407,7 @@ impl DirectionElements {
     /// Whether a mirror is normal to the direction.
     ///
     /// >>> from symcrys.plane_point_groups import PlanePointGroup
-    /// >>> positions = PlanePointGroup.ThreeM.default_setting().symbol_positions()
+    /// >>> positions = PlanePointGroup.ThreeM.standard_setting().symbol_positions()
     /// >>> positions[0].directions[0].has_mirror()
     /// True
     fn has_mirror(&self) -> bool {
@@ -420,7 +420,7 @@ impl DirectionElements {
     /// Raises `ValueError` for the elements of another dimension.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
-    /// >>> CrystalClass.Six22.default_setting().symbol_positions()[1].directions[0].rotation()
+    /// >>> CrystalClass.Six22.standard_setting().symbol_positions()[1].directions[0].rotation()
     /// 2
     fn rotation(&self) -> Result<Option<u8>> {
         match &self.0 {
@@ -435,7 +435,7 @@ impl DirectionElements {
     /// Raises `ValueError` for the elements of another dimension.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
-    /// >>> positions = CrystalClass.Bar43M.default_setting().symbol_positions()
+    /// >>> positions = CrystalClass.Bar43M.standard_setting().symbol_positions()
     /// >>> positions[0].directions[0].rotoinversion()
     /// 4
     fn rotoinversion(&self) -> Result<Option<u8>> {
@@ -511,7 +511,7 @@ impl SymbolPosition {
     /// The number of the position in the symbol, counted from 1.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
-    /// >>> CrystalClass.Mmm.default_setting().symbol_positions()[2].position
+    /// >>> CrystalClass.Mmm.standard_setting().symbol_positions()[2].position
     /// 3
     #[getter]
     fn position(&self) -> usize {
@@ -523,7 +523,7 @@ impl SymbolPosition {
     /// (positions 2 and 3 of the class 4).
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
-    /// >>> CrystalClass.Mm2.default_setting().symbol_positions()[2].symbol
+    /// >>> CrystalClass.Mm2.standard_setting().symbol_positions()[2].symbol
     /// '2'
     #[getter]
     fn symbol(&self) -> Option<&'static str> {
@@ -534,7 +534,7 @@ impl SymbolPosition {
     /// (ITA 2016 Table 2.1.3.1).
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
-    /// >>> len(CrystalClass.MBar3M.default_setting().symbol_positions()[1].directions)
+    /// >>> len(CrystalClass.MBar3M.standard_setting().symbol_positions()[1].directions)
     /// 4
     #[getter]
     fn directions<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {

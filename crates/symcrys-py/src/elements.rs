@@ -30,7 +30,7 @@ dimensional!(
 /// <https://docs.rs/symcrys/latest/symcrys/struct.SymmetryElement.html>.
 ///
 /// >>> from symcrys.plane_groups import PlaneGroup
-/// >>> [str(e.location) for e in PlaneGroup.Cm.default_setting().symmetry_elements()]
+/// >>> [str(e.location) for e in PlaneGroup.Cm.standard_setting().symmetry_elements()]
 /// ['0,y', '1/4,y']
 // A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
@@ -45,7 +45,7 @@ impl SymmetryElement {
     /// The kind, after the defining operation, a member of `SymmetryElementKind`.
     ///
     /// >>> from symcrys.plane_groups import PlaneGroup
-    /// >>> PlaneGroup.Cm.default_setting().symmetry_elements()[1].kind
+    /// >>> PlaneGroup.Cm.standard_setting().symmetry_elements()[1].kind
     /// <SymmetryElementKind.Glide: 'Glide'>
     #[getter]
     fn kind<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
@@ -56,7 +56,7 @@ impl SymmetryElement {
     /// about it, of a rotoinversion axis the n of n̄, 2 for a mirror or glide, 1 for a centre.
     ///
     /// >>> from symcrys.plane_groups import PlaneGroup
-    /// >>> [e.n for e in PlaneGroup.P4.default_setting().symmetry_elements()]
+    /// >>> [e.n for e in PlaneGroup.P4.standard_setting().symmetry_elements()]
     /// [4, 4, 2, 2]
     #[getter]
     fn n(&self) -> u8 {
@@ -67,7 +67,7 @@ impl SymmetryElement {
     /// parameters as it has directions; for a rotoinversion its axis.
     ///
     /// >>> from symcrys.frieze_groups import FriezeGroup
-    /// >>> str(FriezeGroup.P2mg.default_setting().symmetry_elements()[2].location)
+    /// >>> str(FriezeGroup.P2mg.standard_setting().symmetry_elements()[2].location)
     /// '1/4,y'
     #[getter]
     fn location<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
@@ -79,7 +79,7 @@ impl SymmetryElement {
     /// the plane and for a centre.
     ///
     /// >>> from symcrys.plane_groups import PlaneGroup
-    /// >>> PlaneGroup.Pm.default_setting().symmetry_elements()[0].axis
+    /// >>> PlaneGroup.Pm.standard_setting().symmetry_elements()[0].axis
     /// Uvw(1, 0)
     #[getter]
     fn axis<'py>(&self, py: Python<'py>) -> Result<Option<Bound<'py, PyAny>>> {
@@ -93,7 +93,7 @@ impl SymmetryElement {
     /// for the other kinds.
     ///
     /// >>> from symcrys.plane_groups import PlaneGroup
-    /// >>> PlaneGroup.Pg.default_setting().symmetry_elements()[0].intrinsic_translation
+    /// >>> PlaneGroup.Pg.standard_setting().symmetry_elements()[0].intrinsic_translation
     /// array([Fraction(0, 1), Fraction(1, 2)], dtype=object)
     #[getter]
     fn intrinsic_translation<'py>(&self, py: Python<'py>) -> Result<Option<Bound<'py, PyAny>>> {
@@ -106,7 +106,7 @@ impl SymmetryElement {
     /// The inversion point of a rotoinversion axis, exact fractions; `None` otherwise.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
-    /// >>> axis = CrystalClass.Bar4.default_setting().symmetry_elements()[0]
+    /// >>> axis = CrystalClass.Bar4.standard_setting().symmetry_elements()[0]
     /// >>> axis.kind, list(axis.inversion_point)
     /// (<SymmetryElementKind.Rotoinversion: 'Rotoinversion'>, [Fraction(0, 1), Fraction(0, 1), Fraction(0, 1)])
     #[getter]
@@ -121,7 +121,7 @@ impl SymmetryElement {
     /// without time reversal.
     ///
     /// >>> from symcrys.plane_groups import PlaneGroup
-    /// >>> PlaneGroup.P2.default_setting().symmetry_elements()[0].has_time_reversal
+    /// >>> PlaneGroup.P2.standard_setting().symmetry_elements()[0].has_time_reversal
     /// False
     #[getter]
     fn has_time_reversal(&self) -> bool {
@@ -132,7 +132,7 @@ impl SymmetryElement {
     /// rotoinversion that of its axis.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
-    /// >>> [e.dimension() for e in CrystalClass.Mmm.default_setting().symmetry_elements()]
+    /// >>> [e.dimension() for e in CrystalClass.Mmm.standard_setting().symmetry_elements()]
     /// [0, 1, 1, 1, 2, 2, 2]
     fn dimension(&self) -> usize {
         with_dimension!(&self.0, AnyElement, |e| e.dimension())
@@ -192,7 +192,7 @@ dimensional!(
 /// <https://docs.rs/symcrys/latest/symcrys/struct.Inequality.html>.
 ///
 /// >>> from symcrys.frieze_groups import FriezeGroup
-/// >>> upper = FriezeGroup.P2mm.default_setting().asymmetric_unit().inequalities()[1]
+/// >>> upper = FriezeGroup.P2mm.standard_setting().asymmetric_unit().inequalities()[1]
 /// >>> upper.coefficients, upper.bound
 /// (array([2, 0]), 1)
 // A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
@@ -208,7 +208,7 @@ impl Inequality {
     /// The coefficients a of the coordinates x, y, z, as many as the dimension.
     ///
     /// >>> from symcrys.plane_groups import PlaneGroup
-    /// >>> PlaneGroup.P4mm.default_setting().asymmetric_unit().inequalities()[4].coefficients
+    /// >>> PlaneGroup.P4mm.standard_setting().asymmetric_unit().inequalities()[4].coefficients
     /// array([ 1, -1])
     #[getter]
     fn coefficients<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
@@ -221,7 +221,7 @@ impl Inequality {
     /// The bound c.
     ///
     /// >>> from symcrys.plane_groups import PlaneGroup
-    /// >>> PlaneGroup.P4mm.default_setting().asymmetric_unit().inequalities()[4].bound
+    /// >>> PlaneGroup.P4mm.standard_setting().asymmetric_unit().inequalities()[4].bound
     /// 0
     #[getter]
     fn bound(&self) -> i64 {
@@ -255,7 +255,7 @@ impl Inequality {
 /// <https://docs.rs/symcrys/latest/symcrys/struct.Facet.html>.
 ///
 /// >>> from symcrys.line_groups import LineGroup
-/// >>> [(f.inequality, f.vertices) for f in LineGroup.Pm.default_setting().asymmetric_unit().facets()]
+/// >>> [(f.inequality, f.vertices) for f in LineGroup.Pm.standard_setting().asymmetric_unit().facets()]
 /// [(0, [0]), (1, [1])]
 // A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
@@ -271,7 +271,7 @@ impl Facet {
     /// holds the facet with equality.
     ///
     /// >>> from symcrys.plane_groups import PlaneGroup
-    /// >>> PlaneGroup.P4mm.default_setting().asymmetric_unit().facets()[0].inequality
+    /// >>> PlaneGroup.P4mm.standard_setting().asymmetric_unit().facets()[0].inequality
     /// 0
     #[getter]
     fn inequality(&self) -> usize {
@@ -282,7 +282,7 @@ impl Facet {
     /// ascending.
     ///
     /// >>> from symcrys.plane_groups import PlaneGroup
-    /// >>> PlaneGroup.P4mm.default_setting().asymmetric_unit().facets()[0].vertices
+    /// >>> PlaneGroup.P4mm.standard_setting().asymmetric_unit().facets()[0].vertices
     /// [0, 2]
     #[getter]
     fn vertices(&self) -> Vec<usize> {
@@ -326,7 +326,7 @@ dimensional!(
 /// <https://docs.rs/symcrys/latest/symcrys/struct.AsymmetricUnit.html>.
 ///
 /// >>> from symcrys.plane_groups import PlaneGroup
-/// >>> unit = PlaneGroup.P4mm.default_setting().asymmetric_unit()
+/// >>> unit = PlaneGroup.P4mm.standard_setting().asymmetric_unit()
 /// >>> [", ".join(str(c) for c in v) for v in unit.vertices()]
 /// ['0, 0', '1/2, 1/2', '0, 1/2']
 // A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
@@ -345,7 +345,7 @@ impl AsymmetricUnit {
     /// Raises `ValueError` for a unit of another dimension.
     ///
     /// >>> from symcrys.plane_groups import PlaneGroup
-    /// >>> PlaneGroup.P4mm.default_setting().asymmetric_unit().edges()
+    /// >>> PlaneGroup.P4mm.standard_setting().asymmetric_unit().edges()
     /// [4, 3, 0]
     fn edges(&self) -> Result<Vec<usize>> {
         match &self.0 {
@@ -362,7 +362,7 @@ impl AsymmetricUnit {
     /// double inequality gives one per bound (0 ≤ x ≤ 1/2: −x ≤ 0, then 2x ≤ 1).
     ///
     /// >>> from symcrys.line_groups import LineGroup
-    /// >>> [(i.coefficients, i.bound) for i in LineGroup.Pm.default_setting().asymmetric_unit().inequalities()]
+    /// >>> [(i.coefficients, i.bound) for i in LineGroup.Pm.standard_setting().asymmetric_unit().inequalities()]
     /// [(array([-1]), 0), (array([2]), 1)]
     fn inequalities<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
         with_dimension!(&self.0, AnyUnit, |u| list(
@@ -376,7 +376,7 @@ impl AsymmetricUnit {
     /// order of the boundary, counter-clockwise.
     ///
     /// >>> from symcrys.line_groups import LineGroup
-    /// >>> LineGroup.Pm.default_setting().asymmetric_unit().vertices()
+    /// >>> LineGroup.Pm.standard_setting().asymmetric_unit().vertices()
     /// [array([Fraction(0, 1)], dtype=object), array([Fraction(1, 2)], dtype=object)]
     fn vertices<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
         with_dimension!(&self.0, AnyUnit, |u| list(py, u.vertices().iter(), |v| {
@@ -388,7 +388,7 @@ impl AsymmetricUnit {
     /// points, in the plane the edges, in space the faces.
     ///
     /// >>> from symcrys.plane_groups import PlaneGroup
-    /// >>> len(PlaneGroup.P4mm.default_setting().asymmetric_unit().facets())
+    /// >>> len(PlaneGroup.P4mm.standard_setting().asymmetric_unit().facets())
     /// 3
     fn facets<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
         with_dimension!(&self.0, AnyUnit, |u| list(py, u.facets().iter(), |f| {
@@ -399,7 +399,7 @@ impl AsymmetricUnit {
     /// The directions in which the unit is unbounded, integer vectors; empty for a bounded unit.
     ///
     /// >>> from symcrys.frieze_groups import FriezeGroup
-    /// >>> FriezeGroup.P2mm.default_setting().asymmetric_unit().directions()
+    /// >>> FriezeGroup.P2mm.standard_setting().asymmetric_unit().directions()
     /// [array([0, 1])]
     fn directions<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
         with_dimension!(&self.0, AnyUnit, |u| list(py, u.directions().iter(), |d| {

@@ -64,9 +64,9 @@ impl SymbolFamily for PlaneGroup {
 
     fn compute(key: Self) -> Symbols {
         affine_symbols(
-            key.default_setting().operations(),
-            key.default_setting().point_group_map(),
-            key.default_setting().coordinate_system(),
+            key.standard_setting().operations(),
+            key.standard_setting().point_group_map(),
+            key.standard_setting().coordinate_system(),
             key.crystal_system().symbol_conventions(),
             AffineStyle {
                 letter: if key.centring_translations().is_empty() {
@@ -105,7 +105,7 @@ impl fmt::Display for PlaneGroup {
 }
 
 impl PlanePointGroup {
-    /// The key as text: the symbol of the default setting without the `1` that fixes the orientation
+    /// The key as text: the symbol of the standard setting without the `1` that fixes the orientation
     /// (`3m` for `3m1`), as ITA 2016 Table 3.2.1.1 (p. 720) writes the groups. It is the text that
     /// [`Display`](fmt::Display) writes and [`FromStr`] reads back as the group.
     ///

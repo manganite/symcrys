@@ -132,18 +132,18 @@ def test_every_printed_entry_is_a_setting_with_its_symbols_system_and_axes() -> 
         assert s in s.key().settings()
         assert s.key().setting(s.number()) == s
         printed.add(s)
-    # Every printed entry is a setting of its own; the default of each class is printed.
+    # Every printed entry is a setting of its own; the standard setting of each class is printed.
     assert len(printed) == 45
-    assert {c.default_setting() for c in CrystalClass} <= printed
+    assert {c.standard_setting() for c in CrystalClass} <= printed
 
 
 def test_the_settings_of_a_key_are_numbered_from_one_the_first_the_default() -> None:
     for key in [*CrystalClass, *PlanePointGroup, *LinePointGroup]:
         settings = key.settings()
         assert [s.number() for s in settings] == list(range(1, len(settings) + 1))
-        assert settings[0] == key.default_setting() and settings[0].is_default()
+        assert settings[0] == key.standard_setting() and settings[0].is_standard()
         assert all(s.key() is key and Setting(type(key), str(s)) == s for s in settings)
-        assert key.setting_with() == key.default_setting()
+        assert key.setting_with() == key.standard_setting()
         assert key.symbol() == str(key)
     for family in (CrystalClass, PlanePointGroup, LinePointGroup):
         assert [k.ordinal() for k in family] == list(range(len(family)))
@@ -154,7 +154,7 @@ def test_a_setting_is_selected_by_its_symbol_and_the_criteria_of_its_family() ->
     # two orientations of 3m in the plane (ITA 2016 p. 744).
     assert CrystalClass.Three2.setting_with(symbol="312").symbol() == "312"
     m = CrystalClass.Bar3M
-    assert m.setting_with(symbol="-3m").is_default()
+    assert m.setting_with(symbol="-3m").is_standard()
     rhombohedral = m.setting_with(symbol="-3m", axes=AxialSystem.Rhombohedral)
     assert rhombohedral.axes() is AxialSystem.Rhombohedral
     assert CrystalClass.TwoOverM.setting_with(unique_axis=UniqueAxis.C).unique_axis() is (
@@ -227,7 +227,7 @@ def test_the_point_groups_of_the_plane_and_the_line_have_their_printed_operation
         printed = re.search(pattern, line)
         assert printed is not None
         positions = printed.group(1).split(", ")
-        assert [str(op) for op in key.default_setting().operations()] == positions
+        assert [str(op) for op in key.standard_setting().operations()] == positions
         assert key.order() == len(positions)
 
 
@@ -348,8 +348,8 @@ def test_the_descriptions_are_the_printed_seitz_symbols() -> None:
     # axes; No. 32 of Table 1.4.2.1 read with its overbar (erratum in the transcription).
     head = ["No.", "Coordinate triplet", "Type", "Orientation", "Seitz symbol"]
     for name, s in [
-        ("Table 1.4.2.1", CrystalClass.MBar3M.default_setting()),
-        ("Table 1.4.2.2", CrystalClass.SixOverMmm.default_setting()),
+        ("Table 1.4.2.1", CrystalClass.MBar3M.standard_setting()),
+        ("Table 1.4.2.2", CrystalClass.SixOverMmm.standard_setting()),
         ("Table 1.4.2.3", setting("-3m", "rhombohedral axes")),
     ]:
         rows = table(section(SEITZ, name), head)
@@ -366,11 +366,11 @@ def test_the_descriptions_are_the_printed_seitz_symbols() -> None:
 def test_the_symbol_positions_are_along_the_printed_symmetry_directions() -> None:
     rows = {r[0]: r[1:] for r in table(DIRECTIONS, DIRECTIONS_HEAD)}
     holohedries = {
-        "Orthorhombic": CrystalClass.Mmm.default_setting(),
-        "Tetragonal": CrystalClass.FourOverMmm.default_setting(),
-        "Hexagonal": CrystalClass.SixOverMmm.default_setting(),
+        "Orthorhombic": CrystalClass.Mmm.standard_setting(),
+        "Tetragonal": CrystalClass.FourOverMmm.standard_setting(),
+        "Hexagonal": CrystalClass.SixOverMmm.standard_setting(),
         "Rhombohedral (rhombohedral axes)": setting("-3m", "rhombohedral axes"),
-        "Cubic": CrystalClass.MBar3M.default_setting(),
+        "Cubic": CrystalClass.MBar3M.standard_setting(),
     }
     for lattice, s in holohedries.items():
         printed = [directions(cell) for cell in rows[lattice] if directions(cell)]
@@ -380,7 +380,7 @@ def test_the_symbol_positions_are_along_the_printed_symmetry_directions() -> Non
     # A triclinic class has no symmetry direction; a monoclinic setting has its element along
     # the printed direction of its unique axis.
     assert rows["Triclinic"][0] == "None"
-    assert CrystalClass.Bar1.default_setting().symbol_positions() == []
+    assert CrystalClass.Bar1.standard_setting().symbol_positions() == []
     monoclinic = re.findall(r"(\[\d+\]) \(unique axis (\w)\)", rows["Monoclinic (a)"][0])
     assert len(monoclinic) == 2
     for direction, axis in monoclinic:
@@ -397,7 +397,7 @@ def test_the_symbol_positions_are_along_the_printed_symmetry_directions() -> Non
         ("Hexagonal", PlanePointGroup.SixMm),
     ]:
         printed = [directions(cell) for cell in plane[lattice][1:] if directions(cell)]
-        positions = key.default_setting().symbol_positions()
+        positions = key.standard_setting().symbol_positions()
         assert [[str(d.direction()) for d in p.directions] for p in positions] == printed
         assert all(d.has_mirror() for p in positions for d in p.directions)
 
@@ -434,10 +434,10 @@ def test_the_faces_and_directions_of_each_wyckoff_position_have_its_multiplicity
             assert sorted(i for e in orbit for i in e.operations) == list(range(order))
             identified = sites.point_group()
             assert identified.key() is CrystalClass(site.replace(".", ""))
-            # The change carries the default setting onto the group, operation by operation.
-            default = identified.key().default_setting().operations()
-            change = identified.change()
-            assert [default[j].transformed(change) for j in identified.correspondence()] == (
+            # The change carries the standard setting onto the group, operation by operation.
+            standard = identified.key().standard_setting().operations()
+            change = identified.change_from_standard()
+            assert [standard[j].transformed(change) for j in identified.correspondence()] == (
                 sites.group
             )
             found = identified.setting()
@@ -588,7 +588,7 @@ def test_every_plane_point_group_has_the_printed_edge_forms() -> None:
     # 2016 Table 3.2.1.3 (p. 724) prints for them.
     faces = [int(r[2]) for r in table(FORM_TYPES, ["No.", "Crystal form", "Faces",
                                                    "Eigensymmetry"])[:2]]
-    [pedion] = LinePointGroup.One.default_setting().crystal_forms()
-    [pinacoid] = LinePointGroup.M.default_setting().crystal_forms()
+    [pedion] = LinePointGroup.One.standard_setting().crystal_forms()
+    [pinacoid] = LinePointGroup.M.standard_setting().crystal_forms()
     assert (pedion.form_type(), pinacoid.form_type()) == tuple(LineCrystalFormType)
     assert [pedion.multiplicity(), pinacoid.multiplicity()] == faces

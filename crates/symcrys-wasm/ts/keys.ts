@@ -404,17 +404,17 @@ export class CrystalClass {
   }
 
   /**
-   * The default setting, setting 1 of ITA.
+   * The standard setting, setting 1 of ITA.
    *
    * @example
    * ```ts
    * import { CrystalClass } from 'symcrys';
    *
-   * CrystalClass.of('2/m').defaultSetting().fullSymbol(); // => '1 2/m 1'
+   * CrystalClass.of('2/m').standardSetting().fullSymbol(); // => '1 2/m 1'
    * ```
    */
-  defaultSetting(): Setting<CrystalClass> {
-    return settingOf(this, call(() => native.key_default_setting('CrystalClass', this.#position)));
+  standardSetting(): Setting<CrystalClass> {
+    return settingOf(this, call(() => native.key_standard_setting('CrystalClass', this.#position)));
   }
 
   /**
@@ -439,8 +439,8 @@ export class CrystalClass {
 
   /**
    * The setting a query selects: of the settings its symbol names (all, without one), the only
-   * one with the axes and the unique axis it gives, or the default where several have them; the
-   * default setting without a query. The options are the criteria of the selection, each
+   * one with the axes and the unique axis it gives, or the standard setting where several have
+   * them; the standard setting without a query. The options are the criteria of the selection, each
    * optional: the symbol of the setting, its key or its short or full symbol, without a
    * qualifier; the axes of a setting of a trigonal or hexagonal class; the unique axis of a
    * setting of a monoclinic class.
@@ -448,7 +448,7 @@ export class CrystalClass {
    * @throws TypeError where the query is no object of the options `symbol`, `axes` and
    * `uniqueAxis` or an option is of the wrong type; a {@link SymcrysError} of the kind
    * `InvalidInput` for an option that does not apply to the class, `Parse` for a symbol of no setting of it, `Ambiguous` for one of
-   * several settings without the default.
+   * several settings without the standard setting.
    * @example
    * ```ts
    * import { CrystalClass } from 'symcrys';
@@ -974,18 +974,18 @@ export class MagneticPointGroup {
   }
 
   /**
-   * The default setting, setting 1.
+   * The standard setting, setting 1.
    *
    * @example
    * ```ts
    * import { MagneticPointGroup } from 'symcrys';
    *
    * // 4'/m 2/m 2'/m' (ITC Vol. D Table 1.5.2.3, p. 111).
-   * MagneticPointGroup.of("4'/mmm'").defaultSetting().fullSymbol(); // => "4'/m 2/m 2'/m'"
+   * MagneticPointGroup.of("4'/mmm'").standardSetting().fullSymbol(); // => "4'/m 2/m 2'/m'"
    * ```
    */
-  defaultSetting(): Setting<MagneticPointGroup> {
-    return settingOf(this, call(() => native.key_default_setting('MagneticPointGroup', this.#position)));
+  standardSetting(): Setting<MagneticPointGroup> {
+    return settingOf(this, call(() => native.key_standard_setting('MagneticPointGroup', this.#position)));
   }
 
   /**
@@ -1008,12 +1008,12 @@ export class MagneticPointGroup {
   /**
    * The setting a query selects, as {@link CrystalClass.settingWith} selects it: of the settings
    * its symbol names (all, without one), the only one with the axes and the unique axis it gives,
-   * or the default where several have them; the default setting without a query.
+   * or the standard setting where several have them; the standard setting without a query.
    *
    * @throws TypeError where the query is no object of the options `symbol`, `axes` and
    * `uniqueAxis` or an option is of the wrong type; a {@link SymcrysError} of the kind
    * `InvalidInput` for an option that does not apply to the group, `Parse` for a symbol of no
-   * setting of it, `Ambiguous` for one of several settings without the default.
+   * setting of it, `Ambiguous` for one of several settings without the standard setting.
    * @example
    * ```ts
    * import { MagneticPointGroup } from 'symcrys';
@@ -1536,19 +1536,19 @@ export class PlanePointGroup {
   }
 
   /**
-   * The default setting, setting 1.
+   * The standard setting, setting 1.
    *
    * @example
    * ```ts
    * import { PlanePointGroup } from 'symcrys';
    *
-   * PlanePointGroup.of('m').defaultSetting().symbol(); // => 'm'
+   * PlanePointGroup.of('m').standardSetting().symbol(); // => 'm'
    * ```
    */
-  defaultSetting(): Setting<PlanePointGroup> {
+  standardSetting(): Setting<PlanePointGroup> {
     return settingOf(
       this,
-      call(() => native.key_default_setting('PlanePointGroup', this.#position)),
+      call(() => native.key_standard_setting('PlanePointGroup', this.#position)),
     );
   }
 
@@ -1574,7 +1574,7 @@ export class PlanePointGroup {
 
   /**
    * The setting a query selects: the one its symbol names, its key or its short or full symbol;
-   * the default without a query.
+   * the standard setting without a query.
    *
    * @throws TypeError where the query is no object of the option `symbol` or the symbol no string; a
    * {@link SymcrysError} of the kind `Parse` for a symbol of no setting of the group.
@@ -1885,19 +1885,19 @@ export class LinePointGroup {
   }
 
   /**
-   * The default setting, the only one.
+   * The standard setting, the only one.
    *
    * @example
    * ```ts
    * import { LinePointGroup } from 'symcrys';
    *
-   * LinePointGroup.of('m').defaultSetting().isDefault(); // => true
+   * LinePointGroup.of('m').standardSetting().isStandard(); // => true
    * ```
    */
-  defaultSetting(): Setting<LinePointGroup> {
+  standardSetting(): Setting<LinePointGroup> {
     return settingOf(
       this,
-      call(() => native.key_default_setting('LinePointGroup', this.#position)),
+      call(() => native.key_standard_setting('LinePointGroup', this.#position)),
     );
   }
 
@@ -1923,7 +1923,7 @@ export class LinePointGroup {
 
   /**
    * The setting a query selects: the one its symbol names, its key or its short or full symbol;
-   * the default without a query.
+   * the standard setting without a query.
    *
    * @throws TypeError where the query is no object of the option `symbol` or the symbol no string; a
    * {@link SymcrysError} of the kind `Parse` for a symbol of no setting of the group.
@@ -1931,7 +1931,7 @@ export class LinePointGroup {
    * ```ts
    * import { LinePointGroup } from 'symcrys';
    *
-   * LinePointGroup.of('m').settingWith({ symbol: 'm' }).isDefault(); // => true
+   * LinePointGroup.of('m').settingWith({ symbol: 'm' }).isStandard(); // => true
    * ```
    */
   settingWith(query?: { readonly symbol?: string | undefined }): Setting<LinePointGroup> {
@@ -2199,17 +2199,17 @@ export class PlaneGroup {
   }
 
   /**
-   * The default setting, the setting ITA prints.
+   * The standard setting, the setting ITA prints.
    *
    * @example
    * ```ts
    * import { PlaneGroup } from 'symcrys';
    *
-   * PlaneGroup.of('pm').defaultSetting().fullSymbol(); // => 'p 1 m 1'
+   * PlaneGroup.of('pm').standardSetting().fullSymbol(); // => 'p 1 m 1'
    * ```
    */
-  defaultSetting(): Setting<PlaneGroup> {
-    return settingOf(this, call(() => native.key_default_setting('PlaneGroup', this.#position)));
+  standardSetting(): Setting<PlaneGroup> {
+    return settingOf(this, call(() => native.key_standard_setting('PlaneGroup', this.#position)));
   }
 
   /**
@@ -2222,7 +2222,7 @@ export class PlaneGroup {
    * ```ts
    * import { PlaneGroup } from 'symcrys';
    *
-   * PlaneGroup.of('p6').setting(1).isDefault(); // => true
+   * PlaneGroup.of('p6').setting(1).isStandard(); // => true
    * ```
    */
   setting(number: number): Setting<PlaneGroup> {
@@ -2231,7 +2231,7 @@ export class PlaneGroup {
 
   /**
    * The setting a query selects: the one its symbol names, its key or its short or full symbol;
-   * the default without a query.
+   * the standard setting without a query.
    *
    * @throws TypeError where the query is no object of the option `symbol` or the symbol no string; a
    * {@link SymcrysError} of the kind `Parse` for a symbol of no setting of the group.
@@ -2513,17 +2513,17 @@ export class FriezeGroup {
   }
 
   /**
-   * The default setting, the setting ITC Vol. E prints.
+   * The standard setting, the setting ITC Vol. E prints.
    *
    * @example
    * ```ts
    * import { FriezeGroup } from 'symcrys';
    *
-   * FriezeGroup.of('p11m').defaultSetting().symbol(); // => 'p11m'
+   * FriezeGroup.of('p11m').standardSetting().symbol(); // => 'p11m'
    * ```
    */
-  defaultSetting(): Setting<FriezeGroup> {
-    return settingOf(this, call(() => native.key_default_setting('FriezeGroup', this.#position)));
+  standardSetting(): Setting<FriezeGroup> {
+    return settingOf(this, call(() => native.key_standard_setting('FriezeGroup', this.#position)));
   }
 
   /**
@@ -2536,7 +2536,7 @@ export class FriezeGroup {
    * ```ts
    * import { FriezeGroup } from 'symcrys';
    *
-   * FriezeGroup.of('p211').setting(1).isDefault(); // => true
+   * FriezeGroup.of('p211').setting(1).isStandard(); // => true
    * ```
    */
   setting(number: number): Setting<FriezeGroup> {
@@ -2545,7 +2545,7 @@ export class FriezeGroup {
 
   /**
    * The setting a query selects: the one its symbol names, its key or its short or full symbol;
-   * the default without a query.
+   * the standard setting without a query.
    *
    * @throws TypeError where the query is no object of the option `symbol` or the symbol no string; a
    * {@link SymcrysError} of the kind `Parse` for a symbol of no setting of the group.
@@ -2790,17 +2790,17 @@ export class LineGroup {
   }
 
   /**
-   * The default setting, the only one.
+   * The standard setting, the only one.
    *
    * @example
    * ```ts
    * import { LineGroup } from 'symcrys';
    *
-   * LineGroup.of('pm').defaultSetting().symbol(); // => 'pm'
+   * LineGroup.of('pm').standardSetting().symbol(); // => 'pm'
    * ```
    */
-  defaultSetting(): Setting<LineGroup> {
-    return settingOf(this, call(() => native.key_default_setting('LineGroup', this.#position)));
+  standardSetting(): Setting<LineGroup> {
+    return settingOf(this, call(() => native.key_standard_setting('LineGroup', this.#position)));
   }
 
   /**
@@ -2822,7 +2822,7 @@ export class LineGroup {
 
   /**
    * The setting a query selects: the one its symbol names, its key or its short or full symbol;
-   * the default without a query.
+   * the standard setting without a query.
    *
    * @throws TypeError where the query is no object of the option `symbol` or the symbol no string; a
    * {@link SymcrysError} of the kind `Parse` for a symbol of no setting of the group.
@@ -2830,7 +2830,7 @@ export class LineGroup {
    * ```ts
    * import { LineGroup } from 'symcrys';
    *
-   * LineGroup.of('pm').settingWith({ symbol: 'pm' }).isDefault(); // => true
+   * LineGroup.of('pm').settingWith({ symbol: 'pm' }).isStandard(); // => true
    * ```
    */
   settingWith(query?: { readonly symbol?: string | undefined }): Setting<LineGroup> {
@@ -2904,7 +2904,7 @@ export type CatalogueKey =
  * import type { PointGroupKey } from 'symcrys';
  *
  * const key: PointGroupKey = LinePointGroup.of('m');
- * key.defaultSetting().operations().length; // => 2
+ * key.standardSetting().operations().length; // => 2
  * ```
  */
 export type PointGroupKey = CrystalClass | MagneticPointGroup | PlanePointGroup | LinePointGroup;
@@ -2921,7 +2921,7 @@ export type PointGroupKey = CrystalClass | MagneticPointGroup | PlanePointGroup 
  * import type { AffineGroupKey } from 'symcrys';
  *
  * const keys: AffineGroupKey[] = [PlaneGroup.of('p2'), FriezeGroup.of('p211'), LineGroup.of('pm')];
- * keys.map((k) => k.defaultSetting().operations().length); // => [2, 2, 2]
+ * keys.map((k) => k.standardSetting().operations().length); // => [2, 2, 2]
  * ```
  */
 export type AffineGroupKey = PlaneGroup | FriezeGroup | LineGroup;
@@ -2940,7 +2940,7 @@ export type AffineGroupKey = PlaneGroup | FriezeGroup | LineGroup;
  * import type { MagneticGroupKey } from 'symcrys';
  *
  * const key: MagneticGroupKey = MagneticPointGroup.of("41'");
- * key.defaultSetting().familyGroupMap().correspondence(); // => [0, 1, 2, 3, 0, 1, 2, 3]
+ * key.standardSetting().familyGroupMap().correspondence(); // => [0, 1, 2, 3, 0, 1, 2, 3]
  * ```
  */
 export type MagneticGroupKey = MagneticPointGroup;

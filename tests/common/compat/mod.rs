@@ -355,8 +355,8 @@ where
 {
     /// The setting with the 1-based index.
     fn setting(self, index: usize) -> symcrys::Result<Setting<Self>>;
-    /// The default setting.
-    fn default_setting(self) -> Setting<Self>;
+    /// The standard setting.
+    fn standard_setting(self) -> Setting<Self>;
     /// The setting a query of a symbol, axes and a unique axis selects, each optional.
     fn setting_with(
         self,
@@ -374,8 +374,8 @@ impl PointFamily for CrystalClass {
     fn setting(self, index: usize) -> symcrys::Result<Setting<Self>> {
         CrystalClass::setting(self, index)
     }
-    fn default_setting(self) -> Setting<Self> {
-        CrystalClass::default_setting(self)
+    fn standard_setting(self) -> Setting<Self> {
+        CrystalClass::standard_setting(self)
     }
     fn setting_with(
         self,
@@ -407,8 +407,8 @@ impl PointFamily for MagneticPointGroup {
     fn setting(self, index: usize) -> symcrys::Result<Setting<Self>> {
         MagneticPointGroup::setting(self, index)
     }
-    fn default_setting(self) -> Setting<Self> {
-        MagneticPointGroup::default_setting(self)
+    fn standard_setting(self) -> Setting<Self> {
+        MagneticPointGroup::standard_setting(self)
     }
     fn setting_with(
         self,

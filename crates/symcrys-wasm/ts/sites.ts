@@ -228,7 +228,7 @@ function groupFromJSON(listed: readonly unknown[], operation: string): readonly 
  * import { CrystalClass, Hkl } from 'symcrys';
  *
  * // The face (001) of 4mm: the pedion, fixed by all eight operations.
- * const site = CrystalClass.of('4mm').defaultSetting().siteSymmetry(new Hkl(0, 0, 1));
+ * const site = CrystalClass.of('4mm').standardSetting().siteSymmetry(new Hkl(0, 0, 1));
  * [site.multiplicity, site.operations.length, site.isGeneral]; // => [1, 8, false]
  * ```
  */
@@ -241,9 +241,9 @@ export class SiteSymmetry<X extends Site, O> {
    * ```ts
    * import { CrystalClass, Uvw } from 'symcrys';
    *
-   * CrystalClass.of('mmm').defaultSetting().siteSymmetry(new Uvw(1, 0, 0)).site.toString(); // => '[100]'
+   * CrystalClass.of('mmm').standardSetting().siteSymmetry(new Uvw(1, 0, 0)).site.toString(); // => '[100]'
    * // 10⁻⁶ from the twofold axis along z, the line 0,0,z.
-   * CrystalClass.of('mmm').defaultSetting().siteSymmetry([1e-6, 0, 0.5]).site; // => [0, 0, 0.5]
+   * CrystalClass.of('mmm').standardSetting().siteSymmetry([1e-6, 0, 0.5]).site; // => [0, 0, 0.5]
    * ```
    */
   readonly site: X;
@@ -256,7 +256,7 @@ export class SiteSymmetry<X extends Site, O> {
    * ```ts
    * import { CrystalClass, Uvw } from 'symcrys';
    *
-   * CrystalClass.of('mmm').defaultSetting().siteSymmetry(new Uvw(0, 0, 1)).operations; // => [0, 1, 6, 7]
+   * CrystalClass.of('mmm').standardSetting().siteSymmetry(new Uvw(0, 0, 1)).operations; // => [0, 1, 6, 7]
    * ```
    */
   readonly operations: readonly number[];
@@ -270,7 +270,7 @@ export class SiteSymmetry<X extends Site, O> {
    * ```ts
    * import { CrystalClass, Uvw } from 'symcrys';
    *
-   * CrystalClass.of('mmm').defaultSetting().siteSymmetry(new Uvw(0, 0, 1)).group.map(String); // => ['x,y,z', '-x,-y,z', 'x,-y,z', '-x,y,z']
+   * CrystalClass.of('mmm').standardSetting().siteSymmetry(new Uvw(0, 0, 1)).group.map(String); // => ['x,y,z', '-x,-y,z', 'x,-y,z', '-x,y,z']
    * ```
    */
   readonly group: readonly O[];
@@ -283,9 +283,9 @@ export class SiteSymmetry<X extends Site, O> {
    * ```ts
    * import { PlaneGroup, PlanePointGroup, Rational, Uvw } from 'symcrys';
    *
-   * PlanePointGroup.of('m').defaultSetting().siteSymmetry(new Uvw(0, 1)).translations; // => [[0, 0], [0, 0]]
+   * PlanePointGroup.of('m').standardSetting().siteSymmetry(new Uvw(0, 1)).translations; // => [[0, 0], [0, 0]]
    * // -y,-x maps 1/3,2/3 of p4mm onto -2/3,-1/3, which the translation (1, 1) brings back.
-   * const site = PlaneGroup.of('p4mm').defaultSetting().siteSymmetry([new Rational(1, 3), new Rational(2, 3)]);
+   * const site = PlaneGroup.of('p4mm').standardSetting().siteSymmetry([new Rational(1, 3), new Rational(2, 3)]);
    * site.translations; // => [[0, 0], [1, 1]]
    * ```
    */
@@ -299,7 +299,7 @@ export class SiteSymmetry<X extends Site, O> {
    * ```ts
    * import { CrystalClass, Hkl } from 'symcrys';
    *
-   * CrystalClass.of('m-3m').defaultSetting().siteSymmetry(new Hkl(1, 1, 1)).multiplicity; // => 8
+   * CrystalClass.of('m-3m').standardSetting().siteSymmetry(new Hkl(1, 1, 1)).multiplicity; // => 8
    * ```
    */
   readonly multiplicity: number;
@@ -312,7 +312,7 @@ export class SiteSymmetry<X extends Site, O> {
    * ```ts
    * import { CrystalClass, Hkl } from 'symcrys';
    *
-   * CrystalClass.of('m-3m').defaultSetting().siteSymmetry(new Hkl(1, 2, 3)).isGeneral; // => true
+   * CrystalClass.of('m-3m').standardSetting().siteSymmetry(new Hkl(1, 2, 3)).isGeneral; // => true
    * ```
    */
   readonly isGeneral: boolean;
@@ -358,9 +358,9 @@ export class SiteSymmetry<X extends Site, O> {
    * ```ts
    * import { CrystalClass, Hkl, PlaneGroup, Rational, SiteSymmetry } from 'symcrys';
    *
-   * const site = CrystalClass.of('-42m').defaultSetting().siteSymmetry(new Hkl(1, 1, 0));
+   * const site = CrystalClass.of('-42m').standardSetting().siteSymmetry(new Hkl(1, 1, 0));
    * SiteSymmetry.fromJSON(JSON.parse(JSON.stringify(site))).equals(site); // => true
-   * const point = PlaneGroup.of('p4mm').defaultSetting().siteSymmetry([new Rational(1, 2), Rational.ZERO]);
+   * const point = PlaneGroup.of('p4mm').standardSetting().siteSymmetry([new Rational(1, 2), Rational.ZERO]);
    * SiteSymmetry.fromJSON(JSON.parse(JSON.stringify(point))).equals(point); // => true
    * ```
    */
@@ -457,14 +457,14 @@ export class SiteSymmetry<X extends Site, O> {
   /**
    * The point group of the site-symmetry group: its linear parts, identified as a point group of
    * the catalogue of the dimension of the site, with the change of basis (P, 0) that carries its
-   * default setting onto them, and the correspondence, in the order of
+   * standard setting onto them, and the correspondence, in the order of
    * {@link SiteSymmetry.group}. Of a point of a group with translations the point group acts
    * about the point (ITA 2016 § 1.3.3.1, p. 28); that of a site of a frieze group is a plane point
    * group.
    *
    * Of a Cartesian direction under a Cartesian group, the operations of the site-symmetry group
    * as their {@link CartesianGroup} identifies them ({@link CartesianGroup.pointGroup}), with the
-   * orientation that turns the default setting onto them; `undefined` for a group that is not
+   * orientation that turns the standard setting onto them; `undefined` for a group that is not
    * crystallographic.
    *
    * Operations with time reversal give a magnetic point group, white, grey or black-and-white, the
@@ -481,7 +481,7 @@ export class SiteSymmetry<X extends Site, O> {
    * import { CrystalClass, Hkl } from 'symcrys';
    *
    * // The face (110) of -42m keeps the mirror normal to [1-10]: its point group is m.
-   * const identified = CrystalClass.of('-42m').defaultSetting().siteSymmetry(new Hkl(1, 1, 0)).pointGroup();
+   * const identified = CrystalClass.of('-42m').standardSetting().siteSymmetry(new Hkl(1, 1, 0)).pointGroup();
    * identified.key().toString(); // => 'm'
    * ```
    * @example
@@ -490,14 +490,14 @@ export class SiteSymmetry<X extends Site, O> {
    *
    * // The point 1/2,0 of p4mm, the position c of site symmetry 2mm. (ITA 2016, p. 186.)
    * const half = new Rational(1, 2);
-   * PlaneGroup.of('p4mm').defaultSetting().siteSymmetry([half, Rational.ZERO]).pointGroup().key().toString(); // => '2mm'
+   * PlaneGroup.of('p4mm').standardSetting().siteSymmetry([half, Rational.ZERO]).pointGroup().key().toString(); // => '2mm'
    * ```
    * @example
    * ```ts
    * import { CrystalClass } from 'symcrys';
    *
    * // The direction [110] of m-3m has the site symmetry mm2 (ITA 2016 Table 3.2.3.2, p. 769).
-   * const site = CrystalClass.of('m-3m').defaultSetting().cartesianGroup().siteSymmetry([1, 1, 0]);
+   * const site = CrystalClass.of('m-3m').standardSetting().cartesianGroup().siteSymmetry([1, 1, 0]);
    * site.pointGroup()?.key().toString(); // => 'mm2'
    * ```
    * @example
@@ -590,8 +590,8 @@ export class SiteSymmetry<X extends Site, O> {
    * ```ts
    * import { LineGroup, LinePointGroup, Uvw } from 'symcrys';
    *
-   * JSON.stringify(LinePointGroup.of('1').defaultSetting().siteSymmetry(new Uvw(1))); // => '{"site":{"indices":[1]},"siteType":"Uvw","operations":[0],"group":[{"linear":[[1]]}],"translations":[[0]],"multiplicity":1,"isGeneral":true}'
-   * JSON.stringify(LineGroup.of('p1').defaultSetting().siteSymmetry([0.25])); // => '{"site":[0.25],"operations":[0],"group":[{"linear":[[1]],"translation":[{"numerator":0,"denominator":1}]}],"translations":[[0]],"multiplicity":1,"isGeneral":true}'
+   * JSON.stringify(LinePointGroup.of('1').standardSetting().siteSymmetry(new Uvw(1))); // => '{"site":{"indices":[1]},"siteType":"Uvw","operations":[0],"group":[{"linear":[[1]]}],"translations":[[0]],"multiplicity":1,"isGeneral":true}'
+   * JSON.stringify(LineGroup.of('p1').standardSetting().siteSymmetry([0.25])); // => '{"site":[0.25],"operations":[0],"group":[{"linear":[[1]],"translation":[{"numerator":0,"denominator":1}]}],"translations":[[0]],"multiplicity":1,"isGeneral":true}'
    * ```
    */
   toJSON(): {
@@ -624,7 +624,7 @@ export class SiteSymmetry<X extends Site, O> {
    * ```ts
    * import { CrystalClass, Hkl, Uvw } from 'symcrys';
    *
-   * const s = CrystalClass.of('6mm').defaultSetting();
+   * const s = CrystalClass.of('6mm').standardSetting();
    * s.siteSymmetry(new Hkl(0, 0, 1)).equals(s.siteSymmetry(new Hkl(0, 0, 1))); // => true
    * s.siteSymmetry(new Hkl(0, 0, 1)).equals(s.siteSymmetry(new Uvw(0, 0, 1))); // => false
    * ```
@@ -665,7 +665,7 @@ export function orbitOf(type: SiteType, data: Float64Array): readonly OrbitEntry
  * import { CrystalClass, Hkl } from 'symcrys';
  *
  * // The tetragonal prism {100} of 4/mmm.
- * CrystalClass.of('4/mmm').defaultSetting().orbit(new Hkl(1, 0, 0)).map((e) => String(e.image)); // => ['(100)', '(-100)', '(010)', '(0-10)']
+ * CrystalClass.of('4/mmm').standardSetting().orbit(new Hkl(1, 0, 0)).map((e) => String(e.image)); // => ['(100)', '(-100)', '(010)', '(0-10)']
  * ```
  */
 export class OrbitEntry<X> {
@@ -677,8 +677,8 @@ export class OrbitEntry<X> {
    * ```ts
    * import { LineGroup, PlanePointGroup, Rational, Uvw } from 'symcrys';
    *
-   * PlanePointGroup.of('3').defaultSetting().orbit(new Uvw(1, 0))[1]?.image.toString(); // => '[01]'
-   * LineGroup.of('pm').defaultSetting().orbit([new Rational(1, 4)])[1]?.image.map(String); // => ['3/4']
+   * PlanePointGroup.of('3').standardSetting().orbit(new Uvw(1, 0))[1]?.image.toString(); // => '[01]'
+   * LineGroup.of('pm').standardSetting().orbit([new Rational(1, 4)])[1]?.image.map(String); // => ['3/4']
    * ```
    */
   readonly image: X;
@@ -690,7 +690,7 @@ export class OrbitEntry<X> {
    * ```ts
    * import { CrystalClass, Uvw } from 'symcrys';
    *
-   * CrystalClass.of('mmm').defaultSetting().orbit(new Uvw(0, 0, 1)).map((e) => e.operations); // => [[0, 1, 6, 7], [2, 3, 4, 5]]
+   * CrystalClass.of('mmm').standardSetting().orbit(new Uvw(0, 0, 1)).map((e) => e.operations); // => [[0, 1, 6, 7], [2, 3, 4, 5]]
    * ```
    */
   readonly operations: readonly number[];
@@ -744,8 +744,8 @@ export class OrbitEntry<X> {
    * ```ts
    * import { LinePointGroup, Hkl } from 'symcrys';
    *
-   * JSON.stringify(LinePointGroup.of('m').defaultSetting().orbit(new Hkl(1))[1]); // => '{"image":{"indices":[-1]},"imageType":"Hkl","operations":[1]}'
-   * JSON.stringify(LinePointGroup.of('m').defaultSetting().orbit([0.5])[1]); // => '{"image":[-0.5],"operations":[1]}'
+   * JSON.stringify(LinePointGroup.of('m').standardSetting().orbit(new Hkl(1))[1]); // => '{"image":{"indices":[-1]},"imageType":"Hkl","operations":[1]}'
+   * JSON.stringify(LinePointGroup.of('m').standardSetting().orbit([0.5])[1]); // => '{"image":[-0.5],"operations":[1]}'
    * ```
    */
   toJSON(): { image: X; imageType?: 'Uvw' | 'Hkl'; operations: readonly number[] } {
@@ -766,7 +766,7 @@ export class OrbitEntry<X> {
    * ```ts
    * import { CrystalClass, Uvw } from 'symcrys';
    *
-   * const [a, b] = CrystalClass.of('2').defaultSetting().orbit(new Uvw(1, 0, 0));
+   * const [a, b] = CrystalClass.of('2').standardSetting().orbit(new Uvw(1, 0, 0));
    * a?.equals(a); // => true
    * a?.equals(b!); // => false
    * ```
@@ -792,7 +792,7 @@ export function identifiedOf<T>(type: Function & { readonly prototype: T }, data
 
 /**
  * A point group identified as a point group of the catalogue: its key, the setting whose
- * operations the operations identified are, the change of basis (P, 0) that carries the default
+ * operations the operations identified are, the change of basis (P, 0) that carries the standard
  * setting onto them, and the correspondence of the operations. `K` is the type of the key. A
  * result that holds the data the crate gave.
  *
@@ -802,15 +802,15 @@ export function identifiedOf<T>(type: Function & { readonly prototype: T }, data
  * ```ts
  * import { CrystalClass, Hkl } from 'symcrys';
  *
- * const surface = CrystalClass.of('m-3m').defaultSetting().siteSymmetry(new Hkl(0, 0, 1)).pointGroup();
+ * const surface = CrystalClass.of('m-3m').standardSetting().siteSymmetry(new Hkl(0, 0, 1)).pointGroup();
  * surface.key().toString(); // => '4mm'
- * surface.setting()?.isDefault(); // => true
+ * surface.setting()?.isStandard(); // => true
  * ```
  */
 export class Identified<K extends PointGroupKey> {
   readonly #key: K;
   readonly #setting: Setting<K> | undefined;
-  readonly #change: CoordinateChange;
+  readonly #changeFromStandard: CoordinateChange;
   readonly #correspondence: readonly number[];
 
   private constructor(
@@ -825,15 +825,15 @@ export class Identified<K extends PointGroupKey> {
     }
     this.#key = key;
     this.#setting = setting;
-    this.#change = change;
+    this.#changeFromStandard = change;
     this.#correspondence = correspondence;
     Object.freeze(this);
   }
 
   /**
-   * Reads the JSON form that {@link Identified.toJSON} writes, `{ key, setting?, change,
-   * correspondence }`, in the family `type`: the key and the setting as their JSON forms, the
-   * change as that of a `CoordinateChange`.
+   * Reads the JSON form that {@link Identified.toJSON} writes,
+   * `{ key, setting?, changeFromStandard, correspondence }`, in the family `type`: the key and the
+   * setting as their JSON forms, the change as that of a `CoordinateChange`.
    *
    * @throws TypeError where `type` is no class of keys of a point group or `json` no object of
    * the fields of their types; a `RangeError` for a setting of another group than the key, a
@@ -845,7 +845,7 @@ export class Identified<K extends PointGroupKey> {
    * ```ts
    * import { CrystalClass, Hkl, Identified } from 'symcrys';
    *
-   * const identified = CrystalClass.of('mmm').defaultSetting().siteSymmetry(new Hkl(1, 1, 0)).pointGroup();
+   * const identified = CrystalClass.of('mmm').standardSetting().siteSymmetry(new Hkl(1, 1, 0)).pointGroup();
    * Identified.fromJSON(CrystalClass, JSON.parse(JSON.stringify(identified))).equals(identified); // => true
    * ```
    */
@@ -856,11 +856,11 @@ export class Identified<K extends PointGroupKey> {
       const fields = jsonObject(
         json,
         'Identified',
-        '{ key, setting?, change, correspondence }',
+        '{ key, setting?, changeFromStandard, correspondence }',
         operation,
       );
       const { key, setting } = keyAndSetting<K>(type, family, fields, operation);
-      const change = changeOfFamily(fields['change'], family, operation);
+      const change = changeOfFamily(fields['changeFromStandard'], family, operation);
       const correspondence = correspondenceOf(fields['correspondence'], key, true, operation);
       return given(Identified, key, setting, change, correspondence) as Identified<K>;
     });
@@ -874,7 +874,7 @@ export class Identified<K extends PointGroupKey> {
    * import { PlanePointGroup, Uvw } from 'symcrys';
    *
    * // The direction [10] of the plane, in the mirror line of 2mm, keeps the reflection of the line.
-   * PlanePointGroup.of('2mm').defaultSetting().siteSymmetry(new Uvw(1, 0)).pointGroup().key().toString(); // => 'm'
+   * PlanePointGroup.of('2mm').standardSetting().siteSymmetry(new Uvw(1, 0)).pointGroup().key().toString(); // => 'm'
    * ```
    */
   key(): K {
@@ -889,7 +889,7 @@ export class Identified<K extends PointGroupKey> {
    * ```ts
    * import { CrystalClass, Hkl } from 'symcrys';
    *
-   * CrystalClass.of('m-3m').defaultSetting().siteSymmetry(new Hkl(1, 1, 1)).pointGroup().setting()?.toString(); // => '3 m, rhombohedral axes'
+   * CrystalClass.of('m-3m').standardSetting().siteSymmetry(new Hkl(1, 1, 1)).pointGroup().setting()?.toString(); // => '3 m, rhombohedral axes'
    * ```
    */
   setting(): Setting<K> | undefined {
@@ -897,29 +897,29 @@ export class Identified<K extends PointGroupKey> {
   }
 
   /**
-   * The change of basis (P, 0) that carries the default setting onto the operations identified;
-   * the identity where they are those of the default setting.
+   * The change of basis (P, 0) that carries the standard setting onto the operations identified;
+   * the identity where they are those of the standard setting.
    *
    * @example
    * ```ts
    * import { CrystalClass, Hkl } from 'symcrys';
    *
-   * CrystalClass.of('m-3m').defaultSetting().siteSymmetry(new Hkl(0, 0, 1)).pointGroup().change().linearPart().map((r) => r.map(String)); // => [['1', '0', '0'], ['0', '1', '0'], ['0', '0', '1']]
+   * CrystalClass.of('m-3m').standardSetting().siteSymmetry(new Hkl(0, 0, 1)).pointGroup().changeFromStandard().linearPart().map((r) => r.map(String)); // => [['1', '0', '0'], ['0', '1', '0'], ['0', '0', '1']]
    * ```
    */
-  change(): CoordinateChange {
-    return this.#change;
+  changeFromStandard(): CoordinateChange {
+    return this.#changeFromStandard;
   }
 
   /**
    * For each operation identified, in its order, the 0-based index of the operation of the
-   * default setting that the change carries onto it.
+   * standard setting that the change carries onto it.
    *
    * @example
    * ```ts
    * import { CrystalClass, Hkl } from 'symcrys';
    *
-   * CrystalClass.of('4/mmm').defaultSetting().siteSymmetry(new Hkl(0, 0, 1)).pointGroup().correspondence().length; // => 8
+   * CrystalClass.of('4/mmm').standardSetting().siteSymmetry(new Hkl(0, 0, 1)).pointGroup().correspondence().length; // => 8
    * ```
    */
   correspondence(): readonly number[] {
@@ -935,14 +935,14 @@ export class Identified<K extends PointGroupKey> {
    * ```ts
    * import { LinePointGroup, Hkl } from 'symcrys';
    *
-   * JSON.stringify(LinePointGroup.of('m').defaultSetting().siteSymmetry(new Hkl(1)).pointGroup()); // => '{"key":"1","setting":"1","change":{"linear":[[{"numerator":1,"denominator":1}]],"shift":[{"numerator":0,"denominator":1}]},"correspondence":[0]}'
+   * JSON.stringify(LinePointGroup.of('m').standardSetting().siteSymmetry(new Hkl(1)).pointGroup()); // => '{"key":"1","setting":"1","changeFromStandard":{"linear":[[{"numerator":1,"denominator":1}]],"shift":[{"numerator":0,"denominator":1}]},"correspondence":[0]}'
    * ```
    */
-  toJSON(): { key: K; setting?: Setting<K>; change: CoordinateChange; correspondence: readonly number[] } {
+  toJSON(): { key: K; setting?: Setting<K>; changeFromStandard: CoordinateChange; correspondence: readonly number[] } {
     return {
       key: this.#key,
       ...optional('setting', this.#setting),
-      change: this.#change,
+      changeFromStandard: this.#changeFromStandard,
       correspondence: this.#correspondence,
     };
   }
@@ -956,7 +956,7 @@ export class Identified<K extends PointGroupKey> {
    * ```ts
    * import { CrystalClass, Hkl } from 'symcrys';
    *
-   * const s = CrystalClass.of('m-3m').defaultSetting();
+   * const s = CrystalClass.of('m-3m').standardSetting();
    * s.siteSymmetry(new Hkl(1, 0, 0)).pointGroup().equals(s.siteSymmetry(new Hkl(0, 0, 1)).pointGroup()); // => false
    * ```
    */
@@ -966,7 +966,7 @@ export class Identified<K extends PointGroupKey> {
       familyOf(o.#key) === familyOf(this.#key) &&
       o.#key === this.#key &&
       sameOptional(this.#setting, o.#setting, (a, b) => a.equals(b)) &&
-      this.#change.equals(o.#change) &&
+      this.#changeFromStandard.equals(o.#changeFromStandard) &&
       sameNumbers(this.#correspondence, o.#correspondence)
     );
   }

@@ -40,7 +40,7 @@ import { GIVEN, describe, frozen, given, instance, jsonObject, onlyOf, optional,
  * import { PlaneGroup } from 'symcrys';
  * import type { SymmetryElementKind } from 'symcrys';
  *
- * const kinds: SymmetryElementKind[] = PlaneGroup.of('p2mg').defaultSetting().symmetryElements().map((e) => e.kind);
+ * const kinds: SymmetryElementKind[] = PlaneGroup.of('p2mg').standardSetting().symmetryElements().map((e) => e.kind);
  * kinds; // => ['Rotation', 'Rotation', 'Rotation', 'Rotation', 'Mirror', 'Mirror', 'Glide', 'Glide']
  * ```
  */
@@ -141,7 +141,7 @@ function elementInput(e: SymmetryElement, operation: string): Float64Array {
  *
  * // p2mg: the twofold points 0,0 and 1/2,0, the mirror lines 1/4,y and 3/4,y and the glide line
  * // x,0 (ITC Vol. E, p. 38).
- * FriezeGroup.of('p2mg').defaultSetting().symmetryElements().map((e) => `${e.kind} ${e.location}`); // => ['Rotation 0,0', 'Rotation 1/2,0', 'Mirror 1/4,y', 'Mirror 3/4,y', 'Glide x,0']
+ * FriezeGroup.of('p2mg').standardSetting().symmetryElements().map((e) => `${e.kind} ${e.location}`); // => ['Rotation 0,0', 'Rotation 1/2,0', 'Mirror 1/4,y', 'Mirror 3/4,y', 'Glide x,0']
  * ```
  */
 export class SymmetryElement {
@@ -152,7 +152,7 @@ export class SymmetryElement {
    * ```ts
    * import { LineGroup } from 'symcrys';
    *
-   * LineGroup.of('pm').defaultSetting().symmetryElements()[0]?.kind; // => 'Mirror'
+   * LineGroup.of('pm').standardSetting().symmetryElements()[0]?.kind; // => 'Mirror'
    * ```
    */
   readonly kind: SymmetryElementKind;
@@ -165,7 +165,7 @@ export class SymmetryElement {
    * ```ts
    * import { PlaneGroup } from 'symcrys';
    *
-   * PlaneGroup.of('p6').defaultSetting().symmetryElements().map((e) => e.n); // => [6, 3, 3, 2, 2, 2]
+   * PlaneGroup.of('p6').standardSetting().symmetryElements().map((e) => e.n); // => [6, 3, 3, 2, 2, 2]
    * ```
    */
   readonly n: number;
@@ -178,7 +178,7 @@ export class SymmetryElement {
    * ```ts
    * import { PlaneGroup } from 'symcrys';
    *
-   * PlaneGroup.of('pg').defaultSetting().symmetryElements()[0]?.location.toString(); // => '0,y'
+   * PlaneGroup.of('pg').standardSetting().symmetryElements()[0]?.location.toString(); // => '0,y'
    * ```
    */
   readonly location: Coordinates;
@@ -192,7 +192,7 @@ export class SymmetryElement {
    * ```ts
    * import { PlaneGroup } from 'symcrys';
    *
-   * PlaneGroup.of('pm').defaultSetting().symmetryElements()[0]?.axis?.toString(); // => '[10]'
+   * PlaneGroup.of('pm').standardSetting().symmetryElements()[0]?.axis?.toString(); // => '[10]'
    * ```
    */
   readonly axis: Uvw | undefined;
@@ -205,7 +205,7 @@ export class SymmetryElement {
    * ```ts
    * import { PlaneGroup } from 'symcrys';
    *
-   * PlaneGroup.of('pg').defaultSetting().symmetryElements()[0]?.intrinsicTranslation?.map(String); // => ['0', '1/2']
+   * PlaneGroup.of('pg').standardSetting().symmetryElements()[0]?.intrinsicTranslation?.map(String); // => ['0', '1/2']
    * ```
    */
   readonly intrinsicTranslation: readonly Rational[] | undefined;
@@ -217,7 +217,7 @@ export class SymmetryElement {
    * ```ts
    * import { CrystalClass } from 'symcrys';
    *
-   * CrystalClass.of('-4').defaultSetting().symmetryElements()[0]?.inversionPoint?.map(String); // => ['0', '0', '0']
+   * CrystalClass.of('-4').standardSetting().symmetryElements()[0]?.inversionPoint?.map(String); // => ['0', '0', '0']
    * ```
    */
   readonly inversionPoint: readonly Rational[] | undefined;
@@ -230,7 +230,7 @@ export class SymmetryElement {
    * ```ts
    * import { PlaneGroup } from 'symcrys';
    *
-   * PlaneGroup.of('p4').defaultSetting().symmetryElements()[0]?.hasTimeReversal; // => false
+   * PlaneGroup.of('p4').standardSetting().symmetryElements()[0]?.hasTimeReversal; // => false
    * ```
    */
   readonly hasTimeReversal: boolean;
@@ -270,7 +270,7 @@ export class SymmetryElement {
    * ```ts
    * import { PlaneGroup, SymmetryElement } from 'symcrys';
    *
-   * const [glide] = PlaneGroup.of('pg').defaultSetting().symmetryElements();
+   * const [glide] = PlaneGroup.of('pg').standardSetting().symmetryElements();
    * SymmetryElement.fromJSON(JSON.parse(JSON.stringify(glide))).equals(glide!); // => true
    * ```
    */
@@ -333,7 +333,7 @@ export class SymmetryElement {
    * ```ts
    * import { PlaneGroup } from 'symcrys';
    *
-   * PlaneGroup.of('p2mm').defaultSetting().symmetryElements().map((e) => e.dimension()); // => [0, 0, 0, 0, 1, 1, 1, 1]
+   * PlaneGroup.of('p2mm').standardSetting().symmetryElements().map((e) => e.dimension()); // => [0, 0, 0, 0, 1, 1, 1, 1]
    * ```
    */
   dimension(): number {
@@ -350,7 +350,7 @@ export class SymmetryElement {
    * ```ts
    * import { LineGroup } from 'symcrys';
    *
-   * JSON.stringify(LineGroup.of('pm').defaultSetting().symmetryElements()[0]); // => '{"kind":"Mirror","n":2,"location":{"linear":[[0]],"constant":[{"numerator":0,"denominator":1}]},"axis":{"indices":[1]},"hasTimeReversal":false}'
+   * JSON.stringify(LineGroup.of('pm').standardSetting().symmetryElements()[0]); // => '{"kind":"Mirror","n":2,"location":{"linear":[[0]],"constant":[{"numerator":0,"denominator":1}]},"axis":{"indices":[1]},"hasTimeReversal":false}'
    * ```
    */
   toJSON(): {
@@ -382,7 +382,7 @@ export class SymmetryElement {
    * ```ts
    * import { PlaneGroup } from 'symcrys';
    *
-   * const [a, b] = PlaneGroup.of('p2mm').defaultSetting().symmetryElements();
+   * const [a, b] = PlaneGroup.of('p2mm').standardSetting().symmetryElements();
    * a?.equals(a); // => true
    * a?.equals(b!); // => false
    * ```
@@ -414,7 +414,7 @@ export class SymmetryElement {
  * import type { Inequality } from 'symcrys';
  *
  * // 0 ≤ x ≤ 1/2 of p2mm: −x ≤ 0 and 2x ≤ 1.
- * const inequalities: readonly Inequality[] = FriezeGroup.of('p2mm').defaultSetting().asymmetricUnit().inequalities();
+ * const inequalities: readonly Inequality[] = FriezeGroup.of('p2mm').standardSetting().asymmetricUnit().inequalities();
  * inequalities.slice(0, 2); // => [{ coefficients: [-1, 0], bound: 0 }, { coefficients: [2, 0], bound: 1 }]
  * ```
  */
@@ -436,7 +436,7 @@ export interface Inequality {
  * import type { Facet } from 'symcrys';
  *
  * // The end points 0 and 1/2 of the asymmetric unit of pm.
- * const facets: readonly Facet[] = LineGroup.of('pm').defaultSetting().asymmetricUnit().facets();
+ * const facets: readonly Facet[] = LineGroup.of('pm').standardSetting().asymmetricUnit().facets();
  * facets; // => [{ inequality: 0, vertices: [0] }, { inequality: 1, vertices: [1] }]
  * ```
  */
@@ -477,7 +477,7 @@ export function unitOf(data: Float64Array): AsymmetricUnit {
  * import { PlaneGroup } from 'symcrys';
  *
  * // p4mm: 0 ≤ x ≤ 1/2; 0 ≤ y ≤ 1/2; x ≤ y (ITA 2016, p. 186), the triangle 0,0; 1/2,1/2; 0,1/2.
- * const unit = PlaneGroup.of('p4mm').defaultSetting().asymmetricUnit();
+ * const unit = PlaneGroup.of('p4mm').standardSetting().asymmetricUnit();
  * unit.vertices().map((v) => v.map(String).join(',')); // => ['0,0', '1/2,1/2', '0,1/2']
  * ```
  */
@@ -521,7 +521,7 @@ export class AsymmetricUnit {
    * ```ts
    * import { AsymmetricUnit, PlaneGroup } from 'symcrys';
    *
-   * const unit = PlaneGroup.of('p3m1').defaultSetting().asymmetricUnit();
+   * const unit = PlaneGroup.of('p3m1').standardSetting().asymmetricUnit();
    * AsymmetricUnit.fromJSON(JSON.parse(JSON.stringify(unit))).equals(unit); // => true
    * ```
    */
@@ -604,7 +604,7 @@ export class AsymmetricUnit {
    * ```ts
    * import { PlaneGroup } from 'symcrys';
    *
-   * PlaneGroup.of('p4mm').defaultSetting().asymmetricUnit().edges(); // => [4, 3, 0]
+   * PlaneGroup.of('p4mm').standardSetting().asymmetricUnit().edges(); // => [4, 3, 0]
    * ```
    */
   edges(): readonly number[] {
@@ -621,7 +621,7 @@ export class AsymmetricUnit {
    * import { LineGroup } from 'symcrys';
    *
    * // 0 ≤ x ≤ 1/2 of pm (Litvin 2007, Table 3-1D).
-   * LineGroup.of('pm').defaultSetting().asymmetricUnit().inequalities(); // => [{ coefficients: [-1], bound: 0 }, { coefficients: [2], bound: 1 }]
+   * LineGroup.of('pm').standardSetting().asymmetricUnit().inequalities(); // => [{ coefficients: [-1], bound: 0 }, { coefficients: [2], bound: 1 }]
    * ```
    */
   inequalities(): readonly Inequality[] {
@@ -636,7 +636,7 @@ export class AsymmetricUnit {
    * ```ts
    * import { LineGroup } from 'symcrys';
    *
-   * LineGroup.of('pm').defaultSetting().asymmetricUnit().vertices().map((v) => v.map(String)); // => [['0'], ['1/2']]
+   * LineGroup.of('pm').standardSetting().asymmetricUnit().vertices().map((v) => v.map(String)); // => [['0'], ['1/2']]
    * ```
    */
   vertices(): readonly (readonly Rational[])[] {
@@ -651,7 +651,7 @@ export class AsymmetricUnit {
    * ```ts
    * import { PlaneGroup } from 'symcrys';
    *
-   * PlaneGroup.of('p4mm').defaultSetting().asymmetricUnit().facets().length; // => 3
+   * PlaneGroup.of('p4mm').standardSetting().asymmetricUnit().facets().length; // => 3
    * ```
    */
   facets(): readonly Facet[] {
@@ -667,7 +667,7 @@ export class AsymmetricUnit {
    * import { FriezeGroup } from 'symcrys';
    *
    * // The half-strip 0 ≤ x ≤ 1/2, 0 ≤ y of p2mm.
-   * FriezeGroup.of('p2mm').defaultSetting().asymmetricUnit().directions(); // => [[0, 1]]
+   * FriezeGroup.of('p2mm').standardSetting().asymmetricUnit().directions(); // => [[0, 1]]
    * ```
    */
   directions(): readonly (readonly number[])[] {
@@ -682,7 +682,7 @@ export class AsymmetricUnit {
    * ```ts
    * import { LineGroup } from 'symcrys';
    *
-   * JSON.stringify(LineGroup.of('p1').defaultSetting().asymmetricUnit()); // => '{"inequalities":[{"coefficients":[-1],"bound":0},{"coefficients":[1],"bound":1}],"vertices":[[{"numerator":0,"denominator":1}],[{"numerator":1,"denominator":1}]],"facets":[{"inequality":0,"vertices":[0]},{"inequality":1,"vertices":[1]}],"directions":[]}'
+   * JSON.stringify(LineGroup.of('p1').standardSetting().asymmetricUnit()); // => '{"inequalities":[{"coefficients":[-1],"bound":0},{"coefficients":[1],"bound":1}],"vertices":[[{"numerator":0,"denominator":1}],[{"numerator":1,"denominator":1}]],"facets":[{"inequality":0,"vertices":[0]},{"inequality":1,"vertices":[1]}],"directions":[]}'
    * ```
    */
   toJSON(): {
@@ -709,7 +709,7 @@ export class AsymmetricUnit {
    * ```ts
    * import { FriezeGroup } from 'symcrys';
    *
-   * const unit = (symbol: string) => FriezeGroup.of(symbol).defaultSetting().asymmetricUnit();
+   * const unit = (symbol: string) => FriezeGroup.of(symbol).standardSetting().asymmetricUnit();
    * unit('p11m').equals(unit('p11g')); // => true
    * unit('p11m').equals(unit('p1')); // => false
    * ```

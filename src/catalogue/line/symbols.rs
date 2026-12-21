@@ -53,9 +53,9 @@ impl SymbolFamily for LineGroup {
     /// reflection.
     fn compute(key: Self) -> Symbols {
         affine_symbols(
-            key.default_setting().operations(),
-            key.default_setting().point_group_map(),
-            key.default_setting().coordinate_system(),
+            key.standard_setting().operations(),
+            key.standard_setting().point_group_map(),
+            key.standard_setting().coordinate_system(),
             CONVENTIONS,
             AffineStyle {
                 letter: 'p',

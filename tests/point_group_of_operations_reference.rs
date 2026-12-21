@@ -1,7 +1,7 @@
 //! The change of basis of the point group of a caller's operations leads to the cell ITA prints for
 //! a centred lattice: a crystal class in a primitive basis of the lattices I and F, and in the
 //! primitive rhombohedral cell, has the conventional cell of ITA Table 1.5.1.1 (rows 7, 8 and 16,
-//! pp. 77–78) as its smallest cell of the form of the default setting; `31m`, whose default
+//! pp. 77–78) as its smallest cell of the form of the standard setting; `31m`, whose standard
 //! setting is `3m1`, has the triple hexagonal cell H (row 25, p. 79).
 
 mod common;
@@ -87,7 +87,7 @@ fn a_crystal_class_in_a_primitive_cell_of_a_centred_lattice_has_the_conventional
     for (number, class, primitive, conventional) in cases {
         let change = CoordinateChange::from_linear(primitive).unwrap();
         let ops: Vec<AffineOp<3>> = class
-            .default_setting()
+            .standard_setting()
             .operations()
             .iter()
             .map(|op| {
@@ -97,15 +97,18 @@ fn a_crystal_class_in_a_primitive_cell_of_a_centred_lattice_has_the_conventional
             .collect();
         let found = AffineGroup::new(&ops).unwrap().point_group().unwrap();
         assert_eq!(found.key(), class, "row {number}");
-        let cell = found.change().inverse_linear_part();
+        let cell = found.change_from_standard().inverse_linear_part();
         assert!(same_lattice(cell, &conventional), "row {number}: {cell:?}");
         assert_eq!(
             cell.det().unwrap(),
             conventional.det().unwrap().abs(),
             "row {number}"
         );
-        for op in class.default_setting().operations() {
-            let carried = *op.transformed(found.change()).unwrap().linear_part();
+        for op in class.standard_setting().operations() {
+            let carried = *op
+                .transformed(found.change_from_standard())
+                .unwrap()
+                .linear_part();
             assert!(
                 ops.iter().any(|o| *o.linear_part() == carried),
                 "row {number}"
@@ -115,14 +118,14 @@ fn a_crystal_class_in_a_primitive_cell_of_a_centred_lattice_has_the_conventional
 }
 
 #[test]
-fn the_setting_31m_has_the_triple_hexagonal_cell_of_the_default_setting_3m1() {
+fn the_setting_31m_has_the_triple_hexagonal_cell_of_the_standard_setting_3m1() {
     let t = table("references/itc/vol-a-2016-table-1.5.1.1.md");
     let row = t.rows.iter().find(|r| r[0] == "25").expect("row 25");
     // Row 25: the hexagonal cell P → the triple hexagonal cell H₁; the columns of P are the basis
     // vectors of H₁ in the hexagonal basis.
     let h = printed_matrix(&row[t.column("P").unwrap()]);
     let class = CrystalClass::_3M;
-    assert_eq!(class.default_setting().symbol(), "3m1");
+    assert_eq!(class.standard_setting().symbol(), "3m1");
     let setting = class
         .settings()
         .iter()
@@ -135,7 +138,7 @@ fn the_setting_31m_has_the_triple_hexagonal_cell_of_the_default_setting_3m1() {
         .collect();
     let found = AffineGroup::new(&ops).unwrap().point_group().unwrap();
     assert_eq!(found.setting(), Some(*setting));
-    let cell = found.change().inverse_linear_part();
+    let cell = found.change_from_standard().inverse_linear_part();
     assert!(same_lattice(cell, &h), "{cell:?}");
     assert_eq!(cell.det().unwrap(), Rational::from(3));
 }

@@ -47,7 +47,7 @@ export const read: TensorSpec = TensorSpec.fromJSON(specJSON);
 export const wrong = new MagneticTensorSpec('Three', 'Odd');
 
 /** The form of a setting of a crystal class, of a TensorSpec. */
-export const setting = CrystalClass.of('-43m').defaultSetting();
+export const setting = CrystalClass.of('-43m').standardSetting();
 export const form = setting.tensorForm(spec);
 export const formType: Equal<typeof form, TensorForm> = true;
 export const parameters: readonly (readonly number[])[] = form.parameters();

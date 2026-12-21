@@ -1,5 +1,5 @@
 //! The spellings of print and of pasted text are read as the spelling of the crate, and no symbol
-//! names two groups or two settings without the default.
+//! names two groups or two settings without the standard setting.
 
 use super::*;
 use crate::catalogue::{
@@ -129,7 +129,7 @@ fn reading_drops_spaces_and_keeps_the_case_of_the_lattice_letter() {
     assert_eq!("3 1 m".parse::<PlanePointGroup>(), Ok(PlanePointGroup::_3M));
     assert_eq!(
         "3 m".parse::<Setting<PlanePointGroup>>(),
-        Ok(PlanePointGroup::_3M.default_setting())
+        Ok(PlanePointGroup::_3M.standard_setting())
     );
     for text in ["mm", "p2mm", "3M", "-3m", "31", "m1"] {
         assert!(
@@ -156,8 +156,8 @@ fn every_frieze_symbol_reads_back_as_its_group_and_no_other_spelling_names_one()
     }
 }
 
-/// Whether no symbol of the family names two groups, nor two settings without the default.
-fn names_one_group_and_the_default_among_settings<K: ReadingFamily>() {
+/// Whether no symbol of the family names two groups, nor two settings without the standard setting.
+fn names_one_group_and_the_standard_setting_among_settings<K: ReadingFamily>() {
     for (name, named) in &K::index().settings {
         let groups: Vec<K> = named.iter().map(|&(g, _)| g).collect();
         assert!(groups.windows(2).all(|w| w[0] == w[1]), "{name}");
@@ -180,16 +180,16 @@ fn index<K>(named: Vec<(K, usize)>) -> Index<K> {
 
 #[test]
 fn no_symbol_names_two_groups_or_two_settings_without_the_default() {
-    names_one_group_and_the_default_among_settings::<PlaneGroup>();
-    names_one_group_and_the_default_among_settings::<PlanePointGroup>();
-    names_one_group_and_the_default_among_settings::<FriezeGroup>();
-    names_one_group_and_the_default_among_settings::<LinePointGroup>();
-    names_one_group_and_the_default_among_settings::<LineGroup>();
+    names_one_group_and_the_standard_setting_among_settings::<PlaneGroup>();
+    names_one_group_and_the_standard_setting_among_settings::<PlanePointGroup>();
+    names_one_group_and_the_standard_setting_among_settings::<FriezeGroup>();
+    names_one_group_and_the_standard_setting_among_settings::<LinePointGroup>();
+    names_one_group_and_the_standard_setting_among_settings::<LineGroup>();
     for (name, named) in &PlaneGroup::index().settings {
         assert_eq!(named.len(), 1, "{name}");
     }
-    // A symbol that names two settings without the default, or two groups, which no symbol of
-    // the crate does, is refused as ambiguous.
+    // A symbol that names two settings without the standard setting, or two groups, which no symbol
+    // of the crate does, is refused as ambiguous.
     let two_settings = index(vec![(CrystalClass::_2, 2), (CrystalClass::_2, 3)]);
     let Ok(Some(Found::Settings(g, named))) = find("x", &two_settings) else {
         panic!("the settings of one group");

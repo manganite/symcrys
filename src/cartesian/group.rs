@@ -26,7 +26,7 @@ use crate::tolerances::{
 };
 
 /// A point group of the catalogue identified from a caller's Cartesian operations, with the
-/// orientation that turns its default setting onto them.
+/// orientation that turns its standard setting onto them.
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[cfg_attr(
@@ -56,9 +56,9 @@ impl<K: PointGroupKey, const N: usize> CartesianIdentified<K, N> {
         self.setting
     }
 
-    /// An orthogonal matrix R, of determinant 1, that turns the default setting onto the caller's
+    /// An orthogonal matrix R, of determinant 1, that turns the standard setting onto the caller's
     /// frame: each operation of the group made exact is R·C·Rᵀ for an operation C of
-    /// [`Setting::cartesian_operations`] of the default setting. R is unique only up to an
+    /// [`Setting::cartesian_operations`] of the standard setting. R is unique only up to an
     /// element of the normaliser of the group (any rotation about the axis of a group with one
     /// axis); the one given is chosen from the operations by the rule of `docs/conventions.md`,
     /// "Groups of a list of operations".
@@ -68,7 +68,7 @@ impl<K: PointGroupKey, const N: usize> CartesianIdentified<K, N> {
     }
 
     /// For each operation of the caller, in its order, the 0-based index of the operation of the
-    /// default setting that [`orientation`](Self::orientation) turns onto it; it depends on the
+    /// standard setting that [`orientation`](Self::orientation) turns onto it; it depends on the
     /// choice of R.
     #[must_use]
     pub fn correspondence(&self) -> &[usize] {
@@ -424,7 +424,7 @@ where
     /// point group (the time reversal of each operation counts, so that operations without it
     /// give the white group), a plane point group or a point group of one dimension. With it come
     /// its setting where the operations lie in the Cartesian frame of the crate, the orientation
-    /// that turns the default setting onto them and the correspondence of the caller's
+    /// that turns the standard setting onto them and the correspondence of the caller's
     /// operations; none for a finite group that is not crystallographic (a fivefold rotation, too
     /// many elements). Named by how often each combination of determinant, trace and time
     /// reversal occurs, which differs for every group of a family (`docs/conventions.md`, "Point
@@ -450,7 +450,7 @@ where
     ///
     /// # Panics
     ///
-    /// Where the default setting has no operation of the time reversal of an operation of the
+    /// Where the standard setting has no operation of the time reversal of an operation of the
     /// caller, a fault of the crate: the groups have the same signature.
     #[must_use]
     pub fn point_group(&self) -> Option<CartesianIdentified<T::Key, N>> {
@@ -476,7 +476,7 @@ where
             kinds.push(k);
         }
         let key: T::Key = with_signature(&signature_of_kinds(kinds))?;
-        let default = |k: T::Key| T::Key::settings_of(k)[0];
+        let standard = |k: T::Key| T::Key::settings_of(k)[0];
         let cartesian = |s: Setting<T::Key>| T::Key::cartesian_group_of(s).operations();
         let tolerance = self.tolerance.value();
         // The setting: each operation passed in is one of its operations, and the orders agree.
@@ -490,7 +490,7 @@ where
                     })
                 })
         });
-        let catalogue = cartesian(default(key));
+        let catalogue = cartesian(standard(key));
         let orientation = orientation(catalogue, &self.exact)?;
         let turned: Vec<Matrix<f64, N>> = catalogue
             .iter()

@@ -343,13 +343,13 @@ def test_a_description_has_the_fields_of_its_seitz_symbol() -> None:
 
 
 def test_the_elements_of_a_direction_of_the_plane_have_no_rotation_of_space() -> None:
-    elements = PlanePointGroup.FourMm.default_setting().symbol_positions()[0].directions[0]
+    elements = PlanePointGroup.FourMm.standard_setting().symbol_positions()[0].directions[0]
     assert isinstance(elements, DirectionElements) and elements.has_mirror()
     with pytest.raises(ValueError, match="a question of the elements of space"):
         elements.rotation()
     with pytest.raises(ValueError, match="a question of the elements of space"):
         elements.rotoinversion()
-    again = PlanePointGroup.FourMm.default_setting().symbol_positions()[0].directions[0]
+    again = PlanePointGroup.FourMm.standard_setting().symbol_positions()[0].directions[0]
     assert elements == again and len({elements, again}) == 1
 
 
@@ -360,7 +360,7 @@ def test_a_setting_is_a_value_of_its_family_and_its_text() -> None:
     s = CrystalClass.Bar3M.setting_with(axes=AxialSystem.Rhombohedral)
     assert repr(s) == f"Setting(CrystalClass, {str(s)!r})"
     assert pickle.loads(pickle.dumps(s)) == s and hash(s) == hash(copy.copy(s))
-    assert s != CrystalClass.Bar3M.default_setting()
+    assert s != CrystalClass.Bar3M.standard_setting()
     assert Setting(PlanePointGroup, "m") != Setting(LinePointGroup, "m")
     assert Setting(LinePointGroup, "-1").key() is LinePointGroup.M
 
@@ -409,7 +409,7 @@ def test_a_question_for_another_family_is_refused() -> None:
         with pytest.raises(TypeError, match="the package answers it for the settings of "
                                              "CrystalClass and MagneticPointGroup, not of"):
             question()
-    s = CrystalClass.Mmm.default_setting()
+    s = CrystalClass.Mmm.standard_setting()
     with pytest.raises(TypeError, match="x must be a Uvw, an Hkl or a point, a sequence or an "
                                          "array, not str"):
         s.site_symmetry("001")  # type: ignore[arg-type]
@@ -444,7 +444,7 @@ def test_the_vocabulary_reads_and_writes_the_crate_s_texts() -> None:
 
 
 def test_the_results_are_values() -> None:
-    s = CrystalClass.FourMm.default_setting()
+    s = CrystalClass.FourMm.standard_setting()
     site = s.site_symmetry(Hkl(1, 1, 0))
     assert site == s.site_symmetry(Hkl(1, 1, 0)) and site != s.site_symmetry(Hkl(1, 0, 0))
     assert site.point_group() == s.site_symmetry(Hkl(1, 1, 0)).point_group()

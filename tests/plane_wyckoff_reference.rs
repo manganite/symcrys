@@ -62,7 +62,7 @@ fn every_plane_group_has_the_positions_its_page_prints() {
     for section in document.sections().into_iter().filter(|s| s.level == 2) {
         let (_, rest) = section.heading.split_once(" — ").expect("n — symbol");
         let symbol = rest.split_once(',').expect("symbol, page").0;
-        let group = plane_group(symbol).unwrap().default_setting();
+        let group = plane_group(symbol).unwrap().standard_setting();
         let tables = section.tables().unwrap();
         let table = tables
             .iter()
@@ -101,7 +101,7 @@ fn every_printed_special_position_holds_the_points_its_coordinates_name() {
     for section in document.sections().into_iter().filter(|s| s.level == 2) {
         let (_, rest) = section.heading.split_once(" — ").expect("n — symbol");
         let symbol = rest.split_once(',').expect("symbol, page").0;
-        let group = plane_group(symbol).unwrap().default_setting();
+        let group = plane_group(symbol).unwrap().standard_setting();
         let tables = section.tables().unwrap();
         let table = &tables[0];
         for row in &table.rows {

@@ -173,7 +173,7 @@ impl Entry {
             })
             .collect();
         Self {
-            settings: [key.default_setting()],
+            settings: [key.standard_setting()],
             affine: AffineSetting::generated(
                 FriezeGroup::lattice(),
                 &[],
@@ -205,7 +205,7 @@ impl FriezeGroup {
     }
 
     /// The setting (ab), setting 1.
-    pub fn default_setting(self) -> Setting<Self> {
+    pub fn standard_setting(self) -> Setting<Self> {
         Setting {
             key: self,
             number: 1,
@@ -221,8 +221,8 @@ impl FriezeGroup {
         crate::error::named("FriezeGroup::setting", || select(self.settings(), number))
     }
 
-    /// The setting `query` selects: the one its symbol names, or the default where it names
-    /// several or the query has no symbol.
+    /// The setting `query` selects: the one its symbol names, or the standard setting where it
+    /// names several or the query has no symbol.
     ///
     /// # Errors
     ///
@@ -242,7 +242,7 @@ impl FriezeGroup {
     /// The crystal system (Vol. E Table 1.2.1.3, p. 6), that of its point group: rectangular with
     /// a reflection or glide reflection, oblique otherwise.
     pub fn crystal_system(self) -> PlaneCrystalSystem {
-        self.default_setting().point_group().key().crystal_system()
+        self.standard_setting().point_group().key().crystal_system()
     }
 
     /// The Patterson symmetry (ITC Vol. E § 1.2.5 and Table 1.2.5.1(c), p. 8): the symmorphic
@@ -279,7 +279,7 @@ mod tests {
     #[test]
     fn every_operation_is_reduced_modulo_the_lattice_along_a_only() {
         for &g in FriezeGroup::ALL {
-            for op in g.default_setting().operations() {
+            for op in g.standard_setting().operations() {
                 let t = op.translation_part();
                 assert!(t[0] >= Rational::ZERO && t[0] < Rational::from(1), "{g:?}");
                 assert_eq!(t[1], Rational::ZERO, "{g:?}");

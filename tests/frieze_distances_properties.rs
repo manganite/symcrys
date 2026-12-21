@@ -67,7 +67,7 @@ fn brute_force(
     index: usize,
     reach: i32,
 ) -> f64 {
-    let position = &group.default_setting().wyckoff_positions()[index];
+    let position = &group.standard_setting().wyckoff_positions()[index];
     let mut best = f64::INFINITY;
     for c in position.coordinates() {
         let w = c.linear.rows();
@@ -100,7 +100,7 @@ fn on_a_position_at_distance_zero(
     index: usize,
     parameters: [Rational; 2],
 ) -> Result<(), TestCaseError> {
-    let s = g.default_setting();
+    let s = g.standard_setting();
     let position = &s.wyckoff_positions()[index % s.wyckoff_positions().len()];
     for c in position.coordinates() {
         let x = at(c, parameters);
@@ -117,7 +117,7 @@ fn invariant_under_the_operations(
     g: FriezeGroup,
     x: Vector<Rational, 2>,
 ) -> Result<(), TestCaseError> {
-    let s = g.default_setting();
+    let s = g.standard_setting();
     let found = s.wyckoff_distances(x).unwrap();
     for op in s.operations() {
         let image = op.point(x).unwrap();
@@ -131,7 +131,7 @@ fn invariant_under_the_operations(
 }
 
 fn within_the_distance(g: FriezeGroup, x: Vector<Rational, 2>) -> Result<(), TestCaseError> {
-    let s = g.default_setting();
+    let s = g.standard_setting();
     for d in s.wyckoff_distances(x).unwrap() {
         let along_a = x[0].checked_sub(d.point[0]).unwrap();
         let along_a = along_a
@@ -154,7 +154,7 @@ fn within_the_distance(g: FriezeGroup, x: Vector<Rational, 2>) -> Result<(), Tes
 }
 
 fn exact_and_floating_point_agree(g: FriezeGroup, k: i32, l: i32) -> Result<(), TestCaseError> {
-    let s = g.default_setting();
+    let s = g.standard_setting();
     let exact = s
         .wyckoff_distances(Vector::new([
             Rational::new(k.into(), 64).unwrap(),
@@ -183,7 +183,7 @@ fn least_over_the_translates(
     let options =
         WyckoffDistanceOptions::default().lattice_basis(LatticeBasis::new(Matrix::new(m)).unwrap());
     let found = g
-        .default_setting()
+        .standard_setting()
         .wyckoff_distances_with(Vector::new(q), options)
         .unwrap();
     let scale = a.max(b) * (1.0 + q[1].abs());
@@ -225,7 +225,7 @@ fn euclidean_invariant_under_the_operations(
     let m = basis(g.crystal_system(), a, b, gamma);
     let options =
         WyckoffDistanceOptions::default().lattice_basis(LatticeBasis::new(Matrix::new(m)).unwrap());
-    let s = g.default_setting();
+    let s = g.standard_setting();
     let found = s.wyckoff_distances_with(Vector::new(q), options).unwrap();
     let scale = a.max(b) * (1.0 + q[1].abs());
     for op in s.operations() {
@@ -271,7 +271,7 @@ proptest! {
         x in exact_point(),
         shift in -3..=3_i32,
     ) {
-        let s = g.default_setting();
+        let s = g.standard_setting();
         let moved = x
             .checked_add(&Vector::new([Rational::from(shift), Rational::ZERO]))
             .unwrap();
@@ -323,7 +323,7 @@ fn of_two_points_of_a_position_equally_near_the_least_is_named() {
     // p2mg: at x = 1/2 the mirror lines 1/4,y and 3/4,−y of b are both 1/4 away, and at 1/4,0
     // and 3/4,0 the twofold points 0,0 and 1/2,0 of a are; the least point is named.
     let r = |n, d| Rational::new(n, d).unwrap();
-    let p2mg = FriezeGroup::P2mg.default_setting();
+    let p2mg = FriezeGroup::P2mg.standard_setting();
     for (q, letter, point, distance) in [
         ([r(1, 2), r(5, 3)], 'b', [r(1, 4), r(5, 3)], r(1, 4)),
         ([r(1, 4), Rational::ZERO], 'a', [Rational::ZERO; 2], r(1, 4)),
@@ -362,7 +362,7 @@ fn of_two_points_of_a_position_equally_near_the_least_is_named() {
 fn y_is_never_reduced() {
     // p11m: a point 1 above the mirror line x,0 is 1 from it, not on a translate; the general
     // position names the point with its y.
-    let p11m = FriezeGroup::P11m.default_setting();
+    let p11m = FriezeGroup::P11m.standard_setting();
     for y in [1, 2, -3, 100] {
         let q = Vector::new([Rational::new(1, 3).unwrap(), Rational::from(y)]);
         let found = p11m.wyckoff_distances(q).unwrap();

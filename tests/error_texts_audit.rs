@@ -469,7 +469,7 @@ fn the_texts_of_operations_say_what_is_wrong_and_how_to_pass_it() {
         (
             text(
                 PlaneGroup::P4
-                    .default_setting()
+                    .standard_setting()
                     .symmetry_elements_in(Vector::new([r(1), r(0)]), Vector::new([r(0), r(1)])),
             ),
             "Setting::symmetry_elements_in: the box is empty: its lower corner lies above its \

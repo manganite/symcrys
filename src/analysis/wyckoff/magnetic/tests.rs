@@ -121,7 +121,7 @@ fn a_point_is_answered_its_magnetic_position() {
     let setting = "4'/m"
         .parse::<MagneticPointGroup>()
         .unwrap()
-        .default_setting();
+        .standard_setting();
     let half = Rational::new(1, 2).unwrap();
     let on_axis = setting
         .wyckoff_position(Vector::new([Rational::ZERO, Rational::ZERO, half]))
@@ -203,7 +203,7 @@ fn the_symbols_carry_the_primes_of_their_operations() {
     let hexagonal = "6'/mmm'"
         .parse::<MagneticPointGroup>()
         .unwrap()
-        .default_setting();
+        .standard_setting();
     assert_eq!(
         symbols(hexagonal),
         [
@@ -222,7 +222,7 @@ fn the_symbols_carry_the_primes_of_their_operations() {
     let cubic = "m'-3'm"
         .parse::<MagneticPointGroup>()
         .unwrap()
-        .default_setting();
+        .standard_setting();
     assert_eq!(
         symbols(cubic),
         [
@@ -238,7 +238,7 @@ fn the_symbols_carry_the_primes_of_their_operations() {
     let grey = "4mm1'"
         .parse::<MagneticPointGroup>()
         .unwrap()
-        .default_setting();
+        .standard_setting();
     assert_eq!(
         symbols(grey),
         [('d', "11'"), ('c', ".m.1'"), ('b', "..m1'"), ('a', "4mm1'")]
@@ -247,7 +247,7 @@ fn the_symbols_carry_the_primes_of_their_operations() {
 
 /// The plane point group 4mm with the time-reversal assignment `reversed` of its generators.
 fn plane_member(reversed: &[bool]) -> Vec<([[i64; 2]; 2], bool)> {
-    let setting: Setting<PlanePointGroup> = PlanePointGroup::_4Mm.default_setting();
+    let setting: Setting<PlanePointGroup> = PlanePointGroup::_4Mm.standard_setting();
     let group = Group::from_generators(
         PointLaw::default(),
         &generators(setting.generators(), Member::BlackWhite(reversed)),
@@ -263,7 +263,7 @@ fn plane_member(reversed: &[bool]) -> Vec<([[i64; 2]; 2], bool)> {
 
 #[test]
 fn the_rotation_point_of_the_plane_carries_its_prime() {
-    let setting = PlanePointGroup::_4Mm.default_setting();
+    let setting = PlanePointGroup::_4Mm.standard_setting();
     let symbol = <PlanePointGroup as Family<2>>::frame(setting).symbol;
     assert!(matches!(symbol, Symbol::Oriented(_)));
     // The generators of 4mm in their order: 2, 4⁺ and the reflection -x,y; 2 = (4⁺)² carries no
@@ -634,7 +634,7 @@ fn the_moments_of_the_plane_are_the_printed_ones_along_the_basis_vectors() {
     // 4'mm' of the plane: 4⁺ primed, 2 and the reflection -x,y not, as the symbols of the
     // superfamily of 4mm are found above.
     let positions = member_positions(
-        PlanePointGroup::_4Mm.default_setting(),
+        PlanePointGroup::_4Mm.standard_setting(),
         &[false, true, false],
     );
     assert_eq!(positions.last().unwrap().site_symmetry_symbol(), "4'mm'");
@@ -663,7 +663,7 @@ fn the_moments_of_the_line_are_the_printed_ones() {
         printed.push((format!("{} {}", cells[1], cells[2]), cells[3].into(), rows));
     }
     assert_eq!(printed.len(), 3);
-    let positions = member_positions(LinePointGroup::M.default_setting(), &[true]);
+    let positions = member_positions(LinePointGroup::M.standard_setting(), &[true]);
     assert_eq!(positions.last().unwrap().site_symmetry_symbol(), "m'");
     compare_with_print(&positions, &printed, "pm'");
 }

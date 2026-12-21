@@ -38,8 +38,8 @@ impl SymbolFamily for FriezeGroup {
     /// symbol of a frieze group.
     fn compute(key: Self) -> Symbols {
         affine_symbols(
-            key.default_setting().operations(),
-            key.default_setting().point_group_map(),
+            key.standard_setting().operations(),
+            key.standard_setting().point_group_map(),
             PlaneCoordinateSystem::Rectangular,
             CONVENTIONS,
             AffineStyle {

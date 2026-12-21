@@ -52,9 +52,9 @@ pub(crate) struct Conventions {
 }
 
 /// The symbols of one setting: short and full symbol, the short symbol by the rule, which the
-/// default of a grey or black-and-white group replaces by its key (`32'1` for `32'`), and, for a
-/// point group, the entry of its symbol along each set of symmetry directions, the `1`s that fix
-/// the orientation included, none where the symbol leaves it out (`entries`); a group with
+/// standard setting of a grey or black-and-white group replaces by its key (`32'1` for `32'`), and,
+/// for a point group, the entry of its symbol along each set of symmetry directions, the `1`s that
+/// fix the orientation included, none where the symbol leaves it out (`entries`); a group with
 /// translations has no entries.
 pub(crate) struct SettingSymbols {
     pub(crate) short: Box<str>,
@@ -134,10 +134,11 @@ impl<K: family::HermannMauguin> Setting<K> {
     /// - **A magnetic point group:** that of the setting of the class for a white group; for a
     ///   black-and-white group each element with a prime where the operation it names is combined
     ///   with time reversal (ITC Vol. D § 1.5.2.1, p. 111: `4'/mmm'`); for a grey group followed by
-    ///   `1'` (`3121'`). The default of a grey or black-and-white group has its key, without the `1`
+    ///   `1'` (`3121'`). The standard setting of a grey or black-and-white group has its key, without the `1`
     ///   that fixes the orientation (`321'`, `32'`); the other settings keep it (`31m'`). The
-    ///   default of a trigonal grey or black-and-white group and its setting with rhombohedral axes
-    ///   therefore have the same short symbol (`32'`); a white group writes `321` and `32`.
+    ///   standard setting of a trigonal grey or black-and-white group and its setting with
+    ///   rhombohedral axes therefore have the same short symbol (`32'`); a white group writes `321`
+    ///   and `32`.
     /// - **A plane point group:** the short symbol of the symmorphic plane group of the setting
     ///   without its lattice letter (`3m1`, `31m`, `2mm`, `m`), as the headlines of ITA 2016 Table
     ///   3.2.3.1 (pp. 742–744) write it. The setting of `m` with the reflection x, −y, which the
@@ -154,10 +155,10 @@ impl<K: family::HermannMauguin> Setting<K> {
     /// use symcrys::frieze_groups::FriezeGroup;
     /// use symcrys::plane_groups::PlaneGroup;
     ///
-    /// assert_eq!(CrystalClass::Bar3M.default_setting().symbol(), "-3m1");
-    /// assert_eq!(PlaneGroup::Pm.default_setting().symbol(), "pm");
-    /// assert_eq!(FriezeGroup::P2mg.default_setting().symbol(), "p2mg");
-    /// assert_eq!(FriezeGroup::P1.default_setting().symbol(), "p1");
+    /// assert_eq!(CrystalClass::Bar3M.standard_setting().symbol(), "-3m1");
+    /// assert_eq!(PlaneGroup::Pm.standard_setting().symbol(), "pm");
+    /// assert_eq!(FriezeGroup::P2mg.standard_setting().symbol(), "p2mg");
+    /// assert_eq!(FriezeGroup::P1.standard_setting().symbol(), "p1");
     /// ```
     #[must_use]
     pub fn symbol(self) -> &'static str {
@@ -189,9 +190,9 @@ impl<K: family::HermannMauguin> Setting<K> {
     /// use symcrys::frieze_groups::FriezeGroup;
     /// use symcrys::plane_groups::PlaneGroup;
     ///
-    /// assert_eq!(CrystalClass::Bar3M.default_setting().full_symbol(), "-3 2/m 1");
-    /// assert_eq!(PlaneGroup::Pm.default_setting().full_symbol(), "p 1 m 1");
-    /// assert_eq!(FriezeGroup::P2mg.default_setting().full_symbol(), "p 2 m g");
+    /// assert_eq!(CrystalClass::Bar3M.standard_setting().full_symbol(), "-3 2/m 1");
+    /// assert_eq!(PlaneGroup::Pm.standard_setting().full_symbol(), "p 1 m 1");
+    /// assert_eq!(FriezeGroup::P2mg.standard_setting().full_symbol(), "p 2 m g");
     /// ```
     #[must_use]
     pub fn full_symbol(self) -> &'static str {
@@ -446,7 +447,7 @@ pub(crate) fn full(positions: &[String]) -> String {
     spaced(None, positions)
 }
 
-/// The key of a point group from the positions of its default setting: the short symbol without
+/// The key of a point group from the positions of its standard setting: the short symbol without
 /// the `1`s that fix the orientation (`32`, `3m`, `-3m` for `321`, `3m1`, `-3m1`).
 pub(crate) fn key(positions: &[String], conventions: Conventions) -> String {
     let kept: Vec<String> = if positions.len() > 1 {
@@ -486,7 +487,7 @@ where
 }
 
 /// The symbols of a point group: those of each setting along its symmetry directions with the
-/// conventions of its system, and the key from the default setting.
+/// conventions of its system, and the key from the standard setting.
 pub(crate) fn point_symbols<K, const N: usize, T>(
     group: K,
     conventions: Conventions,
@@ -497,11 +498,11 @@ where
     T: TimeReversal,
 {
     let mut settings: Vec<SettingSymbols> = Vec::new();
-    let mut default_key = String::new();
+    let mut standard_key = String::new();
     for &s in K::settings_of(group) {
         let p = setting_positions(s, conventions);
-        if s.is_default() {
-            default_key = key(&p, conventions);
+        if s.is_standard() {
+            standard_key = key(&p, conventions);
         }
         let mut short_p = short_positions(&p, conventions);
         if style.distinct_short && settings.iter().any(|t| *t.short == joined(None, &short_p)) {
@@ -522,7 +523,7 @@ where
     }
     Symbols {
         settings: settings.into(),
-        key: default_key.into(),
+        key: standard_key.into(),
     }
 }
 

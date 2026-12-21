@@ -140,7 +140,7 @@ fn written(group: &str) -> Vec<String> {
     let setting = group
         .parse::<MagneticPointGroup>()
         .unwrap()
-        .default_setting();
+        .standard_setting();
     let mut out: Vec<String> = setting
         .symmetry_elements()
         .iter()

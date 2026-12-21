@@ -96,8 +96,8 @@ fn a_basis_vector_is_told_by_its_index_and_no_other_vector_is_one() {
     assert_eq!(basis_vector(&[0, 0]), None);
 }
 
-/// The properties a setting decides are those of the default setting of its group.
-fn every_setting_agrees_with_its_default<K, const N: usize, S>(
+/// The properties a setting decides are those of the standard setting of its group.
+fn every_setting_agrees_with_its_standard_setting<K, const N: usize, S>(
     rules: &[(Requirement, S)],
     of_key: impl Fn(K) -> (S, bool, bool, bool),
 ) where
@@ -124,30 +124,39 @@ fn every_setting_agrees_with_its_default<K, const N: usize, S>(
 
 #[test]
 fn the_properties_of_every_setting_are_those_of_its_group() {
-    every_setting_agrees_with_its_default(super::super::point::SYSTEMS, |c: CrystalClass| {
-        (
-            c.crystal_system(),
-            c.is_centrosymmetric(),
-            c.is_polar(),
-            c.is_enantiomorphic(),
-        )
-    });
-    every_setting_agrees_with_its_default(super::super::plane::SYSTEMS, |p: PlanePointGroup| {
-        (
-            p.crystal_system(),
-            p.is_centrosymmetric(),
-            p.is_polar(),
-            p.is_enantiomorphic(),
-        )
-    });
-    every_setting_agrees_with_its_default(super::super::line::ONE_SYSTEM, |l: LinePointGroup| {
-        (
-            (),
-            l.is_centrosymmetric(),
-            l.is_polar(),
-            l.is_enantiomorphic(),
-        )
-    });
+    every_setting_agrees_with_its_standard_setting(
+        super::super::point::SYSTEMS,
+        |c: CrystalClass| {
+            (
+                c.crystal_system(),
+                c.is_centrosymmetric(),
+                c.is_polar(),
+                c.is_enantiomorphic(),
+            )
+        },
+    );
+    every_setting_agrees_with_its_standard_setting(
+        super::super::plane::SYSTEMS,
+        |p: PlanePointGroup| {
+            (
+                p.crystal_system(),
+                p.is_centrosymmetric(),
+                p.is_polar(),
+                p.is_enantiomorphic(),
+            )
+        },
+    );
+    every_setting_agrees_with_its_standard_setting(
+        super::super::line::ONE_SYSTEM,
+        |l: LinePointGroup| {
+            (
+                (),
+                l.is_centrosymmetric(),
+                l.is_polar(),
+                l.is_enantiomorphic(),
+            )
+        },
+    );
 }
 
 /// The Laue class of a group holds it, holds −I, is its own Laue class and has the order of the
@@ -186,7 +195,7 @@ fn the_laue_class_of_a_group_holds_it_and_minus_identity() {
 fn an_assignment_that_is_no_homomorphism_onto_time_reversal_is_a_fault_of_the_data() {
     // 4mm from 2z, 4z, m: 2z primed and 4z not contradicts 4z · 4z = 2z, so that the generators
     // close to the grey group, of twice the order.
-    let setting = CrystalClass::_4Mm.default_setting();
+    let setting = CrystalClass::_4Mm.standard_setting();
     let _ = PointSetting::magnetic(
         setting,
         Member::BlackWhite(&[true, false, false]),
@@ -196,7 +205,7 @@ fn an_assignment_that_is_no_homomorphism_onto_time_reversal_is_a_fault_of_the_da
 
 #[test]
 fn the_assignment_of_a_black_white_group_is_read_back_and_a_grey_group_has_none() {
-    let setting = CrystalClass::_4Mm.default_setting();
+    let setting = CrystalClass::_4Mm.standard_setting();
     let bound = crate::tolerances::MAGNETIC_POINT_GROUP_ORDER;
     // 4′m′m: 2z = 4z · 4z unprimed, 4z and the mirror m_y primed, the diagonal mirrors not.
     let reversed = [false, true, true];
@@ -269,9 +278,9 @@ where
 {
     type Key<const N: usize> = <NonMagnetic as family::PointGroups<N>>::Key;
     for &key in <Key<N> as CatalogueKey>::ALL {
-        let default = <Key<N> as sealed::Operations>::settings_of(key)[0];
+        let standard = <Key<N> as sealed::Operations>::settings_of(key)[0];
         let laue: Vec<PointOp<N>> = with_centre(&linear_parts(
-            default.operations().iter().map(|op| *op.linear_part()),
+            standard.operations().iter().map(|op| *op.linear_part()),
         ))
         .into_iter()
         .map(|w| PointOp::new(w, (), NonMagnetic).unwrap())

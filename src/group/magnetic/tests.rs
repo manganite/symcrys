@@ -61,7 +61,7 @@ fn signature<const N: usize, T: crate::op::TimeReversal>(ops: &[PointOp<N, T>]) 
     s
 }
 
-/// The numbers of types of groups F, F1′ and F(D) of the superfamilies of the default settings of
+/// The numbers of types of groups F, F1′ and F(D) of the superfamilies of the standard settings of
 /// the family `K`, one group F of each type.
 ///
 /// For each F, every assignment of time reversal to its generators is closed: it gives a group
@@ -402,7 +402,7 @@ fn line_groups_have_the_printed_magnetic_types() {
     let lattice = TranslationLattice::full();
     let mut types = [0; 3];
     for &key in LineGroup::ALL {
-        let setting: Setting<LineGroup> = key.default_setting();
+        let setting: Setting<LineGroup> = key.standard_setting();
         let mut family: Vec<AffineOp<1>> = vec![line_operation(1, 1)];
         family.extend_from_slice(setting.generators());
         let order = setting.operations().len();
@@ -637,7 +637,7 @@ fn frieze_groups_have_the_printed_magnetic_types() {
     let lattice = FriezeGroup::lattice();
     let mut types = [0; 3];
     for &key in FriezeGroup::ALL {
-        let setting: Setting<FriezeGroup> = key.default_setting();
+        let setting: Setting<FriezeGroup> = key.standard_setting();
         let mut family: Vec<AffineOp<2>> = vec![operation([[1, 0], [0, 1]], [2, 0])];
         family.extend_from_slice(setting.generators());
         let order = setting.operations().len();

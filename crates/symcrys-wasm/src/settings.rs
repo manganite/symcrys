@@ -366,19 +366,19 @@ pub fn setting_to_string(
     ))
 }
 
-/// `isDefault()` of `Setting`.
+/// `isStandard()` of `Setting`.
 ///
 /// # Errors
 ///
 /// The refusals of the boundary for the key and the number of an instance that is none.
 #[wasm_bindgen]
-pub fn setting_is_default(
+pub fn setting_is_standard(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] number: &JsValue,
 ) -> Result<bool, JsValue> {
-    by_setting!(family, "isDefault", every, |K, _N, OPERATION| Ok(
-        setting_of!(K, key, number, OPERATION).is_default()
+    by_setting!(family, "isStandard", every, |K, _N, OPERATION| Ok(
+        setting_of!(K, key, number, OPERATION).is_standard()
     ))
 }
 

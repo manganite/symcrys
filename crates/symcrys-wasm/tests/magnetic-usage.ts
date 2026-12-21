@@ -66,7 +66,7 @@ export const cartesianGenerators = setting.cartesianGenerators();
 export const cartesianGeneratorsType: Equal<typeof cartesianGenerators, readonly CartesianOp<boolean>[]> = true;
 export const cartesianGroup = setting.cartesianGroup();
 export const cartesianGroupType: Equal<typeof cartesianGroup, CartesianGroup<boolean>> = true;
-export const plainCartesian = CrystalClass.of('4').defaultSetting().cartesianGroup();
+export const plainCartesian = CrystalClass.of('4').standardSetting().cartesianGroup();
 export const plainCartesianType: Equal<typeof plainCartesian, CartesianGroup> = true;
 export const face = setting.siteSymmetry(new Hkl(0, 0, 1));
 export const faceType: Equal<typeof face, SiteSymmetry<Hkl, PointOp<boolean>>> = true;
@@ -83,7 +83,7 @@ export const positionType: Equal<typeof position, MagneticWyckoffPosition> = tru
 export const positions = setting.wyckoffPositions();
 export const positionsType: Equal<typeof positions, readonly MagneticWyckoffPosition[]> = true;
 export const moments: readonly (readonly (readonly number[])[])[] = position.moments();
-export const plainPositions: readonly WyckoffPosition[] = CrystalClass.of('4').defaultSetting().wyckoffPositions();
+export const plainPositions: readonly WyckoffPosition[] = CrystalClass.of('4').standardSetting().wyckoffPositions();
 export const familyGroupMap = setting.familyGroupMap();
 export const familyGroupType: Equal<typeof familyGroupMap, FamilyGroupMap<CrystalClass>> = true;
 export const unitary: Identified<CrystalClass> = setting.unitarySubgroup();
@@ -93,7 +93,7 @@ setting.tensorForm(TensorProperty.spec('Pyroelectric'));
 // @ts-expect-error: a magnetic point group has no crystal forms.
 setting.crystalForms();
 // @ts-expect-error: the family group is of a magnetic point group.
-CrystalClass.of('4').defaultSetting().familyGroupMap();
+CrystalClass.of('4').standardSetting().familyGroupMap();
 
 /** The magnetic groups a caller's operations give, narrowed by the time reversal of the group. */
 export const identified = new CartesianGroup(cartesian).pointGroup();

@@ -466,7 +466,7 @@ impl LatticeSystem {
 /// use symcrys::crystal_classes::CrystalClass;
 /// use symcrys::lattices::AxialSystem;
 ///
-/// assert_eq!(CrystalClass::_3.default_setting().axes(), Some(AxialSystem::Hexagonal));
+/// assert_eq!(CrystalClass::_3.standard_setting().axes(), Some(AxialSystem::Hexagonal));
 /// assert_eq!(CrystalClass::_3.setting(2)?.axes(), Some(AxialSystem::Rhombohedral));
 /// # Ok::<(), symcrys::Error>(())
 /// ```
@@ -706,8 +706,8 @@ impl CrystalClass {
         &self.entry().settings
     }
 
-    /// The ITC default setting, setting 1.
-    pub fn default_setting(self) -> Setting<Self> {
+    /// The ITC standard setting, setting 1.
+    pub fn standard_setting(self) -> Setting<Self> {
         Setting {
             key: self,
             number: 1,
@@ -725,7 +725,8 @@ impl CrystalClass {
     }
 
     /// The setting `query` selects: of the settings its symbol names (every setting where it has
-    /// none), the only one with its axes and unique axis, or the default where several have them.
+    /// none), the only one with its axes and unique axis, or the standard setting where several
+    /// have them.
     ///
     /// # Errors
     ///
@@ -790,7 +791,7 @@ impl CrystalClass {
         self.entry().properties.enantiomorphic
     }
 
-    /// The Laue class: the class one of whose settings has the operations of the default setting
+    /// The Laue class: the class one of whose settings has the operations of the standard setting
     /// together with their products with the inversion −I (ITA 2016 § 3.2.1.1, p. 720).
     ///
     /// # Panics
@@ -849,7 +850,7 @@ impl Setting<CrystalClass> {
     /// let hexagonal = Some(AxialSystem::Hexagonal);
     /// let rhombohedral = Some(AxialSystem::Rhombohedral);
     /// assert_eq!(axes, [hexagonal, hexagonal, rhombohedral]); // -3m1, -31m, -3m
-    /// assert_eq!(CrystalClass::_4OverMmm.default_setting().axes(), None);
+    /// assert_eq!(CrystalClass::_4OverMmm.standard_setting().axes(), None);
     /// ```
     #[must_use]
     pub fn axes(self) -> Option<AxialSystem> {

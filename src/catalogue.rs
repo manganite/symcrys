@@ -162,7 +162,7 @@ pub trait CatalogueKey: sealed::Key + Copy + Eq + Hash + Debug + 'static {
 
 /// A setting of a group of a catalogue: the group placed in a coordinate system, one of those ITC
 /// prints, or for a grey group one of its class (ITC Vol. D eq. (1.5.2.1), p. 110). Settings are
-/// numbered from 1; setting 1 is the ITC default.
+/// numbered from 1; setting 1 is the ITC standard setting.
 ///
 /// A setting is a handle: what it gives is computed once per group and handed out by reference.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -184,9 +184,9 @@ impl<K: CatalogueKey> Setting<K> {
         usize::from(self.number)
     }
 
-    /// Whether this is the ITC default, setting 1.
+    /// Whether this is the ITC standard setting, setting 1.
     #[must_use]
-    pub fn is_default(self) -> bool {
+    pub fn is_standard(self) -> bool {
         self.number == 1
     }
 }
@@ -216,7 +216,7 @@ impl<K: CatalogueKey + sealed::Operations> Setting<K> {
     /// ```
     /// use symcrys::frieze_groups::FriezeGroup;
     ///
-    /// let p2mg = FriezeGroup::P2mg.default_setting();
+    /// let p2mg = FriezeGroup::P2mg.standard_setting();
     /// let ops = p2mg.operations();
     /// // −x+1/2, y and x+1/2, −y: the reflection in x = 1/4 and the glide reflection in y = 0.
     /// assert_eq!(ops[3].translation_part().components()[0].to_string(), "1/2");
@@ -317,7 +317,8 @@ pub(crate) fn select<K: CatalogueKey>(
 /// What selects a setting of a group (`setting_with` of each family): a symbol of the setting and
 /// the choices of the family beyond it, each optional. Of the settings the symbol names (every
 /// setting of the group where there is none), the query selects the only one that meets the
-/// choices, or the default where several do; without a symbol and choices, the default setting.
+/// choices, or the standard setting where several do; without a symbol and choices, the standard
+/// setting.
 ///
 /// The choices are those of the family: the crystal classes and the magnetic point groups choose
 /// the axes and the unique axis, as the headings of ITA 2016 Table 3.2.3.2 (pp. 745–769) name them
@@ -338,7 +339,7 @@ pub(crate) fn select<K: CatalogueKey>(
 /// use symcrys::lattices::AxialSystem;
 ///
 /// let m = CrystalClass::Bar3M;
-/// assert!(m.setting_with(SettingQuery::new().symbol("-3m"))?.is_default());
+/// assert!(m.setting_with(SettingQuery::new().symbol("-3m"))?.is_standard());
 /// let query = SettingQuery::new().symbol("−3m").axes(AxialSystem::Rhombohedral);
 /// let rhombohedral = m.setting_with(query)?;
 /// assert_eq!(rhombohedral.axes(), Some(AxialSystem::Rhombohedral));
@@ -363,7 +364,7 @@ impl<K: sealed::Choices> Default for SettingQuery<'_, K> {
 }
 
 impl<'a, K: sealed::Choices> SettingQuery<'a, K> {
-    /// The query without a symbol and choices, which selects the default setting.
+    /// The query without a symbol and choices, which selects the standard setting.
     pub fn new() -> Self {
         Self::default()
     }
@@ -423,13 +424,13 @@ pub(crate) fn setting_with<K: ReadingFamily>(
 }
 
 /// The setting of `group` among `named` (the indices of the settings that `text` names) that meets
-/// `choice`: the only one, or the default where several meet it.
+/// `choice`: the only one, or the standard setting where several meet it.
 ///
 /// # Errors
 ///
 /// [`Error::Parse`] where none meets it; [`Error::Ambiguous`] where several meet it without the
-/// default, each listed with its number and full symbol (no symbol of the catalogue names such
-/// settings).
+/// standard setting, each listed with its number and full symbol (no symbol of the catalogue names
+/// such settings).
 pub(crate) fn chosen<K: ReadingFamily>(
     group: K,
     text: &str,
@@ -455,7 +456,7 @@ pub(crate) fn chosen<K: ReadingFamily>(
         _ => met
             .iter()
             .copied()
-            .find(|s| s.is_default())
+            .find(|s| s.is_standard())
             .ok_or_else(|| Error::Ambiguous {
                 operation: OPERATION,
                 input: text.to_string(),

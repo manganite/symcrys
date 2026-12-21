@@ -115,7 +115,7 @@ fn a_point_in_floating_point_is_set_onto_a_site_within_the_tolerance_only() {
     let setting = "4'mm'"
         .parse::<MagneticPointGroup>()
         .unwrap()
-        .default_setting();
+        .standard_setting();
     let near = Vector::new([1e-9, 0.0, 1.0]);
     let on_axis = setting
         .site_symmetry(Vector::new([Rational::ZERO, Rational::ZERO, Rational::ONE]))
@@ -155,7 +155,7 @@ fn a_point_in_floating_point_under_a_grey_group_is_fixed_with_and_without_time_r
     let setting = "4mm1'"
         .parse::<MagneticPointGroup>()
         .unwrap()
-        .default_setting();
+        .standard_setting();
     let operations = setting.operations();
     // A general point: fixed by 1 and 1', in the general position, its orbit eight pairs.
     let general = setting.site_symmetry(Vector::new([0.1, 0.3, 0.5])).unwrap();
@@ -184,7 +184,7 @@ fn a_coordinate_that_is_not_finite_is_refused() {
     let setting = "4'/m"
         .parse::<MagneticPointGroup>()
         .unwrap()
-        .default_setting();
+        .standard_setting();
     for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
         let point = Vector::new([0.0, bad, 0.5]);
         assert!(matches!(

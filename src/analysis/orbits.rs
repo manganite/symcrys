@@ -277,7 +277,7 @@ where
     /// The point group of the site-symmetry group: its linear parts, each with its time reversal,
     /// identified as a point group of the catalogue of the dimension of the site ([`Identified`]),
     /// as [`AffineGroup::point_group`](crate::AffineGroup::point_group) identifies the linear
-    /// parts of a caller's operations, with the change of basis (P, 0) that carries its default
+    /// parts of a caller's operations, with the change of basis (P, 0) that carries its standard
     /// setting onto them and the correspondence, read from [`group`](Self::group) in its order,
     /// that of [`operations`](Self::operations). A magnetic group gives a magnetic point group,
     /// white, grey or black-and-white, the time reversal of each operation kept: the magnetic
@@ -286,7 +286,7 @@ where
     /// point group the linear parts (ITA 2016 § 1.3.3.1, p. 28): the change is one of the basis,
     /// (P, 0), and the point group acts about the point [`site`](Self::site)
     /// (`docs/conventions.md`, "Groups of a list of operations"). For the positions about the
-    /// site, the change (P, −P·x), with x the point, carries the operations of the default
+    /// site, the change (P, −P·x), with x the point, carries the operations of the standard
     /// setting as affine operations (W, 0) onto those of [`group`](Self::group): onto P⁻¹WP and
     /// P⁻¹(W − I)(−P·x) = x − P⁻¹WP·x (ITA 2016 § 1.5.2, p. 84); for a point in floating point x is
     /// the point set onto its element, exact, of which [`site`](Self::site) holds the rounded
@@ -305,7 +305,7 @@ where
     /// // Its surface (001) keeps 2 along z and the two primed mirrors: m'm'2.
     /// let surface = s.site_symmetry(Hkl([0, 0, 1]))?.point_group()?;
     /// assert_eq!(surface.key(), "m'm'2".parse::<MagneticPointGroup>()?);
-    /// assert_eq!(surface.setting(), Some(surface.key().default_setting()));
+    /// assert_eq!(surface.setting(), Some(surface.key().standard_setting()));
     /// assert!(surface.key().allows_property(Piezoelectric));
     /// assert!(surface.key().allows_property(Ferromagnetic));
     /// // Its tensor forms are asked of it directly, in the frame of its setting: the time-odd
@@ -589,7 +589,7 @@ impl<K: CatalogueKey + Operations> Setting<K> {
     /// use symcrys::plane_groups::PlaneGroup;
     /// use symcrys::plane_point_groups::PlanePointGroup;
     ///
-    /// let s = PlanePointGroup::_4Mm.default_setting();
+    /// let s = PlanePointGroup::_4Mm.standard_setting();
     /// assert_eq!(s.site_symmetry(Uvw([1, 1]))?.multiplicity, 4);
     /// assert!(s.site_symmetry(Hkl([2, 1]))?.is_general);
     /// // The point 1/2,1/2 lies on the mirror line x,x, the origin on every element.
@@ -597,7 +597,7 @@ impl<K: CatalogueKey + Operations> Setting<K> {
     /// assert_eq!(s.site_symmetry(Vector::new([half, half]))?.multiplicity, 4);
     /// assert_eq!(s.site_symmetry(Vector::new([Rational::ZERO; 2]))?.multiplicity, 1);
     ///
-    /// let p4mm = PlaneGroup::P4mm.default_setting();
+    /// let p4mm = PlaneGroup::P4mm.standard_setting();
     /// let third = |n| Rational::new(n, 3);
     /// let site = p4mm.site_symmetry(Vector::new([third(1)?, third(2)?]))?;
     /// // -y,-x maps 1/3,2/3 onto -2/3,-1/3, which the lattice translation (1, 1) brings back.
@@ -605,19 +605,19 @@ impl<K: CatalogueKey + Operations> Setting<K> {
     /// assert_eq!(site.translations[1], Vector::new([1, 1]));
     /// assert_eq!(site.multiplicity, 4);
     ///
-    /// let p11m = FriezeGroup::P11m.default_setting();
+    /// let p11m = FriezeGroup::P11m.standard_setting();
     /// // On the mirror line y = 0, but not at y = 1/2: the frieze has no translation along b.
     /// let on = p11m.site_symmetry(Vector::new([half, Rational::ZERO]))?;
     /// assert_eq!((on.operations, on.multiplicity), (vec![0, 1], 1));
     /// assert!(p11m.site_symmetry(Vector::new([Rational::ZERO, half]))?.is_general);
     ///
     /// // The mirror points 0 and 1/2 of the line group pm.
-    /// let pm = LineGroup::Pm.default_setting();
+    /// let pm = LineGroup::Pm.standard_setting();
     /// assert_eq!(pm.site_symmetry(Vector::new([half]))?.multiplicity, 1);
     ///
     /// // In 4'/m the point 0,0,1/2 on the fourfold axis is fixed by 1, 2, 4⁺' and 4⁻'.
     /// use symcrys::magnetic_point_groups::MagneticPointGroup;
-    /// let s = "4'/m".parse::<MagneticPointGroup>()?.default_setting();
+    /// let s = "4'/m".parse::<MagneticPointGroup>()?.standard_setting();
     /// let site = s.site_symmetry(Vector::new([Rational::ZERO, Rational::ZERO, half]))?;
     /// let primed: Vec<bool> = site
     ///     .operations
@@ -702,7 +702,7 @@ impl<K: CatalogueKey + Operations> Setting<K> {
     /// use symcrys::{Tolerance, Vector};
     /// use symcrys::crystal_classes::CrystalClass;
     ///
-    /// let mmm = CrystalClass::Mmm.default_setting();
+    /// let mmm = CrystalClass::Mmm.standard_setting();
     /// // 10⁻⁶ from the twofold axis along z, the line 0,0,z.
     /// let site = mmm.site_symmetry_with(Vector::new([1e-6, 0.0, 0.5]), Tolerance::default())?;
     /// assert_eq!((site.operations.len(), site.multiplicity), (4, 2));
@@ -762,12 +762,12 @@ impl<K: CatalogueKey + Operations> Setting<K> {
     /// use symcrys::crystal_classes::CrystalClass;
     /// use symcrys::line_groups::LineGroup;
     ///
-    /// let pm = LineGroup::Pm.default_setting();
+    /// let pm = LineGroup::Pm.standard_setting();
     /// let b = pm.wyckoff_position(Vector::new([Rational::new(1, 2)?]))?;
     /// assert_eq!((b.letter(), b.site_symmetry_symbol()), ('b', "m"));
     ///
     /// // In m-3m the point 1,1,0 lies on the line x,x,0, the origin is the position o.
-    /// let m3m = CrystalClass::MBar3M.default_setting();
+    /// let m3m = CrystalClass::MBar3M.standard_setting();
     /// let one = Rational::ONE;
     /// let c = m3m.wyckoff_position(Vector::new([one, one, Rational::ZERO]))?;
     /// assert_eq!((c.letter(), c.site_symmetry_symbol()), ('c', "m.m2"));
@@ -777,7 +777,7 @@ impl<K: CatalogueKey + Operations> Setting<K> {
     /// // In 4/mm'm' the fourfold axis 0,0,z keeps a moment along it, 0,0,w along c.
     /// use symcrys::Matrix;
     /// use symcrys::magnetic_point_groups::MagneticPointGroup;
-    /// let s = "4/mm'm'".parse::<MagneticPointGroup>()?.default_setting();
+    /// let s = "4/mm'm'".parse::<MagneticPointGroup>()?.standard_setting();
     /// let a = s.wyckoff_position(Vector::new([Rational::ZERO, Rational::ZERO, one]))?;
     /// assert_eq!((a.letter(), a.site_symmetry_symbol()), ('a', "4m'm'"));
     /// assert_eq!(a.moments()[0], Matrix::new([[0, 0, 0], [0, 0, 0], [0, 0, 1]]));
@@ -807,7 +807,7 @@ impl<K: CatalogueKey + Operations> Setting<K> {
     /// use symcrys::{Tolerance, Vector};
     /// use symcrys::crystal_classes::CrystalClass;
     ///
-    /// let m3m = CrystalClass::MBar3M.default_setting();
+    /// let m3m = CrystalClass::MBar3M.standard_setting();
     /// let position = m3m.wyckoff_position_with(Vector::new([1.0, 1.0, 1e-6]), Tolerance::default())?;
     /// assert_eq!(position.letter(), 'c'); // x,x,0, m.m2
     /// # Ok::<(), symcrys::Error>(())
@@ -863,17 +863,17 @@ impl<K: CatalogueKey + Operations> Setting<K> {
     /// use symcrys::plane_groups::PlaneGroup;
     /// use symcrys::plane_point_groups::PlanePointGroup;
     ///
-    /// let positions = PlanePointGroup::_4Mm.default_setting().wyckoff_positions();
+    /// let positions = PlanePointGroup::_4Mm.standard_setting().wyckoff_positions();
     /// let b = &positions[1];
     /// assert_eq!((b.letter(), b.multiplicity(), b.site_symmetry_symbol()), ('b', 4, "..m"));
     /// assert_eq!(b.coordinates()[0].to_string(), "x,x");
     /// assert_eq!(positions.last().map(|o| o.letter()), Some('o'));
     ///
-    /// let c = &PlaneGroup::P4gm.default_setting().wyckoff_positions()[1];
+    /// let c = &PlaneGroup::P4gm.standard_setting().wyckoff_positions()[1];
     /// assert_eq!((c.letter(), c.multiplicity(), c.site_symmetry_symbol()), ('c', 4, "..m"));
     /// assert_eq!(c.coordinates()[0].to_string(), "x,x+1/2");
     ///
-    /// let b = &FriezeGroup::P2mg.default_setting().wyckoff_positions()[1];
+    /// let b = &FriezeGroup::P2mg.standard_setting().wyckoff_positions()[1];
     /// assert_eq!((b.letter(), b.multiplicity(), b.site_symmetry_symbol()), ('b', 2, ".m."));
     /// assert_eq!(b.coordinates()[1].to_string(), "3/4,-y");
     /// ```
@@ -898,7 +898,7 @@ impl<const N: usize> PointGroupMap<N> {
     ///
     /// // p4mm: the edge (10) is mapped onto itself by the reflection x,ȳ, whose mirror line along a
     /// // holds its normal.
-    /// let map = PlaneGroup::P4mm.default_setting().point_group_map();
+    /// let map = PlaneGroup::P4mm.standard_setting().point_group_map();
     /// let site = map.site_symmetry(Hkl([1, 0]))?;
     /// assert_eq!((site.operations.len(), site.multiplicity), (2, 4));
     /// # Ok::<(), symcrys::Error>(())

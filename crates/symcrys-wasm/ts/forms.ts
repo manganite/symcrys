@@ -52,7 +52,7 @@ export function formsOf(data: Float64Array): readonly CrystalForm<AnyFormType>[]
  * ```ts
  * import { CrystalClass } from 'symcrys';
  *
- * const forms = CrystalClass.of('m-3m').defaultSetting().crystalForms();
+ * const forms = CrystalClass.of('m-3m').standardSetting().crystalForms();
  * forms.map((f) => f.formType()).slice(0, 3); // => ['Hexaoctahedron', 'TetragonTrioctahedron', 'TrigonTrioctahedron']
  * ```
  */
@@ -102,7 +102,7 @@ export class CrystalForm<F> {
    * ```ts
    * import { CrystalForm, PlanePointGroup } from 'symcrys';
    *
-   * const [form] = PlanePointGroup.of('4mm').defaultSetting().crystalForms();
+   * const [form] = PlanePointGroup.of('4mm').standardSetting().crystalForms();
    * CrystalForm.fromJSON(JSON.parse(JSON.stringify(form))).equals(form!); // => true
    * ```
    */
@@ -158,7 +158,7 @@ export class CrystalForm<F> {
    * ```ts
    * import { CrystalClass } from 'symcrys';
    *
-   * CrystalClass.of('4/mmm').defaultSetting().crystalForms().map((f) => f.letter()).join(''); // => 'gfedcba'
+   * CrystalClass.of('4/mmm').standardSetting().crystalForms().map((f) => f.letter()).join(''); // => 'gfedcba'
    * ```
    */
   letter(): string {
@@ -172,7 +172,7 @@ export class CrystalForm<F> {
    * ```ts
    * import { CrystalClass } from 'symcrys';
    *
-   * CrystalClass.of('4/mmm').defaultSetting().crystalForms().map((f) => f.multiplicity()); // => [16, 8, 8, 8, 4, 4, 2]
+   * CrystalClass.of('4/mmm').standardSetting().crystalForms().map((f) => f.multiplicity()); // => [16, 8, 8, 8, 4, 4, 2]
    * ```
    */
   multiplicity(): number {
@@ -188,7 +188,7 @@ export class CrystalForm<F> {
    * ```ts
    * import { CrystalClass } from 'symcrys';
    *
-   * CrystalClass.of('4/mmm').defaultSetting().crystalForms().at(-1)?.faceSymmetrySymbol(); // => '4mm'
+   * CrystalClass.of('4/mmm').standardSetting().crystalForms().at(-1)?.faceSymmetrySymbol(); // => '4mm'
    * ```
    */
   faceSymmetrySymbol(): string {
@@ -205,7 +205,7 @@ export class CrystalForm<F> {
    * ```ts
    * import { CrystalClass } from 'symcrys';
    *
-   * CrystalClass.of('mm2').defaultSetting().crystalForms().at(-1)?.faceSymmetryOperations(); // => [0, 1, 2, 3]
+   * CrystalClass.of('mm2').standardSetting().crystalForms().at(-1)?.faceSymmetryOperations(); // => [0, 1, 2, 3]
    * ```
    */
   faceSymmetryOperations(): readonly number[] {
@@ -221,7 +221,7 @@ export class CrystalForm<F> {
    * import { CrystalClass } from 'symcrys';
    *
    * // The tetragonal scalenohedron of -42m and its limiting form, the ditetragonal prism.
-   * CrystalClass.of('-42m').defaultSetting().crystalForms().map((f) => f.isBasic()).slice(0, 2); // => [true, false]
+   * CrystalClass.of('-42m').standardSetting().crystalForms().map((f) => f.isBasic()).slice(0, 2); // => [true, false]
    * ```
    */
   isBasic(): boolean {
@@ -235,7 +235,7 @@ export class CrystalForm<F> {
    * ```ts
    * import { LinePointGroup } from 'symcrys';
    *
-   * LinePointGroup.of('m').defaultSetting().crystalForms()[0]?.formType(); // => 'Pinacoid'
+   * LinePointGroup.of('m').standardSetting().crystalForms()[0]?.formType(); // => 'Pinacoid'
    * ```
    */
   formType(): F {
@@ -249,7 +249,7 @@ export class CrystalForm<F> {
    * ```ts
    * import { CrystalClass } from 'symcrys';
    *
-   * CrystalClass.of('4/mmm').defaultSetting().crystalForms()[0]?.millerIndices().toString(); // => 'h,k,l'
+   * CrystalClass.of('4/mmm').standardSetting().crystalForms()[0]?.millerIndices().toString(); // => 'h,k,l'
    * ```
    */
   millerIndices(): SymbolicIndices {
@@ -263,7 +263,7 @@ export class CrystalForm<F> {
    * ```ts
    * import { LinePointGroup } from 'symcrys';
    *
-   * JSON.stringify(LinePointGroup.of('1').defaultSetting().crystalForms()[0]); // => '{"letter":"a","multiplicity":1,"faceSymmetrySymbol":"1","faceSymmetryOperations":[0],"isBasic":true,"formType":"Pedion","millerIndices":{"text":"1","dimension":1}}'
+   * JSON.stringify(LinePointGroup.of('1').standardSetting().crystalForms()[0]); // => '{"letter":"a","multiplicity":1,"faceSymmetrySymbol":"1","faceSymmetryOperations":[0],"isBasic":true,"formType":"Pedion","millerIndices":{"text":"1","dimension":1}}'
    * ```
    */
   toJSON(): {
@@ -294,7 +294,7 @@ export class CrystalForm<F> {
    * ```ts
    * import { CrystalClass } from 'symcrys';
    *
-   * const [a, b] = CrystalClass.of('mmm').defaultSetting().crystalForms();
+   * const [a, b] = CrystalClass.of('mmm').standardSetting().crystalForms();
    * a?.equals(a); // => true
    * a?.equals(b!); // => false
    * ```

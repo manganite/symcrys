@@ -436,7 +436,7 @@ fn cells_and_changes_of_coordinates_are_read_back_or_refused() {
         round_trip(&lattice);
     }
     for g in PlanePointGroup::ALL {
-        round_trip(&g.default_setting().cell_restrictions());
+        round_trip(&g.standard_setting().cell_restrictions());
     }
     for c in CrystalClass::ALL {
         for s in c.settings() {
@@ -969,7 +969,7 @@ fn a_field_a_struct_does_not_have_is_refused() {
 fn the_elements_along_a_direction_are_written_with_the_axis_only_in_space() {
     let along = |json: Value| json[0]["directions"][0].clone();
     // 3̄m1 along [001]: the rotation 3 and the rotoinversion 3̄; along [1-10] nothing.
-    let positions = serde_json::to_value(CrystalClass::Bar3M.default_setting().symbol_positions())
+    let positions = serde_json::to_value(CrystalClass::Bar3M.standard_setting().symbol_positions())
         .expect("written");
     assert_eq!(
         along(positions.clone()),
@@ -980,13 +980,13 @@ fn the_elements_along_a_direction_are_written_with_the_axis_only_in_space() {
         json!({ "direction": "[1-10]", "has_mirror": false })
     );
     // In the plane and on the line a direction has its mirror only.
-    let plane = serde_json::to_value(PlanePointGroup::_4Mm.default_setting().symbol_positions())
+    let plane = serde_json::to_value(PlanePointGroup::_4Mm.standard_setting().symbol_positions())
         .expect("written");
     assert_eq!(
         along(plane),
         json!({ "direction": "[10]", "has_mirror": true })
     );
-    let line = serde_json::to_value(LinePointGroup::M.default_setting().symbol_positions())
+    let line = serde_json::to_value(LinePointGroup::M.standard_setting().symbol_positions())
         .expect("written");
     assert_eq!(
         along(line),

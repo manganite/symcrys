@@ -482,7 +482,7 @@ export function specArgument(
  *
  * // The elastic stiffness c_ijkl of m-3m has c11, c12 and c44 (ITC Vol. D § 1.1.4.10.6.7, p. 29).
  * const elastic = new TensorSpec('Four', 'Polar', 'SymmetricPairsExchangeable');
- * CrystalClass.of('m-3m').defaultSetting().tensorForm(elastic).parameters().length; // => 3
+ * CrystalClass.of('m-3m').standardSetting().tensorForm(elastic).parameters().length; // => 3
  * ```
  */
 export class TensorSpec {
@@ -797,7 +797,7 @@ function componentRows(value: unknown, name: string, length: number, operation: 
  *
  * // The piezoelectric tensor of -43m has d14 = d25 = d36 alone, the one parameter d_xyz
  * // (Yariv 1975, Table 16.1, pp. 410–411).
- * const form = CrystalClass.of('-43m').defaultSetting().tensorForm(TensorProperty.spec('Piezoelectric'));
+ * const form = CrystalClass.of('-43m').standardSetting().tensorForm(TensorProperty.spec('Piezoelectric'));
  * form.parameters(); // => [[0, 1, 2]]
  * form.relations().length; // => 26
  * ```
@@ -839,7 +839,7 @@ export class TensorForm {
    * ```ts
    * import { CrystalClass, TensorForm, TensorProperty } from 'symcrys';
    *
-   * const form = CrystalClass.of('6mm').defaultSetting().tensorForm(TensorProperty.spec('Pyroelectric'));
+   * const form = CrystalClass.of('6mm').standardSetting().tensorForm(TensorProperty.spec('Pyroelectric'));
    * TensorForm.fromJSON(JSON.parse(JSON.stringify(form))).equals(form); // => true
    * ```
    */
@@ -886,7 +886,7 @@ export class TensorForm {
    * ```ts
    * import { CrystalClass, TensorProperty } from 'symcrys';
    *
-   * CrystalClass.of('1').defaultSetting().tensorForm(TensorProperty.spec('Gyrotropic')).rank(); // => 'Two'
+   * CrystalClass.of('1').standardSetting().tensorForm(TensorProperty.spec('Gyrotropic')).rank(); // => 'Two'
    * ```
    */
   rank(): TensorRank {
@@ -904,7 +904,7 @@ export class TensorForm {
    * import { CrystalClass, TensorProperty } from 'symcrys';
    *
    * // 6mm allows a pyroelectric vector along the sixfold axis z (ITA 2016 Table 3.2.2.1, p. 738).
-   * CrystalClass.of('6mm').defaultSetting().tensorForm(TensorProperty.spec('Pyroelectric')).basis(); // => [[0, 0, 1]]
+   * CrystalClass.of('6mm').standardSetting().tensorForm(TensorProperty.spec('Pyroelectric')).basis(); // => [[0, 0, 1]]
    * ```
    */
   basis(): readonly (readonly number[])[] {
@@ -919,7 +919,7 @@ export class TensorForm {
    * ```ts
    * import { CrystalClass, TensorProperty } from 'symcrys';
    *
-   * CrystalClass.of('6mm').defaultSetting().tensorForm(TensorProperty.spec('Pyroelectric')).parameters(); // => [[2]]
+   * CrystalClass.of('6mm').standardSetting().tensorForm(TensorProperty.spec('Pyroelectric')).parameters(); // => [[2]]
    * ```
    */
   parameters(): readonly (readonly number[])[] {
@@ -935,7 +935,7 @@ export class TensorForm {
    * import { CrystalClass, TensorProperty } from 'symcrys';
    *
    * // The components x and y of a pyroelectric vector of 6mm vanish.
-   * CrystalClass.of('6mm').defaultSetting().tensorForm(TensorProperty.spec('Pyroelectric')).relations(); // => [[1, 0, 0], [0, 1, 0]]
+   * CrystalClass.of('6mm').standardSetting().tensorForm(TensorProperty.spec('Pyroelectric')).relations(); // => [[1, 0, 0], [0, 1, 0]]
    * ```
    */
   relations(): readonly (readonly number[])[] {
@@ -949,7 +949,7 @@ export class TensorForm {
    * ```ts
    * import { CrystalClass, TensorProperty } from 'symcrys';
    *
-   * JSON.stringify(CrystalClass.of('m-3m').defaultSetting().tensorForm(TensorProperty.spec('Pyroelectric'))); // => '{"rank":"One","basis":[],"parameters":[],"relations":[[1,0,0],[0,1,0],[0,0,1]]}'
+   * JSON.stringify(CrystalClass.of('m-3m').standardSetting().tensorForm(TensorProperty.spec('Pyroelectric'))); // => '{"rank":"One","basis":[],"parameters":[],"relations":[[1,0,0],[0,1,0],[0,0,1]]}'
    * ```
    */
   toJSON(): {
@@ -970,9 +970,9 @@ export class TensorForm {
    * import { CrystalClass, TensorProperty } from 'symcrys';
    *
    * const spec = TensorProperty.spec('Piezoelectric');
-   * const a = CrystalClass.of('-43m').defaultSetting().tensorForm(spec);
-   * a.equals(CrystalClass.of('23').defaultSetting().tensorForm(spec)); // => true
-   * a.equals(CrystalClass.of('432').defaultSetting().tensorForm(spec)); // => false
+   * const a = CrystalClass.of('-43m').standardSetting().tensorForm(spec);
+   * a.equals(CrystalClass.of('23').standardSetting().tensorForm(spec)); // => true
+   * a.equals(CrystalClass.of('432').standardSetting().tensorForm(spec)); // => false
    * ```
    */
   equals(other: TensorForm): boolean {

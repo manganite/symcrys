@@ -222,7 +222,7 @@ dimensional!(
 /// <https://docs.rs/symcrys/latest/symcrys/struct.WyckoffPosition.html>.
 ///
 /// >>> from symcrys.plane_groups import PlaneGroup
-/// >>> c = PlaneGroup.P4gm.default_setting().wyckoff_positions()[1]
+/// >>> c = PlaneGroup.P4gm.standard_setting().wyckoff_positions()[1]
 /// >>> c.letter(), c.multiplicity(), c.site_symmetry_symbol(), str(c.coordinates()[0])
 /// ('c', 4, '..m', 'x,x+1/2')
 // A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
@@ -239,7 +239,7 @@ impl WyckoffPosition {
     /// point group where it is a position of its own.
     ///
     /// >>> from symcrys.line_groups import LineGroup
-    /// >>> [p.letter() for p in LineGroup.Pm.default_setting().wyckoff_positions()]
+    /// >>> [p.letter() for p in LineGroup.Pm.standard_setting().wyckoff_positions()]
     /// ['c', 'b', 'a']
     fn letter(&self) -> String {
         with_dimension!(&self.0, AnyPosition, |p| p.letter().to_string())
@@ -249,7 +249,7 @@ impl WyckoffPosition {
     /// in the conventional cell, the centring included, of a frieze group per period a.
     ///
     /// >>> from symcrys.plane_groups import PlaneGroup
-    /// >>> PlaneGroup.C2mm.default_setting().wyckoff_positions()[0].multiplicity()
+    /// >>> PlaneGroup.C2mm.standard_setting().wyckoff_positions()[0].multiplicity()
     /// 8
     fn multiplicity(&self) -> usize {
         with_dimension!(&self.0, AnyPosition, |p| p.multiplicity())
@@ -259,7 +259,7 @@ impl WyckoffPosition {
     /// for the general position.
     ///
     /// >>> from symcrys.frieze_groups import FriezeGroup
-    /// >>> FriezeGroup.P2mg.default_setting().wyckoff_positions()[1].site_symmetry_symbol()
+    /// >>> FriezeGroup.P2mg.standard_setting().wyckoff_positions()[1].site_symmetry_symbol()
     /// '.m.'
     fn site_symmetry_symbol(&self) -> String {
         with_dimension!(&self.0, AnyPosition, |p| p
@@ -270,7 +270,7 @@ impl WyckoffPosition {
     /// The coordinates as ITA writes them, the first the representative, each a `Coordinates`.
     ///
     /// >>> from symcrys.frieze_groups import FriezeGroup
-    /// >>> b = FriezeGroup.P2mg.default_setting().wyckoff_positions()[1]
+    /// >>> b = FriezeGroup.P2mg.standard_setting().wyckoff_positions()[1]
     /// >>> [str(c) for c in b.coordinates()]
     /// ['1/4,y', '3/4,-y']
     fn coordinates<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
@@ -285,7 +285,7 @@ impl WyckoffPosition {
     /// every value of their parameters, ascending: the site symmetry of the position.
     ///
     /// >>> from symcrys.plane_groups import PlaneGroup
-    /// >>> PlaneGroup.P2mm.default_setting().wyckoff_positions()[-1].site_symmetry_operations()
+    /// >>> PlaneGroup.P2mm.standard_setting().wyckoff_positions()[-1].site_symmetry_operations()
     /// [0, 1, 2, 3]
     fn site_symmetry_operations(&self) -> Vec<usize> {
         with_dimension!(&self.0, AnyPosition, |p| p
@@ -548,7 +548,7 @@ where
 ///
 /// >>> from fractions import Fraction
 /// >>> from symcrys.plane_groups import PlaneGroup
-/// >>> to_a = PlaneGroup.Pm.default_setting().wyckoff_distances([Fraction(1, 10), Fraction(1, 3)])[2]
+/// >>> to_a = PlaneGroup.Pm.standard_setting().wyckoff_distances([Fraction(1, 10), Fraction(1, 3)])[2]
 /// >>> to_a.position.letter(), to_a.distance, to_a.point
 /// ('a', Fraction(1, 10), array([Fraction(0, 1), Fraction(1, 3)], dtype=object))
 // A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
@@ -564,7 +564,7 @@ impl WyckoffDistance {
     ///
     /// >>> from symcrys.line_groups import LineGroup
     /// >>> from fractions import Fraction
-    /// >>> LineGroup.Pm.default_setting().wyckoff_distances([Fraction(1, 4)])[1].position.letter()
+    /// >>> LineGroup.Pm.standard_setting().wyckoff_distances([Fraction(1, 4)])[1].position.letter()
     /// 'b'
     #[getter]
     fn position<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
@@ -575,7 +575,7 @@ impl WyckoffDistance {
     ///
     /// >>> from symcrys.line_groups import LineGroup
     /// >>> from fractions import Fraction
-    /// >>> LineGroup.Pm.default_setting().wyckoff_distances([Fraction(3, 8)])[1].point
+    /// >>> LineGroup.Pm.standard_setting().wyckoff_distances([Fraction(3, 8)])[1].point
     /// array([Fraction(1, 2)], dtype=object)
     #[getter]
     fn point<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
@@ -587,7 +587,7 @@ impl WyckoffDistance {
     ///
     /// >>> from symcrys.line_groups import LineGroup
     /// >>> from fractions import Fraction
-    /// >>> LineGroup.Pm.default_setting().wyckoff_distances([Fraction(3, 8)])[1].distance
+    /// >>> LineGroup.Pm.standard_setting().wyckoff_distances([Fraction(3, 8)])[1].distance
     /// Fraction(1, 8)
     #[getter]
     fn distance<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {

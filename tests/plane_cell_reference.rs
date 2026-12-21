@@ -129,7 +129,7 @@ fn every_asymmetric_unit_is_as_its_page_of_chapter_2_2_prints_it() {
     for section in document.sections().into_iter().filter(|s| s.level == 2) {
         let symbol = section.heading.split_once(" — ").unwrap().1;
         let g = plane_group(symbol.split_once(',').unwrap().0).unwrap();
-        let unit = g.default_setting().asymmetric_unit();
+        let unit = g.standard_setting().asymmetric_unit();
         let printed = printed_unit(section.field("Asymmetric unit").unwrap());
         let got: Vec<[i64; 3]> = unit
             .inequalities()

@@ -18,7 +18,7 @@ fn op(w: [[i64; 2]; 2], t: [Rational; 2]) -> AffineOp<2> {
 }
 
 fn catalogue(group: PlaneGroup) -> AffineGroup<2> {
-    AffineGroup::new(group.default_setting().operations()).unwrap()
+    AffineGroup::new(group.standard_setting().operations()).unwrap()
 }
 
 #[test]
@@ -26,7 +26,7 @@ fn an_exact_point_has_the_site_symmetry_the_catalogue_gives() {
     let thirds = [0, 1, 2].map(|n| r(n, 3));
     let quarters = [0, 1, 2, 3].map(|n| r(n, 4));
     for &group in PlaneGroup::ALL {
-        let setting = group.default_setting();
+        let setting = group.standard_setting();
         let caller = catalogue(group);
         for x in thirds.iter().chain(&quarters) {
             for y in thirds.iter().chain(&quarters) {
@@ -45,7 +45,7 @@ fn an_exact_point_has_the_site_symmetry_the_catalogue_gives() {
 #[test]
 fn a_point_in_floating_point_is_set_onto_the_most_special_element_within_the_tolerance() {
     let p4mm = catalogue(PlaneGroup::P4mm);
-    let setting = PlaneGroup::P4mm.default_setting();
+    let setting = PlaneGroup::P4mm.standard_setting();
     // Near the fourfold point at the origin and near the mirror x,x, at two tolerances.
     for (point, tolerance) in [
         ([1e-7, -2e-7], 1e-5),
@@ -235,7 +235,7 @@ fn a_point_at_the_distance_of_the_tolerance_is_not_within_it() {
     assert!(!pm.site_symmetry_with(point, above).unwrap().is_general);
     assert!(
         PlaneGroup::Pm
-            .default_setting()
+            .standard_setting()
             .site_symmetry_with(point, at)
             .unwrap()
             .is_general
@@ -267,7 +267,7 @@ fn a_point_that_is_not_finite_is_refused_and_any_finite_one_is_taken() {
         assert_eq!(site.site, Vector::new([0.0, 0.0]));
         assert_eq!(
             PlaneGroup::P4mm
-                .default_setting()
+                .standard_setting()
                 .site_symmetry(Vector::new(point))
                 .unwrap(),
             site
@@ -285,7 +285,7 @@ fn a_point_that_is_not_finite_is_refused_and_any_finite_one_is_taken() {
 fn a_key_and_a_list_agree_on_both_sides_of_the_tolerance() {
     // p3m1: 0.0063,0.9857 lies 0.004 − 1.04·10⁻¹⁷ from the mirror line x,2x (through the origin)
     // for the binary numbers given, so within 0.004 and not within 0.004 − 2·10⁻¹⁷.
-    let setting = PlaneGroup::P3m1.default_setting();
+    let setting = PlaneGroup::P3m1.standard_setting();
     let caller = catalogue(PlaneGroup::P3m1);
     let point = Vector::new([0.0063, 0.9857]);
     for (tolerance, on) in [
@@ -302,7 +302,7 @@ fn a_key_and_a_list_agree_on_both_sides_of_the_tolerance() {
     }
     // p2: 0.25,0.1 is 1/4 from the twofold points 0,0 and 1/2,0 per coordinate: of the two the
     // least, for the key and the list alike.
-    let p2 = PlaneGroup::P2.default_setting();
+    let p2 = PlaneGroup::P2.standard_setting();
     let point = Vector::new([0.25, 0.1]);
     let t = Tolerance::<Points>::new(0.3).unwrap();
     let list = catalogue(PlaneGroup::P2)
@@ -313,7 +313,7 @@ fn a_key_and_a_list_agree_on_both_sides_of_the_tolerance() {
     // The images of an orbit are computed exactly from the point set onto its element and rounded
     // once, so a key and a list give the same doubles: pg at 0,2/3 (its image 0,1/6 is no double),
     // and every group at a few points.
-    let pg = PlaneGroup::Pg.default_setting();
+    let pg = PlaneGroup::Pg.standard_setting();
     let near = Tolerance::<Points>::new(0.1).unwrap();
     let third = Vector::new([0.0, 2.0 / 3.0]);
     assert_eq!(
@@ -321,7 +321,7 @@ fn a_key_and_a_list_agree_on_both_sides_of_the_tolerance() {
         pg.orbit_with(third, near).unwrap()
     );
     for &group in PlaneGroup::ALL {
-        let setting = group.default_setting();
+        let setting = group.standard_setting();
         for point in [
             [0.1, 0.7],
             [1.0 / 3.0, 2.0 / 3.0],
@@ -362,7 +362,7 @@ fn a_group_in_a_basis_of_large_entries_with_another_origin_is_closed() {
         PlaneGroup::P4,
     ] {
         let ops: Vec<AffineOp<2>> = group
-            .default_setting()
+            .standard_setting()
             .operations()
             .iter()
             .map(|op| op.transformed(&change).unwrap())
@@ -371,10 +371,10 @@ fn a_group_in_a_basis_of_large_entries_with_another_origin_is_closed() {
         assert_eq!(caller.reduced_operations().len(), ops.len(), "{group:?}");
         assert_eq!(
             caller.point_group().unwrap().key(),
-            group.default_setting().point_group().key()
+            group.standard_setting().point_group().key()
         );
         let x = Vector::new([r(1, 5), r(2, 7)]);
-        let own = group.default_setting().site_symmetry(x).unwrap();
+        let own = group.standard_setting().site_symmetry(x).unwrap();
         let site = caller.site_symmetry(change.point(x).unwrap()).unwrap();
         assert_eq!(site.multiplicity, own.multiplicity);
     }
@@ -682,11 +682,14 @@ fn the_point_group_of_a_site_of_a_caller_is_carried_onto_its_linear_parts() {
     assert_eq!(found.key(), PlanePointGroup::M);
     // No setting of m has the reflection y,x; the change has two lattice points in its cell.
     assert_eq!(found.setting(), None);
-    assert_eq!(found.change().linear_part().det().unwrap(), r(1, 2));
-    let default = PlanePointGroup::M.default_setting();
+    assert_eq!(
+        found.change_from_standard().linear_part().det().unwrap(),
+        r(1, 2)
+    );
+    let standard = PlanePointGroup::M.standard_setting();
     for (g, &j) in site.group.iter().zip(found.correspondence()) {
         let linear = PointOp::new(*g.linear_part(), (), NonMagnetic).unwrap();
-        let carried = default.operations()[j].transformed(found.change());
+        let carried = standard.operations()[j].transformed(found.change_from_standard());
         assert_eq!(carried.unwrap(), linear);
     }
     // The reflection −x of the line fixes 1/2 with the translation 1: the site-symmetry group

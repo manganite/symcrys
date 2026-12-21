@@ -260,19 +260,19 @@ pub fn key_settings(
     })
 }
 
-/// `defaultSetting()`: the number of the default setting, 1.
+/// `standardSetting()`: the number of the standard setting, 1.
 ///
 /// # Errors
 ///
 /// An `Error` for an ordinal of no key, which the layer never passes.
 #[wasm_bindgen]
-pub fn key_default_setting(
+pub fn key_standard_setting(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] ordinal: &JsValue,
 ) -> Result<f64, JsValue> {
-    by_key!(family, "defaultSetting", every, |K, OPERATION| {
+    by_key!(family, "standardSetting", every, |K, OPERATION| {
         let k: K = key(ordinal, "the key", OPERATION)?;
-        Ok(number_result(k.default_setting(), OPERATION)?)
+        Ok(number_result(k.standard_setting(), OPERATION)?)
     })
 }
 

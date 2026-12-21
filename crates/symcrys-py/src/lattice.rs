@@ -791,7 +791,7 @@ impl CellAngles {
 /// <https://docs.rs/symcrys/latest/symcrys/lattices/struct.CellRestrictions.html>.
 ///
 /// >>> from symcrys.crystal_classes import CrystalClass
-/// >>> restrictions = CrystalClass.FourOverMmm.default_setting().cell_restrictions()
+/// >>> restrictions = CrystalClass.FourOverMmm.standard_setting().cell_restrictions()
 /// >>> [str(p) for p in restrictions.parameters], restrictions.equal_parameters
 /// (['a', 'c'], [[<CellParameter.A: 'a'>, <CellParameter.B: 'b'>]])
 // A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
@@ -807,7 +807,7 @@ impl CellRestrictions {
     /// The parameters to be determined, members of `CellParameter`.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
-    /// >>> CrystalClass.Mmm.default_setting().cell_restrictions().parameters
+    /// >>> CrystalClass.Mmm.standard_setting().cell_restrictions().parameters
     /// [<CellParameter.A: 'a'>, <CellParameter.B: 'b'>, <CellParameter.C: 'c'>]
     #[getter]
     fn parameters<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
@@ -817,7 +817,7 @@ impl CellRestrictions {
     /// The sets of parameters that are equal, each a list of members of `CellParameter`.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
-    /// >>> CrystalClass.MBar3M.default_setting().cell_restrictions().equal_parameters
+    /// >>> CrystalClass.MBar3M.standard_setting().cell_restrictions().equal_parameters
     /// [[<CellParameter.A: 'a'>, <CellParameter.B: 'b'>, <CellParameter.C: 'c'>]]
     #[getter]
     fn equal_parameters<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
@@ -829,7 +829,7 @@ impl CellRestrictions {
     /// The angles fixed, each a member of `CellAngle` with its value in degrees.
     ///
     /// >>> from symcrys.plane_point_groups import PlanePointGroup
-    /// >>> PlanePointGroup.Six.default_setting().cell_restrictions().fixed_angles
+    /// >>> PlanePointGroup.Six.standard_setting().cell_restrictions().fixed_angles
     /// [(<CellAngle.Gamma: 'γ'>, 120.0)]
     #[getter]
     fn fixed_angles<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
@@ -842,7 +842,7 @@ impl CellRestrictions {
     /// footnote §), members of `CellAngle`.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
-    /// >>> CrystalClass.TwoOverM.default_setting().cell_restrictions().non_acute_angles
+    /// >>> CrystalClass.TwoOverM.standard_setting().cell_restrictions().non_acute_angles
     /// [<CellAngle.Beta: 'β'>]
     #[getter]
     fn non_acute_angles<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {

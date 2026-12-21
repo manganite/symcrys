@@ -440,13 +440,13 @@ class MagneticPointGroup(_PointGroupKey):
         """The setting that the criteria given select, each optional: the settings `symbol` names
         (the key, the short or the full symbol of a setting, without a qualifier), and the `axes`
         of a trigonal setting or the `unique_axis` of a monoclinic one; of the settings that meet
-        them the only one, or the default where several do. Without criteria, the default
+        them the only one, or the standard setting where several do. Without criteria, the standard
         setting.
 
         Raises `InvalidInputError` for a criterion that does not apply to the group or that no
         setting meets, `ParseError` for a symbol of no setting of the group, `AmbiguousError` for
-        one of several settings none of which is the default, and `TypeError` for a criterion of
-        another type.
+        one of several settings none of which is the standard setting, and `TypeError` for a
+        criterion of another type.
 
         >>> from symcrys.lattices import AxialSystem, UniqueAxis
         >>> MagneticPointGroup("32'").setting_with(axes=AxialSystem.Rhombohedral).axes()

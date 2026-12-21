@@ -16,7 +16,7 @@
 //! links, their signs and their factors (`-2d22`, `½(c11 − c12)`) are those of print.
 //!
 //! The axes are those of Newnham § 4.3 (p. 26) with the secondary elements of his Table 4.2
-//! (p. 25), the ITC default settings; a magnetic group carries its orientation in its symbol. The
+//! (p. 25), the ITC standard settings; a magnetic group carries its orientation in its symbol. The
 //! Curie (limiting) groups are not compared.
 
 mod common;
@@ -322,11 +322,11 @@ fn basis(rows: &[Box<[f64]>]) -> Basis {
 
 // --- The crystal classes -------------------------------------------------------------------------
 
-/// A crystal class as Newnham writes it, in his axes, the ITC default setting.
+/// A crystal class as Newnham writes it, in his axes, the ITC standard setting.
 fn class_setting(printed: &str) -> Setting<CrystalClass> {
     keys::class(&newnham_symbol(printed))
         .unwrap_or_else(|| panic!("Newnham: not a class: {printed}"))
-        .default_setting()
+        .standard_setting()
 }
 
 fn check_classes(
@@ -340,7 +340,7 @@ fn check_classes(
         let s = class_setting(g);
         (s.key(), basis(s.tensor_form(spec).basis()))
     };
-    let zero = |c: CrystalClass| basis(c.default_setting().tensor_form(spec).basis());
+    let zero = |c: CrystalClass| basis(c.standard_setting().tensor_form(spec).basis());
     check_rows(
         rows,
         layout,
@@ -355,10 +355,10 @@ fn check_classes(
 
 /// Newnham § 4.3 (p. 26) and Table 4.2 (p. 25), as the head note of the transcriptions states
 /// them: 2 ∥ Z₂ and m ⊥ Z₂ in 2, m, 2/m; 2 ∥ Z₁ in 32, 422, −42m, 622; m ⊥ Z₁ in 3m, −3m, 4mm,
-/// 6mm, −6m2; m ⊥ Z₁ and m ⊥ Z₂ in mm2; the principal axis along Z₃. These are the default
+/// 6mm, −6m2; m ⊥ Z₁ and m ⊥ Z₂ in mm2; the principal axis along Z₃. These are the standard
 /// settings of the crate.
 #[test]
-fn newnhams_axes_are_the_default_settings() {
+fn newnhams_axes_are_the_standard_settings() {
     let (x2, y2, z2) = ([1.0, -1.0, -1.0], [-1.0, 1.0, -1.0], [-1.0, -1.0, 1.0]);
     let (mx, my) = ([-1.0, 1.0, 1.0], [1.0, -1.0, 1.0]);
     let elements: [(&str, &[[f64; 3]]); 13] = [
@@ -546,7 +546,7 @@ fn check_magnetic(
             .unwrap_or_else(|e| panic!("{section}: {g}: {e}"));
         (s.key(), basis(s.tensor_form(spec).basis()))
     };
-    let zero = |g: MagneticPointGroup| basis(g.default_setting().tensor_form(spec).basis());
+    let zero = |g: MagneticPointGroup| basis(g.standard_setting().tensor_form(spec).basis());
     check_rows(
         &rows,
         layout,

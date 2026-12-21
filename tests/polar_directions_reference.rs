@@ -238,7 +238,7 @@ fn the_polar_and_nonpolar_directions_of_the_noncentrosymmetric_classes_are_the_p
     assert_eq!(classes.len(), 21, "the 21 noncentrosymmetric classes");
     for class in CrystalClass::ALL {
         let centric = class
-            .default_setting()
+            .standard_setting()
             .describe_operations()
             .iter()
             .any(|o| o.kind == OperationKind::Inversion);

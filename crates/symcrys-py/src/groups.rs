@@ -103,7 +103,7 @@ impl AffineGroup {
     /// and `TypeError` for a value that is no sequence of `SymOp` or an operation of another kind.
     ///
     /// >>> from symcrys.plane_groups import PlaneGroup
-    /// >>> group = AffineGroup(PlaneGroup.C2mm.default_setting().generators())
+    /// >>> group = AffineGroup(PlaneGroup.C2mm.standard_setting().generators())
     /// >>> group.is_complete(), len(group.reduced_operations())
     /// (False, 8)
     #[new]
@@ -159,7 +159,7 @@ impl AffineGroup {
     /// that the indices of `reduced_operations` are those of the list.
     ///
     /// >>> from symcrys.plane_groups import PlaneGroup
-    /// >>> AffineGroup(PlaneGroup.P2mg.default_setting().operations()).is_complete()
+    /// >>> AffineGroup(PlaneGroup.P2mg.standard_setting().operations()).is_complete()
     /// True
     fn is_complete(&self) -> bool {
         with_group!(&self.0, |g, N| g.is_complete())
@@ -185,13 +185,13 @@ impl AffineGroup {
 
     /// The point group of the linear parts, the operations of `point_group_map`, identified as a
     /// point group of the catalogue of its dimension (a point group of the line, a plane point
-    /// group or a crystal class), with the change of basis that carries its default setting onto
+    /// group or a crystal class), with the change of basis that carries its standard setting onto
     /// them and the setting whose matrices they are, in any basis of the lattice.
     ///
     /// Raises `OverflowError` where an entry of the change does not fit.
     ///
     /// >>> from symcrys.plane_groups import PlaneGroup
-    /// >>> AffineGroup(PlaneGroup.P4gm.default_setting().operations()).point_group().key()
+    /// >>> AffineGroup(PlaneGroup.P4gm.standard_setting().operations()).point_group().key()
     /// <PlanePointGroup.FourMm: '4mm'>
     fn point_group<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
         const OPERATION: &str = "AffineGroup.point_group";
@@ -203,7 +203,7 @@ impl AffineGroup {
 
     /// The group of the catalogue with a lattice of full rank that the group is: a line group in
     /// one dimension, a plane group in two, with the change of coordinates (P, p) that carries its
-    /// default setting onto the operations modulo the lattice: P the identity, or else the first
+    /// standard setting onto the operations modulo the lattice: P the identity, or else the first
     /// matrix of determinant 1 with entries from {−1, 0, 1} that carries it, p the least such
     /// origin in [0, 1).
     ///
@@ -299,7 +299,7 @@ impl AffineGroup {
     /// lattice directions and faces are asked of it. It shares the group.
     ///
     /// >>> from symcrys.plane_groups import PlaneGroup
-    /// >>> group = AffineGroup(PlaneGroup.C2mm.default_setting().operations())
+    /// >>> group = AffineGroup(PlaneGroup.C2mm.standard_setting().operations())
     /// >>> group.point_group_map().correspondence()
     /// [0, 1, 2, 3, 0, 1, 2, 3]
     fn point_group_map(&self) -> PointGroupMap {
@@ -431,7 +431,7 @@ macro_rules! with_map {
 /// <https://docs.rs/symcrys/latest/symcrys/struct.PointGroupMap.html>.
 ///
 /// >>> from symcrys.plane_groups import PlaneGroup
-/// >>> map = PlaneGroup.C2mm.default_setting().point_group_map()
+/// >>> map = PlaneGroup.C2mm.standard_setting().point_group_map()
 /// >>> [str(op) for op in map.operations()], map.coset(1)
 /// (['x,y', '-x,-y', '-x,y', 'x,-y'], [1, 5])
 // A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
@@ -451,7 +451,7 @@ impl PointGroupMap {
     /// crate does not take.
     ///
     /// >>> from symcrys.plane_groups import PlaneGroup
-    /// >>> map = PlaneGroup.P4mm.default_setting().point_group_map()
+    /// >>> map = PlaneGroup.P4mm.standard_setting().point_group_map()
     /// >>> edge = map.site_symmetry(Hkl(1, 0))
     /// >>> edge.operations, edge.multiplicity
     /// ([0, 5], 4)
@@ -478,7 +478,7 @@ impl PointGroupMap {
     /// Raises as `site_symmetry`.
     ///
     /// >>> from symcrys.line_groups import LineGroup
-    /// >>> map = LineGroup.Pm.default_setting().point_group_map()
+    /// >>> map = LineGroup.Pm.standard_setting().point_group_map()
     /// >>> [entry.image for entry in map.orbit(Uvw(1))]
     /// [Uvw(1), Uvw(-1)]
     fn orbit<'py>(
@@ -503,7 +503,7 @@ impl PointGroupMap {
     /// those of the setting of its point group, in their order.
     ///
     /// >>> from symcrys.frieze_groups import FriezeGroup
-    /// >>> [str(op) for op in FriezeGroup.P11g.default_setting().point_group_map().operations()]
+    /// >>> [str(op) for op in FriezeGroup.P11g.standard_setting().point_group_map().operations()]
     /// ['x,y', 'x,-y']
     fn operations<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
         with_map!(&self.0, |m, N| SymOp::list(py, m.operations()))
@@ -513,7 +513,7 @@ impl PointGroupMap {
     /// linear part.
     ///
     /// >>> from symcrys.plane_groups import PlaneGroup
-    /// >>> PlaneGroup.Cm.default_setting().point_group_map().correspondence()
+    /// >>> PlaneGroup.Cm.standard_setting().point_group_map().correspondence()
     /// [0, 1, 0, 1]
     fn correspondence(&self) -> Vec<usize> {
         with_map!(&self.0, |m, N| m.correspondence().to_vec())
@@ -526,7 +526,7 @@ impl PointGroupMap {
     /// Raises `ValueError` for a negative index and `TypeError` for one that is no `int`.
     ///
     /// >>> from symcrys.plane_groups import PlaneGroup
-    /// >>> map = PlaneGroup.Cm.default_setting().point_group_map()
+    /// >>> map = PlaneGroup.Cm.standard_setting().point_group_map()
     /// >>> map.coset(1), map.coset(2)
     /// ([1, 3], [])
     fn coset(&self, index: &Bound<'_, PyAny>) -> Result<Vec<usize>> {

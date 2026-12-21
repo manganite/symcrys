@@ -8,7 +8,7 @@
 //! use symcrys::line_point_groups::LinePointGroup;
 //!
 //! let m: LinePointGroup = "m".parse()?;
-//! assert_eq!(m.default_setting().operations().len(), 2);
+//! assert_eq!(m.standard_setting().operations().len(), 2);
 //! assert_eq!("-1".parse::<LinePointGroup>()?, m);
 //! # Ok::<(), symcrys::Error>(())
 //! ```

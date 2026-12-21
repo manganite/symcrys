@@ -174,7 +174,7 @@ fn settings(g: MagneticPointGroup) -> Value {
                 "index": s.number(),
                 "symbol": s.symbol(),
                 "fullSymbol": s.full_symbol(),
-                "isDefault": s.is_default(),
+                "isDefault": s.is_standard(),
             });
             if let Some(u) = s.unique_axis() {
                 v["uniqueAxis"] = json!(unique_axis_name(u));

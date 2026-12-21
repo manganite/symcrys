@@ -92,7 +92,7 @@ where
     /// ```
     /// use symcrys::crystal_classes::CrystalClass;
     ///
-    /// let mm2 = CrystalClass::Mm2.default_setting();
+    /// let mm2 = CrystalClass::Mm2.standard_setting();
     /// let forms = mm2.crystal_forms();
     /// // The general form, a rhombic pyramid on h,k,l, then the pedion 0,0,1 of position a,
     /// // which every operation of mm2 keeps.
@@ -496,10 +496,10 @@ impl<K: PointGroupKey> Setting<K> {
     /// use symcrys::line_point_groups::{LineCrystalFormType, LinePointGroup};
     /// use symcrys::plane_point_groups::{PlaneCrystalFormType, PlanePointGroup};
     ///
-    /// let forms = CrystalClass::_4OverMmm.default_setting().crystal_forms();
+    /// let forms = CrystalClass::_4OverMmm.standard_setting().crystal_forms();
     /// assert_eq!(forms[0].form_type(), CrystalFormType::DitetragonalDipyramid);
     ///
-    /// let forms = PlanePointGroup::_3M.default_setting().crystal_forms();
+    /// let forms = PlanePointGroup::_3M.standard_setting().crystal_forms();
     /// let types: Vec<_> = forms.iter().map(|f| f.form_type()).collect();
     /// assert_eq!(
     ///     types,
@@ -511,7 +511,7 @@ impl<K: PointGroupKey> Setting<K> {
     /// );
     /// assert_eq!(forms[1].miller_indices().to_string(), "1,1,-2");
     ///
-    /// let forms = LinePointGroup::M.default_setting().crystal_forms();
+    /// let forms = LinePointGroup::M.standard_setting().crystal_forms();
     /// assert_eq!(forms[0].form_type(), LineCrystalFormType::Pinacoid);
     /// ```
     ///

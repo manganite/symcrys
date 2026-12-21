@@ -194,7 +194,7 @@ export class CartesianOp<
    * import { CrystalClass } from 'symcrys';
    *
    * // The threefold rotation 3+ about [111] of m-3m.
-   * CrystalClass.of('m-3m').defaultSetting().cartesianOperations()[4]?.matrix(); // => [[0, 0, 1], [1, 0, 0], [0, 1, 0]]
+   * CrystalClass.of('m-3m').standardSetting().cartesianOperations()[4]?.matrix(); // => [[0, 0, 1], [1, 0, 0], [0, 1, 0]]
    * ```
    */
   matrix(): readonly (readonly number[])[] {
@@ -535,7 +535,7 @@ export class CartesianGroup<
    * all with time reversal. The list gives the dimension, so that an empty list is refused: the
    * group 1, whose generators are none, is made of the identity, `new CartesianOp([[1, 0], [0, 1]])`
    * in the plane, or of the Cartesian operations of its setting,
-   * `PlanePointGroup.of('1').defaultSetting().cartesianOperations()`.
+   * `PlanePointGroup.of('1').standardSetting().cartesianOperations()`.
    *
    * @throws TypeError where the operations are no array of `CartesianOp`s, mix operations without
    * and with time reversal, or the tolerance is no number; a `RangeError` for an empty list,
@@ -581,7 +581,7 @@ export class CartesianGroup<
    * ```ts
    * import { CartesianGroup, CrystalClass } from 'symcrys';
    *
-   * const group = CrystalClass.of('6mm').defaultSetting().cartesianGroup();
+   * const group = CrystalClass.of('6mm').standardSetting().cartesianGroup();
    * CartesianGroup.fromJSON(JSON.parse(JSON.stringify(group))).pointGroup()?.key().toString(); // => '6mm'
    * ```
    */
@@ -659,7 +659,7 @@ export class CartesianGroup<
    * ```ts
    * import { CrystalClass } from 'symcrys';
    *
-   * CrystalClass.of('m-3m').defaultSetting().cartesianGroup().operatorDeviation(); // => 0
+   * CrystalClass.of('m-3m').standardSetting().cartesianGroup().operatorDeviation(); // => 0
    * ```
    */
   operatorDeviation(): number {
@@ -697,7 +697,7 @@ export class CartesianGroup<
    * ```ts
    * import { PlanePointGroup } from 'symcrys';
    *
-   * PlanePointGroup.of('3').defaultSetting().cartesianGroup().describeOperations().map((d) => [d.n, d.sense]); // => [[1, undefined], [3, 'Plus'], [3, 'Minus']]
+   * PlanePointGroup.of('3').standardSetting().cartesianGroup().describeOperations().map((d) => [d.n, d.sense]); // => [[1, undefined], [3, 'Plus'], [3, 'Minus']]
    * ```
    */
   describeOperations(): readonly CartesianOperationDescription[] {
@@ -711,7 +711,7 @@ export class CartesianGroup<
    * ```ts
    * import { CrystalClass } from 'symcrys';
    *
-   * CrystalClass.of('m-3m').defaultSetting().cartesianGroup().isCentrosymmetric(); // => true
+   * CrystalClass.of('m-3m').standardSetting().cartesianGroup().isCentrosymmetric(); // => true
    * ```
    */
   isCentrosymmetric(): boolean {
@@ -726,7 +726,7 @@ export class CartesianGroup<
    * ```ts
    * import { CrystalClass } from 'symcrys';
    *
-   * CrystalClass.of('6mm').defaultSetting().cartesianGroup().isPolar(); // => true
+   * CrystalClass.of('6mm').standardSetting().cartesianGroup().isPolar(); // => true
    * ```
    */
   isPolar(): boolean {
@@ -741,7 +741,7 @@ export class CartesianGroup<
    * ```ts
    * import { CrystalClass } from 'symcrys';
    *
-   * CrystalClass.of('432').defaultSetting().cartesianGroup().isEnantiomorphic(); // => true
+   * CrystalClass.of('432').standardSetting().cartesianGroup().isEnantiomorphic(); // => true
    * ```
    */
   isEnantiomorphic(): boolean {
@@ -752,7 +752,7 @@ export class CartesianGroup<
    * The point group of the catalogue the operations generate: a crystal class, a plane point
    * group or a point group of the line, and of operations of space with time reversal a magnetic
    * point group, with its setting where the operations lie in the Cartesian frame of the crate,
-   * the orientation that turns the default setting onto them and the correspondence of the
+   * the orientation that turns the standard setting onto them and the correspondence of the
    * caller's operations; `undefined` for a finite group that is not crystallographic (a fivefold
    * rotation).
    *
@@ -763,10 +763,10 @@ export class CartesianGroup<
    * import { CartesianGroup, CrystalClass } from 'symcrys';
    *
    * // The Cartesian operations of m-3m as a caller's list.
-   * const ops = CrystalClass.of('m-3m').defaultSetting().cartesianOperations();
+   * const ops = CrystalClass.of('m-3m').standardSetting().cartesianOperations();
    * const found = new CartesianGroup(ops).pointGroup();
    * found?.key().toString(); // => 'm-3m'
-   * found?.setting()?.isDefault(); // => true
+   * found?.setting()?.isStandard(); // => true
    * ```
    * @example
    * ```ts
@@ -819,7 +819,7 @@ export class CartesianGroup<
    *
    * // The operations of -43m written to six decimals: d14 = d25 = d36 alone (Yariv 1975, Table
    * // 16.1, pp. 410–411).
-   * const ops = CrystalClass.of('-43m').defaultSetting().cartesianOperations();
+   * const ops = CrystalClass.of('-43m').standardSetting().cartesianOperations();
    * const group = new CartesianGroup(ops.map((op) => new CartesianOp(op.matrix().map((r) => r.map((x) => Math.round(x * 1e6) / 1e6)))), { tolerance: 1e-5 });
    * group.tensorForm(TensorProperty.spec('Piezoelectric')).parameters(); // => [[0, 1, 2]]
    * ```
@@ -842,7 +842,7 @@ export class CartesianGroup<
    * ```ts
    * import { CrystalClass } from 'symcrys';
    *
-   * CrystalClass.of('4mm').defaultSetting().cartesianGroup().allowsProperty('Pyroelectric'); // => true
+   * CrystalClass.of('4mm').standardSetting().cartesianGroup().allowsProperty('Pyroelectric'); // => true
    * ```
    */
   allowsProperty(this: CartesianGroup<undefined>, property: TensorProperty): boolean;
@@ -859,7 +859,7 @@ export class CartesianGroup<
    * ```ts
    * import { CrystalClass } from 'symcrys';
    *
-   * CrystalClass.of('6mm').defaultSetting().cartesianGroup().allowedProperties(); // => ['Pyroelectric', 'Piezoelectric']
+   * CrystalClass.of('6mm').standardSetting().cartesianGroup().allowedProperties(); // => ['Pyroelectric', 'Piezoelectric']
    * ```
    */
   allowedProperties(this: CartesianGroup<undefined>): readonly TensorProperty[];
@@ -885,7 +885,7 @@ export class CartesianGroup<
    * import { CrystalClass } from 'symcrys';
    *
    * // 10⁻⁶ from the twofold axis along z of mmm.
-   * const site = CrystalClass.of('mmm').defaultSetting().cartesianGroup().siteSymmetry([1e-6, 0, 1]);
+   * const site = CrystalClass.of('mmm').standardSetting().cartesianGroup().siteSymmetry([1e-6, 0, 1]);
    * [site.operations.length, site.multiplicity, site.site]; // => [4, 2, [0, 0, 1]]
    * ```
    */
@@ -912,7 +912,7 @@ export class CartesianGroup<
    * import { CrystalClass } from 'symcrys';
    *
    * // The six directions of the cube faces of m-3m.
-   * CrystalClass.of('m-3m').defaultSetting().cartesianGroup().orbit([0, 0, 2]).map((e) => e.image); // => [[0, 0, 1], [0, 0, -1], [1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0]]
+   * CrystalClass.of('m-3m').standardSetting().cartesianGroup().orbit([0, 0, 2]).map((e) => e.image); // => [[0, 0, 1], [0, 0, -1], [1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0]]
    * ```
    */
   orbit(direction: readonly number[], options?: { readonly tolerance?: number | undefined }): readonly OrbitEntry<readonly number[]>[] {
@@ -969,7 +969,7 @@ export function cartesianIdentifiedOf(data: Float64Array): CartesianIdentified<P
 /**
  * A point group of the catalogue identified from Cartesian operations: its key, the setting whose
  * operations the operations equal in the Cartesian frame of the crate, the orientation that
- * turns the default setting onto them, and the correspondence of the operations. `K` is the type
+ * turns the standard setting onto them, and the correspondence of the operations. `K` is the type
  * of the key. A result that holds the data the crate gave.
  *
  * @see {@link https://docs.rs/symcrys/latest/symcrys/struct.CartesianIdentified.html |
@@ -979,7 +979,7 @@ export function cartesianIdentifiedOf(data: Float64Array): CartesianIdentified<P
  * import { CrystalClass } from 'symcrys';
  *
  * // The direction [111] of m-3m has the site symmetry 3m (ITA 2016 Table 3.2.3.2, p. 769).
- * const site = CrystalClass.of('m-3m').defaultSetting().cartesianGroup().siteSymmetry([1, 1, 1]);
+ * const site = CrystalClass.of('m-3m').standardSetting().cartesianGroup().siteSymmetry([1, 1, 1]);
  * site.pointGroup()?.key().toString(); // => '3m'
  * ```
  */
@@ -1017,14 +1017,14 @@ export class CartesianIdentified<K extends PointGroupKey> {
    * @throws TypeError where `type` is no class of keys of point groups or `json` no object of the
    * fields of their types; a `RangeError` for an orientation that is not square of the dimension
    * of the family or has an entry that is not finite, a setting of another key, a correspondence
-   * that is no list of operations of the default setting; a {@link SymcrysError} of the kind
+   * that is no list of operations of the standard setting; a {@link SymcrysError} of the kind
    * `Overflow` for an index beyond 2⁵³ − 1; the errors of the `fromJSON` of the key and of
    * {@link Setting.fromJSON}.
    * @example
    * ```ts
    * import { CartesianIdentified, CrystalClass } from 'symcrys';
    *
-   * const found = CrystalClass.of('4mm').defaultSetting().cartesianGroup().pointGroup();
+   * const found = CrystalClass.of('4mm').standardSetting().cartesianGroup().pointGroup();
    * CartesianIdentified.fromJSON(CrystalClass, JSON.parse(JSON.stringify(found))).equals(found!); // => true
    * ```
    */
@@ -1057,7 +1057,7 @@ export class CartesianIdentified<K extends PointGroupKey> {
    * ```ts
    * import { LinePointGroup } from 'symcrys';
    *
-   * LinePointGroup.of('m').defaultSetting().cartesianGroup().pointGroup()?.key().toString(); // => 'm'
+   * LinePointGroup.of('m').standardSetting().cartesianGroup().pointGroup()?.key().toString(); // => 'm'
    * ```
    */
   key(): K {
@@ -1083,15 +1083,15 @@ export class CartesianIdentified<K extends PointGroupKey> {
   }
 
   /**
-   * An orthogonal matrix R, of determinant 1, that turns the default setting onto the caller's
-   * frame: each operation of the group made exact is R·C·Rᵀ for an operation C of the default
+   * An orthogonal matrix R, of determinant 1, that turns the standard setting onto the caller's
+   * frame: each operation of the group made exact is R·C·Rᵀ for an operation C of the standard
    * setting's Cartesian operations; unique only up to an element of the normaliser of the group.
    *
    * @example
    * ```ts
    * import { CrystalClass } from 'symcrys';
    *
-   * CrystalClass.of('2/m').defaultSetting().cartesianGroup().pointGroup()?.orientation(); // => [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
+   * CrystalClass.of('2/m').standardSetting().cartesianGroup().pointGroup()?.orientation(); // => [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
    * ```
    */
   orientation(): readonly (readonly number[])[] {
@@ -1100,13 +1100,13 @@ export class CartesianIdentified<K extends PointGroupKey> {
 
   /**
    * For each operation of the caller, in its order, the 0-based index of the operation of the
-   * default setting that the orientation turns onto it.
+   * standard setting that the orientation turns onto it.
    *
    * @example
    * ```ts
    * import { CrystalClass } from 'symcrys';
    *
-   * CrystalClass.of('2/m').defaultSetting().cartesianGroup().pointGroup()?.correspondence(); // => [0, 1, 2, 3]
+   * CrystalClass.of('2/m').standardSetting().cartesianGroup().pointGroup()?.correspondence(); // => [0, 1, 2, 3]
    * ```
    */
   correspondence(): readonly number[] {
@@ -1121,7 +1121,7 @@ export class CartesianIdentified<K extends PointGroupKey> {
    * ```ts
    * import { LinePointGroup } from 'symcrys';
    *
-   * JSON.stringify(LinePointGroup.of('m').defaultSetting().cartesianGroup().pointGroup()); // => '{"key":"m","setting":"m","orientation":[[1]],"correspondence":[0,1]}'
+   * JSON.stringify(LinePointGroup.of('m').standardSetting().cartesianGroup().pointGroup()); // => '{"key":"m","setting":"m","orientation":[[1]],"correspondence":[0,1]}'
    * ```
    */
   toJSON(): {
@@ -1147,8 +1147,8 @@ export class CartesianIdentified<K extends PointGroupKey> {
    * ```ts
    * import { CrystalClass } from 'symcrys';
    *
-   * const a = CrystalClass.of('m-3m').defaultSetting().cartesianGroup().pointGroup();
-   * const b = CrystalClass.of('432').defaultSetting().cartesianGroup().pointGroup();
+   * const a = CrystalClass.of('m-3m').standardSetting().cartesianGroup().pointGroup();
+   * const b = CrystalClass.of('432').standardSetting().cartesianGroup().pointGroup();
    * a?.equals(a); // => true
    * a?.equals(b!); // => false
    * ```
@@ -1195,12 +1195,12 @@ export function keyAndSetting<K extends PointGroupKey | AffineGroupKey>(
  * change reads it here. */
 export function changeOfFamily(value: unknown, family: Family, operation: string): CoordinateChange {
   const change = CoordinateChange.fromJSON(value);
-  jsonOfDimension(change.linearPart().length, 'change', DIMENSIONS[family], 'the family', operation);
+  jsonOfDimension(change.linearPart().length, 'changeFromStandard', DIMENSIONS[family], 'the family', operation);
   return change;
 }
 
 /** The correspondence of the JSON form of an identification of `key`, `value`, that `operation`
- * reads: for each operation identified, the index of an operation of the default setting of the
+ * reads: for each operation identified, the index of an operation of the standard setting of the
  * key, and for a point group identified whole (`whole`) one for each of them: a `RangeError` for
  * none, an index beyond them or, whole, another number. Every reader of an identification reads
  * it here. */
@@ -1211,7 +1211,7 @@ export function correspondenceOf(
   operation: string,
 ): readonly number[] {
   const correspondence = jsonIntegers(value, 'correspondence', operation, 0);
-  const count = key.defaultSetting().operations().length;
+  const count = key.standardSetting().operations().length;
   if (
     correspondence.length === 0 ||
     correspondence.some((i) => i >= count) ||
@@ -1221,7 +1221,7 @@ export function correspondenceOf(
       ? `${count} indices, one per operation of ${String(key)}`
       : 'one index per operation identified';
     throw new RangeError(
-      `${operation}: the correspondence holds ${entries}, each that of an operation of the default ` +
+      `${operation}: the correspondence holds ${entries}, each that of an operation of the standard ` +
         `setting of ${String(key)}, from 0 to ${count - 1}`,
     );
   }

@@ -11,10 +11,10 @@
 //! The selected generators of a setting of a plane point group are the matrices W of those of the
 //! symmorphic plane group with a primitive lattice whose linear parts the setting is, in their
 //! order: one setting per such plane group, in ITA's order of the plane groups, so that `3m` has
-//! `3m1` (from `p3m1`, the default) and `31m` (from `p31m`), the two orientations ITA prints (ITA
-//! 2016 Chapter 3.2, p. 721, item (d)). `m` has a second setting, `11m`, whose generator is the
-//! matrix W of the selected generator of the frieze group `p11m`, the reflection x, −y (ITC Vol. E,
-//! 2nd ed. (2010), p. 35): no plane group has it.
+//! `3m1` (from `p3m1`, the standard setting) and `31m` (from `p31m`), the two orientations ITA
+//! prints (ITA 2016 Chapter 3.2, p. 721, item (d)). `m` has a second setting, `11m`, whose
+//! generator is the matrix W of the selected generator of the frieze group `p11m`, the reflection
+//! x, −y (ITC Vol. E, 2nd ed. (2010), p. 35): no plane group has it.
 //!
 //! The asymmetric unit is convention data: ITA's choice of a region, which symmetry does not make
 //! unique (ITA 2016 § 2.1.3.8, pp. 159–160). It is held as the inequalities of the block

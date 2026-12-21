@@ -48,7 +48,7 @@ pub(crate) fn point_images<const N: usize, T: TimeReversal>(
 /// use symcrys::plane_groups::PlaneGroup;
 ///
 /// // c2mm: four linear parts, each the part of two operations modulo ℤ².
-/// let c2mm = PlaneGroup::C2mm.default_setting();
+/// let c2mm = PlaneGroup::C2mm.standard_setting();
 /// let map = c2mm.point_group_map();
 /// assert_eq!(map.operations().len(), 4);
 /// assert_eq!(map.correspondence(), [0, 1, 2, 3, 0, 1, 2, 3]);

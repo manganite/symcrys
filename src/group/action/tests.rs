@@ -72,13 +72,13 @@ fn orbits_and_stabilisers_of_directions_in_one_two_and_three_dimensions() {
         .iter()
         .find(|g| g.to_string() == "4mm")
         .unwrap()
-        .default_setting();
+        .standard_setting();
     // [10] has the mirror normal to [01] as its site symmetry: 4 directions; [11] likewise; [12]
     // is general: 8.
     assert_eq!(check(square.operations(), [1, 0]), 4);
     assert_eq!(check(square.operations(), [1, 1]), 4);
     assert_eq!(check(square.operations(), [1, 2]), 8);
-    let cubic = CrystalClass::MBar3M.default_setting();
+    let cubic = CrystalClass::MBar3M.standard_setting();
     assert_eq!(check(cubic.operations(), [0, 0, 1]), 6);
     assert_eq!(check(cubic.operations(), [1, 1, 1]), 8);
     assert_eq!(check(cubic.operations(), [1, 1, 0]), 12);

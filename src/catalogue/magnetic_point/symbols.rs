@@ -36,7 +36,7 @@ impl SymbolFamily for MagneticPointGroup {
 
     /// A white group has the symbols of its class; a grey group those of its class followed by
     /// `1'`; a black-and-white group those of its operations, by the conventions of its system.
-    /// The default of a grey or black-and-white group has its key as short symbol.
+    /// The standard setting of a grey or black-and-white group has its key as short symbol.
     fn compute(group: Self) -> Symbols {
         match group {
             Self::White(c) => Symbols {
@@ -60,7 +60,7 @@ impl SymbolFamily for MagneticPointGroup {
                     .map(|s| {
                         let rule = format!("{}1'", s.symbol());
                         SettingSymbols {
-                            short: if s.is_default() { &key } else { &rule }.as_str().into(),
+                            short: if s.is_standard() { &key } else { &rule }.as_str().into(),
                             full: format!("{} 1'", s.full_symbol()).into(),
                             rule: rule.into(),
                             entries: class_entries(*s),
@@ -75,7 +75,7 @@ impl SymbolFamily for MagneticPointGroup {
             Self::BlackWhite(_) => {
                 let conventions = group.crystal_system().symbol_conventions();
                 let key = key(
-                    &setting_positions(group.default_setting(), conventions),
+                    &setting_positions(group.standard_setting(), conventions),
                     conventions,
                 );
                 let settings = group
@@ -85,7 +85,7 @@ impl SymbolFamily for MagneticPointGroup {
                         let p = setting_positions(s, conventions);
                         let rule = short(&p, conventions);
                         SettingSymbols {
-                            short: if s.is_default() { &key } else { &rule }.as_str().into(),
+                            short: if s.is_standard() { &key } else { &rule }.as_str().into(),
                             full: full(&p).into(),
                             rule: rule.into(),
                             entries: entries(&p, s.coordinate_system()),
@@ -125,7 +125,7 @@ impl MagneticPointGroup {
             Self::White(c) => c.shubnikov_symbol().into(),
             Self::Grey(c) => format!("{}\u{b7}1\u{332}", c.shubnikov_symbol()).into(),
             Self::BlackWhite(_) => {
-                shubnikov(&elements(group.default_setting().operations())).into()
+                shubnikov(&elements(group.standard_setting().operations())).into()
             }
         })
     }
@@ -189,7 +189,7 @@ fn schoenflies(group: MagneticPointGroup) -> Box<str> {
         MagneticPointGroup::White(c) => name(c).into(),
         MagneticPointGroup::Grey(c) => format!("{}R", name(c)).into(),
         MagneticPointGroup::BlackWhite(g) => {
-            let subgroup = unitary_class(group.default_setting().operations());
+            let subgroup = unitary_class(group.standard_setting().operations());
             format!("{}({})", name(g.crystal_class()), name(subgroup)).into()
         }
     }

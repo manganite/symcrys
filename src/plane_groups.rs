@@ -8,7 +8,7 @@
 //! use symcrys::plane_groups::PlaneGroup;
 //!
 //! let p2mg: PlaneGroup = "pmg".parse()?;
-//! assert_eq!(p2mg.default_setting().symbol(), "p2mg");
+//! assert_eq!(p2mg.standard_setting().symbol(), "p2mg");
 //! # Ok::<(), symcrys::Error>(())
 //! ```
 

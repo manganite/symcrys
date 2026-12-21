@@ -295,12 +295,12 @@ impl<K: AffineGroupKey> Setting<K> {
     /// use symcrys::plane_groups::PlaneGroup;
     /// use symcrys::Vector;
     ///
-    /// let unit = PlaneGroup::P4mm.default_setting().asymmetric_unit();
+    /// let unit = PlaneGroup::P4mm.standard_setting().asymmetric_unit();
     /// assert_eq!(unit.vertices().len(), 3); // 0,0; 1/2,1/2; 0,1/2
     /// assert_eq!(unit.inequalities()[4].coefficients, [1, -1]); // x ≤ y
     /// assert_eq!(unit.edges(), [4, 3, 0]);
     ///
-    /// let unit = FriezeGroup::P2mm.default_setting().asymmetric_unit();
+    /// let unit = FriezeGroup::P2mm.standard_setting().asymmetric_unit();
     /// assert_eq!(unit.inequalities().len(), 3);
     /// let upper = unit.inequalities()[1];
     /// assert_eq!((upper.coefficients, upper.bound), ([2, 0], 1)); // 2x ≤ 1

@@ -28,11 +28,11 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 /** A Cartesian matrix with each entry written to six decimals. */
 const sixDecimals = (rows) => rows.map((row) => row.map((x) => Math.round(x * 1e6) / 1e6));
 
-/** The Cartesian operations of the default setting of a group of the package, each entry written
+/** The Cartesian operations of the standard setting of a group of the package, each entry written
  * to six decimals, with their time reversal. */
 const rounded = (CartesianOp, key) =>
   key
-    .defaultSetting()
+    .standardSetting()
     .cartesianOperations()
     .map((op) => {
       const reversal = op.timeReversal();
@@ -82,7 +82,7 @@ const CASES = [
     n: 20,
     npm: ({ CartesianGroup, CartesianOp, CrystalClass }) => {
       const ops = CrystalClass.of('m-3m')
-        .defaultSetting()
+        .standardSetting()
         .cartesianOperations()
         .map((op) => new CartesianOp(sixDecimals(op.matrix())));
       return () => new CartesianGroup(ops).pointGroup();
@@ -97,7 +97,7 @@ const CASES = [
     n: 20,
     npm: ({ CartesianGroup, CartesianOp, CrystalClass }) => {
       const ops = CrystalClass.of('m-3m')
-        .defaultSetting()
+        .standardSetting()
         .cartesianOperations()
         .map((op) => new CartesianOp(sixDecimals(op.matrix())));
       return () => new CartesianGroup(ops);
@@ -108,7 +108,7 @@ const CASES = [
     n: 20,
     npm: ({ CartesianGroup, CartesianOp, CrystalClass }) => {
       const ops = CrystalClass.of('m-3m')
-        .defaultSetting()
+        .standardSetting()
         .cartesianOperations()
         .map((op) => new CartesianOp(sixDecimals(op.matrix())));
       const group = new CartesianGroup(ops);
@@ -122,7 +122,7 @@ const CASES = [
     n: 200,
     npm: ({ CartesianGroup, CartesianOp, CrystalClass }) => {
       const ops = CrystalClass.of('m-3m')
-        .defaultSetting()
+        .standardSetting()
         .cartesianOperations()
         .map((op) => new CartesianOp(sixDecimals(op.matrix())));
       let group;
@@ -150,7 +150,7 @@ const CASES = [
     label: 'siteSymmetry of m-3m, [110], the group made on the first call',
     n: 200,
     npm: ({ CartesianGroup, CrystalClass }) => {
-      const ops = CrystalClass.of('m-3m').defaultSetting().cartesianOperations();
+      const ops = CrystalClass.of('m-3m').standardSetting().cartesianOperations();
       let group;
       return () => {
         group ??= new CartesianGroup(ops);
@@ -166,7 +166,7 @@ const CASES = [
     label: 'orbit of m-3m, [110], the group made on the first call',
     n: 200,
     npm: ({ CartesianGroup, CrystalClass }) => {
-      const ops = CrystalClass.of('m-3m').defaultSetting().cartesianOperations();
+      const ops = CrystalClass.of('m-3m').standardSetting().cartesianOperations();
       let group;
       return () => {
         group ??= new CartesianGroup(ops);
@@ -182,7 +182,7 @@ const CASES = [
     label: 'AffineGroup + spaceGroup, p6mm',
     n: 20,
     npm: ({ AffineGroup, PlaneGroup }) => {
-      const ops = PlaneGroup.of('p6mm').defaultSetting().operations();
+      const ops = PlaneGroup.of('p6mm').standardSetting().operations();
       return () => new AffineGroup(ops).spaceGroup();
     },
     symcrys: ({ plane }) => {
@@ -195,7 +195,7 @@ const CASES = [
     // site-symmetry group and the lattice translations of its operations besides their indices.
     label: 'siteSymmetry of a setting, m-3m, [111]',
     n: 200,
-    npm: ({ CrystalClass, Uvw }) => () => CrystalClass.of('m-3m').defaultSetting().siteSymmetry(new Uvw(1, 1, 1)),
+    npm: ({ CrystalClass, Uvw }) => () => CrystalClass.of('m-3m').standardSetting().siteSymmetry(new Uvw(1, 1, 1)),
     symcrys: ({ classes }) => () => classes.siteSymmetry('m-3m', { uvw: [1, 1, 1] }),
   },
   {
@@ -204,7 +204,7 @@ const CASES = [
     label: 'siteSymmetry of the Cartesian group of a setting, m-3m, [110]',
     n: 200,
     npm: ({ CrystalClass }) => {
-      const group = CrystalClass.of('m-3m').defaultSetting().cartesianGroup();
+      const group = CrystalClass.of('m-3m').standardSetting().cartesianGroup();
       return () => group.siteSymmetry([1, 1, 0]);
     },
   },
@@ -212,7 +212,7 @@ const CASES = [
     label: 'orbit of the Cartesian group of a setting, m-3m, [110]',
     n: 200,
     npm: ({ CrystalClass }) => {
-      const group = CrystalClass.of('m-3m').defaultSetting().cartesianGroup();
+      const group = CrystalClass.of('m-3m').standardSetting().cartesianGroup();
       return () => group.orbit([1, 1, 0]);
     },
   },
@@ -222,7 +222,7 @@ const CASES = [
     n: 20,
     npm: ({ CrystalClass, TensorSpec }) => {
       const spec = new TensorSpec('Four', 'Polar', 'SymmetricPairsExchangeable');
-      return () => CrystalClass.of('m-3m').defaultSetting().tensorForm(spec);
+      return () => CrystalClass.of('m-3m').standardSetting().tensorForm(spec);
     },
     symcrys: ({ classes }) => () =>
       classes.tensorForm('m-3m', { rank: 4, kind: 'polar', intrinsic: 'symmetric-pairs-exchangeable' }),
@@ -361,7 +361,7 @@ const CASES = [
       npm: ({ CrystalClass, OrthogonalMatrix, Tensor, TensorRank, TensorSpec }) => {
         const spec = new TensorSpec(TensorRank.from(rank), 'Polar', 'General');
         // Each rotation given as an array and checked in the call, as symcrys checks it.
-        const ops = CrystalClass.of('m-3m').defaultSetting().cartesianOperations();
+        const ops = CrystalClass.of('m-3m').standardSetting().cartesianOperations();
         const turns = Array.from({ length: 1000 }, (_, i) => ops[i % 48].matrix());
         const list = tensorsOfRank(rank);
         return () => list.map((t, i) => new Tensor(spec, t).rotated(new OrthogonalMatrix(turns[i])).components());
@@ -378,29 +378,29 @@ const CASES = [
   {
     label: 'siteSymmetry of a setting, m-3m, [111], JIT warm',
     n: 20000,
-    npm: ({ CrystalClass, Uvw }) => () => CrystalClass.of('m-3m').defaultSetting().siteSymmetry(new Uvw(1, 1, 1)),
+    npm: ({ CrystalClass, Uvw }) => () => CrystalClass.of('m-3m').standardSetting().siteSymmetry(new Uvw(1, 1, 1)),
     symcrys: ({ classes }) => () => classes.siteSymmetry('m-3m', { uvw: [1, 1, 1] }),
   },
   {
     label: 'operations of a setting, m-3m, JIT warm',
     n: 5000,
-    npm: ({ CrystalClass }) => () => CrystalClass.of('m-3m').defaultSetting().operations(),
+    npm: ({ CrystalClass }) => () => CrystalClass.of('m-3m').standardSetting().operations(),
     symcrys: ({ classes }) => () => classes.operations('m-3m'),
   },
   {
     label: 'orbit of a setting, m-3m, (123), JIT warm',
     n: 5000,
-    npm: ({ CrystalClass, Hkl }) => () => CrystalClass.of('m-3m').defaultSetting().orbit(new Hkl(1, 2, 3)),
+    npm: ({ CrystalClass, Hkl }) => () => CrystalClass.of('m-3m').standardSetting().orbit(new Hkl(1, 2, 3)),
   },
   {
     label: 'crystalForms of a setting, m-3m, JIT warm',
     n: 2000,
-    npm: ({ CrystalClass }) => () => CrystalClass.of('m-3m').defaultSetting().crystalForms(),
+    npm: ({ CrystalClass }) => () => CrystalClass.of('m-3m').standardSetting().crystalForms(),
   },
   {
     label: 'wyckoffPositions of a setting, p6mm, JIT warm',
     n: 5000,
-    npm: ({ PlaneGroup }) => () => PlaneGroup.of('p6mm').defaultSetting().wyckoffPositions(),
+    npm: ({ PlaneGroup }) => () => PlaneGroup.of('p6mm').standardSetting().wyckoffPositions(),
   },
 ];
 
