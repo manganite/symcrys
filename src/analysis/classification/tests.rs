@@ -35,19 +35,6 @@ fn the_two_operations_of_one_dimension_are_the_identity_and_the_reflection() {
     }
 }
 
-/// The kind and n that a row of ITA 2016 Tables 1.4.2.1–1.4.2.5 (pp. 52–53) prints: by its
-/// symbol, `1` the identity, `-1` the inversion, `m` a reflection, an n with an overbar a
-/// rotoinversion, otherwise a rotation.
-fn printed_kind<const N: usize>(row: &crate::tests::Seitz<N>) -> (OperationKind, u8) {
-    match (row.bar, row.symbol.as_str()) {
-        (false, "1") => (OperationKind::Identity, 1),
-        (true, "1") => (OperationKind::Inversion, 1),
-        (false, "m") => (OperationKind::Reflection, 2),
-        (true, n) => (OperationKind::Rotoinversion, n.parse().unwrap()),
-        (false, n) => (OperationKind::Rotation, n.parse().unwrap()),
-    }
-}
-
 #[test]
 fn the_operations_of_the_plane_are_classified_by_kind_order_normal_and_sense() {
     // Rows of ITA 2016 Tables 1.4.2.4 (square axes) and 1.4.2.5 (hexagonal axes), p. 53, by their
@@ -64,7 +51,7 @@ fn the_operations_of_the_plane_are_classified_by_kind_order_normal_and_sense() {
         ("1.4.2.5", "x-y,-y"),
     ] {
         let row = crate::tests::seitz::<2>(table, doublet);
-        let (kind, n) = printed_kind(&row);
+        let (kind, n) = row.kind();
         let axis = (kind == OperationKind::Reflection).then(|| row.direction.unwrap());
         let c = classify(&row.linear).unwrap();
         assert_eq!(
@@ -223,7 +210,7 @@ fn a_rotation_and_its_inverse_have_opposite_senses() {
     // rotations 3⁺ and 3⁻ about [111], the inversion and the rotoinversion 3̄⁺ about [111].
     for triplet in ["z,x,y", "y,z,x", "-x,-y,-z", "-z,-x,-y"] {
         let row = crate::tests::seitz::<3>("1.4.2.1", triplet);
-        let (kind, n) = printed_kind(&row);
+        let (kind, n) = row.kind();
         let c = classify(&row.linear).unwrap();
         assert_eq!((c.kind, c.n, c.axis), (kind, n, row.direction), "{triplet}");
         assert_eq!(c.sense(c.axis.as_ref()), row.sense, "{triplet}");

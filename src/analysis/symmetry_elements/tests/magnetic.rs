@@ -5,7 +5,7 @@
 //! built from the generators of F.
 
 use super::super::elements_of;
-use super::{Kind, SYMMETRY_OPERATIONS, printed};
+use super::{Kind, printed, symmetry_operations};
 use crate::analysis::descriptions::family::Described;
 use crate::analysis::elements::fixed::directions;
 use crate::analysis::{OperationDescription, SymmetryElement, SymmetryElementKind};
@@ -184,14 +184,9 @@ struct PrintedOperation {
 /// The printed operations of the symmorphic space group of a family (ITA 2006, Part 7,
 /// `references/itc/vol-a-2006-symmetry-operations.md`), by the heading of its entry.
 fn printed_operations(heading: &str) -> Vec<PrintedOperation> {
-    let heading = format!("## {heading} — ");
-    let start = SYMMETRY_OPERATIONS.find(&heading).unwrap();
-    let block = &SYMMETRY_OPERATIONS[start + heading.len()..];
-    let block = &block[..block.find("\n## ").unwrap_or(block.len())];
-    block
-        .lines()
-        .filter(|l| l.starts_with('('))
-        .filter_map(|l| printed::<3>(l.split_once(") ").unwrap().1))
+    symmetry_operations(heading)
+        .into_iter()
+        .filter_map(printed::<3>)
         .map(|op| {
             let mut location = op.location;
             let mut lines = directions(&location);

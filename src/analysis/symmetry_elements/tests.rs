@@ -3,7 +3,7 @@ use std::fmt::Write;
 use super::{SymmetryElement, SymmetryElementKind, elements_in, elements_of, order};
 use crate::analysis::descriptions::family::Described;
 use crate::analysis::elements::fixed::tests::{
-    fixed_sets, printed_vector, r, space_groups, translations_near, whole,
+    fixed_sets, numbered_entry, printed_vector, r, space_groups, translations_near, whole,
 };
 use crate::analysis::elements::fixed::{FixedSet, directions, flat};
 use crate::analysis::orbits::caller::fixing;
@@ -22,6 +22,7 @@ use crate::math::exact::{self, BigFraction};
 use crate::math::normal_form::nullspace;
 use crate::math::{Matrix, Rational, Vector};
 use crate::op::{AffineOp, NonMagnetic, PointOp};
+use crate::tests::markdown::Document;
 use crate::tolerances::{LARGEST_EXACT_COUNT, SYMMETRY_ELEMENT_COUNT};
 
 mod magnetic;
@@ -425,15 +426,12 @@ fn each_printed_symmetry_operation_belongs_to_a_symmetry_element() {
             );
         }
     }
-    let frieze = include_str!("../../../references/itc/vol-e-2010-frieze-groups.md");
-    let lines: Vec<&str> = frieze
-        .lines()
-        .filter_map(|l| l.strip_prefix("Symmetry operations: "))
-        .collect();
-    for (group, line) in frieze_groups().iter().zip(&lines) {
+    let pages = crate::tests::frieze_groups();
+    assert_eq!(pages.len(), frieze_groups().len());
+    for (group, page) in frieze_groups().iter().zip(&pages) {
         let elements = group.elements();
         let shifts = group.shifts(2);
-        for entry in line.trim().split("; ") {
+        for entry in page.field("Symmetry operations").unwrap().split("; ") {
             let body = entry.split_once(") ").unwrap().1;
             let Some(op) = printed::<2>(body) else {
                 continue;
@@ -645,6 +643,13 @@ fn sorted(mut written: Vec<String>) -> Vec<String> {
     written
 }
 
+/// Whether symmetry elements are in the order that [`Setting::symmetry_elements`] states, each
+/// once: by dimension, descending n, directions, the constant from its last coordinate backwards,
+/// kind, and the element without time reversal first.
+fn in_the_stated_order<const N: usize>(elements: &[SymmetryElement<N>]) -> bool {
+    elements.is_sorted_by(|a, b| order(a, b).is_lt())
+}
+
 #[test]
 fn the_symmetry_elements_of_pnma_once_modulo_the_lattice() {
     // The printed symmetry operations of Pnma (ITA 2006 p. 298) with their translates modulo ℤ³:
@@ -654,7 +659,10 @@ fn the_symmetry_elements_of_pnma_once_modulo_the_lattice() {
     let bodies: Vec<&str> = entries.iter().map(|(_, body)| body.as_str()).collect();
     let expected = printed_translates::<3>(&bodies, &zero_or_one(&[0, 1, 2]));
     assert_eq!(expected.len(), 26);
-    assert_eq!(sorted(written(&pnma.elements())), expected);
+    // The elements as a set are those of print; the list as the crate gives it is in its order.
+    let found = pnma.elements();
+    assert_eq!(sorted(written(&found)), expected);
+    assert!(in_the_stated_order(&found));
 }
 
 #[test]
@@ -782,8 +790,10 @@ fn the_symmetry_elements_of_a_frieze_group_are_taken_modulo_za() {
         .map(|entry| entry.split_once(") ").unwrap().1)
         .collect();
     let expected = printed_translates::<2>(&bodies, &zero_or_one(&[0]));
+    // The elements as a set are those of print; the list as the crate gives it is in its order.
     let p2mg = FriezeGroup::P2mg.standard_setting().symmetry_elements();
     assert_eq!(sorted(written(p2mg)), expected);
+    assert!(in_the_stated_order(p2mg));
 }
 
 #[test]
@@ -1595,10 +1605,6 @@ where
     true
 }
 
-/// The line groups as Litvin, _Magnetic Space Groups_ (2007), Table 3 - 1D prints them.
-const LINE_GROUPS: &str =
-    include_str!("../../../references/litvin/magnetic-space-groups-2007-line-groups.md");
-
 /// Whether a printed Hermann–Mauguin symbol is that of a symmorphic group: no symbol of a screw
 /// rotation and none of a glide reflection in it, which the symbol of the symmorphic group of a
 /// space group replaces by those of the rotation and the reflection (ITA 2016 § 1.3.3.3, p. 31);
@@ -1616,11 +1622,9 @@ fn a_point_group_has_the_symmetry_elements_through_the_origin_of_its_symmorphic_
     // ones, by the symbols of print: of the line groups (Litvin 2007, Table 3-1D), the frieze
     // groups (ITC Vol. E (2010), pp. 32–38) and the plane groups (ITA 2016 § 2.2, pp. 176–192),
     // each by its full symbol, in the order of the catalogue.
-    let line_symbols: Vec<String> = crate::tests::markdown::Document::parse(LINE_GROUPS)
-        .sections()
-        .iter()
-        .filter(|s| s.level == 2 && s.heading.starts_with(|c: char| c.is_ascii_digit()))
-        .map(|s| s.heading.split_once(" — ").unwrap().1.to_string())
+    let line_symbols: Vec<String> = crate::tests::line_groups()
+        .into_iter()
+        .map(|g| g.symbol)
         .collect();
     let frieze_symbols: Vec<String> = crate::tests::frieze_groups()
         .into_iter()
@@ -1656,19 +1660,39 @@ fn a_point_group_has_the_symmetry_elements_through_the_origin_of_its_symmorphic_
 const GENERAL_POSITIONS: &str =
     include_str!("../../../references/itc/vol-a-table-3.2.3.2-general-positions.md");
 
-/// The symmetry operations of the symmorphic space groups with a primitive lattice, one for each
-/// setting of a crystal class, all through the origin (ITA 2006, Part 7).
-const SYMMETRY_OPERATIONS: &str =
-    include_str!("../../../references/itc/vol-a-2006-symmetry-operations.md");
+/// The printed symmetry operations of the entry `name` (its heading up to ` — `) of the symmorphic
+/// space groups with a primitive lattice, one entry for each setting of a crystal class, all
+/// through the origin (ITA 2006, Part 7, `references/itc/vol-a-2006-symmetry-operations.md`):
+/// the text of each numbered line `(n) text`.
+fn symmetry_operations(name: &str) -> Vec<&'static str> {
+    static DOCUMENT: std::sync::OnceLock<Document> = std::sync::OnceLock::new();
+    let document = DOCUMENT.get_or_init(|| {
+        Document::parse(include_str!(
+            "../../../references/itc/vol-a-2006-symmetry-operations.md"
+        ))
+    });
+    let heading = format!("{name} — ");
+    let section = document
+        .sections()
+        .into_iter()
+        .find(|s| s.level == 2 && s.heading.starts_with(&heading))
+        .unwrap_or_else(|| panic!("no entry {name}"));
+    section
+        .lines
+        .iter()
+        .filter(|l| l.starts_with('('))
+        .map(|l| numbered_entry(l))
+        .collect()
+}
 
 /// The symmetry elements of the printed operations (other than 1) of one entry: a rotation axis
 /// named after the highest n about it, a rotoinversion axis n̄ for each n, a mirror, a centre,
 /// each with the directions of its printed location; their locations pass through the origin.
-fn printed_elements(block: &str) -> Vec<(SymmetryElementKind, u8, Vec<[i64; 3]>)> {
+fn printed_elements(entries: &[&str]) -> Vec<(SymmetryElementKind, u8, Vec<[i64; 3]>)> {
     use SymmetryElementKind as E;
     let mut found: Vec<(E, u8, Vec<[i64; 3]>)> = Vec::new();
-    for line in block.lines().filter(|l| l.starts_with('(')) {
-        let body = line.split_once(") ").unwrap().1;
+    for &line in entries {
+        let body = line;
         let Some((symbol, rest)) = body.split_once(' ') else {
             assert_eq!(body, "1");
             continue;
@@ -1724,18 +1748,13 @@ fn the_symmetry_elements_of_the_crystal_classes_are_those_of_the_printed_operati
                         .all(|op| linear.contains(op.linear_part()))
             })
             .unwrap_or_else(|| panic!("no setting of {short} {axes}"));
-        let heading = match axes {
-            "" | "hexagonal axes" => format!("## {short} — "),
-            _ => format!("## {short}, {axes} — "),
+        let name = match axes {
+            "" | "hexagonal axes" => short.to_string(),
+            _ => format!("{short}, {axes}"),
         };
-        let start = SYMMETRY_OPERATIONS
-            .find(&heading)
-            .unwrap_or_else(|| panic!("no entry {heading}"));
-        let block = &SYMMETRY_OPERATIONS[start + heading.len()..];
-        let block = &block[..block.find("\n## ").unwrap_or(block.len())];
         matched(
             &format!("{short} {axes}"),
-            &printed_elements(block),
+            &printed_elements(&symmetry_operations(&name)),
             setting.symmetry_elements(),
         );
         entries += 1;

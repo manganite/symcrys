@@ -2,7 +2,7 @@
 //! share: the reader of their Markdown, the one of the integration tests, and the rows of the
 //! tables that unit tests of more than one module take their printed values from.
 
-use crate::analysis::Sense;
+use crate::analysis::{OperationKind, Sense};
 use crate::basis::Coordinates;
 use crate::math::{Matrix, Rational};
 
@@ -23,8 +23,15 @@ const TABLE_1_5_1_1: &str = include_str!("../references/itc/vol-a-2016-table-1.5
 /// ITA 2016 Chapter 2.2, the 17 plane groups, pp. 176–192.
 const PLANE_GROUPS: &str = include_str!("../references/itc/vol-a-2016-plane-groups.md");
 
-/// ITC Vol. E (2010) Part 2, the 7 frieze groups, pp. 32–38.
+/// ITC Vol. E (2010) Part 2, the 7 frieze groups, pp. 32–38, and the tables of its Part 1 on them.
 const FRIEZE_GROUPS: &str = include_str!("../references/itc/vol-e-2010-frieze-groups.md");
+
+/// Litvin, _Magnetic Space Groups_ (2007), Table 3 - 1D: the 2 line groups.
+const LINE_GROUPS: &str =
+    include_str!("../references/litvin/magnetic-space-groups-2007-line-groups.md");
+
+/// ITA 2016 Table 2.1.1.1, p. 143.
+const TABLE_2_1_1_1: &str = include_str!("../references/itc/vol-a-table-2.1.1.1.md");
 
 /// ITA 2006 Part 7: the asymmetric units, positions and symmetry operations of Pnma, P4₂/mnm,
 /// P6₃/mmc and Ia3̄d (pp. 298–299, 468–469, 600–601, 715–717), and the special positions of Pm3̄m
@@ -101,15 +108,31 @@ pub(crate) struct Seitz<const N: usize> {
     pub(crate) direction: Option<[i64; N]>,
 }
 
+impl<const N: usize> Seitz<N> {
+    /// The kind and n of the operation that the row prints, by its symbol: `1` the identity, `-1`
+    /// the inversion, `m` a reflection, an n with an overbar a rotoinversion, otherwise a rotation.
+    /// The n of a reflection, 2, is the crate's (its order); print writes `m` without one.
+    pub(crate) fn kind(&self) -> (OperationKind, u8) {
+        match (self.bar, self.symbol.as_str()) {
+            (false, "1") => (OperationKind::Identity, 1),
+            (true, "1") => (OperationKind::Inversion, 1),
+            (false, "m") => (OperationKind::Reflection, 2),
+            (true, n) => (OperationKind::Rotoinversion, n.parse().unwrap()),
+            (false, n) => (OperationKind::Rotation, n.parse().unwrap()),
+        }
+    }
+}
+
 /// The row of the Table 1.4.2.`table` (`"1.4.2.1"` to `"1.4.2.5"`) whose coordinate triplet is
 /// `triplet`, as printed.
 pub(crate) fn seitz<const N: usize>(table: &str, triplet: &str) -> Seitz<N> {
     let rows = self::table(SEITZ, &format!("Table {table}"));
-    let found = rows
-        .rows
-        .iter()
-        .find(|r| r[1] == triplet)
-        .unwrap_or_else(|| panic!("Table {table} has no row {triplet}"));
+    let key = if N == 3 {
+        "Coordinate triplet"
+    } else {
+        "Coordinate doublet"
+    };
+    let found = row(&rows, key, triplet);
     let printed = &found[rows.column("Seitz symbol").unwrap()];
     let (bar, rest) = match printed.strip_prefix('-') {
         Some(rest) => (true, rest),
@@ -183,6 +206,45 @@ impl PrintedGroup {
     }
 }
 
+/// A group as its section prints it, under a heading `number — symbol` (followed by `, p. N` where
+/// the page is given): its symbol, the fields `name: value` of its head, and the rows of its table
+/// of positions (the table with the column "Multiplicity"), its coordinates separated by
+/// `separator`.
+fn printed_group(s: &Section<'_>, separator: &str) -> PrintedGroup {
+    let symbol = s.heading.split_once(" — ").unwrap().1;
+    let symbol = symbol.split_once(',').map_or(symbol, |(symbol, _)| symbol);
+    let fields = s
+        .lines
+        .iter()
+        .filter(|l| !l.starts_with('|'))
+        .filter_map(|l| l.split_once(": "))
+        .map(|(n, v)| (n.to_string(), v.trim().to_string()))
+        .collect();
+    let mut tables = s.tables().unwrap();
+    tables.retain(|t| t.column("Multiplicity").is_some());
+    assert_eq!(tables.len(), 1, "{}: one table of positions", s.heading);
+    let table = &tables[0];
+    let column = |name: &str| table.column(name).unwrap();
+    let positions = table
+        .rows
+        .iter()
+        .map(|r| PrintedPosition {
+            multiplicity: r[column("Multiplicity")].parse().unwrap(),
+            letter: r[column("Letter")].chars().next().unwrap(),
+            site: r[column("Site symmetry")].clone(),
+            coordinates: r[column("Coordinates")]
+                .split(separator)
+                .map(str::to_string)
+                .collect(),
+        })
+        .collect();
+    PrintedGroup {
+        symbol: symbol.to_string(),
+        fields,
+        positions,
+    }
+}
+
 /// The groups of a transcription of one page per group, each under a heading `n — symbol, p. N`,
 /// in the order of their numbers n from 1.
 fn printed_groups(text: &str) -> Vec<PrintedGroup> {
@@ -192,32 +254,9 @@ fn printed_groups(text: &str) -> Vec<PrintedGroup> {
         .filter(|s| s.level == 2 && s.heading.starts_with(|c: char| c.is_ascii_digit()))
         .enumerate()
         .map(|(k, s)| {
-            let (number, rest) = s.heading.split_once(" — ").unwrap();
+            let number = s.heading.split_once(" — ").unwrap().0;
             assert_eq!(number.parse::<usize>().unwrap(), k + 1, "{}", s.heading);
-            let symbol = rest.split_once(',').unwrap().0;
-            let fields = s
-                .lines
-                .iter()
-                .filter(|l| !l.starts_with('|'))
-                .filter_map(|l| l.split_once(": "))
-                .map(|(n, v)| (n.to_string(), v.trim().to_string()))
-                .collect();
-            let tables = s.tables().unwrap();
-            let positions = tables[0]
-                .rows
-                .iter()
-                .map(|r| PrintedPosition {
-                    multiplicity: r[0].parse().unwrap(),
-                    letter: r[1].chars().next().unwrap(),
-                    site: r[2].clone(),
-                    coordinates: r[3].split("; ").map(str::to_string).collect(),
-                })
-                .collect();
-            PrintedGroup {
-                symbol: symbol.to_string(),
-                fields,
-                positions,
-            }
+            printed_group(s, "; ")
         })
         .collect()
 }
@@ -234,4 +273,36 @@ pub(crate) fn frieze_groups() -> Vec<PrintedGroup> {
     let groups = printed_groups(FRIEZE_GROUPS);
     assert_eq!(groups.len(), 7);
     groups
+}
+
+/// The table of ITC Vol. E (2010) Part 1 on the frieze groups under the heading `heading`
+/// (`"Table 1.2.1.3"`).
+pub(crate) fn frieze_table(heading: &str) -> Table {
+    table(FRIEZE_GROUPS, heading)
+}
+
+/// The 2 line groups as Litvin, _Magnetic Space Groups_ (2007), Table 3 - 1D prints them (pages
+/// "TABLE 3 - 1D -1" and "-4"), each under a heading `number — symbol`, in their order: p1, pm.
+pub(crate) fn line_groups() -> Vec<PrintedGroup> {
+    let doc = Document::parse(LINE_GROUPS);
+    let groups: Vec<PrintedGroup> = doc
+        .sections()
+        .iter()
+        .filter(|s| s.level == 2 && s.heading.starts_with(|c: char| c.is_ascii_digit()))
+        .map(|s| printed_group(s, ", "))
+        .collect();
+    assert_eq!(groups.len(), 2);
+    groups
+}
+
+/// The block of ITA 2016 Table 2.1.1.1 (p. 143) of the dimension `n`: for space the first table
+/// of the transcription, whose block has no heading of its own; for the plane and the line the
+/// sections "Two dimensions" and "One dimension".
+pub(crate) fn table_2_1_1_1(n: usize) -> Table {
+    match n {
+        3 => Document::parse(TABLE_2_1_1_1).tables().unwrap().remove(0),
+        2 => table(TABLE_2_1_1_1, "Two dimensions"),
+        1 => table(TABLE_2_1_1_1, "One dimension"),
+        _ => panic!("no block of Table 2.1.1.1 in {n} dimensions"),
+    }
 }

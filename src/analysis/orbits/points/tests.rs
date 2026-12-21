@@ -658,6 +658,7 @@ fn a_point_of_a_line_group_in_floating_point_is_set_onto_its_reflection_point() 
             Err(_) => cases.push((1.0 / 3.0, 1.0 / 3.0, *multiplicity)),
         }
     }
+    assert_ne!(cases, []);
     for (x, point, multiplicity) in cases {
         let site = pm
             .site_symmetry_with(Vector::new([x]), Tolerance::default())

@@ -224,27 +224,15 @@ pub(crate) type Row = (usize, char, String, Vec<String>);
 /// 3 - 1D prints them (pages "TABLE 3 - 1D -1" and "-4"): per group its rows of multiplicity,
 /// letter, site symmetry and coordinates.
 pub(crate) fn printed_line_group_positions() -> Vec<Vec<Row>> {
-    const LINE_GROUPS: &str =
-        include_str!("../../../references/litvin/magnetic-space-groups-2007-line-groups.md");
-    let mut groups = Vec::new();
-    let mut reading = false;
-    for line in LINE_GROUPS.lines() {
-        if line.starts_with("Positions:") {
-            groups.push(Vec::new());
-            reading = true;
-        } else if reading && line.starts_with("| ") && !line.starts_with("| Multiplicity") {
-            let cells: Vec<&str> = line.split('|').map(str::trim).collect();
-            groups.last_mut().unwrap().push((
-                cells[1].parse().unwrap(),
-                cells[2].chars().next().unwrap(),
-                cells[3].to_string(),
-                cells[4].split(", ").map(str::to_string).collect(),
-            ));
-        } else if line.starts_with("## ") {
-            reading = false;
-        }
-    }
-    groups
+    crate::tests::line_groups()
+        .into_iter()
+        .map(|g| {
+            g.positions
+                .into_iter()
+                .map(|p| (p.multiplicity, p.letter, p.site, p.coordinates))
+                .collect()
+        })
+        .collect()
 }
 
 #[test]

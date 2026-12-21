@@ -225,12 +225,14 @@ fn a_unit_of_the_line_is_its_interval_and_the_length_is_one_over_the_operations(
     // Litvin, Magnetic Space Groups (2007), Table 3-1D: p1 "0 <= z <= 1" (z the coordinate of the
     // line), pm "0 <= x <= 1/2": the vertices are the ends, each a facet, and the length is 1
     // over the number of operations of the group.
-    let litvin =
-        include_str!("../../../references/litvin/magnetic-space-groups-2007-line-groups.md");
-    let printed_units: Vec<&str> = litvin
-        .lines()
-        .filter_map(|l| l.strip_prefix("Asymmetric unit: "))
-        .map(|l| l.trim_end_matches(" (printed with z)"))
+    let printed_groups = crate::tests::line_groups();
+    let printed_units: Vec<&str> = printed_groups
+        .iter()
+        .map(|g| {
+            g.field("Asymmetric unit")
+                .unwrap()
+                .trim_end_matches(" (printed with z)")
+        })
         .collect();
     let line = |c: char| (c == 'x' || c == 'z').then_some(0);
     for (group, text) in [LineGroup::P1, LineGroup::Pm]
@@ -358,11 +360,10 @@ fn every_frieze_unit_is_its_printed_strip_or_half_strip() {
     // ITC Vol. E (2010) Part 2, pp. 32–38: "0 <= x <= u" bounds a strip, open both ways along b;
     // "0 <= x <= u; 0 <= y" a half-strip, open upwards. Either has the vertices 0,0 and u,0 (of
     // the strip those of its section y = 0); the half-strip has the edge on 0 ≤ y between them.
-    let vol_e = include_str!("../../../references/itc/vol-e-2010-frieze-groups.md");
-    let units: Vec<&str> = vol_e
-        .lines()
-        .filter_map(|l| l.strip_prefix("Asymmetric unit: "))
-        .map(str::trim_end)
+    let printed_groups = crate::tests::frieze_groups();
+    let units: Vec<&str> = printed_groups
+        .iter()
+        .map(|g| g.field("Asymmetric unit").unwrap())
         .collect();
     assert_eq!(units.len(), FriezeGroup::ALL.len());
     let xy = |c: char| "xy".find(c);

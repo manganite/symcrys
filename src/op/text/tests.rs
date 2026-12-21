@@ -37,7 +37,8 @@ fn refusal<T: FromStr<Err = Error> + fmt::Debug>(text: &str) -> String {
 fn operations_are_written_as_coordinates_and_magnetic_ones_with_the_image_of_the_moment() {
     let zero = Rational::ZERO;
     // The rotation 3⁺ of hexagonal axes is written as the row of ITA 2016 Table 1.4.2.2 (p. 52)
-    // that prints it; the screw rotation 6₁ with its translation.
+    // that prints it; the screw rotation 6₁, the 6⁺ of the row x-y,x,z of the same table with the
+    // translation 1/6 along c, with its translation (the table prints no translations).
     let three = PointOp::<3>::new(
         Matrix::new([[0, -1, 0], [1, -1, 0], [0, 0, 1]]),
         (),
@@ -53,12 +54,13 @@ fn operations_are_written_as_coordinates_and_magnetic_ones_with_the_image_of_the
             Some(crate::analysis::Sense::Plus)
         )
     );
-    let screw = AffineOp::<3>::new(
-        Matrix::new([[1, -1, 0], [1, 0, 0], [0, 0, 1]]),
-        Vector::new([zero, zero, r(1, 6)]),
-        NonMagnetic,
-    )
-    .unwrap();
+    let six = crate::tests::seitz::<3>("1.4.2.2", "x-y,x,z");
+    assert_eq!(
+        (six.symbol.as_str(), six.sense),
+        ("6", Some(crate::analysis::Sense::Plus))
+    );
+    let screw =
+        AffineOp::<3>::new(six.linear, Vector::new([zero, zero, r(1, 6)]), NonMagnetic).unwrap();
     assert_eq!(screw.to_string(), "x-y,x,z+1/6");
     // det(W)·W, negated with time reversal: the moment shows the prime.
     for (rows, reverses, text) in [

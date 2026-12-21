@@ -206,7 +206,10 @@ fn named(entry: &str) -> (Option<u8>, Option<u8>, bool) {
 #[test]
 fn the_elements_along_the_directions_of_bar3m1_are_those_of_its_full_symbol() {
     // The full symbol of 3̄m1 (ITA 2016 Table 3.2.3.2, p. 758), hexagonal axes, one entry per
-    // position along the first direction of its set.
+    // position along the first direction of its set. The directions are those of
+    // `symmetry_directions()`, which
+    // `the_symmetry_directions_of_the_coordinate_systems_of_space_are_those_of_table_2_1_3_1`
+    // (`catalogue/directions/tests.rs`) checks against ITA 2016 Table 2.1.3.1 (p. 151).
     let headlines = crate::tests::table(HEADLINES, "ITA Table 3.2.3.2");
     let column = headlines.column("Full").unwrap();
     let full = &crate::tests::row(&headlines, "Short", "-3m1")[column];

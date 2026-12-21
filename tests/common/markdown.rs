@@ -1,8 +1,8 @@
 //! The Markdown of the transcriptions in `references/`: a title, a head note with the source,
-//! sections under headings, `name: value` fields, blocks of lines under a title line that ends with
-//! `:`, and pipe tables with a header row and a separator
-//! row, in which `\|` is a literal bar. Lines inside code fences (three backticks) are neither headings nor
-//! table rows.
+//! sections under headings, `name: value` fields, blocks of lines under a title line that ends
+//! with `:`, and pipe tables with a header row and a separator row, in which `\|` is a literal
+//! bar. Lines inside code fences (three backticks) are neither headings, block titles nor table
+//! rows.
 
 /// A transcription: its lines, with the headings indexed.
 pub struct Document {
@@ -19,8 +19,8 @@ pub struct Section<'a> {
     pub lines: &'a [String],
 }
 
-/// A block of a section: a title line that ends with `:` and the lines after it, up to the next
-/// blank line, a blank line right after the title skipped.
+/// A block of a section: a title line that ends with `:` and the lines from the first line after
+/// it that is not blank up to the next blank line or the end of the section.
 pub struct Block<'a> {
     /// The title line without its `:`.
     pub title: &'a str,

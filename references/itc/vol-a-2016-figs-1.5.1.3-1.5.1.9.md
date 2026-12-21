@@ -15,8 +15,10 @@ cell, which the caption of Fig. 1.5.1.6 prints, are fields of their own.
 
 Transcription conventions: bold vectors as plain letters; a subscript after `_` where it is a word
 or a letter (`a_rh`, `a_I`, `a_hex`), a numeral subscript as printed (`a₁`, `C₁`); a prime as `′`;
-a leading minus sign is an overbar (`[00-1]` for [001̄]); fractions as `n/d`; the coordinates of a
-lattice point separated by `,`, lattice points by `; `; italics left out.
+a minus sign before an index in brackets is an overbar (`[00-1]` for [001̄]), and elsewhere, as in
+the reflection conditions `-h + k + l = 3n` and `h - k + l = 3n` of Fig. 1.5.1.6, the printed minus
+sign; fractions as `n/d`; the coordinates of a lattice point separated by `,`, lattice points by
+`; `; italics left out.
 
 ## Fig. 1.5.1.3, p. 80
 

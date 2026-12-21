@@ -205,8 +205,6 @@ fn affine(w: [[i64; 2]; 2], t: [Rational; 2]) -> AffineOp<2> {
     SymOp::new(Matrix::new(w), Vector::new(t), NonMagnetic).unwrap()
 }
 
-const PLANE_GROUPS: &str = include_str!("../../references/itc/vol-a-2016-plane-groups.md");
-
 /// A coordinate pair such as `-x+1/2,y+1/2` as an affine operation of the plane.
 fn pair(s: &str) -> AffineOp<2> {
     let mut w = [[0; 2]; 2];
@@ -245,29 +243,16 @@ fn pair(s: &str) -> AffineOp<2> {
 /// The printed plane groups: (symbol, centred, general position of the (0,0)+ set, selected
 /// generators as operations).
 fn plane_groups() -> Vec<(String, bool, Vec<AffineOp<2>>, Vec<AffineOp<2>>)> {
-    PLANE_GROUPS
-        .split("\n## ")
-        .skip(1)
-        .map(|entry| {
-            let symbol = entry
-                .split(" — ")
-                .nth(1)
-                .unwrap()
-                .split(',')
-                .next()
-                .unwrap();
-            let centred = entry.contains("Centring: (0,0)+ (1/2,1/2)+");
-            let general = entry
-                .lines()
-                .find(|l| l.starts_with("| ") && !l.starts_with("| Multiplicity"))
-                .unwrap();
-            let coordinates = general.trim_matches('|').split('|').nth(3).unwrap().trim();
-            let positions: Vec<AffineOp<2>> = coordinates.split("; ").map(pair).collect();
-            let line = entry
-                .lines()
-                .find(|l| l.starts_with("Generators selected:"))
-                .unwrap();
-            let list = line.split_once(": ").unwrap().1;
+    crate::tests::plane_groups()
+        .into_iter()
+        .map(|group| {
+            let centred = group.field("Centring") == Some("(0,0)+ (1/2,1/2)+");
+            let positions: Vec<AffineOp<2>> = group.positions[0]
+                .coordinates
+                .iter()
+                .map(|c| pair(c))
+                .collect();
+            let list = group.field("Generators selected").unwrap();
             let h = r(1, 2);
             let generators = if list == "none" {
                 Vec::new()
@@ -285,7 +270,7 @@ fn plane_groups() -> Vec<(String, bool, Vec<AffineOp<2>>, Vec<AffineOp<2>>)> {
                     })
                     .collect()
             };
-            (symbol.to_string(), centred, positions, generators)
+            (group.symbol, centred, positions, generators)
         })
         .collect()
 }

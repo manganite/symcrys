@@ -133,9 +133,6 @@ fn the_cartesian_generators_of_every_setting_are_its_cartesian_operations_and_ge
     assert_eq!(check_generators::<_, 3, _>(MagneticPointGroup::ALL), 206);
 }
 
-/// ITA 2016 Table 2.1.1.1, p. 143.
-const TABLE_2_1_1_1: &str = include_str!("../../../references/itc/vol-a-table-2.1.1.1.md");
-
 /// The angles that the restrictions on the cell parameters of the row of `system` fix, in
 /// degrees, by name (`alpha = beta = 90 deg, gamma = 120 deg`).
 fn fixed_angles(table: &crate::tests::markdown::Table, system: &str) -> Vec<(String, i64)> {
@@ -170,13 +167,8 @@ fn cosine(degrees: i64) -> Root3 {
 /// the plane (γ) and in space (α, β and γ).
 #[test]
 fn the_hexagonal_basis_has_the_metric_of_hexagonal_axes() {
-    let doc = crate::tests::markdown::Document::parse(TABLE_2_1_1_1);
-    let tables = doc.tables().unwrap();
-    let space = fixed_angles(&tables[0], "Hexagonal");
-    let plane = fixed_angles(
-        &crate::tests::table(TABLE_2_1_1_1, "Two dimensions"),
-        "Hexagonal",
-    );
+    let space = fixed_angles(&crate::tests::table_2_1_1_1(3), "Hexagonal");
+    let plane = fixed_angles(&crate::tests::table_2_1_1_1(2), "Hexagonal");
     let angle =
         |angles: &[(String, i64)], name: &str| angles.iter().find(|(n, _)| n == name).unwrap().1;
     // The angle between the edges i and j: γ between a and b, β between a and c, α between b

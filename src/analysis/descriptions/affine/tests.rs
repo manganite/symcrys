@@ -473,8 +473,8 @@ fn an_operation_of_space_without_a_setting_has_the_axis_of_its_own() {
         let op = AffineOp::new(row.linear, Vector::new([Rational::ZERO; 3]), NonMagnetic).unwrap();
         let d = describe_affine(&op).unwrap();
         assert_eq!(
-            (d.linear.n.to_string(), d.linear.axis, d.linear.sense),
-            (row.symbol, Some(Uvw(axis)), Some(sense)),
+            ((d.linear.kind, d.linear.n), d.linear.axis, d.linear.sense),
+            (row.kind(), Some(Uvw(axis)), Some(sense)),
             "{triplet}"
         );
     }
