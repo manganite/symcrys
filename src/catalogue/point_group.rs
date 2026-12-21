@@ -5,6 +5,7 @@
 //! class).
 
 use std::fmt::Debug;
+use std::sync::OnceLock;
 
 use super::{CatalogueKey, Setting, sealed};
 use crate::analysis::classification::classify;
@@ -69,8 +70,9 @@ impl<K: PointGroupKey> Setting<K> {
 
 /// A setting of a point group as data: its selected generators, as matrices W, and its basis in
 /// the standard setting, the columns of P with (a′, b′) = (a, b)·P; none for the standard setting.
-/// The basis is convention data (`docs/conventions.md`, "Settings"). Used where the family names
-/// no cells of its lattices for the bases, as the crystal classes do (`LatticeCell`).
+/// The basis is convention data (`docs/conventions.md`, "Settings"). The plane point groups hold
+/// their settings so; the crystal classes name their bases by cells of a lattice
+/// (`LatticeCell`), which the crate has for space only.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct SettingData<const N: usize> {
     pub(crate) generators: &'static [Matrix<i64, N>],
@@ -110,33 +112,46 @@ impl<const N: usize> SettingData<N> {
 /// The bases of the settings have small entries.
 const SMALL: &str = "the basis of a setting has small entries";
 
-/// The generators of a setting of a point group, the group they generate, and the change of
-/// coordinates from the standard setting of the group to the setting.
+/// The generators of a setting of a point group, the group they generate, and, computed on first
+/// use, the change of coordinates from the standard setting of the group to the setting.
 pub(crate) struct PointSetting<const N: usize, T: TimeReversal> {
     pub(crate) generators: Box<[PointOp<N, T>]>,
     pub(crate) group: Group<PointLaw<N, T>>,
-    pub(crate) change: CoordinateChange<N>,
+    /// Boxed, so that the settings the catalogue holds side by side stay small.
+    change: OnceLock<Box<CoordinateChange<N>>>,
 }
 
 impl<const N: usize, T: TimeReversal> PointSetting<N, T> {
     /// The group of `generators`, in ITA's order of the general position, of at most `bound`
-    /// operations, in the setting that `change` leads to from the standard setting.
+    /// operations.
     ///
     /// # Panics
     ///
     /// Where the generators generate no point group of that bound, a fault of the crate's data.
-    pub(crate) fn generated(
-        generators: Box<[PointOp<N, T>]>,
-        change: CoordinateChange<N>,
-        bound: usize,
-    ) -> Self {
+    pub(crate) fn generated(generators: Box<[PointOp<N, T>]>, bound: usize) -> Self {
         let group = Group::from_generators(PointLaw::default(), &generators, bound)
             .expect("ITA's selected generators generate a crystallographic point group");
         Self {
             generators,
             group,
-            change,
+            change: OnceLock::new(),
         }
+    }
+
+    /// The change of coordinates from the standard setting of the group to the setting, computed
+    /// by `init` on first use.
+    pub(crate) fn change(
+        &self,
+        init: impl FnOnce() -> CoordinateChange<N>,
+    ) -> &CoordinateChange<N> {
+        self.change.get_or_init(|| Box::new(init()))
+    }
+
+    /// The setting with its change of coordinates from the standard setting given.
+    pub(crate) fn with_change(self, change: CoordinateChange<N>) -> Self {
+        // A new setting has no change yet.
+        let _ = self.change.set(Box::new(change));
+        self
     }
 
     /// The matrices W of the operations, in their order.
@@ -149,8 +164,7 @@ impl<const N: usize> PointSetting<N, Magnetic> {
     /// The group `member` of the magnetic superfamily of the group of `setting`, generated from
     /// the generators of the setting with their time reversal ([`magnetic::generators`]), so that
     /// operation k of a white or black-and-white group is operation k of the setting with its time
-    /// reversal (`docs/conventions.md`, "Operations and their order"), in the setting of the
-    /// magnetic group that `change` leads to from its standard setting.
+    /// reversal (`docs/conventions.md`, "Operations and their order").
     ///
     /// # Panics
     ///
@@ -158,20 +172,11 @@ impl<const N: usize> PointSetting<N, Magnetic> {
     /// generator, where the group exceeds `bound`, and where it does not have the order of
     /// `member`, |F| or 2|F|, which only a black-and-white group can miss: its assignment then
     /// defines no homomorphism onto {1, 1′}. Each is a fault of the crate's data.
-    pub(crate) fn magnetic<K>(
-        setting: Setting<K>,
-        member: Member<'_>,
-        change: CoordinateChange<N>,
-        bound: usize,
-    ) -> Self
+    pub(crate) fn magnetic<K>(setting: Setting<K>, member: Member<'_>, bound: usize) -> Self
     where
         K: PointGroupKey<Operation = PointOp<N>>,
     {
-        let point = Self::generated(
-            magnetic::generators(setting.generators(), member),
-            change,
-            bound,
-        );
+        let point = Self::generated(magnetic::generators(setting.generators(), member), bound);
         assert_eq!(
             point.group.elements().len(),
             member.order(setting.operations().len()),
@@ -193,12 +198,21 @@ pub(crate) fn carried<const N: usize, T: TimeReversal>(
     operations: &[PointOp<N, T>],
     basis: Matrix<Rational, N>,
 ) -> Vec<PointOp<N, T>> {
-    let change =
-        CoordinateChange::from_linear(basis).expect("the basis of a setting is invertible");
+    carried_by(
+        operations,
+        &CoordinateChange::from_linear(basis).expect("the basis of a setting is invertible"),
+    )
+}
+
+/// The operations changed by `change`, each with its time reversal, as [`carried`] gives them.
+fn carried_by<const N: usize, T: TimeReversal>(
+    operations: &[PointOp<N, T>],
+    change: &CoordinateChange<N>,
+) -> Vec<PointOp<N, T>> {
     operations
         .iter()
         .map(|op| {
-            op.transformed(&change)
+            op.transformed(change)
                 .expect("the basis of a setting keeps the lattice of the group")
         })
         .collect()
@@ -258,22 +272,22 @@ pub(crate) fn settings_in_bases<const N: usize, K>(
 where
     K: PointGroupKey<Operation = PointOp<N>>,
 {
-    let identity = CoordinateChange::identity();
-    let operations =
-        PointSetting::magnetic(standard, Member::BlackWhite(reversed), identity, bound)
-            .group
-            .elements()
-            .to_vec();
-    let mut settings = vec![(standard, reversed.into(), identity)];
+    let operations = PointSetting::magnetic(standard, Member::BlackWhite(reversed), bound)
+        .group
+        .elements()
+        .to_vec();
+    let mut settings = vec![(standard, reversed.into(), CoordinateChange::identity())];
     for &basis in bases {
-        let (setting, time_reversal) = assignment_in(standard.key(), &carried(&operations, basis))
-            .expect("a black-and-white group in the basis of a setting is a setting of its group");
+        let change =
+            CoordinateChange::from_linear(basis).expect("the basis of a setting is invertible");
+        let (setting, time_reversal) =
+            assignment_in(standard.key(), &carried_by(&operations, &change)).expect(
+                "a black-and-white group in the basis of a setting is a setting of its group",
+            );
         if !settings
             .iter()
             .any(|(s, t, _)| *s == setting && *t == time_reversal)
         {
-            let change =
-                CoordinateChange::from_linear(basis).expect("the basis of a setting is invertible");
             settings.push((setting, time_reversal, change));
         }
     }

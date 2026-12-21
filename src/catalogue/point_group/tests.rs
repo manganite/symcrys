@@ -13,11 +13,7 @@ fn group<const N: usize>(generators: &[[[i64; N]; N]]) -> PointSetting<N, NonMag
         .iter()
         .map(|&w| PointOp::new(Matrix::new(w), (), NonMagnetic).unwrap())
         .collect();
-    PointSetting::generated(
-        generators,
-        CoordinateChange::identity(),
-        crate::tolerances::CRYSTAL_CLASS_ORDER,
-    )
+    PointSetting::generated(generators, crate::tolerances::CRYSTAL_CLASS_ORDER)
 }
 
 #[test]
@@ -203,7 +199,6 @@ fn an_assignment_that_is_no_homomorphism_onto_time_reversal_is_a_fault_of_the_da
     let _ = PointSetting::magnetic(
         setting,
         Member::BlackWhite(&[true, false, false]),
-        CoordinateChange::identity(),
         crate::tolerances::MAGNETIC_POINT_GROUP_ORDER,
     );
 }
@@ -214,17 +209,12 @@ fn the_assignment_of_a_black_white_group_is_read_back_and_a_grey_group_has_none(
     let bound = crate::tolerances::MAGNETIC_POINT_GROUP_ORDER;
     // 4′m′m: 2z = 4z · 4z unprimed, 4z and the mirror m_y primed, the diagonal mirrors not.
     let reversed = [false, true, true];
-    let black_white = PointSetting::magnetic(
-        setting,
-        Member::BlackWhite(&reversed),
-        CoordinateChange::identity(),
-        bound,
-    );
+    let black_white = PointSetting::magnetic(setting, Member::BlackWhite(&reversed), bound);
     assert_eq!(
         assignment_in(CrystalClass::_4Mm, black_white.group.elements()),
         Some((setting, reversed.into()))
     );
-    let grey = PointSetting::magnetic(setting, Member::Grey, CoordinateChange::identity(), bound);
+    let grey = PointSetting::magnetic(setting, Member::Grey, bound);
     assert_eq!(
         assignment_in(CrystalClass::_4Mm, grey.group.elements()),
         None

@@ -161,7 +161,31 @@ impl sealed::Operations for CrystalClass {
     fn change_from_standard_of(
         setting: Setting<Self>,
     ) -> &'static <Self::Operation as sealed::Changes>::Change {
-        &setting.entry().point.change
+        // The change of the data, computed on first use: the identity for the standard setting,
+        // the basis of the cell of a printed setting, and for a setting derived from another the
+        // change of that one followed by the basis of the derivation.
+        setting.entry().point.change(|| {
+            match data::settings(setting.key)[usize::from(setting.number) - 1] {
+                Source::Printed { basis, .. } => {
+                    basis.map_or_else(CoordinateChange::identity, |cell| {
+                        CoordinateChange::from_linear(cell.basis())
+                            .expect("the basis of a cell is invertible")
+                    })
+                }
+                Source::Changed { .. } => {
+                    let (from, basis) = setting
+                        .derivation()
+                        .expect("a setting derived from another has its derivation");
+                    let basis = CoordinateChange::from_linear(
+                        basis.to_rational().expect("a setting basis has entries ±1"),
+                    )
+                    .expect("a setting basis is invertible");
+                    from.change_from_standard()
+                        .then(&basis)
+                        .expect("the changes between the settings have small entries")
+                }
+            }
+        })
     }
 }
 
@@ -868,44 +892,26 @@ impl ClassEntry {
     fn new(class: CrystalClass) -> Self {
         let data = data::settings(class);
         let mut generators: Vec<Box<[PointOp<3>]>> = Vec::with_capacity(data.len());
-        let mut changes: Vec<CoordinateChange<_>> = Vec::with_capacity(data.len());
         for setting in data {
-            let (list, change) = match *setting {
+            let list = match *setting {
                 Source::Printed {
                     generators: matrices,
-                    basis,
-                } => (
-                    matrices.iter().map(|&w| operation(w)).collect(),
-                    basis.map_or_else(CoordinateChange::identity, |cell| {
-                        CoordinateChange::from_linear(cell.basis())
-                            .expect("the basis of a cell is invertible")
-                    }),
-                ),
-                Source::Changed { from, basis } => {
-                    let basis = basis
+                    ..
+                } => matrices.iter().map(|&w| operation(w)).collect(),
+                Source::Changed { from, basis } => point_group::carried(
+                    &generators[from - 1],
+                    basis
                         .basis()
                         .to_rational()
-                        .expect("a setting basis has entries ±1");
-                    (
-                        point_group::carried(&generators[from - 1], basis).into_boxed_slice(),
-                        changes[from - 1]
-                            .then(
-                                &CoordinateChange::from_linear(basis)
-                                    .expect("a setting basis is invertible"),
-                            )
-                            .expect("the changes between the settings have small entries"),
-                    )
-                }
+                        .expect("a setting basis has entries ±1"),
+                )
+                .into_boxed_slice(),
             };
             generators.push(list);
-            changes.push(change);
         }
         let points: Vec<_> = generators
             .into_iter()
-            .zip(changes)
-            .map(|(generators, change)| {
-                PointSetting::generated(generators, change, CRYSTAL_CLASS_ORDER)
-            })
+            .map(|generators| PointSetting::generated(generators, CRYSTAL_CLASS_ORDER))
             .collect();
         // The crystal system is that of the class, the same in each of its settings.
         let properties = Properties::of(&points[0], SYSTEMS);

@@ -290,6 +290,11 @@ impl<K: CatalogueKey + sealed::Operations> Setting<K> {
     /// - **A point group of one dimension and a group with translations:** one setting, the
     ///   standard, whose change is the identity.
     ///
+    /// The identification of the operations of a point-group setting gives this change
+    /// ([`Identified::change_from_standard`](crate::Identified::change_from_standard)), and so
+    /// does that of a group with translations, whose one setting has the identity
+    /// ([`AffineIdentified::change_from_standard`](crate::AffineIdentified::change_from_standard)).
+    ///
     /// ```
     /// use symcrys::crystal_classes::CrystalClass;
     /// use symcrys::{CoordinateChange, Matrix, Rational};

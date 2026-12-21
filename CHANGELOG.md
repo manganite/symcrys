@@ -17,7 +17,10 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     `symcrys::plane_groups`), the 7 frieze groups (`symcrys::frieze_groups`), and the 2 point
     groups and 2 space groups of one dimension (`symcrys::line_point_groups`,
     `symcrys::line_groups`), each with the settings, operations, generators and symbols as ITC
-    prints them, and for one dimension as Litvin's tables print them. Every key writes its symbol
+    prints them, and for one dimension as Litvin's tables print them; each setting gives its
+    change of coordinates from the standard setting of its group (`Setting::change_from_standard`),
+    the basis from which the crate builds it, the change ITA prints (ITA 2016 Table 1.5.1.1). Every
+    key writes its symbol
     (`symbol()`, the text of its `Display`), the crystal classes and the magnetic point groups also
     their Schoenflies and Shubnikov symbols (`schoenflies_symbol`, `shubnikov_symbol`).
   - Wyckoff positions, site symmetry, orbits and crystal forms of directions, faces and points,
@@ -64,7 +67,15 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
   - Groups of affine and Cartesian operations given by a caller: identification, site symmetry,
     orbits, and the operations of the Bravais group of a lattice; a Cartesian group gives the
     tolerance it was made within (`CartesianGroup::tolerance`), so that it can be made again of
-    its operations.
+    its operations. The point group of operations that are those of a setting
+    (`AffineGroup::point_group`, `SiteSymmetry::point_group`, `Setting::unitary_subgroup`) has the
+    change of that setting from the standard setting (`Identified::change_from_standard`), so that
+    a setting and the identification of its operations agree: unique axis c a′ = c, b′ = a,
+    c′ = b and unique axis a `bca`, `2mm` `cab` and `m2m` `bca`, `-4m2` the cell C₁, `312`, `31m`,
+    `-31m` and `-62m` the cell H₁, rhombohedral axes the obverse cell, in the plane `31m` the cell
+    H₁ and `11m` a′ = b, b′ = −a, and the settings of the magnetic point groups alike, where the
+    smallest cell of the standard setting gave another change of the same group; other operations
+    keep the smallest cell of the standard setting.
   - The forms of property tensors of rank 0 to 4, with a time parity for the magnetic point groups,
     their rotation, which gives a tensor with exactly its intrinsic symmetry, and Voigt's notation.
   - Tolerances typed by the kind of what they compare (`Tolerance<Operations>`,
@@ -150,8 +161,9 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     orders, systems, Laue classes, polarity, centrosymmetry, enantiomorphism and the tensor
     properties a crystal class allows; their settings (`settings()`, `standardSetting()`,
     `setting(number)`, `settingWith({ … })` with the criteria of the family) as `Setting`, with its
-    symbols, operations, generators, cell restrictions and lattice basis, written and read back as
-    its text.
+    symbols, operations, generators, cell restrictions, lattice basis and change of coordinates
+    from the standard setting (`changeFromStandard()`, of the settings of every family), written
+    and read back as its text.
   - Operations: `SymOp` of one, two and three dimensions, point and affine, with and without time
     reversal, written and read as ITA writes a general position, of the kind that the options
     `affine` and `magnetic` of `SymOp.parse` and `SymOp.identity` state (absent, a point operation
@@ -265,7 +277,8 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     `setting_with(symbol=…, axes=…, unique_axis=…)`, the criteria of each family as keyword
     arguments) as `Setting`, one class generic over its key (`Setting[CrystalClass]`), made of the
     class of its family and the crate's text (`Setting(CrystalClass, "-3 2/m")`); its operations
-    and generators, its symbols, the descriptions of its operations, the positions of its symbol
+    and generators, its change of coordinates from the standard setting
+    (`change_from_standard()`, of the settings of every family), its symbols, the descriptions of its operations, the positions of its symbol
     along the symmetry directions, the site symmetry and the orbit of a direction or a face, the
     point group that a site symmetry is, and its crystal forms with the operations of their face
     symmetry (`CrystalForm.face_symmetry_operations`); the crystal families with their symbols

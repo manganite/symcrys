@@ -1,8 +1,9 @@
 //! The change of basis of the point group of a caller's operations leads to the cell ITA prints for
 //! a centred lattice: a crystal class in a primitive basis of the lattices I and F, and in the
 //! primitive rhombohedral cell, has the conventional cell of ITA Table 1.5.1.1 (rows 7, 8 and 16,
-//! pp. 77–78) as its smallest cell of the form of the standard setting; `31m`, whose standard
-//! setting is `3m1`, has the triple hexagonal cell H (row 25, p. 79).
+//! pp. 77–78) as its smallest cell of the form of the standard setting; the operations of `31m`,
+//! whose standard setting is `3m1`, have the change to the triple hexagonal cell H₁ (row 25, p. 79),
+//! and in another basis of their lattice a triple hexagonal cell as the smallest cell.
 
 mod common;
 
@@ -118,7 +119,7 @@ fn a_crystal_class_in_a_primitive_cell_of_a_centred_lattice_has_the_conventional
 }
 
 #[test]
-fn the_setting_31m_has_the_triple_hexagonal_cell_of_the_standard_setting_3m1() {
+fn the_setting_31m_is_the_standard_setting_3m1_in_the_triple_hexagonal_cell() {
     let t = table("references/itc/vol-a-2016-table-1.5.1.1.md");
     let row = t.rows.iter().find(|r| r[0] == "25").expect("row 25");
     // Row 25: the hexagonal cell P → the triple hexagonal cell H₁; the columns of P are the basis
@@ -131,14 +132,36 @@ fn the_setting_31m_has_the_triple_hexagonal_cell_of_the_standard_setting_3m1() {
         .iter()
         .find(|s| s.symbol() == "31m")
         .expect("the setting 31m");
-    let ops: Vec<AffineOp<3>> = setting
-        .operations()
-        .iter()
-        .map(|op| AffineOp::new(*op.linear_part(), Vector::zero(), NonMagnetic).unwrap())
-        .collect();
-    let found = AffineGroup::new(&ops).unwrap().point_group().unwrap();
+    let linear = |change: &CoordinateChange<3>| -> Vec<AffineOp<3>> {
+        setting
+            .operations()
+            .iter()
+            .map(|op| {
+                let w = *op.transformed(change).unwrap().linear_part();
+                AffineOp::new(w, Vector::zero(), NonMagnetic).unwrap()
+            })
+            .collect()
+    };
+    // The operations of 31m themselves: the setting, with the change H₁ from 3m1.
+    let found = AffineGroup::new(&linear(&CoordinateChange::identity()))
+        .unwrap()
+        .point_group()
+        .unwrap();
     assert_eq!(found.setting(), Some(*setting));
+    assert_eq!(found.change_from_standard().linear_part(), &h);
+    assert_eq!(setting.change_from_standard(), found.change_from_standard());
+    // 31m in another basis of its lattice, (a, a + b, c): no setting, and the smallest cell of the
+    // form of 3m1 in that lattice, a triple hexagonal cell of three lattice points.
+    let skew = Matrix::new([[1, 1, 0], [0, 1, 0], [0, 0, 1]])
+        .to_rational()
+        .unwrap();
+    let skewed = CoordinateChange::from_linear(skew).unwrap();
+    let found = AffineGroup::new(&linear(&skewed))
+        .unwrap()
+        .point_group()
+        .unwrap();
+    assert_eq!(found.setting(), None);
     let cell = found.change_from_standard().inverse_linear_part();
-    assert!(same_lattice(cell, &h), "{cell:?}");
+    assert!(cell.to_integer().is_ok(), "{cell:?}");
     assert_eq!(cell.det().unwrap(), Rational::from(3));
 }

@@ -17,9 +17,10 @@ fn op(w: [[i64; 2]; 2], t: [(i64, i64); 2]) -> AffineOp<2> {
 }
 
 /// The change of the point group found carries the operation of the standard setting that the
-/// correspondence names onto the linear part of each of the caller's operations, its inverse is an
-/// integer matrix of positive determinant, and it is the identity where the linear parts are those
-/// of the standard setting.
+/// correspondence names onto the linear part of each of the caller's operations; it is the change
+/// of the setting from the standard setting where the linear parts are those of a setting, else its
+/// inverse is an integer matrix of positive determinant; and it is the identity exactly where the
+/// linear parts are those of the standard setting.
 fn assert_carried<K, const N: usize>(found: &Identified<K, N>, ops: &[AffineOp<N>])
 where
     K: PointGroupKey<Operation = PointOp<N>>,
@@ -41,9 +42,13 @@ where
             found.key()
         );
     }
-    let q = found.change_from_standard().inverse_linear_part();
-    assert!(q.to_integer().is_ok(), "{q:?}");
-    assert!(q.det().unwrap() > Rational::ZERO, "{q:?}");
+    if let Some(setting) = found.setting() {
+        assert_eq!(found.change_from_standard(), setting.change_from_standard());
+    } else {
+        let q = found.change_from_standard().inverse_linear_part();
+        assert!(q.to_integer().is_ok(), "{q:?}");
+        assert!(q.det().unwrap() > Rational::ZERO, "{q:?}");
+    }
     let same = standard.len() == linear.len()
         && linear
             .iter()
@@ -791,8 +796,8 @@ fn least_by_trial<const N: usize>(
     best.map(|b| b.2)
 }
 
-/// For each setting of a family in each of the bases `bases` (those whose matrices are integers),
-/// the change found is that of the least cell, then of the shortest columns, then the first in
+/// For each setting of a family in each of the bases `bases` (those whose matrices are integers)
+/// where the operations are those of no setting, the change found is that of the least cell, then of the shortest columns, then the first in
 /// reading order, among all matrices Q with entries within `bound`: where its own entries are
 /// within the bound it is the change the trial finds, and else it comes before the trial's, where
 /// the trial finds one. The number of cases compared.
@@ -827,6 +832,10 @@ where
                     .collect();
                 let found = AffineGroup::new(&ops).unwrap().point_group().unwrap();
                 assert_carried(&found, &ops);
+                if found.setting().is_some() {
+                    // The operations of a setting have its change, not the smallest cell.
+                    continue;
+                }
                 let q = found
                     .change_from_standard()
                     .inverse_linear_part()
@@ -861,13 +870,15 @@ fn the_change_of_a_point_group_is_the_least_cell_then_the_shortest_columns_then_
     let r = |n: i64, d: i64| Rational::new(n, d).unwrap();
     let z = Rational::ZERO;
     let one = Rational::ONE;
+    // Every basis of the line keeps the operations of the one setting of each group, so that the
+    // lookup answers them and no case takes the smallest cell.
     assert_eq!(
         check_least(
             LinePointGroup::ALL,
             &[Matrix::new([[one]]), Matrix::new([[r(-1, 1)]])],
             3
         ),
-        4
+        0
     );
     // The plane: the identity, two bases of the lattice and the centred cell.
     let plane = [
@@ -876,7 +887,7 @@ fn the_change_of_a_point_group_is_the_least_cell_then_the_shortest_columns_then_
         Matrix::new([[r(2, 1), one], [one, one]]),
         Matrix::new([[r(1, 2), r(1, 2)], [r(-1, 2), r(1, 2)]]),
     ];
-    assert_eq!(check_least(PlanePointGroup::ALL, &plane, 3), 43);
+    assert_eq!(check_least(PlanePointGroup::ALL, &plane, 3), 23);
     // Space: the identity, a basis of the lattice, the primitive cells of I and F (ITA Table
     // 1.5.1.1, rows 7 and 8) and the rhombohedral cell in the hexagonal one (row 16, Q).
     let h = r(1, 2);
@@ -891,7 +902,7 @@ fn the_change_of_a_point_group_is_the_least_cell_then_the_shortest_columns_then_
             [r(1, 3), r(1, 3), r(1, 3)],
         ]),
     ];
-    assert_eq!(check_least(CrystalClass::ALL, &space, 1), 160);
+    assert_eq!(check_least(CrystalClass::ALL, &space, 1), 91);
 }
 
 #[test]

@@ -2,7 +2,7 @@
 //! the derivations rely on, and the derived properties follow their definitions.
 
 use super::*;
-use crate::basis::{CoordinateChange, PlaneBravaisLattice};
+use crate::basis::PlaneBravaisLattice;
 use crate::catalogue::FriezeGroup;
 use crate::catalogue::point_group::same_set;
 use crate::error::Error;
@@ -182,11 +182,7 @@ fn the_crystal_system_follows_from_rotations_and_reflections() {
             .iter()
             .map(|&w| PointOp::new(Matrix::new(w), (), NonMagnetic).unwrap())
             .collect();
-        let point = PointSetting::generated(
-            generators,
-            CoordinateChange::identity(),
-            PLANE_POINT_GROUP_ORDER,
-        );
+        let point = PointSetting::generated(generators, PLANE_POINT_GROUP_ORDER);
         point_group::crystal_system(point.matrices(), super::SYSTEMS)
     };
     assert_eq!(system(&[]), PlaneCrystalSystem::Oblique);

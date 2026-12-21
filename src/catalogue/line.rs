@@ -100,7 +100,8 @@ impl sealed::Operations for LinePointGroup {
     fn change_from_standard_of(
         setting: Setting<Self>,
     ) -> &'static <Self::Operation as sealed::Changes>::Change {
-        &setting.key.entry().group.change
+        // The one setting, the standard.
+        setting.key.entry().group.change(CoordinateChange::identity)
     }
 }
 
@@ -272,11 +273,7 @@ impl PointEntry {
             .iter()
             .map(|&w| PointOp::new(Matrix::new(w), (), NonMagnetic).expect(DATA))
             .collect();
-        let group = PointSetting::generated(
-            generators,
-            CoordinateChange::identity(),
-            LINE_POINT_GROUP_ORDER,
-        );
+        let group = PointSetting::generated(generators, LINE_POINT_GROUP_ORDER);
         Self {
             settings: [key.standard_setting()],
             properties: Properties::of(&group, ONE_SYSTEM),

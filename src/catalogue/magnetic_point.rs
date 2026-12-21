@@ -344,7 +344,14 @@ impl sealed::Operations for MagneticPointGroup {
     fn change_from_standard_of(
         setting: Setting<Self>,
     ) -> &'static <Self::Operation as sealed::Changes>::Change {
-        &setting.entry().point.change
+        // A black-and-white setting other than monoclinic has its change from when it is built,
+        // the basis that turns its standard setting into it; a white, grey or monoclinic one,
+        // computed on first use, the change of the setting of its class, whose standard setting
+        // the group has.
+        setting
+            .entry()
+            .point
+            .change(|| *setting.family_group_map().setting().change_from_standard())
     }
 }
 
@@ -415,6 +422,11 @@ static GROUPS: Cache<MagneticPointGroup, GroupEntry> = Cache::new();
 /// The change of coordinates between the settings of a magnetic point group, that of its
 /// operations.
 type Change = <<MagneticPointGroup as sealed::Operations>::Operation as sealed::Changes>::Change;
+
+/// A setting of a black-and-white group: the setting of its class, the time reversal of each of
+/// its generators, and its change from the standard setting where that of the setting of the
+/// class does not give it ([`black_white_settings`]).
+type BlackWhiteSetting = (Setting<CrystalClass>, Box<[bool]>, Option<Change>);
 
 impl MagneticPointGroup {
     fn entry(self) -> &'static GroupEntry {
@@ -583,17 +595,17 @@ impl GroupEntry {
             MagneticPointGroup::White(class) => class
                 .settings()
                 .iter()
-                .map(|&s| SettingEntry::new(s, Member::White, *s.change_from_standard()))
+                .map(|&s| SettingEntry::new(s, Member::White, None))
                 .collect(),
             MagneticPointGroup::Grey(class) => class
                 .settings()
                 .iter()
-                .map(|&s| SettingEntry::new(s, Member::Grey, *s.change_from_standard()))
+                .map(|&s| SettingEntry::new(s, Member::Grey, None))
                 .collect(),
             MagneticPointGroup::BlackWhite(group) => black_white_settings(group)
                 .iter()
                 .map(|(s, reversed, change)| {
-                    SettingEntry::new(*s, Member::BlackWhite(reversed), *change)
+                    SettingEntry::new(*s, Member::BlackWhite(reversed), change.as_ref())
                 })
                 .collect(),
         };
@@ -610,10 +622,17 @@ impl GroupEntry {
 
 impl SettingEntry {
     /// The setting of the group `member` of the magnetic superfamily of the group of
-    /// `class_setting`, to which `change` leads from the standard setting of the magnetic group.
-    fn new(class_setting: Setting<CrystalClass>, member: Member<'_>, change: Change) -> Self {
-        let point =
-            PointSetting::magnetic(class_setting, member, change, MAGNETIC_POINT_GROUP_ORDER);
+    /// `class_setting`, with the change from the standard setting of the magnetic group where the
+    /// change of the setting of the class does not give it.
+    fn new(
+        class_setting: Setting<CrystalClass>,
+        member: Member<'_>,
+        change: Option<&Change>,
+    ) -> Self {
+        let mut point = PointSetting::magnetic(class_setting, member, MAGNETIC_POINT_GROUP_ORDER);
+        if let Some(change) = change {
+            point = point.with_change(*change);
+        }
         Self {
             family: FamilyGroupMap::new(class_setting, point.group.elements()),
             point,
@@ -625,10 +644,10 @@ impl SettingEntry {
 
 /// The settings of a black-and-white group, each a setting of its class with the time reversal
 /// of each of its generators, computed from its standard setting as
-/// [`MagneticPointGroup::settings`] describes.
-fn black_white_settings(
-    group: BlackWhitePointGroup,
-) -> Vec<(Setting<CrystalClass>, Box<[bool]>, Change)> {
+/// [`MagneticPointGroup::settings`] describes, each with the basis that turns the standard setting
+/// into it as its change; none for a monoclinic group, whose settings have the changes of the
+/// settings of the class.
+fn black_white_settings(group: BlackWhitePointGroup) -> Vec<BlackWhiteSetting> {
     let assignment = data::assignment(group);
     let class = assignment.class;
     let standard = class
@@ -637,8 +656,8 @@ fn black_white_settings(
     // The further bases by the conventional coordinate system of the standard setting.
     let turns: Vec<Matrix<Rational, 3>> = match standard.coordinate_system() {
         CoordinateSystem::Monoclinic => {
-            // Unique axis b, c and a: the settings of the class, whose generators correspond, with
-            // their changes from the standard setting of the class, that of the group.
+            // Unique axis b, c and a: the settings of the class, whose generators correspond; their
+            // changes are those of the settings of the class, whose standard setting the group has.
             assert!(
                 standard.is_standard(),
                 "a monoclinic black-and-white group has the standard setting of its class"
@@ -646,13 +665,7 @@ fn black_white_settings(
             return class
                 .settings()
                 .iter()
-                .map(|&setting| {
-                    (
-                        setting,
-                        assignment.reversed.into(),
-                        *setting.change_from_standard(),
-                    )
-                })
+                .map(|&setting| (setting, assignment.reversed.into(), None))
                 .collect();
         }
         CoordinateSystem::Orthorhombic => OrthorhombicSetting::ALL[1..]
@@ -682,6 +695,9 @@ fn black_white_settings(
         &bases,
         MAGNETIC_POINT_GROUP_ORDER,
     )
+    .into_iter()
+    .map(|(setting, reversed, change)| (setting, reversed, Some(change)))
+    .collect()
 }
 
 impl point_group::family::PointGroups<3> for Magnetic {

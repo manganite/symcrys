@@ -233,7 +233,10 @@ impl sealed::Operations for PlanePointGroup {
     fn change_from_standard_of(
         setting: Setting<Self>,
     ) -> &'static <Self::Operation as sealed::Changes>::Change {
-        &setting.entry().change
+        // The change of the data, computed on first use.
+        setting.entry().change(|| {
+            data::plane_point_group(setting.key)[usize::from(setting.number) - 1].change()
+        })
     }
 }
 
@@ -789,7 +792,7 @@ impl PointEntry {
                     .iter()
                     .map(|&w| PointOp::new(w, (), NonMagnetic).expect(DATA))
                     .collect();
-                PointSetting::generated(generators, setting.change(), PLANE_POINT_GROUP_ORDER)
+                PointSetting::generated(generators, PLANE_POINT_GROUP_ORDER)
             })
             .collect();
         let settings = (1..=groups.len())
