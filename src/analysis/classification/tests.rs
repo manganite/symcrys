@@ -35,71 +35,42 @@ fn the_two_operations_of_one_dimension_are_the_identity_and_the_reflection() {
     }
 }
 
-/// A matrix of the plane with its kind, n, normal and sense.
-type Case = (
-    [[i64; 2]; 2],
-    OperationKind,
-    u8,
-    Option<[i64; 2]>,
-    Option<Sense>,
-);
+/// The kind and n that a row of ITA 2016 Tables 1.4.2.1–1.4.2.5 (pp. 52–53) prints: by its
+/// symbol, `1` the identity, `-1` the inversion, `m` a reflection, an n with an overbar a
+/// rotoinversion, otherwise a rotation.
+fn printed_kind<const N: usize>(row: &crate::tests::Seitz<N>) -> (OperationKind, u8) {
+    match (row.bar, row.symbol.as_str()) {
+        (false, "1") => (OperationKind::Identity, 1),
+        (true, "1") => (OperationKind::Inversion, 1),
+        (false, "m") => (OperationKind::Reflection, 2),
+        (true, n) => (OperationKind::Rotoinversion, n.parse().unwrap()),
+        (false, n) => (OperationKind::Rotation, n.parse().unwrap()),
+    }
+}
 
 #[test]
 fn the_operations_of_the_plane_are_classified_by_kind_order_normal_and_sense() {
-    let cases: [Case; 8] = [
-        ([[1, 0], [0, 1]], OperationKind::Identity, 1, None, None),
-        ([[-1, 0], [0, -1]], OperationKind::Rotation, 2, None, None),
-        (
-            [[0, -1], [1, -1]],
-            OperationKind::Rotation,
-            3,
-            None,
-            Some(Sense::Plus),
-        ),
-        (
-            [[-1, 1], [-1, 0]],
-            OperationKind::Rotation,
-            3,
-            None,
-            Some(Sense::Minus),
-        ),
-        (
-            [[0, -1], [1, 0]],
-            OperationKind::Rotation,
-            4,
-            None,
-            Some(Sense::Plus),
-        ),
-        (
-            [[1, -1], [1, 0]],
-            OperationKind::Rotation,
-            6,
-            None,
-            Some(Sense::Plus),
-        ),
-        // The reflection y, x in hexagonal axes: its normal is [1-1], the line along [11].
-        (
-            [[0, 1], [1, 0]],
-            OperationKind::Reflection,
-            2,
-            Some([1, -1]),
-            None,
-        ),
-        // The reflection x − y, −y (`m_12` of ITA Table 1.4.2.5, p. 53).
-        (
-            [[1, -1], [0, -1]],
-            OperationKind::Reflection,
-            2,
-            Some([1, 2]),
-            None,
-        ),
-    ];
-    for (w, kind, n, axis, sense) in cases {
-        let c = classify(&m(w)).unwrap();
+    // Rows of ITA 2016 Tables 1.4.2.4 (square axes) and 1.4.2.5 (hexagonal axes), p. 53, by their
+    // coordinate doublets: the kind and n of the symbol, the sense of a rotation, the subscript of
+    // a reflection its normal; a rotation of the plane has no axis.
+    for (table, doublet) in [
+        ("1.4.2.4", "x,y"),
+        ("1.4.2.4", "-x,-y"),
+        ("1.4.2.5", "-y,x-y"),
+        ("1.4.2.5", "-x+y,-x"),
+        ("1.4.2.4", "-y,x"),
+        ("1.4.2.5", "x-y,x"),
+        ("1.4.2.5", "y,x"),
+        ("1.4.2.5", "x-y,-y"),
+    ] {
+        let row = crate::tests::seitz::<2>(table, doublet);
+        let (kind, n) = printed_kind(&row);
+        let axis = (kind == OperationKind::Reflection).then(|| row.direction.unwrap());
+        let c = classify(&row.linear).unwrap();
         assert_eq!(
             (c.kind, c.n, c.axis, c.sense(None)),
-            (kind, n, axis, sense),
-            "{w:?}"
+            (kind, n, axis, row.sense),
+            "{doublet}"
         );
     }
 }
@@ -248,22 +219,15 @@ fn the_rotation_part_of_a_twofold_rotation_and_of_a_mirror_reverses_the_vectors_
 
 #[test]
 fn a_rotation_and_its_inverse_have_opposite_senses() {
-    // The threefold rotation about [111] and its inverse.
-    let r = m([[0, 0, 1], [1, 0, 0], [0, 1, 0]]);
-    let inverse = m([[0, 1, 0], [0, 0, 1], [1, 0, 0]]);
-    let (a, b) = (classify(&r).unwrap(), classify(&inverse).unwrap());
-    assert_eq!((a.axis, b.axis), (Some([1, 1, 1]), Some([1, 1, 1])));
-    // ITA 2016 Table 1.4.2.1 (p. 52): z, x, y is 3⁺ about [111].
-    assert_eq!(a.sense(a.axis.as_ref()), Some(Sense::Plus));
-    assert_eq!(b.sense(b.axis.as_ref()), Some(Sense::Minus));
-    // −I and its rotoinversions.
-    let inversion = classify(&m([[-1, 0, 0], [0, -1, 0], [0, 0, -1]])).unwrap();
-    assert_eq!((inversion.kind, inversion.n), (OperationKind::Inversion, 1));
-    let minus_three = classify(&m([[0, 0, -1], [-1, 0, 0], [0, -1, 0]])).unwrap();
-    assert_eq!(
-        (minus_three.kind, minus_three.n, minus_three.axis),
-        (OperationKind::Rotoinversion, 3, Some([1, 1, 1]))
-    );
+    // Rows of ITA 2016 Table 1.4.2.1 (p. 52) by their coordinate triplets: the threefold
+    // rotations 3⁺ and 3⁻ about [111], the inversion and the rotoinversion 3̄⁺ about [111].
+    for triplet in ["z,x,y", "y,z,x", "-x,-y,-z", "-z,-x,-y"] {
+        let row = crate::tests::seitz::<3>("1.4.2.1", triplet);
+        let (kind, n) = printed_kind(&row);
+        let c = classify(&row.linear).unwrap();
+        assert_eq!((c.kind, c.n, c.axis), (kind, n, row.direction), "{triplet}");
+        assert_eq!(c.sense(c.axis.as_ref()), row.sense, "{triplet}");
+    }
 }
 
 #[test]

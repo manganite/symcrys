@@ -92,12 +92,29 @@ where
     assert_eq!(found.len(), <K::FormType as FormTypeData<N>>::ALL.len());
 }
 
-/// ITA 2016 § 3.2.1.2.2 (p. 723): 47 types of crystal forms; Table 3.2.3.1 (pp. 742–744): 10
-/// types of edge forms; on the line the pedion and the pinacoid.
+/// The types of crystal forms of ITA 2016 Table 3.2.1.3, pp. 724–726.
+const CRYSTAL_FORMS: &str =
+    include_str!("../../../references/itc/vol-a-table-3.2.1.3-crystal-forms.md");
+
+/// The edge forms of ITA 2016 Table 3.2.3.1, pp. 742–744.
+const PLANE_POINT_GROUPS: &str = include_str!("../../../references/itc/vol-a-table-3.2.3.1.md");
+
+/// The types of crystal forms that ITA 2016 Table 3.2.1.3 (pp. 724–726) lists, the types of edge
+/// forms that Table 3.2.3.1 (pp. 742–744) names; on the line the pedion and the pinacoid.
 #[test]
 fn every_kind_is_that_of_a_form_in_every_dimension() {
-    assert_eq!(CrystalFormType::ALL.len(), 47);
-    assert_eq!(PlaneCrystalFormType::ALL.len(), 10);
+    let forms = crate::tests::table(CRYSTAL_FORMS, "Forms");
+    assert_eq!(CrystalFormType::ALL.len(), forms.rows.len());
+    let plane = crate::tests::table(PLANE_POINT_GROUPS, "Forms");
+    let mut edge_forms: Vec<&str> = plane
+        .column_cells("Edge form")
+        .unwrap()
+        .into_iter()
+        .filter(|name| !name.is_empty())
+        .collect();
+    edge_forms.sort_unstable();
+    edge_forms.dedup();
+    assert_eq!(PlaneCrystalFormType::ALL.len(), edge_forms.len());
     assert_eq!(LineCrystalFormType::ALL.len(), 2);
     check_every_kind_occurs::<CrystalClass, 3>();
     check_every_kind_occurs::<PlanePointGroup, 2>();

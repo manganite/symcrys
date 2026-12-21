@@ -64,7 +64,8 @@ pub(crate) fn r(n: i64, d: i64) -> Rational {
 }
 
 /// The general positions and the blocks "Symmetry operations" of Pnma, P4₂/mnm, P6₃/mmc and
-/// Ia3̄d (ITA 2006, Part 7, pp. 298–299, 468–469, 600–601, 715–717).
+/// Ia3̄d (ITA 2006, Part 7, pp. 298–299, 468–469, 600–601, 715–717), and the special positions
+/// of Pm3̄m (p. 673).
 const OPERATIONS: &str =
     include_str!("../../../../references/itc/vol-a-2006-space-group-operations.md");
 
@@ -128,6 +129,9 @@ pub(crate) fn space_groups() -> Vec<SpaceGroup> {
             }
         }
     }
+    // The sections without a general position, Pm-3m with its special positions alone, are no
+    // groups of these.
+    groups.retain(|g| !g.ops.is_empty());
     for group in &mut groups {
         let own = group.ops.clone();
         for tau in group.centring.clone() {
@@ -577,20 +581,33 @@ fn the_fixed_sets_are_those_found_by_brute_force_in_every_dimension() {
 }
 
 #[test]
-fn the_fixed_sets_of_pnma_are_its_eight_centres_and_two_mirror_planes() {
-    // ITA 2006 p. 299: the positions 4a and 4b, 1̄ at 0,0,0 and 0,0,1/2 with their images, and 4c
-    // on the mirror planes x,1/4,z and x,3/4,z; every rotation is a screw rotation and every
-    // other reflection a glide reflection.
+fn the_fixed_sets_of_pnma_are_the_sets_of_its_special_positions() {
+    // Every rotation of Pnma is a screw rotation and every reflection but m x,1/4,z a glide
+    // reflection (ITA 2006 p. 298), so that its fixed sets are the centres of 1̄ and the mirror
+    // planes: the sets of the coordinates of its special positions 4a, 4b and 4c (p. 299), each
+    // once modulo ℤ³.
+    let lattice = TranslationLattice::full();
     let pnma = &space_groups()[0];
-    let sets = fixed_sets(&pnma.ops, &TranslationLattice::full()).unwrap();
-    let points = sets.iter().filter(|s| s.directions().is_empty()).count();
-    let planes: Vec<String> = sets
-        .iter()
-        .filter(|s| s.directions().len() == 2)
-        .map(|s| s.location.to_string())
-        .collect();
-    assert_eq!((points, sets.len()), (8, 10));
-    assert_eq!(planes, ["x,1/4,z", "x,3/4,z"]);
+    let printed = crate::analysis::wyckoff::tests::printed_special_positions()
+        .into_iter()
+        .find(|(heading, _)| *heading == pnma.heading)
+        .unwrap()
+        .1;
+    let mut expected: Vec<FixedSet<3>> = Vec::new();
+    for (_, _, coordinates) in &printed {
+        for c in coordinates {
+            let c: Coordinates<3> = c.parse().unwrap();
+            let point = exact::components(c.constant.components());
+            let location = flat(&point, &directions(&c), "a test").unwrap();
+            let set = FixedSet::new(&location, &lattice).unwrap();
+            if !expected.contains(&set) {
+                expected.push(set);
+            }
+        }
+    }
+    let sets = fixed_sets(&pnma.ops, &lattice).unwrap();
+    assert_eq!(sets.len(), expected.len());
+    assert!(sets.iter().all(|s| expected.contains(s)), "{sets:?}");
 }
 
 #[test]

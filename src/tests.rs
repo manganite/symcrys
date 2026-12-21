@@ -1,0 +1,214 @@
+//! Readers of the print transcriptions under `references/` that the unit tests of several modules
+//! share: the reader of their Markdown, the one of the integration tests, and the rows of the
+//! tables that unit tests of more than one module take their printed values from.
+
+use crate::analysis::Sense;
+use crate::basis::Coordinates;
+use crate::math::{Matrix, Rational};
+
+#[allow(dead_code)]
+#[path = "../tests/common/markdown.rs"]
+pub(crate) mod markdown;
+
+use markdown::{Document, Table};
+
+/// ITA 2016 Tables 1.4.2.1–1.4.2.5, pp. 52–53.
+const SEITZ: &str = include_str!("../references/itc/vol-a-2016-tables-1.4.2-seitz.md");
+
+/// ITA 2016 Table 1.5.1.1, pp. 77–80.
+const TABLE_1_5_1_1: &str = include_str!("../references/itc/vol-a-2016-table-1.5.1.1.md");
+
+/// ITA 2016 Chapter 2.2, the 17 plane groups, pp. 176–192.
+const PLANE_GROUPS: &str = include_str!("../references/itc/vol-a-2016-plane-groups.md");
+
+/// ITC Vol. E (2010) Part 2, the 7 frieze groups, pp. 32–38.
+const FRIEZE_GROUPS: &str = include_str!("../references/itc/vol-e-2010-frieze-groups.md");
+
+/// The one table under the heading `heading` of a transcription.
+pub(crate) fn table(text: &str, heading: &str) -> Table {
+    let doc = Document::parse(text);
+    let section = doc
+        .section(heading)
+        .unwrap_or_else(|| panic!("no section {heading}"));
+    let mut tables = section.tables().unwrap();
+    assert_eq!(tables.len(), 1, "{heading}: one table");
+    tables.remove(0)
+}
+
+/// The row of a table whose cell in the column `key` is `value`, the only one.
+pub(crate) fn row<'a>(table: &'a Table, key: &str, value: &str) -> &'a [String] {
+    let k = table
+        .column(key)
+        .unwrap_or_else(|| panic!("no column {key}"));
+    let mut rows = table.rows.iter().filter(|r| r[k] == value);
+    let found = rows
+        .next()
+        .unwrap_or_else(|| panic!("no row with {key} {value}"));
+    assert!(rows.next().is_none(), "two rows with {key} {value}");
+    found
+}
+
+/// A matrix printed by rows, rows separated by `;`, entries by spaces (`0 1/2 1/2; 1/2 0 1/2;
+/// 1/2 1/2 0`).
+pub(crate) fn printed_matrix<const N: usize>(text: &str) -> Matrix<Rational, N> {
+    let rows: Vec<Vec<Rational>> = text
+        .split(';')
+        .map(|row| row.split_whitespace().map(|x| x.parse().unwrap()).collect())
+        .collect();
+    assert!(
+        rows.len() == N && rows.iter().all(|r| r.len() == N),
+        "{text}"
+    );
+    Matrix::new(std::array::from_fn(|i| std::array::from_fn(|j| rows[i][j])))
+}
+
+/// A row of ITA 2016 Tables 1.4.2.1–1.4.2.5 (pp. 52–53): the linear part of its coordinate
+/// triplet (a doublet in the plane) and the parts of its Seitz symbol.
+#[derive(Debug)]
+pub(crate) struct Seitz<const N: usize> {
+    /// The linear part of the printed triplet.
+    pub(crate) linear: Matrix<i64, N>,
+    /// The symbol without overbar, sense and subscript: `1`, `2`, `3`, `4`, `6` or `m`.
+    pub(crate) symbol: String,
+    /// Whether the symbol has an overbar.
+    pub(crate) bar: bool,
+    /// The printed sense, `+` or `-`.
+    pub(crate) sense: Option<Sense>,
+    /// The subscript: the axis of a rotation or rotoinversion, the normal of a reflection.
+    pub(crate) direction: Option<[i64; N]>,
+}
+
+/// The row of the Table 1.4.2.`table` (`"1.4.2.1"` to `"1.4.2.5"`) whose coordinate triplet is
+/// `triplet`, as printed.
+pub(crate) fn seitz<const N: usize>(table: &str, triplet: &str) -> Seitz<N> {
+    let rows = self::table(SEITZ, &format!("Table {table}"));
+    let found = rows
+        .rows
+        .iter()
+        .find(|r| r[1] == triplet)
+        .unwrap_or_else(|| panic!("Table {table} has no row {triplet}"));
+    let printed = &found[rows.column("Seitz symbol").unwrap()];
+    let (bar, rest) = match printed.strip_prefix('-') {
+        Some(rest) => (true, rest),
+        None => (false, printed.as_str()),
+    };
+    let (rest, direction) = match rest.split_once("_{") {
+        Some((r, d)) => (r, Some(d.trim_end_matches('}'))),
+        None => (rest, None),
+    };
+    let (symbol, sense) = match rest.split_once('^') {
+        Some((s, "+")) => (s, Some(Sense::Plus)),
+        Some((s, "-")) => (s, Some(Sense::Minus)),
+        Some((_, other)) => panic!("no sense {other}"),
+        None => (rest, None),
+    };
+    let coordinates: Coordinates<N> = triplet.parse().unwrap();
+    Seitz {
+        linear: coordinates.linear,
+        symbol: symbol.to_string(),
+        bar,
+        sense,
+        direction: direction.map(|d| {
+            let mut components = Vec::new();
+            let mut sign = 1;
+            for c in d.chars() {
+                if c == '-' {
+                    sign = -1;
+                } else {
+                    components.push(sign * i64::from(c.to_digit(10).unwrap()));
+                    sign = 1;
+                }
+            }
+            components.try_into().unwrap()
+        }),
+    }
+}
+
+/// The printed P and Q = P⁻¹ of row `number` of ITA 2016 Table 1.5.1.1 (pp. 77–80).
+pub(crate) fn table_1_5_1_1(number: usize) -> (Matrix<Rational, 3>, Matrix<Rational, 3>) {
+    let tables = Document::parse(TABLE_1_5_1_1).tables().unwrap();
+    let found = row(&tables[0], "No.", &number.to_string());
+    (printed_matrix(&found[3]), printed_matrix(&found[4]))
+}
+
+/// A row of the positions of a printed group: multiplicity, Wyckoff letter, oriented site
+/// symmetry and coordinates, in printed order.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct PrintedPosition {
+    pub(crate) multiplicity: usize,
+    pub(crate) letter: char,
+    pub(crate) site: String,
+    pub(crate) coordinates: Vec<String>,
+}
+
+/// A group of the plane as its page prints it: symbol, the fields of its head and its positions,
+/// general position first.
+#[derive(Debug)]
+pub(crate) struct PrintedGroup {
+    pub(crate) symbol: String,
+    fields: Vec<(String, String)>,
+    pub(crate) positions: Vec<PrintedPosition>,
+}
+
+impl PrintedGroup {
+    /// The value of the field `name: value` of its head.
+    pub(crate) fn field(&self, name: &str) -> Option<&str> {
+        self.fields
+            .iter()
+            .find(|(n, _)| n == name)
+            .map(|(_, v)| v.as_str())
+    }
+}
+
+/// The groups of a transcription of one page per group, each under a heading `n — symbol, p. N`,
+/// in the order of their numbers n from 1.
+fn printed_groups(text: &str) -> Vec<PrintedGroup> {
+    let doc = Document::parse(text);
+    doc.sections()
+        .iter()
+        .filter(|s| s.level == 2 && s.heading.starts_with(|c: char| c.is_ascii_digit()))
+        .enumerate()
+        .map(|(k, s)| {
+            let (number, rest) = s.heading.split_once(" — ").unwrap();
+            assert_eq!(number.parse::<usize>().unwrap(), k + 1, "{}", s.heading);
+            let symbol = rest.split_once(',').unwrap().0;
+            let fields = s
+                .lines
+                .iter()
+                .filter(|l| !l.starts_with('|'))
+                .filter_map(|l| l.split_once(": "))
+                .map(|(n, v)| (n.to_string(), v.trim().to_string()))
+                .collect();
+            let tables = s.tables().unwrap();
+            let positions = tables[0]
+                .rows
+                .iter()
+                .map(|r| PrintedPosition {
+                    multiplicity: r[0].parse().unwrap(),
+                    letter: r[1].chars().next().unwrap(),
+                    site: r[2].clone(),
+                    coordinates: r[3].split("; ").map(str::to_string).collect(),
+                })
+                .collect();
+            PrintedGroup {
+                symbol: symbol.to_string(),
+                fields,
+                positions,
+            }
+        })
+        .collect()
+}
+
+/// The 17 plane groups as ITA 2016 Chapter 2.2 prints them (pp. 176–192), in their order.
+pub(crate) fn plane_groups() -> Vec<PrintedGroup> {
+    let groups = printed_groups(PLANE_GROUPS);
+    assert_eq!(groups.len(), 17);
+    groups
+}
+
+/// The 7 frieze groups as ITC Vol. E (2010) Part 2 prints them (pp. 32–38), in their order.
+pub(crate) fn frieze_groups() -> Vec<PrintedGroup> {
+    let groups = printed_groups(FRIEZE_GROUPS);
+    assert_eq!(groups.len(), 7);
+    groups
+}

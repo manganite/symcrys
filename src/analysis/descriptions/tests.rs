@@ -55,12 +55,19 @@ fn every_operation_of_the_plane_is_described_along_a_symmetry_direction_as_witho
 
 #[test]
 fn the_fourfold_rotation_about_c_is_positive_and_its_inverse_negative() {
+    // The rows -y,x,z and y,-x,z of ITA 2016 Table 1.4.2.1 (p. 52), operations of 4.
     let s = CrystalClass::_4.standard_setting();
     let d = s.describe_operations();
-    // ITA's general position of 4: x,y,z; -x,-y,z; -y,x,z (4+); y,-x,z (4-).
-    assert_eq!(d[2].sense, Some(Sense::Plus));
-    assert_eq!(d[3].sense, Some(Sense::Minus));
-    assert_eq!(d[2].axis, Some(Uvw([0, 0, 1])));
+    for triplet in ["-y,x,z", "y,-x,z"] {
+        let row = crate::tests::seitz::<3>("1.4.2.1", triplet);
+        let k = s
+            .operations()
+            .iter()
+            .position(|op| *op.linear_part() == row.linear)
+            .unwrap();
+        assert_eq!(d[k].sense, row.sense, "{triplet}");
+        assert_eq!(d[k].axis, row.direction.map(Uvw), "{triplet}");
+    }
 }
 
 #[test]
@@ -75,15 +82,17 @@ fn a_point_operation_is_described_in_one_two_and_three_dimensions() {
         (plane.kind, plane.n, plane.axis, plane.sense),
         (OperationKind::Rotation, 4, None, Some(Sense::Plus))
     );
-    // −y, x, z is 4⁺ about [001] (ITA 2016 Table 1.4.2.1, p. 52).
-    let space = describe_point(&Matrix::new([[0, -1, 0], [1, 0, 0], [0, 0, 1]])).unwrap();
+    // The row -y,x,z of ITA 2016 Table 1.4.2.1 (p. 52): 4⁺ about [001].
+    let row = crate::tests::seitz::<3>("1.4.2.1", "-y,x,z");
+    assert_eq!(row.symbol, "4");
+    let space = describe_point(&row.linear).unwrap();
     assert_eq!(
         (space.kind, space.n, space.axis, space.sense),
         (
             OperationKind::Rotation,
             4,
-            Some(Uvw([0, 0, 1])),
-            Some(Sense::Plus)
+            row.direction.map(Uvw),
+            row.sense
         )
     );
     assert!(describe_point(&Matrix::new([[1, 1], [0, 1]])).is_err());
@@ -104,26 +113,32 @@ fn a_position_left_out_of_the_full_symbol_has_no_entry() {
 
 #[test]
 fn a_plane_point_group_has_the_entries_of_its_symbol_after_the_rotation_point() {
-    // The symbols along the symmetry directions are those of the symmorphic plane groups with the
-    // lattice letter and the rotation point left out: p1m1, p2mm, p4mm, p3m1, p31m and p6mm
-    // (ITA 2016 pp. 178, 181, 186, 189, 190, 192), p11m (ITC Vol. E, 2nd ed. (2010), p. 35);
-    // where the symbol is the rotation point alone (p4, p3, p6), no position has an entry, and
-    // the oblique groups have no symmetry directions.
-    let printed: [(PlanePointGroup, usize, [Option<&str>; 2]); 12] = [
-        (PlanePointGroup::M, 1, [Some("m"), Some("1")]),
-        (PlanePointGroup::M, 2, [Some("1"), Some("m")]),
-        (PlanePointGroup::_2Mm, 1, [Some("m"), Some("m")]),
-        (PlanePointGroup::_4, 1, [None, None]),
-        (PlanePointGroup::_4Mm, 1, [Some("m"), Some("m")]),
-        (PlanePointGroup::_3, 1, [None, None]),
-        (PlanePointGroup::_3M, 1, [Some("m"), Some("1")]),
-        (PlanePointGroup::_3M, 2, [Some("1"), Some("m")]),
-        (PlanePointGroup::_6, 1, [None, None]),
-        (PlanePointGroup::_6Mm, 1, [Some("m"), Some("m")]),
-        (PlanePointGroup::_1, 1, [None, None]),
-        (PlanePointGroup::_2, 1, [None, None]),
+    // The symbols along the symmetry directions are those of the full symbols of the symmorphic
+    // plane groups with the lattice letter and the rotation point left out: of p1m1, p2mm, p4mm,
+    // p3m1, p31m and p6mm (ITA 2016 pp. 178, 181, 186, 189, 190, 192), and of the frieze group
+    // p11m (ITC Vol. E, 2nd ed. (2010), p. 35); where the symbol is the rotation point alone (p4,
+    // p3, p6), no position has an entry, and the oblique groups have no symmetry directions.
+    // Each setting with the entries of the full symbol of its printed group, by its number.
+    let entries = |full: &str| -> Vec<String> { full.chars().skip(2).map(String::from).collect() };
+    let plane_groups = crate::tests::plane_groups();
+    let plane = |n: usize| entries(plane_groups[n - 1].field("Full symbol").unwrap());
+    let frieze = |n: usize| entries(&crate::tests::frieze_groups()[n - 1].symbol);
+    let printed: [(PlanePointGroup, usize, Vec<String>); 12] = [
+        (PlanePointGroup::M, 1, plane(3)),
+        (PlanePointGroup::M, 2, frieze(4)),
+        (PlanePointGroup::_2Mm, 1, plane(6)),
+        (PlanePointGroup::_4, 1, plane(10)),
+        (PlanePointGroup::_4Mm, 1, plane(11)),
+        (PlanePointGroup::_3, 1, plane(13)),
+        (PlanePointGroup::_3M, 1, plane(14)),
+        (PlanePointGroup::_3M, 2, plane(15)),
+        (PlanePointGroup::_6, 1, plane(16)),
+        (PlanePointGroup::_6Mm, 1, plane(17)),
+        (PlanePointGroup::_1, 1, plane(1)),
+        (PlanePointGroup::_2, 1, plane(2)),
     ];
-    for (group, number, entries) in printed {
+    for (group, number, entries) in &printed {
+        let (group, number) = (*group, *number);
         let positions = group.setting(number).unwrap().symbol_positions();
         // The directions of each position are those of the coordinate system of the setting, in
         // order (ITA 2016 Table 2.1.3.1, p. 151).
@@ -131,7 +146,11 @@ fn a_plane_point_group_has_the_entries_of_its_symbol_after_the_rotation_point() 
         assert_eq!(positions.len(), sets.len(), "{group:?} {number}");
         for (k, (position, set)) in positions.iter().zip(sets).enumerate() {
             assert_eq!(position.position, k + 1);
-            assert_eq!(position.symbol, entries[k], "{group:?} {number} {k}");
+            assert_eq!(
+                position.symbol,
+                entries.get(k).map(String::as_str),
+                "{group:?} {number} {k}"
+            );
             let directions: Vec<_> = position
                 .directions
                 .iter()
@@ -164,25 +183,47 @@ fn a_plane_point_group_has_the_entries_of_its_symbol_after_the_rotation_point() 
     );
 }
 
+/// The headlines of ITA 2016 Table 3.2.3.2, pp. 745–769.
+const HEADLINES: &str = include_str!("../../../references/itc/vol-a-table-3.2.3.2-headlines.md");
+
+/// The elements an entry of a full symbol names along its direction: the rotation n of `n` and
+/// `n/m`, the mirror of `m` and `n/m`, the rotoinversion n̄ of `-n` with n odd and the rotation n
+/// it holds (n̄ = n × 1̄); `1` names none.
+fn named(entry: &str) -> (Option<u8>, Option<u8>, bool) {
+    let n = |text: &str| -> u8 { text.parse().unwrap() };
+    match entry {
+        "1" => (None, None, false),
+        "m" => (None, None, true),
+        _ => match (entry.strip_prefix('-'), entry.strip_suffix("/m")) {
+            (Some(odd), None) if n(odd) % 2 == 1 => (Some(n(odd)), Some(n(odd)), false),
+            (None, Some(rotation)) => (Some(n(rotation)), None, true),
+            (None, None) => (Some(n(entry)), None, false),
+            _ => panic!("no entry {entry} here"),
+        },
+    }
+}
+
 #[test]
 fn the_elements_along_the_directions_of_bar3m1_are_those_of_its_full_symbol() {
-    // The full symbol 3̄ 2/m 1 of 3̄m1 (ITA 2016 Table 3.2.3.2, p. 758), hexagonal axes: along
-    // [001] the rotation 3 and the rotoinversion 3̄, along [100] the rotation 2 with its mirror,
-    // along [1-10] nothing.
+    // The full symbol of 3̄m1 (ITA 2016 Table 3.2.3.2, p. 758), hexagonal axes, one entry per
+    // position along the first direction of its set.
+    let headlines = crate::tests::table(HEADLINES, "ITA Table 3.2.3.2");
+    let column = headlines.column("Full").unwrap();
+    let full = &crate::tests::row(&headlines, "Short", "-3m1")[column];
+    let entries: Vec<&str> = full.split(' ').collect();
     let s = CrystalClass::Bar3M.standard_setting();
     let positions = s.symbol_positions();
-    let first = |k: usize| {
+    assert_eq!(positions.len(), entries.len());
+    for (k, entry) in entries.iter().enumerate() {
         let d = &positions[k].directions[0];
-        (
-            d.direction(),
-            d.rotation(),
-            d.rotoinversion(),
-            d.has_mirror(),
-        )
-    };
-    assert_eq!(first(0), (Uvw([0, 0, 1]), Some(3), Some(3), false));
-    assert_eq!(first(1), (Uvw([1, 0, 0]), Some(2), None, true));
-    assert_eq!(first(2), (Uvw([1, -1, 0]), None, None, false));
+        let (rotation, rotoinversion, mirror) = named(entry);
+        assert_eq!(d.direction(), s.symmetry_directions()[k][0], "{entry}");
+        assert_eq!(
+            (d.rotation(), d.rotoinversion(), d.has_mirror()),
+            (rotation, rotoinversion, mirror),
+            "{entry}"
+        );
+    }
 }
 
 #[test]

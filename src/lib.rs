@@ -95,6 +95,8 @@ mod op;
 #[cfg(feature = "serde")]
 mod serde;
 mod tensor;
+#[cfg(test)]
+mod tests;
 pub mod tolerances;
 
 pub mod crystal_classes;
