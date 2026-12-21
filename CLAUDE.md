@@ -32,6 +32,7 @@ document disagrees on process, this file wins.
 | `tests/`              | integration tests; `tests/pins/` the pins and fixtures of symcrys, with `SOURCE.md`                |
 | `benches/`            | dependency-free benchmarks of the heavy calls, each case in a fresh process (`cargo bench`)        |
 | `references/`         | print transcriptions, made here or copied from symcrys, read by the tests                          |
+| `docs/`               | the documentation site (Sphinx, `conf.py`): the guide, its examples in `examples/`, the references |
 | `docs/conventions.md` | the conventions of the crate with their print anchors                                              |
 | `crates/`             | workspace members: the bindings, `symcrys-py` (PyPI) and `symcrys-wasm` (npm); `MAPPING.md`        |
 
@@ -52,6 +53,7 @@ document disagrees on process, this file wins.
 | The figures of each audit                                                    | the epic of its plan, or the pull request of the release         |
 | The symcrys version of `references/` and `tests/pins/`                       | `tests/pins/SOURCE.md`                                           |
 | What a function or type does                                                 | its rustdoc comment in `src/`                                    |
+| How the crate and its packages are used, in Rust, Python and TypeScript      | the guide of the site, `docs/`; its examples, `docs/examples/`   |
 | Agents that read only `AGENTS.md`                                            | `AGENTS.md`, a pointer to this file and `GUIDE.md`               |
 
 A pull request that changes a rule or the process updates `GUIDE.md` or this file in the same pull
@@ -210,8 +212,13 @@ The rules are in `GUIDE.md`; here the commands and the places in the code.
   budget of size, 4 MiB (`crates/MAPPING.md`, decision 18); job `python`: the wheel
   built and installed into Python 3.10 and the latest Python, each checked by `pytest` (the
   package against `crates/MAPPING.md` and the examples of its documentation included),
-  `mypy --strict` and `stubtest`. A report names all ten with their result, a skipped one as
-  skipped. Not gates: `coverage` (a report of untested paths, no percentage to reach), run on
+  `mypy --strict` and `stubtest`; job `docs`: the documentation site built from the checkout
+  with both packages, every example of the guide run and every cross-reference and link to a
+  file of the site resolved (`nitpicky`, warnings as errors), kept as an artefact of the run and
+  not published. The examples of the guide (`docs/examples/`) are checked by the tools of their
+  languages in the gates of those: Rust by `clippy` and `test` (the package `symcrys-guide`),
+  Python by `pytest` and `mypy --strict` in `python`, TypeScript by `tsc` under `strict` and Node
+  in `wasm`. A report names all eleven with their result, a skipped one as skipped. Not gates: `coverage` (a report of untested paths, no percentage to reach), run on
   demand, and `wheels` (the wheel of the Python package for each platform it is published for,
   built and tested there, nothing published), run on a pull request that changes the Python
   package and on demand. The commands: `README.md`, "Development".
