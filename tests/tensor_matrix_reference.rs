@@ -24,7 +24,7 @@ mod common;
 use std::collections::BTreeSet;
 use std::fmt::Debug;
 
-use common::forms::{has_diagonal_operation, same_space};
+use common::forms::{Element, has_element, same_space};
 use common::keys;
 use common::markdown::{Document, Table};
 use symcrys::crystal_classes::CrystalClass;
@@ -353,34 +353,53 @@ fn check_classes(
     .len()
 }
 
-/// Newnham § 4.3 (p. 26) and Table 4.2 (p. 25), as the head note of the transcriptions states
-/// them: 2 ∥ Z₂ and m ⊥ Z₂ in 2, m, 2/m; 2 ∥ Z₁ in 32, 422, −42m, 622; m ⊥ Z₁ in 3m, −3m, 4mm,
-/// 6mm, −6m2; m ⊥ Z₁ and m ⊥ Z₂ in mm2; the principal axis along Z₃. These are the standard
-/// settings of the crate.
+/// A printed axis of Table 4.2 as a Cartesian direction: `Zk` the axis k of the property axes,
+/// `[uvw]` the direction of the cubic lattice, whose property axes are along a, b, c.
+fn property_axis(text: &str) -> [f64; 3] {
+    if let Some(k) = text.strip_prefix('Z') {
+        let k: usize = k.parse().unwrap();
+        return std::array::from_fn(|i| if i + 1 == k { 1.0 } else { 0.0 });
+    }
+    let digits = text
+        .strip_prefix('[')
+        .and_then(|t| t.strip_suffix(']'))
+        .unwrap_or_else(|| panic!("an axis Zk or [uvw]: {text}"));
+    let v: Vec<f64> = digits
+        .chars()
+        .map(|c| f64::from(c.to_digit(10).unwrap()))
+        .collect();
+    v.try_into().unwrap()
+}
+
+/// Newnham Table 4.2 (p. 25), `references/newnham/table-4.2.md`: the standard setting of every
+/// class holds the printed elements along the printed property axes of § 4.3 (p. 26), the axes
+/// of the matrices of the other tables: Newnham's axes are the standard settings of the crate.
 #[test]
 fn newnhams_axes_are_the_standard_settings() {
-    let (x2, y2, z2) = ([1.0, -1.0, -1.0], [-1.0, 1.0, -1.0], [-1.0, -1.0, 1.0]);
-    let (mx, my) = ([-1.0, 1.0, 1.0], [1.0, -1.0, 1.0]);
-    let elements: [(&str, &[[f64; 3]]); 13] = [
-        ("2", &[y2]),
-        ("m", &[my]),
-        ("2/m", &[y2, my]),
-        ("32", &[x2]),
-        ("422", &[x2, z2]),
-        ("-42m", &[x2, z2]),
-        ("622", &[x2, z2]),
-        ("3m", &[mx]),
-        ("-3m", &[mx]),
-        ("4mm", &[mx, z2]),
-        ("6mm", &[mx, z2]),
-        ("-6m2", &[mx]),
-        ("mm2", &[mx, my, z2]),
-    ];
-    for (g, ops) in elements {
-        for &d in ops {
-            assert!(has_diagonal_operation(class_setting(g), d), "{g}: {d:?}");
+    let doc = Document::parse(&common::read("references/newnham/table-4.2.md"));
+    let table = doc.tables().unwrap().remove(0);
+    assert_eq!(table.header, ["Crystal class", "Symmetry elements"]);
+    let mut classes = BTreeSet::new();
+    for row in &table.rows {
+        let s = class_setting(&row[0]);
+        assert!(classes.insert(s.key()), "{}: twice", row[0]);
+        for element in row[1].split(", ") {
+            let (symbol, axis) = match element.split_once(" ∥ ") {
+                Some((symbol, axis)) => (symbol, Some(property_axis(axis))),
+                None => match element.split_once(" ⊥ ") {
+                    Some(("m", axis)) => ("m", Some(property_axis(axis))),
+                    Some(_) => panic!("{}: a plane normal to an axis is a mirror", row[0]),
+                    None => (element, None),
+                },
+            };
+            assert!(
+                has_element(s, Element::parse(symbol), axis),
+                "{}: {element}",
+                row[0]
+            );
         }
     }
+    assert_eq!(classes.len(), CrystalClass::ALL.len());
 }
 
 /// Newnham Table 8.1 (p. 53): the pyroelectric vector of the ten pyroelectric classes has the
@@ -570,7 +589,13 @@ fn the_pyromagnetic_vector_has_the_printed_forms() {
         Layout::Vector,
         MagneticTensorProperty::Ferromagnetic,
     );
-    assert_eq!(listed, 31);
+    assert_eq!(
+        listed,
+        common::printed_number(
+            "references/newnham/tables-8.1-9.1-13.1-14.3-14.4-14.5.md",
+            "Pyromagnetic groups"
+        )
+    );
 }
 
 /// Newnham Table 14.4 (p. 140) with its errata (see the transcription): the magnetoelectric tensor
@@ -585,7 +610,13 @@ fn the_magnetoelectric_tensor_has_the_printed_forms() {
         Layout::Square,
         MagneticTensorProperty::Magnetoelectric,
     );
-    assert_eq!(listed, 58);
+    assert_eq!(
+        listed,
+        common::printed_number(
+            "references/newnham/tables-8.1-9.1-13.1-14.3-14.4-14.5.md",
+            "Magnetoelectric groups"
+        )
+    );
 }
 
 /// Newnham Table 14.5 (pp. 144–145) with its errata (see the transcription): the piezomagnetic
@@ -600,7 +631,13 @@ fn the_piezomagnetic_matrix_has_the_printed_forms() {
         Layout::ThreeBySix,
         MagneticTensorProperty::Piezomagnetic,
     );
-    assert_eq!(listed, 66);
+    assert_eq!(
+        listed,
+        common::printed_number(
+            "references/newnham/tables-8.1-9.1-13.1-14.3-14.4-14.5.md",
+            "Piezomagnetic groups"
+        )
+    );
 }
 
 /// The printed entries are read as linear combinations of their coefficients, and a printed

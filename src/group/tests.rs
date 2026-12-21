@@ -8,58 +8,21 @@ use crate::op::{Magnetic, NonMagnetic};
 use crate::tolerances::CALLER_GROUP_ORDER;
 use proptest::prelude::*;
 
-const POSITIONS: &str =
-    include_str!("../../references/itc/vol-a-table-3.2.3.2-general-positions.md");
-const OPERATIONS: &str = include_str!("../../references/itc/vol-a-2006-symmetry-operations.md");
-
-/// A coordinate triplet such as `-x+y,-x,z` as the matrix whose rows are its components.
-fn triplet(s: &str) -> Matrix<i64, 3> {
-    let rows: Vec<[i64; 3]> = s
-        .split(',')
-        .map(|component| {
-            let mut row = [0; 3];
-            let mut sign = 1;
-            for c in component.chars() {
-                match c {
-                    '-' => sign = -1,
-                    '+' => sign = 1,
-                    'x' | 'y' | 'z' => {
-                        row[usize::from(c as u8 - b'x')] += sign;
-                        sign = 1;
-                    }
-                    _ => panic!("a triplet of x, y, z: {s}"),
-                }
-            }
-            row
-        })
-        .collect();
-    Matrix::new(rows.try_into().expect("three components"))
-}
-
-/// The printed general positions: (short symbol, axes, triplets in order).
+/// The printed general positions: (short symbol, axes, the linear parts of the triplets in order).
 fn general_positions() -> Vec<(String, String, Vec<Matrix<i64, 3>>)> {
-    POSITIONS
-        .lines()
-        .filter(|l| l.starts_with("| ") && !l.starts_with("| Short"))
-        .map(|l| {
-            let cells: Vec<&str> = l.trim_matches('|').split('|').map(str::trim).collect();
-            let triplets = cells[4].split_whitespace().map(triplet).collect();
-            (cells[0].to_string(), cells[1].to_string(), triplets)
-        })
+    crate::tests::general_positions()
+        .into_iter()
+        .map(|e| (e.short, e.axes, e.triplets))
         .collect()
 }
 
-/// The numbers of ITA's selected generators of the entry with this short symbol and axes.
-fn selected_generators(short: &str, axes: &str) -> Vec<usize> {
-    let heading = match axes {
-        "" | "hexagonal axes" => format!("## {short} — "),
-        _ => format!("## {short}, {axes} — "),
-    };
-    let start = OPERATIONS
-        .find(&heading)
-        .unwrap_or_else(|| panic!("no entry {heading}"));
-    let line = OPERATIONS[start..]
-        .lines()
+/// The numbers of ITA's selected generators of the entry `name`: its line `Generators selected
+/// (p. N): (2); (3)`.
+fn selected_generators(name: &str) -> Vec<usize> {
+    let entry = crate::tests::symmetry_operations_entry(name);
+    let line = entry
+        .lines
+        .iter()
         .find(|l| l.starts_with("Generators selected"))
         .expect("a line of generators");
     let list = line.split_once(": ").expect("generators after the colon").1;
@@ -77,10 +40,12 @@ fn point(w: Matrix<i64, 3>) -> PointOp<3> {
 
 #[test]
 fn ita_generators_give_the_general_positions_in_printed_order() {
-    let entries = general_positions();
+    let entries = crate::tests::general_positions();
+    // The entries of the transcription, a count of the file, not a printed number.
     assert_eq!(entries.len(), 45);
-    for (short, axes, triplets) in entries {
-        let generators: Vec<PointOp<3>> = selected_generators(&short, &axes)
+    for (entry, (short, axes, triplets)) in entries.iter().zip(general_positions()) {
+        let name = entry.name();
+        let generators: Vec<PointOp<3>> = selected_generators(&name)
             .iter()
             .map(|&n| point(triplets[n - 1]))
             .collect();
@@ -93,11 +58,7 @@ fn ita_generators_give_the_general_positions_in_printed_order() {
             .iter()
             .map(|&i| usize::from(i) + 1)
             .collect();
-        assert_eq!(
-            numbers,
-            selected_generators(&short, &axes),
-            "{short} {axes}"
-        );
+        assert_eq!(numbers, selected_generators(&name), "{short} {axes}");
         // The printed list is a group, in the order given.
         let given: Vec<PointOp<3>> = triplets.iter().copied().map(point).collect();
         let complete = Group::from_elements(PointLaw::default(), &given, 48).unwrap();

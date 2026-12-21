@@ -56,9 +56,11 @@ class m all directions except [010] (or [001]) are polar.
 The 622 row is transcribed as printed: its nonpolar cell lists only the six planes normal to the
 twofold axes and has no semicolons. By the table's header rule all [uv0] are nonpolar in 622 as
 well (the sixfold axis is evenfold), as the 422 row states with its leading `[uv0];`. Following
-the order of symmetry directions the cell would read `[uv0]; [u2uw] [-2u-uw] [u-uw]; [uuw] [-u0w]
-[0-vw]`: the print lacks the primary set and both separators. The maintainer confirmed the printed
-reading against the original (2026-07-11). Users of this file must treat [uv0] as nonpolar in 622.
+the order of symmetry directions the cell reads as the field below: the print lacks the primary
+set and both separators. The maintainer confirmed the printed reading against the original
+(2026-07-11). Users of this file must treat [uv0] as nonpolar in 622.
+
+Read as: [uv0]; [u2uw] [-2u-uw] [u-uw]; [uuw] [-u0w] [0-vw]
 
 ## Reading of the -6 row
 

@@ -69,6 +69,7 @@ fn tables() -> Vec<Vec<Vec<String>>> {
 #[test]
 fn every_kind_has_its_printed_names_faces_and_eigensymmetry() {
     let rows = tables().remove(0);
+    // The rows of the transcription, a count of the file, not a printed number.
     assert_eq!(rows.len(), 47);
     for (row, t) in rows.iter().zip(CrystalFormType::ALL) {
         assert_eq!(t.names(), names(&row[1]), "{}", row[0]);
@@ -91,6 +92,7 @@ fn every_printed_setting_has_the_printed_face_forms() {
             _ => entries.push((id, vec![row])),
         }
     }
+    // The entries of the transcription, a count of the file, not a printed number.
     assert_eq!(entries.len(), 45);
     for ((short, axes), printed) in entries {
         let forms = setting(&short, &axes).crystal_forms();
@@ -129,16 +131,7 @@ fn every_printed_form_has_the_face_symmetry_of_its_printed_first_face() {
     .unwrap()
     .remove(0)
     .rows;
-    let positions = Document::parse(&common::read(
-        "references/itc/vol-a-table-3.2.3.2-wyckoff-positions.md",
-    ))
-    .tables()
-    .unwrap()
-    .remove(0);
-    let (multiplicity, letter) = (
-        positions.column("Multiplicity").unwrap(),
-        positions.column("Letter").unwrap(),
-    );
+    let positions = common::point_positions::positions();
     let mut compared = 0;
     let mut current: Option<(Entry, Setting<CrystalClass>, usize)> = None;
     for row in &forms {
@@ -156,10 +149,10 @@ fn every_printed_form_has_the_face_symmetry_of_its_printed_first_face() {
         };
         let what = format!("{} {} {} {}", row[0], row[1], row[3], row[5]);
         let printed_multiplicity: usize = positions
-            .rows
             .iter()
-            .find(|p| p[0] == row[0] && p[1] == row[1] && p[letter] == row[3])
-            .unwrap_or_else(|| panic!("{what}: a printed position"))[multiplicity]
+            .find(|p| p.short == row[0] && p.axes == row[1] && p.letter == row[3])
+            .unwrap_or_else(|| panic!("{what}: a printed position"))
+            .multiplicity
             .parse()
             .unwrap();
         let face = row[6]

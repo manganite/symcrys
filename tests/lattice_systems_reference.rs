@@ -74,7 +74,7 @@ fn table(path: &str) -> Table {
 /// The rows of Table 2.1.1.1 in three dimensions with the family and the system of the rows they
 /// continue, which leave those cells empty.
 fn rows_2_1_1_1() -> Vec<(CrystalFamily, CrystalSystem, String, Vec<String>)> {
-    let t = table("references/itc/vol-a-table-2.1.1.1.md");
+    let t = common::systems::block(3);
     let (f, s, p, b) = (
         t.column("Crystal family").unwrap(),
         t.column("Crystal system").unwrap(),
@@ -144,8 +144,10 @@ fn the_lattice_systems_have_the_holohedries_of_table_1_3_4_1_marked_h_in_table_2
     // The classes marked (H) in Table 2.1.1.1 are the holohedries, each once.
     let marked: BTreeSet<CrystalClass> = rows_2_1_1_1()
         .iter()
-        .flat_map(|r| r.2.split(", ").map(str::to_string).collect::<Vec<_>>())
-        .filter_map(|g| g.strip_suffix(" (H)").map(|n| class(n).unwrap()))
+        .filter(|r| !r.2.is_empty())
+        .flat_map(|r| common::systems::marked_groups(&r.2))
+        .filter(common::systems::MarkedGroup::is_holohedry)
+        .map(|g| class(&g.symbol).unwrap())
         .collect();
     let holohedries: BTreeSet<CrystalClass> = printed.iter().map(|p| p.1).collect();
     assert_eq!(marked, holohedries);
@@ -211,31 +213,13 @@ fn the_lattice_systems_hold_the_bravais_lattices_of_table_1_3_4_1() {
     assert_eq!(all, BravaisLattice::ALL.len());
 }
 
-/// A matrix printed as "2/3 -1/3 -1/3; 1/3 1/3 -2/3; 1/3 1/3 1/3", its rows.
-fn printed_matrix(cell: &str) -> [[f64; 3]; 3] {
-    let rows: Vec<Vec<f64>> = cell
-        .split("; ")
-        .map(|row| {
-            row.split(' ')
-                .map(|x| {
-                    let (n, d) = x.split_once('/').unwrap_or((x, "1"));
-                    Rational::new(n.parse().unwrap(), d.parse().unwrap())
-                        .unwrap()
-                        .to_f64()
-                })
-                .collect()
-        })
-        .collect();
-    std::array::from_fn(|i| std::array::from_fn(|j| rows[i][j]))
-}
-
 #[test]
 fn the_rhombohedral_lattice_basis_is_the_obverse_cell_of_table_1_5_1_1() {
     // Row 16 (p. 78): rhombohedral cell → triple hexagonal cell R₁, obverse; the columns of Q are
     // the rhombohedral basis vectors in the hexagonal basis, so the rhombohedral basis is B·Q.
-    let t = table("references/itc/vol-a-2016-table-1.5.1.1.md");
-    let row = t.rows.iter().find(|r| r[0] == "16").expect("row 16");
-    let q = printed_matrix(&row[t.column("Q").unwrap()]);
+    let q = common::cells::matrix(&common::cells::cell_change(16).q)
+        .rows()
+        .map(|r| r.map(Rational::to_f64));
     let mut compared = 0;
     for &c in CrystalClass::ALL {
         let (Ok(hexagonal), Ok(rhombohedral)) = (
@@ -281,7 +265,7 @@ fn plane_system(name: &str) -> PlaneCrystalSystem {
 
 #[test]
 fn every_crystal_system_of_the_plane_has_the_family_table_2_1_1_1_prints() {
-    let t = section_table("references/itc/vol-a-table-2.1.1.1.md", "Two dimensions");
+    let t = common::systems::block(2);
     let (f, s) = (
         t.column("Crystal family").unwrap(),
         t.column("Crystal system").unwrap(),
@@ -354,7 +338,7 @@ fn the_lattice_systems_have_the_lattice_point_groups_of_table_3_1_1_1() {
 
 #[test]
 fn the_lattice_systems_of_the_plane_are_those_of_the_bravais_lattices_of_table_2_1_1_1() {
-    let t = section_table("references/itc/vol-a-table-2.1.1.1.md", "Two dimensions");
+    let t = common::systems::block(2);
     let (s, p, b) = (
         t.column("Crystal system").unwrap(),
         t.column("Crystallographic point groups").unwrap(),
@@ -399,7 +383,7 @@ fn the_lattice_systems_of_the_plane_are_those_of_the_bravais_lattices_of_table_2
 
 #[test]
 fn every_crystal_family_has_the_symbol_table_2_1_1_1_prints() {
-    let t = table("references/itc/vol-a-table-2.1.1.1.md");
+    let t = common::systems::block(3);
     let (f, s) = (
         t.column("Crystal family").unwrap(),
         t.column("Symbol").unwrap(),
@@ -419,7 +403,7 @@ fn every_crystal_family_has_the_symbol_table_2_1_1_1_prints() {
 
 #[test]
 fn every_crystal_family_of_the_plane_has_the_symbol_table_2_1_1_1_prints() {
-    let t = section_table("references/itc/vol-a-table-2.1.1.1.md", "Two dimensions");
+    let t = common::systems::block(2);
     let (f, s) = (
         t.column("Crystal family").unwrap(),
         t.column("Symbol").unwrap(),
@@ -449,7 +433,7 @@ fn every_crystal_family_of_the_plane_has_the_symbol_table_2_1_1_1_prints() {
 /// columns of its one row, and the crate has no crystal family of the line.
 #[test]
 fn the_line_has_no_crystal_family_symbol_in_table_2_1_1_1() {
-    let t = section_table("references/itc/vol-a-table-2.1.1.1.md", "One dimension");
+    let t = common::systems::block(1);
     let (f, s) = (
         t.column("Crystal family").unwrap(),
         t.column("Symbol").unwrap(),
@@ -462,31 +446,16 @@ fn the_line_has_no_crystal_family_symbol_in_table_2_1_1_1() {
 /// symbol, the description in brackets after the centring type where the row has one, and the
 /// number.
 fn centring_points(section: &str) -> Vec<(String, String, usize)> {
-    let t = section_table("references/itc/vol-a-2016-table-2.1.1.2.md", section);
-    let (s, c, n) = (
-        t.column("Symbol").unwrap(),
-        t.column("Centring type of cell").unwrap(),
-        t.column("Number of lattice points per cell").unwrap(),
-    );
-    t.rows
-        .iter()
-        .map(|row| {
-            let description = row[c]
-                .split_once(" (")
-                .map_or("", |(_, d)| d.trim_end_matches(')'));
-            (
-                row[s].clone(),
-                description.to_string(),
-                row[n].parse().unwrap(),
-            )
-        })
+    common::cells::centring_types(section)
+        .into_iter()
+        .map(|t| (t.symbol, t.description.unwrap_or_default(), t.points))
         .collect()
 }
 
 /// The centrings in brackets after a lattice `S` in its cell of Table 2.1.1.1: `mC`, `mA`, `mI`
 /// of "mP, mS (d) (mC, mA, mI)".
 fn centrings_of_s(lattice: BravaisLattice) -> Vec<String> {
-    let t = table("references/itc/vol-a-table-2.1.1.1.md");
+    let t = common::systems::block(3);
     let b = t.column("Bravais lattices").unwrap();
     let cell = t
         .rows

@@ -3,8 +3,10 @@
 //! `references/itc/vol-b-2008-1.1.5.2-cartesian-frame.md`. Print constructs the frame from a
 //! direct-lattice vector `r_L` along e₁ and a reciprocal-lattice vector r* ⟂ `r_L` along e₂, with
 //! e₃ = e₁ × e₂, and gives the Cartesian components `T^i_k` of the basis vectors from the metric
-//! alone. The frame of the crate (`docs/conventions.md`, "Cartesian frame") is that construction
-//! with `r_L` = a and r* = c*, its axes named x = e₁, y = −e₃, z = e₂ (a rule of the crate).
+//! alone; the test evaluates the expressions of Eq. (1.1.5.14) as the transcription writes them,
+//! in its notation. The frame of the crate (`docs/conventions.md`, "Cartesian frame") is that
+//! construction with `r_L` = a and r* = c*, its axes named x = e₁, y = −e₃, z = e₂ (a rule of the
+//! crate).
 
 #![allow(clippy::needless_range_loop)] // the indices are those of the printed formulas
 
@@ -14,22 +16,6 @@ use common::markdown::Document;
 use symcrys::lattices::{CellParameters, PlaneCellParameters};
 
 const REFERENCE: &str = "references/itc/vol-b-2008-1.1.5.2-cartesian-frame.md";
-
-/// The formulas this test computes, as the transcription writes them: equation, quantity,
-/// expression.
-const COMPUTED: [(&str, &str, &str); 11] = [
-    ("1.1.5.11", "r", "x^i a_i"),
-    ("1.1.5.12", "r", "X^k e_k"),
-    ("1.1.5.12", "e_1", "r_L/|r_L|"),
-    ("1.1.5.12", "e_2", "r*/|r*|"),
-    ("1.1.5.12", "e_3", "e_1 × e_2"),
-    ("1.1.5.12", "r_L", "u^i a_i"),
-    ("1.1.5.12", "r*", "h_k a^k"),
-    ("1.1.5.13", "T^i_k", "a_k · e_i"),
-    ("1.1.5.14", "T^1_k", "(1/|r_L|) g_ki u^i"),
-    ("1.1.5.14", "T^2_k", "(1/|r*|) h_k"),
-    ("1.1.5.14", "T^3_k", "(V/(|r_L| |r*|)) e_kip u^i g^pl h_l"),
-];
 
 /// The direct-lattice vector along e₁ and the reciprocal-lattice vector along e₂ that give the
 /// frame of the crate: `r_L` = a, r* = c*.
@@ -86,9 +72,17 @@ fn inverse(g: &[[f64; 3]; 3]) -> ([[f64; 3]; 3], f64) {
     (out, det)
 }
 
-/// `T^i_k` of Eq. (1.1.5.14) for the cell `p`: `t[k][i]`, the component along `e_i` of `a_k`, from the
-/// metric of the cell.
-fn printed_components(p: &CellParameters) -> [[f64; 3]; 3] {
+/// The quantities of a cell that the printed formulas name: the metric tensors `g_ij` and `g^ij`,
+/// the volume V, and the lengths of `r_L` = `u^i a_i` and r* = `h_k a^k`.
+struct Cell {
+    g: [[f64; 3]; 3],
+    g_up: [[f64; 3]; 3],
+    volume: f64,
+    r_l: f64,
+    r_star: f64,
+}
+
+fn quantities(p: &CellParameters) -> Cell {
     let lengths = [p.a, p.b, p.c];
     let cos = [p.alpha, p.beta, p.gamma].map(|x| x.to_radians().cos());
     // g_ij = a_i · a_j; the angle between a_i and a_j is that opposite the third axis.
@@ -103,31 +97,167 @@ fn printed_components(p: &CellParameters) -> [[f64; 3]; 3] {
         }
     }
     let (g_up, det) = inverse(&g);
-    let volume = det.sqrt();
-    let r_l = (0..3)
-        .flat_map(|i| (0..3).map(move |j| (i, j)))
-        .map(|(i, j)| U[i] * g[i][j] * U[j])
-        .sum::<f64>()
-        .sqrt();
-    let r_star = (0..3)
-        .flat_map(|i| (0..3).map(move |j| (i, j)))
-        .map(|(i, j)| H[i] * g_up[i][j] * H[j])
-        .sum::<f64>()
-        .sqrt();
-    let mut t = [[0.0; 3]; 3];
-    for k in 0..3 {
-        t[k][0] = (0..3).map(|i| g[k][i] * U[i]).sum::<f64>() / r_l;
-        t[k][1] = H[k] / r_star;
-        let mut sum = 0.0;
-        for i in 0..3 {
-            for p in 0..3 {
-                for l in 0..3 {
-                    sum += permutation(k, i, p) * U[i] * g_up[p][l] * H[l];
+    let length = |v: &[f64; 3], m: &[[f64; 3]; 3]| {
+        (0..3)
+            .flat_map(|i| (0..3).map(move |j| (i, j)))
+            .map(|(i, j)| v[i] * m[i][j] * v[j])
+            .sum::<f64>()
+            .sqrt()
+    };
+    Cell {
+        g,
+        g_up,
+        volume: det.sqrt(),
+        r_l: length(&U, &g),
+        r_star: length(&H, &g_up),
+    }
+}
+
+/// A factor of a printed product: its symbol, whether its indices are superscripts, and its
+/// indices (`g_ki`, `u^i`, `e_kip`).
+struct Factor {
+    symbol: String,
+    upper: bool,
+    indices: Vec<char>,
+}
+
+/// A printed expression of Eq. (1.1.5.14): a scalar in parentheses, its numerator over a product
+/// of lengths, and a product of factors with indices, summed over each index that occurs twice
+/// (`(V/(|r_L| |r*|)) e_kip u^i g^pl h_l`).
+struct Expression {
+    numerator: String,
+    lengths: Vec<String>,
+    factors: Vec<Factor>,
+}
+
+fn expression(text: &str) -> Expression {
+    let rest = text
+        .strip_prefix('(')
+        .expect("a scalar in parentheses first");
+    let mut depth = 1;
+    let end = rest
+        .char_indices()
+        .find(|&(_, c)| {
+            depth += match c {
+                '(' => 1,
+                ')' => -1,
+                _ => 0,
+            };
+            depth == 0
+        })
+        .map(|(i, _)| i)
+        .expect("the scalar closes");
+    let (scalar, factors) = (&rest[..end], rest[end + 1..].trim());
+    let (numerator, denominator) = scalar.split_once('/').expect("a quotient");
+    let lengths = denominator
+        .trim_matches(|c| c == '(' || c == ')')
+        .split_whitespace()
+        .map(|l| {
+            l.strip_prefix('|')
+                .and_then(|l| l.strip_suffix('|'))
+                .unwrap_or_else(|| panic!("a length |x|: {l}"))
+                .to_string()
+        })
+        .collect();
+    let factors = factors
+        .split_whitespace()
+        .map(|f| {
+            let (symbol, upper, indices) = match (f.split_once('_'), f.split_once('^')) {
+                (Some((s, i)), None) => (s, false, i),
+                (None, Some((s, i))) => (s, true, i),
+                _ => panic!("a factor with indices: {f}"),
+            };
+            Factor {
+                symbol: symbol.to_string(),
+                upper,
+                indices: indices.chars().collect(),
+            }
+        })
+        .collect();
+    Expression {
+        numerator: numerator.to_string(),
+        lengths,
+        factors,
+    }
+}
+
+impl Expression {
+    /// The value for the free index k = `k`: the scalar times the sum over the indices that occur
+    /// twice of the product of the factors, each as the notation of the transcription names it.
+    fn value(&self, cell: &Cell, k: usize) -> f64 {
+        let length = |name: &str| match name {
+            "r_L" => cell.r_l,
+            "r*" => cell.r_star,
+            other => panic!("no length {other}"),
+        };
+        let numerator = match self.numerator.as_str() {
+            "1" => 1.0,
+            "V" => cell.volume,
+            other => panic!("no numerator {other}"),
+        };
+        let scalar = numerator / self.lengths.iter().map(|l| length(l)).product::<f64>();
+        let mut summed: Vec<char> = Vec::new();
+        for f in &self.factors {
+            for &i in &f.indices {
+                if i != 'k' && !summed.contains(&i) {
+                    summed.push(i);
                 }
             }
         }
-        t[k][2] = volume / (r_l * r_star) * sum;
+        let n = u32::try_from(summed.len()).unwrap();
+        let mut sum = 0.0;
+        for assignment in 0..3_usize.pow(n) {
+            let index = |c: char| -> usize {
+                if c == 'k' {
+                    return k;
+                }
+                let p = u32::try_from(summed.iter().position(|&s| s == c).unwrap()).unwrap();
+                (assignment / 3_usize.pow(p)) % 3
+            };
+            let term: f64 = self
+                .factors
+                .iter()
+                .map(|f| {
+                    let ix: Vec<usize> = f.indices.iter().map(|&c| index(c)).collect();
+                    match (f.symbol.as_str(), f.upper, ix.as_slice()) {
+                        ("g", false, &[i, j]) => cell.g[i][j],
+                        ("g", true, &[i, j]) => cell.g_up[i][j],
+                        ("u", true, &[i]) => U[i],
+                        ("h", false, &[i]) => H[i],
+                        ("e", false, &[i, j, l]) => permutation(i, j, l),
+                        _ => panic!("no factor {}", f.symbol),
+                    }
+                })
+                .product();
+            sum += term;
+        }
+        scalar * sum
     }
+}
+
+/// `T^i_k` of Eq. (1.1.5.14) for the cell `p`, evaluated as printed: `t[k][i]`, the component
+/// along `e_i` of `a_k` (Eq. (1.1.5.13)).
+fn printed_components(p: &CellParameters) -> [[f64; 3]; 3] {
+    let cell = quantities(p);
+    let mut t = [[f64::NAN; 3]; 3];
+    let mut read = 0;
+    for (eq, quantity, text) in rows() {
+        if eq != "1.1.5.14" {
+            continue;
+        }
+        let i: usize = quantity
+            .strip_prefix("T^")
+            .and_then(|q| q.strip_suffix("_k"))
+            .unwrap_or_else(|| panic!("a component T^i_k: {quantity}"))
+            .parse()
+            .unwrap();
+        let e = expression(&text);
+        for (k, row) in t.iter_mut().enumerate() {
+            row[i - 1] = e.value(&cell, k);
+        }
+        read += 1;
+    }
+    assert_eq!(read, 3, "Eq. (1.1.5.14) gives the three components");
     t
 }
 
@@ -156,16 +286,6 @@ fn cells() -> Vec<CellParameters> {
         }
     }
     out
-}
-
-#[test]
-fn the_formulas_computed_are_those_transcribed() {
-    let transcribed = rows();
-    let computed: Vec<(String, String, String)> = COMPUTED
-        .iter()
-        .map(|&(e, q, x)| (e.to_string(), q.to_string(), x.to_string()))
-        .collect();
-    assert_eq!(transcribed, computed);
 }
 
 #[test]

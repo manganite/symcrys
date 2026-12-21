@@ -5,69 +5,25 @@
 
 mod common;
 
+use common::coordinates::coordinates;
 use common::keys::plane_group;
 use common::markdown::Document;
+use common::plane_groups::{PLANE_GROUPS, pages};
 use symcrys::{Matrix, Rational, Vector};
 
 fn r(n: i64, d: i64) -> Rational {
     Rational::new(n, d).unwrap()
 }
 
-/// Printed coordinates such as `x,x+1/2` or `1/2,0`, read independently of the crate: the
-/// coefficients of x and y and the constant of each coordinate.
-fn coordinates(s: &str) -> (Matrix<i64, 2>, Vector<Rational, 2>) {
-    let mut w = [[0; 2]; 2];
-    let mut t = [Rational::ZERO; 2];
-    for (i, component) in s.split(',').enumerate() {
-        let mut terms: Vec<String> = Vec::new();
-        for c in component.chars() {
-            if (c == '+' || c == '-') && terms.last().is_some_and(|t| !t.is_empty()) {
-                terms.push(String::new());
-            }
-            if terms.is_empty() {
-                terms.push(String::new());
-            }
-            terms.last_mut().unwrap().push(c);
-        }
-        for term in terms {
-            let (sign, body) = match term.strip_prefix('-') {
-                Some(b) => (-1, b),
-                None => (1, term.trim_start_matches('+')),
-            };
-            let (coefficient, letter) = match body.char_indices().find(|(_, c)| c.is_alphabetic()) {
-                Some((at, c)) => (body[..at].parse::<i64>().unwrap_or(1), Some(c)),
-                None => (0, None),
-            };
-            match letter {
-                Some('x') => w[i][0] += sign * coefficient,
-                Some('y') => w[i][1] += sign * coefficient,
-                Some(c) => panic!("no coordinate {c} in the plane: {s}"),
-                None => {
-                    let (n, d) = body.split_once('/').unwrap_or((body, "1"));
-                    let v = r(sign * n.parse::<i64>().unwrap(), d.parse().unwrap());
-                    t[i] = t[i].checked_add(v).unwrap();
-                }
-            }
-        }
-    }
-    (Matrix::new(w), Vector::new(t))
-}
-
 #[test]
 fn every_plane_group_has_the_positions_its_page_prints() {
-    let text = common::read("references/itc/vol-a-2016-plane-groups.md");
-    let document = Document::parse(&text);
+    let document = Document::parse(&common::read(PLANE_GROUPS));
     let mut groups = 0;
     let mut rows = 0;
-    for section in document.sections().into_iter().filter(|s| s.level == 2) {
-        let (_, rest) = section.heading.split_once(" — ").expect("n — symbol");
-        let symbol = rest.split_once(',').expect("symbol, page").0;
+    for page in pages(&document) {
+        let symbol = page.symbol;
         let group = plane_group(symbol).unwrap().standard_setting();
-        let tables = section.tables().unwrap();
-        let table = tables
-            .iter()
-            .find(|t| t.header.first().map(String::as_str) == Some("Multiplicity"))
-            .expect("the table of positions");
+        let table = &page.positions();
         let got = group.wyckoff_positions();
         assert_eq!(got.len(), table.rows.len(), "{symbol}");
         for (position, row) in got.iter().zip(&table.rows) {
@@ -91,19 +47,17 @@ fn every_plane_group_has_the_positions_its_page_prints() {
         }
         groups += 1;
     }
+    // The pages and rows of the transcription, counts of the file, not printed numbers.
     assert_eq!((groups, rows), (17, 72));
 }
 
 #[test]
 fn every_printed_special_position_holds_the_points_its_coordinates_name() {
-    let text = common::read("references/itc/vol-a-2016-plane-groups.md");
-    let document = Document::parse(&text);
-    for section in document.sections().into_iter().filter(|s| s.level == 2) {
-        let (_, rest) = section.heading.split_once(" — ").expect("n — symbol");
-        let symbol = rest.split_once(',').expect("symbol, page").0;
+    let document = Document::parse(&common::read(PLANE_GROUPS));
+    for page in pages(&document) {
+        let symbol = page.symbol;
         let group = plane_group(symbol).unwrap().standard_setting();
-        let tables = section.tables().unwrap();
-        let table = &tables[0];
+        let table = &page.positions();
         for row in &table.rows {
             for printed in row[3].split("; ") {
                 // The point of the coordinates at the parameters x = 1/7, y = 3/11: on no rotation

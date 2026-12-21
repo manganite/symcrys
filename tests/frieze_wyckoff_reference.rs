@@ -6,7 +6,8 @@
 
 mod common;
 
-use common::frieze::{FRIEZE_GROUPS, coordinates, pages};
+use common::coordinates::coordinates;
+use common::frieze::{FRIEZE_GROUPS, pages};
 use common::markdown::Document;
 use symcrys::frieze_groups::FriezeGroup;
 use symcrys::{CatalogueKey, Matrix, Rational, Vector};
@@ -63,6 +64,7 @@ fn every_frieze_group_has_the_positions_its_page_prints() {
             rows += 1;
         }
     }
+    // The rows of the transcription, a count of the file, not a printed number.
     assert_eq!(rows, 1 + 3 + 3 + 2 + 1 + 6 + 3);
 }
 

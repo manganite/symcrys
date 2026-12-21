@@ -5,6 +5,8 @@
 //! The text of an operation of one kind is refused as an operation of the other, where the kinds
 //! differ in what the text gives.
 
+mod common;
+
 use std::fmt::{Debug, Display};
 use std::str::FromStr;
 
@@ -16,9 +18,11 @@ use symcrys::magnetic_point_groups::MagneticPointGroup;
 use symcrys::plane_groups::PlaneGroup;
 use symcrys::plane_point_groups::PlanePointGroup;
 use symcrys::{
-    AffineOp, CatalogueKey, Error, Magnetic, NonMagnetic, PointOp, SymOp, TimeReversal,
+    AffineOp, CatalogueKey, Error, Magnetic, NonMagnetic, PointOp, Rational, SymOp, TimeReversal,
     TranslationPart, Vector,
 };
+
+use common::markdown::Document;
 
 /// The operations of every setting of a family, each with the setting it belongs to.
 macro_rules! operations {
@@ -96,6 +100,58 @@ where
     assert_eq!(op.to_string().parse(), Ok(affine), "{setting}: {op}");
 }
 
+/// The coordinates of a general position whose constant term, with a centring added, is not zero
+/// modulo the lattice, its first `periodic` coordinates taken modulo 1.
+fn translated(coordinates: &[&str], centrings: &[[Rational; 2]], periodic: usize) -> usize {
+    let mut count = 0;
+    for c in centrings {
+        for text in coordinates {
+            let (_, t) = common::coordinates::coordinates(text);
+            let nonzero = (0..2).any(|i| {
+                let x = t[i].checked_add(c[i]).unwrap();
+                let reduced = if i < periodic { x.fract() } else { x };
+                !reduced.is_zero()
+            });
+            count += usize::from(nonzero);
+        }
+    }
+    count
+}
+
+/// The operations with a translation part that the plane groups of ITA 2016 Chapter 2.2
+/// (pp. 176–192) and the frieze groups of ITC Vol. E (2010) Part 2 (pp. 32–38) print: the
+/// coordinates of each general position with each centring of the page, whose constant term is
+/// not zero modulo the lattice (ℤ² in the plane, ℤa of a frieze group).
+fn printed_translated() -> usize {
+    let mut count = 0;
+    let document = Document::parse(&common::read(common::plane_groups::PLANE_GROUPS));
+    for page in common::plane_groups::pages(&document) {
+        let positions = page.positions();
+        let general = &positions.column_cells("Coordinates").unwrap()[0];
+        let centrings: Vec<[Rational; 2]> = match page.section.field("Centring") {
+            Some(field) => field
+                .split_whitespace()
+                .map(|c| {
+                    let inner = c.trim_start_matches('(').trim_end_matches(")+");
+                    let (_, t) = common::coordinates::coordinates(inner);
+                    [t[0], t[1]]
+                })
+                .collect(),
+            None => vec![[Rational::ZERO; 2]],
+        };
+        let coordinates: Vec<&str> = general.split("; ").collect();
+        count += translated(&coordinates, &centrings, 2);
+    }
+    let document = Document::parse(&common::read(common::frieze::FRIEZE_GROUPS));
+    for (_, page) in common::frieze::pages(&document) {
+        let table = page.tables().unwrap().remove(0);
+        let general = &table.column_cells("Coordinates").unwrap()[0];
+        let coordinates: Vec<&str> = general.split("; ").collect();
+        count += translated(&coordinates, &[[Rational::ZERO; 2]], 1);
+    }
+    count
+}
+
 #[test]
 fn every_operation_of_the_catalogue_reads_back_from_its_text() {
     let mut count = 0;
@@ -134,9 +190,11 @@ fn every_operation_of_the_catalogue_reads_back_from_its_text() {
         reads_back_in_both_kinds(&setting, op);
         count += 1;
     }
-    // The operations with a translation of the plane and frieze groups: of pg 1, pmg 2, pgg 2,
-    // cm 2, c2mm 4, p4gm 4 (ITA 2016 Chapter 2.2), of p11g 1 and p2mg 2 (ITC Vol. E, Part 2).
-    assert_eq!(translated, 18);
+    // The operations with a translation of the plane and frieze groups, as their pages print
+    // them.
+    let printed = printed_translated();
+    assert!(printed > 0);
+    assert_eq!(translated, printed);
     // 50 settings of the crystal classes, 206 of the magnetic point groups, 12 of the plane point
     // groups, 2 of the line point groups, 17 plane groups, 7 frieze groups and 2 line groups, with
     // all their operations.

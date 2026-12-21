@@ -8,14 +8,23 @@
 
 pub mod baseline;
 pub mod birss;
+pub mod cells;
 pub mod compat;
+pub mod coordinates;
 pub mod forms;
 pub mod frieze;
 pub mod keys;
+pub mod magnetic;
 pub mod markdown;
 pub mod pins;
 pub mod plane;
+pub mod plane_groups;
+pub mod plane_point_groups;
+pub mod point_positions;
 pub mod results;
+pub mod seitz;
+pub mod systems;
+pub mod triplets;
 
 use std::path::{Path, PathBuf};
 
@@ -38,6 +47,30 @@ pub fn repo_root() -> PathBuf {
 pub fn read(relative: &str) -> String {
     let path = repo_root().join(relative);
     std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
+}
+
+/// A number that a source prints beside a table, in its title, its caption or its text, by what
+/// it counts: the row `count` of the section "Numbers printed …" of the transcription `file`, a
+/// table of count, number and the words it is printed in, which hold the number.
+pub fn printed_number(file: &str, count: &str) -> usize {
+    let doc = markdown::Document::parse(&read(file));
+    let section = doc
+        .sections()
+        .into_iter()
+        .find(|s| s.heading.starts_with("Numbers printed"))
+        .unwrap_or_else(|| panic!("{file}: no section of printed numbers"));
+    let table = section.tables().unwrap().remove(0);
+    assert_eq!(table.header, ["Count", "Number", "As printed"], "{file}");
+    let mut rows = table.rows.iter().filter(|r| r[0] == count);
+    let row = rows
+        .next()
+        .unwrap_or_else(|| panic!("{file}: no number of {count}"));
+    assert!(rows.next().is_none(), "{file}: two numbers of {count}");
+    assert!(
+        row[2].contains(&row[1]),
+        "{count}: the number is in the words"
+    );
+    row[1].parse().unwrap()
 }
 
 /// The files of a directory of the repository, recursively, relative to the repository root and

@@ -14,50 +14,21 @@ mod common;
 
 use std::collections::BTreeSet;
 
-use common::markdown::Document;
+use common::coordinates::coordinates;
+use common::plane_point_groups::{PlaneForm, PlanePosition, forms, positions};
 use symcrys::plane_point_groups::{PlaneCrystalFormType, PlanePointGroup};
 use symcrys::{CatalogueKey, Hkl, Matrix, Setting};
 
-/// The setting of a printed headline: `3m1` and `31m` are the settings 1 and 2 of `3m`.
+/// The setting of a printed headline: the one setting of a plane point group with that symbol
+/// (`3m1` and `31m` are the two orientations of 3m).
 fn setting(headline: &str) -> Setting<PlanePointGroup> {
-    let (key, number) = match headline {
-        "3m1" => ("3m", 1),
-        "31m" => ("3m", 2),
-        other => (other, 1),
-    };
-    let group = PlanePointGroup::ALL
+    let found: Vec<Setting<PlanePointGroup>> = PlanePointGroup::ALL
         .iter()
-        .copied()
-        .find(|g| g.to_string() == key)
-        .unwrap_or_else(|| panic!("no plane point group {key}"));
-    group.setting(number).unwrap()
-}
-
-/// A printed doublet such as `-x+y,-x`, read independently of the crate: the coefficients of x
-/// and y of each coordinate.
-fn doublet(s: &str) -> Matrix<i64, 2> {
-    let mut w = [[0; 2]; 2];
-    for (i, component) in s.split(',').enumerate() {
-        for (at, letter) in component.char_indices().filter(|(_, c)| c.is_alphabetic()) {
-            let before = &component[..at];
-            let start = before.rfind(['+', '-']).unwrap_or(0);
-            let factor = &before[start..];
-            let sign = if factor.starts_with('-') { -1 } else { 1 };
-            let digits = factor.trim_start_matches(['+', '-']);
-            let coefficient = if digits.is_empty() {
-                1
-            } else {
-                digits.parse().unwrap()
-            };
-            let column = match letter {
-                'x' => 0,
-                'y' => 1,
-                c => panic!("no coordinate {c} in the plane: {s}"),
-            };
-            w[i][column] += sign * coefficient;
-        }
-    }
-    Matrix::new(w)
+        .flat_map(|g| g.settings().iter().copied())
+        .filter(|s| s.symbol() == headline)
+        .collect();
+    assert_eq!(found.len(), 1, "the setting of the headline {headline}");
+    found[0]
 }
 
 /// The values of h, k and i = −(h + k) at which the printed edges with letters are evaluated:
@@ -84,61 +55,65 @@ fn edge(s: &str) -> [i64; 2] {
     [v[0], v[1]]
 }
 
-fn tables() -> (Vec<Vec<String>>, Vec<Vec<String>>) {
-    let text = common::read("references/itc/vol-a-table-3.2.3.1.md");
-    let document = Document::parse(&text);
-    let mut positions = None;
-    let mut forms = None;
-    for section in document.sections() {
-        for table in section.tables().unwrap() {
-            match table.header.get(2).map(String::as_str) {
-                Some("Multiplicity") => positions = Some(table.rows.clone()),
-                Some("Form") => forms = Some(table.rows.clone()),
-                _ => {}
-            }
+/// The printed headlines, each group in each orientation it prints, in printed order.
+fn headlines(groups: impl Iterator<Item = String>) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for g in groups {
+        if !out.contains(&g) {
+            out.push(g);
         }
     }
-    (positions.unwrap(), forms.unwrap())
+    assert!(!out.is_empty(), "no headlines");
+    out
 }
-
-const HEADLINES: [&str; 11] = [
-    "1", "2", "m", "2mm", "4", "4mm", "3", "3m1", "31m", "6", "6mm",
-];
 
 #[test]
 fn every_plane_point_group_has_the_positions_ita_prints() {
-    let (rows, _) = tables();
+    let rows = positions();
     let mut compared = 0;
-    for headline in HEADLINES {
-        let printed: Vec<&Vec<String>> = rows.iter().filter(|r| r[0] == headline).collect();
+    for headline in headlines(rows.iter().map(|r| r.group.clone())) {
+        let headline = headline.as_str();
+        let printed: Vec<&PlanePosition> = rows.iter().filter(|r| r.group == headline).collect();
         let got = setting(headline).wyckoff_positions();
         assert_eq!(got.len(), printed.len(), "{headline}");
         for (position, row) in got.iter().zip(printed) {
-            assert_eq!(position.multiplicity().to_string(), row[2], "{headline}");
-            assert_eq!(position.letter().to_string(), row[3], "{headline}");
+            assert_eq!(
+                position.multiplicity().to_string(),
+                row.multiplicity,
+                "{headline}"
+            );
+            assert_eq!(position.letter().to_string(), row.letter, "{headline}");
             assert_eq!(
                 position.site_symmetry_symbol(),
-                row[4],
+                row.site,
                 "{headline} {}",
-                row[3]
+                row.letter
             );
-            let doublets: Vec<Matrix<i64, 2>> = row[5].split("; ").map(doublet).collect();
+            let doublets: Vec<Matrix<i64, 2>> = row
+                .coordinates
+                .split("; ")
+                .map(|c| {
+                    let (w, t) = coordinates(c);
+                    assert!(t.is_zero(), "{c}: no constant term");
+                    w
+                })
+                .collect();
             let computed: Vec<Matrix<i64, 2>> =
                 position.coordinates().iter().map(|c| c.linear).collect();
-            assert_eq!(computed, doublets, "{headline} {}", row[3]);
+            assert_eq!(computed, doublets, "{headline} {}", row.letter);
             assert!(position.coordinates().iter().all(|c| c.constant.is_zero()));
             compared += 1;
         }
     }
-    assert_eq!(compared, 29);
+    assert_eq!(compared, rows.len());
 }
 
 #[test]
 fn the_kinds_of_edge_forms_are_in_the_order_of_their_first_printing() {
-    let (_, rows) = tables();
+    let rows = forms();
     let mut printed: Vec<String> = Vec::new();
-    for row in rows.iter().filter(|r| !r[3].is_empty()) {
-        let name = row[3].to_lowercase();
+    for row in rows.iter().filter(|r| !r.edge_form.is_empty()) {
+        let name = row.edge_form.to_lowercase();
         if !printed.contains(&name) {
             printed.push(name);
         }
@@ -152,25 +127,30 @@ fn the_kinds_of_edge_forms_are_in_the_order_of_their_first_printing() {
 
 #[test]
 fn every_plane_point_group_has_the_edge_forms_ita_prints() {
-    let (_, rows) = tables();
+    let rows = forms();
     let mut compared = 0;
-    for headline in HEADLINES {
+    for headline in headlines(rows.iter().map(|r| r.group.clone())) {
+        let headline = headline.as_str();
         let s = setting(headline);
-        let printed: Vec<&Vec<String>> = rows
+        let printed: Vec<&PlaneForm> = rows
             .iter()
-            .filter(|r| r[0] == headline && r[1] != "o")
+            .filter(|r| r.group == headline && r.letter != "o")
             .collect();
         let got = s.crystal_forms();
         assert_eq!(got.len(), printed.len(), "{headline}");
         for (form, row) in got.iter().zip(printed) {
-            let label = format!("{headline} {} {}", row[1], row[2]);
-            assert_eq!(form.letter().to_string(), row[1], "{label}");
-            assert_eq!(form.is_basic(), row[2] == "basic", "{label}");
-            assert_eq!(form.form_type().names(), [row[3].to_lowercase()], "{label}");
-            let edges: Vec<[i64; 2]> = row[5].split("; ").map(edge).collect();
+            let label = format!("{headline} {} {}", row.letter, row.form);
+            assert_eq!(form.letter().to_string(), row.letter, "{label}");
+            assert_eq!(form.is_basic(), row.form == "basic", "{label}");
+            assert_eq!(
+                form.form_type().names(),
+                [row.edge_form.to_lowercase()],
+                "{label}"
+            );
+            let edges: Vec<[i64; 2]> = row.edges.split("; ").map(edge).collect();
             assert_eq!(form.multiplicity(), edges.len(), "{label}");
             // The first printed edge, with letters or numbers as ITA writes it.
-            let first = row[5].split("; ").next().unwrap();
+            let first = row.edges.split("; ").next().unwrap();
             let indices = form.miller_indices();
             assert_eq!(indices.to_string(), first, "{label}");
             // Its forms in h and k give the printed edge at the values above, and i, where ITA
@@ -206,5 +186,5 @@ fn every_plane_point_group_has_the_edge_forms_ita_prints() {
             compared += 1;
         }
     }
-    assert_eq!(compared, 23);
+    assert_eq!(compared, rows.iter().filter(|r| r.letter != "o").count());
 }

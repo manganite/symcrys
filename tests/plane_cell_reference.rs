@@ -5,6 +5,7 @@ mod common;
 
 use common::keys::plane_group;
 use common::markdown::Document;
+use common::plane_groups::PLANE_GROUPS;
 use symcrys::plane_groups::PlaneGroup;
 use symcrys::{CatalogueKey, Rational, Vector};
 
@@ -123,12 +124,11 @@ fn printed_vertices(line: &str) -> Vec<Vector<Rational, 2>> {
 
 #[test]
 fn every_asymmetric_unit_is_as_its_page_of_chapter_2_2_prints_it() {
-    let text = common::read("references/itc/vol-a-2016-plane-groups.md");
-    let document = Document::parse(&text);
+    let document = Document::parse(&common::read(PLANE_GROUPS));
     let (mut groups, mut inequalities, mut vertices) = (Vec::new(), 0, 0);
-    for section in document.sections().into_iter().filter(|s| s.level == 2) {
-        let symbol = section.heading.split_once(" — ").unwrap().1;
-        let g = plane_group(symbol.split_once(',').unwrap().0).unwrap();
+    for page in common::plane_groups::pages(&document) {
+        let section = &page.section;
+        let g = plane_group(page.symbol).unwrap();
         let unit = g.standard_setting().asymmetric_unit();
         let printed = printed_unit(section.field("Asymmetric unit").unwrap());
         let got: Vec<[i64; 3]> = unit

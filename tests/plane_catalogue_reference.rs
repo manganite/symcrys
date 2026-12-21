@@ -9,49 +9,20 @@ mod common;
 
 use std::collections::BTreeSet;
 
+use common::coordinates::{coordinates, operation as pair};
 use common::keys::{plane_group, plane_point_group};
-use common::markdown::{Document, Section, Table};
+use common::markdown::{Document, Table};
+use common::plane_groups::{PLANE_GROUPS, pages};
 use symcrys::lattices::PlaneBravaisLattice;
 use symcrys::plane_groups::PlaneGroup;
 use symcrys::plane_point_groups::{PlaneCrystalSystem, PlanePointGroup};
 use symcrys::{AffineOp, CatalogueKey, Matrix, NonMagnetic, Rational, Setting, Vector};
 
-fn r(n: i64, d: i64) -> Rational {
-    Rational::new(n, d).unwrap()
-}
-
-/// A coordinate pair such as `-x+1/2,y+1/2` as the affine operation that maps x, y onto it.
-fn pair(s: &str) -> AffineOp<2> {
-    let mut w = [[0; 2]; 2];
-    let mut t = [Rational::ZERO; 2];
-    for (i, component) in s.split(',').enumerate() {
-        let mut terms: Vec<String> = Vec::new();
-        for c in component.chars() {
-            if (c == '+' || c == '-') && terms.last().is_some_and(|t| !t.is_empty()) {
-                terms.push(String::new());
-            }
-            if terms.is_empty() {
-                terms.push(String::new());
-            }
-            terms.last_mut().unwrap().push(c);
-        }
-        for term in terms {
-            let (sign, body) = match term.strip_prefix('-') {
-                Some(b) => (-1, b),
-                None => (1, term.trim_start_matches('+')),
-            };
-            match body {
-                "x" => w[i][0] += sign,
-                "y" => w[i][1] += sign,
-                f => {
-                    let (n, d) = f.split_once('/').unwrap_or((f, "1"));
-                    let v = r(sign * n.parse::<i64>().unwrap(), d.parse().unwrap());
-                    t[i] = t[i].checked_add(v).unwrap();
-                }
-            }
-        }
-    }
-    AffineOp::new(Matrix::new(w), Vector::new(t), NonMagnetic).unwrap()
+/// A printed vector `1/2,1/2`.
+fn vector(s: &str) -> [Rational; 2] {
+    let (w, t) = coordinates(s);
+    assert_eq!(w, Matrix::new([[0; 2]; 2]), "a vector: {s}");
+    [t[0], t[1]]
 }
 
 /// An operation with its translation reduced into [0, 1).
@@ -81,29 +52,6 @@ fn system(name: &str) -> PlaneCrystalSystem {
 }
 
 /// A printed plane group: its heading `n — symbol, p. P` and its fields.
-struct Printed<'a> {
-    number: u8,
-    symbol: &'a str,
-    section: Section<'a>,
-}
-
-fn printed_groups(document: &Document) -> Vec<Printed<'_>> {
-    document
-        .sections()
-        .into_iter()
-        .filter(|s| s.level == 2)
-        .map(|section| {
-            let (number, rest) = section.heading.split_once(" — ").expect("n — symbol");
-            let symbol = rest.split_once(',').expect("symbol, page").0;
-            Printed {
-                number: number.parse().unwrap(),
-                symbol,
-                section,
-            }
-        })
-        .collect()
-}
-
 /// The printed symmetry operations, "(1) 1; (2) 2 0,0": their number.
 fn operation_count(line: &str) -> usize {
     let count = line.split("; ").count();
@@ -115,9 +63,8 @@ fn operation_count(line: &str) -> usize {
 
 #[test]
 fn every_plane_group_is_as_its_page_of_chapter_2_2_prints_it() {
-    let text = common::read("references/itc/vol-a-2016-plane-groups.md");
-    let document = Document::parse(&text);
-    let printed = printed_groups(&document);
+    let document = Document::parse(&common::read(PLANE_GROUPS));
+    let printed = pages(&document);
     assert_eq!(printed.len(), 17);
     let mut operations_compared = 0;
     let mut generators_compared = 0;
@@ -148,22 +95,29 @@ fn every_plane_group_is_as_its_page_of_chapter_2_2_prints_it() {
         let table: Table = p.section.tables().unwrap().remove(0);
         let coordinates = &table.rows[0][table.column("Coordinates").unwrap()];
         let general: Vec<AffineOp<2>> = coordinates.split("; ").map(pair).collect();
-        let centred = p.section.field("Centring") == Some("(0,0)+ (1/2,1/2)+");
-        let h = r(1, 2);
         let mut expected: Vec<AffineOp<2>> = general.iter().map(reduced).collect();
-        if centred {
-            assert_eq!(
-                operation_count(field("Symmetry operations for (0,0)+ set")),
-                general.len()
-            );
-            assert_eq!(
-                operation_count(field("Symmetry operations for (1/2,1/2)+ set")),
-                general.len()
-            );
-            expected.extend(general.iter().map(|op| shifted(op, [h, h])));
+        if let Some(centring) = p.section.field("Centring") {
+            // The printed centrings, `(0,0)+ (1/2,1/2)+`: the general position with each added,
+            // each with its block of symmetry operations; the crate's centring translations are
+            // those other than the zero vector.
+            let mut translations = Vec::new();
+            for set in centring.split_whitespace() {
+                assert_eq!(
+                    operation_count(field(&format!("Symmetry operations for {set} set"))),
+                    general.len(),
+                    "{}: {set}",
+                    p.symbol
+                );
+                let t = vector(set.trim_start_matches('(').trim_end_matches(")+"));
+                if t != [Rational::ZERO; 2] {
+                    expected.extend(general.iter().map(|op| shifted(op, t)));
+                    translations.push(Vector::new(t));
+                }
+            }
+            assert!(!translations.is_empty(), "{}: a centring", p.symbol);
             assert_eq!(
                 g.centring_translations(),
-                &[Vector::new([h, h])],
+                translations.as_slice(),
                 "{}",
                 p.symbol
             );
@@ -179,9 +133,11 @@ fn every_plane_group_is_as_its_page_of_chapter_2_2_prints_it() {
             Vec::new()
         } else {
             line.split("; ")
-                .map(|n| match n {
-                    "t(1/2,1/2)" => shifted(&AffineOp::identity(), [h, h]),
-                    n => {
+                .map(|n| {
+                    if let Some(t) = n.strip_prefix("t(") {
+                        // A translation `t(1/2,1/2)` as printed.
+                        shifted(&AffineOp::identity(), vector(t.trim_end_matches(')')))
+                    } else {
                         let i: usize = n.trim_matches(|c| c == '(' || c == ')').parse().unwrap();
                         general[i - 1]
                     }
@@ -261,29 +217,22 @@ fn the_symbols_of_1952_name_the_plane_groups_of_table_2_1_3_2_and_mm_and_p211_na
 /// The groups of a cell of point groups, "3, 6 (L), 3m, 6mm (H)": each with whether it is marked
 /// as a Laue group.
 fn marked_groups(cell: &str) -> Vec<(PlanePointGroup, bool)> {
-    cell.split(", ")
+    common::systems::marked_groups(cell)
+        .into_iter()
         .map(|g| {
-            let (name, laue) = match g.split_once(' ') {
-                Some((name, "(L)" | "(H)")) => (name, true),
-                None => (g, false),
-                _ => panic!("a point group with a mark: {g}"),
-            };
-            (plane_point_group(name).expect("a plane point group"), laue)
+            (
+                plane_point_group(&g.symbol).expect("a plane point group"),
+                g.is_laue(),
+            )
         })
         .collect()
 }
 
 #[test]
 fn the_crystal_systems_of_the_plane_are_as_table_2_1_1_1_prints_them() {
-    let text = common::read("references/itc/vol-a-table-2.1.1.1.md");
-    let document = Document::parse(&text);
-    let table = document
-        .section("Two dimensions")
-        .unwrap()
-        .tables()
-        .unwrap()
-        .remove(0);
+    let table = common::systems::block(2);
     let column = |name: &str| table.column(name).unwrap();
+    // The rows of the block, a count of the file, not a printed number.
     assert_eq!(table.rows.len(), 4);
     for row in &table.rows {
         let s = system(&row[column("Crystal system")]);
@@ -334,22 +283,14 @@ fn the_crystal_systems_of_the_plane_are_as_table_2_1_1_1_prints_them() {
 
 #[test]
 fn the_plane_point_groups_have_the_settings_and_general_positions_of_table_3_2_3_1() {
-    let text = common::read("references/itc/vol-a-table-3.2.3.1.md");
-    let document = Document::parse(&text);
-    let table = document
-        .section("Positions")
-        .unwrap()
-        .tables()
-        .unwrap()
-        .remove(0);
-    let column = |name: &str| table.column(name).unwrap();
+    let positions = common::plane_point_groups::positions();
     // The headline symbols in printed order, each with its general position, the first row.
     let mut headlines: Vec<(&str, &str, usize)> = Vec::new();
-    for row in &table.rows {
-        let symbol = row[column("Group")].as_str();
+    for row in &positions {
+        let symbol = row.group.as_str();
         if headlines.last().is_none_or(|h| h.0 != symbol) {
-            let multiplicity = row[column("Multiplicity")].parse().unwrap();
-            headlines.push((symbol, &row[column("Coordinates")], multiplicity));
+            let multiplicity = row.multiplicity.parse().unwrap();
+            headlines.push((symbol, &row.coordinates, multiplicity));
         }
     }
     // Every setting but `11m`, the setting of `m` of the frieze groups `p11m` and `p11g` (ITC
@@ -397,14 +338,7 @@ fn the_plane_point_groups_have_the_settings_and_general_positions_of_table_3_2_3
 fn the_properties_of_the_plane_point_groups_follow_from_tables_3_2_3_1_and_2_1_1_1() {
     // Centrosymmetric: holding −I, the twofold rotation, the group is its own Laue class, as Table
     // 2.1.1.1 marks it.
-    let text = common::read("references/itc/vol-a-table-2.1.1.1.md");
-    let document = Document::parse(&text);
-    let table = document
-        .section("Two dimensions")
-        .unwrap()
-        .tables()
-        .unwrap()
-        .remove(0);
+    let table = common::systems::block(2);
     let column = table.column("Crystallographic point groups").unwrap();
     let laue: BTreeSet<PlanePointGroup> = table
         .rows
@@ -422,29 +356,16 @@ fn the_properties_of_the_plane_point_groups_follow_from_tables_3_2_3_1_and_2_1_1
     // Polar: a direction fixed by every operation is a line of points of multiplicity 1, a
     // position of multiplicity 1 with a free coordinate. Enantiomorphic: without a reflection,
     // which fixes the points of its line, no site symmetry holds `m`.
-    let text = common::read("references/itc/vol-a-table-3.2.3.1.md");
-    let document = Document::parse(&text);
-    let table = document
-        .section("Positions")
-        .unwrap()
-        .tables()
-        .unwrap()
-        .remove(0);
-    let column = |name: &str| table.column(name).unwrap();
+    let positions = common::plane_point_groups::positions();
     for &p in PlanePointGroup::ALL {
         let symbol = p.standard_setting().symbol();
-        let rows: Vec<&Vec<String>> = table
-            .rows
-            .iter()
-            .filter(|row| row[column("Group")] == symbol)
-            .collect();
+        let rows: Vec<&common::plane_point_groups::PlanePosition> =
+            positions.iter().filter(|row| row.group == symbol).collect();
         assert!(!rows.is_empty(), "{symbol}");
-        let polar = rows.iter().any(|row| {
-            row[column("Multiplicity")] == "1" && row[column("Coordinates")].contains(['x', 'y'])
-        });
-        let reflection = rows
+        let polar = rows
             .iter()
-            .any(|row| row[column("Site symmetry")].contains('m'));
+            .any(|row| row.multiplicity == "1" && row.coordinates.contains(['x', 'y']));
+        let reflection = rows.iter().any(|row| row.site.contains('m'));
         assert_eq!(p.is_polar(), polar, "{symbol}");
         assert_eq!(p.is_enantiomorphic(), !reflection, "{symbol}");
     }

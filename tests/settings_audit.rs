@@ -4,6 +4,9 @@
 //! unique axis selects it; a query without a symbol and choices selects the standard setting; and
 //! the readers of a setting answer the criterion of every query that selects it.
 
+mod common;
+
+use common::markdown::Document;
 use symcrys::crystal_classes::{CrystalClass, CrystalSystem};
 use symcrys::frieze_groups::FriezeGroup;
 use symcrys::lattices::{AxialSystem, UniqueAxis};
@@ -55,11 +58,11 @@ fn the_text_of_every_setting_reads_back_as_the_setting() {
 }
 
 /// ITA 2016 Table 3.2.3.2 (pp. 753–759; `references/itc/vol-a-table-3.2.3.2-headlines.md`) prints
-/// the trigonal classes `3`, `-3`, `32`, `3m` and `-3m` also with rhombohedral axes, the last with
-/// the full symbol `-3 2/m`, the others with none, as their full symbol is the short one. The full
-/// symbols of the first four are, spaces aside, the keys of their classes, which name the standard
-/// setting, with hexagonal axes; so the text of each of them carries the qualifier of its
-/// heading, and that of `-3 2/m` none.
+/// the trigonal classes also with rhombohedral axes, some with a full symbol, the others with
+/// none, as their full symbol is the short one. The full symbol of each of the others is, spaces
+/// aside, the key of its class, which names the standard setting, with hexagonal axes; so the
+/// text of each of them carries the qualifier of its heading, and that of a printed full symbol
+/// none: it is the printed full symbol.
 #[test]
 fn the_settings_with_rhombohedral_axes_whose_full_symbol_names_the_standard_setting_are_qualified()
 {
@@ -68,18 +71,39 @@ fn the_settings_with_rhombohedral_axes_whose_full_symbol_names_the_standard_sett
         .filter(|(_, qualified, _)| *qualified)
         .map(|(text, ..)| text)
         .collect();
-    assert_eq!(
-        qualified,
-        [
-            "3, rhombohedral axes",
-            "-3, rhombohedral axes",
-            "3 2, rhombohedral axes",
-            "3 m, rhombohedral axes",
-        ]
+    let doc = Document::parse(&common::read(
+        "references/itc/vol-a-table-3.2.3.2-headlines.md",
+    ));
+    let table = doc.tables().unwrap().remove(0);
+    let column = |name: &str| table.column(name).unwrap();
+    let (short, full, axes) = (column("Short"), column("Full"), column("Axes"));
+    let rhombohedral: Vec<&Vec<String>> = table
+        .rows
+        .iter()
+        .filter(|r| r[axes] == "rhombohedral axes")
+        .collect();
+    assert!(
+        !rhombohedral.is_empty(),
+        "no entries with rhombohedral axes"
     );
-    let rhombohedral = CrystalClass::Bar3M.settings()[2];
-    assert_eq!(rhombohedral.axes(), Some(AxialSystem::Rhombohedral));
-    assert_eq!(rhombohedral.to_string(), "-3 2/m");
+    let mut expected = Vec::new();
+    for row in rhombohedral {
+        let class: CrystalClass = row[short].parse().unwrap();
+        let setting = class
+            .setting_with(SettingQuery::new().axes(AxialSystem::Rhombohedral))
+            .unwrap();
+        if row[full].is_empty() {
+            // The text is the full symbol with the qualifier of the heading.
+            let text = setting.to_string();
+            let (symbol, qualifier) = text.split_once(", ").unwrap_or((&text, ""));
+            assert_eq!(symbol.replace(' ', ""), row[short], "{text}");
+            assert_eq!(qualifier, row[axes], "{text}");
+            expected.push(text);
+        } else {
+            assert_eq!(setting.to_string(), row[full], "{}", row[short]);
+        }
+    }
+    assert_eq!(qualified, expected);
     // Of the magnetic point groups, only settings with rhombohedral axes are qualified as well.
     for &group in MagneticPointGroup::ALL {
         for &s in group.settings() {

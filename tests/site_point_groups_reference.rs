@@ -184,18 +184,15 @@ fn class_setting(short: &str, axes: &str) -> Setting<CrystalClass> {
 
 #[test]
 fn every_point_direction_and_face_of_a_crystal_class_has_the_printed_site_symmetry_group() {
-    let doc = Document::parse(&common::read(
-        "references/itc/vol-a-table-3.2.3.2-wyckoff-positions.md",
-    ));
-    let rows = doc.tables().unwrap().remove(0).rows;
+    let rows = common::point_positions::positions();
     let values = VALUES.map(|v| Rational::try_from(v).unwrap());
     let mut sites = 0;
     for row in &rows {
-        let (short, axes, letter, oriented) = (&row[0], &row[1], &row[4], &row[5]);
+        let (short, axes, letter, oriented) = (&row.short, &row.axes, &row.letter, &row.site);
         let s = class_setting(short, axes);
         let expected = class(&group_of(oriented)).unwrap_or_else(|| panic!("{oriented}"));
         let what = format!("{short} {axes} {letter} {oriented}");
-        let first = row[6].split(' ').next().unwrap();
+        let first = row.first();
         // The point of the first coordinates.
         let x = point::<3>(first, &values);
         let site = s.site_symmetry(x).unwrap();
@@ -216,7 +213,7 @@ fn every_point_direction_and_face_of_a_crystal_class_has_the_printed_site_symmet
         let found = site.point_group().unwrap();
         assert_eq!(found.key(), expected, "{what}: direction");
         check_change(&found, standard.operations(), &site.group, &what);
-        let hkl = Hkl(integers::<3>(&row[7]));
+        let hkl = Hkl(integers::<3>(&row.face));
         let site = s.site_symmetry(hkl).unwrap();
         for op in &site.group {
             assert_eq!(op.face(hkl).unwrap(), hkl, "{what}");
@@ -226,7 +223,8 @@ fn every_point_direction_and_face_of_a_crystal_class_has_the_printed_site_symmet
         check_change(&found, standard.operations(), &site.group, &what);
         sites += 2;
     }
-    // 183 positions, 30 of them the origin o, which has no direction and no face.
+    // 183 positions, 30 of them the origin o, which has no direction and no face: counts of the
+    // rows of the transcription, not printed numbers.
     assert_eq!(rows.len(), 183);
     assert_eq!(sites, 183 + 2 * (183 - 30));
 }
@@ -244,17 +242,16 @@ fn plane_point_setting(headline: &str) -> Setting<PlanePointGroup> {
 
 #[test]
 fn every_point_direction_and_edge_of_a_plane_point_group_has_the_printed_site_symmetry_group() {
-    let doc = Document::parse(&common::read("references/itc/vol-a-table-3.2.3.1.md"));
-    let tables = doc.tables().unwrap();
-    let (positions, forms) = (&tables[0].rows, &tables[1].rows);
+    let positions = common::plane_point_groups::positions();
+    let forms = common::plane_point_groups::forms();
     let values = VALUES.map(|v| Rational::try_from(v).unwrap());
     let mut sites = 0;
-    for row in positions {
-        let (headline, letter, oriented) = (&row[0], &row[3], &row[4]);
+    for row in &positions {
+        let (headline, letter, oriented) = (&row.group, &row.letter, &row.site);
         let s = plane_point_setting(headline);
         let expected = plane_group_of(oriented);
         let what = format!("{headline} {letter} {oriented}");
-        let first = row[5].split("; ").next().unwrap();
+        let first = row.coordinates.split("; ").next().unwrap();
         let x = point::<2>(first, &values);
         let site = s.site_symmetry(x).unwrap();
         let found = site.point_group().unwrap();
@@ -272,9 +269,9 @@ fn every_point_direction_and_edge_of_a_plane_point_group_has_the_printed_site_sy
         // The first edge of each edge form of the position.
         for form in forms
             .iter()
-            .filter(|f| f[0] == *headline && f[1] == *letter)
+            .filter(|f| f.group == *headline && f.letter == *letter)
         {
-            let edge = Hkl(integers::<2>(form[5].split("; ").next().unwrap()));
+            let edge = Hkl(integers::<2>(form.edges.split("; ").next().unwrap()));
             let site = s.site_symmetry(edge).unwrap();
             let found = site.point_group().unwrap();
             assert_eq!(found.key(), expected, "{what}: edge {edge:?}");
@@ -283,7 +280,8 @@ fn every_point_direction_and_edge_of_a_plane_point_group_has_the_printed_site_sy
         }
         sites += 1;
     }
-    // 29 positions, 9 of them the origin o; 23 edge forms of the others.
+    // 29 positions, 9 of them the origin o; 23 edge forms of the others: counts of the rows of
+    // the transcription, not printed numbers.
     assert_eq!(positions.len(), 29);
     assert_eq!(sites, 29 + (29 - 9) + 23);
 }
@@ -296,18 +294,12 @@ fn parameters() -> [Rational; 3] {
 
 #[test]
 fn every_position_of_a_plane_group_has_the_printed_site_symmetry_group() {
-    let text = common::read("references/itc/vol-a-2016-plane-groups.md");
-    let document = Document::parse(&text);
+    let document = Document::parse(&common::read(common::plane_groups::PLANE_GROUPS));
     let mut rows = 0;
-    for section in document.sections().into_iter().filter(|s| s.level == 2) {
-        let (_, rest) = section.heading.split_once(" — ").expect("n — symbol");
-        let symbol = rest.split_once(',').expect("symbol, page").0;
+    for page in common::plane_groups::pages(&document) {
+        let symbol = page.symbol;
         let s = plane_group(symbol).unwrap().standard_setting();
-        let tables = section.tables().unwrap();
-        let table = tables
-            .iter()
-            .find(|t| t.header.first().map(String::as_str) == Some("Multiplicity"))
-            .expect("the table of positions");
+        let table = &page.positions();
         for row in &table.rows {
             let what = format!("{symbol} {} {}", row[1], row[2]);
             let x = point::<2>(row[3].split("; ").next().unwrap(), &parameters());
@@ -331,6 +323,7 @@ fn every_position_of_a_plane_group_has_the_printed_site_symmetry_group() {
             rows += 1;
         }
     }
+    // The rows of the transcription, a count of the file, not a printed number.
     assert_eq!(rows, 72);
 }
 
@@ -365,74 +358,73 @@ fn every_position_of_a_frieze_group_has_the_printed_site_symmetry_group() {
             rows += 1;
         }
     }
+    // The rows of the transcription, a count of the file, not a printed number.
     assert_eq!(rows, 1 + 3 + 3 + 2 + 1 + 6 + 3);
 }
 
-/// Sites of magnetic point groups whose magnetic site-symmetry group follows from print: the
-/// site-symmetry group in the family group F is the printed oriented symbol of the position in ITA
-/// 2016 Table 3.2.3.2; each of its operations carries a prime where the magnetic symbol of ITC
-/// Vol. D Table 1.5.2.3 (pp. 111–112), read along the same symmetry directions (ITA 2016 Table
-/// 2.1.3.1), primes the element it names, a product of two elements the sum of their primes; a
-/// grey group 1′ besides. Each entry: the setting, the site, the printed site symmetry in F, and
-/// the magnetic site-symmetry group so derived.
+/// Sites of magnetic point groups whose magnetic site-symmetry group follows from print: the site,
+/// a point or a face, and its site-symmetry group in the family group F are those of a printed
+/// position of ITA 2016 Table 3.2.3.2 (`references/itc/vol-a-table-3.2.3.2-wyckoff-positions.md`,
+/// the point of its first coordinates or its face, at the values of the test); each operation of
+/// the site-symmetry group carries a prime where the magnetic symbol of ITC Vol. D Table 1.5.2.3
+/// (pp. 111–112), read along the same symmetry directions (ITA 2016 Table 2.1.3.1), primes the
+/// element it names, a product of two elements the sum of their primes; a grey group 1′ besides.
+/// Each entry: the setting, its family group and the letter of the printed position, and the
+/// magnetic site-symmetry group so derived.
 #[test]
 fn faces_and_points_of_magnetic_point_groups_have_the_derived_magnetic_site_symmetry_group() {
     enum Site {
-        Face([i64; 3]),
-        Point([Rational; 3]),
+        Face,
+        Point,
     }
-    let half = r(1, 2);
     let cases = [
-        // mmm (p. 748): the face (001) is fixed by 2 along c and the mirrors normal to a and b,
-        // `mm2`; in m'm'm both mirrors are primed and 2 = m·m is not.
-        ("m'm'm", Site::Face([0, 0, 1]), "mm2", "m'm'2"),
-        // The face (100): `2mm`, 2 along a, mirrors normal to b (primed) and c (not); 2 = m'·m
-        // is primed: 2'm'm, the group of the type m'm2'.
-        ("m'm'm", Site::Face([1, 0, 0]), "2mm", "2'm'm"),
+        // mmm (p. 748): the face (001) of c is fixed by 2 along c and the mirrors normal to a and
+        // b, `mm2`; in m'm'm both mirrors are primed and 2 = m·m is not.
+        ("m'm'm", "mmm", "c", Site::Face, "m'm'2"),
+        // The face (100) of a: `2mm`, 2 along a, mirrors normal to b (primed) and c (not);
+        // 2 = m'·m is primed: 2'm'm, the group of the type m'm2'.
+        ("m'm'm", "mmm", "a", Site::Face, "2'm'm"),
         // In the standard setting mm'm' the face (001) keeps 2 along c, primed as m'·m', and the
         // mirrors normal to a (unprimed) and b (primed).
-        ("mm'm'", Site::Face([0, 0, 1]), "mm2", "2'm'm"),
-        // 4/mmm (p. 752): the face (001) is fixed by `4mm`; in 4/mm'm' the 4 and the mirror normal
-        // to c are unprimed, those along the secondary and tertiary directions primed.
-        ("4/mm'm'", Site::Face([0, 0, 1]), "4mm", "4m'm'"),
-        // m-3m (p. 769): the face (111) is fixed by `.3m`; the grey group adds 1'.
-        ("m-3m1'", Site::Face([1, 1, 1]), ".3m", "3m1'"),
-        // 4/m (p. 749): the point 0,0,z on the fourfold axis, `4..`; in 4'/m the fourfold
+        ("mm'm'", "mmm", "c", Site::Face, "2'm'm"),
+        // 4/mmm (p. 752): the face (001) of a is fixed by `4mm`; in 4/mm'm' the 4 and the mirror
+        // normal to c are unprimed, those along the secondary and tertiary directions primed.
+        ("4/mm'm'", "4/mmm", "a", Site::Face, "4m'm'"),
+        // m-3m (p. 769): the face (111) of b is fixed by `.3m`; the grey group adds 1'.
+        ("m-3m1'", "m-3m", "b", Site::Face, "3m1'"),
+        // 4/m (p. 749): a point 0,0,z of a on the fourfold axis, `4..`; in 4'/m the fourfold
         // rotation is primed.
-        (
-            "4'/m",
-            Site::Point([Rational::ZERO, Rational::ZERO, half]),
-            "4..",
-            "4'",
-        ),
-        // -1 (p. 745): the origin is fixed by -1, primed in -1'; a general face by 1 only.
-        ("-1'", Site::Point([Rational::ZERO; 3]), "-1", "-1'"),
-        ("-1'", Site::Face([7, 3, 1]), "1", "1"),
+        ("4'/m", "4/m", "a", Site::Point, "4'"),
+        // -1 (p. 745): the origin o is fixed by -1, primed in -1'; a general face of a by 1 only.
+        ("-1'", "-1", "o", Site::Point, "-1'"),
+        ("-1'", "-1", "a", Site::Face, "1"),
     ];
-    for (symbol, site, printed, magnetic) in cases {
+    let values = VALUES.map(|v| Rational::try_from(v).unwrap());
+    for (symbol, family_symbol, letter, site, magnetic) in cases {
+        let row = common::point_positions::position(family_symbol, "", letter);
+        let printed = &row.site;
         let s: Setting<MagneticPointGroup> = symbol.parse().unwrap();
-        let what = format!("{symbol} {printed} {magnetic}");
+        assert_eq!(
+            s.key().crystal_class().to_string(),
+            family_symbol,
+            "{symbol}"
+        );
+        let what = format!("{symbol} {letter} {printed} {magnetic}");
         let (found, ops, family) = match site {
-            Site::Face(hkl) => {
-                let site = s.site_symmetry(Hkl(hkl)).unwrap();
-                let family = s
-                    .family_group_map()
-                    .setting()
-                    .site_symmetry(Hkl(hkl))
-                    .unwrap();
+            Site::Face => {
+                let hkl = Hkl(integers::<3>(&row.face));
+                let site = s.site_symmetry(hkl).unwrap();
+                let family = s.family_group_map().setting().site_symmetry(hkl).unwrap();
                 (
                     site.point_group().unwrap(),
                     site.group,
                     family.point_group().unwrap().key(),
                 )
             }
-            Site::Point(x) => {
-                let site = s.site_symmetry(Vector::new(x)).unwrap();
-                let family = s
-                    .family_group_map()
-                    .setting()
-                    .site_symmetry(Vector::new(x))
-                    .unwrap();
+            Site::Point => {
+                let x = point::<3>(row.first(), &values);
+                let site = s.site_symmetry(x).unwrap();
+                let family = s.family_group_map().setting().site_symmetry(x).unwrap();
                 (
                     site.point_group().unwrap(),
                     site.group,

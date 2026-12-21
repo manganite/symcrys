@@ -2,6 +2,8 @@
 //! the operations of the setting of the class in the same order, and the maps onto the family
 //! group and the unitary subgroup.
 
+mod common;
+
 use symcrys::crystal_classes::CrystalClass;
 use symcrys::magnetic_point_groups::{BlackWhitePointGroup, MagneticPointGroup};
 use symcrys::{CatalogueKey, NonMagnetic, PointOp};
@@ -146,7 +148,8 @@ fn the_keys_convert_into_magnetic_point_groups() {
 /// A magnetic point group is black-and-white (type III) where it has as many operations as its
 /// crystal class and reverses time in some of them; white (type I) where it reverses time in none,
 /// and grey (type II) where it has twice the operations of its class (ITA 2016 § 3.6.2.1, p. 852).
-/// ITC Vol. D Table 1.5.2.3 (pp. 111–112) prints 58 of type III beside the 32 classes.
+/// ITC Vol. D Table 1.5.2.3 (pp. 111–112) prints the groups of type III, `G(H)`, beside the
+/// classes, `G`; the grey groups are one for each class (eq. (1.5.2.1)).
 #[test]
 fn the_black_white_point_group_is_given_exactly_for_the_groups_of_type_iii() {
     let mut black_white = Vec::new();
@@ -169,6 +172,16 @@ fn the_black_white_point_group_is_given_exactly_for_the_groups_of_type_iii() {
             }
         }
     }
-    assert_eq!((white, grey, black_white.len()), (32, 32, 58));
+    let table = common::magnetic::table_1_5_2_3();
+    let schoenflies = table.column_cells("Schoenflies").unwrap();
+    let printed_black_white = schoenflies
+        .iter()
+        .filter(|s| common::magnetic::is_black_white(s))
+        .count();
+    let classes = schoenflies.len() - printed_black_white;
+    assert_eq!(
+        (white, grey, black_white.len()),
+        (classes, classes, printed_black_white)
+    );
     assert_eq!(black_white, BlackWhitePointGroup::ALL);
 }
