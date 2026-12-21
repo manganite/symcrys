@@ -1,26 +1,36 @@
 """The examples of the guide: the directive ``example``, which shows the files of an example in
 Rust, Python and TypeScript in tabs, each with what it printed when the site was built.
 
-An example ``<name>`` is three programs in ``examples/``: ``<name>.rs``, a target of the package
+An example ``<name>`` is three programs in ``examples/``: ``<name>.rs``, a binary of the package
 ``symcrys-guide`` (``examples/Cargo.toml``) run by Cargo; ``<name>.py``, run by the Python that
 builds the site, into which the package of this checkout is installed; and ``<name>.ts``,
 compiled by ``tsc`` under ``strict`` against the declarations of the npm package of this checkout
-(``tsconfig.json``) and run by Node. A program that fails, or writes to its standard error, fails
-the build; so does a file of ``examples/`` that no page shows, and a Rust file without its target
-in ``examples/Cargo.toml`` that ``cargo test`` runs.
+(``tsconfig.json``) and run by Node. Their output is read as UTF-8.
+
+The build fails where a program exits with a failure or writes to its standard error, where a file
+of ``examples/`` is shown by no page, and where the three programs of an example print different
+texts. An example whose outputs differ by the nature of the languages states why, in the option
+``:outputs-differ: <reason>``, which the page shows below the tabs; the option on an example whose
+outputs agree fails the build as well, so that no reason outlives its difference.
+
+The tools of each language check the same programs in CI by the same rule, a failure or a word on
+the standard error failing the check: Cargo (``examples/tests/examples.rs``), pytest
+(``crates/symcrys-py/tests/test_guide_examples.py``) and Node
+(``crates/symcrys-wasm/tests/guide.test.js``).
 """
 
 from __future__ import annotations
 
+import os
 import re
 import subprocess
 import sys
-import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from docutils import nodes
+from docutils.parsers.rst import directives
 from docutils.statemachine import StringList
 from sphinx.errors import ExtensionError
 from sphinx.util.docutils import SphinxDirective
@@ -45,11 +55,15 @@ LANGUAGES = (
     Language("Python", ".py", "python"),
     Language("TypeScript", ".ts", "typescript"),
 )
-#: A name of an example: the stem of its files and of its Cargo target.
+#: A name of an example: the stem of its files and the name of its Rust binary.
 NAME = re.compile(r"[a-z][a-z0-9_]*")
 #: The group of the tabs of the examples: choosing a language in one tab set of a page chooses it
 #: in every tab set of the group, those that a page writes with the same keys (`:sync:`) included.
 SYNC_GROUP = "language"
+#: The attribute of the environment that holds the pages with examples, kept between builds.
+EXAMPLE_DOCS = "symcrys_example_docs"
+#: The attribute of the application that holds the runner of the build.
+RUNNER = "symcrys_examples"
 
 
 def _examples(app: Sphinx) -> Path:
@@ -60,9 +74,27 @@ def _workspace(app: Sphinx) -> Path:
     return Path(app.srcdir).parent
 
 
+def _example_docs(env: BuildEnvironment) -> set[str]:
+    docs: set[str] = vars(env).setdefault(EXAMPLE_DOCS, set())
+    return docs
+
+
+def _runner(app: Sphinx) -> Runner:
+    runner: Runner = vars(app)[RUNNER]
+    return runner
+
+
 def _run(command: list[str], cwd: Path, what: str) -> str:
-    """The standard output of a command that succeeds without writing to its standard error."""
-    result = subprocess.run(command, cwd=cwd, capture_output=True, text=True, check=False)
+    """The standard output of a command that succeeds without writing to its standard error, read
+    as UTF-8, which a Python program writes as well."""
+    result = subprocess.run(
+        command,
+        cwd=cwd,
+        env={**os.environ, "PYTHONIOENCODING": "utf-8"},
+        capture_output=True,
+        encoding="utf-8",
+        check=False,
+    )
     if result.returncode != 0 or result.stderr:
         raise ExtensionError(
             f"{what} failed (exit status {result.returncode}):\n{result.stderr}{result.stdout}"
@@ -88,7 +120,7 @@ class Runner:
         if path.suffix == ".rs":
             # `--quiet` keeps Cargo's report of the build off the standard error.
             command = ["cargo", "run", "--quiet", "--locked", "-p", "symcrys-guide"]
-            return _run([*command, "--example", path.stem], _workspace(self.app), what)
+            return _run([*command, "--bin", path.stem], _workspace(self.app), what)
         if path.suffix == ".py":
             return _run([sys.executable, str(path)], path.parent, what)
         site = Path(self.app.srcdir)
@@ -101,29 +133,50 @@ class Runner:
 
 
 class ExampleDirective(SphinxDirective):
-    """``example <name>``: the three files of the example in tabs, each with its output."""
+    """``example <name>``: the three files of the example in tabs, each with its output;
+    ``:outputs-differ: <reason>`` where the outputs differ, and why."""
 
     required_arguments = 1
     has_content = False
+    option_spec = {"outputs-differ": directives.unchanged_required}
 
     def run(self) -> list[nodes.Node]:
         name = self.arguments[0]
         if not NAME.fullmatch(name):
             raise self.error(f"an example is named in lower case with digits and '_': {name!r}")
-        runner: Runner = self.env.app.symcrys_examples  # type: ignore[attr-defined]
+        runner = _runner(self.env.app)
         directory = _examples(self.env.app)
-        self.env.symcrys_example_docs.add(self.env.docname)  # type: ignore[attr-defined]
-        tabs = []
+        _example_docs(self.env).add(self.env.docname)
+        outputs = {}
         for language in LANGUAGES:
             path = directory / f"{name}{language.suffix}"
             if not path.is_file():
                 raise self.error(f"the example {name!r} has no file {path.name} in examples/")
             self.env.note_dependency(str(path))
-            tabs.append(_tab(language, path, runner.output(path)))
+            outputs[language] = runner.output(path)
+        reason = self.options.get("outputs-differ")
+        differ = len(set(outputs.values())) > 1
+        if differ and reason is None:
+            printed = "".join(f"{lang.label}:\n{out}\n" for lang, out in outputs.items())
+            raise self.error(
+                f"the programs of the example {name!r} print different texts; state why with "
+                f"the option :outputs-differ: <reason>, or make them agree.\n{printed}"
+            )
+        if reason is not None and not differ:
+            raise self.error(
+                f"the programs of the example {name!r} print the same text: the option "
+                ":outputs-differ: states a difference that is not there"
+            )
+        tabs = [
+            _tab(language, directory / f"{name}{language.suffix}", output)
+            for language, output in outputs.items()
+        ]
         # The directives of sphinx-design in the Markdown of MyST, which the page is written in
         # and which parses them in place; each fence is longer than the fences inside it.
         fence = "`" * (_longest_run("".join(tabs)) + 1)
         text = [f"{fence}{{tab-set}}", f":sync-group: {SYNC_GROUP}", "", *tabs, fence]
+        if reason is not None:
+            text += ["", f"The outputs differ: {reason}"]
         container = nodes.container()
         self.state.nested_parse(
             StringList(text, source=self.get_source_info()[0]),
@@ -163,34 +216,9 @@ def _longest_run(text: str) -> int:
     return max((len(m) for m in re.findall(r"`+", text)), default=0)
 
 
-def _check_files(app: Sphinx) -> None:
-    """Every Rust example is a target of `examples/Cargo.toml` that `cargo test` runs, and every
-    target is a file of an example."""
-    directory = _examples(app)
-    manifest = tomllib.loads((directory / "Cargo.toml").read_text(encoding="utf-8"))
-    targets = {t["name"]: t for t in manifest.get("example", [])}
-    files = {p.stem for p in directory.glob("*.rs")}
-    errors = []
-    for stem in sorted(files - targets.keys()):
-        errors.append(f"examples/{stem}.rs has no [[example]] in examples/Cargo.toml")
-    for name in sorted(targets.keys() - files):
-        errors.append(f"the [[example]] {name} of examples/Cargo.toml has no file {name}.rs")
-    for name, target in sorted(targets.items()):
-        wanted = {"path": f"{name}.rs", "test": True, "harness": False}
-        if any(target.get(k) != v for k, v in wanted.items()):
-            errors.append(
-                f"the [[example]] {name} of examples/Cargo.toml is not "
-                f'path = "{name}.rs", test = true, harness = false'
-            )
-    if errors:
-        raise ExtensionError("\n".join(errors))
-
-
 def _builder_inited(app: Sphinx) -> None:
-    app.symcrys_examples = Runner(app)  # type: ignore[attr-defined]
-    if not hasattr(app.env, "symcrys_example_docs"):
-        app.env.symcrys_example_docs = set()  # type: ignore[attr-defined]
-    _check_files(app)
+    vars(app)[RUNNER] = Runner(app)
+    _example_docs(app.env)
 
 
 def _outdated(
@@ -198,21 +226,20 @@ def _outdated(
 ) -> list[str]:
     # A page with examples is read again on every build, so that it shows what the programs print
     # now, after a change of the crate or of a binding.
-    return sorted(env.symcrys_example_docs - removed)  # type: ignore[attr-defined]
+    return sorted(_example_docs(env) - removed)
 
 
 def _purge(app: Sphinx, env: BuildEnvironment, docname: str) -> None:
-    env.symcrys_example_docs.discard(docname)  # type: ignore[attr-defined]
+    _example_docs(env).discard(docname)
 
 
 def _all_shown(app: Sphinx, exception: Exception | None) -> None:
     """Every file of an example in `examples/` is shown by a page."""
     if exception is not None:
         return
-    directory = _examples(app)
-    shown = {p.name for p in app.symcrys_examples.outputs}  # type: ignore[attr-defined]
+    shown = {p.name for p in _runner(app).outputs}
     suffixes = {language.suffix for language in LANGUAGES}
-    files = {p.name for p in directory.iterdir() if p.suffix in suffixes}
+    files = {p.name for p in _examples(app).iterdir() if p.suffix in suffixes}
     unshown = sorted(files - shown)
     # Every build reads the pages with examples again (`_outdated`), so `shown` holds them all.
     if unshown:

@@ -3,8 +3,8 @@
 ## Installation
 
 The crate and the two packages are not yet published on crates.io, PyPI and npm; until their first
-release, each is built from the repository. The tools that the builds need are listed in the
-section "Development" of the
+release, each is built from a clone of the repository, which needs Rust. What else a build needs
+is listed in the section "Development" of the
 [README of the repository](https://github.com/manganite/symcrys_rust#development).
 
 `````{tab-set}
@@ -24,30 +24,23 @@ symcrys = { git = "https://github.com/manganite/symcrys_rust" }
 ````{tab-item} Python
 :sync: python
 
-The package needs Python 3.10 or later and NumPy. In a clone of the repository:
+The package needs Python 3.10 or later and NumPy, which pip installs with it. In the clone:
 
 ```bash
-cd crates/symcrys-py
-python -m pip install maturin
-maturin build --release --out dist
-python -m pip install dist/symcrys-*.whl
+python -m pip install ./crates/symcrys-py
 ```
 ````
 
 ````{tab-item} TypeScript
 :sync: typescript
 
-The package is an ES module for browsers, bundlers and Node 22.12 or later. In a clone of the
-repository:
+The package is an ES module for browsers, bundlers and Node 22.12 or later. In
+`crates/symcrys-wasm` of the clone, `npm run build` builds it and `npm pack` packs it; the
+project that uses it installs the archive:
 
 ```bash
-cd crates/symcrys-wasm
-npm ci
-npm run build
-npm pack
+npm install <clone>/crates/symcrys-wasm/symcrys-<version>.tgz
 ```
-
-and in the project that uses it, `npm install <path>/symcrys-<version>.tgz`.
 ````
 `````
 

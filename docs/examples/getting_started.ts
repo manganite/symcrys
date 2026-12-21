@@ -1,3 +1,5 @@
+// A crystal class read from its symbol, its order, and a site symmetry in its standard setting.
+
 import { CrystalClass, Uvw } from 'symcrys';
 
 const crystalClass = CrystalClass.of('m-3m');

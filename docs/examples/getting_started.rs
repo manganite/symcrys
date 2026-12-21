@@ -1,3 +1,5 @@
+//! A crystal class read from its symbol, its order, and a site symmetry in its standard setting.
+
 use symcrys::Uvw;
 use symcrys::crystal_classes::CrystalClass;
 

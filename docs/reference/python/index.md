@@ -2,7 +2,7 @@
 
 The reference of the Python package `symcrys`, made by autodoc from its docstrings: the generic
 types and analyses in the module `symcrys`, the lattices in `symcrys.lattices`, each family of
-groups in a module of its own, and the bounds of the crate in `symcrys.tolerances`.
+groups in a module of its own, and the tolerances and bounds in `symcrys.tolerances`.
 
 ```{toctree}
 :maxdepth: 1

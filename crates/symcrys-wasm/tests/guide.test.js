@@ -12,7 +12,21 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import ts from 'typescript';
 
-const EXAMPLES = new URL('../../../docs/examples/', import.meta.url);
+const SITE = new URL('../../../docs/', import.meta.url);
+const EXAMPLES = new URL('examples/', SITE);
+
+/** The compiler options of the site's `tsconfig.json`, without its directories of input and
+ * output: the examples are checked here as copies beside this test, and not emitted. */
+function siteOptions() {
+  const path = fileURLToPath(new URL('tsconfig.json', SITE));
+  const { config, error } = ts.readConfigFile(path, ts.sys.readFile);
+  assert.equal(error, undefined, `${path} is read`);
+  const { options, errors } = ts.parseJsonConfigFileContent(config, ts.sys, fileURLToPath(SITE));
+  const messages = errors.map((d) => ts.flattenDiagnosticMessageText(d.messageText, '\n'));
+  assert.deepEqual(messages, [], `the options of ${path}`);
+  assert.equal(options.strict, true, `${path} compiles under strict`);
+  return { ...options, noEmit: true, rootDir: undefined, outDir: undefined };
+}
 
 test('the examples of the guide compile under strict and run', async (t) => {
   const names = (await readdir(EXAMPLES)).filter((n) => n.endsWith('.ts')).sort();
@@ -25,16 +39,7 @@ test('the examples of the guide compile under strict and run', async (t) => {
     await Promise.all(sources.map((code, i) => writeFile(new URL(`${files[i].href}.ts`), code)));
     const program = ts.createProgram(
       files.map((base) => fileURLToPath(`${base.href}.ts`)),
-      {
-        strict: true,
-        noEmit: true,
-        types: [],
-        lib: ['lib.es2022.d.ts', 'lib.dom.d.ts'],
-        module: ts.ModuleKind.NodeNext,
-        moduleResolution: ts.ModuleResolutionKind.NodeNext,
-        target: ts.ScriptTarget.ES2022,
-        moduleDetection: ts.ModuleDetectionKind.Force,
-      },
+      siteOptions(),
     );
     for (const [i, name] of names.entries()) {
       await t.test(name, async () => {
@@ -49,7 +54,10 @@ test('the examples of the guide compile under strict and run', async (t) => {
         });
         const javascript = new URL(`${files[i].href}.mjs`);
         await writeFile(javascript, outputText);
-        const { stderr } = await promisify(execFile)(process.execPath, [fileURLToPath(javascript)]);
+        // A failure rejects the promise; the output is read as UTF-8.
+        const { stderr } = await promisify(execFile)(process.execPath, [fileURLToPath(javascript)], {
+          encoding: 'utf8',
+        });
         assert.equal(stderr, '', `${name} writes nothing to its standard error`);
       });
     }

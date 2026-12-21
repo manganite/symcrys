@@ -1,3 +1,5 @@
+"""A crystal class read from its symbol, its order, and a site symmetry in its standard setting."""
+
 from symcrys import Uvw
 from symcrys.crystal_classes import CrystalClass
 

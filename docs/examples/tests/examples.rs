@@ -1,0 +1,47 @@
+//! The Rust examples of the guide: each runs, succeeds and writes nothing to its standard error,
+//! as the site runs it for the output it shows; and every file `docs/examples/*.rs` is a binary of
+//! this package that runs here.
+
+use std::path::Path;
+use std::process::Command;
+
+/// The binaries of the examples, each with its path as Cargo builds it for this test. A binary
+/// that the manifest does not list does not compile here.
+const EXAMPLES: &[(&str, &str)] = &[("getting_started", env!("CARGO_BIN_EXE_getting_started"))];
+
+#[test]
+fn every_rust_file_of_the_examples_is_a_binary_run_here() {
+    let directory = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut files: Vec<String> = std::fs::read_dir(directory)
+        .expect("the directory of the examples is readable")
+        .map(|entry| entry.expect("an entry of the directory").path())
+        .filter(|path| path.extension().is_some_and(|e| e == "rs"))
+        .map(|path| {
+            let stem = path.file_stem().expect("a file has a name");
+            stem.to_str().expect("the name is UTF-8").to_owned()
+        })
+        .collect();
+    files.sort();
+    let mut listed: Vec<&str> = EXAMPLES.iter().map(|(name, _)| *name).collect();
+    listed.sort_unstable();
+    assert_eq!(
+        files, listed,
+        "the files docs/examples/*.rs and the binaries of `EXAMPLES` (each a [[bin]] of Cargo.toml)"
+    );
+}
+
+#[test]
+fn every_example_succeeds_without_a_word_on_its_standard_error() {
+    for (name, binary) in EXAMPLES {
+        let output = Command::new(binary)
+            .output()
+            .unwrap_or_else(|e| panic!("the example {name} starts: {e}"));
+        let stderr = String::from_utf8(output.stderr).expect("the standard error is UTF-8");
+        let stdout = String::from_utf8(output.stdout).expect("the standard output is UTF-8");
+        assert!(
+            output.status.success() && stderr.is_empty(),
+            "the example {name}: {}\n{stderr}{stdout}",
+            output.status
+        );
+    }
+}
