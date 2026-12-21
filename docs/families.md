@@ -84,8 +84,8 @@ magnetic point group of its parts, and its attribute `kind` tells them apart.
 :sync: typescript
 
 A key type is a class exported by `symcrys` whose values are singletons, compared with `===`.
-`CrystalClass.of('m-3m')` gives the key of any symbol that symcrys reads, and `toString()` writes its
-symbol, typed as the union of the symbols of the family (`CrystalClassSymbol`).
+`CrystalClass.of('m-3m')` gives the key of any symbol that symcrys reads, and `toString()` writes
+its symbol, typed as the union of the symbols of the family (`CrystalClassSymbol`).
 `MagneticPointGroup.white(crystalClass)`, `grey(crystalClass)` and `blackWhite(group)` make a
 magnetic point group of its parts, and its property `kind` tells them apart.
 ````
@@ -142,13 +142,16 @@ groups share the symbol `p1`, which names a group of each family.
 
 ## What a key tells
 
-The keys of a family come in the order of the tables of ITC, the magnetic point groups white,
-grey, then black-and-white, and a key knows its position in that order. Of a point group, the
+The keys of a family come in the order of the tables of ITC, those of the magnetic point groups
+in an order of the crate, white, grey, then black-and-white, and a key knows its position in that
+order. Of a point group, the
 key gives its order and what its operations decide: whether it holds the inversion
 (centrosymmetric), whether a direction is fixed by every operation (polar), whether every
 operation is a rotation (enantiomorphic), and its Laue class, the group of its operations together
 with their products with the inversion; of a crystal class and a magnetic point group also the
-Schoenflies symbol. Of a group with translations, the key gives its number. Of the 32 crystal
+Schoenflies symbol. A magnetic point group is centrosymmetric where it holds the inversion without
+time reversal (`-1'` and `m'm'm'` are not), and is polar, enantiomorphic and of a Laue class as its
+crystal class is. Of a group with translations, the key gives its number. Of the 32 crystal
 classes, ITA Table 3.2.2.1 counts 10 polar (pyroelectric) and 11 enantiomorphic classes and the 11
 Laue classes; a class is centrosymmetric exactly where it is its own Laue class, so that 11 are
 centrosymmetric.

@@ -9,6 +9,7 @@ for (const text of ['m-3m', '4/m -3 2/m', 'm3m', 'm−3m', 'm3̅m', 'm\\bar{3}m'
 }
 try {
   CrystalClass.of('5m');
+  throw new Error('5m is refused as a text of no crystal class');
 } catch (error) {
   if (error instanceof SymcrysError && error.kind === 'Parse') {
     console.log(`refused: ${error.data.input}`);

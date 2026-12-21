@@ -7,6 +7,7 @@ from symcrys.plane_point_groups import PlanePointGroup
 for setting in CrystalClass("-3m").settings():
     axes = setting.axes()
     assert axes is not None
+    # The axes are printed by the name of their member until the axial system has a text form.
     print(
         f"-3m, setting {setting.number()}{' (standard)' if setting.is_standard() else ''}: "
         f"{setting.symbol()}, full symbol {setting.full_symbol()}, {axes.name.lower()} axes"

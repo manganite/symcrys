@@ -11,3 +11,5 @@ try:
     CrystalClass("5m")
 except ParseError as error:
     print(f"refused: {error.input}")
+else:
+    raise AssertionError("5m is refused as a text of no crystal class")

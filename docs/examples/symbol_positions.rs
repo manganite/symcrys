@@ -1,5 +1,5 @@
-//! The positions of the full symbol of a setting along its symmetry directions, with the highest
-//! rotation about each direction: the twofold axes of 321 and of 312.
+//! The positions of the symbol of a setting along its symmetry directions, with the highest
+//! rotation about each direction (`-` where none): the twofold axes of 321 and of 312.
 
 use symcrys::crystal_classes::CrystalClass;
 
@@ -11,7 +11,13 @@ fn main() -> Result<(), symcrys::Error> {
             let directions: Vec<String> = position
                 .directions
                 .iter()
-                .map(|d| format!("{} rotation {}", d.direction(), d.rotation().unwrap_or(1)))
+                .map(|d| {
+                    format!(
+                        "{} rotation {}",
+                        d.direction(),
+                        d.rotation().map_or("-".to_string(), |n| n.to_string())
+                    )
+                })
                 .collect();
             let entry = position.symbol.unwrap_or("-");
             println!(

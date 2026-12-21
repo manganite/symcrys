@@ -1,12 +1,12 @@
 # Settings
 
-A setting is a group described in a basis in which ITC prints it, with the origin ITC prints: the
+A setting is the description of a group in a coordinate system, a basis and an origin: the
 operations of the group in that basis. A key names a group; its settings place it in coordinates,
 and every question about operations, positions, directions or faces is asked of a setting. The
-settings of a group are numbered from 1; setting 1 is the ITC standard setting. A cell in which
-ITC does not print the group, such as another cell of the same lattice, is no setting of its own
-but a change of coordinates. Which settings each group has, and in which order, is the table of
-the conventions of the crate,
+settings of a group are those that ITC prints and those that the conventions of the crate derive
+from them, numbered from 1; setting 1 is the ITC standard setting. Another cell of the same lattice
+is no setting of its own but a change of coordinates. Which settings each group has, how the
+further ones are derived, and their order, are stated in the conventions,
 [`docs/conventions.md`, "Settings"](https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md#settings).
 
 ## The settings of a group
@@ -16,23 +16,29 @@ the standard setting. The positions of the full symbol, separated by spaces, fol
 directions of the coordinate system of the setting; how the symbols are written is stated in the
 conventions,
 [`docs/conventions.md`, "Symbols"](https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md#symbols),
-"Full symbols" and "Short symbols". The settings of a monoclinic class, and those of `3` and `-3`,
-share one short symbol, so that the settings of a crystal class or of a magnetic point group also
-tell their axes: the unique axis of a monoclinic setting, and the axes, hexagonal or
-rhombohedral, of a trigonal or hexagonal one. The settings of a hexagonal group all have hexagonal
-axes; the settings of the other groups have neither.
+"Full symbols" and "Short symbols". Several settings of a group can share one short symbol: those
+of a monoclinic class, those of `3` and `-3`, and the standard setting and the setting with
+rhombohedral axes of a trigonal grey or black-and-white group (`32'`). So the settings of a crystal
+class or of a magnetic point group also tell their axes: the unique axis of a monoclinic setting,
+and the axes, hexagonal or rhombohedral, of a trigonal or hexagonal one. The settings of a
+hexagonal group all have hexagonal axes; the settings of the other groups have neither.
 
 ```{example} settings_of_a_group
 ```
 
 ### The positions of a symbol
 
-The positions of the full symbol are the sets of symmetry directions of the coordinate system of
-the setting. With hexagonal axes they are c, the set ⟨100⟩ and the set ⟨1-10⟩, so that the
-twofold axes of `321` lie along the second set and those of `312` along the third. A setting of a
-point group gives each position with its entry in the full symbol and, for each direction of the
-set, the elements along it: the highest rotation, in space the highest rotoinversion, and whether
-a mirror is normal to it.
+The positions of a symbol are the sets of symmetry directions of the coordinate system of the
+setting, counted from 1. With hexagonal axes they are c, the set ⟨100⟩ and the set ⟨1-10⟩, so that
+the twofold axes of `321` lie along the second set and those of `312` along the third. A setting of
+a point group gives each position with the entry of the symbol along it and, for each direction of
+the set, the elements along it: in every dimension the direction and whether a mirror is normal to
+it, in space also the highest rotation and the highest rotoinversion about it. The entry is that of
+the symbol along every set, the `1`s that fix an orientation included (the plane point group `m`
+has `m` along [10] and `1` along [01]), and the parts of the full symbol that are no position, the
+rotation point of a plane symbol and the `1'` of a grey group, have none; the reference of the crate
+states this at
+<a href="rust/symcrys/struct.SymbolPosition.html">the positions of a symbol</a>.
 
 ```{example} symbol_positions
 ```

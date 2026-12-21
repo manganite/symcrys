@@ -13,6 +13,7 @@ fn main() -> Result<(), symcrys::Error> {
             ""
         };
         let (symbol, full) = (setting.symbol(), setting.full_symbol());
+        // The axes are printed by the name of their member until the axial system has a text form.
         let axes = format!("{axes:?}").to_lowercase();
         println!(
             "-3m, setting {}{standard}: {symbol}, full symbol {full}, {axes} axes",

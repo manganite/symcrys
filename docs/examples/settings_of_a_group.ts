@@ -6,6 +6,7 @@ import { CrystalClass, PlanePointGroup, UniqueAxis } from 'symcrys';
 for (const setting of CrystalClass.of('-3m').settings()) {
   const axes = setting.axes();
   if (axes === undefined) throw new Error('a trigonal class has axes');
+  // The axes are printed by the name of their member until the axial system has a text form.
   const standard = setting.isStandard() ? ' (standard)' : '';
   console.log(
     `-3m, setting ${setting.number()}${standard}: ${setting.symbol()}, ` +
