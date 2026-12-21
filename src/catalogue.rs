@@ -37,7 +37,7 @@ pub use point::{
 };
 pub use point_group::PointGroupKey;
 
-use crate::basis::Uvw;
+use crate::basis::{CoordinateChange, Uvw};
 use crate::error::{Error, Result};
 use crate::notation::reading::ReadingFamily;
 use sealed::Choice as _;
@@ -59,7 +59,7 @@ pub(crate) mod sealed {
     pub trait Operations: Sized {
         /// The operations of the family: point operations of its dimension, with time reversal
         /// where the family is magnetic, or affine operations of its dimension.
-        type Operation: Copy + PartialEq + std::fmt::Debug + 'static;
+        type Operation: Copy + PartialEq + std::fmt::Debug + Changes + 'static;
 
         /// The operations of a setting.
         fn operations_of(setting: Setting<Self>) -> &'static [Self::Operation];
@@ -69,6 +69,27 @@ pub(crate) mod sealed {
 
         /// The settings of a group.
         fn settings_of(key: Self) -> &'static [Setting<Self>];
+
+        /// The change of coordinates from the standard setting of the group to a setting
+        /// ([`Setting::change_from_standard`]).
+        fn change_from_standard_of(
+            setting: Setting<Self>,
+        ) -> &'static <Self::Operation as Changes>::Change;
+    }
+
+    /// What an operation brings along for the settings of its family: the change of coordinates of
+    /// its dimension.
+    pub trait Changes {
+        /// The change of coordinates of the dimension of the operation.
+        type Change: 'static;
+    }
+
+    impl<const N: usize, T: crate::op::TimeReversal> Changes for crate::op::PointOp<N, T> {
+        type Change = crate::basis::CoordinateChange<N>;
+    }
+
+    impl<const N: usize> Changes for crate::op::AffineOp<N> {
+        type Change = crate::basis::CoordinateChange<N>;
     }
 
     /// The choices of a setting of the family `K` beyond its symbol, the criteria of a
@@ -243,6 +264,59 @@ impl<K: CatalogueKey + sealed::Operations> Setting<K> {
     #[must_use]
     pub fn generators(self) -> &'static [K::Operation] {
         K::generators_of(self)
+    }
+
+    /// The change of coordinates (P, p) from the standard setting of the group to this setting,
+    /// exact: the basis from which the crate builds the setting, the change ITA prints (ITA 2016
+    /// Table 1.5.1.1, pp. 77–80; `docs/conventions.md`, "Settings"). The columns of P are the basis
+    /// vectors of this setting in the basis of the standard one, (a′, b′, c′) = (a, b, c)·P, and p
+    /// is its origin in the coordinates of the standard one (ITA 2016 § 1.5.1.3, p. 83;
+    /// [`CoordinateChange`]), so that the operations of the standard setting changed by it
+    /// ([`PointOp::transformed`](crate::PointOp::transformed),
+    /// [`AffineOp::transformed`](crate::AffineOp::transformed)) are the operations of this
+    /// setting. The identity for the standard setting.
+    ///
+    /// - **A crystal class:** unique axis b → c and b → a (ITA 2016 Table 1.5.1.1, rows 4 and 5),
+    ///   the orientations `cab` and `bca` of `mm2` (rows 10 and 12, against the arrow), the
+    ///   tetragonal setting turned by 45° in the cell C₁ (a′ = a − b, b′ = a + b; row 14), a
+    ///   trigonal or hexagonal setting turned by 30° in the triple hexagonal cell H₁ (a′ = a − b,
+    ///   b′ = a + 2b; row 25), and rhombohedral axes, the obverse cell (row 16, against the
+    ///   arrow).
+    /// - **A plane point group:** `31m` in the cell H₁ of the plane, a′ = a − b, b′ = a + 2b; `11m`
+    ///   in the basis turned by a quarter turn, a′ = b, b′ = −a.
+    /// - **A magnetic point group:** a white or grey group the change of the setting of its class;
+    ///   a black-and-white group the basis that turns its standard setting into the setting
+    ///   (`docs/conventions.md`, "Settings").
+    /// - **A point group of one dimension and a group with translations:** one setting, the
+    ///   standard, whose change is the identity.
+    ///
+    /// The identification of the operations of a point-group setting gives this change
+    /// ([`Identified::change_from_standard`](crate::Identified::change_from_standard)), and so
+    /// does that of a group with translations, whose one setting has the identity
+    /// ([`AffineIdentified::change_from_standard`](crate::AffineIdentified::change_from_standard)).
+    ///
+    /// ```
+    /// use symcrys::crystal_classes::CrystalClass;
+    /// use symcrys::{CoordinateChange, Matrix, Rational};
+    ///
+    /// // 312, setting 2 of 32: a′ = a − b, b′ = a + 2b, c′ = c, the triple hexagonal cell H₁.
+    /// let p312 = CrystalClass::_32.setting(2)?;
+    /// let change = p312.change_from_standard();
+    /// let h1 = Matrix::new([[1, 1, 0], [-1, 2, 0], [0, 0, 1]]).to_rational()?;
+    /// assert_eq!(change.linear_part(), &h1);
+    /// for op in CrystalClass::_32.standard_setting().operations() {
+    ///     assert!(p312.operations().contains(&op.transformed(change)?));
+    /// }
+    ///
+    /// let standard = CrystalClass::_32.standard_setting();
+    /// assert_eq!(standard.change_from_standard(), &CoordinateChange::identity());
+    /// # Ok::<(), symcrys::Error>(())
+    /// ```
+    pub fn change_from_standard<const N: usize>(self) -> &'static CoordinateChange<N>
+    where
+        K::Operation: sealed::Changes<Change = CoordinateChange<N>>,
+    {
+        K::change_from_standard_of(self)
     }
 }
 

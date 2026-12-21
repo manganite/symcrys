@@ -257,6 +257,22 @@ of the further settings, are the crate's.
 
 - The settings ITA Table 3.2.3.2 does not print (`2mm`, `m2m`, monoclinic unique axis a) are the
   printed ones in the bases `cab` and `bca` of ITA Table 1.5.4.4 (pp. 97–98).
+- **The change of a setting** from the standard setting (`Setting::change_from_standard`) is the
+  basis from which the crate builds it, the change ITA prints (Table 1.5.1.1, pp. 77–80), stored
+  with each setting as convention data; the identity for the standard setting. Of a crystal class:
+  unique axis c, a′ = c, b′ = a, c′ = b (row 4); unique axis a, `bca` (row 5); `2mm` and `m2m`,
+  `cab` and `bca` (rows 10 and 12, against the arrow); `-4m2`, the cell C₁ of tP, a′ = a − b,
+  b′ = a + b (row 14); `312`, `31m`, `-31m` and `-62m`, the triple hexagonal cell H₁ of hP,
+  a′ = a − b, b′ = a + 2b (row 25); rhombohedral axes, the primitive cell of the obverse triple
+  hexagonal cell R₁ (row 16, against the arrow). ITA's generators of a printed setting are kept;
+  the basis carries the standard setting onto them. A setting derived from another composes its
+  basis with the change of that one. Of a plane point group: `31m` the cell H₁ of the plane,
+  a′ = a − b, b′ = a + 2b; `11m`, which no print relates to `m`, the quarter turn a′ = b, b′ = −a,
+  the change of determinant 1 with which the space group of a rectangular group with its axes
+  exchanged is found ("Groups of a list of operations"), a rule of the crate. A white or grey group
+  has the change of the setting of its class, a black-and-white group the basis below that turns
+  its standard setting into the setting; a group with translations and a point group of one
+  dimension have one setting.
 - **Generators** are ITA's selected generators of the symmorphic space group of each class in its
   setting, ITA 5th ed. (2006) Part 7 (P1 to Pm-3m; R3, R-3, R32, R3m and R-3m for rhombohedral
   axes), in their order; of each setting of a plane point group, the matrices W of ITA's selected
@@ -738,18 +754,21 @@ one, `6/mmm`, not `-3m`: "for the trigonal point groups, the hexagonal holohedry
   operations their linear parts are, each with its time reversal, and none where no setting has
   them, a rule of the crate.
 - **The change of basis** P of the point group of operations in the basis of a lattice ℤᴺ, with
-  P⁻¹WP their linear parts for the matrices W of the standard setting, is that of the smallest
-  cell of the form of the standard setting in their lattice, a rule of the crate: the columns of
+  P⁻¹WP their linear parts for the matrices W of the standard setting, is the change of the
+  setting whose operations they are, where there is one ("Settings"), so that a setting and the
+  identification of its operations agree; such a change is unique only up to the normaliser of the
+  group, and the one of the setting is the one ITA prints. Else it is that of the smallest cell of
+  the form of the standard setting in their lattice, a rule of the crate: the columns of
   Q = P⁻¹ are the basis vectors of the standard setting in the caller's basis, lattice vectors,
-  so that Q is an integer matrix, and det Q > 0, so that the handedness is kept. P is the
-  identity where the linear parts are those of the standard setting; else Q has the least
+  so that Q is an integer matrix, and det Q > 0, so that the handedness is kept. Q has the least
   determinant, the number of lattice points in the cell, and of those its columns, one after
   another, are each the shortest (the least sum of the squares of its entries), then the first in
   reading order with 1 before 0 before −1: `m` in the basis (a, −10a + b, c) has Q with the
   columns (1, 0, 0), (10, 1, 0), (0, 0, 1). So a group in a primitive basis of a centred lattice
   has the conventional cell of ITA Table 1.5.1.1 (pp. 77–80): 2 lattice points for I, C, A and B,
-  3 for R in hexagonal axes, 4 for F; and `31m` in the plane or in space, whose standard setting
-  is `3m1`, the triple hexagonal cell H (Table 1.5.1.1, rows 25 to 27). Such a P exists for every
+  3 for R in hexagonal axes, 4 for F; and `31m` in another basis of its lattice, in the plane or
+  in space, whose standard setting is `3m1`, a triple hexagonal cell H (Table 1.5.1.1, rows 25
+  to 27). Such a P exists for every
   group, since two rational representations of a finite group with one character are equivalent
   over ℚ.
 - **The orientation** R of a caller's Cartesian group, with R·C·Rᵀ its operations for the

@@ -111,10 +111,11 @@ impl<K: PointGroupKey, const N: usize> Identified<K, N> {
     /// each is P⁻¹WP for an operation W of the standard setting, with its time reversal
     /// ([`PointOp::transformed`]). The columns of P⁻¹ are the basis vectors of the standard
     /// setting in the basis of the operations (the caller's lattice, or the setting of the
-    /// magnetic group or of the site): P is that of the smallest cell of the form of the standard
-    /// setting whose basis vectors are lattice vectors, by the rule of `docs/conventions.md`,
-    /// "Groups of a list of operations"; the identity where the operations are those of the
-    /// standard setting.
+    /// magnetic group or of the site). By the rule of `docs/conventions.md`, "Groups of a list of
+    /// operations": where the operations are those of a [`setting`](Self::setting), its change
+    /// from the standard setting ([`Setting::change_from_standard`]), the change ITA prints, the
+    /// identity for the standard setting; else P of the smallest cell of the form of the standard
+    /// setting whose basis vectors are lattice vectors, so that P⁻¹ is an integer matrix.
     pub fn change_from_standard(&self) -> &CoordinateChange<N> {
         &self.change_from_standard
     }
@@ -148,9 +149,11 @@ where
     /// [`point_group_map`](Self::point_group_map) (`docs/conventions.md`, "Groups of a list of
     /// operations"): a point group of one dimension, a plane point group or a crystal class,
     /// named by how often each combination of determinant and trace occurs, with the change of
-    /// basis that carries its standard setting onto the linear parts, and the setting whose
-    /// matrices they are, in any basis of the lattice. Every finite group of integer matrices of
-    /// one, two or three dimensions is one of these.
+    /// basis that carries its standard setting onto the linear parts, in any basis of the lattice:
+    /// the change of the setting whose matrices they are where there is one
+    /// ([`Setting::change_from_standard`]), else that of the smallest cell of the form of the
+    /// standard setting. Every finite group of integer matrices of one, two or three dimensions is
+    /// one of these.
     ///
     /// ```
     /// use symcrys::crystal_classes::CrystalClass;
@@ -216,8 +219,9 @@ pub(crate) fn point_group_key<const N: usize, T: PointGroups<N>>(
 
 /// The point group of the catalogue whose operations are `linear`, a finite group of integer
 /// matrices, each with its time reversal, as [`AffineGroup::point_group`] describes it: its key
-/// by its signature, the change of basis to the smallest cell of the form of its standard setting
-/// whose basis vectors are lattice vectors, and the setting whose operations they are.
+/// by its signature, the setting whose operations they are with its change from the standard
+/// setting, or else the change of basis to the smallest cell of the form of its standard setting
+/// whose basis vectors are lattice vectors.
 ///
 /// # Errors
 ///
@@ -255,18 +259,46 @@ fn identified_with<const N: usize, T: PointGroups<N>>(
 ) -> Result<Identified<T::Key, N>> {
     let key = point_group_key(linear);
     let standard = Operations::settings_of(key)[0];
+    // The operations of a setting of the catalogue are a case of their own, by the convention of
+    // `docs/conventions.md`, "Groups of a list of operations": they have the change of that
+    // setting from the standard setting, the basis from which the crate builds it and which ITA
+    // prints, so that a setting and the identification of its operations agree. The smallest cell
+    // of the standard setting would give them another change of the same group, which differs
+    // from the printed one by an element of its normaliser. Every other input takes the smallest
+    // cell of the standard setting.
+    if let Some(setting) = setting_in(key, linear) {
+        let change = *setting.change_from_standard();
+        let carried = standard
+            .operations()
+            .iter()
+            .map(|op| op.transformed(&change))
+            .collect::<Result<Vec<_>>>()?;
+        let correspondence = linear
+            .iter()
+            .map(|op| {
+                carried
+                    .iter()
+                    .position(|w| w == op)
+                    .expect("the change of a setting carries the standard setting onto it")
+            })
+            .collect();
+        return Ok(Identified {
+            key,
+            setting: Some(setting),
+            change_from_standard: change,
+            correspondence,
+        });
+    }
     let (q, correspondence) = smallest_cell(
         standard.operations(),
         Operations::generators_of(standard),
         linear,
         group,
     )?;
-    let change = CoordinateChange::from_linear(q.inverse()?)?;
-    let setting = setting_in(key, linear);
     Ok(Identified {
         key,
-        setting,
-        change_from_standard: change,
+        setting: None,
+        change_from_standard: CoordinateChange::from_linear(q.inverse()?)?,
         correspondence,
     })
 }

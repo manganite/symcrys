@@ -63,6 +63,12 @@ impl sealed::Operations for FriezeGroup {
     fn settings_of(key: Self) -> &'static [Setting<Self>] {
         key.settings()
     }
+
+    fn change_from_standard_of(
+        setting: Setting<Self>,
+    ) -> &'static <Self::Operation as sealed::Changes>::Change {
+        &setting.entry().affine.change
+    }
 }
 
 impl affine_group::sealed::Affine for FriezeGroup {

@@ -7,13 +7,17 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  AffineGroup,
+  CoordinateChange,
   CrystalClass,
   LatticeBasis,
   LineGroup,
   LinePointGroup,
   PlaneGroup,
   PlanePointGroup,
+  Rational,
   Setting,
+  SymOp,
   SymcrysError,
 } from 'symcrys';
 
@@ -220,6 +224,43 @@ test('the cell restrictions are those of ITA', () => {
   assert.deepEqual(monoclinic.nonAcuteAngles, ['Gamma']);
   assert.deepEqual(PlanePointGroup.of('6mm').standardSetting().cellRestrictions().fixedAngles, [['Gamma', 120]]);
   assert.ok(Object.isFrozen(monoclinic.parameters));
+});
+
+test('a setting has the printed change of coordinates from the standard setting', () => {
+  // ITA 2016 Table 1.5.1.1 (references/itc/vol-a-2016-table-1.5.1.1.md), P of row 4, unique axis
+  // b → unique axis c, 0 1 0; 0 0 1; 1 0 0 (p. 77); of row 25, the hexagonal cell P → the triple
+  // hexagonal cell H₁, 1 1 0; -1 2 0; 0 0 1 (p. 79); Q of row 16, the primitive rhombohedral cell
+  // of the triple hexagonal cell R₁, 2/3 -1/3 -1/3; 1/3 1/3 -2/3; 1/3 1/3 1/3 (p. 78).
+  const written = (change) => change.linearPart().map((row) => row.map(String));
+  const cases = [
+    [CrystalClass.of('2/m').settingWith({ uniqueAxis: 'C' }), [['0', '1', '0'], ['0', '0', '1'], ['1', '0', '0']]],
+    [CrystalClass.of('32').settingWith({ symbol: '312' }), [['1', '1', '0'], ['-1', '2', '0'], ['0', '0', '1']]],
+    [
+      CrystalClass.of('-3m').settingWith({ axes: 'Rhombohedral' }),
+      [['2/3', '-1/3', '-1/3'], ['1/3', '1/3', '-2/3'], ['1/3', '1/3', '1/3']],
+    ],
+    [PlanePointGroup.of('3m').settingWith({ symbol: '31m' }), [['1', '1'], ['-1', '2']]],
+  ];
+  const sorted = (ops) => ops.map(String).sort();
+  for (const [setting, printed] of cases) {
+    const change = setting.changeFromStandard();
+    assert.ok(change instanceof CoordinateChange);
+    assert.deepEqual(written(change), printed, setting.toString());
+    const standard = setting.key().standardSetting().operations();
+    assert.deepEqual(sorted(standard.map((op) => op.transformed(change))), sorted(setting.operations()));
+  }
+  // The point group of the operations of a setting has its change.
+  for (const setting of CrystalClass.of('-3m').settings()) {
+    const found = setting.siteSymmetry([Rational.ZERO, Rational.ZERO, Rational.ZERO]).pointGroup();
+    assert.ok(found.changeFromStandard().equals(setting.changeFromStandard()), setting.toString());
+  }
+  const p31m = PlanePointGroup.of('3m').settingWith({ symbol: '31m' });
+  const ops = p31m.operations().map((op) => SymOp.parse(op.toString(), { affine: true }));
+  assert.ok(new AffineGroup(ops).pointGroup().changeFromStandard().equals(p31m.changeFromStandard()));
+  // The identity for a standard setting, of a point group and of a group with translations.
+  assert.ok(CrystalClass.of('mmm').standardSetting().changeFromStandard().equals(CoordinateChange.identity(3)));
+  assert.ok(PlaneGroup.of('p2mg').standardSetting().changeFromStandard().equals(CoordinateChange.identity(2)));
+  assert.ok(LineGroup.of('pm').standardSetting().changeFromStandard().equals(CoordinateChange.identity(1)));
 });
 
 test('the lattice basis is that of the Cartesian frame of the crate', () => {

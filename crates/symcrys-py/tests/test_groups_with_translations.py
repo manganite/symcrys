@@ -38,9 +38,11 @@ from printed import (
     value,
 )
 from symcrys import (
+    AffineGroup,
     AffineOperationDescription,
     AffineOperationKind,
     AsymmetricUnit,
+    CoordinateChange,
     Coordinates,
     Facet,
     Hkl,
@@ -277,6 +279,18 @@ def test_the_operations_are_the_printed_general_positions_and_generators() -> No
                     else:
                         expected.append(ops[int(k[1:-1]) - 1])
             assert s.generators() == expected, g.symbol
+
+
+def test_the_one_setting_of_a_group_with_translations_has_the_identity_as_its_change() -> None:
+    # The change that the identification of its operations gives, where the crate identifies them.
+    for family, dimension in [(PlaneGroup, 2), (FriezeGroup, 2), (LineGroup, 1)]:
+        for key in family:
+            s = key.standard_setting()
+            assert s.change_from_standard() == CoordinateChange.identity(dimension)
+    for key in [*PlaneGroup, *LineGroup]:
+        s = key.standard_setting()
+        found = AffineGroup(s.operations()).space_group()
+        assert found.change_from_standard() == s.change_from_standard()
 
 
 def type_of(group: Group) -> Any:
