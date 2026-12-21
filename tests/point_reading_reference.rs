@@ -87,7 +87,8 @@ fn same_up_to_orientation(a: &str, b: &str, system: &str) -> bool {
 fn every_symbol_of_the_table_of_magnetic_point_groups_is_read_as_its_group() {
     // Table 1.5.2.3: the classes (Schoenflies G) and black-and-white groups (G(H)), each with its
     // short symbol, which is its key.
-    let groups: Vec<(String, String, String)> = rows("references/itc/vol-d-table-1.5.2.3.md")
+    let groups: Vec<(String, String, String)> = common::magnetic::table_1_5_2_3()
+        .rows
         .into_iter()
         .map(|r| (r[0].clone(), r[1].clone(), r[3].clone()))
         .collect();

@@ -8,14 +8,14 @@
 mod common;
 
 use common::keys::plane_group;
-use common::markdown::{Document, Section};
+use common::markdown::Document;
 use symcrys::plane_groups::PlaneGroup;
 use symcrys::plane_point_groups::{PlaneCrystalSystem, PlanePointGroup};
 use symcrys::{
     AffineOperationDescription, AffineOperationKind, CatalogueKey, Matrix, Rational, Sense, Vector,
 };
 
-const PLANE_GROUPS: &str = "references/itc/vol-a-2016-plane-groups.md";
+use common::plane_groups::PLANE_GROUPS;
 const SEITZ: &str = "references/itc/vol-a-2016-tables-1.4.2-seitz.md";
 
 fn rational(text: &str) -> Rational {
@@ -134,27 +134,14 @@ fn entries(line: &str) -> Vec<Printed> {
     line.split("; ").map(printed).collect()
 }
 
-fn sections(document: &Document) -> Vec<Section<'_>> {
-    document
-        .sections()
-        .into_iter()
-        .filter(|s| s.level == 2)
-        .collect()
-}
-
 #[test]
 fn every_operation_of_a_plane_group_is_described_as_its_block_symmetry_operations_prints_it() {
     let text = common::read(PLANE_GROUPS);
     let document = Document::parse(&text);
     let mut compared = 0;
     let mut groups = 0;
-    for section in sections(&document) {
-        let symbol = section
-            .heading
-            .split_once(" — ")
-            .and_then(|(_, rest)| rest.split_once(','))
-            .expect("n — symbol, page")
-            .0;
+    for page in common::plane_groups::pages(&document) {
+        let (section, symbol) = (&page.section, page.symbol);
         let g = plane_group(symbol).unwrap_or_else(|| panic!("no plane group {symbol}"));
         let mut expected = Vec::new();
         if let Some(line) = section.field("Symmetry operations") {

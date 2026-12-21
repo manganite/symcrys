@@ -103,6 +103,36 @@ fn printed(text: &str) -> String {
     out
 }
 
+/// A text in the spelling of print written as the transcriptions write it: a letter with an
+/// overbar, after a `+` where one stands before it, as a minus sign before the letter, and a comma
+/// without the space after it; the inverse of [`printed`].
+fn transcribed(text: &str) -> String {
+    let chars: Vec<char> = text.chars().collect();
+    let mut out = String::new();
+    let mut i = 0;
+    while i < chars.len() {
+        let c = chars[i];
+        let barred = |j: usize| chars.get(j + 1) == Some(&'\u{304}');
+        if c == '+' && i + 1 < chars.len() && barred(i + 1) {
+            i += 1;
+            continue;
+        }
+        if barred(i) {
+            out.push('-');
+            out.push(c);
+            i += 2;
+            continue;
+        }
+        out.push(c);
+        i += if c == ',' && chars.get(i + 1) == Some(&' ') {
+            2
+        } else {
+            1
+        };
+    }
+    out
+}
+
 /// The operation written as print writes its general position, `coordinates [moment]`: the crate
 /// writes it so and reads it back, also in the spelling of print. The moment is θ·det(W)·W of the
 /// linear part of the coordinates, in print.
@@ -178,14 +208,39 @@ fn the_general_positions_of_a_magnetic_space_group_are_written_and_read_as_ita_p
     let set = |name: &str| doc.section(name).unwrap().tables().unwrap().remove(0);
     let (first, second) = (set("For (0,0,0)+ set"), set("For (0,1,0)'+ set"));
     let general = doc.section("Table 3.6.3.2").unwrap();
-    assert_eq!(general.field("Position"), Some("16 l 1"));
-    assert_eq!(general.field("Coordinates"), Some("(0,0,0)+ (0,1,0)'+"));
+    // The centrings of the coordinates, `(0,0,0)+` and the anti-translation of the second set.
+    let centrings: Vec<AffineOp<3, Magnetic>> = general
+        .field("Coordinates")
+        .unwrap()
+        .split_whitespace()
+        .map(|c| {
+            let (body, primed) = match c.strip_suffix("'+") {
+                Some(body) => (body, true),
+                None => (c.strip_suffix('+').unwrap(), false),
+            };
+            let t = body.trim_start_matches('(').trim_end_matches(')');
+            SymOp::new(Matrix::identity(), vector(t), Magnetic(primed)).unwrap()
+        })
+        .collect();
+    let [zero, anti] = centrings[..] else {
+        panic!("two centrings: {centrings:?}")
+    };
+    assert_eq!(zero, AffineOp::identity());
     let position = &general.tables().unwrap()[0];
     let (triplets, moments) = (
         cells(position, "Coordinate triplet"),
         cells(position, "Moment"),
     );
-    assert_eq!(triplets.len(), 8);
+    // The general position, site symmetry 1, has the coordinates of both sets.
+    let printed_position: Vec<&str> = general.field("Position").unwrap().split(' ').collect();
+    let [multiplicity, _letter, site] = printed_position[..] else {
+        panic!("a position: {printed_position:?}")
+    };
+    assert_eq!(site, "1");
+    assert_eq!(
+        multiplicity.parse::<usize>().unwrap(),
+        triplets.len() * centrings.len()
+    );
     // The set (0,0,0)+: the general position as printed.
     let firsts: Vec<AffineOp<3, Magnetic>> = cells(&first, "Seitz symbol")
         .into_iter()
@@ -197,8 +252,7 @@ fn the_general_positions_of_a_magnetic_space_group_are_written_and_read_as_ita_p
     // The set (0,1,0)′+: each operation is that of the first set after the anti-translation
     // t′(0,1,0), whose image of x, y, z [u,v,w] is x, y+1, z [ū,v̄,w̄]: the general position with
     // 1 added to its second coordinate and the moment reversed.
-    let anti = seitz("{1|0,1,0}'");
-    assert_eq!(anti.to_string(), "x,y+1,z [-u,-v,-w]");
+    assert_eq!(seitz(cells(&second, "Seitz symbol")[0]), anti);
     let symbols = cells(&second, "Symbol");
     for (k, (seitz_symbol, symbol)) in cells(&second, "Seitz symbol")
         .into_iter()
@@ -223,15 +277,14 @@ fn the_general_positions_of_a_magnetic_space_group_are_written_and_read_as_ita_p
         assert_eq!(text.parse(), Ok(op), "{text}");
         assert_eq!(printed(&text).parse(), Ok(op), "{text}");
     }
-    // Entry (3), {2_010|0}′, as printed: x̄, y, z̄ [u, v̄, w].
-    assert_eq!(
-        printed("-x,y,-z [u,-v,w]"),
-        "x\u{304}, y, z\u{304} [u, v\u{304}, w]"
-    );
-    assert_eq!(
-        printed("-x+1/2,-y,z [-u,-v,w]"),
-        "x\u{304}+1/2, y\u{304}, z [u\u{304}, v\u{304}, w]"
-    );
+    // The spelling of print with overbars is the inverse of the transcription's convention, for
+    // every printed entry.
+    for (triplet, moment) in triplets.iter().zip(&moments) {
+        let text = format!("{triplet} {moment}");
+        let spelled = printed(&text);
+        assert!(!spelled.contains('-'), "{spelled}");
+        assert_eq!(transcribed(&spelled), text, "{spelled}");
+    }
 }
 
 /// The general position of one group of Litvin's tables: its operations without translations,

@@ -19,7 +19,10 @@ use common::markdown::Document;
 use symcrys::crystal_classes::{CrystalClass, CrystalSystem};
 use symcrys::lattices::AxialSystem;
 use symcrys::magnetic_point_groups::{BlackWhitePointGroup, MagneticPointGroup};
-use symcrys::{CatalogueKey, Magnetic, MagneticTensorProperty, Matrix, PointOp, Setting};
+use symcrys::{
+    CatalogueKey, IntrinsicSymmetry, Magnetic, MagneticTensorProperty, MagneticTensorSpec, Matrix,
+    PointOp, Setting, TensorKind, TensorRank, TensorSpec, TimeParity,
+};
 
 /// An operation as the symbols of Table 1.5.2.3 describe it: the symbol of its kind, whether it
 /// is combined with time reversal, and the direction of its axis (for a reflection its normal) as
@@ -190,28 +193,28 @@ fn has_operators(setting: Setting<MagneticPointGroup>, operators: &str) -> Resul
 
 #[test]
 fn every_standard_setting_has_the_operators_of_the_table_of_magnetic_point_groups() {
-    let doc = Document::parse(&common::read("references/itc/vol-d-table-1.5.2.3.md"));
-    let table = &doc.tables().unwrap()[0];
+    let table = &common::magnetic::table_1_5_2_3();
     let short = table.column("Short").unwrap();
+    let schoenflies = table.column("Schoenflies").unwrap();
     let operators = table.column("Symmetry operators").unwrap();
-    let mut seen = Vec::new();
+    let mut black_white = Vec::new();
     for row in &table.rows {
         let g = group(&row[short]);
         if let Err(e) = has_operators(g.standard_setting(), &row[operators]) {
             panic!("{}: {e}", row[short]);
         }
-        seen.push(g);
+        // The table prints a class as G and a black-and-white group as G(H).
+        let printed_black_white = common::magnetic::is_black_white(&row[schoenflies]);
+        match g {
+            MagneticPointGroup::White(_) => assert!(!printed_black_white, "{}", row[short]),
+            MagneticPointGroup::BlackWhite(_) => {
+                assert!(printed_black_white, "{}", row[short]);
+                black_white.push(g);
+            }
+            MagneticPointGroup::Grey(_) => panic!("{}: a grey group", row[short]),
+        }
     }
-    let white = seen
-        .iter()
-        .filter(|g| matches!(g, MagneticPointGroup::White(_)))
-        .count();
-    let black_white: Vec<_> = seen
-        .iter()
-        .filter(|g| matches!(g, MagneticPointGroup::BlackWhite(_)))
-        .collect();
-    assert_eq!(white, 32);
-    assert_eq!(black_white.len(), 58);
+    assert!(!black_white.is_empty(), "no black-and-white groups");
     // The table lists the black-and-white groups in the order of their keys.
     let ordinals: Vec<usize> = black_white.iter().map(|g| g.ordinal()).collect();
     assert_eq!(ordinals, (64..122).collect::<Vec<_>>());
@@ -219,8 +222,7 @@ fn every_standard_setting_has_the_operators_of_the_table_of_magnetic_point_group
 
 #[test]
 fn a_group_is_centrosymmetric_where_the_table_lists_the_inversion_without_time_reversal() {
-    let doc = Document::parse(&common::read("references/itc/vol-d-table-1.5.2.3.md"));
-    let table = &doc.tables().unwrap()[0];
+    let table = &common::magnetic::table_1_5_2_3();
     let short = table.column("Short").unwrap();
     let operators = table.column("Symmetry operators").unwrap();
     let mut centrosymmetric = 0;
@@ -237,9 +239,18 @@ fn a_group_is_centrosymmetric_where_the_table_lists_the_inversion_without_time_r
         }
         centrosymmetric += usize::from(inversion);
     }
-    // The 11 centrosymmetric classes and the 10 black-and-white groups that keep -1: m'm'm',
-    // 4/m'm'm' and the like list -1'.
-    assert_eq!(centrosymmetric, 21);
+    // As many as Table 1.5.8.3 (p. 142) prints groups that contain −1 and not 1′: the classes
+    // and the black-and-white groups that keep −1 (m'm'm', 4/m'm'm' and the like list −1′).
+    let printed: usize = magnetoelectric_types()
+        .iter()
+        .filter(|r| {
+            let inversions: Vec<&str> = r[1].split(", ").collect();
+            inversions.contains(&"-1") && !inversions.contains(&"1'")
+        })
+        .map(|r| r[4].parse::<usize>().unwrap())
+        .sum();
+    assert!(printed > 0);
+    assert_eq!(centrosymmetric, printed);
 }
 
 /// The directions along which the positions of a full symbol are read in the inventory of
@@ -572,37 +583,78 @@ fn every_group_of_the_magnetoelectric_table_has_the_printed_inversions() {
     }
 }
 
-/// The terms of Table 1.5.8.3 as the named properties of § 1.5.8.2 (p. 142): E pyroelectric and
-/// H ferromagnetic ("spontaneous electric polarization (E) or spontaneous magnetization (H)"), EH
-/// magnetoelectric ("the linear magnetoelectric effect"), EHH piezoelectric and HEE piezomagnetic
-/// ("Symmetry imposes on `β_ijk` the same restrictions as on the piezoelectric tensor and on `γ_ijk`
-/// the same restrictions as on the piezomagnetic tensor").
-const TERMS: [(&str, MagneticTensorProperty); 5] = [
-    ("E", MagneticTensorProperty::Pyroelectric),
-    ("H", MagneticTensorProperty::Ferromagnetic),
-    ("EH", MagneticTensorProperty::Magnetoelectric),
-    ("EHH", MagneticTensorProperty::Piezoelectric),
-    ("HEE", MagneticTensorProperty::Piezomagnetic),
-];
+/// The property of a term of the thermodynamic potential of Table 1.5.8.3, a word in the letters
+/// E and H: the tensor of its coefficient couples the fields of its letters (eq. (1.5.8.6),
+/// p. 142), and "H is an axial vector that changes sign under R and E is a polar vector that is
+/// invariant under time inversion" (§ 1.5.8.1, p. 140). The coefficient has the rank of the number
+/// of letters, is axial and time-odd where H occurs an odd number of times, and is symmetric in
+/// its last two indices where its last two letters are one field ("The tensors `β_ijk` and
+/// `γ_ijk` are symmetric in their last two indices", p. 142). The property is the one property of
+/// the crate with that tensor; § 1.5.8.2 calibrates the two of rank 3 ("Symmetry imposes on
+/// `β_ijk` the same restrictions as on the piezoelectric tensor and on `γ_ijk` the same
+/// restrictions as on the piezomagnetic tensor").
+fn property_of_term(term: &str) -> MagneticTensorProperty {
+    let letters: Vec<char> = term.chars().collect();
+    assert!(
+        !letters.is_empty() && letters.iter().all(|c| matches!(c, 'E' | 'H')),
+        "a term in E and H: {term}"
+    );
+    let odd = letters.iter().filter(|&&c| c == 'H').count() % 2 == 1;
+    let intrinsic = match letters.as_slice() {
+        [_, .., a, b] if a == b => IntrinsicSymmetry::SymmetricLastPair,
+        _ => IntrinsicSymmetry::General,
+    };
+    let spec = MagneticTensorSpec::new(
+        TensorSpec::new(
+            TensorRank::try_from(letters.len()).unwrap(),
+            if odd {
+                TensorKind::Axial
+            } else {
+                TensorKind::Polar
+            },
+            intrinsic,
+        )
+        .unwrap(),
+        if odd {
+            TimeParity::Odd
+        } else {
+            TimeParity::Even
+        },
+    );
+    let found: Vec<MagneticTensorProperty> = MagneticTensorProperty::ALL
+        .into_iter()
+        .filter(|p| p.spec() == spec)
+        .collect();
+    assert_eq!(
+        found.len(),
+        1,
+        "{term}: one property of the tensor {spec:?}"
+    );
+    found[0]
+}
 
 #[test]
 fn every_group_of_the_magnetoelectric_table_allows_exactly_the_printed_terms() {
-    let mut seen = 0;
-    for row in magnetoelectric_types() {
-        let printed: Vec<&str> = row[2].split(' ').filter(|t| !t.is_empty()).collect();
-        for t in &printed {
-            assert!(
-                TERMS.iter().any(|(term, _)| term == t),
-                "{t} (type {})",
-                row[0]
-            );
+    let types = magnetoelectric_types();
+    // The terms the table prints, each with its property.
+    let mut terms: Vec<(String, MagneticTensorProperty)> = Vec::new();
+    for row in &types {
+        for t in row[2].split(' ').filter(|t| !t.is_empty()) {
+            if !terms.iter().any(|(term, _)| term == t) {
+                terms.push((t.to_string(), property_of_term(t)));
+            }
         }
+    }
+    assert!(!terms.is_empty(), "no terms");
+    let mut seen = 0;
+    for row in &types {
+        let printed: Vec<&str> = row[2].split(' ').filter(|t| !t.is_empty()).collect();
         for symbol in row[3].split(", ") {
             let g = printed_group(symbol);
-            for (term, property) in TERMS {
+            for (term, property) in &terms {
                 assert_eq!(
-                    g.allows_property(property),
-                    printed.contains(&term),
+                    g.allows_property(*property),
+                    printed.contains(&term.as_str()),
                     "{symbol} (type {}) {term}",
                     row[0]
                 );
@@ -610,7 +662,8 @@ fn every_group_of_the_magnetoelectric_table_allows_exactly_the_printed_terms() {
             seen += 1;
         }
     }
-    assert_eq!(seen, 122);
+    let printed: usize = types.iter().map(|r| r[4].parse::<usize>().unwrap()).sum();
+    assert_eq!(seen, printed);
 }
 
 #[test]

@@ -7,6 +7,7 @@ mod common;
 
 use common::keys::plane_group;
 use common::markdown::Document;
+use common::plane_groups::{PLANE_GROUPS, pages};
 use symcrys::{Matrix, Rational, Vector};
 
 fn r(n: i64, d: i64) -> Rational {
@@ -55,19 +56,13 @@ fn coordinates(s: &str) -> (Matrix<i64, 2>, Vector<Rational, 2>) {
 
 #[test]
 fn every_plane_group_has_the_positions_its_page_prints() {
-    let text = common::read("references/itc/vol-a-2016-plane-groups.md");
-    let document = Document::parse(&text);
+    let document = Document::parse(&common::read(PLANE_GROUPS));
     let mut groups = 0;
     let mut rows = 0;
-    for section in document.sections().into_iter().filter(|s| s.level == 2) {
-        let (_, rest) = section.heading.split_once(" — ").expect("n — symbol");
-        let symbol = rest.split_once(',').expect("symbol, page").0;
+    for page in pages(&document) {
+        let symbol = page.symbol;
         let group = plane_group(symbol).unwrap().standard_setting();
-        let tables = section.tables().unwrap();
-        let table = tables
-            .iter()
-            .find(|t| t.header.first().map(String::as_str) == Some("Multiplicity"))
-            .expect("the table of positions");
+        let table = &page.positions();
         let got = group.wyckoff_positions();
         assert_eq!(got.len(), table.rows.len(), "{symbol}");
         for (position, row) in got.iter().zip(&table.rows) {
@@ -96,14 +91,11 @@ fn every_plane_group_has_the_positions_its_page_prints() {
 
 #[test]
 fn every_printed_special_position_holds_the_points_its_coordinates_name() {
-    let text = common::read("references/itc/vol-a-2016-plane-groups.md");
-    let document = Document::parse(&text);
-    for section in document.sections().into_iter().filter(|s| s.level == 2) {
-        let (_, rest) = section.heading.split_once(" — ").expect("n — symbol");
-        let symbol = rest.split_once(',').expect("symbol, page").0;
+    let document = Document::parse(&common::read(PLANE_GROUPS));
+    for page in pages(&document) {
+        let symbol = page.symbol;
         let group = plane_group(symbol).unwrap().standard_setting();
-        let tables = section.tables().unwrap();
-        let table = &tables[0];
+        let table = &page.positions();
         for row in &table.rows {
             for printed in row[3].split("; ") {
                 // The point of the coordinates at the parameters x = 1/7, y = 3/11: on no rotation

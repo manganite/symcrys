@@ -464,17 +464,32 @@ fn the_axes_of_table_4a_are_those_of_the_operations_of_table_3() {
     assert_eq!(checked, 49);
 }
 
-/// Birss Table 4a (pp. 56–57): -1 has the axial tensors of odd rank of the symbol class A and no
-/// axial tensors of even rank, the polar ones the other way round. Under the inversion
-/// det(W)·W⊗…⊗W is (−1)ⁿ⁺¹ and W⊗…⊗W is (−1)ⁿ, so Birss's axial tensors take the factor det(W)
-/// and his polar ones do not, as the crate's of the same name.
+/// Birss Table 4a (pp. 56–57): the row of -1 prints a symbol class for the tensors that do not
+/// vanish and `-` for those that do. Under the inversion det(W)·W⊗…⊗W is (−1)ⁿ⁺¹ and W⊗…⊗W is
+/// (−1)ⁿ: Birss's axial tensors take the factor det(W) and his polar ones do not, as the crate's
+/// of the same name do, where -1 leaves the tensors of each kind and parity of rank that do not
+/// vanish.
 #[test]
 fn birss_axial_tensors_take_the_determinant_as_the_crates() {
     let row = table_4a()
         .into_iter()
         .find(|r| r.symbol == "-1")
         .expect("a row -1");
-    assert_eq!(row.letters, [Some('A'), None, None, Some('A')]);
+    let inversion = CrystalClass::from_str("-1").unwrap().standard_setting();
+    let mut vanishing = [false, false];
+    for (k, &(kind, even)) in KINDS.iter().enumerate() {
+        for &rank in ranks(even) {
+            let vanishes = inversion.tensor_form(spec(rank, kind)).basis().is_empty();
+            assert_eq!(
+                row.letters[k].is_none(),
+                vanishes,
+                "-1: {kind:?} of rank {rank}"
+            );
+            vanishing[usize::from(vanishes)] = true;
+        }
+    }
+    // Both cases occur.
+    assert_eq!(vanishing, [true, true]);
 }
 
 /// Birss Tables 4a–4f (pp. 56–66): every tensor of rank 0 to 4, polar and axial, of every class,

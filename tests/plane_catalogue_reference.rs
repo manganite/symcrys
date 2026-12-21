@@ -10,7 +10,8 @@ mod common;
 use std::collections::BTreeSet;
 
 use common::keys::{plane_group, plane_point_group};
-use common::markdown::{Document, Section, Table};
+use common::markdown::{Document, Table};
+use common::plane_groups::{PLANE_GROUPS, pages};
 use symcrys::lattices::PlaneBravaisLattice;
 use symcrys::plane_groups::PlaneGroup;
 use symcrys::plane_point_groups::{PlaneCrystalSystem, PlanePointGroup};
@@ -81,29 +82,6 @@ fn system(name: &str) -> PlaneCrystalSystem {
 }
 
 /// A printed plane group: its heading `n — symbol, p. P` and its fields.
-struct Printed<'a> {
-    number: u8,
-    symbol: &'a str,
-    section: Section<'a>,
-}
-
-fn printed_groups(document: &Document) -> Vec<Printed<'_>> {
-    document
-        .sections()
-        .into_iter()
-        .filter(|s| s.level == 2)
-        .map(|section| {
-            let (number, rest) = section.heading.split_once(" — ").expect("n — symbol");
-            let symbol = rest.split_once(',').expect("symbol, page").0;
-            Printed {
-                number: number.parse().unwrap(),
-                symbol,
-                section,
-            }
-        })
-        .collect()
-}
-
 /// The printed symmetry operations, "(1) 1; (2) 2 0,0": their number.
 fn operation_count(line: &str) -> usize {
     let count = line.split("; ").count();
@@ -115,9 +93,8 @@ fn operation_count(line: &str) -> usize {
 
 #[test]
 fn every_plane_group_is_as_its_page_of_chapter_2_2_prints_it() {
-    let text = common::read("references/itc/vol-a-2016-plane-groups.md");
-    let document = Document::parse(&text);
-    let printed = printed_groups(&document);
+    let document = Document::parse(&common::read(PLANE_GROUPS));
+    let printed = pages(&document);
     assert_eq!(printed.len(), 17);
     let mut operations_compared = 0;
     let mut generators_compared = 0;

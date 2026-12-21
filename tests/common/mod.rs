@@ -8,13 +8,16 @@
 
 pub mod baseline;
 pub mod birss;
+pub mod cells;
 pub mod compat;
 pub mod forms;
 pub mod frieze;
 pub mod keys;
+pub mod magnetic;
 pub mod markdown;
 pub mod pins;
 pub mod plane;
+pub mod plane_groups;
 pub mod results;
 
 use std::path::{Path, PathBuf};

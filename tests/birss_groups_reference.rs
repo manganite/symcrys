@@ -258,9 +258,9 @@ fn the_32_classes_are_the_crystal_classes_in_a_frame_found_from_their_operations
     );
 }
 
-/// Of the six Schoenflies symbols Birss gives in parentheses beside the first (`S2`, `C1h`, `V`,
-/// `Vh`, `Vd`, `S6`), the crate reads `S6`, as ITC Vol. D writes -3 (`docs/conventions.md`,
-/// "Symbols"), as the class of its row, and none of the others.
+/// Of the Schoenflies symbols Birss gives in parentheses beside the first, the crate reads those
+/// that ITC Vol. D Table 1.5.2.3 (pp. 111–112) writes for a class (`S6` for -3,
+/// `docs/conventions.md`, "Symbols"), as the class of its row, and none of the others.
 #[test]
 fn the_schoenflies_alternatives_of_table_3_are_read_where_itc_writes_them() {
     let classes = table_3();
@@ -273,14 +273,18 @@ fn the_schoenflies_alternatives_of_table_3_are_read_where_itc_writes_them() {
             alternatives.push((a, read.is_some()));
         }
     }
-    let read: Vec<&str> = alternatives
-        .iter()
-        .filter(|(_, r)| *r)
-        .map(|(a, _)| a.as_str())
+    let table = common::magnetic::table_1_5_2_3();
+    let itc: BTreeSet<&str> = table
+        .column_cells("Schoenflies")
+        .unwrap()
+        .into_iter()
+        .filter(|s| !common::magnetic::is_black_white(s))
         .collect();
-    let all: Vec<&str> = alternatives.iter().map(|(a, _)| a.as_str()).collect();
-    assert_eq!(all, ["S2", "C1h", "V", "Vh", "Vd", "S6"]);
-    assert_eq!(read, ["S6"]);
+    for (a, read) in &alternatives {
+        assert_eq!(*read, itc.contains(a.as_str()), "{a}");
+    }
+    assert!(alternatives.iter().any(|(_, read)| *read));
+    assert!(alternatives.iter().any(|(_, read)| !*read));
 }
 
 // --- Table 6: the 90 magnetic point groups -----------------------------------------------------
@@ -415,86 +419,133 @@ fn the_90_magnetic_point_groups_are_the_crates_in_a_frame_found_from_their_opera
 
 // --- Errata ------------------------------------------------------------------------------------
 
-/// The errata of Tables 3 and 6 correct entries that contradict their row or another table: as
-/// printed, the generating matrices of 6mm give 6 operations against the printed 12; those of
-/// -6m2 give a group of the class with a twofold axis along y and no mirror normal to y, where
-/// Table 4a orients -6m2 by `3//z, -2//y` and Table 6 prints the generating matrices of the
-/// correction; the operator `±4'_z` of 4/m'mm names no operation of the group its generating
-/// matrices give (which has `±4_z` without time reversal); and σ'(2) of 6'/m'mm' adds time
-/// reversal itself (the grey group of -3m).
+/// The erratum of the row `key` of an errata table, the only one.
+fn erratum(errata: &common::markdown::Table, key: &str) -> Vec<String> {
+    let mut found = errata.rows.iter().filter(|e| e[0] == key);
+    let e = found
+        .next()
+        .unwrap_or_else(|| panic!("an erratum of {key}"))
+        .clone();
+    assert!(found.next().is_none(), "one erratum of {key}");
+    e
+}
+
+/// The printed row of a table of Birss whose symbol, in its second column, is `symbol`.
+fn printed_row(table: &common::markdown::Table, symbol: &str) -> Vec<String> {
+    table
+        .rows
+        .iter()
+        .find(|r| r[1] == symbol)
+        .unwrap_or_else(|| panic!("no row {symbol}"))
+        .clone()
+}
+
+/// The errata of Table 3 correct entries that contradict their row or another table: as printed,
+/// the generating matrices of 6mm give fewer operations than the printed order; those of -6m2
+/// give a group of the class without an element along the axes of reference that Table 4a prints
+/// for it (`-2//y`), where Table 6 prints the generating matrices of the correction. Each printed
+/// entry is that of its erratum.
 #[test]
-fn the_printed_entries_the_errata_correct_contradict_their_row_or_another_table() {
+fn the_printed_entries_the_errata_of_table_3_correct_contradict_their_row_or_another_table() {
     let sigmas = birss::sigmas();
     let printed_3 = birss::table(birss::TABLE_3, &birss::TABLE_3_HEADER);
-    let row = |symbol: &str| {
-        printed_3
-            .rows
-            .iter()
-            .find(|r| r[1] == symbol)
-            .unwrap_or_else(|| panic!("no row {symbol}"))
-            .clone()
-    };
+    let errata_3 = birss::errata(birss::TABLE_3, "Class");
+    let row = |symbol: &str| printed_row(&printed_3, symbol);
     let six_mm = row("6mm");
-    assert_eq!(six_mm[7], "σ(4), σ(4), σ(6)");
-    assert_eq!(six_mm[6], "12");
-    assert_eq!(generate(&birss::generators(&six_mm[7], &sigmas)).len(), 6);
+    let e = erratum(&errata_3, "6mm");
+    assert_eq!(e[1], "Generating matrices");
+    assert_eq!(six_mm[7], e[2]);
+    let order: usize = six_mm[6].parse().unwrap();
+    assert!(generate(&birss::generators(&six_mm[7], &sigmas)).len() < order);
+    assert_eq!(generate(&birss::generators(&e[3], &sigmas)).len(), order);
 
     let d3h = row("-6m2");
-    assert_eq!(d3h[7], "σ(2), σ(5), σ(6)");
+    let correction = erratum(&errata_3, "-6m2");
+    assert_eq!(correction[1], "Generating matrices");
+    assert_eq!(d3h[7], correction[2]);
     let printed = generate(&birss::generators(&d3h[7], &sigmas));
-    assert_eq!(printed.len(), 12);
+    assert_eq!(printed.len().to_string(), d3h[6]);
     check_operators(&d3h[5], &printed, "-6m2 as printed");
-    let names = |text: &str| {
-        let o = Operator::parse(text);
-        printed.iter().any(|g| o.names(&element(g)))
-    };
-    assert!(names("2_y") && !names("-2_y"));
+    // The operators of the orientation that Table 4a prints for -6m2, `n//a` as `±n_a` (`n_a` for
+    // a twofold element): the printed generating matrices miss one of them, the correction has
+    // them all.
     let table_4a = birss::table(birss::TABLE_4A, &birss::TABLE_4A_HEADER);
     let orientation = table_4a
         .rows
         .iter()
         .find(|r| r[1] == "-6m2")
-        .map(|r| r[2].as_str());
-    assert_eq!(orientation, Some("3//z, -2//y"));
-    let correction = birss::errata(birss::TABLE_3, "Class")
-        .rows
-        .into_iter()
-        .find(|e| e[0] == "-6m2")
-        .expect("an erratum of -6m2");
+        .map(|r| r[2].clone())
+        .expect("a row -6m2 of Table 4a");
+    let operators: Vec<Operator> = orientation
+        .split(", ")
+        .map(|statement| {
+            let (op, axis) = statement
+                .split_once("//")
+                .unwrap_or_else(|| panic!("unreadable orientation: {statement}"));
+            let both = if op.trim_start_matches('-') == "2" {
+                ""
+            } else {
+                "±"
+            };
+            Operator::parse(&format!("{both}{op}_{axis}"))
+        })
+        .collect();
+    let corrected = generate(&birss::generators(&correction[3], &sigmas));
+    let names = |group: &[Op], o: &Operator| group.iter().any(|g| o.names(&element(g)));
+    assert!(
+        operators.iter().any(|o| !names(&printed, o)),
+        "{orientation}"
+    );
+    assert!(
+        operators.iter().all(|o| names(&corrected, o)),
+        "{orientation}"
+    );
     let table_6 = table_6();
     let in_table_6 = table_6
         .iter()
         .find(|g| g.symbol == "-6m2")
         .expect("a row -6m2");
-    let corrected = generate(&birss::generators(&correction[3], &sigmas));
     assert!(same_group(&in_table_6.group, &corrected));
+}
 
+/// The errata of Table 6 correct entries that contradict their row: the printed operator of
+/// 4/m'mm names no operation of the group its generating matrices give (which has `±4_z` without
+/// time reversal), and the printed additional matrix of 6'/m'mm' adds time reversal itself (the
+/// grey group of its classical subgroup). Each printed entry is that of its erratum.
+#[test]
+fn the_printed_entries_the_errata_of_table_6_correct_contradict_their_row() {
+    let sigmas = birss::sigmas();
     let printed_6 = birss::table(birss::TABLE_6, &birss::TABLE_6_HEADER);
-    let row6 = |symbol: &str| {
-        printed_6
-            .rows
-            .iter()
-            .find(|r| r[1] == symbol)
-            .unwrap_or_else(|| panic!("no row {symbol}"))
-            .clone()
-    };
+    let errata_6 = birss::errata(birss::TABLE_6, "Group");
+    let row6 = |symbol: &str| printed_row(&printed_6, symbol);
     let r = row6("4/m'mm");
+    let e = erratum(&errata_6, "4/m'mm");
+    assert_eq!(e[1], "Symmetry operators");
     let group = generate(
         &[r[6].as_str(), r[7].as_str()]
             .map(|t| birss::generators(t, &sigmas))
             .concat(),
     );
-    let printed = Operator::parse("±4'_z");
-    assert!(r[5].split(", ").any(|t| t == "±4'_z"));
+    assert!(r[5].split(", ").any(|t| t == e[2]));
+    let printed = Operator::parse(&e[2]);
     assert!(!group.iter().any(|o| printed.names(&element(o))));
+    assert!(
+        group
+            .iter()
+            .any(|o| Operator::parse(&e[3]).names(&element(o)))
+    );
+
     let r = row6("6'/m'mm'");
-    assert_eq!(r[7], "σ'(2)");
+    let e = erratum(&errata_6, "6'/m'mm'");
+    assert_eq!(e[1], "Additional generating matrix");
+    assert_eq!(r[7], e[2]);
+    let classical = generate(&birss::generators(&r[6], &sigmas));
     let group = generate(
         &[r[6].as_str(), r[7].as_str()]
             .map(|t| birss::generators(t, &sigmas))
             .concat(),
     );
-    assert_eq!(group.len(), 24);
+    assert_eq!(group.len(), 2 * classical.len());
     assert!(
         group
             .iter()

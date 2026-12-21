@@ -156,6 +156,22 @@ fn section_tables(doc: &Document, heading: &str) -> Vec<Table> {
         .unwrap()
 }
 
+/// A number that § 1.5.8.1 (p. 140) prints, by what it counts.
+fn printed_number(doc: &Document, count: &str) -> usize {
+    let table = section_tables(doc, "Numbers printed in § 1.5.8.1").remove(0);
+    assert_eq!(table.header, ["Count", "Number", "As printed"]);
+    let row = table
+        .rows
+        .iter()
+        .find(|r| r[0] == count)
+        .unwrap_or_else(|| panic!("no number of {count}"));
+    assert!(
+        row[2].contains(&row[1]),
+        "{count}: the number is in the words"
+    );
+    row[1].parse().unwrap()
+}
+
 fn printed_groups(doc: &Document, symbols: &Symbols) -> Vec<Printed> {
     let table = section_tables(doc, "Groups").remove(0);
     assert_eq!(table.header, ["Block", "Schoenflies", "Hermann–Mauguin"]);
@@ -394,7 +410,7 @@ fn the_magnetoelectric_table_names_settings_of_its_groups() {
     let doc = Document::parse(&common::read(MAGNETOELECTRIC));
     let symbols = Symbols::new();
     let printed = printed_groups(&doc, &symbols);
-    assert_eq!(printed.len(), 58);
+    assert_eq!(printed.len(), printed_number(&doc, "Groups of the table"));
     assert_eq!(check_symbols(&printed, &symbols, MAGNETOELECTRIC), 65);
 }
 
@@ -406,6 +422,10 @@ fn the_magnetoelectric_tensor_has_the_printed_forms() {
     let symbols = Symbols::new();
     let form_of = |o| form(o, MagneticTensorProperty::Magnetoelectric);
     assert_eq!(check_blocks(&doc, &symbols, 9, place_rank_2, &form_of), 65);
+    assert_eq!(
+        printed_matrices(&doc).len(),
+        printed_number(&doc, "Forms of the table")
+    );
 }
 
 /// Whether the group has the inversion without time reversal among its operations.
@@ -425,7 +445,8 @@ fn has_centre(g: MagneticPointGroup) -> bool {
 
 /// ITC Vol. D § 1.5.8.1 (p. 140): "There are 21 magnetic point groups that possess a centre of
 /// symmetry" (not combined with time reversal), which forbid the effect; among the remaining 69,
-/// the 11 groups the text names forbid it too, and are the only ones.
+/// the 11 groups the text names forbid it too, and are the only ones. The numbers are read from
+/// the transcription.
 #[test]
 fn the_named_groups_without_a_centre_of_symmetry_forbid_the_magnetoelectric_effect() {
     let doc = Document::parse(&common::read(MAGNETOELECTRIC));
@@ -441,13 +462,18 @@ fn the_named_groups_without_a_centre_of_symmetry_forbid_the_magnetoelectric_effe
             o.key()
         })
         .collect();
-    assert_eq!(table.rows.len(), 11);
-    assert_eq!(named.len(), 11);
+    let forbidding = printed_number(&doc, "Remaining groups that forbid the effect");
+    assert_eq!(table.rows.len(), forbidding);
+    assert_eq!(named.len(), forbidding);
     let allows = |g: MagneticPointGroup| g.allows_property(MagneticTensorProperty::Magnetoelectric);
     let groups = groups();
-    assert_eq!(groups.len(), 90);
+    let with_centre = printed_number(&doc, "Groups with a centre of symmetry");
+    assert_eq!(
+        groups.len(),
+        with_centre + printed_number(&doc, "Remaining groups")
+    );
     let centre: Vec<_> = groups.iter().copied().filter(|&g| has_centre(g)).collect();
-    assert_eq!(centre.len(), 21);
+    assert_eq!(centre.len(), with_centre);
     assert!(centre.iter().all(|&g| !allows(g)));
     let forbidden: BTreeSet<_> = groups
         .iter()
@@ -472,7 +498,10 @@ fn the_groups_with_a_printed_magnetoelectric_tensor_not_symmetric_are_the_ferrot
         .filter(|g| !symmetric(&matrices[&g.block]))
         .map(|g| symbols.must(&g.symbols[0]).key())
         .collect();
-    assert_eq!(not_symmetric.len(), 31);
+    assert_eq!(
+        not_symmetric.len(),
+        printed_number(&doc, "Groups whose tensor need not be symmetric")
+    );
     let not_symmetric: BTreeSet<_> = not_symmetric.into_iter().collect();
     let ferrotoroidic: BTreeSet<_> = groups()
         .into_iter()
@@ -520,8 +549,18 @@ fn the_trigonal_orientations_the_text_names_have_the_printed_magnetoelectric_for
             );
         }
     }
-    // The six trigonal groups of the table with two settings.
-    assert_eq!(table.rows.len(), 6);
+    // As many rows as the quoted text names pairs of orientations, each joined by "and".
+    let quoted: String = doc
+        .section("Trigonal orientations with the same form")
+        .unwrap()
+        .lines
+        .iter()
+        .take_while(|l| !l.starts_with('|'))
+        .map(String::as_str)
+        .collect::<Vec<_>>()
+        .join(" ");
+    let quote = quoted.split('"').nth(1).expect("the quoted text");
+    assert_eq!(table.rows.len(), quote.matches(" and ").count());
 }
 
 // --- Table 1.5.2.4: ferromagnetism ---------------------------------------------------------------

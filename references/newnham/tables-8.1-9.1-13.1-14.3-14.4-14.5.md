@@ -10,7 +10,8 @@ magnetic Curie groups", p. 140; Table 14.5 "Piezomagnetic matrices for the vario
 groups", pp. 144–145. Transcribed on 2026-11-25; every matrix and group list checked again against
 print.
 
-The axes are those of § 4.3 (p. 26) with the secondary elements of Table 4.2 (p. 25), as in
+The axes are those of § 4.3 (p. 26) with the secondary elements of Table 4.2 (p. 25,
+`table-4.2.md`), as in
 `tables-12.2-30.1-30.2.md`: monoclinic 2 ∥ Z₂ and m ⊥ Z₂; 2 ∥ Z₁ in 32, 422, −42m, 622; m ⊥ Z₁ in
 3m, −3m, 4mm, 6mm, −6m2. A magnetic group carries its orientation in its symbol, read position by
 position as for the crystal classes (`m'2'm`: m′ ⊥ Z₁, 2′ ∥ Z₂, m ⊥ Z₃; `2mm`: 2 ∥ Z₁).

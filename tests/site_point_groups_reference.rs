@@ -296,18 +296,12 @@ fn parameters() -> [Rational; 3] {
 
 #[test]
 fn every_position_of_a_plane_group_has_the_printed_site_symmetry_group() {
-    let text = common::read("references/itc/vol-a-2016-plane-groups.md");
-    let document = Document::parse(&text);
+    let document = Document::parse(&common::read(common::plane_groups::PLANE_GROUPS));
     let mut rows = 0;
-    for section in document.sections().into_iter().filter(|s| s.level == 2) {
-        let (_, rest) = section.heading.split_once(" — ").expect("n — symbol");
-        let symbol = rest.split_once(',').expect("symbol, page").0;
+    for page in common::plane_groups::pages(&document) {
+        let symbol = page.symbol;
         let s = plane_group(symbol).unwrap().standard_setting();
-        let tables = section.tables().unwrap();
-        let table = tables
-            .iter()
-            .find(|t| t.header.first().map(String::as_str) == Some("Multiplicity"))
-            .expect("the table of positions");
+        let table = &page.positions();
         for row in &table.rows {
             let what = format!("{symbol} {} {}", row[1], row[2]);
             let x = point::<2>(row[3].split("; ").next().unwrap(), &parameters());
@@ -368,71 +362,76 @@ fn every_position_of_a_frieze_group_has_the_printed_site_symmetry_group() {
     assert_eq!(rows, 1 + 3 + 3 + 2 + 1 + 6 + 3);
 }
 
-/// Sites of magnetic point groups whose magnetic site-symmetry group follows from print: the
-/// site-symmetry group in the family group F is the printed oriented symbol of the position in ITA
-/// 2016 Table 3.2.3.2; each of its operations carries a prime where the magnetic symbol of ITC
-/// Vol. D Table 1.5.2.3 (pp. 111–112), read along the same symmetry directions (ITA 2016 Table
-/// 2.1.3.1), primes the element it names, a product of two elements the sum of their primes; a
-/// grey group 1′ besides. Each entry: the setting, the site, the printed site symmetry in F, and
-/// the magnetic site-symmetry group so derived.
+/// Sites of magnetic point groups whose magnetic site-symmetry group follows from print: the site,
+/// a point or a face, and its site-symmetry group in the family group F are those of a printed
+/// position of ITA 2016 Table 3.2.3.2 (`references/itc/vol-a-table-3.2.3.2-wyckoff-positions.md`,
+/// the point of its first coordinates or its face, at the values of the test); each operation of
+/// the site-symmetry group carries a prime where the magnetic symbol of ITC Vol. D Table 1.5.2.3
+/// (pp. 111–112), read along the same symmetry directions (ITA 2016 Table 2.1.3.1), primes the
+/// element it names, a product of two elements the sum of their primes; a grey group 1′ besides.
+/// Each entry: the setting, its family group and the letter of the printed position, and the
+/// magnetic site-symmetry group so derived.
 #[test]
 fn faces_and_points_of_magnetic_point_groups_have_the_derived_magnetic_site_symmetry_group() {
     enum Site {
-        Face([i64; 3]),
-        Point([Rational; 3]),
+        Face,
+        Point,
     }
-    let half = r(1, 2);
     let cases = [
-        // mmm (p. 748): the face (001) is fixed by 2 along c and the mirrors normal to a and b,
-        // `mm2`; in m'm'm both mirrors are primed and 2 = m·m is not.
-        ("m'm'm", Site::Face([0, 0, 1]), "mm2", "m'm'2"),
-        // The face (100): `2mm`, 2 along a, mirrors normal to b (primed) and c (not); 2 = m'·m
-        // is primed: 2'm'm, the group of the type m'm2'.
-        ("m'm'm", Site::Face([1, 0, 0]), "2mm", "2'm'm"),
+        // mmm (p. 748): the face (001) of c is fixed by 2 along c and the mirrors normal to a and
+        // b, `mm2`; in m'm'm both mirrors are primed and 2 = m·m is not.
+        ("m'm'm", "mmm", "c", Site::Face, "m'm'2"),
+        // The face (100) of a: `2mm`, 2 along a, mirrors normal to b (primed) and c (not);
+        // 2 = m'·m is primed: 2'm'm, the group of the type m'm2'.
+        ("m'm'm", "mmm", "a", Site::Face, "2'm'm"),
         // In the standard setting mm'm' the face (001) keeps 2 along c, primed as m'·m', and the
         // mirrors normal to a (unprimed) and b (primed).
-        ("mm'm'", Site::Face([0, 0, 1]), "mm2", "2'm'm"),
-        // 4/mmm (p. 752): the face (001) is fixed by `4mm`; in 4/mm'm' the 4 and the mirror normal
-        // to c are unprimed, those along the secondary and tertiary directions primed.
-        ("4/mm'm'", Site::Face([0, 0, 1]), "4mm", "4m'm'"),
-        // m-3m (p. 769): the face (111) is fixed by `.3m`; the grey group adds 1'.
-        ("m-3m1'", Site::Face([1, 1, 1]), ".3m", "3m1'"),
-        // 4/m (p. 749): the point 0,0,z on the fourfold axis, `4..`; in 4'/m the fourfold
+        ("mm'm'", "mmm", "c", Site::Face, "2'm'm"),
+        // 4/mmm (p. 752): the face (001) of a is fixed by `4mm`; in 4/mm'm' the 4 and the mirror
+        // normal to c are unprimed, those along the secondary and tertiary directions primed.
+        ("4/mm'm'", "4/mmm", "a", Site::Face, "4m'm'"),
+        // m-3m (p. 769): the face (111) of b is fixed by `.3m`; the grey group adds 1'.
+        ("m-3m1'", "m-3m", "b", Site::Face, "3m1'"),
+        // 4/m (p. 749): a point 0,0,z of a on the fourfold axis, `4..`; in 4'/m the fourfold
         // rotation is primed.
-        (
-            "4'/m",
-            Site::Point([Rational::ZERO, Rational::ZERO, half]),
-            "4..",
-            "4'",
-        ),
-        // -1 (p. 745): the origin is fixed by -1, primed in -1'; a general face by 1 only.
-        ("-1'", Site::Point([Rational::ZERO; 3]), "-1", "-1'"),
-        ("-1'", Site::Face([7, 3, 1]), "1", "1"),
+        ("4'/m", "4/m", "a", Site::Point, "4'"),
+        // -1 (p. 745): the origin o is fixed by -1, primed in -1'; a general face of a by 1 only.
+        ("-1'", "-1", "o", Site::Point, "-1'"),
+        ("-1'", "-1", "a", Site::Face, "1"),
     ];
-    for (symbol, site, printed, magnetic) in cases {
+    let doc = Document::parse(&common::read(
+        "references/itc/vol-a-table-3.2.3.2-wyckoff-positions.md",
+    ));
+    let rows = doc.tables().unwrap().remove(0).rows;
+    let values = VALUES.map(|v| Rational::try_from(v).unwrap());
+    for (symbol, family_symbol, letter, site, magnetic) in cases {
+        let row = rows
+            .iter()
+            .find(|r| r[0] == family_symbol && r[1].is_empty() && r[4] == letter)
+            .unwrap_or_else(|| panic!("no position {family_symbol} {letter}"));
+        let printed = &row[5];
         let s: Setting<MagneticPointGroup> = symbol.parse().unwrap();
-        let what = format!("{symbol} {printed} {magnetic}");
+        assert_eq!(
+            s.key().crystal_class().to_string(),
+            family_symbol,
+            "{symbol}"
+        );
+        let what = format!("{symbol} {letter} {printed} {magnetic}");
         let (found, ops, family) = match site {
-            Site::Face(hkl) => {
-                let site = s.site_symmetry(Hkl(hkl)).unwrap();
-                let family = s
-                    .family_group_map()
-                    .setting()
-                    .site_symmetry(Hkl(hkl))
-                    .unwrap();
+            Site::Face => {
+                let hkl = Hkl(integers::<3>(&row[7]));
+                let site = s.site_symmetry(hkl).unwrap();
+                let family = s.family_group_map().setting().site_symmetry(hkl).unwrap();
                 (
                     site.point_group().unwrap(),
                     site.group,
                     family.point_group().unwrap().key(),
                 )
             }
-            Site::Point(x) => {
-                let site = s.site_symmetry(Vector::new(x)).unwrap();
-                let family = s
-                    .family_group_map()
-                    .setting()
-                    .site_symmetry(Vector::new(x))
-                    .unwrap();
+            Site::Point => {
+                let x = point::<3>(row[6].split(' ').next().unwrap(), &values);
+                let site = s.site_symmetry(x).unwrap();
+                let family = s.family_group_map().setting().site_symmetry(x).unwrap();
                 (
                     site.point_group().unwrap(),
                     site.group,

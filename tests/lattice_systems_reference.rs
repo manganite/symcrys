@@ -233,9 +233,7 @@ fn printed_matrix(cell: &str) -> [[f64; 3]; 3] {
 fn the_rhombohedral_lattice_basis_is_the_obverse_cell_of_table_1_5_1_1() {
     // Row 16 (p. 78): rhombohedral cell → triple hexagonal cell R₁, obverse; the columns of Q are
     // the rhombohedral basis vectors in the hexagonal basis, so the rhombohedral basis is B·Q.
-    let t = table("references/itc/vol-a-2016-table-1.5.1.1.md");
-    let row = t.rows.iter().find(|r| r[0] == "16").expect("row 16");
-    let q = printed_matrix(&row[t.column("Q").unwrap()]);
+    let q = printed_matrix(&common::cells::cell_change(16).q);
     let mut compared = 0;
     for &c in CrystalClass::ALL {
         let (Ok(hexagonal), Ok(rhombohedral)) = (
@@ -462,24 +460,9 @@ fn the_line_has_no_crystal_family_symbol_in_table_2_1_1_1() {
 /// symbol, the description in brackets after the centring type where the row has one, and the
 /// number.
 fn centring_points(section: &str) -> Vec<(String, String, usize)> {
-    let t = section_table("references/itc/vol-a-2016-table-2.1.1.2.md", section);
-    let (s, c, n) = (
-        t.column("Symbol").unwrap(),
-        t.column("Centring type of cell").unwrap(),
-        t.column("Number of lattice points per cell").unwrap(),
-    );
-    t.rows
-        .iter()
-        .map(|row| {
-            let description = row[c]
-                .split_once(" (")
-                .map_or("", |(_, d)| d.trim_end_matches(')'));
-            (
-                row[s].clone(),
-                description.to_string(),
-                row[n].parse().unwrap(),
-            )
-        })
+    common::cells::centring_types(section)
+        .into_iter()
+        .map(|t| (t.symbol, t.description.unwrap_or_default(), t.points))
         .collect()
 }
 

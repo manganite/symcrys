@@ -141,17 +141,18 @@ fn the_noncentrosymmetric_classes_have_the_printed_properties_and_numbers_of_com
 /// R. E. Newnham, _Properties of Materials_ (2005), Table 30.2 (p. 332): the classes printed are
 /// the 21 without a centre of symmetry, and each has the printed marks: optical activity (O), the
 /// gyrotropic property; enantiomorphism (E); piezoelectricity (P); pyroelectricity (P*). The
-/// marks add up to the summary printed beside the table: "Optical activity 15", "Enantiomorphism
-/// 11", "Piezoelectricity 20", "Pyroelectricity 10".
+/// classes and the marks add up to the numbers of the diagram printed beside the table.
 #[test]
 fn the_acentric_classes_have_the_properties_newnham_marks() {
     let doc = Document::parse(&common::read("references/newnham/tables-12.2-30.1-30.2.md"));
-    let table = doc
-        .section("Table 30.2")
-        .unwrap()
-        .tables()
-        .unwrap()
-        .remove(0);
+    let mut tables = doc.section("Table 30.2").unwrap().tables().unwrap();
+    assert_eq!(
+        tables.len(),
+        2,
+        "Table 30.2: the classes and the diagram beside them"
+    );
+    let (table, summary) = (tables.remove(0), tables.remove(0));
+    assert_eq!(summary.header, ["Property", "Mark", "Number"]);
     assert_eq!(table.header, ["Class", "O", "E", "P", "P*"]);
     let mut classes = BTreeSet::new();
     let mut marks = [0; 4];
@@ -177,8 +178,21 @@ fn the_acentric_classes_have_the_properties_newnham_marks() {
         .filter(|c| !c.is_centrosymmetric())
         .collect();
     assert_eq!(classes, acentric);
-    assert_eq!(classes.len(), 21);
-    assert_eq!(marks, [15, 11, 20, 10]);
+    // The numbers of the diagram: the classes, under the box without a mark, and each mark.
+    for r in &summary.rows {
+        let number: usize = r[2].parse().unwrap();
+        let counted = if let Some(k) = ["O", "E", "P", "P*"].iter().position(|m| *m == r[1]) {
+            marks[k]
+        } else {
+            assert!(r[1].is_empty(), "{}: no mark {}", r[0], r[1]);
+            classes.len()
+        };
+        assert_eq!(counted, number, "{}", r[0]);
+    }
+    for mark in ["", "O", "E", "P", "P*"] {
+        let rows = summary.rows.iter().filter(|r| r[1] == mark).count();
+        assert_eq!(rows, 1, "the diagram: one box of the mark {mark:?}");
+    }
 }
 
 /// The groups of a table of Vol. D, by their Hermann–Mauguin symbols in the column given, up to

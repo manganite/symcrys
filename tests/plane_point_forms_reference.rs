@@ -18,19 +18,16 @@ use common::markdown::Document;
 use symcrys::plane_point_groups::{PlaneCrystalFormType, PlanePointGroup};
 use symcrys::{CatalogueKey, Hkl, Matrix, Setting};
 
-/// The setting of a printed headline: `3m1` and `31m` are the settings 1 and 2 of `3m`.
+/// The setting of a printed headline: the one setting of a plane point group with that symbol
+/// (`3m1` and `31m` are the two orientations of 3m).
 fn setting(headline: &str) -> Setting<PlanePointGroup> {
-    let (key, number) = match headline {
-        "3m1" => ("3m", 1),
-        "31m" => ("3m", 2),
-        other => (other, 1),
-    };
-    let group = PlanePointGroup::ALL
+    let found: Vec<Setting<PlanePointGroup>> = PlanePointGroup::ALL
         .iter()
-        .copied()
-        .find(|g| g.to_string() == key)
-        .unwrap_or_else(|| panic!("no plane point group {key}"));
-    group.setting(number).unwrap()
+        .flat_map(|g| g.settings().iter().copied())
+        .filter(|s| s.symbol() == headline)
+        .collect();
+    assert_eq!(found.len(), 1, "the setting of the headline {headline}");
+    found[0]
 }
 
 /// A printed doublet such as `-x+y,-x`, read independently of the crate: the coefficients of x
@@ -101,15 +98,24 @@ fn tables() -> (Vec<Vec<String>>, Vec<Vec<String>>) {
     (positions.unwrap(), forms.unwrap())
 }
 
-const HEADLINES: [&str; 11] = [
-    "1", "2", "m", "2mm", "4", "4mm", "3", "3m1", "31m", "6", "6mm",
-];
+/// The printed headlines, each group in each orientation it prints, in printed order.
+fn headlines(rows: &[Vec<String>]) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for r in rows {
+        if !out.contains(&r[0]) {
+            out.push(r[0].clone());
+        }
+    }
+    assert!(!out.is_empty(), "no headlines");
+    out
+}
 
 #[test]
 fn every_plane_point_group_has_the_positions_ita_prints() {
     let (rows, _) = tables();
     let mut compared = 0;
-    for headline in HEADLINES {
+    for headline in headlines(&rows) {
+        let headline = headline.as_str();
         let printed: Vec<&Vec<String>> = rows.iter().filter(|r| r[0] == headline).collect();
         let got = setting(headline).wyckoff_positions();
         assert_eq!(got.len(), printed.len(), "{headline}");
@@ -130,7 +136,7 @@ fn every_plane_point_group_has_the_positions_ita_prints() {
             compared += 1;
         }
     }
-    assert_eq!(compared, 29);
+    assert_eq!(compared, rows.len());
 }
 
 #[test]
@@ -154,7 +160,8 @@ fn the_kinds_of_edge_forms_are_in_the_order_of_their_first_printing() {
 fn every_plane_point_group_has_the_edge_forms_ita_prints() {
     let (_, rows) = tables();
     let mut compared = 0;
-    for headline in HEADLINES {
+    for headline in headlines(&rows) {
+        let headline = headline.as_str();
         let s = setting(headline);
         let printed: Vec<&Vec<String>> = rows
             .iter()
@@ -206,5 +213,5 @@ fn every_plane_point_group_has_the_edge_forms_ita_prints() {
             compared += 1;
         }
     }
-    assert_eq!(compared, 23);
+    assert_eq!(compared, rows.iter().filter(|r| r[1] != "o").count());
 }

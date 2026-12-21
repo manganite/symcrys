@@ -177,11 +177,17 @@ fn line(d: [i64; 3]) -> [i64; 3] {
 fn the_polar_and_nonpolar_directions_of_the_noncentrosymmetric_classes_are_the_printed_ones() {
     let doc = Document::parse(&common::read("references/itc/vol-a-table-3.2.2.2.md"));
     let rows = doc.tables().unwrap().remove(0).rows;
-    // The 21 classes; 2 and m with unique axis b and c; 32 and 3m in two orientations with
-    // hexagonal axes; 3, 32 and 3m with rhombohedral axes; -42m and -6m2 in two orientations.
-    assert_eq!(rows.len(), 30);
+    // The cell that a print anomaly marks `(b)` is read as the section of the anomaly gives it.
+    let anomaly = doc
+        .section("Print anomaly (b)")
+        .expect("the section of the anomaly (b)");
+    let read_as = anomaly
+        .field("Read as")
+        .expect("the reading of the anomaly");
+    // Each row is a setting of its own: the 21 classes, some in several settings.
     let mut system = String::new();
     let mut classes = BTreeSet::new();
+    let mut settings = BTreeSet::new();
     let small: Vec<[i64; 3]> = (-3..=3)
         .flat_map(|u| (-3..=3).flat_map(move |v| (-3..=3).map(move |w| [u, v, w])))
         .filter(|d| *d != [0, 0, 0])
@@ -193,11 +199,15 @@ fn the_polar_and_nonpolar_directions_of_the_noncentrosymmetric_classes_are_the_p
         let class = row[1].as_str();
         let s = setting(&system, class);
         classes.insert(s.key());
+        assert!(
+            settings.insert(s.to_string()),
+            "{system} {class}: a setting twice"
+        );
         // Print anomaly (b) of the transcription: the cell of 622 lacks [uv0] and both
         // separators; it is read as the transcription gives it in the order of the symmetry
         // directions.
-        let nonpolar_sets = if class == "622" {
-            sets("[uv0]; [u2uw] [-2u-uw] [u-uw]; [uuw] [-u0w] [0-vw]")
+        let nonpolar_sets = if row[3].ends_with("(b)") {
+            sets(read_as)
         } else {
             sets(&row[3])
         };

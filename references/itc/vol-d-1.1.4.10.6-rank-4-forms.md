@@ -53,9 +53,9 @@ Notes on the reading:
 - Where only the upper triangle is drawn for all five tensors (cubic (ii), spherical), the matrix
   of p, π and Q is read as symmetric, as for c and s.
 - The section does not state the orientation of the axes for 32, 3m, -3m. The chapter states it for
-  the third-rank tensors (§ 1.1.4.10.4.4, p. 25): "Group 32, twofold axis parallel to Ox1", "Group
-  3m, mirror perpendicular to Ox1"; the diagrams here (14, 24 and 56 or 65 nonzero, 15 zero) are in
-  that orientation.
+  the third-rank tensors (§ 1.1.4.10.4.4, p. 25; transcribed in `vol-d-1.1.4.10-voigt.md`,
+  "Orientations of the diagrams of § 1.1.4.10.4"); the diagrams here (14, 24 and 56 or 65
+  nonzero, 15 zero) are in that orientation.
 - Cubic (i): beside the three diagonal lines, a line runs from 31 along the left and the top of the
   block to 12, and one from 13 along the right and the bottom to 32, so that 12, 23, 31 are linked,
   and 13, 21, 32.
