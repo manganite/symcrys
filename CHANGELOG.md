@@ -70,11 +70,11 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     (`AffineGroup::point_group`, `SiteSymmetry::point_group`, `Setting::unitary_subgroup`) has the
     change of that setting from the standard setting (`Identified::change_from_standard`), so that a
     setting and the identification of its operations agree. Where the smallest cell of the standard
-    setting gave another change of the same group, the result changes: unique axis c, now a′ = c, b′
-    = a, c′ = b; unique axis a and `m2m`, now `bca`; `-4m2`, now the cell C₁; `312`, `31m`, `-31m`
-    and `-62m`, now the cell H₁; rhombohedral axes, now the obverse cell; in the plane `31m`, now
-    the cell H₁, and `11m`, now a′ = b, b′ = −a; and the settings of the magnetic point groups alike
-    (`2mm` keeps `cab`). Other operations keep the smallest cell of the standard setting.
+    setting gave another change of the same group, the result changes: unique axis c, now a′ = c,
+    b′ = a, c′ = b; unique axis a and `m2m`, now `bca`; `-4m2`, now the cell C₁; `312`, `31m`,
+    `-31m` and `-62m`, now the cell H₁; rhombohedral axes, now the obverse cell; in the plane `31m`,
+    now the cell H₁, and `11m`, now a′ = b, b′ = −a; and the settings of the magnetic point groups
+    alike (`2mm` keeps `cab`). Other operations keep the smallest cell of the standard setting.
   - The forms of property tensors of rank 0 to 4, with a time parity for the magnetic point groups,
     their rotation, which gives a tensor with exactly its intrinsic symmetry, and Voigt's notation.
   - Tolerances typed by the kind of what they compare (`Tolerance<Operations>`,

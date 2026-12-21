@@ -872,7 +872,7 @@ fn the_change_of_a_point_group_is_the_least_cell_then_the_shortest_columns_then_
     let z = Rational::ZERO;
     let one = Rational::ONE;
     // Every basis of the line keeps the operations of the one setting of each group, so that the
-    // lookup answers them and no case takes the smallest cell.
+    // operations of their setting answer them and no case takes the smallest cell.
     assert_eq!(
         check_least(
             LinePointGroup::ALL,
