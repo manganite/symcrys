@@ -35,7 +35,7 @@ python -m pip install ./crates/symcrys-py
 :sync: typescript
 
 The package is an ES module for browsers, bundlers and Node 22.12 or later. In
-`crates/symcrys-wasm` of the clone, `npm run build` builds it and `npm pack` packs it; the
+`crates/symcrys-wasm` of the clone, `npm ci` and `npm run build` build it and `npm pack` packs it; the
 project that uses it installs the archive:
 
 ```bash

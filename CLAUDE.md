@@ -42,7 +42,7 @@ document disagrees on process, this file wins.
 | ---------------------------------------------------------------------------- | ---------------------------------------------------------------- |
 | The binding rules of the crate                                               | `GUIDE.md`                                                       |
 | Way of working, process                                                      | this file                                                        |
-| Purpose, installation, build commands, release procedure                     | `README.md`                                                      |
+| Purpose, adding the crate, build commands, release procedure                 | `README.md`                                                      |
 | Changes per version                                                          | `CHANGELOG.md` (Keep a Changelog)                                |
 | Supported versions, how to report a vulnerability                            | `SECURITY.md`                                                    |
 | Open work, ideas, questions; reasons and history of decisions                | GitHub issues and pull requests                                  |
@@ -53,7 +53,7 @@ document disagrees on process, this file wins.
 | The figures of each audit                                                    | the epic of its plan, or the pull request of the release         |
 | The symcrys version of `references/` and `tests/pins/`                       | `tests/pins/SOURCE.md`                                           |
 | What a function or type does                                                 | its rustdoc comment in `src/`                                    |
-| How the crate and its packages are used, in Rust, Python and TypeScript      | the guide of the site, `docs/`; its examples, `docs/examples/`   |
+| Installing and using the crate and its packages, in Rust, Python, TypeScript | the guide of the site, `docs/`; its examples, `docs/examples/`   |
 | Agents that read only `AGENTS.md`                                            | `AGENTS.md`, a pointer to this file and `GUIDE.md`               |
 
 A pull request that changes a rule or the process updates `GUIDE.md` or this file in the same pull
@@ -272,9 +272,9 @@ The rules are in `GUIDE.md`; here the commands and the places in the code.
   merges are off); head branches are deleted after merge.
 - A ruleset `main` protects the default branch: no deletion and no force push; changes only through
   a pull request, merged with a merge commit; the checks `gates`, `msrv`, `wasm`, `python` and
-  `docs` green on a branch up to date with `main`. Administrators may bypass it through a pull request only;
-  Claude, merging with the maintainer's access, does not use the bypass: it merges only once the
-  required checks are green on a branch up to date with `main`.
+  `docs` green on a branch up to date with `main`. Administrators may bypass it through a pull
+  request only; Claude, merging with the maintainer's access, does not use the bypass: it merges
+  only once the required checks are green on a branch up to date with `main`.
 
 ## Cloud-session limits (claude.ai)
 

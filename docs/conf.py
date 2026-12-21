@@ -62,11 +62,11 @@ autodoc_typehints = "signature"
 autodoc_type_aliases = {"Fraction": "fractions.Fraction"}
 
 # The inventories of the references of Python and NumPy, which annotations name, kept in
-# `_inventories/` so that the site is built offline and the same each time: Python 3.13 and NumPy
-# 2.5, the minor version that the tests of the package install. They are refreshed by downloading
+# `_inventories/` so that the site is built offline and the same each time: each of the newest
+# release when it was taken, Python 3.15 and NumPy 2.5. They are refreshed by downloading
 # `objects.inv` from the base URL of each into its file (`README.md`, "Development").
 intersphinx_mapping = {
-    "python": ("https://docs.python.org/3.13", "_inventories/python.inv"),
+    "python": ("https://docs.python.org/3.15", "_inventories/python.inv"),
     "numpy": ("https://numpy.org/doc/2.5", "_inventories/numpy.inv"),
 }
 

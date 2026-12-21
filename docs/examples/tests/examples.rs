@@ -22,6 +22,7 @@ fn every_rust_file_of_the_examples_is_a_binary_run_here() {
         })
         .collect();
     files.sort();
+    assert!(!files.is_empty(), "the guide has examples in Rust");
     let mut listed: Vec<&str> = EXAMPLES.iter().map(|(name, _)| *name).collect();
     listed.sort_unstable();
     assert_eq!(

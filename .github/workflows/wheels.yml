@@ -4,8 +4,8 @@ name: Wheels
 # wheel per platform, for Python 3.10 and later, built and tested on that platform; Linux in the
 # manylinux container of its architecture, so that the wheel runs on every Linux of glibc 2.28 or
 # later. It publishes nothing: the wheels are kept as artefacts of the run. Not a gate
-# (CLAUDE.md, "Git and pull requests"): on a pull request that changes the Python package or this
-# workflow, and on demand.
+# (CLAUDE.md, "Git and pull requests"): on a pull request that changes what the paths below list,
+# and on demand.
 on:
   pull_request:
     paths:
