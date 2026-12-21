@@ -240,8 +240,89 @@ jobs:
             "$venv/bin/python" -m pip install --quiet "$RUNNER_TEMP"/wheels/symcrys-*.whl
           done
       - name: pytest
+        # The Python examples of the guide of the site included (tests/test_guide_examples.py).
         run: for venv in $(cat "$RUNNER_TEMP/venvs"); do "$venv/bin/python" -m pytest; done
       - name: mypy
-        run: for venv in $(cat "$RUNNER_TEMP/venvs"); do "$venv/bin/python" -m mypy --strict python tests scripts; done
+        run: for venv in $(cat "$RUNNER_TEMP/venvs"); do "$venv/bin/python" -m mypy --strict python tests scripts ../../docs/examples; done
       - name: stubtest
         run: for venv in $(cat "$RUNNER_TEMP/venvs"); do "$venv/bin/python" -m mypy.stubtest symcrys; done
+
+  # The documentation site (docs/): the bindings built from the checkout, the site built with every
+  # example of the guide run and every reference resolved (warnings are errors), and kept as an
+  # artefact of the run. The examples are checked by the tools of their languages in the jobs
+  # `gates` (Rust), `python` and `wasm`; the site is not published.
+  docs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: stable
+          targets: wasm32-unknown-unknown
+      - name: Cache
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          # Saved on `main` only; a pull request reads it and keeps no copy of its own.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Read the version of wasm-bindgen
+        id: wasm-bindgen
+        # The CLI must be the version of the crate `wasm-bindgen` in Cargo.lock.
+        run: echo "version=$(sed -n '/^name = "wasm-bindgen"$/{n;s/^version = "\(.*\)"$/\1/p}' Cargo.lock)" >> "$GITHUB_OUTPUT"
+      - name: Restore wasm-bindgen-cli
+        # The cache that the job `wasm` saves on `main`.
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: wasm-bindgen-cli
+        with:
+          path: ~/.wasm-bindgen-cli
+          key: wasm-bindgen-cli-${{ steps.wasm-bindgen.outputs.version }}-${{ runner.os }}
+      - name: Install wasm-bindgen-cli
+        if: steps.wasm-bindgen-cli.outputs.cache-hit != 'true'
+        env:
+          VERSION: ${{ steps.wasm-bindgen.outputs.version }}
+        run: cargo install wasm-bindgen-cli --version "$VERSION" --locked --root ~/.wasm-bindgen-cli
+      - name: Put wasm-bindgen-cli on the path
+        run: echo "$HOME/.wasm-bindgen-cli/bin" >> "$GITHUB_PATH"
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: lts/*
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.x'
+      - name: Install the tools
+        # A virtual environment with the tools of the site (docs/requirements.txt) and, installed
+        # apart from them, those of the group `dev` of the Python package, which build it; the
+        # tools of the site in TypeScript (docs/package.json) in the step `docs`, once the npm
+        # package that they link is built.
+        run: |
+          python -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/python" -m pip install --quiet --upgrade pip
+          "$RUNNER_TEMP/venv/bin/python" -m pip install --quiet -r docs/requirements.txt
+          "$RUNNER_TEMP/venv/bin/python" -m pip install --quiet --group crates/symcrys-py/pyproject.toml:dev
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+      - name: Build the npm package
+        working-directory: crates/symcrys-wasm
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+      - name: Build the Python package
+        working-directory: crates/symcrys-py
+        run: |
+          maturin build --release --locked --out "$RUNNER_TEMP/wheels"
+          python -m pip install --quiet "$RUNNER_TEMP"/wheels/symcrys-*.whl
+      - name: docs
+        # The examples run, autodoc, rustdoc and TypeDoc; every cross-reference and every link to a
+        # file of the site resolves.
+        run: |
+          npm ci --prefix docs --no-audit --no-fund
+          sphinx-build -W --keep-going -b html -d docs/_build/doctrees docs docs/_build/html
+      - name: Upload the site
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site
+          path: docs/_build/html
+          if-no-files-found: error
