@@ -13,8 +13,9 @@ determinant 1 or −1, and w its translation part, a column of fractions. It has
 space, 1, 2 or 3. A point operation, an operation of a [point group](point-groups.md), has no
 translation part, and carries x to Wx; an operation of a [group with
 translations](groups-with-translations.md) always has one, also where it is zero. An operation of a
-magnetic group tells besides whether it is combined with time reversal. An operation thus has up to
-three parts: the linear part always, a translation part and a time-reversal part or not.
+[magnetic group](magnetic-point-groups.md) tells besides whether it is combined with time reversal.
+An operation thus has up to three parts: the linear part always, a translation part and a
+time-reversal part or not.
 
 ```{example} operation_parts
 ```
@@ -64,8 +65,10 @@ An operation is written as ITA writes a general position, by the coordinates of 
 point x, y, z: `-y,x-y,z+1/3`, in the plane of x, y, on the line of x. It is read in this form and
 in the spellings of print and typesetting, with an overbar over its letter, with spaces, and with
 the terms of a coordinate in any order. An operation of a magnetic group adds the image of the
-magnetic moment `[u,v,w]` after its coordinates. The forms that are written and read are stated in
-the conventions, ["Text form of operations"](conventions.md#text-form-of-operations).
+magnetic moment `[u,v,w]` after its coordinates ([Magnetic point groups, "Operations with time
+reversal"](magnetic-point-groups.md#operations-with-time-reversal)). The forms that are written and
+read are stated in the conventions, ["Text form of
+operations"](conventions.md#text-form-of-operations).
 
 The text gives the dimension of the operation, and the program says which parts it reads: `x,y,z` is
 the identity of a point group and of a group with translations. A text with other parts is refused.

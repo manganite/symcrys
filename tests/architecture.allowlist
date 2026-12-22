@@ -441,7 +441,7 @@ fixed-dimension basis/cells.rs the cells of the 14 Bravais lattices of three dim
     let mut m = [[t; 3]; 3];
     fn rhombohedral_primitive() -> Matrix<Rational, 3> {
 
-fixed-dimension basis/indices.rs the Miller–Bravais indices of hexagonal axes: (hki) of the plane and (hkil) of space
+fixed-dimension basis/indices.rs the Bravais–Miller indices of hexagonal axes: (hki) of the plane and (hkil) of space
     impl Hkl<3> {
     impl Uvw<3> {
     pub const fn to_hkl(self) -> Hkl<3> {

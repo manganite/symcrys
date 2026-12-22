@@ -11,16 +11,17 @@ conventions, ["Settings"](conventions.md#settings).
 
 ## The settings of a group
 
-A setting has its number, its short and its full Hermann–Mauguin symbol, and knows whether it is
-the standard setting. The positions of the full symbol, separated by spaces, follow the symmetry
+A setting has its number, its short and its full Hermann–Mauguin symbol, and knows whether it is the
+standard setting. The positions of the full symbol, separated by spaces, follow the symmetry
 directions of the coordinate system of the setting; how the symbols are written is stated in the
 conventions, ["Symbols"](conventions.md#symbols), "Full symbols" and "Short symbols". Several
 settings of a group can share one short symbol: those of a monoclinic class, those of `3` and `-3`,
 and the standard setting and the setting with rhombohedral axes of a trigonal grey or
-black-and-white group (`32'`). So the settings of a crystal class or of a magnetic point group also
-tell their axes: the unique axis of a monoclinic setting, and the axes, hexagonal or rhombohedral,
-of a trigonal or hexagonal one. The settings of a hexagonal group all have hexagonal axes; the
-settings of the other groups have neither.
+black-and-white group (`32'`; [Magnetic point groups, "The settings of a black-and-white
+group"](magnetic-point-groups.md#the-settings-of-a-black-and-white-group)). So the settings of a
+crystal class or of a magnetic point group also tell their axes: the unique axis of a monoclinic
+setting, and the axes, hexagonal or rhombohedral, of a trigonal or hexagonal one. The settings of a
+hexagonal group all have hexagonal axes; the settings of the other groups have neither.
 
 ```{example} settings_of_a_group
 ```
