@@ -349,7 +349,7 @@ pub fn uvw_to_uvtw(
     )?)
 }
 
-/// The four Miller–Bravais indices a caller passes, separately or as an array.
+/// The four Bravais–Miller indices a caller passes, separately or as an array.
 fn four(
     values: [&JsValue; 4],
     names: [&str; 4],
@@ -371,7 +371,7 @@ fn four_of(value: &[f64], name: &str, operation: &'static str) -> Result<[i64; 4
     let n = v.len();
     v.try_into().map_err(|_| {
         Refusal::Range(format!(
-            "{operation}: {}, and Miller–Bravais indices are four: pass 4 entries",
+            "{operation}: {}, and Bravais–Miller indices are four: pass 4 entries",
             entries_in(n, name)
         ))
     })

@@ -414,8 +414,9 @@ export class Uvw {
 }
 
 /**
- * A face (hkil) of hexagonal axes: the Miller–Bravais indices, with i = −(h + k) (Frank,
- * _Acta Cryst._ **18**, 862 (1965), Eqs. (21)–(22), p. 864). Immutable; written `(1-100)`.
+ * A face (hkil) of hexagonal axes: the Bravais–Miller indices, also called Miller–Bravais
+ * indices, with i = −(h + k) (Frank, _Acta Cryst._ **18**, 862 (1965), Eqs. (21)–(22), p. 864).
+ * Immutable; written `(1-100)`.
  *
  * @see {@link https://docs.rs/symcrys/latest/symcrys/struct.Hkil.html | Hkil} of the crate.
  * @example
@@ -576,7 +577,7 @@ export class Hkil {
 }
 
 /**
- * A direction `[uvtw]` of hexagonal axes: the Miller–Bravais indices, with t = −(u + v), in their
+ * A direction `[uvtw]` of hexagonal axes: the Bravais–Miller indices, with t = −(u + v), in their
  * smallest integers or not (Frank, _Acta Cryst._ **18**, 862 (1965), Eqs. (19)–(20), p. 864).
  * Immutable; written `[2-1-10]`.
  *
