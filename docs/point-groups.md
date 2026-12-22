@@ -57,11 +57,11 @@ operation without translation, written by `toString()`.
 
 A lattice direction [uvw] and a face (hkl) are given by their indices in the basis of the setting,
 written in brackets and read from that text; in the plane a direction [uv] and an edge (hk), on
-the line a single index. With hexagonal axes a face also has the Bravais–Miller indices (hkil), with
-i = −(h + k), and a direction the four indices [uvtw]; symcrys converts both ways. An operation W
-carries a direction onto W·[uvw] and a face onto W⁻ᵀ·(hkl). The zone axis of two faces is the
-direction that lies in both. The text forms, the conversion into four indices and the sign of the
-zone axis are stated in the conventions,
+the line a single index. With hexagonal axes a face also has the Bravais–Miller indices (hkil) and
+a direction the four indices [uvtw]; symcrys converts both ways. An operation carries a direction
+and a face onto their images, and two faces that are not parallel have a zone axis. The text forms,
+the conversion into four indices, the action of an operation on a face and the sign of the zone
+axis are stated in the conventions,
 [`docs/conventions.md`, "Indices"](https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md#indices).
 
 ```{example} directions_and_faces
@@ -110,9 +110,11 @@ equivalent to it, its multiplicity, is the order of the group divided by the ord
 symmetry; a face is general where the identity alone maps it onto itself. The operations of a site
 symmetry form a point group of their own, which symcrys identifies as a group of the catalogue of
 the same dimension: its key, the setting whose operations they are where there is one, and a change
-of basis (P, 0) that carries the standard setting of that group onto them, the columns of P⁻¹ being
-the basis vectors of its standard setting in the basis of the setting asked. How the change is
-chosen where no setting has the operations is stated in the conventions,
+of basis that carries the standard setting of that group onto them. The example prints the basis
+vectors of that standard setting in the basis of `321`. The change and how it is chosen where no
+setting has the operations are stated at
+<a href="rust/symcrys/struct.Identified.html#method.change_from_standard">the change of an
+identified group</a> and in the conventions,
 [`docs/conventions.md`, "Groups of a list of operations"](https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md#groups-of-a-list-of-operations).
 
 In `321`, the face (0001) is kept by the threefold axis: its face symmetry is `3`, in the setting
@@ -249,8 +251,8 @@ rhombohedron and the hexagonal prism; in `b` the trigonal prism and in `a` the p
 `crystal_forms()` of a setting of a crystal class, a plane point group or a point group of the
 line gives a slice of `CrystalForm<N>`, whose methods are `letter()`, `multiplicity()`,
 `face_symmetry_symbol()`, `face_symmetry_operations()`, `is_basic()`, `form_type()` and
-`miller_indices()`, a `SymbolicIndices<N>` written by `Display`; `substitute(values)` gives one
-face of the form for values of h, k and l.
+`miller_indices()`, a `SymbolicIndices<N>` written by `Display`; `substitute(values)`, of an
+`Hkl<N>` of values of h, k and l, gives one face of the form.
 ````
 
 ````{tab-item} Python
@@ -260,7 +262,7 @@ face of the form for values of h, k and l.
 line gives a list of {py:class}`~symcrys.CrystalForm`, whose methods are `letter()`,
 `multiplicity()`, `face_symmetry_symbol()`, `face_symmetry_operations()`, `is_basic()`,
 `form_type()` and `miller_indices()`, a {py:class}`~symcrys.SymbolicIndices` written by `str()`;
-`substitute(values)` gives one face of the form for values of h, k and l.
+`substitute(values)`, of an `Hkl` of values of h, k and l, gives one face of the form.
 ````
 
 ````{tab-item} TypeScript
@@ -269,8 +271,8 @@ line gives a list of {py:class}`~symcrys.CrystalForm`, whose methods are `letter
 `crystalForms()` of a setting of a crystal class, a plane point group or a point group of the line
 gives an array of `CrystalForm`, whose methods are `letter()`, `multiplicity()`,
 `faceSymmetrySymbol()`, `faceSymmetryOperations()`, `isBasic()`, `formType()` and
-`millerIndices()`, a `SymbolicIndices` written by `toString()`; `substitute(values)` gives one face
-of the form for values of h, k and l.
+`millerIndices()`, a `SymbolicIndices` written by `toString()`; `substitute(values)`, of an `Hkl` of
+values of h, k and l, gives one face of the form.
 ````
 `````
 
@@ -280,9 +282,8 @@ The type of a form is one of the 47 types of crystal form of ITA Table 3.2.1.3 (
 its names, its number of faces and its eigensymmetry, the symmetry of the form as a polyhedron of
 its own (ITA 2016 § 3.2.1.2.2, p. 723). A form whose eigensymmetry is higher than the point group
 is noncharacteristic: the hexagonal prism of 32 has six faces of face symmetry 1 and the
-eigensymmetry `6/mmm`. The text form of a type is its first name with its words joined by `-`; an
-eigensymmetry is written as the symbol of its crystal class (`-6m2` where ITA prints `-62m`), or
-`∞m` and `∞/mm` for the pedion and the pinacoid, as the conventions state in
+eigensymmetry `6/mmm`. The example prints `-6m2` where ITA prints `-62m`; the text forms of the
+types and of their eigensymmetries are stated in the conventions,
 [`docs/conventions.md`, "Crystal forms"](https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md#crystal-forms).
 
 ```{example} crystal_form_types
@@ -324,9 +325,9 @@ an `Eigensymmetry`, written by `Eigensymmetry.format(x)`.
 In the plane a face is an edge (hk), with hexagonal axes written with the three indices (hki), and
 the crystal forms are the edge forms of ITA Table 3.2.3.1 (pp. 742–744), of ten types; the two
 settings of `3m` differ in the first edges of their forms. On the line a face is a point h of the
-line, written `1`: a point group of one dimension has a pedion, one point, or a pinacoid, the points
-h and −h. Print lists no forms of the line; they follow the rule of the other dimensions, as the
-conventions state in
+line: a point group of one dimension has a pedion, one point, or a pinacoid, the points h and −h,
+and the first face of each form is written `1`. Print lists no forms of the line; they follow the
+rule of the other dimensions, as the conventions state in
 [`docs/conventions.md`, "Groups of one dimension"](https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md#groups-of-one-dimension).
 
 ```{example} edge_and_line_forms
@@ -335,11 +336,11 @@ conventions state in
 ## Angles
 
 An angle between two faces or two directions depends on the metric of the lattice, and is asked of
-a lattice basis. The lattice basis of a setting of a point group is that of a cell with edges of
-length 1 in the Cartesian frame of the crate: with hexagonal axes the hexagonal basis, with an angle
-of 120° between a and b, and c of length 1. The angles that the symmetry fixes, between two faces of
-the hexagonal prism or between a face of the prism and the pinacoid, are those of every crystal of
-the class; the others, such as the angles between the faces of a rhombohedron, depend on the ratio
+a lattice basis. A setting of a point group has a lattice basis of its own
+(<a href="rust/symcrys/struct.Setting.html#method.lattice_basis">the lattice basis of a
+setting</a>), for `321` the hexagonal basis, with 120° between a and b. The angles that the
+symmetry fixes, between two faces of the hexagonal prism or between a face of the prism and the
+pinacoid, are those of every crystal of the class; the others, such as the angles between the faces of a rhombohedron, depend on the ratio
 c/a of the crystal and are asked of the lattice basis of its own cell
 (<a href="rust/symcrys/lattices/struct.CellParameters.html#method.lattice_basis">the lattice basis
 of a cell</a>). Angles are in degrees.
@@ -381,9 +382,8 @@ arrays of coefficients and give a `number`.
 A point group acts on points as well, and its Wyckoff positions are positions of points: those
 that ITA prints in Tables 3.2.3.2 and 3.2.3.1 beside the forms, computed by the rule that gives the
 positions of the groups with translations. Each position has its multiplicity, its letter, its
-oriented site-symmetry symbol and its coordinates, the first and their images; the origin is a
-position of its own, `o`, last, where it is the only point that every operation fixes. The rule,
-its letters and its first coordinates are stated in the conventions,
+oriented site-symmetry symbol and its coordinates, the first and their images. The rule, its
+letters, its first coordinates and the position `o` of the origin are stated in the conventions,
 [`docs/conventions.md`, "Wyckoff positions"](https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md#wyckoff-positions).
 The site symmetry, the Wyckoff position and the orbit of a point are asked of the setting as those
 of a direction are, the point given in exact fractions; a point in floating point is set onto the
@@ -404,7 +404,7 @@ axis along [100], in the position `b`.
 ````{tab-item} Rust
 :sync: rust
 
-`wyckoff_positions()` gives a slice of `WyckoffPosition`, whose methods are `letter()`,
+`wyckoff_positions()` gives a slice of `WyckoffPosition<N>`, whose methods are `letter()`,
 `multiplicity()`, `site_symmetry_symbol()`, `coordinates()`, each a `Coordinates<N>` written by
 `Display`, and `site_symmetry_operations()`. A point is a `Vector<Rational, N>`, exact, or a
 `Vector<f64, N>`; `wyckoff_position(point)`, `site_symmetry(point)` and `orbit(point)` take it.
@@ -416,8 +416,8 @@ axis along [100], in the position `b`.
 `wyckoff_positions()` gives a list of {py:class}`~symcrys.WyckoffPosition`, whose methods are
 `letter()`, `multiplicity()`, `site_symmetry_symbol()`, `coordinates()`, each a
 {py:class}`~symcrys.Coordinates` written by `str()`, and `site_symmetry_operations()`. A point is
-a sequence of `Fraction`, exact, or of `float`; `wyckoff_position(point)`, `site_symmetry(point)`
-and `orbit(point)` take it, and give points as NumPy arrays.
+a sequence of `int` or `Fraction`, exact, or of `float`; `wyckoff_position(point)`,
+`site_symmetry(point)` and `orbit(point)` take it, and give points as NumPy arrays.
 ````
 
 ````{tab-item} TypeScript

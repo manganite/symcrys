@@ -3,6 +3,7 @@
 
 import { CrystalClass, Hkil, Uvw } from 'symcrys';
 
+// Each angle is printed to one decimal, as the page shows it.
 const basis = CrystalClass.of('32').standardSetting().latticeBasis();
 for (const [first, second] of [['(10-10)', '(01-10)'], ['(10-10)', '(0001)']]) {
   const angle = basis.angleBetweenFaces(Hkil.parse(first).toHkl(), Hkil.parse(second).toHkl());

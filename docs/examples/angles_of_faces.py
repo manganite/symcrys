@@ -4,6 +4,7 @@ setting: the hexagonal basis, whose angle between a and b is 120°."""
 from symcrys import Hkil, Uvw
 from symcrys.crystal_classes import CrystalClass
 
+# Each angle is printed to one decimal, as the page shows it.
 basis = CrystalClass("32").standard_setting().lattice_basis()
 for first, second in [("(10-10)", "(01-10)"), ("(10-10)", "(0001)")]:
     angle = basis.angle_between_faces(Hkil(first).to_hkl(), Hkil(second).to_hkl())

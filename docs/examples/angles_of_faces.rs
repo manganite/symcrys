@@ -4,6 +4,7 @@
 use symcrys::crystal_classes::CrystalClass;
 use symcrys::{Hkil, Uvw};
 
+// Each angle is printed to one decimal, as the page shows it.
 fn main() -> Result<(), symcrys::Error> {
     let basis = "32"
         .parse::<CrystalClass>()?
