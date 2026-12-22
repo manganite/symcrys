@@ -3,9 +3,8 @@
 The conventions of the crate: keys, symbols, settings, frames, orders, tolerances and the names of
 tensors and their properties, each with its print anchor. They are decided in this repository
 (`GUIDE.md` §2) and worded as what holds; where print states no rule, the rule is the crate's and
-says so. What a result is, is in the rustdoc of its item; the text of its module names the sections
-here that fix its conventions. Where the code does not follow a convention yet, an issue or the epic
-of a plan lists it (`GUIDE.md` §7).
+says so. What a result is, is in the rustdoc of its item. Where the code does not follow a
+convention yet, an issue or the epic of a plan lists it (`GUIDE.md` §7).
 
 ## Sources
 
@@ -662,18 +661,19 @@ Part 7, "Symmetry operations").
   at p in the old coordinates. Points x′ = P⁻¹(x − p), directions P⁻¹[uvw], Miller indices
   (hkl)P, the metric PᵀGP, operations W′ = P⁻¹WP, w′ = P⁻¹(w + (W − I)p) (§ 1.5.2, pp. 83–85).
   det P may be negative.
-- **Cells of a lattice** are named as ITA Table 1.5.1.1 (pp. 77–80) names them; the Bravais lattices
-  by their symbols (ITA Table 1.3.4.1, p. 39; the plane: Table 2.1.1.1, p. 143). The first cell of
-  each kind is convention data, as ITA defines it; the others follow by rules (the comment of the
-  module `basis/cells.rs`). A Bravais lattice is centred where its conventional cell holds more than
-  one lattice point, by the centring type of the second letter of its symbol (ITA Table 2.1.1.2, p.
-  144; `S` stands for C, A, B or I, Table 2.1.1.1, p. 143, footnote ¶). ITA gives `hR` two
-  descriptions (Table 2.1.1.1); the conventional cell of the crate is the triple obverse cell of
-  hexagonal axes, rhombohedrally centred with three lattice points (Table 2.1.1.2, p. 144), so that
-  `hR` is centred. The three monoclinic cells of an `hR` lattice with one centring, C₁–C₃ and A₁–A₃,
-  are numbered by their unique axis, not as cell choices: they are centred alike, their unique axes
-  the three twofold axes of the lattice (ITA Figs. 1.5.1.9, 1.5.1.10, p. 82), where a cell choice of
-  a monoclinic lattice keeps the unique axis and changes the centring. This naming is the crate's.
+- **Cells of a lattice** are named as ITA Table 1.5.1.1 (pp. 77–80) names them; the Bravais
+  lattices by their symbols (ITA Table 1.3.4.1, p. 39; the plane: Table 2.1.1.1, p. 143). The
+  first cell of each kind is convention data, as ITA defines it; the others follow by rules
+  (the comment of the module `basis/cells.rs`). A Bravais lattice is centred where its conventional
+  cell holds more than one lattice point, by the centring type of the second letter of its symbol (ITA
+  Table 2.1.1.2, p. 144; `S` stands for C, A, B or I, Table 2.1.1.1, p. 143, footnote ¶). ITA
+  gives `hR` two descriptions (Table 2.1.1.1); the conventional cell of the crate is the triple
+  obverse cell of hexagonal axes, rhombohedrally centred with three lattice points (Table 2.1.1.2,
+  p. 144), so that `hR` is centred. The three monoclinic cells of an `hR` lattice with one
+  centring, C₁–C₃ and A₁–A₃, are numbered by their unique axis, not as cell choices: they are
+  centred alike, their unique axes the three twofold axes of the lattice (ITA Figs. 1.5.1.9,
+  1.5.1.10, p. 82), where a cell choice of a monoclinic lattice keeps the unique axis and changes
+  the centring. This naming is the crate's.
 - **Text form of a cell.** A cell that ITA Table 1.5.1.1 (pp. 77–79) names by a symbol is written by
   that symbol in ASCII (`C1`, `F2`, `H3`, `D1`, `R1`), the conventional and the primitive cell by
   `conventional` and `primitive`; both are read as every name is ("Names of the vocabulary"), a
@@ -1269,20 +1269,23 @@ for any of them"): the families have none, and their lattice letter is `p`.
 
 A property that a group has if and only if a tensor of a certain kind does not vanish is named
 (`GUIDE.md` §5). The crystal classes have the four time-even properties, the magnetic point groups
-all eight, in this order; the rustdoc of each states what it is. The sections and tables below are
-those of ITC Vol. D where no other source is named; the crystal classes that are pyroelectric,
-gyrotropic (there "optical activity") or piezoelectric are those of ITA Table 3.2.2.1 (p. 738):
+all eight, in this order; the rustdoc of each states what it is. The table gives the print source of
+the definition, in ITC Vol. D where no other is named. The crystal classes that are pyroelectric,
+gyrotropic or piezoelectric are those of ITA Table 3.2.2.1 (p. 738); the magnetic point groups that
+are ferromagnetic, piezomagnetic or magnetoelectric those of ITC Vol. D Tables 1.5.2.4 (p. 113),
+1.5.7.1 (p. 135) and 1.5.8.1 (p. 139), the ferrotoroidic ones those of footnote 3 of § 1.5.8.1
+(p. 140):
 
-| Name              | Tensor                                 | Print source                                                          |
-| ----------------- | -------------------------------------- | --------------------------------------------------------------------- |
-| `pyroelectric`    | rank 1, polar, even                    | § 1.1.4.3, p. 11                                                      |
-| `ferroaxial`      | rank 1, axial, even                    | Gallego et al., _Acta Cryst._ A**75**, 438 (2019), p. 440             |
-| `gyrotropic`      | rank 2, axial, even, symmetric         | § 1.6.5.4, p. 167                                                     |
-| `piezoelectric`   | rank 3, polar, even, symmetric in j, k | § 1.1.4.4.3, p. 12, and § 1.1.4.10.1, p. 24                           |
-| `ferrotoroidic`   | rank 1, polar, odd                     | § 1.5.8.1, p. 139                                                     |
-| `ferromagnetic`   | rank 1, axial, odd                     | § 1.5.1.1, p. 107, and § 1.5.2, p. 110; groups: Table 1.5.2.4, p. 113 |
-| `magnetoelectric` | rank 2, axial, odd                     | § 1.5.8.1 and Table 1.5.8.1, p. 139                                   |
-| `piezomagnetic`   | rank 3, axial, odd, symmetric in j, k  | § 1.5.7.1 and Table 1.5.7.1, p. 134                                   |
+| Name              | Tensor                                 | Print source                                              |
+| ----------------- | -------------------------------------- | --------------------------------------------------------- |
+| `pyroelectric`    | rank 1, polar, even                    | § 1.1.4.4.2, p. 12                                        |
+| `ferroaxial`      | rank 1, axial, even                    | Gallego et al., _Acta Cryst._ A**75**, 438 (2019), p. 440 |
+| `gyrotropic`      | rank 2, axial, even, symmetric         | § 1.6.5.4, p. 171                                         |
+| `piezoelectric`   | rank 3, polar, even, symmetric in j, k | § 1.1.4.4.3, p. 12, and § 1.1.4.10.1, p. 24               |
+| `ferrotoroidic`   | rank 1, polar, odd                     | § 1.5.8.1, p. 140                                         |
+| `ferromagnetic`   | rank 1, axial, odd                     | § 1.5.1.1, p. 107, and § 1.5.2, p. 110                    |
+| `magnetoelectric` | rank 2, axial, odd                     | § 1.5.8, p. 139                                           |
+| `piezomagnetic`   | rank 3, axial, odd, symmetric in j, k  | § 1.5.7.1, p. 134                                         |
 
 - **Names** follow the terms of print: ITC Vol. D for the time-odd properties and for
   `gyrotropic` (ITA Table 3.2.2.1 titles the same classes "optical activity"), ITA and ITC Vol. D

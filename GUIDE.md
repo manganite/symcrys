@@ -254,16 +254,17 @@ bug, which an issue or the epic of a plan lists.
 - **All numeric tolerances and bounds live in the module `tolerances`**; no other module holds a
   magic literal.
 - **Bounds.** Every bound of the module `tolerances` is of one of three kinds, stated in its
-  rustdoc, which gives its derivation as well, since a user of the bound needs it: derived from the
-  mathematics or from the representation of numbers (2⁶³, the largest order of a group of a family),
-  with the derivation and a test where the derivation can be checked (the largest order against the
-  catalogue); a convention of the crate, with its reason in `docs/conventions.md` (`EPSILON`, the
-  bound of degenerate cells); or a threshold of a floating-point algorithm, derived from the
-  precision of binary64, the dimension and the order of the group, and where no bound can be
-  derived, a convention with its reason in `docs/conventions.md` and a test that measures its margin
-  over every group of the catalogue in random orientations. Public are `EPSILON`, `Tolerance` with
-  its kinds, and the bounds a caller meets in a result or an error; the others are `pub(crate)` in
-  the same module.
+  rustdoc: derived from the mathematics or from the representation of numbers (2⁶³, the largest
+  order of a group of a family), with the derivation and a test where the derivation can be
+  checked (the largest order against the catalogue); a convention of the crate, with its reason
+  in `docs/conventions.md` (`EPSILON`, the bound of degenerate cells); or a threshold of a
+  floating-point algorithm, derived from the precision of binary64, the dimension and the order
+  of the group, and where no bound can be derived, a convention with its reason in
+  `docs/conventions.md` and a test that measures its margin over every group of the catalogue in
+  random orientations. Public are `EPSILON`,
+  `Tolerance` with its kinds, and the bounds a caller meets in a result or an error; the others
+  are `pub(crate)` in the same module. The derivation of a bound stays in its
+  rustdoc (§7 names the place of every other anchor).
 - **One cache per kind of result.** An expensive result that the crate computes again for the same
   input is cached once: the resolved settings and the other results of the catalogue in the caches
   of the catalogue, one per kind of result and keyed by its keys, a result of another kind (the
@@ -614,8 +615,9 @@ say how the API is carried over.
   `tests/wording.rs` enforces this.
 - **One description of every public item of the crate: its rustdoc comment.** It says what the user
   gets, and names a print source, last, only where the user needs it to compare or to choose. Every
-  other anchor is in `docs/conventions.md` or in a comment at the data. The doc comment of an item
-  of a binding describes it for its language (§5, "Bindings").
+  other anchor is in `docs/conventions.md` or at the data, in a comment or in the rustdoc of a
+  private item. The doc comment of an item of a binding describes it for its language (§5,
+  "Bindings").
 - **The guide of the site speaks for itself**: it names the standards it follows once, at the front,
   and explains in its own words. A citation with its page stands in the text only where the reader
   compares an output with print, for a fact of experiment or history, or where the literature
