@@ -20,38 +20,53 @@ use crate::math::{Matrix, Rational, Vector};
 use crate::op::AffineOp;
 use std::cmp::Ordering;
 
-/// An inequality a·x ≤ c of an asymmetric unit in the basis of the conventional cell: in the plane
-/// a·x + b·y ≤ c, its coefficients `[a, b]` and its bound c. Those of the asymmetric units the
-/// crate gives are integers without a common factor.
+/// An inequality a·x ≤ c that bounds an asymmetric unit, in the coordinates of the conventional
+/// cell: in the plane a₁x + a₂y ≤ c.
+///
+/// The numbers are integers without a common factor, so that x ≤ 1/2 is 2x ≤ 1. Given by
+/// [`AsymmetricUnit::inequalities`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 #[must_use]
 pub struct Inequality<const N: usize> {
-    /// The coefficients of the coordinates x, y (in space x, y, z).
+    /// The factors a of the coordinates x, y, z, as many as the dimension.
     #[cfg_attr(feature = "serde", serde(with = "crate::serde::array"))]
     pub coefficients: [i64; N],
     /// The bound c.
     pub bound: i64,
 }
 
-/// A facet of an asymmetric unit: a face of one dimension less than the space, on the line (the
-/// plane, the point) of an inequality that holds it with equality.
+/// A side of an asymmetric unit: in the plane an edge, on the line an end point.
+///
+/// Given by [`AsymmetricUnit::facets`].
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[must_use]
 pub struct Facet {
-    /// The index into [`AsymmetricUnit::inequalities`] of the first inequality, in their order,
-    /// that holds the facet with equality.
+    /// The index of the inequality on whose limit the side lies, in
+    /// [`AsymmetricUnit::inequalities`], counted from 0; of several the first.
     pub inequality: usize,
-    /// The indices into [`AsymmetricUnit::vertices`] of the vertices of the facet, ascending; for
-    /// a unit that holds whole lines those of the section, so that a line of a strip has one.
+    /// The indices of the corners on the side, in [`AsymmetricUnit::vertices`], counted from 0 and
+    /// ascending.
+    ///
+    /// An edge that runs to infinity has one, and so has each line of a strip.
     pub vertices: Box<[usize]>,
 }
 
-/// The asymmetric unit of a group as its family prints it: its inequalities, and the convex
-/// region they bound, given by its vertices, its facets and the directions in which it is
-/// unbounded.
+/// The asymmetric unit of a group with translations: a region that holds a point of every orbit,
+/// and two points of one orbit only on its boundary.
+///
+/// It is given by its inequalities and by the region they bound: its vertices, its sides (facets)
+/// and the directions in which it extends to infinity, all exact, in the coordinates of the
+/// conventional cell. Another region would serve as well; this is the one printed for the group.
+/// Given by [`Setting::asymmetric_unit`].
+///
+/// # Printed source
+///
+/// ITA 2016 Chapter 2.2 (pp. 176–192) for the plane groups, ITC Vol. E (2010) Part 2 (pp. 32–38)
+/// for the frieze groups, D. B. Litvin, _Magnetic Space Groups_ (2007), Table 3-1D for the line
+/// groups.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[must_use]
@@ -66,39 +81,44 @@ pub struct AsymmetricUnit<const N: usize> {
 const DATA: &str = "an inequality of an asymmetric unit has small integer coefficients";
 
 impl<const N: usize> AsymmetricUnit<N> {
-    /// The printed inequalities, all of them in their printed order, also those that hold no facet
-    /// (`x ≤ 2/3` of `p3`): a double inequality gives one per bound (0 ≤ x ≤ 1/2: −x ≤ 0, then
-    /// 2x ≤ 1), a bound by a `min` or a `max` one per argument.
+    /// The inequalities that bound the unit, two for a condition such as 0 ≤ x ≤ 1/2: −x ≤ 0 and
+    /// 2x ≤ 1.
+    ///
+    /// They are those printed for the group, also where one touches no side, such as x ≤ 2/3 of
+    /// `p3`.
     #[must_use]
     pub fn inequalities(&self) -> &[Inequality<N>] {
         &self.inequalities
     }
 
-    /// The vertices, exactly, in the basis of the conventional cell; for a unit that holds whole
-    /// lines (a strip) those of its section with the coordinates of the free columns of its
-    /// inequalities 0. In the plane in the order of the boundary, counter-clockwise (from a
-    /// towards b): for a bounded unit from the vertex with the smallest y and, of those, the
-    /// smallest x; for an unbounded one with an edge from the vertex where the boundary comes in
-    /// from infinity. Vertices that share no edge (those of a strip, or a single one) and those of
-    /// every other dimension are ordered by the last coordinate, then by the one before it (on the
-    /// line by x).
+    /// The corners of the unit, in the plane counter-clockwise (from a towards b), on the line its
+    /// end points.
+    ///
+    /// In the plane they begin with the lowest corner, the smallest y and then the smallest x; in a
+    /// half-strip with the corner where the boundary comes in from infinity. A strip has no
+    /// corners: given is the point with y = 0 on each of its two lines, 0,0 and 1,0 for 0 ≤ x ≤ 1.
+    // The vertices of a region that holds whole lines are those of its section with the coordinates
+    // of the free columns of its inequalities 0; vertices that share no edge, and those of every
+    // other dimension than the plane, are ordered by the last coordinate, then by the one before it
+    // (`docs/conventions.md`, "Asymmetric units").
     #[must_use]
     pub fn vertices(&self) -> &[Vector<Rational, N>] {
         &self.vertices
     }
 
-    /// The facets, in the order of their inequalities: on the line the end points, in the plane
-    /// the edges (segments and rays, and for a strip its two lines), in space the faces.
+    /// The sides of the unit, in the order of their inequalities: in the plane its edges, those
+    /// that run to infinity included, on the line its end points.
     #[must_use]
     pub fn facets(&self) -> &[Facet] {
         &self.facets
     }
 
-    /// The directions in which the unit is unbounded, the edges of the cone of its unbounded
-    /// directions, each the shortest integer vector along it and in its sense, ordered as the
-    /// vertices are in every dimension but the plane; empty for a bounded unit (`0, 1` for the
-    /// half-strip 0 ≤ x ≤ 1/2, 0 ≤ y of `p2mm`; `0, 1` and `0, −1` for the strip 0 ≤ x ≤ 1 of
-    /// `p1`).
+    /// The directions in which the unit extends to infinity, each the shortest integer vector along
+    /// it; empty for a bounded unit.
+    ///
+    /// A half-strip of a frieze group has one, 0,1; a strip has both senses, 0,−1 and 0,1.
+    // The edges of the cone of the unbounded directions, ordered by the last coordinate, then by
+    // the one before it.
     #[must_use]
     pub fn directions(&self) -> &[Vector<i64, N>] {
         &self.directions
@@ -276,19 +296,12 @@ fn dot<const N: usize>(a: &[i64; N], d: &[i64; N]) -> i64 {
 }
 
 impl<K: AffineGroupKey> Setting<K> {
-    /// The asymmetric unit as the family prints it in the block "Asymmetric unit": its inequalities
-    /// in their printed order, and the convex region they bound, its vertices, facets and the
-    /// directions in which it is unbounded; in the basis of the conventional cell.
+    /// The asymmetric unit of a group with translations: a region that holds a point of every
+    /// orbit, and two points of one orbit only on its boundary.
     ///
-    /// - The plane groups: ITA 2016 Chapter 2.2, pp. 176–192 (§ 2.1.3.8, pp. 159–160). `p3`:
-    ///   0 ≤ x ≤ 2/3; 0 ≤ y ≤ 2/3; x ≤ (1 + y)/2; y ≤ min(1 − x, (1 + x)/2), with the vertices
-    ///   0,0; 1/2,0; 2/3,1/3; 1/3,2/3; 0,1/2.
-    /// - The frieze groups: ITC Vol. E (2nd ed., 2010) Part 2, pp. 32–38 (§ 1.2.8.1, p. 15). The
-    ///   translations of a frieze are those of a line: Vol. E bounds x between 0 and an upper limit
-    ///   and y, where at all, from below by 0, so that the unit is a strip or a half-strip. `p2mm`:
-    ///   0 ≤ x ≤ 1/2; 0 ≤ y, with the vertices 0,0; 1/2,0 and the direction 0,1.
-    /// - The line groups: D. B. Litvin, _Magnetic Space Groups_ (2007), Table 3-1D. `pm`:
-    ///   0 ≤ x ≤ 1/2.
+    /// It is given by inequalities in the coordinates of the conventional cell, and by its
+    /// vertices, edges and unbounded directions: that of `p2mm` as a plane group is a rectangle,
+    /// 0 ≤ x ≤ 1/2, 0 ≤ y ≤ 1/2, as a frieze group the half-strip 0 ≤ x ≤ 1/2, 0 ≤ y.
     ///
     /// ```
     /// use symcrys::frieze_groups::FriezeGroup;

@@ -94,10 +94,11 @@ impl AsymmetricUnit<2> {
             })
     }
 
-    /// Per edge between consecutive vertices, from vertex i to vertex i + 1 (for a bounded unit
-    /// also from the last to the first), the index into [`inequalities`](Self::inequalities) of the
-    /// first inequality that holds both of its ends with equality; empty for a strip, whose
-    /// vertices share no edge.
+    /// For each edge of a unit of the plane between two successive [`vertices`](Self::vertices),
+    /// the index of its inequality, counted from 0.
+    ///
+    /// Edge i runs from vertex i to vertex i + 1, in a bounded unit the last one back to the first.
+    /// A strip has no edge between vertices, and the list is empty.
     #[must_use]
     pub fn edges(&self) -> Vec<usize> {
         let n = self.vertices.len();

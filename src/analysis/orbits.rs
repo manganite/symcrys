@@ -60,16 +60,15 @@ mod sealed {
     }
 }
 
-/// What a group acts on, of which it is asked the site symmetry ([`SiteSymmetry`]) and the orbit
-/// ([`OrbitEntry`]): a lattice direction [`Uvw`] or a face [`Hkl`] under a point group
-/// ([`Direction`]); a point, exact ([`Vector<Rational, N>`]) or in floating point
-/// ([`Vector<f64, N>`]), under a group of every rank of lattice ([`Point`]); a Cartesian direction
-/// ([`Vector<f64, N>`]) under a [`CartesianGroup`](crate::CartesianGroup).
+/// What a group acts on: a lattice direction [`Uvw`], a face [`Hkl`], or a point given by its
+/// coordinates.
 ///
-/// The trait is sealed: the kinds are those of the crate.
+/// Site symmetry and orbits are asked of it. A point is exact, a [`Vector<Rational, N>`](Vector),
+/// or in floating point, a [`Vector<f64, N>`](Vector), which is also a direction in Cartesian
+/// coordinates where a [`CartesianGroup`](crate::CartesianGroup) is asked. The trait is sealed:
+/// these types alone have it.
 pub trait Site: sealed::Site {
-    /// The lattice translation that makes an operation fix the site
-    /// ([`SiteSymmetry::translations`]): a [`Vector<i64, N>`] of the dimension N of the site.
+    /// A lattice translation of the dimension of the site, a [`Vector<i64, N>`].
     type Translation: Copy + Eq + std::fmt::Debug;
 }
 
@@ -85,11 +84,11 @@ macro_rules! site {
 
 site!(Uvw<N>, Hkl<N>, Vector<Rational, N>, Vector<f64, N>);
 
-/// A direction a point group acts on: a lattice direction [`Uvw`] or a face [`Hkl`], each in the
-/// basis of a setting; in the plane (`N` = 2) a lattice direction `[uv]` or an edge (hk). Its
-/// length matters: `[220]` is not `[110]`.
+/// A lattice direction or a face, [`Uvw`] or [`Hkl`]; in the plane a direction `[uv]` or an edge
+/// (hk).
 ///
-/// The trait is sealed: the kinds are those of the crate.
+/// It is kept as given: `[220]` stays `[220]`, and so do its images. The trait is sealed: these
+/// types alone have it.
 pub trait Direction<const N: usize>:
     sealed::Direction<N>
     + Site<Translation = Vector<i64, N>>
@@ -140,27 +139,17 @@ impl<const N: usize> sealed::Direction<N> for Hkl<N> {
 
 impl<const N: usize> Direction<N> for Hkl<N> {}
 
-/// The site symmetry of a site ([`Site`]) under a group: the operations of the group that map it
-/// onto itself, a subgroup, each with the lattice translation that makes it fix the site, and the
-/// site-symmetry group they form ([`group`](Self::group)), whose point group
-/// [`point_group`](Self::point_group) identifies. `O` is the operation of the group asked: a
-/// [`PointOp`] of a point group and of the point group of a group with translations, an
-/// [`AffineOp`](crate::AffineOp) of a group with translations, a
-/// [`CartesianOp`](crate::CartesianOp) of a [`CartesianGroup`](crate::CartesianGroup), each with
-/// the time reversal of its group.
+/// The site symmetry of a direction, a face or a point under a group: which operations leave it
+/// unchanged, the group they form, and the number of equivalent sites.
 ///
-/// - **A lattice direction or a face** under a point group, or under the point group of a group
-///   with translations ([`PointGroupMap`]): the operations W with W·`[uvw]` = `[uvw]`
-///   (W⁻ᵀ·(hkl) = (hkl) for a face), decided exactly.
-/// - **A point** under a group of every rank of lattice, a point group (r = 0) included: the
-///   operations (W, w) with W·x + w = x modulo the lattice (W·x = x for a point group).
-/// - **A Cartesian direction** under a [`CartesianGroup`](crate::CartesianGroup): the elements of
-///   the group made exact that fix the direction set onto its symmetry element.
-///
-/// Time reversal moves neither a direction nor a point, so in a magnetic group an operation fixes
-/// one with or without it: the site symmetry of a point under a magnetic group holds its own
-/// operations that fix the point, primed or not, decided on them with the symmetry elements of its
-/// family group F ([`Setting::family_group_map`]), which time reversal does not change.
+/// Given by [`Setting::site_symmetry`], [`PointGroupMap::site_symmetry`],
+/// [`AffineGroup::site_symmetry`](crate::AffineGroup::site_symmetry) and
+/// [`CartesianGroup::site_symmetry`](crate::CartesianGroup::site_symmetry). `X` is the type of the
+/// site and `O` that of the operations of the group: [`PointOp`], [`AffineOp`](crate::AffineOp) or
+/// [`CartesianOp`](crate::CartesianOp).
+// Time reversal moves neither a direction nor a point: the site symmetry of a point under a
+// magnetic group holds its own operations that fix the point, primed or not, decided on them with
+// the symmetry elements of its family group F, which time reversal does not change.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
@@ -174,43 +163,42 @@ impl<const N: usize> Direction<N> for Hkl<N> {}
 )]
 #[must_use]
 pub struct SiteSymmetry<X: Site, O> {
-    /// The site set onto its symmetry element: a lattice direction, a face and an exact point as
-    /// given, an exact point modulo the lattice of a group with translations, its periodic
-    /// coordinates in [0, 1) (for a frieze group x in [0, 1), y as it is). A point in floating
-    /// point is set onto the symmetry element it lies on within the tolerance (for a setting, the
-    /// element of its Wyckoff position, for a magnetic group one of its family group F), which
-    /// removes its deviation; the point set onto its element is exact, then each coordinate
-    /// correctly rounded: one below the subnormal range becomes zero, and a periodic one that
-    /// rounds to 1 is written 0, with the translations of that representative. A Cartesian
-    /// direction is the unit vector set onto its element.
+    /// The site itself: a direction or a face as it was given, a point in a group with translations
+    /// as its translate in the cell, with coordinates along the lattice in [0, 1).
+    ///
+    /// A point in floating point is the one moved onto the symmetry element it lies on within the
+    /// tolerance; a direction in Cartesian coordinates is moved alike, and a unit vector.
+    // The point set onto its element is exact, then each coordinate correctly rounded: one below
+    // the subnormal range becomes zero, and a periodic one that rounds to 1 is written 0, with the
+    // translations of that representative.
     pub site: X,
-    /// The 0-based indices of the operations, ascending: in [`operations`](Setting::operations) of
-    /// a setting, in [`operations`](PointGroupMap::operations) of the point group of a group with
-    /// translations, in [`reduced_operations`](crate::AffineGroup::reduced_operations) of a
-    /// caller's group, in [`exact_operations`](crate::CartesianGroup::exact_operations) of a
-    /// Cartesian group.
+    /// The operations that leave the site unchanged: their indices, counted from 0 and ascending.
+    ///
+    /// They count in the list of the operations of the group asked: [`Setting::operations`],
+    /// [`PointGroupMap::operations`],
+    /// [`AffineGroup::reduced_operations`](crate::AffineGroup::reduced_operations) or
+    /// [`CartesianGroup::exact_operations`](crate::CartesianGroup::exact_operations).
     pub operations: Vec<usize>,
-    /// The site-symmetry group: per operation (W, w), in the same order, the operation that fixes
-    /// the site, (W, w + t) with the translation t of [`translations`](Self::translations), with
-    /// its time reversal; for a point of a group with translations its operations fix the point
-    /// itself, not only modulo the lattice (a point in floating point as it is set onto its
-    /// element, before its coordinates are rounded). Of a direction, a point under a point group
-    /// and a Cartesian direction, the operation itself.
+    /// The site-symmetry group: the operations that leave the site unchanged, in the order of
+    /// [`operations`](Self#structfield.operations).
+    ///
+    /// In a group with translations each is taken with the lattice translation that brings the
+    /// point back ([`translations`](Self#structfield.translations)), so that it leaves the point
+    /// itself unchanged, not only modulo the lattice.
     pub group: Vec<O>,
-    /// Per operation (W, w), in the same order, the lattice translation t
-    /// ([`Site::Translation`], a [`Vector<i64, N>`]) with W·x + w + t = x: the operations of the
-    /// site-symmetry group are (W, w + t) ([`group`](Self::group)). The zero vector where the
-    /// lattice has rank 0: under a point group, a Cartesian group, and for a direction, which the
-    /// point group answers.
+    /// For each operation, in the same order, the lattice translation that brings the image of the
+    /// point back onto it: t with W·x + w + t = x.
+    ///
+    /// It is zero for a direction or a face, and in a point group.
     pub translations: Vec<X::Translation>,
-    /// The number of sites equivalent to it: the order of the group divided by the order of the
-    /// site symmetry. Of a point under a group with translations, the order of the group modulo its
-    /// lattice, so the number per cell of the lattice, the centring included: of ℤᴺ for a group
-    /// with a lattice of full rank and a caller's group (in a supercell, every translation besides
-    /// ℤᴺ), per period a of ℤa for a frieze group.
+    /// The number of equivalent sites, the length of the orbit: the order of the group divided by
+    /// that of the site symmetry.
+    ///
+    /// In a group with translations it counts the points in one cell, in a frieze group those in
+    /// one period a.
     pub multiplicity: usize,
-    /// Whether it lies in the general position: every operation of its site symmetry is the
-    /// identity, with or without time reversal.
+    /// Whether the site is in general position: only the identity leaves it unchanged, in a grey
+    /// group also the identity combined with time reversal, 1′.
     pub is_general: bool,
 }
 
@@ -274,24 +262,13 @@ where
     T: PointGroups<N>,
     W: TranslationPart<N>,
 {
-    /// The point group of the site-symmetry group: its linear parts, each with its time reversal,
-    /// identified as a point group of the catalogue of the dimension of the site ([`Identified`]),
-    /// as [`AffineGroup::point_group`](crate::AffineGroup::point_group) identifies the linear
-    /// parts of a caller's operations, with the change of basis (P, 0) that carries its standard
-    /// setting onto them and the correspondence, read from [`group`](Self::group) in its order,
-    /// that of [`operations`](Self::operations). A magnetic group gives a magnetic point group,
-    /// white, grey or black-and-white, the time reversal of each operation kept: the magnetic
-    /// point group of a face (hkl) of a magnetic crystal, whose tensor forms are those of the
-    /// surface. Of a point of a group with translations the site-symmetry group is affine, and its
-    /// point group the linear parts (ITA 2016 § 1.3.3.1, p. 28): the change is one of the basis,
-    /// (P, 0), and the point group acts about the point [`site`](Self::site)
-    /// (`docs/conventions.md`, "Groups of a list of operations"). For the positions about the
-    /// site, the change (P, −P·x), with x the point, carries the operations of the standard
-    /// setting as affine operations (W, 0) onto those of [`group`](Self::group): onto P⁻¹WP and
-    /// P⁻¹(W − I)(−P·x) = x − P⁻¹WP·x (ITA 2016 § 1.5.2, p. 84); for a point in floating point x is
-    /// the point set onto its element, exact, of which [`site`](Self::site) holds the rounded
-    /// coordinates. The point group of a site of a frieze group is a plane point group, that of a
-    /// point of the line a point group of one dimension.
+    /// The point group of the site symmetry, identified, with the change of basis from its standard
+    /// setting.
+    ///
+    /// That of a face is the point group of the surface with this face, and its tensors are those
+    /// of the surface; in a magnetic crystal it is a magnetic point group: `m'm'2` for the surface
+    /// (001) of `m'm'm`. That of a point in a group with translations is the group of the linear
+    /// parts, which acts about the point.
     ///
     /// ```
     /// use symcrys::{Hkl, Setting};
@@ -326,20 +303,18 @@ where
     ///
     /// # Errors
     ///
-    /// [`Error::Overflow`] where an entry of the change or of its inverse does not fit, which only
-    /// the matrices of a caller's group can reach. A site symmetry the crate made always has a
-    /// group; one made otherwise (its fields are public) is refused where its linear parts are no
-    /// group: [`Error::NotGroup`] with the first defect (the identity missing, an operation
-    /// twice, a product missing), and [`Error::OrderExceeded`] beyond the largest order of a
-    /// group of the family of its point group:
-    /// [`CRYSTAL_CLASS_ORDER`](crate::tolerances::CRYSTAL_CLASS_ORDER),
-    /// [`MAGNETIC_POINT_GROUP_ORDER`](crate::tolerances::MAGNETIC_POINT_GROUP_ORDER),
-    /// [`PLANE_POINT_GROUP_ORDER`](crate::tolerances::PLANE_POINT_GROUP_ORDER) or
-    /// [`LINE_POINT_GROUP_ORDER`](crate::tolerances::LINE_POINT_GROUP_ORDER).
+    /// [`Error::Overflow`] where an entry of the change does not fit, which needs a caller's group
+    /// with large matrices. [`Error::NotGroup`] or [`Error::OrderExceeded`] for a value whose
+    /// fields were set by hand to operations that form no group.
     ///
     /// # Panics
     ///
     /// Never: the linear part of every operation is unimodular, as its constructor checks.
+    // For the positions about the site, the change (P, −P·x), with x the point, carries the
+    // operations of the standard setting as affine operations (W, 0) onto those of the group
+    // (ITA 2016 § 1.5.2, p. 84); the linear parts are the image of the homomorphism (W, w) ↦ W
+    // (§ 1.3.3.1, p. 28). For a point in floating point x is the exact point set onto its element,
+    // of which `site` holds the rounded coordinates.
     pub fn point_group(&self) -> Result<Identified<T::Key, N>> {
         crate::error::named("SiteSymmetry::point_group", || {
             let linear: Vec<PointOp<N, T>> = self
@@ -360,22 +335,26 @@ where
     }
 }
 
-/// One site of the orbit of a site ([`Site`]), with the operations that map the given site onto
-/// it, a left coset g·H of its site symmetry H.
+/// One member of the orbit of a direction, a face or a point: an image of it, and the operations
+/// that map it there.
+///
+/// Given by [`Setting::orbit`], [`PointGroupMap::orbit`],
+/// [`AffineGroup::orbit`](crate::AffineGroup::orbit) and
+/// [`CartesianGroup::orbit`](crate::CartesianGroup::orbit). `X` is the type of the site.
+// The operations are a left coset g·H of the site symmetry H of the given site.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 #[must_use]
 pub struct OrbitEntry<X> {
-    /// The image: of a lattice direction or a face exactly as the operations give it; of a point
-    /// modulo the lattice, in [0, 1)ᴺ (for a frieze group x in [0, 1), y as it is), exact for an
-    /// exact point, for a point in floating point the image of the point set onto its symmetry
-    /// element, exact, then each coordinate correctly rounded (one below the subnormal range
-    /// becomes zero, and one that rounds to 1 is written 0); of a Cartesian direction the image of
-    /// the direction set onto its element, a unit vector.
+    /// The image: of a direction or a face with its indices not reduced, of a point in a group with
+    /// translations its translate in the cell, with coordinates along the lattice in [0, 1).
+    // In floating point the image of the point set onto its element, exact, then each coordinate
+    // correctly rounded: one below the subnormal range becomes zero, and one that rounds to 1 is
+    // written 0.
     pub image: X,
-    /// The 0-based indices of the operations that map the given site onto it, ascending, in the
-    /// operations of the group as for [`SiteSymmetry::operations`].
+    /// The operations that map the given site onto the image: their indices, counted from 0 and
+    /// ascending, in the same list as [`SiteSymmetry::operations`].
     pub operations: Vec<usize>,
 }
 
@@ -564,23 +543,26 @@ type PositionWithOf<K, const N: usize> =
 type ListedOf<K> = <<K as Operations>::Operation as family::Listed<K>>::Position;
 
 impl<K: CatalogueKey + Operations> Setting<K> {
-    /// The site symmetry of a site, decided by the operations of the setting.
+    /// The site symmetry of a direction, a face or a point: the operations of the group that leave
+    /// it unchanged.
     ///
-    /// - **A direction under a point group** ([`PointGroupKey`]): of a lattice direction or a face,
-    ///   an edge in the plane ([`Direction`]), decided exactly: the operations W with W·`[uvw]` =
-    ///   `[uvw]` (W⁻ᵀ·(hkl) = (hkl) for a face, its face symmetry, ITA 2016 § 3.2.1.2.2, pp.
-    ///   722–723), also where another image would not fit, each with the zero translation. Time
-    ///   reversal does not change a direction, so in a magnetic point group an operation counts
-    ///   with or without it.
-    /// - **A point** ([`Point`]) under a point group or a group with translations
-    ///   ([`AffineGroupKey`](crate::AffineGroupKey)): the operations that map it onto itself,
-    ///   W·x = x for a point group, W·x + w = x modulo the lattice for a group with translations,
-    ///   each with the lattice translation that makes it fix the point (the zero vector for a
-    ///   point group); for a frieze group modulo ℤa, x in [0, 1), y as it is. An exact point is
-    ///   decided exactly; a point in floating point within the tolerance
-    ///   [`EPSILON`](crate::EPSILON) ([`site_symmetry_with`](Self::site_symmetry_with)). Under a
-    ///   magnetic point group, whose time reversal moves no point, its operations W·x = x, with
-    ///   or without time reversal.
+    /// - **A lattice direction or a face,** [`Uvw`] or [`Hkl`] (an edge in the plane), is asked of
+    ///   a point group; for a group with translations, [`PointGroupMap`] answers it. A direction
+    ///   counts with its sense: the reflection normal to `[001]` maps it onto `[00-1]`, and does
+    ///   not belong to its site symmetry.
+    /// - **A point** is given by its coordinates in the basis of the setting. In a group with
+    ///   translations an operation belongs to its site symmetry where it maps the point onto itself
+    ///   or onto a lattice translate; in a frieze group these are the translates along a. Exact
+    ///   coordinates, a [`Vector<Rational, N>`](crate::Vector), are decided exactly.
+    ///
+    /// A point in floating point is first moved onto the most special position within a tolerance:
+    /// a rotation point rather than a mirror line through it, and of equally special positions the
+    /// nearest. The tolerance, here 10⁻⁵ ([`EPSILON`](crate::EPSILON)), bounds the difference of
+    /// each coordinate; [`site_symmetry_with`](Self::site_symmetry_with) takes another. A
+    /// coordinate rounded to four places, 0.3333 for 1/3, needs a tolerance of 10⁻⁴.
+    ///
+    /// Time reversal moves neither a direction nor a point, so that an operation of a magnetic
+    /// point group counts with or without it.
     ///
     /// ```
     /// use symcrys::{Hkl, Rational, Uvw, Vector};
@@ -631,10 +613,10 @@ impl<K: CatalogueKey + Operations> Setting<K> {
     ///
     /// # Errors
     ///
-    /// For a direction [`Error::ZeroVector`] for the zero vector and [`Error::Overflow`] for a
-    /// component `i64::MIN`; for a point [`Error::NotFinite`] for a coordinate in floating point
-    /// that is not finite, and [`Error::OutOfRange`] where a coordinate of the point set onto its
-    /// symmetry element lies above `f64::MAX` in magnitude.
+    /// [`Error::ZeroVector`] for a direction that is the zero vector; [`Error::NotFinite`] for a
+    /// coordinate that is not finite; [`Error::Overflow`] for an index of −2⁶³;
+    /// [`Error::OutOfRange`] where a coordinate of the point moved onto its position is beyond the
+    /// range of `f64`.
     pub fn site_symmetry<X: Site>(self, x: X) -> Result<SiteSymmetry<X, K::Operation>>
     where
         K::Operation: family::Sites<K, X>,
@@ -644,24 +626,21 @@ impl<K: CatalogueKey + Operations> Setting<K> {
         })
     }
 
-    /// The orbit of a site, exactly: one entry per left coset g·H of its site symmetry H, in the
-    /// order of the operations g, the given site first, each with the operations that map it onto
-    /// the entry. Its length is the multiplicity of the [`site_symmetry`](Self::site_symmetry).
+    /// The orbit of a direction, a face or a point: all that the group makes of it, each once.
     ///
-    /// - **A direction under a point group:** the distinct images of a lattice direction or a face
-    ///   ([`OrbitEntry`]).
-    /// - **A point:** its images W·x under a point group, W·x + w modulo the lattice under a group
-    ///   with translations, under a magnetic point group by its operations with or without time
-    ///   reversal; a point in floating point is set onto its Wyckoff position first (under a
-    ///   magnetic group one of its family group F, [`family_group_map`](Self::family_group_map)),
-    ///   as [`site_symmetry`](Self::site_symmetry) sets it, within the tolerance
-    ///   [`EPSILON`](crate::EPSILON).
+    /// The given one comes first, the others in the order in which [`operations`](Self::operations)
+    /// reach them; each entry holds the operations that map the given one onto it. The faces of a
+    /// crystal form are the orbit of one of them. The number of entries is the
+    /// [`SiteSymmetry::multiplicity`] of the site symmetry. In a group with translations the orbit
+    /// of a point holds its images in one cell, with coordinates along the lattice in [0, 1).
+    ///
+    /// The site is passed as to [`site_symmetry`](Self::site_symmetry), and a point in floating
+    /// point is first moved as there ([`orbit_with`](Self::orbit_with) takes a tolerance).
     ///
     /// # Errors
     ///
-    /// As [`site_symmetry`](Self::site_symmetry), and [`Error::Overflow`] where an image does not
-    /// fit; for a point in floating point [`Error::OutOfRange`] where a coordinate of an image lies
-    /// above `f64::MAX` in magnitude.
+    /// As [`site_symmetry`](Self::site_symmetry), and [`Error::Overflow`] or [`Error::OutOfRange`]
+    /// for an image that does not fit.
     pub fn orbit<X: Site>(self, x: X) -> Result<Vec<OrbitEntry<X>>>
     where
         K::Operation: family::Sites<K, X>,
@@ -671,32 +650,16 @@ impl<K: CatalogueKey + Operations> Setting<K> {
         })
     }
 
-    /// The site symmetry of a point in floating point within a
-    /// [`Tolerance<Points>`](crate::tolerances::Points), in the basis of the setting, under a point
-    /// group, a magnetic point group or a group with translations; a Cartesian direction is a
-    /// question of the Cartesian group of a setting
-    /// ([`cartesian_group`](Self::cartesian_group)).
+    /// The site symmetry of a point in floating point within a tolerance.
     ///
-    /// Per coordinate modulo the lattice, for a point group as it is (`docs/conventions.md`,
-    /// "Points in floating point"): the point is set onto the most special position within the
-    /// tolerance (the smallest multiplicity; under a magnetic group the positions of its family
-    /// group F, whose symmetry elements time reversal does not change), of those of equal
-    /// multiplicity the nearest, where equally near the one whose point the given one is set onto
-    /// is nearer in the Euclidean norm of the lattice coordinates, then the one whose point is
-    /// least, compared from the first coordinate; its site symmetry is that of the point there. The
-    /// distance to a position decides, not that of an image: a point 0.012 from the mirror line of
-    /// `pm` lies on it at the tolerance 0.02, although its image is 0.024 away. The distance to a
-    /// fixed set is the largest amount by which a coordinate moves onto it, the least over its
-    /// points and lattice translates, the coordinates along which the lattice has no translations
-    /// taken as they are; the point is set onto the point of the set at that distance nearest in
-    /// the lattice coordinates (onto a point its coordinates, onto a line parallel to an axis the
-    /// fixed coordinates with the others kept, onto another line of the plane both coordinates
-    /// moved by the same amount), then rounded to the nearest doubles. Every decision is exact for
-    /// the numbers given: the point is the binary fraction it is, the fixed sets and their
-    /// distances are exact, and each distance is compared with the tolerance exactly. So a point on
-    /// an element is found at any tolerance, and the answer of a group with translations is that of
-    /// the same point under the operations as a caller's group
-    /// ([`AffineGroup::site_symmetry_with`](crate::group::AffineGroup::site_symmetry_with)).
+    /// The point is moved onto the most special position within `tolerance`: a rotation point
+    /// rather than a mirror line through it, and of equally special positions the nearest. The
+    /// tolerance bounds the difference of each coordinate in the basis of the setting; coordinates
+    /// along lattice translations are compared modulo 1. It is the distance to the position that
+    /// counts, not that to an image: a point 0.012 from the mirror point of `pm` lies on it at the
+    /// tolerance 0.02, although its image is 0.024 away. A coordinate rounded to four places,
+    /// 0.3333 for 1/3, needs a tolerance of 10⁻⁴. A Cartesian direction is asked of
+    /// [`cartesian_group`](Self::cartesian_group).
     ///
     /// ```
     /// use symcrys::{Tolerance, Vector};
@@ -713,7 +676,11 @@ impl<K: CatalogueKey + Operations> Setting<K> {
     /// # Errors
     ///
     /// [`Error::NotFinite`] for a coordinate that is not finite; [`Error::OutOfRange`] where a
-    /// coordinate of the point set onto its symmetry element lies above `f64::MAX` in magnitude.
+    /// coordinate of the point moved onto its position is beyond the range of `f64`.
+    // Of equally near positions of equal multiplicity the one whose nearest point is nearer in the
+    // Euclidean norm of the lattice coordinates, then the one whose point is least
+    // (`docs/conventions.md`, "Points in floating point"). Every decision is exact for the numbers
+    // given.
     pub fn site_symmetry_with<const N: usize>(
         self,
         x: Vector<f64, N>,
@@ -727,14 +694,13 @@ impl<K: CatalogueKey + Operations> Setting<K> {
         })
     }
 
-    /// The orbit of a point in floating point within `tolerance`: of the point set onto its
-    /// Wyckoff position (under a magnetic group one of its family group F) within the tolerance as
-    /// [`site_symmetry_with`](Self::site_symmetry_with) sets it.
+    /// The orbit of a point in floating point, first moved onto the most special position within
+    /// `tolerance`, as [`site_symmetry_with`](Self::site_symmetry_with) moves it.
     ///
     /// # Errors
     ///
-    /// As [`site_symmetry_with`](Self::site_symmetry_with), and [`Error::OutOfRange`] where a
-    /// coordinate of an image lies above `f64::MAX` in magnitude.
+    /// As [`site_symmetry_with`](Self::site_symmetry_with), and [`Error::OutOfRange`] for an image
+    /// beyond the range of `f64`.
     pub fn orbit_with<const N: usize>(
         self,
         x: Vector<f64, N>,
@@ -748,14 +714,13 @@ impl<K: CatalogueKey + Operations> Setting<K> {
         })
     }
 
-    /// The Wyckoff position of a point, under a point group, a magnetic point group or a group with
-    /// translations: of an exact point the one whose orbit holds the fixed set of its site
-    /// symmetry, decided exactly; of a point in floating point the one it lies on within the
-    /// tolerance [`EPSILON`](crate::EPSILON), as
-    /// [`site_symmetry_with`](Self::site_symmetry_with) decides it. Of a magnetic point group a
-    /// [`MagneticWyckoffPosition`](crate::MagneticWyckoffPosition), that of its family group F with
-    /// the site symmetry and the moments of the magnetic group. The faces of a point group are
-    /// those of its crystal forms.
+    /// The Wyckoff position to which a point belongs.
+    ///
+    /// The point is passed as to [`site_symmetry`](Self::site_symmetry): exact, or in floating
+    /// point, then the most special position within 10⁻⁵ ([`EPSILON`](crate::EPSILON))
+    /// ([`wyckoff_position_with`](Self::wyckoff_position_with) takes another tolerance). Of a
+    /// magnetic point group it is a [`MagneticWyckoffPosition`](crate::MagneticWyckoffPosition).
+    /// The position of a face is that of its crystal form ([`crystal_forms`](Self::crystal_forms)).
     ///
     /// ```
     /// use symcrys::{Rational, Vector};
@@ -786,7 +751,7 @@ impl<K: CatalogueKey + Operations> Setting<K> {
     ///
     /// # Errors
     ///
-    /// As [`site_symmetry`](Self::site_symmetry).
+    /// As [`site_symmetry`](Self::site_symmetry) for a point.
     ///
     /// # Panics
     ///
@@ -800,8 +765,8 @@ impl<K: CatalogueKey + Operations> Setting<K> {
         })
     }
 
-    /// The Wyckoff position of a point in floating point within `tolerance`: the one it lies on, as
-    /// [`site_symmetry_with`](Self::site_symmetry_with) decides it.
+    /// The Wyckoff position to which a point in floating point belongs, the most special one within
+    /// `tolerance`, as [`site_symmetry_with`](Self::site_symmetry_with) decides it.
     ///
     /// ```
     /// use symcrys::{Tolerance, Vector};
@@ -835,28 +800,15 @@ impl<K: CatalogueKey + Operations> Setting<K> {
         })
     }
 
-    /// The Wyckoff positions, positions of points ([`WyckoffPosition`](crate::WyckoffPosition);
-    /// of a magnetic point group [`MagneticWyckoffPosition`](crate::MagneticWyckoffPosition)),
-    /// the general position first, then by descending letter; each with its multiplicity,
-    /// oriented site-symmetry symbol, coordinates (of a group with translations those of the
-    /// (0,…,0)+ set) and the operations that fix its first coordinates. Computed from the
-    /// operations of the group by one rule for every rank of lattice (`docs/conventions.md`,
-    /// "Wyckoff positions").
+    /// The Wyckoff positions of the group: the general position first, then the special ones by
+    /// descending letter.
     ///
-    /// - **A point group without time reversal:** of a crystal class as ITA 2016 Table 3.2.3.2
-    ///   (pp. 745–769) prints them, of a plane point group as Table 3.2.3.1 (pp. 742–744) prints
-    ///   them, of a point group of one dimension by the same rule; the origin last as the position
-    ///   `o` where it is the only fixed point of the group. A setting ITA does not print (`mm2`
-    ///   settings 2 and 3, monoclinic unique axis a) has the positions of the setting it is derived
-    ///   from carried into its frame, each with the letter it has there. The first face of each is
-    ///   that of its basic crystal form.
-    /// - **A magnetic point group:** those of its family group F, in their order, with the site
-    ///   symmetry of the magnetic group, its oriented symbol primed where an operation carries time
-    ///   reversal (`1'` appended for a grey site-symmetry group), and the magnetic moment allowed
-    ///   at each coordinate ([`MagneticWyckoffPosition`](crate::MagneticWyckoffPosition)).
-    /// - **A group with translations:** of a plane group as ITA 2016 Chapter 2.2 (pp. 176–192)
-    ///   prints them under "Positions", of a frieze group as ITC Vol. E Part 2 (pp. 32–38) prints
-    ///   them, of a line group the mirror points and the general position.
+    /// A point group has positions too, such as the points on its axes and mirror planes. The
+    /// origin is a position of its own, the last, with the letter `o`, where it is the only point
+    /// that every operation leaves unchanged; in a polar group such as `4mm` it lies on the axis,
+    /// the position `a`. A magnetic point group has the positions of its family group, each a
+    /// [`MagneticWyckoffPosition`](crate::MagneticWyckoffPosition) with the magnetic site symmetry
+    /// and the magnetic moment allowed there.
     ///
     /// ```
     /// use symcrys::frieze_groups::FriezeGroup;
@@ -887,10 +839,12 @@ impl<K: CatalogueKey + Operations> Setting<K> {
 }
 
 impl<const N: usize> PointGroupMap<N> {
-    /// The site symmetry of a lattice direction or a face (an edge in the plane) in the group with
-    /// translations, decided by its point group exactly: the operations W with W·`[uvw]` = `[uvw]`
-    /// (W⁻ᵀ·(hkl) = (hkl) for a face), with indices into [`operations`](Self::operations); the
-    /// operations of the group that fix it are their cosets ([`coset`](Self::coset)).
+    /// The site symmetry of a lattice direction or a face (an edge in the plane) in a group with
+    /// translations: the operations of its point group that leave it unchanged.
+    ///
+    /// Their indices count in [`operations`](Self::operations); the operations of the group itself
+    /// that leave the direction unchanged are those of the [`coset`](Self::coset) of each. A
+    /// direction counts with its sense: `[001]` is not `[00-1]`.
     ///
     /// ```
     /// use symcrys::Hkl;
@@ -906,7 +860,7 @@ impl<const N: usize> PointGroupMap<N> {
     ///
     /// # Errors
     ///
-    /// [`Error::ZeroVector`] for the zero vector; [`Error::Overflow`] for a component `i64::MIN`.
+    /// [`Error::ZeroVector`] for the zero vector; [`Error::Overflow`] for an index of −2⁶³.
     pub fn site_symmetry<D: Direction<N>>(
         &self,
         direction: D,
@@ -916,16 +870,16 @@ impl<const N: usize> PointGroupMap<N> {
         })
     }
 
-    /// The orbit of a lattice direction or a face (an edge in the plane) in the group with
-    /// translations, by its point group exactly: the distinct images in the order the operations
-    /// of the point group reach them, the given one first, each with the operations that map the
-    /// given one onto it, indices into [`operations`](Self::operations). Its length is the
-    /// multiplicity of the [`site_symmetry`](Self::site_symmetry).
+    /// The orbit of a lattice direction or a face (an edge in the plane) in a group with
+    /// translations: all that its point group makes of it, each once.
+    ///
+    /// The given one comes first; each entry holds the operations of the point group that map the
+    /// given one onto it, by their indices in [`operations`](Self::operations).
     ///
     /// # Errors
     ///
-    /// As [`site_symmetry`](Self::site_symmetry), and [`Error::Overflow`] where an image does not
-    /// fit.
+    /// As [`site_symmetry`](Self::site_symmetry), and [`Error::Overflow`] for an image that does
+    /// not fit.
     pub fn orbit<D: Direction<N>>(&self, direction: D) -> Result<Vec<OrbitEntry<D>>> {
         crate::error::named("PointGroupMap::orbit", || {
             orbit(self.operations(), direction)

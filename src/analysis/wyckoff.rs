@@ -50,12 +50,17 @@ pub use magnetic::MagneticWyckoffPosition;
 pub(crate) use magnetic::magnetic_positions;
 pub(crate) use symbol::{SetOrder, Symbol, oriented_symbol};
 
-/// One Wyckoff position of the points of a group, as ITA prints it: of a point group in ITA 2016
-/// Tables 3.2.3.1 (the plane point groups, pp. 742–744) and 3.2.3.2 (the crystal classes,
-/// pp. 745–769), the point groups of one dimension by the same rule; of a group with a lattice of
-/// translations under "Positions" (§ 2.1.3.11, p. 162): of the plane groups (Chapter 2.2,
-/// pp. 176–192), of the frieze groups (ITC Vol. E Part 2, pp. 32–38) and of the line groups. `N`
-/// is the dimension.
+/// A Wyckoff position of a group in a setting: its letter, its multiplicity, its site symmetry and
+/// the coordinates of its points.
+///
+/// Given by [`Setting::wyckoff_positions`](crate::Setting::wyckoff_positions), all of a group, and
+/// [`Setting::wyckoff_position`](crate::Setting::wyckoff_position), that of a point.
+///
+/// # Printed source
+///
+/// ITA 2016 Tables 3.2.3.1 and 3.2.3.2 (pp. 742–769) for the point groups and
+/// Chapter 2.2 (pp. 176–192) for the plane groups, ITC Vol. E (2010) Part 2 (pp. 32–38) for the
+/// frieze groups.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[must_use]
@@ -76,48 +81,55 @@ pub struct WyckoffPosition<const N: usize> {
 }
 
 impl<const N: usize> WyckoffPosition<N> {
-    /// ITA's Wyckoff letter: `a`, `b`, … by the rule of the module; `o` for the origin of a point
-    /// group where it is a position of its own.
+    /// The Wyckoff letter: `a`, `b` and so on, from the most special position to the general one;
+    /// `o` for the origin of a point group where it is a position of its own.
     #[must_use]
     pub fn letter(&self) -> char {
         self.letter
     }
 
-    /// The number of equivalent points: of a point group the points of the orbit; of a group with
-    /// translations those in the conventional cell, the centring included, for a frieze group per
-    /// period a.
+    /// The multiplicity: the number of equivalent points, in a group with translations those in the
+    /// conventional cell, in a frieze group those in one period a.
     #[must_use]
     pub fn multiplicity(&self) -> usize {
         self.multiplicity
     }
 
-    /// The oriented site-symmetry symbol (ITA 2016 § 2.1.3.12, p. 163): in the plane the rotation
-    /// (a dot for none) first; then per set of symmetry directions the elements along each orbit
-    /// of its directions under the site-symmetry group, as a position of a full symbol writes them
-    /// (`m`, `2`, `-4`, `2/m`), a dot if there are none (`2mm.`, `..m`, `2/m..`), in the order of
-    /// the directions for a point group (`m.m2`), as a point-group symbol orders them for a group
-    /// with translations (`m.2m`); `n/m` written `m` where the elements the symbol names generate
-    /// the site-symmetry group and the family's short symbols write it so (`m.mm`); a monoclinic
-    /// one not oriented (`2`, `m`, `2/m`); `-1` for a site-symmetry group of the inversion alone;
-    /// `1` for the general position.
+    /// The site symmetry as an oriented symbol, such as `..m`, `2.mm` or `4mm`; `1` for the general
+    /// position.
+    ///
+    /// It has an entry for each set of symmetry directions, in the order of the Hermann–Mauguin
+    /// symbol of the group, and in the plane one for the rotation point before them: the symmetry
+    /// elements through the point along the directions of the set, or a dot where there are none.
+    /// In a monoclinic group, whose symmetry has one direction, it is written without dots (`2`,
+    /// `m`).
+    // ITA 2016 § 2.1.3.12 (p. 163). An `n/m` is written `m` where the elements the symbol names
+    // generate the site-symmetry group and the family's short symbols write it so (`m.mm`), and the
+    // entries within a set follow the directions for a point group (`m.m2`) and the order of a
+    // point-group symbol for a group with translations (`m.2m`): `docs/conventions.md`, "Wyckoff
+    // positions".
     #[must_use]
     pub fn site_symmetry_symbol(&self) -> &str {
         &self.site_symmetry_symbol
     }
 
-    /// The coordinates as ITA writes them (`x,x,z`, `x,x+1/2`, `1/2,0`, `0,0,0`), the first the
-    /// representative: its images under the operations in their order (of a group with
-    /// translations those of the (0,…,0)+ set), each image once (modulo the lattice and the
-    /// centring), the constant terms in [0, 1) in the periodic coordinates (for a frieze group that
-    /// along a; along b as it is).
+    /// The coordinates of the points, such as `x,x+1/2` and `-x,-x+1/2`: those of the first point,
+    /// then its images under the operations, in their order.
+    ///
+    /// In a centred group they are given without the centring: with the centring translation added
+    /// to each they are all the points of the multiplicity.
+    // Each image once modulo the lattice and the centring, the constants in [0, 1) in the
+    // coordinates along the lattice (`docs/conventions.md`, "Wyckoff positions").
     #[must_use]
     pub fn coordinates(&self) -> &[Coordinates<N>] {
         &self.coordinates
     }
 
-    /// The 0-based indices into the operations of the setting of those that fix the first
-    /// coordinates for every value of their parameters, modulo the lattice, ascending: the site
-    /// symmetry of the position.
+    /// The operations of the site symmetry of the first coordinates: their indices in
+    /// [`Setting::operations`](crate::Setting::operations), counted from 0 and ascending.
+    ///
+    /// They leave a point with these coordinates unchanged for every value of the parameters, in a
+    /// group with translations up to a lattice translation.
     #[must_use]
     pub fn site_symmetry_operations(&self) -> &[usize] {
         &self.site_symmetry_operations

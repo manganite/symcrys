@@ -180,25 +180,42 @@ pub(crate) mod sealed {
     }
 }
 
-/// The key of a group of a catalogue family: one value per group, in the order of the family.
+/// The key of a group: one value for each group of a family, such as the 32 crystal classes or the
+/// 17 plane groups.
 ///
-/// The trait is sealed: the families are those of the crate.
+/// Implemented by the key types [`CrystalClass`], [`MagneticPointGroup`], [`PlanePointGroup`],
+/// [`PlaneGroup`], [`FriezeGroup`], [`LinePointGroup`], [`LineGroup`] and [`BlackWhitePointGroup`].
+/// The trait is sealed: these types alone have it.
 pub trait CatalogueKey: sealed::Key + Copy + Eq + Hash + Debug + 'static {
-    /// Every key of the family, in its order.
-    ///
-    /// A slice, where the `ALL` of an enumeration of its own is an array `[Self; N]`: a constant
-    /// of a trait has one type for every implementor, and the number of keys differs by family.
+    /// Every group of the family, in the order of its key type.
+    // A slice, where the `ALL` of an enumeration of its own is an array `[Self; N]`: a constant of
+    // a trait has one type for every implementor, and the number of keys differs by family.
     const ALL: &'static [Self];
 
-    /// The 0-based position of the key in [`ALL`](Self::ALL).
+    /// The position of the group in [`ALL`](Self::ALL), counted from 0.
     fn ordinal(self) -> usize;
 }
 
-/// A setting of a group of a catalogue: the group placed in a coordinate system, one of those ITC
-/// prints, or for a grey group one of its class (ITC Vol. D eq. (1.5.2.1), p. 110). Settings are
-/// numbered from 1; setting 1 is the ITC standard setting.
+/// A setting of a group: the group described on one choice of axes and, where it has translations,
+/// of the origin.
 ///
-/// A setting is a handle: what it gives is computed once per group and handed out by reference.
+/// All that depends on the axes is asked of a setting: the operations, the symbols, site symmetry
+/// and orbits, Wyckoff positions, symmetry elements, crystal forms and the forms of tensors. Most
+/// groups have one setting. The monoclinic groups have three, with unique axis b, c or a; groups
+/// whose symbol tells their orientation have one for each, such as `321` and `312` or `mm2`, `2mm`
+/// and `m2m`; and the trigonal groups have settings on hexagonal and on rhombohedral axes. The
+/// settings of a group are numbered from 1, and setting 1 is the standard one. Another cell of the
+/// same lattice is no setting, but a change of coordinates
+/// ([`LatticeCell::change_to`](crate::lattices::LatticeCell::change_to)).
+///
+/// Given by the key of the group (`standard_setting`, `setting`, `setting_with`, `settings`), or
+/// read from its text, `"3 2, rhombohedral axes".parse()`.
+///
+/// # Printed source
+///
+/// ITA 2016 Tables 3.2.3.1 and 3.2.3.2 (pp. 742–769) for the point groups and
+/// Chapter 2.2 (pp. 176–192) for the plane groups, ITC Vol. E (2010) Part 2 (pp. 32–38) for the
+/// frieze groups. They number the operations of a setting in the order given here, from 1.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[must_use]
 pub struct Setting<K> {
@@ -207,18 +224,18 @@ pub struct Setting<K> {
 }
 
 impl<K: CatalogueKey> Setting<K> {
-    /// The group.
+    /// The group that the setting describes.
     pub fn key(self) -> K {
         self.key
     }
 
-    /// The number of the setting, counted from 1.
+    /// The number of the setting among those of its group, counted from 1.
     #[must_use]
     pub fn number(self) -> usize {
         usize::from(self.number)
     }
 
-    /// Whether this is the ITC standard setting, setting 1.
+    /// Whether this is the standard setting of the group, setting 1.
     #[must_use]
     pub fn is_standard(self) -> bool {
         self.number == 1
@@ -226,26 +243,17 @@ impl<K: CatalogueKey> Setting<K> {
 }
 
 impl<K: CatalogueKey + sealed::Operations> Setting<K> {
-    /// The operations, in the basis of the conventional coordinate system of the setting. Asked of
-    /// the settings of a point group ([`PointGroupKey`]) and of a group with translations
-    /// ([`AffineGroupKey`]).
+    /// The operations of the group, in the basis of the setting, the identity first.
     ///
-    /// - **A point group** ([`PointGroupKey`]): matrices W, magnetic ones with their time reversal.
-    ///   A crystal class or a plane point group generates them from its
-    ///   [`generators`](Self::generators) coset by coset (ITA 2016 § 1.4.3, p. 60): ITA's order of
-    ///   the general position (ITA 2016 Tables 3.2.3.1 and 3.2.3.2) for a setting ITA prints, the
-    ///   order of the setting it is derived from for the others. Operation k of a white or
-    ///   black-and-white group is operation k of the setting of its class
-    ///   ([`family_group_map`](Setting::family_group_map)) with its time reversal; a grey group
-    ///   lists the operations of the class, then the same ones combined with time reversal.
-    /// - **A group with translations** ([`AffineGroupKey`]): operations (W, w), one per coset of
-    ///   the translations of the lattice, their translations reduced modulo the lattice into
-    ///   [0, 1): the general position, then for a centred group the same sequence with each
-    ///   centring translation added, as ITA prints the sets "t +" (for the plane groups ITA 2016
-    ///   Chapter 2.2, pp. 176–192; for the frieze groups ITC Vol. E, 2nd ed., 2010, Part 2,
-    ///   pp. 32–38). The order of the general position is that of ITA's rule (ITA 2016 § 1.4.3,
-    ///   p. 60): from the identity, each selected generator g extends the group H built so far by
-    ///   the cosets gH, g²H, … until a power of g lies in H.
+    /// - **A point group:** its matrices W. A white or black-and-white magnetic point group has
+    ///   them in the order of its family group, each with or without time reversal; a grey one
+    ///   lists the operations of its family group, then the same ones combined with time reversal.
+    /// - **A group with translations:** its operations (W, w), one for each coset of the lattice
+    ///   translations, with the components of w along the lattice in [0, 1). A centred group lists
+    ///   them once without and then once with the centring translation.
+    ///
+    /// The indices of operations in other results, such as
+    /// [`SiteSymmetry::operations`](crate::SiteSymmetry::operations), count in this order, from 0.
     ///
     /// ```
     /// use symcrys::frieze_groups::FriezeGroup;
@@ -261,52 +269,24 @@ impl<K: CatalogueKey + sealed::Operations> Setting<K> {
         K::operations_of(self)
     }
 
-    /// The generators, in their order. Asked of the settings of a point group
-    /// ([`PointGroupKey`]) and of a group with translations ([`AffineGroupKey`]).
+    /// Operations that generate the group: the others are products of them.
     ///
-    /// - **A point group:** for a crystal class ITA's selected generators of the symmorphic space
-    ///   group of the setting, as matrices W, or those of the setting it is derived from, in its
-    ///   basis; for a plane point group those of the symmorphic plane group with a primitive
-    ///   lattice of the setting (`p3m1` for `3m1`, `p31m` for `31m`), for `11m` that of the
-    ///   frieze group `p11m`; for a magnetic point group those of the setting of its class, each
-    ///   with the time reversal it has in the group, for a grey group followed by time reversal
-    ///   `1'`.
-    /// - **A group with translations:** ITA's selected generators (for the frieze groups those of
-    ///   Vol. E), without the identity and the translations of the lattice; for a centred group
-    ///   the centring translations first.
+    /// Each extends the group that those before it generate, and the list of the operations is
+    /// built in this order. The identity and the lattice translations are left out; a centring
+    /// translation comes first. A magnetic point group has the generators of its family group, each
+    /// with or without time reversal, and a grey one time reversal itself, 1′, as the last.
     #[must_use]
     pub fn generators(self) -> &'static [K::Operation] {
         K::generators_of(self)
     }
 
-    /// The change of coordinates (P, p) from the standard setting of the group to this setting,
-    /// exact: the basis from which the crate builds the setting, the change ITA prints (ITA 2016
-    /// Table 1.5.1.1, pp. 77–80; `docs/conventions.md`, "Settings"). The columns of P are the basis
-    /// vectors of this setting in the basis of the standard one, (a′, b′, c′) = (a, b, c)·P, and p
-    /// is its origin in the coordinates of the standard one (ITA 2016 § 1.5.1.3, p. 83;
-    /// [`CoordinateChange`]), so that the operations of the standard setting changed by it
-    /// ([`PointOp::transformed`](crate::PointOp::transformed),
-    /// [`AffineOp::transformed`](crate::AffineOp::transformed)) are the operations of this
-    /// setting. The identity for the standard setting.
+    /// The change of coordinates from the standard setting of the group to this one, exact.
     ///
-    /// - **A crystal class:** unique axis b → c and b → a (ITA 2016 Table 1.5.1.1, rows 4 and 5),
-    ///   the orientations `cab` and `bca` of `mm2` (rows 10 and 12, against the arrow), the
-    ///   tetragonal setting turned by 45° in the cell C₁ (a′ = a − b, b′ = a + b; row 14), a
-    ///   trigonal or hexagonal setting turned by 30° in the triple hexagonal cell H₁ (a′ = a − b,
-    ///   b′ = a + 2b; row 25), and rhombohedral axes, the obverse cell (row 16, against the
-    ///   arrow).
-    /// - **A plane point group:** `31m` in the cell H₁ of the plane, a′ = a − b, b′ = a + 2b; `11m`
-    ///   in the basis turned by a quarter turn, a′ = b, b′ = −a.
-    /// - **A magnetic point group:** a white or grey group the change of the setting of its class;
-    ///   a black-and-white group the basis that turns its standard setting into the setting
-    ///   (`docs/conventions.md`, "Settings").
-    /// - **A point group of one dimension and a group with translations:** one setting, the
-    ///   standard, whose change is the identity.
-    ///
-    /// The identification of the operations of a point-group setting gives this change
-    /// ([`Identified::change_from_standard`](crate::Identified::change_from_standard)), and so
-    /// does that of a group with translations, whose one setting has the identity
-    /// ([`AffineIdentified::change_from_standard`](crate::AffineIdentified::change_from_standard)).
+    /// The columns of its matrix P are the basis vectors of this setting in the basis of the
+    /// standard one, (a′, b′, c′) = (a, b, c)·P; the origin stays where it is. For the standard
+    /// setting it is the identity. The operations of the standard setting changed by it
+    /// ([`PointOp::transformed`](crate::PointOp::transformed)) are those of this setting, for some
+    /// settings in another order.
     ///
     /// ```
     /// use symcrys::crystal_classes::CrystalClass;
@@ -401,16 +381,15 @@ pub(crate) fn select<K: CatalogueKey>(
         })
 }
 
-/// What selects a setting of a group (`setting_with` of each family): a symbol of the setting and
-/// the choices of the family beyond it, each optional. Of the settings the symbol names (every
-/// setting of the group where there is none), the query selects the only one that meets the
-/// choices, or the standard setting where several do; without a symbol and choices, the standard
-/// setting.
+/// What selects one of the settings of a group: a symbol, the axes, the unique axis, each optional.
 ///
-/// The choices are those of the family: the crystal classes and the magnetic point groups choose
-/// the axes and the unique axis, as the headings of ITA 2016 Table 3.2.3.2 (pp. 745–769) name them
-/// (`axes`, `unique_axis`); the other families have none. A criterion the family does not know
-/// cannot be written:
+/// Of the settings that meet every criterion given, it selects the only one, or the standard
+/// setting where several do; without a criterion, the standard setting. The axes and the unique
+/// axis are criteria of the crystal classes and the magnetic point groups; the other families are
+/// selected by the symbol. Taken by `setting_with` of each key, such as
+/// [`CrystalClass::setting_with`].
+///
+/// A criterion that the family does not have does not compile:
 ///
 /// ```compile_fail
 /// use symcrys::SettingQuery;
@@ -434,6 +413,7 @@ pub(crate) fn select<K: CatalogueKey>(
 /// assert_eq!(rhombohedral.to_string(), "-3 2/m");
 /// # Ok::<(), symcrys::Error>(())
 /// ```
+// The criteria are those the headings of ITA 2016 Table 3.2.3.2 (pp. 745–769) name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[must_use]
 pub struct SettingQuery<'a, K: sealed::Choices> {
@@ -451,14 +431,16 @@ impl<K: sealed::Choices> Default for SettingQuery<'_, K> {
 }
 
 impl<'a, K: sealed::Choices> SettingQuery<'a, K> {
-    /// The query without a symbol and choices, which selects the standard setting.
+    /// The query without a criterion, which selects the standard setting.
     pub fn new() -> Self {
         Self::default()
     }
 
-    /// The query for the settings `symbol` names: the key, the short or the full symbol of a
-    /// setting, without a qualifier, as [`Setting`] reads it; the qualifier of the text of a
-    /// setting (`rhombohedral axes`) is a choice of the query, and the whole text is read by
+    /// The query for the settings that `symbol` names: a short or full Hermann–Mauguin symbol,
+    /// `31m` or `3 1 m`.
+    ///
+    /// It is read as [`Setting`] reads it, but without a qualifier such as `, rhombohedral axes`:
+    /// that is a criterion of its own here, and the text of a setting with its qualifier is read by
     /// [`str::parse`].
     pub fn symbol(self, symbol: &'a str) -> Self {
         Self {

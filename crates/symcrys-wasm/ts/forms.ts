@@ -40,15 +40,16 @@ export function formsOf(data: Float64Array): readonly CrystalForm<AnyFormType>[]
 }
 
 /**
- * A crystal form of a point group: the set of faces equivalent to a face, its Wyckoff position by
- * its letter and multiplicity, the oriented face symmetry of the form, whether it is a basic form
- * of the position or a limiting one, its type, and its symbolic Miller indices (ITA 2016 Table
- * 3.2.3.2, pp. 745–769; in the plane edge forms, ITA 2016 Table 3.2.3.1, pp. 742–744). `F` is the
- * union of the types of its dimension: `CrystalFormType` in space, `PlaneCrystalFormType` in the
- * plane, `LineCrystalFormType` on the line. A result that holds the data the crate gave.
+ * One crystal form of a point group, a set of equivalent faces: its type, the indices of one face,
+ * the number of its faces and their symmetry.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/struct.CrystalForm.html | CrystalForm} of
- * the crate.
+ * In the plane it is an edge form, on the line a form of one or two points. Given by
+ * {@link Setting.crystalForms}. `F` is the union of the types of forms of its dimension,
+ * {@link CrystalFormType}, {@link PlaneCrystalFormType} or {@link LineCrystalFormType}.
+ *
+ * Printed source: ITA 2016 Table 3.2.3.2 (pp. 745–769) for the crystal classes and
+ * Table 3.2.3.1 (pp. 742–744) for the plane point groups.
+ *
  * @example
  * ```ts
  * import { CrystalClass } from 'symcrys';
@@ -92,7 +93,7 @@ export class CrystalForm<F> {
   /**
    * Reads the JSON form that {@link CrystalForm.toJSON} writes, `{ letter, multiplicity,
    * faceSymmetrySymbol, faceSymmetryOperations, isBasic, formType, millerIndices }`, the Miller
-   * indices as the JSON form of `SymbolicIndices`, whose dimension tells the union of its type.
+   * indices as the JSON form of `SymbolicIndices`.
    *
    * @throws TypeError where `json` is no object of the fields of their types, or the type is none
    * of the dimension of the indices; a `RangeError` for a letter that is not one character, a
@@ -145,7 +146,7 @@ export class CrystalForm<F> {
   }
 
   /**
-   * The Wyckoff letter of the position.
+   * The letter of the Wyckoff position to which the faces belong.
    *
    * @example
    * ```ts
@@ -159,7 +160,7 @@ export class CrystalForm<F> {
   }
 
   /**
-   * The multiplicity of the position, the number of faces (edges) of the form.
+   * The number of faces of the form, in the plane of edges, on the line of points.
    *
    * @example
    * ```ts
@@ -173,9 +174,8 @@ export class CrystalForm<F> {
   }
 
   /**
-   * The symbol of the oriented face symmetry of the form, the group of the operations that
-   * transform its first face (in the plane its first edge) onto itself (ITA 2016 § 3.2.1.2.2,
-   * pp. 722–723): the oriented site-symmetry symbol of its Wyckoff position.
+   * The face symmetry as an oriented symbol, such as `..m` or `4mm`: the site symmetry of the
+   * Wyckoff position of the faces ({@link WyckoffPosition.siteSymmetrySymbol}).
    *
    * @example
    * ```ts
@@ -189,10 +189,9 @@ export class CrystalForm<F> {
   }
 
   /**
-   * The face symmetry of the form: the indices, counted from 0, into the operations of the
-   * setting of those that transform its first face (in the plane its first edge) onto itself for
-   * every value of its indices, ascending (ITA 2016 § 3.2.1.2.2, pp. 722–723). Their number is
-   * the order of the group over the multiplicity.
+   * The operations of the face symmetry, those that leave the face of
+   * {@link CrystalForm.millerIndices} unchanged for every value of its indices: their indices in
+   * {@link Setting.operations}, counted from 0 and ascending.
    *
    * @example
    * ```ts
@@ -206,8 +205,11 @@ export class CrystalForm<F> {
   }
 
   /**
-   * Whether the form is a basic form of the position, printed first; otherwise a limiting form
-   * (ITA 2016 § 3.2.1.2.2, p. 723).
+   * Whether the form is the basic form of its position; otherwise it is a limiting form, a special
+   * shape that the basic form takes at certain indices.
+   *
+   * A limiting form has the number of faces and the face symmetry of the basic form, but another
+   * type: the ditetragonal prism (hk0) of `4mm` beside the ditetragonal pyramid (hkl).
    *
    * @example
    * ```ts
@@ -222,7 +224,7 @@ export class CrystalForm<F> {
   }
 
   /**
-   * The type of the form.
+   * The type of the form, such as the tetragonal prism.
    *
    * @example
    * ```ts
@@ -236,7 +238,10 @@ export class CrystalForm<F> {
   }
 
   /**
-   * The symbolic Miller indices of the face of the form that ITA prints first.
+   * The Miller indices of one face of the form, from which the group makes the others: letters
+   * where an index is free, as in `h,h,l`, otherwise numbers, as in `1,0,0`.
+   *
+   * On hexagonal axes there are four, h, k, i, l with i = −(h + k), as in `h,0,-h,l`.
    *
    * @example
    * ```ts

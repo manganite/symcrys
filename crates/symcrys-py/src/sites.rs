@@ -187,15 +187,12 @@ pub(crate) fn equal_or_not(
     }
 }
 
-/// The site symmetry of a site under a group (ITA 2016 § 1.1.7, p. 9): the site, the indices of
-/// the operations of the group that fix it, the operations of the site-symmetry group, the
-/// lattice translation of each, its multiplicity (the length of its orbit) and whether it is
-/// general (fixed by the identity only). Generic over the site `X` (a `Uvw`, an `Hkl`, a point,
-/// `FractionArray` or `FloatArray`, or a Cartesian direction, a `FloatArray`) and the operations
-/// `O` of the group asked (`PointOp` of a point group, `AffineOp` of a group with translations,
-/// `CartesianOp` of a `CartesianGroup`). A result that only the crate makes. The crate's
-/// ``SiteSymmetry``, with its print sources:
-/// <https://docs.rs/symcrys/latest/symcrys/struct.SiteSymmetry.html>.
+/// The site symmetry of a direction, a face or a point under a group: which operations leave it
+/// unchanged, the group they form, and the number of equivalent sites.
+///
+/// Given by `Setting.site_symmetry`, `PointGroupMap.site_symmetry`, `AffineGroup.site_symmetry` and
+/// `CartesianGroup.site_symmetry`. Generic over the type of the site and that of the operations of
+/// the group: ``SiteSymmetry[Uvw, PointOp]`` for a direction under a point group.
 ///
 /// >>> from symcrys.crystal_classes import CrystalClass
 /// >>> site = CrystalClass.MBar3M.standard_setting().site_symmetry(Uvw(1, 1, 1))
@@ -212,8 +209,11 @@ pub(crate) struct SiteSymmetry(Box<dyn SiteData>);
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pymethods]
 impl SiteSymmetry {
-    /// The site: the direction or the face asked; a point of a group with translations modulo
-    /// the lattice, a point in floating point as it is set onto its symmetry element.
+    /// The site itself: a direction or a face as it was given, a point in a group with translations
+    /// as its translate in the cell, with coordinates along the lattice in [0, 1).
+    ///
+    /// A point in floating point is the one moved onto the symmetry element it lies on within the
+    /// tolerance; a direction in Cartesian coordinates is moved alike, and a unit vector.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> CrystalClass.Mmm.standard_setting().site_symmetry(Hkl(1, 0, 0)).site
@@ -226,7 +226,11 @@ impl SiteSymmetry {
         self.0.site(py)
     }
 
-    /// The 0-based indices of the operations of the group that fix the site, ascending.
+    /// The operations that leave the site unchanged: their indices, counted from 0 and ascending.
+    ///
+    /// They count in the list of the operations of the group asked: `Setting.operations`,
+    /// `PointGroupMap.operations`, `AffineGroup.reduced_operations` or
+    /// `CartesianGroup.exact_operations`.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> CrystalClass.Mmm.standard_setting().site_symmetry(Hkl(1, 0, 0)).operations
@@ -236,7 +240,12 @@ impl SiteSymmetry {
         self.0.operations()
     }
 
-    /// The operations of the site-symmetry group, those of the group that fix the site.
+    /// The site-symmetry group: the operations that leave the site unchanged, in the order of
+    /// `operations`.
+    ///
+    /// In a group with translations each is taken with the lattice translation that brings the
+    /// point back (`translations`), so that it leaves the point itself unchanged, not only modulo
+    /// the lattice.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> site = CrystalClass.Mm2.standard_setting().site_symmetry(Uvw(1, 0, 0))
@@ -247,9 +256,10 @@ impl SiteSymmetry {
         self.0.group(py)
     }
 
-    /// The lattice translation of each operation of the site-symmetry group, an integer vector:
-    /// for a point of a group with translations the translation t that brings the image back, of
-    /// the operation (W, w + t) of the group; zero for a direction or a face.
+    /// For each operation, in the same order, the lattice translation that brings the image of the
+    /// point back onto it: t with W·x + w + t = x.
+    ///
+    /// It is zero for a direction or a face, and in a point group.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> CrystalClass.Mm2.standard_setting().site_symmetry(Uvw(1, 0, 0)).translations
@@ -259,8 +269,11 @@ impl SiteSymmetry {
         self.0.translations(py)
     }
 
-    /// The multiplicity of the site: the length of its orbit, the order of the group over that of
-    /// the site-symmetry group.
+    /// The number of equivalent sites, the length of the orbit: the order of the group divided by
+    /// that of the site symmetry.
+    ///
+    /// In a group with translations it counts the points in one cell, in a frieze group those in
+    /// one period a.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> CrystalClass.MBar3M.standard_setting().site_symmetry(Hkl(1, 2, 3)).multiplicity
@@ -270,7 +283,8 @@ impl SiteSymmetry {
         self.0.multiplicity()
     }
 
-    /// Whether the site is general, fixed by the identity only.
+    /// Whether the site is in general position: only the identity leaves it unchanged, in a grey
+    /// group also the identity combined with time reversal, 1′.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> CrystalClass.MBar3M.standard_setting().site_symmetry(Hkl(1, 2, 3)).is_general
@@ -280,18 +294,19 @@ impl SiteSymmetry {
         self.0.is_general()
     }
 
-    /// The point group of the site-symmetry group, identified as a setting of a point group of
-    /// the catalogue: of operations without time reversal a point group of their dimension (a
-    /// crystal class, a plane point group, a point group of the line), of operations with time
-    /// reversal, of space, a magnetic point group. Of a direction, a face or a point an
-    /// `Identified`, with the change of basis from its standard setting; of a Cartesian direction
-    /// under a `CartesianGroup` a `CartesianIdentified`, with the orientation that turns its
-    /// standard setting onto the operations, or `None` for a group that is no crystallographic
-    /// point group.
+    /// The point group of the site symmetry, identified, with the change of basis from its standard
+    /// setting.
+    ///
+    /// That of a face is the point group of the surface with this face, and its tensors are those
+    /// of the surface; in a magnetic crystal it is a magnetic point group: ``m'm'2`` for the
+    /// surface (001) of ``m'm'm``. That of a point in a group with translations is the group of the
+    /// linear parts, which acts about the point. Of a direction in Cartesian coordinates it is a
+    /// `CartesianIdentified`, with the orientation of the group, or `None` where the group is no
+    /// crystallographic point group.
     ///
     /// Raises `OverflowError` where an entry of the change does not fit, and `ValueError` for
-    /// operations with time reversal on the line and in the plane, where the crate has no
-    /// magnetic point groups.
+    /// operations with time reversal of the plane or the line, whose magnetic point groups the
+    /// package does not hold.
     ///
     /// >>> CartesianGroup([CartesianOp([[-1.0, 0.0], [0.0, 1.0]])]).site_symmetry([0.0, 1.0]).point_group().key()
     /// <PlanePointGroup.M: 'm'>
@@ -371,10 +386,11 @@ impl<X: SiteValue> OrbitData for CrateEntry<X> {
     }
 }
 
-/// An entry of the orbit of a site: one image of it, with the 0-based indices of the operations
-/// of the group that map the site onto it, a left coset of its site symmetry. Generic over the
-/// site `X`. A result that only the crate makes. The crate's ``OrbitEntry``, with its print
-/// sources: <https://docs.rs/symcrys/latest/symcrys/struct.OrbitEntry.html>.
+/// One member of the orbit of a direction, a face or a point: an image of it, and the operations
+/// that map it there.
+///
+/// Given by `Setting.orbit`, `PointGroupMap.orbit`, `AffineGroup.orbit` and `CartesianGroup.orbit`.
+/// Generic over the type of the site.
 ///
 /// >>> from symcrys.crystal_classes import CrystalClass
 /// >>> entry = CrystalClass.Mm2.standard_setting().orbit(Uvw(1, 0, 0))[1]
@@ -389,7 +405,8 @@ pub(crate) struct OrbitEntry(Box<dyn OrbitData>);
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pymethods]
 impl OrbitEntry {
-    /// The image of the site.
+    /// The image: of a direction or a face with its indices not reduced, of a point in a group with
+    /// translations its translate in the cell, with coordinates along the lattice in [0, 1).
     ///
     /// >>> from symcrys.plane_point_groups import PlanePointGroup
     /// >>> PlanePointGroup.Four.standard_setting().orbit(Uvw(1, 0))[2].image
@@ -399,7 +416,8 @@ impl OrbitEntry {
         self.0.image(py)
     }
 
-    /// The 0-based indices of the operations that map the site onto the image, ascending.
+    /// The operations that map the given site onto the image: their indices, counted from 0 and
+    /// ascending, in the same list as `SiteSymmetry.operations`.
     ///
     /// >>> from symcrys.plane_point_groups import PlanePointGroup
     /// >>> PlanePointGroup.Four.standard_setting().orbit(Uvw(1, 0))[2].operations
@@ -486,12 +504,10 @@ where
     }
 }
 
-/// A group of point operations identified as a point group of the catalogue: its key, the setting
-/// whose operations they are, where they are those of one, the change of basis (P, 0) that carries
-/// the standard setting onto them, and the correspondence, the operation of the standard setting
-/// that the change carries onto each. Generic over the key `K` of its family. A result that only
-/// the crate makes. The crate's ``Identified``, with its print sources:
-/// <https://docs.rs/symcrys/latest/symcrys/struct.Identified.html>.
+/// A group of point operations identified as a point group: which one it is, in which setting, and
+/// the change of basis that carries its standard setting onto the operations.
+///
+/// Given by `SiteSymmetry.point_group`, `AffineGroup.point_group` and `Setting.unitary_subgroup`.
 ///
 /// >>> from symcrys.crystal_classes import CrystalClass
 /// >>> identified = CrystalClass.Mmm.standard_setting().site_symmetry(Uvw(0, 0, 1)).point_group()
@@ -506,7 +522,7 @@ pub(crate) struct Identified(Box<dyn IdentifiedData>);
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pymethods]
 impl Identified {
-    /// The key of the point group.
+    /// The point group.
     ///
     /// >>> from symcrys.plane_point_groups import PlanePointGroup
     /// >>> site = PlanePointGroup.FourMm.standard_setting().site_symmetry(Uvw(1, 1))
@@ -516,8 +532,8 @@ impl Identified {
         self.0.key(py)
     }
 
-    /// The setting whose operations the operations identified are, matrix and time reversal;
-    /// `None` for operations of the group in another basis of the lattice.
+    /// The setting of the point group that has the identified operations; `None` where they are
+    /// those of the group on other axes than any of its settings has.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> site = CrystalClass.FourOverMmm.standard_setting().site_symmetry(Uvw(1, 1, 0))
@@ -527,8 +543,10 @@ impl Identified {
         self.0.setting(py)
     }
 
-    /// The change of basis (P, 0) that carries the standard setting onto the operations identified:
-    /// each is P⁻¹WP for an operation W of the standard setting, with its time reversal.
+    /// The change of basis that carries the standard setting of the point group onto the identified
+    /// operations: each is P⁻¹WP for an operation W of the standard setting.
+    ///
+    /// It is the identity where they are those of the standard setting.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> site = CrystalClass.Mmm.standard_setting().site_symmetry(Uvw(0, 0, 1))
@@ -538,8 +556,8 @@ impl Identified {
         self.0.change_from_standard(py)
     }
 
-    /// For each operation identified, in their order, the 0-based index of the operation of the
-    /// standard setting that the change carries onto it.
+    /// For each identified operation, in their order, the index of the operation of the standard
+    /// setting that the change carries onto it, counted from 0.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> site = CrystalClass.Mmm.standard_setting().site_symmetry(Uvw(0, 0, 1))
@@ -618,13 +636,10 @@ where
     }
 }
 
-/// A group with translations of a caller identified as a group of the catalogue with a lattice of
-/// full rank: its key, the setting whose operations the group's are modulo the lattice, where they
-/// are those of one, the change of coordinates (P, p) that carries the standard setting onto the
-/// caller's operations, and the correspondence, the operation of the standard setting that the
-/// change carries onto each element of the group. Generic over the key `K` of its family. A
-/// result that only the crate makes. The crate's ``AffineIdentified``, with its print sources:
-/// <https://docs.rs/symcrys/latest/symcrys/struct.AffineIdentified.html>.
+/// A group with translations identified as a plane group or a line group: which one it is, whether
+/// it is in its setting, and the change of coordinates that carries the setting onto it.
+///
+/// Given by `AffineGroup.space_group`.
 ///
 /// >>> from symcrys.plane_groups import PlaneGroup
 /// >>> found = AffineGroup(PlaneGroup.P2mg.standard_setting().operations()).space_group()
@@ -639,7 +654,7 @@ pub(crate) struct AffineIdentified(Box<dyn IdentifiedData>);
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pymethods]
 impl AffineIdentified {
-    /// The key of the group.
+    /// The group.
     ///
     /// >>> from symcrys.line_groups import LineGroup
     /// >>> AffineGroup(LineGroup.Pm.standard_setting().operations()).space_group().key()
@@ -648,8 +663,8 @@ impl AffineIdentified {
         self.0.key(py)
     }
 
-    /// The setting whose operations the group's are modulo the lattice; `None` for the group with
-    /// another origin or in another orientation.
+    /// The setting that has the operations of the identified group, modulo the lattice; `None`
+    /// where it has another origin or other axes.
     ///
     /// >>> from fractions import Fraction
     /// >>> moved = SymOp([[-1, 0], [0, 1]], [Fraction(1, 2), 0])
@@ -659,10 +674,11 @@ impl AffineIdentified {
         self.0.setting(py)
     }
 
-    /// A change of coordinates (P, p) that carries the standard setting onto the caller's
-    /// operations: each element of the group is, modulo the lattice, an operation of the standard
-    /// setting changed by it (`SymOp.transformed`). It is unique only up to an element of the
-    /// affine normaliser of the group.
+    /// A change of coordinates that carries the standard setting onto the identified group: each of
+    /// its operations is, modulo the lattice, one of the standard setting changed by it
+    /// (`SymOp.transformed`).
+    ///
+    /// Other changes do so too, such as those that also move the origin onto an equivalent one.
     ///
     /// >>> from fractions import Fraction
     /// >>> moved = SymOp([[-1, 0], [0, 1]], [Fraction(1, 2), 0])
@@ -672,8 +688,9 @@ impl AffineIdentified {
         self.0.change_from_standard(py)
     }
 
-    /// For each element of the group, in the order of `AffineGroup.reduced_operations`, the
-    /// 0-based index of the operation of the standard setting that the change carries onto it.
+    /// For each operation of the identified group, in the order of
+    /// `AffineGroup.reduced_operations`, the index of the operation of the standard setting that
+    /// the change carries onto it, counted from 0.
     ///
     /// >>> from symcrys.plane_groups import PlaneGroup
     /// >>> AffineGroup(PlaneGroup.P2.standard_setting().operations()).space_group().correspondence()

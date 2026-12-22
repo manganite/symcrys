@@ -11,9 +11,12 @@ use std::convert::Infallible;
 use super::{CrystalClass, LinePointGroup, PlanePointGroup};
 use crate::analysis::forms::FormTypeData;
 
-/// Which of the two cubic forms on the faces (hhl) of one position a form is, as ITA prints it
-/// with the name (Table 3.2.3.2, pp. 762–769): a trigon- or a tetragon-trioctahedron, a trigon- or
-/// a tetragon-tritetrahedron ([`CrystalFormType::hhl_condition`]).
+/// Which of two cubic forms on the faces (hhl) a type is: the two have the same indices and differ
+/// in which of |h| and |l| is the larger.
+///
+/// With |h| < |l| the faces (hhl) of `m-3m` form a tetragon-trioctahedron, with |h| > |l| a
+/// trigon-trioctahedron. Given by [`CrystalFormType::hhl_condition`]; its text is `|h|<|l|` or
+/// `|h|>|l|`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[must_use]
 pub enum HhlCondition {
@@ -24,7 +27,7 @@ pub enum HhlCondition {
 }
 
 impl HhlCondition {
-    /// The two conditions, |h| < |l| first, as print lists the forms.
+    /// The two conditions: |h| < |l|, then |h| > |l|.
     ///
     /// ```
     /// use symcrys::crystal_classes::HhlCondition;
@@ -35,18 +38,22 @@ impl HhlCondition {
     pub const ALL: [Self; 2] = [Self::HSmaller, Self::HLarger];
 }
 
-/// The eigensymmetry of a type of crystal form: the point group of the form as a figure of its
-/// own (ITA 2016 § 3.2.1.2.4, p. 723). Pedion and pinacoid have a non-crystallographic one, that of
-/// a cone or of a cylinder (a Curie group); every other type that of a crystal class, whatever the
-/// orientation ITA writes it in (`-62m` is the class `-6m2`).
+/// The eigensymmetry of a type of crystal form: the symmetry of the form as a body of its own,
+/// whatever group generates it.
+///
+/// A cube has `m-3m`, also as a form of `23`. The pedion and the pinacoid have infinitely many
+/// symmetry operations, those of a cone and of a cylinder; every other type has the symmetry of a
+/// crystal class. Given by [`CrystalFormType::eigensymmetry`].
+// ITA 2016 § 3.2.1.2.4 (p. 723). The class is that of the eigensymmetry in whatever orientation
+// Table 3.2.1.3 writes it (`-62m` is the class `-6m2`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[must_use]
 pub enum Eigensymmetry {
-    /// The eigensymmetry of a crystal class.
+    /// The symmetry of a crystal class.
     Class(CrystalClass),
-    /// ∞m, the symmetry of a cone: the pedion.
+    /// ∞m, the symmetry of a cone: that of the pedion.
     Cone,
-    /// ∞/mm, the symmetry of a cylinder: the pinacoid.
+    /// ∞/mm, the symmetry of a cylinder: that of the pinacoid.
     Cylinder,
 }
 
@@ -54,17 +61,16 @@ mod sealed {
     pub trait FormTypes {}
 }
 
-/// The crystal form types of the dimension `N`, a marker type named as
-/// [`CrystalForm<N>`](crate::CrystalForm) is: its [`FormTypes::FormType`] holds the types of
-/// crystal forms of that dimension, [`CrystalFormType`], [`PlaneCrystalFormType`] or
-/// [`LineCrystalFormType`].
+/// The dimension `N` as a type, which names the types of its crystal forms: [`FormTypes::FormType`]
+/// is a [`CrystalFormType`] in space, a [`PlaneCrystalFormType`] in the plane and a
+/// [`LineCrystalFormType`] on the line.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub struct CrystalFormTypes<const N: usize>;
 
-/// The types of crystal forms of a dimension: [`CrystalFormType`] in three dimensions,
-/// [`PlaneCrystalFormType`] in the plane, [`LineCrystalFormType`] on the line.
+/// Names the types of the crystal forms of a dimension.
 ///
-/// The trait is sealed: the dimensions are those of the crate.
+/// Implemented by [`CrystalFormTypes<N>`](CrystalFormTypes) for the dimensions 1, 2 and 3. The
+/// trait is sealed: these types alone have it.
 pub trait FormTypes: sealed::FormTypes {
     /// The type of a crystal form of the dimension.
     type FormType: Copy
@@ -93,24 +99,26 @@ impl FormTypes for CrystalFormTypes<1> {
     type FormType = LineCrystalFormType;
 }
 
-/// A type of crystal form of a one-dimensional crystal, whose faces are points of the line: one
-/// face or two, as ITA defines the pedion (monohedron) and the pinacoid (parallelohedron) by the
-/// number of their faces and their parallelism (Table 3.2.1.3, pp. 724–726), named so by the crate
-/// as print names none in one dimension.
+/// A type of crystal form of a one-dimensional crystal, whose faces are points of the line: the
+/// pedion, one face, or the pinacoid, two.
+///
+/// Made from its name, `"pinacoid".parse()`.
+// Named after the forms of space with one face and with two parallel ones (ITA 2016 Table 3.2.1.3,
+// pp. 724–726); print names none in one dimension (`docs/conventions.md`, "Crystal forms").
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[must_use]
 pub enum LineCrystalFormType {
-    /// One face, of the eigensymmetry `1`.
+    /// One face, of the symmetry `1`.
     Pedion,
-    /// Two faces, of the eigensymmetry `m` (≡ `-1`).
+    /// Two faces, of the symmetry `m`.
     Pinacoid,
 }
 
 impl LineCrystalFormType {
-    /// Every type.
+    /// The two types: the pedion, then the pinacoid.
     pub const ALL: [Self; 2] = [Self::Pedion, Self::Pinacoid];
 
-    /// The names, in lower case, one per type (`["pedion"]`), which `Display` writes.
+    /// The names of the type in lower case, one for each, such as `pedion`.
     #[must_use]
     pub const fn names(self) -> &'static [&'static str] {
         match self {
@@ -128,8 +136,7 @@ impl LineCrystalFormType {
         }
     }
 
-    /// The eigensymmetry, the point group of the form as a figure of its own, which with the
-    /// number of faces defines the type.
+    /// The eigensymmetry: the symmetry of the form as a figure of its own, `1` or `m`.
     pub const fn eigensymmetry(self) -> LinePointGroup {
         match self {
             Self::Pedion => LinePointGroup::_1,
@@ -138,39 +145,44 @@ impl LineCrystalFormType {
     }
 }
 
-/// A type of edge form, the crystal form of a two-dimensional crystal, one of the ten of ITA 2016
-/// Table 3.2.3.1 (pp. 742–744), named after its usual name. [`ALL`](Self::ALL) holds them in the
-/// order in which they first occur among the plane point groups.
+/// One of the ten types of edge form, the crystal forms of a two-dimensional crystal, such as the
+/// square or the ditrigon.
 ///
-/// A type follows from its number of edges and its eigensymmetry, the plane point group of the
-/// form as a figure of its own, which its name states ([`eigensymmetry`](Self::eigensymmetry)).
+/// A type has a number of edges and a symmetry as a figure of its own
+/// ([`eigensymmetry`](Self::eigensymmetry)). Made from its name, `"pair of edges".parse()`;
+/// [`ALL`](Self::ALL) lists the types.
+///
+/// # Printed source
+///
+/// ITA 2016 Table 3.2.3.1 (pp. 742–744), which gives the names.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[must_use]
 pub enum PlaneCrystalFormType {
-    /// One edge, of the eigensymmetry `m`.
+    /// One edge, of the symmetry `m`.
     SingleEdge,
-    /// Two parallel edges, of the eigensymmetry `2mm`.
+    /// Two parallel edges, of the symmetry `2mm`.
     PairOfParallelEdges,
-    /// Two edges that are not parallel, of the eigensymmetry `m`.
+    /// Two edges that are not parallel, of the symmetry `m`.
     PairOfEdges,
-    /// Four edges of the eigensymmetry `2mm`.
+    /// Four edges, of the symmetry `2mm`.
     Rhomb,
-    /// Four edges of the eigensymmetry `4mm`.
+    /// Four edges, of the symmetry `4mm`.
     Square,
-    /// Eight edges, of the eigensymmetry `4mm`.
+    /// Eight edges, of the symmetry `4mm`.
     Ditetragon,
-    /// Three edges, of the eigensymmetry `3m`.
+    /// Three edges, of the symmetry `3m`.
     Trigon,
-    /// Six edges of the eigensymmetry `3m`.
+    /// Six edges, of the symmetry `3m`.
     Ditrigon,
-    /// Six edges of the eigensymmetry `6mm`.
+    /// Six edges, of the symmetry `6mm`.
     Hexagon,
-    /// Twelve edges, of the eigensymmetry `6mm`.
+    /// Twelve edges, of the symmetry `6mm`.
     Dihexagon,
 }
 
 impl PlaneCrystalFormType {
-    /// Every type, in the order in which they first occur among the plane point groups.
+    /// The ten types, from the single edge to the dihexagon, in the order in which they first occur
+    /// among the plane point groups.
     pub const ALL: [Self; 10] = [
         Self::SingleEdge,
         Self::PairOfParallelEdges,
@@ -201,8 +213,7 @@ impl PlaneCrystalFormType {
         }
     }
 
-    /// The usual English names (ITA 2016 Table 3.2.3.1, pp. 742–744), in lower case: one per type
-    /// (`["pair of parallel edges"]`), which `Display` writes.
+    /// The names of the type in lower case, one for each, such as `pair of parallel edges`.
     #[must_use]
     pub const fn names(self) -> &'static [&'static str] {
         self.entry().0
@@ -214,17 +225,23 @@ impl PlaneCrystalFormType {
         self.entry().1
     }
 
-    /// The eigensymmetry, the plane point group of the form as a figure of its own, which with the
-    /// number of edges defines the type: the symmetry of the figure the name states (a square
-    /// `4mm`, a ditrigon `3m`).
+    /// The eigensymmetry: the symmetry of the form as a figure of its own, whatever group generates
+    /// it, such as `4mm` of a square and `3m` of a ditrigon.
     pub const fn eigensymmetry(self) -> PlanePointGroup {
         self.entry().2
     }
 }
 
-/// A type of crystal form, one of the 47 (ITA 2016 Table 3.2.1.3, pp. 724–726), named after the
-/// first of its usual names. [`ALL`](Self::ALL) holds them in ITA's order, so that the 1-based
-/// position of a type is its number in the table.
+/// One of the 47 types of crystal form, such as the cube, the rhombohedron or the tetragonal prism.
+///
+/// A type has a number of faces and a symmetry as a body of its own
+/// ([`eigensymmetry`](Self::eigensymmetry)). Made from any of its [`names`](Self::names),
+/// `"hexahedron".parse()`; [`ALL`](Self::ALL) lists the types.
+///
+/// # Printed source
+///
+/// ITA 2016 Table 3.2.1.3 (pp. 724–726), which numbers the types as [`ALL`](Self::ALL) lists them,
+/// from 1.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[must_use]
 pub enum CrystalFormType {
@@ -348,7 +365,8 @@ const fn class(c: CrystalClass) -> Eigensymmetry {
 }
 
 impl CrystalFormType {
-    /// Every type, in ITA's order.
+    /// The 47 types, those of the triclinic to hexagonal groups, from the pedion on, before those
+    /// of the cubic groups, from the tetrahedron to the hexaoctahedron.
     pub const ALL: [Self; 47] = [
         Self::Pedion,
         Self::Pinacoid,
@@ -528,9 +546,8 @@ impl CrystalFormType {
         }
     }
 
-    /// The usual English names, in lower case, in ITA's order: the first is the one the type is
-    /// named after (`["sphenoid", "dome", "dihedron"]`), which `Display` writes. They are those of
-    /// ITA 2016 Table 3.2.1.3 (pp. 724–726).
+    /// The usual names of the type in lower case, such as `cube` and `hexahedron`; the first is the
+    /// one that its text has.
     #[must_use]
     pub const fn names(self) -> &'static [&'static str] {
         self.entry().names
@@ -548,17 +565,21 @@ impl CrystalFormType {
         self.entry().faces
     }
 
-    /// The eigensymmetry, which with the number of faces defines the type, except for the pairs
-    /// that differ only in the arrangement of their faces (the tetragonal dipyramid and the
-    /// ditetragonal prism, both with 8 faces and the eigensymmetry `4/mmm`).
+    /// The eigensymmetry: the symmetry of the form as a body of its own, whatever group generates
+    /// it.
+    ///
+    /// Most types are told apart by it and by the number of faces; some only by the arrangement of
+    /// the faces, such as the tetragonal dipyramid and the ditetragonal prism, both with 8 faces
+    /// and `4/mmm`.
     pub const fn eigensymmetry(self) -> Eigensymmetry {
         self.entry().eigensymmetry
     }
 
-    /// The condition on the faces (hhl) of the two cubic forms that share them, part of the name
-    /// (ITA 2016 Table 3.2.3.2, pp. 762–769): |h| > |l| for the trigon-trioctahedron and the
-    /// tetragon-tritetrahedron, |h| < |l| for the tetragon-trioctahedron and the
-    /// trigon-tritetrahedron; none for every other type.
+    /// Which of |h| and |l| is the larger on the faces (hhl) of the four cubic types that share
+    /// these indices with another; `None` for every other type.
+    ///
+    /// It is |h| > |l| for the trigon-trioctahedron and the tetragon-tritetrahedron, |h| < |l| for
+    /// the tetragon-trioctahedron and the trigon-tritetrahedron.
     #[must_use]
     pub const fn hhl_condition(self) -> Option<HhlCondition> {
         self.distinction().1

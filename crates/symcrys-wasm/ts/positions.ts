@@ -72,18 +72,21 @@ export function wyckoffPositionsOf(data: Float64Array): readonly WyckoffPosition
 }
 
 /**
- * A Wyckoff position of a setting: its letter, its multiplicity, its oriented site-symmetry
- * symbol, its coordinates as ITA writes them (of a group with translations those of the
- * (0,…,0)+ set) and the operations that fix its first coordinates (ITA 2016 § 2.1.3.11,
- * pp. 162–163). A result that holds the data the crate gave.
+ * A Wyckoff position of a group in a setting: its letter, its multiplicity, its site symmetry and
+ * the coordinates of its points.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/struct.WyckoffPosition.html |
- * WyckoffPosition} of the crate.
+ * Given by {@link Setting.wyckoffPositions}, all of a group, and {@link Setting.wyckoffPosition},
+ * that of a point.
+ *
+ * Printed source: ITA 2016 Tables 3.2.3.1 and 3.2.3.2 (pp. 742–769) for the point groups and
+ * Chapter 2.2 (pp. 176–192) for the plane groups, ITC Vol. E (2010) Part 2 (pp. 32–38) for the
+ * frieze groups.
+ *
  * @example
  * ```ts
  * import { PlaneGroup } from 'symcrys';
  *
- * // The position c of p4gm (ITA 2016, p. 187).
+ * // The position c of p4gm, on its mirror lines.
  * const c = PlaneGroup.of('p4gm').standardSetting().wyckoffPositions()[1];
  * [c?.letter(), c?.multiplicity(), c?.siteSymmetrySymbol()]; // => ['c', 4, '..m']
  * c?.coordinates().map(String); // => ['x,x+1/2', '-x,-x+1/2', '-x+1/2,x', 'x+1/2,-x']
@@ -124,10 +127,10 @@ export class WyckoffPosition {
    * of `Coordinates`.
    *
    * @throws TypeError where `json` is no object of the fields of their types; a `RangeError` for
-   * a letter that is not one character, a multiplicity below 1, a negative index, and parts that
-   * the crate never gives together (no coordinates, coordinates of different dimensions, no
-   * operations, operations not ascending); a {@link SymcrysError} of the kind `Overflow` for an
-   * integer beyond ±(2⁵³ − 1); the errors of {@link Coordinates.fromJSON}.
+   * fields that cannot be those of a position, such as a letter that is not one character, a
+   * multiplicity below 1, no coordinates, coordinates of different dimensions, or indices that are
+   * not ascending; a {@link SymcrysError} of the kind `Overflow` for an integer beyond ±(2⁵³ − 1);
+   * the errors of {@link Coordinates.fromJSON}.
    * @example
    * ```ts
    * import { FriezeGroup, WyckoffPosition } from 'symcrys';
@@ -150,8 +153,8 @@ export class WyckoffPosition {
   }
 
   /**
-   * ITA's Wyckoff letter: `a`, `b`, … from the most special position; `o` for the origin of a
-   * point group where it is a position of its own.
+   * The Wyckoff letter: `a`, `b` and so on, from the most special position to the general one; `o`
+   * for the origin of a point group where it is a position of its own.
    *
    * @example
    * ```ts
@@ -165,15 +168,14 @@ export class WyckoffPosition {
   }
 
   /**
-   * The number of equivalent points: of a point group the points of the orbit; of a group with
-   * translations those in the conventional cell, the centring included, for a frieze group per
-   * period a.
+   * The multiplicity: the number of equivalent points, in a group with translations those in the
+   * conventional cell, in a frieze group those in one period a.
    *
    * @example
    * ```ts
    * import { PlaneGroup } from 'symcrys';
    *
-   * // The general position of c2mm, with the centring (1/2,1/2)+ (ITA 2016, p. 184).
+   * // The general position of c2mm, the centring (1/2,1/2)+ counted.
    * PlaneGroup.of('c2mm').standardSetting().wyckoffPositions()[0]?.multiplicity(); // => 8
    * ```
    */
@@ -182,14 +184,19 @@ export class WyckoffPosition {
   }
 
   /**
-   * The oriented site-symmetry symbol (ITA 2016 § 2.1.3.12, p. 163): `1` for the general
+   * The site symmetry as an oriented symbol, such as `..m`, `2.mm` or `4mm`; `1` for the general
    * position.
+   *
+   * It has an entry for each set of symmetry directions, in the order of the Hermann–Mauguin symbol
+   * of the group, and in the plane one for the rotation point before them: the symmetry elements
+   * through the point along the directions of the set, or a dot where there are none. In a
+   * monoclinic group, whose symmetry has one direction, it is written without dots (`2`, `m`).
    *
    * @example
    * ```ts
    * import { FriezeGroup } from 'symcrys';
    *
-   * // p2mm (ITC Vol. E, p. 37).
+   * // The six positions of the frieze group p2mm.
    * FriezeGroup.of('p2mm').standardSetting().wyckoffPositions().map((p) => p.siteSymmetrySymbol()); // => ['1', '.m.', '.m.', '..m', '2mm', '2mm']
    * ```
    */
@@ -198,7 +205,11 @@ export class WyckoffPosition {
   }
 
   /**
-   * The coordinates as ITA writes them, the first the representative.
+   * The coordinates of the points, such as `x,x+1/2` and `-x,-x+1/2`: those of the first point,
+   * then its images under the operations, in their order.
+   *
+   * In a centred group they are given without the centring: with the centring translation added to
+   * each they are all the points of the multiplicity.
    *
    * @example
    * ```ts
@@ -212,8 +223,11 @@ export class WyckoffPosition {
   }
 
   /**
-   * The 0-based indices of the operations of the setting that fix the first coordinates for every
-   * value of their parameters, modulo the lattice, ascending: the site symmetry of the position.
+   * The operations of the site symmetry of the first coordinates: their indices in
+   * {@link Setting.operations}, counted from 0 and ascending.
+   *
+   * They leave a point with these coordinates unchanged for every value of the parameters, in a
+   * group with translations up to a lattice translation.
    *
    * @example
    * ```ts
@@ -311,19 +325,18 @@ export function magneticWyckoffPositionsOf(data: Float64Array): readonly Magneti
 }
 
 /**
- * A Wyckoff position of a setting of a magnetic point group: that of its family group F, with the
- * oriented site-symmetry symbol and the operations of the site symmetry of the magnetic group,
- * and at each coordinate the magnetic moment allowed there, its components along the basis
- * vectors (ITA 2016 § 3.6.3.9, p. 862). A result that holds the data the crate gave.
+ * A Wyckoff position of a magnetic point group: that of its family group, with the magnetic site
+ * symmetry and the magnetic moment allowed at each of its points.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/struct.MagneticWyckoffPosition.html |
- * MagneticWyckoffPosition} of the crate.
+ * Time reversal moves no point, so that the letter, the multiplicity and the coordinates are those
+ * of the family group. Given by {@link Setting.wyckoffPositions} and
+ * {@link Setting.wyckoffPosition}.
+ *
  * @example
  * ```ts
  * import { MagneticPointGroup, Setting } from 'symcrys';
  *
- * // 6'm'm: the mirror m through x,0,z keeps a moment normal to it, [u,2u,0] along the hexagonal
- * // axes (Litvin 2007, P6'm'm, No. 183.3.1417).
+ * // 6'm'm: the mirror m through x,0,z keeps a moment normal to it, u,2u,0 along a, b, c.
  * const d = Setting.parse(MagneticPointGroup, "6'm'm").wyckoffPositions().find((p) => String(p.coordinates()[0]) === 'x,0,z');
  * [d?.siteSymmetrySymbol(), d?.moments()[0]]; // => ['..m', [[1, 0, 0], [2, 0, 0], [0, 0, 0]]]
  * ```
@@ -366,11 +379,10 @@ export class MagneticWyckoffPosition {
    * coordinates as the JSON forms of `Coordinates`, the moments as integer matrices.
    *
    * @throws TypeError where `json` is no object of the fields of their types; a `RangeError` for
-   * a letter that is not one character, a multiplicity below 1, a negative index, and parts that
-   * the crate never gives together (no coordinates, coordinates of different dimensions, no
-   * operations, operations not ascending, another number of moments than of coordinates, a moment
-   * that is no square matrix of the dimension of the coordinates); a {@link SymcrysError} of the
-   * kind `Overflow` for an integer beyond ±(2⁵³ − 1); the errors of {@link Coordinates.fromJSON}.
+   * fields that cannot be those of a position, such as a letter that is not one character, a
+   * multiplicity below 1, coordinates of different dimensions, or another number of moments than of
+   * coordinates; a {@link SymcrysError} of the kind `Overflow` for an integer beyond ±(2⁵³ − 1);
+   * the errors of {@link Coordinates.fromJSON}.
    * @example
    * ```ts
    * import { MagneticPointGroup, MagneticWyckoffPosition } from 'symcrys';
@@ -419,7 +431,7 @@ export class MagneticWyckoffPosition {
   }
 
   /**
-   * The Wyckoff letter, that of the position of the family group F.
+   * The Wyckoff letter, that of the position of the family group.
    *
    * @example
    * ```ts
@@ -433,7 +445,7 @@ export class MagneticWyckoffPosition {
   }
 
   /**
-   * The number of equivalent points, that of the position of F.
+   * The multiplicity: the number of equivalent points, that of the position of the family group.
    *
    * @example
    * ```ts
@@ -447,15 +459,17 @@ export class MagneticWyckoffPosition {
   }
 
   /**
-   * The oriented site-symmetry symbol: that of the position of F with a prime on each entry whose
-   * operation carries time reversal; a grey site-symmetry group written as the symbol of F with
-   * `1'` appended.
+   * The magnetic site symmetry as an oriented symbol, such as `4'..` or `m.m'2'`.
+   *
+   * It is that of the position of the family group ({@link WyckoffPosition.siteSymmetrySymbol})
+   * with a prime on each element that is combined with time reversal. Where 1′ itself belongs to
+   * the site symmetry, as everywhere in a grey group, `1'` follows the symbol instead: `m.m21'`.
    *
    * @example
    * ```ts
    * import { MagneticPointGroup, Setting } from 'symcrys';
    *
-   * // 6'm'm: the axis 0,0,z is fixed by the whole group (Litvin 2007, P6'm'm, No. 183.3.1417).
+   * // 6'm'm: the axis 0,0,z is fixed by the whole group.
    * Setting.parse(MagneticPointGroup, "6'm'm").wyckoffPositions().find((p) => String(p.coordinates()[0]) === '0,0,z')?.siteSymmetrySymbol(); // => "6'm'm"
    * ```
    */
@@ -464,7 +478,7 @@ export class MagneticWyckoffPosition {
   }
 
   /**
-   * The coordinates, those of the position of F, the first the representative.
+   * The coordinates of the points, those of the position of the family group.
    *
    * @example
    * ```ts
@@ -478,8 +492,11 @@ export class MagneticWyckoffPosition {
   }
 
   /**
-   * The 0-based indices of the operations of the setting that fix the first coordinates for every
-   * value of their parameters, with or without time reversal, ascending.
+   * The operations of the site symmetry of the first coordinates: their indices in
+   * {@link Setting.operations}, counted from 0 and ascending.
+   *
+   * They leave a point with these coordinates unchanged for every value of the parameters, with or
+   * without time reversal.
    *
    * @example
    * ```ts
@@ -494,10 +511,14 @@ export class MagneticWyckoffPosition {
   }
 
   /**
-   * The magnetic moments at the coordinates, one per coordinate in their order: the integer
-   * matrix M of the moment M·(u, v, w), its rows the components along the basis vectors of the
-   * setting, its columns the coefficients of the parameters u, v, w (`[u,2u,0]`); the zero matrix
-   * where the moment vanishes.
+   * The magnetic moment that the site symmetry allows at each of the
+   * {@link MagneticWyckoffPosition.coordinates}, in their order: a matrix M of integers for the
+   * moment M·(u, v, w), with free u, v, w.
+   *
+   * The rows are the components of the moment along the basis vectors a, b, c of the setting: the
+   * rows 1,0,0, 2,0,0 and 0,0,0 are the moment u,2u,0. The matrix is zero where no moment is
+   * allowed, as everywhere in a grey group. The moments at all coordinates belong together: that at
+   * a further one is the image of the first, with the same u, v, w.
    *
    * @example
    * ```ts
@@ -586,14 +607,11 @@ export function distancesOf(
 }
 
 /**
- * The distance of a point to one Wyckoff position of a setting, with the point of the position
- * nearest to it, measured per coordinate modulo the lattice or, with a basis, in its metric. `P`
- * is the kind of point, `readonly Rational[]` or `readonly number[]`; the distance is a
- * `Rational` for an exact point and a number for one in floating point. A result that holds the
- * data the crate gave.
+ * How far a point lies from one Wyckoff position, with the point of the position nearest to it.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/struct.WyckoffDistance.html |
- * WyckoffDistance} of the crate.
+ * Given by {@link Setting.wyckoffDistances}, one for each position. Exact for an exact point, a
+ * {@link Rational} and an array of them; in floating point a number and an array of numbers.
+ *
  * @example
  * ```ts
  * import { PlaneGroup, Rational } from 'symcrys';
@@ -607,7 +625,7 @@ export function distancesOf(
  */
 export class WyckoffDistance<P> {
   /**
-   * The position, as {@link Setting.wyckoffPositions} gives it.
+   * The Wyckoff position.
    *
    * @example
    * ```ts
@@ -619,8 +637,8 @@ export class WyckoffDistance<P> {
   readonly position: WyckoffPosition;
 
   /**
-   * The point of the position nearest to the given one, modulo the lattice: its periodic
-   * coordinates in [0, 1), the others as they are (all of them for a point group).
+   * The point of the position that is nearest to the given one; in a group with translations its
+   * translate in the cell, with coordinates along the lattice in [0, 1).
    *
    * @example
    * ```ts
@@ -632,8 +650,8 @@ export class WyckoffDistance<P> {
   readonly point: P;
 
   /**
-   * The distance of the given point to the position: a `Rational` for an exact point, a number
-   * for one in floating point.
+   * The distance: the largest amount by which a coordinate has to change, or, measured with a
+   * lattice basis, the Euclidean distance in the unit of the basis.
    *
    * @example
    * ```ts

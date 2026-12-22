@@ -32,12 +32,12 @@ import type { Rational } from './rational.js';
 import { GIVEN, given, instance, jsonObject, onlyOf, optional, sameNumbers, sameOptional, sameRationals, typed } from './values.js';
 
 /**
- * The kind of a symmetry element, named after its defining operation (ITA 2016 Table 1.2.3.1,
- * pp. 20–21), by the name of its variant: a mirror, a glide line or plane, a rotation point or
- * axis, a screw axis, a rotoinversion axis or a centre of inversion.
+ * The kind of a symmetry element: a mirror, a glide plane or line, a rotation axis or point, a
+ * screw axis, a rotoinversion axis or an inversion centre.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/enum.SymmetryElementKind.html |
- * SymmetryElementKind} of the crate.
+ * A string, `'Mirror'`, `'Glide'`, `'Rotation'`, `'Screw'`, `'Rotoinversion'` or `'Centre'`;
+ * `SymmetryElementKind.parse` makes it from its text, `mirror`, or a name such as `mirror plane`.
+ *
  * @example
  * ```ts
  * import { PlaneGroup } from 'symcrys';
@@ -50,11 +50,11 @@ import { GIVEN, given, instance, jsonObject, onlyOf, optional, sameNumbers, same
 export type SymmetryElementKind =
   | 'Mirror' | 'Glide' | 'Rotation' | 'Screw' | 'Rotoinversion' | 'Centre';
 
-/** The functions of {@link SymmetryElementKind}, each the crate's. */
+/** The functions of {@link SymmetryElementKind}. */
 export const SymmetryElementKind: {
   /**
-   * The six kinds of symmetry element, in the order of the variants, which
-   * {@link SymmetryElementKind.compare} follows.
+   * The six kinds, from the mirror to the inversion centre. {@link SymmetryElementKind.compare}
+   * compares them in this order.
    *
    * @example
    * ```ts
@@ -65,7 +65,7 @@ export const SymmetryElementKind: {
    */
   readonly ALL: readonly SymmetryElementKind[];
   /**
-   * Compares two kinds in the order of the crate, that of their variants: -1, 0 or 1.
+   * Compares two kinds in the order of {@link SymmetryElementKind.ALL}: -1, 0 or 1.
    *
    * @throws TypeError where `a` or `b` is no `SymmetryElementKind`.
    * @example
@@ -77,9 +77,8 @@ export const SymmetryElementKind: {
    */
   compare(a: SymmetryElementKind, b: SymmetryElementKind): -1 | 0 | 1;
   /**
-   * The text form, a word of one of the printed names of the kind, the same in every dimension:
-   * `mirror`, `glide`, `rotation`, `screw`, `rotoinversion` or `inversion centre`, which {@link
-   * SymmetryElementKind.parse} reads.
+   * The text of the kind, the same in every dimension: `mirror`, `glide`, `rotation`, `screw`,
+   * `rotoinversion` or `inversion centre`.
    *
    * @throws TypeError where `x` is no `SymmetryElementKind`.
    * @example
@@ -91,14 +90,16 @@ export const SymmetryElementKind: {
    */
   format(x: SymmetryElementKind): string;
   /**
-   * The member whose text form {@link SymmetryElementKind.format} writes, read in any case and
-   * with any spaces or a `-` between its words, spaces around it allowed, and the names of the kind
-   * that ITA 2016 Tables 1.2.3.1 (p. 20) and 2.1.2.1 (p. 145) print (`mirror plane`, `mirror line`,
-   * `rotation point`, `centre of symmetry`, …), without the adjective of a glide plane and the order
-   * of an axis.
+   * Reads the text of a kind, `mirror` or `inversion centre`, or one of its usual names:
+   * `mirror plane`, `mirror line`, `mirror point` and the same with `reflection`, `glide plane`,
+   * `glide line`, `rotation axis`, `rotation point`, `screw axis`, `rotoinversion axis`, `centre`
+   * and `centre of symmetry`.
    *
-   * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
-   * any other text.
+   * Any case is read, with white space or a `-` between the words and white space around them. A
+   * name does not tell the kind of a glide plane or the order of an axis.
+   *
+   * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for a
+   * text that is none of the names.
    * @example
    * ```ts
    * import { SymmetryElementKind } from 'symcrys';
@@ -166,24 +167,25 @@ function elementInput(e: SymmetryElement, operation: string): Float64Array {
 }
 
 /**
- * A symmetry element of a setting (ITA 2016 § 1.2.3, Table 1.2.3.1, pp. 20–21): its kind and n,
- * its geometric element, the location, with the axis, intrinsic translation and inversion point
- * of its defining operation, and its time reversal. A result that holds the data the crate gave.
+ * A symmetry element of a group: a point, a line or a plane about which operations of the group
+ * rotate, invert or reflect.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/struct.SymmetryElement.html |
- * SymmetryElement} of the crate.
+ * One element stands for all operations about it, a fourfold axis for the rotations by 90°, 180°
+ * and 270°, and is named after the one of highest order. Given by {@link Setting.symmetryElements}
+ * and {@link Setting.symmetryElementsIn}.
+ *
  * @example
  * ```ts
  * import { FriezeGroup } from 'symcrys';
  *
  * // p2mg: the twofold points 0,0 and 1/2,0, the mirror lines 1/4,y and 3/4,y and the glide line
- * // x,0 (ITC Vol. E, p. 38).
+ * // x,0.
  * FriezeGroup.of('p2mg').standardSetting().symmetryElements().map((e) => `${e.kind} ${e.location}`); // => ['Rotation 0,0', 'Rotation 1/2,0', 'Mirror 1/4,y', 'Mirror 3/4,y', 'Glide x,0']
  * ```
  */
 export class SymmetryElement {
   /**
-   * The kind, after the defining operation.
+   * What the element is: a mirror, a rotation axis and so on.
    *
    * @example
    * ```ts
@@ -195,8 +197,8 @@ export class SymmetryElement {
   readonly kind: SymmetryElementKind;
 
   /**
-   * The n of the defining operation: of a rotation point or axis the highest n of a rotation about
-   * it, of a rotoinversion axis the n of n̄, 2 for a mirror or glide, 1 for a centre.
+   * The order of an axis or a rotation point, 4 for a fourfold one and for 4̄; 2 for a mirror or a
+   * glide, 1 for an inversion centre.
    *
    * @example
    * ```ts
@@ -208,8 +210,8 @@ export class SymmetryElement {
   readonly n: number;
 
   /**
-   * The geometric element, a point, a line or a plane, as ITA writes the location of an operation
-   * (`1/4,y`, `x,x`, `0,0`); for a rotoinversion its axis.
+   * Where the element lies: the coordinates of its points, such as `0,0` for a point, `1/4,y` for a
+   * line and `x,y,0` for a plane.
    *
    * @example
    * ```ts
@@ -221,9 +223,8 @@ export class SymmetryElement {
   readonly location: Coordinates;
 
   /**
-   * The axis of the defining operation as the setting describes it: the normal of a mirror or
-   * glide, the axis of a rotation or rotoinversion of space; `undefined` for a rotation of the
-   * plane and for a centre.
+   * The direction of an axis, or that of the normal of a mirror or a glide; `undefined` for a
+   * rotation point of the plane and for an inversion centre.
    *
    * @example
    * ```ts
@@ -235,8 +236,11 @@ export class SymmetryElement {
   readonly axis: Uvw | undefined;
 
   /**
-   * For a glide its glide vector, for a screw axis the screw vector of the rotation by +360°/n;
-   * `undefined` for the other kinds.
+   * The glide vector of a glide, or the screw vector of a screw axis for the rotation by +360°/n
+   * about its direction; `undefined` for the other kinds.
+   *
+   * Adding a lattice translation along the element gives the vectors of the other operations about
+   * it; the one given is reduced into the first period of these translations.
    *
    * @example
    * ```ts
@@ -248,7 +252,7 @@ export class SymmetryElement {
   readonly intrinsicTranslation: readonly Rational[] | undefined;
 
   /**
-   * For a rotoinversion axis its inversion point; `undefined` otherwise.
+   * The inversion point of a rotoinversion axis; `undefined` for the other kinds.
    *
    * @example
    * ```ts
@@ -260,8 +264,11 @@ export class SymmetryElement {
   readonly inversionPoint: readonly Rational[] | undefined;
 
   /**
-   * Whether the defining operation is combined with time reversal; `false` in a family without
+   * Whether the element is one with time reversal, such as `m'` or `4'`; `false` in a group without
    * time reversal.
+   *
+   * The operation of highest order decides: the axis of `4'mm'` is `4'`, although its rotation by
+   * 180° does not reverse time.
    *
    * @example
    * ```ts
@@ -297,13 +304,11 @@ export class SymmetryElement {
    * intrinsicTranslation?, inversionPoint?, hasTimeReversal }`: the location as the JSON form of
    * `Coordinates`, the axis as that of a `Uvw`, the vectors as those of `Rational`s.
    *
-   * @throws TypeError where `json` is no object of the fields of their types; a `RangeError` for an
-   * n beyond 0 to 255, an axis that is the zero vector and parts that the crate never gives
-   * together: an intrinsic translation of no glide or screw axis, an inversion point of no
-   * rotoinversion, an axis of a centre or of a rotation of the plane, the absence of one of them
-   * that the kind has, parts of different dimensions; a {@link SymcrysError} of the kind `Overflow`
-   * for an n beyond ±(2⁵³ − 1); the errors of the `fromJSON` of `Coordinates`, `Uvw` and
-   * `Rational`.
+   * @throws TypeError where `json` is no object of the fields of their types; a `RangeError` for
+   * fields that cannot be those of an element, such as an n that is negative or above 255, the zero
+   * vector as the axis, a mirror with a screw or glide vector, a glide without one, or fields of
+   * different dimensions; a {@link SymcrysError} of the kind `Overflow` for an n beyond ±(2⁵³ − 1);
+   * the errors of the `fromJSON` of `Coordinates`, `Uvw` and `Rational`.
    * @example
    * ```ts
    * import { PlaneGroup, SymmetryElement } from 'symcrys';
@@ -360,8 +365,7 @@ export class SymmetryElement {
   }
 
   /**
-   * The dimension of the geometric element: 0 for a point, 1 for a line, 2 for a plane; for a
-   * rotoinversion that of its axis.
+   * The dimension of the element: 0 for a point, 1 for a line or an axis, 2 for a plane.
    *
    * @example
    * ```ts
@@ -437,11 +441,12 @@ export class SymmetryElement {
 }
 
 /**
- * An inequality a·x ≤ c of an asymmetric unit in the basis of the conventional cell: its
- * coefficients a and its bound c, integers without a common factor.
+ * An inequality a·x ≤ c that bounds an asymmetric unit, in the coordinates of the conventional
+ * cell: in the plane a₁x + a₂y ≤ c.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/struct.Inequality.html | Inequality} of the
- * crate.
+ * The numbers are integers without a common factor, so that x ≤ 1/2 is 2x ≤ 1. Given by
+ * {@link AsymmetricUnit.inequalities}.
+ *
  * @example
  * ```ts
  * import { FriezeGroup } from 'symcrys';
@@ -453,17 +458,17 @@ export class SymmetryElement {
  * ```
  */
 export interface Inequality {
-  /** The coefficients a of the coordinates x, y (in space x, y, z). */
+  /** The factors a of the coordinates x, y, z, as many as the dimension. */
   readonly coefficients: readonly number[];
   /** The bound c. */
   readonly bound: number;
 }
 
 /**
- * A facet of an asymmetric unit, a face of one dimension less than the space: the index of the
- * first inequality that holds it with equality, and the indices of its vertices, ascending.
+ * A side of an asymmetric unit: in the plane an edge, on the line an end point.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/struct.Facet.html | Facet} of the crate.
+ * Given by {@link AsymmetricUnit.facets}.
+ *
  * @example
  * ```ts
  * import { LineGroup } from 'symcrys';
@@ -475,9 +480,17 @@ export interface Inequality {
  * ```
  */
 export interface Facet {
-  /** The index of the first inequality that holds the facet with equality. */
+  /**
+   * The index of the inequality on whose limit the side lies, in
+   * {@link AsymmetricUnit.inequalities}, counted from 0; of several the first.
+   */
   readonly inequality: number;
-  /** The indices of the vertices of the facet, ascending. */
+  /**
+   * The indices of the corners on the side, in {@link AsymmetricUnit.vertices}, counted from 0 and
+   * ascending.
+   *
+   * An edge that runs to infinity has one, and so has each line of a strip.
+   */
   readonly vertices: readonly number[];
 }
 
@@ -521,17 +534,23 @@ export function unitOf(data: Float64Array): AsymmetricUnit {
 }
 
 /**
- * The asymmetric unit of a group with translations as its family prints it: its inequalities,
- * and the convex region they bound, given by its vertices, its facets and the directions in which
- * it is unbounded; in the plane its edges. A result that holds the data the crate gave.
+ * The asymmetric unit of a group with translations: a region that holds a point of every orbit, and
+ * two points of one orbit only on its boundary.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/struct.AsymmetricUnit.html |
- * AsymmetricUnit} of the crate.
+ * It is given by its inequalities and by the region they bound: its vertices, its sides (facets)
+ * and the directions in which it extends to infinity, all exact, in the coordinates of the
+ * conventional cell. Another region would serve as well; this is the one printed for the group.
+ * Given by {@link Setting.asymmetricUnit}.
+ *
+ * Printed source: ITA 2016 Chapter 2.2 (pp. 176–192) for the plane groups, ITC Vol. E (2010)
+ * Part 2 (pp. 32–38) for the frieze groups, D. B. Litvin, _Magnetic Space Groups_ (2007),
+ * Table 3-1D for the line groups.
+ *
  * @example
  * ```ts
  * import { PlaneGroup } from 'symcrys';
  *
- * // p4mm: 0 ≤ x ≤ 1/2; 0 ≤ y ≤ 1/2; x ≤ y (ITA 2016, p. 186), the triangle 0,0; 1/2,1/2; 0,1/2.
+ * // p4mm: 0 ≤ x ≤ 1/2; 0 ≤ y ≤ 1/2; x ≤ y, the triangle 0,0; 1/2,1/2; 0,1/2.
  * const unit = PlaneGroup.of('p4mm').standardSetting().asymmetricUnit();
  * unit.vertices().map((v) => v.map(String).join(',')); // => ['0,0', '1/2,1/2', '0,1/2']
  * ```
@@ -567,12 +586,11 @@ export class AsymmetricUnit {
    * facets, directions, edges? }`, the vertices as JSON forms of `Rational`s, the edges in the
    * plane only.
    *
-   * @throws TypeError where `json` is no object of the fields of their types; a `RangeError` for a
-   * unit without inequalities or of a dimension other than 1, 2 or 3, a negative index, vertices of
-   * a facet not ascending, each once, and parts that the crate never gives together: parts of
-   * different dimensions, an index of no inequality or vertex, edges of a unit not of the plane, a
-   * unit of the plane without them; a {@link SymcrysError} of the kind `Overflow` for an integer
-   * beyond ±(2⁵³ − 1); the errors of {@link Rational.fromJSON}.
+   * @throws TypeError where `json` is no object of the fields of their types; a `RangeError` for
+   * fields that cannot be those of a unit, such as no inequalities, vertices of different
+   * dimensions, an index of no inequality or vertex, or a unit of the plane without its edges; a
+   * {@link SymcrysError} of the kind `Overflow` for an integer beyond ±(2⁵³ − 1); the errors of
+   * {@link Rational.fromJSON}.
    * @example
    * ```ts
    * import { AsymmetricUnit, PlaneGroup } from 'symcrys';
@@ -621,8 +639,11 @@ export class AsymmetricUnit {
   }
 
   /**
-   * Per edge between consecutive vertices, the index of the first inequality that holds both of
-   * its ends with equality. Of the plane only.
+   * For each edge of a unit of the plane between two successive {@link AsymmetricUnit.vertices},
+   * the index of its inequality, counted from 0.
+   *
+   * Edge i runs from vertex i to vertex i + 1, in a bounded unit the last one back to the first. A
+   * strip has no edge between vertices, and the list is empty.
    *
    * @throws RangeError for a unit not of the plane.
    * @example
@@ -638,14 +659,16 @@ export class AsymmetricUnit {
   }
 
   /**
-   * The printed inequalities, all of them in their printed order: a double inequality gives one
-   * per bound.
+   * The inequalities that bound the unit, two for a condition such as 0 ≤ x ≤ 1/2: −x ≤ 0 and
+   * 2x ≤ 1.
+   *
+   * They are those printed for the group, also where one touches no side, such as x ≤ 2/3 of `p3`.
    *
    * @example
    * ```ts
    * import { LineGroup } from 'symcrys';
    *
-   * // 0 ≤ x ≤ 1/2 of pm (Litvin 2007, Table 3-1D).
+   * // 0 ≤ x ≤ 1/2 of pm.
    * LineGroup.of('pm').standardSetting().asymmetricUnit().inequalities(); // => [{ coefficients: [-1], bound: 0 }, { coefficients: [2], bound: 1 }]
    * ```
    */
@@ -654,8 +677,12 @@ export class AsymmetricUnit {
   }
 
   /**
-   * The vertices, exactly, in the basis of the conventional cell; in the plane in the order of
-   * the boundary, counter-clockwise.
+   * The corners of the unit, in the plane counter-clockwise (from a towards b), on the line its end
+   * points.
+   *
+   * In the plane they begin with the lowest corner, the smallest y and then the smallest x; in a
+   * half-strip with the corner where the boundary comes in from infinity. A strip has no corners:
+   * given is the point with y = 0 on each of its two lines, 0,0 and 1,0 for 0 ≤ x ≤ 1.
    *
    * @example
    * ```ts
@@ -669,8 +696,8 @@ export class AsymmetricUnit {
   }
 
   /**
-   * The facets, in the order of their inequalities: on the line the end points, in the plane the
-   * edges.
+   * The sides of the unit, in the order of their inequalities: in the plane its edges, those that
+   * run to infinity included, on the line its end points.
    *
    * @example
    * ```ts
@@ -684,8 +711,10 @@ export class AsymmetricUnit {
   }
 
   /**
-   * The directions in which the unit is unbounded, each the shortest integer vector along it;
-   * empty for a bounded unit.
+   * The directions in which the unit extends to infinity, each the shortest integer vector along
+   * it; empty for a bounded unit.
+   *
+   * A half-strip of a frieze group has one, 0,1; a strip has both senses, 0,−1 and 0,1.
    *
    * @example
    * ```ts

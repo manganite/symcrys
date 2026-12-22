@@ -67,19 +67,17 @@ fn entries_of(text: &str) -> usize {
     }
 }
 
-/// The coordinates of a point of a Wyckoff position as ITA writes them (ITA 2016 § 2.1.3.11,
-/// p. 162): one linear form in the parameters x, y, z per coordinate, its coefficients the rows of
-/// `linear` and its constant term the entry of `constant`, of the dimension 1, 2 or 3. ``str()``
-/// writes the crate's text (``x,-x,z``, ``1/4,y``), which `parse` reads. The crate's
-/// ``Coordinates``, with its print sources:
-/// <https://docs.rs/symcrys/latest/symcrys/struct.Coordinates.html>.
+/// The coordinates of the points of a Wyckoff position or of a symmetry element, such as ``x,-x,z``
+/// or ``1/4,y``.
 ///
-/// The constructor gives the coordinates of the coefficients `linear`, an integer square matrix of
-/// the dimension 1, 2 or 3, one row per coordinate and one column per parameter, and the constant
-/// terms `constant`, an array-like of `int` and `Fraction` of its dimension.
+/// Each coordinate is a sum of integer multiples of the parameters x, y, z and a constant: the
+/// point is `linear`·(x, y, z) + `constant`, in the plane with x, y, on the line with x. Made from
+/// these two, ``Coordinates([[1, 0], [-1, 0]], [0, 0])``, with one row of `linear` per coordinate,
+/// or from its text by `parse`; ``str()`` writes the text.
 ///
-/// Raises `ValueError` for a shape of another dimension, `TypeError` for an entry of another
-/// type, and `OverflowError` for an integer or a fraction beyond those the crate holds.
+/// Raises `ValueError` for a shape that is not that of 1, 2 or 3 coordinates, `TypeError` for an
+/// entry of another type, and `OverflowError` for an integer or a fraction with a part of magnitude
+/// 2⁶³ or more.
 ///
 /// >>> from fractions import Fraction
 /// >>> str(Coordinates([[0, 0], [0, 1]], [Fraction(1, 4), 0]))
@@ -110,8 +108,8 @@ impl Coordinates {
         by_dimension!(n, made(linear, Some(constant))).map(Self)
     }
 
-    /// The coordinates of the coefficients `linear`, as the constructor takes them, without
-    /// constant terms.
+    /// The coordinates without constants, `linear`·(x, y, z), such as those of a position of a
+    /// point group.
     ///
     /// Raises as the constructor.
     ///
@@ -125,12 +123,12 @@ impl Coordinates {
         by_dimension!(n, made(linear, None)).map(Self)
     }
 
-    /// The coordinates that the crate reads from `text` (``x,-x,z``, ``1/4,y``, ``1/2``), of the
-    /// dimension of the text: the first of the dimensions 1, 2 and 3 in which the crate reads it.
+    /// The coordinates of a text such as ``x,-x,z``, ``1/4,y`` or ``1/2``, with one, two or three
+    /// entries.
     ///
     /// Raises `ParseError` for a text of another form, `DivisionByZeroError` for a denominator of 0
-    /// (``x+1/0``), `OverflowError` for a number that does not fit, and `TypeError` for a text that
-    /// is no `str`.
+    /// (``x+1/0``), `OverflowError` for a number that does not fit, and `TypeError` for a value
+    /// that is no `str`.
     ///
     /// >>> Coordinates.parse("x,2x").linear
     /// array([[1, 0],
@@ -149,7 +147,7 @@ impl Coordinates {
             .map(Self)
     }
 
-    /// The coefficients of the parameters, one row per coordinate.
+    /// The multiples of the parameters x, y, z, one row per coordinate.
     ///
     /// >>> Coordinates.parse("x,-x").linear
     /// array([[ 1,  0],
@@ -159,7 +157,7 @@ impl Coordinates {
         with_dimension!(&self.0, AnyCoordinates, |c| matrix_result(py, &c.linear))
     }
 
-    /// The constant terms, exact fractions.
+    /// The constants of the coordinates, exact fractions.
     ///
     /// >>> Coordinates.parse("1/4,y").constant
     /// array([Fraction(1, 4), Fraction(0, 1)], dtype=object)
@@ -217,11 +215,15 @@ dimensional!(
     AnyPosition(PositionOf)
 );
 
-/// A Wyckoff position of a setting (ITA 2016 § 2.1.3.11, p. 162): its Wyckoff letter, its
-/// multiplicity, its oriented site-symmetry symbol, its coordinates (of a group with translations
-/// those of the (0,…,0)+ set) and the operations of the setting that fix its first coordinates.
-/// A result that only the crate makes. The crate's ``WyckoffPosition``, with its print sources:
-/// <https://docs.rs/symcrys/latest/symcrys/struct.WyckoffPosition.html>.
+/// A Wyckoff position of a group in a setting: its letter, its multiplicity, its site symmetry and
+/// the coordinates of its points.
+///
+/// Given by `Setting.wyckoff_positions`, all of a group, and `Setting.wyckoff_position`, that of a
+/// point.
+///
+/// Printed source: ITA 2016 Tables 3.2.3.1 and 3.2.3.2 (pp. 742–769) for the point groups and
+/// Chapter 2.2 (pp. 176–192) for the plane groups, ITC Vol. E (2010) Part 2 (pp. 32–38) for the
+/// frieze groups.
 ///
 /// >>> from symcrys.plane_groups import PlaneGroup
 /// >>> c = PlaneGroup.P4gm.standard_setting().wyckoff_positions()[1]
@@ -237,8 +239,8 @@ pub(crate) struct WyckoffPosition(AnyPosition);
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pymethods]
 impl WyckoffPosition {
-    /// The Wyckoff letter, a string of one character: ``a``, ``b``, …, ``o`` for the origin of a
-    /// point group where it is a position of its own.
+    /// The Wyckoff letter: ``a``, ``b`` and so on, from the most special position to the general
+    /// one; ``o`` for the origin of a point group where it is a position of its own.
     ///
     /// >>> from symcrys.line_groups import LineGroup
     /// >>> [p.letter() for p in LineGroup.Pm.standard_setting().wyckoff_positions()]
@@ -247,8 +249,8 @@ impl WyckoffPosition {
         with_dimension!(&self.0, AnyPosition, |p| p.letter().to_string())
     }
 
-    /// The multiplicity: the number of the equivalent points, of a group with translations those
-    /// in the conventional cell, the centring included, of a frieze group per period a.
+    /// The multiplicity: the number of equivalent points, in a group with translations those in the
+    /// conventional cell, in a frieze group those in one period a.
     ///
     /// >>> from symcrys.plane_groups import PlaneGroup
     /// >>> PlaneGroup.C2mm.standard_setting().wyckoff_positions()[0].multiplicity()
@@ -257,8 +259,14 @@ impl WyckoffPosition {
         with_dimension!(&self.0, AnyPosition, |p| p.multiplicity())
     }
 
-    /// The oriented site-symmetry symbol (ITA 2016 § 2.1.3.12, p. 163): ``2mm.``, ``..m``, ``1``
-    /// for the general position.
+    /// The site symmetry as an oriented symbol, such as ``..m``, ``2.mm`` or ``4mm``; ``1`` for the
+    /// general position.
+    ///
+    /// It has an entry for each set of symmetry directions, in the order of the Hermann–Mauguin
+    /// symbol of the group, and in the plane one for the rotation point before them: the symmetry
+    /// elements through the point along the directions of the set, or a dot where there are none.
+    /// In a monoclinic group, whose symmetry has one direction, it is written without dots (``2``,
+    /// ``m``).
     ///
     /// >>> from symcrys.frieze_groups import FriezeGroup
     /// >>> FriezeGroup.P2mg.standard_setting().wyckoff_positions()[1].site_symmetry_symbol()
@@ -269,7 +277,11 @@ impl WyckoffPosition {
             .to_owned())
     }
 
-    /// The coordinates as ITA writes them, the first the representative, each a `Coordinates`.
+    /// The coordinates of the points, such as ``x,x+1/2`` and ``-x,-x+1/2``: those of the first
+    /// point, then its images under the operations, in their order.
+    ///
+    /// In a centred group they are given without the centring: with the centring translation added
+    /// to each they are all the points of the multiplicity.
     ///
     /// >>> from symcrys.frieze_groups import FriezeGroup
     /// >>> b = FriezeGroup.P2mg.standard_setting().wyckoff_positions()[1]
@@ -283,8 +295,11 @@ impl WyckoffPosition {
         ))
     }
 
-    /// The 0-based indices of the operations of the setting that fix the first coordinates for
-    /// every value of their parameters, ascending: the site symmetry of the position.
+    /// The operations of the site symmetry of the first coordinates: their indices in
+    /// `Setting.operations`, counted from 0 and ascending.
+    ///
+    /// They leave a point with these coordinates unchanged for every value of the parameters, in a
+    /// group with translations up to a lattice translation.
     ///
     /// >>> from symcrys.plane_groups import PlaneGroup
     /// >>> PlaneGroup.P2mm.standard_setting().wyckoff_positions()[-1].site_symmetry_operations()
@@ -338,13 +353,11 @@ dimensional!(
     AnyMagneticPosition(MagneticPositionOf)
 );
 
-/// A Wyckoff position of a magnetic point group (ITA 2016 § 3.6.3.9, p. 862): that of its family
-/// group, with its letter, multiplicity and coordinates, since time reversal moves no point; its
-/// oriented site-symmetry symbol with a prime on each entry whose operation carries time reversal,
-/// the operations of the setting that fix its first coordinates with or without time reversal,
-/// and the magnetic moment allowed at each coordinate. A result that only the crate makes. The
-/// crate's ``MagneticWyckoffPosition``, with its print sources:
-/// <https://docs.rs/symcrys/latest/symcrys/struct.MagneticWyckoffPosition.html>.
+/// A Wyckoff position of a magnetic point group: that of its family group, with the magnetic site
+/// symmetry and the magnetic moment allowed at each of its points.
+///
+/// Time reversal moves no point, so that the letter, the multiplicity and the coordinates are those
+/// of the family group. Given by `Setting.wyckoff_positions` and `Setting.wyckoff_position`.
 ///
 /// >>> from symcrys.magnetic_point_groups import MagneticPointGroup
 /// >>> setting = Setting(MagneticPointGroup, "6'm'm")
@@ -361,7 +374,7 @@ pub(crate) struct MagneticWyckoffPosition(AnyMagneticPosition);
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pymethods]
 impl MagneticWyckoffPosition {
-    /// The Wyckoff letter, that of the position of the family group, a string of one character.
+    /// The Wyckoff letter, that of the position of the family group.
     ///
     /// >>> from symcrys.magnetic_point_groups import MagneticPointGroup
     /// >>> [p.letter() for p in Setting(MagneticPointGroup, "4'").wyckoff_positions()]
@@ -370,7 +383,7 @@ impl MagneticWyckoffPosition {
         with_dimension!(&self.0, AnyMagneticPosition, |p| p.letter().to_string())
     }
 
-    /// The multiplicity, that of the position of the family group.
+    /// The multiplicity: the number of equivalent points, that of the position of the family group.
     ///
     /// >>> from symcrys.magnetic_point_groups import MagneticPointGroup
     /// >>> Setting(MagneticPointGroup, "4'").wyckoff_positions()[0].multiplicity()
@@ -379,10 +392,11 @@ impl MagneticWyckoffPosition {
         with_dimension!(&self.0, AnyMagneticPosition, |p| p.multiplicity())
     }
 
-    /// The oriented site-symmetry symbol, that of the position of the family group with a prime
-    /// on each entry whose operation carries time reversal (``4'``, ``m'.m'2``); of a grey
-    /// site-symmetry group, which holds time reversal itself, the symbol of the family group with
-    /// ``1'`` appended.
+    /// The magnetic site symmetry as an oriented symbol, such as ``4'..`` or ``m.m'2'``.
+    ///
+    /// It is that of the position of the family group (`WyckoffPosition.site_symmetry_symbol`) with
+    /// a prime on each element that is combined with time reversal. Where 1′ itself belongs to the
+    /// site symmetry, as everywhere in a grey group, ``1'`` follows the symbol instead: ``m.m21'``.
     ///
     /// >>> from symcrys.magnetic_point_groups import MagneticPointGroup
     /// >>> Setting(MagneticPointGroup, "4'").wyckoff_positions()[1].site_symmetry_symbol()
@@ -393,7 +407,7 @@ impl MagneticWyckoffPosition {
             .to_owned())
     }
 
-    /// The coordinates, those of the position of the family group, each a `Coordinates`.
+    /// The coordinates of the points, those of the position of the family group.
     ///
     /// >>> from symcrys.magnetic_point_groups import MagneticPointGroup
     /// >>> [str(c) for c in Setting(MagneticPointGroup, "4'").wyckoff_positions()[1].coordinates()]
@@ -406,8 +420,11 @@ impl MagneticWyckoffPosition {
         ))
     }
 
-    /// The 0-based indices of the operations of the setting that fix the first coordinates for
-    /// every value of their parameters, with or without time reversal, ascending.
+    /// The operations of the site symmetry of the first coordinates: their indices in
+    /// `Setting.operations`, counted from 0 and ascending.
+    ///
+    /// They leave a point with these coordinates unchanged for every value of the parameters, with
+    /// or without time reversal.
     ///
     /// >>> from symcrys.magnetic_point_groups import MagneticPointGroup
     /// >>> Setting(MagneticPointGroup, "4'").wyckoff_positions()[1].site_symmetry_operations()
@@ -418,11 +435,13 @@ impl MagneticWyckoffPosition {
             .to_vec())
     }
 
-    /// The magnetic moments at the coordinates, one integer matrix M per coordinate, in their
-    /// order: the moment M·(u, v, w), its rows the components along the basis vectors of the
-    /// setting, its columns the coefficients of the parameters u, v, w, as D. B. Litvin, *Magnetic
-    /// Space Groups* (2007), prints them (``[u,2u,0]``); the zero matrix where the site symmetry
-    /// admits no moment, as in a grey group.
+    /// The magnetic moment that the site symmetry allows at each of the `coordinates`, in their
+    /// order: a matrix M of integers for the moment M·(u, v, w), with free u, v, w.
+    ///
+    /// The rows are the components of the moment along the basis vectors a, b, c of the setting:
+    /// the rows 1,0,0, 2,0,0 and 0,0,0 are the moment u,2u,0. The matrix is zero where no moment is
+    /// allowed, as everywhere in a grey group. The moments at all coordinates belong together: that
+    /// at a further one is the image of the first, with the same u, v, w.
     ///
     /// >>> from symcrys.magnetic_point_groups import MagneticPointGroup
     /// >>> Setting(MagneticPointGroup, "4'").wyckoff_positions()[1].moments()[0].tolist()
@@ -541,12 +560,10 @@ where
     }
 }
 
-/// The distance of a point to a Wyckoff position of a setting, with the point of the position
-/// nearest to it, modulo the lattice: its periodic coordinates in [0, 1), the others as they are.
-/// Generic over the kind of the point `P`, `FractionArray` or `FloatArray`: the distance is a
-/// `Fraction` of an exact point and a `float` of a point in floating point. A result that only
-/// the crate makes. The crate's ``WyckoffDistance``, with its print sources:
-/// <https://docs.rs/symcrys/latest/symcrys/struct.WyckoffDistance.html>.
+/// How far a point lies from one Wyckoff position, with the point of the position nearest to it.
+///
+/// Given by `Setting.wyckoff_distances`, one for each position. Exact for an exact point, a
+/// `Fraction` and an array of them; in floating point a `float` and an array of floats.
 ///
 /// >>> from fractions import Fraction
 /// >>> from symcrys.plane_groups import PlaneGroup
@@ -562,7 +579,7 @@ pub(crate) struct WyckoffDistance(Box<dyn DistanceData>);
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pymethods]
 impl WyckoffDistance {
-    /// The Wyckoff position, as `wyckoff_positions` gives it.
+    /// The Wyckoff position.
     ///
     /// >>> from symcrys.line_groups import LineGroup
     /// >>> from fractions import Fraction
@@ -573,7 +590,8 @@ impl WyckoffDistance {
         self.0.position(py)
     }
 
-    /// The point of the position nearest to the given one, modulo the lattice.
+    /// The point of the position that is nearest to the given one; in a group with translations its
+    /// translate in the cell, with coordinates along the lattice in [0, 1).
     ///
     /// >>> from symcrys.line_groups import LineGroup
     /// >>> from fractions import Fraction
@@ -584,8 +602,8 @@ impl WyckoffDistance {
         self.0.point(py)
     }
 
-    /// The distance of the given point to the position, per coordinate modulo the lattice: a
-    /// `Fraction` of an exact point, a `float` of a point in floating point.
+    /// The distance: the largest amount by which a coordinate has to change, or, measured with a
+    /// lattice basis, the Euclidean distance in the unit of the basis.
     ///
     /// >>> from symcrys.line_groups import LineGroup
     /// >>> from fractions import Fraction
