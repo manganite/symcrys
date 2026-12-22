@@ -4,6 +4,9 @@
 // and compares; `AffineOperationDescription`, `SymbolPosition` and `DirectionElements`, results
 // that hold the data the crate gave. A result that the crate makes only itself is compared field by field, each field as its
 // own type compares (decision 22).
+//
+// The examples show printed values: of pg ITA 2016, p. 179, of p2gg p. 183, of p4mm p. 186, and of the
+// frieze group p2mg ITC Vol. E, p. 38.
 
 import * as native from '../pkg/symcrys_wasm.js';
 import {
@@ -865,7 +868,7 @@ export function positionsOf(data: Float64Array): readonly SymbolPosition[] {
  * import { PlaneGroup } from 'symcrys';
  * import type { AffineOperationKind } from 'symcrys';
  *
- * // The glide reflection -x,y+1/2 of pg (ITA 2016, p. 179).
+ * // The glide reflection -x,y+1/2 of pg.
  * const kind: AffineOperationKind | undefined = PlaneGroup.of('pg').standardSetting().operations()[1]?.describe().kind;
  * kind; // => 'GlideReflection'
  * ```
@@ -961,14 +964,14 @@ export function affineDescriptionsOf(data: Float64Array): readonly AffineOperati
  * by {@link Setting.describeOperations}, {@link SymOp.describe} and
  * {@link AffineGroup.describeOperations}. Immutable.
  *
- * Printed source: the blocks "Symmetry operations", of the plane groups ITA 2016 Chapter 2.2 (pp.
- * 176–192), of the frieze groups ITC Vol. E (2010) Part 2 (pp. 32–38).
+ * Printed source: the blocks "Symmetry operations", of the plane groups ITA 2016 Chapter 2.2
+ * (pp. 176–192), of the frieze groups ITC Vol. E (2010) Part 2 (pp. 32–38).
  *
  * @example
  * ```ts
  * import { FriezeGroup } from 'symcrys';
  *
- * // p2mg: (3) m 1/4,y and (4) g x,0 (ITC Vol. E, p. 38).
+ * // p2mg: the mirror line 1/4,y and the glide line x,0.
  * const [, , m, g] = FriezeGroup.of('p2mg').standardSetting().describeOperations();
  * [m?.kind, String(m?.location)]; // => ['Reflection', '1/4,y']
  * [g?.kind, String(g?.location), g?.intrinsicTranslation?.map(String)]; // => ['GlideReflection', 'x,0', ['1/2', '0']]
@@ -1033,7 +1036,7 @@ export class AffineOperationDescription {
    * ```ts
    * import { PlaneGroup } from 'symcrys';
    *
-   * // p2gg: (2) 2 0,0, (3) b 1/4,y, (4) a x,1/4 (ITA 2016, p. 183).
+   * // p2gg: the rotation point 0,0 and the glide lines 1/4,y and x,1/4.
    * PlaneGroup.of('p2gg').standardSetting().describeOperations().map((d) => d.location?.toString()); // => [undefined, '0,0', '1/4,y', 'x,1/4']
    * ```
    */
@@ -1165,7 +1168,7 @@ export class AffineOperationDescription {
    * ```ts
    * import { PlaneGroup } from 'symcrys';
    *
-   * // p4mm: the mirror lines (5) 0,y, (6) x,0, (7) x,x and (8) x,-x (ITA 2016, p. 186).
+   * // p4mm: the mirror lines 0,y, x,0, x,x and x,-x.
    * PlaneGroup.of('p4mm').standardSetting().describeOperations().slice(4).map((d) => String(d.lineDirection())); // => ['[01]', '[10]', '[11]', '[1-1]']
    * ```
    */

@@ -66,7 +66,7 @@ impl<const N: usize> sealed::Operation for AffineOp<N> {
 
 /// A family of groups with translations: the plane groups, the frieze groups or the line groups.
 ///
-/// Its operations are [`AffineOp`](crate::AffineOp)s of its dimension, 2 for a
+/// Its operations are [`AffineOp`]s of its dimension, 2 for a
 /// [`PlaneGroup`](crate::plane_groups::PlaneGroup) and a
 /// [`FriezeGroup`](crate::frieze_groups::FriezeGroup), 1 for a
 /// [`LineGroup`](crate::line_groups::LineGroup); its point groups are those of the plane,

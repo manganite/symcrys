@@ -1,6 +1,10 @@
 // The class `CoordinateChange` (`crates/MAPPING.md`, "Changes of coordinates"): an exact change of
 // the coordinate system (P, p), an immutable value that holds P and p as plain values (rule Q).
 // Every value is made, read and answered by the crate.
+//
+// The examples show printed values of ITA 2016: the change from F to P § 1.5.1.2, pp. 76 and 83, the
+// origin of zircon § 1.5.1.1, p. 76, the settings of P2₁/c § 1.5.3.2.1, pp. 89–90, and GeTe
+// § 1.5.2.5, pp. 86–87, its metric eq. (1.5.2.21), p. 87.
 
 import * as native from '../pkg/symcrys_wasm.js';
 import { options as optionsOf } from './arguments.js';
@@ -68,7 +72,7 @@ export function readChange(r: Flat): CoordinateChange {
  * ```ts
  * import { CoordinateChange, Rational } from 'symcrys';
  *
- * // F → P, ITA 2016 § 1.5.1.2, p. 76: P and Q = P⁻¹.
+ * // From a face-centred cell to its primitive cell: the old basis vectors in the new ones.
  * const [o, h] = [Rational.ZERO, new Rational(1, 2)];
  * const fToP = CoordinateChange.fromLinear([[o, h, h], [h, o, h], [h, h, o]]);
  * fToP.inverseLinearPart().map((row) => row.map(String)); // => [['-1', '1', '1'], ['1', '-1', '1'], ['1', '1', '-1']]
@@ -88,7 +92,7 @@ export class CoordinateChange {
    * ```ts
    * import { CoordinateChange, Rational } from 'symcrys';
    *
-   * // The origin shift of zircon, ITA 2016 § 1.5.1.1, p. 76.
+   * // The shift between the two origin choices of zircon, I4₁/amd.
    * const [o, i] = [Rational.ZERO, Rational.ONE];
    * const shift = [o, new Rational(-1, 4), new Rational(1, 8)];
    * const change = new CoordinateChange([[i, o, o], [o, i, o], [o, o, i]], shift);
@@ -124,7 +128,7 @@ export class CoordinateChange {
    * ```ts
    * import { CoordinateChange, Rational } from 'symcrys';
    *
-   * // P2₁/c, unique axis b → unique axis c, ITA 2016 § 1.5.3.2.1, p. 89: (h k l) becomes (l h k).
+   * // P2₁/c, from the unique axis b to the unique axis c: (hkl) becomes (lhk).
    * const [o, i] = [Rational.ZERO, Rational.ONE];
    * const change = CoordinateChange.fromLinear([[o, i, o], [o, o, i], [i, o, o]]);
    * change.originShift().map(String); // => ['0', '0', '0']
@@ -307,7 +311,7 @@ export class CoordinateChange {
    * ```ts
    * import { CoordinateChange, Rational } from 'symcrys';
    *
-   * // GeTe, ITA 2016 § 1.5.2.5, pp. 86–87: q = (0, 0, 1/4).
+   * // GeTe, from the cubic cell to hexagonal axes with another origin, and back.
    * const r = (n: number, d = 1) => new Rational(n, d);
    * const p = [[r(-1, 2), r(0), r(1)], [r(1, 2), r(-1, 2), r(1)], [r(0), r(1, 2), r(1)]];
    * const change = new CoordinateChange(p, [r(-1, 4), r(-1, 4), r(-1, 4)]);
@@ -331,7 +335,7 @@ export class CoordinateChange {
    * ```ts
    * import { CoordinateChange, Rational } from 'symcrys';
    *
-   * // P = P₁P₂, ITA 2016 § 1.5.3.2.1 (B), p. 90.
+   * // From P112₁/b to P12₁/c1 in two steps: to cell choice 1, then to the unique axis b.
    * const r = (n: number) => Rational.from(n);
    * const p1 = CoordinateChange.fromLinear([[r(0), r(-1), r(0)], [r(1), r(-1), r(0)], [r(0), r(0), r(1)]]);
    * const p2 = CoordinateChange.fromLinear([[r(0), r(0), r(1)], [r(1), r(0), r(0)], [r(0), r(1), r(0)]]);
@@ -357,7 +361,7 @@ export class CoordinateChange {
    * ```ts
    * import { CoordinateChange, Rational } from 'symcrys';
    *
-   * // F → P, ITA 2016 § 1.5.1.2, p. 83: the centring point (1/2 1/2 0) becomes (0 0 1).
+   * // From a face-centred cell to its primitive cell: the centring point 1/2,1/2,0 becomes 0,0,1.
    * const [o, h] = [Rational.ZERO, new Rational(1, 2)];
    * const fToP = CoordinateChange.fromLinear([[o, h, h], [h, o, h], [h, h, o]]);
    * fToP.point([h, h, o]).map(String); // => ['0', '0', '1']
@@ -420,7 +424,7 @@ export class CoordinateChange {
    * ```ts
    * import { CoordinateChange, Hkl, Rational } from 'symcrys';
    *
-   * // P2₁/c, unique axis b → unique axis c, ITA 2016 § 1.5.3.2.1, p. 89: (h k l) becomes (l h k).
+   * // P2₁/c, from the unique axis b to the unique axis c: (hkl) becomes (lhk).
    * const [o, i] = [Rational.ZERO, Rational.ONE];
    * const change = CoordinateChange.fromLinear([[o, i, o], [o, o, i], [i, o, o]]);
    * change.face(new Hkl(1, 2, 3)).map(String); // => ['3', '1', '2']
@@ -447,7 +451,7 @@ export class CoordinateChange {
    * ```ts
    * import { CoordinateChange, Rational } from 'symcrys';
    *
-   * // GeTe, ITA 2016 eq. (1.5.2.21), p. 87: the cubic metric, a_c = 1, on hexagonal axes.
+   * // GeTe: the metric of the cubic cell, of edge 1, on hexagonal axes.
    * const r = (n: number, d = 1) => new Rational(n, d);
    * const p = [[r(-1, 2), r(0), r(1)], [r(1, 2), r(-1, 2), r(1)], [r(0), r(1, 2), r(1)]];
    * const change = CoordinateChange.fromLinear(p);

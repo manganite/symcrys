@@ -239,8 +239,8 @@ impl OperationDescription {
 /// operation. Given by `Setting.describe_operations`, `SymOp.describe` and
 /// `AffineGroup.describe_operations`.
 ///
-/// Printed source: the blocks "Symmetry operations", of the plane groups ITA 2016 Chapter 2.2 (pp.
-/// 176–192), of the frieze groups ITC Vol. E (2010) Part 2 (pp. 32–38).
+/// Printed source: the blocks "Symmetry operations", of the plane groups ITA 2016 Chapter 2.2
+/// (pp. 176–192), of the frieze groups ITC Vol. E (2010) Part 2 (pp. 32–38).
 ///
 /// >>> from symcrys.frieze_groups import FriezeGroup
 /// >>> glide = FriezeGroup.P2mg.standard_setting().describe_operations()[3]

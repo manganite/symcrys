@@ -5,6 +5,9 @@
 // which hold the crate's value in the WebAssembly module, made and checked once and released by
 // the garbage collector, and write the data they were made from as their JSON form; and the
 // point group identified, `CartesianIdentified`, a result that holds the data the crate gave.
+//
+// The examples show printed values: the site symmetry of [111] in m-3m, ITA 2016 Table 3.2.3.2, p. 769,
+// and the piezoelectric tensor of -43m, Yariv (1975), Table 16.1, pp. 410–411.
 
 import * as native from '../pkg/symcrys_wasm.js';
 import type { HeldCartesianGroup, HeldOrthogonalMatrix } from '../pkg/symcrys_wasm.js';
@@ -98,15 +101,15 @@ function operationsArgument(value: unknown, name: string, operation: string): re
 }
 
 /**
- * A point operation of one, two or three dimensions as an orthogonal matrix in a right-handed
- * orthonormal frame, acting on column vectors, with the time reversal of an operation of a
- * magnetic group (`undefined` for an operation without time reversal): as a caller gives the
- * operations of a crystal, with rounding errors. `T` is the type of the time reversal,
- * `undefined` or `boolean`. Immutable; whether the matrix is orthogonal is checked where it is
- * used, within the tolerance given there.
+ * A point operation as an orthogonal matrix in Cartesian coordinates, such as an operation found in
+ * a distorted crystal, with rounding errors.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/struct.CartesianOp.html | CartesianOp} of
- * the crate.
+ * The matrix acts on column vectors in a right-handed orthonormal frame. An operation of a magnetic
+ * group tells besides whether it is combined with time reversal; `T` is the type of that,
+ * `undefined` or `boolean`. Any finite matrix is accepted; whether it is orthogonal and a
+ * crystallographic operation is checked where it is used, within the tolerance given there.
+ * Immutable.
+ *
  * @example
  * ```ts
  * import { CartesianOp } from 'symcrys';
@@ -133,12 +136,12 @@ export class CartesianOp<
   readonly #timeReversal: boolean | undefined;
 
   /**
-   * The operation of a matrix, with the option `timeReversal` an operation of a magnetic group:
-   * the value given makes the type `T`, `boolean` for `true` or `false`.
+   * The operation of its `matrix`, by its rows; with the option `timeReversal` an operation of a
+   * magnetic group, combined with time reversal or not.
    *
-   * @throws TypeError where an entry is no number or the time reversal no boolean; a
-   * `RangeError` for a matrix that is not square of 1, 2 or 3 rows; a {@link SymcrysError} of
-   * the kind `NotFinite` for an entry that is not finite.
+   * @throws TypeError where an entry is no number or the time reversal no boolean; a `RangeError`
+   * for a matrix that is not square of 1, 2 or 3 rows; a {@link SymcrysError} of the kind
+   * `NotFinite` for an entry that is not finite.
    * @example
    * ```ts
    * import { CartesianOp } from 'symcrys';
@@ -177,8 +180,7 @@ export class CartesianOp<
   }
 
   /**
-   * Reads the JSON form that {@link CartesianOp.toJSON} writes, `{ matrix, timeReversal? }`, as
-   * the constructor reads its arguments.
+   * Reads the JSON form that {@link CartesianOp.toJSON} writes, `{ matrix, timeReversal? }`.
    *
    * @throws TypeError where `json` is no object of the parts of an operation; the errors of the
    * constructor.
@@ -200,7 +202,7 @@ export class CartesianOp<
   }
 
   /**
-   * The matrix, its rows.
+   * The matrix, by its rows.
    *
    * @example
    * ```ts
@@ -215,8 +217,8 @@ export class CartesianOp<
   }
 
   /**
-   * The time reversal of an operation of a magnetic group, whether it reverses time; `undefined`
-   * for an operation without a time-reversal part.
+   * Whether an operation of a magnetic group is combined with time reversal; `undefined` for an
+   * operation of a group without time reversal.
    *
    * @example
    * ```ts
@@ -231,7 +233,8 @@ export class CartesianOp<
   }
 
   /**
-   * Whether the operation is combined with time reversal.
+   * Whether the operation is combined with time reversal; `false` for an operation of a group
+   * without time reversal.
    *
    * @example
    * ```ts
@@ -246,14 +249,20 @@ export class CartesianOp<
   }
 
   /**
-   * The operation described as ITA names it (ITA 2016 § 1.2.2, pp. 12–13): its kind, n, the
-   * axis of a rotation or rotoinversion or the normal of a reflection as a Cartesian unit vector,
-   * its first component of magnitude at least the tolerance positive, and the sense for n ≥ 3; in
-   * the plane, where a rotation has no axis, the sense that turns x towards y.
+   * What the operation is, its kind, its number n, its axis and its sense, within a tolerance.
+   *
+   * The matrix R counts as orthogonal where every entry of RᵀR − 1 is below the `tolerance`, 10⁻⁵
+   * (`EPSILON`) where it is not given, and as the operation next to it where its trace and its
+   * entries differ from those of the operation by less than the tolerance times the dimension. A
+   * matrix written to six decimals is described with the default; one written to three needs a
+   * tolerance of about 5·10⁻³. The axis, or the normal of a reflection, is a unit vector; of its
+   * two signs it has the one with which the first component that reaches the tolerance, in the
+   * order x, y, z, is positive.
    *
    * @throws TypeError where the tolerance is no number; a {@link SymcrysError} of the kind
-   * `InvalidTolerance` for a tolerance that cannot hold, `NotOrthogonal` for a matrix that is not
-   * orthogonal within it, `NotCrystallographic` for one that is no crystallographic operation.
+   * `NotOrthogonal` for a matrix that is not orthogonal within the tolerance, `NotCrystallographic`
+   * for one that is no crystallographic operation within it, such as a fivefold rotation,
+   * `InvalidTolerance` for a tolerance that cannot hold.
    * @example
    * ```ts
    * import { CartesianOp } from 'symcrys';
@@ -273,7 +282,7 @@ export class CartesianOp<
   }
 
   /**
-   * The JSON form: the matrix, and the time reversal of an operation of a magnetic group, which
+   * The JSON form, the matrix, and the time reversal of an operation of a magnetic group, which
    * {@link CartesianOp.fromJSON} reads.
    *
    * @example
@@ -288,8 +297,8 @@ export class CartesianOp<
   }
 
   /**
-   * Whether the two are the same operation: the same matrix and the same time reversal;
-   * operations of different dimensions or kinds never are.
+   * Whether the two have the same matrix and the same time reversal; operations of different
+   * dimensions, or of a group with and one without time reversal, never have.
    *
    * @throws TypeError where `other` is no `CartesianOp`.
    * @example
@@ -324,13 +333,11 @@ function readCartesianDescription(r: Flat): CartesianOperationDescription {
 }
 
 /**
- * A Cartesian operation described as ITA names it: its kind, n of n or n̄ (1 for the identity
- * and the inversion, 2 for a reflection), the axis of a rotation or rotoinversion or the normal
- * of a reflection as a Cartesian unit vector (`undefined` for the identity, the inversion and a
- * rotation of the plane), the sense for n ≥ 3, and whether it is combined with time reversal.
+ * What an operation in Cartesian coordinates is: its kind, its number n, its axis as a unit vector
+ * and its sense.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/struct.CartesianOperationDescription.html |
- * CartesianOperationDescription} of the crate.
+ * Given by {@link CartesianOp.describe} and {@link CartesianGroup.describeOperations}.
+ *
  * @example
  * ```ts
  * import { CartesianOp } from 'symcrys';
@@ -342,16 +349,30 @@ function readCartesianDescription(r: Flat): CartesianOperationDescription {
  * ```
  */
 export interface CartesianOperationDescription {
-  /** The kind. */
+  /** The kind of the operation. */
   readonly kind: OperationKind;
-  /** The n of n or n̄: 1 for the identity and the inversion, 2 for a reflection. */
+  /**
+   * The n of a rotation n or a rotoinversion n̄; 2 for a reflection, which is the rotoinversion 2̄,
+   * and 1 for the identity and the inversion.
+   */
   readonly n: number;
-  /** The axis of a rotation or rotoinversion, the normal of a reflection, as a unit vector;
-   * `undefined` for the identity, the inversion and a rotation of the plane. */
+  /**
+   * The axis of a rotation or a rotoinversion, or the normal of a reflection, as a unit vector;
+   * `undefined` for the identity, the inversion and a rotation of the plane.
+   *
+   * Of its two signs it has the one with which the first component that reaches the tolerance, in
+   * the order x, y, z, is positive.
+   */
   readonly axis: readonly number[] | undefined;
-  /** The sense for n ≥ 3, about the axis, or in the plane. */
+  /**
+   * The sense of a rotation or a rotoinversion with n = 3, 4 or 6, which refers to the sign of
+   * `axis`, in the plane the positive one turning x towards y; `undefined` for the others.
+   */
   readonly sense: Sense | undefined;
-  /** Whether the operation is combined with time reversal. */
+  /**
+   * Whether the operation is combined with time reversal; `false` for an operation of a group
+   * without time reversal.
+   */
   readonly hasTimeReversal: boolean;
 }
 
@@ -366,13 +387,13 @@ export function heldMatrixOf(value: unknown, name: string, operation: string): u
 }
 
 /**
- * An orthogonal matrix of one, two or three dimensions, proper or improper, checked once when
- * it is made: the change of a right-handed orthonormal frame, for instance to the frame of a
- * surface, whose rows are the new axes in the old frame. It holds the crate's value in the
- * WebAssembly module, which the garbage collector releases.
+ * An orthogonal matrix that leads from one right-handed Cartesian frame to another, such as that of
+ * a surface: its rows are the new axes in the old frame.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/struct.OrthogonalMatrix.html |
- * OrthogonalMatrix} of the crate.
+ * It turns a property tensor into the new frame ({@link Tensor.rotated}). It is a rotation or, with
+ * a determinant −1, a rotation combined with a reflection ({@link OrthogonalMatrix.isProper}).
+ * Immutable.
+ *
  * @example
  * ```ts
  * import { OrthogonalMatrix } from 'symcrys';
@@ -390,12 +411,13 @@ export class OrthogonalMatrix {
   }
 
   /**
-   * The matrix, if it is orthogonal within the tolerance, per entry of MᵀM − 1.
+   * The matrix, by its rows, checked to be orthogonal within a tolerance: every entry of MᵀM − 1 is
+   * below the `tolerance`, 10⁻⁵ (`EPSILON`) where it is not given.
    *
    * @throws TypeError where an entry or the tolerance is no number; a `RangeError` for a matrix
-   * that is not square of 1, 2 or 3 rows; a {@link SymcrysError} of the kind `NotFinite` for an
-   * entry that is not finite, `InvalidTolerance` for a tolerance that cannot hold,
-   * `NotOrthogonal` for a matrix that is not orthogonal within it.
+   * that is not square of 1, 2 or 3 rows; a {@link SymcrysError} of the kind `NotOrthogonal` for a
+   * matrix that is not orthogonal within the tolerance, `NotFinite` for an entry that is not
+   * finite, `InvalidTolerance` for a tolerance that cannot hold.
    * @example
    * ```ts
    * import { OrthogonalMatrix } from 'symcrys';
@@ -419,11 +441,11 @@ export class OrthogonalMatrix {
   }
 
   /**
-   * Reads the JSON form that {@link OrthogonalMatrix.toJSON} writes, `{ matrix, tolerance? }`,
-   * the data the matrix was made from, and checks it again, as the constructor does.
+   * Reads the JSON form that {@link OrthogonalMatrix.toJSON} writes, `{ matrix, tolerance? }`, and
+   * checks the matrix again.
    *
-   * @throws TypeError where `json` is no object of the matrix and the tolerance; the errors of
-   * the constructor.
+   * @throws TypeError where `json` is no object of the matrix and the tolerance; the errors of the
+   * constructor.
    * @example
    * ```ts
    * import { OrthogonalMatrix } from 'symcrys';
@@ -443,7 +465,7 @@ export class OrthogonalMatrix {
   }
 
   /**
-   * The matrix, its rows.
+   * The matrix, by its rows.
    *
    * @example
    * ```ts
@@ -457,7 +479,7 @@ export class OrthogonalMatrix {
   }
 
   /**
-   * Whether the determinant is +1, a rotation, not −1.
+   * Whether the matrix is a rotation, of determinant 1 and not −1.
    *
    * @example
    * ```ts
@@ -471,8 +493,8 @@ export class OrthogonalMatrix {
   }
 
   /**
-   * The JSON form: the matrix and the tolerance it was checked with, where one was given, which
-   * {@link OrthogonalMatrix.fromJSON} reads.
+   * The JSON form, the matrix and the tolerance with which it was checked, where one was given,
+   * which {@link OrthogonalMatrix.fromJSON} reads.
    *
    * @example
    * ```ts
@@ -505,17 +527,18 @@ export class OrthogonalMatrix {
 }
 
 /**
- * The Cartesian operations of a caller as a group, of one, two or three dimensions, magnetic where
- * they carry time reversal: checked for orthogonality, closed within the tolerance and made exact
- * once when it is made, then asked for its point group, the site symmetry and the orbit of a
- * Cartesian direction and the descriptions of its operations. It holds the crate's group in the
- * WebAssembly module, which the garbage collector releases; the group of a setting
- * ({@link Setting.cartesianGroup}) is static data of the crate. `T` is the type of the time
- * reversal of its operations, `undefined` or `boolean`, as of {@link CartesianOp}. It has no
- * equality, as the crate has none.
+ * A point group made from Cartesian matrices of its operations, such as those found in a distorted
+ * crystal, with rounding errors.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/struct.CartesianGroup.html | CartesianGroup}
- * of the crate.
+ * When it is made, the group is closed within a tolerance, and its operations are replaced by those
+ * of the nearest exact group ({@link CartesianGroup.exactOperations}), by which every question is
+ * answered. It is a crystallographic point group in any orientation, or one with fivefold
+ * rotations, such as an icosahedral group. It gives its point group with its setting and
+ * orientation, the site symmetry and the orbit of a Cartesian direction, the description of its
+ * operations and, in space, the forms of its property tensors. The operations are all without or
+ * all with time reversal, whose type is `T`, `undefined` or `boolean`. The group of a setting is
+ * given by {@link Setting.cartesianGroup}. Immutable; two groups are not compared.
+ *
  * @example
  * ```ts
  * import { CartesianGroup, CartesianOp } from 'symcrys';
@@ -538,22 +561,26 @@ export class CartesianGroup<
   readonly #held: HeldCartesianGroup;
 
   /**
-   * The group the operations generate, two matrices equal where no entry differs by the
-   * tolerance or more, made exact: the identity first, then the operations of the list that are
-   * new, then products in the order they are found; where the list is the whole group already,
-   * each operation once, it keeps its order. The operations are of one dimension, all without or
-   * all with time reversal. The list gives the dimension, so that an empty list is refused: the
-   * group 1, whose generators are none, is made of the identity, `new CartesianOp([[1, 0], [0, 1]])`
-   * in the plane, or of the Cartesian operations of its setting,
-   * `PlanePointGroup.of('1').standardSetting().cartesianOperations()`.
+   * The group that the operations generate, within a tolerance: from its generators, or from all of
+   * its operations.
    *
-   * @throws TypeError where the operations are no array of `CartesianOp`s, mix operations without
-   * and with time reversal, or the tolerance is no number; a `RangeError` for an empty list,
-   * which gives no dimension, or operations of different dimensions; a {@link SymcrysError} of
-   * the kind `InvalidTolerance` for a tolerance that cannot hold, `NotOrthogonal` for a matrix
-   * that is not orthogonal within it, `NotCrystallographicOrder` for an operation of an order no
-   * crystallographic or icosahedral group has, `OrderExceeded` beyond 240 elements,
-   * `NoGroupWithin` where the closure does not settle into a group near the operations.
+   * The operations are of one dimension, all without or all with time reversal. Two matrices are
+   * the same operation where no entry differs by the `tolerance` or more, 10⁻⁵ (`EPSILON`) where it
+   * is not given, with which matrices written to six decimals pass in every orientation; those
+   * written to three need one of about 5·10⁻³. Where the list holds every operation of the group
+   * once, the elements ({@link CartesianGroup.exactOperations}) keep its order, and so do the
+   * indices of a site symmetry or an orbit. Otherwise the elements are the identity, the operations
+   * of the list that are new, and then their products. The list gives the dimension and is not
+   * empty: the group `1`, which has no generators, is made from the identity.
+   *
+   * @throws TypeError where the operations are no array of `CartesianOp`, mix operations without
+   * and with time reversal, or the tolerance is no number; a `RangeError` for an empty list or
+   * operations of different dimensions; a {@link SymcrysError} of the kind `NotOrthogonal` for a
+   * matrix that is not orthogonal within the tolerance, `NotCrystallographicOrder` for a rotation,
+   * or one that the operations generate, of an order other than 1 to 6, such as one by 360°/7,
+   * `OrderExceeded` for a group of more than 240 elements, as matrices with errors too large for
+   * the tolerance or a rotation by a very small angle generate it, `NoGroupWithin` where no exact
+   * group lies near the operations, `InvalidTolerance` for a tolerance that cannot hold.
    * @example
    * ```ts
    * import { CartesianGroup, CartesianOp } from 'symcrys';
@@ -581,12 +608,11 @@ export class CartesianGroup<
   }
 
   /**
-   * Reads the JSON form that {@link CartesianGroup.toJSON} writes, `{ operations, tolerance }`,
-   * the data the group was made from, and makes the group again, as the constructor does: within
-   * the default tolerance where `tolerance` is missing.
+   * Reads the JSON form that {@link CartesianGroup.toJSON} writes, `{ operations, tolerance }`, and
+   * makes the group again from its operations; the tolerance is 10⁻⁵ where it is missing.
    *
-   * @throws TypeError where `json` is no object of the operations and the tolerance; the errors
-   * of {@link CartesianOp.fromJSON} and of the constructor.
+   * @throws TypeError where `json` is no object of the operations and the tolerance; the errors of
+   * {@link CartesianOp.fromJSON} and of the constructor.
    * @example
    * ```ts
    * import { CartesianGroup, CrystalClass } from 'symcrys';
@@ -611,7 +637,8 @@ export class CartesianGroup<
   }
 
   /**
-   * The operations as the caller gave them.
+   * The operations from which the group was made, as they were given; for the group of a setting
+   * its Cartesian operations.
    *
    * @example
    * ```ts
@@ -625,8 +652,11 @@ export class CartesianGroup<
   }
 
   /**
-   * The elements of the group made exact: in the order of the caller's list where it is the
-   * whole group, each operation once, otherwise in the order of the closure.
+   * The operations of the exact group, to which the indices of a site symmetry or an orbit refer.
+   *
+   * They stand in the order of the list from which the group was made where that is the whole
+   * group; otherwise they are the identity, the operations of the list that are new, and then their
+   * products.
    *
    * @example
    * ```ts
@@ -641,8 +671,10 @@ export class CartesianGroup<
   }
 
   /**
-   * The largest difference of an entry of an operation of the caller from its counterpart in
-   * the group made exact.
+   * The largest difference between an entry of an operation as it was given and as it is in the
+   * exact group.
+   *
+   * Where the list does not hold the whole group, the products of its operations count as well.
    *
    * @example
    * ```ts
@@ -656,9 +688,11 @@ export class CartesianGroup<
   }
 
   /**
-   * The largest distance by which an operation of the caller moves a unit vector from where its
-   * counterpart in the group made exact moves it (the operator norm of the difference), the
-   * least tolerance of directions the group accepts.
+   * The largest distance between the images of a unit vector under an operation as it was given and
+   * as it is in the exact group.
+   *
+   * It is the least tolerance for directions that the group accepts
+   * ({@link CartesianGroup.siteSymmetry}).
    *
    * @example
    * ```ts
@@ -672,10 +706,10 @@ export class CartesianGroup<
   }
 
   /**
-   * The tolerance of operations the group was made within: the one given to the constructor,
-   * {@link EPSILON} where none was given, and {@link EPSILON} for the Cartesian group of a
-   * setting, whose operations are exact. Making the group again of its operations within it
-   * gives the same group, as {@link CartesianGroup.fromJSON} does.
+   * The tolerance within which the group was made: the one given to the constructor, and 10⁻⁵
+   * (`EPSILON`) where none was given and for the group of a setting.
+   *
+   * Made again from its {@link CartesianGroup.operations} within it, the group is the same.
    *
    * @example
    * ```ts
@@ -692,12 +726,13 @@ export class CartesianGroup<
   }
 
   /**
-   * Each operation of the caller, in its order, described by its counterpart in the group made
-   * exact, as {@link CartesianOp.describe} describes it: its kind, order and axis are those of
-   * the exact element, whatever the tolerance of the group.
+   * What each operation from which the group was made is, in its order: the kind, the number n, the
+   * axis and the sense of its exact operation.
    *
-   * @throws a {@link SymcrysError} of the kind `NotCrystallographic` for an operation whose exact
-   * counterpart is no crystallographic point operation (a fivefold rotation).
+   * The first component of an axis that reaches the tolerance of the group is positive.
+   *
+   * @throws a {@link SymcrysError} of the kind `NotCrystallographic` for a fivefold rotation, or
+   * one combined with the inversion, among the operations given.
    * @example
    * ```ts
    * import { PlanePointGroup } from 'symcrys';
@@ -710,7 +745,8 @@ export class CartesianGroup<
   }
 
   /**
-   * Whether the group holds the inversion, of the space or of the plane, without time reversal.
+   * Whether the group holds the inversion without time reversal, in the plane the rotation 2, on a
+   * line the reflection.
    *
    * @example
    * ```ts
@@ -724,8 +760,10 @@ export class CartesianGroup<
   }
 
   /**
-   * Whether the group leaves a direction fixed, so that it allows a polar vector (ITA 2016
-   * § 3.2.2.1.3, p. 738).
+   * Whether the group is polar: every operation leaves some direction unchanged, so that the group
+   * allows a polar vector, such as the pyroelectric one.
+   *
+   * Time reversal plays no role, as it changes no direction.
    *
    * @example
    * ```ts
@@ -739,8 +777,8 @@ export class CartesianGroup<
   }
 
   /**
-   * Whether every operation of the group is proper, a rotation, so that its crystals can occur in
-   * two enantiomorphic forms (ITA 2016 § 3.2.2.1.3, p. 738).
+   * Whether the group is enantiomorphic: every operation is a rotation, so that its crystals can
+   * occur in two forms that are mirror images of each other. Time reversal plays no role.
    *
    * @example
    * ```ts
@@ -754,15 +792,15 @@ export class CartesianGroup<
   }
 
   /**
-   * The point group of the catalogue the operations generate: a crystal class, a plane point
-   * group or a point group of the line, and of operations of space with time reversal a magnetic
-   * point group, with its setting where the operations lie in the Cartesian frame of the crate,
-   * the orientation that turns the standard setting onto them and the correspondence of the
-   * caller's operations; `undefined` for a finite group that is not crystallographic (a fivefold
-   * rotation).
+   * The point group, with its setting and its orientation; `undefined` for a group with fivefold
+   * rotations.
    *
-   * @throws a `RangeError` for a group of the line or the plane with time reversal, of which the
-   * crate has no magnetic family.
+   * A group of operations without time reversal is a crystal class, a plane point group or a point
+   * group of the line. One with it is a magnetic point group, of space only, a white one where no
+   * operation is combined with time reversal.
+   *
+   * @throws a `RangeError` for a group with time reversal of the plane or of a line: the package
+   * has no magnetic point groups of them.
    * @example
    * ```ts
    * import { CartesianGroup, CrystalClass } from 'symcrys';
@@ -810,20 +848,22 @@ export class CartesianGroup<
   }
 
   /**
-   * The form of a tensor under a group of space, in the frame of its operations: of a
-   * {@link TensorSpec} under a group without time reversal, of a {@link MagneticTensorSpec} under
-   * one with it, whose time-odd tensor changes sign under an operation with time reversal.
+   * The form of a property tensor under a group of space, in the frame of its operations: which
+   * components vanish, and which depend on others.
    *
-   * @throws TypeError where `spec` is no specification of the kind the group takes; a
-   * `RangeError` for a group of the line or the plane, as the tensor forms are those of space; a
-   * {@link SymcrysError} of the kind `FormUnresolved` where the form does not resolve within the
-   * deviation of the group.
+   * A group without time reversal takes a {@link TensorSpec}; one with it a
+   * {@link MagneticTensorSpec}, whose time-odd tensor changes sign under an operation combined with
+   * time reversal.
+   *
+   * @throws TypeError where `spec` is no specification of the kind that the group takes; a
+   * `RangeError` for a group of the plane or of a line; a {@link SymcrysError} of the kind
+   * `FormUnresolved` where the operations deviate too much from the exact group to tell which
+   * components are independent.
    * @example
    * ```ts
    * import { CartesianGroup, CartesianOp, CrystalClass, TensorProperty } from 'symcrys';
    *
-   * // The operations of -43m written to six decimals: d14 = d25 = d36 alone (Yariv 1975, Table
-   * // 16.1, pp. 410–411).
+   * // The operations of -43m written to six decimals: d14 = d25 = d36 alone.
    * const ops = CrystalClass.of('-43m').standardSetting().cartesianOperations();
    * const group = new CartesianGroup(ops.map((op) => new CartesianOp(op.matrix().map((r) => r.map((x) => Math.round(x * 1e6) / 1e6)))), { tolerance: 1e-5 });
    * group.tensorForm(TensorProperty.spec('Piezoelectric')).parameters(); // => [[0, 1, 2]]
@@ -837,12 +877,13 @@ export class CartesianGroup<
   }
 
   /**
-   * Whether a group of space allows a tensor property: the tensor form of the property has a
-   * non-zero component. A {@link TensorProperty} of a group without time reversal, a
-   * {@link MagneticTensorProperty} of one with it.
+   * Whether a group of space allows a tensor property: a tensor of its kind that is not zero.
    *
-   * @throws TypeError where `property` is no property of the kind the group takes; a `RangeError`
-   * for a group of the line or the plane.
+   * The property is a {@link TensorProperty} for a group without time reversal, a
+   * {@link MagneticTensorProperty} for one with it.
+   *
+   * @throws TypeError where `property` is no property of the kind that the group takes; a
+   * `RangeError` for a group of the plane or of a line.
    * @example
    * ```ts
    * import { CrystalClass } from 'symcrys';
@@ -857,9 +898,10 @@ export class CartesianGroup<
   }
 
   /**
-   * The tensor properties a group of space allows, in the order of the properties of its kind.
+   * The tensor properties that a group of space allows, in the order of `TensorProperty.ALL` or,
+   * for a group with time reversal, of `MagneticTensorProperty.ALL`.
    *
-   * @throws a `RangeError` for a group of the line or the plane.
+   * @throws a `RangeError` for a group of the plane or of a line.
    * @example
    * ```ts
    * import { CrystalClass } from 'symcrys';
@@ -875,16 +917,25 @@ export class CartesianGroup<
   }
 
   /**
-   * The site symmetry of a Cartesian direction (any non-zero vector, a face normal): of the
-   * symmetry elements of the group made exact whose distance to the unit vector is below the
-   * tolerance, the one fixed by the most elements, the direction set onto it. Time reversal does
-   * not move a direction.
+   * The site symmetry of a direction in Cartesian coordinates, such as the normal of a surface: the
+   * operations of the group that leave it unchanged, within a tolerance.
+   *
+   * The direction is any vector that is not zero; its length plays no role. It lies on a rotation
+   * axis or a mirror plane where the distance of its unit vector from it is below the `tolerance`,
+   * 10⁻⁵ (`EPSILON`) where it is not given, 0.001 for an angle of about 0.06°. It is set onto the
+   * axis or plane, of several onto the one that the most operations leave unchanged, and of equal
+   * ones onto the nearest; the site is the unit vector there. The indices are those of
+   * {@link CartesianGroup.exactOperations}. Time reversal changes no direction.
+   *
+   * The question is asked of the direction as it was found, not of the site it gives, which can lie
+   * within the tolerance of a further element.
    *
    * @throws TypeError where the direction is no array of numbers or the tolerance no number; a
    * `RangeError` for a direction of another dimension; a {@link SymcrysError} of the kind
    * `ZeroVector` for the zero vector, `NotFinite` for a component that is not finite,
-   * `InvalidTolerance` for a tolerance that cannot hold, `ToleranceBelowDeviation` for a
-   * tolerance below the deviation of the caller's operations.
+   * `ToleranceBelowDeviation` for a tolerance below {@link CartesianGroup.operatorDeviation}, by
+   * which the operations given move a direction otherwise than the exact ones, `InvalidTolerance`
+   * for a tolerance that cannot hold.
    * @example
    * ```ts
    * import { CrystalClass } from 'symcrys';
@@ -907,9 +958,12 @@ export class CartesianGroup<
   }
 
   /**
-   * The orbit of a Cartesian direction: one entry per image, the given direction, set onto its
-   * symmetry element within the tolerance and made a unit vector, first, each with the operations
-   * of the group made exact that map it onto the entry.
+   * The orbit of a direction in Cartesian coordinates: all directions that the group makes of it,
+   * as unit vectors, each with the operations that carry the direction onto it.
+   *
+   * The direction and the `tolerance` are those of {@link CartesianGroup.siteSymmetry}. The
+   * direction, first set onto its symmetry element, comes first, the others in the order in which
+   * {@link CartesianGroup.exactOperations} first reach them.
    *
    * @throws The errors of {@link CartesianGroup.siteSymmetry}.
    * @example
@@ -928,9 +982,8 @@ export class CartesianGroup<
   }
 
   /**
-   * The JSON form: the operations as the caller gave them, and the tolerance the group was made
-   * within ({@link CartesianGroup.tolerance}), which {@link CartesianGroup.fromJSON} reads; the
-   * group of a setting writes the Cartesian operations of the setting and its tolerance.
+   * The JSON form, the operations from which the group was made and its tolerance, which
+   * {@link CartesianGroup.fromJSON} reads.
    *
    * @example
    * ```ts
@@ -972,18 +1025,17 @@ export function cartesianIdentifiedOf(data: Float64Array): CartesianIdentified<P
 }
 
 /**
- * A point group of the catalogue identified from Cartesian operations: its key, the setting whose
- * operations the operations equal in the Cartesian frame of the crate, the orientation that
- * turns the standard setting onto them, and the correspondence of the operations. `K` is the type
- * of the key. A result that holds the data the crate gave.
+ * The point group that a list of Cartesian operations makes, with the orientation that turns its
+ * standard setting onto them.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/struct.CartesianIdentified.html |
- * CartesianIdentified} of the crate.
+ * Given by {@link CartesianGroup.pointGroup} and, for the site symmetry of a Cartesian direction,
+ * by {@link SiteSymmetry.pointGroup}. `K` is the class of the point group. Immutable.
+ *
  * @example
  * ```ts
  * import { CrystalClass } from 'symcrys';
  *
- * // The direction [111] of m-3m has the site symmetry 3m (ITA 2016 Table 3.2.3.2, p. 769).
+ * // The direction [111] of m-3m has the site symmetry 3m.
  * const site = CrystalClass.of('m-3m').standardSetting().cartesianGroup().siteSymmetry([1, 1, 1]);
  * site.pointGroup()?.key().toString(); // => '3m'
  * ```
@@ -1015,16 +1067,16 @@ export class CartesianIdentified<K extends PointGroupKey> {
   }
 
   /**
-   * Reads the JSON form that {@link CartesianIdentified.toJSON} writes, `{ key, setting?,
-   * orientation, correspondence }`, in the family `type`: the key and the setting as their JSON
-   * forms, the orientation as its rows.
+   * Reads the JSON form that {@link CartesianIdentified.toJSON} writes,
+   * `{ key, setting?, orientation, correspondence }`; `type` is the class of the point group, such
+   * as `CrystalClass`.
    *
-   * @throws TypeError where `type` is no class of keys of point groups or `json` no object of the
-   * fields of their types; a `RangeError` for an orientation that is not square of the dimension of
-   * the family or has an entry that is not finite, a setting of another key, a correspondence
-   * without an entry, of an index of no operation of the standard setting or of operations that
-   * generate another group; a {@link SymcrysError} of the kind `Overflow` for an index beyond ±(2⁵³
-   * − 1); the errors of the `fromJSON` of the key and of {@link Setting.fromJSON}.
+   * @throws TypeError where `type` is no class of point groups or `json` no object of the fields of
+   * their types; a `RangeError` for an orientation that is not square of the dimension of the group
+   * or has an entry that is not finite, a setting of another group, or a correspondence that is
+   * empty, names no operation of the standard setting, or names operations that generate another
+   * group; a {@link SymcrysError} of the kind `Overflow` for an index beyond ±(2⁵³ − 1); the errors
+   * of the `fromJSON` of the point group and of {@link Setting.fromJSON}.
    * @example
    * ```ts
    * import { CartesianIdentified, CrystalClass } from 'symcrys';
@@ -1056,7 +1108,7 @@ export class CartesianIdentified<K extends PointGroupKey> {
   }
 
   /**
-   * The point group of the catalogue.
+   * The point group.
    *
    * @example
    * ```ts
@@ -1070,8 +1122,11 @@ export class CartesianIdentified<K extends PointGroupKey> {
   }
 
   /**
-   * The setting whose operations the operations identified equal in the Cartesian frame of the
-   * crate; `undefined` for the group in another orientation.
+   * The setting whose Cartesian operations ({@link Setting.cartesianOperations}) the group has,
+   * within the tolerance; `undefined` for a group in another orientation.
+   *
+   * A group that no rotation changes always has one: `1` and `-1`, the rotations of the plane, and
+   * the groups of the line.
    *
    * @example
    * ```ts
@@ -1088,9 +1143,10 @@ export class CartesianIdentified<K extends PointGroupKey> {
   }
 
   /**
-   * An orthogonal matrix R, of determinant 1, that turns the standard setting onto the caller's
-   * frame: each operation of the group made exact is R·C·Rᵀ for an operation C of the standard
-   * setting's Cartesian operations; unique only up to an element of the normaliser of the group.
+   * The orientation of the group: a rotation R, by its rows, that turns the operations C of the
+   * standard setting ({@link Setting.cartesianOperations}) onto its operations, R·C·Rᵀ.
+   *
+   * R is not unique: for the class `4`, any rotation about the axis can be added.
    *
    * @example
    * ```ts
@@ -1104,8 +1160,8 @@ export class CartesianIdentified<K extends PointGroupKey> {
   }
 
   /**
-   * For each operation of the caller, in its order, the 0-based index of the operation of the
-   * standard setting that the orientation turns onto it.
+   * For each operation from which the group was made, in its order, the index of the operation of
+   * the standard setting that the {@link CartesianIdentified.orientation} turns onto it, 0-based.
    *
    * @example
    * ```ts
@@ -1119,8 +1175,8 @@ export class CartesianIdentified<K extends PointGroupKey> {
   }
 
   /**
-   * The JSON form: the key and the setting as their JSON forms, the orientation and the
-   * correspondence, which {@link CartesianIdentified.fromJSON} reads in the family of the key.
+   * The JSON form, which {@link CartesianIdentified.fromJSON} reads with the class of the point
+   * group.
    *
    * @example
    * ```ts
@@ -1144,8 +1200,8 @@ export class CartesianIdentified<K extends PointGroupKey> {
   }
 
   /**
-   * Whether the two are the same identification, field by field; groups of different families
-   * never are.
+   * Whether the two are the same identification: the same point group with the same orientation and
+   * correspondence.
    *
    * @throws TypeError where `other` is no `CartesianIdentified`.
    * @example
