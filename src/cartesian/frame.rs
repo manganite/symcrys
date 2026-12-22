@@ -102,12 +102,14 @@ pub(crate) fn cartesian_operations_in<const N: usize, T: TimeReversal>(
 const SMALL: &str = "the operations of a point group have small entries";
 
 impl<K: PointGroupKey> Setting<K> {
-    /// The operations as Cartesian matrices R = B·W·B⁻¹ in the Cartesian frame of the crate, in
-    /// the order of [`operations`](Self::operations), with their time reversal: x ∥ a, y ∥ b,
-    /// z ∥ c, but for hexagonal axes b at 120° from a in the plane of x and y, and rhombohedral
-    /// axes the obverse ones of that hexagonal cell, whose Cartesian operations they share
-    /// (`docs/conventions.md`, "Cartesian frame"). Of the crystal classes, the magnetic point
-    /// groups, the plane point groups and the point groups of one dimension.
+    /// The operations of the setting as orthogonal matrices in Cartesian coordinates, in the order
+    /// of [`operations`](Self::operations), with their time reversal.
+    ///
+    /// The axes of the frame are x ∥ a, y ∥ b and z ∥ c; for hexagonal axes b lies at 120° from a
+    /// in the plane of x and y, and for rhombohedral axes the frame is that of the obverse
+    /// hexagonal cell, with the threefold axis along z. For a monoclinic or triclinic class, whose
+    /// operations are the same whatever its free angles are, a, b and c are taken along x, y and z.
+    /// Settings of point groups have Cartesian operations.
     ///
     /// ```
     /// use symcrys::plane_point_groups::PlanePointGroup;
@@ -127,14 +129,11 @@ impl<K: PointGroupKey> Setting<K> {
         K::cartesian_group_of(self).operations()
     }
 
-    /// The generators ([`generators`](Self::generators)) as Cartesian matrices R = B·W·B⁻¹ in the
-    /// Cartesian frame of the crate, in their order, with their time reversal: each is the
-    /// Cartesian operation of [`cartesian_operations`](Self::cartesian_operations) at the index of
-    /// its generator in [`operations`](Self::operations), so that they are computed as the
-    /// operations are, and they generate the Cartesian operations as the generators generate the
-    /// operations, coset by coset (ITA 2016 § 1.4.3, p. 60); made once with the Cartesian group of
-    /// the setting. Of the crystal classes, the magnetic point groups, the plane point groups and
-    /// the point groups of one dimension.
+    /// The generators of the setting as orthogonal matrices in Cartesian coordinates, in the order
+    /// of [`generators`](Self::generators), with their time reversal.
+    ///
+    /// The frame is that of [`cartesian_operations`](Self::cartesian_operations), of which each is
+    /// one.
     ///
     /// ```
     /// use symcrys::crystal_classes::CrystalClass;
@@ -158,16 +157,14 @@ impl<K: PointGroupKey> Setting<K> {
         K::cartesian_generators_of(self)
     }
 
-    /// The lattice basis of the setting in the Cartesian frame of the crate: the matrix B
-    /// ([`LatticeBasis::basis`]) whose columns are the basis vectors, so that R = B·W·B⁻¹ for every
-    /// operation (`docs/conventions.md`, "Cartesian frame"). It is the identity, but for hexagonal
-    /// axes the hexagonal basis, whose first two columns are (1, 0) and (−1/2, √3/2) in the plane
-    /// of x and y, of the cell of edges 1, and for rhombohedral axes the obverse basis of that
-    /// hexagonal cell (ITA 2016 Table 1.5.1.1, p. 78), its columns `a_R` = (2a + b + c)/3, `b_R` =
-    /// (−a + b + c)/3 and `c_R` = (−a − 2b + c)/3. For the monoclinic and triclinic classes it is
-    /// the basis in which their operations are taken; the basis of a crystal's own cell is
-    /// [`CellParameters::lattice_basis`](crate::lattices::CellParameters::lattice_basis). Computed
-    /// exactly in ℚ(√3); each entry is the correctly rounded value of the exact one.
+    /// The basis vectors of the setting in the frame of its
+    /// [`cartesian_operations`](Self::cartesian_operations), the columns of a matrix B, so that
+    /// R = B·W·B⁻¹ for the matrix W of an operation.
+    ///
+    /// Their lengths are 1, for rhombohedral axes those of the obverse cell of a hexagonal cell
+    /// with edges 1: (2a + b + c)/3, (−a + b + c)/3 and (−a − 2b + c)/3. It is not the cell of a
+    /// crystal, which
+    /// [`CellParameters::lattice_basis`](crate::lattices::CellParameters::lattice_basis) gives.
     ///
     /// ```
     /// use symcrys::SettingQuery;

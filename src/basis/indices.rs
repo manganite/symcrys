@@ -27,16 +27,26 @@ const INDEX_LETTERS: &str = "hkl";
 /// h and k (Frank, _Acta Cryst._ **18**, 862 (1965), Eq. (22), p. 864).
 const BRAVAIS_MILLER_LETTER: char = 'i';
 
-/// A lattice direction `[uvw]`: integer coordinates in the basis a, b, c of a setting, three for
-/// hexagonal axes too; in the plane (`N` = 2) a direction `[uv]` in the basis a, b. A point
-/// operation W carries it onto W·`[uvw]`.
+/// A lattice direction `[uvw]`, by the coefficients of a vector in the basis a, b, c; in the plane
+/// `[uv]`, on a line `[u]`.
+///
+/// On hexagonal axes it has three indices too; [`to_uvtw`](Uvw::to_uvtw) gives the four. The
+/// indices are kept as they are given, also with a common divisor: `[220]` and `[110]` are
+/// different values, and [`reduced`](Uvw::reduced) gives the coprime ones. `[000]` is a value, but
+/// a question that needs a direction refuses it.
+// The coefficients of a vector in the basis of a lattice, and below those of a normal in the
+// reciprocal basis: ITA 2016 § 1.3.2, p. 23.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[must_use]
 pub struct Uvw<const N: usize>(pub [i64; N]);
 
-/// A face (hkl): Miller indices, coordinates in the reciprocal basis a*, b*, c* of a setting, three
-/// for hexagonal axes too (without i = −(h + k)); in the plane (`N` = 2) an edge (hk) in the basis
-/// a*, b*. A point operation W carries it onto W⁻ᵀ·(hkl).
+/// A face (hkl), by its Miller indices, the coefficients of its normal in the reciprocal basis a*,
+/// b*, c*; in the plane an edge (hk), on a line (h).
+///
+/// On hexagonal axes it has three indices too; [`to_hkil`](Hkl::to_hkil) gives the four. The
+/// indices are kept as they are given, also with a common divisor: (220) and (110) are different
+/// values, and [`reduced`](Hkl::reduced) gives the coprime ones. (000) is a value, but a question
+/// that needs a face refuses it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[must_use]
 pub struct Hkl<const N: usize>(pub [i64; N]);
@@ -59,7 +69,8 @@ fn write_indices<const N: usize>(f: &mut fmt::Formatter<'_>, v: [i64; N]) -> fmt
 }
 
 impl<const N: usize> fmt::Display for Uvw<N> {
-    /// `[1-10]`; in the plane `[1-1]`.
+    /// Writes `[1-10]`, a minus sign for the overbar, with commas where an index has more than one
+    /// digit, `[10,-1,0]`.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("[")?;
         write_indices(f, self.0)?;
@@ -68,7 +79,8 @@ impl<const N: usize> fmt::Display for Uvw<N> {
 }
 
 impl<const N: usize> fmt::Display for Hkl<N> {
-    /// `(1-10)`; in the plane `(1-1)`.
+    /// Writes `(1-10)`, a minus sign for the overbar, with commas where an index has more than one
+    /// digit, `(10,-1,0)`.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("(")?;
         write_indices(f, self.0)?;
@@ -228,14 +240,14 @@ fn read_indices<const N: usize>(
 impl<const N: usize> FromStr for Uvw<N> {
     type Err = Error;
 
-    /// Reads `[1-10]`, `[1 -1 0]` or `[10,-1,0]`, in the plane `[1-1]` or `[10,-1]`, on a line
-    /// `[1]` or `[12]`: `N` indices.
+    /// Reads `[1-10]`, `[1 -1 0]` or `[10,-1,0]`, as many indices as the dimension: `[12]` is 1, 2
+    /// in the plane and 12 on a line.
     ///
     /// # Errors
     ///
     /// [`Error::Parse`] for any other text, among them an index 0 with a sign (`[-0]`, `[1,-0]`)
-    /// and, on a line, a single index of several digits that begins with 0 (`[001]`, the text of
-    /// three indices), with what is wrong.
+    /// and, on a line, an index of several digits that begins with 0 (`[001]`, a direction of
+    /// space).
     fn from_str(text: &str) -> Result<Self> {
         crate::error::named("Uvw::from_str", || {
             read_indices(text, '[', ']', || {
@@ -249,14 +261,13 @@ impl<const N: usize> FromStr for Uvw<N> {
 impl<const N: usize> FromStr for Hkl<N> {
     type Err = Error;
 
-    /// Reads `(1-10)`, `(1 -1 0)` or `(10,-1,0)`, in the plane `(1-1)` or `(10,-1)`, on a line
-    /// `(1)` or `(12)`: `N` indices.
+    /// Reads `(1-10)`, `(1 -1 0)` or `(10,-1,0)`, as many indices as the dimension: `(12)` is 1, 2
+    /// in the plane and 12 on a line.
     ///
     /// # Errors
     ///
     /// [`Error::Parse`] for any other text, among them an index 0 with a sign (`(-0)`, `(1,-0)`)
-    /// and, on a line, a single index of several digits that begins with 0 (`(001)`, the text of
-    /// three indices), with what is wrong.
+    /// and, on a line, an index of several digits that begins with 0 (`(001)`, a face of space).
     fn from_str(text: &str) -> Result<Self> {
         crate::error::named("Hkl::from_str", || {
             read_indices(text, '(', ')', || {
@@ -298,35 +309,37 @@ pub(crate) fn reduce_indices<const N: usize>(indices: [i64; N]) -> Result<[i64; 
 }
 
 impl<const N: usize> Uvw<N> {
-    /// The direction with its indices divided by their greatest common divisor, signs kept.
+    /// The direction with coprime indices, `[1-10]` for `[2-20]`: the indices divided by their
+    /// greatest common divisor, their signs kept.
     ///
     /// # Errors
     ///
-    /// [`Error::ZeroVector`] for all zeros; [`Error::Overflow`] for a reduced index of magnitude
-    /// 2⁶³ (`i64::MIN` with a divisor 1).
+    /// [`Error::ZeroVector`] for all zeros; [`Error::Overflow`] where a reduced index does not fit,
+    /// for `i64::MIN` alone.
     pub fn reduced(self) -> Result<Self> {
         crate::error::named("Uvw::reduced", || reduce_indices(self.0).map(Self))
     }
 }
 
 impl<const N: usize> Hkl<N> {
-    /// The face with its indices divided by their greatest common divisor, signs kept.
+    /// The face with coprime indices, (1-10) for (2-20): the indices divided by their greatest
+    /// common divisor, their signs kept.
     ///
     /// # Errors
     ///
-    /// [`Error::ZeroVector`] for all zeros; [`Error::Overflow`] for a reduced index of magnitude
-    /// 2⁶³ (`i64::MIN` with a divisor 1).
+    /// [`Error::ZeroVector`] for all zeros; [`Error::Overflow`] where a reduced index does not fit,
+    /// for `i64::MIN` alone.
     pub fn reduced(self) -> Result<Self> {
         crate::error::named("Hkl::reduced", || reduce_indices(self.0).map(Self))
     }
 }
 
 impl Hkl<3> {
-    /// The face (hkl) of hexagonal axes as (hkil) with i = −(h + k) (Frank, Eq. (22)).
+    /// The face by its four Bravais–Miller indices (hkil) of hexagonal axes, i = −(h + k).
     ///
     /// # Errors
     ///
-    /// [`Error::Overflow`] for an index of magnitude 2⁶³ or where i does not fit.
+    /// [`Error::Overflow`] where i does not fit, or for an index `i64::MIN`.
     pub fn to_hkil(self) -> Result<Hkil> {
         crate::error::named("Hkl::to_hkil", || {
             let operation = OPERATION;
@@ -339,14 +352,17 @@ impl Hkl<3> {
         })
     }
 
-    /// The zone axis `[uvw]` of this face and `other`, the solution of the zone law
-    /// hu + kv + lw = 0: the cross product h₁ × h₂ reduced, so that its sign follows the order of
-    /// the faces; `None` for parallel faces.
+    /// The zone axis of two faces, the lattice direction `[uvw]` of the edge in which they meet, or
+    /// `None` for parallel faces.
+    ///
+    /// It lies in both faces, hu + kv + lw = 0. Its indices are the cross product of the indices of
+    /// this face and of `other`, divided by their greatest common divisor, so that the faces in the
+    /// other order give the opposite direction.
     ///
     /// # Errors
     ///
-    /// [`Error::ZeroVector`] for (000), which is no face; [`Error::Overflow`] for an index of
-    /// magnitude 2⁶³ or where a reduced index does not fit.
+    /// [`Error::ZeroVector`] for (000), which is no face; [`Error::Overflow`] where an index of the
+    /// axis does not fit, or for an index `i64::MIN`.
     pub fn zone_axis(self, other: Self) -> Result<Option<Uvw<3>>> {
         crate::error::named("Hkl::zone_axis", || {
             let operation = OPERATION;
@@ -362,13 +378,16 @@ impl Hkl<3> {
 }
 
 impl Uvw<3> {
-    /// The direction `[uvw]` of hexagonal axes as `[uvtw]`, reduced: `[2u − v, 2v − u, −(u + v),
-    /// 3w]` divided by its greatest common divisor (Frank, Eq. (20)).
+    /// The direction by its four indices `[uvtw]` of hexagonal axes, in the smallest integers:
+    /// `[2u − v, 2v − u, −(u + v), 3w]` divided by their greatest common divisor.
+    ///
+    /// `[100]` is `[2-1-10]`, not `[10-10]`: unlike those of a face, the first, second and last of
+    /// the four indices are not the three.
     ///
     /// # Errors
     ///
-    /// [`Error::ZeroVector`] for `[000]`; [`Error::Overflow`] for an index of magnitude 2⁶³ or where
-    /// a reduced index does not fit.
+    /// [`Error::ZeroVector`] for `[000]`; [`Error::Overflow`] where an index of the result does not
+    /// fit, or for an index `i64::MIN`.
     pub fn to_uvtw(self) -> Result<Uvtw> {
         crate::error::named("Uvw::to_uvtw", || {
             let operation = OPERATION;
@@ -379,18 +398,23 @@ impl Uvw<3> {
     }
 }
 
-/// A face (hkil) of hexagonal axes: the Bravais–Miller indices (ITA 2016 § 2.1.3.13, p. 165, and
-/// § 3.2.1.2.3, p. 728), also called Miller–Bravais indices, with i = −(h + k) (Frank, _Acta
-/// Cryst._ **18**, 862 (1965), Eqs. (21)–(22), p. 864). As with [`Hkl`], (0000) is a value of the
-/// type; a question that needs a face refuses it.
+/// A face of hexagonal axes by its four Bravais–Miller indices (hkil), also called Miller–Bravais
+/// indices, with i = −(h + k).
+///
+/// Faces that a hexagonal group makes of one another have the same indices up to their order and
+/// signs, such as (10-10), (01-10) and (-1100). The three indices (hkl) are the four without i.
+/// (0000) is a value, but a question that needs a face refuses it.
+// The Bravais–Miller indices: ITA 2016 § 2.1.3.13, p. 165, and § 3.2.1.2.3, p. 728; Frank, _Acta
+// Cryst._ **18**, 862 (1965), Eqs. (21), (22), p. 864, and of a direction Eqs. (19), (20).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[must_use]
 pub struct Hkil([i64; 4]);
 
-/// A direction `[uvtw]` of hexagonal axes: the Bravais–Miller indices, with t = −(u + v), in
-/// their smallest integers or not (Frank, _Acta Cryst._ **18**, 862 (1965), Eqs. (19)–(20),
-/// p. 864). As with [`Uvw`], `[0000]` is a value of the type; a question that needs a direction
-/// refuses it.
+/// A direction of hexagonal axes by its four indices `[uvtw]`, with t = −(u + v).
+///
+/// They are not the three indices with a fourth: `[100]` is `[2-1-10]` ([`Uvw::to_uvtw`]). They
+/// need not be the smallest integers; `[2-1-10]` and `[4-2-20]` are different values of the same
+/// direction. `[0000]` is a value, but a question that needs a direction refuses it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[must_use]
 pub struct Uvtw([i64; 4]);
@@ -408,12 +432,12 @@ fn four(indices: [i64; 4], operation: &'static str, reason: &'static str) -> Res
 }
 
 impl Hkil {
-    /// The face (hkil).
+    /// The face of the indices h, k, i, l.
     ///
     /// # Errors
     ///
-    /// [`Error::Overflow`] for an index of magnitude 2⁶³; [`Error::InvalidInput`] unless
-    /// i = −(h + k).
+    /// [`Error::InvalidInput`] where i is not −(h + k); [`Error::Overflow`] for an index
+    /// `i64::MIN`.
     pub fn new(indices: [i64; 4]) -> Result<Self> {
         crate::error::named("Hkil::new", || {
             four(
@@ -431,7 +455,7 @@ impl Hkil {
         self.0
     }
 
-    /// The face as (hkl), i left out (Frank, Eq. (21)).
+    /// The face by its three Miller indices (hkl), which are the four without i.
     pub const fn to_hkl(self) -> Hkl<3> {
         let [h, k, _, l] = self.0;
         Hkl([h, k, l])
@@ -439,12 +463,12 @@ impl Hkil {
 }
 
 impl Uvtw {
-    /// The direction `[uvtw]`.
+    /// The direction of the indices u, v, t, w.
     ///
     /// # Errors
     ///
-    /// [`Error::Overflow`] for an index of magnitude 2⁶³; [`Error::InvalidInput`] unless
-    /// t = −(u + v).
+    /// [`Error::InvalidInput`] where t is not −(u + v); [`Error::Overflow`] for an index
+    /// `i64::MIN`.
     pub fn new(indices: [i64; 4]) -> Result<Self> {
         crate::error::named("Uvtw::new", || {
             four(
@@ -462,12 +486,13 @@ impl Uvtw {
         self.0
     }
 
-    /// The direction as `[uvw]`, reduced: `[u − t, v − t, w]` divided by its greatest common
-    /// divisor (Frank, Eq. (19)).
+    /// The direction by its three indices `[uvw]`, in the smallest integers: `[u − t, v − t, w]`
+    /// divided by their greatest common divisor.
     ///
     /// # Errors
     ///
-    /// [`Error::ZeroVector`] for `[0000]`; [`Error::Overflow`] where a reduced index does not fit.
+    /// [`Error::ZeroVector`] for `[0000]`; [`Error::Overflow`] where an index of the result does
+    /// not fit.
     pub fn to_uvw(self) -> Result<Uvw<3>> {
         crate::error::named("Uvtw::to_uvw", || {
             let operation = OPERATION;
@@ -478,7 +503,8 @@ impl Uvtw {
 }
 
 impl fmt::Display for Hkil {
-    /// `(1-100)`.
+    /// Writes `(1-100)`, a minus sign for the overbar, with commas where an index has more than one
+    /// digit, `(10,-10,0,0)`.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("(")?;
         write_indices(f, self.0)?;
@@ -487,7 +513,8 @@ impl fmt::Display for Hkil {
 }
 
 impl fmt::Display for Uvtw {
-    /// `[2-1-10]`.
+    /// Writes `[2-1-10]`, a minus sign for the overbar, with commas where an index has more than
+    /// one digit, `[20,-10,-10,0]`.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("[")?;
         write_indices(f, self.0)?;
@@ -498,11 +525,12 @@ impl fmt::Display for Uvtw {
 impl FromStr for Hkil {
     type Err = Error;
 
-    /// Reads `(1-100)`, `(1 -1 0 0)` or `(10,-10,0,0)`: four indices with i = −(h + k).
+    /// Reads `(1-100)`, `(1 -1 0 0)` or `(10,-10,0,0)`.
     ///
     /// # Errors
     ///
-    /// [`Error::Parse`] for any other text; [`Error::InvalidInput`] unless i = −(h + k).
+    /// [`Error::Parse`] for any other text; [`Error::InvalidInput`] for four indices with i not
+    /// −(h + k).
     fn from_str(text: &str) -> Result<Self> {
         crate::error::named("Hkil::from_str", || {
             Self::new(read_indices(text, '(', ')', || {
@@ -516,11 +544,12 @@ impl FromStr for Hkil {
 impl FromStr for Uvtw {
     type Err = Error;
 
-    /// Reads `[2-1-10]`, `[2 -1 -1 0]` or `[20,-10,-10,0]`: four indices with t = −(u + v).
+    /// Reads `[2-1-10]`, `[2 -1 -1 0]` or `[20,-10,-10,0]`.
     ///
     /// # Errors
     ///
-    /// [`Error::Parse`] for any other text; [`Error::InvalidInput`] unless t = −(u + v).
+    /// [`Error::Parse`] for any other text; [`Error::InvalidInput`] for four indices with t not
+    /// −(u + v).
     fn from_str(text: &str) -> Result<Self> {
         crate::error::named("Uvtw::from_str", || {
             Self::new(read_indices(text, '[', ']', || {
@@ -538,13 +567,14 @@ fn index_letters<const N: usize>() -> &'static str {
     &INDEX_LETTERS[..N]
 }
 
-/// One symbolic Miller index in `N` dimensions: a linear form in the values of the first N of the
-/// letters h, k, l (h, k of an edge, h on a line), its coefficients and its constant integers of
-/// magnitude below 2⁶³, such as `2k-h+1`. A form is its coefficients, whatever the order of its
-/// terms in a text (`2k-h`, `-h+2k`). The third index i = −(h + k) of hexagonal axes is a form of
-/// h and k.
+/// One Miller index in letters, such as `2k-h`: a sum of the letters h, k, l with integer
+/// coefficients, and of an integer constant.
 ///
-/// `N` is 1, 2 or 3; making, reading and writing a form of another dimension are refused at
+/// The indices of the faces of a crystal form are written so ([`SymbolicIndices`]). In the plane
+/// the letters are h and k, on a line h; the index i of hexagonal axes is −h−k. Two indices are
+/// equal where their coefficients and constants are, in whatever order the terms were written.
+///
+/// `N` is 1, 2 or 3; making, reading and writing an index of another dimension are refused at
 /// compile time:
 ///
 /// ```compile_fail,E0080
@@ -565,10 +595,12 @@ pub struct SymbolicIndex<const N: usize> {
     constant: i64,
 }
 
-/// Symbolic Miller indices of a face: three linear forms (hkl), or four (hkil) for hexagonal axes,
-/// whose third is i = −(h + k); in the plane (`N` = 2) of an edge: two forms (hk), or three (hki)
-/// for hexagonal axes; on a line (`N` = 1) one form (h). The forms are of the letters of the
-/// dimension: h, k of an edge, h on a line.
+/// The Miller indices of a face in letters, such as `h,0,l`: the face for every value of h, k and
+/// l, as the faces of a crystal form are written.
+///
+/// A face has three indices, or four, `h,k,i,l`, of hexagonal axes, the third i = −(h + k). In the
+/// plane an edge has two, `h,k`, or three, `h,k,i`, and on a line there is one, `h`.
+// Indices in letters, as ITA 2016 § 3.2.1.2.2, p. 723, writes those of a form.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct SymbolicIndices<const N: usize> {
     indices: [SymbolicIndex<N>; N],
@@ -577,7 +609,7 @@ pub struct SymbolicIndices<const N: usize> {
 }
 
 impl<const N: usize> Default for SymbolicIndex<N> {
-    /// The form 0.
+    /// The index 0, without letters and constant.
     fn default() -> Self {
         assert_small::<N>();
         Self {
@@ -588,12 +620,12 @@ impl<const N: usize> Default for SymbolicIndex<N> {
 }
 
 impl<const N: usize> SymbolicIndex<N> {
-    /// The form with the coefficients of the letters h, k, l (the first N of them) and the
-    /// constant: `SymbolicIndex::new([-1, 2, 0], 0)` is `2k-h`.
+    /// The index of its coefficients of h, k, l, as many as the dimension, and its constant:
+    /// `SymbolicIndex::new([-1, 2, 0], 0)` is `2k-h`.
     ///
     /// # Errors
     ///
-    /// [`Error::Overflow`] for a coefficient or a constant of magnitude 2⁶³.
+    /// [`Error::Overflow`] for a coefficient or a constant `i64::MIN`, which has no negation.
     pub fn new(coefficients: [i64; N], constant: i64) -> Result<Self> {
         crate::error::named("SymbolicIndex::new", || {
             assert_small::<N>();
@@ -609,7 +641,7 @@ impl<const N: usize> SymbolicIndex<N> {
         })
     }
 
-    /// The coefficients of the letters h, k, l, the first N of them.
+    /// The coefficients of h, k, l, as many as the dimension.
     #[must_use]
     pub const fn coefficients(&self) -> [i64; N] {
         self.coefficients
@@ -674,13 +706,13 @@ impl<const N: usize> SymbolicIndex<N> {
         Ok(sum)
     }
 
-    /// The value for the values h, k, l of `values` (h, k of an edge, h on a line); a letter the
-    /// form does not use is ignored.
+    /// The index for given values of the letters, those of a face or an edge `values`: 3 for `2k-h`
+    /// and (123).
     ///
     /// # Errors
     ///
-    /// [`Error::Overflow`] for a value of magnitude 2⁶³ that the form uses or where the result
-    /// does not fit.
+    /// [`Error::Overflow`] where the index does not fit, or for a value `i64::MIN` of a letter that
+    /// occurs in it.
     pub fn value(&self, values: Hkl<N>) -> Result<i64> {
         crate::error::named("SymbolicIndex::value", || {
             let operation = OPERATION;
@@ -690,9 +722,8 @@ impl<const N: usize> SymbolicIndex<N> {
 }
 
 impl<const N: usize> fmt::Display for SymbolicIndex<N> {
-    /// The terms with a positive coefficient first, as ITA writes them, then those with a negative
-    /// one, each part in the order of the letters h, k, l with the constant last: `h`, `-2h`,
-    /// `2k-h`, `-h-k`, `1-2h`, `0`.
+    /// Writes the terms with a positive coefficient first, then those with a negative one, each in
+    /// the order h, k, l with the constant last: `2k-h`, `-h-k`, `1-2h`; `0` without terms.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write_form(
             f,
@@ -738,21 +769,16 @@ fn expected_form(letters: &str, hexagonal: bool) -> String {
 impl<const N: usize> FromStr for SymbolicIndex<N> {
     type Err = Error;
 
-    /// Reads one index in the first N of the letters h, k, l: `0` or a sum of terms in any order, a
-    /// letter with an integer coefficient (`h`, `-2k`) and at most one integer constant (`1`,
-    /// `-1`): `2k-h` and `-h+2k` alike; `i` is −(h + k), where there are h and k. Each letter, `i`
-    /// among them, stands once and the constant once, no coefficient is zero, a constant that is
-    /// zero drops out (`h+0`), and the terms after the first begin with their sign, so that
-    /// run-together terms (`hk`, `h2`) are refused; no spaces. A letter beyond the dimension (`l`
-    /// of an edge) is refused.
+    /// Reads an index as [`Display`](fmt::Display) writes it, `2k-h`, with the terms in any order,
+    /// `-h+2k`, and with `i` for −h−k in space and in the plane; without spaces.
+    ///
+    /// Each letter and the constant stand once, and a term after the first begins with its sign.
     ///
     /// # Errors
     ///
     /// [`Error::Parse`] for any other text, with what is wrong where a letter or the constant
-    /// stands twice, a coefficient is zero or a letter is one of another dimension. Every number is
-    /// read as the value it denotes; [`Error::Overflow`] where a value has a magnitude of 2⁶³ or
-    /// more: a written coefficient, as the coefficient of its letter, also where `i` would cancel
-    /// it (`9223372036854775808h+9223372036854775807i`), a coefficient of the form or its constant.
+    /// stands twice, a coefficient is zero or a letter is one of another dimension;
+    /// [`Error::Overflow`] for a number that does not fit.
     fn from_str(s: &str) -> Result<Self> {
         crate::error::named("SymbolicIndex::from_str", || {
             read_index::<N>(s).map_err(|refusal| {
@@ -774,34 +800,38 @@ impl<const N: usize> SymbolicIndices<N> {
         Ok(Self { indices, i })
     }
 
-    /// The indices h, k, l (h, k of an edge, h on a line); with hexagonal axes, i is held
-    /// separately ([`i`](Self::i)).
+    /// The indices h, k, l, in the plane h, k, on a line h; the index i of hexagonal axes is given
+    /// by [`i`](Self::i).
     #[must_use]
     pub const fn indices(&self) -> &[SymbolicIndex<N>; N] {
         &self.indices
     }
 
-    /// Whether the indices have i: four (hkil), or three (hki) of an edge.
+    /// Whether the indices are those of hexagonal axes, with i: `h,k,i,l` or, in the plane,
+    /// `h,k,i`.
     #[must_use]
     pub const fn has_i(&self) -> bool {
         self.i.is_some()
     }
 
-    /// The index i of hexagonal axes.
+    /// The index i of hexagonal axes, the third index, such as `-2h` of `h,h,-2h,l`; `None` for
+    /// indices without it.
     #[must_use]
     pub const fn i(&self) -> Option<&SymbolicIndex<N>> {
         self.i.as_ref()
     }
 
-    /// The face (hkl), or the edge (hk), for the values h, k, l of `values`; a letter the indices
-    /// do not use is ignored. It is not reduced; whether the values keep it in its position (a
-    /// general face with h = k lies on a special one) is the caller's choice.
+    /// The face for given values of the letters: (103) for `h,0,l` and (123).
+    ///
+    /// A letter that does not occur is ignored. The indices are not reduced to coprime ones. With
+    /// some values, such as h = k, the face can lie on a more special position than the letters
+    /// say; this is not checked.
     ///
     /// # Errors
     ///
-    /// [`Error::InvalidInput`] for indices whose i is not −(h + k) with these values, and for the
-    /// face (000) or the edge (00); [`Error::Overflow`] for a value of magnitude 2⁶³ that the
-    /// indices use or where an index does not fit.
+    /// [`Error::InvalidInput`] for values with which every index is zero, which is no face, and for
+    /// indices with an i that is not −(h + k) with these values; [`Error::Overflow`] where an index
+    /// does not fit, or for a value `i64::MIN` of a letter that occurs in it.
     pub fn substitute(&self, values: Hkl<N>) -> Result<Hkl<N>> {
         crate::error::named("SymbolicIndices::substitute", || {
             let operation = OPERATION;
@@ -833,8 +863,9 @@ impl<const N: usize> SymbolicIndices<N> {
 }
 
 impl<const N: usize> fmt::Display for SymbolicIndices<N> {
-    /// The indices separated by commas, i after h and k where there is one: `h,k,i,l`, `h,k,i`.
-    /// The index i is written `i` where it is −h−k and `-i` where it is h+k, as ITA writes it.
+    /// Writes the indices separated by commas, i third: `h,0,l`, `h,k,i,l`, `h,h,-2h,l`.
+    ///
+    /// The index i is written `i` where it is −h−k, and `-i` where it is h+k.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let letter_i = SymbolicIndex::<N>::letter_i();
         for (n, form) in self.indices.iter().enumerate() {
@@ -885,18 +916,22 @@ fn expected_indices(letters: &str, hexagonal: bool) -> String {
 impl<const N: usize> FromStr for SymbolicIndices<N> {
     type Err = Error;
 
-    /// Reads N indices in the first N of the letters h, k, l: three (hkl) in space, two (hk) in the
-    /// plane, one (h) on a line; or N + 1 with i = −(h + k) third (hkil, hki) of hexagonal axes,
-    /// where there are h and k. They are separated by commas with optional spaces around them:
-    /// `h,0,l`, `h, h, -2h, l`, `h,k,i`. The letter `i` stands only among N + 1; a letter beyond
-    /// the dimension (`l` of an edge) is refused. `N` is 1, 2 or 3; reading indices of another
-    /// dimension is refused at compile time:
+    /// Reads the indices separated by commas, `h,0,l`, with white space around the commas: as many
+    /// as the dimension, or one more, i third, for hexagonal axes, `h,k,i,l` or `h,h,-2h,l`.
+    ///
+    /// The letter `i` stands only where the index i is given. Whether i is −(h + k) is checked
+    /// where values are put in ([`substitute`](Self::substitute)). `N` is 1, 2 or 3; reading
+    /// indices of another dimension is refused at compile time:
     ///
     /// ```compile_fail,E0080
     /// use symcrys::SymbolicIndices;
     ///
     /// let four: SymbolicIndices<4> = "h,k,l,0".parse().unwrap();
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Parse`] for any other text; [`Error::Overflow`] for a number that does not fit.
     fn from_str(s: &str) -> Result<Self> {
         crate::error::named("SymbolicIndices::from_str", || {
             let letters = index_letters::<N>();

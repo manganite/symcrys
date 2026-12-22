@@ -34,14 +34,16 @@ pub(crate) fn point_images<const N: usize, T: TimeReversal>(
     (operations, correspondence)
 }
 
-/// The point group of a group with translations and the map onto it, (W, w) ↦ W: the operations
-/// of the point group, the matrices W in the basis of the group, and for each operation of the
-/// group the one it is mapped onto. The operations of the group with one linear part are a coset
-/// of its translations; each operation of the point group has one coset.
+/// The point group of a group with translations, with the map of the operations onto it, (W, w) ↦
+/// W.
 ///
-/// The point group answers the questions of lattice directions and faces of the group
-/// ([`site_symmetry`](Self::site_symmetry), [`orbit`](Self::orbit)): they depend on the linear
-/// parts alone.
+/// Each operation of the group has an operation of the point group as its linear part. The
+/// operations with the same linear part differ by a translation, in a centred cell by the centring
+/// translations; they are a coset of the translations. The point group answers the questions on
+/// lattice directions and faces, which depend on the linear parts alone
+/// ([`site_symmetry`](Self::site_symmetry), [`orbit`](Self::orbit)). Given by
+/// [`Setting::point_group_map`](crate::Setting::point_group_map) and
+/// [`AffineGroup::point_group_map`](crate::AffineGroup::point_group_map).
 ///
 /// ```
 /// use symcrys::Uvw;
@@ -76,24 +78,27 @@ impl<const N: usize> PointGroupMap<N> {
         }
     }
 
-    /// The operations of the point group, the matrices W in the basis of the group, in the order
-    /// in which the operations of the group first reach them. For a setting of the catalogue they
-    /// are the operations of the setting of its point group, in their order.
+    /// The operations of the point group, in the basis of the group.
+    ///
+    /// They stand in the order in which the operations of the group first have them as linear
+    /// parts; for a setting that is the order of the operations of its point group.
     #[must_use]
     pub fn operations(&self) -> &[PointOp<N>] {
         &self.operations
     }
 
-    /// For each operation of the group, in its order, the 0-based index into
-    /// [`operations`](Self::operations) of its linear part.
+    /// For each operation of the group, in its order, the index of its linear part in
+    /// [`operations`](Self::operations).
     #[must_use]
     pub fn correspondence(&self) -> &[usize] {
         &self.correspondence
     }
 
-    /// The coset of the translations that the operation `index` of the point group corresponds
-    /// to: the 0-based indices of the operations of the group with that linear part, in their
-    /// order; none for an index that is no operation of the point group.
+    /// The operations of the group whose linear part is the operation `index` of the point group,
+    /// by their indices, ascending; none for an index beyond the point group.
+    ///
+    /// They are one coset of the translations: one operation in a primitive cell, two in the
+    /// centred cell `c`.
     pub fn coset(&self, index: usize) -> impl Iterator<Item = usize> + '_ {
         self.correspondence
             .iter()

@@ -138,14 +138,15 @@ pub(crate) mod family {
 }
 
 impl<K: PointGroupKey> Setting<K> {
-    /// The Cartesian operations of the setting as a Cartesian group, in the order of
-    /// [`operations`](Self::operations), so that its indices are those of the setting: of a
-    /// crystal class, a magnetic point group, a plane point group and a point group of one
-    /// dimension. It answers the questions of a Cartesian direction within a
-    /// [`Tolerance<Directions>`](crate::tolerances::Directions): its site symmetry
-    /// ([`CartesianGroup::site_symmetry_with`]) and orbit ([`CartesianGroup::orbit_with`]). The
-    /// operations of a setting are exact, so that every tolerance is accepted, the least normal
-    /// one too.
+    /// The Cartesian group of the setting: its operations as orthogonal matrices, in the order of
+    /// [`operations`](Self::operations), as a group to be asked about directions in Cartesian
+    /// coordinates.
+    ///
+    /// It gives the site symmetry and the orbit of such a direction within a tolerance
+    /// ([`CartesianGroup::site_symmetry_with`]), with the indices of the operations of the setting;
+    /// as these are exact, every tolerance is accepted. The axes of the setting lie in the
+    /// Cartesian frame as [`cartesian_operations`](Self::cartesian_operations) states. Settings of
+    /// point groups have it.
     ///
     /// ```
     /// use symcrys::Vector;

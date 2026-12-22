@@ -9,9 +9,12 @@ use crate::tolerances::{Operations, Tolerance};
 /// called names after itself.
 const OPERATION: &str = "orthogonal matrix";
 
-/// An orthogonal matrix of N dimensions, proper or improper, checked once: the change of a
-/// right-handed orthonormal frame, for instance to the frame of a surface, whose rows are the new
-/// axes in the old frame.
+/// An orthogonal matrix that leads from one Cartesian frame to another, such as that of a surface:
+/// its rows are the new axes in the old frame.
+///
+/// It turns a property tensor into the new frame ([`Tensor::rotated`](crate::Tensor::rotated)). It
+/// is a rotation or, with a determinant −1, a rotation combined with a reflection
+/// ([`is_proper`](Self::is_proper)).
 #[derive(Debug, Clone, Copy, PartialEq)]
 #[must_use]
 pub struct OrthogonalMatrix<const N: usize> {
@@ -20,8 +23,7 @@ pub struct OrthogonalMatrix<const N: usize> {
 }
 
 impl<const N: usize> OrthogonalMatrix<N> {
-    /// The matrix, if it is orthogonal within [`EPSILON`](crate::EPSILON), as
-    /// [`new_with`](Self::new_with) checks it.
+    /// The matrix, checked to be orthogonal within the tolerance [`EPSILON`](crate::EPSILON), 10⁻⁵.
     ///
     /// # Errors
     ///
@@ -32,13 +34,13 @@ impl<const N: usize> OrthogonalMatrix<N> {
         })
     }
 
-    /// The matrix, if it is orthogonal within the tolerance, per entry of
-    /// `MᵀM − 1`.
+    /// The matrix, checked to be orthogonal within a tolerance: every entry of `MᵀM − 1` is below
+    /// it.
     ///
     /// # Errors
     ///
-    /// [`Error::NotFinite`] for an entry that is not finite; [`Error::NotOrthogonal`] (with index
-    /// 0) for a matrix that is not orthogonal within the tolerance.
+    /// [`Error::NotOrthogonal`], with the index 0, for a matrix that is not orthogonal within the
+    /// tolerance; [`Error::NotFinite`] for an entry that is not finite.
     pub fn new_with(
         matrix: impl Into<Matrix<f64, N>>,
         tolerance: Tolerance<Operations>,
@@ -64,7 +66,7 @@ impl<const N: usize> OrthogonalMatrix<N> {
         &self.matrix
     }
 
-    /// Whether the determinant is +1 (a rotation), not −1.
+    /// Whether the matrix is a rotation, of determinant 1 and not −1.
     #[must_use]
     pub const fn is_proper(&self) -> bool {
         self.proper

@@ -23,8 +23,11 @@ use crate::math::{Matrix, Vector};
 use crate::op::{NonMagnetic, TimeReversal};
 use crate::tolerances::{EXACT_GROUP_MATCH, ORIENTATION_MATCH, Operations, Tolerance};
 
-/// A point group of the catalogue identified from a caller's Cartesian operations, with the
-/// orientation that turns its standard setting onto them.
+/// The point group of a list of Cartesian operations, with the orientation that turns its standard
+/// setting onto them.
+///
+/// Given by [`CartesianGroup::point_group`] and, for the site symmetry of a Cartesian direction, by
+/// [`SiteSymmetry::point_group`](crate::SiteSymmetry::point_group). `N` is the dimension.
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[cfg_attr(
@@ -40,34 +43,33 @@ pub struct CartesianIdentified<K: PointGroupKey, const N: usize> {
 }
 
 impl<K: PointGroupKey, const N: usize> CartesianIdentified<K, N> {
-    /// The group.
+    /// The point group.
     pub fn key(&self) -> K {
         self.key
     }
 
-    /// The setting whose operations the group equals in the Cartesian frame of the crate, within
-    /// the tolerance; none for the group in another orientation (`docs/conventions.md`,
-    /// "Groups of a list of operations"). A group that every rotation leaves unchanged (`1`
-    /// and `-1`, the rotations of the plane, the groups of one dimension) always has one.
+    /// The setting whose Cartesian operations ([`Setting::cartesian_operations`]) the group has,
+    /// within the tolerance; `None` for a group in another orientation.
+    ///
+    /// A group that no rotation changes always has one: `1` and `-1`, the rotations of the plane,
+    /// and the groups of the line.
     #[must_use]
     pub fn setting(&self) -> Option<Setting<K>> {
         self.setting
     }
 
-    /// An orthogonal matrix R, of determinant 1, that turns the standard setting onto the caller's
-    /// frame: each operation of the group made exact is R·C·Rᵀ for an operation C of
-    /// [`Setting::cartesian_operations`] of the standard setting. R is unique only up to an
-    /// element of the normaliser of the group (any rotation about the axis of a group with one
-    /// axis); the one given is chosen from the operations by the rule of `docs/conventions.md`,
-    /// "Groups of a list of operations".
+    /// The orientation of the group: a rotation R that turns the operations C of the standard
+    /// setting ([`Setting::cartesian_operations`]) onto its operations, R·C·Rᵀ.
+    ///
+    /// R is not unique: for the class `4`, any rotation about the axis can be added. How the one
+    /// given is chosen is stated in `docs/conventions.md`, "Groups of a list of operations".
     #[must_use]
     pub fn orientation(&self) -> &Matrix<f64, N> {
         &self.orientation
     }
 
-    /// For each operation of the caller, in its order, the 0-based index of the operation of the
-    /// standard setting that [`orientation`](Self::orientation) turns onto it; it depends on the
-    /// choice of R.
+    /// For each operation from which the group was made, in its order, the index of the operation
+    /// of the standard setting that the [`orientation`](Self::orientation) turns onto it.
     #[must_use]
     pub fn correspondence(&self) -> &[usize] {
         &self.correspondence
@@ -111,9 +113,15 @@ impl fmt::Debug for Memo {
     }
 }
 
-/// The Cartesian operations of a caller as a group: checked for orthogonality, closed within a
-/// tolerance and made exact once (`docs/conventions.md`, "Tolerances"), and identified.
-/// In space, the tensor forms it is asked for are computed once and kept with it.
+/// A point group made from Cartesian matrices of its operations, such as those found in a distorted
+/// crystal, with rounding errors.
+///
+/// When it is made, the group is closed within a tolerance, and its operations are replaced by
+/// those of the nearest exact group ([`exact_operations`](Self::exact_operations)), by which every
+/// question is answered. It is a crystallographic point group in any orientation, or a group with
+/// fivefold axes and no mirror plane normal to them, such as an icosahedral group. The operations
+/// are all without or all with time reversal, `T`. The group of a setting is given by
+/// [`Setting::cartesian_group`].
 #[derive(Debug)]
 #[must_use]
 pub struct CartesianGroup<const N: usize, T: TimeReversal = NonMagnetic> {
@@ -164,8 +172,10 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
         &self.counterparts
     }
 
-    /// The group the operations generate, as [`new_with`](Self::new_with) makes it within
-    /// [`EPSILON`](crate::EPSILON).
+    /// The group that the operations generate, within the tolerance [`EPSILON`](crate::EPSILON),
+    /// 10⁻⁵, with which matrices written to six decimals pass in every orientation.
+    ///
+    /// How the group is made is stated at [`new_with`](Self::new_with).
     ///
     /// # Errors
     ///
@@ -176,32 +186,34 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
         })
     }
 
-    /// The group the operations generate, two matrices equal where no entry differs by the
-    /// tolerance or more, made exact: the identity first, then the operations of the list that are
-    /// new, then products in the order they are found; where the list is the whole group already,
-    /// each operation once, it keeps its order and is made exact index for index, so that the
-    /// indices of the group are those of the list. Exact matrices carry the rounding of
-    /// `f64` (√3/2), so a tolerance below about 3·10⁻¹⁶ is too small for a hexagonal group. The
-    /// list must close into a group: a list of operations that generate an infinite one is
-    /// described operation by operation with [`CartesianOp::describe`].
+    /// The group that the operations generate, within a tolerance: from its generators, or from all
+    /// of its operations.
+    ///
+    /// Two matrices are the same operation where no entry differs by the tolerance or more.
+    /// Matrices written to three decimals need one of 10⁻². Where the list holds every operation of
+    /// the group once, the elements ([`exact_operations`](Self::exact_operations)) keep its order,
+    /// and so do the indices of a site symmetry or an orbit. Otherwise the elements are the
+    /// identity, the operations of the list that are new, and then their products. An empty list
+    /// gives the group `1`. A tolerance below about 3·10⁻¹⁶ is too small for a hexagonal group, as
+    /// the entry √3/2 is rounded.
     ///
     /// # Errors
     ///
     /// [`Error::NotOrthogonal`] for a matrix that is not orthogonal within the tolerance;
-    /// [`Error::NotCrystallographicOrder`] for an operation of the list, or an element that the
-    /// list generates, whose rotation part has an order other than 1, 2, 3, 4, 5 and 6 (a rotation
-    /// by 360°/7, two mirrors at 180°/7: a Cartesian group is a crystallographic point group or an
-    /// icosahedral group), at the latest in the group made exact; [`Error::OrderExceeded`] beyond
-    /// 240 elements (matrices with errors too large for the tolerance, or a rotation by an angle so
-    /// small that its trace does not tell its order before); [`Error::NoGroupWithin`] where the
-    /// closure does not settle into an exact group near the operations, which from a tolerance of
-    /// about 0.01 on may also be the answer for a rotation of another order (`docs/conventions.md`,
-    /// "Tolerances").
+    /// [`Error::NotCrystallographicOrder`] for an operation, given or generated, whose rotation
+    /// part has an order other than 1 to 6: a rotation by 360°/7, the rotoinversion 8̄, or a
+    /// fivefold rotation combined with the reflection in the plane normal to it;
+    /// [`Error::OrderExceeded`] for a group of more than 240 elements, as matrices with errors too
+    /// large for the tolerance or a rotation by a very small angle generate it;
+    /// [`Error::NoGroupWithin`] where no exact group lies near the operations, which from a
+    /// tolerance of about 0.01 on can also be the answer for a rotation of another order. The
+    /// rotation part of an improper operation is its product with the inversion (a reflection of
+    /// the plane counts as order 2).
     ///
     /// # Panics
     ///
-    /// Where an operation of the caller is near no element of the group made exact, a fault of
-    /// the crate: the group is checked to hold each of them within the tolerance when it is made.
+    /// Where an operation of the caller is near no element of the group made exact, a fault of the
+    /// crate: the group is checked to hold each of them within the tolerance when it is made.
     pub fn new_with(
         operations: &[CartesianOp<N, T>],
         tolerance: Tolerance<Operations>,
@@ -295,16 +307,17 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
         &self.memo
     }
 
-    /// The operations as the caller gave them.
+    /// The operations from which the group was made, as they were given.
     #[must_use]
     pub fn operations(&self) -> &[CartesianOp<N, T>] {
         &self.operations
     }
 
-    /// The tolerance the group was made within: the one given to [`new_with`](Self::new_with),
-    /// the default, [`EPSILON`](crate::EPSILON), for [`new`](Self::new) and for the Cartesian
-    /// operations of a setting of the catalogue, which are exact. Making the group again from
-    /// [`operations`](Self::operations) within it gives the same group.
+    /// The tolerance within which the group was made: the one given to
+    /// [`new_with`](Self::new_with), and [`EPSILON`](crate::EPSILON), 10⁻⁵, for a group made by
+    /// [`new`](Self::new) and for the group of a setting.
+    ///
+    /// Made again from its [`operations`](Self::operations) within it, the group is the same.
     ///
     /// ```
     /// use symcrys::{CartesianGroup, CartesianOp, EPSILON, NonMagnetic, Operations, Tolerance};
@@ -331,37 +344,44 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
         self.tolerance
     }
 
-    /// The elements of the group made exact: in the order of the caller's list where it is the
-    /// whole group, each operation once, otherwise in the order of the closure.
+    /// The operations of the exact group, to which the indices of a site symmetry or an orbit
+    /// refer.
+    ///
+    /// They stand in the order of the list from which the group was made where that is the whole
+    /// group, and otherwise as [`new_with`](Self::new_with) states.
     #[must_use]
     pub fn exact_operations(&self) -> &[CartesianOp<N, T>] {
         &self.exact
     }
 
-    /// The largest difference of a matrix entry between the elements before and after they are made
-    /// exact: the caller's list where it is the whole group, else the closure.
+    /// The largest difference between an entry of an operation as it was given and as it is in the
+    /// exact group.
+    ///
+    /// Where the list does not hold the whole group, the products of its operations count as well.
     #[must_use]
     pub fn max_deviation(&self) -> f64 {
         self.max_deviation
     }
 
-    /// The largest operator distance ‖A − E‖₂ of an operation of the caller from its exact
-    /// counterpart: how far it moves a unit vector from where the exact one moves it.
+    /// The largest distance between the images of a unit vector under an operation as it was given
+    /// and as it is in the exact group.
+    ///
+    /// It is the least tolerance for directions that the group accepts
+    /// ([`site_symmetry_with`](Self::site_symmetry_with)).
     #[must_use]
     pub fn operator_deviation(&self) -> f64 {
         self.operator_deviation
     }
 
-    /// Each operation of the caller described by its counterpart in the group made exact, as
-    /// [`CartesianOp::describe_with`] describes it, compared within the bound of a group made exact
-    /// ([`EXACT_GROUP_MATCH`]) instead of the tolerance: its kind, order and axis are those of the
-    /// exact element, whatever the tolerance of the group. The first component of the axis of
-    /// magnitude at least the tolerance of the group is positive.
+    /// What each operation from which the group was made is, in its order: the kind, the number n,
+    /// the axis and the sense of its exact operation.
+    ///
+    /// The first component of an axis that reaches the tolerance of the group is positive.
     ///
     /// # Errors
     ///
-    /// [`Error::NotCrystallographic`] for an operation whose exact counterpart is no
-    /// crystallographic point operation (a fivefold rotation), at every tolerance.
+    /// [`Error::NotCrystallographic`] for a fivefold rotation, or one combined with the inversion,
+    /// among the operations given.
     pub fn describe_operations(&self) -> Result<Vec<CartesianOperationDescription<N>>> {
         crate::error::named("CartesianGroup::describe_operations", || {
             self.counterparts
@@ -372,7 +392,8 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
         })
     }
 
-    /// Whether the group holds the inversion without time reversal.
+    /// Whether the group contains the inversion without time reversal; the inversion of the plane
+    /// is the rotation 2, that of a line the reflection.
     #[must_use]
     pub fn is_centrosymmetric(&self) -> bool {
         let inversion = -Matrix::<f64, N>::identity();
@@ -382,13 +403,10 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
         })
     }
 
-    /// Whether a direction is fixed by every element, with or without time reversal, which changes
-    /// no polar vector: the polar groups, which allow a property vector such as the pyroelectric
-    /// one (ITA 2016 Table 3.2.2.1, p. 738). The average of the elements of the group made exact is
-    /// the orthogonal projector onto the directions they fix, whose trace is its rank, the
-    /// dimension of that space, an integer (B. N. Parlett, _The Symmetric Eigenvalue Problem_
-    /// (1998), Definition 1.4.1, p. 8, and Exercise 1.4.5, p. 10): the group is polar where the
-    /// sum of the traces exceeds half the order.
+    /// Whether the group is polar: whether there is a direction that every operation leaves
+    /// unchanged, along which a crystal can have a spontaneous electric polarization.
+    ///
+    /// Time reversal plays no role, as it changes no direction.
     ///
     /// # Panics
     ///
@@ -396,6 +414,11 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
     /// its entries are those of an orthogonal matrix.
     #[must_use]
     pub fn is_polar(&self) -> bool {
+        // The polar groups: ITA 2016 Table 3.2.2.1, p. 738. The average of the elements of the
+        // group made exact is the orthogonal projector onto the directions they leave unchanged,
+        // whose trace is its rank, the dimension of that space, an integer (B. N. Parlett, _The
+        // Symmetric Eigenvalue Problem_ (1998), Definition 1.4.1, p. 8, and Exercise 1.4.5,
+        // p. 10): the group is polar where the sum of the traces exceeds half the order.
         let (traces, order) = self.exact.iter().fold((0.0, 0.0), |(sum, order), op| {
             let trace = op
                 .matrix()
@@ -406,10 +429,11 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
         2.0 * traces > order
     }
 
-    /// Whether every element is a proper rotation, with or without time reversal (ITA 2016
-    /// § 3.2.2.1.3, p. 738).
+    /// Whether the group contains rotations only, so that its crystals can occur in a right- and a
+    /// left-handed form. Time reversal plays no role.
     #[must_use]
     pub fn is_enantiomorphic(&self) -> bool {
+        // ITA 2016 § 3.2.2.1.3, p. 738.
         self.exact.iter().all(|op| is_proper(op.matrix()))
     }
 }
@@ -418,15 +442,12 @@ impl<const N: usize, T: PointGroups<N>> CartesianGroup<N, T>
 where
     T::Key: CartesianFrame<N, T>,
 {
-    /// The point group of the catalogue the operations generate: a crystal class, a magnetic
-    /// point group (the time reversal of each operation counts, so that operations without it
-    /// give the white group), a plane point group or a point group of one dimension. With it come
-    /// its setting where the operations lie in the Cartesian frame of the crate, the orientation
-    /// that turns the standard setting onto them and the correspondence of the caller's
-    /// operations; none for a finite group that is not crystallographic (a fivefold rotation, too
-    /// many elements). Named by how often each combination of determinant, trace and time
-    /// reversal occurs, which differs for every group of a family (`docs/conventions.md`, "Groups
-    /// of a list of operations").
+    /// The point group, with its setting and its orientation; `None` for a group with fivefold
+    /// rotations.
+    ///
+    /// A group of operations without time reversal is a crystal class, a plane point group or a
+    /// point group of the line. One with it is a magnetic point group, of space only, a white one
+    /// where no operation is combined with time reversal.
     ///
     /// ```
     /// use symcrys::plane_point_groups::PlanePointGroup;

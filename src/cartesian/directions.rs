@@ -85,8 +85,10 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
         Ok(())
     }
 
-    /// The site symmetry of a Cartesian direction within [`EPSILON`](crate::EPSILON), as
-    /// [`site_symmetry_with`](Self::site_symmetry_with) decides it.
+    /// The site symmetry of a direction in Cartesian coordinates, within the tolerance
+    /// [`EPSILON`](crate::EPSILON), 10⁻⁵.
+    ///
+    /// What the tolerance means is stated at [`site_symmetry_with`](Self::site_symmetry_with).
     ///
     /// # Errors
     ///
@@ -100,21 +102,25 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
         })
     }
 
-    /// The site symmetry of a Cartesian direction (any non-zero vector, a face normal): of the
-    /// symmetry elements of the group made exact (the whole space, a mirror plane, a rotation axis)
-    /// whose distance ‖v − Pv‖ to the unit vector v is below the tolerance, the one fixed by the
-    /// most elements, of equal ones the nearest; the direction set onto it. The rule applies to the
-    /// direction given: the direction set onto its element can lie within the tolerance of a more
-    /// special one, so its site symmetry is not to be taken again at the tolerance. Time reversal
-    /// does not move a direction. An element perpendicular to the direction is no candidate, also
-    /// at a tolerance near 1. At a tolerance below the rounding of the projectors (about 10⁻¹⁶),
-    /// an exact direction such as (1/2, √3/2, 0) can miss its element.
+    /// The site symmetry of a direction in Cartesian coordinates, such as the normal of a surface:
+    /// the operations of the group that leave it unchanged, within a tolerance.
+    ///
+    /// The direction is any vector that is not zero; its length plays no role. It lies on a
+    /// rotation axis or a mirror plane where the distance of its unit vector from it is below the
+    /// tolerance, 0.001 for an angle of about 0.06°. It is set onto the axis or plane, of several
+    /// onto the one that the most operations leave unchanged, and of equal ones onto the nearest;
+    /// the site is the unit vector there. The indices are those of
+    /// [`exact_operations`](Self::exact_operations). Time reversal changes no direction.
+    ///
+    /// The site it gives is not to be asked again with the same tolerance: it can lie within it of
+    /// a further element and would be set onto that.
     ///
     /// # Errors
     ///
-    /// [`Error::ZeroVector`] and [`Error::NotFinite`] for such a direction;
-    /// [`Error::ToleranceBelowDeviation`] for a tolerance below the deviation of the caller's
-    /// operations from the group made exact.
+    /// [`Error::ZeroVector`] for the zero vector; [`Error::NotFinite`] for a component that is not
+    /// finite; [`Error::ToleranceBelowDeviation`] for a tolerance below
+    /// [`operator_deviation`](Self::operator_deviation), by which the operations given move a
+    /// direction otherwise than the exact ones.
     pub fn site_symmetry_with(
         &self,
         direction: Vector<f64, N>,
@@ -167,8 +173,8 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
         SiteSymmetry::linear(direction, ops, operations, is_general)
     }
 
-    /// The orbit of a Cartesian direction within [`EPSILON`](crate::EPSILON), as
-    /// [`orbit_with`](Self::orbit_with) forms it.
+    /// The orbit of a direction in Cartesian coordinates, within the tolerance
+    /// [`EPSILON`](crate::EPSILON), 10⁻⁵, as [`orbit_with`](Self::orbit_with) gives it.
     ///
     /// # Errors
     ///
@@ -179,10 +185,13 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
         })
     }
 
-    /// The orbit of a Cartesian direction: one image per left coset g·H of its site symmetry H
-    /// ([`site_symmetry`](Self::site_symmetry) with the same tolerance), in the order in which the
-    /// elements reach them, each the direction set onto the element of H and turned by g, with the
-    /// elements of the coset. Images merged by a distance would not be transitive at the tolerance.
+    /// The orbit of a direction in Cartesian coordinates: all directions that the group makes of
+    /// it, as unit vectors, each with the operations that carry the direction onto it.
+    ///
+    /// The direction is first set onto its symmetry element within the tolerance, as
+    /// [`site_symmetry_with`](Self::site_symmetry_with) sets it. The orbit is in the order in which
+    /// [`exact_operations`](Self::exact_operations) first reach its directions, so that the
+    /// direction given is the first where the identity is the first operation.
     ///
     /// # Errors
     ///
@@ -235,11 +244,10 @@ impl<const N: usize, T: PointGroups<N>> SiteSymmetry<Vector<f64, N>, CartesianOp
 where
     T::Key: CartesianFrame<N, T>,
 {
-    /// The point group of the site-symmetry group of a Cartesian direction: its operations, elements
-    /// of a group made exact, as their [`CartesianGroup`] identifies them
-    /// ([`CartesianGroup::point_group`]), each with its time reversal, so that a magnetic group gives
-    /// a magnetic point group; none for a group that is not crystallographic (a fivefold rotation).
-    /// The orientation turns the standard setting onto the operations in the caller's frame.
+    /// The point group of the site symmetry of a Cartesian direction, with its orientation; `None`
+    /// for a site symmetry with a fivefold rotation.
+    ///
+    /// For a direction of a magnetic group it is a magnetic point group.
     ///
     /// ```
     /// use symcrys::crystal_classes::CrystalClass;
@@ -255,9 +263,8 @@ where
     ///
     /// # Errors
     ///
-    /// A site symmetry the crate made always has a group; of one made otherwise (its fields are
-    /// public) the group its operations generate is taken, as [`CartesianGroup::new`] takes them,
-    /// and refused where it refuses them.
+    /// None for a site symmetry given by [`CartesianGroup::site_symmetry`]. For one made otherwise,
+    /// from its public fields, those of [`CartesianGroup::new`].
     pub fn point_group(&self) -> Result<Option<CartesianIdentified<T::Key, N>>> {
         crate::error::named("SiteSymmetry::point_group", || {
             Ok(CartesianGroup::new(&self.group)?.point_group())

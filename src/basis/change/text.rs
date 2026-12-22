@@ -19,15 +19,12 @@ use crate::notation::reading::normalised;
 const OPERATION: &str = "reading of a change of coordinates";
 
 impl<const N: usize> fmt::Display for CoordinateChange<N> {
-    /// As ITA 2016 eq. (1.5.1.8) (p. 83) writes (P, p): the new basis vectors, the columns of P,
-    /// as sums of the old ones a, b, c (in the plane a, b; on the line a), separated by commas,
-    /// then a semicolon and the components of the origin shift p, always written, without spaces:
-    /// `a-b,a+b,2c;0,0,1/2`. A basis vector with integer coefficients is written as it is
-    /// (`2a+2b`); otherwise as Vol. A1 (2006) writes it (p. 283), with one fraction before it, the
-    /// greatest common divisor of the numerators over the least common multiple of the
-    /// denominators, and the sum of integer multiples in parentheses where it has more than one
-    /// term: `1/3(2a+b+c),1/3(-a+b+c),1/3(-a-2b+c);0,0,0`, `2/3a`. Every change is written
-    /// exactly.
+    /// Writes the new basis vectors, the columns of P, as sums of the old ones a, b, c (in the
+    /// plane a, b; on the line a), and after a semicolon the components of the shift of origin:
+    /// `a-b,a+b,2c;0,0,1/2`.
+    ///
+    /// The shift is written also where it is zero. A basis vector with fractions is written with
+    /// one fraction before it, `2/3a` or `1/3(2a+b+c)`.
     ///
     /// ```
     /// use symcrys::{CoordinateChange, Matrix, Rational, Vector};
@@ -107,24 +104,24 @@ fn without_outer_parentheses(text: &str) -> &str {
 impl<const N: usize> FromStr for CoordinateChange<N> {
     type Err = Error;
 
-    /// Reads a change as [`Display`](fmt::Display) writes it, and tolerantly, as a pure
-    /// normalisation of the spelling (`docs/conventions.md`, "Text form of changes of
-    /// coordinates"): the text in parentheses, as ITA 2016 p. 83 prints (P, p)
-    /// (`(a-b,a+b,2c;0,0,1/2)`); without the semicolon and the shift for the shift 0, as an
-    /// empty column of the shift means in Vol. A1 (2006, p. 47); a fraction on each term of a
-    /// basis vector (`1/2a+b`); a basis vector in parentheses with a factor, before them a number,
-    /// a sign or nothing and after them a divisor or nothing (`1/3(2a+b+c)`, `-(a+b)`, `(b+c)/2`);
-    /// white space anywhere but between a digit and a digit or a letter and before an overbar; a
-    /// minus sign `−` or a hyphen `‐`, `‑` for `-`; an overbar over a letter for a minus sign
-    /// before its term, as print writes it (`b,a,c̄`): a combining overline or macron or a spacing
-    /// macron right after the letter, or `ā`; and the terms of a basis vector in any order. The
-    /// basis vectors are the first N of a, b, c. A component of the shift is also read from a
-    /// decimal: the fraction it is written to rounding (`a,b,c;0,0.25,0.3333333333`;
-    /// `docs/conventions.md`, "Fractions written to rounding"), by the bounds of
-    /// [`read`](Self::read), but decided on the digits and the places written, where a number in
-    /// floating point has its binary value only (`0.330` is 33/100 here and refused there). The
-    /// numbers of a basis vector are integers and fractions only: an entry of P is read from
-    /// floating point within a tolerance, which a text does not give.
+    /// Reads a change as [`Display`](fmt::Display) writes it, `a-b,a+b,2c;0,0,1/2`, and in the
+    /// spellings of print.
+    ///
+    /// These spellings are read as well, and change no value:
+    ///
+    /// - the whole in parentheses, `(a-b,a+b,2c;0,0,1/2)`, and a text without the shift, which is
+    ///   then zero, `a-b,a+b,2c`;
+    /// - a fraction on each term, `1/2a+b`, and a factor before parentheses or a divisor after
+    ///   them, `1/3(2a+b+c)`, `-(a+b)`, `(b+c)/2`;
+    /// - an overbar over a letter for a minus sign (`b,a,c̄`), a typographic minus sign, and the
+    ///   terms of a basis vector in any order;
+    /// - white space, but not between two digits, between a digit and a letter, beside a decimal
+    ///   point or before an overbar;
+    /// - a decimal in the shift, `a,b,c;0,0,0.25`, by the rule of [`read`](Self::read), but decided
+    ///   on the digits written: `0.330` is 33/100, while the number 0.33 is refused there. A basis
+    ///   vector has no decimals.
+    ///
+    /// The full rules: `docs/conventions.md`, "Text form of changes of coordinates".
     ///
     /// ```
     /// use symcrys::CoordinateChange;
@@ -138,19 +135,12 @@ impl<const N: usize> FromStr for CoordinateChange<N> {
     ///
     /// # Errors
     ///
-    /// [`Error::Parse`] for any other text, with what is wrong where a letter stands twice in a
-    /// basis vector, a coefficient is zero, a basis vector has a constant term or a decimal, a
-    /// letter is a basis vector of another dimension, or a decimal of the shift is no fraction
-    /// written to rounding, a third or a sixth rounded to two or three places among them, which may
-    /// be that or the decimal. [`Error::Singular`] where the basis vectors read are linearly
-    /// dependent, det P = 0. Every number is read as the value it denotes: an integer written in a
-    /// basis vector below 2²⁵⁶, above every number that [`Display`](fmt::Display) writes, which is
-    /// below 2¹⁸⁹, and a component of the shift as [`Rational`] reads a fraction, each part as
-    /// written below 2¹²⁷, or a zero of any length; [`Error::Overflow`] beyond these bounds, which
-    /// bound the cost of reading, and where a value does not fit a [`Rational`]: a coefficient of a
-    /// basis vector, a component of the shift, or an entry of Q = P⁻¹; [`Error::DivisionByZero`]
-    /// for a denominator or a divisor of 0 (`1/0a`, `(a+b)/0`, `a;1/0`). Of several faults one is
-    /// reported.
+    /// [`Error::Parse`] for any other text, with what is wrong: a letter that stands twice in a
+    /// basis vector, a coefficient zero, a constant term or a decimal in a basis vector, a letter
+    /// or a number of components of another dimension, a decimal of the shift that is no fraction
+    /// written to rounding or a third or a sixth rounded to two or three places.
+    /// [`Error::Singular`] for basis vectors that are linearly dependent; [`Error::DivisionByZero`]
+    /// for a denominator or a divisor of 0; [`Error::Overflow`] for a number that does not fit.
     fn from_str(text: &str) -> Result<Self> {
         crate::error::named("CoordinateChange::from_str", || read(text))
     }

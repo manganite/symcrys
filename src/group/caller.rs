@@ -16,20 +16,14 @@ use std::sync::OnceLock;
 /// after itself.
 const OPERATION: &str = "group of a caller";
 
-/// A group with translations given by a caller: a group of affine operations (W, w), the
-/// matrix–column pairs of ITA 2016 § 1.2.2.1 (p. 13), whose translations are those of a lattice of
-/// full rank, ℤᴺ in the basis of the operations, held as a group modulo ℤᴺ. On the line it is a
-/// line group, in the plane (`N` = 2) a plane group, for instance the operations of a pattern, in
-/// space a space group; its point group is the group of the linear parts W
-/// ([`point_group_map`](Self::point_group_map)). `Affine` names its operations, as against the
-/// point operations of a point group, not a group of all affine maps. The operations are integer
-/// matrices W with rational translations w, read exactly; a caller with translations in floating
-/// point reads them as fractions first, with a tolerance of its own.
+/// A group with translations made from a list of its operations, such as the operations of a
+/// pattern, in a basis of its lattice.
 ///
-/// The group is closed once, modulo ℤᴺ, when it is made. Its elements are listed in
-/// [`reduced_operations`](Self::reduced_operations), and the indices that site symmetries and
-/// orbits of points give refer to that list; those of lattice directions and faces, asked of the
-/// point group ([`point_group_map`](Self::point_group_map)), refer to its operations.
+/// The lattice is that of the basis: two operations whose translation parts differ by integers are
+/// the same element. A centring is given by its translations, `x+1/2,y+1/2`. The translation parts
+/// are fractions; those in floating point are read by [`AffineOp::read`](crate::SymOp::read).
+/// Questions on lattice directions and faces are asked of its point group
+/// ([`point_group_map`](Self::point_group_map)).
 ///
 /// ```
 /// use symcrys::{AffineGroup, AffineOp, Matrix, NonMagnetic, Rational, Vector};
@@ -46,6 +40,8 @@ const OPERATION: &str = "group of a caller";
 /// assert!(!group.is_complete());
 /// # Ok::<(), symcrys::Error>(())
 /// ```
+///
+/// Two groups are equal where they were made from the same list of operations.
 #[derive(Clone)]
 #[must_use]
 pub struct AffineGroup<const N: usize> {
@@ -78,20 +74,18 @@ impl<const N: usize> PartialEq for AffineGroup<N> {
 }
 
 impl<const N: usize> AffineGroup<N> {
-    /// The group the operations generate modulo ℤᴺ. Where the list is the whole group already,
-    /// each element once modulo ℤᴺ, the elements keep its order, so that the indices of site
-    /// symmetries and orbits are those of the list; otherwise they are the identity, then the
-    /// operations of the list that are new, then products in the order in which they are found.
-    /// An empty list is the group 1. A translation of any denominator is accepted, as long as the
-    /// group stays within the bound.
+    /// The group that the operations generate: from its generators, or from all of its operations.
+    ///
+    /// Where the list holds every element of the group once, the elements
+    /// ([`reduced_operations`](Self::reduced_operations)) keep its order, and so do the indices of
+    /// a site symmetry or an orbit. Otherwise the elements are the identity, the operations of the
+    /// list that are new, and then their products. An empty list gives the group `1`.
     ///
     /// # Errors
     ///
-    /// [`Error::OrderExceeded`] for a group of more than [`CALLER_GROUP_ORDER`] elements modulo
-    /// ℤᴺ: an infinite group (a linear part of infinite order, a shear or a hyperbolic matrix such
-    /// as [[2, 1], [1, 1]]), or more translations modulo ℤᴺ than the bound allows (one with a
-    /// large denominator); [`Error::Overflow`] where an entry of a product does not fit, its
-    /// translation reduced modulo ℤᴺ. Every value on the way is exact.
+    /// [`Error::OrderExceeded`] for a group of more than 240 elements ([`CALLER_GROUP_ORDER`]): an
+    /// infinite group, as `x+y,y` generates it, or a translation with a large denominator;
+    /// [`Error::Overflow`] where an entry of a product does not fit.
     pub fn new(operations: &[AffineOp<N>]) -> Result<Self> {
         crate::error::named("AffineGroup::new", || {
             for op in operations {
@@ -123,29 +117,32 @@ impl<const N: usize> AffineGroup<N> {
         })
     }
 
-    /// The operations as the caller gave them.
+    /// The operations from which the group was made, as they were given.
     #[must_use]
     pub fn operations(&self) -> &[AffineOp<N>] {
         &self.operations
     }
 
-    /// The elements of the group, each with its translation reduced modulo ℤᴺ into [0, 1)ᴺ: in
-    /// the order of the caller's list where it is the whole group (see [`new`](Self::new)),
-    /// otherwise in the order of the closure.
+    /// The elements of the group, each once, with the components of its translation part in \[0,
+    /// 1).
+    ///
+    /// They stand in the order of the list from which the group was made where that is the whole
+    /// group, and otherwise as [`new`](Self::new) states. The indices of a site symmetry or an
+    /// orbit of a point refer to them.
     #[must_use]
     pub fn reduced_operations(&self) -> &[AffineOp<N>] {
         self.group.elements()
     }
 
-    /// Whether the caller's list is the whole group, each element once modulo ℤᴺ, so that the
-    /// indices of [`reduced_operations`](Self::reduced_operations) are those of the list.
+    /// Whether the list from which the group was made holds every element of the group once, so
+    /// that the elements keep its order.
     #[must_use]
     pub fn is_complete(&self) -> bool {
         self.complete
     }
 
-    /// The point group and the map of the [`reduced_operations`](Self::reduced_operations) onto
-    /// it, (W, w) ↦ W: the questions of lattice directions and faces are asked of it.
+    /// The point group and the map of the elements onto it, (W, w) ↦ W; the site symmetry and the
+    /// orbit of a lattice direction or a face are asked of it.
     #[must_use]
     pub fn point_group_map(&self) -> &PointGroupMap<N> {
         &self.point_group_map

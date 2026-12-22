@@ -290,19 +290,22 @@ macro_rules! indices_class {
 }
 
 indices_class!(
-    /// The indices [uvw] of a lattice direction, the coefficients of a vector in the basis of the
-    /// lattice (ITA 2016 § 1.3.2, p. 23), of the dimension 1, 2 or 3. ``str()`` writes the crate's
-    /// text, ``[1-10]``. Two directions of one dimension compare by their indices in order. The
-    /// crate's ``Uvw``, with its print sources:
-    /// <https://docs.rs/symcrys/latest/symcrys/struct.Uvw.html>.
+    /// A lattice direction [uvw], by the coefficients of a vector in the basis a, b, c; in the
+    /// plane [uv], on a line [u].
     ///
-    /// The constructor gives the direction of the indices `args`, one to three integers, or read
-    /// from a text `args` with its `dimension`: ``[1-10]``, ``[1 -1 0]`` or ``[10,-1,0]``, in the
-    /// plane ``[1-1]``; ``[12]`` is [1, 2] in the plane and u = 12 on the line.
+    /// On hexagonal axes it has three indices too; `to_uvtw` gives the four. The indices are kept
+    /// as they are given, also with a common divisor: [220] and [110] are different values, and
+    /// `reduced` gives the coprime ones. [000] is a value, but a question that needs a direction
+    /// refuses it.
     ///
-    /// Raises `ParseError` for a text of another form, `ValueError` for no index or more than
-    /// three, or a dimension other than 1, 2 or 3, `TypeError` for an index that is no integer or a
-    /// text without its dimension, and `OverflowError` for an index beyond the 64-bit integers.
+    /// Made from its indices, `args`, one to three integers, or from a text with its `dimension`,
+    /// 1, 2 or 3: ``[1-10]``, as ``str()`` writes it, ``[1 -1 0]`` or ``[10,-1,0]``. Two directions
+    /// of one dimension are ordered by their first index, then by the next.
+    ///
+    /// Raises `ParseError` for a text that is no direction of the dimension, `ValueError` for no
+    /// index or more than three, or for a dimension other than 1, 2 and 3, `TypeError` for an index
+    /// that is no integer or a text without its dimension, and `OverflowError` for an index beyond
+    /// the 64-bit integers.
     ///
     /// >>> str(Uvw(1, -1, 0))
     /// '[1-10]'
@@ -315,24 +318,26 @@ indices_class!(
     /// >>> Uvw("[12]", dimension=1)
     /// Uvw(12)
     Uvw(AnyUvw, CrateUvw, "Uvw"),
-    indices: "The indices u, v, w, as many as the dimension.
+    indices: "The indices u, v, w, in the plane u, v, on a line u, an array.
 
 >>> Uvw(1, -1, 0).indices
 array([ 1, -1,  0])",
-    reduced: "The direction with its indices divided by their greatest common divisor, signs kept.
+    reduced: "The direction with coprime indices, [1-10] for [2-20]: the indices divided by their greatest
+common divisor, their signs kept.
 
-Raises `ZeroVectorError` for all zeros and `OverflowError` for a reduced index beyond the 64-bit
-integers.
+Raises `ZeroVectorError` for all zeros and `OverflowError` where a reduced index does not fit.
 
 >>> Uvw(2, -4, 0).reduced()
 Uvw(1, -2, 0)",
     methods: {
-        /// The direction [uvw] of hexagonal axes as its four Bravais–Miller indices [uvtw], reduced:
-        /// [2u − v, 2v − u, −(u + v), 3w] divided by their greatest common divisor (Frank, _Acta
-        /// Cryst._ 18, 862 (1965), Eq. (20), p. 864). Of the directions of space only.
+        /// The direction by its four indices [uvtw] of hexagonal axes, a `Uvtw`, in the smallest
+        /// integers: [2u − v, 2v − u, −(u + v), 3w] divided by their greatest common divisor.
         ///
-        /// Raises `ZeroVectorError` for [000], `OverflowError` where a reduced index does not fit,
-        /// and `ValueError` for a direction of another dimension.
+        /// [100] is [2-1-10], not [10-10]: unlike those of a face, the first, second and last of
+        /// the four indices are not the three.
+        ///
+        /// Raises `ZeroVectorError` for [000], `OverflowError` where an index of the result does
+        /// not fit, and `ValueError` for a direction of the plane or of a line.
         ///
         /// >>> Uvw(1, 0, 0).to_uvtw()
         /// Uvtw(2, -1, -1, 0)
@@ -347,18 +352,22 @@ Uvw(1, -2, 0)",
 );
 
 indices_class!(
-    /// The Miller indices (hkl) of a face, the coefficients of its normal in the reciprocal basis
-    /// (ITA 2016 § 1.3.2, p. 23), of the dimension 1, 2 or 3. ``str()`` writes the crate's text,
-    /// ``(1-10)``. Two faces of one dimension compare by their indices in order. The crate's
-    /// ``Hkl``, with its print sources: <https://docs.rs/symcrys/latest/symcrys/struct.Hkl.html>.
+    /// A face (hkl), by its Miller indices, the coefficients of its normal in the reciprocal basis
+    /// a*, b*, c*; in the plane an edge (hk), on a line (h).
     ///
-    /// The constructor gives the face of the indices `args`, one to three integers, or read from a
-    /// text `args` with its `dimension`: ``(1-10)``, ``(1 -1 0)`` or ``(10,-1,0)``, in the plane
-    /// ``(1-1)``; ``(12)`` is (1, 2) in the plane and h = 12 on the line.
+    /// On hexagonal axes it has three indices too; `to_hkil` gives the four. The indices are kept
+    /// as they are given, also with a common divisor: (220) and (110) are different values, and
+    /// `reduced` gives the coprime ones. (000) is a value, but a question that needs a face refuses
+    /// it.
     ///
-    /// Raises `ParseError` for a text of another form, `ValueError` for no index or more than
-    /// three, or a dimension other than 1, 2 or 3, `TypeError` for an index that is no integer or a
-    /// text without its dimension, and `OverflowError` for an index beyond the 64-bit integers.
+    /// Made from its indices, `args`, one to three integers, or from a text with its `dimension`,
+    /// 1, 2 or 3: ``(1-10)``, as ``str()`` writes it, ``(1 -1 0)`` or ``(10,-1,0)``. Two faces of
+    /// one dimension are ordered by their first index, then by the next.
+    ///
+    /// Raises `ParseError` for a text that is no face of the dimension, `ValueError` for no index
+    /// or more than three, or for a dimension other than 1, 2 and 3, `TypeError` for an index that
+    /// is no integer or a text without its dimension, and `OverflowError` for an index beyond the
+    /// 64-bit integers.
     ///
     /// >>> str(Hkl(1, 1, 1))
     /// '(111)'
@@ -371,24 +380,23 @@ indices_class!(
     /// >>> Hkl("(12)", dimension=1)
     /// Hkl(12)
     Hkl(AnyHkl, CrateHkl, "Hkl"),
-    indices: "The indices h, k, l, as many as the dimension.
+    indices: "The indices h, k, l, in the plane h, k, on a line h, an array.
 
 >>> Hkl(1, 0, 0).indices
 array([1, 0, 0])",
-    reduced: "The face with its indices divided by their greatest common divisor, signs kept.
+    reduced: "The face with coprime indices, (1-10) for (2-20): the indices divided by their greatest
+common divisor, their signs kept.
 
-Raises `ZeroVectorError` for all zeros and `OverflowError` for a reduced index beyond the 64-bit
-integers.
+Raises `ZeroVectorError` for all zeros and `OverflowError` where a reduced index does not fit.
 
 >>> Hkl(2, 2, -4).reduced()
 Hkl(1, 1, -2)",
     methods: {
-        /// The face (hkl) of hexagonal axes as its four Bravais–Miller indices (hkil), with
-        /// i = −(h + k) (Frank, _Acta Cryst._ 18, 862 (1965), Eq. (22), p. 864). Of the faces of
-        /// space only.
+        /// The face by its four Bravais–Miller indices (hkil) of hexagonal axes, i = −(h + k), an
+        /// `Hkil`.
         ///
-        /// Raises `OverflowError` where i does not fit, and `ValueError` for a face of another
-        /// dimension.
+        /// Raises `OverflowError` where i does not fit, and `ValueError` for a face of the plane or
+        /// of a line.
         ///
         /// >>> Hkl(1, 0, 1).to_hkil()
         /// Hkil(1, 0, -1, 1)
@@ -400,13 +408,16 @@ Hkl(1, 1, -2)",
             }
         }
 
-        /// The zone axis [uvw] of this face and the face `other`, an `Hkl` of space: the solution
-        /// of the zone law hu + kv + lw = 0, the cross product of the two reduced, so that its sign
-        /// follows the order of the faces; `None` for parallel faces. Of the faces of space only.
+        /// The zone axis of two faces, the lattice direction [uvw] of the edge in which they meet,
+        /// a `Uvw`, or `None` for parallel faces.
         ///
-        /// Raises `ZeroVectorError` for (000), which is no face, `OverflowError` where a reduced
-        /// index does not fit, `TypeError` for a value that is no `Hkl`, and `ValueError` for a
-        /// face of another dimension.
+        /// It lies in both faces, hu + kv + lw = 0. Its indices are the cross product of the
+        /// indices of this face and of `other`, divided by their greatest common divisor, so that
+        /// the faces in the other order give the opposite direction.
+        ///
+        /// Raises `ZeroVectorError` for (000), which is no face, `OverflowError` where an index of
+        /// the axis does not fit, `TypeError` for a value that is no `Hkl`, and `ValueError` for a
+        /// face of the plane or of a line.
         ///
         /// >>> Hkl(1, 0, 0).zone_axis(Hkl(0, 1, 0))
         /// Uvw(0, 0, 1)
@@ -520,18 +531,20 @@ macro_rules! four_indices_class {
 }
 
 four_indices_class!(
-    /// The face (hkil) of hexagonal axes: its four Bravais–Miller indices, also called
-    /// Miller–Bravais indices, with i = −(h + k) (Frank, _Acta Cryst._ 18, 862 (1965),
-    /// Eqs. (21)–(22), p. 864). ``str()`` writes the crate's text, ``(1-100)``. Two faces compare
-    /// by their indices in order. The crate's ``Hkil``, with its print sources:
-    /// <https://docs.rs/symcrys/latest/symcrys/struct.Hkil.html>.
+    /// A face of hexagonal axes by its four Bravais–Miller indices (hkil), also called
+    /// Miller–Bravais indices, with i = −(h + k).
     ///
-    /// The constructor gives the face of the four indices `args`, h, k, i and l, or read from a
-    /// text `args`: ``(1-100)``, ``(1 -1 0 0)`` or ``(10,-10,0,0)``.
+    /// Faces that a hexagonal group makes of one another have the same indices up to their order
+    /// and signs, such as (10-10), (01-10) and (-1100). The three indices (hkl) are the four
+    /// without i. (0000) is a value, but a question that needs a face refuses it.
     ///
-    /// Raises `InvalidInputError` unless i = −(h + k), `ParseError` for a text of another form,
-    /// `ValueError` for another number of indices, `TypeError` for an index that is no integer, and
-    /// `OverflowError` for an index beyond the 64-bit integers.
+    /// Made from its indices, `args`, the four integers h, k, i, l, or from a text: ``(1-100)``, as
+    /// ``str()`` writes it, ``(1 -1 0 0)`` or ``(10,-10,0,0)``. Two faces are ordered by their
+    /// first index, then by the next.
+    ///
+    /// Raises `InvalidInputError` where i is not −(h + k), `ParseError` for a text that is no face
+    /// of four indices, `ValueError` for another number of indices, `TypeError` for an index that
+    /// is no integer, and `OverflowError` for an index beyond the 64-bit integers.
     ///
     /// >>> str(Hkil(1, -1, 0, 0))
     /// '(1-100)'
@@ -540,13 +553,12 @@ four_indices_class!(
     /// >>> Hkil("(10,-10,0,0)")
     /// Hkil(10, -10, 0, 0)
     Hkil(CrateHkil, "Hkil"),
-    indices: "The indices h, k, i, l.
+    indices: "The indices h, k, i, l, an array.
 
 >>> Hkil(1, 0, -1, 2).indices()
 array([ 1,  0, -1,  2])",
     methods: {
-        /// The face as its three Miller indices (hkl), i left out (Frank, _Acta Cryst._ 18, 862
-        /// (1965), Eq. (21), p. 864).
+        /// The face by its three Miller indices (hkl), an `Hkl`, which are the four without i.
         ///
         /// >>> Hkil(1, 0, -1, 2).to_hkl()
         /// Hkl(1, 0, 2)
@@ -557,18 +569,19 @@ array([ 1,  0, -1,  2])",
 );
 
 four_indices_class!(
-    /// The direction [uvtw] of hexagonal axes: its four Bravais–Miller indices, with t = −(u + v)
-    /// (Frank, _Acta Cryst._ 18, 862 (1965), Eqs. (19)–(20), p. 864), in their smallest integers or
-    /// not. ``str()`` writes the crate's text, ``[2-1-10]``. Two directions compare by their
-    /// indices in order. The crate's ``Uvtw``, with its print sources:
-    /// <https://docs.rs/symcrys/latest/symcrys/struct.Uvtw.html>.
+    /// A direction of hexagonal axes by its four indices [uvtw], with t = −(u + v).
     ///
-    /// The constructor gives the direction of the four indices `args`, u, v, t and w, or read from
-    /// a text `args`: ``[2-1-10]``, ``[2 -1 -1 0]`` or ``[20,-10,-10,0]``.
+    /// They are not the three indices with a fourth: [100] is [2-1-10] (`Uvw.to_uvtw`). They need
+    /// not be the smallest integers; [2-1-10] and [4-2-20] are different values of the same
+    /// direction. [0000] is a value, but a question that needs a direction refuses it.
     ///
-    /// Raises `InvalidInputError` unless t = −(u + v), `ParseError` for a text of another form,
-    /// `ValueError` for another number of indices, `TypeError` for an index that is no integer, and
-    /// `OverflowError` for an index beyond the 64-bit integers.
+    /// Made from its indices, `args`, the four integers u, v, t, w, or from a text: ``[2-1-10]``,
+    /// as ``str()`` writes it, ``[2 -1 -1 0]`` or ``[20,-10,-10,0]``. Two directions are ordered by
+    /// their first index, then by the next.
+    ///
+    /// Raises `InvalidInputError` where t is not −(u + v), `ParseError` for a text that is no
+    /// direction of four indices, `ValueError` for another number of indices, `TypeError` for an
+    /// index that is no integer, and `OverflowError` for an index beyond the 64-bit integers.
     ///
     /// >>> str(Uvtw(2, -1, -1, 0))
     /// '[2-1-10]'
@@ -577,16 +590,16 @@ four_indices_class!(
     /// >>> Uvtw("[20,-10,-10,0]")
     /// Uvtw(20, -10, -10, 0)
     Uvtw(CrateUvtw, "Uvtw"),
-    indices: "The indices u, v, t, w.
+    indices: "The indices u, v, t, w, an array.
 
 >>> Uvtw(2, -1, -1, 3).indices()
 array([ 2, -1, -1,  3])",
     methods: {
-        /// The direction as its three indices [uvw], reduced: [u − t, v − t, w] divided by their
-        /// greatest common divisor (Frank, _Acta Cryst._ 18, 862 (1965), Eq. (19), p. 864).
+        /// The direction by its three indices [uvw], a `Uvw`, in the smallest integers: [u − t,
+        /// v − t, w] divided by their greatest common divisor.
         ///
-        /// Raises `ZeroVectorError` for [0000] and `OverflowError` where a reduced index does not
-        /// fit.
+        /// Raises `ZeroVectorError` for [0000] and `OverflowError` where an index of the result
+        /// does not fit.
         ///
         /// >>> Uvtw(2, -1, -1, 0).to_uvw()
         /// Uvw(1, 0, 0)
@@ -596,19 +609,21 @@ array([ 2, -1, -1,  3])",
     }
 );
 
-/// The index of a crystal form written as a linear expression in the letters of the Miller indices,
-/// h, k, l in their order, and a constant: ``2k-h``, ``-h-k``, ``0``, of the dimension of its
-/// coefficients, 1, 2 or 3. ``str()`` writes the crate's text. The crate's ``SymbolicIndex``, with
-/// its print sources: <https://docs.rs/symcrys/latest/symcrys/struct.SymbolicIndex.html>.
+/// One Miller index in letters, such as ``2k-h``: a sum of the letters h, k, l with integer
+/// coefficients, and of an integer constant.
 ///
-/// The constructor gives the index of the coefficients `coefficients` of h, k, l, an array-like of
-/// one to three integers, and the constant `constant`; or read from a text `coefficients` with its
-/// `dimension`: the letters h, k, l with their coefficients and a constant (``2k-h``, ``0``).
+/// The indices of the faces of a crystal form are written so (`SymbolicIndices`). In the plane the
+/// letters are h and k, on a line h; the index i of hexagonal axes is −h−k. Two indices are equal
+/// where their coefficients and constants are, in whatever order the terms were written.
 ///
-/// Raises `ParseError` for a text of another form, `ValueError` for no coefficient or more
-/// than three, or a dimension other than 1, 2 or 3, `TypeError` for an entry that is no integer
-/// or a text without its dimension, and `OverflowError` for an integer beyond the 64-bit
-/// integers.
+/// Made from its `coefficients` of h, k, l, one to three integers, and its `constant`, or from a
+/// text with its `dimension`, 1, 2 or 3. The text is read as ``str()`` writes it, with the terms in
+/// any order, ``-h+2k``, and with ``i`` for −h−k in space and in the plane; without spaces.
+///
+/// Raises `ParseError` for a text that is no index of the dimension, `ValueError` for no
+/// coefficient or more than three, or for a dimension other than 1, 2 and 3, `TypeError` for an
+/// entry that is no integer or a text without its dimension, and `OverflowError` for an integer
+/// beyond the 64-bit integers.
 ///
 /// >>> str(SymbolicIndex([-1, 2, 0], 0))
 /// '2k-h'
@@ -683,9 +698,9 @@ impl SymbolicIndex {
         crate::boundary::by_dimension!(n, index_of(coefficients, constant, OPERATION)).map(Self)
     }
 
-    /// The index 0 of the dimension `dimension`, 1, 2 or 3: no letter and no constant.
+    /// The index 0 of a `dimension`, 1, 2 or 3, without letters and constant.
     ///
-    /// Raises `ValueError` for a dimension other than 1, 2 or 3 and `TypeError` for one that is no
+    /// Raises `ValueError` for a dimension other than 1, 2 and 3 and `TypeError` for one that is no
     /// `int`.
     ///
     /// >>> str(SymbolicIndex.default(3))
@@ -701,7 +716,7 @@ impl SymbolicIndex {
         }))
     }
 
-    /// The coefficients of h, k, l, as many as the dimension.
+    /// The coefficients of h, k, l, an array of as many integers as the dimension.
     ///
     /// >>> SymbolicIndex("2k-h", dimension=3).coefficients()
     /// array([-1,  2,  0])
@@ -720,10 +735,11 @@ impl SymbolicIndex {
         with_dimension!(&self.0, AnyIndex, |x| x.constant())
     }
 
-    /// The value of the index for the Miller indices `values`, an `Hkl` of its dimension.
+    /// The index for given values of the letters, those of a face or an edge `values`, an `Hkl`: 3
+    /// for ``2k-h`` and (123).
     ///
     /// Raises `TypeError` for a value that is no `Hkl`, `ValueError` for one of another dimension
-    /// and `OverflowError` where the value does not fit.
+    /// and `OverflowError` where the index does not fit.
     ///
     /// >>> SymbolicIndex("2k-h", dimension=3).value(Hkl(1, 2, 3))
     /// 3
@@ -785,18 +801,20 @@ impl SymbolicIndex {
     }
 }
 
-/// The Miller indices of a crystal form written with the letters h, k, l: one symbolic index per
-/// index of the dimension, and for hexagonal axes the fourth index i = −(h + k) of the
-/// Bravais–Miller indices (hkil) (ITA 2016 § 3.2.1.2.2, p. 723). ``str()`` writes the crate's text,
-/// its indices separated by commas. The crate's ``SymbolicIndices``, with its print sources:
-/// <https://docs.rs/symcrys/latest/symcrys/struct.SymbolicIndices.html>.
+/// The Miller indices of a face in letters, such as ``h,0,l``: the face for every value of h, k and
+/// l, as the faces of a crystal form are written.
 ///
-/// The constructor gives the indices read from the text `text` in the dimension `dimension`: the
-/// symbolic indices separated by commas, with the fourth index i of hexagonal axes in third place
-/// (``h,k,-h-k,l``).
+/// A face has three indices, or four, ``h,k,i,l``, of hexagonal axes, the third i = −(h + k). In
+/// the plane an edge has two, ``h,k``, or three, ``h,k,i``, and on a line there is one, ``h``.
 ///
-/// Raises `ParseError` for a text of another form, `ValueError` for a dimension other than 1,
-/// 2 or 3, and `TypeError` for a text that is no `str` or one without its dimension.
+/// Made from a `text` and its `dimension`, 1, 2 or 3, with the terms of an index in any order and
+/// with white space around the commas; whether i is −(h + k) is checked where values are put in
+/// (`substitute`). ``str()`` writes the indices separated by commas, i third, as the letter i where
+/// it is −h−k.
+///
+/// Raises `ParseError` for a text that is no indices of the dimension, `ValueError` for a dimension
+/// other than 1, 2 and 3, `TypeError` for a text that is no `str` or one without its dimension, and
+/// `OverflowError` for a number that does not fit.
 ///
 /// >>> indices = SymbolicIndices("h,k,-h-k,l", dimension=3)
 /// >>> indices.has_i()
@@ -827,7 +845,8 @@ impl SymbolicIndices {
         .map(Self)
     }
 
-    /// The symbolic indices h, k, l, as many as the dimension, without i.
+    /// The indices h, k, l, in the plane h, k, on a line h, a list of `SymbolicIndex`; the index i
+    /// of hexagonal axes is given by `i`.
     ///
     /// >>> [str(i) for i in SymbolicIndices("h,k,-h-k,l", dimension=3).indices()]
     /// ['h', 'k', 'l']
@@ -839,7 +858,8 @@ impl SymbolicIndices {
         ))
     }
 
-    /// Whether the indices have the fourth index i of hexagonal axes.
+    /// Whether the indices are those of hexagonal axes, with i: ``h,k,i,l`` or, in the plane,
+    /// ``h,k,i``.
     ///
     /// >>> SymbolicIndices("h,k,l", dimension=3).has_i()
     /// False
@@ -847,7 +867,8 @@ impl SymbolicIndices {
         with_dimension!(&self.0, AnyIndices, |x| x.has_i())
     }
 
-    /// The fourth index i = −(h + k) of hexagonal axes, `None` where the indices have none.
+    /// The index i of hexagonal axes, the third index, such as ``-2h`` of ``h,h,-2h,l``, a
+    /// `SymbolicIndex`; `None` for indices without it.
     ///
     /// >>> str(SymbolicIndices("h,k,-h-k,l", dimension=3).i())
     /// '-h-k'
@@ -858,12 +879,16 @@ impl SymbolicIndices {
             .transpose())
     }
 
-    /// The Miller indices of the face for the values `values` of h, k, l, an `Hkl` of the
-    /// dimension of the indices.
+    /// The face for given values of the letters, those of an `Hkl`: (103) for ``h,0,l`` and (123).
     ///
-    /// Raises `TypeError` for a value that is no `Hkl`, `ValueError` for one of another dimension,
-    /// `InvalidInputError` for values that make every index zero, which is no face, or an index i
-    /// that is not −(h + k), and `OverflowError` where an index does not fit.
+    /// A letter that does not occur is ignored. The indices are not reduced to coprime ones. With
+    /// some values, such as h = k, the face can lie on a more special position than the letters
+    /// say; this is not checked.
+    ///
+    /// Raises `InvalidInputError` for values with which every index is zero, which is no face, and
+    /// for indices with an i that is not −(h + k) with these values, `TypeError` for a value that
+    /// is no `Hkl`, `ValueError` for one of another dimension, and `OverflowError` where an index
+    /// does not fit.
     ///
     /// >>> SymbolicIndices("h,h,l", dimension=3).substitute(Hkl(1, 2, 3))
     /// Hkl(1, 1, 3)

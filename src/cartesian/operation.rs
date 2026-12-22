@@ -11,9 +11,13 @@ use crate::tolerances::{EXACT_GROUP_MATCH, Operations, Tolerance};
 /// checks them names after itself.
 const OPERATION: &str = "check of Cartesian operations";
 
-/// A point operation of N-dimensional space as an orthogonal matrix in a right-handed orthonormal
-/// frame, acting on column vectors, with its time reversal: as a caller gives the operations of a
-/// crystal, for instance of a distorted one, with rounding errors.
+/// A point operation as an orthogonal matrix in Cartesian coordinates, such as an operation found
+/// in a distorted crystal, with rounding errors.
+///
+/// The matrix acts on column vectors in a right-handed orthonormal frame. `T` tells whether the
+/// operation is one of a magnetic group ([`Magnetic`](crate::Magnetic)), combined with time
+/// reversal or not. Any finite matrix is accepted; whether it is orthogonal and a crystallographic
+/// operation is checked where it is used, within the tolerance given there.
 #[derive(Debug, Clone, Copy, PartialEq)]
 #[must_use]
 pub struct CartesianOp<const N: usize, T: TimeReversal = NonMagnetic> {
@@ -22,8 +26,7 @@ pub struct CartesianOp<const N: usize, T: TimeReversal = NonMagnetic> {
 }
 
 impl<const N: usize, T: TimeReversal> CartesianOp<N, T> {
-    /// The operation of a matrix, with time reversal. Whether the matrix is orthogonal is checked
-    /// where it is used, within the tolerance given there.
+    /// The operation of a matrix and its time-reversal part.
     ///
     /// # Errors
     ///
@@ -54,14 +57,18 @@ impl<const N: usize, T: TimeReversal> CartesianOp<N, T> {
         self.time_reversal
     }
 
-    /// Whether the operation is combined with time reversal.
+    /// Whether the operation is combined with time reversal; `false` for an operation of a group
+    /// without time reversal.
     #[must_use]
     pub fn has_time_reversal(&self) -> bool {
         reverses(self.time_reversal)
     }
 
-    /// The operation described as [`describe_with`](Self::describe_with) describes it within
-    /// [`EPSILON`](crate::EPSILON).
+    /// What the operation is, its kind, its number n, its axis and its sense, within the tolerance
+    /// [`EPSILON`](crate::EPSILON), 10⁻⁵.
+    ///
+    /// A matrix written to six decimals is described with it; one written to fewer needs a larger
+    /// tolerance, which [`describe_with`](Self::describe_with) takes.
     ///
     /// # Errors
     ///
@@ -72,25 +79,21 @@ impl<const N: usize, T: TimeReversal> CartesianOp<N, T> {
         })
     }
 
-    /// The operation described as ITA names it: kind, n, the axis (rotation or rotoinversion axis,
-    /// mirror normal) as a Cartesian unit vector whose first component of magnitude at least the
-    /// tolerance, in the order x, y, z, is positive, and for n ≥ 3 the sense
-    /// about that axis (`docs/conventions.md`, "Axes of operations"), in the plane, where a
-    /// rotation has no axis, the sense that turns x towards y. The axis is not named by a lattice
-    /// direction: the operation need not belong to a lattice. An error names the operation as
-    /// operation 0.
+    /// What the operation is, its kind, its number n, its axis and its sense, within a tolerance.
+    ///
+    /// The matrix R counts as orthogonal where every entry of `RᵀR − 1` is below the tolerance. It
+    /// is taken for a crystallographic operation where its trace and its entries differ from those
+    /// of that operation by less than the tolerance times the dimension. A matrix written to three
+    /// decimals needs a tolerance of 10⁻². The axis, or the normal of a reflection, is a unit
+    /// vector; of its two signs it has the one with which the first component that reaches the
+    /// tolerance, in the order x, y, z, is positive. A tolerance below about 10⁻¹⁶ is too small
+    /// even for an exact operation, whose entries are rounded.
     ///
     /// # Errors
     ///
     /// [`Error::NotOrthogonal`] for a matrix that is not orthogonal within the tolerance;
-    /// [`Error::NotCrystallographic`] for one that is no rotation by 360°/n, n = 1, 2, 3, 4, 6,
-    /// about its fixed space, nor a reflection, nor, in odd dimension, the product of such a
-    /// rotation with the inversion, within N times the tolerance in the trace, the sum of N
-    /// entries, and per entry. The kind and the order rest on the trace; the exact operation each
-    /// entry is compared with is rebuilt from the axis read off the matrix, which carries an error
-    /// of its own, so that the entries take the bound of the trace. The exact operation carries rounding up
-    /// to `f64::EPSILON` per entry (√3/2, 1/√2), so a tolerance below about 10⁻¹⁶ is too small
-    /// even for an exact operation.
+    /// [`Error::NotCrystallographic`] for one that is no crystallographic operation within it, such
+    /// as a fivefold rotation. Both errors name the operation by the index 0.
     pub fn describe_with(
         &self,
         tolerance: Tolerance<Operations>,
@@ -101,23 +104,34 @@ impl<const N: usize, T: TimeReversal> CartesianOp<N, T> {
     }
 }
 
-/// A Cartesian operation described as ITA names it, the axis as a unit vector.
+/// What an operation in Cartesian coordinates is: its kind, its number n, its axis as a unit vector
+/// and its sense.
+///
+/// Given by [`CartesianOp::describe`] and
+/// [`CartesianGroup::describe_operations`](crate::CartesianGroup::describe_operations). `N` is the
+/// dimension.
 #[derive(Debug, Clone, Copy, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 #[must_use]
 pub struct CartesianOperationDescription<const N: usize> {
-    /// The kind.
+    /// The kind of the operation.
     pub kind: OperationKind,
-    /// The n of n or n̄: 1 for the identity and the inversion, 2 for a reflection.
+    /// The n of a rotation n or a rotoinversion n̄; 2 for a reflection, which is the rotoinversion
+    /// 2̄, and 1 for the identity and the inversion.
     pub n: u8,
-    /// The axis of a rotation or rotoinversion, the normal of a reflection, its first component
-    /// of magnitude at least the tolerance (of the operation, or of its group) positive; none for
-    /// the identity, the inversion and a rotation of the plane.
+    /// The axis of a rotation or a rotoinversion, or the normal of a reflection, as a unit vector;
+    /// `None` for the identity, the inversion and a rotation of the plane.
+    ///
+    /// Of its two signs it has the one with which the first component that reaches the tolerance,
+    /// in the order x, y, z, is positive.
     pub axis: Option<Vector<f64, N>>,
-    /// The sense for n ≥ 3, about [`axis`](Self::axis), or in the plane.
+    /// The sense of a rotation or a rotoinversion with n = 3, 4 or 6, which refers to the sign of
+    /// [`axis`](Self::axis), in the plane the positive one turning x towards y; `None` for the
+    /// others.
     pub sense: Option<Sense>,
-    /// Whether the operation is combined with time reversal.
+    /// Whether the operation is combined with time reversal; `false` for an operation of a group
+    /// without time reversal.
     pub has_time_reversal: bool,
 }
 

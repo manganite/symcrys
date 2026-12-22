@@ -21,8 +21,10 @@ use crate::math::{Matrix, Rational, Vector};
 use crate::op::{AffineOp, NonMagnetic, PointOp};
 use smallest_cell::smallest_cell;
 
-/// A group of the catalogue identified from a caller's operations in the basis of a lattice, with
-/// the change of coordinates that carries the standard setting onto them. `N` is the dimension.
+/// The plane group or the line group of a list of operations, with the change of coordinates that
+/// carries its standard setting onto them.
+///
+/// Given by [`AffineGroup::space_group`]. `N` is the dimension.
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[cfg_attr(
@@ -38,46 +40,44 @@ pub struct AffineIdentified<K: AffineGroupKey, const N: usize> {
 }
 
 impl<K: AffineGroupKey, const N: usize> AffineIdentified<K, N> {
-    /// The group.
+    /// The plane group or the line group.
     #[must_use]
     pub fn key(&self) -> K {
         self.key
     }
 
-    /// The setting whose operations the group's are modulo the lattice; none for the group with
-    /// another origin or in another orientation.
+    /// The setting whose operations the group has, translations modulo the lattice; `None` where
+    /// the group has another origin or other axes.
     #[must_use]
     pub fn setting(&self) -> Option<Setting<K>> {
         self.setting
     }
 
-    /// A change of coordinates (P, p) that carries the standard setting onto the caller's
-    /// operations: each element of the group is, modulo the lattice, an operation of the standard
-    /// setting changed by it ([`AffineOp::transformed`]). It is unique only up to an element of
-    /// the affine normaliser of the group; the one given is fixed by a rule stated where it is
-    /// computed.
+    /// The change of coordinates (P, p) that carries the operations of the standard setting onto
+    /// those of the group, modulo the lattice ([`AffineOp::transformed`]).
+    ///
+    /// The change is not unique: another one that maps the group onto itself can be put before it.
+    /// How the one given is chosen is stated at [`AffineGroup::space_group`].
     pub fn change_from_standard(&self) -> &CoordinateChange<N> {
         &self.change_from_standard
     }
 
     /// For each element of the group, in the order of
-    /// [`reduced_operations`](AffineGroup::reduced_operations), the 0-based index of the
-    /// operation of the standard setting that [`change_from_standard`](Self::change_from_standard)
-    /// carries onto it.
+    /// [`reduced_operations`](AffineGroup::reduced_operations), the index of the operation of the
+    /// standard setting that the change carries onto it.
     #[must_use]
     pub fn correspondence(&self) -> &[usize] {
         &self.correspondence
     }
 }
 
-/// A point group of the catalogue identified from point operations in the basis of a lattice,
-/// each with its time reversal, with the change of basis that carries the standard setting onto
-/// them: the linear parts of a caller's operations, the operations of their
-/// [`PointGroupMap`](crate::PointGroupMap) ([`AffineGroup::point_group`]), the operations without
-/// time reversal of a magnetic group, its unitary subgroup ([`Setting::unitary_subgroup`]), or the
-/// linear parts of a site symmetry with their time reversal
-/// ([`SiteSymmetry::point_group`](crate::SiteSymmetry::point_group)), a magnetic point group where
-/// they carry time reversal. `N` is the dimension.
+/// The point group of a list of operations, with the change of basis that carries its standard
+/// setting onto them.
+///
+/// It names the point group of a group with translations ([`AffineGroup::point_group`]), of a site
+/// ([`SiteSymmetry::point_group`](crate::SiteSymmetry::point_group)) or of the operations without
+/// time reversal of a magnetic group ([`Setting::unitary_subgroup`]). Operations that carry time
+/// reversal have a magnetic point group. `N` is the dimension.
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[cfg_attr(
@@ -93,42 +93,42 @@ pub struct Identified<K: PointGroupKey, const N: usize> {
 }
 
 impl<K: PointGroupKey, const N: usize> Identified<K, N> {
-    /// The group.
+    /// The point group.
     #[must_use]
     pub fn key(&self) -> K {
         self.key
     }
 
-    /// The setting whose operations the operations identified are, matrix and time reversal; none
-    /// for operations that are those of the group in another basis of the lattice (a reflection
-    /// that interchanges the two basis vectors of the plane).
+    /// The setting whose operations they are, matrix and time reversal; `None` where they are those
+    /// of the group on other axes, such as the reflection y, x of the plane.
     #[must_use]
     pub fn setting(&self) -> Option<Setting<K>> {
         self.setting
     }
 
-    /// A change of basis (P, 0) that carries the standard setting onto the operations identified:
-    /// each is P⁻¹WP for an operation W of the standard setting, with its time reversal
-    /// ([`PointOp::transformed`]). The columns of P⁻¹ are the basis vectors of the standard
-    /// setting in the basis of the operations (the caller's lattice, or the setting of the
-    /// magnetic group or of the site). By the rule of `docs/conventions.md`, "Groups of a list of
-    /// operations": where the operations are those of a [`setting`](Self::setting), its change
-    /// from the standard setting ([`Setting::change_from_standard`]), the change ITA prints, the
-    /// identity for the standard setting; else P of the smallest cell of the form of the standard
-    /// setting whose basis vectors are lattice vectors, so that P⁻¹ is an integer matrix.
+    /// A change of basis (P, 0) that carries the operations of the standard setting onto those
+    /// identified: each is P⁻¹WP for an operation W of the standard setting, with the same time
+    /// reversal ([`PointOp::transformed`]).
+    ///
+    /// Where they are the operations of a [`setting`](Self::setting), it is the change of that
+    /// setting from the standard one ([`Setting::change_from_standard`]), the identity for the
+    /// standard setting itself. Otherwise it leads from the smallest cell of the form of the
+    /// standard setting, for a cubic group with a primitive basis of the lattice F the cubic cell;
+    /// the columns of P⁻¹ are its basis vectors, lattice vectors, in the basis of the operations.
+    /// The change is not unique; the full rule is stated in `docs/conventions.md`, "Groups of a
+    /// list of operations".
     pub fn change_from_standard(&self) -> &CoordinateChange<N> {
         &self.change_from_standard
     }
 
-    /// For each operation identified, in its order, the 0-based index of the operation of the
-    /// standard setting that [`change_from_standard`](Self::change_from_standard) carries onto it.
-    /// For [`AffineGroup::point_group`] they are the operations of the
-    /// [`point_group_map`](AffineGroup::point_group_map), and the element g of the group has the
-    /// operation `correspondence[map.correspondence()[g]]` of the standard setting; for
-    /// [`Setting::unitary_subgroup`] they are the operations of the setting without time
-    /// reversal, in their order; for
-    /// [`SiteSymmetry::point_group`](crate::SiteSymmetry::point_group) the operations of the site
-    /// symmetry group, in the order of [`SiteSymmetry::group`](crate::SiteSymmetry::group).
+    /// For each operation identified, in its order, the index of the operation of the standard
+    /// setting that the change carries onto it.
+    ///
+    /// The operations are for [`AffineGroup::point_group`] those of the
+    /// [`point_group_map`](AffineGroup::point_group_map), for
+    /// [`SiteSymmetry::point_group`](crate::SiteSymmetry::point_group) those of the site-symmetry
+    /// [`group`](crate::SiteSymmetry::group), and for [`Setting::unitary_subgroup`] the operations
+    /// of the setting without time reversal, each in its order.
     #[must_use]
     pub fn correspondence(&self) -> &[usize] {
         &self.correspondence
@@ -145,15 +145,11 @@ impl<const N: usize> AffineGroup<N>
 where
     NonMagnetic: PointGroups<N>,
 {
-    /// The point group of the catalogue of the linear parts, the operations of the
-    /// [`point_group_map`](Self::point_group_map) (`docs/conventions.md`, "Groups of a list of
-    /// operations"): a point group of one dimension, a plane point group or a crystal class,
-    /// named by how often each combination of determinant and trace occurs, with the change of
-    /// basis that carries its standard setting onto the linear parts, in any basis of the lattice:
-    /// the change of the setting whose matrices they are where there is one
-    /// ([`Setting::change_from_standard`]), else that of the smallest cell of the form of the
-    /// standard setting. Every finite group of integer matrices of one, two or three dimensions is
-    /// one of these.
+    /// The point group of the group, that of the linear parts of its operations, with the change of
+    /// basis from its standard setting.
+    ///
+    /// It is found in every basis of the lattice. The operations are those of the
+    /// [`point_group_map`](Self::point_group_map).
     ///
     /// ```
     /// use symcrys::crystal_classes::CrystalClass;
@@ -184,8 +180,7 @@ where
     ///
     /// # Errors
     ///
-    /// [`Error::Overflow`] where an entry of the change or of its inverse does not fit. Every
-    /// value on the way is exact.
+    /// [`Error::Overflow`] where an entry of the change or of its inverse does not fit.
     ///
     /// # Panics
     ///
@@ -307,19 +302,18 @@ impl<const N: usize> AffineGroup<N>
 where
     NonMagnetic: SpaceGroups<N>,
 {
-    /// The space group of the operations, the group of the catalogue with a lattice of full rank:
-    /// a line group in one dimension, a plane group in two (`docs/conventions.md`, "Groups of a
-    /// list of operations"). It is the group of the point group of the operations
-    /// ([`point_group`](Self::point_group)) whose standard setting a change of coordinates (P, p)
-    /// carries onto them modulo ℤᴺ. P is the identity, or else the first matrix of determinant 1
-    /// with entries from {−1, 0, 1}, in reading order (−1 < 0 < 1), with which some origin carries
-    /// the standard setting onto the operations; p is the least such origin in [0, 1)ᴺ, by its
-    /// coordinates in order. Two groups of the catalogue differ by more than a change of
-    /// determinant 1, so that one group at most is carried. So operations in a conventional cell
-    /// of their lattice are found, and those in another basis that such a P reaches; the change
-    /// is the identity exactly where there is a setting. In the plane the axes of a rectangular
-    /// group exchanged are found by the quarter turn (a′, b′) = (b, −a), and `cm` with the basis
-    /// (−a, −a − b) of its lattice by P with rows (−1, −1), (0, −1).
+    /// The plane group of the operations, on a line the line group, with the change of coordinates
+    /// from its standard setting.
+    ///
+    /// The origin can lie anywhere, but the basis must be that of a conventional cell, or one that
+    /// a small change reaches: the group is the one whose standard setting is carried onto the
+    /// operations by a change (P, p), with P the identity or else a matrix of determinant 1 with
+    /// the entries −1, 0 and 1. So a group with its axes a and b exchanged is found, but not a
+    /// centred group in a primitive basis: `y,x` alone, a reflection of `cm`, is refused. Of
+    /// several changes the first is given, with the matrices P in the order of their entries, row
+    /// by row and −1 before 0 before 1, the identity before them all, and then the origin p with
+    /// the least coordinates in \[0, 1). The groups of space are not among those of the crate, so
+    /// that a group of space does not have this method.
     ///
     /// ```
     /// use symcrys::plane_groups::PlaneGroup;
@@ -345,22 +339,16 @@ where
     ///
     /// # Errors
     ///
-    /// [`Error::NotConventional`] for operations that no such change carries from a group of the
-    /// catalogue: linear parts that it carries from no group of the point group
-    /// ([`ConventionalDefect::LinearParts`]), or a translation besides ℤᴺ that it carries onto no
-    /// centring translation ([`ConventionalDefect::Translation`]); [`Error::Overflow`] where a
-    /// value of the change does not fit. Every value on the way is exact.
+    /// [`Error::NotConventional`] for operations that no such change reaches, with what is missed:
+    /// the linear parts ([`ConventionalDefect::LinearParts`]) or a translation besides those of the
+    /// lattice ([`ConventionalDefect::Translation`]); [`Error::Overflow`] where an entry of the
+    /// change does not fit.
     ///
     /// # Panics
     ///
-    /// Where a change of the list carries the linear parts and the centring translations of a
-    /// group of the point group onto those of the operations but none carries a group with an
-    /// origin, a fault of the crate. The two groups are then of one arithmetic class, and a
-    /// change that carries the one group onto the other is X·P for X in the normaliser of the
-    /// class. In one and two dimensions the groups of a class are symmorphic and differ by an
-    /// origin only (X = I), except in the classes of the plane groups `pm`, `p2mm` and `p4mm`,
-    /// whose normalisers have as matrices of determinant 1 only ±I and the quarter turns; the
-    /// changes of the list are closed under these, multiplied from the left.
+    /// Where a change of the list carries the linear parts and the centring translations of a group
+    /// of the point group onto those of the operations but none carries a group with an origin, a
+    /// fault of the crate.
     pub fn space_group(&self) -> Result<AffineIdentified<<NonMagnetic as SpaceGroups<N>>::Key, N>> {
         crate::error::named("AffineGroup::space_group", || {
             let point = self.point_group_key();
@@ -438,6 +426,12 @@ where
                     conventional_defect: ConventionalDefect::Translation { index: pure[at] },
                 });
             }
+            // The two groups are of one arithmetic class, and a change that carries the one onto the
+            // other is X·P for X in the normaliser of the class. In one and two dimensions the
+            // groups of a class are symmorphic and differ by an origin only (X = I), except in the
+            // classes of the plane groups `pm`, `p2mm` and `p4mm`, whose normalisers have as
+            // matrices of determinant 1 only ±I and the quarter turns; the changes of the list are
+            // closed under these, multiplied from the left.
             panic!(
                 "every group of the family in a conventional cell is a group of the catalogue with \
                  another origin or in another orientation of the cell"

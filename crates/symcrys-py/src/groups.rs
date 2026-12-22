@@ -69,24 +69,26 @@ where
     Group::new(&ops).of(operation)
 }
 
-/// A group with translations of a caller, of operations (W, w) without time reversal modulo the
-/// lattice ℤᴺ, an immutable object, closed once when it is made, so that no question closes it
-/// again. Its elements are `reduced_operations`, to which the indices of the site symmetries and
-/// orbits of points refer; the questions of lattice directions and faces are asked of its point
-/// group (`point_group_map`). Two groups are equal where the caller gave the same operations. The
-/// crate's ``AffineGroup``, with its print sources:
-/// <https://docs.rs/symcrys/latest/symcrys/struct.AffineGroup.html>.
+/// A group with translations made from a list of its operations, such as the operations of a
+/// pattern, in a basis of its lattice.
 ///
-/// The constructor gives the group that the operations `operations`, a sequence of affine
-/// operations without time reversal (`AffineOp`) of one dimension, generate modulo the lattice.
-/// Where the list is the whole group already, each element once modulo the lattice, the elements
-/// keep its order; otherwise they are the identity, the operations of the list that are new, then
-/// products in the order in which they are found.
+/// The lattice is that of the basis: two operations whose translation parts differ by integers are
+/// the same element. A centring is given by its translations, ``x+1/2,y+1/2``. The translation
+/// parts are fractions; those in floating point are read by `SymOp.read`. Questions on lattice
+/// directions and faces are asked of its point group (`point_group_map`).
 ///
-/// Raises `OrderExceededError` for a group of more elements than the crate closes (an
-/// infinite group, a translation of a large denominator), `OverflowError` where an entry of a
-/// product does not fit, `ValueError` for an empty list or operations of different dimensions,
-/// and `TypeError` for a value that is no sequence of `SymOp` or an operation of another kind.
+/// Made from its generators, or from all of its operations: `operations` is a sequence of `SymOp`
+/// of one dimension, with a translation part and without time reversal. Where it holds every
+/// element of the group once, the elements (`reduced_operations`) keep its order, and so do the
+/// indices of a site symmetry or an orbit. Otherwise the elements are the identity, the operations
+/// of the list that are new, and then their products. Two groups are equal where they were made
+/// from the same list.
+///
+/// Raises `OrderExceededError` for a group of more than 240 elements, an infinite group, as
+/// ``x+y,y`` generates it, or a translation with a large denominator, `OverflowError` where an
+/// entry of a product does not fit, `ValueError` for an empty list, which gives no dimension, or
+/// operations of different dimensions, and `TypeError` for a value that is no sequence of `SymOp`
+/// or an operation without a translation part or of a magnetic group.
 ///
 /// >>> from fractions import Fraction
 /// >>> pg = AffineGroup([SymOp([[1, 0], [0, -1]], [Fraction(1, 2), 0])])
@@ -134,7 +136,7 @@ impl AffineGroup {
         Ok(Self(group))
     }
 
-    /// The operations as the caller gave them.
+    /// The operations from which the group was made, as they were given.
     ///
     /// >>> from fractions import Fraction
     /// >>> glide = SymOp([[1, 0], [0, -1]], [Fraction(1, 2), 0])
@@ -144,9 +146,11 @@ impl AffineGroup {
         with_group!(&self.0, |g, N| SymOp::list(py, g.operations()))
     }
 
-    /// The elements of the group, each with its translation reduced modulo the lattice into
-    /// [0, 1): in the order of the caller's list where it is the whole group, otherwise in the
-    /// order of the closure.
+    /// The elements of the group, each once, with the components of its translation part in [0, 1).
+    ///
+    /// They stand in the order of the list from which the group was made where that is the whole
+    /// group, and otherwise as the class states. The indices of a site symmetry or an orbit of a
+    /// point refer to them.
     ///
     /// >>> from fractions import Fraction
     /// >>> group = AffineGroup([SymOp([[-1]], [Fraction(3, 2)])])
@@ -156,8 +160,8 @@ impl AffineGroup {
         with_group!(&self.0, |g, N| SymOp::list(py, g.reduced_operations()))
     }
 
-    /// Whether the caller's list is the whole group, each element once modulo the lattice, so
-    /// that the indices of `reduced_operations` are those of the list.
+    /// Whether the list from which the group was made holds every element of the group once, so
+    /// that the elements keep its order.
     ///
     /// >>> from symcrys.plane_groups import PlaneGroup
     /// >>> AffineGroup(PlaneGroup.P2mg.standard_setting().operations()).is_complete()
@@ -166,11 +170,10 @@ impl AffineGroup {
         with_group!(&self.0, |g, N| g.is_complete())
     }
 
-    /// The descriptions of the elements of the group, in the order of `reduced_operations`, as
-    /// ITA describes the symmetry operations (ITA 2016 § 1.2.2.4, pp. 15–17), in the basis of the
-    /// caller.
+    /// What each operation of the group is, an `AffineOperationDescription`, in the order of
+    /// `reduced_operations`, each described by itself as `SymOp.describe` describes it.
     ///
-    /// Raises `OverflowError` where a part of a description does not fit.
+    /// Raises `OverflowError` where a field of a description does not fit.
     ///
     /// >>> from fractions import Fraction
     /// >>> pg = AffineGroup([SymOp([[1, 0], [0, -1]], [Fraction(1, 2), 0])])
@@ -186,10 +189,11 @@ impl AffineGroup {
         })
     }
 
-    /// The point group of the linear parts, the operations of `point_group_map`, identified as a
-    /// point group of the catalogue of its dimension (a point group of the line, a plane point
-    /// group or a crystal class), with the change of basis that carries its standard setting onto
-    /// them and the setting whose matrices they are, in any basis of the lattice.
+    /// The point group of the group, that of the linear parts of its operations, with the change of
+    /// basis from its standard setting, an `Identified`.
+    ///
+    /// It is found in every basis of the lattice. The operations are those of the
+    /// `point_group_map`.
     ///
     /// Raises `OverflowError` where an entry of the change does not fit.
     ///
@@ -204,15 +208,21 @@ impl AffineGroup {
         ))
     }
 
-    /// The group of the catalogue with a lattice of full rank that the group is: a line group in
-    /// one dimension, a plane group in two, with the change of coordinates (P, p) that carries its
-    /// standard setting onto the operations modulo the lattice: P the identity, or else the first
-    /// matrix of determinant 1 with entries from {−1, 0, 1} that carries it, p the least such
-    /// origin in [0, 1).
+    /// The plane group of the operations, on a line the line group, with the change of coordinates
+    /// from its standard setting, an `AffineIdentified`.
     ///
-    /// Raises `NotConventionalError` for operations that no such change carries from a group of
-    /// the catalogue, `OverflowError` where a value of the change does not fit, and `ValueError`
-    /// for a group of space, of which the crate has no such family.
+    /// The origin can lie anywhere, but the basis must be that of a conventional cell, or one that
+    /// a small change reaches: the group is the one whose standard setting is carried onto the
+    /// operations by a change (P, p), with P the identity or else a matrix of determinant 1 with
+    /// the entries −1, 0 and 1. So a group with its axes a and b exchanged is found, but not a
+    /// centred group in a primitive basis: ``y,x`` alone, a reflection of ``cm``, is refused. Of
+    /// several changes the first is given, with the matrices P in the order of their entries, row
+    /// by row and −1 before 0 before 1, the identity before them all, and then the origin p with
+    /// the least coordinates in [0, 1).
+    ///
+    /// Raises `NotConventionalError` for operations that no such change reaches, `OverflowError`
+    /// where an entry of the change does not fit, and `ValueError` for a group of space: the
+    /// package has no space groups.
     ///
     /// >>> from symcrys.line_groups import LineGroup
     /// >>> AffineGroup([SymOp.identity(1, affine=True)]).space_group().key()
@@ -226,19 +236,21 @@ impl AffineGroup {
         }
     }
 
-    /// The site symmetry of the point `point`, exact for an array-like of `int` and `Fraction`,
-    /// decided exactly, and in floating point for one with a `float`, first set onto the fixed
-    /// set of the site-symmetry group of the highest order whose distance to it, per coordinate
-    /// modulo the lattice, is below `tolerance`, a tolerance of points, `EPSILON` where it is not
-    /// given, which an exact point does not take: the elements of the group that map it onto
-    /// itself modulo the lattice, each with the lattice translation that makes it fix the point,
-    /// their indices those of `reduced_operations`. The site symmetry of a lattice direction or a
-    /// face is asked of `point_group_map`.
+    /// The site symmetry of a point: the operations of the group that map it onto itself or onto a
+    /// lattice translate.
     ///
-    /// Raises `TypeError` for a point that is no array-like or an exact point with a tolerance,
-    /// `ValueError` for a point of another dimension, `NotFiniteError` for a coordinate that is
-    /// not finite, `InvalidToleranceError` for a tolerance that cannot hold, and `OverflowError`
-    /// for a coordinate or a lattice translation that does not fit.
+    /// An exact `point`, an array-like of `int` and `Fraction`, is decided exactly. A point with a
+    /// `float` is first moved onto the most special position within a tolerance: a rotation point
+    /// rather than a mirror line through it, and of equally special positions the nearest. The
+    /// `tolerance`, 10⁻⁵ (`symcrys.EPSILON`) where it is not given, bounds the difference of each
+    /// coordinate; a coordinate rounded to four places, 0.3333 for 1/3, needs one of 10⁻⁴. The
+    /// indices of the operations count in `reduced_operations`. A lattice direction or a face is
+    /// asked of `point_group_map`.
+    ///
+    /// Raises `ValueError` for a point of another dimension, `TypeError` for a point that is no
+    /// array-like or an exact point with a tolerance, `NotFiniteError` for a coordinate that is not
+    /// finite, `InvalidToleranceError` for a tolerance that cannot hold, and `OverflowError` for a
+    /// coordinate or a lattice translation that does not fit.
     ///
     /// >>> from fractions import Fraction
     /// >>> pm = AffineGroup([SymOp([[-1, 0], [0, 1]], [0, 0])])
@@ -265,13 +277,15 @@ impl AffineGroup {
         })
     }
 
-    /// The orbit of the point `point`, as `site_symmetry` takes it: one entry per left coset of
-    /// its site symmetry, in the order of `reduced_operations`, each with the image of the point
-    /// in [0, 1) (set onto its element first, for a point in floating point, as `site_symmetry`
-    /// sets it) and the elements that map the point onto it. The orbit of a lattice direction or a
-    /// face is asked of `point_group_map`.
+    /// The orbit of a point: all points that the group makes of it, modulo the lattice, each with
+    /// the operations that carry the point onto it.
     ///
-    /// Raises as `site_symmetry`, and `OverflowError` where an image does not fit.
+    /// There is one entry for each point, its coordinates in [0, 1), in the order in which the
+    /// operations of `reduced_operations` first reach it. The `point` and the `tolerance` are those
+    /// of `site_symmetry`; a point with a `float` is first moved as `site_symmetry` moves it. The
+    /// orbit of a lattice direction or a face is asked of `point_group_map`.
+    ///
+    /// Raises the errors of `site_symmetry`, and `OverflowError` where an image does not fit.
     ///
     /// >>> from fractions import Fraction
     /// >>> pm = AffineGroup([SymOp([[-1, 0], [0, 1]], [0, 0])])
@@ -295,8 +309,8 @@ impl AffineGroup {
         })
     }
 
-    /// The map of the group onto its point group, (W, w) ↦ W, a `PointGroupMap`: the questions of
-    /// lattice directions and faces are asked of it. It shares the group.
+    /// The point group and the map of the elements onto it, (W, w) ↦ W, a `PointGroupMap`; the site
+    /// symmetry and the orbit of a lattice direction or a face are asked of it.
     ///
     /// >>> from symcrys.plane_groups import PlaneGroup
     /// >>> group = AffineGroup(PlaneGroup.C2mm.standard_setting().operations())
@@ -421,14 +435,14 @@ macro_rules! with_map {
     };
 }
 
-/// The map of a group with translations onto its point group, the image of the homomorphism
-/// (W, w) ↦ W (ITA 2016 § 1.3.3, pp. 28–30): the operations of the point group, in the order in
-/// which the operations of the group first reach them, and for each operation of the group the
-/// index of its linear part, so that the operations with one linear part are a coset of the
-/// translations. The questions of lattice directions and faces are asked of it. Of a group of a
-/// caller (`AffineGroup.point_group_map`) or of a setting (`Setting.point_group_map`); a result
-/// that only the crate makes. The crate's ``PointGroupMap``, with its print sources:
-/// <https://docs.rs/symcrys/latest/symcrys/struct.PointGroupMap.html>.
+/// The point group of a group with translations, with the map of the operations onto it, (W, w) ↦
+/// W.
+///
+/// Each operation of the group has an operation of the point group as its linear part. The
+/// operations with the same linear part differ by a translation, in a centred cell by the centring
+/// translations; they are a coset of the translations. The point group answers the questions on
+/// lattice directions and faces, which depend on the linear parts alone. Given by
+/// `Setting.point_group_map` and `AffineGroup.point_group_map`.
 ///
 /// >>> from symcrys.plane_groups import PlaneGroup
 /// >>> map = PlaneGroup.C2mm.standard_setting().point_group_map()
@@ -443,12 +457,16 @@ pub(crate) struct PointGroupMap(AnyMap);
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pymethods]
 impl PointGroupMap {
-    /// The site symmetry of the lattice direction or the face `direction`, a `Uvw` or an `Hkl` of
-    /// the dimension of the group, under the point group, with the indices of `operations`.
+    /// The site symmetry of a lattice direction or a face, a `Uvw` or an `Hkl` (an edge in the
+    /// plane) in a group with translations: the operations of its point group that leave it
+    /// unchanged.
     ///
-    /// Raises `TypeError` for a value that is no `Uvw` or `Hkl`, `ValueError` for one of another
-    /// dimension, `ZeroVectorError` for the zero vector, and `OverflowError` for an index that the
-    /// crate does not take.
+    /// Their indices count in `operations`; the operations of the group itself that leave the
+    /// direction unchanged are those of the `coset` of each. A direction counts with its sense:
+    /// [001] is not [00-1].
+    ///
+    /// Raises `ZeroVectorError` for the zero vector, `TypeError` for a value that is no `Uvw` or
+    /// `Hkl`, `ValueError` for one of another dimension, and `OverflowError` for the index −2⁶³.
     ///
     /// >>> from symcrys.plane_groups import PlaneGroup
     /// >>> map = PlaneGroup.P4mm.standard_setting().point_group_map()
@@ -472,10 +490,14 @@ impl PointGroupMap {
         })
     }
 
-    /// The orbit of the lattice direction or the face `direction`, as `site_symmetry` takes it,
-    /// under the point group, with the indices of `operations`.
+    /// The orbit of a lattice direction or a face, a `Uvw` or an `Hkl` (an edge in the plane) under
+    /// the point group: all that the point group makes of it, each with the operations that carry
+    /// it there.
     ///
-    /// Raises as `site_symmetry`, and `OverflowError` where an image does not fit.
+    /// They stand in the order in which `operations` first reach them, so that the direction given
+    /// is the first where the identity is the first operation.
+    ///
+    /// Raises the errors of `site_symmetry`, and `OverflowError` where an image does not fit.
     ///
     /// >>> from symcrys.line_groups import LineGroup
     /// >>> map = LineGroup.Pm.standard_setting().point_group_map()
@@ -498,9 +520,10 @@ impl PointGroupMap {
         })
     }
 
-    /// The operations of the point group, the matrices W in the basis of the group, in the order
-    /// in which the operations of the group first reach them; for a setting of the catalogue
-    /// those of the setting of its point group, in their order.
+    /// The operations of the point group, in the basis of the group.
+    ///
+    /// They stand in the order in which the operations of the group first have them as linear
+    /// parts; for a setting that is the order of the operations of its point group.
     ///
     /// >>> from symcrys.frieze_groups import FriezeGroup
     /// >>> [str(op) for op in FriezeGroup.P11g.standard_setting().point_group_map().operations()]
@@ -509,8 +532,8 @@ impl PointGroupMap {
         with_map!(&self.0, |m, N| SymOp::list(py, m.operations()))
     }
 
-    /// For each operation of the group, in its order, the 0-based index into `operations` of its
-    /// linear part.
+    /// For each operation of the group, in its order, the index of its linear part in `operations`,
+    /// 0-based.
     ///
     /// >>> from symcrys.plane_groups import PlaneGroup
     /// >>> PlaneGroup.Cm.standard_setting().point_group_map().correspondence()
@@ -519,9 +542,11 @@ impl PointGroupMap {
         with_map!(&self.0, |m, N| m.correspondence().to_vec())
     }
 
-    /// The coset of the translations that the operation `index` of the point group corresponds to:
-    /// the 0-based indices of the operations of the group with that linear part, in their order;
-    /// none for an index that is no operation of the point group.
+    /// The operations of the group whose linear part is the operation `index` of the point group,
+    /// by their indices, 0-based and ascending; none for an index beyond the point group.
+    ///
+    /// They are one coset of the translations: one operation in a primitive cell, two in the
+    /// centred cell ``c``.
     ///
     /// Raises `ValueError` for a negative index and `TypeError` for one that is no `int`.
     ///

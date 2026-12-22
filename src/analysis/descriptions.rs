@@ -21,26 +21,29 @@ mod affine;
 pub(crate) use affine::describe_parts;
 pub use affine::{AffineOperationDescription, AffineOperationKind};
 
-/// The kind of a point operation (ITA 2016 Table 2.1.2.1, p. 145). In the plane an operation is
-/// the identity, a rotation or a reflection in a line: the inversion of the plane is the
-/// rotation 2.
+/// The kind of a point operation: the identity, the inversion, a rotation, a rotoinversion or a
+/// reflection.
+///
+/// The inversion of the plane is a rotation, by 180°, that of the line a reflection. Given by
+/// [`OperationDescription::kind`]; made from its name, `"reflection".parse()`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[must_use]
 pub enum OperationKind {
     /// The identity 1.
     Identity,
-    /// The inversion 1̄.
+    /// The inversion 1̄, −x, −y, −z.
     Inversion,
-    /// A rotation n, n = 2, 3, 4, 6.
+    /// A rotation n, n = 2, 3, 4 or 6.
     Rotation,
-    /// A rotoinversion n̄, the inversion after a rotation n, n = 3, 4, 6.
+    /// A rotoinversion n̄, the rotation n followed by the inversion, n = 3, 4 or 6.
     Rotoinversion,
-    /// A reflection m, the rotoinversion 2̄.
+    /// A reflection m, the rotoinversion 2̄: in a plane of space, a line of the plane or a point of
+    /// the line.
     Reflection,
 }
 
 impl OperationKind {
-    /// The five kinds, in the order of the variants.
+    /// The five kinds: identity, inversion, rotation, rotoinversion, reflection.
     ///
     /// ```
     /// use symcrys::OperationKind;
@@ -58,9 +61,8 @@ impl OperationKind {
 }
 
 impl std::fmt::Display for OperationKind {
-    /// Writes the name that ITA 2016 § 1.2.1 (pp. 12–13) gives the type of isometry, in lower
-    /// case: `identity` (the "identity operation", printed `Identity` in Table 2.1.2.1, p. 145),
-    /// `inversion`, `rotation`, `rotoinversion` or `reflection`.
+    /// Writes the name in lower case: `identity`, `inversion`, `rotation`, `rotoinversion` or
+    /// `reflection`.
     ///
     /// ```
     /// use symcrys::OperationKind;
@@ -81,9 +83,9 @@ impl std::fmt::Display for OperationKind {
 impl std::str::FromStr for OperationKind {
     type Err = crate::error::Error;
 
-    /// Reads the name as [`Display`](std::fmt::Display) writes it, and every other name that
-    /// ITA 2016 § 1.2.1 (pp. 12–13) prints for the type: `identity operation` and `reflection
-    /// through a plane`; its words separated by any white space or `-` and in any case.
+    /// Reads the name, such as `rotation`, and the longer names `identity operation` and
+    /// `reflection through a plane`, in any case, with white space around it and with white space
+    /// or `-` between its words.
     ///
     /// ```
     /// use symcrys::OperationKind;
@@ -110,20 +112,22 @@ impl std::str::FromStr for OperationKind {
     }
 }
 
-/// The sense of a rotation or rotoinversion of order 3, 4 or 6 (ITA 2016 § 1.4.2.1, p. 50): `+`
-/// for a rotation by +360°/n, counter-clockwise seen from the tip of the axis towards the origin;
-/// for a rotoinversion that of its rotation. In the plane `+` is the sense that turns a towards b.
+/// The sense of a rotation n or a rotoinversion n̄ with n = 3, 4 or 6 about its axis: `+` or `-`.
+///
+/// `+` is counter-clockwise, seen from the tip of the axis towards the origin; for a rotoinversion
+/// it is the sense of its rotation. In the plane `+` turns a towards b, in Cartesian coordinates x
+/// towards y. Given by [`OperationDescription::sense`]; made from its name, `"positive".parse()`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[must_use]
 pub enum Sense {
-    /// `+`, counter-clockwise.
+    /// Positive, counter-clockwise, the `+` of `3+`.
     Plus,
-    /// `-`, clockwise.
+    /// Negative, clockwise, the `-` of `3-`.
     Minus,
 }
 
 impl Sense {
-    /// The two senses, `+` and `-`.
+    /// The two senses: positive, negative.
     ///
     /// ```
     /// use symcrys::Sense;
@@ -135,9 +139,8 @@ impl Sense {
 }
 
 impl std::fmt::Display for Sense {
-    /// Writes `positive` or `negative`, as ITA 2016 § 1.2.1 (p. 12) names the senses of rotation
-    /// ("positive (negative) sense of rotation"); a symbol writes them as the superscripts `+`
-    /// and `-` (`3+`).
+    /// Writes the name, `positive` or `negative`. In a Seitz symbol the sense is `+` or `-`, as in
+    /// `3+_111`.
     ///
     /// ```
     /// use symcrys::Sense;
@@ -155,8 +158,7 @@ impl std::fmt::Display for Sense {
 impl std::str::FromStr for Sense {
     type Err = crate::error::Error;
 
-    /// Reads the name as [`Display`](std::fmt::Display) writes it, in any case and with white
-    /// space around it.
+    /// Reads the name, `positive` or `negative`, in any case and with white space around it.
     ///
     /// ```
     /// use symcrys::Sense;
@@ -167,7 +169,7 @@ impl std::str::FromStr for Sense {
     ///
     /// # Errors
     ///
-    /// [`Error::Parse`](crate::Error::Parse) for any other text.
+    /// [`Error::Parse`](crate::Error::Parse) for any other text, `+` and `-` among them.
     fn from_str(text: &str) -> crate::error::Result<Self> {
         crate::error::named("Sense::from_str", || {
             read_name(text, &Self::ALL, &[], "a sense of rotation")
@@ -175,39 +177,45 @@ impl std::str::FromStr for Sense {
     }
 }
 
-/// A point operation described as ITA names it: kind, order, axis and sense, the data of its Seitz
-/// symbol (ITA 2016 § 1.4.2.2, pp. 51–53), whose text form `Display` writes (`3+_111`, `m_1-10`,
-/// `2'_001`; in the plane `4+`, `m_10`; on a line `m_1`). `N` is the dimension: 3 for the point
-/// groups, 2 for the plane point groups and the linear parts of the plane and frieze groups, 1 on a
-/// line.
+/// What a point operation is, by the data of its Seitz symbol: its kind, its number n, its axis and
+/// its sense.
+///
+/// It is written and read as the Seitz symbol, `3+_111` or `m_1-10` in space, `4+` or `m_10` in the
+/// plane, `m_1` on a line, with a prime for time reversal, `2'_001`. Given by
+/// [`Setting::describe_operations`], or made from its symbol, `"3+_111".parse()`. `N` is the
+/// dimension.
+///
+/// # Printed source
+///
+/// ITA 2016 Tables 1.4.2.1–1.4.2.5 (pp. 52–53), the Seitz symbols with the coordinates of their
+/// operations.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[must_use]
 pub struct OperationDescription<const N: usize> {
-    /// The kind.
+    /// The kind of the operation.
     pub kind: OperationKind,
-    /// The n of n or n̄: 1 for the identity and the inversion, 2 for a reflection (m = 2̄).
+    /// The n of a rotation n or a rotoinversion n̄; 2 for a reflection, which is the rotoinversion
+    /// 2̄, and 1 for the identity and the inversion.
     pub n: u8,
-    /// The axis of a rotation or rotoinversion, the normal of a reflection: the symmetry direction
-    /// along it (ITA 2016 Table 2.1.3.1, p. 151; for a monoclinic setting a, b or c, as
-    /// [`Setting::symbol_positions`] gives them), reversed where none of its components is
-    /// positive, which gives the subscript of every printed Seitz symbol (Tables
-    /// 1.4.2.1–1.4.2.3, p. 52); none for the identity and the inversion. An operation described
-    /// without a setting ([`AffineOp::describe`](crate::AffineOp::describe)) has no symmetry
-    /// directions: its axis is the shortest integer vector along it with its first non-zero
-    /// component positive, in space at times the opposite of the printed one (`z,-x,-y` is
-    /// `3-_1-11`, printed `3+_-11-1`).
+    /// The axis of a rotation or a rotoinversion, or the normal of a reflection, as a lattice
+    /// direction; `None` for the identity and the inversion.
     ///
-    /// In the plane only a reflection has one: the normal of its line, the symmetry direction
-    /// along it as above, which is the shortest lattice vector along the image of W − I with its
-    /// first non-zero component positive, the axis of an operation described without a setting
-    /// ([`AffineOp::describe`](crate::AffineOp::describe)), and the subscript of every printed
-    /// Seitz symbol of the plane (`m_10`, `m_12`, `m_1-1`; Tables 1.4.2.4 and 1.4.2.5, p. 53). Without a metric it is not the perpendicular of the line: in hexagonal axes
-    /// the line along `[10]` has the normal `[12]`. The axis of a rotation of the plane is normal
-    /// to the plane, so its Seitz symbol has no subscript.
+    /// For an operation of a setting it is the symmetry direction along it, with the sign it has in
+    /// the printed Seitz symbol, so that at least one index is positive: `3+_-11-1` in the crystal
+    /// class `m-3m`. An operation described by itself
+    /// ([`AffineOp::describe`](crate::AffineOp::describe)) belongs to no setting; its axis is the
+    /// shortest lattice vector along it whose first non-zero index is positive. In space this is at
+    /// times the opposite axis, about which the sense is the opposite too: the same operation,
+    /// `z,-x,-y`, is then `3-_1-11`.
+    ///
+    /// In the plane a rotation has a point and no axis. The normal of a reflection is a lattice
+    /// vector perpendicular to its line, in hexagonal axes `[12]` for the line along `[10]`.
     pub axis: Option<Uvw<N>>,
-    /// The sense, for n = 3, 4, 6; it refers to the sign of [`axis`](Self::axis).
+    /// The sense of a rotation or a rotoinversion with n = 3, 4 or 6, which refers to the sign of
+    /// [`axis`](Self::axis); `None` for the others.
     pub sense: Option<Sense>,
-    /// Whether the operation is combined with time reversal; `false` in a crystal class.
+    /// Whether the operation is combined with time reversal; `false` for an operation of a group
+    /// without time reversal.
     pub has_time_reversal: bool,
 }
 
@@ -266,12 +274,13 @@ pub(crate) fn describe_point<const N: usize>(
     })
 }
 
-/// The elements along one symmetry direction. In every dimension: the direction and
-/// whether a mirror is normal to it. In space besides the rotation and the rotoinversion about it
-/// ([`rotation`](DirectionElements::rotation), [`rotoinversion`](DirectionElements::rotoinversion)),
-/// as an axis of rotation is a direction only in space: in the plane a rotation has a point, and
-/// the line has none. With the feature `serde`, serialized with the keys `direction`, `rotation`
-/// and `rotoinversion` (each only where it has a value) and `has_mirror`.
+/// The symmetry elements along one symmetry direction of a point group: whether a mirror is normal
+/// to it and, in space, the highest rotation and the highest rotoinversion about it.
+///
+/// In the plane a rotation has a point and not an axis, so that only a mirror line is asked for; on
+/// a line the mirror is the point of the reflection. Given by [`Setting::symbol_positions`]. With
+/// the feature `serde`, serialized with the keys `direction`, `rotation` and `rotoinversion` (each
+/// only where it has a value) and `has_mirror`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[must_use]
@@ -285,12 +294,14 @@ pub struct DirectionElements<const N: usize> {
 }
 
 impl<const N: usize> DirectionElements<N> {
-    /// The direction, in printed order and with printed sign.
+    /// The symmetry direction, such as `[001]`. Its sign has no meaning: the elements along
+    /// `[-1-10]` are those along `[110]`.
     pub fn direction(&self) -> Uvw<N> {
         self.direction
     }
 
-    /// Whether a mirror (in the plane a mirror line, on the line the reflection) is normal to it.
+    /// Whether a mirror is normal to the direction: a mirror plane, in the plane a mirror line, on
+    /// a line the point of the reflection.
     #[must_use]
     pub fn has_mirror(&self) -> bool {
         self.has_mirror
@@ -298,14 +309,13 @@ impl<const N: usize> DirectionElements<N> {
 }
 
 impl DirectionElements<3> {
-    /// The highest order n of a rotation about the direction (n = 2, 3, 4, 6); none where no
-    /// rotation has it as its axis.
+    /// The highest n of a rotation about the direction, 2, 3, 4 or 6; `None` where there is none.
     #[must_use]
     pub fn rotation(&self) -> Option<u8> {
         self.rotation
     }
 
-    /// The highest n of a rotoinversion n̄ about the direction (n = 3, 4, 6); none where there is
+    /// The highest n of a rotoinversion n̄ about the direction, 3, 4 or 6; `None` where there is
     /// none. The rotoinversion 2̄ is the mirror normal to it ([`has_mirror`](Self::has_mirror)).
     #[must_use]
     pub fn rotoinversion(&self) -> Option<u8> {
@@ -313,24 +323,31 @@ impl DirectionElements<3> {
     }
 }
 
-/// One position of the full Hermann–Mauguin symbol of a setting along its symmetry directions,
-/// with the elements along each.
+/// One position of the Hermann–Mauguin symbol of a point group: its entry, and the symmetry
+/// directions to which it refers, each with the elements along it.
+///
+/// The full symbol `4/m 2/m 2/m` has the positions of `[001]`, of `[100]` and `[010]`, and of
+/// `[1-10]` and `[110]`. Given by [`Setting::symbol_positions`].
+///
+/// # Printed source
+///
+/// ITA 2016 Table 2.1.3.1 (p. 151), the symmetry directions of every position.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[must_use]
 pub struct SymbolPosition<const N: usize> {
-    /// The 1-based position among the sets of symmetry directions; in the plane the position after
-    /// the rotation point.
+    /// The number of the position, from 1; in the plane it counts the positions after the rotation
+    /// point.
     pub position: usize,
-    /// The entry of the Hermann–Mauguin symbol at the position, with the primes of time reversal
-    /// (`4'/m`), as the full symbol writes it in space and as the symbol along every set of
-    /// directions writes it in the plane, the `1`s that fix the orientation included (`m`, `1` of
-    /// the plane point group m, whose symbol is `1m1` along them); none where the symbol leaves the
-    /// position out (positions 2 and 3 of the class 4, position 3 of 23, whose full symbol is
-    /// `2 3`; both positions of the plane point group 4).
+    /// The entry of the full symbol at the position, such as `4/m`, `-3` or `1`, with the primes of
+    /// time reversal, `4'/m`; `None` where the symbol ends before it, as at the positions 2 and 3
+    /// of the class `4`.
+    ///
+    /// An entry `1` says that the group has no symmetry along the directions, as the last one of
+    /// `3 2 1`.
     pub symbol: Option<&'static str>,
-    /// The directions of the position (ITA 2016 Table 2.1.3.1, p. 151; for rhombohedral axes
-    /// `[111]` and `[1-10]`, `[01-1]`, `[-101]`), in printed order and with printed signs.
+    /// The symmetry directions of the position, each with the elements along it: `[100]`, `[010]`
+    /// and `[001]` for the first position of a cubic class.
     pub directions: Vec<DirectionElements<N>>,
 }
 
@@ -502,20 +519,13 @@ pub(crate) mod family {
 }
 
 impl<K: CatalogueKey + crate::catalogue::sealed::Operations> Setting<K> {
-    /// The description of each operation, in the order of [`operations`](Self::operations).
+    /// What each operation of the setting is, in the order of [`operations`](Self::operations).
     ///
-    /// - **A point group** ([`PointGroupKey`]): an [`OperationDescription`], kind, n, axis and
-    ///   sense, the data of its Seitz symbol, with its time reversal in a magnetic point group. The
-    ///   axis is the symmetry direction of the setting along it (ITA 2016 Table 2.1.3.1, p. 151),
-    ///   reversed where none of its components is positive; in the plane only a reflection has
-    ///   one, the normal of its line (ITA 2016 Tables 1.4.2.4 and 1.4.2.5, p. 53).
-    /// - **A group with translations** ([`AffineGroupKey`](crate::AffineGroupKey)): an
-    ///   [`AffineOperationDescription`], what the operation is, the data of the Seitz symbol of its
-    ///   linear part, its intrinsic translation and the location of its symmetry element, as ITA's
-    ///   block "Symmetry operations" gives them (for the plane groups ITA 2016 Chapter 2.2,
-    ///   pp. 176–192, for a centred group both sets; for the frieze groups ITC Vol. E, Part 2,
-    ///   pp. 32–38: `2 0,0`, `m 1/4,y`, `g x,0`; for the line groups D. B. Litvin, _Magnetic
-    ///   Space Groups_ (2007), Table 3-1D: `m 0`).
+    /// - An operation of a **point group** is described by the data of its Seitz symbol, an
+    ///   [`OperationDescription`]: kind, n, axis and sense.
+    /// - An operation of a **group with translations** is described by an
+    ///   [`AffineOperationDescription`], which gives besides the location of its symmetry element
+    ///   and its glide vector.
     ///
     /// ```
     /// use symcrys::crystal_classes::CrystalClass;
@@ -542,18 +552,14 @@ impl<K: CatalogueKey + crate::catalogue::sealed::Operations> Setting<K> {
 }
 
 impl<K: PointGroupKey> Setting<K> {
-    /// Every position of the Hermann–Mauguin symbol of the setting along its symmetry directions
-    /// (ITA 2016 Table 2.1.3.1, p. 151), with the entry of the full symbol at it and the elements
-    /// along each of its directions: whether a mirror is normal to it and, in space, the highest
-    /// rotation n and the highest rotoinversion n̄ (n = 3, 4, 6) about it ([`DirectionElements`]).
-    /// A triclinic class and an oblique plane point group have none. The entry of a magnetic point
-    /// group carries the primes of time reversal (`4'/m`), and a grey group has the entries of its
-    /// class, without its `1'`, which is no position; the elements count the operations with and
-    /// without time reversal alike. In the plane the positions are those after the rotation point.
-    /// On the line both groups have the one position, the direction `[1]` of the line (a rule of
-    /// the crate, as print names none): `1` with no element, `m` with its reflection. Asked of the
-    /// point groups of the catalogue: the crystal classes, the magnetic point groups, the plane
-    /// point groups and the point groups of one dimension.
+    /// The positions of the Hermann–Mauguin symbol of a point group in this setting, each with its
+    /// symmetry directions and the elements along them.
+    ///
+    /// A triclinic class, and in the plane the groups `1` and `2`, have no positions. In the plane
+    /// the positions are those after the rotation point; a point group of the line has one, the
+    /// direction `[1]` of the line. In a magnetic point group the entries carry the primes of time
+    /// reversal, `4'/m`, and a grey group has the entries of its class, without its `1'`; the
+    /// elements are those of the operations with and without time reversal alike.
     ///
     /// ```
     /// use symcrys::crystal_classes::CrystalClass;
@@ -567,9 +573,8 @@ impl<K: PointGroupKey> Setting<K> {
     /// assert!(positions[0].directions[0].has_mirror());
     /// ```
     ///
-    /// The positions are those of the conventional coordinate system of the setting
-    /// (`docs/conventions.md`, "Classifications"): the twofold axes of `321` lie along the second
-    /// set of hexagonal axes, those of `312` along the third.
+    /// The positions are those of the axes of the setting: the twofold axes of `321` lie along the
+    /// second set of hexagonal axes, those of `312` along the third.
     ///
     /// ```
     /// use symcrys::crystal_classes::CrystalClass;

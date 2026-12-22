@@ -13,16 +13,21 @@ mod text;
 
 const OPERATION: &str = "change of coordinates";
 
-/// A change of the coordinate system (P, p): the new basis is (a′, b′, c′) = (a, b, c)·P, the
-/// columns of P being the new basis vectors in the old basis (ITA 2016 eq. (1.5.1.4), p. 76), and
-/// p is the new origin in the old coordinate system (§ 1.5.1.3, p. 83). P, its inverse Q and p are
-/// exact: a change is one between coordinate systems, and a shift computed from a structure
-/// (√2 − 1) is subtracted from the points by the caller.
+/// A change of the coordinate system (P, p): to the new basis (a′, b′, c′) = (a, b, c)·P, and to
+/// the new origin at p in the old coordinates.
 ///
-/// P is not singular. Its determinant may be negative, a change from a right-handed to a
-/// left-handed coordinate system or back; ITA prefers a positive one (§ 1.5.1.2, p. 76).
+/// The columns of P are the new basis vectors in the old basis. The change gives the new
+/// coordinates of points, directions, faces and metric tensors, and an operation is changed by its
+/// method [`transformed`](crate::SymOp::transformed). P and p are exact fractions, since a change
+/// leads from one description of a lattice to another. A shift computed from a structure, such as
+/// √2 − 1, is no such fraction; it is subtracted from the points before the change. The determinant
+/// of P is not zero; where it is negative, the handedness changes.
 ///
-/// `N` is 1, 2 or 3; another dimension is refused when the program is built.
+/// A change is written and read as the new basis vectors in the old ones, followed by the shift of
+/// origin: `a-b,a+b,2c;0,0,1/2`. `N` is 1, 2 or 3; another dimension is refused when the program is
+/// built.
+// (P, p) as ITA 2016 defines it: the new basis eq. (1.5.1.4), p. 76, the new origin § 1.5.1.3,
+// p. 83. ITA prefers a positive determinant (§ 1.5.1.2, p. 76); the crate takes either sign.
 #[derive(Debug, Clone, Copy, PartialEq)]
 #[must_use]
 pub struct CoordinateChange<const N: usize> {
@@ -32,12 +37,11 @@ pub struct CoordinateChange<const N: usize> {
 }
 
 impl<const N: usize> CoordinateChange<N> {
-    /// The change (P, p), exact.
+    /// The change of the matrix P, `linear`, and the shift of origin p, `shift`.
     ///
     /// # Errors
     ///
-    /// [`Error::Singular`] where det P = 0, decided exactly for every P; [`Error::Overflow`] where
-    /// an entry of Q = P⁻¹ does not fit.
+    /// [`Error::Singular`] where det P = 0; [`Error::Overflow`] where an entry of P⁻¹ does not fit.
     pub fn new(linear: Matrix<Rational, N>, shift: Vector<Rational, N>) -> Result<Self> {
         crate::error::named("CoordinateChange::new", || {
             let inverse = linear.inverse().map_err(|e| match e {
@@ -54,7 +58,7 @@ impl<const N: usize> CoordinateChange<N> {
         })
     }
 
-    /// The change of basis (P, 0), the origin kept.
+    /// The change of basis (P, 0), which keeps the origin.
     ///
     /// # Errors
     ///
@@ -65,8 +69,10 @@ impl<const N: usize> CoordinateChange<N> {
         })
     }
 
-    /// The change (P, p) read from floating point within [`EPSILON`](crate::EPSILON), as
-    /// [`read_with`](Self::read_with) reads it.
+    /// The change of a matrix P and a shift of origin in floating point, read as fractions within
+    /// the tolerance [`EPSILON`](crate::EPSILON), 10⁻⁵.
+    ///
+    /// Which number is read as which fraction is stated at [`read_with`](Self::read_with).
     ///
     /// # Errors
     ///
@@ -77,31 +83,29 @@ impl<const N: usize> CoordinateChange<N> {
         })
     }
 
-    /// The change (P, p) read from floating point within `tolerance`. An entry of P is the fraction
-    /// it is written to rounding (within
-    /// [`WRITTEN_FRACTION_EPSILON`](crate::tolerances::WRITTEN_FRACTION_EPSILON), 2/3 as
-    /// 0.6666666667), else the simplest fraction within `tolerance` (0.3333333 is 1/3 at the
-    /// default), which must have a denominator of at most tolerance^(−1/3) (46 at 10⁻⁵): P is a
-    /// change between lattice bases, as in ITA, whose entries are fractions such as 1/2 and 1/3,
-    /// and an entry such as cos 30° meets a fraction of a larger denominator by chance. A third or
-    /// a sixth rounded to two or three places (0.333, 0.17) is no fraction written to rounding: it
-    /// is the third or sixth where that lies within `tolerance` (0.333 is 1/3 at 10⁻³), whatever
-    /// the bound of the denominators, and otherwise refused, never the decimal. Each decision is
-    /// exact on the binary values of the numbers and the tolerance.
+    /// The change of a matrix P and a shift of origin in floating point, read as fractions, the
+    /// entries of P within a tolerance.
     ///
-    /// Each component of the origin shift is the fraction it is written to rounding (1/4,
-    /// 0.3333333333; `docs/conventions.md`, "Fractions written to rounding"); a third or a sixth
-    /// rounded to two or three places, which may be that or the decimal, is refused.
+    /// - An entry of P is the fraction it is written to rounding, within 10⁻⁹ and with a
+    ///   denominator of at most 1000: 0.6666666667 is 2/3. Otherwise it is the simplest fraction
+    ///   within `tolerance` with a denominator of at most tolerance^(−1/3), 46 at 10⁻⁵: 0.666667 is
+    ///   2/3 as well. A number that is no such fraction, such as 0.8660254, the cosine of 30°, is
+    ///   refused.
+    /// - A component of the shift is the fraction it is written to rounding, 0.25 or 0.3333333333,
+    ///   and any other number is refused.
+    /// - A third or a sixth rounded to two or three decimals, such as 0.33 or 0.167, could be meant
+    ///   as the decimal. In P it is the third or the sixth where that lies within `tolerance`,
+    ///   0.333 at 10⁻³, and is refused otherwise; in the shift it is refused.
+    ///
+    /// The full rules: `docs/conventions.md`, "Fractions written to rounding" and "Changes of
+    /// coordinates".
     ///
     /// # Errors
     ///
-    /// [`Error::NotFinite`] for a number that is not finite; [`Error::NotRational`] for an entry
-    /// of P without a fraction of a denominator at most tolerance^(−1/3) within the tolerance, or
-    /// that is a third or a sixth rounded to two or three places farther from it than the
-    /// tolerance; [`Error::NotWrittenFraction`] for a component of the shift that is no fraction
-    /// written to rounding, a rounded third or sixth among them; [`Error::Overflow`] for an entry
-    /// of P or a component of the shift of 2⁶³ or more in magnitude, or an inverse Q that does not
-    /// fit; [`Error::Singular`] where det P = 0.
+    /// [`Error::NotRational`] for an entry of P that is no such fraction;
+    /// [`Error::NotWrittenFraction`] for such a component of the shift; [`Error::NotFinite`] for a
+    /// number that is not finite; [`Error::Singular`] where det P = 0; [`Error::Overflow`] for an
+    /// entry of P, of P⁻¹ or of the shift that does not fit.
     pub fn read_with(
         linear: Matrix<f64, N>,
         shift: Vector<f64, N>,
@@ -172,7 +176,7 @@ impl<const N: usize> CoordinateChange<N> {
         })
     }
 
-    /// The identity (I, 0).
+    /// The identity, which changes neither the basis nor the origin.
     pub fn identity() -> Self {
         assert_small::<N>();
         Self {
@@ -182,29 +186,29 @@ impl<const N: usize> CoordinateChange<N> {
         }
     }
 
-    /// P, the new basis vectors in the old basis as columns.
+    /// The matrix P, whose columns are the new basis vectors in the old basis.
     #[must_use]
     pub const fn linear_part(&self) -> &Matrix<Rational, N> {
         &self.linear
     }
 
-    /// Q = P⁻¹, the old basis vectors in the new basis as columns.
+    /// The matrix P⁻¹, whose columns are the old basis vectors in the new basis.
     #[must_use]
     pub const fn inverse_linear_part(&self) -> &Matrix<Rational, N> {
         &self.inverse
     }
 
-    /// p, the new origin in the old coordinate system.
+    /// The shift of origin p, the new origin in the old coordinates.
     #[must_use]
     pub const fn origin_shift(&self) -> &Vector<Rational, N> {
         &self.shift
     }
 
-    /// The change back, (Q, q) = (P⁻¹, −P⁻¹p) (ITA 2016 § 1.5.1.3, p. 83).
+    /// The change back, (P⁻¹, −P⁻¹p).
     ///
     /// # Errors
     ///
-    /// [`Error::Overflow`] where a component of q does not fit.
+    /// [`Error::Overflow`] where a component of the shift does not fit.
     pub fn inverse(&self) -> Result<Self> {
         crate::error::named("CoordinateChange::inverse", || {
             Ok(Self {
@@ -215,8 +219,11 @@ impl<const N: usize> CoordinateChange<N> {
         })
     }
 
-    /// This change followed by `next`, given in the coordinates this one leads to:
-    /// (P, p) then (P′, p′) is (P·P′, p + P·p′).
+    /// This change followed by `next`, which is given in the coordinates to which this one leads:
+    /// (P, p) followed by (P′, p′) is (PP′, p + Pp′).
+    ///
+    /// Changes are composed from left to right, the first step first, whereas the product of two
+    /// operations ([`SymOp::compose`](crate::SymOp::compose)) applies the right one first.
     ///
     /// # Errors
     ///
@@ -247,28 +254,29 @@ impl<const N: usize> CoordinateChange<N> {
 /// within the range of `f64` is given even where a plain computation would overflow or underflow
 /// on the way.
 impl<const N: usize> CoordinateChange<N> {
-    /// The coordinates x′ = Q(x − p) of a point x (ITA 2016 eq. (1.5.1.7), p. 83), exact or in
-    /// floating point ([`Real`]).
+    /// The new coordinates of a point, x′ = P⁻¹(x − p): exact for fractions, in floating point for
+    /// `f64`.
     ///
     /// # Errors
     ///
-    /// [`Error::Overflow`] where an exact component does not fit; [`Error::NotFinite`] for a
-    /// coordinate in floating point that is not finite; [`Error::OutOfRange`] where a component
-    /// in floating point exceeds the range of `f64` or a non-zero one underflows to zero.
+    /// [`Error::Overflow`] where an exact coordinate does not fit. For a point in floating point,
+    /// [`Error::NotFinite`] for a coordinate that is not finite; [`Error::OutOfRange`] where a new
+    /// coordinate exceeds the range of `f64`, or is not zero and would round to zero.
     pub fn point<T: Real>(&self, x: Vector<T, N>) -> Result<Vector<T, N>> {
         crate::error::named("CoordinateChange::point", || {
+            // x′ = P⁻¹(x − p): ITA 2016 eq. (1.5.1.7), p. 83.
             T::image_of_difference(&self.inverse, x, &self.shift, OPERATION)
         })
     }
 
-    /// The coefficients `[uvw]′ = Q[uvw]` of a vector of direct space in the new basis
-    /// ([`DirectVector`]): of a lattice direction [`Uvw`](crate::Uvw) or an exact vector, an
-    /// exact [`Vector<Rational, N>`]; of a vector in floating point, a [`Vector<f64, N>`]. The
-    /// origin shift does not change them (ITA 2016 eq. (1.5.2.3), p. 83). The coefficients of a
-    /// lattice direction are integers where Q is an integer matrix, and in general fractions: a
-    /// vector of the old basis vectors with integer coefficients need not have integer
-    /// coefficients in the new ones. They are neither scaled nor rounded; the coprime integers
-    /// along them, the lattice direction `[uvw]′`, are the caller's to take.
+    /// The coefficients of a direction in the new basis, `[uvw]′ = P⁻¹[uvw]`, which a shift of
+    /// origin does not change.
+    ///
+    /// The direction is a [`Uvw`](crate::Uvw) or a vector by its coefficients in the old basis
+    /// ([`DirectVector`]); the result is exact for a `Uvw` and for fractions, and in floating point
+    /// for `f64`. It is the same vector, with its length, so that its coefficients are in general
+    /// fractions and not coprime: with a cell doubled along a, `[100]` becomes 1/2,0,0. The indices
+    /// of the lattice direction are the coprime integers in this ratio.
     ///
     /// ```
     /// use symcrys::{CoordinateChange, Hkl, Matrix, Rational, Uvw, Vector};
@@ -292,37 +300,40 @@ impl<const N: usize> CoordinateChange<N> {
     /// As [`point`](Self::point).
     pub fn direction<U: DirectVector<N>>(&self, uvw: U) -> Result<Vector<U::Number, N>> {
         crate::error::named("CoordinateChange::direction", || {
+            // [uvw]′ = P⁻¹[uvw]: ITA 2016 eq. (1.5.2.3), p. 83.
             uvw.image(&self.inverse, OPERATION)
         })
     }
 
-    /// The coefficients (hkl)′ = (hkl)P of a vector of reciprocal space in the new reciprocal
-    /// basis ([`ReciprocalVector`]): of the Miller indices of a face [`Hkl`](crate::Hkl) or an
-    /// exact vector, an exact [`Vector<Rational, N>`]; of a vector in floating point, a
-    /// [`Vector<f64, N>`]. The origin shift does not change them (ITA 2016 eq. (1.5.2.2), p. 83).
-    /// The coefficients of a face are integers where P is an integer matrix, and in general
-    /// fractions. They are neither scaled nor rounded; the coprime integers along them, the
-    /// Miller indices of the face in the new basis, are the caller's to take. An example is that
-    /// of [`direction`](Self::direction).
+    /// The coefficients of a face in the new reciprocal basis, (hkl)′ = (hkl)P, which a shift of
+    /// origin does not change.
+    ///
+    /// The face is an [`Hkl`](crate::Hkl) or a vector by its coefficients in the old reciprocal
+    /// basis ([`ReciprocalVector`]); the result is exact for an `Hkl` and for fractions, and in
+    /// floating point for `f64`. It is the same vector of reciprocal space, so that its
+    /// coefficients are in general fractions and not coprime: with a cell doubled along a, (100)
+    /// becomes 2,0,0. The Miller indices of the face are the coprime integers in this ratio. An
+    /// example is that of [`direction`](Self::direction).
     ///
     /// # Errors
     ///
     /// As [`point`](Self::point).
     pub fn face<H: ReciprocalVector<N>>(&self, hkl: H) -> Result<Vector<H::Number, N>> {
         crate::error::named("CoordinateChange::face", || {
+            // (hkl)′ = (hkl)P: ITA 2016 eq. (1.5.2.2), p. 83.
             hkl.image(&self.linear.transpose(), OPERATION)
         })
     }
 
-    /// The metric tensor G′ = `PᵀGP` (ITA 2016 eq. (1.5.2.4), p. 84): entry (i, j) is
-    /// `Σ_k P_ki · (Σ_l G_kl · P_lj)`, and for a symmetric G the entries below the diagonal are those
-    /// above it, so that G′ is symmetric.
+    /// The metric tensor in the new basis, G′ = `PᵀGP`, of the metric tensor `g` in the old one.
     ///
     /// # Errors
     ///
-    /// As [`point`](Self::point).
+    /// [`Error::NotFinite`] for an entry that is not finite; [`Error::OutOfRange`] where an entry
+    /// of G′ exceeds the range of `f64`, or is not zero and would round to zero.
     pub fn metric(&self, g: &Matrix<f64, N>) -> Result<Matrix<f64, N>> {
         crate::error::named("CoordinateChange::metric", || {
+            // G′ = PᵀGP: ITA 2016 eq. (1.5.2.4), p. 84.
             let operation = OPERATION;
             let mut ge = [[Ext::ZERO; N]; N];
             for (row, g_row) in ge.iter_mut().zip(g.rows()) {
