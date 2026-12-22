@@ -9,7 +9,8 @@ translations. Directions, faces and crystal forms are questions of these matrice
 Wyckoff positions are questions of positions, which symcrys answers by the one rule it applies to
 every rank of lattice, the point groups included. The magnetic point groups answer these questions
 but that of the crystal forms, each operation with its time reversal ([Magnetic point
-groups](magnetic-point-groups.md)).
+groups](magnetic-point-groups.md)); a point group given by a list of its operations or by matrices
+is the subject of [Groups of your own](own-groups.md).
 
 The examples follow low-temperature α-quartz, whose space groups P3₁21 and P3₂21 (ITA 2016, p. 33)
 have the point group 32, here in its standard setting `321` with hexagonal axes, which ITA prints

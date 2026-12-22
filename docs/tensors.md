@@ -17,10 +17,11 @@ also be more symmetric than the crystal (§ 1.1.4.2, p. 11).
 
 A form is a question of a point group of three dimensions: of a crystal class, of a magnetic point
 group ([Magnetic point groups](magnetic-point-groups.md)), or of a group of Cartesian operations
-that the caller gives. A form depends on the orientation of the group and is asked of a setting;
-whether the group allows a property at all does not, and is asked of the key. The tensors of a space
-group are those of its point group, since a translation changes no component of a tensor ([Groups
-with translations, "The point group as a
+that the caller gives ([Groups of your own, "Matrices in a Cartesian
+frame"](own-groups.md#matrices-in-a-cartesian-frame)). A form depends on the orientation of the
+group and is asked of a setting; whether the group allows a property at all does not, and is asked
+of the key. The tensors of a space group are those of its point group, since a translation changes
+no component of a tensor ([Groups with translations, "The point group as a
 map"](groups-with-translations.md#the-point-group-as-a-map)).
 
 Which group it is depends on the magnetic order of the crystal:
@@ -328,11 +329,12 @@ form is not empty.
 The property tensors of a crystal without magnetic order are asked of the point group of its space
 group. The families with translations that symcrys has as keys are those of the line and the plane,
 whose point groups have no tensors of space; a space group is given by its operations, and its point
-group identified as a crystal class. The example takes the general position of P3₁21, a space group
-of low-temperature α-quartz (ITA 2006, p. 511). The setting is `321`, so that the form of a tensor
-is that of this setting; where the identified group has no setting, the form of the standard setting
-does not refer to the frame of the caller. The form in that frame is then asked of a group of
-Cartesian operations, the matrices of the linear parts in it, as above.
+group identified as a crystal class ([Groups of your own](own-groups.md)). The example takes the
+general position of P3₁21, a space group of low-temperature α-quartz (ITA 2006, p. 511). The setting
+is `321`, so that the form of a tensor is that of this setting; where the identified group has no
+setting, the form of the standard setting does not refer to the frame of the caller. The form in
+that frame is then asked of a group of Cartesian operations, the matrices of the linear parts in it,
+as above.
 
 ```{example} properties_of_a_space_group
 ```

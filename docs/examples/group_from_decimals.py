@@ -1,18 +1,32 @@
-"""Operations as another program writes them, integer matrices with translations in decimals: the
-operations (2) and (4) of P3₁21 (ITA 2006 p. 511), read as fractions, and the group they generate."""
+"""The operations of P3₁21 (ITA 2006 p. 511) as another program writes them: integer matrices with
+translations in floating point, and triplets with rounded decimals. Each list is the whole group."""
 
-from symcrys import AffineGroup, CoordinateChange, SymOp
+from symcrys import AffineGroup, NotWrittenTranslationError, SymOp
 
-identity = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
-operations = []
-for linear, translation in [
-    ([[0, -1, 0], [1, -1, 0], [0, 0, 1]], [0.0, 0.0, 0.3333333333]),
+THIRD, TWO_THIRDS = 0.3333333333333333, 0.6666666666666666
+matrices = [
+    ([[1, 0, 0], [0, 1, 0], [0, 0, 1]], [0.0, 0.0, 0.0]),
+    ([[0, -1, 0], [1, -1, 0], [0, 0, 1]], [0.0, 0.0, THIRD]),
+    ([[-1, 1, 0], [-1, 0, 0], [0, 0, 1]], [0.0, 0.0, TWO_THIRDS]),
     ([[0, 1, 0], [1, 0, 0], [0, 0, -1]], [0.0, 0.0, 0.0]),
+    ([[1, -1, 0], [0, -1, 0], [0, 0, -1]], [0.0, 0.0, TWO_THIRDS]),
+    ([[-1, 0, 0], [-1, 1, 0], [0, 0, -1]], [0.0, 0.0, THIRD]),
+]
+triplets = "x,y,z -y,x-y,z+0.333 -x+y,-x,z+0.667 y,x,-z x-y,-y,-z+0.667 -x,-x+y,-z+0.333"
+for name, operations in [
+    ("matrices", [SymOp.read(linear, translation) for linear, translation in matrices]),
+    ("triplets", [SymOp.parse(triplet, affine=True) for triplet in triplets.split()]),
 ]:
-    # A shift of the origin is read as fractions, and any other number refused.
-    fractions = CoordinateChange.read(identity, translation).origin_shift()
-    operations.append(SymOp(linear, fractions))
-group = AffineGroup(operations)
-print(f"read: {'; '.join(str(op) for op in operations)}")
-print(f"generated: {'; '.join(str(op) for op in group.reduced_operations())}")
-print(f"point group {group.point_group().key()}")
+    group = AffineGroup(operations)
+    complete = "complete" if group.is_complete() else "not complete"
+    print(f"{name}: {'; '.join(str(op) for op in group.reduced_operations())}")
+    point_group = group.point_group()
+    print(f"  {complete}, point group {point_group.key()}, setting {point_group.setting()}")
+
+for z in [0.33, 0.337]:
+    try:
+        SymOp.read(matrices[1][0], [0.0, 0.0, z])
+    except NotWrittenTranslationError as error:
+        print(f"{error.value} is refused")
+    else:
+        raise AssertionError("the decimal stands for no fraction")
