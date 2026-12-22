@@ -4,18 +4,19 @@ A group with translations is a group of operations (W, w) whose translation part
 modulo a lattice of rank r ≥ 1 ([Families and keys](families.md)). symcrys has three such
 families: the 17 plane groups (`PlaneGroup`, a lattice of the plane), the 7 frieze groups
 (`FriezeGroup`, translations along a only) and the 2 line groups (`LineGroup`, the space groups of
-one dimension). Each group has one setting, that of the International Tables: ITA 2016 Chapter 2.2
-for the plane groups, ITC Vol. E Part 2 for the frieze groups. The examples of this chapter follow
+one dimension). Each group has one setting, that of its print source: ITA 2016 Chapter 2.2 for the
+plane groups, ITC Vol. E Part 2 for the frieze groups, and ITA 2016 § 2.1.3.16 with D. B. Litvin,
+_Magnetic Space Groups_ (2007), Table 3-1D, for the line groups. The examples of this chapter follow
 the plane group `p4gm` (ITA 2016 p. 187) and, where a frieze group shows what the plane groups do
 not, a frieze group of ITC Vol. E.
 
 ## A group from its point group and its translations
 
 A setting of a group with translations is built from its lattice, its centring translations and
-its selected generators (W, w), those that ITA prints under "Generators selected": the linear
-parts W are operations of its point group, the translation parts w its own. The operations it
-generates, modulo the lattice, are those of the general position, for a centred group the
-(0,0)+ set followed by the (1/2,1/2)+ set.
+its selected generators (W, w), for the plane and the frieze groups those that ITA 2016 and ITC
+Vol. E print under "Generators selected": the linear parts W are operations of its point group,
+the translation parts w its own. The operations it generates, modulo the lattice, are those of the
+general position, for a centred group the (0,0)+ set followed by the (1/2,1/2)+ set.
 
 ```{example} group_with_translations
 ```
@@ -165,7 +166,8 @@ modulo the lattice, each with the lattice translation t for which W·x + w + t =
 (W, w + t) fix the point itself: they form the site-symmetry group, a group of affine operations,
 whose linear parts form a point group, identified as a point group of the catalogue. The
 multiplicity is the order of the group modulo the lattice over that of the site symmetry; the
-Wyckoff position of the point is the one whose orbit holds the points its site symmetry fixes. A
+Wyckoff position of the point is the one whose orbit holds the fixed set of its site symmetry
+([`docs/conventions.md`, "Wyckoff positions"](https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md#wyckoff-positions)). A
 point of a frieze group is taken modulo a only, its y as it is. The example asks for three points
 of `p4gm`: the origin, of position 2a `4..`; 1/2,0, of position 2b `2.mm`; and 1/4,3/4, the point
 x = 1/4 of position 4c `..m`, x,x+1/2 (ITA 2016 p. 187).
@@ -183,7 +185,8 @@ x = 1/4 of position 4c `..m`, x,x+1/2 (ITA 2016 p. 187).
 `SiteSymmetry<Vector<Rational, N>, AffineOp<N>>`, whose fields are `site`, the point modulo the
 lattice, `operations`, indices into `operations()`, `translations`, each a `Vector<i64, N>`,
 `group`, the operations (W, w + t), `multiplicity` and `is_general`; `point_group()` gives an
-`Identified` of the family of the point groups. `wyckoff_position(x)` gives the `&WyckoffPosition<N>` of the point.
+`Identified` of the family of the point groups. `wyckoff_position(x)` gives the
+`&WyckoffPosition<N>` of the point.
 ````
 
 ````{tab-item} Python
@@ -329,16 +332,14 @@ point, which also takes the options `{ latticeBasis, tolerance }`.
 
 ## Asymmetric units
 
-The asymmetric unit of a group with translations is the one its family prints: for the plane
-groups ITA 2016 Chapter 2.2 (§ 2.1.3.8, pp. 159–160), for the frieze groups ITC Vol. E Part 2
-(§ 1.2.8.1, p. 15), for the line groups Litvin, _Magnetic Space Groups_ (2007), Table 3-1D. Its
-inequalities a·x ≤ c are given in the printed order, a double inequality as one per bound, the
-lower first; the region they bound is computed from them: its vertices, its facets and, where it is
-unbounded, its directions. A point group has no asymmetric unit. The example prints the units of
-`p4gm` (0 ≤ x ≤ 1/2; 0 ≤ y ≤ 1/2; y ≤ 1/2 − x, ITA 2016 p. 187), of `p6mm`, whose vertices
-ITA 2016 prints on p. 192, and of the frieze group `p11m` (0 ≤ x ≤ 1; 0 ≤ y, ITC Vol. E p. 35),
-unbounded along b. The conventions state the order of the vertices and the choice of those of an
-unbounded unit, in
+The asymmetric unit of a group with translations is the one its family prints, given by its
+inequalities (a,b)·(x,y) ≤ c; the region they bound is computed from them: its vertices, its
+facets and, where it is unbounded, its directions. A printed double inequality is two of them, so
+that 0 ≤ x ≤ 1/2 is (−1,0)·(x,y) ≤ 0 and (2,0)·(x,y) ≤ 1. A point group has no asymmetric unit.
+The example prints the units of `p4gm` (0 ≤ x ≤ 1/2; 0 ≤ y ≤ 1/2; y ≤ 1/2 − x, ITA 2016 p. 187),
+of `p6mm`, whose vertices ITA 2016 prints on p. 192, and of the frieze group `p11m` (0 ≤ x ≤ 1;
+0 ≤ y, ITC Vol. E p. 35), unbounded along b. The print sources, the order of the inequalities and
+of the vertices, and the vertices of an unbounded unit are stated in
 [`docs/conventions.md`, "Asymmetric units"](https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md#asymmetric-units).
 
 ```{example} asymmetric_units
