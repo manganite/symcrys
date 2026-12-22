@@ -18,13 +18,9 @@ in Table 3.2.3.2 (p. 754).
 
 A setting of a point group lists its operations in the order of the general position of ITA, each
 written as the coordinate triplet of the image of x, y, z, and the generators from which that order
-is built; what an operation is and what it answers is shown in
-[Operations and changes of coordinates](operations.md). The order and the text form are stated in the
-conventions,
-[`docs/conventions.md`, "Operations and their order"](https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md#operations-and-their-order)
-and
-["Text form of operations"](https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md#text-form-of-operations);
-the operations, their matrices and what they describe are documented at
+is built; what an operation is, its text form and the order of the operations are shown in
+[Operations and changes of coordinates](operations.md); the operations, their matrices and what they
+describe are documented at
 <a href="rust/symcrys/struct.Setting.html#method.operations">the operations of a setting</a>.
 
 ```{example} point_group_operations

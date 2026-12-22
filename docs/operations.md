@@ -13,8 +13,8 @@ determinant 1 or −1, and w its translation part, a column of fractions. It has
 space, 1, 2 or 3. A point operation, an operation of a [point group](point-groups.md), has no
 translation part, and carries x to Wx; an operation of a [group with
 translations](groups-with-translations.md) always has one, also where it is zero. An operation of a
-magnetic group tells besides whether it is combined with time reversal. These are the kinds of
-operations: with a translation part or without, with a time-reversal part or without.
+magnetic group tells besides whether it is combined with time reversal. An operation thus has up to
+three parts: the linear part always, a translation part and a time-reversal part or not.
 
 ```{example} operation_parts
 ```
@@ -27,9 +27,10 @@ operations: with a translation part or without, with a time-reversal part or wit
 
 `SymOp<N, T, W>` is an operation of dimension `N` whose time-reversal part `T` is `NonMagnetic`, the
 default, or `Magnetic`, and whose translation part `W` is `()` or a `Vector<Rational, N>`; the
-aliases `PointOp<N, T>` and `AffineOp<N, T>` name the two kinds of translation part. It is made by
-`SymOp::new(linear, translation, time_reversal)` or, for the identity, by `SymOp::identity()`, and
-answers `linear_part()`, `translation_part()`, `time_reversal()` and `has_time_reversal()`.
+aliases `PointOp<N, T>` and `AffineOp<N, T>` name an operation without and with a translation part.
+It is made by `SymOp::new(linear, translation, time_reversal)` or, for the identity, by
+`SymOp::identity()`, and answers `linear_part()`, `translation_part()`, `time_reversal()` and
+`has_time_reversal()`.
 ````
 
 ````{tab-item} Python
@@ -67,8 +68,8 @@ magnetic moment `[u,v,w]` after its coordinates. The forms that are written and 
 the conventions,
 [`docs/conventions.md`, "Text form of operations"](https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md#text-form-of-operations).
 
-The text gives the dimension of the operation, and the program says which kind it reads: `x,y,z` is
-the identity of a point group and of a group with translations. A text of another kind is refused.
+The text gives the dimension of the operation, and the program says which parts it reads: `x,y,z` is
+the identity of a point group and of a group with translations. A text with other parts is refused.
 
 ```{example} operation_text
 ```
@@ -79,16 +80,16 @@ the identity of a point group and of a group with translations. A text of anothe
 ````{tab-item} Rust
 :sync: rust
 
-The type that is read states the kind and the dimension: `"-x,-y,z+1/2".parse::<AffineOp<3>>()`,
+The type that is read states the parts and the dimension: `"-x,-y,z+1/2".parse::<AffineOp<3>>()`,
 `"y,x".parse::<PointOp<2>>()`, and with `Magnetic` as the second parameter an operation of a
-magnetic group. A text of another kind is `Err(Error::Parse { input, expected, .. })`.
+magnetic group. A text with other parts is `Err(Error::Parse { input, expected, .. })`.
 ````
 
 ````{tab-item} Python
 :sync: python
 
 `SymOp.parse(text)` reads a point operation, `SymOp.parse(text, affine=True)` one with a translation
-part, and `magnetic=True` an operation of a magnetic group. A text of another kind raises
+part, and `magnetic=True` an operation of a magnetic group. A text with other parts raises
 `ParseError`, whose message says how the text is read.
 ````
 
@@ -96,7 +97,7 @@ part, and `magnetic=True` an operation of a magnetic group. A text of another ki
 :sync: typescript
 
 `SymOp.parse(text)` reads a point operation, `SymOp.parse(text, { affine: true })` one with a
-translation part, and `{ magnetic: true }` an operation of a magnetic group. A text of another kind
+translation part, and `{ magnetic: true }` an operation of a magnetic group. A text with other parts
 throws a `SymcrysError` of the kind `'Parse'`, whose message says how the text is read.
 ````
 `````
@@ -105,14 +106,15 @@ throws a `SymcrysError` of the kind `'Parse'`, whose message says how the text i
 
 A [setting](settings.md) gives its operations and its generators as such operations: of a point
 group all of them, of a [group with translations](groups-with-translations.md) one for each class
-modulo the translations by its basis vectors, those of a centred group with the centring
-translations. Both lists have a fixed order. For a setting that ITA prints, the operations have the
-numbers (1), (2), … of its general position, and the generators are those that it selects, without
-the identity and the translations by the basis vectors, which it lists before them: (2), (3) and (5)
-for the crystal class `-42m`, as ITA selects them for the space group `P-42m` (5th ed. (2006), p.
-407), and for the plane group `p4gm` (ITA 2016 p. 187). The rule of the order is stated in the
-conventions,
-[`docs/conventions.md`, "Operations and their order"](https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md#operations-and-their-order).
+modulo the lattice translations of its axes, a centred group with its centring translations. Both
+lists have a fixed order. For a setting that ITC prints, the operations have the numbers (1), (2), …
+of its general position, and the generators are those selected there, without the identity and the
+lattice translations of the axes, which are listed before them: (2), (3) and (5) for the crystal
+class `-42m`, as ITA selects them for the space group `P-42m` (5th ed. (2006), p. 407), and for the
+plane group `p4gm` (ITA 2016 p. 187). The rules are stated in the conventions, of the order in
+[`docs/conventions.md`, "Operations and their order"](https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md#operations-and-their-order),
+of the generators, also for a setting that is not printed, in
+["Settings"](https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md#settings).
 
 ```{example} operations_of_a_setting
 ```
@@ -231,19 +233,20 @@ the first seven are (2), (3), (5), (9), (11), (13) and (16) of the block "Symmet
 P4₂/mnm (ITA, 5th ed. (2006), p. 468), where ITA writes `4⁺(0,0,1/2) 0,1/2,z` for (3); the eighth is
 the translation by a.
 
-The location is that of the operation as it is given: followed by a lattice translation, an
-operation has its element elsewhere. In space the element is the one ITA prints, and its coordinates
-are at times written otherwise; the conventions state the rule in "Axes of operations", "Locations
-of operations with translations".
+The location is that of the operation as it is given. Followed by a lattice translation, an
+operation can have its element elsewhere, or on the same element another screw or glide vector:
+`-x,-y,z+1` is a screw rotation about the axis of `-x,-y,z`, and `-x+1,-y,z` a rotation about
+1/2,0,z. In space the element is the one ITA prints, and its coordinates are at times written
+otherwise; the conventions state the rule in "Axes of operations", "Locations of operations with
+translations".
 
-The settings of the plane, frieze and line groups describe their operations, with the axes as in
-print. The example describes operations by themselves, without a setting. No symmetry direction then
-tells the sign of an axis or a normal: it is the one with its first non-zero component positive. In
-the plane this gives the Seitz symbol of print, in space at times the opposite axis with the
-opposite sense: `z,-x,-y` is `3-_1-11` described by itself, and `3+_-11-1`, the symbol of ITA 2016
-Table 1.4.2.1 (p. 52), described by the setting of `m-3m`. The seven operations of P4₂/mnm have axes
-and normals whose first non-zero component is positive in print as well, so that their symbols
-agree.
+The settings of the plane, frieze and line groups describe their operations as well. The example
+describes operations by themselves, without a setting. No symmetry direction then tells the sign of
+an axis or a normal: it is the one with its first non-zero component positive. In the plane this
+gives the Seitz symbol of print, in space at times the opposite axis with the opposite sense:
+`z,-x,-y` is `3-_1-11` described by itself, and `3+_-11-1`, the symbol of ITA 2016 Table 1.4.2.1 (p.
+52), described by the setting of `m-3m`. The axes and normals of the seven operations of P4₂/mnm
+have a positive first non-zero component in print as well, so that their symbols agree.
 
 ```{example} affine_operation_descriptions
 ```
@@ -330,9 +333,9 @@ is (P⁻¹, −P⁻¹p) (ITA 2016 eq. (1.5.1.7), p. 83).
 With Q = P⁻¹, a point x has the new coordinates Q(x − p), a direction the coefficients Q[uvw] and a
 face the coefficients (hkl)P; a cell is changed through its metric tensor G, the scalar products of
 its basis vectors, which becomes PᵀGP. Of these, only points depend on the origin shift. The example
-carries the cubic phase of GeTe over: Ge and Te come to 0,0,1/4 and 0,0,3/4, the direction [111]
-becomes the c axis, and the metric tensor is that of a hexagonal cell with a² = a_c²/2 and c² =
-3a_c², a_c the edge of the cubic cell.
+describes the cubic phase of GeTe on hexagonal axes: Ge and Te have the coordinates 0,0,1/4 and
+0,0,3/4, the direction [111] lies along c, and the metric tensor is that of a hexagonal cell with
+a² = a_c²/2 and c² = 3a_c², a_c the edge of the cubic cell.
 
 The coefficients of a direction and of a face are given as the change makes them, in general
 fractions and not coprime: the face (111) has the coefficients 0,0,3, three times the indices of the
@@ -347,7 +350,8 @@ An operation (W, w) is in the new coordinate system the operation with the parts
 Q(w + (W − I)p). The example changes operations with a new basis and with a new origin, as ITA 2016
 does in § 1.5.3.2 (pp. 89–90): the operations (2) and (4) of P2₁/c from the unique axis b to the
 unique axis c, where the symbol is P112₁/a, and two generators of I4₁/amd from origin choice 1 to
-origin choice 2.
+origin choice 2. From the new origin p an operation has the translation part zero exactly where it
+fixes p.
 
 ```{example} changed_operations
 ```
@@ -391,14 +395,13 @@ floating point for an array of `number`. `transformed(change)` of an operation c
 
 ### What is refused
 
-A P whose columns are linearly dependent is no change of basis. An operation is carried only into a
+A P whose columns are linearly dependent is no change of basis. An operation is described only in a
 basis in which its linear part is an integer matrix, so that it keeps the lattice of the new basis
 vectors: a fourfold rotation about c does not keep the lattice of a cell doubled along a. A point
 operation acts about the origin and stays a point operation, so that a change with an origin shift
-is refused for it. An operation with a translation part is described from the new origin: the
-operation stays the same, and its translation part becomes w′ = Q(w + (W − I)p), which is zero
-exactly where the operation fixes the new origin p. In the example the twofold rotation about 0,0,z
-has, from an origin at 1/2,0,0, the translation part −1,0,0.
+is refused for it. The same operation with a translation part is described from the new origin: in
+the example the twofold rotation about 0,0,z has, from an origin at 1/2,0,0, the translation part
+−1,0,0.
 
 ```{example} change_refusals
 ```
@@ -482,12 +485,14 @@ basis lies in the frame is stated for every coordinate system in the conventions
 [`docs/conventions.md`, "Cartesian frame"](https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md#cartesian-frame).
 B is not the cell of a crystal: its edges have length 1, for rhombohedral axes those of the
 hexagonal cell, and for a monoclinic or triclinic setting a, b and c lie along x, y and z. The
-matrices R of the settings do not depend on the lengths of the edges that the class admits, nor, for
-a monoclinic or triclinic class, on its angles, as the conventions show. The basis of a crystal's
-own cell is made from its cell parameters, as
-[Lattices and the classifications](lattices.md) shows; the reference of the crate states its frame at
+matrices R do not depend on the parameters of the cell, neither on its edges nor on an angle that
+the class leaves free, as the conventions show. The basis of a crystal's own cell is made from its
+cell parameters, as [Lattices and the classifications](lattices.md) shows, in a frame that the
+reference of the crate states at
 <a href="rust/symcrys/lattices/struct.CellParameters.html#method.lattice_basis">the lattice basis of a
-cell</a>.
+cell</a>. The matrices R of a setting hold in that frame too, except on rhombohedral axes: there the
+setting has the threefold axis along z, the cell its own a along x, so that R of the one does not go
+with B of the other.
 
 For `321`, with hexagonal axes, a lies along x, c along z, and b at 120° from a. The Cartesian
 operations and generators come in the order of the operations and generators of the setting.

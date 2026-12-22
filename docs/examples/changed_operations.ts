@@ -1,5 +1,5 @@
 // Operations in another coordinate system: two of P12₁/c1 become those of P112₁/a, with c as the
-// unique axis, and two of I4₁/amd move from origin choice 1 to origin choice 2.
+// unique axis, and two of I4₁/amd in origin choice 1 become those in origin choice 2.
 
 import { CoordinateChange, SymOp } from 'symcrys';
 
