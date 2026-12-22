@@ -105,10 +105,9 @@ function operationsArgument(value: unknown, name: string, operation: string): re
  * a distorted crystal, with rounding errors.
  *
  * The matrix acts on column vectors in a right-handed orthonormal frame. An operation of a magnetic
- * group tells besides whether it is combined with time reversal; `T` is the type of that,
- * `undefined` or `boolean`. Any finite matrix is accepted; whether it is orthogonal and a
- * crystallographic operation is checked where it is used, within the tolerance given there.
- * Immutable.
+ * group also states whether it is combined with time reversal; `T` is the type of that, `undefined`
+ * or `boolean`. Any finite matrix is accepted; whether it is orthogonal and a crystallographic
+ * operation is checked where it is used, within the tolerance given there. Immutable.
  *
  * @example
  * ```ts
@@ -252,10 +251,10 @@ export class CartesianOp<
    * What the operation is, its kind, its number n, its axis and its sense, within a tolerance.
    *
    * The matrix R counts as orthogonal where every entry of RᵀR − 1 is below the `tolerance`, 10⁻⁵
-   * (`EPSILON`) where it is not given, and as the operation next to it where its trace and its
-   * entries differ from those of the operation by less than the tolerance times the dimension. A
-   * matrix written to six decimals is described with the default; one written to three needs a
-   * tolerance of about 5·10⁻³. The axis, or the normal of a reflection, is a unit vector; of its
+   * (`EPSILON`) where it is not given. It is taken for a crystallographic operation where its trace
+   * and its entries differ from those of that operation by less than the tolerance times the
+   * dimension. A matrix written to six decimals is described with the default; one written to three
+   * needs a tolerance of 10⁻². The axis, or the normal of a reflection, is a unit vector; of its
    * two signs it has the one with which the first component that reaches the tolerance, in the
    * order x, y, z, is positive.
    *
@@ -532,11 +531,9 @@ export class OrthogonalMatrix {
  *
  * When it is made, the group is closed within a tolerance, and its operations are replaced by those
  * of the nearest exact group ({@link CartesianGroup.exactOperations}), by which every question is
- * answered. It is a crystallographic point group in any orientation, or one with fivefold
- * rotations, such as an icosahedral group. It gives its point group with its setting and
- * orientation, the site symmetry and the orbit of a Cartesian direction, the description of its
- * operations and, in space, the forms of its property tensors. The operations are all without or
- * all with time reversal, whose type is `T`, `undefined` or `boolean`. The group of a setting is
+ * answered. It is a crystallographic point group in any orientation, or a group with fivefold axes
+ * and no mirror plane normal to them, such as an icosahedral group. The operations are all without
+ * or all with time reversal, whose type is `T`, `undefined` or `boolean`. The group of a setting is
  * given by {@link Setting.cartesianGroup}. Immutable; two groups are not compared.
  *
  * @example
@@ -567,20 +564,23 @@ export class CartesianGroup<
    * The operations are of one dimension, all without or all with time reversal. Two matrices are
    * the same operation where no entry differs by the `tolerance` or more, 10⁻⁵ (`EPSILON`) where it
    * is not given, with which matrices written to six decimals pass in every orientation; those
-   * written to three need one of about 5·10⁻³. Where the list holds every operation of the group
-   * once, the elements ({@link CartesianGroup.exactOperations}) keep its order, and so do the
-   * indices of a site symmetry or an orbit. Otherwise the elements are the identity, the operations
-   * of the list that are new, and then their products. The list gives the dimension and is not
-   * empty: the group `1`, which has no generators, is made from the identity.
+   * written to three need one of 10⁻². Where the list holds every operation of the group once, the
+   * elements ({@link CartesianGroup.exactOperations}) keep its order, and so do the indices of a
+   * site symmetry or an orbit. Otherwise the elements are the identity, the operations of the list
+   * that are new, and then their products. The list gives the dimension and is not empty: the group
+   * `1`, which has no generators, is made from the identity. The rotation part of an improper
+   * operation is its product with the inversion (a reflection of the plane counts as order 2).
    *
    * @throws TypeError where the operations are no array of `CartesianOp`, mix operations without
    * and with time reversal, or the tolerance is no number; a `RangeError` for an empty list or
    * operations of different dimensions; a {@link SymcrysError} of the kind `NotOrthogonal` for a
-   * matrix that is not orthogonal within the tolerance, `NotCrystallographicOrder` for a rotation,
-   * or one that the operations generate, of an order other than 1 to 6, such as one by 360°/7,
-   * `OrderExceeded` for a group of more than 240 elements, as matrices with errors too large for
-   * the tolerance or a rotation by a very small angle generate it, `NoGroupWithin` where no exact
-   * group lies near the operations, `InvalidTolerance` for a tolerance that cannot hold.
+   * matrix that is not orthogonal within the tolerance, `NotCrystallographicOrder` for an
+   * operation, given or generated, whose rotation part has an order other than 1 to 6: a rotation
+   * by 360°/7, the rotoinversion 8̄, or a fivefold rotation combined with the reflection in the
+   * plane normal to it, `OrderExceeded` for a group of more than 240 elements, as matrices with
+   * errors too large for the tolerance or a rotation by a very small angle generate it,
+   * `NoGroupWithin` where no exact group lies near the operations, `InvalidTolerance` for a
+   * tolerance that cannot hold.
    * @example
    * ```ts
    * import { CartesianGroup, CartesianOp } from 'symcrys';
@@ -655,8 +655,7 @@ export class CartesianGroup<
    * The operations of the exact group, to which the indices of a site symmetry or an orbit refer.
    *
    * They stand in the order of the list from which the group was made where that is the whole
-   * group; otherwise they are the identity, the operations of the list that are new, and then their
-   * products.
+   * group, and otherwise as the constructor states.
    *
    * @example
    * ```ts
@@ -760,8 +759,8 @@ export class CartesianGroup<
   }
 
   /**
-   * Whether the group is polar: whether every operation leaves one direction unchanged, along which
-   * a crystal can have a spontaneous electric polarization.
+   * Whether the group is polar: whether there is a direction that every operation leaves unchanged,
+   * along which a crystal can have a spontaneous electric polarization.
    *
    * Time reversal plays no role, as it changes no direction.
    *
@@ -927,8 +926,8 @@ export class CartesianGroup<
    * ones onto the nearest; the site is the unit vector there. The indices are those of
    * {@link CartesianGroup.exactOperations}. Time reversal changes no direction.
    *
-   * The question is asked of the direction as it was found, not of the site it gives, which can lie
-   * within the tolerance of a further element.
+   * The site it gives is not to be asked again with the same tolerance: it can lie within it of a
+   * further element and would be set onto that.
    *
    * @throws TypeError where the direction is no array of numbers or the tolerance no number; a
    * `RangeError` for a direction of another dimension; a {@link SymcrysError} of the kind
@@ -1026,8 +1025,8 @@ export function cartesianIdentifiedOf(data: Float64Array): CartesianIdentified<P
 }
 
 /**
- * The point group that a list of Cartesian operations makes, with the orientation that turns its
- * standard setting onto them.
+ * The point group of a list of Cartesian operations, with the orientation that turns its standard
+ * setting onto them.
  *
  * Given by {@link CartesianGroup.pointGroup} and, for the site symmetry of a Cartesian direction,
  * by {@link SiteSymmetry.pointGroup}. `K` is the class of the point group. Immutable.

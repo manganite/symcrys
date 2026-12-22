@@ -213,8 +213,10 @@ export class CoordinateChange {
    *   zero, `a-b,a+b,2c`;
    * - a fraction on each term, `1/2a+b`, and a factor before parentheses or a divisor after them,
    *   `1/3(2a+b+c)`, `-(a+b)`, `(b+c)/2`;
-   * - an overbar over a letter for a minus sign (`b,a,c̄`), a typographic minus sign, white space,
-   *   and the terms of a basis vector in any order;
+   * - an overbar over a letter for a minus sign (`b,a,c̄`), a typographic minus sign, and the terms
+   *   of a basis vector in any order;
+   * - white space, but not between two digits, between a digit and a letter, beside a decimal point
+   *   or before an overbar;
    * - a decimal in the shift, `a,b;0.25,0`, by the rule of {@link CoordinateChange.read}, but
    *   decided on the digits written: `0.330` is 33/100, while the number 0.33 is refused there. A
    *   basis vector has no decimals.

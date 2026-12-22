@@ -112,8 +112,8 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
     /// the site is the unit vector there. The indices are those of
     /// [`exact_operations`](Self::exact_operations). Time reversal changes no direction.
     ///
-    /// The question is asked of the direction as it was found, not of the site it gives, which can
-    /// lie within the tolerance of a further element.
+    /// The site it gives is not to be asked again with the same tolerance: it can lie within it of
+    /// a further element and would be set onto that.
     ///
     /// # Errors
     ///

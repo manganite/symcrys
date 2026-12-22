@@ -23,8 +23,8 @@ use crate::math::{Matrix, Vector};
 use crate::op::{NonMagnetic, TimeReversal};
 use crate::tolerances::{EXACT_GROUP_MATCH, ORIENTATION_MATCH, Operations, Tolerance};
 
-/// The point group that a list of Cartesian operations makes, with the orientation that turns its
-/// standard setting onto them.
+/// The point group of a list of Cartesian operations, with the orientation that turns its standard
+/// setting onto them.
 ///
 /// Given by [`CartesianGroup::point_group`] and, for the site symmetry of a Cartesian direction, by
 /// [`SiteSymmetry::point_group`](crate::SiteSymmetry::point_group). `N` is the dimension.
@@ -118,11 +118,10 @@ impl fmt::Debug for Memo {
 ///
 /// When it is made, the group is closed within a tolerance, and its operations are replaced by
 /// those of the nearest exact group ([`exact_operations`](Self::exact_operations)), by which every
-/// question is answered. It is a crystallographic point group in any orientation, or one with
-/// fivefold rotations, such as an icosahedral group. It gives its point group with its setting and
-/// orientation, the site symmetry and the orbit of a Cartesian direction, the description of its
-/// operations and, in space, the forms of its property tensors. The operations are all without or
-/// all with time reversal, `T`. The group of a setting is given by [`Setting::cartesian_group`].
+/// question is answered. It is a crystallographic point group in any orientation, or a group with
+/// fivefold axes and no mirror plane normal to them, such as an icosahedral group. The operations
+/// are all without or all with time reversal, `T`. The group of a setting is given by
+/// [`Setting::cartesian_group`].
 #[derive(Debug)]
 #[must_use]
 pub struct CartesianGroup<const N: usize, T: TimeReversal = NonMagnetic> {
@@ -191,22 +190,25 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
     /// of its operations.
     ///
     /// Two matrices are the same operation where no entry differs by the tolerance or more.
-    /// Matrices written to three decimals need one of about 5·10⁻³. Where the list holds every
-    /// operation of the group once, the elements ([`exact_operations`](Self::exact_operations))
-    /// keep its order, and so do the indices of a site symmetry or an orbit. Otherwise the elements
-    /// are the identity, the operations of the list that are new, and then their products. An empty
-    /// list gives the group `1`. A tolerance below about 3·10⁻¹⁶ is too small for a hexagonal
-    /// group, as the entry √3/2 is rounded.
+    /// Matrices written to three decimals need one of 10⁻². Where the list holds every operation of
+    /// the group once, the elements ([`exact_operations`](Self::exact_operations)) keep its order,
+    /// and so do the indices of a site symmetry or an orbit. Otherwise the elements are the
+    /// identity, the operations of the list that are new, and then their products. An empty list
+    /// gives the group `1`. A tolerance below about 3·10⁻¹⁶ is too small for a hexagonal group, as
+    /// the entry √3/2 is rounded.
     ///
     /// # Errors
     ///
     /// [`Error::NotOrthogonal`] for a matrix that is not orthogonal within the tolerance;
-    /// [`Error::NotCrystallographicOrder`] for a rotation, or one that the operations generate, of
-    /// an order other than 1 to 6, such as one by 360°/7; [`Error::OrderExceeded`] for a group of
-    /// more than 240 elements, as matrices with errors too large for the tolerance or a rotation by
-    /// a very small angle generate it; [`Error::NoGroupWithin`] where no exact group lies near the
-    /// operations, which from a tolerance of about 0.01 on can also be the answer for a rotation of
-    /// another order.
+    /// [`Error::NotCrystallographicOrder`] for an operation, given or generated, whose rotation
+    /// part has an order other than 1 to 6: a rotation by 360°/7, the rotoinversion 8̄, or a
+    /// fivefold rotation combined with the reflection in the plane normal to it;
+    /// [`Error::OrderExceeded`] for a group of more than 240 elements, as matrices with errors too
+    /// large for the tolerance or a rotation by a very small angle generate it;
+    /// [`Error::NoGroupWithin`] where no exact group lies near the operations, which from a
+    /// tolerance of about 0.01 on can also be the answer for a rotation of another order. The
+    /// rotation part of an improper operation is its product with the inversion (a reflection of
+    /// the plane counts as order 2).
     ///
     /// # Panics
     ///
@@ -401,8 +403,8 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
         })
     }
 
-    /// Whether the group is polar: whether every operation leaves one direction unchanged, along
-    /// which a crystal can have a spontaneous electric polarization.
+    /// Whether the group is polar: whether there is a direction that every operation leaves
+    /// unchanged, along which a crystal can have a spontaneous electric polarization.
     ///
     /// Time reversal plays no role, as it changes no direction.
     ///

@@ -21,8 +21,8 @@ use crate::math::{Matrix, Rational, Vector};
 use crate::op::{AffineOp, NonMagnetic, PointOp};
 use smallest_cell::smallest_cell;
 
-/// The plane group or the line group that a list of operations makes, with the change of
-/// coordinates that carries its standard setting onto them.
+/// The plane group or the line group of a list of operations, with the change of coordinates that
+/// carries its standard setting onto them.
 ///
 /// Given by [`AffineGroup::space_group`]. `N` is the dimension.
 #[derive(Debug, Clone, PartialEq)]
@@ -71,8 +71,8 @@ impl<K: AffineGroupKey, const N: usize> AffineIdentified<K, N> {
     }
 }
 
-/// The point group that a list of point operations makes, with the change of basis that carries its
-/// standard setting onto them.
+/// The point group of a list of operations, with the change of basis that carries its standard
+/// setting onto them.
 ///
 /// It names the point group of a group with translations ([`AffineGroup::point_group`]), of a site
 /// ([`SiteSymmetry::point_group`](crate::SiteSymmetry::point_group)) or of the operations without

@@ -238,12 +238,12 @@ impl CartesianOp {
     /// `CartesianOperationDescription`.
     ///
     /// The matrix R counts as orthogonal where every entry of ``RᵀR`` − 1 is below the `tolerance`,
-    /// 10⁻⁵ (`symcrys.EPSILON`) where it is not given, and as the operation next to it where its
-    /// trace and its entries differ from those of the operation by less than the tolerance times
-    /// the dimension. A matrix written to six decimals is described with the default; one written
-    /// to three needs a tolerance of about 5·10⁻³. The axis, or the normal of a reflection, is a
-    /// unit vector; of its two signs it has the one with which the first component that reaches the
-    /// tolerance, in the order x, y, z, is positive.
+    /// 10⁻⁵ (`symcrys.EPSILON`) where it is not given. It is taken for a crystallographic operation
+    /// where its trace and its entries differ from those of that operation by less than the
+    /// tolerance times the dimension. A matrix written to six decimals is described with the
+    /// default; one written to three needs a tolerance of 10⁻². The axis, or the normal of a
+    /// reflection, is a unit vector; of its two signs it has the one with which the first component
+    /// that reaches the tolerance, in the order x, y, z, is positive.
     ///
     /// Raises `NotOrthogonalError` for a matrix that is not orthogonal within the tolerance,
     /// `NotCrystallographicError` for one that is no crystallographic operation within it, such as
@@ -682,28 +682,30 @@ no_group_tensors!(
 ///
 /// When it is made, the group is closed within a tolerance, and its operations are replaced by
 /// those of the nearest exact group (`exact_operations`), by which every question is answered. It
-/// is a crystallographic point group in any orientation, or one with fivefold rotations, such as an
-/// icosahedral group. It gives its point group with its setting and orientation, the site symmetry
-/// and the orbit of a Cartesian direction, the description of its operations and, in space, the
-/// forms of its property tensors. The group of a setting is given by `Setting.cartesian_group`.
+/// is a crystallographic point group in any orientation, or a group with fivefold axes and no
+/// mirror plane normal to them, such as an icosahedral group. The group of a setting is given by
+/// `Setting.cartesian_group`.
 ///
 /// Made from its generators, or from all of its operations: `operations` is a sequence of
 /// `CartesianOp` of one dimension, all without or all with time reversal. Two matrices are the same
 /// operation where no entry differs by the `tolerance` or more, 10⁻⁵ (`symcrys.EPSILON`) where it
 /// is not given, with which matrices written to six decimals pass in every orientation; those
-/// written to three need one of about 5·10⁻³. Where the list holds every operation of the group
-/// once, the elements (`exact_operations`) keep its order, and so do the indices of a site symmetry
-/// or an orbit. Otherwise the elements are the identity, the operations of the list that are new,
-/// and then their products. Two groups are not compared: ``==`` is true for the same object only.
+/// written to three need one of 10⁻². Where the list holds every operation of the group once, the
+/// elements (`exact_operations`) keep its order, and so do the indices of a site symmetry or an
+/// orbit. Otherwise the elements are the identity, the operations of the list that are new, and
+/// then their products. Two groups are not compared: ``==`` is true for the same object only.
 ///
 /// Raises `NotOrthogonalError` for a matrix that is not orthogonal within the tolerance,
-/// `NotCrystallographicOrderError` for a rotation, or one that the operations generate, of an order
-/// other than 1 to 6, such as one by 360°/7, `OrderExceededError` for a group of more than 240
-/// elements, as matrices with errors too large for the tolerance or a rotation by a very small
-/// angle generate it, `NoGroupWithinError` where no exact group lies near the operations,
+/// `NotCrystallographicOrderError` for an operation, given or generated, whose rotation part has an
+/// order other than 1 to 6: a rotation by 360°/7, the rotoinversion 8̄, or a fivefold rotation
+/// combined with the reflection in the plane normal to it, `OrderExceededError` for a group of more
+/// than 240 elements, as matrices with errors too large for the tolerance or a rotation by a very
+/// small angle generate it, `NoGroupWithinError` where no exact group lies near the operations,
 /// `InvalidToleranceError` for a tolerance that cannot hold, `ValueError` for an empty list, which
 /// gives no dimension, or operations of different dimensions, and `TypeError` for a value that is
-/// no sequence of `CartesianOp` or operations both without and with time reversal.
+/// no sequence of `CartesianOp` or operations both without and with time reversal. The rotation
+/// part of an improper operation is its product with the inversion (a reflection of the plane
+/// counts as order 2).
 ///
 /// >>> group = CartesianGroup([CartesianOp([[0.0, -1.0], [1.0, 0.0]])])
 /// >>> len(group.exact_operations()), group.point_group().key()
@@ -791,8 +793,7 @@ impl CartesianGroup {
     /// refer.
     ///
     /// They stand in the order of the list from which the group was made where that is the whole
-    /// group; otherwise they are the identity, the operations of the list that are new, and then
-    /// their products.
+    /// group, and otherwise as the class states.
     ///
     /// >>> [op.matrix().tolist() for op in CartesianGroup([CartesianOp([[-1.0]])]).exact_operations()]
     /// [[[1.0]], [[-1.0]]]
@@ -894,8 +895,8 @@ impl CartesianGroup {
         with_group!(&self.group, of())
     }
 
-    /// Whether the group is polar: whether every operation leaves one direction unchanged, along
-    /// which a crystal can have a spontaneous electric polarization.
+    /// Whether the group is polar: whether there is a direction that every operation leaves
+    /// unchanged, along which a crystal can have a spontaneous electric polarization.
     ///
     /// Time reversal plays no role, as it changes no direction.
     ///
@@ -958,8 +959,8 @@ impl CartesianGroup {
     /// site is the unit vector there. The indices are those of `exact_operations`. Time reversal
     /// changes no direction.
     ///
-    /// The question is asked of the direction as it was found, not of the site it gives, which can
-    /// lie within the tolerance of a further element.
+    /// The site it gives is not to be asked again with the same tolerance: it can lie within it of
+    /// a further element and would be set onto that.
     ///
     /// Raises `ZeroVectorError` for the zero vector, `NotFiniteError` for a component that is not
     /// finite, `ToleranceBelowDeviationError` for a tolerance below `operator_deviation`, by which
@@ -1196,8 +1197,8 @@ where
     }
 }
 
-/// The point group that a list of Cartesian operations makes, with the orientation that turns its
-/// standard setting onto them.
+/// The point group of a list of Cartesian operations, with the orientation that turns its standard
+/// setting onto them.
 ///
 /// Given by `CartesianGroup.point_group` and, for the site symmetry of a Cartesian direction, by
 /// `SiteSymmetry.point_group`.

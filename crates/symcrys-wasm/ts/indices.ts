@@ -1049,8 +1049,8 @@ export class SymbolicIndices {
   /**
    * Reads the indices of the dimension, 1, 2 or 3, separated by commas, `h,0,l`, with white space
    * around the commas: as many as the dimension, or one more, i third, for hexagonal axes,
-   * `h,k,i,l` or `h,h,-2h,l`. Whether the third of four indices is −(h + k) is checked where values
-   * are put in ({@link SymbolicIndices.substitute}).
+   * `h,k,i,l` or `h,h,-2h,l`. Whether i is −(h + k) is checked where values are put in
+   * ({@link SymbolicIndices.substitute}).
    *
    * @throws TypeError where `text` is no string or `dimension` no integer; a `RangeError` for a
    * dimension other than 1, 2 and 3; a {@link SymcrysError} of the kind `Parse` for any other text,
@@ -1120,7 +1120,7 @@ export class SymbolicIndices {
   }
 
   /**
-   * The index i of hexagonal axes, the third of four, such as `-2h` of `h,h,-2h,l`; `undefined` for
+   * The index i of hexagonal axes, the third index, such as `-2h` of `h,h,-2h,l`; `undefined` for
    * indices without it.
    *
    * @example

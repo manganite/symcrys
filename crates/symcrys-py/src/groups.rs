@@ -74,10 +74,8 @@ where
 ///
 /// The lattice is that of the basis: two operations whose translation parts differ by integers are
 /// the same element. A centring is given by its translations, ``x+1/2,y+1/2``. The translation
-/// parts are fractions; those in floating point are read by `SymOp.read`. The group gives its point
-/// group and, in the plane and on a line, its plane or line group, the site symmetry and the orbit
-/// of a point, and the description of its operations. Questions on lattice directions and faces are
-/// asked of its point group (`point_group_map`).
+/// parts are fractions; those in floating point are read by `SymOp.read`. Questions on lattice
+/// directions and faces are asked of its point group (`point_group_map`).
 ///
 /// Made from its generators, or from all of its operations: `operations` is a sequence of `SymOp`
 /// of one dimension, with a translation part and without time reversal. Where it holds every
@@ -151,8 +149,8 @@ impl AffineGroup {
     /// The elements of the group, each once, with the components of its translation part in [0, 1).
     ///
     /// They stand in the order of the list from which the group was made where that is the whole
-    /// group; otherwise they are the identity, the operations of the list that are new, and then
-    /// their products. The indices of a site symmetry or an orbit of a point refer to them.
+    /// group, and otherwise as the class states. The indices of a site symmetry or an orbit of a
+    /// point refer to them.
     ///
     /// >>> from fractions import Fraction
     /// >>> group = AffineGroup([SymOp([[-1]], [Fraction(3, 2)])])
@@ -238,15 +236,16 @@ impl AffineGroup {
         }
     }
 
-    /// The site symmetry of a point: the operations of the group that leave it unchanged modulo the
-    /// lattice, each with the lattice translation that brings the point back onto itself.
+    /// The site symmetry of a point: the operations of the group that map it onto itself or onto a
+    /// lattice translate.
     ///
     /// An exact `point`, an array-like of `int` and `Fraction`, is decided exactly. A point with a
-    /// `float` lies on a symmetry element where no coordinate differs by the `tolerance` or more,
-    /// 10⁻⁵ (`symcrys.EPSILON`) where it is not given, modulo the lattice; it is set onto the
-    /// element with the greatest site symmetry within the tolerance, and the answer is that of the
-    /// point there. The indices of the operations are those of `reduced_operations`. The site
-    /// symmetry of a lattice direction or a face is asked of `point_group_map`.
+    /// `float` is first moved onto the most special position within a tolerance: a rotation point
+    /// rather than a mirror line through it, and of equally special positions the nearest. The
+    /// `tolerance`, 10⁻⁵ (`symcrys.EPSILON`) where it is not given, bounds the difference of each
+    /// coordinate; a coordinate rounded to four places, 0.3333 for 1/3, needs one of 10⁻⁴. The
+    /// indices of the operations count in `reduced_operations`. A lattice direction or a face is
+    /// asked of `point_group_map`.
     ///
     /// Raises `ValueError` for a point of another dimension, `TypeError` for a point that is no
     /// array-like or an exact point with a tolerance, `NotFiniteError` for a coordinate that is not
@@ -278,13 +277,15 @@ impl AffineGroup {
         })
     }
 
-    /// The orbit of a point: all points that the group makes of it, modulo the lattice, each with
-    /// the operations that carry the point onto it.
+    /// The orbit of a point: all points that the group makes of it, those in one cell, with
+    /// coordinates in [0, 1), each once.
     ///
-    /// There is one entry for each point, its coordinates in [0, 1), in the order in which the
-    /// operations of `reduced_operations` first reach it. The `point` and the `tolerance` are those
-    /// of `site_symmetry`; a point with a `float` is first set onto its symmetry element. The orbit
-    /// of a lattice direction or a face is asked of `point_group_map`.
+    /// Each entry holds the operations that map the given point onto it, by their indices in
+    /// `reduced_operations`; the entries stand in the order in which these first reach them, so
+    /// that the given point is the first where the identity is the first operation. The `point` and
+    /// the `tolerance` are those of `site_symmetry`; a point with a `float` is first moved as
+    /// `site_symmetry` moves it. The orbit of a lattice direction or a face is asked of
+    /// `point_group_map`.
     ///
     /// Raises the errors of `site_symmetry`, and `OverflowError` where an image does not fit.
     ///
@@ -458,8 +459,13 @@ pub(crate) struct PointGroupMap(AnyMap);
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pymethods]
 impl PointGroupMap {
-    /// The site symmetry of a lattice direction or a face, a `Uvw` or an `Hkl`, under the point
-    /// group: the operations that leave it unchanged, by their indices in `operations`.
+    /// The site symmetry of a lattice direction or a face, a `Uvw` or an `Hkl` (an edge in the
+    /// plane) in a group with translations: the operations of its point group that leave it
+    /// unchanged.
+    ///
+    /// Their indices count in `operations`; the operations of the group itself that leave the
+    /// direction unchanged are those of the `coset` of each. A direction counts with its sense:
+    /// [001] is not [00-1].
     ///
     /// Raises `ZeroVectorError` for the zero vector, `TypeError` for a value that is no `Uvw` or
     /// `Hkl`, `ValueError` for one of another dimension, and `OverflowError` for the index −2⁶³.
@@ -486,11 +492,12 @@ impl PointGroupMap {
         })
     }
 
-    /// The orbit of a lattice direction or a face, a `Uvw` or an `Hkl`, under the point group: all
-    /// that the point group makes of it, each with the operations that carry it there.
+    /// The orbit of a lattice direction or a face, a `Uvw` or an `Hkl` (an edge in the plane) in a
+    /// group with translations: all that its point group makes of it, each once.
     ///
-    /// They stand in the order in which `operations` first reach them, so that the direction given
-    /// is the first where the identity is the first operation.
+    /// Each entry holds the operations of the point group that map the given one onto it, by their
+    /// indices in `operations`; the entries stand in the order in which these first reach them, so
+    /// that the given one is the first where the identity is the first operation.
     ///
     /// Raises the errors of `site_symmetry`, and `OverflowError` where an image does not fit.
     ///

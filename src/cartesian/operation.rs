@@ -81,10 +81,10 @@ impl<const N: usize, T: TimeReversal> CartesianOp<N, T> {
 
     /// What the operation is, its kind, its number n, its axis and its sense, within a tolerance.
     ///
-    /// The matrix R counts as orthogonal where every entry of `RᵀR − 1` is below the tolerance, and
-    /// as the operation next to it where its trace and its entries differ from those of the
-    /// operation by less than the tolerance times the dimension. A matrix written to three decimals
-    /// needs a tolerance of about 5·10⁻³. The axis, or the normal of a reflection, is a unit
+    /// The matrix R counts as orthogonal where every entry of `RᵀR − 1` is below the tolerance. It
+    /// is taken for a crystallographic operation where its trace and its entries differ from those
+    /// of that operation by less than the tolerance times the dimension. A matrix written to three
+    /// decimals needs a tolerance of 10⁻². The axis, or the normal of a reflection, is a unit
     /// vector; of its two signs it has the one with which the first component that reaches the
     /// tolerance, in the order x, y, z, is positive. A tolerance below about 10⁻¹⁶ is too small
     /// even for an exact operation, whose entries are rounded.
@@ -93,7 +93,7 @@ impl<const N: usize, T: TimeReversal> CartesianOp<N, T> {
     ///
     /// [`Error::NotOrthogonal`] for a matrix that is not orthogonal within the tolerance;
     /// [`Error::NotCrystallographic`] for one that is no crystallographic operation within it, such
-    /// as a fivefold rotation. The index in them is 0.
+    /// as a fivefold rotation. Both errors name the operation by the index 0.
     pub fn describe_with(
         &self,
         tolerance: Tolerance<Operations>,

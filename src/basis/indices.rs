@@ -814,7 +814,7 @@ impl<const N: usize> SymbolicIndices<N> {
         self.i.is_some()
     }
 
-    /// The index i of hexagonal axes, the third of four, such as `-2h` of `h,h,-2h,l`; `None` for
+    /// The index i of hexagonal axes, the third index, such as `-2h` of `h,h,-2h,l`; `None` for
     /// indices without it.
     #[must_use]
     pub const fn i(&self) -> Option<&SymbolicIndex<N>> {
@@ -919,9 +919,9 @@ impl<const N: usize> FromStr for SymbolicIndices<N> {
     /// Reads the indices separated by commas, `h,0,l`, with white space around the commas: as many
     /// as the dimension, or one more, i third, for hexagonal axes, `h,k,i,l` or `h,h,-2h,l`.
     ///
-    /// The letter `i` stands only where the index i is given. Whether the third of four indices is
-    /// −(h + k) is checked where values are put in ([`substitute`](Self::substitute)). `N` is 1, 2
-    /// or 3; reading indices of another dimension is refused at compile time:
+    /// The letter `i` stands only where the index i is given. Whether i is −(h + k) is checked
+    /// where values are put in ([`substitute`](Self::substitute)). `N` is 1, 2 or 3; reading
+    /// indices of another dimension is refused at compile time:
     ///
     /// ```compile_fail,E0080
     /// use symcrys::SymbolicIndices;

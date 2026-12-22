@@ -808,9 +808,9 @@ impl SymbolicIndex {
 /// the plane an edge has two, ``h,k``, or three, ``h,k,i``, and on a line there is one, ``h``.
 ///
 /// Made from a `text` and its `dimension`, 1, 2 or 3, with the terms of an index in any order and
-/// with white space around the commas; whether the third of four indices is −(h + k) is checked
-/// where values are put in (`substitute`). ``str()`` writes the indices separated by commas, i
-/// third, as the letter i where it is −h−k.
+/// with white space around the commas; whether i is −(h + k) is checked where values are put in
+/// (`substitute`). ``str()`` writes the indices separated by commas, i third, as the letter i where
+/// it is −h−k.
 ///
 /// Raises `ParseError` for a text that is no indices of the dimension, `ValueError` for a dimension
 /// other than 1, 2 and 3, `TypeError` for a text that is no `str` or one without its dimension, and
@@ -867,7 +867,7 @@ impl SymbolicIndices {
         with_dimension!(&self.0, AnyIndices, |x| x.has_i())
     }
 
-    /// The index i of hexagonal axes, the third of four, such as ``-2h`` of ``h,h,-2h,l``, a
+    /// The index i of hexagonal axes, the third index, such as ``-2h`` of ``h,h,-2h,l``, a
     /// `SymbolicIndex`; `None` for indices without it.
     ///
     /// >>> str(SymbolicIndices("h,k,-h-k,l", dimension=3).i())

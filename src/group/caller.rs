@@ -21,10 +21,9 @@ const OPERATION: &str = "group of a caller";
 ///
 /// The lattice is that of the basis: two operations whose translation parts differ by integers are
 /// the same element. A centring is given by its translations, `x+1/2,y+1/2`. The translation parts
-/// are fractions; those in floating point are read by [`AffineOp::read`](crate::SymOp::read). The
-/// group gives its point group and, in the plane and on a line, its plane or line group, the site
-/// symmetry and the orbit of a point, and the description of its operations. Questions on lattice
-/// directions and faces are asked of its point group ([`point_group_map`](Self::point_group_map)).
+/// are fractions; those in floating point are read by [`AffineOp::read`](crate::SymOp::read).
+/// Questions on lattice directions and faces are asked of its point group
+/// ([`point_group_map`](Self::point_group_map)).
 ///
 /// ```
 /// use symcrys::{AffineGroup, AffineOp, Matrix, NonMagnetic, Rational, Vector};

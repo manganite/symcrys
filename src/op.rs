@@ -56,8 +56,8 @@ mod sealed {
     }
 }
 
-/// What an operation tells of time reversal: nothing, [`NonMagnetic`], or whether it is combined
-/// with it, [`Magnetic`].
+/// The time-reversal part of an operation: [`NonMagnetic`] in a group without time reversal,
+/// [`Magnetic`] in a magnetic group.
 ///
 /// The trait is sealed: these two types alone have it.
 pub trait TimeReversal: sealed::TimeReversalPart + Eq + Hash + Debug + 'static {}
@@ -110,7 +110,7 @@ pub trait TranslationPart<const N: usize>:
 {
 }
 
-/// The time-reversal part of an operation of a group without time reversal, which tells nothing.
+/// The time-reversal part of an operation of a group without time reversal.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[must_use]
@@ -220,8 +220,8 @@ impl<const N: usize> TranslationPart<N> for Vector<Rational, N> {}
 /// of fractions. The type tells which parts an operation has. An operation of a point group
 /// ([`PointOp`]) has no translation part, `W` = `()`; one of a group with translations
 /// ([`AffineOp`]) always has one, also where it is zero. An operation of a magnetic group,
-/// `T` = [`Magnetic`], tells besides whether it is combined with time reversal. Products and images
-/// are exact.
+/// `T` = [`Magnetic`], also states whether it is combined with time reversal. Products are exact,
+/// and so are the images of directions, faces and points in fractions.
 ///
 /// `N` is 1, 2 or 3; another dimension is refused when the program is built.
 ///

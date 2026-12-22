@@ -361,8 +361,9 @@ option_readers! {
 ///
 /// The linear part W is an integer matrix of determinant 1 or −1, the translation part w a column
 /// of fractions. An operation of a point group has no translation part; one of a group with
-/// translations always has one, also where it is zero. An operation of a magnetic group tells
-/// besides whether it is combined with time reversal. Products and images are exact.
+/// translations always has one, also where it is zero. An operation of a magnetic group also states
+/// whether it is combined with time reversal. Products are exact, and so are the images of
+/// directions, faces and points in fractions.
 ///
 /// Made from its parts, where a part that is left out does not exist. The linear part is `linear`,
 /// a square array-like of `int` of 1, 2 or 3 rows. Without a `translation`, an array-like of `int`
@@ -495,8 +496,10 @@ impl SymOp {
     /// with ``affine=True`` an operation with a translation part, with ``magnetic=True`` one of a
     /// magnetic group. These spellings are read as well, and change no value:
     ///
-    /// - an overbar over a letter for a minus sign (``x̄+1/2,ȳ,z``), a typographic minus sign,
-    ///   white space, and the terms of a coordinate in any order (``1/2-x``);
+    /// - an overbar over a letter for a minus sign (``x̄+1/2,ȳ,z``), a typographic minus sign, and
+    ///   the terms of a coordinate in any order (``1/2-x``);
+    /// - white space, but not between two digits, between a digit and a letter, beside a decimal
+    ///   point or before an overbar;
     /// - a constant term that is zero (``x+0,y+0.000``), in a point operation too;
     /// - a decimal in the translation part that is a multiple of 1/24, exact (``x+0.5``) or rounded
     ///   to three places or more (``z+0.333`` is ``z+1/3``), as `read` reads it;

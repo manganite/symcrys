@@ -115,8 +115,8 @@ impl<const N: usize> FromStr for CoordinateChange<N> {
     ///   them, `1/3(2a+b+c)`, `-(a+b)`, `(b+c)/2`;
     /// - an overbar over a letter for a minus sign (`b,a,c̄`), a typographic minus sign, and the
     ///   terms of a basis vector in any order;
-    /// - white space, but not between two digits, between a digit and a letter or before an
-    ///   overbar;
+    /// - white space, but not between two digits, between a digit and a letter, beside a decimal
+    ///   point or before an overbar;
     /// - a decimal in the shift, `a,b,c;0,0,0.25`, by the rule of [`read`](Self::read), but decided
     ///   on the digits written: `0.330` is 33/100, while the number 0.33 is refused there. A basis
     ///   vector has no decimals.
