@@ -7,27 +7,27 @@ use crate::error::{Error, Result};
 /// called names after itself.
 const OPERATION: &str = "tensor specification";
 
-/// The number of indices of a tensor, 0 to 4.
+/// The rank of a tensor, the number of its indices: 0 to 4.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[must_use]
 pub enum TensorRank {
-    /// A scalar.
+    /// No index: a scalar.
     Zero,
-    /// A vector.
+    /// One index: a vector, such as the polarization.
     One,
-    /// Rank 2.
+    /// Two indices, such as the stress.
     Two,
-    /// Rank 3.
+    /// Three indices, such as the piezoelectric tensor.
     Three,
-    /// Rank 4.
+    /// Four indices, such as the elastic stiffnesses.
     Four,
 }
 
 impl TensorRank {
-    /// Every rank, ascending.
+    /// The ranks, from 0 to 4.
     pub const ALL: [Self; 5] = [Self::Zero, Self::One, Self::Two, Self::Three, Self::Four];
 
-    /// The rank as a number, the number of indices: 0 to 4.
+    /// The number of indices, 0 to 4.
     #[must_use]
     pub const fn number(self) -> usize {
         self as usize
@@ -41,7 +41,7 @@ impl TryFrom<usize> for TensorRank {
     ///
     /// # Errors
     ///
-    /// [`Error::InvalidInput`] for more than 4.
+    /// [`Error::InvalidInput`] for a number above 4.
     fn try_from(indices: usize) -> Result<Self> {
         crate::error::named("TensorRank::try_from", || {
             Self::ALL.get(indices).copied().ok_or(Error::InvalidInput {
@@ -52,14 +52,19 @@ impl TryFrom<usize> for TensorRank {
     }
 }
 
-/// How a tensor transforms under an improper operation: a polar one with R, an axial one with
-/// det(R)·R. ITC calls the behaviour under the inversion parity, under which a polar vector is odd.
+/// Whether a tensor is polar or axial: how it behaves under an improper operation, such as an
+/// inversion or a reflection.
+///
+/// An operation turns a polar tensor by its matrix R; an axial one takes the factor det(R) as well,
+/// −1 for an improper operation. Under a rotation the two behave alike.
+// The sign of an axial tensor: ITC Vol. D § 1.1.4.5.3.3, p. 14. ITC calls the behaviour under the
+// inversion parity, under which a polar vector is odd.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[must_use]
 pub enum TensorKind {
-    /// Transforms with R.
+    /// Transforms with R, such as the electric field, the polarization or the stress.
     Polar,
-    /// Transforms with det(R)·R.
+    /// Transforms with det(R)·R, such as the magnetic field or the magnetization.
     Axial,
 }
 
@@ -75,13 +80,13 @@ impl TensorKind {
     pub const ALL: [Self; 2] = [Self::Polar, Self::Axial];
 }
 
-/// Whether time reversal changes the sign of a tensor (ITC Vol. D: time-even, time-odd).
+/// Whether time reversal leaves a tensor unchanged or changes its sign: time-even or time-odd.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[must_use]
 pub enum TimeParity {
-    /// Unchanged by time reversal.
+    /// Unchanged by time reversal, such as the electric polarization.
     Even,
-    /// Changes sign under an operation with time reversal.
+    /// Changes sign under an operation with time reversal, such as the magnetization.
     Odd,
 }
 
@@ -97,34 +102,41 @@ impl TimeParity {
     pub const ALL: [Self; 2] = [Self::Even, Self::Odd];
 }
 
-/// The symmetry of a tensor under permutation of its own indices, independent of the crystal,
-/// named as the extended Jahn symbols of Gallego et al., _Acta Cryst._ A75, 438 (2019),
-/// pp. 439–440, after Jahn (1949), describe it.
+/// The symmetry of a tensor under permutations of its own indices, which follows from what the
+/// tensor describes and does not depend on the crystal.
+///
+/// Each applies at certain ranks only ([`applies_at`](Self::applies_at)). The formula with a V is
+/// the Jahn symbol, by which tables name the kinds of tensors, here for the rank n.
+// The extended Jahn symbols of Gallego et al., _Acta Cryst._ A75, 438 (2019), pp. 439–440, after
+// Jahn (1949).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[must_use]
 pub enum IntrinsicSymmetry {
-    /// No intrinsic symmetry, `Vⁿ` (text form `general`).
+    /// No symmetry, `Vⁿ`; at every rank.
     General,
-    /// The first two indices exchangeable, `[V²]Vⁿ⁻²`; rank 2 or more.
+    /// The first two indices can be exchanged, `[V²]Vⁿ⁻²`: at rank 2 a symmetric tensor, such as
+    /// the strain, at rank 3 `e_ijk = e_jik`; rank 2 or more.
     SymmetricFirstPair,
-    /// The last two indices exchangeable, `Vⁿ⁻²[V²]` (piezoelectric, second-harmonic
-    /// generation); rank 2 or more.
+    /// The last two indices can be exchanged, `Vⁿ⁻²[V²]`, `d_ijk = d_ikj` at rank 3, as of the
+    /// piezoelectric tensor and the susceptibility of second-harmonic generation; rank 2 or more,
+    /// at rank 2 the same as the first pair.
     SymmetricLastPair,
-    /// Every index exchangeable, `[Vⁿ]` (second-harmonic generation under Kleinman's condition);
-    /// rank 2 or more.
+    /// All indices can be exchanged, `[Vⁿ]`, as of the susceptibility of second-harmonic generation
+    /// under Kleinman's condition; rank 2 or more.
     TotallySymmetric,
-    /// The two indices antisymmetric, `{V²}`; rank 2.
+    /// The exchange of the two indices changes the sign, `{V²}`, `t_ij = −t_ji`; rank 2.
     Antisymmetric,
-    /// Both pairs symmetric, not exchangeable, `[V²][V²]` (photoelasticity); rank 4.
+    /// The indices of the first pair can be exchanged and those of the last, but not the pairs,
+    /// `[V²][V²]`, as of the photoelastic tensor; rank 4.
     SymmetricPairs,
-    /// Both pairs symmetric and exchangeable, `[[V²][V²]]` (elastic stiffness, Voigt's notation);
-    /// rank 4.
+    /// The indices of each pair can be exchanged and the pairs as well, `[[V²][V²]]`, as of the
+    /// elastic stiffnesses, `c_ijkl = c_jikl = c_klij`; rank 4.
     SymmetricPairsExchangeable,
 }
 
 impl IntrinsicSymmetry {
-    /// Every intrinsic symmetry, in the order of kinds of tensors (`docs/conventions.md`,
-    /// "Tensors").
+    /// The 7 intrinsic symmetries, in the order in which they are listed here.
+    // `docs/conventions.md`, "Tensors", gives the rule of the order.
     pub const ALL: [Self; 7] = [
         Self::General,
         Self::SymmetricFirstPair,
@@ -135,7 +147,8 @@ impl IntrinsicSymmetry {
         Self::SymmetricPairsExchangeable,
     ];
 
-    /// Whether the intrinsic symmetry applies at the rank.
+    /// Whether the intrinsic symmetry applies at a rank: no symmetry at every rank, a symmetric
+    /// pair and total symmetry from rank 2, antisymmetry at rank 2, the symmetric pairs at rank 4.
     #[must_use]
     pub fn applies_at(self, rank: TensorRank) -> bool {
         let n = rank.number();
@@ -177,8 +190,14 @@ impl IntrinsicSymmetry {
     }
 }
 
-/// The kind of a time-even property tensor, as the crystal classes take it: rank, behaviour under
-/// improper operations and intrinsic symmetry. A time-odd tensor is a [`MagneticTensorSpec`].
+/// The specification of a property tensor: its rank, whether it is polar or axial, and its
+/// intrinsic symmetry.
+///
+/// The form of a tensor under a group is asked for with it
+/// ([`Setting::tensor_form`](crate::Setting::tensor_form)). It says nothing about time reversal: a
+/// crystal class takes it for a time-even tensor, and for a magnetic point group a
+/// [`MagneticTensorSpec`] adds the time parity. A property with a name has its own
+/// ([`TensorProperty::spec`](crate::TensorProperty::spec)).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[must_use]
 pub struct TensorSpec {
@@ -188,13 +207,12 @@ pub struct TensorSpec {
 }
 
 impl TensorSpec {
-    /// A specification.
+    /// The specification of a rank, polar or axial, with an intrinsic symmetry.
     ///
     /// # Errors
     ///
-    /// [`Error::InvalidInput`] for an intrinsic symmetry that does not apply at the rank (a
-    /// symmetric pair at rank 0 or 1, symmetric pairs at another rank than 4, antisymmetry at
-    /// another rank than 2).
+    /// [`Error::InvalidInput`] for an intrinsic symmetry that does not apply at the rank
+    /// ([`IntrinsicSymmetry::applies_at`]).
     pub fn new(
         rank: TensorRank,
         kind: TensorKind,
@@ -222,12 +240,12 @@ impl TensorSpec {
         self.rank
     }
 
-    /// Polar or axial.
+    /// Whether the tensor is polar or axial.
     pub const fn kind(self) -> TensorKind {
         self.kind
     }
 
-    /// The intrinsic symmetry.
+    /// The symmetry under permutations of its own indices.
     pub const fn intrinsic_symmetry(self) -> IntrinsicSymmetry {
         self.intrinsic_symmetry
     }
@@ -246,8 +264,8 @@ impl TensorSpec {
         TensorRank::ALL.len() * Self::KINDS * IntrinsicSymmetry::ALL.len();
 }
 
-/// The kind of a property tensor of a magnetic point group: a [`TensorSpec`] and whether time
-/// reversal changes its sign.
+/// The specification of a property tensor for a magnetic point group: a [`TensorSpec`] and whether
+/// the tensor is time-even or time-odd.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[must_use]
 pub struct MagneticTensorSpec {
@@ -261,12 +279,12 @@ impl MagneticTensorSpec {
         Self { spec, time_parity }
     }
 
-    /// The specification without time parity.
+    /// The specification without the time parity.
     pub const fn spec(self) -> TensorSpec {
         self.spec
     }
 
-    /// Even or odd under time reversal.
+    /// Whether the tensor is time-even or time-odd.
     pub const fn time_parity(self) -> TimeParity {
         self.time_parity
     }
@@ -281,7 +299,7 @@ impl MagneticTensorSpec {
 }
 
 impl From<TensorSpec> for MagneticTensorSpec {
-    /// The time-even specification.
+    /// The specification of the tensor as time-even.
     fn from(spec: TensorSpec) -> Self {
         Self::new(spec, TimeParity::Even)
     }

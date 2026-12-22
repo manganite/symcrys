@@ -12,14 +12,17 @@ use crate::tolerances::{Components, Tolerance};
 /// called names after itself.
 const OPERATION: &str = "tensor";
 
-/// A property tensor in N dimensions: a specification and its Nⁿ Cartesian components, flat with
-/// the first index the slowest, in base N (`t_ijk` at `9i + 3j + k` in three dimensions, 0-based),
-/// as [`TensorForm::basis`](super::TensorForm::basis) gives a basis tensor. The components are
-/// finite. The intrinsic symmetry of the specification is checked by [`new`](Self::new), within
-/// the tolerance given there, which keeps the components as given; a rotated tensor has it
-/// exactly, so that [`new_with`](Self::new_with) accepts its components at every tolerance, and a
-/// tensor read with the feature `serde` is read by its form and may lack it. Time parity plays no
-/// part in a value.
+/// A property tensor with its components, in one, two or three dimensions.
+///
+/// The components belong to Cartesian axes. A tensor of rank n in N dimensions has Nⁿ of them,
+/// listed with the last index varying fastest: in space `t_ijk` stands at `9i + 3j + k`, the
+/// indices counted from 0. The tensor is turned into other axes ([`rotated`](Self::rotated)) and,
+/// in space, written and read in Voigt's notation ([`to_voigt`](Self::to_voigt),
+/// [`read_voigt`](Self::read_voigt)). Whether it is time-even or time-odd plays no role for its
+/// values.
+// The components are finite. They have the intrinsic symmetry of the specification within the
+// tolerance of `new_with`, which keeps them as given; those of a rotated tensor have it exactly,
+// and those read with the feature `serde` may lack it, as they are read by their form alone.
 #[derive(Debug, Clone, PartialEq)]
 #[must_use]
 pub struct Tensor<const N: usize> {
@@ -92,30 +95,31 @@ fn project_onto_intrinsic_symmetry<const N: usize>(spec: TensorSpec, components:
 }
 
 impl<const N: usize> Tensor<N> {
-    /// The tensor of the components, checked as [`new_with`](Self::new_with) checks it within
-    /// [`EPSILON`](crate::EPSILON).
+    /// The tensor of a specification with the given components, which must have its intrinsic
+    /// symmetry within 10⁻⁵ ([`EPSILON`](crate::EPSILON)) of the largest component.
     ///
     /// # Errors
     ///
-    /// As [`new_with`](Self::new_with).
+    /// Those of [`new_with`](Self::new_with).
     pub fn new(spec: TensorSpec, components: impl Into<Box<[f64]>>) -> Result<Self> {
         crate::error::named("Tensor::new", || {
             Self::new_with(spec, components, Tolerance::default())
         })
     }
 
-    /// The tensor of the components, checked: Nⁿ finite numbers for rank n, with the intrinsic
-    /// symmetry of the specification within the tolerance, per component relative to the largest
-    /// (`docs/conventions.md`, "Tolerances"). The components are kept as given, a deviation within
-    /// the tolerance included: the tolerance decides whether they are accepted, it does not change
-    /// a caller's numbers. A computed result, as that of [`rotated`](Self::rotated), has the
-    /// intrinsic symmetry exactly.
+    /// The tensor of a specification with the given components, which must have its intrinsic
+    /// symmetry within a tolerance.
+    ///
+    /// The tolerance bounds the difference of two components that the symmetry makes equal,
+    /// relative to the largest component: 5.1 and 5.3 beside a largest component of 52 are accepted
+    /// within 0.004. The components are kept as given, their differences within the tolerance
+    /// included.
     ///
     /// # Errors
     ///
-    /// [`Error::InvalidInput`] for another number of components; [`Error::NotFinite`] for one that
-    /// is not finite; [`Error::NotIntrinsicallySymmetric`] for components without the intrinsic
-    /// symmetry.
+    /// [`Error::InvalidInput`] for a number of components other than Nⁿ; [`Error::NotFinite`] for a
+    /// component that is not finite; [`Error::NotIntrinsicallySymmetric`] where two components that
+    /// the symmetry makes equal differ by the tolerance or more.
     pub fn new_with(
         spec: TensorSpec,
         components: impl Into<Box<[f64]>>,
@@ -150,37 +154,33 @@ impl<const N: usize> Tensor<N> {
         Self { spec, components }
     }
 
-    /// The specification.
+    /// The specification of the tensor.
     pub const fn spec(&self) -> TensorSpec {
         self.spec
     }
 
-    /// The components, flat, the first index the slowest.
+    /// The components, the last index varying fastest.
     #[must_use]
     pub fn components(&self) -> &[f64] {
         &self.components
     }
 
-    /// The tensor in the frame of an orthogonal matrix R, whose rows are the new axes in the old
-    /// frame: `t′_{i…} = f · Σ R_{ia} … t_{a…}`, f = det R for an axial tensor and 1 for a polar
-    /// one (ITC Vol. D § 1.1.3.2, eq. (1.1.3.2), p. 7; the sign of an axial tensor, § 1.1.4.5.3.3,
-    /// p. 14). The result has the intrinsic symmetry of the specification exactly, as the rotated
-    /// tensor has it mathematically: the rotated components are projected onto it, the members of
-    /// each orbit of a component under the signed permutations of the intrinsic symmetry set to
-    /// their mean, each with its sign (`v₁ + Σ(vᵢ − v₁)/k`, the members in ascending order of their
-    /// flat indices, within the least and the greatest of them), and the components of an orbit
-    /// that meets both signs to zero. The projection is the orthogonal one onto the tensors with
-    /// the intrinsic symmetry and commutes with the rotation: a tensor that
-    /// [`new_with`](Self::new_with) accepted within a tolerance turns into the rotation of its
-    /// symmetric part, up to rounding, and [`new_with`](Self::new_with) accepts the result at
-    /// every tolerance. A projected component is rounded, not refused: one in the subnormal range
-    /// is rounded once, and one below it is zero. A tensor without intrinsic symmetry is only
-    /// rotated.
+    /// The tensor in other Cartesian axes, the rows of an orthogonal matrix R: each row is a new
+    /// axis in the old ones.
+    ///
+    /// The components are `t′_ijk = Σ R_ia R_jb R_kc t_abc`, for an axial tensor times det R, which
+    /// is −1 for an improper matrix. The result has the intrinsic symmetry exactly: components that
+    /// it makes equal are set to their mean, those that it forbids to zero. A tensor that had the
+    /// symmetry within a tolerance only is so replaced by its symmetric part.
     ///
     /// # Errors
     ///
-    /// [`Error::OutOfRange`] for a rotated component beyond `f64::MAX`, or one that is not zero
-    /// and underflows to zero, before the projection.
+    /// [`Error::OutOfRange`] for a component beyond the range of `f64`.
+    // The transformation: ITC Vol. D § 1.1.3.2, eq. (1.1.3.2), p. 7; the sign of an axial tensor,
+    // § 1.1.4.5.3.3, p. 14. The projection onto the intrinsic symmetry is orthogonal and commutes
+    // with the rotation, so that `new_with` accepts the result at every tolerance. A rotated
+    // component that is not zero and underflows to zero is refused before the projection; a
+    // projected one is rounded, not refused.
     pub fn rotated(&self, matrix: &OrthogonalMatrix<N>) -> Result<Self> {
         crate::error::named("Tensor::rotated", || {
             let sign = if self.spec.kind() == TensorKind::Axial && !matrix.is_proper() {

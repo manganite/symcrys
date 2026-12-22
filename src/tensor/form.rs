@@ -23,10 +23,15 @@ use family::Tensors as _;
 /// after itself.
 const OPERATION: &str = "tensor form";
 
-/// The form of a tensor under a point group of space: which Cartesian components it may have and
-/// how they depend on each other (`docs/conventions.md`, "Tensors"). A component is named by its
-/// flat index in base 3, i₁·3ⁿ⁻¹ + … + iₙ with the indices x, y, z = 0, 1, 2, the first index
-/// varying slowest; a form of rank n has 3ⁿ components.
+/// The form of a property tensor under a point group of space: which components vanish, which are
+/// independent, and how the others follow from these.
+///
+/// The components belong to Cartesian axes x, y, z, those of the setting
+/// ([`Setting::cartesian_operations`]) or of the matrices of a caller's group. A tensor of rank n
+/// has 3ⁿ of them, listed with the last index varying fastest (xx, xy, xz, yx, … at rank 2). Given
+/// by [`Setting::tensor_form`] and [`CartesianGroup::tensor_form`].
+// A component is numbered by its flat index in base 3, i₁·3ⁿ⁻¹ + … + iₙ (`docs/conventions.md`,
+// "Tensors").
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[must_use]
@@ -38,30 +43,38 @@ pub struct TensorForm {
 }
 
 impl TensorForm {
-    /// The rank.
+    /// The rank of the tensor.
     pub fn rank(&self) -> TensorRank {
         self.rank
     }
 
-    /// The allowed tensors as the span of rows of Nⁿ components in reduced row echelon form: one
-    /// row per free parameter, 1 at its own component and 0 at the components of the others.
-    /// Every allowed tensor is `Σₖ pₖ·basis[k]`, pₖ its component at `parameters[k]`. Empty if the
-    /// tensor vanishes.
+    /// The allowed tensors as rows of components, one row per independent component: every allowed
+    /// tensor is the sum of the rows, each times the value of its independent component.
+    ///
+    /// A row lists the 3ⁿ components of a tensor: 1 at its own independent component, 0 at the
+    /// other independent ones, and at each dependent component the factor with which it follows.
+    /// There is no row where the tensor vanishes. Under a setting each factor is 0, ±1/3, ±1/2, ±1
+    /// or ±2, as the nearest `f64`; under a caller's group it carries the rounding of the matrices.
     #[must_use]
     pub fn basis(&self) -> &[Box<[f64]>] {
         &self.basis
     }
 
-    /// The free parameters as index lists (`[0, 1, 1]` for xyy), one per row of the basis: each
-    /// the lowest component independent of those before it.
+    /// The independent components, one per row of [`basis`](Self::basis), each by its indices, 0,
+    /// 1, 2 for x, y, z: `[0, 1, 1]` is xyy.
+    ///
+    /// They are the first components, in the order of the list, that do not follow from those
+    /// before them. A printed table may take others for the same form.
     #[must_use]
     pub fn parameters(&self) -> &[Box<[u8]>] {
         &self.parameters
     }
 
-    /// One row r per component c that is not a parameter, ascending, with Σ r·t = 0 for every
-    /// allowed tensor t: `t_c − Σₖ basis[k][c]·t_{parameters[k]} = 0`; a row with a single 1 says the
-    /// component vanishes.
+    /// How the other components follow: one row of coefficients per component that is not
+    /// independent, whose products with the components of an allowed tensor sum to zero.
+    ///
+    /// The rows are in the order of the components. The coefficient is 1 at the component itself; a
+    /// row with this 1 alone says that the component vanishes.
     #[must_use]
     pub fn relations(&self) -> &[Box<[f64]>] {
         &self.relations
@@ -625,12 +638,12 @@ pub(crate) mod family {
 }
 
 impl<K: PointGroupKey> Setting<K> {
-    /// The form of a tensor under the group in this setting, in the Cartesian frame of
-    /// [`cartesian_operations`](Self::cartesian_operations); computed once. A crystal class takes
-    /// a [`TensorSpec`], time-even; a magnetic point group a [`MagneticTensorSpec`], whose
-    /// time-odd tensor changes sign under an operation with time reversal. Asked of the families
-    /// whose settings have Cartesian operations: the crystal classes and the magnetic point
-    /// groups.
+    /// The form of a property tensor under the group in this setting, in the Cartesian axes of
+    /// [`cartesian_operations`](Self::cartesian_operations).
+    ///
+    /// A crystal class takes a [`TensorSpec`], for a time-even tensor, a magnetic point group a
+    /// [`MagneticTensorSpec`]; a point group of the plane or of the line has no tensor forms. The
+    /// form is computed once.
     ///
     /// # Panics
     ///
@@ -648,7 +661,10 @@ impl<K: PointGroupKey> Setting<K> {
 }
 
 /// The form kept with a caller's group, computed on the first call: the group keeps one form per
-/// specification of its family.
+/// specification of its family. A component is a parameter where its remainder after the parameters
+/// before it lies above one threshold, derived from the deviation of the caller's operations from
+/// the group made exact, the precision of binary64, the rank and the dimension
+/// (`docs/conventions.md`, "Tensors"); a refusal is kept too.
 fn kept_form<const N: usize, T: family::Tensors>(
     group: &CartesianGroup<N, T>,
     spec: TensorSpec,
@@ -699,35 +715,30 @@ fn kept<const N: usize, T: family::Tensors>(group: &CartesianGroup<N, T>) -> &Ke
 }
 
 impl CartesianGroup<3, NonMagnetic> {
-    /// The form of a time-even property tensor under the group made exact, in the caller's frame,
-    /// its components numbered in base 3 ([`TensorForm`]); computed once and kept with the group.
-    /// Property tensors are of space, so that a group of space alone has them, as among the
-    /// settings the crystal classes and the magnetic point groups alone do. A component is a
-    /// parameter where its remainder after the parameters before it lies above one threshold,
-    /// derived from the [`max_deviation`](Self::max_deviation) of the caller's operations from the
-    /// group made exact, the precision of binary64, the rank and the dimension, so that a component
-    /// that depends on those before it under a group within the deviation is no parameter
-    /// (`docs/conventions.md`, "Tensors").
+    /// The form of a time-even property tensor under the group, in the Cartesian axes of its
+    /// matrices.
+    ///
+    /// A component counts as independent only where it is so by more than the errors of the
+    /// matrices given ([`max_deviation`](Self::max_deviation)). The form is computed once.
     ///
     /// # Errors
     ///
-    /// [`Error::FormUnresolved`] where the parameters are not as many as the invariant tensors
-    /// have dimensions: a component independent of those before it by no more than the
-    /// deviation allows; the refusal is kept with the group too.
+    /// [`Error::FormUnresolved`] where the errors of the matrices leave open which components are
+    /// independent: give the matrices to more digits.
     pub fn tensor_form(&self, spec: TensorSpec) -> Result<&TensorForm> {
         crate::error::named("CartesianGroup::tensor_form", || {
             kept_form(self, spec, false, spec.ordinal())
         })
     }
 
-    /// Whether the group made exact allows the property: a non-zero tensor of its specification.
+    /// Whether the group allows a property: whether the tensor that describes it does not vanish
+    /// under the group.
     #[must_use]
     pub fn allows_property(&self, property: TensorProperty) -> bool {
         self.allowed_properties().contains(&property)
     }
 
-    /// The properties the group allows, in the order of [`TensorProperty::ALL`]; computed once
-    /// and kept with the group.
+    /// The properties that the group allows, in the order of [`TensorProperty::ALL`].
     #[must_use]
     pub fn allowed_properties(&self) -> &[TensorProperty] {
         kept(self).properties.get_or_init(|| {
@@ -738,15 +749,16 @@ impl CartesianGroup<3, NonMagnetic> {
 }
 
 impl CartesianGroup<3, Magnetic> {
-    /// The form of a property tensor under the group made exact, in the caller's frame, its
-    /// components numbered in base 3; a time-odd tensor changes sign under an operation with time
-    /// reversal. Computed once and kept with the group, with the threshold of the remainders of
-    /// the tensor form of a group without time reversal; of space alone, as that one.
+    /// The form of a property tensor under the group, in the Cartesian axes of its matrices; a
+    /// time-odd tensor changes sign under an operation with time reversal.
+    ///
+    /// A component counts as independent only where it is so by more than the errors of the
+    /// matrices given ([`max_deviation`](Self::max_deviation)). The form is computed once.
     ///
     /// # Errors
     ///
-    /// [`Error::FormUnresolved`] where the parameters are not as many as the invariant tensors
-    /// have dimensions; the refusal is kept with the group too.
+    /// [`Error::FormUnresolved`] where the errors of the matrices leave open which components are
+    /// independent: give the matrices to more digits.
     pub fn tensor_form(&self, spec: MagneticTensorSpec) -> Result<&TensorForm> {
         crate::error::named("CartesianGroup::tensor_form", || {
             let odd = spec.time_parity() == TimeParity::Odd;
@@ -754,14 +766,14 @@ impl CartesianGroup<3, Magnetic> {
         })
     }
 
-    /// Whether the group made exact allows the property.
+    /// Whether the group allows a property: whether the tensor that describes it does not vanish
+    /// under the group.
     #[must_use]
     pub fn allows_property(&self, property: MagneticTensorProperty) -> bool {
         self.allowed_properties().contains(&property)
     }
 
-    /// The properties the group allows, in the order of [`MagneticTensorProperty::ALL`]; computed
-    /// once and kept with the group.
+    /// The properties that the group allows, in the order of [`MagneticTensorProperty::ALL`].
     #[must_use]
     pub fn allowed_properties(&self) -> &[MagneticTensorProperty] {
         kept(self).properties.get_or_init(|| {
