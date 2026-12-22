@@ -1,6 +1,6 @@
 //! A point and a face of a list without a setting, m-3m in a primitive basis of the lattice F,
-//! carried to the standard setting: the Wyckoff position of the one, and the faces equivalent to the
-//! other in cubic axes (ITA 2016 p. 769).
+//! carried to the standard setting: the Wyckoff position of the one, and the faces equivalent to
+//! the other in cubic axes.
 
 use symcrys::crystal_classes::CrystalClass;
 use symcrys::{AffineGroup, Hkl, Rational, Vector};

@@ -1,5 +1,5 @@
-// The text of an operation: read as print writes it, with overbars and spaces, or with its terms
-// in another order, and written in one form; a translation is refused in a point operation.
+// The text of an operation: read as it is printed, with overbars and spaces, or with its terms in
+// another order, and written in one form; a translation is refused in a point operation.
 
 import { SymcrysError, SymOp } from 'symcrys';
 

@@ -133,14 +133,13 @@ value: two settings compare with `equals()`.
 A setting is written as its full symbol, followed after a comma by a qualifier exactly where the
 full symbol alone names another setting: `3 2, rhombohedral axes`, since `3 2` read alone is the
 standard setting `3 2 1`; `-3 2/m` needs none, as no other setting of `-3m` has that full symbol.
-The qualifiers are those of the headings of ITA, `hexagonal axes`, `rhombohedral axes`,
-`unique axis b` and `unique axis c`, and `unique axis a` alike. A text is the key, the short or the
-full symbol of a setting in the Hermann–Mauguin [spellings that a key is read
-in](families.md#reading-a-symbol) (the overbar and the prime as print and typesetting write them,
-`m3m`, names in common use such as `pmg` for the plane group `p2mg`), with or without spaces, and
-its qualifier in any case and with any white space. A Schoenflies symbol names a group but none of
-its settings, and is refused as the text of a setting. Every setting is read back from its text as
-the same setting.
+The qualifiers are `hexagonal axes` and `rhombohedral axes`, `unique axis a`, `unique axis b` and
+`unique axis c`. A text is the key, the short or the full symbol of a setting in the Hermann–Mauguin
+[spellings that a key is read in](families.md#reading-a-symbol) (the overbar and the prime as
+printed tables and typesetting write them, `m3m`, names in common use such as `pmg` for the plane
+group `p2mg`), with or without spaces, and its qualifier in any case and with any white space. A
+Schoenflies symbol names a group but none of its settings, and is refused as the text of a setting.
+Every setting is read back from its text as the same setting.
 
 ```{example} setting_text
 ```
@@ -183,9 +182,7 @@ has the basis of the triple hexagonal cell H₁ of the standard setting `321`, a
 2b, c′ = c, and the setting with rhombohedral axes the basis of the primitive rhombohedral cell of
 the obverse triple hexagonal cell R₁, a′ = (2a + b + c)/3, b′ = (−a + b + c)/3, c′ = (−a − 2b +
 c)/3. The changes of every setting are stated in the conventions,
-["Settings"](conventions.md#settings), and the rows of print behind them in
-<a href="rust/symcrys/struct.Setting.html#method.change_from_standard">the reference of the
-crate</a>.
+["Settings"](conventions.md#settings).
 
 ```{example} setting_change
 ```
@@ -258,3 +255,11 @@ The setting in the reference of each language:
 <a href="rust/symcrys/struct.Setting.html">`Setting`</a> (Rust),
 {py:class}`~symcrys.Setting` (Python),
 <a href="ts/classes/Setting.html">`Setting`</a> (TypeScript).
+
+## Sources
+
+- **Settings and the changes between them:** ITA 2016 § 1.5.1 (p. 75), Tables 1.5.1.1 (pp. 77–80)
+  and 1.5.4.4 (pp. 97–98).
+- **The settings of the groups:** ITA 2016 Table 3.2.3.2 (pp. 745–769) for the crystal classes; ITC
+  Vol. D Table 1.5.2.3 (pp. 111–112) for the black-and-white groups.
+- **The symmetry directions of a symbol:** ITA 2016 Table 2.1.3.1 (p. 151).

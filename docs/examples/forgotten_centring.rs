@@ -1,5 +1,5 @@
-//! The general position of c2mm (ITA 2016 p. 184) typed in as it is printed, without its centring
-//! translation, and with it: both lists make a group, but the first one is p2mm.
+//! The triplets of c2mm typed in without the centring translation that is printed above them, and
+//! with it: both lists make a group, but the first one is p2mm.
 
 use symcrys::{AffineGroup, AffineOp};
 
