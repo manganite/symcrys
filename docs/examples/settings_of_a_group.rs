@@ -13,10 +13,8 @@ fn main() -> Result<(), symcrys::Error> {
             ""
         };
         let (symbol, full) = (setting.symbol(), setting.full_symbol());
-        // The axes are printed by the name of their member until the axial system has a text form.
-        let axes = format!("{axes:?}").to_lowercase();
         println!(
-            "-3m, setting {}{standard}: {symbol}, full symbol {full}, {axes} axes",
+            "-3m, setting {}{standard}: {symbol}, full symbol {full}, {axes}",
             setting.number()
         );
     }
@@ -26,9 +24,8 @@ fn main() -> Result<(), symcrys::Error> {
             .expect("a monoclinic class has a unique axis");
         let (symbol, full) = (setting.symbol(), setting.full_symbol());
         println!(
-            "2/m, setting {}: {symbol}, full symbol {full}, unique axis {}",
-            setting.number(),
-            axis.letter()
+            "2/m, setting {}: {symbol}, full symbol {full}, unique axis {axis}",
+            setting.number()
         );
     }
     for plane in "3m".parse::<PlanePointGroup>()?.settings() {
