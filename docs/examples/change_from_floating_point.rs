@@ -4,13 +4,14 @@
 use symcrys::{CoordinateChange, Error, Matrix, Vector};
 
 fn main() -> Result<(), Error> {
-    // The primitive rhombohedral cell of a triple hexagonal cell, to six decimals.
+    // The primitive rhombohedral cell of a triple hexagonal cell, to six decimals,
+    // and an origin shift of 1/3 along c, to nine.
     let linear = Matrix::new([
         [0.666_667, -0.333_333, -0.333_333],
         [0.333_333, 0.333_333, -0.666_667],
         [0.333_333, 0.333_333, 0.333_333],
     ]);
-    let change = CoordinateChange::read(linear, Vector::new([0.0, 0.0, 0.25]))?;
+    let change = CoordinateChange::read(linear, Vector::new([0.0, 0.0, 0.333_333_333]))?;
     println!("{change}");
     // A rotation by 60° in Cartesian coordinates, with sin 60° as an entry.
     let rotation = Matrix::new([

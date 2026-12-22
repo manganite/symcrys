@@ -29,6 +29,10 @@ const EXAMPLES: &[(&str, &str)] = &[
     ("operation_parts", env!("CARGO_BIN_EXE_operation_parts")),
     ("operation_text", env!("CARGO_BIN_EXE_operation_text")),
     (
+        "operations_of_a_setting",
+        env!("CARGO_BIN_EXE_operations_of_a_setting"),
+    ),
+    (
         "operation_products",
         env!("CARGO_BIN_EXE_operation_products"),
     ),

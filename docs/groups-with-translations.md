@@ -12,11 +12,12 @@ not, a frieze group of ITC Vol. E.
 
 ## A group from its point group and its translations
 
-A setting of a group with translations is built from its lattice, its centring translations and
-its selected generators (W, w), for the plane and the frieze groups those that ITA 2016 and ITC
-Vol. E print under "Generators selected": the linear parts W are operations of its point group,
-the translation parts w its own. The operations it generates, modulo the lattice, are those of the
-general position, for a centred group the (0,0)+ set followed by the (1/2,1/2)+ set.
+A setting of a group with translations is built from its lattice, its centring translations and its
+selected generators, operations (W, w) ([Operations and changes of coordinates](operations.md)), for
+the plane and the frieze groups those that ITA 2016 and ITC Vol. E print under "Generators
+selected": the linear parts W are operations of its point group, the translation parts w its own.
+The operations it generates, modulo the lattice, are those of the general position, for a centred
+group the (0,0)+ set followed by the (1/2,1/2)+ set.
 
 ```{example} group_with_translations
 ```

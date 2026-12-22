@@ -109,6 +109,12 @@ test = false
 doctest = false
 
 [[bin]]
+name = "operations_of_a_setting"
+path = "operations_of_a_setting.rs"
+test = false
+doctest = false
+
+[[bin]]
 name = "operation_products"
 path = "operation_products.rs"
 test = false
