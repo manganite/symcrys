@@ -104,11 +104,22 @@ pub(crate) fn dimension(n: usize, name: &str, operation: &str) -> Result<usize, 
 /// [`integer`] reads it, and a `RangeError` for any but 1, 2 and 3, negative ones included, in
 /// one text.
 pub(crate) fn dimension_given(value: &JsValue, operation: &'static str) -> Result<usize, Refusal> {
-    let n = integer(value, "the dimension", operation)?;
+    dimension_named(value, "the dimension", operation)
+}
+
+/// The dimension of the field `dimension` of the JSON form that `operation` reads, as
+/// [`dimension_given`] reads that of a caller.
+pub(crate) fn dimension_field(value: &JsValue, operation: &'static str) -> Result<usize, Refusal> {
+    dimension_named(value, "dimension", operation)
+}
+
+/// The dimension `name` of [`dimension_given`] and [`dimension_field`].
+fn dimension_named(value: &JsValue, name: &str, operation: &'static str) -> Result<usize, Refusal> {
+    let n = integer(value, name, operation)?;
     match usize::try_from(n) {
         Ok(d @ 1..=3) => Ok(d),
         _ => Err(Refusal::Range(format!(
-            "{operation}: the dimension is {n}, and {DIMENSIONS}: pass 1, 2 or 3"
+            "{operation}: {name} is {n}, and {DIMENSIONS}: pass 1, 2 or 3"
         ))),
     }
 }
@@ -123,8 +134,13 @@ pub(crate) fn array<T, const N: usize>(
     let n = values.len();
     values.try_into().map_err(|_| {
         Refusal::Range(format!(
-            "{operation}: {}, and the dimension is {N}: pass {N} entries",
-            entries_in(n, name)
+            "{operation}: {}, and the dimension is {N}: pass {}",
+            entries_in(n, name),
+            if N == 1 {
+                "1 entry".to_owned()
+            } else {
+                format!("{N} entries")
+            }
         ))
     })
 }

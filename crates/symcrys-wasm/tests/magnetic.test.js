@@ -359,14 +359,14 @@ test('the family group and the unitary subgroup are the maps of ITA', () => {
   }
   assert.throws(
     () => FamilyGroupMap.fromJSON(CrystalClass, { setting: '4', correspondence: [0, 1, 2, 4] }),
-    (e) => e instanceof RangeError && e.message === 'FamilyGroupMap.fromJSON: the correspondence holds 4, the index of no operation of the setting 4, which has 4',
+    (e) => e instanceof RangeError && e.message === 'FamilyGroupMap.fromJSON: entry 3 of correspondence must be below 4, the number of the entries it indexes, not 4',
   );
   for (const correspondence of [[0, 1, 2, 2], [0, 1, 2], [], [3, 3, 3, 3, 3, 3, 3, 3], [-1, 1, 2, 3], [-1, 0, 1, 2]]) {
     throwsError(() => FamilyGroupMap.fromJSON(CrystalClass, { setting: '4', correspondence }), RangeError, 'FamilyGroupMap.fromJSON');
   }
   assert.throws(
     () => FamilyGroupMap.fromJSON(CrystalClass, { setting: '4', correspondence: [0, 1, 2, 2] }),
-    new RangeError('FamilyGroupMap.fromJSON: the correspondence maps onto each of the 4 operations of the setting 4, not onto operation 3'),
+    new RangeError('FamilyGroupMap.fromJSON: correspondence maps onto each of the 4 operations of the setting 4, not onto operation 3'),
   );
   for (const correspondence of [[1, 0, 2, 3], [0, 1, 2, 3, 0, 1, 2], [0, 1, 2, 3, 0, 1, 3, 2]]) {
     assert.deepEqual(FamilyGroupMap.fromJSON(CrystalClass, { setting: '4', correspondence }).correspondence(), correspondence);

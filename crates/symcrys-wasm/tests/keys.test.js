@@ -250,7 +250,7 @@ test('a forged key is a value of the wrong type wherever it is passed', () => {
   throwsError(() => MagneticPointGroup.white(forged), TypeError, text('MagneticPointGroup.white', 'the crystal class'));
   throwsError(() => MagneticPointGroup.grey(forged), TypeError, text('MagneticPointGroup.grey', 'the crystal class'));
   throwsError(() => Eigensymmetry.format({ kind: 'Class', crystalClass: forged }), TypeError,
-    text('Eigensymmetry.format', 'the crystal class'));
+    text('Eigensymmetry.format', 'crystalClass of x'));
   const forgedGroup = Object.create(BlackWhitePointGroup.prototype);
   throwsError(() => MagneticPointGroup.blackWhite(forgedGroup), TypeError,
     'MagneticPointGroup.blackWhite: the black-and-white group must be a key of BlackWhitePointGroup, one of ' +

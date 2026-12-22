@@ -8,7 +8,19 @@
 
 import * as native from '../pkg/symcrys_wasm.js';
 import type { HeldCartesianGroup, HeldOrthogonalMatrix } from '../pkg/symcrys_wasm.js';
-import { entriesOf, jsonIntegers, jsonOfDimension, jsonRows, options as optionsOf } from './arguments.js';
+import {
+  entriesOf,
+  jsonFilled,
+  jsonIndices,
+  jsonOfDimension,
+  jsonOnto,
+  jsonOptional,
+  jsonPart,
+  jsonParts,
+  jsonRows,
+  jsonTolerance,
+  options as optionsOf,
+} from './arguments.js';
 import { CoordinateChange } from './change.js';
 import type { OperationKind, Sense } from './descriptions.js';
 import { call, within } from './errors.js';
@@ -183,9 +195,10 @@ export class CartesianOp<
   static fromJSON(json: unknown): CartesianOp<boolean | undefined> {
     const operation = 'CartesianOp.fromJSON';
     const fields = jsonObject(json, 'CartesianOp', '{ matrix, timeReversal? }', operation);
-    const input = Input.of(operation, (w) =>
-      writeCartesianOperation(w, fields['matrix'], fields['timeReversal'], 'the JSON form'),
-    );
+    const input = Input.of(operation, (w) => {
+      w.rows(fields['matrix'], 'matrix', 'numbers');
+      w.option(fields['timeReversal'], (w, t) => w.boolean(t, 'timeReversal'));
+    });
     return Flat.read(call(() => native.cartesian_op_from_json(input)), readCartesianOperation);
   }
 
@@ -274,9 +287,7 @@ export class CartesianOp<
    * ```
    */
   toJSON(): { matrix: readonly (readonly number[])[]; timeReversal?: boolean } {
-    return this.#timeReversal === undefined
-      ? { matrix: this.#matrix }
-      : { matrix: this.#matrix, timeReversal: this.#timeReversal };
+    return { matrix: this.#matrix, ...optional('timeReversal', this.#timeReversal) };
   }
 
   /**
@@ -427,11 +438,9 @@ export class OrthogonalMatrix {
   static fromJSON(json: unknown): OrthogonalMatrix {
     const operation = 'OrthogonalMatrix.fromJSON';
     const fields = jsonObject(json, 'OrthogonalMatrix', '{ matrix, tolerance? }', operation);
-    const matrix = Input.of(operation, (w) => w.rows(fields['matrix'], 'the matrix', 'numbers'));
-    return given(
-      OrthogonalMatrix,
-      call(() => native.orthogonal_matrix_new(matrix, fields['tolerance'], true)),
-    );
+    const matrix = Input.of(operation, (w) => w.rows(fields['matrix'], 'matrix', 'numbers'));
+    const tolerance = jsonTolerance(fields['tolerance'], operation);
+    return given(OrthogonalMatrix, call(() => native.orthogonal_matrix_new(matrix, tolerance, true)));
   }
 
   /**
@@ -475,8 +484,7 @@ export class OrthogonalMatrix {
    * ```
    */
   toJSON(): { matrix: readonly (readonly number[])[]; tolerance?: number } {
-    const tolerance = this.#held.tolerance();
-    return tolerance === undefined ? { matrix: this.matrix() } : { matrix: this.matrix(), tolerance };
+    return { matrix: this.matrix(), ...optional('tolerance', this.#held.tolerance()) };
   }
 
   /**
@@ -592,19 +600,11 @@ export class CartesianGroup<
     const operation = 'CartesianGroup.fromJSON';
     return within(operation, () => {
       const fields = jsonObject(json, 'CartesianGroup', '{ operations, tolerance? }', operation);
-      const listed = fields['operations'];
-      if (!Array.isArray(listed)) {
-        throw new TypeError(`${operation}: operations must be an array, not ${describe(listed)}`);
-      }
-      const ops = operationsInput(
-        entriesOf(listed).map((op) => CartesianOp.fromJSON(op)),
-        'the operations',
-        operation,
-      );
-      return given(
-        CartesianGroup,
-        call(() => native.cartesian_group_new(ops, fields['tolerance'], true)),
-      ) as CartesianGroup<boolean | undefined>;
+      const operations = jsonParts(fields['operations'], 'operations', operation, CartesianOp.fromJSON);
+      const ops = operationsInput(operations, 'operations', operation);
+      const tolerance = jsonTolerance(fields['tolerance'], operation);
+      const held = call(() => native.cartesian_group_new(ops, tolerance, true));
+      return given(CartesianGroup, held) as CartesianGroup<boolean | undefined>;
     });
   }
 
@@ -1018,11 +1018,11 @@ export class CartesianIdentified<K extends PointGroupKey> {
    * forms, the orientation as its rows.
    *
    * @throws TypeError where `type` is no class of keys of point groups or `json` no object of the
-   * fields of their types; a `RangeError` for an orientation that is not square of the dimension
-   * of the family or has an entry that is not finite, a setting of another key, a correspondence
-   * that is no list of operations of the standard setting; a {@link SymcrysError} of the kind
-   * `Overflow` for an index beyond 2⁵³ − 1; the errors of the `fromJSON` of the key and of
-   * {@link Setting.fromJSON}.
+   * fields of their types; a `RangeError` for an orientation that is not square of the dimension of
+   * the family or has an entry that is not finite, a setting of another key, a correspondence
+   * without an entry, of an index of no operation of the standard setting or of operations that
+   * generate another group; a {@link SymcrysError} of the kind `Overflow` for an index beyond ±(2⁵³
+   * − 1); the errors of the `fromJSON` of the key and of {@link Setting.fromJSON}.
    * @example
    * ```ts
    * import { CartesianIdentified, CrystalClass } from 'symcrys';
@@ -1048,7 +1048,7 @@ export class CartesianIdentified<K extends PointGroupKey> {
       orientation.forEach((row, i) =>
         jsonOfDimension(row.length, `row ${i} of orientation`, dimension, 'the family', operation),
       );
-      const correspondence = correspondenceOf(fields['correspondence'], key, false, operation);
+      const correspondence = generatorsOf(fields['correspondence'], key, operation);
       return given(CartesianIdentified, key, setting, orientation, correspondence) as CartesianIdentified<K>;
     });
   }
@@ -1176,17 +1176,15 @@ export function keyAndSetting<K extends PointGroupKey | AffineGroupKey>(
   fields: Record<string, unknown>,
   operation: string,
 ): { key: K; setting: Setting<K> | undefined } {
-  for (const name of ['key', 'setting']) {
-    const value = fields[name];
-    if (typeof value !== 'string' && (name === 'key' || value !== undefined)) {
-      throw new TypeError(`${operation}: ${name} must be a string, not ${describe(value)}`);
-    }
-  }
-  const key = keyOf(family, call(() => native.key_of_result_from_json(family, fields['key']))) as K;
-  const setting = fields['setting'] === undefined ? undefined : Setting.fromJSON(type, fields['setting']);
+  const key = jsonPart(fields['key'], 'key', operation, (k) =>
+    keyOf(family, call(() => native.key_of_result_from_json(family, k))),
+  ) as K;
+  const setting = jsonOptional(fields['setting'], (s) =>
+    jsonPart(s, 'setting', operation, (json) => Setting.fromJSON(type, json)),
+  );
   if (setting !== undefined && setting.key() !== key) {
     throw new RangeError(
-      `${operation}: the setting ${String(setting)} is one of ${String(setting.key())}, not of the key ${String(key)}`,
+      `${operation}: setting, ${String(setting)}, is one of ${String(setting.key())}, not of key, ${String(key)}`,
     );
   }
   return { key, setting };
@@ -1197,35 +1195,47 @@ export function keyAndSetting<K extends PointGroupKey | AffineGroupKey>(
  * parts of different dimensions (`jsonOfDimension`). Every reader of an identification with a
  * change reads it here. */
 export function changeOfFamily(value: unknown, family: Family, operation: string): CoordinateChange {
-  const change = CoordinateChange.fromJSON(value);
+  const change = jsonPart(value, 'changeFromStandard', operation, CoordinateChange.fromJSON);
   jsonOfDimension(change.linearPart().length, 'changeFromStandard', DIMENSIONS[family], 'the family', operation);
   return change;
 }
 
-/** The correspondence of the JSON form of an identification of `key`, `value`, that `operation`
- * reads: for each operation identified, the index of an operation of the standard setting of the
- * key, and for a point group identified whole (`whole`) one for each of them: a `RangeError` for
- * none, an index beyond them or, whole, another number. Every reader of an identification reads
- * it here. */
-export function correspondenceOf(
-  value: unknown,
-  key: PointGroupKey | AffineGroupKey,
-  whole: boolean,
-  operation: string,
-): readonly number[] {
-  const correspondence = jsonIntegers(value, 'correspondence', operation, 0);
-  const count = key.standardSetting().operations().length;
-  if (
-    correspondence.length === 0 ||
-    correspondence.some((i) => i >= count) ||
-    (whole && correspondence.length !== count)
-  ) {
-    const entries = whole
-      ? `${count} indices, one per operation of ${String(key)}`
-      : 'one index per operation identified';
+/** The correspondence of a JSON form of a group identified that `operation` reads, for each
+ * operation of the group the index of one of the standard setting of `key`: a `TypeError` for a
+ * value that is no list of integers, a `RangeError` for an index of no operation, another number
+ * than that of the operations, or an operation without an index. A point group and a group with
+ * translations are identified by all their operations, a Cartesian group by those of the caller
+ * ({@link generatorsOf}). */
+export function correspondenceOf(value: unknown, key: PointGroupKey | AffineGroupKey, operation: string): readonly number[] {
+  // Typed as those of a crystal class, as the overloads type them per family.
+  const order = (key.standardSetting() as Setting<CrystalClass>).operations().length;
+  const correspondence = jsonIndices(value, 'correspondence', order, operation);
+  if (correspondence.length !== order) {
     throw new RangeError(
-      `${operation}: the correspondence holds ${entries}, each that of an operation of the standard ` +
-        `setting of ${String(key)}, from 0 to ${count - 1}`,
+      `${operation}: correspondence holds one index per operation of ${String(key)}, ${order}, not ${correspondence.length}`,
+    );
+  }
+  jsonOnto(correspondence, order, String(key), operation);
+  return correspondence;
+}
+
+/** The correspondence of a JSON form of a `CartesianIdentified` that `operation` reads: for each
+ * operation of the caller, any that generate the group, the index of an operation of the standard
+ * setting of `key`: a `TypeError` for a value that is no list of integers, a `RangeError` for an
+ * empty list, an index of no operation or operations that generate another group, which the crate
+ * is asked. */
+function generatorsOf(value: unknown, key: PointGroupKey, operation: string): readonly number[] {
+  // Typed as the operations without time reversal, as the overloads type them per kind.
+  const operations = (key.standardSetting() as Setting<CrystalClass>).cartesianOperations();
+  const correspondence = jsonFilled(
+    jsonIndices(value, 'correspondence', operations.length, operation),
+    'correspondence',
+    operation,
+  );
+  const generated = new CartesianGroup(correspondence.map((i) => operations[i] as CartesianOp)).pointGroup()?.key();
+  if (generated !== key) {
+    throw new RangeError(
+      `${operation}: correspondence holds operations that generate ${String(key)}, not ${String(generated)}`,
     );
   }
   return correspondence;

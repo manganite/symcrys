@@ -115,11 +115,11 @@ test('a value that only the layer passes and the native module does not read is 
   mismatch(() => call(() => native.key_ordinal(3, 0)), 'key.ordinal: the family must be a string, not number');
   mismatch(
     () => call(() => native.setting_site_symmetry('CrystalClass', 0, 1, 'xyz', new Float64Array([0, 0, 1]))),
-    'Setting.siteSymmetry: the kind of the site is uvw or hkl, not xyz',
+    'Setting.siteSymmetry: the kind of the site is Uvw or Hkl, not xyz',
   );
   mismatch(
     () => call(() => native.site_symmetry_point_group('xyz', false, false, new Float64Array())),
-    'SiteSymmetry.pointGroup: the kind of the site is uvw, hkl, exact or float, not xyz',
+    'SiteSymmetry.pointGroup: the kind of the site is Uvw, Hkl, exact or float, not xyz',
   );
   const operation = 'CoordinateChange.point';
   const change = changeInput(CoordinateChange.identity(2), operation);

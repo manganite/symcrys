@@ -1,6 +1,6 @@
 // What the classes of the layer share and no caller sees: the description of a value in a
-// refusal, the refusal of an argument that is no instance of its class, of a method of other
-// dimensions and of a JSON form that is no object, the token by which the layer makes an instance
+// refusal, the refusal of a value of another type, of an argument that is no instance of its class,
+// of a method of other dimensions and of a JSON form that is no object, the token by which the layer makes an instance
 // of the data the crate gave, the freezing of the data an instance holds, the equality of the
 // arrays and points it holds, and the optional fields of its JSON form. The module
 // imports nothing at run time (the type `Rational` only), so that every module, `Rational`
@@ -18,6 +18,33 @@ export function describe(value: unknown): string {
   return typeof name === 'string' && name !== '' && name !== 'Object' ? `an instance of ${name}` : 'an object';
 }
 
+/** Whether a value is of a type, by its `typeof`, or an array. */
+const IS = {
+  array: (value: unknown): value is readonly unknown[] => Array.isArray(value),
+  boolean: (value: unknown): value is boolean => typeof value === 'boolean',
+  number: (value: unknown): value is number => typeof value === 'number',
+  string: (value: unknown): value is string => typeof value === 'string',
+} as const;
+
+/** The types that {@link typed} checks. */
+interface Types {
+  readonly array: readonly unknown[];
+  readonly boolean: boolean;
+  readonly number: number;
+  readonly string: string;
+}
+
+/** The value `name` of `operation`, an argument, an entry of one or a field of a JSON form, that is
+ * to be of the type `type`: a `TypeError` where it is of another. Every array, boolean, number and
+ * string that the layer checks is refused here, in the text of the native module for those it
+ * checks (`src/boundary.rs`). */
+export function typed<K extends keyof Types>(value: unknown, type: K, name: string, operation: string): Types[K] {
+  if (!IS[type](value)) {
+    throw new TypeError(`${operation}: ${name} must be ${type === 'array' ? 'an' : 'a'} ${type}, not ${describe(value)}`);
+  }
+  return value as Types[K];
+}
+
 /** The argument `name` of `operation` that is to be an instance of `type`: a `TypeError` where it
  * is none. */
 export function instance<T>(
@@ -30,6 +57,11 @@ export function instance<T>(
     throw new TypeError(`${operation}: ${name} must be an instance of ${type.name}, not ${describe(value)}`);
   }
   return value as T;
+}
+
+/** So many of a thing as a refusal counts them: `1 entry`, `2 entries`, `0 indices`. */
+export function counted(n: number, one: string, many = `${one}s`): string {
+  return `${n} ${n === 1 ? one : many}`;
 }
 
 /** The refusal of `operation`, a method that the crate has for `values` only, named with their

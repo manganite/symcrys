@@ -14,7 +14,7 @@ use symcrys::{
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
 
-use crate::arrays::{dimension_given, entries, numbers, only_of, other_dimension};
+use crate::arrays::{dimension_field, dimension_given, entries, numbers, only_of, other_dimension};
 use crate::boundary::{Refusal, count_result, index_of, number, tolerance};
 use crate::cartesian::{HeldOrthogonalMatrix, Orthogonal};
 use crate::flat::{Encode, Flat, Input, encode_fields};
@@ -582,11 +582,11 @@ fn components_tolerance(
 fn tensor_dimension(
     rank: usize,
     count: usize,
-    given: &JsValue,
+    given: Option<usize>,
     operation: &'static str,
 ) -> Result<usize, Refusal> {
-    if !given.is_undefined() {
-        return dimension_given(given, operation);
+    if let Some(n) = given {
+        return Ok(n);
     }
     if rank == 0 {
         return Err(Refusal::Range(format!(
@@ -640,12 +640,12 @@ pub fn tensor_new(
     };
     let spec = spec_given(rank, kind, intrinsic_symmetry, operation)?;
     let components = numbers(components, operation)?;
-    let n = tensor_dimension(
-        spec.rank().number(),
-        components.len(),
-        options_dimension,
-        operation,
-    )?;
+    let given = match options_dimension {
+        n if n.is_undefined() => None,
+        n if from_json => Some(dimension_field(n, operation)?),
+        n => Some(dimension_given(n, operation)?),
+    };
+    let n = tensor_dimension(spec.rank().number(), components.len(), given, operation)?;
     let (t, given) = components_tolerance(options_tolerance, operation)?;
     let tensor = match n {
         1 => Tensors::Line(tensor_made(spec, components, t, operation)?),

@@ -8,13 +8,13 @@
 
 import * as native from '../pkg/symcrys_wasm.js';
 import type { HeldOrthogonalMatrix, HeldTensor } from '../pkg/symcrys_wasm.js';
-import { entriesOf, jsonInteger, jsonRows, options as optionsOf } from './arguments.js';
+import { jsonIndices, jsonList, jsonPart, jsonRows, jsonTolerance, options as optionsOf } from './arguments.js';
 import { heldMatrixOf } from './cartesian.js';
 import type { OrthogonalMatrix } from './cartesian.js';
 import { call, within } from './errors.js';
 import { Flat, Input } from './flat.js';
 import * as members from './members.js';
-import { GIVEN, describe, given, instance, jsonObject, sameNumbers } from './values.js';
+import { GIVEN, counted, describe, given, instance, jsonObject, optional, sameNumbers } from './values.js';
 
 /**
  * The behaviour of a tensor under an improper operation, by the name of its variant: a polar
@@ -688,7 +688,7 @@ export class MagneticTensorSpec {
     return within(operation, () => {
       const fields = jsonObject(json, 'MagneticTensorSpec', '{ spec, timeParity }', operation);
       // The specification by its own reader, whose errors name this one (`within`).
-      const spec = TensorSpec.fromJSON(fields['spec']);
+      const spec = jsonPart(fields['spec'], 'spec', operation, TensorSpec.fromJSON);
       return magneticSpecOf(
         call(() =>
           native.magnetic_tensor_spec_new(spec.rank(), spec.kind(), spec.intrinsicSymmetry(), fields['timeParity'], true),
@@ -778,7 +778,7 @@ export function tensorFormOf(data: Float64Array): TensorForm {
 function componentRows(value: unknown, name: string, length: number, operation: string): readonly (readonly number[])[] {
   const all = jsonRows(value, name, operation);
   if (all.some((row) => row.length !== length)) {
-    throw new RangeError(`${operation}: each row of ${name} has ${length} numbers, one per component`);
+    throw new RangeError(`${operation}: each row of ${name} has ${counted(length, 'number')}, one per component`);
   }
   return all;
 }
@@ -834,7 +834,7 @@ export class TensorForm {
    * rank, an entry that is not finite, a parameter that is no list of n indices from 0 to 2,
    * another number of parameters than rows of the basis, another number of relations than of the
    * components that are no parameter; a {@link SymcrysError} of the kind `Overflow` for an index
-   * beyond 2⁵³ − 1.
+   * beyond ±(2⁵³ − 1).
    * @example
    * ```ts
    * import { CrystalClass, TensorForm, TensorProperty } from 'symcrys';
@@ -852,28 +852,20 @@ export class TensorForm {
       const n = TensorRank.number(rank);
       const count = 3 ** n;
       const basis = componentRows(fields['basis'], 'basis', count, operation);
-      const listed = fields['parameters'];
-      if (!Array.isArray(listed)) {
-        throw new TypeError(`${operation}: parameters must be an array of lists of indices, not ${describe(listed)}`);
-      }
-      const parameters = Object.freeze(
-        entriesOf(listed).map((p, k) => {
-          if (!Array.isArray(p)) {
-            throw new TypeError(`${operation}: parameter ${k} must be an array of indices, not ${describe(p)}`);
-          }
-          const indices = entriesOf(p).map((x, i) => jsonInteger(x, `index ${i} of parameter ${k}`, operation, 0));
-          if (indices.length !== n || indices.some((i) => i > 2)) {
-            throw new RangeError(`${operation}: parameter ${k} has ${n} indices, each 0, 1 or 2`);
-          }
-          return Object.freeze(indices);
-        }),
-      );
+      // Each parameter by its n indices x, y, z, 0 to 2, of the 3 axes of space.
+      const parameters = jsonList(fields['parameters'], 'parameters', operation, (p, name) => {
+        const indices = jsonIndices(p, name, 3, operation);
+        if (indices.length !== n) {
+          throw new RangeError(`${operation}: ${name} holds ${counted(n, 'index', 'indices')}, not ${indices.length}`);
+        }
+        return indices;
+      });
       if (parameters.length !== basis.length) {
-        throw new RangeError(`${operation}: the basis has one row per parameter`);
+        throw new RangeError(`${operation}: basis holds one row per entry of parameters`);
       }
       const relations = componentRows(fields['relations'], 'relations', count, operation);
       if (relations.length !== count - parameters.length) {
-        throw new RangeError(`${operation}: there is one relation per component that is no parameter`);
+        throw new RangeError(`${operation}: relations holds one row per component that is no parameter`);
       }
       return given(TensorForm, rank as TensorRank, basis, parameters, relations);
     });
@@ -1080,8 +1072,8 @@ export class Tensor {
     const operation = 'Tensor.fromJSON';
     return within(operation, () => {
       const fields = jsonObject(json, 'Tensor', '{ spec, components, dimension, tolerance? }', operation);
-      const spec = TensorSpec.fromJSON(fields['spec']);
-      const components = Input.of(operation, (w) => w.numbers(fields['components'], 'the components'));
+      const spec = jsonPart(fields['spec'], 'spec', operation, TensorSpec.fromJSON);
+      const components = Input.of(operation, (w) => w.numbers(fields['components'], 'components'));
       return tensorOf(
         call(() =>
           native.tensor_new(
@@ -1090,7 +1082,7 @@ export class Tensor {
             spec.intrinsicSymmetry(),
             components,
             fields['dimension'],
-            fields['tolerance'],
+            jsonTolerance(fields['tolerance'], operation),
             true,
           ),
         ),
@@ -1233,9 +1225,12 @@ export class Tensor {
    * ```
    */
   toJSON(): { spec: TensorSpec; components: readonly number[]; dimension: number; tolerance?: number } {
-    const tolerance = this.#held.tolerance();
-    const form = { spec: this.spec(), components: this.components(), dimension: this.#held.dimension() };
-    return tolerance === undefined ? form : { ...form, tolerance };
+    return {
+      spec: this.spec(),
+      components: this.components(),
+      dimension: this.#held.dimension(),
+      ...optional('tolerance', this.#held.tolerance()),
+    };
   }
 
   /**

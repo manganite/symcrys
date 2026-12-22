@@ -129,7 +129,7 @@ export class Hkl {
    */
   static fromJSON(json: unknown): Hkl {
     const { indices } = jsonObject(json, 'Hkl', '{ indices }', 'Hkl.fromJSON');
-    return given(Hkl, numbersOf(call(() => native.hkl_from_json(indicesInput(indices, 'the indices', 'Hkl.fromJSON')))));
+    return given(Hkl, numbersOf(call(() => native.hkl_from_json(indicesInput(indices, 'indices', 'Hkl.fromJSON')))));
   }
 
   /**
@@ -333,7 +333,7 @@ export class Uvw {
    */
   static fromJSON(json: unknown): Uvw {
     const { indices } = jsonObject(json, 'Uvw', '{ indices }', 'Uvw.fromJSON');
-    return given(Uvw, numbersOf(call(() => native.uvw_from_json(indicesInput(indices, 'the indices', 'Uvw.fromJSON')))));
+    return given(Uvw, numbersOf(call(() => native.uvw_from_json(indicesInput(indices, 'indices', 'Uvw.fromJSON')))));
   }
 
   /**
@@ -500,7 +500,7 @@ export class Hkil {
    */
   static fromJSON(json: unknown): Hkil {
     const { indices } = jsonObject(json, 'Hkil', '{ indices }', 'Hkil.fromJSON');
-    return given(Hkil, numbersOf(call(() => native.hkil_from_json(indicesInput(indices, 'the indices', 'Hkil.fromJSON')))));
+    return given(Hkil, numbersOf(call(() => native.hkil_from_json(indicesInput(indices, 'indices', 'Hkil.fromJSON')))));
   }
 
   /**
@@ -663,7 +663,7 @@ export class Uvtw {
    */
   static fromJSON(json: unknown): Uvtw {
     const { indices } = jsonObject(json, 'Uvtw', '{ indices }', 'Uvtw.fromJSON');
-    return given(Uvtw, numbersOf(call(() => native.uvtw_from_json(indicesInput(indices, 'the indices', 'Uvtw.fromJSON')))));
+    return given(Uvtw, numbersOf(call(() => native.uvtw_from_json(indicesInput(indices, 'indices', 'Uvtw.fromJSON')))));
   }
 
   /**
@@ -757,11 +757,17 @@ function formOfData(data: Float64Array): SymbolicIndex {
   return Flat.read(data, (r) => formOf(readForm(r)));
 }
 
-/** The input of a form, its coefficients and its constant, named as `operation` takes them. */
-function formInput(coefficients: unknown, constant: unknown, operation: string): Float64Array {
+/** The input of a form, its coefficients and its constant, named `names` as `operation` takes
+ * them. */
+function formInput(
+  coefficients: unknown,
+  constant: unknown,
+  operation: string,
+  names: readonly [string, string] = ['the coefficients', 'the constant'],
+): Float64Array {
   return Input.of(operation, (w) => {
-    w.integers(coefficients, 'the coefficients');
-    w.integer(constant, 'the constant');
+    w.integers(coefficients, names[0]);
+    w.integer(constant, names[1]);
   });
 }
 
@@ -883,13 +889,10 @@ export class SymbolicIndex {
    * ```
    */
   static fromJSON(json: unknown): SymbolicIndex {
-    const { coefficients, constant } = jsonObject(
-      json,
-      'SymbolicIndex',
-      '{ coefficients, constant }',
-      'SymbolicIndex.fromJSON',
-    );
-    return formOfData(call(() => native.symbolic_index_from_json(formInput(coefficients, constant, 'SymbolicIndex.fromJSON'))));
+    const operation = 'SymbolicIndex.fromJSON';
+    const { coefficients, constant } = jsonObject(json, 'SymbolicIndex', '{ coefficients, constant }', operation);
+    const form = formInput(coefficients, constant, operation, ['coefficients', 'constant']);
+    return formOfData(call(() => native.symbolic_index_from_json(form)));
   }
 
   /**

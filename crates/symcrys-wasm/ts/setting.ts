@@ -45,7 +45,7 @@ import {
 } from './keys.js';
 import { operationsOf } from './operations.js';
 import type { AffineOp, PointOp, SymOp } from './operations.js';
-import { jsonIntegers as jsonIntegerList, options as optionsOf } from './arguments.js';
+import { jsonIndices, jsonOnto, jsonPart, options as optionsOf } from './arguments.js';
 import { affineDescriptionsOf, descriptionsOf, positionsOf } from './descriptions.js';
 import type {
   AffineOperationDescription,
@@ -69,7 +69,7 @@ import {
 } from './positions.js';
 import type { MagneticWyckoffPosition, WyckoffDistance, WyckoffPosition } from './positions.js';
 import type { Rational } from './rational.js';
-import { Identified, identifiedOf, orbitOf, siteSymmetryOf } from './sites.js';
+import { Identified, directionType, identifiedOf, orbitOf, siteSymmetryOf } from './sites.js';
 import { cartesianGroupOf, cartesianOperationsOf } from './cartesian.js';
 import type { CartesianGroup, CartesianOp } from './cartesian.js';
 import { pointGroupMapOf } from './groups.js';
@@ -710,7 +710,7 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
     if (x instanceof Uvw || x instanceof Hkl) {
       this.#of(POINT_FAMILIES, operation);
       this.#noOptions(options, operation);
-      const [kind, type] = x instanceof Uvw ? (['uvw', 'Uvw'] as const) : (['hkl', 'Hkl'] as const);
+      const type = directionType(x, operation);
       return siteSymmetryOf(
         type,
         call(() =>
@@ -718,7 +718,7 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
             this.#family(),
             this.#ordinal(),
             this.#number,
-            kind,
+            type,
             vectorInput('indices', x.indices, 'the indices of the site', operation),
           ),
         ),
@@ -780,7 +780,7 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
     if (x instanceof Uvw || x instanceof Hkl) {
       this.#of(POINT_FAMILIES, operation);
       this.#noOptions(options, operation);
-      const [kind, type] = x instanceof Uvw ? (['uvw', 'Uvw'] as const) : (['hkl', 'Hkl'] as const);
+      const type = directionType(x, operation);
       return orbitOf(
         type,
         call(() =>
@@ -788,7 +788,7 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
             this.#family(),
             this.#ordinal(),
             this.#number,
-            kind,
+            type,
             vectorInput('indices', x.indices, 'the indices of the site', operation),
           ),
         ),
@@ -1336,9 +1336,9 @@ export class FamilyGroupMap<F extends Exclude<CatalogueKey, BlackWhitePointGroup
    *
    * @throws TypeError where `type` is no class of keys of a family group of a magnetic family or
    * `json` no object of the fields of their types; a `RangeError` for an index of no operation of
-   * the setting, a negative index, or a correspondence that does not map onto each operation of the setting; a
-   * {@link SymcrysError} of the kind `Overflow` for an index beyond 2⁵³ − 1; the errors of
-   * {@link Setting.fromJSON}.
+   * the setting, a negative index, or a correspondence that does not map onto each operation of the
+   * setting; a {@link SymcrysError} of the kind `Overflow` for an index beyond ±(2⁵³ − 1); the
+   * errors of {@link Setting.fromJSON}.
    * @example
    * ```ts
    * import { CrystalClass, FamilyGroupMap, MagneticPointGroup } from 'symcrys';
@@ -1357,26 +1357,12 @@ export class FamilyGroupMap<F extends Exclude<CatalogueKey, BlackWhitePointGroup
       );
       familyOfType(type, groups, operation);
       const fields = jsonObject(json, 'FamilyGroupMap', '{ setting, correspondence }', operation);
-      const setting = Setting.fromJSON(type, fields['setting']);
-      const correspondence = jsonIntegerList(fields['correspondence'], 'correspondence', operation, 0);
+      const setting = jsonPart(fields['setting'], 'setting', operation, (s) => Setting.fromJSON(type, s));
       // The operations of the setting, which the overloads of `operations` type per family.
       const order = (setting as unknown as Setting<CrystalClass>).operations().length;
-      const bad = correspondence.find((i) => i >= order);
-      if (bad !== undefined) {
-        throw new RangeError(
-          `${operation}: the correspondence holds ${bad}, the index of no operation of the setting ` +
-            `${String(setting)}, which has ${order}`,
-        );
-      }
-      // A map onto F maps onto each of its operations (decision 22); the crate documents no order
-      // of the operations of the magnetic group, which is not checked.
-      const missed = Array.from({ length: order }, (_, i) => i).find((i) => !correspondence.includes(i));
-      if (missed !== undefined) {
-        throw new RangeError(
-          `${operation}: the correspondence maps onto each of the ${order} operations of the setting ` +
-            `${String(setting)}, not onto operation ${missed}`,
-        );
-      }
+      const correspondence = jsonIndices(fields['correspondence'], 'correspondence', order, operation);
+      // The crate documents no order of the operations of the magnetic group, which is not checked.
+      jsonOnto(correspondence, order, `the setting ${String(setting)}`, operation);
       return given(FamilyGroupMap, setting, correspondence) as FamilyGroupMap<F>;
     });
   }

@@ -5,19 +5,23 @@
 // compares (decision 22).
 
 import {
-  entriesOf,
   jsonAscending,
+  jsonFilled,
   jsonInteger,
   jsonIntegers,
   jsonLetter,
+  jsonList,
+  jsonNumber,
   jsonOfDimension,
+  jsonPart,
+  jsonParts,
   jsonPoint,
 } from './arguments.js';
 import { Coordinates, readCoordinates } from './coordinates.js';
 import { within } from './errors.js';
 import { Flat } from './flat.js';
 import { Rational } from './rational.js';
-import { GIVEN, describe, given, instance, jsonObject, sameCoordinate, sameNumbers, samePoint } from './values.js';
+import { GIVEN, given, instance, jsonObject, sameCoordinate, sameNumbers, samePoint, typed } from './values.js';
 
 // `crates/MAPPING.md`, decision 22.
 /** The fields of the JSON form of a Wyckoff position, `fields`, that `operation` reads: its
@@ -27,26 +31,24 @@ function positionFields(
   fields: Record<string, unknown>,
   operation: string,
 ): [string, number, string, readonly Coordinates[], readonly number[]] {
-  const { siteSymmetrySymbol, coordinates } = fields;
   const letter = jsonLetter(fields['letter'], 'letter', operation);
   const multiplicity = jsonInteger(fields['multiplicity'], 'multiplicity', operation, 1);
-  if (typeof siteSymmetrySymbol !== 'string') {
-    throw new TypeError(`${operation}: siteSymmetrySymbol must be a string, not ${describe(siteSymmetrySymbol)}`);
-  }
-  if (!Array.isArray(coordinates)) {
-    throw new TypeError(`${operation}: coordinates must be an array, not ${describe(coordinates)}`);
-  }
-  const read = Object.freeze(entriesOf(coordinates).map((c) => Coordinates.fromJSON(c)));
-  const dimension = read[0]?.linear.length;
-  if (dimension === undefined) {
-    throw new RangeError(`${operation}: coordinates holds at least one entry`);
-  }
-  read.forEach((c, i) => jsonOfDimension(c.linear.length, `entry ${i} of coordinates`, dimension, 'entry 0 of coordinates', operation));
-  const operations = jsonAscending(fields['siteSymmetryOperations'], 'siteSymmetryOperations', operation);
-  if (operations.length === 0) {
-    throw new RangeError(`${operation}: the site symmetry holds at least one operation`);
-  }
-  return [letter, multiplicity, siteSymmetrySymbol, read, operations];
+  const siteSymmetrySymbol = typed(fields['siteSymmetrySymbol'], 'string', 'siteSymmetrySymbol', operation);
+  const coordinates = jsonFilled(
+    jsonParts(fields['coordinates'], 'coordinates', operation, Coordinates.fromJSON),
+    'coordinates',
+    operation,
+  );
+  const dimension = (coordinates[0] as Coordinates).linear.length;
+  coordinates.forEach((c, i) =>
+    jsonOfDimension(c.linear.length, `entry ${i} of coordinates`, dimension, 'entry 0 of coordinates', operation),
+  );
+  const operations = jsonFilled(
+    jsonAscending(fields['siteSymmetryOperations'], 'siteSymmetryOperations', operation),
+    'siteSymmetryOperations',
+    operation,
+  );
+  return [letter, multiplicity, siteSymmetrySymbol, coordinates, operations];
 }
 
 /** The Wyckoff position that the crate wrote next: its letter, multiplicity, oriented symbol,
@@ -389,30 +391,30 @@ export class MagneticWyckoffPosition {
       const [letter, multiplicity, siteSymmetrySymbol, read, operations] = positionFields(fields, operation);
       // `positionFields` refuses a position without coordinates.
       const dimension = (read[0] as Coordinates).linear.length;
-      const { moments } = fields;
-      if (!Array.isArray(moments) || !entriesOf(moments).every((m) => Array.isArray(m))) {
-        throw new TypeError(`${operation}: moments must be an array of integer matrices, not ${describe(moments)}`);
-      }
-      const matrices = Object.freeze(
-        entriesOf(moments).map((m, k) =>
-          Object.freeze(
-            entriesOf(m as readonly unknown[]).map((row, i) => jsonIntegers(row, `row ${i} of moment ${k}`, operation)),
-          ),
-        ),
-      );
-      if (matrices.length !== read.length) {
+      const ofDimension = (row: readonly unknown[], name: string): void =>
+        jsonOfDimension(row.length, name, dimension, 'coordinates', operation);
+      const moments = jsonList(fields['moments'], 'moments', operation, (m, moment) => {
+        const matrix = jsonList(
+          m,
+          moment,
+          operation,
+          (row, name) => {
+            const entries = jsonIntegers(row, name, operation);
+            ofDimension(entries, name);
+            return entries;
+          },
+          'row',
+        );
+        ofDimension(matrix, moment);
+        return matrix;
+      });
+      if (moments.length !== read.length) {
         throw new RangeError(
           `${operation}: moments holds one moment per entry of coordinates, ${read.length}, ` +
-            `not ${matrices.length}`,
+            `not ${moments.length}`,
         );
       }
-      matrices.forEach((m, k) => {
-        jsonOfDimension(m.length, `moment ${k}`, dimension, 'coordinates', operation);
-        m.forEach((row, i) =>
-          jsonOfDimension(row.length, `row ${i} of moment ${k}`, dimension, 'coordinates', operation),
-        );
-      });
-      return given(MagneticWyckoffPosition, letter, multiplicity, siteSymmetrySymbol, read, operations, matrices);
+      return given(MagneticWyckoffPosition, letter, multiplicity, siteSymmetrySymbol, read, operations, moments);
     });
   }
 
@@ -666,8 +668,8 @@ export class WyckoffDistance<P> {
    *
    * @throws TypeError where `json` is no object of the fields of their types, a point of numbers
    * with an exact distance or an exact point with a number; a `RangeError` for a point of another
-   * dimension than the position or a distance that is not finite; the errors
-   * of {@link WyckoffPosition.fromJSON} and {@link Rational.fromJSON}.
+   * dimension than the position, or a coordinate or a distance that is not finite; the errors of
+   * {@link WyckoffPosition.fromJSON} and {@link Rational.fromJSON}.
    * @example
    * ```ts
    * import { FriezeGroup, WyckoffDistance } from 'symcrys';
@@ -680,25 +682,17 @@ export class WyckoffDistance<P> {
     const operation = 'WyckoffDistance.fromJSON';
     return within(operation, () => {
       const fields = jsonObject(json, 'WyckoffDistance', '{ position, point, distance }', operation);
-      const position = WyckoffPosition.fromJSON(fields['position']);
+      const position = jsonPart(fields['position'], 'position', operation, WyckoffPosition.fromJSON);
       const point = jsonPoint(fields['point'], 'point', operation);
       // `WyckoffPosition.fromJSON` refuses a position without coordinates.
       const dimension = (position.coordinates()[0] as Coordinates).linear.length;
       jsonOfDimension(point.length, 'point', dimension, 'position', operation);
-      const distance = fields['distance'];
-      if (point.every((x: unknown) => typeof x === 'number')) {
-        if (typeof distance !== 'number') {
-          throw new TypeError(
-            `${operation}: the distance of a point in floating point is a number, not ${describe(distance)}`,
-          );
-        }
-        if (!Number.isFinite(distance)) {
-          throw new RangeError(`${operation}: the distance is not finite`);
-        }
-        return given(WyckoffDistance, position, point, distance) as WyckoffDistance<readonly number[]>;
-      }
-      const exact = point as readonly Rational[];
-      return given(WyckoffDistance, position, exact, Rational.fromJSON(distance)) as WyckoffDistance<readonly Rational[]>;
+      // The distance of a point in floating point is a number, that of an exact one a `Rational`.
+      const distance =
+        typeof point[0] === 'number'
+          ? jsonNumber(fields['distance'], 'distance', operation)
+          : jsonPart(fields['distance'], 'distance', operation, Rational.fromJSON);
+      return given(WyckoffDistance, position, point, distance) as WyckoffDistance<readonly Rational[] | readonly number[]>;
     });
   }
 

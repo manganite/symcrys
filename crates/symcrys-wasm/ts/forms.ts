@@ -2,12 +2,12 @@
 // `CrystalForm`, a result that holds the data the crate gave, compared field by field, each field
 // as its own type compares (decision 22).
 
-import { jsonAscending, jsonInteger, jsonLetter } from './arguments.js';
+import { jsonAscending, jsonFilled, jsonInteger, jsonLetter, jsonPart } from './arguments.js';
 import * as native from '../pkg/symcrys_wasm.js';
 import { call, within } from './errors.js';
 import { Flat } from './flat.js';
 import { SymbolicIndices, readSymbolic } from './indices.js';
-import { GIVEN, describe, given, instance, jsonObject, sameNumbers } from './values.js';
+import { GIVEN, given, instance, jsonObject, sameNumbers, typed } from './values.js';
 import type { CrystalFormType, LineCrystalFormType, PlaneCrystalFormType } from './vocabulary.js';
 
 // The layer's own name: a published declaration writes the type out (`crates/MAPPING.md`,
@@ -96,9 +96,9 @@ export class CrystalForm<F> {
    *
    * @throws TypeError where `json` is no object of the fields of their types, or the type is none
    * of the dimension of the indices; a `RangeError` for a letter that is not one character, a
-   * multiplicity below 1, or operations of the face symmetry that are none or not ascending; a
-   * {@link SymcrysError} of the kind `Overflow` for a multiplicity or an operation beyond
-   * 2⁵³ − 1; the errors of {@link SymbolicIndices.fromJSON}.
+   * multiplicity below 1, a negative index, or operations of the face symmetry that are none or not
+   * ascending, each once; a {@link SymcrysError} of the kind `Overflow` for an integer beyond ±(2⁵³
+   * − 1); the errors of {@link SymbolicIndices.fromJSON}.
    * @example
    * ```ts
    * import { CrystalForm, PlanePointGroup } from 'symcrys';
@@ -118,24 +118,16 @@ export class CrystalForm<F> {
         '{ letter, multiplicity, faceSymmetrySymbol, faceSymmetryOperations, isBasic, formType, millerIndices }',
         operation,
       );
-      const { faceSymmetrySymbol, isBasic } = fields;
       const letter = jsonLetter(fields['letter'], 'letter', operation);
       const multiplicity = jsonInteger(fields['multiplicity'], 'multiplicity', operation, 1);
-      if (typeof faceSymmetrySymbol !== 'string') {
-        throw new TypeError(`${operation}: faceSymmetrySymbol must be a string, not ${describe(faceSymmetrySymbol)}`);
-      }
-      const faceSymmetryOperations = jsonAscending(
-        fields['faceSymmetryOperations'],
+      const faceSymmetrySymbol = typed(fields['faceSymmetrySymbol'], 'string', 'faceSymmetrySymbol', operation);
+      const faceSymmetryOperations = jsonFilled(
+        jsonAscending(fields['faceSymmetryOperations'], 'faceSymmetryOperations', operation),
         'faceSymmetryOperations',
         operation,
       );
-      if (faceSymmetryOperations.length === 0) {
-        throw new RangeError(`${operation}: the face symmetry holds at least one operation`);
-      }
-      if (typeof isBasic !== 'boolean') {
-        throw new TypeError(`${operation}: isBasic must be a boolean, not ${describe(isBasic)}`);
-      }
-      const millerIndices = SymbolicIndices.fromJSON(fields['millerIndices']);
+      const isBasic = typed(fields['isBasic'], 'boolean', 'isBasic', operation);
+      const millerIndices = jsonPart(fields['millerIndices'], 'millerIndices', operation, SymbolicIndices.fromJSON);
       const { dimension } = millerIndices.toJSON();
       // The type of crystal form of the dimension, read by its name in the native module.
       const formType = call(() => native.crystal_form_type_from_json(fields['formType'], dimension)) as AnyFormType;

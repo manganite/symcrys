@@ -6,27 +6,30 @@
 
 import * as native from '../pkg/symcrys_wasm.js';
 import {
-  entriesOf,
   jsonAscending,
   jsonByte,
   jsonDimension,
   jsonDirection,
   jsonFieldsOfKind,
+  jsonFilled,
   jsonIndex,
+  jsonIndices,
   jsonInteger,
   jsonIntegers,
+  jsonList,
   jsonOfDimension,
+  jsonOptional,
+  jsonPart,
+  jsonParts,
   jsonVector,
-  numbers,
-  rows,
 } from './arguments.js';
 import { Coordinates, readCoordinates, writeCoordinates } from './coordinates.js';
 import { call, within } from './errors.js';
 import { Flat, Input } from './flat.js';
 import { Uvw } from './indices.js';
 import * as members from './members.js';
-import { Rational } from './rational.js';
-import { GIVEN, describe, frozen, given, instance, jsonObject, onlyOf, optional, sameNumbers, sameOptional, sameRationals } from './values.js';
+import type { Rational } from './rational.js';
+import { GIVEN, given, instance, jsonObject, onlyOf, optional, sameNumbers, sameOptional, sameRationals, typed } from './values.js';
 
 /**
  * The kind of a symmetry element, named after its defining operation (ITA 2016 Table 1.2.3.1,
@@ -293,12 +296,13 @@ export class SymmetryElement {
    * intrinsicTranslation?, inversionPoint?, hasTimeReversal }`: the location as the JSON form of
    * `Coordinates`, the axis as that of a `Uvw`, the vectors as those of `Rational`s.
    *
-   * @throws TypeError where `json` is no object of the fields of their types; a `RangeError` for
-   * an n beyond 0 to 255, an axis that is the zero vector and parts that the crate never gives
-   * together (an intrinsic translation of no glide or screw axis, an inversion point of no
-   * rotoinversion, an axis of a centre or of a rotation of the plane, none of another kind,
-   * parts of different dimensions); a {@link SymcrysError} of the kind `Overflow` for an n
-   * beyond ±(2⁵³ − 1); the errors of the `fromJSON` of `Coordinates`, `Uvw` and `Rational`.
+   * @throws TypeError where `json` is no object of the fields of their types; a `RangeError` for an
+   * n beyond 0 to 255, an axis that is the zero vector and parts that the crate never gives
+   * together: an intrinsic translation of no glide or screw axis, an inversion point of no
+   * rotoinversion, an axis of a centre or of a rotation of the plane, the absence of one of them
+   * that the kind has, parts of different dimensions; a {@link SymcrysError} of the kind `Overflow`
+   * for an n beyond ±(2⁵³ − 1); the errors of the `fromJSON` of `Coordinates`, `Uvw` and
+   * `Rational`.
    * @example
    * ```ts
    * import { PlaneGroup, SymmetryElement } from 'symcrys';
@@ -316,22 +320,18 @@ export class SymmetryElement {
         '{ kind, n, location, axis?, intrinsicTranslation?, inversionPoint?, hasTimeReversal }',
         operation,
       );
-      const { hasTimeReversal } = fields;
       const k = call(() => native.symmetry_element_kind_from_json(fields['kind'])) as SymmetryElementKind;
       const n = jsonByte(fields['n'], 'n', operation);
-      if (typeof hasTimeReversal !== 'boolean') {
-        throw new TypeError(
-          `${operation}: hasTimeReversal must be a boolean, not ${describe(hasTimeReversal)}`,
-        );
-      }
-      const location = Coordinates.fromJSON(fields['location']);
+      const hasTimeReversal = typed(fields['hasTimeReversal'], 'boolean', 'hasTimeReversal', operation);
+      const location = jsonPart(fields['location'], 'location', operation, Coordinates.fromJSON);
       const dimension = location.linear.length;
-      const axis = fields['axis'] === undefined ? undefined : Uvw.fromJSON(fields['axis']);
+      const axis = jsonOptional(fields['axis'], (a) => jsonPart(a, 'axis', operation, Uvw.fromJSON));
       if (axis !== undefined) {
         jsonDirection(axis.indices, 'axis', operation);
         jsonOfDimension(axis.indices.length, 'axis', dimension, 'location', operation);
       }
-      const vector = (name: string) => jsonVector(fields[name], name, dimension, 'location', operation);
+      const vector = (name: string) =>
+        jsonOptional(fields[name], (v) => jsonVector(v, name, dimension, 'location', operation));
       const intrinsicTranslation = vector('intrinsicTranslation');
       const inversionPoint = vector('inversionPoint');
       // The axis as the crate's `SymmetryElement::axis` has it: the normal of a mirror or glide,
@@ -480,6 +480,27 @@ export interface Facet {
   readonly vertices: readonly number[];
 }
 
+/** The inequality of its JSON form, a part of that of an asymmetric unit. */
+function inequalityOf(json: unknown): Inequality {
+  const operation = 'AsymmetricUnit.fromJSON';
+  const fields = jsonObject(json, 'Inequality', '{ coefficients, bound }', operation);
+  return Object.freeze({
+    coefficients: jsonIntegers(fields['coefficients'], 'coefficients', operation),
+    bound: jsonInteger(fields['bound'], 'bound', operation),
+  });
+}
+
+/** The facet of its JSON form, a part of that of an asymmetric unit of so many `inequalities` and
+ * `vertices`, which it indexes. */
+function facetOf(json: unknown, inequalities: number, vertices: number): Facet {
+  const operation = 'AsymmetricUnit.fromJSON';
+  const fields = jsonObject(json, 'Facet', '{ inequality, vertices }', operation);
+  return Object.freeze({
+    inequality: jsonIndex(fields['inequality'], 'inequality', inequalities, operation),
+    vertices: jsonAscending(fields['vertices'], 'vertices', operation, vertices),
+  });
+}
+
 /** The asymmetric unit of a result of the crate: its inequalities, vertices, facets, directions
  * and, in the plane, edges. */
 export function unitOf(data: Float64Array): AsymmetricUnit {
@@ -545,11 +566,12 @@ export class AsymmetricUnit {
    * facets, directions, edges? }`, the vertices as JSON forms of `Rational`s, the edges in the
    * plane only.
    *
-   * @throws TypeError where `json` is no object of the fields of their types; a `RangeError` for
-   * a negative index and parts that the crate never gives together (parts of different
-   * dimensions, an index of no inequality or vertex, edges of a unit not of the plane); a
-   * {@link SymcrysError} of the kind `Overflow` for an integer beyond ±(2⁵³ − 1); the errors of
-   * {@link Rational.fromJSON}.
+   * @throws TypeError where `json` is no object of the fields of their types; a `RangeError` for a
+   * unit without inequalities or of a dimension other than 1, 2 or 3, a negative index, vertices of
+   * a facet not ascending, each once, and parts that the crate never gives together: parts of
+   * different dimensions, an index of no inequality or vertex, edges of a unit not of the plane, a
+   * unit of the plane without them; a {@link SymcrysError} of the kind `Overflow` for an integer
+   * beyond ±(2⁵³ − 1); the errors of {@link Rational.fromJSON}.
    * @example
    * ```ts
    * import { AsymmetricUnit, PlaneGroup } from 'symcrys';
@@ -567,64 +589,33 @@ export class AsymmetricUnit {
         '{ inequalities, vertices, facets, directions, edges? }',
         operation,
       );
-      const array = (name: string): unknown[] => {
-        const value = fields[name];
-        if (!Array.isArray(value)) {
-          throw new TypeError(`${operation}: ${name} must be an array, not ${describe(value)}`);
-        }
-        return entriesOf(value);
-      };
-      const integers = (value: unknown, name: string): number[] => [...jsonIntegers(value, name, operation)];
-      const index = (value: unknown, name: string, count: number): number =>
-        jsonIndex(value, name, count, operation);
-      const inequalities = array('inequalities').map((e, i) => {
-        const f = jsonObject(e, 'Inequality', '{ coefficients, bound }', operation);
-        return {
-          coefficients: integers(f['coefficients'], `the coefficients of inequality ${i}`),
-          bound: jsonInteger(f['bound'], `the bound of inequality ${i}`, operation),
-        };
-      });
-      const first = inequalities[0];
-      if (first === undefined) {
-        throw new RangeError(`${operation}: inequalities holds at least one entry`);
-      }
-      const dimension = jsonDimension(first.coefficients.length, 'the coefficients of inequality 0', operation);
-      const vertices = array('vertices').map((v) => {
-        if (!Array.isArray(v)) {
-          throw new TypeError(`${operation}: a vertex must be an array, not ${describe(v)}`);
-        }
-        return Object.freeze(entriesOf(v).map((x) => Rational.fromJSON(x)));
-      });
-      const directions = array('directions').map((d) => integers(d, 'a direction'));
-      const of = 'the coefficients of inequality 0';
-      inequalities.forEach((e, i) =>
-        jsonOfDimension(e.coefficients.length, `the coefficients of inequality ${i}`, dimension, of, operation),
+      const inequalities = jsonFilled(
+        jsonParts(fields['inequalities'], 'inequalities', operation, inequalityOf),
+        'inequalities',
+        operation,
       );
-      vertices.forEach((v, i) => jsonOfDimension(v.length, `vertex ${i}`, dimension, of, operation));
-      directions.forEach((d, i) => jsonOfDimension(d.length, `direction ${i}`, dimension, of, operation));
-      const facets = array('facets').map((x) => {
-        const f = jsonObject(x, 'Facet', '{ inequality, vertices }', operation);
-        return {
-          inequality: index(f['inequality'], 'the inequality of a facet', inequalities.length),
-          vertices: jsonAscending(f['vertices'], 'the vertices of a facet', operation).map((v) =>
-            index(v, 'a vertex of a facet', vertices.length),
-          ),
-        };
+      // The dimension is that of the coefficients of the first inequality.
+      const first = 'coefficients of entry 0 of inequalities';
+      const dimension = jsonDimension((inequalities[0] as Inequality).coefficients.length, first, operation);
+      inequalities.forEach((e, i) =>
+        jsonOfDimension(e.coefficients.length, `coefficients of entry ${i} of inequalities`, dimension, first, operation),
+      );
+      const vertices = jsonList(fields['vertices'], 'vertices', operation, (v, name) =>
+        jsonVector(v, name, dimension, first, operation),
+      );
+      const directions = jsonList(fields['directions'], 'directions', operation, (d, name) => {
+        const direction = jsonIntegers(d, name, operation);
+        jsonOfDimension(direction.length, name, dimension, first, operation);
+        return direction;
       });
-      const edges = fields['edges'];
+      const facets = jsonParts(fields['facets'], 'facets', operation, (x) =>
+        facetOf(x, inequalities.length, vertices.length),
+      );
+      const edges = jsonOptional(fields['edges'], (e) => jsonIndices(e, 'edges', inequalities.length, operation));
       if ((edges !== undefined) !== (dimension === 2)) {
         throw new RangeError(`${operation}: an asymmetric unit of the plane has edges, and only it`);
       }
-      return given(
-        AsymmetricUnit,
-        frozen(inequalities),
-        Object.freeze(vertices),
-        frozen(facets),
-        rows(directions),
-        edges === undefined
-          ? undefined
-          : numbers(integers(edges, 'edges').map((e) => index(e, 'an edge', inequalities.length))),
-      );
+      return given(AsymmetricUnit, inequalities, vertices, facets, directions, edges);
     });
   }
 

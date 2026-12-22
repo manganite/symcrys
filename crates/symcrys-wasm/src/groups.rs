@@ -380,7 +380,7 @@ pub struct HeldPointGroupMap {
     map: Maps,
 }
 
-/// The lattice direction (`uvw`) or face (`hkl`) of the indices a caller passes to `operation`,
+/// The lattice direction (`Uvw`) or face (`Hkl`) of the indices a caller passes to `operation`,
 /// in the dimension `N`: its site symmetry where `site`, else its orbit.
 fn direction_of<const N: usize>(
     map: &PointGroupMap<N>,
@@ -416,8 +416,8 @@ fn direction_of<const N: usize>(
 
 #[wasm_bindgen]
 impl HeldPointGroupMap {
-    /// `siteSymmetry(direction)`: the site symmetry of a lattice direction (`uvw`) or a face
-    /// (`hkl`) under the point group.
+    /// `siteSymmetry(direction)`: the site symmetry of a lattice direction (`Uvw`) or a face
+    /// (`Hkl`) under the point group.
     ///
     /// # Errors
     ///
@@ -426,7 +426,7 @@ impl HeldPointGroupMap {
     #[wasm_bindgen]
     pub fn site_symmetry(
         &self,
-        #[wasm_bindgen(unchecked_param_type = "'uvw' | 'hkl'")] kind: &JsValue,
+        #[wasm_bindgen(unchecked_param_type = "'Uvw' | 'Hkl'")] kind: &JsValue,
         #[wasm_bindgen(unchecked_param_type = "Float64Array")] indices: &[f64],
     ) -> Result<Vec<f64>, JsValue> {
         const OPERATION: &str = "PointGroupMap.siteSymmetry";
@@ -435,7 +435,7 @@ impl HeldPointGroupMap {
         ))?)
     }
 
-    /// `orbit(direction)`: the orbit of a lattice direction (`uvw`) or a face (`hkl`) under the
+    /// `orbit(direction)`: the orbit of a lattice direction (`Uvw`) or a face (`Hkl`) under the
     /// point group.
     ///
     /// # Errors
@@ -444,7 +444,7 @@ impl HeldPointGroupMap {
     #[wasm_bindgen]
     pub fn orbit(
         &self,
-        #[wasm_bindgen(unchecked_param_type = "'uvw' | 'hkl'")] kind: &JsValue,
+        #[wasm_bindgen(unchecked_param_type = "'Uvw' | 'Hkl'")] kind: &JsValue,
         #[wasm_bindgen(unchecked_param_type = "Float64Array")] indices: &[f64],
     ) -> Result<Vec<f64>, JsValue> {
         const OPERATION: &str = "PointGroupMap.orbit";

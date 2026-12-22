@@ -528,39 +528,47 @@ export function call<T>(f: () => T): T {
 /** The prefix of a message that names its operation, `Class.method: `. */
 const NAMED = /^([A-Z]\w*(?:\.\w+)?): /;
 
+/** The errors whose message says already in which part of the input they lie, so that the part
+ * that holds this one is written after it. */
+const located = new WeakSet<object>();
+
 /** The error with `operation` as the name of its operation: the operation of a `SymcrysError`
- * and the prefix of its message, or the prefix of the message of a refusal of the boundary; any
- * other value as it is. */
-function renamed(thrown: unknown, operation: string): unknown {
+ * and the prefix of its message, or the prefix of the message of a refusal of the boundary; and,
+ * after the text, `part`, where the reading was of a part of the input: `; in direction of entry 1
+ * of directions`. Any other value as it is. */
+function renamed(thrown: unknown, operation: string, part: string | undefined): unknown {
+  if (!(thrown instanceof TypeError || thrown instanceof RangeError)) return thrown;
+  const isLocated = located.has(thrown);
+  const where = part === undefined ? '' : `${isLocated ? ' of ' : '; in '}${part}`;
+  const { message } = thrown;
+  let error: TypeError | RangeError;
   if (thrown instanceof SymcrysErrorClass) {
-    const data = thrown.data;
-    const inner = data.operation;
-    const message = thrown.message.startsWith(`${inner}: `)
-      ? `${operation}: ${thrown.message.slice(inner.length + 2)}`
-      : thrown.message;
+    const { data } = thrown;
+    const inner = `${data.operation}: `;
+    const named = message.startsWith(inner) ? `${operation}: ${message.slice(inner.length)}` : message;
     const fields = Object.freeze({ ...data, operation }) as SymcrysErrorData[SymcrysErrorKind];
-    return new SymcrysErrorClass(thrown.kind, fields, message);
-  }
-  if (thrown instanceof TypeError || thrown instanceof RangeError) {
-    const prefix = NAMED.exec(thrown.message);
+    error = new SymcrysErrorClass(thrown.kind, fields, `${named}${where}`);
+  } else {
+    const prefix = NAMED.exec(message);
     if (prefix === null) return thrown;
-    const rest = thrown.message.slice(prefix[0].length);
-    return thrown instanceof TypeError
-      ? new TypeError(`${operation}: ${rest}`)
-      : new RangeError(`${operation}: ${rest}`);
+    const named = `${operation}: ${message.slice(prefix[0].length)}${where}`;
+    error = thrown instanceof TypeError ? new TypeError(named) : new RangeError(named);
   }
-  return thrown;
+  if (isLocated || part !== undefined) located.add(error);
+  return error;
 }
 
-// GUIDE.md §5, "Errors".
+// GUIDE.md §5, "Errors"; `crates/MAPPING.md`, decision 22.
 /**
  * The result of `f`, a reading that calls other readers of the package (the `fromJSON` of a value
- * that holds values of the package), whose errors name `operation`, the reader the caller called.
+ * that holds values of the package), whose errors name `operation`, the reader the caller called;
+ * where `f` reads the part `part` of the input, a field of a JSON form or an entry of a list in
+ * one, they say after their text that they lie in it.
  */
-export function within<T>(operation: string, f: () => T): T {
+export function within<T>(operation: string, f: () => T, part?: string): T {
   try {
     return f();
   } catch (thrown) {
-    throw renamed(thrown, operation);
+    throw renamed(thrown, operation, part);
   }
 }

@@ -66,16 +66,15 @@ function writeOperation(
   translation: unknown,
   timeReversal: unknown,
   name: string,
-  rationals: 'rationals' | 'rationalForms',
 ): void {
   w.rows(linear, `the linear part of ${name}`, 'integers');
-  w.option(translation, (w, t) => w.entries(t, `the translation part of ${name}`, rationals));
+  w.option(translation, (w, t) => w.rationals(t, `the translation part of ${name}`));
   w.option(timeReversal, (w, t) => w.boolean(t, `the time reversal of ${name}`));
 }
 
 /** Writes the operation `op`, named `name`. */
 export function writeOp(w: Input, op: AnyOp, name: string): void {
-  writeOperation(w, op.linearPart(), op.translationPart(), op.timeReversal(), name, 'rationals');
+  writeOperation(w, op.linearPart(), op.translationPart(), op.timeReversal(), name);
 }
 
 /** The input of the operation `op`, named `name`, an argument of `operation`. */
@@ -188,7 +187,7 @@ export class SymOp<
               const reversal = timeReversalOption(args[2], 'SymOp');
               return native.sym_op_new(
                 Input.of('SymOp', (w) =>
-                  writeOperation(w, args[0], args[1], reversal, 'the operation', 'rationals'),
+                  writeOperation(w, args[0], args[1], reversal, 'the operation'),
                 ),
               );
             }),
@@ -399,9 +398,11 @@ export class SymOp<
   static fromJSON(json: unknown): SymOp<boolean | undefined, readonly Rational[] | undefined> {
     const operation = 'SymOp.fromJSON';
     const fields = jsonObject(json, 'SymOp', '{ linear, translation?, timeReversal? }', operation);
-    const input = Input.of(operation, (w) =>
-      writeOperation(w, fields['linear'], fields['translation'], fields['timeReversal'], 'the JSON form', 'rationalForms'),
-    );
+    const input = Input.of(operation, (w) => {
+      w.rows(fields['linear'], 'linear', 'integers');
+      w.option(fields['translation'], (w, t) => w.entries(t, 'translation', 'rationalForms'));
+      w.option(fields['timeReversal'], (w, t) => w.boolean(t, 'timeReversal'));
+    });
     return operationOf(call(() => native.sym_op_from_json(input)));
   }
 
