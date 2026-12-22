@@ -22,8 +22,8 @@ use crate::analysis::Identified;
 use crate::analysis::orbits::points::{MagneticPoints, magnetic_point_positions};
 use crate::analysis::wyckoff::MagneticWyckoffPosition;
 use crate::basis::{
-    CoordinateChange, HexagonalCell, LatticeCell, OrthorhombicSetting, PrimitiveTetragonalCell,
-    RhombohedralCell, UniqueAxis,
+    HexagonalCell, LatticeCell, OrthorhombicSetting, PrimitiveTetragonalCell, RhombohedralCell,
+    UniqueAxis,
 };
 use crate::error::Result;
 use crate::group::Products;
@@ -347,11 +347,9 @@ impl sealed::Operations for MagneticPointGroup {
         match entry.change {
             SettingChange::OfClass => setting.family_group_map().setting().change_from_standard(),
             // Computed on first use.
-            SettingChange::Standard => entry.point.change(CoordinateChange::identity),
-            SettingChange::InCell(cell) => entry.point.change(|| {
-                CoordinateChange::from_linear(cell.basis())
-                    .expect("the basis of a cell is invertible")
-            }),
+            SettingChange::InCell(cell) => entry
+                .point
+                .change(|| point_group::change_to_basis(cell.map(LatticeCell::basis))),
         }
     }
 }
@@ -427,12 +425,10 @@ enum SettingChange {
     /// The change of the setting of the class, whose standard setting the group has: of a white,
     /// grey or monoclinic black-and-white group.
     OfClass,
-    /// The identity: the standard setting of a black-and-white group of another system, which may
-    /// be another setting of its class.
-    Standard,
-    /// The basis of a cell, the one that turns the standard setting of a black-and-white group
-    /// into the setting.
-    InCell(LatticeCell),
+    /// The basis of a cell, the one that turns the standard setting of a black-and-white group of
+    /// another system into the setting; none for the standard setting, which may be another setting
+    /// of its class.
+    InCell(Option<LatticeCell>),
 }
 
 /// A setting of a black-and-white group: the setting of its class, the time reversal of each of
@@ -704,8 +700,8 @@ fn black_white_settings(group: BlackWhitePointGroup) -> Vec<BlackWhiteSetting> {
     )
     .into_iter()
     .map(|(setting, reversed, basis)| {
-        let change = basis.map_or(SettingChange::Standard, |i| SettingChange::InCell(cells[i]));
-        (setting, reversed, change)
+        let cell = basis.map(|i| cells[i]);
+        (setting, reversed, SettingChange::InCell(cell))
     })
     .collect()
 }

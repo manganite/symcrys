@@ -736,7 +736,9 @@ fn first_of<const N: usize>(
 /// lattice, with the shortest columns, and for each of the caller's operations `linear`, in order,
 /// the index of the operation of the standard setting, `standard`, that P carries onto it:
 /// W′ = P⁻¹WP, with the same time reversal. `generators` are the generators of the standard
-/// setting; `group` is the group of `linear`, its elements in their order, where it is built.
+/// setting; `group` is the group of `linear`, its elements in their order, where it is built. It is
+/// not asked for the operations of a setting of the catalogue, the standard one included: these
+/// have the change of that setting ([`identified_with`](super::identified_with)).
 /// With time reversal the isomorphisms keep it, so that the change carries each operation of the
 /// standard setting onto one of the same time reversal.
 ///
@@ -754,15 +756,6 @@ pub(super) fn smallest_cell<const N: usize, T: TimeReversal>(
     linear: &[PointOp<N, T>],
     group: Option<&Points<N, T>>,
 ) -> Result<(Matrix<i64, N>, Box<[usize]>)> {
-    let position = |set: &[PointOp<N, T>], w: &PointOp<N, T>| set.iter().position(|x| x == w);
-    // The identity where it carries the standard setting onto the caller's operations.
-    if standard.len() == linear.len() && linear.iter().all(|w| position(standard, w).is_some()) {
-        let correspondence = linear
-            .iter()
-            .map(|w| position(standard, w).expect("the sets are equal"))
-            .collect();
-        return Ok((Matrix::identity(), correspondence));
-    }
     let standard_group = group_of(standard)?;
     let built;
     let caller = if let Some(group) = group {

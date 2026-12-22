@@ -5,14 +5,14 @@
 use std::convert::Infallible;
 
 use super::faces::{fixed_faces, format_face};
-use super::types::{form_type, primitive};
-use super::{BasisChange, FaceOrder, FormFamily, FormFrame, FormTypeData};
+use super::types::{form_type, over_common_denominator, primitive};
+use super::{FaceOrder, FormFamily, FormFrame, FormTypeData};
 use crate::analysis::wyckoff::point::positions_of;
 use crate::analysis::wyckoff::subspaces::{
-    SMALL, Vectors, apply_to_face, face_rank, key, orbit, point_rank, rows,
+    PivotOrder, SMALL, Vectors, apply_to_face, face_rank, key, orbit, pivot_rank, rows,
 };
 use crate::basis::indices::SymbolicIndices;
-use crate::basis::invariant_sum;
+use crate::basis::{CoordinateChange, Hkl, invariant_sum};
 use crate::catalogue::Setting;
 use crate::group::action;
 use crate::math::Matrix;
@@ -69,20 +69,11 @@ fn nullspace_n<const N: usize>(equations: &[Vec<i64>], n: usize) -> Vec<Vec<i64>
         .collect()
 }
 
-/// The order [`FaceOrder::LatestPivots`]: as [`point_rank`], but the latest pivots first
-/// (`0,k,l`, `h,h,l`, `0,1,1`).
-fn latest_pivot_rank<const N: usize>(basis: &[[i64; N]]) -> Vec<i64> {
-    let (rows, pivots) = primitive_echelon(basis);
-    let flat: Vec<i64> = rows.iter().flatten().copied().collect();
-    let count = |n: usize| i64::try_from(n).expect("few entries");
-    let mut rank = vec![
-        flat.iter().map(|x| x.abs()).max().unwrap_or(0),
-        count(flat.iter().filter(|&&x| x < 0).count()),
-        count(flat.iter().filter(|&&x| x != 0).count()),
-    ];
-    rank.extend(pivots.iter().map(|&p| -count(p)));
-    rank.extend(flat.iter().map(|x| -x));
-    rank
+/// The primitive indices of the face h in the basis the change leads to.
+fn carried<const N: usize>(h: [i64; N], change: &CoordinateChange<N>) -> [i64; N] {
+    let face = change.face(Hkl(h)).expect(SMALL);
+    let ([indices], _) = over_common_denominator([*face.components()]);
+    primitive(indices)
 }
 
 /// A setting prepared for the computation, in its working basis: its own, or that of its
@@ -96,7 +87,9 @@ pub(super) struct Work<const N: usize> {
     holohedry_faces: Vec<(char, Vectors<N>)>,
     /// The metric of the faces: Σ W·M·Wᵀ over the holohedry, M the general form.
     pub(super) metric: Matrix<i64, N>,
-    change: Option<BasisChange<N>>,
+    /// The change from the basis of the setting into the working basis and the change back, where
+    /// the two differ.
+    change: Option<(CoordinateChange<N>, CoordinateChange<N>)>,
     order: FaceOrder,
     last_axis_first: bool,
     bravais_miller: bool,
@@ -104,11 +97,20 @@ pub(super) struct Work<const N: usize> {
 
 impl<const N: usize> Work<N> {
     pub(super) fn new<K: FormFamily<N>>(setting: Setting<K>, frame: &FormFrame<K, N>) -> Self {
-        let own = setting.operations().iter().map(rows);
-        let ops = match &frame.change {
-            Some(change) => own.map(|w| change.operation(&w)).collect(),
-            None => own.collect(),
-        };
+        let change = frame
+            .change
+            .map(|back| (back.inverse().expect(SMALL), back));
+        let ops = setting
+            .operations()
+            .iter()
+            .map(|op| match &change {
+                Some((into, _)) => rows(
+                    &op.transformed(into)
+                        .expect("the operations keep the lattice of the holohedry"),
+                ),
+                None => rows(op),
+            })
+            .collect();
         let holohedry: Vec<[[i64; N]; N]> = frame.holohedry.operations().iter().map(rows).collect();
         let holohedry_faces = positions_of(frame.holohedry)
             .iter()
@@ -131,7 +133,7 @@ impl<const N: usize> Work<N> {
             holohedry,
             holohedry_faces,
             metric,
-            change: frame.change.clone(),
+            change,
             order: frame.order,
             last_axis_first: frame.last_axis_first,
             bravais_miller: frame.bravais_miller,
@@ -141,7 +143,7 @@ impl<const N: usize> Work<N> {
     /// A face of the setting's own basis in the working basis.
     pub(super) fn to_work(&self, h: [i64; N]) -> [i64; N] {
         match &self.change {
-            Some(change) => change.to_working(h),
+            Some((into, _)) => carried(h, into),
             None => h,
         }
     }
@@ -149,7 +151,7 @@ impl<const N: usize> Work<N> {
     /// A subspace of faces of the working basis in the setting's own, in canonical form.
     fn own(&self, space: &[[i64; N]]) -> Vectors<N> {
         let back = |h: [i64; N]| match &self.change {
-            Some(change) => primitive(change.to_own(h)),
+            Some((_, back)) => carried(h, back),
             None => h,
         };
         key(&space.iter().map(|&h| back(h)).collect::<Vec<_>>())
@@ -220,8 +222,8 @@ impl<const N: usize> Work<N> {
     /// The order of the rule for the first face of a form.
     fn rank(&self, s: &[[i64; N]]) -> Vec<i64> {
         match self.order {
-            FaceOrder::EarliestPivots => point_rank(s),
-            FaceOrder::LatestPivots => latest_pivot_rank(s),
+            FaceOrder::EarliestPivots => pivot_rank(s, PivotOrder::Earliest),
+            FaceOrder::LatestPivots => pivot_rank(s, PivotOrder::Latest),
             FaceOrder::Coefficients => face_rank(s),
         }
     }

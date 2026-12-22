@@ -24,8 +24,6 @@ pub(crate) struct TranslationLattice<const N: usize> {
     pivots: Vec<usize>,
 }
 
-// Partly used by the catalogues; the rest is not used outside the tests yet.
-#[cfg_attr(not(test), allow(dead_code))]
 impl<const N: usize> TranslationLattice<N> {
     /// The lattice the integer vectors `generators` span.
     ///
@@ -170,6 +168,8 @@ impl<const N: usize> TranslationLattice<N> {
     /// # Errors
     ///
     /// As [`contains`](Self::contains).
+    // Not used outside the tests yet: for the space groups to come.
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn equivalent(
         &self,
         s: &Vector<Rational, N>,
@@ -208,6 +208,8 @@ impl<const N: usize> TranslationLattice<N> {
     /// # Errors
     ///
     /// As [`contains`](Self::contains).
+    // Not used outside the tests yet: for the space groups to come.
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn includes(&self, other: &Self) -> Result<bool> {
         for b in &other.basis {
             if !self.contains(&b.to_rational()?)? {

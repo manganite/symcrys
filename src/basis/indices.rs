@@ -14,6 +14,7 @@ use std::str::FromStr;
 use super::linear_forms::{FormLetters, FormRefusal, TermOrder, read_form, write_form};
 use crate::error::{Error, Result};
 use crate::math::integer::{cross_i128, fit_i64, reduce_i128};
+use crate::math::matrix::assert_small;
 
 /// The operation of an error made in this module, which the public method that the caller
 /// called names after itself.
@@ -531,20 +532,9 @@ impl FromStr for Uvtw {
     }
 }
 
-/// Refuses, at compile time, a dimension without letters for its Miller indices: 0, or more than
-/// there are letters.
-const fn assert_index_letters<const N: usize>() {
-    const {
-        assert!(
-            N > 0 && N <= INDEX_LETTERS.len(),
-            "symbolic Miller indices are written in one, two and three dimensions"
-        );
-    };
-}
-
 /// The letters of the Miller indices of the dimension `N`, the first N of h, k, l.
 fn index_letters<const N: usize>() -> &'static str {
-    assert_index_letters::<N>();
+    assert_small::<N>();
     &INDEX_LETTERS[..N]
 }
 
@@ -589,7 +579,7 @@ pub struct SymbolicIndices<const N: usize> {
 impl<const N: usize> Default for SymbolicIndex<N> {
     /// The form 0.
     fn default() -> Self {
-        assert_index_letters::<N>();
+        assert_small::<N>();
         Self {
             coefficients: [0; N],
             constant: 0,
@@ -606,7 +596,7 @@ impl<const N: usize> SymbolicIndex<N> {
     /// [`Error::Overflow`] for a coefficient or a constant of magnitude 2⁶³.
     pub fn new(coefficients: [i64; N], constant: i64) -> Result<Self> {
         crate::error::named("SymbolicIndex::new", || {
-            assert_index_letters::<N>();
+            assert_small::<N>();
             if coefficients.contains(&i64::MIN) || constant == i64::MIN {
                 return Err(Error::Overflow {
                     operation: OPERATION,
@@ -717,7 +707,7 @@ impl<const N: usize> fmt::Display for SymbolicIndex<N> {
 /// The letters of the symbolic Miller indices of the dimension `N`, the first N of h, k, l, and
 /// i = −(h + k) of hexagonal axes where there are h and k.
 fn form_letters<const N: usize>() -> FormLetters<N> {
-    assert_index_letters::<N>();
+    assert_small::<N>();
     let i = SymbolicIndex::<N>::letter_i().map(|i| i.coefficients);
     FormLetters::new(INDEX_LETTERS, Some((BRAVAIS_MILLER_LETTER, i)))
 }
