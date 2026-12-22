@@ -638,12 +638,14 @@ pub(crate) mod family {
 }
 
 impl<K: PointGroupKey> Setting<K> {
-    /// The form of a property tensor under the group in this setting, in the Cartesian axes of
-    /// [`cartesian_operations`](Self::cartesian_operations).
+    /// The form of a property tensor under a crystal class or a magnetic point group in this
+    /// setting: which components vanish, which are equal or related, and which are independent.
     ///
-    /// A crystal class takes a [`TensorSpec`], for a time-even tensor, a magnetic point group a
-    /// [`MagneticTensorSpec`]; a point group of the plane or of the line has no tensor forms. The
-    /// form is computed once.
+    /// The components refer to the Cartesian frame of
+    /// [`cartesian_operations`](Self::cartesian_operations). A crystal class takes a
+    /// [`TensorSpec`], a magnetic point group a [`MagneticTensorSpec`], which tells whether the
+    /// tensor is time-even or time-odd: a time-odd tensor changes sign under an operation with time
+    /// reversal. The form is computed once.
     ///
     /// # Panics
     ///

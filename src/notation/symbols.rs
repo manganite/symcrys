@@ -122,12 +122,11 @@ pub(crate) mod family {
 }
 
 impl<K: family::HermannMauguin> Setting<K> {
-    /// The short Hermann–Mauguin symbol of the setting, such as `-3m1` or `31m`.
+    /// The short Hermann–Mauguin symbol of the setting, such as `-3m1`, `-31m` or `pm`.
     ///
-    /// Its entries are those of the full symbol ([`full_symbol`](Self::full_symbol)), shortened
-    /// where the rest of the symbol implies what is left out: `mmm` for `2/m 2/m 2/m`, `2` for
-    /// `1 2 1`. Settings of a group can share it, as the three of the class `2` do; the text of a
-    /// setting (`Display`) tells them apart.
+    /// It tells the orientation of `-3m1` and `-31m`, but not the unique axis of a monoclinic
+    /// setting, `2` in all three; the full symbol does ([`full_symbol`](Self::full_symbol)), and the
+    /// text of a setting (`Display`) tells every setting of a group apart.
     ///
     /// - **A crystal class** keeps the `1` that fixes the orientation (`321`, `31m`, `-3m1`); a
     ///   trigonal class on rhombohedral axes has none (`32`).
@@ -165,9 +164,11 @@ impl<K: family::HermannMauguin> Setting<K> {
         K::symbol_of(self)
     }
 
-    /// The full Hermann–Mauguin symbol of the setting, its entries separated by single spaces, such
-    /// as `-3 2/m 1` or `p 1 m 1`: one entry per set of symmetry directions, `1` for a set without
-    /// symmetry.
+    /// The full Hermann–Mauguin symbol of the setting, its entries separated by spaces, such as
+    /// `-3 2/m 1`, `1 1 2` or `p 1 m 1`.
+    ///
+    /// There is one entry per set of symmetry directions; a `1` stands for directions along which
+    /// there is no symmetry.
     ///
     /// - **A crystal class or a magnetic point group:** an entry is `n/m` for an even axis n with a
     ///   mirror plane normal to it, `-6` for a threefold axis with one, otherwise `m`, `-3`, `-4`,
