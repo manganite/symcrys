@@ -23,5 +23,6 @@ point-groups
 groups-with-translations
 magnetic-point-groups
 tensors
+numbers
 reference/index
 ```

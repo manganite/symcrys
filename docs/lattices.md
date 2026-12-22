@@ -320,7 +320,8 @@ physics), the Cartesian vectors of directions and of the normals of faces, the a
 them, and its parameters. It also tells which operations of a list lie in the Bravais group of the
 lattice it spans, the integer matrices W that keep its metric G, WᵀGW = G (ITA § 1.3.3.1, p. 29),
 within a tolerance whose measure the conventions state,
-[`docs/conventions.md`, "Metric of a cell"](https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md#metric-of-a-cell).
+[`docs/conventions.md`, "Metric of a cell"](https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md#metric-of-a-cell);
+how it is chosen for a measured cell is shown in [Numbers, tolerances and errors](numbers.md).
 That is the lattice the basis spans, not a centred lattice described in the same cell: the triple
 hexagonal cell of a lattice hR, taken as a basis, spans a lattice hP, whose metric all 24
 operations of `6/mmm` keep, while only the 12 of the holohedry `-3m` map the lattice hR onto itself.
