@@ -762,8 +762,7 @@ impl<const N: usize> FromStr for SymbolicIndex<N> {
     /// stands twice, a coefficient is zero or a letter is one of another dimension. Every number is
     /// read as the value it denotes; [`Error::Overflow`] where a value has a magnitude of 2⁶³ or
     /// more: a written coefficient, as the coefficient of its letter, also where `i` would cancel
-    /// it (`9223372036854775808h+9223372036854775807i`), a coefficient of the form or its constant;
-    /// [`Error::DivisionByZero`] for a number with the denominator 0 (`h+1/0`).
+    /// it (`9223372036854775808h+9223372036854775807i`), a coefficient of the form or its constant.
     fn from_str(s: &str) -> Result<Self> {
         crate::error::named("SymbolicIndex::from_str", || {
             read_index::<N>(s).map_err(|refusal| {
@@ -1354,28 +1353,6 @@ mod tests {
         assert_eq!(SymbolicIndex::<2>::default(), "0".parse().unwrap());
         for (text, index) in [("-0", "0"), ("h+0", "h"), ("0.0-h", "-h")] {
             assert_eq!(text.parse::<SymbolicIndex<2>>(), index.parse(), "{text}");
-        }
-        // A number with the denominator 0 is refused as one, though an index has no fractions.
-        for text in ["1/0", "h+1/0", "1/0h"] {
-            assert_eq!(
-                text.parse::<SymbolicIndex<2>>(),
-                Err(Error::DivisionByZero {
-                    operation: "SymbolicIndex::from_str"
-                }),
-                "{text}"
-            );
-        }
-        assert_eq!(
-            "h,k+1/0".parse::<SymbolicIndices<2>>(),
-            Err(Error::DivisionByZero {
-                operation: "SymbolicIndices::from_str"
-            })
-        );
-        for text in ["1/2", "h+1/2", "1/2h"] {
-            assert!(
-                matches!(text.parse::<SymbolicIndex<2>>(), Err(Error::Parse { .. })),
-                "{text}"
-            );
         }
         for zero in ["h-h", "0h", "k-0h"] {
             assert!(

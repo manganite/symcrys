@@ -368,8 +368,7 @@ impl FromStr for Rational {
     ///
     /// [`Error::Parse`] for a text of another form; [`Error::Overflow`] for an integer of 2¹²⁷ or
     /// more in magnitude, and where the reduced fraction does not fit; [`Error::DivisionByZero`]
-    /// for a denominator of 0. The integers are read in their order, then the denominator is
-    /// compared with 0.
+    /// for a denominator of 0. Of several faults one is reported.
     fn from_str(s: &str) -> Result<Self> {
         crate::error::named("Rational::from_str", || {
             let parse_error = || Error::Parse {
@@ -513,13 +512,12 @@ mod tests {
             Err(Error::Overflow { .. })
         ));
         // Each part as written has a magnitude below 2¹²⁷, of either sign, though −2¹²⁷/2⁶⁵ is
-        // −2⁶², and the integers are read in their order before the denominator is compared with 0.
+        // −2⁶².
         let (top, below) = (1_u128 << 127, (1_u128 << 127) - 1);
         for text in [
             format!("{top}/{}", 1_u128 << 65),
             format!("-{top}/{}", 1_u128 << 65),
             format!("1/-{top}"),
-            format!("-{top}/0"),
         ] {
             assert!(
                 matches!(text.parse::<Rational>(), Err(Error::Overflow { .. })),
@@ -527,10 +525,6 @@ mod tests {
             );
         }
         assert_eq!(format!("-{below}/{below}").parse(), Ok(r(-1, 1)));
-        assert!(matches!(
-            format!("-{below}/0").parse::<Rational>(),
-            Err(Error::DivisionByZero { .. })
-        ));
         assert_eq!(
             "18446744073709551614/2".parse(),
             Ok(Rational::try_from(i64::MAX).unwrap())

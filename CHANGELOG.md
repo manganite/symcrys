@@ -67,10 +67,9 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     a letter or the constant that stands twice, a coefficient that is zero and a letter of
     another dimension are refused with what is wrong. Every number is read as the value it
     denotes, and a value that does not fit its type, a written coefficient among them, is an
-    overflow. A denominator of 0 is `Error::DivisionByZero` in every text, that of an operation, of
-    coordinates, of symbolic indices and of a change of coordinates, as in that of a `Rational`
-    (`x+1/0,y`, `(a+b)/0`); a written part of a `Rational` lies below 2¹²⁷ in magnitude, −2¹²⁷
-    included in the refusal.
+    overflow. A denominator of 0 is `Error::DivisionByZero` in the text of an operation, of
+    coordinates and of a change of coordinates, as in that of a `Rational` (`x+1/0,y`, `(a+b)/0`); a
+    written part of a `Rational` lies below 2¹²⁷ in magnitude, −2¹²⁷ included in the refusal.
   - The Cartesian frame of the point groups of every family: the operations and the generators
     of each setting as Cartesian matrices (`Setting::cartesian_operations`,
     `Setting::cartesian_generators`), its lattice basis and its Cartesian group.

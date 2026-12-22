@@ -332,19 +332,13 @@ fn a_shift_is_read_from_decimals_as_from_floating_point() {
 }
 
 #[test]
-fn a_denominator_or_a_divisor_of_zero_is_a_division_by_zero_and_the_first_fault_is_reported() {
+fn a_denominator_or_a_divisor_of_zero_is_a_division_by_zero() {
     for text in [
         "1/0a,b",
         "1/0(a+b),b",
         "(a+b)/0,b",
-        "a+1/0,b",
         "a,b;1/0,0",
         "a,b;0,-0/0",
-        // Before a later fault, a singular basis among them.
-        "1/0a,q",
-        "(a+a)/0,b",
-        "a,1/0b;q,0",
-        "a,a;1/0,0",
     ] {
         assert_eq!(
             read::<2>(text),
@@ -354,12 +348,13 @@ fn a_denominator_or_a_divisor_of_zero_is_a_division_by_zero_and_the_first_fault_
             "{text}"
         );
     }
-    for text in ["1/0a", "q,1/0b", "a+a,b;1/0,0", "a,b;q,1/0", "1/0(a+b,b"] {
-        assert!(
-            matches!(read::<2>(text), Err(Error::Parse { .. })),
-            "{text}"
-        );
-    }
+    // A basis vector has no constant, whatever its denominator.
+    assert!(
+        read::<2>("a+1/0,b")
+            .unwrap_err()
+            .to_string()
+            .contains("; a+1/0 has a constant term, which a basis vector does not have")
+    );
 }
 
 #[test]

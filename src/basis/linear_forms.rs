@@ -21,15 +21,7 @@
 //! A number is an integer or a fraction. A decimal (`0.5`) is read where the rule by which it is a
 //! fraction is stated (`docs/conventions.md`): as the constant of a coordinate of an operation
 //! ([`Translation`]) and as a component of an origin shift ([`read_fractions`]); anywhere else it
-//! is refused as a decimal, but for a constant that is zero. A fraction with the denominator 0 is
-//! a division by zero wherever a number stands, also where the number is an integer or a form has
-//! no constant.
-//!
-//! The first fault that the reader meets is the refusal: the parts of the text first (the entries
-//! between the commas, the parentheses), then each entry from left to right, the factor and the
-//! divisor of a vector before its sum, the terms one after the other, the letter of a term before
-//! its number, the numerator of a fraction before its denominator, and at last what the numbers add
-//! up to.
+//! is refused as a decimal, but for a constant that is zero.
 //!
 //! A vector with fractions as coefficients is written as Vol. A1 (2006, p. 283) writes the basis
 //! vectors of a change: with integer coefficients as it is, else with one fraction, the content of
@@ -332,12 +324,6 @@ fn plain(text: &str) -> &str {
     if zero && divides { "0" } else { text }
 }
 
-/// Whether the number written `text` is a fraction with the denominator 0, as a [`Rational`] is
-/// read: asked where a number is no fraction, so that such a number is refused alike everywhere.
-fn divides_by_zero(text: &str) -> bool {
-    text.contains('/') && matches!(text.parse::<Rational>(), Err(Error::DivisionByZero { .. }))
-}
-
 /// Whether the number written `text` is a decimal, digits, a point and digits.
 fn is_decimal(text: &str) -> bool {
     text.contains('.')
@@ -383,9 +369,6 @@ impl Number for i64 {
                 number: given(text, negative),
                 fraction: false,
             });
-        }
-        if divides_by_zero(text) {
-            return Err(FormRefusal::DivisionByZero);
         }
         if !text.bytes().all(|b| b.is_ascii_digit()) {
             return Err(FormRefusal::Malformed);
@@ -550,8 +533,8 @@ impl Written for NoConstant {
 }
 
 impl Constant for NoConstant {
-    fn read_constant(text: &str, _: bool, _: i64) -> Option<Result<Self, FormRefusal>> {
-        divides_by_zero(text).then_some(Err(FormRefusal::DivisionByZero))
+    fn read_constant(_: &str, _: bool, _: i64) -> Option<Result<Self, FormRefusal>> {
+        None
     }
 }
 
@@ -1108,37 +1091,39 @@ mod tests {
     }
 
     #[test]
-    fn a_denominator_of_zero_is_a_division_by_zero_wherever_a_number_stands() {
-        let point = |t: &str| read_form::<3, i64, Rational>(t, &POINTS, i64::MIN).unwrap_err();
-        let translation = |t: &str| {
-            read_form::<3, i64, Translation>(t, &POINTS, i64::MIN)
-                .err()
-                .unwrap()
-        };
+    fn a_denominator_of_zero_is_a_division_by_zero_where_a_fraction_is_read() {
         for text in ["1/0", "x+1/0", "-1/00+x", "x+0/0", "x-3/0"] {
-            assert!(matches!(point(text), FormRefusal::DivisionByZero), "{text}");
             assert!(
-                matches!(translation(text), FormRefusal::DivisionByZero),
+                matches!(
+                    read_form::<3, i64, Rational>(text, &POINTS, i64::MIN),
+                    Err(FormRefusal::DivisionByZero)
+                ),
                 "{text}"
             );
-            // Where the number is an integer, and where the form has none.
+            assert!(
+                matches!(
+                    read_form::<3, i64, Translation>(text, &POINTS, i64::MIN),
+                    Err(FormRefusal::DivisionByZero)
+                ),
+                "{text}"
+            );
+            // An index is an integer, and a basis vector has no constant.
             let index = text.replace('x', "h");
             assert!(
                 matches!(
                     read_form::<3, i64, i64>(&index, &INDICES, -i64::MAX),
-                    Err(FormRefusal::DivisionByZero)
+                    Err(FormRefusal::Malformed)
                 ),
                 "{index}"
             );
             assert!(
                 matches!(
                     read_vector(&text.replace('x', "a"), &BASIS),
-                    Err(FormRefusal::DivisionByZero)
+                    Err(FormRefusal::Constant { .. })
                 ),
                 "{text}"
             );
         }
-        assert!(matches!(point("1/0x+y"), FormRefusal::DivisionByZero));
         for text in [
             "1/0a",
             "a+1/0b",
@@ -1146,9 +1131,6 @@ mod tests {
             "-1/0(a+b)",
             "(a+b)/0",
             "(a+b)/00",
-            "0(a+b)/0",
-            "1/0(q)",
-            "(1/0a+b)/2",
         ] {
             assert!(
                 matches!(read_vector(text, &BASIS), Err(FormRefusal::DivisionByZero)),
@@ -1161,56 +1143,16 @@ mod tests {
                 "{text}"
             );
         }
-    }
-
-    #[test]
-    fn the_first_fault_of_a_form_is_its_refusal() {
-        let point = |t: &str| read_form::<3, i64, Rational>(t, &POINTS, i64::MIN).unwrap_err();
-        let beyond = "9".repeat(40);
-        // From left to right, and the letter of a term before its number.
-        assert!(matches!(point("1/0+x+x"), FormRefusal::DivisionByZero));
-        assert!(matches!(
-            point("x+x+1/0"),
-            FormRefusal::RepeatedLetter { .. }
-        ));
-        assert!(matches!(
-            point("x+1/0x"),
-            FormRefusal::RepeatedLetter { .. }
-        ));
-        assert!(matches!(point("1/2+1/0"), FormRefusal::DivisionByZero));
-        assert!(matches!(point("1/0+0x"), FormRefusal::DivisionByZero));
-        assert!(matches!(
-            point("0x+1/0"),
-            FormRefusal::ZeroCoefficient { .. }
-        ));
-        assert!(matches!(point("1/0+q"), FormRefusal::DivisionByZero));
-        assert!(matches!(point("q+1/0"), FormRefusal::Malformed));
-        // A denominator that goes on is no number.
-        for text in ["x+1/0.", "x+1/0.0", "1/0/2", "1/0.0x"] {
-            assert!(matches!(point(text), FormRefusal::Malformed), "{text}");
+        // A coefficient of a coordinate is an integer, and a denominator that goes on no number.
+        for text in ["1/0x", "x+1/0.0", "1/0/2"] {
+            assert!(
+                matches!(
+                    read_form::<3, i64, Rational>(text, &POINTS, i64::MIN),
+                    Err(FormRefusal::Malformed)
+                ),
+                "{text}"
+            );
         }
-        // The numerator before the denominator.
-        assert!(matches!(
-            point(&format!("x+{beyond}/0")),
-            FormRefusal::Overflow
-        ));
-        // The entries of a text before what they hold, then one after the other.
-        let points = |t: &str| read_forms::<2, Rational>(t, &FormLetters::new(POINT_LETTERS, None));
-        assert!(matches!(points("1/0"), Err(FormRefusal::Malformed)));
-        assert!(matches!(
-            points("x+1/0,q"),
-            Err(FormRefusal::DivisionByZero)
-        ));
-        assert!(matches!(points("q,1/0"), Err(FormRefusal::Malformed)));
-        // The factor and the divisor of a vector before its sum.
-        assert!(matches!(
-            read_vector("1/0(a+a)", &BASIS),
-            Err(FormRefusal::DivisionByZero)
-        ));
-        assert!(matches!(
-            read_vector("1/0(a+b", &BASIS),
-            Err(FormRefusal::Malformed)
-        ));
     }
 
     #[test]

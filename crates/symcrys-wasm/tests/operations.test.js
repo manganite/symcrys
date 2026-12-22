@@ -15,7 +15,6 @@ import {
   PlanePointGroup,
   Rational,
   SymOp,
-  SymbolicIndex,
   SymbolicIndices,
   SymcrysError,
   Uvw,
@@ -118,7 +117,7 @@ test('an operation is read from decimals as print gives it in fractions', () => 
   }
 });
 
-test('a denominator of 0 is a division by zero in every text', () => {
+test('a denominator of 0 is a division by zero where a fraction is read', () => {
   for (const [operation, call] of [
     ['SymOp.parse', () => SymOp.parse('x+1/0,-y', { affine: true })],
     ['SymOp.parse', () => SymOp.parse('x+1/0,-y')],
@@ -127,8 +126,6 @@ test('a denominator of 0 is a division by zero in every text', () => {
     ['CoordinateChange.parse', () => CoordinateChange.parse('(a+b)/0,b')],
     ['CoordinateChange.parse', () => CoordinateChange.parse('1/0(a+b),b')],
     ['CoordinateChange.parse', () => CoordinateChange.parse('a,b;1/0,0')],
-    ['SymbolicIndex.parse', () => SymbolicIndex.parse('h+1/0', 2)],
-    ['SymbolicIndices.parse', () => SymbolicIndices.parse('h,k+1/0', 2)],
     ['Rational.parse', () => Rational.parse('1/0')],
   ]) {
     throwsKind(call, 'DivisionByZero', { operation });

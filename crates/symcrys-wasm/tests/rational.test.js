@@ -63,7 +63,7 @@ test('a text of another form is refused as the crate refuses it', () => {
     });
   }
   throwsKind(() => Rational.parse('1/0'), 'DivisionByZero', { operation: 'Rational.parse' },
-    'Rational.parse: the divisor is zero: pass a divisor that is not zero');
+    'Rational.parse: a divisor or a denominator is zero: pass one that is not zero');
   throwsKind(() => Rational.parse('9223372036854775808'), 'Overflow', { operation: 'Rational.parse' });
 });
 
@@ -146,7 +146,7 @@ test('a number that is no integer, or no number, is a TypeError', () => {
 
 test('the denominator 0 is refused as the crate refuses it', () => {
   throwsKind(() => new Rational(1, 0), 'DivisionByZero', { operation: 'Rational' },
-    'Rational: the divisor is zero: pass a divisor that is not zero');
+    'Rational: a divisor or a denominator is zero: pass one that is not zero');
 });
 
 test('an argument that is no Rational is a TypeError', () => {
@@ -179,7 +179,7 @@ test('every method names itself in its errors', () => {
     'Rational.compare': () => Rational.compare(Rational.ONE, zero),
   };
   for (const [operation, call] of Object.entries(methods)) {
-    throwsKind(call, 'DivisionByZero', { operation }, `${operation}: the divisor is zero: pass a divisor that is not zero`);
+    throwsKind(call, 'DivisionByZero', { operation }, `${operation}: a divisor or a denominator is zero: pass one that is not zero`);
   }
   const big = Object.assign(Object.create(Rational.prototype), { numerator: 2 ** 53, denominator: 1 });
   for (const [operation, call] of Object.entries({

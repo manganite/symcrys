@@ -24,8 +24,6 @@ from symcrys import (
     CoordinateChange,
     Coordinates,
     GroupDefect,
-    SymbolicIndex,
-    SymbolicIndices,
     SymOp,
     TensorProperty,
     ToleranceDefect,
@@ -193,8 +191,6 @@ def test_a_denominator_of_zero_in_a_text_is_a_division_by_zero() -> None:
         ("CoordinateChange.parse", lambda: CoordinateChange.parse("(a+b)/0,b")),
         ("CoordinateChange.parse", lambda: CoordinateChange.parse("1/0(a+b),b")),
         ("CoordinateChange.parse", lambda: CoordinateChange.parse("a,b;1/0,0")),
-        ("SymbolicIndex", lambda: SymbolicIndex("h+1/0", dimension=2)),
-        ("SymbolicIndices", lambda: SymbolicIndices("h,k+1/0", dimension=2)),
     ]
     for operation, call in calls:
         with pytest.raises(symcrys.DivisionByZeroError) as zero:
