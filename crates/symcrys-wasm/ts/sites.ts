@@ -94,13 +94,15 @@ export type Direction = Uvw | Hkl;
  */
 export type Site = Uvw | Hkl | Point;
 
+// The layer's own name: a published declaration writes the type out (`crates/MAPPING.md`,
+// decision 24).
 /** An operation of the group of a site, a point operation or an affine one, of any kind of time
- * reversal. The layer's own name: a published declaration writes the type out (`crates/MAPPING.md`,
- * decision 24). */
+ * reversal. */
 type PointOrAffineOp = PointOp<boolean | undefined> | AffineOp<boolean | undefined>;
 
-/** The name of the class of a site that is a direction, written in the JSON forms. The layer's
- * own name: a published declaration writes the type out (`crates/MAPPING.md`, decision 24). */
+// The layer's own name: a published declaration writes the type out (`crates/MAPPING.md`,
+// decision 24).
+/** The name of the class of a site that is a direction, written in the JSON forms. */
 type DirectionType = 'Uvw' | 'Hkl';
 
 /** The kind of a site the crate gave: a direction of its class, or an exact point or one in

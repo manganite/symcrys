@@ -1,4 +1,5 @@
-"""The installed package: its version, its types and the examples of its documentation."""
+"""The installed package: its version, its types, and the examples of its documentation and of its
+README."""
 
 import doctest
 import functools
@@ -14,6 +15,7 @@ from pathlib import Path
 import symcrys
 from test_mapping import ALIAS, read_mapping
 
+README = Path(__file__).resolve().parents[1] / "README.md"
 WORKSPACE_MANIFEST = Path(__file__).resolve().parents[3] / "Cargo.toml"
 
 
@@ -111,6 +113,27 @@ def test_the_examples_of_the_documentation_run() -> None:
     result = runner.summarize(verbose=False)
     assert result.failed == 0, "the examples of the documentation run"
     assert result.attempted > 0, "the documentation has examples"
+
+
+def test_the_examples_of_the_readme_run() -> None:
+    # The README as the package holds it: the description of its metadata, which PyPI shows.
+    readme = metadata.metadata("symcrys")["Description"]
+    assert readme.strip() == README.read_text(encoding="utf-8").strip()
+    # A fence is of backticks or of tildes; an indented or longer one is refused as unmatched.
+    found = re.findall(r"^(```|~~~)([^\n]*)\n(.*?)^\1$", readme, re.M | re.S)
+    blocks = [(info, text) for _, info, text in found]
+    fences = re.findall(r"^\s*(?:```|~~~)", readme, re.M)
+    assert len(fences) == 2 * len(blocks), "every fence opens or closes a block"
+    # A session (`pycon`) runs, a command (`sh`) does not; a block fenced otherwise is refused, so
+    # that no example is left unchecked.
+    assert {info for info, _ in blocks} == {"pycon", "sh"}
+    runner = doctest.DocTestRunner()
+    for info, text in blocks:
+        if info == "pycon":
+            session = doctest.DocTestParser().get_doctest(text, {}, README.name, None, None)
+            assert session.examples and session.examples[-1].want, "a session shows its result"
+            runner.run(session)
+    assert runner.summarize(verbose=False).failed == 0, "the examples of the README run"
 
 
 def test_no_class_names_a_private_module() -> None:

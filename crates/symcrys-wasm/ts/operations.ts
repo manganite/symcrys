@@ -16,8 +16,9 @@ import type { Rational } from './rational.js';
 import { GIVEN, describe, given, instance, jsonObject, optional } from './values.js';
 import { imageOf, pointInput, vectorInput } from './vectors.js';
 
-/** Any operation: of any kind of time reversal and translation part. The layer's own name: a
- * published declaration writes the type out (`crates/MAPPING.md`, decision 24). */
+// The layer's own name: a published declaration writes the type out (`crates/MAPPING.md`,
+// decision 24).
+/** Any operation: of any kind of time reversal and translation part. */
 type AnyOp = SymOp<boolean | undefined, readonly Rational[] | undefined>;
 
 // The functions that make the values of the parts the crate gave take them as `unknown`, so that

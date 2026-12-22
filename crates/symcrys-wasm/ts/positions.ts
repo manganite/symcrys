@@ -19,10 +19,10 @@ import { Flat } from './flat.js';
 import { Rational } from './rational.js';
 import { GIVEN, describe, given, instance, jsonObject, sameCoordinate, sameNumbers, samePoint } from './values.js';
 
+// `crates/MAPPING.md`, decision 22.
 /** The fields of the JSON form of a Wyckoff position, `fields`, that `operation` reads: its
  * letter, multiplicity, oriented symbol, coordinates and the operations of the site symmetry of
- * its first coordinates, checked as decision 22 states. The readers of a Wyckoff position, plain
- * or magnetic, read them here. */
+ * its first coordinates. The readers of a Wyckoff position, plain or magnetic, read them here. */
 function positionFields(
   fields: Record<string, unknown>,
   operation: string,
