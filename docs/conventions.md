@@ -664,9 +664,10 @@ Part 7, "Symmetry operations").
 
 ## Fractions written to rounding
 
-A number given in floating point is the fraction it is written to rounding when it lies within
-10⁻⁹ of a fraction with a denominator of at most 1000 (0.333333333 is 1/3, 0.375 is 3/8). Both
-bounds are the crate's, with these reasons:
+A number given in floating point, or as a decimal in the text of a change, is the fraction it is
+written to rounding when it lies within 10⁻⁹ of a fraction with a denominator of at most 1000
+(0.333333333 is 1/3, 0.375 is 3/8), a rounded third or sixth excepted (below). Both bounds are the
+crate's, with these reasons:
 
 - **10⁻⁹** is twice the rounding of a fraction written to nine decimals, so that such a fraction
   is read as itself, and far above the rounding of one computed in binary64.
