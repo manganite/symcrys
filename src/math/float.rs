@@ -618,13 +618,14 @@ impl<const N: usize> Vector<f64, N> {
         self.components().iter().all(|x| x.is_finite())
     }
 
-    /// The Euclidean norm `sqrt(Σ x_i²)`, with the sum of squares in double-double precision, so
-    /// that it is correctly rounded except in rare cases near the midpoint of two doubles.
+    /// The length of the vector, √(Σ xᵢ²).
     ///
     /// # Errors
     ///
-    /// [`Error::NotFinite`] for a component that is not finite; [`Error::OutOfRange`] when the
-    /// norm exceeds `f64::MAX` or a non-zero norm underflows to zero.
+    /// [`Error::NotFinite`] for a component that is not finite; [`Error::OutOfRange`] for a length
+    /// above `f64::MAX`, or one that is not zero and rounds to zero.
+    // The sum of squares is in double-double precision, so that the length is correctly rounded
+    // except in rare cases near the midpoint of two doubles.
     pub fn norm(&self) -> Result<f64> {
         crate::error::named("Vector::norm", || {
             let operation = OPERATION;
@@ -637,14 +638,14 @@ impl<const N: usize> Vector<f64, N> {
         })
     }
 
-    /// The unit vector `x_i / |x|` in the direction of `self`, with the norm of
-    /// [`norm`](Self::norm) before its rounding to `f64`; a component below the smallest subnormal
-    /// number becomes zero, as it is below 1 by far.
+    /// The unit vector in the direction of the vector.
     ///
     /// # Errors
     ///
     /// [`Error::ZeroVector`] for the zero vector; [`Error::NotFinite`] for a component that is not
     /// finite.
+    // With the norm before its rounding to `f64`; a component below the smallest subnormal number
+    // becomes zero, as it is below 1 by far.
     pub fn normalised(&self) -> Result<Self> {
         crate::error::named("Vector::normalised", || {
             let operation = OPERATION;
@@ -751,8 +752,8 @@ impl<const N: usize> Vector<f64, N> {
         Ok(Self::new(out))
     }
 
-    /// The largest `|a_i - b_i|`; `NaN` if a component is not finite, infinite if the difference
-    /// exceeds `f64::MAX`.
+    /// The largest magnitude of the difference of two components at the same place: `NaN` where a
+    /// component is not finite, infinite where the difference exceeds `f64::MAX`.
     #[must_use]
     pub fn max_deviation(&self, other: &Self) -> f64 {
         deviation(self.components().iter().zip(other.components()))
@@ -818,7 +819,7 @@ impl<const N: usize> Matrix<f64, N> {
         Ok(out)
     }
 
-    /// The product `self · other`, each entry `Σ_k a_ik · b_kj` in order.
+    /// The product `self · other`.
     ///
     /// # Errors
     ///
@@ -937,12 +938,13 @@ impl<const N: usize> Matrix<f64, N> {
         })
     }
 
-    /// The determinant by the Leibniz formula, in a fixed order.
+    /// The determinant.
     ///
     /// # Errors
     ///
     /// [`Error::NotFinite`] for an entry that is not finite; [`Error::OutOfRange`] when the
     /// determinant exceeds `f64::MAX` or a non-zero determinant underflows to zero.
+    // By the Leibniz formula, in a fixed order.
     pub fn det(&self) -> Result<f64> {
         crate::error::named("Matrix::det", || {
             self.det_with(Rounding::Refused("determinant"))
@@ -958,14 +960,18 @@ impl<const N: usize> Matrix<f64, N> {
         rounding.to_f64(leibniz(N, |r, c| a[r][c]))
     }
 
-    /// The inverse, `C_ji / det` for the cofactors `C`. Whether the matrix is conditioned well
-    /// enough for its purpose is for the caller to judge.
+    /// The inverse.
+    ///
+    /// Only a determinant of zero is refused: the inverse of a matrix that is nearly singular is
+    /// given with its large rounding errors.
     ///
     /// # Errors
     ///
     /// [`Error::NotFinite`] for an entry that is not finite; [`Error::Singular`] for a zero
     /// determinant; [`Error::OutOfRange`] when an entry exceeds `f64::MAX` or a non-zero entry
     /// underflows to zero.
+    // `C_ji / det` for the cofactors `C`. Whether the matrix is conditioned well enough for its
+    // purpose is judged where that purpose is known.
     pub fn inverse(&self) -> Result<Self> {
         crate::error::named("Matrix::inverse", || {
             self.inverse_with(Rounding::Refused("matrix inverse"))
@@ -1028,8 +1034,8 @@ impl<const N: usize> Matrix<f64, N> {
         rounding.to_f64((0..N).fold(Ext::ZERO, |t, i| t.add(a[i][i])))
     }
 
-    /// The largest difference of an entry; `NaN` if an entry is not finite, infinite if the
-    /// difference exceeds `f64::MAX`.
+    /// The largest magnitude of the difference of two entries at the same place: `NaN` where an
+    /// entry is not finite, infinite where the difference exceeds `f64::MAX`.
     #[must_use]
     pub fn max_deviation(&self, other: &Self) -> f64 {
         deviation(
@@ -1053,22 +1059,24 @@ impl<const N: usize> Matrix<f64, N> {
         )
     }
 
-    /// Whether every entry differs from that of `other` by less than
-    /// [`EPSILON`](crate::EPSILON); false if an entry is not finite.
+    /// Whether every entry differs from that of `other` by less than 10⁻⁵
+    /// ([`EPSILON`](crate::EPSILON)); false where an entry is not finite.
     #[must_use]
     pub fn approx_eq(&self, other: &Self) -> bool {
         self.approx_eq_with(other, Tolerance::default())
     }
 
-    /// Whether every entry differs from that of `other` by less than the tolerance; false if an
+    /// Whether every entry differs from that of `other` by less than the tolerance; false where an
     /// entry is not finite.
     #[must_use]
     pub fn approx_eq_with(&self, other: &Self, tolerance: Tolerance<Operations>) -> bool {
         self.max_deviation(other) < tolerance.value()
     }
 
-    /// The largest entry of `|MᵀM − 1|`, the deviation of the matrix from an orthogonal one;
-    /// `NaN` if an entry is not finite, infinite if the deviation exceeds `f64::MAX`.
+    /// How far the matrix M is from an orthogonal one: the largest entry of `|MᵀM − 1|`, 0 for an
+    /// orthogonal matrix, to rounding.
+    ///
+    /// `NaN` where an entry is not finite, infinite where the deviation exceeds `f64::MAX`.
     #[must_use]
     pub fn orthogonality_deviation(&self) -> f64 {
         if plain(self.rows().iter().flatten()) {

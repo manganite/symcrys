@@ -102,23 +102,22 @@ impl SymbolFamily for MagneticPointGroup {
 }
 
 impl MagneticPointGroup {
-    /// The Schoenflies symbol, subscripts inline, as ITC Vol. D writes it: that of the class for a
-    /// white group, `S6` for `-3` (ITA writes `C3i`); `GR` for a grey group (`D4R`; Table 1.5.2.1,
-    /// p. 110); `G(H)` for a black-and-white group, H the class of the operations without time
-    /// reversal (`D4h(D2d)`; Table 1.5.2.3, pp. 111–112). It names no orientation.
+    /// The Schoenflies symbol, its subscripts written on the line; the same in every setting.
+    ///
+    /// A white group has that of its crystal class (`S6` for `-3`), a grey group the same with `R`
+    /// added (`D4R`), a black-and-white group that of its crystal class and, in brackets, that of
+    /// the class of its operations without time reversal (`D4h(D2h)`).
     #[must_use]
     pub fn schoenflies_symbol(self) -> &'static str {
         SCHOENFLIES.get(self, schoenflies)
     }
 
-    /// The Shubnikov symbol of ITC Vol. D Table 1.5.2.3 (pp. 111–112), as print shows it: the
-    /// overbar, a rotoreflection, as the combining overbar U+0305 and the underline, an element
-    /// combined with time reversal, as the combining low line U+0332, each after its character,
-    /// the low line first where both mark one, and `·` for the centred dot (`m·4̲:m` for
-    /// `4'/mmm'`). A grey group is its class, a centred dot and an underlined 1 (`3:2·1̲` for
-    /// `321'`), as Shubnikov and Belov, _Colored Symmetry_ (1964), pp. 113–114, write it; ITC Vol. D
-    /// prints one grey group, without the dot (`4:21̲`, Table 1.5.2.1, p. 110). It names no
-    /// orientation.
+    /// The Shubnikov symbol, such as `m·4̲:m` for `4'/mmm'`; the same in every setting.
+    ///
+    /// An underlined element is combined with time reversal; a grey group is its crystal class
+    /// followed by `·1̲`. An overbar marks a rotoreflection, not a rotoinversion as in a
+    /// Hermann–Mauguin symbol: `6̅` is the class `-3`. Underline and overbar are the combining
+    /// characters U+0332 and U+0305 after their character.
     #[must_use]
     pub fn shubnikov_symbol(self) -> &'static str {
         SHUBNIKOV.get(self, |group| match group {
@@ -132,10 +131,9 @@ impl MagneticPointGroup {
 }
 
 impl MagneticPointGroup {
-    /// The key as text: the crystal class for a white group, the class followed by `1'` for a grey
-    /// group (`321'`), the short symbol of ITC Vol. D Table 1.5.2.3 for a black-and-white group
-    /// (`4'/mmm'`, `32'`). It is the text that
-    /// [`Display`](fmt::Display) writes and [`FromStr`] reads back as the group.
+    /// The symbol: of a white group that of its crystal class (`32`), of a grey group the same
+    /// followed by `1'` (`321'`), of a black-and-white group the short Hermann–Mauguin symbol with
+    /// its primes (`4'/mmm'`).
     ///
     /// ```
     /// use symcrys::crystal_classes::CrystalClass;
@@ -151,16 +149,14 @@ impl MagneticPointGroup {
 }
 
 impl fmt::Display for MagneticPointGroup {
-    /// The key, its [`symbol`](Self::symbol).
+    /// Writes the [`symbol`](Self::symbol).
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.symbol())
     }
 }
 
 impl BlackWhitePointGroup {
-    /// The key as text, the short symbol of ITC Vol. D Table 1.5.2.3 (`4'/mmm'`), that of the
-    /// group as a magnetic point group. It is the text that [`Display`](fmt::Display) writes and
-    /// [`FromStr`] reads back as the group.
+    /// The short Hermann–Mauguin symbol with its primes, such as `4'/mmm'`.
     ///
     /// ```
     /// use symcrys::magnetic_point_groups::BlackWhitePointGroup;
@@ -175,7 +171,7 @@ impl BlackWhitePointGroup {
 }
 
 impl fmt::Display for BlackWhitePointGroup {
-    /// The key, its [`symbol`](Self::symbol).
+    /// Writes the [`symbol`](Self::symbol).
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.symbol())
     }
@@ -220,16 +216,20 @@ impl ReadingFamily for MagneticPointGroup {
 impl FromStr for MagneticPointGroup {
     type Err = Error;
 
-    /// Reads every symbol that names a magnetic point group: the key, the short or full symbol of
-    /// a setting and the short symbol by the rule (`32'1`), the Schoenflies symbol (`D4h(D2d)`,
-    /// `D4R`), and the spellings of print (`m'3m`, `m'-3`, `21'/m`, `1'`). A symbol without time
-    /// reversal is the white group.
+    /// Reads the symbol of a magnetic point group: Hermann–Mauguin, short or full and in any
+    /// setting, Schoenflies, such as `D4h(D2h)` or `D4R`, or a spelling such as `m'3m`, `21'/m` or
+    /// `1'`.
+    ///
+    /// A symbol without a prime or `1'` is that of the white group. A prime is read also as `’` or
+    /// `′`, an overbar also over its digit or in LaTeX, white space anywhere; letters in their own
+    /// case. `6̅` alone is refused, since in Shubnikov's notation it is the class `-3`: write `-6`
+    /// or `-3`.
     ///
     /// # Errors
     ///
-    /// [`Error::Parse`] for a symbol of no group, or a Shubnikov symbol that does not read as the
-    /// same group in Hermann–Mauguin; [`Error::Ambiguous`] for a symbol of several groups, which no
-    /// symbol of the crate is.
+    /// [`Error::Parse`] for a text that is no symbol of a magnetic point group.
+    // An error for a symbol of several groups, `Error::Ambiguous`, never occurs: no symbol of the
+    // catalogue is one.
     fn from_str(text: &str) -> Result<Self> {
         crate::error::named("MagneticPointGroup::from_str", || read_group(text))
     }
@@ -238,12 +238,12 @@ impl FromStr for MagneticPointGroup {
 impl FromStr for BlackWhitePointGroup {
     type Err = Error;
 
-    /// Reads the symbols of a black-and-white group as [`MagneticPointGroup`] does.
+    /// Reads the symbol of a black-and-white group as a [`MagneticPointGroup`] reads it.
     ///
     /// # Errors
     ///
-    /// [`Error::Parse`] for a symbol of no black-and-white group; [`Error::Ambiguous`] as for
-    /// [`MagneticPointGroup`].
+    /// [`Error::Parse`] for a text that is no symbol of a black-and-white group, one of a white or
+    /// a grey group included.
     fn from_str(text: &str) -> Result<Self> {
         crate::error::named("BlackWhitePointGroup::from_str", || match text
             .parse::<MagneticPointGroup>()?

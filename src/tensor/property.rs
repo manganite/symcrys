@@ -5,29 +5,40 @@ use super::spec::{
 };
 use super::voigt::VoigtFactor;
 
-/// A property of a crystal class that is the question whether a time-even tensor is allowed
-/// (`docs/conventions.md`, "Named properties"; the classes that allow them:
-/// ITA 2016 Table 3.2.2.1, p. 738).
+/// A property that a crystal has only if its symmetry leaves the tensor of the property different
+/// from zero: pyroelectricity, ferroaxial order, gyrotropy (optical activity) or piezoelectricity.
+///
+/// [`CrystalClass::allows_property`](crate::crystal_classes::CrystalClass::allows_property) answers
+/// whether a crystal class has it; how large the effect is, symmetry does not say. The tensors of
+/// all four are time-even.
+///
+/// # Printed source
+///
+/// ITA 2016 Table 3.2.2.1 (p. 738), the classes that allow pyroelectricity, piezoelectricity and
+/// optical activity.
+// `docs/conventions.md`, "Named properties".
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[must_use]
 pub enum TensorProperty {
-    /// Spontaneous electric polarization, which changes with temperature: a polar vector `p_i` (ITC
-    /// Vol. D § 1.1.4.3, p. 11).
+    /// A spontaneous electric polarization, which changes with the temperature: a polar vector.
     Pyroelectric,
-    /// Ferroaxial order, a net rotation of structural units about an axis: an axial vector, the
-    /// axial toroidal moment (Jahn symbol `eV`; Gallego et al., _Acta Cryst._ A75, 438 (2019),
-    /// p. 440).
+    /// Ferroaxial order, a net rotation of structural units about an axis, described by an axial
+    /// vector, the axial toroidal moment.
     Ferroaxial,
-    /// Optical activity, `G = g_ij α_i α_j`: the symmetric part of the axial gyration tensor of
-    /// rank 2 (ITC Vol. D § 1.6.5.4, p. 167).
+    /// Optical activity, the rotation of the plane of polarized light: the gyration tensor `g_ij`,
+    /// axial, of rank 2 and symmetric.
     Gyrotropic,
-    /// Polarization linear in stress, `P_i = d_ijk T_jk`: polar, rank 3, symmetric in j, k (ITC
-    /// Vol. D § 1.1.4.4.3, p. 12, and § 1.1.4.10.1, p. 24).
+    /// A polarization linear in the stress, `P_i = d_ijk T_jk`: a polar tensor of rank 3, symmetric
+    /// in j and k.
+    ///
+    /// The susceptibility of second-harmonic generation is a tensor of the same kind, so that the
+    /// same classes allow it, with a tensor of the same form.
     Piezoelectric,
 }
 
 impl TensorProperty {
-    /// Every property, ordered by its tensor (`docs/conventions.md`, "Named properties").
+    /// The 4 properties, by the rank of their tensors.
+    // `docs/conventions.md`, "Named properties", gives the rule of the order.
     pub const ALL: [Self; 4] = [
         Self::Pyroelectric,
         Self::Ferroaxial,
@@ -35,7 +46,9 @@ impl TensorProperty {
         Self::Piezoelectric,
     ];
 
-    /// The specification of its tensor.
+    /// What kind of tensor describes the property: a polar vector for pyroelectricity, an axial
+    /// vector for ferroaxial order, an axial tensor of rank 2, symmetric, for gyrotropy, and a
+    /// polar tensor of rank 3, symmetric in its last two indices, for piezoelectricity.
     ///
     /// # Panics
     ///
@@ -52,36 +65,50 @@ impl TensorProperty {
     }
 }
 
-/// A property of a magnetic point group: the four of the crystal classes, time-even, and four
-/// time-odd ones (ITC Vol. D § 1.5, pp. 105–149).
+/// A property that a crystal has only if its magnetic symmetry leaves the tensor of the property
+/// different from zero.
+///
+/// Four are those of a [`TensorProperty`], whose tensors time reversal leaves unchanged: a magnetic
+/// point group has them exactly where its crystal class does. The tensors of the other four change
+/// sign under time reversal: ferrotoroidic order, ferromagnetism, the linear magnetoelectric effect
+/// and piezomagnetism; a grey group, that of a crystal without magnetic order, has none of them.
+/// [`MagneticPointGroup::allows_property`](crate::magnetic_point_groups::MagneticPointGroup::allows_property)
+/// answers whether a group has the property.
+///
+/// # Printed source
+///
+/// ITC Vol. D, the groups that allow the time-odd properties: Table 1.5.2.4 (p. 113) for
+/// ferromagnetism, Table 1.5.8.1 (p. 139) for the magnetoelectric effect, with footnote 3 (p. 140)
+/// for the toroidal moment, and Table 1.5.7.1 (p. 135) for piezomagnetism.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[must_use]
 pub enum MagneticTensorProperty {
-    /// [`TensorProperty::Pyroelectric`].
+    /// A spontaneous electric polarization, as [`TensorProperty::Pyroelectric`]; time-even.
     Pyroelectric,
-    /// [`TensorProperty::Ferroaxial`].
+    /// Ferroaxial order, as [`TensorProperty::Ferroaxial`]; time-even.
     Ferroaxial,
-    /// [`TensorProperty::Gyrotropic`].
+    /// Optical activity, as [`TensorProperty::Gyrotropic`]; time-even.
     Gyrotropic,
-    /// [`TensorProperty::Piezoelectric`].
+    /// A polarization linear in the stress, as [`TensorProperty::Piezoelectric`]; time-even.
     Piezoelectric,
-    /// Spontaneous toroidal moment: a time-odd polar vector (Jahn symbol `aV`), allowed exactly
-    /// where the magnetoelectric tensor need not be symmetric (ITC Vol. D § 1.5.8.1, p. 139).
+    /// A spontaneous toroidal moment: a polar vector, time-odd. It is allowed exactly where the
+    /// magnetoelectric tensor need not be symmetric.
+    // ITC Vol. D § 1.5.8.1, p. 140, with its footnote 3.
     Ferrotoroidic,
-    /// Spontaneous magnetization of ferromagnets, ferrimagnets and weak ferromagnets: a time-odd
-    /// axial vector (ITC Vol. D § 1.5.1.1, p. 107, and § 1.5.2, p. 110), the groups that allow it
-    /// those of Table 1.5.2.4 (p. 113).
+    /// A spontaneous magnetization, of a ferromagnet, a ferrimagnet or a weak ferromagnet: an axial
+    /// vector, time-odd.
     Ferromagnetic,
-    /// The linear magnetoelectric effect, `P_i = α_ij H_j`: time-odd, axial, rank 2 (ITC Vol. D
-    /// § 1.5.8.1, Table 1.5.8.1, p. 139).
+    /// The linear magnetoelectric effect, a polarization linear in the magnetic field,
+    /// `P_i = α_ij H_j`: an axial tensor of rank 2, time-odd.
     Magnetoelectric,
-    /// Magnetization linear in stress, `M_i = Λ_ijk T_jk`: time-odd, axial, rank 3, symmetric in
-    /// j, k (ITC Vol. D § 1.5.7.1, Table 1.5.7.1, p. 134).
+    /// A magnetization linear in the stress, `M_i = Λ_ijk T_jk`: an axial tensor of rank 3,
+    /// symmetric in j and k, time-odd.
     Piezomagnetic,
 }
 
 impl MagneticTensorProperty {
-    /// Every property, ordered by its tensor (`docs/conventions.md`, "Named properties").
+    /// The 8 properties, the time-even ones first, each half by the rank of its tensors.
+    // `docs/conventions.md`, "Named properties", gives the rule of the order.
     pub const ALL: [Self; 8] = [
         Self::Pyroelectric,
         Self::Ferroaxial,
@@ -93,11 +120,15 @@ impl MagneticTensorProperty {
         Self::Piezomagnetic,
     ];
 
-    /// The factors of Voigt's notation where ITC fixes them for the property: `[2]` for the
-    /// piezomagnetic Λ (ITC Vol. D eq. (1.5.7.4), p. 134). None for the piezoelectric tensor,
-    /// which serves both the piezoelectric d (`[2]`, § 1.1.4.10.3) and the susceptibility of
-    /// second-harmonic generation (`[1]`, § 1.7.2.2.1.3), and for the properties without a
-    /// contracted pair in ITC's notation.
+    /// The factors of Voigt's notation of the tensor, one for each contracted pair of indices,
+    /// where they are settled: two for piezomagnetism, `Λ_i4 = 2Λ_i23`; `None` for the other
+    /// properties.
+    ///
+    /// The piezoelectric tensor has the factor 2 as the piezoelectric d and 1 as the susceptibility
+    /// of second-harmonic generation, so that the caller chooses; the tensors of the others have
+    /// rank 1 or 2 and are written with their own indices.
+    // The piezoelectric d: ITC Vol. D § 1.1.4.10.3, pp. 24–25; the susceptibility: § 1.7.2.2.1.3,
+    // p. 185; Λ: eq. (1.5.7.4), p. 134 (`docs/conventions.md`, "Tensors").
     #[must_use]
     pub const fn voigt_factors(self) -> Option<&'static [VoigtFactor]> {
         match self {
@@ -106,7 +137,10 @@ impl MagneticTensorProperty {
         }
     }
 
-    /// The specification of its tensor.
+    /// What kind of tensor describes the property, and whether time reversal changes its sign: a
+    /// polar vector for ferrotoroidic order, an axial vector for ferromagnetism, an axial tensor of
+    /// rank 2 for the magnetoelectric effect and an axial tensor of rank 3, symmetric in its last
+    /// two indices, for piezomagnetism, all time-odd; those of a [`TensorProperty`] are time-even.
     ///
     /// # Panics
     ///

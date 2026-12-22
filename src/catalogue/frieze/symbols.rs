@@ -52,8 +52,7 @@ impl SymbolFamily for FriezeGroup {
 }
 
 impl FriezeGroup {
-    /// The key as text: the symbol of the group (`p11g`). It is the text that
-    /// [`Display`](fmt::Display) writes and [`FromStr`] reads back as the group.
+    /// The Hermann–Mauguin symbol, such as `p11g`.
     ///
     /// ```
     /// use symcrys::frieze_groups::FriezeGroup;
@@ -68,7 +67,7 @@ impl FriezeGroup {
 }
 
 impl fmt::Display for FriezeGroup {
-    /// The key, its [`symbol`](Self::symbol).
+    /// Writes the [`symbol`](Self::symbol).
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.symbol())
     }
@@ -100,10 +99,9 @@ impl ReadingFamily for FriezeGroup {
 impl FromStr for FriezeGroup {
     type Err = Error;
 
-    /// Reads the symbol in the setting (ab) with or without spaces (`p2mg`, `p 2 m g`), and the
-    /// symbol of Vol. E Table 1.2.6.4 that names the setting by its subscript (`pa2mg`); and the
-    /// name `p2`, in common use for the group whose symbol in ITC is `p211`. The lattice letter is
-    /// lower case.
+    /// Reads the symbol, white space anywhere, letters in lower case; `p2` as `p211`. Each of the
+    /// seven symbols is also read with the subscript a at its lattice letter, which names the
+    /// direction of the translations: `pa2mg` is `p2mg`.
     ///
     /// ```
     /// use symcrys::frieze_groups::FriezeGroup;
@@ -114,8 +112,8 @@ impl FromStr for FriezeGroup {
     ///
     /// # Errors
     ///
-    /// [`Error::Parse`] for a symbol of no frieze group in the setting (ab): `P2mg`, `p2gm` (the
-    /// group p2mg in the setting (bā), `pb2gm`), `pm`.
+    /// [`Error::Parse`] for a text that is no symbol of a frieze group with the translations along
+    /// a: `P2mg`, `pm`, `p2gm` (`p2mg` with the axes exchanged).
     fn from_str(text: &str) -> Result<Self> {
         crate::error::named("FriezeGroup::from_str", || read_group(text))
     }

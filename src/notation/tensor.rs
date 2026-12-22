@@ -14,7 +14,8 @@ use crate::tensor::{
 macro_rules! names {
     ($t:ty, $what:literal, [$($v:path => $name:literal),* $(,)?]) => {
         impl fmt::Display for $t {
-            /// The name of `docs/conventions.md`, "Tensors".
+            /// Writes the name, in lower case, such as `polar` or `symmetric last pair`.
+            // The names: `docs/conventions.md`, "Tensors" and "Named properties".
             fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
                 f.write_str(match self { $($v => $name),* })
             }
@@ -23,8 +24,8 @@ macro_rules! names {
         impl FromStr for $t {
             type Err = Error;
 
-            /// Reads the name as [`Display`](fmt::Display) writes it, its words separated by any
-            /// white space or `-` and in any case.
+            /// Reads the name, in any case, with white space around it and with white space or a
+            /// `-` between its words.
             ///
             /// # Errors
             ///

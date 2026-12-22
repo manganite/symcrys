@@ -24,16 +24,17 @@ use crate::dimensions::{Pick, dimensional, with_dimension};
 use crate::sites::equal_or_not;
 use crate::vocabulary::Member;
 
-/// The specification of a property tensor: its rank, its kind (polar or axial) and its intrinsic
-/// symmetry. A value, compared and hashed by its fields. The crate's ``TensorSpec``, with its print
-/// sources: <https://docs.rs/symcrys/latest/symcrys/struct.TensorSpec.html>.
+/// The specification of a property tensor: its rank, whether it is polar or axial, and its
+/// intrinsic symmetry.
 ///
-/// The constructor gives the specification of the rank `rank`, a member of `TensorRank`, the kind
-/// `kind`, a member of `TensorKind`, and the intrinsic symmetry `intrinsic_symmetry`, a member of
-/// `IntrinsicSymmetry`.
+/// The form of a tensor under a group is asked for with it (`Setting.tensor_form`). It says nothing
+/// about time reversal: a crystal class takes it for a time-even tensor, and for a magnetic point
+/// group a `MagneticTensorSpec` adds the time parity. A property with a name has its own
+/// (`TensorProperty.spec`). Made from its parts, `rank`, a `TensorRank`, `kind`, a `TensorKind`,
+/// and `intrinsic_symmetry`, an `IntrinsicSymmetry`; two of the same parts are equal.
 ///
-/// Raises `InvalidInputError` for an intrinsic symmetry that does not apply at the rank, and
-/// `TypeError` for a field that is no member of its class.
+/// Raises `InvalidInputError` for an intrinsic symmetry that does not apply at the rank
+/// (`IntrinsicSymmetry.applies_at`), and `TypeError` for a part of another type.
 ///
 /// >>> spec = TensorSpec(TensorRank.Three, TensorKind.Polar, IntrinsicSymmetry.SymmetricLastPair)
 /// >>> spec == TensorProperty.Piezoelectric.spec()
@@ -74,7 +75,7 @@ impl TensorSpec {
         Ok(Self(spec))
     }
 
-    /// The rank, a member of `TensorRank`.
+    /// The rank.
     ///
     /// >>> TensorProperty.Gyrotropic.spec().rank()
     /// <TensorRank.Two: 'Two'>
@@ -82,8 +83,7 @@ impl TensorSpec {
         self.0.rank().object(py)
     }
 
-    /// The kind, polar or axial, a member of `TensorKind`: an axial tensor changes sign under an
-    /// improper operation (ITC Vol. D § 1.1.4.5.3.3, p. 14).
+    /// Whether the tensor is polar or axial.
     ///
     /// >>> TensorProperty.Ferroaxial.spec().kind()
     /// <TensorKind.Axial: 'axial'>
@@ -91,7 +91,7 @@ impl TensorSpec {
         self.0.kind().object(py)
     }
 
-    /// The intrinsic symmetry, a member of `IntrinsicSymmetry`.
+    /// The symmetry under exchange of its own indices.
     ///
     /// >>> TensorProperty.Piezoelectric.spec().intrinsic_symmetry()
     /// <IntrinsicSymmetry.SymmetricLastPair: 'symmetric last pair'>
@@ -134,18 +134,13 @@ impl TensorSpec {
     }
 }
 
-/// The specification of a property tensor of a magnetic point group: a `TensorSpec` and its
-/// time parity, odd for a tensor that changes sign under an operation with time reversal. A
-/// value, compared and hashed by its fields. The crate's
-/// ``MagneticTensorSpec``, with its print sources:
-/// <https://docs.rs/symcrys/latest/symcrys/struct.MagneticTensorSpec.html>.
+/// The specification of a property tensor for a magnetic point group: a `TensorSpec` and whether
+/// the tensor is time-even or time-odd.
 ///
-/// The constructor gives the specification `spec`, a `TensorSpec`, with the time parity
-/// `time_parity`, a member of `TimeParity`; of `spec` alone, the time-even specification of `spec`,
-/// the crate's conversion of a `TensorSpec`.
+/// Made from its parts, `spec`, a `TensorSpec`, and `time_parity`, a `TimeParity`, time-even where
+/// it is not given; two of the same parts are equal.
 ///
-/// Raises `TypeError` for a specification that is no `TensorSpec` or a time parity that is no
-/// member of `TimeParity`, ``None`` included.
+/// Raises `TypeError` for a part of another type, ``None`` as the time parity included.
 ///
 /// >>> spec = MagneticTensorSpec(TensorProperty.Ferroaxial.spec(), TimeParity.Odd)
 /// >>> spec == MagneticTensorProperty.Ferromagnetic.spec()
@@ -181,7 +176,7 @@ impl MagneticTensorSpec {
         }))
     }
 
-    /// The specification of the tensor, a `TensorSpec`.
+    /// The specification without the time parity.
     ///
     /// >>> MagneticTensorProperty.Piezomagnetic.spec().spec() == TensorProperty.Piezoelectric.spec()
     /// False
@@ -189,8 +184,7 @@ impl MagneticTensorSpec {
         TensorSpec::result(py, self.0.spec())
     }
 
-    /// The time parity, a member of `TimeParity`: odd for a tensor that changes sign under time
-    /// reversal.
+    /// Whether the tensor is time-even or time-odd.
     ///
     /// >>> MagneticTensorProperty.Magnetoelectric.spec().time_parity()
     /// <TimeParity.Odd: 'odd'>
@@ -276,13 +270,13 @@ impl TakesSpec for Magnetic {
     }
 }
 
-/// The form of a property tensor under a point group of space: which Cartesian components it may
-/// have and how they depend on each other, its 3ⁿ components of the rank n numbered in base 3,
-/// the indices x, y, z = 0, 1, 2, the first index the slowest; the allowed tensors as the rows of
-/// a basis, one per free parameter, and the relations of the other components. A result that only
-/// the crate makes. The
-/// crate's ``TensorForm``, with its print sources:
-/// <https://docs.rs/symcrys/latest/symcrys/struct.TensorForm.html>.
+/// The form of a property tensor under a point group of space: which components vanish, which are
+/// independent, and how the others follow from these.
+///
+/// The components belong to Cartesian axes x, y, z, those of the setting
+/// (`Setting.cartesian_operations`) or of the matrices of a caller's group. A tensor of rank n has
+/// 3ⁿ of them, listed with the last index varying fastest (xx, xy, xz, yx, … at rank 2). Given by
+/// `Setting.tensor_form` and `CartesianGroup.tensor_form`.
 ///
 /// >>> from symcrys.crystal_classes import CrystalClass
 /// >>> form = CrystalClass.SixMm.standard_setting().tensor_form(TensorProperty.Pyroelectric.spec())
@@ -311,7 +305,7 @@ fn rows_result<'py>(
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pymethods]
 impl TensorForm {
-    /// The rank, a member of `TensorRank`.
+    /// The rank of the tensor.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> CrystalClass.Mm2.standard_setting().tensor_form(TensorProperty.Piezoelectric.spec()).rank()
@@ -320,10 +314,14 @@ impl TensorForm {
         self.0.rank().object(py)
     }
 
-    /// The allowed tensors as the span of rows of the 3ⁿ components of the rank n in reduced row
-    /// echelon form: one row per parameter, 1 at its own component and 0 at those of the others,
-    /// so that every allowed tensor is the sum of the rows times the values of their parameters.
-    /// No row where the tensor vanishes.
+    /// The allowed tensors as rows of components, one row per independent component: every allowed
+    /// tensor is the sum of the rows, each times the value of its independent component.
+    ///
+    /// A row lists the 3ⁿ components of a tensor: 1 at its own independent component, 0 at the
+    /// other independent ones, and at each dependent component the factor with which it follows.
+    /// There is no row where the tensor vanishes. Under a setting each factor is 0, ±1/3, ±1/2, ±1
+    /// or ±2, as the nearest `float`; under a caller's group it carries the rounding of the
+    /// matrices.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> CrystalClass.Four.standard_setting().tensor_form(TensorProperty.Ferroaxial.spec()).basis()
@@ -332,8 +330,11 @@ impl TensorForm {
         rows_result(py, self.0.basis(), self.width())
     }
 
-    /// The parameters, one per row of `basis`, each as the list of the n indices of its component
-    /// (``[0, 1, 1]`` for xyy): each the lowest component independent of those before it.
+    /// The independent components, one per row of `basis`, each by its indices, 0, 1, 2 for x, y,
+    /// z: ``[0, 1, 1]`` is xyy.
+    ///
+    /// They are the first components, in the order of the list, that do not follow from those
+    /// before them. A printed table may take others for the same form.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> CrystalClass.Two22.standard_setting().tensor_form(TensorProperty.Gyrotropic.spec()).parameters()
@@ -346,9 +347,11 @@ impl TensorForm {
             .collect()
     }
 
-    /// The relations, one row r per component c that is no parameter, ascending, with Σ r·t = 0
-    /// for every allowed tensor t: the component less its value in the parameters; a row with a
-    /// single 1 says that the component vanishes.
+    /// How the other components follow: one row of coefficients per component that is not
+    /// independent, whose products with the components of an allowed tensor sum to zero.
+    ///
+    /// The rows are in the order of the components. The coefficient is 1 at the component itself; a
+    /// row with this 1 alone says that the component vanishes.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> CrystalClass.SixMm.standard_setting().tensor_form(TensorProperty.Pyroelectric.spec()).relations()
@@ -426,24 +429,30 @@ dimensional!(
     AnyOrthogonal(CrateOrthogonal)
 );
 
-/// A property tensor of the dimension 1, 2 or 3, of a specification: its components, the first
-/// index the slowest, with the intrinsic symmetry of the specification; turned into another frame
-/// by an `OrthogonalMatrix`, and of space read from and written in Voigt's notation. The crate's
-/// ``Tensor``, with its print sources: <https://docs.rs/symcrys/latest/symcrys/struct.Tensor.html>.
+/// A property tensor with its components, in one, two or three dimensions.
 ///
-/// The constructor gives the tensor of the specification `spec`, a `TensorSpec`, and the components
-/// `components`, an array-like of `float` (`int` entries allowed), Nⁿ of them for the rank n in the
-/// dimension N, the first index the slowest, their dimension `dimension`, 1, 2 or 3, which the
-/// number of components gives but for a tensor of rank 0, of one component in every dimension;
-/// checked against the intrinsic symmetry within `tolerance`, a tolerance of components, `EPSILON`
-/// where it is not given.
+/// The components belong to Cartesian axes. A tensor of rank n in N dimensions has Nⁿ of them,
+/// listed with the last index varying fastest: in space ``t_ijk`` stands at ``9i + 3j + k``, the
+/// indices counted from 0. The tensor is turned into other axes (`rotated`) and, in space, written
+/// and read in Voigt's notation (`to_voigt`, `read_voigt`). Whether it is time-even or time-odd
+/// plays no role for its values.
 ///
-/// Raises `NotIntrinsicallySymmetricError` for components without the intrinsic symmetry,
-/// `NotFiniteError` for a component that is not finite, `InvalidInputError` for a number of
-/// components of another dimension than the one given, `InvalidToleranceError` for a tolerance
-/// that cannot hold, `ValueError` for a number of components of no dimension, a tensor of rank
-/// 0 without its dimension or a dimension other than 1, 2 and 3, and `TypeError` for a value
-/// of another type.
+/// Made from `spec`, a `TensorSpec`, and `components`, a list of numbers. Their number gives the
+/// dimension, except at rank 0, where `dimension` is needed. The components must have the intrinsic
+/// symmetry of the specification within `tolerance`, 10⁻⁵ (`symcrys.EPSILON`) where it is not
+/// given. It bounds the difference of two components that the symmetry makes equal, up to the sign,
+/// relative to the largest component: 5.1 and 5.3 beside a largest component of 52 are accepted
+/// within 0.004; of a component that it forbids it bounds twice the value. The components are kept
+/// as given, their differences within the tolerance included.
+///
+/// Raises `NotIntrinsicallySymmetricError` where two components that the symmetry makes equal, up
+/// to the sign, differ by the tolerance or more, or one that it forbids is half the tolerance or
+/// more, `NotFiniteError` for a component that is not finite, `InvalidInputError` for a number of
+/// components that does not fit `dimension`, `InvalidToleranceError` for a tolerance that is not
+/// above 0 or not below its bound, `ValueError` for a number of components that fits no dimension,
+/// for rank 0 without `dimension` and for a dimension other than 1, 2 and 3, `OverflowError` for an
+/// `int` that no `float` holds exactly, such as ``2**53 + 1``, and `TypeError` for a value of
+/// another type.
 ///
 /// >>> spec = TensorSpec(TensorRank.Two, TensorKind.Polar, IntrinsicSymmetry.TotallySymmetric)
 /// >>> tensor = Tensor(spec, [1.0, 2.0, 2.0, 3.0])
@@ -612,20 +621,23 @@ impl Tensor {
         })
     }
 
-    /// The tensor of space of the specification `spec`, a `TensorSpec`, whose array in Voigt's
-    /// notation `voigt` is, an array-like of `float` of the shape of the specification (6 numbers
-    /// of rank 2; 3 × 6 of rank 3 symmetric in its last pair, 6 × 3 in its first; 6 × 6 of rank
-    /// 4), each component of a contracted index 4, 5 or 6 divided by its factor in `factors`, a
-    /// sequence of `VoigtFactor`, one per contracted pair (ITC Vol. D § 1.1.4.10, pp. 24–27);
-    /// checked against the intrinsic symmetry within `tolerance`, a tolerance of components,
-    /// `EPSILON` where it is not given.
+    /// The tensor of space that an array in Voigt's notation stands for, checked within a
+    /// tolerance: the reverse of `to_voigt`.
     ///
-    /// Raises `InvalidInputError` for a specification without Voigt's notation, an array of another
-    /// shape than its own or another number of factors, `NotFiniteError` for an entry that is not
-    /// finite, `OutOfRangeError` for a component that is not zero and underflows to zero,
-    /// `NotIntrinsicallySymmetricError` for an array of no tensor of the specification,
-    /// `InvalidToleranceError` for a tolerance that cannot hold, `ValueError` for an array of no
-    /// shape of the notation, and `TypeError` for a value of another type.
+    /// The array `voigt` has 6 numbers at rank 2, 3 × 6 at rank 3 for a tensor symmetric in its
+    /// last pair or totally and 6 × 3 for one symmetric in its first alone, and 6 × 6 at rank 4. A
+    /// component whose pair is 4, 5 or 6 is divided by the factor of the pair in `factors`, a list
+    /// of `VoigtFactor`, one at rank 2 and 3, two at rank 4. The components must have the intrinsic
+    /// symmetry of `spec` within `tolerance`, 10⁻⁵ (`symcrys.EPSILON`) where it is not given, as
+    /// for the class `Tensor`: a matrix of elastic stiffnesses must be symmetric.
+    ///
+    /// Raises `InvalidInputError` for a specification that Voigt's notation does not write, another
+    /// number of factors, or an array of another shape than the specification gives,
+    /// `NotFiniteError` for an entry that is not finite, `OutOfRangeError` for a component that is
+    /// not zero and is rounded to zero, `NotIntrinsicallySymmetricError` for an array that lacks
+    /// the intrinsic symmetry, `InvalidToleranceError` for a tolerance that is not above 0 or not
+    /// below its bound, `ValueError` for an array of none of these shapes, `OverflowError` for an
+    /// `int` that no `float` holds exactly, and `TypeError` for a value of another type.
     ///
     /// >>> d = Tensor.read_voigt(TensorProperty.Piezoelectric.spec(), [[0, 0, 0, 1, 0, 0], [0] * 6, [0] * 6], [VoigtFactor.Two])
     /// >>> d.components()[5]
@@ -651,7 +663,7 @@ impl Tensor {
         })
     }
 
-    /// The specification, a `TensorSpec`.
+    /// The specification of the tensor.
     ///
     /// >>> Tensor(TensorProperty.Pyroelectric.spec(), [0, 0, 1]).spec() == TensorProperty.Pyroelectric.spec()
     /// True
@@ -662,7 +674,7 @@ impl Tensor {
         ))
     }
 
-    /// The components, the first index the slowest.
+    /// The components, the last index varying fastest.
     ///
     /// >>> Tensor(TensorProperty.Ferroaxial.spec(), [0.0, 0.0, 2.0]).components()
     /// [0.0, 0.0, 2.0]
@@ -670,18 +682,17 @@ impl Tensor {
         with_dimension!(&self.tensor, AnyTensor, |t| t.components().to_vec())
     }
 
-    /// The tensor in the frame of the orthogonal matrix `matrix`, an `OrthogonalMatrix` of its
-    /// dimension, whose rows are the new axes in the old frame: T'ᵢⱼ… = Rᵢₖ Rⱼₗ … Tₖₗ…, an axial
-    /// tensor also multiplied by det R (ITC Vol. D § 1.1.3.2, eq. (1.1.3.2), p. 7; the sign of an
-    /// axial tensor, § 1.1.4.5.3.3, p. 14). The result has the intrinsic symmetry of its
-    /// specification exactly: the rotated components are projected onto it, each set of components
-    /// that the symmetry relates set to their mean, with their signs, and a component that it
-    /// forbids to zero, so that `Tensor` accepts them again at every tolerance. It keeps the
-    /// tolerance of this tensor.
+    /// The tensor in other Cartesian axes, the rows of an orthogonal matrix R: each row is a new
+    /// axis in the old ones.
     ///
-    /// Raises `OutOfRangeError` for a component beyond the range of floating point, or one that is
-    /// not zero and underflows to zero before the projection, `ValueError` for a matrix of another
-    /// dimension, and `TypeError` for a value that is no `OrthogonalMatrix`.
+    /// The components are ``t′_ijk = Σ R_ia R_jb R_kc t_abc``, for an axial tensor times det R,
+    /// which is −1 for an improper matrix. The result has the intrinsic symmetry exactly:
+    /// components that it makes equal, up to the sign, are set to their mean, each with its sign,
+    /// those that it forbids to zero. A tensor that had the symmetry within a tolerance only is so
+    /// replaced by its symmetric part.
+    ///
+    /// Raises `OutOfRangeError` for a component beyond the range of a `float`, `ValueError` for a
+    /// matrix of another dimension, and `TypeError` for a value that is no `OrthogonalMatrix`.
     ///
     /// >>> mirror = OrthogonalMatrix([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, -1.0]])
     /// >>> Tensor(TensorProperty.Ferroaxial.spec(), [0.0, 0.0, 1.0]).rotated(mirror).components()
@@ -710,14 +721,20 @@ impl Tensor {
         })
     }
 
-    /// The tensor of space in Voigt's notation, a `float` array of the shape of its specification,
-    /// each component of a contracted index 4, 5 or 6 multiplied by its factor in `factors`, a
-    /// sequence of `VoigtFactor`, one per contracted pair (ITC Vol. D § 1.1.4.10, pp. 24–27).
+    /// The tensor in Voigt's notation, which writes a symmetric pair of indices as one index: 11 as
+    /// 1, 22 as 2, 33 as 3, 23 as 4, 31 as 5, 12 as 6.
     ///
-    /// Raises `InvalidInputError` for a specification without Voigt's notation or another number of
-    /// factors, `OutOfRangeError` for a component that its factors take beyond the range of
-    /// floating point, `ValueError` for a tensor of another dimension than 3, and `TypeError` for a
-    /// value that is no sequence of members of `VoigtFactor`.
+    /// It writes a symmetric tensor of rank 2 as 6 numbers, one of rank 3 as an array of 3 × 6
+    /// where it is symmetric in its last pair or totally and of 6 × 3 where in its first alone, and
+    /// one of rank 4 symmetric in both pairs as one of 6 × 6. Where a pair is 4, 5 or 6, the
+    /// component is multiplied by the factor of the pair in `factors`, a list of `VoigtFactor`, one
+    /// at rank 2 and 3, two at rank 4. Of two components that differ within the tolerance of the
+    /// tensor, the one with the pair as written here is taken: 23, 31, 12.
+    ///
+    /// Raises `InvalidInputError` for a specification that has no such pair, or another number of
+    /// factors, `OutOfRangeError` for a component that its factors take beyond the largest `float`,
+    /// `ValueError` for a tensor of the plane or of the line, and `TypeError` for a value that is
+    /// no list of `VoigtFactor`.
     ///
     /// >>> spec = TensorSpec(TensorRank.Two, TensorKind.Polar, IntrinsicSymmetry.TotallySymmetric)
     /// >>> strain = Tensor(spec, [1, 6, 5, 6, 2, 4, 5, 4, 3])
@@ -791,19 +808,19 @@ impl Tensor {
     }
 }
 
-/// An orthogonal matrix of the dimension 1, 2 or 3, proper or improper: the change of a
-/// right-handed orthonormal frame, its rows the new axes in the old frame, by which a `Tensor` is
-/// turned into another frame. The crate's ``OrthogonalMatrix``, with its print sources:
-/// <https://docs.rs/symcrys/latest/symcrys/struct.OrthogonalMatrix.html>.
+/// An orthogonal matrix that leads from one Cartesian frame to another, such as that of a surface:
+/// its rows are the new axes in the old frame.
 ///
-/// The constructor gives the matrix `matrix`, a square array-like of `float` (`int` entries
-/// allowed) of the dimension 1, 2 or 3, if it is orthogonal within `tolerance`, a tolerance of
-/// operations, `EPSILON` where it is not given, per entry of ``MᵀM − 1``.
+/// It turns a property tensor into the new frame (`Tensor.rotated`). It is a rotation or, with a
+/// determinant −1, a rotation combined with a reflection (`is_proper`). Made from its rows
+/// `matrix`, a square array-like of numbers, checked to be orthogonal within a tolerance: every
+/// entry of ``MᵀM − 1`` is below `tolerance`, 10⁻⁵ (`symcrys.EPSILON`) where it is not given.
 ///
 /// Raises `NotOrthogonalError` for a matrix that is not orthogonal within the tolerance,
-/// `NotFiniteError` for an entry that is not finite, `InvalidToleranceError` for a tolerance
-/// that cannot hold, `ValueError` for a matrix that is not square or of another dimension than
-/// 1, 2 and 3, and `TypeError` for a value that is no array-like of numbers.
+/// `NotFiniteError` for an entry that is not finite, `InvalidToleranceError` for a tolerance that
+/// is not above 0 or not below its bound, `ValueError` for a matrix that is not square of 1, 2 or 3
+/// rows, `OverflowError` for an `int` that no `float` holds exactly, such as ``2**53 + 1``, and
+/// `TypeError` for an entry that is no number.
 ///
 /// >>> OrthogonalMatrix([[0.0, 1.0], [1.0, 0.0]]).is_proper()
 /// False
@@ -864,8 +881,7 @@ impl OrthogonalMatrix {
         ))
     }
 
-    /// Whether the matrix is proper, of determinant 1, a rotation; improper, of determinant −1,
-    /// otherwise.
+    /// Whether the matrix is a rotation, of determinant 1 and not −1.
     ///
     /// >>> OrthogonalMatrix([[-1.0]]).is_proper()
     /// False

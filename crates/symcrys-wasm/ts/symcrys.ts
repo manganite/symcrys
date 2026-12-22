@@ -107,7 +107,7 @@ export {
 } from './vocabulary.js';
 
 /**
- * The version of the package, which is that of the crate `symcrys`.
+ * The version of the package.
  *
  * @example
  * ```ts

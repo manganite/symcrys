@@ -38,12 +38,12 @@ use crate::math::{Matrix, Vector};
 use crate::op::{AffineOp, NonMagnetic, PointOp};
 use crate::tolerances::{LINE_GROUP_ORDER, LINE_POINT_GROUP_ORDER};
 
-/// A one-dimensional point group: `1` or `m` ≡ `-1` (ITA 2016 § 2.1.3.16, p. 172), in that order.
+/// One of the 2 point groups of the line: `1`, or `m`, the reflection through the origin, which on
+/// a line is the inversion `-1` as well.
 ///
-/// ITA calls them the one-dimensional point groups; the key is named, as
-/// [`PlanePointGroup`](super::PlanePointGroup) after the plane groups, after the line groups whose
-/// point groups they are, a name of the crate. A variant is named after the symbol of the group by
-/// the rule of [`CrystalClass`](super::CrystalClass): `_1` for `1`, `M` for `m`.
+/// Operations, positions and crystal forms are asked of its one setting
+/// ([`standard_setting`](Self::standard_setting)). A variant is named after the symbol, with `_`
+/// before a digit: `_1`, `M`. Made from its symbol, `"m".parse()`. `Ord` compares `1` before `m`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[must_use]
 pub enum LinePointGroup {
@@ -53,12 +53,17 @@ pub enum LinePointGroup {
     M,
 }
 
-/// A line group: one of the 2 one-dimensional space groups, `p1` and `pm` ≡ `p-1` (ITA 2016
-/// § 2.1.3.16, p. 172), in the order of the numbers of their families in D. B. Litvin, _Magnetic
-/// Space Groups_ (2007), Table 3-1D (1.1.1 and 2.1.4).
+/// One of the 2 line groups, the space groups of the line: `p1`, with translations only, and `pm`,
+/// with reflections as well.
 ///
-/// A variant is named after the symbol of the group, its lattice letter upper case (`Pm` for
-/// `pm`), as the keys of the plane groups are named.
+/// Operations, Wyckoff positions and the asymmetric unit are asked of its one setting
+/// ([`standard_setting`](Self::standard_setting)). A variant is named after the symbol, its lattice
+/// letter in upper case: `Pm`. Made from its symbol, `"pm".parse()`. `Ord` compares `p1` before
+/// `pm`.
+///
+/// # Printed source
+///
+/// D. B. Litvin, _Magnetic Space Groups_ (2007), Table 3-1D.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[must_use]
 pub enum LineGroup {
@@ -307,13 +312,13 @@ impl LinePointGroup {
         POINT_GROUPS.get(self, PointEntry::new)
     }
 
-    /// The settings: a point group of one dimension has one.
+    /// The settings of the group: one, the standard setting.
     #[must_use]
     pub fn settings(self) -> &'static [Setting<Self>] {
         &self.entry().settings
     }
 
-    /// The setting, setting 1.
+    /// The standard setting, the only one.
     pub fn standard_setting(self) -> Setting<Self> {
         Setting {
             key: self,
@@ -321,62 +326,58 @@ impl LinePointGroup {
         }
     }
 
-    /// The setting numbered `number`: 1.
+    /// The setting with a given number: 1, the only one.
     ///
     /// # Errors
     ///
-    /// [`Error::UnknownSetting`](crate::Error::UnknownSetting) for any other number.
+    /// [`Error::UnknownSetting`](crate::Error::UnknownSetting) for a number that no setting of the
+    /// group has.
     pub fn setting(self, number: usize) -> Result<Setting<Self>> {
         crate::error::named("LinePointGroup::setting", || {
             select(self.settings(), number)
         })
     }
 
-    /// The setting `query` selects: the one its symbol names, or the standard setting where it
-    /// names several or the query has no symbol.
+    /// The one setting of the group, for a symbol of the group, short or full, or without one.
     ///
     /// # Errors
     ///
-    /// [`Error::Parse`](crate::Error::Parse) for a symbol that names no setting of the group.
+    /// [`Error::Parse`](crate::Error::Parse) for a symbol that is not one of the group.
     pub fn setting_with(self, query: SettingQuery<'_, Self>) -> Result<Setting<Self>> {
         crate::error::named("LinePointGroup::setting_with", || {
             super::setting_with(self, query)
         })
     }
 
-    /// The number of operations: 1 or 2.
+    /// The number of operations of the group.
     #[must_use]
     pub fn order(self) -> usize {
         self.entry().group.group.order()
     }
 
-    /// Whether the group contains −I, the reflection through the origin, which is the symmetry
-    /// centre of the line: `m` (ITA 2016 § 2.1.3.16, p. 172: m ≡ 1̄).
+    /// Whether the group contains the reflection, which is the inversion of the line: `m`.
     #[must_use]
     pub fn is_centrosymmetric(self) -> bool {
         self.entry().properties.centrosymmetric
     }
 
-    /// Whether the direction of the line is fixed by every operation: `1`, which allows a property
-    /// vector along it.
+    /// Whether every operation leaves the direction of the line unchanged: `1`.
     #[must_use]
     pub fn is_polar(self) -> bool {
         self.entry().properties.polar
     }
 
-    /// Whether every operation keeps the sense of the line: `1`, whose patterns occur in two forms
-    /// related by the reflection.
+    /// Whether the group contains no reflection, so that its patterns can occur in two forms,
+    /// mirror images of each other: `1`.
     #[must_use]
     pub fn is_enantiomorphic(self) -> bool {
         self.entry().properties.enantiomorphic
     }
 
-    /// The Laue class: the group with the operations of the setting together with their products
-    /// with −I, the reflection (ITA 2016 § 3.2.1.1, p. 720): `m` for both groups.
-    ///
-    /// # Panics
-    ///
-    /// Where the catalogue lacks that group, a fault of the crate's data.
+    /// The Laue class, the group with the reflection added, which is the inversion of the line:
+    /// `m`.
+    // ITA 2016 § 3.2.1.1, p. 720; m ≡ 1̄, § 2.1.3.16, p. 172. It panics where the
+    // catalogue lacks the group, a fault of its data.
     pub fn laue_class(self) -> Self {
         *LAUE_CLASSES.get(self, point_group::laue_class)
     }
@@ -387,13 +388,13 @@ impl LineGroup {
         GROUPS.get(self, GroupEntry::new)
     }
 
-    /// The settings: a line group has one.
+    /// The settings of the group: one, the standard setting.
     #[must_use]
     pub fn settings(self) -> &'static [Setting<Self>] {
         &self.entry().settings
     }
 
-    /// The setting, setting 1.
+    /// The standard setting, the only one.
     pub fn standard_setting(self) -> Setting<Self> {
         Setting {
             key: self,
@@ -401,40 +402,39 @@ impl LineGroup {
         }
     }
 
-    /// The setting numbered `number`: 1.
+    /// The setting with a given number: 1, the only one.
     ///
     /// # Errors
     ///
-    /// [`Error::UnknownSetting`](crate::Error::UnknownSetting) for any other number.
+    /// [`Error::UnknownSetting`](crate::Error::UnknownSetting) for a number that no setting of the
+    /// group has.
     pub fn setting(self, number: usize) -> Result<Setting<Self>> {
         crate::error::named("LineGroup::setting", || select(self.settings(), number))
     }
 
-    /// The setting `query` selects: the one its symbol names, or the standard setting where it
-    /// names several or the query has no symbol.
+    /// The one setting of the group, for a symbol of the group, short or full, or without one.
     ///
     /// # Errors
     ///
-    /// [`Error::Parse`](crate::Error::Parse) for a symbol that names no setting of the group.
+    /// [`Error::Parse`](crate::Error::Parse) for a symbol that is not one of the group.
     pub fn setting_with(self, query: SettingQuery<'_, Self>) -> Result<Setting<Self>> {
         crate::error::named("LineGroup::setting_with", || {
             super::setting_with(self, query)
         })
     }
 
-    /// The number of the group, 1 or 2: the number of its family in Litvin (2007), Table 3-1D.
+    /// The number of the group, 1 (`p1`) or 2 (`pm`).
     #[must_use]
     pub const fn number(self) -> u8 {
         self as u8 + 1
     }
 
-    /// The Patterson symmetry: the symmorphic line group whose point group is the Laue class of
-    /// the group (ITA 2016 § 2.1.3.5, p. 152), `pm` for both groups. A group is symmorphic where
-    /// with each operation (W, w) it holds (W, 0).
-    ///
-    /// # Panics
-    ///
-    /// Where not exactly one symmorphic line group has the Laue class, a fault of the crate.
+    /// The Patterson symmetry, that of the map of interatomic vectors of a structure with this
+    /// group: the symmorphic group with the lattice of the group and with its Laue class as point
+    /// group; `pm` for both groups.
+    // ITA 2016 § 2.1.3.5, p. 152. A group is symmorphic where with each operation (W, w) it holds
+    // (W, 0). It panics where not exactly one symmorphic group of the family has the Laue class, a
+    // fault of the data.
     pub fn patterson_symmetry(self) -> Self {
         *PATTERSON.get(self, affine_group::patterson_symmetry)
     }

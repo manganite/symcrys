@@ -1,8 +1,8 @@
-//! The 17 plane groups (ITA 2016 Chapter 2.2, pp. 176–192). Their point groups are the plane
-//! point groups ([`plane_point_groups`](crate::plane_point_groups)), and their results (Wyckoff
-//! positions, site symmetries, orbits, descriptions of operations, symmetry elements, Wyckoff
-//! distances, asymmetric units) are the types of the crate root; a caller's group of operations of
-//! the plane is an [`AffineGroup<2>`](crate::AffineGroup).
+//! The 17 plane groups, the space groups of the plane.
+//!
+//! Their point groups are the [`plane_point_groups`](crate::plane_point_groups), their operations,
+//! Wyckoff positions, symmetry elements and other results types of the crate root; a list of
+//! operations of your own is an [`AffineGroup<2>`](crate::AffineGroup).
 //!
 //! ```
 //! use symcrys::plane_groups::PlaneGroup;

@@ -1,6 +1,6 @@
-"""The 2 point groups of one dimension, ``1`` and ``m`` ≡ ``-1`` (ITA 2016 § 2.1.3.16, p. 172).
-
-The crate's module ``line_point_groups``: <https://docs.rs/symcrys/latest/symcrys/line_point_groups/index.html>.
+"""The 2 point groups of the line, ``1`` and ``m``, with their types of crystal form, the pedion and
+the pinacoid. The line has one crystal system, one crystal family and one Bravais lattice, which
+have no name.
 
 >>> from symcrys.line_point_groups import LinePointGroup
 >>> LinePointGroup("-1")
@@ -23,15 +23,16 @@ LinePointGroupSymbol: TypeAlias = Literal["1"] | Literal["m"]
 
 @_own_methods
 class LinePointGroup(_PlainPointGroupKey, _SymbolQueryKey):
-    """A one-dimensional point group: ``1`` or ``m`` ≡ ``-1`` (ITA 2016 § 2.1.3.16, p. 172), in
-    that order. A member is named after the symbol of the group, and its value is that symbol;
-    the class makes the member from any text that the crate reads as such a group, and ``str()``
-    writes its symbol.
+    """One of the 2 point groups of the line: ``1``, or ``m``, the reflection through the origin,
+    which on a line is the inversion ``-1`` as well.
 
-    Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
-    value that is no `str`.
+    Operations, positions and crystal forms are asked of its one setting (`standard_setting`).
 
-    The crate's ``LinePointGroup``: <https://docs.rs/symcrys/latest/symcrys/line_point_groups/enum.LinePointGroup.html>.
+    Made from its symbol, ``LinePointGroup("m")``; ``-1`` is read as ``m``. A member is named after
+    the symbol, the digit as a word (``One``, ``M``); ``<`` orders ``1`` before ``m``.
+
+    Raises `ParseError` for a text that is no symbol of a point group of the line and `TypeError`
+    for a value that is no `str`.
 
     >>> LinePointGroup("1") is LinePointGroup.One
     True
@@ -47,15 +48,15 @@ class LinePointGroup(_PlainPointGroupKey, _SymbolQueryKey):
 
 
 class LineCrystalFormType(_Written, _Read, _Ordered):
-    """A type of crystal form of the line: one face or two, as ITA defines the pedion
-    (monohedron) and the pinacoid (parallelohedron) by the number of their faces and their
-    parallelism (ITA 2016 Table 3.2.1.3, pp. 724–726). Its value is its name, which
-    the class reads in any case.
+    """One of the 2 types of crystal form of the line: the pedion, one point, or the pinacoid, two.
 
-    Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
-    value that is no `str`.
+    The faces of a crystal of the line are points. The types are named after those of space with one
+    face and with two parallel ones, since they have no names of their own. Made from its name,
+    ``LineCrystalFormType("pinacoid")``, in any case and with white space around it. ``<`` orders
+    the pedion before the pinacoid.
 
-    The crate's ``LineCrystalFormType``: <https://docs.rs/symcrys/latest/symcrys/line_point_groups/enum.LineCrystalFormType.html>.
+    Raises `ParseError` for a text that is none of its names and `TypeError` for a value that is no
+    `str`.
 
     >>> LineCrystalFormType("pinacoid")
     <LineCrystalFormType.Pinacoid: 'pinacoid'>
@@ -68,7 +69,7 @@ class LineCrystalFormType(_Written, _Read, _Ordered):
     Pinacoid = "pinacoid"
 
     def names(self) -> list[str]:
-        """The names, in lower case.
+        """The names of the type, in lower case: one, ``pedion`` or ``pinacoid``.
 
         >>> LineCrystalFormType.Pedion.names()
         ['pedion']
@@ -76,7 +77,7 @@ class LineCrystalFormType(_Written, _Read, _Ordered):
         return _native.line_crystal_form_type_names(self.name)
 
     def faces(self) -> int:
-        """The number of faces.
+        """The number of faces, points of the line: 1 for the pedion, 2 for the pinacoid.
 
         >>> LineCrystalFormType.Pinacoid.faces()
         2
@@ -84,8 +85,8 @@ class LineCrystalFormType(_Written, _Read, _Ordered):
         return _native.line_crystal_form_type_faces(self.name)
 
     def eigensymmetry(self) -> LinePointGroup:
-        """The eigensymmetry, the point group of the form as a figure of its own, which with the
-        number of faces defines the type.
+        """The symmetry of a form of the type as a figure of its own: ``1`` for the pedion, ``m``
+        for the pinacoid.
 
         >>> LineCrystalFormType.Pinacoid.eigensymmetry()
         <LinePointGroup.M: 'm'>

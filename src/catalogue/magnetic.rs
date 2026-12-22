@@ -9,24 +9,24 @@ use crate::analysis::identification::{identified, point_group_key};
 use crate::error::Result;
 use crate::op::{Magnetic, NonMagnetic, PointOp, SymOp, TranslationPart};
 
-/// The key of a magnetic family: a family whose groups are those of the magnetic superfamilies of
-/// the groups F of another family, its family group (ITA 2016 § 3.6.2.1, p. 852), the magnetic
-/// point groups of the crystal classes. A setting of the family is mapped onto its family group F
-/// ([`Setting::family_group_map`]) and onto its unitary subgroup D
+/// The key of a magnetic group: a
+/// [`MagneticPointGroup`](crate::magnetic_point_groups::MagneticPointGroup).
+///
+/// A setting of such a group gives its family group, time reversal dropped from its operations
+/// ([`Setting::family_group_map`]), and its subgroup of the operations without time reversal
 /// ([`Setting::unitary_subgroup`]).
 ///
 /// The trait is sealed: the families are those of the crate.
 pub trait MagneticGroupKey: CatalogueKey + sealed::MagneticMaps {}
 
-/// The family group F of a magnetic group and the map onto it, (W, w, θ) ↦ (W, w): the setting of
-/// F in the same frame, and for each operation of the magnetic group the operation of F it is
-/// mapped onto.
+/// The family group F of a magnetic group, time reversal dropped from its operations, and for each
+/// operation of the magnetic group the operation of F that it becomes.
 ///
 /// ```
 /// use symcrys::crystal_classes::CrystalClass;
 /// use symcrys::magnetic_point_groups::MagneticPointGroup;
 ///
-/// // 41' maps each operation of 4 and the same one with time reversal onto it.
+/// // Each operation of 4 comes from two of 41', without and with time reversal.
 /// let grey = MagneticPointGroup::Grey(CrystalClass::_4).standard_setting();
 /// let map: &symcrys::FamilyGroupMap<CrystalClass> = grey.family_group_map();
 /// assert_eq!(map.setting(), CrystalClass::_4.standard_setting());
@@ -78,16 +78,17 @@ impl<F: CatalogueKey + sealed::Operations> FamilyGroupMap<F> {
 }
 
 impl<F: CatalogueKey> FamilyGroupMap<F> {
-    /// The setting of the family group F in the frame of the magnetic group: the one with its
-    /// operations, time reversal dropped.
+    /// The setting of the family group on the axes of the magnetic group.
     pub fn setting(&self) -> Setting<F> {
         self.setting
     }
 
     /// For each operation of the magnetic group, in its order, the 0-based index of the operation
-    /// of [`setting`](Self::setting) it is mapped onto: operation k itself for a white or
-    /// black-and-white group, and for a grey group, which lists the operations of F and then the
-    /// same ones with time reversal, both onto the one of F.
+    /// of [`setting`](Self::setting) that it becomes.
+    ///
+    /// In a white or black-and-white group, operation k becomes operation k. A grey group lists the
+    /// operations without time reversal first and then the same ones with it, so that two of its
+    /// operations become one.
     #[must_use]
     pub fn correspondence(&self) -> &[usize] {
         &self.correspondence
@@ -95,23 +96,24 @@ impl<F: CatalogueKey> FamilyGroupMap<F> {
 }
 
 impl<K: MagneticGroupKey> Setting<K> {
-    /// The family group F and the map onto it, (W, w, θ) ↦ (W, w) (ITA 2016 § 3.6.2.1, p. 852).
+    /// The family group F of the magnetic group, time reversal dropped from its operations, and
+    /// which of its operations each operation of the magnetic group becomes.
     #[must_use]
     pub fn family_group_map(self) -> &'static FamilyGroupMap<K::FamilyGroup> {
         K::family_group_map_of(self)
     }
 
-    /// The unitary subgroup D, the operations without time reversal, identified as a group of the
-    /// family of F ([`Identified`] for a magnetic point group), with the
-    /// change of basis that carries its standard setting onto them: D of a white or grey group is
-    /// F, D of a black-and-white group F(D) a subgroup of index 2. In a setting turned against the
-    /// standard setting of F(D), D need not be a setting of the catalogue.
+    /// The subgroup of the operations without time reversal, identified: its group, and the change
+    /// of basis from the standard setting of that group to the axes of this setting.
+    ///
+    /// Of a white or a grey group it is the crystal class, of a black-and-white group a subgroup
+    /// with half of the operations, on axes that need not be those of one of its settings.
     ///
     /// ```
     /// use symcrys::magnetic_point_groups::{BlackWhitePointGroup, MagneticPointGroup};
     /// use symcrys::crystal_classes::CrystalClass;
     ///
-    /// // 4'/mmm': D = mmm, of the operations of 4/mmm without time reversal.
+    /// // The operations of 4'/mmm' without time reversal form mmm.
     /// let group = MagneticPointGroup::from(BlackWhitePointGroup::_4POverMmmP);
     /// let d = group.standard_setting().unitary_subgroup();
     /// assert_eq!(d.key(), CrystalClass::Mmm);
