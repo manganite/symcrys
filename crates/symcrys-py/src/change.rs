@@ -244,9 +244,14 @@ impl CoordinateChange {
     /// and without the shift for the shift 0; of the dimension of the text: the first of the
     /// dimensions 1, 2 and 3 in which the crate reads it.
     ///
+    /// Every number is read as the value it denotes: an integer written in a basis vector below
+    /// 2²⁵⁶, above every number that `str()` writes, and a component of the shift as a fraction,
+    /// each part as written below 2¹²⁷.
+    ///
     /// Raises `ParseError` for a text of another form, `SingularError` where the basis vectors
-    /// read are linearly dependent, `OverflowError` where an entry does not fit, and `TypeError`
-    /// for a text that is no `str`.
+    /// read are linearly dependent, `OverflowError` for a number written beyond these bounds,
+    /// whatever its value, and where a value does not fit (a coefficient of a basis vector, a
+    /// component of the shift, an entry of Q = P⁻¹), and `TypeError` for a text that is no `str`.
     ///
     /// >>> CoordinateChange.parse("(a - b, a + b, 2c; 0, 0, 1/2)").linear_part()
     /// array([[Fraction(1, 1), Fraction(1, 1), Fraction(0, 1)],

@@ -52,14 +52,22 @@ pub(crate) fn is_overbar_after(c: char) -> bool {
 /// and `ū`) as a minus sign before its term. `None` where white space stands between a digit and a
 /// digit or a letter, which it would join into one number or one term (`1 2`, `1 y`), or before an
 /// overbar, which would mark the character before the space; and where an overbar stands where it
-/// negates no term.
+/// negates no term. It takes time linear in the length of the text: a run of white space is
+/// passed once.
 pub(crate) fn normalised(text: &str, letters: &[&str]) -> Option<String> {
     let chars: Vec<char> = text.chars().collect();
     let mut out = String::with_capacity(text.len());
-    for (i, &c) in chars.iter().enumerate() {
+    let mut i = 0;
+    while i < chars.len() {
+        let c = chars[i];
+        i += 1;
         if c.is_whitespace() {
+            // The run of white space, passed once, and the character after it.
+            while i < chars.len() && chars[i].is_whitespace() {
+                i += 1;
+            }
             let before = out.chars().last();
-            let after = chars[i + 1..].iter().find(|c| !c.is_whitespace());
+            let after = chars.get(i);
             let joins = before.is_some_and(|b| b.is_ascii_digit())
                 && after.is_some_and(char::is_ascii_alphanumeric);
             if joins || after.is_some_and(|&a| is_overbar_after(a)) {

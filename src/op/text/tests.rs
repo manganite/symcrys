@@ -308,3 +308,23 @@ fn every_operation_reads_back_from_its_text() {
         assert_eq!(op.to_string().parse(), Ok(op), "{op}");
     }
 }
+
+#[test]
+fn a_text_with_a_long_run_of_white_space_is_read_in_time_linear_in_its_length() {
+    let spaces = " ".repeat(1 << 20);
+    let start = std::time::Instant::now();
+    assert_eq!(
+        format!("-x{spaces}+1/2").parse::<AffineOp<1>>(),
+        "-x+1/2".parse()
+    );
+    assert_eq!(
+        format!("x,{spaces}-y{spaces}[u,{spaces}-v]").parse::<PointOp<2, Magnetic>>(),
+        "x,-y [u,-v]".parse()
+    );
+    assert!(format!("x{spaces}").parse::<PointOp<1>>().is_ok());
+    assert!(
+        start.elapsed() < std::time::Duration::from_secs(5),
+        "{:?}",
+        start.elapsed()
+    );
+}

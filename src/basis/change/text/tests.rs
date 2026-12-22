@@ -303,7 +303,7 @@ fn a_singular_basis_and_values_that_do_not_fit_are_refused() {
 }
 
 #[test]
-fn a_number_of_any_length_is_read_or_refused_in_time_linear_in_its_length() {
+fn a_text_of_any_length_is_read_or_refused_in_time_linear_in_its_length() {
     let overflow = Err(Error::Overflow {
         operation: "CoordinateChange::from_str",
     });
@@ -321,6 +321,9 @@ fn a_number_of_any_length_is_read_or_refused_in_time_linear_in_its_length() {
         read::<1>(&format!("{zeros}2a;{zeros}1/{zeros}4")),
         read::<1>("2a;1/4")
     );
+    // A megabyte of white space, passed once.
+    let spaces = " ".repeat(1 << 20);
+    assert_eq!(read::<1>(&format!("a{spaces};{spaces}0")), read::<1>("a;0"));
     let elapsed = start.elapsed();
     assert!(elapsed.as_secs_f64() < 5.0, "{elapsed:?}");
 }

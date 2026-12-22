@@ -342,7 +342,10 @@ of an index an integer; a basis vector has none.
   that does not fit its type is an overflow: a written coefficient as the coefficient of its
   letter (`9223372036854775808h` also where `i` would cancel it; `-9223372036854775808x` is a
   coefficient of a coordinate, which holds every 64-bit integer), a coefficient or the constant
-  of the form. An index holds coefficients and constants of magnitude below 2⁶³.
+  of the form. An index holds coefficients and constants of magnitude below 2⁶³. A basis vector
+  is read otherwise ("Text form of changes of coordinates"): each integer written in it below
+  2²⁵⁶, and only its coefficients must fit, not a written one: `2^200/2^200a`, the fraction with
+  both parts 2²⁰⁰ written in digits, is `a`.
 
 ## Text form of operations
 

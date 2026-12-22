@@ -112,6 +112,26 @@ fn the_normalisation_takes_time_linear_in_the_length_of_the_text() {
 }
 
 #[test]
+fn the_normalisation_of_linear_forms_takes_time_linear_in_the_length_of_the_text() {
+    // A long run of white space, which would take quadratic time if each space scanned the rest
+    // of the run, and many runs between the terms.
+    let spaces = " ".repeat(1 << 20);
+    let runs = "x +  ".repeat(100_000);
+    let start = std::time::Instant::now();
+    assert_eq!(
+        normalised(&format!("a{spaces};0"), &["abc"]).as_deref(),
+        Some("a;0")
+    );
+    assert_eq!(normalised(&format!("1{spaces}2"), &["xyz"]), None);
+    assert_eq!(normalised(&runs, &["xyz"]).map(|t| t.len()), Some(200_000));
+    assert!(
+        start.elapsed() < std::time::Duration::from_secs(2),
+        "{:?}",
+        start.elapsed()
+    );
+}
+
+#[test]
 fn reading_drops_spaces_and_keeps_the_case_of_the_lattice_letter() {
     assert_eq!(" p 2 m g ".parse::<PlaneGroup>(), Ok(PlaneGroup::P2mg));
     assert_eq!(

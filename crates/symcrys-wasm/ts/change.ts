@@ -193,7 +193,10 @@ export class CoordinateChange {
    *
    * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for a
    * text of another form, `Singular` where the basis vectors read are linearly dependent,
-   * `Overflow` where an entry does not fit.
+   * `Overflow` for a number written beyond the bounds of the text, whatever its value (an integer
+   * of a basis vector of 2²⁵⁶ or more, a part of a component of the shift of 2¹²⁷ or more, above
+   * every number that `toString()` writes), and where a value does not fit (a coefficient of a
+   * basis vector, a component of the shift, an entry of Q = P⁻¹).
    * @example
    * ```ts
    * import { CoordinateChange } from 'symcrys';

@@ -10,8 +10,12 @@
 //! among them, or `0` alone. Each letter stands once and the constant once, no term is zero, and
 //! the terms after the first begin with their sign; a text the writer writes is read back as the
 //! same form. Every number of the text is read as the value it denotes, and a value that does not
-//! fit the type of the form is an overflow: each written coefficient as the coefficient of its
-//! letter, each coefficient and the constant of the result.
+//! fit the type of the form is an overflow. With integer coefficients each written coefficient
+//! must fit as the coefficient of its letter, and a fraction as a constant is read as a fraction
+//! is read, each part as written below 2¹²⁷; with fractions as coefficients, those of a basis
+//! vector, each integer written in the form lies below 2^[`BASIS_VECTOR_NUMBER_BITS`] (2²⁵⁶) and
+//! only the coefficients of the result must fit a [`Rational`] (`2^200/2^200a`, both parts written
+//! in digits, is `a`). Each coefficient and the constant of the result fit their types.
 //!
 //! A vector with fractions as coefficients is written as Vol. A1 (2006, p. 283) writes the basis
 //! vectors of a change: with integer coefficients as it is, else with one fraction, the content of
@@ -196,7 +200,7 @@ pub(crate) trait Written: Copy {
 }
 
 /// A number of a form as it is read: an integer ([`i64`]), a fraction ([`Rational`]) or an exact
-/// fraction of integers of any length ([`BigFraction`]).
+/// fraction ([`BigFraction`]) whose written parts lie below 2^[`BASIS_VECTOR_NUMBER_BITS`].
 pub(crate) trait Number: Clone + Default {
     /// The number written `text`, decimal digits, and for a fraction also `n/d`, negated where
     /// `negative`; an integer below `least` does not fit.
@@ -214,7 +218,7 @@ pub(crate) trait Constant: Written + Default {
     fn read_constant(text: &str, negative: bool, least: i64) -> Option<Result<Self, FormRefusal>>;
 }
 
-/// The kind of the coefficients of a form: integers ([`i64`]), or exact fractions of any length
+/// The kind of the coefficients of a form: integers ([`i64`]), or exact fractions
 /// ([`BigFraction`]) that the caller converts, each coefficient of the result the exact sum of
 /// the written coefficients of the letters that add to it.
 pub(crate) trait Coefficient: Number {
@@ -1070,7 +1074,9 @@ mod tests {
         // On both sides of the bound, as a numerator, a denominator and a divisor; the value
         // reads where every part lies below the bound, whatever their size beyond 2⁶³.
         let unit = Vector::new([Rational::ONE, Rational::ZERO, Rational::ZERO]);
+        let two_200 = power_of_two(200);
         for text in [
+            format!("{two_200}/{two_200}a"),
             format!("{below}/{below}a"),
             format!("{below}/{below}(a)"),
             format!("{below}(a)/{below}"),
