@@ -870,11 +870,11 @@ impl<const N: usize> PointGroupMap<N> {
         })
     }
 
-    /// The orbit of a lattice direction or a face (an edge in the plane) in a group with
-    /// translations: all that its point group makes of it, each once.
+    /// The orbit of a lattice direction or a face (an edge in the plane) under the point group: all
+    /// that the point group makes of it, each with the operations that carry it there.
     ///
-    /// The given one comes first; each entry holds the operations of the point group that map the
-    /// given one onto it, by their indices in [`operations`](Self::operations).
+    /// They stand in the order in which [`operations`](Self::operations) first reach them, so that
+    /// the direction given is the first where the identity is the first operation.
     ///
     /// # Errors
     ///

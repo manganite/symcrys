@@ -267,13 +267,13 @@ impl<const N: usize> AffineGroup<N> {
         })
     }
 
-    /// The orbit of a point: all points that the group makes of it, those in one cell, with
-    /// coordinates in [0, 1), each once.
+    /// The orbit of a point: all points that the group makes of it, modulo the lattice, each with
+    /// the operations that carry the point onto it.
     ///
-    /// The given one comes first; each entry holds the operations that map the given one onto it,
-    /// by their indices in [`reduced_operations`](Self::reduced_operations). A point in floating
-    /// point is first moved as [`site_symmetry`](Self::site_symmetry) moves it. The orbit of a
-    /// lattice direction or a face is asked of [`point_group_map`](Self::point_group_map).
+    /// There is one entry for each point, its coordinates in [0, 1), in the order in which the
+    /// operations of [`reduced_operations`](Self::reduced_operations) first reach it. A point in
+    /// floating point is first moved as [`site_symmetry`](Self::site_symmetry) moves it. The orbit
+    /// of a lattice direction or a face is asked of [`point_group_map`](Self::point_group_map).
     ///
     /// # Errors
     ///

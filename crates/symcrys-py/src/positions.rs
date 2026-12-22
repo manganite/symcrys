@@ -67,13 +67,13 @@ fn entries_of(text: &str) -> usize {
     }
 }
 
-/// The coordinates of the points of a Wyckoff position or of a symmetry element, such as ``x,-x,z``
-/// or ``1/4,y``.
+/// The coordinates of points in the parameters x, y, z, such as ``x,-x,z`` or ``x+1/2,-x``: of the
+/// points of a Wyckoff position or of a symmetry element.
 ///
-/// Each coordinate is a sum of integer multiples of the parameters x, y, z and a constant: the
-/// point is `linear`·(x, y, z) + `constant`, in the plane with x, y, on the line with x. Made from
-/// these two, with one row of `linear` per coordinate, or from its text by `parse`; ``str()``
-/// writes the text.
+/// Each coordinate is a sum of the parameters with integer coefficients and of a constant, a
+/// fraction: the point M·(x, y, z) + c, with the coefficients of a coordinate in its row of M and
+/// the constants in c. In the plane the parameters are x and y, on a line x. Made from M, the
+/// `linear`, and c, the `constant`, or from a text by `parse`; ``str()`` writes the text.
 ///
 /// Raises `ValueError` for a shape that is not that of 1, 2 or 3 coordinates, `TypeError` for an
 /// entry of another type, and `OverflowError` for an integer or a fraction with a part of magnitude
@@ -108,8 +108,7 @@ impl Coordinates {
         by_dimension!(n, made(linear, Some(constant))).map(Self)
     }
 
-    /// The coordinates without constants, `linear`·(x, y, z), such as those of a position of a
-    /// point group.
+    /// The coordinates M·(x, y, z), with every constant zero.
     ///
     /// Raises as the constructor.
     ///
@@ -123,8 +122,12 @@ impl Coordinates {
         by_dimension!(n, made(linear, None)).map(Self)
     }
 
-    /// The coordinates of a text such as ``x,-x,z``, ``1/4,y`` or ``1/2``, with one, two or three
-    /// entries.
+    /// Reads coordinates as ``str()`` writes them, ``-x+y,-x,z+1/3``, with the terms of a
+    /// coordinate in any order (``1/2-x``) and with white space around the commas. Their number
+    /// gives the dimension.
+    ///
+    /// A constant that is zero may be written, ``x+0``. Other constants are integers and fractions,
+    /// not decimals.
     ///
     /// Raises `ParseError` for a text of another form, `DivisionByZeroError` for a denominator of 0
     /// (``x+1/0``), `OverflowError` for a number that does not fit, and `TypeError` for a value
@@ -147,7 +150,7 @@ impl Coordinates {
             .map(Self)
     }
 
-    /// The multiples of the parameters x, y, z, one row per coordinate.
+    /// The coefficients of the parameters, a row for each coordinate.
     ///
     /// >>> Coordinates.parse("x,-x").linear
     /// array([[ 1,  0],
@@ -157,7 +160,7 @@ impl Coordinates {
         with_dimension!(&self.0, AnyCoordinates, |c| matrix_result(py, &c.linear))
     }
 
-    /// The constants of the coordinates, exact fractions.
+    /// The constant of each coordinate, exact.
     ///
     /// >>> Coordinates.parse("1/4,y").constant
     /// array([Fraction(1, 4), Fraction(0, 1)], dtype=object)

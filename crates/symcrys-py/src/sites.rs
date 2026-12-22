@@ -504,10 +504,12 @@ where
     }
 }
 
-/// A group of point operations identified as a point group: which one it is, in which setting, and
-/// the change of basis that carries its standard setting onto the operations.
+/// The point group that a list of point operations makes, with the change of basis that carries its
+/// standard setting onto them.
 ///
-/// Given by `SiteSymmetry.point_group`, `AffineGroup.point_group` and `Setting.unitary_subgroup`.
+/// It names the point group of a group with translations (`AffineGroup.point_group`), of a site
+/// (`SiteSymmetry.point_group`) or of the operations without time reversal of a magnetic group
+/// (`Setting.unitary_subgroup`). Operations that carry time reversal have a magnetic point group.
 ///
 /// >>> from symcrys.crystal_classes import CrystalClass
 /// >>> identified = CrystalClass.Mmm.standard_setting().site_symmetry(Uvw(0, 0, 1)).point_group()
@@ -532,8 +534,8 @@ impl Identified {
         self.0.key(py)
     }
 
-    /// The setting of the point group that has the identified operations; `None` where they are
-    /// those of the group on other axes than any of its settings has.
+    /// The setting whose operations they are, matrix and time reversal; `None` where they are those
+    /// of the group on other axes, such as the reflection y, x of the plane.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> site = CrystalClass.FourOverMmm.standard_setting().site_symmetry(Uvw(1, 1, 0))
@@ -543,10 +545,16 @@ impl Identified {
         self.0.setting(py)
     }
 
-    /// The change of basis that carries the standard setting of the point group onto the identified
-    /// operations: each is P⁻¹WP for an operation W of the standard setting.
+    /// A change of basis (P, 0) that carries the operations of the standard setting onto those
+    /// identified: each is P⁻¹WP for an operation W of the standard setting, with the same time
+    /// reversal (`SymOp.transformed`).
     ///
-    /// It is the identity where they are those of the standard setting.
+    /// Where they are the operations of a `setting`, it is the change of that setting from the
+    /// standard one (`Setting.change_from_standard`), the identity for the standard setting itself.
+    /// Otherwise it leads from the smallest cell of the form of the standard setting, for a cubic
+    /// group with a primitive basis of the lattice F the cubic cell; the columns of P⁻¹ are its
+    /// basis vectors, lattice vectors, in the basis of the operations. The change is not unique;
+    /// the full rule is stated in the conventions, "Groups of a list of operations".
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> site = CrystalClass.Mmm.standard_setting().site_symmetry(Uvw(0, 0, 1))
@@ -556,8 +564,13 @@ impl Identified {
         self.0.change_from_standard(py)
     }
 
-    /// For each identified operation, in their order, the index of the operation of the standard
+    /// For each operation identified, in its order, the index of the operation of the standard
     /// setting that the change carries onto it, counted from 0.
+    ///
+    /// The operations are for `AffineGroup.point_group` those of the `AffineGroup.point_group_map`,
+    /// for `SiteSymmetry.point_group` those of the `SiteSymmetry.group` of the site, and for
+    /// `Setting.unitary_subgroup` the operations of the setting without time reversal, each in its
+    /// order.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> site = CrystalClass.Mmm.standard_setting().site_symmetry(Uvw(0, 0, 1))
@@ -636,8 +649,8 @@ where
     }
 }
 
-/// A group with translations identified as a plane group or a line group: which one it is, whether
-/// it is in its setting, and the change of coordinates that carries the setting onto it.
+/// The plane group or the line group that a list of operations makes, with the change of
+/// coordinates that carries its standard setting onto them.
 ///
 /// Given by `AffineGroup.space_group`.
 ///
@@ -654,7 +667,7 @@ pub(crate) struct AffineIdentified(Box<dyn IdentifiedData>);
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pymethods]
 impl AffineIdentified {
-    /// The group.
+    /// The plane group or the line group.
     ///
     /// >>> from symcrys.line_groups import LineGroup
     /// >>> AffineGroup(LineGroup.Pm.standard_setting().operations()).space_group().key()
@@ -663,8 +676,8 @@ impl AffineIdentified {
         self.0.key(py)
     }
 
-    /// The setting that has the operations of the identified group, modulo the lattice; `None`
-    /// where it has another origin or other axes.
+    /// The setting whose operations the group has, translations modulo the lattice; `None` where
+    /// the group has another origin or other axes.
     ///
     /// >>> from fractions import Fraction
     /// >>> moved = SymOp([[-1, 0], [0, 1]], [Fraction(1, 2), 0])
@@ -674,11 +687,11 @@ impl AffineIdentified {
         self.0.setting(py)
     }
 
-    /// A change of coordinates that carries the standard setting onto the identified group: each of
-    /// its operations is, modulo the lattice, one of the standard setting changed by it
-    /// (`SymOp.transformed`).
+    /// The change of coordinates (P, p) that carries the operations of the standard setting onto
+    /// those of the group, modulo the lattice (`SymOp.transformed`).
     ///
-    /// Other changes do so too, such as those that also move the origin onto an equivalent one.
+    /// The change is not unique: another one that maps the group onto itself can be put before it.
+    /// How the one given is chosen is stated at `AffineGroup.space_group`.
     ///
     /// >>> from fractions import Fraction
     /// >>> moved = SymOp([[-1, 0], [0, 1]], [Fraction(1, 2), 0])
@@ -688,9 +701,8 @@ impl AffineIdentified {
         self.0.change_from_standard(py)
     }
 
-    /// For each operation of the identified group, in the order of
-    /// `AffineGroup.reduced_operations`, the index of the operation of the standard setting that
-    /// the change carries onto it, counted from 0.
+    /// For each element of the group, in the order of `AffineGroup.reduced_operations`, the index
+    /// of the operation of the standard setting that the change carries onto it, counted from 0.
     ///
     /// >>> from symcrys.plane_groups import PlaneGroup
     /// >>> AffineGroup(PlaneGroup.P2.standard_setting().operations()).space_group().correspondence()

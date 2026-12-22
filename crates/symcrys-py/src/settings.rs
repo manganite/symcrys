@@ -466,12 +466,13 @@ impl Setting {
         })
     }
 
-    /// What each operation is, in the order of `operations`: a rotation, a reflection, an inversion
-    /// and so on, with its order, its axis and its sense.
+    /// What each operation of the setting is, in the order of `operations`.
     ///
-    /// Of a point group an `OperationDescription`, whose text is the Seitz symbol, ``3+_111``. Of a
-    /// group with translations an `AffineOperationDescription`, which also gives the glide or screw
-    /// vector and the location of the symmetry element, such as ``1/4,y``.
+    /// - An operation of a **point group** is described by the data of its Seitz symbol, an
+    ///   `OperationDescription`: kind, n, axis and sense.
+    /// - An operation of a **group with translations** is described by an
+    ///   `AffineOperationDescription`, which gives besides the location of its symmetry element and
+    ///   its glide vector.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> str(CrystalClass.MBar3M.standard_setting().describe_operations()[4])
@@ -487,13 +488,17 @@ impl Setting {
         ))
     }
 
-    /// What the symbol of a point group says of each set of symmetry directions: the entry of the
-    /// full Hermann–Mauguin symbol, the directions it stands for, and the symmetry elements along
-    /// each.
+    /// The positions of the Hermann–Mauguin symbol of a point group in this setting, each with its
+    /// symmetry directions and the elements along them.
     ///
-    /// Of ``4/mmm`` they are ``4/m`` along ``[001]``, ``2/m`` along ``[100]`` and ``[010]``, and
-    /// ``2/m`` along ``[1-10]`` and ``[110]``. The triclinic groups and the plane point groups
-    /// ``1`` and ``2`` have none.
+    /// A triclinic class, and in the plane the groups ``1`` and ``2``, have no positions. In the
+    /// plane the positions are those after the rotation point; a point group of the line has one,
+    /// the direction ``[1]`` of the line. In a magnetic point group the entries carry the primes of
+    /// time reversal, ``4'/m``, and a grey group has the entries of its class, without its ``1'``;
+    /// the elements are those of the operations with and without time reversal alike.
+    ///
+    /// The positions are those of the axes of the setting: the twofold axes of ``321`` lie along
+    /// the second set of hexagonal axes, those of ``312`` along the third.
     ///
     /// Raises `TypeError` for a setting of a group with translations.
     ///
@@ -892,11 +897,13 @@ impl Setting {
         })
     }
 
-    /// The point group of a group with translations, as a setting: the group of the linear parts of
-    /// its operations, on the same axes.
+    /// The point group of a group with translations, in the setting whose operations are the linear
+    /// parts of its `operations`, in their order.
     ///
-    /// That of ``p31m`` is ``31m``, setting 2 of ``3m``; that of ``p11m`` and of ``p11g`` is
-    /// ``11m``, the plane point group ``m`` with its mirror line along a.
+    /// ``p4gm`` has the point group ``4mm``; ``p31m`` has ``3m`` in its setting 2, ``31m``; the
+    /// frieze group ``p1m1`` has ``m`` with the reflection −x, y, and ``p11m`` and ``p11g`` have it
+    /// in the setting ``11m``, with the reflection x, −y. A group made of a caller's operations
+    /// gives its point group with a change of basis instead (`AffineGroup.point_group`).
     ///
     /// Raises `TypeError` for a setting of a point group.
     ///
@@ -967,15 +974,12 @@ impl Setting {
             .transpose())
     }
 
-    /// A lattice basis on the axes of a point group in this setting, in the Cartesian frame of
-    /// `cartesian_operations`.
+    /// The basis vectors of the setting in the frame of its `cartesian_operations`, the columns of
+    /// a matrix B, so that R = B·W·B⁻¹ for the matrix W of an operation.
     ///
-    /// Its edges a, b, c are the unit vectors along x, y, z; for hexagonal axes b lies at 120° from
-    /// a in the plane of x and y. For rhombohedral axes they are (2a+b+c)/3, (−a+b+c)/3 and
-    /// (−a−2b+c)/3 of these hexagonal vectors. With its matrix B an operation W is R = B·W·B⁻¹ in
-    /// Cartesian coordinates. The basis of the cell of a crystal is given by
-    /// `CellParameters.lattice_basis`; on rhombohedral axes that basis lies otherwise in x, y, z,
-    /// with a along x.
+    /// Their lengths are 1, for rhombohedral axes those of the obverse cell of a hexagonal cell
+    /// with edges 1: (2a + b + c)/3, (−a + b + c)/3 and (−a − 2b + c)/3. It is not the cell of a
+    /// crystal, which `CellParameters.lattice_basis` gives.
     ///
     /// Raises `TypeError` for a setting of a group with translations.
     ///
@@ -1005,12 +1009,14 @@ impl Setting {
         ))
     }
 
-    /// The operations of a point group as Cartesian matrices, in the order of `operations`.
+    /// The operations of the setting as orthogonal matrices in Cartesian coordinates, in the order
+    /// of `operations`, with their time reversal.
     ///
-    /// The axes x, y, z are along a, b, c; for hexagonal axes x is along a and z along c, with b at
-    /// 120° from a in the plane of x and y, and for rhombohedral axes z is along the threefold axis
-    /// (`lattice_basis` gives the vectors). Those of a magnetic point group carry their time
-    /// reversal.
+    /// The axes of the frame are x ∥ a, y ∥ b and z ∥ c; for hexagonal axes b lies at 120° from a
+    /// in the plane of x and y, and for rhombohedral axes the frame is that of the obverse
+    /// hexagonal cell, with the threefold axis along z. For a monoclinic or triclinic class, whose
+    /// operations are the same whatever its free angles are, a, b and c are taken along x, y and z.
+    /// Settings of point groups have Cartesian operations.
     ///
     /// Raises `TypeError` for a setting of a group with translations.
     ///
@@ -1024,8 +1030,10 @@ impl Setting {
         })
     }
 
-    /// The generators of a point group as Cartesian matrices, in the order of `generators` and in
-    /// the frame of `cartesian_operations`.
+    /// The generators of the setting as orthogonal matrices in Cartesian coordinates, in the order
+    /// of `generators`, with their time reversal.
+    ///
+    /// The frame is that of `cartesian_operations`, of which each is one.
     ///
     /// Raises `TypeError` for a setting of a group with translations.
     ///
@@ -1038,11 +1046,13 @@ impl Setting {
         })
     }
 
-    /// The operations of a point group as a `CartesianGroup`, which answers the site symmetry and
-    /// the orbit of a direction in Cartesian coordinates, within a tolerance.
+    /// The Cartesian group of the setting: its operations as orthogonal matrices, in the order of
+    /// `operations`, as a group to be asked about directions in Cartesian coordinates.
     ///
-    /// Its operations are those of `cartesian_operations`, in the same order, so that their indices
-    /// are those of the setting.
+    /// It gives the site symmetry and the orbit of such a direction within a tolerance
+    /// (`CartesianGroup.site_symmetry`), with the indices of the operations of the setting; as
+    /// these are exact, every tolerance is accepted. The axes of the setting lie in the Cartesian
+    /// frame as `cartesian_operations` states. Settings of point groups have it.
     ///
     /// Raises `TypeError` for a setting of a group with translations.
     ///
@@ -1057,11 +1067,8 @@ impl Setting {
         })
     }
 
-    /// The map of a group with translations onto its point group, which answers the site symmetry
-    /// and the orbit of lattice directions and faces.
-    ///
-    /// It drops the translation of each operation; the operations of the point group are those of
-    /// `point_group`, in their order.
+    /// The map of the operations onto the point group, (W, w) ↦ W: the operations of the point
+    /// group, and which of them each of the `operations` has as its linear part.
     ///
     /// Raises `TypeError` for a setting of a point group.
     ///

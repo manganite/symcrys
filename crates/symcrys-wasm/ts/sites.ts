@@ -803,11 +803,13 @@ export function identifiedOf<T>(type: Function & { readonly prototype: T }, data
 }
 
 /**
- * A group of point operations identified as a point group: which one it is, in which setting, and
- * the change of basis that carries its standard setting onto the operations.
+ * The point group that a list of point operations makes, with the change of basis that carries its
+ * standard setting onto them.
  *
- * Given by {@link SiteSymmetry.pointGroup}, {@link AffineGroup.pointGroup} and
- * {@link Setting.unitarySubgroup}.
+ * It names the point group of a group with translations ({@link AffineGroup.pointGroup}), of a site
+ * ({@link SiteSymmetry.pointGroup}) or of the operations without time reversal of a magnetic group
+ * ({@link Setting.unitarySubgroup}). Operations that carry time reversal have a magnetic point
+ * group. `K` is the class of the group. Immutable.
  *
  * @example
  * ```ts
@@ -893,8 +895,8 @@ export class Identified<K extends PointGroupKey> {
   }
 
   /**
-   * The setting of the point group that has the identified operations; `undefined` where they are
-   * those of the group on other axes than any of its settings has.
+   * The setting whose operations they are, matrix and time reversal; `undefined` where they are
+   * those of the group on other axes, such as the reflection y, x of the plane.
    *
    * @example
    * ```ts
@@ -908,10 +910,16 @@ export class Identified<K extends PointGroupKey> {
   }
 
   /**
-   * The change of basis that carries the standard setting of the point group onto the identified
-   * operations: each is P⁻¹WP for an operation W of the standard setting.
+   * A change of basis (P, 0) that carries the operations of the standard setting onto those
+   * identified: each is P⁻¹WP for an operation W of the standard setting, with the same time
+   * reversal ({@link SymOp.transformed}).
    *
-   * It is the identity where they are those of the standard setting.
+   * Where they are the operations of a {@link Identified.setting}, it is the change of that setting
+   * from the standard one ({@link Setting.changeFromStandard}), the identity for the standard
+   * setting itself. Otherwise it leads from the smallest cell of the form of the standard setting,
+   * for a cubic group with a primitive basis of the lattice F the cubic cell; the columns of P⁻¹
+   * are its basis vectors, lattice vectors, in the basis of the operations. The change is not
+   * unique; the full rule is stated in the conventions, "Groups of a list of operations".
    *
    * @example
    * ```ts
@@ -925,8 +933,13 @@ export class Identified<K extends PointGroupKey> {
   }
 
   /**
-   * For each identified operation, in their order, the index of the operation of the standard
-   * setting that the change carries onto it, counted from 0.
+   * For each operation identified, in its order, the index of the operation of the standard setting
+   * that the change carries onto it, counted from 0.
+   *
+   * The operations are for {@link AffineGroup.pointGroup} those of the
+   * {@link AffineGroup.pointGroupMap}, for {@link SiteSymmetry.pointGroup} those of the
+   * {@link SiteSymmetry.group} of the site, and for {@link Setting.unitarySubgroup} the operations
+   * of the setting without time reversal, each in its order.
    *
    * @example
    * ```ts
