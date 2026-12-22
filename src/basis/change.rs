@@ -263,8 +263,8 @@ impl<const N: usize> CoordinateChange<N> {
     /// [`Error::NotFinite`] for a coordinate that is not finite; [`Error::OutOfRange`] where a new
     /// coordinate exceeds the range of `f64`, or is not zero and would round to zero.
     pub fn point<T: Real>(&self, x: Vector<T, N>) -> Result<Vector<T, N>> {
-        // x′ = P⁻¹(x − p): ITA 2016 eq. (1.5.1.7), p. 83.
         crate::error::named("CoordinateChange::point", || {
+            // x′ = P⁻¹(x − p): ITA 2016 eq. (1.5.1.7), p. 83.
             T::image_of_difference(&self.inverse, x, &self.shift, OPERATION)
         })
     }
@@ -299,8 +299,8 @@ impl<const N: usize> CoordinateChange<N> {
     ///
     /// As [`point`](Self::point).
     pub fn direction<U: DirectVector<N>>(&self, uvw: U) -> Result<Vector<U::Number, N>> {
-        // [uvw]′ = P⁻¹[uvw]: ITA 2016 eq. (1.5.2.3), p. 83.
         crate::error::named("CoordinateChange::direction", || {
+            // [uvw]′ = P⁻¹[uvw]: ITA 2016 eq. (1.5.2.3), p. 83.
             uvw.image(&self.inverse, OPERATION)
         })
     }
@@ -319,8 +319,8 @@ impl<const N: usize> CoordinateChange<N> {
     ///
     /// As [`point`](Self::point).
     pub fn face<H: ReciprocalVector<N>>(&self, hkl: H) -> Result<Vector<H::Number, N>> {
-        // (hkl)′ = (hkl)P: ITA 2016 eq. (1.5.2.2), p. 83.
         crate::error::named("CoordinateChange::face", || {
+            // (hkl)′ = (hkl)P: ITA 2016 eq. (1.5.2.2), p. 83.
             hkl.image(&self.linear.transpose(), OPERATION)
         })
     }
@@ -332,8 +332,8 @@ impl<const N: usize> CoordinateChange<N> {
     /// [`Error::NotFinite`] for an entry that is not finite; [`Error::OutOfRange`] where an entry
     /// of G′ exceeds the range of `f64`, or is not zero and would round to zero.
     pub fn metric(&self, g: &Matrix<f64, N>) -> Result<Matrix<f64, N>> {
-        // G′ = PᵀGP: ITA 2016 eq. (1.5.2.4), p. 84.
         crate::error::named("CoordinateChange::metric", || {
+            // G′ = PᵀGP: ITA 2016 eq. (1.5.2.4), p. 84.
             let operation = OPERATION;
             let mut ge = [[Ext::ZERO; N]; N];
             for (row, g_row) in ge.iter_mut().zip(g.rows()) {
