@@ -7,9 +7,23 @@ variant (``__match_args__``).
 
 from __future__ import annotations
 
+from types import FunctionType
 from typing import ClassVar, TypeVar
 
 _V = TypeVar("_V", bound="_Variant")
+
+
+def _nest(outer: type, variant: type, name: str) -> None:
+    """Gives `outer` the class `variant` as its attribute `name`, as a class nested in it, the
+    methods named under the class (by ``dataclass`` as well) under its new name; no other function
+    of its dict is its own (``dataclasses._replace`` is one of every dataclass)."""
+    defined = f"{variant.__qualname__}."
+    variant.__name__ = name
+    variant.__qualname__ = f"{outer.__qualname__}.{name}"
+    for member in vars(variant).values():
+        if isinstance(member, FunctionType) and member.__qualname__.startswith(defined):
+            member.__qualname__ = f"{variant.__qualname__}.{member.__name__}"
+    setattr(outer, name, variant)
 
 
 class _Variant:

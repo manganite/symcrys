@@ -14,12 +14,14 @@ from typing import Literal, TypeAlias, cast
 from symcrys import _native
 from symcrys._enumerations import _Ordered, _Read, _Written
 from symcrys._keys import _PlainPointGroupKey, _SymbolQueryKey
+from symcrys._methods import _own_methods
 
 __all__ = ["LineCrystalFormType", "LinePointGroup", "LinePointGroupSymbol"]
 
 LinePointGroupSymbol: TypeAlias = Literal["1"] | Literal["m"]
 
 
+@_own_methods
 class LinePointGroup(_PlainPointGroupKey, _SymbolQueryKey):
     """A one-dimensional point group: ``1`` or ``m`` ≡ ``-1`` (ITA 2016 § 2.1.3.16, p. 172), in
     that order. A member is named after the symbol of the group, and its value is that symbol;

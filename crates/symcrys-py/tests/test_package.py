@@ -1,15 +1,23 @@
 """The installed package: its version, its types, and the examples of its documentation and of its
 README."""
 
+from __future__ import annotations
+
 import doctest
 import enum
 import functools
 import importlib
 import inspect
+import multiprocessing
 import pickle
 import pkgutil
+import pydoc
 import re
+import subprocess
+import sys
 import types
+import typing
+from collections.abc import Callable
 from importlib import metadata, resources
 from pathlib import Path
 from typing import Any
@@ -17,6 +25,7 @@ from typing import Any
 import pytest
 
 import symcrys
+from symcrys._methods import _own_methods
 from symcrys.crystal_classes import CrystalClass
 from symcrys.frieze_groups import FriezeGroup
 from symcrys.lattices import UniqueAxis
@@ -226,7 +235,7 @@ def test_python_names_a_method_by_the_class_that_the_caller_called() -> None:
 
 def test_an_inherited_method_is_a_method_of_its_class() -> None:
     # A method that several classes have alike pickles, by the module and the class of the caller
-    # and on a member, and has the arguments and the docstring it is defined with.
+    # and on a member, and has the signature and the docstring it is defined with.
     keys = [
         CrystalClass, MagneticPointGroup, BlackWhitePointGroup, PlanePointGroup, PlaneGroup,
         FriezeGroup, LinePointGroup, LineGroup,
@@ -243,15 +252,130 @@ def test_an_inherited_method_is_a_method_of_its_class() -> None:
             for base in key.__mro__[1:]:
                 defined = vars(base).get(member)
                 if inspect.isfunction(defined):
-                    assert arguments(defined) == arguments(method)
+                    assert inspect.signature(defined) == inspect.signature(method)
                     assert inspect.getdoc(defined) == inspect.getdoc(method)
+                    assert type_hints(defined) == type_hints(method), (key, member)
         first: Any = next(iter(key))
         assert pickle.loads(pickle.dumps(first)) is first
         assert pickle.loads(pickle.dumps(first.symbol))() == first.symbol()
     assert pickle.loads(pickle.dumps(UniqueAxis.default))() is UniqueAxis.B
-    # Its annotations name the class, no type variable private to the package.
-    assert str(inspect.signature(CrystalClass.settings)).endswith("Setting[CrystalClass]]'")
-    assert str(inspect.signature(UniqueAxis.default)) == "() -> 'UniqueAxis'"
+    # Its annotations resolve where those of its definition do.
+    assert set(type_hints(CrystalClass.laue_class) or {}) == {"self", "return"}
+    assert set(type_hints(PlaneGroup.patterson_symmetry) or {}) == {"self", "return"}
+    assert set(type_hints(UniqueAxis.default) or {}) == {"cls", "return"}
+    # Another process finds it.
+    with multiprocessing.get_context("spawn").Pool(1) as pool:
+        classes = pool.map(CrystalClass.laue_class, [CrystalClass.One, CrystalClass.Bar43M])
+    assert classes == [CrystalClass.Bar1, CrystalClass.MBar3M]
+
+
+def type_hints(function: Any) -> dict[str, object] | None:
+    """The annotations of a function, resolved; `None` where they name a type that the package
+    imports for type checkers only."""
+    try:
+        return typing.get_type_hints(function)
+    except NameError:
+        return None
+
+
+def test_a_method_that_would_keep_the_name_of_its_base_is_refused() -> None:
+    class _Base:
+        @property
+        def held(self) -> int:
+            return 0
+
+    class _Static:
+        @staticmethod
+        def made() -> int:
+            return 0
+
+    for base in (_Base, _Static):
+        with pytest.raises(AssertionError):
+            _own_methods(type("Public", (base,), {}))
+
+
+def test_help_names_no_machinery_of_the_package() -> None:
+    for cls in exported_classes():
+        assert not any("__init_subclass__" in vars(base) for base in cls.__mro__[:-1]), cls
+    assert "symcrys._methods" not in pydoc.plain(pydoc.render_doc(CrystalClass))
+
+
+# A program that names every function of the modules of the standard library with which the package
+# makes its classes, before and after the import of the package.
+STANDARD_LIBRARY = """
+import dataclasses, enum, functools, typing
+import types
+
+def functions():
+    found = {}
+    for module in (dataclasses, enum, functools, typing):
+        for value in list(vars(module).values()):
+            for f in [value, *(vars(value).values() if isinstance(value, type) else ())]:
+                f = getattr(f, "__func__", f)
+                if isinstance(f, types.FunctionType):
+                    found[id(f)] = (
+                        f, f.__name__, f.__qualname__, f.__module__, f.__doc__, f.__defaults__,
+                        repr(f.__kwdefaults__), f.__code__, dict(vars(f)),
+                    )
+    return found
+
+import numpy
+before = functions()
+assert len(before) > 100
+import symcrys, symcrys.lattices, symcrys.crystal_classes, symcrys.magnetic_point_groups
+after = functions()
+changed = [(b[2], after[i][2]) for i, b in before.items() if after.get(i) != b]
+print(changed)
+"""
+
+
+def test_the_import_changes_no_function_of_the_standard_library() -> None:
+    run = subprocess.run(
+        [sys.executable, "-c", STANDARD_LIBRARY], capture_output=True, text=True, check=False
+    )
+    assert (run.stdout, run.stderr, run.returncode) == ("[]\n", "", 0)
+
+
+def test_the_texts_that_the_docstrings_of_the_classes_give_are_read() -> None:
+    # The texts in double backticks before the examples of each class that a text makes, but for
+    # those listed, which are no text of a value: each is read in some dimension or family.
+    def in_a_dimension(cls: Any) -> list[Callable[[str], object]]:
+        return [functools.partial(cls, dimension=n) for n in (1, 2, 3)]
+
+    families = [
+        CrystalClass, MagneticPointGroup, PlanePointGroup, PlaneGroup, FriezeGroup, LinePointGroup,
+        LineGroup,
+    ]
+    parts = [{"affine": a, "magnetic": m} for a in (False, True) for m in (False, True)]
+    readers: list[tuple[type, list[Callable[[str], object]], set[str]]] = [
+        (symcrys.Uvw, in_a_dimension(symcrys.Uvw), set()),
+        (symcrys.Hkl, in_a_dimension(symcrys.Hkl), set()),
+        (symcrys.Uvtw, [symcrys.Uvtw], set()),
+        (symcrys.Hkil, [symcrys.Hkil], set()),
+        (symcrys.SymbolicIndex, in_a_dimension(symcrys.SymbolicIndex), set()),
+        (symcrys.SymbolicIndices, in_a_dimension(symcrys.SymbolicIndices), set()),
+        (symcrys.OperationDescription, in_a_dimension(symcrys.OperationDescription), set()),
+        (symcrys.Coordinates, [symcrys.Coordinates.parse], set()),
+        (symcrys.CoordinateChange, [symcrys.CoordinateChange.parse], set()),
+        (symcrys.SymOp, [functools.partial(symcrys.SymOp.parse, **p) for p in parts],
+         {"True", "False"}),
+        (symcrys.Setting, [functools.partial(symcrys.Setting, f) for f in families],
+         {"Setting[CrystalClass]"}),
+    ]
+    for cls, reads, others in readers:
+        prose = (cls.__doc__ or "").split(">>>")[0]
+        texts = set(re.findall(r"``([^`]*)``", prose)) - others - {cls.__name__, "str()"}
+        assert texts, cls
+        for text in texts:
+            assert any(is_read(read, text) for read in reads), f"{cls.__name__}: {text}"
+
+
+def is_read(read: Callable[[str], object], text: str) -> bool:
+    try:
+        read(text)
+    except symcrys.SymcrysError:
+        return False
+    return True
 
 
 def arguments(function: object) -> list[str]:

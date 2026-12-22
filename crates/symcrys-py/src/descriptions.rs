@@ -84,12 +84,11 @@ dimensional!(
     AnyPosition(Position)
 );
 
-/// The description of a point operation, which its Seitz symbol writes (ITA 2016 § 1.4.2,
-/// p. 50): its kind, the order n of a rotation or a rotoinversion (2 for a reflection), the axis
-/// or the normal [uvw] with the sign of the Seitz symbol, the sense of a rotation of order above 2,
-/// and whether it reverses time. ``str()`` writes the crate's text (``3+_111``, ``m_010``,
-/// ``-4-'_001``), which the constructor reads with its dimension. The crate's
-/// ``OperationDescription``, with its print sources:
+/// The description of a point operation, which its Seitz symbol writes (ITA 2016 § 1.4.2, p. 50):
+/// its kind, the order n of a rotation or a rotoinversion (2 for a reflection), the axis or the
+/// normal [uvw] with the sign of the Seitz symbol, the sense of a rotation of order above 2, and
+/// whether it reverses time. ``str()`` writes the crate's text (``3+_111``, ``m_010``,
+/// ``-4-'_001``). The crate's ``OperationDescription``, with its print sources:
 /// <https://docs.rs/symcrys/latest/symcrys/struct.OperationDescription.html>.
 ///
 /// The constructor gives the description that the crate reads from the text `text` in the dimension

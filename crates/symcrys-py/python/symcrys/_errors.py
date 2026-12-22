@@ -15,8 +15,7 @@ from fractions import Fraction
 from typing import ClassVar, TypeAlias, final
 
 from symcrys import _native
-from symcrys._methods import _nest
-from symcrys._variants import _Variant
+from symcrys._variants import _nest, _Variant
 
 
 # The rule of these classes: `crates/MAPPING.md`, rule D.

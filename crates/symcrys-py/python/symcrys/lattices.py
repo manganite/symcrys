@@ -24,7 +24,7 @@ from typing import TYPE_CHECKING, TypeAlias, cast, final
 
 from symcrys import _native
 from symcrys._enumerations import _Default, _Ordered, _Read, _Written
-from symcrys._methods import _nest
+from symcrys._methods import _own_methods
 from symcrys._native import (
     CellAngles,
     CellParameters,
@@ -33,7 +33,7 @@ from symcrys._native import (
     MonoclinicCell,
     PlaneCellParameters,
 )
-from symcrys._variants import _HashedVariant
+from symcrys._variants import _HashedVariant, _nest
 
 if TYPE_CHECKING:
     from symcrys._arrays import FractionArray, IntArray
@@ -101,6 +101,7 @@ class AxialSystem(_Written, _Read):
     Rhombohedral = "rhombohedral axes"
 
 
+@_own_methods
 class UniqueAxis(_Written, _Read, _Default):
     """The unique axis of a monoclinic cell, ``b`` the standard (ITA 2016 Table 3.2.3.2,
     pp. 745–747), a criterion of `setting_with`. Its value is its letter.
@@ -408,6 +409,7 @@ class CellAngle(_Written, _Read, _Ordered):
         return _native.cell_angle_symbol(self.name)
 
 
+@_own_methods
 class CellChoice(_Written, _Read, _Default):
     """A monoclinic cell choice (ITA 2016 § 1.5.4.3 and Table 1.5.1.1, p. 77): of unique axis b
     the cells of a centred lattice are C, A and I centred, of c A, B and I, of a B, C and I. Its
@@ -450,6 +452,7 @@ class CellChoice(_Written, _Read, _Default):
         return _native.cell_choice_number(self.name)
 
 
+@_own_methods
 class OrthorhombicSetting(_Written, _Read, _Default):
     """One of the six settings of an orthorhombic cell, by the basis of the cell in the standard
     one (ITA 2016 Table 1.5.4.4, p. 98, in its column order): ``abc``, the standard, ``ba-c``
@@ -495,6 +498,7 @@ class OrthorhombicSetting(_Written, _Read, _Default):
         return _native.orthorhombic_setting_symbol(self.name)
 
 
+@_own_methods
 class RhombohedralSetting(_Written, _Read, _Default):
     """The setting of the triple hexagonal cell of an ``hR`` lattice (ITA 2016 Fig. 1.5.1.6,
     p. 81): obverse, the standard, with the lattice points 0, 0, 0; 2/3, 1/3, 1/3; 1/3, 2/3, 2/3,
@@ -517,6 +521,7 @@ class RhombohedralSetting(_Written, _Read, _Default):
     Reverse = "reverse"
 
 
+@_own_methods
 class TripleHexagonalCell(_Written, _Read, _Default):
     """One of the three triple hexagonal cells R₁, R₂, R₃ of an ``hR`` lattice (ITA 2016 Table
     1.5.1.1, p. 78): R₁ the standard, R₂ and R₃ R₁ turned once and twice by the threefold rotation
@@ -542,6 +547,7 @@ class TripleHexagonalCell(_Written, _Read, _Default):
     R3 = "R3"
 
 
+@_own_methods
 class PrimitiveTetragonalCell(_Written, _Read, _Default):
     """A cell of a ``tP`` lattice (ITA 2016 Table 1.5.1.1, p. 78): the conventional cell P, the
     standard, or the C-centred cell C₁ (a′ = a − b, b′ = a + b) or C₂, C₁ turned by the fourfold
@@ -567,6 +573,7 @@ class PrimitiveTetragonalCell(_Written, _Read, _Default):
     C2 = "C2"
 
 
+@_own_methods
 class BodyCentredTetragonalCell(_Written, _Read, _Default):
     """A cell of a ``tI`` lattice (ITA 2016 Table 1.5.1.1, pp. 77–78): the conventional cell I,
     the standard, the F-centred cell F₁ (a′ = a − b, b′ = a + b) or F₂, F₁ turned by the fourfold
@@ -594,6 +601,7 @@ class BodyCentredTetragonalCell(_Written, _Read, _Default):
     Primitive = "primitive"
 
 
+@_own_methods
 class HexagonalCell(_Written, _Read, _Default):
     """A cell of an ``hP`` lattice (ITA 2016 Table 1.5.1.1, pp. 78–79): the conventional cell P,
     the standard; the orthohexagonal C-centred cells C₁, C₂, C₃; the triple hexagonal cells H₁,
@@ -627,6 +635,7 @@ class HexagonalCell(_Written, _Read, _Default):
     D2 = "D2"
 
 
+@_own_methods
 class CentredCubicCell(_Written, _Read, _Default):
     """A cell of a ``cI`` or ``cF`` lattice (ITA 2016 Table 1.5.1.1, p. 77): the conventional cell,
     the standard, or the primitive cell that ITA gives for it. Its value is its text,

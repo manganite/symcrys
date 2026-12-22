@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Literal, TypeAlias, cast
 
 from symcrys import _native
 from symcrys._keys import _AffineGroupKey
+from symcrys._methods import _own_methods
 
 if TYPE_CHECKING:
     from symcrys._arrays import FractionArray
@@ -29,6 +30,7 @@ PlaneGroupSymbol: TypeAlias = (
 )
 
 
+@_own_methods
 class PlaneGroup(_AffineGroupKey):
     """A plane group: one of the 17 two-dimensional space groups, in ITA's order (ITA 2016
     Chapter 2.2, pp. 176–192). A member is named after the short Hermann–Mauguin symbol of the

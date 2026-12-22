@@ -26,9 +26,9 @@ fn class<'py>(py: Python<'py>, name: &str) -> PyResult<Bound<'py, PyAny>> {
 }
 
 /// A cell of a monoclinic lattice: its unique axis and its cell choice (ITA 2016 Table 1.5.1.1,
-/// p. 77), made of both, each a member of its class; ``MonoclinicCell.default()`` is the standard
-/// one, unique axis b and cell choice 1. It has no text form: print gives no symbol for all of
-/// its cells, and the crate makes up none. The crate's ``MonoclinicCell``, with its print sources:
+/// p. 77); ``MonoclinicCell.default()`` is the standard one, unique axis b and cell choice 1. It
+/// has no text form: print gives no symbol for all of its cells, and the crate makes up none. The
+/// crate's ``MonoclinicCell``, with its print sources:
 /// <https://docs.rs/symcrys/latest/symcrys/lattices/struct.MonoclinicCell.html>.
 ///
 /// The constructor gives the cell of the unique axis `unique_axis`, a member of `UniqueAxis`, and

@@ -16,8 +16,8 @@ from typing import TYPE_CHECKING, Literal, TypeAlias, cast, final
 from symcrys import _native
 from symcrys._enumerations import _Ordered, _Read, _Written
 from symcrys._keys import _AxesQueryKey, _PlainPointGroupKey
-from symcrys._methods import _nest
-from symcrys._variants import _Variant
+from symcrys._methods import _own_methods
+from symcrys._variants import _nest, _Variant
 
 if TYPE_CHECKING:
     from symcrys._vocabulary import TensorProperty
@@ -43,6 +43,7 @@ CrystalClassSymbol: TypeAlias = (
 )
 
 
+@_own_methods
 class CrystalClass(_PlainPointGroupKey, _AxesQueryKey):
     """A crystal class: one of the 32 crystallographic point groups, in the order of ITA 2016
     Table 3.2.3.2 (pp. 745–769). A member is named after the short Hermann–Mauguin symbol of the

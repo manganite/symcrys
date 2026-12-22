@@ -49,13 +49,13 @@ where
     Ok(CrateBasis::new(matrix).of(operation)?.into())
 }
 
-/// A basis of a lattice: its edge vectors a, b, c (in the plane a, b; on the line a) as the
-/// columns of a Cartesian matrix, of the dimension 1, 2 or 3, not degenerate; one of the
-/// infinitely many bases of a lattice (ITA 2016 § 1.3.2.1, p. 22), in which its questions are
-/// asked: the metric G = ``AᵀA``, the reciprocal basis, the Cartesian vectors of directions and of
-/// the normals of faces, their angles, and the operations of a list in the Bravais group of the
-/// lattice. Made of the matrix, an array-like of `float`, or of the parameters of a cell
-/// (`CellParameters.lattice_basis`). The crate's ``LatticeBasis``, with its print sources:
+/// A basis of a lattice: its edge vectors a, b, c (in the plane a, b; on the line a) as the columns
+/// of a Cartesian matrix, of the dimension 1, 2 or 3, not degenerate; one of the infinitely many
+/// bases of a lattice (ITA 2016 § 1.3.2.1, p. 22), in which its questions are asked: the metric
+/// G = ``AᵀA``, the reciprocal basis, the Cartesian vectors of directions and of the normals of
+/// faces, their angles, and the operations of a list in the Bravais group of the lattice. The basis
+/// of a cell of given parameters is that of `CellParameters.lattice_basis`. The crate's
+/// ``LatticeBasis``, with its print sources:
 /// <https://docs.rs/symcrys/latest/symcrys/lattices/struct.LatticeBasis.html>.
 ///
 /// The constructor gives the basis whose columns are the edge vectors of the matrix `basis`, a
@@ -431,9 +431,9 @@ fn parameter(value: &Bound<'_, PyAny>, operation: &'static str, name: &str) -> R
     float(value, Place::argument(operation, name))
 }
 
-/// The parameters of a cell of space: the edge lengths a, b, c and the angles α (between b and
-/// c), β (between a and c) and γ (between a and b) in degrees, each a `float`, made of its fields.
-/// The crate's ``CellParameters``, with its print sources:
+/// The parameters of a cell of space: the edge lengths a, b, c and the angles α (between b and c),
+/// β (between a and c) and γ (between a and b) in degrees, each a `float`. The crate's
+/// ``CellParameters``, with its print sources:
 /// <https://docs.rs/symcrys/latest/symcrys/lattices/struct.CellParameters.html>.
 ///
 /// The constructor gives the parameters of the fields `a`, `b`, `c`, `alpha`, `beta` and `gamma`,
@@ -591,8 +591,7 @@ impl CellParameters {
 }
 
 /// The parameters of a cell of the plane: the edge lengths a, b and the angle γ between them in
-/// degrees, each a `float`, made of its fields. The crate's ``PlaneCellParameters``, with its
-/// print sources:
+/// degrees, each a `float`. The crate's ``PlaneCellParameters``, with its print sources:
 /// <https://docs.rs/symcrys/latest/symcrys/lattices/struct.PlaneCellParameters.html>.
 ///
 /// The constructor gives the parameters of the fields `a`, `b` and `gamma`, each a `float` (an
@@ -697,8 +696,8 @@ impl PlaneCellParameters {
     }
 }
 
-/// The angles of a cell of space in degrees: α between b and c, β between a and c, γ between a
-/// and b, each a `float`, made of its fields. The crate's ``CellAngles``, with its print sources:
+/// The angles of a cell of space in degrees: α between b and c, β between a and c, γ between a and
+/// b, each a `float`. The crate's ``CellAngles``, with its print sources:
 /// <https://docs.rs/symcrys/latest/symcrys/lattices/struct.CellAngles.html>.
 ///
 /// The constructor gives the angles of the fields `alpha`, `beta` and `gamma` in degrees, each a

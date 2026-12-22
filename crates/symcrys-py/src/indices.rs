@@ -291,10 +291,10 @@ macro_rules! indices_class {
 
 indices_class!(
     /// The indices [uvw] of a lattice direction, the coefficients of a vector in the basis of the
-    /// lattice (ITA 2016 § 1.3.2, p. 23), of the dimension 1, 2 or 3; made of the indices, or of a
-    /// text with its dimension. ``str()`` writes the crate's text, ``[1-10]``. Two directions of
-    /// one dimension compare by their indices in order. The crate's ``Uvw``, with its print
-    /// sources: <https://docs.rs/symcrys/latest/symcrys/struct.Uvw.html>.
+    /// lattice (ITA 2016 § 1.3.2, p. 23), of the dimension 1, 2 or 3. ``str()`` writes the crate's
+    /// text, ``[1-10]``. Two directions of one dimension compare by their indices in order. The
+    /// crate's ``Uvw``, with its print sources:
+    /// <https://docs.rs/symcrys/latest/symcrys/struct.Uvw.html>.
     ///
     /// The constructor gives the direction of the indices `args`, one to three integers, or read
     /// from a text `args` with its `dimension`: ``[1-10]``, ``[1 -1 0]`` or ``[10,-1,0]``, in the
@@ -348,10 +348,9 @@ Uvw(1, -2, 0)",
 
 indices_class!(
     /// The Miller indices (hkl) of a face, the coefficients of its normal in the reciprocal basis
-    /// (ITA 2016 § 1.3.2, p. 23), of the dimension 1, 2 or 3; made of the indices, or of a text
-    /// with its dimension. ``str()`` writes the crate's text, ``(1-10)``. Two faces of one
-    /// dimension compare by their indices in order. The crate's ``Hkl``, with its print sources:
-    /// <https://docs.rs/symcrys/latest/symcrys/struct.Hkl.html>.
+    /// (ITA 2016 § 1.3.2, p. 23), of the dimension 1, 2 or 3. ``str()`` writes the crate's text,
+    /// ``(1-10)``. Two faces of one dimension compare by their indices in order. The crate's
+    /// ``Hkl``, with its print sources: <https://docs.rs/symcrys/latest/symcrys/struct.Hkl.html>.
     ///
     /// The constructor gives the face of the indices `args`, one to three integers, or read from a
     /// text `args` with its `dimension`: ``(1-10)``, ``(1 -1 0)`` or ``(10,-1,0)``, in the plane
@@ -523,9 +522,8 @@ macro_rules! four_indices_class {
 four_indices_class!(
     /// The face (hkil) of hexagonal axes: its four Bravais–Miller indices, also called
     /// Miller–Bravais indices, with i = −(h + k) (Frank, _Acta Cryst._ 18, 862 (1965),
-    /// Eqs. (21)–(22), p. 864); made of the four indices, or of a text. ``str()`` writes the
-    /// crate's text, ``(1-100)``. Two faces compare by their indices in order. The crate's
-    /// ``Hkil``, with its print sources:
+    /// Eqs. (21)–(22), p. 864). ``str()`` writes the crate's text, ``(1-100)``. Two faces compare
+    /// by their indices in order. The crate's ``Hkil``, with its print sources:
     /// <https://docs.rs/symcrys/latest/symcrys/struct.Hkil.html>.
     ///
     /// The constructor gives the face of the four indices `args`, h, k, i and l, or read from a
@@ -559,11 +557,11 @@ array([ 1,  0, -1,  2])",
 );
 
 four_indices_class!(
-    /// The direction [uvtw] of hexagonal axes: its four Bravais–Miller indices, with
-    /// t = −(u + v) (Frank, _Acta Cryst._ 18, 862 (1965), Eqs. (19)–(20), p. 864), in their
-    /// smallest integers or not; made of the four indices, or of a text. ``str()`` writes the
-    /// crate's text, ``[2-1-10]``. Two directions compare by their indices in order. The crate's
-    /// ``Uvtw``, with its print sources: <https://docs.rs/symcrys/latest/symcrys/struct.Uvtw.html>.
+    /// The direction [uvtw] of hexagonal axes: its four Bravais–Miller indices, with t = −(u + v)
+    /// (Frank, _Acta Cryst._ 18, 862 (1965), Eqs. (19)–(20), p. 864), in their smallest integers or
+    /// not. ``str()`` writes the crate's text, ``[2-1-10]``. Two directions compare by their
+    /// indices in order. The crate's ``Uvtw``, with its print sources:
+    /// <https://docs.rs/symcrys/latest/symcrys/struct.Uvtw.html>.
     ///
     /// The constructor gives the direction of the four indices `args`, u, v, t and w, or read from
     /// a text `args`: ``[2-1-10]``, ``[2 -1 -1 0]`` or ``[20,-10,-10,0]``.
@@ -598,11 +596,10 @@ array([ 2, -1, -1,  3])",
     }
 );
 
-/// The index of a crystal form written as a linear expression in the letters of the Miller
-/// indices, h, k, l in their order, and a constant: ``2k-h``, ``-h-k``, ``0``, of the dimension of
-/// its coefficients, 1, 2 or 3. Made of its coefficients and constant, or of a text with its
-/// dimension; ``str()`` writes the crate's text. The crate's ``SymbolicIndex``, with its print
-/// sources: <https://docs.rs/symcrys/latest/symcrys/struct.SymbolicIndex.html>.
+/// The index of a crystal form written as a linear expression in the letters of the Miller indices,
+/// h, k, l in their order, and a constant: ``2k-h``, ``-h-k``, ``0``, of the dimension of its
+/// coefficients, 1, 2 or 3. ``str()`` writes the crate's text. The crate's ``SymbolicIndex``, with
+/// its print sources: <https://docs.rs/symcrys/latest/symcrys/struct.SymbolicIndex.html>.
 ///
 /// The constructor gives the index of the coefficients `coefficients` of h, k, l, an array-like of
 /// one to three integers, and the constant `constant`; or read from a text `coefficients` with its
@@ -790,9 +787,8 @@ impl SymbolicIndex {
 
 /// The Miller indices of a crystal form written with the letters h, k, l: one symbolic index per
 /// index of the dimension, and for hexagonal axes the fourth index i = −(h + k) of the
-/// Bravais–Miller indices (hkil) (ITA 2016 § 3.2.1.2.2, p. 723). Read from the crate's text with
-/// its dimension; ``str()`` writes it, its indices separated by commas. The crate's
-/// ``SymbolicIndices``, with its print sources:
+/// Bravais–Miller indices (hkil) (ITA 2016 § 3.2.1.2.2, p. 723). ``str()`` writes the crate's text,
+/// its indices separated by commas. The crate's ``SymbolicIndices``, with its print sources:
 /// <https://docs.rs/symcrys/latest/symcrys/struct.SymbolicIndices.html>.
 ///
 /// The constructor gives the indices read from the text `text` in the dimension `dimension`: the
@@ -800,7 +796,7 @@ impl SymbolicIndex {
 /// (``h,k,-h-k,l``).
 ///
 /// Raises `ParseError` for a text of another form, `ValueError` for a dimension other than 1,
-/// 2 or 3, and `TypeError` for a text without its dimension.
+/// 2 or 3, and `TypeError` for a text that is no `str` or one without its dimension.
 ///
 /// >>> indices = SymbolicIndices("h,k,-h-k,l", dimension=3)
 /// >>> indices.has_i()

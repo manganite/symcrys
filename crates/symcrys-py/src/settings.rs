@@ -292,25 +292,23 @@ fn decided_exactly(operation: &str, what: &str) -> Refusal {
     ))
 }
 
-/// A setting of a group of the catalogue: the group placed in a coordinate system, one of those
-/// ITC prints, or for a grey group one of its class (ITC Vol. D eq. (1.5.2.1), p. 110), numbered
+/// A setting of a group of the catalogue: the group placed in a coordinate system, one of those ITC
+/// prints, or for a grey group one of its class (ITC Vol. D eq. (1.5.2.1), p. 110), numbered
 /// from 1, setting 1 the ITC standard setting. One class for every family, generic over its key: a
-/// ``Setting[CrystalClass]`` is a setting of a crystal class. Made of the class of the family and
-/// the crate's text of the setting, which ``str()`` writes; a method that the crate gives some
-/// families only is typed on its receiver and raises `TypeError` for another. The crate's
-/// ``Setting``, with its print sources:
+/// ``Setting[CrystalClass]`` is a setting of a crystal class. ``str()`` writes the crate's text of
+/// the setting. A method that the crate gives some families only is typed on its receiver and
+/// raises `TypeError` for another. The crate's ``Setting``, with its print sources:
 /// <https://docs.rs/symcrys/latest/symcrys/struct.Setting.html>.
 ///
 /// The constructor gives the setting of the family `family`, the class of its keys (`CrystalClass`,
 /// `PlaneGroup`, …), that the crate reads in the text `text`: the key, the short or the full symbol
-/// of a setting, followed by a qualifier where the symbol names several (``2 (unique axis c)``,
-/// ``-3m (rhombohedral axes)``); a symbol that several settings share, without a qualifier, is the
-/// standard setting.
+/// of a setting, followed after a comma by a qualifier where the symbol names several
+/// (``2, unique axis c``, ``-3m, rhombohedral axes``); a symbol that several settings share,
+/// without a qualifier, is the standard setting.
 ///
-/// Raises `ParseError` for a text that is no setting of the family, followed by the families
-/// in which the crate reads it where it reads it in others, `AmbiguousError` for a text that
-/// names several settings none of which is the standard setting, and `TypeError` for a family
-/// that is no class of a family with settings or a text that is no `str`.
+/// Raises `ParseError` for a text that is no setting of the family, followed by the families in
+/// which the crate reads it where it reads it in others, and `TypeError` for a family that is no
+/// class of a family with settings or a text that is no `str`.
 ///
 /// >>> from symcrys.crystal_classes import CrystalClass
 /// >>> setting = Setting(CrystalClass, "-3 2/m 1")

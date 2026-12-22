@@ -18,7 +18,6 @@ import enum
 from typing import TYPE_CHECKING, TypeVar, cast
 
 from symcrys import _native
-from symcrys._methods import _OwnMethods
 
 if TYPE_CHECKING:
     from symcrys._native import Setting
@@ -32,7 +31,7 @@ _Q = TypeVar("_Q", bound="_SymbolQueryKey")
 _X = TypeVar("_X", bound="_AxesQueryKey")
 
 
-class _Key(_OwnMethods, enum.Enum):
+class _Key(enum.Enum):
     """A key of a family: a member of the class of the family, made from its symbol."""
 
     @classmethod

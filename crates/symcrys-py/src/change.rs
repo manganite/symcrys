@@ -100,12 +100,12 @@ fn written<const N: usize>(c: &Change<N>) -> String {
 
 /// A change of coordinates (P, p): the new basis is (a′, b′, c′) = (a, b, c)·P, the columns of P
 /// being the new basis vectors in the old basis, and p is the new origin in the old coordinate
-/// system (ITA 2016 eq. (1.5.1.4), p. 76; § 1.5.1.3, p. 83). P, its inverse Q and p are exact:
-/// fractions, read from an array-like of `int` and `Fraction`, or with `read` from one of
-/// `float`. Its dimension, 1, 2 or 3, is that of P. ``str()`` writes the crate's text, the new
-/// basis vectors in the old ones, then after a semicolon the origin shift, as ITA writes (P, p)
-/// (``a-b,a+b,2c;0,0,1/2``), which `parse` reads. The crate's ``CoordinateChange``, with its print
-/// sources: <https://docs.rs/symcrys/latest/symcrys/struct.CoordinateChange.html>.
+/// system (ITA 2016 eq. (1.5.1.4), p. 76; § 1.5.1.3, p. 83). P, its inverse Q and p are exact
+/// fractions; `read` takes P and p in floating point. Its dimension, 1, 2 or 3, is that of P.
+/// ``str()`` writes the crate's text, the new basis vectors in the old ones, then after a semicolon
+/// the origin shift, as ITA writes (P, p) (``a-b,a+b,2c;0,0,1/2``), which `parse` reads. The
+/// crate's ``CoordinateChange``, with its print sources:
+/// <https://docs.rs/symcrys/latest/symcrys/struct.CoordinateChange.html>.
 ///
 /// The constructor gives the change (P, p) of the exact P `linear` and p `shift`: P a square matrix
 /// of the dimension 1, 2 or 3, p a vector of its dimension, each an array-like of `int` and

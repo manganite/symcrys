@@ -20,6 +20,7 @@ from typing import TYPE_CHECKING, Literal, TypeAlias, cast
 
 from symcrys import _native
 from symcrys._keys import _AxesQueryKey, _Key, _PointGroupKey
+from symcrys._methods import _own_methods
 
 if TYPE_CHECKING:
     from symcrys._vocabulary import MagneticTensorProperty
@@ -79,6 +80,7 @@ MagneticPointGroupSymbol: TypeAlias = (
 )
 
 
+@_own_methods
 class BlackWhitePointGroup(_Key):
     """A black-and-white point group: one of the 58 magnetic point groups of type III, in which
     time reversal is combined with half of the operations. A member is named after the short
@@ -170,6 +172,7 @@ class BlackWhitePointGroup(_Key):
         )
 
 
+@_own_methods
 class MagneticPointGroup(_PointGroupKey, _AxesQueryKey):
     """A magnetic point group: one of the 122 groups of type I, II or III (ITC Vol. D Table
     1.2.6.12, p. 66), in the order white, grey, black-and-white, each in the order of its key. A

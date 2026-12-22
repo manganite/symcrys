@@ -69,9 +69,9 @@ fn entries_of(text: &str) -> usize {
 
 /// The coordinates of a point of a Wyckoff position as ITA writes them (ITA 2016 § 2.1.3.11,
 /// p. 162): one linear form in the parameters x, y, z per coordinate, its coefficients the rows of
-/// `linear` and its constant term the entry of `constant`, of the dimension 1, 2 or 3. Made of
-/// these two fields; ``str()`` writes the crate's text (``x,-x,z``, ``1/4,y``), which `parse`
-/// reads. The crate's ``Coordinates``, with its print sources:
+/// `linear` and its constant term the entry of `constant`, of the dimension 1, 2 or 3. ``str()``
+/// writes the crate's text (``x,-x,z``, ``1/4,y``), which `parse` reads. The crate's
+/// ``Coordinates``, with its print sources:
 /// <https://docs.rs/symcrys/latest/symcrys/struct.Coordinates.html>.
 ///
 /// The constructor gives the coordinates of the coefficients `linear`, an integer square matrix of

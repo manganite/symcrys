@@ -25,9 +25,8 @@ use crate::sites::equal_or_not;
 use crate::vocabulary::Member;
 
 /// The specification of a property tensor: its rank, its kind (polar or axial) and its intrinsic
-/// symmetry, which the crate checks to apply at the rank. A value, compared and hashed by its
-/// fields. The crate's ``TensorSpec``, with its print sources:
-/// <https://docs.rs/symcrys/latest/symcrys/struct.TensorSpec.html>.
+/// symmetry. A value, compared and hashed by its fields. The crate's ``TensorSpec``, with its print
+/// sources: <https://docs.rs/symcrys/latest/symcrys/struct.TensorSpec.html>.
 ///
 /// The constructor gives the specification of the rank `rank`, a member of `TensorRank`, the kind
 /// `kind`, a member of `TensorKind`, and the intrinsic symmetry `intrinsic_symmetry`, a member of
@@ -428,11 +427,9 @@ dimensional!(
 );
 
 /// A property tensor of the dimension 1, 2 or 3, of a specification: its components, the first
-/// index the slowest, checked by the crate when it is made against the intrinsic symmetry of the
-/// specification within the tolerance of components; turned into another frame by an
-/// `OrthogonalMatrix`, and of space read from and written in Voigt's notation. Prepared once when
-/// it is made. The crate's ``Tensor``, with its print sources:
-/// <https://docs.rs/symcrys/latest/symcrys/struct.Tensor.html>.
+/// index the slowest, with the intrinsic symmetry of the specification; turned into another frame
+/// by an `OrthogonalMatrix`, and of space read from and written in Voigt's notation. The crate's
+/// ``Tensor``, with its print sources: <https://docs.rs/symcrys/latest/symcrys/struct.Tensor.html>.
 ///
 /// The constructor gives the tensor of the specification `spec`, a `TensorSpec`, and the components
 /// `components`, an array-like of `float` (`int` entries allowed), Nⁿ of them for the rank n in the
@@ -794,10 +791,9 @@ impl Tensor {
     }
 }
 
-/// An orthogonal matrix of the dimension 1, 2 or 3, proper or improper, checked once within a
-/// tolerance of operations when it is made: the change of a right-handed orthonormal frame, its
-/// rows the new axes in the old frame, by which a `Tensor` is turned into another frame.
-/// The crate's ``OrthogonalMatrix``, with its print sources:
+/// An orthogonal matrix of the dimension 1, 2 or 3, proper or improper: the change of a
+/// right-handed orthonormal frame, its rows the new axes in the old frame, by which a `Tensor` is
+/// turned into another frame. The crate's ``OrthogonalMatrix``, with its print sources:
 /// <https://docs.rs/symcrys/latest/symcrys/struct.OrthogonalMatrix.html>.
 ///
 /// The constructor gives the matrix `matrix`, a square array-like of `float` (`int` entries

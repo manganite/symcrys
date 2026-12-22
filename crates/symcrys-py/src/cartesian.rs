@@ -671,13 +671,12 @@ no_group_tensors!(
     Magnetic: 2
 );
 
-/// The Cartesian operations of a caller as a group, an immutable object: each checked to be
-/// orthogonal within `tolerance`, the list closed within it into a crystallographic point group or
-/// an icosahedral group and made exact once when the group is made, so that every question is
-/// asked of the group made exact; or the Cartesian group of a setting (`Setting.cartesian_group`).
-/// Generic over the time reversal `T` of its operations, `None` or `bool`: a group of operations
-/// with a time-reversal part is magnetic. No equality, as the crate gives none. The crate's
-/// ``CartesianGroup``, with its print sources:
+/// The Cartesian operations of a caller as a group, a crystallographic point group or an
+/// icosahedral group, an immutable object, closed and made exact once when it is made, so that
+/// every question is asked of the group made exact; or the Cartesian group of a setting
+/// (`Setting.cartesian_group`). Generic over the time reversal `T` of its operations, `None` or
+/// `bool`: a group of operations with a time-reversal part is magnetic. No equality, as the crate
+/// gives none. The crate's ``CartesianGroup``, with its print sources:
 /// <https://docs.rs/symcrys/latest/symcrys/struct.CartesianGroup.html>.
 ///
 /// The constructor gives the group that the operations `operations`, a sequence of `CartesianOp` of
