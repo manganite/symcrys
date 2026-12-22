@@ -100,9 +100,10 @@ export function rows(values: readonly (readonly number[])[]): readonly (readonly
  * 1 every number counted from 1 (a multiplicity, a position of a symbol). */
 const BELOW = { 0: 'every count and index', 1: 'every number counted from 1' } as const;
 
+// `crates/MAPPING.md`, rule N.
 /**
  * The integer `name` of a JSON form that the reader `operation` reads, checked by the native module
- * as the integers of a caller are (rule N): a `TypeError` for a value that is no integer, a
+ * as the integers of a caller are: a `TypeError` for a value that is no integer, a
  * `SymcrysError` of the kind `Overflow` beyond ±(2⁵³ − 1); and a `RangeError` below `least`, a
  * count or an index (0) or a number counted from 1 (1).
  */
@@ -114,13 +115,13 @@ export function jsonInteger(value: unknown, name: string, operation: string, lea
   return n;
 }
 
+// `crates/MAPPING.md`, decision 22.
 /**
  * The integer `name` of a JSON form of a field that the crate holds as an unsigned integer of 8
  * bits (the n of a symmetry element, the orders of the rotations of `DirectionElements`), checked
  * by the one function of the native module for every such field: a `TypeError` for a value that is
  * no integer, a `SymcrysError` of the kind `Overflow` beyond ±(2⁵³ − 1), a `RangeError` beyond 0
- * to 255. A reader checks the type of a field, never values of the domain (`crates/MAPPING.md`,
- * decision 22).
+ * to 255. A reader checks the type of a field, never values of the domain.
  */
 export function jsonByte(value: unknown, name: string, operation: string): number {
   return within(operation, () => call(() => native.checked_byte(value, name)));
@@ -145,10 +146,10 @@ export function jsonIndex(value: unknown, name: string, count: number, operation
   return n;
 }
 
+// `crates/MAPPING.md`, decision 22.
 /** The components of a direction that a JSON form gives in its field `name` (a lattice direction,
  * a face, an axis, a Cartesian direction): a `RangeError` for the zero vector, which the crate
- * never gives as a direction (decision 22). Every reader of a direction in a JSON form checks it
- * here. */
+ * never gives as a direction. Every reader of a direction in a JSON form checks it here. */
 export function jsonDirection<T extends readonly number[]>(components: T, name: string, operation: string): T {
   if (components.every((x) => x === 0)) {
     throw new RangeError(`${operation}: ${name} is the zero vector, which is no direction`);
@@ -168,9 +169,10 @@ export function jsonAscending(value: unknown, name: string, operation: string): 
   return indices;
 }
 
+// `crates/MAPPING.md`, decision 8.
 /**
  * The point `name` of a JSON form that `operation` reads: exact where its coordinates are JSON
- * forms of `Rational`s, in floating point where they are numbers (decision 8). A `TypeError` for a
+ * forms of `Rational`s, in floating point where they are numbers. A `TypeError` for a
  * value that is no array or a mix of both, a `RangeError` for another number of coordinates than
  * 1, 2 or 3 or a number that is not finite. Every reader of a point in a JSON form reads it here.
  */
@@ -229,9 +231,10 @@ export function jsonDimension(n: number, name: string, operation: string): numbe
   return n;
 }
 
+// `crates/MAPPING.md`, decision 22.
 /** Checks that the part `name` of a JSON form that `operation` reads, of `n` entries, one per axis,
  * is of the dimension `dimension` of `of`, another part of the form: a `RangeError` for parts of
- * different dimensions, which the crate never gives together (decision 22). Every reader of a
+ * different dimensions, which the crate never gives together. Every reader of a
  * JSON form checks the dimensions of its parts against each other here, in one text. */
 export function jsonOfDimension(n: number, name: string, dimension: number, of: string, operation: string): void {
   if (n !== dimension) {
@@ -239,7 +242,8 @@ export function jsonOfDimension(n: number, name: string, dimension: number, of: 
   }
 }
 
-/** The fields of a JSON form that its kind decides (decision 22), each with its name, its value
+// `crates/MAPPING.md`, decision 22.
+/** The fields of a JSON form that its kind decides, each with its name, its value
  * and whether `what`, the value of the kind read, has it: a `RangeError` for a field missing that
  * it has, or given that it has not. Every reader of a description or an element checks them
  * here. */

@@ -543,10 +543,10 @@ function renamed(thrown: unknown, operation: string): unknown {
   return thrown;
 }
 
+// GUIDE.md §5, "Errors".
 /**
  * The result of `f`, a reading that calls other readers of the package (the `fromJSON` of a value
- * that holds values of the package), whose errors name `operation`, the reader the caller called
- * (GUIDE.md §5, "Errors").
+ * that holds values of the package), whose errors name `operation`, the reader the caller called.
  */
 export function within<T>(operation: string, f: () => T): T {
   try {

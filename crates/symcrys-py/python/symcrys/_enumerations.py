@@ -1,14 +1,15 @@
-"""The bases of the enumerations of the crate without data that are no keys (``crates/MAPPING.md``,
-rule E).
+"""The bases of the enumerations of the crate without data that are no keys.
 
 Each is an `enum.Enum` whose members are named as the variants of the crate and whose values are
 the texts the crate writes (``Display``) where it has a text form, else the names; its members are
 written into the module of its class by ``scripts/members.py`` from ``crates/members.txt``. A
-member crosses into the native module as its name. A class has, by its bases here, the protocols
-of the traits its type has (rule T): ``str()`` of a text form (`_Written`), the class made from any
-text the crate reads (`_Read`), the crate's order (`_Ordered`) and the crate's default member
-(`_Default`); the others it has not.
+member crosses into the native module as its name. A class has, by its bases here, the protocols of
+the traits its type has: ``str()`` of a text form (`_Written`), the class made from any text the
+crate reads (`_Read`), the crate's order (`_Ordered`) and the crate's default member (`_Default`);
+the others it has not.
 """
+
+# The rules of these classes: `crates/MAPPING.md`, rules E and T.
 
 from __future__ import annotations
 
