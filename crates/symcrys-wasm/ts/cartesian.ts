@@ -16,9 +16,9 @@ import {
   jsonOnto,
   jsonOptional,
   jsonPart,
+  jsonText,
   jsonParts,
   jsonRows,
-  jsonTolerance,
   options as optionsOf,
 } from './arguments.js';
 import { CoordinateChange } from './change.js';
@@ -40,7 +40,7 @@ import { cartesianSiteSymmetryOf, orbitOf } from './sites.js';
 import type { OrbitEntry, SiteSymmetry } from './sites.js';
 import { specArgument, tensorFormOf } from './tensors.js';
 import type { MagneticTensorProperty, MagneticTensorSpec, TensorForm, TensorSpec } from './tensors.js';
-import { GIVEN, describe, given, instance, jsonObject, optional, sameNumbers, sameOptional } from './values.js';
+import { GIVEN, given, instance, jsonObject, optional, sameNumbers, sameOptional, typed } from './values.js';
 import type { TensorProperty } from './vocabulary.js';
 
 /** The fields of a Cartesian operation as the crate gave them: the rows of its matrix and its
@@ -92,10 +92,7 @@ function operationsInput(ops: readonly AnyCartesianOp[], name: string, operation
 
 /** The operations a caller passes as `name` to `operation`: an array of `CartesianOp`s. */
 function operationsArgument(value: unknown, name: string, operation: string): readonly AnyCartesianOp[] {
-  if (!Array.isArray(value)) {
-    throw new TypeError(`${operation}: ${name} must be an array of CartesianOps, not ${describe(value)}`);
-  }
-  return entriesOf(value).map(
+  return entriesOf(typed(value, 'array', name, operation)).map(
     (op, i) => instance(op, CartesianOp, `operation ${i} of ${name}`, operation) as AnyCartesianOp,
   );
 }
@@ -439,8 +436,10 @@ export class OrthogonalMatrix {
     const operation = 'OrthogonalMatrix.fromJSON';
     const fields = jsonObject(json, 'OrthogonalMatrix', '{ matrix, tolerance? }', operation);
     const matrix = Input.of(operation, (w) => w.rows(fields['matrix'], 'matrix', 'numbers'));
-    const tolerance = jsonTolerance(fields['tolerance'], operation);
-    return given(OrthogonalMatrix, call(() => native.orthogonal_matrix_new(matrix, tolerance, true)));
+    return given(
+      OrthogonalMatrix,
+      call(() => native.orthogonal_matrix_new(matrix, fields['tolerance'], true)),
+    );
   }
 
   /**
@@ -600,10 +599,13 @@ export class CartesianGroup<
     const operation = 'CartesianGroup.fromJSON';
     return within(operation, () => {
       const fields = jsonObject(json, 'CartesianGroup', '{ operations, tolerance? }', operation);
-      const operations = jsonParts(fields['operations'], 'operations', operation, CartesianOp.fromJSON);
+      const operations = jsonFilled(
+        jsonParts(fields['operations'], 'operations', operation, CartesianOp.fromJSON),
+        'operations',
+        operation,
+      );
       const ops = operationsInput(operations, 'operations', operation);
-      const tolerance = jsonTolerance(fields['tolerance'], operation);
-      const held = call(() => native.cartesian_group_new(ops, tolerance, true));
+      const held = call(() => native.cartesian_group_new(ops, fields['tolerance'], true));
       return given(CartesianGroup, held) as CartesianGroup<boolean | undefined>;
     });
   }
@@ -1176,11 +1178,11 @@ export function keyAndSetting<K extends PointGroupKey | AffineGroupKey>(
   fields: Record<string, unknown>,
   operation: string,
 ): { key: K; setting: Setting<K> | undefined } {
-  const key = jsonPart(fields['key'], 'key', operation, (k) =>
+  const key = jsonText(fields['key'], 'key', operation, (k) =>
     keyOf(family, call(() => native.key_of_result_from_json(family, k))),
   ) as K;
   const setting = jsonOptional(fields['setting'], (s) =>
-    jsonPart(s, 'setting', operation, (json) => Setting.fromJSON(type, json)),
+    jsonText(s, 'setting', operation, (json) => Setting.fromJSON(type, json)),
   );
   if (setting !== undefined && setting.key() !== key) {
     throw new RangeError(
@@ -1235,7 +1237,7 @@ function generatorsOf(value: unknown, key: PointGroupKey, operation: string): re
   const generated = new CartesianGroup(correspondence.map((i) => operations[i] as CartesianOp)).pointGroup()?.key();
   if (generated !== key) {
     throw new RangeError(
-      `${operation}: correspondence holds operations that generate ${String(key)}, not ${String(generated)}`,
+      `${operation}: correspondence holds operations that generate ${String(generated)}, not the group ${String(key)}`,
     );
   }
   return correspondence;

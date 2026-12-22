@@ -13,7 +13,7 @@ import { call } from './errors.js';
 import { Flat, Input } from './flat.js';
 import { Hkl, Uvw } from './indices.js';
 import type { Rational } from './rational.js';
-import { GIVEN, describe, given, instance, jsonObject, optional } from './values.js';
+import { GIVEN, given, instance, jsonObject, optional, typed } from './values.js';
 import { imageOf, pointInput, vectorInput } from './vectors.js';
 
 // The layer's own name: a published declaration writes the type out (`crates/MAPPING.md`,
@@ -90,10 +90,7 @@ export function operationsInput(ops: readonly AnyOp[], name: string, operation: 
 /** The list of operations `name` that a caller passes to `operation`, as the native module reads
  * it: a `TypeError` for a value that is no array or an entry that is no `SymOp`. */
 export function operationsArgument(value: unknown, name: string, operation: string): Float64Array {
-  if (!Array.isArray(value)) {
-    throw new TypeError(`${operation}: ${name} must be an array of SymOps, not ${describe(value)}`);
-  }
-  const ops = entriesOf(value).map((op, i) => instance(op, SymOp, `operation ${i} of ${name}`, operation) as AnyOp);
+  const ops = entriesOf(typed(value, 'array', name, operation)).map((op, i) => instance(op, SymOp, `operation ${i} of ${name}`, operation) as AnyOp);
   return operationsInput(ops, name, operation);
 }
 

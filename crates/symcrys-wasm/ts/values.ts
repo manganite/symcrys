@@ -37,7 +37,8 @@ interface Types {
 /** The value `name` of `operation`, an argument, an entry of one or a field of a JSON form, that is
  * to be of the type `type`: a `TypeError` where it is of another. Every array, boolean, number and
  * string that the layer checks is refused here, in the text of the native module for those it
- * checks (`src/boundary.rs`). */
+ * checks (`src/boundary.rs`), but for a vector or a point of a caller, which is taken in several
+ * types: its refusal names them all (`arrayInput` of `ts/vectors.ts`). */
 export function typed<K extends keyof Types>(value: unknown, type: K, name: string, operation: string): Types[K] {
   if (!IS[type](value)) {
     throw new TypeError(`${operation}: ${name} must be ${type === 'array' ? 'an' : 'a'} ${type}, not ${describe(value)}`);

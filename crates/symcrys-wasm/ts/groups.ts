@@ -7,7 +7,7 @@
 
 import * as native from '../pkg/symcrys_wasm.js';
 import type { HeldAffineGroup, HeldPointGroupMap } from '../pkg/symcrys_wasm.js';
-import { jsonParts, options as optionsOf } from './arguments.js';
+import { jsonFilled, jsonParts, options as optionsOf } from './arguments.js';
 import { changeOfFamily, correspondenceOf, keyAndSetting } from './cartesian.js';
 import { CoordinateChange } from './change.js';
 import { affineDescriptionsOf } from './descriptions.js';
@@ -92,7 +92,7 @@ export class AffineGroup {
     this.#held =
       args[0] === GIVEN
         ? (args[1] as HeldAffineGroup)
-        : call(() => native.affine_group_new(operationsArgument(args[0], 'the operations', 'AffineGroup'), false));
+        : call(() => native.affine_group_new(operationsArgument(args[0], 'the operations', 'AffineGroup')));
     Object.freeze(this);
   }
 
@@ -114,9 +114,7 @@ export class AffineGroup {
     const operation = 'AffineGroup.fromJSON';
     return within(operation, () => {
       const fields = jsonObject(json, 'AffineGroup', '{ operations }', operation);
-      const operations = jsonParts(fields['operations'], 'operations', operation, SymOp.fromJSON);
-      const ops = operationsInput(operations, 'operations', operation);
-      return given(AffineGroup, call(() => native.affine_group_new(ops, true)));
+      return groupOfField(fields, 'operations', operation);
     });
   }
 
@@ -343,6 +341,14 @@ export class AffineGroup {
   }
 }
 
+/** The group of the operations that the field `name` of a JSON form lists, which `operation`
+ * reads: their list holds the identity at least. */
+function groupOfField(fields: Record<string, unknown>, name: string, operation: string): AffineGroup {
+  const listed = jsonFilled(jsonParts(fields[name], name, operation, SymOp.fromJSON), name, operation);
+  const operations = operationsInput(listed, name, operation);
+  return given(AffineGroup, call(() => native.affine_group_new(operations, name)));
+}
+
 /** The map the native module holds (`HeldPointGroupMap`), the result of a call of the crate,
  * with the operations of the group whose map it is; taken as `unknown`, so that the declarations
  * name no type of the native module. */
@@ -402,8 +408,7 @@ export class PointGroupMap {
     const operation = 'PointGroupMap.fromJSON';
     return within(operation, () => {
       const fields = jsonObject(json, 'PointGroupMap', '{ group }', operation);
-      const ops = operationsInput(jsonParts(fields['group'], 'group', operation, SymOp.fromJSON), 'group', operation);
-      return given(AffineGroup, call(() => native.affine_group_new(ops, true))).pointGroupMap();
+      return groupOfField(fields, 'group', operation).pointGroupMap();
     });
   }
 

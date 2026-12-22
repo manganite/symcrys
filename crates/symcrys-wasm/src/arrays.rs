@@ -196,12 +196,33 @@ pub(crate) fn only_of(values: &str, n: usize, operation: &str) -> Refusal {
     ))
 }
 
+/// What a list of operations is to the caller, by which a refusal names its entries.
+#[derive(Clone, Copy)]
+pub(crate) enum Listed<'a> {
+    /// An argument: `operation 1`.
+    Argument,
+    /// The field of this name of a JSON form: `entry 1 of operations`.
+    Field(&'a str),
+}
+
+impl Listed<'_> {
+    /// The entry `i` of the list.
+    pub(crate) fn entry(self, i: usize) -> String {
+        match self {
+            Self::Argument => format!("operation {i}"),
+            Self::Field(name) => format!("entry {i} of {name}"),
+        }
+    }
+}
+
 /// The dimension of the operations of a list that `operation` makes a group of, all of one, each
-/// given by `dimension`: a `RangeError` for an empty list, which gives none, and for operations of
-/// different dimensions (decision 2), in one text for every group of a caller.
+/// given by `dimension`: a `RangeError` for an empty list, which gives none (of a JSON form the
+/// layer refuses it, `jsonFilled` of `ts/arguments.ts`), and for operations of different
+/// dimensions (decision 2), in one text for every group of a caller.
 pub(crate) fn dimension_of_list<T>(
     ops: &[T],
     dimension: impl Fn(&T) -> usize,
+    listed: Listed,
     operation: &str,
 ) -> Result<usize, Refusal> {
     let Some(first) = ops.first() else {
@@ -213,9 +234,11 @@ pub(crate) fn dimension_of_list<T>(
     let n = dimension(first);
     if let Some(i) = ops.iter().position(|op| dimension(op) != n) {
         return Err(Refusal::Range(format!(
-            "{operation}: operation {i} is of dimension {}, operation 0 of dimension {n}: the \
-             operations of a group are of one dimension",
-            dimension(&ops[i])
+            "{operation}: {} is of dimension {}, {} of dimension {n}: the operations of a group \
+             are of one dimension",
+            listed.entry(i),
+            dimension(&ops[i]),
+            listed.entry(0)
         )));
     }
     Ok(n)

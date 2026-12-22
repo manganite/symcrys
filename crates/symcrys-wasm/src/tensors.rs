@@ -15,7 +15,7 @@ use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
 
 use crate::arrays::{dimension_field, dimension_given, entries, numbers, only_of, other_dimension};
-use crate::boundary::{Refusal, count_result, index_of, number, tolerance};
+use crate::boundary::{Refusal, count_result, index_of, number, tolerance_name, tolerance_named};
 use crate::cartesian::{HeldOrthogonalMatrix, Orthogonal};
 use crate::flat::{Encode, Flat, Input, encode_fields};
 use crate::names::{
@@ -567,9 +567,10 @@ pub struct HeldTensor {
 /// default for none, and the number given.
 fn components_tolerance(
     value: &JsValue,
+    name: &str,
     operation: &'static str,
 ) -> Result<(Tolerance<Components>, Option<f64>), Refusal> {
-    let given = tolerance(value, operation)?;
+    let given = tolerance_named(value, name, operation)?;
     let t = given.map_or(Ok(Tolerance::default()), |t| {
         Tolerance::try_from(t).map_err(Refusal::of(operation))
     })?;
@@ -646,7 +647,7 @@ pub fn tensor_new(
         n => Some(dimension_given(n, operation)?),
     };
     let n = tensor_dimension(spec.rank().number(), components.len(), given, operation)?;
-    let (t, given) = components_tolerance(options_tolerance, operation)?;
+    let (t, given) = components_tolerance(options_tolerance, tolerance_name(from_json), operation)?;
     let tensor = match n {
         1 => Tensors::Line(tensor_made(spec, components, t, operation)?),
         2 => Tensors::Plane(tensor_made(spec, components, t, operation)?),
@@ -753,7 +754,7 @@ pub fn tensor_read_voigt(
     let spec = spec_given(rank, kind, intrinsic_symmetry, OPERATION)?;
     let voigt = voigt_given(voigt, OPERATION)?;
     let factors = factors_given(factors, OPERATION)?;
-    let (t, given) = components_tolerance(options_tolerance, OPERATION)?;
+    let (t, given) = components_tolerance(options_tolerance, tolerance_name(false), OPERATION)?;
     let tensor =
         Tensor::<3>::read_voigt_with(spec, &voigt, &factors, t).map_err(Refusal::of(OPERATION))?;
     Ok(HeldTensor {

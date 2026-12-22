@@ -480,14 +480,12 @@ class Package {
   }
 
   /** The signatures the declarations give the member, function or constructor that the cell of the
-   * row names; `undefined` for a cell of no one of these, and for a conversion whose counterpart
-   * is one signature of a constructor, whose own row names them all. */
+   * row names; `undefined` for a cell of no one of these. */
   signatures(row) {
     const constructor = /^`new (\w+)\(/.exec(row.cell);
     if (constructor !== null) {
       const symbol = this.symbols.get(constructor[1]);
-      if (symbol === undefined || row.rust.startsWith('impl ')) return undefined;
-      return this.checker.getTypeOfSymbol(symbol).getConstructSignatures();
+      return symbol === undefined ? undefined : this.checker.getTypeOfSymbol(symbol).getConstructSignatures();
     }
     const specs = readCell(row.cell);
     if (specs.length !== 1 || specs[0].kind !== 'member') return undefined;

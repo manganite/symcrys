@@ -338,10 +338,11 @@ export class OperationDescription {
    *
    * @throws TypeError where `json` is no object of the fields of their types; a `RangeError` for a
    * dimension other than 1, 2 or 3, an n beyond 0 to 255, an axis of another dimension, or fields
-   * of no point operation of the dimension, which the crate does not read back from the Seitz
-   * symbol it writes of them (a reflection without an axis, an identity with one, the zero
-   * direction, another n than that of the kind); a {@link SymcrysError} of the kind `Overflow` for
-   * an integer beyond ±(2⁵³ − 1); the errors of {@link Uvw.fromJSON}.
+   * that the crate does not read back from the Seitz symbol it writes of them: those of no point
+   * operation of the dimension (a reflection without an axis, an identity with one, the zero
+   * direction, another n than that of the kind), and an axis that is not written as the crate
+   * writes it, with coprime indices and one of them positive; a {@link SymcrysError} of the kind
+   * `Overflow` for an integer beyond ±(2⁵³ − 1); the errors of {@link Uvw.fromJSON}.
    * @example
    * ```ts
    * import { OperationDescription } from 'symcrys';
@@ -899,20 +900,6 @@ export const AffineOperationKind: {
     call(() => native.affine_operation_kind_parse(text)) as AffineOperationKind,
 });
 
-// `crates/MAPPING.md`, decision 22.
-/** The kind of the linear part of an operation of each kind, which has the kind of the operation
- * without its translation part. */
-const LINEAR_KINDS: { readonly [K in AffineOperationKind]: OperationKind } = {
-  Identity: 'Identity',
-  Translation: 'Identity',
-  Rotation: 'Rotation',
-  ScrewRotation: 'Rotation',
-  Inversion: 'Inversion',
-  Rotoinversion: 'Rotoinversion',
-  Reflection: 'Reflection',
-  GlideReflection: 'Reflection',
-};
-
 /** The description of an affine operation that the crate wrote next. */
 function readAffineDescription(r: Flat): AffineOperationDescription {
   const kind = r.text();
@@ -1073,13 +1060,12 @@ export class AffineOperationDescription {
    * JSON form of an `OperationDescription`, the location as that of `Coordinates`, the vectors as
    * those of `Rational`s.
    *
-   * @throws TypeError where `json` is no object of the fields of their types; a `RangeError` for
-   * parts that the crate never gives together: a linear part of another kind than the operation (a
-   * rotation of a glide reflection), a translation of no translation, a location of the identity or
-   * a translation, an intrinsic translation of no screw rotation or glide reflection, an inversion
-   * point of no rotoinversion, the absence of one of them that the kind has, parts of different
-   * dimensions; the errors of the `fromJSON` of `OperationDescription`, `Coordinates` and
-   * `Rational`.
+   * @throws TypeError where `json` is no object of the fields of their types; a `RangeError` for a
+   * linear part with time reversal and for parts that the crate never gives together: a translation
+   * of no translation, a location of the identity or a translation, an intrinsic translation of no
+   * screw rotation or glide reflection, an inversion point of no rotoinversion, the absence of one
+   * of them that the kind has, parts of different dimensions; the errors of the `fromJSON` of
+   * `OperationDescription`, `Coordinates` and `Rational`.
    * @example
    * ```ts
    * import { AffineOperationDescription, PlaneGroup } from 'symcrys';
@@ -1099,10 +1085,10 @@ export class AffineOperationDescription {
       );
       const k = call(() => native.affine_operation_kind_from_json(fields['kind'])) as AffineOperationKind;
       const linear = jsonPart(fields['linear'], 'linear', operation, OperationDescription.fromJSON);
-      const of = LINEAR_KINDS[k];
-      if (linear.kind !== of) {
+      // Of an affine operation without time reversal, the only one that is described.
+      if (linear.hasTimeReversal) {
         throw new RangeError(
-          `${operation}: linear is of the kind ${linear.kind}, and that of an operation of the kind ${k} is of the kind ${of}`,
+          `${operation}: hasTimeReversal of linear must be false: an affine operation is described without time reversal`,
         );
       }
       const dimension = linear.toJSON().dimension;

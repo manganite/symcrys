@@ -14,7 +14,7 @@ use wasm_bindgen::prelude::wasm_bindgen;
 
 use crate::affine::AffineDescriptionParts;
 use crate::analyses::{IdentifiedParts, entries, indices_result, is_face};
-use crate::arrays::{dimension_of_list, integers, of_value, only_of};
+use crate::arrays::{Listed, dimension_of_list, integers, of_value, only_of};
 use crate::boundary::{Refusal, index_of, number};
 use crate::flat::Flat;
 use crate::operations::{self, Given};
@@ -75,30 +75,33 @@ fn affine_made<const N: usize>(
     AffineGroup::new(&ops).map_err(Refusal::of(operation))
 }
 
-/// `new AffineGroup(operations)` and `AffineGroup.fromJSON(json)` (`from_json`): the group the
-/// operations generate modulo the lattice, held.
+/// `new AffineGroup(operations)`, and `AffineGroup.fromJSON(json)` and `PointGroupMap.fromJSON(json)`
+/// where `field` is the field of the JSON form that lists the operations: the group they generate
+/// modulo the lattice, held.
 ///
 /// # Errors
 ///
 /// A `TypeError` for an operation that is no affine operation without time reversal; a
 /// `RangeError` for an empty list, which gives no dimension, and operations of different
 /// dimensions; the crate's refusals.
+// wasm-bindgen passes an optional text by value only.
+#[allow(clippy::needless_pass_by_value)]
 #[wasm_bindgen]
 pub fn affine_group_new(
     #[wasm_bindgen(unchecked_param_type = "Float64Array")] operations: &[f64],
-    from_json: bool,
+    field: Option<String>,
 ) -> Result<HeldAffineGroup, JsValue> {
-    let operation = if from_json {
-        "AffineGroup.fromJSON"
-    } else {
-        "AffineGroup"
+    let (operation, listed) = match &field {
+        Some(name) => ("AffineGroup.fromJSON", Listed::Field(name)),
+        None => ("AffineGroup", Listed::Argument),
     };
     let ops = Given::list(operations, operation)?;
-    let n = dimension_of_list(&ops, Given::dimension, operation)?;
+    let n = dimension_of_list(&ops, Given::dimension, listed, operation)?;
     if let Some(i) = ops.iter().position(|op| op.kind() != (false, true)) {
         return Err(Refusal::Type(format!(
-            "{operation}: operation {i} is no operation of a group with translations: pass \
-             affine operations without time reversal"
+            "{operation}: {} is no operation of a group with translations: pass affine operations \
+             without time reversal",
+            listed.entry(i)
         ))
         .into());
     }

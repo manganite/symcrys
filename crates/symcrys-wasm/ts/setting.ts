@@ -45,7 +45,7 @@ import {
 } from './keys.js';
 import { operationsOf } from './operations.js';
 import type { AffineOp, PointOp, SymOp } from './operations.js';
-import { jsonIndices, jsonOnto, jsonPart, options as optionsOf } from './arguments.js';
+import { jsonIndices, jsonOnto, jsonText, options as optionsOf } from './arguments.js';
 import { affineDescriptionsOf, descriptionsOf, positionsOf } from './descriptions.js';
 import type {
   AffineOperationDescription,
@@ -149,8 +149,7 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
    * reads what {@link Setting.toString} writes back as the same setting.
    *
    * @throws TypeError where `type` is no class of keys with settings or `text` no string; a
-   * {@link SymcrysError} of the kind `Parse` for a text of no setting, `Ambiguous` for a symbol of
-   * several settings without the standard setting.
+   * {@link SymcrysError} of the kind `Parse` for a text of no setting.
    * @example
    * ```ts
    * import { CrystalClass, Setting } from 'symcrys';
@@ -1357,7 +1356,7 @@ export class FamilyGroupMap<F extends Exclude<CatalogueKey, BlackWhitePointGroup
       );
       familyOfType(type, groups, operation);
       const fields = jsonObject(json, 'FamilyGroupMap', '{ setting, correspondence }', operation);
-      const setting = jsonPart(fields['setting'], 'setting', operation, (s) => Setting.fromJSON(type, s));
+      const setting = jsonText(fields['setting'], 'setting', operation, (s) => Setting.fromJSON(type, s));
       // The operations of the setting, which the overloads of `operations` type per family.
       const order = (setting as unknown as Setting<CrystalClass>).operations().length;
       const correspondence = jsonIndices(fields['correspondence'], 'correspondence', order, operation);

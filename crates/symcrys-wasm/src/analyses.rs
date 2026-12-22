@@ -186,9 +186,10 @@ pub fn operation_description_parse(
 }
 
 /// `OperationDescription.fromJSON(json)`: the description, which the crate reads back from the
-/// Seitz symbol that it writes of the fields; a `RangeError` for fields of which it does not, those
+/// Seitz symbol that it writes of the fields; a `RangeError` for fields of which it does not: those
 /// of no point operation of the dimension (an axis of the identity, a reflection without one, the
-/// zero direction, another n than that of the kind).
+/// zero direction, another n than that of the kind), and an axis that the crate writes otherwise,
+/// its indices not coprime or none of them positive.
 fn description_made<const N: usize>(
     given: GivenDescription,
     operation: &'static str,
@@ -197,8 +198,8 @@ fn description_made<const N: usize>(
     let symbol = d.to_string();
     if symbol.parse::<OperationDescription<N>>().ok() != Some(d) {
         return Err(Refusal::Range(format!(
-            "{operation}: the fields are those of no point operation of dimension {N}: the crate \
-             writes them as {symbol}, which it does not read back as them"
+            "{operation}: the fields are not the description of a point operation of dimension {N} \
+             as the crate writes one: written as {symbol}, they do not read back as they are"
         )));
     }
     Flat::of(&DescriptionParts::of(&d, operation)?, operation)
@@ -209,8 +210,8 @@ fn description_made<const N: usize>(
 ///
 /// # Errors
 ///
-/// The refusals of the boundary for the fields, their types and the dimension, and for fields of
-/// no point operation of the dimension.
+/// The refusals of the boundary for the fields, their types and the dimension, and for fields that
+/// do not read back.
 #[wasm_bindgen]
 pub fn operation_description_from_json(
     #[wasm_bindgen(unchecked_param_type = "Float64Array")] json: &[f64],

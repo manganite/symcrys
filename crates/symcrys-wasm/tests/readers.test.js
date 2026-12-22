@@ -501,6 +501,53 @@ test('every refusal of a JSON form names each field and entry on the way as the 
   assert.deepEqual(readers.filter((name) => !covered.has(name)), []);
 });
 
+test('a list of operations that make no group names the entry as its form writes it', () => {
+  // The kinds, the dimensions and the count of the entries, which the native module and the layer
+  // check of the list as a whole: in a JSON form by the field, in a constructor as an argument.
+  const affine = SymOp.parse('x,y', { affine: true });
+  const point = SymOp.parse('x,y');
+  const line = SymOp.parse('x', { affine: true });
+  const plain = new CartesianOp([[1, 0], [0, 1]]);
+  const magnetic = new CartesianOp([[1, 0], [0, 1]], { timeReversal: false });
+  const one = new CartesianOp([[1]]);
+  const kind = 'is no operation of a group with translations: pass affine operations without time reversal';
+  const same = 'the operations of a group are of one dimension';
+  const reversal = 'the operations of a group are all without or all with time reversal';
+  const cases = [];
+  for (const [reader, field] of [[AffineGroup, 'operations'], [PointGroupMap, 'group']]) {
+    const read = (...ops) => () => reader.fromJSON(form({ [field]: ops }));
+    cases.push(
+      [read(affine, point), TypeError, `${reader.name}.fromJSON: entry 1 of ${field} ${kind}`],
+      [read(affine, line), RangeError, `${reader.name}.fromJSON: entry 1 of ${field} is of dimension 1, entry 0 of ${field} of dimension 2: ${same}`],
+      [read(), RangeError, `${reader.name}.fromJSON: ${field} holds at least one entry`],
+    );
+  }
+  const read = (...ops) => () => CartesianGroup.fromJSON(form({ operations: ops }));
+  cases.push(
+    [read(plain, magnetic), TypeError, `CartesianGroup.fromJSON: entry 1 of operations is given with time reversal, entry 0 of operations without: ${reversal}`],
+    [read(magnetic, plain), TypeError, `CartesianGroup.fromJSON: entry 1 of operations is given without time reversal, entry 0 of operations with: ${reversal}`],
+    [read(plain, one), RangeError, `CartesianGroup.fromJSON: entry 1 of operations is of dimension 1, entry 0 of operations of dimension 2: ${same}`],
+    [read(), RangeError, 'CartesianGroup.fromJSON: operations holds at least one entry'],
+    [() => new AffineGroup([affine, point]), TypeError, `AffineGroup: operation 1 ${kind}`],
+    [() => new AffineGroup([affine, line]), RangeError, `AffineGroup: operation 1 is of dimension 1, operation 0 of dimension 2: ${same}`],
+    [() => new CartesianGroup([plain, magnetic]), TypeError, `CartesianGroup: operation 1 is given with time reversal, operation 0 without: ${reversal}`],
+    [() => new CartesianGroup([plain, one]), RangeError, `CartesianGroup: operation 1 is of dimension 1, operation 0 of dimension 2: ${same}`],
+    [() => new AffineGroup([]), RangeError, 'AffineGroup: the list of operations is empty, and the dimension is that of the operations: pass at least the identity'],
+  );
+  for (const [f, type, message] of cases) assert.throws(f, new type(message), message);
+});
+
+test('the key and the setting of a form are refused by their field where they are no text', () => {
+  const g = form(cubic.siteSymmetry(new Hkl(0, 0, 1)).pointGroup());
+  for (const [f, message] of [
+    [() => Identified.fromJSON(CrystalClass, { ...g, key: 5 }), 'Identified.fromJSON: key must be a string, not number'],
+    [() => Identified.fromJSON(CrystalClass, { ...g, setting: null }), 'Identified.fromJSON: setting must be a string, not null'],
+    [() => FamilyGroupMap.fromJSON(CrystalClass, { setting: 4 }), 'FamilyGroupMap.fromJSON: setting must be a string, not number'],
+  ]) {
+    assert.throws(f, new TypeError(message));
+  }
+});
+
 test('a value read by a reader of its own is refused with the part of the form it stands in after the text', () => {
   const p2mg = PlaneGroup.of('p2mg').standardSetting();
   const position = form(cubic.symbolPositions()[0]);
@@ -571,9 +618,9 @@ test('the parts of a rational in a list are refused by the entry they are parts 
   );
 });
 
-test('fields of no point operation are refused as a description, which the crate reads back', () => {
+test('a description is read of the fields that the crate reads back from the symbol it writes of them', () => {
   const no = (n, symbol) =>
-    `the fields are those of no point operation of dimension ${n}: the crate writes them as ${symbol}, which it does not read back as them`;
+    `the fields are not the description of a point operation of dimension ${n} as the crate writes one: written as ${symbol}, they do not read back as they are`;
   const axis = (...indices) => ({ axis: { indices } });
   for (const [fields, message] of [
     // The zero direction, an axis of the identity, a reflection without its normal, an axis not
@@ -583,6 +630,7 @@ test('fields of no point operation are refused as a description, which the crate
     [{ kind: 'Identity', n: 1, ...axis(0, 1), dimension: 2 }, no(2, '1_01')],
     [{ kind: 'Reflection', n: 2, dimension: 2 }, no(2, 'm')],
     [{ kind: 'Rotation', n: 2, ...axis(0, 0, 2), dimension: 3 }, no(3, '2_002')],
+    [{ kind: 'Reflection', n: 2, ...axis(2, 0, 0), dimension: 3 }, no(3, 'm_200')],
     [{ kind: 'Rotation', n: 2, ...axis(0, 0, -1), dimension: 3 }, no(3, '2_00-1')],
     [{ kind: 'Rotation', n: 2, ...axis(0, 1), dimension: 2 }, no(2, '2_01')],
     [{ kind: 'Inversion', n: 1, dimension: 2 }, no(2, '-1')],
@@ -598,7 +646,7 @@ test('fields of no point operation are refused as a description, which the crate
       new RangeError(`OperationDescription.fromJSON: ${message}`),
     );
   }
-  // The linear part of an affine description: read by the same reader, and of its kind.
+  // The linear part of an affine description: read by the same reader, without time reversal.
   const glide = form(PlaneGroup.of('p2mg').standardSetting().describeOperations()[3]);
   assert.equal(glide.kind, 'GlideReflection');
   assert.throws(
@@ -606,9 +654,9 @@ test('fields of no point operation are refused as a description, which the crate
     new RangeError(`AffineOperationDescription.fromJSON: ${no(2, 'm')}; in linear`),
   );
   assert.throws(
-    () => AffineOperationDescription.fromJSON({ ...glide, linear: form(OperationDescription.parse('2', 2)) }),
+    () => AffineOperationDescription.fromJSON({ ...glide, linear: { ...glide.linear, hasTimeReversal: true } }),
     new RangeError(
-      'AffineOperationDescription.fromJSON: linear is of the kind Rotation, and that of an operation of the kind GlideReflection is of the kind Reflection',
+      'AffineOperationDescription.fromJSON: hasTimeReversal of linear must be false: an affine operation is described without time reversal',
     ),
   );
 });
@@ -645,7 +693,7 @@ test('a correspondence names the operations of a whole group, in every reader of
   const identified = (correspondence) => () => Identified.fromJSON(CrystalClass, { ...point, correspondence });
   assert.throws(
     identified([0, 0, 0, 0, 0, 0, 0, 0]),
-    new RangeError('Identified.fromJSON: correspondence maps onto each of the 8 operations of 4mm, not onto operation 1'),
+    new RangeError('Identified.fromJSON: correspondence must map onto each of the 8 operations of 4mm, and maps none onto operation 1'),
   );
   assert.throws(
     identified([0, 1, 2, 3, 4, 5, 6]),
@@ -667,7 +715,7 @@ test('a correspondence names the operations of a whole group, in every reader of
   );
   assert.throws(
     affine([0, 0, 0, 0, 0, 0, 0, 0]),
-    new RangeError('AffineIdentified.fromJSON: correspondence maps onto each of the 8 operations of c2mm, not onto operation 1'),
+    new RangeError('AffineIdentified.fromJSON: correspondence must map onto each of the 8 operations of c2mm, and maps none onto operation 1'),
   );
   // `CartesianIdentified`: the operations of a caller are any that generate the group.
   const fourfold = PlanePointGroup.of('4mm').standardSetting();
@@ -679,18 +727,18 @@ test('a correspondence names the operations of a whole group, in every reader of
     CartesianIdentified.fromJSON(PlanePointGroup, { ...form(generated), correspondence });
   assert.throws(
     cartesian([0, 0]),
-    new RangeError('CartesianIdentified.fromJSON: correspondence holds operations that generate 4mm, not 1'),
+    new RangeError('CartesianIdentified.fromJSON: correspondence holds operations that generate 1, not the group 4mm'),
   );
   assert.throws(
     cartesian([0, 1, 2, 3]),
-    new RangeError('CartesianIdentified.fromJSON: correspondence holds operations that generate 4mm, not 4'),
+    new RangeError('CartesianIdentified.fromJSON: correspondence holds operations that generate 4, not the group 4mm'),
   );
   // Of magnetic operations, by their time reversal too.
   const magnetic = form(MagneticPointGroup.of("4'").standardSetting().cartesianGroup().pointGroup());
   assert.equal(String(CartesianIdentified.fromJSON(MagneticPointGroup, magnetic).key()), "4'");
   assert.throws(
     () => CartesianIdentified.fromJSON(MagneticPointGroup, { ...magnetic, correspondence: [0, 1] }),
-    new RangeError("CartesianIdentified.fromJSON: correspondence holds operations that generate 4', not 2"),
+    new RangeError("CartesianIdentified.fromJSON: correspondence holds operations that generate 2, not the group 4'"),
   );
 });
 
@@ -868,7 +916,7 @@ test('the rows of a JSON form are read by one reader', () => {
   );
   assert.throws(
     () => TensorForm.fromJSON({ ...tensorForm, basis: [[1, 0]] }),
-    new RangeError('TensorForm.fromJSON: each row of basis has 3 numbers, one per component'),
+    new RangeError('TensorForm.fromJSON: row 0 of basis must hold 3 numbers, one per component, not 2'),
   );
   // A count of one is written as one.
   const polar = form(CrystalClass.of('6mm').standardSetting().tensorForm(TensorProperty.spec('Pyroelectric')));
@@ -878,7 +926,7 @@ test('the rows of a JSON form are read by one reader', () => {
   );
   assert.throws(
     () => TensorForm.fromJSON({ rank: 'Zero', basis: [[1, 0]], parameters: [[]], relations: [] }),
-    new RangeError('TensorForm.fromJSON: each row of basis has 1 number, one per component'),
+    new RangeError('TensorForm.fromJSON: row 0 of basis must hold 1 number, one per component, not 2'),
   );
   assert.throws(
     () => TensorForm.fromJSON({ ...polar, parameters: [[3]] }),

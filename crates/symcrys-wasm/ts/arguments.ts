@@ -112,6 +112,14 @@ export function jsonPart<T>(value: unknown, name: string, operation: string, rea
   return within(operation, () => read(value), name);
 }
 
+/** The part `name` of a JSON form that `operation` reads, a value whose own JSON form is a text (a
+ * key, a setting), that `read` reads: a `TypeError` for a value that is no string, named as every
+ * field is; the errors of `read` as those of {@link jsonPart}. */
+export function jsonText<T>(value: unknown, name: string, operation: string, read: (text: string) => T): T {
+  const text = typed(value, 'string', name, operation);
+  return within(operation, () => read(text), name);
+}
+
 /** The optional field `value` of a JSON form, read by `read`: none where it is absent. */
 export function jsonOptional<T>(value: unknown, read: (value: unknown) => T): T | undefined {
   return value === undefined ? undefined : read(value);
@@ -236,7 +244,7 @@ export function jsonOnto(images: readonly number[], order: number, group: string
   for (let i = 0; i < order; i++) {
     if (!reached.has(i)) {
       throw new RangeError(
-        `${operation}: correspondence maps onto each of the ${order} operations of ${group}, not onto operation ${i}`,
+        `${operation}: correspondence must map onto each of the ${order} operations of ${group}, and maps none onto operation ${i}`,
       );
     }
   }
@@ -327,12 +335,6 @@ export function jsonRows(value: unknown, name: string, operation: string): reado
   const row = (xs: unknown, of: string): readonly number[] =>
     jsonList(xs, of, operation, (x, entry) => jsonNumber(x, entry, operation));
   return jsonList(value, name, operation, row, 'row');
-}
-
-/** The field `tolerance` of a JSON form that `operation` reads, a number that the crate validates,
- * or none where it is absent: a `TypeError` for a value of another type. */
-export function jsonTolerance(value: unknown, operation: string): number | undefined {
-  return jsonOptional(value, (t) => typed(t, 'number', 'tolerance', operation));
 }
 
 /** The string of one character `name` of a JSON form: a `TypeError` for a value that is no string,

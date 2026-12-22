@@ -433,7 +433,7 @@ test('a refusal of one kind of argument has one text in every function that take
   ]) {
     const e = caught(() => f(SymOp.parse('x')));
     assert.equal(Object.getPrototypeOf(e), TypeError.prototype);
-    assert.equal(e.message, `${operation}: the operations must be an array of SymOps, not an instance of SymOp`);
+    assert.equal(e.message, `${operation}: the operations must be an array, not an instance of SymOp`);
   }
   // A dimension that is no 1, 2 or 3, negative ones included.
   for (const [f, operation] of [

@@ -120,10 +120,11 @@ Each section below holds one table with four columns:
     counts the signatures that it gives the member (the declarations of the npm package; in
     Python the overloads of the stub of a native class or of the source of a class of the layer,
     one for a member without overloads) and requires the signatures of the cell to be those
-    declared and those listed, no more and no fewer, and so refuses more signatures of a member
-    or a constructor than a cell of one signature names, but for a conversion whose counterpart is
-    one signature of a constructor, whose own row names them all (`impl From<TensorSpec> for
-    MagneticTensorSpec`). A line of a
+    declared and those listed, no more and no fewer, of a cell of one signature as well, of a
+    member and of a constructor; in Python but for a conversion whose counterpart is one signature
+    of a constructor, whose own row names them all (`impl From<TensorSpec> for
+    MagneticTensorSpec`). What has no cell of a row has no signatures to compare: the counterpart
+    of a trait (`Rational.parse`) and an item of the bindings only (`fromJSON`). A line of a
     row that is not bound, or whose cell names one signature, is refused (the line of the row
     covers its signatures). The test of the npm package also requires each receiver that the
     declarations type (`this: Setting<…>`) to be one that the cell names, of the key types the
@@ -1590,8 +1591,9 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
     the dimension of the family, and Cartesian operations in the site-symmetry group of a site that
     is no Cartesian direction, a point in floating point; another number of moments of a magnetic
     Wyckoff position than of its coordinates, or a moment that is no square matrix of their
-    dimension; a linear part of an affine description of another kind than its operation (a
-    rotation of a glide reflection); a correspondence onto a family group that does not map onto
+    dimension; a linear part of an affine description with time reversal (one of another kind
+    than its operation is taken, as the crate has no question that tells them apart); a
+    correspondence onto a family group that does not map onto
     each of its operations, one of an `Identified` or an `AffineIdentified` that does not name each
     operation of the group once, and one of a `CartesianIdentified`, of whose group a caller gives
     any operations that generate it, that names operations of which the crate makes another group;
@@ -1609,9 +1611,10 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
     with the unit, part of its JSON form. The JSON form of an `OperationDescription`
     holds the fields and the dimension, which the identity and the inversion do not show; the crate
     makes a description of a caller from its text only, so that `fromJSON` takes the fields that
-    the crate reads back from the Seitz symbol it writes of them, and refuses all others, which are
-    those of no point operation of the dimension, with a `RangeError` (a reflection without its
-    normal, an identity with an axis, the zero direction, an n that is not that of the kind).
+    the crate reads back from the Seitz symbol it writes of them, and refuses all others with a
+    `RangeError`: those of no point operation of the dimension (a reflection without its normal, an
+    identity with an axis, the zero direction, an n that is not that of the kind), and an axis that
+    is not written as the crate writes it, with coprime indices and one of them positive.
     A refusal of a JSON form names a field as the form writes it (`linear`, not `the linear part`),
     an entry of a list `entry 1 of operations` and a row of a matrix `row 0 of basis`, in every
     reader, those of the values with a constructor included. A method of space only (`DirectionElements.rotation`)

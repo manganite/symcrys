@@ -8,7 +8,7 @@
 
 import * as native from '../pkg/symcrys_wasm.js';
 import type { HeldOrthogonalMatrix, HeldTensor } from '../pkg/symcrys_wasm.js';
-import { jsonIndices, jsonList, jsonPart, jsonRows, jsonTolerance, options as optionsOf } from './arguments.js';
+import { jsonIndices, jsonList, jsonPart, jsonRows, options as optionsOf } from './arguments.js';
 import { heldMatrixOf } from './cartesian.js';
 import type { OrthogonalMatrix } from './cartesian.js';
 import { call, within } from './errors.js';
@@ -777,9 +777,13 @@ export function tensorFormOf(data: Float64Array): TensorForm {
  * of `length` entries, one per component: a `RangeError` for another length. */
 function componentRows(value: unknown, name: string, length: number, operation: string): readonly (readonly number[])[] {
   const all = jsonRows(value, name, operation);
-  if (all.some((row) => row.length !== length)) {
-    throw new RangeError(`${operation}: each row of ${name} has ${counted(length, 'number')}, one per component`);
-  }
+  all.forEach((row, i) => {
+    if (row.length !== length) {
+      throw new RangeError(
+        `${operation}: row ${i} of ${name} must hold ${counted(length, 'number')}, one per component, not ${row.length}`,
+      );
+    }
+  });
   return all;
 }
 
@@ -1082,7 +1086,7 @@ export class Tensor {
             spec.intrinsicSymmetry(),
             components,
             fields['dimension'],
-            jsonTolerance(fields['tolerance'], operation),
+            fields['tolerance'],
             true,
           ),
         ),

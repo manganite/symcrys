@@ -18,9 +18,10 @@ use wasm_bindgen::prelude::wasm_bindgen;
 
 use crate::analyses::{GivenSite, SiteRest, entries, indices_result};
 use crate::arrays::{
-    dimension, dimension_of_list, number_rows, numbers, only_of, square, square_of_value, vector,
+    Listed, dimension, dimension_of_list, number_rows, numbers, only_of, square, square_of_value,
+    vector,
 };
-use crate::boundary::{Refusal, count_result, tolerance};
+use crate::boundary::{Refusal, count_result, tolerance, tolerance_name, tolerance_named};
 use crate::flat::{Encode, Flat, Input, encode_fields};
 use crate::names::Member;
 use crate::operations::Reversal;
@@ -128,12 +129,24 @@ impl GivenOp {
 /// a `RangeError` for an empty list, which gives no dimension, and for operations of different
 /// dimensions; a `TypeError` for a list that mixes operations without and with time reversal
 /// (decision 4).
-fn kind_of_list(ops: &[GivenOp], operation: &'static str) -> Result<(usize, bool), Refusal> {
-    let n = dimension_of_list(ops, GivenOp::dimension, operation)?;
+fn kind_of_list(
+    ops: &[GivenOp],
+    listed: Listed,
+    operation: &'static str,
+) -> Result<(usize, bool), Refusal> {
+    let n = dimension_of_list(ops, GivenOp::dimension, listed, operation)?;
     let magnetic = ops.first().is_some_and(GivenOp::is_magnetic);
-    if ops.iter().any(|op| op.is_magnetic() != magnetic) {
+    if let Some(i) = ops.iter().position(|op| op.is_magnetic() != magnetic) {
+        let (this, first) = if magnetic {
+            ("without", "with")
+        } else {
+            ("with", "without")
+        };
         return Err(Refusal::Type(format!(
-            "{operation}: the operations of a group are all without or all with time reversal"
+            "{operation}: {} is given {this} time reversal, {} {first}: the operations of a group \
+             are all without or all with time reversal",
+            listed.entry(i),
+            listed.entry(0)
         )));
     }
     Ok((n, magnetic))
@@ -292,9 +305,10 @@ impl DescriptionParts {
 /// none.
 fn operations_tolerance(
     value: &JsValue,
+    name: &str,
     operation: &'static str,
 ) -> Result<(Tolerance<Operations>, Option<f64>), Refusal> {
-    match tolerance(value, operation)? {
+    match tolerance_named(value, name, operation)? {
         None => Ok((Tolerance::default(), None)),
         Some(t) => Ok((
             Tolerance::try_from(t).map_err(Refusal::of(operation))?,
@@ -310,7 +324,7 @@ fn described<const N: usize, T: Reversal>(
     operation: &'static str,
 ) -> Result<Vec<f64>, Refusal> {
     let op = given.typed::<N, T>("the operation", operation)?;
-    let (t, _) = operations_tolerance(options_tolerance, operation)?;
+    let (t, _) = operations_tolerance(options_tolerance, tolerance_name(false), operation)?;
     let d = op.describe_with(t).map_err(Refusal::of(operation))?;
     Flat::of(&DescriptionParts::of(&d), operation)
 }
@@ -384,7 +398,7 @@ pub fn orthogonal_matrix_new(
     };
     let rows = number_rows(matrix, operation)?;
     let n = dimension(rows.len(), name, operation)?;
-    let (t, given) = operations_tolerance(options_tolerance, operation)?;
+    let (t, given) = operations_tolerance(options_tolerance, tolerance_name(from_json), operation)?;
     let matrix = match n {
         1 => Orthogonal::Line(orthogonal(rows, name, t, operation)?),
         2 => Orthogonal::Plane(orthogonal(rows, name, t, operation)?),
@@ -546,14 +560,14 @@ pub fn cartesian_group_new(
     #[wasm_bindgen(unchecked_param_type = "unknown")] options_tolerance: &JsValue,
     from_json: bool,
 ) -> Result<HeldCartesianGroup, JsValue> {
-    let operation = if from_json {
-        "CartesianGroup.fromJSON"
+    let (operation, listed) = if from_json {
+        ("CartesianGroup.fromJSON", Listed::Field("operations"))
     } else {
-        "CartesianGroup"
+        ("CartesianGroup", Listed::Argument)
     };
     let ops = GivenOp::list(operations, "the operations", operation)?;
-    let (n, magnetic) = kind_of_list(&ops, operation)?;
-    let (t, _) = operations_tolerance(options_tolerance, operation)?;
+    let (n, magnetic) = kind_of_list(&ops, listed, operation)?;
+    let (t, _) = operations_tolerance(options_tolerance, tolerance_name(from_json), operation)?;
     let group = by_op_kind!(n, magnetic, group_made(ops, t, operation))?;
     Ok(HeldCartesianGroup { group })
 }
@@ -972,7 +986,7 @@ pub fn site_symmetry_cartesian_point_group(
     let fields = Input::read(site_symmetry, OPERATION, |r| {
         Ok((r.numbers(), SiteRest::read_from(r, GivenOp::read_from)?))
     })?;
-    let (n, magnetic) = kind_of_list(&fields.1.group, OPERATION)?;
+    let (n, magnetic) = kind_of_list(&fields.1.group, Listed::Argument, OPERATION)?;
     let found = match (n, magnetic) {
         (1, false) => identified(
             site_given::<1, NonMagnetic>(fields, OPERATION)?
