@@ -9,8 +9,8 @@ use crate::tolerances::{Operations, Tolerance};
 /// called names after itself.
 const OPERATION: &str = "orthogonal matrix";
 
-/// An orthogonal matrix that leads from one right-handed Cartesian frame to another, such as that
-/// of a surface: its rows are the new axes in the old frame.
+/// An orthogonal matrix that leads from one Cartesian frame to another, such as that of a surface:
+/// its rows are the new axes in the old frame.
 ///
 /// It turns a property tensor into the new frame ([`Tensor::rotated`](crate::Tensor::rotated)). It
 /// is a rotation or, with a determinant −1, a rotation combined with a reflection
