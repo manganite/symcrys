@@ -510,6 +510,17 @@ impl Error {
     }
 }
 
+/// `what` followed by the names it may be, each written by its `Display`: `a unique axis: a, b
+/// or c`; `what` alone where there are none.
+pub(crate) fn one_of<T: fmt::Display>(what: &str, names: impl IntoIterator<Item = T>) -> String {
+    let names: Vec<String> = names.into_iter().map(|name| name.to_string()).collect();
+    match &names[..] {
+        [] => what.to_string(),
+        [one] => format!("{what}: {one}"),
+        [rest @ .., last] => format!("{what}: {} or {last}", rest.join(", ")),
+    }
+}
+
 /// The result of `body`, run by the public method `operation`: an error that leaves it names
 /// that method, whatever it calls inside, so that a caller reads the method it called.
 pub(crate) fn named<T>(operation: &'static str, body: impl FnOnce() -> Result<T>) -> Result<T> {

@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import {
+  AxialSystem,
   BodyCentredTetragonalCell,
   BravaisLattice,
   CellAngle,
@@ -181,7 +182,7 @@ test('the lattice systems hold the Bravais lattices of ITA 2016 Table 1.3.4.1', 
 
 test('the text forms are those of the crate, for every member', async () => {
   const found = await members();
-  const withText = { CellAngle, CellParameter, BravaisLattice, PlaneBravaisLattice, CellChoice, UniqueAxis, OrthorhombicSetting, RhombohedralSetting };
+  const withText = { CellAngle, CellParameter, BravaisLattice, PlaneBravaisLattice, CellChoice, UniqueAxis, AxialSystem, OrthorhombicSetting, RhombohedralSetting };
   for (const [type, functions] of Object.entries(withText)) {
     for (const { name, value } of found.get(type)) {
       assert.equal(functions.format(name), value, `${type} ${name}`);
@@ -210,6 +211,12 @@ test('the text forms are those of the crate, for every member', async () => {
     expected: 'a Bravais lattice: aP, mP, mS, oP, oS, oI, oF, tP, tI, hP, hR, cP, cI or cF',
   });
   throwsKind(() => CellChoice.parse('4'), 'Parse');
+  assert.equal(AxialSystem.parse(' Rhombohedral  Axes '), 'Rhombohedral');
+  throwsKind(() => AxialSystem.parse('rhombohedral'), 'Parse', {
+    operation: 'AxialSystem.parse',
+    input: 'rhombohedral',
+    expected: 'an axial system: hexagonal axes or rhombohedral axes',
+  });
 });
 
 test('the defaults are the standard cells and settings of the crate', () => {

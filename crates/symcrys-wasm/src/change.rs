@@ -10,7 +10,7 @@ use wasm_bindgen::prelude::wasm_bindgen;
 use crate::arrays::{
     by_dimension, dimension_given, number_rows, other_dimension, rational_rows, square, vector,
 };
-use crate::boundary::{Refusal, tolerance};
+use crate::boundary::{Refusal, text, tolerance};
 use crate::flat::{Encode, Flat, Input};
 use crate::vectors::{Coefficients, Fixed, Image, direct, reciprocal};
 
@@ -216,6 +216,65 @@ pub fn coordinate_change_identity(
         2 => identity::<2>(OPERATION),
         _ => identity::<3>(OPERATION),
     }?)
+}
+
+/// `CoordinateChange.parse(text)`.
+fn parsed<const N: usize>(text: &str, operation: &'static str) -> Result<Vec<f64>, Refusal> {
+    let change: CoordinateChange<N> = text.parse().map_err(Refusal::of(operation))?;
+    result(&change, operation)
+}
+
+/// `CoordinateChange.parse(text)`: the change the crate reads, in the first of the dimensions 1,
+/// 2 and 3 in which it reads the text, as `Coordinates.parse` reads coordinates (no text is read
+/// in two; `crates/MAPPING.md`, decision 4).
+///
+/// # Errors
+///
+/// The refusals of the boundary; for a text read in no dimension, the crate's refusal of it in
+/// the dimension of the number of its basis vectors, the entries it separates by commas before a
+/// `;`, 1 to 3, and of any other number in three dimensions (decision 4).
+#[wasm_bindgen]
+pub fn coordinate_change_parse(
+    #[wasm_bindgen(unchecked_param_type = "string")] input: &JsValue,
+) -> Result<Vec<f64>, JsValue> {
+    const OPERATION: &str = "CoordinateChange.parse";
+    let input = text(input, "the text", OPERATION)?;
+    let read = [parsed::<1>, parsed::<2>, parsed::<3>];
+    if let Some(change) = read.iter().find_map(|f| f(&input, OPERATION).ok()) {
+        return Ok(change);
+    }
+    // The dimension of the refusal, by the count of `crates/MAPPING.md`, decision 4; it decides
+    // nothing that the crate reads.
+    let basis = input.split(';').next().unwrap_or(&input);
+    let n = match basis.split(',').count() {
+        n @ 1..=3 => n,
+        _ => 3,
+    };
+    Ok(read[n - 1](&input, OPERATION)?)
+}
+
+/// `toString()` of `CoordinateChange`.
+fn written<const N: usize>(this: Given, operation: &'static str) -> Result<String, Refusal> {
+    Ok(this.change::<N>(operation)?.to_string())
+}
+
+/// `toString()` of `CoordinateChange`: the crate's text.
+///
+/// # Errors
+///
+/// The refusals of the boundary and of [`CoordinateChange::new`] for an instance that is none.
+#[wasm_bindgen]
+pub fn coordinate_change_to_string(
+    #[wasm_bindgen(unchecked_param_type = "Float64Array")] change: &[f64],
+) -> Result<String, JsValue> {
+    const OPERATION: &str = "CoordinateChange.toString";
+    let this = Given::read(change, OPERATION)?;
+    Ok(by_dimension!(
+        this.dimension(),
+        "the linear part",
+        OPERATION,
+        written(this, OPERATION)
+    )?)
 }
 
 /// `inverseLinearPart()`.

@@ -4,9 +4,9 @@
 //! A key reads every symbol that names its group: the key, the short or full symbol of a setting
 //! with or without spaces, the short symbol by the rule (`32'1`), and what its family adds: the
 //! Schoenflies symbol of a point group of three dimensions (`C3i` and `S6` alike), the spellings
-//! of print (`m3m`, `m'-3`, `21'/m`, `1'`; `pa2mg`), the short symbols of International Tables
-//! (1952) of the plane groups (`pmg`). A setting reads the same symbols but the Schoenflies one,
-//! which names no setting, followed after a comma by a qualifier where its family has them
+//! of print (`m3m`, `m'-3`, `21'/m`, `1'`; `pa2mg`), and names in common use that are not those of
+//! ITC (GUIDE.md §2; `pmg` for the plane group `p2mg`, `p2` for the frieze group `p211`). A setting
+//! reads the same symbols but the Schoenflies one, which names no setting, followed after a comma by a qualifier where its family has them
 //! (`3 2, rhombohedral axes`). The type decides the reading: the crystal classes never read a symbol
 //! with time reversal, `"32"` read as a magnetic point group is the white group, and a lattice
 //! letter is lower case, as ITC prints it, so that `P2mg` names no plane group.
@@ -43,6 +43,78 @@ pub(crate) fn is_minus(c: char) -> bool {
 /// or a word processor.
 pub(crate) fn is_overbar_after(c: char) -> bool {
     matches!(c, '\u{304}' | '\u{305}' | '\u{af}')
+}
+
+/// Linear forms in letters in the spelling of the crate, read from the spellings of print and
+/// typesetting (`docs/conventions.md`, "Text form of operations", "Text form of changes of
+/// coordinates"): white space dropped, a minus sign or hyphen as `-`, an overbar over one of the
+/// letters of `letters` (`x̄`, `c̄`, a mark after the letter, or a letter with a macron, `ā`, `ȳ`
+/// and `ū`) as a minus sign before its term. `None` where white space stands between a digit and a
+/// digit or a letter, which it would join into one number or one term (`1 2`, `1 y`), or before an
+/// overbar, which would mark the character before the space; and where an overbar stands where it
+/// negates no term. It takes time linear in the length of the text: a run of white space is
+/// passed once.
+pub(crate) fn normalised(text: &str, letters: &[&str]) -> Option<String> {
+    let chars: Vec<char> = text.chars().collect();
+    let mut out = String::with_capacity(text.len());
+    let mut i = 0;
+    while i < chars.len() {
+        let c = chars[i];
+        i += 1;
+        if c.is_whitespace() {
+            // The run of white space, passed once, and the character after it.
+            while i < chars.len() && chars[i].is_whitespace() {
+                i += 1;
+            }
+            let before = out.chars().last();
+            let after = chars.get(i);
+            let joins = before.is_some_and(|b| b.is_ascii_digit())
+                && after.is_some_and(char::is_ascii_alphanumeric);
+            if joins || after.is_some_and(|&a| is_overbar_after(a)) {
+                return None;
+            }
+        } else if is_minus(c) {
+            out.push('-');
+        } else if is_overbar_after(c) {
+            negate_last_term(&mut out, letters)?;
+        } else if let Some(letter) = match c {
+            // The letters with a macron, canonically equivalent to the letter followed by the
+            // combining macron U+0304; only those of the reader, so that another one stays the
+            // character it is and is refused as the reader refuses it.
+            '\u{101}' => Some('a'),
+            '\u{233}' => Some('y'),
+            '\u{16b}' => Some('u'),
+            _ => None,
+        }
+        .filter(|&l| letters.iter().any(|ls| ls.contains(l)))
+        {
+            out.push(letter);
+            negate_last_term(&mut out, letters)?;
+        } else {
+            out.push(c);
+        }
+    }
+    Some(out)
+}
+
+/// An overbar over the term that ends `out`, a letter of `letters` with its coefficient: the term
+/// negated, `-` put before it where it has no sign, a `+` before it turned into `-`. `None` where
+/// the overbar stands over no such term or over a term with a minus sign.
+fn negate_last_term(out: &mut String, letters: &[&str]) -> Option<()> {
+    let letter = out
+        .chars()
+        .last()
+        .filter(|&c| letters.iter().any(|l| l.contains(c)))?;
+    let coefficient = &out[..out.len() - letter.len_utf8()];
+    let start = coefficient
+        .trim_end_matches(|c: char| c.is_ascii_digit() || c == '/')
+        .len();
+    match out[..start].chars().last() {
+        None | Some(',' | '[' | '(') => out.insert(start, '-'),
+        Some('+') => out.replace_range(start - 1..start, "-"),
+        Some(_) => return None,
+    }
+    Some(())
 }
 
 /// Where [`spell`] writes an overbar.
@@ -229,18 +301,16 @@ pub(crate) trait ReadingFamily: SymbolFamily + Choices + fmt::Display {
     /// What a symbol of the family is, for the message of an error.
     const EXPECTED: &'static str;
 
+    /// The names in common use for a group that are not, or no longer, its symbols in ITC, by
+    /// group, read as its standard setting and never written (GUIDE.md §2).
+    const COMMON_NAMES: &'static [(Self, &'static [&'static str])] = &[];
+
     /// The index of the family, built once by [`Index::new`].
     fn index() -> &'static Index<Self>;
 
     /// Another printed spelling of a key, as the key, where the family has one.
     fn key_spelling(_compact: &str) -> Option<String> {
         None
-    }
-
-    /// Further symbols of the standard setting of a group, still in use (the short symbols of
-    /// International Tables (1952) of the plane groups).
-    fn former_symbols(_group: Self) -> &'static [&'static str] {
-        &[]
     }
 
     /// Symbols that name a group but no setting, in every spelling read (the Schoenflies symbols).
@@ -255,8 +325,8 @@ pub(crate) trait ReadingFamily: SymbolFamily + Choices + fmt::Display {
 }
 
 /// The symbols of a family of groups, indexed once: every short, full (without spaces) and rule
-/// symbol of a setting, every key and former symbol with the settings it names, the symbols that
-/// name a group only, and the Shubnikov symbols with their groups.
+/// symbol of a setting, every key and name in common use with the settings it names, the
+/// symbols that name a group only, and the Shubnikov symbols with their groups.
 pub(crate) struct Index<K> {
     settings: HashMap<String, Vec<(K, usize)>>,
     keys: HashMap<String, K>,
@@ -282,7 +352,12 @@ impl<K: ReadingFamily> Index<K> {
                     .collect();
                 if i == 0 {
                     names.push(key.clone());
-                    names.extend(K::former_symbols(g).iter().map(ToString::to_string));
+                    let common = K::COMMON_NAMES.iter().filter(|(h, _)| *h == g);
+                    names.extend(
+                        common
+                            .flat_map(|(_, names)| *names)
+                            .map(ToString::to_string),
+                    );
                 }
                 names.sort();
                 names.dedup();
@@ -500,14 +575,14 @@ fn read_setting<K: ReadingFamily>(text: &str) -> Result<Setting<K>> {
             K::Choice::read(qualifier).ok_or_else(|| Error::Parse {
                 operation: OPERATION,
                 input: text.to_string(),
-                expected: match K::Choice::QUALIFIERS {
-                    Some(qualifiers) => format!(
-                        "a symbol, and after a comma a qualifier of the family: {qualifiers}"
+                expected: if K::Choice::qualified().next().is_some() {
+                    crate::error::one_of(
+                        "a symbol, and after a comma a qualifier of the family",
+                        K::Choice::qualified().filter_map(Choice::qualifier),
                     )
-                    .into(),
-                    None => {
-                        "the symbol of a setting without a qualifier: the family has none".into()
-                    }
+                    .into()
+                } else {
+                    "the symbol of a setting without a qualifier: the family has none".into()
                 },
             })?,
         ),
@@ -545,7 +620,7 @@ fn read_setting<K: ReadingFamily>(text: &str) -> Result<Setting<K>> {
 /// where the full symbol alone names another setting.
 fn setting_text<K: ReadingFamily>(setting: Setting<K>) -> String {
     let full = setting.full_symbol();
-    match K::Choice::of(setting).text() {
+    match K::Choice::of(setting).qualifier() {
         Some(qualifier) if read_setting::<K>(full) != Ok(setting) => format!("{full}, {qualifier}"),
         _ => full.to_string(),
     }
@@ -590,7 +665,8 @@ impl<K: family::ReadsSymbols> FromStr for Setting<K> {
     /// short or full symbol, with or without spaces, its short symbol by the rule (`32'1` for the
     /// standard setting of `32'`), or the key of the group for the standard setting (`312`,
     /// `1 1 2`, `32`; `3m1`, `31m`, `3m`; `p 1 m 1`, `pm`; `p2mg`), in the spellings the key reads
-    /// (`m3m`, `m'-3`, `21'/m`, `pmg`, `pa2mg`); for a crystal class and a magnetic point group
+    /// (`m3m`, `m'-3`, `21'/m`, `pa2mg`) and by the names in common use that it reads (`pmg`, `p2`
+    /// for `p211`); for a crystal class and a magnetic point group
     /// followed after a comma by a qualifier, `hexagonal axes`, `rhombohedral axes` or
     /// `unique axis` with `a`, `b` or `c`, its words separated by any white space, in any case
     /// (`docs/conventions.md`, "Settings"). Of the settings the symbol names, the text gives the
