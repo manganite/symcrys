@@ -31,7 +31,7 @@ groups, in which time reversal is combined with the operations of F outside a su
 symcrys has the 122 types of magnetic point groups of three dimensions, `MagneticPointGroup`: 32
 white groups, the crystal classes, 32 grey groups and 58 black-and-white groups. The black-and-white
 groups alone are the values of `BlackWhitePointGroup`, a key type of their own that turns into a
-magnetic point group.
+magnetic point group. [Magnetic point groups](magnetic-point-groups.md) shows them.
 
 The reference of the crate cites the print sources of each family, in the module of the family:
 <a href="rust/symcrys/crystal_classes/index.html">crystal classes</a>,

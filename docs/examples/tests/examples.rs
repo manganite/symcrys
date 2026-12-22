@@ -184,6 +184,74 @@ const EXAMPLES: &[(&str, &str)] = &[
     ),
     ("same_numbers", env!("CARGO_BIN_EXE_same_numbers")),
     ("kinds_of_errors", env!("CARGO_BIN_EXE_kinds_of_errors")),
+    // The chapter "Magnetic point groups".
+    (
+        "magnetic_groups_of_a_class",
+        env!("CARGO_BIN_EXE_magnetic_groups_of_a_class"),
+    ),
+    (
+        "family_and_unitary_subgroup",
+        env!("CARGO_BIN_EXE_family_and_unitary_subgroup"),
+    ),
+    (
+        "magnetic_operations",
+        env!("CARGO_BIN_EXE_magnetic_operations"),
+    ),
+    (
+        "magnetic_operation_text",
+        env!("CARGO_BIN_EXE_magnetic_operation_text"),
+    ),
+    (
+        "black_white_settings",
+        env!("CARGO_BIN_EXE_black_white_settings"),
+    ),
+    (
+        "magnetic_site_symmetry",
+        env!("CARGO_BIN_EXE_magnetic_site_symmetry"),
+    ),
+    (
+        "magnetic_positions",
+        env!("CARGO_BIN_EXE_magnetic_positions"),
+    ),
+    (
+        "moments_on_the_axis",
+        env!("CARGO_BIN_EXE_moments_on_the_axis"),
+    ),
+    (
+        "magnetic_point_group_of_a_crystal",
+        env!("CARGO_BIN_EXE_magnetic_point_group_of_a_crystal"),
+    ),
+    // The chapter "Property tensors".
+    ("tensor_kinds", env!("CARGO_BIN_EXE_tensor_kinds")),
+    ("tensor_form", env!("CARGO_BIN_EXE_tensor_form")),
+    (
+        "form_in_two_settings",
+        env!("CARGO_BIN_EXE_form_in_two_settings"),
+    ),
+    (
+        "magnetoelectric_forms",
+        env!("CARGO_BIN_EXE_magnetoelectric_forms"),
+    ),
+    (
+        "second_harmonic_tensors",
+        env!("CARGO_BIN_EXE_second_harmonic_tensors"),
+    ),
+    (
+        "allowed_properties",
+        env!("CARGO_BIN_EXE_allowed_properties"),
+    ),
+    (
+        "properties_of_a_space_group",
+        env!("CARGO_BIN_EXE_properties_of_a_space_group"),
+    ),
+    (
+        "piezoelectric_tensor_of_quartz",
+        env!("CARGO_BIN_EXE_piezoelectric_tensor_of_quartz"),
+    ),
+    (
+        "stiffness_along_a_direction",
+        env!("CARGO_BIN_EXE_stiffness_along_a_direction"),
+    ),
 ];
 
 #[test]

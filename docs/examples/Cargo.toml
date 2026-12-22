@@ -429,3 +429,113 @@ name = "kinds_of_errors"
 path = "kinds_of_errors.rs"
 test = false
 doctest = false
+
+# The chapter "Magnetic point groups".
+[[bin]]
+name = "magnetic_groups_of_a_class"
+path = "magnetic_groups_of_a_class.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "family_and_unitary_subgroup"
+path = "family_and_unitary_subgroup.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "magnetic_operations"
+path = "magnetic_operations.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "magnetic_operation_text"
+path = "magnetic_operation_text.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "black_white_settings"
+path = "black_white_settings.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "magnetic_site_symmetry"
+path = "magnetic_site_symmetry.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "magnetic_positions"
+path = "magnetic_positions.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "moments_on_the_axis"
+path = "moments_on_the_axis.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "magnetic_point_group_of_a_crystal"
+path = "magnetic_point_group_of_a_crystal.rs"
+test = false
+doctest = false
+
+# The chapter "Property tensors".
+[[bin]]
+name = "tensor_kinds"
+path = "tensor_kinds.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "tensor_form"
+path = "tensor_form.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "form_in_two_settings"
+path = "form_in_two_settings.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "magnetoelectric_forms"
+path = "magnetoelectric_forms.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "second_harmonic_tensors"
+path = "second_harmonic_tensors.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "allowed_properties"
+path = "allowed_properties.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "properties_of_a_space_group"
+path = "properties_of_a_space_group.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "piezoelectric_tensor_of_quartz"
+path = "piezoelectric_tensor_of_quartz.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "stiffness_along_a_direction"
+path = "stiffness_along_a_direction.rs"
+test = false
+doctest = false

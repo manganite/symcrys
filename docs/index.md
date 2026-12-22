@@ -21,6 +21,8 @@ operations
 lattices
 point-groups
 groups-with-translations
+magnetic-point-groups
+tensors
 numbers
 conventions
 reference/index
