@@ -395,7 +395,7 @@ impl TryFrom<u8> for CellChoice {
 /// A cell of a monoclinic lattice: its unique axis and cell choice.
 ///
 /// It has no text form: print gives no symbol for all of its cells, and the crate makes up
-/// none (ITA 2016 Table 1.5.1.1, pp. 77–80, names them in words).
+/// none (ITA 2016 Table 1.5.1.1, p. 77, names them by the unique axis and the cell choice).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
@@ -505,7 +505,7 @@ impl FromStr for OrthorhombicSetting {
 /// A cell of an `oI` or `oF` lattice.
 ///
 /// It has no text form: print gives no symbol for all of its cells, and the crate makes up
-/// none (ITA 2016 Table 1.5.1.1, pp. 77–78, names them in words).
+/// none (ITA 2016 Table 1.5.1.1, pp. 77–78, gives them by their centring or their basis vectors).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]

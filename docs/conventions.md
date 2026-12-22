@@ -580,7 +580,8 @@ Part 7, "Symmetry operations").
   `glide`, `rotation`, `screw`, `rotoinversion` and `inversion centre`. It reads, in any case, as
   well the names of the kind that ITA Table 1.2.3.1 (p. 20) and Table 2.1.2.1 (p. 145) print in
   one, two and three dimensions (`mirror plane`, `reflection line`, `rotation point`, `centre of
-  symmetry`).
+  symmetry`), without what tells elements of one kind apart: the adjective of a glide plane
+  ('Axial', 'Diamond') and the order n of an axis.
 
 ## Indices
 
@@ -625,9 +626,10 @@ Part 7, "Symmetry operations").
 - **Text form of a cell.** A cell that ITA Table 1.5.1.1 (pp. 77–79) names by a symbol is
   written by that symbol in ASCII (`C1`, `F2`, `H3`, `D1`, `R1`), the conventional and the
   primitive cell by `conventional` and `primitive`; the symbol is read in any case and with the
-  subscript of print (`C₁`). The cells of an `hR` lattice, of a centred orthorhombic lattice and of
-  a monoclinic lattice, and a cell of a lattice as a whole (`LatticeCell`), have no text form:
-  print gives no symbol for all of them, and the crate makes up none.
+  subscript of print (`C₁`). The types that hold any cell of an `hR` lattice (`RhombohedralCell`),
+  of a centred orthorhombic lattice (`CentredOrthorhombicCell`), of a monoclinic lattice
+  (`MonoclinicCell`) or of every lattice (`LatticeCell`) have no text form: print gives no symbol
+  for all of their cells, and the crate makes up none.
 - **P read from floating point.** An entry of P is the fraction it is written to rounding
   ("Fractions written to rounding"), else the simplest fraction within the tolerance of
   `Operations`, whose denominator must be at most Q, the largest q with q³ · tolerance ≤ 1 (46 at

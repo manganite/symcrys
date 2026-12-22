@@ -1,8 +1,7 @@
 //! The names that ITA 2016 prints for the types of symmetry operations, their senses of rotation and
 //! the symmetry elements, as the transcriptions give them: the types of isometries and the senses
-//! of rotation of § 1.2.1 (pp. 12–13),
-//! the symmetry elements of space of Table 1.2.3.1 (p. 20) and those of one, two and three
-//! dimensions of Table 2.1.2.1 (p. 145). One reader for every test.
+//! of rotation of § 1.2.1 (pp. 12–13), the symmetry elements of space of Table 1.2.3.1 (p. 20) and
+//! those of one, two and three dimensions of Table 2.1.2.1 (p. 145). One reader for every test.
 
 use super::markdown::{Document, Table};
 

@@ -507,8 +507,8 @@ class TripleHexagonalCell(_Written, _Read, _Default):
 class PrimitiveTetragonalCell(_Written, _Read, _Default):
     """A cell of a ``tP`` lattice (ITA 2016 Table 1.5.1.1, p. 78): the conventional cell P, the
     standard, or the C-centred cell C₁ (a′ = a − b, b′ = a + b) or C₂, C₁ turned by the fourfold
-    rotation about c. Its value is its text, ``conventional`` or ``primitive`` or the symbol of the table in
-    ASCII (``C1``), which the class reads in any case and with the subscripts of print (``C₁``).
+    rotation about c. Its value is its text, ``conventional`` or the symbol of the table in ASCII
+    (``C1``), which the class reads in any case and with the subscripts of print (``C₁``).
 
     The crate's ``PrimitiveTetragonalCell``: <https://docs.rs/symcrys/latest/symcrys/lattices/enum.PrimitiveTetragonalCell.html>.
 
@@ -529,8 +529,9 @@ class PrimitiveTetragonalCell(_Written, _Read, _Default):
 class BodyCentredTetragonalCell(_Written, _Read, _Default):
     """A cell of a ``tI`` lattice (ITA 2016 Table 1.5.1.1, pp. 77–78): the conventional cell I,
     the standard, the F-centred cell F₁ (a′ = a − b, b′ = a + b) or F₂, F₁ turned by the fourfold
-    rotation about c, or the primitive cell t − a, t − b, t − c with t = (a + b + c)/2. Its value is its text, ``conventional`` or ``primitive`` or the symbol of the table in
-    ASCII (``C1``), which the class reads in any case and with the subscripts of print (``C₁``).
+    rotation about c, or the primitive cell t − a, t − b, t − c with t = (a + b + c)/2. Its value is
+    its text, ``conventional``, ``primitive`` or the symbol of the table in ASCII (``F1``), which the
+    class reads in any case and with the subscripts of print (``F₁``).
 
     The crate's ``BodyCentredTetragonalCell``: <https://docs.rs/symcrys/latest/symcrys/lattices/enum.BodyCentredTetragonalCell.html>.
 
@@ -553,8 +554,9 @@ class HexagonalCell(_Written, _Read, _Default):
     """A cell of an ``hP`` lattice (ITA 2016 Table 1.5.1.1, pp. 78–79): the conventional cell P,
     the standard; the orthohexagonal C-centred cells C₁, C₂, C₃; the triple hexagonal cells H₁,
     H₂, H₃; the triple rhombohedral cells D₁, D₂. The second and third of each kind are the first
-    turned by the sixfold rotation about c, D₂ by the twofold. Its value is its text, ``conventional`` or ``primitive`` or the symbol of the table in
-    ASCII (``C1``), which the class reads in any case and with the subscripts of print (``C₁``).
+    turned by the sixfold rotation about c, D₂ by the twofold. Its value is its text,
+    ``conventional`` or the symbol of the table in ASCII (``C1``), which the class reads in any
+    case and with the subscripts of print (``C₁``).
 
     The crate's ``HexagonalCell``: <https://docs.rs/symcrys/latest/symcrys/lattices/enum.HexagonalCell.html>.
 

@@ -65,9 +65,9 @@ class SymmetryElementKind(_Written, _Read, _Ordered):
     1.2.3.1, pp. 20–21): a mirror, a glide line or plane, a rotation point or axis, a screw axis,
     a rotoinversion axis or a centre of inversion, in this order. Its value is a word of one of
     the printed names of the kind, the same in every dimension (``mirror``, ``inversion
-    centre``); the class reads it in any case, and every name of the kind that ITA 2016 Tables
+    centre``); the class reads it in any case, and the names of the kind that ITA 2016 Tables
     1.2.3.1 (p. 20) and 2.1.2.1 (p. 145) print (``mirror plane``, ``mirror line``, ``rotation
-    point``, …).
+    point``, …), without the adjective of a glide plane and the order of an axis.
 
     The crate's ``SymmetryElementKind``: <https://docs.rs/symcrys/latest/symcrys/enum.SymmetryElementKind.html>.
 

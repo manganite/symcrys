@@ -108,8 +108,9 @@ impl std::fmt::Display for SymmetryElementKind {
 impl std::str::FromStr for SymmetryElementKind {
     type Err = Error;
 
-    /// Reads the word as [`Display`](std::fmt::Display) writes it, and every name of the kind
-    /// that ITA 2016 Table 1.2.3.1 (p. 20) and Table 2.1.2.1 (p. 145) print: `mirror plane` or
+    /// Reads the word as [`Display`](std::fmt::Display) writes it, and the names of the kind
+    /// that ITA 2016 Table 1.2.3.1 (p. 20) and Table 2.1.2.1 (p. 145) print, without the adjective
+    /// of a glide plane (`'Axial'`) and the order of an axis (`n-fold`): `mirror plane` or
     /// `reflection plane`, `mirror line` or `reflection line`, `mirror point` or `reflection
     /// point`, `glide plane`, `glide line`, `rotation axis`, `rotation point`, `screw axis`,
     /// `rotoinversion axis`, `centre` and `centre of symmetry`; its words separated by any white

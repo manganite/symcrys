@@ -145,10 +145,10 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
   `FromStr` reads it in any case and with white space around it, and the second name where print
   gives one: `anorthic` for the triclinic crystal system (Table 1.4.1.1, p. 45), crystal family
   and lattice system, and for the crystal families of the plane the name of the family of space
-  (`monoclinic` for the oblique one). In
-  Python the value of each member is its text, which `str()` writes and the class reads; in
-  TypeScript `format` and `parse` of each. With the feature `serde` they are written in this text
-  form and read as `FromStr` reads it; the texts written are those of before (`"trigonal"`).
+  (`monoclinic` for the oblique one). In Python the value of each member is its text, which
+  `str()` writes and the class reads; in TypeScript `format` and `parse` of each. With the feature
+  `serde` they are written in this text form and read as `FromStr` reads it; the texts written are
+  those of before (`"trigonal"`).
 
 - Text forms of the kinds of operations and of symmetry elements, of the senses of rotation and
   of the cells that print names by symbols (`Display` and `FromStr`), read in any case and with
@@ -162,9 +162,10 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     rotation.
   - `SymmetryElementKind` writes a word of one of the printed names of the kind, the same in
     every dimension: `mirror`, `glide`, `rotation`, `screw`, `rotoinversion`, `inversion centre`. It
-    reads as well every name of the kind that ITA 2016 Table 1.2.3.1 (p. 20) and Table 2.1.2.1
+    reads as well the names of the kind that ITA 2016 Table 1.2.3.1 (p. 20) and Table 2.1.2.1
     (p. 145) print in one, two and three dimensions (`mirror plane`, `reflection line`, `mirror
-    point`, `glide line`, `rotation point`, `screw axis`, `centre of symmetry`, …).
+    point`, `glide line`, `rotation point`, `screw axis`, `centre of symmetry`, …), without the
+    adjective of a glide plane and the order of an axis.
   - `TripleHexagonalCell`, `PrimitiveTetragonalCell`, `BodyCentredTetragonalCell`,
     `HexagonalCell` and `CentredCubicCell` write `conventional`, `primitive` or the symbol that
     ITA 2016 Table 1.5.1.1 (pp. 77–79) gives the cell, in ASCII (`C1`, `F2`, `H3`, `D1`, `R1`),

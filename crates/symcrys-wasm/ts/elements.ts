@@ -89,8 +89,9 @@ export const SymmetryElementKind: {
   format(x: SymmetryElementKind): string;
   /**
    * The member whose text form {@link SymmetryElementKind.format} writes, read in any case, and
-   * every name of the kind that ITA 2016 Tables 1.2.3.1 (p. 20) and 2.1.2.1 (p. 145) print (`mirror
-   * plane`, `mirror line`, `rotation point`, `centre of symmetry`, …).
+   * the names of the kind that ITA 2016 Tables 1.2.3.1 (p. 20) and 2.1.2.1 (p. 145) print (`mirror
+   * plane`, `mirror line`, `rotation point`, `centre of symmetry`, …), without the adjective of a
+   * glide plane and the order of an axis.
    *
    * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
    * any other text.
