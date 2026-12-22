@@ -6,23 +6,21 @@ and every question about operations, positions, directions or faces is asked of 
 settings of a group are those that ITC prints and those that the conventions of the crate derive
 from them, numbered from 1; setting 1 is the ITC standard setting. Another cell of the same lattice
 is no setting of its own but a [change of coordinates](operations.md#changes-of-coordinates). Which
-settings each group
-has, how the further ones are derived, and their order, are stated in the conventions,
-["Settings"](conventions.md#settings).
+settings each group has, how the further ones are derived, and their order, are stated in the
+conventions, ["Settings"](conventions.md#settings).
 
 ## The settings of a group
 
 A setting has its number, its short and its full Hermann–Mauguin symbol, and knows whether it is
 the standard setting. The positions of the full symbol, separated by spaces, follow the symmetry
 directions of the coordinate system of the setting; how the symbols are written is stated in the
-conventions,
-["Symbols"](conventions.md#symbols),
-"Full symbols" and "Short symbols". Several settings of a group can share one short symbol: those
-of a monoclinic class, those of `3` and `-3`, and the standard setting and the setting with
-rhombohedral axes of a trigonal grey or black-and-white group (`32'`). So the settings of a crystal
-class or of a magnetic point group also tell their axes: the unique axis of a monoclinic setting,
-and the axes, hexagonal or rhombohedral, of a trigonal or hexagonal one. The settings of a
-hexagonal group all have hexagonal axes; the settings of the other groups have neither.
+conventions, ["Symbols"](conventions.md#symbols), "Full symbols" and "Short symbols". Several
+settings of a group can share one short symbol: those of a monoclinic class, those of `3` and `-3`,
+and the standard setting and the setting with rhombohedral axes of a trigonal grey or
+black-and-white group (`32'`). So the settings of a crystal class or of a magnetic point group also
+tell their axes: the unique axis of a monoclinic setting, and the axes, hexagonal or rhombohedral,
+of a trigonal or hexagonal one. The settings of a hexagonal group all have hexagonal axes; the
+settings of the other groups have neither.
 
 ```{example} settings_of_a_group
 ```
@@ -31,15 +29,14 @@ hexagonal group all have hexagonal axes; the settings of the other groups have n
 
 The positions of a symbol are the sets of symmetry directions of the [coordinate system of the
 setting](lattices.md#the-conventional-coordinate-system-of-a-setting), counted from 1. With
-hexagonal axes they are c, the set ⟨100⟩ and the set ⟨1-10⟩, so that
-the twofold axes of `321` lie along the second set and those of `312` along the third. A setting of
-a point group gives each position with the entry of the symbol along it and, for each direction of
-the set, the elements along it: in every dimension the direction and whether a mirror is normal to
-it, in space also the highest rotation and the highest rotoinversion about it. The entry is that of
-the symbol along every set, the `1`s that fix an orientation included (the plane point group `m`
-has `m` along [10] and `1` along [01]), and the parts of the full symbol that are no position, the
-rotation point of a plane symbol and the `1'` of a grey group, have none; the reference of the crate
-states this at
+hexagonal axes they are c, the set ⟨100⟩ and the set ⟨1-10⟩, so that the twofold axes of `321` lie
+along the second set and those of `312` along the third. A setting of a point group gives each
+position with the entry of the symbol along it and, for each direction of the set, the elements
+along it: in every dimension the direction and whether a mirror is normal to it, in space also the
+highest rotation and the highest rotoinversion about it. The entry is that of the symbol along every
+set, the `1`s that fix an orientation included (the plane point group `m` has `m` along [10] and `1`
+along [01]), and the parts of the full symbol that are no position, the rotation point of a plane
+symbol and the `1'` of a grey group, have none; the reference of the crate states this at
 <a href="rust/symcrys/struct.SymbolPosition.html">the positions of a symbol</a>.
 
 ```{example} symbol_positions
@@ -138,11 +135,11 @@ standard setting `3 2 1`; `-3 2/m` needs none, as no other setting of `-3m` has 
 The qualifiers are those of the headings of ITA, `hexagonal axes`, `rhombohedral axes`,
 `unique axis b` and `unique axis c`, and `unique axis a` alike. A text is the key, the short or the
 full symbol of a setting in the Hermann–Mauguin [spellings that a key is read
-in](families.md#reading-a-symbol) (the overbar and
-the prime as print and typesetting write them, `m3m`, names in common use such as `pmg`
-for the plane group `p2mg`), with or without spaces, and its qualifier in any case
-and with any white space. A Schoenflies symbol names a group but none of its settings, and is
-refused as the text of a setting. Every setting is read back from its text as the same setting.
+in](families.md#reading-a-symbol) (the overbar and the prime as print and typesetting write them,
+`m3m`, names in common use such as `pmg` for the plane group `p2mg`), with or without spaces, and
+its qualifier in any case and with any white space. A Schoenflies symbol names a group but none of
+its settings, and is refused as the text of a setting. Every setting is read back from its text as
+the same setting.
 
 ```{example} setting_text
 ```
@@ -177,17 +174,15 @@ reads it in the family given as the first argument. `toJSON()` writes the text a
 ## The change from the standard setting
 
 The [change of coordinates](operations.md#changes-of-coordinates) of a setting from the standard
-setting is a pair (P, p) of exact
-fractions: the columns of P are the basis vectors of the setting in the basis of the standard
-setting, (a′, b′, c′) = (a, b, c)·P, and p is its origin in the coordinates of the standard
-setting. The operations of the standard setting, changed by it, are the operations of the setting;
-the change of the standard setting is the identity. In the example, `312` has the basis of the
-triple hexagonal cell H₁ of the standard setting `321`, a′ = a − b, b′ = a + 2b, c′ = c, and the
-setting with rhombohedral axes the basis of the primitive rhombohedral cell of the obverse triple
-hexagonal cell R₁, a′ = (2a + b + c)/3, b′ = (−a + b + c)/3, c′ = (−a − 2b + c)/3. The changes of
-every setting are stated in the conventions,
-["Settings"](conventions.md#settings),
-and the rows of print behind them in
+setting is a pair (P, p) of exact fractions: the columns of P are the basis vectors of the setting
+in the basis of the standard setting, (a′, b′, c′) = (a, b, c)·P, and p is its origin in the
+coordinates of the standard setting. The operations of the standard setting, changed by it, are the
+operations of the setting; the change of the standard setting is the identity. In the example, `312`
+has the basis of the triple hexagonal cell H₁ of the standard setting `321`, a′ = a − b, b′ = a +
+2b, c′ = c, and the setting with rhombohedral axes the basis of the primitive rhombohedral cell of
+the obverse triple hexagonal cell R₁, a′ = (2a + b + c)/3, b′ = (−a + b + c)/3, c′ = (−a − 2b +
+c)/3. The changes of every setting are stated in the conventions,
+["Settings"](conventions.md#settings), and the rows of print behind them in
 <a href="rust/symcrys/struct.Setting.html#method.change_from_standard">the reference of the
 crate</a>.
 

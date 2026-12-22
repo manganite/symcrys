@@ -24,7 +24,7 @@ extensions = [
     "examples",
     "references",
     "exported_data",
-    "overbars",
+    "combining_marks",
 ]
 
 source_suffix = {".md": "markdown"}

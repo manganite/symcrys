@@ -118,15 +118,14 @@ exact point.
 ## Fractions read from floating-point numbers
 
 A [change of coordinates](operations.md#changes-of-coordinates) is exact, also where its numbers
-[come in floating point](operations.md#reading-floating-point-numbers),
-from a file or another program: each is read as a fraction. The number is a fraction written to rounding where it
-lies within 10⁻⁹ of a fraction with a denominator of at most 1000, and a number that is none is
-refused rather than approximated. The two bounds hold whatever the tolerance; their reasons are
-stated in the conventions,
-["Fractions written to rounding"](conventions.md#fractions-written-to-rounding).
-An entry of the matrix of a change that is no such fraction is read within a tolerance as well, so
-that 0.666667 is 2/3 there; that rule is stated in
-["Changes of coordinates"](conventions.md#changes-of-coordinates).
+[come in floating point](operations.md#reading-floating-point-numbers), from a file or another
+program: each is read as a fraction. The number is a fraction written to rounding where it lies
+within 10⁻⁹ of a fraction with a denominator of at most 1000, and a number that is none is refused
+rather than approximated. The two bounds hold whatever the tolerance; their reasons are stated in
+the conventions, ["Fractions written to rounding"](conventions.md#fractions-written-to-rounding). An
+entry of the matrix of a change that is no such fraction is read within a tolerance as well, so that
+0.666667 is 2/3 there; that rule is stated in ["Changes of
+coordinates"](conventions.md#changes-of-coordinates).
 
 ```{warning}
 A third written to one, two or three decimals is not refused but read as that decimal: 0.333 is
@@ -183,15 +182,13 @@ compared, and there are five kinds:
 | Components     | a tensor given by its components, which must have its intrinsic symmetry                                                                               | the difference of two components that the symmetry makes equal, relative to the largest component of the tensor                                                                                                                |
 
 The exact measure of each kind, its bound and the reasons are stated in the conventions,
-["Tolerances"](conventions.md#tolerances).
-A tolerance is used as it is given, and a difference counts as none where it is below the tolerance,
-not where it is equal to it.
+["Tolerances"](conventions.md#tolerances). A tolerance is used as it is given, and a difference
+counts as none where it is below the tolerance, not where it is equal to it.
 
 Some input is refused by a fixed bound, which no tolerance changes: a number that is no fraction
 written to rounding, as an origin shift (above), and a cell or basis that is nearly flat, whose
-volume is at most 10⁻⁶ of the product of its edges
-(the conventions, ["Tolerances"](conventions.md#tolerances),
-"Degenerate input").
+volume is at most 10⁻⁶ of the product of its edges (the conventions,
+["Tolerances"](conventions.md#tolerances), "Degenerate input").
 
 ### Near a tolerance
 
@@ -236,12 +233,11 @@ least tolerance that the group takes for a direction.
 A group restricts the parameters of its cell, such as to equal edges or angles of 90° or 120°
 ([Lattices and the classifications, "The parameters of a cell and their
 restrictions"](lattices.md#the-parameters-of-a-cell-and-their-restrictions)), and those of a
-measured cell meet the
-restrictions only within their error. In the example two edges of a square cell are measured as
-4.000 and 4.002, a relative difference of 5·10⁻⁴; the fourfold rotation changes the metric by 10⁻³,
-and a tolerance above that takes the cell. An angle measured as 90.1° or 120.1° for 90° or 120°
-changes it by 3.5·10⁻³, twice 0.1° in radians. The Wyckoff distances are then those in the cell as
-measured.
+measured cell meet the restrictions only within their error. In the example two edges of a square
+cell are measured as 4.000 and 4.002, a relative difference of 5·10⁻⁴; the fourfold rotation changes
+the metric by 10⁻³, and a tolerance above that takes the cell. An angle measured as 90.1° or 120.1°
+for 90° or 120° changes it by 3.5·10⁻³, twice 0.1° in radians. The Wyckoff distances are then those
+in the cell as measured.
 
 ```{example} tolerance_of_a_cell
 ```

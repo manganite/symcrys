@@ -14,9 +14,9 @@ ITA classifies groups and lattices in several ways, and symcrys keeps four of th
 crystal system of a point group, the lattice system of a lattice, the crystal family that joins
 the two, and the conventional coordinate system of a setting. What each is of, what it decides and
 its print sources are stated in the conventions,
-["Classifications"](conventions.md#classifications).
-They are easily confused, because their names overlap: "hexagonal" names a crystal system, a
-crystal family, a lattice system and a kind of axes. The section ["The class -3m in the four
+["Classifications"](conventions.md#classifications). They are easily confused, because their names
+overlap: "hexagonal" names a crystal system, a crystal family, a lattice system and a kind of axes.
+The section ["The class -3m in the four
 classifications"](#the-class--3m-in-the-four-classifications) below reads them for one class.
 
 ## Crystal systems and crystal families
@@ -142,9 +142,8 @@ of a setting name. Every setting of a hexagonal class has hexagonal axes; only t
 have settings on rhombohedral axes as well. On the coordinate system depend the symmetry directions
 along which the symbol of the setting reads, the restrictions on the parameters of its cell, its
 Cartesian basis and, on hexagonal axes, the Bravais–Miller [indices of directions and
-faces](point-groups.md#directions-and-faces). The
-conventions state the rule and its print sources and work through the examples shown here, `-3m`
-on its two axes and `321` beside `312`,
+faces](point-groups.md#directions-and-faces). The conventions state the rule and its print sources
+and work through the examples shown here, `-3m` on its two axes and `321` beside `312`,
 ["Classifications"](conventions.md#classifications).
 
 The setting `-3 2/m 1` of `-3m` has hexagonal axes, the setting `-3 2/m` rhombohedral axes: the
@@ -158,8 +157,7 @@ Hexagonal axes have three sets of symmetry directions. A trigonal class with two
 mirrors, `32`, `3m` or `-3m`, writes its symbol along all three, `3` and `-3` along the first only:
 the twofold axes of `32` lie along the second set in the setting `321` and along the third in
 `312` ([Settings, "The positions of a symbol"](settings.md#the-positions-of-a-symbol)). Both
-settings have the same
-crystal system and the same coordinate system.
+settings have the same crystal system and the same coordinate system.
 
 ```{example} trigonal_twofold_axes
 ```
@@ -266,7 +264,7 @@ that are conventionally taken non-acute, as ITA Table 2.1.1.1 (p. 143) gives the
 computes them from the metric tensors that the operations keep. They belong to the coordinate
 system of the setting, not to a lattice system: the example gives them for every setting of each
 holohedry, with its crystal system and its axes. Of `2/m`, the setting with the unique axis a is one
-that [the conventions](conventions.md#settings) derive from those ITA prints.
+that the conventions, ["Settings"](conventions.md#settings), derive from those ITA prints.
 
 The two settings of `-3m` on hexagonal axes, `-3 2/m 1` and `-3 1 2/m`, have the same restrictions,
 but only the first occurs with a lattice hR described on hexagonal axes, in its triple obverse
@@ -314,21 +312,19 @@ degrees, and `non_acute_angles`. `str()` writes a `CellParameter` or a `CellAngl
 A lattice of two or three dimensions has infinitely many bases (ITA § 1.3.2.1, p. 22). A basis of
 a lattice of N dimensions, 1 ≤ N ≤ 3, is one of them: N vectors in Cartesian coordinates, the
 columns of its matrix. It is made from the parameters of a cell, in the Cartesian system of the
-conventions,
-["Cartesian frame"](conventions.md#cartesian-frame),
-from its matrix, or for a setting of a point group in the [Cartesian frame of the
-setting](operations.md#the-cartesian-frame-of-a-setting). A basis
-gives its metric tensor, its reciprocal basis (a_i · a*_j = δ_ij, without the factor 2π of
-physics), the Cartesian vectors of directions and of the normals of faces, the angles between
-them, and its parameters. It also tells which operations of a list lie in the Bravais group of the
-lattice it spans, the integer matrices W that keep its metric G, WᵀGW = G (ITA § 1.3.3.1, p. 29),
-within a tolerance whose measure the conventions state,
-["Metric of a cell"](conventions.md#metric-of-a-cell);
-how it is chosen for a measured cell is shown in [Numbers, tolerances and errors, "Choosing a
-tolerance"](numbers.md#choosing-a-tolerance).
-That is the lattice the basis spans, not a centred lattice described in the same cell: the triple
-hexagonal cell of a lattice hR, taken as a basis, spans a lattice hP, whose metric all 24
-operations of `6/mmm` keep, while only the 12 of the holohedry `-3m` map the lattice hR onto itself.
+conventions, ["Cartesian frame"](conventions.md#cartesian-frame), from its matrix, or for a setting
+of a point group in the [Cartesian frame of the
+setting](operations.md#the-cartesian-frame-of-a-setting). A basis gives its metric tensor, its
+reciprocal basis (a_i · a*_j = δ_ij, without the factor 2π of physics), the Cartesian vectors of
+directions and of the normals of faces, the angles between them, and its parameters. It also tells
+which operations of a list lie in the Bravais group of the lattice it spans, the integer matrices W
+that keep its metric G, WᵀGW = G (ITA § 1.3.3.1, p. 29), within a tolerance whose measure the
+conventions state, ["Metric of a cell"](conventions.md#metric-of-a-cell); how it is chosen for a
+measured cell is shown in [Numbers, tolerances and errors, "Choosing a
+tolerance"](numbers.md#choosing-a-tolerance). That is the lattice the basis spans, not a centred
+lattice described in the same cell: the triple hexagonal cell of a lattice hR, taken as a basis,
+spans a lattice hP, whose metric all 24 operations of `6/mmm` keep, while only the 12 of the
+holohedry `-3m` map the lattice hR onto itself.
 
 In the example all 24 operations of `6/mmm` keep the metric of a hexagonal cell, and only four keep
 that of a cell with a ≠ b. The last basis is the primitive cell of the lattice cF that ITA Table
@@ -392,14 +388,12 @@ cells C₁–C₃ and the triple hexagonal cells H₁–H₃ of hP, and the trip
 in the obverse and the reverse setting. The basis of a cell is given in the conventional cell of
 the standard setting, and the change from one cell of a lattice to another is computed exactly, as
 a [change of coordinates](operations.md#changes-of-coordinates) (P, 0) written by its basis vectors
-and origin. How the
-cells are named and written is stated in the conventions,
-["Changes of coordinates"](conventions.md#changes-of-coordinates),
-and the text of a change in
-["Text form of changes of coordinates"](conventions.md#text-form-of-changes-of-coordinates).
-In the example, the changes are those that Table 1.5.1.1 (pp. 77–79) prints from the primitive
-rhombohedral cell to the triple hexagonal cell R₁ in the obverse and in the reverse setting, from
-the hexagonal cell P to C₁ and to H₁, and from I to P.
+and origin. How the cells are named and written is stated in the conventions, ["Changes of
+coordinates"](conventions.md#changes-of-coordinates), and the text of a change in ["Text form of
+changes of coordinates"](conventions.md#text-form-of-changes-of-coordinates). In the example, the
+changes are those that Table 1.5.1.1 (pp. 77–79) prints from the primitive rhombohedral cell to the
+triple hexagonal cell R₁ in the obverse and in the reverse setting, from the hexagonal cell P to C₁
+and to H₁, and from I to P.
 
 ```{example} lattice_cells
 ```

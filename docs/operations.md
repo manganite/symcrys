@@ -65,8 +65,7 @@ point x, y, z: `-y,x-y,z+1/3`, in the plane of x, y, on the line of x. It is rea
 in the spellings of print and typesetting, with an overbar over its letter, with spaces, and with
 the terms of a coordinate in any order. An operation of a magnetic group adds the image of the
 magnetic moment `[u,v,w]` after its coordinates. The forms that are written and read are stated in
-the conventions,
-["Text form of operations"](conventions.md#text-form-of-operations).
+the conventions, ["Text form of operations"](conventions.md#text-form-of-operations).
 
 The text gives the dimension of the operation, and the program says which parts it reads: `x,y,z` is
 the identity of a point group and of a group with translations. A text with other parts is refused.
@@ -112,9 +111,8 @@ of its general position, and the generators are those selected there, without th
 lattice translations of the axes, which are listed before them: (2), (3) and (5) for the crystal
 class `-42m`, as ITA selects them for the space group `P-42m` (5th ed. (2006), p. 407), and for the
 plane group `p4gm` (ITA 2016 p. 187). The rules are stated in the conventions, of the order in
-["Operations and their order"](conventions.md#operations-and-their-order),
-of the generators, also for a setting that is not printed, in
-["Settings"](conventions.md#settings).
+["Operations and their order"](conventions.md#operations-and-their-order), of the generators, also
+for a setting that is not printed, in ["Settings"](conventions.md#settings).
 
 ```{example} operations_of_a_setting
 ```
@@ -238,8 +236,7 @@ operation can have its element elsewhere, or on the same element another screw o
 `-x,-y,z+1` is a screw rotation about the axis of `-x,-y,z`, and `-x+1,-y,z` a rotation about
 1/2,0,z. In space the element is the one ITA prints, and its coordinates are at times written
 otherwise; the conventions state the rule in ["Axes of
-operations"](conventions.md#axes-of-operations), "Locations of operations with
-translations".
+operations"](conventions.md#axes-of-operations), "Locations of operations with translations".
 
 The settings of the plane, frieze and line groups describe their operations as well. The example
 describes operations by themselves, without a setting. No symmetry direction then tells the sign of
@@ -307,8 +304,8 @@ A change is written in the concise notation of ITA (2016, p. 83): the new basis 
 ones, then the origin shift, `a-b,a+b,2c;0,0,1/2`. The basis vectors are the columns of P, whereas
 the coordinates of an operation are the rows of W. A change is read in this form, and also as print
 varies it: without the shift, which is then 0, in parentheses, with overbars, and with a fraction
-before each term. The forms are stated in the conventions,
-["Text form of changes of coordinates"](conventions.md#text-form-of-changes-of-coordinates).
+before each term. The forms are stated in the conventions, ["Text form of changes of
+coordinates"](conventions.md#text-form-of-changes-of-coordinates).
 
 ```{example} change_text
 ```
@@ -323,9 +320,8 @@ germanium telluride, GeTe, is cubic at high temperature, of the space group `Fm-
 ferroelectric phase rhombohedral, of `R3m`, described with hexagonal axes. The change leads from the
 cubic cell to its primitive cell, a rhombohedral cell with α = 60°, and from there to the [triple
 hexagonal cell R₁](lattices.md#the-cells-of-the-bravais-lattices), obverse setting (ITA 2016 Table
-1.5.1.1, pp. 77–78), with the origin moved by
-−1/4,−1/4,−1/4 in the cubic axes, which therefore is the first step. The inverse, the change back,
-is (P⁻¹, −P⁻¹p) (ITA 2016 eq. (1.5.1.7), p. 83).
+1.5.1.1, pp. 77–78), with the origin moved by −1/4,−1/4,−1/4 in the cubic axes, which therefore is
+the first step. The inverse, the change back, is (P⁻¹, −P⁻¹p) (ITA 2016 eq. (1.5.1.7), p. 83).
 
 ```{example} change_composition
 ```
@@ -443,12 +439,10 @@ exact change that the numbers stand for: 0.666667 as an entry of P is 2/3. An en
 within a [tolerance](numbers.md#tolerances). The tolerance does not apply to the shift: a component
 of it is read only as a [fraction written to
 rounding](numbers.md#fractions-read-from-floating-point-numbers), 1/3 with about nine decimals. A
-number that stands for no such
-fraction is refused, as sin 60° in the matrix of a rotation in Cartesian coordinates. The rules are
-stated in the conventions,
-["Changes of coordinates"](conventions.md#changes-of-coordinates)
-and
-["Fractions written to rounding"](conventions.md#fractions-written-to-rounding).
+number that stands for no such fraction is refused, as sin 60° in the matrix of a rotation in
+Cartesian coordinates. The rules are stated in the conventions, ["Changes of
+coordinates"](conventions.md#changes-of-coordinates) and ["Fractions written to
+rounding"](conventions.md#fractions-written-to-rounding).
 
 ```{example} change_from_floating_point
 ```
@@ -486,18 +480,16 @@ The operations of a setting act on coordinates in the basis of its lattice. For 
 Cartesian vectors, a setting of a point group gives them as orthogonal matrices R = BWB⁻¹ as well,
 in an orthonormal frame x, y, z in which the columns of B are the basis vectors a, b, c. How the
 basis lies in the frame is stated for every coordinate system in the conventions,
-["Cartesian frame"](conventions.md#cartesian-frame).
-B is not the cell of a crystal: its edges have length 1, for rhombohedral axes those of the
-hexagonal cell, and for a monoclinic or triclinic setting a, b and c lie along x, y and z. The
-matrices R do not depend on the parameters of the cell, neither on its edges nor on an angle that
-the class leaves free, as the conventions show. The basis of a crystal's own cell is made from its
-cell parameters, as [Lattices and the classifications, "The basis of a
-lattice"](lattices.md#the-basis-of-a-lattice) shows, in a frame that the
-reference of the crate states at
-<a href="rust/symcrys/lattices/struct.CellParameters.html#method.lattice_basis">the lattice basis of a
-cell</a>. The matrices R of a setting hold in that frame too, except on rhombohedral axes: there the
-setting has the threefold axis along z, the cell its own a along x, so that R of the one does not go
-with B of the other.
+["Cartesian frame"](conventions.md#cartesian-frame). B is not the cell of a crystal: its edges have
+length 1, for rhombohedral axes those of the hexagonal cell, and for a monoclinic or triclinic
+setting a, b and c lie along x, y and z. The matrices R do not depend on the parameters of the cell,
+neither on its edges nor on an angle that the class leaves free, as the conventions show. The basis
+of a crystal's own cell is made from its cell parameters, as [Lattices and the classifications, "The
+basis of a lattice"](lattices.md#the-basis-of-a-lattice) shows, in a frame that the reference of the
+crate states at <a href="rust/symcrys/lattices/struct.CellParameters.html#method.lattice_basis">the
+lattice basis of a cell</a>. The matrices R of a setting hold in that frame too, except on
+rhombohedral axes: there the setting has the threefold axis along z, the cell its own a along x, so
+that R of the one does not go with B of the other.
 
 For `321`, with hexagonal axes, a lies along x, c along z, and b at 120° from a. The Cartesian
 operations and generators come in the order of the operations and generators of the setting.
