@@ -28,8 +28,9 @@ use crate::tolerances::FRIEZE_GROUP_ORDER;
 /// The pattern repeats along a, and along b not at all. After the lattice letter, the symbol gives
 /// the rotation, the symmetry normal to a, and that normal to b: `p1m1` has mirror lines normal to
 /// a, `p11m` one along a. Operations, Wyckoff positions and the asymmetric unit are asked of its
-/// one setting ([`standard_setting`](Self::standard_setting)). Made from its symbol,
-/// `"p2mg".parse()`.
+/// one setting ([`standard_setting`](Self::standard_setting)). A variant is named after the symbol,
+/// its lattice letter in upper case: `P2mg`. Made from its symbol, `"p2mg".parse()`. `Ord` compares
+/// the groups by their number.
 ///
 /// # Printed source
 ///
@@ -228,7 +229,7 @@ impl FriezeGroup {
         }
     }
 
-    /// The setting of a number: 1, the only one.
+    /// The setting with a given number: 1, the only one.
     ///
     /// # Errors
     ///

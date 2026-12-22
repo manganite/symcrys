@@ -125,11 +125,12 @@ impl FromStr for CrystalClass {
     type Err = Error;
 
     /// Reads the symbol of a crystal class: Hermann–Mauguin, short or full and in any setting
-    /// (`-62m` is `-6m2`), `m3m` for `m-3m`, or Schoenflies (`D4h`, `S6` or `C3i`).
+    /// (`-62m` is `-6m2`), a spelling such as `m3m` for `m-3m`, or Schoenflies, such as `D4h`; `S6`
+    /// and `C3i` are both `-3`.
     ///
     /// An overbar is read also over its digit (`3̅`) or in LaTeX, white space anywhere; letters in
-    /// their own case. Shubnikov's symbols are not read: an overbar means another operation in
-    /// them, so that `6̅`, the class `-3`, is refused.
+    /// their own case. `6̅` alone is refused, since in Shubnikov's notation it is the class `-3`:
+    /// write `-6` or `-3`.
     ///
     /// # Errors
     ///

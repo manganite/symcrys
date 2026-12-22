@@ -28,8 +28,8 @@ class LinePointGroup(_PlainPointGroupKey, _SymbolQueryKey):
 
     Operations, positions and crystal forms are asked of its one setting (`standard_setting`).
 
-    Made from its symbol, ``LinePointGroup("m")``; ``-1`` is read as ``m``. ``<`` orders ``1``
-    before ``m``.
+    Made from its symbol, ``LinePointGroup("m")``; ``-1`` is read as ``m``. A member is named after
+    the symbol, the digit as a word (``One``, ``M``); ``<`` orders ``1`` before ``m``.
 
     Raises `ParseError` for a text that is no symbol of a point group of the line and `TypeError`
     for a value that is no `str`.

@@ -198,10 +198,12 @@ export class CrystalClass {
 
   /**
    * The crystal class of a symbol: its Hermann–Mauguin symbol, short or full and in any setting
-   * (`-62m` is `-6m2`), `m3m` for `m-3m`, or its Schoenflies symbol (`D4h`, `S6` or `C3i`).
+   * (`-62m` is `-6m2`), a spelling such as `m3m` for `m-3m`, or its Schoenflies symbol, such as
+   * `D4h`; `S6` and `C3i` are both `-3`.
    *
    * An overbar is read also over its digit (`3̅`) or in LaTeX, white space anywhere; letters in
-   * their own case. A symbol with a prime or `1'` is one of a {@link MagneticPointGroup}.
+   * their own case. `6̅` alone is refused, since in Shubnikov's notation it is the class `-3`:
+   * write `-6` or `-3`. A symbol with a prime or `1'` is one of a {@link MagneticPointGroup}.
    *
    * @throws TypeError where `symbol` is no string; a {@link SymcrysError} of the kind `Parse` for
    * a text that names no crystal class.
@@ -426,11 +428,11 @@ export class CrystalClass {
   }
 
   /**
-   * The setting of a number, counted from 1, that of the standard setting.
+   * The setting with a given number; the standard setting has number 1.
    *
-   * @throws TypeError where `number` is no integer; a `RangeError` for a negative number or one
-   * beyond the entries of any list in the memory of the module (2³² − 1); a {@link SymcrysError}
-   * of the kind `UnknownSetting` for a number of no setting, `Overflow` for one beyond 2⁵³ − 1.
+   * @throws TypeError where `number` is no integer; a {@link SymcrysError} of the kind
+   * `UnknownSetting` for a number that no setting of the group has, but a `RangeError` for a
+   * negative one or one above 2³² − 1, and the kind `Overflow` for one beyond ±(2⁵³ − 1).
    * @example
    * ```ts
    * import { CrystalClass } from 'symcrys';
@@ -450,7 +452,9 @@ export class CrystalClass {
    * hexagonal class, the unique axis of a monoclinic one.
    *
    * Where several settings meet them, it is the standard setting, as it is without criteria. The
-   * symbol is that of the class or of one of its settings, short or full.
+   * symbol is that of the class or of one of its settings, short or full, without the axes that the
+   * text of a setting may add (`3 2, rhombohedral axes`): give those as `axes`. The whole text is
+   * read by {@link Setting.parse}.
    *
    * @throws TypeError where the query is no object of the options `symbol`, `axes` and `uniqueAxis`
    * or an option is of another type; a {@link SymcrysError} of the kind `InvalidInput` for a
@@ -681,11 +685,13 @@ export class MagneticPointGroup {
 
   /**
    * The magnetic point group of a symbol: its Hermann–Mauguin symbol, short or full and in any
-   * setting, its Schoenflies symbol (`D4h(D2h)`, `D4R`), or the spellings `m'3m`, `21'/m` and `1'`.
+   * setting, its Schoenflies symbol, such as `D4h(D2h)` or `D4R`, or a spelling such as `m'3m`,
+   * `21'/m` or `1'`.
    *
    * A symbol without a prime or `1'` is that of the white group. A prime is read also as `’` or
    * `′`, an overbar also over its digit or in LaTeX, white space anywhere; letters in their own
-   * case.
+   * case. `6̅` alone is refused, since in Shubnikov's notation it is the class `-3`: write `-6` or
+   * `-3`.
    *
    * @throws TypeError where `symbol` is no string; a {@link SymcrysError} of the kind `Parse` for
    * a text that names no magnetic point group.
@@ -1023,11 +1029,11 @@ export class MagneticPointGroup {
   }
 
   /**
-   * The setting of a number, counted from 1, that of the standard setting.
+   * The setting with a given number; the standard setting has number 1.
    *
-   * @throws TypeError where `number` is no integer; a `RangeError` for a negative number or one
-   * beyond the entries of any list in the memory of the module (2³² − 1); a {@link SymcrysError}
-   * of the kind `UnknownSetting` for a number of no setting, `Overflow` for one beyond 2⁵³ − 1.
+   * @throws TypeError where `number` is no integer; a {@link SymcrysError} of the kind
+   * `UnknownSetting` for a number that no setting of the group has, but a `RangeError` for a
+   * negative one or one above 2³² − 1, and the kind `Overflow` for one beyond ±(2⁵³ − 1).
    * @example
    * ```ts
    * import { MagneticPointGroup } from 'symcrys';
@@ -1044,7 +1050,9 @@ export class MagneticPointGroup {
    * hexagonal group, the unique axis of a monoclinic one.
    *
    * Where several settings meet them, it is the standard setting, as it is without criteria. The
-   * symbol is that of the group or of one of its settings, short or full.
+   * symbol is that of the group or of one of its settings, short or full, without the axes that the
+   * text of a setting may add (`3 2, rhombohedral axes`): give those as `axes`. The whole text is
+   * read by {@link Setting.parse}.
    *
    * @throws TypeError where the query is no object of the options `symbol`, `axes` and `uniqueAxis`
    * or an option is of another type; a {@link SymcrysError} of the kind `InvalidInput` for a
@@ -1601,11 +1609,11 @@ export class PlanePointGroup {
   }
 
   /**
-   * The setting of a number, counted from 1, that of the standard setting.
+   * The setting with a given number; the standard setting has number 1.
    *
-   * @throws TypeError where `number` is no integer; a `RangeError` for a negative number or one
-   * beyond the entries of any list in the memory of the module (2³² − 1); a {@link SymcrysError}
-   * of the kind `UnknownSetting` for a number of no setting, `Overflow` for one beyond 2⁵³ − 1.
+   * @throws TypeError where `number` is no integer; a {@link SymcrysError} of the kind
+   * `UnknownSetting` for a number that no setting of the group has, but a `RangeError` for a
+   * negative one or one above 2³² − 1, and the kind `Overflow` for one beyond ±(2⁵³ − 1).
    * @example
    * ```ts
    * import { PlanePointGroup } from 'symcrys';
@@ -1951,11 +1959,11 @@ export class LinePointGroup {
   }
 
   /**
-   * The setting of a number: 1, the only one.
+   * The setting with a given number: 1, the only one.
    *
-   * @throws TypeError where `number` is no integer; a `RangeError` for a negative number or one
-   * beyond the entries of any list in the memory of the module (2³² − 1); a {@link SymcrysError}
-   * of the kind `UnknownSetting` for a number of no setting, `Overflow` for one beyond 2⁵³ − 1.
+   * @throws TypeError where `number` is no integer; a {@link SymcrysError} of the kind
+   * `UnknownSetting` for a number that no setting of the group has, but a `RangeError` for a
+   * negative one or one above 2³² − 1, and the kind `Overflow` for one beyond ±(2⁵³ − 1).
    * @example
    * ```ts
    * import { LinePointGroup } from 'symcrys';
@@ -2263,11 +2271,11 @@ export class PlaneGroup {
   }
 
   /**
-   * The setting of a number: 1, the only one.
+   * The setting with a given number: 1, the only one.
    *
-   * @throws TypeError where `number` is no integer; a `RangeError` for a negative number or one
-   * beyond the entries of any list in the memory of the module (2³² − 1); a {@link SymcrysError}
-   * of the kind `UnknownSetting` for a number of no setting, `Overflow` for one beyond 2⁵³ − 1.
+   * @throws TypeError where `number` is no integer; a {@link SymcrysError} of the kind
+   * `UnknownSetting` for a number that no setting of the group has, but a `RangeError` for a
+   * negative one or one above 2³² − 1, and the kind `Overflow` for one beyond ±(2⁵³ − 1).
    * @example
    * ```ts
    * import { PlaneGroup } from 'symcrys';
@@ -2431,7 +2439,8 @@ export class FriezeGroup {
 
   /**
    * The frieze group of a symbol, white space anywhere, letters in lower case. `p2` is read as
-   * `p211`, and `pa2mg`, which names the direction of the translations, as `p2mg`.
+   * `p211`. Each of the seven symbols is also read with the subscript a at its lattice letter,
+   * which names the direction of the translations: `pa2mg` is `p2mg`.
    *
    * @throws TypeError where `symbol` is no string; a {@link SymcrysError} of the kind `Parse` for
    * a text that names no frieze group.
@@ -2582,11 +2591,11 @@ export class FriezeGroup {
   }
 
   /**
-   * The setting of a number: 1, the only one.
+   * The setting with a given number: 1, the only one.
    *
-   * @throws TypeError where `number` is no integer; a `RangeError` for a negative number or one
-   * beyond the entries of any list in the memory of the module (2³² − 1); a {@link SymcrysError}
-   * of the kind `UnknownSetting` for a number of no setting, `Overflow` for one beyond 2⁵³ − 1.
+   * @throws TypeError where `number` is no integer; a {@link SymcrysError} of the kind
+   * `UnknownSetting` for a number that no setting of the group has, but a `RangeError` for a
+   * negative one or one above 2³² − 1, and the kind `Overflow` for one beyond ±(2⁵³ − 1).
    * @example
    * ```ts
    * import { FriezeGroup } from 'symcrys';
@@ -2859,11 +2868,11 @@ export class LineGroup {
   }
 
   /**
-   * The setting of a number: 1, the only one.
+   * The setting with a given number: 1, the only one.
    *
-   * @throws TypeError where `number` is no integer; a `RangeError` for a negative number or one
-   * beyond the entries of any list in the memory of the module (2³² − 1); a {@link SymcrysError}
-   * of the kind `UnknownSetting` for a number of no setting, `Overflow` for one beyond 2⁵³ − 1.
+   * @throws TypeError where `number` is no integer; a {@link SymcrysError} of the kind
+   * `UnknownSetting` for a number that no setting of the group has, but a `RangeError` for a
+   * negative one or one above 2³² − 1, and the kind `Overflow` for one beyond ±(2⁵³ − 1).
    * @example
    * ```ts
    * import { LineGroup } from 'symcrys';

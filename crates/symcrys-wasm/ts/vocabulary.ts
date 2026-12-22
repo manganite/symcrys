@@ -326,7 +326,7 @@ export const PlaneCrystalSystem: {
 });
 
 /**
- * A crystal family of the plane: in the plane, each is one crystal system, of the same name.
+ * A crystal family of the plane, which is one crystal system of the same name.
  *
  * A string, `'Oblique'`, `'Rectangular'`, `'Square'` or `'Hexagonal'`;
  * {@link PlaneCrystalFamily.parse} makes it from its name, `rectangular`.
@@ -581,8 +581,8 @@ export const Eigensymmetry: {
 });
 
 /**
- * One of the 47 types of crystal form, such as the cube or the tetragonal prism: the figure of the
- * faces that a crystal class makes of one.
+ * One of the 47 types of crystal form, such as the cube or the tetragonal prism: the figure formed
+ * by all the faces that the operations of a crystal class make from one face.
  *
  * A string such as `'TetragonalPrism'`; {@link CrystalFormType.parse} makes it from one of its
  * names, `tetragonal prism`.
@@ -735,8 +735,8 @@ export const CrystalFormType: {
 });
 
 /**
- * One of the 10 types of edge form of the plane, such as the square or the ditrigon: the figure of
- * the edges that a plane point group makes of one.
+ * One of the 10 types of edge form of the plane, such as the square or the ditrigon: the figure
+ * formed by all the edges that the operations of a plane point group make from one edge.
  *
  * A type is told by its number of edges and its symmetry. A string such as `'PairOfParallelEdges'`;
  * {@link PlaneCrystalFormType.parse} makes it from its name, `pair of parallel edges`.

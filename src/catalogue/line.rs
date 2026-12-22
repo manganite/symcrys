@@ -42,7 +42,8 @@ use crate::tolerances::{LINE_GROUP_ORDER, LINE_POINT_GROUP_ORDER};
 /// a line is the inversion `-1` as well.
 ///
 /// Operations, positions and crystal forms are asked of its one setting
-/// ([`standard_setting`](Self::standard_setting)). Made from its symbol, `"m".parse()`.
+/// ([`standard_setting`](Self::standard_setting)). A variant is named after the symbol, with `_`
+/// before a digit: `_1`, `M`. Made from its symbol, `"m".parse()`. `Ord` compares `1` before `m`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[must_use]
 pub enum LinePointGroup {
@@ -56,7 +57,9 @@ pub enum LinePointGroup {
 /// with reflections as well.
 ///
 /// Operations, Wyckoff positions and the asymmetric unit are asked of its one setting
-/// ([`standard_setting`](Self::standard_setting)). Made from its symbol, `"pm".parse()`.
+/// ([`standard_setting`](Self::standard_setting)). A variant is named after the symbol, its lattice
+/// letter in upper case: `Pm`. Made from its symbol, `"pm".parse()`. `Ord` compares `p1` before
+/// `pm`.
 ///
 /// # Printed source
 ///
@@ -323,7 +326,7 @@ impl LinePointGroup {
         }
     }
 
-    /// The setting of a number: 1, the only one.
+    /// The setting with a given number: 1, the only one.
     ///
     /// # Errors
     ///
@@ -399,7 +402,7 @@ impl LineGroup {
         }
     }
 
-    /// The setting of a number: 1, the only one.
+    /// The setting with a given number: 1, the only one.
     ///
     /// # Errors
     ///

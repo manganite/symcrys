@@ -42,7 +42,8 @@ use crate::tolerances::{PLANE_GROUP_ORDER, PLANE_POINT_GROUP_ORDER};
 ///
 /// Operations, Wyckoff positions, symmetry elements and the asymmetric unit are asked of its one
 /// setting ([`standard_setting`](Self::standard_setting)). A variant is named after the symbol, its
-/// lattice letter in upper case: `P2mg`. Made from its symbol, `"p2mg".parse()`.
+/// lattice letter in upper case: `P2mg`. Made from its symbol, `"p2mg".parse()`. `Ord` compares the
+/// groups by their number.
 ///
 /// # Printed source
 ///
@@ -173,6 +174,7 @@ impl CatalogueKey for PlaneGroup {
 /// positions and edge forms are asked of one of its settings
 /// ([`standard_setting`](Self::standard_setting), [`settings`](Self::settings)). A variant is named
 /// after the symbol, with `_` before a first digit: `_2Mm`. Made from its symbol, `"2mm".parse()`.
+/// `Ord` compares the groups from oblique to hexagonal.
 ///
 /// # Printed source
 ///
@@ -406,7 +408,7 @@ impl PlaneCrystalFamily {
     }
 }
 
-/// A crystal family of the plane: in the plane, each is one crystal system, of the same name.
+/// A crystal family of the plane, which is one crystal system of the same name.
 ///
 /// Made from its name, `"rectangular".parse()`; `monoclinic`, `orthorhombic` and `tetragonal`, the
 /// names of the corresponding crystal families of space, are read as oblique, rectangular and
@@ -672,7 +674,7 @@ impl PlaneGroup {
         }
     }
 
-    /// The setting of a number: 1, the only one.
+    /// The setting with a given number: 1, the only one.
     ///
     /// # Errors
     ///
@@ -789,7 +791,7 @@ impl PlanePointGroup {
         }
     }
 
-    /// The setting of a number, counted from 1, that of the standard setting.
+    /// The setting with a given number; the standard setting has number 1.
     ///
     /// # Errors
     ///

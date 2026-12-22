@@ -217,12 +217,13 @@ impl FromStr for MagneticPointGroup {
     type Err = Error;
 
     /// Reads the symbol of a magnetic point group: Hermann–Mauguin, short or full and in any
-    /// setting, Schoenflies (`D4h(D2h)`, `D4R`), or the spellings `m'3m`, `21'/m` and `1'`.
+    /// setting, Schoenflies, such as `D4h(D2h)` or `D4R`, or a spelling such as `m'3m`, `21'/m` or
+    /// `1'`.
     ///
     /// A symbol without a prime or `1'` is that of the white group. A prime is read also as `’` or
     /// `′`, an overbar also over its digit or in LaTeX, white space anywhere; letters in their own
-    /// case. Shubnikov's symbols are not read: an overbar means another operation in them, so that
-    /// `6̅`, the class `-3`, is refused.
+    /// case. `6̅` alone is refused, since in Shubnikov's notation it is the class `-3`: write `-6`
+    /// or `-3`.
     ///
     /// # Errors
     ///

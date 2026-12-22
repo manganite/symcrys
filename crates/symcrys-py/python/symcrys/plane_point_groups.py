@@ -94,7 +94,7 @@ class PlanePointGroup(_PlainPointGroupKey, _SymbolQueryKey):
 
 
 class PlaneCrystalFamily(_Written, _Read, _Ordered):
-    """A crystal family of the plane: in the plane, each is one crystal system, of the same name.
+    """A crystal family of the plane, which is one crystal system of the same name.
 
     Made from its name, ``PlaneCrystalFamily("rectangular")``, in any case and with white space
     around it; ``monoclinic``, ``orthorhombic`` and ``tetragonal``, the names of the corresponding
@@ -183,7 +183,7 @@ class PlaneCrystalSystem(_Written, _Read, _Ordered):
 
 class PlaneCrystalFormType(_Written, _Read, _Ordered):
     """One of the 10 types of edge form of the plane, such as the square or the ditrigon: the figure
-    of the edges that a plane point group makes of one.
+    formed by all the edges that the operations of a plane point group make from one edge.
 
     A type is told by its number of edges and its symmetry. Made from its name,
     ``PlaneCrystalFormType("pair of parallel edges")``, in any case and with white space around it,

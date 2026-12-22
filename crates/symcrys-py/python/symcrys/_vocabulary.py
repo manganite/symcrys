@@ -250,7 +250,7 @@ class TensorKind(_Written, _Read):
     """Whether a property tensor is polar or axial: an axial one changes its sign against a polar
     one under the inversion, a reflection or a rotoinversion.
 
-    A polar vector is an electric polarization, an axial one a magnetization. Made from its name,
+    An electric polarization is a polar vector, a magnetization an axial one. Made from its name,
     ``TensorKind("axial")``, in any case and with white space around it.
 
     Raises `ParseError` for a text that is none of its names and `TypeError` for a value that is no

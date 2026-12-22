@@ -146,10 +146,11 @@ class _KeyWithSettings(_Key):
         return cast("Setting[_S]", self._call("key_standard_setting"))
 
     def setting(self: _S, number: int) -> Setting[_S]:
-        """The setting of the number `number`, counted from 1, that of the standard setting.
+        """The setting with the number `number`; the standard setting has number 1.
 
         Raises `UnknownSettingError` for a number that no setting of the group has, `ValueError` for
-        a negative number and `TypeError` for a value that is no integer.
+        a negative number, `OverflowError` for one beyond 64 bits (−2⁶³ to 2⁶³ − 1) and `TypeError`
+        for a value that is no `int`.
 
         >>> from symcrys.plane_point_groups import PlanePointGroup
         >>> str(PlanePointGroup.ThreeM.setting(2))
@@ -202,7 +203,9 @@ class _AxesQueryKey(_KeyWithSettings):
         a monoclinic one, a `UniqueAxis`.
 
         Where several settings meet them, it is the standard setting, as it is without criteria. The
-        symbol is that of the group or of one of its settings, short or full.
+        symbol is that of the group or of one of its settings, short or full, without the axes that
+        the text of a setting may add (``3 2, rhombohedral axes``): give those as `axes`. The whole
+        text is read by `Setting`.
 
         Raises `InvalidInputError` for a criterion that does not apply to the group, such as axes of
         a cubic one, or that none of its settings meets, `ParseError` for a symbol of none of its

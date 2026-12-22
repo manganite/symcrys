@@ -50,11 +50,13 @@ class CrystalClass(_PlainPointGroupKey, _AxesQueryKey):
     `settings`).
 
     Made from its symbol, ``CrystalClass("4/mmm")``. Read as well are the full symbol
-    (``4/m 2/m 2/m``), the symbol of any setting (``-62m``), ``m3m`` for ``m-3m`` and the
-    Schoenflies symbol (``D4h``, ``S6`` or ``C3i``); an overbar also over its digit (``3̅``) or in
-    LaTeX, white space anywhere; letters in their own case. A member is named after the symbol, with
-    ``Bar`` for an overbar, ``Over`` for ``/`` and a first digit as a word (``Bar42M``,
-    ``FourOverMmm``); ``<`` orders the classes from triclinic to cubic.
+    (``4/m 2/m 2/m``), the symbol of any setting (``-62m``), a spelling such as ``m3m`` for ``m-3m``
+    and the Schoenflies symbol, such as ``D4h`` (``S6`` and ``C3i`` are both ``-3``); an overbar
+    also over its digit (``3̅``) or in LaTeX, white space anywhere; letters in their own case.
+    ``6̅`` alone is refused, since in Shubnikov's notation it is the class ``-3``: write ``-6`` or
+    ``-3``. A member is named after the symbol, with ``Bar`` for an overbar, ``Over`` for ``/`` and
+    a first digit as a word (``Bar42M``, ``FourOverMmm``); ``<`` orders the classes from triclinic
+    to cubic.
 
     Raises `ParseError` for a text that is no symbol of a crystal class and `TypeError` for a value
     that is no `str`.
@@ -272,8 +274,8 @@ class CrystalFamily(_Written, _Read, _Ordered):
 
 
 class CrystalFormType(_Written, _Read, _Ordered):
-    """One of the 47 types of crystal form, such as the cube or the tetragonal prism: the figure of
-    the faces that a crystal class makes of one.
+    """One of the 47 types of crystal form, such as the cube or the tetragonal prism: the figure
+    formed by all the faces that the operations of a crystal class make from one face.
 
     Made from one of its names, ``CrystalFormType("tetragonal prism")``, in any case and with white
     space around it, its words also joined by ``-``; several names are read for one type (``cube``,

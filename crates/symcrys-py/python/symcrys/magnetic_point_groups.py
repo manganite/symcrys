@@ -188,11 +188,13 @@ class MagneticPointGroup(_PointGroupKey, _AxesQueryKey):
 
     Made from its symbol, ``MagneticPointGroup("4'/mmm'")``, or from its kind (`white`, `grey`,
     `black_white`). Read as well are the full symbol, the symbol of any setting, the Schoenflies
-    symbol (``D4h(D2h)``, ``D4R``) and the spellings ``m'3m``, ``21'/m`` and ``1'``; a prime also as
-    ``’`` or ``′``, an overbar also over its digit or in LaTeX, white space anywhere; letters in
-    their own case. A member is named after the symbol, with ``P`` for a prime, ``Bar`` for an
-    overbar, ``Over`` for ``/`` and a first digit as a word (``FourPOverMmmP``). ``<`` orders the
-    groups white, grey, black-and-white, each from triclinic to cubic.
+    symbol, such as ``D4h(D2h)`` or ``D4R``, and spellings such as ``m'3m``, ``21'/m`` and ``1'``; a
+    prime also as ``’`` or ``′``, an overbar also over its digit or in LaTeX, white space anywhere;
+    letters in their own case. ``6̅`` alone is refused, since in Shubnikov's notation it is the
+    class ``-3``: write ``-6`` or ``-3``. A member is named after the symbol, with ``P`` for a
+    prime, ``Bar`` for an overbar, ``Over`` for ``/`` and a first digit as a word
+    (``FourPOverMmmP``). ``<`` orders the groups white, grey, black-and-white, each from triclinic
+    to cubic.
 
     Raises `ParseError` for a text that is no symbol of a magnetic point group and `TypeError` for a
     value that is no `str`.

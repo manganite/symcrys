@@ -37,7 +37,8 @@ use std::sync::OnceLock;
 ///
 /// It names the group only; settings, operations and tensors are asked of its magnetic point group
 /// ([`MagneticPointGroup::BlackWhite`]). A variant is named after the symbol as a [`CrystalClass`]
-/// is, with `P` for a prime: `_4POverMmmP`. Made from its symbol, `"4'/mmm'".parse()`.
+/// is, with `P` for a prime: `_4POverMmmP`. Made from its symbol, `"4'/mmm'".parse()`. `Ord`
+/// compares the groups from triclinic to cubic.
 ///
 /// ```
 /// use symcrys::magnetic_point_groups::{BlackWhitePointGroup, MagneticPointGroup};
@@ -255,7 +256,8 @@ impl BlackWhitePointGroup {
 /// without magnetic order; in a black-and-white group, half of the operations of a class are
 /// combined with time reversal. Thus `32` is the white group, and a crystal of the class `32`
 /// without magnetic order has the grey group `321'`. Made from its symbol, `"4'/mmm'".parse()`, or
-/// as a variant.
+/// as a variant. `Ord` compares the groups white, grey, black-and-white, each from triclinic to
+/// cubic.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[must_use]
 pub enum MagneticPointGroup {
@@ -503,7 +505,7 @@ impl MagneticPointGroup {
         }
     }
 
-    /// The setting of a number, counted from 1, that of the standard setting.
+    /// The setting with a given number; the standard setting has number 1.
     ///
     /// # Errors
     ///
@@ -519,7 +521,9 @@ impl MagneticPointGroup {
     /// or hexagonal group, the unique axis of a monoclinic one.
     ///
     /// Where several settings meet them, it is the standard setting, as it is without criteria. The
-    /// symbol is that of the group or of one of its settings, short or full.
+    /// symbol is that of the group or of one of its settings, short or full, without the axes that
+    /// the text of a setting may add (`3 2, rhombohedral axes`): give those as `axes`. The whole
+    /// text is read by [`Setting`], `"3 2, rhombohedral axes".parse()`.
     ///
     /// # Errors
     ///

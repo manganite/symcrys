@@ -31,7 +31,8 @@ use data::Source;
 /// crystal forms and tensors are asked of one of its settings
 /// ([`standard_setting`](Self::standard_setting), [`settings`](Self::settings)). A variant is named
 /// after the symbol, with `Bar` for an overbar, `Over` for `/`, and `_` before a first digit:
-/// `Bar42M`, `_4OverMmm`. Made from its symbol, `"4/mmm".parse()`.
+/// `Bar42M`, `_4OverMmm`. Made from its symbol, `"4/mmm".parse()`. `Ord` compares the classes from
+/// triclinic to cubic.
 ///
 /// # Printed source
 ///
@@ -959,7 +960,7 @@ impl CrystalClass {
         }
     }
 
-    /// The setting of a number, counted from 1, that of the standard setting.
+    /// The setting with a given number; the standard setting has number 1.
     ///
     /// # Errors
     ///
@@ -972,7 +973,9 @@ impl CrystalClass {
     /// or hexagonal class, the unique axis of a monoclinic one.
     ///
     /// Where several settings meet them, it is the standard setting, as it is without criteria. The
-    /// symbol is that of the class or of one of its settings, short or full.
+    /// symbol is that of the class or of one of its settings, short or full, without the axes that
+    /// the text of a setting may add (`3 2, rhombohedral axes`): give those as `axes`. The whole
+    /// text is read by [`Setting`], `"3 2, rhombohedral axes".parse()`.
     ///
     /// # Errors
     ///

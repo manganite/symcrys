@@ -36,8 +36,10 @@ class FriezeGroup(_AffineGroupKey):
     its one setting (`standard_setting`).
 
     Made from its symbol, ``FriezeGroup("p2mg")``, white space anywhere, letters in lower case;
-    ``p2`` is read as ``p211``, and ``pa2mg``, which names the direction of the translations, as
-    ``p2mg``. ``<`` orders the groups by their number.
+    ``p2`` is read as ``p211``. Each of the seven symbols is also read with the subscript a at its
+    lattice letter, which names the direction of the translations: ``pa2mg`` is ``p2mg``. A member
+    is named after the symbol, its lattice letter in upper case (``P2mg``); ``<`` orders the groups
+    by their number.
 
     Raises `ParseError` for a text that is no symbol of a frieze group and `TypeError` for a value
     that is no `str`.

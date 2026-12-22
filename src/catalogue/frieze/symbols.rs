@@ -99,8 +99,9 @@ impl ReadingFamily for FriezeGroup {
 impl FromStr for FriezeGroup {
     type Err = Error;
 
-    /// Reads the symbol, white space anywhere, letters in lower case; `p2` as `p211`, and `pa2mg`,
-    /// which names the direction of the translations, as `p2mg`.
+    /// Reads the symbol, white space anywhere, letters in lower case; `p2` as `p211`. Each of the
+    /// seven symbols is also read with the subscript a at its lattice letter, which names the
+    /// direction of the translations: `pa2mg` is `p2mg`.
     ///
     /// ```
     /// use symcrys::frieze_groups::FriezeGroup;

@@ -26,8 +26,8 @@ class LineGroup(_AffineGroupKey):
     Operations, Wyckoff positions and the asymmetric unit are asked of its one setting
     (`standard_setting`).
 
-    Made from its symbol, ``LineGroup("pm")``; ``p-1`` is read as ``pm``. ``<`` orders ``p1`` before
-    ``pm``.
+    Made from its symbol, ``LineGroup("pm")``; ``p-1`` is read as ``pm``. A member is named after
+    the symbol, its lattice letter in upper case (``Pm``); ``<`` orders ``p1`` before ``pm``.
 
     Raises `ParseError` for a text that is no symbol of a line group and `TypeError` for a value
     that is no `str`.
