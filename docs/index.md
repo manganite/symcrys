@@ -19,5 +19,7 @@ families
 settings
 point-groups
 groups-with-translations
+magnetic-point-groups
+tensors
 reference/index
 ```
