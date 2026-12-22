@@ -346,23 +346,69 @@ fn on_one_line(text: &str) -> String {
         .join(" ")
 }
 
-/// The sections of `docs/conventions.md` that `text` names: the names in quotes after the name of
-/// the file (`docs/conventions.md`, "Symbols" and "Settings"), also over the end of a line.
-fn sections_named(text: &str) -> Vec<String> {
-    let text = on_one_line(text);
+/// The names in quotes at the start of `text`, each after a comma, `and`, `of`, a bracket or the
+/// word `section`: `, "A", "B" and "C"`.
+fn names_at_the_start(text: &str) -> Vec<String> {
+    let before = [
+        ", ",
+        " and ",
+        ", and ",
+        " of ",
+        " (",
+        ", section ",
+        ", sections ",
+    ];
+    let mut rest = text;
     let mut names = Vec::new();
-    for (at, file) in text.match_indices("conventions.md") {
-        let mut rest = text[at + file.len()..].trim_start_matches(['`', ')']);
-        while let Some((name, after)) = [", ", " and ", ", and "]
-            .iter()
-            .find_map(|separator| rest.strip_prefix(separator)?.strip_prefix('"'))
-            .and_then(|quoted| quoted.split_once('"'))
-        {
-            names.push(name.to_string());
-            rest = after;
-        }
+    while let Some((name, after)) = before
+        .iter()
+        .find_map(|b| rest.strip_prefix(b)?.strip_prefix('"')?.split_once('"'))
+    {
+        names.push(name.to_string());
+        rest = after;
     }
     names
+}
+
+/// The sections of `docs/conventions.md` that a text, on one line, names in quotes after the file
+/// or `the conventions`: `docs/conventions.md`, "A" and "B"; the conventions ("A");
+/// `(conventions.md#a), "An item"`.
+fn sections_named(text: &str) -> Vec<String> {
+    ["conventions.md", "the conventions"]
+        .iter()
+        .flat_map(|file| text.match_indices(file))
+        .flat_map(|(at, file)| {
+            let rest = &text[at + file.len()..];
+            let rest = rest.strip_prefix('#').map_or(rest, |anchor| {
+                anchor.trim_start_matches(|c: char| c.is_ascii_alphanumeric() || c == '-')
+            });
+            names_at_the_start(rest.trim_start_matches(['`', ')']))
+        })
+        .collect()
+}
+
+/// The titles in quotes of the links into `docs/conventions.md` in a text on one line, each with
+/// the anchor it links: `["A title"](conventions.md#a-title)`.
+fn titles_linked(text: &str) -> Vec<(String, String)> {
+    text.match_indices("conventions.md#")
+        .filter_map(|(at, file)| {
+            let (_, title) = text[..at].strip_suffix("\"](")?.rsplit_once("[\"")?;
+            let (anchor, _) = text[at + file.len()..].split_once(')')?;
+            Some((title.to_string(), anchor.to_string()))
+        })
+        .collect()
+}
+
+/// The sections that `docs/conventions.md`, on one line, names of itself: the names in quotes after
+/// a bracket or `of`, ("A" below), the rule of "A" and "B". A quotation of print there begins with
+/// a small letter or is a sentence, longer than the name of a section, of six words at most.
+fn own_sections_named(conventions: &str) -> Vec<String> {
+    [" (\"", " of \""]
+        .iter()
+        .flat_map(|before| conventions.match_indices(before))
+        .flat_map(|(at, _)| names_at_the_start(&conventions[at..]))
+        .filter(|name| name.starts_with(char::is_uppercase) && name.split(' ').count() <= 6)
+        .collect()
 }
 
 /// The sections of `docs/conventions.md`: its headings and the names in bold that begin an item.
@@ -384,13 +430,26 @@ fn sections_of_the_conventions(conventions: &str) -> Vec<String> {
         .collect()
 }
 
+/// The anchor of a heading, as the site writes it.
+fn anchor_of(heading: &str) -> String {
+    heading.to_lowercase().replace(' ', "-")
+}
+
+/// Every section of `docs/conventions.md` that a file names is a heading or an item of it. Read are
+/// the names in quotes after the file or `the conventions` ([`sections_named`]), the titles in
+/// quotes of the links into the file, against the heading of the anchor ([`titles_linked`]), and
+/// the names in the file itself after a bracket or `of` ([`own_sections_named`]). Not read are a
+/// name before the file ("A" of `docs/conventions.md`), a name with other words between the two, a
+/// name within a string of Rust, whose quotes are escaped, and any other name of its own in the
+/// file (what "A" refuses), which nothing tells from a quotation of print. That the anchor of a
+/// link exists is checked by the build of the site.
 #[test]
 fn every_section_of_the_conventions_that_a_file_names_is_one_of_them() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let conventions = std::fs::read_to_string(root.join("docs/conventions.md"))
         .expect("the conventions are in the checkout");
     let sections = sections_of_the_conventions(&conventions);
-    let mut named = 0;
+    let (mut named, mut linked) = (0, 0);
     let mut unknown = Vec::new();
     for path in files_under_version_control(root)
         .iter()
@@ -399,14 +458,26 @@ fn every_section_of_the_conventions_that_a_file_names_is_one_of_them() {
         let Ok(text) = std::fs::read_to_string(root.join(path)) else {
             continue; // deleted in the working tree, or a binary file
         };
-        for name in sections_named(&text) {
-            named += 1;
+        let text = on_one_line(&text);
+        let mut names = sections_named(&text);
+        if path == "docs/conventions.md" {
+            names.extend(own_sections_named(&text));
+        }
+        named += names.len();
+        for name in names {
             if !sections.contains(&name) {
                 unknown.push(format!("{path}: {name:?}"));
             }
         }
+        for (title, anchor) in titles_linked(&text) {
+            linked += 1;
+            if !sections.contains(&title) || anchor_of(&title) != anchor {
+                unknown.push(format!("{path}: {title:?} for #{anchor}"));
+            }
+        }
     }
-    assert!(named > 100, "{named} names of sections are read");
+    assert!(named > 150, "{named} names of sections are read");
+    assert!(linked > 30, "{linked} titles of links are read");
     assert!(
         unknown.is_empty(),
         "docs/conventions.md has no such section:\n{}",
@@ -415,11 +486,27 @@ fn every_section_of_the_conventions_that_a_file_names_is_one_of_them() {
 }
 
 #[test]
-fn the_names_of_sections_are_read_over_the_end_of_a_line_and_in_lists() {
+fn the_names_of_sections_are_read_in_each_form() {
+    let named = |text: &str| sections_named(&on_one_line(text));
     let one = "/// frame (`docs/conventions.md`, \"Cartesian\n    /// frame\"), \"no name\"";
-    assert_eq!(sections_named(one), ["Cartesian frame"]);
-    let two = "`docs/conventions.md`, \"Symbols\" and \"Settings\"";
-    assert_eq!(sections_named(two), ["Symbols", "Settings"]);
+    assert_eq!(named(one), ["Cartesian frame"]);
+    for text in [
+        "`docs/conventions.md`, \"Symbols\" and \"Settings\"",
+        "`docs/conventions.md` (\"Symbols\", \"Settings\")",
+        "`docs/conventions.md`, sections \"Symbols\" and \"Settings\"",
+        "[they](conventions.md#keys), \"Symbols\" and \"Settings\"",
+        "those of the conventions (\"Symbols\" and \"Settings\")",
+    ] {
+        assert_eq!(named(text), ["Symbols", "Settings"], "{text}");
+    }
+    assert_eq!(
+        titles_linked("in [\"Plane groups\"](conventions.md#plane-groups), [so](conventions.md#a)"),
+        [("Plane groups".to_string(), "plane-groups".to_string())]
+    );
+    assert_eq!(
+        own_sections_named("by (\"Tensors\" below), the rule of \"Keys\" and \"Bounds\", (\"x\")"),
+        ["Tensors", "Keys", "Bounds"]
+    );
     let conventions = "# Conventions\n\n## Symbols\n\n- **Cells of a lattice.** Text **bold**.";
     assert_eq!(
         sections_of_the_conventions(conventions),
