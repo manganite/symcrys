@@ -95,6 +95,34 @@ const EXAMPLES: &[(&str, &str)] = &[
         "patterson_symmetry",
         env!("CARGO_BIN_EXE_patterson_symmetry"),
     ),
+    // The chapter "Groups of your own".
+    (
+        "general_position_of_a_list",
+        env!("CARGO_BIN_EXE_general_position_of_a_list"),
+    ),
+    (
+        "generators_of_a_list",
+        env!("CARGO_BIN_EXE_generators_of_a_list"),
+    ),
+    (
+        "point_group_of_a_list",
+        env!("CARGO_BIN_EXE_point_group_of_a_list"),
+    ),
+    ("points_of_a_list", env!("CARGO_BIN_EXE_points_of_a_list")),
+    (
+        "plane_group_of_a_list",
+        env!("CARGO_BIN_EXE_plane_group_of_a_list"),
+    ),
+    ("list_refusals", env!("CARGO_BIN_EXE_list_refusals")),
+    (
+        "cartesian_matrices",
+        env!("CARGO_BIN_EXE_cartesian_matrices"),
+    ),
+    (
+        "directions_of_matrices",
+        env!("CARGO_BIN_EXE_directions_of_matrices"),
+    ),
+    ("matrix_refusals", env!("CARGO_BIN_EXE_matrix_refusals")),
 ];
 
 #[test]

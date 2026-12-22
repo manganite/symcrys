@@ -19,5 +19,6 @@ families
 settings
 point-groups
 groups-with-translations
+own-groups
 reference/index
 ```

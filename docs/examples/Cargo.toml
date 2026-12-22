@@ -234,3 +234,58 @@ name = "patterson_symmetry"
 path = "patterson_symmetry.rs"
 test = false
 doctest = false
+
+# The chapter "Groups of your own".
+[[bin]]
+name = "general_position_of_a_list"
+path = "general_position_of_a_list.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "generators_of_a_list"
+path = "generators_of_a_list.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "point_group_of_a_list"
+path = "point_group_of_a_list.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "points_of_a_list"
+path = "points_of_a_list.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "plane_group_of_a_list"
+path = "plane_group_of_a_list.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "list_refusals"
+path = "list_refusals.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "cartesian_matrices"
+path = "cartesian_matrices.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "directions_of_matrices"
+path = "directions_of_matrices.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "matrix_refusals"
+path = "matrix_refusals.rs"
+test = false
+doctest = false
