@@ -21,5 +21,6 @@ operations
 lattices
 point-groups
 groups-with-translations
+numbers
 reference/index
 ```
