@@ -32,8 +32,9 @@ Which group it is depends on the magnetic order of the crystal:
   [Magnetic point groups](magnetic-point-groups.md), "The magnetic point group of a crystal".
 
 The components of a form refer to the Cartesian frame of the setting: in `321` x is along a, a
-twofold axis, and z along c, the threefold axis. The frame of every setting is stated in the
-conventions,
+twofold axis, and z along c, the threefold axis. The frame is shown in
+[Operations and changes of coordinates](operations.md), "The Cartesian frame of a setting", and
+stated for every setting in the conventions,
 [`docs/conventions.md`, "Cartesian frame"](https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md#cartesian-frame).
 A group of Cartesian operations has the frame of its matrices.
 

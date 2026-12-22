@@ -1,6 +1,6 @@
-//! The tensors of second-harmonic generation of Cr₂O₃ above and below its Néel temperature: the
-//! independent components of the polar time-even and time-odd susceptibility and of the axial
-//! time-even one.
+//! The tensors of second-harmonic generation of chromium oxide above and below its Néel
+//! temperature: the independent components of the polar time-even and time-odd susceptibility and
+//! of the axial time-even one.
 
 use symcrys::magnetic_point_groups::MagneticPointGroup;
 use symcrys::{

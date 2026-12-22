@@ -11,10 +11,11 @@ change.
 An operation (W, w) carries the point x to Wx + w: W is its linear part, an integer matrix of
 determinant 1 or −1, and w its translation part, a column of fractions. It has the dimension of its
 space, 1, 2 or 3. A point operation, an operation of a [point group](point-groups.md), has no
-translation part, and carries x to Wx; an operation of a [group with
-translations](groups-with-translations.md) always has one, also where it is zero. An operation of a
-magnetic group tells besides whether it is combined with time reversal. An operation thus has up to
-three parts: the linear part always, a translation part and a time-reversal part or not.
+translation part, and carries x to Wx; an operation of a [group
+with translations](groups-with-translations.md) always has one, also where it is zero. An operation
+of a [magnetic group](magnetic-point-groups.md) tells besides whether it is combined with time
+reversal. An operation thus has up to three parts: the linear part always, a translation part and a
+time-reversal part or not.
 
 ```{example} operation_parts
 ```

@@ -119,8 +119,10 @@ time reversal gives the opposite of what the operation alone gives.
 The text form of an operation of a magnetic group therefore has two parts, as ITA prints the general
 positions of the magnetic space groups (ITA 2016 Table 3.6.3.2, p. 862): the image of the point
 x, y, z, and in brackets the image of the magnetic moment [u, v, w], its components along the basis
-vectors. Time reversal shows in the second part only, in its signs. The rule and the spellings that
-are read are stated in the conventions,
+vectors. Time reversal shows in the second part only, in its signs. Operations without time
+reversal, their products and what they describe are the subject of
+[Operations and changes of coordinates](operations.md). The rule and the spellings that are read are
+stated in the conventions,
 [`docs/conventions.md`, "Text form of operations"](https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md#text-form-of-operations).
 The Seitz symbols beside the operations carry a prime where the operation is combined with time
 reversal.

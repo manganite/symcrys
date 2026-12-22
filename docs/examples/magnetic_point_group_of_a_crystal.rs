@@ -1,4 +1,4 @@
-//! The magnetic point group of the magnetic space group P_2bmma' of ITA, given by its operations,
+//! The magnetic point group of a magnetic space group of ITA that is given by its operations,
 //! with the translation that is combined with time reversal and, wrongly, without it; and the
 //! properties that each of the two groups allows.
 
