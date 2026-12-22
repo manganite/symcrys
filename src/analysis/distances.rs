@@ -27,26 +27,31 @@ use std::cmp::Ordering;
 
 const OPERATION: &str = "Wyckoff distances";
 
-/// The distance of a point to one Wyckoff position of a setting, with the point of the position
-/// nearest to it. `N` is the dimension, `P` the kind of point, `D` that of the
-/// distance.
+/// How far a point lies from one Wyckoff position, with the point of the position nearest to it.
+///
+/// Given by [`Setting::wyckoff_distances`], one for each position (and by
+/// [`Setting::wyckoff_distances_with`]). `N` is the dimension, `P` the type of the point and `D`
+/// that of the distance: [`Vector<Rational, N>`](crate::Vector) and [`Rational`] for an exact
+/// point, [`Vector<f64, N>`](crate::Vector) and `f64` for one in floating point.
 #[derive(Debug, Clone, Copy, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[must_use]
 pub struct WyckoffDistance<const N: usize, P, D> {
-    /// The position, as [`wyckoff_positions`](Setting::wyckoff_positions) gives it.
+    /// The Wyckoff position.
     pub position: &'static WyckoffPosition<N>,
-    /// The point of the position nearest to the given one, modulo the lattice: its periodic
-    /// coordinates in [0, 1), the others as they are (all of them for a point group).
+    /// The point of the position that is nearest to the given one; in a group with translations its
+    /// translate in the cell, with coordinates along the lattice in [0, 1).
     pub point: P,
-    /// The distance of the given point to the position.
+    /// The distance: the largest amount by which a coordinate has to change, or, measured with a
+    /// lattice basis, the Euclidean distance in the unit of the basis.
     pub distance: D,
 }
 
-/// The options of
-/// [`wyckoff_distances_with`](Setting::wyckoff_distances_with): the basis whose metric the
-/// distances are measured in, and how closely the operations of the group must keep it. `N` is
-/// the dimension.
+/// How [`Setting::wyckoff_distances_with`] measures: the lattice basis in whose unit, and how
+/// closely the cell must have the symmetry of the group.
+///
+/// The default has no lattice basis: the distances are then those of
+/// [`Setting::wyckoff_distances`].
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
@@ -61,16 +66,18 @@ pub struct WyckoffDistanceOptions<const N: usize> {
 }
 
 impl<const N: usize> WyckoffDistanceOptions<N> {
-    /// Euclidean distances in the metric of `lattice_basis`, the Cartesian vectors of the cell;
-    /// without a lattice basis the distances are measured per lattice coordinate.
+    /// Measures Euclidean distances with `lattice_basis`, the cell of the setting in Cartesian
+    /// coordinates.
     pub fn lattice_basis(mut self, lattice_basis: LatticeBasis<N>) -> Self {
         self.lattice_basis = Some(lattice_basis);
         self
     }
 
-    /// How closely the operations of the group must keep the metric of the basis, as
-    /// [`LatticeBasis::operations_in_bravais_group`] measures it; default
-    /// [`EPSILON`](crate::EPSILON). Without a basis it is not used.
+    /// How closely every operation of the group must keep the cell, 10⁻⁵
+    /// ([`EPSILON`](crate::EPSILON)) where it is not set.
+    ///
+    /// [`LatticeBasis::operations_in_bravais_group_with`] says what it bounds. A measured cell may
+    /// need a larger one. Without a lattice basis it plays no role.
     pub fn tolerance(mut self, tolerance: Tolerance<MetricTensors>) -> Self {
         self.tolerance = tolerance;
         self
@@ -280,20 +287,15 @@ fn distances_with<const N: usize, W: TranslationPart<N>>(
 }
 
 impl<K: CatalogueKey + Operations> Setting<K> {
-    /// The distance of a point to every Wyckoff position of a setting of a group with translations
-    /// or of a point group without time reversal, in the order of
-    /// [`wyckoff_positions`](Self::wyckoff_positions), each with the nearest point of the
-    /// position, measured per coordinate modulo the lattice as the site symmetry measures it: the
-    /// largest amount by which a coordinate moves onto the position, the coordinates along which
-    /// the lattice has no translations as they are (`docs/conventions.md`, "Points in floating
-    /// point"). To a point that is the largest of the coordinate differences; to a line or a plane
-    /// the least such amount over its points, of the points at that amount the one nearest in the
-    /// lattice coordinates (onto a line along an axis, the point with the other coordinates of
-    /// the given one). The point set of a position is the union of its coordinates with every
-    /// centring and lattice translation; of points equally near the one nearest in the Euclidean
-    /// norm of the lattice coordinates is named, then the least, compared from the first
-    /// coordinate. Decided exactly; an exact point ([`Vector<Rational, N>`]) gives exact
-    /// distances and nearest points, a point in floating point their nearest doubles.
+    /// How far a point lies from every Wyckoff position, each with the point of the position
+    /// nearest to it, in the order of [`wyckoff_positions`](Self::wyckoff_positions).
+    ///
+    /// The distance is the largest amount by which a coordinate has to change, a fraction of the
+    /// edges of the cell, with coordinates along lattice translations taken modulo 1. That of an
+    /// exact point is exact, and that to the general position is 0.
+    /// [`wyckoff_distances_with`](Self::wyckoff_distances_with) gives distances in the unit of a
+    /// lattice basis. Not asked of a magnetic point group: time reversal moves no point, and the
+    /// distances are those of its family group.
     ///
     /// ```
     /// use symcrys::{Rational, Vector};
@@ -324,13 +326,9 @@ impl<K: CatalogueKey + Operations> Setting<K> {
     ///
     /// # Errors
     ///
-    /// [`Error::NotFinite`] for a coordinate in floating point that is not finite;
-    /// [`Error::Overflow`] where an exact distance or point does not fit;
-    /// [`Error::OutOfRange`] where a distance in floating point is not zero and rounds to zero
-    /// (a point within the subnormal range of a line), or a coordinate of a nearest point along
-    /// which the lattice has no translations lies beyond the range of `f64`. A coordinate of a
-    /// nearest point below 1 is rounded to the nearest double, which below the subnormal range is
-    /// 0.
+    /// [`Error::NotFinite`] for a coordinate that is not finite; [`Error::Overflow`] where an exact
+    /// distance or point does not fit; [`Error::OutOfRange`] for a distance or a coordinate beyond
+    /// the range of `f64`, or a distance that is not zero and rounds to zero.
     pub fn wyckoff_distances<const N: usize, P: super::Point<N> + Measured<N>>(
         self,
         point: P,
@@ -343,19 +341,15 @@ impl<K: CatalogueKey + Operations> Setting<K> {
         })
     }
 
-    /// The distance of a point to every Wyckoff position, as
-    /// [`wyckoff_distances`](Self::wyckoff_distances) gives them, in floating point: with a lattice
-    /// basis ([`WyckoffDistanceOptions::lattice_basis`], the Cartesian vectors of the cell of the
-    /// setting) Euclidean in its metric, the nearest point the Euclidean nearest one, without one
-    /// per coordinate. Decided exactly for the numbers of the point and the basis: the nearest
-    /// lattice translates of the fixed sets of a position are sought in a basis of the lattice
-    /// reduced exactly (Lenstra, Lenstra and Lovász), and the squared distance is exact; its square
-    /// root is rounded once. The basis may have edges of any length and any obliquity that
-    /// [`LatticeBasis::new`] takes; it must keep the metric under every operation of the group
-    /// within the tolerance, as [`LatticeBasis::operations_in_bravais_group`] decides it, which for
-    /// a group with a point group other than 1 and -1 takes only a basis of its conventional cell
-    /// (for a frieze group with a reflection or glide reflection one with a ⟂ b, ITC Vol. E Table
-    /// 1.2.1.3, p. 6).
+    /// How far a point in floating point lies from every Wyckoff position, measured in the unit of
+    /// a lattice basis: the distances of [`wyckoff_distances`](Self::wyckoff_distances) with the
+    /// options of [`WyckoffDistanceOptions`].
+    ///
+    /// With a lattice basis the distance is the Euclidean one in the unit of the basis, to the
+    /// point that is nearest there. The cell must have the symmetry of the group, a ⟂ b for a group
+    /// with a mirror line along a: every operation has to keep it to within the tolerance of the
+    /// options, which bounds what [`LatticeBasis::operations_in_bravais_group`] states. Without one
+    /// the distances are those of [`wyckoff_distances`](Self::wyckoff_distances).
     ///
     /// ```
     /// use symcrys::{Matrix, Vector};
@@ -378,12 +372,14 @@ impl<K: CatalogueKey + Operations> Setting<K> {
     ///
     /// # Errors
     ///
-    /// [`Error::NotFinite`] for a coordinate that is not finite; [`Error::MetricNotKept`] for a
-    /// basis whose metric an operation of the group does not keep within the tolerance (it
-    /// contradicts the cell restrictions of the group); [`Error::Overflow`] where an image of a
-    /// lattice vector under the normals of a position does not fit; [`Error::OutOfRange`] for a
-    /// distance or a coordinate of a nearest point beyond the range of `f64`, or a distance that
-    /// is not zero and rounds to zero.
+    /// [`Error::MetricNotKept`] for a basis whose cell does not have the symmetry of the group;
+    /// [`Error::NotFinite`] for a coordinate that is not finite; [`Error::Overflow`] where an image
+    /// of a lattice vector does not fit; [`Error::OutOfRange`] for a distance or a coordinate
+    /// beyond the range of `f64`, or a distance that is not zero and rounds to zero.
+    // The nearest translates are sought in a basis of the lattice reduced exactly (Lenstra, Lenstra
+    // and Lovász), and the squared distance is exact; its square root is rounded once. For a frieze
+    // group with a reflection or glide reflection the basis has a ⟂ b (ITC Vol. E Table 1.2.1.3,
+    // p. 6).
     pub fn wyckoff_distances_with<const N: usize>(
         self,
         point: Vector<f64, N>,

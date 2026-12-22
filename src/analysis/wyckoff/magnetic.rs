@@ -20,13 +20,15 @@ use crate::math::Matrix;
 use crate::math::normal_form::{nullspace, primitive_echelon};
 use crate::op::{Magnetic, SymOp, TranslationPart};
 
-/// One Wyckoff position of the points of a magnetic point group: a Wyckoff position of its family
-/// group F, with its letter, multiplicity and coordinates, since time reversal moves no point; its
-/// site symmetry is that of the magnetic group, the operations of F that fix the point with or
-/// without time reversal, and at each coordinate the magnetic moment allowed there, its components
-/// along the basis vectors, as ITA 2016 § 3.6.3.9 (p. 862) gives the positions of a magnetic group
-/// ([`moments`](Self::moments)). `N` is the dimension. Written by `serde` with the fields of a
-/// [`WyckoffPosition`], its operations those of the magnetic group, and its moments.
+/// A Wyckoff position of a magnetic point group: that of its family group, with the magnetic site
+/// symmetry and the magnetic moment allowed at each of its points.
+///
+/// Time reversal moves no point, so that the letter, the multiplicity and the coordinates are those
+/// of the family group. Given by [`Setting::wyckoff_positions`](crate::Setting::wyckoff_positions)
+/// and [`Setting::wyckoff_position`](crate::Setting::wyckoff_position).
+// ITA 2016 § 3.6.3.9 (p. 862) gives the positions of a magnetic group with their moments. Written
+// by `serde` with the fields of a [`WyckoffPosition`], its operations those of the magnetic group,
+// and its moments.
 #[derive(Debug, Clone, PartialEq)]
 #[must_use]
 pub struct MagneticWyckoffPosition<const N: usize> {
@@ -37,56 +39,52 @@ pub struct MagneticWyckoffPosition<const N: usize> {
 }
 
 impl<const N: usize> MagneticWyckoffPosition<N> {
-    /// The Wyckoff letter, that of the position of F.
+    /// The Wyckoff letter, that of the position of the family group.
     #[must_use]
     pub fn letter(&self) -> char {
         self.position.letter()
     }
 
-    /// The number of equivalent points, that of the position of F: the site symmetry of the
-    /// magnetic group is as many times larger than that of F as the group is.
+    /// The multiplicity: the number of equivalent points, that of the position of the family group.
     #[must_use]
     pub fn multiplicity(&self) -> usize {
         self.position.multiplicity()
     }
 
-    /// The oriented site-symmetry symbol: that of the position of F
-    /// ([`WyckoffPosition::site_symmetry_symbol`]) with a prime on each entry whose operation
-    /// carries time reversal (`4'/m`, `m'.m'2`, `-1'`); a grey site-symmetry group, which holds
-    /// time reversal itself, written as the symbol of F with `1'` appended (`m.m21'`, `11'`).
+    /// The magnetic site symmetry as an oriented symbol, such as `4'..` or `m.m'2'`.
+    ///
+    /// It is that of the position of the family group ([`WyckoffPosition::site_symmetry_symbol`])
+    /// with a prime on each element that is combined with time reversal. Where 1′ itself belongs to
+    /// the site symmetry, as everywhere in a grey group, `1'` follows the symbol instead: `m.m21'`.
     #[must_use]
     pub fn site_symmetry_symbol(&self) -> &str {
         &self.site_symmetry_symbol
     }
 
-    /// The coordinates, those of the position of F ([`WyckoffPosition::coordinates`]).
+    /// The coordinates of the points, those of the position of the family group.
     #[must_use]
     pub fn coordinates(&self) -> &[Coordinates<N>] {
         self.position.coordinates()
     }
 
-    /// The 0-based indices into the operations of the setting of those that fix the first
-    /// coordinates for every value of their parameters, with or without time reversal, ascending:
-    /// the site symmetry of the position.
+    /// The operations of the site symmetry of the first coordinates: their indices in
+    /// [`Setting::operations`](crate::Setting::operations), counted from 0 and ascending.
+    ///
+    /// They leave a point with these coordinates unchanged for every value of the parameters, with
+    /// or without time reversal.
     #[must_use]
     pub fn site_symmetry_operations(&self) -> &[usize] {
         &self.site_symmetry_operations
     }
 
-    /// The magnetic moments at the coordinates, one per coordinate in their order: the matrix M of
-    /// the moment M·(u, v, w), its rows the components along the basis vectors of the setting
-    /// (a, b, c; in the plane a, b; on the line a), its columns the coefficients of the parameters
-    /// u, v, w, as [`Coordinates::linear`] holds those of x, y, z. So ITA 2016 § 3.6.3.9 (p. 862)
-    /// gives the moments of the positions of a magnetic group, and D. B. Litvin, _Magnetic Space
-    /// Groups_ (2007), prints them (`[u,2u,0]` at x,0,z in P6′m′m, No. 183.3.1417): at the first
-    /// coordinates the moments m that the site symmetry keeps, θ·det(W)·W·m = m for each of its
-    /// operations (W, θ), θ = −1 with time reversal, an axial vector (ITC Vol. D § 1.5.1.1,
-    /// p. 107) that time inversion reverses (§ 1.5.2, p. 110);
-    /// each parameter in the column of its pivot, as the coordinates of a position name theirs
-    /// (`docs/conventions.md`, "Wyckoff positions"); at the further coordinates the image of the
-    /// first under an operation that carries the first coordinates onto them, the same for every
-    /// such operation. The zero matrix where the moment vanishes: in a grey group, and where the
-    /// site symmetry admits no moment.
+    /// The magnetic moment that the site symmetry allows at each of the
+    /// [`coordinates`](Self::coordinates), in their order: a matrix M of integers for the moment
+    /// M·(u, v, w), with free u, v, w.
+    ///
+    /// The rows are the components of the moment along the basis vectors a, b, c of the setting:
+    /// the rows 1,0,0, 2,0,0 and 0,0,0 are the moment u,2u,0. The matrix is zero where no moment is
+    /// allowed, as everywhere in a grey group. The moments at all coordinates belong together: that
+    /// at a further one is the image of the first, with the same u, v, w.
     ///
     /// ```
     /// use symcrys::{Matrix, Setting};
@@ -102,6 +100,12 @@ impl<const N: usize> MagneticWyckoffPosition<N> {
     /// assert_eq!(on_mirror.moments()[0], Matrix::new([[1, 0, 0], [2, 0, 0], [0, 0, 0]]));
     /// # Ok::<(), symcrys::Error>(())
     /// ```
+    // At the first coordinates the moments m with θ·det(W)·W·m = m for each operation (W, θ) of the
+    // site symmetry, θ = −1 with time reversal: an axial vector (ITC Vol. D § 1.5.1.1, p. 107) that
+    // time inversion reverses (§ 1.5.2, p. 110). ITA 2016 § 3.6.3.9 (p. 862) gives the moments of
+    // the positions of a magnetic group, and D. B. Litvin, _Magnetic Space Groups_ (2007), prints
+    // them (`[u,2u,0]` at x,0,z in P6′m′m, No. 183.3.1417). Each parameter stands in the column of
+    // its pivot (`docs/conventions.md`, "Magnetic groups").
     #[must_use]
     pub fn moments(&self) -> &[Matrix<i64, N>] {
         &self.moments

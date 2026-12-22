@@ -250,13 +250,10 @@ where
     }
 }
 
-/// A point, in the basis of a setting (for a group with translations its conventional cell) or of
-/// a caller's group ([`AffineGroup`](crate::AffineGroup)): exact, a [`Vector<Rational, N>`],
-/// decided exactly; or in floating point, a [`Vector<f64, N>`], decided within a tolerance
-/// ([`Tolerance<Points>`]). `N` is the dimension. Lattice directions and faces are moved by the
-/// linear parts alone: a group with translations answers them through its point group.
+/// A point, given by its coordinates in the basis of a setting or of a group.
 ///
-/// The trait is sealed: the kinds are those of the crate.
+/// It is exact, a [`Vector<Rational, N>`], or in floating point, a [`Vector<f64, N>`], and then
+/// decided within a tolerance. The trait is sealed: these types alone have it.
 pub trait Point<const N: usize>:
     sealed::Point<N>
     + super::caller::sealed::InGroup<N>

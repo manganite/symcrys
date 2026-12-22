@@ -21,13 +21,13 @@ dimensional!(
     AnyElement(Element)
 );
 
-/// A symmetry element of a group with translations or of a point group (ITA 2016 § 1.2.3, Table
-/// 1.2.3.1, pp. 20–21): its kind, after its defining operation, the n of that operation, its
-/// geometric element (the location: a point, a line or a plane, written as ITA writes the location
-/// of an operation), the axis of its defining operation, its glide or screw vector, its inversion
-/// point, and whether its defining operation reverses time. A result that only the crate makes.
-/// The crate's ``SymmetryElement``, with its print sources:
-/// <https://docs.rs/symcrys/latest/symcrys/struct.SymmetryElement.html>.
+/// A symmetry element of a group: a point, a line or a plane about which operations of the group
+/// rotate, invert or reflect.
+///
+/// One element stands for all rotations about it, a fourfold axis for those by 90°, 180° and 270°,
+/// and is named after the one of highest order. A rotoinversion axis is an element of its own
+/// beside the rotation axis on the same line: ``-4`` has 4̄ and 2 along 0,0,z. Given by
+/// `Setting.symmetry_elements` and `Setting.symmetry_elements_in`.
 ///
 /// >>> from symcrys.plane_groups import PlaneGroup
 /// >>> [str(e.location) for e in PlaneGroup.Cm.standard_setting().symmetry_elements()]
@@ -42,7 +42,7 @@ pub(crate) struct SymmetryElement(AnyElement);
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pymethods]
 impl SymmetryElement {
-    /// The kind, after the defining operation, a member of `SymmetryElementKind`.
+    /// What the element is: a mirror, a rotation axis and so on.
     ///
     /// >>> from symcrys.plane_groups import PlaneGroup
     /// >>> PlaneGroup.Cm.standard_setting().symmetry_elements()[1].kind
@@ -52,8 +52,8 @@ impl SymmetryElement {
         with_dimension!(&self.0, AnyElement, |e| e.kind.object(py))
     }
 
-    /// The n of the defining operation: of a rotation point or axis the highest n of a rotation
-    /// about it, of a rotoinversion axis the n of n̄, 2 for a mirror or glide, 1 for a centre.
+    /// The order of an axis or a rotation point, 4 for a fourfold one and for 4̄, 3 for 3̄; 2 for a
+    /// mirror or a glide, 1 for an inversion centre.
     ///
     /// >>> from symcrys.plane_groups import PlaneGroup
     /// >>> [e.n for e in PlaneGroup.P4.standard_setting().symmetry_elements()]
@@ -63,8 +63,8 @@ impl SymmetryElement {
         with_dimension!(&self.0, AnyElement, |e| e.n)
     }
 
-    /// The geometric element, a `Coordinates`: a point, a line or a plane, with as many
-    /// parameters as it has directions; for a rotoinversion its axis.
+    /// Where the element lies: the coordinates of its points, such as ``0,0`` for a point,
+    /// ``1/4,y`` for a line and ``x,y,0`` for a plane.
     ///
     /// >>> from symcrys.frieze_groups import FriezeGroup
     /// >>> str(FriezeGroup.P2mg.standard_setting().symmetry_elements()[2].location)
@@ -74,9 +74,8 @@ impl SymmetryElement {
         with_dimension!(&self.0, AnyElement, |e| Coordinates::result(py, e.location))
     }
 
-    /// The axis of the defining operation as the setting describes it, a `Uvw`: the normal of a
-    /// mirror or glide, the axis of a rotation or rotoinversion of space; `None` for a rotation of
-    /// the plane and for a centre.
+    /// The direction of an axis, or that of the normal of a mirror or a glide; `None` for a
+    /// rotation point of the plane and for an inversion centre.
     ///
     /// >>> from symcrys.plane_groups import PlaneGroup
     /// >>> PlaneGroup.Pm.standard_setting().symmetry_elements()[0].axis
@@ -89,8 +88,12 @@ impl SymmetryElement {
             .transpose())
     }
 
-    /// The glide vector of a glide, the screw vector of a screw axis, exact fractions; `None`
-    /// for the other kinds.
+    /// The glide vector of a glide, or the screw vector of a screw axis for the rotation by +360°/n
+    /// about its direction; `None` for the other kinds.
+    ///
+    /// Adding a lattice translation along the element gives the vectors of the other glides in it,
+    /// or of the other screw rotations by the same angle; the one given is reduced into the first
+    /// period of these translations.
     ///
     /// >>> from symcrys.plane_groups import PlaneGroup
     /// >>> PlaneGroup.Pg.standard_setting().symmetry_elements()[0].intrinsic_translation
@@ -103,7 +106,7 @@ impl SymmetryElement {
         ))
     }
 
-    /// The inversion point of a rotoinversion axis, exact fractions; `None` otherwise.
+    /// The inversion point of a rotoinversion axis; `None` for the other kinds.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> axis = CrystalClass.Bar4.standard_setting().symmetry_elements()[0]
@@ -117,8 +120,11 @@ impl SymmetryElement {
         ))
     }
 
-    /// Whether the defining operation is combined with time reversal; ``False`` in a family
+    /// Whether the element is one with time reversal, such as ``m'`` or ``4'``; `False` in a group
     /// without time reversal.
+    ///
+    /// The operation of highest order decides: the axis of ``4'mm'`` is ``4'``, although its
+    /// rotation by 180° does not reverse time.
     ///
     /// >>> from symcrys.plane_groups import PlaneGroup
     /// >>> PlaneGroup.P2.standard_setting().symmetry_elements()[0].has_time_reversal
@@ -128,8 +134,7 @@ impl SymmetryElement {
         with_dimension!(&self.0, AnyElement, |e| e.has_time_reversal)
     }
 
-    /// The dimension of the geometric element: 0 for a point, 1 for a line, 2 for a plane; for a
-    /// rotoinversion that of its axis.
+    /// The dimension of the element: 0 for a point, 1 for a line or an axis, 2 for a plane.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> [e.dimension() for e in CrystalClass.Mmm.standard_setting().symmetry_elements()]
@@ -186,10 +191,11 @@ dimensional!(
     AnyInequality(CrateInequality)
 );
 
-/// An inequality a·x ≤ c of an asymmetric unit in the basis of the conventional cell: its
-/// coefficients a, one per coordinate, and its bound c, integers without a common factor. A
-/// result that only the crate makes. The crate's ``Inequality``, with its print sources:
-/// <https://docs.rs/symcrys/latest/symcrys/struct.Inequality.html>.
+/// An inequality a·x ≤ c that bounds an asymmetric unit, in the coordinates of the conventional
+/// cell: in the plane a₁x + a₂y ≤ c.
+///
+/// The numbers are integers without a common factor, so that x ≤ 1/2 is 2x ≤ 1. Given by
+/// `AsymmetricUnit.inequalities`.
 ///
 /// >>> from symcrys.frieze_groups import FriezeGroup
 /// >>> upper = FriezeGroup.P2mm.standard_setting().asymmetric_unit().inequalities()[1]
@@ -205,7 +211,7 @@ pub(crate) struct Inequality(AnyInequality);
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pymethods]
 impl Inequality {
-    /// The coefficients a of the coordinates x, y, z, as many as the dimension.
+    /// The factors a of the coordinates x, y, z, as many as the dimension.
     ///
     /// >>> from symcrys.plane_groups import PlaneGroup
     /// >>> PlaneGroup.P4mm.standard_setting().asymmetric_unit().inequalities()[4].coefficients
@@ -248,11 +254,9 @@ impl Inequality {
     }
 }
 
-/// A facet of an asymmetric unit: a face of one dimension less than the space (on the line an
-/// end point, in the plane an edge), on the line, plane or point of an inequality that holds it
-/// with equality: the index of the first such inequality and the indices of its vertices. A
-/// result that only the crate makes. The crate's ``Facet``, with its print sources:
-/// <https://docs.rs/symcrys/latest/symcrys/struct.Facet.html>.
+/// A side of an asymmetric unit: in the plane an edge, on the line an end point.
+///
+/// Given by `AsymmetricUnit.facets`.
 ///
 /// >>> from symcrys.line_groups import LineGroup
 /// >>> [(f.inequality, f.vertices) for f in LineGroup.Pm.standard_setting().asymmetric_unit().facets()]
@@ -267,8 +271,8 @@ pub(crate) struct Facet(&'static CrateFacet);
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pymethods]
 impl Facet {
-    /// The 0-based index into the inequalities of the unit of the first, in their order, that
-    /// holds the facet with equality.
+    /// The index of the inequality on whose limit the side lies, in `AsymmetricUnit.inequalities`,
+    /// counted from 0; of several the first.
     ///
     /// >>> from symcrys.plane_groups import PlaneGroup
     /// >>> PlaneGroup.P4mm.standard_setting().asymmetric_unit().facets()[0].inequality
@@ -278,8 +282,10 @@ impl Facet {
         self.0.inequality
     }
 
-    /// The 0-based indices into the vertices of the unit of the vertices of the facet,
+    /// The indices of the corners on the side, in `AsymmetricUnit.vertices`, counted from 0 and
     /// ascending.
+    ///
+    /// An edge that runs to infinity has one, and so has each line of a strip.
     ///
     /// >>> from symcrys.plane_groups import PlaneGroup
     /// >>> PlaneGroup.P4mm.standard_setting().asymmetric_unit().facets()[0].vertices
@@ -318,12 +324,17 @@ dimensional!(
     AnyUnit(UnitOf)
 );
 
-/// The asymmetric unit of a group with translations as its family prints it (ITA 2016 § 2.1.3.8,
-/// pp. 159–160; ITC Vol. E § 1.2.8.1, p. 15): its inequalities, all of them in their printed
-/// order, and the convex region they bound, given by its vertices, its facets and the directions
-/// in which it is unbounded, exactly, in the basis of the conventional cell. A result that only
-/// the crate makes. The crate's ``AsymmetricUnit``, with its print sources:
-/// <https://docs.rs/symcrys/latest/symcrys/struct.AsymmetricUnit.html>.
+/// The asymmetric unit of a group with translations: a region that holds a point of every orbit,
+/// and two points of one orbit only on its boundary.
+///
+/// It is given by its inequalities and by the region they bound: its vertices, its sides (facets)
+/// and the directions in which it extends to infinity, all exact, in the coordinates of the
+/// conventional cell. Another region would serve as well; this is the one printed for the group.
+/// Given by `Setting.asymmetric_unit`.
+///
+/// Printed source: ITA 2016 Chapter 2.2 (pp. 176–192) for the plane groups, ITC Vol. E (2010)
+/// Part 2 (pp. 32–38) for the frieze groups, D. B. Litvin, *Magnetic Space Groups* (2007),
+/// Table 3-1D for the line groups.
 ///
 /// >>> from symcrys.plane_groups import PlaneGroup
 /// >>> unit = PlaneGroup.P4mm.standard_setting().asymmetric_unit()
@@ -339,8 +350,11 @@ pub(crate) struct AsymmetricUnit(AnyUnit);
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pymethods]
 impl AsymmetricUnit {
-    /// The edges of a unit of the plane in the order of its boundary, counter-clockwise: the
-    /// index of the inequality of each. Of the units of the plane only.
+    /// For each edge of a unit of the plane between two successive `vertices`, the index of its
+    /// inequality, counted from 0.
+    ///
+    /// Edge i runs from vertex i to vertex i + 1, in a bounded unit the last one back to the first.
+    /// A strip has no edge between vertices, and the list is empty.
     ///
     /// Raises `ValueError` for a unit of another dimension.
     ///
@@ -359,8 +373,11 @@ impl AsymmetricUnit {
         }
     }
 
-    /// The printed inequalities, all of them in their printed order, each an `Inequality`: a
-    /// double inequality gives one per bound (0 ≤ x ≤ 1/2: −x ≤ 0, then 2x ≤ 1).
+    /// The inequalities that bound the unit, two for a condition such as 0 ≤ x ≤ 1/2: −x ≤ 0 and
+    /// 2x ≤ 1.
+    ///
+    /// They are those printed for the group, also where one touches no side, such as x ≤ 2/3 of
+    /// ``p3``.
     ///
     /// >>> from symcrys.line_groups import LineGroup
     /// >>> [(i.coefficients, i.bound) for i in LineGroup.Pm.standard_setting().asymmetric_unit().inequalities()]
@@ -373,8 +390,12 @@ impl AsymmetricUnit {
         ))
     }
 
-    /// The vertices, exact fractions in the basis of the conventional cell; in the plane in the
-    /// order of the boundary, counter-clockwise.
+    /// The corners of the unit, in the plane counter-clockwise (from a towards b), on the line its
+    /// end points.
+    ///
+    /// In the plane they begin with the lowest corner, the smallest y and then the smallest x; in a
+    /// half-strip with the corner where the boundary comes in from infinity. A strip has no
+    /// corners: given is the point with y = 0 on each of its two lines, 0,0 and 1,0 for 0 ≤ x ≤ 1.
     ///
     /// >>> from symcrys.line_groups import LineGroup
     /// >>> LineGroup.Pm.standard_setting().asymmetric_unit().vertices()
@@ -385,8 +406,8 @@ impl AsymmetricUnit {
         }))
     }
 
-    /// The facets, in the order of their inequalities, each a `Facet`: on the line the end
-    /// points, in the plane the edges, in space the faces.
+    /// The sides of the unit, in the order of their inequalities: in the plane its edges, those
+    /// that run to infinity included, on the line its end points.
     ///
     /// >>> from symcrys.plane_groups import PlaneGroup
     /// >>> len(PlaneGroup.P4mm.standard_setting().asymmetric_unit().facets())
@@ -397,7 +418,10 @@ impl AsymmetricUnit {
         }))
     }
 
-    /// The directions in which the unit is unbounded, integer vectors; empty for a bounded unit.
+    /// The directions in which the unit extends to infinity, each the shortest integer vector along
+    /// it; empty for a bounded unit.
+    ///
+    /// A half-strip of a frieze group has one, 0,1; a strip has both senses, 0,−1 and 0,1.
     ///
     /// >>> from symcrys.frieze_groups import FriezeGroup
     /// >>> FriezeGroup.P2mm.standard_setting().asymmetric_unit().directions()
