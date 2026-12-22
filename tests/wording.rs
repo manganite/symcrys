@@ -411,11 +411,14 @@ fn own_sections_named(conventions: &str) -> Vec<String> {
         .collect()
 }
 
-/// The sections of `docs/conventions.md`: its headings and the names in bold that begin an item.
+/// The sections of `docs/conventions.md`: its headings and the names in bold that begin an item or
+/// a paragraph.
 fn sections_of_the_conventions(conventions: &str) -> Vec<String> {
     let heading = |line: &str| Some(line.trim_start_matches('#').strip_prefix(' ')?.to_string());
     let item = |line: &str| {
-        let (name, _) = line.trim_start().strip_prefix("- **")?.split_once("**")?;
+        let line = line.trim_start();
+        let line = line.strip_prefix("- ").unwrap_or(line);
+        let (name, _) = line.strip_prefix("**")?.split_once("**")?;
         Some(name.trim_end_matches(['.', ':']).to_string())
     };
     conventions
@@ -507,10 +510,16 @@ fn the_names_of_sections_are_read_in_each_form() {
         own_sections_named("by (\"Tensors\" below), the rule of \"Keys\" and \"Bounds\", (\"x\")"),
         ["Tensors", "Keys", "Bounds"]
     );
-    let conventions = "# Conventions\n\n## Symbols\n\n- **Cells of a lattice.** Text **bold**.";
+    let conventions = "# Conventions\n\n## Symbols\n\n- **Cells of a lattice.** Text **bold**.\n\n\
+                       **A paragraph.** Text.";
     assert_eq!(
         sections_of_the_conventions(conventions),
-        ["Conventions", "Symbols", "Cells of a lattice"]
+        [
+            "Conventions",
+            "Symbols",
+            "Cells of a lattice",
+            "A paragraph"
+        ]
     );
 }
 
