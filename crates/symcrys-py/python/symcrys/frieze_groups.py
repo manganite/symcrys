@@ -58,7 +58,7 @@ class FriezeGroup(_AffineGroupKey):
         group: rectangular with a reflection or glide reflection, oblique otherwise.
 
         >>> FriezeGroup.P11g.crystal_system()
-        <PlaneCrystalSystem.Rectangular: 'Rectangular'>
+        <PlaneCrystalSystem.Rectangular: 'rectangular'>
         """
         return cast(
             "PlaneCrystalSystem",

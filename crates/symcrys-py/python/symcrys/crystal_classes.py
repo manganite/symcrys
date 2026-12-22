@@ -178,7 +178,7 @@ class CrystalClass(_PlainPointGroupKey):
         plane), monoclinic with one, triclinic otherwise.
 
         >>> CrystalClass.Bar3M.crystal_system()
-        <CrystalSystem.Trigonal: 'Trigonal'>
+        <CrystalSystem.Trigonal: 'trigonal'>
         """
         return cast(
             "CrystalSystem", _native.key_crystal_system(type(self).__name__, self._position())
@@ -189,7 +189,7 @@ class CrystalClass(_PlainPointGroupKey):
         same in every setting.
 
         >>> CrystalClass.Bar3M.lattice_systems()
-        [<LatticeSystem.Hexagonal: 'Hexagonal'>, <LatticeSystem.Rhombohedral: 'Rhombohedral'>]
+        [<LatticeSystem.Hexagonal: 'hexagonal'>, <LatticeSystem.Rhombohedral: 'rhombohedral'>]
         """
         return cast(
             "list[LatticeSystem]",
@@ -197,26 +197,32 @@ class CrystalClass(_PlainPointGroupKey):
         )
 
 
-class CrystalSystem(_Ordered):
+class CrystalSystem(_Written, _Read, _Ordered):
     """A crystal system of space (ITA 2016 Table 2.1.1.1, p. 143), in the order of the table; the
-    crystal system of a class is its `CrystalClass.crystal_system`.
+    crystal system of a class is its `CrystalClass.crystal_system`. Its value is its name as the
+    table prints it, in lower case; the class reads it in any case, and the second name that
+    ITA 2016 Table 1.4.1.1 (p. 45) prints, ``anorthic`` for the triclinic system, as well.
 
     The crate's ``CrystalSystem``: <https://docs.rs/symcrys/latest/symcrys/crystal_classes/enum.CrystalSystem.html>.
 
     >>> CrystalSystem.Trigonal < CrystalSystem.Hexagonal
     True
+    >>> str(CrystalSystem.Trigonal)
+    'trigonal'
+    >>> CrystalSystem("Cubic")
+    <CrystalSystem.Cubic: 'cubic'>
     """
 
     _value_: str
 
     # The members, written by scripts/members.py from crates/members.txt.
-    Triclinic = "Triclinic"
-    Monoclinic = "Monoclinic"
-    Orthorhombic = "Orthorhombic"
-    Tetragonal = "Tetragonal"
-    Trigonal = "Trigonal"
-    Hexagonal = "Hexagonal"
-    Cubic = "Cubic"
+    Triclinic = "triclinic"
+    Monoclinic = "monoclinic"
+    Orthorhombic = "orthorhombic"
+    Tetragonal = "tetragonal"
+    Trigonal = "trigonal"
+    Hexagonal = "hexagonal"
+    Cubic = "cubic"
 
     def crystal_family(self) -> CrystalFamily:
         """The crystal family (ITA 2016 Table 2.1.1.1, p. 143): the trigonal and the hexagonal
@@ -224,7 +230,7 @@ class CrystalSystem(_Ordered):
         of its name.
 
         >>> CrystalSystem.Trigonal.crystal_family()
-        <CrystalFamily.Hexagonal: 'Hexagonal'>
+        <CrystalFamily.Hexagonal: 'hexagonal'>
         """
         return cast("CrystalFamily", _native.crystal_system_crystal_family(self.name))
 
@@ -234,29 +240,35 @@ class CrystalSystem(_Ordered):
         one for the trigonal system.
 
         >>> CrystalSystem.Cubic.lattice_systems()
-        [<LatticeSystem.Cubic: 'Cubic'>]
+        [<LatticeSystem.Cubic: 'cubic'>]
         """
         return cast("list[LatticeSystem]", _native.crystal_system_lattice_systems(self.name))
 
 
-class CrystalFamily(_Ordered):
-    """A crystal family of space (ITA 2016 Table 2.1.1.1, p. 143), in the order of the table.
+class CrystalFamily(_Written, _Read, _Ordered):
+    """A crystal family of space (ITA 2016 Table 2.1.1.1, p. 143), in the order of the table. Its
+    value is the first name the table prints, in lower case; the class reads it in any case, and
+    the second name, ``anorthic`` for the triclinic family, as well.
 
     The crate's ``CrystalFamily``: <https://docs.rs/symcrys/latest/symcrys/crystal_classes/enum.CrystalFamily.html>.
 
     >>> CrystalFamily.Hexagonal > CrystalFamily.Tetragonal
     True
+    >>> str(CrystalFamily.Triclinic)
+    'triclinic'
+    >>> CrystalFamily("anorthic")
+    <CrystalFamily.Triclinic: 'triclinic'>
     """
 
     _value_: str
 
     # The members, written by scripts/members.py from crates/members.txt.
-    Triclinic = "Triclinic"
-    Monoclinic = "Monoclinic"
-    Orthorhombic = "Orthorhombic"
-    Tetragonal = "Tetragonal"
-    Hexagonal = "Hexagonal"
-    Cubic = "Cubic"
+    Triclinic = "triclinic"
+    Monoclinic = "monoclinic"
+    Orthorhombic = "orthorhombic"
+    Tetragonal = "tetragonal"
+    Hexagonal = "hexagonal"
+    Cubic = "cubic"
 
     def symbol(self) -> str:
         """The symbol (ITA 2016 Table 2.1.1.1, p. 143): ``a``, ``m``, ``o``, ``t``, ``h`` or

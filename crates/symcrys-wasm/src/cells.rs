@@ -146,6 +146,18 @@ compare_function!(
     PlaneLatticeSystem,
     "PlaneLatticeSystem.compare"
 );
+format_function!(lattice_system_format, LatticeSystem, "LatticeSystem.format");
+parse_function!(lattice_system_parse, LatticeSystem, "LatticeSystem.parse");
+format_function!(
+    plane_lattice_system_format,
+    PlaneLatticeSystem,
+    "PlaneLatticeSystem.format"
+);
+parse_function!(
+    plane_lattice_system_parse,
+    PlaneLatticeSystem,
+    "PlaneLatticeSystem.parse"
+);
 format_function!(cell_choice_format, CellChoice, "CellChoice.format");
 parse_function!(cell_choice_parse, CellChoice, "CellChoice.parse");
 default_function!(cell_choice_default, CellChoice);
@@ -184,6 +196,48 @@ default_function!(
 );
 default_function!(hexagonal_cell_default, HexagonalCell);
 default_function!(centred_cubic_cell_default, CentredCubicCell);
+format_function!(
+    triple_hexagonal_cell_format,
+    TripleHexagonalCell,
+    "TripleHexagonalCell.format"
+);
+parse_function!(
+    triple_hexagonal_cell_parse,
+    TripleHexagonalCell,
+    "TripleHexagonalCell.parse"
+);
+format_function!(
+    primitive_tetragonal_cell_format,
+    PrimitiveTetragonalCell,
+    "PrimitiveTetragonalCell.format"
+);
+parse_function!(
+    primitive_tetragonal_cell_parse,
+    PrimitiveTetragonalCell,
+    "PrimitiveTetragonalCell.parse"
+);
+format_function!(
+    body_centred_tetragonal_cell_format,
+    BodyCentredTetragonalCell,
+    "BodyCentredTetragonalCell.format"
+);
+parse_function!(
+    body_centred_tetragonal_cell_parse,
+    BodyCentredTetragonalCell,
+    "BodyCentredTetragonalCell.parse"
+);
+format_function!(hexagonal_cell_format, HexagonalCell, "HexagonalCell.format");
+parse_function!(hexagonal_cell_parse, HexagonalCell, "HexagonalCell.parse");
+format_function!(
+    centred_cubic_cell_format,
+    CentredCubicCell,
+    "CentredCubicCell.format"
+);
+parse_function!(
+    centred_cubic_cell_parse,
+    CentredCubicCell,
+    "CentredCubicCell.parse"
+);
 
 /// `CellAngle.symbol(x)`: ITA's symbol of the angle.
 ///

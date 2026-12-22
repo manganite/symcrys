@@ -46,7 +46,7 @@ impl SymmetryElement {
     ///
     /// >>> from symcrys.plane_groups import PlaneGroup
     /// >>> PlaneGroup.Cm.standard_setting().symmetry_elements()[1].kind
-    /// <SymmetryElementKind.Glide: 'Glide'>
+    /// <SymmetryElementKind.Glide: 'glide'>
     #[getter]
     fn kind<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
         with_dimension!(&self.0, AnyElement, |e| e.kind.object(py))
@@ -108,7 +108,7 @@ impl SymmetryElement {
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> axis = CrystalClass.Bar4.standard_setting().symmetry_elements()[0]
     /// >>> axis.kind, list(axis.inversion_point)
-    /// (<SymmetryElementKind.Rotoinversion: 'Rotoinversion'>, [Fraction(0, 1), Fraction(0, 1), Fraction(0, 1)])
+    /// (<SymmetryElementKind.Rotoinversion: 'rotoinversion'>, [Fraction(0, 1), Fraction(0, 1), Fraction(0, 1)])
     #[getter]
     fn inversion_point<'py>(&self, py: Python<'py>) -> Result<Option<Bound<'py, PyAny>>> {
         with_dimension!(&self.0, AnyElement, |e| optional_vector(

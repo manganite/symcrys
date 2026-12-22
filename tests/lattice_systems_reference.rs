@@ -9,11 +9,16 @@
 //! each plane point group, that of the Bravais lattices of its crystal system. The symbols of the
 //! crystal families of space and of the plane of Table 2.1.1.1, and none on the line; and the
 //! Bravais lattices that are centred, those whose conventional cell holds more than one lattice
-//! point by the centring types of Table 2.1.1.2 (p. 144).
+//! point by the centring types of Table 2.1.1.2 (p. 144). The text forms of the crystal systems,
+//! crystal families and lattice systems are the names these tables print, Table 1.4.1.1 (p. 45)
+//! for the second name of the triclinic crystal system and Table 1.3.3.1 (p. 29) for the lattice
+//! systems of the plane: the first in lower case, read with the second.
 
 mod common;
 
 use std::collections::BTreeSet;
+use std::fmt::{Debug, Display};
+use std::str::FromStr;
 
 use common::keys::{class, plane_point_group};
 use common::markdown::{Document, Table};
@@ -531,4 +536,99 @@ fn a_bravais_lattice_of_the_plane_is_centred_where_table_2_1_1_2_gives_its_cell_
         assert_eq!(found.len(), 1, "{lattice}");
         assert_eq!(lattice.is_centred(), found[0] > 1, "{lattice}");
     }
+}
+
+/// Each printed cell of a column names a member of `T`: its text form is the first name in lower
+/// case, which it reads, as it reads the second name where print gives one; every member is named,
+/// and a member named in several rows by the same names.
+fn named_as_printed<T>(cells: &[&str], all: &[T])
+where
+    T: Copy + Ord + Debug + Display + FromStr<Err = symcrys::Error>,
+{
+    let mut named = BTreeSet::new();
+    for cell in cells.iter().filter(|c| !c.trim().is_empty()) {
+        let (first, second) = common::systems::names(cell);
+        let member: T = first
+            .parse()
+            .unwrap_or_else(|e| panic!("{cell}: the first name is read: {e}"));
+        assert_eq!(member.to_string(), first.to_lowercase(), "{cell}");
+        if let Some(second) = second {
+            assert_eq!(second.parse::<T>(), Ok(member), "{cell}");
+        }
+        named.insert(member);
+    }
+    assert_eq!(named.len(), all.len(), "{cells:?}");
+}
+
+#[test]
+fn the_crystal_systems_and_families_are_written_and_read_by_the_names_of_table_2_1_1_1() {
+    let t = common::systems::block(3);
+    named_as_printed(
+        &t.column_cells("Crystal family").unwrap(),
+        &CrystalFamily::ALL,
+    );
+    named_as_printed(
+        &t.column_cells("Crystal system").unwrap(),
+        &CrystalSystem::ALL,
+    );
+    let t = common::systems::block(2);
+    named_as_printed(
+        &t.column_cells("Crystal family").unwrap(),
+        &PlaneCrystalFamily::ALL,
+    );
+    named_as_printed(
+        &t.column_cells("Crystal system").unwrap(),
+        &PlaneCrystalSystem::ALL,
+    );
+}
+
+#[test]
+fn the_lattice_systems_are_written_and_read_by_the_names_of_tables_1_3_4_1_and_1_3_3_1() {
+    let t = table("references/itc/vol-a-table-1.3.4.1.md");
+    named_as_printed(
+        &t.column_cells("Lattice system").unwrap(),
+        &LatticeSystem::ALL,
+    );
+    // The lattices of the plane, classified by their Bravais groups, one row per lattice system,
+    // each with its holohedry.
+    let t = table("references/itc/vol-a-2016-table-1.3.3.1.md");
+    named_as_printed(
+        &t.column_cells("Lattice").unwrap(),
+        &PlaneLatticeSystem::ALL,
+    );
+    let (lattice, symbol) = (
+        t.column("Lattice").unwrap(),
+        t.column("Hermann–Mauguin symbol").unwrap(),
+    );
+    for row in &t.rows {
+        let system: PlaneLatticeSystem = row[lattice].parse().unwrap();
+        assert_eq!(
+            system.holohedry(),
+            plane_point_group(&row[symbol]).unwrap(),
+            "{system}"
+        );
+    }
+}
+
+#[test]
+fn the_crystal_systems_are_read_by_the_names_of_table_1_4_1_1() {
+    // The column "Crystal system": the name of a system, with its second name in brackets
+    // ("Triclinic (anorthic)") or followed by the setting or lattice of the row ("Monoclinic b
+    // setting", "Trigonal, R lattice, …"), which is no part of the name.
+    let t = table("references/itc/vol-a-2016-table-1.4.1.1.md");
+    let mut named = BTreeSet::new();
+    for cell in t.column_cells("Crystal system").unwrap() {
+        if cell.trim().is_empty() {
+            continue;
+        }
+        let (first, second) = common::systems::names(cell);
+        let name = first.split([' ', ',']).next().unwrap();
+        let system: CrystalSystem = name.parse().unwrap();
+        assert_eq!(system.to_string(), name.to_lowercase(), "{cell}");
+        if let Some(second) = second {
+            assert_eq!(second.parse(), Ok(system), "{cell}");
+        }
+        named.insert(system);
+    }
+    assert_eq!(named.len(), CrystalSystem::ALL.len());
 }

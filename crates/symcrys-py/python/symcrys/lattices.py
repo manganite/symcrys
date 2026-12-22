@@ -119,26 +119,31 @@ class UniqueAxis(_Written, _Read, _Default):
         return _native.unique_axis_letter(self.name)
 
 
-class LatticeSystem(_Ordered):
+class LatticeSystem(_Written, _Read, _Ordered):
     """A lattice system of space: the Bravais lattices of one holohedry, in the order of ITA 2016
-    Table 1.3.4.1 (p. 39).
+    Table 1.3.4.1 (p. 39). Its value is the first name the table prints, in lower case; the class
+    reads it in any case, and the second name, ``anorthic`` for the triclinic system, as well.
 
     The crate's ``LatticeSystem``: <https://docs.rs/symcrys/latest/symcrys/lattices/enum.LatticeSystem.html>.
 
     >>> list(LatticeSystem)[-1]
-    <LatticeSystem.Cubic: 'Cubic'>
+    <LatticeSystem.Cubic: 'cubic'>
+    >>> str(LatticeSystem.Rhombohedral)
+    'rhombohedral'
+    >>> LatticeSystem("Anorthic")
+    <LatticeSystem.Triclinic: 'triclinic'>
     """
 
     _value_: str
 
     # The members, written by scripts/members.py from crates/members.txt.
-    Triclinic = "Triclinic"
-    Monoclinic = "Monoclinic"
-    Orthorhombic = "Orthorhombic"
-    Tetragonal = "Tetragonal"
-    Hexagonal = "Hexagonal"
-    Rhombohedral = "Rhombohedral"
-    Cubic = "Cubic"
+    Triclinic = "triclinic"
+    Monoclinic = "monoclinic"
+    Orthorhombic = "orthorhombic"
+    Tetragonal = "tetragonal"
+    Hexagonal = "hexagonal"
+    Rhombohedral = "rhombohedral"
+    Cubic = "cubic"
 
     def bravais_lattices(self) -> list[BravaisLattice]:
         """The Bravais lattices of the system (ITA 2016 Table 1.3.4.1, p. 39), in the order of the
@@ -160,24 +165,29 @@ class LatticeSystem(_Ordered):
         return cast("CrystalClass", _native.lattice_system_holohedry(self.name))
 
 
-class PlaneLatticeSystem(_Ordered):
+class PlaneLatticeSystem(_Written, _Read, _Ordered):
     """A lattice system of the plane: the Bravais lattices of one holohedry, four in two
     dimensions (ITA 2016 § 1.3.4.4.2, p. 39), named as ITA 2016 Table 1.3.3.1 (p. 29) classifies
-    the lattices of the plane.
+    the lattices of the plane. Its value is that name, in lower case, which the class reads in any
+    case.
 
     The crate's ``PlaneLatticeSystem``: <https://docs.rs/symcrys/latest/symcrys/lattices/enum.PlaneLatticeSystem.html>.
 
     >>> PlaneLatticeSystem.Oblique < PlaneLatticeSystem.Hexagonal
     True
+    >>> str(PlaneLatticeSystem.Square)
+    'square'
+    >>> PlaneLatticeSystem("Rectangular")
+    <PlaneLatticeSystem.Rectangular: 'rectangular'>
     """
 
     _value_: str
 
     # The members, written by scripts/members.py from crates/members.txt.
-    Oblique = "Oblique"
-    Rectangular = "Rectangular"
-    Square = "Square"
-    Hexagonal = "Hexagonal"
+    Oblique = "oblique"
+    Rectangular = "rectangular"
+    Square = "square"
+    Hexagonal = "hexagonal"
 
     def bravais_lattices(self) -> list[PlaneBravaisLattice]:
         """The Bravais lattices of the system (ITA 2016 Table 2.1.1.1, p. 143), in the order of
@@ -472,15 +482,18 @@ class RhombohedralSetting(_Written, _Read, _Default):
     Reverse = "reverse"
 
 
-class TripleHexagonalCell(_Default):
+class TripleHexagonalCell(_Written, _Read, _Default):
     """One of the three triple hexagonal cells R₁, R₂, R₃ of an ``hR`` lattice (ITA 2016 Table
     1.5.1.1, p. 78): R₁ the standard, R₂ and R₃ R₁ turned once and twice by the threefold rotation
-    about c.
+    about c. Its value is the symbol of the table in ASCII (``R1``), which the class reads in any
+    case and with the subscripts of print (``R₁``).
 
     The crate's ``TripleHexagonalCell``: <https://docs.rs/symcrys/latest/symcrys/lattices/enum.TripleHexagonalCell.html>.
 
     >>> TripleHexagonalCell.default()
     <TripleHexagonalCell.R1: 'R1'>
+    >>> TripleHexagonalCell("R₂")
+    <TripleHexagonalCell.R2: 'R2'>
     """
 
     _value_: str
@@ -491,61 +504,72 @@ class TripleHexagonalCell(_Default):
     R3 = "R3"
 
 
-class PrimitiveTetragonalCell(_Default):
+class PrimitiveTetragonalCell(_Written, _Read, _Default):
     """A cell of a ``tP`` lattice (ITA 2016 Table 1.5.1.1, p. 78): the conventional cell P, the
     standard, or the C-centred cell C₁ (a′ = a − b, b′ = a + b) or C₂, C₁ turned by the fourfold
-    rotation about c.
+    rotation about c. Its value is its text, ``conventional`` or the symbol of the table in ASCII
+    (``C1``), which the class reads in any case and with the subscripts of print (``C₁``).
 
     The crate's ``PrimitiveTetragonalCell``: <https://docs.rs/symcrys/latest/symcrys/lattices/enum.PrimitiveTetragonalCell.html>.
 
     >>> PrimitiveTetragonalCell.default()
-    <PrimitiveTetragonalCell.Conventional: 'Conventional'>
+    <PrimitiveTetragonalCell.Conventional: 'conventional'>
+    >>> PrimitiveTetragonalCell("C₁")
+    <PrimitiveTetragonalCell.C1: 'C1'>
     """
 
     _value_: str
 
     # The members, written by scripts/members.py from crates/members.txt.
-    Conventional = "Conventional"
+    Conventional = "conventional"
     C1 = "C1"
     C2 = "C2"
 
 
-class BodyCentredTetragonalCell(_Default):
+class BodyCentredTetragonalCell(_Written, _Read, _Default):
     """A cell of a ``tI`` lattice (ITA 2016 Table 1.5.1.1, pp. 77–78): the conventional cell I,
     the standard, the F-centred cell F₁ (a′ = a − b, b′ = a + b) or F₂, F₁ turned by the fourfold
-    rotation about c, or the primitive cell t − a, t − b, t − c with t = (a + b + c)/2.
+    rotation about c, or the primitive cell t − a, t − b, t − c with t = (a + b + c)/2. Its value is
+    its text, ``conventional``, ``primitive`` or the symbol of the table in ASCII (``F1``), which the
+    class reads in any case and with the subscripts of print (``F₁``).
 
     The crate's ``BodyCentredTetragonalCell``: <https://docs.rs/symcrys/latest/symcrys/lattices/enum.BodyCentredTetragonalCell.html>.
 
     >>> BodyCentredTetragonalCell.default()
-    <BodyCentredTetragonalCell.Conventional: 'Conventional'>
+    <BodyCentredTetragonalCell.Conventional: 'conventional'>
+    >>> str(BodyCentredTetragonalCell.F2)
+    'F2'
     """
 
     _value_: str
 
     # The members, written by scripts/members.py from crates/members.txt.
-    Conventional = "Conventional"
+    Conventional = "conventional"
     F1 = "F1"
     F2 = "F2"
-    Primitive = "Primitive"
+    Primitive = "primitive"
 
 
-class HexagonalCell(_Default):
+class HexagonalCell(_Written, _Read, _Default):
     """A cell of an ``hP`` lattice (ITA 2016 Table 1.5.1.1, pp. 78–79): the conventional cell P,
     the standard; the orthohexagonal C-centred cells C₁, C₂, C₃; the triple hexagonal cells H₁,
     H₂, H₃; the triple rhombohedral cells D₁, D₂. The second and third of each kind are the first
-    turned by the sixfold rotation about c, D₂ by the twofold.
+    turned by the sixfold rotation about c, D₂ by the twofold. Its value is its text,
+    ``conventional`` or the symbol of the table in ASCII (``C1``), which the class reads in any
+    case and with the subscripts of print (``C₁``).
 
     The crate's ``HexagonalCell``: <https://docs.rs/symcrys/latest/symcrys/lattices/enum.HexagonalCell.html>.
 
     >>> HexagonalCell.default()
-    <HexagonalCell.Conventional: 'Conventional'>
+    <HexagonalCell.Conventional: 'conventional'>
+    >>> HexagonalCell("d1")
+    <HexagonalCell.D1: 'D1'>
     """
 
     _value_: str
 
     # The members, written by scripts/members.py from crates/members.txt.
-    Conventional = "Conventional"
+    Conventional = "conventional"
     C1 = "C1"
     C2 = "C2"
     C3 = "C3"
@@ -556,28 +580,32 @@ class HexagonalCell(_Default):
     D2 = "D2"
 
 
-class CentredCubicCell(_Default):
+class CentredCubicCell(_Written, _Read, _Default):
     """A cell of a ``cI`` or ``cF`` lattice (ITA 2016 Table 1.5.1.1, p. 77): the conventional cell,
-    the standard, or the primitive cell that ITA gives for it.
+    the standard, or the primitive cell that ITA gives for it. Its value is its text,
+    ``conventional`` or ``primitive``, which the class reads in any case.
 
     The crate's ``CentredCubicCell``: <https://docs.rs/symcrys/latest/symcrys/lattices/enum.CentredCubicCell.html>.
 
     >>> CentredCubicCell.default()
-    <CentredCubicCell.Conventional: 'Conventional'>
+    <CentredCubicCell.Conventional: 'conventional'>
+    >>> str(CentredCubicCell.Primitive)
+    'primitive'
     """
 
     _value_: str
 
     # The members, written by scripts/members.py from crates/members.txt.
-    Conventional = "Conventional"
-    Primitive = "Primitive"
+    Conventional = "conventional"
+    Primitive = "primitive"
 
 
 class CentredOrthorhombicCell(_Variant):
     """A cell of an ``oI`` or ``oF`` lattice (ITA 2016 Table 1.5.1.1, p. 77): the conventional
     cell in a setting, a member of `OrthorhombicSetting`, or the primitive cell of the standard
     setting. One class per variant, nested in this one; ``CentredOrthorhombicCell.default()`` is
-    the conventional cell of the standard setting.
+    the conventional cell of the standard setting. It has no text form: print gives no symbol for
+    all of its cells, and the crate makes up none.
 
     The crate's ``CentredOrthorhombicCell``: <https://docs.rs/symcrys/latest/symcrys/lattices/enum.CentredOrthorhombicCell.html>.
 
@@ -646,7 +674,8 @@ class RhombohedralCell(_Variant):
     or reverse setting, a member of `RhombohedralSetting`; or one of the C-centred monoclinic
     cells C₁, C₂, C₃ and the A-centred ones A₁, A₂, A₃, named by an index, not a cell choice
     (ITA 2016 Figs. 1.5.1.9 and 1.5.1.10, p. 82). One class per variant, nested in this one;
-    ``RhombohedralCell.default()`` is R₁ in the obverse setting.
+    ``RhombohedralCell.default()`` is R₁ in the obverse setting. It has no text form: print gives
+    no symbol for all of its cells, and the crate makes up none.
 
     The crate's ``RhombohedralCell``: <https://docs.rs/symcrys/latest/symcrys/lattices/enum.RhombohedralCell.html>.
 
@@ -784,7 +813,8 @@ class LatticeCell(_Variant):
     has, as ITA 2016 Table 1.5.1.1 (pp. 77–80) defines it, in the conventional cell of the
     standard setting; the changes between two cells of one lattice are those of the table. One
     class per variant, nested in this one, its field the cell of the lattice; the conventional
-    cell of each lattice is `BravaisLattice.conventional_cell`.
+    cell of each lattice is `BravaisLattice.conventional_cell`. It has no text form: print gives
+    no symbol for all of its cells, and the crate makes up none.
 
     The crate's ``LatticeCell``: <https://docs.rs/symcrys/latest/symcrys/lattices/enum.LatticeCell.html>.
 

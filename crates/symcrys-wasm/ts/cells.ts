@@ -560,8 +560,39 @@ export const LatticeSystem: {
    * ```
    */
   holohedry(x: LatticeSystem): CrystalClass;
+  /**
+   * The text form, `triclinic`, `monoclinic`, `orthorhombic`, `tetragonal`, `hexagonal`,
+   * `rhombohedral` or `cubic`, the first name that ITA 2016 Table 1.3.4.1 (p. 39) prints, in lower
+   * case, which {@link LatticeSystem.parse} reads.
+   *
+   * @throws TypeError where `x` is no `LatticeSystem`.
+   * @example
+   * ```ts
+   * import { LatticeSystem } from 'symcrys';
+   *
+   * LatticeSystem.format('Rhombohedral'); // => 'rhombohedral'
+   * ```
+   */
+  format(x: LatticeSystem): string;
+  /**
+   * The member whose text form {@link LatticeSystem.format} writes, read in any case, spaces around
+   * it allowed, and the second name that the table prints beside it, `anorthic` for the triclinic
+   * system.
+   *
+   * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
+   * any other text.
+   * @example
+   * ```ts
+   * import { LatticeSystem } from 'symcrys';
+   *
+   * LatticeSystem.parse('Anorthic'); // => 'Triclinic'
+   * ```
+   */
+  parse(text: string): LatticeSystem;
 } = Object.freeze({
   ALL: members.LatticeSystem,
+  format: (x: LatticeSystem) => call(() => native.lattice_system_format(x)),
+  parse: (text: string) => call(() => native.lattice_system_parse(text)) as LatticeSystem,
   bravaisLattices: (x: LatticeSystem) =>
     Object.freeze(call(() => native.lattice_system_bravais_lattices(x)) as BravaisLattice[]),
   compare: (a: LatticeSystem, b: LatticeSystem) => call(() => native.lattice_system_compare(a, b)),
@@ -639,8 +670,39 @@ export const PlaneLatticeSystem: {
    * ```
    */
   holohedry(x: PlaneLatticeSystem): PlanePointGroup;
+  /**
+   * The text form, `oblique`, `rectangular`, `square` or `hexagonal`, the name under which ITA 2016
+   * Table 1.3.3.1 (p. 29) classifies the lattices of the plane, in lower case, which {@link
+   * PlaneLatticeSystem.parse} reads.
+   *
+   * @throws TypeError where `x` is no `PlaneLatticeSystem`.
+   * @example
+   * ```ts
+   * import { PlaneLatticeSystem } from 'symcrys';
+   *
+   * PlaneLatticeSystem.format('Square'); // => 'square'
+   * ```
+   */
+  format(x: PlaneLatticeSystem): string;
+  /**
+   * The member whose text form {@link PlaneLatticeSystem.format} writes, read in any case, spaces
+   * around it allowed; print gives no second name of a lattice system of the plane.
+   *
+   * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
+   * any other text.
+   * @example
+   * ```ts
+   * import { PlaneLatticeSystem } from 'symcrys';
+   *
+   * PlaneLatticeSystem.parse('HEXAGONAL'); // => 'Hexagonal'
+   * ```
+   */
+  parse(text: string): PlaneLatticeSystem;
 } = Object.freeze({
   ALL: members.PlaneLatticeSystem,
+  format: (x: PlaneLatticeSystem) => call(() => native.plane_lattice_system_format(x)),
+  parse: (text: string) =>
+    call(() => native.plane_lattice_system_parse(text)) as PlaneLatticeSystem,
   bravaisLattices: (x: PlaneLatticeSystem) =>
     Object.freeze(
       call(() => native.plane_lattice_system_bravais_lattices(x)) as PlaneBravaisLattice[],
@@ -1051,8 +1113,38 @@ export const TripleHexagonalCell: {
    * ```
    */
   default(): TripleHexagonalCell;
+  /**
+   * The text form, the symbol of ITA 2016 Table 1.5.1.1 (p. 78) in ASCII: `R1`, `R2` or `R3`, which
+   * {@link TripleHexagonalCell.parse} reads.
+   *
+   * @throws TypeError where `x` is no `TripleHexagonalCell`.
+   * @example
+   * ```ts
+   * import { TripleHexagonalCell } from 'symcrys';
+   *
+   * TripleHexagonalCell.format('R2'); // => 'R2'
+   * ```
+   */
+  format(x: TripleHexagonalCell): string;
+  /**
+   * The member whose text form {@link TripleHexagonalCell.format} writes, read in any case, spaces
+   * around it allowed, and with the subscript of print (`R₁`).
+   *
+   * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
+   * any other text.
+   * @example
+   * ```ts
+   * import { TripleHexagonalCell } from 'symcrys';
+   *
+   * TripleHexagonalCell.parse('R₃'); // => 'R3'
+   * ```
+   */
+  parse(text: string): TripleHexagonalCell;
 } = Object.freeze({
   ALL: members.TripleHexagonalCell,
+  format: (x: TripleHexagonalCell) => call(() => native.triple_hexagonal_cell_format(x)),
+  parse: (text: string) =>
+    call(() => native.triple_hexagonal_cell_parse(text)) as TripleHexagonalCell,
   default: () => call(() => native.triple_hexagonal_cell_default()) as TripleHexagonalCell,
 });
 
@@ -1096,8 +1188,38 @@ export const PrimitiveTetragonalCell: {
    * ```
    */
   default(): PrimitiveTetragonalCell;
+  /**
+   * The text form, `conventional`, or the symbol of ITA 2016 Table 1.5.1.1 (p. 78) in ASCII: `C1`
+   * or `C2`, which {@link PrimitiveTetragonalCell.parse} reads.
+   *
+   * @throws TypeError where `x` is no `PrimitiveTetragonalCell`.
+   * @example
+   * ```ts
+   * import { PrimitiveTetragonalCell } from 'symcrys';
+   *
+   * PrimitiveTetragonalCell.format('Conventional'); // => 'conventional'
+   * ```
+   */
+  format(x: PrimitiveTetragonalCell): string;
+  /**
+   * The member whose text form {@link PrimitiveTetragonalCell.format} writes, read in any case,
+   * spaces around it allowed, and with the subscript of print (`C₁`).
+   *
+   * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
+   * any other text.
+   * @example
+   * ```ts
+   * import { PrimitiveTetragonalCell } from 'symcrys';
+   *
+   * PrimitiveTetragonalCell.parse('C₂'); // => 'C2'
+   * ```
+   */
+  parse(text: string): PrimitiveTetragonalCell;
 } = Object.freeze({
   ALL: members.PrimitiveTetragonalCell,
+  format: (x: PrimitiveTetragonalCell) => call(() => native.primitive_tetragonal_cell_format(x)),
+  parse: (text: string) =>
+    call(() => native.primitive_tetragonal_cell_parse(text)) as PrimitiveTetragonalCell,
   default: () =>
     call(() => native.primitive_tetragonal_cell_default()) as PrimitiveTetragonalCell,
 });
@@ -1142,8 +1264,39 @@ export const BodyCentredTetragonalCell: {
    * ```
    */
   default(): BodyCentredTetragonalCell;
+  /**
+   * The text form, `conventional` or `primitive`, or the symbol of ITA 2016 Table 1.5.1.1 (p. 78)
+   * in ASCII: `F1` or `F2`, which {@link BodyCentredTetragonalCell.parse} reads.
+   *
+   * @throws TypeError where `x` is no `BodyCentredTetragonalCell`.
+   * @example
+   * ```ts
+   * import { BodyCentredTetragonalCell } from 'symcrys';
+   *
+   * BodyCentredTetragonalCell.format('F1'); // => 'F1'
+   * ```
+   */
+  format(x: BodyCentredTetragonalCell): string;
+  /**
+   * The member whose text form {@link BodyCentredTetragonalCell.format} writes, read in any case,
+   * spaces around it allowed, and with the subscript of print (`F₁`).
+   *
+   * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
+   * any other text.
+   * @example
+   * ```ts
+   * import { BodyCentredTetragonalCell } from 'symcrys';
+   *
+   * BodyCentredTetragonalCell.parse('f2'); // => 'F2'
+   * ```
+   */
+  parse(text: string): BodyCentredTetragonalCell;
 } = Object.freeze({
   ALL: members.BodyCentredTetragonalCell,
+  format: (x: BodyCentredTetragonalCell) =>
+    call(() => native.body_centred_tetragonal_cell_format(x)),
+  parse: (text: string) =>
+    call(() => native.body_centred_tetragonal_cell_parse(text)) as BodyCentredTetragonalCell,
   default: () =>
     call(() => native.body_centred_tetragonal_cell_default()) as BodyCentredTetragonalCell,
 });
@@ -1189,8 +1342,37 @@ export const HexagonalCell: {
    * ```
    */
   default(): HexagonalCell;
+  /**
+   * The text form, `conventional`, or the symbol of ITA 2016 Table 1.5.1.1 (pp. 78–79) in ASCII:
+   * `C1` to `C3`, `H1` to `H3`, `D1` or `D2`, which {@link HexagonalCell.parse} reads.
+   *
+   * @throws TypeError where `x` is no `HexagonalCell`.
+   * @example
+   * ```ts
+   * import { HexagonalCell } from 'symcrys';
+   *
+   * HexagonalCell.format('H3'); // => 'H3'
+   * ```
+   */
+  format(x: HexagonalCell): string;
+  /**
+   * The member whose text form {@link HexagonalCell.format} writes, read in any case, spaces around
+   * it allowed, and with the subscript of print (`H₁`).
+   *
+   * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
+   * any other text.
+   * @example
+   * ```ts
+   * import { HexagonalCell } from 'symcrys';
+   *
+   * HexagonalCell.parse('D₁'); // => 'D1'
+   * ```
+   */
+  parse(text: string): HexagonalCell;
 } = Object.freeze({
   ALL: members.HexagonalCell,
+  format: (x: HexagonalCell) => call(() => native.hexagonal_cell_format(x)),
+  parse: (text: string) => call(() => native.hexagonal_cell_parse(text)) as HexagonalCell,
   default: () => call(() => native.hexagonal_cell_default()) as HexagonalCell,
 });
 
@@ -1234,13 +1416,42 @@ export const CentredCubicCell: {
    * ```
    */
   default(): CentredCubicCell;
+  /**
+   * The text form, `conventional` or `primitive`, which {@link CentredCubicCell.parse} reads.
+   *
+   * @throws TypeError where `x` is no `CentredCubicCell`.
+   * @example
+   * ```ts
+   * import { CentredCubicCell } from 'symcrys';
+   *
+   * CentredCubicCell.format('Primitive'); // => 'primitive'
+   * ```
+   */
+  format(x: CentredCubicCell): string;
+  /**
+   * The member whose text form {@link CentredCubicCell.format} writes, read in any case, spaces
+   * around it allowed.
+   *
+   * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
+   * any other text.
+   * @example
+   * ```ts
+   * import { CentredCubicCell } from 'symcrys';
+   *
+   * CentredCubicCell.parse('Conventional'); // => 'Conventional'
+   * ```
+   */
+  parse(text: string): CentredCubicCell;
 } = Object.freeze({
   ALL: members.CentredCubicCell,
+  format: (x: CentredCubicCell) => call(() => native.centred_cubic_cell_format(x)),
+  parse: (text: string) => call(() => native.centred_cubic_cell_parse(text)) as CentredCubicCell,
   default: () => call(() => native.centred_cubic_cell_default()) as CentredCubicCell,
 });
 
 /**
- * A cell of a monoclinic lattice: its unique axis and cell choice.
+ * A cell of a monoclinic lattice: its unique axis and cell choice. It has no text form: print
+ * gives no symbol for all of its cells, and the crate makes up none.
  *
  * @see {@link https://docs.rs/symcrys/latest/symcrys/lattices/struct.MonoclinicCell.html |
  * MonoclinicCell} of the crate.
@@ -1278,7 +1489,8 @@ export const MonoclinicCell: {
 
 /**
  * A cell of a centred orthorhombic lattice: the conventional cell in one of the six settings, or
- * the primitive cell (ITA 2016 Table 1.5.1.1, p. 77). Its variants are told apart by `kind`.
+ * the primitive cell (ITA 2016 Table 1.5.1.1, p. 77). Its variants are told apart by `kind`. It
+ * has no text form: print gives no symbol for all of its cells, and the crate makes up none.
  *
  * @see {@link https://docs.rs/symcrys/latest/symcrys/lattices/enum.CentredOrthorhombicCell.html |
  * CentredOrthorhombicCell} of the crate.
@@ -1323,7 +1535,8 @@ export const CentredOrthorhombicCell: {
 /**
  * A cell of a rhombohedral lattice: the primitive rhombohedral cell, a triple hexagonal cell in
  * the obverse or the reverse setting, or a monoclinic cell C₁ to C₃, A₁ to A₃ (ITA 2016 Table
- * 1.5.1.1, pp. 78–80). Its variants are told apart by `kind`.
+ * 1.5.1.1, pp. 78–80). Its variants are told apart by `kind`. It has no text form: print gives
+ * no symbol for all of its cells, and the crate makes up none.
  *
  * @see {@link https://docs.rs/symcrys/latest/symcrys/lattices/enum.RhombohedralCell.html |
  * RhombohedralCell} of the crate.
@@ -1394,7 +1607,8 @@ export const RhombohedralCell: {
  * A cell of a Bravais lattice of three dimensions: the variant is the lattice, its field the
  * cell, named after its type; the variants are told apart by `kind`. Each cell has its basis in
  * the conventional cell of the standard setting, and the change from one cell to another is
- * computed exactly (ITA 2016 Table 1.5.1.1, pp. 77–80).
+ * computed exactly (ITA 2016 Table 1.5.1.1, pp. 77–80). It has no text form: print gives no
+ * symbol for all of its cells, and the crate makes up none.
  *
  * @see {@link https://docs.rs/symcrys/latest/symcrys/lattices/enum.LatticeCell.html |
  * LatticeCell} of the crate.

@@ -970,18 +970,18 @@ fn member_table() -> Vec<Listed> {
     vec![
         listed(
             "AffineOperationKind",
-            named(&symcrys::AffineOperationKind::ALL),
+            shown(&symcrys::AffineOperationKind::ALL),
         ),
         listed("IntrinsicSymmetry", shown(&symcrys::IntrinsicSymmetry::ALL)),
         listed(
             "MagneticTensorProperty",
             shown(&symcrys::MagneticTensorProperty::ALL),
         ),
-        listed("OperationKind", named(&symcrys::OperationKind::ALL)),
-        listed("Sense", named(&symcrys::Sense::ALL)),
+        listed("OperationKind", shown(&symcrys::OperationKind::ALL)),
+        listed("Sense", shown(&symcrys::Sense::ALL)),
         listed(
             "SymmetryElementKind",
-            named(&symcrys::SymmetryElementKind::ALL),
+            shown(&symcrys::SymmetryElementKind::ALL),
         ),
         listed("TensorKind", shown(&symcrys::TensorKind::ALL)),
         listed("TensorProperty", shown(&symcrys::TensorProperty::ALL)),
@@ -994,7 +994,7 @@ fn member_table() -> Vec<Listed> {
         ),
         listed(
             "crystal_classes::CrystalFamily",
-            named(&symcrys::crystal_classes::CrystalFamily::ALL),
+            shown(&symcrys::crystal_classes::CrystalFamily::ALL),
         ),
         listed(
             "crystal_classes::CrystalFormType",
@@ -1002,7 +1002,7 @@ fn member_table() -> Vec<Listed> {
         ),
         listed(
             "crystal_classes::CrystalSystem",
-            named(&symcrys::crystal_classes::CrystalSystem::ALL),
+            shown(&symcrys::crystal_classes::CrystalSystem::ALL),
         ),
         listed(
             "crystal_classes::HhlCondition",
@@ -1018,7 +1018,7 @@ fn member_table() -> Vec<Listed> {
         ),
         listed(
             "lattices::BodyCentredTetragonalCell",
-            named(&symcrys::lattices::BodyCentredTetragonalCell::ALL),
+            shown(&symcrys::lattices::BodyCentredTetragonalCell::ALL),
         ),
         listed(
             "lattices::BravaisLattice",
@@ -1038,15 +1038,15 @@ fn member_table() -> Vec<Listed> {
         ),
         listed(
             "lattices::CentredCubicCell",
-            named(&symcrys::lattices::CentredCubicCell::ALL),
+            shown(&symcrys::lattices::CentredCubicCell::ALL),
         ),
         listed(
             "lattices::HexagonalCell",
-            named(&symcrys::lattices::HexagonalCell::ALL),
+            shown(&symcrys::lattices::HexagonalCell::ALL),
         ),
         listed(
             "lattices::LatticeSystem",
-            named(&symcrys::lattices::LatticeSystem::ALL),
+            shown(&symcrys::lattices::LatticeSystem::ALL),
         ),
         listed(
             "lattices::OrthorhombicSetting",
@@ -1058,11 +1058,11 @@ fn member_table() -> Vec<Listed> {
         ),
         listed(
             "lattices::PlaneLatticeSystem",
-            named(&symcrys::lattices::PlaneLatticeSystem::ALL),
+            shown(&symcrys::lattices::PlaneLatticeSystem::ALL),
         ),
         listed(
             "lattices::PrimitiveTetragonalCell",
-            named(&symcrys::lattices::PrimitiveTetragonalCell::ALL),
+            shown(&symcrys::lattices::PrimitiveTetragonalCell::ALL),
         ),
         listed(
             "lattices::RhombohedralSetting",
@@ -1070,7 +1070,7 @@ fn member_table() -> Vec<Listed> {
         ),
         listed(
             "lattices::TripleHexagonalCell",
-            named(&symcrys::lattices::TripleHexagonalCell::ALL),
+            shown(&symcrys::lattices::TripleHexagonalCell::ALL),
         ),
         listed(
             "lattices::UniqueAxis",
@@ -1099,7 +1099,7 @@ fn member_table() -> Vec<Listed> {
         ),
         listed(
             "plane_point_groups::PlaneCrystalFamily",
-            named(&symcrys::plane_point_groups::PlaneCrystalFamily::ALL),
+            shown(&symcrys::plane_point_groups::PlaneCrystalFamily::ALL),
         ),
         listed(
             "plane_point_groups::PlaneCrystalFormType",
@@ -1107,7 +1107,7 @@ fn member_table() -> Vec<Listed> {
         ),
         listed(
             "plane_point_groups::PlaneCrystalSystem",
-            named(&symcrys::plane_point_groups::PlaneCrystalSystem::ALL),
+            shown(&symcrys::plane_point_groups::PlaneCrystalSystem::ALL),
         ),
         listed(
             "plane_point_groups::PlanePointGroup",
