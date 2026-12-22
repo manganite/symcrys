@@ -79,7 +79,8 @@ answered. A point in fractions is decided exactly: 333/1000,667/1000 is not the 
 however near it lies. A point in floating point is compared within a tolerance, 10⁻⁵ unless another
 is given, and set onto the most special position that lies within the tolerance, of equally special
 ones the nearest. A coordinate that is meant as 1/3 is therefore best given as the fraction. How a
-point is set onto a position is shown in [Groups with translations](groups-with-translations.md).
+point is set onto a position is shown in [Groups with translations, "Points in floating
+point"](groups-with-translations.md#points-in-floating-point).
 
 The example asks for points at and near 1/3,2/3, position b of the plane group `p3`. The point
 0.333,0.667 lies 3.3·10⁻⁴ from it, too far for the default tolerance.
@@ -116,34 +117,34 @@ exact point.
 
 ## Fractions read from floating-point numbers
 
-A [change of coordinates](operations.md) is exact, also where its numbers come in floating point,
-from a file or another program: each is read as a fraction. The number is a fraction written to rounding where it
-lies within 10⁻⁹ of a fraction with a denominator of at most 1000, and a number that is none is
-refused rather than approximated. The two bounds hold whatever the tolerance; their reasons are
-stated in the conventions,
-[`docs/conventions.md`, "Fractions written to rounding"](https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md#fractions-written-to-rounding).
-An entry of the matrix of a change that is no such fraction is read within a tolerance as well, so
-that 0.666667 is 2/3 there; that rule is stated in
-["Changes of coordinates"](https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md#changes-of-coordinates).
+A [change of coordinates](operations.md#changes-of-coordinates) is exact, also where its numbers
+[come in floating point](operations.md#reading-floating-point-numbers), from a file or another
+program: each is read as a fraction. The number is a fraction written to rounding where it lies
+within 10⁻⁹ of a fraction with a denominator of at most 1000, and a number that is none is refused
+rather than approximated. The two bounds hold whatever the tolerance; their reasons are stated in
+the conventions, ["Fractions written to rounding"](conventions.md#fractions-written-to-rounding). An
+entry of the matrix of a change that is no such fraction is read within a tolerance as well, so that
+0.666667 is 2/3 there; that rule is stated in ["Changes of
+coordinates"](conventions.md#changes-of-coordinates).
 
 A third or a sixth rounded to two or three decimals is refused as an origin shift: 0.333 may be 1/3
 or 333/1000, and 0.17 may be 1/6 or 17/100, and the error names both. In the matrix of a change such
-a number is the third or sixth where the tolerance holds it, 0.333 within 10⁻³, and never the decimal.
-Give thirds and sixths as fractions, or to nine decimals: 0.333333333.
+a number is the third or sixth where the tolerance holds it, 0.333 within 10⁻³, and never the
+decimal. Give thirds and sixths as fractions, or to nine decimals: 0.333333333.
 
 ```{note}
 With one decimal the number is read as it is written: 0.3 is 3/10 and 0.7 is 7/10.
 ```
 
-The example reads origin shifts. A third is refused up to eight decimals.
+The example reads origin shifts. A third is refused with two to eight decimals.
 
 ```{example} fractions_from_floating_point
 ```
 
-The translation part of an [operation](operations.md) is read by another rule, since it is one of
-few fractions: a component is a multiple of 1/24, and 0.333 is 1/3 there. Both rules, and the reason
+The translation part of an [operation](operations.md#the-text-of-an-operation) is read by another
+rule, since it is one of few fractions: a component is a multiple of 1/24, and 0.333 is 1/3 there. Both rules, and the reason
 for the difference, are stated in the conventions,
-["Translations written as decimals"](https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md#translations-written-as-decimals).
+["Translations written as decimals"](conventions.md#translations-written-as-decimals).
 
 `````{tab-set}
 :sync-group: language
@@ -191,15 +192,13 @@ compared, and there are five kinds:
 | Components     | a tensor given by its components, which must have its intrinsic symmetry                                                                               | the difference of two components that the symmetry makes equal, relative to the largest component of the tensor                                                                                                                |
 
 The exact measure of each kind, its bound and the reasons are stated in the conventions,
-[`docs/conventions.md`, "Tolerances"](https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md#tolerances).
-A tolerance is used as it is given, and a difference counts as none where it is below the tolerance,
-not where it is equal to it.
+["Tolerances"](conventions.md#tolerances). A tolerance is used as it is given, and a difference
+counts as none where it is below the tolerance, not where it is equal to it.
 
 Some input is refused by a fixed bound, which no tolerance changes: a number that is no fraction
 written to rounding, as an origin shift (above), and a cell or basis that is nearly flat, whose
-volume is at most 10⁻⁶ of the product of its edges
-([`docs/conventions.md`, "Tolerances"](https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md#tolerances),
-"Degenerate input").
+volume is at most 10⁻⁶ of the product of its edges (the conventions,
+["Tolerances"](conventions.md#tolerances), "Degenerate input").
 
 ### Near a tolerance
 
@@ -212,7 +211,7 @@ number, and within 0.03 on the axis, whose direction has only its opposite besid
 answer depends on the tolerance in this way, the input does not decide the question by itself: how
 precise the numbers are has to come from the measurement or the calculation that gave them. Of two
 elements equally special the nearest is taken; the rule is stated in the conventions,
-[`docs/conventions.md`, "Site symmetry of Cartesian directions"](https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md#site-symmetry-of-cartesian-directions).
+["Site symmetry of Cartesian directions"](conventions.md#site-symmetry-of-cartesian-directions).
 
 ```{example} tolerance_of_directions
 ```
@@ -242,12 +241,13 @@ least tolerance that the group takes for a direction.
 ```
 
 A group restricts the parameters of its cell, such as to equal edges or angles of 90° or 120°
-([Lattices and the classifications](lattices.md)), and those of a measured cell meet the
-restrictions only within their error. In the example two edges of a square cell are measured as
-4.000 and 4.002, a relative difference of 5·10⁻⁴; the fourfold rotation changes the metric by 10⁻³,
-and a tolerance above that takes the cell. An angle measured as 90.1° or 120.1° for 90° or 120°
-changes it by 3.5·10⁻³, twice 0.1° in radians. The Wyckoff distances are then those in the cell as
-measured.
+([Lattices and the classifications, "The parameters of a cell and their
+restrictions"](lattices.md#the-parameters-of-a-cell-and-their-restrictions)), and those of a
+measured cell meet the restrictions only within their error. In the example two edges of a square
+cell are measured as 4.000 and 4.002, a relative difference of 5·10⁻⁴; the fourfold rotation changes
+the metric by 10⁻³, and a tolerance above that takes the cell. An angle measured as 90.1° or 120.1°
+for 90° or 120° changes it by 3.5·10⁻³, twice 0.1° in radians. The Wyckoff distances are then those
+in the cell as measured.
 
 ```{example} tolerance_of_a_cell
 ```
