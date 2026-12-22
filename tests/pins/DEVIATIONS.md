@@ -8,19 +8,32 @@ is no deviation and is not recorded here (`GUIDE.md` §1). The tests that replay
 (`tests/api_pins.rs`, `point_groups_baseline_pins.rs` and `tensors_baseline_pins.rs`, through
 `tests/common/results.rs`) cite an entry by its first words, which change only together with it.
 
+A difference of rounding alone is no deviation and is not recorded: two numbers in floating point
+that differ by at most 10⁻¹², or by at most 8·2⁻⁵² of their magnitude where that is more, the bound
+within which the tests compare a number with a pinned one (`same` in `tests/common/compat/mod.rs`).
+A difference within this bound is recorded only where the rustdoc of the crate states a property of
+the result that holds exactly, so that a caller can test it with `==`, and the result of symcrys
+lacks it: an angle that is a multiple of 30° or 45°, a metric or a tensor that has its symmetry.
+
 ## Numbers and lattices
 
-- The cosines and sines of the angles of a cell at the multiples of 30° and 45° are the correctly
-  rounded values (cos 30° = 0.8660254037844386 = √3/2, sin 30° = 0.5, sin 45° =
-  0.7071067811865476); symcrys takes 0, ±1/2 and ±1 from a table, computes the other cosines from
-  the radians (`Math.cos`, cos 30° = 0.8660254037844387) and every sine as √(1 − cos²)
-  (sin 30° = 0.4999999999999999, sin 45° = 0.7071067811865475). Covered by
-  `src/math/trig.rs`.
-
-- The metric changed with the coordinate system is Pᵀ(GP), its lower triangle that of the upper
-  one for a G symmetric bit for bit, where symcrys computes (PᵀG)P, so that an entry can differ in
-  its last bit and symcrys's G′ need not be symmetric. Covered by
+- The metric tensor changed with the coordinate system is symmetric exactly where the given one is:
+  the entries below the diagonal are those above it. symcrys computes each entry of (PᵀG)P by
+  itself, so that two entries across the diagonal can differ in their last places. Covered by
   `src/basis/change.rs`.
+
+- An angle between two directions or two faces, and an angle of the parameters of a cell, that is a
+  multiple of 30° or 45° is that multiple exactly, within the limits that the rustdoc states:
+  in the hexagonal cell with edges of 1, γ is 120, as is the angle between [100] and [010], and the
+  angle between (100) and (010) is 60, where symcrys gives 120.00000000000001 and
+  59.99999999999999. Covered by `src/basis/cell.rs`.
+
+- A decimal that is a rounded third or sixth is read as that fraction in a change of coordinates and
+  in an operation. An entry of P of 0.333 at the tolerance 10⁻³ is 1/3, where symcrys reads
+  333/1000 (`docs/conventions.md`, "Changes of coordinates"). The components of the translation of an
+  operation are multiples of 1/24 (`docs/conventions.md`, "Translations written as decimals"): the
+  translation (0.333, 0.167, 0.0417) is 1/3, 1/6, 1/24, where symcrys keeps the three decimals.
+  Covered by `src/basis/change.rs` and `tests/operation_decimals_reference.rs`.
 
 ## Point groups
 

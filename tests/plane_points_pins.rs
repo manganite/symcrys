@@ -6,12 +6,13 @@
 //! The crate gives typed values where symcrys gives text and numbers: each is written here as
 //! symcrys writes it, coordinates in their text form. The site symmetry carries besides the lattice
 //! translations of its operations, which symcrys does not give; the test checks that they make each
-//! operation fix the point. The pinned numbers are rounded to 12 decimals and compared within that.
+//! operation fix the point. The numbers are compared within the rounding of the pins to 12 decimals.
 
 mod common;
 
 use std::collections::BTreeMap;
 
+use common::compat::same;
 use common::keys::plane_group;
 use common::pins::pin_file;
 use serde_json::{Value, json};
@@ -55,22 +56,6 @@ fn orbit_record(orbit: &[OrbitEntry<Vector<f64, 2>>]) -> Value {
         .iter()
         .map(|e| json!({ "point": e.image.components(), "operations": e.operations }))
         .collect()
-}
-
-/// Whether two values agree, numbers within the rounding of the pins to 12 decimals.
-fn close(a: &Value, b: &Value) -> bool {
-    match (a, b) {
-        (Value::Number(x), Value::Number(y)) => {
-            (x.as_f64().unwrap() - y.as_f64().unwrap()).abs() < 1e-11
-        }
-        (Value::Array(x), Value::Array(y)) => {
-            x.len() == y.len() && x.iter().zip(y).all(|(p, q)| close(p, q))
-        }
-        (Value::Object(x), Value::Object(y)) => {
-            x.len() == y.len() && x.iter().all(|(k, v)| y.get(k).is_some_and(|w| close(v, w)))
-        }
-        _ => a == b,
-    }
 }
 
 /// The answer of the crate to a question about a point: `siteSymmetry`, `orbit` or
@@ -124,7 +109,7 @@ fn every_pinned_point_of_the_itc_baseline_gives_what_symcrys_gives() {
         } else {
             continue;
         };
-        assert!(close(&got, &pin["value"]), "{id}\n{got}\n{}", pin["value"]);
+        assert!(same(&got, &pin["value"]), "{id}\n{got}\n{}", pin["value"]);
         let name = question.split_once(' ').map_or(question, |(n, _)| n);
         *compared.entry(name.to_string()).or_default() += 1;
     }
