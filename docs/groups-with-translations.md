@@ -75,8 +75,8 @@ translation (1/2, 1/2).
 Lattice directions and faces are questions of the linear parts: the point group answers them for
 the group with translations. The operations of the group that keep a direction are the cosets of
 those of the point group that keep it. In `p4gm`, the direction [11] is kept by the reflection
-y,x of `4mm`, which comes from the glide reflection y+1/2,x+1/2 of the group. The chapter on point
-groups shows these questions in full.
+y,x of `4mm`, which comes from the glide reflection y+1/2,x+1/2 of the group.
+[Point groups](point-groups.md) shows these questions in full.
 
 ```{example} directions_of_a_group
 ```
@@ -387,7 +387,8 @@ only, with its glide vector. The elements are listed once modulo the lattice and
 as every translate that meets a box, its boundary included; which translate stands for an element,
 which glide vector, and the order of the list are stated in
 [`docs/conventions.md`, "Symmetry elements"](https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md#symmetry-elements).
-The elements of a point group, all through the origin, are shown in the chapter on point groups.
+The elements of a point group, all through the origin, are shown in
+[Point groups](point-groups.md).
 
 Among the elements of `p4gm` are those of the operations ITA 2016 prints on p. 187: the fourfold
 point 0,0 of (2), (3) and (4), the glide lines 1/4,y with glide vector 0,1/2 and x,1/4 with 1/2,0
