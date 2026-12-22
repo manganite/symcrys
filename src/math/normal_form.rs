@@ -122,8 +122,6 @@ fn subtract<T: Integer>(
 
 /// The Hermite normal form of a matrix.
 #[derive(Debug, Clone, PartialEq, Eq)]
-// Used from block 5 on, through the lattices of translations; until then unused outside the tests.
-#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) struct Hermite {
     /// The non-zero rows of H, in order.
     pub(crate) basis: Vec<Vec<i64>>,
@@ -274,7 +272,6 @@ fn wide<T: Integer>(rows: &[Vec<T>]) -> Vec<Vec<BigInt>> {
 /// # Panics
 ///
 /// Where a row does not have `columns` entries, a fault of the caller in the crate.
-#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn hermite(rows: &[Vec<i64>], columns: usize) -> Result<Hermite> {
     assert!(
         rows.iter().all(|r| r.len() == columns),

@@ -219,7 +219,8 @@ it is one of print or of the crate.
   `GR` for a grey group (`D4R`; Table 1.5.2.1, p. 110); `G(H)` for a black-and-white group, H the
   class of the operations without time reversal (`D4h(D2d)`; Table 1.5.2.3, pp. 111–112).
 - **Shubnikov symbols** as ITC Vol. D Table 1.5.2.3 prints them; a grey group as Shubnikov and
-  Belov, _Colored Symmetry_ (1964), pp. 113–114, write it (`3:2·1̲`).
+  Belov, _Colored Symmetry_ (1964), pp. 113–114, write it (`3:2·1̲`); ITC Vol. D prints that of one
+  grey group, without the centred dot (`4:21̲`; Table 1.5.2.1, p. 110).
 - **Reading** is tolerant (`GUIDE.md` §5): every spelling of print and the Schoenflies symbols
   (`C3i` and `S6` alike) are read; so are names in common use that are not, or no longer, those of
   ITC (`GUIDE.md` §2): the short symbols of International Tables (1952) for the plane groups
@@ -726,6 +727,13 @@ places are not known, and refused. And the rounding of binary64 decides at a dis
 itself, where 0.875000001 is no fraction as a text and 7/8 in floating point, and above 2²³, where
 it approaches 10⁻⁹. A number within 10⁻⁹ beside a rounded third or sixth (0.3330000001) is refused
 as that is, in both.
+
+**A change and a translation.** `CoordinateChange::read` decides on the binary value and
+`AffineOp::read` on the shortest decimal ("Translations written as decimals"), so that at a distance
+of 10⁻⁹ itself 0.875000001 is 7/8 in an origin shift and is refused in a translation. The shortest
+decimal is needed for a translation, whose rule asks for the places of the number, and would change
+results of a shift above 2²³, where the shortest digits of a number can lie farther than 10⁻⁹ from
+a fraction within that distance of its binary value.
 
 ## Translations written as decimals
 

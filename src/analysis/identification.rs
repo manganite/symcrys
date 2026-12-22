@@ -482,8 +482,9 @@ impl<const N: usize> AffineGroup<N> {
         &self,
         operations: &[AffineOp<N>],
         generators: &[AffineOp<N>],
-        (turn, q): &(Matrix<i64, N>, Matrix<i64, N>),
+        change: &Turn<N>,
     ) -> Result<Option<(CoordinateChange<N>, Box<[usize]>)>> {
+        let (turn, _) = change;
         let lattice = TranslationLattice::full();
         let int = |n: i64| BigFraction::of(Rational::try_from(n).expect(DATA));
         let p_rows = turn.rows().map(|r| r.map(int));
@@ -493,10 +494,7 @@ impl<const N: usize> AffineGroup<N> {
             if *w == Matrix::identity() {
                 continue;
             }
-            let image = q
-                .checked_mul(w)
-                .and_then(|m| m.checked_mul(turn))
-                .expect(DATA);
+            let image = turned(w, change);
             let mut met: Vec<Flat<N>> = Vec::new();
             for element in self
                 .reduced_operations()
@@ -530,14 +528,14 @@ impl<const N: usize> AffineGroup<N> {
                 .unwrap_or(std::cmp::Ordering::Equal)
         });
         for p in candidates {
-            if let Some(correspondence) = self.correspondence_under(operations, turn, q, p)? {
+            if let Some(correspondence) = self.correspondence_under(operations, change, p)? {
                 let mut shift = [Rational::ZERO; N];
                 for (s, x) in shift.iter_mut().zip(p) {
                     *s = x.to_rational(OPERATION)?;
                 }
                 let basis = turn.to_rational().expect(DATA);
-                let change = CoordinateChange::new(basis, Vector::new(shift))?;
-                return Ok(Some((change, correspondence)));
+                let found = CoordinateChange::new(basis, Vector::new(shift))?;
+                return Ok(Some((found, correspondence)));
             }
         }
         Ok(None)
@@ -556,8 +554,7 @@ impl<const N: usize> AffineGroup<N> {
     fn correspondence_under(
         &self,
         ops: &[AffineOp<N>],
-        turn: &Matrix<i64, N>,
-        q: &Matrix<i64, N>,
+        change: &Turn<N>,
         p: &[BigFraction; N],
     ) -> Result<Option<Box<[usize]>>> {
         let group = self.group();
@@ -565,14 +562,11 @@ impl<const N: usize> AffineGroup<N> {
             return Ok(None);
         }
         let int = |n: i64| BigFraction::of(Rational::try_from(n).expect(DATA));
-        let q_rows = q.rows().map(|r| r.map(int));
+        let q_rows = change.1.rows().map(|r| r.map(int));
         let mut correspondence = vec![usize::MAX; group.order()];
         for (j, op) in ops.iter().enumerate() {
             let w = op.linear_part();
-            let linear = q
-                .checked_mul(w)
-                .and_then(|m| m.checked_mul(turn))
-                .expect(DATA);
+            let linear = turned(w, change);
             // w + (W − I)p.
             let wp = exact::image(&w.rows().map(|r| r.map(int)), p);
             let moved: [BigFraction; N] = std::array::from_fn(|i| {
@@ -602,9 +596,20 @@ impl<const N: usize> AffineGroup<N> {
     }
 }
 
+/// A change of basis P of determinant 1 with its inverse, (P, P⁻¹), integer matrices.
+type Turn<const N: usize> = (Matrix<i64, N>, Matrix<i64, N>);
+
+/// P⁻¹WP for a linear part W of a setting. P is one of the unimodular [`changes_of_basis`], whose
+/// inverse is an integer matrix, so that it is the product of integer matrices, without the
+/// rational conjugation and the decision whether it is an integer matrix that
+/// [`PointOp::transformed`] makes for any P.
+fn turned<const N: usize>(w: &Matrix<i64, N>, (p, q): &Turn<N>) -> Matrix<i64, N> {
+    q.checked_mul(w).and_then(|m| m.checked_mul(p)).expect(DATA)
+}
+
 /// The changes of basis P that are tried, in their order, each with P⁻¹: the identity, then the
 /// matrices of determinant 1 with entries from {−1, 0, 1} in reading order, −1 < 0 < 1.
-fn changes_of_basis<const N: usize>() -> Vec<(Matrix<i64, N>, Matrix<i64, N>)> {
+fn changes_of_basis<const N: usize>() -> Vec<Turn<N>> {
     let mut changes = vec![(Matrix::identity(), Matrix::identity())];
     let count = 3_usize.pow(u32::try_from(N * N).expect(DATA));
     for k in 0..count {
@@ -623,24 +628,13 @@ fn changes_of_basis<const N: usize>() -> Vec<(Matrix<i64, N>, Matrix<i64, N>)> {
     changes
 }
 
-/// Whether P⁻¹WP for the linear parts W of a setting, `own`, are the linear parts of the group,
-/// with P and P⁻¹ the pair `turn`. P is one of the unimodular [`changes_of_basis`], whose inverse
-/// is an integer matrix, so that P⁻¹WP is the product of integer matrices, without the rational
-/// conjugation and the decision whether it is an integer matrix that [`PointOp::transformed`]
-/// makes for any P.
+/// Whether P⁻¹WP for the linear parts W of a setting, `own`, are the linear parts of the group.
 fn carries_linear_parts<const N: usize>(
     own: &[Matrix<i64, N>],
-    (turn, q): &(Matrix<i64, N>, Matrix<i64, N>),
+    change: &Turn<N>,
     linear: &[Matrix<i64, N>],
 ) -> bool {
-    own.len() == linear.len()
-        && own.iter().all(|w| {
-            let image = q
-                .checked_mul(w)
-                .and_then(|m| m.checked_mul(turn))
-                .expect(DATA);
-            linear.contains(&image)
-        })
+    own.len() == linear.len() && own.iter().all(|w| linear.contains(&turned(w, change)))
 }
 
 mod smallest_cell;

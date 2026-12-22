@@ -10,7 +10,7 @@
 use std::ops::{Index, IndexMut, Neg};
 
 use super::exact::{self, exactly};
-use super::integer::{cross_i128, fit_i64, gcd_u128};
+use super::integer::{cross_i128, fit_i64, gcd_u128, lcm_i64};
 use super::rational::Rational;
 use super::wide::{Wide256, Wide832};
 use crate::error::{Error, Result};
@@ -933,12 +933,7 @@ impl<const N: usize> Matrix<Rational, N> {
         let mut l = [1_i64; N];
         for ((row, k_row), l) in self.0.iter().zip(&mut k).zip(&mut l) {
             for x in row {
-                let (a, d) = (
-                    u128::from(l.unsigned_abs()),
-                    u128::from(x.denom().unsigned_abs()),
-                );
-                let lcm = a / gcd_u128(a, d) * d;
-                *l = i64::try_from(lcm).ok().filter(|&v| v != i64::MIN)?;
+                *l = lcm_i64(*l, x.denom())?;
             }
             for (x, entry) in row.iter().zip(k_row.iter_mut()) {
                 *entry = x

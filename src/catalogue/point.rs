@@ -16,7 +16,7 @@ use std::str::FromStr;
 
 use super::point_group::{self, PointGroupKey, PointSetting, Properties, Requirement};
 use super::{Cache, CatalogueKey, CoordinateSystems, Setting, SettingQuery, sealed, select};
-use crate::basis::{BravaisLattice, CoordinateChange, UniqueAxis};
+use crate::basis::{BravaisLattice, LatticeCell, UniqueAxis};
 use crate::error::{Error, Result};
 use crate::group::{Group, PointLaw};
 use crate::math::Matrix;
@@ -171,19 +171,15 @@ impl sealed::Operations for CrystalClass {
         setting.entry().point.change(|| {
             match data::settings(setting.key)[usize::from(setting.number) - 1] {
                 Source::Printed { basis, .. } => {
-                    basis.map_or_else(CoordinateChange::identity, |cell| {
-                        CoordinateChange::from_linear(cell.basis())
-                            .expect("the basis of a cell is invertible")
-                    })
+                    point_group::change_to_basis(basis.map(LatticeCell::basis))
                 }
                 Source::Changed { .. } => {
                     let (from, basis) = setting
                         .derivation()
                         .expect("a setting derived from another has its derivation");
-                    let basis = CoordinateChange::from_linear(
+                    let basis = point_group::change_to_basis(Some(
                         basis.to_rational().expect("a setting basis has entries ±1"),
-                    )
-                    .expect("a setting basis is invertible");
+                    ));
                     from.change_from_standard()
                         .then(&basis)
                         .expect("the changes between the settings have small entries")

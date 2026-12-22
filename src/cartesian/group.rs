@@ -21,9 +21,7 @@ use crate::catalogue::{PointGroupKey, Setting};
 use crate::error::{Error, Result};
 use crate::math::{Matrix, Vector};
 use crate::op::{NonMagnetic, TimeReversal};
-use crate::tolerances::{
-    EXACT_GROUP_MATCH, MAGNETIC_POINT_GROUP_ORDER, ORIENTATION_MATCH, Operations, Tolerance,
-};
+use crate::tolerances::{EXACT_GROUP_MATCH, ORIENTATION_MATCH, Operations, Tolerance};
 
 /// A point group of the catalogue identified from a caller's Cartesian operations, with the
 /// orientation that turns its standard setting onto them.
@@ -454,7 +452,7 @@ where
     /// caller, a fault of the crate: the groups have the same signature.
     #[must_use]
     pub fn point_group(&self) -> Option<CartesianIdentified<T::Key, N>> {
-        if self.exact.len() > MAGNETIC_POINT_GROUP_ORDER {
+        if self.exact.len() > T::ORDER {
             return None;
         }
         // The group made exact: the trace sums N entries, each exact to the bound.

@@ -33,7 +33,7 @@ use crate::catalogue::{CatalogueKey, PointGroupKey, Setting};
 use crate::error::{Error, Result};
 use crate::group::translations::TranslationLattice;
 use crate::math::exact::{self, BigFraction};
-use crate::math::integer::gcd_i64;
+use crate::math::integer::{gcd_i64, lcm_i64};
 use crate::math::normal_form::{hermite, nullspace, relations};
 use crate::math::wide::BigInt;
 use crate::math::{Rational, Vector};
@@ -250,7 +250,7 @@ fn translations<const N: usize>(
 fn denominator<'a>(values: impl IntoIterator<Item = &'a Rational>) -> i64 {
     values
         .into_iter()
-        .fold(1, |l, x| l / gcd_i64(l, x.denom()).expect(DATA) * x.denom())
+        .fold(1, |l, x| lcm_i64(l, x.denom()).expect(DATA))
 }
 
 /// The Hermite basis of the translations along the directions: of the lattice of the

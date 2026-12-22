@@ -136,9 +136,10 @@ without a stated technical reason (`GUIDE.md` §4, "One scheme for every case of
    algorithm.
 3. **symcrys.** What in the library exists because symcrys does it so (API shapes, checks, texts,
    limits, behaviour justified by symcrys)? Figures: such places, and entries of
-   `tests/pins/DEVIATIONS.md` that are no differences in results. Counted by reading: every string
-   literal of the library compared with the symcrys sources and every bound of `tolerances.rs`
-   with symcrys's values; a place is a text, a bound, an item of the API or a behaviour.
+   `tests/pins/DEVIATIONS.md` that are no differences in results as its head states them. Counted
+   by reading: every string literal of the library compared with the symcrys sources and every
+   bound of `tolerances.rs` with symcrys's values; a place is a text, a bound, an item of the API
+   or a behaviour.
 4. **Bindings** (`crates/`). Does each binding compute nothing, give the whole API of the crate
    as its mapping says, and read natively in its language as `GUIDE.md` §5, "Bindings",
    states? Figures: places where a binding computes, items of the crate without a counterpart or an
@@ -191,8 +192,9 @@ The rules are in `GUIDE.md`; here the commands and the places in the code.
   stands out of it, and states the result in the pull request. A case that becomes slower beyond
   its scatter is a timing given up: a question for the maintainer (`GUIDE.md` §4, "One cache per
   kind of result").
-- **A difference in a computed result from symcrys** gets its entry in `tests/pins/DEVIATIONS.md`
-  and a test that shows it, in the same pull request.
+- **A difference in a computed result from symcrys**, beyond rounding as the head of
+  `tests/pins/DEVIATIONS.md` states it, gets its entry there and a test that shows it, in the same
+  pull request.
 
 ## Git and pull requests
 

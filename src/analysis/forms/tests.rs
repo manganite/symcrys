@@ -11,6 +11,7 @@ use crate::catalogue::{
     CrystalClass, CrystalFormType, LineCrystalFormType, LinePointGroup, PlaneCrystalFormType,
     PlanePointGroup,
 };
+use crate::math::{Matrix, Rational};
 
 /// A setting prepared for the computation, as its family frames it.
 fn work<K: FormFamily<N>, const N: usize>(s: Setting<K>) -> Work<N> {

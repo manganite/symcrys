@@ -86,9 +86,6 @@ fn check<const N: usize, T: TimeReversal, W: TranslationPart<N>>(
     assert_eq!(chosen.unwrap_or(0), solved, "{name} {p:?}");
     assert_eq!(p.locate(of, tolerance).unwrap().position, solved);
     let (order, on, _) = choose(candidates(of), &p, tolerance, lattice).unwrap();
-    if order == 1 {
-        return (false, true);
-    }
     let general: Found<N> = exactly_at(ops, on.clone(), lattice).unwrap();
     assert!(equal(&found.point, &general.point), "{name} {p:?}");
     assert_eq!(found.operations, general.operations, "{name} {p:?}");
@@ -101,7 +98,7 @@ fn check<const N: usize, T: TimeReversal, W: TranslationPart<N>>(
     let written_general = located_f64(ops, general, lattice).unwrap();
     assert_eq!(written.point, written_general.point, "{name} {p:?}");
     assert_eq!(written.translations, written_general.translations);
-    (true, fits)
+    (order > 1, fits)
 }
 
 /// Checks the points near the fixed sets of every setting, at the default tolerance and at one

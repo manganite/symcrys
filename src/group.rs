@@ -211,6 +211,8 @@ pub(crate) struct Group<L: Law> {
     index: HashMap<L::Element, u16>,
     identity: u16,
     inverses: Vec<u16>,
+    // Not used outside the tests yet: read by `Group::generators` alone.
+    #[cfg_attr(not(test), allow(dead_code))]
     generators: Vec<u16>,
     products: OnceLock<std::result::Result<Box<[u16]>, Error>>,
 }
@@ -218,8 +220,6 @@ pub(crate) struct Group<L: Law> {
 /// Indices are `u16`: a bound of order of this or more is a fault of the crate.
 pub(crate) const INDEX_LIMIT: usize = u16::MAX as usize + 1;
 
-// Partly used by the catalogues; the rest is not used outside the tests yet.
-#[cfg_attr(not(test), allow(dead_code))]
 impl<L: Law> Group<L> {
     /// The group the `generators` generate, its elements listed coset by coset: the identity,
     /// then for each generator g not yet in the list, with H the group of the generators before
@@ -413,6 +413,8 @@ impl<L: Law> Group<L> {
 
     /// The indices of the generators the group was built from, in order; empty for a group given
     /// by its elements.
+    // Not used outside the tests yet: for the space groups to come.
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn generators(&self) -> &[u16] {
         &self.generators
     }
@@ -484,6 +486,8 @@ impl<L: Law> Group<L> {
     /// # Panics
     ///
     /// Where an index is no index of the group, a fault of the caller in the crate.
+    // Not used outside the tests yet: for the space groups to come.
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn generated(&self, generators: &[u16]) -> Result<Vec<u16>> {
         let mut members = vec![self.identity];
         let mut seen = vec![false; self.order()];
@@ -524,6 +528,8 @@ impl<L: Law> Group<L> {
     /// # Panics
     ///
     /// Where an index is no index of the group, a fault of the caller in the crate.
+    // Not used outside the tests yet: for the space groups to come.
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn is_subgroup(&self, set: &[u16]) -> Result<bool> {
         let mut member = vec![false; self.order()];
         for &i in set {
@@ -553,6 +559,8 @@ impl<L: Law> Group<L> {
     /// # Panics
     ///
     /// Where an index is no index of the group, a fault of the caller in the crate.
+    // Not used outside the tests yet: for the space groups to come.
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn left_coset_representatives(&self, subgroup: &[u16]) -> Result<Vec<u16>> {
         if !self.is_subgroup(subgroup)? {
             return Err(Error::InvalidInput {
@@ -574,6 +582,8 @@ impl<L: Law> Group<L> {
     /// # Errors
     ///
     /// The first error of `act`.
+    // Not used outside the tests yet: the analyses call `action::stabiliser` on a list.
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn stabiliser<X: PartialEq>(
         &self,
         x: &X,
