@@ -25,6 +25,23 @@ const EXAMPLES: &[(&str, &str)] = &[
         env!("CARGO_BIN_EXE_settings_of_a_group"),
     ),
     ("symbol_positions", env!("CARGO_BIN_EXE_symbol_positions")),
+    ("crystal_systems", env!("CARGO_BIN_EXE_crystal_systems")),
+    ("lattice_systems", env!("CARGO_BIN_EXE_lattice_systems")),
+    (
+        "classifications_of_a_class",
+        env!("CARGO_BIN_EXE_classifications_of_a_class"),
+    ),
+    (
+        "coordinate_systems",
+        env!("CARGO_BIN_EXE_coordinate_systems"),
+    ),
+    (
+        "trigonal_twofold_axes",
+        env!("CARGO_BIN_EXE_trigonal_twofold_axes"),
+    ),
+    ("cell_restrictions", env!("CARGO_BIN_EXE_cell_restrictions")),
+    ("lattice_basis", env!("CARGO_BIN_EXE_lattice_basis")),
+    ("lattice_cells", env!("CARGO_BIN_EXE_lattice_cells")),
 ];
 
 #[test]

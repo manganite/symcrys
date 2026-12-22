@@ -94,3 +94,51 @@ name = "symbol_positions"
 path = "symbol_positions.rs"
 test = false
 doctest = false
+
+[[bin]]
+name = "crystal_systems"
+path = "crystal_systems.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "lattice_systems"
+path = "lattice_systems.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "classifications_of_a_class"
+path = "classifications_of_a_class.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "coordinate_systems"
+path = "coordinate_systems.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "trigonal_twofold_axes"
+path = "trigonal_twofold_axes.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "cell_restrictions"
+path = "cell_restrictions.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "lattice_basis"
+path = "lattice_basis.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "lattice_cells"
+path = "lattice_cells.rs"
+test = false
+doctest = false
