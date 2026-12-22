@@ -151,6 +151,12 @@ test = false
 doctest = false
 
 [[bin]]
+name = "symmetry_elements_of_a_group"
+path = "symmetry_elements_of_a_group.rs"
+test = false
+doctest = false
+
+[[bin]]
 name = "patterson_symmetry"
 path = "patterson_symmetry.rs"
 test = false

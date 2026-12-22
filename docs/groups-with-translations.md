@@ -375,6 +375,65 @@ array of integers, and its `bound`; `vertices()`, arrays of `Rational`; `facets(
 ````
 `````
 
+## Symmetry elements
+
+A symmetry element is the geometric element of a set of operations: its location, a point or a
+line of the plane (a point of the line), with the operations whose location it is (ITA 2016
+§ 1.2.3, Table 1.2.3.1, pp. 20–21). It has a kind, written as a word of the name ITA gives it: a
+rotation point, named after the highest n of a rotation about it; a mirror line, which holds a
+reflection; a glide line, which holds glide reflections only, with its glide vector. The elements
+are listed once modulo the lattice and the centring, or as every translate that meets a box, its
+boundary included; which translate stands for an element, which glide vector, and the order of
+the list are stated in
+[`docs/conventions.md`, "Symmetry elements"](https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md#symmetry-elements).
+The elements of a point group, all through the origin, are shown in the chapter on point groups.
+
+The elements of `p4gm` hold those of the operations ITA 2016 prints on p. 187: the fourfold
+point 0,0 of (2), (3) and (4), the glide lines 1/4,y with glide vector 0,1/2 and x,1/4 with 1/2,0
+of (5) and (6), the glide line x,x with 1/2,1/2 of (7) and the mirror line x+1/2,−x of (8). The
+others are those of these operations combined with lattice translations, as the diagram of p. 187
+draws them: the fourfold point 1/2,1/2, the twofold points 1/2,0 and 0,1/2, the mirror line
+x+1/2,x and the glide lines 3/4,y, x,3/4 and x,−x. Of the 23 elements that meet the unit cell,
+four glide lines touch it at a corner only, where the diagram draws none.
+
+```{example} symmetry_elements_of_a_group
+```
+
+`````{tab-set}
+:sync-group: language
+
+````{tab-item} Rust
+:sync: rust
+
+`symmetry_elements()` gives a slice of `SymmetryElement<N>`, whose fields are `kind`, a
+`SymmetryElementKind` written by `Display`, `n`, `location`, a `Coordinates<N>`, `axis`,
+`intrinsic_translation`, the glide vector of a glide line, an `Option<Vector<Rational, N>>`,
+`inversion_point` and `has_time_reversal`; `dimension()` is that of the location.
+`symmetry_elements_in(lower, upper)` takes the corners of the box, each a `Vector<Rational, N>`,
+and gives a `Vec<SymmetryElement<N>>`.
+````
+
+````{tab-item} Python
+:sync: python
+
+`symmetry_elements()` gives a list of {py:class}`~symcrys.SymmetryElement`, whose attributes are
+`kind`, a {py:class}`~symcrys.SymmetryElementKind` written by `str()`, `n`, `location`, a
+{py:class}`~symcrys.Coordinates`, `axis`, `intrinsic_translation`, the glide vector of a glide
+line or `None`, `inversion_point` and `has_time_reversal`; `dimension()` is that of the location.
+`symmetry_elements_in(lower, upper)` takes the corners of the box as sequences of `Fraction`.
+````
+
+````{tab-item} TypeScript
+:sync: typescript
+
+`symmetryElements()` gives an array of `SymmetryElement`, whose properties are `kind`, a
+`SymmetryElementKind` written by `SymmetryElementKind.format`, `n`, `location`, a `Coordinates`,
+`axis`, `intrinsicTranslation`, the glide vector of a glide line or `undefined`,
+`inversionPoint` and `hasTimeReversal`; `dimension()` is that of the location.
+`symmetryElementsIn(lower, upper)` takes the corners of the box as arrays of `Rational`.
+````
+`````
+
 ## The Patterson symmetry
 
 The Patterson symmetry of a group with translations is the symmorphic group of its lattice whose
@@ -413,11 +472,14 @@ the family.
 The results of this chapter in the reference of each language:
 <a href="rust/symcrys/struct.PointGroupMap.html">`PointGroupMap`</a>,
 <a href="rust/symcrys/struct.WyckoffPosition.html">`WyckoffPosition`</a>,
-<a href="rust/symcrys/struct.SiteSymmetry.html">`SiteSymmetry`</a> and
-<a href="rust/symcrys/struct.AsymmetricUnit.html">`AsymmetricUnit`</a> (Rust);
+<a href="rust/symcrys/struct.SiteSymmetry.html">`SiteSymmetry`</a>,
+<a href="rust/symcrys/struct.AsymmetricUnit.html">`AsymmetricUnit`</a> and
+<a href="rust/symcrys/struct.SymmetryElement.html">`SymmetryElement`</a> (Rust);
 {py:class}`~symcrys.PointGroupMap`, {py:class}`~symcrys.WyckoffPosition`,
-{py:class}`~symcrys.SiteSymmetry` and {py:class}`~symcrys.AsymmetricUnit` (Python);
+{py:class}`~symcrys.SiteSymmetry`, {py:class}`~symcrys.AsymmetricUnit` and
+{py:class}`~symcrys.SymmetryElement` (Python);
 <a href="ts/classes/PointGroupMap.html">`PointGroupMap`</a>,
 <a href="ts/classes/WyckoffPosition.html">`WyckoffPosition`</a>,
-<a href="ts/classes/SiteSymmetry.html">`SiteSymmetry`</a> and
-<a href="ts/classes/AsymmetricUnit.html">`AsymmetricUnit`</a> (TypeScript).
+<a href="ts/classes/SiteSymmetry.html">`SiteSymmetry`</a>,
+<a href="ts/classes/AsymmetricUnit.html">`AsymmetricUnit`</a> and
+<a href="ts/classes/SymmetryElement.html">`SymmetryElement`</a> (TypeScript).

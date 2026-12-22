@@ -51,6 +51,10 @@ const EXAMPLES: &[(&str, &str)] = &[
     ("wyckoff_distances", env!("CARGO_BIN_EXE_wyckoff_distances")),
     ("asymmetric_units", env!("CARGO_BIN_EXE_asymmetric_units")),
     (
+        "symmetry_elements_of_a_group",
+        env!("CARGO_BIN_EXE_symmetry_elements_of_a_group"),
+    ),
+    (
         "patterson_symmetry",
         env!("CARGO_BIN_EXE_patterson_symmetry"),
     ),
