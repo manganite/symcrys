@@ -172,9 +172,9 @@ def test_the_crystal_systems_and_patterson_symmetries_are_those_of_print() -> No
     for g in plane[1]:
         printed_patterson = PlaneGroup(g.fields["Patterson symmetry"])
         assert PlaneGroup(g.symbol).patterson_symmetry() is printed_patterson
-    # The frieze groups: the Patterson symmetry of the headline. That of p1 is printed p2, the
-    # short symbol of p211: ITC Vol. E Table 1.2.5.1(c) (p. 8) gives it, of the Laue class of the
-    # oblique system, the point group that Table 1.2.1.3 (p. 6) marks (L).
+    # The frieze groups: the Patterson symmetry of the headline, that of p1 printed p2, is that of
+    # ITC Vol. E Table 1.2.5.1(c) (p. 8) for the Laue class of the system, the point group that
+    # Table 1.2.1.3 (p. 6) marks (L).
     classes = table(section(FRIEZE_GROUPS, "Table 1.2.1.3"),
                     ["Two-dimensional crystal system", "Crystallographic point groups",
                      "No. of frieze-group types", "Restrictions on conventional coordinate system"])
@@ -186,12 +186,8 @@ def test_the_crystal_systems_and_patterson_symmetries_are_those_of_print() -> No
     rows = table(section(FRIEZE_GROUPS, "Table 1.2.5.1(c)"), head)
     by_laue = {laue: FriezeGroup(p.split()[0]) for laue, _, p in rows}
     for g in frieze[1]:
-        headline = g.fields["Patterson symmetry"]
-        if g.symbol == "p1":
-            assert headline == "p2"
-            expected = by_laue[laue_of[g.fields["System"]]]
-        else:
-            expected = FriezeGroup(headline)
+        expected = FriezeGroup(g.fields["Patterson symmetry"])
+        assert by_laue[laue_of[g.fields["System"]]] is expected, g.symbol
         assert FriezeGroup(g.symbol).patterson_symmetry() is expected, g.symbol
     # The line groups, of which Litvin prints none: the symmorphic group whose point group is
     # the Laue class of the group, its point group with −1 added (ITA 2016 § 2.1.3.5, p. 152): of

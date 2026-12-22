@@ -128,34 +128,27 @@ impl fmt::Display for PlanePointGroup {
     }
 }
 
-/// Vocabulary: the short symbols of International Tables (1952) still in common use, for the plane
-/// groups whose present short symbol is the full symbol (ITA 2016 § 2.1.3.4, item (i), and Table
-/// 2.1.3.2, p. 152). The further changes the same text names, `mm` for the point group `2mm` and
-/// `p211` for the full symbol of `p2`, are not read.
-const FORMER_SHORT_SYMBOLS: [(PlaneGroup, &[&str]); 7] = [
-    (PlaneGroup::P2mm, &["pmm"]),
-    (PlaneGroup::P2mg, &["pmg"]),
-    (PlaneGroup::P2gg, &["pgg"]),
-    (PlaneGroup::C2mm, &["cmm"]),
-    (PlaneGroup::P4mm, &["p4m"]),
-    (PlaneGroup::P4gm, &["p4g"]),
-    (PlaneGroup::P6mm, &["p6m"]),
-];
-
 impl ReadingFamily for PlaneGroup {
     const EXPECTED: &'static str = "the symbol of a plane group: its lattice letter lower case, \
                                     then the full or short symbol (p2mg, p 2 m g, pm), or a short \
                                     symbol of 1952 (pmg)";
 
+    /// Vocabulary: the short symbols of International Tables (1952), for the plane groups whose
+    /// present short symbol is the full symbol (ITA 2016 § 2.1.3.4, item (i), and Table 2.1.3.2,
+    /// p. 152). The further changes the same text names, `mm` for the point group `2mm` and `p211`
+    /// for the full symbol of `p2`, are not in common use and not read.
+    const COMMON_NAMES: &'static [(Self, &'static [&'static str])] = &[
+        (Self::P2mm, &["pmm"]),
+        (Self::P2mg, &["pmg"]),
+        (Self::P2gg, &["pgg"]),
+        (Self::C2mm, &["cmm"]),
+        (Self::P4mm, &["p4m"]),
+        (Self::P4gm, &["p4g"]),
+        (Self::P6mm, &["p6m"]),
+    ];
+
     fn index() -> &'static Index<Self> {
         GROUP_INDEX.get_or_init(Index::new)
-    }
-
-    fn common_names(group: Self) -> &'static [&'static str] {
-        FORMER_SHORT_SYMBOLS
-            .iter()
-            .find(|(g, _)| *g == group)
-            .map_or(&[], |(_, names)| names)
     }
 }
 

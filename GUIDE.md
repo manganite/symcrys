@@ -71,7 +71,7 @@ bypassed. How work in this repository is done is in [`CLAUDE.md`](CLAUDE.md).
   - the time-reversal assignment of a magnetic group F(D): which of the generators of F, its
     centring and lattice translations included, are combined with time reversal (§4);
   - vocabulary (names of crystal forms, of lattices; the Schoenflies symbol of each of the 32
-    classes);
+    classes; names in common use, §2);
   - explicitly named convention data that cannot be derived (each one marked as such in the code).
 - **Everything else is computed** from these: operations and their order, Wyckoff positions,
   crystal forms, Hermann–Mauguin symbols, signs of axes, cell changes, tensor forms.

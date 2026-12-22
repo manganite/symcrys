@@ -87,7 +87,7 @@ test('the plane groups have the Bravais lattices and centrings of ITA', () => {
 });
 
 test('a key is read from its symbols as the crate reads them, in its family only', () => {
-  // The short symbols of International Tables (1952) and the full symbols.
+  // Names in common use (the short symbols of 1952, p2 of the frieze group) and full symbols.
   assert.equal(PlaneGroup.of('pmg'), PlaneGroup.of('p2mg'));
   assert.equal(PlaneGroup.of('p 1 m 1'), PlaneGroup.of('pm'));
   assert.equal(FriezeGroup.of('p 2 m g'), FriezeGroup.of('p2mg'));

@@ -74,16 +74,17 @@ impl fmt::Display for FriezeGroup {
     }
 }
 
-/// Vocabulary: the name in common use for the group whose symbol in ITC is `p211` (Vol. E, 2nd ed.,
-/// 2010, Table 1.2.17.1, p. 22), read but not written (GUIDE.md §2). Vol. E itself prints it once,
-/// as the Patterson symmetry of `p1` (p. 32).
-const COMMON_NAMES_OF_P211: &[&str] = &["p2"];
-
 impl ReadingFamily for FriezeGroup {
     const EXPECTED: &'static str = "the symbol of a frieze group in the setting (ab): the lattice \
                                     letter p, or pa, then the rotation and the characters of [10] \
                                     and [01] (p1, p211, p1m1, p11m, p11g, p2mm, p2mg; p 2 m g, \
                                     pa2mg), or p2, in common use for p211";
+
+    /// Vocabulary: `p2` for the group whose symbol in ITC is `p211` (Vol. E, 2nd ed., 2010, Table
+    /// 1.2.17.1, p. 22), as Brückler, _Mathematische Grundlagen der Kristallographie_ (2019),
+    /// Fig. 4.113, p. 179, writes it; Vol. E also prints it, as the Patterson symmetry of `p1`
+    /// (p. 32).
+    const COMMON_NAMES: &'static [(Self, &'static [&'static str])] = &[(Self::P211, &["p2"])];
 
     fn index() -> &'static Index<Self> {
         INDEX.get_or_init(Index::new)
@@ -93,13 +94,6 @@ impl ReadingFamily for FriezeGroup {
     /// a of the lattice letter (`pa2mg`), as the symbol.
     fn key_spelling(compact: &str) -> Option<String> {
         compact.strip_prefix("pa").map(|rest| format!("p{rest}"))
-    }
-
-    fn common_names(group: Self) -> &'static [&'static str] {
-        match group {
-            Self::P211 => COMMON_NAMES_OF_P211,
-            _ => &[],
-        }
     }
 }
 

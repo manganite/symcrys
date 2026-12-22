@@ -202,7 +202,7 @@ fn every_frieze_group_is_as_its_page_of_part_2_prints_it() {
         assert_eq!(g.to_string(), p.symbol);
         assert_eq!(p.symbol.parse::<FriezeGroup>(), Ok(g));
         assert_eq!(g.crystal_system(), system(field("System")));
-        // The headline of p1 writes its Patterson symmetry, p211 in Table 1.2.5.1(c), short: p2.
+        // The headline of p1 writes its Patterson symmetry, p211 in Table 1.2.5.1(c), as p2.
         let printed = field("Patterson symmetry");
         assert_eq!(printed.parse(), Ok(g.patterson_symmetry()), "{}", p.symbol);
         // The general position, first row of the table of positions, in printed order.
@@ -382,7 +382,8 @@ fn the_common_name_p2_reads_as_p211_and_is_not_written() {
         );
     }
     assert_eq!(FriezeGroup::P211.to_string(), "p211");
-    // Short symbols that name no group, or could name two (pm: p1m1 or p11m), are refused.
+    // No other short form is held as a name in common use; the subscript belongs to the symbols
+    // of Table 1.2.6.4 (pa211), and the lattice letter is lower case.
     for text in ["pm", "pg", "pmm", "pmg", "pa2", "P2"] {
         assert!(text.parse::<FriezeGroup>().is_err(), "{text}");
     }

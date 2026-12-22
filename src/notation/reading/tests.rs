@@ -160,7 +160,7 @@ fn reading_drops_spaces_and_keeps_the_case_of_the_lattice_letter() {
 }
 
 #[test]
-fn every_frieze_symbol_reads_back_as_its_group_and_no_other_spelling_names_one() {
+fn every_frieze_symbol_reads_back_as_its_group_and_other_texts_are_refused() {
     for &g in FriezeGroup::ALL {
         let s = g.to_string();
         assert_eq!(s.parse::<FriezeGroup>(), Ok(g));
