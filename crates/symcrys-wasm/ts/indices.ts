@@ -837,7 +837,8 @@ export class SymbolicIndex {
    *
    * @throws TypeError where `text` is no string or `dimension` no integer; a `RangeError` for a
    * dimension other than 1, 2 or 3; a {@link SymcrysError} of the kind `Parse` for a text of
-   * another form, a letter beyond the dimension included.
+   * another form, a letter beyond the dimension included, `DivisionByZero` for a number with the
+   * denominator 0.
    * @example
    * ```ts
    * import { SymbolicIndex } from 'symcrys';
@@ -1032,7 +1033,7 @@ export class SymbolicIndices {
    *
    * @throws TypeError where `text` is no string or `dimension` no integer; a `RangeError` for a
    * dimension other than 1, 2 or 3; a {@link SymcrysError} of the kind `Parse` for a text of
-   * another form.
+   * another form, `DivisionByZero` for a number with the denominator 0.
    * @example
    * ```ts
    * import { SymbolicIndices } from 'symcrys';

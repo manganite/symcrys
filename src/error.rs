@@ -138,7 +138,7 @@ pub enum Error {
         /// The bound of the kind.
         bound: f64,
     },
-    /// A division by zero.
+    /// A division by zero, and a fraction with the denominator 0 in a text (`x+1/0,y`).
     DivisionByZero {
         /// The method the caller called, as its path (`Rational::checked_div`).
         operation: &'static str,

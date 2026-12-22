@@ -491,8 +491,10 @@ impl SymOp {
     /// also read from decimals, by the rule of `read`: ``z+0.333`` is ``z+1/3``.
     ///
     /// Raises `ParseError` for a text that is no operation of the kind, followed by the options
-    /// under which the crate reads it where it reads it as one of another kind, and `TypeError` for
-    /// a text that is no `str` or an option that is no `bool`.
+    /// under which the crate reads it where it reads it as one of another kind, `DivisionByZeroError`
+    /// for a denominator of 0 (``x+1/0``), `OverflowError` for a number that does not fit,
+    /// `NotUnimodularError` for a linear part of a determinant other than ±1, and `TypeError` for a
+    /// text that is no `str` or an option that is no `bool`.
     ///
     /// >>> SymOp.parse("-y,x-y,z").linear_part()
     /// array([[ 0, -1,  0],

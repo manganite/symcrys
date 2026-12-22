@@ -228,6 +228,50 @@ fn a_translation_part_is_read_from_decimals_as_from_fractions() {
 }
 
 #[test]
+fn a_denominator_of_zero_is_a_division_by_zero_and_the_first_fault_is_reported() {
+    let zero = Error::DivisionByZero {
+        operation: "SymOp::from_str",
+    };
+    assert_eq!("x+1/0,-y".parse::<AffineOp<2>>(), Err(zero.clone()));
+    assert_eq!("x+1/0,-y".parse::<PointOp<2>>(), Err(zero.clone()));
+    assert_eq!("1/0x,-y".parse::<PointOp<2>>(), Err(zero.clone()));
+    for text in [
+        "x,-y+1/0,-1",
+        "x+0/0,-y [u,-v]",
+        "x,-y [u+1/0,-v]",
+        // Before a later fault of the coordinates, of the moment, of the linear part.
+        "x+1/0,q,-1",
+        "x+1/0,-y [u,q]",
+        "x+1/0,x,+1",
+    ] {
+        assert_eq!(
+            text.parse::<AffineOp<2, Magnetic>>(),
+            Err(zero.clone()),
+            "{text}"
+        );
+    }
+    // After an earlier one: an entry, the kind of the text, a coordinate, the coordinates before
+    // the moment.
+    for text in [
+        "x+1/0",
+        "x+1/0,-y",
+        "x+1/0,-y [u,-v",
+        "q,-y+1/0,-1",
+        "q,-y [u+1/0,-v]",
+        "x+1/0 2,-y,-1",
+    ] {
+        assert!(
+            matches!(
+                text.parse::<AffineOp<2, Magnetic>>(),
+                Err(Error::Parse { .. })
+            ),
+            "{text}"
+        );
+    }
+    assert!(refusal::<AffineOp<2>>("x+1/0,-y,-1").contains("which has no magnetic moment"));
+}
+
+#[test]
 fn a_constant_term_of_zero_drops_out() {
     // As programs write every translation part.
     let half: AffineOp<3> = "x+1/2,y,z+1/4".parse().unwrap();

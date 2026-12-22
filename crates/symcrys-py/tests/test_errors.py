@@ -11,6 +11,7 @@ from __future__ import annotations
 import builtins
 import math
 import pickle
+from collections.abc import Callable
 from fractions import Fraction
 
 import pytest
@@ -21,7 +22,11 @@ from symcrys import (
     CartesianOp,
     ConventionalDefect,
     CoordinateChange,
+    Coordinates,
     GroupDefect,
+    SymbolicIndex,
+    SymbolicIndices,
+    SymOp,
     TensorProperty,
     ToleranceDefect,
 )
@@ -179,9 +184,28 @@ def test_operations_at_the_edge_of_a_tolerance_are_not_closed_or_unresolved() ->
     assert unresolved.value.dimension == 6 and unresolved.value.pivots == 0
 
 
+def test_a_denominator_of_zero_in_a_text_is_a_division_by_zero() -> None:
+    calls: list[tuple[str, Callable[[], object]]] = [
+        ("SymOp.parse", lambda: SymOp.parse("x+1/0,-y", affine=True)),
+        ("SymOp.parse", lambda: SymOp.parse("x+1/0,-y")),
+        ("SymOp.parse", lambda: SymOp.parse("x,-y [u+1/0,-v]", magnetic=True)),
+        ("Coordinates.parse", lambda: Coordinates.parse("x,1/0,z")),
+        ("CoordinateChange.parse", lambda: CoordinateChange.parse("(a+b)/0,b")),
+        ("CoordinateChange.parse", lambda: CoordinateChange.parse("1/0(a+b),b")),
+        ("CoordinateChange.parse", lambda: CoordinateChange.parse("a,b;1/0,0")),
+        ("SymbolicIndex", lambda: SymbolicIndex("h+1/0", dimension=2)),
+        ("SymbolicIndices", lambda: SymbolicIndices("h,k+1/0", dimension=2)),
+    ]
+    for operation, call in calls:
+        with pytest.raises(symcrys.DivisionByZeroError) as zero:
+            call()
+        assert zero.value.operation == operation
+        assert str(zero.value).startswith(f"{operation}: ")
+
+
 def test_a_fraction_whose_denominator_reads_zero_is_refused_by_the_crate() -> None:
-    # DivisionByZero: a `Fraction` of Python has a positive denominator, but the package reads the
-    # parts of a subclass as it gives them, and the crate refuses a zero denominator.
+    # A `Fraction` of Python has a positive denominator, but the package reads the parts of a
+    # subclass as it gives them, and the crate refuses a zero denominator.
     class ZeroDenominator(Fraction):
         @property
         def denominator(self) -> int:

@@ -651,9 +651,10 @@ impl SymbolicIndex {
     /// integers, and the constant `constant`; or read from a text `coefficients` with its
     /// `dimension`: the letters h, k, l with their coefficients and a constant (``2k-h``, ``0``).
     ///
-    /// Raises `ParseError` for a text of another form, `ValueError` for no coefficient or more
-    /// than three, or a dimension other than 1, 2 or 3, `TypeError` for an entry that is no integer
-    /// or a text without its dimension, and `OverflowError` for an integer beyond the 64-bit
+    /// Raises `ParseError` for a text of another form, `DivisionByZeroError` for one with a number
+    /// of the denominator 0, `ValueError` for no coefficient or more than three, or a dimension
+    /// other than 1, 2 or 3, `TypeError` for an entry that is no integer or a text without its
+    /// dimension, and `OverflowError` for an integer beyond the 64-bit
     /// integers.
     ///
     /// >>> SymbolicIndex([1, 1], -1)
@@ -825,8 +826,9 @@ impl SymbolicIndices {
     /// separated by commas, with the fourth index i of hexagonal axes in third place
     /// (``h,k,-h-k,l``).
     ///
-    /// Raises `ParseError` for a text of another form, `ValueError` for a dimension other than 1,
-    /// 2 or 3, and `TypeError` for a text without its dimension.
+    /// Raises `ParseError` for a text of another form, `DivisionByZeroError` for one with a number
+    /// of the denominator 0, `ValueError` for a dimension other than 1, 2 or 3, and `TypeError` for
+    /// a text without its dimension.
     ///
     /// >>> str(SymbolicIndices("h,h,l", dimension=3))
     /// 'h,h,l'

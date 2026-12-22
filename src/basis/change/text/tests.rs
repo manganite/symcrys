@@ -332,6 +332,37 @@ fn a_shift_is_read_from_decimals_as_from_floating_point() {
 }
 
 #[test]
+fn a_denominator_or_a_divisor_of_zero_is_a_division_by_zero_and_the_first_fault_is_reported() {
+    for text in [
+        "1/0a,b",
+        "1/0(a+b),b",
+        "(a+b)/0,b",
+        "a+1/0,b",
+        "a,b;1/0,0",
+        "a,b;0,-0/0",
+        // Before a later fault, a singular basis among them.
+        "1/0a,q",
+        "(a+a)/0,b",
+        "a,1/0b;q,0",
+        "a,a;1/0,0",
+    ] {
+        assert_eq!(
+            read::<2>(text),
+            Err(Error::DivisionByZero {
+                operation: "CoordinateChange::from_str"
+            }),
+            "{text}"
+        );
+    }
+    for text in ["1/0a", "q,1/0b", "a+a,b;1/0,0", "a,b;q,1/0", "1/0(a+b,b"] {
+        assert!(
+            matches!(read::<2>(text), Err(Error::Parse { .. })),
+            "{text}"
+        );
+    }
+}
+
+#[test]
 fn a_singular_basis_and_values_that_do_not_fit_are_refused() {
     assert_eq!(
         read::<2>("a+b,2a+2b;0,0"),

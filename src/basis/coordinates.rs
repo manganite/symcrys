@@ -108,7 +108,9 @@ impl<const N: usize> FromStr for Coordinates<N> {
     /// [`Rational`] reads it (each part as written below 2¹²⁷, the value reduced:
     /// `x+18446744073709551614/2` is x + 2⁶³ − 1);
     /// [`Error::Overflow`] where a value does not fit: a written coefficient or a coefficient
-    /// outside the range of `i64`, or a constant outside that of a [`Rational`].
+    /// outside the range of `i64`, or a constant outside that of a [`Rational`];
+    /// [`Error::DivisionByZero`] for a denominator of 0 (`x+1/0`). The first fault from left to
+    /// right is reported.
     fn from_str(text: &str) -> Result<Self> {
         crate::error::named("Coordinates::from_str", || {
             assert_letters::<N>();
@@ -181,7 +183,6 @@ mod tests {
             "x,y,z",
             "x",
             "x+1/2+1/2,y",
-            "1/0,y",
             "x+1/,y",
             "x+/2,y",
             "1/2x,y",
@@ -195,6 +196,25 @@ mod tests {
             "1/2 x,y",
         ] {
             assert!(bad.parse::<Coordinates<2>>().is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn a_denominator_of_zero_is_a_division_by_zero() {
+        for text in ["1/0,y", "x,y-1/00", "x+1/0,q", "1/0x,y"] {
+            assert_eq!(
+                text.parse::<Coordinates<2>>(),
+                Err(Error::DivisionByZero {
+                    operation: "Coordinates::from_str"
+                }),
+                "{text}"
+            );
+        }
+        for text in ["1/0", "q,1/0"] {
+            assert!(
+                matches!(text.parse::<Coordinates<2>>(), Err(Error::Parse { .. })),
+                "{text}"
+            );
         }
     }
 
