@@ -15,5 +15,7 @@ each language is made by the native tool of that language.
 :maxdepth: 2
 
 getting-started
+families
+settings
 reference/index
 ```
