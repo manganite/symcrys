@@ -19,7 +19,6 @@ np.float64(-8.0)
 
 from __future__ import annotations
 
-import enum
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, TypeAlias, cast, final
 
@@ -70,22 +69,28 @@ __all__ = [
 ]
 
 
-class AxialSystem(enum.Enum):
+class AxialSystem(_Written, _Read):
     """The axes of a trigonal setting of a crystal class or a magnetic point group: hexagonal or
-    rhombohedral (ITA 2016 Table 3.2.3.2, pp. 752–759), a criterion of `setting_with`.
+    rhombohedral (ITA 2016 Table 3.2.3.2, pp. 752–759), a criterion of `setting_with`. Its value
+    is its text, ``hexagonal axes`` or ``rhombohedral axes``, the qualifier of the text of a
+    setting; the class reads it in any case and with any spaces between and around its words.
 
     The crate's ``AxialSystem``: <https://docs.rs/symcrys/latest/symcrys/lattices/enum.AxialSystem.html>.
 
     >>> from symcrys.crystal_classes import CrystalClass
     >>> CrystalClass.Three.setting(2).axes() is AxialSystem.Rhombohedral
     True
+    >>> str(AxialSystem.Rhombohedral)
+    'rhombohedral axes'
+    >>> AxialSystem(" Hexagonal  Axes ")
+    <AxialSystem.Hexagonal: 'hexagonal axes'>
     """
 
     _value_: str
 
     # The members, written by scripts/members.py from crates/members.txt.
-    Hexagonal = "Hexagonal"
-    Rhombohedral = "Rhombohedral"
+    Hexagonal = "hexagonal axes"
+    Rhombohedral = "rhombohedral axes"
 
 
 class UniqueAxis(_Written, _Read, _Default):

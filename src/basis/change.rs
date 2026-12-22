@@ -9,6 +9,8 @@ use crate::math::matrix::real::ext_rows;
 use crate::math::{Ext, Matrix, Rational, Real, Vector, ext};
 use crate::tolerances::{FRACTION_BOUND, Operations, Tolerance, largest_denominator};
 
+mod text;
+
 const OPERATION: &str = "change of coordinates";
 
 /// A change of the coordinate system (P, p): the new basis is (a′, b′, c′) = (a, b, c)·P, the

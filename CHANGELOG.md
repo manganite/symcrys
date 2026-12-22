@@ -21,7 +21,9 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     (`Setting::change_from_standard`), the basis from which the crate builds it, the change ITA
     prints (ITA 2016 Table 1.5.1.1). Every key writes its symbol (`symbol()`, the text of its
     `Display`), the crystal classes and the magnetic point groups also their Schoenflies and
-    Shubnikov symbols (`schoenflies_symbol`, `shubnikov_symbol`).
+    Shubnikov symbols (`schoenflies_symbol`, `shubnikov_symbol`). A key is read from its symbol in
+    ITC and from names in common use: `pmg` for the plane group `p2mg`, `p2` for the frieze group
+    `p211`.
   - Wyckoff positions, site symmetry, orbits and crystal forms of directions, faces and points,
     for point groups and groups with translations alike, a Wyckoff position with the operations of
     its site symmetry and a crystal form with those of its face symmetry
@@ -103,6 +105,18 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
   coordinates and of the moment in any order (`1/2-x,y,-z`), and with the time reversal as a
   last entry ±1 (`-x,y,-z,-1`); a moment that is not the image of `[u,v,w]` is refused.
 
+- A text form of a change of coordinates (`CoordinateChange`: `Display` and `FromStr`), read back
+  as the same change in one, two and three dimensions: the new basis vectors in the old ones, then
+  after a semicolon the origin shift, as ITA 2016 eq. (1.5.1.8) writes (P, p)
+  (`a-b,a+b,2c;0,0,1/2`), a basis vector with fractions as Vol. A1 writes it, with its content
+  before it (`1/3(-a-2b+c)`, `2/3a`), exactly for every change. Read also in parentheses, with
+  spaces, the minus sign and the overbars of print (`(b, a, c̄)`), without the shift for the shift
+  0, with a fraction on each term (`1/2a+b`), with a number, a sign or nothing before a vector in
+  parentheses and a divisor or nothing after it (`-(a+b)`, `(b+c)/2`) and with the terms in any
+  order; an integer of a basis vector is read below 2²⁵⁶, a component of the shift as a fraction
+  is read. In Python `str()` and `CoordinateChange.parse`, in TypeScript `toString()` and
+  `CoordinateChange.parse`.
+
 - The lattice systems of the plane, `PlaneLatticeSystem`, the counterpart of `LatticeSystem`: the
   four systems with their Bravais lattices (`bravais_lattices`) and holohedries (`holohedry`), and
   the lattice systems of a crystal system and of a plane point group
@@ -113,6 +127,14 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
   (`PlaneCrystalSystem::crystal_family`). Every crystal family of space and of the plane writes
   its symbol of that table (`CrystalFamily::symbol`, `PlaneCrystalFamily::symbol`), `a` to `c` in
   space and `m` to `h` in the plane; the line has none.
+
+- A text form of the axial system of a trigonal or hexagonal setting (`AxialSystem`: `Display`
+  and `FromStr`), `hexagonal axes` or `rhombohedral axes`, the text that the text of a setting
+  writes as its qualifier (`3 2, rhombohedral axes`) and read as it reads that qualifier, in any
+  case and with any white space between and around the words. In Python the value of each member
+  of `AxialSystem` is its text, which `str()` writes and the class reads; in TypeScript
+  `AxialSystem.format` and `AxialSystem.parse`. With the feature `serde` an axial system is written
+  in this text form and read as `FromStr` reads it (`"rhombohedral axes"`).
 
 - The npm package `symcrys`, the crate in WebAssembly with an API in TypeScript, for browsers,
   bundlers and Node: it computes nothing of its own, and every result is the crate's.

@@ -7,7 +7,25 @@ use std::process::Command;
 
 /// The binaries of the examples, each with its path as Cargo builds it for this test. A binary
 /// that the manifest does not list does not compile here.
-const EXAMPLES: &[(&str, &str)] = &[("getting_started", env!("CARGO_BIN_EXE_getting_started"))];
+const EXAMPLES: &[(&str, &str)] = &[
+    ("family_keys", env!("CARGO_BIN_EXE_family_keys")),
+    ("getting_started", env!("CARGO_BIN_EXE_getting_started")),
+    ("key_in_family", env!("CARGO_BIN_EXE_key_in_family")),
+    ("key_properties", env!("CARGO_BIN_EXE_key_properties")),
+    ("reading_keys", env!("CARGO_BIN_EXE_reading_keys")),
+    (
+        "selecting_a_setting",
+        env!("CARGO_BIN_EXE_selecting_a_setting"),
+    ),
+    ("setting_change", env!("CARGO_BIN_EXE_setting_change")),
+    ("setting_refusals", env!("CARGO_BIN_EXE_setting_refusals")),
+    ("setting_text", env!("CARGO_BIN_EXE_setting_text")),
+    (
+        "settings_of_a_group",
+        env!("CARGO_BIN_EXE_settings_of_a_group"),
+    ),
+    ("symbol_positions", env!("CARGO_BIN_EXE_symbol_positions")),
+];
 
 #[test]
 fn every_rust_file_of_the_examples_is_a_binary_run_here() {

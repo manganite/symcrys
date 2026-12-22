@@ -24,7 +24,29 @@ pub(crate) struct BigFraction {
     den: BigInt,
 }
 
+/// Zero.
+impl Default for BigFraction {
+    fn default() -> Self {
+        Self::of(Rational::ZERO)
+    }
+}
+
 impl BigFraction {
+    /// The fraction `num/den`, its denominator made positive; `None` where `den` is zero.
+    pub(crate) fn new(num: BigInt, den: BigInt) -> Option<Self> {
+        if den.is_zero() {
+            return None;
+        }
+        Some(if den.is_negative() {
+            Self {
+                num: num.neg(),
+                den: den.neg(),
+            }
+        } else {
+            Self { num, den }
+        })
+    }
+
     pub(crate) fn of(x: Rational) -> Self {
         Self {
             num: BigInt::from_i64(x.numer()),

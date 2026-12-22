@@ -1014,7 +1014,7 @@ fn member_table() -> Vec<Listed> {
         ),
         listed(
             "lattices::AxialSystem",
-            named(&symcrys::lattices::AxialSystem::ALL),
+            shown(&symcrys::lattices::AxialSystem::ALL),
         ),
         listed(
             "lattices::BodyCentredTetragonalCell",

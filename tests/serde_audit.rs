@@ -891,6 +891,22 @@ fn every_kind_of_crystal_form_is_written_in_its_text_form_and_read_back() {
 }
 
 #[test]
+fn every_axial_system_is_written_in_its_text_form_and_read_back() {
+    use symcrys::lattices::AxialSystem;
+    for axes in AxialSystem::ALL {
+        assert_eq!(round_trip(&axes), json!(axes.to_string()));
+    }
+    assert_eq!(
+        round_trip(&AxialSystem::Rhombohedral),
+        json!("rhombohedral axes")
+    );
+    refused::<AxialSystem>(
+        "AxialSystem::deserialize: \"hexagonal\" is not an axial system",
+        json!("hexagonal"),
+    );
+}
+
+#[test]
 fn options_read_from_what_is_given_and_default_the_rest() {
     let read: WyckoffDistanceOptions<2> = serde_json::from_value(json!({})).expect("defaults");
     assert_eq!(read, WyckoffDistanceOptions::default());
@@ -901,9 +917,8 @@ fn every_derived_enum_writes_its_variants_in_kebab_case() {
     use symcrys::SymmetryElementKind;
     use symcrys::crystal_classes::{CrystalFamily, CrystalSystem};
     use symcrys::lattices::{
-        AxialSystem, BodyCentredTetragonalCell, CentredCubicCell, CentredOrthorhombicCell,
-        HexagonalCell, LatticeSystem, PrimitiveTetragonalCell, RhombohedralCell,
-        TripleHexagonalCell,
+        BodyCentredTetragonalCell, CentredCubicCell, CentredOrthorhombicCell, HexagonalCell,
+        LatticeSystem, PrimitiveTetragonalCell, RhombohedralCell, TripleHexagonalCell,
     };
     use symcrys::{AffineOperationKind, OperationKind, Sense, VoigtFactor};
     assert_eq!(
@@ -915,7 +930,6 @@ fn every_derived_enum_writes_its_variants_in_kebab_case() {
         round_trip(&LatticeSystem::Rhombohedral),
         json!("rhombohedral")
     );
-    assert_eq!(round_trip(&AxialSystem::Hexagonal), json!("hexagonal"));
     assert_eq!(
         round_trip(&PlaneCrystalSystem::Rectangular),
         json!("rectangular")
