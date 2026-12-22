@@ -123,6 +123,18 @@ const EXAMPLES: &[(&str, &str)] = &[
         env!("CARGO_BIN_EXE_generators_of_a_list"),
     ),
     (
+        "forgotten_centring",
+        env!("CARGO_BIN_EXE_forgotten_centring"),
+    ),
+    (
+        "operations_in_decimals",
+        env!("CARGO_BIN_EXE_operations_in_decimals"),
+    ),
+    (
+        "list_in_the_standard_setting",
+        env!("CARGO_BIN_EXE_list_in_the_standard_setting"),
+    ),
+    (
         "point_group_of_a_list",
         env!("CARGO_BIN_EXE_point_group_of_a_list"),
     ),

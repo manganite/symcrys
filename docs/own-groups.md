@@ -9,8 +9,8 @@ form of the operations:
 - `AffineGroup`, a group of operations (W, w) in the basis of a lattice, with integer matrices W and
   fractions w, is exact, and nothing about it depends on a tolerance but a point given in floating
   point;
-- `CartesianGroup`, a group of orthogonal matrices in a Cartesian frame, is given in floating point
-  and made exact within a tolerance.
+- `CartesianGroup`, a group of orthogonal matrices in a Cartesian frame, has no translations; it is
+  given in floating point and made exact within a tolerance.
 
 ## A list of operations and its lattice
 
@@ -22,11 +22,10 @@ translations as the space has dimensions: the operations of a layer group are re
 space group, with the translations along the third direction that the layer group does not have. The
 operations of an `AffineGroup` carry no time reversal.
 
-The list may be the whole group or any operations that generate it. Where it is the whole group,
-each operation once modulo the lattice, the group keeps the order of the list, so that the indices
-in its results are those of the list, and says that the list is complete. Any other list is closed
-under products, which is no error; so a list meant as a whole group that turns out not to be one
-holds a mistake.
+The list may be the whole group or any operations that generate it. It is complete where it is
+closed under products, each operation once modulo the lattice; the group then keeps its order, so
+that the indices in its results are those of the list. Any other list is closed, which is no error,
+and says that it was not complete: where it was meant to be, it holds a mistake.
 
 The example types in the general position of P4₂/mnm, 16 operations of the point group 4/mmm (ITA
 2006 p. 469). With `x` in the place of `x+1/2` in its operation (3), the list generates the
@@ -36,19 +35,45 @@ the mistake: the linear parts are the same.
 ```{example} general_position_of_a_list
 ```
 
+A complete list is a group, but not necessarily the group that was meant. ITA prints the triplets of
+a centred group without its centring translations, which it leaves to the reader to add (ITA 2016
+p. 161), and the triplets as printed are often a group of their own: the four of c2mm (ITA 2016
+p. 184) are complete, and are the group p2mm. In space, where the space group is not identified,
+nothing but the number of operations tells: the four triplets of C2/m (ITA 2006 p. 169) make a
+complete group of four. The centring translation is an operation of the list, `x+1/2,y+1/2` for
+c2mm; with it the group has as many operations as the multiplicity of the general position says,
+eight in both groups.
+
+```{example} forgotten_centring
+```
+
 The generators that ITA selects are a shorter list. The translations by the basis vectors, which
-ITA lists among them, are left out; the centring translation of a centred cell is an operation of
-the list. So it is where the general position of a centred group is typed in: ITA prints the
-triplets of one set and leaves it to the reader to add the centring translations to them (ITA 2016
-p. 161). The operations that a list generates begin with the identity and the operations of the
-list; the products follow. The example closes P4₂/mnm from (2), (3), (5) and (9), and Ia3̄d from
-t(1/2,1/2,1/2), (2), (3), (5), (13) and (25) (ITA 2006 p. 717). In the centred group each linear
-part belongs to two operations, which differ by the centring translation: the inversion is the
-linear part of the inversions through 0,0,0 and 1/4,1/4,1/4. The map onto the linear parts is that
-of a setting, shown in [Groups with translations](groups-with-translations.md).
+ITA lists among them, are left out, the centring translation is not. The operations that a list
+generates begin with the identity and the operations of the list; the products follow. The example
+closes P4₂/mnm from (2), (3), (5) and (9), and Ia3̄d from t(1/2,1/2,1/2), (2), (3), (5), (13) and
+(25) (ITA 2006 p. 717). In the centred group each linear part belongs to two operations, which
+differ by the centring translation: the inversion is the linear part of the inversions through
+0,0,0 and 1/4,1/4,1/4. The map onto the linear parts is that of a setting, shown in
+[Groups with translations](groups-with-translations.md).
 
 ```{example} generators_of_a_list
 ```
+
+Another program often writes the translations as decimals. The text of an operation has fractions
+only, `x+1/2,y,z` and not `x+0.5,y,z`, which is refused; such an operation is made from its parts, the
+integer matrix W and the fractions w. Which fraction a decimal stands for, the program that reads it
+decides, or symcrys does, where it reads the decimals as the origin shift of a change of
+coordinates: it takes a number within 10⁻⁹ of a fraction with a denominator of at most 1000, such as
+0.5 and 0.3333333333, and refuses any other, 0.333333 as well
+([`docs/conventions.md`, "Fractions written to rounding"](https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md#fractions-written-to-rounding)).
+The example reads the operations (2) and (4) of P3₁21 (ITA 2006 p. 511) in this way.
+
+```{example} operations_in_decimals
+```
+
+Operations with translations in a Cartesian frame, which carry x to Rx + t, are first described in
+the basis of the lattice, a step that is the caller's: with the basis vectors as the columns of B,
+the matrix is W = B⁻¹RB, whose entries are integers up to rounding, and the translation w = B⁻¹t.
 
 `````{tab-set}
 :sync-group: language
@@ -106,12 +131,14 @@ the two: the reflection x,−y,z of the list is −y,−x,z of the standard sett
 
 Its second list holds three operations of m3̄m in the basis (b + c)/2, (a + c)/2, (a + b)/2, a
 primitive cell of the lattice cF ([Lattices and the classifications](lattices.md)): the threefold
-rotation z,x,y, the fourfold rotation about c, which is −y,x,z in the cubic axes, and the inversion. The group they generate has the key and the 48
-operations of the class, but no setting, since the one setting of m3̄m has cubic axes. The change
-gives the basis vectors of a primitive cell in cubic axes, and its inverse the cubic axes in the
-basis of the list, those of the cell F of ITA 2016 Table 1.5.1.1 (p. 77) up to their order and
-signs. A change is unique only up to the choices that the symmetry leaves open; the rule by which
-symcrys takes one is stated in
+rotation z,x,y, the fourfold rotation about c, which is −y,x,z in the cubic axes, and the inversion.
+The group they generate has the key and the 48 operations of the class, but no setting, since the one
+setting of m3̄m has cubic axes. The change gives the basis vectors of a primitive cell in cubic axes,
+and its inverse the cubic axes in the basis of the list, those of the cell F of ITA 2016 Table
+1.5.1.1 (p. 77) up to their order and signs. The basis vectors that the change prints, (a + b)/2,
+(a − c)/2 and (b − c)/2, are not those named above but theirs turned by 90° about b. The turn is an
+operation of m3̄m, so that the operations of the list are the same in both bases, and nothing in the
+list tells the one from the other. Which of the equivalent changes symcrys gives is stated in
 [`docs/conventions.md`, "Groups of a list of operations"](https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md#groups-of-a-list-of-operations).
 
 ```{example} point_group_of_a_list
@@ -147,22 +174,43 @@ from 0, in the order of the operations of `pointGroupMap()`.
 ````
 `````
 
+### Through the standard setting
+
+The correspondence tells which printed operation each operation of the list is. The change is the
+way to what the catalogue knows and a list does not: its inverse carries a point, a direction or a
+face of the list to the standard setting, where its Wyckoff position or its crystal form is found.
+The map onto the point group answers for a direction or a face its site symmetry and its orbit, but
+not its crystal form. Where the list has a setting, that setting can be asked at once, without a
+change.
+
+The example carries a point and a face of the primitive basis of m3̄m to the cubic axes. The point
+1/2,0,0 is 1/4,1/4,0 there and lies in the position 12c, m.m2; the face (100) is (111), a face of the
+octahedron (ITA 2016 Table 3.2.3.2, p. 769).
+
+```{example} list_in_the_standard_setting
+```
+
+The example also asks the list itself for the point, and finds the multiplicity 6, not 12. An
+`AffineGroup` always has the translations by whole basis vectors, whether its operations are those
+of a space group or of a point group, and takes points modulo them: the inversion carries 1/2,0,0 to
+−1/2,0,0, the same point modulo the lattice, and so keeps it. Of a point group, whose lattice has rank
+0, points are asked in the standard setting, as here, or in the setting of the list
+([Point groups](point-groups.md)). Directions and faces do not depend on the translations.
+
 ## Points under a list
 
 The site symmetry and the orbit of a point are those of
 [Groups with translations](groups-with-translations.md), for a space group as well: the operations
-that keep the point, each with the lattice translation that makes it keep it, the multiplicity, the point group of
-the site, and the images modulo the lattice. A point in floating point is set onto the most special
-site within a tolerance, by the rule of that chapter. The example asks for three points of P4₂/mnm,
-which lie in the positions 2a m.mm, 4d 4̄.. and 4f m.2m (x,x,0) of ITA 2006 p. 469.
+that keep the point, each with the lattice translation that makes it keep it, the multiplicity, the
+point group of the site, and the images modulo the lattice. A point in floating point is set onto the
+most special site within a tolerance, by the rule of that chapter. The example asks for three points
+of P4₂/mnm, which lie in the positions 2a m.mm, 4d 4̄.. and 4f m.2m (x,x,0) of ITA 2006 p. 469.
 
 ```{example} points_of_a_list
 ```
 
 Letters of Wyckoff positions, an asymmetric unit and a list of symmetry elements belong to the
-settings of the catalogue; an `AffineGroup` has none. The points of a list of point operations are
-taken modulo its lattice as well; those of a point group, whose lattice has rank 0, are asked of its
-setting ([Point groups](point-groups.md)).
+settings of the catalogue; an `AffineGroup` has none.
 
 `````{tab-set}
 :sync-group: language
@@ -193,11 +241,14 @@ option `{ tolerance }`. The indices in their results refer to `reducedOperations
 ## The plane group of a list
 
 The catalogue has the line groups and the plane groups, so that a list of one or two dimensions is
-identified as a whole, whatever its origin, where its basis is that of a conventional cell, with its
-key, its setting where the operations are those of the catalogue, a change of coordinates (P, p)
-from the standard setting, and the correspondence of the operations. The catalogue has no rod,
-layer or space groups: of a list of three dimensions the point group is identified and the points
-are answered, and the space group is no question of it.
+identified as a whole: with its key, its setting where the operations are those of the catalogue, a
+change of coordinates (P, p) from the standard setting, and the correspondence of the operations.
+The origin p may be any. The basis is that of a conventional cell of the lattice (ITA 2016 Table
+2.1.1.1, p. 143), or another that a matrix P of determinant 1 with the entries −1, 0 and 1 leads to
+from it
+([`docs/conventions.md`, "Groups of a list of operations"](https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md#groups-of-a-list-of-operations)).
+The catalogue has no rod, layer or space groups: of a list of three dimensions the point group is
+identified and the points are answered, and the space group is no question of it.
 
 The example describes a pattern with a mirror line along a through the origin and a twofold point
 at 0,1/4. It is p2mg, in ITA 2016 (p. 182) described with a twofold point in the origin and the
@@ -243,34 +294,47 @@ A list is refused as a group where its operations generate more than 240 modulo 
 than any space group has
 ([`docs/conventions.md`, "Bounds"](https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md#bounds)):
 where they generate infinitely many, as the shear x+y,y does, or translations by a very small part
-of a basis vector. A group is refused as a plane group where none of the changes of basis that
-symcrys tries leads from a conventional cell to its basis: −x,−y and y,x are operations of c2mm in
-a primitive basis, of which the point group is found and the plane group is not. In the centred
-cell, with the centring translation in the list, it is.
+of a basis vector. A group is refused as a plane group where no matrix P of the kind above leads to
+its basis: −x,−y and y,x are operations of c2mm in a primitive basis, of which the point group is
+found and the plane group is not. In the centred cell, with the centring translation in the list,
+it is.
 
 ```{example} list_refusals
 ```
 
 ## Matrices in a Cartesian frame
 
-Another program often gives the operations of a point group as rotation matrices, in a Cartesian
-frame and to a few decimals. A `CartesianGroup` takes them, all or some that generate the group:
+Another program often gives the operations of a point group as orthogonal matrices, those of its
+rotations, reflections and rotoinversions, in a Cartesian frame and to a few decimals. A
+`CartesianGroup` of one, two or three dimensions takes them, all or some that generate the group:
 each must be orthogonal within a tolerance, 10⁻⁵ per entry by default, which matrices written to six
 decimals keep. They are closed into a group within the tolerance and replaced by the nearest exact
 group, to which every further question is put; how this is done is stated in
 [`docs/conventions.md`, "Tolerances"](https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md#tolerances).
 
-The point group is identified as that of a list is, but in the Cartesian frame of the catalogue
+The point group is identified in the Cartesian frame of the catalogue
 ([`docs/conventions.md`, "Cartesian frame"](https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md#cartesian-frame)):
 its setting is given where the matrices are those of a setting in that frame. In the place of the
 change of coordinates stands the orientation, a rotation matrix R that turns the standard setting
-onto the group. The example makes the group 32 from a threefold and a twofold rotation in three
-frames. With the threefold axis along z and the twofold axis along x, the frame of ITC Vol. D
-(§ 1.1.4.10.4.4, p. 25), it is the setting `321`; with the twofold axis along y the setting `312`.
-With the threefold axis along x it has no setting; the first and the last column of R, the images
-of x ∥ a and z ∥ c, tell where the axes of the standard setting lie: c along −x, and a, the
-direction of a twofold axis of `321`, along one of the twofold axes of the group. Like the change
-of a list, R is one of several.
+onto the group, and the correspondence tells for each matrix given, not for each operation of the
+group made exact, which operation of the standard setting R turns onto it.
+
+The example makes the group 32 from a threefold and a twofold rotation in three frames. With the
+threefold axis along z and the twofold axis along x, the frame of ITC Vol. D (§ 1.1.4.10.4.4,
+p. 25), it is the setting `321`; with the twofold axis along y the setting `312`; with the threefold
+axis along x it has no setting. The first and the last column of R, the images of x ∥ a and z ∥ c,
+tell where the axes of the standard setting lie: in the third frame c along −x, and a, the direction
+of a twofold axis of `321`, along one of the twofold axes of the group.
+
+The orientation always refers to the standard setting, and it is found from the axes of the two
+groups, whether the group has a setting or not. So it differs from the change of a list, which is
+the change of the setting where there is one, and the identity for the standard setting. In the first
+frame the group is the standard setting itself, and yet R turns c onto −z and a onto another of the
+twofold axes: a rotation that carries the group onto itself, one of several that do. The threefold
+rotation given then is −x+y,−x,z of the standard setting, the rotation by −120° about c. Where there
+is a setting, the matrices are its operations in the frame of the catalogue as they stand; the
+orientation is needed where there is none. The rule by which R is chosen is stated in
+[`docs/conventions.md`, "Groups of a list of operations"](https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md#groups-of-a-list-of-operations).
 
 The last lines show the group made exact: 0.866025 has become √3/2, and the matrix given moves a
 unit vector by up to 4 · 10⁻⁷ from where the exact one moves it.
@@ -287,9 +351,13 @@ unit vector by up to 4 · 10⁻⁷ from where the exact one moves it.
 `CartesianGroup::new(&operations)` takes a slice of `CartesianOp<N, T>`, each made by
 `CartesianOp::new(matrix, time_reversal)` with `NonMagnetic` or `Magnetic` as its time reversal, and
 `CartesianGroup::new_with(&operations, tolerance)` a `Tolerance<Operations>` as well. The group
-answers `operations()`, the list as given, `exact_operations()`, `operator_deviation()`, and
-`point_group()`, an `Option<CartesianIdentified<K, N>>` with `key()`, `setting()`, `orientation()`
-and `correspondence()`. Operations with `Magnetic` give a `MagneticPointGroup`.
+answers `operations()`, the list as given; `exact_operations()`; `tolerance()`; `max_deviation()`,
+the largest change of an entry in making the group exact, and `operator_deviation()`, how far a
+matrix given moves a unit vector from where the exact one moves it; `describe_operations()`, what
+each operation given is; and `point_group()`, an `Option<CartesianIdentified<K, N>>` with `key()`,
+`setting()`, `orientation()` and `correspondence()`. With `Magnetic` it gives a `MagneticPointGroup`,
+for `N` = 3 only. In space the group also answers `tensor_form(spec)`, `allows_property(property)`
+and `allowed_properties()`, the subject of the chapter on property tensors.
 ````
 
 ````{tab-item} Python
@@ -297,10 +365,15 @@ and `correspondence()`. Operations with `Magnetic` give a `MagneticPointGroup`.
 
 `CartesianGroup(operations, tolerance=…)` is made from a list of
 {py:class}`~symcrys.CartesianOp`, each made by `CartesianOp(matrix)` or, for a magnetic group,
-`CartesianOp(matrix, time_reversal=…)`. The group answers `operations()`, the list as given,
-`exact_operations()`, `operator_deviation()`, and `point_group()`, a
+`CartesianOp(matrix, time_reversal=…)`. The group answers `operations()`, the list as given;
+`exact_operations()`; `tolerance()`; `max_deviation()`, the largest change of an entry in making the
+group exact, and `operator_deviation()`, how far a matrix given moves a unit vector from where
+the exact one moves it; `describe_operations()`, what each operation given is; and `point_group()`, a
 {py:class}`~symcrys.CartesianIdentified` or `None`, with `key()`, `setting()`, `orientation()` and
-`correspondence()`. Operations with a time reversal give a `MagneticPointGroup`.
+`correspondence()`. With a time reversal it gives a `MagneticPointGroup`, in space only; in the plane
+and on the line it raises `ValueError`. In space the group also answers `tensor_form(spec)`,
+`allows_property(property)` and `allowed_properties()`, the subject of the chapter on property
+tensors.
 ````
 
 ````{tab-item} TypeScript
@@ -308,10 +381,14 @@ and `correspondence()`. Operations with `Magnetic` give a `MagneticPointGroup`.
 
 `new CartesianGroup(operations, { tolerance })` takes an array of `CartesianOp`, each made by
 `new CartesianOp(matrix)` or, for a magnetic group, `new CartesianOp(matrix, { timeReversal })`.
-The group answers `operations()`, the list as given, `exactOperations()`, `operatorDeviation()`,
-and `pointGroup()`, a `CartesianIdentified` or `undefined`, with `key()`, `setting()`,
-`orientation()` and `correspondence()`. Operations with a time reversal give a
-`MagneticPointGroup`.
+The group answers `operations()`, the list as given; `exactOperations()`; `tolerance()`;
+`maxDeviation()`, the largest change of an entry in making the group exact, and
+`operatorDeviation()`, how far a matrix given moves a unit vector from where the exact one moves it;
+`describeOperations()`, what each operation given is; and `pointGroup()`, a `CartesianIdentified` or
+`undefined`, with `key()`, `setting()`, `orientation()` and `correspondence()`. With a time reversal
+it gives a `MagneticPointGroup`, in space only; in the plane and on the line it throws a
+`RangeError`. In space the group also answers `tensorForm(spec)`, `allowsProperty(property)` and
+`allowedProperties()`, the subject of the chapter on property tensors.
 ````
 `````
 
@@ -321,10 +398,10 @@ A `CartesianGroup` says whether it is centrosymmetric, polar or enantiomorphic, 
 Cartesian direction, any vector but zero, its site symmetry and its orbit, a set of unit vectors.
 Its indices refer to the operations made exact. In the example, 32 is enantiomorphic and not polar,
 and 3m, with a mirror plane normal to x, polar and not enantiomorphic (ITA 2016 Table 3.2.2.1,
-p. 738). The direction x along a twofold axis of 32 has an orbit of three, z along the threefold axis
-one of two; in 3m the direction y in a mirror plane has an orbit of three, and the polar direction z
-is alone. They are the multiplicities of the positions x,0,0 and 0,0,z of `321` and x,−x,z and 0,0,z
-of `3m1` in ITA 2016 Table 3.2.3.2 (pp. 754 and 755).
+p. 738). The direction x along a twofold axis of 32 has an orbit of three, z along the threefold
+axis one of two; in 3m the direction y in a mirror plane has an orbit of three, and the polar
+direction z is alone. They are the multiplicities of the positions x,0,0 and 0,0,z of `321` and
+x,−x,z and 0,0,z of `3m1` in ITA 2016 Table 3.2.3.2 (pp. 754 and 755).
 
 A direction is compared with the symmetry elements within a tolerance of its own, the distance of
 its unit vector from the element. The direction 0.001,0,1 lies 10⁻³ from the threefold axis: within
@@ -371,12 +448,15 @@ A `CartesianGroup` also takes rotations of the order 5, which occur in the icosa
 and m3̄5̄ (ITA 2016 § 3.2.1.4.2, p. 733): such a group has site symmetries and orbits, but it is no
 point group of the catalogue. A rotation of any other order is refused, and so are:
 
+- matrices that generate such a rotation, and often infinitely many: a fourfold axis along z
+  and a threefold axis along x generate a rotation by arccos(−3/4), about 138.6°;
 - a matrix that is not orthogonal within the tolerance, such as a rotation by 120° written with
   0.866, whose first column has the squared length 0.999956; with a tolerance of 0.001 it is taken;
 - a tolerance of the operations of √2/6 ≈ 0.236 or more, which could not tell two operations of a
   group apart;
 - a tolerance of a direction below the deviation of the matrices given from the exact ones, within
-  which they do not decide whether a direction lies on an axis.
+  which they do not decide whether a direction lies on an axis;
+- the zero vector as a direction.
 
 The kinds of tolerance and their bounds are the subject of the chapter on numbers, tolerances and
 errors.

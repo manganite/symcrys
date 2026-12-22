@@ -1,6 +1,7 @@
 """Rotations of other orders than those of the crystals, and what is refused of matrices: a fivefold
-rotation makes a group without a point group of the catalogue, a sevenfold one none; three
-decimals are too few for the default tolerance; and two tolerances that cannot hold."""
+rotation makes a group without a point group of the catalogue, a sevenfold one none, nor do two
+axes that generate infinitely many rotations; three decimals are too few for the default tolerance;
+two tolerances cannot hold; and the zero vector is no direction."""
 
 import math
 
@@ -11,6 +12,7 @@ from symcrys import (
     NotCrystallographicOrderError,
     NotOrthogonalError,
     ToleranceBelowDeviationError,
+    ZeroVectorError,
 )
 
 
@@ -34,6 +36,15 @@ except NotCrystallographicOrderError as error:
     print(f"360°/7: operation {error.index} has none of the orders 1, 2, 3, 4, 5 and 6")
 else:
     raise AssertionError("a sevenfold rotation is refused")
+threefold_x = CartesianOp([[1, 0, 0], [0, -0.5, -0.866025], [0, 0.866025, -0.5]])
+try:
+    CartesianGroup([rotation(4), threefold_x])
+except NotCrystallographicOrderError as error:
+    if error.index is not None:
+        raise
+    print("4 along z, 3 along x: they generate a rotation of another order")
+else:
+    raise AssertionError("a fourfold and a threefold axis at 90° generate no finite group")
 
 try:
     CartesianGroup([threefold(0.866)])
@@ -57,3 +68,9 @@ except ToleranceBelowDeviationError as error:
     print(f"0.866025, a direction within 1e-9: below {error.operator_deviation:.7f}")
 else:
     raise AssertionError("six decimals do not decide a direction within 1e-9")
+try:
+    fivefold.orbit([0, 0, 0])
+except ZeroVectorError:
+    print("0,0,0: no direction")
+else:
+    raise AssertionError("the zero vector is no direction")

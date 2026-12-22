@@ -1,6 +1,7 @@
 // Rotations of other orders than those of the crystals, and what is refused of matrices: a fivefold
-// rotation makes a group without a point group of the catalogue, a sevenfold one none; three
-// decimals are too few for the default tolerance; and two tolerances that cannot hold.
+// rotation makes a group without a point group of the catalogue, a sevenfold one none, nor do two
+// axes that generate infinitely many rotations; three decimals are too few for the default tolerance;
+// two tolerances cannot hold; and the zero vector is no direction.
 
 import { CartesianGroup, CartesianOp, SymcrysError } from 'symcrys';
 
@@ -26,6 +27,21 @@ try {
   if (error instanceof SymcrysError && error.kind === 'NotCrystallographicOrder') {
     const { index } = error.data;
     console.log(`360°/7: operation ${index} has none of the orders 1, 2, 3, 4, 5 and 6`);
+  } else {
+    throw error;
+  }
+}
+const threefoldX = new CartesianOp([[1, 0, 0], [0, -0.5, -0.866025], [0, 0.866025, -0.5]]);
+try {
+  new CartesianGroup([rotation(4), threefoldX]);
+  throw new Error('a fourfold and a threefold axis at 90° generate no finite group');
+} catch (error) {
+  if (
+    error instanceof SymcrysError &&
+    error.kind === 'NotCrystallographicOrder' &&
+    error.data.index === undefined
+  ) {
+    console.log('4 along z, 3 along x: they generate a rotation of another order');
   } else {
     throw error;
   }
@@ -63,6 +79,16 @@ try {
   if (error instanceof SymcrysError && error.kind === 'ToleranceBelowDeviation') {
     const deviation = error.data.operatorDeviation.toFixed(7);
     console.log(`0.866025, a direction within 1e-9: below ${deviation}`);
+  } else {
+    throw error;
+  }
+}
+try {
+  fivefold.orbit([0, 0, 0]);
+  throw new Error('the zero vector is no direction');
+} catch (error) {
+  if (error instanceof SymcrysError && error.kind === 'ZeroVector') {
+    console.log('0,0,0: no direction');
   } else {
     throw error;
   }

@@ -1,5 +1,5 @@
 //! The general position of P4₂/mnm typed in from ITA 2006 p. 469, as a group: whether the list is
-//! the whole group, and its point group; and the same list with one coordinate of (3) mistyped.
+//! complete, and its point group; and the same list with one coordinate of (3) mistyped.
 
 use symcrys::{AffineGroup, AffineOp};
 
@@ -18,12 +18,15 @@ fn main() -> Result<(), symcrys::Error> {
             .map(str::parse)
             .collect::<Result<Vec<AffineOp<3>>, _>>()?;
         let group = AffineGroup::new(&operations)?;
-        let whole = if group.is_complete() {
-            "the whole group"
+        let complete = if group.is_complete() {
+            "complete"
         } else {
-            "not the whole group"
+            "not complete"
         };
-        println!("{name}: {} operations, {whole}", group.operations().len());
+        println!(
+            "{name}: {} operations, {complete}",
+            group.operations().len()
+        );
         let elements = group.reduced_operations().len();
         println!("  {elements} operations modulo the lattice");
         let point_group = group.point_group()?;

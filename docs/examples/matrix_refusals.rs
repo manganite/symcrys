@@ -1,6 +1,7 @@
 //! Rotations of other orders than those of the crystals, and what is refused of matrices: a
-//! fivefold rotation makes a group without a point group of the catalogue, a sevenfold one none;
-//! three decimals are too few for the default tolerance; and two tolerances that cannot hold.
+//! fivefold rotation makes a group without a point group of the catalogue, a sevenfold one none,
+//! nor do two axes that generate infinitely many rotations; three decimals are too few for the
+//! default tolerance; two tolerances cannot hold; and the zero vector is no direction.
 
 use std::f64::consts::TAU;
 
@@ -34,6 +35,20 @@ fn main() -> Result<(), Error> {
         }) => println!("360°/7: operation {index} has none of the orders 1, 2, 3, 4, 5 and 6"),
         other => panic!("a sevenfold rotation is refused, not {other:?}"),
     }
+    let threefold_x = CartesianOp::new(
+        [
+            [1.0, 0.0, 0.0],
+            [0.0, -0.5, -0.866_025],
+            [0.0, 0.866_025, -0.5],
+        ],
+        NonMagnetic,
+    )?;
+    match CartesianGroup::new(&[rotation(4.0)?, threefold_x]) {
+        Err(Error::NotCrystallographicOrder { index: None, .. }) => {
+            println!("4 along z, 3 along x: they generate a rotation of another order");
+        }
+        other => panic!("two axes at 90° generate no finite group, not {other:?}"),
+    }
 
     match CartesianGroup::new(&[threefold(0.866)?]) {
         Err(Error::NotOrthogonal { deviation, .. }) => {
@@ -58,6 +73,10 @@ fn main() -> Result<(), Error> {
             operator_deviation, ..
         }) => println!("0.866025, a direction within 1e-9: below {operator_deviation:.7}"),
         other => panic!("six decimals do not decide a direction within 1e-9, not {other:?}"),
+    }
+    match fivefold.orbit(Vector::new([0.0, 0.0, 0.0])) {
+        Err(Error::ZeroVector { .. }) => println!("0,0,0: no direction"),
+        other => panic!("the zero vector is no direction, not {other:?}"),
     }
     Ok(())
 }

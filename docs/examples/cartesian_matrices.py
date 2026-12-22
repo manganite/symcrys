@@ -1,8 +1,9 @@
 """The point group 32 from two rotation matrices written to six decimals, a threefold and a twofold
-one, in three Cartesian frames: its setting where the frame is that of a setting, and else its
-orientation."""
+one, in three Cartesian frames: its setting where the frame is that of a setting, its orientation
+against the standard setting, and which operations of that setting the two are."""
 
 from symcrys import CartesianGroup, CartesianOp, FloatArray
+from symcrys.crystal_classes import CrystalClass
 
 
 def vector(v: FloatArray) -> str:
@@ -15,6 +16,7 @@ three_z = CartesianOp([[-0.5, -S, 0], [S, -0.5, 0], [0, 0, 1]])
 three_x = CartesianOp([[1, 0, 0], [0, -0.5, -S], [0, S, -0.5]])
 two_x = CartesianOp([[1, 0, 0], [0, -1, 0], [0, 0, -1]])
 two_y = CartesianOp([[-1, 0, 0], [0, 1, 0], [0, 0, -1]])
+standard = CrystalClass("32").standard_setting().operations()
 for name, operations in [
     ("3 along z, 2 along x", [three_z, two_x]),
     ("3 along z, 2 along y", [three_z, two_y]),
@@ -26,12 +28,12 @@ for name, operations in [
     if found is None:
         raise AssertionError("the group is crystallographic")
     setting = found.setting()
-    if setting is not None:
-        print(f"  point group {found.key()}, setting {setting}")
-    else:
-        turned = found.orientation()
-        print(f"  point group {found.key()}, no setting")
-        print(f"  its axis a along {vector(turned[:, 0])}, its axis c along {vector(turned[:, 2])}")
+    named = "no setting" if setting is None else f"setting {setting}"
+    print(f"  point group {found.key()}, {named}")
+    turned = found.orientation()
+    print(f"  a along {vector(turned[:, 0])}, c along {vector(turned[:, 2])}")
+    given = [str(standard[k]) for k in found.correspondence()]
+    print(f"  given {' and '.join(given)} of the standard setting")
 
 group = CartesianGroup([three_z])
 entry = group.exact_operations()[1].matrix()[1, 0]

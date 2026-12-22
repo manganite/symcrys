@@ -298,6 +298,24 @@ test = false
 doctest = false
 
 [[bin]]
+name = "forgotten_centring"
+path = "forgotten_centring.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "operations_in_decimals"
+path = "operations_in_decimals.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "list_in_the_standard_setting"
+path = "list_in_the_standard_setting.rs"
+test = false
+doctest = false
+
+[[bin]]
 name = "point_group_of_a_list"
 path = "point_group_of_a_list.rs"
 test = false

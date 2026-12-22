@@ -1,7 +1,8 @@
 //! The point group 32 from two rotation matrices written to six decimals, a threefold and a twofold
-//! one, in three Cartesian frames: its setting where the frame is that of a setting, and else its
-//! orientation.
+//! one, in three Cartesian frames: its setting where the frame is that of a setting, its
+//! orientation against the standard setting, and which operations of that setting the two are.
 
+use symcrys::crystal_classes::CrystalClass;
 use symcrys::{CartesianGroup, CartesianOp, NonMagnetic, Vector};
 
 /// The components of a vector to four decimals, separated by commas, without a negative zero.
@@ -31,6 +32,10 @@ fn main() -> Result<(), symcrys::Error> {
         [[-1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, -1.0]],
         NonMagnetic,
     )?;
+    let standard = "32"
+        .parse::<CrystalClass>()?
+        .standard_setting()
+        .operations();
     for (name, operations) in [
         ("3 along z, 2 along x", [three_z, two_x]),
         ("3 along z, 2 along y", [three_z, two_y]),
@@ -39,17 +44,17 @@ fn main() -> Result<(), symcrys::Error> {
         let group = CartesianGroup::new(&operations)?;
         println!("{name}: {} operations", group.exact_operations().len());
         let found = group.point_group().expect("the group is crystallographic");
-        if let Some(setting) = found.setting() {
-            println!("  point group {}, setting {setting}", found.key());
-        } else {
-            let turned = found.orientation();
-            println!("  point group {}, no setting", found.key());
-            println!(
-                "  its axis a along {}, its axis c along {}",
-                vector(turned.column(0)),
-                vector(turned.column(2))
-            );
-        }
+        let named = match found.setting() {
+            None => "no setting".to_owned(),
+            Some(setting) => format!("setting {setting}"),
+        };
+        println!("  point group {}, {named}", found.key());
+        let turned = found.orientation();
+        let (a, c) = (vector(turned.column(0)), vector(turned.column(2)));
+        println!("  a along {a}, c along {c}");
+        let given = found.correspondence().iter();
+        let given: Vec<String> = given.map(|&k| standard[k].to_string()).collect();
+        println!("  given {} of the standard setting", given.join(" and "));
     }
 
     let group = CartesianGroup::new(&[three_z])?;
