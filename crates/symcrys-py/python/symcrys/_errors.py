@@ -252,9 +252,10 @@ class SymcrysError(ValueError):
 class OverflowError(SymcrysError, builtins.OverflowError):
     """An exact result, or a value on the way to it, that does not fit the integers of the crate
     (magnitude below 2⁶³); also an integer beyond −2⁶³ to 2⁶³ − 1, or a `Fraction` with a part
-    of magnitude 2⁶³ or more, that the package refuses as input. Also a subclass of Python's
-    own `OverflowError`; ``from symcrys import *`` does not import it, so that Python's own is
-    not hidden.
+    of magnitude 2⁶³ or more, or, where floating point is taken, an `int` that no `float` holds
+    (``2**53 + 1``), that the package refuses as input. Also a subclass of Python's own
+    `OverflowError`; ``from symcrys import *`` does not import it, so that Python's own is not
+    hidden.
 
     The crate's variant: <https://docs.rs/symcrys/latest/symcrys/enum.Error.html#variant.Overflow>.
 

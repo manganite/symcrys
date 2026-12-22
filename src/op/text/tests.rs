@@ -358,6 +358,17 @@ fn other_texts_and_operations_of_another_kind_are_refused() {
     // A point operation has no translation.
     assert!(refusal::<PointOp<3>>("x+1/2,y,z").contains("which has no translation"));
     assert!(refusal::<PointOp<1, Magnetic>>("x+1 [u]").contains("which has no translation"));
+    // A moment has no constant term, whichever number it is given as.
+    for constant in ["1/2", "0.5", "0.337"] {
+        let message = refusal::<PointOp<2, Magnetic>>(&format!("x,y [u+{constant},v]"));
+        assert!(
+            message.ends_with(&format!(
+                "; [u+{constant},v] has a constant term, which the image of a magnetic moment does \
+                 not have"
+            )),
+            "{message}"
+        );
+    }
     // The moment must be the image of [u,v,w]: the text gives both.
     assert!(
         refusal::<PointOp<3, Magnetic>>("-x,y,-z [u,v,w]")

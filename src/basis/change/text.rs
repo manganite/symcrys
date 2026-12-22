@@ -123,8 +123,10 @@ impl<const N: usize> FromStr for CoordinateChange<N> {
     /// before its term, as print writes it (`b,a,c̄`): a combining overline or macron or a spacing
     /// macron right after the letter, or `ā`; and the terms of a basis vector in any order. The
     /// basis vectors are the first N of a, b, c. A component of the shift is also read from a
-    /// decimal, as [`read`](Self::read) reads one: the fraction it is written to rounding
-    /// (`a,b,c;0,0.25,0.3333333333`; `docs/conventions.md`, "Fractions written to rounding"). The
+    /// decimal: the fraction it is written to rounding (`a,b,c;0,0.25,0.3333333333`;
+    /// `docs/conventions.md`, "Fractions written to rounding"), by the bounds of
+    /// [`read`](Self::read), but decided on the digits and the places written, where a number in
+    /// floating point has its binary value only (`0.330` is 33/100 here and refused there). The
     /// numbers of a basis vector are integers and fractions only: an entry of P is read from
     /// floating point within a tolerance, which a text does not give.
     ///
@@ -142,13 +144,13 @@ impl<const N: usize> FromStr for CoordinateChange<N> {
     ///
     /// [`Error::Parse`] for any other text, with what is wrong where a letter stands twice in a
     /// basis vector, a coefficient is zero, a basis vector has a constant term or a decimal, a
-    /// letter is a basis vector of another dimension, or a decimal of the shift is no fraction written to
-    /// rounding, a third or a sixth rounded to two or three places among them, which may be that
-    /// or the decimal. [`Error::Singular`] where the basis vectors read are linearly
+    /// letter is a basis vector of another dimension, or a decimal of the shift is no fraction
+    /// written to rounding, a third or a sixth rounded to two or three places among them, which may
+    /// be that or the decimal. [`Error::Singular`] where the basis vectors read are linearly
     /// dependent, det P = 0. Every number is read as the value it denotes: an integer written in
     /// a basis vector below 2²⁵⁶, above every number that [`Display`](fmt::Display) writes, which
     /// is below 2¹⁸⁹, and a component of the shift as [`Rational`] reads a fraction, each part as
-    /// written below 2¹²⁷; [`Error::Overflow`] beyond these bounds, which bound the cost of
+    /// written below 2¹²⁷, or a zero of any length; [`Error::Overflow`] beyond these bounds, which bound the cost of
     /// reading, and where a value does not fit a [`Rational`]: a coefficient of a basis vector, a
     /// component of the shift, or an entry of Q = P⁻¹.
     fn from_str(text: &str) -> Result<Self> {

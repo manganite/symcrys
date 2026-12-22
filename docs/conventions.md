@@ -349,14 +349,14 @@ of an index an integer; a basis vector has none.
   what is wrong: a letter that stands twice (`x+x`, `h-h`, also `i+i`), two constants, a coefficient
   that is zero (`0y`), and a letter of another dimension (`z` in the plane, `i` on the line). Every
   number is read as the value it denotes, a fraction as a fraction is read (each part as written
-  below 2¹²⁷, the value reduced: `x+18446744073709551614/2` is x + 2⁶³ − 1); a value that does not
-  fit its type is an overflow: a written coefficient as the coefficient of its letter
-  (`9223372036854775808h` also where `i` would cancel it; `-9223372036854775808x` is a coefficient
-  of a coordinate, which holds every 64-bit integer), a coefficient or the constant of the form. An
-  index holds coefficients and constants of magnitude below 2⁶³. A basis vector is read otherwise
-  ("Text form of changes of coordinates"): each integer written in it below 2²⁵⁶, and only its
-  coefficients must fit, not a written one: `2^200/2^200a`, the fraction with both parts 2²⁰⁰
-  written in digits, is `a`.
+  below 2¹²⁷, the value reduced: `x+18446744073709551614/2` is x + 2⁶³ − 1; a constant that is zero
+  of any length); a value that does not fit its type is an overflow: a written coefficient as the
+  coefficient of its letter (`9223372036854775808h` also where `i` would cancel it;
+  `-9223372036854775808x` is a coefficient of a coordinate, which holds every 64-bit integer), a
+  coefficient or the constant of the form. An index holds coefficients and constants of magnitude
+  below 2⁶³. A basis vector is read otherwise ("Text form of changes of coordinates"): each integer
+  written in it below 2²⁵⁶, and only its coefficients must fit, not a written one: `2^200/2^200a`,
+  the fraction with both parts 2²⁰⁰ written in digits, is `a`.
 - **Decimals.** The numbers of a form are integers and fractions. A decimal, digits with a point
   between them (`0.5`), is read only where a convention says which fraction it is: as the constant
   of a coordinate of an operation ("Translations written as decimals") and as a component of the
@@ -457,7 +457,7 @@ of an index an integer; a basis vector has none.
   whose integers, a numerator below 2⁶³ times N − 1 denominators, lie below 2^(63·N), at most 2¹⁸⁹;
   2²⁵⁶ is the width of the wide integers in which the crate computes the content. A component of
   the shift, which the crate writes as a fraction, is read as a fraction is read: each part as
-  written below 2¹²⁷, the value reduced.
+  written below 2¹²⁷, the value reduced, or a zero of any length.
 - **Refused**, with what is wrong: what "Linear forms" refuses, a constant term in a basis vector, a
   factor 0, and a decimal of the shift that is no fraction written to rounding; a basis whose
   vectors are linearly dependent, det P = 0, is singular.

@@ -223,9 +223,21 @@ fn read<const N: usize, T: TimeReversal, W: TranslationPart<N>>(
     let reverses = match (moment, entry) {
         (Some(moment), _) => {
             let letters = FormLetters::new(MOMENT_LETTERS, None);
-            let (image, constant) = read_forms::<N, Rational>(moment, &letters).map_err(unread)?;
+            let with_constant = || {
+                refused(format!(
+                    "{}; [{moment}] has a constant term, which the image of a magnetic moment does \
+                     not have",
+                    expected::<N, T, W>()
+                ))
+            };
+            let (image, constant) =
+                read_forms::<N, Rational>(moment, &letters).map_err(|refusal| match refusal {
+                    // A decimal where a fraction is read is the constant.
+                    FormRefusal::Decimal { fraction: true, .. } => with_constant(),
+                    refusal => unread(refusal),
+                })?;
             if !constant.is_zero() {
-                return Err(malformed());
+                return Err(with_constant());
             }
             // The operation read so far has no time reversal: its moment matrix is det(W)·W, that
             // with time reversal its negative.

@@ -325,10 +325,11 @@ A change is written in the concise notation of ITA (2016, p. 83): the new basis 
 ones, then the origin shift, `a-b,a+b,2c;0,0,1/2`. The basis vectors are the columns of P, whereas
 the coordinates of an operation are the rows of W. A change is read in this form, and also as print
 varies it: without the shift, which is then 0, in parentheses, with overbars, and with a fraction
-before each term. The shift is also read from decimals, `a,b,c;0,0,0.25`, by the rule of
-[floating-point numbers](#reading-floating-point-numbers) below; the basis vectors are not. The
-forms are stated in the conventions, ["Text form of changes of
-coordinates"](conventions.md#text-form-of-changes-of-coordinates).
+before each term. The shift is also read from decimals, `a,b,c;0,0,0.25`, nearly as from
+[floating-point numbers](#reading-floating-point-numbers) below; how the two differ is stated under
+["Fractions written to rounding"](conventions.md#fractions-written-to-rounding), "A text and
+floating point". The basis vectors have no decimals. The forms are stated in the conventions, ["Text
+form of changes of coordinates"](conventions.md#text-form-of-changes-of-coordinates).
 
 ```{example} change_text
 ```

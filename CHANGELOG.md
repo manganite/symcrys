@@ -334,8 +334,8 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     them (`GroupDefect.Duplicate(0, 2)`), matched with `match` and written as the crate writes them.
     A value of the wrong type is a `TypeError`, one of the wrong shape, length or dimension a
     `ValueError`, each with a text that names the argument and the entry as the caller passed them.
-  - Numbers: integers are `int`, refused beyond −2⁶³ to 2⁶³ − 1 as an `OverflowError`, never
-    rounded; exact numbers are `fractions.Fraction`, refused where a part reaches 2⁶³ in
+  - Numbers: integers are `int`, refused beyond −2⁶³ to 2⁶³ − 1 as an `OverflowError`, and so
+    where floating point is taken is one that no `float` holds (`2**53 + 1`), never rounded; exact numbers are `fractions.Fraction`, refused where a part reaches 2⁶³ in
     magnitude; matrices and vectors are NumPy arrays that are not writeable, of `int64`, `float64`
     or `object` holding `Fraction`s (`IntArray`, `FloatArray`, `FractionArray`), read from any
     object that NumPy reads as an array (a series of pandas included) or nested sequences of the

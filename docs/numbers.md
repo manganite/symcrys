@@ -102,7 +102,8 @@ tolerance, such as `wyckoff_position_with`, take a point in floating point only.
 :sync: python
 
 The entries decide: `int` and `Fraction` are exact, `float` is floating point. An `int` beside a
-`float` counts as a `float`, so that `[0, 0.5]` is in floating point and `[0, 0]` exact; a
+`float` counts as a `float`, so that `[0, 0.5]` is in floating point and `[0, 0]` exact; an `int`
+that no `float` holds, such as `2**53 + 1`, is an `OverflowError` there and never rounded. A
 `Fraction` beside a `float` is a `TypeError`, and so is a tolerance given with an exact point.
 ````
 
