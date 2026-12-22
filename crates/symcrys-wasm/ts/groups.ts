@@ -283,15 +283,14 @@ export class AffineGroup {
   }
 
   /**
-   * The orbit of a point: all points that the group makes of it, those in one cell, with
-   * coordinates in [0, 1), each once.
+   * The orbit of a point: all points that the group makes of it, modulo the lattice, each with the
+   * operations that carry the point onto it.
    *
-   * Each entry holds the operations that map the given point onto it, by their indices in
-   * {@link AffineGroup.reducedOperations}; the entries stand in the order in which these first
-   * reach them, so that the given point is the first where the identity is the first operation. The
-   * point and the `tolerance` are those of {@link AffineGroup.siteSymmetry}; a point of numbers is
-   * first moved as {@link AffineGroup.siteSymmetry} moves it. The orbit of a lattice direction or a
-   * face is asked of {@link AffineGroup.pointGroupMap}.
+   * There is one entry for each point, its coordinates in [0, 1), in the order in which the
+   * operations of {@link AffineGroup.reducedOperations} first reach it. The point and the
+   * `tolerance` are those of {@link AffineGroup.siteSymmetry}; a point of numbers is first moved as
+   * {@link AffineGroup.siteSymmetry} moves it. The orbit of a lattice direction or a face is asked
+   * of {@link AffineGroup.pointGroupMap}.
    *
    * @throws The errors of {@link AffineGroup.siteSymmetry}, and a {@link SymcrysError} of the kind
    * `Overflow` where an image does not fit.
@@ -467,12 +466,11 @@ export class PointGroupMap {
   }
 
   /**
-   * The orbit of a lattice direction or a face (an edge in the plane) in a group with translations:
-   * all that its point group makes of it, each once.
+   * The orbit of a lattice direction or a face (an edge in the plane) under the point group: all
+   * that the point group makes of it, each with the operations that carry it there.
    *
-   * Each entry holds the operations of the point group that map the given one onto it, by their
-   * indices in {@link PointGroupMap.operations}; the entries stand in the order in which these
-   * first reach them, so that the given one is the first where the identity is the first operation.
+   * They stand in the order in which {@link PointGroupMap.operations} first reach them, so that the
+   * direction given is the first where the identity is the first operation.
    *
    * @throws The errors of {@link PointGroupMap.siteSymmetry}, and a {@link SymcrysError} of the
    * kind `Overflow` where an image does not fit.
