@@ -1,4 +1,4 @@
-//! Miller and Miller–Bravais indices, the zone law, and symbolic Miller indices.
+//! Miller and Bravais–Miller indices, the zone law, and symbolic Miller indices.
 //!
 //! Faces (hkl) and directions `[uvw]` are integer triples; for hexagonal axes a face has the four
 //! indices (hkil) with i = −(h + k) and a direction the four `[uvtw]` with u′ = (2u − v)/3,
@@ -22,9 +22,9 @@ const OPERATION: &str = "Miller indices";
 /// The letters of the Miller indices, in their order: those of a dimension N are the first N.
 const INDEX_LETTERS: &str = "hkl";
 
-/// The letter of the third Miller–Bravais index of hexagonal axes, i = −(h + k), where there are
+/// The letter of the third Bravais–Miller index of hexagonal axes, i = −(h + k), where there are
 /// h and k (Frank, _Acta Cryst._ **18**, 862 (1965), Eq. (22), p. 864).
-const MILLER_BRAVAIS_LETTER: char = 'i';
+const BRAVAIS_MILLER_LETTER: char = 'i';
 
 /// A lattice direction `[uvw]`: integer coordinates in the basis a, b, c of a setting, three for
 /// hexagonal axes too; in the plane (`N` = 2) a direction `[uv]` in the basis a, b. A point
@@ -378,14 +378,15 @@ impl Uvw<3> {
     }
 }
 
-/// A face (hkil) of hexagonal axes: the Miller–Bravais indices, with i = −(h + k) (Frank,
-/// _Acta Cryst._ **18**, 862 (1965), Eqs. (21)–(22), p. 864). As with [`Hkl`], (0000) is a value
-/// of the type; a question that needs a face refuses it.
+/// A face (hkil) of hexagonal axes: the Bravais–Miller indices (ITA 2016 § 2.1.3.13, p. 165, and
+/// § 3.2.1.2.3, p. 728), also called Miller–Bravais indices, with i = −(h + k) (Frank, _Acta
+/// Cryst._ **18**, 862 (1965), Eqs. (21)–(22), p. 864). As with [`Hkl`], (0000) is a value of the
+/// type; a question that needs a face refuses it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[must_use]
 pub struct Hkil([i64; 4]);
 
-/// A direction `[uvtw]` of hexagonal axes: the Miller–Bravais indices, with t = −(u + v), in
+/// A direction `[uvtw]` of hexagonal axes: the Bravais–Miller indices, with t = −(u + v), in
 /// their smallest integers or not (Frank, _Acta Cryst._ **18**, 862 (1965), Eqs. (19)–(20),
 /// p. 864). As with [`Uvw`], `[0000]` is a value of the type; a question that needs a direction
 /// refuses it.
@@ -504,7 +505,7 @@ impl FromStr for Hkil {
     fn from_str(text: &str) -> Result<Self> {
         crate::error::named("Hkil::from_str", || {
             Self::new(read_indices(text, '(', ')', || {
-                "four Miller–Bravais indices of a face in (), such as (1-100) or (10,-10,0,0)"
+                "four Bravais–Miller indices of a face in (), such as (1-100) or (10,-10,0,0)"
                     .into()
             })?)
         })
@@ -522,7 +523,7 @@ impl FromStr for Uvtw {
     fn from_str(text: &str) -> Result<Self> {
         crate::error::named("Uvtw::from_str", || {
             Self::new(read_indices(text, '[', ']', || {
-                "four Miller–Bravais indices of a direction in [], such as [2-1-10] or \
+                "four Bravais–Miller indices of a direction in [], such as [2-1-10] or \
                      [20,-10,-10,0]"
                     .into()
             })?)
@@ -718,7 +719,7 @@ impl<const N: usize> fmt::Display for SymbolicIndex<N> {
 fn form_letters<const N: usize>() -> FormLetters<N> {
     assert_index_letters::<N>();
     let i = SymbolicIndex::<N>::letter_i().map(|i| i.coefficients);
-    FormLetters::new(INDEX_LETTERS, Some((MILLER_BRAVAIS_LETTER, i)))
+    FormLetters::new(INDEX_LETTERS, Some((BRAVAIS_MILLER_LETTER, i)))
 }
 
 /// One symbolic Miller index read, or why it is not one: its coefficients and constant, and each
@@ -735,7 +736,7 @@ fn read_index<const N: usize>(text: &str) -> std::result::Result<SymbolicIndex<N
 /// `hexagonal`.
 fn expected_form(letters: &str, hexagonal: bool) -> String {
     if hexagonal {
-        let i = MILLER_BRAVAIS_LETTER;
+        let i = BRAVAIS_MILLER_LETTER;
         format!(
             "a Miller index in the letters {letters} and {i} = −(h + k), such as h, -2h, 0 or 2k-h"
         )
@@ -855,9 +856,9 @@ impl<const N: usize> fmt::Display for SymbolicIndices<N> {
                 && let Some(i) = self.i
             {
                 if Some(i) == letter_i {
-                    write!(f, ",{MILLER_BRAVAIS_LETTER}")?;
+                    write!(f, ",{BRAVAIS_MILLER_LETTER}")?;
                 } else if Some(i.negated()) == letter_i {
-                    write!(f, ",-{MILLER_BRAVAIS_LETTER}")?;
+                    write!(f, ",-{BRAVAIS_MILLER_LETTER}")?;
                 } else {
                     write!(f, ",{i}")?;
                 }
@@ -873,7 +874,7 @@ fn expected_indices(letters: &str, hexagonal: bool) -> String {
     let plain: Vec<String> = letters.chars().map(String::from).collect();
     if hexagonal {
         let mut with_i = plain.clone();
-        let i = MILLER_BRAVAIS_LETTER;
+        let i = BRAVAIS_MILLER_LETTER;
         with_i.insert(2, i.to_string());
         format!(
             "one Miller index for each of the letters {letters}, separated by commas, or with \
@@ -929,7 +930,7 @@ impl<const N: usize> FromStr for SymbolicIndices<N> {
                 let mut rest = forms;
                 let i = rest.remove(2);
                 (rest, Some(i))
-            } else if forms.len() == N && !parts.iter().any(|p| p.contains(MILLER_BRAVAIS_LETTER)) {
+            } else if forms.len() == N && !parts.iter().any(|p| p.contains(BRAVAIS_MILLER_LETTER)) {
                 (forms, None)
             } else {
                 return Err(parse_error());

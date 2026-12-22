@@ -118,7 +118,7 @@ bug, which an issue or the epic of a plan lists.
 - **One core, generic in the dimension.** Arithmetic, operations, groups, lattices of translations
   of every rank, changes of coordinates and every analysis exist once, generic over `N` and over the
   lattice, and are the same code for every family. Code specific to a dimension exists only where
-  the mathematics depends on it (a cross product, Miller–Bravais indices, the parameters of a cell,
+  the mathematics depends on it (a cross product, Bravais–Miller indices, the parameters of a cell,
   the names of geometric elements) and is isolated behind a trait or a small module; it is listed,
   with its reason, in the allowlist of the architecture tests.
 - **Point groups first.** A point group is the case r = 0: a finite matrix group in a basis, its
@@ -177,7 +177,7 @@ bug, which an issue or the epic of a plan lists.
   fixed size outside `math` and the boundary of the API, no conversion of a point operation into
   an affine one, no justification of behaviour by symcrys. Their patterns are stated in the
   documentation of the test. An exception is an entry of their allowlist with its mathematical
-  reason (a cross product, Miller–Bravais indices); how the allowlist changes is a rule of the
+  reason (a cross product, Bravais–Miller indices); how the allowlist changes is a rule of the
   process (`CLAUDE.md`).
 
 ### Rules of the code

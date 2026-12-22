@@ -331,7 +331,7 @@ integers.
 >>> Uvw(2, -4, 0).reduced()
 Uvw(1, -2, 0)",
     methods: {
-        /// The direction [uvw] of hexagonal axes as its four Miller–Bravais indices [uvtw], reduced:
+        /// The direction [uvw] of hexagonal axes as its four Bravais–Miller indices [uvtw], reduced:
         /// [2u − v, 2v − u, −(u + v), 3w] divided by their greatest common divisor (Frank, _Acta
         /// Cryst._ 18, 862 (1965), Eq. (20), p. 864). Of the directions of space only.
         ///
@@ -388,7 +388,7 @@ integers.
 >>> Hkl(2, 2, -4).reduced()
 Hkl(1, 1, -2)",
     methods: {
-        /// The face (hkl) of hexagonal axes as its four Miller–Bravais indices (hkil), with
+        /// The face (hkl) of hexagonal axes as its four Bravais–Miller indices (hkil), with
         /// i = −(h + k) (Frank, _Acta Cryst._ 18, 862 (1965), Eq. (22), p. 864). Of the faces of
         /// space only.
         ///
@@ -452,7 +452,7 @@ fn four_given(args: &Bound<'_, PyTuple>, operation: &'static str) -> Result<[i64
         .unwrap_or_else(|_| unreachable!("four indices, as checked above")))
 }
 
-/// The class `$class` of the four Miller–Bravais indices of a direction or a face of hexagonal
+/// The class `$class` of the four Bravais–Miller indices of a direction or a face of hexagonal
 /// axes, `$ty` of the crate.
 macro_rules! four_indices_class {
     (
@@ -535,10 +535,11 @@ macro_rules! four_indices_class {
 }
 
 four_indices_class!(
-    /// The face (hkil) of hexagonal axes: its four Miller–Bravais indices, with i = −(h + k)
-    /// (Frank, _Acta Cryst._ 18, 862 (1965), Eqs. (21)–(22), p. 864); made of the four indices,
-    /// or of a text. ``str()`` writes the crate's text, ``(1-100)``. Two faces compare by their
-    /// indices in order. The crate's ``Hkil``, with its print sources:
+    /// The face (hkil) of hexagonal axes: its four Bravais–Miller indices, also called
+    /// Miller–Bravais indices, with i = −(h + k) (Frank, _Acta Cryst._ 18, 862 (1965),
+    /// Eqs. (21)–(22), p. 864); made of the four indices, or of a text. ``str()`` writes the
+    /// crate's text, ``(1-100)``. Two faces compare by their indices in order. The crate's
+    /// ``Hkil``, with its print sources:
     /// <https://docs.rs/symcrys/latest/symcrys/struct.Hkil.html>.
     ///
     /// >>> str(Hkil(1, -1, 0, 0))
@@ -572,7 +573,7 @@ array([ 1,  0, -1,  2])",
 );
 
 four_indices_class!(
-    /// The direction [uvtw] of hexagonal axes: its four Miller–Bravais indices, with
+    /// The direction [uvtw] of hexagonal axes: its four Bravais–Miller indices, with
     /// t = −(u + v) (Frank, _Acta Cryst._ 18, 862 (1965), Eqs. (19)–(20), p. 864), in their
     /// smallest integers or not; made of the four indices, or of a text. ``str()`` writes the
     /// crate's text, ``[2-1-10]``. Two directions compare by their indices in order. The crate's
