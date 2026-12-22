@@ -1,6 +1,6 @@
-"""The restrictions on the parameters of the cell in each setting of the holohedries, of space
-and of the plane: the parameters to be determined, the equal ones, the fixed angles and the
-angles taken non-acute."""
+"""The restrictions on the parameters of the cell in each setting of the holohedries, of space and
+of the plane, by the crystal system and the axes of the setting: the parameters to be determined,
+the equal ones, the fixed angles and the angles taken non-acute."""
 
 from symcrys.lattices import CellRestrictions, LatticeSystem, PlaneLatticeSystem
 
@@ -15,10 +15,18 @@ def described(restrictions: CellRestrictions) -> str:
 
 
 for system in LatticeSystem:
-    print(f"{system}, holohedry {system.holohedry()}:")
-    for setting in system.holohedry().settings():
-        print(f"  {setting}: {described(setting.cell_restrictions())}")
+    holohedry = system.holohedry()
+    for setting in holohedry.settings():
+        axes, unique = setting.axes(), setting.unique_axis()
+        frame = ""
+        if axes is not None:
+            frame = f", {axes}"
+        elif unique is not None:
+            frame = f", unique axis {unique}"
+        restrictions = described(setting.cell_restrictions())
+        print(f"{setting} ({holohedry.crystal_system()}{frame}): {restrictions}")
 for plane in PlaneLatticeSystem:
-    print(f"plane, {plane}, holohedry {plane.holohedry()}:")
-    for plane_setting in plane.holohedry().settings():
-        print(f"  {plane_setting}: {described(plane_setting.cell_restrictions())}")
+    plane_holohedry = plane.holohedry()
+    for plane_setting in plane_holohedry.settings():
+        restrictions = described(plane_setting.cell_restrictions())
+        print(f"plane, {plane_setting} ({plane_holohedry.crystal_system()}): {restrictions}")

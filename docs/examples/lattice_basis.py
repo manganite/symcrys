@@ -16,9 +16,10 @@ def parameters_of(basis: LatticeBasis) -> CellParameters:
 
 
 hexagonal = CellParameters(4.0, 4.0, 6.0, 90.0, 90.0, 120.0).lattice_basis()
-for row in hexagonal.metric():
+metric = hexagonal.metric()
+for i in range(3):
     # Adding 0.0 writes a zero as 0.0 whatever its sign.
-    print("metric", " ".join(f"{x + 0.0:.1f}" for x in row))
+    print("metric", " ".join(f"{metric[i, j] + 0.0:.1f}" for j in range(3)))
 print(f"angle [100] [110]: {hexagonal.angle_between_directions(Uvw(1, 0, 0), Uvw(1, 1, 0)):.1f}°")
 print(f"angle (100) (010): {hexagonal.angle_between_faces(Hkl(1, 0, 0), Hkl(0, 1, 0)):.1f}°")
 p = parameters_of(hexagonal)

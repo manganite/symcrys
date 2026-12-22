@@ -5,7 +5,9 @@ from symcrys.crystal_classes import CrystalClass
 
 d3 = CrystalClass("32")
 for setting in d3.settings()[:2]:
-    print(f"{setting}: {d3.crystal_system()}, {setting.axes()}")
+    axes = setting.axes()
+    assert axes is not None, "a setting of 32 has axes"
+    print(f"{setting}: {d3.crystal_system()}, {axes}")
     for position in setting.symbol_positions():
         twofold = [str(d.direction()) for d in position.directions if d.rotation() == 2]
         if twofold:

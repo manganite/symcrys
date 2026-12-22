@@ -1,13 +1,17 @@
 // The restrictions on the parameters of the cell in each setting of the holohedries, of space and
-// of the plane: the parameters to be determined, the equal ones, the fixed angles and the angles
-// taken non-acute.
+// of the plane, by the crystal system and the axes of the setting: the parameters to be
+// determined, the equal ones, the fixed angles and the angles taken non-acute.
 
 import {
+  AxialSystem,
   CellAngle,
   CellParameter,
   type CellRestrictions,
+  CrystalSystem,
   LatticeSystem,
+  PlaneCrystalSystem,
   PlaneLatticeSystem,
+  UniqueAxis,
 } from 'symcrys';
 
 /** The restrictions in one line. */
@@ -24,15 +28,25 @@ function described(restrictions: CellRestrictions): string {
 
 for (const system of LatticeSystem.ALL) {
   const holohedry = LatticeSystem.holohedry(system);
-  console.log(`${LatticeSystem.format(system)}, holohedry ${holohedry}:`);
   for (const setting of holohedry.settings()) {
-    console.log(`  ${setting}: ${described(setting.cellRestrictions())}`);
+    const axes = setting.axes();
+    const unique = setting.uniqueAxis();
+    const frame =
+      axes !== undefined
+        ? `, ${AxialSystem.format(axes)}`
+        : unique !== undefined
+          ? `, unique axis ${UniqueAxis.format(unique)}`
+          : '';
+    const restrictions = described(setting.cellRestrictions());
+    const crystalSystem = CrystalSystem.format(holohedry.crystalSystem());
+    console.log(`${setting} (${crystalSystem}${frame}): ${restrictions}`);
   }
 }
 for (const plane of PlaneLatticeSystem.ALL) {
   const holohedry = PlaneLatticeSystem.holohedry(plane);
-  console.log(`plane, ${PlaneLatticeSystem.format(plane)}, holohedry ${holohedry}:`);
   for (const setting of holohedry.settings()) {
-    console.log(`  ${setting}: ${described(setting.cellRestrictions())}`);
+    const restrictions = described(setting.cellRestrictions());
+    const crystalSystem = PlaneCrystalSystem.format(holohedry.crystalSystem());
+    console.log(`plane, ${setting} (${crystalSystem}): ${restrictions}`);
   }
 }

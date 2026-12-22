@@ -18,6 +18,8 @@ for (const number of [1, 3]) {
   }
   for (const position of setting.symbolPositions()) {
     const directions = position.directions.map((d) => String(d.direction())).join(', ');
-    console.log(`  position ${position.position}, ${position.symbol}: ${directions}`);
+    const entry = position.symbol;
+    if (entry === undefined) throw new Error('each position of -3m has an entry');
+    console.log(`  position ${position.position}, ${entry}: ${directions}`);
   }
 }

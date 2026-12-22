@@ -1,6 +1,6 @@
 //! The restrictions on the parameters of the cell in each setting of the holohedries, of space
-//! and of the plane: the parameters to be determined, the equal ones, the fixed angles and the
-//! angles taken non-acute.
+//! and of the plane, by the crystal system and the axes of the setting: the parameters to be
+//! determined, the equal ones, the fixed angles and the angles taken non-acute.
 
 use symcrys::lattices::{CellRestrictions, LatticeSystem, PlaneLatticeSystem};
 
@@ -29,16 +29,23 @@ fn described(restrictions: &CellRestrictions) -> String {
 fn main() {
     for system in LatticeSystem::ALL {
         let holohedry = system.holohedry();
-        println!("{system}, holohedry {holohedry}:");
         for setting in holohedry.settings() {
-            println!("  {setting}: {}", described(&setting.cell_restrictions()));
+            let frame = match (setting.axes(), setting.unique_axis()) {
+                (Some(axes), _) => format!(", {axes}"),
+                (None, Some(unique)) => format!(", unique axis {unique}"),
+                (None, None) => String::new(),
+            };
+            let restrictions = described(&setting.cell_restrictions());
+            let crystal_system = holohedry.crystal_system();
+            println!("{setting} ({crystal_system}{frame}): {restrictions}");
         }
     }
     for plane in PlaneLatticeSystem::ALL {
         let holohedry = plane.holohedry();
-        println!("plane, {plane}, holohedry {holohedry}:");
         for setting in holohedry.settings() {
-            println!("  {setting}: {}", described(&setting.cell_restrictions()));
+            let restrictions = described(&setting.cell_restrictions());
+            let crystal_system = holohedry.crystal_system();
+            println!("plane, {setting} ({crystal_system}): {restrictions}");
         }
     }
 }

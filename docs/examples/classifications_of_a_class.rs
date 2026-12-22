@@ -1,4 +1,4 @@
-//! The four classifications for the class -3m: its crystal system and crystal family, the lattice
+//! The class -3m in the four classifications: its crystal system and crystal family, the lattice
 //! systems on whose lattices it acts with their holohedries, and the axes of each of its settings.
 
 use symcrys::crystal_classes::CrystalClass;
