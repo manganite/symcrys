@@ -194,9 +194,10 @@ impl LatticeBasis {
 
     /// The angle in degrees between the directions `u` and `v`, each as `direction` takes it.
     /// Where the angle computed in floating point lies within a bound on its rounding error from a
-    /// multiple of 30° or 45° (0° and 180° included), it is that multiple, exactly: in a basis whose
-    /// entries are right to rounding, and in a cell from its parameters whose edges are not all
-    /// within about 1.5° of one line; no angle is moved by more than 3.7e-6 degrees.
+    /// multiple of 30° or 45° (0° and 180° included), it is that multiple, exactly; no angle is
+    /// moved by more than 3.7e-6 degrees. In a cell whose edges lie nearly on one line or nearly
+    /// in one plane, or with edges below about 1e-309, an angle may stay as computed next to the
+    /// multiple.
     ///
     /// Raises as `direction`.
     ///
@@ -228,9 +229,8 @@ impl LatticeBasis {
 
     /// The angle in degrees between the normals of the faces `h1` and `h2`, each as
     /// `face_normal` takes it: 180° minus the interior dihedral angle of the two faces. A multiple
-    /// of 30° or 45° within a bound on the rounding error of the angle is that multiple, exactly, as
-    /// for
-    /// `angle_between_directions`.
+    /// of 30° or 45° within a bound on the rounding error of the angle is that multiple, exactly,
+    /// as for `angle_between_directions`.
     ///
     /// Raises as `direction`.
     ///

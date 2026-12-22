@@ -281,7 +281,7 @@ pub(crate) const JACOBI_SETTLED: f64 = f64::EPSILON;
 /// space in a lattice basis, A·u or cof(A)·h, in units of u = 2⁻⁵³ and of the condition of the
 /// image ([`angle_rounding_bound`]). A convention of the crate (`docs/conventions.md`, "Bounds"):
 /// 32, about 3.6 times what is derived for a basis whose entries are right to rounding, so that it
-/// also holds for a cell from its parameters, where no bound can be derived.
+/// also serves a cell from its parameters.
 ///
 /// **A basis right to rounding** (each entry within one rounding of its own value: a caller's
 /// matrix, taken as rounded, and the bases of the catalogue, correctly rounded), first order, at
@@ -300,29 +300,33 @@ pub(crate) const JACOBI_SETTLED: f64 = f64::EPSILON;
 /// the arc sine are below 10⁻⁸ of the first-order ones and lie within the rounding up.
 ///
 /// **A cell from its parameters** ([`CellParameters::lattice_basis`](crate::lattices::CellParameters::lattice_basis))
-/// has entries that carry more than rounding: q = (cos α − cos β cos γ)/sin γ and the root of
-/// sin²β − q² cancel, measured up to about 4 and 16 roundings of the length of c at cell angles from
-/// 60° to 120°, 12 at 5°, over 100 below 1° and 10⁵ in nearly flat cells, while the metric of an
-/// ordinary cell stays right to a few roundings. The constant is measured to hold (an angle
-/// between the multiple and the bound at most 0.7 of the bound) for rhombohedral cells and cells
-/// with a = b and α = β whose angles all lie between 1.5° and 178.5°, for cells made nearly flat
-/// by one angle (sin γ down to 2·10⁻⁶) and for edges in the normal range of `f64`; in a cell whose
-/// three edges lie within about 1.5° of one line (all its angles near 0° or 180°), and for edges of
-/// about 10⁻³¹⁰ and less, whose entries are subnormal, an angle may stay as computed next to the
-/// multiple.
+/// has entries that carry more than rounding (q = (cos α − cos β cos γ)/sin γ and the root of
+/// sin²β − q² cancel: up to 16 roundings of the length of c at angles from 60° to 120°, over 100
+/// below 1°, 10⁵ in nearly flat cells), while its metric `AᵀA` stays right to a few roundings. That
+/// bounds the error of an angle by a term in the product κᵤ·κᵥ, not in their sum: no bound linear
+/// in the condition holds for such a cell. The crate keeps the linear one, a convention: a
+/// quadratic one would take angles for multiples over a much wider range in extreme cells, and
+/// the linear one holds for every angle that symmetry fixes in an ordinary cell. Measured: no such
+/// angle missed in a cell whose edges are not all within about 2° of one line (the largest error
+/// 0.3 of the bound in cells whose angles lie between 1.5° and 178.5°); two directions with large
+/// coefficients at 90° by their coefficients only are missed also in nearly flat cells, the first
+/// at V/(abc) of about 0.016; and edges below about 10⁻³⁰⁹ have subnormal entries. In a cell whose
+/// edges lie nearly on one line or nearly in one plane, or with edges below about 10⁻³⁰⁹, an angle
+/// may stay as computed next to the multiple.
 pub(crate) const IMAGE_ROUNDINGS: f64 = 32.0;
 
 /// The rounding error of the angle of two unit vectors, in units of u = 2⁻⁵³, beyond that of
 /// their directions ([`IMAGE_ROUNDINGS`]). A convention of the crate (`docs/conventions.md`,
-/// "Bounds"): 64, about 2.8 times what is derived, as for [`IMAGE_ROUNDINGS`]. Derived from
+/// "Bounds"): 64, about 2.8 times what is derived, for a cell from its parameters as
+/// [`IMAGE_ROUNDINGS`]. Derived from
 /// binary64 to first order: each unit vector a vector divided by its norm, componentwise within 1
 /// rounding, which turns it by at most u (2 for the two); the dot product of N = 3 terms (3); the
 /// length of the cross product, its terms within 2 roundings of an absolute sum of length √2 (2√2)
 /// and its squares, sums and root (2.5); both moving the arc tangent by at most the sum of their
-/// errors over the length of (cross, dot), 1 to within 2u (8.33); `atan2` of the platform's
-/// library, assumed within 2 units in the last place of an angle below π, 4u each (8); and the
-/// conversion to degrees, a product with the factor 180/π, itself within 0.32u, rounded once
-/// (1.32 relative, 4.15 for an angle up to π): 22.5 in all, 23 rounded up.
+/// errors over the length of (cross, dot), which is 1 to within 4u, a term of second order (8.33);
+/// `atan2` of the platform's library, assumed within 2 units in the last place of an angle below π,
+/// 4u each (8); and the conversion to degrees, a product with the factor 180/π, itself within
+/// 0.32u, rounded once (1.32 relative, 4.15 for an angle up to π): 22.5 in all, 23 rounded up.
 pub(crate) const ANGLE_ROUNDINGS: f64 = 64.0;
 
 /// The bound in degrees of the rounding error of the angle between two vectors of direct or of

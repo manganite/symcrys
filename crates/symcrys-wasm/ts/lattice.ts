@@ -275,9 +275,9 @@ export class LatticeBasis {
    * The angle in degrees between two directions, each a lattice direction or a vector by its
    * coefficients in the basis. Where the angle computed in floating point lies within a bound on
    * its rounding error from a multiple of 30° or 45° (0° and 180° included), it is that multiple,
-   * exactly: in a basis whose entries are right to rounding, and in a cell from its parameters
-   * whose edges are not all within about 1.5° of one line; no angle is moved by more than 3.7e-6
-   * degrees.
+   * exactly; no angle is moved by more than 3.7e-6 degrees. In a cell whose edges lie nearly on
+   * one line or nearly in one plane, or with edges below about 1e-309, an angle may stay as
+   * computed next to the multiple.
    *
    * @throws TypeError where `u` or `v` is no {@link DirectVector}; a `RangeError` for a vector of
    * another dimension; a {@link SymcrysError} of the kind `NotFinite` or `ZeroVector`.
