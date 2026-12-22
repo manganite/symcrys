@@ -142,6 +142,30 @@ compare_function!(
     PlaneCrystalFamily,
     "PlaneCrystalFamily.compare"
 );
+format_function!(crystal_system_format, CrystalSystem, "CrystalSystem.format");
+parse_function!(crystal_system_parse, CrystalSystem, "CrystalSystem.parse");
+format_function!(crystal_family_format, CrystalFamily, "CrystalFamily.format");
+parse_function!(crystal_family_parse, CrystalFamily, "CrystalFamily.parse");
+format_function!(
+    plane_crystal_system_format,
+    PlaneCrystalSystem,
+    "PlaneCrystalSystem.format"
+);
+parse_function!(
+    plane_crystal_system_parse,
+    PlaneCrystalSystem,
+    "PlaneCrystalSystem.parse"
+);
+format_function!(
+    plane_crystal_family_format,
+    PlaneCrystalFamily,
+    "PlaneCrystalFamily.format"
+);
+parse_function!(
+    plane_crystal_family_parse,
+    PlaneCrystalFamily,
+    "PlaneCrystalFamily.parse"
+);
 format_function!(hhl_condition_format, HhlCondition, "HhlCondition.format");
 parse_function!(hhl_condition_parse, HhlCondition, "HhlCondition.parse");
 format_function!(

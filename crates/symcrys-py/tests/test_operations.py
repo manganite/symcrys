@@ -21,6 +21,7 @@ import symcrys
 from printed import indices, table
 from symcrys import (
     AffineOp,
+    AffineOperationKind,
     CoordinateChange,
     DirectionElements,
     Hkl,
@@ -31,15 +32,30 @@ from symcrys import (
     Setting,
     SymbolicIndex,
     SymbolicIndices,
+    SymmetryElementKind,
     SymOp,
     Uvw,
 )
-from symcrys.crystal_classes import CrystalClass, CrystalFormType, Eigensymmetry
-from symcrys.lattices import AxialSystem, UniqueAxis
+from symcrys.crystal_classes import (
+    CrystalClass,
+    CrystalFamily,
+    CrystalFormType,
+    CrystalSystem,
+    Eigensymmetry,
+)
+from symcrys.lattices import (
+    AxialSystem,
+    BodyCentredTetragonalCell,
+    HexagonalCell,
+    LatticeSystem,
+    PlaneLatticeSystem,
+    TripleHexagonalCell,
+    UniqueAxis,
+)
 from symcrys.magnetic_point_groups import BlackWhitePointGroup, MagneticPointGroup
 from symcrys.plane_groups import PlaneGroup
 from symcrys.line_point_groups import LinePointGroup
-from symcrys.plane_point_groups import PlanePointGroup
+from symcrys.plane_point_groups import PlaneCrystalFamily, PlaneCrystalSystem, PlanePointGroup
 
 GENERAL_POSITIONS = "itc/vol-a-table-3.2.3.2-general-positions.md"
 GENERAL_FACES = "itc/vol-a-table-3.2.3.2-general-faces.md"
@@ -434,6 +450,52 @@ def test_the_vocabulary_reads_and_writes_the_crate_s_texts() -> None:
     ):
         AxialSystem("rhombohedral")
     assert Eigensymmetry.parse("-62m") == Eigensymmetry.Class(CrystalClass.Bar6M2)
+    # The systems and families by the names print gives (ITA 2016 Tables 2.1.1.1, 1.3.4.1, 1.4.1.1
+    # and 1.3.3.1): the first in lower case, read in any case, and the second where print gives one.
+    assert str(CrystalSystem.Trigonal) == "trigonal" and str(LatticeSystem.Triclinic) == "triclinic"
+    assert CrystalFamily(" Anorthic ") is CrystalFamily.Triclinic
+    assert LatticeSystem("anorthic") is LatticeSystem.Triclinic
+    assert CrystalSystem("Anorthic") is CrystalSystem.Triclinic
+    assert PlaneCrystalFamily("Monoclinic") is PlaneCrystalFamily.Oblique
+    assert PlaneLatticeSystem("SQUARE") is PlaneLatticeSystem.Square
+    with pytest.raises(
+        symcrys.ParseError,
+        match='^CrystalSystem: "rhombohedral" is not a crystal system: triclinic, monoclinic, '
+        "orthorhombic, tetragonal, trigonal, hexagonal or cubic$",
+    ):
+        CrystalSystem("rhombohedral")
+    with pytest.raises(
+        symcrys.ParseError,
+        match='^PlaneCrystalSystem: "monoclinic" is not a crystal system of the plane: oblique, '
+        "rectangular, square or hexagonal$",
+    ):
+        PlaneCrystalSystem("monoclinic")
+    with pytest.raises(symcrys.ParseError, match="^PlaneLatticeSystem: "):
+        PlaneLatticeSystem("tetragonal")
+    # The kinds of operations and of elements by the names of ITA 2016 § 1.2.1 and Tables 1.2.3.1
+    # and 2.1.2.1, and the senses of rotation of § 1.2.1.
+    assert str(AffineOperationKind.GlideReflection) == "glide reflection"
+    assert AffineOperationKind(" SCREW  rotation ") is AffineOperationKind.ScrewRotation
+    assert OperationKind("Rotoinversion") is OperationKind.Rotoinversion
+    assert str(SymmetryElementKind.Centre) == "inversion centre"
+    assert SymmetryElementKind("Mirror Line") is SymmetryElementKind.Mirror
+    assert SymmetryElementKind("centre of symmetry") is SymmetryElementKind.Centre
+    assert AffineOperationKind("identity operation") is AffineOperationKind.Identity
+    assert OperationKind("Reflection through a plane") is OperationKind.Reflection
+    assert str(Sense.Plus) == "positive" and Sense(" NEGATIVE ") is Sense.Minus
+    # The cells of ITA 2016 Table 1.5.1.1 by their symbols in ASCII, read with the subscripts.
+    assert str(HexagonalCell.Conventional) == "conventional" and str(HexagonalCell.H2) == "H2"
+    assert HexagonalCell("H₂") is HexagonalCell.H2
+    assert BodyCentredTetragonalCell("f1") is BodyCentredTetragonalCell.F1
+    with pytest.raises(symcrys.ParseError, match='^TripleHexagonalCell: "R4" is not a triple '):
+        TripleHexagonalCell("R4")
+    with pytest.raises(
+        symcrys.ParseError,
+        match='^AffineOperationKind: "screw-rotation" is not a kind of operation: identity, '
+        "translation, rotation, screw rotation, inversion, rotoinversion, reflection or glide "
+        "reflection$",
+    ):
+        AffineOperationKind("screw-rotation")
     assert hash(Eigensymmetry.Cone()) == hash(Eigensymmetry.Cone())
     assert pickle.loads(pickle.dumps(Eigensymmetry.Cylinder())) == Eigensymmetry.Cylinder()
     with pytest.raises(symcrys.ParseError):
@@ -512,7 +574,7 @@ def test_the_enumerations_read_and_order_their_members_as_the_crate() -> None:
         and issubclass(value, (_Read, _Ordered))
         and not value.__name__.startswith("_")
     }
-    assert len(classes) == 26
+    assert len(classes) == 34
     for cls in classes:
         members = list(cls)
         if issubclass(cls, _Read):

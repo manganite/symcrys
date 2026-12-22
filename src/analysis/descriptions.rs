@@ -24,8 +24,6 @@ pub use affine::{AffineOperationDescription, AffineOperationKind};
 /// the identity, a rotation or a reflection in a line: the inversion of the plane is the
 /// rotation 2.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
 #[must_use]
 pub enum OperationKind {
     /// The identity 1.
@@ -58,12 +56,63 @@ impl OperationKind {
     ];
 }
 
+impl std::fmt::Display for OperationKind {
+    /// Writes the name that ITA 2016 § 1.2.1 (pp. 12–13) gives the type of isometry, in lower
+    /// case: `identity` (the "identity operation", printed `Identity` in Table 2.1.2.1, p. 145),
+    /// `inversion`, `rotation`, `rotoinversion` or `reflection`.
+    ///
+    /// ```
+    /// use symcrys::OperationKind;
+    ///
+    /// assert_eq!(OperationKind::Rotoinversion.to_string(), "rotoinversion");
+    /// ```
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::Identity => "identity",
+            Self::Inversion => "inversion",
+            Self::Rotation => "rotation",
+            Self::Rotoinversion => "rotoinversion",
+            Self::Reflection => "reflection",
+        })
+    }
+}
+
+impl std::str::FromStr for OperationKind {
+    type Err = crate::error::Error;
+
+    /// Reads the name as [`Display`](std::fmt::Display) writes it, and every other name that
+    /// ITA 2016 § 1.2.1 (pp. 12–13) prints for the type: `identity operation` and `reflection
+    /// through a plane`; its words separated by any white space and in any case.
+    ///
+    /// ```
+    /// use symcrys::OperationKind;
+    ///
+    /// assert_eq!("Reflection".parse::<OperationKind>()?, OperationKind::Reflection);
+    /// # Ok::<(), symcrys::Error>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Parse`](crate::Error::Parse) for any other text.
+    fn from_str(text: &str) -> crate::error::Result<Self> {
+        crate::error::named("OperationKind::from_str", || {
+            crate::catalogue::read_name(
+                text,
+                &Self::ALL,
+                &[
+                    ("identity operation", Self::Identity),
+                    ("reflection through a plane", Self::Reflection),
+                ],
+                "a kind of point operation",
+            )
+        })
+    }
+}
+
 /// The sense of a rotation or rotoinversion of order 3, 4 or 6 (ITA 2016 § 1.4.2.1, p. 50): `+`
 /// for a rotation by +360°/n, counter-clockwise seen from the tip of the axis towards the origin;
 /// for a rotoinversion that of its rotation. In the plane `+` is the sense that turns a towards b.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
 #[must_use]
 pub enum Sense {
     /// `+`, counter-clockwise.
@@ -82,6 +131,47 @@ impl Sense {
     /// assert_eq!(Sense::ALL[0], Sense::Plus);
     /// ```
     pub const ALL: [Self; 2] = [Self::Plus, Self::Minus];
+}
+
+impl std::fmt::Display for Sense {
+    /// Writes `positive` or `negative`, as ITA 2016 § 1.2.1 (p. 12) names the senses of rotation
+    /// ("positive (negative) sense of rotation"); a symbol writes them as the superscripts `+`
+    /// and `-` (`3+`).
+    ///
+    /// ```
+    /// use symcrys::Sense;
+    ///
+    /// assert_eq!(Sense::Plus.to_string(), "positive");
+    /// ```
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::Plus => "positive",
+            Self::Minus => "negative",
+        })
+    }
+}
+
+impl std::str::FromStr for Sense {
+    type Err = crate::error::Error;
+
+    /// Reads the name as [`Display`](std::fmt::Display) writes it, in any case and with white
+    /// space around it.
+    ///
+    /// ```
+    /// use symcrys::Sense;
+    ///
+    /// assert_eq!("Negative".parse::<Sense>()?, Sense::Minus);
+    /// # Ok::<(), symcrys::Error>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Parse`](crate::Error::Parse) for any other text.
+    fn from_str(text: &str) -> crate::error::Result<Self> {
+        crate::error::named("Sense::from_str", || {
+            crate::catalogue::read_name(text, &Self::ALL, &[], "a sense of rotation")
+        })
+    }
 }
 
 /// A point operation described as ITA names it: kind, order, axis and sense, the data of its Seitz

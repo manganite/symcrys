@@ -251,6 +251,8 @@ fn other_texts_and_operations_of_another_kind_are_refused() {
         );
     }
     assert!(refusal::<PointOp<2>>("x,y,+1").contains("which has no magnetic moment"));
+    // Also where the moment holds a letter with a macron that is no letter of an operation.
+    assert!(refusal::<AffineOp<3>>("x,y,z[u,v,\u{101}]").contains("which has no magnetic moment"));
     // A point operation has no translation.
     assert!(refusal::<PointOp<3>>("x+1/2,y,z").contains("which has no translation"));
     assert!(refusal::<PointOp<1, Magnetic>>("x+1 [u]").contains("which has no translation"));
@@ -305,4 +307,24 @@ fn every_operation_reads_back_from_its_text() {
         let op = magnetic_point([[1, big], [0, 1]], reverses);
         assert_eq!(op.to_string().parse(), Ok(op), "{op}");
     }
+}
+
+#[test]
+fn a_text_with_a_long_run_of_white_space_is_read_in_time_linear_in_its_length() {
+    let spaces = " ".repeat(1 << 20);
+    let start = std::time::Instant::now();
+    assert_eq!(
+        format!("-x{spaces}+1/2").parse::<AffineOp<1>>(),
+        "-x+1/2".parse()
+    );
+    assert_eq!(
+        format!("x,{spaces}-y{spaces}[u,{spaces}-v]").parse::<PointOp<2, Magnetic>>(),
+        "x,-y [u,-v]".parse()
+    );
+    assert!(format!("x{spaces}").parse::<PointOp<1>>().is_ok());
+    assert!(
+        start.elapsed() < std::time::Duration::from_secs(5),
+        "{:?}",
+        start.elapsed()
+    );
 }

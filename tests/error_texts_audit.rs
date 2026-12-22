@@ -9,17 +9,22 @@ mod items_of_rust;
 use std::fmt::Debug;
 use std::str::FromStr;
 
-use symcrys::crystal_classes::{CrystalClass, CrystalFormType, Eigensymmetry, HhlCondition};
+use symcrys::crystal_classes::{
+    CrystalClass, CrystalFamily, CrystalFormType, CrystalSystem, Eigensymmetry, HhlCondition,
+};
 use symcrys::frieze_groups::FriezeGroup;
 use symcrys::lattices::{
     AxialSystem, BravaisLattice, CellAngle, CellChoice, CellParameter, CellParameters, LatticeCell,
-    OrthorhombicSetting, PlaneBravaisLattice, PlaneCellParameters, RhombohedralSetting, UniqueAxis,
+    LatticeSystem, OrthorhombicSetting, PlaneBravaisLattice, PlaneCellParameters,
+    PlaneLatticeSystem, RhombohedralSetting, UniqueAxis,
 };
 use symcrys::line_groups::LineGroup;
 use symcrys::line_point_groups::{LineCrystalFormType, LinePointGroup};
 use symcrys::magnetic_point_groups::{BlackWhitePointGroup, MagneticPointGroup};
 use symcrys::plane_groups::PlaneGroup;
-use symcrys::plane_point_groups::{PlaneCrystalFormType, PlanePointGroup};
+use symcrys::plane_point_groups::{
+    PlaneCrystalFamily, PlaneCrystalFormType, PlaneCrystalSystem, PlanePointGroup,
+};
 use symcrys::{
     AffineOp, CoordinateChange, Coordinates, Hkil, Hkl, IntrinsicSymmetry, Magnetic,
     MagneticTensorProperty, Matrix, NonMagnetic, OperationDescription, PointOp, Rational, Setting,
@@ -187,6 +192,36 @@ fn the_texts_of_the_vocabulary_of_cells_list_what_is_read() {
             read::<AxialSystem>("hexagonal"),
             "AxialSystem::from_str: \"hexagonal\" is not an axial system: hexagonal axes or \
              rhombohedral axes",
+        ),
+        (
+            read::<LatticeSystem>("trigonal"),
+            "LatticeSystem::from_str: \"trigonal\" is not a lattice system: triclinic, \
+             monoclinic, orthorhombic, tetragonal, hexagonal, rhombohedral or cubic",
+        ),
+        (
+            read::<PlaneLatticeSystem>("monoclinic"),
+            "PlaneLatticeSystem::from_str: \"monoclinic\" is not a lattice system of the plane: \
+             oblique, rectangular, square or hexagonal",
+        ),
+        (
+            read::<CrystalSystem>("rhombohedral"),
+            "CrystalSystem::from_str: \"rhombohedral\" is not a crystal system: triclinic, \
+             monoclinic, orthorhombic, tetragonal, trigonal, hexagonal or cubic",
+        ),
+        (
+            read::<PlaneCrystalSystem>("orthorhombic"),
+            "PlaneCrystalSystem::from_str: \"orthorhombic\" is not a crystal system of the \
+             plane: oblique, rectangular, square or hexagonal",
+        ),
+        (
+            read::<CrystalFamily>("trigonal"),
+            "CrystalFamily::from_str: \"trigonal\" is not a crystal family: triclinic, \
+             monoclinic, orthorhombic, tetragonal, hexagonal or cubic",
+        ),
+        (
+            read::<PlaneCrystalFamily>("cubic"),
+            "PlaneCrystalFamily::from_str: \"cubic\" is not a crystal family of the plane: \
+             oblique, rectangular, square or hexagonal",
         ),
         (
             read::<UniqueAxis>("d"),
@@ -790,7 +825,8 @@ fn the_texts_of_the_families_list_what_is_read() {
             read::<FriezeGroup>("p5"),
             "FriezeGroup::from_str: \"p5\" is not the symbol of a frieze group in the setting \
              (ab): the lattice letter p, or pa, then the rotation and the characters of [10] and \
-             [01] (p1, p211, p1m1, p11m, p11g, p2mm, p2mg; p 2 m g, pa2mg)",
+             [01] (p1, p211, p1m1, p11m, p11g, p2mm, p2mg; p 2 m g, pa2mg), or p2, in common \
+             use for p211",
         ),
         (
             read::<LinePointGroup>("2"),
@@ -874,4 +910,42 @@ fn an_error_names_the_method_the_caller_called_not_one_it_calls_inside() {
     ]))
     .unwrap();
     assert_eq!(operation(big.then(&big)), "CoordinateChange::then");
+}
+
+#[test]
+fn the_texts_of_the_kinds_of_operations_and_elements_of_the_senses_and_of_the_cells() {
+    use symcrys::lattices::{HexagonalCell, TripleHexagonalCell};
+    use symcrys::{AffineOperationKind, OperationKind, Sense, SymmetryElementKind};
+    let cases = [
+        (
+            read::<Sense>("+"),
+            "Sense::from_str: \"+\" is not a sense of rotation: positive or negative",
+        ),
+        (
+            read::<TripleHexagonalCell>("R4"),
+            "TripleHexagonalCell::from_str: \"R4\" is not a triple hexagonal cell: R1, R2 or R3",
+        ),
+        (
+            read::<HexagonalCell>("R1"),
+            "HexagonalCell::from_str: \"R1\" is not a cell of an hP lattice: conventional, C1, \
+             C2, C3, H1, H2, H3, D1 or D2",
+        ),
+        (
+            read::<OperationKind>("translation"),
+            "OperationKind::from_str: \"translation\" is not a kind of point operation: identity, \
+             inversion, rotation, rotoinversion or reflection",
+        ),
+        (
+            read::<AffineOperationKind>("screw-rotation"),
+            "AffineOperationKind::from_str: \"screw-rotation\" is not a kind of operation: \
+             identity, translation, rotation, screw rotation, inversion, rotoinversion, \
+             reflection or glide reflection",
+        ),
+        (
+            read::<SymmetryElementKind>("mirror axis"),
+            "SymmetryElementKind::from_str: \"mirror axis\" is not a kind of symmetry element: \
+             mirror, glide, rotation, screw, rotoinversion or inversion centre",
+        ),
+    ];
+    check(&cases);
 }

@@ -30,93 +30,112 @@ __all__ = [
 ]
 
 
-class AffineOperationKind(enum.Enum):
+class AffineOperationKind(_Written, _Read):
     """The kind of an operation with a translation part, as ITA names the symmetry operations
     (ITA 2016 Table 2.1.2.1, p. 145): the identity, a translation, a rotation, a screw rotation,
     the inversion, a rotoinversion, a reflection or a glide reflection. On a line the reflection
-    through a point is a reflection; in the plane the inversion is the rotation 2.
+    through a point is a reflection; in the plane the inversion is the rotation 2. Its value is
+    its name as ITA 2016 § 1.2.1 (pp. 12–13) names the type of isometry, in lower case and with
+    its words separated by a space, which the class reads in any case.
 
     The crate's ``AffineOperationKind``: <https://docs.rs/symcrys/latest/symcrys/enum.AffineOperationKind.html>.
 
     >>> from symcrys.plane_groups import PlaneGroup
     >>> PlaneGroup.Pg.standard_setting().describe_operations()[1].kind
-    <AffineOperationKind.GlideReflection: 'GlideReflection'>
+    <AffineOperationKind.GlideReflection: 'glide reflection'>
+    >>> AffineOperationKind("Screw Rotation")
+    <AffineOperationKind.ScrewRotation: 'screw rotation'>
     """
 
     _value_: str
 
     # The members, written by scripts/members.py from crates/members.txt.
-    Identity = "Identity"
-    Translation = "Translation"
-    Rotation = "Rotation"
-    ScrewRotation = "ScrewRotation"
-    Inversion = "Inversion"
-    Rotoinversion = "Rotoinversion"
-    Reflection = "Reflection"
-    GlideReflection = "GlideReflection"
+    Identity = "identity"
+    Translation = "translation"
+    Rotation = "rotation"
+    ScrewRotation = "screw rotation"
+    Inversion = "inversion"
+    Rotoinversion = "rotoinversion"
+    Reflection = "reflection"
+    GlideReflection = "glide reflection"
 
 
-class SymmetryElementKind(_Ordered):
+class SymmetryElementKind(_Written, _Read, _Ordered):
     """The kind of a symmetry element, named after its defining operation (ITA 2016 Table
     1.2.3.1, pp. 20–21): a mirror, a glide line or plane, a rotation point or axis, a screw axis,
-    a rotoinversion axis or a centre of inversion, in this order.
+    a rotoinversion axis or a centre of inversion, in this order. Its value is a word of one of
+    the printed names of the kind, the same in every dimension (``mirror``, ``inversion
+    centre``); the class reads it in any case, and the names of the kind that ITA 2016 Tables
+    1.2.3.1 (p. 20) and 2.1.2.1 (p. 145) print (``mirror plane``, ``mirror line``, ``rotation
+    point``, …), without the adjective of a glide plane and the order of an axis.
 
     The crate's ``SymmetryElementKind``: <https://docs.rs/symcrys/latest/symcrys/enum.SymmetryElementKind.html>.
 
     >>> SymmetryElementKind.Mirror < SymmetryElementKind.Centre
     True
+    >>> str(SymmetryElementKind.Centre)
+    'inversion centre'
+    >>> SymmetryElementKind("Rotation Point")
+    <SymmetryElementKind.Rotation: 'rotation'>
     """
 
     _value_: str
 
     # The members, written by scripts/members.py from crates/members.txt.
-    Mirror = "Mirror"
-    Glide = "Glide"
-    Rotation = "Rotation"
-    Screw = "Screw"
-    Rotoinversion = "Rotoinversion"
-    Centre = "Centre"
+    Mirror = "mirror"
+    Glide = "glide"
+    Rotation = "rotation"
+    Screw = "screw"
+    Rotoinversion = "rotoinversion"
+    Centre = "inversion centre"
 
 
-class OperationKind(enum.Enum):
+class OperationKind(_Written, _Read):
     """The kind of a point operation (ITA 2016 Table 2.1.2.1, p. 145). In the plane an operation
     is the identity, a rotation or a reflection in a line: the inversion of the plane is the
-    rotation 2.
+    rotation 2. Its value is its name as ITA 2016 § 1.2.1 (pp. 12–13) names the type of
+    isometry, in lower case, which the class reads in any case.
 
     The crate's ``OperationKind``: <https://docs.rs/symcrys/latest/symcrys/enum.OperationKind.html>.
 
     >>> from symcrys import OperationDescription
     >>> OperationDescription("m_001", dimension=3).kind
-    <OperationKind.Reflection: 'Reflection'>
+    <OperationKind.Reflection: 'reflection'>
+    >>> str(OperationKind.Rotoinversion)
+    'rotoinversion'
     """
 
     _value_: str
 
     # The members, written by scripts/members.py from crates/members.txt.
-    Identity = "Identity"
-    Inversion = "Inversion"
-    Rotation = "Rotation"
-    Rotoinversion = "Rotoinversion"
-    Reflection = "Reflection"
+    Identity = "identity"
+    Inversion = "inversion"
+    Rotation = "rotation"
+    Rotoinversion = "rotoinversion"
+    Reflection = "reflection"
 
 
-class Sense(enum.Enum):
+class Sense(_Written, _Read):
     """The sense of a rotation or rotoinversion of order 3, 4 or 6 (ITA 2016 § 1.4.2.1, p. 50):
     ``+`` for a rotation by +360°/n, counter-clockwise seen from the tip of the axis towards the
-    origin; for a rotoinversion that of its rotation. In the plane ``+`` turns a towards b.
+    origin; for a rotoinversion that of its rotation. In the plane ``+`` turns a towards b. Its
+    value is its name, ``positive`` or ``negative``, as ITA 2016 § 1.2.1 (p. 12) names the senses
+    of rotation, which the class reads in any case.
 
     The crate's ``Sense``: <https://docs.rs/symcrys/latest/symcrys/enum.Sense.html>.
 
     >>> from symcrys import OperationDescription
     >>> OperationDescription("3-_001", dimension=3).sense
-    <Sense.Minus: 'Minus'>
+    <Sense.Minus: 'negative'>
+    >>> Sense("Positive")
+    <Sense.Plus: 'positive'>
     """
 
     _value_: str
 
     # The members, written by scripts/members.py from crates/members.txt.
-    Plus = "Plus"
-    Minus = "Minus"
+    Plus = "positive"
+    Minus = "negative"
 
 
 class TensorProperty(_Written, _Read):

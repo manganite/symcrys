@@ -202,15 +202,9 @@ fn every_frieze_group_is_as_its_page_of_part_2_prints_it() {
         assert_eq!(g.to_string(), p.symbol);
         assert_eq!(p.symbol.parse::<FriezeGroup>(), Ok(g));
         assert_eq!(g.crystal_system(), system(field("System")));
-        // The headline of p1 writes its Patterson symmetry, p211 in Table 1.2.5.1(c), short: p2.
-        let patterson = g.patterson_symmetry().to_string();
+        // The headline of p1 writes its Patterson symmetry, p211 in Table 1.2.5.1(c), as p2.
         let printed = field("Patterson symmetry");
-        assert!(
-            printed == patterson
-                || (g, printed, patterson.as_str()) == (FriezeGroup::P1, "p2", "p211"),
-            "{}: {printed}",
-            p.symbol
-        );
+        assert_eq!(printed.parse(), Ok(g.patterson_symmetry()), "{}", p.symbol);
         // The general position, first row of the table of positions, in printed order.
         let table = p.section.tables().unwrap().remove(0);
         let coordinates = &table.rows[0][table.column("Coordinates").unwrap()];
@@ -373,5 +367,24 @@ fn the_crystal_systems_and_symbols_of_the_frieze_groups_are_as_the_tables_of_cha
         // positions, of one character each, separated by single spaces.
         let spaced: Vec<String> = row[2].chars().map(String::from).collect();
         assert_eq!(g.standard_setting().full_symbol(), spaced.join(" "));
+    }
+}
+
+#[test]
+fn the_common_name_p2_reads_as_p211_and_is_not_written() {
+    // ITC Vol. E, p. 32, prints it as the Patterson symmetry of p1, which the headlines above read.
+    for text in ["p2", "p 2", " p2 "] {
+        assert_eq!(text.parse::<FriezeGroup>(), Ok(FriezeGroup::P211), "{text}");
+        assert_eq!(
+            text.parse::<Setting<FriezeGroup>>(),
+            Ok(FriezeGroup::P211.standard_setting()),
+            "{text}"
+        );
+    }
+    assert_eq!(FriezeGroup::P211.to_string(), "p211");
+    // No other short form is held as a name in common use; the subscript belongs to the symbols
+    // of Table 1.2.6.4 (pa211), and the lattice letter is lower case.
+    for text in ["pm", "pg", "pmm", "pmg", "pa2", "P2"] {
+        assert!(text.parse::<FriezeGroup>().is_err(), "{text}");
     }
 }
