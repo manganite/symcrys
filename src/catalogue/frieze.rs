@@ -22,8 +22,19 @@ use crate::math::{Matrix, Rational, Vector};
 use crate::op::{AffineOp, NonMagnetic};
 use crate::tolerances::FRIEZE_GROUP_ORDER;
 
-/// The 7 frieze groups, in the order and with the numbers of ITC Vol. E (2nd ed., 2010), Part 2;
-/// each variant is named after the symbol of the group in the setting (ab).
+/// One of the 7 frieze groups, the symmetry groups of patterns of the plane that repeat along one
+/// direction only.
+///
+/// The pattern repeats along a, and along b not at all. After the lattice letter, the symbol gives
+/// the rotation, the symmetry normal to a, and that normal to b: `p1m1` has mirror lines normal to
+/// a, `p11m` one along a. Operations, Wyckoff positions and the asymmetric unit are asked of its
+/// one setting ([`standard_setting`](Self::standard_setting)). A variant is named after the symbol,
+/// its lattice letter in upper case: `P2mg`. Made from its symbol, `"p2mg".parse()`. `Ord` compares
+/// the groups by their number.
+///
+/// # Printed source
+///
+/// ITC Vol. E, 2nd ed. (2010), Part 2 (pp. 32–38), the tables of the 7 groups.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[must_use]
 pub enum FriezeGroup {
@@ -204,13 +215,13 @@ impl FriezeGroup {
         TranslationLattice::new(&[Vector::new([1, 0])]).expect("the lattice ℤ×{0}")
     }
 
-    /// The settings: a frieze group has one, the setting (ab) the tables of Vol. E print.
+    /// The settings of the group: one, the standard setting, with the translations along a.
     #[must_use]
     pub fn settings(self) -> &'static [Setting<Self>] {
         &self.entry().settings
     }
 
-    /// The setting (ab), setting 1.
+    /// The standard setting, the only one.
     pub fn standard_setting(self) -> Setting<Self> {
         Setting {
             key: self,
@@ -218,47 +229,44 @@ impl FriezeGroup {
         }
     }
 
-    /// The setting numbered `number`: 1.
+    /// The setting with a given number: 1, the only one.
     ///
     /// # Errors
     ///
-    /// [`Error::UnknownSetting`](crate::Error::UnknownSetting) for any other number.
+    /// [`Error::UnknownSetting`](crate::Error::UnknownSetting) for a number that no setting of the
+    /// group has.
     pub fn setting(self, number: usize) -> Result<Setting<Self>> {
         crate::error::named("FriezeGroup::setting", || select(self.settings(), number))
     }
 
-    /// The setting `query` selects: the one its symbol names, or the standard setting where it
-    /// names several or the query has no symbol.
+    /// The one setting of the group, for a symbol of the group, short or full, or without one.
     ///
     /// # Errors
     ///
-    /// [`Error::Parse`](crate::Error::Parse) for a symbol that names no setting of the group.
+    /// [`Error::Parse`](crate::Error::Parse) for a symbol that is not one of the group.
     pub fn setting_with(self, query: SettingQuery<'_, Self>) -> Result<Setting<Self>> {
         crate::error::named("FriezeGroup::setting_with", || {
             super::setting_with(self, query)
         })
     }
 
-    /// The number of the group in Vol. E, 1 to 7.
+    /// The number of the group, 1 (`p1`) to 7 (`p2mg`).
     #[must_use]
     pub const fn number(self) -> u8 {
         self as u8 + 1
     }
 
-    /// The crystal system (Vol. E Table 1.2.1.3, p. 6), that of its point group: rectangular with
-    /// a reflection or glide reflection, oblique otherwise.
+    /// The crystal system: rectangular with a reflection or glide reflection, oblique otherwise.
     pub fn crystal_system(self) -> PlaneCrystalSystem {
         self.standard_setting().point_group().key().crystal_system()
     }
 
-    /// The Patterson symmetry (ITC Vol. E § 1.2.5 and Table 1.2.5.1(c), p. 8): the symmorphic
-    /// frieze group whose point group is the Laue class of the group, its point group with the
-    /// twofold rotation added: `p211` for the oblique groups, `p2mm` for the rectangular ones. A
-    /// group is symmorphic where with each operation (W, w) it holds (W, 0).
-    ///
-    /// # Panics
-    ///
-    /// Where not exactly one symmorphic frieze group has the Laue class, a fault of the crate.
+    /// The Patterson symmetry, that of the map of interatomic vectors of a structure with this
+    /// group: the symmorphic group with the lattice of the group and with its Laue class as point
+    /// group; `p211` for the oblique groups, `p2mm` for the rectangular ones.
+    // ITC Vol. E § 1.2.5 and Table 1.2.5.1(c), p. 8. A group is symmorphic where with each
+    // operation (W, w) it holds (W, 0). It panics where not exactly one symmorphic group of the
+    // family has the Laue class, a fault of the data.
     pub fn patterson_symmetry(self) -> FriezeGroup {
         *PATTERSON.get(self, affine_group::patterson_symmetry)
     }

@@ -1,6 +1,4 @@
-"""The 17 plane groups (ITA 2016 Chapter 2.2, pp. 176–192).
-
-The crate's module ``plane_groups``: <https://docs.rs/symcrys/latest/symcrys/plane_groups/index.html>.
+"""The 17 plane groups, the space groups of the plane.
 
 >>> from symcrys.plane_groups import PlaneGroup
 >>> PlaneGroup("pmg")
@@ -32,15 +30,20 @@ PlaneGroupSymbol: TypeAlias = (
 
 @_own_methods
 class PlaneGroup(_AffineGroupKey):
-    """A plane group: one of the 17 two-dimensional space groups, in ITA's order (ITA 2016
-    Chapter 2.2, pp. 176–192). A member is named after the short Hermann–Mauguin symbol of the
-    group, its lattice letter upper case, and its value is that symbol; the class makes the member
-    from any text that the crate reads as a plane group, and ``str()`` writes its symbol.
+    """One of the 17 plane groups, the space groups of the plane.
 
-    Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
-    value that is no `str`.
+    Operations, Wyckoff positions, symmetry elements and the asymmetric unit are asked of its one
+    setting (`standard_setting`).
 
-    The crate's ``PlaneGroup``: <https://docs.rs/symcrys/latest/symcrys/plane_groups/enum.PlaneGroup.html>.
+    Made from its symbol, ``PlaneGroup("p2mg")``. Read as well are the full symbol (``p1m1`` for
+    ``pm``) and the older short symbols ``pmm``, ``pmg``, ``pgg``, ``cmm``, ``p4m``, ``p4g`` and
+    ``p6m``; white space anywhere; letters in lower case. A member is named after the symbol, its
+    lattice letter in upper case (``P2mg``); ``<`` orders the groups by their number.
+
+    Raises `ParseError` for a text that is no symbol of a plane group and `TypeError` for a value
+    that is no `str`.
+
+    Printed source: ITA 2016 Chapter 2.2 (pp. 176–192), the tables of the 17 groups.
 
     >>> PlaneGroup("p4mm") is PlaneGroup.P4mm
     True
@@ -70,9 +73,8 @@ class PlaneGroup(_AffineGroupKey):
     P6mm = "p6mm"
 
     def crystal_system(self) -> PlaneCrystalSystem:
-        """The crystal system, that of its point group (ITA 2016 Table 2.1.1.1, p. 143):
-        hexagonal with a threefold or sixfold rotation, square with a fourfold one, rectangular
-        with a reflection or glide reflection, oblique otherwise.
+        """The crystal system: hexagonal with a threefold or sixfold rotation, square with a
+        fourfold one, rectangular with a reflection or glide reflection, oblique otherwise.
 
         >>> PlaneGroup.P2mg.crystal_system()
         <PlaneCrystalSystem.Rectangular: 'rectangular'>
@@ -83,9 +85,8 @@ class PlaneGroup(_AffineGroupKey):
         )
 
     def bravais_lattice(self) -> PlaneBravaisLattice:
-        """The Bravais lattice: of the Bravais lattices of the lattice system of its crystal
-        system, the centred one where the group has a centring translation, the primitive one
-        otherwise (ITA 2016 Table 2.1.1.1, p. 143).
+        """The Bravais lattice of the group: ``oc`` for ``cm`` and ``c2mm``, the primitive one of
+        its crystal system for the others.
 
         >>> PlaneGroup.C2mm.bravais_lattice()
         <PlaneBravaisLattice.Oc: 'oc'>
@@ -96,8 +97,8 @@ class PlaneGroup(_AffineGroupKey):
         )
 
     def centring_translations(self) -> list[FractionArray]:
-        """The centring translations besides (0, 0), exact fractions: (1/2, 1/2) for ``cm`` and
-        ``c2mm``, none for the others.
+        """The centring translations of the conventional cell besides (0, 0), as exact fractions:
+        (1/2, 1/2) for ``cm`` and ``c2mm``, none for the others.
 
         >>> PlaneGroup.Cm.centring_translations()
         [array([Fraction(1, 2), Fraction(1, 2)], dtype=object)]

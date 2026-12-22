@@ -1,8 +1,9 @@
-//! The 2 point groups of one dimension, `1` and `m` ≡ `-1` (ITA 2016 § 2.1.3.16, p. 172), with
-//! the types of crystal forms of one dimension, the pedion and the pinacoid. One dimension has one
-//! crystal family, one crystal system and one Bravais lattice, which need no name. Their results
-//! (operations, Wyckoff positions, site symmetries, orbits, crystal forms, descriptions of
-//! operations) are the generic types of the crate root.
+//! The 2 point groups of the line, `1` and `m`, with their types of crystal form, the pedion and
+//! the pinacoid. The line has one crystal system, one crystal family and one Bravais lattice, which
+//! have no name.
+//!
+//! Their operations, Wyckoff positions, orbits and the other results are types of the crate root
+//! ([`Setting`](crate::Setting), [`WyckoffPosition`](crate::WyckoffPosition), …).
 //!
 //! ```
 //! use symcrys::line_point_groups::LinePointGroup;

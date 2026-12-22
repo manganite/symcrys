@@ -1,4 +1,4 @@
-//! The text of a change of coordinates (P, p), as ITA prints it and in other spellings, its
+//! The text of a change of coordinates (P, p), in the concise notation and in other spellings, its
 //! matrix P and its origin shift p, and the same change made from the two.
 
 use symcrys::CoordinateChange;

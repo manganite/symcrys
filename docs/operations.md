@@ -61,11 +61,11 @@ and with a translation part.
 
 ### The text of an operation
 
-An operation is written as ITA writes a general position, by the coordinates of the image of the
+An operation is written as the triplet of a general position, the coordinates of the image of the
 point x, y, z: `-y,x-y,z+1/3`, in the plane of x, y, on the line of x. It is read in this form and
-in the spellings of print and typesetting, with an overbar over its letter, with spaces, and with
-the terms of a coordinate in any order. An operation of a magnetic group adds the image of the
-magnetic moment `[u,v,w]` after its coordinates ([Magnetic point groups, "Operations with time
+in the spellings of printed tables and of typesetting, with an overbar over its letter, with spaces,
+and with the terms of a coordinate in any order. An operation of a magnetic group adds the image of
+the magnetic moment `[u,v,w]` after its coordinates ([Magnetic point groups, "Operations with time
 reversal"](magnetic-point-groups.md#operations-with-time-reversal)). The forms that are written and
 read are stated in the conventions, ["Text form of
 operations"](conventions.md#text-form-of-operations).
@@ -127,13 +127,14 @@ integers and numbers; a component that is no such fraction throws one of the kin
 A [setting](settings.md) gives its operations and its generators as such operations: of a point
 group all of them, of a [group with translations](groups-with-translations.md) one for each class
 modulo the lattice translations of its axes, a centred group with its centring translations. Both
-lists have a fixed order. For a setting that ITC prints, the operations have the numbers (1), (2), …
-of its general position, and the generators are those selected there, without the identity and the
-lattice translations of the axes, which are listed before them: (2), (3) and (5) for the crystal
-class `-42m`, as ITA selects them for the space group `P-42m` (5th ed. (2006), p. 407), and for the
-plane group `p4gm` (ITA 2016 p. 187). The rules are stated in the conventions, of the order in
-["Operations and their order"](conventions.md#operations-and-their-order), of the generators, also
-for a setting that is not printed, in ["Settings"](conventions.md#settings).
+lists have a fixed order. For a setting that ITC prints, the operations keep the numbers (1), (2), …
+of the general position there, and the generators are those that ITC selects, without the identity
+and the lattice translations of the axes: (2), (3) and (5) for the plane group `p4gm`. A crystal
+class has no selected generators of its own; it takes the linear parts of those of its symmorphic
+space group with a primitive cell in the axes of the setting: `-42m` from P4̄2m, again (2), (3) and
+(5), and `32` with rhombohedral axes from R32. The rules are stated in the conventions, of the order
+in ["Operations and their order"](conventions.md#operations-and-their-order), of the generators,
+also for a setting that is not printed, in ["Settings"](conventions.md#settings).
 
 ```{example} operations_of_a_setting
 ```
@@ -169,11 +170,11 @@ time-reversal part.
 
 The product of two operations applies the right one first: (W₁, w₁)(W₂, w₂) = (W₁W₂, W₁w₂ + w₁). In
 general the order matters. The operation (W, w) has the inverse (W⁻¹, −W⁻¹w). The example takes the
-operations (3) and (5) of the space group P4₂/mnm in the numbering of ITA (5th ed. (2006), p. 469):
-(3)(5) is the operation (8) `-y,-x,-z`, followed by the lattice translation 0,1,1, and (5)(3) is the
-operation (7) `y,x,-z`, followed by 0,1,0. A product is given as it is and not reduced modulo the
-lattice, and so is an inverse: that of (3) is the operation (4) `y+1/2,-x+1/2,z+1/2`, followed by
-the lattice translation −1,0,−1.
+operations (3) and (5) of the space group P4₂/mnm (ITA 2006, pp. 468–469): (3)(5) is the operation
+(8) `-y,-x,-z`, followed by the lattice translation 0,1,1, and (5)(3) is the operation (7) `y,x,-z`,
+followed by 0,1,0. A product is given as it is and not reduced modulo the lattice, and so is an
+inverse: that of (3) is the operation (4) `y+1/2,-x+1/2,z+1/2`, followed by the lattice translation
+−1,0,−1.
 
 ```{example} operation_products
 ```
@@ -218,7 +219,7 @@ of `number`. An entry beyond ±(2⁵³ − 1) throws a `SymcrysError` of the kin
 
 ## What an operation is
 
-An operation is described as ITA names it: by its kind and by the data of its Seitz symbol.
+An operation is described by its kind and by the data of its Seitz symbol.
 
 ### Point operations
 
@@ -234,9 +235,10 @@ a description holds
 - whether the operation is combined with time reversal, which only an operation of a magnetic group
   can be.
 
-The text of the description is the Seitz symbol, with a prime for time reversal. The setting gives
-the axis the sign that it has in the Seitz symbols of ITA, by the rule of the conventions,
-["Axes of operations"](conventions.md#axes-of-operations).
+The text of the description is the Seitz symbol, with a prime for time reversal. Two opposite
+directions give the same axis, and the sense refers to the one chosen; the setting chooses that of
+the Seitz symbols of ITA, by the rule of the conventions, ["Axes of
+operations"](conventions.md#axes-of-operations).
 
 ```{example} point_operation_descriptions
 ```
@@ -248,24 +250,23 @@ reflection. Its description holds the description of its linear part, the locati
 element, written in the coordinates of the points of the element (`0,1/2,z` for an axis along c,
 `x,1/4,z` for a plane normal to b), and, where the kind has it, the screw or glide vector, the
 inversion point of a rotoinversion or the vector of a translation. Of the operations of the example,
-the first seven are (2), (3), (5), (9), (11), (13) and (16) of the block "Symmetry operations" of
-P4₂/mnm (ITA, 5th ed. (2006), p. 468), where ITA writes `4⁺(0,0,1/2) 0,1/2,z` for (3); the eighth is
-the translation by a.
+the first seven are (2), (3), (5), (9), (11), (13) and (16) of P4₂/mnm, where ITA writes
+`4⁺(0,0,1/2) 0,1/2,z` for (3); the eighth is the translation by a.
 
 The location is that of the operation as it is given. Followed by a lattice translation, an
 operation can have its element elsewhere, or on the same element another screw or glide vector:
 `-x,-y,z+1` is a screw rotation about the axis of `-x,-y,z`, and `-x+1,-y,z` a rotation about
-1/2,0,z. In space the element is the one ITA prints, and its coordinates are at times written
-otherwise; the conventions state the rule in ["Axes of
-operations"](conventions.md#axes-of-operations), "Locations of operations with translations".
+1/2,0,z. In space the element is that of ITA, its coordinates at times written otherwise; the
+conventions state the rule in ["Axes of operations"](conventions.md#axes-of-operations), "Locations
+of operations with translations".
 
 The settings of the plane, frieze and line groups describe their operations as well. The example
 describes operations by themselves, without a setting. No symmetry direction then tells the sign of
 an axis or a normal: it is the one with its first non-zero component positive. In the plane this
-gives the Seitz symbol of print, in space at times the opposite axis with the opposite sense:
-`z,-x,-y` is `3-_1-11` described by itself, and `3+_-11-1`, the symbol of ITA 2016 Table 1.4.2.1 (p.
-52), described by the setting of `m-3m`. The axes and normals of the seven operations of P4₂/mnm
-have a positive first non-zero component in print as well, so that their symbols agree.
+gives the Seitz symbol of ITA, in space at times the opposite axis with the opposite sense:
+`z,-x,-y` is `3-_1-11` described by itself, and `3+_-11-1`, as in ITA, described by the setting of
+`m-3m`. The axes and normals of the seven operations of P4₂/mnm have a positive first non-zero
+component in ITA as well, so that their symbols agree.
 
 ```{example} affine_operation_descriptions
 ```
@@ -321,15 +322,15 @@ matrix of fractions whose determinant is not zero, and p a column of fractions.
 
 ### The text of a change
 
-A change is written in the concise notation of ITA (2016, p. 83): the new basis vectors in the old
-ones, then the origin shift, `a-b,a+b,2c;0,0,1/2`. The basis vectors are the columns of P, whereas
-the coordinates of an operation are the rows of W. A change is read in this form, and also as print
-varies it: without the shift, which is then 0, in parentheses, with overbars, and with a fraction
-before each term. The shift is also read from decimals, `a,b,c;0,0,0.25`, nearly as from
-[floating-point numbers](#reading-floating-point-numbers) below; how the two differ is stated under
-["Fractions written to rounding"](conventions.md#fractions-written-to-rounding), "A text and
-floating point". The basis vectors have no decimals. The forms are stated in the conventions, ["Text
-form of changes of coordinates"](conventions.md#text-form-of-changes-of-coordinates).
+A change is written in the concise notation of ITA: the new basis vectors in the old ones, then the
+origin shift, `a-b,a+b,2c;0,0,1/2`. The basis vectors are the columns of P, whereas the coordinates
+of an operation are the rows of W. A change is read in this form, and also in its printed variants:
+without the shift, which is then 0, in parentheses, with overbars, and with a fraction before each
+term. The shift is also read from decimals, `a,b,c;0,0,0.25`, nearly as from [floating-point
+numbers](#reading-floating-point-numbers) below; how the two differ is stated under ["Fractions
+written to rounding"](conventions.md#fractions-written-to-rounding), "A text and floating point".
+The basis vectors have no decimals. The forms are stated in the conventions, ["Text form of changes
+of coordinates"](conventions.md#text-form-of-changes-of-coordinates).
 
 ```{example} change_text
 ```
@@ -339,13 +340,13 @@ form of changes of coordinates"](conventions.md#text-form-of-changes-of-coordina
 One change followed by another is one change. The second is given in the coordinates that the first
 leads to: (P, p) followed by (P′, p′) is (PP′, p + Pp′). Changes are composed from left to right,
 the first step first, whereas the product of two operations applies the right one first. A change
-whose steps are known is composed of them. The example is that of ITA 2016, § 1.5.2.5 (pp. 86–87):
-germanium telluride, GeTe, is cubic at high temperature, of the space group `Fm-3m`, and in its
-ferroelectric phase rhombohedral, of `R3m`, described with hexagonal axes. The change leads from the
-cubic cell to its primitive cell, a rhombohedral cell with α = 60°, and from there to the [triple
-hexagonal cell R₁](lattices.md#the-cells-of-the-bravais-lattices), obverse setting (ITA 2016 Table
-1.5.1.1, pp. 77–78), with the origin moved by −1/4,−1/4,−1/4 in the cubic axes, which therefore is
-the first step. The inverse, the change back, is (P⁻¹, −P⁻¹p) (ITA 2016 eq. (1.5.1.7), p. 83).
+whose steps are known is composed of them. The example is worked out in ITA 2016 § 1.5.2.5
+(pp. 86–87) as well: germanium telluride, GeTe, is cubic at high temperature, of the space group
+`Fm-3m`, and in its ferroelectric phase rhombohedral, of `R3m`, described with hexagonal axes. The
+change leads from the cubic cell to its primitive cell, a rhombohedral cell with α = 60°, and from
+there to the [triple hexagonal cell R₁](lattices.md#the-cells-of-the-bravais-lattices), obverse
+setting, with the origin moved by −1/4,−1/4,−1/4 in the cubic axes, which therefore is the first
+step. The inverse, the change back, is (P⁻¹, −P⁻¹p).
 
 ```{example} change_composition
 ```
@@ -369,11 +370,10 @@ face (001) of the new cell.
 ### Operations
 
 An operation (W, w) is in the new coordinate system the operation with the parts W′ = QWP and w′ =
-Q(w + (W − I)p). The example changes operations with a new basis and with a new origin, as ITA 2016
-does in § 1.5.3.2 (pp. 89–90): the operations (2) and (4) of P2₁/c from the unique axis b to the
-unique axis c, where the symbol is P112₁/a, and two generators of I4₁/amd from origin choice 1 to
-origin choice 2. From the new origin p an operation has the translation part zero exactly where it
-fixes p.
+Q(w + (W − I)p). The example changes operations with a new basis and with a new origin (ITA 2016
+§ 1.5.3.2, pp. 89–90): the operations (2) and (4) of P2₁/c from the unique axis b to the unique axis
+c, where the symbol is P112₁/a, and two generators of I4₁/amd from origin choice 1 to origin choice
+2. From the new origin p an operation has the translation part zero exactly where it fixes p.
 
 ```{example} changed_operations
 ```
@@ -561,3 +561,11 @@ The types of this chapter in the reference of each language:
 | The description of an operation with a translation part | <a href="rust/symcrys/struct.AffineOperationDescription.html">`AffineOperationDescription`</a> | {py:class}`~symcrys.AffineOperationDescription` | <a href="ts/classes/AffineOperationDescription.html">`AffineOperationDescription`</a> |
 | A change of coordinates                                 | <a href="rust/symcrys/struct.CoordinateChange.html">`CoordinateChange`</a>                     | {py:class}`~symcrys.CoordinateChange`           | <a href="ts/classes/CoordinateChange.html">`CoordinateChange`</a>                     |
 | A Cartesian operation                                   | <a href="rust/symcrys/struct.CartesianOp.html">`CartesianOp`</a>                               | {py:class}`~symcrys.CartesianOp`                | <a href="ts/classes/CartesianOp.html">`CartesianOp`</a>                               |
+
+## Sources
+
+- **Kinds of operations:** ITA 2016 § 1.2.1 (pp. 12–13); their Seitz symbols, § 1.4.2 (pp. 50–53).
+- **The selected generators of the examples:** ITA 2006, pp. 407 (P4̄2m) and 519 (R32); ITA 2016,
+  p. 187 (p4gm).
+- **Changes of coordinates:** ITA 2016 §§ 1.5.1 and 1.5.2 (pp. 75–87), with the concise notation on
+  p. 83; the cells of the lattices, Table 1.5.1.1 (pp. 77–80).
