@@ -22,8 +22,9 @@ export function reciprocalInput(value: unknown, name: string, operation: string)
   return arrayInput(value, name, `${name} must be an instance of Hkl or an array`, operation);
 }
 
+// `crates/MAPPING.md`, decision 8.
 /** The kind of a point that a caller passes to `operation`, exact where its coordinates are
- * `Rational`s, in floating point where they are numbers (decision 8), and its input: a
+ * `Rational`s, in floating point where they are numbers, and its input: a
  * `TypeError` for a value that is no array, or a mix. Every question of a point reads it here. */
 export function pointInput(value: unknown, operation: string): ['exact' | 'float', Float64Array] {
   return arrayInput(value, 'the point', 'the point must be an array', operation) as ['exact' | 'float', Float64Array];

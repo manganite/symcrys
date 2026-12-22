@@ -69,12 +69,12 @@ where
     Group::new(&ops).of(operation)
 }
 
-/// A group with translations of a caller (`crates/MAPPING.md`, rule Q): the group that its
-/// operations, affine operations (W, w) without time reversal, generate modulo the lattice ℤᴺ,
-/// closed once when it is made. Its elements are `reduced_operations`, to which the indices of
-/// the site symmetries and orbits of points refer; the questions of lattice directions and faces
-/// are asked of its point group (`point_group_map`). Two groups are equal where the caller gave
-/// the same operations. The crate's ``AffineGroup``, with its print sources:
+/// A group with translations of a caller, an immutable object: the group that its operations,
+/// affine operations (W, w) without time reversal, generate modulo the lattice ℤᴺ, closed once
+/// when it is made, so that no question closes it again. Its elements are `reduced_operations`, to
+/// which the indices of the site symmetries and orbits of points refer; the questions of lattice
+/// directions and faces are asked of its point group (`point_group_map`). Two groups are equal
+/// where the caller gave the same operations. The crate's ``AffineGroup``, with its print sources:
 /// <https://docs.rs/symcrys/latest/symcrys/struct.AffineGroup.html>.
 ///
 /// >>> from fractions import Fraction

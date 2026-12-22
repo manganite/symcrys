@@ -17,6 +17,8 @@ test('the constants are those of the crate', () => {
   assert.equal(tolerances.CALLER_GROUP_ORDER, 240);
   assert.equal(tolerances.WRITTEN_FRACTION_DENOMINATOR, 1000);
   assert.equal(tolerances.WRITTEN_FRACTION_EPSILON, 1e-9);
+  assert.equal(tolerances.WRITTEN_TRANSLATION_DENOMINATOR, 24);
+  assert.equal(tolerances.WRITTEN_TRANSLATION_PLACES, 3);
   assert.equal(tolerances.FLAT_CELL_RATIO, 1e-6);
   assert.equal(tolerances.HALF_LEAST_DISTANCE, Math.SQRT2 / 6);
   assert.equal(tolerances.EXACT_GROUP_PASSES, 50);
@@ -27,7 +29,7 @@ test('the constants are those of the crate', () => {
   assert.equal(tolerances.LARGEST_EXACT_COUNT, Number.MAX_SAFE_INTEGER);
   assert.equal(tolerances.OPERATIONS_TOLERANCE_BOUND, tolerances.HALF_LEAST_DISTANCE);
   assert.equal(tolerances.DIRECTIONS_TOLERANCE_BOUND, 1);
-  assert.equal(Object.keys(tolerances).length, 20);
+  assert.equal(Object.keys(tolerances).length, 22);
 });
 
 test('the namespace is frozen', () => {

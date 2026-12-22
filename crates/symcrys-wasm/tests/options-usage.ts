@@ -27,6 +27,7 @@ const absent = undefined;
 SymOp.parse('x', { affine: absent, magnetic: absent });
 SymOp.identity(1, { affine: absent, magnetic: absent });
 new SymOp([[1]], absent, { timeReversal: absent });
+SymOp.read([[1]], [0], { timeReversal: absent });
 new CartesianOp([[1]], { timeReversal: absent });
 new CartesianOp([[1]]).describe({ tolerance: absent });
 new OrthogonalMatrix([[1]], { tolerance: absent });

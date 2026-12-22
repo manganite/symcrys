@@ -679,10 +679,24 @@ impl FromEntry for f64 {
     fn from_entry(entry: Entry, place: Place<'_>) -> Result<Self> {
         match entry {
             Entry::Float(x) => Ok(x),
-            // Rounded to the nearest `f64`, ties to even, as Python converts an `int` to a
-            // `float` and NumPy an array of `int` and `float`.
-            #[allow(clippy::cast_precision_loss)]
-            Entry::Integer(n) => Ok(n as f64),
+            // An integer that a `float` holds; any other is refused, never rounded (rule N).
+            Entry::Integer(n) => {
+                #[allow(clippy::cast_precision_loss)]
+                let x = n as f64;
+                #[allow(clippy::cast_possible_truncation)]
+                let exact = x as i128 == i128::from(n);
+                if exact {
+                    return Ok(x);
+                }
+                Err(Refusal::Overflow {
+                    operation: place.operation,
+                    message: format!(
+                        "{}: {place} is {n}, an integer beyond 2**53 that no float holds: pass a \
+                         float",
+                        place.operation
+                    ),
+                })
+            }
             Entry::Fraction(_) => Err(Refusal::Type(format!(
                 "{}: {place} must be a float or an int, not fractions.Fraction",
                 place.operation

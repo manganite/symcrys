@@ -1,7 +1,9 @@
-"""The base of the classes of the enumerations of the crate whose variants carry data
-(``crates/MAPPING.md``, rule D): a class with one immutable subclass per variant, nested in it,
-matched with ``match`` by the fields of the variant (``__match_args__``).
+"""The base of the classes of the enumerations of the crate whose variants carry data: a class with
+one immutable subclass per variant, nested in it, matched with ``match`` by the fields of the
+variant (``__match_args__``).
 """
+
+# The rule of these classes: `crates/MAPPING.md`, rule D.
 
 from __future__ import annotations
 

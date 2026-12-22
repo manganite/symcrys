@@ -15,6 +15,7 @@ use std::hash::Hash;
 use crate::basis::{CoordinateChange, Hkl, Uvw};
 use crate::error::{Error, Result};
 use crate::math::exact;
+use crate::math::fraction::{Decimal, written_translation};
 use crate::math::matrix::assert_small;
 use crate::math::{Matrix, Rational, Real, Vector};
 
@@ -509,6 +510,48 @@ impl<const N: usize, T: TimeReversal> PointOp<N, T> {
 }
 
 impl<const N: usize, T: TimeReversal> AffineOp<N, T> {
+    /// The operation (W, w) with its time-reversal part, w read from floating point, as other
+    /// programs give the operations of a space group: each component is a multiple of 1/24, as
+    /// a decimal exactly (0.5) or rounded to three places or more (0.333 and 0.3333333333333333 are
+    /// 1/3); a component computed in binary64 (0.33333333333333337) is within 10⁻⁹ of one
+    /// (`docs/conventions.md`, "Translations written as decimals"). The places of a number are
+    /// those of the shortest decimal that is read as it. Any other translation is given exactly
+    /// ([`new`](SymOp::new)).
+    ///
+    /// ```
+    /// use symcrys::{AffineOp, Matrix, NonMagnetic, Vector};
+    ///
+    /// let w = Matrix::new([[0, -1, 0], [1, -1, 0], [0, 0, 1]]);
+    /// let screw = AffineOp::read(w, Vector::new([0.0, 0.0, 0.333333]), NonMagnetic)?;
+    /// assert_eq!(screw.to_string(), "-y,x-y,z+1/3");
+    /// # Ok::<(), symcrys::Error>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// Those of [`new`](SymOp::new) for W, whatever w; [`Error::NotFinite`] for a component that is
+    /// not finite; [`Error::NotWrittenTranslation`] for one that is no multiple of 1/24 as above;
+    /// [`Error::Overflow`] for one that does not fit.
+    pub fn read(
+        linear: Matrix<i64, N>,
+        translation: Vector<f64, N>,
+        time_reversal: T,
+    ) -> Result<Self> {
+        crate::error::named("AffineOp::read", || {
+            let mut op = Self::new(linear, Vector::zero(), time_reversal)?;
+            for (component, &value) in translation.components().iter().enumerate() {
+                op.translation[component] = written_translation(Decimal::from_f64(value)?)?.ok_or(
+                    Error::NotWrittenTranslation {
+                        operation: OPERATION,
+                        component,
+                        value,
+                    },
+                )?;
+            }
+            Ok(op)
+        })
+    }
+
     /// The operation in the coordinate system the change (P, p) leads to:
     /// W′ = P⁻¹WP, w′ = P⁻¹(w + (W − I)p) (ITA 2016 § 1.5.2, eqs. (1.5.2.12) and (1.5.2.13), p.
     /// 84), the time reversal kept.

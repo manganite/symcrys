@@ -97,6 +97,19 @@ export const parsedGlide: AffineOperationDescription = SymOp.parse('-x,y+1/2', {
 export const parsedGlideStated: AffineOperationDescription = SymOp.parse('-x,y+1/2', { affine: true, magnetic: false }).describe();
 declare const chosen: boolean;
 type AnyPart = readonly Rational[] | undefined;
+const r1 = SymOp.read([[-1, 0], [0, 1]], [0, 0.5], { timeReversal: true });
+const r2 = SymOp.read([[-1, 0], [0, 1]], [0, 0.5]);
+const r3 = SymOp.read([[-1, 0], [0, 1]], [0, 0.5], { timeReversal: chosen });
+declare const reversing: boolean | undefined;
+const r4 = SymOp.read([[-1, 0], [0, 1]], [0, 0.5], { timeReversal: reversing });
+export const readKinds: [
+  Equal<typeof r1, AffineOp<boolean>>,
+  Equal<typeof r2, AffineOp>,
+  Equal<typeof r3, AffineOp<boolean>>,
+  Equal<typeof r4, AffineOp<boolean | undefined>>,
+] = [true, true, true, true];
+// @ts-expect-error: a translation read from floating point is of numbers.
+SymOp.read([[1]], [Rational.ZERO]);
 const p1 = SymOp.parse('-x,y+1/2,-1', { affine: true, magnetic: true });
 const p2 = SymOp.parse('-x,y+1/2', { affine: true, magnetic: false });
 const p2a = SymOp.parse('-x,y+1/2', { affine: true });
@@ -180,6 +193,16 @@ SymOp.parse('-x,y').describe();
 SymOp.parse('-x,y+1/2', { affine: true, magnetic: chosen }).describe();
 // @ts-expect-error: a time reversal is a boolean.
 new SymOp([[1]], undefined, { timeReversal: 'yes' });
+// @ts-expect-error: the time reversal is an option of the options object, no argument of its own.
+new SymOp([[1]], undefined, true);
+// @ts-expect-error: a number is no options object.
+new SymOp([[1]], undefined, 5);
+// @ts-expect-error: nor is a string.
+new SymOp([[1]], undefined, 'true');
+// @ts-expect-error: nor is an array.
+new SymOp([[1]], undefined, [true]);
+// @ts-expect-error: the options have no option of another name.
+new SymOp([[1]], undefined, { magnetic: true });
 // @ts-expect-error: without the option the operation is no operation of a magnetic group.
 export const notMagnetic: PointOp<boolean> = SymOp.parse('-x,y');
 // @ts-expect-error: without the option the identity is no operation of a magnetic group.

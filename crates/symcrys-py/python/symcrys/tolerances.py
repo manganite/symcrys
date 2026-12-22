@@ -1,8 +1,9 @@
 """The numeric bounds of the crate that a caller meets in a result or an error, read from the crate
 when the package is imported: the largest orders of the groups of each family, the bounds of the
-fractions written to rounding, of the group made exact of a caller's Cartesian operations and of
-degenerate cells, and the bound of each kind of tolerance, below which a tolerance of that kind
-says something. The default of every tolerance is `symcrys.EPSILON`.
+fractions written to rounding and of the translations of operations written as decimals, of the
+group made exact of a caller's Cartesian operations and of degenerate cells, and the bound of each
+kind of tolerance, below which a tolerance of that kind says something. The default of every
+tolerance is `symcrys.EPSILON`.
 
 The crate's module ``tolerances``: <https://docs.rs/symcrys/latest/symcrys/tolerances/index.html>.
 
@@ -36,6 +37,8 @@ from symcrys._native import (
     SYMMETRY_ELEMENT_COUNT,
     WRITTEN_FRACTION_DENOMINATOR,
     WRITTEN_FRACTION_EPSILON,
+    WRITTEN_TRANSLATION_DENOMINATOR,
+    WRITTEN_TRANSLATION_PLACES,
 )
 
 __all__ = [
@@ -59,4 +62,6 @@ __all__ = [
     "SYMMETRY_ELEMENT_COUNT",
     "WRITTEN_FRACTION_DENOMINATOR",
     "WRITTEN_FRACTION_EPSILON",
+    "WRITTEN_TRANSLATION_DENOMINATOR",
+    "WRITTEN_TRANSLATION_PLACES",
 ]

@@ -668,6 +668,16 @@ def test_the_refusals_of_the_crate_are_its_errors() -> None:
     with pytest.raises(symcrys.NotWrittenFractionError) as not_written:
         CoordinateChange.read([[1.0]], [0.123456])
     assert (not_written.value.component, not_written.value.value) == (0, 0.123456)
+    # A third rounded to three decimals: one within the tolerance in P, refused as a shift.
+    assert CoordinateChange.read([[0.333]], [0.0], tolerance=1e-3).linear_part() == Fraction(1, 3)
+    with pytest.raises(symcrys.NotRationalError, match="may be 1/3, rounded, or 333/1000"):
+        CoordinateChange.read([[0.333]], [0.0])
+    with pytest.raises(symcrys.NotWrittenFractionError, match="may be 1/3, rounded, or 333/1000"):
+        CoordinateChange.read([[1.0]], [0.333])
+    # The shift of a text as a decimal, by the same rule.
+    assert str(CoordinateChange.parse("a,b;0.25,0.3333333333")) == "a,b;1/4,1/3"
+    with pytest.raises(symcrys.ParseError, match="0.667 may be 2/3, rounded, or 667/1000"):
+        CoordinateChange.parse("a,b;0,0.667")
     with pytest.raises(symcrys.NotFiniteError) as not_finite:
         CoordinateChange.read([[math.inf]], [0.0])
     assert not_finite.value.operation == "CoordinateChange.read"

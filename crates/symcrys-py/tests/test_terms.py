@@ -1,7 +1,8 @@
 """The texts of the package speak the terms of Python (GUIDE.md §5, "Documentation"): the
 docstrings of what it documents, its stubs and the texts it writes itself, in the layer and in the
-native module (its refusals), name no item, type or spelling of Rust. The texts of the crate are
-held by the crate's own test (`src/error/tests/items_of_rust.rs`).
+native module (its refusals), name no item, type or spelling of Rust, and the docstrings and the
+strings of the layer and the stubs name no document for the development of the bindings. The texts
+of the crate are held by the crate's own test (`src/error/tests/items_of_rust.rs`).
 """
 
 from __future__ import annotations
@@ -35,6 +36,10 @@ RUST = [
 ]
 
 
+# What names a document for the development of the bindings, or a rule or a decision of one.
+DEVELOPMENT = re.compile(r"\b(?:MAPPING|GUIDE|CLAUDE)\.md\b|\brules? [A-Z]\b|\bdecisions? \d")
+
+
 def spellings_of_rust(text: str) -> list[str]:
     """The spellings of Rust in `text`, each as what it is and the line where it stands."""
     found = []
@@ -43,6 +48,20 @@ def spellings_of_rust(text: str) -> list[str]:
             m = pattern.search(line)
             if m is not None:
                 found.append(f"{what} ({m.group(0)}): {line.strip()}")
+    return found
+
+
+def strings_of_the_layer() -> list[tuple[str, str]]:
+    """Every string of the modules of the layer and of the stubs, docstrings included, with the
+    name of its file."""
+    found = []
+    for entry in sorted(resources.files("symcrys").iterdir(), key=lambda e: e.name):
+        if not entry.name.endswith((".py", ".pyi")):
+            continue
+        tree = ast.parse(entry.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Constant) and isinstance(node.value, str):
+                found.append((entry.name, node.value))
     return found
 
 
@@ -56,16 +75,19 @@ def test_the_docstrings_name_no_item_of_rust() -> None:
 
 
 def test_the_stubs_and_the_layer_name_no_item_of_rust() -> None:
-    # Every string of the modules of the layer and of the stubs, docstrings included.
-    found = []
-    package = resources.files("symcrys")
-    for entry in sorted(package.iterdir(), key=lambda e: e.name):
-        if not entry.name.endswith((".py", ".pyi")):
-            continue
-        tree = ast.parse(entry.read_text(encoding="utf-8"))
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Constant) and isinstance(node.value, str):
-                found += [f"{entry.name}: {s}" for s in spellings_of_rust(node.value)]
+    found = [
+        f"{file}: {s}" for file, string in strings_of_the_layer() for s in spellings_of_rust(string)
+    ]
+    assert not found, "\n".join(found)
+
+
+def test_the_docstrings_and_the_layer_name_no_document_for_the_development() -> None:
+    texts = [(name, item.__doc__ or "") for name, item, _ in documented()]
+    found = [
+        f"{name}: {m.group(0)}"
+        for name, text in texts + strings_of_the_layer()
+        for m in DEVELOPMENT.finditer(" ".join(text.split()))
+    ]
     assert not found, "\n".join(found)
 
 

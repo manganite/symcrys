@@ -231,10 +231,9 @@ fn other_texts_are_refused_with_what_is_wrong() {
         message("a+1/2,b,c")
     );
     assert!(message("a+a,b,c").contains("; a stands twice in a+a"));
-    assert!(message("a+0b,b,c").contains("; a+0b has a term that is zero"));
-    assert!(message("0(a+b),b,c").contains("; 0(a+b) has a term that is zero"));
-    assert!(message("a,b,c;0,-0,0").contains("; -0 has a term that is zero"));
-    assert!(message("a,b,c;0,0/2,0").contains("; 0/2 has a term that is zero"));
+    assert!(message("a+0b,b,c").contains("; a+0b has a coefficient that is zero"));
+    assert!(message("0(a+b),b,c").contains("; 0(a+b) has a coefficient that is zero"));
+    assert_eq!(read::<3>("a,b,c;0.000,-0,0/2"), read::<3>("a,b,c"));
     assert!(
         read::<2>("a,c")
             .unwrap_err()
@@ -266,6 +265,70 @@ fn other_texts_are_refused_with_what_is_wrong() {
             .to_string()
             .ends_with("such as 1/2(a+b),b;0,1/2")
     );
+}
+
+#[test]
+fn a_shift_is_read_from_decimals_as_from_floating_point() {
+    for (text, fractions) in [
+        ("a,b,c;0.5,0,-0.25", "a,b,c;1/2,0,-1/4"),
+        ("a,b,c;0.3333333333,0.666666667,0", "a,b,c;1/3,2/3,0"),
+        // With the places written, 0.330 is no rounding of 1/3.
+        ("a,b,c;0.330,0.1700,0.0", "a,b,c;33/100,17/100,0"),
+        (
+            "(a\u{2212}b,a+b,2c; 0.3, 1.0, 0.142857143)",
+            "a-b,a+b,2c;3/10,1,1/7",
+        ),
+    ] {
+        assert_eq!(read::<3>(text), read::<3>(fractions), "{text}");
+        assert!(read::<3>(text).is_ok(), "{text}");
+    }
+    let message = |t: &str| read::<1>(t).unwrap_err().to_string();
+    // A rounded third or sixth may be that or the decimal.
+    for (number, sixth, decimal) in [
+        ("0.333", "1/3", "333/1000"),
+        ("-0.67", "-2/3", "-67/100"),
+        ("1.167", "7/6", "1167/1000"),
+    ] {
+        let refused = message(&format!("a;{number}"));
+        assert!(
+            refused.ends_with(&format!(
+                "; {number} may be {sixth}, rounded, or {decimal}: write the one that is meant as \
+                 a fraction"
+            )),
+            "{refused}"
+        );
+    }
+    let refused = message("a;0.3333");
+    assert!(
+        refused.ends_with(
+            "; 0.3333 is no fraction written to rounding, within 1e-9 of a fraction with a \
+             denominator of at most 1000 (1/4 written as 0.25, 1/3 to ten digits as \
+             0.3333333333): write any other number as a fraction"
+        ),
+        "{refused}"
+    );
+    // The numbers of a basis vector are integers and fractions.
+    for (text, number) in [
+        ("0.5a;0", "0.5"),
+        ("0.5(a);0", "0.5"),
+        ("-1.5a;0", "-1.5"),
+        ("(a)/2.0;0", "2.0"),
+    ] {
+        let refused = message(text);
+        assert!(
+            refused.contains(&format!("; {number} is a decimal, where a number is")),
+            "{refused}"
+        );
+    }
+    for beyond in ["a;9223372036854775808.0", "a;9000000000000000000.5"] {
+        assert_eq!(
+            read::<1>(beyond),
+            Err(Error::Overflow {
+                operation: "CoordinateChange::from_str"
+            }),
+            "{beyond}"
+        );
+    }
 }
 
 #[test]

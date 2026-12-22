@@ -1,14 +1,16 @@
-"""The base of the keys of the families (`crates/MAPPING.md`, rule K).
+"""The base of the keys of the families.
 
 A key is an `enum.Enum` whose members are named as the variants of the crate and whose values are
 the symbols that the crate writes; its members are written into the module of its family by
 ``scripts/members.py`` from ``crates/members.txt``, in the order of ``ALL`` of the crate. The class
 makes a key from its symbol and from any other text that the crate reads as a key of its family,
 ``str()`` writes its symbol, and ``<``, ``<=``, ``>`` and ``>=`` are the crate's order of the keys.
-A key crosses into the native module as its position in ``ALL``, the position of the member in
-its class (decision 23); the methods of a key are those of the crate, which the native module
-answers for the key at that position.
+A key crosses into the native module as its position in ``ALL``, the position of the member in its
+class; the methods of a key are those of the crate, which the native module answers for the key at
+that position.
 """
+
+# The rule of the keys: `crates/MAPPING.md`, rule K and decision 23.
 
 from __future__ import annotations
 

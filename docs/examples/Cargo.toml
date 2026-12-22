@@ -109,6 +109,12 @@ test = false
 doctest = false
 
 [[bin]]
+name = "operations_in_decimals"
+path = "operations_in_decimals.rs"
+test = false
+doctest = false
+
+[[bin]]
 name = "operations_of_a_setting"
 path = "operations_of_a_setting.rs"
 test = false

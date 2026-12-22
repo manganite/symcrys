@@ -131,10 +131,11 @@ export type LineGroupSymbol = 'p1' | 'pm';
  * ({@link FAMILIES}). */
 export type Family = keyof typeof FAMILIES;
 
+// `crates/MAPPING.md`, rule X.
 /** The argument `name` of `operation` that is to be a key of the class `type`: a `TypeError` for a
  * value that is no instance of the class, and for an instance that is none of its singletons,
  * which a caller makes only by forging one (`Object.create(CrystalClass.prototype)`), a value of
- * the wrong type as well (rule X). */
+ * the wrong type as well. */
 export function keyArgument<K>(
   value: unknown,
   type: Function & { readonly prototype: K },
@@ -3064,10 +3065,11 @@ export const MAGNETIC_FAMILIES: readonly Family[] = ofKinds('magnetic');
 /** The families of the groups with translations. */
 export const AFFINE_FAMILIES: readonly Family[] = ofKinds('affine');
 
+// `crates/MAPPING.md`, decision 23.
 /** The families whose keys have settings: every kind but `subset`, the black-and-white point
  * groups, whose key has none. It exists for the functions that read a setting in a family a
  * caller names by its class (`Setting.parse`, `Setting.fromJSON`), which refuse the subset in the
- * layer before the native module is called (decision 23). */
+ * layer before the native module is called. */
 export const SETTING_FAMILIES: readonly Family[] = Object.freeze(
   ALL_FAMILIES.filter((f) => FAMILIES[f].kind !== 'subset'),
 );
@@ -3135,10 +3137,11 @@ export function familyOf(key: CatalogueKey): Family {
   return found[0];
 }
 
+// `crates/MAPPING.md`, decision 23.
 /** The family of the class of keys that a caller passes to `operation`, one of `families`: a
  * `TypeError` for a value that is no class of keys, or the class of another family, before the
- * native module is called (`crates/MAPPING.md`, decision 23). Every function of the layer that
- * takes a class of keys reads it here, in one text. */
+ * native module is called. Every function of the layer that takes a class of keys reads it here, in
+ * one text. */
 export function familyOfType(type: unknown, families: readonly Family[], operation: string): Family {
   const found = CLASSES.find(([, t]) => t === type);
   if (found === undefined) {

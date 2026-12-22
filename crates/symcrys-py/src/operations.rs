@@ -10,8 +10,8 @@ use symcrys::{
 };
 
 use crate::boundary::{
-    GivenAs, Kind, MatrixInput, Of, Place, Refusal, Result, Takes, VectorInput, count, dimension,
-    flag, matrix_result, object, reduced, remedy, text, vector_result,
+    GivenAs, Kind, MatrixInput, Of, Place, Refusal, Result, Takes, VectorInput, by_dimension,
+    count, dimension, flag, matrix_result, object, reduced, remedy, text, vector_result,
 };
 use crate::change::{Any as AnyChange, CoordinateChange, OfDimension};
 use crate::descriptions::AffineOperationDescription;
@@ -223,6 +223,28 @@ where
         .into())
 }
 
+/// The affine operation that the crate reads from floating point, of the dimension `N` and the
+/// kind that the time reversal given states.
+fn read<const N: usize>(
+    linear: MatrixInput<'_>,
+    translation: VectorInput<'_>,
+    time_reversal: Option<bool>,
+    operation: &'static str,
+) -> Result<AnyOp>
+where
+    AffineOp<N>: Into<AnyOp>,
+    AffineOp<N, Magnetic>: Into<AnyOp>,
+{
+    let w = linear.matrix::<i64, N>(THE_OPERATION)?;
+    let t = translation.vector::<f64, N>(THE_OPERATION)?;
+    Ok(match time_reversal {
+        None => AffineOp::read(w, t, NonMagnetic).of(operation)?.into(),
+        Some(reverses) => AffineOp::read(w, t, Magnetic(reverses))
+            .of(operation)?
+            .into(),
+    })
+}
+
 /// The identity of the dimension `N` and the kind `T`, `W`.
 fn identity<const N: usize, T: Reversal, W: Translation<N>>() -> AnyOp
 where
@@ -374,7 +396,7 @@ impl SymOp {
     /// >>> str(SymOp([[0, -1], [1, 0]]))
     /// '-y,x'
     /// >>> str(SymOp([[-1]], time_reversal=True))
-    /// '-x,-1'
+    /// '-x [-u]'
     #[new]
     #[pyo3(signature = (linear, translation = None, *, time_reversal = None))]
     fn new(
@@ -403,6 +425,42 @@ impl SymOp {
         .map(Self)
     }
 
+    /// The affine operation of the linear part `linear`, an integer matrix as the constructor takes
+    /// it, and a `translation` in floating point, an array-like of `float`, as other programs give
+    /// the operations of a space group; with a `time_reversal`, as in the constructor, an operation
+    /// of a magnetic group. Each component of the translation is a multiple of 1/24, exactly
+    /// (0.5) or rounded to three decimals or more (0.333 and 0.3333333333333333 are 1/3); any other
+    /// translation is given exactly, as a `Fraction`, to the constructor.
+    ///
+    /// Raises as the constructor for `linear` and `time_reversal`, `NotWrittenTranslationError` for
+    /// a component of the translation that is no such multiple, `NotFiniteError` for one that is
+    /// not finite, `OverflowError` for one that does not fit, `ValueError` for a translation of
+    /// another length, and `TypeError` for an entry that is no `float` or `int`.
+    ///
+    /// >>> str(SymOp.read([[0, -1, 0], [1, -1, 0], [0, 0, 1]], [0.0, 0.0, 0.333333]))
+    /// '-y,x-y,z+1/3'
+    /// >>> str(SymOp.read([[-1]], [0.5], time_reversal=True))
+    /// '-x+1/2 [-u]'
+    #[staticmethod]
+    #[pyo3(signature = (linear, translation, *, time_reversal = None))]
+    fn read(
+        linear: &Bound<'_, PyAny>,
+        translation: &Bound<'_, PyAny>,
+        time_reversal: Option<&Bound<'_, PyAny>>,
+    ) -> Result<Self> {
+        const OPERATION: &str = "SymOp.read";
+        let place = Place::argument(OPERATION, "linear");
+        let linear = MatrixInput::read(linear, place, Takes::Integer)?;
+        let n = dimension(linear.len(), place, GivenAs::Rows)?;
+        let place = Place::argument(OPERATION, "translation");
+        let translation = VectorInput::read(translation, place, Takes::Real)?;
+        let time_reversal = time_reversal
+            .filter(|t| !t.is_none())
+            .map(|t| flag(t, Place::argument(OPERATION, "time_reversal")))
+            .transpose()?;
+        by_dimension!(n, read(linear, translation, time_reversal, OPERATION)).map(Self)
+    }
+
     /// The identity of the dimension `dimension`, 1, 2 or 3, of the kind the options state: an
     /// affine operation with `affine`, one of a magnetic group with `magnetic`, which does not
     /// reverse time; absent, a point operation without time reversal.
@@ -429,7 +487,8 @@ impl SymOp {
 
     /// The operation that the crate reads from `text` (``x,-y,z+1/2``, ``-x,y,-z [u,-v,w]``) as the
     /// kind the options state, as `identity` states it, of the dimension of the text: the first of
-    /// the dimensions 1, 2 and 3 in which the crate reads it as that kind.
+    /// the dimensions 1, 2 and 3 in which the crate reads it as that kind. The translation part is
+    /// also read from decimals, by the rule of `read`: ``z+0.333`` is ``z+1/3``.
     ///
     /// Raises `ParseError` for a text that is no operation of the kind, followed by the options
     /// under which the crate reads it where it reads it as one of another kind, and `TypeError` for
@@ -441,6 +500,8 @@ impl SymOp {
     ///        [ 0,  0,  1]])
     /// >>> SymOp.parse("x,-y,-1", magnetic=True).time_reversal()
     /// True
+    /// >>> str(SymOp.parse("-y,x-y,z+0.333", affine=True))
+    /// '-y,x-y,z+1/3'
     #[staticmethod]
     #[pyo3(signature = (text, *, affine = false, magnetic = false))]
     fn parse(

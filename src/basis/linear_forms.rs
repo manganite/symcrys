@@ -7,15 +7,21 @@
 //!
 //! A form is read as a sum of terms in any order: a letter with an optional coefficient before it
 //! (`x`, `-2y`; with fractions as coefficients also `1/2a`), and a constant (`1/2`, `-1`) anywhere
-//! among them, or `0` alone. Each letter stands once and the constant once, no term is zero, and
-//! the terms after the first begin with their sign; a text the writer writes is read back as the
-//! same form. Every number of the text is read as the value it denotes, and a value that does not
-//! fit the type of the form is an overflow. With integer coefficients each written coefficient
-//! must fit as the coefficient of its letter, and a fraction as a constant is read as a fraction
-//! is read, each part as written below 2¹²⁷; with fractions as coefficients, those of a basis
-//! vector, each integer written in the form lies below 2^[`BASIS_VECTOR_NUMBER_BITS`] (2²⁵⁶) and
-//! only the coefficients of the result must fit a [`Rational`] (`2^200/2^200a`, both parts written
-//! in digits, is `a`). Each coefficient and the constant of the result fit their types.
+//! among them, or `0` alone. Each letter stands once and the constant once, no coefficient is zero,
+//! a constant that is zero (`x+0`, `x+0.000`) drops out, and the terms after the first begin with
+//! their sign; a text the writer writes is read back as the same form. Every number of the text is
+//! read as the value it denotes, and a value that does not fit the type of the form is an overflow.
+//! With integer coefficients each written coefficient must fit as the coefficient of its letter,
+//! and a fraction as a constant is read as a fraction is read, each part as written below 2¹²⁷;
+//! with fractions as coefficients, those of a basis vector, each integer written in the form lies
+//! below 2^[`BASIS_VECTOR_NUMBER_BITS`] (2²⁵⁶) and only the coefficients of the result must fit a
+//! [`Rational`] (`2^200/2^200a`, both parts written in digits, is `a`). Each coefficient and the
+//! constant of the result fit their types.
+//!
+//! A number is an integer or a fraction. A decimal (`0.5`) is read where the rule by which it is a
+//! fraction is stated (`docs/conventions.md`): as the constant of a coordinate of an operation
+//! ([`Translation`]) and as a component of an origin shift ([`read_fractions`]); anywhere else it
+//! is refused as a decimal, but for a constant that is zero.
 //!
 //! A vector with fractions as coefficients is written as Vol. A1 (2006, p. 283) writes the basis
 //! vectors of a change: with integer coefficients as it is, else with one fraction, the content of
@@ -25,8 +31,11 @@
 
 use std::fmt;
 
-use crate::error::Error;
+use crate::error::{
+    Error, not_written_fraction_reason, not_written_translation_reason, rounded_sixth_reason,
+};
 use crate::math::exact::BigFraction;
+use crate::math::fraction::{Decimal, WrittenFraction, written_decimal, written_translation};
 use crate::math::matrix::assert_small;
 use crate::math::wide::{BigInt, Wide256};
 use crate::math::{Matrix, Rational, Vector};
@@ -119,10 +128,38 @@ pub(crate) enum FormRefusal {
         /// The form as given.
         form: String,
     },
-    /// A term is zero.
-    ZeroTerm {
+    /// A coefficient is zero, or the factor of a vector.
+    ZeroCoefficient {
         /// The form as given.
         form: String,
+    },
+    /// A decimal where a number is an integer or a fraction.
+    Decimal {
+        /// The decimal as given.
+        number: String,
+        /// Whether the number may be a fraction, not an integer only.
+        fraction: bool,
+    },
+    /// A decimal in the translation part of an operation that is no multiple of 1/24
+    /// ([`written_translation`]).
+    NotTranslation {
+        /// The decimal as given.
+        number: String,
+    },
+    /// A decimal in an origin shift that is no fraction written to rounding
+    /// ([`written_decimal`]).
+    NotWritten {
+        /// The decimal as given.
+        number: String,
+    },
+    /// A decimal in an origin shift that may be a third or a sixth, rounded, or itself.
+    RoundedSixth {
+        /// The decimal as given.
+        number: String,
+        /// The third or the sixth.
+        sixth: Rational,
+        /// The decimal as a fraction.
+        decimal: Rational,
     },
     /// A constant in a form of a kind without one, a basis vector.
     Constant {
@@ -162,9 +199,33 @@ impl FormRefusal {
                 "{form} has two constants, where there is one at most: write their sum, or none \
                  where the sum is zero"
             )),
-            Self::ZeroTerm { form } => Some(format!(
-                "{form} has a term that is zero: leave it out, and write a form that is zero \
-                 as 0"
+            Self::ZeroCoefficient { form } => Some(format!(
+                "{form} has a coefficient that is zero: leave out its term, and write a form that \
+                 is zero as 0"
+            )),
+            Self::Decimal { number, fraction } => Some(if fraction {
+                format!(
+                    "{number} is a decimal, where a number is an integer or a fraction: write it \
+                     as a fraction, such as 1/2 for 0.5"
+                )
+            } else {
+                format!("{number} is a decimal, where a number is an integer")
+            }),
+            Self::NotTranslation { number } => Some(format!(
+                "{number} {}: write any other number as a fraction, such as 1/10 for 0.1",
+                not_written_translation_reason()
+            )),
+            Self::NotWritten { number } => Some(format!(
+                "{number} {}: write any other number as a fraction",
+                not_written_fraction_reason()
+            )),
+            Self::RoundedSixth {
+                number,
+                sixth,
+                decimal,
+            } => Some(format!(
+                "{number} {}: write the one that is meant as a fraction",
+                rounded_sixth_reason(sixth, decimal)
             )),
             Self::Constant { form } => Some(format!(
                 "{form} has a constant term, which a basis vector does not have: the origin \
@@ -203,15 +264,15 @@ pub(crate) trait Written: Copy {
 /// fraction ([`BigFraction`]) whose written parts lie below 2^[`BASIS_VECTOR_NUMBER_BITS`].
 pub(crate) trait Number: Clone + Default {
     /// The number written `text`, decimal digits, and for a fraction also `n/d`, negated where
-    /// `negative`; an integer below `least` does not fit.
+    /// `negative`; an integer below `least` does not fit, and a decimal `d.d` is refused.
     fn read(text: &str, negative: bool, least: i64) -> Result<Self, FormRefusal>;
 
     /// Whether the number is zero.
     fn is_zero(&self) -> bool;
 }
 
-/// The kind of the constant of a form: an integer ([`i64`]), a fraction ([`Rational`]) or none
-/// ([`NoConstant`]).
+/// The kind of the constant of a form: an integer ([`i64`]), a fraction ([`Rational`]), a
+/// component of the translation part of an operation ([`Translation`]) or none ([`NoConstant`]).
 pub(crate) trait Constant: Written + Default {
     /// The constant written `text`, as [`Number::read`] reads it; `None` for a kind of form
     /// without a constant.
@@ -238,6 +299,43 @@ pub(crate) trait Coefficient: Number {
 #[derive(Clone, Copy, Default)]
 pub(crate) struct NoConstant;
 
+/// The constant of a coordinate of an operation, a component of its translation part: a fraction
+/// written as one, or as a decimal ([`written_translation`]).
+#[derive(Clone, Copy, Default)]
+pub(crate) struct Translation(Rational);
+
+impl From<Translation> for Rational {
+    fn from(t: Translation) -> Self {
+        t.0
+    }
+}
+
+/// The number written `text`, `0` for one that is zero in any spelling, with zeros only but for a
+/// denominator other than zero (`000`, `0/2`, `0.000`): zero is an integer, a fraction and a
+/// decimal alike, whatever rule reads the others.
+fn plain(text: &str) -> &str {
+    let (number, denominator) = text.split_once('/').unwrap_or((text, "1"));
+    let zero =
+        number.bytes().any(|b| b == b'0') && number.bytes().all(|b| matches!(b, b'0' | b'.'));
+    let divides = denominator.bytes().any(|b| b != b'0');
+    if zero && divides { "0" } else { text }
+}
+
+/// Whether the number written `text` is a decimal, digits, a point and digits.
+fn is_decimal(text: &str) -> bool {
+    text.contains('.')
+}
+
+/// The decimal written `text` as it is given, with its sign.
+fn given(text: &str, negative: bool) -> String {
+    format!("{}{text}", if negative { "-" } else { "" })
+}
+
+/// The decimal written `text`, negated where `negative`.
+fn decimal(text: &str, negative: bool) -> Result<Decimal, FormRefusal> {
+    Decimal::from_text(text, negative).map_err(|_| FormRefusal::Overflow)
+}
+
 /// The integer `value` where it lies in `least` to `i64::MAX`, the range of a coefficient or an
 /// integer constant of the forms.
 fn fit(value: i128, least: i64) -> Result<i64, FormRefusal> {
@@ -263,6 +361,12 @@ impl Written for i64 {
 
 impl Number for i64 {
     fn read(text: &str, negative: bool, least: i64) -> Result<Self, FormRefusal> {
+        if is_decimal(text) {
+            return Err(FormRefusal::Decimal {
+                number: given(text, negative),
+                fraction: false,
+            });
+        }
         if !text.bytes().all(|b| b.is_ascii_digit()) {
             return Err(FormRefusal::Malformed);
         }
@@ -311,6 +415,12 @@ impl Written for Rational {
 
 impl Number for Rational {
     fn read(text: &str, negative: bool, _least: i64) -> Result<Self, FormRefusal> {
+        if is_decimal(text) {
+            return Err(FormRefusal::Decimal {
+                number: given(text, negative),
+                fraction: true,
+            });
+        }
         // The text is digits, or digits, a bar and digits, read as a fraction is read: each part
         // as written below 2¹²⁷, the fraction reduced and in the range of a fraction. Only its
         // size or a zero denominator can fail.
@@ -332,8 +442,44 @@ impl Constant for Rational {
     }
 }
 
+impl Written for Translation {
+    fn signum(self) -> i64 {
+        Written::signum(self.0)
+    }
+
+    fn is_unit(self) -> bool {
+        self.0.is_unit()
+    }
+
+    fn write_magnitude(self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.write_magnitude(f)
+    }
+}
+
+impl Constant for Translation {
+    fn read_constant(text: &str, negative: bool, least: i64) -> Option<Result<Self, FormRefusal>> {
+        if !is_decimal(text) {
+            return Rational::read_constant(text, negative, least).map(|r| r.map(Self));
+        }
+        let read = decimal(text, negative).and_then(|d| match written_translation(d) {
+            Ok(Some(w)) => Ok(Self(w)),
+            Ok(None) => Err(FormRefusal::NotTranslation {
+                number: given(text, negative),
+            }),
+            Err(_) => Err(FormRefusal::Overflow),
+        });
+        Some(read)
+    }
+}
+
 impl Number for BigFraction {
     fn read(text: &str, negative: bool, _least: i64) -> Result<Self, FormRefusal> {
+        if is_decimal(text) {
+            return Err(FormRefusal::Decimal {
+                number: given(text, negative),
+                fraction: true,
+            });
+        }
         // The text is digits, or digits, a bar and digits: each part read as the value it
         // denotes, below 2^BASIS_VECTOR_NUMBER_BITS.
         let (numerator, denominator) = text.split_once('/').unwrap_or((text, "1"));
@@ -547,7 +693,8 @@ pub(crate) fn write_vector<const N: usize>(
 }
 
 /// The end of the number that starts at `start`: its decimal digits and, where a bar follows
-/// them, the bar and the digits of a denominator; `start` itself where no digit stands there.
+/// them, the bar and the digits of a denominator, or where a point does, the point and the digits
+/// of a decimal; `start` itself where no digit stands there.
 fn number_end(bytes: &[u8], start: usize) -> Result<usize, FormRefusal> {
     let digits = |mut pos: usize| {
         while pos < bytes.len() && bytes[pos].is_ascii_digit() {
@@ -556,7 +703,7 @@ fn number_end(bytes: &[u8], start: usize) -> Result<usize, FormRefusal> {
         pos
     };
     let pos = digits(start);
-    if pos > start && bytes.get(pos) == Some(&b'/') {
+    if pos > start && matches!(bytes.get(pos), Some(b'/' | b'.')) {
         let end = digits(pos + 1);
         if end == pos + 1 {
             return Err(FormRefusal::Malformed);
@@ -605,9 +752,6 @@ pub(crate) fn read_form<const N: usize, K: Coefficient, C: Constant>(
         let start = pos;
         pos = number_end(bytes, pos)?;
         let number = &text[start..pos];
-        let zero = || FormRefusal::ZeroTerm {
-            form: text.to_string(),
-        };
         match bytes.get(pos) {
             Some(&b) if b.is_ascii_alphabetic() => {
                 let letter = char::from(b);
@@ -626,7 +770,9 @@ pub(crate) fn read_form<const N: usize, K: Coefficient, C: Constant>(
                 let written = if number.is_empty() { "1" } else { number };
                 let coefficient = K::read(written, negative, least)?;
                 if coefficient.is_zero() {
-                    return Err(zero());
+                    return Err(FormRefusal::ZeroCoefficient {
+                        form: text.to_string(),
+                    });
                 }
                 for (sum, unit) in sums.iter_mut().zip(form) {
                     *sum = K::accumulate(sum, &coefficient, unit)?;
@@ -636,15 +782,12 @@ pub(crate) fn read_form<const N: usize, K: Coefficient, C: Constant>(
                 if number.is_empty() {
                     return Err(FormRefusal::Malformed);
                 }
-                let Some(value) = C::read_constant(number, negative, least) else {
+                let Some(value) = C::read_constant(plain(number), negative, least) else {
                     return Err(FormRefusal::Constant {
                         form: text.to_string(),
                     });
                 };
                 let value = value?;
-                if value.signum() == 0 {
-                    return Err(zero());
-                }
                 if constant.is_some() {
                     return Err(FormRefusal::RepeatedConstant {
                         form: text.to_string(),
@@ -661,10 +804,10 @@ pub(crate) fn read_form<const N: usize, K: Coefficient, C: Constant>(
     Ok((coefficients, constant.unwrap_or_default()))
 }
 
-/// The `N` forms in `letters` with fractions as constants, separated by commas with spaces
-/// allowed around them, as [`write_forms`] writes them: the matrix of their coefficients, any
-/// `i64` among them, and the vector of their constants.
-pub(crate) fn read_forms<const N: usize>(
+/// The `N` forms in `letters` with fractions as constants, of the kind `C`, separated by commas
+/// with spaces allowed around them, as [`write_forms`] writes them: the matrix of their
+/// coefficients, any `i64` among them, and the vector of their constants.
+pub(crate) fn read_forms<const N: usize, C: Constant + Into<Rational>>(
     text: &str,
     letters: &FormLetters<N>,
 ) -> Result<(Matrix<i64, N>, Vector<Rational, N>), FormRefusal> {
@@ -675,7 +818,8 @@ pub(crate) fn read_forms<const N: usize>(
     let mut rows = [[0_i64; N]; N];
     let mut constants = [Rational::default(); N];
     for ((row, c), part) in rows.iter_mut().zip(constants.iter_mut()).zip(parts) {
-        (*row, *c) = read_form::<N, i64, Rational>(part, letters, i64::MIN)?;
+        let (coefficients, constant) = read_form::<N, i64, C>(part, letters, i64::MIN)?;
+        (*row, *c) = (coefficients, constant.into());
     }
     Ok((Matrix::new(rows), Vector::new(constants)))
 }
@@ -699,7 +843,8 @@ fn bounded_integer(digits: &str) -> Result<BigInt, FormRefusal> {
 }
 
 /// The number written `text` alone, with a sign or without, split into the sign and the number:
-/// digits, and for a fraction a bar and the digits of its denominator.
+/// digits, and for a fraction a bar and the digits of its denominator, for a decimal a point and
+/// digits.
 fn signed_number(text: &str) -> Result<(bool, &str), FormRefusal> {
     let (negative, number) = match text.strip_prefix('-') {
         Some(number) => (true, number),
@@ -751,7 +896,11 @@ pub(crate) fn read_vector<const N: usize>(
                 one
             } else {
                 let divisor = after.strip_prefix('/').ok_or(FormRefusal::Malformed)?;
-                if divisor.is_empty() || !divisor.bytes().all(|b| b.is_ascii_digit()) {
+                // An integer, or a decimal, which the reading of a fraction refuses as one.
+                if number_end(divisor.as_bytes(), 0)? != divisor.len()
+                    || divisor.is_empty()
+                    || divisor.contains('/')
+                {
                     return Err(FormRefusal::Malformed);
                 }
                 let divisor = BigFraction::read(divisor, false, i64::MIN)?;
@@ -761,7 +910,7 @@ pub(crate) fn read_vector<const N: usize>(
         }
     };
     if factor.is_zero() {
-        return Err(FormRefusal::ZeroTerm {
+        return Err(FormRefusal::ZeroCoefficient {
             form: text.to_string(),
         });
     }
@@ -774,11 +923,28 @@ pub(crate) fn read_vector<const N: usize>(
     Ok(Vector::new(product))
 }
 
+/// The fraction that the decimal `number` of an origin shift is written to rounding, negated where
+/// `negative`.
+fn shift_of_decimal(number: &str, negative: bool) -> Result<Rational, FormRefusal> {
+    match written_decimal(decimal(number, negative)?).map_err(|_| FormRefusal::Overflow)? {
+        WrittenFraction::Fraction(f) => Ok(f),
+        WrittenFraction::RoundedSixth { sixth, decimal } => Err(FormRefusal::RoundedSixth {
+            number: given(number, negative),
+            sixth,
+            decimal,
+        }),
+        WrittenFraction::Other => Err(FormRefusal::NotWritten {
+            number: given(number, negative),
+        }),
+    }
+}
+
 /// The `N` fractions written `text`, separated by commas, as [`Rational`] writes them: each `0`, or
-/// digits with a sign or without, and for a fraction a bar and the digits of its denominator; a
-/// fraction other than `0` that is zero is refused, as a term that is zero is. Each is read as a
-/// fraction is read: each part as written below 2¹²⁷, the value reduced; an overflow beyond, or
-/// where the value is no [`Rational`].
+/// digits with a sign or without, and for a fraction a bar and the digits of its denominator; or as
+/// decimals, each the fraction it is written to rounding ([`written_decimal`]). A number that is
+/// zero is read in every spelling, as the constant of a form is. Each is read as a fraction is
+/// read: each part as written below 2¹²⁷, the value reduced; an overflow beyond, or where the value
+/// is no [`Rational`].
 pub(crate) fn read_fractions<const N: usize>(
     text: &str,
 ) -> Result<Vector<Rational, N>, FormRefusal> {
@@ -788,16 +954,13 @@ pub(crate) fn read_fractions<const N: usize>(
     }
     let mut values = [Rational::ZERO; N];
     for (value, part) in values.iter_mut().zip(parts) {
-        if part == "0" {
-            continue;
-        }
         let (negative, number) = signed_number(part)?;
-        *value = Rational::read(number, negative, i64::MIN)?;
-        if value.is_zero() {
-            return Err(FormRefusal::ZeroTerm {
-                form: part.to_string(),
-            });
-        }
+        let number = plain(number);
+        *value = if is_decimal(number) {
+            shift_of_decimal(number, negative)?
+        } else {
+            Rational::read(number, negative, i64::MIN)?
+        };
     }
     Ok(Vector::new(values))
 }
@@ -884,14 +1047,15 @@ mod tests {
             refusal("1/2+x+1/2"),
             FormRefusal::RepeatedConstant { .. }
         ));
-        for zero in ["x+0", "0x", "-0", "x-0/3", "00"] {
+        for zero in ["0x", "-0y+x", "x+0y", "0x+1/2"] {
             assert!(
-                matches!(refusal(zero), FormRefusal::ZeroTerm { .. }),
+                matches!(refusal(zero), FormRefusal::ZeroCoefficient { .. }),
                 "{zero}"
             );
         }
         for bad in [
-            "", "+x", "x+", "x++y", "xy", "1/2x", "x/2", "1/", "/2", "x 1", "q", "ȳ",
+            "", "+x", "x+", "x++y", "xy", "1/2x", "x/2", "1/", "/2", "x 1", "q", "ȳ", "x+0/0",
+            "x+0/", "x+0.", "x+.0",
         ] {
             assert!(matches!(refusal(bad), FormRefusal::Malformed), "{bad}");
         }
@@ -914,6 +1078,47 @@ mod tests {
         assert!(matches!(
             read_form::<3, i64, i64>("1/2", &INDICES, -i64::MAX),
             Err(FormRefusal::Malformed)
+        ));
+    }
+
+    #[test]
+    fn a_constant_of_zero_is_read_in_every_spelling_and_drops_out() {
+        let long = format!("x+0.{}", "0".repeat(100));
+        for zero in [
+            "x+0", "x-0", "0+x", "-0+x", "x+00", "x+0/1", "x-0/3", "x+0.0", "x+0.000", &long,
+        ] {
+            let x = [1, 0, 0];
+            assert_eq!(
+                read_form::<3, i64, Rational>(zero, &POINTS, i64::MIN).unwrap(),
+                (x, Rational::ZERO),
+                "{zero}"
+            );
+            let (form, constant) =
+                read_form::<3, i64, Translation>(zero, &POINTS, i64::MIN).unwrap();
+            assert_eq!((form, constant.0), (x, Rational::ZERO), "{zero}");
+            // The constant of an index, an integer.
+            assert_eq!(
+                read_form::<3, i64, i64>(&zero.replace('x', "h"), &INDICES, -i64::MAX).unwrap(),
+                (x, 0),
+                "{zero}"
+            );
+            // A basis vector has no constant, zero or not.
+            assert!(matches!(
+                read_vector(&zero.replace('x', "a"), &BASIS),
+                Err(FormRefusal::Constant { .. })
+            ));
+        }
+        for zero in ["0", "-0", "00", "0.0"] {
+            assert_eq!(
+                read_form::<3, i64, Rational>(zero, &POINTS, i64::MIN).unwrap(),
+                ([0; 3], Rational::ZERO),
+                "{zero}"
+            );
+        }
+        // It is the constant: a second one is refused.
+        assert!(matches!(
+            read_form::<3, i64, Rational>("x+0+1/2", &POINTS, i64::MIN),
+            Err(FormRefusal::RepeatedConstant { .. })
         ));
     }
 
@@ -944,23 +1149,25 @@ mod tests {
         // A coordinate holds every i64 as a coefficient, −2⁶³ among them; 2⁶³ does not fit.
         let points = FormLetters::new(POINT_LETTERS, None);
         assert_eq!(
-            read_forms::<1>(&format!("-{big}x"), &points).unwrap().0,
+            read_forms::<1, Rational>(&format!("-{big}x"), &points)
+                .unwrap()
+                .0,
             Matrix::new([[i64::MIN]])
         );
         assert!(matches!(
-            read_forms::<1>(&format!("{big}x"), &points),
+            read_forms::<1, Rational>(&format!("{big}x"), &points),
             Err(FormRefusal::Overflow)
         ));
         // A fraction is read as a fraction is read: each part below 2¹²⁷ as written, the value
         // reduced and in range.
         assert_eq!(
-            read_forms::<1>("x+18446744073709551614/2", &points)
+            read_forms::<1, Rational>("x+18446744073709551614/2", &points)
                 .unwrap()
                 .1,
             Vector::new([Rational::new(max, 1).unwrap()])
         );
         assert!(matches!(
-            read_forms::<1>(&format!("x+1/{big}"), &points),
+            read_forms::<1, Rational>(&format!("x+1/{big}"), &points),
             Err(FormRefusal::Overflow)
         ));
     }
@@ -1026,7 +1233,10 @@ mod tests {
             );
         }
         assert!(matches!(refusal("a+1"), FormRefusal::Constant { .. }));
-        assert!(matches!(refusal("0(a+b)"), FormRefusal::ZeroTerm { .. }));
+        assert!(matches!(
+            refusal("0(a+b)"),
+            FormRefusal::ZeroCoefficient { .. }
+        ));
         assert!(matches!(refusal("d"), FormRefusal::Malformed));
         // A written integer is read as the value it denotes below 2²⁵⁶: a factor beyond 2⁶³ whose
         // products fit.
@@ -1111,10 +1321,9 @@ mod tests {
                 "{bad}"
             );
         }
-        assert!(matches!(
-            read_fractions::<1>("-0"),
-            Err(FormRefusal::ZeroTerm { .. })
-        ));
+        for zero in ["0", "-0", "00", "0/2", "0.0", "-0.000", "0.0000000001"] {
+            assert_eq!(read_fractions::<1>(zero).unwrap(), Vector::zero(), "{zero}");
+        }
         assert!(matches!(
             read_fractions::<1>("36893488147419103232"),
             Err(FormRefusal::Overflow)

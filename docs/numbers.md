@@ -102,7 +102,8 @@ tolerance, such as `wyckoff_position_with`, take a point in floating point only.
 :sync: python
 
 The entries decide: `int` and `Fraction` are exact, `float` is floating point. An `int` beside a
-`float` counts as a `float`, so that `[0, 0.5]` is in floating point and `[0, 0]` exact; a
+`float` counts as a `float`, so that `[0, 0.5]` is in floating point and `[0, 0]` exact; an `int`
+that no `float` holds, such as `2**53 + 1`, is an `OverflowError` there and never rounded. A
 `Fraction` beside a `float` is a `TypeError`, and so is a tolerance given with an exact point.
 ````
 
@@ -127,17 +128,24 @@ entry of the matrix of a change that is no such fraction is read within a tolera
 0.666667 is 2/3 there; that rule is stated in ["Changes of
 coordinates"](conventions.md#changes-of-coordinates).
 
-```{warning}
-A third written to one, two or three decimals is not refused but read as that decimal: 0.333 is
-333/1000 and 0.667 is 667/1000, not 1/3 and 2/3. This holds for the matrix of a change too, however
-wide the tolerance, since a fraction written to rounding is read as such first. Give thirds and
-sixths as fractions, or to nine decimals: 0.333333333.
+A third or a sixth rounded to two or three decimals is refused as an origin shift: 0.333 may be 1/3
+or 333/1000, and 0.17 may be 1/6 or 17/100, and the error names both. In the matrix of a change such
+a number is the third or sixth where that lies within the tolerance, 0.333 at 10⁻³, and refused
+otherwise. Give thirds and sixths as fractions, or to nine decimals: 0.333333333.
+
+```{note}
+With one decimal the number is read as it is written: 0.3 is 3/10 and 0.7 is 7/10.
 ```
 
-The example reads origin shifts. From four to eight decimals a third is refused as a shift.
+The example reads origin shifts. A third is refused with two to eight decimals.
 
 ```{example} fractions_from_floating_point
 ```
+
+The translation part of an [operation](operations.md#the-text-of-an-operation) is read by another
+rule, since it is one of few fractions: a component is a multiple of 1/24, and 0.333 is 1/3 there.
+Both rules, and the reason for the difference, are stated in the conventions,
+["Translations written as decimals"](conventions.md#translations-written-as-decimals).
 
 `````{tab-set}
 :sync-group: language
@@ -147,7 +155,8 @@ The example reads origin shifts. From four to eight decimals a third is refused 
 
 `CoordinateChange::read(linear, shift)` reads a `Matrix<f64, N>` and a `Vector<f64, N>`;
 `CoordinateChange::new` takes `Rational`s. The two bounds are `WRITTEN_FRACTION_EPSILON` and
-`WRITTEN_FRACTION_DENOMINATOR` of the module `symcrys::tolerances`.
+`WRITTEN_FRACTION_DENOMINATOR` of the module `symcrys::tolerances`. The translation part of an
+operation is read by `AffineOp::read(linear, translation, time_reversal)`.
 ````
 
 ````{tab-item} Python
@@ -155,7 +164,8 @@ The example reads origin shifts. From four to eight decimals a third is refused 
 
 `CoordinateChange.read(linear, shift)` reads arrays of `float`; `CoordinateChange(linear, shift)`
 takes `int`s and `Fraction`s. The two bounds are `WRITTEN_FRACTION_EPSILON` and
-`WRITTEN_FRACTION_DENOMINATOR` of the module {py:mod}`symcrys.tolerances`.
+`WRITTEN_FRACTION_DENOMINATOR` of the module {py:mod}`symcrys.tolerances`. The translation part of
+an operation is read by `SymOp.read(linear, translation)`.
 ````
 
 ````{tab-item} TypeScript
@@ -164,6 +174,7 @@ takes `int`s and `Fraction`s. The two bounds are `WRITTEN_FRACTION_EPSILON` and
 `CoordinateChange.read(linear, shift)` reads arrays of `number`;
 `new CoordinateChange(linear, shift)` takes `Rational`s. The two bounds are
 `tolerances.WRITTEN_FRACTION_EPSILON` and `tolerances.WRITTEN_FRACTION_DENOMINATOR`.
+The translation part of an operation is read by `SymOp.read(linear, translation)`.
 ````
 `````
 

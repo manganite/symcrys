@@ -8,15 +8,18 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   CoordinateChange,
+  Coordinates,
   CrystalClass,
   Hkl,
   LatticeBasis,
   PlanePointGroup,
   Rational,
   SymOp,
+  SymbolicIndices,
   SymcrysError,
   Uvw,
 } from 'symcrys';
+import { CENTRINGS, GENERAL_POSITION_194, PLANE_GROUPS } from './print.js';
 
 /** Asserts that `f` throws a `SymcrysError` of the kind, with the data given. */
 function throwsKind(f, kind, data) {
@@ -88,6 +91,62 @@ test('the parts of an operation are those given; an affine one keeps its transla
   assert.equal(String(SymOp.identity(1)), 'x');
   assert.deepEqual(SymOp.identity(2, { affine: true }).translationPart().map(String), ['0', '0']);
   assert.equal(SymOp.identity(3, { affine: true, magnetic: true }).timeReversal(), false);
+});
+
+test('an operation is read from decimals as print gives it in fractions', () => {
+  const plane = PLANE_GROUPS.trim().split('\n').flatMap((line) => {
+    const [general] = line.split('|')[8].split(' / ');
+    return general.split(' ')[3].split(';');
+  });
+  assert.equal(plane.length, 78);
+  const centrings = CENTRINGS.map((point) => {
+    const [a, b, c] = point.split(', ');
+    return ['x', 'y', 'z'].map((x, i) => ([a, b, c][i] === '0' ? x : `${x}+${[a, b, c][i]}`)).join();
+  });
+  for (const printed of [...plane, ...GENERAL_POSITION_194, ...centrings]) {
+    const op = SymOp.parse(printed, { affine: true });
+    const exact = op.translationPart().map((x) => x.numerator / x.denominator);
+    const magnetic = new SymOp(op.linearPart(), op.translationPart(), { timeReversal: true });
+    for (let places = 3; places <= 17; places++) {
+      const w = exact.map((x) => Number(x.toFixed(places)));
+      assert.ok(SymOp.read(op.linearPart(), w).equals(op), `${printed}: ${w}`);
+      assert.ok(SymOp.read(op.linearPart(), w, { timeReversal: true }).equals(magnetic), `${printed}: ${w}`);
+      const text = printed.replace(/(\d)\/(\d)/g, (_, n, d) => (n / d).toFixed(places));
+      assert.ok(SymOp.parse(text, { affine: true }).equals(op), text);
+    }
+  }
+});
+
+test('a constant of zero drops out of every text', () => {
+  assert.equal(String(SymOp.parse('x+0.5,y+0.000,z+0', { affine: true })), 'x+1/2,y,z');
+  assert.equal(String(SymOp.parse('x+0,-y-0/1')), 'x,-y');
+  assert.equal(String(Coordinates.parse('x+0,0.000-y')), 'x,-y');
+  assert.equal(String(SymbolicIndices.parse('h+0,k-0,l', 3)), 'h,k,l');
+  assert.equal(String(CoordinateChange.parse('a,b;0.000,-0')), 'a,b;0,0');
+  assert.throws(() => SymOp.parse('x+0y,y'), /0y has a coefficient that is zero/);
+});
+
+test('the decimals of an operation that are no translation are refused', () => {
+  const one = [[1, 0], [0, 1]];
+  for (const value of [0.337, 0.1, 0.33, 0.666]) {
+    throwsKind(() => SymOp.read(one, [0.5, value]), 'NotWrittenTranslation', {
+      operation: 'SymOp.read',
+      component: 1,
+      value,
+    });
+    throwsKind(() => SymOp.parse(`x,y+${value}`, { affine: true }), 'Parse');
+  }
+  throwsKind(() => SymOp.read(one, [0, NaN]), 'NotFinite', { operation: 'SymOp.read' });
+  throwsKind(() => SymOp.read(one, [0, 1e19]), 'Overflow', { operation: 'SymOp.read' });
+  throwsKind(() => SymOp.read([[2]], [0.5]), 'NotUnimodular', { operation: 'SymOp.read', determinant: '2' });
+  throwsError(() => SymOp.read(one, [0.5]), RangeError);
+  throwsError(() => SymOp.read([[1, 0]], [0.5]), RangeError);
+  throwsError(() => SymOp.read(one, [r(1, 2), r(0)]), TypeError);
+  throwsError(() => SymOp.read([[0.5]], [0]), TypeError);
+  throwsError(() => SymOp.read(one), TypeError);
+  throwsError(() => SymOp.read(one, [0.5, 0], { timeReversal: 1 }), TypeError,
+    'SymOp.read: the time reversal of the operation must be a boolean, not number');
+  throwsError(() => SymOp.read(one, [0.5, 0], { magnetic: true }), TypeError);
 });
 
 test('the questions of an operation are answered by the crate', () => {
