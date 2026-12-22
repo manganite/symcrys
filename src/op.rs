@@ -56,8 +56,10 @@ mod sealed {
     }
 }
 
-/// The time-reversal part of an operation: [`NonMagnetic`] for groups without time reversal,
-/// [`Magnetic`] for the magnetic groups.
+/// What an operation tells of time reversal: nothing, [`NonMagnetic`], or whether it is combined
+/// with it, [`Magnetic`].
+///
+/// The trait is sealed: these two types alone have it.
 pub trait TimeReversal: sealed::TimeReversalPart + Eq + Hash + Debug + 'static {}
 
 /// Whether the operations of a time-reversal part carry time reversal at all.
@@ -99,21 +101,24 @@ pub(crate) fn no_time_reversal<T: TimeReversal>() -> T {
     sealed::TimeReversalPart::identity()
 }
 
-/// The translation part of an operation: `()` for point operations, [`Vector<Rational, N>`] for
-/// affine ones.
+/// The translation part of an operation: none, `()`, or a column of fractions,
+/// [`Vector<Rational, N>`].
+///
+/// The trait is sealed: these two types alone have it.
 pub trait TranslationPart<const N: usize>:
     sealed::TranslationPart<N> + Eq + Hash + Debug + 'static
 {
 }
 
-/// No time reversal: an operation of a group without time reversal. It has no size.
+/// The time-reversal part of an operation of a group without time reversal, which tells nothing.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[must_use]
 pub struct NonMagnetic;
 
-/// The time reversal of an operation of a magnetic group: `Magnetic(true)` where the operation is
-/// combined with time reversal (its symbol carries a prime), `Magnetic(false)` where it is not.
+/// The time-reversal part of an operation of a magnetic group: `Magnetic(true)` where the operation
+/// is combined with time reversal 1′, so that its symbol carries a prime, `Magnetic(false)` where
+/// it is not.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[must_use]
@@ -209,22 +214,27 @@ impl<const N: usize> sealed::TranslationPart<N> for Vector<Rational, N> {
 
 impl<const N: usize> TranslationPart<N> for Vector<Rational, N> {}
 
-/// A symmetry operation (W, w) of dimension `N` in the lattice basis, with the time-reversal part
-/// `T` and the translation part `W`: W is an integer matrix of determinant ±1, w is `()` for a
-/// point operation and a vector of rationals for an affine one.
+/// A symmetry operation (W, w) in the basis of a lattice, which carries the point x to Wx + w.
+///
+/// The linear part W is an integer matrix of determinant 1 or −1, the translation part w a column
+/// of fractions. The type tells which parts an operation has. An operation of a point group
+/// ([`PointOp`]) has no translation part, `W` = `()`; one of a group with translations
+/// ([`AffineOp`]) always has one, also where it is zero. An operation of a magnetic group, `T` =
+/// [`Magnetic`], tells besides whether it is combined with time reversal. Products and images are
+/// exact.
 ///
 /// `N` is 1, 2 or 3; another dimension is refused when the program is built.
 ///
-/// Its text form is the coordinates of the image of a point, as ITA writes a general position,
-/// and for an operation of a magnetic group after them the image of the magnetic moment
-/// (`docs/conventions.md`, "Text form of operations"):
+/// An operation is written and read as a general position, the coordinates of the image of the
+/// point x, y, z. That of a magnetic group adds the image of the magnetic moment, in whose signs
+/// time reversal shows:
 ///
 /// ```
 /// use symcrys::{AffineOp, Magnetic, PointOp};
 ///
 /// let screw: AffineOp<3> = "-x,-y,z+1/2".parse()?;
 /// assert_eq!(screw.to_string(), "-x,-y,z+1/2");
-/// // 2′ along b, as ITA 2016 Table 3.6.3.2 (p. 862) prints it: x̄, y, z̄ [u, v̄, w].
+/// // 2′ along b, with overbars and spaces as in print.
 /// let primed: PointOp<3, Magnetic> = "x̄, y, z̄ [u, v̄, w]".parse()?;
 /// assert!(primed.has_time_reversal());
 /// assert_eq!(primed.to_string(), "-x,y,-z [u,-v,w]");
@@ -239,10 +249,11 @@ pub struct SymOp<const N: usize, T = NonMagnetic, W = ()> {
     time_reversal: T,
 }
 
-/// A point operation: a linear part and a time-reversal part.
+/// An operation of a point group: a linear part, and no translation part.
 pub type PointOp<const N: usize, T = NonMagnetic> = SymOp<N, T, ()>;
 
-/// An affine operation: a linear part, a rational translation part and a time-reversal part.
+/// An operation with a translation part, as the groups with translations have them; the translation
+/// part may be zero.
 pub type AffineOp<const N: usize, T = NonMagnetic> = SymOp<N, T, Vector<Rational, N>>;
 
 const OPERATION: &str = "symmetry operation";
@@ -251,13 +262,12 @@ const OPERATION: &str = "symmetry operation";
 const TRANSFORMED: &str = "change of basis of an operation";
 
 impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> SymOp<N, T, W> {
-    /// The operation (W, w) with its time-reversal part.
+    /// The operation of its linear part W, its translation part w and its time-reversal part.
     ///
     /// # Errors
     ///
-    /// [`Error::NotUnimodular`] where W does not have determinant ±1, whatever its entries;
-    /// [`Error::Overflow`] for a W of determinant ±1 with an entry `i64::MIN`, which has no
-    /// negation (the inverse of [[1, −2⁶³], [0, 1]] is [[1, 2⁶³], [0, 1]]).
+    /// [`Error::NotUnimodular`] for a determinant of W other than 1 and −1; [`Error::Overflow`] for
+    /// an entry `i64::MIN`, which has no negation.
     pub fn new(linear: Matrix<i64, N>, translation: W, time_reversal: T) -> Result<Self> {
         crate::error::named("SymOp::new", || {
             assert_small::<N>();
@@ -280,7 +290,7 @@ impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> SymOp<N, T, W> {
         })
     }
 
-    /// The identity (I, 0), without time reversal.
+    /// The identity, without time reversal.
     pub fn identity() -> Self {
         assert_small::<N>();
         Self {
@@ -296,7 +306,7 @@ impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> SymOp<N, T, W> {
         &self.linear
     }
 
-    /// The translation part w.
+    /// The translation part w: `()` for a point operation.
     #[must_use]
     pub const fn translation_part(&self) -> &W {
         &self.translation
@@ -315,7 +325,8 @@ impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> SymOp<N, T, W> {
         self.time_reversal
     }
 
-    /// Whether the operation is combined with time reversal.
+    /// Whether the operation is combined with time reversal; `false` for an operation of a group
+    /// without time reversal.
     #[must_use]
     pub fn has_time_reversal(&self) -> bool {
         sealed::TimeReversalPart::reverses(self.time_reversal)
@@ -368,12 +379,14 @@ impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> SymOp<N, T, W> {
         })
     }
 
-    /// The product `self · other`, `other` applied first: (W₁W₂, W₁w₂ + w₁), the time reversals
-    /// combined.
+    /// The product of two operations, `other` applied first: (W₁, w₁)(W₂, w₂) = (W₁W₂, W₁w₂ + w₁).
+    ///
+    /// It is combined with time reversal where one of the two is and the other is not. The
+    /// translation part is not reduced modulo the lattice.
     ///
     /// # Errors
     ///
-    /// [`Error::Overflow`] where an entry does not fit; every value on the way is exact.
+    /// [`Error::Overflow`] where an entry of the product does not fit.
     pub fn compose(&self, other: &Self) -> Result<Self> {
         crate::error::named("SymOp::compose", || {
             Ok(Self {
@@ -393,9 +406,11 @@ impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> SymOp<N, T, W> {
 
     /// The inverse (W⁻¹, −W⁻¹w), with the same time reversal.
     ///
+    /// The translation part is not reduced modulo the lattice.
+    ///
     /// # Errors
     ///
-    /// [`Error::Overflow`] where an entry does not fit; every value on the way is exact.
+    /// [`Error::Overflow`] where an entry of the inverse does not fit.
     pub fn inverse(&self) -> Result<Self> {
         crate::error::named("SymOp::inverse", || {
             let linear = self.linear.unimodular_inverse()?;
@@ -407,14 +422,14 @@ impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> SymOp<N, T, W> {
         })
     }
 
-    /// The image Wx + w of the point x, exact or in floating point ([`Real`]).
+    /// The image Wx + w of the point x: exact for fractions, in floating point for `f64`.
     ///
     /// # Errors
     ///
-    /// [`Error::Overflow`] where an exact component does not fit; every value on the way is
-    /// exact. [`Error::NotFinite`] for a coordinate in floating point that is not finite;
-    /// [`Error::OutOfRange`] where a component in floating point exceeds the range of `f64` or a
-    /// non-zero one underflows to zero.
+    /// [`Error::Overflow`] where an exact coordinate of the image does not fit. For a point in
+    /// floating point, [`Error::NotFinite`] for a coordinate that is not finite;
+    /// [`Error::OutOfRange`] where a coordinate of the image exceeds the range of `f64`, or is not
+    /// zero and would round to zero.
     pub fn point<X: Real>(&self, x: Vector<X, N>) -> Result<Vector<X, N>> {
         crate::error::named("SymOp::point", || {
             X::affine_image(
@@ -426,12 +441,11 @@ impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> SymOp<N, T, W> {
         })
     }
 
-    /// The image W·`[uvw]` of the lattice direction `[uvw]`, a lattice direction, exact; the
-    /// translation does not act on directions.
+    /// The image W`[uvw]` of a lattice direction; the translation part does not act on it.
     ///
     /// # Errors
     ///
-    /// [`Error::Overflow`] where a component does not fit.
+    /// [`Error::Overflow`] where an index of the image does not fit.
     pub fn direction(&self, uvw: Uvw<N>) -> Result<Uvw<N>> {
         crate::error::named("SymOp::direction", || {
             Ok(Uvw(*self
@@ -441,16 +455,15 @@ impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> SymOp<N, T, W> {
         })
     }
 
-    /// The image of the face (hkl): the face, on the plane h·x = c, is carried onto h·W⁻¹·x′ = c′,
-    /// so that its indices become (hkl)W⁻¹, as a column W⁻ᵀ(hkl) (Miller indices are coordinates
-    /// in the reciprocal basis; `docs/conventions.md`, "Operations and their order"). It keeps the
-    /// incidence of faces and directions: the image of (hkl) holds the image of `[uvw]` where
-    /// (hkl) holds `[uvw]`. The image is a face, exact: W is unimodular, so that W⁻ᵀ is an integer
-    /// matrix.
+    /// The image of a face, (hkl)W⁻¹.
+    ///
+    /// Miller indices are coordinates in the reciprocal basis, so that they change with the inverse
+    /// of W, not with W: a direction that lies in the face lies in its image after the operation.
+    /// The translation part does not act on a face.
     ///
     /// # Errors
     ///
-    /// [`Error::Overflow`] where a component does not fit.
+    /// [`Error::Overflow`] where an index of the image does not fit.
     pub fn face(&self, hkl: Hkl<N>) -> Result<Hkl<N>> {
         crate::error::named("SymOp::face", || {
             Ok(Hkl(*self
@@ -481,18 +494,18 @@ impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> SymOp<N, T, W> {
 }
 
 impl<const N: usize, T: TimeReversal> PointOp<N, T> {
-    /// The operation in the basis the change of basis P leads to: W′ = P⁻¹WP (ITA 2016 § 1.5.2,
-    /// eq. (1.5.2.12), p. 84), the time reversal kept. A point operation acts about the origin of
-    /// its point group and stays a point operation: a change that moves the origin is refused, as
-    /// the operation would gain a translation part there and belong to a group with translations.
+    /// The operation in the basis to which a change of coordinates leads, W′ = P⁻¹WP, with the same
+    /// time reversal.
+    ///
+    /// A change with a shift of origin is refused: an operation of a point group fixes the origin,
+    /// and from another one it would have a translation part. Such a change is applied to an
+    /// [`AffineOp`].
     ///
     /// # Errors
     ///
-    /// [`Error::NotChangeOfBasis`] where the change has a shift of origin;
-    /// [`Error::InvalidInput`] where W′ is not an integer matrix: P is then no change between
-    /// bases of a lattice that the operation keeps;
-    /// [`Error::Overflow`] where an entry of W′ does not fit, which is decided after whether W′ is
-    /// an integer matrix. Every value on the way is exact.
+    /// [`Error::NotChangeOfBasis`] for a change with a shift of origin; [`Error::InvalidInput`]
+    /// where W′ is no integer matrix, as the operation does not keep the lattice of the new basis
+    /// vectors; [`Error::Overflow`] where an entry of W′ does not fit.
     pub fn transformed(&self, change: &CoordinateChange<N>) -> Result<Self> {
         crate::error::named("PointOp::transformed", || {
             if !change.origin_shift().is_zero() {
@@ -510,13 +523,14 @@ impl<const N: usize, T: TimeReversal> PointOp<N, T> {
 }
 
 impl<const N: usize, T: TimeReversal> AffineOp<N, T> {
-    /// The operation (W, w) with its time-reversal part, w read from floating point, as other
-    /// programs give the operations of a space group: each component is a multiple of 1/24, as
-    /// a decimal exactly (0.5) or rounded to three places or more (0.333 and 0.3333333333333333 are
-    /// 1/3); a component computed in binary64 (0.33333333333333337) is within 10⁻⁹ of one
-    /// (`docs/conventions.md`, "Translations written as decimals"). The places of a number are
-    /// those of the shortest decimal that is read as it. Any other translation is given exactly
-    /// ([`new`](SymOp::new)).
+    /// The operation of a linear part and a translation part in floating point, as other programs
+    /// give the operations of a space group.
+    ///
+    /// Each component of the translation part is read as a multiple of 1/24, given exactly (0.5),
+    /// rounded to three decimals or more, or computed in double precision: 0.333 and
+    /// 0.3333333333333333 are 1/3. Any other number is refused; such a translation is given as a
+    /// fraction to [`new`](SymOp::new). The full rule: `docs/conventions.md`, "Translations written
+    /// as decimals".
     ///
     /// ```
     /// use symcrys::{AffineOp, Matrix, NonMagnetic, Vector};
@@ -529,9 +543,9 @@ impl<const N: usize, T: TimeReversal> AffineOp<N, T> {
     ///
     /// # Errors
     ///
-    /// Those of [`new`](SymOp::new) for W, whatever w; [`Error::NotFinite`] for a component that is
-    /// not finite; [`Error::NotWrittenTranslation`] for one that is no multiple of 1/24 as above;
-    /// [`Error::Overflow`] for one that does not fit.
+    /// [`Error::NotWrittenTranslation`] for a component that is no such multiple, such as 0.33 or
+    /// 0.1; [`Error::NotFinite`] for one that is not finite; [`Error::Overflow`] for one that does
+    /// not fit; and the errors of [`new`](SymOp::new).
     pub fn read(
         linear: Matrix<i64, N>,
         translation: Vector<f64, N>,
@@ -552,21 +566,22 @@ impl<const N: usize, T: TimeReversal> AffineOp<N, T> {
         })
     }
 
-    /// The operation in the coordinate system the change (P, p) leads to:
-    /// W′ = P⁻¹WP, w′ = P⁻¹(w + (W − I)p) (ITA 2016 § 1.5.2, eqs. (1.5.2.12) and (1.5.2.13), p.
-    /// 84), the time reversal kept.
+    /// The operation in the coordinate system to which a change (P, p) leads: W′ = P⁻¹WP and w′ =
+    /// P⁻¹(w + (W − I)p), with the same time reversal.
+    ///
+    /// The translation part is not reduced modulo the lattice.
     ///
     /// # Errors
     ///
-    /// [`Error::InvalidInput`] where W′ is not an integer matrix: P is then no change between
-    /// bases of a lattice that the operation keeps; [`Error::Overflow`] where an entry of W′ or w′
-    /// does not fit, which is decided after whether W′ is an integer matrix. Every value on the way
-    /// (P⁻¹W, (W − I)p) is exact.
+    /// [`Error::InvalidInput`] where W′ is no integer matrix, as the operation does not keep the
+    /// lattice of the new basis vectors; [`Error::Overflow`] where an entry of W′ or w′ does not
+    /// fit.
     pub fn transformed(&self, change: &CoordinateChange<N>) -> Result<Self> {
         crate::error::named("AffineOp::transformed", || {
             let p = change.origin_shift();
             let linear = self.changed_linear_part(change)?;
             let w = self.linear.to_rational()?;
+            // w′ = P⁻¹(w + (W − I)p) (ITA 2016 § 1.5.2, eq. (1.5.2.13), p. 84).
             let translation = exact::shifted_translation(
                 change.inverse_linear_part(),
                 &w,

@@ -49,14 +49,14 @@ export function writeCoordinates(w: Input, c: Coordinates): void {
 }
 
 /**
- * The coordinates of ITA in one, two or three dimensions, such as `x,-x,z`, `-x+y,-x,0` or, in the
- * plane, `x+1/2,-x` and `1/4,1/4`: each coordinate a linear form in the parameters x, y, z with
- * integer coefficients plus a rational constant term, the point M·(x, y, z) + c, the rows of M
- * the coefficients and c the constant terms. Immutable; the dimension is the number of
- * coordinates.
+ * The coordinates of points in the parameters x, y, z, such as `x,-x,z` or `x+1/2,-x`: of the
+ * points of a Wyckoff position or of a symmetry element.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/struct.Coordinates.html | Coordinates} of
- * the crate.
+ * Each coordinate is a sum of the parameters with integer coefficients and of a constant, a
+ * fraction: the point M·(x, y, z) + c, with the coefficients of a coordinate in its row of M and
+ * the constants in c. In the plane the parameters are x and y, on a line x. Made from M and c, or
+ * from a text by {@link Coordinates.parse}. Immutable.
+ *
  * @example
  * ```ts
  * import { Coordinates } from 'symcrys';
@@ -68,7 +68,7 @@ export function writeCoordinates(w: Input, c: Coordinates): void {
  */
 export class Coordinates {
   /**
-   * The coefficients of the parameters, one row per coordinate.
+   * The coefficients of the parameters, a row for each coordinate.
    *
    * @example
    * ```ts
@@ -80,7 +80,7 @@ export class Coordinates {
   readonly linear: readonly (readonly number[])[];
 
   /**
-   * The constant terms.
+   * The constant of each coordinate.
    *
    * @example
    * ```ts
@@ -92,12 +92,13 @@ export class Coordinates {
   readonly constant: readonly Rational[];
 
   /**
-   * The coordinates M·(x, y, z) + c of the object of their fields, the rows of M and the
-   * constant terms c, of one dimension, as their JSON form.
+   * The coordinates M·(x, y, z) + c of the coefficients M, `linear`, and the constants c,
+   * `constant`.
    *
    * @throws TypeError where `coordinates` is no object, an entry of `linear` no integer or of
-   * `constant` no `Rational`; a `RangeError` for parts of different or no dimension 1, 2 or 3; a
-   * {@link SymcrysError} of the kind `Overflow` for an entry beyond ±(2⁵³ − 1).
+   * `constant` no {@link Rational}; a `RangeError` for a matrix that is not square of 1, 2 or 3
+   * rows or constants of another number; a {@link SymcrysError} of the kind `Overflow` for an entry
+   * beyond ±(2⁵³ − 1).
    * @example
    * ```ts
    * import { Coordinates, Rational } from 'symcrys';
@@ -135,11 +136,11 @@ export class Coordinates {
   }
 
   /**
-   * The coordinates M·(x, y, z) without constant terms.
+   * The coordinates M·(x, y, z), with every constant zero.
    *
-   * @throws TypeError where `linear` is no array of rows or an entry no integer; a `RangeError`
-   * for a matrix that is not square of 1, 2 or 3 rows; a {@link SymcrysError} of the kind
-   * `Overflow` for an entry beyond ±(2⁵³ − 1).
+   * @throws TypeError where `linear` is no array of rows or an entry no integer; a `RangeError` for
+   * a matrix that is not square of 1, 2 or 3 rows; a {@link SymcrysError} of the kind `Overflow`
+   * for an entry beyond ±(2⁵³ − 1).
    * @example
    * ```ts
    * import { Coordinates } from 'symcrys';
@@ -155,12 +156,15 @@ export class Coordinates {
   }
 
   /**
-   * The coordinates a text writes, as ITA writes them: `x,-x,z`, `-x+y,-x,0`, `x+1/2,-x`,
-   * `1/4,y`; the dimension is the number of coordinates, separated by commas.
+   * Reads coordinates as {@link Coordinates.toString} writes them, `-x+y,-x,z+1/3`, with the terms
+   * of a coordinate in any order (`1/2-x`) and with white space around the commas. Their number
+   * gives the dimension.
    *
-   * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for a
-   * text of another form, `DivisionByZero` for a denominator of 0 (`x+1/0`), `Overflow` for a
-   * number that does not fit.
+   * A constant that is zero may be written, `x+0`. Other constants are integers and fractions, not
+   * decimals.
+   *
+   * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for any
+   * other text, `DivisionByZero` for a denominator of 0, `Overflow` for a number that does not fit.
    * @example
    * ```ts
    * import { Coordinates } from 'symcrys';
@@ -173,11 +177,10 @@ export class Coordinates {
   }
 
   /**
-   * Reads the JSON form that {@link Coordinates.toJSON} writes, `{ linear, constant }`, the
-   * constant terms in the JSON form of `Rational`, as the constructor reads its fields.
+   * Reads the JSON form that {@link Coordinates.toJSON} writes, `{ linear, constant }`.
    *
-   * @throws TypeError where `json` is no object or an entry of no type it is to have; the errors
-   * of the constructor.
+   * @throws TypeError where `json` is no object or an entry of no type it is to have; the errors of
+   * the constructor.
    * @example
    * ```ts
    * import { Coordinates } from 'symcrys';
@@ -194,8 +197,7 @@ export class Coordinates {
   }
 
   /**
-   * The JSON form, the linear part and the constant terms, which {@link Coordinates.fromJSON}
-   * reads.
+   * The JSON form, the coefficients and the constants, which {@link Coordinates.fromJSON} reads.
    *
    * @example
    * ```ts
@@ -209,7 +211,11 @@ export class Coordinates {
   }
 
   /**
-   * The text form, as ITA writes the coordinates, which {@link Coordinates.parse} reads.
+   * Writes the coordinates separated by commas, `x,2x,0` or `1/4,y`, which
+   * {@link Coordinates.parse} reads.
+   *
+   * The terms of a coordinate stand in the order x, y, z with the constant last, `-x+y+1/2`; a
+   * coordinate without terms is `0`.
    *
    * @example
    * ```ts

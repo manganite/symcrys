@@ -98,23 +98,25 @@ fn written<const N: usize>(c: &Change<N>) -> String {
     c.to_string()
 }
 
-/// A change of coordinates (P, p): the new basis is (a′, b′, c′) = (a, b, c)·P, the columns of P
-/// being the new basis vectors in the old basis, and p is the new origin in the old coordinate
-/// system (ITA 2016 eq. (1.5.1.4), p. 76; § 1.5.1.3, p. 83). P, its inverse Q and p are exact
-/// fractions; `read` takes P and p in floating point. Its dimension, 1, 2 or 3, is that of P.
-/// ``str()`` writes the crate's text, the new basis vectors in the old ones, then after a semicolon
-/// the origin shift, as ITA writes (P, p) (``a-b,a+b,2c;0,0,1/2``), which `parse` reads. The
-/// crate's ``CoordinateChange``, with its print sources:
-/// <https://docs.rs/symcrys/latest/symcrys/struct.CoordinateChange.html>.
+/// A change of the coordinate system (P, p): to the new basis (a′, b′, c′) = (a, b, c)·P, and to
+/// the new origin at p in the old coordinates.
 ///
-/// The constructor gives the change (P, p) of the exact P `linear` and p `shift`: P a square matrix
-/// of the dimension 1, 2 or 3, p a vector of its dimension, each an array-like of `int` and
-/// `Fraction`.
+/// The columns of P are the new basis vectors in the old basis. The change gives the new
+/// coordinates of points, directions, faces and metric tensors, and an operation is changed by
+/// `SymOp.transformed`. P and p are exact fractions, since a change leads from one description of a
+/// lattice to another. A shift computed from a structure, such as √2 − 1, is no such fraction; it
+/// is subtracted from the points before the change. The determinant of P is not zero; where it is
+/// negative, the handedness changes.
 ///
-/// Raises `SingularError` where det P = 0, `OverflowError` for an entry beyond those the crate
-/// holds or where an entry of Q = P⁻¹ does not fit, `ValueError` for a matrix that is not square or
-/// of another dimension or a shift of another length, and `TypeError` for an entry that is no `int`
-/// or `Fraction`.
+/// Made from P, `linear`, a square array-like of 1, 2 or 3 rows, and p, `shift`, an array-like,
+/// both of `int` and `Fraction`; from numbers in floating point by `read`, and from a text by
+/// `parse`. ``str()`` writes the new basis vectors in the old ones, followed by the shift of
+/// origin: ``a-b,a+b,2c;0,0,1/2``. A basis vector with fractions is written with one fraction
+/// before it, ``1/3(2a+b+c)``.
+///
+/// Raises `SingularError` where det P = 0, `ValueError` for a matrix that is not square of 1, 2 or
+/// 3 rows or a shift of another length, `TypeError` for an entry that is no `int` or `Fraction`,
+/// and `OverflowError` for an entry of P, of P⁻¹ or of the shift beyond the 64-bit integers.
 ///
 /// >>> from fractions import Fraction
 /// >>> change = CoordinateChange([[0, -1], [1, 0]], [Fraction(1, 2), 0])
@@ -147,9 +149,9 @@ impl CoordinateChange {
         by_dimension!(n, exact(linear, Some(shift), OPERATION)).map(Self)
     }
 
-    /// The change of basis (P, 0) of the exact P `linear`, the origin kept.
+    /// The change of basis (P, 0) of the matrix P `linear`, which keeps the origin.
     ///
-    /// Raises as the constructor.
+    /// Raises the errors of the constructor.
     ///
     /// >>> CoordinateChange.from_linear([[2, 0], [0, 1]]).origin_shift()
     /// array([Fraction(0, 1), Fraction(0, 1)], dtype=object)
@@ -162,19 +164,25 @@ impl CoordinateChange {
         by_dimension!(n, exact(linear, None, OPERATION)).map(Self)
     }
 
-    /// The change (P, p) read from floating point: each entry of P the fraction it is written to
-    /// rounding (2/3 as 0.6666666667), else the simplest fraction within `tolerance`, whose
-    /// denominator is at most tolerance^(−1/3); each component of p the fraction it is written to
-    /// rounding. A third or a sixth rounded to two or three decimals (0.333) may be that fraction
-    /// or the decimal: in P it is read as the third or sixth where that lies within `tolerance`,
-    /// and refused otherwise and in p. `tolerance` is a tolerance of operations, `EPSILON` where it
-    /// is not given.
+    /// The change of a matrix P and a shift of origin in floating point, read as fractions, the
+    /// entries of P within a tolerance.
+    ///
+    /// - An entry of P, `linear`, is the fraction it is written to rounding, within 10⁻⁹ and with a
+    ///   denominator of at most 1000: 0.6666666667 is 2/3. Otherwise it is the simplest fraction
+    ///   within `tolerance`, 10⁻⁵ (`symcrys.EPSILON`) where it is not given, with a denominator of
+    ///   at most tolerance^(−1/3), 46 at 10⁻⁵: 0.666667 is 2/3 as well. A number that is no such
+    ///   fraction, such as 0.8660254, the cosine of 30°, is refused.
+    /// - A component of the `shift` is the fraction it is written to rounding, 0.25 or
+    ///   0.3333333333, and any other number is refused.
+    /// - A third or a sixth rounded to two or three decimals, such as 0.33 or 0.167, could be meant
+    ///   as the decimal. In P it is the third or the sixth where that lies within `tolerance`,
+    ///   0.333 at 10⁻³, and is refused otherwise; in the shift it is refused.
     ///
     /// Raises `NotRationalError` for an entry of P that is no such fraction,
-    /// `NotWrittenFractionError` for a component of p that is none, `NotFiniteError` for a number
-    /// that is not finite, `SingularError` where det P = 0, `OverflowError` where an entry does not
-    /// fit, `InvalidToleranceError` for a tolerance that cannot hold, `ValueError` for a shape that
-    /// the constructor refuses, and `TypeError` for an entry that is no `float` or `int`.
+    /// `NotWrittenFractionError` for such a component of the shift, `NotFiniteError` for a number
+    /// that is not finite, `SingularError` where det P = 0, `OverflowError` for an entry that does
+    /// not fit, `InvalidToleranceError` for a tolerance that cannot hold, `ValueError` for a shape
+    /// that the constructor refuses, and `TypeError` for an entry that is no `float` or `int`.
     ///
     /// >>> CoordinateChange.read([[0.5, 0], [0, 1]], [0.25, 0]).linear_part()
     /// array([[Fraction(1, 2), Fraction(0, 1)],
@@ -195,9 +203,9 @@ impl CoordinateChange {
         by_dimension!(n, read(linear, shift, tolerance, OPERATION)).map(Self)
     }
 
-    /// The identity (I, 0) of the dimension `dimension`, 1, 2 or 3.
+    /// The identity of a `dimension`, 1, 2 or 3, which changes neither the basis nor the origin.
     ///
-    /// Raises `ValueError` for a dimension other than 1, 2 or 3 and `TypeError` for one that is no
+    /// Raises `ValueError` for a dimension other than 1, 2 and 3 and `TypeError` for one that is no
     /// `int`.
     ///
     /// >>> CoordinateChange.identity(2) == CoordinateChange.from_linear([[1, 0], [0, 1]])
@@ -209,23 +217,24 @@ impl CoordinateChange {
         Ok(Self(by_dimension!(n, identity())))
     }
 
-    /// The change that the crate reads from `text`, the new basis vectors in the old ones a, b, c,
-    /// then after a semicolon the origin shift (``a-b,a+b,2c;0,0,1/2``), also as print writes it
-    /// (``(a − b, a + b, 2c; 0, 0, 1/2)``, ``1/3(2a+b+c)``, ``(b+c)/2``, an overbar over a letter)
-    /// and without the shift for the shift 0; of the dimension of the text: the first of the
-    /// dimensions 1, 2 and 3 in which the crate reads it. A component of the shift is also read
-    /// from a decimal (``a,b;0.25,0``), by the bounds of `read`, but decided on the digits and the
-    /// places written: ``0.330`` is 33/100 here, while the `float` 0.33 is refused there.
+    /// Reads a change as ``str()`` writes it, ``a-b,a+b,2c;0,0,1/2``, and in the spellings of
+    /// print. The number of basis vectors gives the dimension.
     ///
-    /// Every number is read as the value it denotes: an integer written in a basis vector below
-    /// 2²⁵⁶, above every number that ``str()`` writes, and a component of the shift as a fraction,
-    /// each part as written below 2¹²⁷, or a zero of any length.
+    /// These spellings are read as well, and change no value:
     ///
-    /// Raises `ParseError` for a text of another form, `DivisionByZeroError` for a denominator or a
-    /// divisor of 0 (``1/0a``, ``(a+b)/0``), `SingularError` where the basis vectors read are
-    /// linearly dependent, `OverflowError` for a number written beyond these bounds, whatever its
-    /// value but zero, and where a value does not fit (a coefficient of a basis vector, a component
-    /// of the shift, an entry of Q = P⁻¹), and `TypeError` for a text that is no `str`.
+    /// - the whole in parentheses, ``(a-b,a+b,2c;0,0,1/2)``, and a text without the shift, which is
+    ///   then zero, ``a-b,a+b,2c``;
+    /// - a fraction on each term, ``1/2a+b``, and a factor before parentheses or a divisor after
+    ///   them, ``1/3(2a+b+c)``, ``-(a+b)``, ``(b+c)/2``;
+    /// - an overbar over a letter for a minus sign (``b,a,c̄``), a typographic minus sign, white
+    ///   space, and the terms of a basis vector in any order;
+    /// - a decimal in the shift, ``a,b;0.25,0``, by the rule of `read`, but decided on the digits
+    ///   written: ``0.330`` is 33/100, while the number 0.33 is refused there. A basis vector has
+    ///   no decimals.
+    ///
+    /// Raises `ParseError` for any other text, `SingularError` for basis vectors that are linearly
+    /// dependent, `DivisionByZeroError` for a denominator or a divisor of 0, `OverflowError` for a
+    /// number that does not fit, and `TypeError` for a text that is no `str`.
     ///
     /// >>> CoordinateChange.parse("(a - b, a + b, 2c; 0, 0, 1/2)").linear_part()
     /// array([[Fraction(1, 1), Fraction(1, 1), Fraction(0, 1)],
@@ -249,7 +258,8 @@ impl CoordinateChange {
             .map(Self)
     }
 
-    /// P, the new basis vectors in the old basis as columns.
+    /// The matrix P, whose columns are the new basis vectors in the old basis, an array of
+    /// `Fraction`.
     ///
     /// >>> CoordinateChange([[0, -1], [1, 0]], [0, 0]).linear_part()
     /// array([[Fraction(0, 1), Fraction(-1, 1)],
@@ -261,7 +271,8 @@ impl CoordinateChange {
         with_dimension!(&self.0, AnyChange, |c| of(c, py))
     }
 
-    /// Q = P⁻¹, the old basis vectors in the new basis as columns.
+    /// The matrix P⁻¹, whose columns are the old basis vectors in the new basis, an array of
+    /// `Fraction`.
     ///
     /// >>> CoordinateChange([[2, 0], [0, 1]], [0, 0]).inverse_linear_part()
     /// array([[Fraction(1, 2), Fraction(0, 1)],
@@ -273,7 +284,7 @@ impl CoordinateChange {
         with_dimension!(&self.0, AnyChange, |c| of(c, py))
     }
 
-    /// p, the new origin in the old coordinate system.
+    /// The shift of origin p, the new origin in the old coordinates, an array of `Fraction`.
     ///
     /// >>> from fractions import Fraction
     /// >>> CoordinateChange([[1, 0], [0, 1]], [Fraction(1, 2), 0]).origin_shift()
@@ -285,9 +296,9 @@ impl CoordinateChange {
         with_dimension!(&self.0, AnyChange, |c| of(c, py))
     }
 
-    /// The change back, (Q, q) = (P⁻¹, −P⁻¹p) (ITA 2016 § 1.5.1.3, p. 83).
+    /// The change back, (P⁻¹, −P⁻¹p).
     ///
-    /// Raises `OverflowError` where a component of q does not fit.
+    /// Raises `OverflowError` where a component of the shift does not fit.
     ///
     /// >>> from fractions import Fraction
     /// >>> CoordinateChange([[2, 0], [0, 1]], [Fraction(1, 2), 0]).inverse().origin_shift()
@@ -302,8 +313,11 @@ impl CoordinateChange {
         with_dimension!(&self.0, AnyChange, |c| of(c)).map(Self)
     }
 
-    /// This change followed by `next`, given in the coordinates this one leads to:
-    /// (P, p) then (P′, p′) is (P·P′, p + P·p′). Both are of one dimension.
+    /// This change followed by `next`, which is given in the coordinates to which this one leads:
+    /// (P, p) followed by (P′, p′) is (PP′, p + Pp′).
+    ///
+    /// Changes are composed from left to right, the first step first, whereas the product of two
+    /// operations (`SymOp.compose`) applies the right one first.
     ///
     /// Raises `OverflowError` where an entry does not fit, `ValueError` for a change of another
     /// dimension, and `TypeError` for a value that is no `CoordinateChange`.
@@ -325,14 +339,14 @@ impl CoordinateChange {
         with_dimension!(&self.0, AnyChange, |c| of(c, next)).map(Self)
     }
 
-    /// The coordinates x′ = Q(x − p) of the point `x` (ITA 2016 eq. (1.5.1.7), p. 83): exact
-    /// for an array-like of `int` and `Fraction`, in floating point for one with a `float`.
+    /// The new coordinates of the point `x`, x′ = P⁻¹(x − p): exact for an array-like of `int` and
+    /// `Fraction`, in floating point where one coordinate is a `float`.
     ///
-    /// Raises `OverflowError` where an exact component does not fit, `NotFiniteError` for a
-    /// coordinate in floating point that is not finite, `OutOfRangeError` where a component in
-    /// floating point exceeds the range of floating point or a non-zero one underflows to zero,
-    /// `ValueError` for a point of another dimension, and `TypeError` for a value that is no
-    /// array-like of numbers.
+    /// Raises `ValueError` for a point of another dimension, `TypeError` for a value that is no
+    /// array-like of numbers, and `OverflowError` where an exact coordinate does not fit. For a
+    /// point in floating point, raises `NotFiniteError` for a coordinate that is not finite and
+    /// `OutOfRangeError` where a new coordinate exceeds the range of a `float`, or is not zero and
+    /// would round to zero.
     ///
     /// >>> from fractions import Fraction
     /// >>> change = CoordinateChange([[2, 0], [0, 1]], [Fraction(1, 2), 0])
@@ -362,16 +376,18 @@ impl CoordinateChange {
         with_dimension!(&self.0, AnyChange, |c| of(c, py, x))
     }
 
-    /// The coefficients [uvw]′ = Q[uvw] in the new basis of a vector of direct space `uvw`: a
-    /// lattice direction, a `Uvw`, or a vector by its coefficients, an array-like, of the
-    /// dimension of the change (ITA 2016 eq. (1.5.2.3), p. 83). The origin shift does not change
-    /// them. Of a `Uvw` and of an exact vector, of `int` and `Fraction`, exact, in general
-    /// fractions, neither scaled nor rounded; of a vector with a `float`, in floating point.
+    /// The coefficients of a direction in the new basis, [uvw]′ = P⁻¹[uvw], which a shift of origin
+    /// does not change.
     ///
-    /// Raises `OverflowError` where an exact coefficient does not fit, `NotFiniteError` for a
-    /// coefficient in floating point that is not finite, `OutOfRangeError` where one in floating
-    /// point exceeds the range of floating point or a non-zero one underflows to zero, `ValueError`
-    /// for a vector of another dimension, and `TypeError` for a value of another type.
+    /// The direction `uvw` is a `Uvw` or a vector by its coefficients in the old basis, an
+    /// array-like; the result is exact for a `Uvw` and for `int` and `Fraction`, and in floating
+    /// point where one coefficient is a `float`. It is the same vector, with its length, so that
+    /// its coefficients are in general fractions and not coprime: with a cell doubled along a,
+    /// [100] becomes 1/2,0,0. The indices of the lattice direction are the coprime integers in this
+    /// ratio.
+    ///
+    /// Raises `ValueError` for a vector of another dimension, `TypeError` for a value of another
+    /// type, and the other errors of `point`.
     ///
     /// >>> from symcrys import Uvw
     /// >>> doubled = CoordinateChange.from_linear([[2, 0], [0, 1]])
@@ -395,12 +411,16 @@ impl CoordinateChange {
         with_dimension!(&self.0, AnyChange, |c| of(c, py, uvw))
     }
 
-    /// The coefficients (hkl)′ = (hkl)P in the new reciprocal basis of a vector of reciprocal
-    /// space `hkl`: the Miller indices of a face, an `Hkl`, or a vector by its coefficients, an
-    /// array-like, of the dimension of the change (ITA 2016 eq. (1.5.2.2), p. 83), as `direction`
-    /// gives them.
+    /// The coefficients of a face in the new reciprocal basis, (hkl)′ = (hkl)P, which a shift of
+    /// origin does not change.
     ///
-    /// Raises as `direction`.
+    /// The face `hkl` is an `Hkl` or a vector by its coefficients in the old reciprocal basis, an
+    /// array-like; the result is exact for an `Hkl` and for `int` and `Fraction`, and in floating
+    /// point where one coefficient is a `float`. It is the same vector of reciprocal space, so that
+    /// its coefficients are in general fractions and not coprime: with a cell doubled along a,
+    /// (100) becomes 2,0,0. The Miller indices of the face are the coprime integers in this ratio.
+    ///
+    /// Raises the errors of `direction`.
     ///
     /// >>> from symcrys import Hkl
     /// >>> CoordinateChange.from_linear([[2, 0], [0, 1]]).face(Hkl(1, 0))
@@ -421,13 +441,12 @@ impl CoordinateChange {
         with_dimension!(&self.0, AnyChange, |c| of(c, py, hkl))
     }
 
-    /// The metric tensor G′ = ``PᵀGP`` in the new basis of the metric tensor `g` in the old one, an
-    /// array-like of `float` (ITA 2016 eq. (1.5.2.4), p. 84).
+    /// The metric tensor in the new basis, G′ = ``PᵀGP``, of the metric tensor `g` in the old one,
+    /// an array-like of `float`.
     ///
     /// Raises `NotFiniteError` for an entry that is not finite, `OutOfRangeError` where an entry of
-    /// the result exceeds the range of floating point or a non-zero one underflows to zero,
-    /// `ValueError` for a matrix of another dimension, and `TypeError` for a value that is no
-    /// array-like of `float`.
+    /// G′ exceeds the range of a `float`, or is not zero and would round to zero, `ValueError` for
+    /// a matrix of another dimension, and `TypeError` for a value that is no array-like of `float`.
     ///
     /// >>> CoordinateChange([[2, 0], [0, 1]], [0, 0]).metric([[1.0, 0.0], [0.0, 1.0]])
     /// array([[4., 0.],

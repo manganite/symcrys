@@ -13,15 +13,14 @@ use crate::math::{Matrix, Rational, Vector};
 /// called names after itself.
 const OPERATION: &str = "reading of coordinates";
 
-/// The coordinates of ITA in `N` dimensions, such as `x,-x,z`, `-x+y,-x,0` or, in the plane,
-/// `x+1/2,-x` and `1/4,1/4`: each coordinate a linear form in the parameters x, y (and z) with
-/// integer coefficients plus a rational constant term; the point M·(x, y, z) + c, where the rows
-/// of M are the coefficients and c the constant terms. Without constant terms they are the
-/// positions of a point group; with them they are the positions and the locations of the symmetry
-/// elements of a group with translations.
+/// The coordinates of points in the parameters x, y, z, such as `x,-x,z` or `x+1/2,-x`: of the
+/// points of a Wyckoff position or of a symmetry element.
 ///
-/// `N` is 1, 2 or 3, the parameters the first N of x, y and z. The fields are public, so that
-/// coordinates of another dimension can be built,
+/// Each coordinate is a sum of the parameters with integer coefficients and of a constant, a
+/// fraction: the point M·(x, y, z) + c, with the coefficients of a coordinate in its row of M and
+/// the constants in c. In the plane the parameters are x and y, on a line x.
+///
+/// `N` is 1, 2 or 3. The fields are public, so that coordinates of another dimension can be built,
 /// but reading, writing and [`from_linear`](Self::from_linear) refuse them at compile time:
 ///
 /// ```compile_fail,E0080
@@ -48,9 +47,9 @@ const OPERATION: &str = "reading of coordinates";
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[must_use]
 pub struct Coordinates<const N: usize> {
-    /// The coefficients of the parameters, one row per coordinate.
+    /// The coefficients of the parameters, a row for each coordinate.
     pub linear: Matrix<i64, N>,
-    /// The constant terms.
+    /// The constant of each coordinate.
     pub constant: Vector<Rational, N>,
 }
 
@@ -60,7 +59,7 @@ fn letter(j: usize) -> char {
 }
 
 impl<const N: usize> Coordinates<N> {
-    /// The coordinates M·(x, y, z) without constant terms.
+    /// The coordinates M·(x, y, z), with every constant zero.
     pub fn from_linear(linear: Matrix<i64, N>) -> Self {
         assert_small::<N>();
         Self {
@@ -71,9 +70,10 @@ impl<const N: usize> Coordinates<N> {
 }
 
 impl<const N: usize> fmt::Display for Coordinates<N> {
-    /// As ITA writes them: the terms of each coordinate in the order x, y, z, a coefficient other
-    /// than ±1 before its letter, then the constant term, `0` for a coordinate without terms:
-    /// `-x+y,-x,z`, `x,2x,0`, `x+1/2,-x`, `1/4,y`.
+    /// Writes the coordinates separated by commas: `x,2x,0`, `1/4,y`.
+    ///
+    /// The terms of a coordinate stand in the order x, y, z with the constant last, `-x+y+1/2`; a
+    /// coordinate without terms is `0`.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         assert_small::<N>();
         write_forms(f, &self.linear, &self.constant, POINT_LETTERS)
@@ -83,24 +83,18 @@ impl<const N: usize> fmt::Display for Coordinates<N> {
 impl<const N: usize> FromStr for Coordinates<N> {
     type Err = Error;
 
-    /// Reads coordinates as [`Display`](fmt::Display) writes them, spaces allowed around the
-    /// commas: `N` coordinates separated by commas, each `0` or a sum of terms in any order, a
-    /// parameter with an integer coefficient (`x`, `-2y`) and at most one constant (`1/2`, `-1/4`),
-    /// each parameter once and no coefficient zero, the terms after the first with their sign:
-    /// `-x+1/2` and `1/2-x` alike. The parameters are the first N of x, y and z.
+    /// Reads coordinates as [`Display`](fmt::Display) writes them, `-x+y,-x,z+1/3`, with the terms
+    /// of a coordinate in any order (`1/2-x`) and with white space around the commas.
+    ///
+    /// A constant that is zero may be written, `x+0`. Other constants are integers and fractions,
+    /// not decimals.
     ///
     /// # Errors
     ///
     /// [`Error::Parse`] for any other text, with what is wrong where a parameter or the constant
     /// stands twice, a coefficient is zero, a number is a decimal (`x+0.5`) or a letter is a
-    /// parameter of another dimension. Every number is read as the value it denotes, a constant
-    /// that is zero in every spelling (`x+0`, `x+0.000`), which drops out, and a fraction as
-    /// [`Rational`] reads it (each part as written below 2¹²⁷, the value reduced:
-    /// `x+18446744073709551614/2` is x + 2⁶³ − 1);
-    /// [`Error::Overflow`] where a value does not fit: a written coefficient or a coefficient
-    /// outside the range of `i64`, or a constant outside that of a [`Rational`];
-    /// [`Error::DivisionByZero`] for a denominator of 0 (`x+1/0`). Of several faults one is
-    /// reported.
+    /// parameter of another dimension; [`Error::DivisionByZero`] for a denominator of 0;
+    /// [`Error::Overflow`] for a number that does not fit.
     fn from_str(text: &str) -> Result<Self> {
         crate::error::named("Coordinates::from_str", || {
             assert_small::<N>();

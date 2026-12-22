@@ -26,11 +26,14 @@ import { Rational } from './rational.js';
 import { GIVEN, given, instance, jsonObject, onlyOf, optional, sameOptional, sameRationals, typed } from './values.js';
 
 /**
- * The kind of a point operation, by the name of its variant: the identity 1, the inversion 1̄, a
- * rotation n, a rotoinversion n̄ (n = 3, 4, 6) and a reflection m, the rotoinversion 2̄.
+ * What a point operation is: the identity, the inversion, a rotation, a rotoinversion or a
+ * reflection.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/enum.OperationKind.html | OperationKind} of
- * the crate.
+ * In the plane there is no inversion: −x, −y is the rotation 2. On a line −x is a reflection. A
+ * string, `'Identity'`, the identity 1, `'Inversion'`, the inversion 1̄, `'Rotation'`, a rotation
+ * n, `'Rotoinversion'`, the rotation n followed by the inversion with n = 3, 4 or 6, or
+ * `'Reflection'`, a reflection m; {@link OperationKind.parse} makes it from its name.
+ *
  * @example
  * ```ts
  * import { OperationDescription } from 'symcrys';
@@ -42,10 +45,10 @@ import { GIVEN, given, instance, jsonObject, onlyOf, optional, sameOptional, sam
  */
 export type OperationKind = 'Identity' | 'Inversion' | 'Rotation' | 'Rotoinversion' | 'Reflection';
 
-/** The functions of {@link OperationKind}, each the crate's. */
+/** The functions of {@link OperationKind}. */
 export const OperationKind: {
   /**
-   * The five kinds of a point operation, in the order of the variants.
+   * The five kinds: identity, inversion, rotation, rotoinversion, reflection.
    *
    * @example
    * ```ts
@@ -56,9 +59,8 @@ export const OperationKind: {
    */
   readonly ALL: readonly OperationKind[];
   /**
-   * The text form, `identity`, `inversion`, `rotation`, `rotoinversion` or `reflection`, the name
-   * that ITA 2016 § 1.2.1 (pp. 12–13) gives the type of isometry, in lower case, which {@link
-   * OperationKind.parse} reads.
+   * Writes the name in lower case: `identity`, `inversion`, `rotation`, `rotoinversion` or
+   * `reflection`, which {@link OperationKind.parse} reads.
    *
    * @throws TypeError where `x` is no `OperationKind`.
    * @example
@@ -70,12 +72,12 @@ export const OperationKind: {
    */
   format(x: OperationKind): string;
   /**
-   * The member whose text form {@link OperationKind.format} writes, read in any case and with any
-   * spaces or a `-` between its words, spaces around it allowed, and the other terms that ITA 2016
-   * § 1.2.1 (pp. 12–13) prints for the type: `identity operation` and `reflection through a plane`.
+   * Reads the name, such as `rotation`, and the longer names `identity operation` and
+   * `reflection through a plane`, in any case, with white space around it and with white space or
+   * `-` between its words.
    *
-   * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
-   * any other text.
+   * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for any
+   * other text.
    * @example
    * ```ts
    * import { OperationKind } from 'symcrys';
@@ -91,10 +93,13 @@ export const OperationKind: {
 });
 
 /**
- * The sense of a rotation or rotoinversion of order 3, 4 or 6 about its axis, by the name of its
- * variant: `Plus`, counter-clockwise, or `Minus`, clockwise.
+ * The sense of a rotation by 360°/n with n = 3, 4 or 6: positive, counter-clockwise, or negative,
+ * clockwise, seen from the tip of the axis towards the origin.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/enum.Sense.html | Sense} of the crate.
+ * For a rotoinversion it is the sense of its rotation. In the plane, where a rotation has no axis,
+ * the positive sense turns a towards b, in Cartesian coordinates x towards y. A string, `'Plus'`,
+ * positive, or `'Minus'`, negative; {@link Sense.parse} makes it from its name.
+ *
  * @example
  * ```ts
  * import { OperationDescription } from 'symcrys';
@@ -106,10 +111,10 @@ export const OperationKind: {
  */
 export type Sense = 'Plus' | 'Minus';
 
-/** The functions of {@link Sense}, each the crate's. */
+/** The functions of {@link Sense}. */
 export const Sense: {
   /**
-   * The two senses, `+` and `-`.
+   * The two senses: positive, negative.
    *
    * @example
    * ```ts
@@ -120,8 +125,8 @@ export const Sense: {
    */
   readonly ALL: readonly Sense[];
   /**
-   * The text form, `positive` or `negative`, as ITA 2016 § 1.2.1 (p. 12) names the senses of
-   * rotation, which {@link Sense.parse} reads.
+   * Writes the name, `positive` or `negative`, which {@link Sense.parse} reads. In a Seitz symbol
+   * the sense is `+` or `-`, as in `3+_111`.
    *
    * @throws TypeError where `x` is no `Sense`.
    * @example
@@ -133,11 +138,10 @@ export const Sense: {
    */
   format(x: Sense): string;
   /**
-   * The sense whose text form {@link Sense.format} writes, read in any case, spaces around it
-   * allowed.
+   * Reads the name, `positive` or `negative`, in any case and with white space around it.
    *
-   * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
-   * any other text.
+   * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for any
+   * other text, `+` and `-` among them.
    * @example
    * ```ts
    * import { Sense } from 'symcrys';
@@ -212,13 +216,17 @@ function descriptionInput(d: OperationDescription, operation: string): Float64Ar
 }
 
 /**
- * A point operation described as ITA names it: its kind, n, axis and sense, the data of its
- * Seitz symbol (ITA 2016 § 1.4.2.2, pp. 51–53), and whether it is combined with time reversal.
- * Immutable; written as the Seitz symbol plainly, `3+_111`, `m_1-10`, `2'_001`, in the plane `4+`,
- * `m_10`, on a line `m_1`. Its dimension is that of the operation it describes.
+ * What a point operation is, by the data of its Seitz symbol: its kind, its number n, its axis and
+ * its sense.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/struct.OperationDescription.html |
- * OperationDescription} of the crate.
+ * It is written and read as the Seitz symbol, `3+_111` or `m_1-10` in space, `4+` or `m_10` in the
+ * plane, `m_1` on a line, with a prime for time reversal, `2'_001`. Given by
+ * {@link Setting.describeOperations}, or made from its symbol by
+ * {@link OperationDescription.parse}. Immutable.
+ *
+ * Printed source: ITA 2016 Tables 1.4.2.1–1.4.2.5 (pp. 52–53), the Seitz symbols with the
+ * coordinates of their operations.
+ *
  * @example
  * ```ts
  * import { CrystalClass } from 'symcrys';
@@ -242,7 +250,8 @@ export class OperationDescription {
   readonly kind: OperationKind;
 
   /**
-   * The n of n or n̄: 1 for the identity and the inversion, 2 for a reflection (m = 2̄).
+   * The n of a rotation n or a rotoinversion n̄; 2 for a reflection, which is the rotoinversion 2̄,
+   * and 1 for the identity and the inversion.
    *
    * @example
    * ```ts
@@ -254,9 +263,18 @@ export class OperationDescription {
   readonly n: number;
 
   /**
-   * The axis of a rotation or rotoinversion, the normal of a reflection: the symmetry direction
-   * along it (ITA 2016 Table 2.1.3.1, p. 151), reversed where none of its components is
-   * positive; `undefined` for the identity, the inversion and a rotation of the plane.
+   * The axis of a rotation or a rotoinversion, or the normal of a reflection, as a lattice
+   * direction; `undefined` for the identity and the inversion.
+   *
+   * For an operation of a setting it is the symmetry direction along it, with the sign it has in
+   * the printed Seitz symbol, so that at least one index is positive: `3+_-11-1` in the crystal
+   * class `m-3m`. An operation described by itself ({@link SymOp.describe}) belongs to no setting;
+   * its axis is the shortest lattice vector along it whose first non-zero index is positive. In
+   * space this is at times the opposite axis, about which the sense is the opposite too: the same
+   * operation, `z,-x,-y`, is then `3-_1-11`.
+   *
+   * In the plane a rotation has a point and no axis. The normal of a reflection is a lattice vector
+   * perpendicular to its line, in hexagonal axes [12] for the line along [10].
    *
    * @example
    * ```ts
@@ -269,8 +287,8 @@ export class OperationDescription {
   readonly axis: Uvw | undefined;
 
   /**
-   * The sense, for n = 3, 4, 6, about the sign of {@link OperationDescription.axis};
-   * `undefined` otherwise.
+   * The sense of a rotation or a rotoinversion with n = 3, 4 or 6, which refers to the sign of
+   * {@link OperationDescription.axis}; `undefined` for the others.
    *
    * @example
    * ```ts
@@ -282,7 +300,8 @@ export class OperationDescription {
   readonly sense: Sense | undefined;
 
   /**
-   * Whether the operation is combined with time reversal; `false` in a crystal class.
+   * Whether the operation is combined with time reversal; `false` for an operation of a group
+   * without time reversal.
    *
    * @example
    * ```ts
@@ -313,13 +332,12 @@ export class OperationDescription {
   }
 
   /**
-   * The description that a Seitz symbol writes, as {@link OperationDescription.toString} writes
-   * it, of a point operation of the dimension given (ITA 2016 Tables 1.4.2.1–1.4.2.5,
-   * pp. 52–53).
+   * Reads a Seitz symbol of a point operation of the dimension, 1, 2 or 3, as
+   * {@link OperationDescription.toString} writes it, with white space around it.
    *
    * @throws TypeError where `text` is no string or `dimension` no integer; a `RangeError` for a
-   * dimension other than 1, 2 or 3; a {@link SymcrysError} of the kind `Parse` for a symbol of no
-   * point operation of the dimension.
+   * dimension other than 1, 2 and 3; a {@link SymcrysError} of the kind `Parse` for a text that is
+   * no Seitz symbol of a point operation of the dimension.
    * @example
    * ```ts
    * import { OperationDescription } from 'symcrys';
@@ -333,16 +351,15 @@ export class OperationDescription {
   }
 
   /**
-   * Reads the JSON form that {@link OperationDescription.toJSON} writes, `{ kind, n, axis?,
-   * sense?, hasTimeReversal, dimension }`, the axis as the JSON form of a `Uvw`.
+   * Reads the JSON form that {@link OperationDescription.toJSON} writes,
+   * `{ kind, n, axis?, sense?, hasTimeReversal, dimension }`.
    *
    * @throws TypeError where `json` is no object of the fields of their types; a `RangeError` for a
-   * dimension other than 1, 2 or 3, an n beyond 0 to 255, an axis of another dimension, or fields
-   * that the crate does not read back from the Seitz symbol it writes of them: those of no point
-   * operation of the dimension (a reflection without an axis, an identity with one, the zero
-   * direction, another n than that of the kind), and an axis that is not written as the crate
-   * writes it, with coprime indices and one of them positive; a {@link SymcrysError} of the kind
-   * `Overflow` for an integer beyond ±(2⁵³ − 1); the errors of {@link Uvw.fromJSON}.
+   * dimension other than 1, 2 and 3, for an axis of another dimension, and for fields that describe
+   * no point operation of the dimension or not as they are written: a reflection without an axis,
+   * an identity with one, another n than that of the kind, an axis whose indices are not coprime or
+   * none of them positive; a {@link SymcrysError} of the kind `Overflow` for an integer beyond
+   * ±(2⁵³ − 1); the errors of {@link Uvw.fromJSON}.
    * @example
    * ```ts
    * import { OperationDescription } from 'symcrys';
@@ -374,8 +391,7 @@ export class OperationDescription {
   }
 
   /**
-   * The JSON form: the fields, the axis as the JSON form of a `Uvw`, and the dimension, which
-   * {@link OperationDescription.fromJSON} reads.
+   * The JSON form, the fields and the dimension, which {@link OperationDescription.fromJSON} reads.
    *
    * @example
    * ```ts
@@ -403,8 +419,8 @@ export class OperationDescription {
   }
 
   /**
-   * The text form, the Seitz symbol written plainly: the symbol, the sense as `+` or `-`, a prime
-   * for time reversal, the axis after `_` with a minus sign for the overbar.
+   * The Seitz symbol, written in one line: the sense as `+` or `-`, a prime for time reversal, the
+   * axis after `_`, and a minus sign for the overbar.
    *
    * @example
    * ```ts
@@ -468,12 +484,13 @@ function readElements(r: Flat): DirectionElements {
 }
 
 /**
- * The elements along one symmetry direction of a setting: the direction, whether a mirror is
- * normal to it and, in space, the highest rotation n and the highest rotoinversion n̄ about it. A
- * result that holds the data the crate gave.
+ * The symmetry elements along one symmetry direction of a point group: whether a mirror is normal
+ * to it and, in space, the highest rotation and the highest rotoinversion about it.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/struct.DirectionElements.html |
- * DirectionElements} of the crate.
+ * In the plane a rotation has a point and not an axis, so that only a mirror line is asked for; on
+ * a line the mirror is the point of the reflection. Given by {@link Setting.symbolPositions}.
+ * Immutable.
+ *
  * @example
  * ```ts
  * import { CrystalClass } from 'symcrys';
@@ -502,14 +519,14 @@ export class DirectionElements {
   }
 
   /**
-   * Reads the JSON form that {@link DirectionElements.toJSON} writes, `{ direction, hasMirror,
-   * rotation?, rotoinversion? }`, the direction as the JSON form of a `Uvw`, the rotations of
-   * space only.
+   * Reads the JSON form that {@link DirectionElements.toJSON} writes,
+   * `{ direction, hasMirror, rotation?, rotoinversion? }`, the rotations only for a direction of
+   * space.
    *
    * @throws TypeError where `json` is no object of the fields of their types; a `RangeError` for
-   * the zero direction, a rotation of a direction not of space or an order beyond 0 to 255; a
-   * {@link SymcrysError} of the kind `Overflow` for an order beyond ±(2⁵³ − 1); the errors of
-   * {@link Uvw.fromJSON}.
+   * the zero direction, a rotation for a direction of the plane or of a line, or an order beyond 0
+   * to 255; a {@link SymcrysError} of the kind `Overflow` for an order beyond ±(2⁵³ − 1); the
+   * errors of {@link Uvw.fromJSON}.
    * @example
    * ```ts
    * import { DirectionElements } from 'symcrys';
@@ -552,7 +569,8 @@ export class DirectionElements {
   }
 
   /**
-   * The direction, in printed order and with printed sign.
+   * The symmetry direction, such as [001]. Its sign has no meaning: the elements along [-1-10] are
+   * those along [110].
    *
    * @example
    * ```ts
@@ -566,7 +584,8 @@ export class DirectionElements {
   }
 
   /**
-   * Whether a mirror (in the plane a mirror line, on the line the reflection) is normal to it.
+   * Whether a mirror is normal to the direction: a mirror plane, in the plane a mirror line, on a
+   * line the point of the reflection.
    *
    * @example
    * ```ts
@@ -580,10 +599,9 @@ export class DirectionElements {
   }
 
   /**
-   * The highest order n of a rotation about the direction (n = 2, 3, 4, 6); `undefined` where no
-   * rotation has it as its axis. Of space only.
+   * The highest n of a rotation about the direction, 2, 3, 4 or 6; `undefined` where there is none.
    *
-   * @throws RangeError for a direction not of space.
+   * @throws RangeError for a direction of the plane or of a line, about which there is no rotation.
    * @example
    * ```ts
    * import { CrystalClass } from 'symcrys';
@@ -597,10 +615,10 @@ export class DirectionElements {
   }
 
   /**
-   * The highest n of a rotoinversion n̄ about the direction (n = 3, 4, 6); `undefined` where
-   * there is none. Of space only.
+   * The highest n of a rotoinversion n̄ about the direction, 3, 4 or 6; `undefined` where there is
+   * none. The rotoinversion 2̄ is the mirror normal to it ({@link DirectionElements.hasMirror}).
    *
-   * @throws RangeError for a direction not of space.
+   * @throws RangeError for a direction of the plane or of a line, about which there is no rotation.
    * @example
    * ```ts
    * import { CrystalClass } from 'symcrys';
@@ -633,7 +651,7 @@ export class DirectionElements {
   }
 
   /**
-   * Whether the two are the same elements along the same direction, field by field.
+   * Whether the two are the same elements along the same direction.
    *
    * @throws TypeError where `other` is no `DirectionElements`.
    * @example
@@ -663,12 +681,14 @@ export class DirectionElements {
 }
 
 /**
- * One position of the full Hermann–Mauguin symbol of a setting along its symmetry directions
- * (ITA 2016 Table 2.1.3.1, p. 151), with the entry of the symbol at it and the elements along
- * each of its directions. A result that holds the data the crate gave.
+ * One position of the Hermann–Mauguin symbol of a point group: its entry, and the symmetry
+ * directions to which it refers, each with the elements along it.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/struct.SymbolPosition.html |
- * SymbolPosition} of the crate.
+ * The full symbol `4/m 2/m 2/m` has the positions of [001], of [100] and [010], and of [1-10] and
+ * [110]. Given by {@link Setting.symbolPositions}. Immutable.
+ *
+ * Printed source: ITA 2016 Table 2.1.3.1 (p. 151), the symmetry directions of every position.
+ *
  * @example
  * ```ts
  * import { CrystalClass } from 'symcrys';
@@ -679,8 +699,8 @@ export class DirectionElements {
  */
 export class SymbolPosition {
   /**
-   * The 1-based position among the sets of symmetry directions; in the plane the position after
-   * the rotation point.
+   * The number of the position, from 1; in the plane it counts the positions after the rotation
+   * point.
    *
    * @example
    * ```ts
@@ -692,8 +712,12 @@ export class SymbolPosition {
   readonly position: number;
 
   /**
-   * The entry of the Hermann–Mauguin symbol at the position; `undefined` where the symbol leaves
-   * the position out (positions 2 and 3 of the class 4).
+   * The entry of the full symbol at the position, such as `4/m`, `-3` or `1`, with the primes of
+   * time reversal, `4'/m`; `undefined` where the symbol ends before it, as at the positions 2 and 3
+   * of the class `4`.
+   *
+   * An entry `1` says that the group has no symmetry along the directions, as the last one of
+   * `3 2 1`.
    *
    * @example
    * ```ts
@@ -705,8 +729,8 @@ export class SymbolPosition {
   readonly symbol: string | undefined;
 
   /**
-   * The directions of the position, in printed order and with printed signs, each with its
-   * elements.
+   * The symmetry directions of the position, each with the elements along it: [100], [010] and
+   * [001] for the first position of a cubic class.
    *
    * @example
    * ```ts
@@ -733,8 +757,8 @@ export class SymbolPosition {
   }
 
   /**
-   * Reads the JSON form that {@link SymbolPosition.toJSON} writes, `{ position, symbol?,
-   * directions }`, each direction as the JSON form of its `DirectionElements`.
+   * Reads the JSON form that {@link SymbolPosition.toJSON} writes,
+   * `{ position, symbol?, directions }`.
    *
    * @throws TypeError where `json` is no object of the fields of their types; a `RangeError` for a
    * position below 1 or directions of different dimensions; a {@link SymcrysError} of the kind
@@ -794,7 +818,7 @@ export class SymbolPosition {
   }
 
   /**
-   * Whether the two are the same position, field by field.
+   * Whether the two are the same position, with the same entry and the same elements.
    *
    * @throws TypeError where `other` is no `SymbolPosition`.
    * @example
@@ -828,14 +852,14 @@ export function positionsOf(data: Float64Array): readonly SymbolPosition[] {
 }
 
 /**
- * The kind of an operation with a translation part, as ITA names the symmetry operations (ITA
- * 2016 Table 2.1.2.1, p. 145), by the name of its variant: the identity, a translation, a
- * rotation, a screw rotation, the inversion, a rotoinversion, a reflection or a glide reflection.
- * On a line the reflection through a point is a reflection; in the plane the inversion is the
- * rotation 2.
+ * What an operation with a translation part is: the identity, a translation, a rotation, a screw
+ * rotation, the inversion, a rotoinversion, a reflection or a glide reflection.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/enum.AffineOperationKind.html |
- * AffineOperationKind} of the crate.
+ * A screw rotation is a rotation followed by a translation along its axis, a glide reflection a
+ * reflection followed by a translation along its plane or line. In the plane there is no inversion:
+ * −x, −y is the rotation 2. On a line −x is a reflection. A string, such as `'ScrewRotation'`;
+ * {@link AffineOperationKind.parse} makes it from its name.
+ *
  * @example
  * ```ts
  * import { PlaneGroup } from 'symcrys';
@@ -850,11 +874,11 @@ export type AffineOperationKind =
   | 'Identity' | 'Translation' | 'Rotation' | 'ScrewRotation' | 'Inversion' | 'Rotoinversion'
   | 'Reflection' | 'GlideReflection';
 
-/** The functions of {@link AffineOperationKind}, each the crate's. */
+/** The functions of {@link AffineOperationKind}. */
 export const AffineOperationKind: {
   /**
-   * The eight kinds of an operation with a translation part, in the order of the
-   * variants.
+   * The eight kinds: identity, translation, rotation, screw rotation, inversion, rotoinversion,
+   * reflection, glide reflection.
    *
    * @example
    * ```ts
@@ -865,8 +889,8 @@ export const AffineOperationKind: {
    */
   readonly ALL: readonly AffineOperationKind[];
   /**
-   * The text form, the name that ITA 2016 § 1.2.1 (pp. 12–13) gives the type of isometry, in lower
-   * case and with its words separated by a space (`screw rotation`, `glide reflection`), which
+   * Writes the name in lower case: `identity`, `translation`, `rotation`, `screw rotation`,
+   * `inversion`, `rotoinversion`, `reflection` or `glide reflection`, which
    * {@link AffineOperationKind.parse} reads.
    *
    * @throws TypeError where `x` is no `AffineOperationKind`.
@@ -879,13 +903,12 @@ export const AffineOperationKind: {
    */
   format(x: AffineOperationKind): string;
   /**
-   * The member whose text form {@link AffineOperationKind.format} writes, read in any case and with
-   * any spaces or a `-` between its words, spaces around it allowed, and the other terms that ITA
-   * 2016 § 1.2.1 (pp. 12–13) prints for the type: `identity operation` and `reflection through a
-   * plane`.
+   * Reads the name, such as `screw rotation`, and the longer names `identity operation` and
+   * `reflection through a plane`, in any case, with white space around it and with white space or
+   * `-` between its words.
    *
-   * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
-   * any other text.
+   * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for any
+   * other text.
    * @example
    * ```ts
    * import { AffineOperationKind } from 'symcrys';
@@ -930,14 +953,17 @@ export function affineDescriptionsOf(data: Float64Array): readonly AffineOperati
 }
 
 /**
- * An operation (W, w) described as ITA describes it under "Symmetry operations" (ITA 2016
- * § 2.1.3.9, pp. 160–161): its kind, the description of its linear part, the translation of a
- * translation, the location of its symmetry element, its intrinsic translation and the inversion
- * point of a rotoinversion, exact and in the basis of its setting. A result that holds the data the
- * crate gave.
+ * What an operation (W, w) is: its kind, its linear part, the location of its symmetry element, and
+ * its screw or glide vector.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/struct.AffineOperationDescription.html |
- * AffineOperationDescription} of the crate.
+ * The operation is described as it is given, not modulo the lattice: `-x,-y` is the rotation about
+ * 0,0, `-x+1,-y` the one about 1/2,0. Every field is exact and in the basis of the operation. Given
+ * by {@link Setting.describeOperations}, {@link SymOp.describe} and
+ * {@link AffineGroup.describeOperations}. Immutable.
+ *
+ * Printed source: the blocks "Symmetry operations", of the plane groups ITA 2016 Chapter 2.2 (pp.
+ * 176–192), of the frieze groups ITC Vol. E (2010) Part 2 (pp. 32–38).
+ *
  * @example
  * ```ts
  * import { FriezeGroup } from 'symcrys';
@@ -950,8 +976,10 @@ export function affineDescriptionsOf(data: Float64Array): readonly AffineOperati
  */
 export class AffineOperationDescription {
   /**
-   * The kind. An operation whose intrinsic translation is a non-zero lattice vector is a screw
-   * rotation or a glide reflection, as it is geometrically.
+   * The kind of the operation.
+   *
+   * An operation whose screw or glide vector is a lattice vector is a screw rotation or a glide
+   * reflection as well, such as `-x,-y,z+1`, although its axis is one of the rotation `-x,-y,z`.
    *
    * @example
    * ```ts
@@ -964,8 +992,11 @@ export class AffineOperationDescription {
   readonly kind: AffineOperationKind;
 
   /**
-   * The linear part W described as a point operation: the R of the Seitz symbol {R|w}; of an
-   * operation of a setting along the symmetry directions of the setting of its point group.
+   * The linear part W described as a point operation, the R of the Seitz symbol {R|w}.
+   *
+   * For an operation of a setting, its axis has the sign it has in the printed Seitz symbol; for
+   * one described by itself, the axis is the one whose first non-zero index is positive, in space
+   * at times the opposite one ({@link OperationDescription.axis}).
    *
    * @example
    * ```ts
@@ -977,7 +1008,7 @@ export class AffineOperationDescription {
   readonly linear: OperationDescription;
 
   /**
-   * For a translation, the translation vector w; `undefined` otherwise.
+   * The vector w of a translation; `undefined` for the other kinds.
    *
    * @example
    * ```ts
@@ -990,9 +1021,13 @@ export class AffineOperationDescription {
   readonly translation: readonly Rational[] | undefined;
 
   /**
-   * The location of the symmetry element, as ITA writes it after the symbol (`2 1/4,1/4`,
-   * `b 1/4,y`, `m x+1/2,-x`); for a rotoinversion its axis; `undefined` for the identity and a
-   * translation.
+   * The symmetry element, by the coordinates of its points: `1/4,1/4` for a point, `1/4,y` or
+   * `x+1/2,-x` for a line, `x,1/4,z` for a plane; `undefined` for the identity and a translation.
+   *
+   * It is the point or axis of a rotation, the axis of a screw rotation, the plane or line of a
+   * reflection or a glide reflection, the axis of a rotoinversion and the point of an inversion. On
+   * a line and in the plane the text is the printed one. In space print at times writes the same
+   * element otherwise, `x,x-1/4,1/8` for `x+1/4,x,1/8`.
    *
    * @example
    * ```ts
@@ -1005,8 +1040,8 @@ export class AffineOperationDescription {
   readonly location: Coordinates | undefined;
 
   /**
-   * For a screw rotation or a glide reflection, the intrinsic translation, the screw part along
-   * its axis or the glide vector along its line or plane; `undefined` otherwise.
+   * The screw vector of a screw rotation, along its axis, or the glide vector of a glide
+   * reflection, along its plane or line; `undefined` for the other kinds.
    *
    * @example
    * ```ts
@@ -1018,7 +1053,8 @@ export class AffineOperationDescription {
   readonly intrinsicTranslation: readonly Rational[] | undefined;
 
   /**
-   * For a rotoinversion, the inversion point, the one point it fixes; `undefined` otherwise.
+   * The inversion point of a rotoinversion, the one point it leaves fixed; `undefined` for the
+   * other kinds. The inversion has its point as its {@link AffineOperationDescription.location}.
    *
    * @example
    * ```ts
@@ -1057,15 +1093,11 @@ export class AffineOperationDescription {
 
   /**
    * Reads the JSON form that {@link AffineOperationDescription.toJSON} writes, `{ kind, linear,
-   * translation?, location?, intrinsicTranslation?, inversionPoint? }`: the linear part as the
-   * JSON form of an `OperationDescription`, the location as that of `Coordinates`, the vectors as
-   * those of `Rational`s.
+   * translation?, location?, intrinsicTranslation?, inversionPoint? }`.
    *
    * @throws TypeError where `json` is no object of the fields of their types; a `RangeError` for a
-   * linear part with time reversal and for parts that the crate never gives together: a translation
-   * of no translation, a location of the identity or a translation, an intrinsic translation of no
-   * screw rotation or glide reflection, an inversion point of no rotoinversion, the absence of one
-   * of them that the kind has, parts of different dimensions; the errors of the `fromJSON` of
+   * linear part with time reversal, for a field that the kind does not have or one of its fields
+   * that is missing, and for fields of different dimensions; the errors of the `fromJSON` of
    * `OperationDescription`, `Coordinates` and `Rational`.
    * @example
    * ```ts
@@ -1125,9 +1157,9 @@ export class AffineOperationDescription {
   }
 
   /**
-   * The direction of the line of a reflection or glide reflection of the plane: the shortest
-   * integer vector along it, its first non-zero component positive; `undefined` for the other
-   * kinds.
+   * The direction of the line of a reflection or a glide reflection of the plane, the shortest
+   * lattice vector along it whose first non-zero index is positive; `undefined` for the other kinds
+   * and for an operation of space or of a line.
    *
    * @example
    * ```ts
@@ -1154,9 +1186,8 @@ export class AffineOperationDescription {
   }
 
   /**
-   * The JSON form: the kind, the linear part as the JSON form of an `OperationDescription`, the
-   * location as that of `Coordinates`, the vectors as those of `Rational`s, which
-   * {@link AffineOperationDescription.fromJSON} reads.
+   * The JSON form, the fields that the kind has, which {@link AffineOperationDescription.fromJSON}
+   * reads.
    *
    * @example
    * ```ts
@@ -1184,8 +1215,7 @@ export class AffineOperationDescription {
   }
 
   /**
-   * Whether the two are the same description, field by field; descriptions of different
-   * dimensions never are.
+   * Whether the two are the same description; descriptions of different dimensions never are.
    *
    * @throws TypeError where `other` is no `AffineOperationDescription`.
    * @example

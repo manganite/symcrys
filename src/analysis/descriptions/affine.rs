@@ -20,33 +20,37 @@ use crate::math::{Matrix, Rational, Vector};
 use crate::notation::names::read_name;
 use crate::op::{AffineOp, PointOp};
 
-/// The kind of an operation with a translation part, as ITA names the symmetry operations (ITA
-/// 2016 Table 2.1.2.1, p. 145): the identity, a translation, a rotation, a screw rotation, the
-/// inversion, a rotoinversion, a reflection or a glide reflection. On a line the reflection
-/// through a point is a reflection; in the plane the inversion is the rotation 2.
+/// What an operation with a translation part is: the identity, a translation, a rotation, a screw
+/// rotation, the inversion, a rotoinversion, a reflection or a glide reflection.
+///
+/// In the plane there is no inversion: −x, −y is the rotation 2. On a line −x is a reflection. Made
+/// from its name, `"screw rotation".parse()`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[must_use]
 pub enum AffineOperationKind {
-    /// The identity 1.
+    /// The identity 1, with the translation part zero.
     Identity,
-    /// A translation t: the linear part is the identity, the translation is not zero.
+    /// A translation: the linear part is the identity, the translation part is not zero.
     Translation,
-    /// A rotation n about a point of the plane or a line of space, n = 2, 3, 4, 6.
+    /// A rotation n about a point of the plane or an axis of space, n = 2, 3, 4 or 6.
     Rotation,
-    /// A screw rotation: a rotation followed by a translation along its axis.
+    /// A screw rotation: a rotation followed by a translation along its axis, the screw vector.
     ScrewRotation,
     /// The inversion 1̄ through a point.
     Inversion,
-    /// A rotoinversion n̄, n = 3, 4, 6.
+    /// A rotoinversion n̄, the rotation n followed by the inversion through a point of its axis, n
+    /// = 3, 4 or 6.
     Rotoinversion,
-    /// A reflection m through a point of a line, in a line of the plane or a plane of space.
+    /// A reflection m, in a plane of space, a line of the plane or a point of the line.
     Reflection,
-    /// A glide reflection: a reflection followed by a translation along its line or plane.
+    /// A glide reflection: a reflection followed by a translation along its plane or line, the
+    /// glide vector.
     GlideReflection,
 }
 
 impl AffineOperationKind {
-    /// The eight kinds, in the order of the variants.
+    /// The eight kinds: identity, translation, rotation, screw rotation, inversion, rotoinversion,
+    /// reflection, glide reflection.
     ///
     /// ```
     /// use symcrys::AffineOperationKind;
@@ -67,9 +71,7 @@ impl AffineOperationKind {
 }
 
 impl std::fmt::Display for AffineOperationKind {
-    /// Writes the name that ITA 2016 § 1.2.1 (pp. 12–13) gives the type of isometry, in lower
-    /// case and with its words separated by a space: `identity` (the "identity operation",
-    /// printed `Identity` in Table 2.1.2.1, p. 145), `translation`, `rotation`, `screw rotation`,
+    /// Writes the name in lower case: `identity`, `translation`, `rotation`, `screw rotation`,
     /// `inversion`, `rotoinversion`, `reflection` or `glide reflection`.
     ///
     /// ```
@@ -94,9 +96,9 @@ impl std::fmt::Display for AffineOperationKind {
 impl std::str::FromStr for AffineOperationKind {
     type Err = crate::error::Error;
 
-    /// Reads the name as [`Display`](std::fmt::Display) writes it, and every other name that
-    /// ITA 2016 § 1.2.1 (pp. 12–13) prints for the type: `identity operation` and `reflection
-    /// through a plane`; its words separated by any white space or `-` and in any case.
+    /// Reads the name, such as `screw rotation`, and the longer names `identity operation` and
+    /// `reflection through a plane`, in any case, with white space around it and with white space
+    /// or `-` between its words.
     ///
     /// ```
     /// use symcrys::AffineOperationKind;
@@ -126,13 +128,18 @@ impl std::str::FromStr for AffineOperationKind {
     }
 }
 
-/// An operation (W, w) described as ITA describes it under "Symmetry operations" (ITA 2016
-/// § 2.1.3.9, pp. 160–161), by the general procedure of ITA (§ 1.2.2.4, pp. 15–17): what it is,
-/// the data of the Seitz symbol of W, its intrinsic translation and the location of its symmetry
-/// element, exact and in the basis of the setting. `N` is the dimension.
+/// What an operation (W, w) is: its kind, its linear part, the location of its symmetry element,
+/// and its screw or glide vector.
 ///
-/// The location is that of the operation as given, not of another member of its coset modulo the
-/// lattice: the centre of `-y,x+1/2` is (−1/4, 1/4).
+/// The operation is described as it is given, not modulo the lattice: `-x,-y` is the rotation about
+/// 0,0, `-x+1,-y` the one about 1/2,0. Every field is exact and in the basis of the operation.
+/// Given by [`Setting::describe_operations`], [`AffineOp::describe`] and
+/// [`AffineGroup::describe_operations`]. `N` is the dimension.
+///
+/// # Printed source
+///
+/// The blocks "Symmetry operations": of the plane groups ITA 2016 Chapter 2.2 (pp. 176–192), of the
+/// frieze groups ITC Vol. E (2010) Part 2 (pp. 32–38).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
@@ -145,46 +152,40 @@ impl std::str::FromStr for AffineOperationKind {
 )]
 #[must_use]
 pub struct AffineOperationDescription<const N: usize> {
-    /// The kind. An operation whose intrinsic translation is a non-zero lattice vector is a screw
-    /// rotation or a glide reflection, as it is geometrically, although the symmetry element of
-    /// its coset is a rotation axis or a mirror.
+    /// The kind of the operation.
+    ///
+    /// An operation whose screw or glide vector is a lattice vector is a screw rotation or a glide
+    /// reflection as well, such as `-x,-y,z+1`, although its axis is one of the rotation `-x,-y,z`.
     pub kind: AffineOperationKind,
-    /// The linear part W described as a point operation: its n, sense and axis, the R of the Seitz
-    /// symbol {R|w}. For an operation of a setting it is the description the setting of the point
-    /// group gives, along its symmetry directions, the Seitz symbol ITA prints (ITA 2016 Tables
-    /// 1.4.2.1–1.4.2.5, pp. 52–53). An operation described without a setting
-    /// ([`AffineOp::describe`], [`AffineGroup::describe_operations`]) has the axis or normal of
-    /// its own, the shortest integer vector along it with its first non-zero component positive,
-    /// and the sense about it: in the plane the printed Seitz symbol, in space at times the
-    /// opposite axis and sense (`z,-x,-y` is `3-_1-11`, ITA prints `3+_-11-1` along the symmetry
-    /// direction [-1,1,-1]; `docs/conventions.md`, "Axes of operations").
+    /// The linear part W described as a point operation, the R of the Seitz symbol {R|w}.
+    ///
+    /// For an operation of a setting, its axis has the sign it has in the printed Seitz symbol; for
+    /// one described by itself, the axis is the one whose first non-zero index is positive, in
+    /// space at times the opposite one ([`OperationDescription::axis`]).
     pub linear: OperationDescription<N>,
-    /// For a translation, the translation vector w; none otherwise.
+    /// The vector w of a translation; `None` for the other kinds.
     pub translation: Option<Vector<Rational, N>>,
-    /// The location of the symmetry element, as ITA writes it after the symbol (`2 1/4,1/4`,
-    /// `b 1/4,y`, `m x+1/2,-x`, `m x+1/2,-x,z`): the points p with (I − W)p = w − `w_g`, `w_g` the
-    /// [`intrinsic_translation`](Self::intrinsic_translation); for a rotoinversion its axis, the
-    /// line through its [`inversion_point`](Self::inversion_point) fixed by W²; none for the
-    /// identity and a translation. Its directions are the shortest integer vectors of a reduced
-    /// echelon basis, the first non-zero component of each positive, each the column of the
-    /// parameter named after that component; its constant the point of the element whose
-    /// coordinates are zero from the last backwards, as far as the element allows: on a line of
-    /// the plane the point where it meets y = 0, or x = 0 for a line along a. In one and two
-    /// dimensions the text is the one ITA prints; in space the element is, the text not always
-    /// (`docs/conventions.md`, "Axes of operations").
+    /// The symmetry element, by the coordinates of its points: `1/4,1/4` for a point, `1/4,y` or
+    /// `x+1/2,-x` for a line, `x,1/4,z` for a plane; `None` for the identity and a translation.
+    ///
+    /// It is the point or axis of a rotation, the axis of a screw rotation, the plane or line of a
+    /// reflection or a glide reflection, the axis of a rotoinversion and the point of an inversion.
+    /// On a line and in the plane the text is the printed one. In space print at times writes the
+    /// same element otherwise, `x,x-1/4,1/8` for `x+1/4,x,1/8`; the rule here is stated in
+    /// `docs/conventions.md`, "Axes of operations".
     pub location: Option<Coordinates<N>>,
-    /// For a screw rotation or a glide reflection, the intrinsic translation `w_g` = (1/k)·Σ Wʲw over
-    /// j = 0, …, k − 1, k the order of W (ITA 2016 § 1.2.2.4, p. 16): the screw part along its
-    /// axis, or the glide vector along its line or plane; none where it is zero.
+    /// The screw vector of a screw rotation, along its axis, or the glide vector of a glide
+    /// reflection, along its plane or line; `None` for the other kinds.
     pub intrinsic_translation: Option<Vector<Rational, N>>,
-    /// For a rotoinversion, the inversion point, the one point it fixes; none otherwise.
+    /// The inversion point of a rotoinversion, the one point it leaves fixed; `None` for the other
+    /// kinds. The inversion has its point as its [`location`](Self::location).
     pub inversion_point: Option<Vector<Rational, N>>,
 }
 
 impl<const N: usize> AffineOperationDescription<N> {
-    /// The direction of the line of a reflection or glide reflection of the plane: the shortest
-    /// integer vector along it, its first non-zero component positive, the non-zero column of the
-    /// location; none for the other kinds and where the location is no line.
+    /// The direction of the line of a reflection or a glide reflection of the plane, the shortest
+    /// lattice vector along it whose first non-zero index is positive; `None` for the other kinds
+    /// and for an operation of space or of a line.
     #[must_use]
     pub fn line_direction(&self) -> Option<Uvw<N>> {
         let location = self.location?;
@@ -356,12 +357,13 @@ where
 }
 
 impl<const N: usize> AffineOp<N> {
-    /// What the operation is, as [`describe_operations`](Setting::describe_operations) describes
-    /// each operation of a group of the catalogue, its linear part without a setting
-    /// ([`linear`](AffineOperationDescription::linear)): any operation in the basis of a lattice, for
-    /// instance a product of operations, an operation shifted by a lattice translation, or one of
-    /// a site-symmetry group (`(W, w + t)`). The translation is taken as it is, not modulo the
-    /// lattice: `x+1,y` is a translation, not the identity.
+    /// What the operation is: its kind, its linear part, the location of its symmetry element, and
+    /// its screw or glide vector.
+    ///
+    /// Any operation in the basis of a lattice is described, such as a product or an operation of a
+    /// site-symmetry group, as it is given and not modulo the lattice: `x+1,y` is a translation,
+    /// not the identity. It belongs to no setting, so that the sign of its axis can differ from
+    /// that in a setting ([`OperationDescription::axis`]).
     ///
     /// ```
     /// use symcrys::plane_groups::PlaneGroup;
@@ -384,19 +386,18 @@ impl<const N: usize> AffineOp<N> {
     ///
     /// # Errors
     ///
-    /// [`Error::InvalidInput`](crate::Error::InvalidInput) where W is no operation of a
-    /// crystallographic point group; [`Error::Overflow`](crate::Error::Overflow) only where a
-    /// result does not fit: the intrinsic translation, a direction or a point of the location, the
-    /// inversion point, the normal or axis of the linear part. Every value on the way is exact.
+    /// [`Error::InvalidInput`](crate::Error::InvalidInput) where the linear part is no operation of
+    /// a crystallographic point group, such as `x+y,y`; [`Error::Overflow`](crate::Error::Overflow)
+    /// where a field of the description does not fit.
     pub fn describe(&self) -> Result<AffineOperationDescription<N>> {
         crate::error::named("AffineOp::describe", || describe_affine(self))
     }
 }
 
 impl<const N: usize> AffineGroup<N> {
-    /// The description of each element, in the order of
-    /// [`reduced_operations`](AffineGroup::reduced_operations), as [`AffineOp::describe`] gives
-    /// it, without a setting.
+    /// What each operation of the group is, in the order of
+    /// [`reduced_operations`](AffineGroup::reduced_operations), each described by itself as
+    /// [`AffineOp::describe`] describes it.
     ///
     /// # Errors
     ///

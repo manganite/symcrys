@@ -105,14 +105,21 @@ function timeReversalOption(value: unknown, operation: string): unknown {
 }
 
 /**
- * A symmetry operation (W, w) of one, two or three dimensions in a lattice basis: W an integer
- * matrix of determinant ±1, w the translation part of an affine operation (`undefined` for a
- * point operation), with the time reversal of an operation of a magnetic group (`undefined` for
- * an operation without time reversal). `T` is the type of the time reversal, `W` that of the
- * translation part. Immutable; written as ITA writes a general position, `-x,-y,z+1/2`, with the
- * image of the magnetic moment of an operation of a magnetic group, `-x,y,-z [u,-v,w]`.
+ * A symmetry operation (W, w) in the basis of a lattice, which carries the point x to Wx + w.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/struct.SymOp.html | SymOp} of the crate.
+ * The linear part W is an integer matrix of determinant 1 or −1, the translation part w a column of
+ * fractions. An operation of a point group ({@link PointOp}) has no translation part; one of a
+ * group with translations ({@link AffineOp}) always has one, also where it is zero. An operation of
+ * a magnetic group tells besides whether it is combined with time reversal. Products and images are
+ * exact.
+ *
+ * `T` is the type of the time reversal, `undefined` or `boolean`, `W` that of the translation part,
+ * `undefined` or an array of {@link Rational}. Immutable.
+ *
+ * An operation is written and read as a general position, the coordinates of the image of the point
+ * x, y, z: `-x,-y,z+1/2`. That of a magnetic group adds the image of the magnetic moment, in whose
+ * signs time reversal shows: `-x,y,-z [u,-v,w]` for 2′ along b.
+ *
  * @example
  * ```ts
  * import { SymOp } from 'symcrys';
@@ -141,15 +148,15 @@ export class SymOp<
   readonly #timeReversal: boolean | undefined;
 
   /**
-   * The operation (W, w), with its time reversal: a point operation without a translation part, an
-   * operation of a magnetic group with the option `timeReversal`: the values given make the types
-   * `W` and `T`, `T` `boolean` for `true` or `false`.
+   * The operation of its parts, where a part that is left out does not exist: a point operation,
+   * with `translation` an operation with a translation part, with the option `timeReversal` one of
+   * a magnetic group.
    *
-   * @throws TypeError where an entry is no integer, the translation part not of `Rational`s or
-   * the time reversal no boolean; a `RangeError` for a matrix that is not square of 1, 2 or 3
-   * rows or a translation part of another length; a {@link SymcrysError} of the kind
-   * `NotUnimodular` where W does not have determinant ±1, `Overflow` for an entry beyond
-   * ±(2⁵³ − 1).
+   * @throws TypeError where an entry of `linear` is no integer, `translation` no array of
+   * {@link Rational} or `timeReversal` no boolean; a `RangeError` for a matrix that is not square
+   * of 1, 2 or 3 rows or a translation part of another length; a {@link SymcrysError} of the kind
+   * `NotUnimodular` for a determinant other than 1 and −1, `Overflow` for an entry beyond ±(2⁵³ −
+   * 1).
    * @example
    * ```ts
    * import { Rational, SymOp } from 'symcrys';
@@ -197,18 +204,20 @@ export class SymOp<
   }
 
   /**
-   * The affine operation (W, w) with its time reversal, the translation part w read from numbers in
-   * floating point, as other programs give the operations of a space group: each component is a
-   * multiple of 1/24, exactly (0.5) or rounded to three decimals or more (0.333 and
-   * 0.3333333333333333 are 1/3). Any other translation is given exactly, as a {@link Rational}, to
-   * the constructor. With the option `timeReversal` an operation of a magnetic group, as in the
-   * constructor.
+   * The operation of a linear part and a translation part in floating point, as other programs give
+   * the operations of a space group.
    *
-   * @throws TypeError where an entry of W is no integer, one of w no number or the time reversal no
-   * boolean; a `RangeError` for a matrix that is not square of 1, 2 or 3 rows or a translation part
-   * of another length; a {@link SymcrysError} of the kind `NotUnimodular` where W does not have
-   * determinant ±1, `NotWrittenTranslation` for a component of w that is no such multiple,
-   * `NotFinite` for one that is not finite, `Overflow` for one that does not fit.
+   * Each component of `translation` is read as a multiple of 1/24, given exactly (0.5), rounded to
+   * three decimals or more, or computed in double precision: 0.333 and 0.3333333333333333 are 1/3.
+   * Any other number is refused; such a translation is given as a {@link Rational} to the
+   * constructor. `linear` and the option `timeReversal` are as in the constructor.
+   *
+   * @throws TypeError where an entry of `linear` is no integer, one of `translation` no number or
+   * `timeReversal` no boolean; a `RangeError` for a matrix that is not square of 1, 2 or 3 rows or
+   * a translation part of another length; a {@link SymcrysError} of the kind
+   * `NotWrittenTranslation` for a component that is no such multiple, such as 0.33 or 0.1,
+   * `NotFinite` for one that is not finite, `Overflow` for one that does not fit, `NotUnimodular`
+   * for a determinant other than 1 and −1.
    * @example
    * ```ts
    * import { SymOp } from 'symcrys';
@@ -248,12 +257,13 @@ export class SymOp<
   }
 
   /**
-   * The identity of the dimension given, of the kind the options state: a point operation, with
-   * `affine` the affine identity, with `magnetic` the identity of a magnetic group, which
-   * does not reverse time.
+   * The identity of a dimension, 1, 2 or 3, without time reversal.
    *
-   * @throws TypeError where `dimension` is no integer or an option no boolean; a `RangeError`
-   * for a dimension other than 1, 2 or 3.
+   * It is a point operation; with the option `affine` it has a translation part, which is zero, and
+   * with `magnetic` it is an operation of a magnetic group.
+   *
+   * @throws TypeError where `dimension` is no integer or an option no boolean; a `RangeError` for a
+   * dimension other than 1, 2 and 3.
    * @example
    * ```ts
    * import { SymOp } from 'symcrys';
@@ -309,20 +319,26 @@ export class SymOp<
   }
 
   /**
-   * The operation a text writes, as the crate reads it, of the kind the options state: the
-   * coordinates of the image of a point, as ITA writes a general position, of 1, 2 or 3
-   * dimensions, which the text gives; with `affine` an affine operation, whose coordinates
-   * may have constant terms; with `magnetic` an operation of a magnetic group, its coordinates
-   * followed by the image of the moment, `-x,y,-z [u,-v,w]`, or by a last entry `+1` or `-1`. An
-   * overbar for a minus sign (`x̄,y,z̄`) and spaces are read, and constant terms as decimals by the
-   * rule of {@link SymOp.read} (`z+0.333` is `z+1/3`). A text of another kind is refused,
-   * as the crate refuses it: one with a moment or a last entry ±1 without `magnetic`, one without
-   * them with `magnetic`, one with constant terms without `affine`.
+   * Reads an operation from the coordinates of the image of a point, as {@link SymOp.toString}
+   * writes it, `x,-y,z+1/2`, and in the spellings of print and of other programs.
    *
-   * @throws TypeError where `text` is no string or an option no boolean; a {@link SymcrysError}
-   * of the kind `Parse` for a text of no operation of the kind, `DivisionByZero` for a denominator
-   * of 0 (`x+1/0`), `Overflow` for a number that does not fit, `NotUnimodular` for a linear part
-   * that does not have determinant ±1.
+   * The text gives the dimension, and the options say which parts are read: a point operation, with
+   * `affine` an operation with a translation part, with `magnetic` one of a magnetic group. These
+   * spellings are read as well, and change no value:
+   *
+   * - an overbar over a letter for a minus sign (`x̄+1/2,ȳ,z`), a typographic minus sign, white
+   *   space, and the terms of a coordinate in any order (`1/2-x`);
+   * - a constant term that is zero (`x+0,y+0.000`), in a point operation too;
+   * - a decimal in the translation part that is a multiple of 1/24, exact (`x+0.5`) or rounded to
+   *   three places or more (`z+0.333` is `z+1/3`), as {@link SymOp.read} reads it;
+   * - for an operation of a magnetic group, a last entry in place of the moment, `-1` with time
+   *   reversal and `+1` without (`-x,y,-z,-1`).
+   *
+   * @throws TypeError where `text` is no string or an option no boolean; a {@link SymcrysError} of
+   * the kind `Parse` for a text that is no operation with these parts, whose message names the
+   * options to pass where it is one with others, `NotUnimodular` for a linear part of a determinant
+   * other than 1 and −1, `DivisionByZero` for a denominator of 0, `Overflow` for a number that does
+   * not fit.
    * @example
    * ```ts
    * import { SymOp } from 'symcrys';
@@ -380,8 +396,8 @@ export class SymOp<
   }
 
   /**
-   * Reads the JSON form that {@link SymOp.toJSON} writes, `{ linear, translation?,
-   * timeReversal? }`, as the constructor reads its arguments.
+   * Reads the JSON form that {@link SymOp.toJSON} writes,
+   * `{ linear, translation?, timeReversal? }`.
    *
    * @throws TypeError where `json` is no object of the parts of an operation; the errors of the
    * constructor.
@@ -418,7 +434,7 @@ export class SymOp<
   }
 
   /**
-   * The translation part w of an affine operation; `undefined` for a point operation.
+   * The translation part w; `undefined` for a point operation.
    *
    * @example
    * ```ts
@@ -433,8 +449,8 @@ export class SymOp<
   }
 
   /**
-   * The time reversal of an operation of a magnetic group, whether it reverses time; `undefined`
-   * for an operation without a time-reversal part.
+   * Whether an operation of a magnetic group is combined with time reversal; `undefined` for an
+   * operation of a group without time reversal.
    *
    * @example
    * ```ts
@@ -449,7 +465,8 @@ export class SymOp<
   }
 
   /**
-   * Whether the operation is combined with time reversal.
+   * Whether the operation is combined with time reversal; `false` for an operation of a group
+   * without time reversal.
    *
    * @example
    * ```ts
@@ -464,12 +481,14 @@ export class SymOp<
   }
 
   /**
-   * The product: this operation after `other`, (W₁, w₁)(W₂, w₂) = (W₁W₂, W₁w₂ + w₁), with the
-   * product of their time reversals.
+   * The product of two operations, `other` applied first: (W₁, w₁)(W₂, w₂) = (W₁W₂, W₁w₂ + w₁).
    *
-   * @throws TypeError where `other` is no `SymOp` or one of another kind; a `RangeError` for one
-   * of another dimension; a {@link SymcrysError} of the kind `Overflow` where an entry does not
-   * fit.
+   * It is combined with time reversal where one of the two is and the other is not. The translation
+   * part is not reduced modulo the lattice.
+   *
+   * @throws TypeError where `other` is no `SymOp` or one with other parts (with a translation part
+   * and without, of a magnetic group and not); a `RangeError` for one of another dimension; a
+   * {@link SymcrysError} of the kind `Overflow` where an entry of the product does not fit.
    * @example
    * ```ts
    * import { SymOp } from 'symcrys';
@@ -489,7 +508,10 @@ export class SymOp<
   /**
    * The inverse (W⁻¹, −W⁻¹w), with the same time reversal.
    *
-   * @throws a {@link SymcrysError} of the kind `Overflow` where an entry does not fit.
+   * The translation part is not reduced modulo the lattice.
+   *
+   * @throws a {@link SymcrysError} of the kind `Overflow` where an entry of the inverse does not
+   * fit.
    * @example
    * ```ts
    * import { SymOp } from 'symcrys';
@@ -502,13 +524,14 @@ export class SymOp<
   }
 
   /**
-   * The image Wx + w of a point: exact for an array of `Rational`s, in floating point for an
-   * array of numbers.
+   * The image Wx + w of the point x: exact for an array of {@link Rational}, in floating point for
+   * an array of numbers.
    *
    * @throws TypeError where the point is no array of `Rational`s or of numbers, or a mix; a
    * `RangeError` for a point of another dimension; a {@link SymcrysError} of the kind `Overflow`
    * where an exact coordinate does not fit, `NotFinite` for a coordinate that is not finite,
-   * `OutOfRange` where one in floating point exceeds the range of a number.
+   * `OutOfRange` where a coordinate of the image in floating point exceeds the range of a `number`,
+   * or is not zero and would round to zero.
    * @example
    * ```ts
    * import { Rational, SymOp } from 'symcrys';
@@ -527,10 +550,10 @@ export class SymOp<
   }
 
   /**
-   * The image W·[uvw] of a lattice direction.
+   * The image W[uvw] of a lattice direction; the translation part does not act on it.
    *
-   * @throws TypeError where `uvw` is no `Uvw`; a `RangeError` for a direction of another
-   * dimension; a {@link SymcrysError} of the kind `Overflow` where an index does not fit.
+   * @throws TypeError where `uvw` is no `Uvw`; a `RangeError` for a direction of another dimension;
+   * a {@link SymcrysError} of the kind `Overflow` where an index of the image does not fit.
    * @example
    * ```ts
    * import { SymOp, Uvw } from 'symcrys';
@@ -549,10 +572,14 @@ export class SymOp<
   }
 
   /**
-   * The image of a face (hkl), whose normal transforms with W⁻ᵀ.
+   * The image of a face, (hkl)W⁻¹.
    *
-   * @throws TypeError where `hkl` is no `Hkl`; a `RangeError` for a face of another dimension;
-   * a {@link SymcrysError} of the kind `Overflow` where an index does not fit.
+   * Miller indices are coordinates in the reciprocal basis, so that they change with the inverse of
+   * W, not with W: a direction that lies in the face lies in its image after the operation. The
+   * translation part does not act on a face.
+   *
+   * @throws TypeError where `hkl` is no `Hkl`; a `RangeError` for a face of another dimension; a
+   * {@link SymcrysError} of the kind `Overflow` where an index of the image does not fit.
    * @example
    * ```ts
    * import { Hkl, SymOp } from 'symcrys';
@@ -571,14 +598,18 @@ export class SymOp<
   }
 
   /**
-   * The operation in the coordinates of a change (P, p) (ITA 2016 § 1.5.2.3, p. 84): W′ =
-   * P⁻¹WP, of an affine operation w′ = P⁻¹(w + (W − I)p); a point operation only under a change
-   * of basis, without a shift of origin.
+   * The operation in the coordinate system to which a change (P, p) leads: W′ = P⁻¹WP and w′ =
+   * P⁻¹(w + (W − I)p), with the same time reversal.
+   *
+   * The translation part is not reduced modulo the lattice. A point operation takes a change
+   * without a shift of origin: it fixes the origin, and from another one it would have a
+   * translation part.
    *
    * @throws TypeError where `change` is no `CoordinateChange`; a `RangeError` for a change of
-   * another dimension; a {@link SymcrysError} of the kind `NotChangeOfBasis` for a point
-   * operation and a change with a shift, `InvalidInput` where W′ is no integer matrix,
-   * `Overflow` where an entry does not fit.
+   * another dimension; a {@link SymcrysError} of the kind `InvalidInput` where W′ is no integer
+   * matrix, as the operation does not keep the lattice of the new basis vectors, `NotChangeOfBasis`
+   * for a point operation and a change with a shift of origin, `Overflow` where an entry does not
+   * fit.
    * @example
    * ```ts
    * import { CoordinateChange, Rational, SymOp } from 'symcrys';
@@ -597,15 +628,18 @@ export class SymOp<
   }
 
   /**
-   * The description of an affine operation without time reversal as ITA describes it under
-   * "Symmetry operations" (ITA 2016 § 2.1.3.9, pp. 160–161), without a setting: its kind, the
-   * description of its linear part, with its own axis or normal, the location of its symmetry
-   * element as it is given (not of another member of its coset modulo the lattice), its
-   * intrinsic translation and the inversion point of a rotoinversion.
+   * What the operation is: its kind, its linear part, the location of its symmetry element, and its
+   * screw or glide vector.
    *
-   * @throws TypeError for a point operation or one with time reversal; a {@link SymcrysError} of
-   * the kind `InvalidInput` where W is no operation of a crystallographic point group, `Overflow`
-   * where a part of the description does not fit.
+   * Any operation with a translation part and without time reversal is described, such as a product
+   * or an operation of a site-symmetry group, as it is given and not modulo the lattice: `x+1,y` is
+   * a translation, not the identity. It belongs to no setting, so that the sign of its axis can
+   * differ from that in a setting ({@link OperationDescription.axis}).
+   *
+   * @throws TypeError for a point operation or an operation of a magnetic group; a
+   * {@link SymcrysError} of the kind `InvalidInput` where the linear part is no operation of a
+   * crystallographic point group, such as `x+y,y`, `Overflow` where a field of the description does
+   * not fit.
    * @example
    * ```ts
    * import { Rational, SymOp } from 'symcrys';
@@ -621,9 +655,12 @@ export class SymOp<
   }
 
   /**
-   * The text form, as ITA writes a general position, the image of the moment after the
-   * coordinates for an operation of a magnetic group, which {@link SymOp.parse} reads with the
-   * options of the kind of the operation.
+   * The operation as a general position, the coordinates of the image of the point x, y, z, which
+   * {@link SymOp.parse} reads.
+   *
+   * An operation of a magnetic group, with time reversal or without, adds the image of the magnetic
+   * moment `[u,v,w]`, `-x,y,-z [u,-v,w]` for 2′ along b. Its components are those along the basis
+   * vectors, and time reversal shows in their signs only.
    *
    * @example
    * ```ts
@@ -660,8 +697,8 @@ export class SymOp<
   }
 
   /**
-   * Whether the two are the same operation; operations of different dimensions or kinds never
-   * are.
+   * Whether the two are the same operation; operations of different dimensions or with different
+   * parts never are.
    *
    * @throws TypeError where `other` is no `SymOp`.
    * @example
@@ -685,10 +722,11 @@ export class SymOp<
 }
 
 /**
- * A point operation: a linear part, without a translation part, with the time reversal `T`,
- * `undefined` for an operation without time reversal, `boolean` for one of a magnetic group.
+ * An operation of a point group: a linear part, and no translation part.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/type.PointOp.html | PointOp} of the crate.
+ * `T` is `undefined` for an operation of a group without time reversal, `boolean` for one of a
+ * magnetic group.
+ *
  * @example
  * ```ts
  * import { CrystalClass } from 'symcrys';
@@ -701,10 +739,12 @@ export class SymOp<
 export type PointOp<T extends boolean | undefined = undefined> = SymOp<T, undefined>;
 
 /**
- * An affine operation: a linear part and a rational translation part, with the time reversal
- * `T`, `undefined` for an operation without time reversal, `boolean` for one of a magnetic group.
+ * An operation with a translation part, as the groups with translations have them; the translation
+ * part may be zero.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/type.AffineOp.html | AffineOp} of the crate.
+ * `T` is `undefined` for an operation of a group without time reversal, `boolean` for one of a
+ * magnetic group.
+ *
  * @example
  * ```ts
  * import { SymOp } from 'symcrys';

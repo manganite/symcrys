@@ -51,15 +51,19 @@ export function readChange(r: Flat): CoordinateChange {
 }
 
 /**
- * A change of the coordinate system (P, p): the new basis is (a′, b′, c′) = (a, b, c)·P, the
- * columns of P the new basis vectors in the old basis, and p the new origin in the old
- * coordinate system (ITA 2016 eq. (1.5.1.4), p. 76, § 1.5.1.3, p. 83). P, its inverse Q and p are
- * exact, P not singular. Immutable; the dimension is the number of rows of P. `toString()` writes
- * the crate's text, the new basis vectors in the old ones, then after a semicolon the origin shift
- * (`a-b,a+b,2c;0,0,1/2`), which {@link CoordinateChange.parse} reads.
+ * A change of the coordinate system (P, p): to the new basis (a′, b′, c′) = (a, b, c)·P, and to the
+ * new origin at p in the old coordinates.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/struct.CoordinateChange.html |
- * CoordinateChange} of the crate.
+ * The columns of P are the new basis vectors in the old basis. The change gives the new coordinates
+ * of points, directions, faces and metric tensors, and an operation is changed by
+ * {@link SymOp.transformed}. P and p are exact fractions, since a change leads from one description
+ * of a lattice to another. A shift computed from a structure, such as √2 − 1, is no such fraction;
+ * it is subtracted from the points before the change. The determinant of P is not zero; where it is
+ * negative, the handedness changes.
+ *
+ * A change is written and read as the new basis vectors in the old ones, followed by the shift of
+ * origin: `a-b,a+b,2c;0,0,1/2`. Immutable.
+ *
  * @example
  * ```ts
  * import { CoordinateChange, Rational } from 'symcrys';
@@ -75,11 +79,11 @@ export class CoordinateChange {
   readonly #shift: readonly Rational[];
 
   /**
-   * The change (P, p), exact: P by its rows and p, `Rational`s, of one dimension.
+   * The change of the matrix P, `linear`, by its rows, and the shift of origin p, `shift`.
    *
-   * @throws TypeError where an entry is no `Rational`; a `RangeError` for parts of different or
-   * no dimension 1, 2 or 3; a {@link SymcrysError} of the kind `Singular` where det P = 0,
-   * `Overflow` where an entry of Q = P⁻¹ does not fit.
+   * @throws TypeError where an entry is no {@link Rational}; a `RangeError` for a matrix that is
+   * not square of 1, 2 or 3 rows or a shift of another length; a {@link SymcrysError} of the kind
+   * `Singular` where det P = 0, `Overflow` where an entry of P⁻¹ does not fit.
    * @example
    * ```ts
    * import { CoordinateChange, Rational } from 'symcrys';
@@ -111,10 +115,10 @@ export class CoordinateChange {
   }
 
   /**
-   * The change of basis (P, 0), the origin kept.
+   * The change of basis (P, 0), which keeps the origin.
    *
-   * @throws TypeError where an entry is no `Rational`; a `RangeError` for a matrix that is not
-   * square of 1, 2 or 3 rows; a {@link SymcrysError} of the kind `Singular` where det P = 0,
+   * @throws TypeError where an entry is no {@link Rational}; a `RangeError` for a matrix that is
+   * not square of 1, 2 or 3 rows; a {@link SymcrysError} of the kind `Singular` where det P = 0,
    * `Overflow` where an entry of P⁻¹ does not fit.
    * @example
    * ```ts
@@ -136,19 +140,26 @@ export class CoordinateChange {
   }
 
   /**
-   * The change (P, p) read from floating point: an entry of P is the fraction it is written to
-   * rounding (within `tolerances.WRITTEN_FRACTION_EPSILON`, 2/3 as 0.6666666667), else the simplest
-   * fraction within the tolerance, of a denominator of at most tolerance^(−1/3); each component
-   * of p is the fraction it is written to rounding. A third or a sixth rounded to two or three
-   * decimals (0.333) may be that fraction or the decimal: in P it is read as the third or sixth
-   * where that lies within the tolerance, and refused otherwise and in p. The tolerance is that of
-   * operations, by default {@link EPSILON}.
+   * The change of a matrix P and a shift of origin in floating point, read as fractions, the
+   * entries of P within a tolerance.
+   *
+   * - An entry of P, `linear`, is the fraction it is written to rounding, within 10⁻⁹ and with a
+   *   denominator of at most 1000: 0.6666666667 is 2/3. Otherwise it is the simplest fraction
+   *   within `tolerance`, 10⁻⁵ (`EPSILON`) where it is not given, with a denominator of at most
+   *   tolerance^(−1/3), 46 at 10⁻⁵: 0.666667 is 2/3 as well. A number that is no such fraction,
+   *   such as 0.8660254, the cosine of 30°, is refused.
+   * - A component of the `shift` is the fraction it is written to rounding, 0.25 or 0.3333333333,
+   *   and any other number is refused.
+   * - A third or a sixth rounded to two or three decimals, such as 0.33 or 0.167, could be meant as
+   *   the decimal. In P it is the third or the sixth where that lies within `tolerance`, 0.333 at
+   *   10⁻³, and is refused otherwise; in the shift it is refused.
    *
    * @throws TypeError where a part is no array, an entry no number or the options no object; a
-   * `RangeError` for parts of different or no dimension 1, 2 or 3; a {@link SymcrysError} of the
-   * kind `InvalidTolerance`, `NotFinite`, `NotRational` for an entry of P without such a fraction,
-   * `NotWrittenFraction` for a component of p without one, `Singular` where det P = 0,
-   * `Overflow` for a fraction whose numerator or denominator does not fit.
+   * `RangeError` for a matrix that is not square of 1, 2 or 3 rows or a shift of another length; a
+   * {@link SymcrysError} of the kind `NotRational` for an entry of P that is no such fraction,
+   * `NotWrittenFraction` for such a component of the shift, `NotFinite` for a number that is not
+   * finite, `Singular` where det P = 0, `Overflow` for an entry that does not fit,
+   * `InvalidTolerance` for a tolerance that cannot hold.
    * @example
    * ```ts
    * import { CoordinateChange } from 'symcrys';
@@ -173,9 +184,10 @@ export class CoordinateChange {
   }
 
   /**
-   * The identity (I, 0) of the dimension, 1, 2 or 3.
+   * The identity of a dimension, 1, 2 or 3, which changes neither the basis nor the origin.
    *
-   * @throws TypeError where `dimension` is no integer; a `RangeError` for another dimension.
+   * @throws TypeError where `dimension` is no integer; a `RangeError` for a dimension other than 1,
+   * 2 and 3.
    * @example
    * ```ts
    * import { CoordinateChange } from 'symcrys';
@@ -188,21 +200,24 @@ export class CoordinateChange {
   }
 
   /**
-   * The change a text writes, as ITA writes (P, p): the new basis vectors in the old ones a, b, c,
-   * then after a semicolon the origin shift (`a-b,a+b,2c;0,0,1/2`), also as print writes it
-   * (`(a − b, a + b, 2c; 0, 0, 1/2)`, `1/3(2a+b+c)`, `(b+c)/2`, an overbar over a letter) and
-   * without the shift for the shift 0; the dimension is the number of basis vectors. A component of
-   * the shift is also read from a decimal (`a,b;0.25,0`), by the bounds of
-   * {@link CoordinateChange.read}, but decided on the digits and the places written: `0.330` is
-   * 33/100 here, while the number 0.33 is refused there. The basis vectors have no decimals.
+   * Reads a change as {@link CoordinateChange.toString} writes it, `a-b,a+b,2c;0,0,1/2`, and in the
+   * spellings of print. The number of basis vectors gives the dimension.
    *
-   * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for a
-   * text of another form, `DivisionByZero` for a denominator or a divisor of 0 (`1/0a`, `(a+b)/0`),
-   * `Singular` where the basis vectors read are linearly dependent, `Overflow` for a number written
-   * beyond the bounds of the text, whatever its value but zero (an integer of a basis vector of
-   * 2²⁵⁶ or more, a part of a component of the shift of 2¹²⁷ or more, above every number that
-   * `toString()` writes), and where a value does not fit (a coefficient of a basis vector, a
-   * component of the shift, an entry of Q = P⁻¹).
+   * These spellings are read as well, and change no value:
+   *
+   * - the whole in parentheses, `(a-b,a+b,2c;0,0,1/2)`, and a text without the shift, which is then
+   *   zero, `a-b,a+b,2c`;
+   * - a fraction on each term, `1/2a+b`, and a factor before parentheses or a divisor after them,
+   *   `1/3(2a+b+c)`, `-(a+b)`, `(b+c)/2`;
+   * - an overbar over a letter for a minus sign (`b,a,c̄`), a typographic minus sign, white space,
+   *   and the terms of a basis vector in any order;
+   * - a decimal in the shift, `a,b;0.25,0`, by the rule of {@link CoordinateChange.read}, but
+   *   decided on the digits written: `0.330` is 33/100, while the number 0.33 is refused there. A
+   *   basis vector has no decimals.
+   *
+   * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for any
+   * other text, `Singular` for basis vectors that are linearly dependent, `DivisionByZero` for a
+   * denominator or a divisor of 0, `Overflow` for a number that does not fit.
    * @example
    * ```ts
    * import { CoordinateChange } from 'symcrys';
@@ -218,8 +233,7 @@ export class CoordinateChange {
   }
 
   /**
-   * Reads the JSON form that {@link CoordinateChange.toJSON} writes, `{ linear, shift }`, the
-   * entries in the JSON form of `Rational`, as the constructor reads its arguments.
+   * Reads the JSON form that {@link CoordinateChange.toJSON} writes, `{ linear, shift }`.
    *
    * @throws TypeError where `json` is no object or an entry no rational; the errors of the
    * constructor.
@@ -239,7 +253,7 @@ export class CoordinateChange {
   }
 
   /**
-   * P, the new basis vectors in the old basis as columns.
+   * The matrix P, by its rows; its columns are the new basis vectors in the old basis.
    *
    * @example
    * ```ts
@@ -253,9 +267,9 @@ export class CoordinateChange {
   }
 
   /**
-   * Q = P⁻¹, the old basis vectors in the new basis as columns.
+   * The matrix P⁻¹, by its rows; its columns are the old basis vectors in the new basis.
    *
-   * @throws a {@link SymcrysError} of the kind `Overflow` where an entry of Q does not fit.
+   * @throws a {@link SymcrysError} of the kind `Overflow` where an entry does not fit.
    * @example
    * ```ts
    * import { CoordinateChange, Rational } from 'symcrys';
@@ -272,7 +286,7 @@ export class CoordinateChange {
   }
 
   /**
-   * p, the new origin in the old coordinate system.
+   * The shift of origin p, the new origin in the old coordinates.
    *
    * @example
    * ```ts
@@ -286,10 +300,9 @@ export class CoordinateChange {
   }
 
   /**
-   * The change back, (Q, q) = (P⁻¹, −P⁻¹p) (ITA 2016 § 1.5.1.3, p. 83).
+   * The change back, (P⁻¹, −P⁻¹p).
    *
-   * @throws a {@link SymcrysError} of the kind `Overflow` where an entry of Q or a component of q
-   * does not fit.
+   * @throws a {@link SymcrysError} of the kind `Overflow` where an entry does not fit.
    * @example
    * ```ts
    * import { CoordinateChange, Rational } from 'symcrys';
@@ -306,12 +319,14 @@ export class CoordinateChange {
   }
 
   /**
-   * This change followed by `next`, given in the coordinates this one leads to: (P, p) then
-   * (P′, p′) is (P·P′, p + P·p′).
+   * This change followed by `next`, which is given in the coordinates to which this one leads: (P,
+   * p) followed by (P′, p′) is (PP′, p + Pp′).
    *
-   * @throws TypeError where `next` is no `CoordinateChange`; a `RangeError` for changes of
-   * different dimensions; a {@link SymcrysError} of the kind `Overflow` where an entry does not
-   * fit.
+   * Changes are composed from left to right, the first step first, whereas the product of two
+   * operations ({@link SymOp.compose}) applies the right one first.
+   *
+   * @throws TypeError where `next` is no `CoordinateChange`; a `RangeError` for a change of another
+   * dimension; a {@link SymcrysError} of the kind `Overflow` where an entry does not fit.
    * @example
    * ```ts
    * import { CoordinateChange, Rational } from 'symcrys';
@@ -330,12 +345,14 @@ export class CoordinateChange {
   }
 
   /**
-   * The coordinates x′ = Q(x − p) of a point x (ITA 2016 eq. (1.5.1.7), p. 83): exact for a point
-   * of `Rational`s, in floating point for one of numbers.
+   * The new coordinates of a point, x′ = P⁻¹(x − p): exact for an array of {@link Rational}, in
+   * floating point for an array of numbers.
    *
    * @throws TypeError where `x` is no array of numbers or of `Rational`s; a `RangeError` for a
    * point of another dimension; a {@link SymcrysError} of the kind `Overflow` where an exact
-   * component does not fit, `NotFinite` or `OutOfRange` in floating point.
+   * coordinate does not fit, `NotFinite` for a coordinate that is not finite, `OutOfRange` where a
+   * new coordinate in floating point exceeds the range of a `number`, or is not zero and would
+   * round to zero.
    * @example
    * ```ts
    * import { CoordinateChange, Rational } from 'symcrys';
@@ -356,13 +373,18 @@ export class CoordinateChange {
   }
 
   /**
-   * The coefficients Q·uvw of a vector of direct space in the new basis: of a lattice direction
-   * or an exact vector, exact, in general fractions; of a vector in floating point, in floating
-   * point. The origin shift does not change them (ITA 2016 eq. (1.5.2.3), p. 83).
+   * The coefficients of a direction in the new basis, [uvw]′ = P⁻¹[uvw], which a shift of origin
+   * does not change.
+   *
+   * The direction is a {@link Uvw} or a vector by its coefficients in the old basis; the result is
+   * exact for a `Uvw` and for `Rational`s, and in floating point for numbers. It is the same
+   * vector, with its length, so that its coefficients are in general fractions and not coprime:
+   * with a cell doubled along a, [100] becomes 1/2,0,0. The indices of the lattice direction are
+   * the coprime integers in this ratio.
    *
    * @throws TypeError where `uvw` is no {@link DirectVector}; a `RangeError` for a vector of
-   * another dimension; a {@link SymcrysError} of the kind `Overflow`, `NotFinite` or
-   * `OutOfRange`.
+   * another dimension; a {@link SymcrysError} of the kind `Overflow`, `NotFinite` or `OutOfRange`,
+   * as for {@link CoordinateChange.point}.
    * @example
    * ```ts
    * import { CoordinateChange, Rational, Uvw } from 'symcrys';
@@ -382,13 +404,18 @@ export class CoordinateChange {
   }
 
   /**
-   * The coefficients hkl·P of a vector of reciprocal space in the new basis: of the Miller indices
-   * of a face or an exact vector, exact, in general fractions; of a vector in floating point, in
-   * floating point (ITA 2016 eq. (1.5.2.2), p. 83).
+   * The coefficients of a face in the new reciprocal basis, (hkl)′ = (hkl)P, which a shift of
+   * origin does not change.
+   *
+   * The face is an {@link Hkl} or a vector by its coefficients in the old reciprocal basis; the
+   * result is exact for an `Hkl` and for `Rational`s, and in floating point for numbers. It is the
+   * same vector of reciprocal space, so that its coefficients are in general fractions and not
+   * coprime: with a cell doubled along a, (100) becomes 2,0,0. The Miller indices of the face are
+   * the coprime integers in this ratio.
    *
    * @throws TypeError where `hkl` is no {@link ReciprocalVector}; a `RangeError` for a vector of
-   * another dimension; a {@link SymcrysError} of the kind `Overflow`, `NotFinite` or
-   * `OutOfRange`.
+   * another dimension; a {@link SymcrysError} of the kind `Overflow`, `NotFinite` or `OutOfRange`,
+   * as for {@link CoordinateChange.point}.
    * @example
    * ```ts
    * import { CoordinateChange, Hkl, Rational } from 'symcrys';
@@ -410,10 +437,12 @@ export class CoordinateChange {
   }
 
   /**
-   * The metric tensor G′ = PᵀGP in the new basis (ITA 2016 eq. (1.5.2.8), p. 84).
+   * The metric tensor in the new basis, G′ = PᵀGP, of the metric tensor `g` in the old one.
    *
    * @throws TypeError where an entry of `g` is no number; a `RangeError` for a metric of another
-   * dimension; a {@link SymcrysError} of the kind `NotFinite` or `OutOfRange`.
+   * dimension; a {@link SymcrysError} of the kind `NotFinite` for an entry that is not finite,
+   * `OutOfRange` where an entry of G′ exceeds the range of a `number`, or is not zero and would
+   * round to zero.
    * @example
    * ```ts
    * import { CoordinateChange, Rational } from 'symcrys';
@@ -448,9 +477,11 @@ export class CoordinateChange {
   }
 
   /**
-   * The text form, as ITA writes (P, p): the new basis vectors in the old ones, then after a
-   * semicolon the origin shift, always written; a basis vector with fractions with one fraction
-   * before it, as Vol. A1 writes it. {@link CoordinateChange.parse} reads it.
+   * The new basis vectors as sums of the old ones, followed by the shift of origin,
+   * `a-b,a+b,2c;0,0,1/2`, which {@link CoordinateChange.parse} reads.
+   *
+   * The shift is written also where it is zero. A basis vector with fractions is written with one
+   * fraction before it, `2/3a` or `1/3(2a+b+c)`.
    *
    * @example
    * ```ts

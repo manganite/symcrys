@@ -357,24 +357,28 @@ option_readers! {
     parse_magnetic: "SymOp.parse", "magnetic";
 }
 
-/// A symmetry operation (W, w): the linear part W, an integer matrix of determinant ±1, and for an
-/// affine operation the translation part w, exact fractions, in the basis of its coordinate system
-/// (ITA 2016 § 1.2.2.1, p. 21), and for an operation of a magnetic group its time reversal
-/// (ITA 2016 § 3.6.2, p. 852). One class for every kind: generic over the time reversal `T`,
-/// `None` or `bool`, and the translation part `W`, `None` for a point operation or a
-/// `FractionArray`; `PointOp` and `AffineOp` name the kinds. ``str()`` writes the crate's text
-/// (``x,-y,z+1/2``; with the moment of an operation of a magnetic group, ``-x,y,-z [u,-v,w]``),
-/// which `parse` reads. The crate's ``SymOp``, with its print sources:
-/// <https://docs.rs/symcrys/latest/symcrys/struct.SymOp.html>.
+/// A symmetry operation (W, w) in the basis of a lattice, which carries the point x to Wx + w.
 ///
-/// The constructor gives the operation of the linear part `linear`, an integer square matrix of the
-/// dimension 1, 2 or 3 and of determinant ±1; with a `translation`, an array-like of `int` and
-/// `Fraction` of its dimension, an affine operation; with a `time_reversal`, ``True`` or ``False``,
-/// an operation of a magnetic group, which reverses time where it is ``True``.
+/// The linear part W is an integer matrix of determinant 1 or −1, the translation part w a column
+/// of fractions. An operation of a point group has no translation part; one of a group with
+/// translations always has one, also where it is zero. An operation of a magnetic group tells
+/// besides whether it is combined with time reversal. Products and images are exact.
 ///
-/// Raises `NotUnimodularError` for a determinant other than ±1, `ValueError` for a shape of
-/// another dimension, `TypeError` for an entry of another type or a time reversal that is no
-/// `bool`, and `OverflowError` for an integer or a fraction beyond those the crate holds.
+/// Made from its parts, where a part that is left out does not exist: ``SymOp(linear)`` is a point
+/// operation, `linear` a square array-like of `int` of 1, 2 or 3 rows; with a `translation`, an
+/// array-like of `int` and `Fraction`, it is an operation with a translation part, and with a
+/// `time_reversal`, `True` or `False`, one of a magnetic group. In annotations, `PointOp` and
+/// `AffineOp` name the operations without and with a translation part, each for the type of its
+/// time reversal, `None` or `bool`.
+///
+/// ``str()`` writes a general position, the coordinates of the image of the point x, y, z:
+/// ``x,-y,z+1/2``. An operation of a magnetic group adds the image of the magnetic moment, in whose
+/// signs time reversal shows: ``-x,y,-z [u,-v,w]`` for 2′ along b. `parse` reads the text.
+///
+/// Raises `NotUnimodularError` for a determinant other than 1 and −1, `ValueError` for a matrix
+/// that is not square of 1, 2 or 3 rows or a translation of another length, `TypeError` for an
+/// entry that is no `int` or, in the translation, no `Fraction`, or a time reversal that is no
+/// `bool`, and `OverflowError` for an integer or a fraction beyond the 64-bit integers.
 ///
 /// >>> from fractions import Fraction
 /// >>> op = SymOp([[-1, 0], [0, 1]], [Fraction(1, 2), 0])
@@ -424,17 +428,19 @@ impl SymOp {
         .map(Self)
     }
 
-    /// The affine operation of the linear part `linear`, an integer matrix as the constructor takes
-    /// it, and a `translation` in floating point, an array-like of `float`, as other programs give
-    /// the operations of a space group; with a `time_reversal`, as in the constructor, an operation
-    /// of a magnetic group. Each component of the translation is a multiple of 1/24, exactly
-    /// (0.5) or rounded to three decimals or more (0.333 and 0.3333333333333333 are 1/3); any other
-    /// translation is given exactly, as a `Fraction`, to the constructor.
+    /// The operation of a linear part and a translation part in floating point, as other programs
+    /// give the operations of a space group.
     ///
-    /// Raises as the constructor for `linear` and `time_reversal`, `NotWrittenTranslationError` for
-    /// a component of the translation that is no such multiple, `NotFiniteError` for one that is
-    /// not finite, `OverflowError` for one that does not fit, `ValueError` for a translation of
-    /// another length, and `TypeError` for an entry that is no `float` or `int`.
+    /// Each component of `translation`, an array-like of `float`, is read as a multiple of 1/24,
+    /// given exactly (0.5), rounded to three decimals or more, or computed in double precision:
+    /// 0.333 and 0.3333333333333333 are 1/3. Any other number is refused; such a translation is
+    /// given as a `Fraction` to the constructor. `linear` and `time_reversal` are as in the
+    /// constructor.
+    ///
+    /// Raises `NotWrittenTranslationError` for a component that is no such multiple, such as 0.33
+    /// or 0.1, `NotFiniteError` for one that is not finite, `OverflowError` for one that does not
+    /// fit, `ValueError` for a translation of another length, `TypeError` for an entry that is no
+    /// `float` or `int`, and the errors of the constructor for `linear` and `time_reversal`.
     ///
     /// >>> str(SymOp.read([[0, -1, 0], [1, -1, 0], [0, 0, 1]], [0.0, 0.0, 0.333333]))
     /// '-y,x-y,z+1/3'
@@ -457,12 +463,13 @@ impl SymOp {
         by_dimension!(n, read(linear, translation, time_reversal, OPERATION)).map(Self)
     }
 
-    /// The identity of the dimension `dimension`, 1, 2 or 3, of the kind the options state: an
-    /// affine operation with `affine`, one of a magnetic group with `magnetic`, which does not
-    /// reverse time; absent, a point operation without time reversal.
+    /// The identity of a `dimension`, 1, 2 or 3, without time reversal.
     ///
-    /// Raises `ValueError` for a dimension other than 1, 2 or 3, and `TypeError` for an option that
-    /// is no `bool`.
+    /// It is a point operation; with ``affine=True`` it has a translation part, which is zero, and
+    /// with ``magnetic=True`` it is an operation of a magnetic group.
+    ///
+    /// Raises `ValueError` for a dimension other than 1, 2 and 3, and `TypeError` for a dimension
+    /// that is no `int` or an option that is no `bool`.
     ///
     /// >>> str(SymOp.identity(3))
     /// 'x,y,z'
@@ -481,16 +488,26 @@ impl SymOp {
         Ok(Self(by_kind!(n, (magnetic, affine), identity())))
     }
 
-    /// The operation that the crate reads from `text` (``x,-y,z+1/2``, ``-x,y,-z [u,-v,w]``) as the
-    /// kind the options state, as `identity` states it, of the dimension of the text: the first of
-    /// the dimensions 1, 2 and 3 in which the crate reads it as that kind. The translation part is
-    /// also read from decimals, by the rule of `read`: ``z+0.333`` is ``z+1/3``.
+    /// Reads an operation from the coordinates of the image of a point, as ``str()`` writes it,
+    /// ``x,-y,z+1/2``, and in the spellings of print and of other programs.
     ///
-    /// Raises `ParseError` for a text that is no operation of the kind, followed by the options
-    /// under which the crate reads it where it reads it as one of another kind,
-    /// `DivisionByZeroError` for a denominator of 0 (``x+1/0``), `OverflowError` for a number that
-    /// does not fit, `NotUnimodularError` for a linear part of a determinant other than ±1, and
-    /// `TypeError` for a text that is no `str` or an option that is no `bool`.
+    /// The text gives the dimension, and the options say which parts are read: a point operation,
+    /// with ``affine=True`` an operation with a translation part, with ``magnetic=True`` one of a
+    /// magnetic group. These spellings are read as well, and change no value:
+    ///
+    /// - an overbar over a letter for a minus sign (``x̄+1/2,ȳ,z``), a typographic minus sign,
+    ///   white space, and the terms of a coordinate in any order (``1/2-x``);
+    /// - a constant term that is zero (``x+0,y+0.000``), in a point operation too;
+    /// - a decimal in the translation part that is a multiple of 1/24, exact (``x+0.5``) or rounded
+    ///   to three places or more (``z+0.333`` is ``z+1/3``), as `read` reads it;
+    /// - for an operation of a magnetic group, a last entry in place of the moment, ``-1`` with
+    ///   time reversal and ``+1`` without (``-x,y,-z,-1``).
+    ///
+    /// Raises `ParseError` for a text that is no operation with these parts; where it is one with
+    /// others, the message names the options to pass. Raises `NotUnimodularError` for a linear part
+    /// of a determinant other than 1 and −1, `DivisionByZeroError` for a denominator of 0,
+    /// `OverflowError` for a number that does not fit, and `TypeError` for a text that is no `str`
+    /// or an option that is no `bool`.
     ///
     /// >>> SymOp.parse("-y,x-y,z").linear_part()
     /// array([[ 0, -1,  0],
@@ -535,8 +552,7 @@ impl SymOp {
         with_op!(&self.0, of(py))
     }
 
-    /// The translation part w of an affine operation, exact fractions; `None` for a point
-    /// operation.
+    /// The translation part w, an array of `Fraction`; `None` for a point operation.
     ///
     /// >>> SymOp.parse("x+1/2,-y", affine=True).translation_part()
     /// array([Fraction(1, 2), Fraction(0, 1)], dtype=object)
@@ -555,8 +571,8 @@ impl SymOp {
         with_op!(&self.0, of(py))
     }
 
-    /// The time reversal of an operation of a magnetic group, ``True`` where it reverses time;
-    /// `None` for an operation without time-reversal part.
+    /// Whether an operation of a magnetic group is combined with time reversal; `None` for an
+    /// operation of a group without time reversal.
     ///
     /// >>> SymOp.parse("-x,-1", magnetic=True).time_reversal()
     /// True
@@ -569,8 +585,8 @@ impl SymOp {
         with_op!(&self.0, of())
     }
 
-    /// Whether the operation reverses time; ``False`` for an operation without time-reversal
-    /// part.
+    /// Whether the operation is combined with time reversal; `False` for an operation of a group
+    /// without time reversal.
     ///
     /// >>> SymOp.parse("-x,-1", magnetic=True).has_time_reversal()
     /// True
@@ -581,11 +597,14 @@ impl SymOp {
         with_op!(&self.0, of())
     }
 
-    /// The product of this operation and `other`, `other` applied first: (W, w)(W′, w′) =
-    /// (WW′, Ww′ + w), the time reversals multiplied. Both are of one dimension and kind.
+    /// The product of two operations, `other` applied first: (W₁, w₁)(W₂, w₂) = (W₁W₂, W₁w₂ + w₁).
     ///
-    /// Raises `TypeError` for an operation of another kind, `ValueError` for one of another
-    /// dimension, and `OverflowError` where an entry does not fit.
+    /// It is combined with time reversal where one of the two is and the other is not. The
+    /// translation part is not reduced modulo the lattice.
+    ///
+    /// Raises `TypeError` for an operation with other parts (with a translation part and without,
+    /// of a magnetic group and not), `ValueError` for one of another dimension, and `OverflowError`
+    /// where an entry of the product does not fit.
     ///
     /// >>> four = SymOp.parse("-y,x")
     /// >>> str(four.compose(four))
@@ -609,9 +628,11 @@ impl SymOp {
         with_op!(&self.0, of(&other.get().0)).map(Self)
     }
 
-    /// The inverse (W, w)⁻¹ = (W⁻¹, −W⁻¹w), of the same time reversal.
+    /// The inverse (W⁻¹, −W⁻¹w), with the same time reversal.
     ///
-    /// Raises `OverflowError` where an entry does not fit.
+    /// The translation part is not reduced modulo the lattice.
+    ///
+    /// Raises `OverflowError` where an entry of the inverse does not fit.
     ///
     /// >>> str(SymOp.parse("-y,x").inverse())
     /// 'y,-x'
@@ -625,14 +646,14 @@ impl SymOp {
         with_op!(&self.0, of()).map(Self)
     }
 
-    /// The image Wx + w of the point `x`, of the dimension of the operation: exact for an
-    /// array-like of `int` and `Fraction`, in floating point for one with a `float`.
+    /// The image Wx + w of the point `x`: exact for an array-like of `int` and `Fraction`, in
+    /// floating point where one coordinate is a `float`.
     ///
     /// Raises `ValueError` for a point of another dimension, `TypeError` for a value that is no
-    /// array-like of numbers, `NotFiniteError` for a coordinate in floating point that is not
-    /// finite, `OutOfRangeError` where a coordinate of the image exceeds the range of floating
-    /// point or a non-zero one underflows to zero, and `OverflowError` where an exact coordinate
-    /// does not fit.
+    /// array-like of numbers, and `OverflowError` where an exact coordinate does not fit. For a
+    /// point in floating point, raises `NotFiniteError` for a coordinate that is not finite and
+    /// `OutOfRangeError` where a coordinate of the image exceeds the range of a `float`, or is not
+    /// zero and would round to zero.
     ///
     /// >>> op = SymOp.parse("-y,x")
     /// >>> op.point([1, 0])
@@ -661,11 +682,10 @@ impl SymOp {
         with_op!(&self.0, of(py, x))
     }
 
-    /// The image W[uvw] of the lattice direction `uvw`, a `Uvw` of the dimension of the
-    /// operation.
+    /// The image W[uvw] of a lattice direction, a `Uvw`; the translation part does not act on it.
     ///
-    /// Raises `TypeError` for a value that is no `Uvw`, `ValueError` for one of another dimension
-    /// and `OverflowError` where an index does not fit.
+    /// Raises `TypeError` for a value that is no `Uvw`, `ValueError` for one of another dimension,
+    /// and `OverflowError` where an index of the image does not fit.
     ///
     /// >>> SymOp.parse("-y,x,z").direction(Uvw(1, 0, 0))
     /// Uvw(0, 1, 0)
@@ -686,11 +706,14 @@ impl SymOp {
         with_op!(&self.0, of(py, uvw))
     }
 
-    /// The image (W⁻¹)ᵀ(hkl) of the face `hkl`, an `Hkl` of the dimension of the operation: the
-    /// Miller indices transform with the inverse transpose of W.
+    /// The image of a face, an `Hkl`: (hkl)W⁻¹.
     ///
-    /// Raises `TypeError` for a value that is no `Hkl`, `ValueError` for one of another dimension
-    /// and `OverflowError` where an index does not fit.
+    /// Miller indices are coordinates in the reciprocal basis, so that they change with the inverse
+    /// of W, not with W: a direction that lies in the face lies in its image after the operation.
+    /// The translation part does not act on a face.
+    ///
+    /// Raises `TypeError` for a value that is no `Hkl`, `ValueError` for one of another dimension,
+    /// and `OverflowError` where an index of the image does not fit.
     ///
     /// >>> SymOp.parse("-y,x,z").face(Hkl(1, 0, 0))
     /// Hkl(0, 1, 0)
@@ -711,14 +734,17 @@ impl SymOp {
         with_op!(&self.0, of(py, hkl))
     }
 
-    /// The description of an affine operation without time reversal as ITA describes the
-    /// symmetry operations (ITA 2016 § 1.2.2.4, pp. 15–17), without a setting: its kind, its
-    /// linear part with the axis or normal of its own, its intrinsic translation and the location
-    /// of its symmetry element, exact.
+    /// What the operation is, an `AffineOperationDescription`: its kind, its linear part, the
+    /// location of its symmetry element, and its screw or glide vector.
     ///
-    /// Raises `TypeError` for an operation of another kind, `InvalidInputError` where the linear
-    /// part is no operation of a crystallographic point group, and `OverflowError` where a part
-    /// of the description does not fit.
+    /// Any operation with a translation part and without time reversal is described, such as a
+    /// product or an operation of a site-symmetry group, as it is given and not modulo the lattice:
+    /// ``x+1,y`` is a translation, not the identity. It belongs to no setting, so that the sign of
+    /// its axis can differ from that in a setting (`OperationDescription.axis`).
+    ///
+    /// Raises `InvalidInputError` where the linear part is no operation of a crystallographic point
+    /// group, such as ``x+y,y``, `OverflowError` where a field of the description does not fit, and
+    /// `TypeError` for a point operation or an operation of a magnetic group.
     ///
     /// >>> glide = SymOp.parse("-x+1,y+1/2", affine=True).describe()
     /// >>> glide.kind, str(glide.location)
@@ -746,15 +772,17 @@ impl SymOp {
         }
     }
 
-    /// The operation in the coordinate system that the change of coordinates `change` (P, p)
-    /// leads to, of the dimension of the operation: (P, p)⁻¹(W, w)(P, p), W′ = P⁻¹WP and
-    /// w′ = P⁻¹(w + (W − I)p) (ITA 2016 eqs. (1.5.2.12) and (1.5.2.13), p. 84). A point operation
-    /// takes a change of basis only, p = 0.
+    /// The operation in the coordinate system to which a change (P, p) leads: W′ = P⁻¹WP and w′ =
+    /// P⁻¹(w + (W − I)p), with the same time reversal.
     ///
-    /// Raises `TypeError` for a value that is no `CoordinateChange`, `ValueError` for one of
-    /// another dimension, `NotChangeOfBasisError` for a change with an origin shift of a point
-    /// operation, `InvalidInputError` where the linear part has entries that are no integers in
-    /// the new basis, and `OverflowError` where an entry does not fit.
+    /// The translation part is not reduced modulo the lattice. A point operation takes a change
+    /// without a shift of origin: it fixes the origin, and from another one it would have a
+    /// translation part.
+    ///
+    /// Raises `InvalidInputError` where W′ is no integer matrix, as the operation does not keep the
+    /// lattice of the new basis vectors, `NotChangeOfBasisError` for a point operation and a change
+    /// with a shift of origin, `OverflowError` where an entry does not fit, `TypeError` for a value
+    /// that is no `CoordinateChange`, and `ValueError` for one of another dimension.
     ///
     /// >>> change = CoordinateChange([[0, 1], [1, 0]], [0, 0])
     /// >>> str(SymOp.parse("-x,y").transformed(change))

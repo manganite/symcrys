@@ -64,21 +64,21 @@ impl<const N: usize> sealed::Operation for AffineOp<N> {
     type AsymmetricUnit = AsymmetricUnit<N>;
 }
 
-/// The key of a family of groups with translations: the plane groups, the frieze groups and the
-/// line groups. Each family has its dimension, which its operations carry: the operations of a
-/// [`PlaneGroup`](crate::plane_groups::PlaneGroup) and of a
-/// [`FriezeGroup`](crate::frieze_groups::FriezeGroup) are [`AffineOp<2>`](crate::AffineOp), those
-/// of a [`LineGroup`](crate::line_groups::LineGroup) `AffineOp<1>`; and the family of its point
-/// groups, the [`PlanePointGroup`](crate::plane_point_groups::PlanePointGroup) for the first two,
-/// the [`LinePointGroup`](crate::line_point_groups::LinePointGroup) for the line groups.
+/// A family of groups with translations: the plane groups, the frieze groups or the line groups.
 ///
-/// The trait is sealed: the families are those of the crate.
+/// Its operations are [`AffineOp`](crate::AffineOp)s of its dimension, 2 for a
+/// [`PlaneGroup`](crate::plane_groups::PlaneGroup) and a
+/// [`FriezeGroup`](crate::frieze_groups::FriezeGroup), 1 for a
+/// [`LineGroup`](crate::line_groups::LineGroup); its point groups are those of the plane,
+/// [`PlanePointGroup`](crate::plane_point_groups::PlanePointGroup), or of the line,
+/// [`LinePointGroup`](crate::line_point_groups::LinePointGroup). The trait is sealed: these
+/// families alone have it.
 pub trait AffineGroupKey: CatalogueKey + sealed::Affine {}
 
 impl<K: AffineGroupKey> Setting<K> {
-    /// The point group and the map of the [`operations`](Self::operations) onto it, (W, w) ↦ W:
-    /// its operations are those of the setting of the point group
-    /// ([`point_group`](Self::point_group)), in their order.
+    /// The map of the operations onto the point group, (W, w) ↦ W: the operations of the point
+    /// group, and which of them each of the [`operations`](Self::operations) has as its linear
+    /// part.
     #[must_use]
     pub fn point_group_map<const N: usize>(self) -> &'static PointGroupMap<N>
     where
@@ -87,25 +87,19 @@ impl<K: AffineGroupKey> Setting<K> {
         &<K as sealed::Affine>::affine_of(self).point_group_map
     }
 
-    /// The point group and its setting: the setting of the point group whose operations are the
-    /// linear parts of the operations, those of the [`point_group_map`](Self::point_group_map) in
-    /// their order (`3m` in setting 2, `31m`, for `p31m`; `4mm` for `p4gm`; for the frieze groups
-    /// the group ITC Vol. E names in the headline, Table 1.2.1.3, p. 6: `p1m1` has the setting `m`
-    /// of ITA, with the reflection −x, y, `p11m` and `p11g` the setting `11m`, with the reflection
-    /// x, −y, pp. 34–36).
+    /// The point group of a group with translations, in the setting whose operations are the linear
+    /// parts of its [`operations`](Self::operations), in their order.
     ///
-    /// It is a [`Setting`], not the [`Identified`](crate::Identified) that
-    /// [`AffineGroup::point_group`](crate::AffineGroup::point_group) and
-    /// [`SiteSymmetry::point_group`](crate::SiteSymmetry::point_group) give of operations of a
-    /// caller, since the linear parts of a setting of the catalogue are a setting of the
-    /// catalogue, found by a lookup among the settings of the family, whose operations are those
-    /// of the map in their order, so that the change from it is the identity, the correspondence
-    /// the order of the map, and nothing a caller passes can fail.
+    /// `p4gm` has the point group `4mm`; `p31m` has `3m` in its setting 2, `31m`; the frieze group
+    /// `p1m1` has `m` with the reflection −x, y, and `p11m` and `p11g` have it in the setting
+    /// `11m`, with the reflection x, −y. A group made of a caller's operations gives its point
+    /// group with a change of basis instead
+    /// ([`AffineGroup::point_group`](crate::AffineGroup::point_group)).
     ///
     /// # Panics
     ///
-    /// Where the linear parts are no setting of a point group of the family, a fault of the
-    /// crate's data.
+    /// Where the linear parts are no setting of a point group of the family, a fault of the crate's
+    /// data.
     pub fn point_group<const N: usize>(self) -> Setting<K::PointGroup>
     where
         K: AffineGroupKey<Operation = AffineOp<N>>,

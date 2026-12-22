@@ -27,12 +27,14 @@ export interface SymbolicParts {
   readonly dimension: number;
 }
 /**
- * A face (hkl): Miller indices, the coordinates of its normal in the reciprocal basis a*, b*, c*
- * of a setting, three for hexagonal axes too (without i = −(h + k)); in the plane an edge (hk),
- * on the line (h). The dimension is the number of indices, 1, 2 or 3. Immutable; written
- * `(1-10)`.
+ * A face (hkl), by its Miller indices, the coefficients of its normal in the reciprocal basis a*,
+ * b*, c*; in the plane an edge (hk), on a line (h).
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/struct.Hkl.html | Hkl} of the crate.
+ * On hexagonal axes it has three indices too; {@link Hkl.toHkil} gives the four. The indices are
+ * kept as they are given, also with a common divisor: (220) and (110) are different values, and
+ * {@link Hkl.reduced} gives the coprime ones. (000) is a value, but a question that needs a face
+ * refuses it. Made from its indices, or from a text by {@link Hkl.parse}. Immutable.
+ *
  * @example
  * ```ts
  * import { Hkl } from 'symcrys';
@@ -44,7 +46,7 @@ export interface SymbolicParts {
  */
 export class Hkl {
   /**
-   * The indices h, k, l, as many as the dimension.
+   * The indices h, k, l, in the plane h, k, on a line h.
    *
    * @example
    * ```ts
@@ -56,10 +58,10 @@ export class Hkl {
   readonly indices: readonly number[];
 
   /**
-   * The face of the indices, one per axis: 1, 2 or 3 integers.
+   * The face of its indices, one to three integers.
    *
-   * @throws TypeError where an index is no integer; a `RangeError` for no index or more than
-   * three; a {@link SymcrysError} of the kind `Overflow` for an index beyond ±(2⁵³ − 1).
+   * @throws TypeError where an index is no integer; a `RangeError` for no index or more than three;
+   * a {@link SymcrysError} of the kind `Overflow` for an index beyond ±(2⁵³ − 1).
    * @example
    * ```ts
    * import { Hkl } from 'symcrys';
@@ -77,12 +79,11 @@ export class Hkl {
   }
 
   /**
-   * The face that a text writes in the dimension given: `(1-10)`, `(1 -1 0)` or `(10,-1,0)`, in
-   * the plane `(1-1)`; `(12)` is (1, 2) in the plane and h = 12 on the line.
+   * Reads a face of the dimension, 1, 2 or 3: `(1-10)`, `(1 -1 0)` or `(10,-1,0)`, as many indices
+   * as the dimension. `(12)` is 1, 2 in the plane and 12 on a line.
    *
    * @throws TypeError where `text` is no string or `dimension` no integer; a `RangeError` for a
-   * dimension other than 1, 2 or 3; a {@link SymcrysError} of the kind `Parse` for a text of
-   * another form.
+   * dimension other than 1, 2 and 3; a {@link SymcrysError} of the kind `Parse` for any other text.
    * @example
    * ```ts
    * import { Hkl } from 'symcrys';
@@ -97,8 +98,7 @@ export class Hkl {
   }
 
   /**
-   * Compares two faces of one dimension by their indices, in order: -1, 0 or 1, the order of
-   * `Array.prototype.sort`.
+   * Compares two faces of one dimension by their first index, then by the next: -1, 0 or 1.
    *
    * @throws TypeError where `a` or `b` is no `Hkl`; a `RangeError` for faces of different
    * dimensions.
@@ -147,8 +147,8 @@ export class Hkl {
   }
 
   /**
-   * The text form, `(1-10)`, or with commas where an index has more than one digit, which
-   * {@link Hkl.parse} reads.
+   * Writes the face as {@link Hkl.parse} reads it, `(1-10)`, a minus sign for the overbar, with
+   * commas where an index has more than one digit, `(10,-1,0)`.
    *
    * @example
    * ```ts
@@ -162,7 +162,8 @@ export class Hkl {
   }
 
   /**
-   * Whether the two are the same indices; faces of different dimensions never are.
+   * Whether the two have the same indices; (200) and (100) have not, and faces of different
+   * dimensions never have.
    *
    * @throws TypeError where `other` is no `Hkl`.
    * @example
@@ -179,7 +180,8 @@ export class Hkl {
   }
 
   /**
-   * The face with its indices divided by their greatest common divisor, signs kept.
+   * The face with coprime indices, (1-10) for (2-20): the indices divided by their greatest common
+   * divisor, their signs kept.
    *
    * @throws a {@link SymcrysError} of the kind `ZeroVector` for all zeros.
    * @example
@@ -194,10 +196,9 @@ export class Hkl {
   }
 
   /**
-   * The face (hkl) of hexagonal axes as (hkil), with i = −(h + k) (Frank, _Acta Cryst._ **18**,
-   * 862 (1965), Eq. (22), p. 864). Of space only.
+   * The face by its four Bravais–Miller indices (hkil) of hexagonal axes, i = −(h + k).
    *
-   * @throws a `RangeError` for a face not of space; a {@link SymcrysError} of the kind
+   * @throws a `RangeError` for a face of the plane or of a line; a {@link SymcrysError} of the kind
    * `Overflow` where i does not fit.
    * @example
    * ```ts
@@ -211,13 +212,16 @@ export class Hkl {
   }
 
   /**
-   * The zone axis `[uvw]` of this face and `other`, the solution of the zone law
-   * hu + kv + lw = 0: their cross product reduced, its sign following the order of the faces;
-   * `undefined` for parallel faces. Of space only.
+   * The zone axis of two faces, the lattice direction [uvw] of the edge in which they meet, or
+   * `undefined` for parallel faces.
    *
-   * @throws TypeError where `other` is no `Hkl`; a `RangeError` for a face not of space; a
-   * {@link SymcrysError} of the kind `ZeroVector` for (000), which is no face, `Overflow` where an
-   * index of the axis is beyond ±(2⁵³ − 1).
+   * It lies in both faces, hu + kv + lw = 0. Its indices are the cross product of the indices of
+   * this face and of `other`, divided by their greatest common divisor, so that the faces in the
+   * other order give the opposite direction.
+   *
+   * @throws TypeError where `other` is no `Hkl`; a `RangeError` for a face of the plane or of a
+   * line; a {@link SymcrysError} of the kind `ZeroVector` for (000), which is no face, `Overflow`
+   * where an index of the axis is beyond ±(2⁵³ − 1).
    * @example
    * ```ts
    * import { Hkl } from 'symcrys';
@@ -236,11 +240,14 @@ export class Hkl {
 }
 
 /**
- * A lattice direction `[uvw]`: integer coordinates in the basis a, b, c of a setting, three for
- * hexagonal axes too; in the plane `[uv]`, on the line `[u]`. The dimension is the number of
- * indices, 1, 2 or 3. Immutable; written `[1-10]`.
+ * A lattice direction [uvw], by the coefficients of a vector in the basis a, b, c; in the plane
+ * [uv], on a line [u].
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/struct.Uvw.html | Uvw} of the crate.
+ * On hexagonal axes it has three indices too; {@link Uvw.toUvtw} gives the four. The indices are
+ * kept as they are given, also with a common divisor: [220] and [110] are different values, and
+ * {@link Uvw.reduced} gives the coprime ones. [000] is a value, but a question that needs a
+ * direction refuses it. Made from its indices, or from a text by {@link Uvw.parse}. Immutable.
+ *
  * @example
  * ```ts
  * import { Uvw } from 'symcrys';
@@ -252,7 +259,7 @@ export class Hkl {
  */
 export class Uvw {
   /**
-   * The indices u, v, w, as many as the dimension.
+   * The indices u, v, w, in the plane u, v, on a line u.
    *
    * @example
    * ```ts
@@ -264,10 +271,10 @@ export class Uvw {
   readonly indices: readonly number[];
 
   /**
-   * The direction of the indices, one per axis: 1, 2 or 3 integers.
+   * The direction of its indices, one to three integers.
    *
-   * @throws TypeError where an index is no integer; a `RangeError` for no index or more than
-   * three; a {@link SymcrysError} of the kind `Overflow` for an index beyond ±(2⁵³ − 1).
+   * @throws TypeError where an index is no integer; a `RangeError` for no index or more than three;
+   * a {@link SymcrysError} of the kind `Overflow` for an index beyond ±(2⁵³ − 1).
    * @example
    * ```ts
    * import { Uvw } from 'symcrys';
@@ -284,12 +291,11 @@ export class Uvw {
   }
 
   /**
-   * The direction that a text writes in the dimension given: `[1-10]`, `[1 -1 0]` or
-   * `[10,-1,0]`, in the plane `[1-1]`.
+   * Reads a direction of the dimension, 1, 2 or 3: `[1-10]`, `[1 -1 0]` or `[10,-1,0]`, as many
+   * indices as the dimension. `[12]` is 1, 2 in the plane and 12 on a line.
    *
    * @throws TypeError where `text` is no string or `dimension` no integer; a `RangeError` for a
-   * dimension other than 1, 2 or 3; a {@link SymcrysError} of the kind `Parse` for a text of
-   * another form.
+   * dimension other than 1, 2 and 3; a {@link SymcrysError} of the kind `Parse` for any other text.
    * @example
    * ```ts
    * import { Uvw } from 'symcrys';
@@ -302,7 +308,7 @@ export class Uvw {
   }
 
   /**
-   * Compares two directions of one dimension by their indices, in order: -1, 0 or 1.
+   * Compares two directions of one dimension by their first index, then by the next: -1, 0 or 1.
    *
    * @throws TypeError where `a` or `b` is no `Uvw`; a `RangeError` for directions of different
    * dimensions.
@@ -351,7 +357,8 @@ export class Uvw {
   }
 
   /**
-   * The text form, `[1-10]`, which {@link Uvw.parse} reads.
+   * Writes the direction as {@link Uvw.parse} reads it, `[1-10]`, a minus sign for the overbar,
+   * with commas where an index has more than one digit, `[10,-1,0]`.
    *
    * @example
    * ```ts
@@ -365,7 +372,8 @@ export class Uvw {
   }
 
   /**
-   * Whether the two are the same indices; directions of different dimensions never are.
+   * Whether the two have the same indices; [220] and [110] have not, and directions of different
+   * dimensions never have.
    *
    * @throws TypeError where `other` is no `Uvw`.
    * @example
@@ -381,7 +389,8 @@ export class Uvw {
   }
 
   /**
-   * The direction with its indices divided by their greatest common divisor, signs kept.
+   * The direction with coprime indices, [1-10] for [2-20]: the indices divided by their greatest
+   * common divisor, their signs kept.
    *
    * @throws a {@link SymcrysError} of the kind `ZeroVector` for all zeros.
    * @example
@@ -396,11 +405,14 @@ export class Uvw {
   }
 
   /**
-   * The direction `[uvw]` of hexagonal axes as `[uvtw]`: `[2u − v, 2v − u, −(u + v), 3w]`
-   * reduced (Frank, _Acta Cryst._ **18**, 862 (1965), Eq. (20), p. 864). Of space only.
+   * The direction by its four indices [uvtw] of hexagonal axes, in the smallest integers: [2u − v,
+   * 2v − u, −(u + v), 3w] divided by their greatest common divisor.
    *
-   * @throws a `RangeError` for a direction not of space; a {@link SymcrysError} of the kind
-   * `ZeroVector` for `[000]`, `Overflow` where an index of the result is beyond ±(2⁵³ − 1).
+   * [100] is [2-1-10], not [10-10]: unlike those of a face, the first, second and last of the four
+   * indices are not the three.
+   *
+   * @throws a `RangeError` for a direction of the plane or of a line; a {@link SymcrysError} of the
+   * kind `ZeroVector` for [000], `Overflow` where an index of the result is beyond ±(2⁵³ − 1).
    * @example
    * ```ts
    * import { Uvw } from 'symcrys';
@@ -414,11 +426,13 @@ export class Uvw {
 }
 
 /**
- * A face (hkil) of hexagonal axes: the Bravais–Miller indices, also called Miller–Bravais
- * indices, with i = −(h + k) (Frank, _Acta Cryst._ **18**, 862 (1965), Eqs. (21)–(22), p. 864).
- * Immutable; written `(1-100)`.
+ * A face of hexagonal axes by its four Bravais–Miller indices (hkil), also called Miller–Bravais
+ * indices, with i = −(h + k).
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/struct.Hkil.html | Hkil} of the crate.
+ * Faces that a hexagonal group makes of one another have the same indices up to their order and
+ * signs, such as (10-10), (01-10) and (-1100). The three indices (hkl) are the four without i.
+ * (0000) is a value, but a question that needs a face refuses it. Immutable.
+ *
  * @example
  * ```ts
  * import { Hkil } from 'symcrys';
@@ -432,10 +446,10 @@ export class Hkil {
   readonly #indices: readonly number[];
 
   /**
-   * The face (hkil).
+   * The face of the indices h, k, i, l.
    *
    * @throws TypeError where an index is no integer; a {@link SymcrysError} of the kind
-   * `InvalidInput` unless i = −(h + k), `Overflow` for an index beyond ±(2⁵³ − 1).
+   * `InvalidInput` where i is not −(h + k), `Overflow` for an index beyond ±(2⁵³ − 1).
    * @example
    * ```ts
    * import { Hkil } from 'symcrys';
@@ -454,10 +468,10 @@ export class Hkil {
   }
 
   /**
-   * The face that a text writes: `(1-100)`, `(1 -1 0 0)` or `(10,-10,0,0)`.
+   * Reads `(1-100)`, `(1 -1 0 0)` or `(10,-10,0,0)`.
    *
-   * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for a
-   * text of another form, `InvalidInput` unless i = −(h + k).
+   * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for any
+   * other text, `InvalidInput` for four indices with i not −(h + k).
    * @example
    * ```ts
    * import { Hkil } from 'symcrys';
@@ -470,7 +484,7 @@ export class Hkil {
   }
 
   /**
-   * Compares two faces by their indices, in order: -1, 0 or 1.
+   * Compares two faces by their first index, then by the next: -1, 0 or 1.
    *
    * @throws TypeError where `a` or `b` is no `Hkil`.
    * @example
@@ -532,7 +546,8 @@ export class Hkil {
   }
 
   /**
-   * The text form, `(1-100)`, which {@link Hkil.parse} reads.
+   * Writes the face as {@link Hkil.parse} reads it, `(1-100)`, a minus sign for the overbar, with
+   * commas where an index has more than one digit, `(10,-10,0,0)`.
    *
    * @example
    * ```ts
@@ -546,7 +561,7 @@ export class Hkil {
   }
 
   /**
-   * Whether the two are the same indices.
+   * Whether the two have the same indices; (2-200) and (1-100) have not.
    *
    * @throws TypeError where `other` is no `Hkil`.
    * @example
@@ -562,7 +577,7 @@ export class Hkil {
   }
 
   /**
-   * The face as (hkl), i left out (Frank, Eq. (21)).
+   * The face by its three Miller indices (hkl), which are the four without i.
    *
    * @example
    * ```ts
@@ -577,11 +592,12 @@ export class Hkil {
 }
 
 /**
- * A direction `[uvtw]` of hexagonal axes: the Bravais–Miller indices, with t = −(u + v), in their
- * smallest integers or not (Frank, _Acta Cryst._ **18**, 862 (1965), Eqs. (19)–(20), p. 864).
- * Immutable; written `[2-1-10]`.
+ * A direction of hexagonal axes by its four indices [uvtw], with t = −(u + v).
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/struct.Uvtw.html | Uvtw} of the crate.
+ * They are not the three indices with a fourth: [100] is [2-1-10] ({@link Uvw.toUvtw}). They need
+ * not be the smallest integers; [2-1-10] and [4-2-20] are different values of the same direction.
+ * [0000] is a value, but a question that needs a direction refuses it. Immutable.
+ *
  * @example
  * ```ts
  * import { Uvtw } from 'symcrys';
@@ -595,10 +611,10 @@ export class Uvtw {
   readonly #indices: readonly number[];
 
   /**
-   * The direction `[uvtw]`.
+   * The direction of the indices u, v, t, w.
    *
    * @throws TypeError where an index is no integer; a {@link SymcrysError} of the kind
-   * `InvalidInput` unless t = −(u + v), `Overflow` for an index beyond ±(2⁵³ − 1).
+   * `InvalidInput` where t is not −(u + v), `Overflow` for an index beyond ±(2⁵³ − 1).
    * @example
    * ```ts
    * import { Uvtw } from 'symcrys';
@@ -617,10 +633,10 @@ export class Uvtw {
   }
 
   /**
-   * The direction that a text writes: `[2-1-10]`, `[2 -1 -1 0]` or `[20,-10,-10,0]`.
+   * Reads `[2-1-10]`, `[2 -1 -1 0]` or `[20,-10,-10,0]`.
    *
-   * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for a
-   * text of another form, `InvalidInput` unless t = −(u + v).
+   * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for any
+   * other text, `InvalidInput` for four indices with t not −(u + v).
    * @example
    * ```ts
    * import { Uvtw } from 'symcrys';
@@ -633,7 +649,7 @@ export class Uvtw {
   }
 
   /**
-   * Compares two directions by their indices, in order: -1, 0 or 1.
+   * Compares two directions by their first index, then by the next: -1, 0 or 1.
    *
    * @throws TypeError where `a` or `b` is no `Uvtw`.
    * @example
@@ -695,7 +711,8 @@ export class Uvtw {
   }
 
   /**
-   * The text form, `[2-1-10]`, which {@link Uvtw.parse} reads.
+   * Writes the direction as {@link Uvtw.parse} reads it, `[2-1-10]`, a minus sign for the overbar,
+   * with commas where an index has more than one digit, `[20,-10,-10,0]`.
    *
    * @example
    * ```ts
@@ -709,7 +726,7 @@ export class Uvtw {
   }
 
   /**
-   * Whether the two are the same indices; `[2-1-10]` and `[4-2-20]` are not.
+   * Whether the two have the same indices; [2-1-10] and [4-2-20] have not.
    *
    * @throws TypeError where `other` is no `Uvtw`.
    * @example
@@ -725,9 +742,10 @@ export class Uvtw {
   }
 
   /**
-   * The direction as `[uvw]`: `[u − t, v − t, w]` reduced (Frank, Eq. (19)).
+   * The direction by its three indices [uvw], in the smallest integers: [u − t, v − t, w] divided
+   * by their greatest common divisor.
    *
-   * @throws a {@link SymcrysError} of the kind `ZeroVector` for `[0000]`, `Overflow` where an index
+   * @throws a {@link SymcrysError} of the kind `ZeroVector` for [0000], `Overflow` where an index
    * of the result is beyond ±(2⁵³ − 1).
    * @example
    * ```ts
@@ -788,14 +806,14 @@ function symbolicOf(data: Float64Array): SymbolicIndices {
 }
 
 /**
- * One symbolic Miller index: a linear form in the values of the letters h, k, l of its dimension
- * (h, k of an edge, h on a line) with integer coefficients and an integer constant. The dimension
- * is the number of coefficients, 1, 2 or 3. A form is its coefficients, whatever the order of its
- * terms in a text: `-h+2k` is `2k-h`. Immutable; written as ITA writes an index, `h`, `-2h`, `2k-h`,
- * `-h-k`.
+ * One Miller index in letters, such as `2k-h`: a sum of the letters h, k, l with integer
+ * coefficients, and of an integer constant.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/struct.SymbolicIndex.html | SymbolicIndex} of the
- * crate.
+ * The indices of the faces of a crystal form are written so ({@link SymbolicIndices}). In the plane
+ * the letters are h and k, on a line h; the index i of hexagonal axes is −h−k. Two indices are
+ * equal where their coefficients and constants are, in whatever order the terms were written.
+ * Immutable.
+ *
  * @example
  * ```ts
  * import { Hkl, SymbolicIndex } from 'symcrys';
@@ -811,11 +829,12 @@ export class SymbolicIndex {
   readonly #constant: number;
 
   /**
-   * The form of the coefficients of h, k, l, one per axis of its dimension, and the constant.
+   * The index of its coefficients of h, k, l, one to three integers, and its constant:
+   * `new SymbolicIndex([-1, 2, 0], 0)` is `2k-h`.
    *
-   * @throws TypeError where `coefficients` is no array or a coefficient or the constant no
-   * integer; a `RangeError` for no coefficient or more than three; a {@link SymcrysError} of the
-   * kind `Overflow` for a coefficient or the constant beyond ±(2⁵³ − 1).
+   * @throws TypeError where `coefficients` is no array or a coefficient or the constant no integer;
+   * a `RangeError` for no coefficient or more than three; a {@link SymcrysError} of the kind
+   * `Overflow` for a coefficient or the constant beyond ±(2⁵³ − 1).
    * @example
    * ```ts
    * import { SymbolicIndex } from 'symcrys';
@@ -837,13 +856,13 @@ export class SymbolicIndex {
   }
 
   /**
-   * The form that a text writes in the dimension given, in its letters (h, k, l in space, h, k
-   * in the plane, h on the line): a term (`h`, `-2h`, `0`, `1`) or a sum of terms (`-h-k`,
-   * `2k-h`); `i` is −(h + k), where there are h and k. No spaces.
+   * Reads an index of the dimension, 1, 2 or 3, as {@link SymbolicIndex.toString} writes it,
+   * `2k-h`, with the terms in any order, `-h+2k`, and with `i` for −h−k in space and in the plane;
+   * without spaces.
    *
    * @throws TypeError where `text` is no string or `dimension` no integer; a `RangeError` for a
-   * dimension other than 1, 2 or 3; a {@link SymcrysError} of the kind `Parse` for a text of
-   * another form, a letter beyond the dimension included.
+   * dimension other than 1, 2 and 3; a {@link SymcrysError} of the kind `Parse` for any other text,
+   * among them one with a letter of another dimension, `Overflow` for a number that does not fit.
    * @example
    * ```ts
    * import { SymbolicIndex } from 'symcrys';
@@ -858,10 +877,10 @@ export class SymbolicIndex {
   }
 
   /**
-   * The form 0 of the dimension given, the default of the crate.
+   * The index 0 of a dimension, 1, 2 or 3, without letters and constant.
    *
-   * @throws TypeError where `dimension` is no integer; a `RangeError` for a dimension other than
-   * 1, 2 or 3.
+   * @throws TypeError where `dimension` is no integer; a `RangeError` for a dimension other than 1,
+   * 2 and 3.
    * @example
    * ```ts
    * import { SymbolicIndex } from 'symcrys';
@@ -875,8 +894,7 @@ export class SymbolicIndex {
   }
 
   /**
-   * Reads the JSON form that {@link SymbolicIndex.toJSON} writes, `{ coefficients, constant }`, the
-   * dimension the number of coefficients.
+   * Reads the JSON form that {@link SymbolicIndex.toJSON} writes, `{ coefficients, constant }`.
    *
    * @throws TypeError where `json` is no object, `coefficients` no array or a coefficient or the
    * constant no integer; the errors of the constructor.
@@ -896,7 +914,7 @@ export class SymbolicIndex {
   }
 
   /**
-   * The coefficients of h, k, l, one per axis of the dimension.
+   * The coefficients of h, k, l, as many as the dimension.
    *
    * @example
    * ```ts
@@ -924,11 +942,10 @@ export class SymbolicIndex {
   }
 
   /**
-   * The value for the values h, k, l of an `Hkl` of the dimension of the form (h, k of an edge,
-   * h on the line); a letter the form does not use is ignored.
+   * The index for given values of the letters, those of a face or an edge: 3 for `2k-h` and (123).
    *
-   * @throws TypeError where `values` is no `Hkl`; a `RangeError` for values of another
-   * dimension; a {@link SymcrysError} of the kind `Overflow` where the value does not fit.
+   * @throws TypeError where `values` is no `Hkl`; a `RangeError` for values of another dimension; a
+   * {@link SymcrysError} of the kind `Overflow` where the index does not fit.
    * @example
    * ```ts
    * import { Hkl, SymbolicIndex } from 'symcrys';
@@ -957,8 +974,9 @@ export class SymbolicIndex {
   }
 
   /**
-   * The text form, the terms with a positive coefficient first, as ITA writes them, which
-   * {@link SymbolicIndex.parse} reads.
+   * Writes the terms with a positive coefficient first, then those with a negative one, each in the
+   * order h, k, l with the constant last: `2k-h`, `-h-k`, `1-2h`; `0` without terms.
+   * {@link SymbolicIndex.parse} reads it.
    *
    * @example
    * ```ts
@@ -972,8 +990,8 @@ export class SymbolicIndex {
   }
 
   /**
-   * Whether the two are the same form, the same coefficients and constant; forms of different
-   * dimensions never are.
+   * Whether the two have the same coefficients and the same constant; indices of different
+   * dimensions never have.
    *
    * @throws TypeError where `other` is no `SymbolicIndex`.
    * @example
@@ -996,13 +1014,13 @@ export class SymbolicIndex {
 }
 
 /**
- * Symbolic Miller indices of a face: three linear forms (hkl), or four (hkil) for hexagonal axes,
- * whose third is i = −(h + k); in the plane of an edge two forms (hk) or three (hki); on a line one
- * (h). Immutable; written `h,k,i,l`, and made by the crate: by {@link SymbolicIndices.parse} and
- * as the indices of a crystal form.
+ * The Miller indices of a face in letters, such as `h,0,l`: the face for every value of h, k and l,
+ * as the faces of a crystal form are written.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/struct.SymbolicIndices.html | SymbolicIndices}
- * of the crate.
+ * A face has three indices, or four, `h,k,i,l`, of hexagonal axes, the third i = −(h + k). In the
+ * plane an edge has two, `h,k`, or three, `h,k,i`, and on a line there is one, `h`. Given with a
+ * crystal form, or made from a text by {@link SymbolicIndices.parse}. Immutable.
+ *
  * @example
  * ```ts
  * import { SymbolicIndices } from 'symcrys';
@@ -1029,13 +1047,14 @@ export class SymbolicIndices {
   }
 
   /**
-   * The indices a text writes in the dimension given: N forms in the first N of the letters h,
-   * k, l, or N + 1 with i = −(h + k) third of hexagonal axes, separated by commas: `h,0,l`,
-   * `h, h, -2h, l`, `h,k,i`.
+   * Reads the indices of the dimension, 1, 2 or 3, separated by commas, `h,0,l`, with white space
+   * around the commas: as many as the dimension, or one more, i third, for hexagonal axes,
+   * `h,k,i,l` or `h,h,-2h,l`. Whether the third of four indices is −(h + k) is checked where values
+   * are put in ({@link SymbolicIndices.substitute}).
    *
    * @throws TypeError where `text` is no string or `dimension` no integer; a `RangeError` for a
-   * dimension other than 1, 2 or 3; a {@link SymcrysError} of the kind `Parse` for a text of
-   * another form.
+   * dimension other than 1, 2 and 3; a {@link SymcrysError} of the kind `Parse` for any other text,
+   * `Overflow` for a number that does not fit.
    * @example
    * ```ts
    * import { SymbolicIndices } from 'symcrys';
@@ -1049,8 +1068,7 @@ export class SymbolicIndices {
   }
 
   /**
-   * Reads the JSON form that {@link SymbolicIndices.toJSON} writes, `{ text, dimension }`, as
-   * {@link SymbolicIndices.parse} reads its arguments.
+   * Reads the JSON form that {@link SymbolicIndices.toJSON} writes, `{ text, dimension }`.
    *
    * @throws TypeError where `json` is no object; the errors of {@link SymbolicIndices.parse}.
    * @example
@@ -1071,7 +1089,7 @@ export class SymbolicIndices {
   }
 
   /**
-   * The indices h, k, l (h, k of an edge); with hexagonal axes, i is
+   * The indices h, k, l, in the plane h, k, on a line h; the index i of hexagonal axes is given by
    * {@link SymbolicIndices.i}.
    *
    * @example
@@ -1088,7 +1106,7 @@ export class SymbolicIndices {
   }
 
   /**
-   * Whether the indices have i: four (hkil), or three (hki) of an edge.
+   * Whether the indices are those of hexagonal axes, with i: `h,k,i,l` or, in the plane, `h,k,i`.
    *
    * @example
    * ```ts
@@ -1102,7 +1120,8 @@ export class SymbolicIndices {
   }
 
   /**
-   * The index i of hexagonal axes, `undefined` without it.
+   * The index i of hexagonal axes, the third of four, such as `-2h` of `h,h,-2h,l`; `undefined` for
+   * indices without it.
    *
    * @example
    * ```ts
@@ -1119,12 +1138,16 @@ export class SymbolicIndices {
   }
 
   /**
-   * The face (hkl), or the edge (hk), for the values h, k, l of an `Hkl` of the dimension of the
-   * indices; not reduced.
+   * The face for given values of the letters: (103) for `h,0,l` and (123).
    *
-   * @throws TypeError where `values` is no `Hkl`; a `RangeError` for values of another dimension;
-   * a {@link SymcrysError} of the kind `InvalidInput` where i is not −(h + k) with the values or
-   * every index is zero, `Overflow` where an index is beyond ±(2⁵³ − 1).
+   * A letter that does not occur is ignored. The indices are not reduced to coprime ones. With some
+   * values, such as h = k, the face can lie on a more special position than the letters say; this
+   * is not checked.
+   *
+   * @throws TypeError where `values` is no `Hkl`; a `RangeError` for values of another dimension; a
+   * {@link SymcrysError} of the kind `InvalidInput` for values with which every index is zero,
+   * which is no face, and for indices with an i that is not −(h + k) with these values, `Overflow`
+   * where an index is beyond ±(2⁵³ − 1).
    * @example
    * ```ts
    * import { Hkl, SymbolicIndices } from 'symcrys';
@@ -1141,8 +1164,7 @@ export class SymbolicIndices {
   }
 
   /**
-   * The JSON form, the text of the crate and the dimension, which
-   * {@link SymbolicIndices.fromJSON} reads.
+   * The JSON form, the text and the dimension, which {@link SymbolicIndices.fromJSON} reads.
    *
    * @example
    * ```ts
@@ -1156,8 +1178,10 @@ export class SymbolicIndices {
   }
 
   /**
-   * The text form, the indices separated by commas, i written `i` where it is −h−k, which
+   * Writes the indices separated by commas, i third, `h,0,l`, `h,k,i,l`, `h,h,-2h,l`, which
    * {@link SymbolicIndices.parse} reads.
+   *
+   * The index i is written `i` where it is −h−k, and `-i` where it is h+k.
    *
    * @example
    * ```ts
