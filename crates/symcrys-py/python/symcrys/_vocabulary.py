@@ -153,11 +153,25 @@ class TensorProperty(_Written, _Read):
     different from zero: pyroelectricity, ferroaxial order, gyrotropy (optical activity) or
     piezoelectricity.
 
-    `CrystalClass.allows_property` answers whether a crystal class has it. Made from its name,
+    - ``Pyroelectric``: a spontaneous electric polarization, which changes with the temperature, a
+      polar vector;
+    - ``Ferroaxial``: a net rotation of structural units about an axis, also called the axial
+      toroidal moment, an axial vector;
+    - ``Gyrotropic``: optical activity, the rotation of the plane of polarized light, described by
+      the gyration tensor ``g_ij``, axial, of rank 2 and symmetric;
+    - ``Piezoelectric``: a polarization linear in the stress, ``P_i = d_ijk T_jk``, a polar tensor
+      of rank 3, symmetric in j and k. The susceptibility of second-harmonic generation is a tensor
+      of the same kind, so that the same classes allow it, with a tensor of the same form.
+
+    `CrystalClass.allows_property` answers whether a crystal class has it; how large the effect is,
+    symmetry does not say. The tensors of all four are time-even. Made from its name,
     ``TensorProperty("piezoelectric")``, in any case and with white space around it.
 
     Raises `ParseError` for a text that is none of its names and `TypeError` for a value that is no
     `str`.
+
+    Printed source: ITA 2016 Table 3.2.2.1 (p. 738), the classes that allow pyroelectricity,
+    piezoelectricity and optical activity.
 
     >>> TensorProperty("piezoelectric")
     <TensorProperty.Piezoelectric: 'piezoelectric'>
@@ -183,17 +197,33 @@ class TensorProperty(_Written, _Read):
 
 
 class MagneticTensorProperty(_Written, _Read):
-    """A property that a magnetically ordered crystal has only if its symmetry leaves the tensor of
-    the property different from zero.
+    """A property that a crystal has only if its magnetic symmetry leaves the tensor of the property
+    different from zero.
 
-    Four are those of a `TensorProperty`, whose tensors time reversal leaves unchanged; the tensors
-    of the other four change sign under it: ferrotoroidic order, ferromagnetism, the linear
-    magnetoelectric effect and piezomagnetism. `MagneticPointGroup.allows_property` answers whether
-    a group has the property. Made from its name, ``MagneticTensorProperty("ferromagnetic")``, in
-    any case and with white space around it, or from a `TensorProperty`.
+    Four are those of a `TensorProperty`, whose tensors time reversal leaves unchanged: a magnetic
+    point group has them exactly where its crystal class does. The tensors of the other four change
+    sign under time reversal; a grey group, that of a crystal without magnetic order, has none of
+    them:
+
+    - ``Ferrotoroidic``: a spontaneous toroidal moment, a polar vector; it is allowed exactly where
+      the magnetoelectric tensor need not be symmetric;
+    - ``Ferromagnetic``: a spontaneous magnetization, of a ferromagnet, a ferrimagnet or a weak
+      ferromagnet, an axial vector;
+    - ``Magnetoelectric``: the linear magnetoelectric effect, a polarization linear in the magnetic
+      field, ``P_i = α_ij H_j``, an axial tensor of rank 2;
+    - ``Piezomagnetic``: a magnetization linear in the stress, ``M_i = Λ_ijk T_jk``, an axial tensor
+      of rank 3, symmetric in j and k.
+
+    `MagneticPointGroup.allows_property` answers whether a group has the property. Made from its
+    name, ``MagneticTensorProperty("ferromagnetic")``, in any case and with white space around it,
+    or from a `TensorProperty`.
 
     Raises `ParseError` for a text that is none of its names and `TypeError` for a value that is
     neither a `str` nor a `TensorProperty`.
+
+    Printed source: ITC Vol. D, the groups that allow the time-odd properties, Table 1.5.2.4
+    (p. 113) for ferromagnetism, Table 1.5.8.1 (p. 139) for the magnetoelectric effect, with
+    footnote 3 (p. 140) for the toroidal moment, and Table 1.5.7.1 (p. 135) for piezomagnetism.
 
     >>> MagneticTensorProperty("ferromagnetic")
     <MagneticTensorProperty.Ferromagnetic: 'ferromagnetic'>
@@ -234,6 +264,10 @@ class MagneticTensorProperty(_Written, _Read):
         """The factors of Voigt's notation of the tensor, one for each contracted pair of indices,
         where they are settled: two for piezomagnetism, ``Λ_i4 = 2Λ_i23``; `None` for the other
         properties.
+
+        The piezoelectric tensor has the factor 2 as the piezoelectric d and 1 as the susceptibility
+        of second-harmonic generation, so that the caller chooses; the tensors of the others have
+        rank 1 or 2 and are written with their own indices.
 
         >>> MagneticTensorProperty.Piezomagnetic.voigt_factors()
         [<VoigtFactor.Two: 'Two'>]
@@ -371,9 +405,14 @@ class VoigtFactor(enum.Enum):
     """The factor between a component in Voigt's notation and the component of the tensor, for the
     indices 4, 5 and 6 of a pair: one or two.
 
-    It is two where the component stands for the sum of the two equal ones, as for the strain
-    (``S_4 = 2S_23``) and the piezoelectric ``d``, one where it is the component itself, as for the
-    stress and the piezoelectric ``e``.
+    It depends on the quantity. It is two where the component stands for the sum of the two equal
+    ones, as for the strain, ``S₄ = 2S₂₃``, the piezoelectric d and the elastic compliances s, one
+    where it is the component itself, as for the stress, ``T₄ = T₂₃``, the piezoelectric e, the
+    elastic stiffnesses c and the susceptibility of second-harmonic generation. The caller gives one
+    per pair of indices, two at rank 4.
+
+    Printed source: ITC Vol. D § 1.1.4.10 (pp. 24–27); for the susceptibility § 1.7.2.2.1.3
+    (p. 185).
 
     >>> VoigtFactor.Two.factor()
     2.0

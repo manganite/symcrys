@@ -104,7 +104,7 @@ export const CrystalSystem: {
    * with white space around it.
    *
    * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
-   * any other text.
+   * a text that is none of its names.
    * @example
    * ```ts
    * import { CrystalSystem } from 'symcrys';
@@ -198,7 +198,7 @@ export const CrystalFamily: {
    * with white space around it.
    *
    * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
-   * any other text.
+   * a text that is none of its names.
    * @example
    * ```ts
    * import { CrystalFamily } from 'symcrys';
@@ -301,7 +301,7 @@ export const PlaneCrystalSystem: {
    * Reads the name, such as `rectangular`, in any case and with white space around it.
    *
    * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
-   * any other text.
+   * a text that is none of its names.
    * @example
    * ```ts
    * import { PlaneCrystalSystem } from 'symcrys';
@@ -397,7 +397,7 @@ export const PlaneCrystalFamily: {
    * of space, are read as oblique, rectangular and square.
    *
    * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
-   * any other text.
+   * a text that is none of its names.
    * @example
    * ```ts
    * import { PlaneCrystalFamily } from 'symcrys';
@@ -464,7 +464,7 @@ export const HhlCondition: {
    * Reads `|h|<|l|` or `|h|>|l|`, white space anywhere.
    *
    * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
-   * any other text.
+   * a text that is neither of the two.
    * @example
    * ```ts
    * import { HhlCondition } from 'symcrys';
@@ -544,7 +544,7 @@ export const Eigensymmetry: {
    * Reads the symbol of a crystal class, as {@link CrystalClass.of} reads it, or `∞m` or `∞/mm`.
    *
    * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
-   * any other text.
+   * a text that is none of these symbols.
    * @example
    * ```ts
    * import { Eigensymmetry } from 'symcrys';
@@ -698,7 +698,7 @@ export const CrystalFormType: {
    * which {@link CrystalFormType.names} does not list, is read as pentagon-trioctahedron.
    *
    * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
-   * any other text.
+   * a text that is none of its names.
    * @example
    * ```ts
    * import { CrystalFormType } from 'symcrys';
@@ -820,7 +820,7 @@ export const PlaneCrystalFormType: {
    * its words also joined by `-`.
    *
    * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
-   * any other text.
+   * a text that is none of its names.
    * @example
    * ```ts
    * import { PlaneCrystalFormType } from 'symcrys';
@@ -938,7 +938,7 @@ export const LineCrystalFormType: {
    * Reads the name, `pedion` or `pinacoid`, in any case and with white space around it.
    *
    * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
-   * any other text.
+   * a text that is none of its names.
    * @example
    * ```ts
    * import { LineCrystalFormType } from 'symcrys';
@@ -977,9 +977,22 @@ export const LineCrystalFormType: {
  * A property that a crystal has only if its symmetry leaves the tensor of the property different
  * from zero: pyroelectricity, ferroaxial order, gyrotropy (optical activity) or piezoelectricity.
  *
- * {@link CrystalClass.allowsProperty} answers whether a crystal class has it. A string,
- * `'Pyroelectric'`, `'Ferroaxial'`, `'Gyrotropic'` or `'Piezoelectric'`;
+ * - `'Pyroelectric'`: a spontaneous electric polarization, which changes with the temperature, a
+ *   polar vector;
+ * - `'Ferroaxial'`: a net rotation of structural units about an axis, also called the axial toroidal
+ *   moment, an axial vector;
+ * - `'Gyrotropic'`: optical activity, the rotation of the plane of polarized light, described by the
+ *   gyration tensor `g_ij`, axial, of rank 2 and symmetric;
+ * - `'Piezoelectric'`: a polarization linear in the stress, `P_i = d_ijk T_jk`, a polar tensor of
+ *   rank 3, symmetric in j and k. The susceptibility of second-harmonic generation is a tensor of
+ *   the same kind, so that the same classes allow it, with a tensor of the same form.
+ *
+ * {@link CrystalClass.allowsProperty} answers whether a crystal class has it; how large the effect
+ * is, symmetry does not say. The tensors of all four are time-even. A string;
  * {@link TensorProperty.parse} makes it from its name, `piezoelectric`.
+ *
+ * Printed source: ITA 2016 Table 3.2.2.1 (p. 738), the classes that allow pyroelectricity,
+ * piezoelectricity and optical activity.
  *
  * @example
  * ```ts
@@ -1022,7 +1035,7 @@ export const TensorProperty: {
    * Reads the name, such as `piezoelectric`, in any case and with white space around it.
    *
    * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
-   * any other text.
+   * a text that is none of its names.
    * @example
    * ```ts
    * import { TensorProperty } from 'symcrys';
