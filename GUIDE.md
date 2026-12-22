@@ -236,9 +236,11 @@ bug, which an issue or the epic of a plan lists.
   fused multiply-adds (correctly rounded on every platform), so that the edge of a hexagonal unit
   cell has length 1, not 1 − 2⁻⁵³. No function of a platform's library (`hypot`, `log2`, `powi`)
   is used where an exact or compensated computation exists. The one exception is the
-  trigonometry of arbitrary angles: `sin` and `cos` of a caller's cell angles and `atan2` of the
-  angles between directions, between faces and of a cell from its basis, exact at the multiples
-  of 30° and 45° and at 0°, 90° and 180°; tests compare these results within a named tolerance.
+  trigonometry of arbitrary angles: `sin` and `cos` of a caller's cell angles, exact at the
+  multiples of 30° and 45°, and `atan2` of the angles between directions, between faces and of a
+  cell from its basis, which are the multiple of 30° or 45° itself (0° and 180° included) where
+  they lie within a bound on the rounding error from one (`tolerances`); tests compare the other
+  results within a named tolerance.
 - **Exact data are authoritative.** Lattice operations (integer matrices with rational translations
   and time reversal) are the catalogue data; Cartesian forms are derived from them, never rounded
   back.
