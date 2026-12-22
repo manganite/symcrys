@@ -54,6 +54,11 @@ bypassed. How work in this repository is done is in [`CLAUDE.md`](CLAUDE.md).
 - **Settings are those ITC prints.** A setting is selected by its ITC symbol, with its number as a
   second handle. A setting of a point group whose operations ITC prints as the linear parts of a
   group of another family counts as printed (the reflection x,ȳ of `p11m`, ITC Vol. E p. 35).
+- **ITC names, and names in common use.** The name of a thing in the sense of ITC is the one the
+  crate writes, documents and uses for its keys. A name that is not ITC's, or that ITC has given
+  up, but that is in common use in the literature (`p2` for the frieze group `p211`, `pmg` for the
+  plane group `p2mg`) is only read, and is marked as such where it is held and in
+  `docs/conventions.md`. It is not read where it is ITC's name of another thing of the same family.
 - **Signs of axes:** the axis of an operation (for a reflection, its normal) carries the sign of
   its Seitz symbol (ITA 2016 § 1.4.2), in every entry point.
 - **Birss is a second print check**, not a source: Birss's tables are carried into the ITC frame
@@ -366,10 +371,10 @@ bug, which an issue or the epic of a plan lists.
 ### Input
 
 - **Tolerant input** is a pure normalisation before the comparison (spaces, spellings of the
-  overbar and the prime, the printed cubic and grey-group spellings, Schoenflies symbols, the short
-  symbols of the plane groups of International Tables (1952)). It never changes the meaning: an
-  input that could name two groups or settings is an error that lists the candidates, and a string
-  the crate writes is read back as the same group or refused, never as another group.
+  overbar and the prime, the printed cubic and grey-group spellings, Schoenflies symbols, names in
+  common use, §2). It never changes the meaning: an input that could name two groups or settings is
+  an error that lists the candidates, and a string the crate writes is read back as the same group
+  or refused, never as another group.
 - **A wrong input is an error, never a silent answer.** A vector in the wrong basis, a list that is
   not a group where a group is needed, an intrinsic symmetry that does not apply at the rank, a
   tolerance that cannot hold: each is refused with a message that says what is wrong and how to pass

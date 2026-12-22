@@ -60,7 +60,7 @@ test('the keys are the groups of print, in the order of their numbers', () => {
       assert.equal(key.ordinal(), i);
       // Litvin prints no Patterson symmetry: that of the line groups is pm, the symmorphic group
       // of the Laue class m (ITA 2016 § 2.1.3.5, p. 152).
-      const patterson = type === LineGroup ? 'pm' : type === FriezeGroup && g.patterson === 'p2' ? 'p211' : g.patterson;
+      const patterson = type === LineGroup ? 'pm' : g.patterson;
       assert.equal(key.pattersonSymmetry(), type.of(patterson), g.symbol);
       if (type !== LineGroup) assert.equal(key.crystalSystem(), g.system, g.symbol);
       assert.ok(Object.isFrozen(key));
@@ -91,6 +91,7 @@ test('a key is read from its symbols as the crate reads them, in its family only
   assert.equal(PlaneGroup.of('pmg'), PlaneGroup.of('p2mg'));
   assert.equal(PlaneGroup.of('p 1 m 1'), PlaneGroup.of('pm'));
   assert.equal(FriezeGroup.of('p 2 m g'), FriezeGroup.of('p2mg'));
+  assert.equal(FriezeGroup.of('p2'), FriezeGroup.of('p211'));
   // The rod and frieze groups share p1, p211, p11m; the families tell them apart.
   assert.notEqual(FriezeGroup.of('p1'), PlaneGroup.of('p1'));
   assert.notEqual(LineGroup.of('p1'), FriezeGroup.of('p1'));

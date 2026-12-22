@@ -237,9 +237,10 @@ pub(crate) trait ReadingFamily: SymbolFamily + Choices + fmt::Display {
         None
     }
 
-    /// Further symbols of the standard setting of a group, still in use (the short symbols of
-    /// International Tables (1952) of the plane groups).
-    fn former_symbols(_group: Self) -> &'static [&'static str] {
+    /// The names in common use for a group that are not, or no longer, its symbols in ITC, read as
+    /// its standard setting and never written (GUIDE.md §2): the short symbols of International
+    /// Tables (1952) of the plane groups, `p2` of the frieze group `p211`.
+    fn common_names(_group: Self) -> &'static [&'static str] {
         &[]
     }
 
@@ -255,7 +256,7 @@ pub(crate) trait ReadingFamily: SymbolFamily + Choices + fmt::Display {
 }
 
 /// The symbols of a family of groups, indexed once: every short, full (without spaces) and rule
-/// symbol of a setting, every key and former symbol with the settings it names, the symbols that
+/// symbol of a setting, every key and name in common use with the settings it names, the symbols that
 /// name a group only, and the Shubnikov symbols with their groups.
 pub(crate) struct Index<K> {
     settings: HashMap<String, Vec<(K, usize)>>,
@@ -282,7 +283,7 @@ impl<K: ReadingFamily> Index<K> {
                     .collect();
                 if i == 0 {
                     names.push(key.clone());
-                    names.extend(K::former_symbols(g).iter().map(ToString::to_string));
+                    names.extend(K::common_names(g).iter().map(ToString::to_string));
                 }
                 names.sort();
                 names.dedup();

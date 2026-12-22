@@ -151,7 +151,7 @@ impl ReadingFamily for PlaneGroup {
         GROUP_INDEX.get_or_init(Index::new)
     }
 
-    fn former_symbols(group: Self) -> &'static [&'static str] {
+    fn common_names(group: Self) -> &'static [&'static str] {
         FORMER_SHORT_SYMBOLS
             .iter()
             .find(|(g, _)| *g == group)

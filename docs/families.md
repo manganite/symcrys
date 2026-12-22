@@ -97,7 +97,9 @@ A symbol is read in the spellings that print and typesetting give it: the short 
 symbol, with or without spaces; a cubic symbol without the overbar on its 3, as Birss's tables
 print it (`m3m`); the overbar also as a minus sign, as a combining overline after its digit, or in
 LaTeX (`\bar{3}`); the prime also as `′` or `’`; and, for a crystal class or a magnetic point
-group, the Schoenflies symbol of the group. The reading never changes the meaning of a symbol: a
+group, the Schoenflies symbol of the group. Names in common use that are not those of ITC are read
+as well, `pmg` for the plane group `p2mg` and `p2` for the frieze group `p211`; the symbol written
+is always that of ITC. The reading never changes the meaning of a symbol: a
 text that names no group of the family is refused, and no symbol of the catalogue names two groups
 of one family. The spellings that are read are listed in the conventions of the crate,
 [`docs/conventions.md`, "Symbols"](https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md#symbols).

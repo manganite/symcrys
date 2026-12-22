@@ -239,6 +239,7 @@ def test_the_bravais_lattices_and_centrings_are_those_of_print() -> None:
 def test_a_key_is_read_in_its_family_only() -> None:
     assert PlaneGroup("pmg") is PlaneGroup.P2mg and PlaneGroup("p 1 m 1") is PlaneGroup.Pm
     assert FriezeGroup("p 2 m g") is FriezeGroup.P2mg and LineGroup("p-1") is LineGroup.Pm
+    assert FriezeGroup("p2") is FriezeGroup.P211 and PlaneGroup("p2") is PlaneGroup.P2
     for key_type, wrong in ((PlaneGroup, "p211"), (FriezeGroup, "p4"), (LineGroup, "p2")):
         with pytest.raises(symcrys.ParseError):
             key_type(wrong)

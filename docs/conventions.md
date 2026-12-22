@@ -185,11 +185,12 @@ Examples, each a result of the crate:
 - **Shubnikov symbols** as ITC Vol. D Table 1.5.2.3 prints them; a grey group as Shubnikov and
   Belov, _Colored Symmetry_ (1964), pp. 113–114, write it (`3:2·1̲`).
 - **Reading** is tolerant (`GUIDE.md` §5): every spelling of print and the Schoenflies symbols
-  (`C3i` and `S6` alike) are read; the short symbols of International Tables (1952) still in use
-  for the plane groups are vocabulary. The standard setting of a grey or black-and-white group is
-  read by its key and also by its short symbol with the `1` that fixes the orientation, as the rule
-  above gives it to the other settings with hexagonal axes (`-3m'1` beside `-3m'`, as `-31m'` of the
-  second setting and `-3m1` of the class), a rule of the crate.
+  (`C3i` and `S6` alike) are read; so are names in common use that are not, or no longer, those of
+  ITC (`GUIDE.md` §2): the short symbols of International Tables (1952) for the plane groups
+  (`pmg`) and `p2` for the frieze group `p211`. The standard setting of a grey or black-and-white
+  group is read by its key and also by its short symbol with the `1` that fixes the orientation, as
+  the rule above gives it to the other settings with hexagonal axes (`-3m'1` beside `-3m'`, as
+  `-31m'` of the second setting and `-3m1` of the class), a rule of the crate.
 - **Spellings read**, a rule of the crate: the characters with which print and typesetting write a
   symbol, and the characters Unicode makes canonically equivalent to them; no others. The overbar,
   written `-` before its digit, is also read as a minus sign `−` (U+2212) or a hyphen `‐`, `‑`
@@ -966,6 +967,9 @@ those printed there.
   lies along them it writes `1` there ("Crystallographic symmetry directions that carry no symmetry
   elements are denoted by the symbol '1'", § 1.2.4, p. 8), so that the oblique `p211` writes `1` at
   both; `p1`, with no symmetry beyond its translations, has the one entry `1` (p. 8).
+- **A name in common use.** The symbol of the second group in the sense of ITC is `p211` (Vol. E
+  Table 1.2.17.1, p. 22), and the crate writes no other. The literature commonly writes `p2`, as
+  Vol. E does once, for the Patterson symmetry of `p1` (p. 32); it is read as `p211`.
 - **Points.** A point is taken modulo ℤa: x modulo 1, y as it is, and a multiplicity counts the
   points per period a. The rules of "Plane groups" and "Points in floating point" hold with y kept
   as it is; in a basis (a, b) the Wyckoff distances are Euclidean in its metric.
