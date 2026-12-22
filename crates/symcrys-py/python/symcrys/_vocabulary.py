@@ -155,8 +155,8 @@ class TensorProperty(_Written, _Read):
 
     - ``Pyroelectric``: a spontaneous electric polarization, which changes with the temperature, a
       polar vector;
-    - ``Ferroaxial``: a net rotation of structural units about an axis, also called the axial
-      toroidal moment, an axial vector;
+    - ``Ferroaxial``: ferroaxial order, a net rotation of structural units about an axis, described
+      by an axial vector, the axial toroidal moment;
     - ``Gyrotropic``: optical activity, the rotation of the plane of polarized light, described by
       the gyration tensor ``g_ij``, axial, of rank 2 and symmetric;
     - ``Piezoelectric``: a polarization linear in the stress, ``P_i = d_ijk T_jk``, a polar tensor
