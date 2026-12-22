@@ -95,7 +95,7 @@ impl ReadingFamily for FriezeGroup {
         compact.strip_prefix("pa").map(|rest| format!("p{rest}"))
     }
 
-    fn further_symbols(group: Self) -> &'static [&'static str] {
+    fn common_names(group: Self) -> &'static [&'static str] {
         match group {
             Self::P211 => COMMON_NAMES_OF_P211,
             _ => &[],
