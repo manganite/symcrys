@@ -18,7 +18,7 @@ import numpy as np
 import pytest
 
 import symcrys
-from printed import indices, table
+from printed import indices, section, table
 from symcrys import (
     AffineOp,
     AffineOperationKind,
@@ -160,6 +160,77 @@ def test_every_kind_of_operation_is_made_of_its_parts() -> None:
                                                                   time_reversal=False)
     # The aliases name the kinds and take the time reversal as their parameter.
     assert PointOp[bool] == SymOp[bool, None] and typing.get_origin(AffineOp) is SymOp
+
+
+def printed_operations() -> list[AffineOp]:
+    """The general positions of Pnma, P4₂/mnm, P6₃/mmc and Ia3̄d (ITA 2006 Part 7, pp. 299, 469, 601
+    and 717) and the centring translations of a cell in space (ITA 2016 Table 2.1.1.2, p. 144)."""
+    triplets = []
+    for number in ("62", "136", "194", "230"):
+        page = section("itc/vol-a-2006-space-group-operations.md", f"{number} — ")
+        general = page.split("General position", 1)[1].split("Special positions", 1)[0]
+        triplets += re.findall(r"^\(\d+\) (\S+)$", general, flags=re.M)
+    assert len(triplets) == 8 + 16 + 24 + 48
+    centrings = section("itc/vol-a-2016-table-2.1.1.2.md", "Three dimensions")
+    points = set(re.findall(r"(\d/\d|0), (\d/\d|0), (\d/\d|0)", centrings))
+    assert ("2/3", "1/3", "1/3") in points
+    operations = [SymOp.parse(t, affine=True) for t in triplets]
+    identity = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
+    return operations + [SymOp(identity, [Fraction(x) for x in p]) for p in points]
+
+
+def test_an_operation_is_read_from_decimals_as_print_gives_it_in_fractions() -> None:
+    for op in printed_operations():
+        # As other programs give an operation: a matrix, of 32-bit integers too, which the stubs do
+        # not name, and a translation in floating point, computed or rounded.
+        linear: typing.Any = op.linear_part().astype(np.int32)
+        exact = op.translation_part().astype(np.float64)
+        for w in (exact, *(np.round(exact, places) for places in range(3, 16))):
+            assert SymOp.read(linear, w) == op, (str(op), w)
+            assert SymOp.read(linear, w.tolist(), time_reversal=True) == SymOp(
+                op.linear_part(), op.translation_part(), time_reversal=True
+            )
+        # In the text, each constant term that print writes as a fraction.
+        for places in range(3, 18):
+            unit = 10**places
+            text = re.sub(
+                r"\d+/\d+",
+                lambda m: "{}.{:0{}d}".format(*divmod(round(Fraction(m[0]) * unit), unit), places),
+                str(op),
+            )
+            assert SymOp.parse(text, affine=True) == op, text
+
+
+def test_the_decimals_of_an_operation_that_are_refused() -> None:
+    one = [[1, 0], [0, 1]]
+    for value in (0.337, 0.1, 0.33, 0.666):
+        with pytest.raises(symcrys.NotWrittenTranslationError) as raised:
+            SymOp.read(one, [0.5, value])
+        error = raised.value
+        assert (error.operation, error.component, error.value) == ("SymOp.read", 1, value)
+        assert "no multiple of 1/24" in str(error) and "pass any other translation" in str(error)
+        assert str(pickle.loads(pickle.dumps(error))) == str(error)
+        with pytest.raises(symcrys.ParseError, match=f"{value} is no multiple of 1/24"):
+            SymOp.parse(f"x,y+{value}", affine=True)
+    with pytest.raises(symcrys.NotFiniteError, match="SymOp.read"):
+        SymOp.read(one, [0.0, float("nan")])
+    with pytest.raises(symcrys.OverflowError, match="SymOp.read"):
+        SymOp.read(one, [0.0, 1e19])
+    with pytest.raises(symcrys.NotUnimodularError, match="SymOp.read"):
+        SymOp.read([[2]], [0.5])
+    with pytest.raises(ValueError, match="translation"):
+        SymOp.read(one, [0.5])
+    with pytest.raises(TypeError, match="SymOp.read: entry 0 of translation must be a float or an int"):
+        SymOp.read(one, [Fraction(1, 2), 0])  # type: ignore[list-item]
+    with pytest.raises(TypeError, match="SymOp.read: .*linear must be an int"):
+        SymOp.read([[1.0]], [0.5])  # type: ignore[list-item]
+    with pytest.raises(TypeError, match="SymOp.read: time_reversal must be a bool, not int"):
+        SymOp.read(one, [0.5, 0], time_reversal=1)  # type: ignore[call-overload]
+    # The constructor takes exact numbers only.
+    with pytest.raises(TypeError, match="translation must be an int or a Fraction, not float"):
+        SymOp(one, [0.5, 0.0])  # type: ignore[list-item]
+    assert (symcrys.tolerances.WRITTEN_TRANSLATION_DENOMINATOR,
+            symcrys.tolerances.WRITTEN_TRANSLATION_PLACES) == (24, 3)
 
 
 def test_numpy_s_bool_is_a_flag_and_no_number() -> None:

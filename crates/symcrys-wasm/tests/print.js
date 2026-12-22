@@ -20,12 +20,28 @@
 //   ferromagnetism, p. 113 (`references/itc/vol-d-table-1.5.2.4.md`), and Table 1.5.8.1, the forms
 //   of the magnetoelectric tensor, p. 139 (`references/itc/vol-d-table-1.5.8.1.md`);
 // - D. B. Litvin, _Magnetic Space Groups_ (2007), the positions of P6'm'm (No. 183.3.1417) with
-//   their magnetic moments (`references/litvin/magnetic-space-groups-2007-positions.md`).
+//   their magnetic moments (`references/litvin/magnetic-space-groups-2007-positions.md`);
+// - ITA 2006 Part 7, the operations (1) to (12) of the general position of P6₃/mmc, p. 601
+//   (`references/itc/vol-a-2006-space-group-operations.md`), and ITA 2016 Table 2.1.1.2, the
+//   centrings of space, p. 144 (`references/itc/vol-a-2016-table-2.1.1.2.md`).
 //
 // A line is `number|symbol|point group|system|Patterson symmetry|symmetry operations|generators
 // selected|asymmetric unit|positions`, the positions `multiplicity letter site-symmetry
 // coordinates;…` separated by ` / `, the coordinates of a centred group those of the (0,0)+ set;
 // the asymmetric unit of `p1` of the line, which Litvin prints with z, is written with x.
+
+/** The operations (1) to (12) of the general position of P6₃/mmc, No. 194 (ITA 2006 Part 7,
+ * p. 601). */
+export const GENERAL_POSITION_194 = `
+x,y,z; -y,x-y,z; -x+y,-x,z; -x,-y,z+1/2; y,-x+y,z+1/2; x-y,x,z+1/2; y,x,-z; x-y,-y,-z;
+-x,-x+y,-z; -y,-x,-z+1/2; -x+y,y,-z+1/2; x,x-y,-z+1/2
+`.trim().split(/;\s/);
+
+/** The lattice points of the centred cells of space (ITA 2016 Table 2.1.1.2, p. 144). */
+export const CENTRINGS = `
+0, 0, 0; 1/2, 1/2, 0; 0, 1/2, 1/2; 1/2, 0, 1/2; 1/2, 1/2, 1/2; 2/3, 1/3, 1/3; 1/3, 2/3, 2/3;
+1/3, 2/3, 1/3; 2/3, 1/3, 2/3; 2/3, 1/3, 0; 1/3, 2/3, 0
+`.trim().split(/;\s/);
 
 /** The plane groups (ITA 2016 Chapter 2.2). */
 export const PLANE_GROUPS = `

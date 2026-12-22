@@ -139,8 +139,10 @@ export class CoordinateChange {
    * The change (P, p) read from floating point: an entry of P is the fraction it is written to
    * rounding (within `tolerances.WRITTEN_FRACTION_EPSILON`, 2/3 as 0.6666666667), else the simplest
    * fraction within the tolerance, of a denominator of at most tolerance^(−1/3); each component
-   * of p is the fraction it is written to rounding. The tolerance is that of operations, by
-   * default {@link EPSILON}.
+   * of p is the fraction it is written to rounding. A third or a sixth rounded to two or three
+   * decimals (0.333) may be that fraction or the decimal: in P it is read as the third or sixth
+   * where that lies within the tolerance, and refused otherwise and in p. The tolerance is that of
+   * operations, by default {@link EPSILON}.
    *
    * @throws TypeError where a part is no array, an entry no number or the options no object; a
    * `RangeError` for parts of different or no dimension 1, 2 or 3; a {@link SymcrysError} of the

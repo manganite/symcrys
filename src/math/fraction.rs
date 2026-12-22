@@ -271,15 +271,15 @@ pub(crate) fn written_decimal(x: Decimal) -> Result<Written> {
 /// The third or sixth, no half and no integer, whose rounding to a number of places in
 /// [`ROUNDED_SIXTH_PLACES`] is `x`.
 fn rounded_sixth(x: Rational) -> Option<Rational> {
-    let (p, q) = (i128::from(x.numer()), i128::from(x.denom()));
     ROUNDED_SIXTH_PLACES.into_iter().find_map(|places| {
-        let unit = 10_i128.pow(places);
-        if unit % q != 0 {
+        let unit = 10_i64.pow(places);
+        if x.denom() == 1 || unit % x.denom() != 0 {
             return None;
         }
         // x = n/unit is the rounding of m/6 where |n/unit − m/6| < 1/(2·unit); the two sides are
         // never equal, as 6n − m·unit is even.
-        let n = p * (unit / q);
+        let n = i128::from(x.numer()) * i128::from(unit / x.denom());
+        let unit = i128::from(unit);
         let m = (6 * n + unit / 2).div_euclid(unit);
         if m % 3 == 0 || (6 * n - m * unit).abs() >= 3 {
             return None;

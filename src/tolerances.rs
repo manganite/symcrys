@@ -45,8 +45,8 @@ pub(crate) const ROUNDED_SIXTH_PLACES: std::ops::RangeInclusive<u32> = 2..=3;
 
 /// The denominator of the translation part of an operation given as decimals: each component is
 /// a multiple of 1/24. A convention of the crate (`docs/conventions.md`, "Translations written as
-/// decimals"): its divisors 2, 3, 4, 6, 8 and 12 hold the denominators of the translation parts of
-/// the groups with translations in their usual settings.
+/// decimals"): its divisors 2, 3, 4 and 6 are the denominators of the screw vectors and of the
+/// centrings, and 8 that of a shift of the origin to a special position by eighths.
 pub const WRITTEN_TRANSLATION_DENOMINATOR: i64 = 24;
 
 /// The least number of places at which a decimal in the translation part of an operation is read

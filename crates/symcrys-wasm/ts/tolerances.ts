@@ -211,6 +211,30 @@ export const tolerances: {
    */
   readonly WRITTEN_FRACTION_EPSILON: number;
   /**
+   * The denominator of the translation part of an operation given as decimals (`SymOp.read`,
+   * `SymOp.parse`): each component is a multiple of 1/24.
+   *
+   * @example
+   * ```ts
+   * import { tolerances } from 'symcrys';
+   *
+   * tolerances.WRITTEN_TRANSLATION_DENOMINATOR; // => 24
+   * ```
+   */
+  readonly WRITTEN_TRANSLATION_DENOMINATOR: number;
+  /**
+   * The least number of decimals with which a number in the translation part of an operation is
+   * read as the multiple of 1/24 whose rounding it is: 0.333 is 1/3, 0.33 is refused.
+   *
+   * @example
+   * ```ts
+   * import { tolerances } from 'symcrys';
+   *
+   * tolerances.WRITTEN_TRANSLATION_PLACES; // => 3
+   * ```
+   */
+  readonly WRITTEN_TRANSLATION_PLACES: number;
+  /**
    * The bound of a tolerance of operations, per matrix entry: `HALF_LEAST_DISTANCE`.
    *
    * @example

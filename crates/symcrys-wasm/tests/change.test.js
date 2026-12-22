@@ -132,6 +132,13 @@ test('a change is read from floating point as the crate reads it', () => {
     component: 0,
     value: 0.1234567,
   });
+  // A rounded third is one within the tolerance only, and as a shift it is refused.
+  assert.deepEqual(written(CoordinateChange.read([[0.333]], [0], { tolerance: 1e-3 }).linearPart()), [['1/3']]);
+  throwsKind(() => CoordinateChange.read([[0.333]], [0]), 'NotRational');
+  assert.throws(() => CoordinateChange.read([[1]], [0.333]), /may be 1\/3, rounded, or 333\/1000/);
+  // The shift of a text as a decimal, by the same rule.
+  assert.equal(String(CoordinateChange.parse('a,b;0.25,0.3333333333')), 'a,b;1/4,1/3');
+  throwsKind(() => CoordinateChange.parse('a,b;0,0.667'), 'Parse');
   throwsKind(() => CoordinateChange.read([[NaN]], [0]), 'NotFinite', { operation: 'CoordinateChange.read' });
   throwsKind(() => CoordinateChange.read([[1]], [0], { tolerance: tolerances.OPERATIONS_TOLERANCE_BOUND }), 'InvalidTolerance', {
     operation: 'CoordinateChange.read',

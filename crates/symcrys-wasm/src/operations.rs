@@ -7,14 +7,15 @@
 //! and answered by the crate.
 
 use symcrys::{
-    CoordinateChange, Hkl, Magnetic, NonMagnetic, Rational, SymOp, TimeReversal, TranslationPart,
-    Uvw, Vector,
+    AffineOp, CoordinateChange, Hkl, Magnetic, NonMagnetic, Rational, SymOp, TimeReversal,
+    TranslationPart, Uvw, Vector,
 };
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
 
 use crate::arrays::{
-    dimension, dimension_given, integers, integers_result, of_value, square_of_value, vector,
+    by_dimension, dimension, dimension_given, integers, integers_result, of_value, square_of_value,
+    vector,
 };
 use crate::boundary::{Refusal, flag, remedy, text};
 use crate::change::change_given;
@@ -251,6 +252,65 @@ pub fn sym_op_from_json(
     let n = dimension(given.dimension(), "the linear part", OPERATION)?;
     let kind = given.kind();
     Ok(by_kind!(n, kind, made(given, OPERATION))?)
+}
+
+/// `SymOp.read(linear, translation, { timeReversal })`: the operation of the parts, its kind that
+/// of the time reversal given.
+fn read<const N: usize>(
+    linear: Vec<Vec<i64>>,
+    translation: Vec<f64>,
+    time_reversal: Option<bool>,
+    operation: &'static str,
+) -> Result<Vec<f64>, Refusal> {
+    let linear = square_of_value::<i64, N>(
+        linear,
+        "the operation",
+        "the linear part of the operation",
+        operation,
+    )?;
+    let translation = vector::<f64, N>(
+        translation,
+        "the translation part of the operation",
+        operation,
+    )?;
+    match time_reversal {
+        None => Flat::of(
+            &AffineOp::read(linear, translation, NonMagnetic).map_err(Refusal::of(operation))?,
+            operation,
+        ),
+        Some(reverses) => Flat::of(
+            &AffineOp::read(linear, translation, Magnetic(reverses))
+                .map_err(Refusal::of(operation))?,
+            operation,
+        ),
+    }
+}
+
+/// `SymOp.read(linear, translation, { timeReversal })`: the parts of the affine operation whose
+/// translation part the crate reads from floating point.
+///
+/// # Errors
+///
+/// The refusals of the boundary and of `AffineOp::read`.
+#[wasm_bindgen]
+pub fn sym_op_read(
+    #[wasm_bindgen(unchecked_param_type = "Float64Array")] op: &[f64],
+) -> Result<Vec<f64>, JsValue> {
+    const OPERATION: &str = "SymOp.read";
+    // The rows of W, then w in floating point and the time reversal, an option.
+    let (linear, translation, time_reversal) = Input::read(op, OPERATION, |r| {
+        Ok((
+            r.list(|r| Ok(r.integers()))?,
+            r.numbers(),
+            r.option(|r| Ok(r.boolean()))?,
+        ))
+    })?;
+    Ok(by_dimension!(
+        linear.len(),
+        "the linear part",
+        OPERATION,
+        read(linear, translation, time_reversal, OPERATION)
+    )?)
 }
 
 /// `SymOp.identity(dimension, options)`.

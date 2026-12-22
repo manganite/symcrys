@@ -19,15 +19,16 @@ use std::collections::BTreeSet;
 
 use common::markdown::Document;
 use symcrys::{
-    AffineOp, Coordinates, Error, Magnetic, Matrix, NonMagnetic, Rational, SymOp, Vector,
+    AffineOp, CoordinateChange, Coordinates, Error, Magnetic, Matrix, NonMagnetic, Rational, SymOp,
+    Vector,
 };
 
 const SPACE_GROUPS: &str = "references/itc/vol-a-2006-space-group-operations.md";
 const MAGNETIC: &str = "references/itc/vol-a-2016-tables-3.6.3.1-3.6.3.2.md";
 const CENTRINGS: &str = "references/itc/vol-a-2016-table-2.1.1.2.md";
 
-/// The fraction `x` rounded to `places` decimals, in integers, a half away from −∞ (no fraction
-/// here lies at one), and written with its sign.
+/// The fraction `x` rounded to `places` decimals, in integers, a half rounded up (no fraction here
+/// lies at one), and written with its sign.
 fn decimal(x: Rational, places: u32) -> String {
     let unit = 10_i128.pow(places);
     let (p, q) = (i128::from(x.numer()), i128::from(x.denom()));
@@ -199,6 +200,36 @@ fn every_printed_operation_is_read_from_decimals_of_3_to_17_places() {
         }
     }
     assert_eq!(denominators, BTreeSet::from([1, 2, 3, 4]));
+}
+
+#[test]
+fn the_eighths_of_an_origin_at_a_special_position_are_read() {
+    // The general position of Ia3̄d about the origin 1/8,0,1/4, the first point of its position 24c
+    // (ITA 2006, p. 717): w′ = w + (W − I)p.
+    let document = Document::parse(&common::read(SPACE_GROUPS));
+    let sections = document.sections();
+    let section = sections
+        .iter()
+        .find(|s| s.level == 2 && s.heading.contains("Ia-3d"))
+        .unwrap();
+    let special = section.block("Special positions").unwrap();
+    let line = special
+        .lines
+        .iter()
+        .find(|l| l.starts_with("24c "))
+        .unwrap();
+    let origin = line.split("; ").next().unwrap().rsplit(' ').next().unwrap();
+    assert_eq!(origin, "1/8,0,1/4");
+    let one = Matrix::<Rational, 3>::identity();
+    let change = CoordinateChange::new(one, vector(origin)).unwrap();
+    let mut denominators = BTreeSet::new();
+    for line in section.block("General position").unwrap().lines {
+        let (_, c) = line.split_once(") ").expect("a numbered entry");
+        let op: AffineOp<3> = c.parse().unwrap();
+        let shifted = op.transformed(&change).unwrap();
+        check::<3>(&shifted.to_string(), &Vector::zero(), &mut denominators);
+    }
+    assert_eq!(denominators, BTreeSet::from([1, 2, 4, 8]));
 }
 
 #[test]

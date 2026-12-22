@@ -107,6 +107,8 @@ __all__ = [
     "Uvw",
     "WRITTEN_FRACTION_DENOMINATOR",
     "WRITTEN_FRACTION_EPSILON",
+    "WRITTEN_TRANSLATION_DENOMINATOR",
+    "WRITTEN_TRANSLATION_PLACES",
     "WyckoffDistance",
     "WyckoffPosition",
     "__version__",
@@ -204,6 +206,8 @@ CALLER_GROUP_ORDER: int
 CRYSTAL_CLASS_ORDER: int
 WRITTEN_FRACTION_DENOMINATOR: int
 WRITTEN_FRACTION_EPSILON: float
+WRITTEN_TRANSLATION_DENOMINATOR: int
+WRITTEN_TRANSLATION_PLACES: int
 EXACT_GROUP_MATCH: float
 FLAT_CELL_RATIO: float
 HALF_LEAST_DISTANCE: float
@@ -584,6 +588,21 @@ class SymOp(Generic[_T, _W]):
     @overload
     def __new__(
         cls, linear: IntArrayLike, translation: FractionArrayLike, *, time_reversal: bool | None
+    ) -> SymOp[bool | None, FractionArray]: ...
+    @overload
+    @staticmethod
+    def read(
+        linear: IntArrayLike, translation: FloatArrayLike, *, time_reversal: None = None
+    ) -> SymOp[None, FractionArray]: ...
+    @overload
+    @staticmethod
+    def read(
+        linear: IntArrayLike, translation: FloatArrayLike, *, time_reversal: bool
+    ) -> SymOp[bool, FractionArray]: ...
+    @overload
+    @staticmethod
+    def read(
+        linear: IntArrayLike, translation: FloatArrayLike, *, time_reversal: bool | None
     ) -> SymOp[bool | None, FractionArray]: ...
     @overload
     @staticmethod

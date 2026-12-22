@@ -51,6 +51,11 @@ pub(crate) enum Data {
         component: f64,
         value: f64,
     },
+    NotWrittenTranslation {
+        operation: &'static str,
+        component: f64,
+        value: f64,
+    },
     InvalidTolerance {
         operation: &'static str,
         value: f64,
@@ -262,6 +267,18 @@ pub(crate) fn fields(error: &Error) -> Result<Option<(&'static str, Data)>, Unsa
         } => (
             "NotWrittenFraction",
             Data::NotWrittenFraction {
+                operation,
+                component: count(*component)?,
+                value: *value,
+            },
+        ),
+        Error::NotWrittenTranslation {
+            operation,
+            component,
+            value,
+        } => (
+            "NotWrittenTranslation",
+            Data::NotWrittenTranslation {
                 operation,
                 component: count(*component)?,
                 value: *value,
@@ -720,6 +737,14 @@ mod tests {
                     value: 0.414,
                 },
                 json!({ "operation": "k", "component": 1.0, "value": 0.414 }),
+            ),
+            (
+                Error::NotWrittenTranslation {
+                    operation: "NWT",
+                    component: 2,
+                    value: 0.337,
+                },
+                json!({ "operation": "NWT", "component": 2.0, "value": 0.337 }),
             ),
             (
                 Error::InvalidTolerance {

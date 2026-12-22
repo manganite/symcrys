@@ -125,6 +125,14 @@ fn fields<'py>(py: Python<'py>, error: &Error) -> PyResult<Option<Variant<'py>>>
             "NotWrittenFractionError",
             of![*operation, *component, *value],
         ),
+        Error::NotWrittenTranslation {
+            operation,
+            component,
+            value,
+        } => (
+            "NotWrittenTranslationError",
+            of![*operation, *component, *value],
+        ),
         Error::InvalidTolerance {
             operation,
             value,
