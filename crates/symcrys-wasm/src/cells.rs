@@ -618,27 +618,24 @@ impl From<LatticeCell> for Cell {
     }
 }
 
-/// The monoclinic cell of the object `value`: its unique axis and its cell choice.
-fn monoclinic(value: &JsValue) -> Result<MonoclinicCell, String> {
-    let o = Object::read(value)?;
+/// The monoclinic cell of the object `o`: its unique axis and its cell choice.
+fn monoclinic(o: &Object) -> Result<MonoclinicCell, Refusal> {
     Ok(MonoclinicCell {
         unique_axis: o.member("uniqueAxis")?,
         cell_choice: o.member("cellChoice")?,
     })
 }
 
-/// The centred orthorhombic cell of the object `value`, told apart by `kind`.
-fn centred(value: &JsValue) -> Result<CentredOrthorhombicCell, String> {
-    let o = Object::read(value)?;
+/// The centred orthorhombic cell of the object `o`, told apart by `kind`.
+fn centred(o: &Object) -> Result<CentredOrthorhombicCell, Refusal> {
     Ok(match o.kind(&["Conventional", "Primitive"])? {
         "Conventional" => CentredOrthorhombicCell::Conventional(o.member("orthorhombicSetting")?),
         _ => CentredOrthorhombicCell::Primitive,
     })
 }
 
-/// The cell of the rhombohedral lattice of the object `value`, told apart by `kind`.
-fn rhombohedral(value: &JsValue) -> Result<RhombohedralCell, String> {
-    let o = Object::read(value)?;
+/// The cell of the rhombohedral lattice of the object `o`, told apart by `kind`.
+fn rhombohedral(o: &Object) -> Result<RhombohedralCell, Refusal> {
     let variants = [
         "Rhombohedral",
         "Hexagonal",
@@ -664,36 +661,25 @@ fn rhombohedral(value: &JsValue) -> Result<RhombohedralCell, String> {
     })
 }
 
-/// The cell of the object `value`, told apart by `kind`, the field of a variant named after its
-/// type (rule D).
-fn lattice_cell(value: &JsValue) -> Result<LatticeCell, String> {
-    let o = Object::read(value)?;
+/// The cell the caller passes as `name`: a `TypeError` where it is no `LatticeCell`, an object
+/// told apart by `kind`, the field of a variant named after its type (rule D).
+fn cell(value: &JsValue, name: &str, operation: &'static str) -> Result<LatticeCell, Refusal> {
+    let o = Object::read(value, name, operation)?;
     Ok(match o.kind(BravaisLattice::NAMES)? {
         "AP" => LatticeCell::AP,
-        "MP" => LatticeCell::MP(monoclinic(o.field("monoclinicCell")?)?),
-        "MS" => LatticeCell::MS(monoclinic(o.field("monoclinicCell")?)?),
+        "MP" => LatticeCell::MP(monoclinic(&o.object("monoclinicCell")?)?),
+        "MS" => LatticeCell::MS(monoclinic(&o.object("monoclinicCell")?)?),
         "OP" => LatticeCell::OP(o.member("orthorhombicSetting")?),
         "OS" => LatticeCell::OS(o.member("orthorhombicSetting")?),
-        "OI" => LatticeCell::OI(centred(o.field("centredOrthorhombicCell")?)?),
-        "OF" => LatticeCell::OF(centred(o.field("centredOrthorhombicCell")?)?),
+        "OI" => LatticeCell::OI(centred(&o.object("centredOrthorhombicCell")?)?),
+        "OF" => LatticeCell::OF(centred(&o.object("centredOrthorhombicCell")?)?),
         "TP" => LatticeCell::TP(o.member("primitiveTetragonalCell")?),
         "TI" => LatticeCell::TI(o.member("bodyCentredTetragonalCell")?),
         "HP" => LatticeCell::HP(o.member("hexagonalCell")?),
-        "HR" => LatticeCell::HR(rhombohedral(o.field("rhombohedralCell")?)?),
+        "HR" => LatticeCell::HR(rhombohedral(&o.object("rhombohedralCell")?)?),
         "CP" => LatticeCell::CP,
         "CI" => LatticeCell::CI(o.member("centredCubicCell")?),
         _ => LatticeCell::CF(o.member("centredCubicCell")?),
-    })
-}
-
-/// The cell the caller passes as `name`: a `TypeError` where it is no `LatticeCell`, an object
-/// of a variant named by `kind` with its fields.
-fn cell(value: &JsValue, name: &str, operation: &'static str) -> Result<LatticeCell, Refusal> {
-    lattice_cell(value).map_err(|reason| {
-        Refusal::Type(format!(
-            "{operation}: {name} is no LatticeCell, an object of a variant named by `kind` with \
-             its fields: {reason}"
-        ))
     })
 }
 

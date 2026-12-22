@@ -448,8 +448,8 @@ export class CrystalClass {
    *
    * @throws TypeError where the query is no object of the options `symbol`, `axes` and
    * `uniqueAxis` or an option is of the wrong type; a {@link SymcrysError} of the kind
-   * `InvalidInput` for an option that does not apply to the class, `Parse` for a symbol of no setting of it, `Ambiguous` for one of
-   * several settings without the standard setting.
+   * `InvalidInput` for an option that does not apply to the class, `Parse` for a symbol of no
+   * setting of it.
    * @example
    * ```ts
    * import { CrystalClass } from 'symcrys';
@@ -1014,7 +1014,7 @@ export class MagneticPointGroup {
    * @throws TypeError where the query is no object of the options `symbol`, `axes` and
    * `uniqueAxis` or an option is of the wrong type; a {@link SymcrysError} of the kind
    * `InvalidInput` for an option that does not apply to the group, `Parse` for a symbol of no
-   * setting of it, `Ambiguous` for one of several settings without the standard setting.
+   * setting of it.
    * @example
    * ```ts
    * import { MagneticPointGroup } from 'symcrys';

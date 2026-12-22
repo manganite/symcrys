@@ -232,9 +232,9 @@ test('a JSON form of another shape is refused', () => {
   throwsType(() => Rational.fromJSON('1/2'),
     'Rational.fromJSON: the JSON form of Rational is an object { numerator, denominator }, not string');
   throwsType(() => Rational.fromJSON({ numerator: 1 }),
-    'Rational.fromJSON: the denominator must be a number, not undefined');
+    'Rational.fromJSON: denominator must be a number, not undefined');
   throwsType(() => Rational.fromJSON({ numerator: '1', denominator: 2 }),
-    'Rational.fromJSON: the numerator must be a number, not string');
+    'Rational.fromJSON: numerator must be a number, not string');
   throwsKind(() => Rational.fromJSON({ numerator: 1, denominator: 0 }), 'DivisionByZero', {
     operation: 'Rational.fromJSON',
   });

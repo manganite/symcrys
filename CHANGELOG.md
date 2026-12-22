@@ -319,7 +319,11 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
   Each value is immutable, every list of a result frozen and typed `readonly`, and each value has
   a JSON form that reads back as the value; a reader of a JSON form checks its shape and types and
   refuses what the crate never gives (a zero direction, a field that the kind of the value does
-  not have or lacks, parts of different dimensions, in one text), never a value of the domain;
+  not have or lacks, parts of different dimensions, in one text, a correspondence that does not
+  name the operations of a whole group, fields of an `OperationDescription` that the crate does
+  not read back from their Seitz symbol), never a value of the domain otherwise; its errors name a
+  field as the form writes it and say in which part of the form a value stands
+  (`AffineGroup.fromJSON: linear must be an array, not undefined; in entry 1 of operations`);
   every function has an example that runs.
   Every type that the declarations use is one the package exports or one of TypeScript.
 
@@ -336,6 +340,8 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     them (`GroupDefect.Duplicate(0, 2)`), matched with `match` and written as the crate writes them.
     A value of the wrong type is a `TypeError`, one of the wrong shape, length or dimension a
     `ValueError`, each with a text that names the argument and the entry as the caller passed them.
+    Python's own refusal of an argument that a method does not take names the class the caller
+    called (`CrystalClass.setting_with() got an unexpected keyword argument`).
   - Numbers: integers are `int`, refused beyond −2⁶³ to 2⁶³ − 1 as an `OverflowError`, and so where
     floating point is taken is one that no `float` holds (`2**53 + 1`), never rounded; exact numbers
     are `fractions.Fraction`, refused where a part reaches 2⁶³ in magnitude; matrices and vectors

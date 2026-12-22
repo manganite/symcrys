@@ -455,10 +455,19 @@ def test_a_description_has_the_fields_of_its_seitz_symbol() -> None:
         OperationDescription("1", dimension=4)
 
 
+def test_values_that_give_no_face_are_refused() -> None:
+    with pytest.raises(symcrys.InvalidInputError, match="^SymbolicIndices.substitute: "):
+        SymbolicIndices("h,k,l", dimension=3).substitute(Hkl(0, 0, 0))
+    with pytest.raises(symcrys.InvalidInputError, match="^SymbolicIndices.substitute: "):
+        SymbolicIndices("h,k,h,l", dimension=3).substitute(Hkl(1, 0, 0))
+
+
 def test_the_elements_of_a_direction_of_the_plane_have_no_rotation_of_space() -> None:
     elements = PlanePointGroup.FourMm.standard_setting().symbol_positions()[0].directions[0]
     assert isinstance(elements, DirectionElements) and elements.has_mirror()
-    with pytest.raises(ValueError, match="a question of the elements of space"):
+    with pytest.raises(ValueError, match="^DirectionElements.rotation: a question of the elements "
+                                         "of space, of dimension 3, where this one is of dimension "
+                                         "2$"):
         elements.rotation()
     with pytest.raises(ValueError, match="a question of the elements of space"):
         elements.rotoinversion()

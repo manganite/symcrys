@@ -20,7 +20,7 @@ use symcrys::{
 
 use crate::boundary::{Of, Result, ToEntry, list, vector_result};
 use crate::cartesian::{AnyCartesianOp, CartesianOp, Identifies};
-use crate::change::{CoordinateChange, OfDimension};
+use crate::change::{AnyChange, CoordinateChange};
 use crate::indices::{AnyHkl, AnyUvw, Hkl, Uvw};
 use crate::keys::Key;
 use crate::operations::{AnyOp, SymOp};
@@ -464,7 +464,7 @@ impl<K, const N: usize> IdentifiedData for CrateIdentified<K, N>
 where
     K: Key + PointGroupKey + Send + Sync,
     symcrys::Setting<K>: Into<AnySetting>,
-    Change<N>: OfDimension,
+    Change<N>: Into<AnyChange>,
 {
     fn key<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
         self.key().object(py)
@@ -596,7 +596,7 @@ impl<K, const N: usize> IdentifiedData for CrateAffineIdentified<K, N>
 where
     K: Key + AffineGroupKey + Send + Sync,
     symcrys::Setting<K>: Into<AnySetting>,
-    Change<N>: OfDimension,
+    Change<N>: Into<AnyChange>,
 {
     fn key<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
         self.key().object(py)

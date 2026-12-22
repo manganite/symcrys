@@ -272,15 +272,20 @@ def declared_signatures(cls: type, names: tuple[str, ...]) -> int:
         ):
             return 1  # a property, a getter or a constant has one signature
         else:
-            # The class of the source that defines the function, by the name it was defined
-            # under (a variant nested by `_nest` keeps it in the qualified name of its methods);
-            # a function the source does not hold (of a `dataclass`) has one signature.
+            # The class of the source that holds the function, by the line of its code: its name is
+            # that of the class of the caller, not of the base or the variant that defines it
+            # (`symcrys._methods`); a function without a source (of a `dataclass`) has one signature.
             function = next(v for v in values if inspect.isfunction(v) or hasattr(v, "__func__"))
-            owner = getattr(function, "__func__", function).__qualname__.rsplit(".", 1)[0]
-            module = importlib.import_module(base.__module__)
-            assert module.__file__ is not None
-            tree = ast.parse(Path(module.__file__).read_text(encoding="utf-8"))
-            classes = [n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == owner]
+            code = getattr(function, "__func__", function).__code__
+            source = Path(code.co_filename)
+            if not source.is_file():
+                return 1
+            classes = [
+                n for n in ast.parse(source.read_text(encoding="utf-8")).body
+                if isinstance(n, ast.ClassDef)
+                and n.lineno <= code.co_firstlineno <= (n.end_lineno or n.lineno)
+            ]
+            assert classes, f"{cls.__qualname__}: the class of the source that defines {names}"
             functions = [
                 n
                 for c in classes

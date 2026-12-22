@@ -55,6 +55,11 @@ nitpick_ignore = [
     # aliases below, which serve the signatures.
     ("py:class", "Fraction"),
 ]
+nitpick_ignore_regex = [
+    # The type variables for the class of the receiver (`self: _S`) in the methods that the keys and
+    # the enumerations have alike, private to the package.
+    ("py:class", r"(symcrys\._(keys|enumerations)\.)?_[A-Z]"),
+]
 
 # The reference of the Python package: every name of a module's `__all__`, in its order, the
 # constants and type aliases included (`_ext/exported_data.py`).

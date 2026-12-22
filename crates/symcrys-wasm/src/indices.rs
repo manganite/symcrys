@@ -12,8 +12,8 @@ use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
 
 use crate::arrays::{
-    array, by_dimension, dimension_given, dimensions_reading, entries_in, integer_rows, integers,
-    integers_result, of_value, only_of, other_dimension, square, vector,
+    array, by_dimension, dimension_field, dimension_given, dimensions_reading, entries_in,
+    integer_rows, integers, integers_result, of_value, only_of, other_dimension, square, vector,
 };
 use crate::boundary::{Refusal, integer, order, remedy_of_argument, text};
 use crate::flat::{Encode, Flat, Input, encode_fields};
@@ -69,12 +69,13 @@ fn value<I: Indices<N>, const N: usize>(
     Ok(I::of(of_value(v, name, operation)?))
 }
 
-/// The constructor and `fromJSON`: the value of the indices.
+/// The constructor and `fromJSON`: the value of the indices, which it names `name`.
 fn made<I: Indices<N>, const N: usize>(
     v: Vec<i64>,
+    name: &str,
     operation: &'static str,
 ) -> Result<Vec<f64>, Refusal> {
-    indices_result(value::<I, N>(v, "the indices", operation)?, operation)
+    indices_result(value::<I, N>(v, name, operation)?, operation)
 }
 
 /// `parse(text, dimension)`: the value the crate reads.
@@ -147,7 +148,7 @@ macro_rules! indices_functions {
         ) -> Result<Vec<f64>, JsValue> {
             const OPERATION: &str = $class;
             let v = integers(indices, OPERATION)?;
-            Ok(by_dimension!(v.len(), "the indices", OPERATION, made<$t>(v, OPERATION))?)
+            Ok(by_dimension!(v.len(), "the indices", OPERATION, made<$t>(v, "the indices", OPERATION))?)
         }
 
         #[doc = concat!("`", $class, ".fromJSON(json)`: the value of the indices of the JSON form.")]
@@ -161,7 +162,7 @@ macro_rules! indices_functions {
         ) -> Result<Vec<f64>, JsValue> {
             const OPERATION: &str = concat!($class, ".fromJSON");
             let v = integers(indices, OPERATION)?;
-            Ok(by_dimension!(v.len(), "the indices", OPERATION, made<$t>(v, OPERATION))?)
+            Ok(by_dimension!(v.len(), "indices", OPERATION, made<$t>(v, "indices", OPERATION))?)
         }
 
         #[doc = concat!("`", $class, ".parse(text, dimension)`: the value the crate reads.")]
@@ -415,8 +416,8 @@ macro_rules! four_index_functions {
             #[wasm_bindgen(unchecked_param_type = "Float64Array")] indices: &[f64],
         ) -> Result<Vec<f64>, JsValue> {
             const OPERATION: &str = concat!($class, ".fromJSON");
-            let value = $t::new(four_of(indices, "the indices", OPERATION)?)
-                .map_err(Refusal::of(OPERATION))?;
+            let value =
+                $t::new(four_of(indices, "indices", OPERATION)?).map_err(Refusal::of(OPERATION))?;
             Ok(Flat::of(
                 &integers_result(value.indices(), OPERATION)?,
                 OPERATION,
@@ -624,7 +625,7 @@ pub fn symbolic_index_from_json(
     let given = GivenForm::read(form, OPERATION)?;
     Ok(by_dimension!(
         given.coefficients.len(),
-        "the coefficients",
+        "coefficients",
         OPERATION,
         form_made(given, OPERATION)
     )?)
@@ -878,7 +879,10 @@ pub fn symbolic_indices_from_json(
     #[wasm_bindgen(unchecked_param_type = "unknown")] dimension: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "SymbolicIndices.fromJSON";
-    let (input, n) = symbolic_given(input, dimension, OPERATION)?;
+    let (input, n) = (
+        text(input, "text", OPERATION)?,
+        dimension_field(dimension, OPERATION)?,
+    );
     Ok(by_dimension!(
         n,
         "the dimension",

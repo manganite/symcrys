@@ -91,6 +91,21 @@ def test_the_docstrings_and_the_layer_name_no_document_for_the_development() -> 
     assert not found, "\n".join(found)
 
 
+def test_single_backticks_hold_a_name_of_python() -> None:
+    # One rule for the docstrings: a name of Python (a class, a function, an argument, a module) in
+    # single backticks, anything else, code, a text, a symbol or a formula, in double ones.
+    name = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*")
+    texts = [(n, item.__doc__ or "") for n, item, _ in documented()]
+    found = []
+    for item, text in texts + strings_of_the_layer():
+        prose = re.sub(r"^\s*(?:>>>|\.\.\.).*$", "", text, flags=re.M)
+        prose = re.sub(r"``.*?``", "", prose, flags=re.S)
+        found += [
+            f"{item}: {held}" for held in re.findall(r"`([^`]*)`", prose) if not name.fullmatch(held)
+        ]
+    assert not found, "\n".join(found)
+
+
 def test_the_texts_of_the_native_module_name_no_item_of_rust() -> None:
     # Every string literal of the native module: its refusals, and the names it reads.
     found = []
