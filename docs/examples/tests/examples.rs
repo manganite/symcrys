@@ -58,6 +58,7 @@ const EXAMPLES: &[(&str, &str)] = &[
         "patterson_symmetry",
         env!("CARGO_BIN_EXE_patterson_symmetry"),
     ),
+    // The chapter "Lattices and the classifications".
     ("crystal_systems", env!("CARGO_BIN_EXE_crystal_systems")),
     ("lattice_systems", env!("CARGO_BIN_EXE_lattice_systems")),
     (

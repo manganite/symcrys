@@ -12,14 +12,21 @@ TypeScript package exports all of them at its top level.
 
 ITA classifies groups and lattices in several ways, and symcrys keeps four of them apart: the
 crystal system of a point group, the lattice system of a lattice, the crystal family that joins
-the two, and the conventional coordinate system of a setting. What each is of, what it decides,
-its print sources and its text form are stated in the conventions,
+the two, and the conventional coordinate system of a setting. What each is of, what it decides and
+its print sources are stated in the conventions,
 [`docs/conventions.md`, "Classifications"](https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md#classifications).
 They are easily confused, because their names overlap: "hexagonal" names a crystal system, a
 crystal family, a lattice system and a kind of axes. The section "The class -3m in the four
 classifications" below reads them for one class.
 
 ## Crystal systems and crystal families
+
+A point group acts on a lattice where each of its operations maps the lattice onto itself. Lattices
+whose shape is more special than the point group asks for do not count, as a cubic one for a point
+group with a single threefold axis. Such a point group, if it has no sixfold rotation or
+rotoinversion, acts both on hexagonal and on rhombohedral lattices; one with a sixfold rotation
+acts on hexagonal lattices only (ITA 2016, p. 40). The lattices themselves are classified in the
+next section, by their own symmetry.
 
 A crystal system joins the crystal classes that act on the same Bravais types of lattices; it is
 the same in every setting of a group. A crystal family is the smallest classification made of
@@ -34,9 +41,10 @@ one crystal family, one crystal system and one Bravais lattice, which need no na
 p. 172), and so one lattice system; symcrys has no type for them.
 
 The example lists, for each crystal system of space and of the plane, its classes, which are
-those of ITA Table 2.1.1.1. Each class is written by its key, the symbol of its standard setting
-(chapter [Families and keys](families.md)): the table prints the class `-6m2` by the symbol of its
-other setting, `-62m`.
+those of ITA Table 2.1.1.1. Each class is written by its key
+([Families and keys](families.md)), which names the class and not a setting: `-3m` is the class,
+in any of its settings. The table prints the class `-6m2` by the symbol of its other setting,
+`-62m`.
 
 ```{example} crystal_systems
 ```
@@ -188,24 +196,31 @@ hexagonal; `AxialSystem.format(axes)` writes `hexagonal axes` or `rhombohedral a
 
 ## The class -3m in the four classifications
 
-Each of the four classifications is of something else: the crystal system and the crystal family
-of the class `-3m` are those of the class, the same in every setting; a lattice system is of a
-lattice, and `-3m` acts on the lattices of two; an axial system is of a setting. The class `-3m`
-is ITA's example: it "shows that lattice systems do not classify point groups, because depending
-on the chosen basis a point group in this geometric crystal class belongs to either the hexagonal
-or the rhombohedral lattice system" (§ 1.3.4.4.2, p. 39). The word "hexagonal" means four things, of which `-3m` has three:
+To classify `-3m`, ask first of what. Its crystal system is that of the class, trigonal in every
+setting. A lattice system is of a lattice: `-3m` has none of its own, but acts on lattices of two,
+hexagonal and rhombohedral. Axes are of a setting: `-3m` has settings on both kinds. The crystal
+family holds for classes and lattices alike, and is hexagonal here for all of them.
 
-| "Hexagonal" names | Of what   | Which                                                               | For `-3m`                                           |
-| ----------------- | --------- | ------------------------------------------------------------------- | --------------------------------------------------- |
-| a crystal system  | a class   | the classes with a sixfold rotation or rotoinversion                | no: `-3m` is trigonal                               |
-| a crystal family  | a class   | the trigonal and the hexagonal crystal system                       | yes                                                 |
-| a lattice system  | a lattice | the lattices hP, of the holohedry `6/mmm`                           | it acts on hP, and on hR as well                    |
-| a kind of axes    | a setting | a = b, α = β = 90°, γ = 120°, c along the threefold or sixfold axis | settings 1 and 2; setting 3 is on rhombohedral axes |
+In space the word "hexagonal" names one thing at each of these places, and three of the four hold
+for `-3m`:
+
+| "Hexagonal" names | Of what              | Which                                                               | For `-3m`                                           |
+| ----------------- | -------------------- | ------------------------------------------------------------------- | --------------------------------------------------- |
+| a crystal system  | a class              | the classes with a sixfold rotation or rotoinversion                | no: `-3m` is trigonal                               |
+| a lattice system  | a lattice            | the lattices hP, of the holohedry `6/mmm`                           | it acts on hP, and on hR as well                    |
+| a crystal family  | a class or a lattice | the trigonal and hexagonal classes, the lattices hP and hR          | yes                                                 |
+| a kind of axes    | a setting            | a = b, α = β = 90°, γ = 120°, c along the threefold or sixfold axis | settings 1 and 2; setting 3 is on rhombohedral axes |
 
 Trigonal and rhombohedral are no synonyms: trigonal is a crystal system, of classes; rhombohedral
-is a lattice system, of the lattices hR, and a kind of axes, of the settings of the trigonal
-classes. The table of the conventions states the rule for every classification; this one reads the
-word for one class.
+is a lattice system, of the lattices hR, and a kind of axes, which some settings of the trigonal
+classes have and others do not. A lattice hR is thus rhombohedral by its lattice system and
+hexagonal by its crystal family.
+
+ITA takes `-3m` as its example as well: it "shows that lattice systems do not classify point
+groups, because depending on the chosen basis a point group in this geometric crystal class belongs
+to either the hexagonal or the rhombohedral lattice system" (§ 1.3.4.4.2, p. 39). ITA counts a point
+group given in a basis to the lattice that this basis spans; symcrys asks a setting for its axes
+instead, which come to the same for a point group.
 
 ```{example} classifications_of_a_class
 ```
@@ -307,8 +322,8 @@ lattice it spans, the integer matrices W that keep its metric G, WᵀGW = G (ITA
 within a tolerance whose measure the conventions state,
 [`docs/conventions.md`, "Metric of a cell"](https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md#metric-of-a-cell).
 That is the lattice the basis spans, not a centred lattice described in the same cell: the triple
-hexagonal cell of a lattice hR, taken as a basis, spans a lattice hP and keeps all 24 operations
-of `6/mmm`, while the lattice hR keeps the 12 of its holohedry `-3m`.
+hexagonal cell of a lattice hR, taken as a basis, spans a lattice hP, whose metric all 24
+operations of `6/mmm` keep, while only the 12 of the holohedry `-3m` map the lattice hR onto itself.
 
 In the example all 24 operations of `6/mmm` keep the metric of a hexagonal cell, and only four keep
 that of a cell with a ≠ b. The last basis is the primitive cell of the lattice cF that ITA Table
