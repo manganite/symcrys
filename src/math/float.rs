@@ -314,13 +314,26 @@ pub(crate) fn unit_ext<const N: usize>(
     v: [Ext; N],
     operation: &'static str,
 ) -> Result<Vector<f64, N>> {
-    let Some((w, e)) = scaled_by_largest(&v) else {
+    unit_and_norm_ext(v, operation).map(|(unit, _)| unit)
+}
+
+/// The unit vector of `v`, as [`unit_ext`] gives it, and the norm of `v` it is divided by.
+pub(crate) fn unit_and_norm_ext<const N: usize>(
+    v: [Ext; N],
+    operation: &'static str,
+) -> Result<(Vector<f64, N>, Ext)> {
+    let n = norm_ext(&v);
+    if n.is_zero() {
         return Err(Error::ZeroVector { operation });
-    };
+    }
     // Each component divided by the norm from its exact value, so that a subnormal one is rounded
     // once.
-    let n = Ext::normalised(hypot_scaled(&w), e, 0);
-    Ok(Vector::new(v.map(|x| x.div(n).to_f64_saturating())))
+    Ok((Vector::new(v.map(|x| x.div(n).to_f64_saturating())), n))
+}
+
+/// The norm of `v`, by which [`unit_ext`] divides: zero for the zero vector.
+fn norm_ext<const N: usize>(v: &[Ext; N]) -> Ext {
+    scaled_by_largest(v).map_or(Ext::ZERO, |(w, e)| Ext::normalised(hypot_scaled(&w), e, 0))
 }
 
 /// The components divided by the power of two of the largest one, so that they lie in `(-2, 2)`,
