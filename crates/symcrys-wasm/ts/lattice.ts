@@ -84,13 +84,11 @@ function anglesOf(data: Float64Array): AngleParameters {
 }
 
 /**
- * A vector of direct space by its coefficients in the basis a, b, c of a lattice (in the plane a,
- * b; on the line a): a lattice direction {@link Uvw}, or a vector, exact (an array of `Rational`s)
- * or in floating point (an array of numbers). The argument of {@link LatticeBasis.direction},
- * {@link LatticeBasis.angleBetweenDirections} and {@link CoordinateChange.direction}.
+ * A direction in a lattice: a {@link Uvw}, or a vector by its coefficients in the basis.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/trait.DirectVector.html | DirectVector} of
- * the crate.
+ * The basis is a, b, c in space, a and b in the plane, a on the line. The vector is exact, an array
+ * of {@link Rational}, or in floating point, an array of numbers.
+ *
  * @example
  * ```ts
  * import { LatticeBasis, Rational, Uvw } from 'symcrys';
@@ -105,13 +103,11 @@ function anglesOf(data: Float64Array): AngleParameters {
 export type DirectVector = Uvw | readonly Rational[] | readonly number[];
 
 /**
- * A vector of reciprocal space by its coefficients in the reciprocal basis a*, b*, c* of a
- * lattice: the Miller indices of a face {@link Hkl}, or a vector, exact (an array of `Rational`s)
- * or in floating point (an array of numbers). The argument of {@link LatticeBasis.faceNormal},
- * {@link LatticeBasis.angleBetweenFaces} and {@link CoordinateChange.face}.
+ * A face, or its normal: an {@link Hkl}, or a vector by its coefficients in the reciprocal basis.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/trait.ReciprocalVector.html |
- * ReciprocalVector} of the crate.
+ * The reciprocal basis is a*, b*, c* in space, a* and b* in the plane, a* on the line. The vector
+ * is exact, an array of {@link Rational}, or in floating point, an array of numbers.
+ *
  * @example
  * ```ts
  * import { Hkl, LatticeBasis } from 'symcrys';
@@ -125,12 +121,16 @@ export type DirectVector = Uvw | readonly Rational[] | readonly number[];
 export type ReciprocalVector = Hkl | readonly Rational[] | readonly number[];
 
 /**
- * A lattice: a basis of one, two or three edge vectors, the columns of a Cartesian matrix, of
- * finite entries and not degenerate (the ratio of the determinant to the product of the edge
- * lengths above `tolerances.FLAT_CELL_RATIO`). Immutable; the dimension is the number of rows.
+ * A basis of a lattice in Cartesian coordinates, its edge vectors the columns of a matrix.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/lattices/struct.LatticeBasis.html |
- * LatticeBasis} of the crate.
+ * The edge vectors are a, b, c in space, a and b in the plane, a on the line. The basis gives the
+ * metric tensor, the reciprocal basis, the Cartesian vectors of directions and of the normals of
+ * faces, the angles between them, the parameters of the cell, and which operations are symmetries
+ * of the lattice. The lattice is the one the basis spans; the basis of a centred cell spans the
+ * lattice of its corners alone. Lengths are in the unit of the caller. Made from its matrix, from
+ * the parameters of a cell ({@link CellParameters.latticeBasis}) or for a setting
+ * ({@link Setting.latticeBasis}). Immutable.
+ *
  * @example
  * ```ts
  * import { LatticeBasis, Uvw } from 'symcrys';
@@ -144,11 +144,13 @@ export class LatticeBasis {
   readonly #basis: readonly (readonly number[])[];
 
   /**
-   * The lattice of the basis whose columns are the edge vectors.
+   * The basis whose edge vectors are the columns of the matrix `basis`.
    *
-   * @throws TypeError where `basis` is no array of rows or an entry no number; a `RangeError` for
-   * a matrix that is not square of 1, 2 or 3 rows; a {@link SymcrysError} of the kind `NotFinite`
-   * for an entry that is not finite, `Singular` for a degenerate basis.
+   * @throws TypeError where `basis` is no array of rows or an entry no number; a `RangeError` for a
+   * matrix that is not square of 1, 2 or 3 rows; a {@link SymcrysError} of the kind `Singular` for
+   * a zero edge vector, for edge vectors on one line or in one plane, or so nearly that V/(abc) is
+   * at most 10⁻⁶ (`tolerances.FLAT_CELL_RATIO`), `NotFinite` for an entry that is not finite,
+   * `OutOfRange` for an edge longer than the largest `number`.
    * @example
    * ```ts
    * import { LatticeBasis } from 'symcrys';
@@ -167,8 +169,7 @@ export class LatticeBasis {
   }
 
   /**
-   * Reads the JSON form that {@link LatticeBasis.toJSON} writes, `{ basis }`, as the constructor reads
-   * its argument.
+   * Reads the JSON form that {@link LatticeBasis.toJSON} writes, `{ basis }`.
    *
    * @throws TypeError where `json` is no object; the errors of the constructor.
    * @example
@@ -185,7 +186,7 @@ export class LatticeBasis {
   }
 
   /**
-   * The basis, the edge vectors as columns.
+   * The edge vectors, the columns of a Cartesian matrix.
    *
    * @example
    * ```ts
@@ -199,10 +200,10 @@ export class LatticeBasis {
   }
 
   /**
-   * The metric tensor G = AᵀA, gᵢⱼ = aᵢ · aⱼ.
+   * The metric tensor G: the scalar products of the edge vectors, gᵢⱼ = aᵢ · aⱼ.
    *
-   * @throws a {@link SymcrysError} of the kind `OutOfRange` for an entry beyond the range of
-   * `number`.
+   * @throws a {@link SymcrysError} of the kind `OutOfRange` for an entry too large for a `number`,
+   * or one not zero that a `number` rounds to zero.
    * @example
    * ```ts
    * import { LatticeBasis } from 'symcrys';
@@ -215,8 +216,8 @@ export class LatticeBasis {
   }
 
   /**
-   * The reciprocal basis A⁻ᵀ, its edge vectors a*ⱼ as columns, with aᵢ · a*ⱼ = δᵢⱼ (no factor
-   * 2π).
+   * The reciprocal basis: its vectors a*, b*, c*, the columns of a Cartesian matrix, with
+   * aᵢ · a*ⱼ = 1 for i = j and 0 otherwise, without the factor 2π.
    *
    * @throws a {@link SymcrysError} of the kind `OutOfRange` for an entry beyond the range of
    * `number`.
@@ -232,8 +233,10 @@ export class LatticeBasis {
   }
 
   /**
-   * The Cartesian unit vector of a direction, A·uvw normalised: of a lattice direction, or of a
-   * vector by its coefficients in the basis, exact or in floating point.
+   * The Cartesian unit vector along a direction [uvw].
+   *
+   * The direction is a {@link Uvw} or a vector by its coefficients in the basis, exact or in
+   * floating point.
    *
    * @throws TypeError where `uvw` is no {@link DirectVector}; a `RangeError` for a vector of
    * another dimension; a {@link SymcrysError} of the kind `NotFinite` for a coefficient that is
@@ -252,8 +255,10 @@ export class LatticeBasis {
   }
 
   /**
-   * The Cartesian unit normal of a face, A⁻ᵀ·hkl normalised: of the Miller indices of a face, or
-   * of a vector by its coefficients in the reciprocal basis, exact or in floating point.
+   * The Cartesian unit vector normal to a face (hkl), along h a* + k b* + l c*.
+   *
+   * The face is an {@link Hkl} or a vector by its coefficients in the reciprocal basis, exact or in
+   * floating point.
    *
    * @throws TypeError where `hkl` is no {@link ReciprocalVector}; a `RangeError` for a vector of
    * another dimension; a {@link SymcrysError} of the kind `NotFinite` for a coefficient that is
@@ -272,12 +277,11 @@ export class LatticeBasis {
   }
 
   /**
-   * The angle in degrees between two directions, each a lattice direction or a vector by its
-   * coefficients in the basis. Where the angle computed in floating point lies within a bound on
-   * its rounding error from a multiple of 30° or 45° (0° and 180° included), it is that multiple,
-   * exactly; no angle is moved by more than 3.7e-6 degrees. In a cell whose edges lie nearly on
-   * one line or nearly in one plane, or with edges below about 1e-309, an angle may stay as
-   * computed next to the multiple.
+   * The angle between two directions in degrees, from 0° to 180°.
+   *
+   * Each is given as for {@link LatticeBasis.direction}. An angle within the rounding error of a
+   * multiple of 30° or 45°, at most 3.7·10⁻⁶°, is that multiple exactly: 90, not 89.99999999999999.
+   * In a cell that is nearly flat, or with edges below about 10⁻³⁰⁹, it may stay as computed.
    *
    * @throws TypeError where `u` or `v` is no {@link DirectVector}; a `RangeError` for a vector of
    * another dimension; a {@link SymcrysError} of the kind `NotFinite` or `ZeroVector`.
@@ -301,10 +305,11 @@ export class LatticeBasis {
   }
 
   /**
-   * The angle in degrees between the normals of two faces, 180° minus the interior dihedral angle
-   * of the faces: each the Miller indices of a face or a vector by its coefficients in the
-   * reciprocal basis. A multiple of 30° or 45° within a bound on the rounding error of the angle
-   * is that multiple, exactly, as for {@link LatticeBasis.angleBetweenDirections}.
+   * The angle between the normals of two faces in degrees, from 0° to 180°: 180° minus the interior
+   * angle between the faces.
+   *
+   * Each face is given as for {@link LatticeBasis.faceNormal}. Multiples of 30° and 45° are exact,
+   * as for {@link LatticeBasis.angleBetweenDirections}.
    *
    * @throws TypeError where `h1` or `h2` is no {@link ReciprocalVector}; a `RangeError` for a
    * vector of another dimension; a {@link SymcrysError} of the kind `NotFinite` or `ZeroVector`.
@@ -326,16 +331,24 @@ export class LatticeBasis {
   }
 
   /**
-   * The 0-based indices of the point operations of a list in the Bravais group of the lattice,
-   * Aut(L) = {W ∈ GL(ℤ) | WᵀGW = G} (ITA 2016 § 1.3.3.1, p. 29), within the tolerance, ascending:
-   * the largest entry of |RᵀR − 1| for R = B·W·B⁻¹ below it, decided exactly for the numbers of
-   * the basis. Each operation is asked by its linear part, with or without time reversal.
+   * Which operations of a list are symmetries of the lattice, within a tolerance: their indices in
+   * the list, 0-based and ascending.
    *
-   * @throws TypeError where an operation is no `SymOp` or the list mixes operations with and
-   * without time reversal or holds an affine one; a `RangeError` for an operation of another
-   * dimension; a {@link SymcrysError} of the kind `InvalidTolerance` for a tolerance that cannot
-   * hold, `NotClosed` where two operations within the tolerance have a product of the list that
-   * is not.
+   * An operation is a symmetry where it keeps the lengths and angles of the cell, WᵀGW = G for its
+   * matrix W and the metric tensor G. The `tolerance`, 10⁻⁵ (`EPSILON`) where it is not given,
+   * bounds the magnitude of the entries of RᵀR − 1, with R the operation in Cartesian coordinates:
+   * at 0.001, two edges that an operation exchanges may differ by about 0.05 %, and an angle that
+   * it fixes at 90° by about 0.03°. A measured cell may need such a tolerance. Time reversal plays
+   * no role; an operation with a translation is passed by its linear part.
+   *
+   * The lattice is the one the basis spans: for the basis of a centred cell, whether an operation
+   * also maps the centring onto itself is not asked.
+   *
+   * @throws TypeError where an operation is no `SymOp`, or the list mixes operations with and
+   * without time reversal or holds one with a translation; a `RangeError` for an operation of
+   * another dimension; a {@link SymcrysError} of the kind `InvalidTolerance` for a tolerance that
+   * cannot hold, `NotClosed` where two operations of the list are symmetries within the tolerance,
+   * but their product, also in the list, is not: with this tolerance the answer is no group.
    * @example
    * ```ts
    * import { CrystalClass, LatticeBasis } from 'symcrys';
@@ -358,13 +371,13 @@ export class LatticeBasis {
   }
 
   /**
-   * The parameters of the cell, edge lengths and angles in degrees, independent of the
-   * orientation and the handedness of the basis: {@link CellParameters} of space,
-   * {@link PlaneCellParameters} of the plane. An angle within a bound on its rounding error from
-   * a multiple of 30° or 45° is that multiple, exactly, as for
-   * {@link LatticeBasis.angleBetweenDirections}.
+   * The parameters of the cell of the basis, edge lengths and angles in degrees, whatever its
+   * orientation and handedness: {@link CellParameters} of space, {@link PlaneCellParameters} of the
+   * plane.
    *
-   * @throws a `RangeError` for a lattice of the line.
+   * Multiples of 30° and 45° are exact, as for {@link LatticeBasis.angleBetweenDirections}.
+   *
+   * @throws a `RangeError` for a basis of the line, whose cell has no angle.
    * @example
    * ```ts
    * import { LatticeBasis } from 'symcrys';
@@ -382,7 +395,7 @@ export class LatticeBasis {
   }
 
   /**
-   * The JSON form, the basis, which {@link LatticeBasis.fromJSON} reads.
+   * The JSON form, `{ basis }`, which {@link LatticeBasis.fromJSON} reads.
    *
    * @example
    * ```ts
@@ -396,8 +409,7 @@ export class LatticeBasis {
   }
 
   /**
-   * Whether the two are the same lattice, of the same basis; lattices of different dimensions
-   * never are.
+   * Whether the two are the same basis, entry by entry; two bases of one lattice can differ.
    *
    * @throws TypeError where `other` is no `LatticeBasis`.
    * @example
@@ -429,19 +441,21 @@ interface SpaceFields {
   readonly b: number;
   /** The length of c. */
   readonly c: number;
-  /** The angle between b and c, in degrees. */
+  /** The angle α between b and c, in degrees. */
   readonly alpha: number;
-  /** The angle between a and c, in degrees. */
+  /** The angle β between a and c, in degrees. */
   readonly beta: number;
-  /** The angle between a and b, in degrees. */
+  /** The angle γ between a and b, in degrees. */
   readonly gamma: number;
 }
 
 /**
- * The parameters of a cell of space: edge lengths and angles in degrees. Immutable.
+ * The parameters of a unit cell of space: the lengths of its edges a, b, c, in one unit, and its
+ * angles α, β, γ in degrees. Immutable.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/lattices/struct.CellParameters.html |
- * CellParameters} of the crate.
+ * Any finite numbers are accepted; whether they form a cell, {@link CellParameters.latticeBasis}
+ * checks.
+ *
  * @example
  * ```ts
  * import { CellParameters } from 'symcrys';
@@ -485,7 +499,7 @@ export class CellParameters {
    */
   readonly c: number;
   /**
-   * The angle between b and c, in degrees.
+   * The angle α between b and c, in degrees.
    *
    * @example
    * ```ts
@@ -496,7 +510,7 @@ export class CellParameters {
    */
   readonly alpha: number;
   /**
-   * The angle between a and c, in degrees.
+   * The angle β between a and c, in degrees.
    *
    * @example
    * ```ts
@@ -507,7 +521,7 @@ export class CellParameters {
    */
   readonly beta: number;
   /**
-   * The angle between a and b, in degrees.
+   * The angle γ between a and b, in degrees.
    *
    * @example
    * ```ts
@@ -519,11 +533,10 @@ export class CellParameters {
   readonly gamma: number;
 
   /**
-   * The parameters of the cell, numbers; whether they give a cell {@link
-   * CellParameters.latticeBasis} decides.
+   * The parameters given by name.
    *
-   * @throws TypeError where `parameters` is no object or a parameter no number; a `RangeError`
-   * for a parameter that is not finite, which a JSON form cannot hold.
+   * @throws TypeError where `parameters` is no object or a value of it no number; a `RangeError`
+   * for a number that is not finite.
    * @example
    * ```ts
    * import { CellParameters } from 'symcrys';
@@ -557,11 +570,11 @@ export class CellParameters {
   }
 
   /**
-   * Reads the JSON form that {@link CellParameters.toJSON} writes, `{ a, b, c, alpha, beta,
-   * gamma }`, as the constructor reads its argument.
+   * Reads the JSON form that {@link CellParameters.toJSON} writes,
+   * `{ a, b, c, alpha, beta, gamma }`.
    *
-   * @throws TypeError where `json` is no object or a parameter no number; a `RangeError` for a
-   * parameter that is not finite.
+   * @throws TypeError where `json` is no object or a value of it no number; a `RangeError` for a
+   * number that is not finite.
    * @example
    * ```ts
    * import { CellParameters } from 'symcrys';
@@ -584,16 +597,13 @@ export class CellParameters {
   }
 
   /**
-   * The lattice basis of the cell in the Cartesian frame of the crate: a along x, b in the xy plane
-   * (y > 0), c towards +z, so that z ∥ c* (ITC Vol. B, 3rd ed. (2008), § 1.1.5.2, Eqs.
-   * (1.1.5.12)–(1.1.5.14), p. 8, with x = e₁, y = −e₃, z = e₂).
+   * The basis of the cell in Cartesian coordinates: a along x, b in the xy plane with y > 0, c on
+   * the side of +z, so that z is along c*.
    *
    * @throws a {@link SymcrysError} of the kind `InvalidInput` for an edge length that is not
-   * positive or angles that give no cell,
-   * `OutOfRange` for an entry or an edge length of the basis beyond the range of `number`,
-   * `Singular` for a basis that `new LatticeBasis` refuses as degenerate, which angles can give near
-   * the bound, or farther inside it where an entry of the basis is subnormal, wherever the
-   * rounding of the entries makes the basis flatter than the angles.
+   * positive or angles that give no cell ({@link CellAngles.isCell}), `Singular` for a cell so flat
+   * that rounding makes its basis degenerate, `OutOfRange` for a basis beyond the range of a
+   * `number`.
    * @example
    * ```ts
    * import { CellParameters } from 'symcrys';
@@ -614,7 +624,7 @@ export class CellParameters {
   }
 
   /**
-   * The angles of the cell.
+   * The three angles of the cell.
    *
    * @example
    * ```ts
@@ -635,7 +645,7 @@ export class CellParameters {
   }
 
   /**
-   * The JSON form, the parameters, which {@link CellParameters.fromJSON} reads.
+   * The JSON form, the six parameters, which {@link CellParameters.fromJSON} reads.
    *
    * @example
    * ```ts
@@ -679,15 +689,17 @@ interface PlaneFields {
   readonly a: number;
   /** The length of b. */
   readonly b: number;
-  /** The angle between a and b, in degrees. */
+  /** The angle γ between a and b, in degrees. */
   readonly gamma: number;
 }
 
 /**
- * The parameters of a cell of the plane: edge lengths and the angle in degrees. Immutable.
+ * The parameters of a unit cell of the plane: the lengths of its edges a and b, in one unit, and
+ * the angle γ between them in degrees. Immutable.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/lattices/struct.PlaneCellParameters.html |
- * PlaneCellParameters} of the crate.
+ * Any finite numbers are accepted; whether they form a cell,
+ * {@link PlaneCellParameters.latticeBasis} checks.
+ *
  * @example
  * ```ts
  * import { PlaneCellParameters } from 'symcrys';
@@ -719,7 +731,7 @@ export class PlaneCellParameters {
    */
   readonly b: number;
   /**
-   * The angle between a and b, in degrees.
+   * The angle γ between a and b, in degrees.
    *
    * @example
    * ```ts
@@ -731,11 +743,10 @@ export class PlaneCellParameters {
   readonly gamma: number;
 
   /**
-   * The parameters of the cell of the plane, numbers; whether they give a cell
-   * {@link PlaneCellParameters.latticeBasis} decides.
+   * The parameters given by name.
    *
-   * @throws TypeError where `parameters` is no object or a parameter no number; a `RangeError`
-   * for a parameter that is not finite, which a JSON form cannot hold.
+   * @throws TypeError where `parameters` is no object or a value of it no number; a `RangeError`
+   * for a number that is not finite.
    * @example
    * ```ts
    * import { PlaneCellParameters } from 'symcrys';
@@ -759,11 +770,10 @@ export class PlaneCellParameters {
   }
 
   /**
-   * Reads the JSON form that {@link PlaneCellParameters.toJSON} writes, `{ a, b, gamma }`, as
-   * the constructor reads its argument.
+   * Reads the JSON form that {@link PlaneCellParameters.toJSON} writes, `{ a, b, gamma }`.
    *
-   * @throws TypeError where `json` is no object or a parameter no number; a `RangeError` for a
-   * parameter that is not finite.
+   * @throws TypeError where `json` is no object or a value of it no number; a `RangeError` for a
+   * number that is not finite.
    * @example
    * ```ts
    * import { PlaneCellParameters } from 'symcrys';
@@ -782,15 +792,11 @@ export class PlaneCellParameters {
   }
 
   /**
-   * The lattice basis of the cell of the plane: a along x, b at the angle γ from it with y > 0, the
-   * section z = 0 of the frame of a cell of space with α = β = 90°.
+   * The basis of the cell in Cartesian coordinates: a along x, b at the angle γ from it with y > 0.
    *
    * @throws a {@link SymcrysError} of the kind `InvalidInput` for an edge length that is not
-   * positive or an angle that gives no cell,
-   * `OutOfRange` for an entry or an edge length of the basis beyond the range of `number`,
-   * `Singular` for a basis that `new LatticeBasis` refuses as degenerate, which an angle can give
-   * near the bound, or farther inside it where an entry of the basis is subnormal, wherever the
-   * rounding of the entries makes the basis flatter than the angle.
+   * positive or an angle that gives no cell, `Singular` for a cell so flat that rounding makes its
+   * basis degenerate, `OutOfRange` for a basis beyond the range of a `number`.
    * @example
    * ```ts
    * import { PlaneCellParameters } from 'symcrys';
@@ -806,7 +812,7 @@ export class PlaneCellParameters {
   }
 
   /**
-   * The JSON form, the parameters, which {@link PlaneCellParameters.fromJSON} reads.
+   * The JSON form, the three parameters, which {@link PlaneCellParameters.fromJSON} reads.
    *
    * @example
    * ```ts
@@ -846,19 +852,21 @@ export class PlaneCellParameters {
 
 /** The angles of a cell as a caller passes them. */
 interface AngleFields {
-  /** The angle between b and c, in degrees. */
+  /** The angle α between b and c, in degrees. */
   readonly alpha: number;
-  /** The angle between a and c, in degrees. */
+  /** The angle β between a and c, in degrees. */
   readonly beta: number;
-  /** The angle between a and b, in degrees. */
+  /** The angle γ between a and b, in degrees. */
   readonly gamma: number;
 }
 
 /**
- * The angles of a cell in degrees. Immutable.
+ * The angles of a unit cell in degrees: α between b and c, β between a and c, γ between a and b.
+ * Immutable.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/lattices/struct.CellAngles.html |
- * CellAngles} of the crate.
+ * Any finite numbers are accepted; whether they belong to a cell, {@link CellAngles.isCell}
+ * answers.
+ *
  * @example
  * ```ts
  * import { CellAngles } from 'symcrys';
@@ -869,7 +877,7 @@ interface AngleFields {
  */
 export class CellAngles {
   /**
-   * The angle between b and c.
+   * The angle α between b and c, in degrees.
    *
    * @example
    * ```ts
@@ -880,7 +888,7 @@ export class CellAngles {
    */
   readonly alpha: number;
   /**
-   * The angle between a and c.
+   * The angle β between a and c, in degrees.
    *
    * @example
    * ```ts
@@ -891,7 +899,7 @@ export class CellAngles {
    */
   readonly beta: number;
   /**
-   * The angle between a and b.
+   * The angle γ between a and b, in degrees.
    *
    * @example
    * ```ts
@@ -903,10 +911,10 @@ export class CellAngles {
   readonly gamma: number;
 
   /**
-   * The angles, numbers; whether they belong to a cell {@link CellAngles.isCell} decides.
+   * The angles given by name.
    *
-   * @throws TypeError where `angles` is no object or an angle no number; a `RangeError` for an
-   * angle that is not finite, which a JSON form cannot hold.
+   * @throws TypeError where `angles` is no object or a value of it no number; a `RangeError` for a
+   * number that is not finite.
    * @example
    * ```ts
    * import { CellAngles } from 'symcrys';
@@ -930,11 +938,10 @@ export class CellAngles {
   }
 
   /**
-   * Reads the JSON form that {@link CellAngles.toJSON} writes, `{ alpha, beta, gamma }`, as the
-   * constructor reads its argument.
+   * Reads the JSON form that {@link CellAngles.toJSON} writes, `{ alpha, beta, gamma }`.
    *
-   * @throws TypeError where `json` is no object or an angle no number; a `RangeError` for an
-   * angle that is not finite.
+   * @throws TypeError where `json` is no object or a value of it no number; a `RangeError` for a
+   * number that is not finite.
    * @example
    * ```ts
    * import { CellAngles } from 'symcrys';
@@ -953,11 +960,12 @@ export class CellAngles {
   }
 
   /**
-   * Whether the angles belong to a cell: each between 0° and 180°, and the axes not in one plane
-   * (V/(abc) above `tolerances.FLAT_CELL_RATIO`). The angles alone decide it: a cell whose angles
-   * lie near the bound, or farther inside it where an entry of the basis is subnormal, can still be
-   * refused by {@link CellParameters.latticeBasis}, where the rounding of the entries of the basis
-   * makes it flatter than the angles and `new LatticeBasis` refuses it.
+   * Whether a cell with these angles exists: each lies between 0° and 180°, their sum is below
+   * 360°, and each is below the sum of the other two.
+   *
+   * At these limits the three edges lie in one plane: 120°, 120°, 120° give no cell. Angles so near
+   * them that V/(abc) is at most 10⁻⁶ (`tolerances.FLAT_CELL_RATIO`) give none either, and
+   * {@link CellParameters.latticeBasis} can still refuse a cell just above it.
    *
    * @example
    * ```ts
@@ -971,7 +979,7 @@ export class CellAngles {
   }
 
   /**
-   * The JSON form, the angles, which {@link CellAngles.fromJSON} reads.
+   * The JSON form, the three angles, which {@link CellAngles.fromJSON} reads.
    *
    * @example
    * ```ts

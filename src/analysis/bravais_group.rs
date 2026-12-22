@@ -142,9 +142,12 @@ impl<const N: usize> ExactMetric<N> {
 }
 
 impl<const N: usize> LatticeBasis<N> {
-    /// The indices of the operations of a list in the Bravais group of the lattice spanned by the
-    /// basis, within [`EPSILON`](crate::EPSILON), as
-    /// [`operations_in_bravais_group_with`](Self::operations_in_bravais_group_with) decides it.
+    /// Which operations of a list are symmetries of the lattice, within the tolerance
+    /// [`EPSILON`](crate::EPSILON), 10⁻⁵: their indices in the list, ascending.
+    ///
+    /// A measured cell may need a larger tolerance, which
+    /// [`operations_in_bravais_group_with`](Self::operations_in_bravais_group_with) takes; what it
+    /// means is stated there.
     ///
     /// # Errors
     ///
@@ -158,29 +161,27 @@ impl<const N: usize> LatticeBasis<N> {
         })
     }
 
-    /// The indices of the operations of a list in the Bravais group of the lattice spanned by the
-    /// basis, `Aut(L) = {W ∈ GL(ℤ) | WᵀGW = G}` (ITA 2016 § 1.3.3.1, p. 29), within a
-    /// tolerance, ascending: W with `WᵀGW = G`, the largest entry of `|RᵀR − 1|` for
-    /// `R = B·W·B⁻¹` below the tolerance (`docs/conventions.md`, "Metric of a cell"). Decided
-    /// exactly for the numbers of the basis given, so that the answer depends neither on the unit
-    /// of the lengths nor on the basis in which the cell is given. In space (`N` = 3), in the
-    /// plane (`N` = 2) and on a line (`N` = 1): an operation of a group with translations is
-    /// passed by its linear part. Each operation of the list is asked by its linear part W alone,
-    /// with or without time reversal, and the list is not closed into a group; operations of one
-    /// W have one answer.
+    /// Which operations of a list are symmetries of the lattice, within a tolerance: their indices
+    /// in the list, ascending.
     ///
-    /// The lattice is that of the vectors of the basis. For the conventional cell of a centred
-    /// lattice the answer is that of the lattice of its edges, whose Bravais group may be larger
-    /// (a primitive and a body-centred cubic lattice have the same automorphisms in the
-    /// conventional basis, ITA 2016 § 1.3.4.3, p. 35); whether an operation also keeps the
-    /// centring is not asked.
+    /// An operation is a symmetry where it keeps the lengths and angles of the cell, `WᵀGW = G` for
+    /// its matrix W and the metric tensor G. The tolerance bounds the magnitude of the entries of
+    /// `RᵀR − 1`, with R the operation in Cartesian coordinates (`docs/conventions.md`, "Metric of
+    /// a cell"): at 0.001, two edges that an operation exchanges may differ by about 0.05 %, and an
+    /// angle that it fixes at 90° by about 0.03°. A measured cell may need such a tolerance. Time
+    /// reversal plays no role; an operation with a translation is passed by its linear part.
+    ///
+    /// The lattice is the one the basis spans: for the basis of a centred cell, whether an
+    /// operation also maps the centring onto itself is not asked.
     ///
     /// # Errors
     ///
-    /// [`Error::NotClosed`] where two operations in the Bravais group within the tolerance have a
-    /// product whose linear part is that of an operation of the list that is not: Aut(L) is a
-    /// group, and a tolerance that admits two operations but not their product decides no
-    /// subgroup of it.
+    /// [`Error::NotClosed`] where two operations of the list are symmetries within the tolerance,
+    /// but their product, also in the list, is not: with this tolerance the answer is no group.
+    // The Bravais group is Aut(L) = {W ∈ GL(ℤ) | WᵀGW = G} (ITA 2016 § 1.3.3.1, p. 29), decided
+    // exactly for the numbers of the basis given. The Bravais group of the edges of a centred cell
+    // may be larger than that of the centred lattice; a primitive and a body-centred cubic lattice
+    // have the same automorphisms in the conventional basis (ITA 2016 § 1.3.4.3, p. 35).
     pub fn operations_in_bravais_group_with<T: TimeReversal>(
         &self,
         operations: &[PointOp<N, T>],

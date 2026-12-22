@@ -495,15 +495,20 @@ impl FromStr for CrystalFamily {
     }
 }
 
-/// A lattice system (ITA 2016 Table 1.3.4.1, p. 39): the Bravais lattices of one holohedry, a
-/// property of a lattice, the same on whatever axes it is described (`docs/conventions.md`,
-/// "Classifications").
+/// A lattice system of space: the Bravais lattices that have the same point symmetry, the
+/// holohedry.
+///
+/// It belongs to a lattice, not to the axes on which it is described: a lattice `hR` is
+/// rhombohedral on hexagonal axes too. A crystal is classified by its own symmetry, in a
+/// [`CrystalSystem`]; a trigonal crystal has a hexagonal or a rhombohedral lattice
+/// ([`CrystalClass::lattice_systems`]). Made from its name, `"rhombohedral".parse()`, the triclinic
+/// one also from `anorthic`.
 ///
 /// ```
 /// use symcrys::lattices::{BravaisLattice, LatticeCell, LatticeSystem, RhombohedralCell};
 ///
 /// assert_eq!(LatticeSystem::Rhombohedral.bravais_lattices(), [BravaisLattice::HR]);
-/// // A lattice hR on rhombohedral axes and on hexagonal axes, its triple obverse cell.
+/// // The lattice hR in its cell on rhombohedral axes and in the triple cell on hexagonal axes.
 /// assert_eq!(LatticeCell::HR(RhombohedralCell::Rhombohedral).lattice(), BravaisLattice::HR);
 /// assert_eq!(LatticeCell::HR(RhombohedralCell::default()).lattice(), BravaisLattice::HR);
 /// ```
@@ -527,7 +532,7 @@ pub enum LatticeSystem {
 }
 
 impl LatticeSystem {
-    /// The seven lattice systems, in the order of ITA 2016 Table 1.3.4.1 (p. 39).
+    /// The seven lattice systems, from triclinic to cubic. `Ord` compares them in this order.
     pub const ALL: [Self; 7] = [
         Self::Triclinic,
         Self::Monoclinic,
@@ -538,8 +543,8 @@ impl LatticeSystem {
         Self::Cubic,
     ];
 
-    /// The Bravais lattices of the system (ITA 2016 Table 1.3.4.1, p. 39), in the order of
-    /// [`BravaisLattice::ALL`]. Convention data: the classification of that table.
+    /// The Bravais lattices of the system, such as `cP`, `cI` and `cF` of the cubic one.
+    // Convention data: the classification of ITA 2016 Table 1.3.4.1, p. 39.
     #[must_use]
     pub const fn bravais_lattices(self) -> &'static [BravaisLattice] {
         use BravaisLattice as B;
@@ -554,10 +559,8 @@ impl LatticeSystem {
         }
     }
 
-    /// The holohedry, the point symmetry of the lattices of the system (ITA 2016 § 1.3.4.4.2 and
-    /// Table 1.3.4.1, p. 39): of the classes that act on the lattices of the system
-    /// ([`CrystalClass::lattice_systems`]), the one of the highest order: `-1`, `2/m`, `mmm`,
-    /// `4/mmm`, `6/mmm` (hexagonal), `-3m` (rhombohedral), `m-3m`.
+    /// The holohedry, the point symmetry of the lattices of the system: `-1`, `2/m`, `mmm`, `4/mmm`,
+    /// `6/mmm`, `-3m` (rhombohedral) or `m-3m`.
     ///
     /// ```
     /// use symcrys::crystal_classes::CrystalClass;
@@ -567,33 +570,31 @@ impl LatticeSystem {
     /// assert_eq!(LatticeSystem::Hexagonal.holohedry(), CrystalClass::_6OverMmm);
     /// ```
     ///
-    /// A crystal system has no holohedry of its own (the trigonal system has two lattice systems),
-    /// so the call does not compile:
+    /// A crystal system has none of its own, since a trigonal crystal has a lattice of one of two
+    /// systems:
     ///
     /// ```compile_fail
     /// use symcrys::crystal_classes::CrystalSystem;
     /// let _ = CrystalSystem::Trigonal.holohedry();
     /// ```
-    ///
-    /// # Panics
-    ///
-    /// Where no class or more than one of the highest order acts on the lattices of the system, a
-    /// fault of the crate's data.
+    // Of the classes that act on the lattices of the system, the one of the highest order (ITA 2016
+    // § 1.3.4.4.2 and Table 1.3.4.1, p. 39); it panics where none or more than one is, a fault of the
+    // data of the catalogue.
     pub fn holohedry(self) -> CrystalClass {
         point_group::holohedry(&[self])
     }
 }
 
 impl fmt::Display for LatticeSystem {
-    /// Writes the first name that ITA 2016 Table 1.3.4.1 (p. 39) prints for the lattice system,
-    /// in lower case: `triclinic`, `monoclinic`, `orthorhombic`, `tetragonal`, `hexagonal`,
-    /// `rhombohedral` or `cubic`.
+    /// Writes the name in lower case: `triclinic`, `monoclinic`, `orthorhombic`, `tetragonal`,
+    /// `hexagonal`, `rhombohedral` or `cubic`.
     ///
     /// ```
     /// use symcrys::lattices::LatticeSystem;
     ///
     /// assert_eq!(LatticeSystem::Rhombohedral.to_string(), "rhombohedral");
     /// ```
+    // The first name that ITA 2016 Table 1.3.4.1 (p. 39) prints; the second is read.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
             Self::Triclinic => "triclinic",
@@ -610,9 +611,8 @@ impl fmt::Display for LatticeSystem {
 impl FromStr for LatticeSystem {
     type Err = Error;
 
-    /// Reads the name as [`Display`](fmt::Display) writes it, and the second name that ITA 2016
-    /// Table 1.3.4.1 (p. 39) prints beside it, `anorthic` for the triclinic lattice system, in any
-    /// case and with white space around it.
+    /// Reads the name, such as `rhombohedral`, and `anorthic` for the triclinic system, in any case
+    /// and with white space around it.
     ///
     /// ```
     /// use symcrys::lattices::LatticeSystem;
@@ -637,12 +637,14 @@ impl FromStr for LatticeSystem {
     }
 }
 
-/// The axial system of a setting of a trigonal or hexagonal class, as ITA 2016 § 3.2.1.2.1 (p. 721)
-/// names the two descriptions of the trigonal classes, "hexagonal axes" and "rhombohedral axes":
-/// hexagonal where c is the threefold or sixfold axis, as in every setting of a hexagonal class,
-/// rhombohedral otherwise (ITA 2016 Table 3.2.3.2, pp. 752–764). The two name the two kinds of
-/// conventional coordinate system of the hexagonal crystal family (`docs/conventions.md`,
-/// "Classifications").
+/// The axes on which a setting describes a trigonal or hexagonal group of space: hexagonal or
+/// rhombohedral ones.
+///
+/// Hexagonal axes have c along the threefold or sixfold axis, and a and b of equal length normal to
+/// it, at 120° to each other. Rhombohedral axes have equal lengths and equal angles, and the
+/// threefold axis turns them into one another; only trigonal groups have settings on them. It
+/// selects a setting ([`SettingQuery::axes`](crate::SettingQuery::axes)). Made from its text,
+/// `"rhombohedral axes".parse()`.
 ///
 /// ```
 /// use symcrys::crystal_classes::CrystalClass;
@@ -652,6 +654,7 @@ impl FromStr for LatticeSystem {
 /// assert_eq!(CrystalClass::_3.setting(2)?.axes(), Some(AxialSystem::Rhombohedral));
 /// # Ok::<(), symcrys::Error>(())
 /// ```
+// The names of ITA 2016 § 3.2.1.2.1 (p. 721) and of the headings of Table 3.2.3.2 (pp. 752–764).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[must_use]
 pub enum AxialSystem {
@@ -674,8 +677,7 @@ impl AxialSystem {
 }
 
 impl fmt::Display for AxialSystem {
-    /// Writes `hexagonal axes` or `rhombohedral axes`, as ITA 2016 § 3.2.1.2.1 (p. 721) names the
-    /// two and as the text of a setting writes its qualifier (`3 2, rhombohedral axes`).
+    /// Writes `hexagonal axes` or `rhombohedral axes`, as the text of a setting does.
     ///
     /// ```
     /// use symcrys::lattices::AxialSystem;
@@ -693,8 +695,8 @@ impl fmt::Display for AxialSystem {
 impl FromStr for AxialSystem {
     type Err = Error;
 
-    /// Reads the text as [`Display`](fmt::Display) writes it, its words separated by any white
-    /// space or `-` and in any case, as the qualifier of the text of a setting is read.
+    /// Reads `hexagonal axes` or `rhombohedral axes`, in any case, with any white space around the
+    /// words and white space or a `-` between them.
     ///
     /// ```
     /// use symcrys::lattices::AxialSystem;

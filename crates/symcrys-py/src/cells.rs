@@ -25,16 +25,11 @@ fn class<'py>(py: Python<'py>, name: &str) -> PyResult<Bound<'py, PyAny>> {
     py.import(MODULE)?.getattr(name)
 }
 
-/// A cell of a monoclinic lattice: its unique axis and its cell choice (ITA 2016 Table 1.5.1.1,
-/// p. 77); ``MonoclinicCell.default()`` is the standard one, unique axis b and cell choice 1. It
-/// has no text form: print gives no symbol for all of its cells, and the crate makes up none. The
-/// crate's ``MonoclinicCell``, with its print sources:
-/// <https://docs.rs/symcrys/latest/symcrys/lattices/struct.MonoclinicCell.html>.
+/// A cell of a monoclinic lattice, given by its unique axis and its cell choice.
 ///
-/// The constructor gives the cell of the unique axis `unique_axis`, a member of `UniqueAxis`, and
-/// the cell choice `cell_choice`, a member of `CellChoice`.
+/// Made from `unique_axis`, a `UniqueAxis`, and `cell_choice`, a `CellChoice`.
 ///
-/// Raises `TypeError` for a field that is no member of its class.
+/// Raises `TypeError` for a value of another type.
 ///
 /// >>> from symcrys.lattices import CellChoice, UniqueAxis
 /// >>> cell = MonoclinicCell(UniqueAxis.C, CellChoice.Two)
@@ -66,7 +61,7 @@ impl MonoclinicCell {
         }))
     }
 
-    /// The standard cell, unique axis b and cell choice 1 (the crate's default).
+    /// The standard cell, unique axis b and cell choice 1.
     ///
     /// >>> MonoclinicCell.default()
     /// MonoclinicCell(unique_axis=<UniqueAxis.B: 'b'>, cell_choice=<CellChoice.One: '1'>)
@@ -75,7 +70,7 @@ impl MonoclinicCell {
         Self(CrateMonoclinicCell::default())
     }
 
-    /// The unique axis, a member of `UniqueAxis`.
+    /// The unique axis.
     ///
     /// >>> MonoclinicCell.default().unique_axis
     /// <UniqueAxis.B: 'b'>
@@ -84,7 +79,7 @@ impl MonoclinicCell {
         self.0.unique_axis.object(py)
     }
 
-    /// The cell choice, a member of `CellChoice`.
+    /// The cell choice.
     ///
     /// >>> MonoclinicCell.default().cell_choice
     /// <CellChoice.One: '1'>

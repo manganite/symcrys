@@ -1,35 +1,27 @@
-//! Lattices, the second building block of the groups with translations beside the point groups
-//! (ITA 2016 § 1.3.4.3, p. 36: "The Bravais groups of lattices provide a link between lattices and
-//! point groups, the two building blocks of space groups"), in every dimension: what describes a
-//! basis, a cell or a lattice.
+//! Lattices in one, two and three dimensions: the parameters of a cell, the basis of a lattice in
+//! Cartesian coordinates, the Bravais lattices with their cells, and the lattice systems.
 //!
-//! - the basis of a lattice ([`LatticeBasis`]), with its metric, its reciprocal basis, its
-//!   directions, face normals and angles, and the operations of a list that its Bravais group
-//!   holds, made from its matrix, from the parameters of a cell
-//!   ([`CellParameters::lattice_basis`]) or for a setting in the Cartesian frame of the crate
-//!   ([`Setting::lattice_basis`](crate::Setting::lattice_basis)); one lattice has infinitely many
-//!   bases (ITA 2016 § 1.3.2.1, p. 22);
-//! - the parameters of a cell ([`CellParameters`], [`PlaneCellParameters`], [`CellAngles`]), its
-//!   single parameters and angles ([`CellParameter`], [`CellAngle`]), and the restrictions a point
-//!   group in a setting puts on them ([`CellRestrictions`], ITA 2016 Table 2.1.1.1, p. 143);
-//! - the Bravais lattices ([`BravaisLattice`], [`PlaneBravaisLattice`]) and the lattice systems
-//!   ([`LatticeSystem`], [`PlaneLatticeSystem`]), the Bravais lattices of one holohedry (ITA 2016
-//!   § 1.3.4.4.2 and Table 1.3.4.1, p. 39), with the holohedry as the map from the lattice system
-//!   to its point group;
-//! - the cells of the Bravais lattices of space and the changes between them ([`LatticeCell`] and
-//!   its kinds of cells, ITA 2016 Table 1.5.1.1, pp. 77–80), with the choices that name them
-//!   ([`UniqueAxis`], [`CellChoice`], [`OrthorhombicSetting`], [`RhombohedralSetting`]);
-//! - the axial system of a setting of a trigonal or hexagonal class ([`AxialSystem`]).
+//! - [`CellParameters`], [`PlaneCellParameters`] and [`CellAngles`] hold the parameters of a cell;
+//!   [`CellRestrictions`] says which of them a point group in a setting fixes, each named by a
+//!   [`CellParameter`] or a [`CellAngle`].
+//! - [`LatticeBasis`] answers the metric tensor, the reciprocal basis, the vectors and angles of
+//!   directions and faces, and which operations are symmetries of the lattice.
+//! - [`BravaisLattice`] and [`PlaneBravaisLattice`] are the Bravais lattices, [`LatticeSystem`] and
+//!   [`PlaneLatticeSystem`] their systems by point symmetry.
+//! - [`LatticeCell`] is a cell of a Bravais lattice of space, with the change of coordinates to
+//!   another cell of it; [`MonoclinicCell`], [`CentredOrthorhombicCell`],
+//!   [`PrimitiveTetragonalCell`], [`BodyCentredTetragonalCell`], [`HexagonalCell`],
+//!   [`RhombohedralCell`] and [`CentredCubicCell`] are the cells of each kind of lattice,
+//!   [`UniqueAxis`], [`CellChoice`], [`OrthorhombicSetting`], [`RhombohedralSetting`] and
+//!   [`TripleHexagonalCell`] the choices that name them.
+//! - [`AxialSystem`] names the axes of a setting of a trigonal or hexagonal group.
 //!
-//! What classifies point groups (crystal systems, crystal families, the types of crystal forms)
-//! is in the modules of the point groups ([`crystal_classes`](crate::crystal_classes),
-//! [`plane_point_groups`](crate::plane_point_groups)); coordinates, indices and changes of
-//! coordinates are at the crate root.
-//!
-//! The lattice systems here and the crystal systems and crystal families of the modules of the
-//! point groups are, with the conventional coordinate systems of the settings, whose two kinds in
-//! the hexagonal crystal family the axial systems name, the four classifications the crate keeps
-//! apart (`docs/conventions.md`, "Classifications").
+//! The crystal systems and crystal families, which classify point groups, are in
+//! [`crystal_classes`](crate::crystal_classes) and
+//! [`plane_point_groups`](crate::plane_point_groups). The conventions of the lattices follow the
+//! _International Tables for Crystallography_; they are stated, each with its source, in
+//! `docs/conventions.md`, "Classifications", "Changes of coordinates" (the cells), "Cartesian frame"
+//! and "Metric of a cell".
 //!
 //! ```
 //! use symcrys::lattices::{CellParameters, LatticeSystem};

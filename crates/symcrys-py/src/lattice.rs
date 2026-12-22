@@ -49,23 +49,20 @@ where
     Ok(CrateBasis::new(matrix).of(operation)?.into())
 }
 
-/// A basis of a lattice: its edge vectors a, b, c (in the plane a, b; on the line a) as the columns
-/// of a Cartesian matrix, of the dimension 1, 2 or 3, not degenerate; one of the infinitely many
-/// bases of a lattice (ITA 2016 § 1.3.2.1, p. 22), in which its questions are asked: the metric
-/// G = ``AᵀA``, the reciprocal basis, the Cartesian vectors of directions and of the normals of
-/// faces, their angles, and the operations of a list in the Bravais group of the lattice. The basis
-/// of a cell of given parameters is that of `CellParameters.lattice_basis`. The crate's
-/// ``LatticeBasis``, with its print sources:
-/// <https://docs.rs/symcrys/latest/symcrys/lattices/struct.LatticeBasis.html>.
+/// A basis of a lattice in Cartesian coordinates, its edge vectors the columns of a matrix.
 ///
-/// The constructor gives the basis whose columns are the edge vectors of the matrix `basis`, a
-/// square array-like of `float` of the dimension 1, 2 or 3.
+/// The edge vectors are a, b, c in space, a and b in the plane, a on the line. The basis gives the
+/// metric tensor, the reciprocal basis, the Cartesian vectors of directions and of the normals of
+/// faces, the angles between them, the parameters of the cell, and which operations are symmetries
+/// of the lattice. The lattice is the one the basis spans; the basis of a centred cell spans the
+/// lattice of its corners alone. Lengths are in the unit of the caller. Made from its matrix
+/// `basis`, a square array-like of 1, 2 or 3 rows, from the parameters of a cell
+/// (`CellParameters.lattice_basis`) or for a setting (`Setting.lattice_basis`).
 ///
-/// Raises `NotFiniteError` for an entry that is not finite, `OutOfRangeError` for an edge
-/// longer than the largest `float`, `SingularError` for a degenerate basis, whose ratio of
-/// the determinant to the product of the edge lengths is at most `FLAT_CELL_RATIO`,
-/// `ValueError` for a matrix that is not square or of another dimension, and `TypeError` for
-/// an entry that is no number.
+/// Raises `SingularError` for a zero edge vector, for edge vectors on one line or in one plane, or
+/// so nearly that V/(abc) is at most 10⁻⁶ (`symcrys.tolerances.FLAT_CELL_RATIO`), `NotFiniteError`
+/// for an entry that is not finite, `OutOfRangeError` for an edge longer than the largest `float`,
+/// `ValueError` for a matrix of another shape, and `TypeError` for an entry that is no number.
 ///
 /// >>> basis = LatticeBasis([[2.0, 0.0], [0.0, 3.0]])
 /// >>> basis.metric()
@@ -99,7 +96,7 @@ impl LatticeBasis {
         by_dimension!(n, made(basis, OPERATION)).map(Self)
     }
 
-    /// The basis, the edge vectors as the columns of a Cartesian matrix.
+    /// The edge vectors, the columns of a Cartesian matrix.
     ///
     /// >>> LatticeBasis([[2.0]]).basis()
     /// array([[2.]])
@@ -107,10 +104,10 @@ impl LatticeBasis {
         with_dimension!(&self.0, AnyBasis, |b| matrix_result(py, b.basis()))
     }
 
-    /// The metric tensor G = ``AᵀA``, its entry (i, j) the scalar product of the edges i and j.
+    /// The metric tensor G: the scalar products of the edge vectors, gᵢⱼ = aᵢ · aⱼ.
     ///
-    /// Raises `OutOfRangeError` for an entry beyond the range of floating point, or the square of
-    /// an edge length below it.
+    /// Raises `OutOfRangeError` for an entry too large for a `float`, or one not zero that a
+    /// `float` rounds to zero.
     ///
     /// >>> LatticeBasis([[2.0, 1.0], [0.0, 3.0]]).metric()
     /// array([[ 4.,  2.],
@@ -122,10 +119,10 @@ impl LatticeBasis {
         ))
     }
 
-    /// The reciprocal basis, its edge vectors a*ᵢ as the columns, with aᵢ · a*ⱼ = 1 for i = j
-    /// and 0 otherwise (no factor 2π).
+    /// The reciprocal basis: its vectors a*, b*, c*, the columns of a Cartesian matrix, with
+    /// aᵢ · a*ⱼ = 1 for i = j and 0 otherwise, without the factor 2π.
     ///
-    /// Raises `OutOfRangeError` for an entry beyond the range of floating point.
+    /// Raises `OutOfRangeError` for an entry beyond the range of a `float`.
     ///
     /// >>> LatticeBasis([[2.0, 0.0], [0.0, 4.0]]).reciprocal()
     /// array([[0.5 , 0.  ],
@@ -137,14 +134,14 @@ impl LatticeBasis {
         ))
     }
 
-    /// The Cartesian unit vector of the direction `uvw`, A·[uvw] normalised: a lattice direction,
-    /// a `Uvw`, or a vector by its coefficients in the basis, an array-like, exact or in floating
-    /// point, of the dimension of the basis.
+    /// The Cartesian unit vector along a direction [uvw].
     ///
-    /// Raises `ZeroVectorError` for the zero vector, `NotFiniteError` for a coefficient that is
-    /// not finite, `ValueError` for a vector of another dimension, `TypeError` for a value of
-    /// another type, and `OverflowError` for an entry beyond the integers or fractions that the
-    /// crate holds.
+    /// The direction `uvw` is a `Uvw` or a vector by its coefficients in the basis, an array-like,
+    /// exact or in floating point.
+    ///
+    /// Raises `ZeroVectorError` for the zero vector, `NotFiniteError` for a coefficient that is not
+    /// finite, `ValueError` for a vector of another dimension, `TypeError` for a value of another
+    /// type, and `OverflowError` for an integer or a fraction beyond the 64-bit integers.
     ///
     /// >>> from symcrys import Uvw
     /// >>> LatticeBasis([[2.0, 0.0], [0.0, 3.0]]).direction(Uvw(0, 5))
@@ -165,11 +162,12 @@ impl LatticeBasis {
         with_dimension!(&self.0, AnyBasis, |b| of(b, py, uvw))
     }
 
-    /// The Cartesian unit normal of the face `hkl`, (A⁻¹)ᵀ·(hkl) normalised: the Miller indices of
-    /// a face, an `Hkl`, or a vector by its coefficients in the reciprocal basis, an array-like,
-    /// exact or in floating point, of the dimension of the basis.
+    /// The Cartesian unit vector normal to a face (hkl), along h a* + k b* + l c*.
     ///
-    /// Raises as `direction`.
+    /// The face `hkl` is an `Hkl` or a vector by its coefficients in the reciprocal basis, an
+    /// array-like, exact or in floating point.
+    ///
+    /// Raises the errors of `direction`.
     ///
     /// >>> from symcrys import Hkl
     /// >>> LatticeBasis([[2.0, 0.0], [0.0, 3.0]]).face_normal(Hkl(1, 0))
@@ -194,14 +192,13 @@ impl LatticeBasis {
         with_dimension!(&self.0, AnyBasis, |b| of(b, py, hkl))
     }
 
-    /// The angle in degrees between the directions `u` and `v`, each as `direction` takes it.
-    /// Where the angle computed in floating point lies within a bound on its rounding error from a
-    /// multiple of 30° or 45° (0° and 180° included), it is that multiple, exactly; no angle is
-    /// moved by more than 3.7e-6 degrees. In a cell whose edges lie nearly on one line or nearly
-    /// in one plane, or with edges below about 1e-309, an angle may stay as computed next to the
-    /// multiple.
+    /// The angle between two directions `u` and `v` in degrees, from 0° to 180°.
     ///
-    /// Raises as `direction`.
+    /// Each is given as for `direction`. An angle within the rounding error of a multiple of 30° or
+    /// 45°, at most 3.7·10⁻⁶°, is that multiple exactly: 90, not 89.99999999999999. In a cell that
+    /// is nearly flat, or with edges below about 10⁻³⁰⁹, it may stay as computed.
+    ///
+    /// Raises the errors of `direction`.
     ///
     /// >>> from symcrys import Uvw
     /// >>> from symcrys.lattices import CellParameters
@@ -229,12 +226,13 @@ impl LatticeBasis {
         with_dimension!(&self.0, AnyBasis, |b| of(b, u, v))
     }
 
-    /// The angle in degrees between the normals of the faces `h1` and `h2`, each as
-    /// `face_normal` takes it: 180° minus the interior dihedral angle of the two faces. A multiple
-    /// of 30° or 45° within a bound on the rounding error of the angle is that multiple, exactly,
-    /// as for `angle_between_directions`.
+    /// The angle between the normals of two faces `h1` and `h2` in degrees, from 0° to 180°: 180°
+    /// minus the interior angle between the faces.
     ///
-    /// Raises as `direction`.
+    /// Each face is given as for `face_normal`. Multiples of 30° and 45° are exact, as for
+    /// `angle_between_directions`.
+    ///
+    /// Raises the errors of `direction`.
     ///
     /// >>> from symcrys import Hkl
     /// >>> from symcrys.lattices import CellParameters
@@ -262,12 +260,13 @@ impl LatticeBasis {
         with_dimension!(&self.0, AnyBasis, |b| of(b, h1, h2))
     }
 
-    /// The parameters of the cell: edge lengths and angles in degrees, independent of the
-    /// orientation and the handedness of the basis; a `CellParameters` of space, a
-    /// `PlaneCellParameters` of the plane. An angle within a bound on its rounding error from a
-    /// multiple of 30° or 45° is that multiple, exactly, as for `angle_between_directions`.
+    /// The parameters of the cell of the basis, edge lengths and angles in degrees, whatever its
+    /// orientation and handedness: a `CellParameters` of space, a `PlaneCellParameters` of the
+    /// plane.
     ///
-    /// Raises `ValueError` for a basis of the line, which has no parameters of a cell.
+    /// Multiples of 30° and 45° are exact, as for `angle_between_directions`.
+    ///
+    /// Raises `ValueError` for a basis of the line, whose cell has no angle.
     ///
     /// >>> LatticeBasis([[3.0, 0.0], [0.0, 4.0]]).parameters()
     /// PlaneCellParameters(a=3.0, b=4.0, gamma=90.0)
@@ -279,16 +278,25 @@ impl LatticeBasis {
         }
     }
 
-    /// The 0-based indices, ascending, of the operations of the list `operations` in the Bravais
-    /// group of the lattice of the basis, {W | ``WᵀGW`` = G} (ITA 2016 § 1.3.3.1, p. 29), within
-    /// `tolerance`, a tolerance of metric tensors, `EPSILON` where it is not given: the point
-    /// operations of the dimension of the basis, all without or all with time reversal, each
-    /// asked by its linear part; an operation with translations is passed by its linear part.
+    /// Which operations of a list are symmetries of the lattice, within a tolerance: their indices
+    /// in the list, 0-based and ascending.
     ///
-    /// Raises `NotClosedError` where two operations in the group within the tolerance have a
-    /// product in the list that is not, `InvalidToleranceError` for a tolerance that cannot hold,
-    /// `TypeError` for a list that is no sequence of point operations of one kind of time
-    /// reversal, and `ValueError` for an operation of another dimension.
+    /// An operation is a symmetry where it keeps the lengths and angles of the cell, ``WᵀGW`` = G
+    /// for its matrix W and the metric tensor G. The `tolerance`, 10⁻⁵ (`symcrys.EPSILON`) where it
+    /// is not given, bounds the magnitude of the entries of ``RᵀR`` − 1, with R the operation in
+    /// Cartesian coordinates: at 0.001, two edges that an operation exchanges may differ by about
+    /// 0.05 %, and an angle that it fixes at 90° by about 0.03°. A measured cell may need such a
+    /// tolerance. Time reversal plays no role; an operation with a translation is passed by its
+    /// linear part.
+    ///
+    /// The lattice is the one the basis spans: for the basis of a centred cell, whether an
+    /// operation also maps the centring onto itself is not asked.
+    ///
+    /// Raises `NotClosedError` where two operations of the list are symmetries within the
+    /// tolerance, but their product, also in the list, is not: with this tolerance the answer is no
+    /// group; `InvalidToleranceError` for a tolerance that cannot hold, `TypeError` for a list that
+    /// is no sequence of point operations, all with or all without time reversal, and `ValueError`
+    /// for an operation of another dimension.
     ///
     /// >>> from symcrys import SymOp
     /// >>> square = LatticeBasis([[1.0, 0.0], [0.0, 1.0]])
@@ -431,17 +439,15 @@ fn parameter(value: &Bound<'_, PyAny>, operation: &'static str, name: &str) -> R
     float(value, Place::argument(operation, name))
 }
 
-/// The parameters of a cell of space: the edge lengths a, b, c and the angles α (between b and c),
-/// β (between a and c) and γ (between a and b) in degrees, each a `float`. The crate's
-/// ``CellParameters``, with its print sources:
-/// <https://docs.rs/symcrys/latest/symcrys/lattices/struct.CellParameters.html>.
+/// The parameters of a unit cell of space: the lengths of its edges a, b, c, in one unit, and its
+/// angles α, β, γ in degrees.
 ///
-/// The constructor gives the parameters of the fields `a`, `b`, `c`, `alpha`, `beta` and `gamma`,
-/// each a `float` (an `int` as the `float` of its value), the angles in degrees.
+/// Made from its numbers, `a`, `b`, `c`, `alpha`, `beta` and `gamma`, by position or by name. Any
+/// numbers are accepted; whether they form a cell, `lattice_basis` checks.
 ///
-/// Raises `TypeError` for a field that is no number, `ValueError` for a sequence or an array
-/// where a number is asked, and `OverflowError` for an `int` that no `float` holds
-/// (``2**53 + 1``) or beyond the 64-bit integers.
+/// Raises `TypeError` for a value that is no number, `ValueError` for an array, and `OverflowError`
+/// for an `int` that no `float` holds exactly, such as ``2**53 + 1``, or beyond the 64-bit
+/// integers.
 ///
 /// >>> cell = CellParameters(4.0, 4.0, 6.0, 90.0, 90.0, 120.0)
 /// >>> cell.lattice_basis().metric()[0, 1]
@@ -537,14 +543,13 @@ impl CellParameters {
         self.0.gamma
     }
 
-    /// The lattice basis of the cell in the Cartesian frame of the crate: a along x, b in the xy
-    /// plane with y > 0, c towards +z (ITC Vol. B, 3rd ed. (2008), § 1.1.5.2, p. 8, with ``r_L`` =
-    /// a and r* = c*).
+    /// The basis of the cell in Cartesian coordinates: a along x, b in the xy plane with y > 0, c
+    /// on the side of +z, so that z is along c*.
     ///
-    /// Raises `NotFiniteError` for a parameter that is not finite, `InvalidInputError` for an
-    /// edge length that is not positive or angles of no cell, `OutOfRangeError` for an entry or
-    /// an edge length of the basis beyond the range of floating point, and `SingularError` for a
-    /// basis that `LatticeBasis` refuses as degenerate.
+    /// Raises `InvalidInputError` for an edge length that is not positive or angles that give no
+    /// cell (`CellAngles.is_cell`), `NotFiniteError` for a parameter that is not finite,
+    /// `SingularError` for a cell so flat that rounding makes its basis degenerate, and
+    /// `OutOfRangeError` for a basis beyond the range of a `float`.
     ///
     /// >>> CellParameters(1, 1, 1, 90, 90, 90).lattice_basis().basis()
     /// array([[1., 0., 0.],
@@ -557,7 +562,7 @@ impl CellParameters {
         )
     }
 
-    /// The angles of the cell, a `CellAngles`.
+    /// The three angles of the cell.
     ///
     /// >>> CellParameters(1, 2, 3, 80, 90, 100).angles()
     /// CellAngles(alpha=80.0, beta=90.0, gamma=100.0)
@@ -590,16 +595,15 @@ impl CellParameters {
     }
 }
 
-/// The parameters of a cell of the plane: the edge lengths a, b and the angle γ between them in
-/// degrees, each a `float`. The crate's ``PlaneCellParameters``, with its print sources:
-/// <https://docs.rs/symcrys/latest/symcrys/lattices/struct.PlaneCellParameters.html>.
+/// The parameters of a unit cell of the plane: the lengths of its edges a and b, in one unit, and
+/// the angle γ between them in degrees.
 ///
-/// The constructor gives the parameters of the fields `a`, `b` and `gamma`, each a `float` (an
-/// `int` as the `float` of its value), the angle in degrees.
+/// Made from its numbers, `a`, `b` and `gamma`, by position or by name. Any numbers are accepted;
+/// whether they form a cell, `lattice_basis` checks.
 ///
-/// Raises `TypeError` for a field that is no number, `ValueError` for a sequence or an array
-/// where a number is asked, and `OverflowError` for an `int` that no `float` holds
-/// (``2**53 + 1``) or beyond the 64-bit integers.
+/// Raises `TypeError` for a value that is no number, `ValueError` for an array, and `OverflowError`
+/// for an `int` that no `float` holds exactly, such as ``2**53 + 1``, or beyond the 64-bit
+/// integers.
 ///
 /// >>> PlaneCellParameters(2.0, 3.0, 90.0).lattice_basis().basis()
 /// array([[2., 0.],
@@ -656,14 +660,13 @@ impl PlaneCellParameters {
         self.0.gamma
     }
 
-    /// The lattice basis of the cell of the plane: a along x, b at the angle γ from it with
-    /// y > 0, the section z = 0 of the frame of a cell of space with α = β = 90°
-    /// (`CellParameters.lattice_basis`).
+    /// The basis of the cell in Cartesian coordinates: a along x, b at the angle γ from it with
+    /// y > 0.
     ///
-    /// Raises `NotFiniteError` for a parameter that is not finite, `InvalidInputError` for an
-    /// edge length that is not positive or an angle of no cell, `OutOfRangeError` for an entry
-    /// or an edge length of the basis beyond the range of floating point, and `SingularError` for
-    /// a basis that `LatticeBasis` refuses as degenerate.
+    /// Raises `InvalidInputError` for an edge length that is not positive or an angle that gives no
+    /// cell, `NotFiniteError` for a parameter that is not finite, `SingularError` for a cell so
+    /// flat that rounding makes its basis degenerate, and `OutOfRangeError` for a basis beyond the
+    /// range of a `float`.
     ///
     /// >>> PlaneCellParameters(1, 1, 90).lattice_basis().basis()
     /// array([[1., 0.],
@@ -696,16 +699,14 @@ impl PlaneCellParameters {
     }
 }
 
-/// The angles of a cell of space in degrees: α between b and c, β between a and c, γ between a and
-/// b, each a `float`. The crate's ``CellAngles``, with its print sources:
-/// <https://docs.rs/symcrys/latest/symcrys/lattices/struct.CellAngles.html>.
+/// The angles of a unit cell in degrees: α between b and c, β between a and c, γ between a and b.
 ///
-/// The constructor gives the angles of the fields `alpha`, `beta` and `gamma` in degrees, each a
-/// `float` (an `int` as the `float` of its value).
+/// Made from its numbers, `alpha`, `beta` and `gamma`, by position or by name. Any numbers are
+/// accepted; whether they belong to a cell, `is_cell` answers.
 ///
-/// Raises `TypeError` for a field that is no number, `ValueError` for a sequence or an array
-/// where a number is asked, and `OverflowError` for an `int` that no `float` holds
-/// (``2**53 + 1``) or beyond the 64-bit integers.
+/// Raises `TypeError` for a value that is no number, `ValueError` for an array, and `OverflowError`
+/// for an `int` that no `float` holds exactly, such as ``2**53 + 1``, or beyond the 64-bit
+/// integers.
 ///
 /// >>> CellAngles(90.0, 90.0, 120.0).is_cell()
 /// True
@@ -765,8 +766,12 @@ impl CellAngles {
         self.0.gamma
     }
 
-    /// Whether the angles belong to a cell: each between 0° and 180°, and the axes not in one
-    /// plane (V/(abc) above `FLAT_CELL_RATIO`). The angles alone decide it.
+    /// Whether a cell with these angles exists: each lies between 0° and 180°, their sum is below
+    /// 360°, and each is below the sum of the other two.
+    ///
+    /// At these limits the three edges lie in one plane: 120°, 120°, 120° give no cell. Angles so
+    /// near them that V/(abc) is at most 10⁻⁶ (`symcrys.tolerances.FLAT_CELL_RATIO`) give none
+    /// either, and `CellParameters.lattice_basis` can still refuse a cell just above it.
     ///
     /// Raises `NotFiniteError` for an angle that is not finite.
     ///
@@ -795,12 +800,14 @@ impl CellAngles {
     }
 }
 
-/// The restrictions that a point group in a setting puts on the parameters of its cell (ITA 2016
-/// Table 2.1.1.1, p. 143): the parameters to be determined, the sets of parameters that are
-/// equal, the angles fixed with their values in degrees, and the angles conventionally taken
-/// non-acute, each a member of `CellParameter` or `CellAngle`. A result that only the crate makes.
-/// The crate's ``CellRestrictions``, with its print sources:
-/// <https://docs.rs/symcrys/latest/symcrys/lattices/struct.CellRestrictions.html>.
+/// What a point group in a setting fixes of the parameters of its conventional cell, and what is
+/// left to be determined.
+///
+/// For a tetragonal crystal, a and c are to be determined, a = b, and the three angles are 90°. The
+/// cell is that of the axes of the setting, for a trigonal group hexagonal or rhombohedral ones.
+/// Each list is in the order a, b, c, α, β, γ. Given by `Setting.cell_restrictions`.
+///
+/// Printed source: ITA 2016 Table 2.1.1.1 (p. 143), for the non-acute angles its footnote §.
 ///
 /// >>> from symcrys.crystal_classes import CrystalClass
 /// >>> restrictions = CrystalClass.FourOverMmm.standard_setting().cell_restrictions()
@@ -816,7 +823,7 @@ pub(crate) struct CellRestrictions(pub(crate) CrateCellRestrictions);
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pymethods]
 impl CellRestrictions {
-    /// The parameters to be determined, members of `CellParameter`.
+    /// The parameters left to be determined, such as a and c of a tetragonal cell.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> CrystalClass.Mmm.standard_setting().cell_restrictions().parameters
@@ -826,7 +833,7 @@ impl CellRestrictions {
         list(py, self.0.parameters.iter(), |p| p.object(py))
     }
 
-    /// The sets of parameters that are equal, each a list of members of `CellParameter`.
+    /// The sets of parameters that are equal, such as a and b of a tetragonal cell.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> CrystalClass.MBar3M.standard_setting().cell_restrictions().equal_parameters
@@ -838,7 +845,8 @@ impl CellRestrictions {
         })
     }
 
-    /// The angles fixed, each a member of `CellAngle` with its value in degrees.
+    /// The angles that are fixed, each with its value in degrees, such as γ = 120° of a hexagonal
+    /// cell.
     ///
     /// >>> from symcrys.plane_point_groups import PlanePointGroup
     /// >>> PlanePointGroup.Six.standard_setting().cell_restrictions().fixed_angles
@@ -850,8 +858,8 @@ impl CellRestrictions {
         })
     }
 
-    /// The angles conventionally taken non-acute, at least 90° (ITA 2016 Table 2.1.1.1, p. 143,
-    /// footnote §), members of `CellAngle`.
+    /// The angles that by convention are chosen to be at least 90°, such as β of a monoclinic cell
+    /// with unique axis b.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> CrystalClass.TwoOverM.standard_setting().cell_restrictions().non_acute_angles

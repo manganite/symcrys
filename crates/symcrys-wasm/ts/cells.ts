@@ -14,12 +14,12 @@ import type { Rational } from './rational.js';
 import { frozen } from './values.js';
 
 /**
- * A parameter of a cell, an edge length or an angle, in the order of ITA 2016 Table 2.1.1.1
- * (p. 143), by the name of its variant; its text form is ITA's symbol, `a`, `b`, `c`, `α`, `β`,
- * `γ`.
+ * A parameter of a unit cell: the length of an edge, a, b or c, or an angle between two edges, α
+ * between b and c, β between a and c, γ between a and b.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/lattices/enum.CellParameter.html |
- * CellParameter} of the crate.
+ * A string, `'A'`, `'B'`, `'C'`, `'Alpha'`, `'Beta'` or `'Gamma'`; {@link CellParameter.parse}
+ * makes it from its symbol or, for an angle, its name, `α` or `alpha`.
+ *
  * @example
  * ```ts
  * import { CellParameter } from 'symcrys';
@@ -30,11 +30,10 @@ import { frozen } from './values.js';
  */
 export type CellParameter = 'A' | 'B' | 'C' | 'Alpha' | 'Beta' | 'Gamma';
 
-/** The functions of {@link CellParameter}, each the crate's. */
+/** The functions of {@link CellParameter}. */
 export const CellParameter: {
   /**
-   * The six parameters of a cell, in the order of ITA 2016 Table 2.1.1.1 (p. 143), which
-   * {@link CellParameter.compare} follows.
+   * The six parameters: a, b, c, α, β, γ.
    *
    * @example
    * ```ts
@@ -45,7 +44,7 @@ export const CellParameter: {
    */
   readonly ALL: readonly CellParameter[];
   /**
-   * ITA's symbol of the parameter.
+   * The symbol: `a`, `b`, `c`, `α`, `β` or `γ`.
    *
    * @throws TypeError where `x` is no `CellParameter`.
    * @example
@@ -57,7 +56,7 @@ export const CellParameter: {
    */
   symbol(x: CellParameter): string;
   /**
-   * The text form, ITA's symbol, which {@link CellParameter.parse} reads.
+   * Writes the parameter as its symbol, which {@link CellParameter.parse} reads.
    *
    * @throws TypeError where `x` is no `CellParameter`.
    * @example
@@ -69,8 +68,8 @@ export const CellParameter: {
    */
   format(x: CellParameter): string;
   /**
-   * The parameter of ITA's symbol `a`, `b`, `c`, `α`, `β` or `γ`, an angle also by its name
-   * `alpha`, `beta` or `gamma`, in any case, spaces around it allowed.
+   * Reads the symbol, `a`, `b`, `c`, `α`, `β` or `γ`, or the name of an angle, `alpha`, `beta` or
+   * `gamma`, in any case and with white space around it.
    *
    * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
    * any other text.
@@ -83,7 +82,7 @@ export const CellParameter: {
    */
   parse(text: string): CellParameter;
   /**
-   * Compares two parameters in the order of Table 2.1.1.1: -1, 0 or 1.
+   * Compares two parameters in the order of {@link CellParameter.ALL}: -1, 0 or 1.
    *
    * @throws TypeError where `a` or `b` is no `CellParameter`.
    * @example
@@ -104,12 +103,12 @@ export const CellParameter: {
 });
 
 /**
- * An angle of a cell, in the order of ITA 2016 Table 2.1.1.1 (p. 143), by the name of its
- * variant; its text form is ITA's symbol, `α`, `β`, `γ`. Every angle is a {@link CellParameter}
- * as well.
+ * An angle between two edges of a unit cell: α between b and c, β between a and c, γ between a and
+ * b.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/lattices/enum.CellAngle.html | CellAngle} of
- * the crate.
+ * A string, `'Alpha'`, `'Beta'` or `'Gamma'`, and a {@link CellParameter} as well;
+ * {@link CellAngle.parse} makes it from its symbol or its name, `γ` or `gamma`.
+ *
  * @example
  * ```ts
  * import { CellAngle } from 'symcrys';
@@ -122,11 +121,10 @@ export const CellParameter: {
  */
 export type CellAngle = 'Alpha' | 'Beta' | 'Gamma';
 
-/** The functions of {@link CellAngle}, each the crate's. */
+/** The functions of {@link CellAngle}. */
 export const CellAngle: {
   /**
-   * The three angles of a cell, in the order of ITA 2016 Table 2.1.1.1 (p. 143), which
-   * {@link CellAngle.compare} follows.
+   * The three angles: α, β, γ.
    *
    * @example
    * ```ts
@@ -137,7 +135,7 @@ export const CellAngle: {
    */
   readonly ALL: readonly CellAngle[];
   /**
-   * ITA's symbol of the angle.
+   * The symbol: `α`, `β` or `γ`.
    *
    * @throws TypeError where `x` is no `CellAngle`.
    * @example
@@ -149,7 +147,7 @@ export const CellAngle: {
    */
   symbol(x: CellAngle): string;
   /**
-   * The text form, ITA's symbol, which {@link CellAngle.parse} reads.
+   * Writes the angle as its symbol, which {@link CellAngle.parse} reads.
    *
    * @throws TypeError where `x` is no `CellAngle`.
    * @example
@@ -161,8 +159,8 @@ export const CellAngle: {
    */
   format(x: CellAngle): string;
   /**
-   * The angle of ITA's symbol `α`, `β` or `γ`, or of the name `alpha`, `beta` or `gamma`, in any
-   * case, spaces around it allowed.
+   * Reads the symbol, `α`, `β` or `γ`, or the name, `alpha`, `beta` or `gamma`, in any case and
+   * with white space around it.
    *
    * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
    * any other text.
@@ -175,7 +173,7 @@ export const CellAngle: {
    */
   parse(text: string): CellAngle;
   /**
-   * Compares two angles in the order α, β, γ: -1, 0 or 1.
+   * Compares two angles in the order of {@link CellAngle.ALL}: -1, 0 or 1.
    *
    * @throws TypeError where `a` or `b` is no `CellAngle`.
    * @example
@@ -195,44 +193,52 @@ export const CellAngle: {
 });
 
 /**
- * The restrictions on the parameters of the conventional cell of a point group in a setting, as
- * ITA 2016 Table 2.1.1.1 (p. 143) gives them for its crystal system and, in the hexagonal crystal
- * family, its axes. Each list is in the order of {@link CellParameter} and {@link CellAngle}.
+ * What a point group in a setting fixes of the parameters of its conventional cell, and what is
+ * left to be determined.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/lattices/struct.CellRestrictions.html |
- * CellRestrictions} of the crate.
+ * For a tetragonal crystal, a and c are to be determined, a = b, and the three angles are 90°. The
+ * cell is that of the axes of the setting, for a trigonal group hexagonal or rhombohedral ones.
+ * Each list is in the order a, b, c, α, β, γ. Given by {@link Setting.cellRestrictions}.
+ *
+ * Printed source: ITA 2016 Table 2.1.1.1 (p. 143), for the non-acute angles its footnote §.
+ *
  * @example
  * ```ts
+ * import { CrystalClass } from 'symcrys';
  * import type { CellRestrictions } from 'symcrys';
  *
- * // The hexagonal system of the plane: a = b, γ = 120°.
- * const hexagonal: CellRestrictions = {
- *   parameters: ['A'],
- *   equalParameters: [['A', 'B']],
- *   fixedAngles: [['Gamma', 120]],
- *   nonAcuteAngles: [],
- * };
- * hexagonal.fixedAngles[0]?.[1]; // => 120
+ * const tetragonal: CellRestrictions = CrystalClass.of('4/mmm').standardSetting().cellRestrictions();
+ * tetragonal.parameters; // => ['A', 'C']
+ * tetragonal.equalParameters; // => [['A', 'B']]
+ * tetragonal.fixedAngles; // => [['Alpha', 90], ['Beta', 90], ['Gamma', 90]]
  * ```
  */
 export interface CellRestrictions {
-  /** The parameters to be determined: those of the cell that the others do not give. */
+  /** The parameters left to be determined, such as a and c of a tetragonal cell. */
   readonly parameters: readonly CellParameter[];
-  /** The sets of parameters that are equal. */
+  /** The sets of parameters that are equal, such as a and b of a tetragonal cell. */
   readonly equalParameters: readonly (readonly CellParameter[])[];
-  /** The angles the group fixes, with their values in degrees. */
+  /**
+   * The angles that are fixed, each with its value in degrees, such as γ = 120° of a hexagonal
+   * cell.
+   */
   readonly fixedAngles: readonly (readonly [CellAngle, number])[];
-  /** The angles to be determined that are conventionally taken non-acute, at least 90°. */
+  /**
+   * The angles that by convention are chosen to be at least 90°, such as β of a monoclinic cell
+   * with unique axis b.
+   */
   readonly nonAcuteAngles: readonly CellAngle[];
 }
 
 /**
- * The 14 Bravais lattices of three dimensions, by the names of their variants, `'AP'` to `'CF'`
- * (ITA 2016 Table 1.3.4.1, p. 39); the symbol, `aP` to `cF`, is
- * {@link BravaisLattice.symbol}.
+ * One of the 14 Bravais lattices of space, by its symbol, such as `hR` or `cF`: a letter for the
+ * crystal family and a letter for the centring.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/lattices/enum.BravaisLattice.html |
- * BravaisLattice} of the crate.
+ * The first letter is `a` triclinic, `m` monoclinic, `o` orthorhombic, `t` tetragonal, `h`
+ * hexagonal or `c` cubic; the second `P` primitive, `S` centred on one pair of faces, `I` body
+ * centred, `F` centred on all faces or `R` rhombohedral. A string, the symbol in upper case, such
+ * as `'HR'`; {@link BravaisLattice.symbol} gives the symbol, {@link BravaisLattice.parse} reads it.
+ *
  * @example
  * ```ts
  * import { BravaisLattice } from 'symcrys';
@@ -244,10 +250,10 @@ export interface CellRestrictions {
 export type BravaisLattice =
   | 'AP' | 'MP' | 'MS' | 'OP' | 'OS' | 'OI' | 'OF' | 'TP' | 'TI' | 'HP' | 'HR' | 'CP' | 'CI' | 'CF';
 
-/** The functions of {@link BravaisLattice}, each the crate's. */
+/** The functions of {@link BravaisLattice}. */
 export const BravaisLattice: {
   /**
-   * The 14 Bravais lattices, in the order of ITA 2016 Table 1.3.4.1 (p. 39).
+   * The 14 lattices, from triclinic to cubic.
    *
    * @example
    * ```ts
@@ -258,7 +264,7 @@ export const BravaisLattice: {
    */
   readonly ALL: readonly BravaisLattice[];
   /**
-   * The symbol of the Bravais lattice, such as `mS`.
+   * The symbol, such as `mS`.
    *
    * @throws TypeError where `x` is no `BravaisLattice`.
    * @example
@@ -270,12 +276,10 @@ export const BravaisLattice: {
    */
   symbol(x: BravaisLattice): string;
   /**
-   * Whether the lattice is centred: its conventional cell in the standard setting holds lattice
-   * points besides its corners, those of the centring type of the second letter of its symbol
-   * (ITA 2016 Table 2.1.1.2, p. 144): `I`, `F`, `S`, which stands for C, A, B or I (Table
-   * 2.1.1.1, p. 143, footnote ¶), and `R`. ITA gives `hR` two descriptions (Table 2.1.1.1); its
-   * conventional cell here is the triple obverse cell of hexagonal axes, rhombohedrally centred
-   * (Table 2.1.1.2, p. 144).
+   * Whether the conventional cell holds lattice points besides its corners: `false` for `aP`, `mP`,
+   * `oP`, `tP`, `hP` and `cP`, `true` for the others.
+   *
+   * The conventional cell of `hR` is the triple hexagonal cell R₁, so that `hR` is centred.
    *
    * @throws TypeError where `x` is no `BravaisLattice`.
    * @example
@@ -288,7 +292,8 @@ export const BravaisLattice: {
    */
   isCentred(x: BravaisLattice): boolean;
   /**
-   * The conventional cell in the standard setting.
+   * The conventional cell of the lattice in its standard setting: for a monoclinic lattice with
+   * unique axis b and cell choice 1, for `hR` the triple hexagonal cell R₁, obverse.
    *
    * @throws TypeError where `x` is no `BravaisLattice`.
    * @example
@@ -300,7 +305,7 @@ export const BravaisLattice: {
    */
   conventionalCell(x: BravaisLattice): LatticeCell;
   /**
-   * The text form, the symbol, which {@link BravaisLattice.parse} reads.
+   * Writes the lattice as its symbol, which {@link BravaisLattice.parse} reads.
    *
    * @throws TypeError where `x` is no `BravaisLattice`.
    * @example
@@ -312,8 +317,8 @@ export const BravaisLattice: {
    */
   format(x: BravaisLattice): string;
   /**
-   * The Bravais lattice of a symbol such as `hR`, in its case (`mp` is a lattice of the plane),
-   * spaces around it allowed.
+   * Reads the symbol, such as `hR`, with white space around it. Its case counts: `mP` is a lattice
+   * of space, `mp` one of the plane.
    *
    * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
    * any other text.
@@ -336,12 +341,13 @@ export const BravaisLattice: {
 });
 
 /**
- * The 5 Bravais lattices of the plane, by the names of their variants, `'Mp'`, `'Op'`, `'Oc'`,
- * `'Tp'`, `'Hp'` (ITA 2016 Table 2.1.1.1, p. 143): the symbol of the crystal family and the
- * lattice letter, `mp` to `hp`.
+ * One of the 5 Bravais lattices of the plane, by its symbol: `mp` oblique, `op` rectangular, `oc`
+ * rectangular and centred, `tp` square, `hp` hexagonal.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/lattices/enum.PlaneBravaisLattice.html |
- * PlaneBravaisLattice} of the crate.
+ * {@link PlaneGroup.bravaisLattice} gives the lattice of a plane group. A string, the symbol with
+ * its first letter in upper case, such as `'Oc'`; {@link PlaneBravaisLattice.symbol} gives the
+ * symbol, {@link PlaneBravaisLattice.parse} reads it.
+ *
  * @example
  * ```ts
  * import { PlaneBravaisLattice } from 'symcrys';
@@ -352,10 +358,10 @@ export const BravaisLattice: {
  */
 export type PlaneBravaisLattice = 'Mp' | 'Op' | 'Oc' | 'Tp' | 'Hp';
 
-/** The functions of {@link PlaneBravaisLattice}, each the crate's. */
+/** The functions of {@link PlaneBravaisLattice}. */
 export const PlaneBravaisLattice: {
   /**
-   * The 5 Bravais lattices of the plane, in the order of ITA 2016 Table 2.1.1.1 (p. 143).
+   * The 5 lattices, `mp`, `op`, `oc`, `tp` and `hp`.
    *
    * @example
    * ```ts
@@ -366,7 +372,7 @@ export const PlaneBravaisLattice: {
    */
   readonly ALL: readonly PlaneBravaisLattice[];
   /**
-   * The symbol of the Bravais lattice, such as `oc`.
+   * The symbol, such as `oc`.
    *
    * @throws TypeError where `x` is no `PlaneBravaisLattice`.
    * @example
@@ -378,9 +384,7 @@ export const PlaneBravaisLattice: {
    */
   symbol(x: PlaneBravaisLattice): string;
   /**
-   * Whether the lattice is centred: its conventional cell holds the centring (1/2, 1/2), the
-   * centring type `c` of the second letter of its symbol (ITA 2016 Table 2.1.1.2, p. 144); `oc`
-   * alone.
+   * Whether the conventional cell holds a lattice point at its centre: `true` for `oc` alone.
    *
    * @throws TypeError where `x` is no `PlaneBravaisLattice`.
    * @example
@@ -392,7 +396,7 @@ export const PlaneBravaisLattice: {
    */
   isCentred(x: PlaneBravaisLattice): boolean;
   /**
-   * The text form, the symbol, which {@link PlaneBravaisLattice.parse} reads.
+   * Writes the lattice as its symbol, which {@link PlaneBravaisLattice.parse} reads.
    *
    * @throws TypeError where `x` is no `PlaneBravaisLattice`.
    * @example
@@ -404,8 +408,8 @@ export const PlaneBravaisLattice: {
    */
   format(x: PlaneBravaisLattice): string;
   /**
-   * The Bravais lattice of the plane of a symbol such as `oc`, in its case (`mP` is a lattice of
-   * space), spaces around it allowed.
+   * Reads the symbol, such as `oc`, with white space around it. Its case counts: `mp` is a lattice
+   * of the plane, `mP` one of space.
    *
    * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
    * any other text.
@@ -427,13 +431,15 @@ export const PlaneBravaisLattice: {
 });
 
 /**
- * The axial system of a setting of a trigonal or hexagonal class (ITA 2016 § 3.2.1.2.1, p. 721,
- * "hexagonal axes" and "rhombohedral axes"), by the name of its variant: hexagonal where c is the
- * threefold or sixfold axis, as in every setting of a hexagonal class, rhombohedral otherwise
- * (ITA 2016 Table 3.2.3.2, pp. 752–764).
+ * The axes on which a setting describes a trigonal or hexagonal group of space: hexagonal or
+ * rhombohedral ones.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/lattices/enum.AxialSystem.html |
- * AxialSystem} of the crate.
+ * Hexagonal axes have c along the threefold or sixfold axis, and a and b of equal length normal to
+ * it, at 120° to each other. Rhombohedral axes have equal lengths and equal angles, and the
+ * threefold axis turns them into one another; only trigonal groups have settings on them. It
+ * selects a setting (`settingWith({ axes })`). A string, `'Hexagonal'` or `'Rhombohedral'`;
+ * {@link AxialSystem.parse} makes it from its text, `rhombohedral axes`.
+ *
  * @example
  * ```ts
  * import { CrystalClass } from 'symcrys';
@@ -445,10 +451,10 @@ export const PlaneBravaisLattice: {
  */
 export type AxialSystem = 'Hexagonal' | 'Rhombohedral';
 
-/** The functions of {@link AxialSystem}, each the crate's. */
+/** The functions of {@link AxialSystem}. */
 export const AxialSystem: {
   /**
-   * The two axial systems, hexagonal and rhombohedral axes.
+   * The two kinds of axes, hexagonal and rhombohedral.
    *
    * @example
    * ```ts
@@ -459,8 +465,8 @@ export const AxialSystem: {
    */
   readonly ALL: readonly AxialSystem[];
   /**
-   * The text form, `hexagonal axes` or `rhombohedral axes`, the qualifier of the text of a
-   * setting, which {@link AxialSystem.parse} reads.
+   * Writes `hexagonal axes` or `rhombohedral axes`, as the text of a setting does, which
+   * {@link AxialSystem.parse} reads.
    *
    * @throws TypeError where `x` is no `AxialSystem`.
    * @example
@@ -472,9 +478,8 @@ export const AxialSystem: {
    */
   format(x: AxialSystem): string;
   /**
-   * The axial system of `hexagonal axes` or `rhombohedral axes`, in any case, with any spaces or a
-   * `-` between the words, spaces around them allowed, as the text of a setting reads its
-   * qualifier.
+   * Reads `hexagonal axes` or `rhombohedral axes`, in any case, with any white space around the
+   * words and white space or a `-` between them.
    *
    * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
    * any other text.
@@ -493,11 +498,14 @@ export const AxialSystem: {
 });
 
 /**
- * The 7 lattice systems of three dimensions, by the names of their variants (ITA 2016 Table
- * 1.3.4.1, p. 39).
+ * A lattice system of space: the Bravais lattices that have the same point symmetry, the holohedry.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/lattices/enum.LatticeSystem.html |
- * LatticeSystem} of the crate.
+ * It belongs to a lattice, not to the axes on which it is described: a lattice `hR` is rhombohedral
+ * on hexagonal axes too. A crystal is classified by its own symmetry, in a {@link CrystalSystem}; a
+ * trigonal crystal has a hexagonal or a rhombohedral lattice ({@link CrystalClass.latticeSystems}).
+ * A string such as `'Rhombohedral'`; {@link LatticeSystem.parse} makes it from its name,
+ * `rhombohedral`.
+ *
  * @example
  * ```ts
  * import { LatticeSystem } from 'symcrys';
@@ -510,10 +518,10 @@ export type LatticeSystem =
   | 'Triclinic' | 'Monoclinic' | 'Orthorhombic' | 'Tetragonal' | 'Hexagonal' | 'Rhombohedral'
   | 'Cubic';
 
-/** The functions of {@link LatticeSystem}, each the crate's. */
+/** The functions of {@link LatticeSystem}. */
 export const LatticeSystem: {
   /**
-   * The 7 lattice systems, in the order of ITA 2016 Table 1.3.4.1 (p. 39).
+   * The seven lattice systems, from triclinic to cubic.
    *
    * @example
    * ```ts
@@ -524,8 +532,7 @@ export const LatticeSystem: {
    */
   readonly ALL: readonly LatticeSystem[];
   /**
-   * The Bravais lattices of the lattice system, in the order of
-   * {@link BravaisLattice.ALL}.
+   * The Bravais lattices of the system, such as `cP`, `cI` and `cF` of the cubic one.
    *
    * @throws TypeError where `x` is no `LatticeSystem`.
    * @example
@@ -537,7 +544,7 @@ export const LatticeSystem: {
    */
   bravaisLattices(x: LatticeSystem): readonly BravaisLattice[];
   /**
-   * Compares two lattice systems in the order of Table 1.3.4.1: -1, 0 or 1.
+   * Compares two lattice systems in the order of {@link LatticeSystem.ALL}: -1, 0 or 1.
    *
    * @throws TypeError where `a` or `b` is no `LatticeSystem`.
    * @example
@@ -549,9 +556,8 @@ export const LatticeSystem: {
    */
   compare(a: LatticeSystem, b: LatticeSystem): -1 | 0 | 1;
   /**
-   * The holohedry, the point symmetry of the lattices of the system (ITA 2016 § 1.3.4.4.2 and
-   * Table 1.3.4.1, p. 39): of the classes that act on the lattices of the system, the one of the
-   * highest order.
+   * The holohedry, the point symmetry of the lattices of the system: `-1`, `2/m`, `mmm`, `4/mmm`,
+   * `6/mmm`, `-3m` (rhombohedral) or `m-3m`.
    *
    * @throws TypeError where `x` is no `LatticeSystem`.
    * @example
@@ -564,9 +570,8 @@ export const LatticeSystem: {
    */
   holohedry(x: LatticeSystem): CrystalClass;
   /**
-   * The text form, `triclinic`, `monoclinic`, `orthorhombic`, `tetragonal`, `hexagonal`,
-   * `rhombohedral` or `cubic`, the first name that ITA 2016 Table 1.3.4.1 (p. 39) prints, in lower
-   * case, which {@link LatticeSystem.parse} reads.
+   * Writes the name in lower case, `triclinic`, `monoclinic`, `orthorhombic`, `tetragonal`,
+   * `hexagonal`, `rhombohedral` or `cubic`, which {@link LatticeSystem.parse} reads.
    *
    * @throws TypeError where `x` is no `LatticeSystem`.
    * @example
@@ -578,9 +583,8 @@ export const LatticeSystem: {
    */
   format(x: LatticeSystem): string;
   /**
-   * The member whose text form {@link LatticeSystem.format} writes, read in any case, spaces around
-   * it allowed, and the second name that the table prints beside it, `anorthic` for the triclinic
-   * system.
+   * Reads the name, such as `rhombohedral`, and `anorthic` for the triclinic system, in any case
+   * and with white space around it.
    *
    * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
    * any other text.
@@ -603,13 +607,13 @@ export const LatticeSystem: {
 });
 
 /**
- * The 4 lattice systems of the plane, by the names of their variants (ITA 2016 § 1.3.4.4.2,
- * p. 39): the names under which ITA 2016 Table 1.3.3.1 (p. 29, column "Lattice") classifies the
- * lattices of the plane, and ITC Vol. E (2010) Table 1.2.1.1 (p. 6, column "Two-dimensional
- * Bravais system", the former name of the lattice systems) the lattices of the layer groups.
+ * A lattice system of the plane: the Bravais lattices that have the same point symmetry, the
+ * holohedry.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/lattices/enum.PlaneLatticeSystem.html |
- * PlaneLatticeSystem} of the crate.
+ * A crystal of the plane is classified by its own symmetry, in a {@link PlaneCrystalSystem}; it has
+ * a lattice of the lattice system of the same name. A string such as `'Rectangular'`;
+ * {@link PlaneLatticeSystem.parse} makes it from its name, `rectangular`.
+ *
  * @example
  * ```ts
  * import { PlaneLatticeSystem } from 'symcrys';
@@ -620,11 +624,10 @@ export const LatticeSystem: {
  */
 export type PlaneLatticeSystem = 'Oblique' | 'Rectangular' | 'Square' | 'Hexagonal';
 
-/** The functions of {@link PlaneLatticeSystem}, each the crate's. */
+/** The functions of {@link PlaneLatticeSystem}. */
 export const PlaneLatticeSystem: {
   /**
-   * The 4 lattice systems of the plane, in the order of their holohedries in ITA 2016 Table
-   * 3.1.1.1 (p. 699).
+   * The four lattice systems, from oblique to hexagonal.
    *
    * @example
    * ```ts
@@ -635,7 +638,7 @@ export const PlaneLatticeSystem: {
    */
   readonly ALL: readonly PlaneLatticeSystem[];
   /**
-   * The Bravais lattices of the lattice system, in the order of {@link PlaneBravaisLattice.ALL}.
+   * The Bravais lattices of the system, such as `op` and `oc` of the rectangular one.
    *
    * @throws TypeError where `x` is no `PlaneLatticeSystem`.
    * @example
@@ -647,7 +650,7 @@ export const PlaneLatticeSystem: {
    */
   bravaisLattices(x: PlaneLatticeSystem): readonly PlaneBravaisLattice[];
   /**
-   * Compares two lattice systems of the plane in the order of `ALL`: -1, 0 or 1.
+   * Compares two lattice systems in the order of {@link PlaneLatticeSystem.ALL}: -1, 0 or 1.
    *
    * @throws TypeError where `a` or `b` is no `PlaneLatticeSystem`.
    * @example
@@ -659,9 +662,7 @@ export const PlaneLatticeSystem: {
    */
   compare(a: PlaneLatticeSystem, b: PlaneLatticeSystem): -1 | 0 | 1;
   /**
-   * The holohedry, the point symmetry of the lattices of the system (ITA 2016 § 1.3.4.4.2,
-   * p. 39; Table 3.1.1.1, p. 699): of the plane point groups that act on the lattices of the
-   * system, the one of the highest order.
+   * The holohedry, the point symmetry of the lattices of the system: `2`, `2mm`, `4mm` or `6mm`.
    *
    * @throws TypeError where `x` is no `PlaneLatticeSystem`.
    * @example
@@ -674,9 +675,8 @@ export const PlaneLatticeSystem: {
    */
   holohedry(x: PlaneLatticeSystem): PlanePointGroup;
   /**
-   * The text form, `oblique`, `rectangular`, `square` or `hexagonal`, the name under which ITA 2016
-   * Table 1.3.3.1 (p. 29) classifies the lattices of the plane, in lower case, which {@link
-   * PlaneLatticeSystem.parse} reads.
+   * Writes the name in lower case, `oblique`, `rectangular`, `square` or `hexagonal`, which
+   * {@link PlaneLatticeSystem.parse} reads.
    *
    * @throws TypeError where `x` is no `PlaneLatticeSystem`.
    * @example
@@ -688,8 +688,7 @@ export const PlaneLatticeSystem: {
    */
   format(x: PlaneLatticeSystem): string;
   /**
-   * The member whose text form {@link PlaneLatticeSystem.format} writes, read in any case, spaces
-   * around it allowed; print gives no second name of a lattice system of the plane.
+   * Reads the name, such as `rectangular`, in any case and with white space around it.
    *
    * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
    * any other text.
@@ -717,11 +716,14 @@ export const PlaneLatticeSystem: {
 });
 
 /**
- * A monoclinic cell choice, 1 (the standard), 2 or 3, by the name of its variant (ITA 2016
- * § 1.5.4.3 and Table 1.5.1.1, p. 77).
+ * One of the three choices of the edges normal to the unique axis of a monoclinic cell, numbered 1
+ * (the standard), 2 and 3.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/lattices/enum.CellChoice.html |
- * CellChoice} of the crate.
+ * They give the centred lattice `mS` a cell of another centring each: C, A and I with unique axis
+ * b; A, B and I with unique axis c; B, C and I with unique axis a. A string, `'One'`, `'Two'` or
+ * `'Three'`; {@link CellChoice.from} makes it from its number, {@link CellChoice.parse} from the
+ * number as a text.
+ *
  * @example
  * ```ts
  * import { CellChoice } from 'symcrys';
@@ -732,7 +734,7 @@ export const PlaneLatticeSystem: {
  */
 export type CellChoice = 'One' | 'Two' | 'Three';
 
-/** The functions of {@link CellChoice}, each the crate's. */
+/** The functions of {@link CellChoice}. */
 export const CellChoice: {
   /**
    * The three cell choices, 1, 2 and 3.
@@ -746,7 +748,7 @@ export const CellChoice: {
    */
   readonly ALL: readonly CellChoice[];
   /**
-   * The number of the cell choice, 1, 2 or 3.
+   * The number: 1, 2 or 3.
    *
    * @throws TypeError where `x` is no `CellChoice`.
    * @example
@@ -758,12 +760,9 @@ export const CellChoice: {
    */
   number(x: CellChoice): number;
   /**
-   * The cell choice of a number 1, 2 or 3.
+   * The cell choice of the number 1, 2 or 3.
    *
-   * @throws TypeError where `n` is no integer; a {@link SymcrysError} of the kind `Overflow` for an
-   * integer beyond ±(2⁵³ − 1); for any other integer than 1, 2 and 3 an error whose text names the
-   * cell choices 1, 2 and 3: a {@link SymcrysError} of the kind `InvalidInput` where the crate reads
-   * the number, a `RangeError` otherwise.
+   * @throws TypeError where `n` is no integer; a `RangeError` for any other integer.
    * @example
    * ```ts
    * import { CellChoice } from 'symcrys';
@@ -773,7 +772,7 @@ export const CellChoice: {
    */
   from(n: number): CellChoice;
   /**
-   * The text form, the number, which {@link CellChoice.parse} reads.
+   * Writes the number, `1`, `2` or `3`, which {@link CellChoice.parse} reads.
    *
    * @throws TypeError where `x` is no `CellChoice`.
    * @example
@@ -785,7 +784,7 @@ export const CellChoice: {
    */
   format(x: CellChoice): string;
   /**
-   * The cell choice of `1`, `2` or `3`, spaces around it allowed.
+   * Reads the number, `1`, `2` or `3`, with white space around it.
    *
    * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
    * any other text.
@@ -818,10 +817,13 @@ export const CellChoice: {
 });
 
 /**
- * The unique axis of a monoclinic setting, a, b (the standard) or c, by the name of its variant.
+ * The unique axis of a monoclinic cell, the one along the twofold axis or normal to the mirror
+ * plane: a, b (the standard) or c.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/lattices/enum.UniqueAxis.html |
- * UniqueAxis} of the crate.
+ * It selects a setting of a monoclinic group (`settingWith({ uniqueAxis })`) and a cell of a
+ * monoclinic lattice ({@link MonoclinicCell}). A string, `'A'`, `'B'` or `'C'`;
+ * {@link UniqueAxis.parse} makes it from its letter, `c`.
+ *
  * @example
  * ```ts
  * import { UniqueAxis } from 'symcrys';
@@ -832,7 +834,7 @@ export const CellChoice: {
  */
 export type UniqueAxis = 'A' | 'B' | 'C';
 
-/** The functions of {@link UniqueAxis}, each the crate's. */
+/** The functions of {@link UniqueAxis}. */
 export const UniqueAxis: {
   /**
    * The three unique axes, a, b and c.
@@ -846,7 +848,7 @@ export const UniqueAxis: {
    */
   readonly ALL: readonly UniqueAxis[];
   /**
-   * The letter of the axis, `a`, `b` or `c`.
+   * The letter: `a`, `b` or `c`.
    *
    * @throws TypeError where `x` is no `UniqueAxis`.
    * @example
@@ -858,7 +860,7 @@ export const UniqueAxis: {
    */
   letter(x: UniqueAxis): string;
   /**
-   * The text form, the letter, which {@link UniqueAxis.parse} reads.
+   * Writes the letter, `a`, `b` or `c`, which {@link UniqueAxis.parse} reads.
    *
    * @throws TypeError where `x` is no `UniqueAxis`.
    * @example
@@ -870,7 +872,7 @@ export const UniqueAxis: {
    */
   format(x: UniqueAxis): string;
   /**
-   * The axis of `a`, `b` or `c`, in any case, spaces around it allowed.
+   * Reads the letter, `a`, `b` or `c`, in any case and with white space around it.
    *
    * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
    * any other text.
@@ -883,7 +885,7 @@ export const UniqueAxis: {
    */
   parse(text: string): UniqueAxis;
   /**
-   * The standard, b.
+   * The standard, unique axis b.
    *
    * @example
    * ```ts
@@ -902,11 +904,13 @@ export const UniqueAxis: {
 });
 
 /**
- * The six settings of an orthorhombic cell, by the names of their variants, written as ITA
- * writes them, `abc`, `ba-c`, `cab`, `-cba`, `bca`, `a-cb` (ITA 2016 Table 1.5.1.1, pp. 77–78).
+ * One of the six ways to name the axes of an orthorhombic cell.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/lattices/enum.OrthorhombicSetting.html |
- * OrthorhombicSetting} of the crate.
+ * Its symbol gives the new axes a′, b′, c′ in the standard axes a, b, c, a reversed one with `-`:
+ * `cab` is a′ = c, b′ = a, c′ = b, and `ba-c` is a′ = b, b′ = a, c′ = −c. A string, such as
+ * `'BaMinusC'` for `ba-c`; {@link OrthorhombicSetting.symbol} gives the symbol,
+ * {@link OrthorhombicSetting.parse} reads it.
+ *
  * @example
  * ```ts
  * import { OrthorhombicSetting } from 'symcrys';
@@ -917,10 +921,10 @@ export const UniqueAxis: {
  */
 export type OrthorhombicSetting = 'Abc' | 'BaMinusC' | 'Cab' | 'MinusCba' | 'Bca' | 'AMinusCb';
 
-/** The functions of {@link OrthorhombicSetting}, each the crate's. */
+/** The functions of {@link OrthorhombicSetting}. */
 export const OrthorhombicSetting: {
   /**
-   * The six settings, in the order of ITA.
+   * The six settings, the standard `abc` first.
    *
    * @example
    * ```ts
@@ -931,8 +935,7 @@ export const OrthorhombicSetting: {
    */
   readonly ALL: readonly OrthorhombicSetting[];
   /**
-   * The basis of the setting in the standard one, its vectors as columns (`ba-c`: a′ = b,
-   * b′ = a, c′ = −c).
+   * The matrix whose columns are the axes a′, b′, c′ of the setting in the standard axes a, b, c.
    *
    * @throws TypeError where `x` is no `OrthorhombicSetting`.
    * @example
@@ -944,7 +947,7 @@ export const OrthorhombicSetting: {
    */
   basis(x: OrthorhombicSetting): readonly (readonly number[])[];
   /**
-   * The symbol of the setting, such as `cab`.
+   * The symbol, such as `ba-c`.
    *
    * @throws TypeError where `x` is no `OrthorhombicSetting`.
    * @example
@@ -956,7 +959,7 @@ export const OrthorhombicSetting: {
    */
   symbol(x: OrthorhombicSetting): string;
   /**
-   * The text form, the symbol, which {@link OrthorhombicSetting.parse} reads.
+   * Writes the setting as its symbol, which {@link OrthorhombicSetting.parse} reads.
    *
    * @throws TypeError where `x` is no `OrthorhombicSetting`.
    * @example
@@ -968,8 +971,8 @@ export const OrthorhombicSetting: {
    */
   format(x: OrthorhombicSetting): string;
   /**
-   * The setting of a symbol such as `ba-c`, in any case, spaces around it allowed; its `-` is a
-   * sign, for which no space stands.
+   * Reads the symbol, such as `ba-c`, in any case and with white space around it, but none in place
+   * of its `-`, which is a sign.
    *
    * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
    * any other text.
@@ -1004,11 +1007,14 @@ export const OrthorhombicSetting: {
 });
 
 /**
- * The setting of a rhombohedral lattice on hexagonal axes, obverse (the standard) or reverse
- * (ITA 2016 Table 1.5.1.1, p. 78), by the name of its variant.
+ * How the triple hexagonal cell of a rhombohedral lattice `hR` is centred: obverse (the standard)
+ * or reverse.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/lattices/enum.RhombohedralSetting.html |
- * RhombohedralSetting} of the crate.
+ * The obverse cell has lattice points at 0, 0, 0; 2/3, 1/3, 1/3 and 1/3, 2/3, 2/3, the reverse one,
+ * with the axes −a, −b, c of the obverse cell, at 0, 0, 0; 1/3, 2/3, 1/3 and 2/3, 1/3, 2/3. A
+ * string, `'Obverse'` or `'Reverse'`; {@link RhombohedralSetting.parse} makes it from its name,
+ * `reverse`.
+ *
  * @example
  * ```ts
  * import { RhombohedralSetting } from 'symcrys';
@@ -1019,7 +1025,7 @@ export const OrthorhombicSetting: {
  */
 export type RhombohedralSetting = 'Obverse' | 'Reverse';
 
-/** The functions of {@link RhombohedralSetting}, each the crate's. */
+/** The functions of {@link RhombohedralSetting}. */
 export const RhombohedralSetting: {
   /**
    * The two settings, obverse and reverse.
@@ -1033,8 +1039,7 @@ export const RhombohedralSetting: {
    */
   readonly ALL: readonly RhombohedralSetting[];
   /**
-   * The text form, `obverse` or `reverse`, which {@link RhombohedralSetting.parse}
-   * reads.
+   * Writes `obverse` or `reverse`, which {@link RhombohedralSetting.parse} reads.
    *
    * @throws TypeError where `x` is no `RhombohedralSetting`.
    * @example
@@ -1046,7 +1051,7 @@ export const RhombohedralSetting: {
    */
   format(x: RhombohedralSetting): string;
   /**
-   * The setting of `obverse` or `reverse`, in any case, spaces around it allowed.
+   * Reads `obverse` or `reverse`, in any case and with white space around it.
    *
    * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
    * any other text.
@@ -1078,11 +1083,13 @@ export const RhombohedralSetting: {
 });
 
 /**
- * A triple hexagonal cell R₁, R₂ or R₃ of a rhombohedral lattice (ITA 2016 Table 1.5.1.1,
- * p. 78), by the name of its variant.
+ * One of the three triple hexagonal cells R₁, R₂, R₃ of a rhombohedral lattice `hR`, which have the
+ * axis c in common.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/lattices/enum.TripleHexagonalCell.html |
- * TripleHexagonalCell} of the crate.
+ * In the axes of R₁ (the standard), R₂ has a′ = b, b′ = −a − b and R₃ a′ = −a − b, b′ = a. Whether
+ * the cell is obverse or reverse, a {@link RhombohedralSetting} says. A string, `'R1'`, `'R2'` or
+ * `'R3'`; {@link TripleHexagonalCell.parse} makes it from its name, `R1`.
+ *
  * @example
  * ```ts
  * import { TripleHexagonalCell } from 'symcrys';
@@ -1093,10 +1100,10 @@ export const RhombohedralSetting: {
  */
 export type TripleHexagonalCell = 'R1' | 'R2' | 'R3';
 
-/** The functions of {@link TripleHexagonalCell}, each the crate's. */
+/** The functions of {@link TripleHexagonalCell}. */
 export const TripleHexagonalCell: {
   /**
-   * The three triple hexagonal cells R₁, R₂, R₃ of an `hR` lattice.
+   * The three cells, R₁, R₂ and R₃.
    *
    * @example
    * ```ts
@@ -1118,8 +1125,7 @@ export const TripleHexagonalCell: {
    */
   default(): TripleHexagonalCell;
   /**
-   * The text form, the symbol of ITA 2016 Table 1.5.1.1 (p. 78) in ASCII: `R1`, `R2` or `R3`, which
-   * {@link TripleHexagonalCell.parse} reads.
+   * Writes `R1`, `R2` or `R3`, which {@link TripleHexagonalCell.parse} reads.
    *
    * @throws TypeError where `x` is no `TripleHexagonalCell`.
    * @example
@@ -1131,8 +1137,8 @@ export const TripleHexagonalCell: {
    */
   format(x: TripleHexagonalCell): string;
   /**
-   * The member whose text form {@link TripleHexagonalCell.format} writes, read in any case, spaces
-   * around it allowed, and with the subscript of print (`R₁`).
+   * Reads `R1`, `R2` or `R3`, in any case and with white space around it, the number also as a
+   * subscript (`R₁`).
    *
    * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
    * any other text.
@@ -1153,11 +1159,13 @@ export const TripleHexagonalCell: {
 });
 
 /**
- * A cell of a primitive tetragonal lattice: the conventional one, or the C-centred cells C₁, C₂
- * (ITA 2016 Table 1.5.1.1, p. 78), by the name of its variant.
+ * A cell of a primitive tetragonal lattice `tP`: the conventional cell, or a C-centred cell C₁ or
+ * C₂ of twice its volume.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/lattices/enum.PrimitiveTetragonalCell.html |
- * PrimitiveTetragonalCell} of the crate.
+ * C₁ has the axes a′ = a − b, b′ = a + b, c′ = c, C₂ a′ = a + b, b′ = −a + b, c′ = c. A string,
+ * `'Conventional'`, `'C1'` or `'C2'`; {@link PrimitiveTetragonalCell.parse} makes it from its name,
+ * `conventional` or `C1`.
+ *
  * @example
  * ```ts
  * import { PrimitiveTetragonalCell } from 'symcrys';
@@ -1168,10 +1176,10 @@ export const TripleHexagonalCell: {
  */
 export type PrimitiveTetragonalCell = 'Conventional' | 'C1' | 'C2';
 
-/** The functions of {@link PrimitiveTetragonalCell}, each the crate's. */
+/** The functions of {@link PrimitiveTetragonalCell}. */
 export const PrimitiveTetragonalCell: {
   /**
-   * The three cells of a `tP` lattice, in the order of the variants.
+   * The three cells, the conventional one first.
    *
    * @example
    * ```ts
@@ -1193,8 +1201,7 @@ export const PrimitiveTetragonalCell: {
    */
   default(): PrimitiveTetragonalCell;
   /**
-   * The text form, `conventional`, or the symbol of ITA 2016 Table 1.5.1.1 (p. 78) in ASCII: `C1`
-   * or `C2`, which {@link PrimitiveTetragonalCell.parse} reads.
+   * Writes `conventional`, `C1` or `C2`, which {@link PrimitiveTetragonalCell.parse} reads.
    *
    * @throws TypeError where `x` is no `PrimitiveTetragonalCell`.
    * @example
@@ -1206,8 +1213,8 @@ export const PrimitiveTetragonalCell: {
    */
   format(x: PrimitiveTetragonalCell): string;
   /**
-   * The member whose text form {@link PrimitiveTetragonalCell.format} writes, read in any case,
-   * spaces around it allowed, and with the subscript of print (`C₁`).
+   * Reads `conventional`, `C1` or `C2`, in any case and with white space around it, the number also
+   * as a subscript (`C₁`).
    *
    * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
    * any other text.
@@ -1229,11 +1236,14 @@ export const PrimitiveTetragonalCell: {
 });
 
 /**
- * A cell of a body-centred tetragonal lattice: the conventional one, the F-centred cells F₁, F₂
- * (ITA 2016 Table 1.5.1.1, p. 78), or the primitive one, by the name of its variant.
+ * A cell of a body-centred tetragonal lattice `tI`: the conventional cell, an F-centred cell F₁ or
+ * F₂ of twice its volume, or a primitive cell.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/lattices/enum.BodyCentredTetragonalCell.html |
- * BodyCentredTetragonalCell} of the crate.
+ * F₁ has the axes a′ = a − b, b′ = a + b, c′ = c, F₂ a′ = a + b, b′ = −a + b, c′ = c; the primitive
+ * cell has a′ = (−a + b + c)/2, b′ = (a − b + c)/2, c′ = (a + b − c)/2. A string, `'Conventional'`,
+ * `'F1'`, `'F2'` or `'Primitive'`; {@link BodyCentredTetragonalCell.parse} makes it from its name,
+ * `conventional` or `F1`.
+ *
  * @example
  * ```ts
  * import { BodyCentredTetragonalCell } from 'symcrys';
@@ -1244,10 +1254,10 @@ export const PrimitiveTetragonalCell: {
  */
 export type BodyCentredTetragonalCell = 'Conventional' | 'F1' | 'F2' | 'Primitive';
 
-/** The functions of {@link BodyCentredTetragonalCell}, each the crate's. */
+/** The functions of {@link BodyCentredTetragonalCell}. */
 export const BodyCentredTetragonalCell: {
   /**
-   * The four cells of a `tI` lattice, in the order of the variants.
+   * The four cells, the conventional one first.
    *
    * @example
    * ```ts
@@ -1269,8 +1279,8 @@ export const BodyCentredTetragonalCell: {
    */
   default(): BodyCentredTetragonalCell;
   /**
-   * The text form, `conventional` or `primitive`, or the symbol of ITA 2016 Table 1.5.1.1 (p. 78)
-   * in ASCII: `F1` or `F2`, which {@link BodyCentredTetragonalCell.parse} reads.
+   * Writes `conventional`, `F1`, `F2` or `primitive`, which {@link BodyCentredTetragonalCell.parse}
+   * reads.
    *
    * @throws TypeError where `x` is no `BodyCentredTetragonalCell`.
    * @example
@@ -1282,8 +1292,8 @@ export const BodyCentredTetragonalCell: {
    */
   format(x: BodyCentredTetragonalCell): string;
   /**
-   * The member whose text form {@link BodyCentredTetragonalCell.format} writes, read in any case,
-   * spaces around it allowed, and with the subscript of print (`F₁`).
+   * Reads `conventional`, `F1`, `F2` or `primitive`, in any case and with white space around it,
+   * the number also as a subscript (`F₁`).
    *
    * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
    * any other text.
@@ -1306,12 +1316,19 @@ export const BodyCentredTetragonalCell: {
 });
 
 /**
- * A cell of a hexagonal lattice: the conventional one, the orthohexagonal centred cells C₁ to C₃,
- * the triple hexagonal cells H₁ to H₃, or the rhombohedral cells D₁, D₂ (ITA 2016 Table 1.5.1.1,
- * p. 79), by the name of its variant.
+ * A cell of a hexagonal lattice `hP`: the conventional cell, or one of the larger cells C₁ to C₃,
+ * H₁ to H₃, D₁ and D₂.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/lattices/enum.HexagonalCell.html |
- * HexagonalCell} of the crate.
+ * - C₁, C₂ and C₃ are orthohexagonal, C-centred with right angles, and have c′ = c:
+ *   C₁ a′ = a, b′ = a + 2b; C₂ a′ = a + b, b′ = −a + b; C₃ a′ = b, b′ = −2a − b.
+ * - H₁, H₂ and H₃ are triple hexagonal and have c′ = c:
+ *   H₁ a′ = a − b, b′ = a + 2b; H₂ a′ = 2a + b, b′ = −a + b; H₃ a′ = a + 2b, b′ = −2a − b.
+ * - D₁ and D₂ are triple rhombohedral:
+ *   D₁ a′ = a + c, b′ = b + c, c′ = −a − b + c; D₂ a′ = −a + c, b′ = −b + c, c′ = a + b + c.
+ *
+ * A string such as `'Conventional'` or `'H1'`; {@link HexagonalCell.parse} makes it from its name,
+ * `conventional` or `H1`.
+ *
  * @example
  * ```ts
  * import { HexagonalCell } from 'symcrys';
@@ -1322,10 +1339,10 @@ export const BodyCentredTetragonalCell: {
  */
 export type HexagonalCell = 'Conventional' | 'C1' | 'C2' | 'C3' | 'H1' | 'H2' | 'H3' | 'D1' | 'D2';
 
-/** The functions of {@link HexagonalCell}, each the crate's. */
+/** The functions of {@link HexagonalCell}. */
 export const HexagonalCell: {
   /**
-   * The nine cells of an `hP` lattice, in the order of the variants.
+   * The nine cells, the conventional one first.
    *
    * @example
    * ```ts
@@ -1347,8 +1364,8 @@ export const HexagonalCell: {
    */
   default(): HexagonalCell;
   /**
-   * The text form, `conventional`, or the symbol of ITA 2016 Table 1.5.1.1 (pp. 78–79) in ASCII:
-   * `C1` to `C3`, `H1` to `H3`, `D1` or `D2`, which {@link HexagonalCell.parse} reads.
+   * Writes `conventional`, `C1` to `C3`, `H1` to `H3`, `D1` or `D2`, which
+   * {@link HexagonalCell.parse} reads.
    *
    * @throws TypeError where `x` is no `HexagonalCell`.
    * @example
@@ -1360,8 +1377,8 @@ export const HexagonalCell: {
    */
   format(x: HexagonalCell): string;
   /**
-   * The member whose text form {@link HexagonalCell.format} writes, read in any case, spaces around
-   * it allowed, and with the subscript of print (`H₁`).
+   * Reads `conventional`, `C1` to `C3`, `H1` to `H3`, `D1` or `D2`, in any case and with white
+   * space around it, the number also as a subscript (`H₁`).
    *
    * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
    * any other text.
@@ -1381,11 +1398,13 @@ export const HexagonalCell: {
 });
 
 /**
- * A cell of a centred cubic lattice: the conventional one or the primitive one (ITA 2016 Table
- * 1.5.1.1, p. 77), by the name of its variant.
+ * A cell of a centred cubic lattice, `cI` or `cF`: the conventional cell or a primitive cell.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/lattices/enum.CentredCubicCell.html |
- * CentredCubicCell} of the crate.
+ * The primitive cell has for `cI` the axes a′ = (−a + b + c)/2, b′ = (a − b + c)/2,
+ * c′ = (a + b − c)/2, for `cF` a′ = (b + c)/2, b′ = (a + c)/2, c′ = (a + b)/2. A string,
+ * `'Conventional'` or `'Primitive'`; {@link CentredCubicCell.parse} makes it from its name,
+ * `primitive`.
+ *
  * @example
  * ```ts
  * import { CentredCubicCell } from 'symcrys';
@@ -1396,10 +1415,10 @@ export const HexagonalCell: {
  */
 export type CentredCubicCell = 'Conventional' | 'Primitive';
 
-/** The functions of {@link CentredCubicCell}, each the crate's. */
+/** The functions of {@link CentredCubicCell}. */
 export const CentredCubicCell: {
   /**
-   * The two cells of a `cI` or `cF` lattice, conventional and primitive.
+   * The two cells, conventional and primitive.
    *
    * @example
    * ```ts
@@ -1421,7 +1440,7 @@ export const CentredCubicCell: {
    */
   default(): CentredCubicCell;
   /**
-   * The text form, `conventional` or `primitive`, which {@link CentredCubicCell.parse} reads.
+   * Writes `conventional` or `primitive`, which {@link CentredCubicCell.parse} reads.
    *
    * @throws TypeError where `x` is no `CentredCubicCell`.
    * @example
@@ -1433,8 +1452,7 @@ export const CentredCubicCell: {
    */
   format(x: CentredCubicCell): string;
   /**
-   * The member whose text form {@link CentredCubicCell.format} writes, read in any case, spaces
-   * around it allowed.
+   * Reads `conventional` or `primitive`, in any case and with white space around it.
    *
    * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
    * any other text.
@@ -1454,11 +1472,8 @@ export const CentredCubicCell: {
 });
 
 /**
- * A cell of a monoclinic lattice: its unique axis and cell choice. It has no text form: print
- * gives no symbol for all of its cells, and the crate makes up none.
+ * A cell of a monoclinic lattice, given by its unique axis and its cell choice.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/lattices/struct.MonoclinicCell.html |
- * MonoclinicCell} of the crate.
  * @example
  * ```ts
  * import type { MonoclinicCell } from 'symcrys';
@@ -1468,13 +1483,13 @@ export const CentredCubicCell: {
  * ```
  */
 export interface MonoclinicCell {
-  /** The unique axis, standard b. */
+  /** The unique axis. */
   readonly uniqueAxis: UniqueAxis;
-  /** The cell choice, standard 1. */
+  /** The cell choice. */
   readonly cellChoice: CellChoice;
 }
 
-/** The functions of {@link MonoclinicCell}, each the crate's. */
+/** The functions of {@link MonoclinicCell}. */
 export const MonoclinicCell: {
   /**
    * The standard cell, unique axis b and cell choice 1.
@@ -1492,12 +1507,13 @@ export const MonoclinicCell: {
 });
 
 /**
- * A cell of a centred orthorhombic lattice: the conventional cell in one of the six settings, or
- * the primitive cell (ITA 2016 Table 1.5.1.1, p. 77). Its variants are told apart by `kind`. It
- * has no text form: print gives no symbol for all of its cells, and the crate makes up none.
+ * A cell of a centred orthorhombic lattice, `oI` or `oF`: the conventional cell in one of the six
+ * settings, or a primitive cell.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/lattices/enum.CentredOrthorhombicCell.html |
- * CentredOrthorhombicCell} of the crate.
+ * The primitive cell is that of the setting `abc`: for `oI` a′ = (−a + b + c)/2,
+ * b′ = (a − b + c)/2, c′ = (a + b − c)/2, for `oF` a′ = (b + c)/2, b′ = (a + c)/2, c′ = (a + b)/2.
+ * The `kind` of the object tells the two apart.
+ *
  * @example
  * ```ts
  * import type { CentredOrthorhombicCell } from 'symcrys';
@@ -1514,11 +1530,11 @@ export type CentredOrthorhombicCell =
       readonly orthorhombicSetting: OrthorhombicSetting;
     }
   | {
-      /** The primitive cell. */
+      /** The primitive cell of the setting `abc`. */
       readonly kind: 'Primitive';
     };
 
-/** The functions of {@link CentredOrthorhombicCell}, each the crate's. */
+/** The functions of {@link CentredOrthorhombicCell}. */
 export const CentredOrthorhombicCell: {
   /**
    * The standard cell, the conventional one in the setting `abc`.
@@ -1537,13 +1553,23 @@ export const CentredOrthorhombicCell: {
 });
 
 /**
- * A cell of a rhombohedral lattice: the primitive rhombohedral cell, a triple hexagonal cell in
- * the obverse or the reverse setting, or a monoclinic cell C₁ to C₃, A₁ to A₃ (ITA 2016 Table
- * 1.5.1.1, pp. 78–80). Its variants are told apart by `kind`. It has no text form: print gives
- * no symbol for all of its cells, and the crate makes up none.
+ * A cell of a rhombohedral lattice `hR`: the primitive cell of rhombohedral axes, a triple
+ * hexagonal cell R₁ to R₃, or a centred monoclinic cell C₁ to C₃, A₁ to A₃.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/lattices/enum.RhombohedralCell.html |
- * RhombohedralCell} of the crate.
+ * In the axes a, b, c of the triple hexagonal cell R₁, obverse, the primitive cell has
+ * a′ = (2a + b + c)/3, b′ = (−a + b + c)/3, c′ = (−a − 2b + c)/3, and the C-centred cells with
+ * unique axis b have c′ = c and
+ *
+ * - C₁: a′ = (2a + b − 2c)/3, b′ = b;
+ * - C₂: a′ = (−a + b − 2c)/3, b′ = −a − b;
+ * - C₃: a′ = (−a − 2b − 2c)/3, b′ = a.
+ *
+ * The A-centred cells A₁ to A₃, with unique axis c, are C₁ to C₃ with the axes c′, a′, b′. ITA
+ * calls the three cells of a centring cell choices 1 to 3; unlike those of a {@link CellChoice},
+ * they are centred alike.
+ *
+ * The `kind` of the object tells the cells apart.
+ *
  * @example
  * ```ts
  * import type { RhombohedralCell } from 'symcrys';
@@ -1554,46 +1580,48 @@ export const CentredOrthorhombicCell: {
  */
 export type RhombohedralCell =
   | {
-      /** The primitive rhombohedral cell. */
+      /** The primitive cell of rhombohedral axes. */
       readonly kind: 'Rhombohedral';
     }
   | {
-      /** A triple hexagonal cell in a setting. */
+      /** A triple hexagonal cell, obverse or reverse. */
       readonly kind: 'Hexagonal';
-      /** The cell. */
+      /** The cell, R₁, R₂ or R₃. */
       readonly tripleHexagonalCell: TripleHexagonalCell;
-      /** The setting. */
+      /** Whether it is obverse or reverse. */
       readonly rhombohedralSetting: RhombohedralSetting;
     }
   | {
-      /** The monoclinic cell C₁. */
+      /** The C-centred monoclinic cell C₁, unique axis b: a′ = (2a + b − 2c)/3, b′ = b, c′ = c. */
       readonly kind: 'C1';
     }
   | {
-      /** The monoclinic cell C₂. */
+      /**
+       * The C-centred monoclinic cell C₂, unique axis b: a′ = (−a + b − 2c)/3, b′ = −a − b, c′ = c.
+       */
       readonly kind: 'C2';
     }
   | {
-      /** The monoclinic cell C₃. */
+      /** The C-centred monoclinic cell C₃, unique axis b: a′ = (−a − 2b − 2c)/3, b′ = a, c′ = c. */
       readonly kind: 'C3';
     }
   | {
-      /** The monoclinic cell A₁. */
+      /** The A-centred monoclinic cell A₁, unique axis c: the axes c′, a′, b′ of C₁. */
       readonly kind: 'A1';
     }
   | {
-      /** The monoclinic cell A₂. */
+      /** The A-centred monoclinic cell A₂, unique axis c: the axes c′, a′, b′ of C₂. */
       readonly kind: 'A2';
     }
   | {
-      /** The monoclinic cell A₃. */
+      /** The A-centred monoclinic cell A₃, unique axis c: the axes c′, a′, b′ of C₃. */
       readonly kind: 'A3';
     };
 
-/** The functions of {@link RhombohedralCell}, each the crate's. */
+/** The functions of {@link RhombohedralCell}. */
 export const RhombohedralCell: {
   /**
-   * The standard cell, the triple hexagonal cell R₁ in the obverse setting.
+   * The standard cell, the triple hexagonal cell R₁, obverse.
    *
    * @example
    * ```ts
@@ -1608,14 +1636,16 @@ export const RhombohedralCell: {
 });
 
 /**
- * A cell of a Bravais lattice of three dimensions: the variant is the lattice, its field the
- * cell, named after its type; the variants are told apart by `kind`. Each cell has its basis in
- * the conventional cell of the standard setting, and the change from one cell to another is
- * computed exactly (ITA 2016 Table 1.5.1.1, pp. 77–80). It has no text form: print gives no
- * symbol for all of its cells, and the crate makes up none.
+ * A cell of a Bravais lattice of space: it names the lattice and one of its usual cells.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/lattices/enum.LatticeCell.html |
- * LatticeCell} of the crate.
+ * One lattice is described in many cells, the conventional one, primitive ones and larger ones;
+ * {@link LatticeCell.changeTo} gives the change of coordinates from one to another. The `kind` of
+ * the object is the lattice, its other property the cell; {@link BravaisLattice.conventionalCell}
+ * gives the conventional cell of a lattice.
+ *
+ * Printed source: ITA 2016 Table 1.5.1.1 (pp. 77–80), which prints the main changes; the cell R
+ * from which it gives the monoclinic cells of `hR` is R₁, obverse.
+ *
  * @example
  * ```ts
  * import { LatticeCell } from 'symcrys';
@@ -1706,7 +1736,7 @@ export type LatticeCell =
       readonly centredCubicCell: CentredCubicCell;
     };
 
-/** The functions of {@link LatticeCell}, each the crate's. */
+/** The functions of {@link LatticeCell}. */
 export const LatticeCell: {
   /**
    * The Bravais lattice of the cell.
@@ -1721,23 +1751,26 @@ export const LatticeCell: {
    */
   lattice(x: LatticeCell): BravaisLattice;
   /**
-   * The basis of the cell in the conventional cell of the standard setting, its vectors as
-   * columns.
+   * The basis vectors of the cell, the columns of the matrix, in the axes a, b, c of the
+   * conventional cell of the lattice in its standard setting.
    *
    * @throws TypeError where `x` is no `LatticeCell`.
    * @example
    * ```ts
    * import { LatticeCell } from 'symcrys';
    *
-   * // The primitive cell of cF: (b + c)/2, (a + c)/2, (a + b)/2 (ITA 2016 Table 1.5.1.1, p. 77).
+   * // The primitive cell of cF: (b + c)/2, (a + c)/2, (a + b)/2.
    * const basis = LatticeCell.basis({ kind: 'CF', centredCubicCell: 'Primitive' });
    * basis.map((row) => row.map(String)); // => [['0', '1/2', '1/2'], ['1/2', '0', '1/2'], ['1/2', '1/2', '0']]
    * ```
    */
   basis(x: LatticeCell): readonly (readonly Rational[])[];
   /**
-   * The change of basis from the cell `x` to the cell `to` of the same lattice, P = B⁻¹·B′ of
-   * their bases, exact.
+   * The change of coordinates from the cell `x` to the cell `to` of the same lattice, exact and
+   * with the same origin.
+   *
+   * Its linear part P gives the axes of `to` in those of `x`, (a′, b′, c′) = (a, b, c)·P; the
+   * change back is `LatticeCell.changeTo(to, x)`.
    *
    * @throws TypeError where `x` or `to` is no `LatticeCell`; a {@link SymcrysError} of the kind
    * `InvalidInput` for cells of different lattices.
@@ -1745,8 +1778,7 @@ export const LatticeCell: {
    * ```ts
    * import { LatticeCell } from 'symcrys';
    *
-   * // Primitive rhombohedral cell → triple hexagonal cell R₁, obverse (ITA 2016 Table 1.5.1.1,
-   * // row 16, p. 78).
+   * // From the primitive rhombohedral cell to the triple hexagonal cell R₁, obverse.
    * const change = LatticeCell.changeTo(
    *   { kind: 'HR', rhombohedralCell: { kind: 'Rhombohedral' } },
    *   { kind: 'HR', rhombohedralCell: { kind: 'Hexagonal', tripleHexagonalCell: 'R1', rhombohedralSetting: 'Obverse' } },

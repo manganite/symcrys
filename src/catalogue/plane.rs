@@ -510,14 +510,13 @@ impl FromStr for PlaneCrystalFamily {
     }
 }
 
-/// A lattice system of the plane: the Bravais lattices of one holohedry, four in two dimensions
-/// (ITA 2016 § 1.3.4.4.2, p. 39), which ITA names in no table of their own; in the plane the
-/// crystal families coincide with the crystal systems (ITA 2016 § 1.3.4.4.4, p. 40). The names are
-/// those under which ITA 2016 Table 1.3.3.1 (p. 29, column "Lattice") classifies the lattices of
-/// the plane by their Bravais groups, and ITC Vol. E (2010) Table 1.2.1.1 (p. 6, column
-/// "Two-dimensional Bravais system", the former name of the lattice systems) the lattices of the
-/// layer groups; ITA 2016 Table 3.1.1.1 (a) (p. 699) gives the crystal family of each holohedry.
-/// The counterpart of [`LatticeSystem`](crate::lattices::LatticeSystem) in space.
+/// A lattice system of the plane: the Bravais lattices that have the same point symmetry, the
+/// holohedry.
+///
+/// A crystal of the plane is classified by its own symmetry, in a [`PlaneCrystalSystem`]; it has a
+/// lattice of the lattice system of the same name. Made from its name, `"rectangular".parse()`.
+// ITA counts four (ITA 2016 § 1.3.4.4.2, p. 39) and names them in no table of their own; the names
+// are those of `docs/conventions.md`, "Keys", with their anchors.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[must_use]
 pub enum PlaneLatticeSystem {
@@ -532,8 +531,7 @@ pub enum PlaneLatticeSystem {
 }
 
 impl PlaneLatticeSystem {
-    /// The four lattice systems of the plane, in the order of their holohedries in ITA 2016 Table
-    /// 3.1.1.1 (a) (p. 699).
+    /// The four lattice systems, from oblique to hexagonal. `Ord` compares them in this order.
     pub const ALL: [Self; 4] = [
         Self::Oblique,
         Self::Rectangular,
@@ -541,8 +539,8 @@ impl PlaneLatticeSystem {
         Self::Hexagonal,
     ];
 
-    /// The Bravais lattices of the system (ITA 2016 Table 2.1.1.1, p. 143), in the order of
-    /// [`PlaneBravaisLattice::ALL`]. Convention data: the classification of that table.
+    /// The Bravais lattices of the system, such as `op` and `oc` of the rectangular one.
+    // Convention data: the classification of ITA 2016 Table 2.1.1.1, p. 143.
     #[must_use]
     pub const fn bravais_lattices(self) -> &'static [PlaneBravaisLattice] {
         use PlaneBravaisLattice as B;
@@ -554,10 +552,7 @@ impl PlaneLatticeSystem {
         }
     }
 
-    /// The holohedry, the point symmetry of the lattices of the system (ITA 2016 § 1.3.4.4.2,
-    /// p. 39; Table 3.1.1.1 (a), p. 699): of the plane point groups that act on the lattices of the
-    /// system ([`PlanePointGroup::lattice_systems`]), the one of the highest order: `2`, `2mm`,
-    /// `4mm`, `6mm`, the groups in full boxes of ITA 2016 Table 2.1.1.1 (p. 143).
+    /// The holohedry, the point symmetry of the lattices of the system: `2`, `2mm`, `4mm` or `6mm`.
     ///
     /// ```
     /// use symcrys::plane_point_groups::PlanePointGroup;
@@ -566,28 +561,17 @@ impl PlaneLatticeSystem {
     /// assert_eq!(PlaneLatticeSystem::Oblique.holohedry(), PlanePointGroup::_2);
     /// assert_eq!(PlaneLatticeSystem::Hexagonal.holohedry(), PlanePointGroup::_6Mm);
     /// ```
-    ///
-    /// A crystal system has no holohedry of its own, in the plane as in space, so the call does
-    /// not compile:
-    ///
-    /// ```compile_fail
-    /// use symcrys::plane_point_groups::PlaneCrystalSystem;
-    /// let _ = PlaneCrystalSystem::Square.holohedry();
-    /// ```
-    ///
-    /// # Panics
-    ///
-    /// Where no plane point group or more than one of the highest order acts on the lattices of
-    /// the system, a fault of the crate's data.
+    // Of the plane point groups that act on the lattices of the system, the one of the highest order
+    // (ITA 2016 § 1.3.4.4.2, p. 39; Table 3.1.1.1 (a), p. 699; the groups in full boxes of Table
+    // 2.1.1.1, p. 143); it panics where none or more than one is, a fault of the data of the
+    // catalogue.
     pub fn holohedry(self) -> PlanePointGroup {
         point_group::holohedry(&[self])
     }
 }
 
 impl fmt::Display for PlaneLatticeSystem {
-    /// Writes the name under which ITA 2016 Table 1.3.3.1 (p. 29) classifies the lattices of the
-    /// plane by their Bravais groups, as ITC Vol. E (2010) Table 1.2.1.1 (p. 6) the lattices of
-    /// the layer groups, in lower case: `oblique`, `rectangular`, `square` or `hexagonal`.
+    /// Writes the name in lower case: `oblique`, `rectangular`, `square` or `hexagonal`.
     ///
     /// ```
     /// use symcrys::lattices::PlaneLatticeSystem;
@@ -607,8 +591,7 @@ impl fmt::Display for PlaneLatticeSystem {
 impl FromStr for PlaneLatticeSystem {
     type Err = Error;
 
-    /// Reads the name as [`Display`](fmt::Display) writes it, in any case and with white space
-    /// around it. The two tables print no second name of a lattice system of the plane.
+    /// Reads the name, such as `rectangular`, in any case and with white space around it.
     ///
     /// ```
     /// use symcrys::lattices::PlaneLatticeSystem;
