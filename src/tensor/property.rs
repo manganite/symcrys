@@ -94,6 +94,7 @@ pub enum MagneticTensorProperty {
     Piezoelectric,
     /// A spontaneous toroidal moment: a polar vector, time-odd. It is allowed exactly where the
     /// magnetoelectric tensor need not be symmetric.
+    // ITC Vol. D § 1.5.8.1, p. 140, with its footnote 3.
     Ferrotoroidic,
     /// A spontaneous magnetization, of a ferromagnet, a ferrimagnet or a weak ferromagnet: an axial
     /// vector, time-odd.
@@ -127,6 +128,8 @@ impl MagneticTensorProperty {
     /// The piezoelectric tensor has the factor 2 as the piezoelectric d and 1 as the susceptibility
     /// of second-harmonic generation, so that the caller chooses; the tensors of the others have
     /// rank 1 or 2 and are written with their own indices.
+    // The piezoelectric d: ITC Vol. D § 1.1.4.10.3, pp. 24–25; the susceptibility: § 1.7.2.2.1.3,
+    // p. 185; Λ: eq. (1.5.7.4), p. 134 (`docs/conventions.md`, "Tensors").
     #[must_use]
     pub const fn voigt_factors(self) -> Option<&'static [VoigtFactor]> {
         match self {
