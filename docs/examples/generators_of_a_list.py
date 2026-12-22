@@ -1,5 +1,5 @@
-"""Two space groups closed from the generators that ITA 2006 selects: P4₂/mnm (p. 469) and, with
-its centring translation, Ia-3d (p. 717)."""
+"""Two space groups closed from their selected generators: P4₂/mnm and, with its centring
+translation, Ia-3d."""
 
 from symcrys import AffineGroup, SymOp
 

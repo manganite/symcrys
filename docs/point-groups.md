@@ -12,9 +12,9 @@ but that of the crystal forms, each operation with its time reversal ([Magnetic 
 groups](magnetic-point-groups.md)); a point group given by a list of its operations or by matrices
 is the subject of [Groups of your own](own-groups.md).
 
-The examples follow low-temperature α-quartz, whose space groups P3₁21 and P3₂21 (ITA 2016, p. 33)
-have the point group 32, here in its standard setting `321` with hexagonal axes, which ITA prints
-in Table 3.2.3.2 (p. 754).
+The examples follow low-temperature α-quartz, whose space groups P3₁21 and P3₂21 have the point
+group 32, here in its standard setting `321` with hexagonal axes. Its forms and its Wyckoff
+positions can be compared with ITA 2016 Table 3.2.3.2 (p. 754).
 
 ## Operations
 
@@ -104,12 +104,12 @@ face of space is `undefined` for two parallel faces. These values compare with `
 ## Site symmetry
 
 The site symmetry of a direction or a face is the group of the operations that map it onto itself,
-for a face its face symmetry (ITA 2016 § 3.2.1.2.2, p. 722). The number of directions or faces
-equivalent to it, its multiplicity, is the order of the group divided by the order of its site
-symmetry; a face is general where the identity alone maps it onto itself. The operations of a site
-symmetry form a point group of their own, which symcrys identifies as a group of the catalogue of
-the same dimension: its key, the setting whose operations they are where there is one, and a [change
-of basis](operations.md#changes-of-coordinates) that carries the standard setting of that group onto
+for a face its face symmetry. The number of directions or faces equivalent to it, its multiplicity,
+is the order of the group divided by the order of its site symmetry; a face is general where the
+identity alone maps it onto itself. The operations of a site symmetry form a point group of their
+own, which symcrys identifies as a group of the catalogue of the same dimension: its key, the
+setting whose operations they are where there is one, and a [change of
+basis](operations.md#changes-of-coordinates) that carries the standard setting of that group onto
 them, written in its text form. The change and how it is chosen where no setting has the operations
 are stated at <a href="rust/symcrys/struct.Identified.html#method.change_from_standard">the change
 of an identified group</a> and in the conventions, ["Groups of a list of
@@ -117,11 +117,11 @@ operations"](conventions.md#groups-of-a-list-of-operations).
 
 In `321`, the face (0001) is kept by the threefold axis: its face symmetry is `3`, in the setting
 `3`, and two faces, (0001) and (000-1), are equivalent. The face (11-20) is kept by the twofold axis
-along [110], with the face symmetry `2` that ITA writes `.2.` and the multiplicity 3 (Table
-3.2.3.2, p. 754); no setting of `2` has its twofold axis along that direction. The change
-`1/2(b-c),1/2(b+c),a;0,0,0` gives the basis of `321` in the basis of the standard setting of `2`, so
-that b of that setting, the twofold axis, is a + b of `321`, the direction [110]. The face (10-10)
-is general: the hexagonal prism of 32 is a form of the general position.
+along [110], with the face symmetry `2` and the multiplicity 3; no setting of `2` has its twofold
+axis along that direction. The change `1/2(b-c),1/2(b+c),a;0,0,0` gives the basis of `321` in the
+basis of the standard setting of `2`, so that b of that setting, the twofold axis, is a + b of
+`321`, the direction [110]. The face (10-10) is general: the hexagonal prism of 32 is a form of the
+general position.
 
 ```{example} face_site_symmetry
 ```
@@ -170,12 +170,11 @@ setting carried onto it. A zero vector throws a `SymcrysError` of the kind `'Zer
 ## Orbits
 
 The orbit of a direction or a face is the set of its images under the operations of the group: one
-image for each coset g·H of its site symmetry H, the given one first, in the order of the
-operations g, each with the operations that map the given one onto it. Its length is the
-multiplicity. The six faces of the orbit of (10-11) in `321` come in the order in which ITA prints
-the general faces of the class, (hkil), (ihkl), (kihl), (khi−l), (hik−l), (ikh−l) (Table 3.2.3.2,
-p. 754); each of the three faces of the orbit of (11-20) is reached by two operations, a coset of
-its site symmetry `2`.
+image for each coset g·H of its site symmetry H, the given one first, in the order of the operations
+g, each with the operations that map the given one onto it. Its length is the multiplicity. The six
+faces of the orbit of (10-11) in `321` come in the order in which ITA lists the general faces of the
+class, (hkil), (ihkl), (kihl), (khi−l), (hik−l), (ikh−l); each of the three faces of the orbit of
+(11-20) is reached by two operations, a coset of its site symmetry `2`.
 
 ```{example} face_orbit
 ```
@@ -207,37 +206,36 @@ indices into `operations()` of the setting.
 
 ### Polar directions
 
-A direction is polar where its two senses are geometrically or physically different (ITA 2016
-§ 3.2.2.1.4, p. 739): geometrically, where no operation of the group maps it onto its opposite, so
-where its orbit does not hold the opposite direction. In `321` the twofold axes [100], [010] and
-[-1-10] are polar, and the directions normal to a twofold axis, [001] and [120] among them, are
-nonpolar, as ITA Table 3.2.2.2 (p. 739) lists them; [101], in neither list, is polar. Whether the
-group is a polar class, with a direction that every operation fixes, is a property of its key
-([Families and keys, "What a key tells"](families.md#what-a-key-tells)): 32 is no polar class,
-although its twofold axes are polar directions.
+A direction is polar where its two senses are geometrically or physically different: geometrically,
+where no operation of the group maps it onto its opposite, so where its orbit does not hold the
+opposite direction. In `321` the twofold axes [100], [010] and [-1-10] are polar. A direction normal
+to a twofold axis, such as [001] or [120], is nonpolar, since the rotation about that axis reverses
+it; every other direction, such as [101], is polar. Whether the group is a polar class, with a
+direction that every operation fixes, is a property of its key ([Families and keys, "What a key
+tells"](families.md#what-a-key-tells)): 32 is no polar class, although its twofold axes are polar
+directions.
 
 ```{example} polar_directions
 ```
 
 ## Crystal forms
 
-A crystal form is the set of the faces equivalent to a face, the orbit of a face (ITA 2016
-§ 3.2.1.2.2, p. 722). symcrys lists the crystal forms of a setting as ITA prints them, in Table
-3.2.3.2 for the crystal classes and in Table 3.2.3.1 for the plane point groups: by Wyckoff position
-of crystal forms, the forms whose faces have the same face symmetry up to conjugation, the general
-position first. A position has its basic forms, those of the lowest eigensymmetry, and its limiting
-forms, which occur for restricted values of the indices and have the multiplicity and the oriented
-face symmetry of the basic form but a higher eigensymmetry (p. 723). Each form gives the letter and
-the multiplicity of its position, its oriented face-symmetry symbol and the operations of its face
+A crystal form is the set of the faces equivalent to a face, the orbit of a face. symcrys lists the
+crystal forms of a setting by Wyckoff position of crystal forms, as ITA does: a position joins the
+forms whose faces have the same face symmetry up to conjugation, and the general position comes
+first. A position has its basic forms, those of the lowest eigensymmetry, and its limiting forms,
+which occur for restricted values of the indices and have the multiplicity and the oriented face
+symmetry of the basic form but a higher eigensymmetry. Each form gives the letter and the
+multiplicity of its position, its oriented face-symmetry symbol and the operations of its face
 symmetry, its type, and the Miller indices of its first face, with letters for the indices that are
 free. ITA states no rule for the order of the limiting forms of a position or for the first face of
-a form; the rule of the crate and the exceptions it takes from print are stated in the conventions,
+a form; that of symcrys and the exceptions it takes from ITA are stated in the conventions,
 ["Crystal forms"](conventions.md#crystal-forms). The origin, which ITA lists as the position `o` of
 point forms, is no position of faces.
 
-The forms of `321` are those of ITA Table 3.2.3.2 (p. 754): in the general position `c` the
-trigonal trapezohedron with its limiting forms, the ditrigonal prism, the trigonal dipyramid, the
-rhombohedron and the hexagonal prism; in `b` the trigonal prism and in `a` the pinacoid.
+The forms of `321` are in the general position `c` the trigonal trapezohedron with its limiting
+forms, the ditrigonal prism, the trigonal dipyramid, the rhombohedron and the hexagonal prism; in
+`b` the trigonal prism and in `a` the pinacoid.
 
 ```{example} crystal_forms
 ```
@@ -279,10 +277,10 @@ gives an array of `CrystalForm`, whose methods are `letter()`, `multiplicity()`,
 
 ### Types of crystal forms
 
-The type of a form is one of the 47 types of crystal form of ITA Table 3.2.1.3 (pp. 724–726), with
-its names, its number of faces and its eigensymmetry, the symmetry of the form as a polyhedron of
-its own (ITA 2016 § 3.2.1.2.2, p. 723). A form whose eigensymmetry is higher than the point group
-is noncharacteristic: the hexagonal prism of 32 has six faces of face symmetry 1 and the
+The type of a form is one of the 47 types of crystal form that ITA counts (others count 48, the
+sphenoid and the dome as two), with its names, its number of faces and its eigensymmetry, the
+symmetry of the form as a polyhedron of its own. A form whose eigensymmetry is higher than the point
+group is noncharacteristic: the hexagonal prism of 32 has six faces of face symmetry 1 and the
 eigensymmetry `6/mmm`. The example prints `-6m2` where ITA prints `-62m`; the text forms of the
 types and of their eigensymmetries are stated in the conventions, ["Crystal
 forms"](conventions.md#crystal-forms).
@@ -324,12 +322,11 @@ an `Eigensymmetry`, written by `Eigensymmetry.format(x)`.
 ### Edge forms and the forms of the line
 
 In the plane a face is an edge (hk), with hexagonal axes written with the three indices (hki), and
-the crystal forms are the edge forms of ITA Table 3.2.3.1 (pp. 742–744), of ten types; the two
-settings of `3m` differ in the first edges of their forms. On the line a face is a point h of the
-line: a point group of one dimension has a pedion, one point, or a pinacoid, the points h and −h,
-and the first face of each form is written `1`. Print lists no forms of the line; they follow the
-rule of the other dimensions, as the conventions state in ["Groups of one
-dimension"](conventions.md#groups-of-one-dimension).
+the crystal forms are the edge forms, of ten types; the two settings of `3m` differ in the first
+edges of their forms. On the line a face is a point h of the line: a point group of one dimension
+has a pedion, one point, or a pinacoid, the points h and −h, and the first face of each form is
+written `1`. Print lists no forms of the line; they follow the rule of the other dimensions, as the
+conventions state in ["Groups of one dimension"](conventions.md#groups-of-one-dimension).
 
 ```{example} edge_and_line_forms
 ```
@@ -380,20 +377,20 @@ arrays of coefficients and give a `number`.
 
 ## Symmetry elements
 
-The symmetry elements of a point group all pass through the origin, which every operation fixes
-(ITA 2016 § 1.2.3, Table 1.2.3.1, pp. 20–21): a rotation axis (in the plane a rotation point), a
-rotoinversion axis with its inversion point, a mirror, and an inversion centre. Each element has
-its kind, written by its text form, its n (of an axis or a rotation point its order, 2 for a
-mirror, 1 for a centre), its axis, for a mirror the normal, and its location; a centre and a
-rotation point have no axis. How the elements are taken and listed is stated in the conventions,
-["Symmetry elements"](conventions.md#symmetry-elements). The elements of a group with translations,
-their locations off the origin, glide and screw components and their translates, are the subject of
-[Groups with translations, "Symmetry elements"](groups-with-translations.md#symmetry-elements).
+The symmetry elements of a point group all pass through the origin, which every operation fixes: a
+rotation axis (in the plane a rotation point), a rotoinversion axis with its inversion point, a
+mirror, and an inversion centre. Each element has its kind, written by its text form, its n (of an
+axis or a rotation point its order, 2 for a mirror, 1 for a centre), its axis, for a mirror the
+normal, and its location; a centre and a rotation point have no axis. How the elements are taken and
+listed is stated in the conventions, ["Symmetry elements"](conventions.md#symmetry-elements). The
+elements of a group with translations, their locations off the origin, glide and screw components
+and their translates, are the subject of [Groups with translations, "Symmetry
+elements"](groups-with-translations.md#symmetry-elements).
 
-The example shows `-3m1`, the Laue class of 32, whose elements are of four kinds. They are those of
-the operations of P3̄m1 (ITA 2006, p. 540): the centre at `0,0,0`, the threefold rotation axis and
-the rotoinversion axis 3̄ along `0,0,z` with its inversion point 0,0,0, the twofold axes `x,x,0`,
-`x,0,0` and `0,y,0`, and the mirrors `x,-x,z`, `x,2x,z` and `2x,x,z`.
+The example shows `-3m1`, the Laue class of 32, whose elements are of four kinds: the centre at
+`0,0,0`, the threefold rotation axis and the rotoinversion axis 3̄ along `0,0,z` with its inversion
+point 0,0,0, the twofold axes `x,x,0`, `x,0,0` and `0,y,0`, and the mirrors `x,-x,z`, `x,2x,z` and
+`2x,x,z`.
 
 ```{example} point_group_elements
 ```
@@ -433,21 +430,20 @@ part in the groups shown here.
 
 ## Wyckoff positions
 
-A point group acts on points as well, and its Wyckoff positions are positions of points: those
-that ITA prints in Tables 3.2.3.2 and 3.2.3.1 beside the forms, computed by the rule that gives the
-[positions of the groups with translations](groups-with-translations.md#wyckoff-positions). Each
-position has its multiplicity, its letter, its oriented site-symmetry symbol and its coordinates,
-the first and their images. The rule, its letters, its first coordinates and the position `o` of the
-origin are stated in the conventions, ["Wyckoff positions"](conventions.md#wyckoff-positions). The
-site symmetry, the Wyckoff position and the orbit of a point are asked of the setting as those of a
-direction are, the point given in exact fractions; a point in floating point is [set onto the
-position it lies on within a tolerance](groups-with-translations.md#points-in-floating-point)
+A point group acts on points as well, and its Wyckoff positions are positions of points, computed by
+the rule that gives the [positions of the groups with
+translations](groups-with-translations.md#wyckoff-positions). Each position has its multiplicity,
+its letter, its oriented site-symmetry symbol and its coordinates, the first and their images. The
+rule, its letters, its first coordinates and the position `o` of the origin are stated in the
+conventions, ["Wyckoff positions"](conventions.md#wyckoff-positions). The site symmetry, the Wyckoff
+position and the orbit of a point are asked of the setting as those of a direction are, the point
+given in exact fractions; a point in floating point is [set onto the position it lies on within a
+tolerance](groups-with-translations.md#points-in-floating-point)
 (<a href="rust/symcrys/struct.Setting.html#method.site_symmetry_with">the site symmetry of a point
 in floating point</a>).
 
-The positions of `321` are those of ITA Table 3.2.3.2 (p. 754): `6c` `1`, `3b` `.2.` on the twofold
-axes, `2a` `3..` on the threefold axis, and `1o` `32.`. The point 1/2, 0, 0 lies on the twofold
-axis along [100], in the position `b`.
+The positions of `321` are `6c` `1`, `3b` `.2.` on the twofold axes, `2a` `3..` on the threefold
+axis, and `1o` `32.`. The point 1/2, 0, 0 lies on the twofold axis along [100], in the position `b`.
 
 ```{example} point_group_positions
 ```
@@ -486,13 +482,12 @@ a sequence of `int` or `Fraction`, exact, or of `float`; `wyckoff_position(point
 
 ## The point groups of the frieze groups
 
-The point group of a frieze group is a plane point group (ITC Vol. E, Table 1.2.1.3, p. 6). symcrys
-gives it as the setting of the plane point group whose operations are the linear parts of the
-frieze group, not as a group of its own: the point group of `p11m` and of `p11g`, with the
-reflection x,−y, is `m` in its setting `11m` (Vol. E, pp. 35–36), beside the setting of ITA with
-the reflection −x,y, that of `p1m1` (p. 34). The settings are stated in the conventions,
-["Frieze groups"](conventions.md#frieze-groups), and [the map from a group with translations to its
-point group](groups-with-translations.md#the-point-group-as-a-map) at
+The point group of a frieze group is a plane point group. symcrys gives it as the setting of the
+plane point group whose operations are the linear parts of the frieze group, not as a group of its
+own: the point group of `p11m` and of `p11g`, with the reflection x,−y, is `m` in its setting `11m`;
+that of `p1m1`, with the reflection −x,y, is `m` in its standard setting. The settings are stated in
+the conventions, ["Frieze groups"](conventions.md#frieze-groups), and [the map from a group with
+translations to its point group](groups-with-translations.md#the-point-group-as-a-map) at
 <a href="rust/symcrys/struct.Setting.html#method.point_group">the point group of a setting</a>.
 
 ```{example} frieze_point_groups
@@ -533,3 +528,15 @@ The results in the reference of each language:
 | Crystal form      | <a href="rust/symcrys/struct.CrystalForm.html">`CrystalForm`</a>         | {py:class}`~symcrys.CrystalForm`     | <a href="ts/classes/CrystalForm.html">`CrystalForm`</a>         |
 | Symmetry element  | <a href="rust/symcrys/struct.SymmetryElement.html">`SymmetryElement`</a> | {py:class}`~symcrys.SymmetryElement` | <a href="ts/classes/SymmetryElement.html">`SymmetryElement`</a> |
 | Wyckoff position  | <a href="rust/symcrys/struct.WyckoffPosition.html">`WyckoffPosition`</a> | {py:class}`~symcrys.WyckoffPosition` | <a href="ts/classes/WyckoffPosition.html">`WyckoffPosition`</a> |
+
+## Sources
+
+- **Crystal forms, face symmetry and eigensymmetry:** ITA 2016 § 3.2.1.2.2 (pp. 722–723); the types
+  of crystal forms, Table 3.2.1.3 (pp. 724–726), and their number, p. 728.
+- **The forms and Wyckoff positions of each group:** ITA 2016 Tables 3.2.3.1 (the plane,
+  pp. 742–744) and 3.2.3.2 (space, pp. 745–769).
+- **Polar directions:** ITA 2016 § 3.2.2.1.4 and Table 3.2.2.2 (p. 739).
+- **Symmetry elements:** ITA 2016 § 1.2.3 (pp. 20–21); those of the example, ITA 2006, p. 540
+  (P3̄m1).
+- **The space groups of α-quartz:** ITA 2016, p. 33.
+- **The point groups of the frieze groups:** ITC Vol. E Table 1.2.1.3 (p. 6) and pp. 34–36.
