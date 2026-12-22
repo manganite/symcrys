@@ -6,6 +6,7 @@ use symcrys::{CoordinateChange, Error, Matrix, Vector};
 fn main() -> Result<(), Error> {
     for (text, number) in [
         ("0.375", 0.375),
+        ("0.333", 0.333),
         ("0.333333333", 0.333_333_333),
         ("0.33333333", 0.333_333_33),
         ("0.001", 0.001),

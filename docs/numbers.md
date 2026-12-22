@@ -13,7 +13,8 @@ These are exact, in integers and fractions:
   changes of coordinates;
 - the indices of directions and faces, their site symmetry and their orbits;
 - the coordinates of Wyckoff positions, the asymmetric units and the locations of symmetry elements;
-- the images, the site symmetry, the orbit and the Wyckoff distances of a point given in fractions.
+- the images, the site symmetry and the orbit of a point given in fractions, and its Wyckoff
+  distances per coordinate; those in the metric of a cell are asked for a point in floating point.
 
 These are in floating point:
 
@@ -76,9 +77,9 @@ of `x`: 3/8 for 0.375, but an overflow for 0.1, whose exact value is 36028797018
 A question about a point can be asked in either kind of number, and the kind decides how it is
 answered. A point in fractions is decided exactly: 333/1000,667/1000 is not the point 1/3,2/3,
 however near it lies. A point in floating point is compared within a tolerance, 10⁻⁵ unless another
-is given, and set onto the most special position that lies within the tolerance. A coordinate that
-is meant as 1/3 is therefore best given as the fraction. How a point is set onto a position is shown
-in [Groups with translations](groups-with-translations.md).
+is given, and set onto the most special position that lies within the tolerance, of equally special
+ones the nearest. A coordinate that is meant as 1/3 is therefore best given as the fraction. How a
+point is set onto a position is shown in [Groups with translations](groups-with-translations.md).
 
 The example asks for points at and near 1/3,2/3, position b of the plane group `p3`. The point
 0.333,0.667 lies 3.3·10⁻⁴ from it, too far for the default tolerance.
@@ -116,15 +117,23 @@ exact point.
 ## Fractions read from floating-point numbers
 
 A change of coordinates is exact, also where its numbers come in floating point, from a file or
-another program: each is read as the fraction it is written for. The number is a fraction written to
-rounding where it lies within 10⁻⁹ of a fraction with a denominator of at most 1000. So 1/3 is read
-from nine decimals, not from eight, and a number that stands for no such fraction is refused rather
-than approximated. The two bounds hold whatever the tolerance; their reasons are stated in the
-conventions,
+another program: each is read as a fraction. The number is a fraction written to rounding where it
+lies within 10⁻⁹ of a fraction with a denominator of at most 1000, and a number that is none is
+refused rather than approximated. The two bounds hold whatever the tolerance; their reasons are
+stated in the conventions,
 [`docs/conventions.md`, "Fractions written to rounding"](https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md#fractions-written-to-rounding).
-The example reads origin shifts. An entry of the matrix of a change that is no such fraction is read
-within a tolerance as well, so that 0.666667 is 2/3 there; that rule is stated in
+An entry of the matrix of a change that is no such fraction is read within a tolerance as well, so
+that 0.666667 is 2/3 there; that rule is stated in
 ["Changes of coordinates"](https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md#changes-of-coordinates).
+
+```{warning}
+A third written to one, two or three decimals is not refused but read as that decimal: 0.333 is
+333/1000 and 0.667 is 667/1000, not 1/3 and 2/3. This holds for the matrix of a change too, however
+wide the tolerance, since a fraction written to rounding is read as such first. Give thirds and
+sixths as fractions, or to nine decimals: 0.333333333.
+```
+
+The example reads origin shifts. From four to eight decimals a third is refused as a shift.
 
 ```{example} fractions_from_floating_point
 ```
@@ -159,21 +168,28 @@ takes `int`s and `Fraction`s. The two bounds are `WRITTEN_FRACTION_EPSILON` and
 
 ## Tolerances
 
-Every comparison of floating-point numbers of a caller takes a tolerance; without one it is the
-default, 10⁻⁵. What a tolerance measures depends on what is compared, and there are five kinds:
+Whether a point lies on a position, matrices form a group or a cell fits a group is decided within a
+tolerance; without one it is the default, 10⁻⁵. What a tolerance measures depends on what is
+compared, and there are five kinds:
 
-| Kind           | Where it is asked                                                                                        | What it measures                                                                                                                                             |
-| -------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Operations     | Cartesian matrices and the groups made of them; the matrix of a change of coordinates read from decimals | the difference of a matrix entry, a number without a unit                                                                                                    |
-| Directions     | a Cartesian direction under a group of Cartesian operations                                              | the distance of the unit vector from a symmetry axis or a mirror plane, which is the sine of the angle between them: 0.01 is about 0.57°                     |
-| Points         | a point in floating point under a group                                                                  | the difference of a lattice coordinate, in units of the cell edge: 10⁻³ is 0.01 Å along an edge of 10 Å; along a translation 0.999 and 0.001 are 0.002 apart |
-| Metric tensors | a cell given with a group, whose operations must keep it                                                 | the relative change of the metric of the cell under an operation: about twice the relative difference of two edges that the group makes equal                |
-| Components     | a tensor given by its components, which must have its intrinsic symmetry                                 | the difference of two components that the symmetry makes equal, relative to the largest component of the tensor                                              |
+| Kind           | Where it is asked                                                                                                                                      | What it measures                                                                                                                                                                                                               |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Operations     | Cartesian matrices and the groups made of them; the matrix of a change of coordinates read from decimals                                               | the difference of a matrix entry, a number without a unit                                                                                                                                                                      |
+| Directions     | a Cartesian direction under a group of Cartesian operations                                                                                            | the distance of the unit vector from a symmetry axis or a mirror plane, which is the sine of the angle between them: 0.01 is about 0.57°                                                                                       |
+| Points         | a point in floating point under a group                                                                                                                | the difference of a lattice coordinate, in units of the cell edge: 10⁻³ is 0.01 Å along an edge of 10 Å; along a translation 0.999 and 0.001 are 0.002 apart                                                                   |
+| Metric tensors | a cell given with a group, whose operations must keep it, and which operations of a list keep a cell ([Lattices and the classifications](lattices.md)) | the relative change of the metric of the cell under an operation: about twice the relative difference of two edges that the group makes equal, and about twice the error, in radians, of an angle that it fixes at 90° or 120° |
+| Components     | a tensor given by its components, which must have its intrinsic symmetry                                                                               | the difference of two components that the symmetry makes equal, relative to the largest component of the tensor                                                                                                                |
 
 The exact measure of each kind, its bound and the reasons are stated in the conventions,
 [`docs/conventions.md`, "Tolerances"](https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md#tolerances).
 A tolerance is used as it is given, and a difference counts as none where it is below the tolerance,
 not where it is equal to it.
+
+Some input is refused by a fixed bound, which no tolerance changes: a number that is no fraction
+written to rounding, as an origin shift (above), and a cell or basis that is nearly flat, whose
+volume is at most 10⁻⁶ of the product of its edges
+([`docs/conventions.md`, "Tolerances"](https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md#tolerances),
+"Degenerate input").
 
 ### Near a tolerance
 
@@ -184,7 +200,9 @@ normal to y and 0.021 from the fourfold axis, 1.2° away. Within 10⁻⁵ it is 
 16 equivalent ones, itself included, within 0.01 it lies on the mirror plane, which halves their
 number, and within 0.03 on the axis, whose direction has only its opposite beside it. Where the
 answer depends on the tolerance in this way, the input does not decide the question by itself: how
-precise the numbers are has to come from the measurement or the calculation that gave them.
+precise the numbers are has to come from the measurement or the calculation that gave them. Of two
+elements equally special the nearest is taken; the rule is stated in the conventions,
+[`docs/conventions.md`, "Site symmetry of Cartesian directions"](https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md#site-symmetry-of-cartesian-directions).
 
 ```{example} tolerance_of_directions
 ```
@@ -194,25 +212,31 @@ precise the numbers are has to come from the measurement or the calculation that
 A tolerance lies above the errors of the numbers given and below the differences that mean
 something. The errors are those of rounding or of measurement: a point written to three decimals has
 coordinates wrong by up to 5·10⁻⁴, so that 10⁻³ takes it, and 10⁻⁵ need not. The default suits
-coordinates and matrices computed in floating point or written to six decimals.
+coordinates and matrices computed in floating point or written to six decimals. For a direction it
+lies above the sine of the angle by which the direction can be wrong: 0.009 for half a degree. For
+the measured components of a tensor it lies above the difference that their errors allow between two
+components that should be equal, divided by the largest component: 5.1 and 5.3 beside a largest
+component of 52 differ by 0.0038 of it, and 0.004 takes them.
 
 The errors of the entries of a Cartesian matrix add up in the products by which a group is checked,
 so that a tolerance of one unit of the last decimal is often too small; ten units leave room for
-them, as the default does for six decimals. A group made within a tolerance is replaced by the exact
-group nearest to it, and asked for a direction it takes no tolerance below the largest error of its
-matrices, since below that they do not decide the question. In the example a threefold rotation is
-written to three decimals; since only √3/2, written as 0.866, is rounded, 10⁻³ is enough for it. The
-first error tells how far the product of the transposed matrix with the matrix lies from the
-identity, the second gives the least tolerance that the group takes for a direction.
+them, as the default does for six decimals. A group made within a tolerance is replaced by the
+nearest group whose matrices are orthogonal and closed under products to rounding. Asked for a
+direction, it takes no tolerance below the largest error of the matrices given, since below that
+they do not decide the question. In the example a threefold rotation is written to three decimals;
+since only √3/2, written as 0.866, is rounded, 10⁻³ is enough for it. The first error tells how far
+the product of the transposed matrix with the matrix lies from the identity, the second gives the
+least tolerance that the group takes for a direction.
 
 ```{example} tolerance_of_operations
 ```
 
-A group restricts the parameters of its cell, to equal edges or to angles of 90° or 120°
+A group restricts the parameters of its cell, such as to equal edges or angles of 90° or 120°
 ([Lattices and the classifications](lattices.md)), and those of a measured cell meet the
 restrictions only within their error. In the example two edges of a square cell are measured as
 4.000 and 4.002, a relative difference of 5·10⁻⁴; the fourfold rotation changes the metric by 10⁻³,
-and a tolerance above that takes the cell. The Wyckoff distances are then those in the cell as
+and a tolerance above that takes the cell. An angle measured as 90.1° or 120.1° for 90° or 120°
+changes it by 3.5·10⁻³, twice 0.1° in radians. The Wyckoff distances are then those in the cell as
 measured.
 
 ```{example} tolerance_of_a_cell
@@ -266,20 +290,25 @@ such as `tolerances.POINTS_TOLERANCE_BOUND`.
 The three languages share one implementation, and its floating-point results are the same numbers,
 to the last digit, on every platform that computes with the 64-bit numbers of IEEE 754 (binary64,
 not the extended precision of x87 processors): in a program, in a notebook and in a browser. The
-exception is trigonometry, for which the mathematical library of the platform can be called: numbers
+exception is trigonometry, for which the mathematical library of the platform is called: numbers
 that come from the angles of a cell, and angles that are computed, can differ in the last digits
-from one platform to another. Apart from these, a comparison within a tolerance has the same outcome
-everywhere. The results still have rounding errors; they are the same ones.
+from one platform to another. The multiples of 30° and 45° are no such case: their sines and cosines
+are the same numbers everywhere, and so is the basis of a cell with angles of 90° and 120°; and an
+angle between directions or faces that is such a multiple is given as that multiple exactly
+(<a href="rust/symcrys/lattices/struct.LatticeBasis.html#method.angle_between_directions">within the
+limits stated in the reference</a>). Apart from trigonometry, a comparison within a tolerance has
+the same outcome everywhere. The results still have rounding errors; they are the same ones.
 
-The example prints more digits than a floating-point number has, so that two numbers that differ at
-all are written differently.
+The example compares three programs on one machine: those in Rust and Python run as code of its
+processor, the one in TypeScript as WebAssembly. It prints more digits than these numbers have in
+floating point, so that a difference in the last one would show.
 
 ```{example} same_numbers
 ```
 
-A number that is not finite is refused as input. A coordinate, a length or a component of a tensor
-that would lie beyond the largest floating-point number, about 1.8·10³⁰⁸, is refused as well, not
-returned as infinite.
+A number that is not finite is refused as input. A result such as the image of a point or an entry
+of a metric tensor is refused as well where it lies beyond the range of floating-point numbers:
+above the largest, about 1.8·10³⁰⁸, or not zero but so small that it would be rounded to zero.
 
 ## Errors
 
@@ -292,6 +321,10 @@ kinds of errors of one call.
 
 ```{example} kinds_of_errors
 ```
+
+That something is not found is an answer, not an error: a group of Cartesian matrices with a
+fivefold rotation is a valid group of no type of the catalogue, and the question for its point group
+gives `None`, in TypeScript `undefined`.
 
 Every error of symcrys also names the operation, the function as its caller called it, with which
 the message begins. Some kinds have a reason with a kind and data of its own: why Cartesian matrices
@@ -315,9 +348,9 @@ a wrong type, or a vector of a wrong dimension, does not compile.
 A value that symcrys refuses raises a subclass of {py:exc}`~symcrys.SymcrysError`, one per kind,
 with the data as its attributes; `operation` names the function, `CrystalClass.setting`, or the
 class for a constructor. `SymcrysError` is a subclass of `ValueError`. An argument that does not fit
-the function raises an exception of Python itself: a `TypeError` for a wrong type, a plain
-`ValueError` for a wrong shape or dimension or a negative number of a setting. So
-`except SymcrysError` catches the values refused, and `except ValueError` the wrong shapes as well.
+the function raises an exception of Python itself: a `TypeError`, such as for a value of a wrong
+type, or a plain `ValueError`, such as for an array of a wrong shape. So `except SymcrysError`
+catches the values refused, and `except ValueError` the wrong shapes as well.
 `symcrys.OverflowError` is also a subclass of Python's own `OverflowError`; `from symcrys import *`
 does not import it, so that it does not hide Python's.
 ````
@@ -329,8 +362,8 @@ A value that symcrys refuses throws a `SymcrysError`, whose `kind` is a string a
 holds the data of that kind: once a program has compared `kind`, TypeScript knows the fields of
 `data`. `data.operation` names the function, `CrystalClass.setting`, or the class for a
 constructor. `SymcrysError` is a subclass of `RangeError`. An argument that does not fit the
-function throws an error of JavaScript itself: a `TypeError` for a wrong type, a plain `RangeError`
-for a wrong length or dimension or a negative number of a setting. A caught value has the type
+function throws an error of JavaScript itself: a `TypeError`, such as for a value of a wrong type,
+or a plain `RangeError`, such as for an array of a wrong length. A caught value has the type
 `unknown`, so that `instanceof SymcrysError` comes first.
 ````
 `````

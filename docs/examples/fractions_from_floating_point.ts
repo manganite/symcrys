@@ -3,7 +3,7 @@
 
 import { CoordinateChange, SymcrysError } from 'symcrys';
 
-for (const text of ['0.375', '0.333333333', '0.33333333', '0.001', '0.000999000999']) {
+for (const text of ['0.375', '0.333', '0.333333333', '0.33333333', '0.001', '0.000999000999']) {
   try {
     const change = CoordinateChange.read([[1]], [Number(text)]);
     console.log(`${text} is ${change.originShift()[0]}`);
