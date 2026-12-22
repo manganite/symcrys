@@ -1,5 +1,5 @@
 //! The operations of the magnetic point group -3'm', each by its Seitz symbol and by its text form:
-//! the image of the point x,y,z and that of the magnetic moment [u,v,w].
+//! the image of the point x,y,z and that of the magnetic moment u,v,w.
 
 use symcrys::magnetic_point_groups::MagneticPointGroup;
 

@@ -1,5 +1,5 @@
-"""The elastic stiffness of silicon along [100], [110] and [111], in 10^11 N/m^2: the component
-11 of its tensor in a frame with x along each direction."""
+"""The elastic stiffness of silicon along `[100]`, `[110]` and `[111]`, in 10^11 N/m^2: the
+component 11 of its tensor in a frame with x along each direction."""
 
 from math import sqrt
 
