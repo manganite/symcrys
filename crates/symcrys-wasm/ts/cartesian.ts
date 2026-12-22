@@ -114,8 +114,10 @@ export class CartesianOp<
   // makes `T` its type (`boolean`, or `boolean | undefined` of a value of that type); none, or
   // `undefined`, makes `undefined`; an options value whose time reversal is optional makes
   // `boolean | undefined` (the union of the property required and optional: TypeScript infers `T`
-  // with its `undefined` from the required one, and takes the options value as the optional one).
-  // A type other than a boolean is refused by the last part of each.
+  // with its `undefined` from the required one, and takes the options value as the optional one),
+  // but `boolean` for a caller with `exactOptionalPropertyTypes` whose property is declared
+  // without `undefined` (`timeReversal?: boolean`), whose type has none to infer. A type other
+  // than a boolean is refused by the last part of each.
   T = undefined,
 > {
   readonly #matrix: readonly (readonly number[])[];
