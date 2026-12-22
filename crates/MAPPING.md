@@ -755,7 +755,7 @@ the note of each row names the families, found by compiling every method for eve
 
 | Rust | Python | TypeScript | Note |
 | --- | --- | --- | --- |
-| `CoordinateChange` | `class CoordinateChange` | `class CoordinateChange` | A value of which questions are asked (rule Q). Traits: PartialEq, Default. |
+| `CoordinateChange` | `class CoordinateChange` | `class CoordinateChange` | A value of which questions are asked (rule Q). Text form (`a-b,a+b,2c;0,0,1/2`): `str(change)` and the static `CoordinateChange.parse(text: str) -> CoordinateChange`, not the constructor, which takes P and p (rule T); TypeScript `toString()` and `CoordinateChange.parse(text: string): CoordinateChange`. The text gives `N` (decision 4). Traits: Display, FromStr, PartialEq, Default. |
 | `CoordinateChange::new` | `CoordinateChange(linear: FractionArrayLike, shift: FractionArrayLike)` | `new CoordinateChange(linear: Rational[][], shift: Rational[])` |  |
 | `CoordinateChange::from_linear` | `static from_linear(linear: FractionArrayLike) -> CoordinateChange` | `static fromLinear(linear: Rational[][]): CoordinateChange` |  |
 | `CoordinateChange::read` | `static read(linear: FloatArrayLike, shift: FloatArrayLike, *, tolerance: float = EPSILON) -> CoordinateChange` | `static read(linear: number[][], shift: number[], options?: { tolerance?: number }): CoordinateChange` |  |
@@ -1318,7 +1318,10 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
    either, reads its text in the first of the dimensions 1, 2 and 3 in which the crate reads it
    and refuses a text read in none, for the same reason, with the crate's error of reading it in
    the dimension of the number of its entries separated by commas, 1 to 3; any other number, three
-   dimensions. Two operations of different dimensions or kinds are never equal; their product is a
+   dimensions. `CoordinateChange.parse` reads its text in the same way, and refuses a text read in
+   none with the crate's error of reading it in the dimension of the number of its basis vectors,
+   the entries separated by commas before a `;`, 1 to 3; any other number, three dimensions. Two
+   operations of different dimensions or kinds are never equal; their product is a
    `TypeError` for different kinds and a `RangeError` for different dimensions.
 5. **`MagneticPointGroup`.** 122 members named by the rule of `GUIDE.md` §5 applied to the short
    symbol of each group (`_32` for `32`, `_321P` for the grey `321'`, `_32P` for `32'`, as the

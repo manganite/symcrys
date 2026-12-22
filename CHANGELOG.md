@@ -103,6 +103,18 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
   coordinates and of the moment in any order (`1/2-x,y,-z`), and with the time reversal as a
   last entry ±1 (`-x,y,-z,-1`); a moment that is not the image of `[u,v,w]` is refused.
 
+- A text form of a change of coordinates (`CoordinateChange`: `Display` and `FromStr`), read back
+  as the same change in one, two and three dimensions: the new basis vectors in the old ones, then
+  after a semicolon the origin shift, as ITA 2016 eq. (1.5.1.8) writes (P, p)
+  (`a-b,a+b,2c;0,0,1/2`), a basis vector with fractions as Vol. A1 writes it, with its content
+  before it (`1/3(-a-2b+c)`, `2/3a`), exactly for every change. Read also in parentheses, with
+  spaces, the minus sign and the overbars of print (`(b, a, c̄)`), without the shift for the shift
+  0, with a fraction on each term (`1/2a+b`), with a number, a sign or nothing before a vector in
+  parentheses and a divisor or nothing after it (`-(a+b)`, `(b+c)/2`) and with the terms in any
+  order; an integer of a basis vector is read below 2²⁵⁶, a component of the shift as a fraction
+  is read. In Python `str()` and `CoordinateChange.parse`, in TypeScript `toString()` and
+  `CoordinateChange.parse`.
+
 - The lattice systems of the plane, `PlaneLatticeSystem`, the counterpart of `LatticeSystem`: the
   four systems with their Bravais lattices (`bravais_lattices`) and holohedries (`holohedry`), and
   the lattice systems of a crystal system and of a plane point group
