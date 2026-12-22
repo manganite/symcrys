@@ -95,6 +95,24 @@ const EXAMPLES: &[(&str, &str)] = &[
         "patterson_symmetry",
         env!("CARGO_BIN_EXE_patterson_symmetry"),
     ),
+    // The chapter "Lattices and the classifications".
+    ("crystal_systems", env!("CARGO_BIN_EXE_crystal_systems")),
+    ("lattice_systems", env!("CARGO_BIN_EXE_lattice_systems")),
+    (
+        "classifications_of_a_class",
+        env!("CARGO_BIN_EXE_classifications_of_a_class"),
+    ),
+    (
+        "coordinate_systems",
+        env!("CARGO_BIN_EXE_coordinate_systems"),
+    ),
+    (
+        "trigonal_twofold_axes",
+        env!("CARGO_BIN_EXE_trigonal_twofold_axes"),
+    ),
+    ("cell_restrictions", env!("CARGO_BIN_EXE_cell_restrictions")),
+    ("lattice_basis", env!("CARGO_BIN_EXE_lattice_basis")),
+    ("lattice_cells", env!("CARGO_BIN_EXE_lattice_cells")),
     // The chapter "Groups of your own".
     (
         "general_position_of_a_list",

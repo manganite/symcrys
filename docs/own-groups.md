@@ -105,8 +105,8 @@ whose axes a − b and a + b lie at 45° to those of the standard setting, and p
 the two: the reflection x,−y,z of the list is −y,−x,z of the standard setting.
 
 Its second list holds three operations of m3̄m in the basis (b + c)/2, (a + c)/2, (a + b)/2, a
-primitive cell of the lattice F: the threefold rotation z,x,y, the fourfold rotation about c, which
-is −y,x,z in the cubic axes, and the inversion. The group they generate has the key and the 48
+primitive cell of the lattice cF ([Lattices and the classifications](lattices.md)): the threefold
+rotation z,x,y, the fourfold rotation about c, which is −y,x,z in the cubic axes, and the inversion. The group they generate has the key and the 48
 operations of the class, but no setting, since the one setting of m3̄m has cubic axes. The change
 gives the basis vectors of a primitive cell in cubic axes, and its inverse the cubic axes in the
 basis of the list, those of the cell F of ITA 2016 Table 1.5.1.1 (p. 77) up to their order and
@@ -320,8 +320,8 @@ and `pointGroup()`, a `CartesianIdentified` or `undefined`, with `key()`, `setti
 A `CartesianGroup` says whether it is centrosymmetric, polar or enantiomorphic, and answers for a
 Cartesian direction, any vector but zero, its site symmetry and its orbit, a set of unit vectors.
 Its indices refer to the operations made exact. In the example, 32 is enantiomorphic and not polar,
-and 3m, with a mirror plane normal to x, polar and not enantiomorphic (ITA 2016 Table 3.2.2.1, p.
-738). The direction x along a twofold axis of 32 has an orbit of three, z along the threefold axis
+and 3m, with a mirror plane normal to x, polar and not enantiomorphic (ITA 2016 Table 3.2.2.1,
+p. 738). The direction x along a twofold axis of 32 has an orbit of three, z along the threefold axis
 one of two; in 3m the direction y in a mirror plane has an orbit of three, and the polar direction z
 is alone. They are the multiplicities of the positions x,0,0 and 0,0,z of `321` and x,−x,z and 0,0,z
 of `3m1` in ITA 2016 Table 3.2.3.2 (pp. 754 and 755).
