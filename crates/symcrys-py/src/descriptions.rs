@@ -89,9 +89,8 @@ dimensional!(
 ///
 /// ``str()`` writes the Seitz symbol, ``3+_111`` or ``m_1-10`` in space, ``4+`` or ``m_10`` in the
 /// plane, ``m_1`` on a line, with a prime for time reversal, ``2'_001``. Given by
-/// `Setting.describe_operations`, or made from its symbol and the `dimension`, 1, 2 or 3,
-/// ``OperationDescription("3+_111", dimension=3)``; the symbol is read as ``str()`` writes it, with
-/// white space around it.
+/// `Setting.describe_operations`, or made from its symbol, `text`, and the `dimension`, 1, 2 or 3;
+/// the symbol is read as ``str()`` writes it, with white space around it.
 ///
 /// Raises `ParseError` for a text that is no Seitz symbol of a point operation of the dimension,
 /// `ValueError` for a dimension other than 1, 2 and 3, and `TypeError` for a text that is no `str`,

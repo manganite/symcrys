@@ -20,11 +20,11 @@ use crate::math::{Matrix, Rational, Vector};
 use crate::notation::names::read_name;
 use crate::op::{AffineOp, PointOp};
 
-/// What an operation with a translation part is: the identity, a translation, a rotation, a screw
-/// rotation, the inversion, a rotoinversion, a reflection or a glide reflection.
+/// The kind of a symmetry operation of a group with translations: the identity, a translation, a
+/// rotation, a screw rotation, the inversion, a rotoinversion, a reflection or a glide reflection.
 ///
-/// In the plane there is no inversion: −x, −y is the rotation 2. On a line −x is a reflection. Made
-/// from its name, `"screw rotation".parse()`.
+/// The inversion of the plane is a rotation, by 180°, that of the line a reflection. Given by
+/// [`AffineOperationDescription::kind`]; made from its name, `"screw rotation".parse()`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[must_use]
 pub enum AffineOperationKind {
@@ -38,8 +38,8 @@ pub enum AffineOperationKind {
     ScrewRotation,
     /// The inversion 1̄ through a point.
     Inversion,
-    /// A rotoinversion n̄, the rotation n followed by the inversion through a point of its axis, n
-    /// = 3, 4 or 6.
+    /// A rotoinversion n̄, the rotation n followed by the inversion through a point of its axis,
+    /// n = 3, 4 or 6.
     Rotoinversion,
     /// A reflection m, in a plane of space, a line of the plane or a point of the line.
     Reflection,

@@ -29,13 +29,12 @@ import { Rational } from './rational.js';
 import { GIVEN, given, instance, jsonObject, onlyOf, optional, sameOptional, sameRationals, typed } from './values.js';
 
 /**
- * What a point operation is: the identity, the inversion, a rotation, a rotoinversion or a
+ * The kind of a point operation: the identity, the inversion, a rotation, a rotoinversion or a
  * reflection.
  *
- * In the plane there is no inversion: −x, −y is the rotation 2. On a line −x is a reflection. A
- * string, `'Identity'`, the identity 1, `'Inversion'`, the inversion 1̄, `'Rotation'`, a rotation
- * n, `'Rotoinversion'`, the rotation n followed by the inversion with n = 3, 4 or 6, or
- * `'Reflection'`, a reflection m; {@link OperationKind.parse} makes it from its name.
+ * The inversion of the plane is a rotation, by 180°, that of the line a reflection. Given by
+ * {@link OperationDescription.kind}. A string, `'Identity'`, `'Inversion'`, `'Rotation'`,
+ * `'Rotoinversion'` or `'Reflection'`; {@link OperationKind.parse} makes it from its name.
  *
  * @example
  * ```ts
@@ -96,12 +95,12 @@ export const OperationKind: {
 });
 
 /**
- * The sense of a rotation by 360°/n with n = 3, 4 or 6: positive, counter-clockwise, or negative,
- * clockwise, seen from the tip of the axis towards the origin.
+ * The sense of a rotation n or a rotoinversion n̄ with n = 3, 4 or 6 about its axis: `+` or `-`.
  *
- * For a rotoinversion it is the sense of its rotation. In the plane, where a rotation has no axis,
- * the positive sense turns a towards b, in Cartesian coordinates x towards y. A string, `'Plus'`,
- * positive, or `'Minus'`, negative; {@link Sense.parse} makes it from its name.
+ * `+` is counter-clockwise, seen from the tip of the axis towards the origin; for a rotoinversion
+ * it is the sense of its rotation. In the plane `+` turns a towards b, in Cartesian coordinates x
+ * towards y. Given by {@link OperationDescription.sense}. A string, `'Plus'` or `'Minus'`;
+ * {@link Sense.parse} makes it from its name, `positive` or `negative`.
  *
  * @example
  * ```ts
@@ -855,12 +854,11 @@ export function positionsOf(data: Float64Array): readonly SymbolPosition[] {
 }
 
 /**
- * What an operation with a translation part is: the identity, a translation, a rotation, a screw
- * rotation, the inversion, a rotoinversion, a reflection or a glide reflection.
+ * The kind of a symmetry operation of a group with translations: the identity, a translation, a
+ * rotation, a screw rotation, the inversion, a rotoinversion, a reflection or a glide reflection.
  *
- * A screw rotation is a rotation followed by a translation along its axis, a glide reflection a
- * reflection followed by a translation along its plane or line. In the plane there is no inversion:
- * −x, −y is the rotation 2. On a line −x is a reflection. A string, such as `'ScrewRotation'`;
+ * The inversion of the plane is a rotation, by 180°, that of the line a reflection. Given by
+ * {@link AffineOperationDescription.kind}. A string, such as `'ScrewRotation'`;
  * {@link AffineOperationKind.parse} makes it from its name.
  *
  * @example

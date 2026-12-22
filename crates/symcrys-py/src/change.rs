@@ -112,7 +112,7 @@ fn written<const N: usize>(c: &Change<N>) -> String {
 /// both of `int` and `Fraction`; from numbers in floating point by `read`, and from a text by
 /// `parse`. ``str()`` writes the new basis vectors in the old ones, followed by the shift of
 /// origin: ``a-b,a+b,2c;0,0,1/2``. A basis vector with fractions is written with one fraction
-/// before it, ``1/3(2a+b+c)``.
+/// before it, ``1/3(2a+b+c),b,c;0,0,0``.
 ///
 /// Raises `SingularError` where det P = 0, `ValueError` for a matrix that is not square of 1, 2 or
 /// 3 rows or a shift of another length, `TypeError` for an entry that is no `int` or `Fraction`,

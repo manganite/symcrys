@@ -219,9 +219,9 @@ impl<const N: usize> TranslationPart<N> for Vector<Rational, N> {}
 /// The linear part W is an integer matrix of determinant 1 or −1, the translation part w a column
 /// of fractions. The type tells which parts an operation has. An operation of a point group
 /// ([`PointOp`]) has no translation part, `W` = `()`; one of a group with translations
-/// ([`AffineOp`]) always has one, also where it is zero. An operation of a magnetic group, `T` =
-/// [`Magnetic`], tells besides whether it is combined with time reversal. Products and images are
-/// exact.
+/// ([`AffineOp`]) always has one, also where it is zero. An operation of a magnetic group,
+/// `T` = [`Magnetic`], tells besides whether it is combined with time reversal. Products and images
+/// are exact.
 ///
 /// `N` is 1, 2 or 3; another dimension is refused when the program is built.
 ///
@@ -566,8 +566,8 @@ impl<const N: usize, T: TimeReversal> AffineOp<N, T> {
         })
     }
 
-    /// The operation in the coordinate system to which a change (P, p) leads: W′ = P⁻¹WP and w′ =
-    /// P⁻¹(w + (W − I)p), with the same time reversal.
+    /// The operation in the coordinate system to which a change (P, p) leads: W′ = P⁻¹WP and
+    /// w′ = P⁻¹(w + (W − I)p), with the same time reversal.
     ///
     /// The translation part is not reduced modulo the lattice.
     ///

@@ -21,11 +21,11 @@ mod affine;
 pub(crate) use affine::describe_parts;
 pub use affine::{AffineOperationDescription, AffineOperationKind};
 
-/// What a point operation is: the identity, the inversion, a rotation, a rotoinversion or a
+/// The kind of a point operation: the identity, the inversion, a rotation, a rotoinversion or a
 /// reflection.
 ///
-/// In the plane there is no inversion: −x, −y is the rotation 2. On a line −x is a reflection. Made
-/// from its name, `"rotation".parse()`.
+/// The inversion of the plane is a rotation, by 180°, that of the line a reflection. Given by
+/// [`OperationDescription::kind`]; made from its name, `"reflection".parse()`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[must_use]
 pub enum OperationKind {
@@ -112,12 +112,11 @@ impl std::str::FromStr for OperationKind {
     }
 }
 
-/// The sense of a rotation by 360°/n with n = 3, 4 or 6: positive, counter-clockwise, or negative,
-/// clockwise, seen from the tip of the axis towards the origin.
+/// The sense of a rotation n or a rotoinversion n̄ with n = 3, 4 or 6 about its axis: `+` or `-`.
 ///
-/// For a rotoinversion it is the sense of its rotation. In the plane, where a rotation has no axis,
-/// the positive sense turns a towards b, in Cartesian coordinates x towards y. Made from its name,
-/// `"positive".parse()`.
+/// `+` is counter-clockwise, seen from the tip of the axis towards the origin; for a rotoinversion
+/// it is the sense of its rotation. In the plane `+` turns a towards b, in Cartesian coordinates x
+/// towards y. Given by [`OperationDescription::sense`]; made from its name, `"positive".parse()`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[must_use]
 pub enum Sense {

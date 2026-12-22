@@ -148,15 +148,15 @@ export class SymOp<
   readonly #timeReversal: boolean | undefined;
 
   /**
-   * The operation of its parts, where a part that is left out does not exist: a point operation,
-   * with `translation` an operation with a translation part, with the option `timeReversal` one of
-   * a magnetic group.
+   * The operation made of its parts, where a part that is left out does not exist: without
+   * `translation` it is a point operation, without the option `timeReversal` an operation of a
+   * group without time reversal.
    *
    * @throws TypeError where an entry of `linear` is no integer, `translation` no array of
    * {@link Rational} or `timeReversal` no boolean; a `RangeError` for a matrix that is not square
    * of 1, 2 or 3 rows or a translation part of another length; a {@link SymcrysError} of the kind
-   * `NotUnimodular` for a determinant other than 1 and −1, `Overflow` for an entry beyond ±(2⁵³ −
-   * 1).
+   * `NotUnimodular` for a determinant other than 1 and −1, `Overflow` for an entry beyond
+   * ±(2⁵³ − 1).
    * @example
    * ```ts
    * import { Rational, SymOp } from 'symcrys';
@@ -598,8 +598,8 @@ export class SymOp<
   }
 
   /**
-   * The operation in the coordinate system to which a change (P, p) leads: W′ = P⁻¹WP and w′ =
-   * P⁻¹(w + (W − I)p), with the same time reversal.
+   * The operation in the coordinate system to which a change (P, p) leads: W′ = P⁻¹WP and
+   * w′ = P⁻¹(w + (W − I)p), with the same time reversal.
    *
    * The translation part is not reduced modulo the lattice. A point operation takes a change
    * without a shift of origin: it fixes the origin, and from another one it would have a

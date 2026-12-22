@@ -298,10 +298,9 @@ indices_class!(
     /// `reduced` gives the coprime ones. [000] is a value, but a question that needs a direction
     /// refuses it.
     ///
-    /// Made from its indices, one to three integers, ``Uvw(1, -1, 0)``, or from a text with its
-    /// `dimension`, ``Uvw("[1-10]", dimension=3)``; the text is read as ``str()`` writes it, with
-    /// spaces and with commas, ``[1 -1 0]`` or ``[10,-1,0]``. ``<`` compares two directions of one
-    /// dimension by their first index, then by the next.
+    /// Made from its indices, `args`, one to three integers, or from a text with its `dimension`,
+    /// 1, 2 or 3: ``[1-10]``, as ``str()`` writes it, ``[1 -1 0]`` or ``[10,-1,0]``. Two directions
+    /// of one dimension are ordered by their first index, then by the next.
     ///
     /// Raises `ParseError` for a text that is no direction of the dimension, `ValueError` for no
     /// index or more than three, or for a dimension other than 1, 2 and 3, `TypeError` for an index
@@ -361,10 +360,9 @@ indices_class!(
     /// `reduced` gives the coprime ones. (000) is a value, but a question that needs a face refuses
     /// it.
     ///
-    /// Made from its indices, one to three integers, ``Hkl(1, -1, 0)``, or from a text with its
-    /// `dimension`, ``Hkl("(1-10)", dimension=3)``; the text is read as ``str()`` writes it, with
-    /// spaces and with commas, ``(1 -1 0)`` or ``(10,-1,0)``. ``<`` compares two faces of one
-    /// dimension by their first index, then by the next.
+    /// Made from its indices, `args`, one to three integers, or from a text with its `dimension`,
+    /// 1, 2 or 3: ``(1-10)``, as ``str()`` writes it, ``(1 -1 0)`` or ``(10,-1,0)``. Two faces of
+    /// one dimension are ordered by their first index, then by the next.
     ///
     /// Raises `ParseError` for a text that is no face of the dimension, `ValueError` for no index
     /// or more than three, or for a dimension other than 1, 2 and 3, `TypeError` for an index that
@@ -540,10 +538,9 @@ four_indices_class!(
     /// and signs, such as (10-10), (01-10) and (-1100). The three indices (hkl) are the four
     /// without i. (0000) is a value, but a question that needs a face refuses it.
     ///
-    /// Made from the indices h, k, i, l, ``Hkil(1, -1, 0, 0)``, or from a text,
-    /// ``Hkil("(1-100)")``; the text is read as ``str()`` writes it, with spaces and with commas,
-    /// ``(1 -1 0 0)`` or ``(10,-10,0,0)``. ``<`` compares two faces by their first index, then by
-    /// the next.
+    /// Made from its indices, `args`, the four integers h, k, i, l, or from a text: ``(1-100)``, as
+    /// ``str()`` writes it, ``(1 -1 0 0)`` or ``(10,-10,0,0)``. Two faces are ordered by their
+    /// first index, then by the next.
     ///
     /// Raises `InvalidInputError` where i is not −(h + k), `ParseError` for a text that is no face
     /// of four indices, `ValueError` for another number of indices, `TypeError` for an index that
@@ -578,10 +575,9 @@ four_indices_class!(
     /// not be the smallest integers; [2-1-10] and [4-2-20] are different values of the same
     /// direction. [0000] is a value, but a question that needs a direction refuses it.
     ///
-    /// Made from the indices u, v, t, w, ``Uvtw(2, -1, -1, 0)``, or from a text,
-    /// ``Uvtw("[2-1-10]")``; the text is read as ``str()`` writes it, with spaces and with commas,
-    /// ``[2 -1 -1 0]`` or ``[20,-10,-10,0]``. ``<`` compares two directions by their first index,
-    /// then by the next.
+    /// Made from its indices, `args`, the four integers u, v, t, w, or from a text: ``[2-1-10]``,
+    /// as ``str()`` writes it, ``[2 -1 -1 0]`` or ``[20,-10,-10,0]``. Two directions are ordered by
+    /// their first index, then by the next.
     ///
     /// Raises `InvalidInputError` where t is not −(u + v), `ParseError` for a text that is no
     /// direction of four indices, `ValueError` for another number of indices, `TypeError` for an
@@ -599,8 +595,8 @@ four_indices_class!(
 >>> Uvtw(2, -1, -1, 3).indices()
 array([ 2, -1, -1,  3])",
     methods: {
-        /// The direction by its three indices [uvw], a `Uvw`, in the smallest integers: [u − t, v −
-        /// t, w] divided by their greatest common divisor.
+        /// The direction by its three indices [uvw], a `Uvw`, in the smallest integers: [u − t,
+        /// v − t, w] divided by their greatest common divisor.
         ///
         /// Raises `ZeroVectorError` for [0000] and `OverflowError` where an index of the result
         /// does not fit.
@@ -620,10 +616,9 @@ array([ 2, -1, -1,  3])",
 /// letters are h and k, on a line h; the index i of hexagonal axes is −h−k. Two indices are equal
 /// where their coefficients and constants are, in whatever order the terms were written.
 ///
-/// Made from its coefficients of h, k, l, one to three integers, and its constant,
-/// ``SymbolicIndex([-1, 2, 0], 0)``, or from a text with its `dimension`,
-/// ``SymbolicIndex("2k-h", dimension=3)``. The text is read as ``str()`` writes it, with the terms
-/// in any order, ``-h+2k``, and with ``i`` for −h−k in space and in the plane; without spaces.
+/// Made from its `coefficients` of h, k, l, one to three integers, and its `constant`, or from a
+/// text with its `dimension`, 1, 2 or 3. The text is read as ``str()`` writes it, with the terms in
+/// any order, ``-h+2k``, and with ``i`` for −h−k in space and in the plane; without spaces.
 ///
 /// Raises `ParseError` for a text that is no index of the dimension, `ValueError` for no
 /// coefficient or more than three, or for a dimension other than 1, 2 and 3, `TypeError` for an
@@ -812,10 +807,10 @@ impl SymbolicIndex {
 /// A face has three indices, or four, ``h,k,i,l``, of hexagonal axes, the third i = −(h + k). In
 /// the plane an edge has two, ``h,k``, or three, ``h,k,i``, and on a line there is one, ``h``.
 ///
-/// Made from a text and its `dimension`, ``SymbolicIndices("h,k,i,l", dimension=3)``, with the
-/// terms of an index in any order and with white space around the commas; whether the third of four
-/// indices is −(h + k) is checked where values are put in (`substitute`). ``str()`` writes the
-/// indices separated by commas, i third, as ``i`` where it is −h−k.
+/// Made from a `text` and its `dimension`, 1, 2 or 3, with the terms of an index in any order and
+/// with white space around the commas; whether the third of four indices is −(h + k) is checked
+/// where values are put in (`substitute`). ``str()`` writes the indices separated by commas, i
+/// third, as the letter i where it is −h−k.
 ///
 /// Raises `ParseError` for a text that is no indices of the dimension, `ValueError` for a dimension
 /// other than 1, 2 and 3, `TypeError` for a text that is no `str` or one without its dimension, and

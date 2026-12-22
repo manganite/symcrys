@@ -81,7 +81,7 @@ impl<const N: usize, T: TimeReversal> CartesianOp<N, T> {
 
     /// What the operation is, its kind, its number n, its axis and its sense, within a tolerance.
     ///
-    /// The matrix R counts as orthogonal where every entry of RᵀR − 1 is below the tolerance, and
+    /// The matrix R counts as orthogonal where every entry of `RᵀR − 1` is below the tolerance, and
     /// as the operation next to it where its trace and its entries differ from those of the
     /// operation by less than the tolerance times the dimension. A matrix written to three decimals
     /// needs a tolerance of about 5·10⁻³. The axis, or the normal of a reflection, is a unit

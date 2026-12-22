@@ -529,8 +529,8 @@ impl FromStr for Hkil {
     ///
     /// # Errors
     ///
-    /// [`Error::Parse`] for any other text; [`Error::InvalidInput`] for four indices with i not −(h
-    /// + k).
+    /// [`Error::Parse`] for any other text; [`Error::InvalidInput`] for four indices with i not
+    /// −(h + k).
     fn from_str(text: &str) -> Result<Self> {
         crate::error::named("Hkil::from_str", || {
             Self::new(read_indices(text, '(', ')', || {
@@ -548,8 +548,8 @@ impl FromStr for Uvtw {
     ///
     /// # Errors
     ///
-    /// [`Error::Parse`] for any other text; [`Error::InvalidInput`] for four indices with t not −(u
-    /// + v).
+    /// [`Error::Parse`] for any other text; [`Error::InvalidInput`] for four indices with t not
+    /// −(u + v).
     fn from_str(text: &str) -> Result<Self> {
         crate::error::named("Uvtw::from_str", || {
             Self::new(read_indices(text, '[', ']', || {

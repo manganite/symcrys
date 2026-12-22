@@ -364,12 +364,12 @@ option_readers! {
 /// translations always has one, also where it is zero. An operation of a magnetic group tells
 /// besides whether it is combined with time reversal. Products and images are exact.
 ///
-/// Made from its parts, where a part that is left out does not exist: ``SymOp(linear)`` is a point
-/// operation, `linear` a square array-like of `int` of 1, 2 or 3 rows; with a `translation`, an
-/// array-like of `int` and `Fraction`, it is an operation with a translation part, and with a
-/// `time_reversal`, `True` or `False`, one of a magnetic group. In annotations, `PointOp` and
-/// `AffineOp` name the operations without and with a translation part, each for the type of its
-/// time reversal, `None` or `bool`.
+/// Made from its parts, where a part that is left out does not exist. The linear part is `linear`,
+/// a square array-like of `int` of 1, 2 or 3 rows. Without a `translation`, an array-like of `int`
+/// and `Fraction`, it is a point operation, and without a `time_reversal`, `True` or `False`, an
+/// operation of a group without time reversal. In annotations, `PointOp` and `AffineOp` name the
+/// operations without and with a translation part, each for the type of its time reversal, `None`
+/// or `bool`.
 ///
 /// ``str()`` writes a general position, the coordinates of the image of the point x, y, z:
 /// ``x,-y,z+1/2``. An operation of a magnetic group adds the image of the magnetic moment, in whose
@@ -772,8 +772,8 @@ impl SymOp {
         }
     }
 
-    /// The operation in the coordinate system to which a change (P, p) leads: W′ = P⁻¹WP and w′ =
-    /// P⁻¹(w + (W − I)p), with the same time reversal.
+    /// The operation in the coordinate system to which a change (P, p) leads: W′ = P⁻¹WP and
+    /// w′ = P⁻¹(w + (W − I)p), with the same time reversal.
     ///
     /// The translation part is not reduced modulo the lattice. A point operation takes a change
     /// without a shift of origin: it fixes the origin, and from another one it would have a
