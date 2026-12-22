@@ -389,7 +389,8 @@ mirror, 1 for a centre), its axis, for a mirror the normal, and its location; a 
 rotation point have no axis. How the elements are taken and listed is stated in
 [`docs/conventions.md`, "Symmetry elements"](https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md#symmetry-elements).
 The elements of a group with translations, their locations off the origin, glide and screw
-components and their translates, are the subject of the chapter on groups with translations.
+components and their translates, are the subject of
+[Groups with translations](groups-with-translations.md).
 
 The example shows `-3m1`, the Laue class of 32, whose elements are of four kinds. They are those of
 the operations of P3̄m1 (ITA 2006, p. 540): the centre at `0,0,0`, the threefold rotation axis and

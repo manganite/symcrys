@@ -18,5 +18,6 @@ getting-started
 families
 settings
 point-groups
+groups-with-translations
 reference/index
 ```
