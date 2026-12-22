@@ -85,8 +85,8 @@ export class Flat {
     return rationalOfParts(numerator, denominator);
   }
 
-  /** The next list, each entry read by `entry`, frozen, as every list of a result is
-   * (`crates/MAPPING.md`, rule N). */
+  // `crates/MAPPING.md`, rule N.
+  /** The next list, each entry read by `entry`, frozen, as every list of a result is. */
   list<T>(entry: (r: Flat) => T): readonly T[] {
     const n = this.#length();
     const out: T[] = [];
@@ -185,8 +185,9 @@ export class Input {
     return value;
   }
 
+  // `crates/MAPPING.md`, rule N.
   /** The refusal of `x`, the integer `name`, which is no integer within ±(2⁵³ − 1): the native
-   * module refuses it as it refuses every integer of a caller (rule N), with a `TypeError` or as
+   * module refuses it as it refuses every integer of a caller, with a `TypeError` or as
    * an overflow. */
   #notInteger(x: unknown, name: string): never {
     within(this.#operation, () => call(() => native.checked_integer(x, name)));

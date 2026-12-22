@@ -1,6 +1,7 @@
 //! Personal wording and traces of history in the files of the repository (GUIDE.md,
 //! "Documentation"): rules, documentation, comments and rustdoc state what holds, not who said it,
-//! when, or in which issue.
+//! when, or in which issue. A section of `docs/conventions.md` that a text names is one of the
+//! file.
 
 use std::path::Path;
 use std::process::Command;
@@ -331,6 +332,98 @@ fn files_under_version_control_state_what_holds_without_persons_dates_or_issue_n
         "{}\n\n{} finding(s). State what holds, without persons, dates or issue numbers (GUIDE.md, \"Documentation\").",
         findings.join("\n"),
         findings.len()
+    );
+}
+
+/// A text as one line: its lines without the leaders of a comment, joined by a space.
+fn on_one_line(text: &str) -> String {
+    text.lines()
+        .map(|line| {
+            line.trim_start_matches(|c: char| c.is_whitespace() || "/!*#".contains(c))
+                .trim_end()
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// The sections of `docs/conventions.md` that `text` names: the names in quotes after the name of
+/// the file (`docs/conventions.md`, "Symbols" and "Settings"), also over the end of a line.
+fn sections_named(text: &str) -> Vec<String> {
+    let text = on_one_line(text);
+    let mut names = Vec::new();
+    for (at, file) in text.match_indices("conventions.md") {
+        let mut rest = text[at + file.len()..].trim_start_matches(['`', ')']);
+        while let Some((name, after)) = [", ", " and ", ", and "]
+            .iter()
+            .find_map(|separator| rest.strip_prefix(separator)?.strip_prefix('"'))
+            .and_then(|quoted| quoted.split_once('"'))
+        {
+            names.push(name.to_string());
+            rest = after;
+        }
+    }
+    names
+}
+
+/// The sections of `docs/conventions.md`: its headings and the names in bold that begin an item.
+fn sections_of_the_conventions(conventions: &str) -> Vec<String> {
+    let heading = |line: &str| Some(line.trim_start_matches('#').strip_prefix(' ')?.to_string());
+    let item = |line: &str| {
+        let (name, _) = line.trim_start().strip_prefix("- **")?.split_once("**")?;
+        Some(name.trim_end_matches(['.', ':']).to_string())
+    };
+    conventions
+        .lines()
+        .filter_map(|line| {
+            if line.starts_with('#') {
+                heading(line)
+            } else {
+                item(line)
+            }
+        })
+        .collect()
+}
+
+#[test]
+fn every_section_of_the_conventions_that_a_file_names_is_one_of_them() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let conventions = std::fs::read_to_string(root.join("docs/conventions.md"))
+        .expect("the conventions are in the checkout");
+    let sections = sections_of_the_conventions(&conventions);
+    let mut named = 0;
+    let mut unknown = Vec::new();
+    for path in files_under_version_control(root)
+        .iter()
+        .filter(|p| !skipped(p))
+    {
+        let Ok(text) = std::fs::read_to_string(root.join(path)) else {
+            continue; // deleted in the working tree, or a binary file
+        };
+        for name in sections_named(&text) {
+            named += 1;
+            if !sections.contains(&name) {
+                unknown.push(format!("{path}: {name:?}"));
+            }
+        }
+    }
+    assert!(named > 100, "{named} names of sections are read");
+    assert!(
+        unknown.is_empty(),
+        "docs/conventions.md has no such section:\n{}",
+        unknown.join("\n")
+    );
+}
+
+#[test]
+fn the_names_of_sections_are_read_over_the_end_of_a_line_and_in_lists() {
+    let one = "/// frame (`docs/conventions.md`, \"Cartesian\n    /// frame\"), \"no name\"";
+    assert_eq!(sections_named(one), ["Cartesian frame"]);
+    let two = "`docs/conventions.md`, \"Symbols\" and \"Settings\"";
+    assert_eq!(sections_named(two), ["Symbols", "Settings"]);
+    let conventions = "# Conventions\n\n## Symbols\n\n- **Cells of a lattice.** Text **bold**.";
+    assert_eq!(
+        sections_of_the_conventions(conventions),
+        ["Conventions", "Symbols", "Cells of a lattice"]
     );
 }
 

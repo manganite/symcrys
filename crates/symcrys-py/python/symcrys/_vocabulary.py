@@ -1,8 +1,10 @@
-"""The enumerations of the generic results of the crate (``crates/MAPPING.md``, rule E): the kinds
-and senses of the descriptions of operations, the kinds of the symmetry elements, the tensor
-properties and what specifies a property tensor (its rank, kind, intrinsic symmetry and time
-parity, and the factors of Voigt's notation). The package exports them at its root.
+"""The enumerations of the generic results of the crate: the kinds and senses of the descriptions
+of operations, the kinds of the symmetry elements, the tensor properties and what specifies a
+property tensor (its rank, kind, intrinsic symmetry and time parity, and the factors of Voigt's
+notation). The package exports them at its root.
 """
+
+# The rule of these enumerations: `crates/MAPPING.md`, rule E.
 
 from __future__ import annotations
 
