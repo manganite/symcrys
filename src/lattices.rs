@@ -21,6 +21,7 @@
 //! [`plane_point_groups`](crate::plane_point_groups). The conventions of the lattices, each with
 //! its source, are stated in `docs/conventions.md`, "Classifications", "Changes of coordinates"
 //! (the cells), "Cartesian frame" and "Metric of a cell".
+//! ITA is the _International Tables for Crystallography_, Vol. A, 6th edition (2016).
 //!
 //! ```
 //! use symcrys::lattices::{CellParameters, LatticeSystem};

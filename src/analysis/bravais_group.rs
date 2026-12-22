@@ -142,11 +142,12 @@ impl<const N: usize> ExactMetric<N> {
 }
 
 impl<const N: usize> LatticeBasis<N> {
-    /// Which operations of a list are symmetries of the lattice, within
-    /// [`EPSILON`](crate::EPSILON): their indices in the list, ascending.
+    /// Which operations of a list are symmetries of the lattice, within the tolerance
+    /// [`EPSILON`](crate::EPSILON), 10⁻⁵: their indices in the list, ascending.
     ///
-    /// As [`operations_in_bravais_group_with`](Self::operations_in_bravais_group_with), which takes
-    /// a tolerance; a measured cell may need a larger one.
+    /// A measured cell may need a larger tolerance, which
+    /// [`operations_in_bravais_group_with`](Self::operations_in_bravais_group_with) takes; what it
+    /// means is stated there.
     ///
     /// # Errors
     ///
@@ -165,9 +166,10 @@ impl<const N: usize> LatticeBasis<N> {
     ///
     /// An operation is a symmetry where it keeps the lengths and angles of the cell, `WᵀGW = G` for
     /// its matrix W and the metric tensor G. The tolerance bounds the magnitude of the entries of
-    /// `RᵀR − 1`, with R the operation in Cartesian coordinates, whatever the unit of the lengths
-    /// and the basis of the lattice (`docs/conventions.md`, "Metric of a cell"). Time reversal
-    /// plays no role; an operation with a translation is passed by its linear part.
+    /// `RᵀR − 1`, with R the operation in Cartesian coordinates (`docs/conventions.md`, "Metric of
+    /// a cell"): at 0.001, two edges that an operation exchanges may differ by about 0.05 %, and an
+    /// angle that it fixes at 90° by about 0.03°. A measured cell may need such a tolerance. Time
+    /// reversal plays no role; an operation with a translation is passed by its linear part.
     ///
     /// The lattice is the one the basis spans: for the basis of a centred cell, whether an
     /// operation also maps the centring onto itself is not asked.

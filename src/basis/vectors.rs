@@ -35,11 +35,11 @@ mod sealed {
     }
 }
 
-/// A direction in a lattice: a [`Uvw`], or a vector by its coefficients in the basis a, b, c, in
-/// the plane a, b, on the line a.
+/// A direction in a lattice: a [`Uvw`], or a vector by its coefficients in the basis.
 ///
-/// The vector is exact, a [`Vector<Rational, N>`], or in floating point, a [`Vector<f64, N>`]. The
-/// trait is sealed: these types alone have it.
+/// The basis is a, b, c in space, a and b in the plane, a on the line. The vector is exact, a
+/// [`Vector<Rational, N>`], or in floating point, a [`Vector<f64, N>`]. The trait is sealed: these
+/// types alone have it.
 pub trait DirectVector<const N: usize>:
     sealed::Coefficients<N, Coefficient = <Self as DirectVector<N>>::Number>
 {
@@ -49,11 +49,11 @@ pub trait DirectVector<const N: usize>:
     type Number: Real;
 }
 
-/// A face, or its normal: an [`Hkl`], or a vector by its coefficients in the reciprocal basis a*,
-/// b*, c*, in the plane a*, b*, on the line a*.
+/// A face, or its normal: an [`Hkl`], or a vector by its coefficients in the reciprocal basis.
 ///
-/// The vector is exact, a [`Vector<Rational, N>`], or in floating point, a [`Vector<f64, N>`]. The
-/// trait is sealed: these types alone have it.
+/// The reciprocal basis is a*, b*, c* in space, a* and b* in the plane, a* on the line. The vector
+/// is exact, a [`Vector<Rational, N>`], or in floating point, a [`Vector<f64, N>`]. The trait is
+/// sealed: these types alone have it.
 pub trait ReciprocalVector<const N: usize>:
     sealed::Coefficients<N, Coefficient = <Self as ReciprocalVector<N>>::Number>
 {

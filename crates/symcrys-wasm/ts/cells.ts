@@ -200,8 +200,8 @@ export const CellAngle: {
  * cell is that of the axes of the setting, for a trigonal group hexagonal or rhombohedral ones.
  * Each list is in the order a, b, c, α, β, γ. Given by {@link Setting.cellRestrictions}.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/lattices/struct.CellRestrictions.html | The
- * reference of the Rust crate} for the printed source.
+ * Printed source: ITA 2016 Table 2.1.1.1 (p. 143), for the non-acute angles its footnote §.
+ *
  * @example
  * ```ts
  * import { CrystalClass } from 'symcrys';
@@ -236,8 +236,8 @@ export interface CellRestrictions {
  *
  * The first letter is `a` triclinic, `m` monoclinic, `o` orthorhombic, `t` tetragonal, `h`
  * hexagonal or `c` cubic; the second `P` primitive, `S` centred on one pair of faces, `I` body
- * centred, `F` centred on all faces or `R` rhombohedral. A string, the symbol in upper case,
- * `'HR'`; {@link BravaisLattice.symbol} gives the symbol, {@link BravaisLattice.parse} reads it.
+ * centred, `F` centred on all faces or `R` rhombohedral. A string, the symbol in upper case, such
+ * as `'HR'`; {@link BravaisLattice.symbol} gives the symbol, {@link BravaisLattice.parse} reads it.
  *
  * @example
  * ```ts
@@ -279,7 +279,7 @@ export const BravaisLattice: {
    * Whether the conventional cell holds lattice points besides its corners: `false` for `aP`, `mP`,
    * `oP`, `tP`, `hP` and `cP`, `true` for the others.
    *
-   * The conventional cell of `hR` is the triple cell on hexagonal axes, so that `hR` is centred.
+   * The conventional cell of `hR` is the triple hexagonal cell R₁, so that `hR` is centred.
    *
    * @throws TypeError where `x` is no `BravaisLattice`.
    * @example
@@ -292,8 +292,8 @@ export const BravaisLattice: {
    */
   isCentred(x: BravaisLattice): boolean;
   /**
-   * The conventional cell of the lattice in its standard setting: for a monoclinic lattice with
-   * unique axis b and cell choice 1, for `hR` the triple obverse cell on hexagonal axes.
+   * The conventional cell of the lattice in ITA's standard setting: for a monoclinic lattice with
+   * unique axis b and cell choice 1, for `hR` the triple hexagonal cell R₁, obverse.
    *
    * @throws TypeError where `x` is no `BravaisLattice`.
    * @example
@@ -344,8 +344,9 @@ export const BravaisLattice: {
  * One of the 5 Bravais lattices of the plane, by its symbol: `mp` oblique, `op` rectangular, `oc`
  * rectangular and centred, `tp` square, `hp` hexagonal.
  *
- * A string, the symbol with its first letter in upper case, `'Oc'`;
- * {@link PlaneBravaisLattice.symbol} gives the symbol, {@link PlaneBravaisLattice.parse} reads it.
+ * {@link PlaneGroup.bravaisLattice} gives the lattice of a plane group. A string, the symbol with
+ * its first letter in upper case, such as `'Oc'`; {@link PlaneBravaisLattice.symbol} gives the
+ * symbol, {@link PlaneBravaisLattice.parse} reads it.
  *
  * @example
  * ```ts
@@ -430,13 +431,14 @@ export const PlaneBravaisLattice: {
 });
 
 /**
- * The axes on which a setting describes a trigonal or hexagonal group: hexagonal or rhombohedral
- * ones.
+ * The axes on which a setting describes a trigonal or hexagonal group of space: hexagonal or
+ * rhombohedral ones.
  *
- * Hexagonal axes have c along the threefold or sixfold axis and a and b, of equal length, normal to
- * it at 120°; rhombohedral axes are three edges of equal length around the threefold axis. Only
- * trigonal groups have settings on rhombohedral axes. It selects a setting,
- * `settingWith({ axes })`. A string, `'Hexagonal'` or `'Rhombohedral'`.
+ * Hexagonal axes have c along the threefold or sixfold axis, and a and b of equal length normal to
+ * it, at 120° to each other. Rhombohedral axes have equal lengths and equal angles, and the
+ * threefold axis turns them into one another; only trigonal groups have settings on them. It
+ * selects a setting (`settingWith({ axes })`). A string, `'Hexagonal'` or `'Rhombohedral'`;
+ * {@link AxialSystem.parse} makes it from its text, `rhombohedral axes`.
  *
  * @example
  * ```ts
@@ -501,7 +503,8 @@ export const AxialSystem: {
  * It belongs to a lattice, not to the axes on which it is described: a lattice `hR` is rhombohedral
  * on hexagonal axes too. A crystal is classified by its own symmetry, in a {@link CrystalSystem}; a
  * trigonal crystal has a hexagonal or a rhombohedral lattice ({@link CrystalClass.latticeSystems}).
- * A string, `'Rhombohedral'`; {@link LatticeSystem.parse} makes it from its name.
+ * A string such as `'Rhombohedral'`; {@link LatticeSystem.parse} makes it from its name,
+ * `rhombohedral`.
  *
  * @example
  * ```ts
@@ -608,8 +611,8 @@ export const LatticeSystem: {
  * holohedry.
  *
  * A crystal of the plane is classified by its own symmetry, in a {@link PlaneCrystalSystem}; it has
- * a lattice of the lattice system of the same name. A string, `'Rectangular'`;
- * {@link PlaneLatticeSystem.parse} makes it from its name.
+ * a lattice of the lattice system of the same name. A string such as `'Rectangular'`;
+ * {@link PlaneLatticeSystem.parse} makes it from its name, `rectangular`.
  *
  * @example
  * ```ts
@@ -713,12 +716,13 @@ export const PlaneLatticeSystem: {
 });
 
 /**
- * One of the three choices of the edges normal to the unique axis of a monoclinic cell, numbered 1
- * (the standard), 2 and 3.
+ * One of ITA's three choices of the edges normal to the unique axis of a monoclinic cell, numbered
+ * 1 (the standard), 2 and 3.
  *
  * They give the centred lattice `mS` a cell of another centring each: C, A and I with unique axis
  * b; A, B and I with unique axis c; B, C and I with unique axis a. A string, `'One'`, `'Two'` or
- * `'Three'`; {@link CellChoice.from} makes it from its number.
+ * `'Three'`; {@link CellChoice.from} makes it from its number, {@link CellChoice.parse} from the
+ * number as a text.
  *
  * @example
  * ```ts
@@ -816,8 +820,9 @@ export const CellChoice: {
  * The unique axis of a monoclinic cell, the one along the twofold axis or normal to the mirror
  * plane: a, b (the standard) or c.
  *
- * It selects a setting of a monoclinic group, `settingWith({ uniqueAxis })`, and a cell of a
- * monoclinic lattice, {@link MonoclinicCell}. A string, `'A'`, `'B'` or `'C'`.
+ * It selects a setting of a monoclinic group (`settingWith({ uniqueAxis })`) and a cell of a
+ * monoclinic lattice ({@link MonoclinicCell}). A string, `'A'`, `'B'` or `'C'`;
+ * {@link UniqueAxis.parse} makes it from its letter, `c`.
  *
  * @example
  * ```ts
@@ -899,11 +904,11 @@ export const UniqueAxis: {
 });
 
 /**
- * One of the six ways to name the axes of an orthorhombic cell.
+ * One of ITA's six ways to name the axes of an orthorhombic cell.
  *
  * Its symbol gives the new axes a′, b′, c′ in the standard axes a, b, c, a reversed one with `-`:
- * `cab` is a′ = c, b′ = a, c′ = b, and `ba-c` is a′ = b, b′ = a, c′ = −c. A string, `'BaMinusC'`
- * for `ba-c`; {@link OrthorhombicSetting.symbol} gives the symbol,
+ * `cab` is a′ = c, b′ = a, c′ = b, and `ba-c` is a′ = b, b′ = a, c′ = −c. A string, such as
+ * `'BaMinusC'` for `ba-c`; {@link OrthorhombicSetting.symbol} gives the symbol,
  * {@link OrthorhombicSetting.parse} reads it.
  *
  * @example
@@ -1002,12 +1007,13 @@ export const OrthorhombicSetting: {
 });
 
 /**
- * How the triple hexagonal cell of a rhombohedral lattice `hR` is centred: obverse (the standard)
+ * How the triple hexagonal cell of a rhombohedral lattice `hR` is centred: obverse (ITA's standard)
  * or reverse.
  *
- * Obverse has lattice points at 0, 0, 0; 2/3, 1/3, 1/3 and 1/3, 2/3, 2/3, reverse at 0, 0, 0; 1/3,
- * 2/3, 1/3 and 2/3, 1/3, 2/3; the two cells differ by a rotation by 180° about c. A string,
- * `'Obverse'` or `'Reverse'`.
+ * The obverse cell has lattice points at 0, 0, 0; 2/3, 1/3, 1/3 and 1/3, 2/3, 2/3, the reverse one,
+ * with the axes −a, −b, c of the obverse cell, at 0, 0, 0; 1/3, 2/3, 1/3 and 2/3, 1/3, 2/3. A
+ * string, `'Obverse'` or `'Reverse'`; {@link RhombohedralSetting.parse} makes it from its name,
+ * `reverse`.
  *
  * @example
  * ```ts
@@ -1077,11 +1083,12 @@ export const RhombohedralSetting: {
 });
 
 /**
- * One of the three triple hexagonal cells R₁, R₂, R₃ of a rhombohedral lattice `hR`, each the one
- * before it turned by 120° about c.
+ * One of ITA's three triple hexagonal cells R₁, R₂, R₃ of a rhombohedral lattice `hR`, which have
+ * the axis c in common.
  *
- * R₁ is the standard. A string, `'R1'`, `'R2'` or `'R3'`; whether the cell is obverse or reverse, a
- * {@link RhombohedralSetting} says.
+ * In the axes of R₁ (the standard), R₂ has a′ = b, b′ = −a − b and R₃ a′ = −a − b, b′ = a. Whether
+ * the cell is obverse or reverse, a {@link RhombohedralSetting} says. A string, `'R1'`, `'R2'` or
+ * `'R3'`; {@link TripleHexagonalCell.parse} makes it from its name, `R1`.
  *
  * @example
  * ```ts
@@ -1152,11 +1159,12 @@ export const TripleHexagonalCell: {
 });
 
 /**
- * A cell of a primitive tetragonal lattice `tP`: the conventional cell, or a C-centred cell of
- * twice its volume, turned by 45° about c.
+ * A cell of a primitive tetragonal lattice `tP`: the conventional cell, or ITA's C-centred cell C₁
+ * or C₂ of twice its volume.
  *
- * C₁ has the axes a′ = a − b, b′ = a + b, c′ = c; C₂ is C₁ turned by 90° about c. A string,
- * `'Conventional'`, `'C1'` or `'C2'`.
+ * C₁ has the axes a′ = a − b, b′ = a + b, c′ = c, C₂ a′ = a + b, b′ = −a + b, c′ = c. A string,
+ * `'Conventional'`, `'C1'` or `'C2'`; {@link PrimitiveTetragonalCell.parse} makes it from its name,
+ * `conventional` or `C1`.
  *
  * @example
  * ```ts
@@ -1228,12 +1236,13 @@ export const PrimitiveTetragonalCell: {
 });
 
 /**
- * A cell of a body-centred tetragonal lattice `tI`: the conventional cell, an F-centred cell of
- * twice its volume, turned by 45° about c, or a primitive cell.
+ * A cell of a body-centred tetragonal lattice `tI`: the conventional cell, ITA's F-centred cell F₁
+ * or F₂ of twice its volume, or a primitive cell.
  *
- * F₁ has the axes a′ = a − b, b′ = a + b, c′ = c, F₂ is F₁ turned by 90° about c, and the primitive
+ * F₁ has the axes a′ = a − b, b′ = a + b, c′ = c, F₂ a′ = a + b, b′ = −a + b, c′ = c; the primitive
  * cell has a′ = (−a + b + c)/2, b′ = (a − b + c)/2, c′ = (a + b − c)/2. A string, `'Conventional'`,
- * `'F1'`, `'F2'` or `'Primitive'`.
+ * `'F1'`, `'F2'` or `'Primitive'`; {@link BodyCentredTetragonalCell.parse} makes it from its name,
+ * `conventional` or `F1`.
  *
  * @example
  * ```ts
@@ -1307,14 +1316,18 @@ export const BodyCentredTetragonalCell: {
 });
 
 /**
- * A cell of a hexagonal lattice `hP`: the conventional cell, or one of the larger cells C₁ to C₃,
+ * A cell of a hexagonal lattice `hP`: the conventional cell, or one of ITA's larger cells C₁ to C₃,
  * H₁ to H₃, D₁ and D₂.
  *
- * C₁ to C₃ are orthohexagonal, C-centred with right angles, H₁ to H₃ triple hexagonal, turned by
- * 30° about c, and D₁ and D₂ triple rhombohedral. C₁ has the axes a′ = a, b′ = a + 2b, c′ = c, H₁
- * a′ = a − b, b′ = a + 2b, c′ = c, and D₁ a′ = a + c, b′ = b + c, c′ = −a − b + c. The second and
- * third cell of a kind are the first turned by 60° and 120° about c, D₂ is D₁ turned by 180°. A
- * string, `'Conventional'` or `'H1'`.
+ * - C₁, C₂ and C₃ are orthohexagonal, C-centred with right angles, and have c′ = c:
+ *   C₁ a′ = a, b′ = a + 2b; C₂ a′ = a + b, b′ = −a + b; C₃ a′ = b, b′ = −2a − b.
+ * - H₁, H₂ and H₃ are triple hexagonal and have c′ = c:
+ *   H₁ a′ = a − b, b′ = a + 2b; H₂ a′ = 2a + b, b′ = −a + b; H₃ a′ = a + 2b, b′ = −2a − b.
+ * - D₁ and D₂ are triple rhombohedral:
+ *   D₁ a′ = a + c, b′ = b + c, c′ = −a − b + c; D₂ a′ = −a + c, b′ = −b + c, c′ = a + b + c.
+ *
+ * A string such as `'Conventional'` or `'H1'`; {@link HexagonalCell.parse} makes it from its name,
+ * `conventional` or `H1`.
  *
  * @example
  * ```ts
@@ -1389,7 +1402,8 @@ export const HexagonalCell: {
  *
  * The primitive cell has for `cI` the axes a′ = (−a + b + c)/2, b′ = (a − b + c)/2,
  * c′ = (a + b − c)/2, for `cF` a′ = (b + c)/2, b′ = (a + c)/2, c′ = (a + b)/2. A string,
- * `'Conventional'` or `'Primitive'`.
+ * `'Conventional'` or `'Primitive'`; {@link CentredCubicCell.parse} makes it from its name,
+ * `primitive`.
  *
  * @example
  * ```ts
@@ -1540,11 +1554,20 @@ export const CentredOrthorhombicCell: {
 
 /**
  * A cell of a rhombohedral lattice `hR`: the primitive cell of rhombohedral axes, a triple
- * hexagonal cell, or a centred monoclinic cell.
+ * hexagonal cell R₁ to R₃, or a centred monoclinic cell C₁ to C₃, A₁ to A₃.
  *
- * The unique axes of the three monoclinic cells of one centring are the three twofold axes of the
- * lattice; the A-centred cells are the C-centred ones with unique axis c instead of b. The `kind`
- * of the object tells the cells apart.
+ * In the axes a, b, c of the triple hexagonal cell R₁, obverse, the primitive cell has
+ * a′ = (2a + b + c)/3, b′ = (−a + b + c)/3, c′ = (−a − 2b + c)/3, and the C-centred cells with
+ * unique axis b have c′ = c and
+ *
+ * - C₁: a′ = (2a + b − 2c)/3, b′ = b;
+ * - C₂: a′ = (−a + b − 2c)/3, b′ = −a − b;
+ * - C₃: a′ = (−a − 2b − 2c)/3, b′ = a.
+ *
+ * The A-centred cells A₁ to A₃, with unique axis c, are C₁ to C₃ with the axes c′, a′, b′. ITA
+ * counts the three cells of a centring as the cell choices 1 to 3.
+ *
+ * The `kind` of the object tells the cells apart.
  *
  * @example
  * ```ts
@@ -1568,27 +1591,29 @@ export type RhombohedralCell =
       readonly rhombohedralSetting: RhombohedralSetting;
     }
   | {
-      /** The C-centred monoclinic cell C₁, unique axis b along a twofold axis of the lattice. */
+      /** The C-centred monoclinic cell C₁, unique axis b: a′ = (2a + b − 2c)/3, b′ = b, c′ = c. */
       readonly kind: 'C1';
     }
   | {
-      /** The C-centred monoclinic cell C₂: C₁ turned by 120° about c of the hexagonal cell. */
+      /**
+       * The C-centred monoclinic cell C₂, unique axis b: a′ = (−a + b − 2c)/3, b′ = −a − b, c′ = c.
+       */
       readonly kind: 'C2';
     }
   | {
-      /** The C-centred monoclinic cell C₃: C₁ turned by 240° about c of the hexagonal cell. */
+      /** The C-centred monoclinic cell C₃, unique axis b: a′ = (−a − 2b − 2c)/3, b′ = a, c′ = c. */
       readonly kind: 'C3';
     }
   | {
-      /** The A-centred monoclinic cell A₁: C₁ with unique axis c. */
+      /** The A-centred monoclinic cell A₁, unique axis c: the axes c′, a′, b′ of C₁. */
       readonly kind: 'A1';
     }
   | {
-      /** The A-centred monoclinic cell A₂: C₂ with unique axis c. */
+      /** The A-centred monoclinic cell A₂, unique axis c: the axes c′, a′, b′ of C₂. */
       readonly kind: 'A2';
     }
   | {
-      /** The A-centred monoclinic cell A₃: C₃ with unique axis c. */
+      /** The A-centred monoclinic cell A₃, unique axis c: the axes c′, a′, b′ of C₃. */
       readonly kind: 'A3';
     };
 
@@ -1616,6 +1641,9 @@ export const RhombohedralCell: {
  * {@link LatticeCell.changeTo} gives the change of coordinates from one to another. The `kind` of
  * the object is the lattice, its other property the cell; {@link BravaisLattice.conventionalCell}
  * gives the conventional cell of a lattice.
+ *
+ * Printed source: ITA 2016 Table 1.5.1.1 (pp. 77–80), which prints the main changes; the cell R
+ * from which it gives the monoclinic cells of `hR` is R₁, obverse.
  *
  * @example
  * ```ts
@@ -1745,9 +1773,6 @@ export const LatticeCell: {
    *
    * @throws TypeError where `x` or `to` is no `LatticeCell`; a {@link SymcrysError} of the kind
    * `InvalidInput` for cells of different lattices.
-   * @see
-   * {@link https://docs.rs/symcrys/latest/symcrys/lattices/enum.LatticeCell.html#method.change_to |
-   * The reference of the Rust crate} for the printed source.
    * @example
    * ```ts
    * import { LatticeCell } from 'symcrys';

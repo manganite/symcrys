@@ -17,15 +17,15 @@ use crate::tolerances::{FLAT_CELL_RADICAND, FLAT_CELL_RATIO, angle_rounding_boun
 /// called names after itself.
 const OPERATION: &str = "lattice basis";
 
-/// A basis of a lattice in Cartesian coordinates: its edge vectors a, b, c as the columns of a
-/// matrix, in the plane a, b, on the line a.
+/// A basis of a lattice in Cartesian coordinates, its edge vectors the columns of a matrix.
 ///
-/// It gives the metric tensor, the reciprocal basis, the Cartesian vectors of directions and of the
-/// normals of faces, the angles between them, the parameters of the cell, and which operations are
-/// symmetries of the lattice. The lattice is the one the basis spans; the basis of a centred cell
-/// spans the lattice of its corners alone. Lengths are in the unit of the caller. Made from its
-/// matrix ([`new`](Self::new)), from the parameters of a cell ([`CellParameters::lattice_basis`])
-/// or for a setting ([`Setting::lattice_basis`](crate::Setting::lattice_basis)).
+/// The edge vectors are a, b, c in space, a and b in the plane, a on the line. The basis gives the
+/// metric tensor, the reciprocal basis, the Cartesian vectors of directions and of the normals of
+/// faces, the angles between them, the parameters of the cell, and which operations are symmetries
+/// of the lattice. The lattice is the one the basis spans; the basis of a centred cell spans the
+/// lattice of its corners alone. Lengths are in the unit of the caller. Made from its matrix
+/// ([`new`](Self::new)), from the parameters of a cell ([`CellParameters::lattice_basis`]) or for a
+/// setting ([`Setting::lattice_basis`](crate::Setting::lattice_basis)).
 ///
 /// `N` is 1, 2 or 3; another `N` does not compile:
 ///
@@ -138,11 +138,11 @@ impl CellAngles {
         1.0 - ca * ca - cb * cb - cg * cg + 2.0 * ca * cb * cg
     }
 
-    /// Whether a cell with these angles exists: whether three edges can meet at them without lying
-    /// in one plane.
+    /// Whether a cell with these angles exists: each lies between 0° and 180°, their sum is below
+    /// 360°, and each is below the sum of the other two.
     ///
-    /// Each angle must lie between 0° and 180°, and 120°, 120°, 120° give no cell. The edges count
-    /// as lying in one plane where V/(abc) is at most [`FLAT_CELL_RATIO`];
+    /// At these limits the three edges lie in one plane: 120°, 120°, 120° give no cell. Angles so
+    /// near them that V/(abc) is at most 10⁻⁶ ([`FLAT_CELL_RATIO`]) give none either, and
     /// [`CellParameters::lattice_basis`] can still refuse a cell just above it.
     ///
     /// # Errors
@@ -221,9 +221,9 @@ impl<const N: usize> LatticeBasis<N> {
     ///
     /// # Errors
     ///
-    /// [`Error::Singular`] for edge vectors that lie in one plane or on one line, or so nearly that
-    /// V/(abc) is at most [`FLAT_CELL_RATIO`]; [`Error::NotFinite`] for an entry that is not
-    /// finite; [`Error::OutOfRange`] for an edge longer than `f64::MAX`.
+    /// [`Error::Singular`] for a zero edge vector, for edge vectors on one line or in one plane, or
+    /// so nearly that V/(abc) is at most 10⁻⁶ ([`FLAT_CELL_RATIO`]); [`Error::NotFinite`] for an
+    /// entry that is not finite; [`Error::OutOfRange`] for an edge longer than `f64::MAX`.
     pub fn new(basis: impl Into<Matrix<f64, N>>) -> Result<Self> {
         crate::error::named("LatticeBasis::new", || {
             Self::checked(basis.into(), OPERATION)
@@ -270,8 +270,8 @@ impl<const N: usize> LatticeBasis<N> {
     ///
     /// # Errors
     ///
-    /// [`Error::OutOfRange`] for an entry beyond `f64::MAX`, or the square of an edge length that
-    /// `f64` rounds to zero.
+    /// [`Error::OutOfRange`] for an entry too large for an `f64`, or one not zero that an `f64`
+    /// rounds to zero.
     pub fn metric(&self) -> Result<Matrix<f64, N>> {
         crate::error::named("LatticeBasis::metric", || {
             let operation = OPERATION;

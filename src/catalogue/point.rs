@@ -637,13 +637,13 @@ impl FromStr for LatticeSystem {
     }
 }
 
-/// The axes on which a setting describes a trigonal or hexagonal group: hexagonal or rhombohedral
-/// ones.
+/// The axes on which a setting describes a trigonal or hexagonal group of space: hexagonal or
+/// rhombohedral ones.
 ///
-/// Hexagonal axes have c along the threefold or sixfold axis and a and b, of equal length, normal
-/// to it at 120°; rhombohedral axes are three edges of equal length around the threefold axis. Only
-/// trigonal groups have settings on rhombohedral axes. It selects a setting
-/// ([`SettingQuery::axes`](crate::SettingQuery::axes)). Made from its text,
+/// Hexagonal axes have c along the threefold or sixfold axis, and a and b of equal length normal to
+/// it, at 120° to each other. Rhombohedral axes have equal lengths and equal angles, and the
+/// threefold axis turns them into one another; only trigonal groups have settings on them. It
+/// selects a setting ([`SettingQuery::axes`](crate::SettingQuery::axes)). Made from its text,
 /// `"rhombohedral axes".parse()`.
 ///
 /// ```

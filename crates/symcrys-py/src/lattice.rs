@@ -49,20 +49,20 @@ where
     Ok(CrateBasis::new(matrix).of(operation)?.into())
 }
 
-/// A basis of a lattice in Cartesian coordinates: its edge vectors a, b, c as the columns of a
-/// matrix, in the plane a, b, on the line a.
+/// A basis of a lattice in Cartesian coordinates, its edge vectors the columns of a matrix.
 ///
-/// It gives the metric tensor, the reciprocal basis, the Cartesian vectors of directions and of the
-/// normals of faces, the angles between them, the parameters of the cell, and which operations are
-/// symmetries of the lattice. The lattice is the one the basis spans; the basis of a centred cell
-/// spans the lattice of its corners alone. Lengths are in the unit of the caller. Made from its
-/// matrix `basis`, a square array-like of 1, 2 or 3 rows, from the parameters of a cell
+/// The edge vectors are a, b, c in space, a and b in the plane, a on the line. The basis gives the
+/// metric tensor, the reciprocal basis, the Cartesian vectors of directions and of the normals of
+/// faces, the angles between them, the parameters of the cell, and which operations are symmetries
+/// of the lattice. The lattice is the one the basis spans; the basis of a centred cell spans the
+/// lattice of its corners alone. Lengths are in the unit of the caller. Made from its matrix
+/// `basis`, a square array-like of 1, 2 or 3 rows, from the parameters of a cell
 /// (`CellParameters.lattice_basis`) or for a setting (`Setting.lattice_basis`).
 ///
-/// Raises `SingularError` for edge vectors that lie in one plane or on one line, or so nearly that
-/// V/(abc) is at most `FLAT_CELL_RATIO`, `NotFiniteError` for an entry that is not finite,
-/// `OutOfRangeError` for an edge longer than the largest `float`, `ValueError` for a matrix of
-/// another shape, and `TypeError` for an entry that is no number.
+/// Raises `SingularError` for a zero edge vector, for edge vectors on one line or in one plane, or
+/// so nearly that V/(abc) is at most 10⁻⁶ (`symcrys.tolerances.FLAT_CELL_RATIO`), `NotFiniteError`
+/// for an entry that is not finite, `OutOfRangeError` for an edge longer than the largest `float`,
+/// `ValueError` for a matrix of another shape, and `TypeError` for an entry that is no number.
 ///
 /// >>> basis = LatticeBasis([[2.0, 0.0], [0.0, 3.0]])
 /// >>> basis.metric()
@@ -106,8 +106,8 @@ impl LatticeBasis {
 
     /// The metric tensor G: the scalar products of the edge vectors, gᵢⱼ = aᵢ · aⱼ.
     ///
-    /// Raises `OutOfRangeError` for an entry too large for a `float`, or the square of an edge
-    /// length that a `float` rounds to zero.
+    /// Raises `OutOfRangeError` for an entry too large for a `float`, or one not zero that a
+    /// `float` rounds to zero.
     ///
     /// >>> LatticeBasis([[2.0, 1.0], [0.0, 3.0]]).metric()
     /// array([[ 4.,  2.],
@@ -282,11 +282,12 @@ impl LatticeBasis {
     /// in the list, 0-based and ascending.
     ///
     /// An operation is a symmetry where it keeps the lengths and angles of the cell, ``WᵀGW`` = G
-    /// for its matrix W and the metric tensor G. The `tolerance`, `EPSILON` where it is not given,
-    /// bounds the magnitude of the entries of ``RᵀR`` − 1, with R the operation in Cartesian
-    /// coordinates, whatever the unit of the lengths and the basis of the lattice; a measured cell
-    /// may need a larger one. Time reversal plays no role; an operation with a translation is
-    /// passed by its linear part.
+    /// for its matrix W and the metric tensor G. The `tolerance`, 10⁻⁵ (`symcrys.EPSILON`) where it
+    /// is not given, bounds the magnitude of the entries of ``RᵀR`` − 1, with R the operation in
+    /// Cartesian coordinates: at 0.001, two edges that an operation exchanges may differ by about
+    /// 0.05 %, and an angle that it fixes at 90° by about 0.03°. A measured cell may need such a
+    /// tolerance. Time reversal plays no role; an operation with a translation is passed by its
+    /// linear part.
     ///
     /// The lattice is the one the basis spans: for the basis of a centred cell, whether an
     /// operation also maps the centring onto itself is not asked.
@@ -765,12 +766,12 @@ impl CellAngles {
         self.0.gamma
     }
 
-    /// Whether a cell with these angles exists: whether three edges can meet at them without lying
-    /// in one plane.
+    /// Whether a cell with these angles exists: each lies between 0° and 180°, their sum is below
+    /// 360°, and each is below the sum of the other two.
     ///
-    /// Each angle must lie between 0° and 180°, and 120°, 120°, 120° give no cell. The edges count
-    /// as lying in one plane where V/(abc) is at most `FLAT_CELL_RATIO`;
-    /// `CellParameters.lattice_basis` can still refuse a cell just above it.
+    /// At these limits the three edges lie in one plane: 120°, 120°, 120° give no cell. Angles so
+    /// near them that V/(abc) is at most 10⁻⁶ (`symcrys.tolerances.FLAT_CELL_RATIO`) give none
+    /// either, and `CellParameters.lattice_basis` can still refuse a cell just above it.
     ///
     /// Raises `NotFiniteError` for an angle that is not finite.
     ///
@@ -806,8 +807,7 @@ impl CellAngles {
 /// cell is that of the axes of the setting, for a trigonal group hexagonal or rhombohedral ones.
 /// Each list is in the order a, b, c, α, β, γ. Given by `Setting.cell_restrictions`.
 ///
-/// Printed source: the reference of the Rust crate,
-/// <https://docs.rs/symcrys/latest/symcrys/lattices/struct.CellRestrictions.html>.
+/// Printed source: ITA 2016 Table 2.1.1.1 (p. 143), for the non-acute angles its footnote §.
 ///
 /// >>> from symcrys.crystal_classes import CrystalClass
 /// >>> restrictions = CrystalClass.FourOverMmm.standard_setting().cell_restrictions()

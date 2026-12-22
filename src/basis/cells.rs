@@ -119,7 +119,7 @@ impl BravaisLattice {
     /// Whether the conventional cell holds lattice points besides its corners: `false` for `aP`,
     /// `mP`, `oP`, `tP`, `hP` and `cP`, `true` for the others.
     ///
-    /// The conventional cell of `hR` is the triple cell on hexagonal axes, so that `hR` is centred.
+    /// The conventional cell of `hR` is the triple hexagonal cell R₁, so that `hR` is centred.
     ///
     /// ```
     /// use symcrys::lattices::BravaisLattice;
@@ -140,8 +140,8 @@ impl BravaisLattice {
         )
     }
 
-    /// The conventional cell of the lattice in its standard setting: for a monoclinic lattice with
-    /// unique axis b and cell choice 1, for `hR` the triple obverse cell on hexagonal axes.
+    /// The conventional cell of the lattice in ITA's standard setting: for a monoclinic lattice
+    /// with unique axis b and cell choice 1, for `hR` the triple hexagonal cell R₁, obverse.
     pub fn conventional_cell(self) -> LatticeCell {
         match self {
             Self::AP => LatticeCell::AP,
@@ -207,8 +207,9 @@ fn read_lattice<L: Copy + fmt::Display>(text: &str, all: &[L], what: &str) -> Re
 /// One of the 5 Bravais lattices of the plane, by its symbol: `mp` oblique, `op` rectangular, `oc`
 /// rectangular and centred, `tp` square, `hp` hexagonal.
 ///
-/// Made from its symbol, `"oc".parse()`, whose case counts: `mp` is a lattice of the plane, `mP`
-/// one of space.
+/// [`PlaneGroup::bravais_lattice`](crate::plane_groups::PlaneGroup::bravais_lattice) gives the
+/// lattice of a plane group. Made from its symbol, `"oc".parse()`, whose case counts: `mp` is a
+/// lattice of the plane, `mP` one of space.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[must_use]
 pub enum PlaneBravaisLattice {
@@ -355,8 +356,8 @@ impl FromStr for UniqueAxis {
     }
 }
 
-/// One of the three choices of the edges normal to the unique axis of a monoclinic cell, numbered 1
-/// (the standard), 2 and 3.
+/// One of ITA's three choices of the edges normal to the unique axis of a monoclinic cell, numbered
+/// 1 (the standard), 2 and 3.
 ///
 /// They give the centred lattice `mS` a cell of another centring each: C, A and I with unique axis
 /// b; A, B and I with unique axis c; B, C and I with unique axis a. Made from its number,
@@ -454,7 +455,7 @@ pub struct MonoclinicCell {
     pub cell_choice: CellChoice,
 }
 
-/// One of the six ways to name the axes of an orthorhombic cell.
+/// One of ITA's six ways to name the axes of an orthorhombic cell.
 ///
 /// Its symbol gives the new axes a′, b′, c′ in the standard axes a, b, c, a reversed one with `-`:
 /// `cab` is a′ = c, b′ = a, c′ = b, and `ba-c` is a′ = b, b′ = a, c′ = −c. Made from its symbol,
@@ -583,8 +584,8 @@ impl Default for CentredOrthorhombicCell {
     }
 }
 
-/// A cell of a primitive tetragonal lattice `tP`: the conventional cell, or a C-centred cell of
-/// twice its volume, turned by 45° about c.
+/// A cell of a primitive tetragonal lattice `tP`: the conventional cell, or ITA's C-centred cell C₁
+/// or C₂ of twice its volume.
 ///
 /// Made from its name, `"conventional".parse()` or `"C1".parse()`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
@@ -595,7 +596,7 @@ pub enum PrimitiveTetragonalCell {
     Conventional,
     /// The C-centred cell C₁: a′ = a − b, b′ = a + b, c′ = c.
     C1,
-    /// The C-centred cell C₂: C₁ turned by 90° about c.
+    /// The C-centred cell C₂: a′ = a + b, b′ = −a + b, c′ = c.
     C2,
 }
 
@@ -655,8 +656,8 @@ impl FromStr for PrimitiveTetragonalCell {
     }
 }
 
-/// A cell of a body-centred tetragonal lattice `tI`: the conventional cell, an F-centred cell of
-/// twice its volume, turned by 45° about c, or a primitive cell.
+/// A cell of a body-centred tetragonal lattice `tI`: the conventional cell, ITA's F-centred cell F₁
+/// or F₂ of twice its volume, or a primitive cell.
 ///
 /// Made from its name, `"conventional".parse()`, `"F1".parse()` or `"primitive".parse()`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
@@ -667,7 +668,7 @@ pub enum BodyCentredTetragonalCell {
     Conventional,
     /// The F-centred cell F₁: a′ = a − b, b′ = a + b, c′ = c.
     F1,
-    /// The F-centred cell F₂: F₁ turned by 90° about c.
+    /// The F-centred cell F₂: a′ = a + b, b′ = −a + b, c′ = c.
     F2,
     /// The primitive cell: a′ = (−a + b + c)/2, b′ = (a − b + c)/2, c′ = (a + b − c)/2.
     Primitive,
@@ -727,12 +728,11 @@ impl FromStr for BodyCentredTetragonalCell {
     }
 }
 
-/// A cell of a hexagonal lattice `hP`: the conventional cell, or one of the larger cells C₁ to C₃,
-/// H₁ to H₃, D₁ and D₂.
+/// A cell of a hexagonal lattice `hP`: the conventional cell, or one of ITA's larger cells C₁ to
+/// C₃, H₁ to H₃, D₁ and D₂.
 ///
-/// C₁ to C₃ are orthohexagonal, C-centred with right angles, H₁ to H₃ triple hexagonal, turned by
-/// 30° about c, and D₁ and D₂ triple rhombohedral. Made from its name, `"conventional".parse()` or
-/// `"H1".parse()`.
+/// C₁ to C₃ are orthohexagonal, C-centred with right angles, H₁ to H₃ triple hexagonal, and D₁ and
+/// D₂ triple rhombohedral. Made from its name, `"conventional".parse()` or `"H1".parse()`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 #[must_use]
 pub enum HexagonalCell {
@@ -741,19 +741,19 @@ pub enum HexagonalCell {
     Conventional,
     /// The orthohexagonal C-centred cell C₁: a′ = a, b′ = a + 2b, c′ = c.
     C1,
-    /// The orthohexagonal C-centred cell C₂: C₁ turned by 60° about c.
+    /// The orthohexagonal C-centred cell C₂: a′ = a + b, b′ = −a + b, c′ = c.
     C2,
-    /// The orthohexagonal C-centred cell C₃: C₁ turned by 120° about c.
+    /// The orthohexagonal C-centred cell C₃: a′ = b, b′ = −2a − b, c′ = c.
     C3,
     /// The triple hexagonal cell H₁: a′ = a − b, b′ = a + 2b, c′ = c.
     H1,
-    /// The triple hexagonal cell H₂: H₁ turned by 60° about c.
+    /// The triple hexagonal cell H₂: a′ = 2a + b, b′ = −a + b, c′ = c.
     H2,
-    /// The triple hexagonal cell H₃: H₁ turned by 120° about c.
+    /// The triple hexagonal cell H₃: a′ = a + 2b, b′ = −2a − b, c′ = c.
     H3,
     /// The triple rhombohedral cell D₁: a′ = a + c, b′ = b + c, c′ = −a − b + c.
     D1,
-    /// The triple rhombohedral cell D₂: D₁ turned by 180° about c.
+    /// The triple rhombohedral cell D₂: a′ = −a + c, b′ = −b + c, c′ = a + b + c.
     D2,
 }
 
@@ -826,10 +826,11 @@ impl FromStr for HexagonalCell {
     }
 }
 
-/// How the triple hexagonal cell of a rhombohedral lattice `hR` is centred: obverse (the standard)
-/// or reverse.
+/// How the triple hexagonal cell of a rhombohedral lattice `hR` is centred: obverse (ITA's
+/// standard) or reverse.
 ///
-/// The two cells differ by a rotation by 180° about c. Made from its name, `"reverse".parse()`.
+/// The reverse cell has the axes −a, −b, c of the obverse cell. Made from its name,
+/// `"reverse".parse()`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 #[must_use]
 pub enum RhombohedralSetting {
@@ -883,20 +884,21 @@ impl FromStr for RhombohedralSetting {
     }
 }
 
-/// One of the three triple hexagonal cells R₁, R₂, R₃ of a rhombohedral lattice `hR`, each the one
-/// before it turned by 120° about c.
+/// One of ITA's three triple hexagonal cells R₁, R₂, R₃ of a rhombohedral lattice `hR`, which have
+/// the axis c in common.
 ///
-/// Made from its name, `"R1".parse()`; whether it is obverse or reverse, a [`RhombohedralSetting`]
-/// says.
+/// In the axes of R₁ (the standard), R₂ has a′ = b, b′ = −a − b and R₃ a′ = −a − b, b′ = a. Whether
+/// the cell is obverse or reverse, a [`RhombohedralSetting`] says. Made from its name,
+/// `"R1".parse()`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 #[must_use]
 pub enum TripleHexagonalCell {
     /// R₁, the standard.
     #[default]
     R1,
-    /// R₂: R₁ turned by 120° about c.
+    /// R₂: a′ = b, b′ = −a − b, c′ = c in the axes of R₁.
     R2,
-    /// R₃: R₁ turned by 240° about c.
+    /// R₃: a′ = −a − b, b′ = a, c′ = c in the axes of R₁.
     R3,
 }
 
@@ -954,31 +956,31 @@ impl FromStr for TripleHexagonalCell {
 }
 
 /// A cell of a rhombohedral lattice `hR`: the primitive cell of rhombohedral axes, a triple
-/// hexagonal cell, or a centred monoclinic cell.
+/// hexagonal cell R₁ to R₃, or a centred monoclinic cell C₁ to C₃, A₁ to A₃.
 ///
-/// The default is the triple hexagonal cell R₁, obverse. The unique axes of the three monoclinic
-/// cells of one centring are the three twofold axes of the lattice; the A-centred cells are the
-/// C-centred ones with unique axis c instead of b.
+/// The default is the triple hexagonal cell R₁, obverse; the axes of the others are given in its
+/// axes a, b, c. ITA counts the three monoclinic cells of a centring as the cell choices 1 to 3.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
 #[must_use]
 pub enum RhombohedralCell {
-    /// The primitive cell of rhombohedral axes.
+    /// The primitive cell of rhombohedral axes: a′ = (2a + b + c)/3, b′ = (−a + b + c)/3,
+    /// c′ = (−a − 2b + c)/3.
     Rhombohedral,
     /// A triple hexagonal cell, obverse or reverse.
     Hexagonal(TripleHexagonalCell, RhombohedralSetting),
-    /// The C-centred monoclinic cell C₁, unique axis b along a twofold axis of the lattice.
+    /// The C-centred monoclinic cell C₁, unique axis b: a′ = (2a + b − 2c)/3, b′ = b, c′ = c.
     C1,
-    /// The C-centred monoclinic cell C₂: C₁ turned by 120° about c of the hexagonal cell.
+    /// The C-centred monoclinic cell C₂, unique axis b: a′ = (−a + b − 2c)/3, b′ = −a − b, c′ = c.
     C2,
-    /// The C-centred monoclinic cell C₃: C₁ turned by 240° about c of the hexagonal cell.
+    /// The C-centred monoclinic cell C₃, unique axis b: a′ = (−a − 2b − 2c)/3, b′ = a, c′ = c.
     C3,
-    /// The A-centred monoclinic cell A₁: C₁ with unique axis c.
+    /// The A-centred monoclinic cell A₁, unique axis c: the axes c′, a′, b′ of C₁.
     A1,
-    /// The A-centred monoclinic cell A₂: C₂ with unique axis c.
+    /// The A-centred monoclinic cell A₂, unique axis c: the axes c′, a′, b′ of C₂.
     A2,
-    /// The A-centred monoclinic cell A₃: C₃ with unique axis c.
+    /// The A-centred monoclinic cell A₃, unique axis c: the axes c′, a′, b′ of C₃.
     A3,
 }
 
@@ -1058,6 +1060,11 @@ impl FromStr for CentredCubicCell {
 /// One lattice is described in many cells, the conventional one, primitive ones and larger ones;
 /// [`change_to`](Self::change_to) gives the change of coordinates from one to another.
 /// [`BravaisLattice::conventional_cell`] gives the conventional cell of a lattice.
+///
+/// # Printed source
+///
+/// ITA 2016 Table 1.5.1.1 (pp. 77–80), which prints the main changes; the cell R from which it
+/// gives the monoclinic cells of `hR` is R₁, obverse.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
@@ -1144,7 +1151,8 @@ const FOURFOLD: [[i64; 3]; 3] = [[0, -1, 0], [1, 0, 0], [0, 0, 1]];
 // (pp. 77–79) defines it.
 
 /// The step from monoclinic cell choice 1 to 2, unique axis b (row 1, p. 77; the cell choices:
-/// § 1.5.4.3).
+/// § 1.5.4.3). Rows 2 and 3, the same step with unique axis c and a, follow from it by the change
+/// of the unique axis.
 const MONOCLINIC_CELL_CHOICE_STEP: [[i64; 3]; 3] = [[-1, 0, 1], [0, 1, 0], [-1, 0, 0]];
 /// The tetragonal cell C₁ (F₁) (row 14, p. 78).
 const TETRAGONAL_C1: [[i64; 3]; 3] = [[1, 1, 0], [-1, 1, 0], [0, 0, 1]];
@@ -1299,11 +1307,6 @@ impl LatticeCell {
     /// # Errors
     ///
     /// [`Error::InvalidInput`] for two cells of different lattices.
-    ///
-    /// # Printed source
-    ///
-    /// ITA 2016 Table 1.5.1.1 (pp. 77–80), whose changes these are; the cell R from which it gives
-    /// the monoclinic cells of an `hR` lattice is R₁, obverse.
     pub fn change_to(self, to: Self) -> Result<CoordinateChange<3>> {
         crate::error::named("LatticeCell::change_to", || {
             if self.lattice() != to.lattice() {

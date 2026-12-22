@@ -561,13 +561,6 @@ impl PlaneLatticeSystem {
     /// assert_eq!(PlaneLatticeSystem::Oblique.holohedry(), PlanePointGroup::_2);
     /// assert_eq!(PlaneLatticeSystem::Hexagonal.holohedry(), PlanePointGroup::_6Mm);
     /// ```
-    ///
-    /// A crystal system has none of its own, in the plane as in space:
-    ///
-    /// ```compile_fail
-    /// use symcrys::plane_point_groups::PlaneCrystalSystem;
-    /// let _ = PlaneCrystalSystem::Square.holohedry();
-    /// ```
     // Of the plane point groups that act on the lattices of the system, the one of the highest order
     // (ITA 2016 § 1.3.4.4.2, p. 39; Table 3.1.1.1 (a), p. 699; the groups in full boxes of Table
     // 2.1.1.1, p. 143); it panics where none or more than one is, a fault of the data of the

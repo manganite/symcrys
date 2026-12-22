@@ -84,10 +84,10 @@ function anglesOf(data: Float64Array): AngleParameters {
 }
 
 /**
- * A direction in a lattice: a {@link Uvw}, or a vector by its coefficients in the basis a, b, c, in
- * the plane a, b, on the line a.
+ * A direction in a lattice: a {@link Uvw}, or a vector by its coefficients in the basis.
  *
- * The coefficients are an array of {@link Rational}, exact, or of numbers, in floating point.
+ * The basis is a, b, c in space, a and b in the plane, a on the line. The vector is exact, an array
+ * of {@link Rational}, or in floating point, an array of numbers.
  *
  * @example
  * ```ts
@@ -103,10 +103,10 @@ function anglesOf(data: Float64Array): AngleParameters {
 export type DirectVector = Uvw | readonly Rational[] | readonly number[];
 
 /**
- * A face, or its normal: an {@link Hkl}, or a vector by its coefficients in the reciprocal basis
- * a*, b*, c*, in the plane a*, b*, on the line a*.
+ * A face, or its normal: an {@link Hkl}, or a vector by its coefficients in the reciprocal basis.
  *
- * The coefficients are an array of {@link Rational}, exact, or of numbers, in floating point.
+ * The reciprocal basis is a*, b*, c* in space, a* and b* in the plane, a* on the line. The vector
+ * is exact, an array of {@link Rational}, or in floating point, an array of numbers.
  *
  * @example
  * ```ts
@@ -121,14 +121,14 @@ export type DirectVector = Uvw | readonly Rational[] | readonly number[];
 export type ReciprocalVector = Hkl | readonly Rational[] | readonly number[];
 
 /**
- * A basis of a lattice in Cartesian coordinates: its edge vectors a, b, c as the columns of a
- * matrix, in the plane a, b, on the line a.
+ * A basis of a lattice in Cartesian coordinates, its edge vectors the columns of a matrix.
  *
- * It gives the metric tensor, the reciprocal basis, the Cartesian vectors of directions and of the
- * normals of faces, the angles between them, the parameters of the cell, and which operations are
- * symmetries of the lattice. The lattice is the one the basis spans; the basis of a centred cell
- * spans the lattice of its corners alone. Lengths are in the unit of the caller. Made from its
- * matrix, from the parameters of a cell ({@link CellParameters.latticeBasis}) or for a setting
+ * The edge vectors are a, b, c in space, a and b in the plane, a on the line. The basis gives the
+ * metric tensor, the reciprocal basis, the Cartesian vectors of directions and of the normals of
+ * faces, the angles between them, the parameters of the cell, and which operations are symmetries
+ * of the lattice. The lattice is the one the basis spans; the basis of a centred cell spans the
+ * lattice of its corners alone. Lengths are in the unit of the caller. Made from its matrix, from
+ * the parameters of a cell ({@link CellParameters.latticeBasis}) or for a setting
  * ({@link Setting.latticeBasis}). Immutable.
  *
  * @example
@@ -148,9 +148,9 @@ export class LatticeBasis {
    *
    * @throws TypeError where `basis` is no array of rows or an entry no number; a `RangeError` for a
    * matrix that is not square of 1, 2 or 3 rows; a {@link SymcrysError} of the kind `Singular` for
-   * edge vectors that lie in one plane or on one line, or so nearly that V/(abc) is at most
-   * `tolerances.FLAT_CELL_RATIO`, `NotFinite` for an entry that is not finite, `OutOfRange` for an
-   * edge longer than the largest `number`.
+   * a zero edge vector, for edge vectors on one line or in one plane, or so nearly that V/(abc) is
+   * at most 10⁻⁶ (`tolerances.FLAT_CELL_RATIO`), `NotFinite` for an entry that is not finite,
+   * `OutOfRange` for an edge longer than the largest `number`.
    * @example
    * ```ts
    * import { LatticeBasis } from 'symcrys';
@@ -203,7 +203,7 @@ export class LatticeBasis {
    * The metric tensor G: the scalar products of the edge vectors, gᵢⱼ = aᵢ · aⱼ.
    *
    * @throws a {@link SymcrysError} of the kind `OutOfRange` for an entry too large for a `number`,
-   * or the square of an edge length that a `number` rounds to zero.
+   * or one not zero that a `number` rounds to zero.
    * @example
    * ```ts
    * import { LatticeBasis } from 'symcrys';
@@ -335,11 +335,11 @@ export class LatticeBasis {
    * the list, 0-based and ascending.
    *
    * An operation is a symmetry where it keeps the lengths and angles of the cell, WᵀGW = G for its
-   * matrix W and the metric tensor G. The `tolerance`, `tolerances.EPSILON` where it is not given,
-   * bounds the magnitude of the entries of RᵀR − 1, with R the operation in Cartesian coordinates,
-   * whatever the unit of the lengths and the basis of the lattice; a measured cell may need a
-   * larger one. Time reversal plays no role; an operation with a translation is passed by its
-   * linear part.
+   * matrix W and the metric tensor G. The `tolerance`, 10⁻⁵ (`EPSILON`) where it is not given,
+   * bounds the magnitude of the entries of RᵀR − 1, with R the operation in Cartesian coordinates:
+   * at 0.001, two edges that an operation exchanges may differ by about 0.05 %, and an angle that
+   * it fixes at 90° by about 0.03°. A measured cell may need such a tolerance. Time reversal plays
+   * no role; an operation with a translation is passed by its linear part.
    *
    * The lattice is the one the basis spans: for the basis of a centred cell, whether an operation
    * also maps the centring onto itself is not asked.
@@ -960,11 +960,11 @@ export class CellAngles {
   }
 
   /**
-   * Whether a cell with these angles exists: whether three edges can meet at them without lying in
-   * one plane.
+   * Whether a cell with these angles exists: each lies between 0° and 180°, their sum is below
+   * 360°, and each is below the sum of the other two.
    *
-   * Each angle must lie between 0° and 180°, and 120°, 120°, 120° give no cell. The edges count as
-   * lying in one plane where V/(abc) is at most `tolerances.FLAT_CELL_RATIO`;
+   * At these limits the three edges lie in one plane: 120°, 120°, 120° give no cell. Angles so near
+   * them that V/(abc) is at most 10⁻⁶ (`tolerances.FLAT_CELL_RATIO`) give none either, and
    * {@link CellParameters.latticeBasis} can still refuse a cell just above it.
    *
    * @example
