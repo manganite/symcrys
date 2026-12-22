@@ -276,6 +276,54 @@ pub(crate) const ORIENTATION_MATCH: f64 = 1e-6;
 /// square root, is right to √2·N·u relative, a few units in the last place.
 pub(crate) const JACOBI_SETTLED: f64 = f64::EPSILON;
 
+/// The rounding error of the direction of the Cartesian image of a vector of direct or reciprocal
+/// space in a lattice basis, A·u or cof(A)·h, in units of u = 2⁻⁵³ and of the condition of the
+/// image (the sum of the lengths of its parts over its length, [`angle_rounding_bound`]). Derived
+/// from binary64 to first order, at N = [`LARGEST_DIMENSION`], so that one count serves every
+/// dimension; each term relative to the sum of the lengths of the parts:
+/// - a direction, A·u = Σ uⱼ aⱼ: the coefficients rounded to `f64` (1, none for an index below
+///   2⁵³); the basis taken as the rounded value of an exact one, each entry within 4 roundings of
+///   the length of its edge (1 for the correctly rounded entries of a setting, up to 4 for a cell
+///   from its parameters: an edge times a sine or cosine, the third edge through a root); the sum
+///   of N products on numbers of a wide exponent (N = 3): 8 in all;
+/// - a face, cof(A)·h = Σ hⱼ cⱼ, the column cⱼ of the cofactors the product of the other edges
+///   (their cross product in space), of length at most the product Pⱼ of their lengths: the
+///   coefficients (1); the basis, as cⱼ is linear in each of the N − 1 other edges (2 · 4); the
+///   cofactors, a product and a difference whose absolute terms have a length of at most √2·Pⱼ
+///   (2·√2, below 3); the sum of N products (3): 15 in all.
+///
+/// The direction of an image w with an error e is off by at most arcsin(|e|/|w|).
+pub(crate) const IMAGE_ROUNDINGS: f64 = 16.0;
+
+/// The rounding error of the angle of two unit vectors, in units of u = 2⁻⁵³, beyond that of
+/// their directions ([`IMAGE_ROUNDINGS`]). Derived from binary64 to first order: each unit vector
+/// a vector divided by its norm, componentwise within 1 rounding, which turns it by at most u (2
+/// for the two); the dot product of N = 3 terms (3) and the length of the cross product (its
+/// terms within 2 roundings of an absolute sum of length √2, below 3; its squares, sums and root
+/// 2), as the arc tangent of the two moves by at most the sum of their errors over the length of
+/// (cross, dot), 1 within 2u (8); `atan2` of the platform within 2 units in the last place of an
+/// angle below π, 4u each (8); and the conversion to degrees, a product with a rounded factor
+/// (2 relative, below 7 for an angle up to π): 25 in all, 32 with a margin.
+pub(crate) const ANGLE_ROUNDINGS: f64 = 32.0;
+
+/// The bound in degrees of the rounding error of the angle between two vectors of direct or of
+/// reciprocal space computed in floating point in a lattice basis, for the conditions of their
+/// images summed: κ = Σⱼ |uⱼ|·|aⱼ| / |Σⱼ uⱼ aⱼ| for a direction, Σⱼ |hⱼ|·Pⱼ /
+/// |Σⱼ hⱼ cⱼ| for a face (Pⱼ the product of the lengths of the edges other than aⱼ, cⱼ the
+/// column of its cofactors), each at least 1 and large where the parts cancel; 1 for an edge. The
+/// length of an edge may be taken by a bound of it up to √N times larger (the sum of the
+/// magnitudes of its entries), which makes the bound larger by at most that factor.
+/// The bound is 2u·([`IMAGE_ROUNDINGS`]·(κᵤ + κᵥ) + [`ANGLE_ROUNDINGS`]) radians: twice the
+/// first-order count, which covers the terms of second order and the arc sine as long as the bound
+/// is small. A threshold of a floating-point algorithm, derived from binary64 and the dimension,
+/// whose margin a test measures over every basis of the catalogue and over cells of many edges
+/// and angles. An angle within it of a multiple of 30° or 45° is that multiple
+/// ([`snapped_to_multiple`](crate::math::trig::snapped_to_multiple)).
+pub(crate) fn angle_rounding_bound(conditions: f64) -> f64 {
+    let u = f64::EPSILON / 2.0;
+    2.0 * u * IMAGE_ROUNDINGS.mul_add(conditions, ANGLE_ROUNDINGS) * (180.0 / std::f64::consts::PI)
+}
+
 /// The largest number of sweeps of the Jacobi rotations. A threshold of the crate
 /// (`docs/conventions.md`, "Bounds"), whose margin a test measures.
 pub(crate) const JACOBI_SWEEPS: usize = 50;

@@ -84,12 +84,22 @@ test('the metric, the reciprocal basis and the parameters are those of the crate
   throwsKind(() => new LatticeBasis([[1e200, 0], [0, 1e200]]).metric(), 'OutOfRange', { operation: 'LatticeBasis.metric' });
 });
 
+test('the angles of a cell of hexagonal axes and real edges are exact', () => {
+  // a and b at γ = 120°, their faces at 60°, a + b and b − a at a right angle, each exactly, as
+  // the angle in floating point lies within its rounding error of the multiple of 30°.
+  const basis = new CellParameters({ a: 4.76, b: 4.76, c: 12.99, alpha: 90, beta: 90, gamma: 120 }).latticeBasis();
+  assert.equal(basis.angleBetweenDirections(new Uvw(1, 0, 0), new Uvw(0, 1, 0)), 120);
+  assert.equal(basis.angleBetweenFaces(new Hkl(1, 0, 0), new Hkl(0, 1, 0)), 60);
+  assert.equal(basis.angleBetweenDirections(new Uvw(1, 1, 0), new Uvw(-1, 1, 0)), 90);
+  assert.equal(basis.parameters().gamma, 120);
+});
+
 test('directions, faces and their angles are those of the crate, for every kind of argument', () => {
   const h = hexagonal.latticeBasis();
   assert.equal(h.angleBetweenDirections(new Uvw(1, 0, 0), new Uvw(1, 0, 0)), 0);
   assert.equal(h.angleBetweenDirections(new Uvw(1, 0, 0), new Uvw(0, 0, 1)), 90);
-  assert.ok(Math.abs(h.angleBetweenDirections(new Uvw(1, 0, 0), new Uvw(0, 1, 0)) - 120) < 1e-12);
-  assert.ok(Math.abs(h.angleBetweenFaces(new Hkl(1, 0, 0), new Hkl(0, 1, 0)) - 60) < 1e-12);
+  assert.equal(h.angleBetweenDirections(new Uvw(1, 0, 0), new Uvw(0, 1, 0)), 120);
+  assert.equal(h.angleBetweenFaces(new Hkl(1, 0, 0), new Hkl(0, 1, 0)), 60);
   // A·[210] = 2a + b, the direction of [1, 1/2, 0] and of (1, 0.5, 0).
   const direction = h.direction(new Uvw(2, 1, 0));
   near(direction, [Math.sqrt(3) / 2, 0.5, 0], 2 * Number.EPSILON);

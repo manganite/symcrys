@@ -273,8 +273,8 @@ export class LatticeBasis {
 
   /**
    * The angle in degrees between two directions, each a lattice direction or a vector by its
-   * coefficients in the basis: exactly 0°, 90° and 180° where the directions are parallel,
-   * orthogonal or opposite.
+   * coefficients in the basis. Where the angle computed in floating point lies within its rounding
+   * error of a multiple of 30° or 45° (0° and 180° included), it is that multiple, exactly.
    *
    * @throws TypeError where `u` or `v` is no {@link DirectVector}; a `RangeError` for a vector of
    * another dimension; a {@link SymcrysError} of the kind `NotFinite` or `ZeroVector`.
@@ -285,7 +285,7 @@ export class LatticeBasis {
    * const hexagonal = new CellParameters({ a: 1, b: 1, c: 1, alpha: 90, beta: 90, gamma: 120 });
    * const lattice = hexagonal.latticeBasis();
    * lattice.angleBetweenDirections(new Uvw(1, 0, 0), new Uvw(0, 0, 1)); // => 90
-   * Math.round(lattice.angleBetweenDirections(new Uvw(1, 0, 0), new Uvw(0, 1, 0))); // => 120
+   * lattice.angleBetweenDirections(new Uvw(1, 0, 0), new Uvw(0, 1, 0)); // => 120
    * ```
    */
   angleBetweenDirections(u: DirectVector, v: DirectVector): number {
@@ -300,7 +300,8 @@ export class LatticeBasis {
   /**
    * The angle in degrees between the normals of two faces, 180° minus the interior dihedral angle
    * of the faces: each the Miller indices of a face or a vector by its coefficients in the
-   * reciprocal basis.
+   * reciprocal basis. A multiple of 30° or 45° within the rounding error of the angle is that
+   * multiple, exactly, as for {@link LatticeBasis.angleBetweenDirections}.
    *
    * @throws TypeError where `h1` or `h2` is no {@link ReciprocalVector}; a `RangeError` for a
    * vector of another dimension; a {@link SymcrysError} of the kind `NotFinite` or `ZeroVector`.
@@ -309,7 +310,7 @@ export class LatticeBasis {
    * import { CellParameters, Hkl } from 'symcrys';
    *
    * const hexagonal = new CellParameters({ a: 1, b: 1, c: 1, alpha: 90, beta: 90, gamma: 120 });
-   * Math.round(hexagonal.latticeBasis().angleBetweenFaces(new Hkl(1, 0, 0), new Hkl(0, 1, 0))); // => 60
+   * hexagonal.latticeBasis().angleBetweenFaces(new Hkl(1, 0, 0), new Hkl(0, 1, 0)); // => 60
    * ```
    */
   angleBetweenFaces(h1: ReciprocalVector, h2: ReciprocalVector): number {
@@ -356,7 +357,8 @@ export class LatticeBasis {
   /**
    * The parameters of the cell, edge lengths and angles in degrees, independent of the
    * orientation and the handedness of the basis: {@link CellParameters} of space,
-   * {@link PlaneCellParameters} of the plane.
+   * {@link PlaneCellParameters} of the plane. An angle within its rounding error of a multiple of
+   * 30° or 45° is that multiple, exactly.
    *
    * @throws a `RangeError` for a lattice of the line.
    * @example

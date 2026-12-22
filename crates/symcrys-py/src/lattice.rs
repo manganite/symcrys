@@ -193,12 +193,18 @@ impl LatticeBasis {
     }
 
     /// The angle in degrees between the directions `u` and `v`, each as `direction` takes it.
+    /// Where the angle computed in floating point lies within its rounding error of a multiple of
+    /// 30° or 45° (0° and 180° included), it is that multiple, exactly.
     ///
     /// Raises as `direction`.
     ///
     /// >>> from symcrys import Uvw
+    /// >>> from symcrys.lattices import CellParameters
     /// >>> LatticeBasis([[2.0, 0.0], [0.0, 2.0]]).angle_between_directions(Uvw(1, 1), [1.0, 0.0])
     /// 45.0
+    /// >>> hexagonal = CellParameters(4.76, 4.76, 12.99, 90, 90, 120).lattice_basis()
+    /// >>> hexagonal.angle_between_directions(Uvw(1, 1, 0), Uvw(-1, 1, 0))
+    /// 90.0
     fn angle_between_directions(&self, u: &Bound<'_, PyAny>, v: &Bound<'_, PyAny>) -> Result<f64> {
         const OPERATION: &str = "LatticeBasis.angle_between_directions";
         fn of<const N: usize>(
@@ -219,13 +225,19 @@ impl LatticeBasis {
     }
 
     /// The angle in degrees between the normals of the faces `h1` and `h2`, each as
-    /// `face_normal` takes it: 180° minus the interior dihedral angle of the two faces.
+    /// `face_normal` takes it: 180° minus the interior dihedral angle of the two faces. A multiple
+    /// of 30° or 45° within the rounding error of the angle is that multiple, exactly, as for
+    /// `angle_between_directions`.
     ///
     /// Raises as `direction`.
     ///
     /// >>> from symcrys import Hkl
+    /// >>> from symcrys.lattices import CellParameters
     /// >>> LatticeBasis([[2.0, 0.0], [0.0, 2.0]]).angle_between_faces(Hkl(1, 0), Hkl(0, 1))
     /// 90.0
+    /// >>> hexagonal = CellParameters(4.76, 4.76, 12.99, 90, 90, 120).lattice_basis()
+    /// >>> hexagonal.angle_between_faces(Hkl(1, 0, 0), Hkl(0, 1, 0))
+    /// 60.0
     fn angle_between_faces(&self, h1: &Bound<'_, PyAny>, h2: &Bound<'_, PyAny>) -> Result<f64> {
         const OPERATION: &str = "LatticeBasis.angle_between_faces";
         fn of<const N: usize>(
@@ -247,7 +259,8 @@ impl LatticeBasis {
 
     /// The parameters of the cell: edge lengths and angles in degrees, independent of the
     /// orientation and the handedness of the basis; a `CellParameters` of space, a
-    /// `PlaneCellParameters` of the plane.
+    /// `PlaneCellParameters` of the plane. An angle within its rounding error of a multiple of 30°
+    /// or 45° is that multiple, exactly.
     ///
     /// Raises `ValueError` for a basis of the line, which has no parameters of a cell.
     ///

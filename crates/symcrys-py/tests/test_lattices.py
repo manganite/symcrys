@@ -486,6 +486,19 @@ def test_the_metric_directions_faces_and_angles_are_those_of_the_basis() -> None
                         abs_tol=1e-12)
 
 
+def test_the_angles_of_a_cell_of_hexagonal_axes_are_exact() -> None:
+    # A cell of hexagonal axes and real edges (a = b, γ as Table 2.1.1.1 prints it): a and b at
+    # γ, their faces at 180° − γ, a + b and b − a at a right angle, each exactly, as the angle in
+    # floating point lies within its rounding error of the multiple of 30°.
+    gamma = float(re.search(r"gamma = (\d+) deg", next(
+        r[5] for r in rows_of_space() if r[7] == "hP")).group(1))  # type: ignore[union-attr]
+    basis = CellParameters(4.76, 4.76, 12.99, 90, 90, gamma).lattice_basis()
+    assert basis.angle_between_directions(Uvw(1, 0, 0), Uvw(0, 1, 0)) == gamma
+    assert basis.angle_between_faces(Hkl(1, 0, 0), Hkl(0, 1, 0)) == 180 - gamma
+    assert basis.angle_between_directions(Uvw(1, 1, 0), Uvw(-1, 1, 0)) == 90.0
+    assert basis.parameters().gamma == gamma
+
+
 def bravais_expected(operations: list[SymOp[Any, None]], g: np.ndarray[Any, Any]) -> list[int]:
     """The operations of a list in the Bravais group of the metric g, {W | WᵀGW = G} (ITA 2016
     § 1.3.3.1, p. 29), derived here with NumPy."""

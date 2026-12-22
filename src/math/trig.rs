@@ -60,20 +60,26 @@ pub(crate) fn sin_deg(x: f64) -> f64 {
     exact_cos(shifted).unwrap_or_else(|| (x / DEGREES).sin())
 }
 
-/// The angle θ in degrees, in `[0°, 180°]`, whose cosine has the square `quarters`/4 and is
-/// negative where `obtuse`: the multiples of 30° and 45° of `[0°, 180°]` are those whose cosine
-/// squared is 0, 1/4, 1/2, 3/4 or 1. None for `quarters` above 4.
+/// The multiples of 30° and 45° of `[0°, 180°]`.
+pub(crate) const MULTIPLES: &[f64] = &[0.0, 30.0, 45.0, 60.0, 90.0, 120.0, 135.0, 150.0, 180.0];
+
+/// The multiple of 30° or 45° within `bound` of the angle `x` in degrees, where there is one and
+/// the bound is below half the least distance of two multiples (7.5°, between 30° and 45°), so
+/// that it tells them apart; `x` otherwise.
 #[must_use]
-pub(crate) fn angle_of_squared_cosine(quarters: u8, obtuse: bool) -> Option<f64> {
-    let acute = match quarters {
-        0 => 90.0,
-        1 => 60.0,
-        2 => 45.0,
-        3 => 30.0,
-        4 => 0.0,
-        _ => return None,
-    };
-    Some(if obtuse { 180.0 - acute } else { acute })
+pub(crate) fn snapped_to_multiple(x: f64, bound: f64) -> f64 {
+    let least = MULTIPLES
+        .windows(2)
+        .map(|pair| pair[1] - pair[0])
+        .fold(f64::INFINITY, f64::min);
+    if bound >= least / 2.0 {
+        return x;
+    }
+    MULTIPLES
+        .iter()
+        .copied()
+        .find(|m| (x - m).abs() <= bound)
+        .unwrap_or(x)
 }
 
 /// The angle in degrees, in `[0°, 180°]`, of the vector `(x, y)` from the positive x axis, for
@@ -131,29 +137,18 @@ mod tests {
         assert!((cos_deg(100.0) - (100.0_f64.to_radians()).cos()).abs() < 1e-15);
     }
 
-    /// Each angle of the table has the cosine of the table of `cos_deg`, whose square is the
-    /// number of quarters: 0, 1/4, 1/2, 3/4, 1 exactly, or within the rounding of √3/2 and √2/2.
     #[test]
-    fn the_angles_of_a_squared_cosine_are_the_multiples_of_30_and_45_degrees() {
-        let mut angles = Vec::new();
-        for quarters in 0..=4_u8 {
-            for obtuse in [false, true] {
-                let angle = angle_of_squared_cosine(quarters, obtuse).unwrap();
-                let c = cos_deg(angle);
-                assert!(
-                    (c * c - f64::from(quarters) / 4.0).abs() <= 2.0 * f64::EPSILON,
-                    "{quarters} {obtuse}"
-                );
-                assert!(if obtuse { c <= 0.0 } else { c >= 0.0 });
-                angles.push(angle);
+    fn an_angle_within_the_bound_of_a_multiple_of_30_or_45_degrees_is_that_multiple() {
+        for &m in MULTIPLES {
+            for d in [0.0, 1e-13, -1e-13] {
+                let x = (m + d).clamp(0.0, 180.0);
+                assert_eq!(snapped_to_multiple(x, 1e-12), m, "{x}");
             }
+            assert_eq!(snapped_to_multiple(m + 0.5, 0.25), m + 0.5);
         }
-        angles.sort_by(f64::total_cmp);
-        angles.dedup();
-        assert_eq!(
-            angles,
-            [0.0, 30.0, 45.0, 60.0, 90.0, 120.0, 135.0, 150.0, 180.0]
-        );
-        assert_eq!(angle_of_squared_cosine(5, false), None);
+        assert_eq!(snapped_to_multiple(37.0, 7.4), 30.0);
+        // A bound of half the distance of 30° and 45° tells no multiple apart.
+        assert_eq!(snapped_to_multiple(37.0, 7.5), 37.0);
+        assert_eq!(snapped_to_multiple(100.0, 1e-12), 100.0);
     }
 }
