@@ -272,7 +272,7 @@ test('the lattice basis is that of the Cartesian frame of the crate', () => {
   assert.equal(hexagonal.basis()[1]?.[1], Math.sqrt(3) / 2);
   // The basis of the setting answers the questions of a lattice basis: its cell, a = b = 1, γ =
   // 120°.
-  assert.equal(Math.round(hexagonal.parameters().gamma), 120);
+  assert.equal(hexagonal.parameters().gamma, 120);
   assert.deepEqual(LinePointGroup.of('m').standardSetting().latticeBasis().basis(), [[1]]);
 });
 

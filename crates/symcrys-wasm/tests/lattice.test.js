@@ -86,7 +86,7 @@ test('the metric, the reciprocal basis and the parameters are those of the crate
 
 test('the angles of a cell of hexagonal axes and real edges are exact', () => {
   // a and b at γ = 120°, their faces at 60°, a + b and b − a at a right angle, each exactly, as
-  // the angle in floating point lies within its rounding error of the multiple of 30°.
+  // the angle in floating point lies within a bound on its rounding error from the multiple of 30°.
   const basis = new CellParameters({ a: 4.76, b: 4.76, c: 12.99, alpha: 90, beta: 90, gamma: 120 }).latticeBasis();
   assert.equal(basis.angleBetweenDirections(new Uvw(1, 0, 0), new Uvw(0, 1, 0)), 120);
   assert.equal(basis.angleBetweenFaces(new Hkl(1, 0, 0), new Hkl(0, 1, 0)), 60);

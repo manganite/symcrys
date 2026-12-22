@@ -239,8 +239,8 @@ bug, which an issue or the epic of a plan lists.
   trigonometry of arbitrary angles: `sin` and `cos` of a caller's cell angles, exact at the
   multiples of 30° and 45°, and `atan2` of the angles between directions, between faces and of a
   cell from its basis, which are the multiple of 30° or 45° itself (0° and 180° included) where
-  they lie within the rounding error of one, a bound derived from binary64 and the condition of
-  the vectors; tests compare the other results within a named tolerance.
+  they lie within a bound on the rounding error from one (`tolerances`); tests compare the other
+  results within a named tolerance.
 - **Exact data are authoritative.** Lattice operations (integer matrices with rational translations
   and time reversal) are the catalogue data; Cartesian forms are derived from them, never rounded
   back.

@@ -358,11 +358,15 @@ impl<const N: usize> LatticeBasis<N> {
     /// vector by its coefficients in the basis ([`DirectVector`]), as
     /// [`direction`](Self::direction) takes them.
     ///
-    /// The angle is computed in floating point; where it lies within the rounding error of that
-    /// computation of a multiple of 30° or 45° (0° and 180° included), it is that multiple,
-    /// exactly. The bound of the error is derived from binary64 and grows with the condition of
-    /// each vector, the sum of the lengths of its parts |uⱼ|·|aⱼ| over its length, large where
-    /// the parts nearly cancel; an angle closer than it to a multiple is not told apart from it.
+    /// The angle is computed in floating point; where it lies within a bound on its rounding error
+    /// from a multiple of 30° or 45° (0° and 180° included), it is that multiple, exactly. The
+    /// bound grows with the condition of each vector, the sum of the lengths of its parts
+    /// |uⱼ|·|aⱼ| over its length, large where the parts nearly cancel, and moves no angle by more
+    /// than 3.7·10⁻⁶°; an angle closer than it to a multiple is not told apart from it. It holds
+    /// for a basis whose entries are right to rounding, the bases of the catalogue among them, and
+    /// for a cell from its parameters whose edges are not all within about 1.5° of one line and lie
+    /// in the normal range of `f64`; beyond that, an angle may stay as computed next to the
+    /// multiple.
     ///
     /// ```
     /// use symcrys::Uvw;
@@ -394,8 +398,8 @@ impl<const N: usize> LatticeBasis<N> {
     /// The angle in degrees between the normals of the faces `h1` and `h2`, each the Miller
     /// indices of a face or a vector by its coefficients in the reciprocal basis
     /// ([`ReciprocalVector`]), as [`face_normal`](Self::face_normal) takes them: 180° minus the
-    /// interior dihedral angle of two faces. A multiple of 30° or 45° within the rounding error of
-    /// the computation is that multiple, exactly, as for
+    /// interior dihedral angle of two faces. An angle within a bound on its rounding error from a
+    /// multiple of 30° or 45° is that multiple, exactly, as for
     /// [`angle_between_directions`](Self::angle_between_directions); the condition of a face is
     /// the sum of |hⱼ| times the product of the lengths of the other edges over the length of
     /// its normal cof(A)·hkl.
@@ -475,8 +479,8 @@ impl<const N: usize> LatticeBasis<N> {
     }
 
     /// The angle in degrees between the edges i and j, of the unit vectors of the edges made
-    /// once: the angle in floating point, or the multiple of 30° or 45° within its rounding error,
-    /// each edge its own image of condition 1.
+    /// once: the angle in floating point, or the multiple of 30° or 45° within the bound on its
+    /// rounding error, each edge its own image of condition 1.
     fn angles_between_edges(&self) -> impl Fn(usize, usize) -> f64 {
         let units: [Vector<f64, N>; N] = std::array::from_fn(|j| self.edge_unit(j));
         let bound = angle_rounding_bound(2.0);
@@ -522,7 +526,7 @@ fn unit_and_condition<const N: usize>(
 /// The angle in degrees between two unit vectors in floating point, from the arc tangent of the
 /// length of their cross product (in the plane, its magnitude) and their dot product: exactly 0°
 /// for equal vectors, 90° for orthogonal ones and 180° for opposite ones. The angles the crate
-/// returns are this angle set onto a multiple of 30° or 45° within its rounding error
+/// returns are this angle set onto a multiple of 30° or 45° within the bound on its rounding error
 /// ([`angle_rounding_bound`]).
 fn angle<const N: usize>(u: &Vector<f64, N>, v: &Vector<f64, N>) -> f64 {
     let (u, v) = (u.components(), v.components());
@@ -584,8 +588,8 @@ impl LatticeBasis<3> {
     }
 
     /// The parameters of the cell: edge lengths and angles in degrees, independent of the
-    /// orientation and the handedness of the basis. An angle within the rounding error of its
-    /// computation of a multiple of 30° or 45° is that multiple, exactly, as for
+    /// orientation and the handedness of the basis. An angle within a bound on its rounding error
+    /// from a multiple of 30° or 45° is that multiple, exactly, as for
     /// [`angle_between_directions`](Self::angle_between_directions).
     #[must_use]
     pub fn parameters(&self) -> CellParameters {
@@ -637,9 +641,9 @@ impl LatticeBasis<2> {
         Self::checked(Matrix::new(basis), operation)
     }
 
-    /// The parameters of the cell: edge lengths and the angle in degrees. An angle within the
-    /// rounding error of its computation of a multiple of 30° or 45° is that multiple, exactly,
-    /// as for [`angle_between_directions`](Self::angle_between_directions).
+    /// The parameters of the cell: edge lengths and the angle in degrees. An angle within a bound
+    /// on its rounding error from a multiple of 30° or 45° is that multiple, exactly, as for
+    /// [`angle_between_directions`](Self::angle_between_directions).
     #[must_use]
     pub fn parameters(&self) -> PlaneCellParameters {
         PlaneCellParameters {
@@ -1471,7 +1475,8 @@ mod tests {
     /// angle in floating point, the same bits, none of them within the bound of a multiple; and
     /// `parameters()` gives the angles of the cell exactly.
     #[test]
-    fn angles_at_the_multiples_of_30_and_45_degrees_are_exact_in_every_cell() {
+    fn angles_at_the_multiples_of_30_and_45_degrees_are_exact_in_the_bases_of_the_catalogue_and_cells_of_other_edges()
+     {
         use crate::basis::{LatticeCell, RhombohedralCell};
         use crate::catalogue::{CrystalClass, PlanePointGroup};
         let mut figures = Figures::new();
@@ -1664,6 +1669,176 @@ mod tests {
                 assert_eq!(off, 90.0, "{n}");
             }
         }
+    }
+
+    /// The pairs whose angle symmetry fixes in every rhombohedral cell (a = b = c, α = β = γ):
+    /// a − b and b − c at 120°, a + b − 2c and a − b at 90°, and the faces of the same indices
+    /// alike, as the reciprocal cell is rhombohedral too.
+    const RHOMBOHEDRAL_PAIRS: [([i64; 3], [i64; 3], f64); 5] = [
+        ([1, -1, 0], [0, 1, -1], 120.0),
+        ([-1, 1, 0], [0, -1, 1], 120.0),
+        ([1, -1, 0], [-1, 0, 1], 120.0),
+        ([1, 1, -2], [1, -1, 0], 90.0),
+        ([2, -1, -1], [0, 1, -1], 90.0),
+    ];
+
+    /// The pairs whose angle symmetry fixes in every cell with a = b and α = β (the exchange of a
+    /// and b): a − b at 90° to a + b and to c, and the faces of the same indices alike.
+    const EXCHANGE_PAIRS: [([i64; 3], [i64; 3], f64); 2] =
+        [([1, -1, 0], [1, 1, 0], 90.0), ([1, -1, 0], [0, 0, 1], 90.0)];
+
+    /// The pairs as directions and as faces in `basis`: the angle found, the angle in floating
+    /// point and its bound, and the multiple symmetry fixes.
+    fn symmetric_pairs(
+        basis: &LatticeBasis<3>,
+        pairs: &[([i64; 3], [i64; 3], f64)],
+    ) -> Vec<(f64, (f64, f64), f64)> {
+        pairs
+            .iter()
+            .flat_map(|&(u, v, m)| {
+                [
+                    (
+                        basis.angle_between_directions(Uvw(u), Uvw(v)).unwrap(),
+                        basis.angle_of_directions(Uvw(u), Uvw(v)).unwrap(),
+                        m,
+                    ),
+                    (
+                        basis.angle_between_faces(Hkl(u), Hkl(v)).unwrap(),
+                        basis.angle_of_faces(Hkl(u), Hkl(v)).unwrap(),
+                        m,
+                    ),
+                ]
+            })
+            .collect()
+    }
+
+    /// Rhombohedral cells with angles from 1.5° to near 120° (where they become flat), cells with
+    /// a = b and α = β with angles from 1.5° to 178.5°, and cells made nearly flat by one angle,
+    /// of edges from 10⁻⁷ to 10⁵: the angles that symmetry fixes are exact, directions and faces,
+    /// and lie within the bound of the computation in floating point by the term of the condition
+    /// of the images, which is large where the edges are nearly parallel. The largest error
+    /// measured, over the bound, is 0.3 (at 1.5°).
+    #[test]
+    fn the_angles_symmetry_fixes_are_exact_in_cells_of_small_and_large_angles() {
+        let mut worst: f64 = 0.0;
+        let mut found_exact = 0;
+        let mut check = |cell: CellParameters, pairs: &[([i64; 3], [i64; 3], f64)]| {
+            let Ok(basis) = cell.lattice_basis() else {
+                return;
+            };
+            for (found, (plain, bound), m) in symmetric_pairs(&basis, pairs) {
+                assert_eq!(found, m, "{cell:?}: {plain} ± {bound}");
+                worst = worst.max((plain - m).abs() / bound);
+                found_exact += 1;
+            }
+        };
+        let mut angles = vec![1.5_f64];
+        while angles[angles.len() - 1] < 110.0 {
+            angles.push(angles[angles.len() - 1] * 1.17);
+        }
+        angles.extend([119.0, 119.9, 119.99, 119.999, 119.9999]);
+        for &t in &angles {
+            for edge in [1.0, 4.76, 3.3e-7, 2.9e5] {
+                let cell = CellParameters {
+                    a: edge,
+                    b: edge,
+                    c: edge,
+                    alpha: t,
+                    beta: t,
+                    gamma: t,
+                };
+                check(cell, &RHOMBOHEDRAL_PAIRS);
+            }
+        }
+        let wide = [1.5, 3.0, 10.0, 33.3, 60.0, 77.7, 90.0, 103.3, 150.0, 178.5];
+        for &alpha in &wide {
+            for &gamma in &wide {
+                for (a, c) in [(1.0, 1.0), (4.76, 12.99), (2.0, 0.01)] {
+                    let cell = CellParameters {
+                        a,
+                        b: a,
+                        c,
+                        alpha,
+                        beta: alpha,
+                        gamma,
+                    };
+                    check(cell, &EXCHANGE_PAIRS);
+                }
+            }
+        }
+        for d in [1.0, 1e-2, 1e-4] {
+            for gamma in [d, 180.0 - d] {
+                let cell = CellParameters {
+                    a: 4.76,
+                    b: 4.76,
+                    c: 12.99,
+                    alpha: 90.0,
+                    beta: 90.0,
+                    gamma,
+                };
+                check(cell, &EXCHANGE_PAIRS);
+            }
+        }
+        println!("{found_exact} angles, the largest error over the bound {worst}");
+        assert!(found_exact > 1000);
+    }
+
+    /// Below the range in which the bound is measured, an angle may stay as computed next to the
+    /// multiple: in a rhombohedral cell of 0.07°, a needle, a + b − 2c and a − b are at 90° by
+    /// symmetry, and the angle computed lies farther from it than the bound, from the rounding
+    /// of the entries of the cell; and so in a hexagonal cell of subnormal edges.
+    #[test]
+    fn below_the_measured_range_an_angle_may_stay_as_computed_next_to_the_multiple() {
+        let needle = CellParameters {
+            a: 1.0,
+            b: 1.0,
+            c: 1.0,
+            alpha: 0.07,
+            beta: 0.07,
+            gamma: 0.07,
+        }
+        .lattice_basis()
+        .unwrap();
+        let (u, v) = (Uvw([1, 1, -2]), Uvw([1, -1, 0]));
+        let found = needle.angle_between_directions(u, v).unwrap();
+        let (plain, bound) = needle.angle_of_directions(u, v).unwrap();
+        assert_eq!(found.to_bits(), plain.to_bits());
+        assert!((found - 90.0).abs() > bound, "{found} ± {bound}");
+        assert!((found - 90.0).abs() < 1e-7, "{found}");
+        let tiny = CellParameters {
+            a: 1e-312,
+            b: 1e-312,
+            c: 1e-312,
+            alpha: 90.0,
+            beta: 90.0,
+            gamma: 120.0,
+        }
+        .lattice_basis()
+        .unwrap();
+        let found = tiny
+            .angle_between_faces(Hkl([1, 0, 0]), Hkl([0, 1, 0]))
+            .unwrap();
+        assert_ne!(found, 60.0);
+        assert!((found - 60.0).abs() < 1e-6, "{found}");
+    }
+
+    /// The largest bound, at the largest condition N^((N+1)/2) / `FLAT_CELL_RATIO` of every basis
+    /// the crate accepts, is below 3.7·10⁻⁶°; in a basis at the bound of flatness, a direction
+    /// whose parts nearly cancel has a condition of about 2·10⁶ and a bound below it.
+    #[test]
+    fn no_angle_is_moved_by_more_than_the_largest_bound() {
+        let largest = 9.0 / FLAT_CELL_RATIO;
+        assert!(angle_rounding_bound(2.0 * largest) < 3.7e-6);
+        let flat =
+            LatticeBasis::new([[1.0, 0.0, 1.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.5e-6]]).unwrap();
+        let (_, bound) = flat
+            .angle_of_directions(Uvw([1, 0, -1]), Uvw([0, 1, 0]))
+            .unwrap();
+        assert!(bound > 1e-7 && bound < 3.7e-6, "{bound}");
+        assert_eq!(
+            flat.angle_between_directions(Uvw([1, 0, -1]), Uvw([0, 1, 0])),
+            Ok(90.0)
+        );
     }
 
     #[test]

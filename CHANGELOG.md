@@ -43,9 +43,11 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     (`LatticeBasis<N>`, also of a cell, `CellParameters::lattice_basis`, and of a setting,
     `Setting::lattice_basis`) with its metric, reciprocal basis, directions, face normals, angles
     and Bravais group, an angle between directions or faces and an angle of the parameters the
-    multiple of 30° or 45° itself where it lies within the rounding error of one, in every basis
-    (60°, not 59.99999999999999, between (10-10) and (01-10) of `321`, 120° the angle γ of a
-    hexagonal cell); the parameters of a cell and the restrictions a setting puts on them; the
+    multiple of 30° or 45° itself where it lies within a bound on its rounding error from one,
+    in a basis right to rounding and in a cell from its parameters but for needle-like cells
+    and subnormal edges (60°, not 59.99999999999999, between (10-10) and (01-10) of `321`, 120°
+    the angle γ of a hexagonal cell); the parameters of a cell and the restrictions a setting puts
+    on them; the
     Bravais lattices of space and of the plane, each telling whether it is centred
     (`BravaisLattice::is_centred`, `PlaneBravaisLattice::is_centred`, by the centring types of
     ITA 2016 Table 2.1.1.2), with the cells of those of space and the changes between them; the

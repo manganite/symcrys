@@ -273,8 +273,11 @@ export class LatticeBasis {
 
   /**
    * The angle in degrees between two directions, each a lattice direction or a vector by its
-   * coefficients in the basis. Where the angle computed in floating point lies within its rounding
-   * error of a multiple of 30° or 45° (0° and 180° included), it is that multiple, exactly.
+   * coefficients in the basis. Where the angle computed in floating point lies within a bound on
+   * its rounding error from a multiple of 30° or 45° (0° and 180° included), it is that multiple,
+   * exactly: in a basis whose entries are right to rounding, and in a cell from its parameters
+   * whose edges are not all within about 1.5° of one line; no angle is moved by more than 3.7e-6
+   * degrees.
    *
    * @throws TypeError where `u` or `v` is no {@link DirectVector}; a `RangeError` for a vector of
    * another dimension; a {@link SymcrysError} of the kind `NotFinite` or `ZeroVector`.
@@ -300,8 +303,8 @@ export class LatticeBasis {
   /**
    * The angle in degrees between the normals of two faces, 180° minus the interior dihedral angle
    * of the faces: each the Miller indices of a face or a vector by its coefficients in the
-   * reciprocal basis. A multiple of 30° or 45° within the rounding error of the angle is that
-   * multiple, exactly, as for {@link LatticeBasis.angleBetweenDirections}.
+   * reciprocal basis. A multiple of 30° or 45° within a bound on the rounding error of the angle
+   * is that multiple, exactly, as for {@link LatticeBasis.angleBetweenDirections}.
    *
    * @throws TypeError where `h1` or `h2` is no {@link ReciprocalVector}; a `RangeError` for a
    * vector of another dimension; a {@link SymcrysError} of the kind `NotFinite` or `ZeroVector`.
@@ -357,8 +360,9 @@ export class LatticeBasis {
   /**
    * The parameters of the cell, edge lengths and angles in degrees, independent of the
    * orientation and the handedness of the basis: {@link CellParameters} of space,
-   * {@link PlaneCellParameters} of the plane. An angle within its rounding error of a multiple of
-   * 30° or 45° is that multiple, exactly.
+   * {@link PlaneCellParameters} of the plane. An angle within a bound on its rounding error from
+   * a multiple of 30° or 45° is that multiple, exactly, as for
+   * {@link LatticeBasis.angleBetweenDirections}.
    *
    * @throws a `RangeError` for a lattice of the line.
    * @example

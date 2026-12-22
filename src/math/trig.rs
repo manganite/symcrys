@@ -6,7 +6,7 @@
 //! library, which may differ in the last bit between platforms (GUIDE.md §4).
 
 /// `180/π`, the degrees of a radian.
-const DEGREES: f64 = 180.0 / std::f64::consts::PI;
+pub(crate) const DEGREES: f64 = 180.0 / std::f64::consts::PI;
 
 /// The cosine at the multiples of 30° and 45° of `[0°, 360°)`.
 fn exact_cos(reduced: f64) -> Option<f64> {
@@ -63,18 +63,11 @@ pub(crate) fn sin_deg(x: f64) -> f64 {
 /// The multiples of 30° and 45° of `[0°, 180°]`.
 pub(crate) const MULTIPLES: &[f64] = &[0.0, 30.0, 45.0, 60.0, 90.0, 120.0, 135.0, 150.0, 180.0];
 
-/// The multiple of 30° or 45° within `bound` of the angle `x` in degrees, where there is one and
-/// the bound is below half the least distance of two multiples (7.5°, between 30° and 45°), so
-/// that it tells them apart; `x` otherwise.
+/// The multiple of 30° or 45° within `bound` of the angle `x` in degrees, where there is one; `x`
+/// otherwise. A bound below 7.5°, half the least distance of two multiples, finds at most one; the
+/// bounds of the crate stay below 4·10⁻⁶° (`angle_rounding_bound`).
 #[must_use]
 pub(crate) fn snapped_to_multiple(x: f64, bound: f64) -> f64 {
-    let least = MULTIPLES
-        .windows(2)
-        .map(|pair| pair[1] - pair[0])
-        .fold(f64::INFINITY, f64::min);
-    if bound >= least / 2.0 {
-        return x;
-    }
     MULTIPLES
         .iter()
         .copied()
@@ -147,8 +140,6 @@ mod tests {
             assert_eq!(snapped_to_multiple(m + 0.5, 0.25), m + 0.5);
         }
         assert_eq!(snapped_to_multiple(37.0, 7.4), 30.0);
-        // A bound of half the distance of 30° and 45° tells no multiple apart.
-        assert_eq!(snapped_to_multiple(37.0, 7.5), 37.0);
         assert_eq!(snapped_to_multiple(100.0, 1e-12), 100.0);
     }
 }

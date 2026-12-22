@@ -480,16 +480,14 @@ def test_the_metric_directions_faces_and_angles_are_those_of_the_basis() -> None
     # The angle γ between a and b of hexagonal axes, as Table 2.1.1.1 prints it.
     gamma = float(re.search(r"gamma = (\d+) deg", next(
         r[5] for r in rows_of_space() if r[7] == "hP")).group(1))  # type: ignore[union-attr]
-    assert math.isclose(hexagonal.angle_between_directions(Uvw(1, 0, 0), Uvw(0, 1, 0)), gamma,
-                        abs_tol=1e-12)
-    assert math.isclose(hexagonal.angle_between_faces(Hkl(1, 0, 0), Hkl(0, 1, 0)), 180 - gamma,
-                        abs_tol=1e-12)
+    assert hexagonal.angle_between_directions(Uvw(1, 0, 0), Uvw(0, 1, 0)) == gamma
+    assert hexagonal.angle_between_faces(Hkl(1, 0, 0), Hkl(0, 1, 0)) == 180 - gamma
 
 
 def test_the_angles_of_a_cell_of_hexagonal_axes_are_exact() -> None:
     # A cell of hexagonal axes and real edges (a = b, γ as Table 2.1.1.1 prints it): a and b at
     # γ, their faces at 180° − γ, a + b and b − a at a right angle, each exactly, as the angle in
-    # floating point lies within its rounding error of the multiple of 30°.
+    # floating point lies within a bound on its rounding error from the multiple of 30°.
     gamma = float(re.search(r"gamma = (\d+) deg", next(
         r[5] for r in rows_of_space() if r[7] == "hP")).group(1))  # type: ignore[union-attr]
     basis = CellParameters(4.76, 4.76, 12.99, 90, 90, gamma).lattice_basis()
