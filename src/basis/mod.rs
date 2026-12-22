@@ -9,6 +9,7 @@ mod cells;
 mod change;
 mod coordinates;
 pub(crate) mod linear_forms;
+pub(crate) mod metric;
 mod restrictions;
 mod vectors;
 
@@ -21,6 +22,7 @@ pub use cells::{
 };
 pub use change::CoordinateChange;
 pub use coordinates::Coordinates;
+pub(crate) use metric::ExactMetric;
 pub use restrictions::{CellAngle, CellParameter, CellRestrictions};
 pub(crate) use restrictions::{invariant_sum, restrictions_of};
 pub(crate) mod indices;

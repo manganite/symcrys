@@ -7,7 +7,7 @@
 
 use super::operation::CartesianOp;
 use super::sites::{CartesianFamily, family};
-use crate::basis::LatticeBasis;
+use crate::basis::{ExactMetric, LatticeBasis};
 use crate::catalogue::{PointGroupKey, Setting};
 use crate::math::exact::product;
 use crate::math::matrix::Ring;
@@ -54,6 +54,29 @@ pub(crate) fn to_matrix<const N: usize>(basis: &Basis<N>) -> Matrix<f64, N> {
             .each_ref()
             .map(|row| row.each_ref().map(Root3::to_f64)),
     )
+}
+
+/// The basis in floating point with its metric `G = BᵀB` and reciprocal metric G⁻¹, exact: computed
+/// in ℚ(√3), where they are rational for every basis of the frame, as `BᵀB` is for the hexagonal
+/// basis (1 and −1/2) and stays under a rational change of basis, `PᵀGP`.
+///
+/// # Panics
+///
+/// Where the metric is not rational, a fault of the caller in the crate.
+pub(crate) fn exact_metric<const N: usize>(basis: &Basis<N>) -> ExactMetric {
+    let transposed: Basis<N> =
+        std::array::from_fn(|i| std::array::from_fn(|j| basis[j][i].clone()));
+    let metric = product(&transposed, basis);
+    let reciprocal = inverse(&metric);
+    let rational = |m: &Basis<N>| {
+        m.each_ref().map(|row| {
+            row.each_ref().map(|x| {
+                x.to_fraction()
+                    .expect("the metric of a basis of the frame is rational")
+            })
+        })
+    };
+    ExactMetric::new(&to_matrix(basis), rational(&metric), rational(&reciprocal))
 }
 
 /// The operations R = B·W·B⁻¹ in the frame, in their order, each entry correctly rounded.

@@ -5,12 +5,14 @@
 //! computation runs on numbers of a wide exponent, so that a cell of edges near either end of the
 //! range of `f64` keeps the digits of the plain formulas.
 
+use crate::basis::metric::{ExactMetric, exact_metric_of, special_angle};
 use crate::basis::{DirectVector, ReciprocalVector};
 use crate::error::{Error, Result};
+use crate::math::exact::BigFraction;
 use crate::math::matrix::assert_small;
 use crate::math::matrix::{cofactor, leibniz};
 use crate::math::trig::{atan2_deg, cos_deg, sin_deg};
-use crate::math::{Ext, Matrix, Vector, dot_ext, ext, unit_ext};
+use crate::math::{Ext, Matrix, Rational, Vector, dot_ext, ext, unit_ext};
 use crate::tolerances::{FLAT_CELL_RADICAND, FLAT_CELL_RATIO};
 
 /// The operation of an error made in this module, which the public method that the caller
@@ -348,6 +350,23 @@ impl<const N: usize> LatticeBasis<N> {
     /// vector by its coefficients in the basis ([`DirectVector`]), as
     /// [`direction`](Self::direction) takes them.
     ///
+    /// In a basis of the catalogue, the basis of a setting
+    /// ([`Setting::lattice_basis`](crate::Setting::lattice_basis)) or one equal to it entry by
+    /// entry, whose metric G is rational, the angle between two exact vectors (lattice directions
+    /// or vectors of rational coefficients) is exact where it is a multiple of 30° or 45°: there
+    /// cos²θ = (u·Gv)²/((u·Gu)(v·Gv)), computed exactly, is 0, 1/4, 1/2, 3/4 or 1. Elsewhere it is
+    /// computed in floating point.
+    ///
+    /// ```
+    /// use symcrys::Uvw;
+    /// use symcrys::crystal_classes::CrystalClass;
+    ///
+    /// // Hexagonal axes: a + b and b − a are perpendicular, a and b at 120°.
+    /// let hexagonal = CrystalClass::_32.standard_setting().lattice_basis();
+    /// assert_eq!(hexagonal.angle_between_directions(Uvw([1, 1, 0]), Uvw([-1, 1, 0])), Ok(90.0));
+    /// assert_eq!(hexagonal.angle_between_directions(Uvw([1, 0, 0]), Uvw([0, 1, 0])), Ok(120.0));
+    /// ```
+    ///
     /// # Errors
     ///
     /// [`Error::NotFinite`] for a coefficient in floating point that is not finite;
@@ -358,6 +377,13 @@ impl<const N: usize> LatticeBasis<N> {
         v: V,
     ) -> Result<f64> {
         crate::error::named("LatticeBasis::angle_between_directions", || {
+            if let Some(angle) = self.exact_angle(
+                ExactMetric::direct,
+                || u.exact().map(|x| x.0),
+                || v.exact().map(|x| x.0),
+            ) {
+                return Ok(angle);
+            }
             Ok(angle(&self.direction(u)?, &self.direction(v)?))
         })
     }
@@ -366,6 +392,20 @@ impl<const N: usize> LatticeBasis<N> {
     /// indices of a face or a vector by its coefficients in the reciprocal basis
     /// ([`ReciprocalVector`]), as [`face_normal`](Self::face_normal) takes them: 180° minus the
     /// interior dihedral angle of two faces.
+    ///
+    /// In a basis of the catalogue, whose reciprocal metric G⁻¹ is rational, the angle between two
+    /// exact vectors (Miller indices or vectors of rational coefficients) is exact where it is a
+    /// multiple of 30° or 45°, as for [`angle_between_directions`](Self::angle_between_directions).
+    ///
+    /// ```
+    /// use symcrys::Hkl;
+    /// use symcrys::crystal_classes::CrystalClass;
+    ///
+    /// // Hexagonal axes: the faces (10-10) and (01-10) at 60°, (11-20) and (10-10) at 30°.
+    /// let hexagonal = CrystalClass::_32.standard_setting().lattice_basis();
+    /// assert_eq!(hexagonal.angle_between_faces(Hkl([1, 0, 0]), Hkl([0, 1, 0])), Ok(60.0));
+    /// assert_eq!(hexagonal.angle_between_faces(Hkl([1, 1, 0]), Hkl([1, 0, 0])), Ok(30.0));
+    /// ```
     ///
     /// # Errors
     ///
@@ -377,8 +417,52 @@ impl<const N: usize> LatticeBasis<N> {
         h2: H2,
     ) -> Result<f64> {
         crate::error::named("LatticeBasis::angle_between_faces", || {
+            if let Some(angle) = self.exact_angle(
+                ExactMetric::reciprocal,
+                || h1.exact().map(|x| x.0),
+                || h2.exact().map(|x| x.0),
+            ) {
+                return Ok(angle);
+            }
             Ok(angle(&self.face_normal(h1)?, &self.face_normal(h2)?))
         })
+    }
+
+    /// The angle in degrees between `u` and `v` in the exact metric that `metric` takes of the
+    /// basis, where the basis is one of the catalogue and has it ([`exact_metric_of`]), `u` and `v`
+    /// are exact, and the angle is a multiple of 30° or 45° ([`special_angle`]); none otherwise,
+    /// where the angle is computed in floating point. A fast path of the kind `GUIDE.md` §4 ("No
+    /// duplicates") calls a lookup: the test
+    /// `angles_in_the_bases_of_the_catalogue_are_those_of_floating_point_or_exact` holds it equal
+    /// to the computation in floating point within its rounding, and the same bits where it does
+    /// not apply.
+    fn exact_angle(
+        &self,
+        metric: fn(&ExactMetric) -> &[BigFraction],
+        u: impl FnOnce() -> Option<[BigFraction; N]>,
+        v: impl FnOnce() -> Option<[BigFraction; N]>,
+    ) -> Option<f64> {
+        // The lookup first: a basis of a caller is answered by it without making the vectors exact.
+        let exact = exact_metric_of(&self.basis)?;
+        special_angle(metric(exact), &u()?, &v()?)
+    }
+
+    /// The angle in degrees between the edges `i` and `j`, exact where the metric is
+    /// ([`exact_angle`](Self::exact_angle)).
+    fn angle_between_edges(&self, i: usize, j: usize) -> f64 {
+        let edge = |k: usize| {
+            move || {
+                Some(std::array::from_fn(|l| {
+                    BigFraction::of(if l == k {
+                        Rational::ONE
+                    } else {
+                        Rational::ZERO
+                    })
+                }))
+            }
+        };
+        self.exact_angle(ExactMetric::direct, edge(i), edge(j))
+            .unwrap_or_else(|| angle(&self.edge_unit(i), &self.edge_unit(j)))
     }
 
     /// Edge `j` as a vector.
@@ -464,17 +548,18 @@ impl LatticeBasis<3> {
     }
 
     /// The parameters of the cell: edge lengths and angles in degrees, independent of the
-    /// orientation and the handedness of the basis.
+    /// orientation and the handedness of the basis. The angles are those between the directions of
+    /// the edges, exact at the multiples of 30° and 45° in a basis of the catalogue
+    /// ([`angle_between_directions`](Self::angle_between_directions)).
     #[must_use]
     pub fn parameters(&self) -> CellParameters {
-        let units = [0, 1, 2].map(|j| self.edge_unit(j));
         CellParameters {
             a: self.edge_length(0),
             b: self.edge_length(1),
             c: self.edge_length(2),
-            alpha: angle(&units[1], &units[2]),
-            beta: angle(&units[0], &units[2]),
-            gamma: angle(&units[0], &units[1]),
+            alpha: self.angle_between_edges(1, 2),
+            beta: self.angle_between_edges(0, 2),
+            gamma: self.angle_between_edges(0, 1),
         }
     }
 }
@@ -515,13 +600,15 @@ impl LatticeBasis<2> {
         Self::checked(Matrix::new(basis), operation)
     }
 
-    /// The parameters of the cell: edge lengths and the angle in degrees.
+    /// The parameters of the cell: edge lengths and the angle in degrees. The angle is that
+    /// between the directions of the edges, exact at the multiples of 30° and 45° in a basis of
+    /// the catalogue ([`angle_between_directions`](Self::angle_between_directions)).
     #[must_use]
     pub fn parameters(&self) -> PlaneCellParameters {
         PlaneCellParameters {
             a: self.edge_length(0),
             b: self.edge_length(1),
-            gamma: angle(&self.edge_unit(0), &self.edge_unit(1)),
+            gamma: self.angle_between_edges(0, 1),
         }
     }
 }
@@ -623,26 +710,21 @@ mod tests {
             h.angle_between_directions(Uvw([1, 0, 0]), Uvw([0, 0, 1])),
             Ok(90.0)
         );
-        assert!(
-            (h.angle_between_directions(Uvw([1, 0, 0]), Uvw([0, 1, 0]))
-                .unwrap()
-                - 120.0)
-                .abs()
-                < 1e-12
+        // The cell of edges 1 has the basis of the hexagonal settings of the catalogue, entry by
+        // entry, and with it their exact metric: its angles at 120° and 60° are exact.
+        assert_eq!(
+            h.angle_between_directions(Uvw([1, 0, 0]), Uvw([0, 1, 0])),
+            Ok(120.0)
         );
-        assert!(
-            (h.angle_between_faces(Hkl([1, 0, 0]), Hkl([0, 1, 0]))
-                .unwrap()
-                - 60.0)
-                .abs()
-                < 1e-12
+        assert_eq!(
+            h.angle_between_faces(Hkl([1, 0, 0]), Hkl([0, 1, 0])),
+            Ok(60.0)
         );
         let p = h.parameters();
         assert_eq!(
-            (p.a, p.b, p.c, p.alpha, p.beta),
-            (1.0, 1.0, 1.0, 90.0, 90.0)
+            (p.a, p.b, p.c, p.alpha, p.beta, p.gamma),
+            (1.0, 1.0, 1.0, 90.0, 90.0, 120.0)
         );
-        assert!((p.gamma - 120.0).abs() < 1e-12);
     }
 
     #[test]
@@ -1091,8 +1173,8 @@ mod tests {
         }
     }
 
-    /// The angles at the multiples of 30° and 45° in the hexagonal bases of the catalogue, exact
-    /// (#320). Hexagonal axes have a = b and γ = 120° (ITA 2016 Table 2.1.1.1, p. 143), the metric
+    /// The angles at the multiples of 30° and 45° in the hexagonal bases of the catalogue, exact.
+    /// Hexagonal axes have a = b and γ = 120° (ITA 2016 Table 2.1.1.1, p. 143), the metric
     /// G = [[1, −1/2, 0], [−1/2, 1, 0], [0, 0, 1]] with edges 1 and the reciprocal metric
     /// G* = G⁻¹ = (4/3)·[[1, 1/2, 0], [1/2, 1, 0], [0, 0, 3/4]]; cos θ = u·Gv / √((u·Gu)(v·Gv)):
     /// - [100], [010]: a·b = −1/2, cos = −1/2, 120°, the angle γ of the parameters;
@@ -1103,7 +1185,6 @@ mod tests {
     /// - (111), (333): the one a multiple of the other, 0°;
     /// - in the plane, [10], [01] at 120° and (10), (01) at 60°, the section of the same metric.
     #[test]
-    #[should_panic(expected = "angles not exact at the special angles")]
     fn angles_in_a_hexagonal_basis_of_the_catalogue_are_exact_at_the_special_angles() {
         use crate::catalogue::{CrystalClass, PlanePointGroup};
         let space = CrystalClass::_32.standard_setting().lattice_basis::<3, _>();
@@ -1161,6 +1242,150 @@ mod tests {
             wrong.is_empty(),
             "angles not exact at the special angles: {wrong:?}"
         );
+    }
+
+    /// The vectors of indices from −3 to 3, not zero.
+    fn indices<const N: usize>() -> Vec<[i64; N]> {
+        let mut all = vec![[0; N]];
+        for i in 0..N {
+            all = all
+                .into_iter()
+                .flat_map(|v| {
+                    (-3..=3).map(move |x| {
+                        let mut w = v;
+                        w[i] = x;
+                        w
+                    })
+                })
+                .collect();
+        }
+        all.retain(|v| v.iter().any(|&x| x != 0));
+        all
+    }
+
+    /// The angles between directions and between faces of indices from −3 to 3 in a basis, on
+    /// both sides of the switch to the exact path: each is the angle computed in floating point,
+    /// the same bits, or a multiple of 30° or 45° within 10⁻¹² of it, the rounding of the
+    /// computation in floating point; and an angle of floating point within 10⁻⁹ of a multiple of
+    /// 30° or 45° is that multiple, exactly, where the metric is exact, so that no such angle is
+    /// missed. Exact vectors of fractions, the halves of the indices, give the same angles;
+    /// vectors in floating point the angle of floating point. The number of exact angles.
+    fn check_angles<const N: usize>(basis: &LatticeBasis<N>, exact: bool) -> usize {
+        const SPECIAL: [f64; 9] = [0.0, 30.0, 45.0, 60.0, 90.0, 120.0, 135.0, 150.0, 180.0];
+        let half = |v: [i64; N]| Vector::new(v.map(|x| Rational::new(x, 2).unwrap()));
+        #[allow(clippy::cast_precision_loss)] // indices from −3 to 3, exact
+        let float = |v: [i64; N]| Vector::new(v.map(|x| x as f64));
+        let all = indices::<N>();
+        let mut exact_angles = 0;
+        for (k, &u) in all.iter().enumerate() {
+            for &v in &all[k..] {
+                for faces in [false, true] {
+                    let (found, of_halves, of_floats, plain) = if faces {
+                        (
+                            basis.angle_between_faces(Hkl(u), Hkl(v)).unwrap(),
+                            basis.angle_between_faces(half(u), half(v)).unwrap(),
+                            basis.angle_between_faces(float(u), float(v)).unwrap(),
+                            angle(
+                                &basis.face_normal(Hkl(u)).unwrap(),
+                                &basis.face_normal(Hkl(v)).unwrap(),
+                            ),
+                        )
+                    } else {
+                        (
+                            basis.angle_between_directions(Uvw(u), Uvw(v)).unwrap(),
+                            basis.angle_between_directions(half(u), half(v)).unwrap(),
+                            basis.angle_between_directions(float(u), float(v)).unwrap(),
+                            angle(
+                                &basis.direction(Uvw(u)).unwrap(),
+                                &basis.direction(Uvw(v)).unwrap(),
+                            ),
+                        )
+                    };
+                    let case = format!("{u:?} {v:?} faces {faces}: {found} against {plain}");
+                    assert_eq!(found.to_bits(), of_halves.to_bits(), "{case}");
+                    assert_eq!(of_floats.to_bits(), plain.to_bits(), "{case}");
+                    let near = SPECIAL.iter().find(|&&s| (plain - s).abs() <= 1e-9);
+                    if found.to_bits() == plain.to_bits() {
+                        // Not changed: where the metric is exact, no special angle is missed.
+                        assert!(!exact || near.is_none_or(|&s| s == plain), "{case}");
+                    } else {
+                        assert!(exact, "{case}");
+                        assert!(SPECIAL.contains(&found), "{case}");
+                        assert!((found - plain).abs() <= 1e-12, "{case}");
+                        exact_angles += 1;
+                    }
+                    if exact && near.is_some() {
+                        assert_eq!(Some(&found), near, "{case}");
+                    }
+                }
+            }
+        }
+        exact_angles
+    }
+
+    /// Every pair of vectors of indices from −3 to 3 in each basis of the catalogue (the
+    /// orthonormal bases of one, two and three dimensions, the hexagonal bases of two and three
+    /// and the rhombohedral one), and in bases of a caller that are none of them, whose angles
+    /// are those of floating point.
+    #[test]
+    fn angles_in_the_bases_of_the_catalogue_are_those_of_floating_point_or_exact() {
+        use crate::catalogue::{CrystalClass, LinePointGroup, PlanePointGroup, PointGroupKey};
+        fn bases<K: PointGroupKey + crate::cartesian::CartesianFamily<N, T>, const N: usize, T>()
+        -> Vec<LatticeBasis<N>>
+        where
+            T: crate::op::TimeReversal,
+        {
+            let mut bases: Vec<LatticeBasis<N>> = Vec::new();
+            for &key in K::ALL {
+                for &s in K::settings_of(key) {
+                    let b = s.lattice_basis::<N, T>();
+                    if !bases.contains(&b) {
+                        bases.push(b);
+                    }
+                }
+            }
+            bases
+        }
+        let space = bases::<CrystalClass, 3, _>();
+        let plane = bases::<PlanePointGroup, 2, _>();
+        let line = bases::<LinePointGroup, 1, _>();
+        assert_eq!((space.len(), plane.len(), line.len()), (3, 2, 1));
+        let mut exact = 0;
+        for b in &space {
+            assert!(exact_metric_of(b.basis()).is_some());
+            exact += check_angles(b, true);
+        }
+        for b in &plane {
+            assert!(exact_metric_of(b.basis()).is_some());
+            exact += check_angles(b, true);
+        }
+        for b in &line {
+            exact += check_angles(b, true);
+        }
+        assert!(exact > 0);
+        // The hexagonal cell of other edges, and a cell of space nearly hexagonal: no exact metric,
+        // the angles of floating point.
+        let scaled = CellParameters {
+            a: 2.0,
+            b: 2.0,
+            c: 3.0,
+            alpha: 90.0,
+            beta: 90.0,
+            gamma: 120.0,
+        }
+        .lattice_basis()
+        .unwrap();
+        assert!(exact_metric_of(scaled.basis()).is_none());
+        assert_eq!(check_angles(&scaled, false), 0);
+        let plane_scaled = PlaneCellParameters {
+            a: 3.0,
+            b: 3.0,
+            gamma: 120.0,
+        }
+        .lattice_basis()
+        .unwrap();
+        assert!(exact_metric_of(plane_scaled.basis()).is_none());
+        assert_eq!(check_angles(&plane_scaled, false), 0);
     }
 
     #[test]

@@ -15,6 +15,7 @@ pub(crate) mod frieze;
 pub(crate) mod line;
 pub(crate) mod magnetic;
 pub(crate) mod magnetic_point;
+mod metrics;
 pub(crate) mod plane;
 pub(crate) mod point;
 pub(crate) mod point_group;
@@ -29,6 +30,7 @@ pub use frieze::FriezeGroup;
 pub use line::{LineGroup, LinePointGroup};
 pub use magnetic::{FamilyGroupMap, MagneticGroupKey};
 pub use magnetic_point::{BlackWhitePointGroup, MagneticPointGroup};
+pub(crate) use metrics::exact_metrics;
 pub use plane::{
     PlaneCrystalFamily, PlaneCrystalSystem, PlaneGroup, PlaneLatticeSystem, PlanePointGroup,
 };

@@ -310,3 +310,50 @@ fn the_lattice_basis_of_every_setting_holds_its_operations_in_its_bravais_group(
     assert!(check(PlanePointGroup::ALL) > 10);
     assert_eq!(check(LinePointGroup::ALL), 2);
 }
+
+/// Every setting of every family with a basis in the frame finds the basis of its
+/// `Setting::lattice_basis` among the exact metrics of the catalogue, with the metric `BᵀB` of its
+/// exact basis, computed here in ℚ(√3), and the inverse of that as the reciprocal metric: the
+/// lookup of `LatticeBasis` answers every basis of the catalogue. They are the orthonormal bases
+/// of one, two and three dimensions, the hexagonal ones of two and three and the rhombohedral
+/// one, six in all, each once.
+#[test]
+fn every_basis_of_the_catalogue_has_its_exact_metric() {
+    use crate::basis::metric::exact_metric_of;
+    use crate::catalogue::exact_metrics;
+    use crate::math::exact::BigFraction;
+    fn check<K: CartesianFamily<N, T>, const N: usize, T: TimeReversal>(keys: &[K]) {
+        for &key in keys {
+            for &s in <K as crate::catalogue::sealed::Operations>::settings_of(key) {
+                let case = format!("{key:?} {}", s.number());
+                let exact = K::exact_basis_of(s);
+                let found = exact_metric_of(s.lattice_basis().basis()).expect(&case);
+                let metric = product(&transpose(&exact), &exact);
+                for (x, y) in metric.iter().flatten().zip(found.direct()) {
+                    let x = x.to_fraction().expect(&case);
+                    assert!(x.minus(y).is_zero(), "{case}");
+                }
+                // G·G⁻¹ = I.
+                let (g, h) = (found.direct(), found.reciprocal());
+                for i in 0..N {
+                    for j in 0..N {
+                        let sum = (0..N).fold(BigFraction::zero(), |sum, k| {
+                            sum.plus(&g[i * N + k].times(&h[k * N + j]))
+                        });
+                        let one = if i == j {
+                            Rational::ONE
+                        } else {
+                            Rational::ZERO
+                        };
+                        assert!(sum.minus(&BigFraction::of(one)).is_zero(), "{case}");
+                    }
+                }
+            }
+        }
+    }
+    check(CrystalClass::ALL);
+    check(MagneticPointGroup::ALL);
+    check(PlanePointGroup::ALL);
+    check(LinePointGroup::ALL);
+    assert_eq!(exact_metrics().len(), 6);
+}

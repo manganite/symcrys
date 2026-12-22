@@ -14,6 +14,7 @@ use crate::math::{Matrix, Rational, Real, Vector};
 
 mod sealed {
     use crate::error::Result;
+    use crate::math::exact::BigFraction;
     use crate::math::{Matrix, Rational, Real, Vector};
 
     /// What the questions ask of the coefficients of a vector; not part of the public interface.
@@ -32,7 +33,14 @@ mod sealed {
         /// The coefficients as `f64`: an index or a fraction correctly rounded (an index exactly
         /// below 2⁵³ in magnitude), a number in floating point as it is.
         fn to_f64(self) -> [f64; N];
+
+        /// The coefficients as exact fractions: of an index or a fraction; none for a number in
+        /// floating point.
+        fn exact(self) -> Option<Fractions<N>>;
     }
+
+    /// The coefficients of a vector as exact fractions.
+    pub struct Fractions<const N: usize>(pub(crate) [BigFraction; N]);
 }
 
 /// A vector of direct space by its coefficients in the basis a, b, c of a lattice (in the plane a,
@@ -112,6 +120,12 @@ macro_rules! indices {
             fn to_f64(self) -> [f64; N] {
                 self.0.map(index_to_f64)
             }
+
+            fn exact(self) -> Option<sealed::Fractions<N>> {
+                Some(sealed::Fractions(
+                    self.0.map(|c| BigFraction::integer(&BigInt::from_i64(c))),
+                ))
+            }
         }
 
         impl<const N: usize> $trait<N> for $t<N> {
@@ -137,6 +151,10 @@ impl<const N: usize> sealed::Coefficients<N> for Vector<Rational, N> {
     fn to_f64(self) -> [f64; N] {
         self.components().map(Rational::to_f64)
     }
+
+    fn exact(self) -> Option<sealed::Fractions<N>> {
+        Some(sealed::Fractions(exact::components(self.components())))
+    }
 }
 
 impl<const N: usize> sealed::Coefficients<N> for Vector<f64, N> {
@@ -148,6 +166,10 @@ impl<const N: usize> sealed::Coefficients<N> for Vector<f64, N> {
 
     fn to_f64(self) -> [f64; N] {
         *self.components()
+    }
+
+    fn exact(self) -> Option<sealed::Fractions<N>> {
+        None
     }
 }
 

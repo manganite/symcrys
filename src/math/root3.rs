@@ -43,6 +43,11 @@ impl Root3 {
         }
     }
 
+    /// The number as a fraction, where it is rational (b = 0).
+    pub(crate) fn to_fraction(&self) -> Option<BigFraction> {
+        self.b.is_zero().then(|| self.a.clone())
+    }
+
     /// Whether the number is zero.
     pub(crate) fn is_zero(&self) -> bool {
         self.a.is_zero() && self.b.is_zero()
