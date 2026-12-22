@@ -895,7 +895,7 @@ impl Setting {
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> CrystalClass.Bar3M.setting(3).axes()
-    /// <AxialSystem.Rhombohedral: 'Rhombohedral'>
+    /// <AxialSystem.Rhombohedral: 'rhombohedral axes'>
     fn axes<'py>(&self, py: Python<'py>) -> Result<Option<Bound<'py, PyAny>>> {
         on_setting!(&self.0, "axes", axes_query, |s, K, N| s
             .axes()

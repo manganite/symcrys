@@ -13,15 +13,6 @@ use crate::tensor::{
 /// called names after itself.
 const OPERATION: &str = "reading of a name of tensors";
 
-/// `what` followed by the names it may be: `a kind of tensor: polar or axial`.
-fn one_of(what: &str, names: &[&str]) -> String {
-    match names {
-        [] => what.to_string(),
-        [one] => format!("{what}: {one}"),
-        [rest @ .., last] => format!("{what}: {} or {last}", rest.join(", ")),
-    }
-}
-
 /// Names and values of a small enum, as text both ways.
 macro_rules! names {
     ($t:ty, $what:literal, [$($v:path => $name:literal),* $(,)?]) => {
@@ -46,7 +37,7 @@ macro_rules! names {
                     _ => Err(Error::Parse {
                         operation: OPERATION,
                         input: text.to_string(),
-                        expected: one_of($what, &[$($name),*]).into(),
+                        expected: crate::error::one_of($what, [$($name),*]).into(),
                     }),
                 })
             }
