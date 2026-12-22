@@ -314,16 +314,17 @@ properties can appear with the order: in magnetically induced ferroelectrics suc
 `mm21'`.
 
 symcrys has no magnetic space groups as keys. For a group that is given by its operations, their
-linear parts with their time reversal make a group of Cartesian operations, which symcrys
-identifies. The example takes the magnetic space group P₂bmma′ of ITA (Tables 3.6.3.1 and 3.6.3.2,
-pp. 861–862), the eight operations of its first set and the anti-translation (0, 1, 0)′. Its
-magnetic point group is `mmm1'`, as Litvin prints it (No. 51.14.400). If the anti-translation is
-left out, the other eight operations give `mmm'`, a group that allows a magnetoelectric effect which
-the crystal does not have. The symbol P₂bmma′ is that of Opechowski and Guccione, which ITA uses; in
-the notation of Belov, Neronova and Smirnova (BNS), the other one in use (ITA 2016 § 3.6.4), the
-group is Pₐmmn (Litvin 2007, Table 1.4). The axes of this group are orthogonal, so that the matrices
-W are Cartesian as they stand; in another basis the Cartesian matrix is B·W·B⁻¹, the columns of B
-the basis vectors.
+linear parts with their time reversal make a group of Cartesian operations, which symcrys identifies
+([Groups of your own, "Matrices in a Cartesian
+frame"](own-groups.md#matrices-in-a-cartesian-frame)). The example takes the magnetic space group
+P₂bmma′ of ITA (Tables 3.6.3.1 and 3.6.3.2, pp. 861–862), the eight operations of its first set and
+the anti-translation (0, 1, 0)′. Its magnetic point group is `mmm1'`, as Litvin prints it (No.
+51.14.400). If the anti-translation is left out, the other eight operations give `mmm'`, a group
+that allows a magnetoelectric effect which the crystal does not have. The symbol P₂bmma′ is that of
+Opechowski and Guccione, which ITA uses; in the notation of Belov, Neronova and Smirnova (BNS), the
+other one in use (ITA 2016 § 3.6.4), the group is Pₐmmn (Litvin 2007, Table 1.4). The axes of this
+group are orthogonal, so that the matrices W are Cartesian as they stand; in another basis the
+Cartesian matrix is B·W·B⁻¹, the columns of B the basis vectors.
 
 The key names the group and not its orientation in the crystal. A crystal whose magnetic point group
 is m′mm along its own axes has the key `mmm'`, and its magnetoelectric tensor has the components yz
