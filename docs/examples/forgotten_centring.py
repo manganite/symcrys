@@ -1,5 +1,5 @@
-"""The general position of c2mm (ITA 2016 p. 184) typed in as it is printed, without its centring
-translation, and with it: both lists make a group, but the first one is p2mm."""
+"""The general position of c2mm typed in as it is printed, without its centring translation, and
+with it: both lists make a group, but the first one is p2mm."""
 
 from symcrys import AffineGroup, SymOp
 

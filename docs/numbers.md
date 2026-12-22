@@ -27,9 +27,9 @@ These are in floating point:
 
 A fraction is kept in lowest terms with a positive denominator, and a result is the exact one. The
 numerator and the denominator have a largest size, which differs between the languages; a result
-beyond it is refused as an overflow, never rounded. The fractions that print gives stay far below
-it. It is reached where large denominators have no common factor: in the second part of the example
-the sum of two fractions has a denominator of about 2⁸⁰.
+beyond it is refused as an overflow, never rounded. The fractions of the crystallographic tables
+stay far below it. It is reached where large denominators have no common factor: in the second part
+of the example the sum of two fractions has a denominator of about 2⁸⁰.
 
 ```{example} exact_numbers
 ```

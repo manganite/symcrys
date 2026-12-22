@@ -1,5 +1,5 @@
-// The general position of P4₂/mnm typed in from ITA 2006 p. 469, as a group: whether the list is
-// complete, and its point group; and the same list with one coordinate of (3) mistyped.
+// The general position of P4₂/mnm typed in from print, as a group: whether the list is complete,
+// and its point group; and the same list with one coordinate of (3) mistyped.
 
 import { AffineGroup, SymOp } from 'symcrys';
 

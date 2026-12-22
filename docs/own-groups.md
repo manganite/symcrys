@@ -30,35 +30,35 @@ that the indices in its results are those of the list. Any other list is a list 
 group is closed from it, which is no error, and says that the list is not complete. Where every
 operation was meant to be listed, that tells of a mistake.
 
-The example types in the general position of P4₂/mnm, 16 operations of the point group 4/mmm (ITA
-2006 p. 469). With `x` in the place of `x+1/2` in its operation (3), the list generates the
+The example types in the general position of P4₂/mnm, 16 operations of the point group 4/mmm
+(ITA 2006, p. 469). With `x` in the place of `x+1/2` in its operation (3), the list generates the
 translations by a/2 and b/2 as well, and with them 4 · 16 operations. The point group does not show
 the mistake: the linear parts are the same.
 
 ```{example} general_position_of_a_list
 ```
 
-A complete list is a group, but not necessarily the group that was meant. ITA prints the triplets of
-a centred group without its centring translations, which it leaves to the reader to add (ITA 2016 p.
-161), and the triplets as printed are often a group of their own: the four of c2mm (ITA 2016 p. 184)
-are complete, and are the group p2mm. In space, where the space group is not identified, nothing but
-the number of operations tells: the four triplets of C2/m (ITA 2006 p. 169) make a complete group of
-four. The centring translation is an operation of the list, `x+1/2,y+1/2` for c2mm. The list is then
-right, but not complete: it is a list of generators, since the products of the centring translation
-with the triplets are not listed. The check is the number of operations of the group: it is the
-multiplicity of the general position, eight in both groups.
+A complete list is a group, but not necessarily the group that was meant. The printed tables give
+the triplets of a centred group without its centring translations, which the reader has to add, and
+the triplets as printed are often a group of their own: the four of c2mm are complete, and are the
+group p2mm. In space, where the space group is not identified, nothing but the number of operations
+tells: the four triplets of C2/m make a complete group of four. The centring translation is an
+operation of the list, `x+1/2,y+1/2` for c2mm. The list is then right, but not complete: it is a
+list of generators, since the products of the centring translation with the triplets are not listed.
+The check is the number of operations of the group: it is the multiplicity of the general position,
+eight in both groups.
 
 ```{example} forgotten_centring
 ```
 
-The generators that ITA selects are a shorter list. The translations by the basis vectors, which ITA
-lists among them, are left out, the centring translation is not. The operations that a list
+The generators that the tables select are a shorter list. The translations by the basis vectors,
+printed among them, are left out, the centring translation is not. The operations that a list
 generates begin with the identity and the operations of the list; the products follow. The example
 closes P4₂/mnm from (2), (3), (5) and (9), and Ia3̄d from t(1/2,1/2,1/2), (2), (3), (5), (13) and
-(25) (ITA 2006 p. 717). In the centred group each linear part belongs to two operations, which
-differ by the centring translation: the inversion is the linear part of the inversions through 0,0,0
-and 1/4,1/4,1/4. The map onto the linear parts is that of a setting, shown in [Groups with
-translations, "The point group as a map"](groups-with-translations.md#the-point-group-as-a-map).
+(25). In the centred group each linear part belongs to two operations, which differ by the centring
+translation: the inversion is the linear part of the inversions through 0,0,0 and 1/4,1/4,1/4. The
+map onto the linear parts is that of a setting, shown in [Groups with translations, "The point group
+as a map"](groups-with-translations.md#the-point-group-as-a-map).
 
 ```{example} generators_of_a_list
 ```
@@ -104,9 +104,8 @@ Another program often gives the operations of a space group as integer matrices 
 floating point, or as triplets with decimals. Both are read as the fractions they stand for, by the
 rule of [Operations and changes of coordinates, "The text of an
 operation"](operations.md#the-text-of-an-operation), and then make a group as any other list does.
-The example gives the six operations of P3₁21 (ITA 2006 p. 511) in both ways, with 1/3 and 2/3
-computed in double precision and rounded to three decimals: both lists are complete, and are the
-same group.
+The example gives the six operations of P3₁21 in both ways, with 1/3 and 2/3 computed in double
+precision and rounded to three decimals: both lists are complete, and are the same group.
 
 A third written to two decimals, 0.33, is refused, and so is 0.337, which stands for no such
 fraction. The translation is then taken from the program with more decimals, or written as the
@@ -138,20 +137,19 @@ or a crystal class. It is identified by four things:
 
 A list of point operations is identified in the same way, each with the translation part zero, which
 a triplet such as `y,-x,-z` has where it is read as an operation of a group with translations. The
-example identifies the operations of 4̄m2 (ITA 2016 Table 3.2.3.2, p. 751) as a setting of 4̄2m,
-whose axes a − b and a + b lie at 45° to those of the standard setting, and pairs the operations of
-the two: the reflection x,−y,z of the list is −y,−x,z of the standard setting.
+example identifies the operations of 4̄m2 as a setting of 4̄2m, whose axes a − b and a + b lie at
+45° to those of the standard setting, and pairs the operations of the two: the reflection x,−y,z of
+the list is −y,−x,z of the standard setting.
 
 Its second list holds three operations of m3̄m in the basis (b + c)/2, (a + c)/2, (a + b)/2, a
 primitive cell of the lattice cF ([Lattices and the classifications](lattices.md)): the threefold
 rotation z,x,y, the fourfold rotation about c, which is −y,x,z in the cubic axes, and the inversion.
 The group they generate has the key and the 48 operations of the class, but no setting, since the
 one setting of m3̄m has cubic axes. The change gives the basis vectors of a primitive cell in cubic
-axes, and its inverse the cubic axes in the basis of the list, those of the cell F of ITA 2016 Table
-1.5.1.1 (p. 77) up to their order and signs. The basis vectors printed are those above turned by 90°
-about b, an operation of m3̄m, so that the operations of the list are the same in both bases; which
-of such equivalent changes symcrys gives is stated in the conventions, ["Groups of a list of
-operations"](conventions.md#groups-of-a-list-of-operations).
+axes, and its inverse the cubic axes in the basis of the list. The basis vectors printed are those
+above turned by 90° about b, an operation of m3̄m, so that the operations of the list are the same
+in both bases; which of such equivalent changes symcrys gives is stated in the conventions, ["Groups
+of a list of operations"](conventions.md#groups-of-a-list-of-operations).
 
 ```{example} point_group_of_a_list
 ```
@@ -190,16 +188,15 @@ from 0, in the order of the operations of `pointGroupMap()`.
 
 The correspondence tells which printed operation each operation of the list is, and the change is
 the way to what the catalogue knows of the point group. Its inverse carries a direction or a face of
-the list to the standard setting, to the indices in which ITA and the setting describe the crystal
-forms. A point it carries there only where the list is one of point operations: then the position
-found is that of the point in the point group. The points of a space group have no such way; those
-of a plane group go by the change that `space_group()` finds, [below](#the-plane-group-of-a-list).
-Where the list has a setting, that setting can be asked at once.
+the list to the standard setting, to the indices in which the setting describes the crystal forms. A
+point it carries there only where the list is one of point operations: then the position found is
+that of the point in the point group. The points of a space group have no such way; those of a plane
+group go by the change that `space_group()` finds, [below](#the-plane-group-of-a-list). Where the
+list has a setting, that setting can be asked at once.
 
 The example carries a point and a face of the primitive basis of m3̄m to the cubic axes. The point
 1/2,0,0 is 1/4,1/4,0 there and lies in the position 12c, m.m2. The face (100) has the face symmetry
-3m, and the eight faces equivalent to it are {111} in cubic axes, those of the octahedron (ITA 2016
-Table 3.2.3.2, p. 769).
+3m, and the eight faces equivalent to it are {111} in cubic axes, those of the octahedron.
 
 ```{example} list_in_the_standard_setting
 ```
@@ -212,8 +209,7 @@ as well: the operations that keep the point, each with the lattice translation t
 it, the multiplicity, the point group of the site, and the images modulo the lattice. A point in
 floating point is set onto the most special site within a tolerance ([Groups with translations,
 "Points in floating point"](groups-with-translations.md#points-in-floating-point)). The example asks
-for three points of P4₂/mnm, which lie in the positions 2a m.mm, 4d 4̄.. and 4f m.2m (x,x,0) of ITA
-2006 p. 469.
+for three points of P4₂/mnm, which lie in its positions 2a m.mm, 4d 4̄.. and 4f m.2m (x,x,0).
 
 ```{example} points_of_a_list
 ```
@@ -258,19 +254,18 @@ option `{ tolerance }`. The indices in their results refer to `reducedOperations
 The catalogue has the line groups and the plane groups, so that a list of one or two dimensions is
 identified as a whole: with its key, its setting where the operations are those of the catalogue, a
 change of coordinates (P, p) from the standard setting, and the correspondence of the operations.
-The origin p may be any. The basis is that of a conventional cell of the lattice (ITA 2016 Table
-2.1.1.1, p. 143), or another that a matrix P of determinant 1 with the entries −1, 0 and 1 leads to
-from it (the conventions, ["Groups of a list of
-operations"](conventions.md#groups-of-a-list-of-operations)). The catalogue has no rod, layer or
-space groups: of a list of three dimensions the point group is identified and the points are
-answered, and the space group is no question of it.
+The origin p may be any. The basis is that of a conventional cell of the lattice, or another that a
+matrix P of determinant 1 with the entries −1, 0 and 1 leads to from it (the conventions, ["Groups
+of a list of operations"](conventions.md#groups-of-a-list-of-operations)). The catalogue has no rod,
+layer or space groups: of a list of three dimensions the point group is identified and the points
+are answered, and the space group is no question of it.
 
-The example describes a pattern with a mirror line along a through the origin and a twofold point
-at 0,1/4. It is p2mg, in ITA 2016 (p. 182) described with a twofold point in the origin and the
-mirror line 1/4,y. The change `b,-a;1/4,0` says how the axes and the origin of the pattern lie in
-those of the standard setting: a along b, b along −a, and the origin at 1/4,0. By the inverse of the
-change, a point of the pattern is described in the standard setting, which knows its Wyckoff
-position: a point on the mirror line lies in 2c `.m.`, the twofold point in 2a `2..`.
+The example describes a pattern with a mirror line along a through the origin and a twofold point at
+0,1/4. It is p2mg, whose standard setting has a twofold point in the origin and the mirror line
+1/4,y. The change `b,-a;1/4,0` says how the axes and the origin of the pattern lie in those of the
+standard setting: a along b, b along −a, and the origin at 1/4,0. By the inverse of the change, a
+point of the pattern is described in the standard setting, which knows its Wyckoff position: a point
+on the mirror line lies in 2c `.m.`, the twofold point in 2a `2..`.
 
 ```{example} plane_group_of_a_list
 ```
@@ -334,11 +329,11 @@ onto the group, and the correspondence tells for each matrix given, not for each
 group made exact, which operation of the standard setting R turns onto it.
 
 The example makes the group 32 from a threefold and a twofold rotation in three frames. With the
-threefold axis along z and the twofold axis along x, the frame of ITC Vol. D (§ 1.1.4.10.4.4,
-p. 25), it is the setting `321`; with the twofold axis along y the setting `312`; with the threefold
-axis along x it has no setting. The first and the last column of R, the images of x ∥ a and z ∥ c,
-tell where the axes of the standard setting lie: in the third frame c along −x, and a, the direction
-of a twofold axis of `321`, along one of the twofold axes of the group.
+threefold axis along z and the twofold axis along x, the frame of ITC Vol. D, it is the setting
+`321`; with the twofold axis along y the setting `312`; with the threefold axis along x it has no
+setting. The first and the last column of R, the images of x ∥ a and z ∥ c, tell where the axes of
+the standard setting lie: in the third frame c along −x, and a, the direction of a twofold axis of
+`321`, along one of the twofold axes of the group.
 
 Unlike the change of a list, which is that of the setting where there is one, the orientation always
 refers to the standard setting, and it need not be the identity where the group has a setting: in
@@ -409,11 +404,10 @@ plane and on the line it throws a `RangeError`. In space the group also answers 
 A `CartesianGroup` says whether it is centrosymmetric, polar or enantiomorphic, and answers for a
 Cartesian direction, any vector but zero, its site symmetry and its orbit, a set of unit vectors.
 Its indices refer to the operations made exact. In the example, 32 is enantiomorphic and not polar,
-and 3m, with a mirror plane normal to x, polar and not enantiomorphic (ITA 2016 Table 3.2.2.1,
-p. 738). The direction x along a twofold axis of 32 has an orbit of three, z along the threefold
-axis one of two; in 3m the direction y in a mirror plane has an orbit of three, and the polar
-direction z is alone. They are the multiplicities of the positions x,0,0 and 0,0,z of `321` and
-x,−x,z and 0,0,z of `3m1` in ITA 2016 Table 3.2.3.2 (pp. 754 and 755).
+and 3m, with a mirror plane normal to x, polar and not enantiomorphic. The direction x along a
+twofold axis of 32 has an orbit of three, z along the threefold axis one of two; in 3m the direction
+y in a mirror plane has an orbit of three, and the polar direction z is alone. They are the
+multiplicities of the positions x,0,0 and 0,0,z of `321` and x,−x,z and 0,0,z of `3m1`.
 
 A direction is compared with the symmetry elements within a tolerance of its own, the distance of
 its unit vector from the element. The direction 0.001,0,1 lies 10⁻³ from the threefold axis: within
@@ -455,10 +449,10 @@ the site symmetry gives a `CartesianIdentified` or `undefined`.
 
 ## What is refused of matrices
 
-The rotations of a space group can only have the orders 1, 2, 3, 4 and 6 (ITA 2016 § 1.3.3, p. 29).
-A `CartesianGroup` also takes rotations of the order 5, which occur in the icosahedral groups 235
-and m3̄5̄ (ITA 2016 § 3.2.1.4.2, p. 733): such a group has site symmetries and orbits, but it is no
-point group of the catalogue. A rotation of any other order is refused, and so are:
+The rotations of a space group can only have the orders 1, 2, 3, 4 and 6, since they map a lattice
+onto itself. A `CartesianGroup` also takes rotations of the order 5, which occur in the icosahedral
+groups 235 and m3̄5̄: such a group has site symmetries and orbits, but it is no point group of the
+catalogue. A rotation of any other order is refused, and so are:
 
 - matrices that generate such a rotation, and often infinitely many: a fourfold axis along z
   and a threefold axis along x generate a rotation by arccos(−3/4), about 138.6°;
@@ -488,3 +482,14 @@ The groups of this chapter and their results in the reference of each language:
 | Cartesian operation         | <a href="rust/symcrys/struct.CartesianOp.html">`CartesianOp`</a>                 | {py:class}`~symcrys.CartesianOp`         | <a href="ts/classes/CartesianOp.html">`CartesianOp`</a>                 |
 | Cartesian group             | <a href="rust/symcrys/struct.CartesianGroup.html">`CartesianGroup`</a>           | {py:class}`~symcrys.CartesianGroup`      | <a href="ts/classes/CartesianGroup.html">`CartesianGroup`</a>           |
 | Its point group, identified | <a href="rust/symcrys/struct.CartesianIdentified.html">`CartesianIdentified`</a> | {py:class}`~symcrys.CartesianIdentified` | <a href="ts/classes/CartesianIdentified.html">`CartesianIdentified`</a> |
+
+## Sources
+
+- **The space groups of the examples:** ITA 2006, pp. 169 (C2/m), 469 (P4₂/mnm), 511 (P3₁21) and
+  717 (Ia3̄d); the plane groups, ITA 2016, pp. 182 (p2mg) and 184 (c2mm).
+- **The centring translations of a general position:** ITA 2016, p. 161.
+- **The point groups, their forms and positions:** ITA 2016 Table 3.2.3.2 (pp. 745–769); polar and
+  enantiomorphic classes, Table 3.2.2.1 (p. 738); the icosahedral groups, § 3.2.1.4.2 (p. 733).
+- **The orders of the rotations of a lattice:** ITA 2016 § 1.3.3 (p. 29).
+- **The cells of the lattices:** ITA 2016 Tables 1.5.1.1 (p. 77) and 2.1.1.1 (p. 143).
+- **The frame of the class 32:** ITC Vol. D § 1.1.4.10.4.4 (p. 25).
