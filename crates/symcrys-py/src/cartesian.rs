@@ -882,8 +882,8 @@ impl CartesianGroup {
         with_group!(&self.group, of(py))
     }
 
-    /// Whether the group holds the inversion without time reversal, in the plane the rotation 2, on
-    /// a line the reflection.
+    /// Whether the group contains the inversion without time reversal; the inversion of the plane
+    /// is the rotation 2, that of a line the reflection.
     ///
     /// >>> CartesianGroup([CartesianOp([[-1.0, 0.0], [0.0, -1.0]])]).is_centrosymmetric()
     /// True
@@ -894,8 +894,8 @@ impl CartesianGroup {
         with_group!(&self.group, of())
     }
 
-    /// Whether the group is polar: every operation leaves some direction unchanged, so that the
-    /// group allows a polar vector, such as the pyroelectric one.
+    /// Whether the group is polar: whether every operation leaves one direction unchanged, along
+    /// which a crystal can have a spontaneous electric polarization.
     ///
     /// Time reversal plays no role, as it changes no direction.
     ///
@@ -908,8 +908,8 @@ impl CartesianGroup {
         with_group!(&self.group, of())
     }
 
-    /// Whether the group is enantiomorphic: every operation is a rotation, so that its crystals can
-    /// occur in two forms that are mirror images of each other. Time reversal plays no role.
+    /// Whether the group contains rotations only, so that its crystals can occur in a right- and a
+    /// left-handed form. Time reversal plays no role.
     ///
     /// >>> CartesianGroup([CartesianOp([[0.0, -1.0], [1.0, 0.0]])]).is_enantiomorphic()
     /// True

@@ -745,8 +745,8 @@ export class CartesianGroup<
   }
 
   /**
-   * Whether the group holds the inversion without time reversal, in the plane the rotation 2, on a
-   * line the reflection.
+   * Whether the group contains the inversion without time reversal; the inversion of the plane is
+   * the rotation 2, that of a line the reflection.
    *
    * @example
    * ```ts
@@ -760,8 +760,8 @@ export class CartesianGroup<
   }
 
   /**
-   * Whether the group is polar: every operation leaves some direction unchanged, so that the group
-   * allows a polar vector, such as the pyroelectric one.
+   * Whether the group is polar: whether every operation leaves one direction unchanged, along which
+   * a crystal can have a spontaneous electric polarization.
    *
    * Time reversal plays no role, as it changes no direction.
    *
@@ -777,8 +777,8 @@ export class CartesianGroup<
   }
 
   /**
-   * Whether the group is enantiomorphic: every operation is a rotation, so that its crystals can
-   * occur in two forms that are mirror images of each other. Time reversal plays no role.
+   * Whether the group contains rotations only, so that its crystals can occur in a right- and a
+   * left-handed form. Time reversal plays no role.
    *
    * @example
    * ```ts
