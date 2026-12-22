@@ -140,8 +140,8 @@ impl BravaisLattice {
         )
     }
 
-    /// The conventional cell of the lattice in ITA's standard setting: for a monoclinic lattice
-    /// with unique axis b and cell choice 1, for `hR` the triple hexagonal cell R₁, obverse.
+    /// The conventional cell of the lattice in its standard setting: for a monoclinic lattice with
+    /// unique axis b and cell choice 1, for `hR` the triple hexagonal cell R₁, obverse.
     pub fn conventional_cell(self) -> LatticeCell {
         match self {
             Self::AP => LatticeCell::AP,
@@ -356,8 +356,8 @@ impl FromStr for UniqueAxis {
     }
 }
 
-/// One of ITA's three choices of the edges normal to the unique axis of a monoclinic cell, numbered
-/// 1 (the standard), 2 and 3.
+/// One of the three choices of the edges normal to the unique axis of a monoclinic cell, numbered 1
+/// (the standard), 2 and 3.
 ///
 /// They give the centred lattice `mS` a cell of another centring each: C, A and I with unique axis
 /// b; A, B and I with unique axis c; B, C and I with unique axis a. Made from its number,
@@ -455,7 +455,7 @@ pub struct MonoclinicCell {
     pub cell_choice: CellChoice,
 }
 
-/// One of ITA's six ways to name the axes of an orthorhombic cell.
+/// One of the six ways to name the axes of an orthorhombic cell.
 ///
 /// Its symbol gives the new axes a′, b′, c′ in the standard axes a, b, c, a reversed one with `-`:
 /// `cab` is a′ = c, b′ = a, c′ = b, and `ba-c` is a′ = b, b′ = a, c′ = −c. Made from its symbol,
@@ -584,8 +584,8 @@ impl Default for CentredOrthorhombicCell {
     }
 }
 
-/// A cell of a primitive tetragonal lattice `tP`: the conventional cell, or ITA's C-centred cell C₁
-/// or C₂ of twice its volume.
+/// A cell of a primitive tetragonal lattice `tP`: the conventional cell, or a C-centred cell C₁ or
+/// C₂ of twice its volume.
 ///
 /// Made from its name, `"conventional".parse()` or `"C1".parse()`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
@@ -656,8 +656,8 @@ impl FromStr for PrimitiveTetragonalCell {
     }
 }
 
-/// A cell of a body-centred tetragonal lattice `tI`: the conventional cell, ITA's F-centred cell F₁
-/// or F₂ of twice its volume, or a primitive cell.
+/// A cell of a body-centred tetragonal lattice `tI`: the conventional cell, an F-centred cell F₁ or
+/// F₂ of twice its volume, or a primitive cell.
 ///
 /// Made from its name, `"conventional".parse()`, `"F1".parse()` or `"primitive".parse()`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
@@ -728,8 +728,8 @@ impl FromStr for BodyCentredTetragonalCell {
     }
 }
 
-/// A cell of a hexagonal lattice `hP`: the conventional cell, or one of ITA's larger cells C₁ to
-/// C₃, H₁ to H₃, D₁ and D₂.
+/// A cell of a hexagonal lattice `hP`: the conventional cell, or one of the larger cells C₁ to C₃,
+/// H₁ to H₃, D₁ and D₂.
 ///
 /// C₁ to C₃ are orthohexagonal, C-centred with right angles, H₁ to H₃ triple hexagonal, and D₁ and
 /// D₂ triple rhombohedral. Made from its name, `"conventional".parse()` or `"H1".parse()`.
@@ -826,8 +826,8 @@ impl FromStr for HexagonalCell {
     }
 }
 
-/// How the triple hexagonal cell of a rhombohedral lattice `hR` is centred: obverse (ITA's
-/// standard) or reverse.
+/// How the triple hexagonal cell of a rhombohedral lattice `hR` is centred: obverse (the standard)
+/// or reverse.
 ///
 /// The reverse cell has the axes −a, −b, c of the obverse cell. Made from its name,
 /// `"reverse".parse()`.
@@ -884,7 +884,7 @@ impl FromStr for RhombohedralSetting {
     }
 }
 
-/// One of ITA's three triple hexagonal cells R₁, R₂, R₃ of a rhombohedral lattice `hR`, which have
+/// One of the three triple hexagonal cells R₁, R₂, R₃ of a rhombohedral lattice `hR`, which have
 /// the axis c in common.
 ///
 /// In the axes of R₁ (the standard), R₂ has a′ = b, b′ = −a − b and R₃ a′ = −a − b, b′ = a. Whether
@@ -959,7 +959,8 @@ impl FromStr for TripleHexagonalCell {
 /// hexagonal cell R₁ to R₃, or a centred monoclinic cell C₁ to C₃, A₁ to A₃.
 ///
 /// The default is the triple hexagonal cell R₁, obverse; the axes of the others are given in its
-/// axes a, b, c. ITA counts the three monoclinic cells of a centring as the cell choices 1 to 3.
+/// axes a, b, c. ITA calls the three monoclinic cells of a centring cell choices 1 to 3; unlike
+/// those of a [`CellChoice`], they are centred alike.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]

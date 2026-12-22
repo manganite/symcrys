@@ -16,11 +16,10 @@ Cartesian coordinates, the Bravais lattices with their cells, and the lattice sy
 - `AxialSystem` names the axes of a setting of a trigonal or hexagonal group.
 
 The crystal systems and crystal families, which classify point groups, are in
-`symcrys.crystal_classes` and `symcrys.plane_point_groups`. The conventions of the lattices, each
-with its source, are stated in
+`symcrys.crystal_classes` and `symcrys.plane_point_groups`. The conventions of the lattices follow
+the International Tables for Crystallography; they are stated, each with its source, in
 <https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md>,
 "Classifications", "Changes of coordinates" (the cells), "Cartesian frame" and "Metric of a cell".
-ITA is the International Tables for Crystallography, Vol. A, 6th edition (2016).
 
 >>> from symcrys.lattices import CellParameters, LatticeSystem
 >>> CellParameters(4.0, 4.0, 6.0, 90.0, 90.0, 120.0).lattice_basis().metric()[0, 1]
@@ -348,7 +347,7 @@ class BravaisLattice(_Written, _Read):
         return _native.bravais_lattice_is_centred(self.name)
 
     def conventional_cell(self) -> LatticeCell:
-        """The conventional cell of the lattice in ITA's standard setting: for a monoclinic lattice
+        """The conventional cell of the lattice in its standard setting: for a monoclinic lattice
         with unique axis b and cell choice 1, for ``hR`` the triple hexagonal cell R₁, obverse.
 
         >>> BravaisLattice.OI.conventional_cell()
@@ -431,7 +430,7 @@ class CellAngle(_Written, _Read, _Ordered):
 
 @_own_methods
 class CellChoice(_Written, _Read, _Default):
-    """One of ITA's three choices of the edges normal to the unique axis of a monoclinic cell,
+    """One of the three choices of the edges normal to the unique axis of a monoclinic cell,
     numbered 1 (the standard), 2 and 3.
 
     They give the centred lattice ``mS`` a cell of another centring each: C, A and I with unique
@@ -471,7 +470,7 @@ class CellChoice(_Written, _Read, _Default):
 
 @_own_methods
 class OrthorhombicSetting(_Written, _Read, _Default):
-    """One of ITA's six ways to name the axes of an orthorhombic cell.
+    """One of the six ways to name the axes of an orthorhombic cell.
 
     Its symbol gives the new axes a′, b′, c′ in the standard axes a, b, c, a reversed one with
     ``-``: ``cab`` is a′ = c, b′ = a, c′ = b, and ``ba-c`` is a′ = b, b′ = a, c′ = −c. Made from its
@@ -517,7 +516,7 @@ class OrthorhombicSetting(_Written, _Read, _Default):
 
 @_own_methods
 class RhombohedralSetting(_Written, _Read, _Default):
-    """How the triple hexagonal cell of a rhombohedral lattice ``hR`` is centred: obverse (ITA's
+    """How the triple hexagonal cell of a rhombohedral lattice ``hR`` is centred: obverse (the
     standard) or reverse.
 
     The obverse cell has lattice points at 0, 0, 0; 2/3, 1/3, 1/3 and 1/3, 2/3, 2/3, the reverse
@@ -541,7 +540,7 @@ class RhombohedralSetting(_Written, _Read, _Default):
 
 @_own_methods
 class TripleHexagonalCell(_Written, _Read, _Default):
-    """One of ITA's three triple hexagonal cells R₁, R₂, R₃ of a rhombohedral lattice ``hR``, which
+    """One of the three triple hexagonal cells R₁, R₂, R₃ of a rhombohedral lattice ``hR``, which
     have the axis c in common.
 
     In the axes of R₁ (the standard), R₂ has a′ = b, b′ = −a − b and R₃ a′ = −a − b, b′ = a. Whether
@@ -568,8 +567,8 @@ class TripleHexagonalCell(_Written, _Read, _Default):
 
 @_own_methods
 class PrimitiveTetragonalCell(_Written, _Read, _Default):
-    """A cell of a primitive tetragonal lattice ``tP``: the conventional cell, or ITA's C-centred
-    cell C₁ or C₂ of twice its volume.
+    """A cell of a primitive tetragonal lattice ``tP``: the conventional cell, or a C-centred cell
+    C₁ or C₂ of twice its volume.
 
     C₁ has the axes a′ = a − b, b′ = a + b, c′ = c, C₂ a′ = a + b, b′ = −a + b, c′ = c. Made from
     its name, ``PrimitiveTetragonalCell("conventional")`` or ``PrimitiveTetragonalCell("C1")``, in
@@ -594,8 +593,8 @@ class PrimitiveTetragonalCell(_Written, _Read, _Default):
 
 @_own_methods
 class BodyCentredTetragonalCell(_Written, _Read, _Default):
-    """A cell of a body-centred tetragonal lattice ``tI``: the conventional cell, ITA's F-centred
-    cell F₁ or F₂ of twice its volume, or a primitive cell.
+    """A cell of a body-centred tetragonal lattice ``tI``: the conventional cell, an F-centred cell
+    F₁ or F₂ of twice its volume, or a primitive cell.
 
     F₁ has the axes a′ = a − b, b′ = a + b, c′ = c, F₂ a′ = a + b, b′ = −a + b, c′ = c; the
     primitive cell has a′ = (−a + b + c)/2, b′ = (a − b + c)/2, c′ = (a + b − c)/2. Made from its
@@ -623,8 +622,8 @@ class BodyCentredTetragonalCell(_Written, _Read, _Default):
 
 @_own_methods
 class HexagonalCell(_Written, _Read, _Default):
-    """A cell of a hexagonal lattice ``hP``: the conventional cell, or one of ITA's larger cells C₁
-    to C₃, H₁ to H₃, D₁ and D₂.
+    """A cell of a hexagonal lattice ``hP``: the conventional cell, or one of the larger cells C₁ to
+    C₃, H₁ to H₃, D₁ and D₂.
 
     - C₁, C₂ and C₃ are orthohexagonal, C-centred with right angles, and have c′ = c:
       C₁ a′ = a, b′ = a + 2b; C₂ a′ = a + b, b′ = −a + b; C₃ a′ = b, b′ = −2a − b.
@@ -760,7 +759,8 @@ class RhombohedralCell(_HashedVariant):
     - C₃: a′ = (−a − 2b − 2c)/3, b′ = a.
 
     The A-centred cells A₁ to A₃, with unique axis c, are C₁ to C₃ with the axes c′, a′, b′. ITA
-    counts the three cells of a centring as the cell choices 1 to 3.
+    calls the three cells of a centring cell choices 1 to 3; unlike those of a `CellChoice`, they
+    are centred alike.
 
     Made as one of its variants, ``RhombohedralCell.Rhombohedral()``,
     ``RhombohedralCell.Hexagonal(TripleHexagonalCell.R2, RhombohedralSetting.Reverse)`` or

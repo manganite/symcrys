@@ -10,7 +10,7 @@ initialise();
 
 /**
  * Crystallographic symmetry in one, two and three dimensions, following the International Tables
- * for Crystallography; ITA is its Volume A, 6th edition (2016).
+ * for Crystallography.
  *
  * The conventions, each with its source, are stated in {@link
  * https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md | the conventions of the

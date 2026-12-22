@@ -292,7 +292,7 @@ export const BravaisLattice: {
    */
   isCentred(x: BravaisLattice): boolean;
   /**
-   * The conventional cell of the lattice in ITA's standard setting: for a monoclinic lattice with
+   * The conventional cell of the lattice in its standard setting: for a monoclinic lattice with
    * unique axis b and cell choice 1, for `hR` the triple hexagonal cell R₁, obverse.
    *
    * @throws TypeError where `x` is no `BravaisLattice`.
@@ -716,8 +716,8 @@ export const PlaneLatticeSystem: {
 });
 
 /**
- * One of ITA's three choices of the edges normal to the unique axis of a monoclinic cell, numbered
- * 1 (the standard), 2 and 3.
+ * One of the three choices of the edges normal to the unique axis of a monoclinic cell, numbered 1
+ * (the standard), 2 and 3.
  *
  * They give the centred lattice `mS` a cell of another centring each: C, A and I with unique axis
  * b; A, B and I with unique axis c; B, C and I with unique axis a. A string, `'One'`, `'Two'` or
@@ -904,7 +904,7 @@ export const UniqueAxis: {
 });
 
 /**
- * One of ITA's six ways to name the axes of an orthorhombic cell.
+ * One of the six ways to name the axes of an orthorhombic cell.
  *
  * Its symbol gives the new axes a′, b′, c′ in the standard axes a, b, c, a reversed one with `-`:
  * `cab` is a′ = c, b′ = a, c′ = b, and `ba-c` is a′ = b, b′ = a, c′ = −c. A string, such as
@@ -1007,7 +1007,7 @@ export const OrthorhombicSetting: {
 });
 
 /**
- * How the triple hexagonal cell of a rhombohedral lattice `hR` is centred: obverse (ITA's standard)
+ * How the triple hexagonal cell of a rhombohedral lattice `hR` is centred: obverse (the standard)
  * or reverse.
  *
  * The obverse cell has lattice points at 0, 0, 0; 2/3, 1/3, 1/3 and 1/3, 2/3, 2/3, the reverse one,
@@ -1083,8 +1083,8 @@ export const RhombohedralSetting: {
 });
 
 /**
- * One of ITA's three triple hexagonal cells R₁, R₂, R₃ of a rhombohedral lattice `hR`, which have
- * the axis c in common.
+ * One of the three triple hexagonal cells R₁, R₂, R₃ of a rhombohedral lattice `hR`, which have the
+ * axis c in common.
  *
  * In the axes of R₁ (the standard), R₂ has a′ = b, b′ = −a − b and R₃ a′ = −a − b, b′ = a. Whether
  * the cell is obverse or reverse, a {@link RhombohedralSetting} says. A string, `'R1'`, `'R2'` or
@@ -1159,8 +1159,8 @@ export const TripleHexagonalCell: {
 });
 
 /**
- * A cell of a primitive tetragonal lattice `tP`: the conventional cell, or ITA's C-centred cell C₁
- * or C₂ of twice its volume.
+ * A cell of a primitive tetragonal lattice `tP`: the conventional cell, or a C-centred cell C₁ or
+ * C₂ of twice its volume.
  *
  * C₁ has the axes a′ = a − b, b′ = a + b, c′ = c, C₂ a′ = a + b, b′ = −a + b, c′ = c. A string,
  * `'Conventional'`, `'C1'` or `'C2'`; {@link PrimitiveTetragonalCell.parse} makes it from its name,
@@ -1236,8 +1236,8 @@ export const PrimitiveTetragonalCell: {
 });
 
 /**
- * A cell of a body-centred tetragonal lattice `tI`: the conventional cell, ITA's F-centred cell F₁
- * or F₂ of twice its volume, or a primitive cell.
+ * A cell of a body-centred tetragonal lattice `tI`: the conventional cell, an F-centred cell F₁ or
+ * F₂ of twice its volume, or a primitive cell.
  *
  * F₁ has the axes a′ = a − b, b′ = a + b, c′ = c, F₂ a′ = a + b, b′ = −a + b, c′ = c; the primitive
  * cell has a′ = (−a + b + c)/2, b′ = (a − b + c)/2, c′ = (a + b − c)/2. A string, `'Conventional'`,
@@ -1316,7 +1316,7 @@ export const BodyCentredTetragonalCell: {
 });
 
 /**
- * A cell of a hexagonal lattice `hP`: the conventional cell, or one of ITA's larger cells C₁ to C₃,
+ * A cell of a hexagonal lattice `hP`: the conventional cell, or one of the larger cells C₁ to C₃,
  * H₁ to H₃, D₁ and D₂.
  *
  * - C₁, C₂ and C₃ are orthohexagonal, C-centred with right angles, and have c′ = c:
@@ -1565,7 +1565,8 @@ export const CentredOrthorhombicCell: {
  * - C₃: a′ = (−a − 2b − 2c)/3, b′ = a.
  *
  * The A-centred cells A₁ to A₃, with unique axis c, are C₁ to C₃ with the axes c′, a′, b′. ITA
- * counts the three cells of a centring as the cell choices 1 to 3.
+ * calls the three cells of a centring cell choices 1 to 3; unlike those of a {@link CellChoice},
+ * they are centred alike.
  *
  * The `kind` of the object tells the cells apart.
  *
