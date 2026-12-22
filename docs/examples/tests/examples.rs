@@ -25,6 +25,76 @@ const EXAMPLES: &[(&str, &str)] = &[
         env!("CARGO_BIN_EXE_settings_of_a_group"),
     ),
     ("symbol_positions", env!("CARGO_BIN_EXE_symbol_positions")),
+    // Point groups.
+    (
+        "point_group_operations",
+        env!("CARGO_BIN_EXE_point_group_operations"),
+    ),
+    (
+        "directions_and_faces",
+        env!("CARGO_BIN_EXE_directions_and_faces"),
+    ),
+    (
+        "face_site_symmetry",
+        env!("CARGO_BIN_EXE_face_site_symmetry"),
+    ),
+    ("face_orbit", env!("CARGO_BIN_EXE_face_orbit")),
+    ("polar_directions", env!("CARGO_BIN_EXE_polar_directions")),
+    ("crystal_forms", env!("CARGO_BIN_EXE_crystal_forms")),
+    (
+        "crystal_form_types",
+        env!("CARGO_BIN_EXE_crystal_form_types"),
+    ),
+    (
+        "edge_and_line_forms",
+        env!("CARGO_BIN_EXE_edge_and_line_forms"),
+    ),
+    (
+        "point_group_positions",
+        env!("CARGO_BIN_EXE_point_group_positions"),
+    ),
+    ("angles_of_faces", env!("CARGO_BIN_EXE_angles_of_faces")),
+    (
+        "frieze_point_groups",
+        env!("CARGO_BIN_EXE_frieze_point_groups"),
+    ),
+    (
+        "point_group_elements",
+        env!("CARGO_BIN_EXE_point_group_elements"),
+    ),
+    // The chapter "Groups with translations".
+    (
+        "group_with_translations",
+        env!("CARGO_BIN_EXE_group_with_translations"),
+    ),
+    ("point_group_map", env!("CARGO_BIN_EXE_point_group_map")),
+    (
+        "directions_of_a_group",
+        env!("CARGO_BIN_EXE_directions_of_a_group"),
+    ),
+    (
+        "positions_of_a_group",
+        env!("CARGO_BIN_EXE_positions_of_a_group"),
+    ),
+    (
+        "site_symmetry_of_a_point",
+        env!("CARGO_BIN_EXE_site_symmetry_of_a_point"),
+    ),
+    ("orbit_of_a_point", env!("CARGO_BIN_EXE_orbit_of_a_point")),
+    (
+        "point_in_floating_point",
+        env!("CARGO_BIN_EXE_point_in_floating_point"),
+    ),
+    ("wyckoff_distances", env!("CARGO_BIN_EXE_wyckoff_distances")),
+    ("asymmetric_units", env!("CARGO_BIN_EXE_asymmetric_units")),
+    (
+        "symmetry_elements_of_a_group",
+        env!("CARGO_BIN_EXE_symmetry_elements_of_a_group"),
+    ),
+    (
+        "patterson_symmetry",
+        env!("CARGO_BIN_EXE_patterson_symmetry"),
+    ),
 ];
 
 #[test]
