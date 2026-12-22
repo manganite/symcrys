@@ -46,9 +46,10 @@ npm install <clone>/crates/symcrys-wasm/symcrys-<version>.tgz
 
 ## A first example
 
-A crystal class is a key of its family, read from its Hermann–Mauguin symbol. Its standard setting
-answers the questions asked of the group in a basis: here the site symmetry of the direction
-[110], whose orbit, the directions ⟨110⟩, has 12 members.
+A crystal class is a [key of its family](families.md#keys), read from its Hermann–Mauguin symbol.
+Its standard [setting](settings.md) answers the questions asked of the group in a basis: here the
+[site symmetry](point-groups.md#site-symmetry) of the direction [110], whose orbit, the directions
+⟨110⟩, has 12 members.
 
 ```{example} getting_started
 ```

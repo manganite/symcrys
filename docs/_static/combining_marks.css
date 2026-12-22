@@ -1,0 +1,14 @@
+/* The font of a letter or digit with a combining mark (`_ext/combining_marks.py`): DejaVu Sans, under
+   the licence beside it, reduced to what this needs (`scripts/marks_font.py`). */
+@font-face {
+  font-family: "Combining marks";
+  src: url("dejavu/DejaVuSans-marks.woff2") format("woff2");
+  /* Its digits about as high as those of the fonts around it. */
+  size-adjust: 96%;
+}
+
+.marked {
+  font-family: "Combining marks", var(--font-stack);
+  /* The lines keep their height. */
+  line-height: 0;
+}

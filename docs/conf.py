@@ -24,6 +24,7 @@ extensions = [
     "examples",
     "references",
     "exported_data",
+    "combining_marks",
 ]
 
 source_suffix = {".md": "markdown"}
@@ -32,9 +33,12 @@ exclude_patterns = [
     "_build",
     "node_modules",
     "examples",
-    # A file of the repository, which the crate's documentation names, not yet a page of the site.
-    "conventions.md",
 ]
+
+# An anchor for each heading of a page down to the third level, made from its text as GitHub makes
+# it, so that a link names a section of a page (`conventions.md#settings`) in the site as on GitHub;
+# a link to an anchor that no heading has is a warning.
+myst_heading_anchors = 3
 
 # Every cross-reference resolves; `-W` on the command line makes a warning an error. The names
 # of typing below appear in the annotations that the Python reference shows, and no inventory
@@ -71,4 +75,5 @@ intersphinx_mapping = {
 }
 
 html_theme = "furo"
+html_static_path = ["_static"]
 html_title = f"symcrys {release}"

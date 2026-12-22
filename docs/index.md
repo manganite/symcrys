@@ -22,5 +22,6 @@ lattices
 point-groups
 groups-with-translations
 numbers
+conventions
 reference/index
 ```
