@@ -50,9 +50,9 @@ pub(crate) fn is_overbar_after(c: char) -> bool {
 /// coordinates"): white space dropped, a minus sign or hyphen as `-`, an overbar over one of the
 /// letters of `letters` (`x̄`, `c̄`, a mark after the letter, or a letter with a macron, `ā`, `ȳ`
 /// and `ū`) as a minus sign before its term. `None` where white space stands between a digit and a
-/// digit or a letter, which it would join into one number or one term (`1 2`, `1 y`), or before an
-/// overbar, which would mark the character before the space; and where an overbar stands where it
-/// negates no term. It takes time linear in the length of the text: a run of white space is
+/// digit or a letter, which it would join into one number or one term (`1 2`, `1 y`), beside a
+/// decimal point (`0. 5`), or before an overbar, which would mark the character before the space;
+/// and where an overbar stands where it negates no term. It takes time linear in the length of the text: a run of white space is
 /// passed once.
 pub(crate) fn normalised(text: &str, letters: &[&str]) -> Option<String> {
     let chars: Vec<char> = text.chars().collect();
@@ -70,7 +70,8 @@ pub(crate) fn normalised(text: &str, letters: &[&str]) -> Option<String> {
             let after = chars.get(i);
             let joins = before.is_some_and(|b| b.is_ascii_digit())
                 && after.is_some_and(char::is_ascii_alphanumeric);
-            if joins || after.is_some_and(|&a| is_overbar_after(a)) {
+            let point = before == Some('.') || after == Some(&'.');
+            if joins || point || after.is_some_and(|&a| is_overbar_after(a)) {
                 return None;
             }
         } else if is_minus(c) {
@@ -107,7 +108,7 @@ fn negate_last_term(out: &mut String, letters: &[&str]) -> Option<()> {
         .filter(|&c| letters.iter().any(|l| l.contains(c)))?;
     let coefficient = &out[..out.len() - letter.len_utf8()];
     let start = coefficient
-        .trim_end_matches(|c: char| c.is_ascii_digit() || c == '/')
+        .trim_end_matches(|c: char| c.is_ascii_digit() || matches!(c, '/' | '.'))
         .len();
     match out[..start].chars().last() {
         None | Some(',' | '[' | '(') => out.insert(start, '-'),

@@ -201,6 +201,90 @@ fn the_terms_of_a_coordinate_and_of_the_moment_read_in_any_order() {
 }
 
 #[test]
+fn a_translation_part_is_read_from_decimals_as_from_fractions() {
+    for (text, fractions) in [
+        ("x+0.5,-y,z", "x+1/2,-y,z"),
+        ("-y,x-y,z+0.333", "-y,x-y,z+1/3"),
+        ("-y,x-y,z+0.3333333333333333", "-y,x-y,z+1/3"),
+        ("0.667-x,y-0.167,z+0.0833", "2/3-x,y-1/6,z+1/12"),
+        ("x+1.25,y-12.0,-0.125+z", "x+5/4,y-12,z-1/8"),
+        ("x+00.50,y,z", "x+1/2,y,z"),
+        (
+            " x\u{304} + 0.5 , y\u{304}\u{2212}0.25,z",
+            "-x+1/2,-y-1/4,z",
+        ),
+    ] {
+        let op: AffineOp<3> = fractions.parse().unwrap();
+        assert_eq!(text.parse(), Ok(op), "{text}");
+        assert_eq!(
+            format!("{text},-1").parse::<AffineOp<3, Magnetic>>(),
+            format!("{fractions},-1").parse(),
+            "{text}"
+        );
+    }
+    // What is written is the fraction.
+    let op: AffineOp<1, Magnetic> = "x+0.500 [-u]".parse().unwrap();
+    assert_eq!(op.to_string(), "x+1/2 [-u]");
+}
+
+#[test]
+fn other_decimals_of_an_operation_are_refused_with_what_is_wrong() {
+    let affine = |text: &str| refusal::<AffineOp<3>>(text);
+    for number in ["0.337", "0.1", "0.33", "0.666", "-0.12", "1.13"] {
+        let sign = if number.starts_with('-') { "" } else { "+" };
+        let message = affine(&format!("x{sign}{number},y,z"));
+        assert!(
+            message.ends_with(&format!(
+                "; {number} is no multiple of 1/24, neither exactly (0.5, 0.125) nor rounded to 3 \
+                 decimals or more (0.333 for 1/3): write any other number as a fraction, such as \
+                 1/10 for 0.1"
+            )),
+            "{message}"
+        );
+    }
+    // A coefficient is an integer; a term that is zero is none, as with a fraction.
+    assert!(affine("1.0x,y,z").ends_with("; 1.0 is a decimal, where a number is an integer"));
+    assert!(
+        affine("0.5x\u{304},y,z").ends_with("; -0.5 is a decimal, where a number is an integer")
+    );
+    assert!(affine("x+0.000,y,z").contains("; x+0.000 has a term that is zero"));
+    assert!(affine("x+0.5+0.25,y,z").contains("; x+0.5+0.25 has two constants"));
+    // A point and an exponent stand between digits only, and no white space beside a point.
+    for bad in [
+        "x+.5,y,z",
+        "x+5.,y,z",
+        "x+0.5.5,y,z",
+        "x+0.5/2,y,z",
+        "x+1/2.5,y,z",
+        "x+5e-1,y,z",
+        "x+5.0e-1,y,z",
+        "x+0. 5,y,z",
+        "x+0 .5,y,z",
+        "x+0,5,y,z",
+    ] {
+        assert!(
+            matches!(bad.parse::<AffineOp<3>>(), Err(Error::Parse { .. })),
+            "{bad}"
+        );
+    }
+    // A point operation has no translation, whichever decimal it is given.
+    for text in ["x+0.5,y,z", "x+0.337,y,z"] {
+        assert!(refusal::<PointOp<3>>(text).contains("which has no translation"));
+    }
+    // The digits are read as those of a fraction are, below 2¹²⁷.
+    let overflow = Err(Error::Overflow {
+        operation: "SymOp::from_str",
+    });
+    let threes = |n: usize| format!("x+0.{}", "3".repeat(n));
+    assert_eq!(threes(38).parse::<AffineOp<1>>(), "x+1/3".parse());
+    assert_eq!(threes(39).parse::<AffineOp<1>>(), overflow);
+    assert_eq!("x+9223372036854775808.0".parse::<AffineOp<1>>(), overflow);
+    let start = std::time::Instant::now();
+    assert_eq!(threes(1 << 20).parse::<AffineOp<1>>(), overflow);
+    assert!(start.elapsed() < std::time::Duration::from_secs(5));
+}
+
+#[test]
 fn other_texts_and_operations_of_another_kind_are_refused() {
     let parse = |text: &str| {
         matches!(

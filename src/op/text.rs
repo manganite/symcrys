@@ -10,7 +10,7 @@ use std::str::FromStr;
 use super::{SymOp, TimeReversal, TranslationPart, sealed};
 use crate::basis::Coordinates;
 use crate::basis::linear_forms::{
-    FormLetters, FormRefusal, MOMENT_LETTERS, POINT_LETTERS, read_forms, write_forms,
+    FormLetters, FormRefusal, MOMENT_LETTERS, POINT_LETTERS, Translation, read_forms, write_forms,
 };
 use crate::error::{Error, Result};
 use crate::math::{Matrix, Rational, Vector};
@@ -120,18 +120,33 @@ impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> FromStr for SymOp<N
     /// Reads an operation as [`Display`](fmt::Display) writes it, the image of the moment of a
     /// magnetic operation after the coordinates with or without a space, and tolerantly, as a
     /// pure normalisation of the spelling (`docs/conventions.md`, "Text form of operations"):
-    /// white space anywhere but between a digit and a digit or a letter and before an overbar;
-    /// a minus sign `−` or a hyphen `‐`, `‑` for `-`; an overbar over a letter for a minus sign
+    /// white space anywhere but between a digit and a digit or a letter, beside a decimal point
+    /// and before an overbar; a minus sign `−` or a hyphen `‐`, `‑` for `-`; an overbar over a letter for a minus sign
     /// before its term, as print writes it (`x̄+1/2,ȳ,z [ū,v̄,w]`): a combining overline or a
     /// combining macron (U+0305, U+0304) or a spacing macron (U+00AF) right after the letter, as an
     /// overbar comes out of a PDF, or a letter with a macron (`ȳ` U+0233, `ū` U+016B), canonically
     /// equivalent to the letter followed by U+0304; and for a magnetic operation its time reversal
     /// as a last entry `+1` or `-1` in place of the moment (`-x,y,-z,-1`).
     ///
+    /// The translation part is also read from decimals, as other programs write it
+    /// (`docs/conventions.md`, "Translations written as decimals"): a multiple of 1/24, written
+    /// exactly (`x+0.5`) or rounded to three places or more (`z+0.333` is `z+1/3`), as
+    /// [`AffineOp::read`](SymOp::read) reads it from floating point. Any other number is written as a
+    /// fraction (`x+1/10`).
+    ///
+    /// ```
+    /// use symcrys::AffineOp;
+    ///
+    /// let screw: AffineOp<3> = "-y,x-y,z+0.3333".parse()?;
+    /// assert_eq!(screw.to_string(), "-y,x-y,z+1/3");
+    /// assert!("x+0.1,y,z".parse::<AffineOp<3>>().is_err());
+    /// # Ok::<(), symcrys::Error>(())
+    /// ```
+    ///
     /// # Errors
     ///
-    /// [`Error::Parse`] for any other text; for a point operation whose coordinates have a
-    /// constant term; for an operation without time reversal with a moment or a last entry
+    /// [`Error::Parse`] for any other text, a decimal that is no multiple of 1/24 among them; for a
+    /// point operation whose coordinates have a constant term; for an operation without time reversal with a moment or a last entry
     /// `+1` or `-1`; for an operation of a magnetic group with neither; and where the moment is
     /// not the image of `[u,v,w]` under det(W)·W or −det(W)·W, which the text of the error gives.
     /// [`Error::NotUnimodular`] where the linear part does not have determinant 1 or −1.
@@ -154,7 +169,19 @@ fn read<const N: usize, T: TimeReversal, W: TranslationPart<N>>(
         expected: expected.into(),
     };
     let malformed = || refused(expected::<N, T, W>());
-    let unread = |refusal: FormRefusal| refusal.into_error(OPERATION, text, expected::<N, T, W>);
+    let translated = || {
+        refused(format!(
+            "a point operation, which has no translation: the coordinates without constant \
+             terms, such as {}",
+            example::<N, T, W>(false)
+        ))
+    };
+    let unread = |refusal: FormRefusal| match refusal {
+        FormRefusal::NotTranslation { .. } if !<W as sealed::TranslationPart<N>>::AFFINE => {
+            translated()
+        }
+        refusal => refusal.into_error(OPERATION, text, expected::<N, T, W>),
+    };
     let normal = normalised(text, &[POINT_LETTERS, MOMENT_LETTERS]).ok_or_else(malformed)?;
     // The moment in brackets, or the time reversal as a last entry ±1, or neither.
     let (coordinates, moment, entry) = if let Some((coordinates, rest)) = normal.split_once('[') {
@@ -181,16 +208,10 @@ fn read<const N: usize, T: TimeReversal, W: TranslationPart<N>>(
         // for the moment or the last entry.
         return Err(malformed());
     }
-    let (linear, constant) =
-        read_forms::<N>(coordinates, &FormLetters::new(POINT_LETTERS, None)).map_err(unread)?;
+    let letters = FormLetters::new(POINT_LETTERS, None);
+    let (linear, constant) = read_forms::<N, Translation>(coordinates, &letters).map_err(unread)?;
     let translation =
-        <W as sealed::TranslationPart<N>>::from_vector(constant).ok_or_else(|| {
-            refused(format!(
-                "a point operation, which has no translation: the coordinates without constant \
-             terms, such as {}",
-                example::<N, T, W>(false)
-            ))
-        })?;
+        <W as sealed::TranslationPart<N>>::from_vector(constant).ok_or_else(translated)?;
     let mut op = SymOp::new(
         linear,
         translation,
@@ -198,8 +219,8 @@ fn read<const N: usize, T: TimeReversal, W: TranslationPart<N>>(
     )?;
     let reverses = match (moment, entry) {
         (Some(moment), _) => {
-            let (image, constant) =
-                read_forms::<N>(moment, &FormLetters::new(MOMENT_LETTERS, None)).map_err(unread)?;
+            let letters = FormLetters::new(MOMENT_LETTERS, None);
+            let (image, constant) = read_forms::<N, Rational>(moment, &letters).map_err(unread)?;
             if !constant.is_zero() {
                 return Err(malformed());
             }

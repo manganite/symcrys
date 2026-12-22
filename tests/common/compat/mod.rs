@@ -268,7 +268,7 @@ pub fn change_of_coordinates<const N: usize, T: TimeReversal>(
 }
 
 /// One operation record of a change of coordinates, changed exactly: W of integers, and the
-/// translation read as the crate reads an origin shift, the fraction it is written to rounding.
+/// translation read as the crate reads that of an operation.
 fn changed_operation<const N: usize, T: TimeReversal>(
     change: &CoordinateChange<N>,
     o: &Value,
@@ -280,13 +280,7 @@ fn changed_operation<const N: usize, T: TimeReversal>(
         None => [0.0; N],
         Some(v) => numbers::<N>(v)?,
     };
-    let read = CoordinateChange::<N>::read_with(
-        Matrix::identity(),
-        Vector::new(translation),
-        Tolerance::default(),
-    )?;
-    let exact = read.origin_shift();
-    let op = AffineOp::new(w, *exact, reversal(o)?)?;
+    let op = AffineOp::read(w, Vector::new(translation), reversal(o)?)?;
     let changed = op.transformed(change)?;
     let mut v = json!({
         "matrix": changed.linear_part().rows().iter().map(|r| r.to_vec()).collect::<Vec<_>>(),

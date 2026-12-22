@@ -5,10 +5,11 @@ use std::borrow::Cow;
 use std::fmt;
 
 use crate::math::Rational;
+use crate::math::fraction::{Written, written_fraction};
 use crate::tolerances::{
     EXACT_GROUP_MATCH, EXACT_GROUP_PASSES, EXACT_GROUP_RESIDUAL, FLAT_CELL_RATIO,
     HALF_LEAST_DISTANCE, NEAR_COPIES_FACTOR, WRITTEN_FRACTION_DENOMINATOR,
-    WRITTEN_FRACTION_EPSILON,
+    WRITTEN_FRACTION_EPSILON, WRITTEN_TRANSLATION_DENOMINATOR, WRITTEN_TRANSLATION_PLACES,
 };
 
 /// The result of a fallible operation of the crate.
@@ -73,7 +74,9 @@ pub enum Error {
     },
     /// An entry of a change of basis P (and only of P) that is no fraction with a denominator of
     /// at most `largest_denominator` within the tolerance: P is a change between lattice bases,
-    /// whose entries are fractions such as 1/2 and 1/3.
+    /// whose entries are fractions such as 1/2 and 1/3. Or an entry that is a third or a sixth
+    /// rounded to two or three places (0.333), farther from it than the tolerance: it may be that
+    /// fraction or the decimal.
     NotRational {
         /// The method the caller called, as its path (`CoordinateChange::read`).
         operation: &'static str,
@@ -103,9 +106,21 @@ pub enum Error {
     },
     /// A component of the origin shift of a change of coordinates given in floating point that is
     /// no fraction written to rounding: a change is exact, and a shift computed from a structure
-    /// is subtracted from the points by the caller.
+    /// is subtracted from the points by the caller. Or one that is a third or a sixth rounded to
+    /// two or three places (0.333): it may be that fraction or the decimal.
     NotWrittenFraction {
         /// The method the caller called, as its path (`CoordinateChange::read`).
+        operation: &'static str,
+        /// The index of the component, from 0.
+        component: usize,
+        /// The component as given.
+        value: f64,
+    },
+    /// A component of the translation part of an operation given in floating point that is no
+    /// multiple of 1/24, neither exactly nor rounded to three places or more: an operation is
+    /// exact, and any other translation is given as a fraction.
+    NotWrittenTranslation {
+        /// The method the caller called, as its path (`AffineOp::read`).
         operation: &'static str,
         /// The index of the component, from 0.
         component: usize,
@@ -451,6 +466,7 @@ macro_rules! operation_of {
             | Error::NotInteger { operation, .. }
             | Error::NotChangeOfBasis { operation }
             | Error::NotWrittenFraction { operation, .. }
+            | Error::NotWrittenTranslation { operation, .. }
             | Error::InvalidTolerance { operation, .. }
             | Error::DivisionByZero { operation }
             | Error::Parse { operation, .. }
@@ -527,6 +543,29 @@ pub(crate) fn named<T>(operation: &'static str, body: impl FnOnce() -> Result<T>
     body().map_err(|e| e.with_operation(operation))
 }
 
+/// Why a number is no fraction written to rounding, after the number.
+pub(crate) fn not_written_fraction_reason() -> String {
+    format!(
+        "is no fraction written to rounding, within {WRITTEN_FRACTION_EPSILON:.0e} of a fraction \
+         with a denominator of at most {WRITTEN_FRACTION_DENOMINATOR} (1/4 written as 0.25, 1/3 \
+         to ten digits as 0.3333333333)"
+    )
+}
+
+/// Why a third or a sixth rounded to two or three places, or `decimal` itself, is not read, after
+/// the number.
+pub(crate) fn rounded_sixth_reason(sixth: Rational, decimal: Rational) -> String {
+    format!("may be {sixth}, rounded, or {decimal}")
+}
+
+/// Why a number is no component of the translation part of an operation, after the number.
+pub(crate) fn not_written_translation_reason() -> String {
+    format!(
+        "is no multiple of 1/{WRITTEN_TRANSLATION_DENOMINATOR}, neither exactly (0.5, 0.125) nor \
+         rounded to {WRITTEN_TRANSLATION_PLACES} decimals or more (0.333 for 1/3)"
+    )
+}
+
 impl fmt::Display for Error {
     // One sentence per variant: the match grows with the variants.
     #[allow(clippy::too_many_lines)]
@@ -571,16 +610,25 @@ impl fmt::Display for Error {
                 tolerance,
                 largest_denominator,
                 ..
-            } => write!(
-                f,
-                "the entry {entry:?} of P lies within the tolerance \
-                 {tolerance:?} of no fraction with a denominator of at most \
-                 {largest_denominator}, the largest q with q³ · tolerance ≤ 1 (at most 2⁶²), \
-                 beyond which a number that is no fraction would lie within the tolerance of one \
-                 with a chance proportional to tolerance^(1/3): the matrix P of a change of \
-                 coordinates has fractions as entries; pass them written to rounding or as \
-                 fractions"
-            ),
+            } => match written_fraction(*entry) {
+                Written::RoundedSixth { sixth, decimal } => write!(
+                    f,
+                    "the entry {entry:?} of P {}, and the tolerance {tolerance:?} does not read it \
+                     as {sixth}: pass the one that is meant as a fraction, or {sixth} to nine \
+                     decimals or more",
+                    rounded_sixth_reason(sixth, decimal)
+                ),
+                Written::Fraction(_) | Written::Other => write!(
+                    f,
+                    "the entry {entry:?} of P lies within the tolerance \
+                     {tolerance:?} of no fraction with a denominator of at most \
+                     {largest_denominator}, the largest q with q³ · tolerance ≤ 1 (at most 2⁶²), \
+                     beyond which a number that is no fraction would lie within the tolerance of \
+                     one with a chance proportional to tolerance^(1/3): the matrix P of a change \
+                     of coordinates has fractions as entries; pass them written to rounding or as \
+                     fractions"
+                ),
+            },
             Self::NotInteger {
                 row, column, entry, ..
             } => write!(
@@ -596,14 +644,33 @@ impl fmt::Display for Error {
             ),
             Self::NotWrittenFraction {
                 component, value, ..
+            } => {
+                write!(
+                    f,
+                    "component {component} (counted from 0, {value:?}) of the origin shift "
+                )?;
+                match written_fraction(*value) {
+                    Written::RoundedSixth { sixth, decimal } => write!(
+                        f,
+                        "{}: pass the one that is meant as a fraction, or {sixth} to nine \
+                         decimals or more",
+                        rounded_sixth_reason(sixth, decimal)
+                    ),
+                    Written::Fraction(_) | Written::Other => write!(
+                        f,
+                        "{}: a change of coordinates is exact; subtract a shift computed from a \
+                         structure from the points",
+                        not_written_fraction_reason()
+                    ),
+                }
+            }
+            Self::NotWrittenTranslation {
+                component, value, ..
             } => write!(
                 f,
-                "component {component} (counted from 0, {value:?}) of the \
-                 origin shift is no fraction written to rounding, within \
-                 {WRITTEN_FRACTION_EPSILON:.0e} of a fraction with a denominator of at most \
-                 {WRITTEN_FRACTION_DENOMINATOR} (1/4 written as 0.25, 1/3 to ten digits as \
-                 0.3333333333): a change of coordinates is exact; subtract a shift computed from a \
-                 structure from the points"
+                "component {component} (counted from 0, {value:?}) of the translation part of the \
+                 operation {}: pass any other translation as a fraction",
+                not_written_translation_reason()
             ),
             Self::InvalidTolerance {
                 value, kind, bound, ..
@@ -919,6 +986,37 @@ mod tests {
                  of at most 1000 (1/4 written as 0.25, 1/3 to ten digits as 0.3333333333): a \
                  change of coordinates is exact; subtract a shift computed from a structure from \
                  the points",
+            ),
+            (
+                Error::NotWrittenFraction {
+                    operation: "CoordinateChange::read",
+                    component: 0,
+                    value: -0.667,
+                },
+                "CoordinateChange::read: component 0 (counted from 0, -0.667) of the origin shift \
+                 may be -2/3, rounded, or -667/1000: pass the one that is meant as a fraction, or \
+                 -2/3 to nine decimals or more",
+            ),
+            (
+                Error::NotRational {
+                    operation: "CoordinateChange::read",
+                    entry: 0.17,
+                    tolerance: 1e-5,
+                    largest_denominator: 46,
+                },
+                "CoordinateChange::read: the entry 0.17 of P may be 1/6, rounded, or 17/100, and \
+                 the tolerance 1e-5 does not read it as 1/6: pass the one that is meant as a \
+                 fraction, or 1/6 to nine decimals or more",
+            ),
+            (
+                Error::NotWrittenTranslation {
+                    operation: "AffineOp::read",
+                    component: 2,
+                    value: 0.337,
+                },
+                "AffineOp::read: component 2 (counted from 0, 0.337) of the translation part of \
+                 the operation is no multiple of 1/24, neither exactly (0.5, 0.125) nor rounded to \
+                 3 decimals or more (0.333 for 1/3): pass any other translation as a fraction",
             ),
             (
                 Error::InvalidTolerance {
@@ -1248,6 +1346,7 @@ mod tests {
             Error::NotInteger { .. } => "NotInteger",
             Error::NotChangeOfBasis { .. } => "NotChangeOfBasis",
             Error::NotWrittenFraction { .. } => "NotWrittenFraction",
+            Error::NotWrittenTranslation { .. } => "NotWrittenTranslation",
             Error::InvalidTolerance { .. } => "InvalidTolerance",
             Error::DivisionByZero { .. } => "DivisionByZero",
             Error::Parse { .. } => "Parse",
@@ -1364,7 +1463,7 @@ mod tests {
     fn every_variant_and_defect_has_a_case_of_its_text() {
         let covered: std::collections::BTreeSet<_> =
             texts().iter().map(|(error, _)| variant(error)).collect();
-        assert_eq!(covered.len(), 35, "{covered:?}");
+        assert_eq!(covered.len(), 36, "{covered:?}");
     }
 
     #[test]

@@ -102,7 +102,8 @@ impl<const N: usize> FromStr for Coordinates<N> {
     /// # Errors
     ///
     /// [`Error::Parse`] for any other text, with what is wrong where a parameter or the constant
-    /// stands twice, a term is zero or a letter is a parameter of another dimension. Every number
+    /// stands twice, a term is zero, a number is a decimal (`x+0.5`) or a letter is a parameter of
+    /// another dimension. Every number
     /// is read as the value it denotes, a fraction as [`Rational`] reads it (each part as written
     /// below 2¹²⁷, the value reduced: `x+18446744073709551614/2` is x + 2⁶³ − 1);
     /// [`Error::Overflow`] where a value does not fit: a written coefficient or a coefficient
@@ -129,7 +130,8 @@ impl<const N: usize> FromStr for Coordinates<N> {
                         .join(",")
                 )
             };
-            let (linear, constant) = read_forms(text, &FormLetters::new(POINT_LETTERS, None))
+            let letters = FormLetters::new(POINT_LETTERS, None);
+            let (linear, constant) = read_forms::<N, Rational>(text, &letters)
                 .map_err(|refusal| refusal.into_error(OPERATION, text, expected))?;
             Ok(Self { linear, constant })
         })
@@ -224,6 +226,22 @@ mod tests {
             ),
             "{twice}"
         );
+        // A decimal is named as one, a coefficient also as no integer.
+        for (text, number) in [
+            ("x+0.5,y", "0.5"),
+            ("x,0.0", "0.0"),
+            ("x-0.333,y", "-0.333"),
+        ] {
+            let decimal = refusal(text);
+            assert!(
+                decimal.ends_with(&format!(
+                    "; {number} is a decimal, where a number is an integer or a fraction: write it \
+                     as a fraction, such as 1/2 for 0.5"
+                )),
+                "{decimal}"
+            );
+        }
+        assert!(refusal("0.5x,y").ends_with("; 0.5 is a decimal, where a number is an integer"));
         assert!(refusal("x+1/2-1/4,y").ends_with(
             "; x+1/2-1/4 has two constants, where there is one at most: write their sum, or \
              none where the sum is zero"

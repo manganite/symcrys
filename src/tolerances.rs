@@ -35,6 +35,27 @@ pub const WRITTEN_FRACTION_EPSILON: f64 = 1e-9;
 /// as about 3·1000²/π² of them lie in an interval of length 1, each with a window of 2·10⁻⁹.
 pub const WRITTEN_FRACTION_DENOMINATOR: i64 = 1000;
 
+/// The numbers of places at which a decimal that is the rounding of a third or a sixth is refused
+/// as a fraction written to rounding, since it may be that fraction or the decimal: 0.33 is 1/3
+/// or 33/100, 0.167 is 1/6 or 167/1000. A convention of the crate (`docs/conventions.md`,
+/// "Fractions written to rounding"): with one place the decimal is read (0.3, 0.7), and with four
+/// or more its denominator exceeds [`WRITTEN_FRACTION_DENOMINATOR`], so that it is no fraction
+/// written to rounding anyway.
+pub(crate) const ROUNDED_SIXTH_PLACES: std::ops::RangeInclusive<u32> = 2..=3;
+
+/// The denominator of the translation part of an operation given as decimals: each component is
+/// a multiple of 1/24. A convention of the crate (`docs/conventions.md`, "Translations written as
+/// decimals"): its divisors 2, 3, 4, 6, 8 and 12 hold the denominators of the translation parts of
+/// the groups with translations in their usual settings.
+pub const WRITTEN_TRANSLATION_DENOMINATOR: i64 = 24;
+
+/// The least number of places at which a decimal in the translation part of an operation is read
+/// as the multiple of 1/24 ([`WRITTEN_TRANSLATION_DENOMINATOR`]) whose rounding it is: 0.333 is
+/// 1/3. A convention of the crate (`docs/conventions.md`, "Translations written as decimals"):
+/// from three places on every multiple of 1/24 has one rounding (1/8 = 0.125 has two at two
+/// places, 0.12 and 0.13), and 24 of the 1000 decimals of a unit interval are read.
+pub const WRITTEN_TRANSLATION_PLACES: i64 = 3;
+
 /// 2⁶³, the magnitude of a number that no numerator or denominator of a [`Rational`] reaches: a
 /// number at least this large has no fraction. Derived from the representation of a
 /// [`Rational`], whose numerator and denominator lie below 2⁶³ in magnitude.
