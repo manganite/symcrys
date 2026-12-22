@@ -138,7 +138,7 @@ pub enum Error {
         /// The bound of the kind.
         bound: f64,
     },
-    /// A division by zero.
+    /// A division by zero, and a fraction with the denominator 0 in a text (`x+1/0,y`).
     DivisionByZero {
         /// The method the caller called, as its path (`Rational::checked_div`).
         operation: &'static str,
@@ -516,7 +516,7 @@ impl Error {
     /// assert_eq!(error.operation(), "read_fraction");
     /// assert_eq!(
     ///     error.to_string(),
-    ///     "read_fraction: the divisor is zero: pass a divisor that is not zero"
+    ///     "read_fraction: a divisor or a denominator is zero: pass one that is not zero"
     /// );
     /// ```
     #[must_use]
@@ -686,7 +686,7 @@ impl fmt::Display for Error {
                 write!(f, ", not {value}")
             }
             Self::DivisionByZero { .. } => {
-                f.write_str("the divisor is zero: pass a divisor that is not zero")
+                f.write_str("a divisor or a denominator is zero: pass one that is not zero")
             }
             Self::Parse {
                 input, expected, ..
@@ -1035,7 +1035,8 @@ mod tests {
                 Error::DivisionByZero {
                     operation: "Rational::checked_div",
                 },
-                "Rational::checked_div: the divisor is zero: pass a divisor that is not zero",
+                "Rational::checked_div: a divisor or a denominator is zero: pass one that is not \
+                 zero",
             ),
             (
                 Error::Parse {

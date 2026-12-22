@@ -324,8 +324,9 @@ export class SymOp<
    * them with `magnetic`, one with constant terms without `affine`.
    *
    * @throws TypeError where `text` is no string or an option no boolean; a {@link SymcrysError}
-   * of the kind `Parse` for a text of no operation of the kind, `NotUnimodular` for a linear
-   * part that does not have determinant ±1.
+   * of the kind `Parse` for a text of no operation of the kind, `DivisionByZero` for a denominator
+   * of 0 (`x+1/0`), `Overflow` for a number that does not fit, `NotUnimodular` for a linear part
+   * that does not have determinant ±1.
    * @example
    * ```ts
    * import { SymOp } from 'symcrys';

@@ -173,6 +173,8 @@ pub(crate) enum FormRefusal {
         /// The dimension of the forms.
         dimension: usize,
     },
+    /// A fraction has the denominator 0, or the divisor of a vector is 0.
+    DivisionByZero,
     /// A written coefficient does not fit as the coefficient of its letter, or a coefficient or
     /// the constant of the form does not fit its type.
     Overflow,
@@ -180,8 +182,8 @@ pub(crate) enum FormRefusal {
 
 impl FormRefusal {
     /// The error of the refusal of `input` in `operation`: [`Error::Overflow`] for a number that
-    /// does not fit, otherwise [`Error::Parse`] with what the text should have been and, where the
-    /// refusal says more, what is wrong with it.
+    /// does not fit, [`Error::DivisionByZero`] for a denominator of 0, otherwise [`Error::Parse`]
+    /// with what the text should have been and, where the refusal says more, what is wrong with it.
     pub(crate) fn into_error(
         self,
         operation: &'static str,
@@ -190,6 +192,7 @@ impl FormRefusal {
     ) -> Error {
         let clause = match self {
             Self::Overflow => return Error::Overflow { operation },
+            Self::DivisionByZero => return Error::DivisionByZero { operation },
             Self::Malformed => None,
             Self::RepeatedLetter { letter, form } => Some(format!(
                 "{letter} stands twice in {form}, where each letter stands once: write it once, \
@@ -426,6 +429,7 @@ impl Number for Rational {
         // size or a zero denominator can fail.
         let value: Rational = text.parse().map_err(|e| match e {
             Error::Overflow { .. } => FormRefusal::Overflow,
+            Error::DivisionByZero { .. } => FormRefusal::DivisionByZero,
             _ => FormRefusal::Malformed,
         })?;
         Ok(if negative { -value } else { value })
@@ -485,7 +489,8 @@ impl Number for BigFraction {
         let (numerator, denominator) = text.split_once('/').unwrap_or((text, "1"));
         let numerator = bounded_integer(numerator)?;
         let numerator = if negative { numerator.neg() } else { numerator };
-        BigFraction::new(numerator, bounded_integer(denominator)?).ok_or(FormRefusal::Malformed)
+        BigFraction::new(numerator, bounded_integer(denominator)?)
+            .ok_or(FormRefusal::DivisionByZero)
     }
 
     fn is_zero(&self) -> bool {
@@ -787,7 +792,12 @@ pub(crate) fn read_form<const N: usize, K: Coefficient, C: Constant>(
                         form: text.to_string(),
                     });
                 };
-                let value = value?;
+                let value = value.map_err(|refusal| match (refusal, bytes.get(pos)) {
+                    // A denominator that goes on (`1/0.0`, `1/0/2`) is not 0 but no number, as in
+                    // the text of a fraction alone.
+                    (FormRefusal::DivisionByZero, Some(b'/' | b'.')) => FormRefusal::Malformed,
+                    (refusal, _) => refusal,
+                })?;
                 if constant.is_some() {
                     return Err(FormRefusal::RepeatedConstant {
                         form: text.to_string(),
@@ -904,7 +914,7 @@ pub(crate) fn read_vector<const N: usize>(
                     return Err(FormRefusal::Malformed);
                 }
                 let divisor = BigFraction::read(divisor, false, i64::MIN)?;
-                one.div(&divisor).ok_or(FormRefusal::Malformed)?
+                one.div(&divisor).ok_or(FormRefusal::DivisionByZero)?
             };
             (before.mul(&after), inner)
         }
@@ -1054,12 +1064,11 @@ mod tests {
             );
         }
         for bad in [
-            "", "+x", "x+", "x++y", "xy", "1/2x", "x/2", "1/", "/2", "x 1", "q", "ȳ", "x+0/0",
-            "x+0/", "x+0.", "x+.0",
+            "", "+x", "x+", "x++y", "xy", "1/2x", "x/2", "1/", "/2", "x 1", "q", "ȳ", "x+0/",
+            "x+0.", "x+.0",
         ] {
             assert!(matches!(refusal(bad), FormRefusal::Malformed), "{bad}");
         }
-        assert!(matches!(refusal("1/0"), FormRefusal::Malformed));
         let plane = FormLetters::<2>::new(POINT_LETTERS, None);
         assert!(matches!(
             read_form::<2, i64, Rational>("x+z", &plane, i64::MIN),
@@ -1079,6 +1088,71 @@ mod tests {
             read_form::<3, i64, i64>("1/2", &INDICES, -i64::MAX),
             Err(FormRefusal::Malformed)
         ));
+    }
+
+    #[test]
+    fn a_denominator_of_zero_is_a_division_by_zero_where_a_fraction_is_read() {
+        for text in ["1/0", "x+1/0", "-1/00+x", "x+0/0", "x-3/0"] {
+            assert!(
+                matches!(
+                    read_form::<3, i64, Rational>(text, &POINTS, i64::MIN),
+                    Err(FormRefusal::DivisionByZero)
+                ),
+                "{text}"
+            );
+            assert!(
+                matches!(
+                    read_form::<3, i64, Translation>(text, &POINTS, i64::MIN),
+                    Err(FormRefusal::DivisionByZero)
+                ),
+                "{text}"
+            );
+            // An index is an integer, and a basis vector has no constant.
+            let index = text.replace('x', "h");
+            assert!(
+                matches!(
+                    read_form::<3, i64, i64>(&index, &INDICES, -i64::MAX),
+                    Err(FormRefusal::Malformed)
+                ),
+                "{index}"
+            );
+            assert!(
+                matches!(
+                    read_vector(&text.replace('x', "a"), &BASIS),
+                    Err(FormRefusal::Constant { .. })
+                ),
+                "{text}"
+            );
+        }
+        for text in [
+            "1/0a",
+            "a+1/0b",
+            "1/0(a+b)",
+            "-1/0(a+b)",
+            "(a+b)/0",
+            "(a+b)/00",
+        ] {
+            assert!(
+                matches!(read_vector(text, &BASIS), Err(FormRefusal::DivisionByZero)),
+                "{text}"
+            );
+        }
+        for text in ["1/0", "-1/0", "0/0"] {
+            assert!(
+                matches!(read_fractions::<1>(text), Err(FormRefusal::DivisionByZero)),
+                "{text}"
+            );
+        }
+        // A coefficient of a coordinate is an integer, and a denominator that goes on no number.
+        for text in ["1/0x", "x+1/0.0", "1/0/2"] {
+            assert!(
+                matches!(
+                    read_form::<3, i64, Rational>(text, &POINTS, i64::MIN),
+                    Err(FormRefusal::Malformed)
+                ),
+                "{text}"
+            );
+        }
     }
 
     #[test]
@@ -1223,8 +1297,8 @@ mod tests {
         assert_eq!(read_vector("-(a+b)", &BASIS).unwrap(), -sum);
         let refusal = |t: &str| read_vector(t, &BASIS).unwrap_err();
         for bad in [
-            "+(a+b)", "--(a+b)", "1/2(a+b", "1/2a+b)", "(a+b)/", "(a+b)/0", "(a+b)2", "(a+b)/-2",
-            "((a+b))", "b/2", "x",
+            "+(a+b)", "--(a+b)", "1/2(a+b", "1/2a+b)", "(a+b)/", "(a+b)2", "(a+b)/-2", "((a+b))",
+            "b/2", "x",
         ] {
             assert!(
                 matches!(refusal(bad), FormRefusal::Malformed),
@@ -1315,7 +1389,7 @@ mod tests {
             Vector::new([Rational::ZERO, r(-1, 4), r(3, 1)])
         );
         assert_eq!(read_fractions::<1>("2/4").unwrap(), Vector::new([r(1, 2)]));
-        for bad in ["0,0", "+1", "1/", "1/0", "x", "", "1 "] {
+        for bad in ["0,0", "+1", "1/", "x", "", "1 "] {
             assert!(
                 matches!(read_fractions::<1>(bad), Err(FormRefusal::Malformed)),
                 "{bad}"

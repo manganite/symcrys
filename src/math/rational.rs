@@ -363,6 +363,12 @@ impl FromStr for Rational {
     /// Reads `n` or `n/d`: decimal integers, an optional sign on either, ASCII whitespace around
     /// them and around the bar. Each integer as written has a magnitude below 2¹²⁷; the fraction is
     /// then reduced (`"2/-4"` is `-1/2`) and must be in range.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Parse`] for a text of another form; [`Error::Overflow`] for an integer of 2¹²⁷ or
+    /// more in magnitude, and where the reduced fraction does not fit; [`Error::DivisionByZero`]
+    /// for a denominator of 0. Of several faults one is reported.
     fn from_str(s: &str) -> Result<Self> {
         crate::error::named("Rational::from_str", || {
             let parse_error = || Error::Parse {
@@ -376,10 +382,14 @@ impl FromStr for Rational {
                 if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
                     return Err(parse_error());
                 }
-                // Only the size of the integer can fail here: the text is a sign and digits.
-                t.parse::<i128>().map_err(|_| Error::Overflow {
-                    operation: OPERATION,
-                })
+                // Only the size of the integer can fail here: the text is a sign and digits. −2¹²⁷
+                // fits an `i128`, and has the magnitude 2¹²⁷.
+                t.parse::<i128>()
+                    .ok()
+                    .filter(|&n| n != i128::MIN)
+                    .ok_or(Error::Overflow {
+                        operation: OPERATION,
+                    })
             };
             let (num, den) = match s.split_once('/') {
                 Some((n, d)) => (integer(n)?, integer(d)?),
@@ -501,6 +511,20 @@ mod tests {
             "9223372036854775808".parse::<Rational>(),
             Err(Error::Overflow { .. })
         ));
+        // Each part as written has a magnitude below 2¹²⁷, of either sign, though −2¹²⁷/2⁶⁵ is
+        // −2⁶².
+        let (top, below) = (1_u128 << 127, (1_u128 << 127) - 1);
+        for text in [
+            format!("{top}/{}", 1_u128 << 65),
+            format!("-{top}/{}", 1_u128 << 65),
+            format!("1/-{top}"),
+        ] {
+            assert!(
+                matches!(text.parse::<Rational>(), Err(Error::Overflow { .. })),
+                "{text}"
+            );
+        }
+        assert_eq!(format!("-{below}/{below}").parse(), Ok(r(-1, 1)));
         assert_eq!(
             "18446744073709551614/2".parse(),
             Ok(Rational::try_from(i64::MAX).unwrap())

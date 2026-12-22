@@ -117,6 +117,21 @@ test('an operation is read from decimals as print gives it in fractions', () => 
   }
 });
 
+test('a denominator of 0 is a division by zero where a fraction is read', () => {
+  for (const [operation, call] of [
+    ['SymOp.parse', () => SymOp.parse('x+1/0,-y', { affine: true })],
+    ['SymOp.parse', () => SymOp.parse('x+1/0,-y')],
+    ['SymOp.parse', () => SymOp.parse('x,-y [u+1/0,-v]', { magnetic: true })],
+    ['Coordinates.parse', () => Coordinates.parse('x,1/0,z')],
+    ['CoordinateChange.parse', () => CoordinateChange.parse('(a+b)/0,b')],
+    ['CoordinateChange.parse', () => CoordinateChange.parse('1/0(a+b),b')],
+    ['CoordinateChange.parse', () => CoordinateChange.parse('a,b;1/0,0')],
+    ['Rational.parse', () => Rational.parse('1/0')],
+  ]) {
+    throwsKind(call, 'DivisionByZero', { operation });
+  }
+});
+
 test('a constant of zero drops out of every text', () => {
   assert.equal(String(SymOp.parse('x+0.5,y+0.000,z+0', { affine: true })), 'x+1/2,y,z');
   assert.equal(String(SymOp.parse('x+0,-y-0/1')), 'x,-y');

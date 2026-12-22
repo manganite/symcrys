@@ -228,6 +228,22 @@ fn a_translation_part_is_read_from_decimals_as_from_fractions() {
 }
 
 #[test]
+fn a_denominator_of_zero_is_a_division_by_zero() {
+    let zero = Error::DivisionByZero {
+        operation: "SymOp::from_str",
+    };
+    assert_eq!("x+1/0,-y".parse::<AffineOp<2>>(), Err(zero.clone()));
+    assert_eq!("x+1/0,-y".parse::<PointOp<2>>(), Err(zero.clone()));
+    for text in ["x,-y+1/0,-1", "x+0/0,-y [u,-v]", "x,-y [u+1/0,-v]"] {
+        assert_eq!(
+            text.parse::<AffineOp<2, Magnetic>>(),
+            Err(zero.clone()),
+            "{text}"
+        );
+    }
+}
+
+#[test]
 fn a_constant_term_of_zero_drops_out() {
     // As programs write every translation part.
     let half: AffineOp<3> = "x+1/2,y,z+1/4".parse().unwrap();

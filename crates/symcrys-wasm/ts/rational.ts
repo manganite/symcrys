@@ -160,8 +160,8 @@ export class Rational {
    * `-1/2`). The inverse of {@link Rational.toString}.
    *
    * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for a
-   * text of another form, `DivisionByZero` for the denominator 0, `Overflow` where a part of the
-   * fraction is beyond ±(2⁵³ − 1).
+   * text of another form, `DivisionByZero` for the denominator 0, `Overflow` for a part of 2¹²⁷ or
+   * more in magnitude as written, and where a part of the reduced fraction is beyond ±(2⁵³ − 1).
    * @example
    * ```ts
    * import { Rational } from 'symcrys';

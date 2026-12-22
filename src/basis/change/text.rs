@@ -147,12 +147,14 @@ impl<const N: usize> FromStr for CoordinateChange<N> {
     /// letter is a basis vector of another dimension, or a decimal of the shift is no fraction
     /// written to rounding, a third or a sixth rounded to two or three places among them, which may
     /// be that or the decimal. [`Error::Singular`] where the basis vectors read are linearly
-    /// dependent, det P = 0. Every number is read as the value it denotes: an integer written in
-    /// a basis vector below 2²⁵⁶, above every number that [`Display`](fmt::Display) writes, which
-    /// is below 2¹⁸⁹, and a component of the shift as [`Rational`] reads a fraction, each part as
-    /// written below 2¹²⁷, or a zero of any length; [`Error::Overflow`] beyond these bounds, which bound the cost of
-    /// reading, and where a value does not fit a [`Rational`]: a coefficient of a basis vector, a
-    /// component of the shift, or an entry of Q = P⁻¹.
+    /// dependent, det P = 0. Every number is read as the value it denotes: an integer written in a
+    /// basis vector below 2²⁵⁶, above every number that [`Display`](fmt::Display) writes, which is
+    /// below 2¹⁸⁹, and a component of the shift as [`Rational`] reads a fraction, each part as
+    /// written below 2¹²⁷, or a zero of any length; [`Error::Overflow`] beyond these bounds, which
+    /// bound the cost of reading, and where a value does not fit a [`Rational`]: a coefficient of a
+    /// basis vector, a component of the shift, or an entry of Q = P⁻¹; [`Error::DivisionByZero`]
+    /// for a denominator or a divisor of 0 (`1/0a`, `(a+b)/0`, `a;1/0`). Of several faults one is
+    /// reported.
     fn from_str(text: &str) -> Result<Self> {
         crate::error::named("CoordinateChange::from_str", || read(text))
     }

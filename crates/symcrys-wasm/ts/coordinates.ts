@@ -159,7 +159,8 @@ export class Coordinates {
    * `1/4,y`; the dimension is the number of coordinates, separated by commas.
    *
    * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for a
-   * text of another form.
+   * text of another form, `DivisionByZero` for a denominator of 0 (`x+1/0`), `Overflow` for a
+   * number that does not fit.
    * @example
    * ```ts
    * import { Coordinates } from 'symcrys';

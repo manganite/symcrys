@@ -357,6 +357,8 @@ of an index an integer; a basis vector has none.
   below 2⁶³. A basis vector is read otherwise ("Text form of changes of coordinates"): each integer
   written in it below 2²⁵⁶, and only its coefficients must fit, not a written one: `2^200/2^200a`,
   the fraction with both parts 2²⁰⁰ written in digits, is `a`.
+- **A denominator of 0** where a fraction is read (`x+1/0`, `1/0a`, and the divisor of `(a+b)/0`) is
+  a division by zero (`Error::DivisionByZero`), as in the text of a fraction alone.
 - **Decimals.** The numbers of a form are integers and fractions. A decimal, digits with a point
   between them (`0.5`), is read only where a convention says which fraction it is: as the constant
   of a coordinate of an operation ("Translations written as decimals") and as a component of the

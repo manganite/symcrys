@@ -56,7 +56,7 @@ test('an error of the crate is a SymcrysError, a RangeError, with kind and froze
   assert.equal(e.kind, 'DivisionByZero');
   assert.deepEqual({ ...e.data }, { operation: 'Rational' });
   assert.ok(Object.isFrozen(e.data));
-  assert.equal(e.message, 'Rational: the divisor is zero: pass a divisor that is not zero');
+  assert.equal(e.message, 'Rational: a divisor or a denominator is zero: pass one that is not zero');
   assert.equal(String(e), `SymcrysError: ${e.message}`);
   assert.ok(typeof e.stack === 'string' && e.stack.startsWith('SymcrysError: Rational:'));
   assert.deepEqual(Object.keys(e).sort(), ['data', 'kind']);

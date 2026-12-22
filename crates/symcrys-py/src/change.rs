@@ -253,10 +253,11 @@ impl CoordinateChange {
     /// 2²⁵⁶, above every number that `str()` writes, and a component of the shift as a fraction,
     /// each part as written below 2¹²⁷, or a zero of any length.
     ///
-    /// Raises `ParseError` for a text of another form, `SingularError` where the basis vectors
-    /// read are linearly dependent, `OverflowError` for a number written beyond these bounds,
-    /// whatever its value but zero, and where a value does not fit (a coefficient of a basis vector, a
-    /// component of the shift, an entry of Q = P⁻¹), and `TypeError` for a text that is no `str`.
+    /// Raises `ParseError` for a text of another form, `DivisionByZeroError` for a denominator or a
+    /// divisor of 0 (``1/0a``, ``(a+b)/0``), `SingularError` where the basis vectors read are
+    /// linearly dependent, `OverflowError` for a number written beyond these bounds, whatever its
+    /// value but zero, and where a value does not fit (a coefficient of a basis vector, a component
+    /// of the shift, an entry of Q = P⁻¹), and `TypeError` for a text that is no `str`.
     ///
     /// >>> CoordinateChange.parse("(a - b, a + b, 2c; 0, 0, 1/2)").linear_part()
     /// array([[Fraction(1, 1), Fraction(1, 1), Fraction(0, 1)],

@@ -127,8 +127,9 @@ impl Coordinates {
     /// The coordinates that the crate reads from `text` (``x,-x,z``, ``1/4,y``, ``1/2``), of the
     /// dimension of the text: the first of the dimensions 1, 2 and 3 in which the crate reads it.
     ///
-    /// Raises `ParseError` for a text of another form, and `TypeError` for a text that is no
-    /// `str`.
+    /// Raises `ParseError` for a text of another form, `DivisionByZeroError` for a denominator of 0
+    /// (``x+1/0``), `OverflowError` for a number that does not fit, and `TypeError` for a text that
+    /// is no `str`.
     ///
     /// >>> Coordinates.parse("x,2x").linear
     /// array([[1, 0],

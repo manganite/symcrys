@@ -197,11 +197,12 @@ export class CoordinateChange {
    * 33/100 here, while the number 0.33 is refused there. The basis vectors have no decimals.
    *
    * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for a
-   * text of another form, `Singular` where the basis vectors read are linearly dependent,
-   * `Overflow` for a number written beyond the bounds of the text, whatever its value but zero (an
-   * integer of a basis vector of 2²⁵⁶ or more, a part of a component of the shift of 2¹²⁷ or more,
-   * above every number that `toString()` writes), and where a value does not fit (a coefficient of
-   * a basis vector, a component of the shift, an entry of Q = P⁻¹).
+   * text of another form, `DivisionByZero` for a denominator or a divisor of 0 (`1/0a`, `(a+b)/0`),
+   * `Singular` where the basis vectors read are linearly dependent, `Overflow` for a number written
+   * beyond the bounds of the text, whatever its value but zero (an integer of a basis vector of
+   * 2²⁵⁶ or more, a part of a component of the shift of 2¹²⁷ or more, above every number that
+   * `toString()` writes), and where a value does not fit (a coefficient of a basis vector, a
+   * component of the shift, an entry of Q = P⁻¹).
    * @example
    * ```ts
    * import { CoordinateChange } from 'symcrys';

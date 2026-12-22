@@ -393,7 +393,7 @@ fn numbers_matrices_and_tolerances_are_read_back_or_refused() {
         let r = Rational::new(num, den).expect("in range");
         assert_eq!(round_trip(&r), json!(r.to_string()));
     }
-    refused::<Rational>("the divisor is zero", json!("1/0"));
+    refused::<Rational>("a divisor or a denominator is zero", json!("1/0"));
     refused::<Rational>("expected a string", json!(0.5));
     round_trip(&Vector::new([1_i64, -2, 3]));
     refused::<Vector<i64, 3>>("expected a list of 3 elements", json!([1, 2]));

@@ -256,7 +256,7 @@ export interface SymcrysErrorData {
       | 'components of tensors';
     readonly bound: number;
   };
-  /** A division by zero. */
+  /** A division by zero: a rational with the denominator 0, also in a text (`x+1/0,y`). */
   readonly DivisionByZero: { readonly operation: string };
   /** Text that does not have the expected form. */
   readonly Parse: { readonly operation: string; readonly input: string; readonly expected: string };
