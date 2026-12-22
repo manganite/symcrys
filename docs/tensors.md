@@ -483,5 +483,6 @@ The types of this chapter in the reference of each language:
   (pp. 103–108).
 - **Transport and time reversal:** ITC Vol. D § 1.1.1.5 (p. 5); S. Haussühl, _Physical Properties of
   Crystals_ (2007), p. 307; S. V. Gallego _et al._, _Acta Cryst._ A**75**, 438 (2019), pp. 441–444.
-- **Quartz and silicon:** Newnham (2005), pp. 92, 101, 111; for left-handed quartz, W. Kleber,
-  J. Bohm _et al._, _Einführung in die Kristallographie_, 20th ed. (2021), § 5.6.1 (p. 426).
+- **Quartz, silicon and Cr₂O₃:** Newnham (2005), pp. 92, 101, 111, 139; for left-handed quartz,
+  W. Kleber, J. Bohm _et al._, _Einführung in die Kristallographie_, 20th ed. (2021), § 5.6.1
+  (p. 426).
