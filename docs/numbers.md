@@ -20,7 +20,7 @@ These are in floating point:
 
 - Cartesian matrices and directions;
 - the basis and the metric tensor of a cell, lengths and angles;
-- the components of tensors and the forms that symmetry gives them;
+- the components of tensors and the forms that symmetry gives them ([Property tensors](tensors.md));
 - a point given in floating point, and the points that answer a question about it.
 
 ## Fractions
@@ -179,7 +179,7 @@ compared, and there are five kinds:
 | Directions     | a Cartesian direction under a group of Cartesian operations                                                                                            | the distance of the unit vector from a symmetry axis or a mirror plane, which is the sine of the angle between them: 0.01 is about 0.57°                                                                                       |
 | Points         | a point in floating point under a group                                                                                                                | the difference of a lattice coordinate, in units of the cell edge: 10⁻³ is 0.01 Å along an edge of 10 Å; along a translation 0.999 and 0.001 are 0.002 apart                                                                   |
 | Metric tensors | a cell given with a group, whose operations must keep it, and which operations of a list keep a cell ([Lattices and the classifications](lattices.md)) | the relative change of the metric of the cell under an operation: about twice the relative difference of two edges that the group makes equal, and about twice the error, in radians, of an angle that it fixes at 90° or 120° |
-| Components     | a tensor given by its components, which must have its intrinsic symmetry                                                                               | the difference of two components that the symmetry makes equal, relative to the largest component of the tensor                                                                                                                |
+| Components     | a tensor given by its components, which must have its intrinsic symmetry ([Property tensors](tensors.md))                                              | the difference of two components that the symmetry makes equal, relative to the largest component of the tensor                                                                                                                |
 
 The exact measure of each kind, its bound and the reasons are stated in the conventions,
 ["Tolerances"](conventions.md#tolerances). A tolerance is used as it is given, and a difference
