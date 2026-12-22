@@ -202,7 +202,11 @@ The key types in the reference of each language:
 - **The families and the numbers of their types:** ITA 2016 § 1.3.1 (p. 22) and Table 3.6.2.1
   (p. 853); ITC Vol. E § 1.2.1 (pp. 5–6).
 - **The polar, enantiomorphic and Laue classes:** ITA 2016 Table 3.2.2.1 (p. 738).
-- **Each family:** the reference of the crate cites its sources in the module of the family:
+- **Each family:** the conventions, ["Sources"](conventions.md#sources) and
+  ["Keys"](conventions.md#keys); for the positions and the crystal forms of the point groups
+  ["Wyckoff positions"](conventions.md#wyckoff-positions) and
+  ["Crystal forms"](conventions.md#crystal-forms). The module of the family in the reference of the
+  crate lists its items:
   <a href="rust/symcrys/crystal_classes/index.html">crystal classes</a>,
   <a href="rust/symcrys/magnetic_point_groups/index.html">magnetic point groups</a>,
   <a href="rust/symcrys/plane_point_groups/index.html">plane point groups</a>,
