@@ -122,33 +122,25 @@ pub(crate) mod family {
 }
 
 impl<K: family::HermannMauguin> Setting<K> {
-    /// The short Hermann–Mauguin symbol of the setting, as ITA prints it in the headlines (ITA
-    /// 2016 § 2.1.3.4, pp. 151–152): the full symbol without spaces, its `n/m` written `m` for
-    /// n = 2 (in the cubic system also 4) except in the monoclinic system, which keeps `2/m`, and,
-    /// in the monoclinic system and the rectangular system of the plane, its `1`s left out, as
-    /// "symmetry axes are suppressed as much as possible".
+    /// The short Hermann–Mauguin symbol of the setting, such as `-3m1`, `-31m` or `pm`.
     ///
-    /// - **A crystal class** keeps the `1` that fixes the orientation (`321`, `31m`, `-3m1`; `32`
-    ///   with rhombohedral axes) and a monoclinic one its `2/m` (`2/m`, `m`), as the headlines of
-    ///   ITA 2016 Table 3.2.3.2 (pp. 745–769) write it.
-    /// - **A magnetic point group:** that of the setting of the class for a white group; for a
-    ///   black-and-white group each element with a prime where the operation it names is combined
-    ///   with time reversal (ITC Vol. D § 1.5.2.1, p. 111: `4'/mmm'`); for a grey group followed by
-    ///   `1'` (`3121'`). The standard setting of a grey or black-and-white group has its key, without the `1`
-    ///   that fixes the orientation (`321'`, `32'`); the other settings keep it (`31m'`). The
-    ///   standard setting of a trigonal grey or black-and-white group and its setting with
-    ///   rhombohedral axes therefore have the same short symbol (`32'`); a white group writes `321`
-    ///   and `32`.
-    /// - **A plane point group:** the short symbol of the symmorphic plane group of the setting
-    ///   without its lattice letter (`3m1`, `31m`, `2mm`, `m`), as the headlines of ITA 2016 Table
-    ///   3.2.3.1 (pp. 742–744) write it. The setting of `m` with the reflection x, −y, which the
-    ///   table does not print, keeps its `1`s so as not to be read as `m`: `11m`, the symbol of the
-    ///   frieze group `p11m` without its lattice letter (ITC Vol. E, 2nd ed. (2010), p. 35).
-    /// - **A plane group:** the key (`pm` for `p1m1`, `p2mg`), as ITA 2016 Chapter 2.2
-    ///   (pp. 176–192) prints it in the headlines.
-    /// - **A frieze group:** the symbol ITC Vol. E prints in the setting (ab), its script lattice
-    ///   letter written `p` (`p11g`, `p2mg`; Table 1.2.17.1, p. 22): one entry for each of the
-    ///   directions \[10\] and \[01\], and `p1` for the group without symmetry.
+    /// It tells the orientation of `-3m1` and `-31m`, but not the unique axis of a monoclinic
+    /// setting, `2` in all three, nor whether the axes are hexagonal or rhombohedral where both
+    /// settings are written alike: `3`, `-3` and the grey and black-and-white groups of the
+    /// trigonal classes in their standard setting, such as `32'`. The full symbol tells the unique
+    /// axis ([`full_symbol`](Self::full_symbol)), and the text of a setting (`Display`) tells every
+    /// setting of a group apart.
+    ///
+    /// - **A crystal class** keeps the `1` that fixes the orientation (`321`, `31m`, `-3m1`); a
+    ///   trigonal class on rhombohedral axes has none (`32`).
+    /// - **A magnetic point group** has a prime on each element that is combined with time reversal
+    ///   (`4'/mmm'`), a grey group `1'` at the end (`4/mmm1'`, `3121'`). In its standard setting a
+    ///   grey or black-and-white group has the symbol of its key, without the `1` that fixes the
+    ///   orientation (`321'`, `32'`).
+    /// - **A plane point group** is written as `3m1`, `31m`, `2mm` or `m`, and `m` in the setting
+    ///   with the reflection x, −y as `11m`.
+    /// - **A plane group** has the symbol of its key (`pm`, `p2mg`), and so has **a frieze group**
+    ///   (`p11g`, `p2mg`).
     ///
     /// ```
     /// use symcrys::crystal_classes::CrystalClass;
@@ -160,30 +152,39 @@ impl<K: family::HermannMauguin> Setting<K> {
     /// assert_eq!(FriezeGroup::P2mg.standard_setting().symbol(), "p2mg");
     /// assert_eq!(FriezeGroup::P1.standard_setting().symbol(), "p1");
     /// ```
+    // As ITA prints it in the headlines (ITA 2016 § 2.1.3.4, pp. 151–152): the full symbol without
+    // spaces, its `n/m` written `m` for n = 2 (in the cubic system also 4) except in the monoclinic
+    // system, which keeps `2/m`, and, in the monoclinic system and the rectangular system of the
+    // plane, its `1`s left out, as "symmetry axes are suppressed as much as possible". The crystal
+    // classes: ITA 2016 Table 3.2.3.2 (pp. 745–769); the primes: ITC Vol. D § 1.5.2.1, p. 111; the
+    // plane point groups, the short symbol of the symmorphic plane group of the setting without its
+    // lattice letter: ITA 2016 Table 3.2.3.1 (pp. 742–744), `11m`, which it does not print, that of
+    // the frieze group `p11m` (ITC Vol. E, 2nd ed. (2010), p. 35); the plane groups: ITA 2016
+    // Chapter 2.2 (pp. 176–192); the frieze groups in the setting (ab), the script lattice letter
+    // written `p`: ITC Vol. E Table 1.2.17.1, p. 22.
     #[must_use]
     pub fn symbol(self) -> &'static str {
         K::symbol_of(self)
     }
 
-    /// The full Hermann–Mauguin symbol of the setting, its positions separated by single spaces
-    /// (ITA 2016 § 2.1.3.4, pp. 151–152): the lattice letter of a group with translations; in the
-    /// plane the highest order of a rotation; then one entry per set of symmetry directions of
-    /// ITA 2016 Table 2.1.3.1 (p. 151), `1` for a set without symmetry.
+    /// The full Hermann–Mauguin symbol of the setting, its entries separated by spaces, such as
+    /// `-3 2/m 1`, `1 1 2` or `p 1 m 1`.
     ///
-    /// - **A crystal class or a magnetic point group:** an entry is `n/m` for an even axis n with a mirror normal to it, `-6`
-    ///   for a threefold axis with a mirror normal to it, otherwise `m`, `-3`, `-4`, `n` or `1`
-    ///   (`-3 2/m 1`, `1 2 1`, `4/m -3 2/m`); a symbol whose further entries are all `1` is its
-    ///   first (`4`, `-3`, `6/m`), except in the monoclinic system, and a cubic symbol leaves out a
-    ///   last `1` (`2 3`). A magnetic point group writes each element with a prime where the
-    ///   operation it names is combined with time reversal (`4'/m 2/m 2'/m'`), a grey group
-    ///   followed by ` 1'` (`3 2 1 1'`).
-    /// - **A group with translations:** an entry is `m` where a mirror line is normal to one of
-    ///   the directions of its set, else `g` where a glide line is, else `1` (`p 1 m 1`,
-    ///   `p 2 m g`, `p 3 1 m`); in the square and hexagonal systems a symbol whose entries after
-    ///   the rotation are all `1` is its letter and rotation (`p 4`, `p 3`).
-    /// - **A plane point group or a frieze group**, of which ITC prints one symbol only: that
-    ///   symbol with its positions separated by single spaces (`3 m 1`, `2 m m`, `m`, `1 1 m`;
-    ///   `p 2 m g`, `p 1`).
+    /// There is one entry per set of symmetry directions; a `1` stands for directions along which
+    /// there is no symmetry.
+    ///
+    /// - **A crystal class or a magnetic point group:** an entry is `n/m` for an even axis n with a
+    ///   mirror plane normal to it, `-6` for a threefold axis with one, otherwise `m`, `-3`, `-4`,
+    ///   `n` or `1` (`-3 2/m 1`, `1 2 1`, `4/m -3 2/m`). Entries `1` after the first are left out
+    ///   where all of them are `1` (`4`, `-3`, `6/m`), except in the monoclinic system, and at the
+    ///   end of a cubic symbol (`2 3`). Primes and the `1'` of a grey group stand as in the short
+    ///   symbol (`4'/m 2/m 2'/m'`, `3 2 1 1'`).
+    /// - **A plane group or a line group:** the lattice letter, in the plane the highest order of a
+    ///   rotation, and an entry `m` for a mirror normal to a direction of the set, else `g` for a
+    ///   glide line, else `1` (`p 1 m 1`, `p 2 m g`, `p 3 1 m`); in the square and hexagonal
+    ///   systems entries that are all `1` are left out (`p 4`, `p 3`).
+    /// - **A plane point group or a frieze group** has one symbol only, here with its entries apart
+    ///   (`3 m 1`, `2 m m`, `1 1 m`; `p 2 m g`, `p 1`).
     ///
     /// ```
     /// use symcrys::crystal_classes::CrystalClass;
@@ -194,6 +195,8 @@ impl<K: family::HermannMauguin> Setting<K> {
     /// assert_eq!(PlaneGroup::Pm.standard_setting().full_symbol(), "p 1 m 1");
     /// assert_eq!(FriezeGroup::P2mg.standard_setting().full_symbol(), "p 2 m g");
     /// ```
+    // ITA 2016 § 2.1.3.4, pp. 151–152; the sets of symmetry directions, Table 2.1.3.1, p. 151. ITC
+    // prints one symbol only of a plane point group and of a frieze group.
     #[must_use]
     pub fn full_symbol(self) -> &'static str {
         K::full_symbol_of(self)

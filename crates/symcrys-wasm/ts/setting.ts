@@ -103,13 +103,28 @@ function settingOfData<K extends Exclude<CatalogueKey, BlackWhitePointGroup>>(da
 }
 
 /**
- * A setting of a group of the catalogue: the group placed in a coordinate system, one of those
- * ITC prints, numbered from 1, setting 1 being ITC's standard setting. An immutable value of its
- * key and its number, compared with {@link Setting.equals}; written as its full symbol, with a
- * qualifier where that alone names another setting (`3 2, rhombohedral axes`).
+ * A setting of a group: the group described on one choice of axes and, where it has translations,
+ * of the origin.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/struct.Setting.html | Setting} of the
- * crate.
+ * All that depends on the axes is asked of a setting: the operations, the symbols, site symmetry
+ * and orbits, Wyckoff positions, symmetry elements, crystal forms and the forms of tensors. Most
+ * groups have one setting. The monoclinic groups have three, with unique axis b, c or a; groups
+ * whose symbol tells their orientation have one for each, such as `321` and `312` or `mm2`, `2mm`
+ * and `m2m`; and the trigonal groups have settings on hexagonal and on rhombohedral axes. The
+ * settings of a group are numbered from 1, and setting 1 is the standard one. Another cell of the
+ * same lattice is no setting, but a change of coordinates ({@link LatticeCell.changeTo}).
+ *
+ * Given by the key of the group (`standardSetting()`, `setting(2)`, `settingWith(...)`,
+ * `settings()`), or read from its text by {@link Setting.parse}. A method that does not apply to a
+ * family, such as {@link Setting.asymmetricUnit} to a point group, throws a `TypeError`. Immutable;
+ * two settings are compared by {@link Setting.equals}.
+ *
+ * Printed source: ITA 2016 Tables 3.2.3.1 and 3.2.3.2 (pp. 742–769) for the point groups and
+ * Chapter 2.2 (pp. 176–192) for the plane groups, ITC Vol. E (2010) Part 2 (pp. 32–38) for the
+ * frieze groups. They give the operations in the order used here, the tables of the plane and
+ * frieze groups with numbers from 1. The settings with unique axis a, `2mm` and `m2m` of `mm2` and
+ * `11m` of the plane point group `m` stand in no table.
+ *
  * @example
  * ```ts
  * import { CrystalClass } from 'symcrys';
@@ -143,13 +158,16 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
   }
 
   /**
-   * The setting of the family `type` that a text names, as the crate reads it: its full or
-   * short symbol, with or without spaces, or the key for the standard setting, and for a crystal
-   * class after a comma `hexagonal axes`, `rhombohedral axes` or `unique axis` and its letter. It
-   * reads what {@link Setting.toString} writes back as the same setting.
+   * The setting that a text names, in the family `type`.
+   *
+   * The text is a short or full Hermann–Mauguin symbol, `312` or `3 1 2`, followed after a comma,
+   * where the symbol alone does not tell the setting, by its axes or its unique axis, as in
+   * `3 2, rhombohedral axes` and `2, unique axis c`. A symbol that several settings share is read
+   * as the standard setting. The text that {@link Setting.toString} writes is read back as the same
+   * setting.
    *
    * @throws TypeError where `type` is no class of keys with settings or `text` no string; a
-   * {@link SymcrysError} of the kind `Parse` for a text of no setting.
+   * {@link SymcrysError} of the kind `Parse` for a text that names no setting of the family.
    * @example
    * ```ts
    * import { CrystalClass, Setting } from 'symcrys';
@@ -165,8 +183,8 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
   }
 
   /**
-   * Reads the JSON form that {@link Setting.toJSON} writes, the text of the setting, in the
-   * family `type`, as {@link Setting.parse} reads it.
+   * Reads the JSON form that {@link Setting.toJSON} writes, the text of the setting, in the family
+   * `type`, as {@link Setting.parse} reads it.
    *
    * @throws TypeError where `type` is no class of keys with settings or `json` no string; the
    * errors of {@link Setting.parse}.
@@ -183,7 +201,7 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
   }
 
   /**
-   * The group, the key of the setting.
+   * The group that the setting describes.
    *
    * @example
    * ```ts
@@ -211,7 +229,7 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
   }
 
   /**
-   * Whether it is the standard setting, setting 1.
+   * Whether this is the standard setting of the group, setting 1.
    *
    * @example
    * ```ts
@@ -225,8 +243,10 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
   }
 
   /**
-   * The short Hermann–Mauguin symbol of the setting, which names its orientation (`-4m2`,
-   * `31m`, `1 1 2`).
+   * The short Hermann–Mauguin symbol of the setting, such as `-3m1`, `-31m` or `pm`.
+   *
+   * It tells the orientation of `-3m1` and `-31m`, but not the unique axis of a monoclinic setting,
+   * `2` in all three; the full symbol does ({@link Setting.fullSymbol}).
    *
    * @example
    * ```ts
@@ -240,8 +260,10 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
   }
 
   /**
-   * The full Hermann–Mauguin symbol of the setting, its positions separated by single spaces
-   * (ITA 2016 § 2.1.3.4, pp. 151–152).
+   * The full Hermann–Mauguin symbol of the setting, its entries separated by spaces, such as
+   * `-3 2/m 1`, `1 1 2` or `p 1 m 1`.
+   *
+   * A `1` stands for directions along which there is no symmetry.
    *
    * @example
    * ```ts
@@ -255,11 +277,17 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
   }
 
   /**
-   * The operations of the setting, in the basis of its conventional coordinate system: of a
-   * point group its matrices W, in ITA's order of the general position (ITA 2016 Tables 3.2.3.1
-   * and 3.2.3.2) for a setting ITA prints; of a group with translations the operations (W, w) of
-   * its general position, those of the (0,…,0)+ set and of each centring, in the printed order,
-   * the translation parts in [0, 1).
+   * The operations of the group, in the basis of the setting, the identity first.
+   *
+   * - **A point group:** its matrices W. A white or black-and-white magnetic point group has them
+   *   in the order of its family group, each with or without time reversal; a grey one lists the
+   *   operations of its family group, then the same ones combined with time reversal.
+   * - **A group with translations:** its operations (W, w), one for each coset of the lattice
+   *   translations, with the components of w along the lattice in [0, 1). A centred group lists
+   *   them once without and then once with the centring translation.
+   *
+   * The indices of operations in other results, such as {@link SiteSymmetry.operations}, count in
+   * this order, from 0.
    *
    * @example
    * ```ts
@@ -271,15 +299,15 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
    * ```ts
    * import { PlaneGroup } from 'symcrys';
    *
-   * // p2mg (ITA 2016, p. 182).
+   * // p2mg: 1, 2, the mirror line 1/4,y and the glide line x,0.
    * PlaneGroup.of('p2mg').standardSetting().operations().map(String); // => ['x,y', '-x,-y', '-x+1/2,y', 'x+1/2,-y']
    * ```
    * @example
    * ```ts
    * import { MagneticPointGroup } from 'symcrys';
    *
-   * // 4' = C4(C2): 1, 2_z, ±4'_z (ITC Vol. D Table 1.5.2.3, p. 111), each with the image of a
-   * // moment, which time reversal reverses.
+   * // 4': 1, 2 and the two rotations 4' about c, each with the image of a magnetic moment, which
+   * // time reversal reverses.
    * MagneticPointGroup.of("4'").standardSetting().operations().map(String); // => ['x,y,z [u,v,w]', '-x,-y,z [-u,-v,w]', '-y,x,z [v,-u,-w]', 'y,-x,z [-v,u,-w]']
    * ```
    */
@@ -294,10 +322,13 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
   }
 
   /**
-   * The generators of the setting, in their order: of a crystal class ITA's selected generators
-   * of the symmorphic space group of the setting, as matrices W; of a group with translations
-   * the generators ITA selects, without the identity and the lattice translations, a centring
-   * translation kept.
+   * Operations that generate the group: the others are products of them.
+   *
+   * Each extends the group that those before it generate, and the list of the operations is built
+   * in this order, but for the centring translation of a centred group: it is the first generator
+   * and is applied last. The identity and the lattice translations are left out. A magnetic point
+   * group has the generators of its family group, each with or without time reversal, and a grey
+   * one time reversal itself, 1′, as the last.
    *
    * @example
    * ```ts
@@ -309,7 +340,7 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
    * ```ts
    * import { PlaneGroup } from 'symcrys';
    *
-   * // c2mm: t(1/2,1/2); (2); (3) (ITA 2016, p. 184).
+   * // c2mm: the centring translation, the rotation 2 and a reflection.
    * PlaneGroup.of('c2mm').standardSetting().generators().map(String); // => ['x+1/2,y+1/2', '-x,-y', '-x,y']
    * ```
    */
@@ -324,13 +355,12 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
   }
 
   /**
-   * The change of coordinates (P, p) from the standard setting of the group to this setting,
-   * exact: the basis from which the crate builds the setting, the change ITA prints (ITA 2016
-   * Table 1.5.1.1, pp. 77–80). The columns of P are the basis vectors of this setting in the basis
-   * of the standard one and p is its origin, so that the operations of the standard setting changed
-   * by it ({@link SymOp.transformed}) are the operations of this setting; the identity for the
-   * standard setting. The point group of the operations of a setting
-   * (`AffineGroup.pointGroup`, `SiteSymmetry.pointGroup`) has this change.
+   * The change of coordinates from the standard setting of the group to this one, exact.
+   *
+   * The columns of its matrix P are the basis vectors of this setting in the basis of the standard
+   * one, (a′, b′, c′) = (a, b, c)·P; the origin stays where it is. For the standard setting it is
+   * the identity. The operations of the standard setting changed by it ({@link SymOp.transformed})
+   * are those of this setting, for some settings in another order.
    *
    * @example
    * ```ts
@@ -355,11 +385,12 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
   }
 
   /**
-   * The lattice basis of the setting in the Cartesian frame of the crate, the matrix B of its
-   * {@link LatticeBasis.basis} whose columns are the basis vectors: the identity, but for hexagonal
-   * axes the hexagonal basis of edges 1, whose first two columns are (1, 0) and (−1/2, √3/2) in the
-   * plane of x and y, and for rhombohedral axes the obverse basis of that hexagonal cell (ITA 2016
-   * Table 1.5.1.1, p. 78).
+   * The basis vectors of the setting in the frame of its {@link Setting.cartesianOperations}, the
+   * columns of a matrix B, so that R = B·W·B⁻¹ for the matrix W of an operation.
+   *
+   * Their lengths are 1, for rhombohedral axes those of the obverse cell of a hexagonal cell with
+   * edges 1: (2a + b + c)/3, (−a + b + c)/3 and (−a − 2b + c)/3. It is not the cell of a crystal,
+   * which {@link CellParameters.latticeBasis} gives.
    *
    * @throws TypeError for a setting of a group with translations.
    * @example
@@ -381,10 +412,14 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
   }
 
   /**
-   * The operations as Cartesian matrices R = B·W·B⁻¹ in the Cartesian frame of the crate, in the
-   * order of {@link Setting.operations}: x ∥ a, y ∥ b, z ∥ c, but for hexagonal axes b at 120°
-   * from a in the plane of x and y, and rhombohedral axes the obverse ones of that hexagonal cell.
-   * Computed exactly and correctly rounded; of a magnetic point group with their time reversal.
+   * The operations of the setting as orthogonal matrices in Cartesian coordinates, in the order of
+   * {@link Setting.operations}, with their time reversal.
+   *
+   * The axes of the frame are x ∥ a, y ∥ b and z ∥ c; for hexagonal axes b lies at 120° from a in
+   * the plane of x and y, and for rhombohedral axes the frame is that of the obverse hexagonal
+   * cell, with the threefold axis along z. For a monoclinic or triclinic class, whose operations
+   * are the same whatever its free angles are, a, b and c are taken along x, y and z. Settings of
+   * point groups have Cartesian operations.
    *
    * @throws TypeError for a setting of a group with translations.
    * @example
@@ -407,11 +442,10 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
   }
 
   /**
-   * The generators ({@link Setting.generators}) as Cartesian matrices R = B·W·B⁻¹ in the Cartesian
-   * frame of the crate, in their order: each is the Cartesian operation
-   * ({@link Setting.cartesianOperations}) at the index of its generator in
-   * {@link Setting.operations}, and they generate the Cartesian operations. Of a magnetic point
-   * group with their time reversal.
+   * The generators of the setting as orthogonal matrices in Cartesian coordinates, in the order of
+   * {@link Setting.generators}, with their time reversal.
+   *
+   * The frame is that of {@link Setting.cartesianOperations}, of which each is one.
    *
    * @throws TypeError for a setting of a group with translations.
    * @example
@@ -434,10 +468,13 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
   }
 
   /**
-   * The Cartesian operations of the setting ({@link Setting.cartesianOperations}) as a Cartesian
-   * group, in their order, so that its indices are those of the setting: it answers the
-   * questions of a Cartesian direction within a tolerance, magnetic for a magnetic point group. A
-   * handle to static data of the crate.
+   * The Cartesian group of the setting: its operations as orthogonal matrices, in the order of
+   * {@link Setting.operations}, as a group to be asked about directions in Cartesian coordinates.
+   *
+   * It gives the site symmetry and the orbit of such a direction within a tolerance
+   * ({@link CartesianGroup.siteSymmetry}), with the indices of the operations of the setting; as
+   * these are exact, every tolerance is accepted. The axes of the setting lie in the Cartesian
+   * frame as {@link Setting.cartesianOperations} states. Settings of point groups have it.
    *
    * @throws TypeError for a setting of a group with translations.
    * @example
@@ -460,10 +497,8 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
   }
 
   /**
-   * The point group of a group with translations and the map of its operations onto it,
-   * (W, w) ↦ W, whose operations are those of the setting of its point group
-   * ({@link Setting.pointGroup}): the questions of lattice directions and faces of the group are
-   * asked of it. A handle to static data of the crate.
+   * The map of the operations onto the point group, (W, w) ↦ W: the operations of the point group,
+   * and which of them each of the {@link Setting.operations} has as its linear part.
    *
    * @throws TypeError for a setting of a point group.
    * @example
@@ -484,8 +519,10 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
   }
 
   /**
-   * The restrictions on the parameters of the conventional cell of the setting (ITA 2016 Table
-   * 2.1.1.1, p. 143).
+   * What the point group in this setting fixes of the parameters of its conventional cell, and what
+   * is left to be determined.
+   *
+   * A magnetic point group has the restrictions of its family group.
    *
    * @throws TypeError for a setting of a group with translations.
    * @example
@@ -513,8 +550,8 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
   }
 
   /**
-   * The axes of a setting of a trigonal or hexagonal group of space: hexagonal where c is the
-   * threefold or sixfold axis, rhombohedral otherwise; `undefined` for the other groups.
+   * The axes of a setting of a trigonal or hexagonal group, hexagonal or rhombohedral; `undefined`
+   * for every other group.
    *
    * @throws TypeError for a setting of a group of another family than the crystal classes and the
    * magnetic point groups.
@@ -535,8 +572,8 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
   }
 
   /**
-   * The unique axis of a setting of a monoclinic group of space: the basis vector along the
-   * twofold axis or normal to the mirror plane; `undefined` for the other groups.
+   * The unique axis of a setting of a monoclinic group, the one along the twofold axis or normal to
+   * the mirror plane; `undefined` for every other group.
    *
    * @throws TypeError for a setting of a group of another family than the crystal classes and the
    * magnetic point groups.
@@ -556,11 +593,13 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
   }
 
   /**
-   * The descriptions of the operations, in their order: of a point group the data of their Seitz
-   * symbols (ITA 2016 § 1.4.2.2, pp. 51–53), the axis the symmetry direction of the setting along
-   * it; of a group with translations as ITA describes them under "Symmetry operations" (for the
-   * plane groups ITA 2016 Chapter 2.2, pp. 176–192, for the frieze groups ITC Vol. E Part 2,
-   * pp. 32–38, for the line groups Litvin 2007, Table 3-1D).
+   * What each operation of the setting is, in the order of {@link Setting.operations}.
+   *
+   * - An operation of a **point group** is described by the data of its Seitz symbol, an
+   *   {@link OperationDescription}: kind, n, axis and sense.
+   * - An operation of a **group with translations** is described by an
+   *   {@link AffineOperationDescription}, which gives besides the location of its symmetry element
+   *   and its glide vector.
    *
    * @example
    * ```ts
@@ -572,7 +611,7 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
    * ```ts
    * import { FriezeGroup } from 'symcrys';
    *
-   * // p2mg: (1) 1, (2) 2 0,0, (3) m 1/4,y, (4) g x,0 (ITC Vol. E, p. 38).
+   * // p2mg: 1, the rotation 2 about 0,0, the reflection in 1/4,y, the glide reflection in x,0.
    * FriezeGroup.of('p2mg').standardSetting().describeOperations().map((d) => `${d.kind} ${d.location ?? ''}`); // => ['Identity ', 'Rotation 0,0', 'Reflection 1/4,y', 'GlideReflection x,0']
    * ```
    */
@@ -595,9 +634,17 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
   }
 
   /**
-   * Every position of the Hermann–Mauguin symbol of the setting along its symmetry directions
-   * (ITA 2016 Table 2.1.3.1, p. 151), with the entry of the full symbol at it and the elements
-   * along each of its directions. A triclinic class and an oblique plane point group have none.
+   * The positions of the Hermann–Mauguin symbol of a point group in this setting, each with its
+   * symmetry directions and the elements along them.
+   *
+   * A triclinic class, and in the plane the groups `1` and `2`, have no positions. In the plane the
+   * positions are those after the rotation point; a point group of the line has one, the direction
+   * `[1]` of the line. In a magnetic point group the entries carry the primes of time reversal,
+   * `4'/m`, and a grey group has the entries of its class, without its `1'`; the elements are those
+   * of the operations with and without time reversal alike.
+   *
+   * The positions are those of the axes of the setting: the twofold axes of `321` lie along the
+   * second set of hexagonal axes, those of `312` along the third.
    *
    * @throws TypeError for a setting of a group with translations.
    * @example
@@ -615,19 +662,33 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
   }
 
   /**
-   * The site symmetry of a site: of a lattice direction or a face under a point group, decided
-   * exactly (ITA 2016 Table 3.2.3.2, pp. 745–769); of a point under a point group or a group with
-   * translations, the operations that map it onto itself, W·x = x, or W·x + w = x modulo the
-   * lattice (for a frieze group modulo a only), each with its lattice translation. An exact point
-   * is decided exactly; a point in floating point within the tolerance, set onto the most special
-   * position within it.
+   * The site symmetry of a direction, a face or a point: the operations of the group that leave it
+   * unchanged.
    *
-   * @throws TypeError where `x` is no `Uvw`, `Hkl` or array of coordinates, a direction is asked
-   * of a group with translations, a point mixes `Rational`s and numbers or a tolerance is given
-   * with another kind than a point in floating point; a `RangeError` for a site of another
-   * dimension; a {@link SymcrysError} of the kind `ZeroVector` for the zero vector,
-   * `InvalidTolerance` for a tolerance that cannot hold, `NotFinite` for a coordinate that is not
-   * finite.
+   * - **A lattice direction or a face,** {@link Uvw} or {@link Hkl} (an edge in the plane), is
+   *   asked of a point group; for a group with translations, {@link PointGroupMap} answers it. A
+   *   direction counts with its sense: the reflection normal to `[001]` maps it onto `[00-1]`, and
+   *   does not belong to its site symmetry.
+   * - **A point** is given by its coordinates in the basis of the setting. In a group with
+   *   translations an operation belongs to its site symmetry where it maps the point onto itself or
+   *   onto a lattice translate; in a frieze group these are the translates along a. Exact
+   *   coordinates, {@link Rational}s, are decided exactly.
+   *
+   * A point in floating point is first moved onto the most special position within a tolerance: a
+   * rotation point rather than a mirror line through it, and of equally special positions the
+   * nearest. The `tolerance`, 10⁻⁵ (`EPSILON`) where it is not given, bounds the difference of each
+   * coordinate. A coordinate rounded to four places, 0.3333 for 1/3, needs a tolerance of 10⁻⁴.
+   *
+   * Time reversal moves neither a direction nor a point, so that an operation of a magnetic point
+   * group counts with or without it.
+   *
+   * @throws TypeError where `x` is no `Uvw`, `Hkl` or array of coordinates, a point mixes
+   * `Rational`s and numbers, a direction or a face is asked of a group with translations, or a
+   * tolerance is given with a site that is decided exactly; a `RangeError` for a site of another
+   * dimension; a {@link SymcrysError} of the kind `ZeroVector` for a direction that is the zero
+   * vector, `InvalidTolerance` for a tolerance that is not above 0 and below 1/2, `NotFinite` for a
+   * coordinate that is not finite, `OutOfRange` where a coordinate of the point moved onto its
+   * position is beyond the range of `number`.
    * @example
    * ```ts
    * import { CrystalClass, Hkl } from 'symcrys';
@@ -741,15 +802,19 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
   }
 
   /**
-   * The orbit of a site: one entry per image, in the order of the operations, the given site
-   * first, each with the operations that map it onto the entry; its length is the multiplicity
-   * of the site symmetry. Of a lattice direction or a face under a point group its distinct
-   * images; of a point its images W·x, or W·x + w modulo the lattice; a point in floating point
-   * is set onto its Wyckoff position within the tolerance first.
+   * The orbit of a direction, a face or a point: all that the group makes of it, each once.
+   *
+   * The given one comes first, the others in the order in which {@link Setting.operations} reach
+   * them; each entry holds the operations that map the given one onto it. The faces of a crystal
+   * form are the orbit of one of them. The number of entries is the
+   * {@link SiteSymmetry.multiplicity} of the site symmetry. In a group with translations the orbit
+   * of a point holds its images in one cell, with coordinates along the lattice in [0, 1).
+   *
+   * `x` and `tolerance` are passed as to {@link Setting.siteSymmetry}, and a point in floating
+   * point is first moved as there.
    *
    * @throws The errors of {@link Setting.siteSymmetry}, and a {@link SymcrysError} of the kind
-   * `Overflow` where an image does not fit, `OutOfRange` where a coordinate of an image lies
-   * beyond the range of numbers.
+   * `Overflow` or, in floating point, `OutOfRange` for an image that does not fit.
    * @example
    * ```ts
    * import { CrystalClass, Hkl } from 'symcrys';
@@ -761,7 +826,7 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
    * ```ts
    * import { PlaneGroup, Rational } from 'symcrys';
    *
-   * // The position c of p2mg, 1/4,y; 3/4,-y (ITA 2016, p. 182), at y = 1/3.
+   * // The position c of p2mg, 1/4,y; 3/4,-y, at y = 1/3.
    * const orbit = PlaneGroup.of('p2mg').standardSetting().orbit([new Rational(1, 4), new Rational(1, 3)]);
    * orbit.map((e) => e.image.map(String).join(',')); // => ['1/4,1/3', '3/4,2/3']
    * ```
@@ -804,16 +869,20 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
   }
 
   /**
-   * The Wyckoff position of a point: of an exact point the one whose orbit holds the fixed set of
-   * its site symmetry, decided exactly; of a point in floating point the one it lies on within
-   * the tolerance, as {@link Setting.siteSymmetry} decides it.
+   * The Wyckoff position to which a point belongs.
    *
-   * @throws The errors of {@link Setting.siteSymmetry} for a point.
+   * The point is passed as to {@link Setting.siteSymmetry}: exact, or in floating point, then the
+   * most special position within `tolerance`, 10⁻⁵ (`EPSILON`) where it is not given. Of a magnetic
+   * point group it is a {@link MagneticWyckoffPosition}. The position of a face is that of its
+   * crystal form ({@link Setting.crystalForms}).
+   *
+   * @throws The errors of {@link Setting.siteSymmetry} for a point, and a `TypeError` for a
+   * direction or a face.
    * @example
    * ```ts
    * import { CrystalClass, LineGroup, Rational } from 'symcrys';
    *
-   * // pm: the mirror point 1/2, the position b (Litvin 2007, Table 3-1D).
+   * // pm: the mirror point 1/2, the position b.
    * LineGroup.of('pm').standardSetting().wyckoffPosition([new Rational(1, 2)]).letter(); // => 'b'
    * // m-3m: the point 1,1,0 on the line x,x,0, the position c of site symmetry m.m2.
    * const c = CrystalClass.of('m-3m').standardSetting().wyckoffPosition([1, 1, 1e-6]);
@@ -823,8 +892,7 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
    * ```ts
    * import { MagneticPointGroup, Setting } from 'symcrys';
    *
-   * // 6'm'm: the point 1,-1,0 lies in the primed mirror x,-x,z, which keeps the moment [u,-u,w]
-   * // (Litvin 2007, P6'm'm, No. 183.3.1417).
+   * // 6'm'm: the point 1,-1,0 lies in the primed mirror x,-x,z, which allows the moment u,-u,w.
    * const e = Setting.parse(MagneticPointGroup, "6'm'm").wyckoffPosition([1, -1, 0]);
    * [e.siteSymmetrySymbol(), e.moments()[0]]; // => [".m'.", [[1, 0, 0], [-1, 0, 0], [0, 0, 1]]]
    * ```
@@ -876,17 +944,21 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
   }
 
   /**
-   * The Wyckoff positions, the general position first, then by descending letter: of a crystal
-   * class as ITA 2016 Table 3.2.3.2 (pp. 745–769) prints them, of a plane point group as Table
-   * 3.2.3.1 (pp. 742–744), of a plane group as ITA 2016 Chapter 2.2 (pp. 176–192) under
-   * "Positions", of a frieze group as ITC Vol. E Part 2 (pp. 32–38), of a line group the mirror
-   * points and the general position.
+   * The Wyckoff positions of the group: the general position first, then the special ones by
+   * descending letter.
+   *
+   * A point group has positions too, such as the points on its axes and mirror planes. The origin
+   * is a position of its own, the last, with the letter `o`, where it is the only point that every
+   * operation leaves unchanged; in a polar group such as `4mm` it lies on the axis, the position
+   * `a`. A magnetic point group has the positions of its family group, each a
+   * {@link MagneticWyckoffPosition} with the magnetic site symmetry and the magnetic moment allowed
+   * there.
    *
    * @example
    * ```ts
    * import { PlaneGroup } from 'symcrys';
    *
-   * // p2mm (ITA 2016, p. 181).
+   * // The nine positions of p2mm, each with its multiplicity, letter and site symmetry.
    * PlaneGroup.of('p2mm').standardSetting().wyckoffPositions().map((p) => `${p.multiplicity()}${p.letter()} ${p.siteSymmetrySymbol()}`); // => ['4i 1', '2h .m.', '2g .m.', '2f ..m', '2e ..m', '1d 2mm', '1c 2mm', '1b 2mm', '1a 2mm']
    * ```
    * @example
@@ -907,20 +979,26 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
   }
 
   /**
-   * The distance of a point to every Wyckoff position, in the order of {@link
-   * Setting.wyckoffPositions}, each with the nearest point of the position: per coordinate modulo
-   * the lattice, the largest amount by which a coordinate moves onto the position; with the option
-   * `latticeBasis`, the Cartesian vectors of the cell as the columns of a `LatticeBasis`, for a
-   * point in floating point Euclidean in its metric, which the operations of the group keep within
-   * the tolerance. Decided exactly: an exact point gives exact distances.
+   * How far a point lies from every Wyckoff position, each with the point of the position nearest
+   * to it, in the order of {@link Setting.wyckoffPositions}.
+   *
+   * The distance is the largest amount by which a coordinate has to change, a fraction of the edges
+   * of the cell, with coordinates along lattice translations taken modulo 1. That of an exact point
+   * is exact, and that to the general position is 0. With the option `latticeBasis`, for a point in
+   * floating point, the distance is the Euclidean one in the unit of the basis, to the point that
+   * is nearest there. The cell must have the symmetry of the group, a ⟂ b for a group with a mirror
+   * line along a: every operation has to keep it to within `tolerance`, 10⁻⁵ (`EPSILON`) where it
+   * is not given, which bounds what {@link LatticeBasis.operationsInBravaisGroup} states. Not asked
+   * of a magnetic point group: time reversal moves no point, and the distances are those of its
+   * family group.
    *
    * @throws The errors of {@link Setting.siteSymmetry} for a point; a `TypeError` for a setting of
-   * a magnetic point group, a lattice basis that is no `LatticeBasis` or options with an exact
-   * point; a `RangeError` for a lattice
-   * basis of another dimension; a {@link SymcrysError} of the kind `MetricNotKept` for a lattice
-   * basis whose metric an
-   * operation does not keep within the tolerance, `Overflow` where an exact distance or point
-   * does not fit, `OutOfRange` for one beyond the range of numbers.
+   * a magnetic point group, a basis that is no `LatticeBasis` or options with an exact point; a
+   * `RangeError` for a basis of another dimension; a {@link SymcrysError} of the kind
+   * `MetricNotKept` for a basis whose cell does not have the symmetry of the group,
+   * `InvalidTolerance` for a tolerance that is not above 0 and below 1, `Overflow` where an exact
+   * distance or point does not fit, `OutOfRange` for one beyond the range of `number`, or a
+   * distance that is not zero and rounds to zero.
    * @example
    * ```ts
    * import { FriezeGroup, LatticeBasis, Rational } from 'symcrys';
@@ -970,18 +1048,23 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
   }
 
   /**
-   * The symmetry elements (ITA 2016 § 1.2.3, Table 1.2.3.1, pp. 20–21), sorted by the dimension
-   * of the element, then by descending n, by the directions, by the constant and by the kind: of a
-   * group with translations each element once modulo the translations of the lattice and the
-   * centring (for the plane groups as ITA draws them, Chapter 2.2, pp. 176–192), the translate
-   * whose constant is least in [0, 1); of a point group its elements, each through the origin.
+   * The symmetry elements of the group: the points, lines and planes about which its operations
+   * rotate, invert or reflect.
+   *
+   * In a group with translations each stands once for all its translates by the lattice and the
+   * centring, given as the one with its constants in [0, 1) along the lattice;
+   * {@link Setting.symmetryElementsIn} gives every one that meets a box. In a point group all pass
+   * through the origin. A magnetic point group has the elements of its family group, each with or
+   * without time reversal; a grey one has each twice, first without and then with it.
+   *
+   * Points come before lines and lines before planes, and among those of one dimension the axes and
+   * points of higher order first.
    *
    * @example
    * ```ts
    * import { PlaneGroup } from 'symcrys';
    *
-   * // p4: the fourfold points 0,0 and 1/2,1/2, the twofold points 1/2,0 and 0,1/2 (ITA 2016,
-   * // p. 185).
+   * // p4: the fourfold points 0,0 and 1/2,1/2, the twofold points 1/2,0 and 0,1/2.
    * PlaneGroup.of('p4').standardSetting().symmetryElements().map((e) => `${e.n} ${e.location}`); // => ['4 0,0', '4 1/2,1/2', '2 1/2,0', '2 0,1/2']
    * ```
    */
@@ -992,15 +1075,19 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
   }
 
   /**
-   * Every translate of the symmetry elements by the translations of the lattice and the
-   * centring that meets the box with the corners `lower` and `upper`, boundary included: the
-   * points inside it and the lines that cross or touch it, not clipped.
+   * The symmetry elements of a group with translations that meet a box, such as all those of the
+   * unit cell from 0,0 to 1,1.
    *
-   * @throws TypeError for a setting of a point group or corners that are no arrays of
-   * `Rational`s; a `RangeError` for a corner of another dimension; a {@link SymcrysError} of the
-   * kind `InvalidInput` where a coordinate of `lower` exceeds that of `upper`, `SymmetryElementsExceeded`
-   * where the box meets more than `tolerances.SYMMETRY_ELEMENT_COUNT` elements, `Overflow` where a
-   * coordinate of an element does not fit.
+   * The box is given by its corners `lower` and `upper`, exact coordinates in the basis of the
+   * setting, no coordinate of `lower` above that of `upper`; its boundary belongs to it. Every
+   * translate is an element of its own here. A line that crosses or touches the box is given as a
+   * line, not cut off at the boundary. The order is that of {@link Setting.symmetryElements}.
+   *
+   * @throws TypeError for a setting of a point group or corners that are no arrays of `Rational`s;
+   * a `RangeError` for a corner of another dimension; a {@link SymcrysError} of the kind
+   * `InvalidInput` where a coordinate of `lower` is above that of `upper`,
+   * `SymmetryElementsExceeded` where the box meets more than 10⁶ elements
+   * (`tolerances.SYMMETRY_ELEMENT_COUNT`), `Overflow` where a coordinate does not fit.
    * @example
    * ```ts
    * import { PlaneGroup, Rational } from 'symcrys';
@@ -1033,16 +1120,19 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
   }
 
   /**
-   * The asymmetric unit of a group with translations as its family prints it (ITA 2016 Chapter
-   * 2.2, pp. 176–192; ITC Vol. E Part 2, pp. 32–38; Litvin 2007, Table 3-1D).
+   * The asymmetric unit of a group with translations: a region that holds a point of every orbit,
+   * and two points of one orbit only on its boundary.
    *
-   * @throws TypeError for a setting of a point group, whose asymmetric unit would be an
-   * unbounded cone, which no print gives.
+   * It is given by inequalities in the coordinates of the conventional cell, and by its vertices,
+   * edges and unbounded directions: that of `p2mm` as a plane group is a rectangle, 0 ≤ x ≤ 1/2,
+   * 0 ≤ y ≤ 1/2, as a frieze group the half-strip 0 ≤ x ≤ 1/2, 0 ≤ y.
+   *
+   * @throws TypeError for a setting of a point group.
    * @example
    * ```ts
    * import { FriezeGroup } from 'symcrys';
    *
-   * // p2mm: 0 ≤ x ≤ 1/2; 0 ≤ y (ITC Vol. E, p. 37).
+   * // p2mm: 0 ≤ x ≤ 1/2 and 0 ≤ y, as −x ≤ 0, 2x ≤ 1 and −y ≤ 0.
    * FriezeGroup.of('p2mm').standardSetting().asymmetricUnit().inequalities().map((e) => [...e.coefficients, e.bound]); // => [[-1, 0, 0], [2, 0, 1], [0, -1, 0]]
    * ```
    */
@@ -1054,11 +1144,13 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
   }
 
   /**
-   * The point group of a group with translations and its setting: the setting of the point group
-   * whose operations are the linear parts of the operations, in their order (`31m` for `p31m`;
-   * for the frieze groups the group ITC Vol. E names in the headline, Table 1.2.1.3, p. 6: `p1m1`
-   * has the setting `m` of ITA, with the reflection −x, y, `p11m` and `p11g` the setting `11m`,
-   * with the reflection x, −y).
+   * The point group of a group with translations, in the setting whose operations are the linear
+   * parts of its {@link Setting.operations}, in their order.
+   *
+   * `p4gm` has the point group `4mm`; `p31m` has `3m` in its setting 2, `31m`; the frieze group
+   * `p1m1` has `m` with the reflection −x, y, and `p11m` and `p11g` have it in the setting `11m`,
+   * with the reflection x, −y. A group made of a caller's operations gives its point group with a
+   * change of basis instead ({@link AffineGroup.pointGroup}).
    *
    * @throws TypeError for a setting of a point group.
    * @example
@@ -1081,10 +1173,15 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
   }
 
   /**
-   * The crystal forms of the setting, in the order of ITA 2016 Table 3.2.3.2 (pp. 745–769), each
-   * position by its letter from the general one, its basic forms before its limiting forms; in
-   * the plane the edge forms (Table 3.2.3.1, pp. 742–744), on the line the pedion and the
-   * pinacoid.
+   * The crystal forms of a point group: for each kind of face the form that the group makes of it,
+   * with its type and its face symmetry; in the plane of edges, on the line of points.
+   *
+   * They follow the letters of the Wyckoff positions, from the general one on. For each position
+   * come its basic form, for faces with general indices, then its limiting forms, the special
+   * shapes it takes at certain indices: for `4mm` the ditetragonal pyramid (hkl), then the
+   * ditetragonal prism (hk0). In a cubic class the faces (hhl) give two forms, one for `|h| < |l|`,
+   * then one for `|h| > |l|`: both are basic forms in `-43m` and `m-3m`, limiting forms in the
+   * other classes.
    *
    * @throws TypeError for a setting of a magnetic point group or of a group with translations.
    * @example
@@ -1110,19 +1207,22 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
   }
 
   /**
-   * The form of a tensor under the group in this setting, in the Cartesian frame of
-   * {@link Setting.cartesianOperations}; computed once by the crate. A crystal class takes a
-   * {@link TensorSpec}, time-even; a magnetic point group a {@link MagneticTensorSpec}, whose
-   * time-odd tensor changes sign under an operation with time reversal.
+   * The form of a property tensor under a crystal class or a magnetic point group in this setting:
+   * which components vanish, which are equal or related, and which are independent.
    *
-   * @throws TypeError for a setting of a family without tensor forms, or a specification of
-   * another kind than the group takes.
+   * The components refer to the Cartesian frame of {@link Setting.cartesianOperations}. A crystal
+   * class takes a {@link TensorSpec}, a magnetic point group a {@link MagneticTensorSpec}, which
+   * tells whether the tensor is time-even or time-odd: a time-odd tensor changes sign under an
+   * operation with time reversal.
+   *
+   * @throws TypeError for a setting of a group of the plane, of the line or with translations, or
+   * for a specification of the other kind.
    * @example
    * ```ts
    * import { CrystalClass, TensorSpec } from 'symcrys';
    *
-   * // The photoelastic p_ijkl of m-3 has 4 independent components, p11, p12, p13 and p44 (ITC
-   * // Vol. D § 1.1.4.10.6.7, p. 29).
+   * // The photoelastic p_ijkl of m-3 has 4 independent components, p11, p12, p13 and
+   * // p44.
    * const p = new TensorSpec('Four', 'Polar', 'SymmetricPairs');
    * CrystalClass.of('m-3').standardSetting().tensorForm(p).parameters().length; // => 4
    * ```
@@ -1130,7 +1230,7 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
    * ```ts
    * import { MagneticPointGroup, MagneticTensorProperty } from 'symcrys';
    *
-   * // The magnetoelectric α_ij of 4/m'm'm': α11 = α22 and α33 (ITC Vol. D Table 1.5.8.1, p. 139).
+   * // The magnetoelectric α_ij of 4/m'm'm': α11 = α22 and α33.
    * const alpha = MagneticTensorProperty.spec('Magnetoelectric');
    * MagneticPointGroup.of("4/m'm'm'").standardSetting().tensorForm(alpha).parameters(); // => [[0, 0], [2, 2]]
    * ```
@@ -1138,6 +1238,7 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
   tensorForm(this: Setting<CrystalClass>, spec: TensorSpec): TensorForm;
   tensorForm(this: Setting<MagneticPointGroup>, spec: MagneticTensorSpec): TensorForm;
   tensorForm(this: Setting<CrystalClass | MagneticPointGroup>, spec: TensorSpec | MagneticTensorSpec): TensorForm {
+    // The components of the examples: ITC Vol. D § 1.1.4.10.6.7, p. 29; Table 1.5.8.1, p. 139.
     const operation = 'Setting.tensorForm';
     this.#of(SPACE_FAMILIES, operation);
     // A specification of the other kind than the group takes is refused by the native module, as
@@ -1151,11 +1252,10 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
   }
 
   /**
-   * The family group F of a magnetic point group, its crystal class, and the map onto it,
-   * (W, θ) ↦ W, time reversal dropped (ITA 2016 § 3.6.2.1, p. 852): the setting of F in the same
-   * frame, and for each operation of the magnetic group the operation of F it is mapped onto.
+   * The family group F of the magnetic group, time reversal dropped from its operations, and which
+   * of its operations each operation of the magnetic group becomes.
    *
-   * @throws TypeError for a setting of a group of another family.
+   * @throws TypeError for a setting of a group without time reversal.
    * @example
    * ```ts
    * import { MagneticPointGroup } from 'symcrys';
@@ -1173,17 +1273,18 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
   }
 
   /**
-   * The unitary subgroup D of a magnetic point group, its operations without time reversal,
-   * identified as a crystal class with the change of basis that carries its standard setting onto
-   * them: D of a white or a grey group is its class, D of a black-and-white group F(D) a subgroup
-   * of index 2 (ITA 2016 § 3.6.2.1, p. 852).
+   * The subgroup of the operations without time reversal, identified: its group, and the change of
+   * basis from the standard setting of that group to the axes of this setting.
    *
-   * @throws TypeError for a setting of a group of another family.
+   * Of a white or a grey group it is the crystal class, of a black-and-white group a subgroup with
+   * half of the operations, on axes that need not be those of one of its settings.
+   *
+   * @throws TypeError for a setting of a group without time reversal.
    * @example
    * ```ts
    * import { MagneticPointGroup } from 'symcrys';
    *
-   * // 4'/mmm' = D4h(D2h): D = mmm (ITC Vol. D Table 1.5.2.3, p. 111).
+   * // The operations of 4'/mmm' without time reversal are those of mmm.
    * const d = MagneticPointGroup.of("4'/mmm'").standardSetting().unitarySubgroup();
    * [d.key().toString(), d.correspondence().length]; // => ['mmm', 8]
    * ```
@@ -1197,9 +1298,10 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
   }
 
   /**
-   * The text form: the full symbol, followed after a comma by a qualifier exactly where the full
-   * symbol alone names another setting, which {@link Setting.parse} reads back as the same
-   * setting.
+   * The text of the setting: its full symbol, followed after a comma by the axes where the symbol
+   * alone names another setting, such as `3 2, rhombohedral axes`.
+   *
+   * {@link Setting.parse} reads it back as the same setting.
    *
    * @example
    * ```ts
@@ -1213,8 +1315,8 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
   }
 
   /**
-   * The JSON form, the text of the setting, which {@link Setting.fromJSON} reads in the family
-   * of its key.
+   * The JSON form, the text of the setting, which {@link Setting.fromJSON} reads in the family of
+   * its key.
    *
    * @example
    * ```ts
@@ -1228,8 +1330,7 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
   }
 
   /**
-   * Whether the two are the same setting: the same key, compared by `===`, and the same number.
-   * Settings of groups of different families never are.
+   * Whether the two are the same setting: the same group, and the same number.
    *
    * @throws TypeError where `other` is no `Setting`.
    * @example
@@ -1300,13 +1401,12 @@ function familyGroupMapOf(data: Float64Array): FamilyGroupMap<Exclude<CatalogueK
 }
 
 /**
- * The family group F of a magnetic group and the map onto it, (W, θ) ↦ W: the setting of F in the
- * frame of the magnetic group, and for each operation of the magnetic group, in its order, the
- * 0-based index of the operation of that setting it is mapped onto. `F` is the type of the key of
- * F. A result that holds the data the crate gave.
+ * The family group F of a magnetic group, time reversal dropped from its operations, and for each
+ * operation of the magnetic group the operation of F that it becomes.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/struct.FamilyGroupMap.html | FamilyGroupMap}
- * of the crate.
+ * That of a magnetic point group is its crystal class: `4/mmm` of `4'/mmm'`, `4` of the grey group
+ * `41'`. Given by {@link Setting.familyGroupMap}.
+ *
  * @example
  * ```ts
  * import { MagneticPointGroup } from 'symcrys';
@@ -1331,7 +1431,7 @@ export class FamilyGroupMap<F extends Exclude<CatalogueKey, BlackWhitePointGroup
 
   /**
    * Reads the JSON form that {@link FamilyGroupMap.toJSON} writes, `{ setting, correspondence }`,
-   * in the family `type` of F: the setting as its JSON form.
+   * where `type` is the family of the family group, such as `CrystalClass`.
    *
    * @throws TypeError where `type` is no class of keys of a family group of a magnetic family or
    * `json` no object of the fields of their types; a `RangeError` for an index of no operation of
@@ -1367,8 +1467,7 @@ export class FamilyGroupMap<F extends Exclude<CatalogueKey, BlackWhitePointGroup
   }
 
   /**
-   * The setting of the family group F in the frame of the magnetic group: the one with its
-   * operations, time reversal dropped.
+   * The setting of the family group on the axes of the magnetic group.
    *
    * @example
    * ```ts
@@ -1383,9 +1482,11 @@ export class FamilyGroupMap<F extends Exclude<CatalogueKey, BlackWhitePointGroup
 
   /**
    * For each operation of the magnetic group, in its order, the 0-based index of the operation of
-   * {@link FamilyGroupMap.setting} it is mapped onto: operation k itself for a white or
-   * black-and-white group; for a grey group, which lists the operations of F and then the same
-   * ones with time reversal, both onto the one of F.
+   * {@link FamilyGroupMap.setting} that it becomes.
+   *
+   * In a white or black-and-white group, operation k becomes operation k. A grey group lists the
+   * operations without time reversal first and then the same ones with it, so that two of its
+   * operations become one.
    *
    * @example
    * ```ts
@@ -1399,8 +1500,8 @@ export class FamilyGroupMap<F extends Exclude<CatalogueKey, BlackWhitePointGroup
   }
 
   /**
-   * The JSON form: the setting as its JSON form and the correspondence, which
-   * {@link FamilyGroupMap.fromJSON} reads in the family of F.
+   * The JSON form: the setting as its text and the correspondence, which
+   * {@link FamilyGroupMap.fromJSON} reads.
    *
    * @example
    * ```ts

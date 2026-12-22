@@ -49,10 +49,11 @@ import { Setting, settingOf } from './setting.js';
 import { GIVEN, describe, given, instance, jsonObject, optional, sameNumbers, sameOptional, samePoint, typed } from './values.js';
 
 /**
- * A point given by its coordinates: exact where every coordinate is a `Rational`, in floating
- * point where every coordinate is a number.
+ * A point, given by its coordinates in the basis of a setting or of a group.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/trait.Point.html | Point} of the crate.
+ * It is exact, an array of {@link Rational}s, or in floating point, an array of numbers, and then
+ * decided within a tolerance.
+ *
  * @example
  * ```ts
  * import { Rational } from 'symcrys';
@@ -65,11 +66,11 @@ import { GIVEN, describe, given, instance, jsonObject, optional, sameNumbers, sa
 export type Point = readonly Rational[] | readonly number[];
 
 /**
- * A direction a point group acts on: a lattice direction `[uvw]` or a face (hkl); in the plane a
- * lattice direction `[uv]` or an edge (hk).
+ * A lattice direction or a face, {@link Uvw} or {@link Hkl}; in the plane a direction `[uv]` or an
+ * edge (hk).
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/trait.Direction.html | Direction} of the
- * crate.
+ * Its indices are not reduced, nor are those of its images: `[220]` is not `[110]`.
+ *
  * @example
  * ```ts
  * import { Hkl, Uvw } from 'symcrys';
@@ -82,9 +83,13 @@ export type Point = readonly Rational[] | readonly number[];
 export type Direction = Uvw | Hkl;
 
 /**
- * A site that a group acts on: a lattice direction, a face or a point.
+ * What a group acts on: a lattice direction {@link Uvw}, a face {@link Hkl}, or a point given by
+ * its coordinates.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/trait.Site.html | Site} of the crate.
+ * Site symmetry and orbits are asked of it. A point is exact, an array of {@link Rational}s, or in
+ * floating point, an array of numbers, which is also a direction in Cartesian coordinates where a
+ * {@link CartesianGroup} is asked.
+ *
  * @example
  * ```ts
  * import { Hkl } from 'symcrys';
@@ -230,14 +235,13 @@ function operationFromJSON(json: unknown): PointOrAffineOp | AnyCartesianOp {
 }
 
 /**
- * The site symmetry of a site under a group: the site set onto its symmetry element, the
- * 0-based indices of the operations that fix it, the site-symmetry group, the lattice
- * translation of each operation, the multiplicity and whether the site lies in the general
- * position. `X` is the type of the site, a lattice direction, a face or a point; `O` that of the
- * operations of the group asked. A result that holds the data the crate gave.
+ * The site symmetry of a direction, a face or a point under a group: which operations leave it
+ * unchanged, the group they form, and the number of equivalent sites.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/struct.SiteSymmetry.html | SiteSymmetry} of
- * the crate.
+ * Given by {@link Setting.siteSymmetry}, {@link PointGroupMap.siteSymmetry},
+ * {@link AffineGroup.siteSymmetry} and {@link CartesianGroup.siteSymmetry}. `X` is the type of the
+ * site and `O` that of the operations of the group.
+ *
  * @example
  * ```ts
  * import { CrystalClass, Hkl } from 'symcrys';
@@ -249,10 +253,11 @@ function operationFromJSON(json: unknown): PointOrAffineOp | AnyCartesianOp {
  */
 export class SiteSymmetry<X extends Site, O> {
   /**
-   * The site set onto its symmetry element: a lattice direction, a face and an exact point as
-   * given, but a point under a group with translations modulo the lattice, its periodic
-   * coordinates in [0, 1); a point in floating point set onto the symmetry element it lies on
-   * within the tolerance; a Cartesian direction as the unit vector set onto its element.
+   * The site itself: a direction or a face as it was given, a point in a group with translations as
+   * its translate in the cell, with coordinates along the lattice in [0, 1).
+   *
+   * A point in floating point is the one moved onto the symmetry element it lies on within the
+   * tolerance; a direction in Cartesian coordinates is moved alike, and a unit vector.
    *
    * @example
    * ```ts
@@ -266,9 +271,11 @@ export class SiteSymmetry<X extends Site, O> {
   readonly site: X;
 
   /**
-   * The 0-based indices of the operations that fix the site, ascending, in the operations of the
-   * group asked: `operations()` of a {@link Setting} and of a {@link PointGroupMap},
-   * {@link AffineGroup.reducedOperations} and {@link CartesianGroup.exactOperations}.
+   * The operations that leave the site unchanged: their indices, counted from 0 and ascending.
+   *
+   * They count in the list of the operations of the group asked: {@link Setting.operations},
+   * {@link PointGroupMap.operations}, {@link AffineGroup.reducedOperations} or
+   * {@link CartesianGroup.exactOperations}.
    *
    * @example
    * ```ts
@@ -280,9 +287,12 @@ export class SiteSymmetry<X extends Site, O> {
   readonly operations: readonly number[];
 
   /**
-   * The site-symmetry group, in the order of {@link SiteSymmetry.operations}: of a direction
-   * and of a point under a point group the operations themselves, of a point under a group with
-   * translations each operation (W, w) with its lattice translation, (W, w + t).
+   * The site-symmetry group: the operations that leave the site unchanged, in the order of
+   * {@link SiteSymmetry.operations}.
+   *
+   * In a group with translations each is taken with the lattice translation that brings the point
+   * back ({@link SiteSymmetry.translations}), so that it leaves the point itself unchanged, not
+   * only modulo the lattice.
    *
    * @example
    * ```ts
@@ -294,8 +304,10 @@ export class SiteSymmetry<X extends Site, O> {
   readonly group: readonly O[];
 
   /**
-   * The lattice translation of each operation, in the same order, that makes it fix the site:
-   * zero for a direction and under a point group.
+   * For each operation, in the same order, the lattice translation that brings the image of the
+   * point back onto it: t with W·x + w + t = x.
+   *
+   * It is zero for a direction or a face, and in a point group.
    *
    * @example
    * ```ts
@@ -310,8 +322,11 @@ export class SiteSymmetry<X extends Site, O> {
   readonly translations: readonly (readonly number[])[];
 
   /**
-   * The number of sites equivalent to it: the order of the group divided by the order of the
-   * site symmetry.
+   * The number of equivalent sites, the length of the orbit: the order of the group divided by that
+   * of the site symmetry.
+   *
+   * In a group with translations it counts the points in one cell, in a frieze group those in one
+   * period a.
    *
    * @example
    * ```ts
@@ -323,8 +338,8 @@ export class SiteSymmetry<X extends Site, O> {
   readonly multiplicity: number;
 
   /**
-   * Whether the site lies in the general position: every operation of its site symmetry is the
-   * identity.
+   * Whether the site is in general position: only the identity leaves it unchanged, in a grey group
+   * also the identity combined with time reversal, 1′.
    *
    * @example
    * ```ts
@@ -357,20 +372,14 @@ export class SiteSymmetry<X extends Site, O> {
   }
 
   /**
-   * Reads the JSON form that {@link SiteSymmetry.toJSON} writes: the fields, the site as the
-   * JSON form of its class, which `siteType` names, or of a point, its coordinates as numbers or
-   * as JSON forms of `Rational`s; the operations of the group as the JSON forms of `SymOp`, or of
-   * `CartesianOp` for the site symmetry of a Cartesian direction.
+   * Reads the JSON form that {@link SiteSymmetry.toJSON} writes: the fields, with the class of a
+   * direction or a face in `siteType`.
    *
    * @throws TypeError where `json` is no object of the fields of their types, or the operations of
-   * the group are of different kinds; a `RangeError` for a site that the crate never gives (a
-   * direction or a Cartesian direction that is the zero vector, a point of another number of
-   * coordinates than 1, 2 or 3 or with one that is not finite), parts that the crate never gives
-   * together (operations of another dimension than the site, affine operations in the group of a
-   * direction, a translation not zero under a point group, Cartesian operations of a site that is
-   * no Cartesian direction, lists of different lengths, an empty group), a negative index, indices
-   * of the operations not ascending, each once, and a multiplicity below 1; a {@link SymcrysError}
-   * of the kind `Overflow` for an integer beyond ±(2⁵³ − 1); the errors of {@link Uvw.fromJSON},
+   * the group are of different kinds; a `RangeError` for fields that cannot be those of a site
+   * symmetry, such as the zero vector as a direction, operations of another dimension than the
+   * site, lists of different lengths, or indices that are not ascending; a {@link SymcrysError} of
+   * the kind `Overflow` for an integer beyond ±(2⁵³ − 1); the errors of {@link Uvw.fromJSON},
    * {@link Hkl.fromJSON}, {@link Rational.fromJSON}, {@link SymOp.fromJSON} and
    * {@link CartesianOp.fromJSON}.
    * @example
@@ -468,27 +477,20 @@ export class SiteSymmetry<X extends Site, O> {
   }
 
   /**
-   * The point group of the site-symmetry group: its linear parts, identified as a point group of
-   * the catalogue of the dimension of the site, with the change of basis (P, 0) that carries its
-   * standard setting onto them, and the correspondence, in the order of
-   * {@link SiteSymmetry.group}. Of a point of a group with translations the point group acts
-   * about the point (ITA 2016 § 1.3.3.1, p. 28); that of a site of a frieze group is a plane point
-   * group.
+   * The point group of the site symmetry, identified, with the change of basis from its standard
+   * setting.
    *
-   * Of a Cartesian direction under a Cartesian group, the operations of the site-symmetry group
-   * as their {@link CartesianGroup} identifies them ({@link CartesianGroup.pointGroup}), with the
-   * orientation that turns the standard setting onto them; `undefined` for a group that is not
-   * crystallographic.
+   * That of a face is the point group of the surface with this face, and its tensors are those of
+   * the surface; in a magnetic crystal it is a magnetic point group: `m'm'2` for the surface (001)
+   * of `m'm'm`. That of a point in a group with translations is the group of the linear parts,
+   * which acts about the point. Of a direction in Cartesian coordinates it is a
+   * {@link CartesianIdentified}, with the orientation of the group, or `undefined` where the group
+   * is no crystallographic point group.
    *
-   * Operations with time reversal give a magnetic point group, white, grey or black-and-white, the
-   * time reversal of each operation kept: the magnetic point group of a face (hkl) of a magnetic
-   * crystal, whose tensor forms are those of the surface.
-   *
-   * @throws a {@link SymcrysError} of the kind `NotGroup` or `OrderExceeded` for a site
-   * symmetry, read from a JSON form, whose linear parts are no group, and the errors of the
-   * constructor of {@link CartesianGroup} for Cartesian operations that are none; a `RangeError`
-   * for operations of the line or the plane with time reversal, of which the crate has no
-   * magnetic family.
+   * @throws a {@link SymcrysError} of the kind `NotGroup` or `OrderExceeded` for a site symmetry,
+   * read from a JSON form, whose operations form no group, and the errors of the constructor of
+   * {@link CartesianGroup} for Cartesian ones; a `RangeError` for operations with time reversal of
+   * the plane or the line, whose magnetic point groups the package does not hold.
    * @example
    * ```ts
    * import { CrystalClass, Hkl } from 'symcrys';
@@ -501,7 +503,7 @@ export class SiteSymmetry<X extends Site, O> {
    * ```ts
    * import { PlaneGroup, Rational } from 'symcrys';
    *
-   * // The point 1/2,0 of p4mm, the position c of site symmetry 2mm. (ITA 2016, p. 186.)
+   * // The point 1/2,0 of p4mm, the position c of site symmetry 2mm.
    * const half = new Rational(1, 2);
    * PlaneGroup.of('p4mm').standardSetting().siteSymmetry([half, Rational.ZERO]).pointGroup().key().toString(); // => '2mm'
    * ```
@@ -509,7 +511,7 @@ export class SiteSymmetry<X extends Site, O> {
    * ```ts
    * import { CrystalClass } from 'symcrys';
    *
-   * // The direction [110] of m-3m has the site symmetry mm2 (ITA 2016 Table 3.2.3.2, p. 769).
+   * // The direction [110] of m-3m has the site symmetry mm2.
    * const site = CrystalClass.of('m-3m').standardSetting().cartesianGroup().siteSymmetry([1, 1, 0]);
    * site.pointGroup()?.key().toString(); // => 'mm2'
    * ```
@@ -594,9 +596,8 @@ export class SiteSymmetry<X extends Site, O> {
   }
 
   /**
-   * The JSON form: the fields, the site of a direction as the JSON form of its class, which
-   * `siteType` names, that of a point as its coordinates, which {@link SiteSymmetry.fromJSON}
-   * reads.
+   * The JSON form: the fields, with the class of a direction or a face in `siteType`, which
+   * {@link SiteSymmetry.fromJSON} reads.
    *
    * @example
    * ```ts
@@ -665,12 +666,12 @@ export function orbitOf(type: SiteType, data: Float64Array): readonly OrbitEntry
 }
 
 /**
- * An entry of the orbit of a site: the image, and the 0-based indices of the operations that
- * map the given site onto it, ascending. `X` is the type of the site. A result that holds the
- * data the crate gave.
+ * One member of the orbit of a direction, a face or a point: an image of it, and the operations
+ * that map it there.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/struct.OrbitEntry.html | OrbitEntry} of the
- * crate.
+ * Given by {@link Setting.orbit}, {@link PointGroupMap.orbit}, {@link AffineGroup.orbit} and
+ * {@link CartesianGroup.orbit}. `X` is the type of the site.
+ *
  * @example
  * ```ts
  * import { CrystalClass, Hkl } from 'symcrys';
@@ -681,8 +682,8 @@ export function orbitOf(type: SiteType, data: Float64Array): readonly OrbitEntry
  */
 export class OrbitEntry<X> {
   /**
-   * The image, of a lattice direction or a face exactly as the operations give it; of a point
-   * under a group with translations modulo the lattice, its periodic coordinates in [0, 1).
+   * The image: of a direction or a face with its indices not reduced, of a point in a group with
+   * translations its translate in the cell, with coordinates along the lattice in [0, 1).
    *
    * @example
    * ```ts
@@ -695,8 +696,8 @@ export class OrbitEntry<X> {
   readonly image: X;
 
   /**
-   * The 0-based indices of the operations that map the given site onto the image, ascending, in
-   * the operations of the group asked, as those of {@link SiteSymmetry.operations}.
+   * The operations that map the given site onto the image: their indices, counted from 0 and
+   * ascending, in the same list as {@link SiteSymmetry.operations}.
    *
    * @example
    * ```ts
@@ -717,16 +718,14 @@ export class OrbitEntry<X> {
   }
 
   /**
-   * Reads the JSON form that {@link OrbitEntry.toJSON} writes: the image as the JSON form of its
-   * class, which `imageType` names, or of a point, its coordinates as numbers or as JSON forms of
-   * `Rational`s; and the operations.
+   * Reads the JSON form that {@link OrbitEntry.toJSON} writes: the image, with the class of a
+   * direction or a face in `imageType`, and the operations.
    *
-   * @throws TypeError where `json` is no object of the fields of their types; a `RangeError` for an
-   * image that the crate never gives (a direction that is the zero vector, a point of another
-   * number of coordinates than 1, 2 or 3 or with one that is not finite), no operations, a negative
-   * index or indices not ascending, each once; a {@link SymcrysError} of the kind `Overflow` for an
-   * index beyond ±(2⁵³ − 1); the errors of {@link Uvw.fromJSON}, {@link Hkl.fromJSON} and
-   * {@link Rational.fromJSON}.
+   * @throws TypeError where `json` is no object of the fields of their types; a `RangeError` for
+   * fields that cannot be those of an entry, such as the zero vector as a direction, a coordinate
+   * that is not finite, no operations, or indices that are not ascending; a {@link SymcrysError} of
+   * the kind `Overflow` for an integer beyond ±(2⁵³ − 1); the errors of {@link Uvw.fromJSON},
+   * {@link Hkl.fromJSON} and {@link Rational.fromJSON}.
    * @example
    * ```ts
    * import { OrbitEntry } from 'symcrys';
@@ -751,9 +750,8 @@ export class OrbitEntry<X> {
   }
 
   /**
-   * The JSON form: the image of a direction as the JSON form of its class, which `imageType`
-   * names, that of a point as its coordinates; and the operations, which
-   * {@link OrbitEntry.fromJSON} reads.
+   * The JSON form: the image, with the class of a direction or a face in `imageType`, and the
+   * operations, which {@link OrbitEntry.fromJSON} reads.
    *
    * @example
    * ```ts
@@ -805,13 +803,14 @@ export function identifiedOf<T>(type: Function & { readonly prototype: T }, data
 }
 
 /**
- * A point group identified as a point group of the catalogue: its key, the setting whose
- * operations the operations identified are, the change of basis (P, 0) that carries the standard
- * setting onto them, and the correspondence of the operations. `K` is the type of the key. A
- * result that holds the data the crate gave.
+ * The point group that a list of point operations makes, with the change of basis that carries its
+ * standard setting onto them.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/struct.Identified.html | Identified} of the
- * crate.
+ * It names the point group of a group with translations ({@link AffineGroup.pointGroup}), of a site
+ * ({@link SiteSymmetry.pointGroup}) or of the operations without time reversal of a magnetic group
+ * ({@link Setting.unitarySubgroup}). Operations that carry time reversal have a magnetic point
+ * group. `K` is the class of the group. Immutable.
+ *
  * @example
  * ```ts
  * import { CrystalClass, Hkl } from 'symcrys';
@@ -881,7 +880,7 @@ export class Identified<K extends PointGroupKey> {
   }
 
   /**
-   * The point group of the catalogue.
+   * The point group.
    *
    * @example
    * ```ts
@@ -896,8 +895,8 @@ export class Identified<K extends PointGroupKey> {
   }
 
   /**
-   * The setting whose operations the operations identified are; `undefined` for operations that
-   * are those of the group in another basis of the lattice.
+   * The setting whose operations they are, matrix and time reversal; `undefined` where they are
+   * those of the group on other axes, such as the reflection y, x of the plane.
    *
    * @example
    * ```ts
@@ -911,8 +910,16 @@ export class Identified<K extends PointGroupKey> {
   }
 
   /**
-   * The change of basis (P, 0) that carries the standard setting onto the operations identified;
-   * the identity where they are those of the standard setting.
+   * A change of basis (P, 0) that carries the operations of the standard setting onto those
+   * identified: each is P⁻¹WP for an operation W of the standard setting, with the same time
+   * reversal ({@link SymOp.transformed}).
+   *
+   * Where they are the operations of a {@link Identified.setting}, it is the change of that setting
+   * from the standard one ({@link Setting.changeFromStandard}), the identity for the standard
+   * setting itself. Otherwise it leads from the smallest cell of the form of the standard setting,
+   * for a cubic group with a primitive basis of the lattice F the cubic cell; the columns of P⁻¹
+   * are its basis vectors, lattice vectors, in the basis of the operations. The change is not
+   * unique; the full rule is stated in the conventions, "Groups of a list of operations".
    *
    * @example
    * ```ts
@@ -926,8 +933,13 @@ export class Identified<K extends PointGroupKey> {
   }
 
   /**
-   * For each operation identified, in its order, the 0-based index of the operation of the
-   * standard setting that the change carries onto it.
+   * For each operation identified, in its order, the index of the operation of the standard setting
+   * that the change carries onto it, counted from 0.
+   *
+   * The operations are for {@link AffineGroup.pointGroup} those of the
+   * {@link AffineGroup.pointGroupMap}, for {@link SiteSymmetry.pointGroup} those of the
+   * {@link SiteSymmetry.group} of the site, and for {@link Setting.unitarySubgroup} the operations
+   * of the setting without time reversal, each in its order.
    *
    * @example
    * ```ts

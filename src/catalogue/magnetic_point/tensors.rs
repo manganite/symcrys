@@ -21,14 +21,16 @@ impl TensorFamily<Magnetic> for MagneticPointGroup {
 }
 
 impl MagneticPointGroup {
-    /// Whether the group allows the property. It does not depend on the setting.
+    /// Whether a crystal of the group can have the property, time-even or time-odd, such as
+    /// ferromagnetism: whether its symmetry leaves a component of the tensor of the property
+    /// different from zero. It is the same in every setting.
     #[must_use]
     pub fn allows_property(self, property: MagneticTensorProperty) -> bool {
         self.allowed_properties().contains(&property)
     }
 
-    /// The properties the group allows, in the order of [`MagneticTensorProperty::ALL`]; computed
-    /// once.
+    /// The tensor properties that a crystal of the group can have, in the order of
+    /// [`MagneticTensorProperty::ALL`].
     #[must_use]
     pub fn allowed_properties(self) -> &'static [MagneticTensorProperty] {
         Self::allowed_properties_of(self)

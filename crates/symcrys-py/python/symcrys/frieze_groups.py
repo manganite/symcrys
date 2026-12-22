@@ -1,7 +1,5 @@
-"""The 7 frieze groups (ITC Vol. E, 2nd ed., 2010, Part 2, pp. 32–38): groups of two dimensions
-whose translations are those of a line, in the one setting the tables print, (ab).
-
-The crate's module ``frieze_groups``: <https://docs.rs/symcrys/latest/symcrys/frieze_groups/index.html>.
+"""The 7 frieze groups, the symmetry groups of patterns of the plane that repeat along one direction
+only.
 
 >>> from symcrys.frieze_groups import FriezeGroup
 >>> FriezeGroup("p2mg")
@@ -29,15 +27,24 @@ FriezeGroupSymbol: TypeAlias = (
 
 @_own_methods
 class FriezeGroup(_AffineGroupKey):
-    """A frieze group: one of the 7, in the order and with the numbers of ITC Vol. E (2nd ed.,
-    2010), Part 2. A member is named after the symbol of the group in the setting (ab), and its
-    value is that symbol; the class makes the member from any text that the crate reads as a
-    frieze group (``p2``, in common use for ``p211``, as well), and ``str()`` writes its symbol.
+    """One of the 7 frieze groups, the symmetry groups of patterns of the plane that repeat along
+    one direction only.
 
-    Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
-    value that is no `str`.
+    The pattern repeats along a, and along b not at all. After the lattice letter, the symbol gives
+    the rotation, the symmetry normal to a, and that normal to b: ``p1m1`` has mirror lines normal
+    to a, ``p11m`` one along a. Operations, Wyckoff positions and the asymmetric unit are asked of
+    its one setting (`standard_setting`).
 
-    The crate's ``FriezeGroup``: <https://docs.rs/symcrys/latest/symcrys/frieze_groups/enum.FriezeGroup.html>.
+    Made from its symbol, ``FriezeGroup("p2mg")``, white space anywhere, letters in lower case;
+    ``p2`` is read as ``p211``. Each of the seven symbols is also read with the subscript a at its
+    lattice letter, which names the direction of the translations: ``pa2mg`` is ``p2mg``. A member
+    is named after the symbol, its lattice letter in upper case (``P2mg``); ``<`` orders the groups
+    by their number.
+
+    Raises `ParseError` for a text that is no symbol of a frieze group and `TypeError` for a value
+    that is no `str`.
+
+    Printed source: ITC Vol. E, 2nd ed. (2010), Part 2 (pp. 32–38), the tables of the 7 groups.
 
     >>> FriezeGroup("p11m") is FriezeGroup.P11m
     True
@@ -59,8 +66,7 @@ class FriezeGroup(_AffineGroupKey):
     P2mg = "p2mg"
 
     def crystal_system(self) -> PlaneCrystalSystem:
-        """The crystal system of the plane (ITC Vol. E Table 1.2.1.3, p. 6), that of its point
-        group: rectangular with a reflection or glide reflection, oblique otherwise.
+        """The crystal system: rectangular with a reflection or glide reflection, oblique otherwise.
 
         >>> FriezeGroup.P11g.crystal_system()
         <PlaneCrystalSystem.Rectangular: 'rectangular'>

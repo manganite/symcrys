@@ -226,23 +226,16 @@ pub(crate) fn orbit<const N: usize, T: TimeReversal, W: TranslationPart<N>, P>(
 }
 
 impl<const N: usize> AffineGroup<N> {
-    /// The site symmetry of a point ([`Point`]), with indices into
-    /// [`reduced_operations`](Self::reduced_operations). The site symmetry of a lattice direction
-    /// or a face is asked of the point group ([`point_group_map`](Self::point_group_map)).
+    /// The site symmetry of a point: the operations of the group that map it onto itself or onto a
+    /// lattice translate.
     ///
-    /// - An exact point ([`Vector<Rational, N>`]): the elements that map it onto itself modulo
-    ///   ℤᴺ, each with the lattice translation that makes it fix the point, decided exactly.
-    /// - A point in floating point ([`Vector<f64, N>`]): set onto the fixed set of the
-    ///   site-symmetry group of the highest order (a rotation point, a mirror line, a point where
-    ///   elements meet) whose distance to it, per coordinate modulo the lattice, is below the
-    ///   tolerance [`EPSILON`](crate::EPSILON) ([`site_symmetry_with`](Self::site_symmetry_with)),
-    ///   the site symmetry being that of the point there (`docs/conventions.md`, "Points in
-    ///   floating point"). Of sets of site-symmetry groups of equal order the nearest, where
-    ///   equally near the one whose point the given one is set onto is nearer in the Euclidean norm
-    ///   of the lattice coordinates, then the one whose point is least, compared from the first
-    ///   coordinate. Every decision is exact for the numbers given, as for a setting of a group
-    ///   with translations
-    ///   ([`Setting::site_symmetry_with`](crate::catalogue::Setting::site_symmetry_with)).
+    /// An exact point, a [`Vector<Rational, N>`], is decided exactly. A point in floating point is
+    /// first moved onto the most special position within a tolerance: a rotation point rather than
+    /// a mirror line through it, and of equally special positions the nearest. The tolerance, here
+    /// 10⁻⁵ ([`EPSILON`](crate::EPSILON)), bounds the difference of each coordinate;
+    /// [`site_symmetry_with`](Self::site_symmetry_with) takes another. The indices of the
+    /// operations count in [`reduced_operations`](Self::reduced_operations). A lattice direction or
+    /// a face is asked of [`point_group_map`](Self::point_group_map).
     ///
     /// ```
     /// use symcrys::{AffineGroup, AffineOp, Matrix, NonMagnetic, Rational, Vector};
@@ -262,25 +255,30 @@ impl<const N: usize> AffineGroup<N> {
     ///
     /// # Errors
     ///
-    /// [`Error::NotFinite`] for a coordinate in floating point that is not finite;
-    /// [`Error::Overflow`] where a lattice translation of the site symmetry does not fit.
+    /// [`Error::NotFinite`] for a coordinate that is not finite; [`Error::Overflow`] where a
+    /// lattice translation of the site symmetry does not fit.
+    // Of sets of site-symmetry groups of equal order the nearest, where equally near the one whose
+    // point is nearer in the Euclidean norm of the lattice coordinates, then the one whose point is
+    // least (`docs/conventions.md`, "Points in floating point"). Every decision is exact for the
+    // numbers given.
     pub fn site_symmetry<P: Point<N>>(&self, point: P) -> Result<SiteSymmetry<P, AffineOp<N>>> {
         crate::error::named("AffineGroup::site_symmetry", || {
             point.site_symmetry_in_group(self, Tolerance::default())
         })
     }
 
-    /// The orbit of a point ([`Point`]), with indices into
-    /// [`reduced_operations`](Self::reduced_operations): one entry per left coset g·H of its site
-    /// symmetry H, in the order of the elements g, each with the image in [0, 1)ᴺ of the point
-    /// (set onto its element first, for a point in floating point, as
-    /// [`site_symmetry`](Self::site_symmetry) sets it) and the elements of the coset; the images
-    /// are exact, converted to `f64` only at the end. The orbit of a lattice direction or a face
-    /// is asked of the point group ([`point_group_map`](Self::point_group_map)).
+    /// The orbit of a point: all points that the group makes of it, modulo the lattice, each with
+    /// the operations that carry the point onto it.
+    ///
+    /// There is one entry for each point, its coordinates in [0, 1), in the order in which the
+    /// operations of [`reduced_operations`](Self::reduced_operations) first reach it. A point in
+    /// floating point is first moved as [`site_symmetry`](Self::site_symmetry) moves it. The orbit
+    /// of a lattice direction or a face is asked of [`point_group_map`](Self::point_group_map).
     ///
     /// # Errors
     ///
-    /// As [`site_symmetry`](Self::site_symmetry); [`Error::Overflow`] where an image does not fit.
+    /// As [`site_symmetry`](Self::site_symmetry), and [`Error::Overflow`] for an image that does
+    /// not fit.
     pub fn orbit<P: Point<N>>(&self, point: P) -> Result<Vec<OrbitEntry<P>>> {
         crate::error::named("AffineGroup::orbit", || {
             point.orbit_in_group(self, Tolerance::default())

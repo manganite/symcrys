@@ -16,25 +16,21 @@ use crate::group::{Group, PointLaw};
 use crate::math::{Matrix, Rational};
 use crate::op::{Magnetic, NonMagnetic, PointOp, TimeReversal};
 
-/// The key of a family of point groups: the crystal classes, the magnetic point groups and the
-/// plane point groups. Each family has its dimension, which its operations carry: the operations
-/// of a [`CrystalClass`](crate::crystal_classes::CrystalClass) are
-/// [`PointOp<3>`](crate::PointOp), those of a
-/// [`MagneticPointGroup`](crate::magnetic_point_groups::MagneticPointGroup)
-/// `PointOp<3, Magnetic>` and those of a
-/// [`PlanePointGroup`](crate::plane_point_groups::PlanePointGroup) `PointOp<2>`.
+/// The key of a point group: a [`CrystalClass`](crate::crystal_classes::CrystalClass), a
+/// [`MagneticPointGroup`](crate::magnetic_point_groups::MagneticPointGroup), a
+/// [`PlanePointGroup`](crate::plane_point_groups::PlanePointGroup) or a
+/// [`LinePointGroup`](crate::line_point_groups::LinePointGroup).
 ///
-/// The trait is sealed: the families are those of the crate.
+/// A function generic over it takes a setting of any of these families. Their operations are
+/// [`PointOp`]s of the dimension of the family, those of the magnetic point groups with time
+/// reversal. The trait is sealed: these types alone have it.
 pub trait PointGroupKey: CatalogueKey + sealed::Operations {}
 
 impl<K: PointGroupKey> Setting<K> {
-    /// The restrictions on the parameters of the conventional cell of the setting (ITA 2016 Table
-    /// 2.1.1.1, p. 143): which edges and angles are equal, which angles are fixed, which
-    /// parameters are left to be determined and which angle is conventionally taken non-acute.
-    /// They are those of the conventional coordinate system of the setting, with the unique axis
-    /// of a monoclinic setting (`docs/conventions.md`, "Classifications"); a magnetic point group
-    /// has those of its family group. They are computed from the metric tensors that the
-    /// operations keep.
+    /// What the point group in this setting fixes of the parameters of its conventional cell, and
+    /// what is left to be determined.
+    ///
+    /// A magnetic point group has the restrictions of its family group.
     ///
     /// ```
     /// use symcrys::crystal_classes::CrystalClass;
@@ -60,6 +56,8 @@ impl<K: PointGroupKey> Setting<K> {
     /// assert_eq!(oblique.non_acute_angles, [CellAngle::Gamma]);
     /// # Ok::<(), symcrys::Error>(())
     /// ```
+    // Those of the conventional coordinate system of the setting (`docs/conventions.md`,
+    // "Classifications"), computed from the metric tensors that the operations keep.
     pub fn cell_restrictions<const N: usize, T: TimeReversal>(self) -> CellRestrictions
     where
         K: sealed::Operations<Operation = PointOp<N, T>>,

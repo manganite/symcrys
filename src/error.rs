@@ -12,82 +12,81 @@ use crate::tolerances::{
     WRITTEN_FRACTION_EPSILON, WRITTEN_TRANSLATION_DENOMINATOR, WRITTEN_TRANSLATION_PLACES,
 };
 
-/// The result of a fallible operation of the crate.
+/// The result of a function that can fail: a value, or an [`Error`].
 pub type Result<T> = std::result::Result<T, Error>;
 
-/// Why an operation was refused.
+/// Why a value was refused, one variant per kind of failure, with the data that describe it.
 ///
-/// Each variant names what went wrong and carries the data a caller needs to react to it; the
-/// [`Display`](fmt::Display) form is a sentence for people, which begins with the operation.
-/// Every variant names in `operation` the public method the caller called, as its path, whatever
-/// that method calls inside ([`operation`](Self::operation) reads it); a method of [`SymOp`](crate::SymOp) defined for every operation is
-/// named `SymOp::…` also where it is called through [`PointOp`](crate::PointOp) or
-/// [`AffineOp`](crate::AffineOp).
+/// A program reacts to the variant and reads its fields; the text ([`Display`](fmt::Display)) is a
+/// sentence for people, which says what to pass instead. It begins with the method that was called,
+/// which every variant holds in `operation` ([`operation`](Self::operation)). A method of
+/// [`SymOp`](crate::SymOp) that every operation has is named `SymOp::…` also where it is called
+/// through [`PointOp`](crate::PointOp) or [`AffineOp`](crate::AffineOp). Variants can be added, so
+/// that a `match` needs an arm for others.
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub enum Error {
-    /// An exact result, or a value on the way to it, does not fit the integers of the crate
-    /// (magnitude below 2⁶³).
+    /// An exact result, or a value on the way to it, does not fit: an integer, or the numerator or
+    /// denominator of a fraction, of 2⁶³ or more in magnitude.
     Overflow {
         /// The method the caller called, as its path (`Matrix::checked_mul`).
         operation: &'static str,
     },
-    /// A matrix without inverse where one is needed: its determinant is zero, or, for an integral
-    /// inverse, not `1` or `-1`; a degenerate basis, whose ratio of the determinant to the product
-    /// of the edge lengths is at most
-    /// [`FLAT_CELL_RATIO`].
+    /// A matrix has no inverse where one is needed: its determinant is zero, or, for an inverse of
+    /// integers, not 1 or −1. Or the basis of a cell is degenerate: its edge vectors lie on one
+    /// line or in one plane, or so nearly that V/(abc) is at most 10⁻⁶ ([`FLAT_CELL_RATIO`]).
     Singular {
         /// The method the caller called, as its path (`Matrix::inverse`).
         operation: &'static str,
     },
-    /// A number that is not finite (`inf` or `NaN`) where a finite one is needed.
+    /// A number of the input is not finite, `inf` or `NaN`.
     NotFinite {
         /// The method the caller called, as its path (`LatticeBasis::new`).
         operation: &'static str,
     },
-    /// A floating-point result beyond the range of `f64`: above `f64::MAX` in magnitude, or a
-    /// non-zero value that would underflow to zero.
+    /// A result in floating point lies beyond the range of `f64`: above `f64::MAX` in magnitude, or
+    /// not zero but so small that it is rounded to zero.
     OutOfRange {
         /// The method the caller called, as its path (`LatticeBasis::metric`).
         operation: &'static str,
     },
-    /// The zero vector where a direction is needed.
+    /// The zero vector is given where a direction is needed.
     ZeroVector {
         /// The method the caller called, as its path (`Hkl::zone_axis`).
         operation: &'static str,
     },
-    /// Input outside the domain of an operation, for the reason given.
+    /// The input lies outside what the method takes, for the reason given.
     InvalidInput {
         /// The method the caller called, as its path (`Hkil::new`).
         operation: &'static str,
         /// What is wrong with the input, and how to pass it.
         reason: &'static str,
     },
-    /// A linear part of an operation in the lattice basis whose determinant is not `1` or `-1`, so
-    /// that the operation maps no lattice onto itself.
+    /// The matrix of an operation in the basis of a lattice has a determinant other than 1 and −1,
+    /// so that the operation does not map the lattice onto itself.
     NotUnimodular {
         /// The method the caller called, as its path (`SymOp::new`).
         operation: &'static str,
-        /// The determinant, exactly, in decimal digits (`"0"`, `"-9223372036854775808"`): the
-        /// determinant of a matrix of 64-bit entries can exceed every integer type of the crate.
+        /// The determinant in decimal digits (`"0"`, `"-9223372036854775808"`), exact also where it
+        /// does not fit in an `i64`.
         determinant: String,
     },
-    /// An entry of a change of basis P (and only of P) that is no fraction with a denominator of
-    /// at most `largest_denominator` within the tolerance: P is a change between lattice bases,
-    /// whose entries are fractions such as 1/2 and 1/3. Or an entry that is a third or a sixth
-    /// rounded to two or three places (0.333), farther from it than the tolerance: it may be that
-    /// fraction or the decimal.
+    /// An entry of the matrix P of a change of coordinates, given in floating point, cannot be read
+    /// as a fraction: none with a denominator of at most `largest_denominator` lies within the
+    /// tolerance. Or it is a third or a sixth rounded to two or three decimals (0.333), which may
+    /// be that fraction or the decimal, and lies farther from the fraction than the tolerance.
     NotRational {
         /// The method the caller called, as its path (`CoordinateChange::read`).
         operation: &'static str,
         /// The entry as given.
         entry: f64,
-        /// The tolerance of the call.
+        /// The tolerance.
         tolerance: f64,
-        /// The largest denominator the tolerance admits.
+        /// The largest denominator that is read within this tolerance.
         largest_denominator: i64,
     },
-    /// An entry of a rational matrix that is not an integer where an integer matrix is asked for.
+    /// An entry of a matrix of fractions is not an integer, where a matrix of integers is asked
+    /// for.
     NotInteger {
         /// The method the caller called, as its path (`Matrix::to_integer`).
         operation: &'static str,
@@ -98,16 +97,19 @@ pub enum Error {
         /// The entry.
         entry: Rational,
     },
-    /// A change of coordinates with a shift of origin applied to a point operation, which acts
-    /// about the origin and is changed by a change of basis only.
+    /// A point operation is transformed by a change of coordinates that moves the origin. A point
+    /// operation acts about the origin, so that only a change of basis applies to it.
     NotChangeOfBasis {
         /// The method the caller called, as its path (`PointOp::transformed`).
         operation: &'static str,
     },
-    /// A component of the origin shift of a change of coordinates given in floating point that is
-    /// no fraction written to rounding: a change is exact, and a shift computed from a structure
-    /// is subtracted from the points by the caller. Or one that is a third or a sixth rounded to
-    /// two or three places (0.333): it may be that fraction or the decimal.
+    /// A component of the origin shift of a change of coordinates, given in floating point, cannot
+    /// be read as a fraction: it is not within 10⁻⁹ of one with a denominator of at most 1000. Or
+    /// it is a third or a sixth rounded to two or three decimals (0.333), which may be that
+    /// fraction or the decimal.
+    ///
+    /// A shift that is no fraction, such as one computed from a structure, is subtracted from the
+    /// points instead.
     NotWrittenFraction {
         /// The method the caller called, as its path (`CoordinateChange::read`).
         operation: &'static str,
@@ -116,9 +118,9 @@ pub enum Error {
         /// The component as given.
         value: f64,
     },
-    /// A component of the translation part of an operation given in floating point that is no
-    /// multiple of 1/24, neither exactly nor rounded to three places or more: an operation is
-    /// exact, and any other translation is given as a fraction.
+    /// A component of the translation part of an operation, given in floating point, is no multiple
+    /// of 1/24, neither exactly nor rounded to three decimals or more (0.333 for 1/3). Any other
+    /// translation is given as a fraction.
     NotWrittenTranslation {
         /// The method the caller called, as its path (`AffineOp::read`).
         operation: &'static str,
@@ -127,23 +129,24 @@ pub enum Error {
         /// The component as given.
         value: f64,
     },
-    /// A tolerance that is not finite, not above 0 or not below the bound of its kind.
+    /// A tolerance is not finite, not above 0 or not below the bound of its kind.
     InvalidTolerance {
         /// The method the caller called, as its path (`Tolerance::new`).
         operation: &'static str,
         /// The tolerance as given.
         value: f64,
-        /// The kind of compared object.
+        /// What the tolerance compares: `operations`, `directions`, `points`, `metric tensors` or
+        /// `components of tensors`.
         kind: &'static str,
-        /// The bound of the kind.
+        /// The bound of the kind, which a tolerance must lie below.
         bound: f64,
     },
-    /// A division by zero, and a fraction with the denominator 0 in a text (`x+1/0,y`).
+    /// A division by zero, or a fraction with the denominator 0, also in a text (`x+1/0,y`).
     DivisionByZero {
         /// The method the caller called, as its path (`Rational::checked_div`).
         operation: &'static str,
     },
-    /// Text that does not have the expected form.
+    /// A text does not have the expected form.
     Parse {
         /// The method the caller called, as its path (`CrystalClass::from_str`).
         operation: &'static str,
@@ -152,195 +155,205 @@ pub enum Error {
         /// What the text should have been.
         expected: Cow<'static, str>,
     },
-    /// A list of operations that is not a group, for the reason given.
+    /// A list of operations is not a group, for the reason given.
     NotGroup {
         /// The method the caller called, as its path (`SiteSymmetry::point_group`).
         operation: &'static str,
         /// Why the list is no group.
         group_defect: GroupDefect,
     },
-    /// A group with more elements than the bound of its kind.
+    /// A group has more elements than are accepted, such as the infinite one that a shear
+    /// generates, or one whose operations count several times because their errors are larger than
+    /// the tolerance.
     OrderExceeded {
         /// The method the caller called, as its path (`AffineGroup::new`).
         operation: &'static str,
-        /// The largest order allowed.
+        /// The largest order accepted, 240 for a group given by its operations.
         bound: usize,
     },
-    /// A basis whose metric an operation of a group does not keep within the tolerance: it
-    /// contradicts the restrictions on the cell of the group.
+    /// A cell does not fit the group it is given with: an operation of the group changes its
+    /// lengths or angles by more than the tolerance.
     MetricNotKept {
         /// The method the caller called, as its path (`Setting::wyckoff_distances_with`).
         operation: &'static str,
-        /// The 0-based index of the first such operation of the group.
+        /// The first such operation of the group, counted from 0.
         index: usize,
-        /// The largest entry of `|RᵀR − 1|` for it, `R = B·W·B⁻¹`.
+        /// How much it changes the cell: the largest entry of `|RᵀR − 1|` for the operation R in
+        /// Cartesian coordinates.
         deviation: f64,
     },
-    /// A box that meets more symmetry elements than the bound.
+    /// A box meets more symmetry elements than one call lists, one million; ask for a smaller box.
     SymmetryElementsExceeded {
         /// The method the caller called, as its path (`Setting::symmetry_elements_in`).
         operation: &'static str,
-        /// The number of symmetry elements the box meets;
-        /// [`LARGEST_EXACT_COUNT`](crate::tolerances::LARGEST_EXACT_COUNT) where it is that many
-        /// or more.
+        /// The number of symmetry elements that the box meets, or 2⁵³ − 1
+        /// ([`LARGEST_EXACT_COUNT`](crate::tolerances::LARGEST_EXACT_COUNT)) where there are that
+        /// many or more.
         count: u64,
-        /// The largest number allowed.
+        /// The largest number that one call lists.
         bound: usize,
     },
-    /// A symbol that names more than one group or setting, where one is needed.
+    /// A symbol names more than one group or setting, where one is needed.
     Ambiguous {
         /// The method the caller called, as its path (`CrystalClass::setting_with`).
         operation: &'static str,
         /// The symbol as given.
         input: String,
-        /// What it names: the keys of the groups, or the settings of one group.
+        /// What it names, the groups or the settings; pass one of these.
         candidates: Vec<String>,
     },
-    /// A setting number that the group does not have.
+    /// The group has no setting of the number given.
     UnknownSetting {
         /// The method the caller called, as its path (`CrystalClass::setting`).
         operation: &'static str,
-        /// The number as given, counted from 1.
+        /// The number as given.
         number: usize,
         /// The number of settings of the group, numbered from 1.
         count: usize,
     },
-    /// A Cartesian matrix that is not orthogonal within the tolerance.
+    /// A Cartesian matrix is not orthogonal within the tolerance.
     NotOrthogonal {
         /// The method the caller called, as its path (`CartesianGroup::new`).
         operation: &'static str,
-        /// The 0-based position of the operation in the list; 0 for a single matrix.
+        /// The position of the operation in the list, counted from 0; 0 for a single matrix.
         index: usize,
-        /// The largest entry of `|MᵀM − 1|`.
+        /// The largest entry of `|MᵀM − 1|` for the matrix M.
         deviation: f64,
     },
-    /// A Cartesian matrix that is no crystallographic point operation within N times the
-    /// tolerance in N dimensions, and the counterpart in the group made exact of an operation of
-    /// a group ([`CartesianGroup::describe_operations`](crate::CartesianGroup::describe_operations))
-    /// within N times [`EXACT_GROUP_MATCH`]: no rotation by
-    /// 360°/n, n = 1, 2, 3, 4, 6, nor its product with a reflection.
+    /// A Cartesian matrix is no crystallographic point operation within three times the tolerance
+    /// in space and twice in the plane: no rotation by 360°/n with n = 1, 2, 3, 4 or 6, nor such a
+    /// rotation combined with an inversion or a reflection.
+    ///
+    /// An operation of a [`CartesianGroup`](crate::CartesianGroup) is examined in the exact group,
+    /// so that a fivefold rotation is refused at every tolerance.
+    // Within N times the tolerance in N dimensions, and the counterpart in the group made exact of
+    // an operation of a group within N times `EXACT_GROUP_MATCH`.
     NotCrystallographic {
         /// The method the caller called, as its path (`CartesianGroup::describe_operations`).
         operation: &'static str,
-        /// The 0-based position of the operation in the list.
+        /// The position of the operation in the list, counted from 0; 0 for a single matrix.
         index: usize,
-        /// How far the trace lies from an integer, or the largest entry by which the matrix
-        /// differs from the operation it reads as.
+        /// How far the matrix lies from such an operation: its trace from an integer, or the
+        /// largest difference of an entry.
         deviation: f64,
     },
-    /// A caller's Cartesian operation, or an element of the group the operations generate, whose
-    /// rotation part (the matrix where it is proper, its negation in odd dimension) has an order
-    /// other than 1, 2, 3, 4, 5 or 6: a Cartesian group is a crystallographic point group or an
-    /// icosahedral group, whose rotations have these orders (`docs/conventions.md`,
-    /// "Tolerances").
+    /// A Cartesian operation, or one that the operations generate, is a rotation of an order other
+    /// than 1 to 6, alone or combined with an inversion. A group of Cartesian operations is a
+    /// crystallographic point group or an icosahedral group, whose rotations have these orders.
+    // `docs/conventions.md`, "Tolerances".
     NotCrystallographicOrder {
         /// The method the caller called, as its path (`CartesianGroup::new`).
         operation: &'static str,
-        /// The 0-based position of the operation in the list; none for an element the operations
-        /// generate.
+        /// The position of the operation in the list, counted from 0; `None` for one that the
+        /// operations generate.
         index: Option<usize>,
-        /// How far the trace of the rotation part lies from that of the nearest rotation of such
-        /// an order.
+        /// How far the trace of the rotation lies from that of the nearest rotation of an order
+        /// from 1 to 6.
         deviation: f64,
     },
-    /// Cartesian operations that do not settle into a group within the tolerance, for the reason
-    /// given.
+    /// Cartesian operations form no group within the tolerance, for the reason given.
     NoGroupWithin {
         /// The method the caller called, as its path (`CartesianGroup::new`).
         operation: &'static str,
-        /// Why the operations do not settle into a group.
+        /// Why they form no group.
         tolerance_defect: ToleranceDefect,
     },
-    /// A tolerance for directions below the deviation of the caller's operations from the group
-    /// made exact: below it the matrices cannot tell whether a direction lies on an element.
+    /// A tolerance for a direction is smaller than the errors of the matrices of the group: these
+    /// do not decide whether the direction lies on a symmetry element. Pass a tolerance of
+    /// `operator_deviation` or more, or the matrices to more digits.
     ToleranceBelowDeviation {
         /// The method the caller called, as its path (`CartesianGroup::site_symmetry`).
         operation: &'static str,
         /// The tolerance passed.
         tolerance: f64,
-        /// The largest operator distance ‖A − E‖₂ of an operation from its exact counterpart, how
-        /// far it moves a unit vector from where the exact one moves it.
+        /// The largest distance by which a matrix as given moves a unit vector from where the exact
+        /// operation moves it.
+        // The largest operator distance ‖A − E‖₂.
         operator_deviation: f64,
     },
-    /// Operations of a group modulo ℤᴺ in a basis of their lattice that the changes of basis tried
-    /// ([`AffineGroup::space_group`](crate::AffineGroup::space_group)) do not reach from a
-    /// conventional cell, so that no group of the catalogue is found.
+    /// The operations of a group are given in a basis that no change of basis tried connects with a
+    /// conventional cell, so that the group is not identified
+    /// ([`AffineGroup::space_group`](crate::AffineGroup::space_group)). Give them in the basis of a
+    /// conventional cell.
     NotConventional {
         /// The method the caller called, as its path (`AffineGroup::space_group`).
         operation: &'static str,
-        /// Why no conventional cell reaches the operations.
+        /// What fits no conventional cell.
         conventional_defect: ConventionalDefect,
     },
-    /// The operations of a list that a tolerance keeps form no group: the product of two kept ones
-    /// is in the list but distorts the cell beyond the tolerance. Indices are 0-based positions in
-    /// the list.
+    /// Two operations of a list are symmetries of a lattice within the tolerance, but their
+    /// product, also in the list, is not: with this tolerance the answer is no group. Indices are
+    /// positions in the list, counted from 0.
     NotClosed {
         /// The method the caller called, as its path
         /// (`LatticeBasis::operations_in_bravais_group_with`).
         operation: &'static str,
-        /// The kept operation applied second.
+        /// The operation applied second.
         left: usize,
-        /// The kept operation applied first.
+        /// The operation applied first.
         right: usize,
-        /// Their product, dropped.
+        /// Their product.
         product: usize,
     },
-    /// A tensor form whose components above the threshold of their remainders are not as many as
-    /// the invariant tensors have dimensions: fewer where a component is independent of those
-    /// before it by no more than the deviation of a caller's operations from the group made exact
-    /// allows, more where the operations are too far from a group for the threshold.
+    /// The errors of the matrices of a group leave open which components of a tensor are
+    /// independent. Give the matrices to more digits.
     FormUnresolved {
         /// The method the caller called, as its path (`CartesianGroup::tensor_form`).
         operation: &'static str,
-        /// The dimension of the invariant tensors, the trace of the group average.
+        /// The number of independent components.
         dimension: usize,
-        /// The components whose remainder lies above the threshold.
+        /// The number of components that are independent beyond the errors.
+        // `dimension` is the trace of the group average, rounded; `pivots` those above the
+        // threshold.
         pivots: usize,
     },
-    /// A tensor that lacks the intrinsic symmetry of its specification: two components that the
-    /// symmetry relates differ by the tolerance or more, relative to the largest component.
-    /// Components are numbered by their flat 0-based index, the first tensor index the slowest.
+    /// The components of a tensor lack the intrinsic symmetry of its specification: two that it
+    /// makes equal, up to the sign, differ by the tolerance or more, or one that it forbids is half
+    /// the tolerance or more. A component is numbered by its place in the list of components,
+    /// counted from 0.
     NotIntrinsicallySymmetric {
         /// The method the caller called, as its path (`Tensor::new`).
         operation: &'static str,
         /// A component.
         component: usize,
-        /// The component it should equal, up to the sign of the symmetry.
+        /// The component that it should equal, up to the sign; for a component that the symmetry
+        /// forbids, the component itself.
         partner: usize,
-        /// Their difference relative to the largest component.
+        /// Their difference, relative to the largest component; twice the value of a component that
+        /// the symmetry forbids.
         deviation: f64,
     },
 }
 
-/// Why Cartesian operations do not settle into a group within a tolerance: matrices whose errors
-/// are too large for it, or a tolerance too large for the distances of the operations. Indices
-/// are 0-based: of the elements for elements (the caller's list where it is the whole group, else
-/// the closure), of the caller's list for an operation.
+/// Why Cartesian operations form no group within a tolerance: the errors of the matrices are too
+/// large for it, or the tolerance is so large that distinct operations count as one.
+///
+/// An element is numbered from 0, in the list given where this is the whole group, otherwise in the
+/// group that the operations generate.
 #[derive(Debug, Clone, Copy, PartialEq)]
 #[non_exhaustive]
 pub enum ToleranceDefect {
-    /// Two elements of the closure are one operation with different rounding errors, or settle
-    /// onto one operation when the group is made exact.
+    /// Two elements lie so near each other that they are taken for one operation with two errors.
     NearCopies {
         /// The first element.
         first: usize,
         /// The second element.
         second: usize,
     },
-    /// The averaging that makes the group exact does not settle, or a product lies near no
-    /// element.
+    /// No exact group is found near the operations: the averaging that leads to it does not settle,
+    /// or a product of two operations lies near none of them.
     Unsettled,
-    /// The group made exact is orthogonal and closed under products only to these, not to
-    /// [`EXACT_GROUP_RESIDUAL`].
+    /// The group found near the operations is not exact: its matrices are not orthogonal, or not
+    /// closed under products, to 10⁻⁹ per entry ([`EXACT_GROUP_RESIDUAL`]).
     Residual {
-        /// The largest entry of `|MᵀM − 1|`.
+        /// The largest entry of `|MᵀM − 1|` for a matrix M.
         orthogonality: f64,
-        /// The largest entry by which a product differs from its element.
+        /// The largest difference of an entry of a product from that of its element.
         closure: f64,
     },
-    /// An operation of the caller lies this far from the nearest element of the group made exact.
+    /// An operation given lies the tolerance or farther from every element of the exact group.
     FarFrom {
-        /// The operation of the caller.
+        /// The position of the operation in the list, counted from 0.
         index: usize,
         /// The largest difference of an entry from the nearest element.
         deviation: f64,
@@ -391,22 +404,24 @@ impl fmt::Display for ToleranceDefect {
     }
 }
 
-/// Why operations are in no basis of their lattice that the changes of basis tried reach from a
-/// conventional cell (ITA 2016 Table 2.1.1.1, p. 143). Indices are 0-based positions in the
-/// elements of the group.
+/// What of the operations of a group fits no conventional cell of its lattice.
+// The conventional cells: ITA 2016 Table 2.1.1.1, p. 143.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ConventionalDefect {
-    /// A translation besides those of ℤᴺ that the changes carrying the linear parts carry onto no
-    /// centring translation of a group of the point group: the element (I, t) of this index. Each
-    /// such change misses a first translation, in the order of the elements; the one given is the
-    /// latest of these.
+    /// A translation besides the integer ones that is no centring translation of a group with this
+    /// point group.
+    // The element (I, t) that the changes carrying the linear parts carry onto no centring
+    // translation. Each such change misses a first translation, in the order of the elements; the
+    // one given is the latest of these.
     Translation {
-        /// The element.
+        /// Its place among the elements of the group modulo the integer translations
+        /// ([`AffineGroup::reduced_operations`](crate::AffineGroup::reduced_operations)), counted
+        /// from 0.
         index: usize,
     },
-    /// Linear parts that no change of basis tried carries from those of a group of the point
-    /// group, as in the plane a reflection that interchanges the two basis vectors.
+    /// The matrices of the operations: they are those of no conventional setting, as a reflection
+    /// of the plane that exchanges a and b.
     LinearParts,
 }
 
@@ -428,20 +443,21 @@ impl fmt::Display for ConventionalDefect {
     }
 }
 
-/// Why a list of operations is not a group; indices are 0-based positions in the list.
+/// Why a list of operations is not a group. An index is a position in the list, counted from 0.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum GroupDefect {
     /// The identity is not in the list.
     IdentityMissing,
-    /// Two entries are the same operation (modulo the lattice of translations of the group).
+    /// Two entries are the same operation, for a group with translations up to a translation of its
+    /// lattice.
     Duplicate {
         /// The first of the two.
         first: usize,
         /// The second of the two.
         second: usize,
     },
-    /// The product `left · right` of two entries is not in the list.
+    /// The product of two entries is not in the list.
     ProductMissing {
         /// The entry applied second.
         left: usize,
@@ -490,8 +506,7 @@ macro_rules! operation_of {
 }
 
 impl Error {
-    /// The operation the error names, the public method the caller called, as its path, with
-    /// which its text begins.
+    /// The method that was called and refused the value, as its path, with which the text begins.
     ///
     /// ```
     /// use symcrys::crystal_classes::CrystalClass;
@@ -505,9 +520,8 @@ impl Error {
         operation_of!(self)
     }
 
-    /// The error with `operation` as the operation it names, whatever its variant, and so as the
-    /// beginning of its text: for a caller that gives the error on as the failure of an operation
-    /// of its own, as each public method of the crate names itself in the errors that leave it.
+    /// The same error with another name of the operation, also at the beginning of its text: for a
+    /// function of yours that gives the error on as its own.
     ///
     /// ```
     /// use symcrys::Rational;

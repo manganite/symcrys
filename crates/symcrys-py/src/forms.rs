@@ -15,15 +15,15 @@ dimensional!(
     AnyForm(Form)
 );
 
-/// A crystal form of a point group: the set of the faces (in the plane the edges, on the line
-/// the points) that the group generates from one, a basic or a limiting form of a Wyckoff position
-/// of the faces (ITA 2016 § 3.2.1.2, pp. 721–723): its Wyckoff letter, its multiplicity, the
-/// oriented symbol of the site symmetry of its faces, whether it is basic (characteristic) or
-/// limiting, its type and the Miller indices of its first face. Generic over its type of form
-/// `F`: `CrystalFormType` in space, `PlaneCrystalFormType` in the plane, `LineCrystalFormType` on
-/// the line. A result that
-/// only the crate makes. The crate's ``CrystalForm``, with its print sources:
-/// <https://docs.rs/symcrys/latest/symcrys/struct.CrystalForm.html>.
+/// One crystal form of a point group, a set of equivalent faces: its type, the indices of one face,
+/// the number of its faces and their symmetry.
+///
+/// In the plane it is an edge form, on the line a form of one or two points. Given by
+/// `Setting.crystal_forms`. Generic over the type of the form, a `CrystalFormType`, a
+/// `PlaneCrystalFormType` or a `LineCrystalFormType`, by the dimension.
+///
+/// Printed source: ITA 2016 Table 3.2.3.2 (pp. 745–769) for the crystal classes and
+/// Table 3.2.3.1 (pp. 742–744) for the plane point groups.
 ///
 /// >>> from symcrys.crystal_classes import CrystalClass
 /// >>> form = CrystalClass.MBar3M.standard_setting().crystal_forms()[-1]
@@ -39,7 +39,7 @@ pub(crate) struct CrystalForm(AnyForm);
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pymethods]
 impl CrystalForm {
-    /// The Wyckoff letter of the form, a string of one character.
+    /// The letter of the Wyckoff position to which the faces belong.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> CrystalClass.FourMm.standard_setting().crystal_forms()[0].letter()
@@ -48,7 +48,7 @@ impl CrystalForm {
         with_dimension!(&self.0, AnyForm, |f| f.letter().to_string())
     }
 
-    /// The multiplicity: the number of the faces of the form.
+    /// The number of faces of the form, in the plane of edges, on the line of points.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> CrystalClass.FourMm.standard_setting().crystal_forms()[0].multiplicity()
@@ -57,7 +57,8 @@ impl CrystalForm {
         with_dimension!(&self.0, AnyForm, |f| f.multiplicity())
     }
 
-    /// The oriented symbol of the site symmetry of the faces (``..m``, ``4mm``).
+    /// The face symmetry as an oriented symbol, such as ``..m`` or ``4mm``: the site symmetry of
+    /// the Wyckoff position of the faces (`WyckoffPosition.site_symmetry_symbol`).
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> CrystalClass.FourMm.standard_setting().crystal_forms()[2].face_symmetry_symbol()
@@ -66,8 +67,9 @@ impl CrystalForm {
         with_dimension!(&self.0, AnyForm, |f| f.face_symmetry_symbol().to_owned())
     }
 
-    /// The face symmetry of the form: the indices, counted from 0, of the operations of the
-    /// setting that map its first face onto itself for every value of its indices, ascending.
+    /// The operations of the face symmetry, those that leave the face of `miller_indices` unchanged
+    /// for every value of its indices: their indices in `Setting.operations`, counted from 0 and
+    /// ascending.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> CrystalClass.Mm2.standard_setting().crystal_forms()[-1].face_symmetry_operations()
@@ -76,7 +78,13 @@ impl CrystalForm {
         with_dimension!(&self.0, AnyForm, |f| f.face_symmetry_operations().to_vec())
     }
 
-    /// Whether the form is basic (characteristic) rather than limiting.
+    /// Whether the form is a basic form of its position; otherwise it is a limiting form, a special
+    /// shape that the basic form takes at certain indices.
+    ///
+    /// A position has one basic form, but two for the faces (hhl) of ``-43m`` and ``m-3m``, for
+    /// ``|h| < |l|`` and ``|h| > |l|``. A limiting form has the number of faces and the face
+    /// symmetry of the basic form, but another type: the ditetragonal prism (hk0) of ``4mm`` beside
+    /// the ditetragonal pyramid (hkl).
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> CrystalClass.FourMm.standard_setting().crystal_forms()[0].is_basic()
@@ -85,7 +93,7 @@ impl CrystalForm {
         with_dimension!(&self.0, AnyForm, |f| f.is_basic())
     }
 
-    /// The type of the form, a member of the types of crystal forms of its dimension.
+    /// The type of the form, such as the tetragonal prism.
     ///
     /// >>> from symcrys.plane_point_groups import PlanePointGroup
     /// >>> PlanePointGroup.Four.standard_setting().crystal_forms()[0].form_type()
@@ -94,7 +102,11 @@ impl CrystalForm {
         with_dimension!(&self.0, AnyForm, |f| f.form_type().object(py))
     }
 
-    /// The Miller indices of the first face of the form, written with the letters h, k, l.
+    /// The Miller indices of one face of the form, from which the group makes the others: letters
+    /// where an index is free, as in ``h,h,l``, otherwise numbers, as in ``1,0,0``.
+    ///
+    /// On hexagonal axes the index i = −(h + k) is added: h, k, i, l in space, as in ``h,0,-h,l``,
+    /// and h, k, i in the plane.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> str(CrystalClass.MBar3M.standard_setting().crystal_forms()[-1].miller_indices())

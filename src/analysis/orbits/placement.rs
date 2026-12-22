@@ -315,8 +315,11 @@ pub(crate) fn choose<'a, const N: usize, L: Copy>(
 }
 
 impl<const N: usize> AffineGroup<N> {
-    /// The site symmetry of a point in floating point within `tolerance`, as
-    /// [`site_symmetry`](Self::site_symmetry) decides it.
+    /// The site symmetry of a point in floating point, first moved onto the most special position
+    /// within `tolerance`, which bounds the difference of each coordinate.
+    ///
+    /// For the rest see [`site_symmetry`](Self::site_symmetry). A coordinate rounded to four
+    /// places, 0.3333 for 1/3, needs a tolerance of 10⁻⁴.
     ///
     /// # Errors
     ///
@@ -331,7 +334,8 @@ impl<const N: usize> AffineGroup<N> {
         })
     }
 
-    /// The orbit of a point in floating point, set onto its element within `tolerance`.
+    /// The orbit of a point in floating point, first moved onto the most special position within
+    /// `tolerance`, as [`site_symmetry_with`](Self::site_symmetry_with) moves it.
     ///
     /// # Errors
     ///

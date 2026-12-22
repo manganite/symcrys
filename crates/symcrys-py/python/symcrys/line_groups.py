@@ -1,7 +1,5 @@
-"""The 2 line groups, the space groups of one dimension, ``p1`` and ``pm`` ≡ ``p-1`` (ITA 2016
-§ 2.1.3.16, p. 172), in the one setting each has.
-
-The crate's module ``line_groups``: <https://docs.rs/symcrys/latest/symcrys/line_groups/index.html>.
+"""The 2 line groups, the space groups of the line: ``p1``, with translations only, and ``pm``, with
+reflections as well.
 
 >>> from symcrys.line_groups import LineGroup
 >>> LineGroup("p-1")
@@ -22,16 +20,19 @@ LineGroupSymbol: TypeAlias = Literal["p1"] | Literal["pm"]
 
 @_own_methods
 class LineGroup(_AffineGroupKey):
-    """A line group: one of the 2 one-dimensional space groups, ``p1`` and ``pm`` ≡ ``p-1``
-    (ITA 2016 § 2.1.3.16, p. 172), in the order of the numbers of their families in D. B.
-    Litvin, *Magnetic Space Groups* (2007), Table 3-1D. A member is named after the symbol of
-    the group, its lattice letter upper case, and its value is that symbol; the class makes the
-    member from any text that the crate reads as a line group, and ``str()`` writes its symbol.
+    """One of the 2 line groups, the space groups of the line: ``p1``, with translations only, and
+    ``pm``, with reflections as well.
 
-    Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
-    value that is no `str`.
+    Operations, Wyckoff positions and the asymmetric unit are asked of its one setting
+    (`standard_setting`).
 
-    The crate's ``LineGroup``: <https://docs.rs/symcrys/latest/symcrys/line_groups/enum.LineGroup.html>.
+    Made from its symbol, ``LineGroup("pm")``; ``p-1`` is read as ``pm``. A member is named after
+    the symbol, its lattice letter in upper case (``Pm``); ``<`` orders ``p1`` before ``pm``.
+
+    Raises `ParseError` for a text that is no symbol of a line group and `TypeError` for a value
+    that is no `str`.
+
+    Printed source: D. B. Litvin, *Magnetic Space Groups* (2007), Table 3-1D.
 
     >>> LineGroup("p1") is LineGroup.P1
     True

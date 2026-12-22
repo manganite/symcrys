@@ -82,8 +82,7 @@ impl SymbolFamily for PlaneGroup {
 }
 
 impl PlaneGroup {
-    /// The key as text: the short symbol (`p2mg`, `pm`). It is the text that
-    /// [`Display`](fmt::Display) writes and [`FromStr`] reads back as the group.
+    /// The short Hermann–Mauguin symbol, such as `p2mg` or `pm`.
     ///
     /// ```
     /// use symcrys::plane_groups::PlaneGroup;
@@ -98,16 +97,14 @@ impl PlaneGroup {
 }
 
 impl fmt::Display for PlaneGroup {
-    /// The key, its [`symbol`](Self::symbol).
+    /// Writes the [`symbol`](Self::symbol).
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.symbol())
     }
 }
 
 impl PlanePointGroup {
-    /// The key as text: the symbol of the standard setting without the `1` that fixes the orientation
-    /// (`3m` for `3m1`), as ITA 2016 Table 3.2.1.1 (p. 720) writes the groups. It is the text that
-    /// [`Display`](fmt::Display) writes and [`FromStr`] reads back as the group.
+    /// The symbol, without a `1` that only fixes the orientation: `3m`, not `3m1`.
     ///
     /// ```
     /// use symcrys::plane_point_groups::PlanePointGroup;
@@ -122,7 +119,7 @@ impl PlanePointGroup {
 }
 
 impl fmt::Display for PlanePointGroup {
-    /// The key, its [`symbol`](Self::symbol).
+    /// Writes the [`symbol`](Self::symbol).
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.symbol())
     }
@@ -164,15 +161,14 @@ impl ReadingFamily for PlanePointGroup {
 impl FromStr for PlaneGroup {
     type Err = Error;
 
-    /// Reads the key (`pm`), the full symbol with or without spaces (`p1m1`, `p 1 m 1`) and the
-    /// short symbols of International Tables (1952) still in common use (`pmm`, `pmg`, `pgg`,
-    /// `cmm`, `p4m`, `p4g`, `p6m`; ITA 2016 Table 2.1.3.2, p. 152). The lattice letter is lower
-    /// case.
+    /// Reads the short or the full symbol (`pm`, `p1m1`) or one of the older short symbols `pmm`,
+    /// `pmg`, `pgg`, `cmm`, `p4m`, `p4g` and `p6m`; white space anywhere, letters in lower case.
     ///
     /// # Errors
     ///
-    /// [`Error::Parse`] for a symbol of no plane group (`P2mg`, `p211`, `2mm`);
-    /// [`Error::Ambiguous`] for a symbol of several plane groups, which no symbol of the crate is.
+    /// [`Error::Parse`] for a text that is no symbol of a plane group (`P2mg`, `p211`, `2mm`).
+    // An error for a symbol of several groups, `Error::Ambiguous`, never occurs: no symbol of the
+    // catalogue is one.
     fn from_str(text: &str) -> Result<Self> {
         crate::error::named("PlaneGroup::from_str", || read_group(text))
     }
@@ -181,12 +177,14 @@ impl FromStr for PlaneGroup {
 impl FromStr for PlanePointGroup {
     type Err = Error;
 
-    /// Reads the key (`3m`) or the symbol of a setting (`3m1`, `31m`, `3 1 m`).
+    /// Reads the symbol, or that of one of the settings (`3m1`, `31m`, `11m`), white space
+    /// anywhere; letters in lower case.
     ///
     /// # Errors
     ///
-    /// [`Error::Parse`] for a symbol of no plane point group (`mm`, `p2mm`); [`Error::Ambiguous`]
-    /// for a symbol of several groups, which no symbol of the crate is.
+    /// [`Error::Parse`] for a text that is no symbol of a plane point group (`mm`, `p2mm`).
+    // An error for a symbol of several groups, `Error::Ambiguous`, never occurs: no symbol of the
+    // catalogue is one.
     fn from_str(text: &str) -> Result<Self> {
         crate::error::named("PlanePointGroup::from_str", || read_group(text))
     }

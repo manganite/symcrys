@@ -1,11 +1,9 @@
-"""The 122 magnetic point groups (ITC Vol. D Table 1.2.6.12, p. 66): the white groups, which are
-the crystal classes, the grey groups, which hold time reversal itself, and the black-and-white
-groups, in which it is combined with half of the operations.
+"""The 122 magnetic point groups: the white groups, which are the crystal classes, the grey groups,
+which hold time reversal itself, and the black-and-white groups, in which it is combined with half
+of the operations.
 
-A key reads as the module of its family reads it: ``32`` is the white group of the crystal class
-``32``, and a crystal without magnetic order has the grey group ``321'``.
-
-The crate's module ``magnetic_point_groups``: <https://docs.rs/symcrys/latest/symcrys/magnetic_point_groups/index.html>.
+``32`` is here the white group of the crystal class ``32``, one symmetry that a magnetically ordered
+crystal can have; a crystal without magnetic order has the grey group ``321'``.
 
 >>> from symcrys.magnetic_point_groups import MagneticPointGroup
 >>> MagneticPointGroup("32")
@@ -82,16 +80,21 @@ MagneticPointGroupSymbol: TypeAlias = (
 
 @_own_methods
 class BlackWhitePointGroup(_Key):
-    """A black-and-white point group: one of the 58 magnetic point groups of type III, in which
-    time reversal is combined with half of the operations. A member is named after the short
-    Hermann–Mauguin symbol of the group, a prime written ``P``, and its value is that symbol; the
-    class makes the member from any text that the crate reads as such a group, and ``str()``
-    writes its symbol.
+    """One of the 58 black-and-white point groups, the magnetic point groups in which half of the
+    operations are combined with time reversal.
 
-    Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
-    value that is no `str`.
+    It names the group only; settings, operations and tensors are asked of its magnetic point group
+    (`MagneticPointGroup.black_white`).
 
-    The crate's ``BlackWhitePointGroup``: <https://docs.rs/symcrys/latest/symcrys/magnetic_point_groups/enum.BlackWhitePointGroup.html>.
+    Made from its symbol, ``BlackWhitePointGroup("4'/mmm'")``, which is read as for a
+    `MagneticPointGroup`, and named after it alike (``FourPOverMmmP``). ``<`` orders the groups from
+    triclinic to cubic.
+
+    Raises `ParseError` for a text that is no symbol of a black-and-white point group and
+    `TypeError` for a value that is no `str`.
+
+    Printed source: ITC Vol. D, 2nd ed. (2013), Table 1.5.2.3 (pp. 111–112), with the Schoenflies
+    and the Shubnikov symbol of each group.
 
     >>> BlackWhitePointGroup("2'/m")
     <BlackWhitePointGroup.TwoPOverM: "2'/m">
@@ -162,7 +165,8 @@ class BlackWhitePointGroup(_Key):
     MPBar3PM = "m'-3'm"
 
     def crystal_class(self) -> CrystalClass:
-        """The crystal class of the group, its operations without time reversal.
+        """The crystal class: the group with time reversal dropped from its operations, ``4/mmm``
+        for ``4'/mmm'``.
 
         >>> BlackWhitePointGroup("4'/mmm'").crystal_class()
         <CrystalClass.FourOverMmm: '4/mmm'>
@@ -174,16 +178,26 @@ class BlackWhitePointGroup(_Key):
 
 @_own_methods
 class MagneticPointGroup(_PointGroupKey, _AxesQueryKey):
-    """A magnetic point group: one of the 122 groups of type I, II or III (ITC Vol. D Table
-    1.2.6.12, p. 66), in the order white, grey, black-and-white, each in the order of its key. A
-    member is named after the short symbol of the group, a prime written ``P``, and its value is
-    that symbol; the class makes the member from any text that the crate reads as a magnetic
-    point group, and ``str()`` writes its symbol.
+    """One of the 122 magnetic point groups: a white, a grey or a black-and-white group.
 
-    Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
+    A white group is a crystal class, none of its operations combined with time reversal; a grey
+    group holds every operation of a class with and without time reversal, the symmetry of a crystal
+    without magnetic order; in a black-and-white group, half of the operations of a class are
+    combined with time reversal. Thus ``32`` is the white group, and a crystal of the class ``32``
+    without magnetic order has the grey group ``321'``.
+
+    Made from its symbol, ``MagneticPointGroup("4'/mmm'")``, or from its kind (`white`, `grey`,
+    `black_white`). Read as well are the full symbol, the symbol of any setting, the Schoenflies
+    symbol, such as ``D4h(D2h)`` or ``D4R``, and spellings such as ``m'3m``, ``21'/m`` and ``1'``; a
+    prime also as ``’`` or ``′``, an overbar also over its digit or in LaTeX, white space anywhere;
+    letters in their own case. ``6̅`` alone is refused, since in Shubnikov's notation it is the
+    class ``-3``: write ``-6`` or ``-3``. A member is named after the symbol, with ``P`` for a
+    prime, ``Bar`` for an overbar, ``Over`` for ``/`` and a first digit as a word
+    (``FourPOverMmmP``). ``<`` orders the groups white, grey, black-and-white, each from triclinic
+    to cubic.
+
+    Raises `ParseError` for a text that is no symbol of a magnetic point group and `TypeError` for a
     value that is no `str`.
-
-    The crate's ``MagneticPointGroup``: <https://docs.rs/symcrys/latest/symcrys/magnetic_point_groups/enum.MagneticPointGroup.html>.
 
     >>> MagneticPointGroup("m-3m1'")
     <MagneticPointGroup.MBar3M1P: "m-3m1'">
@@ -319,8 +333,8 @@ class MagneticPointGroup(_PointGroupKey, _AxesQueryKey):
 
     @property
     def kind(self) -> str:
-        """The variant of the group, which a ``match`` reads: ``"White"``, ``"Grey"`` or
-        ``"BlackWhite"`` (types I, II and III, ITA 2016 § 3.6.2.1, p. 852).
+        """Whether the group is white, grey or black-and-white (types I, II and III): ``"White"``,
+        ``"Grey"`` or ``"BlackWhite"``.
 
         >>> MagneticPointGroup("4'").kind, MagneticPointGroup("41'").kind
         ('BlackWhite', 'Grey')
@@ -329,10 +343,10 @@ class MagneticPointGroup(_PointGroupKey, _AxesQueryKey):
 
     @staticmethod
     def white(crystal_class: CrystalClass) -> MagneticPointGroup:
-        """The white group of the crystal class `crystal_class`: its operations, none with time
-        reversal (type I).
+        """The white group of the crystal class `crystal_class`: its operations, none combined with
+        time reversal.
 
-        Raises `TypeError` for a value that is no member of `CrystalClass`.
+        Raises `TypeError` for a value that is no `CrystalClass`.
 
         >>> from symcrys.crystal_classes import CrystalClass
         >>> MagneticPointGroup.white(CrystalClass.Mmm)
@@ -342,11 +356,10 @@ class MagneticPointGroup(_PointGroupKey, _AxesQueryKey):
 
     @staticmethod
     def grey(crystal_class: CrystalClass) -> MagneticPointGroup:
-        """The grey group of the crystal class `crystal_class`: every operation of the class, with
-        and without time reversal (type II), the symmetry of a crystal without magnetic order (ITC
-        Vol. D eq. (1.5.2.1), p. 110).
+        """The grey group of the crystal class `crystal_class`: every operation of the class with
+        and without time reversal, the symmetry of a crystal without magnetic order.
 
-        Raises `TypeError` for a value that is no member of `CrystalClass`.
+        Raises `TypeError` for a value that is no `CrystalClass`.
 
         >>> from symcrys.crystal_classes import CrystalClass
         >>> MagneticPointGroup.grey(CrystalClass.Four22)
@@ -356,10 +369,9 @@ class MagneticPointGroup(_PointGroupKey, _AxesQueryKey):
 
     @staticmethod
     def black_white(group: BlackWhitePointGroup) -> MagneticPointGroup:
-        """The magnetic point group of the black-and-white point group `group` (type III), the
-        inverse of `black_white_point_group`.
+        """The magnetic point group of the black-and-white point group `group`.
 
-        Raises `TypeError` for a value that is no member of `BlackWhitePointGroup`.
+        Raises `TypeError` for a value that is no `BlackWhitePointGroup`.
 
         >>> MagneticPointGroup.black_white(BlackWhitePointGroup.TwoP)
         <MagneticPointGroup.TwoP: "2'">
@@ -367,9 +379,8 @@ class MagneticPointGroup(_PointGroupKey, _AxesQueryKey):
         return cast("MagneticPointGroup", _native.magnetic_point_group_black_white(group))
 
     def crystal_class(self) -> CrystalClass:
-        """The crystal class of the group, its operations without time reversal: the class of a
-        white or a grey group, of a black-and-white group the class whose operations it combines
-        with time reversal.
+        """The crystal class: the group with time reversal dropped from its operations, ``4/mmm``
+        for ``4'/mmm'``.
 
         >>> MagneticPointGroup("m'm'2").crystal_class()
         <CrystalClass.Mm2: 'mm2'>
@@ -377,8 +388,8 @@ class MagneticPointGroup(_PointGroupKey, _AxesQueryKey):
         return cast("CrystalClass", self._call("key_crystal_class"))
 
     def black_white_point_group(self) -> BlackWhitePointGroup | None:
-        """The key of a black-and-white group, a member of `BlackWhitePointGroup`; `None` for a
-        white or a grey group. The inverse of `black_white`.
+        """The key of a black-and-white group as a `BlackWhitePointGroup`; `None` for a white or a
+        grey group.
 
         >>> MagneticPointGroup("4'/mmm'").black_white_point_group()
         <BlackWhitePointGroup.FourPOverMmmP: "4'/mmm'">
@@ -391,10 +402,11 @@ class MagneticPointGroup(_PointGroupKey, _AxesQueryKey):
         )
 
     def schoenflies_symbol(self) -> str:
-        """The Schoenflies symbol, subscripts written inline, as ITC Vol. D writes it: that of the
-        class for a white group (``S6`` for ``-3``); ``GR`` for a grey group (``D4R``, Table
-        1.5.2.1, p. 110); ``G(H)`` for a black-and-white group, H the class of the operations
-        without time reversal (Table 1.5.2.3, pp. 111–112). It names no orientation.
+        """The Schoenflies symbol, its subscripts written on the line; the same in every setting.
+
+        A white group has that of its crystal class (``S6`` for ``-3``), a grey group the same with
+        ``R`` added (``D4R``), a black-and-white group that of its crystal class and, in brackets,
+        that of the class of its operations without time reversal (``D4h(D2h)``).
 
         >>> MagneticPointGroup("4'/mmm'").schoenflies_symbol()
         'D4h(D2h)'
@@ -402,11 +414,12 @@ class MagneticPointGroup(_PointGroupKey, _AxesQueryKey):
         return _native.key_schoenflies_symbol(type(self).__name__, self._position())
 
     def shubnikov_symbol(self) -> str:
-        """The Shubnikov symbol of ITC Vol. D Table 1.5.2.3 (pp. 111–112), as print shows it: the
-        overbar, a rotoreflection, as the combining overbar U+0305 and the underline, an element
-        combined with time reversal, as the combining low line U+0332, each after its character,
-        ``·`` for the centred dot; of a grey group its class, a centred dot and an underlined 1. It
-        names no orientation.
+        """The Shubnikov symbol, such as ``m·4̲:m`` for ``4'/mmm'``; the same in every setting.
+
+        An underlined element is combined with time reversal; a grey group is its crystal class
+        followed by ``·1̲``. An overbar marks a rotoreflection, not a rotoinversion as in a
+        Hermann–Mauguin symbol: ``6̅`` is the class ``-3``. Underline and overbar are the combining
+        characters U+0332 and U+0305 after their character.
 
         >>> MagneticPointGroup("2'").shubnikov_symbol()
         '2̲'
@@ -414,11 +427,11 @@ class MagneticPointGroup(_PointGroupKey, _AxesQueryKey):
         return _native.key_shubnikov_symbol(type(self).__name__, self._position())
 
     def allows_property(self, property: MagneticTensorProperty) -> bool:
-        """Whether the group allows the tensor property `property`, a member of
-        `MagneticTensorProperty`: a non-zero tensor of its specification, a time-odd one changing
-        sign under an operation with time reversal. It does not depend on the setting.
+        """Whether a crystal of the group can have the property `property`, time-even or time-odd,
+        such as ferromagnetism: whether its symmetry leaves a component of the tensor of the
+        property different from zero. It is the same in every setting.
 
-        Raises `TypeError` for a property that is no member of `MagneticTensorProperty`.
+        Raises `TypeError` for a value that is no `MagneticTensorProperty`.
 
         >>> from symcrys import MagneticTensorProperty
         >>> MagneticPointGroup("4/mm'm'").allows_property(MagneticTensorProperty.Ferromagnetic)
@@ -427,7 +440,7 @@ class MagneticPointGroup(_PointGroupKey, _AxesQueryKey):
         return _native.key_allows_property(type(self).__name__, self._position(), property)
 
     def allowed_properties(self) -> list[MagneticTensorProperty]:
-        """The tensor properties the group allows, in the order of the members of
+        """The tensor properties that a crystal of the group can have, in the order of
         `MagneticTensorProperty`.
 
         >>> [str(p) for p in MagneticPointGroup("m'm'm").allowed_properties()]
@@ -455,7 +468,7 @@ class MagneticPointGroup(_PointGroupKey, _AxesQueryKey):
         return cast("list[LatticeSystem]", self._call("key_lattice_systems"))
 
     def laue_class(self) -> CrystalClass:
-        """The Laue class of its crystal class, a crystal class (ITA 2016 § 3.2.1.1, p. 720).
+        """The Laue class of its crystal class, the class with the inversion added.
 
         >>> MagneticPointGroup("-3'm").laue_class()
         <CrystalClass.Bar3M: '-3m'>

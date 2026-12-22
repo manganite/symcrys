@@ -10,8 +10,8 @@ use crate::error::{Error, Result, one_of};
 use crate::notation::names::{find_name, not_read, read_name};
 
 impl fmt::Display for CrystalFormType {
-    /// The first of its names ([`CrystalFormType::names`]), as ITA 2016 Table 3.2.1.3
-    /// (pp. 724–726) prints it, in lower case: `tetragonal prism`, `rhomb-dodecahedron`.
+    /// The first of its [`names`](CrystalFormType::names), such as `tetragonal prism` or
+    /// `rhomb-dodecahedron`.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.names()[0])
     }
@@ -20,11 +20,10 @@ impl fmt::Display for CrystalFormType {
 impl FromStr for CrystalFormType {
     type Err = Error;
 
-    /// Reads the name as [`Display`](fmt::Display) writes it, and every other name that ITA 2016
-    /// Table 3.2.1.3 (pp. 724–726) prints for the type ([`CrystalFormType::names`]), also the third
-    /// name that Table 3.2.3.2 (p. 767) prints for the pentagon-trioctahedron,
-    /// `pentagon-icositetrahedron`, which is only read; its words separated by any white space or
-    /// `-` and in any case.
+    /// Reads any of its [`names`](CrystalFormType::names), in any case and with white space around
+    /// it, its words also joined by `-`.
+    ///
+    /// `pentagon-icositetrahedron` is read as the pentagon-trioctahedron as well.
     ///
     /// ```
     /// use symcrys::crystal_classes::CrystalFormType;
@@ -38,7 +37,9 @@ impl FromStr for CrystalFormType {
     ///
     /// # Errors
     ///
-    /// [`Error::Parse`] for any other text.
+    /// [`Error::Parse`] for a text that is none of the names.
+    // `pentagon-icositetrahedron` is the third name that ITA 2016 Table 3.2.3.2 (p. 767) prints and
+    // Table 3.2.1.3 lacks (`docs/conventions.md`, "Crystal forms").
     fn from_str(text: &str) -> Result<Self> {
         crate::error::named("CrystalFormType::from_str", || {
             let others = Self::ALL
@@ -58,8 +59,7 @@ impl FromStr for CrystalFormType {
 }
 
 impl fmt::Display for PlaneCrystalFormType {
-    /// The name, as ITA 2016 Table 3.2.3.1 (pp. 742–744) prints it, in lower case (`pair of
-    /// parallel edges`).
+    /// The name, such as `pair of parallel edges`.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.names()[0])
     }
@@ -68,8 +68,7 @@ impl fmt::Display for PlaneCrystalFormType {
 impl FromStr for PlaneCrystalFormType {
     type Err = Error;
 
-    /// Reads the name as [`Display`](fmt::Display) writes it, its words separated by any white
-    /// space or `-` and in any case.
+    /// Reads the name, in any case and with white space around it, its words also joined by `-`.
     ///
     /// ```
     /// use symcrys::plane_point_groups::PlaneCrystalFormType;
@@ -82,7 +81,7 @@ impl FromStr for PlaneCrystalFormType {
     ///
     /// # Errors
     ///
-    /// [`Error::Parse`] for any other text.
+    /// [`Error::Parse`] for a text that is none of the names.
     fn from_str(text: &str) -> Result<Self> {
         crate::error::named("PlaneCrystalFormType::from_str", || {
             read_name(text, &Self::ALL, &[], "a type of edge form")
@@ -91,7 +90,7 @@ impl FromStr for PlaneCrystalFormType {
 }
 
 impl fmt::Display for LineCrystalFormType {
-    /// The name (`pinacoid`).
+    /// The name, `pedion` or `pinacoid`.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.names()[0])
     }
@@ -100,8 +99,7 @@ impl fmt::Display for LineCrystalFormType {
 impl FromStr for LineCrystalFormType {
     type Err = Error;
 
-    /// Reads the name as [`Display`](fmt::Display) writes it, in any case and with any white space
-    /// around it.
+    /// Reads the name, `pedion` or `pinacoid`, in any case and with white space around it.
     ///
     /// ```
     /// use symcrys::line_point_groups::LineCrystalFormType;
@@ -112,7 +110,7 @@ impl FromStr for LineCrystalFormType {
     ///
     /// # Errors
     ///
-    /// [`Error::Parse`] for any other text.
+    /// [`Error::Parse`] for a text that is none of the names.
     fn from_str(text: &str) -> Result<Self> {
         crate::error::named("LineCrystalFormType::from_str", || {
             read_name(text, &Self::ALL, &[], "a type of crystal form of the line")
@@ -121,7 +119,7 @@ impl FromStr for LineCrystalFormType {
 }
 
 impl fmt::Display for Eigensymmetry {
-    /// The key of the class (`-6m2`), or `∞m` and `∞/mm`.
+    /// The symbol of the crystal class, such as `m-3m`, or `∞m` or `∞/mm`.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Class(c) => write!(f, "{c}"),
@@ -134,12 +132,12 @@ impl fmt::Display for Eigensymmetry {
 impl FromStr for Eigensymmetry {
     type Err = Error;
 
-    /// Reads `∞m`, `∞/mm` or any symbol of a crystal class, in any orientation (`-62m` is the
-    /// class `-6m2`).
+    /// Reads `∞m`, `∞/mm` or a symbol of a crystal class in any of its settings: `-62m` is the
+    /// class `-6m2`.
     ///
     /// # Errors
     ///
-    /// [`Error::Parse`] for any other text.
+    /// [`Error::Parse`] for a text that is no such symbol.
     fn from_str(text: &str) -> Result<Self> {
         crate::error::named("Eigensymmetry::from_str", || {
             // Not by `read_name`: a symbol of a point group, read as the crystal classes read
@@ -160,7 +158,7 @@ impl FromStr for Eigensymmetry {
 }
 
 impl fmt::Display for HhlCondition {
-    /// `|h|<|l|` or `|h|>|l|`.
+    /// The condition, `|h|<|l|` or `|h|>|l|`.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
             Self::HSmaller => "|h|<|l|",
@@ -172,11 +170,11 @@ impl fmt::Display for HhlCondition {
 impl FromStr for HhlCondition {
     type Err = Error;
 
-    /// Reads `|h|<|l|` or `|h|>|l|`, spaces allowed.
+    /// Reads `|h|<|l|` or `|h|>|l|`, with or without spaces.
     ///
     /// # Errors
     ///
-    /// [`Error::Parse`] for any other text.
+    /// [`Error::Parse`] for a text that is neither of the two.
     fn from_str(text: &str) -> Result<Self> {
         crate::error::named("HhlCondition::from_str", || {
             // Not by `read_name`: a formula, no name, in which a space may stand between any two

@@ -1,12 +1,16 @@
-"""The type aliases of the package: the unions of the key types that the sealed traits of the crate
-bound, the unions of the kinds of a direction, a point, a site and a vector of direct or of
-reciprocal space (``DirectVector``, ``ReciprocalVector``), and the kinds of a symmetry operation,
-``PointOp`` and ``AffineOp``, whose time reversal is ``None`` where it is not given (PEP 696, for
-type checkers, of ``typing_extensions``). The package exports them at its root, for the annotations
-of a caller.
+"""The types that the annotations of the package name, exported at its root for those of a caller.
+
+`CatalogueKey` is a key of any family, `PointGroupKey` one of a point group, `AffineGroupKey` one of
+a group with translations and `MagneticGroupKey` one of a magnetic group. `Direction` is a lattice
+direction or a face, `Point` a point by its coordinates and `Site` any of them; `DirectVector` is a
+direction, `ReciprocalVector` a face, each by its indices or by its coefficients. `PointOp` is a
+`SymOp` without and `AffineOp` one with a translation; their parameter says whether the operations
+have a time reversal, `bool`, or none, the default.
 """
 
-# The rules of these names: `crates/MAPPING.md`, rules G, S and T.
+# The rules of these names: `crates/MAPPING.md`, rules G, S and T. The unions of the keys are
+# those that the sealed traits of the crate bound; the default of the parameter is for type checkers
+# (PEP 696, of `typing_extensions`).
 
 from __future__ import annotations
 

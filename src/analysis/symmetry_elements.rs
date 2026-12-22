@@ -41,29 +41,31 @@ use crate::notation::names::read_name;
 use crate::op::{AffineOp, PointOp, SymOp, TimeReversal, TranslationPart};
 use crate::tolerances::{LARGEST_EXACT_COUNT, SYMMETRY_ELEMENT_COUNT};
 
-/// The kind of a symmetry element, named after its defining operation (ITA 2016 Table 1.2.3.1,
-/// pp. 20–21).
+/// The kind of a symmetry element: a mirror, a glide plane or line, a rotation axis or point, a
+/// screw axis, a rotoinversion axis or an inversion centre.
+///
+/// A mirror is a plane in space, a line in the plane and a point on the line. Given by
+/// [`SymmetryElement::kind`]; made from its name, `"mirror".parse()`, or a fuller one
+/// (`mirror plane`, `rotation axis`, `centre of symmetry`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[must_use]
 pub enum SymmetryElementKind {
-    /// A mirror: a point of a line, a line of the plane or a plane of space whose element set
-    /// holds a reflection.
+    /// A mirror plane, in the plane a mirror line, on the line a mirror point.
     Mirror,
-    /// A glide line or glide plane: its element set holds glide reflections and no reflection.
+    /// A glide plane or a glide line, in which no reflection of the group lies.
     Glide,
-    /// A rotation point of the plane or a rotation axis of space, its defining operation a
-    /// rotation.
+    /// A rotation axis of space or a rotation point of the plane.
     Rotation,
-    /// A screw axis, its defining operation a screw rotation.
+    /// A screw axis: the rotation of highest order about it is a screw rotation.
     Screw,
-    /// A rotoinversion axis n̄, n = 3, 4, 6, with its inversion point.
+    /// A rotoinversion axis n̄, with n = 3, 4 or 6, and its inversion point.
     Rotoinversion,
-    /// A centre of inversion.
+    /// An inversion centre.
     Centre,
 }
 
 impl SymmetryElementKind {
-    /// The six kinds, in the order of the variants, which `Ord` follows.
+    /// The six kinds, from the mirror to the inversion centre. `Ord` compares them in this order.
     ///
     /// ```
     /// use symcrys::SymmetryElementKind;
@@ -82,18 +84,16 @@ impl SymmetryElementKind {
 }
 
 impl std::fmt::Display for SymmetryElementKind {
-    /// Writes a word of one of the printed names of the kind, the same in every dimension, which
-    /// the crate chooses: `mirror` (mirror plane, line or point), `glide` (glide plane or line),
-    /// `rotation` (rotation axis or point), `screw` (screw axis), `rotoinversion` (rotoinversion
-    /// axis) or `inversion centre` (centre, centre of symmetry), as ITA 2016 Table 1.2.3.1 (p. 20)
-    /// names the elements of space and Table 2.1.2.1 (p. 145) those of one, two and three
-    /// dimensions.
+    /// The text of the kind, the same in every dimension: `mirror`, `glide`, `rotation`, `screw`,
+    /// `rotoinversion` or `inversion centre`.
     ///
     /// ```
     /// use symcrys::SymmetryElementKind;
     ///
     /// assert_eq!(SymmetryElementKind::Centre.to_string(), "inversion centre");
     /// ```
+    // A word of one of the names that ITA 2016 Table 1.2.3.1 (p. 20) and Table 2.1.2.1 (p. 145)
+    // print for the kind (`docs/conventions.md`, "Symmetry elements").
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(match self {
             Self::Mirror => "mirror",
@@ -109,13 +109,13 @@ impl std::fmt::Display for SymmetryElementKind {
 impl std::str::FromStr for SymmetryElementKind {
     type Err = Error;
 
-    /// Reads the word as [`Display`](std::fmt::Display) writes it, and the names of the kind
-    /// that ITA 2016 Table 1.2.3.1 (p. 20) and Table 2.1.2.1 (p. 145) print, without the adjective
-    /// of a glide plane (`'Axial'`) and the order of an axis (`n-fold`): `mirror plane` or
-    /// `reflection plane`, `mirror line` or `reflection line`, `mirror point` or `reflection
-    /// point`, `glide plane`, `glide line`, `rotation axis`, `rotation point`, `screw axis`,
-    /// `rotoinversion axis`, `centre` and `centre of symmetry`; its words separated by any white
-    /// space or `-` and in any case.
+    /// Reads the name of a kind, `mirror` or `inversion centre`, or a fuller one: `mirror plane`,
+    /// `mirror line`, `mirror point` and the same with `reflection`, `glide plane`, `glide line`,
+    /// `rotation axis`, `rotation point`, `screw axis`, `rotoinversion axis`, `centre` and
+    /// `centre of symmetry`.
+    ///
+    /// It is read in any case and with white space around it, its words also joined by `-`. A name
+    /// does not tell the kind of a glide plane or the order of an axis.
     ///
     /// ```
     /// use symcrys::SymmetryElementKind;
@@ -128,7 +128,7 @@ impl std::str::FromStr for SymmetryElementKind {
     ///
     /// # Errors
     ///
-    /// [`Error::Parse`] for any other text.
+    /// [`Error::Parse`] for a text that is none of the names.
     fn from_str(text: &str) -> Result<Self> {
         crate::error::named("SymmetryElementKind::from_str", || {
             read_name(
@@ -156,46 +156,56 @@ impl std::str::FromStr for SymmetryElementKind {
     }
 }
 
-/// A symmetry element of a group with translations or of a point group (ITA 2016 § 1.2.3, Table
-/// 1.2.3.1, pp. 20–21): its geometric element, the [`location`](Self::location), with the
-/// operations of its element set as its kind, n, axis and intrinsic translation give them, and the
-/// time reversal of its defining operation in a magnetic point group. `N` is the dimension.
+/// A symmetry element of a group: a point, a line or a plane about which operations of the group
+/// rotate, invert or reflect.
+///
+/// One element stands for all rotations about it, a fourfold axis for those by 90°, 180° and 270°,
+/// and is named after the one of highest order. A rotoinversion axis is an element of its own
+/// beside the rotation axis on the same line: `-4` has 4̄ and 2 along 0,0,z. Given by
+/// [`Setting::symmetry_elements`] and [`Setting::symmetry_elements_in`].
+// ITA 2016 § 1.2.3, Table 1.2.3.1 (pp. 20–21): the geometric element with its element set, named
+// after its defining operation (`docs/conventions.md`, "Symmetry elements").
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 #[must_use]
 pub struct SymmetryElement<const N: usize> {
-    /// The kind, after the defining operation.
+    /// What the element is: a mirror, a rotation axis and so on.
     pub kind: SymmetryElementKind,
-    /// The n of the defining operation: of a rotation point or axis the highest n of a rotation
-    /// about it, of a rotoinversion axis the n of n̄, 2 for a mirror or glide, 1 for a centre.
+    /// The order of an axis or a rotation point, 4 for a fourfold one and for 4̄, 3 for 3̄; 2 for a
+    /// mirror or a glide, 1 for an inversion centre.
     pub n: u8,
-    /// The geometric element, written as [`location`](crate::AffineOperationDescription::location)
-    /// of an [`AffineOperationDescription`](crate::AffineOperationDescription) writes the location
-    /// of an operation (`1/4,y`, `x+1/2,-x`, `0,0,z`): a point, a line or a plane, with as many
-    /// directions as it has; for a rotoinversion its axis.
+    /// Where the element lies: the coordinates of its points, such as `0,0` for a point, `1/4,y`
+    /// for a line and `x,y,0` for a plane.
     pub location: Coordinates<N>,
-    /// The axis of the defining operation as the setting describes it
-    /// ([`OperationDescription::axis`]): the normal of a mirror or glide, the axis of a rotation
-    /// or rotoinversion of space; none for a rotation of the plane and for a centre.
+    /// The direction of an axis, or that of the normal of a mirror or a glide; `None` for a
+    /// rotation point of the plane and for an inversion centre.
+    // The axis of the defining operation, as the setting describes it.
     pub axis: Option<Uvw<N>>,
-    /// For a glide its glide vector, for a screw axis the screw vector of the rotation by
-    /// +360°/n about the direction of its location, n⁺ (ITA 2016 § 1.2.2.4, p. 16); none for the
-    /// other kinds. The vectors of the element set differ by the translations along the element;
-    /// of them the one whose coefficients in the Hermite basis of those translations lie in
-    /// [0, 1). Along an axis that basis is the shortest translation along it, in the sense of the
-    /// direction of the location, so that a screw vector j/n of it makes the axis nⱼ.
+    /// The glide vector of a glide, or the screw vector of a screw axis for the rotation by +360°/n
+    /// about its direction; `None` for the other kinds.
+    ///
+    /// Adding a lattice translation along the element gives the vectors of the other glides in it,
+    /// or of the other screw rotations by the same angle; the one given is reduced into the first
+    /// period of these translations.
+    // Of the vectors of the element set the one whose coefficients in the Hermite basis of the
+    // translations along the element lie in [0, 1). Along an axis that basis is the shortest
+    // translation along it, in the sense of the direction of the location, so that a screw vector
+    // j/n of it makes the axis nⱼ (ITA 2016 § 1.2.2.4, p. 16; `docs/conventions.md`, "Symmetry
+    // elements").
     pub intrinsic_translation: Option<Vector<Rational, N>>,
-    /// For a rotoinversion axis its inversion point; none otherwise.
+    /// The inversion point of a rotoinversion axis; `None` for the other kinds.
     pub inversion_point: Option<Vector<Rational, N>>,
-    /// Whether its defining operation is combined with time reversal (`m'`, `4'`); `false` in a
-    /// family without time reversal.
+    /// Whether the element is one with time reversal, such as `m'` or `4'`; `false` in a group
+    /// without time reversal.
+    ///
+    /// The operation of highest order decides: the axis of `4'mm'` is `4'`, although its rotation
+    /// by 180° does not reverse time.
     pub has_time_reversal: bool,
 }
 
 impl<const N: usize> SymmetryElement<N> {
-    /// The dimension of the geometric element: 0 for a point, 1 for a line, 2 for a plane; for a
-    /// rotoinversion that of its axis.
+    /// The dimension of the element: 0 for a point, 1 for a line or an axis, 2 for a plane.
     #[must_use]
     pub fn dimension(&self) -> usize {
         directions(&self.location).len()
@@ -993,27 +1003,18 @@ pub(crate) mod family {
 type ElementOf<K> = <<K as Operations>::Operation as family::Elements<K>>::Element;
 
 impl<K: CatalogueKey + Operations> Setting<K> {
-    /// The symmetry elements (ITA 2016 § 1.2.3, Table 1.2.3.1, pp. 20–21), sorted by the
-    /// dimension of the element, then by descending n, by the directions, by the constant
-    /// compared from the last coordinate backwards, by the kind, and the element without time
-    /// reversal before the one with it.
+    /// The symmetry elements of the group: the points, lines and planes about which its operations
+    /// rotate, invert or reflect.
     ///
-    /// - **A group with translations** ([`AffineGroupKey`]): each element once modulo the
-    ///   translations of the lattice and the centring (for the plane groups as ITA draws them,
-    ///   Chapter 2.2, pp. 176–192, `cm`: the mirror line `0,y` and the glide line `1/4,y`). Of
-    ///   the translates of each whose constant has its periodic coordinates in [0, 1) the least,
-    ///   compared from the last coordinate backwards; of a rotoinversion axis the least axis, its
-    ///   inversion point in the first period along it. Every translate that meets a box gives
-    ///   [`symmetry_elements_in`](Self::symmetry_elements_in).
-    /// - **A point group** ([`PointGroupKey`]): its elements, each through
-    ///   the origin, which every operation fixes; it has no translates. A rotation point of the
-    ///   plane, a rotation or rotoinversion axis of space with its inversion point at the origin,
-    ///   a mirror, and a centre at the origin.
-    ///   A magnetic point group has the elements of its family group F, each carrying the time
-    ///   reversal of its defining operation
-    ///   ([`has_time_reversal`](SymmetryElement::has_time_reversal)): the axis of `4'mm'` holds
-    ///   4⁺′, 2 and 4⁻′ and is the axis `4'`. A grey group lists the elements of F twice, once
-    ///   without time reversal and once with it.
+    /// In a group with translations each stands once for all its translates by the lattice and the
+    /// centring, given as the one with its constants in [0, 1) along the lattice;
+    /// [`symmetry_elements_in`](Self::symmetry_elements_in) gives every one that meets a box. In a
+    /// point group all pass through the origin. A magnetic point group has the elements of its
+    /// family group, each with or without time reversal; a grey one has each twice, first without
+    /// and then with it.
+    ///
+    /// Points come before lines and lines before planes, and among those of one dimension the axes
+    /// and points of higher order first.
     ///
     /// ```
     /// use symcrys::SymmetryElementKind;
@@ -1044,6 +1045,11 @@ impl<K: CatalogueKey + Operations> Setting<K> {
     ///
     /// Where an operation of the catalogue is not described, a fault of the crate: its operations
     /// are small exact data.
+    // Sorted by the dimension, then by descending n, by the directions, by the constant compared
+    // from the last coordinate backwards, by the kind, by the intrinsic translation and the
+    // inversion point, and the element without time reversal before the one with it; of the
+    // translates of an element the one whose constant is least in [0, 1) (`docs/conventions.md`,
+    // "Symmetry elements").
     #[must_use]
     pub fn symmetry_elements(self) -> &'static [ElementOf<K>]
     where
@@ -1065,13 +1071,14 @@ impl<K: AffineGroupKey> Setting<K> {
         (affine.group.law().lattice(), affine.centring.to_vec())
     }
 
-    /// Every translate of the symmetry elements by the translations of the lattice and the
-    /// centring that meets the box with the corners `lower` and `upper` (lower ≤ upper in each
-    /// coordinate; a plane, a line or a point also), boundary included: the points inside it,
-    /// the lines and planes that cross or touch it, as their translates, not clipped, since
-    /// clipping is drawing, and a rotoinversion axis where its inversion point lies inside.
-    /// Written and sorted as [`symmetry_elements`](Self::symmetry_elements) writes and sorts
-    /// them. The number of elements is counted exactly before any is listed.
+    /// The symmetry elements of a group with translations that meet a box, such as all those of the
+    /// unit cell from 0,0 to 1,1.
+    ///
+    /// The box is given by its corners `lower` and `upper`, exact coordinates in the basis of the
+    /// setting, no coordinate of `lower` above that of `upper`; its boundary belongs to it. Every
+    /// translate is an element of its own here. A line that crosses or touches the box is given as
+    /// a line, not cut off at the boundary. The order is that of
+    /// [`symmetry_elements`](Self::symmetry_elements).
     ///
     /// ```
     /// use symcrys::{Rational, Vector};
@@ -1088,14 +1095,17 @@ impl<K: AffineGroupKey> Setting<K> {
     ///
     /// # Errors
     ///
-    /// [`Error::InvalidInput`] where a coordinate of `lower` exceeds that of `upper`;
-    /// [`Error::SymmetryElementsExceeded`] where the box meets more than [`SYMMETRY_ELEMENT_COUNT`]
-    /// elements; [`Error::Overflow`] where a coordinate of an element listed does not fit; the
-    /// count and the values on the way to it are exact.
+    /// [`Error::InvalidInput`] where a coordinate of `lower` is above that of `upper`;
+    /// [`Error::SymmetryElementsExceeded`] where the box meets more than 10⁶ elements
+    /// ([`SYMMETRY_ELEMENT_COUNT`]); [`Error::Overflow`] where a coordinate of an element does not
+    /// fit.
     ///
     /// # Panics
     ///
     /// As [`symmetry_elements`](Self::symmetry_elements).
+    // A rotoinversion axis of space is given where its inversion point lies in the box
+    // (`docs/conventions.md`, "Symmetry elements"). The elements are counted exactly before any is
+    // listed.
     pub fn symmetry_elements_in<const N: usize>(
         self,
         lower: Vector<Rational, N>,

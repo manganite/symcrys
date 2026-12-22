@@ -29,13 +29,19 @@ mod work;
 use faces::{face_span, first_faces, format_face};
 use work::Work;
 
-/// One crystal form of a Wyckoff position of a point group: of a crystal class as ITA 2016
-/// Table 3.2.3.2 (pp. 745–769) prints it; in the plane (`N` = 2) an edge form of a plane point
-/// group as ITA 2016 Table 3.2.3.1 (pp. 742–744) prints it; on the line (`N` = 1) a pedion or a
-/// pinacoid. The dimension fixes the enumeration of its type ([`FormTypes`]): a
+/// One crystal form of a point group, a set of equivalent faces: its type, the indices of one face,
+/// the number of its faces and their symmetry.
+///
+/// In the plane it is an edge form, on the line a form of one or two points. Given by
+/// [`Setting::crystal_forms`]. The type of the form is a
 /// [`CrystalFormType`](crate::crystal_classes::CrystalFormType), a
 /// [`PlaneCrystalFormType`](crate::plane_point_groups::PlaneCrystalFormType) or a
-/// [`LineCrystalFormType`](crate::line_point_groups::LineCrystalFormType).
+/// [`LineCrystalFormType`](crate::line_point_groups::LineCrystalFormType), by the dimension `N`.
+///
+/// # Printed source
+///
+/// ITA 2016 Table 3.2.3.2 (pp. 745–769) for the crystal classes and Table 3.2.3.1 (pp. 742–744) for
+/// the plane point groups.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[cfg_attr(
@@ -60,33 +66,29 @@ impl<const N: usize> CrystalForm<N>
 where
     CrystalFormTypes<N>: FormTypes,
 {
-    /// The Wyckoff letter of the position.
+    /// The letter of the Wyckoff position to which the faces belong.
     #[must_use]
     pub fn letter(&self) -> char {
         self.letter
     }
 
-    /// The multiplicity of the position, the number of faces (edges) of the form.
+    /// The number of faces of the form, in the plane of edges, on the line of points.
     #[must_use]
     pub fn multiplicity(&self) -> usize {
         self.multiplicity
     }
 
-    /// The symbol of the oriented face symmetry of the form, the group of the operations that
-    /// transform its first face (in the plane its first edge) onto itself (ITA 2016 § 3.2.1.2.2,
-    /// pp. 722–723): the oriented site-symmetry symbol of its Wyckoff position, as
-    /// [`WyckoffPosition::site_symmetry_symbol`](crate::WyckoffPosition::site_symmetry_symbol)
-    /// gives it.
+    /// The face symmetry as an oriented symbol, such as `..m` or `4mm`: the site symmetry of the
+    /// Wyckoff position of the faces
+    /// ([`WyckoffPosition::site_symmetry_symbol`](crate::WyckoffPosition::site_symmetry_symbol)).
     #[must_use]
     pub fn face_symmetry_symbol(&self) -> &str {
         &self.face_symmetry_symbol
     }
 
-    /// The 0-based indices into the operations of the setting of those that transform the first
-    /// face (in the plane the first edge) onto itself for every value of its indices, ascending:
-    /// the face symmetry of the form (ITA 2016 § 3.2.1.2.2, pp. 722–723), the operations W with
-    /// h·W = h. Their number is the order of the group over the
-    /// [`multiplicity`](Self::multiplicity).
+    /// The operations of the face symmetry, those that leave the face of
+    /// [`miller_indices`](Self::miller_indices) unchanged for every value of its indices: their
+    /// indices in [`Setting::operations`], counted from 0 and ascending.
     ///
     /// ```
     /// use symcrys::crystal_classes::CrystalClass;
@@ -100,27 +102,36 @@ where
     /// assert_eq!(pedion.miller_indices().to_string(), "0,0,1");
     /// assert_eq!(pedion.face_symmetry_operations(), [0, 1, 2, 3]);
     /// ```
+    // The operations W with h·W = h for the row h (ITA 2016 § 3.2.1.2.2, pp. 722–723).
     #[must_use]
     pub fn face_symmetry_operations(&self) -> &[usize] {
         &self.face_symmetry_operations
     }
 
-    /// Whether the form is a basic form of the position, printed first; otherwise a limiting form,
-    /// whose faces have the face symmetry of the position but lie on an element of the holohedry
-    /// (ITA 2016 § 3.2.1.2.2, p. 723).
+    /// Whether the form is a basic form of its position; otherwise it is a limiting form, a special
+    /// shape that the basic form takes at certain indices.
+    ///
+    /// A position has one basic form, but two for the faces (hhl) of `-43m` and `m-3m`, for
+    /// `|h| < |l|` and `|h| > |l|`. A limiting form has the number of faces and the face symmetry
+    /// of the basic form, but another type: the ditetragonal prism (hk0) of `4mm` beside the
+    /// ditetragonal pyramid (hkl).
+    // The faces of a limiting form lie on a symmetry element of the holohedry (ITA 2016
+    // § 3.2.1.2.2, p. 723).
     #[must_use]
     pub fn is_basic(&self) -> bool {
         self.basic
     }
 
-    /// The type of the form.
+    /// The type of the form, such as the tetragonal prism.
     pub fn form_type(&self) -> <CrystalFormTypes<N> as FormTypes>::FormType {
         self.form_type
     }
 
-    /// ITA's first face (edge), Miller indices with letters (`h,h,l`, `h,k`) or numbers (`1,0,0`,
-    /// `1,0`); with hexagonal axes Bravais–Miller indices (`h,0,-h,l`, `1,1,-2`). For a basic form
-    /// the first face of the position.
+    /// The Miller indices of one face of the form, from which the group makes the others: letters
+    /// where an index is free, as in `h,h,l`, otherwise numbers, as in `1,0,0`.
+    ///
+    /// On hexagonal axes the index i = −(h + k) is added: h, k, i, l in space, as in `h,0,-h,l`,
+    /// and h, k, i in the plane.
     #[must_use]
     pub fn miller_indices(&self) -> &SymbolicIndices<N> {
         &self.miller_indices
@@ -409,13 +420,15 @@ pub(crate) mod family {
 }
 
 impl<K: PointGroupKey> Setting<K> {
-    /// The crystal forms, as ITA 2016 Tables 3.2.3.2 (pp. 745–769) and 3.2.3.1 (pp. 742–744) print
-    /// them for the crystal classes and the plane point groups, and by the same rules on the line:
-    /// by Wyckoff position, in the order of [`wyckoff_positions`](Self::wyckoff_positions), the
-    /// origin `o` left out; for each its basic form (for the cubic faces (hhl) two, |h| < |l|
-    /// first), then its limiting forms (ITA 2016 § 3.2.1.2.2, p. 723): more free indices first,
-    /// then the faces parallel to c, then by the letter of their position in the holohedry,
-    /// descending; where ITA's order or first face follows no rule, by convention data.
+    /// The crystal forms of a point group: for each kind of face the form that the group makes of
+    /// it, with its type and its face symmetry; in the plane of edges, on the line of points.
+    ///
+    /// They follow the letters of the Wyckoff positions, from the general one on. For each position
+    /// come its basic form, for faces with general indices, then its limiting forms, the special
+    /// shapes it takes at certain indices: for `4mm` the ditetragonal pyramid (hkl), then the
+    /// ditetragonal prism (hk0). In a cubic class the faces (hhl) give two forms, one for
+    /// `|h| < |l|`, then one for `|h| > |l|`: both are basic forms in `-43m` and `m-3m`, limiting
+    /// forms in the other classes.
     ///
     /// ```
     /// use symcrys::crystal_classes::{CrystalClass, CrystalFormType};
@@ -444,6 +457,9 @@ impl<K: PointGroupKey> Setting<K> {
     /// # Panics
     ///
     /// Where the data of the crate give no unique type of a form, a fault of the crate.
+    // The limiting forms of a position: more free indices first, then the faces parallel to c, then
+    // by the letter of their position in the holohedry, descending; where ITA's order or first face
+    // follows no rule, by convention data (`docs/conventions.md`, "Crystal forms").
     #[must_use]
     pub fn crystal_forms<const N: usize>(self) -> &'static [CrystalForm<N>]
     where

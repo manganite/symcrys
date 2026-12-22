@@ -292,23 +292,35 @@ fn decided_exactly(operation: &str, what: &str) -> Refusal {
     ))
 }
 
-/// A setting of a group of the catalogue: the group placed in a coordinate system, one of those ITC
-/// prints, or for a grey group one of its class (ITC Vol. D eq. (1.5.2.1), p. 110), numbered
-/// from 1, setting 1 the ITC standard setting. One class for every family, generic over its key: a
-/// ``Setting[CrystalClass]`` is a setting of a crystal class. ``str()`` writes the crate's text of
-/// the setting. A method that the crate gives some families only is typed on its receiver and
-/// raises `TypeError` for another. The crate's ``Setting``, with its print sources:
-/// <https://docs.rs/symcrys/latest/symcrys/struct.Setting.html>.
+/// A setting of a group: the group described on one choice of axes and, where it has translations,
+/// of the origin.
 ///
-/// The constructor gives the setting of the family `family`, the class of its keys (`CrystalClass`,
-/// `PlaneGroup`, …), that the crate reads in the text `text`: the key, the short or the full symbol
-/// of a setting, followed after a comma by a qualifier where the symbol names several
-/// (``2, unique axis c``, ``-3m, rhombohedral axes``); a symbol that several settings share,
-/// without a qualifier, is the standard setting.
+/// All that depends on the axes is asked of a setting: the operations, the symbols, site symmetry
+/// and orbits, Wyckoff positions, symmetry elements, crystal forms and the forms of tensors. Most
+/// groups have one setting. The monoclinic groups have three, with unique axis b, c or a; groups
+/// whose symbol tells their orientation have one for each, such as ``321`` and ``312`` or ``mm2``,
+/// ``2mm`` and ``m2m``; and the trigonal groups have settings on hexagonal and on rhombohedral
+/// axes. The settings of a group are numbered from 1, and setting 1 is the standard one. Another
+/// cell of the same lattice is no setting, but a change of coordinates (`LatticeCell.change_to`).
 ///
-/// Raises `ParseError` for a text that is no setting of the family, followed by the families in
-/// which the crate reads it where it reads it in others, and `TypeError` for a family that is no
-/// class of a family with settings or a text that is no `str`.
+/// Given by the key of the group (`CrystalClass.standard_setting`, `CrystalClass.setting_with` and
+/// so on), or made from the `family`, the class of its keys, and the `text` of the setting: a short
+/// or full Hermann–Mauguin symbol, ``312`` or ``3 1 2``, followed after a comma, where the symbol
+/// alone does not tell the setting, by its axes or its unique axis, as in
+/// ``3 2, rhombohedral axes`` and ``2, unique axis c``. A symbol that several settings share is
+/// read as the standard setting. ``str()`` writes the text, which is read back as the same setting.
+/// A method that does not apply to a family, such as `asymmetric_unit` to a point group, raises
+/// `TypeError`.
+///
+/// Printed source: ITA 2016 Tables 3.2.3.1 and 3.2.3.2 (pp. 742–769) for the point groups and
+/// Chapter 2.2 (pp. 176–192) for the plane groups, ITC Vol. E (2010) Part 2 (pp. 32–38) for the
+/// frieze groups. They give the operations in the order used here, the tables of the plane and
+/// frieze groups with numbers from 1. The settings with unique axis a, ``2mm`` and ``m2m`` of
+/// ``mm2`` and ``11m`` of the plane point group ``m`` stand in no table.
+///
+/// Raises `ParseError` for a text that names no setting of the family; the message names the
+/// families in which it is read, if any. Raises `TypeError` for a family that is not the class of a
+/// family with settings, or a text that is no `str`.
 ///
 /// >>> from symcrys.crystal_classes import CrystalClass
 /// >>> setting = Setting(CrystalClass, "-3 2/m 1")
@@ -342,7 +354,7 @@ impl Setting {
         read(family, &text, OPERATION).map(Self)
     }
 
-    /// The key of the group, a member of the class of its family.
+    /// The group that the setting describes, a member of the class of its family.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> CrystalClass.MBar3M.standard_setting().key()
@@ -351,7 +363,7 @@ impl Setting {
         every_setting!(&self.0, |s, K| s.key().object(py))
     }
 
-    /// The number of the setting, counted from 1.
+    /// The number of the setting among those of its group, counted from 1.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> CrystalClass.Bar3M.setting(3).number()
@@ -360,7 +372,7 @@ impl Setting {
         every_setting!(&self.0, |s, K| s.number())
     }
 
-    /// Whether this is the ITC standard setting, setting 1.
+    /// Whether this is the standard setting of the group, setting 1.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> CrystalClass.Mmm.standard_setting().is_standard()
@@ -369,8 +381,10 @@ impl Setting {
         every_setting!(&self.0, |s, K| s.is_standard())
     }
 
-    /// The short Hermann–Mauguin symbol of the setting, along the symmetry directions of its
-    /// coordinate system (ITA 2016 § 2.1.3.4, pp. 151–152): ``-3m1``, ``31m``, ``pm``.
+    /// The short Hermann–Mauguin symbol of the setting, such as ``-3m1``, ``-31m`` or ``pm``.
+    ///
+    /// It tells the orientation of ``-3m1`` and ``-31m``, but not the unique axis of a monoclinic
+    /// setting, ``2`` in all three; the full symbol does (`full_symbol`).
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> CrystalClass.Bar3M.standard_setting().symbol()
@@ -379,8 +393,10 @@ impl Setting {
         every_setting!(&self.0, |s, K| s.symbol())
     }
 
-    /// The full Hermann–Mauguin symbol of the setting, its positions separated by single spaces
-    /// (ITA 2016 § 2.1.3.4, pp. 151–152): ``-3 2/m 1``, ``1 2 1``, ``p 1 m 1``.
+    /// The full Hermann–Mauguin symbol of the setting, its entries separated by spaces, such as
+    /// ``-3 2/m 1``, ``1 1 2`` or ``p 1 m 1``.
+    ///
+    /// A ``1`` stands for directions along which there is no symmetry.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> CrystalClass.Bar3M.standard_setting().full_symbol()
@@ -389,12 +405,17 @@ impl Setting {
         every_setting!(&self.0, |s, K| s.full_symbol())
     }
 
-    /// The operations, in the basis of the conventional coordinate system of the setting: of a
-    /// point group the matrices W in ITA's order of the general position (ITA 2016 Tables 3.2.3.1
-    /// and 3.2.3.2), of a magnetic point group each with its time reversal, those of a grey group
-    /// first without and then with it; of a group with translations the operations (W, w) of its
-    /// general position, w in [0, 1), those of the centring after those of the (0,…,0)+ set (ITA
-    /// 2016 Chapter 2.2, pp. 176–192; ITC Vol. E Part 2, pp. 32–38).
+    /// The operations of the group, in the basis of the setting, the identity first.
+    ///
+    /// - **A point group:** its matrices W. A white or black-and-white magnetic point group has
+    ///   them in the order of its family group, each with or without time reversal; a grey one
+    ///   lists the operations of its family group, then the same ones combined with time reversal.
+    /// - **A group with translations:** its operations (W, w), one for each coset of the lattice
+    ///   translations, with the components of w along the lattice in [0, 1). A centred group lists
+    ///   them once without and then once with the centring translation.
+    ///
+    /// The indices of operations in other results, such as `SiteSymmetry.operations`, count in this
+    /// order, from 0.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> [str(op) for op in CrystalClass.Two22.standard_setting().operations()]
@@ -406,9 +427,13 @@ impl Setting {
         every_setting!(&self.0, |s, K| SymOp::list(py, s.operations()))
     }
 
-    /// The generators, in their order: of a point group ITA's selected generators of the
-    /// symmorphic group with a primitive lattice of the setting; of a group with translations
-    /// those it selects, the centring translation first.
+    /// Operations that generate the group: the others are products of them.
+    ///
+    /// Each extends the group that those before it generate, and the list of the operations is
+    /// built in this order, but for the centring translation of a centred group: it is the first
+    /// generator and is applied last. The identity and the lattice translations are left out. A
+    /// magnetic point group has the generators of its family group, each with or without time
+    /// reversal, and a grey one time reversal itself, 1′, as the last.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> [str(op) for op in CrystalClass.FourOverMmm.standard_setting().generators()]
@@ -420,13 +445,12 @@ impl Setting {
         every_setting!(&self.0, |s, K| SymOp::list(py, s.generators()))
     }
 
-    /// The change of coordinates (P, p) from the standard setting of the group to this setting, a
-    /// `CoordinateChange`, exact: the basis from which the crate builds the setting, the change
-    /// ITA prints (ITA 2016 Table 1.5.1.1, pp. 77–80). The columns of P are the basis vectors of
-    /// this setting in the basis of the standard one and p is its origin, so that the operations
-    /// of the standard setting changed by it (`SymOp.transformed`) are the operations of this
-    /// setting; the identity for the standard setting. The point group of the operations of a
-    /// setting (`AffineGroup.point_group`, `SiteSymmetry.point_group`) has this change.
+    /// The change of coordinates from the standard setting of the group to this one, exact.
+    ///
+    /// The columns of its matrix P are the basis vectors of this setting in the basis of the
+    /// standard one, (a′, b′, c′) = (a, b, c)·P; the origin stays where it is. For the standard
+    /// setting it is the identity. The operations of the standard setting changed by it
+    /// (`SymOp.transformed`) are those of this setting, for some settings in another order.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> # 312: a′ = a − b, b′ = a + 2b, c′ = c, the triple hexagonal cell H₁.
@@ -442,12 +466,13 @@ impl Setting {
         })
     }
 
-    /// The descriptions of the operations, in their order: of a point group an
-    /// `OperationDescription` of each, the kind, the order n, the axis and the sense, which its
-    /// Seitz symbol writes (ITA 2016 § 1.4.2, p. 50), along the symmetry directions of the
-    /// setting; of a group with translations an `AffineOperationDescription` of each, as ITA's
-    /// block "Symmetry operations" gives them (ITA 2016 Chapter 2.2, pp. 176–192, both sets of a
-    /// centred group; ITC Vol. E Part 2, pp. 32–38).
+    /// What each operation of the setting is, in the order of `operations`.
+    ///
+    /// - An operation of a **point group** is described by the data of its Seitz symbol, an
+    ///   `OperationDescription`: kind, n, axis and sense.
+    /// - An operation of a **group with translations** is described by an
+    ///   `AffineOperationDescription`, which gives besides the location of its symmetry element and
+    ///   its glide vector.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> str(CrystalClass.MBar3M.standard_setting().describe_operations()[4])
@@ -463,9 +488,17 @@ impl Setting {
         ))
     }
 
-    /// Every position of the Hermann–Mauguin symbol of the setting along its symmetry directions
-    /// (ITA 2016 Table 2.1.3.1, p. 151), with the entry of the full symbol at it and the elements
-    /// along each of its directions. A triclinic class and an oblique plane point group have none.
+    /// The positions of the Hermann–Mauguin symbol of a point group in this setting, each with its
+    /// symmetry directions and the elements along them.
+    ///
+    /// A triclinic class, and in the plane the groups ``1`` and ``2``, have no positions. In the
+    /// plane the positions are those after the rotation point; a point group of the line has one,
+    /// the direction ``[1]`` of the line. In a magnetic point group the entries carry the primes of
+    /// time reversal, ``4'/m``, and a grey group has the entries of its class, without its ``1'``;
+    /// the elements are those of the operations with and without time reversal alike.
+    ///
+    /// The positions are those of the axes of the setting: the twofold axes of ``321`` lie along
+    /// the second set of hexagonal axes, those of ``312`` along the third.
     ///
     /// Raises `TypeError` for a setting of a group with translations.
     ///
@@ -481,23 +514,34 @@ impl Setting {
         ))
     }
 
-    /// The site symmetry of `x` (ITA 2016 § 1.1.7, p. 9): of a lattice direction or a face, a
-    /// `Uvw` or an `Hkl` of the dimension of the setting of a point group, the operations of the
-    /// point group that fix it (ITA 2016 Table 3.2.3.2, the site symmetries of the faces and
-    /// directions); of a point, exact for an array-like of `int` and `Fraction` and in floating
-    /// point for one with a `float`, the operations that fix it, of a group with translations
-    /// modulo the lattice, each with the lattice translation that brings its image back. A point
-    /// in floating point is first set onto the most special Wyckoff position within `tolerance`,
-    /// a tolerance of points, `EPSILON` where it is not given, which an exact point and a
-    /// direction do not take.
+    /// The site symmetry of a direction, a face or a point: the operations of the group that leave
+    /// it unchanged.
     ///
-    /// Raises `TypeError` for a site of another type, a direction asked of a setting of a group
-    /// with translations or a tolerance with a site decided exactly, `ValueError` for one of
-    /// another dimension, `ZeroVectorError` for the zero vector, `NotFiniteError` for a coordinate
-    /// that is not finite, `InvalidToleranceError` for a tolerance that cannot hold,
-    /// `OutOfRangeError` where a coordinate of the point set onto its symmetry element lies beyond
-    /// the range of floating point, and `OverflowError` for an index or a coordinate that the crate
-    /// does not take.
+    /// - **A lattice direction or a face,** `Uvw` or `Hkl` (an edge in the plane), is asked of a
+    ///   point group; for a group with translations, `PointGroupMap` answers it. A direction counts
+    ///   with its sense: the reflection normal to ``[001]`` maps it onto ``[00-1]``, and does not
+    ///   belong to its site symmetry.
+    /// - **A point** is given by its coordinates in the basis of the setting. In a group with
+    ///   translations an operation belongs to its site symmetry where it maps the point onto itself
+    ///   or onto a lattice translate; in a frieze group these are the translates along a. Exact
+    ///   coordinates, `int` and `Fraction`, are decided exactly.
+    ///
+    /// A point in floating point is first moved onto the most special position within a tolerance:
+    /// a rotation point rather than a mirror line through it, and of equally special positions the
+    /// nearest. The `tolerance`, 10⁻⁵ (`EPSILON`) where it is not given, bounds the difference of
+    /// each coordinate. A coordinate rounded to four places, 0.3333 for 1/3, needs a tolerance of
+    /// 10⁻⁴.
+    ///
+    /// Time reversal moves neither a direction nor a point, so that an operation of a magnetic
+    /// point group counts with or without it.
+    ///
+    /// Raises `ZeroVectorError` for a direction that is the zero vector, `InvalidToleranceError`
+    /// for a tolerance that is not above 0 and below 1/2, `NotFiniteError` for a coordinate that is
+    /// not finite, `OutOfRangeError` where a coordinate of the point moved onto its position is
+    /// beyond the range of a `float`, `OverflowError` for an index or a fraction with a part of
+    /// magnitude 2⁶³ or more, `ValueError` for a site of another dimension, and `TypeError` for a
+    /// site of another type, a point that mixes `Fraction` and `float`, a direction or a face asked
+    /// of a group with translations, or a tolerance with a site that is decided exactly.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> site = CrystalClass.FourMm.standard_setting().site_symmetry(Uvw(0, 0, 1))
@@ -564,15 +608,19 @@ impl Setting {
         }
     }
 
-    /// The orbit of `x`, a lattice direction or a face of a point group, or a point, as
-    /// `site_symmetry` takes them: one entry per left coset of its site symmetry, in the order of
-    /// the operations, the given site first, each with the operations that map it onto the
-    /// entry; the images of a point of a group with translations modulo the lattice. A point in
-    /// floating point is first set onto its Wyckoff position within `tolerance`, as
-    /// `site_symmetry` sets it.
+    /// The orbit of a direction, a face or a point: all that the group makes of it, each once.
     ///
-    /// Raises as `site_symmetry`, `OverflowError` where an image does not fit and
-    /// `OutOfRangeError` where a coordinate of an image in floating point exceeds its range.
+    /// The given one comes first, the others in the order in which `operations` reach them; each
+    /// entry holds the operations that map the given one onto it. The faces of a crystal form are
+    /// the orbit of one of them. The number of entries is the `SiteSymmetry.multiplicity` of the
+    /// site symmetry. In a group with translations the orbit of a point holds its images in one
+    /// cell, with coordinates along the lattice in [0, 1).
+    ///
+    /// `x` and `tolerance` are passed as to `site_symmetry`, and a point in floating point is first
+    /// moved as there.
+    ///
+    /// Raises as `site_symmetry`, and `OverflowError` or, in floating point, `OutOfRangeError` for
+    /// an image that does not fit.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> orbit = CrystalClass.FourMm.standard_setting().orbit(Hkl(1, 0, 0))
@@ -633,18 +681,14 @@ impl Setting {
         }
     }
 
-    /// The Wyckoff position of the point `x`, exact for an array-like of `int` and `Fraction`,
-    /// decided exactly, or in floating point for one with a `float`, the position it lies on
-    /// within `tolerance`, a tolerance of points, `EPSILON` where it is not given, as
-    /// `site_symmetry` decides it.
+    /// The Wyckoff position to which a point belongs.
     ///
-    /// Of a magnetic point group a `MagneticWyckoffPosition`, with the magnetic moments.
+    /// The point is passed as to `site_symmetry`: exact, or in floating point, then the most
+    /// special position within `tolerance`, 10⁻⁵ (`EPSILON`) where it is not given. Of a magnetic
+    /// point group it is a `MagneticWyckoffPosition`. The position of a face is that of its crystal
+    /// form (`crystal_forms`).
     ///
-    /// Raises `TypeError` for a point that is no array-like or an exact point with a tolerance,
-    /// `ValueError` for a point of another dimension, `NotFiniteError` for a coordinate that is not
-    /// finite, `InvalidToleranceError` for a tolerance that cannot hold, `OutOfRangeError` where a
-    /// coordinate of the point set onto its symmetry element lies beyond the range of floating
-    /// point, and `OverflowError` for a coordinate that the crate does not take.
+    /// Raises as `site_symmetry` for a point, and `TypeError` for a direction or a face.
     ///
     /// >>> from fractions import Fraction
     /// >>> from symcrys.line_groups import LineGroup
@@ -676,13 +720,15 @@ impl Setting {
         })
     }
 
-    /// The Wyckoff positions of points, the general position first, then by descending letter,
-    /// each with its multiplicity, its oriented site-symmetry symbol, its coordinates and the
-    /// operations that fix its first coordinates: of a point group as ITA 2016 Tables 3.2.3.1
-    /// and 3.2.3.2 print them, the origin last as the position ``o`` where it is the only fixed
-    /// point; of a plane group as ITA 2016 Chapter 2.2 (pp. 176–192) prints them, of a frieze
-    /// group as ITC Vol. E Part 2 (pp. 32–38) prints them; of a magnetic point group those of its
-    /// family group, each a `MagneticWyckoffPosition` with the magnetic moments.
+    /// The Wyckoff positions of the group: the general position first, then the special ones by
+    /// descending letter.
+    ///
+    /// A point group has positions too, such as the points on its axes and mirror planes. The
+    /// origin is a position of its own, the last, with the letter ``o``, where it is the only point
+    /// that every operation leaves unchanged; in a polar group such as ``4mm`` it lies on the axis,
+    /// the position ``a``. A magnetic point group has the positions of its family group, each a
+    /// `MagneticWyckoffPosition` with the magnetic site symmetry and the magnetic moment allowed
+    /// there.
     ///
     /// >>> from symcrys.plane_groups import PlaneGroup
     /// >>> [p.letter() for p in PlaneGroup.P2mg.standard_setting().wyckoff_positions()]
@@ -695,26 +741,27 @@ impl Setting {
         ))
     }
 
-    /// The distance of the point `point` to every Wyckoff position, in the order of
-    /// `wyckoff_positions`, each with the point of the position nearest to it. Of an exact point,
-    /// an array-like of `int` and `Fraction`: exact distances and nearest points, measured per
-    /// coordinate modulo the lattice as the site symmetry measures it. Of a point in floating
-    /// point, an array-like with a `float`: in floating point, per coordinate, or with a
-    /// `lattice_basis`, the Cartesian vectors of the cell of the setting, Euclidean in its
-    /// metric, the nearest point the Euclidean nearest one; the basis must keep the metric under
-    /// every operation of the group within `tolerance`, a tolerance of metric tensors, `EPSILON`
-    /// where it is not given, as `LatticeBasis.operations_in_bravais_group` decides it (for a
-    /// group with a point group other than 1 and -1 only a basis of its conventional cell).
+    /// How far a point lies from every Wyckoff position, each with the point of the position
+    /// nearest to it, in the order of `wyckoff_positions`.
     ///
-    /// Raises `MetricNotKeptError` for a basis whose metric an operation of the group does not
-    /// keep, `NotFiniteError` for a coordinate that is not finite, `OutOfRangeError` for a
-    /// distance or a coordinate in floating point beyond its range or a distance that is not zero
-    /// and rounds to zero, `InvalidToleranceError` for a tolerance that cannot hold,
-    /// `TypeError` for a point that is no array-like, a basis that is no `LatticeBasis`, or an
-    /// exact point with a basis or a tolerance, `ValueError` for a point or a basis of another
-    /// dimension, and `OverflowError` where an exact distance or point does not fit, or, with a
-    /// basis, an image of a lattice vector under the normals of a position. Raises `TypeError` as
-    /// well for a setting of a magnetic point group, of which the crate has no distances.
+    /// The distance is the largest amount by which a coordinate has to change, a fraction of the
+    /// edges of the cell, with coordinates along lattice translations taken modulo 1. That of an
+    /// exact point is exact, and that to the general position is 0. With a `lattice_basis`, for a
+    /// point in floating point, the distance is the Euclidean one in the unit of the basis, to the
+    /// point that is nearest there. The cell must have the symmetry of the group, a ⟂ b for a group
+    /// with a mirror line along a: every operation has to keep it to within `tolerance`, 10⁻⁵
+    /// (`EPSILON`) where it is not given, which bounds what
+    /// `LatticeBasis.operations_in_bravais_group` states. Not asked of a magnetic point group: time
+    /// reversal moves no point, and the distances are those of its family group.
+    ///
+    /// Raises `MetricNotKeptError` for a basis whose cell does not have the symmetry of the group,
+    /// `InvalidToleranceError` for a tolerance that is not above 0 and below 1, `NotFiniteError`
+    /// for a coordinate that is not finite, `OutOfRangeError` for a distance or a coordinate beyond
+    /// the range of a `float`, or a distance that is not zero and rounds to zero, `OverflowError`
+    /// for an exact value that does not fit, `ValueError` for a point or a basis of another
+    /// dimension, and `TypeError` for a setting of a magnetic point group, a point that is no
+    /// array-like, a basis that is no `LatticeBasis`, or an exact point with a basis or a
+    /// tolerance.
     ///
     /// >>> from fractions import Fraction
     /// >>> from symcrys.frieze_groups import FriezeGroup
@@ -775,10 +822,17 @@ impl Setting {
         })
     }
 
-    /// The symmetry elements of the setting (ITA 2016 § 1.2.3, Table 1.2.3.1, pp. 20–21), one
-    /// for each element of a group with translations within the conventional cell modulo the
-    /// lattice, each with its location as ITA writes the location of an operation; sorted by the
-    /// dimension of the location, then by kind and location.
+    /// The symmetry elements of the group: the points, lines and planes about which its operations
+    /// rotate, invert or reflect.
+    ///
+    /// In a group with translations each stands once for all its translates by the lattice and the
+    /// centring, given as the one with its constants in [0, 1) along the lattice;
+    /// `symmetry_elements_in` gives every one that meets a box. In a point group all pass through
+    /// the origin. A magnetic point group has the elements of its family group, each with or
+    /// without time reversal; a grey one has each twice, first without and then with it.
+    ///
+    /// Points come before lines and lines before planes, and among those of one dimension the axes
+    /// and points of higher order first.
     ///
     /// >>> from symcrys.plane_groups import PlaneGroup
     /// >>> [str(e.location) for e in PlaneGroup.Cm.standard_setting().symmetry_elements()]
@@ -789,16 +843,19 @@ impl Setting {
         })
     }
 
-    /// Every translate of the symmetry elements of a group with translations by the translations
-    /// of its lattice and its centring that meets the box with the corners `lower` and `upper`,
-    /// exact array-likes of `int` and `Fraction` of the dimension of the setting (lower ≤ upper in
-    /// each coordinate), boundary included, written and sorted as `symmetry_elements` writes and
-    /// sorts them.
+    /// The symmetry elements of a group with translations that meet a box, such as all those of the
+    /// unit cell from 0,0 to 1,1.
     ///
-    /// Raises `TypeError` for a setting of a point group or a corner that is no exact array-like,
-    /// `ValueError` for a corner of another dimension, `InvalidInputError` where a coordinate of
-    /// `lower` exceeds that of `upper`, `SymmetryElementsExceededError` where the box meets more
-    /// elements than the crate lists, and `OverflowError` where a coordinate does not fit.
+    /// The box is given by its corners `lower` and `upper`, exact coordinates in the basis of the
+    /// setting, no coordinate of `lower` above that of `upper`; its boundary belongs to it. Every
+    /// translate is an element of its own here. A line that crosses or touches the box is given as
+    /// a line, not cut off at the boundary. The order is that of `symmetry_elements`.
+    ///
+    /// Raises `InvalidInputError` where a coordinate of ``lower`` is above that of ``upper``,
+    /// `SymmetryElementsExceededError` where the box meets more than 10⁶ elements
+    /// (`symcrys.tolerances.SYMMETRY_ELEMENT_COUNT`), `OverflowError` where a coordinate does not
+    /// fit, `ValueError` for a corner of another dimension, and `TypeError` for a setting of a
+    /// point group or a corner that is no array-like of `int` and `Fraction`.
     ///
     /// >>> from symcrys.plane_groups import PlaneGroup
     /// >>> cell = PlaneGroup.P4.standard_setting().symmetry_elements_in([0, 0], [1, 1])
@@ -822,12 +879,14 @@ impl Setting {
         })
     }
 
-    /// The asymmetric unit of a group with translations as its family prints it (ITA 2016
-    /// § 2.1.3.8, pp. 159–160; ITC Vol. E § 1.2.8.1, p. 15): its inequalities and the convex
-    /// region they bound, in the basis of the conventional cell.
+    /// The asymmetric unit of a group with translations: a region that holds a point of every
+    /// orbit, and two points of one orbit only on its boundary.
     ///
-    /// Raises `TypeError` for a setting of a point group, whose asymmetric unit would be an
-    /// unbounded cone, which no print gives.
+    /// It is given by inequalities in the coordinates of the conventional cell, and by its
+    /// vertices, edges and unbounded directions: that of ``p2mm`` as a plane group is a rectangle,
+    /// 0 ≤ x ≤ 1/2, 0 ≤ y ≤ 1/2, as a frieze group the half-strip 0 ≤ x ≤ 1/2, 0 ≤ y.
+    ///
+    /// Raises `TypeError` for a setting of a point group.
     ///
     /// >>> from symcrys.frieze_groups import FriezeGroup
     /// >>> FriezeGroup.P2mm.standard_setting().asymmetric_unit().directions()
@@ -838,10 +897,13 @@ impl Setting {
         })
     }
 
-    /// The point group of a group with translations, the image of the map (W, w) ↦ W (ITA 2016
-    /// § 1.3.3, pp. 28–30), as the setting of a point group of the catalogue whose operations are
-    /// the linear parts: of a plane or a frieze group a setting of a plane point group, of a line
-    /// group one of a point group of the line.
+    /// The point group of a group with translations, in the setting whose operations are the linear
+    /// parts of its `operations`, in their order.
+    ///
+    /// ``p4gm`` has the point group ``4mm``; ``p31m`` has ``3m`` in its setting 2, ``31m``; the
+    /// frieze group ``p1m1`` has ``m`` with the reflection −x, y, and ``p11m`` and ``p11g`` have it
+    /// in the setting ``11m``, with the reflection x, −y. A group made of a caller's operations
+    /// gives its point group with a change of basis instead (`AffineGroup.point_group`).
     ///
     /// Raises `TypeError` for a setting of a point group.
     ///
@@ -854,12 +916,17 @@ impl Setting {
         })
     }
 
-    /// The crystal forms of the setting by Wyckoff position of the faces, in ITA's order, each
-    /// position with its basic form, two for the cubic faces (hhl), and then its limiting forms
-    /// (ITA 2016 Tables 3.2.3.1 and 3.2.3.2): the face forms of a crystal class, the edge forms of
-    /// a plane point group, the forms of the line.
+    /// The crystal forms of a point group: for each kind of face the form that the group makes of
+    /// it, with its type and its face symmetry; in the plane of edges, on the line of points.
     ///
-    /// Raises `TypeError` for a setting of a group with translations.
+    /// They follow the letters of the Wyckoff positions, from the general one on. For each position
+    /// come its basic form, for faces with general indices, then its limiting forms, the special
+    /// shapes it takes at certain indices: for ``4mm`` the ditetragonal pyramid (hkl), then the
+    /// ditetragonal prism (hk0). In a cubic class the faces (hhl) give two forms, one for
+    /// ``|h| < |l|``, then one for ``|h| > |l|``: both are basic forms in ``-43m`` and ``m-3m``,
+    /// limiting forms in the other classes.
+    ///
+    /// Raises `TypeError` for a setting of a magnetic point group or of a group with translations.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> forms = CrystalClass.FourMm.standard_setting().crystal_forms()
@@ -873,11 +940,11 @@ impl Setting {
         ))
     }
 
-    /// The unique axis of a monoclinic setting, a member of `UniqueAxis`; `None` for a setting of
-    /// another system.
+    /// The unique axis of a setting of a monoclinic group, the one along the twofold axis or normal
+    /// to the mirror plane; `None` for every other group.
     ///
-    /// Raises `TypeError` for a setting of a family other than the crystal classes and the
-    /// magnetic point groups.
+    /// Raises `TypeError` for a setting of another family than the crystal classes and the magnetic
+    /// point groups.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> CrystalClass.Two.setting(2).unique_axis()
@@ -889,12 +956,11 @@ impl Setting {
             .transpose())
     }
 
-    /// The axes of a setting of a trigonal or hexagonal group, a member of `AxialSystem`:
-    /// hexagonal, as in every setting of a hexagonal group, or rhombohedral; `None` for a setting
-    /// of another group.
+    /// The axes of a setting of a trigonal or hexagonal group, hexagonal or rhombohedral; `None`
+    /// for every other group.
     ///
-    /// Raises `TypeError` for a setting of a family other than the crystal classes and the
-    /// magnetic point groups.
+    /// Raises `TypeError` for a setting of another family than the crystal classes and the magnetic
+    /// point groups.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> CrystalClass.Bar3M.setting(3).axes()
@@ -908,15 +974,14 @@ impl Setting {
             .transpose())
     }
 
-    /// The lattice basis of the setting in the Cartesian frame of the crate, a `LatticeBasis`:
-    /// the matrix B whose columns are the basis vectors, so that R = B·W·B⁻¹ for every operation.
-    /// It is the identity, but for hexagonal axes the hexagonal basis, whose first two columns
-    /// are (1, 0) and (−1/2, √3/2) in the plane of x and y, of the cell of edges 1, and for
-    /// rhombohedral axes the obverse basis of that hexagonal cell (ITA 2016 Table 1.5.1.1,
-    /// p. 78). For the monoclinic and triclinic classes it is the basis in which their operations
-    /// are taken; the basis of a crystal's own cell is `CellParameters.lattice_basis`.
+    /// The basis vectors of the setting in the frame of its `cartesian_operations`, the columns of
+    /// a matrix B, so that R = B·W·B⁻¹ for the matrix W of an operation.
     ///
-    /// Raises `TypeError` for a setting of a family other than the point groups.
+    /// Their lengths are 1, for rhombohedral axes those of the obverse cell of a hexagonal cell
+    /// with edges 1: (2a + b + c)/3, (−a + b + c)/3 and (−a − 2b + c)/3. It is not the cell of a
+    /// crystal, which `CellParameters.lattice_basis` gives.
+    ///
+    /// Raises `TypeError` for a setting of a group with translations.
     ///
     /// >>> from symcrys.plane_point_groups import PlanePointGroup
     /// >>> PlanePointGroup.FourMm.standard_setting().lattice_basis().basis()
@@ -928,13 +993,12 @@ impl Setting {
         })
     }
 
-    /// The restrictions on the parameters of the conventional cell of the setting (ITA 2016 Table
-    /// 2.1.1.1, p. 143), a `CellRestrictions`: which edges and angles are equal, which angles are
-    /// fixed, which parameters are left to be determined and which angle is conventionally taken
-    /// non-acute; those of the conventional coordinate system of the setting, with the unique
-    /// axis of a monoclinic setting, computed from the metric tensors that the operations keep.
+    /// What the point group in this setting fixes of the parameters of its conventional cell, and
+    /// what is left to be determined.
     ///
-    /// Raises `TypeError` for a setting of a family other than the point groups.
+    /// A magnetic point group has the restrictions of its family group.
+    ///
+    /// Raises `TypeError` for a setting of a group with translations.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> CrystalClass.Bar3M.setting(3).cell_restrictions().parameters
@@ -945,10 +1009,14 @@ impl Setting {
         ))
     }
 
-    /// The operations as Cartesian matrices R = B·W·B⁻¹ in the Cartesian frame of the crate, in
-    /// the order of `operations`, each a `CartesianOp`: x ∥ a, y ∥ b, z ∥ c, but for hexagonal
-    /// axes b at 120° from a in the plane of x and y, and rhombohedral axes the obverse ones of
-    /// that hexagonal cell, whose Cartesian operations they share.
+    /// The operations of the setting as orthogonal matrices in Cartesian coordinates, in the order
+    /// of `operations`, with their time reversal.
+    ///
+    /// The axes of the frame are x ∥ a, y ∥ b and z ∥ c; for hexagonal axes b lies at 120° from a
+    /// in the plane of x and y, and for rhombohedral axes the frame is that of the obverse
+    /// hexagonal cell, with the threefold axis along z. For a monoclinic or triclinic class, whose
+    /// operations are the same whatever its free angles are, a, b and c are taken along x, y and z.
+    /// Settings of point groups have Cartesian operations.
     ///
     /// Raises `TypeError` for a setting of a group with translations.
     ///
@@ -962,10 +1030,10 @@ impl Setting {
         })
     }
 
-    /// The generators (`generators`) as Cartesian matrices in the Cartesian frame of the crate, in
-    /// their order, each the Cartesian operation of `cartesian_operations` at the index of its
-    /// generator in `operations`, so that they generate the Cartesian operations as the
-    /// generators generate the operations (ITA 2016 § 1.4.3, p. 60).
+    /// The generators of the setting as orthogonal matrices in Cartesian coordinates, in the order
+    /// of `generators`, with their time reversal.
+    ///
+    /// The frame is that of `cartesian_operations`, of which each is one.
     ///
     /// Raises `TypeError` for a setting of a group with translations.
     ///
@@ -978,9 +1046,13 @@ impl Setting {
         })
     }
 
-    /// The Cartesian operations of the setting as a `CartesianGroup`, in the order of
-    /// `operations`, so that its indices are those of the setting: the questions of a Cartesian
-    /// direction are asked of it. The group of the catalogue, static data of the crate.
+    /// The Cartesian group of the setting: its operations as orthogonal matrices, in the order of
+    /// `operations`, as a group to be asked about directions in Cartesian coordinates.
+    ///
+    /// It gives the site symmetry and the orbit of such a direction within a tolerance
+    /// (`CartesianGroup.site_symmetry`), with the indices of the operations of the setting; as
+    /// these are exact, every tolerance is accepted. The axes of the setting lie in the Cartesian
+    /// frame as `cartesian_operations` states. Settings of point groups have it.
     ///
     /// Raises `TypeError` for a setting of a group with translations.
     ///
@@ -995,9 +1067,8 @@ impl Setting {
         })
     }
 
-    /// The map of the group with translations onto its point group, a `PointGroupMap`: its
-    /// operations are those of the setting of the point group (`point_group`), in their order.
-    /// Static data of the crate.
+    /// The map of the operations onto the point group, (W, w) ↦ W: the operations of the point
+    /// group, and which of them each of the `operations` has as its linear part.
     ///
     /// Raises `TypeError` for a setting of a point group.
     ///
@@ -1010,11 +1081,10 @@ impl Setting {
         })
     }
 
-    /// The family group F of a magnetic point group and the map of its operations onto those of
-    /// F, (W, θ) ↦ W (ITA 2016 § 3.6.2.1, p. 852): the setting of F with the operations of this
-    /// one, time reversal dropped, and the operation of F of each.
+    /// The family group F of the magnetic group, time reversal dropped from its operations, and
+    /// which of its operations each operation of the magnetic group becomes.
     ///
-    /// Raises `TypeError` for a setting of a family without time reversal.
+    /// Raises `TypeError` for a setting of a group without time reversal.
     ///
     /// >>> from symcrys.magnetic_point_groups import MagneticPointGroup
     /// >>> grey = MagneticPointGroup("41'").standard_setting().family_group_map()
@@ -1026,12 +1096,13 @@ impl Setting {
         })
     }
 
-    /// The unitary subgroup D of a magnetic point group, its operations without time reversal,
-    /// identified as a crystal class, an `Identified` with the change of basis from its standard
-    /// setting (ITA 2016 § 3.6.2.1, p. 852): D of a white or a grey group is its class, D of a
-    /// black-and-white group a subgroup of index 2.
+    /// The subgroup of the operations without time reversal, identified: its group, and the change
+    /// of basis from the standard setting of that group to the axes of this setting.
     ///
-    /// Raises `TypeError` for a setting of a family without time reversal.
+    /// Of a white or a grey group it is the crystal class, of a black-and-white group a subgroup
+    /// with half of the operations, on axes that need not be those of one of its settings.
+    ///
+    /// Raises `TypeError` for a setting of a group without time reversal.
     ///
     /// >>> from symcrys.magnetic_point_groups import MagneticPointGroup
     /// >>> MagneticPointGroup("4'/mmm'").standard_setting().unitary_subgroup().key()
@@ -1042,13 +1113,16 @@ impl Setting {
         })
     }
 
-    /// The form of a property tensor under the group in this setting, in the Cartesian frame of
-    /// `cartesian_operations`, a `TensorForm`: of a crystal class of the specification `spec`, a
-    /// `TensorSpec`; of a magnetic point group of a `MagneticTensorSpec`, whose time-odd tensor
-    /// changes sign under an operation with time reversal. Computed once.
+    /// The form of a property tensor under a crystal class or a magnetic point group in this
+    /// setting: which components vanish, which are equal or related, and which are independent.
     ///
-    /// Raises `TypeError` for a specification of the other kind, a value that is no
-    /// specification, or a setting of a family without property tensors.
+    /// The components refer to the Cartesian frame of `cartesian_operations`. A crystal class takes
+    /// a `TensorSpec`, a magnetic point group a `MagneticTensorSpec`, which tells whether the
+    /// tensor is time-even or time-odd: a time-odd tensor changes sign under an operation with time
+    /// reversal.
+    ///
+    /// Raises `TypeError` for a setting of a group of the plane, of the line or with translations,
+    /// or for a specification of the other kind.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> CrystalClass.FourMm.standard_setting().tensor_form(TensorProperty.Pyroelectric.spec()).parameters()
@@ -1204,12 +1278,11 @@ where
     }
 }
 
-/// The family group F of a magnetic group and the map onto it, (W, w, θ) ↦ (W, w) (ITA 2016
-/// § 3.6.2.1, p. 852): the setting of F with the operations of the magnetic group, time reversal
-/// dropped, and for each operation of the magnetic group the index of the operation of F it is
-/// mapped onto. Generic over the key `F` of the family of F. A result that only the crate makes.
-/// The crate's ``FamilyGroupMap``, with its print sources:
-/// <https://docs.rs/symcrys/latest/symcrys/struct.FamilyGroupMap.html>.
+/// The family group F of a magnetic group, time reversal dropped from its operations, and for each
+/// operation of the magnetic group the operation of F that it becomes.
+///
+/// That of a magnetic point group is its crystal class: ``4/mmm`` of ``4'/mmm'``, ``4`` of the grey
+/// group ``41'``. Given by `Setting.family_group_map`.
 ///
 /// >>> from symcrys.magnetic_point_groups import MagneticPointGroup
 /// >>> map = MagneticPointGroup("4'").standard_setting().family_group_map()
@@ -1224,8 +1297,7 @@ pub(crate) struct FamilyGroupMap(Box<dyn FamilyMapData>);
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pymethods]
 impl FamilyGroupMap {
-    /// The setting of the family group F in the frame of the magnetic group: the one with its
-    /// operations, time reversal dropped.
+    /// The setting of the family group on the axes of the magnetic group.
     ///
     /// >>> from symcrys.magnetic_point_groups import MagneticPointGroup
     /// >>> str(MagneticPointGroup("m'm2'").standard_setting().family_group_map().setting())
@@ -1235,9 +1307,11 @@ impl FamilyGroupMap {
     }
 
     /// For each operation of the magnetic group, in its order, the 0-based index of the operation
-    /// of `setting` it is mapped onto: operation k itself of a white or black-and-white group,
-    /// and of a grey group, which lists the operations of F and then the same with time reversal,
-    /// both onto the one of F.
+    /// of `setting` that it becomes.
+    ///
+    /// In a white or black-and-white group, operation k becomes operation k. A grey group lists the
+    /// operations without time reversal first and then the same ones with it, so that two of its
+    /// operations become one.
     ///
     /// >>> from symcrys.magnetic_point_groups import MagneticPointGroup
     /// >>> MagneticPointGroup("-11'").standard_setting().family_group_map().correspondence()
