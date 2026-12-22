@@ -274,7 +274,9 @@ impl sealed::Choices for MagneticPointGroup {
 
 /// The choices of a magnetic point group are those of its setting of the class.
 impl sealed::Choice<MagneticPointGroup> for AxesChoice {
-    fn qualified() -> Vec<Self> {
+    type Qualifier = <Self as sealed::Choice<CrystalClass>>::Qualifier;
+
+    fn qualified() -> impl Iterator<Item = Self> {
         <Self as sealed::Choice<CrystalClass>>::qualified()
     }
 
@@ -290,8 +292,8 @@ impl sealed::Choice<MagneticPointGroup> for AxesChoice {
         <Self as sealed::Choice<CrystalClass>>::of(setting.family_group_map().setting())
     }
 
-    fn text(self) -> Option<String> {
-        sealed::Choice::<CrystalClass>::text(self)
+    fn qualifier(self) -> Option<Self::Qualifier> {
+        sealed::Choice::<CrystalClass>::qualifier(self)
     }
 }
 

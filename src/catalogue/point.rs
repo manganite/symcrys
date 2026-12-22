@@ -24,10 +24,6 @@ use crate::op::{NonMagnetic, PointOp};
 use crate::tolerances::CRYSTAL_CLASS_ORDER;
 use data::Source;
 
-/// The operation of an error made in this module, which the public method that the caller called
-/// names after itself.
-const OPERATION: &str = "reading of an axial system";
-
 /// A crystal class: one of the 32 crystallographic point groups, in the order of ITA 2016 Table
 /// 3.2.3.2 (pp. 745–769).
 ///
@@ -508,8 +504,6 @@ impl LatticeSystem {
 /// # Ok::<(), symcrys::Error>(())
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
 #[must_use]
 pub enum AxialSystem {
     /// Hexagonal axes.
@@ -567,12 +561,14 @@ impl FromStr for AxialSystem {
     /// [`Error::Parse`] for any other text.
     fn from_str(text: &str) -> Result<Self> {
         crate::error::named("AxialSystem::from_str", || {
+            /// The operation of the error, which `named` replaces by this method.
+            const OPERATION: &str = "reading of an axial system";
             <AxesChoice as sealed::Choice<CrystalClass>>::read(text)
                 .and_then(|choice| choice.axes)
                 .ok_or_else(|| Error::Parse {
                     operation: OPERATION,
                     input: text.to_string(),
-                    expected: "an axial system: hexagonal axes or rhombohedral axes".into(),
+                    expected: crate::error::one_of("an axial system", Self::ALL).into(),
                 })
         })
     }
@@ -620,7 +616,9 @@ pub struct AxesChoice {
 }
 
 impl sealed::Choice<CrystalClass> for AxesChoice {
-    fn qualified() -> Vec<Self> {
+    type Qualifier = AxesQualifier;
+
+    fn qualified() -> impl Iterator<Item = Self> {
         let axes = AxialSystem::ALL.map(|a| Self {
             axes: Some(a),
             unique_axis: None,
@@ -629,7 +627,7 @@ impl sealed::Choice<CrystalClass> for AxesChoice {
             axes: None,
             unique_axis: Some(u),
         });
-        axes.into_iter().chain(unique_axes).collect()
+        axes.into_iter().chain(unique_axes)
     }
 
     fn refusal(self, key: CrystalClass) -> Option<&'static str> {
@@ -665,11 +663,34 @@ impl sealed::Choice<CrystalClass> for AxesChoice {
         }
     }
 
-    fn text(self) -> Option<String> {
+    fn qualifier(self) -> Option<AxesQualifier> {
         match (self.axes, self.unique_axis) {
-            (Some(axes), None) => Some(axes.to_string()),
-            (None, Some(axis)) => Some(format!("unique axis {axis}")),
+            (Some(axes), None) => Some(AxesQualifier::Axes(axes)),
+            (None, Some(axis)) => Some(AxesQualifier::UniqueAxis(axis)),
             _ => None,
+        }
+    }
+}
+
+/// The qualifier of a choice of a setting of a point group of three dimensions with one
+/// criterion, after the symbol in the text of the setting: written by the `Display` of its
+/// criterion, the unique axis after `unique axis`.
+#[derive(Debug, Clone, Copy)]
+pub enum AxesQualifier {
+    /// The axes, `hexagonal axes` or `rhombohedral axes`.
+    Axes(AxialSystem),
+    /// The unique axis, `unique axis a`, `b` or `c`.
+    UniqueAxis(UniqueAxis),
+}
+
+impl fmt::Display for AxesQualifier {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Axes(axes) => axes.fmt(f),
+            Self::UniqueAxis(axis) => {
+                f.write_str("unique axis ")?;
+                axis.fmt(f)
+            }
         }
     }
 }

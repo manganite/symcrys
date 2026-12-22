@@ -119,7 +119,8 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
   writes as its qualifier (`3 2, rhombohedral axes`) and read as it reads that qualifier, in any
   case and with any white space between and around the words. In Python the value of each member
   of `AxialSystem` is its text, which `str()` writes and the class reads; in TypeScript
-  `AxialSystem.format` and `AxialSystem.parse`.
+  `AxialSystem.format` and `AxialSystem.parse`. With the feature `serde` an axial system is written
+  in this text form and read as `FromStr` reads it (`"rhombohedral axes"`).
 
 - The npm package `symcrys`, the crate in WebAssembly with an API in TypeScript, for browsers,
   bundlers and Node: it computes nothing of its own, and every result is the crate's.

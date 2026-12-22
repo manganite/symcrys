@@ -253,3 +253,77 @@ fn the_qualifier_of_the_text_of_a_setting_is_the_text_of_its_axial_system() {
     let setting: Setting<CrystalClass> = "3 2,  Rhombohedral\tAxes".parse().unwrap();
     assert_eq!(setting.axes(), Some(AxialSystem::Rhombohedral));
 }
+
+#[test]
+fn every_qualifier_reads_back_as_its_choice_and_the_unique_axes_in_any_case() {
+    use sealed::Choice;
+    let qualified: Vec<AxesChoice> = <AxesChoice as Choice<CrystalClass>>::qualified().collect();
+    assert_eq!(qualified.len(), 5);
+    for choice in qualified {
+        let text = <AxesChoice as Choice<CrystalClass>>::qualifier(choice)
+            .map(|q: AxesQualifier| q.to_string())
+            .unwrap();
+        assert_eq!(
+            <AxesChoice as Choice<CrystalClass>>::read(&text),
+            Some(choice),
+            "{text}"
+        );
+        let shouted = format!("  {}  ", text.to_uppercase().replace(' ', "\t "));
+        assert_eq!(
+            <AxesChoice as Choice<CrystalClass>>::read(&shouted),
+            Some(choice),
+            "{shouted:?}"
+        );
+    }
+    assert_eq!(
+        <AxesChoice as Choice<CrystalClass>>::read("unique axis d"),
+        None
+    );
+    assert_eq!(
+        <AxesChoice as Choice<CrystalClass>>::read("unique axis"),
+        None
+    );
+    assert_eq!(
+        <AxesChoice as Choice<CrystalClass>>::read("unique axis cc"),
+        None
+    );
+}
+
+#[test]
+fn a_qualifier_is_compared_in_one_normal_form_whether_or_not_it_is_written_in_it() {
+    use std::borrow::Cow;
+    let words = |text: &str| {
+        let words: Vec<String> = text.split_whitespace().map(str::to_lowercase).collect();
+        words.join(" ")
+    };
+    // In the normal form already (borrowed) and not (made anew): the words in lower case,
+    // separated by one space.
+    for text in [
+        "unique axis c",
+        " rhombohedral axes ",
+        "2/m",
+        "",
+        "Unique axis C",
+        "hexagonal  axes",
+        "hexagonal\taxes",
+        "hexagonal\u{b}axes",
+        "hexagonal\u{a0}axes",
+        "\u{397}exagonal axes",
+        "unique axis \u{212a}",
+        " \n ",
+    ] {
+        assert_eq!(crate::catalogue::normal(text), words(text), "{text:?}");
+    }
+    assert!(matches!(
+        crate::catalogue::normal(" unique axis c "),
+        Cow::Borrowed(_)
+    ));
+    assert!(matches!(
+        crate::catalogue::normal("unique  axis c"),
+        Cow::Owned(_)
+    ));
+    assert!(matches!(
+        crate::catalogue::normal("unique axis C"),
+        Cow::Owned(_)
+    ));
+}
