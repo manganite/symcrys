@@ -190,8 +190,8 @@ pub(crate) enum FormRefusal {
 
 impl FormRefusal {
     /// The error of the refusal of `input` in `operation`: [`Error::Overflow`] for a number that
-    /// does not fit, [`Error::DivisionByZero`] for a denominator of 0, otherwise [`Error::Parse`] with what the text should have been and, where the
-    /// refusal says more, what is wrong with it.
+    /// does not fit, [`Error::DivisionByZero`] for a denominator of 0, otherwise [`Error::Parse`]
+    /// with what the text should have been and, where the refusal says more, what is wrong with it.
     pub(crate) fn into_error(
         self,
         operation: &'static str,

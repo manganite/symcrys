@@ -159,7 +159,8 @@ impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> FromStr for SymOp<N
     /// fit an `i64`, or a constant a [`Rational`]; [`Error::DivisionByZero`] for a denominator of 0
     /// (`x+1/0`). Of several faults the first is reported: that the text has no moment or time
     /// reversal where its kind has one, or has one where it has none, then those of the
-    /// coordinates from left to right, then those of the moment.
+    /// coordinates from left to right, then a translation of a point operation and the
+    /// determinant, then those of the moment.
     fn from_str(text: &str) -> Result<Self> {
         crate::error::named("SymOp::from_str", || read(text))
     }

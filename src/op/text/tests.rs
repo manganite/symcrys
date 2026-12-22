@@ -269,6 +269,14 @@ fn a_denominator_of_zero_is_a_division_by_zero_and_the_first_fault_is_reported()
         );
     }
     assert!(refusal::<AffineOp<2>>("x+1/0,-y,-1").contains("which has no magnetic moment"));
+    // The operation that the coordinates make, before the moment.
+    assert!(matches!(
+        "x,x [u+1/0,v]".parse::<PointOp<2, Magnetic>>(),
+        Err(Error::NotUnimodular { .. })
+    ));
+    assert!(
+        refusal::<PointOp<2, Magnetic>>("x+1/2,y [u+1/0,v]").contains("which has no translation")
+    );
 }
 
 #[test]

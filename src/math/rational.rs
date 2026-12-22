@@ -512,8 +512,8 @@ mod tests {
             "9223372036854775808".parse::<Rational>(),
             Err(Error::Overflow { .. })
         ));
-        // Each part as written has a magnitude below 2¹²⁷, of either sign, though −2¹²⁷/2⁶⁵ is −2⁶²,
-        // and the integers are read in their order before the denominator is compared with 0.
+        // Each part as written has a magnitude below 2¹²⁷, of either sign, though −2¹²⁷/2⁶⁵ is
+        // −2⁶², and the integers are read in their order before the denominator is compared with 0.
         let (top, below) = (1_u128 << 127, (1_u128 << 127) - 1);
         for text in [
             format!("{top}/{}", 1_u128 << 65),

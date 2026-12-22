@@ -363,8 +363,10 @@ of an index an integer; a basis vector has none.
 - **The first fault** is reported where a text has several: that its parts are not those of its kind
   (the entries between the commas, the parentheses, the moment or the time reversal), then the
   entries from left to right, in each the factor and the divisor before the sum, the terms one after
-  the other, the letter of a term before its number and the numerator before the denominator; then
-  what the numbers of an entry add up to, and at last the operation or the change they make.
+  the other, the letter of a term before its number and the numerator before the denominator, then
+  what its numbers add up to; at last the operation or the change they make. In the text of an
+  operation of a magnetic group the coordinates and the operation they make (its determinant, a
+  translation of a point operation) come before the moment.
 - **Decimals.** The numbers of a form are integers and fractions. A decimal, digits with a point
   between them (`0.5`), is read only where a convention says which fraction it is: as the constant
   of a coordinate of an operation ("Translations written as decimals") and as a component of the

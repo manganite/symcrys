@@ -516,9 +516,10 @@ class InvalidToleranceError(SymcrysError):
 
 
 class DivisionByZeroError(SymcrysError):
-    """A fraction with the denominator 0: in a text that is read (`SymOp.parse`, `Coordinates.parse`,
-    `CoordinateChange.parse`, `SymbolicIndex`, `SymbolicIndices`), or an instance of a subclass of
-    `Fraction` whose denominator reads 0. Python's own `Fraction` raises `ZeroDivisionError`.
+    """A fraction with the denominator 0: in a text that is read (`SymOp.parse`,
+    `Coordinates.parse`, `CoordinateChange.parse`, `SymbolicIndex`, `SymbolicIndices`), or an
+    instance of a subclass of `Fraction` whose denominator reads 0. Python's own `Fraction` raises
+    `ZeroDivisionError`.
 
     The crate's variant: <https://docs.rs/symcrys/latest/symcrys/enum.Error.html#variant.DivisionByZero>.
 
