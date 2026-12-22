@@ -1,5 +1,5 @@
 //! Which floating-point numbers are read as fractions: origin shifts on the line, on both sides of
-//! the distance 10⁻⁹ and of the denominator 1000.
+//! the distance 10⁻⁹ and of the denominator 1000, and a third rounded to three decimals.
 
 use symcrys::{CoordinateChange, Error, Matrix, Vector};
 
@@ -7,6 +7,7 @@ fn main() -> Result<(), Error> {
     for (text, number) in [
         ("0.375", 0.375),
         ("0.333", 0.333),
+        ("0.3", 0.3),
         ("0.333333333", 0.333_333_333),
         ("0.33333333", 0.333_333_33),
         ("0.001", 0.001),

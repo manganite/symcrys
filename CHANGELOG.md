@@ -110,6 +110,14 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
   coordinates and of the moment in any order (`1/2-x,y,-z`), and with the time reversal as a
   last entry ±1 (`-x,y,-z,-1`); a moment that is not the image of `[u,v,w]` is refused.
 
+- Operations read from decimals, as other programs write them: in the text (`z+0.333`) and from an
+  integer matrix with a translation part in floating point (`AffineOp::read`; `SymOp.read` in Python
+  and TypeScript). A component of the translation part is a multiple of 1/24, exactly (0.5) or
+  rounded to three decimals or more (0.333 is 1/3); any other number is refused, in floating point
+  with `Error::NotWrittenTranslation` (`NotWrittenTranslationError`, the kind
+  `'NotWrittenTranslation'`). The two bounds are `WRITTEN_TRANSLATION_DENOMINATOR` and
+  `WRITTEN_TRANSLATION_PLACES` of `tolerances`.
+
 - A text form of a change of coordinates (`CoordinateChange`: `Display` and `FromStr`), read back
   as the same change in one, two and three dimensions: the new basis vectors in the old ones, then
   after a semicolon the origin shift, as ITA 2016 eq. (1.5.1.8) writes (P, p)
@@ -119,7 +127,7 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
   0, with a fraction on each term (`1/2a+b`), with a number, a sign or nothing before a vector in
   parentheses and a divisor or nothing after it (`-(a+b)`, `(b+c)/2`) and with the terms in any
   order; an integer of a basis vector is read below 2²⁵⁶, a component of the shift as a fraction
-  is read. In Python `str()` and `CoordinateChange.parse`, in TypeScript `toString()` and
+  is read, or from a decimal as from floating point (`a,b;0.25,0`). In Python `str()` and `CoordinateChange.parse`, in TypeScript `toString()` and
   `CoordinateChange.parse`.
 
 - The lattice systems of the plane, `PlaneLatticeSystem`, the counterpart of `LatticeSystem`: the

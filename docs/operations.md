@@ -74,6 +74,17 @@ the identity of a point group and of a group with translations. A text with othe
 ```{example} operation_text
 ```
 
+Other programs write the translation part in decimals, or return it as floating-point numbers beside
+the matrix. Both are read as the fractions they stand for: a component of the translation part is a
+multiple of 1/24, given exactly, as 0.5, or rounded to three decimals or more, so that 0.333 and
+0.3333333333333333 are 1/3. Any other number is refused, and such a translation is written as a
+fraction, `x+1/10`. The operation holds the fraction, and writes it. The reasons for 24 and for the
+three decimals are stated in the conventions,
+[`docs/conventions.md`, "Translations written as decimals"](https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md#translations-written-as-decimals).
+
+```{example} operations_in_decimals
+```
+
 `````{tab-set}
 :sync-group: language
 
@@ -83,6 +94,8 @@ the identity of a point group and of a group with translations. A text with othe
 The type that is read states the parts and the dimension: `"-x,-y,z+1/2".parse::<AffineOp<3>>()`,
 `"y,x".parse::<PointOp<2>>()`, and with `Magnetic` as the second parameter an operation of a
 magnetic group. A text with other parts is `Err(Error::Parse { input, expected, .. })`.
+`AffineOp::read(linear, translation, time_reversal)` takes an integer matrix and a `Vector<f64, N>`;
+a component that is no such fraction is `Error::NotWrittenTranslation`.
 ````
 
 ````{tab-item} Python
@@ -90,7 +103,9 @@ magnetic group. A text with other parts is `Err(Error::Parse { input, expected, 
 
 `SymOp.parse(text)` reads a point operation, `SymOp.parse(text, affine=True)` one with a translation
 part, and `magnetic=True` an operation of a magnetic group. A text with other parts raises
-`ParseError`, whose message says how the text is read.
+`ParseError`, whose message says how the text is read. `SymOp.read(linear, translation)`, with
+`time_reversal=…` for an operation of a magnetic group, takes an array of integers and one of
+`float`; a component that is no such fraction raises `NotWrittenTranslationError`.
 ````
 
 ````{tab-item} TypeScript
@@ -99,6 +114,9 @@ part, and `magnetic=True` an operation of a magnetic group. A text with other pa
 `SymOp.parse(text)` reads a point operation, `SymOp.parse(text, { affine: true })` one with a
 translation part, and `{ magnetic: true }` an operation of a magnetic group. A text with other parts
 throws a `SymcrysError` of the kind `'Parse'`, whose message says how the text is read.
+`SymOp.read(linear, translation)`, with `{ timeReversal }` for an operation of a magnetic group, takes
+integers and numbers; a component that is no such fraction throws one of the kind
+`'NotWrittenTranslation'`.
 ````
 `````
 
@@ -440,8 +458,8 @@ A change that comes as floating-point numbers, from a file or another program, i
 exact change that the numbers stand for: 0.666667 as an entry of P is 2/3. An entry of P is read
 within a tolerance. The tolerance does not apply to the shift: a component of it is read only as a
 fraction written to rounding, 1/3 with about nine decimals. A number that stands for no such
-fraction is refused, as sin 60° in the matrix of a rotation in Cartesian coordinates. The rules are
-stated in the conventions,
+fraction is refused, as sin 60° in the matrix of a rotation in Cartesian coordinates, and so is a
+shift of 0.333, which may be 1/3 or 333/1000. The rules are stated in the conventions,
 [`docs/conventions.md`, "Changes of coordinates"](https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md#changes-of-coordinates)
 and
 ["Fractions written to rounding"](https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md#fractions-written-to-rounding).
