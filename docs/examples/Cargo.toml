@@ -234,3 +234,58 @@ name = "patterson_symmetry"
 path = "patterson_symmetry.rs"
 test = false
 doctest = false
+
+# The chapter "Numbers, tolerances and errors".
+[[bin]]
+name = "exact_numbers"
+path = "exact_numbers.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "exact_and_floating_points"
+path = "exact_and_floating_points.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "fractions_from_floating_point"
+path = "fractions_from_floating_point.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "tolerance_of_directions"
+path = "tolerance_of_directions.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "tolerance_of_operations"
+path = "tolerance_of_operations.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "tolerance_of_a_cell"
+path = "tolerance_of_a_cell.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "refused_tolerances"
+path = "refused_tolerances.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "same_numbers"
+path = "same_numbers.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "kinds_of_errors"
+path = "kinds_of_errors.rs"
+test = false
+doctest = false

@@ -254,10 +254,10 @@ within the tolerance, and its site symmetry, its Wyckoff position and its orbit 
 point set there, so that the three answers agree. The default tolerance is `EPSILON`, 10⁻⁵. The
 rule, with its ties, is stated in
 [`docs/conventions.md`, "Points in floating point"](https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md#points-in-floating-point);
-the kinds of tolerance and their bounds in "Tolerances", and in the chapter on numbers, tolerances
-and errors. The point 0.2501,0.7499 lies 10⁻⁴ from the line x,x+1/2 of position 4c of `p4gm`: in
-the general position within the default tolerance, on the line within 10⁻³. The programs print
-the coordinates to four decimals.
+the kinds of tolerance and their bounds in "Tolerances"; what they measure and how one is chosen is
+shown in [Numbers, tolerances and errors](numbers.md). The point 0.2501,0.7499 lies 10⁻⁴ from the
+line x,x+1/2 of position 4c of `p4gm`: in the general position within the default tolerance, on the
+line within 10⁻³. The programs print the coordinates to four decimals.
 
 ```{example} point_in_floating_point
 ```

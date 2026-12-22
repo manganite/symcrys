@@ -95,6 +95,34 @@ const EXAMPLES: &[(&str, &str)] = &[
         "patterson_symmetry",
         env!("CARGO_BIN_EXE_patterson_symmetry"),
     ),
+    // The chapter "Numbers, tolerances and errors".
+    ("exact_numbers", env!("CARGO_BIN_EXE_exact_numbers")),
+    (
+        "exact_and_floating_points",
+        env!("CARGO_BIN_EXE_exact_and_floating_points"),
+    ),
+    (
+        "fractions_from_floating_point",
+        env!("CARGO_BIN_EXE_fractions_from_floating_point"),
+    ),
+    (
+        "tolerance_of_directions",
+        env!("CARGO_BIN_EXE_tolerance_of_directions"),
+    ),
+    (
+        "tolerance_of_operations",
+        env!("CARGO_BIN_EXE_tolerance_of_operations"),
+    ),
+    (
+        "tolerance_of_a_cell",
+        env!("CARGO_BIN_EXE_tolerance_of_a_cell"),
+    ),
+    (
+        "refused_tolerances",
+        env!("CARGO_BIN_EXE_refused_tolerances"),
+    ),
+    ("same_numbers", env!("CARGO_BIN_EXE_same_numbers")),
+    ("kinds_of_errors", env!("CARGO_BIN_EXE_kinds_of_errors")),
 ];
 
 #[test]
