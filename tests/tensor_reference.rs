@@ -4,7 +4,7 @@
 //! enantiomorphic ones (ITA 2016 Table 3.2.2.1, p. 738), and the same properties of the acentric
 //! classes as R. E. Newnham, _Properties of Materials_ (2005), marks them (Table 30.2, p. 332);
 //! the magnetic point groups that allow ferromagnetism (ITC Vol. D Table 1.5.2.4, p. 113),
-//! piezomagnetism (Table 1.5.7.1, p. 134) and the linear magnetoelectric effect (Table 1.5.8.1,
+//! piezomagnetism (Table 1.5.7.1, p. 135) and the linear magnetoelectric effect (Table 1.5.8.1,
 //! p. 139), and the 31 ferrotoroidic ones (footnote 3 of Table 1.5.8.1).
 
 mod common;

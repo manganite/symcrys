@@ -7,7 +7,7 @@ use crate::error::{Error, Result};
 /// called names after itself.
 const OPERATION: &str = "tensor specification";
 
-/// The rank of a tensor, the number of its indices: 0 to 4.
+/// The rank of a property tensor, its number of indices, from 0 for a scalar to 4.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[must_use]
 pub enum TensorRank {
@@ -52,11 +52,11 @@ impl TryFrom<usize> for TensorRank {
     }
 }
 
-/// Whether a tensor is polar or axial: how it behaves under an improper operation, such as an
-/// inversion or a reflection.
+/// Whether a property tensor is polar or axial: an axial one changes its sign against a polar one
+/// under the inversion, a reflection or a rotoinversion.
 ///
 /// An operation turns a polar tensor by its matrix R; an axial one takes the factor det(R) as well,
-/// −1 for an improper operation. Under a rotation the two behave alike.
+/// −1 for these operations. Under a rotation the two behave alike.
 // The sign of an axial tensor: ITC Vol. D § 1.1.4.5.3.3, p. 14. ITC calls the behaviour under the
 // inversion parity, under which a polar vector is odd.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -80,7 +80,7 @@ impl TensorKind {
     pub const ALL: [Self; 2] = [Self::Polar, Self::Axial];
 }
 
-/// Whether time reversal leaves a tensor unchanged or changes its sign: time-even or time-odd.
+/// Whether time reversal leaves a property tensor unchanged, even, or changes its sign, odd.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[must_use]
 pub enum TimeParity {
@@ -102,8 +102,8 @@ impl TimeParity {
     pub const ALL: [Self; 2] = [Self::Even, Self::Odd];
 }
 
-/// The symmetry of a tensor under permutations of its own indices, which follows from what the
-/// tensor describes and does not depend on the crystal.
+/// The symmetry of a property tensor under exchange of its own indices, which it has in every
+/// crystal.
 ///
 /// Each applies at certain ranks only ([`applies_at`](Self::applies_at)). The formula with a V is
 /// the Jahn symbol, by which tables name the kinds of tensors, here for the rank n.
@@ -147,8 +147,8 @@ impl IntrinsicSymmetry {
         Self::SymmetricPairsExchangeable,
     ];
 
-    /// Whether the intrinsic symmetry applies at a rank: no symmetry at every rank, a symmetric
-    /// pair and total symmetry from rank 2, antisymmetry at rank 2, the symmetric pairs at rank 4.
+    /// Whether a tensor of the rank `rank` has the indices that the symmetry exchanges: a symmetric
+    /// pair and total symmetry need rank 2 or more, antisymmetry rank 2, two pairs rank 4.
     #[must_use]
     pub fn applies_at(self, rank: TensorRank) -> bool {
         let n = rank.number();

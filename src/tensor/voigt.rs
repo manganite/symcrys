@@ -12,13 +12,14 @@ use crate::tolerances::{Components, Tolerance};
 /// called names after itself.
 const OPERATION: &str = "Voigt's notation";
 
-/// The factor by which a component is multiplied in Voigt's notation where a pair of its indices is
-/// 23, 31 or 12, written 4, 5 or 6: 1 or 2.
+/// The factor between a component in Voigt's notation and the component of the tensor, for the
+/// indices 4, 5 and 6 of a pair: one or two.
 ///
-/// It depends on the quantity: 2 for the strain, `S₄ = 2S₂₃`, the piezoelectric d and the elastic
-/// compliances s, 1 for the stress, `T₄ = T₂₃`, the piezoelectric e, the elastic stiffnesses c and
-/// the susceptibility of second-harmonic generation. The caller gives one per pair of indices, two
-/// at rank 4.
+/// It depends on the quantity. It is two where the component stands for the sum of the two equal
+/// ones, as for the strain, `S₄ = 2S₂₃`, the piezoelectric d and the elastic compliances s, one
+/// where it is the component itself, as for the stress, `T₄ = T₂₃`, the piezoelectric e, the
+/// elastic stiffnesses c and the susceptibility of second-harmonic generation. The caller gives one
+/// per pair of indices, two at rank 4.
 ///
 /// # Printed source
 ///

@@ -9,8 +9,10 @@ import { rationalOf, type Rational } from './rational.js';
 import { frozen } from './values.js';
 
 /**
- * Why a list of operations is not a group; indices are 0-based positions in the list. Its
- * variants are told apart by `kind`; {@link GroupDefect.format} writes it.
+ * Why a list of operations is not a group. An index is a position in the list, counted from 0.
+ *
+ * A plain object, its reasons told apart by `kind`; {@link GroupDefect.format} writes it in words.
+ * It is the `groupDefect` of an error of the kind `NotGroup`.
  *
  * @example
  * ```ts
@@ -26,7 +28,8 @@ export type GroupDefect =
       readonly kind: 'IdentityMissing';
     }
   | {
-      /** Two entries are the same operation (modulo the lattice of translations of the group). */
+      /** Two entries are the same operation, for a group with translations up to a translation
+       * of its lattice. */
       readonly kind: 'Duplicate';
       /** The first of the two. */
       readonly first: number;
@@ -34,7 +37,7 @@ export type GroupDefect =
       readonly second: number;
     }
   | {
-      /** The product `left · right` of two entries is not in the list. */
+      /** The product of two entries is not in the list. */
       readonly kind: 'ProductMissing';
       /** The entry applied second. */
       readonly left: number;
@@ -42,10 +45,10 @@ export type GroupDefect =
       readonly right: number;
     };
 
-/** The functions of {@link GroupDefect}, each the crate's. */
+/** The function of {@link GroupDefect}. */
 export const GroupDefect: {
   /**
-   * The text of the defect, as the crate writes it.
+   * Writes the reason in words.
    *
    * @throws TypeError where the defect is no `GroupDefect` or an index no integer; a `RangeError`
    * for a negative index; a {@link SymcrysError} of the kind `Overflow` for an index beyond
@@ -64,9 +67,13 @@ export const GroupDefect: {
 });
 
 /**
- * Why Cartesian operations do not settle into a group within a tolerance: matrices whose errors
- * are too large for it, or a tolerance too large for the distances of the operations. Indices are
- * 0-based. Its variants are told apart by `kind`; {@link ToleranceDefect.format} writes it.
+ * Why Cartesian operations form no group within a tolerance: the errors of the matrices are too
+ * large for it, or the tolerance is so large that distinct operations count as one.
+ *
+ * A plain object, its reasons told apart by `kind`; {@link ToleranceDefect.format} writes it in
+ * words. An element is numbered from 0, in the list given where this is the whole group, otherwise
+ * in the group that the operations generate. It is the `toleranceDefect` of an error of the kind
+ * `NoGroupWithin`.
  *
  * @example
  * ```ts
@@ -78,8 +85,8 @@ export const GroupDefect: {
  */
 export type ToleranceDefect =
   | {
-      /** Two elements of the closure are one operation with different rounding errors, or
-       * settle onto one operation when the group is made exact. */
+      /** Two elements lie so near each other that they are taken for one operation with two
+       * errors. */
       readonly kind: 'NearCopies';
       /** The first element. */
       readonly first: number;
@@ -87,32 +94,32 @@ export type ToleranceDefect =
       readonly second: number;
     }
   | {
-      /** The averaging that makes the group exact does not settle, or a product lies near no
-       * element. */
+      /** No exact group is found near the operations: the averaging that leads to it does not
+       * settle, or a product of two operations lies near none of them. */
       readonly kind: 'Unsettled';
     }
   | {
-      /** The group made exact is orthogonal and closed under products only to these. */
+      /** The group found near the operations is not exact: its matrices are not orthogonal, or
+       * not closed under products, to 10⁻⁹ per entry (`tolerances.EXACT_GROUP_RESIDUAL`). */
       readonly kind: 'Residual';
-      /** The largest entry of `|MᵀM − 1|`. */
+      /** The largest entry of `|MᵀM − 1|` for a matrix M. */
       readonly orthogonality: number;
-      /** The largest entry by which a product differs from its element. */
+      /** The largest difference of an entry of a product from that of its element. */
       readonly closure: number;
     }
   | {
-      /** An operation of the caller lies this far from the nearest element of the group made
-       * exact. */
+      /** An operation given lies the tolerance or farther from every element of the exact group. */
       readonly kind: 'FarFrom';
-      /** The operation of the caller. */
+      /** The position of the operation in the list, counted from 0. */
       readonly index: number;
       /** The largest difference of an entry from the nearest element. */
       readonly deviation: number;
     };
 
-/** The functions of {@link ToleranceDefect}, each the crate's. */
+/** The function of {@link ToleranceDefect}. */
 export const ToleranceDefect: {
   /**
-   * The text of the defect, as the crate writes it.
+   * Writes the reason in words.
    *
    * @throws TypeError where the defect is no `ToleranceDefect` or an index no integer; a `RangeError`
    * for a negative index; a {@link SymcrysError} of the kind `Overflow` for an index beyond
@@ -131,10 +138,10 @@ export const ToleranceDefect: {
 });
 
 /**
- * Why operations are in no basis of their lattice that the changes of basis tried reach from a
- * conventional cell (ITA 2016 Table 2.1.1.1, p. 143). Indices are 0-based positions in the
- * elements of the group. Its variants are told apart by `kind`; {@link ConventionalDefect.format}
- * writes it.
+ * What of the operations of a group fits no conventional cell of its lattice.
+ *
+ * A plain object, its reasons told apart by `kind`; {@link ConventionalDefect.format} writes it in
+ * words. It is the `conventionalDefect` of an error of the kind `NotConventional`.
  *
  * @example
  * ```ts
@@ -146,22 +153,22 @@ export const ToleranceDefect: {
  */
 export type ConventionalDefect =
   | {
-      /** A translation besides those of ℤᴺ that the changes carrying the linear parts carry onto
-       * no centring translation of a group of the point group. */
+      /** A translation besides the integer ones that is no centring translation of a group with
+       * this point group. */
       readonly kind: 'Translation';
-      /** The element. */
+      /** Its place in {@link AffineGroup.reducedOperations}, counted from 0. */
       readonly index: number;
     }
   | {
-      /** Linear parts that no change of basis tried carries from those of a group of the point
-       * group. */
+      /** The matrices of the operations: they are those of no conventional setting, as a
+       * reflection of the plane that exchanges a and b. */
       readonly kind: 'LinearParts';
     };
 
-/** The functions of {@link ConventionalDefect}, each the crate's. */
+/** The function of {@link ConventionalDefect}. */
 export const ConventionalDefect: {
   /**
-   * The text of the defect, as the crate writes it.
+   * Writes the reason in words.
    *
    * @throws TypeError where the defect is no `ConventionalDefect` or an index no integer; a `RangeError`
    * for a negative index; a {@link SymcrysError} of the kind `Overflow` for an index beyond
@@ -180,8 +187,10 @@ export const ConventionalDefect: {
 });
 
 /**
- * The data of each kind of {@link SymcrysError}: the fields of the variant of the crate, by the
- * name of the variant, named in `camelCase`.
+ * The data of each kind of {@link SymcrysError}: what the kind says, and its fields.
+ *
+ * Every kind has `operation`, the function that was called, `CrystalClass.setting`, or the class
+ * for a constructor.
  *
  * @example
  * ```ts
@@ -198,53 +207,72 @@ export const ConventionalDefect: {
  * ```
  */
 export interface SymcrysErrorData {
-  /** An exact result, or a value on the way to it, does not fit the integers of the crate, or an
-   * integer beyond ±(2⁵³ − 1), where a `number` no longer holds every integer. */
+  /** An exact result, or a value on the way to it, does not fit: an integer, or the numerator or
+   * denominator of a fraction, beyond ±(2⁵³ − 1), the integers that a `number` holds exactly;
+   * also raised for such an integer in the input. */
   readonly Overflow: { readonly operation: string };
-  /** A matrix without inverse where one is needed. */
+  /** A matrix has no inverse where one is needed, its determinant being zero, or the basis of a
+   * cell is degenerate: its edge vectors lie on one line or in one plane, or so nearly that
+   * V/(abc) is at most 10⁻⁶ (`tolerances.FLAT_CELL_RATIO`). */
   readonly Singular: { readonly operation: string };
-  /** A number that is not finite where a finite one is needed. */
+  /** A number of the input is not finite, `Infinity` or `NaN`. */
   readonly NotFinite: { readonly operation: string };
-  /** A floating-point result beyond the range of `number`. */
+  /** A result in floating point lies beyond the range of a `number`: above the largest one in
+   * magnitude, or not zero but so small that it is rounded to zero. */
   readonly OutOfRange: { readonly operation: string };
-  /** The zero vector where a direction is needed. */
+  /** The zero vector is given where a direction is needed. */
   readonly ZeroVector: { readonly operation: string };
-  /** Input outside the domain of an operation, for the reason given. */
+  /** The input lies outside what the function takes; `reason` says what is wrong and what to
+   * pass. */
   readonly InvalidInput: { readonly operation: string; readonly reason: string };
-  /** A linear part in a lattice basis whose determinant, in decimal digits, is not 1 or -1. */
+  /** The matrix of an operation in the basis of a lattice has a determinant other than 1 and −1,
+   * so that the operation does not map the lattice onto itself; `determinant` holds it in
+   * decimal digits. */
   readonly NotUnimodular: { readonly operation: string; readonly determinant: string };
-  /** An entry of a change of basis that is no fraction within the tolerance, or a third or a sixth
-   * rounded to two or three decimals (0.333), farther from it than the tolerance. */
+  /** An entry of the matrix P of a change of coordinates, given in floating point, cannot be
+   * read as a fraction: none with a denominator of at most `largestDenominator` lies within the
+   * tolerance. Or it is a third or a sixth rounded to two or three decimals (0.333), which may
+   * be that fraction or the decimal, and lies farther from the fraction than the tolerance.
+   * `entry` is the entry as given, `tolerance` the tolerance. */
   readonly NotRational: {
     readonly operation: string;
     readonly entry: number;
     readonly tolerance: number;
     readonly largestDenominator: number;
   };
-  /** An entry of a rational matrix that is not an integer where an integer matrix is asked for. */
+  /** An entry of a matrix of fractions is not an integer, where a matrix of integers is asked
+   * for: `entry`, in the row `row` and the column `column`, counted from 0. */
   readonly NotInteger: {
     readonly operation: string;
     readonly row: number;
     readonly column: number;
     readonly entry: Rational;
   };
-  /** A change of coordinates with a shift of origin applied to a point operation. */
+  /** A point operation is transformed by a change of coordinates that moves the origin. A point
+   * operation acts about the origin, so that only a change of basis applies to it. */
   readonly NotChangeOfBasis: { readonly operation: string };
-  /** A component of an origin shift that is no fraction written to rounding, or a third or a sixth
-   * rounded to two or three decimals (0.333), which may be that or the decimal. */
+  /** A component of the origin shift of a change of coordinates, given in floating point, cannot
+   * be read as a fraction: it is not within 10⁻⁹ of one with a denominator of at most 1000. Or
+   * it is a third or a sixth rounded to two or three decimals (0.333), which may be that
+   * fraction or the decimal. A shift that is no fraction, such as one computed from a
+   * structure, is subtracted from the points instead. `component` is the index of the
+   * component, counted from 0, `value` the component as given. */
   readonly NotWrittenFraction: {
     readonly operation: string;
     readonly component: number;
     readonly value: number;
   };
-  /** A component of the translation part of an operation, in floating point, that is no multiple of
-   * 1/24, neither exactly nor rounded to three decimals or more. */
+  /** A component of the translation part of an operation, given in floating point, is no
+   * multiple of 1/24, neither exactly nor rounded to three decimals or more (0.333 for 1/3).
+   * Any other translation is given as a fraction. `component` is the index of the component,
+   * counted from 0, `value` the component as given. */
   readonly NotWrittenTranslation: {
     readonly operation: string;
     readonly component: number;
     readonly value: number;
   };
-  /** A tolerance that is not finite, not above 0 or not below the bound of its kind. */
+  /** A tolerance is not finite, not above 0 or not below the bound of its kind: `value` is the
+   * tolerance as given, `kind` what it compares, `bound` the bound of this kind. */
   readonly InvalidTolerance: {
     readonly operation: string;
     readonly value: number;
@@ -256,84 +284,121 @@ export interface SymcrysErrorData {
       | 'components of tensors';
     readonly bound: number;
   };
-  /** A division by zero: a rational with the denominator 0, also in a text (`x+1/0,y`). */
+  /** A fraction has the denominator 0, also in a text that is read (`x+1/0,y`). */
   readonly DivisionByZero: { readonly operation: string };
-  /** Text that does not have the expected form. */
+  /** A text does not have the expected form: `input` is the text, `expected` what it should have
+   * been. */
   readonly Parse: { readonly operation: string; readonly input: string; readonly expected: string };
-  /** A list of operations that is not a group, for the reason given. */
+  /** A list of operations is not a group, for the reason `groupDefect`. */
   readonly NotGroup: { readonly operation: string; readonly groupDefect: GroupDefect };
-  /** A group with more elements than the bound of its kind. */
+  /** A group has more elements than are accepted, such as the infinite one that a shear
+   * generates, or one whose operations count several times because their errors are larger than
+   * the tolerance. `bound` is the largest order accepted, 240 for a group given by its
+   * operations. */
   readonly OrderExceeded: { readonly operation: string; readonly bound: number };
-  /** A basis whose metric an operation of a group does not keep within the tolerance. */
+  /** A cell does not fit the group it is given with: an operation of the group changes its
+   * lengths or angles by more than the tolerance. `index` is the first such operation of the
+   * group, counted from 0, `deviation` how much it changes the cell: the largest entry of
+   * `|RᵀR − 1|` for the operation R in Cartesian coordinates. */
   readonly MetricNotKept: {
     readonly operation: string;
     readonly index: number;
     readonly deviation: number;
   };
-  /** A box that meets more symmetry elements than the bound. */
+  /** A box meets more symmetry elements than one call lists, one million; ask for a smaller box.
+   * `count` is the number that the box meets, or 2⁵³ − 1 where there are that many or more,
+   * `bound` the largest number that one call lists. */
   readonly SymmetryElementsExceeded: {
     readonly operation: string;
     readonly count: number;
     readonly bound: number;
   };
-  /** A symbol that names more than one group or setting, where one is needed. */
+  /** A symbol names more than one group or setting, where one is needed: `input` is the symbol,
+   * `candidates` what it names; pass one of these. */
   readonly Ambiguous: {
     readonly operation: string;
     readonly input: string;
     readonly candidates: readonly string[];
   };
-  /** A setting number that the group does not have. */
+  /** The group has no setting of the number given, `number`; its settings are numbered from 1 to
+   * `count`. */
   readonly UnknownSetting: {
     readonly operation: string;
     readonly number: number;
     readonly count: number;
   };
-  /** A Cartesian matrix that is not orthogonal within the tolerance. */
+  /** A Cartesian matrix is not orthogonal within the tolerance. `index` is the position of the
+   * operation in the list, counted from 0, and 0 for a single matrix, `deviation` the largest
+   * entry of `|MᵀM − 1|` for the matrix M. */
   readonly NotOrthogonal: {
     readonly operation: string;
     readonly index: number;
     readonly deviation: number;
   };
-  /** A Cartesian matrix that is no crystallographic point operation within the tolerance. */
+  /** A Cartesian matrix is no crystallographic point operation within the tolerance: no rotation
+   * by 360°/n with n = 1, 2, 3, 4 or 6, nor such a rotation combined with an inversion or a
+   * reflection. An operation of a {@link CartesianGroup} is examined in the exact group, so
+   * that a fivefold rotation is refused at every tolerance. `index` is the position of the
+   * operation in the list, counted from 0, `deviation` how far the matrix lies from such an
+   * operation: its trace from an integer, or the largest difference of an entry. */
   readonly NotCrystallographic: {
     readonly operation: string;
     readonly index: number;
     readonly deviation: number;
   };
-  /** A Cartesian operation whose rotation part has an order other than 1 to 6. */
+  /** A Cartesian operation, or one that the operations generate, is a rotation of an order other
+   * than 1 to 6, alone or combined with an inversion. A group of Cartesian operations is a
+   * crystallographic point group or an icosahedral group, whose rotations have these orders.
+   * `index` is the position of the operation in the list, counted from 0, or `undefined` for
+   * one that the operations generate, `deviation` how far the trace of the rotation lies from
+   * that of the nearest rotation of an order from 1 to 6. */
   readonly NotCrystallographicOrder: {
     readonly operation: string;
     readonly index: number | undefined;
     readonly deviation: number;
   };
-  /** Cartesian operations that do not settle into a group within the tolerance. */
+  /** Cartesian operations form no group within the tolerance, for the reason `toleranceDefect`. */
   readonly NoGroupWithin: { readonly operation: string; readonly toleranceDefect: ToleranceDefect };
-  /** A tolerance for directions below the deviation of the operations from the group made
-   * exact. */
+  /** A tolerance for a direction is smaller than the errors of the matrices of the group: these
+   * do not decide whether the direction lies on a symmetry element. Pass a tolerance of
+   * `operatorDeviation` or more, or the matrices to more digits. `tolerance` is the tolerance
+   * passed, `operatorDeviation` the largest distance by which a matrix as given moves a unit
+   * vector from where the exact operation moves it. */
   readonly ToleranceBelowDeviation: {
     readonly operation: string;
     readonly tolerance: number;
     readonly operatorDeviation: number;
   };
-  /** Operations in a basis that no change of basis tried reaches from a conventional cell. */
+  /** The operations of a group are given in a basis that no change of basis tried connects with
+   * a conventional cell, so that the group is not identified ({@link AffineGroup.spaceGroup}).
+   * Give them in the basis of a conventional cell. `conventionalDefect` says what fits no
+   * conventional cell. */
   readonly NotConventional: {
     readonly operation: string;
     readonly conventionalDefect: ConventionalDefect;
   };
-  /** The operations of a list that a tolerance keeps form no group. */
+  /** Two operations of a list are symmetries of a lattice within the tolerance, but their
+   * product, also in the list, is not: with this tolerance the answer is no group. `right` is
+   * the operation applied first, `left` the one applied second and `product` their product,
+   * each a position in the list, counted from 0. */
   readonly NotClosed: {
     readonly operation: string;
     readonly left: number;
     readonly right: number;
     readonly product: number;
   };
-  /** A tensor form that is not resolved beyond the deviation of the operations. */
+  /** The errors of the matrices of a group leave open which components of a tensor are
+   * independent. Give the matrices to more digits. `dimension` is the number of independent
+   * components, `pivots` the number of those that are independent beyond the errors. */
   readonly FormUnresolved: {
     readonly operation: string;
     readonly dimension: number;
     readonly pivots: number;
   };
-  /** A tensor that lacks the intrinsic symmetry of its specification. */
+  /** The components of a tensor lack the intrinsic symmetry of its specification: two that it
+   * makes equal, up to the sign, differ by the tolerance or more. `component` and `partner` are
+   * their places in the list of components, counted from 0, `deviation` their difference,
+   * relative to the largest component. */
   readonly NotIntrinsicallySymmetric: {
     readonly operation: string;
     readonly component: number;
@@ -343,7 +408,8 @@ export interface SymcrysErrorData {
 }
 
 /**
- * The kinds of {@link SymcrysError}, the names of the variants of the crate's error.
+ * The kinds of {@link SymcrysError}, one per reason for which a value is refused; what each says,
+ * {@link SymcrysErrorData} lists.
  *
  * @example
  * ```ts
@@ -362,8 +428,7 @@ export interface SymcrysErrorData {
 export type SymcrysErrorKind = keyof SymcrysErrorData;
 
 /**
- * A {@link SymcrysError} of the kind `K`, the member of the union {@link SymcrysError} that
- * comparing its `kind` narrows to.
+ * A {@link SymcrysError} of the kind `K`, the type of a caught error once its `kind` is compared.
  *
  * @example
  * ```ts
@@ -381,8 +446,8 @@ export type SymcrysErrorKind = keyof SymcrysErrorData;
  */
 export interface SymcrysErrorOf<K extends SymcrysErrorKind> extends RangeError {
   /**
-   * The kind of the error, the name of the variant of the crate's error. Comparing it narrows
-   * `data` to the fields of the variant.
+   * The kind of the error, such as `'Parse'`. Once it is compared, TypeScript knows the fields of
+   * `data`.
    *
    * @example
    * ```ts
@@ -399,9 +464,11 @@ export interface SymcrysErrorOf<K extends SymcrysErrorKind> extends RangeError {
    */
   readonly kind: K;
   /**
-   * The fields of the variant of the crate's error, a readonly plain object, named in
-   * `camelCase`. Every kind has `operation`, the function as the caller called it, with which the
-   * message begins, so that it is read without narrowing `kind`.
+   * The data of the case, a readonly plain object; its fields depend on the kind
+   * ({@link SymcrysErrorData}).
+   *
+   * Every kind has `operation`, the function that was called, with which the message begins; it is
+   * read without comparing `kind`.
    *
    * @example
    * ```ts
@@ -422,13 +489,13 @@ export interface SymcrysErrorOf<K extends SymcrysErrorKind> extends RangeError {
 }
 
 /**
- * A value that the crate refuses, or an integer beyond the numbers of JavaScript: a `RangeError`
- * whose `kind` is the name of the variant of the crate's error and whose `data` holds its fields,
- * typed by `kind`. The message is the crate's, with the operation named as the caller called it
- * (`Rational.parse`; the class for a constructor). A value of the wrong type is a `TypeError`
- * instead, and one of the wrong shape, length or dimension a `RangeError` of the language.
+ * A value that symcrys refuses: a `RangeError` with a `kind` and the data of the case in `data`.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/enum.Error.html | Error} of the crate.
+ * A program reacts to `kind` and reads `data`; the message is a sentence for people, which says
+ * what to pass instead. It begins with the function that was called (`Rational.parse`; the class
+ * for a constructor). A value of a wrong type throws a `TypeError` instead, and one of a wrong
+ * shape, length or dimension a plain `RangeError`.
+ *
  * @example
  * ```ts
  * import { Rational, SymcrysError } from 'symcrys';
@@ -467,9 +534,8 @@ Object.defineProperty(SymcrysErrorClass.prototype, 'name', {
 // The class holds `kind` and `data` of every kind; the declaration ties each `data` to its `kind`,
 // as the constructor, called with what the crate writes, does.
 /**
- * The class of the errors of the crate, for `instanceof`, which narrows a caught value to the
- * union {@link SymcrysError}, told apart by `kind`. The package makes its instances; a caller does
- * not.
+ * The class of the errors, for `instanceof`, after which a caught value is a {@link SymcrysError}
+ * told apart by `kind`. Only the package makes its instances.
  *
  * @example
  * ```ts

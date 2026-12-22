@@ -1,10 +1,8 @@
 """The exceptions of the package and the defects they carry.
 
-Each variant of the crate's error is a subclass ``<Variant>Error`` of `SymcrysError`, itself a
-subclass of `ValueError`; its message is the crate's, and its fields are attributes, the first of
-them the function that the caller called. The native
-module makes them; a caller catches them and reads their fields. The package re-exports every
-class of this module.
+A value that symcrys refuses raises a subclass of `SymcrysError`, one per kind of refusal, with the
+data of the case as attributes. `SymcrysError` is a subclass of `ValueError`. The package exports
+every class of this module.
 """
 
 from __future__ import annotations
@@ -31,11 +29,10 @@ class _Defect(_Variant):
 
 
 class GroupDefect(_Defect):
-    """Why a list of operations is no group: one class per reason, nested in this one, each
-    with the indices of the operations, 0-based positions in the list. ``str()`` is the crate's
-    text.
+    """Why a list of operations is not a group. An index is a position in the list, counted from 0.
 
-    The crate's ``GroupDefect``: <https://docs.rs/symcrys/latest/symcrys/enum.GroupDefect.html>.
+    One class per reason, nested in this one, to be told apart with ``match``; ``str()`` writes the
+    reason in words. It is the attribute `group_defect` of a `NotGroupError`.
 
     >>> defect = GroupDefect.Duplicate(0, 2)
     >>> defect
@@ -69,7 +66,8 @@ class _GroupDefectIdentityMissing(GroupDefect):
 @final
 @dataclass(frozen=True, eq=False)
 class _GroupDefectDuplicate(GroupDefect):
-    """The operations `first` and `second` of the list are one operation.
+    """Two entries, `first` and `second`, are the same operation, for a group with translations up
+    to a translation of its lattice.
 
     >>> GroupDefect.Duplicate(0, 2).second
     2
@@ -82,8 +80,7 @@ class _GroupDefectDuplicate(GroupDefect):
 @final
 @dataclass(frozen=True, eq=False)
 class _GroupDefectProductMissing(GroupDefect):
-    """The product of the operations `left` and `right`, `right` applied first, is not in the
-    list.
+    """The product of two entries, `right` applied first and `left` second, is not in the list.
 
     >>> GroupDefect.ProductMissing(1, 2).left
     1
@@ -99,11 +96,13 @@ _nest(GroupDefect, _GroupDefectProductMissing, "ProductMissing")
 
 
 class ToleranceDefect(_Defect):
-    """Why Cartesian operations do not settle into a group within a tolerance: one class per
-    reason, nested in this one. Indices are 0-based, of the elements of the closure or of the
-    caller's list. ``str()`` is the crate's text.
+    """Why Cartesian operations form no group within a tolerance: the errors of the matrices are too
+    large for it, or the tolerance is so large that distinct operations count as one.
 
-    The crate's ``ToleranceDefect``: <https://docs.rs/symcrys/latest/symcrys/enum.ToleranceDefect.html>.
+    One class per reason, nested in this one, to be told apart with ``match``; ``str()`` writes the
+    reason in words. An element is numbered from 0, in the list given where this is the whole
+    group, otherwise in the group that the operations generate. It is the attribute
+    `tolerance_defect` of a `NoGroupWithinError`.
 
     >>> defect = ToleranceDefect.FarFrom(1, 0.25)
     >>> match defect:
@@ -123,8 +122,8 @@ class ToleranceDefect(_Defect):
 @final
 @dataclass(frozen=True, eq=False)
 class _ToleranceDefectNearCopies(ToleranceDefect):
-    """Two elements of the closure, `first` and `second`, are one operation with different
-    rounding errors.
+    """Two elements, `first` and `second`, lie so near each other that they are taken for one
+    operation with two errors.
 
     >>> ToleranceDefect.NearCopies(0, 3).first
     0
@@ -137,7 +136,8 @@ class _ToleranceDefectNearCopies(ToleranceDefect):
 @final
 @dataclass(frozen=True, eq=False)
 class _ToleranceDefectUnsettled(ToleranceDefect):
-    """The closure does not settle within the passes of the crate.
+    """No exact group is found near the operations: the averaging that leads to it does not settle,
+    or a product of two operations lies near none of them.
 
     >>> ToleranceDefect.Unsettled() == ToleranceDefect.Unsettled()
     True
@@ -148,8 +148,11 @@ class _ToleranceDefectUnsettled(ToleranceDefect):
 @final
 @dataclass(frozen=True, eq=False)
 class _ToleranceDefectResidual(ToleranceDefect):
-    """The group made exact leaves the residuals `orthogonality` and `closure`, too large for
-    the tolerance.
+    """The group found near the operations is not exact: its matrices are not orthogonal, or not
+    closed under products, to 10⁻⁹ per entry (`symcrys.tolerances.EXACT_GROUP_RESIDUAL`).
+
+    `orthogonality` is the largest entry of ``|MᵀM − 1|`` for a matrix M, `closure` the largest
+    difference of an entry of a product from that of its element.
 
     >>> ToleranceDefect.Residual(1e-3, 2e-3).closure
     0.002
@@ -162,8 +165,9 @@ class _ToleranceDefectResidual(ToleranceDefect):
 @final
 @dataclass(frozen=True, eq=False)
 class _ToleranceDefectFarFrom(ToleranceDefect):
-    """The caller's operation `index` lies `deviation` from its counterpart in the group made
-    exact, beyond the tolerance.
+    """An operation given, at the position `index` of the list, counted from 0, lies the tolerance
+    or farther from every element of the exact group; `deviation` is the largest difference of an
+    entry from the nearest one.
 
     >>> ToleranceDefect.FarFrom(1, 0.25).deviation
     0.25
@@ -180,10 +184,10 @@ _nest(ToleranceDefect, _ToleranceDefectFarFrom, "FarFrom")
 
 
 class ConventionalDefect(_Defect):
-    """Why the operations of a group are reached from no conventional cell: one class per
-    reason, nested in this one. ``str()`` is the crate's text.
+    """What of the operations of a group fits no conventional cell of its lattice.
 
-    The crate's ``ConventionalDefect``: <https://docs.rs/symcrys/latest/symcrys/enum.ConventionalDefect.html>.
+    One class per reason, nested in this one, to be told apart with ``match``; ``str()`` writes the
+    reason in words. It is the attribute `conventional_defect` of a `NotConventionalError`.
 
     >>> ConventionalDefect.Translation(2)
     ConventionalDefect.Translation(index=2)
@@ -198,8 +202,8 @@ class ConventionalDefect(_Defect):
 @final
 @dataclass(frozen=True, eq=False)
 class _ConventionalDefectTranslation(ConventionalDefect):
-    """The translation part of the operation `index`, a 0-based position in the list, is reached
-    from no conventional cell.
+    """A translation besides the integer ones that is no centring translation of a group with this
+    point group; `index` is its place in `AffineGroup.reduced_operations`, counted from 0.
 
     >>> ConventionalDefect.Translation(2).index
     2
@@ -211,7 +215,8 @@ class _ConventionalDefectTranslation(ConventionalDefect):
 @final
 @dataclass(frozen=True, eq=False)
 class _ConventionalDefectLinearParts(ConventionalDefect):
-    """The linear parts of the operations are those of no conventional setting.
+    """The matrices of the operations: they are those of no conventional setting, as a reflection of
+    the plane that exchanges a and b.
 
     >>> ConventionalDefect.LinearParts() == ConventionalDefect.LinearParts()
     True
@@ -224,12 +229,13 @@ _nest(ConventionalDefect, _ConventionalDefectLinearParts, "LinearParts")
 
 
 class SymcrysError(ValueError):
-    """A value that the crate refuses: the base of the exception of each kind of refusal, whose
-    fields it holds as attributes, the first of them `operation`, the function as the caller
-    called it. Its message is the crate's, and begins with that function; a caller reacts to its
-    class, not to its message.
+    """A value that symcrys refuses: the base of the exceptions of each kind of refusal.
 
-    The crate's error: <https://docs.rs/symcrys/latest/symcrys/enum.Error.html>.
+    A program reacts to the class and reads its attributes; the message is a sentence for people,
+    which says what to pass instead. It begins with the function that was called, which every
+    exception holds in `operation`: ``CrystalClass.setting``, or the class for a constructor. A
+    value of a wrong type raises a `TypeError` of Python instead, and one of a wrong shape a plain
+    `ValueError`.
 
     >>> from symcrys.crystal_classes import CrystalClass
     >>> try:
@@ -251,14 +257,13 @@ class SymcrysError(ValueError):
 
 
 class OverflowError(SymcrysError, builtins.OverflowError):
-    """An exact result, or a value on the way to it, that does not fit the integers of the crate
-    (magnitude below 2⁶³); also an integer beyond −2⁶³ to 2⁶³ − 1, or a `Fraction` with a part
-    of magnitude 2⁶³ or more, or, where floating point is taken, an `int` that no `float` holds
-    (``2**53 + 1``), that the package refuses as input. Also a subclass of Python's own
-    `OverflowError`; ``from symcrys import *`` does not import it, so that Python's own is not
-    hidden.
+    """An exact result, or a value on the way to it, does not fit: an integer, or the numerator or
+    denominator of a fraction, of 2⁶³ or more in magnitude.
 
-    The crate's variant: <https://docs.rs/symcrys/latest/symcrys/enum.Error.html#variant.Overflow>.
+    Also raised for such a value in the input, and, where floating point is taken, for an `int` that
+    no `float` holds exactly, such as ``2**53 + 1``. It is a subclass of Python's own
+    `OverflowError` as well; ``from symcrys import *`` does not import it, so that it does not hide
+    Python's.
 
     >>> import symcrys
     >>> try:
@@ -272,9 +277,9 @@ class OverflowError(SymcrysError, builtins.OverflowError):
 
 
 class SingularError(SymcrysError):
-    """A matrix without inverse where one is needed; a degenerate basis.
-
-    The crate's variant: <https://docs.rs/symcrys/latest/symcrys/enum.Error.html#variant.Singular>.
+    """A matrix has no inverse where one is needed, its determinant being zero, or the basis of a
+    cell is degenerate: its edge vectors lie on one line or in one plane, or so nearly that V/(abc)
+    is at most 10⁻⁶ (`symcrys.tolerances.FLAT_CELL_RATIO`).
 
     >>> try:
     ...     CoordinateChange([[1, 2], [2, 4]], [0, 0])
@@ -287,9 +292,7 @@ class SingularError(SymcrysError):
 
 
 class NotFiniteError(SymcrysError):
-    """A number that is not finite (``inf`` or ``nan``) where a finite one is needed.
-
-    The crate's variant: <https://docs.rs/symcrys/latest/symcrys/enum.Error.html#variant.NotFinite>.
+    """A number of the input is not finite, ``inf`` or ``nan``.
 
     >>> try:
     ...     CoordinateChange.read([[float("nan")]], [0.0])
@@ -302,10 +305,8 @@ class NotFiniteError(SymcrysError):
 
 
 class OutOfRangeError(SymcrysError):
-    """A floating-point result beyond the range of floating point: above the largest `float` in
-    magnitude, or a non-zero value that would underflow to zero.
-
-    The crate's variant: <https://docs.rs/symcrys/latest/symcrys/enum.Error.html#variant.OutOfRange>.
+    """A result in floating point lies beyond the range of a `float`: above the largest one in
+    magnitude, or not zero but so small that it is rounded to zero.
 
     >>> from fractions import Fraction
     >>> try:
@@ -319,9 +320,7 @@ class OutOfRangeError(SymcrysError):
 
 
 class ZeroVectorError(SymcrysError):
-    """The zero vector where a direction is needed.
-
-    The crate's variant: <https://docs.rs/symcrys/latest/symcrys/enum.Error.html#variant.ZeroVector>.
+    """The zero vector is given where a direction is needed.
 
     >>> issubclass(ZeroVectorError, SymcrysError)
     True
@@ -331,9 +330,7 @@ class ZeroVectorError(SymcrysError):
 
 
 class InvalidInputError(SymcrysError):
-    """Input outside the domain of a function, for the reason `reason`.
-
-    The crate's variant: <https://docs.rs/symcrys/latest/symcrys/enum.Error.html#variant.InvalidInput>.
+    """The input lies outside what the function takes; `reason` says what is wrong and what to pass.
 
     >>> issubclass(InvalidInputError, SymcrysError)
     True
@@ -349,10 +346,9 @@ class InvalidInputError(SymcrysError):
 
 
 class NotUnimodularError(SymcrysError):
-    """A linear part of an operation in the lattice basis whose determinant is not 1 or −1, so
-    that the operation maps no lattice onto itself; `determinant` in decimal digits.
-
-    The crate's variant: <https://docs.rs/symcrys/latest/symcrys/enum.Error.html#variant.NotUnimodular>.
+    """The matrix of an operation in the basis of a lattice has a determinant other than 1 and −1,
+    so that the operation does not map the lattice onto itself; `determinant` holds it in decimal
+    digits.
 
     >>> issubclass(NotUnimodularError, SymcrysError)
     True
@@ -368,11 +364,13 @@ class NotUnimodularError(SymcrysError):
 
 
 class NotRationalError(SymcrysError):
-    """An entry of a change of basis P that is no fraction with a denominator of at most
-    `largest_denominator` within the tolerance, or that is a third or a sixth rounded to two or
-    three decimals (0.333) and farther from it than the tolerance.
+    """An entry of the matrix P of a change of coordinates, given in floating point, cannot be read
+    as a fraction: none with a denominator of at most `largest_denominator` lies within the
+    tolerance.
 
-    The crate's variant: <https://docs.rs/symcrys/latest/symcrys/enum.Error.html#variant.NotRational>.
+    Or it is a third or a sixth rounded to two or three decimals (0.333), which may be that fraction
+    or the decimal, and lies farther from the fraction than the tolerance. `entry` is the entry as
+    given, `tolerance` the tolerance.
 
     >>> try:
     ...     CoordinateChange.read([[0.123456]], [0.0])
@@ -402,10 +400,8 @@ class NotRationalError(SymcrysError):
 
 
 class NotIntegerError(SymcrysError):
-    """An entry of a rational matrix, at `row` and `column` (0-based), that is not an integer
-    where an integer matrix is asked for.
-
-    The crate's variant: <https://docs.rs/symcrys/latest/symcrys/enum.Error.html#variant.NotInteger>.
+    """An entry of a matrix of fractions is not an integer, where a matrix of integers is asked for:
+    `entry`, in the row `row` and the column `column`, counted from 0.
 
     >>> issubclass(NotIntegerError, SymcrysError)
     True
@@ -427,10 +423,8 @@ class NotIntegerError(SymcrysError):
 
 
 class NotChangeOfBasisError(SymcrysError):
-    """A change of coordinates with a shift of origin applied to a point operation, which a
-    change of basis alone changes.
-
-    The crate's variant: <https://docs.rs/symcrys/latest/symcrys/enum.Error.html#variant.NotChangeOfBasis>.
+    """A point operation is transformed by a change of coordinates that moves the origin. A point
+    operation acts about the origin, so that only a change of basis applies to it.
 
     >>> issubclass(NotChangeOfBasisError, SymcrysError)
     True
@@ -440,11 +434,13 @@ class NotChangeOfBasisError(SymcrysError):
 
 
 class NotWrittenFractionError(SymcrysError):
-    """A component `component` (0-based) of the origin shift of a change of coordinates given in
-    floating point that is no fraction written to rounding, or that is a third or a sixth rounded
-    to two or three decimals (0.333), which may be that fraction or the decimal.
+    """A component of the origin shift of a change of coordinates, given in floating point, cannot
+    be read as a fraction: it is not within 10⁻⁹ of one with a denominator of at most 1000.
 
-    The crate's variant: <https://docs.rs/symcrys/latest/symcrys/enum.Error.html#variant.NotWrittenFraction>.
+    Or it is a third or a sixth rounded to two or three decimals (0.333), which may be that fraction
+    or the decimal. A shift that is no fraction, such as one computed from a structure, is
+    subtracted from the points instead. `component` is the index of the component, counted from 0,
+    `value` the component as given.
 
     >>> try:
     ...     CoordinateChange.read([[1.0]], [0.123456])
@@ -465,10 +461,11 @@ class NotWrittenFractionError(SymcrysError):
 
 
 class NotWrittenTranslationError(SymcrysError):
-    """A component `component` (0-based) of the translation part of an operation given in floating
-    point that is no multiple of 1/24, neither exactly nor rounded to three decimals or more.
+    """A component of the translation part of an operation, given in floating point, is no multiple
+    of 1/24, neither exactly nor rounded to three decimals or more (0.333 for 1/3).
 
-    The crate's variant: <https://docs.rs/symcrys/latest/symcrys/enum.Error.html#variant.NotWrittenTranslation>.
+    Any other translation is given as a `Fraction`. `component` is the index of the component,
+    counted from 0, `value` the component as given.
 
     >>> try:
     ...     SymOp.read([[1, 0], [0, 1]], [0.5, 0.1])
@@ -489,10 +486,10 @@ class NotWrittenTranslationError(SymcrysError):
 
 
 class InvalidToleranceError(SymcrysError):
-    """A tolerance that is not finite, not above 0 or not below the bound of its kind; `kind` is
-    the crate's text of the kind of tolerance.
+    """A tolerance is not finite, not above 0 or not below the bound of its kind.
 
-    The crate's variant: <https://docs.rs/symcrys/latest/symcrys/enum.Error.html#variant.InvalidTolerance>.
+    `value` is the tolerance as given, `kind` what it compares, ``operations``, ``directions``,
+    ``points``, ``metric tensors`` or ``components of tensors``, and `bound` the bound of this kind.
 
     >>> try:
     ...     CoordinateChange.read([[1.0]], [0.0], tolerance=-1.0)
@@ -517,11 +514,10 @@ class InvalidToleranceError(SymcrysError):
 
 
 class DivisionByZeroError(SymcrysError):
-    """A fraction with the denominator 0: in a text that is read (`SymOp.parse`,
-    `Coordinates.parse`, `CoordinateChange.parse`), or an instance of a subclass of `Fraction` whose
-    denominator reads 0. Python's own `Fraction` raises `ZeroDivisionError`.
+    """A fraction has the denominator 0, in a text that is read, such as ``x+1/0,y``.
 
-    The crate's variant: <https://docs.rs/symcrys/latest/symcrys/enum.Error.html#variant.DivisionByZero>.
+    Python's own `Fraction` raises `ZeroDivisionError`; one of a subclass whose denominator reads 0
+    raises this.
 
     >>> try:
     ...     SymOp.parse("x+1/0,-y", affine=True)
@@ -534,9 +530,8 @@ class DivisionByZeroError(SymcrysError):
 
 
 class ParseError(SymcrysError):
-    """A text `input` that does not have the form `expected`.
-
-    The crate's variant: <https://docs.rs/symcrys/latest/symcrys/enum.Error.html#variant.Parse>.
+    """A text does not have the expected form: `input` is the text, `expected` what it should have
+    been.
 
     >>> from symcrys.crystal_classes import CrystalClass
     >>> try:
@@ -558,9 +553,7 @@ class ParseError(SymcrysError):
 
 
 class NotGroupError(SymcrysError):
-    """A list of operations that is not a group, for the reason `group_defect`.
-
-    The crate's variant: <https://docs.rs/symcrys/latest/symcrys/enum.Error.html#variant.NotGroup>.
+    """A list of operations is not a group, for the reason `group_defect`.
 
     >>> issubclass(NotGroupError, SymcrysError)
     True
@@ -576,9 +569,10 @@ class NotGroupError(SymcrysError):
 
 
 class OrderExceededError(SymcrysError):
-    """A group with more elements than the bound `bound` of its kind.
+    """A group has more elements than are accepted, such as the infinite one that a shear generates,
+    or one whose operations count several times because their errors are larger than the tolerance.
 
-    The crate's variant: <https://docs.rs/symcrys/latest/symcrys/enum.Error.html#variant.OrderExceeded>.
+    `bound` is the largest order accepted, 240 for a group given by its operations.
 
     >>> issubclass(OrderExceededError, SymcrysError)
     True
@@ -594,10 +588,12 @@ class OrderExceededError(SymcrysError):
 
 
 class MetricNotKeptError(SymcrysError):
-    """A basis whose metric the operation `index` (0-based) of a group does not keep within the
-    tolerance, by `deviation`.
+    """A cell does not fit the group it is given with: an operation of the group changes its lengths
+    or angles by more than the tolerance.
 
-    The crate's variant: <https://docs.rs/symcrys/latest/symcrys/enum.Error.html#variant.MetricNotKept>.
+    `index` is the first such operation of the group, counted from 0, `deviation` how much it
+    changes the cell: the largest entry of ``|RᵀR − 1|`` for the operation R in Cartesian
+    coordinates.
 
     >>> issubclass(MetricNotKeptError, SymcrysError)
     True
@@ -615,10 +611,10 @@ class MetricNotKeptError(SymcrysError):
 
 
 class SymmetryElementsExceededError(SymcrysError):
-    """A box that meets more symmetry elements than the bound `bound`: at least `count`, which
-    the crate gives up to 2⁵³ − 1.
+    """A box meets more symmetry elements than one call lists, one million; ask for a smaller box.
 
-    The crate's variant: <https://docs.rs/symcrys/latest/symcrys/enum.Error.html#variant.SymmetryElementsExceeded>.
+    `count` is the number that the box meets, or 2⁵³ − 1 where there are that many or more, `bound`
+    the largest number that one call lists.
 
     >>> issubclass(SymmetryElementsExceededError, SymcrysError)
     True
@@ -636,10 +632,8 @@ class SymmetryElementsExceededError(SymcrysError):
 
 
 class AmbiguousError(SymcrysError):
-    """A symbol `input` that names more than one group or setting, the `candidates`, where one is
-    needed.
-
-    The crate's variant: <https://docs.rs/symcrys/latest/symcrys/enum.Error.html#variant.Ambiguous>.
+    """A symbol names more than one group or setting, where one is needed: `input` is the symbol,
+    `candidates` what it names; pass one of these.
 
     >>> issubclass(AmbiguousError, SymcrysError)
     True
@@ -657,9 +651,8 @@ class AmbiguousError(SymcrysError):
 
 
 class UnknownSettingError(SymcrysError):
-    """A setting number `number` that the group does not have; it has `count`.
-
-    The crate's variant: <https://docs.rs/symcrys/latest/symcrys/enum.Error.html#variant.UnknownSetting>.
+    """The group has no setting of the number given, `number`; its settings are numbered from 1 to
+    `count`.
 
     >>> issubclass(UnknownSettingError, SymcrysError)
     True
@@ -677,10 +670,10 @@ class UnknownSettingError(SymcrysError):
 
 
 class NotOrthogonalError(SymcrysError):
-    """A Cartesian matrix, the `index`-th (0-based), that is not orthogonal within the
-    tolerance, by `deviation`.
+    """A Cartesian matrix is not orthogonal within the tolerance.
 
-    The crate's variant: <https://docs.rs/symcrys/latest/symcrys/enum.Error.html#variant.NotOrthogonal>.
+    `index` is the position of the operation in the list, counted from 0, and 0 for a single matrix,
+    `deviation` the largest entry of ``|MᵀM − 1|`` for the matrix M.
 
     >>> issubclass(NotOrthogonalError, SymcrysError)
     True
@@ -698,10 +691,14 @@ class NotOrthogonalError(SymcrysError):
 
 
 class NotCrystallographicError(SymcrysError):
-    """A Cartesian matrix, the `index`-th (0-based), that is no crystallographic point operation
-    within the tolerance, by `deviation`.
+    """A Cartesian matrix is no crystallographic point operation within the tolerance: no rotation
+    by 360°/n with n = 1, 2, 3, 4 or 6, nor such a rotation combined with an inversion or a
+    reflection.
 
-    The crate's variant: <https://docs.rs/symcrys/latest/symcrys/enum.Error.html#variant.NotCrystallographic>.
+    An operation of a `CartesianGroup` is examined in the exact group, so that a fivefold rotation
+    is refused at every tolerance. `index` is the position of the operation in the list, counted
+    from 0, `deviation` how far the matrix lies from such an operation: its trace from an integer,
+    or the largest difference of an entry.
 
     >>> issubclass(NotCrystallographicError, SymcrysError)
     True
@@ -719,11 +716,13 @@ class NotCrystallographicError(SymcrysError):
 
 
 class NotCrystallographicOrderError(SymcrysError):
-    """A Cartesian operation of a caller, the `index`-th (0-based), or an element that the
-    operations generate (`index` ``None``), whose rotation part has an order other than 1 to 6,
-    by `deviation`.
+    """A Cartesian operation, or one that the operations generate, is a rotation of an order other
+    than 1 to 6, alone or combined with an inversion. A group of Cartesian operations is a
+    crystallographic point group or an icosahedral group, whose rotations have these orders.
 
-    The crate's variant: <https://docs.rs/symcrys/latest/symcrys/enum.Error.html#variant.NotCrystallographicOrder>.
+    `index` is the position of the operation in the list, counted from 0, or `None` for one that the
+    operations generate, `deviation` how far the trace of the rotation lies from that of the nearest
+    rotation of an order from 1 to 6.
 
     >>> issubclass(NotCrystallographicOrderError, SymcrysError)
     True
@@ -741,10 +740,7 @@ class NotCrystallographicOrderError(SymcrysError):
 
 
 class NoGroupWithinError(SymcrysError):
-    """Cartesian operations that do not settle into a group within the tolerance, for the reason
-    `tolerance_defect`.
-
-    The crate's variant: <https://docs.rs/symcrys/latest/symcrys/enum.Error.html#variant.NoGroupWithin>.
+    """Cartesian operations form no group within the tolerance, for the reason `tolerance_defect`.
 
     >>> issubclass(NoGroupWithinError, SymcrysError)
     True
@@ -760,10 +756,12 @@ class NoGroupWithinError(SymcrysError):
 
 
 class ToleranceBelowDeviationError(SymcrysError):
-    """A tolerance for directions, `tolerance`, below the deviation `operator_deviation` of the
-    caller's operations from the group made exact.
+    """A tolerance for a direction is smaller than the errors of the matrices of the group: these do
+    not decide whether the direction lies on a symmetry element. Pass a tolerance of
+    `operator_deviation` or more, or the matrices to more digits.
 
-    The crate's variant: <https://docs.rs/symcrys/latest/symcrys/enum.Error.html#variant.ToleranceBelowDeviation>.
+    `tolerance` is the tolerance passed, `operator_deviation` the largest distance by which a matrix
+    as given moves a unit vector from where the exact operation moves it.
 
     >>> issubclass(ToleranceBelowDeviationError, SymcrysError)
     True
@@ -783,10 +781,11 @@ class ToleranceBelowDeviationError(SymcrysError):
 
 
 class NotConventionalError(SymcrysError):
-    """Operations of a group that no conventional cell reaches, for the reason
-    `conventional_defect`.
+    """The operations of a group are given in a basis that no change of basis tried connects with a
+    conventional cell, so that the group is not identified (`AffineGroup.space_group`). Give them in
+    the basis of a conventional cell.
 
-    The crate's variant: <https://docs.rs/symcrys/latest/symcrys/enum.Error.html#variant.NotConventional>.
+    `conventional_defect` says what fits no conventional cell.
 
     >>> issubclass(NotConventionalError, SymcrysError)
     True
@@ -804,11 +803,11 @@ class NotConventionalError(SymcrysError):
 
 
 class NotClosedError(SymcrysError):
-    """Operations that a tolerance keeps but that form no group: the product `product` of the
-    kept ones `left` and `right` (`right` applied first) distorts the cell beyond the tolerance;
-    0-based positions in the list.
+    """Two operations of a list are symmetries of a lattice within the tolerance, but their product,
+    also in the list, is not: with this tolerance the answer is no group.
 
-    The crate's variant: <https://docs.rs/symcrys/latest/symcrys/enum.Error.html#variant.NotClosed>.
+    `right` is the operation applied first, `left` the one applied second and `product` their
+    product, each a position in the list, counted from 0.
 
     >>> issubclass(NotClosedError, SymcrysError)
     True
@@ -828,10 +827,11 @@ class NotClosedError(SymcrysError):
 
 
 class FormUnresolvedError(SymcrysError):
-    """A tensor form with `pivots` components above the threshold of their remainders, where the
-    invariant tensors have `dimension` dimensions.
+    """The errors of the matrices of a group leave open which components of a tensor are
+    independent. Give the matrices to more digits.
 
-    The crate's variant: <https://docs.rs/symcrys/latest/symcrys/enum.Error.html#variant.FormUnresolved>.
+    `dimension` is the number of independent components, `pivots` the number of those that are
+    independent beyond the errors.
 
     >>> issubclass(FormUnresolvedError, SymcrysError)
     True
@@ -849,10 +849,11 @@ class FormUnresolvedError(SymcrysError):
 
 
 class NotIntrinsicallySymmetricError(SymcrysError):
-    """A tensor that lacks the intrinsic symmetry of its specification: the components
-    `component` and `partner` (flat 0-based indices) differ by `deviation`.
+    """The components of a tensor lack the intrinsic symmetry of its specification: two that it
+    makes equal, up to the sign, differ by the tolerance or more.
 
-    The crate's variant: <https://docs.rs/symcrys/latest/symcrys/enum.Error.html#variant.NotIntrinsicallySymmetric>.
+    `component` and `partner` are their places in the list of components, counted from 0,
+    `deviation` their difference, relative to the largest component.
 
     >>> issubclass(NotIntrinsicallySymmetricError, SymcrysError)
     True

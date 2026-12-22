@@ -20,12 +20,15 @@ use crate::tolerances::LARGEST_DIMENSION;
 /// called names after itself.
 const OPERATION: &str = "arithmetic of matrices and vectors";
 
-/// A square matrix of `N` rows of `N` entries.
+/// A square matrix of `N` rows of `N` entries, integers (`i64`), fractions ([`Rational`]) or
+/// numbers in floating point (`f64`).
 ///
-/// Every `N` holds construction, conversion from and into arrays, indexing, transposition and
-/// mapping. Determinants, inverses, unimodularity and the test of singularity exist for `N` from 1
-/// to 3; another `N` is refused when the program is built (`cargo check` alone does not evaluate
-/// the check):
+/// With integers and fractions the result of a computation is exact, or [`Error::Overflow`] where it
+/// does not fit; in floating point it is finite, or an error.
+///
+/// Determinants, inverses, [`is_unimodular`](Matrix::is_unimodular) and
+/// [`is_singular`](Matrix::is_singular) exist for `N` from 1 to 3; with another `N` a program that
+/// asks for them is not built:
 ///
 /// ```
 /// let m = symcrys::Matrix::<i64, 3>::identity();
@@ -39,7 +42,8 @@ const OPERATION: &str = "arithmetic of matrices and vectors";
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Matrix<T, const N: usize>([[T; N]; N]);
 
-/// A vector of `N` components.
+/// A vector of `N` components, integers (`i64`), fractions ([`Rational`]) or numbers in floating
+/// point (`f64`).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Vector<T, const N: usize>([T; N]);
 
@@ -56,13 +60,13 @@ impl<T: Copy, const N: usize> Matrix<T, N> {
         &self.0
     }
 
-    /// Entry `(i, j)`, or `None` outside the matrix.
+    /// The entry in row `i` and column `j`, counted from 0, or `None` outside the matrix.
     #[must_use]
     pub fn get(&self, i: usize, j: usize) -> Option<T> {
         self.0.get(i)?.get(j).copied()
     }
 
-    /// Row `i`.
+    /// The row `i`, counted from 0.
     ///
     /// # Panics
     ///
@@ -72,7 +76,7 @@ impl<T: Copy, const N: usize> Matrix<T, N> {
         Vector(self.0[i])
     }
 
-    /// Column `j`.
+    /// The column `j`, counted from 0.
     ///
     /// # Panics
     ///
@@ -90,7 +94,7 @@ impl<T: Copy, const N: usize> Matrix<T, N> {
         }))
     }
 
-    /// The matrix of `f` applied to every entry.
+    /// The matrix with `f` applied to every entry.
     #[must_use]
     pub fn map<U>(&self, f: impl Fn(T) -> U) -> Matrix<U, N> {
         Matrix(self.0.map(|row| row.map(&f)))
@@ -104,7 +108,9 @@ mod sealed {
     impl Sealed for f64 {}
 }
 
-/// The entry types of matrices and vectors with arithmetic: `i64`, [`Rational`] and `f64`.
+/// The numbers with which matrices and vectors compute: `i64`, [`Rational`] and `f64`.
+///
+/// No other type can implement it.
 pub trait Scalar: Copy + PartialEq + sealed::Sealed {
     /// Zero.
     const ZERO: Self;
@@ -127,16 +133,16 @@ impl Scalar for f64 {
     const ONE: Self = 1.0;
 }
 
-/// The numbers of points and vectors that exact matrices act on: [`Rational`], computed exactly,
-/// or `f64`, computed in floating point. In floating point the entries of the matrix and of the
-/// vector it adds are converted by [`Rational::to_f64`], and each component is the products and
-/// sums in a fixed order, each rounded to the 53 bits of an `f64` with an exponent of 32 bits, so
-/// that a result within the range of `f64` is given even where a plain computation would
-/// overflow or underflow on the way. The result is exact where every value is a binary fraction
-/// that `f64` holds, and can differ from the correctly rounded one by a unit in the last place
-/// otherwise.
+/// The numbers in which the coordinates of a point or the coefficients of a vector are given:
+/// [`Rational`], computed exactly, or `f64`, computed in floating point.
 ///
-/// The trait is sealed: the kinds are those of the crate.
+/// The image of a point or a vector under an exact operation or change of coordinates is given in the
+/// numbers of the point. In floating point it can differ from the exact one, correctly rounded, in the
+/// last digits. No other type can implement it.
+// In floating point the entries of the matrix and of the vector it adds are converted by
+// `Rational::to_f64`, and each component is the products and sums in a fixed order, each rounded to
+// the 53 bits of an `f64` with an exponent of 32 bits, so that a result within the range of `f64`
+// is given even where a plain computation would overflow or underflow on the way.
 pub trait Real: Scalar + real::Real {}
 
 impl Real for Rational {}
@@ -309,13 +315,13 @@ impl<T: Copy, const N: usize> Vector<T, N> {
         &self.0
     }
 
-    /// Component `i`, or `None` outside the vector.
+    /// The component `i`, counted from 0, or `None` outside the vector.
     #[must_use]
     pub fn get(&self, i: usize) -> Option<T> {
         self.0.get(i).copied()
     }
 
-    /// The vector of `f` applied to every component.
+    /// The vector with `f` applied to every component.
     #[must_use]
     pub fn map<U>(&self, f: impl Fn(T) -> U) -> Vector<U, N> {
         Vector(self.0.map(f))
@@ -596,7 +602,8 @@ impl<const N: usize> Matrix<i64, N> {
     ///
     /// # Errors
     ///
-    /// [`Error::Overflow`] when it does not fit; [`Matrix::is_unimodular`] decides for every input.
+    /// [`Error::Overflow`] when it does not fit; whether it is 1 or −1,
+    /// [`is_unimodular`](Self::is_unimodular) decides for every matrix.
     pub fn det(&self) -> Result<i64> {
         crate::error::named("Matrix::det", || {
             self.det_wide().to_i64().ok_or(Error::Overflow {
@@ -605,7 +612,8 @@ impl<const N: usize> Matrix<i64, N> {
         })
     }
 
-    /// Whether the determinant is `1` or `-1`, decided exactly for every input.
+    /// Whether the determinant is 1 or −1, as that of an operation in the basis of a lattice;
+    /// decided for every matrix, also where the determinant itself does not fit.
     #[must_use]
     pub fn is_unimodular(&self) -> bool {
         matches!(self.det_wide().to_i64(), Some(1 | -1))
@@ -622,7 +630,7 @@ impl<const N: usize> Matrix<i64, N> {
             .expect("a minor of order 2 or less of 64-bit integers fits in i128")
     }
 
-    /// The exact inverse, rational.
+    /// The exact inverse, a matrix of fractions.
     ///
     /// # Errors
     ///
@@ -651,12 +659,11 @@ impl<const N: usize> Matrix<i64, N> {
         })
     }
 
-    /// The exact inverse of a unimodular matrix, an integer matrix.
+    /// The exact inverse of a matrix of determinant 1 or −1, again a matrix of integers.
     ///
     /// # Errors
     ///
-    /// [`Error::Singular`] when the matrix is not unimodular (its inverse is not integral or does
-    /// not exist); [`Error::Overflow`] when an entry does not fit.
+    /// [`Error::Singular`] for another determinant; [`Error::Overflow`] when an entry does not fit.
     ///
     /// # Panics
     ///
@@ -870,7 +877,7 @@ impl Vector<i64, 3> {
 }
 
 impl<const N: usize> Matrix<Rational, N> {
-    /// The exact product `self · other`; every value on the way is exact.
+    /// The exact product `self · other`.
     ///
     /// # Errors
     ///
@@ -900,7 +907,7 @@ impl<const N: usize> Matrix<Rational, N> {
         })
     }
 
-    /// The exact image `self · v`; every value on the way is exact.
+    /// The exact image `self · v`.
     ///
     /// # Errors
     ///
@@ -962,9 +969,9 @@ impl<const N: usize> Matrix<Rational, N> {
         (k, l)
     }
 
-    /// Whether the determinant is zero, decided exactly for every input, also where the
-    /// determinant itself does not fit: scaling a row by a positive integer keeps a zero
-    /// determinant zero and a non-zero one non-zero.
+    /// Whether the determinant is zero, decided also where the determinant itself does not fit.
+    // Scaling a row by a positive integer keeps a zero determinant zero and a non-zero one
+    // non-zero.
     #[must_use]
     pub fn is_singular(&self) -> bool {
         assert_small::<N>();
@@ -975,13 +982,14 @@ impl<const N: usize> Matrix<Rational, N> {
         leibniz(N, |r, c| k[r][c]).is_zero()
     }
 
-    /// The exact determinant: `det K / (L₀ · … · L_{N-1})`, where row `i` of the integer matrix
-    /// `K` is row `i` of `self` times `L_i`, the least common multiple of its denominators; every
-    /// intermediate value is exact.
+    /// The exact determinant.
     ///
     /// # Errors
     ///
-    /// [`Error::Overflow`] when the determinant in lowest terms does not fit.
+    /// [`Error::Overflow`] when the determinant in lowest terms does not fit; whether it is zero,
+    /// [`is_singular`](Self::is_singular) decides for every matrix.
+    // `det K / (L₀ · … · L_{N-1})`, where row `i` of the integer matrix `K` is row `i` of `self`
+    // times `L_i`, the least common multiple of its denominators.
     pub fn det(&self) -> Result<Rational> {
         crate::error::named("Matrix::det", || {
             assert_small::<N>();
@@ -1000,14 +1008,15 @@ impl<const N: usize> Matrix<Rational, N> {
         Rational::from_wide(det, product, OPERATION)
     }
 
-    /// The exact inverse: entry `(i, j)` is `C_ji(K) · L_j / det K` for the cofactors `C` of the
-    /// integer matrix `K` whose row `i` is row `i` of `self` times `L_i`, the least common
-    /// multiple of its denominators; every intermediate value is exact.
+    /// The exact inverse.
     ///
     /// # Errors
     ///
     /// [`Error::Singular`] for a zero determinant; [`Error::Overflow`] when an entry in lowest
     /// terms does not fit.
+    // Entry `(i, j)` is `C_ji(K) · L_j / det K` for the cofactors `C` of the integer matrix `K`
+    // whose row `i` is row `i` of `self` times `L_i`, the least common multiple of its
+    // denominators.
     pub fn inverse(&self) -> Result<Self> {
         crate::error::named("Matrix::inverse", || {
             assert_small::<N>();
@@ -1062,11 +1071,11 @@ fn dot_rational<const N: usize>(
 }
 
 impl<const N: usize> Matrix<Rational, N> {
-    /// The matrix of the integers its entries are.
+    /// The same matrix with integer entries, where each entry is an integer.
     ///
     /// # Errors
     ///
-    /// [`Error::NotInteger`] for the first entry, in reading order, that is not an integer.
+    /// [`Error::NotInteger`] for the first entry, row by row, that is not an integer.
     pub fn to_integer(&self) -> Result<Matrix<i64, N>> {
         crate::error::named("Matrix::to_integer", || {
             let mut out = [[0; N]; N];
@@ -1133,7 +1142,7 @@ impl<const N: usize> Vector<Rational, N> {
         })
     }
 
-    /// The vector modulo the integer lattice: every component in `[0, 1)`.
+    /// The vector modulo the integer translations: every component in `[0, 1)`.
     #[must_use]
     pub fn fract(&self) -> Self {
         self.map(Rational::fract)

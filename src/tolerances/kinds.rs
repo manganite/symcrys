@@ -6,18 +6,20 @@ use std::marker::PhantomData;
 use super::HALF_LEAST_DISTANCE;
 use crate::error::{Error, Result};
 
-/// The default tolerance, 10⁻⁵: operations rounded to 6 decimals pass with it in any orientation.
+/// The default of every tolerance, 10⁻⁵: operations written to 6 decimals form a group within it in
+/// any orientation.
 pub const EPSILON: f64 = 1e-5;
 
 mod sealed {
     pub trait Sealed {}
 }
 
-/// A kind of compared object, with the metric of its tolerance and the bound of that metric.
+/// What a tolerance compares, which decides what it measures and its bound: [`Operations`],
+/// [`Directions`], [`Points`], [`MetricTensors`] or [`Components`].
 pub trait ToleranceKind: sealed::Sealed + Copy + fmt::Debug + Default + 'static {
-    /// The bound below which a tolerance of the kind says something.
+    /// The bound of the kind: a tolerance must lie below it.
     const BOUND: f64;
-    /// The name of the kind, for messages.
+    /// The name of the kind, as an error names it: `operations`.
     const NAME: &'static str;
 }
 
@@ -51,37 +53,51 @@ macro_rules! kinds {
 }
 
 kinds! {
-    /// Operations, per matrix entry. Bound [`HALF_LEAST_DISTANCE`] = √2/6 ≈ 0.236, derived:
+    /// Tolerance of Cartesian operations, and of the matrix of a change of coordinates read from
+    /// decimals: the difference of an entry.
+    ///
+    /// The bound is √2/6 ≈ 0.236 ([`HALF_LEAST_DISTANCE`]), derived:
     Operations = HALF_LEAST_DISTANCE, "operations",
         "two orthogonal matrices of one time reversal in a crystallographic or icosahedral group, \
          whose rotations have order at most 6, differ by at least √2/3 in an entry, so that a \
          matrix lies within a tolerance below half of it of at most one element of the group";
-    /// Directions, by the Euclidean distance of the unit vector to the symmetry element. Bound 1,
-    /// derived:
+    /// Tolerance of a Cartesian direction: the distance of the unit vector from a symmetry axis or
+    /// a mirror plane, the sine of the angle between them; 0.01 is about 0.57°.
+    ///
+    /// The bound is 1, derived:
     Directions = 1.0, "directions",
         "a symmetry element of directions is a subspace, and a unit vector lies within 1 of every \
          subspace, the largest distance the metric measures";
-    /// Points of a pattern with a lattice of translations (the plane groups; the frieze and space
-    /// groups in turn), per coordinate in the lattice basis, modulo the lattice. Bound 1/2,
-    /// derived:
+    /// Tolerance of a point in floating point: the difference of a coordinate in the basis of the
+    /// lattice, in units of the cell edge; along a translation of the lattice 0.999 and 0.001 are
+    /// 0.002 apart.
+    ///
+    /// The bound is 1/2, derived:
     Points = 0.5, "points",
         "two points modulo the lattice are at most 1/2 apart per coordinate, the largest distance \
          the metric measures";
-    /// The metric tensor of a cell, per entry of `RᵀR − 1` for `R = B·W·B⁻¹`. Bound 1, a
-    /// convention of the crate (`docs/conventions.md`, "Tolerances"):
+    /// Tolerance of a cell under operations that must keep it: the change of its metric, the
+    /// largest entry of `|RᵀR − 1|` for an operation R in Cartesian coordinates. It is about twice
+    /// the relative difference of two edges that the operation exchanges.
+    ///
+    /// The bound is 1, a convention of the crate (`docs/conventions.md`, "Tolerances"):
     MetricTensors = 1.0, "metric tensors",
         "a diagonal entry is |R·eᵢ|² − 1 for a Cartesian unit vector eᵢ, above −1, so that a \
          tolerance of 1 or more would take every shortening along an axis for a kept metric";
-    /// The components of a tensor under its intrinsic symmetry, a component against its partners,
-    /// relative to its largest component; a tolerance above 1, up to 2, would tell apart only a
-    /// component and a signed partner of the opposite sign. Bound 1, a convention of the crate
-    /// (`docs/conventions.md`, "Tolerances"):
+    /// Tolerance of the components of a tensor that its intrinsic symmetry makes equal: their
+    /// difference relative to the largest component.
+    ///
+    /// The bound is 1, a convention of the crate (`docs/conventions.md`, "Tolerances"):
     Components = 1.0, "components of tensors",
         "the largest component against a partner of zero deviates by 1, so that a tolerance below \
          1 refuses the largest component without its partner";
 }
 
-/// A validated tolerance for objects of kind `K`.
+/// A tolerance for objects of the kind `K`: two of them count as equal where they differ by less.
+///
+/// What is measured depends on the kind ([`Operations`], [`Directions`], [`Points`],
+/// [`MetricTensors`], [`Components`]), and a tolerance of one kind is not taken where another is
+/// compared. The default is 10⁻⁵ ([`EPSILON`]).
 #[derive(Clone, Copy, PartialEq, PartialOrd)]
 pub struct Tolerance<K: ToleranceKind> {
     value: f64,
@@ -89,11 +105,11 @@ pub struct Tolerance<K: ToleranceKind> {
 }
 
 impl<K: ToleranceKind> Tolerance<K> {
-    /// The tolerance `value`.
+    /// The tolerance `value`, a finite number above 0 and below the bound of its kind.
     ///
     /// # Errors
     ///
-    /// [`Error::InvalidTolerance`] unless `value` is finite, above 0 and below `K::BOUND`.
+    /// [`Error::InvalidTolerance`] for any other number.
     pub const fn new(value: f64) -> Result<Self> {
         if value.is_finite() && value > 0.0 && value < K::BOUND {
             Ok(Self {
@@ -110,7 +126,7 @@ impl<K: ToleranceKind> Tolerance<K> {
         }
     }
 
-    /// The value.
+    /// The tolerance as a number.
     #[must_use]
     pub const fn value(self) -> f64 {
         self.value
@@ -127,7 +143,7 @@ impl<K: ToleranceKind> Tolerance<K> {
 }
 
 impl<K: ToleranceKind> Default for Tolerance<K> {
-    /// [`EPSILON`].
+    /// The tolerance 10⁻⁵ ([`EPSILON`]).
     fn default() -> Self {
         Self {
             value: EPSILON,

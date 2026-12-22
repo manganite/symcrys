@@ -17,12 +17,14 @@ import * as members from './members.js';
 import { GIVEN, counted, describe, given, instance, jsonObject, optional, sameNumbers } from './values.js';
 
 /**
- * The behaviour of a tensor under an improper operation, by the name of its variant: a polar
- * tensor keeps its sign, an axial one changes it under det W = −1 (ITC Vol. D § 1.1.4.5.3,
- * p. 14).
+ * Whether a property tensor is polar or axial: an axial one changes its sign against a polar one
+ * under the inversion, a reflection or a rotoinversion.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/enum.TensorKind.html | TensorKind} of the
- * crate.
+ * An operation turns a polar tensor by its matrix R; an axial one takes the factor det(R) as well,
+ * −1 for these operations. Under a rotation the two behave alike. A polar vector is an electric
+ * polarization, an axial one a magnetization. A string, `'Polar'` or `'Axial'`;
+ * {@link TensorKind.parse} makes it from its name, `axial`.
+ *
  * @example
  * ```ts
  * import { TensorKind } from 'symcrys';
@@ -33,7 +35,7 @@ import { GIVEN, counted, describe, given, instance, jsonObject, optional, sameNu
  */
 export type TensorKind = 'Polar' | 'Axial';
 
-/** The functions of {@link TensorKind}, each the crate's. */
+/** The functions of {@link TensorKind}. */
 export const TensorKind: {
   /**
    * The two kinds, polar and axial.
@@ -47,7 +49,7 @@ export const TensorKind: {
    */
   readonly ALL: readonly TensorKind[];
   /**
-   * The text form, the name in lower case, which {@link TensorKind.parse} reads.
+   * Writes the name in lower case, such as `axial`, which {@link TensorKind.parse} reads.
    *
    * @throws TypeError where `x` is no `TensorKind`.
    * @example
@@ -59,7 +61,7 @@ export const TensorKind: {
    */
   format(x: TensorKind): string;
   /**
-   * The kind of its name, in any case, spaces around it allowed.
+   * Reads the name, such as `axial`, in any case and with white space around it.
    *
    * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
    * any other text.
@@ -78,10 +80,10 @@ export const TensorKind: {
 });
 
 /**
- * The rank of a tensor, its number of indices, 0 to 4, by the name of its variant.
+ * The rank of a property tensor, its number of indices, from 0 for a scalar to 4.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/enum.TensorRank.html | TensorRank} of the
- * crate.
+ * A string, `'Zero'` to `'Four'`; {@link TensorRank.from} makes it from the number.
+ *
  * @example
  * ```ts
  * import { TensorRank } from 'symcrys';
@@ -92,10 +94,10 @@ export const TensorKind: {
  */
 export type TensorRank = 'Zero' | 'One' | 'Two' | 'Three' | 'Four';
 
-/** The functions and constants of {@link TensorRank}, each the crate's. */
+/** The functions of {@link TensorRank}. */
 export const TensorRank: {
   /**
-   * The 5 ranks, in ascending order.
+   * The ranks, from 0 to 4.
    *
    * @example
    * ```ts
@@ -106,7 +108,7 @@ export const TensorRank: {
    */
   readonly ALL: readonly TensorRank[];
   /**
-   * The number of indices.
+   * The number of indices, 0 to 4.
    *
    * @throws TypeError where `x` is no `TensorRank`.
    * @example
@@ -131,7 +133,7 @@ export const TensorRank: {
    */
   from(indices: number): TensorRank;
   /**
-   * Compares two ranks by their numbers of indices: -1, 0 or 1.
+   * Compares two ranks by their numbers of indices: −1, 0 or 1.
    *
    * @throws TypeError where `a` or `b` is no `TensorRank`.
    * @example
@@ -150,13 +152,26 @@ export const TensorRank: {
 });
 
 /**
- * The symmetry of a tensor under the permutation of its own indices, by the name of its variant:
- * general (none), a symmetric first or last pair (the piezoelectric tensor, d_ijk = d_ikj), totally
- * symmetric, antisymmetric (rank 2), symmetric pairs (rank 4), symmetric pairs that are also
- * exchangeable (the elastic tensors, c_ijkl = c_klij).
+ * The symmetry of a property tensor under exchange of its own indices, which it has in every
+ * crystal.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/enum.IntrinsicSymmetry.html |
- * IntrinsicSymmetry} of the crate.
+ * A string; {@link IntrinsicSymmetry.parse} makes it from its name, `symmetric last pair`. The
+ * formula with a V is the Jahn symbol, by which tables name the kinds of tensors, here for the rank
+ * n:
+ *
+ * - `'General'`: none, `Vⁿ`, at every rank;
+ * - `'SymmetricFirstPair'`: the first two indices can be exchanged, `[V²]Vⁿ⁻²`, at rank 2 a
+ *   symmetric tensor, such as the strain; rank 2 or more;
+ * - `'SymmetricLastPair'`: the last two indices can be exchanged, `Vⁿ⁻²[V²]`, `d_ijk = d_ikj` at
+ *   rank 3, as of the piezoelectric tensor and the susceptibility of second-harmonic generation;
+ *   rank 2 or more, at rank 2 the same as the first pair;
+ * - `'TotallySymmetric'`: all indices can be exchanged, `[Vⁿ]`; rank 2 or more;
+ * - `'Antisymmetric'`: the exchange of the two indices changes the sign, `{V²}`; rank 2;
+ * - `'SymmetricPairs'`: the indices of the first pair can be exchanged and those of the last, but
+ *   not the pairs, `[V²][V²]`, as of the photoelastic tensor; rank 4;
+ * - `'SymmetricPairsExchangeable'`: the pairs can be exchanged as well, `[[V²][V²]]`, as of the
+ *   elastic stiffnesses, `c_ijkl = c_jikl = c_klij`; rank 4.
+ *
  * @example
  * ```ts
  * import { IntrinsicSymmetry } from 'symcrys';
@@ -169,10 +184,10 @@ export type IntrinsicSymmetry =
   | 'General' | 'SymmetricFirstPair' | 'SymmetricLastPair' | 'TotallySymmetric' | 'Antisymmetric'
   | 'SymmetricPairs' | 'SymmetricPairsExchangeable';
 
-/** The functions and constants of {@link IntrinsicSymmetry}, each the crate's. */
+/** The functions of {@link IntrinsicSymmetry}. */
 export const IntrinsicSymmetry: {
   /**
-   * The 7 intrinsic symmetries, in the order of the crate.
+   * The 7 intrinsic symmetries, in the order in which they are listed there.
    *
    * @example
    * ```ts
@@ -183,8 +198,8 @@ export const IntrinsicSymmetry: {
    */
   readonly ALL: readonly IntrinsicSymmetry[];
   /**
-   * Whether the intrinsic symmetry applies at the rank: every rank for the general one, from rank
-   * 2 for a symmetric pair or total symmetry, rank 2 for antisymmetry, rank 4 for symmetric pairs.
+   * Whether a tensor of a rank has the indices that the symmetry exchanges: a symmetric pair and
+   * total symmetry need rank 2 or more, antisymmetry rank 2, two pairs rank 4.
    *
    * @throws TypeError where `x` is no `IntrinsicSymmetry` or `rank` no `TensorRank`.
    * @example
@@ -196,7 +211,8 @@ export const IntrinsicSymmetry: {
    */
   appliesAt(x: IntrinsicSymmetry, rank: TensorRank): boolean;
   /**
-   * The text form, which {@link IntrinsicSymmetry.parse} reads.
+   * Writes the name in lower case, such as `symmetric last pair`, which
+   * {@link IntrinsicSymmetry.parse} reads.
    *
    * @throws TypeError where `x` is no `IntrinsicSymmetry`.
    * @example
@@ -208,8 +224,8 @@ export const IntrinsicSymmetry: {
    */
   format(x: IntrinsicSymmetry): string;
   /**
-   * The intrinsic symmetry of its text form, in any case and with any spaces or a `-` between its
-   * words, spaces around it allowed.
+   * Reads the name, such as `symmetric last pair`, in any case and with white space around it, and
+   * with white space or a `-` between its words.
    *
    * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
    * any other text.
@@ -230,12 +246,11 @@ export const IntrinsicSymmetry: {
 });
 
 /**
- * The behaviour of a tensor under time reversal, by the name of its variant: a time-even tensor
- * keeps its sign, a time-odd one changes it under an operation combined with time reversal (ITC
- * Vol. D § 1.5.1.1, p. 106).
+ * Whether time reversal leaves a property tensor unchanged, even, or changes its sign, odd.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/enum.TimeParity.html | TimeParity} of the
- * crate.
+ * The electric polarization is time-even, the magnetization time-odd. A string, `'Even'` or
+ * `'Odd'`; {@link TimeParity.parse} makes it from its name, `odd`.
+ *
  * @example
  * ```ts
  * import { TimeParity } from 'symcrys';
@@ -246,7 +261,7 @@ export const IntrinsicSymmetry: {
  */
 export type TimeParity = 'Even' | 'Odd';
 
-/** The functions of {@link TimeParity}, each the crate's. */
+/** The functions of {@link TimeParity}. */
 export const TimeParity: {
   /**
    * The two parities, even and odd.
@@ -260,7 +275,7 @@ export const TimeParity: {
    */
   readonly ALL: readonly TimeParity[];
   /**
-   * The text form, the name in lower case, which {@link TimeParity.parse} reads.
+   * Writes the name in lower case, such as `odd`, which {@link TimeParity.parse} reads.
    *
    * @throws TypeError where `x` is no `TimeParity`.
    * @example
@@ -272,7 +287,7 @@ export const TimeParity: {
    */
   format(x: TimeParity): string;
   /**
-   * The time parity of its name, in any case, spaces around it allowed.
+   * Reads the name, such as `odd`, in any case and with white space around it.
    *
    * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
    * any other text.
@@ -291,17 +306,35 @@ export const TimeParity: {
 });
 
 /**
- * A tensor property of a magnetic point group, by the name of its variant: the four of
- * {@link TensorProperty}, time-even, and the time-odd ferrotoroidic, ferromagnetic,
- * magnetoelectric and piezomagnetic properties (ITC Vol. D Chapter 1.5, pp. 106–140).
+ * A property that a crystal has only if its magnetic symmetry leaves the tensor of the property
+ * different from zero.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/enum.MagneticTensorProperty.html |
- * MagneticTensorProperty} of the crate.
+ * Four are those of a {@link TensorProperty}, whose tensors time reversal leaves unchanged: a
+ * magnetic point group has them exactly where its crystal class does. The tensors of the other four
+ * change sign under time reversal; a grey group, that of a crystal without magnetic order, has none
+ * of them:
+ *
+ * - `'Ferrotoroidic'`: a spontaneous toroidal moment, a polar vector; it is allowed exactly where
+ *   the magnetoelectric tensor need not be symmetric;
+ * - `'Ferromagnetic'`: a spontaneous magnetization, of a ferromagnet, a ferrimagnet or a weak
+ *   ferromagnet, an axial vector;
+ * - `'Magnetoelectric'`: the linear magnetoelectric effect, a polarization linear in the magnetic
+ *   field, `P_i = α_ij H_j`, an axial tensor of rank 2;
+ * - `'Piezomagnetic'`: a magnetization linear in the stress, `M_i = Λ_ijk T_jk`, an axial tensor of
+ *   rank 3, symmetric in j and k.
+ *
+ * {@link MagneticPointGroup.allowsProperty} answers whether a group has the property. A string;
+ * {@link MagneticTensorProperty.parse} makes it from its name, `ferromagnetic`.
+ *
+ * Printed source: ITC Vol. D, the groups that allow the time-odd properties, Table 1.5.2.4 (p. 113)
+ * for ferromagnetism, Table 1.5.8.1 (p. 139) for the magnetoelectric effect, with footnote 3
+ * (p. 140) for the toroidal moment, and Table 1.5.7.1 (p. 135) for piezomagnetism.
+ *
  * @example
  * ```ts
  * import { MagneticTensorProperty } from 'symcrys';
  *
- * // The magnetization: an axial vector, time-odd (ITC Vol. D § 1.5.1.1, p. 106).
+ * // The magnetization: an axial vector, time-odd.
  * const property: MagneticTensorProperty = 'Ferromagnetic';
  * MagneticTensorProperty.spec(property).timeParity(); // => 'Odd'
  * ```
@@ -310,10 +343,10 @@ export type MagneticTensorProperty =
   | 'Pyroelectric' | 'Ferroaxial' | 'Gyrotropic' | 'Piezoelectric' | 'Ferrotoroidic'
   | 'Ferromagnetic' | 'Magnetoelectric' | 'Piezomagnetic';
 
-/** The functions and constants of {@link MagneticTensorProperty}, each the crate's. */
+/** The functions of {@link MagneticTensorProperty}. */
 export const MagneticTensorProperty: {
   /**
-   * The 8 properties, in the order of the crate.
+   * The 8 properties, the time-even ones first, each half by the rank of its tensors.
    *
    * @example
    * ```ts
@@ -324,36 +357,45 @@ export const MagneticTensorProperty: {
    */
   readonly ALL: readonly MagneticTensorProperty[];
   /**
-   * The factors of Voigt's notation of the property where the crate names them: one per
-   * contracted pair; `undefined` for a property without them.
+   * The factors of Voigt's notation of the tensor, one for each contracted pair of indices, where
+   * they are settled: two for piezomagnetism, `Λ_i4 = 2Λ_i23`; `undefined` for the other
+   * properties.
+   *
+   * The piezoelectric tensor has the factor 2 as the piezoelectric d and 1 as the susceptibility of
+   * second-harmonic generation, so that the caller chooses; the tensors of the others have rank 1
+   * or 2 and are written with their own indices.
    *
    * @throws TypeError where `x` is no `MagneticTensorProperty`.
    * @example
    * ```ts
    * import { MagneticTensorProperty } from 'symcrys';
    *
-   * // Λ_i4 = 2Λ_i23 (ITC Vol. D eq. (1.5.7.4), p. 134).
+   * // Λ_i4 = 2Λ_i23.
    * MagneticTensorProperty.voigtFactors('Piezomagnetic'); // => ['Two']
    * MagneticTensorProperty.voigtFactors('Ferromagnetic'); // => undefined
    * ```
    */
   voigtFactors(x: MagneticTensorProperty): readonly VoigtFactor[] | undefined;
   /**
-   * The specification of the tensor of the property, with its time parity.
+   * What kind of tensor describes the property, and whether time reversal changes its sign: a polar
+   * vector for ferrotoroidic order, an axial vector for ferromagnetism, an axial tensor of rank 2
+   * for the magnetoelectric effect and an axial tensor of rank 3, symmetric in its last two
+   * indices, for piezomagnetism, all time-odd; those of a {@link TensorProperty} are time-even.
    *
    * @throws TypeError where `x` is no `MagneticTensorProperty`.
    * @example
    * ```ts
    * import { MagneticTensorProperty } from 'symcrys';
    *
-   * // The magnetoelectric tensor α_ij: axial, of rank 2, time-odd (ITC Vol. D § 1.5.8.1, p. 140).
+   * // The magnetoelectric tensor α_ij: axial, of rank 2, time-odd.
    * const spec = MagneticTensorProperty.spec('Magnetoelectric');
    * [spec.spec().rank(), spec.spec().kind(), spec.timeParity()]; // => ['Two', 'Axial', 'Odd']
    * ```
    */
   spec(x: MagneticTensorProperty): MagneticTensorSpec;
   /**
-   * The text form, the name in lower case, which {@link MagneticTensorProperty.parse} reads.
+   * Writes the name in lower case, such as `piezomagnetic`, which
+   * {@link MagneticTensorProperty.parse} reads.
    *
    * @throws TypeError where `x` is no `MagneticTensorProperty`.
    * @example
@@ -365,7 +407,7 @@ export const MagneticTensorProperty: {
    */
   format(x: MagneticTensorProperty): string;
   /**
-   * The property of its name, in any case, spaces around it allowed.
+   * Reads the name, such as `piezomagnetic`, in any case and with white space around it.
    *
    * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
    * any other text.
@@ -390,14 +432,17 @@ export const MagneticTensorProperty: {
 });
 
 /**
- * The factor of the components of a Voigt index 4, 5 or 6 of one index pair, by the name of its
- * variant: two where ITC defines the Voigt component as the sum of the two symmetric components
- * (the strain, the piezoelectric d, the compliances s), one where it is the component itself (the
- * stress, the piezoelectric e, the stiffnesses c, the susceptibility of second-harmonic
- * generation) (ITC Vol. D § 1.1.4.10, pp. 24–27).
+ * The factor between a component in Voigt's notation and the component of the tensor, for the
+ * indices 4, 5 and 6 of a pair: one or two.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/enum.VoigtFactor.html | VoigtFactor} of the
- * crate.
+ * It depends on the quantity. It is two where the component stands for the sum of the two equal
+ * ones, as for the strain, `S₄ = 2S₂₃`, the piezoelectric d and the elastic compliances s, one
+ * where it is the component itself, as for the stress, `T₄ = T₂₃`, the piezoelectric e, the elastic
+ * stiffnesses c and the susceptibility of second-harmonic generation. The caller gives one per pair
+ * of indices, two at rank 4. A string, `'One'` or `'Two'`.
+ *
+ * Printed source: ITC Vol. D § 1.1.4.10 (pp. 24–27); for the susceptibility § 1.7.2.2.1.3 (p. 185).
+ *
  * @example
  * ```ts
  * import { VoigtFactor } from 'symcrys';
@@ -408,7 +453,7 @@ export const MagneticTensorProperty: {
  */
 export type VoigtFactor = 'One' | 'Two';
 
-/** The functions of {@link VoigtFactor}, each the crate's. */
+/** The functions of {@link VoigtFactor}. */
 export const VoigtFactor: {
   /**
    * The two factors, 1 and 2.
@@ -471,17 +516,19 @@ export function specArgument(
 }
 
 /**
- * The specification of a property tensor: its rank, its behaviour under improper operations and
- * the symmetry of its own indices, checked by the crate to apply at the rank. An immutable value,
- * compared with {@link TensorSpec.equals}.
+ * The specification of a property tensor: its rank, whether it is polar or axial, and its intrinsic
+ * symmetry.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/struct.TensorSpec.html | TensorSpec} of the
- * crate.
+ * The form of a tensor under a group is asked for with it ({@link Setting.tensorForm}). It says
+ * nothing about time reversal: a crystal class takes it for a time-even tensor, and for a magnetic
+ * point group a {@link MagneticTensorSpec} adds the time parity. A property with a name has its own
+ * ({@link TensorProperty.spec}). Immutable.
+ *
  * @example
  * ```ts
  * import { CrystalClass, TensorSpec } from 'symcrys';
  *
- * // The elastic stiffness c_ijkl of m-3m has c11, c12 and c44 (ITC Vol. D § 1.1.4.10.6.7, p. 29).
+ * // The elastic stiffness c_ijkl of m-3m has c11, c12 and c44.
  * const elastic = new TensorSpec('Four', 'Polar', 'SymmetricPairsExchangeable');
  * CrystalClass.of('m-3m').standardSetting().tensorForm(elastic).parameters().length; // => 3
  * ```
@@ -490,10 +537,11 @@ export class TensorSpec {
   readonly #fields: SpecFields;
 
   /**
-   * The specification of the rank, the kind and the intrinsic symmetry, which the crate checks.
+   * The specification of a rank, polar or axial, with an intrinsic symmetry.
    *
-   * @throws TypeError where a field is no member of its type; a {@link SymcrysError} of the kind
-   * `InvalidInput` for an intrinsic symmetry that does not apply at the rank.
+   * @throws TypeError where a part is no member of its type; a {@link SymcrysError} of the kind
+   * `InvalidInput` for an intrinsic symmetry that does not apply at the rank
+   * ({@link IntrinsicSymmetry.appliesAt}).
    * @example
    * ```ts
    * import { TensorSpec } from 'symcrys';
@@ -511,11 +559,9 @@ export class TensorSpec {
   }
 
   /**
-   * Reads the JSON form that {@link TensorSpec.toJSON} writes, `{ rank, kind, intrinsicSymmetry }`, and
-   * makes the specification through the crate, as the constructor does.
+   * Reads the JSON form that {@link TensorSpec.toJSON} writes, `{ rank, kind, intrinsicSymmetry }`.
    *
-   * @throws TypeError where `json` is no object of the fields or a field no member of its type;
-   * the errors of the constructor.
+   * @throws TypeError where `json` is no object of these fields; the errors of the constructor.
    * @example
    * ```ts
    * import { TensorSpec } from 'symcrys';
@@ -549,7 +595,7 @@ export class TensorSpec {
   }
 
   /**
-   * The behaviour under improper operations.
+   * Whether the tensor is polar or axial.
    *
    * @example
    * ```ts
@@ -563,7 +609,7 @@ export class TensorSpec {
   }
 
   /**
-   * The symmetry under the permutation of its own indices.
+   * The symmetry under exchange of its own indices.
    *
    * @example
    * ```ts
@@ -577,7 +623,7 @@ export class TensorSpec {
   }
 
   /**
-   * The JSON form, its fields, which {@link TensorSpec.fromJSON} reads.
+   * The JSON form, `{ rank, kind, intrinsicSymmetry }`, which {@link TensorSpec.fromJSON} reads.
    *
    * @example
    * ```ts
@@ -591,7 +637,7 @@ export class TensorSpec {
   }
 
   /**
-   * Whether the two are the same specification, as the crate compares them.
+   * Whether the two are the same specification.
    *
    * @throws TypeError where `other` is no `TensorSpec`.
    * @example
@@ -608,17 +654,14 @@ export class TensorSpec {
 }
 
 /**
- * The specification of a property tensor of a magnetic point group: a {@link TensorSpec} and the
- * behaviour under time reversal, time-even or time-odd. An immutable value, compared with
- * {@link MagneticTensorSpec.equals}.
+ * The specification of a property tensor for a magnetic point group: a {@link TensorSpec} and
+ * whether the tensor is time-even or time-odd. Immutable.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/struct.MagneticTensorSpec.html |
- * MagneticTensorSpec} of the crate.
  * @example
  * ```ts
  * import { MagneticTensorProperty, MagneticTensorSpec, TensorSpec } from 'symcrys';
  *
- * // The magnetoelectric tensor α_ij: axial, of rank 2, time-odd (ITC Vol. D § 1.5.8.1, p. 140).
+ * // The magnetoelectric tensor α_ij: axial, of rank 2, time-odd.
  * const alpha = new MagneticTensorSpec(new TensorSpec('Two', 'Axial', 'General'), 'Odd');
  * alpha.equals(MagneticTensorProperty.spec('Magnetoelectric')); // => true
  * ```
@@ -655,7 +698,7 @@ export class MagneticTensorSpec {
   }
 
   /**
-   * The time-even specification of a specification.
+   * The specification of the tensor as time-even.
    *
    * @throws TypeError where `spec` is no `TensorSpec`.
    * @example
@@ -671,11 +714,10 @@ export class MagneticTensorSpec {
   }
 
   /**
-   * Reads the JSON form that {@link MagneticTensorSpec.toJSON} writes, `{ spec, timeParity }`,
-   * the specification as its JSON form, and makes it through the crate.
+   * Reads the JSON form that {@link MagneticTensorSpec.toJSON} writes, `{ spec, timeParity }`.
    *
-   * @throws TypeError where `json` is no object of the fields or the time parity no member of
-   * `TimeParity`; the errors of {@link TensorSpec.fromJSON} for the specification.
+   * @throws TypeError where `json` is no object of these fields; the errors of
+   * {@link TensorSpec.fromJSON}.
    * @example
    * ```ts
    * import { MagneticTensorProperty, MagneticTensorSpec } from 'symcrys';
@@ -713,7 +755,7 @@ export class MagneticTensorSpec {
   }
 
   /**
-   * The behaviour under time reversal.
+   * Whether the tensor is time-even or time-odd.
    *
    * @example
    * ```ts
@@ -727,8 +769,7 @@ export class MagneticTensorSpec {
   }
 
   /**
-   * The JSON form, the specification as its JSON form and the time parity, which
-   * {@link MagneticTensorSpec.fromJSON} reads.
+   * The JSON form, `{ spec, timeParity }`, which {@link MagneticTensorSpec.fromJSON} reads.
    *
    * @example
    * ```ts
@@ -742,7 +783,7 @@ export class MagneticTensorSpec {
   }
 
   /**
-   * Whether the two are the same magnetic specification, as the crate compares them.
+   * Whether the two are the same specification.
    *
    * @throws TypeError where `other` is no `MagneticTensorSpec`.
    * @example
@@ -789,19 +830,19 @@ function componentRows(value: unknown, name: string, length: number, operation: 
 }
 
 /**
- * The form of a property tensor under a point group of space: which Cartesian components it may
- * have and how they depend on each other. A component is named by its flat index in base 3, the
- * indices x, y, z being 0, 1, 2 and the first index the slowest; a form of rank n has 3ⁿ
- * components. A result that holds the data the crate gave, compared field by field.
+ * The form of a property tensor under a point group of space: which components vanish, which are
+ * independent, and how the others follow from these.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/struct.TensorForm.html | TensorForm} of the
- * crate.
+ * The components belong to Cartesian axes x, y, z, those of the setting
+ * ({@link Setting.cartesianOperations}) or of the matrices of a caller's group. A tensor of rank n
+ * has 3ⁿ of them, listed with the last index varying fastest (xx, xy, xz, yx, … at rank 2). Given
+ * by {@link Setting.tensorForm} and {@link CartesianGroup.tensorForm}. Immutable.
+ *
  * @example
  * ```ts
  * import { CrystalClass, TensorProperty } from 'symcrys';
  *
- * // The piezoelectric tensor of -43m has d14 = d25 = d36 alone, the one parameter d_xyz
- * // (Yariv 1975, Table 16.1, pp. 410–411).
+ * // The piezoelectric tensor of -43m has d14 = d25 = d36 alone, one independent component, d_xyz.
  * const form = CrystalClass.of('-43m').standardSetting().tensorForm(TensorProperty.spec('Piezoelectric'));
  * form.parameters(); // => [[0, 1, 2]]
  * form.relations().length; // => 26
@@ -831,15 +872,13 @@ export class TensorForm {
   }
 
   /**
-   * Reads the JSON form that {@link TensorForm.toJSON} writes, `{ rank, basis, parameters,
-   * relations }`.
+   * Reads the JSON form that {@link TensorForm.toJSON} writes,
+   * `{ rank, basis, parameters, relations }`.
    *
-   * @throws TypeError where `json` is no object of the fields of their types; a `RangeError` for
-   * parts the crate never gives together: rows of another length than the 3ⁿ components of the
-   * rank, an entry that is not finite, a parameter that is no list of n indices from 0 to 2,
-   * another number of parameters than rows of the basis, another number of relations than of the
-   * components that are no parameter; a {@link SymcrysError} of the kind `Overflow` for an index
-   * beyond ±(2⁵³ − 1).
+   * @throws TypeError where `json` is no object of these fields; a `RangeError` for fields that do
+   * not fit each other: rows of another length than 3ⁿ, an entry that is not finite, a parameter
+   * that is no list of n indices from 0 to 2, or another number of rows than of components; a
+   * {@link SymcrysError} of the kind `Overflow` for an index beyond ±(2⁵³ − 1).
    * @example
    * ```ts
    * import { CrystalClass, TensorForm, TensorProperty } from 'symcrys';
@@ -877,7 +916,7 @@ export class TensorForm {
   }
 
   /**
-   * The rank.
+   * The rank of the tensor.
    *
    * @example
    * ```ts
@@ -891,16 +930,19 @@ export class TensorForm {
   }
 
   /**
-   * The allowed tensors as the span of rows of the 3ⁿ components in reduced row echelon form: one
-   * row per free parameter, 1 at its own component and 0 at the components of the others. Every
-   * allowed tensor is the sum of `p[k]·basis[k]`, `p[k]` its component at `parameters[k]`. Empty
-   * where the tensor vanishes.
+   * The allowed tensors as rows of components, one row per independent component: every allowed
+   * tensor is the sum of the rows, each times the value of its independent component.
+   *
+   * A row lists the 3ⁿ components of a tensor: 1 at its own independent component, 0 at the other
+   * independent ones, and at each dependent component the factor with which it follows. There is no
+   * row where the tensor vanishes. Under a setting each factor is 0, ±1/3, ±1/2, ±1 or ±2, as the
+   * nearest `number`; under a caller's group it carries the rounding of the matrices.
    *
    * @example
    * ```ts
    * import { CrystalClass, TensorProperty } from 'symcrys';
    *
-   * // 6mm allows a pyroelectric vector along the sixfold axis z (ITA 2016 Table 3.2.2.1, p. 738).
+   * // 6mm allows a pyroelectric vector along the sixfold axis z.
    * CrystalClass.of('6mm').standardSetting().tensorForm(TensorProperty.spec('Pyroelectric')).basis(); // => [[0, 0, 1]]
    * ```
    */
@@ -909,8 +951,11 @@ export class TensorForm {
   }
 
   /**
-   * The free parameters as lists of indices (`[0, 1, 1]` for xyy), one per row of the basis: each
-   * the lowest component independent of those before it.
+   * The independent components, one per row of {@link TensorForm.basis}, each by its indices, 0, 1,
+   * 2 for x, y, z: `[0, 1, 1]` is xyy.
+   *
+   * They are the first components, in the order of the list, that do not follow from those before
+   * them. A printed table may take others for the same form.
    *
    * @example
    * ```ts
@@ -924,8 +969,11 @@ export class TensorForm {
   }
 
   /**
-   * One row r per component c that is not a parameter, ascending, with the sum of `r[j]·t[j]`
-   * zero for every allowed tensor t: a row with a single 1 says that the component vanishes.
+   * How the other components follow: one row of coefficients per component that is not independent,
+   * whose products with the components of an allowed tensor sum to zero.
+   *
+   * The rows are in the order of the components. The coefficient is 1 at the component itself; a
+   * row with this 1 alone says that the component vanishes.
    *
    * @example
    * ```ts
@@ -940,7 +988,8 @@ export class TensorForm {
   }
 
   /**
-   * The JSON form: its fields, which {@link TensorForm.fromJSON} reads.
+   * The JSON form, `{ rank, basis, parameters, relations }`, which {@link TensorForm.fromJSON}
+   * reads.
    *
    * @example
    * ```ts
@@ -959,7 +1008,7 @@ export class TensorForm {
   }
 
   /**
-   * Whether the two are the same form, field by field.
+   * Whether the two are the same form, compared number by number.
    *
    * @throws TypeError where `other` is no `TensorForm`.
    * @example
@@ -995,13 +1044,14 @@ function voigtOf(data: Float64Array): readonly number[] | readonly (readonly num
 }
 
 /**
- * A property tensor of one, two or three dimensions with its components: a specification and its Nⁿ
- * Cartesian components, flat with the first index the slowest (`t_ijk` at `9i + 3j + k` in space).
- * The intrinsic symmetry of the specification is checked once when it is made, within the
- * tolerance; it holds the crate's value in the WebAssembly module, which the garbage collector
- * releases.
+ * A property tensor with its components, in one, two or three dimensions.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/struct.Tensor.html | Tensor} of the crate.
+ * The components belong to Cartesian axes. A tensor of rank n in N dimensions has Nⁿ of them,
+ * listed with the last index varying fastest: in space `t_ijk` stands at `9i + 3j + k`, the indices
+ * counted from 0. The tensor is turned into other axes ({@link Tensor.rotated}) and, in space,
+ * written and read in Voigt's notation ({@link Tensor.toVoigt}, {@link Tensor.readVoigt}). Whether
+ * it is time-even or time-odd plays no role for its values. Immutable.
+ *
  * @example
  * ```ts
  * import { OrthogonalMatrix, Tensor, TensorProperty } from 'symcrys';
@@ -1015,17 +1065,22 @@ export class Tensor {
   readonly #held: HeldTensor;
 
   /**
-   * The tensor of the components, checked by the crate: Nⁿ finite numbers for rank n, with the
-   * intrinsic symmetry of the specification within the tolerance, per component relative to the
-   * largest. The dimension is that of the number of components, and an option where it does not
-   * tell it: a tensor of rank 0 has one component in every dimension.
+   * The tensor of a specification with the given components, which must have its intrinsic symmetry
+   * within a tolerance.
+   *
+   * The number of components gives the dimension, except at rank 0, where `dimension` is needed.
+   * The `tolerance`, 10⁻⁵ (`EPSILON`) where it is not given, bounds the difference of two
+   * components that the symmetry makes equal, relative to the largest component: 5.1 and 5.3 beside
+   * a largest component of 52 are accepted within 0.004. The components are kept as given, their
+   * differences within the tolerance included.
    *
    * @throws TypeError where `spec` is no `TensorSpec`, a component no number or an option of the
-   * wrong type; a `RangeError` for a number of components of no dimension or a dimension that is
-   * not 1, 2 or 3, and for a tensor of rank 0 without a dimension; a {@link SymcrysError} of the
-   * kind `InvalidInput` for another number of components than that of the dimension given,
-   * `NotFinite` for a component that is not finite, `InvalidTolerance` for a tolerance that
-   * cannot hold, `NotIntrinsicallySymmetric` for components without the intrinsic symmetry.
+   * wrong type; a `RangeError` for a number of components that fits no dimension, for rank 0
+   * without `dimension` and for a dimension other than 1, 2 and 3; a {@link SymcrysError} of the
+   * kind `NotIntrinsicallySymmetric` where two components that the symmetry makes equal differ by
+   * the tolerance or more, `NotFinite` for a component that is not finite, `InvalidInput` for a
+   * number of components that does not fit `dimension`, `InvalidTolerance` for a tolerance that
+   * cannot hold.
    * @example
    * ```ts
    * import { Tensor, TensorSpec } from 'symcrys';
@@ -1060,8 +1115,9 @@ export class Tensor {
   }
 
   /**
-   * Reads the JSON form that {@link Tensor.toJSON} writes, `{ spec, components, dimension,
-   * tolerance? }`, the data the tensor was made from, and makes it again, as the constructor does.
+   * Reads the JSON form that {@link Tensor.toJSON} writes,
+   * `{ spec, components, dimension, tolerance? }`, and makes the tensor again as the constructor
+   * does.
    *
    * @throws TypeError where `json` is no object of the fields of their types; the errors of
    * {@link TensorSpec.fromJSON} and of the constructor.
@@ -1096,18 +1152,23 @@ export class Tensor {
   }
 
   /**
-   * The tensor of space of an array in Voigt's notation, which the specification contracts: 6
-   * numbers at rank 2, a 3 × 6 or 6 × 3 matrix at rank 3 (symmetric in its last or first pair), a
-   * 6 × 6 matrix at rank 4; each component of a Voigt index 4, 5 or 6 divided by the factor of its
-   * pair, one factor per contracted pair (ITC Vol. D § 1.1.4.10, pp. 24–27). The tensor has the
-   * intrinsic symmetry of the specification within the tolerance.
+   * The tensor of space that an array in Voigt's notation stands for, checked within a tolerance:
+   * the reverse of {@link Tensor.toVoigt}.
    *
-   * @throws TypeError where `spec` is no `TensorSpec`, an entry no number, `factors` no array or
-   * a factor no `VoigtFactor`; a `RangeError` for an array of no shape of the notation; a
-   * {@link SymcrysError} of the kind `InvalidInput` for a specification the notation does not
-   * contract, another number of factors or another shape than the specification gives,
-   * `NotFinite` for an entry that is not finite, `InvalidTolerance` for a tolerance that cannot
-   * hold, `NotIntrinsicallySymmetric` for an array that is no tensor of the specification.
+   * The array has 6 numbers at rank 2, 3 × 6 at rank 3 for a tensor symmetric in its last pair and
+   * 6 × 3 for one symmetric in its first, and 6 × 6 at rank 4. A component whose pair is 4, 5 or 6
+   * is divided by the factor of the pair in `factors` ({@link VoigtFactor}), one factor at rank 2
+   * and 3, two at rank 4. The components must have the intrinsic symmetry of `spec` within the
+   * `tolerance`, 10⁻⁵ (`EPSILON`) where it is not given, as for the constructor: a matrix of
+   * elastic stiffnesses must be symmetric.
+   *
+   * @throws TypeError where `spec` is no `TensorSpec`, an entry no number, `factors` no array or a
+   * factor no `VoigtFactor`; a `RangeError` for an array of none of these shapes; a
+   * {@link SymcrysError} of the kind `InvalidInput` for a specification that Voigt's notation does
+   * not write, another number of factors or an array of another shape than the specification gives,
+   * `NotFinite` for an entry that is not finite, `OutOfRange` for a component that is not zero and
+   * is rounded to zero, `NotIntrinsicallySymmetric` for an array that lacks the intrinsic symmetry,
+   * `InvalidTolerance` for a tolerance that cannot hold.
    * @example
    * ```ts
    * import { Tensor, TensorProperty } from 'symcrys';
@@ -1140,7 +1201,7 @@ export class Tensor {
   }
 
   /**
-   * The specification.
+   * The specification of the tensor.
    *
    * @example
    * ```ts
@@ -1154,7 +1215,7 @@ export class Tensor {
   }
 
   /**
-   * The components, flat, the first index the slowest.
+   * The components, the last index varying fastest.
    *
    * @example
    * ```ts
@@ -1168,17 +1229,17 @@ export class Tensor {
   }
 
   /**
-   * The tensor in the frame of an orthogonal matrix R of its dimension, whose rows are the new
-   * axes in the old frame: `t′_i… = f · Σ R_ia … t_a…`, f = det R for an axial tensor and 1 for a
-   * polar one (ITC Vol. D § 1.1.3.2, eq. (1.1.3.2), p. 7; the sign of an axial tensor,
-   * § 1.1.4.5.3.3, p. 14). The result has the intrinsic symmetry of its specification exactly:
-   * the rotated components are projected onto it, each set of components that the symmetry
-   * relates set to their mean, with their signs, and a component that it forbids to zero, so that
-   * `new Tensor` and `Tensor.fromJSON` accept them again at every tolerance.
+   * The tensor in other Cartesian axes, the rows of an orthogonal matrix R: each row is a new axis
+   * in the old ones.
+   *
+   * The components are `t′_ijk = Σ R_ia R_jb R_kc t_abc`, for an axial tensor times det R, which is
+   * −1 for an improper matrix. The result has the intrinsic symmetry exactly: components that it
+   * makes equal are set to their mean, those that it forbids to zero. A tensor that had the
+   * symmetry within a tolerance only is so replaced by its symmetric part.
    *
    * @throws TypeError where `matrix` is no `OrthogonalMatrix`; a `RangeError` for a matrix of
-   * another dimension; a {@link SymcrysError} of the kind `OutOfRange` for a component beyond
-   * the range of numbers, or one that is not zero and underflows to zero.
+   * another dimension; a {@link SymcrysError} of the kind `OutOfRange` for a component beyond the
+   * range of a `number`.
    * @example
    * ```ts
    * import { OrthogonalMatrix, Tensor, TensorProperty } from 'symcrys';
@@ -1194,21 +1255,25 @@ export class Tensor {
   }
 
   /**
-   * The tensor of space in Voigt's notation: a pair of indices ij that the notation contracts is
-   * one index α (11 → 1, 22 → 2, 33 → 3, 23 → 4, 31 → 5, 12 → 6), and where α is 4, 5 or 6 the
-   * component is that of the tensor multiplied by the factor given for the pair (ITC Vol. D
-   * § 1.1.4.10, pp. 24–27; eq. (1.1.4.6), p. 24): 6 numbers at rank 2, the rows of a 3 × 6 or
-   * 6 × 3 matrix at rank 3, of a 6 × 6 matrix at rank 4.
+   * The tensor in Voigt's notation, which writes a symmetric pair of indices as one index: 11 as 1,
+   * 22 as 2, 33 as 3, 23 as 4, 31 as 5, 12 as 6.
    *
-   * @throws TypeError where a factor is no `VoigtFactor`; a `RangeError` for a tensor of another
-   * dimension than 3; a {@link SymcrysError} of the kind `InvalidInput` for a specification the
-   * notation does not contract or another number of factors than contracted pairs, `OutOfRange`
-   * for a component beyond the range of numbers.
+   * It writes a symmetric tensor of rank 2 as 6 numbers, one of rank 3 as the rows of a 3 × 6
+   * matrix where it is symmetric in its last pair and of a 6 × 3 matrix where in its first, and one
+   * of rank 4 symmetric in both pairs as those of a 6 × 6 matrix. Where a pair is 4, 5 or 6, the
+   * component is multiplied by the factor of the pair in `factors` ({@link VoigtFactor}), one
+   * factor at rank 2 and 3, two at rank 4. Of two components that differ within the tolerance of
+   * the tensor, the one with the pair as written here is taken: 23, 31, 12.
+   *
+   * @throws TypeError where a factor is no `VoigtFactor`; a `RangeError` for a tensor of the plane
+   * or of the line; a {@link SymcrysError} of the kind `InvalidInput` for a specification that has
+   * no such pair, or another number of factors, `OutOfRange` for a component that its factors take
+   * beyond the largest `number`.
    * @example
    * ```ts
    * import { Tensor, TensorSpec } from 'symcrys';
    *
-   * // The strain: S4 = 2S23 (ITC Vol. D § 1.1.4.10.2, p. 24).
+   * // The strain: S4 = 2S23.
    * const strain = new Tensor(new TensorSpec('Two', 'Polar', 'TotallySymmetric'), [1, 0, 0, 0, 2, 3, 0, 3, 4]);
    * strain.toVoigt(['Two']); // => [1, 2, 4, 6, 0, 0]
    * ```
@@ -1218,9 +1283,11 @@ export class Tensor {
   }
 
   /**
-   * The JSON form: the specification as its JSON form, the components, the dimension and the
-   * tolerance the tensor was checked with, where one was given (that of the tensor it was rotated
-   * from), which {@link Tensor.fromJSON} reads.
+   * The JSON form, `{ spec, components, dimension, tolerance? }`, which {@link Tensor.fromJSON}
+   * reads.
+   *
+   * The tolerance is the one with which the tensor, or the one it was turned from, was made, absent
+   * where none was given.
    *
    * @example
    * ```ts
@@ -1239,8 +1306,8 @@ export class Tensor {
   }
 
   /**
-   * Whether the two are the same tensor, its specification and its components, as the crate
-   * compares them; tensors of different dimensions never are.
+   * Whether the two are the same tensor: of one dimension, with the same specification and the same
+   * components.
    *
    * @throws TypeError where `other` is no `Tensor`.
    * @example
