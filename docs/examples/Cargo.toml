@@ -95,88 +95,76 @@ path = "symbol_positions.rs"
 test = false
 doctest = false
 
-# The chapter "Operations and changes of coordinates".
+# The chapter "Point groups".
 [[bin]]
-name = "operation_parts"
-path = "operation_parts.rs"
+name = "point_group_operations"
+path = "point_group_operations.rs"
 test = false
 doctest = false
 
 [[bin]]
-name = "operation_text"
-path = "operation_text.rs"
+name = "directions_and_faces"
+path = "directions_and_faces.rs"
 test = false
 doctest = false
 
 [[bin]]
-name = "operations_of_a_setting"
-path = "operations_of_a_setting.rs"
+name = "face_site_symmetry"
+path = "face_site_symmetry.rs"
 test = false
 doctest = false
 
 [[bin]]
-name = "operation_products"
-path = "operation_products.rs"
+name = "face_orbit"
+path = "face_orbit.rs"
 test = false
 doctest = false
 
 [[bin]]
-name = "operation_images"
-path = "operation_images.rs"
+name = "polar_directions"
+path = "polar_directions.rs"
 test = false
 doctest = false
 
 [[bin]]
-name = "point_operation_descriptions"
-path = "point_operation_descriptions.rs"
+name = "crystal_forms"
+path = "crystal_forms.rs"
 test = false
 doctest = false
 
 [[bin]]
-name = "affine_operation_descriptions"
-path = "affine_operation_descriptions.rs"
+name = "crystal_form_types"
+path = "crystal_form_types.rs"
 test = false
 doctest = false
 
 [[bin]]
-name = "change_text"
-path = "change_text.rs"
+name = "edge_and_line_forms"
+path = "edge_and_line_forms.rs"
 test = false
 doctest = false
 
 [[bin]]
-name = "change_composition"
-path = "change_composition.rs"
+name = "point_group_positions"
+path = "point_group_positions.rs"
 test = false
 doctest = false
 
 [[bin]]
-name = "changed_quantities"
-path = "changed_quantities.rs"
+name = "angles_of_faces"
+path = "angles_of_faces.rs"
 test = false
 doctest = false
 
 [[bin]]
-name = "changed_operations"
-path = "changed_operations.rs"
+name = "frieze_point_groups"
+path = "frieze_point_groups.rs"
 test = false
 doctest = false
 
 [[bin]]
-name = "change_refusals"
-path = "change_refusals.rs"
-test = false
-doctest = false
-
-[[bin]]
-name = "change_from_floating_point"
-path = "change_from_floating_point.rs"
-test = false
-doctest = false
-
-[[bin]]
-name = "cartesian_frame"
-path = "cartesian_frame.rs"
+name = "point_group_elements"
+path = "point_group_elements.rs"
 test = false
 doctest = false
 

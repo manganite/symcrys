@@ -25,45 +25,43 @@ const EXAMPLES: &[(&str, &str)] = &[
         env!("CARGO_BIN_EXE_settings_of_a_group"),
     ),
     ("symbol_positions", env!("CARGO_BIN_EXE_symbol_positions")),
-    // The chapter "Operations and changes of coordinates".
-    ("operation_parts", env!("CARGO_BIN_EXE_operation_parts")),
-    ("operation_text", env!("CARGO_BIN_EXE_operation_text")),
+    // Point groups.
     (
-        "operations_of_a_setting",
-        env!("CARGO_BIN_EXE_operations_of_a_setting"),
+        "point_group_operations",
+        env!("CARGO_BIN_EXE_point_group_operations"),
     ),
     (
-        "operation_products",
-        env!("CARGO_BIN_EXE_operation_products"),
-    ),
-    ("operation_images", env!("CARGO_BIN_EXE_operation_images")),
-    (
-        "point_operation_descriptions",
-        env!("CARGO_BIN_EXE_point_operation_descriptions"),
+        "directions_and_faces",
+        env!("CARGO_BIN_EXE_directions_and_faces"),
     ),
     (
-        "affine_operation_descriptions",
-        env!("CARGO_BIN_EXE_affine_operation_descriptions"),
+        "face_site_symmetry",
+        env!("CARGO_BIN_EXE_face_site_symmetry"),
     ),
-    ("change_text", env!("CARGO_BIN_EXE_change_text")),
+    ("face_orbit", env!("CARGO_BIN_EXE_face_orbit")),
+    ("polar_directions", env!("CARGO_BIN_EXE_polar_directions")),
+    ("crystal_forms", env!("CARGO_BIN_EXE_crystal_forms")),
     (
-        "change_composition",
-        env!("CARGO_BIN_EXE_change_composition"),
-    ),
-    (
-        "changed_quantities",
-        env!("CARGO_BIN_EXE_changed_quantities"),
+        "crystal_form_types",
+        env!("CARGO_BIN_EXE_crystal_form_types"),
     ),
     (
-        "changed_operations",
-        env!("CARGO_BIN_EXE_changed_operations"),
+        "edge_and_line_forms",
+        env!("CARGO_BIN_EXE_edge_and_line_forms"),
     ),
-    ("change_refusals", env!("CARGO_BIN_EXE_change_refusals")),
     (
-        "change_from_floating_point",
-        env!("CARGO_BIN_EXE_change_from_floating_point"),
+        "point_group_positions",
+        env!("CARGO_BIN_EXE_point_group_positions"),
     ),
-    ("cartesian_frame", env!("CARGO_BIN_EXE_cartesian_frame")),
+    ("angles_of_faces", env!("CARGO_BIN_EXE_angles_of_faces")),
+    (
+        "frieze_point_groups",
+        env!("CARGO_BIN_EXE_frieze_point_groups"),
+    ),
+    (
+        "point_group_elements",
+        env!("CARGO_BIN_EXE_point_group_elements"),
+    ),
     // The chapter "Groups with translations".
     (
         "group_with_translations",

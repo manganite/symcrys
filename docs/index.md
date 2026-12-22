@@ -17,7 +17,7 @@ each language is made by the native tool of that language.
 getting-started
 families
 settings
-operations
+point-groups
 groups-with-translations
 reference/index
 ```
