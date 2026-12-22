@@ -16,12 +16,14 @@ Antiferromagnetic Cr₂O₃ has the group `-3'm'` (Table 1.5.8.2, p. 141).
 
 ## The magnetic groups of a crystal class
 
-The magnetic groups of a crystal class F are the white group, F itself; the grey group F1′, which
-holds each operation of F with and without time reversal; and the black-and-white groups, in which
-the operations of F outside a subgroup of index 2 are combined with time reversal (ITA 2016
-§ 3.6.2.1, p. 852). The class -3m has five magnetic groups, since it has three subgroups of index 2,
-`-3`, `32` and `3m`. The black-and-white groups alone are also the keys of a type of their own,
-which converts into the magnetic point group and back.
+The white, the grey and the black-and-white groups of a crystal class are defined in
+[Families and keys](families.md), "Families". A black-and-white group is given by the subgroup of
+index 2 whose operations are not combined with time reversal, and two subgroups that a change of
+basis carries onto each other give the same group. The class -3m has three subgroups of index 2,
+`-3`, `32` and `3m`, none of them equivalent to another, and so five magnetic groups; the class mm2
+has three as well, `2` and the two equivalent groups `m`, and four magnetic groups (ITC Vol. D
+Table 1.5.2.3, p. 111, with the grey group). The black-and-white groups alone are also the keys of a
+type of their own, which converts into the magnetic point group and back.
 
 A magnetic point group has a Schoenflies symbol and a Shubnikov symbol, those of ITC Vol. D
 Table 1.5.2.3 (pp. 111–112). The Schoenflies symbol of a black-and-white group names the class of
@@ -136,7 +138,8 @@ An operation of a magnetic space group is read from the same text. The operation
 example are those numbered (4), (3) and (7) in ITA's table: a screw rotation and a rotation with
 time reversal and a reflection without it; the product of the last two is the inversion combined
 with time reversal, the operation (5). A text without a moment does not state whether the operation
-reverses time, and is refused.
+reverses time, and is refused. How the magnetic point group of such a space group is found is shown
+in the last section.
 
 ```{example} magnetic_operation_text
 ```
@@ -235,7 +238,10 @@ has the magnetic moments allowed there: those that every operation of the site s
 at the further coordinates their images. A moment is given by a matrix M of integers: the moment is
 M·(u, v, w), its components along the basis vectors, with u, v, w free, so that a column of M that
 is not zero is a direction along which the moment may lie, and a zero matrix means that there is no
-moment. How the parameters are named and how the symbols are written is stated in the conventions,
+moment. The matrix says which moments the symmetry allows, not which moment a point has: a component
+that it excludes is exactly zero, and one that it allows has the size and the sign that the crystal
+gives it, zero included. How the parameters are named and how the symbols are written is stated in
+the conventions,
 [`docs/conventions.md`, "Magnetic groups"](https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md#magnetic-groups).
 
 The example writes these directions, for u, v and w in turn, at each coordinate of the positions of
@@ -282,12 +288,13 @@ of integers per coordinate.
 The five groups of the class -3m have the same points on the threefold axis, and differ in the
 moments that they allow there. The next example prints the component along c, the coefficient of w,
 at the origin and at `0,0,z` and `0,0,-z`; the other components vanish on this axis. In `-3m'` the
-two moments are parallel, and the origin, which every operation fixes, has a moment as well: it is
-the spontaneous magnetization of a ferromagnet, which ITC Vol. D Table 1.5.2.4 (p. 113) allows in
-this group along the threefold axis and in no other group of the class. In `-3'm'` the two moments
-are opposite and their sum vanishes. In the white group `-3m` and in `-3'm` a mirror without time
-reversal contains the axis and allows no moment along it, and in the grey group no point has a
-moment.
+two moments are parallel, and the origin, which every operation fixes, may have a moment as well.
+The spontaneous magnetization of a crystal is not this moment, but it is an axial vector that time
+reversal reverses and that the whole group keeps, as this moment is, and so has the same form: ITC
+Vol. D Table 1.5.2.4 (p. 113) allows it in this group along the threefold axis, and in no other
+group of the class. In `-3'm'` the two moments are opposite and their sum vanishes. In the white
+group `-3m` and in `-3'm` a mirror without time reversal contains the axis and allows no moment
+along it, and in the grey group no point has a moment.
 
 ```{example} moments_on_the_axis
 ```
@@ -295,8 +302,63 @@ moment.
 These are positions about the one origin of a point group. The atoms of a crystal lie on the Wyckoff
 positions of its magnetic space group, whose site symmetries can be lower: in the space group of a
 corundum-type oxide the axis carries no mirror but glide planes, so that moments along c are
-possible in all four ordered groups (ITC Vol. D Table 1.5.3.4, p. 120). symcrys has no magnetic
-groups with translations.
+possible in all four ordered groups (ITC Vol. D Table 1.5.3.4, p. 120).
+
+## The magnetic point group of a crystal
+
+The macroscopic properties of a crystal with magnetic order are those of the magnetic point group of
+its magnetic space group: its operations without their translations, each with its time reversal,
+(W, w, θ) ↦ (W, θ). Tables print the symbol of this group in the headline of the space group, Litvin
+(2007) for one, and symcrys reads it as a key.
+
+Translations count here where they are combined with time reversal, as in an antiferromagnet whose
+moments are reversed from one unit cell to the next. Such an anti-translation becomes time reversal
+itself, so that the magnetic point group is grey, as without magnetic order, and every time-odd
+property vanishes: no magnetization (ITC Vol. D § 1.5.2.1, p. 113), no piezomagnetism (§ 1.5.7.1,
+p. 134) and no linear magnetoelectric effect (§ 1.5.8.1, p. 140; § 1.5.8.2, p. 142).
+
+symcrys has no magnetic space groups as keys. For a group that is given by its operations, their
+linear parts with their time reversal make a group of Cartesian operations, which symcrys
+identifies. The example takes the magnetic space group P₂bmma′ of ITA (Tables 3.6.3.1 and 3.6.3.2,
+pp. 861–862), the eight operations of its first set and the anti-translation (0, 1, 0)′. Its
+magnetic point group is `mmm1'`, as Litvin prints it (No. 51.14.400). Without the anti-translation
+the eight operations give `mmm'` and with it a magnetoelectric effect that the crystal does not
+have. The axes of this group are orthogonal, so that the matrices W are Cartesian as they stand; in
+another basis the Cartesian matrix is B·W·B⁻¹, the columns of B the basis vectors.
+
+```{example} magnetic_point_group_of_a_crystal
+```
+
+`````{tab-set}
+:sync-group: language
+
+````{tab-item} Rust
+:sync: rust
+
+`CartesianOp::new(matrix, time_reversal)` takes the time reversal of the operation,
+`op.time_reversal()`, a value of the type `Magnetic`. `CartesianGroup::new(&operations)` closes the
+group, and its `point_group()` gives an `Option<CartesianIdentified>` with the `key()` of a
+`MagneticPointGroup`. An `AffineGroup` is made of operations without time reversal only.
+````
+
+````{tab-item} Python
+:sync: python
+
+`CartesianOp(matrix, time_reversal=…)` takes the time reversal of the operation,
+`op.time_reversal()`. `CartesianGroup(operations)` closes the group, and its `point_group()` gives a
+{py:class}`~symcrys.CartesianIdentified` with the `key()` of a `MagneticPointGroup`, or `None`. An
+`AffineGroup` refuses operations of a magnetic group with a `TypeError`.
+````
+
+````{tab-item} TypeScript
+:sync: typescript
+
+`new CartesianOp(matrix, { timeReversal })` takes the time reversal of the operation,
+`op.timeReversal()`. `new CartesianGroup(operations)` closes the group, and its `pointGroup()` gives
+a `CartesianIdentified` with the `key()` of a `MagneticPointGroup`, or `undefined`. An `AffineGroup`
+refuses operations of a magnetic group with a `TypeError`.
+````
+`````
 
 The results in the reference of each language:
 

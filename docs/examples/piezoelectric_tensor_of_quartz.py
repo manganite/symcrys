@@ -14,4 +14,5 @@ voigt = tensor.to_voigt([VoigtFactor.Two])
 for i in range(3):
     print(" ".join(f"{float(voigt[i, j]):5.2f}" for j in range(6)))
 read = Tensor.read_voigt(spec, voigt, [VoigtFactor.Two])
-print(f"read back: {'the same' if read == tensor else 'another'} tensor")
+assert read == tensor, "the matrix is read back as another tensor"
+print("read back: the same tensor")

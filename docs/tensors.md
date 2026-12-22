@@ -2,10 +2,16 @@
 
 A physical property of a crystal is invariant under every operation that leaves the crystal
 invariant (Neumann's principle, ITC Vol. D § 1.1.4.1, p. 11). A tensor that describes the property
-can therefore have only some of its components, and some of these depend on each other: the form of
-the tensor under the group. symcrys computes this form for every tensor up to rank 4 of a kind that
-the caller names, says which properties a group allows, and handles a tensor with its values: it
-writes it in Voigt's notation, reads it back and turns it into another frame.
+therefore has in general only some of its components, and some of these depend on each other: the
+form of the tensor under the group. symcrys computes this form for every tensor up to rank 4 of a
+kind that the caller names, says which properties a group allows, and handles a tensor with its
+values: it writes it in Voigt's notation, reads it back and turns it into another frame.
+
+Symmetry says which components vanish and which depend on each other, and no more. A component that
+the symmetry forbids is exactly zero as long as the crystal has the symmetry. A component that it
+allows can have any size and either sign, and can even pass through zero: the component α_zz of the
+magnetoelectric tensor of Cr₂O₃ does so below 100 K (ITC Vol. D Fig. 1.5.8.1, p. 141). A property
+can also be more symmetric than the crystal (§ 1.1.4.2, p. 11).
 
 ## What a tensor is asked of
 
@@ -15,6 +21,15 @@ that the caller gives. A form depends on the orientation of the group and is ask
 whether the group allows a property at all does not, and is asked of the key. The tensors of a space
 group are those of its point group, since a translation changes no component of a tensor
 ([Groups with translations](groups-with-translations.md), "The point group as a map").
+
+Which group it is depends on the magnetic order of the crystal:
+
+- A crystal without magnetic order is asked with its crystal class or, among the magnetic point
+  groups, with the grey group of the class: `32` or `321'` for quartz.
+- A crystal with magnetic order is asked with the magnetic point group of its magnetic space group.
+  A translation combined with time reversal reverses every time-odd tensor, so that a crystal with
+  such translations has a grey group as well; how the group is found is shown in
+  [Magnetic point groups](magnetic-point-groups.md), "The magnetic point group of a crystal".
 
 The components of a form refer to the Cartesian frame of the setting: in `321` x is along a, a
 twofold axis, and z along c, the threefold axis. The frame of every setting is stated in the
@@ -55,9 +70,9 @@ end is that of the independent components without any symmetry of the crystal, u
 `TensorSpec::new(rank, kind, intrinsic_symmetry)` makes the kind of a time-even tensor, refused with
 `Error::InvalidInput` where the intrinsic symmetry does not apply at the rank;
 `MagneticTensorSpec::new(spec, parity)` adds the time parity, and `spec.into()` makes the time-even
-one. `spec()` of a `TensorProperty` or a `MagneticTensorProperty` gives the kind of its tensor. The
-types of the parts are the enumerations `TensorRank`, `TensorKind`, `IntrinsicSymmetry` and
-`TimeParity`.
+one. `spec()` of a `TensorProperty` or a `MagneticTensorProperty` gives the kind of its tensor,
+`spec()` of a `MagneticTensorSpec` the kind without its time parity. The types of the parts are the
+enumerations `TensorRank`, `TensorKind`, `IntrinsicSymmetry` and `TimeParity`.
 ````
 
 ````{tab-item} Python
@@ -66,8 +81,9 @@ types of the parts are the enumerations `TensorRank`, `TensorKind`, `IntrinsicSy
 `TensorSpec(rank, kind, intrinsic_symmetry)` makes the kind of a time-even tensor and raises
 `InvalidInputError` where the intrinsic symmetry does not apply at the rank;
 `MagneticTensorSpec(spec, parity)` adds the time parity, time-even where it is left out. `spec()` of
-a `TensorProperty` or a `MagneticTensorProperty` gives the kind of its tensor. The types of the
-parts are the enumerations `TensorRank`, `TensorKind`, `IntrinsicSymmetry` and `TimeParity`.
+a `TensorProperty` or a `MagneticTensorProperty` gives the kind of its tensor, `spec()` of a
+`MagneticTensorSpec` the kind without its time parity. The types of the parts are the enumerations
+`TensorRank`, `TensorKind`, `IntrinsicSymmetry` and `TimeParity`.
 ````
 
 ````{tab-item} TypeScript
@@ -77,10 +93,21 @@ parts are the enumerations `TensorRank`, `TensorKind`, `IntrinsicSymmetry` and `
 `SymcrysError` of the kind `'InvalidInput'` where the intrinsic symmetry does not apply at the rank;
 `new MagneticTensorSpec(spec, parity)` adds the time parity, and `MagneticTensorSpec.from(spec)`
 makes the time-even one. `TensorProperty.spec(property)` and `MagneticTensorProperty.spec(property)`
-give the kind of the tensor of a property. The types of the parts are the unions of strings
-`TensorRank`, `TensorKind`, `IntrinsicSymmetry` and `TimeParity`.
+give the kind of the tensor of a property, `spec()` of a `MagneticTensorSpec` the kind without its
+time parity. The types of the parts are the unions of strings `TensorRank`, `TensorKind`,
+`IntrinsicSymmetry` and `TimeParity`.
 ````
 `````
+
+### What the kinds do not cover
+
+Conductivities, the Hall effect and thermoelectric effects describe a steady flow, not a
+thermodynamic equilibrium (ITC Vol. D § 1.1.1.5, p. 5). In place of a time parity they have
+Onsager's relations, which exchange indices: with the magnetic field H and the moments M of the
+crystal, a conductivity has s_ij(M, H) = s_ji(−M, −H) (S. Haussühl, _Physical Properties of
+Crystals_ (2007), p. 307). Such a tensor is neither even nor odd, and symcrys gives no form for it
+under a magnetic point group. Without magnetic order and field the relation is the symmetry s_ij
+= s_ji, and the form is that of a polar symmetric tensor of rank 2 under the crystal class.
 
 ## The form of a tensor
 
@@ -195,19 +222,50 @@ Vol. D Table 1.5.8.1 (p. 139) prints both forms.
 ```{example} magnetoelectric_forms
 ```
 
+### Second-harmonic generation
+
+The nonlinear susceptibility χ_ijk of second-harmonic generation, in P_i = ε₀ χ_ijk E_j E_k, is
+polar, of rank 3 and symmetric in its last two indices, the kind of the piezoelectric tensor, and
+has the form of that tensor. Only Voigt's notation differs: its factor is 1, not 2 (ITC Vol. D
+§ 1.7.2.2.1.3, p. 185). Magnetic order can add a time-odd susceptibility. R. R. Birss, _Symmetry and
+Magnetism_ (1966), calls a time-even tensor an i-tensor and a time-odd one a c-tensor (Table 7,
+pp. 103–108); the names are in use for second-harmonic generation as well (M. Fiebig _et al._,
+_Phys. Rev. Lett._ **73**, 2127 (1994)). The time-odd susceptibility has no name among the
+properties of symcrys; its kind is made from its parts.
+
+The example lists the independent components for Cr₂O₃. Above the Néel temperature, under `-3m1'`,
+both polar susceptibilities vanish. Below it, under `-3'm'`, the time-even one still vanishes, since
+the crystal class has a centre of symmetry, and the time-odd one has the components xxx and xyz, the
+form that a time-even one has under `32` (Birss, Table 7). The axial time-even susceptibility, of
+the magnetization that the light induces, M_i = χ_ijk E_j E_k, is allowed in both states. These are
+the contributions that Fiebig _et al._ distinguish in this crystal; the components they give refer
+to axes of their own. The source terms of a light wave and the geometry of an experiment are no part
+of symcrys.
+
+```{example} second_harmonic_tensors
+```
+
 ## The properties that a group allows
 
 A group allows a property where the tensor of the property does not vanish under it. The properties
 with a name can be asked for one by one or listed; what each of them is, with its print source, is
 documented at <a href="rust/symcrys/enum.TensorProperty.html">the properties of a crystal class</a>
-and <a href="rust/symcrys/enum.MagneticTensorProperty.html">those of a magnetic point group</a>.
-Quartz, of the class 32, is optically active and piezoelectric (ITA 2016 Table 3.2.2.1, p. 738). Of
-the class -3m, the magnetic groups differ in what they allow as ITC Vol. D Table 1.5.8.3 (p. 142)
-classifies them: `-3m'` a spontaneous magnetization, `-3'm'` and `-3'm` the linear magnetoelectric
-effect, `-3m` and `-3m'` piezomagnetism, and `-3m1'` none of these. The numbers of the magnetic
-point groups at the end are those that ITC Vol. D prints: 31 allow ferromagnetism (p. 113), 58 the
-magnetoelectric effect (p. 140), 31 of these a spontaneous toroidal moment (footnote 3, p. 140), and
-66 piezomagnetism (p. 134).
+and <a href="rust/symcrys/enum.MagneticTensorProperty.html">those of a magnetic point group</a>. The
+property `gyrotropic` is that the gyration tensor does not vanish; the classes that allow it are
+those that ITA lists for optical activity (Table 3.2.2.1, p. 738). The property `ferroaxial` is that
+of an axial time-even vector, a rotation of structural units about an axis.
+
+Quartz, of the class 32, is optically active and piezoelectric (ITA 2016 Table 3.2.2.1, p. 738). As
+a magnetic point group it is `321'`, which allows the same properties. The key `32` read as a
+magnetic point group is another group, the white one of a crystal with magnetic order, and allows
+the linear magnetoelectric effect and piezomagnetism, which quartz does not have.
+
+Of the class -3m, the magnetic groups differ in what they allow: `-3m'` a spontaneous magnetization
+(ITC Vol. D Table 1.5.2.4, p. 113), `-3'm'` and `-3'm` the linear magnetoelectric effect
+(Table 1.5.8.1, p. 139), `-3m` and `-3m'` piezomagnetism (Table 1.5.7.1, p. 135), and `-3m1'` none
+of these. The numbers of the magnetic point groups at the end are those that ITC Vol. D prints: 31
+allow ferromagnetism (p. 113), 58 the magnetoelectric effect (p. 140), 31 of these a spontaneous
+toroidal moment (footnote 3, p. 140), and 66 piezomagnetism (p. 134).
 
 ```{example} allowed_properties
 ```
@@ -245,13 +303,14 @@ form is not empty.
 
 ### The properties of a space group
 
-The property tensors of a crystal are asked of the point group of its space group. The families with
-translations that symcrys has as keys are those of the line and the plane, whose point groups have
-no tensors of space; a space group is given by its operations, and its point group identified as a
-crystal class. The example takes the general position of P3₁21, a space group of low-temperature
-α-quartz (ITA 2006, p. 511). The setting is `321`, so that the form of a tensor is that of this
-setting; where the identified group has no setting, its linear parts are those of the class in a
-basis that is none of its settings.
+The property tensors of a crystal without magnetic order are asked of the point group of its space
+group. The families with translations that symcrys has as keys are those of the line and the plane,
+whose point groups have no tensors of space; a space group is given by its operations, and its point
+group identified as a crystal class. The example takes the general position of P3₁21, a space group
+of low-temperature α-quartz (ITA 2006, p. 511). The setting is `321`, so that the form of a tensor
+is that of this setting; where the identified group has no setting, the form of the standard setting
+does not refer to the frame of the caller. The form in that frame is then asked of a group of
+Cartesian operations, the matrices of the linear parts in it, as above.
 
 ```{example} properties_of_a_space_group
 ```
@@ -289,21 +348,32 @@ is checked for the intrinsic symmetry of its kind, not for the symmetry of a cry
 the symmetry of a group is made from the form, as the sum of its rows times the values of the
 independent components.
 
+The kind is given without its time parity, that of a magnetoelectric or a piezomagnetic tensor as
+well. The parity decides which components a magnetic group allows; it plays no part in Voigt's
+notation or in a change of frame, which turns the axes and does not reverse time. A crystal whose
+magnetic order is reversed, such as the opposite antiferromagnetic domain, has the components of a
+time-odd tensor with the opposite sign (ITC Vol. D § 1.5.8.1, p. 140), which the caller gives.
+
 ### Voigt's notation
 
 A tensor that is symmetric in a pair of indices is written with one index for the pair, 1 to 6 for
-xx, yy, zz, yz, zx and xy (ITC Vol. D eq. (1.1.4.6), p. 24): a tensor of rank 3 with such a pair as
-a matrix of 3 × 6 or 6 × 3 numbers, one of rank 4 with two as a matrix of 6 × 6. For the indices 4,
-5 and 6 print defines the entry of the matrix as the component of the tensor for some quantities and
-as its double for others; the caller gives this factor, 1 or 2, for each pair. It is 2 for the
-piezoelectric coefficients d and 1 for the elastic stiffnesses c (§§ 1.1.4.10.3 and 1.1.4.10.5,
-pp. 24, 27).
+xx, yy, zz, yz, zx and xy (ITC Vol. D eq. (1.1.4.6), p. 24): a symmetric tensor of rank 2 as six
+numbers, one of rank 3 with such a pair as a matrix of 3 × 6 or 6 × 3 numbers, one of rank 4 with
+two as a matrix of 6 × 6. For the indices 4, 5 and 6 print defines the entry of the matrix as the
+component of the tensor for some quantities and as its double for others; the caller gives this
+factor, 1 or 2, for each pair. It is 2 for the piezoelectric coefficients d and 1 for the elastic
+stiffnesses c (§§ 1.1.4.10.3 and 1.1.4.10.5, pp. 24, 27).
 
 Newnham (2005, p. 101) gives d₁₁ = 2.27 pC/N and d₁₄ = −0.67 pC/N for right-handed quartz, in the
 frame of `321`, with the twofold axis along x. The independent components of the form are then d_xxx
 = d₁₁ and d_xyz = d₁₄/2. The example makes the tensor from them, writes its matrix, which is that of
 Newnham's Table 12.2 (p. 92) for these values, with d₁₂ = −d₁₁, d₂₅ = −d₁₄ and d₂₆ = −2d₁₁, and
 reads the matrix back.
+
+The signs are those of Newnham's axes, and authors differ in them. The twofold axis is polar: with x
+along −a instead of a and z as before, the setting is the same and d₁₁ has the opposite sign. In
+left-handed quartz, the mirror image, both coefficients have the opposite sign (W. Kleber, J. Bohm
+_et al._, _Einführung in die Kristallographie_, 20th ed. (2021), § 5.6.1, p. 426).
 
 ```{example} piezoelectric_tensor_of_quartz
 ```

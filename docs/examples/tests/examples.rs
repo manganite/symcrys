@@ -146,6 +146,10 @@ const EXAMPLES: &[(&str, &str)] = &[
         "moments_on_the_axis",
         env!("CARGO_BIN_EXE_moments_on_the_axis"),
     ),
+    (
+        "magnetic_point_group_of_a_crystal",
+        env!("CARGO_BIN_EXE_magnetic_point_group_of_a_crystal"),
+    ),
     // The chapter "Property tensors".
     ("tensor_kinds", env!("CARGO_BIN_EXE_tensor_kinds")),
     ("tensor_form", env!("CARGO_BIN_EXE_tensor_form")),
@@ -156,6 +160,10 @@ const EXAMPLES: &[(&str, &str)] = &[
     (
         "magnetoelectric_forms",
         env!("CARGO_BIN_EXE_magnetoelectric_forms"),
+    ),
+    (
+        "second_harmonic_tensors",
+        env!("CARGO_BIN_EXE_second_harmonic_tensors"),
     ),
     (
         "allowed_properties",

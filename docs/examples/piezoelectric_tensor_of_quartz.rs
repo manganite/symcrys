@@ -23,11 +23,7 @@ fn main() -> Result<(), symcrys::Error> {
         println!("{}", row.map(|x| format!("{x:5.2}")).join(" "));
     }
     let read = Tensor::read_voigt(spec, &voigt, &[VoigtFactor::Two])?;
-    let same = if read == tensor {
-        "the same"
-    } else {
-        "another"
-    };
-    println!("read back: {same} tensor");
+    assert!(read == tensor, "the matrix is read back as another tensor");
+    println!("read back: the same tensor");
     Ok(())
 }

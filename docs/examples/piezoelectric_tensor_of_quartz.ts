@@ -19,4 +19,5 @@ for (const row of voigt) {
   console.log(row.map((x) => x.toFixed(2).padStart(5)).join(' '));
 }
 const read = Tensor.readVoigt(spec, voigt, ['Two']);
-console.log(`read back: ${read.equals(tensor) ? 'the same' : 'another'} tensor`);
+if (!read.equals(tensor)) throw new Error('the matrix is read back as another tensor');
+console.log('read back: the same tensor');

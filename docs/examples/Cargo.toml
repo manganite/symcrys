@@ -333,6 +333,12 @@ path = "moments_on_the_axis.rs"
 test = false
 doctest = false
 
+[[bin]]
+name = "magnetic_point_group_of_a_crystal"
+path = "magnetic_point_group_of_a_crystal.rs"
+test = false
+doctest = false
+
 # The chapter "Property tensors".
 [[bin]]
 name = "tensor_kinds"
@@ -355,6 +361,12 @@ doctest = false
 [[bin]]
 name = "magnetoelectric_forms"
 path = "magnetoelectric_forms.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "second_harmonic_tensors"
+path = "second_harmonic_tensors.rs"
 test = false
 doctest = false
 

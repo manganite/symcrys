@@ -1,5 +1,6 @@
-//! The properties that the crystal class 32 and the magnetic groups of the class -3m allow, and
-//! the number of the magnetic point groups that allow each time-odd property.
+//! The properties that groups allow: the crystal class of quartz, and its grey and its white group;
+//! the magnetic groups of the class -3m; and the number of the magnetic point groups that allow
+//! each time-odd property.
 
 use symcrys::crystal_classes::CrystalClass;
 use symcrys::magnetic_point_groups::MagneticPointGroup;
@@ -16,10 +17,16 @@ fn names<P: ToString>(properties: &[P]) -> String {
 
 fn main() -> Result<(), symcrys::Error> {
     let quartz: CrystalClass = "32".parse()?;
-    println!("{quartz}: {}", names(quartz.allowed_properties()));
-    for symbol in ["-3m1'", "-3m", "-3m'", "-3'm'", "-3'm"] {
+    println!(
+        "crystal class {quartz}: {}",
+        names(quartz.allowed_properties())
+    );
+    for symbol in ["321'", "32", "-3m1'", "-3m", "-3m'", "-3'm'", "-3'm"] {
         let group: MagneticPointGroup = symbol.parse()?;
-        println!("{group}: {}", names(group.allowed_properties()));
+        println!(
+            "magnetic point group {group}: {}",
+            names(group.allowed_properties())
+        );
     }
     for property in MagneticTensorProperty::ALL {
         if property.spec().time_parity() == TimeParity::Even {
