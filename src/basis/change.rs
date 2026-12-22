@@ -3,7 +3,7 @@
 use crate::basis::{DirectVector, ReciprocalVector};
 use crate::error::{Error, Result};
 use crate::math::exact;
-use crate::math::fraction::{Written, simplest_within, written_fraction};
+use crate::math::fraction::{WrittenFraction, lies_within, simplest_within, written_fraction};
 use crate::math::matrix::assert_small;
 use crate::math::matrix::real::ext_rows;
 use crate::math::{Ext, Matrix, Rational, Real, Vector, ext};
@@ -77,16 +77,17 @@ impl<const N: usize> CoordinateChange<N> {
         })
     }
 
-    /// The change (P, p) read from floating point within `tolerance`. An entry of P is the
-    /// fraction it is written to rounding (within
+    /// The change (P, p) read from floating point within `tolerance`. An entry of P is the fraction
+    /// it is written to rounding (within
     /// [`WRITTEN_FRACTION_EPSILON`](crate::tolerances::WRITTEN_FRACTION_EPSILON), 2/3 as
     /// 0.6666666667), else the simplest fraction within `tolerance` (0.3333333 is 1/3 at the
     /// default), which must have a denominator of at most tolerance^(−1/3) (46 at 10⁻⁵): P is a
     /// change between lattice bases, as in ITA, whose entries are fractions such as 1/2 and 1/3,
     /// and an entry such as cos 30° meets a fraction of a larger denominator by chance. A third or
     /// a sixth rounded to two or three places (0.333, 0.17) is no fraction written to rounding: it
-    /// is the third or sixth where that lies within `tolerance` (0.333 is 1/3 at 10⁻³), and never
-    /// the decimal. Each decision is exact on the binary values of the numbers and the tolerance.
+    /// is the third or sixth where that lies within `tolerance` (0.333 is 1/3 at 10⁻³), whatever
+    /// the bound of the denominators, and otherwise refused, never the decimal. Each decision is
+    /// exact on the binary values of the numbers and the tolerance.
     ///
     /// Each component of the origin shift is the fraction it is written to rounding (1/4,
     /// 0.3333333333; `docs/conventions.md`, "Fractions written to rounding"); a third or a sixth
@@ -98,8 +99,9 @@ impl<const N: usize> CoordinateChange<N> {
     /// of P without a fraction of a denominator at most tolerance^(−1/3) within the tolerance, or
     /// that is a third or a sixth rounded to two or three places farther from it than the
     /// tolerance; [`Error::NotWrittenFraction`] for a component of the shift that is no fraction
-    /// written to rounding, a rounded third or sixth among them; [`Error::Overflow`] for an entry of P or a component of the shift of 2⁶³ or more in
-    /// magnitude, or an inverse Q that does not fit; [`Error::Singular`] where det P = 0.
+    /// written to rounding, a rounded third or sixth among them; [`Error::Overflow`] for an entry
+    /// of P or a component of the shift of 2⁶³ or more in magnitude, or an inverse Q that does not
+    /// fit; [`Error::Singular`] where det P = 0.
     pub fn read_with(
         linear: Matrix<f64, N>,
         shift: Vector<f64, N>,
@@ -118,30 +120,33 @@ impl<const N: usize> CoordinateChange<N> {
             for i in 0..N {
                 for j in 0..N {
                     let x = linear[(i, j)];
-                    // The largest denominator of the simplest fraction within the tolerance. That
-                    // of a rounded third or sixth is at most the one of the third or sixth where
-                    // that lies within the tolerance, and else that of the decimal or above.
-                    let bound = match written_fraction(x) {
-                        Written::Fraction(f) => {
-                            p[(i, j)] = f;
-                            continue;
+                    p[(i, j)] = match written_fraction(x) {
+                        WrittenFraction::Fraction(f) => f,
+                        // The third or sixth or the decimal, which only the tolerance tells.
+                        WrittenFraction::RoundedSixth { sixth, .. } => {
+                            if !lies_within(sixth, x, tolerance.value()) {
+                                return Err(not_rational(x));
+                            }
+                            sixth
                         }
-                        Written::RoundedSixth { sixth, .. } => largest.min(sixth.denom()),
-                        Written::Other => largest,
+                        WrittenFraction::Other => {
+                            // A fraction that does not fit has a denominator above 2⁶², above
+                            // every bound.
+                            let f =
+                                simplest_within(x, tolerance.value(), operation).map_err(|e| {
+                                    match e {
+                                        Error::Overflow { .. } if x.abs() < FRACTION_BOUND => {
+                                            not_rational(x)
+                                        }
+                                        e => e,
+                                    }
+                                })?;
+                            if f.denom() > largest {
+                                return Err(not_rational(x));
+                            }
+                            f
+                        }
                     };
-                    // A fraction that does not fit has a denominator above 2⁶², above every
-                    // bound.
-                    let f = simplest_within(x, tolerance.value(), operation).map_err(|e| {
-                        if matches!(e, Error::Overflow { .. }) && x.abs() < FRACTION_BOUND {
-                            not_rational(x)
-                        } else {
-                            e
-                        }
-                    })?;
-                    if f.denom() > bound {
-                        return Err(not_rational(x));
-                    }
-                    p[(i, j)] = f;
                 }
             }
             if !shift.is_finite() {
@@ -154,7 +159,7 @@ impl<const N: usize> CoordinateChange<N> {
                 if value.abs() >= FRACTION_BOUND {
                     return Err(Error::Overflow { operation });
                 }
-                let Written::Fraction(f) = written_fraction(value) else {
+                let WrittenFraction::Fraction(f) = written_fraction(value) else {
                     return Err(Error::NotWrittenFraction {
                         operation: OPERATION,
                         component: i,
@@ -647,12 +652,28 @@ mod tests {
             (-0.667, r(-2, 3)),
             (1.333, r(4, 3)),
         ] {
-            // The third or sixth where it lies within the tolerance, on both sides of it.
-            let distance = (entry - sixth.to_f64()).abs();
-            assert_eq!(read(entry, distance * 1.01), Ok(sixth), "{entry}");
-            // Refused below it, at every tolerance, that at which 333/1000 is the simplest
-            // fraction and that at which the binary value is one among them.
-            for tolerance in [distance * 0.99, 1e-5, 1e-9, 1e-12, 1e-17, 1e-300] {
+            // The distance d of the third or sixth lies between two neighbouring doubles: it is
+            // read at the upper one and refused at the lower one.
+            let exact = Rational::from_f64(entry)
+                .unwrap()
+                .checked_sub(sixth)
+                .unwrap();
+            let nearest = exact.to_f64().abs();
+            let (below, above) = if Rational::from_f64(nearest).is_ok_and(|n| n > exact.abs()) {
+                (nearest.next_down(), nearest)
+            } else {
+                (nearest, nearest.next_up())
+            };
+            assert_eq!(read(entry, above), Ok(sixth), "{entry} at {above:e}");
+            // At every larger tolerance it is the same: on both sides of 6⁻³ and of 3⁻³, where the
+            // largest denominator of another entry falls below 6 and 3, and at 0.2, within which
+            // 0 or 1 is the simplest fraction of 0.17 and of 0.83.
+            for tolerance in [0.0046, 0.0047, 0.005, 0.01, 0.037, 0.0371, 0.1, 0.2] {
+                assert_eq!(read(entry, tolerance), Ok(sixth), "{entry} at {tolerance}");
+            }
+            // Refused below the distance, at every tolerance, that at which 333/1000 is the
+            // simplest fraction and that at which the binary value is one among them.
+            for tolerance in [below, 1e-5, 1e-9, 1e-12, 1e-17, 1e-300] {
                 assert!(
                     matches!(
                         read(entry, tolerance),

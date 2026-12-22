@@ -340,28 +340,30 @@ of an index an integer; a basis vector has none.
   with a constant; that the constant of an index stands last among the terms of its sign
   (`2k+1-h`, `1-2h`, `h-1`) is a rule of the crate.
 - **Read** with the terms in any order, the constant anywhere among them: `1/2-x` is `-x+1/2`,
-  `-h+2k` is `2k-h`; a spelling only, which changes no value, so that every form the crate writes
-  is read back as the same form. Equivalent spellings read as well: leading zeros in a coefficient
-  or a constant (`01h`, `x+01/2`), an explicit coefficient 1 (`1x`), a fraction not in lowest
-  terms (`x+2/4`), and letters whose sum is zero, each standing once (`h+k+i` is 0). Refused, with
-  what is wrong: a letter that stands twice (`x+x`, `h-h`, also `i+i`), two constants, a term that
-  is zero (`x+0`, `0y`, `-0`), and a letter of another dimension (`z` in the plane, `i` on the
-  line). Every number is read as the value it denotes, a fraction as a fraction is read (each part
-  as written below 2¹²⁷, the value reduced: `x+18446744073709551614/2` is x + 2⁶³ − 1); a value
-  that does not fit its type is an overflow: a written coefficient as the coefficient of its
-  letter (`9223372036854775808h` also where `i` would cancel it; `-9223372036854775808x` is a
-  coefficient of a coordinate, which holds every 64-bit integer), a coefficient or the constant
-  of the form. An index holds coefficients and constants of magnitude below 2⁶³. A basis vector
-  is read otherwise ("Text form of changes of coordinates"): each integer written in it below
-  2²⁵⁶, and only its coefficients must fit, not a written one: `2^200/2^200a`, the fraction with
-  both parts 2²⁰⁰ written in digits, is `a`.
+  `-h+2k` is `2k-h`; a spelling only, which changes no value, so that every form the crate writes is
+  read back as the same form. Equivalent spellings read as well: leading zeros in a coefficient or a
+  constant (`01h`, `x+01/2`), an explicit coefficient 1 (`1x`), a fraction not in lowest terms
+  (`x+2/4`), and letters whose sum is zero, each standing once (`h+k+i` is 0). A constant that is
+  zero is read in every spelling, as an integer, a fraction or a decimal, and drops out (`x+0`,
+  `x-0`, `0+x`, `x+0/1`, `x+0.000`), as programs that write every constant write it. Refused, with
+  what is wrong: a letter that stands twice (`x+x`, `h-h`, also `i+i`), two constants, a coefficient
+  that is zero (`0y`), and a letter of another dimension (`z` in the plane, `i` on the line). Every
+  number is read as the value it denotes, a fraction as a fraction is read (each part as written
+  below 2¹²⁷, the value reduced: `x+18446744073709551614/2` is x + 2⁶³ − 1); a value that does not
+  fit its type is an overflow: a written coefficient as the coefficient of its letter
+  (`9223372036854775808h` also where `i` would cancel it; `-9223372036854775808x` is a coefficient
+  of a coordinate, which holds every 64-bit integer), a coefficient or the constant of the form. An
+  index holds coefficients and constants of magnitude below 2⁶³. A basis vector is read otherwise
+  ("Text form of changes of coordinates"): each integer written in it below 2²⁵⁶, and only its
+  coefficients must fit, not a written one: `2^200/2^200a`, the fraction with both parts 2²⁰⁰
+  written in digits, is `a`.
 - **Decimals.** The numbers of a form are integers and fractions. A decimal, digits with a point
   between them (`0.5`), is read only where a convention says which fraction it is: as the constant
   of a coordinate of an operation ("Translations written as decimals") and as a component of the
-  origin shift of a change ("Fractions written to rounding"). Anywhere else, in the coordinates of
-  a position, a coefficient or an index, it is refused as a decimal. Its digits without the point,
-  and the power of ten under them, are read as the parts of a fraction are, below 2¹²⁷ as written.
-  What is written is always the fraction.
+  origin shift of a change ("Fractions written to rounding"). Anywhere else, in the coordinates of a
+  position, a coefficient or an index, it is refused as a decimal, but for a constant that is zero.
+  Its digits without the point, and the power of ten under them, are read as the parts of a fraction
+  are, below 2¹²⁷ as written. What is written is always the fraction.
 
 ## Text form of operations
 
@@ -402,8 +404,8 @@ of an index an integer; a basis vector has none.
   dimension N + 1 (its linear part would be singular) and an operation of dimension N has N
   coordinates. A moment must be the image of `[u,v,w]` under det(W)·W or −det(W)·W, and the text of
   a refusal gives both; an operation of a group without time reversal with a moment or a last entry
-  ±1, an operation of a magnetic group with neither, and a point operation with a translation are
-  refused.
+  ±1, an operation of a magnetic group with neither, and a point operation with a translation other
+  than zero are refused.
 - **Decimals** in the translation part are read as fractions, `x+0.5` as `x+1/2` and `z+0.333` as
   `z+1/3` ("Translations written as decimals"), and any other decimal is refused (`x+0.1`): it is
   written as a fraction (`x+1/10`). An exponent (`5e-1`), a point without a digit on each side
@@ -441,6 +443,8 @@ of an index an integer; a basis vector has none.
   p is computed exactly from the numbers of the text, so that the text the crate writes is read
   back as the same change; a coefficient or a component that is no fraction of the crate is an
   overflow.
+- **Zero** as a component of the origin shift is read in every spelling, as the constant of a form
+  is (`0`, `-0`, `0/2`, `0.000`).
 - **Decimals** of the origin shift are read as the fractions they are written as to rounding, as
   those of a shift in floating point are ("Fractions written to rounding"): `a,b;0.25,0`. A basis
   vector has none: an entry of P in floating point is read within a tolerance ("Changes of
@@ -455,9 +459,8 @@ of an index an integer; a basis vector has none.
   the shift, which the crate writes as a fraction, is read as a fraction is read: each part as
   written below 2¹²⁷, the value reduced.
 - **Refused**, with what is wrong: what "Linear forms" refuses, a constant term in a basis vector, a
-  factor 0, a component of the shift other than `0` that is zero (`-0`, `0/2`, `0.0`), and a decimal
-  of the shift that is no fraction written to rounding; a basis whose vectors are linearly
-  dependent, det P = 0, is singular.
+  factor 0, and a decimal of the shift that is no fraction written to rounding; a basis whose
+  vectors are linearly dependent, det P = 0, is singular.
 
 ## Cartesian frame
 
@@ -658,9 +661,9 @@ Part 7, "Symmetry operations").
   3 · `f64::EPSILON`, the least that admits q for a tolerance meant as 1/q³ whose binary value
   lies a little above: written as a decimal and read (10⁻⁹ for q = 1000, one rounding), or
   computed in binary64 as (1/q)³ (1/q, then two products, at most (1 + 2⁻⁵³)⁵ above). A third or
-  a sixth rounded to two or three places (0.333) is no fraction written to rounding and is read
-  within the tolerance only: 0.333 is 1/3 at 10⁻³, as 0.666667 is 2/3 at `EPSILON`. At a tolerance
-  that does not hold the third or sixth it is refused, never read as the decimal 333/1000.
+  a sixth rounded to two or three places (0.333) is no fraction written to rounding: it is the
+  third or sixth, whatever Q, where that lies within the tolerance (0.333 is 1/3 at 10⁻³), and is
+  refused at every other tolerance, never read as the decimal 333/1000 or as another fraction.
 
 ## Fractions written to rounding
 
@@ -684,6 +687,14 @@ four to eight places a third is no fraction written to rounding, since its denom
 decimal exceeds 1000, and from nine places on it is the third. The entries of P, which are read
 within a tolerance besides, follow the same rule ("Changes of coordinates").
 
+**A text and floating point.** A decimal of a text is decided on its digits, a number in floating
+point on its binary value, both exactly, and they differ in two cases. A text gives its places, so
+that `0.330` is 33/100, no rounding of 1/3 to three places; in floating point it is 0.33, whose
+places are not known, and refused. And the rounding of binary64 decides at a distance of 10⁻⁹
+itself, where 0.875000001 is no fraction as a text and 7/8 in floating point, and above 2²³, where
+it approaches 10⁻⁹. A number within 10⁻⁹ beside a rounded third or sixth (0.3330000001) is refused
+as that is, in both.
+
 ## Translations written as decimals
 
 The translation part of an operation is read from decimals, in the text of the operation (`z+0.333`)
@@ -698,11 +709,12 @@ Each component is a multiple of 1/24:
   read (0.6666666666666666, 0.33333333333333337).
 
 Any other number is refused, among them one of two places (0.33) and one cut off instead of rounded
-(0.666), and is given as a fraction. The places of a number in a text are those written, those of a
-number in floating point those of the shortest decimal that is read as it. The sign stands before
-the decimal, and an integer part is part of it (−0.333 is −1/3, 1.25 is 5/4); the value is not
-reduced modulo the lattice. In a text a term that is zero is refused, however it is written (`x+0`,
-`x+0.0`; "Linear forms"). The convention is the crate's, with these reasons:
+(0.666), and is given as a fraction; also 1/3 computed in single precision, which as a number of
+double precision is 0.3333333432674408, 10⁻⁸ from 1/3, and is read when that is rounded to six
+places. The places of a number in a text are those written, those of a number in floating point
+those of the shortest decimal that is read as it; an integer in floating point is itself. The sign
+stands before the decimal, and an integer part is part of it (−0.333 is −1/3, 1.25 is 5/4); the
+value is not reduced modulo the lattice. The convention is the crate's, with these reasons:
 
 - **1/24.** A screw rotation of 360°/n has the screw vector (p/n)·t, t a lattice vector and n = 2,
   3, 4 or 6 (ITA 2016 Table 2.1.2.1, p. 145), and the centring vectors have the denominators 2 and 3

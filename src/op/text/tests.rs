@@ -174,8 +174,8 @@ fn the_terms_of_a_coordinate_and_of_the_moment_read_in_any_order() {
     }
     let half = AffineOp::<1>::new(Matrix::new([[-1]]), Vector::new([r(1, 2)]), NonMagnetic);
     assert_eq!("1/2-x".parse(), half);
-    // A letter or the constant twice, a term that is zero and a letter of another dimension are
-    // refused, with what is wrong.
+    // A letter or the constant twice, a coefficient that is zero and a letter of another
+    // dimension are refused, with what is wrong.
     for (text, wrong) in [
         (
             "x+x,y,z,+1",
@@ -183,7 +183,7 @@ fn the_terms_of_a_coordinate_and_of_the_moment_read_in_any_order() {
         ),
         ("x,y,z [u,v-v,w]", "; v stands twice in v-v"),
         ("x+1/2-1/2,y,z,-1", "; x+1/2-1/2 has two constants"),
-        ("x,0y,z [u,v,w]", "; 0y has a term that is zero"),
+        ("x,0y,z [u,v,w]", "; 0y has a coefficient that is zero"),
     ] {
         let refused = refusal::<AffineOp<3, Magnetic>>(text);
         assert!(refused.contains(wrong), "{refused}");
@@ -228,6 +228,25 @@ fn a_translation_part_is_read_from_decimals_as_from_fractions() {
 }
 
 #[test]
+fn a_constant_term_of_zero_drops_out() {
+    // As programs write every translation part.
+    let half: AffineOp<3> = "x+1/2,y,z+1/4".parse().unwrap();
+    for text in [
+        "x+0.5,y+0.000,z+0.25",
+        "x+1/2,y+0,z+1/4",
+        "x+1/2,y-0/1,1/4+z",
+        "x+0.500,0.000+y,z+0.250",
+        // Within 10⁻⁹ of 0, as in floating point.
+        "x+0.5,y+0.0000000001,z+0.25",
+    ] {
+        assert_eq!(text.parse(), Ok(half), "{text}");
+    }
+    let two: PointOp<2, Magnetic> = "-x,-y [-u,-v]".parse().unwrap();
+    assert_eq!("-x+0,-y+0.0,+1".parse(), Ok(two));
+    assert_eq!("-x+0,-y [-u+0,-v]".parse(), Ok(two));
+}
+
+#[test]
 fn other_decimals_of_an_operation_are_refused_with_what_is_wrong() {
     let affine = |text: &str| refusal::<AffineOp<3>>(text);
     for number in ["0.337", "0.1", "0.33", "0.666", "-0.12", "1.13"] {
@@ -242,12 +261,11 @@ fn other_decimals_of_an_operation_are_refused_with_what_is_wrong() {
             "{message}"
         );
     }
-    // A coefficient is an integer; a term that is zero is none, as with a fraction.
+    // A coefficient is an integer.
     assert!(affine("1.0x,y,z").ends_with("; 1.0 is a decimal, where a number is an integer"));
     assert!(
         affine("0.5x\u{304},y,z").ends_with("; -0.5 is a decimal, where a number is an integer")
     );
-    assert!(affine("x+0.000,y,z").contains("; x+0.000 has a term that is zero"));
     assert!(affine("x+0.5+0.25,y,z").contains("; x+0.5+0.25 has two constants"));
     // A point and an exponent stand between digits only, and no white space beside a point.
     for bad in [

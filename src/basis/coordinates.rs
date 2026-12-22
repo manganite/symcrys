@@ -95,17 +95,18 @@ impl<const N: usize> FromStr for Coordinates<N> {
 
     /// Reads coordinates as [`Display`](fmt::Display) writes them, spaces allowed around the
     /// commas: `N` coordinates separated by commas, each `0` or a sum of terms in any order, a
-    /// parameter with an integer coefficient (`x`, `-2y`) and at most one constant (`1/2`,
-    /// `-1/4`), each parameter once and no term zero, the terms after the first with their sign:
+    /// parameter with an integer coefficient (`x`, `-2y`) and at most one constant (`1/2`, `-1/4`),
+    /// each parameter once and no coefficient zero, the terms after the first with their sign:
     /// `-x+1/2` and `1/2-x` alike. The parameters are the first N of x, y and z.
     ///
     /// # Errors
     ///
     /// [`Error::Parse`] for any other text, with what is wrong where a parameter or the constant
-    /// stands twice, a term is zero, a number is a decimal (`x+0.5`) or a letter is a parameter of
-    /// another dimension. Every number
-    /// is read as the value it denotes, a fraction as [`Rational`] reads it (each part as written
-    /// below 2¹²⁷, the value reduced: `x+18446744073709551614/2` is x + 2⁶³ − 1);
+    /// stands twice, a coefficient is zero, a number is a decimal (`x+0.5`) or a letter is a
+    /// parameter of another dimension. Every number is read as the value it denotes, a constant
+    /// that is zero in every spelling (`x+0`, `x+0.000`), which drops out, and a fraction as
+    /// [`Rational`] reads it (each part as written below 2¹²⁷, the value reduced:
+    /// `x+18446744073709551614/2` is x + 2⁶³ − 1);
     /// [`Error::Overflow`] where a value does not fit: a written coefficient or a coefficient
     /// outside the range of `i64`, or a constant outside that of a [`Rational`].
     fn from_str(text: &str) -> Result<Self> {
@@ -181,7 +182,6 @@ mod tests {
             "x",
             "x+1/2+1/2,y",
             "1/0,y",
-            "x+0,y",
             "x+1/,y",
             "x+/2,y",
             "1/2x,y",
@@ -208,6 +208,8 @@ mod tests {
             ("-1/4+y,x", "y-1/4,x"),
             ("y-x,1/2", "-x+y,1/2"),
             ("1/3+y-x , -x", "-x+y+1/3,-x"),
+            ("x+0,y-0.000", "x,y"),
+            ("0+x,-0/2", "x,0"),
         ] {
             let read: Coordinates<2> = t.parse().unwrap();
             assert_eq!(read.to_string(), written, "{t}");
@@ -227,11 +229,7 @@ mod tests {
             "{twice}"
         );
         // A decimal is named as one, a coefficient also as no integer.
-        for (text, number) in [
-            ("x+0.5,y", "0.5"),
-            ("x,0.0", "0.0"),
-            ("x-0.333,y", "-0.333"),
-        ] {
+        for (text, number) in [("x+0.5,y", "0.5"), ("x-0.333,y", "-0.333")] {
             let decimal = refusal(text);
             assert!(
                 decimal.ends_with(&format!(
@@ -246,8 +244,9 @@ mod tests {
             "; x+1/2-1/4 has two constants, where there is one at most: write their sum, or \
              none where the sum is zero"
         ));
-        assert!(refusal("x,y+0").ends_with(
-            "; y+0 has a term that is zero: leave it out, and write a form that is zero as 0"
+        assert!(refusal("x,y+0x").ends_with(
+            "; y+0x has a coefficient that is zero: leave out its term, and write a form that is \
+             zero as 0"
         ));
         assert!(refusal("x,z").ends_with("; z is no letter of dimension 2"));
         // Every coefficient that the type holds is read back, i64::MIN among them; beyond it, a

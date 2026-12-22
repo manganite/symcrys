@@ -141,8 +141,8 @@ impl<const N: usize> FromStr for CoordinateChange<N> {
     /// # Errors
     ///
     /// [`Error::Parse`] for any other text, with what is wrong where a letter stands twice in a
-    /// basis vector, a term is zero, a basis vector has a constant term or a decimal, a letter is
-    /// a basis vector of another dimension, or a decimal of the shift is no fraction written to
+    /// basis vector, a coefficient is zero, a basis vector has a constant term or a decimal, a
+    /// letter is a basis vector of another dimension, or a decimal of the shift is no fraction written to
     /// rounding, a third or a sixth rounded to two or three places among them, which may be that
     /// or the decimal. [`Error::Singular`] where the basis vectors read are linearly
     /// dependent, det P = 0. Every number is read as the value it denotes: an integer written in

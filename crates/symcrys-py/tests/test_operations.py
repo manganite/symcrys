@@ -201,6 +201,16 @@ def test_an_operation_is_read_from_decimals_as_print_gives_it_in_fractions() -> 
             assert SymOp.parse(text, affine=True) == op, text
 
 
+def test_a_constant_of_zero_drops_out_of_every_text() -> None:
+    assert SymOp.parse("x+0.5,y+0.000,z+0", affine=True) == SymOp.parse("x+1/2,y,z", affine=True)
+    assert SymOp.parse("x+0,-y-0/1") == SymOp.parse("x,-y")
+    assert str(symcrys.Coordinates.parse("x+0,0.000-y")) == "x,-y"
+    assert str(SymbolicIndices("h+0,k-0,l", dimension=3)) == "h,k,l"
+    assert str(CoordinateChange.parse("a,b;0.000,-0")) == "a,b;0,0"
+    with pytest.raises(symcrys.ParseError, match="0y has a coefficient that is zero"):
+        SymOp.parse("x+0y,y")
+
+
 def test_the_decimals_of_an_operation_that_are_refused() -> None:
     one = [[1, 0], [0, 1]]
     for value in (0.337, 0.1, 0.33, 0.666):
@@ -226,6 +236,22 @@ def test_the_decimals_of_an_operation_that_are_refused() -> None:
         SymOp.read([[1.0]], [0.5])  # type: ignore[list-item]
     with pytest.raises(TypeError, match="SymOp.read: time_reversal must be a bool, not int"):
         SymOp.read(one, [0.5, 0], time_reversal=1)  # type: ignore[call-overload]
+    # An integer that no float holds is never rounded, here and in every input in floating point.
+    assert SymOp.read([[1]], [2**60]) == SymOp([[1]], [2**60])
+    for call in (
+        lambda: SymOp.read(one, [2**53 + 1, 0]),
+        lambda: CoordinateChange.read(one, [2**53 + 1, 0]),
+        lambda: SymOp(one).point([2**53 + 1, 0.5]),
+    ):
+        with pytest.raises(symcrys.OverflowError, match="an integer beyond 2\\*\\*53 that no float"):
+            call()
+    # A third in single precision, which the message says how to round: as a double, since an
+    # array of single precision rounded stays one.
+    single: typing.Any = np.array([1 / 3, 0], dtype=np.float32)
+    for w in (single, np.round(single, 6)):
+        with pytest.raises(symcrys.NotWrittenTranslationError, match="as a double rounded to six"):
+            SymOp.read(one, w)
+    assert str(SymOp.read(one, np.round(single.astype(np.float64), 6))) == "x+1/3,y"
     # The constructor takes exact numbers only.
     with pytest.raises(TypeError, match="translation must be an int or a Fraction, not float"):
         SymOp(one, [0.5, 0.0])  # type: ignore[list-item]

@@ -548,8 +548,8 @@ fn the_texts_of_operations_say_what_is_wrong_and_how_to_pass_it() {
 
 #[test]
 fn the_texts_of_linear_forms_and_indices_say_what_is_wrong() {
-    // A letter or the constant twice, a term that is zero, a letter of another dimension, and
-    // digits side by side with a leading zero read as a single index of a line.
+    // A letter or the constant twice, a coefficient that is zero, a letter of another dimension,
+    // and digits side by side with a leading zero read as a single index of a line.
     let cases = [
         (
             read::<SymbolicIndex<3>>("2k-h+k"),
@@ -592,8 +592,8 @@ fn the_texts_of_linear_forms_and_indices_say_what_is_wrong() {
             read::<Coordinates<1>>("0x+1/2"),
             "Coordinates::from_str: \"0x+1/2\" is not one coordinate for each of the parameters \
              x, each a sum of terms in them and a constant, separated by commas where there are \
-             several, such as -x+1/2; 0x+1/2 has a term that is zero: leave it out, and \
-             write a form that is zero as 0",
+             several, such as -x+1/2; 0x+1/2 has a coefficient that is zero: leave out its term, \
+             and write a form that is zero as 0",
         ),
     ];
     check(&cases);

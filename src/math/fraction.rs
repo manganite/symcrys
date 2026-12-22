@@ -68,11 +68,15 @@ pub(crate) fn simplest_within(x: f64, tolerance: f64, operation: &'static str) -
         v.shl(u32::try_from(exponent + k).expect("a non-negative shift"))
     };
     let denominator = Wide1152::from_i64(1).shl(u32::try_from(k).expect("at most 1074"));
-    let f = simplest(scaled(m, e), scaled(half.0, half.1), denominator, operation)?;
-    Ok(if x < 0.0 { -f } else { f })
+    let (p, q) = simplest(scaled(m, e), scaled(half.0, half.1), denominator, operation)?;
+    let overflow = Error::Overflow { operation };
+    let (Some(p), Some(q)) = (fit_i64(p), fit_i64(q)) else {
+        return Err(overflow);
+    };
+    Rational::new(if x < 0.0 { -p } else { p }, q)
 }
 
-/// The simplest fraction strictly between (`centre` − `half`)/`denominator` and
+/// The simplest fraction p/q, as (p, q), strictly between (`centre` − `half`)/`denominator` and
 /// (`centre` + `half`)/`denominator`, for a `centre` that is not negative and positive `half` and
 /// `denominator`, by the continued fraction common to the two ends: an integer strictly inside if
 /// there is one (the smallest), else ⌊lo⌋ + 1/y with y the simplest fraction of the interval
@@ -82,12 +86,12 @@ fn simplest(
     half: Wide1152,
     denominator: Wide1152,
     operation: &'static str,
-) -> Result<Rational> {
+) -> Result<(i128, i128)> {
     let overflow = Error::Overflow { operation };
     let mut a = centre.sub(half);
     if a < Wide1152::ZERO {
         // The interval holds 0.
-        return Ok(Rational::ZERO);
+        return Ok((0, 1));
     }
     let mut b = denominator;
     let mut c = centre.add(half);
@@ -126,9 +130,7 @@ fn simplest(
             p,
         );
     }
-    let p = fit_i64(p).ok_or(Error::Overflow { operation })?;
-    let q = fit_i64(q).ok_or(overflow)?;
-    Rational::new(p, q)
+    Ok((p, q))
 }
 
 /// The operation of an overflow on the way, which the caller replaces.
@@ -162,7 +164,7 @@ impl Decimal {
         }
     }
 
-    /// The shortest decimal that is read as `x`.
+    /// The number `x`: an integer as itself, any other the shortest decimal that is read as it.
     ///
     /// # Errors
     ///
@@ -175,6 +177,12 @@ impl Decimal {
         if x.abs() >= FRACTION_BOUND {
             return Err(Error::Overflow { operation: READING });
         }
+        if x.fract() == 0.0 {
+            // The shortest digits of an integer above 2⁵³ are those of another integer.
+            #[allow(clippy::cast_possible_truncation)]
+            let digits = i128::from(x as i64);
+            return Ok(Self { digits, places: 0 });
+        }
         // d.ddde±n, the shortest digits that are read back as the number, on every platform.
         let text = format!("{x:e}");
         let (mantissa, exponent) = text.split_once('e').expect("a mantissa and an exponent");
@@ -185,9 +193,8 @@ impl Decimal {
         let exponent: i32 = exponent.parse().expect("an exponent of at most 324");
         let places = i32::try_from(fraction.len()).expect("at most 16 digits") - exponent;
         Ok(Self {
-            // An integer that ends in zeros is written with them.
-            digits: digits * 10_i128.pow(places.min(0).unsigned_abs()),
-            places: places.max(0).unsigned_abs(),
+            digits,
+            places: u32::try_from(places).expect("the places of a number that is no integer"),
         })
     }
 
@@ -206,7 +213,7 @@ fn power_of_ten(exponent: u32) -> BigInt {
 
 /// What a number of a caller is as a fraction written to rounding.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Written {
+pub(crate) enum WrittenFraction {
     /// This fraction.
     Fraction(Rational),
     /// A third or a sixth rounded to a number of places in [`ROUNDED_SIXTH_PLACES`], or the decimal
@@ -221,71 +228,99 @@ pub(crate) enum Written {
     Other,
 }
 
-impl Written {
-    /// What a number is whose simplest fraction within [`WRITTEN_FRACTION_EPSILON`] is `simplest`,
-    /// `None` where that does not fit.
-    fn of(simplest: Option<Rational>) -> Self {
-        match simplest {
-            Some(f) if f.denom() <= WRITTEN_FRACTION_DENOMINATOR => match rounded_sixth(f) {
-                Some(sixth) => Self::RoundedSixth { sixth, decimal: f },
-                None => Self::Fraction(f),
-            },
-            _ => Self::Other,
+impl WrittenFraction {
+    /// What a number is that lies within [`WRITTEN_FRACTION_EPSILON`] of `f`, a fraction with a
+    /// denominator of at most [`WRITTEN_FRACTION_DENOMINATOR`], and that may be written with a
+    /// number of places that `written` admits.
+    fn of(f: Rational, written: impl Fn(u32) -> bool) -> Self {
+        let sixth = ROUNDED_SIXTH_PLACES
+            .into_iter()
+            .filter(|&places| written(places))
+            .find_map(|places| rounded_sixth(f, places));
+        match sixth {
+            Some(sixth) => Self::RoundedSixth { sixth, decimal: f },
+            None => Self::Fraction(f),
         }
     }
 }
 
-/// The fraction a number of a caller is written to rounding: within [`WRITTEN_FRACTION_EPSILON`]
-/// and with a denominator of at most [`WRITTEN_FRACTION_DENOMINATOR`] (2/3 written to ten digits is
-/// 2/3), but no third or sixth rounded to two or three places (0.667).
-pub(crate) fn written_fraction(x: f64) -> Written {
-    Written::of(simplest_within(x, WRITTEN_FRACTION_EPSILON, READING).ok())
+/// The fraction a number in floating point is written to rounding: within
+/// [`WRITTEN_FRACTION_EPSILON`] and with a denominator of at most [`WRITTEN_FRACTION_DENOMINATOR`]
+/// (2/3 written to ten digits is 2/3), but no third or sixth rounded to two or three places
+/// (0.667). Decided exactly on the binary value; the number does not tell the places it was
+/// written with, 0.330 being 0.33.
+pub(crate) fn written_fraction(x: f64) -> WrittenFraction {
+    // A number with a fractional part lies below 2⁵², so that its fraction, of a denominator of at
+    // most 1000, fits.
+    match simplest_within(x, WRITTEN_FRACTION_EPSILON, READING) {
+        Ok(f) if f.denom() <= WRITTEN_FRACTION_DENOMINATOR => WrittenFraction::of(f, |_| true),
+        _ => WrittenFraction::Other,
+    }
 }
 
-/// The fraction a decimal of a text is written to rounding, by the rule of [`written_fraction`]
-/// decided exactly on the decimal.
+/// The fraction a decimal of a text is written to rounding, by the bounds of [`written_fraction`]
+/// decided exactly on the decimal ([`Decimal::from_text`], with at most 38 places). The places are
+/// those written: 0.330 is 33/100, no rounding of 1/3 to three places.
 ///
 /// # Errors
 ///
-/// [`Error::Overflow`] for a decimal of 2⁶³ or more in magnitude.
-pub(crate) fn written_decimal(x: Decimal) -> Result<Written> {
-    let scale = 10_i128.pow(x.places);
+/// [`Error::Overflow`] for a decimal of 2⁶³ or more in magnitude, and where its fraction does not
+/// fit.
+pub(crate) fn written_decimal(x: Decimal) -> Result<WrittenFraction> {
+    let overflow = Error::Overflow { operation: READING };
+    let scale = 10_i128
+        .checked_pow(x.places)
+        .expect("a decimal of a text has at most 38 places");
     let magnitude = x.digits.abs();
     if magnitude / scale > i128::from(i64::MAX) {
-        return Err(Error::Overflow { operation: READING });
+        return Err(overflow);
     }
     // The decimal and the bound over the product of their denominators.
     let bound = Decimal::from_f64(WRITTEN_FRACTION_EPSILON)?;
     let scale = Wide1152::from_i128(scale);
     let bound_scale = Wide1152::from_i128(10_i128.pow(bound.places));
-    let f = simplest(
+    let (p, q) = simplest(
         Wide1152::from_i128(magnitude).mul(bound_scale),
         Wide1152::from_i128(bound.digits).mul(scale),
         scale.mul(bound_scale),
         READING,
-    );
-    let f = f.ok().map(|f| if x.digits < 0 { -f } else { f });
-    Ok(Written::of(f))
+    )?;
+    if q > i128::from(WRITTEN_FRACTION_DENOMINATOR) {
+        return Ok(WrittenFraction::Other);
+    }
+    let p = fit_i64(if x.digits < 0 { -p } else { p }).ok_or(overflow)?;
+    let f = Rational::new(p, fit_i64(q).expect("a denominator of at most 1000"))?;
+    // A decimal beside the fraction (0.3330000001) has more places than any rounding, and may be
+    // the rounding with an error, as a number in floating point may.
+    let exact = x.value().sub(&BigFraction::of(f)).is_zero();
+    Ok(WrittenFraction::of(f, |places| {
+        !exact || places == x.places
+    }))
 }
 
-/// The third or sixth, no half and no integer, whose rounding to a number of places in
-/// [`ROUNDED_SIXTH_PLACES`] is `x`.
-fn rounded_sixth(x: Rational) -> Option<Rational> {
-    ROUNDED_SIXTH_PLACES.into_iter().find_map(|places| {
-        let unit = 10_i64.pow(places);
-        if x.denom() == 1 || unit % x.denom() != 0 {
-            return None;
-        }
-        // x = n/unit is the rounding of m/6 where |n/unit − m/6| < 1/(2·unit); the two sides are
-        // never equal, as 6n − m·unit is even.
-        let n = i128::from(x.numer()) * i128::from(unit / x.denom());
-        let unit = i128::from(unit);
-        let m = (6 * n + unit / 2).div_euclid(unit);
-        if m % 3 == 0 || (6 * n - m * unit).abs() >= 3 {
-            return None;
-        }
-        Rational::new(i64::try_from(m).ok()?, 6).ok()
-    })
+/// Whether the fraction `f` lies within `tolerance` of `x`, both finite, decided exactly on their
+/// binary values.
+pub(crate) fn lies_within(f: Rational, x: f64, tolerance: f64) -> bool {
+    let distance = BigFraction::from_f64(x).sub(&BigFraction::of(f)).abs();
+    distance.cmp_value(&BigFraction::from_f64(tolerance)) == Ordering::Less
+}
+
+/// The third or sixth, no half and no integer, whose rounding to `places` places is `x`.
+fn rounded_sixth(x: Rational, places: u32) -> Option<Rational> {
+    let unit = 10_i64.pow(places);
+    if x.denom() == 1 || unit % x.denom() != 0 {
+        return None;
+    }
+    // x = n/unit is the rounding of m/6 where |n/unit − m/6| < 1/(2·unit); the two sides are
+    // never equal, as 6n − m·unit is even.
+    let n = i128::from(x.numer()) * i128::from(unit / x.denom());
+    let unit = i128::from(unit);
+    let m = (6 * n + unit / 2).div_euclid(unit);
+    if m % 3 == 0 || (6 * n - m * unit).abs() >= 3 {
+        return None;
+    }
+    // x has a denominator of at least 50, so that 6x fits.
+    Rational::new(fit_i64(m)?, 6).ok()
 }
 
 /// The component of the translation part of an operation that a number of a caller is written
@@ -443,33 +478,55 @@ mod tests {
     #[test]
     fn written_fractions() {
         for (x, written) in [
-            (0.666_666_666_7, Written::Fraction(r(2, 3))),
-            (0.0625, Written::Fraction(r(1, 16))),
-            (0.123_4, Written::Other),
-            (0.866_025_403_784_438_6, Written::Other),
+            (0.666_666_666_7, WrittenFraction::Fraction(r(2, 3))),
+            (0.0625, WrittenFraction::Fraction(r(1, 16))),
+            (0.123_4, WrittenFraction::Other),
+            (0.866_025_403_784_438_6, WrittenFraction::Other),
         ] {
             assert_eq!(written_fraction(x), written, "{x}");
             assert_eq!(written_decimal(text(&x.to_string())), Ok(written), "{x}");
         }
         // Within 10⁻⁹, not at 10⁻⁹, in floating point and as a decimal.
         for (x, written) in [
-            ("0.000000001", Written::Other),
-            ("0.0000000009", Written::Fraction(r(0, 1))),
-            ("0.3333333324", Written::Fraction(r(1, 3))),
-            ("0.3333333323", Written::Other),
-            ("-0.333333333", Written::Fraction(r(-1, 3))),
+            ("0.000000001", WrittenFraction::Other),
+            ("0.0000000009", WrittenFraction::Fraction(r(0, 1))),
+            ("0.3333333324", WrittenFraction::Fraction(r(1, 3))),
+            ("0.3333333323", WrittenFraction::Other),
+            ("-0.333333333", WrittenFraction::Fraction(r(-1, 3))),
         ] {
             assert_eq!(written_fraction(x.parse().unwrap()), written, "{x}");
             assert_eq!(written_decimal(text(x)), Ok(written), "{x}");
         }
-        assert!(matches!(
-            written_decimal(text("9223372036854775808.0")),
-            Err(Error::Overflow { .. })
-        ));
+        // At 10⁻⁹ itself the binary value lies within, the decimal does not.
+        assert_eq!(
+            written_fraction(0.875_000_001),
+            WrittenFraction::Fraction(r(7, 8))
+        );
+        assert_eq!(
+            written_decimal(text("0.875000001")),
+            Ok(WrittenFraction::Other)
+        );
+        // 1.8·10¹⁹/2 does not fit; beside it no fraction of a small denominator.
+        for x in ["9223372036854775808.0", "9000000000000000000.5"] {
+            assert!(
+                matches!(written_decimal(text(x)), Err(Error::Overflow { .. })),
+                "{x}"
+            );
+        }
+        assert_eq!(
+            written_decimal(text("9000000000000000000.1234567")),
+            Ok(WrittenFraction::Other)
+        );
+        // The most places a decimal of a text has.
+        let long = format!("0.{}", "3".repeat(38));
+        assert_eq!(
+            written_decimal(text(&long)),
+            Ok(WrittenFraction::Fraction(r(1, 3)))
+        );
         // Decided on the decimal itself, where a double has no places left.
         assert_eq!(
             written_decimal(text("9007199254740993.0")),
-            Ok(Written::Fraction(r(9_007_199_254_740_993, 1)))
+            Ok(WrittenFraction::Fraction(r(9_007_199_254_740_993, 1)))
         );
     }
 
@@ -501,40 +558,61 @@ mod tests {
                 let sixths: &[(i128, i64)] = match places {
                     1 => &[],
                     2 => &[(17, 1), (33, 2), (67, 4), (83, 5)],
-                    _ => &[
-                        (167, 1),
-                        (333, 2),
-                        (667, 4),
-                        (833, 5),
-                        // Of two places, written with a third.
-                        (170, 1),
-                        (330, 2),
-                        (670, 4),
-                        (830, 5),
-                    ],
+                    _ => &[(167, 1), (333, 2), (667, 4), (833, 5)],
                 };
                 let whole = i64::try_from(n.div_euclid(unit)).unwrap();
                 let decimal = r(i64::try_from(n).unwrap(), i64::try_from(unit).unwrap());
                 let expected = match sixths.iter().find(|(d, _)| *d == rest) {
-                    Some((_, m)) => Written::RoundedSixth {
+                    Some((_, m)) => WrittenFraction::RoundedSixth {
                         sixth: r(6 * whole + m, 6),
                         decimal,
                     },
-                    None => Written::Fraction(decimal),
+                    None => WrittenFraction::Fraction(decimal),
                 };
                 let x = written(n, places);
                 assert_eq!(written_decimal(text(&x)), Ok(expected), "{x}");
-                assert_eq!(written_fraction(x.parse().unwrap()), expected, "{x}");
+                // In floating point 0.330 is 0.33, which has two places.
+                if places < 3 || n % 10 != 0 {
+                    assert_eq!(written_fraction(x.parse().unwrap()), expected, "{x}");
+                }
             }
+        }
+        // The places written count, in floating point no zeros at the end; beside a rounded third
+        // the number may be one computed.
+        let third = |n, d| WrittenFraction::RoundedSixth {
+            sixth: r(1, 3),
+            decimal: r(n, d),
+        };
+        for (x, decimal, double) in [
+            (
+                "0.330",
+                WrittenFraction::Fraction(r(33, 100)),
+                third(33, 100),
+            ),
+            (
+                "0.3300",
+                WrittenFraction::Fraction(r(33, 100)),
+                third(33, 100),
+            ),
+            (
+                "0.3330",
+                WrittenFraction::Fraction(r(333, 1000)),
+                third(333, 1000),
+            ),
+            ("0.33", third(33, 100), third(33, 100)),
+            ("0.3330000001", third(333, 1000), third(333, 1000)),
+        ] {
+            assert_eq!(written_decimal(text(x)), Ok(decimal), "{x}");
+            assert_eq!(written_fraction(x.parse().unwrap()), double, "{x}");
         }
         // With four to eight places a rounded third is no fraction written to rounding, from
         // nine on it is the third.
         for places in 4..=17 {
             let x = written((10_i128.pow(places) - 1) / 3, places);
             let expected = if places < 9 {
-                Written::Other
+                WrittenFraction::Other
             } else {
-                Written::Fraction(r(1, 3))
+                WrittenFraction::Fraction(r(1, 3))
             };
             assert_eq!(written_decimal(text(&x)), Ok(expected), "{x}");
             assert_eq!(written_fraction(x.parse().unwrap()), expected, "{x}");
@@ -573,7 +651,7 @@ mod tests {
         assert_eq!(
             Decimal::from_f64(9_223_372_036_854_774_784.0),
             Ok(Decimal {
-                digits: 9_223_372_036_854_775_000,
+                digits: 9_223_372_036_854_774_784,
                 places: 0
             })
         );

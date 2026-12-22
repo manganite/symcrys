@@ -5,7 +5,7 @@ use std::borrow::Cow;
 use std::fmt;
 
 use crate::math::Rational;
-use crate::math::fraction::{Written, written_fraction};
+use crate::math::fraction::{WrittenFraction, written_fraction};
 use crate::tolerances::{
     EXACT_GROUP_MATCH, EXACT_GROUP_PASSES, EXACT_GROUP_RESIDUAL, FLAT_CELL_RATIO,
     HALF_LEAST_DISTANCE, NEAR_COPIES_FACTOR, WRITTEN_FRACTION_DENOMINATOR,
@@ -611,14 +611,14 @@ impl fmt::Display for Error {
                 largest_denominator,
                 ..
             } => match written_fraction(*entry) {
-                Written::RoundedSixth { sixth, decimal } => write!(
+                WrittenFraction::RoundedSixth { sixth, decimal } => write!(
                     f,
-                    "the entry {entry:?} of P {}, and the tolerance {tolerance:?} does not read it \
-                     as {sixth}: pass the one that is meant as a fraction, or {sixth} to nine \
-                     decimals or more",
+                    "the entry {entry:?} of P {}, and {sixth} does not lie within the tolerance \
+                     {tolerance:?} of it: pass the one that is meant as a fraction, or {sixth} to \
+                     nine decimals or more",
                     rounded_sixth_reason(sixth, decimal)
                 ),
-                Written::Fraction(_) | Written::Other => write!(
+                WrittenFraction::Fraction(_) | WrittenFraction::Other => write!(
                     f,
                     "the entry {entry:?} of P lies within the tolerance \
                      {tolerance:?} of no fraction with a denominator of at most \
@@ -650,13 +650,13 @@ impl fmt::Display for Error {
                     "component {component} (counted from 0, {value:?}) of the origin shift "
                 )?;
                 match written_fraction(*value) {
-                    Written::RoundedSixth { sixth, decimal } => write!(
+                    WrittenFraction::RoundedSixth { sixth, decimal } => write!(
                         f,
                         "{}: pass the one that is meant as a fraction, or {sixth} to nine \
                          decimals or more",
                         rounded_sixth_reason(sixth, decimal)
                     ),
-                    Written::Fraction(_) | Written::Other => write!(
+                    WrittenFraction::Fraction(_) | WrittenFraction::Other => write!(
                         f,
                         "{}: a change of coordinates is exact; subtract a shift computed from a \
                          structure from the points",
@@ -669,7 +669,8 @@ impl fmt::Display for Error {
             } => write!(
                 f,
                 "component {component} (counted from 0, {value:?}) of the translation part of the \
-                 operation {}: pass any other translation as a fraction",
+                 operation {}: pass any other translation as a fraction, and one computed in single \
+                 precision as a double rounded to six decimals",
                 not_written_translation_reason()
             ),
             Self::InvalidTolerance {
@@ -1005,7 +1006,7 @@ mod tests {
                     largest_denominator: 46,
                 },
                 "CoordinateChange::read: the entry 0.17 of P may be 1/6, rounded, or 17/100, and \
-                 the tolerance 1e-5 does not read it as 1/6: pass the one that is meant as a \
+                 1/6 does not lie within the tolerance 1e-5 of it: pass the one that is meant as a \
                  fraction, or 1/6 to nine decimals or more",
             ),
             (
@@ -1016,7 +1017,8 @@ mod tests {
                 },
                 "AffineOp::read: component 2 (counted from 0, 0.337) of the translation part of \
                  the operation is no multiple of 1/24, neither exactly (0.5, 0.125) nor rounded to \
-                 3 decimals or more (0.333 for 1/3): pass any other translation as a fraction",
+                 3 decimals or more (0.333 for 1/3): pass any other translation as a fraction, and \
+                 one computed in single precision as a double rounded to six decimals",
             ),
             (
                 Error::InvalidTolerance {

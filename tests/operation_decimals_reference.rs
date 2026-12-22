@@ -1,8 +1,8 @@
 //! Every operation that the transcriptions of `references/` print with a translation part is read
 //! from decimals as print gives it in fractions (`docs/conventions.md`, "Translations written as
 //! decimals"): each component of its translation part rounded to 3 to 17 places, in its text and in
-//! floating point (`AffineOp::read`). The operations are the general positions, with the centrings of
-//! their pages, of:
+//! floating point (`AffineOp::read`). The operations are the general positions, with the centrings
+//! of their pages, of:
 //!
 //! - the 17 plane groups, ITA 2016 Chapter 2.2 (pp. 176–192), and the 7 frieze groups, ITC Vol. E
 //!   (2010) Part 2 (pp. 32–38);
@@ -72,8 +72,8 @@ fn check<const N: usize>(
             .zip(&decimals)
             .zip(w.components())
             .map(|((form, d), x)| {
-                // A term that is zero is not written.
-                if x.is_zero() {
+                // A component that is zero is written with its places every other time.
+                if x.is_zero() && places % 2 == 0 {
                     form.to_string()
                 } else {
                     format!("{form}{d}")
@@ -247,6 +247,12 @@ fn a_linear_part_and_a_component_are_refused_as_what_they_are() {
     );
     assert_eq!(read([0.0, f64::NAN]), Err(Error::NotFinite { operation }));
     assert_eq!(read([1e19, 0.0]), Err(Error::Overflow { operation }));
+    // An integer in floating point is itself, also where its shortest digits are another one's.
+    let large = 1_i64 << 60;
+    #[allow(clippy::cast_precision_loss)]
+    let op = read([large as f64, -0.0]).unwrap();
+    let expected = Vector::new([Rational::try_from(large).unwrap(), Rational::ZERO]);
+    assert_eq!(*op.translation_part(), expected);
     // The linear part first, whatever the translation part.
     assert_eq!(
         AffineOp::read(

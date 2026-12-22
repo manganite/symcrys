@@ -129,8 +129,8 @@ coordinates"](conventions.md#changes-of-coordinates).
 
 A third or a sixth rounded to two or three decimals is refused as an origin shift: 0.333 may be 1/3
 or 333/1000, and 0.17 may be 1/6 or 17/100, and the error names both. In the matrix of a change such
-a number is the third or sixth where the tolerance holds it, 0.333 within 10⁻³, and never the
-decimal. Give thirds and sixths as fractions, or to nine decimals: 0.333333333.
+a number is the third or sixth where that lies within the tolerance, 0.333 at 10⁻³, and refused
+otherwise. Give thirds and sixths as fractions, or to nine decimals: 0.333333333.
 
 ```{note}
 With one decimal the number is read as it is written: 0.3 is 3/10 and 0.7 is 7/10.
@@ -142,8 +142,8 @@ The example reads origin shifts. A third is refused with two to eight decimals.
 ```
 
 The translation part of an [operation](operations.md#the-text-of-an-operation) is read by another
-rule, since it is one of few fractions: a component is a multiple of 1/24, and 0.333 is 1/3 there. Both rules, and the reason
-for the difference, are stated in the conventions,
+rule, since it is one of few fractions: a component is a multiple of 1/24, and 0.333 is 1/3 there.
+Both rules, and the reason for the difference, are stated in the conventions,
 ["Translations written as decimals"](conventions.md#translations-written-as-decimals).
 
 `````{tab-set}

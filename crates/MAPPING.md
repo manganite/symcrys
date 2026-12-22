@@ -193,7 +193,8 @@ to them.
   Integers are `int` and `number`, `f64` is `float` and `number`, `Rational` is `Fraction` and
   `Rational`. An integer beyond the range of `i64`, in TypeScript one beyond ±(2⁵³ − 1), in the
   input or in a result, and, where a `Fraction` is taken, a `Fraction` with a part of magnitude
-  2⁶³ or more are refused as the crate's `Overflow` (`OverflowError`, kind `Overflow`); a part of
+  2⁶³ or more are refused as the crate's `Overflow` (`OverflowError`, kind `Overflow`), and so is in
+  Python an `int` beyond 2⁵³ that no `float` holds where floating point is taken; a part of
   a `Fraction` that is no `int`, and in TypeScript a `number` that is no integer, or `NaN`, where
   an integer is asked, is a `TypeError`. Where the crate takes exact or floating-point input in
   one method (`Point`, `T: Real`), the type of the entries decides (decision 8). The exact and
@@ -396,8 +397,8 @@ to them.
   (`CrystalClass.of`, `CrystalClass.fromJSON`) has its family in its class, as in the crate, no
   argument; a refusal of a tolerance names the option
   `tolerance` in the crate's text already, and one of a fraction (`CoordinateChange.read`,
-  `SymOp.read`) the fractions, the package's `Rational`; `Coordinates.parse`, `Hkil.parse` and `Uvtw.parse` take no
-  dimension; exact and floating-point input is told by its type, of which no refusal has a
+  `SymOp.read`) the fractions, the package's `Rational`; `Coordinates.parse`, `Hkil.parse` and
+  `Uvtw.parse` take no dimension; exact and floating-point input is told by its type, of which no refusal has a
   remedy. In
   Python `OverflowError` is no name of
   `__all__`, so that `from symcrys import *` does not hide Python's own (`symcrys.OverflowError`

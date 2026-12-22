@@ -63,7 +63,8 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     of its dimension, h, k, l in space, h, k in the plane and h on the line, with its
     coefficients and a constant. Indices and the coordinates of ITA (`Coordinates`) are read by
     one reader of linear forms, with the terms in any order (`-h+2k` as `2k-h`, `1/2-x` as
-    `-x+1/2`); a letter or the constant that stands twice, a term that is zero and a letter of
+    `-x+1/2`) and a constant that is zero in every spelling, which drops out (`x+0`, `x+0.000`);
+    a letter or the constant that stands twice, a coefficient that is zero and a letter of
     another dimension are refused with what is wrong. Every number is read as the value it
     denotes, and a value that does not fit its type, a written coefficient among them, is an
     overflow.
@@ -127,8 +128,10 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
   0, with a fraction on each term (`1/2a+b`), with a number, a sign or nothing before a vector in
   parentheses and a divisor or nothing after it (`-(a+b)`, `(b+c)/2`) and with the terms in any
   order; an integer of a basis vector is read below 2²⁵⁶, a component of the shift as a fraction
-  is read, or from a decimal as from floating point (`a,b;0.25,0`). In Python `str()` and `CoordinateChange.parse`, in TypeScript `toString()` and
-  `CoordinateChange.parse`.
+  is read, or from a decimal as from floating point (`a,b;0.25,0`). A third or a sixth rounded to
+  two or three decimals (0.333) is refused in a shift, in the text and in floating point, as it may
+  be the decimal; in P it is the third or sixth where that lies within the tolerance. In Python
+  `str()` and `CoordinateChange.parse`, in TypeScript `toString()` and `CoordinateChange.parse`.
 
 - The lattice systems of the plane, `PlaneLatticeSystem`, the counterpart of `LatticeSystem`: the
   four systems with their Bravais lattices (`bravais_lattices`) and holohedries (`holohedry`), and

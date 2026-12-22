@@ -201,10 +201,10 @@ impl CoordinateChange {
     /// The change (P, p) read from floating point: each entry of P the fraction it is written to
     /// rounding (2/3 as 0.6666666667), else the simplest fraction within `tolerance`, whose
     /// denominator is at most tolerance^(−1/3); each component of p the fraction it is written to
-    /// rounding. A third or a sixth rounded to two or three decimals (0.333) may be that fraction or
-    /// the decimal: in P it is read as the third or sixth where that lies within `tolerance`, and
-    /// refused otherwise and in p. `tolerance` is a tolerance of operations, `EPSILON` where it is
-    /// not given.
+    /// rounding. A third or a sixth rounded to two or three decimals (0.333) may be that fraction
+    /// or the decimal: in P it is read as the third or sixth where that lies within `tolerance`,
+    /// and refused otherwise and in p. `tolerance` is a tolerance of operations, `EPSILON` where it
+    /// is not given.
     ///
     /// Raises `NotRationalError` for an entry of P that is no such fraction,
     /// `NotWrittenFractionError` for a component of p that is none, `NotFiniteError` for a
@@ -245,8 +245,8 @@ impl CoordinateChange {
     /// then after a semicolon the origin shift (``a-b,a+b,2c;0,0,1/2``), also as print writes it
     /// (``(a − b, a + b, 2c; 0, 0, 1/2)``, ``1/3(2a+b+c)``, ``(b+c)/2``, an overbar over a letter)
     /// and without the shift for the shift 0; of the dimension of the text: the first of the
-    /// dimensions 1, 2 and 3 in which the crate reads it. A component of the shift is also read from
-    /// a decimal, by the rule of `read` (``a,b;0.25,0``).
+    /// dimensions 1, 2 and 3 in which the crate reads it. A component of the shift is also read
+    /// from a decimal, by the rule of `read` (``a,b;0.25,0``).
     ///
     /// Every number is read as the value it denotes: an integer written in a basis vector below
     /// 2²⁵⁶, above every number that `str()` writes, and a component of the shift as a fraction,

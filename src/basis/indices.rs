@@ -747,21 +747,21 @@ fn expected_form(letters: &str, hexagonal: bool) -> String {
 impl<const N: usize> FromStr for SymbolicIndex<N> {
     type Err = Error;
 
-    /// Reads one index in the first N of the letters h, k, l: `0` or a sum of terms in any order,
-    /// a letter with an integer coefficient (`h`, `-2k`) and at most one integer constant (`1`,
-    /// `-1`): `2k-h` and `-h+2k` alike; `i` is −(h + k), where there are h and k. Each letter,
-    /// `i` among them, stands once and the constant once, no term is zero, and the terms after
-    /// the first begin with their sign, so that run-together terms (`hk`, `h2`) are refused; no
-    /// spaces. A letter beyond the dimension (`l` of an edge) is refused.
+    /// Reads one index in the first N of the letters h, k, l: `0` or a sum of terms in any order, a
+    /// letter with an integer coefficient (`h`, `-2k`) and at most one integer constant (`1`,
+    /// `-1`): `2k-h` and `-h+2k` alike; `i` is −(h + k), where there are h and k. Each letter, `i`
+    /// among them, stands once and the constant once, no coefficient is zero, a constant that is
+    /// zero drops out (`h+0`), and the terms after the first begin with their sign, so that
+    /// run-together terms (`hk`, `h2`) are refused; no spaces. A letter beyond the dimension (`l`
+    /// of an edge) is refused.
     ///
     /// # Errors
     ///
     /// [`Error::Parse`] for any other text, with what is wrong where a letter or the constant
-    /// stands twice, a term is zero or a letter is one of another dimension. Every number is read
-    /// as the value it denotes; [`Error::Overflow`] where a value has a magnitude of 2⁶³ or more:
-    /// a written coefficient, as the coefficient of its letter, also where `i` would cancel it
-    /// (`9223372036854775808h+9223372036854775807i`), a coefficient of the form or its
-    /// constant.
+    /// stands twice, a coefficient is zero or a letter is one of another dimension. Every number is
+    /// read as the value it denotes; [`Error::Overflow`] where a value has a magnitude of 2⁶³ or
+    /// more: a written coefficient, as the coefficient of its letter, also where `i` would cancel
+    /// it (`9223372036854775808h+9223372036854775807i`), a coefficient of the form or its constant.
     fn from_str(s: &str) -> Result<Self> {
         crate::error::named("SymbolicIndex::from_str", || {
             read_index::<N>(s).map_err(|refusal| {
@@ -1294,7 +1294,8 @@ mod tests {
         );
         assert!(refusal("h,k,i+i,l").contains("; i stands twice in i+i"));
         assert!(refusal("h+1-1,k,l").contains("; h+1-1 has two constants"));
-        assert!(refusal("h,0k,l").contains("; 0k has a term that is zero"));
+        assert!(refusal("h,0k,l").contains("; 0k has a coefficient that is zero"));
+        assert_eq!("h+0,0-k,l".parse::<SymbolicIndices<3>>(), "h,-k,l".parse());
         assert_eq!(
             "h,k,1-h-k,l"
                 .parse::<SymbolicIndices<3>>()
@@ -1349,7 +1350,10 @@ mod tests {
         assert_eq!(line.value(Hkl([3])), Ok(-5));
         assert_eq!(SymbolicIndex::<1>::default().to_string(), "0");
         assert_eq!(SymbolicIndex::<2>::default(), "0".parse().unwrap());
-        for zero in ["h-h", "-0", "0h", "h+0"] {
+        for (text, index) in [("-0", "0"), ("h+0", "h"), ("0.0-h", "-h")] {
+            assert_eq!(text.parse::<SymbolicIndex<2>>(), index.parse(), "{text}");
+        }
+        for zero in ["h-h", "0h", "k-0h"] {
             assert!(
                 matches!(zero.parse::<SymbolicIndex<2>>(), Err(Error::Parse { .. })),
                 "{zero}"

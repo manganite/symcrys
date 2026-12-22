@@ -8,12 +8,14 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   CoordinateChange,
+  Coordinates,
   CrystalClass,
   Hkl,
   LatticeBasis,
   PlanePointGroup,
   Rational,
   SymOp,
+  SymbolicIndices,
   SymcrysError,
   Uvw,
 } from 'symcrys';
@@ -113,6 +115,15 @@ test('an operation is read from decimals as print gives it in fractions', () => 
       assert.ok(SymOp.parse(text, { affine: true }).equals(op), text);
     }
   }
+});
+
+test('a constant of zero drops out of every text', () => {
+  assert.equal(String(SymOp.parse('x+0.5,y+0.000,z+0', { affine: true })), 'x+1/2,y,z');
+  assert.equal(String(SymOp.parse('x+0,-y-0/1')), 'x,-y');
+  assert.equal(String(Coordinates.parse('x+0,0.000-y')), 'x,-y');
+  assert.equal(String(SymbolicIndices.parse('h+0,k-0,l', 3)), 'h,k,l');
+  assert.equal(String(CoordinateChange.parse('a,b;0.000,-0')), 'a,b;0,0');
+  assert.throws(() => SymOp.parse('x+0y,y'), /0y has a coefficient that is zero/);
 });
 
 test('the decimals of an operation that are no translation are refused', () => {

@@ -121,18 +121,20 @@ impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> FromStr for SymOp<N
     /// magnetic operation after the coordinates with or without a space, and tolerantly, as a
     /// pure normalisation of the spelling (`docs/conventions.md`, "Text form of operations"):
     /// white space anywhere but between a digit and a digit or a letter, beside a decimal point
-    /// and before an overbar; a minus sign `−` or a hyphen `‐`, `‑` for `-`; an overbar over a letter for a minus sign
-    /// before its term, as print writes it (`x̄+1/2,ȳ,z [ū,v̄,w]`): a combining overline or a
-    /// combining macron (U+0305, U+0304) or a spacing macron (U+00AF) right after the letter, as an
-    /// overbar comes out of a PDF, or a letter with a macron (`ȳ` U+0233, `ū` U+016B), canonically
-    /// equivalent to the letter followed by U+0304; and for a magnetic operation its time reversal
-    /// as a last entry `+1` or `-1` in place of the moment (`-x,y,-z,-1`).
+    /// and before an overbar; a minus sign `−` or a hyphen `‐`, `‑` for `-`; an overbar over a
+    /// letter for a minus sign before its term, as print writes it (`x̄+1/2,ȳ,z [ū,v̄,w]`): a
+    /// combining overline or a combining macron (U+0305, U+0304) or a spacing macron (U+00AF) right
+    /// after the letter, as an overbar comes out of a PDF, or a letter with a macron (`ȳ` U+0233,
+    /// `ū` U+016B), canonically equivalent to the letter followed by U+0304; and for a magnetic
+    /// operation its time reversal as a last entry `+1` or `-1` in place of the moment
+    /// (`-x,y,-z,-1`).
     ///
     /// The translation part is also read from decimals, as other programs write it
     /// (`docs/conventions.md`, "Translations written as decimals"): a multiple of 1/24, written
     /// exactly (`x+0.5`) or rounded to three places or more (`z+0.333` is `z+1/3`), as
-    /// [`AffineOp::read`](SymOp::read) reads it from floating point. Any other number is written as a
-    /// fraction (`x+1/10`).
+    /// [`AffineOp::read`](SymOp::read) reads it from floating point. Any other number is written as
+    /// a fraction (`x+1/10`). A constant term that is zero drops out (`x+0,y+0.000`), in a point
+    /// operation too.
     ///
     /// ```
     /// use symcrys::AffineOp;
@@ -146,14 +148,15 @@ impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> FromStr for SymOp<N
     /// # Errors
     ///
     /// [`Error::Parse`] for any other text, a decimal that is no multiple of 1/24 among them; for a
-    /// point operation whose coordinates have a constant term; for an operation without time reversal with a moment or a last entry
-    /// `+1` or `-1`; for an operation of a magnetic group with neither; and where the moment is
-    /// not the image of `[u,v,w]` under det(W)·W or −det(W)·W, which the text of the error gives.
-    /// [`Error::NotUnimodular`] where the linear part does not have determinant 1 or −1.
-    /// The coordinates and the moment are read as [`Coordinates`] reads coordinates, with its
-    /// refusals: terms in any order (`1/2-x` as `-x+1/2`), each letter and the constant once, no
-    /// term zero, each number read as the value it denotes; [`Error::Overflow`] where a written
-    /// coefficient or a coefficient does not fit an `i64`, or a constant a [`Rational`].
+    /// point operation whose coordinates have a constant term other than zero; for an operation
+    /// without time reversal with a moment or a last entry `+1` or `-1`; for an operation of a
+    /// magnetic group with neither; and where the moment is not the image of `[u,v,w]` under
+    /// det(W)·W or −det(W)·W, which the text of the error gives. [`Error::NotUnimodular`] where the
+    /// linear part does not have determinant 1 or −1. The coordinates and the moment are read as
+    /// [`Coordinates`] reads coordinates, with its refusals: terms in any order (`1/2-x` as
+    /// `-x+1/2`), each letter and the constant once, no coefficient zero, each number read as the
+    /// value it denotes; [`Error::Overflow`] where a written coefficient or a coefficient does not
+    /// fit an `i64`, or a constant a [`Rational`].
     fn from_str(text: &str) -> Result<Self> {
         crate::error::named("SymOp::from_str", || read(text))
     }
