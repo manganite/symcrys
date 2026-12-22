@@ -6,9 +6,9 @@ such families: the 17 plane groups (`PlaneGroup`, a lattice of the plane), the 7
 (`FriezeGroup`, translations along a only) and the 2 line groups (`LineGroup`, the space groups of
 one dimension). Each group has one setting, that of its print source: ITA 2016 Chapter 2.2 for the
 plane groups, ITC Vol. E Part 2 for the frieze groups, and ITA 2016 § 2.1.3.16 with D. B. Litvin,
-_Magnetic Space Groups_ (2007), Table 3-1D, for the line groups. A plane group or a line group
-in other axes or with another origin, and a space group, are given by their operations ([Groups of
-your own](own-groups.md)). The examples of this chapter follow the plane group `p4gm` (ITA 2016 p. 187)
+_Magnetic Space Groups_ (2007), Table 3-1D, for the line groups. A plane group or a line group in
+other axes or with another origin, and a space group, are given by their operations ([Groups of your
+own](own-groups.md)). The examples of this chapter follow the plane group `p4gm` (ITA 2016 p. 187)
 and, where a frieze group shows what the plane groups do not, a frieze group of ITC Vol. E.
 
 ## A group from its point group and its translations

@@ -18,18 +18,17 @@ const TRIPLETS: &str =
 
 /// The operation of an integer matrix and a translation in floating point.
 fn read(linear: [[i64; 3]; 3], translation: [f64; 3]) -> Result<AffineOp<3>, Error> {
-    AffineOp::read(
-        Matrix::new(linear),
-        Vector::new(translation),
-        NonMagnetic,
-    )
+    AffineOp::read(Matrix::new(linear), Vector::new(translation), NonMagnetic)
 }
 
 fn main() -> Result<(), Error> {
     let matrices = MATRICES.map(|(linear, translation)| read(linear, translation));
     let triplets = TRIPLETS.split(' ').map(str::parse);
     for (name, operations) in [
-        ("matrices", matrices.into_iter().collect::<Result<Vec<_>, _>>()?),
+        (
+            "matrices",
+            matrices.into_iter().collect::<Result<Vec<_>, _>>()?,
+        ),
         ("triplets", triplets.collect::<Result<Vec<_>, _>>()?),
     ] {
         let group = AffineGroup::new(&operations)?;

@@ -108,11 +108,12 @@ The example gives the six operations of P3₁21 (ITA 2006 p. 511) in both ways, 
 computed in double precision and rounded to three decimals: both lists are complete, and are the
 same group.
 
-A third written to two decimals, 0.33, is refused, and so is 0.337, which stands for no such fraction.
-The translation is then taken from the program with more decimals, or written as the fraction that is
-meant, `z+1/3`. A fraction is taken exactly as it is written: with 33/100 in the place of 1/3, three
-screw rotations of P3₁21 are a translation by 99/100 of c, and the list generates more operations
-than symcrys takes ([What is refused of a list](#what-is-refused-of-a-list)).
+A third written to two decimals, 0.33, is refused, and so is 0.337, which stands for no such
+fraction. The translation is then taken from the program with more decimals, or written as the
+fraction that is meant, `z+1/3`. A fraction is taken exactly as it is written: with 33/100 in the
+place of 1/3, three screw rotations of P3₁21 are a translation by 99/100 of c, and the list
+generates more operations than symcrys takes ([What is refused of a
+list](#what-is-refused-of-a-list)).
 
 ```{example} group_from_decimals
 ```
