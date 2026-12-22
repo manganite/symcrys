@@ -231,7 +231,8 @@ component of 52 differ by 0.0038 of it, and 0.004 takes them.
 The errors of the entries of a Cartesian matrix add up in the products by which a group is checked,
 so that a tolerance of one unit of the last decimal is often too small; ten units leave room for
 them, as the default does for six decimals. A group made within a tolerance is replaced by the
-nearest group whose matrices are orthogonal and closed under products to rounding. Asked for a
+nearest group whose matrices are orthogonal and closed under products to rounding ([Groups of your
+own, "Matrices in a Cartesian frame"](own-groups.md#matrices-in-a-cartesian-frame)). Asked for a
 direction, it takes no tolerance below the largest error of the matrices given, since below that
 they do not decide the question. In the example a threefold rotation is written to three decimals;
 since only √3/2, written as 0.866, is rounded, 10⁻³ is enough for it. The first error tells how far

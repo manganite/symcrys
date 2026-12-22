@@ -252,6 +252,46 @@ const EXAMPLES: &[(&str, &str)] = &[
         "stiffness_along_a_direction",
         env!("CARGO_BIN_EXE_stiffness_along_a_direction"),
     ),
+    // The chapter "Groups of your own".
+    (
+        "general_position_of_a_list",
+        env!("CARGO_BIN_EXE_general_position_of_a_list"),
+    ),
+    (
+        "forgotten_centring",
+        env!("CARGO_BIN_EXE_forgotten_centring"),
+    ),
+    (
+        "generators_of_a_list",
+        env!("CARGO_BIN_EXE_generators_of_a_list"),
+    ),
+    (
+        "group_from_decimals",
+        env!("CARGO_BIN_EXE_group_from_decimals"),
+    ),
+    (
+        "point_group_of_a_list",
+        env!("CARGO_BIN_EXE_point_group_of_a_list"),
+    ),
+    (
+        "list_in_the_standard_setting",
+        env!("CARGO_BIN_EXE_list_in_the_standard_setting"),
+    ),
+    ("points_of_a_list", env!("CARGO_BIN_EXE_points_of_a_list")),
+    (
+        "plane_group_of_a_list",
+        env!("CARGO_BIN_EXE_plane_group_of_a_list"),
+    ),
+    ("list_refusals", env!("CARGO_BIN_EXE_list_refusals")),
+    (
+        "cartesian_matrices",
+        env!("CARGO_BIN_EXE_cartesian_matrices"),
+    ),
+    (
+        "directions_of_matrices",
+        env!("CARGO_BIN_EXE_directions_of_matrices"),
+    ),
+    ("matrix_refusals", env!("CARGO_BIN_EXE_matrix_refusals")),
 ];
 
 #[test]
